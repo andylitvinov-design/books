@@ -61,3 +61,32 @@
 .page .brand .language:focus-visible{outline:2px solid #fff8e7;outline-offset:2px}
 .page .brand .language:disabled{opacity:.65;cursor:default}
 @media(max-width:359px){.page .brand .language{width:50px;padding-left:4px}.brand>svg{display:none}.brand>span{font-size:15px}}
+
+/* V14.1 results: star first, four compact expandable spheres. */
+.resultGroup{padding:0;overflow:hidden}
+.report .resultGroupHead{padding:14px 15px;min-height:70px;align-items:center}
+.resultGroupHead>span{display:grid;gap:5px;min-width:0}
+.resultGroupHead strong{font:700 20px/1.2 Georgia,serif;color:#392313}
+.resultGroupHead small{font:500 12px/1.45 system-ui,sans-serif;color:#62513c}
+.resultGroupHead svg,.resultDisclosure svg{flex:none}
+.resultGroup>details[open]>.resultGroupHead>svg,.resultDisclosure[open]>summary>svg{transform:rotate(180deg)}
+.resultGroupBody{border-top:1px solid #d9b77b66;padding:10px 14px 14px;display:grid;gap:12px}
+.resultGroupBody p{margin:0}
+.resultLesson{display:grid;gap:7px;min-width:0}
+.resultLesson h3{font:700 16px/1.3 system-ui,sans-serif;color:#075238;margin:4px 0 0}
+.resultTest{min-width:0;display:grid;gap:5px;padding:11px;border:1px solid #d9b77b70;border-radius:12px;background:#fffaf0}
+.resultTestHead,.resultScale>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.resultTestHead strong,.resultScale span{overflow-wrap:anywhere;min-width:0}
+.resultTestHead strong{font-size:15px;color:#392313}
+.resultTestHead small,.resultConstruct,.resultAttempt>small,.resultScale>small{font-size:12px;line-height:1.4;color:#6b5e4b}
+.resultTestHead small{flex-shrink:0}
+.resultAttempt{display:grid;gap:5px;padding-top:8px;border-top:1px solid #d9b77b55}
+.resultScale{display:grid;gap:3px;font-size:14px}
+.resultScale b{font-size:18px;color:#075238;white-space:nowrap}
+.resultScale meter{width:100%;height:10px;display:block;appearance:none;background:transparent}
+.resultScale meter::-webkit-meter-bar{background:#e4dccb;border:0;border-radius:8px}
+.resultScale meter::-webkit-meter-optimum-value,.resultScale meter::-webkit-meter-suboptimum-value,.resultScale meter::-webkit-meter-even-less-good-value{background:#78968b;border-radius:8px}
+.resultScale meter::-moz-meter-bar{background:#78968b;border-radius:8px}
+.resultLink{display:flex;align-items:center;gap:6px;min-height:44px;color:#075238;font-size:14px;font-weight:700}
+.report .resultDisclosure{min-width:0;border-top:1px solid #d9b77b60}
+.report .resultDisclosure>summary{font-size:14px;line-height:1.4}

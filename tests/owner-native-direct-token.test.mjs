@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
-import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
+import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 import {MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
@@ -215,8 +215,9 @@ test('invalid or already expired reservation never becomes a fresh token window'
   assert.throws(()=>ownerNativeMintDeadline(grant,180,now),/NATIVE_TOKEN_WINDOW/)
  }
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
- assert.ok(server.includes('ownerNativeMintDeadline(grant,maxSeconds,mintNow)'))
- assert.match(server,/now:mintNow,enableTurnDirector:false,signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
+ assert.ok(server.includes('await reserve(config,actor,project,program,transportSeconds)'))
+ assert.ok(server.includes('ownerNativeMintDeadline(grant,transportSeconds,mintNow)'))
+ assert.match(server,/now:mintNow,transportSeconds,enableTurnDirector:false,signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
  assert.ok(server.includes('retireRejected(config,actor,grant)'))
 })
 
@@ -570,7 +571,7 @@ test('native Free and shared Free never use the newly configured Paid credential
 
 test('Express production native mint restores original tool-free setup for every admitted coach and locale',async()=>{
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
- assert.match(server,/now:mintNow,enableTurnDirector:false,signal:/)
+ assert.match(server,/now:mintNow,transportSeconds,enableTurnDirector:false,signal:/)
  for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en']){
   const now=Date.now(),selection={personaId,locale,courseSessionId:'anti_stress_mini'};let body
   const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,enableTurnDirector:false,fetcher:async(_url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:credential})}}})
@@ -701,4 +702,24 @@ test('runtime scenario pin is checked before mint and echoed with the existing d
   const token=await issueOwnerNativeDirectToken(project,selection,program,now+seconds*1000,{now,fetcher})
   assert.equal(calls,1);assert.equal(token.scenarioReleaseId,scenarioReleaseId);assert.equal(token.dialogueEdition,dialogueEdition)
  }
+})
+
+test('owner Mini reserves setup/recovery margin without increasing the authored practice time',async()=>{
+ const now=Date.now(),program='anti-stress',courseSessionId='anti_stress_mini'
+ for(const personaId of ['merlin','caesar']){
+  const selection={personaId,locale:'en',courseSessionId},seconds=geminiOwnerPracticeWindow(program,courseSessionId,personaId),transportSeconds=geminiOwnerTransportWindow(program,courseSessionId,personaId)
+  assert.equal(transportSeconds,seconds+90)
+  const grant={expiresAtMs:now+transportSeconds*1000,reservedSeconds:transportSeconds}
+  const deadline=ownerNativeMintDeadline(grant,transportSeconds,now)
+  let called=0
+  const token=await issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds,fetcher:async(_url,options)=>{called++;const body=JSON.parse(options.body);assert.equal(Date.parse(body.expireTime),deadline);assert.equal(body.uses,1);assert.ok(Date.parse(body.newSessionExpireTime)<=now+30000);return {ok:true,json:async()=>({name:credential})}}})
+  assert.equal(called,1);assert.equal(token.sessionSeconds,seconds);assert.equal(token.transportSeconds,transportSeconds)
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline+1,{now,transportSeconds,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds:transportSeconds+1,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
+ }
+ for(const [p,id,seconds] of samples.filter(([,id])=>id!=='anti_stress_mini'))assert.equal(geminiOwnerTransportWindow(p,id,'merlin'),seconds)
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8'),panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(server,/reserve\(config,actor,project,program,transportSeconds\)/)
+ assert.match(server,/ownerNativeMintDeadline\(grant,transportSeconds,mintNow\)/)
+ assert.match(panel,/r\.attemptClock\.exhausted\(performance\.now\(\)\)/)
 })

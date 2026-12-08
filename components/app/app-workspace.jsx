@@ -8,9 +8,11 @@ import {discoveryNavigation} from '@/lib/app/self-discovery-themes.mjs'
 import {discoveryLesson,discoveryLessonTestKeys} from '@/lib/app/self-discovery-lessons.mjs'
 import {discoveryV4Session} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
+import TestCompletionCelebration from './test-completion-celebration'
 import AssessmentVoice from './assessment-voice'
 import useDiscoveryVoiceMode from './use-discovery-voice-mode'
 import {v13LessonForDefinition} from '@/lib/app/personality-v13-lesson-flow.mjs'
+import {v13LessonRail} from '@/lib/app/personality-v13-lesson-rail.mjs'
 import {assessmentAudioItem} from '@/lib/assessments/assessment-audio.mjs'
 import discoveryGoldenStyles from './discovery-golden-frame.module.css'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -1783,12 +1785,12 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
   )
 }
 
-export function V13InlineRunner({id,owner,definitionId,locale,displayLocale,lesson,audio,onReturn}){
+export function V13InlineRunner({id,owner,definitionId,locale,displayLocale,lesson,audio,completedSlots,onReturn,lessonProgress}){
   return <SubscriptionProvider key={owner} accountId={owner} locale={locale}>
-    <Runner key={id} id={id} locale={locale} initialMode="guided" discoveryExercise={{lesson,locale:displayLocale,audio}} embeddedOwner={owner} embeddedDefinition={definitionId} onExit={onReturn} onComplete={onReturn}/>
+    <Runner key={id} id={id} locale={locale} initialMode="guided" discoveryExercise={{lesson,locale:displayLocale,audio,lessonProgress}} embeddedOwner={owner} embeddedDefinition={definitionId} lessonCompletedSlots={completedSlots} onExit={onReturn} onComplete={onReturn}/>
   </SubscriptionProvider>
 }
-function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null, embeddedOwner = null, embeddedDefinition = null }) {
+function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null, embeddedOwner = null, embeddedDefinition = null, lessonCompletedSlots = [] }) {
   const { offerAfterCompletion } = useSubscription()
   const sourceParams=useSearchParams()
   const discoveryAutoAdvance=Boolean(discoveryExercise||sourceParams.get('from')==='self-discovery')
@@ -1803,7 +1805,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     [showDiscard, setShowDiscard] = useState(false),
     [mode, setMode] = useState(initialMode === 'guided' ? 'guided' : 'quick'),
     [safetyAcknowledged, setSafetyAcknowledged] = useState(false),
-    [pendingChoice, setPendingChoice] = useState(null)
+    [pendingChoice, setPendingChoice] = useState(null),
+    [completionScreen, setCompletionScreen] = useState(null)
   const operation = useRef(null),
     inflight = useRef(false),
     completion = useRef(null),
@@ -1850,6 +1853,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       if(embeddedOwner&&(value.accountId!==embeddedOwner||value.definitionId!==embeddedDefinition||!v13LessonForDefinition(getDefinitionById(value.definitionId),discoveryExercise.lesson)))throw Error('V13_RUN_UNVERIFIED')
       operation.current = null
       completion.current = null
+      setCompletionScreen(null)
       setRun(value)
       if (value.safetySignal) setSafetyAcknowledged(false)
       setContext(value.context || {})
@@ -1957,7 +1961,10 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       pending.result = result
       // The offer is queued only after server persistence. Course sequencing stays nonblocking.
       if (result?.id&&!discoveryExercise?.session&&!discoveryExercise?.lesson) offerAfterCompletion(`test:${result.id}`)
-      await onComplete(result, pending.destination)
+      if (embeddedOwner && discoveryExercise?.lesson) {
+        if (!result?.id) throw Error('V13_RESULT_UNVERIFIED')
+        setCompletionScreen({result, destination: pending.destination, startedAt:run.startedAt, finishedAt:Date.now(), questionCount:def.questions.length})
+      } else await onComplete(result, pending.destination)
     } catch (e) {
       setError(e)
     } finally {
@@ -1965,6 +1972,17 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       setBusy(false)
     }
   }
+  async function continueAfterCelebration() {
+    if (!completionScreen || finishing.current) return
+    finishing.current = true
+    setBusy(true)
+    setError(null)
+    try { await onComplete(completionScreen.result, completionScreen.destination) }
+    catch(e) { setError(e) }
+    finally { finishing.current = false; setBusy(false) }
+  }
+  if (completionScreen) return <TestCompletionCelebration locale={discoveryExercise.locale} questionCount={completionScreen.questionCount} startedAt={completionScreen.startedAt} finishedAt={completionScreen.finishedAt} lessonProgress={discoveryExercise.lessonProgress} busy={busy} error={Boolean(error)} onContinue={continueAfterCelebration}/>
+
   async function exit() {
     if (await save()) {try{await onExit()}catch(e){setError(e)}}
   }
@@ -2043,6 +2061,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
 
   const discoveryRow=discoveryExercise&&!discoveryExercise.lesson&&(discoveryExercise.session?discoveryV4Session(discoveryExercise.session):discoveryLesson(discoveryExercise.theme))
   const v13Row=discoveryExercise?.lesson?v13LessonForDefinition(def,discoveryExercise.lesson):null
+  const v13Slot=v13Row?.lesson.tests.find(slot=>slot.pins.some(pin=>pin.id===def.id))
+  const lessonRail=v13Row?v13LessonRail(v13Row.lesson,discoveryExercise.locale,{welcomed:true,activeSlotId:v13Slot?.slotId,completedSlotIds:lessonCompletedSlots}):null
   const golden=Boolean(v13Row)||Boolean(discoveryRow&&(discoveryExercise.session?(discoveryRow.primary?.key===def.key&&discoveryRow.primary?.version===def.version&&discoveryRow.primary?.count===def.questions.length):discoveryLessonTestKeys(discoveryRow).includes(def.key)))
   const Body=golden?'div':Fragment
   // Keep audio in the owned, already-admitted self-discovery runner only.
@@ -2243,7 +2263,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       {!golden&&runnerDetails}
     </section>
   )
-  return golden?<DiscoveryGoldenFrame locale={discoveryExercise.locale} title={v13Row?v13Row.number+'/16 · '+v13Row.lesson.title[discoveryExercise.locale]:discoveryRow.title[discoveryExercise.locale]} stage={v13Row?2:3} completed={v13Row?[1]:[]} stageLabels={v13Row?({ru:['Приветствие','Практики','Результаты'],en:['Welcome','Practices','Results'],es:['Bienvenida','Prácticas','Resultados']})[discoveryExercise.locale]:null} stepKey={question?.id||'context'} runner compactCourse={compactV13} onExit={compactV13?exit:undefined} exitLabel={c.saveExit} exitDisabled={busy||Boolean(operation.current)||Boolean(completion.current)} footer={compactV13?runnerActions:undefined}>{markup}</DiscoveryGoldenFrame>:markup
+  return golden?<DiscoveryGoldenFrame locale={discoveryExercise.locale} title={v13Row?v13Row.number+'/16 · '+v13Row.lesson.title[discoveryExercise.locale]:discoveryRow.title[discoveryExercise.locale]} stage={lessonRail?.stage??3} completed={lessonRail?.completed||[]} stageLabels={lessonRail?.labels||null} namedSteps={Boolean(lessonRail)} stepKey={question?.id||'context'} runner compactCourse={compactV13} onExit={compactV13?exit:undefined} exitLabel={c.saveExit} exitDisabled={busy||Boolean(operation.current)||Boolean(completion.current)} footer={compactV13?runnerActions:undefined}>{markup}</DiscoveryGoldenFrame>:markup
 }
 
 function profileNumber(value) {
