@@ -6,15 +6,38 @@ import {nativeMiniFarewell} from '../lib/coaching/native-mini-farewell.mjs'
 const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
 const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
 
-test('native hangup and natural end open the same actions dialog, independent of coach and protocol',()=>{
+test('native hangup and natural end share the same completion flow',()=>{
  assert.match(native,/onClick=\{\(\)=>\{if\(active\.current\)stop\(active\.current\);else if\(switchOpen\)endPrevious\(\)\}\}/)
  assert.match(native,/if\(r\.attemptClock\.exhausted\(performance\.now\(\)\)\)\{stop\(r\);return\}/)
  assert.match(native,/r\.timer=setTimeout\(\(\)=>finishProviderWindow\(r\)/)
  assert.match(native,/if\(!r\.attemptClock\?\.exhausted\(performance\.now\(\)\)\)interruptTransport\(r\)\s*else stop\(r\)/)
- assert.match(native,/phase:next,endActionsOpen:next==='ended'/)
  assert.match(native,/endActionsOpen:setEndActionsOpen/)
  assert.match(native,/\(phase==='ended'\|\|phase==='paused'\|\|phase==='error'\)&&endActionsOpen&&<MyCoachEarlyExit[^\n]+nativeEnd/)
  assert.match(native,/data-native-reopen-end-actions/)
+})
+
+test('review and empty protocol notices take precedence over the native end menu',()=>{
+ const body=native.slice(native.indexOf(' function stop(r,'),native.indexOf(' // A failed voice connection'))
+ const row={fieldId:'field',status:'candidate',value:'synthetic answer'}
+ const cases=[
+  {next:'ended',rows:[row],reviewed:[row],elapsed:150,protocolOpen:undefined,menu:true},
+  {next:'ended',rows:[row],reviewed:[],elapsed:150,protocolOpen:true,menu:false},
+  {next:'ended',rows:[],reviewed:[],elapsed:150,protocolOpen:true,menu:false},
+  {next:'error',rows:[],reviewed:[],elapsed:150,recoverable:true,protocolOpen:true,menu:true},
+  {next:'idle',rows:[],reviewed:[],elapsed:0,protocolOpen:true,menu:false},
+ ]
+ for(const {next,rows,reviewed,elapsed,recoverable,protocolOpen,menu} of cases){
+  const snapshot={rows},presentation={}
+  const attempt={entryReady:true,protocolCapture:{snapshot:()=>snapshot},reviewedSave:{status:()=>({reviewed}),flush:()=>true}}
+  const stop=new Function('nativeWindow','pauseAttempt','reviewedPresentation','elapsedVoice','publish','clean',body+';return stop')(
+   attempt,()=>{},(_attempt,captured)=>captured,()=>elapsed,(_attempt,patch)=>Object.assign(presentation,patch),()=>{}
+  )
+  stop(attempt,next,null,null,recoverable)
+  assert.deepEqual(presentation.sampleProtocol,snapshot)
+  assert.equal(presentation.protocolOpen,protocolOpen)
+  assert.equal(presentation.endActionsOpen,menu)
+ }
+ assert.match(native,/role="alert" data-native-empty-protocol/)
 })
 
 test('parking opens a distinct pause dialog and a new attempt clears it',()=>{
