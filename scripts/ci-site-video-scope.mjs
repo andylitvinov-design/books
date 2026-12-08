@@ -36,6 +36,11 @@ const CI_ROUTING_ONLY = new Set([
   '.github/workflows/practice-google-browser.yml',
   '.github/workflows/hh-private-audio-e2e.yml',
   '.github/workflows/hh-personal-coaching-session.yml',
+  // #6418 combined these independent CI owners with the Site Video proof
+  // helper. Their workflow/contract edits do not change the video runtime.
+  '.github/workflows/ia-v2.yml',
+  '.github/workflows/release-reaudit.yml',
+  'tests/ci-workflow-globs.test.mjs',
 ]);
 
 function onlyReviewedCiRouting(files) {
@@ -175,11 +180,42 @@ export function verifiedCompletedCoreBuild(identity, read) {
 }
 
 
+function verifiedCrossBaseCoreReuse(identity,previousHead,previousBase,run,read) {
+  // A previous build on a different BASE is eligible ONLY after a complete
+  // protected ancestry comparison. Current and previous proposed trees must
+  // already match; no policy/schema/security/config advance can use this proof.
+  if(!SHA.test(previousBase||'')||previousBase===identity.base||
+     !Array.isArray(run?.pull_requests)||
+     !run.pull_requests.some(p=>p.number===identity.pr&&p.head?.sha===previousHead&&
+       p.base?.ref==='codex/public-book-library'))return false;
+  const diff=read('/repos/'+identity.repo+'/compare/'+previousBase+'...'+identity.base+'?per_page=100');
+  if(diff?.status!=='ahead'||diff.base_commit?.sha!==previousBase||
+     diff.merge_base_commit?.sha!==previousBase||diff.behind_by!==0||
+     !Number.isSafeInteger(diff.ahead_by)||diff.ahead_by<1||diff.ahead_by>99||
+     diff.total_commits!==diff.ahead_by||!Array.isArray(diff.commits)||
+     diff.commits.length!==diff.ahead_by||!diff.commits.every(c=>SHA.test(c?.sha||''))||
+     diff.commits.at(-1)?.sha!==identity.base||!Array.isArray(diff.files)||
+     !diff.files.length||diff.files.length>=300)return false;
+  const seen=new Set();
+  return diff.files.every(row=>{
+    const p=row?.filename;
+    if(typeof p!=='string'||p.length>512||seen.has(p)||row.previous_filename||
+       !['added','modified'].includes(row.status)||/[\x00-\x1f\x7f\\]/.test(p)||
+       p.split('/').some(x=>!x||x==='.'||x==='..')||
+       !/^(?:app|components|lib|tests|public|content|data|docs)\//.test(p)||
+       /^(?:app\/api\/|lib\/(?:ci|auth|billing|db|security|supabase|shared|config)\/|tests\/(?:ci-|pr-fast-lane|required-gate-|workflow-)|docs\/(?:operations|security|billing|payments)\/)/i.test(p)||
+       /(?:^|[\/._-])(?:auth|authorization|billing|checkout|consent|credential|database|identity|invoice|medical|migration|password|payment|patient|permission|private|privacy|rls|secret|security|storage|supabase|token|wallet)(?:$|[\/._-])/i.test(p)||
+       /(?:^|\/)(?:AGENTS\.md|package(?:-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|(?:next|eslint|tsconfig|middleware|vercel|layout|template|globals|global-error)(?:\.[^/]+)+)$/i.test(p))return false;
+    seen.add(p);return true;
+  });
+}
+
 // A SHA change alone is not a source change. Reuse only an actual previous
-// successful build of the SAME proposed merge tree on the SAME protected
-// base. A pure incorporation of that base into the previous HEAD may change
-// the source tree without changing the proposed checkout. Current lint,
-// tests, Specialist and native merge still run.
+// successful build of the SAME proposed merge tree. A pure incorporation
+// of the protected base into the previous HEAD may change the source tree.
+// A different BASE additionally requires authenticated complete ancestry,
+// exact original PR association and no protected/critical input changes.
+// Current lint, tests, Specialist and native merge still run.
 // Never chain reused/skipped builds or trust PR-authored proof.
 export function verifiedEquivalentPriorCoreBuild(identity, previousHead, read) {
   if(!identity||!SHA.test(previousHead||'')||previousHead===identity.head||
@@ -227,12 +263,14 @@ export function verifiedEquivalentPriorCoreBuild(identity, previousHead, read) {
     const markers=lines.filter(line=>line.startsWith(CORE_IDENTITY+' '));
     if(markers.length!==1)return null;
     const fields=markers[0].trim().split(' ');
-    if(fields.length!==7||!SHA.test(fields[4]||''))return null;
-    const oldIdentity={...identity,head:previousHead,merge:fields[4]};
+    if(fields.length!==7||!SHA.test(fields[4]||'')||!SHA.test(fields[6]||''))return null;
+    const oldIdentity={...identity,head:previousHead,merge:fields[4],base:fields[6]};
     if(!exactCoreIdentityLog(log,oldIdentity,run))return null;
     const oldMerge=getCommit(oldIdentity.merge);
-    if(oldMerge.parents?.length!==2||oldMerge.parents[0]?.sha!==identity.base||
+    if(oldMerge.parents?.length!==2||oldMerge.parents[0]?.sha!==oldIdentity.base||
        oldMerge.parents[1]?.sha!==previousHead||oldMerge.tree.sha!==currentMerge.tree.sha)return null;
+    if(oldIdentity.base!==identity.base&&(!incorporatedBase||
+       !verifiedCrossBaseCoreReuse(identity,previousHead,oldIdentity.base,run,read)))return null;
     return {runId:run.id,attempt:run.run_attempt,jobId:job.id,previousHead,mergeTree:currentMerge.tree.sha};
   }catch{return null;}
 }

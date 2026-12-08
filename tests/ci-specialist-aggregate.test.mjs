@@ -3452,3 +3452,14 @@ test('batched pure prebuild test registration keeps existing tests and real doma
   before.scripts['pretest:academy:release']=after.scripts['pretest:academy:release']='node scripts/side-effect.mjs';
   assert.equal(check(after,paths,before).mode,'full');
 });
+
+test('complete merge-tree reuse is read-only and stays inside mandatory protected final reconciliation',()=>{
+ const source=readFileSync(new URL('../scripts/ci-specialist-aggregate.mjs',import.meta.url),'utf8');
+ const proof=source.split('export async function verifiedEquivalentProtectedMergeTree')[1].split('// A final gate reads')[0];
+ assert.match(proof,/oldMerge\.tree\.sha===newMerge\.tree\.sha/);
+ assert.match(proof,/c\.parents\[0\]\?\.sha===b/);
+ assert.match(proof,/c\.parents\[1\]\?\.sha===ctx\.head/);
+ assert.match(proof,/live\.mergeable!==true/);
+ assert.match(source,/const originalDiff = await api\.compare\(ctx\.base, liveBaseSha\);[\s\S]*?if \(await verifiedEquivalentProtectedMergeTree\(api,ctx,live,liveBaseSha,[\s\S]*?approvedBaseChanges\.add\(liveBaseSha\)/);
+ assert.ok(source.includes('acceptedBase=await verifyStableProtectedBase(api,ctx,verifyCurrentBase,fresh,sleep)'));
+});
