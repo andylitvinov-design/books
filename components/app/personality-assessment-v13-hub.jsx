@@ -8,6 +8,7 @@ import V13WhoResult from './v13-who-result'
 import V13ExternalResult from './v13-external-result'
 import {hasExternalForm,externalRecorded,externalRecords,displayedExternalValues} from '@/lib/app/v13-external-results.mjs'
 import {v14Lesson as v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
+import {completedV13RailSlots} from '@/lib/app/personality-v13-lesson-rail.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {v13Progress,launchV13Measurement} from '@/lib/app/personality-v13-progress.mjs'
@@ -98,7 +99,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  }
  const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p);return}}}
 
- if(ready&&confirmed&&inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number)return <V13InlineRunner key={state.id+':'+inlineRun.runId} id={inlineRun.runId} owner={state.id} definitionId={inlineRun.definitionId} locale={inlineRun.locale} displayLocale={locale} lesson={inlineRun.lesson} audio={inlineRun.audio} onReturn={closeInline} lessonProgress={inlineRun.lessonProgress}/>
+ if(ready&&confirmed&&inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number)return <V13InlineRunner key={state.id+':'+inlineRun.runId} id={inlineRun.runId} owner={state.id} definitionId={inlineRun.definitionId} locale={inlineRun.locale} displayLocale={locale} lesson={inlineRun.lesson} audio={inlineRun.audio} completedSlots={completedV13RailSlots(activeLesson.lesson,progress,confirmed,slot=>externalRecorded(journal.entries,slot))} onReturn={closeInline} lessonProgress={inlineRun.lessonProgress}/>
  if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} row={activeLesson} locale={locale} initialPractice={practiceLesson===activeLesson.number||initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} owner={state.id} journalEntries={journal.entries} onWhoSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{setPracticeLesson(null);if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
  return <main className={styles.page+' '+pathStyles.page} data-cabinet-theme="daybook" data-personality-assessment-v13-hub>
   <header className={pathStyles.hero} style={{backgroundImage:'linear-gradient(90deg,#172d1bea 0%,#263922ab 48%,#60472033 100%),url('+hero+')'}}>
