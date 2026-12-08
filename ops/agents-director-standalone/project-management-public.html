@@ -8,14 +8,14 @@
 <link rel="stylesheet" href="/project-management-public.css?v=20261107-task-first-v2">
 <link rel="stylesheet" href="/pr-task-tree.css?v=20261107-comment-v3">
 <link rel="stylesheet" href="/project-management-selection.css">
-<link rel="stylesheet" href="/pr-completion-mobile.css?v=20261207-codex-control-v1">
+<link rel="stylesheet" href="/pr-completion-mobile.css?v=20261122-pr-to-live-v1">
 <link rel="stylesheet" href="/pr-ai-repair-handoff.css?v=20261107-ai-repair-v1">
 <link rel="stylesheet" href="/pm-agent-chat.css">
 <link rel="stylesheet" href="/owner-google-signin.css?v=20261107-v1">
 <script src="/project-management-proof.js" defer></script>
 <script src="/project-management-selection.js" defer></script>
-<script src="/pr-completion-mobile-model.js?v=20261207-codex-control-v1" defer></script>
-<script src="/pr-completion-mobile.js?v=20261207-codex-control-v1" defer></script>
+<script src="/pr-completion-mobile-model.js?v=20261122-pr-to-live-v1" defer></script>
+<script src="/pr-completion-mobile.js?v=20261125-existing-session-v1" defer></script>
 <script src="/owner-google-signin.js?v=20261107-v1" defer></script>
 <script src="/pm-agent-chat.js?v=20261107-sso-v1" defer></script>
 <script src="/pr-context-comments.js?v=20261107-comment-v3" defer></script>
@@ -36,16 +36,6 @@
 <a class="pm-chat-shortcut" href="/chats.html">Рабочие чаты</a>
 </header>
 <section id="pm-pr-completion" class="pm-pr-live" aria-labelledby="pm-pr-completion-title">
-  <div class="pm-codex-control" aria-label="Автоматическая обработка PR через Codex">
-    <div class="pm-codex-top">
-      <div><strong id="pm-codex-title">Доводить PR через Codex</strong><p id="pm-codex-state" role="status" aria-live="polite">Проверяю состояние сервера…</p></div>
-      <button type="button" id="pm-codex-switch" class="pm-codex-switch" role="switch" aria-checked="false" aria-labelledby="pm-codex-title" disabled>—</button>
-    </div>
-    <details id="pm-codex-details" class="pm-codex-details"><summary>Детали обработки Codex</summary>
-      <div id="pm-codex-rows" aria-live="polite"></div>
-      <button id="pm-codex-reload" type="button" class="pm-pr-quiet">⟳ Обновить детали</button>
-    </details>
-  </div>
   <header class="pm-pr-live-head">
     <span class="pm-pr-live-symbol" aria-hidden="true">▱</span>
     <div class="pm-pr-live-heading">

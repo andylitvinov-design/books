@@ -16,11 +16,9 @@
  const input=el('pm-pr-number'),notice=el('pm-pr-completion-status');
  const auth=el('pm-pr-completion-login'),authLink=el('pm-pr-completion-signin');
  const health=el('pm-pr-completion-health'),submit=el('pm-pr-submit');
- const codexSwitch=el('pm-codex-switch'),codexStatus=el('pm-codex-state'),codexDetails=el('pm-codex-details'),codexRows=el('pm-codex-rows'),codexReload=el('pm-codex-reload');
  const state={rows:[],histories:new Map(),opened:new Set(),more:false,
    signedIn:false,loading:false,posting:false,submittingId:new Map(),refreshTimer:null,
-   lastLoadedAt:null,verifiedSession:false,checkingSession:false,liveProofs:new Map(),
-   codexControl:null,codexBusy:false,codexEpoch:0,codexDetailsBusy:false};
+   lastLoadedAt:null,verifiedSession:false,checkingSession:false,liveProofs:new Map()};
  function mk(tag,cls,text){
   const node=doc.createElement(tag);if(cls)node.className=cls;
   if(text!==undefined)node.textContent=String(text);return node;
@@ -72,65 +70,11 @@
   if(payload?.schema!=='HH_COMMANDER_PR_COMPLETION_V1')throw {code:'PR_UPSTREAM_SCHEMA_CHANGED'};
   return payload;
  }
-
- function renderCodexControl(){
-  if(!codexSwitch||!codexStatus)return;
-  const v=state.signedIn?state.codexControl:null;
-  codexSwitch.disabled=state.codexBusy||!v||!v.canWrite;
-  codexSwitch.setAttribute('aria-checked',String(v?.enabled===true));
-  codexSwitch.textContent=state.codexBusy?'…':v?v.enabled?'ON':'OFF':'—';
-  codexStatus.textContent=state.codexBusy?'Подтверждение сервера…':!v?'Состояние не подтверждено · запуск запрещён':
-   v.enabled?'ON · Codex Cloud разрешён; запуск отдельно проверяется':'OFF · новые задачи Codex не запускаются';
- }
- function renderCodexDetails(value){
-  if(!codexRows)return;
-  codexRows.replaceChildren();
-  if(!value){codexRows.append(mk('p','pm-pr-empty','Данные реестра пока не подтверждены.'));return;}
-  if(!value.items.length){codexRows.append(mk('p','pm-pr-empty','В последней доступной части реестра нет подтверждённых задач Codex.'));return;}
-  for(const e of value.items){
-   const row=mk('div','pm-codex-row'),top=mk('div','pm-codex-row-top');
-   top.append(link('PR #'+e.prNumber,'https://github.com/andylitvinov-design/books/pull/'+e.prNumber,'pm-pr-tag'),
-    mk('span','pm-codex-stage',e.label));row.append(top);
-   const elapsed=e.mergeVerified?'До merge: '+e.mergeMinutes+' мин':e.startedAt?'Начало: '+M.time(e.startedAt)+' · merge ещё не подтверждён':'Запуск не подтверждён';
-   row.append(mk('p','pm-codex-elapsed',elapsed),link('Запись диспетчера ↗',e.receiptUrl,'pm-codex-receipt'));
-   codexRows.append(row);
-  }
-  codexRows.append(mk('p','pm-pr-checked','Последние записи #1419 · выборка ограничена 20 комментариями.'));
- }
- async function readCodexDetails(){
-  if(!state.signedIn||state.codexDetailsBusy||!codexRows)return;
-  state.codexDetailsBusy=true;
-  const epoch=state.codexEpoch;
-  codexRows.replaceChildren(mk('p','pm-pr-empty','Читаю подтверждённые записи Codex…'));
-  try{
-   const data=await api('codex_status',{details:true});
-   if(!state.signedIn)return;
-   if(!state.codexBusy&&epoch===state.codexEpoch){state.codexControl=M.safeCodexControl(data.codexControl);renderCodexControl();}
-   renderCodexDetails(M.safeCodexDetails(data.details));
-  }catch{renderCodexDetails(null)}
-  finally{state.codexDetailsBusy=false;}
- }
- async function setCodexControl(){
-  if(!state.signedIn||state.codexBusy||!state.codexControl?.canWrite)return;
-  const before=state.codexControl,desired=!before.enabled;
-  state.codexBusy=true;state.codexEpoch++;renderCodexControl();
-  // Never auto-retry a possibly committed owner change. Read the server after
-  // both success and uncertainty; no optimistic ON/OFF in the browser.
-  try{await api('codex_set',{enabled:desired,expectedRevision:before.revision},false)}catch{}
-  try{
-   const data=await api('codex_status');
-   state.codexControl=state.signedIn?M.safeCodexControl(data.codexControl):null;
-   if(!state.codexControl||state.codexControl.enabled!==desired)
-    note('Состояние переключателя изменилось или не подтверждено. Проверьте перед повторным действием.','warning');
-  }catch{state.codexControl=null;note('Изменение Codex не подтверждено сервером. Обновите состояние.','warning')}
-  finally{state.codexBusy=false;state.codexEpoch++;renderCodexControl();}
-  if(codexDetails?.open)void readCodexDetails();
- }
  function markOwnerSession(){
   try{win.sessionStorage.setItem(SEEN_OWNER,'1');win.sessionStorage.removeItem(SSO_ATTEMPT);}catch{}
  }
  function showSignIn(message,reconnect=false){
-  state.signedIn=false;state.codexControl=null;state.codexEpoch++;renderCodexControl();auth.hidden=false;form.hidden=true;
+  state.signedIn=false;auth.hidden=false;form.hidden=true;
   list.replaceChildren();
   note(message||'Подключите существующую сессию Holistic House.');
   authLink.href=SSO;authLink.textContent='Использовать текущую сессию';
@@ -324,13 +268,11 @@
  async function refreshStatus(quiet=false){
   if(state.loading)return;
   state.loading=true;
-  const epoch=state.codexEpoch;
   try{
    const data=await api('status');
    const rows=M.rowsFromStatus(data);
    if(rows===null)throw {code:'PR_UPSTREAM_SCHEMA_CHANGED'};
    state.rows=rows;
-   if(!state.codexBusy&&epoch===state.codexEpoch){state.codexControl=M.safeCodexControl(data.codexControl);renderCodexControl();}
    state.lastLoadedAt=new Date().toISOString();
    displayHealth(data.watchdogHealth);
    renderRows();
@@ -342,7 +284,6 @@
    }
   }catch(error){
    if(error?.status===401){showSignIn('Восстановите текущую сессию Holistic House.');return;}
-   if(!state.codexBusy&&epoch===state.codexEpoch){state.codexControl=null;renderCodexControl();}
    note(reason(error),'error');
   }finally{state.loading=false;}
  }
@@ -385,7 +326,7 @@
   let ok;
   try{ok=await ownerSession();}
   catch(error){
-   state.signedIn=false;state.codexControl=null;state.codexEpoch++;renderCodexControl();auth.hidden=true;form.hidden=true;list.replaceChildren();
+   state.signedIn=false;auth.hidden=true;form.hidden=true;list.replaceChildren();
    note(reason(error?.code?error:{code:'OWNER_CHECK_UNAVAILABLE'}),'error');return;
   }finally{state.checkingSession=false;}
   if(!ok){showSignIn('Используйте действующую авторизацию Holistic House — второй Google-вход не нужен.',true);return;}
@@ -395,7 +336,7 @@
   if(!state.refreshTimer)state.refreshTimer=win.setInterval(()=>{
     if(doc.visibilityState!=='hidden'||doc.visibilityState===undefined){
      if(!state.signedIn)return;
-     if(M.needsAutoRefresh(state.rows)||state.codexControl?.enabled===true){
+     if(M.needsAutoRefresh(state.rows)){
       void refreshStatus(true).then(()=>{
        for(const n of state.opened)void loadHistory(n);
       });
@@ -413,9 +354,6 @@
     }
   },INTERVAL);
  }
- codexSwitch?.addEventListener('click',()=>void setCodexControl());
- codexDetails?.addEventListener('toggle',()=>{if(codexDetails.open)void readCodexDetails();});
- codexReload?.addEventListener('click',()=>void readCodexDetails());
  form?.addEventListener('submit',event=>void create(event));
  input?.addEventListener('input',()=>input.removeAttribute('aria-invalid'));
  el('pm-pr-completion-reload')?.addEventListener('click',()=>void (state.signedIn?refreshStatus():bootstrap()));
