@@ -83,7 +83,18 @@ import './caesar-webrtc-capture.test.mjs'
 import './caesar-capture-ui.test.mjs'
 import './caesar-capture-archive.test.mjs'
 
-import {syntheticNativeCaesarAllowed} from '../lib/coaching/simli-speech-relay.mjs'
+import {syntheticNativeCaesarAllowed,ownerSimliPhaseAllowsVideo} from '../lib/coaching/simli-speech-relay.mjs'
+test('native Caesar stays mounted across thinking and preserves shutdown boundaries',()=>{
+ for(const phase of ['listening','thinking','speaking','thinking','listening'])assert.equal(ownerSimliPhaseAllowsVideo(phase),true)
+ for(const phase of ['idle','paused','connecting','reconnecting','ended','error',null])assert.equal(ownerSimliPhaseAllowsVideo(phase),false)
+ const native=read('components/anti-stress-native-rehearsal.jsx'),pilot=read('components/simli-dialogue-pilot.jsx')
+ assert.match(native,/visible:portraitVisible&&!outputMuted&&ownerSimliPhaseAllowsVideo\(phase\)/)
+ assert.match(pilot,/automatic&&available&&!blocked&&ownerSimliPhaseAllowsVideo\(phase\)/)
+ assert.match(native,/data-caesar-video-status="voice-only"/)
+ assert.match(pilot,/data-caesar-video-status=\{videoStatus\}/)
+ assert.match(pilot,/element\.play\(\)/)
+ assert.match(pilot,/await current\.videoEvidence\.ready/)
+})
 test('closed native Caesar test is confined to a fresh exact synthetic owner run',()=>{
  const now=1000,scope={enabled:true,mini:true,visible:true,accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini'}
  const run={accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini',started:true,entryReady:true,ready:true,pauseGeneration:0,reconnects:0,entryData:{action:'new',source:'automatic',checkpoint:null},token:{schema:'HH_OWNER_NATIVE_DIRECT_V1',courseSessionId:'anti_stress_mini',voiceName:'Algenib',expiresAtMs:2000}}
