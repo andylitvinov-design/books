@@ -828,6 +828,52 @@ export function verifiedAddedPublicUnitTest(path, source, treeEntry) {
     /^\s*import\s+[\w{},\s]+\s+from\s+['"]node:test['"]\s*;?\s*$/m.test(source);
 }
 
+// A standalone new unit test may import the already installed TypeScript
+// compiler or an existing lib module. In that case execute the exact test
+// with npm dependencies, not an unrelated Next build/browser matrix. The
+// enclosing caller has already proved the ENTIRE diff contains tests only.
+// This is a cost/coverage routing proof, not a sandbox for untrusted tests.
+export function verifiedAddedPublicDependencyTest(path, source, treeEntry, readBase) {
+  if (typeof path !== 'string' || !PUBLIC_UNIT_TEST_PATH.test(path) ||
+      path.includes('..') || typeof source !== 'string' ||
+      !source.length || source.length > 200000 || typeof treeEntry !== 'string' ||
+      typeof readBase !== 'function') return false;
+  const row = /^100644 blob [0-9a-f]{40}\t([^\r\n]+)\n?$/.exec(treeEntry);
+  if (row?.[1] !== path ||
+      /\b(?:require\s*\(|import\s*\(|createRequire\b|execFile\b|spawn\b)/.test(source)) return false;
+  // Intentionally limited to ordinary named/default/namespace imports.
+  // Multiline named imports are allowed; unresolved or dynamic imports are
+  // not. Actual tests must still pass under the existing exact-test step.
+  const declaration = /^[ \t]*import[ \t]+[\w$*{}, \t\r\n]+?[ \t\r\n]+from[ \t]+(['"])([^'"\r\n]+)\1[ \t]*;?[ \t]*$/gm;
+  let sawTest = false, sawDependency = false, valid = true;
+  const rest = source.replace(declaration, (_line,_quote,specifier)=>{
+    if (specifier === 'node:test') sawTest = true;
+    if (/^node:(?:test|assert\/strict|fs|fs\/promises|path|url|vm|os|util|crypto)$/.test(specifier)) return '';
+    try {
+      if (specifier === 'typescript') {
+        const pkg=JSON.parse(readBase('source','package.json'));
+        const lock=JSON.parse(readBase('source','package-lock.json'));
+        const declared=pkg.devDependencies?.typescript;
+        const installed=lock.packages?.['node_modules/typescript'];
+        if (typeof declared !== 'string' || !declared ||
+            lock.packages?.['']?.devDependencies?.typescript !== declared ||
+            typeof installed?.version !== 'string' ||
+            !/^sha512-[A-Za-z0-9+/=]+$/.test(installed?.integrity || '')) valid=false;
+      } else if (/^\.\.\/lib\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:mjs|js|ts)$/.test(specifier) &&
+                 !specifier.slice(3).includes('..')) {
+        const target=specifier.slice(3);
+        const entry=readBase('tree',target);
+        const blob=/^100644 blob [0-9a-f]{40}\t([^\r\n]+)\n?$/.exec(entry);
+        if (blob?.[1] !== target) valid=false;
+      } else valid=false;
+      sawDependency=true;
+    } catch { valid=false; }
+    return '';
+  });
+  if (/(?:^|[;\n])[ \t]*(?:import\b(?!\s*\.)|export\b)/m.test(rest)) return false;
+  return valid && sawTest && sawDependency && /\btest\s*\(/.test(rest);
+}
+
 export function verifiedDockOrderOnly(rows, readSource) {
   // A filename allowlist alone cannot prove a shared-navigation change is safe.
   // Accept exactly the existing five files and ONLY the same seven-item
@@ -1082,8 +1128,8 @@ export function planPublicServicesEvent(env = process.env, git = execFileSync) {
     if(practitionerMediaPlan)return practitionerMediaPlan;
     // The entire exact diff must contain only standalone public unit tests.
     // Existing modified tests retain the original npm fallback. New tests
-    // require explicit regular-blob + Node-only source proof and are executed
-    // by the same exact-test step; no runtime path is eligible for this lane.
+    // require explicit regular-blob + Node-only or existing dependency proof.
+    // All run in the exact-test step; no runtime path is eligible for this lane.
     const testPaths = rows.filter((_,i)=>i % 2 === 1);
     if (rows.length >= 2 && rows.length <= 24 &&
         new Set(testPaths).size === testPaths.length &&
@@ -1096,7 +1142,12 @@ export function planPublicServicesEvent(env = process.env, git = execFileSync) {
           if (status === 'A') {
             const source = String(git('git',['show','HEAD:'+path],options));
             const entry = String(git('git',['ls-tree','HEAD','--',path],options));
-            if (!verifiedAddedPublicUnitTest(path,source,entry)) { valid=false; break; }
+            if (!verifiedAddedPublicUnitTest(path,source,entry)) {
+              const readBase=(kind,file)=>String(git('git',kind==='tree' ?
+                ['ls-tree',diffBase,'--',file] : ['show',diffBase+':'+file],options));
+              if (!verifiedAddedPublicDependencyTest(path,source,entry,readBase)) { valid=false; break; }
+              dependencyFree=false;
+            }
           } else if (!NODE_ONLY_PUBLIC_TESTS.has(path) ||
             !isDependencyFreePublicTest(path,String(git('git',['show','HEAD:'+path],options)))) {
             dependencyFree=false;
