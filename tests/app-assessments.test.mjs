@@ -1,3 +1,4 @@
+import './personality-v14-source-completion.test.mjs'
 import './ipip-neo120-facets-2026.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'

@@ -40,6 +40,8 @@ test('owner scoped explicit save and separate report; no browser storage or AI c
  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8'),ui=read('../components/app/personality-v13-reflection.jsx'),hub=read('../components/app/personality-assessment-v13-hub.jsx'),player=read('../components/app/personality-v13-lesson-player.jsx')
  for(const s of ['createJournalSaver(appFetch,accountId)','await saver.current.save(draft.current)','readV13Reflection(entry)','onSaved?.(entry)',"mode!=='result'"])assert.ok(ui.includes(s),s)
  assert.doesNotMatch(ui,/localStorage|sessionStorage|gemini|fetch\(/i)
- for(const s of ['latestV13Reflections(journal.entries)','data-v13-reflection-progress','data-v13-reflection-results',"key={state.id+':'+activeLesson.number}","journal.accountId===state.id","old.accountId===state.id"])assert.ok(hub.includes(s),s)
- assert.ok(player.includes('record={reflectionRecord}'));assert.ok(player.includes('disabled={busy}'))
+ for(const s of ["key={state.id+':'+activeLesson.number}","journal.accountId===state.id"])assert.ok(hub.includes(s),s)
+ // Historical journal codecs stay intact, but no original questionnaire is offered in the professional course.
+ assert.doesNotMatch(hub,/latestV13Reflections|data-v13-reflection-progress|data-v13-reflection-results/)
+ assert.doesNotMatch(player,/PersonalityV13Reflection|V13_REFLECTION_COPY|reflectionRecord/)
 })
