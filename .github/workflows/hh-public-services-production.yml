@@ -351,14 +351,18 @@ jobs:
         run: |
           set -euo pipefail
           files=()
-          # The BASE/HEAD event impact planner already verified status=M only.
-          # Repeat the check against the tested two-parent merge, then execute
-          # every modified unit contract. Never infer success from zero tests.
-          while IFS= read -r -d '' status && IFS= read -r -d '' file; do
-            [[ "$status" == M && "$file" =~ ^tests/(holistic-|alchemy-|remote-|direction-|public-service)[a-zA-Z0-9._-]*\.test\.mjs$ ]] || exit 1
-            [[ -f "$file" ]] || exit 1
+          # Re-read the ENTIRE tested merge delta, not just tests/. An added
+          # regular Node-only contract was already proven by the planner.
+          # A failed git command, malformed row or runtime path fails closed.
+          rows="$(mktemp)"
+          trap 'rm -f "$rows"' EXIT
+          git diff --no-renames --name-status -z HEAD^1 HEAD > "$rows"
+          while IFS= read -r -d '' status; do
+            IFS= read -r -d '' file || exit 1
+            [[ ( "$status" == M || "$status" == A ) && "$file" =~ ^tests/(holistic-|alchemy-|remote-|direction-|public-service)[a-zA-Z0-9._-]*\.test\.mjs$ && "$file" != *..* ]] || exit 1
+            [[ -f "$file" && ! -L "$file" ]] || exit 1
             files+=("$file")
-          done < <(git diff --no-renames --name-status -z HEAD^1 HEAD -- tests/)
+          done < "$rows"
           (( ${#files[@]} > 0 && ${#files[@]} <= 12 )) || exit 1
           node --test "${files[@]}"
 
