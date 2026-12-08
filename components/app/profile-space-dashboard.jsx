@@ -5,7 +5,6 @@ import Link from 'next/link'
 import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import ProfileProgramRequest from './profile-program-request'
-import { ExtraHelpPanel } from './extra-help-panel'
 import TempleMysteriesLanding from './temple-mysteries-landing'
 import { TEMPLE_MYSTERIES, TEMPLE_TRADITIONS } from '@/lib/app/temple-mysteries.mjs'
 import { PotentialProgram, potentialProgramCopy } from '@/components/potential-program'
@@ -525,7 +524,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       supportTitle={goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'?(chosenTradition.title?.[selected]||TEMPLE_MYSTERIES[selected].title):currentFormat.title[selected]):null}
       supportRequest={goalFormatsActive && goalFormat==='pro'?TEMPLE_MYSTERIES[selected].request+(chosenTradition.title?' '+chosenTradition.title[selected]+'.':''):undefined}
       supportIntro={goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'&&chosenTradition.description?chosenTradition.description[selected]:currentFormat[selected][1]):null}
-      formatCards={goalFormatsActive?<GoalFormatCards locale={selected} format={goalFormat} onChange={openGoalFormatDetails} formats={visibleGoalFormats}/>:null}
+      formatCards={goalFormatsActive && !(goalFormat==='pro' && chosenTradition.id==='overview')?<GoalFormatCards locale={selected} format={goalFormat} onChange={openGoalFormatDetails} formats={visibleGoalFormats}/>:null}
       supportSlides={!goalFormatsActive?null:goalFormat==='basic'?<>
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="diagnostics"/>
         <ClarityStartLink locale={selected} className={styles.clarityPersonal}>
@@ -543,10 +542,6 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         </details>
       </>:<>
         <TempleMysteriesLanding locale={selected} tradition={chosenTradition.id}/>
-        {chosenTradition.id==='overview' && <>
-          <ExtraHelpPanel locale={selected} proMode/>
-          <ExpressProgramOverview locale={selected} copy={c} onlyPart="constellations"/>
-        </>}
       </>}>
       <ProfileSpaceFocus locale={selected} root={root} accountId={accountId} />
     </ProfileGoalConsole>}
