@@ -1215,3 +1215,13 @@ test('gated Mini relay omits ordinary steering but retains separate practice per
  assert.match(miniBackgroundAccent(mini('guide-one-cue-and-wait'),{recognitionFailed:true}).text,/Do not infer an answer or permission/)
  assert.equal(miniBackgroundAccent(mini('invite-practice-consent')).key,'invite-practice-consent:ground')
 })
+
+test('native practice and private relay accents preserve safety assessment and do not synthesize a new turn',()=>{
+ const mini='Mini180 application cue, not a human utterance or consent: '+JSON.stringify({action:'assess-safety',stage:'ground'})
+ assert.equal(miniBackgroundAccent(mini).text,mini)
+ const native=load('components/anti-stress-native-rehearsal.jsx')
+ assert.match(native,/geminiLiveDirectorMessage\(accent\.text\)/)
+ assert.match(native,/requiredCorrection=\(r\.turnDirector\|\|accent\?\.explicitReview\)\?correction:null/)
+ const relay=load('lib/coaching/clarity-trusted-live-connection.mjs')
+ assert.match(relay,/safeBoundary&&geminiLiveAudioRms/)
+})
