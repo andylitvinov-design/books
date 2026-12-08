@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import {expressRelaxDialogueOpening} from '../lib/coaching/express-relax.mjs'
-import {relaxChatPreferenceSpec,createRelaxChatPreferenceCapture} from '../lib/coaching/relax-chat-preferences.mjs'
-import {matchNativeRehearsalQuestion} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,matchNativeRehearsalQuestion} from '../lib/coaching/native-rehearsal-protocol.mjs'
 
 test('opening and playback cannot feed back into Gemini, including the acoustic tail',()=>{
  const gate=new NativeCoachInputGate()
@@ -226,8 +225,8 @@ test('Caesar contractions do not bypass replay guard; a normal empathic response
 
 test('unverified opening repair retains exact consent but never replays the authored introduction',()=>{
  for(const coachId of ['caesar','mira','max','harry','genie','alex','sofia','merlin'])for(const locale of ['en','ru']){
-  const spec=relaxChatPreferenceSpec({program:'anti-stress',courseSessionId:'anti_stress_mini',locale},coachId,{compactExpress:true})
-  const cap=createRelaxChatPreferenceCapture('repair',spec,matchNativeRehearsalQuestion)
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
+  const cap=createNativeRehearsalCapture('repair',spec)
   const question=spec.fields[0].question
   const suffix=question.slice([...question.matchAll(/[.!…]\s+/gu)].at(coachId==='caesar'?-3:-2).index).replace(/^[.!…]\s+/u,'')
   assert.equal(matchNativeRehearsalQuestion(spec,suffix)?.id,'start_permission')
@@ -241,5 +240,8 @@ test('unverified opening repair retains exact consent but never replays the auth
   assert.ok(correction.includes('Never greet, introduce yourself'))
   assert.equal(cap.nextCorrection(),null)
   assert.equal(cap.canPractice(),false)
+  const plan=createNativeRehearsalCapture('unbound',spec).planHumanReply('yes')
+  assert.ok(plan.instruction.includes(suffix))
+  assert.ok(!plan.instruction.includes(question))
  }
 })
