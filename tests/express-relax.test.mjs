@@ -852,8 +852,15 @@ test('Compact Express protocol rail cannot pass uncaptured checkpoints or anothe
   const empty=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
   assert.equal(empty.position,1);assert.equal(empty.recorded,0);assert.equal(empty.blockedByProtocol,true);assert.equal(empty.observedPosition,2)
   ask(field('start_permission'));reply(field('start_permission').options[0].value)
+  // Caesar is a separate three-minute Mini protocol. Unlike Seven Arts,
+  // it still requires the response to his perspective in the contact stage.
+  if(personaId==='caesar'){
+   const contactGap=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
+   assert.equal(contactGap.position,1);assert.equal(contactGap.recorded,1);assert.equal(contactGap.blockedByProtocol,true)
+   ask(field('coach_reflection'));reply(field('coach_reflection').options[0].value)
+  }
   const ready=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
-  assert.equal(ready.position,2);assert.equal(ready.recorded,1);assert.ok(!ready.blockedByProtocol)
+  assert.equal(ready.position,2,personaId+' '+locale);assert.equal(ready.recorded,personaId==='caesar'?2:1);assert.ok(!ready.blockedByProtocol)
   const drift=nativeRehearsalStageRail(spec,c.snapshot(),'integration',93)
   assert.equal(drift.position,2);assert.equal(drift.blockedByProtocol,true)
   const wrong=nativeRehearsalStageRail(spec,{...c.snapshot(),releaseId:'different-release'},'state',93)
