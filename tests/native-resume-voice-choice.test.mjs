@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
-import {chooseResume as choose,resumeChoiceCue as cue,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume as choose,resumeChoiceCue as cue,resumeNavigationContext as navigationContext,resumeNavigationReplyCue as navigationReply,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
 test('explicit microphone evidence is required',()=>{
  for(const [locale,phrase,expected] of [['ru','Продолжим!','continue'],['ru','Начнём заново','restart'],['en','Continue please','continue'],['en',"Let's start over",'restart']]){
   assert.equal(choose(phrase,locale,{humanSpeech:true}),expected)
@@ -19,6 +19,29 @@ test('application-owned localized cue',()=>{
   assert.match(packet.clientContent.turns[0].parts[0].text,/NOT HUMAN SPEECH OR CONSENT/)
  }
  assert.match(cue('ru','mira').clientContent.turns[0].parts[0].text,/Рада вас видеть/)
+})
+test('Phase 0 answers contextual questions without exposing previous answers or implying a choice',()=>{
+ const recovery={kind:'resume',entry:{id:'private-note',revision:4,text:'PRIVATE_HISTORY'},cursor:'practice_feedback',remaining:95}
+ const preview={id:'private-note',revision:4,fields:[{id:'one'},{id:'two'}],rows:[{fieldId:'one',status:'candidate',value:'PRIVATE_ANSWER',label:'PRIVATE_LABEL'}]}
+ assert.deepEqual(navigationContext(recovery,preview),{checkpoint:'practice_feedback',savedAnswerCount:1,total:2})
+ assert.deepEqual(navigationContext(recovery,{...preview,rows:[]}),{checkpoint:'practice_feedback',savedAnswerCount:0,total:2})
+ assert.equal(navigationContext(recovery,{...preview,revision:3}),null)
+ assert.equal(navigationContext({...recovery,cursor:'PRIVATE_CURSOR'},preview),null)
+ assert.equal(navigationContext(recovery,{...preview,rows:[preview.rows[0],preview.rows[0]]}),null)
+ for(const [locale,question] of [['ru','А где мы остановились?'],['en','Where did we leave off?']]){
+  for(const coach of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
+   assert.equal(choose(question,locale,{humanSpeech:true}),null)
+   const packet=navigationReply(locale,coach,true,null,recovery,preview)
+   assert.equal(packet.clientContent.turnComplete,true)
+   const text=packet.clientContent.turns[0].parts[0].text
+   assert.match(text,/CONTEXTUAL FOLLOW-UP/)
+   assert.match(text,/Answer a direct question first/)
+   assert.match(text,/"checkpoint":"practice_feedback","savedAnswerCount":1,"total":2/)
+   assert.doesNotMatch(text,/PRIVATE_|private-note|revision/)
+   assert.match(text,/Do not begin the scenario/)
+   assert.match(navigationReply(locale,coach,false,null,recovery,preview).clientContent.turns[0].parts[0].text,/only an explicit restart/)
+  }
+ }
 })
 test('stale checkpoint does not match',()=>{
  const x={kind:'resume',entry:{id:'a',revision:2},cursor:'start_permission',remaining:96}
