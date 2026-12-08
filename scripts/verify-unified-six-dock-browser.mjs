@@ -703,7 +703,12 @@ try{
  await page.waitForURL(/\/ru\/business\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="business"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-business-landing] [data-profile-business]")).toBeVisible({timeout:30000});
+ await expect(page.locator("[data-business-view-tabs] a")).toHaveText(["Кратко","Подробно","Записаться"]);
+ await expect(page.locator("[data-business-report-pdf]")).toHaveCount(0);
+ await page.locator('[data-business-view-tab="details"]').click();
  await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
+ await page.locator('[data-business-view-tab="summary"]').click();
+ await expect(page.locator("[data-business-benefits]")).toBeVisible();
  await expect(page.locator("[data-business-book-consultation]")).toBeVisible();
  await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Бизнес-цель","Личная цель"]);
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
