@@ -83,6 +83,8 @@ jobs:
         shell: bash
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          HH_SOURCE_HEAD: ${{ github.event.pull_request.head.sha }}
+          HH_SOURCE_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD^2)" == "$EXPECTED_HEAD" ]] || { echo 'Unexpected PR merge checkout' >&2; exit 1; }
@@ -90,6 +92,11 @@ jobs:
           if [[ -n "$changed" ]]; then echo 'changed=true' >> "$GITHUB_OUTPUT"; else echo 'changed=false' >> "$GITHUB_OUTPUT"; fi
           critical="$(git diff --name-only HEAD^1 HEAD -- 'lib/public-home-css-delivery.mjs' 'tests/public-home-css-delivery.test.mjs' 'lib/public-html-snapshot-encoding.mjs' 'tests/public-html-snapshot-encoding.test.mjs' 'lib/public-coach-directory-media.mjs' 'tests/public-coach-directory-media.test.mjs')"
           if [[ -n "$critical" ]]; then echo 'critical_css=true' >> "$GITHUB_OUTPUT"; else echo 'critical_css=false' >> "$GITHUB_OUTPUT"; fi
+          if [[ -f scripts/ci-specialist-source-only.mjs ]] && git diff --quiet HEAD^1 HEAD -- scripts/ci-specialist-source-only.mjs; then
+            node scripts/ci-specialist-source-only.mjs perf
+          else
+            echo 'source_only=false' >> "$GITHUB_OUTPUT"
+          fi
       - name: Public allowlist and CSP unit tests
         if: steps.snapshot_scope.outputs.changed == 'true'
         run: node --test tests/public-html-snapshot.test.mjs tests/public-html-snapshot-encoding.test.mjs
@@ -97,13 +104,13 @@ jobs:
         if: steps.snapshot_scope.outputs.critical_css == 'true'
         run: node --test tests/public-home-css-delivery.test.mjs tests/public-coach-directory-media.test.mjs
       - name: Restore protected production npm cache for build-required audits
-        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && ((github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true') }}
         uses: actions/cache/restore@v4
         with:
           path: ~/.npm
           key: node-cache-${{ runner.os }}-x64-npm-${{ hashFiles('package-lock.json') }}
       - name: Restore protected production Next compiler cache for build-required audits
-        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && ((github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true') }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -111,24 +118,24 @@ jobs:
             tsconfig.tsbuildinfo
           key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
       - name: Stage checksum-verified FFmpeg before npm lifecycle
-        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && ((github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true') }}
         uses: ./.github/actions/ci-ffmpeg-static
       - name: Install exact lockfile dependencies
-        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && ((github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true') }}
         run: npm ci --no-audit --no-fund
       - name: Materialize checksum-verified FFmpeg after npm install
-        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && ((github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true') }}
         uses: ./.github/actions/ci-ffmpeg-static
         with:
           stage: materialize
       - name: Check full production build of Draft performance PR
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true' }}
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true' }}
         run: |
           npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
       - name: Measure stylesheet requests and document payloads on the exact PR build
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true' }}
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -143,7 +150,7 @@ jobs:
           node scripts/measure-home-css-network.mjs http://127.0.0.1:3399 | tee /tmp/hh-home-css-metrics.json
           { echo '## Homepage network first paint (uncompressed)'; echo '```json'; cat /tmp/hh-home-css-metrics.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Build exact protected PR BASE in isolated local worktree for fair Lighthouse comparison
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true' }}
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true' }}
         timeout-minutes: 16
         shell: bash
         env:
@@ -162,7 +169,7 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/node_modules" "$baseline_dir/node_modules"
           (cd "$baseline_dir" && npm run build)
       - name: Compare protected BASE vs current PR on same local transport (mobile Lighthouse 13.6)
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true' }}
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true' }}
         timeout-minutes: 27
         shell: bash
         env:
@@ -245,7 +252,7 @@ jobs:
           done
           node scripts/report-home-mobile-compare.mjs artifacts/home-perf
       - name: Save matched slow-4G evidence for first-screen release review
-        if: always() && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true'
+        if: always() && steps.snapshot_scope.outputs.source_only != 'true' && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: hh-home-lighthouse-${{ github.run_id }}
@@ -253,19 +260,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Actual Next production build and public document generation
-        if: steps.snapshot_scope.outputs.changed == 'true'
+        if: steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'
         env:
           HH_PUBLIC_HTML_STATIC_PILOT: 'true'
           NEXT_TELEMETRY_DISABLED: '1'
         run: node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs
       - name: Restore production-owned Playwright browsers (read-only)
-        if: steps.snapshot_scope.outputs.changed == 'true'
+        if: steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: hh-public-browser-blobs-${{ runner.os }}-${{ runner.arch }}-pw1.63.0-v1
       - name: Install pinned Chromium and WebKit
-        if: steps.snapshot_scope.outputs.changed == 'true'
+        if: steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/hh-static-browser" --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.63.0
@@ -292,7 +299,7 @@ jobs:
             fi
           fi
       - name: Verify local production document routing, isolation and hydration
-        if: steps.snapshot_scope.outputs.changed == 'true'
+        if: steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'
         env:
           HH_PUBLIC_HTML_STATIC_PILOT: 'true'
           NEXT_TELEMETRY_DISABLED: '1'
@@ -312,7 +319,7 @@ jobs:
           [[ "$ready" == true ]]
           node scripts/verify-public-html-snapshot-local.mjs
       - name: Preserve actual My Coach before/after browser evidence
-        if: always() && steps.snapshot_scope.outputs.critical_css == 'true'
+        if: always() && steps.snapshot_scope.outputs.critical_css == 'true' && steps.snapshot_scope.outputs.source_only != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: hh-my-coach-css-parity-${{ github.run_id }}

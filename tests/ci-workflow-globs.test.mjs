@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parsePrTrigger, matchesTrigger, trustedConditionalJobs } from '../lib/ci/specialist-aggregate.mjs';
+import { sourceOnlyTests, sourceOnlyDiff, sourceOnlyCheckout } from '../scripts/ci-specialist-source-only.mjs';
 
 const workflow = (name) => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
 
@@ -962,7 +963,7 @@ test('IA cheap preflight checks out only its source contracts, not the full webs
   assert.match(preflight,/sparse-checkout-cone-mode: false/);
   const paths=preflight.split('sparse-checkout: |\n')[1]?.split('\n      - ')[0]
     .trim().split('\n').map(line=>line.trim());
-  const expected=["/scripts/verify-ia-v2.mjs","/scripts/ia-v2-loopback-proxy.mjs","/scripts/ia-public-navigation-diagnostics.mjs","/scripts/ci-pr-readiness.mjs","/tests/ia-v2-loopback-proxy.test.mjs","/tests/ia-public-navigation-diagnostics.test.mjs","/app/holistic-house-home.css"];
+  const expected=["/scripts/verify-ia-v2.mjs","/scripts/ia-v2-loopback-proxy.mjs","/scripts/ia-public-navigation-diagnostics.mjs","/scripts/ci-pr-readiness.mjs","/scripts/ci-specialist-source-only.mjs","/tests/ia-v2-loopback-proxy.test.mjs","/tests/ia-public-navigation-diagnostics.test.mjs","/app/holistic-house-home.css"];
   assert.deepEqual(paths,expected);
   const sourcePath=file=>new URL('../'+file,import.meta.url);
   for(const testPath of ['tests/ia-v2-loopback-proxy.test.mjs','tests/ia-public-navigation-diagnostics.test.mjs']){
@@ -1005,4 +1006,35 @@ test('IA and public performance restore pinned browser caches and repair only af
   assert.ok(perf.includes('await engine.launch({headless: true, timeout: 15000})'));
   assert.ok(perf.includes('Restore protected production Next compiler cache for build-required audits'));
   assert.ok(perf.includes('Actual Next production build and public document generation'));
+});
+
+
+test('specialist test-only fast paths retain exact SHA and fail closed on runtime changes',()=>{
+  const z=String.fromCharCode(0);
+  for(const [kind,paths] of Object.entries(sourceOnlyTests)){
+    for(const path of paths){
+      const good=['M',path,''].join(z);
+      assert.equal(sourceOnlyDiff(kind,good),true,path);
+      for(const status of ['A','D','T','R100','C100']) assert.equal(sourceOnlyDiff(kind,[status,path,''].join(z)),false);
+      assert.equal(sourceOnlyDiff(kind,good+'M'+z+'app/api/auth/route.js'+z),false);
+      assert.equal(sourceOnlyDiff(kind,good+good),false);
+      assert.equal(sourceOnlyDiff(kind,good.slice(0,-1)),false);
+      assert.equal(sourceOnlyDiff(kind,''),false);
+      const merge='a'.repeat(40),base='b'.repeat(40),head='c'.repeat(40);
+      const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:'codex/public-book-library',GITHUB_SHA:merge,HH_SOURCE_BASE:base,HH_SOURCE_HEAD:head};
+      const fakeGit=(_cmd,args)=>args[0]==='diff'?good:({'HEAD':merge,'HEAD^1':base,'HEAD^2':head})[args[1]];
+      assert.equal(sourceOnlyCheckout(kind,env,fakeGit),true);
+      for(const change of [{GITHUB_EVENT_NAME:'workflow_dispatch'},{HH_SOURCE_HEAD:'d'.repeat(40)},{HH_SOURCE_BASE:'e'.repeat(40)},{GITHUB_SHA:'f'.repeat(40)}])
+        assert.equal(sourceOnlyCheckout(kind,{...env,...change},fakeGit),false);
+      assert.equal(sourceOnlyCheckout(kind,env,()=>{throw Error('git unavailable')}),false);
+    }
+  }
+  const ia=workflow('ia-v2.yml'),perf=workflow('hh-public-performance-audit.yml');
+  assert.ok(ia.includes('node scripts/ci-specialist-source-only.mjs ia'));
+  assert.ok(perf.includes('node scripts/ci-specialist-source-only.mjs perf'));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.source_only != 'true' && 'postgres:17-alpine'"));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.source_only != 'true' && 'redis:7-alpine'"));
+  assert.ok(perf.includes("steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'"));
+  for(const file of sourceOnlyTests.ia) assert.ok(ia.split('\n  verify:')[0].includes(file));
+  for(const file of sourceOnlyTests.perf) assert.ok(perf.includes(file),file);
 });

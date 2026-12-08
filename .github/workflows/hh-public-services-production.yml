@@ -582,16 +582,24 @@ jobs:
             # requires both lanes; manual QA still collects all case evidence.
             finished=''
             if wait -n -p finished "$lane_a_pid" "$lane_b_pid"; then
-              if [[ "$finished" == "$lane_a_pid" ]]; then
+              if [[ "${finished:-}" == "$lane_a_pid" ]]; then
                 wait "$lane_b_pid" || status=1
-              elif [[ "$finished" == "$lane_b_pid" ]]; then
+              elif [[ "${finished:-}" == "$lane_b_pid" ]]; then
                 wait "$lane_a_pid" || status=1
               else
                 status=1
               fi
             else
-              status=1
-              kill "$lane_a_pid" "$lane_b_pid" 2>/dev/null || true
+              wait_code=$?
+              # bash wait -n may see no running job if both fast lanes
+              # already exited. Reap their exact statuses, never infer PASS.
+              if (( wait_code == 127 )) && [[ -z "${finished:-}" ]]; then
+                wait "$lane_a_pid" || status=1
+                wait "$lane_b_pid" || status=1
+              else
+                status=1
+                kill "$lane_a_pid" "$lane_b_pid" 2>/dev/null || true
+              fi
             fi
             if (( status != 0 )); then
               echo "::error::Public Services acceptance failed; stopping remaining PR cases"
