@@ -81,8 +81,8 @@ export default async function BusinessPage({ params, searchParams }: Props) {
   const format: BusinessFormat = query?.tab === "personal-goal" || query?.tab === "advanced" ? "advanced" : "basic";
   const ft = formatCopy[locale];
   const href = "/" + locale + "/business";
-  const tradition = query?.tradition === "greek" || query?.tradition === "egyptian" ? query.tradition : "about";
-  const traditions = [{id:"about",en:"About",ru:"О программе",es:"Acerca de"},{id:"greek",en:"Greek",ru:"Греческая",es:"Griega"},{id:"egyptian",en:"Egyptian",ru:"Египетская",es:"Egipcia"}] as const;
+  const tradition = query?.tradition === "greek" || query?.tradition === "egyptian" || query?.tradition === "talisman" ? query.tradition : "about";
+  const traditions = [{id:"about",en:"About",ru:"О программе",es:"Acerca de"},{id:"greek",en:"Greek",ru:"Греческая",es:"Griega"},{id:"egyptian",en:"Egyptian",ru:"Египетская",es:"Egipcia"},{id:"talisman",en:"Talisman",ru:"Талисман",es:"Talismán"}] as const;
   const topTabs = <nav className={styles.tabs} aria-label={ft.choose} data-business-top-tabs>
     {formats.map(({id,title,Icon,tab,query})=><Link key={id} href={href+query} data-business-tab={tab} data-business-format-tab={id} aria-current={format===id?"page":undefined} prefetch={false}><Icon size={24} aria-hidden="true"/>{title[locale]}</Link>)}
   </nav>;
@@ -92,7 +92,7 @@ export default async function BusinessPage({ params, searchParams }: Props) {
       <SupportBrandBar locale={locale} destination="business" businessAdvanced={format==="advanced"} />
       {format==="advanced" && <div className={styles.goalNav} data-personal-goal-top-nav>
         {topTabs}
-        <nav className={styles.tabs+" "+styles.traditionTabs} aria-label={{en:"Coaching traditions",ru:"Традиции коучинга",es:"Tradiciones de coaching"}[locale]} data-personal-goal-tradition-tabs>
+        <nav className={styles.tabs+" "+styles.traditionTabs} aria-label={{en:"Personal goal program",ru:"Программа личной цели",es:"Programa de meta personal"}[locale]} data-personal-goal-tradition-tabs>
           {traditions.map(item=><Link key={item.id} href={href+"?tab=personal-goal"+(item.id==="about"?"":"&tradition="+item.id)} data-personal-goal-tradition={item.id} aria-current={tradition===item.id?"page":undefined} prefetch={false}>{item[locale]}</Link>)}
         </nav>
       </div>}

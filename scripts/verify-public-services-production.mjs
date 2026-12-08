@@ -878,7 +878,7 @@ try {
       await expect(business.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(business.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(business.locator("[data-goal-step]")).toHaveCount(8);
-      await expect(business.locator("[data-personal-goal-tradition-tabs] a")).toHaveCount(3);
+      await expect(business.locator("[data-personal-goal-tradition-tabs] a")).toHaveCount(4);
       await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
       const goalRequest=business.locator("[data-goal-program-landing] [data-program-request-trigger]");
       await expect(goalRequest).toHaveCount(1);
@@ -892,6 +892,28 @@ try {
       await expect(business.locator('[data-business-tab="extra-support"]')).toHaveCount(0);
       if(width<=430)await expect(businessBrand.locator('a[lang="ru"]')).toHaveAttribute("href","/ru/business?tab=personal-goal");
       await assertViewport(page,locale+"/consulting-personal-goal/"+width);
+      for(const tradition of ["greek","egyptian","talisman"]){
+        await business.locator('[data-personal-goal-tradition="'+tradition+'"]').click();
+        await expect(business.locator('[data-personal-goal-tradition="'+tradition+'"]')).toHaveAttribute("aria-current","page");
+        const overview=business.locator('[data-goal-landing-tradition="'+tradition+'"]');
+        await expect(overview).toBeVisible();
+        const screens=overview.locator("[data-goal-landing-screen]");
+        await expect(screens).toHaveCount(8);
+        await expect(business.locator("[data-goal-step],[data-goal-compact-session]")).toHaveCount(0);
+        await expect(overview.locator("[data-goal-session-channel]")).toHaveCount(tradition==="talisman"?0:8);
+        await expect(overview.locator("[data-goal-channel-description]")).toHaveCount(tradition==="talisman"?0:8);
+        await expect(overview.locator("[data-goal-session-support]")).toHaveCount(tradition==="talisman"?8:0);
+        for(let n=1;n<=8;n++){
+          const screen=overview.locator('[data-program-session="'+n+'"]');
+          await expect(screen).toBeVisible();
+          await expect(screen.locator("h2")).not.toBeEmpty();
+          await expect(screen.locator("ul li")).toHaveCount(3);
+        }
+        await expect(business.locator("[data-goal-program-landing] [data-program-request-trigger]")).toHaveCount(1);
+        await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-description-start]")).toHaveCount(0);
+        await assertViewport(page,locale+"/personal-goal/"+tradition+"/"+width);
+        if(width===390)for(const n of [1,8])await overview.locator('[data-program-session="'+n+'"]').screenshot({path:output+'/personal-goal-'+tradition+'-'+locale+'-'+n+'-390.png'});
+      }
       await page.goto(origin+"/"+locale+"/business?tab=extra-support",{waitUntil:"domcontentloaded"});
       await expect(business).toHaveAttribute("data-business-format","basic");
       await expect(business.locator("[data-profile-business]")).toBeVisible();
