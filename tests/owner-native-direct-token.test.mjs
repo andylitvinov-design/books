@@ -460,14 +460,17 @@ test('mixed speech and names survive the Native transcript and protocol script g
 
 
 import {FREE_TURN_DIRECTOR_VERSION,FREE_TURN_DIRECTOR_TOOL,freeTurnDirectorEligible,createFreeTurnDirector} from '../lib/coaching/free-coach-turn-director.mjs'
-test('owner Free turn director tool is locked in the token and mirrored on resume only in the explicit Express pilot',async()=>{
+test('new owner tokens cannot re-enable the retired synchronous turn Director; legacy setup remains compatible',async()=>{
  const selection={personaId:'sofia',locale:'ru',courseSessionId:'anti_stress_mini'},now=Date.now();let body
  const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,enableTurnDirector:true,fetcher:async(url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:credential})}}})
- assert.equal(token.turnDirector,FREE_TURN_DIRECTOR_VERSION);assert.ok(body.fieldMask.includes('tools'));assert.match(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/SYNCHRONOUS TURN DIRECTOR/)
- for(const handle of [null,'fixture-resume'])assert.deepEqual(geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',handle,token.turnDirector).setup.tools,body.bidiGenerateContentSetup.tools)
- assert.equal(body.bidiGenerateContentSetup.tools[0].functionDeclarations[0].name,FREE_TURN_DIRECTOR_TOOL)
+ assert.equal(token.turnDirector,undefined);assert.ok(body.fieldMask.includes('tools'));assert.doesNotMatch(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/SYNCHRONOUS TURN DIRECTOR/)
+ assert.match(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/LIVE DIALOGUE OWNERSHIP/)
+ assert.deepEqual(body.bidiGenerateContentSetup.tools,[])
+ for(const handle of [null,'fixture-resume'])assert.equal(geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',handle,null).setup.tools,undefined)
+ const legacy=geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',null,FREE_TURN_DIRECTOR_VERSION).setup
+ assert.equal(legacy.tools[0].functionDeclarations[0].name,FREE_TURN_DIRECTOR_TOOL)
  assert.equal(freeTurnDirectorEligible('clarity','clarity_day_1','sofia'),false);assert.equal(freeTurnDirectorEligible('anti-stress','anti_stress_mini','caesar'),false)
- assert.throws(()=>geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_ground',null,token.turnDirector))
+ assert.throws(()=>geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_ground',null,FREE_TURN_DIRECTOR_VERSION))
 })
 test('local director blocks undirected speech and replay; tool receives no arbitrary arguments',()=>{
  const plans=[],d=createFreeTurnDirector({capture:{planHumanReply:(text,options)=>{plans.push({text,options});return {instruction:'authored static',awaitVerification:'ready',holdAudio:true}},verifiedContinuation:field=>({field})}})
