@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {approvedGeminiVoice,coachLiveVocalDelivery,coachVocalDelivery,ALEX_LIVE_VOCAL_CONTINUITY,CAESAR_LIVE_VOCAL_CONTINUITY,CAESAR_EN_LIVE_PACING} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {CaesarEnglishLivePace,GeminiLivePcmPlayer,bytesToBase64} from '../lib/coaching/gemini-live-transport.mjs'
 import {CoachLiveOutputLevel} from '../lib/coaching/coach-live-output.mjs'
+import {COACH_LIVE_VOICE_PROFILES,coachLiveVoiceProfile,resolveCoachLiveVoice,normalizeStoredCoachLiveVoice,coachVoiceNumericDirection,coachVoiceDeliveryReceipt} from '../lib/coaching/coach-live-voice-profiles.mjs'
+import {coachIntroAudioPath} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
 import {greetingSpeechRms,archivedCoachReferenceRms} from '../lib/coaching/coach-presentation-reference.mjs'
 
 test('Alex retains approved identity and explicit slower live-only performance in both modes',()=>{
@@ -90,4 +92,31 @@ test('Caesar EN PCM pacing is packet-independent, bounded, resettable and isolat
   assert.deepEqual(buffer,echo);assert.deepEqual(buffer,mirror)
   player.stop();assert.equal(player.playing,false);assert.equal(player.bufferedSamples,0);assert.equal(clears,1)
  }
+})
+
+test('all released RU/EN voice passports pin archive, approved provider and one numeric prompt block',()=>{
+ assert.equal(COACH_LIVE_VOICE_PROFILES.length,20)
+ for(const p of COACH_LIVE_VOICE_PROFILES){
+  assert.equal(coachIntroAudioPath(p.personaId,p.locale),'/api/coaching/intro/'+p.locale+'/'+p.personaId+'?v='+p.presentationVersion.slice(1))
+  assert.ok(p.output.ratePercent>=84&&p.output.ratePercent<=100)
+  assert.ok(Math.abs(p.output.pitchShiftSemitones-12*Math.log2(p.output.ratePercent/100))<.01)
+  if(p.admission!=='approved-live'){assert.equal(approvedGeminiVoice(p.personaId,p.locale),null);continue}
+  assert.equal(approvedGeminiVoice(p.personaId,p.locale),p.voiceName)
+  const stored=normalizeStoredCoachLiveVoice({voice_profile_key:p.profileKey,provider_voice_ref:p.voiceName,editorial_status:'approved',profile:JSON.parse(JSON.stringify(p))},p.personaId,p.locale)
+  assert.equal(stored.source,'database-verified')
+  assert.equal(normalizeStoredCoachLiveVoice({voice_profile_key:p.profileKey,provider_voice_ref:p.voiceName,editorial_status:'approved',profile:{...p,coaching:{...p.coaching,wpmMin:1}}},p.personaId,p.locale),null)
+  for(const mode of ['coaching','therapy']){
+   const selected=resolveCoachLiveVoice(p.personaId,p.locale,p.voiceName,stored)
+   const prompt=coachLiveVocalDelivery(p.personaId,p.locale,p.voiceName,mode,stored)
+   const receipt=coachVoiceDeliveryReceipt(p.personaId,p.locale,p.voiceName,mode,stored)
+   assert.equal(receipt.source,'database-verified');assert.equal(receipt.wpmMin,p[mode].wpmMin)
+   assert.ok(prompt.includes(coachVoiceNumericDirection(selected,mode)))
+   assert.equal((prompt.match(/VOICE DELIVERY PROFILE/g)||[]).length,1)
+   assert.equal((prompt.match(/words per minute/g)||[]).length,1)
+   assert.doesNotMatch(prompt,/\d+(?:\.\d+)?[–-]\d+(?:\.\d+)? s pauses/)
+   assert.equal(resolveCoachLiveVoice(p.personaId,p.locale,p.voiceName,null).source,'release-pinned')
+   assert.ok(!coachVocalDelivery(p.personaId,p.locale,p.voiceName,mode).includes('VOICE DELIVERY PROFILE'))
+  }
+ }
+ assert.equal(coachLiveVoiceProfile('caesar','es'),null)
 })

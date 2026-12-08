@@ -378,3 +378,93 @@ for(const [spec,request,boundary,repair,answer] of [
   }
  }
 })
+
+
+test('explicit spoken consent accepts contraction spelling in every native coach without weakening evidence',async()=>{
+ const {nativeResumeReadyReply}=await import('../lib/coaching/native-session-continuity.mjs')
+ const coaches=['mira','max','harry','genie','alex','sofia','merlin','caesar']
+ for(const personaId of coaches)for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[undefined]:[undefined,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true,...(release?{scenarioReleaseId:release}:{})})
+  const original=JSON.stringify(spec)
+  for(const fieldId of ['start_permission','practice_permission']){
+   const accepted=locale==='ru'?['Да, я готов','Да, я готова']:['Yes, I am ready',"Yes, I'm ready",'Yes, I’m ready']
+   if(fieldId==='start_permission'&&locale==='en')accepted.push("Yes, let's start",'Yes, let’s start')
+   for(const answer of accepted){
+    const {cap,d,field}=reachRelaxField(spec,fieldId)
+    d.coach(field.question);d.human(answer)
+    assert.equal(cap.snapshot().rows.find(row=>row.fieldId===fieldId)?.value,field.options[0].value,personaId+': '+answer)
+   }
+   const rejected=locale==='ru'?['Не готов','Нет','Да, но не сейчас','«Да»','Да?','Может быть да']: ["I'm not ready","I don't agree",'No','Yes, but not now','"Yes"','Yes?','Maybe yes']
+   for(const answer of rejected){
+    const {cap,d,field}=reachRelaxField(spec,fieldId)
+    d.coach(field.question);d.human(answer)
+    assert.notEqual(cap.snapshot().rows.find(row=>row.fieldId===fieldId)?.value,field.options[0].value,personaId+': '+answer)
+    assert.equal(cap.canPractice(),false)
+   }
+   const {cap,d,field}=reachRelaxField(spec,fieldId)
+   d.coach(field.question)
+   cap.observe({inputTranscription:{text:locale==='ru'?'Да':"Yes, I'm ready",finished:false},turnComplete:true},10000)
+   assert.equal(cap.snapshot().rows.some(row=>row.fieldId===fieldId),false,'an interim caption never grants permission')
+  }
+  assert.equal(JSON.stringify(spec),original,'authored spec remains unchanged')
+ }
+ for(const answer of ['Yes',"I'm ready",'I’m ready',"Yes, I'm ready",'Yes, I’m ready'])assert.equal(nativeResumeReadyReply(answer,'en'),true,answer)
+ for(const answer of ['Yes?','"Yes"',"'Yes'",'“Yes”',"I'm not ready","I don't agree",'Yes, but not now','Maybe yes'])assert.equal(nativeResumeReadyReply(answer,'en'),false,answer)
+ for(const answer of ['Да?','«Да»','Нет','Не готов','Да, но не сейчас'])assert.equal(nativeResumeReadyReply(answer,'ru'),false,answer)
+})
+
+
+test('ending after explicit final microphone input retains the answer but never an unfinished coach question',async()=>{
+ const {finalizedObservedInputBoundary,createAntiStressObservedTranscript}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+ for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[undefined]:[undefined,PREVIOUS_EXPRESS_SCENARIO_RELEASE])for(const textlessFinal of [false,true]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true,...(release?{scenarioReleaseId:release}:{})})
+  const {cap,d,field}=reachRelaxField(spec,'opening_preference'),prior=cap.snapshot().rows.length
+  const captions=createAntiStressObservedTranscript(),next=spec.fields.find(value=>value.id==='neutral_anchor'),answer=field.options[0].value
+  d.coach(field.question)
+  const packet={inputTranscription:{text:answer,finished:!textlessFinal},outputTranscription:{text:next.question}}
+  cap.observe(packet,1000);captions.observe(packet,1000)
+  if(textlessFinal){cap.observe({inputTranscription:{finished:true}},1001);captions.observe({inputTranscription:{finished:true}},1001)}
+  assert.equal(cap.snapshot().rows.length,prior)
+  const end=finalizedObservedInputBoundary()
+  assert.deepEqual(JSON.parse(JSON.stringify(end)),{},'a provider JSON packet cannot forge local finalization')
+  const completed=cap.observe(end,1002),rows=captions.observe(end,1002)
+  assert.equal(completed.rows.find(row=>row.fieldId===field.id)?.value,answer)
+  assert.equal(completed.releaseId,spec.releaseId)
+  assert.deepEqual(rows,[{role:'client',text:answer,atMs:1002}],'an unplayed coach draft is never marked delivered')
+  assert.equal(cap.observe(finalizedObservedInputBoundary(),1003),null,'the input is consumed once')
+  // Probe the old instance: the draft next question was not bound as delivered.
+  d.human(next.options[0].value)
+  assert.equal(cap.snapshot().rows.length,prior+1)
+ }
+})
+
+test('local ending never promotes provisional, rejected, echoed, or unbound input',async()=>{
+ const {finalizedObservedInputBoundary}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'alex',compactExpress:true})
+ for(const packet of [
+  {inputTranscription:{text:'Yes',finished:false}},
+  {interimInputTranscription:{text:'Yes'}},
+  {inputTranscription:{text:'Yes'}},
+  {inputTranscription:{text:'Yes',finished:true},inputRejected:true},
+  {inputTranscription:{text:'Yes',finished:true},interrupted:true},
+  {inputTranscription:{text:'Yes',finished:true},interimInputTranscription:{text:'No'}},
+ ]){
+  const cap=createNativeRehearsalCapture(id,spec),d=driver(cap)
+  d.coach(spec.fields[0].question);cap.observe(packet,100)
+  assert.equal(cap.observe(finalizedObservedInputBoundary(),101),null)
+  assert.deepEqual(cap.snapshot().rows,[])
+ }
+ const incompleteQuestion=createNativeRehearsalCapture(id,spec)
+ incompleteQuestion.observe({outputTranscription:{text:spec.fields[0].question},inputTranscription:{text:'Yes',finished:true}},1)
+ assert.equal(incompleteQuestion.observe(finalizedObservedInputBoundary(),2),null,'a question still being spoken cannot authorize the answer')
+ const gate=new NativeCoachInputGate(),noMic=createNativeRehearsalCapture(id,spec),d=driver(noMic)
+ d.coach(spec.fields[0].question)
+ noMic.observe(gate.observedContent({inputTranscription:{text:'Yes',finished:true}}),1)
+ assert.equal(noMic.observe(finalizedObservedInputBoundary(),2),null)
+ const generic=createNativeRehearsalCapture(id,en),gd=driver(generic)
+ gd.coach(en.fields[0].question)
+ generic.observe({inputTranscription:{text:'A concrete fictional outcome',finished:true},outputTranscription:{text:en.fields[1].question}},1)
+ assert.equal(generic.observe(finalizedObservedInputBoundary(),2)?.rows[0].value,'A concrete fictional outcome')
+ gd.human('A neutral support')
+ assert.equal(generic.snapshot().rows.length,1)
+})
