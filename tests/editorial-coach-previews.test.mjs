@@ -31,3 +31,18 @@ test('editorial cards never link to or start live sessions',()=>{
  assert.match(catalog,/visibleEditorialPreviews\.map/)
  assert.match(catalog,/PUBLIC_COACH_PERSONA_IDS\.includes\(preview\.id\)/)
 })
+
+test('first-screen editorial shortcuts open the matching presentation, never a live persona',()=>{
+ const card=readFileSync(new URL('../components/my-coach-editorial-card.jsx',import.meta.url),'utf8')
+ const catalog=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ assert.match(catalog,/data-my-coach-rail/)
+ assert.ok(catalog.indexOf('editorialOptions.map(preview=><MyCoachEditorialShortcut')>catalog.indexOf('PUBLIC_COACH_RAIL_IDS.map'))
+ assert.match(catalog,/editorialOptions\.map\(preview=><MyCoachEditorialShortcut/)
+ assert.match(catalog,/setEditorialOpenId\(id\);setPendingEditorialId\(id\)/)
+ assert.match(catalog,/setDirectoryMode\('ai'\);setSearch\(''\);setTopic\('all'\)/)
+ assert.match(catalog,/open=\{editorialOpenId===preview\.id\}/)
+ assert.match(card,/data-my-coach-editorial-shortcut=\{preview\.id\}/)
+ assert.match(card,/href=\{'#my-coach-editorial-'\+preview\.id\}/)
+ assert.match(card,/id=\{id\+'-toggle'\}/)
+ assert.doesNotMatch(card,/coachSessionHref|MyCoachExpressStart|speechSynthesis|autoPlay|gemini-live/)
+})
