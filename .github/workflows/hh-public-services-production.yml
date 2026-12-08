@@ -227,9 +227,8 @@ jobs:
     defaults:
       run:
         shell: bash
-    # Full verified browser acceptance has exceeded 20m only in post-PASS
-    # artifact/cache cleanup; preserve coverage and avoid false CANCELLED.
-    # 23m is a hard ceiling, not extra test work or a new deployment.
+    # Retain the original 23-minute ceiling. Cache publication is optional
+    # and must not consume the final browser/diagnostic/cleanup budget.
     timeout-minutes: 23
     env:
       CI: 'true'
@@ -238,6 +237,9 @@ jobs:
       HH_PUBLIC_QA_ORIGIN: http://127.0.0.1:3100
       HH_PLAYWRIGHT_PACKAGE: /tmp/hh-public-services-tools/node_modules/playwright
     steps:
+      - name: Record Public Services job budget start
+        id: job_clock
+        run: echo "epoch=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -672,10 +674,34 @@ jobs:
             artifacts/academy-messenger-order/
           retention-days: 7
           if-no-files-found: warn
-      # Explicit save also works after browser failure: a successful, exact
-      # production build is still reusable on a subsequent push to THIS PR.
+      # Optional cache publication must never consume the critical acceptance
+      # tail. A long or failed acceptance, large cache, or unknown clock skips
+      # the write; existing read-only protected/PR cache restores stay enabled.
+      - name: Check optional PR-local compiler cache write budget
+        id: cache_budget
+        if: ${{ success() && github.event_name == 'pull_request' && steps.public_acceptance.outcome == 'success' && steps.public_acceptance.outputs.build_ok == 'true' && steps.next_cache.outputs.cache-hit != 'true' }}
+        env:
+          HH_PUBLIC_JOB_START_EPOCH: ${{ steps.job_clock.outputs.epoch }}
+        run: |
+          node --input-type=module <<'HH_CACHE_BUDGET'
+          import {appendFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          import {publicServicesCacheSaveBudget} from './scripts/ci-public-services-plan.mjs';
+          let save=false;
+          try {
+            const start=Number(process.env.HH_PUBLIC_JOB_START_EPOCH);
+            const now=Math.floor(Date.now()/1000);
+            if(publicServicesCacheSaveBudget(start,now,1)){
+              const raw=execFileSync('du',['-sk','.next/cache'],{encoding:'utf8',timeout:3000});
+              const size=Number(raw.trim().split(/\s+/)[0]);
+              save=publicServicesCacheSaveBudget(start,Math.floor(Date.now()/1000),size);
+            }
+          } catch { /* Unknown optional cache cost => skip the write. */ }
+          appendFileSync(process.env.GITHUB_OUTPUT,'save='+save+'\n');
+          if(!save)console.log('Public Services: optional cache publication skipped to preserve completed acceptance');
+          HH_CACHE_BUDGET
       - name: Save successful PR-local Next.js compiler cache
-        if: ${{ always() && github.event_name == 'pull_request' && steps.public_acceptance.outputs.build_ok == 'true' && steps.next_cache.outputs.cache-hit != 'true' }}
+        if: ${{ success() && steps.cache_budget.outputs.save == 'true' }}
         uses: actions/cache/save@v4
         with:
           path: .next/cache

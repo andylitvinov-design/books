@@ -5,7 +5,7 @@ import { parsePrTrigger, matchesTrigger, expectedWorkflows } from '../lib/ci/spe
 import { requiresRealMediaWebKit } from '../lib/ci/merge-check-light.mjs';
 import test from 'node:test';
 import { approvedTelegramPresentation } from '../lib/crm/telegram-presentation.mjs';
-import { PUBLIC_BROWSER_CASES, PUBLIC_SOURCE_TESTS, verifiedDockOrderOnly, isTempleProgramDelta, planTempleProgramsOnly, planPublicServicesChangedPaths, planPublicServicesEvent, refinePublicServicesPlan, publicServicesDependencyFree, isDependencyFreePublicTest, verifiedAddedPublicUnitTest, verifiedAddedPublicDependencyTest, requiresPublicServicesHeavyPr, publicPlaywrightEngines, isTrustedMandalaOwnerPath, isTrustedCoreCiOwnerPath, verifiedCriticalPublicCases, REVIEWED_VOICE_2629_DELTA, REVIEWED_PHRASES_3006_DELTA , exactReleaseProofAddition, EXACT_RELEASE_PROOF_BLOBS, planPrivatePractitionerMediaRows, PRIVATE_PRACTITIONER_MEDIA_OWNERS, PRIVATE_PRACTITIONER_MEDIA_REVIEWED_ADDITIONS } from '../scripts/ci-public-services-plan.mjs';
+import { publicServicesCacheSaveBudget, PUBLIC_BROWSER_CASES, PUBLIC_SOURCE_TESTS, verifiedDockOrderOnly, isTempleProgramDelta, planTempleProgramsOnly, planPublicServicesChangedPaths, planPublicServicesEvent, refinePublicServicesPlan, publicServicesDependencyFree, isDependencyFreePublicTest, verifiedAddedPublicUnitTest, verifiedAddedPublicDependencyTest, requiresPublicServicesHeavyPr, publicPlaywrightEngines, isTrustedMandalaOwnerPath, isTrustedCoreCiOwnerPath, verifiedCriticalPublicCases, REVIEWED_VOICE_2629_DELTA, REVIEWED_PHRASES_3006_DELTA , exactReleaseProofAddition, EXACT_RELEASE_PROOF_BLOBS, planPrivatePractitionerMediaRows, PRIVATE_PRACTITIONER_MEDIA_OWNERS, PRIVATE_PRACTITIONER_MEDIA_REVIEWED_ADDITIONS } from '../scripts/ci-public-services-plan.mjs';
 
 const workflow = name => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
 const verifyPinnedPublicBrowsers = src => {
@@ -2328,4 +2328,31 @@ test('protected Temple leaf-only edits keep the real program matrix without unre
   assert.ok(harness.includes('for (const width of [320, 390, 430, 1188])'));
   assert.ok(wf.includes('run: node --test tests/temple-mysteries.test.mjs tests/temple-tradition-pages.test.mjs'));
   assert.equal((harness.match(/await page\.goto\(origin \+ "\/" \+ locale \+ "\/services\?assist=quiz"/g)||[]).length,2);
+});
+
+test('optional Public Services cache write never consumes the completed acceptance tail (#6411)',()=>{
+ const s=100000;
+ const budget=(seconds,size)=>publicServicesCacheSaveBudget(s,s+seconds,size);
+ assert.equal(budget(60,1024),true);
+ assert.equal(budget(15*60,128*1024),true);
+ assert.equal(budget(15*60+1,1),false);
+ assert.equal(budget(60,128*1024+1),false);
+ assert.equal(budget(22*60,501750),false);
+ assert.equal(budget(60,501750),false);
+ for(const v of [0,-1,NaN,Infinity,0.5,'1',undefined])
+  assert.equal(publicServicesCacheSaveBudget(s,s+1,v),false);
+ assert.equal(publicServicesCacheSaveBudget(0,s,1),false);
+ assert.equal(publicServicesCacheSaveBudget(s,s-1,1),false);
+ const y=workflow('hh-public-services-production.yml');
+ const tail=y.split('- name: Check optional PR-local compiler cache write budget')[1];
+ assert.ok(tail);
+ assert.match(tail,/success\(\) && github\.event_name == 'pull_request' && steps\.public_acceptance\.outcome == 'success'/);
+ assert.ok(tail.includes("steps.public_acceptance.outputs.build_ok == 'true'"));
+ assert.match(tail,/publicServicesCacheSaveBudget\(start,now,1\)/);
+ assert.match(tail,/timeout:3000/);
+ assert.match(tail,/success\(\) && steps\.cache_budget\.outputs\.save == 'true'/);
+ assert.doesNotMatch(tail,/always\(\)|continue-on-error:\s*true/);
+ assert.ok(y.indexOf('Record Public Services job budget start')<y.indexOf('uses: actions/checkout@v4'));
+ assert.match(y,/timeout-minutes: 23/);
+ verifyPinnedPublicBrowsers(y);
 });
