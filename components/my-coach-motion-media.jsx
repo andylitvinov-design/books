@@ -1,13 +1,13 @@
 'use client'
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/persona-registry.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {coachVisualClip,normalizeCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachNaturalTake,coachNaturalVideoPath,coachVideoPosterPath} from '@/lib/coaching/coach-natural-motion.mjs'
 import styles from './my-coach-motion-media.module.css'
 import {observeDirectoryMedia} from '@/lib/public-coach-directory-media.mjs'
 import SamirMotionVideos from './samir-motion-videos'
 import {samirMotionTake} from '@/lib/coaching/samir-motion.mjs'
-import {releasedReactionMedia,protectedCoachPresence,isCoachPresentationContext,coachPresentationOpening} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
+import {releasedReactionMedia,protectedCoachPresence,isCoachPresentationContext,coachPresentationOpening,releasedCoachPresentationLoop} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
 import {REACTION_V4_RELEASED,REACTION_V5_CAMERA_GROUPS} from '@/lib/coaching/coach-reaction-v4-release.mjs'
 import dynamic from 'next/dynamic'
 // Session-only playback stays outside the public card/homepage critical chunk.
@@ -96,6 +96,18 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     return original&&emotionRelease?.personaId===personaId&&emotionRelease.cameraGroup===cameraGroup?
       {...original,emotionRelease}:original
   },[sessionContext,personaId,cameraGroup,emotionRelease])
+  const sessionReserve=useMemo(()=>{
+    if(!sessionContext)return null
+    if(cameraGroup){
+      const same=releasedCoachPresentationLoop(personaId,REACTION_V4_RELEASED,cameraGroup)
+      // Only a screened neutral presence from the locked camera is eligible.
+      const screened=qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,same)
+      if(screened?.group===cameraGroup&&screened?.anchorHash===released?.anchorHash)return screened
+    }
+    // With no admitted dialogue camera, a separately approved presence clip
+    // is preferable to silently claiming a still portrait is video.
+    return !cameraGroup?qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,protectedCoachPresence(personaId,REACTION_V4_RELEASED)):null
+  },[sessionContext,personaId,cameraGroup,released])
   const sessionPoster=useMemo(()=>sessionContext?protectedCoachPresence(personaId,REACTION_V4_RELEASED)?.poster:null,[sessionContext,personaId])
   function failCamera(group=cameraGroup){setUnavailableCamera(personaId+':'+group)}
   const phaseState=PHASES.has(phase)?phase:'idle'
@@ -167,8 +179,9 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   },[personaId,supported,sessionContext])
   useEffect(()=>{setVideoReady(false)},[mediaIdentity,personaId])
   useEffect(()=>{setOpeningDone(null);setReturnDone(null);setUnavailableCamera(null)},[personaId,presentationActive])
-  const shouldPlay=requestPoster&&supported&&hasVideo&&motionAllowed&&inViewport&&pageVisible&&
-    (presentationActive?Boolean(opening||presentation):sessionContext?Boolean(released):(!protectedHold&&(isGenie||Boolean(src))))
+  const reserveActive=sessionContext&&!protectedHold&&Boolean(sessionReserve)&&(!released||unavailableCamera===personaId+':'+cameraGroup)
+  const shouldPlay=requestPoster&&supported&&hasVideo&&motionAllowed&&(sessionContext||inViewport)&&pageVisible&&
+    (presentationActive?Boolean(opening||presentation):sessionContext?Boolean(released||reserveActive):(!protectedHold&&(isGenie||Boolean(src))))
   useEffect(()=>{
     if(presentationActive||sessionContext)return
     const video=videoRef.current
@@ -189,7 +202,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     data-coach-directory-poster={deferPoster?(requestPoster?'requested':'deferred'):undefined}
     data-coach-directory-poster-src={deferPoster?poster:undefined}
     data-coach-motion-state={state} data-coach-motion-clip={presentationActive?(activePresentation?.id||'still'):released?'reaction-v4':isGenie?samirTake:hasVideo?(greetingSrc||personaId==='merlin'?'greeting-real-v2':personaId==='harry'?harryClip:clip):'still'}
-    data-coach-reaction-mode={presentationActive?(openingActive?'presentation-original':returnActive?'presentation-return':presentation?'presentation-loop':'presentation-still'):sessionContext?(released?'v4':'hd-anchor'):undefined}
+    data-coach-reaction-mode={presentationActive?(openingActive?'presentation-original':returnActive?'presentation-return':presentation?'presentation-loop':'presentation-still'):sessionContext?(reserveActive?'approved-reserve-loop':released?'v4':'hd-anchor'):undefined}
     data-coach-quality-hold={sessionContext&&unavailableCamera===personaId+':'+cameraGroup?'true':undefined}
     data-coach-presentation-loop={presentation?.id}
     data-coach-presentation-opening={openingActive?opening.id:undefined}
@@ -205,7 +218,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
       onError={poster===preferredPoster?()=>setMissingPoster(preferredPoster):undefined} />}
     {deferPoster&&<noscript><img src={poster} className={styles.poster} alt="" draggable={false} loading="lazy" decoding="async" fetchPriority="low"/></noscript>}
     {presentationActive?<CoachPresentationLayers key={personaId} opening={opening} returnClip={returnClip} presence={presentation}
-        openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} pilotActivated={pilotActivated} publicHero={context==='hero'&&deferHiddenHeroMedia} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie
+        openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} pilotActivated={pilotActivated} publicHero={context==='hero'&&deferHiddenHeroMedia} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:reserveActive?<CoachPresentationLayers key={personaId+':reserve:'+sessionReserve.id} opening={null} returnClip={null} presence={sessionReserve} openingActive={false} returnActive={false} enabled={shouldPlay} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie
       ? <SamirMotionVideos take={samirTake} cycle={!neutralOnly&&(state==='idle'||state==='greeting')} onReady={setVideoReady} />
       : <video key={src} ref={videoRef} className={styles.video}
           src={src} poster={poster} muted loop playsInline autoPlay preload="metadata"

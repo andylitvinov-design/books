@@ -17,7 +17,7 @@ const all = [
   ...Object.values(registry.books).map(item => ({ ...item, destinations: [[item.url, 720]] })),
   ...Object.values(registry.images).map(item => ({
     ...item,
-    destinations: [[item.thumb, 256], [item.feature, 960]],
+    destinations: [[item.thumb, 256], [item.feature, 960], ...(item.responsive?.variants ?? []).map(({url,width}) => [url,width])],
   })),
 ];
 const outputRoot = "images/holistic-house/static-card-media/";

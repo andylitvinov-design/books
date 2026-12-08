@@ -286,8 +286,12 @@ test('native dialogue keeps the actual chat and reveals all protocol fields with
  assert.match(protocol,/fields\.map\(field=>\{/)
  assert.match(protocol,/data-native-protocol-field=\{field\.id\}/)
  assert.match(protocol,/data-native-field-status/)
- assert.match(protocol,/if\(!controller\.current\|\|!snapshot\|\|!row\)return/)
- assert.match(protocol,/controller\.current\.approve\(snapshot,row\.fieldId,row\.value,row\.status\)/)
+ assert.match(protocol,/controllerScope\.current\?\.sessionId===sessionId&&controllerScope\.current\?\.accountId===accountId&&controllerScope\.current\?\.spec===spec\?controller\.current:null/)
+ assert.match(protocol,/const accepted=Boolean\(snapshot&&row&&currentController\(\)\?\.approve\(snapshot,row\.fieldId,row\.value,row\.status\)\)/)
+ assert.match(protocol,/setReviewRejected\(!accepted\)/)
+ assert.match(protocol,/data-native-review-rejected/)
+ assert.match(protocol,/useImperativeHandle\(reviewStateRef/)
+ assert.match(protocol,/currentController\(\)\?\.approveMany\(snapshot,selection\)/)
  assert.match(protocol,/createNativeJournalSaver\(appFetch,accountId,spec\)/)
  assert.match(protocol,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed'/)
  assert.doesNotMatch(panel,/if\(capability&&!available&&!running\)return/)
@@ -308,7 +312,7 @@ test('native call does not duplicate the pre-entry disclosure or mint another to
  assert.match(panel,/if\(!current\(\)\|\|!r\.ready\|\|r\.parked\|\|r\.resolvingRecovery\|\|\(!r\.entryReady&&!r\.pendingRecovery\)\|\|r\.micMuted/)
  assert.match(panel,/const suppressed=r\.turnDirector\?\.suppressOutput\(\)===true/)
  assert.match(panel,/const reply=r\.turnDirector\?\{content:inputObserved,audio:packet\.audio\}:r\.inputGate\.filterHumanReply\(inputObserved,packet\.audio,Date\.now\(\)\)/)
- assert.match(panel,/if\(!r\.parked&&!suppressed\)for\(const data of reply\.audio\)/)
+ assert.match(panel,/if\(!packet\.interrupted&&!r\.parked&&!suppressed\)for\(const data of reply\.audio\)/)
  const navigation=panel.slice(panel.indexOf('// Preliminary speech never enters substantive capture'),panel.indexOf('const reply=r.turnDirector?'))
  assert.match(navigation,/if\(r\.pendingRecovery\)/)
  assert.match(navigation,/if\(!r\.parked&&!human&&!suppressed\)for\(const data of packet\.audio\)/)
@@ -643,4 +647,37 @@ test('verified administrator receives explicit unlimited status, ordinary client
  assert.match(helper,/expires_at>clock_timestamp\(\)/)
  const relay=readFileSync(new URL('../lib/app/anti-stress-native-upgrade.js',import.meta.url),'utf8')
  assert.doesNotMatch(relay,/consumeRate|geminiLiveTokenQuota/)
+})
+
+test('runtime scenario pin is checked before mint and echoed with the existing dialogue edition',async()=>{
+ const {nativeRuntimeScenarioSpec,nativeScenarioReleaseId}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {NATIVE_ATTUNED_CLARITY_EDITION}=await import('../lib/coaching/native-attuned-clarity.mjs')
+ const {resolveCoachSkills,coachSkillsModeForNative,COACH_SKILL_KEYS}=await import('../lib/coaching/coach-dialogue-skills.mjs')
+ const variants=[...samples.map(([program,courseSessionId,seconds])=>({program,courseSessionId,seconds,personaId:'merlin'})),{program:'anti-stress',courseSessionId:'anti_stress_mini',seconds:180,personaId:'caesar'},{program:'clarity',courseSessionId:'clarity_day_1',seconds:1200,personaId:'mira',dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION}]
+ for(const locale of ['ru','en'])for(const {program,courseSessionId,seconds,personaId,dialogueEdition} of variants){
+  const options={personaId,compactExpress:true,relaxPreferences:program==='anti-stress'&&courseSessionId==='anti_stress_mini',dialogueEdition:dialogueEdition??null}
+  const spec=nativeRuntimeScenarioSpec(program,courseSessionId,locale,options),scenarioReleaseId=nativeScenarioReleaseId(spec)
+  const dialogueSkills=resolveCoachSkills(personaId,coachSkillsModeForNative(program),{[COACH_SKILL_KEYS[0]]:3})
+  const entry={type:'hh_anti_stress_native_enter',accountId:'owner',personaId,locale,courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true,scenarioReleaseId,dialogueSkills,...(dialogueEdition?{dialogueEdition}:{})}
+  assert.equal(COACH_SKILL_KEYS.length,49)
+  assert.ok(Buffer.byteLength(JSON.stringify(entry),'utf8')<=2048)
+  const fullEntry={...entry,accountId:'11111111-1111-4111-8111-111111111111',dialogueSkills:Object.fromEntries(COACH_SKILL_KEYS.map(key=>[key,10]))}
+  const fullJson=JSON.stringify(fullEntry)
+  assert.ok(Buffer.byteLength(fullJson,'utf8')<=2048,'Complete V4 profile and pinned scenario fit bounded admission')
+  const fullSelection=readAntiStressNativeEntry(fullJson,fullEntry.accountId,program)
+  assert.equal(fullSelection.scenarioReleaseId,scenarioReleaseId)
+  assert.deepEqual(fullSelection.dialogueSkills,fullEntry.dialogueSkills)
+  assert.throws(()=>readAntiStressNativeEntry(fullJson+' '.repeat(2049-fullJson.length),fullEntry.accountId,program))
+  const selection=readAntiStressNativeEntry(JSON.stringify(entry),'owner',program)
+  assert.equal(selection.scenarioReleaseId,scenarioReleaseId)
+  assert.equal(selection.dialogueEdition,dialogueEdition)
+  assert.deepEqual(selection.dialogueSkills,dialogueSkills)
+  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,dialogueSkills:{...dialogueSkills,[COACH_SKILL_KEYS[0]]:11}}),'owner',program))
+  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,scenarioReleaseId:'wrong-release'}),'owner',program))
+  let calls=0;const now=Date.now(),fetcher=async(_url,options)=>{calls++;const body=JSON.parse(options.body);const prompt=body.bidiGenerateContentSetup.setup?.systemInstruction?.parts?.[0]?.text??body.bidiGenerateContentSetup.systemInstruction.parts[0].text;assert.ok(prompt.includes(COACH_SKILL_KEYS[0]+' 3/10:'));return {ok:true,json:async()=>({name:credential})}}
+  await assert.rejects(issueOwnerNativeDirectToken(project,{...selection,scenarioReleaseId:'wrong-release'},program,now+seconds*1000,{now,fetcher}),/NATIVE_TOKEN_LOCAL_SETUP/)
+  assert.equal(calls,0)
+  const token=await issueOwnerNativeDirectToken(project,selection,program,now+seconds*1000,{now,fetcher})
+  assert.equal(calls,1);assert.equal(token.scenarioReleaseId,scenarioReleaseId);assert.equal(token.dialogueEdition,dialogueEdition)
+ }
 })
