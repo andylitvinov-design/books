@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {appendFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
 import {SHARED_COACH_DISPATCHER, verifiedCoachOnlySharedRouting} from '../lib/ci/coach-only-impact.mjs';
 
 const SAFE_DISPLAY = [
@@ -148,34 +149,59 @@ export function exactCoreIdentityLog(log, identity, run) {
     markers[0]>checkout+1 && markers[0]<readiness && lines[markers[0]].trim()===wanted;
 }
 
-export function verifiedCompletedCoreBuild(identity, read) {
-  if (!identity || typeof read!=='function') return null;
+function inspectCoreBuild(identity, read) {
+  const unavailable = {proof:null,pending:false};
+  if (!identity || typeof read!=='function') return unavailable;
   try {
     const prefix='/repos/'+identity.repo+'/actions';
     const result=read(prefix+'/workflows/hh-pr-core-release.yml/runs?event=pull_request&head_sha='+identity.head+'&per_page=10');
-    if (!Array.isArray(result?.workflow_runs)) return null;
+    if (!Array.isArray(result?.workflow_runs)) return unavailable;
     // The whole Core workflow can still be waiting for this very Specialist.
     // Read the completed build JOB, not the entire workflow conclusion.
     const candidates=result.workflow_runs.filter(run=>positiveId(run.id) && positiveId(run.run_attempt) &&
       run.event==='pull_request' && run.head_sha===identity.head &&
       run.head_repository?.full_name===identity.repo &&
       String(run.path||'').split('@')[0]===CORE_WORKFLOW).slice(0,2);
-    for (const run of candidates) {
+    let pending = false;
+    for (const [index, run] of candidates.entries()) {
       const jobs=read(prefix+'/runs/'+run.id+'/attempts/'+run.run_attempt+'/jobs?per_page=100');
       if (!Array.isArray(jobs?.jobs) || jobs.total_count!==jobs.jobs.length) continue;
       const core=jobs.jobs.filter(job=>job.name==='core-lint-types-build');
       if (core.length!==1) continue;
       const job=core[0];
-      if (!positiveId(job.id) || job.run_id!==run.id || job.status!=='completed' ||
-          job.conclusion!=='success' || !Array.isArray(job.steps)) continue;
+      if (!positiveId(job.id) || job.run_id!==run.id || !Array.isArray(job.steps)) continue;
       const builds=job.steps.filter(step=>step.name===CORE_BUILD_STEP);
       const ancestry=job.steps.filter(step=>step.name==='Verify bounded shallow scope ancestry before PR routing');
-      if (builds.length!==1 || builds[0].status!=='completed' || builds[0].conclusion!=='success' ||
-          ancestry.length!==1 || ancestry[0].status!=='completed' || ancestry[0].conclusion!=='success') continue;
+      if (builds.length!==1 || ancestry.length!==1 || ancestry[0].status!=='completed' ||
+          ancestry[0].conclusion!=='success') continue;
+      const build = builds[0];
+      const built = build.status==='completed' && build.conclusion==='success';
+      // An active newest build can justify a short wait. Only the completed
+      // job and immutable checkout receipt below can justify skipping work.
+      if (index===0 && run.status==='in_progress' && job.status==='in_progress' &&
+          (build.status==='in_progress' || built)) pending = true;
+      if (!built || job.status!=='completed' || job.conclusion!=='success') continue;
       if (exactCoreIdentityLog(read(prefix+'/jobs/'+job.id+'/logs',true),identity,run))
-        return {runId:run.id,attempt:run.run_attempt,jobId:job.id};
+        return {proof:{runId:run.id,attempt:run.run_attempt,jobId:job.id},pending:false};
     }
+    return {proof:null,pending};
   } catch { /* A read-only optimization can never manufacture a green build. */ }
+  return unavailable;
+}
+
+export function verifiedCompletedCoreBuild(identity, read) {
+  return inspectCoreBuild(identity, read).proof;
+}
+
+export async function waitForCompletedCoreBuild(identity, makeReader, {now=Date.now,sleep=delay}={}) {
+  if (!identity) return null;
+  const deadline = now()+75_000;
+  while (now()<deadline) {
+    const {proof,pending} = inspectCoreBuild(identity, makeReader(Math.min(deadline, now()+10_000)));
+    if (proof || !pending) return proof;
+    if (now()+10_000>=deadline) break;
+    await sleep(10_000);
+  }
   return null;
 }
 
@@ -315,8 +341,7 @@ export function verifiedCorePrebuildOwner(env=process.env,git=execFileSync) {
   } catch {return false;}
 }
 
-function coreBuildReader() {
-  const deadline=Date.now()+10_000;
+function coreBuildReader(deadline=Date.now()+10_000) {
   return (endpoint,raw=false)=>{
     const remaining=deadline-Date.now();
     if (remaining<=0) throw Error('Core build proof budget exhausted');
@@ -343,7 +368,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.met
   } else if(process.argv[2]==='--core-plan'){
     console.log(exactCoreBuildIdentity()?'REUSE_CANDIDATE':'INDEPENDENT_BUILD');
   } else if(process.argv[2]==='--core-proof'){
-    const proof=verifiedCompletedCoreBuild(exactCoreBuildIdentity(),coreBuildReader());
+    const proof=await waitForCompletedCoreBuild(exactCoreBuildIdentity(),coreBuildReader);
     if(proof){
       console.log('HH_SITE_VIDEO_CORE_BUILD_REUSED: '+JSON.stringify(proof));
       if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,
