@@ -42,8 +42,8 @@ function normalizer(){
  vm.runInContext(safe+normal,context,{timeout:1000});
  return context;
 }
-async function routeRun({source=candidate,payload=callback(),diagnostic='off',companion='off',provider='telegram',authorized=true,leadFailure=false,syncFailure=false,businessHuman=false,botHuman=false}={}){
- const context=normalizer(),calls={ingest:0,ack:0,send:0,ensure:0,intake:0,aiV3:0,companion:0,companionSend:0,waProof:0,waIntake:0,waSend:0,botCapture:0,businessCapture:0};
+async function routeRun({source=candidate,payload=callback(),diagnostic='off',companion='off',provider='telegram',authorized=true,leadFailure=false,syncFailure=false,businessHuman=false,botHuman=false,specialist='off'}={}){
+ const context=normalizer(),calls={ingest:0,ack:0,send:0,ensure:0,intake:0,aiV3:0,companion:0,companionSend:0,waProof:0,waIntake:0,waSend:0,botCapture:0,businessCapture:0,specialist:0};
  class Response{constructor(body,{status=200}={}){this.body=body;this.status=status}static json(body,opts){return new Response(body,opts)}}
  Object.assign(context,{Buffer,NextResponse:Response,MESSENGER_CHANNELS:['telegram','whatsapp'],PRIVATE_HEADERS:{},console:{error:()=>{}},captureTelegramLeadBestEffort,getAppConfig:()=>({}),verifyMessengerWebhook:()=>authorized,verifyMessengerChallenge:()=>null,
    safeError:()=>({status:503}),telegramDiagnosticReady:()=>false,channelTransportReady:()=>true,
@@ -55,6 +55,7 @@ async function routeRun({source=candidate,payload=callback(),diagnostic='off',co
    receiveOwnerTelegramVideoCrmFallback:async()=>({handled:false}),
    receiveAnalysisProtocolTelegram:async()=>({handled:false}),
    processExpressAnalysisDrawing:async()=>({handled:false}),analysisWaConsentLocale,
+   processExpressAnalysisSpecialistPrompt:async(_provider,event)=>{calls.specialist++;if(specialist==='handled'&&event.rawText==='fictional specialist request')return {handled:true,reply:'Fictional specialist reply',to:event.userId,locale:'en'};return {handled:false}},
    // The business account is an independent Telegram update, not this callback route.
    telegramBusinessRequestFromUpdate:()=>null,
    processTelegramBusinessConversation:async()=>({handled:false}),
@@ -211,4 +212,21 @@ test('accepted owner reply keeps later Telegram bot texts in CRM without invokin
  assert.equal(result.calls.botCapture,1);
  assert.equal(result.calls.ingest,1);
  assert.equal(result.calls.aiV3+result.calls.companion+result.calls.intake,0);
+});
+
+
+test('signed specialist prompt is handled once before generic bot intake, without bypassing human takeover',async()=>{
+ const payload={update_id:203,message:{message_id:23,date:1,chat:{id:123456789,type:'private'},from:{first_name:'Fictional',is_bot:false},text:'fictional specialist request'}};
+ const accepted=await routeRun({payload,specialist:'handled'});
+ assert.equal(accepted.response.status,200);
+ assert.equal(accepted.calls.specialist,1);
+ assert.equal(accepted.calls.send,1);
+ assert.equal(accepted.calls.ingest+accepted.calls.aiV3+accepted.calls.companion+accepted.calls.intake,0);
+ const paused=await routeRun({payload,specialist:'handled',botHuman:true});
+ assert.equal(paused.response.status,200);
+ assert.equal(paused.calls.specialist+paused.calls.send,0);
+ assert.equal(paused.calls.ingest,1);
+ const rejected=await routeRun({payload,specialist:'handled',authorized:false});
+ assert.equal(rejected.response.status,401);
+ assert.equal(Object.values(rejected.calls).reduce((a,b)=>a+b),0);
 });
