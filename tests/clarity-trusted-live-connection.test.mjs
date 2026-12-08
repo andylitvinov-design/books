@@ -1,4 +1,5 @@
 import test from 'node:test'
+import './clarity-resume-progress.test.mjs'
 import assert from 'node:assert/strict'
 import {EventEmitter,once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -9,6 +10,9 @@ import {geminiLiveDirectorMessage,geminiLiveStartMessage,geminiLiveContinueMessa
 import {clarityRelayRecoveryProof} from '../lib/coaching/clarity-relay-entry.mjs'
 import {geminiLiveTokenQuota} from '../lib/coaching/gemini-live-quota.mjs'
 import {bindClarityTrustedLiveConnection} from '../lib/coaching/clarity-trusted-live-connection.mjs'
+import {createClarityResumeProgress} from '../lib/coaching/clarity-resume-progress.mjs'
+import {coachCourseProtocolRows} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {clarityPlaybackRelease} from '../lib/coaching/clarity-dialogue-scope.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 test('stalled provider close is terminated while durable stop is still pending', {timeout:5000}, async()=>{
  let releaseStop
@@ -37,7 +41,7 @@ class Socket extends EventEmitter{
  input(value){this.emit('message',JSON.stringify(value))}
  pong(){this.emit('pong',Buffer.from(this.pings.at(-1)))}
 }
-function fixture({beforePersist=async()=>{},segmentBudgetMs=null,dailyBudgetMs=null,previousRun=null,loadOpeningNote,restartOpening=false,awaitClientTurn=false,coachId='mira',reconnectDelayMs=1000}={}){
+function fixture({beforePersist=async()=>{},segmentBudgetMs=null,dailyBudgetMs=null,previousRun=null,loadOpeningNote,restartOpening=false,awaitClientTurn=false,resumeProgress=null,coachId='mira',reconnectDelayMs=1000}={}){
  const visits=previousRun?.clock.days[0].segments.length||0
  const base=previousRun?previousRun.clock.lastEventAt+reconnectDelayMs:1795100000000,client=new Socket(),provider=new Socket(),protocolId=id(2)
  let run=previousRun||createClarityRun({id:id(1),ordinal:1,access:'free',protocolIds:[protocolId,id(3),id(4)],createdAt:base})
@@ -46,7 +50,7 @@ function fixture({beforePersist=async()=>{},segmentBudgetMs=null,dailyBudgetMs=n
   dailyAllowanceDeadlineAtMs:dailyBudgetMs===null?null:base+dailyBudgetMs,
   ...clarityRunCredentialWindow(run,{day:1,protocolId,now:base,previousCredentialExpiresAt,allowanceExpiresAtMs:dailyBudgetMs===null?null:base+dailyBudgetMs})}
  let now=base,seq=20+visits*1000,tid=0;const timers=new Map(),events=[],retirements=[]
- const relay=bindClarityTrustedLiveConnection({client,provider,lease,coachId,setup:{setup:{model:'synthetic'}},loadOpeningNote,restartOpening,awaitClientTurn,segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),
+ const relay=bindClarityTrustedLiveConnection({client,provider,lease,coachId,setup:{setup:{model:'synthetic'}},loadOpeningNote,restartOpening,awaitClientTurn,resumeProgress,segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),
   schedule:(fn,ms)=>{timers.set(++tid,{fn,at:now+ms});return tid},cancel:key=>timers.delete(key),
   retireLease:async binding=>{retirements.push({binding,status:run.clock.days[0].status,elapsed:run.clock.days[0].elapsedMs})},
   persist:async e=>{events.push(e);await beforePersist(e);run=advanceClarityRun(run,e);return clarityRunSummary(run)}})
@@ -272,6 +276,37 @@ test('approved restart speaks the first invitation, continues the observed clock
  assert.equal(generations.length,1)
  assert.match(generations[0].clientContent.turns[0].parts[0].text,/first invitation question/)
  await next.relay.close()
+})
+test('cross-coach progress is sent only after durable Continue, without replay, and excluded from Restart',async()=>{
+ const first=fixture()
+ first.ready();first.consent();await first.relay.settled()
+ first.advance(5000);first.client.pong();first.provider.pong();await first.relay.settled()
+ first.client.input({type:'hh_clarity_change_coach'});await first.relay.settled()
+ const courseSessionId='clarity_day_1',release=clarityPlaybackRelease(courseSessionId,first.run.dialogueRelease)
+ const rows=coachCourseProtocolRows(courseSessionId,[],null,'en',{scenarioVersion:release.scenarioVersion,dialogueRelease:release.id})
+ rows[0]={...rows[0],status:'confirmed',quote:'PRIVATE_OLD_ANSWER',question:'PRIVATE_OLD_QUESTION'}
+ const resumeProgress=createClarityResumeProgress({courseSessionId,dialogueRelease:release.id,rows,pendingFieldId:rows[1].id})
+ for(const [coachId,awaitClientTurn,restartOpening] of [['max',false,false],['mira',true,false],['max',false,true]]){
+  const next=fixture({previousRun:first.run,coachId,awaitClientTurn,restartOpening,resumeProgress})
+  const progressPackets=()=>next.provider.messages.filter(message=>JSON.stringify(message).includes('EXPRESS COACHING PROGRESS'))
+  const order=[]
+  const clientSend=next.client.send.bind(next.client),providerSend=next.provider.send.bind(next.provider)
+  next.client.send=value=>{if(JSON.parse(value).type==='hh_clarity_clock')order.push('ack');clientSend(value)}
+  next.provider.send=value=>{const message=JSON.parse(value);if(value.includes('EXPRESS COACHING PROGRESS'))order.push('progress');if(message.clientContent?.turnComplete)order.push('spoken');providerSend(value)}
+  next.ready();assert.equal(progressPackets().length,0)
+  next.consent();await next.relay.settled()
+  assert.equal(progressPackets().length,restartOpening?0:1)
+  assert.deepEqual(order,restartOpening?['ack','spoken']:awaitClientTurn?['ack','progress']:['ack','progress','spoken'])
+  assert.equal(next.run.protocolIds[0],first.run.protocolIds[0])
+  assert.equal(next.run.clock.days[0].elapsedMs,5000)
+  assert.doesNotMatch(JSON.stringify(next.provider.messages),/PRIVATE_OLD_/)
+  if(!restartOpening){
+   assert.equal(progressPackets()[0].clientContent.turnComplete,false)
+   assert.ok(JSON.stringify(progressPackets()).includes(rows[0].id+'|'+rows[0].progressStage+'|filled'))
+  }
+  await next.relay.close()
+ }
+ assert.throws(()=>fixture({previousRun:first.run,resumeProgress:{...resumeProgress,turns:[{content:'PRIVATE_OLD_ANSWER'}]}}),/CLARITY_RELAY_INVALID/)
 })
 test('failed delivery of start ACK stops without opening speech or adding time',async()=>{
  const f=fixture();f.ready()

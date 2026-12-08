@@ -1,4 +1,6 @@
 import test from 'node:test'
+// Keep the Carmen mirror regressions in the existing release test entrypoint.
+import './carmen-review-media.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -112,7 +114,7 @@ test('production prepares legacy URLs from versioned files without recompressing
 test('coach video can expand to the full hero width while typed replies restore without resetting the live session',()=>{
  const dialogue=source('components/my-coach-live-dialogue.jsx')
  const portraitCss=source('components/my-coach-live-dialogue.module.css')
- assert.match(dialogue,/const \[viewExpanded,setViewExpanded\]=useState\(false\)/)
+ assert.match(dialogue,/const \[viewExpanded,setViewExpanded\]=useState\(true\)/)
  assert.match(dialogue,/data-coach-view-expanded=\{viewExpanded\?'true':'false'\}/)
  assert.match(dialogue,/data-coach-view-toggle/)
  assert.match(dialogue,/aria-pressed=\{viewExpanded\}/)
