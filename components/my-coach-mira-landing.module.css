@@ -901,3 +901,5 @@
  .landing .landingKindButton span{padding-inline:5px}
  .compactCourseCard strong{font-size:12px}
 }
+
+.dreamCard{display:flex;align-items:center;gap:12px;margin:12px 0;padding:14px 16px;border:1px solid #bba16c80;border-radius:18px;background:#181d31;color:#fff3d1;text-decoration:none;min-height:64px}.dreamCard>span{flex:1;min-width:0;display:grid;gap:4px}.dreamCard small{font-size:.8rem;line-height:1.4;color:#e6dfd2}.dreamCard svg{flex-shrink:0}.dreamCard:focus-visible{outline:2px solid #e8c783;outline-offset:3px}
