@@ -777,6 +777,19 @@ test('Express Relax responds to different clarification needs in the selected la
   const cases=locale==='ru'?[['не расслышал','repeat'],['сложно сказать','uncertain'],['как обычно','vague'],['тишина или спокойствие','multiple'],['нет, не так','correction'],['???','recognition'],['другое','other']]:[["I didn't hear",'repeat'],['hard to say','uncertain'],['as usual','vague'],['quiet or calm','multiple'],["that's not what i meant",'correction'],['???','recognition'],['something else','other']]
   for(const [text,reason] of cases){
    const c=make();ask(c,0);assert.ok(reply(c,f[0].options[0].value));ask(c,1);assert.equal(reply(c,text),null)
+   if(reason==='correction'){
+    // A clear correction is a request to repair understanding, not permission
+    // to repeat the field question or an answer that advances the protocol.
+    const before=c.snapshot().rows,cursor=c.checkpointCursor()
+    assert.equal(c.nextCorrection(),null);assert.equal(c.canPractice(),false)
+    assert.equal(reply(c,text),null);assert.equal(c.nextCorrection(),null)
+    assert.deepEqual(c.snapshot().rows,before);assert.equal(c.checkpointCursor(),cursor)
+    // No re-ask: a subsequent genuine answer still belongs to the question
+    // actually delivered before the correction.
+    assert.ok(reply(c,f[1].options[0].value));assert.equal(c.snapshot().rows.length,2)
+    assert.equal(c.snapshot().rows.at(-1).fieldId,f[1].id);assert.equal(c.canPractice(),false)
+    continue
+   }
    const cue=c.nextCorrection()?.realtimeInput.text;assert.ok(cue?.includes('Repair reason: '+reason));assert.ok(cue?.includes(dialogueRepairPrefix(reason,locale)));assert.ok(cue?.includes(f[1].questionVariants[0]));assert.equal(c.snapshot().rows.length,1);assert.equal(c.nextCorrection(),null)
    ask(c,1,f[1].questionVariants[0]);assert.equal(reply(c,text),null);assert.equal(c.nextCorrection(),null);assert.equal(c.snapshot().rows.length,1)
   }
@@ -785,6 +798,33 @@ test('Express Relax responds to different clarification needs in the selected la
   }
   const stop=make();ask(stop,0);assert.ok(reply(stop,f[0].options[0].value));ask(stop,1);assert.equal(reply(stop,locale==='ru'?'стоп':'please stop'),null);assert.equal(stop.nextCorrection(),null);ask(stop,1);assert.equal(reply(stop,f[1].options[0].value),null);assert.equal(stop.canPractice(),false)
   const feedback=make();for(let i=0;i<6;i++){ask(feedback,i);assert.ok(reply(feedback,f[i].options[0].value))}ask(feedback,6);assert.equal(reply(feedback,'???'),null);const cue=feedback.nextCorrection()?.realtimeInput.text;assert.ok(cue?.includes('Do not restart practice.'));assert.ok(cue?.includes(f[6].questionVariants[0]));assert.equal(feedback.canPractice(),false);ask(feedback,6,f[6].questionVariants[0]);assert.ok(reply(feedback,f[6].options[0].value));assert.equal(feedback.canPractice(),false)
+ }
+})
+
+
+test('Express corrections preserve each delivered consent checkpoint without recording consent',async()=>{
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId}),fields=spec.fields
+  const text=locale==='ru'?'нет, не так':"that's not what i meant"
+  for(const fieldId of ['start_permission','practice_permission']){
+   const c=createNativeRehearsalCapture('correct-consent',spec),index=fields.findIndex(f=>f.id===fieldId)
+   assert.ok(index>=0)
+   let at=1
+   for(let i=0;i<=index;i++){
+    c.observe({outputTranscription:{text:fields[i].question},turnComplete:true},at++)
+    if(i<index)assert.ok(c.observe({inputTranscription:{text:fields[i].options[0].value},turnComplete:true},at++))
+   }
+   const before=c.snapshot().rows,cursor=c.checkpointCursor()
+   assert.equal(c.observe({inputTranscription:{text},turnComplete:true},at++),null)
+   assert.deepEqual(c.snapshot().rows,before);assert.equal(c.checkpointCursor(),cursor)
+   assert.equal(c.canPractice(),false);assert.equal(c.nextCorrection(),null)
+   // Only the later explicit answer may supply this already-delivered consent.
+   assert.ok(c.observe({inputTranscription:{text:fields[index].options[0].value},turnComplete:true},at++))
+   assert.equal(c.snapshot().rows.at(-1).fieldId,fieldId)
+   assert.equal(c.canPractice(),fieldId==='practice_permission')
+  }
  }
 })
 
