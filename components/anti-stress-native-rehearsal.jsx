@@ -26,7 +26,7 @@ import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRuntimeSc
 import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClarityNewEdition} from '@/lib/coaching/native-attuned-clarity.mjs'
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
 import {nativeMiniFarewell} from '@/lib/coaching/native-mini-farewell.mjs'
-import {createNativeCompletionGate} from '@/lib/coaching/native-completion-consent.mjs'
+import {createNativeCompletionGate,nativeCompletionCheckpoint} from '@/lib/coaching/native-completion-consent.mjs'
 import {createExpressReviewCapture} from '@/lib/coaching/express-stt-review-client.mjs'
 import {createAntiStressObservedTranscript,markMissingNativeCaption,finalizedObservedInputBoundary} from '@/lib/coaching/anti-stress-observed-transcript.mjs'
 import {NativeCoachInputGate} from '@/lib/coaching/native-coach-input-gate.mjs'
@@ -190,11 +190,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      // final microphone caption; never finalize an unplayed coach question.
      const inputEnd=finalizedObservedInputBoundary()
      const finalized=r.protocolCapture.observe(inputEnd,Date.now())
-     const checkpoint=r.protocolCapture.checkpointCursor?.()
+     const checkpoint=nativeCompletionCheckpoint(r.captureSpec,finalized,r.protocolCapture.checkpointCursor?.(),next==='ended'&&!code&&!localNotice)
      if(finalized&&checkpoint&&r.reviewedSave&&!r.reviewedSave.setCursor(finalized,checkpoint,elapsedVoice(r)))saveIssue=true
      publishCaptions(r,inputEnd)
     }
     const captured=r.protocolCapture.snapshot()
+    const closingCheckpoint=nativeCompletionCheckpoint(r.captureSpec,captured,r.protocolCapture.checkpointCursor?.(),next==='ended'&&!code&&!localNotice)
+    if(closingCheckpoint&&r.reviewedSave&&!r.reviewedSave.setCursor(captured,closingCheckpoint,elapsedVoice(r)))saveIssue=true
     if(r.autoSaveProtocol&&!saveNeutralProtocol(r,captured))saveIssue=true
     const shot=reviewedPresentation(r,captured)
     const review=nativeProtocolReviewState(shot,r.reviewedSave?.status())
@@ -250,8 +252,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function park(r){
   if(nativeWindow!==r||r.closed)return
-  r.completionGate?.reset();r.completionTurnAudio=false
   if(r.earlyCompleted){stop(r);return}
+  r.completionGate?.reset();r.completionTurnAudio=false;r.completionRepairPending=false
   void Promise.resolve(r.reviewedSave?.flush()).catch(()=>{})
   // Before requesting a credential there is no reservation to retain.
   if(!r.tokenRequestStarted){stop(r,'idle');return}
@@ -619,7 +621,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(r.autoSaveProtocol)saveNeutralProtocol(r,sample)
      publish(r,{sampleProtocol:reviewedPresentation(r,sample)})
     }
-    const checkpoint=!r.parked?r.protocolCapture?.checkpointCursor?.():null
+    const checkpoint=!r.parked?nativeCompletionCheckpoint(r.captureSpec,r.protocolCapture?.snapshot(),r.protocolCapture?.checkpointCursor?.(),r.completionGate.confirmed()):null
     if(checkpoint&&r.reviewedSave){
      const changed=r.reviewedSave.status().cursor!==checkpoint
      r.reviewedSave.setCursor(r.protocolCapture.snapshot(),checkpoint,changed?elapsedVoice(r):undefined)
@@ -637,7 +639,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      const coachAudio=r.completionTurnAudio===true;r.completionTurnAudio=false
      if(!packet.interrupted&&!r.parked&&!suppressed&&!r.outputMuted){
       r.completionGate.observe(captionRows,{turnComplete:true,coachAudio})
-      if(coachAudio&&r.completionGate.confirmed()&&nativeMiniFarewell(captionRows,r.locale)){finishMiniFarewell(r);return}
+      if(r.completionGate.confirmed()){finishMiniFarewell(r);return}
+      if(coachAudio&&nativeMiniFarewell(captionRows,r.locale)&&!r.completionRepairSent)r.completionRepairPending=true
      }
     }
     if(nativeGoAwayReady(r))reconnect(r)
@@ -1016,7 +1019,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        const accent=!r.turnDirector?nativeBackgroundAccent(correction):null
        const requiredCorrection=(r.turnDirector||accent?.explicitReview)?correction:null
        const pacing=!verified&&!requiredCorrection&&!r.inputGate.waitingForAnswer()&&(!r.turnDirector||r.turnDirector.allowPacing())?r.practicePacer?.nextCue(now,passed,Math.min(remaining,(r.expiresAtMs-now)/1000)):null
-       const cue=verified||requiredCorrection||pacing||(r.turnDirector?r.inputGate.nextQuestionReminder(performance.now()):null)
+       const completionRepair=r.completionRepairPending?{realtimeInput:{text:'[APPLICATION CLOSURE CHECK — NOT HUMAN SPEECH OR CONSENT] Do not end or restart the session. The client has not confirmed readiness to finish. Respond to their actual feedback; if the guided practice is still active, continue gently without rushing. Otherwise ask the mandatory readiness-to-finish question exactly once and wait. Do not read this event aloud.'}}:null
+       const cue=completionRepair||verified||requiredCorrection||pacing||(r.turnDirector?r.inputGate.nextQuestionReminder(performance.now()):null)
+       if(completionRepair){r.completionRepairPending=false;r.completionRepairSent=true}
        // Optional guidance never marks the mic busy or opens a model turn.
        if(!cue&&accent?.text&&r.inputGate.voicedMs===0&&r.socket.bufferedAmount<=200000&&r.lastBackgroundAccent!==accent.text){
         try{r.socket.send(JSON.stringify(geminiLiveDirectorMessage(accent.text)));r.lastBackgroundAccent=accent.text}catch{}
