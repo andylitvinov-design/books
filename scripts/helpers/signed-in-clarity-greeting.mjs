@@ -97,9 +97,19 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await gate.locator('[data-coach-greeting-play]').click()
   await expect(quick).toHaveAttribute('data-greeting-actions-visible','true',{timeout:30000})
   await expect(quick).not.toHaveAttribute('inert','')
-  const offerBoxes=await quick.locator(':scope > button, :scope > a').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
+  const quickOffers=quick.locator(':scope > button, :scope > a')
+  // Visibility attributes change before the 250ms reveal animation settles.
+  // Trial actionability waits for stable geometry without activating a session.
+  await quickOffers.first().click({trial:true,timeout:30000})
+  const offerBoxes=await quickOffers.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
   assert.equal(offerBoxes.length,4,'exactly four quick offers')
-  for(let i=0;i<offerBoxes.length;i++){assert.ok(offerBoxes[i].height>=44);assert.ok(Math.abs(offerBoxes[i].x-offerBoxes[0].x)<2);assert.ok(Math.abs(offerBoxes[i].width-offerBoxes[0].width)<2);if(i)assert.ok(offerBoxes[i].y>=offerBoxes[i-1].bottom,'vertical nonoverlapping offers')}
+  for(let i=0;i<offerBoxes.length;i++){
+    const diagnostic='quick offer '+(i+1)+'; boxes='+JSON.stringify(offerBoxes)
+    assert.ok(offerBoxes[i].height>=44,'minimum 44px target: '+diagnostic)
+    assert.ok(Math.abs(offerBoxes[i].x-offerBoxes[0].x)<2,'aligned offer left edges: '+diagnostic)
+    assert.ok(Math.abs(offerBoxes[i].width-offerBoxes[0].width)<2,'matching offer widths: '+diagnostic)
+    if(i)assert.ok(offerBoxes[i].y>=offerBoxes[i-1].bottom,'vertical nonoverlapping offers: '+diagnostic)
+  }
   const quickRelax=quick.locator('[data-coach-greeting-relax]')
   const voiceNotice=quick.locator('[data-coach-quick-voice-notice]')
   await expect(voiceNotice).toBeVisible()
