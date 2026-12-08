@@ -58,3 +58,17 @@ test('Verified messenger submission uses one scoped receipt; manual WhatsApp is 
  assert.ok(sql.includes('from public,anon,authenticated'))
  assert.ok(owner.includes('selected.item.whatsappThreadId||selected.item.telegramThreadId'))
 })
+
+test('private voice admission uses server-owned registry pin and the shared compiler before provider socket',()=>{
+ const route=read('app/api/app/my-coach/express-analysis-live/route.js'),journal=read('lib/app/daybook-journal.js'),compiler=read('lib/coaching/express-analysis-voice.mjs'),studio=read('app/admin/learning/protocols/protocol-studio.jsx')
+ assert.ok(route.includes("readSavedCoachSkillInstruction(config,actor,entry.personaId,'balanced',entry.locale)"))
+ assert.ok(route.includes("analysisVoiceInstruction(entry.personaId,entry.locale,claim.analysisProtocol,claim.analysisTemplate,skillInstruction)"))
+ assert.ok(route.indexOf('analysisVoiceInstruction(entry.personaId')<route.indexOf('upstream=new WebSocket'))
+ assert.ok(journal.includes('resolveExpressAnalysisPrompt(db,payload.analysisPromptPin)'))
+ assert.ok(journal.includes('analysisPromptPin:analysisPrompt.pin'))
+ assert.ok(journal.includes('analysisPromptPin:existing.analysisPromptPin'))
+ assert.ok(compiler.includes('compileCoachLivePrompt({'))
+ assert.ok(compiler.includes('scenario:[template.sessionPrompt.body[locale]]'))
+ assert.ok(studio.includes('data-session-prompt-studio'))
+ assert.ok(studio.includes("input('sessionPrompt'"))
+})

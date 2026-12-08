@@ -8,6 +8,7 @@ import {PRIVATE_HEADERS,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {consumeRate,consumeRateBatch} from '@/lib/app/database'
 import {createDaybookJournalRepository} from '@/lib/app/daybook-journal'
+import {readSavedCoachSkillInstruction} from '@/lib/app/coach-skill-policy'
 import {geminiCoachExpressAnalysisConfig,GEMINI_LIVE_PRIVATE_WEBSOCKET} from '@/lib/coaching/gemini-live-provider.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {bindExpressRelay} from '@/lib/coaching/coach-express-relay.mjs'
@@ -68,7 +69,8 @@ export async function GET(request){
      const {entry:journal}=await repository.read(actor,entry.sessionId)
      const saved=readAnalysisJournal(journal,{id:entry.sessionId,personaId:entry.personaId,locale:entry.locale})
      if(!saved||saved.protocol.status!=='draft')throw unavailable()
-     const instruction=analysisVoiceInstruction(entry.personaId,entry.locale,saved.protocol)
+     const skillInstruction=await readSavedCoachSkillInstruction(config,actor,entry.personaId,'balanced',entry.locale)
+     if(!skillInstruction)throw unavailable()
      // Hard bounded admissions: only when existing privacy, spend, Director
      // verification and the dedicated feature flag are ALL approved.
      // Do not interpret these limits as a monetary budget or enable this route by default.
@@ -82,7 +84,8 @@ export async function GET(request){
      // Claim before opening a provider socket. The owner journal serializes
      // simultaneous tabs; total elapsed time never limits the analysis.
      leaseScope={id:entry.sessionId,personaId:entry.personaId,locale:entry.locale,leaseId:randomUUID()}
-     try{await repository.analysisVoiceClock(actor,leaseScope,'claim')}
+     let claim
+     try{claim=await repository.analysisVoiceClock(actor,leaseScope,'claim')}
      catch(error){
       if(error?.code!=='ANALYSIS_VOICE_TIME_LIMIT')throw error
       clearTimeout(timer)
@@ -90,6 +93,7 @@ export async function GET(request){
       return
      }
      if(closed||client.readyState!==1)throw unavailable()
+     const instruction=analysisVoiceInstruction(entry.personaId,entry.locale,claim.analysisProtocol,claim.analysisTemplate,skillInstruction)
      clearTimeout(timer)
      upstream=new WebSocket(GEMINI_LIVE_PRIVATE_WEBSOCKET,{headers:{'x-goog-api-key':providerConfig.apiKey},handshakeTimeout:12000,maxPayload:400000,perMessageDeflate:false,followRedirects:false})
      bindExpressRelay({client,provider:upstream,model:providerConfig.model,entry,

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {newAnalysisProtocol,appendAnalysisTurn,analysisQuestionField,provisionalAnalysisAnswers,reviewAnalysisProtocol,analysisJournalDraft,readAnalysisJournal,analysisVoiceInstruction} from '../lib/coaching/express-analysis-voice.mjs'
 import {createAnalysisRecorder,findAnalysisDraft,findLatestAnalysisProtocol,readReviewedAnalysisForHandoff} from '../lib/coaching/express-analysis-recording.mjs'
 import {EXPRESS_ANALYSIS_COPY} from '../lib/coaching/express-analysis-intake.mjs'
+import {authoredExpressAnalysisTemplate,validateExpressAnalysisTemplate,editExpressAnalysisPrompt,expressAnalysisPromptPin,assertExpressAnalysisPromptPin,stageExpressAnalysisTemplate} from '../lib/coaching/express-analysis-session-template.mjs'
+import {inspectCoachLivePrompt,COACH_LIVE_PROMPT_SECTIONS} from '../lib/coaching/coach-live-prompt.mjs'
+const template=authoredExpressAnalysisTemplate()
 const id='11111111-1111-4111-8111-111111111111'
 const base=()=>newAnalysisProtocol({id,personaId:'merlin',locale:'ru'})
 const turn=(id,text,field=null)=>({id,role:'client',text,field,final:true})
@@ -28,7 +31,7 @@ test('all completed actual turns remain, ambiguous fields stay unassigned, no in
  assert.equal(readAnalysisJournal(row,{personaId:'merlin',locale:'ru'}).protocol.status,'reviewed')
  assert.equal(readAnalysisJournal(row,{personaId:'mira'}),null)
  assert.equal(readAnalysisJournal({...row,locale:'en'}),null)
- assert.ok(analysisVoiceInstruction('merlin','ru',p).includes('NOT a diagnosis'))
+ assert.ok(analysisVoiceInstruction('merlin','ru',p,template).includes('NOT a diagnosis'))
 })
 test('serialized save, readback, retry and recovery preserve every reply and original identity',async()=>{
  let saved=null,fail=true,attempts=0
@@ -230,8 +233,8 @@ test('elapsed time never caps the analysis; a connection lease still prevents du
  assert.equal(clock.lease,null)
  assert.ok(claimAnalysisVoiceClock(clock,a,start+1200001).lease)
  assert.throws(()=>normalizeAnalysisVoiceClock({version:1,usedMs:-1,lease:null}),/ANALYSIS_VOICE_CLOCK_INVALID/)
- assert.match(analysisVoiceInstruction('merlin','ru',base()),/timer is informational only/)
- assert.doesNotMatch(analysisVoiceInstruction('merlin','ru',base()),/Target windows|Advisory budget|time permits/)
+ assert.match(analysisVoiceInstruction('merlin','ru',base(),template),/timer is informational only/)
+ assert.doesNotMatch(analysisVoiceInstruction('merlin','ru',base(),template),/Target windows|Advisory budget|time permits/)
 })
 test('private journal elapsed projection accepts time beyond six minutes and no total remaining cap',()=>{
  const p=appendAnalysisTurn(base(),turn('1','Запрос','request'))
@@ -331,25 +334,24 @@ test('living Express Analysis covers all original intake fields without forcing 
   assert.equal(analysisQuestionField(copy.questions[0]+' '+copy.questions[1],locale),null)
   assert.equal(analysisQuestionField(copy.questions[0]+' [recap complete]',locale),null)
   for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie']){
-   const fresh=newAnalysisProtocol({id,personaId,locale}),prompt=analysisVoiceInstruction(personaId,locale,fresh)
+   const fresh=newAnalysisProtocol({id,personaId,locale}),prompt=analysisVoiceInstruction(personaId,locale,fresh,template,'SELECTED_SKILLS')
    assert.match(prompt,/person before protocol/)
-   assert.match(prompt,/EMPATHY THROUGHOUT/)
-   assert.match(prompt,/BOTH phases and the closing/)
-   assert.match(prompt,/PHASE I — CLIENT-LED EXPLORATION/)
-   assert.match(prompt,/not the questionnaire order/)
-   assert.match(prompt,/PHASE II — FOCUSED COVERAGE/)
-   assert.match(prompt,/fallback for missing or ambiguous topics only/)
-   assert.match(prompt,/5–20 minutes, not a minimum, deadline or maximum/)
-   assert.match(prompt,/client wants to revisit a topic/)
-   assert.match(prompt,/do not claim automatic extraction or persistence/i)
-   assert.ok(copy.duration.includes('5–20'))
-   assert.match(prompt,/original Google Express Diagnostic Form order/)
+   assert.match(prompt,/Empathy throughout BOTH phases and closing/)
+   assert.match(prompt,/original Google Express Diagnostic Form/)
    assert.match(prompt,/Three required existing submission fields remain required/)
    assert.match(prompt,/timer is informational only/)
-   assert.doesNotMatch(prompt,/Ask the following exact question wording in order/)
-   for(const q of Object.values(EXPRESS_ANALYSIS_OPTIONAL_QUESTIONS[locale]))assert.ok(prompt.includes(q))
+   assert.match(prompt,/not a minimum, deadline or maximum/)
+   assert.match(prompt,/No model tool is declared/)
+   assert.ok(copy.duration.includes('5–20'))
+   assert.ok(prompt.includes(template.sessionPrompt.body[locale]))
+   assert.equal(prompt.split(template.sessionPrompt.body[locale]).length,2)
+   assert.ok(prompt.includes('SELECTED_SKILLS'))
+   for(const section of COACH_LIVE_PROMPT_SECTIONS)assert.ok(prompt.includes(section.heading))
+   assert.equal(inspectCoachLivePrompt(prompt).sectionCount,9)
+   for(const field of template.fields)assert.ok(prompt.includes(field.id+': '+field.question[locale]))
+   assert.throws(()=>analysisVoiceInstruction(personaId,locale,fresh,null))
    const resumed=appendAnalysisTurn(fresh,{id:'p',role:'client',text:'PRIVATE_VALUE_NOT_IN_RESUME',field:'request',final:true})
-   const resume=analysisVoiceInstruction(personaId,locale,resumed)
+   const resume=analysisVoiceInstruction(personaId,locale,resumed,template)
    assert.doesNotMatch(resume,/PRIVATE_VALUE_NOT_IN_RESUME/)
    assert.match(resume,/remaining core topics are occupation, biggestDifficulty, concernDuration, attempts, attemptsResult, idealOutcome, importance, alreadyDone, resources, sessionOutcome, priorityQuestion, extraContext/)
   }
@@ -362,4 +364,65 @@ test('living Express Analysis covers all original intake fields without forcing 
  assert.equal(analysisAnswerField('Да, но пока ничего не вышло','attempts','ru'),'attempts')
  assert.equal(analysisAnswerField('Как выбрать новую работу?','priorityQuestion','ru'),'priorityQuestion')
  assert.equal(analysisAnswerField('Мне нужно немного времени чтобы подумать','request','ru'),null)
+})
+
+
+test('versioned session prompt: localized budget, independent protocol, immutable pin and draft edit',()=>{
+ const source=authoredExpressAnalysisTemplate()
+ assert.equal(validateExpressAnalysisTemplate(source),source)
+ assert.equal(source.fields.filter(f=>f.core).length,13)
+ assert.equal(source.fields.filter(f=>f.required).length,3)
+ for(const locale of ['ru','en','es']){
+  assert.ok(Array.from(source.sessionPrompt.body[locale]).length<=1300)
+  for(const field of source.fields)assert.equal(analysisQuestionField(field.question[locale],locale),field.id)
+ }
+ const pin=expressAnalysisPromptPin(source)
+ assert.equal(assertExpressAnalysisPromptPin(source,pin),source)
+ assert.throws(()=>assertExpressAnalysisPromptPin(source,{...pin,promptSha256:'0'.repeat(64)}))
+ assert.throws(()=>validateExpressAnalysisTemplate({...source,sessionPrompt:{...source.sessionPrompt,sha256:'0'.repeat(64)}}))
+ const changed=structuredClone(source)
+ changed.fields[0].question.ru='Unregistered question'
+ assert.throws(()=>validateExpressAnalysisTemplate(changed))
+ const edit=(locale,text)=>({collection:'sessionPrompt',id:'sessionPrompt',property:'body',locale,text})
+ const draft=editExpressAnalysisPrompt(source,[edit('ru',source.sessionPrompt.body.ru+' Дополнение.')])
+ assert.throws(()=>validateExpressAnalysisTemplate(draft))
+ const draft2=editExpressAnalysisPrompt(draft,[edit('es',source.sessionPrompt.body.es+' Aclaración.')])
+ const published=validateExpressAnalysisTemplate({...draft2,templateVersion:'studio-2-test'})
+ assert.deepEqual(published.fields,source.fields)
+ assert.deepEqual(published.scenario,source.scenario)
+ assert.notEqual(published.sessionPrompt.sha256,pin.promptSha256)
+ assert.throws(()=>assertExpressAnalysisPromptPin(published,pin))
+ assert.equal(assertExpressAnalysisPromptPin(source,pin),source)
+ assert.throws(()=>editExpressAnalysisPrompt(source,[edit('ru','[01 PERSONALITY]')]))
+ assert.throws(()=>editExpressAnalysisPrompt(source,[edit('ru','a'.repeat(2001))]))
+ assert.throws(()=>editExpressAnalysisPrompt(source,[edit('ru',''),edit('ru','test')]))
+ assert.throws(()=>editExpressAnalysisPrompt(source,[{collection:'fields',id:'request',property:'question',locale:'ru',text:'x'}]))
+ const privateTurn=appendAnalysisTurn(base(),turn('secret','SENSITIVE_ANSWER_NEVER_IN_PROMPT','request'))
+ const instruction=analysisVoiceInstruction('merlin','ru',privateTurn,published,'PROFILE_OVERRIDE')
+ assert.ok(instruction.includes(published.sessionPrompt.body.ru))
+ assert.ok(instruction.includes('PROFILE_OVERRIDE'))
+ assert.doesNotMatch(instruction,/SENSITIVE_ANSWER_NEVER_IN_PROMPT/)
+})
+test('targeted seed uses immutable rows and preserves already-published head',async()=>{
+ const source=authoredExpressAnalysisTemplate(),versions=new Map();let head=null
+ const db={async query(sql,args){
+  if(sql.startsWith('insert into app_private.protocol_templates(')){
+   if(!versions.has(args[2]))versions.set(args[2],args[3])
+   return {rows:[]}
+  }
+  if(sql.startsWith('select payload from app_private.protocol_templates'))return {rows:versions.has(args[2])?[{payload:versions.get(args[2])}]:[]}
+  if(sql.startsWith('insert into app_private.protocol_template_heads(')){head??=args[2];return {rows:[]}}
+  if(sql.startsWith('select h.version,v.payload'))return {rows:head?[{version:head,payload:versions.get(head)}]:[]}
+  throw Error('unexpected SQL')
+ }}
+ await assert.rejects(stageExpressAnalysisTemplate(db,{verifyOnly:true}))
+ const result=await stageExpressAnalysisTemplate(db)
+ assert.equal(result.templateVersion,source.templateVersion)
+ const edit={collection:'sessionPrompt',id:'sessionPrompt',property:'body',locale:'en',text:source.sessionPrompt.body.en+' Extra detail.'}
+ const published={...editExpressAnalysisPrompt(source,[edit]),templateVersion:'studio-2-test'}
+ versions.set(published.templateVersion,published);head=published.templateVersion
+ assert.equal((await stageExpressAnalysisTemplate(db)).templateVersion,head)
+ assert.equal((await stageExpressAnalysisTemplate(db,{verifyOnly:true})).promptSha256,published.sessionPrompt.sha256)
+ versions.set(source.templateVersion,{...source,timing:{kind:'invalid'}})
+ await assert.rejects(stageExpressAnalysisTemplate(db),/SEED_MISMATCH/)
 })
