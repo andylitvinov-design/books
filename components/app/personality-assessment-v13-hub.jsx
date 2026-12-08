@@ -52,6 +52,8 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
  const currentNode=useRef(null),hasScrolled=useRef(false),interacted=useRef(false)
  const cards=journeyCards(modules,progress,confirmed,(slot)=>Boolean(slot.pins.some(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[]))),false,null)
  const current=journeyCurrent(cards)
+ const selectedLesson=cards.flatMap(c=>c.lessons).find(l=>l.number===opened)
+ const footerLesson=selectedLesson||current
  const measurementSummary=confirmed?journeyMeasurementSummary(cards):null
  const measurementCopy=({ru:{available:'Измерено из доступных методик',unavailable:'Пока недоступны'},en:{available:'Measured among available instruments',unavailable:'Not yet available'},es:{available:'Medidas entre las pruebas disponibles',unavailable:'Aún no disponibles'}})[locale]||{available:'Measured among available instruments',unavailable:'Not yet available'}
  const completed=cards.flatMap(c=>c.lessons).filter(l=>l.done).length
@@ -60,12 +62,12 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
    hasScrolled.current=true;currentNode.current.scrollIntoView({block:'start',behavior:'auto'})
   }
  },[confirmed,completed,current?.started,tab])
- function openLesson(number){
-  interacted.current=true;setTab('feed');if(confirmed){setLessonNumber(number);setOpened(null)}else setOpened(old=>old===number?null:number)
+ function selectLesson(number){
+  interacted.current=true;setTab('feed');setOpened(old=>old===number?null:number)
  }
  function continueLesson(){
-  if(!current)return
-  openLesson(current.number)
+  if(!confirmed||!footerLesson)return
+  interacted.current=true;setTab('feed');setLessonNumber(footerLesson.number);setOpened(null)
  }
  async function launch(s,p,lessonFlow=false,audio=false){
   if(!confirmed||inFlight.current)return
@@ -100,7 +102,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
    const nextInModule=card.lessons.find(l=>l.number===current?.number)||card.lessons.find(l=>l.actionable&&!l.done)||card.lessons[0]
    return <section className={pathStyles.module} key={m.id} data-v13-module={mi+1} data-current={active?'true':undefined} ref={active?currentNode:null}>
     <div className={pathStyles.marker} data-status={finished?'done':active?'current':card.lessons.some(l=>l.available)?'available':'locked'} aria-hidden="true">{finished?<Check/>:active?<Play fill="currentColor"/>:card.lessons.some(l=>l.available)?<span>{mi+1}</span>:<Lock/>}</div>
-    <button type="button" className={pathStyles.moduleHead} onClick={()=>openLesson(nextInModule.number)} aria-expanded={Boolean(selected)}>
+    <button type="button" className={pathStyles.moduleHead} onClick={()=>selectLesson(nextInModule.number)} aria-expanded={Boolean(selected)}>
      <span className={pathStyles.art} aria-hidden="true" style={{backgroundImage:'url(/images/holistic-house/'+art[mi]+')'}}/>
      <span className={pathStyles.moduleText}><span className={pathStyles.moduleTop}><span>{v.module} {mi+1}</span>{confirmed&&<strong className={pathStyles.moduleBadge}>{active?v.current:Math.round(card.lessons.filter(l=>l.done).length/card.lessons.length*100)+'%'}</strong>}</span><strong className={pathStyles.moduleTitle}>{m.title[locale]}</strong><span className={pathStyles.moduleSub}>{v.sub[mi]}</span></span><ChevronRight className={pathStyles.arrow} size={22} aria-hidden="true"/>
     </button>
@@ -108,16 +110,19 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
      {card.lessons.map(l=>{
       const lesson=m.lessons[l.index],isCurrent=current?.number===l.number
       const status=isCurrent?'current':l.done?'done':l.available?'available':ready?'locked':'unknown'
-      return <button key={lesson.id} type="button" id={'v13-lesson-'+l.number} data-v13-lesson={l.number} data-lesson-status={status} aria-current={isCurrent?'step':undefined} aria-expanded={opened===l.number} aria-label={t.lesson+' '+l.number+'. '+lesson.title[locale]+'. '+(v[status]||v.pending)} onClick={()=>openLesson(l.number)}>
+      return <button key={lesson.id} type="button" id={'v13-lesson-'+l.number} data-v13-lesson={l.number} data-lesson-status={status} aria-current={isCurrent?'step':undefined} aria-expanded={opened===l.number} aria-label={t.lesson+' '+l.number+'. '+lesson.title[locale]+'. '+(v[status]||v.pending)} onClick={()=>selectLesson(l.number)}>
        <span className={pathStyles.node}>{status==='done'?<Check size={19}/>:status==='current'?<Play size={18} fill="currentColor"/>:status==='locked'?<Lock size={15}/>:l.number}</span><span className={pathStyles.lessonNo}>{t.lesson} {l.number}</span><strong>{lesson.title[locale]}</strong>
       </button>
      })}
     </div>
-    {selected&&(()=>{const l=m.lessons[selected.index];return <section className={pathStyles.detail} aria-label={l.title[locale]}><h3>{l.title[locale]}</h3>{confirmed&&<p>{v.measured}: {selected.measured} / {l.tests.length}{selected.unavailable>0?' · '+v.partial:''}</p>}
-     <ul className={pathStyles.tests}>{l.tests.map(s=><li key={s.slotId}><strong>{s.name}</strong><small>{s.scales[locale]} · {s.expectedQuestionCount} {t.items} · {s.min}–{s.max} {t.min}</small>
-      {confirmed&&progress.get(s.slotId)?.measured.length>0&&<small data-v13-measured>{x.measured}: {progress.get(s.slotId).measured.length}</small>}{confirmed&&progress.get(s.slotId)?.started.length>0&&<small>{x.started}</small>}{confirmed&&progress.get(s.slotId)?.unverified>0&&<small>{x.unknown}</small>}
-      {s.pins.length===0||s.registryStatus!=='registered-reference'?<small>{x.unavailable}</small>:ready?s.pins.map(p=>{const href=v13LibraryHref(s,p,locale,entries[p.locale]||[]);return <div key={p.id}><small>{t.source}: {p.locale.toUpperCase()}{p.translationVersion.includes('unvalidated')?' · '+t.unvalidated:''}</small>{href?<button type="button" className={pathStyles.secondary} disabled={!confirmed||busy||Boolean(pending.current&&(pending.current.slotId!==s.slotId||pending.current.definitionId!==p.id))} onClick={()=>void launch(s,p)}>{progress.get(s.slotId)?.measured.some(r=>r.definitionId===p.id)?x.retake:t.open} ({p.locale.toUpperCase()}) <ArrowRight size={16}/></button>:<small>{t.unavailable}</small>}</div>}):<small>{t.signin}</small>}
-     </li>)}</ul></section>})()}
+    {selected&&(()=>{const l=m.lessons[selected.index];return <section className={pathStyles.detail} data-v13-lesson-preview aria-label={l.title[locale]}><div className={pathStyles.detailHead}><h3>{l.title[locale]}</h3>{confirmed&&<small>{v.measured}: {selected.measured}/{l.tests.length}</small>}</div>
+     <ul className={pathStyles.tests}>{l.tests.map(s=>{
+      const record=confirmed?progress.get(s.slotId):null
+      const measured=Boolean(record?.measured?.length)
+      const available=confirmed&&s.pins.some(p=>v13LibraryHref(s,p,locale,entries[p.locale]||[]))
+      const status=measured?x.measured:record?.unverified?x.unknown:record?.started?.length?x.started:confirmed&&!available?v.locked:null
+      return <li key={s.slotId}><span><strong>{s.name}</strong><small>{s.scales[locale]}</small></span>{status&&<small data-v13-measured={measured?'true':undefined} className={pathStyles.testStatus}>{measured&&<Check size={14} aria-hidden="true"/>}{status}</small>}</li>
+     })}</ul></section>})()}
    </section>
   })}
   </div>}
@@ -136,6 +141,6 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
    {ready&&<Link className={pathStyles.primary} href={'/'+(locale==='es'?'en':locale)+'/app/history'} prefetch={false}>{t.all} <ArrowRight size={19}/></Link>}
   </div>}
   <details className={pathStyles.about}><summary>{v.about}<ChevronDown size={18}/></summary><p>{t.intro}</p><p>{t.note}</p><p>{x.privacy}</p><Link href={'/'+locale+'/app/daybook/self-discovery'} prefetch={false}>{t.legacy} →</Link></details>
-  {tab==='feed'&&ready&&confirmed&&<footer className={pathStyles.footer}>{current?<button type="button" className={pathStyles.primary} onClick={continueLesson}><Flower2 size={24} aria-hidden="true"/>{v.next} {current.number}<ArrowRight size={22}/></button>:<button type="button" className={pathStyles.primary} onClick={()=>setTab('results')}>{completed===16?v.allDone:v.results}<ArrowRight size={22}/></button>}</footer>}
+  {tab==='feed'&&ready&&confirmed&&<footer className={pathStyles.footer}>{footerLesson?<button type="button" className={pathStyles.primary} onClick={continueLesson}><Flower2 size={24} aria-hidden="true"/>{v.next} {footerLesson.number}<ArrowRight size={22}/></button>:<button type="button" className={pathStyles.primary} onClick={()=>setTab('results')}>{completed===16?v.allDone:v.results}<ArrowRight size={22}/></button>}</footer>}
  </main>
 }
