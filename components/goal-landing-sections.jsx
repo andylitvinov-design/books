@@ -14,19 +14,22 @@ export function GoalLandingBenefits({locale='en'}){
   </div>)}</div>
  </section>
 }
-export default function GoalLandingSections({locale='en',showHeading=true,stageStartHref,startLabel}){
- const t=getGoalLanding(locale)
- return <section className={styles.overview} data-goal-landing-overview aria-label={t.heading}>
+export default function GoalLandingSections({locale='en',showHeading=true,stageStartHref,startLabel,tradition}){
+ const guided=['greek','egyptian','talisman'].includes(tradition)
+ const t=guided?getPersonalGoalLanding(locale,tradition):getGoalLanding(locale)
+ return <section className={styles.overview} data-goal-landing-overview data-goal-landing-tradition={guided?tradition:undefined} aria-label={t.heading}>
   {showHeading&&<header className={styles.sectionHeading}><h2>{t.heading}</h2><p>{t.subtitle}</p></header>}
   {t.lessons.map((lesson,index)=>{
    const Icon=icons[index]
-   return <article key={lesson.id} id={stageStartHref ? 'goal-stage-description-' + lesson.sessionId : undefined} className={styles.screen} data-goal-landing-screen={lesson.id} data-program-session={index+1} aria-label={t.week+' '+lesson.number+': '+lesson.title}>
+   return <article key={lesson.id} id={stageStartHref ? 'goal-stage-description-' + lesson.sessionId : guided ? 'goal-tradition-session-'+lesson.number : undefined} className={styles.screen} data-goal-landing-screen={lesson.id} data-program-session={index+1} aria-label={t.week+' '+lesson.number+': '+(guided?(lesson.channel||lesson.supportTitle):lesson.title)}>
     <div className={styles.artwork} data-goal-art={lesson.id} aria-hidden="true"/>
     <div className={styles.content}>
      <div className={styles.eyebrow}><span>{lesson.number}</span>{t.week} {lesson.number} / 8</div>
      <div className={styles.stageRail} aria-hidden="true">{t.lessons.map((item,i)=><span key={item.id} data-current={i===index}/>)}</div>
-     <h2><Icon size={26} aria-hidden="true"/>{lesson.title}</h2>
-     <p className={styles.subtitle}>{lesson.subtitle}</p>
+     <h2 data-goal-session-channel={guided&&lesson.channel?tradition:undefined}><Icon size={26} aria-hidden="true"/>{guided?(lesson.channel||lesson.supportTitle):lesson.title}</h2>
+     <p className={styles.subtitle}>{guided?lesson.title+' · '+lesson.description:lesson.subtitle}</p>
+     {guided&&lesson.channelPurpose&&<div className={styles.result} data-goal-channel-description><strong>{lesson.channelLabel}</strong><p>{lesson.channelPurpose}</p></div>}
+     {guided&&tradition==='talisman'&&<div className={styles.includes} data-goal-session-support={lesson.number}><h3>{lesson.bonusLabel}</h3><p>{lesson.bonus}</p><p>{lesson.supportPurpose}</p></div>}
      <div className={styles.includes}><h3>{t.practice}</h3>
       <ul>{lesson.points.map((point,i)=><li key={point}><span aria-hidden="true">{i+1}</span>{point}</li>)}</ul>
      </div>

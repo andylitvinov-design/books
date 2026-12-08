@@ -5,6 +5,16 @@ import { SHARED_COACH_DISPATCHER, verifiedCoachOnlySharedRouting } from '../lib/
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// Cache publication is optional, not browser acceptance. Keep at least eight
+// minutes of the 23-minute job budget for diagnostics, cleanup and GitHub
+// transport. Large caches are restored from the protected production seed;
+// do not compress/upload hundreds of MB at the end of a long PR job.
+export function publicServicesCacheSaveBudget(startEpoch, nowEpoch, cacheKiB) {
+  if(![startEpoch,nowEpoch,cacheKiB].every(Number.isSafeInteger) ||
+     startEpoch<=0 || nowEpoch<startEpoch || cacheKiB<=0) return false;
+  return nowEpoch-startEpoch<=15*60 && cacheKiB<=128*1024;
+}
+
 // Keep this registry identical to the existing browser commands in the workflow.
 // Unknown runtime paths, mixed scopes and unavailable git diffs always run ALL.
 export const PUBLIC_BROWSER_CASES = Object.freeze([
