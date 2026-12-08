@@ -195,17 +195,20 @@ for(const engine of [chromium,webkit]){
         assert.equal(await overview.locator("[data-course-module]").count(),4,name+": four modules");
         assert.equal(await overview.locator("[data-assessment-v13-lesson]").count(),16,name+": sixteen lessons");
         const first=overview.locator('[data-course-module="1"]');
-        const firstLesson=first.locator('[data-assessment-v13-lesson="1"]');
+        const lesson=first.locator('[data-assessment-v13-lesson="1"]');
         assert.equal(await first.locator('[data-assessment-v13-lesson]').count(),4,name+': four lesson rows in the first module');
-        assert.ok(await firstLesson.isVisible(),name+': first compact lesson initially open');
-        assert.equal(await first.locator('[data-assessment-v13-test]').count(),0,name+': no duplicate individual test controls in compact overview');
+        const programme=overview.locator('[data-course-session-details]');
+        assert.equal(await programme.locator('details').count(),4,name+': only modules may disclose content');
+        assert.equal(await programme.locator('[data-assessment-v13-test]').count(),0,name+': no individual test rows');
+        assert.equal(await programme.locator('[data-assessment-v13-lesson] summary').count(),0,name+': no nested lesson disclosure');
+        assert.ok(await lesson.isVisible(),name+": first lesson is initially open");
         await first.locator(':scope > summary').click();
-        await firstLesson.waitFor({state:'hidden'});
+        await lesson.waitFor({state:'hidden'});
         assert.equal(await first.evaluate(el=>el.open),false);
         await first.locator(':scope > summary').click();
-        await firstLesson.waitFor({state:'visible'});
+        await lesson.waitFor({state:'visible'});
         assert.equal(await first.evaluate(el=>el.open),true);
-        assert.equal(await firstLesson.getByRole('link').getAttribute('href'),'/'+locale+'/app/daybook/self-discovery?version=13&lesson=1',name+': preserve canonical V13 first lesson');
+        assert.equal(await lesson.getByRole('link').getAttribute('href'),'/'+locale+'/app/daybook/self-discovery?version=13&lesson=1',name+': preserve canonical V13 first lesson');
         if(locale==='ru'){
          assert.equal(await overview.locator('[data-assessment-v13-first-start]').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': separate native wellbeing practice remains available');
         }

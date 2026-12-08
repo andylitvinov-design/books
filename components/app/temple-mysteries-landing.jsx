@@ -40,10 +40,6 @@ export default function TempleMysteriesLanding({locale='en',tradition='overview'
     </div>}
   </section>
   return <section className={styles.landing} data-temple-mysteries aria-label={t.title}>
-    <article className={styles.energy} data-temple-energy-level="2">
-      <div className={styles.energyPhoto} aria-hidden="true"/>
-      <div><h2>{t.energyTitle}</h2><p>{t.energy}</p></div>
-    </article>
     <section className={styles.panel} aria-labelledby="temple-essence">
       <h2 id="temple-essence">{t.essenceTitle}</h2>
       <p>{t.essence}</p>
@@ -76,6 +72,5 @@ export default function TempleMysteriesLanding({locale='en',tradition='overview'
       <a className={styles.cta} href="#temple-mysteries-request" data-temple-request-link>{t.requestLabel}<ArrowRight size={19} aria-hidden="true"/></a>
       <p className={styles.note}>{t.note}</p>
     </section>
-    <h2 className={styles.related}>{t.related}</h2>
   </section>
 }
