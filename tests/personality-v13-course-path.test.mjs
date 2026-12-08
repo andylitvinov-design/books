@@ -30,14 +30,14 @@ test('only full verified, nonprovisional lessons count; active saved run takes p
 test('approved layout, actual receipts, separate history and direct canonical launch',()=>{
  const h=readFileSync(new URL('../components/app/personality-assessment-v13-hub.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/app/personality-v13-path.module.css',import.meta.url),'utf8')
- for(const s of ['data-v13-course-path','data-lesson-status','journeyCards(modules,progress,confirmed','launchV13Measurement','v13OwnedHistory(slots,state.results,state.id,verifiedHistoryResult)','data-v13-results-tab','/app/messages?section=ai','scrollIntoView','/ru/app/daybook/self-discovery/wellbeing'])assert.ok(h.includes(s),s)
+ for(const s of ['data-v13-course-path','data-lesson-status','journeyCards(modules,progress,confirmed','launchV13Measurement','v13OwnedHistory(slots,state.results,state.id,verifiedHistoryResult)','data-v13-results-tab','/app/messages?section=ai','scrollIntoView'])assert.ok(h.includes(s),s)
  assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/)
  assert.match(css,/position:sticky/)
  assert.match(css,/data-lesson-status=current/)
  assert.doesNotMatch(h,/localStorage|sessionStorage|appFetch\('runs'/)
 })
 
-test('available measurements are distinct from full completion; optional native practice cannot trap Continue',()=>{
+test('available measurements are distinct from full completion; PHQ-9 stays in the canonical lesson flow',()=>{
  const first=modules[0].lessons[0].tests[1]
  const p=new Map(ready);p.set(first.slotId,{measured:[{}],started:[]})
  const allowed=s=>s.slotId===first.slotId
@@ -53,8 +53,24 @@ test('available measurements are distinct from full completion; optional native 
  const player=readFileSync(new URL('../components/app/personality-v13-lesson-player.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(hub,/if\(number===1&&locale==='ru'\)\{window\.location\.assign/)
  assert.match(hub,/data-v13-available-measurements/)
- assert.match(player,/row.number===1&&locale==='ru'&&stage!==2/)
- assert.match(player,/href="\/ru\/app\/daybook\/self-discovery\/wellbeing"/)
+ assert.match(player,/const action=pin=>onLaunch\(next.slot,pin,false\)/)
+ assert.match(player,/next.slot.definitionKey==='phq-9'/)
+ assert.match(player,/Includes a safety question/)
+})
+
+test('lesson preview is a compact non-launching list and footer opens selected lesson',()=>{
+ const hub=readFileSync(new URL('../components/app/personality-assessment-v13-hub.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/app/personality-v13-path.module.css',import.meta.url),'utf8')
+ const preview=hub.slice(hub.indexOf('data-v13-lesson-preview'),hub.indexOf("  {tab==='results'"))
+ assert.ok(preview.startsWith('data-v13-lesson-preview'))
+ assert.doesNotMatch(preview,/<button|<Link|onClick=|void launch\(/)
+ assert.match(preview,/l.tests.map/)
+ assert.match(preview,/data-v13-measured/)
+ assert.match(hub,/footerLesson=selectedLesson\|\|current/)
+ assert.match(hub,/setLessonNumber\(footerLesson.number\)/)
+ assert.match(hub,/\{v.next\} \{footerLesson.number\}/)
+ assert.match(css,/\.tests li\{display:flex/)
+ assert.match(hub,/onLaunch=\{\(s,p,audio\)=>launch\(s,p,true,audio\)\}/)
 })
 
 
@@ -63,5 +79,5 @@ test('V13 lesson keeps canonical assessment inline and refreshes exact owner dat
  const hub=read('components/app/personality-assessment-v13-hub.jsx'),runner=read('components/app/app-workspace.jsx'),progress=read('lib/app/personality-v13-progress.mjs')
  for(const s of ['inline:lessonFlow','else window.location.assign(target)','inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number','setPracticeLesson(activeLesson.number)','practiceLesson===activeLesson.number','boot.account.id!==owner','collectJournalExport(appFetch,owner'])assert.ok(hub.includes(s),s)
  assert.ok(progress.includes("if(inline&&lessonFlow)return {runId:run.id,definitionId:pin.id,completed:run.status==='completed'}"))
- for(const s of ['export function V13InlineRunner(','value.accountId!==embeddedOwner||value.definitionId!==embeddedDefinition','embeddedOwner&&compactV13','onExit={onReturn} onComplete={onReturn}'])assert.ok(runner.includes(s),s)
+ for(const s of ['export function V13InlineRunner(','value.accountId!==embeddedOwner||value.definitionId!==embeddedDefinition','initialMode="guided" discoveryExercise={{lesson,locale:displayLocale,audio}} embeddedOwner={owner}','onExit={onReturn} onComplete={onReturn}'])assert.ok(runner.includes(s),s)
 })

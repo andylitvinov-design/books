@@ -1884,7 +1884,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             ? (locale === 'ru' ? 'Как вы чувствуете себя сейчас' : 'How you feel right now')
             : (locale === 'ru' ? 'В целом, не только сегодня' : 'In general, not only today')
   const compactV13=Boolean(discoveryExercise?.lesson&&v13LessonForDefinition(def,discoveryExercise.lesson))
-  const autoAdvance=Boolean(def)&&discoveryAutoAdvance&&mode==='guided'&&!compactV13&&!hasTraumaAdministration(def)||Boolean(def&&embeddedOwner&&compactV13&&mode==='guided'&&!hasTraumaAdministration(def))
+  const autoAdvance=Boolean(def)&&discoveryAutoAdvance&&mode==='guided'&&!hasTraumaAdministration(def)
   // A revisited select may retain its current value without firing onChange.
   const manualGuidedNext=!autoAdvance||Boolean(question&&['scale-select','day-count'].includes(question.inputType)&&Object.prototype.hasOwnProperty.call(run?.answers||{},question.id))
   async function save(answers = {}, progress = index) {
@@ -2063,6 +2063,31 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         </details>
       )}
   </>)
+  const runnerActions=(<div className={compactV13?discoveryGoldenStyles.courseRunnerActions:"hh-actions hh-runner-actions"}>
+        {compactV13&&(isContext||(!autoAdvance&&mode==='guided'&&index===def.questions.length-1&&allAnswered&&!def.optionalContext.length))&&<button type="button" className={compactV13?discoveryGoldenStyles.primary:"hh-primary"} disabled={busy||Boolean(operation.current)||Boolean(completion.current)||!allAnswered} onClick={()=>finish('report')}>{discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'}</button>}
+        {mode !== 'quick' && (
+          <button
+            className={compactV13?discoveryGoldenStyles.secondary:undefined}
+            disabled={busy || index === 0 || Boolean(operation.current) || Boolean(completion.current)}
+            onClick={() => save({}, index - 1)}
+          >
+            {c.back}
+          </button>
+        )}
+        {!isContext && mode === 'guided' && manualGuidedNext &&
+          (autoAdvance||!(index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
+          <button
+            className={compactV13?discoveryGoldenStyles.primary:"hh-primary"}
+            disabled={busy || run.answers[question.id] === undefined || Boolean(operation.current) || Boolean(completion.current)}
+            onClick={next}
+          >
+            {c.next}
+          </button>
+        )}
+        {!compactV13&&<button disabled={busy || Boolean(operation.current) || Boolean(completion.current)} onClick={exit}>
+          {c.saveExit}
+        </button>}
+      </div>)
   const markup=(
     <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13?'true':undefined}>
       <header className="hh-runner-head">
@@ -2205,34 +2230,11 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       )}
       {golden&&(!compactV13||isContext)&&runnerDetails}
       </Body>
-      <div className="hh-actions hh-runner-actions">
-        {compactV13&&(isContext||(mode==='guided'&&index===def.questions.length-1&&allAnswered&&!def.optionalContext.length))&&<button type="button" className="hh-primary" disabled={busy||Boolean(operation.current)||Boolean(completion.current)||!allAnswered} onClick={()=>finish('report')}>{discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'}</button>}
-        {mode !== 'quick' && (
-          <button
-            disabled={busy || index === 0 || Boolean(operation.current) || Boolean(completion.current)}
-            onClick={() => save({}, index - 1)}
-          >
-            {c.back}
-          </button>
-        )}
-        {!isContext && mode === 'guided' && manualGuidedNext &&
-          (autoAdvance||!(index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
-          <button
-            className="hh-primary"
-            disabled={busy || run.answers[question.id] === undefined || Boolean(operation.current) || Boolean(completion.current)}
-            onClick={next}
-          >
-            {c.next}
-          </button>
-        )}
-        <button disabled={busy || Boolean(operation.current) || Boolean(completion.current)} onClick={exit}>
-          {c.saveExit}
-        </button>
-      </div>
+      {!compactV13&&runnerActions}
       {!golden&&runnerDetails}
     </section>
   )
-  return golden?<DiscoveryGoldenFrame locale={discoveryExercise.locale} title={v13Row?v13Row.number+'/16 · '+v13Row.lesson.title[discoveryExercise.locale]:discoveryRow.title[discoveryExercise.locale]} stage={v13Row?2:3} completed={v13Row?[1]:[]} stageLabels={v13Row?({ru:['Приветствие','Практики','Результаты'],en:['Welcome','Practices','Results'],es:['Bienvenida','Prácticas','Resultados']})[discoveryExercise.locale]:null} stepKey={question?.id||'context'} runner>{markup}</DiscoveryGoldenFrame>:markup
+  return golden?<DiscoveryGoldenFrame locale={discoveryExercise.locale} title={v13Row?v13Row.number+'/16 · '+v13Row.lesson.title[discoveryExercise.locale]:discoveryRow.title[discoveryExercise.locale]} stage={v13Row?2:3} completed={v13Row?[1]:[]} stageLabels={v13Row?({ru:['Приветствие','Практики','Результаты'],en:['Welcome','Practices','Results'],es:['Bienvenida','Prácticas','Resultados']})[discoveryExercise.locale]:null} stepKey={question?.id||'context'} runner compactCourse={compactV13} onExit={compactV13?exit:undefined} exitLabel={c.saveExit} exitDisabled={busy||Boolean(operation.current)||Boolean(completion.current)} footer={compactV13?runnerActions:undefined}>{markup}</DiscoveryGoldenFrame>:markup
 }
 
 function profileNumber(value) {
