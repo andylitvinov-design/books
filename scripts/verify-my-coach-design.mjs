@@ -174,27 +174,31 @@ assert.equal(failures.length, 0, 'My Coach Design Guard: ' + failures.join(' | '
 async function verifyCourseDirections(page, root, locale, screenshot) {
   const hero = root.locator('[data-my-coach-hero]')
   const links = root.locator('[data-my-coach-course-link]')
+  const all = root.locator('[data-my-coach-landing-mode="all"]')
   const relax = root.locator('[data-my-coach-landing-mode="relax"]')
-  const money = root.locator('[data-my-coach-landing-mode="money"]')
+  const business = root.locator('[data-my-coach-landing-mode="business"]')
+  const pro = root.locator('[data-my-coach-landing-mode="pro"]')
   const before = await hero.boundingBox()
   assert.ok(before, 'Visible portrait')
-  for (const [button, ids] of [[relax,['express-relax','advanced-anti-stress']],[money,['basic-coaching','dreams-coaching']]]) {
+  for (const [button, ids] of [[all,['express-relax','basic-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[pro,['bright-mind-coaching','personality-assessment']]]) {
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'),'true')
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachCourseLink)),ids)
     for (const id of ids) {
       const link = root.locator('[data-my-coach-course-link="'+id+'"]')
-      assert.equal(await link.getAttribute('href'),'/'+locale+'/my-coach/programs/'+id)
+      assert.equal(new URL(await link.getAttribute('href'),'https://example.invalid').pathname,'/'+locale+'/my-coach/programs/'+id)
       const box = await link.boundingBox()
-      assert.ok(box && box.height>=44 && box.y+box.height<=before.y+12, 'Compact accessible course link above portrait')
+      assert.ok(box && box.height>=44 && box.y>=before.y+before.height-2, 'Compact accessible course link below portrait')
     }
-    if (button === money) await screenshot()
+    if (button === business) await screenshot()
   }
-  await relax.click()
-  await relax.blur()
+  await all.click()
+  await all.blur()
+  const mira=root.locator('[data-my-coach-rail] button:has([data-persona="mira"])')
+  if(await mira.count())await mira.click()
   await page.evaluate(()=>window.scrollTo(0,0))
   const after = await hero.boundingBox()
-  assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to Relax restores portrait geometry')
+  assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to All restores portrait geometry')
 }
 
 async function compare(page, reference, candidate, id) {
@@ -284,8 +288,10 @@ async function verifyCompactPortrait(page, root, id) {
   assert.ok(fits(actual), id + ' six full, tappable portraits and names before scroll, above the dock: ' + JSON.stringify(actual))
   assert.ok(actual.action.y >= actual.hero.y && actual.action.bottom <= actual.hero.bottom + 1,
     id + ' conversation CTA must fit within the portrait')
-  assert.ok(actual.program.bottom <= actual.hero.y + 1 && actual.rail.y >= actual.hero.bottom - 1,
-    id + ' course selector, portrait and coach rail stay in order')
+  assert.ok(actual.program.y >= actual.hero.bottom - 1 && actual.rail.y >= actual.program.bottom - 1,
+    id + ' portrait, course selector and coach rail stay in order')
+  const face=await root.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]').boundingBox()
+  assert.ok(face && face.y+face.height <= actual.action.y+2,id+' CTA must not overlap the portrait media')
   assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'cover'),
     id + ' portrait media retains natural aspect ratio')
   // The superseded fixed tall portrait must fail first-fold visibility.
