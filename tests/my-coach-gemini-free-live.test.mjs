@@ -74,7 +74,8 @@ test('all twelve personas, locked voice candidates, RU/EN/ES and separate audio-
   assert.match(setup.systemInstruction.parts[0].text,/the server owns coaching method/)
   assert.match(setup.systemInstruction.parts[0].text,/never replace a profile rating or completed profile with a GROW question/)
   assert.match(setup.systemInstruction.parts[0].text,/FORWARD DIALOGUE INVARIANT: ordinary fatigue/)
-  assert.match(setup.systemInstruction.parts[0].text,/After unclear speech ask for a brief clarification, not an exit choice/)
+  assert.match(setup.systemInstruction.parts[0].text,/clarify only within the question permission/)
+  assert.match(setup.systemInstruction.parts[0].text,/Ask zero or one relevant authorized question only when useful and permitted/)
   assert.equal(setup.responseModalities[0],'AUDIO')
  }
  for(const key of ['consent','voiceConsent','trainingUseConsent']){
@@ -340,8 +341,8 @@ test('human already talking before Gemini responds suppresses overlapping coach 
  assert.equal(gate.accept({audio:['next-turn']}),true)
  const source=load('components/my-coach-gemini-live.jsx')
  assert.match(source,/r\.bargeDetector\.userActive/)
- assert.match(source,/r\.player\.setVolume\(\.4\)/)
- assert.match(source,/else if\(event==='interrupt'\)interrupt\(\)/)
+ assert.match(source,/if\(admission\.action==='probe'\)r\.player\.setVolume\(0\)/)
+ assert.match(source,/if\(event==='interrupt'\)interrupt\(\)/)
  assert.match(source,/r\.player\.stop\(\)/)
  assert.match(source,/if\(partial\)commitOutput\(r\)/)
 })
