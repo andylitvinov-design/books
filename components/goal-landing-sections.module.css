@@ -67,3 +67,8 @@
 .compactMethods summary{display:list-item;cursor:pointer;min-height:44px;padding:11px 0;box-sizing:border-box;color:#14634d;font:650 14px/1.4 system-ui,sans-serif;overflow-wrap:break-word}
 .compactDetail a.compactStart{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 12px;background:#086348;color:#fffaf0!important;border-radius:12px;text-decoration:none;font:700 16px/1.25 system-ui,sans-serif!important;text-align:center}
 .compactDetail :focus-visible{outline:3px solid #176e6e;outline-offset:2px}
+
+/* Full, independently readable Personal Goal tradition and support screens. */
+.overview[data-goal-landing-tradition] .screen h2{font-size:clamp(24px,6.1vw,36px)!important}
+.overview[data-goal-landing-tradition] .screen{scroll-margin-top:96px}
+.overview[data-goal-landing-tradition] .includes p{color:var(--goal-ink)!important;font:500 15px/1.45 system-ui,sans-serif!important;margin:6px 0 0!important;overflow-wrap:anywhere}
