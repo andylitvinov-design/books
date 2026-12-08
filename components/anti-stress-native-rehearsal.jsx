@@ -13,7 +13,6 @@ import {coachReactionIntent} from '@/lib/coaching/coach-reaction-director.mjs'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import {coachSkillsModeForNative,resolveCoachSkills} from '@/lib/coaching/coach-dialogue-skills.mjs'
-import MyCoachDialogueSkills from './my-coach-dialogue-skills'
 import useCoachSkillPreference from './use-coach-skill-preference'
 import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import MyCoachEarlyExit from './my-coach-early-exit'
@@ -38,7 +37,7 @@ import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitD
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeChoiceCue,resumeAcknowledgementCue,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import styles from './my-coach-greeting-gate.module.css'
@@ -65,11 +64,7 @@ function publish(r,patch){
 // Local presentation only: show saved answers plus fresh candidates without
 // replaying prior dialogue or handing any saved value to the provider.
 function reviewedPresentation(r,snapshot){
- const saved=r.reviewedSave?.status().saved||[]
- if(!saved.length)return snapshot
- const rows=new Map(saved.map(row=>[row.fieldId,row]))
- for(const row of snapshot.rows)rows.set(row.fieldId,row)
- return {...snapshot,rows:[...rows.values()]}
+ return nativeReviewedPresentation(snapshot,r.reviewedSave?.status().saved||[])
 }
 function attachView(r,view){
  if(r.view&&r.view!==view&&r.view.active.current===r)r.view.active.current=null
@@ -692,7 +687,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    r.resumeProgress=r.resumeCursor&&nativeSharedClarityRecovery(captureSpec)?nativeProgressSnapshot(captureSpec,r.reviewedSave.status().saved,r.resumeCursor):null
    r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null,progress:r.resumeProgress})
    if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
-   publish(r,{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor?{matchedStageId:r.resumeProgress?r.resumeProgress.stageId:nativeCheckpointStage(captureSpec,r.resumeCursor)}:{})})
+   publish(r,{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor&&nativeSharedClarityRecovery(captureSpec)?{protocolOpen:true}:{}),...(r.resumeCursor?{matchedStageId:r.resumeProgress?r.resumeProgress.stageId:nativeCheckpointStage(captureSpec,r.resumeCursor)}:{})})
      interruptedAttempts.clear({...r,captureSpec:preferredSpec})
      if(previousSpec)interruptedAttempts.clear({...r,captureSpec:previousSpec})
      if(legacyExpressSpec)interruptedAttempts.clear({...r,captureSpec:legacyExpressSpec})
@@ -1023,7 +1018,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   </div>
   </div>
   {ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot ref={ownerSimliPilot} target="coach" personaId="caesar" locale={locale} phase={phase} revision={accountId+'|'+personaId+'|'+locale+'|'+topic} portraitTarget={ownerSimliPortrait} autoStart onAutoAttempt={()=>{const r=active.current;if(!r||r.ownerSimliAttempted||r.view!==viewRef.current||!syntheticNativeCaesarAllowed(ownerSimliScope.current,r))return false;r.ownerSimliAttempted=true;return true}}/>}
-  {!ongoing&&!switchOpen&&<MyCoachDialogueSkills locale={locale} personaId={personaId} mode={skillMode} overrides={skillOverrides} onChange={skillPreference.change} preference={skillPreference}/>}
+  {!ongoing&&!switchOpen&&skillPreference.status==='error'&&<div role="alert" data-coach-preference-load-error><p>{({ru:'Не удалось подготовить разговор.',en:'Could not prepare the conversation.',es:'No se pudo preparar la conversación.'})[locale]||'Could not prepare the conversation.'}</p><button type="button" onClick={skillPreference.reload}>{({ru:'Повторить',en:'Retry',es:'Reintentar'})[locale]||'Retry'}</button></div>}
   {(phase==='ended'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
   {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} nativePaused={paused} nativeInterrupted={phase==='error'} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
   {switchOpen&&!ongoing&&<section className={styles.nativeSessionProgress} data-native-session-switch aria-label={ru?'Переход к другой сессии':'Switch conversation'}>
