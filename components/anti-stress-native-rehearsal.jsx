@@ -143,7 +143,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  },[t,ids,program,topic,locale,mini,personaId,dialogueEdition,unmarkedExpress,activeExpressRelease,sampleProtocol?.activeCoachId,sampleProtocol?.resumeCoachId,sampleProtocol?.courseSessionId,sampleProtocol?.locale])
  // Only a genuinely ended canonical seven-lesson Express window offers a new lesson.
  // This is navigation, not completion credit; standalone Caesar and interruptions are excluded.
- const nextLessonCoachId=phase==='ended'&&mini&&spec?.compactExpress===true&&spec.protocolCourseId==='express-relax'&&spec.coachId===personaId&&expressRelaxCompletionTarget(locale,personaId)?personaId:null
+ const nextLessonCoachId=phase==='ended'&&mini&&spec?.compactExpress===true&&spec.protocolCourseId==='express-relax'&&spec.coachId===personaId&&expressRelaxCompletionTarget(locale,personaId)&&(!isDeepRestSpec(spec)||sampleProtocol?.rows?.some(row=>row.fieldId==='practice_followup'&&row.status==='candidate'&&row.value===(ru?'Завершить':'Finish')))?personaId:null
  const choice=recoveryChoice?.accountId===accountId&&recoveryChoice.personaId===personaId&&recoveryChoice.locale===locale&&recoveryChoice.courseSessionId===topic?recoveryChoice:null
  function saveNeutralProtocol(r,snapshot){
   if(!r.autoSaveProtocol)return true
@@ -228,6 +228,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.earlyCompleted){stop(r);return}
   console.info('HH_NATIVE_FREE_WINDOW_END',r.attemptClock?.elapsed(performance.now())??0,r.attemptClock?.remaining(performance.now())??null)
   if(!r.attemptClock?.exhausted(performance.now()))interruptTransport(r)
+  else if(isDeepRestSpec(r.captureSpec)&&!deepRestCloseAllowed(r.captureSpec,r.protocolCapture?.snapshot(),r.protocolCapture?.checkpointCursor?.()))stop(r,'error',null,ru?'Лимит голосового канала истёк. Практика не отмечена завершённой: подтверждение окончания не получено.':'The voice window expired. Practice is not marked complete: finish consent was not received.',true)
   else stop(r)
  }
  function releaseCapture(r){
@@ -997,7 +998,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(r.reviewedSave&&passed-r.lastClockCheckpoint>=(token.sessionSeconds<=180?15:30)){
       r.lastClockCheckpoint=passed;r.reviewedSave.setElapsed(r.protocolCapture.snapshot(),passed)
      }
-     if(r.attemptClock.exhausted(performance.now())){stop(r);return}
+     if(r.attemptClock.exhausted(performance.now())){finishProviderWindow(r);return}
      if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&Math.min(r.expiresAtMs-now,remaining*1000)>10000){
       if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech&&!r.inputGate.isReflecting()){
        const verified=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})
