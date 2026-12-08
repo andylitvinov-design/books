@@ -188,3 +188,20 @@ test('legacy callers retain cursor-only packets and capture without new progress
  assert.equal(cap.checkpointCursor(),'f4')
  assert.equal(cap.snapshot().rows.length,1)
 })
+
+
+test('client correction and listening preserve the resumed pending field without importing earlier answers',()=>{
+ const cap=createNativeRehearsalCapture(id,fixture,{resumeCursor:'f3',progress:nativeProgressSnapshot(fixture,saved,'f3')}),d=driver(cap)
+ d.coach(expressRelaxResumeReadiness('en'));d.human('Yes')
+ d.coach(fixture.fields[3].question)
+ for(const boundary of ['Just listen to me.',"That's not what I meant."]){
+  assert.equal(d.human(boundary),null)
+  assert.deepEqual(cap.snapshot().rows,[])
+  assert.equal(cap.checkpointCursor(),'f3');assert.equal(cap.canPractice(),false)
+  assert.equal(cap.nextCorrection(),null)
+ }
+ assert.ok(d.human('A neutral chair could offer support'))
+ assert.equal(cap.checkpointCursor(),'f1')
+ assert.deepEqual(cap.snapshot().rows.map(row=>row.fieldId),['support'])
+ assert.doesNotMatch(JSON.stringify(cap.snapshot()),/PRIVATE_PRIOR_ANSWER_DO_NOT_SEND/)
+})
