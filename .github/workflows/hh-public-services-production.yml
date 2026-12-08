@@ -66,6 +66,14 @@ on:
       - 'tests/talisman-google-checkout.test.mjs'
       - 'tests/temple-insights-compact-cta.test.mjs'
       - 'tests/temple-support-hub.test.mjs'
+      # Existing leaf Temple presentation/content has its own real program
+      # journey in this suite. Shared dashboard/auth/checkout are never scoped.
+      - 'components/app/temple-mysteries-landing.jsx'
+      - 'components/app/temple-mysteries-landing.module.css'
+      - 'lib/app/temple-mysteries.mjs'
+      - 'lib/app/temple-channel-pages.mjs'
+      - 'tests/temple-mysteries.test.mjs'
+      - 'tests/temple-tradition-pages.test.mjs'
       - 'app/**/holistic-support/**'
       - 'app/**/services/**'
       - 'app/**/toronto/**'
@@ -319,6 +327,9 @@ jobs:
         run: node scripts/ci-public-services-plan.mjs
       - name: Verify fail-closed Public Services routing
         run: node --test tests/ci-public-services-plan.test.mjs
+      - name: Verify Temple presentation and channel contracts
+        if: steps.scope.outputs.reason == 'PROTECTED_TEMPLE_PROGRAMS_ONLY'
+        run: node --test tests/temple-mysteries.test.mjs tests/temple-tradition-pages.test.mjs
       - name: Verify independent public CI release proof (no store/payment browsers)
         if: ${{ github.event_name == 'pull_request' && steps.scope.outputs.release_proof == 'true' }}
         run: node --test tests/ci-public-release-evidence.test.mjs
@@ -460,6 +471,7 @@ jobs:
         id: public_acceptance
         env:
           HH_PUBLIC_CASES: ${{ steps.scope.outputs.cases }}
+          HH_PUBLIC_SERVICES_SECTION: ${{ steps.scope.outputs.section }}
           HH_PUBLIC_METRICS: ${{ steps.scope.outputs.metrics }}
           # Both locale shards must pass; manual dispatch retains serial QA.
           HH_PUBLIC_SERVICES_SHARD: all
