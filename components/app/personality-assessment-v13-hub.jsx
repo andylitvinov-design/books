@@ -10,6 +10,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {v13Progress,launchV13Measurement} from '@/lib/app/personality-v13-progress.mjs'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import {buildExplorerEntries} from '@/lib/assessments/test-explorer'
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
 import {PERSONALITY_ASSESSMENT_V13_MODULES as modules} from '@/lib/app/personality-assessment-v13.mjs'
@@ -17,6 +18,7 @@ import {v13LibraryHref,v13OwnedHistory,v13RetakeHref,v13SourceQuery} from '@/lib
 import {TestDynamics} from './test-dynamics'
 import PersonalityStar from './personality-star'
 import styles from './self-discovery.module.css'
+const V13InlineRunner=dynamic(()=>import('./app-workspace').then(m=>m.V13InlineRunner))
 const copy={
  ru:{title:'Моё самопознание',intro:'4 модуля · 16 занятий. Здесь можно открыть уже доступные методики библиотеки и посмотреть сохранённые личные измерения. Остальные методики V13.1 проходят проверку.',legacy:'Действующий курс V8',signin:'Войдите, чтобы открыть тесты и личные результаты.',loading:'Загружаем ваш кабинет…',error:'Не удалось подтвердить загрузку.',retry:'Повторить',lesson:'Занятие',items:'вопросов',min:'мин',open:'Открыть тест',pending:'Ожидает проверки или регистрации',unavailable:'Пока недоступно в бесплатном курсе',report:'Отчёт модуля: личная история тестов',note:'Здесь учитываются результаты той же методики из всей вашей личной истории, а не факт завершения занятия. Тесты с неподтверждёнными версиями и различными языками не объединяются. Это самооценка, не диагноз.',wellbeing:'Практическое занятие 1 · Моё самочувствие',source:'Язык оригинального опросника',no:'Пока нет подтверждённых результатов',all:'Вся история тестов',unvalidated:'Перевод HH, самостоятельная валидация не подтверждена.'},
  en:{title:'My self-discovery',intro:'4 modules · 16 lessons. Open currently available library questionnaires and review saved personal measurements. The other V13.1 instruments are under review.',legacy:'Current V8 course',signin:'Sign in to open tests and your personal results.',loading:'Opening your account…',error:'Loading could not be confirmed.',retry:'Retry',lesson:'Lesson',items:'items',min:'min',open:'Open test',pending:'Pending review or registration',unavailable:'Not currently available in the free course',report:'Module report: personal test history',note:'Matching results from your entire private test history are shown, not proof of lesson completion. Unverified or different-language versions are not combined. Self-assessment, not a diagnosis.',wellbeing:'Lesson 1 · My wellbeing',source:'Questionnaire language',no:'No verified results yet',all:'Full test history',unvalidated:'HH translation, not independently validated.'},
@@ -31,7 +33,9 @@ const pathCopy={
 }
 const art=['my-page-course-stones.webp','reiki-week-sunrise-approved.webp','my-page-mountain-sunrise.webp','reiki-week-world-tree-approved.webp']
 const hero='/images/holistic-house/reiki-approved-sunrise-v3.webp'
-export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,onSessionLost,signIn,initialLesson=null,initialPractice=false,initialAudio=false}){
+export default function PersonalityAssessmentV13Hub({locale='en',state:initialState,onRetry,onSessionLost,signIn,initialLesson=null,initialPractice=false,initialAudio=false}){
+ const [snapshot,setSnapshot]=useState(null),[inlineRun,setInlineRun]=useState(null),[practiceLesson,setPracticeLesson]=useState(null)
+ const state=snapshot?.id===initialState.id&&initialState.phase==='ready'?snapshot:initialState
  const t=copy[locale]||copy.en, ready=state.phase==='ready'&&Boolean(state.id)
  const entries=useMemo(()=>ready?{en:buildExplorerEntries({locale:'en',audience:'account'}),ru:buildExplorerEntries({locale:'ru',audience:'account'})}:{},[ready])
  const x=progressCopy[locale]||progressCopy.en
@@ -67,14 +71,27 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
   if(!current)return
   openLesson(current.number)
  }
+ async function returnToPractice(token=active.current){
+  const owner=state.id
+  const [boot,saved]=await Promise.all([appFetch('bootstrap',undefined,'GET',{accountId:owner}),collectJournalExport(appFetch,owner,()=>active.current===token)])
+  if(active.current!==token)return
+  if(boot.account.id!==owner||boot.account.onboardingState!=='active'||boot.results.some(r=>r?.accountId&&r.accountId!==owner))throw Object.assign(Error('ACCOUNT_CHANGED'),{code:'ACCOUNT_CHANGED'})
+  setSnapshot({...state,results:boot.results,runs:boot.runs})
+  setJournal({phase:'ready',accountId:owner,entries:saved.entries})
+  setInlineRun(null)
+ }
+ async function closeInline(){
+  try{await returnToPractice()}catch(e){if(e?.status===401||e?.status===403||e?.code==='ACCOUNT_CHANGED'){onSessionLost?.();return}throw e}
+ }
  async function launch(s,p,lessonFlow=false,audio=false){
   if(!confirmed||inFlight.current)return
   const token=active.current;inFlight.current=true;setBusy(true);setError(false)
-  try{const href=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,lessonFlow,audio,isCurrent:()=>active.current===token});if(active.current===token)window.location.assign(href)}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
+  try{const target=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,lessonFlow,audio,inline:lessonFlow,isCurrent:()=>active.current===token});if(active.current===token){if(lessonFlow){setPracticeLesson(activeLesson.number);if(target.completed)await returnToPractice(token);else setInlineRun({...target,owner:state.id,lesson:activeLesson.number,locale:p.locale,audio})}else window.location.assign(target)}}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
  }
  const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p);return}}}
 
- if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} row={activeLesson} locale={locale} initialPractice={initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} owner={state.id} journalEntries={journal.entries} onWhoSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
+ if(ready&&confirmed&&inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number)return <V13InlineRunner key={state.id+':'+inlineRun.runId} id={inlineRun.runId} owner={state.id} definitionId={inlineRun.definitionId} locale={inlineRun.locale} displayLocale={locale} lesson={inlineRun.lesson} audio={inlineRun.audio} onReturn={closeInline}/>
+ if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} row={activeLesson} locale={locale} initialPractice={practiceLesson===activeLesson.number||initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} owner={state.id} journalEntries={journal.entries} onWhoSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{setPracticeLesson(null);if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
  return <main className={styles.page+' '+pathStyles.page} data-cabinet-theme="daybook" data-personality-assessment-v13-hub>
   <header className={pathStyles.hero} style={{backgroundImage:'linear-gradient(90deg,#172d1bea 0%,#263922ab 48%,#60472033 100%),url('+hero+')'}}>
    <div className={pathStyles.brand}><Link href={'/'+locale+'/my-page#my-courses'} aria-label={v.back} prefetch={false}><ArrowLeft size={23}/></Link><Flower2 size={35} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span><button type="button" data-daybook-inline-help aria-label="iHelp" aria-haspopup="dialog" aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
