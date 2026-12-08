@@ -697,7 +697,7 @@ test('Merlin Live retains the recorded RU/EN voice identity and calm speaking di
   for(const [locale,voice] of [['ru','Algieba'],['en','Algenib']]){
     const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,personaId:'merlin',locale,voiceName:'Gacrux'}))
     assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice)
-    assert.ok(setup.systemInstruction.parts[0].text.includes(locale==='ru'?MERLIN_RU_VOCAL_DELIVERY:MERLIN_VOCAL_DELIVERY))
+    assert.ok(setup.systemInstruction.parts[0].text.includes(locale==='ru'?MERLIN_RU_LIVE_DELIVERY:MERLIN_EN_LIVE_DELIVERY))
     assert.match(setup.systemInstruction.parts[0].text,/Never repeat your name, biography/)
   }
 })
@@ -989,11 +989,11 @@ test('Merlin, Caesar and Russian Mira receive distinct sustained Live styles, wi
    assert.ok(delivery.includes(MERLIN_RU_LIVE_DELIVERY));assert.match(delivery,/70–80 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
   }else if(id==='caesar'){
    assert.ok(!tts.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
-   if(locale==='ru')assert.ok(delivery.startsWith(tts+' '));else assert.match(delivery,/75–85 words per minute/);assert.ok(delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+   assert.match(delivery,locale==='ru'?/80–95 words per minute/:/75–85 words per minute/);assert.ok(delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
    assert.match(delivery,/low-register resonant baritone/);assert.match(delivery,/after reconnecting/)
   }else if(id==='mira'&&locale==='ru'){
-   assert.ok(delivery.startsWith(tts+' '));assert.ok(delivery.includes(MIRA_RU_LIVE_DELIVERY))
-  }else assert.ok(delivery.startsWith(tts+' '))
+   assert.match(delivery,/VOICE DELIVERY PROFILE/);assert.ok(delivery.includes(MIRA_RU_LIVE_DELIVERY))
+  }else assert.match(delivery,/VOICE DELIVERY PROFILE/)
   assert.match(delivery,/PRESENTATION VOICE CONTINUITY/)
   assert.ok(!tts.includes(MIRA_RU_LIVE_DELIVERY))
   if(id!=='mira'||locale!=='ru')assert.ok(!delivery.includes(MIRA_RU_LIVE_DELIVERY))
@@ -1005,7 +1005,7 @@ test('Merlin, Caesar and Russian Mira receive distinct sustained Live styles, wi
  const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,personaId:'merlin',locale:'en',voiceName:'Gacrux'}))
  assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Algenib')
  assert.ok(setup.systemInstruction.parts[0].text.includes(MERLIN_EN_LIVE_DELIVERY))
- assert.match(load('lib/coaching/anti-stress-free-native.mjs'),/coachLiveVocalDelivery\(personaId,locale,voice,mode\)/)
+ assert.match(load('lib/coaching/anti-stress-free-native.mjs'),/coachLiveVocalDelivery\(personaId,locale,voice,mode,selection\.voiceDeliveryProfile\)/)
  for(const path of ['components/anti-stress-native-rehearsal.jsx','components/my-coach-gemini-live.jsx'])assert.match(load(path),/new GeminiLivePcmPlayer\([^,]+,\{\s*personaId:r\.personaId,locale:r\.locale,/)
  assert.match(load('lib/coaching/gemini-coach-tts.mjs'),/style:coachVocalDelivery\(/)
 })
