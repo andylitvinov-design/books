@@ -38,3 +38,15 @@
 .body .actions{position:sticky;bottom:0;background:#092d24;padding:10px 0 max(10px,env(safe-area-inset-bottom));z-index:3;border-top:1px solid #ecf7df33}
 .actions>p{flex-basis:100%;margin:0}
 .editor :is(button,input,select,summary):focus-visible{outline:2px solid #a0b95e;outline-offset:3px}
+
+/* Compact mobile presentation editor; touch targets remain at least 44px for actions. */
+.note{margin:0;font-size:12px;line-height:1.35}
+.header{gap:8px;padding-block:max(8px,env(safe-area-inset-top)) 8px}.header h2{font-size:clamp(20px,5vw,25px)}
+.body{padding-top:8px}.body :global([data-coach-skill-panel]){gap:5px}
+.tabs{margin:4px 0;gap:6px}.tabs button{min-height:44px;padding:5px;font-size:13px}
+.tabPanel>details{margin-block:4px}.body :global([data-coach-settings-section=skills]>details){padding:0 9px;border-radius:10px}
+.body :global(summary){min-height:44px;padding-block:11px;line-height:1.4}.groupCount{font-size:11px;opacity:.8;margin-left:4px}
+.skillRow{display:grid;gap:2px;margin:0}.body .skillRow{padding:7px 0}.skillRow strong{font-size:13px}.skillRow small{line-height:1.3}
+.body .skillRow :global(input[type=range]){min-height:44px}
+.body :global([data-coach-character-note]){font-size:12px;margin:0;line-height:1.35}.body :global([data-coach-characteristics]>label){padding:4px 0}
+.actions{gap:5px;margin-top:5px}.body .actions{padding:5px 0 max(5px,env(safe-area-inset-bottom))}.actions>[data-coach-skill-save]{min-height:44px}.actions>button:not([data-coach-skill-save]){flex:1;min-width:0;padding:5px;font-size:12px}

@@ -111,12 +111,12 @@ test('archive-only query accepts the exact version and archive flag in either or
  const match=route.match(/if\s*\(\s*archiveOnly\s*\)\s*\{\s*if\s*\(\s*!\s*\/(.+?)\/\s*\.test\s*\(\s*url\.search\s*\)/)
  assert.ok(match,'The archive-only branch validates the complete raw query')
  const re=new RegExp(match[1])
- for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14,15]){
+ for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]){
   for(const query of ['?v='+v+'&archive=1','?archive=1&v='+v])assert.equal(re.test(query),true,query)
  }
- for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=16','?v=4&archive=2',
+ for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=17','?v=4&archive=2',
   '?v=4&archive=1&archive=1','?archive=1&v=4&v=4','?v=4&archive=1&text=hello','?v=4',
-  '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34','?v=15&archive=1&text=hello','?v=15&archive=1&archive=1'])assert.equal(re.test(bad),false,bad)
+  '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34','?v=15&archive=1&text=hello','?v=15&archive=1&archive=1','?v=16&archive=1&text=hello','?archive=1&v=16&v=16','?v=16&archive=1&archive=1'])assert.equal(re.test(bad),false,bad)
 })
 
 test('My Daybook is a plain localized peer navigation link to the protected free course, not a start action',()=>{
@@ -507,9 +507,9 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)
- assert.match(approved,/id="hh-quick-native-voice" data-coach-quick-voice-notice>\{nativeVoiceStartNotice\(lang\)\}/)
+ assert.match(approved,/id="hh-quick-native-voice" data-coach-quick-voice-notice>\{nativeVoiceStartNotice\(lang,personaId\)\}/)
  assert.doesNotMatch(approved,/setQuickVoiceConsent|Agree and start|data-coach-quick-voice-consent/)
- assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-native-voice">[\s\S]*?<summary>[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-native-voice">[\s\S]*?<summary>[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-course-voice">[\s\S]*?<summary>[\s\S]*?\{liveNotice\}/)
  assert.equal((greeting.match(/<CoachingDailyAllowance /g)||[]).length,1)
  assert.match(greeting.slice(allowance),/<CoachingDailyAllowance value=\{allowance\}/)
@@ -530,7 +530,7 @@ test('Express course entry bypasses only the greeting playback, not eligibility 
  const greeting=read('components/my-coach-greeting-gate.jsx')
  assert.match(greeting,/aria-describedby=\{nativeOwner\?'hh-express-relax-voice':undefined\}/)
  assert.ok(greeting.indexOf('id="hh-express-relax-voice"')>greeting.indexOf('</fieldset>'))
- assert.match(greeting,/id="hh-express-relax-voice">[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(greeting,/id="hh-express-relax-voice">[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
 })
 
 test('all My Coach launch modes render one shared Express visual system while preserving launch boundaries',()=>{
