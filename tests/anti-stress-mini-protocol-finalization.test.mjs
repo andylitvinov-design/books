@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
+import {nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
 import {createAntiStressObservedTranscript,finalizedObservedInputBoundary} from '../lib/coaching/anti-stress-observed-transcript.mjs'
 import {createNativeRehearsalCapture,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
@@ -89,7 +90,7 @@ function named(name){
 function host(r){
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
  const code=['let nativeWindow=r;',pause,...['publish','reviewedPresentation','saveNeutralProtocol','clean','stop','publishCaptions'].map(named),'globalThis.invoke=()=>stop(r)'].join('\n')
- const context={r,Date,Promise,performance,clearTimeout,clearInterval,navigator:{},restoreCoachIos27LiveDuplex:()=>{},t:{},safeError:(_t,key)=>key,finalizedObservedInputBoundary,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeReviewedPresentation}
+ const context={r,Date,Promise,performance,clearTimeout,clearInterval,navigator:{},restoreCoachIos27LiveDuplex:()=>{},t:{},safeError:(_t,key)=>key,finalizedObservedInputBoundary,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeCompletionCheckpoint}
  vm.runInNewContext(code,context)
  return context.invoke
 }
