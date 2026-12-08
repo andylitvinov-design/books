@@ -29,7 +29,7 @@ const rejects = (fn, code) => assert.throws(fn, (e) => e.code === code)
 test('published definitions have reproducible semantic hashes and real languages', () => {
   for (const d of ASSESSMENT_DEFINITIONS) {
     assert.ok(['canonical','legacy-source-fingerprint'].includes(assertAssessmentSourceIntegrity(d)))
-    assert.ok(['en', 'ru'].includes(d.instrumentLocale))
+    assert.ok(['en', 'ru', 'es'].includes(d.instrumentLocale))
   }
   assert.notEqual(en.contentHash, ru.contentHash)
   rejects(() => getAssessmentDefinition('hh-current-state', 'v1', 'en-ru'), 'UNKNOWN_INSTRUMENT')

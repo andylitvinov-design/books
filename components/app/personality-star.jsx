@@ -65,7 +65,7 @@ export default function PersonalityStar({locale='en',progress,confirmed,results,
  return <section ref={cardRef} className={styles.card} data-personality-star={PERSONALITY_STAR_VERSION}>
   <h2>{t.title}</h2><p className={styles.note}>{messages.version}</p>
   <div className={styles.switch}><button type="button" aria-pressed={!expanded} onClick={()=>setExpanded(false)}>{t.basic}</button><button type="button" aria-pressed={expanded} onClick={()=>setExpanded(true)}>{t.expanded}</button></div>
-  <label className={styles.language}>{t.lang}<select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="ru">Русский</option></select></label>
+  <label className={styles.language}>{t.lang}<select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="ru">Русский</option><option value="es">Español</option></select></label>
   <p className={styles.count} aria-live="polite">{t.count}: {count} / {axes.length}</p>
   <p className={styles.note} aria-live="polite">{t.sources}: {sourceCount} / {axes.length}</p>
   <svg viewBox="0 0 240 240" className={styles.chart} role="img" aria-label={t.title+' · '+t.count+' '+count+' / '+axes.length}>

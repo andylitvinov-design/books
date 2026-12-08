@@ -14,7 +14,7 @@ import {buildExplorerEntries} from '../lib/assessments/test-explorer.js'
 test('24 separate RU editions preserve the source order, anchors, exact scoring, provenance and safety',()=>{
  assert.equal(defs.length,24)
  assert.equal(new Set(defs.map(d=>d.id)).size,24)
- const entries=v14RussianEntries(buildExplorerEntries({locale:'en',audience:'account'}),buildExplorerEntries({locale:'ru',audience:'account'}))
+ const entries=v14RussianEntries(buildExplorerEntries({locale:'en',audience:'account'}),buildExplorerEntries({locale:'ru',audience:'account'}),defs.map(d=>d.id))
  for(const d of defs){
   const {contentHash,...payload}=d
   assert.equal(contentHash,'sha256:'+createHash('sha256').update(canonicalJSON(payload)).digest('hex'))
