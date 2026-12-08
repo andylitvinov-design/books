@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {needsFullSiteVideoBrowser,classifyExactSiteVideo,exactCoreBuildIdentity,exactCoreIdentityLog,verifiedCompletedCoreBuild,verifiedEquivalentPriorCoreBuild,verifiedCorePrebuildOwner} from '../scripts/ci-site-video-scope.mjs';
+import {needsFullSiteVideoBrowser,classifyExactSiteVideo,exactCoreBuildIdentity,exactCoreIdentityLog,verifiedCompletedCoreBuild,waitForCompletedCoreBuild,verifiedEquivalentPriorCoreBuild,verifiedCorePrebuildOwner} from '../scripts/ci-site-video-scope.mjs';
 
 const one=filename=>[{filename,status:'modified'}];
 test('reviewed public-display changes can defer repeated Chromium and Redis E2E',()=>{
@@ -181,6 +181,48 @@ test('reuse fails closed for queued, failed, skipped, wrong attempt, incomplete 
  assert.equal(verifiedCompletedCoreBuild(coreIdentity,mockCoreRead({total:2})),null);
  assert.equal(verifiedCompletedCoreBuild(coreIdentity,()=>{throw Error('API unavailable')}),null);
 });
+const activeCoreJob={...coreJob,status:'in_progress',conclusion:null,
+ steps:[{...coreJob.steps[0],status:'in_progress',conclusion:null},coreJob.steps[1]]};
+
+test('video fallback waits for an active Core build and reuses only a verified checkout',async()=>{
+ for(const log of [coreLog,coreLog.replace(coreMerge,'d'.repeat(40))]){
+  let elapsed=0;
+  const result=await waitForCompletedCoreBuild(coreIdentity,()=>elapsed<60_000
+   ? mockCoreRead({job:activeCoreJob}) : mockCoreRead({log}),
+  {now:()=>elapsed,sleep:async ms=>{elapsed+=ms;}});
+  assert.equal(elapsed,60_000);
+  assert.deepEqual(result,log===coreLog?{runId:101,attempt:2,jobId:201}:null);
+ }
+});
+
+test('Core wait is bounded and missing, queued or failed evidence keeps the fallback',async()=>{
+ let elapsed=0;
+ const bounds=[];
+ const clock={now:()=>elapsed,sleep:async ms=>{elapsed+=ms;}};
+ assert.equal(await waitForCompletedCoreBuild(coreIdentity,deadline=>{
+  bounds.push(deadline);
+  return mockCoreRead({job:activeCoreJob});
+ },clock),null);
+ assert.deepEqual(bounds,[10_000,20_000,30_000,40_000,50_000,60_000,70_000,75_000]);
+ assert.equal(elapsed,70_000);
+ for(const read of [
+  mockCoreRead({job:{...activeCoreJob,status:'queued'}}),
+  mockCoreRead({job:{...coreJob,conclusion:'failure'}}),
+  mockCoreRead({job:{...activeCoreJob,steps:[{...coreJob.steps[0],status:'queued'},coreJob.steps[1]]}}),
+  mockCoreRead({total:2,job:activeCoreJob}),
+  ()=>{throw Error('API unavailable');},
+ ]){
+  elapsed=0;
+  assert.equal(await waitForCompletedCoreBuild(coreIdentity,()=>read,clock),null);
+  assert.equal(elapsed,0);
+ }
+ elapsed=0;
+ assert.equal(await waitForCompletedCoreBuild(coreIdentity,()=>elapsed===0
+  ? mockCoreRead({job:activeCoreJob})
+  : mockCoreRead({job:{...coreJob,conclusion:'failure'}}),clock),null);
+ assert.equal(elapsed,10_000);
+});
+
 test('workflow retains prebuild, independent build fallback and real browser coverage',()=>{
  const y=readFileSync(new URL('../.github/workflows/site-video-browser.yml',import.meta.url),'utf8');
  assert.match(y,/--core-plan/);
