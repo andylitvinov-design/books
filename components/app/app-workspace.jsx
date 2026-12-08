@@ -15,6 +15,7 @@ import {assessmentAudioItem} from '@/lib/assessments/assessment-audio.mjs'
 import discoveryGoldenStyles from './discovery-golden-frame.module.css'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './saved-document-reader.css'
+import {prepareAnswerConfirmation} from '@/lib/app/answer-confirmation.mjs'
 import Image from 'next/image'
 import consultationStyles from './consultation-offers.module.css'
 import dynamic from 'next/dynamic'
@@ -1801,7 +1802,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     [context, setContext] = useState({}),
     [showDiscard, setShowDiscard] = useState(false),
     [mode, setMode] = useState(initialMode === 'guided' ? 'guided' : 'quick'),
-    [safetyAcknowledged, setSafetyAcknowledged] = useState(false)
+    [safetyAcknowledged, setSafetyAcknowledged] = useState(false),
+    [pendingChoice, setPendingChoice] = useState(null)
   const operation = useRef(null),
     inflight = useRef(false),
     completion = useRef(null),
@@ -1920,11 +1922,18 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     }
   }
   async function chooseAnswer(value, questionId = question?.id) {
-    if (!questionId) return
+    if (!questionId || inflight.current || completion.current || operation.current) return
+    const confirm = autoAdvance ? prepareAnswerConfirmation() : null
+    if (autoAdvance) setPendingChoice({questionId,value})
     const answers = { ...(run.answers || {}), [questionId]: value }
     const firstMissing = def.questions.findIndex(item => !Object.prototype.hasOwnProperty.call(answers, item.id))
     const progress = mode === 'quick' ? (firstMissing < 0 ? def.questions.length : firstMissing) : autoAdvance&&questionId===question?.id ? index+1 : index
-    await save({ [questionId]: value }, progress)
+    try {
+      const saved = await save({ [questionId]: value }, progress)
+      if (saved && !saved.safetySignal) confirm?.()
+    } finally {
+      setPendingChoice(null)
+    }
   }
   async function next() {
     if (!question || run.answers[question.id] === undefined) return
@@ -2084,9 +2093,9 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             {c.next}
           </button>
         )}
-        {!compactV13&&<button disabled={busy || Boolean(operation.current) || Boolean(completion.current)} onClick={exit}>
+        <button className={compactV13?discoveryGoldenStyles.secondary:undefined} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} onClick={exit}>
           {c.saveExit}
-        </button>}
+        </button>
       </div>)
   const markup=(
     <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13?'true':undefined}>
@@ -2164,7 +2173,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             <p className="hh-muted">{locale === 'ru' ? 'По правилам CDC, если физически и психологически нездоровых дней не было, здесь выберите 0.' : 'CDC guidance: if physical and mental unhealthy days were both 0, select 0 here.'}</p>
           )}
           <RunnerAnswerChoices definition={def} question={question}
-            selected={run.answers[question.id]} onChoose={value => chooseAnswer(value)}
+            selected={pendingChoice?.questionId===question.id?pendingChoice.value:run.answers[question.id]} onChoose={value => chooseAnswer(value)}
             locale={locale} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} />
         </fieldset>
       ) : (
