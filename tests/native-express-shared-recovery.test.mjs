@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
 import {chooseResume} from '../lib/coaching/native-resume-voice-choice.mjs'
 
 test('natural explicit Continue/Restart replies work without inferring a choice from yes, silence or mixed intent',()=>{
@@ -19,7 +20,7 @@ test('natural explicit Continue/Restart replies work without inferring a choice 
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {getCoachPersona,localCoachText} from '../lib/coaching/persona-registry-public.mjs'
-import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
 import {nativeElapsedTag} from '../lib/coaching/native-attempt-clock.mjs'
 import {geminiOwnerPracticeWindow,geminiLiveNativeResumeMessage} from '../lib/coaching/gemini-live-transport.mjs'
@@ -29,7 +30,7 @@ import {assertNativeJournalScopeUnchanged} from '../lib/coaching/native-journal-
 import {recoverNativeJournalOutbox} from '../lib/coaching/native-journal-outbox.mjs'
 import {findNativeSessionCheckpoint,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,
  readNativeCheckpoint,nativeRecoveryProtocolPreview,createNativeReviewedAutosave,nativeReviewedSaveSession,
- clearNativeReviewedSaveSessions,flushNativeReviewedScope} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+ clearNativeReviewedSaveSessions,flushNativeReviewedScope,nativeReviewedPresentation,nativeProtocolReviewState} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 
 const owner='synthetic-express-owner',id='11111111-1111-4111-8111-111111111111',nextId='22222222-2222-4222-8222-222222222222'
 const privateSentinel='Synthetic historical answer that must stay in the first party journal'
@@ -286,4 +287,35 @@ test('outbox recovery enumerates original coach scopes without transferring save
  const original=fixture(specFor('mira')),checkpoint=await recover(selected,[original]),bound=nativeRecoverySpec(checkpoint,selected),boundScopes=[]
  await recoverNativeJournalOutbox({accountId:owner,spec:bound,fetcher:async()=>assert.fail('empty'),outbox:{list:async scope=>{boundScopes.push(JSON.parse(scope));return []}}})
  assert.equal(bound.activeCoachId,'alex');assert.equal(boundScopes[0][3],'mira')
+})
+
+test('Continue immediately projects saved answers into the client protocol for all Express lessons and coaches, not into the new capture',async()=>{
+ for(const locale of ['ru','en'])for(const day of [1,2,3])for(const coach of PUBLIC_COACH_PERSONA_IDS){
+  const origin=specFor(coach==='mira'?'alex':'mira',day,locale),note=fixture(origin),selected=specFor(coach,day,locale)
+  const checkpoint=await recover(selected,[note]),bound=nativeRecoverySpec(checkpoint,selected),store=memoryStore([note])
+  const writer=autosave(bound,store,{restored:note}),saved=writer.status().saved
+  const progress=nativeProgressSnapshot(bound,saved,checkpoint.cursor)
+  const capture=createNativeRehearsalCapture(id,bound,{resumeCursor:checkpoint.cursor,progress})
+  const shot=capture.snapshot(),visible=nativeReviewedPresentation(shot,saved)
+  assert.deepEqual(shot.rows,[],'historical answers must not seed the new capture')
+  assert.equal(visible.id,note.id);assert.deepEqual(visible.rows,readNativeCheckpoint(note,origin).rows)
+  assert.equal(nativeProtocolReviewState(visible,writer.status()).pending,0,'saved answers never require a second confirmation')
+  const field=bound.fields[2],fresh={fieldId:field.id,label:field.label,status:'candidate',value:field.kind==='rating'?'4':'Synthetic new answer'}
+  const next=nativeReviewedPresentation({...shot,rows:[fresh]},saved)
+  assert.deepEqual(next.rows,[...visible.rows,fresh]);assert.deepEqual(shot.rows,[])
+  const newWriter=autosave(selected,store,{sessionId:nextId})
+  const restart=nativeReviewedPresentation(snapshotFor(selected,nextId),newWriter.status().saved)
+  assert.equal(restart.id,nextId);assert.deepEqual(restart.rows,[])
+  assert.ok(!JSON.stringify(geminiLiveNativeResumeMessage(bound,checkpoint.cursor,progress)).includes(privateSentinel))
+ }
+})
+
+test('the live Express UI opens the restored protocol on Continue and retains the saved-row projection during new turns',()=>{
+ const surface=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const panel=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
+ assert.ok(surface.includes('sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor&&nativeSharedClarityRecovery(captureSpec)?{protocolOpen:true}:{})'))
+ assert.ok(surface.includes('return nativeReviewedPresentation(snapshot,r.reviewedSave?.status().saved||[])'))
+ assert.ok(surface.includes('if(sample)publish(r,{sampleProtocol:reviewedPresentation(r,sample)})'))
+ assert.ok(surface.includes('snapshot={sampleProtocol} accountId={accountId}'))
+ assert.ok(panel.includes("row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>"))
 })

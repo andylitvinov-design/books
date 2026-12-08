@@ -1,7 +1,6 @@
 'use client'
 import {useState} from 'react'
 import PersonalityV13Reflection from './personality-v13-reflection'
-import {V13_REFLECTION_COPY} from '@/lib/app/personality-v13-reflection.mjs'
 import Link from 'next/link'
 import {nextV13Practice} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
@@ -30,8 +29,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  return <DiscoveryGoldenFrame locale={locale} title={row.number+'/16 · '+title} stage={stage} stageLabels={t.stages} completed={stage>1?[1,...(measured===lesson.tests.length&&!lesson.provisional?[2]:[])]:[]} stepKey={stage+':'+(next?.slot.slotId||'')} footer={footer}>
   {welcomed&&<PersonalityV13Reflection key={accountId+':'+lesson.id+':'+locale} lessonId={lesson.id} locale={locale} accountId={accountId} record={reflectionRecord} onSaved={onReflectionSaved} onSessionLost={onSessionLost} disabled={busy}/>}
   {!welcomed?<DiscoveryWelcome coachId={coachId} locale={locale} itemId={lesson.id+':welcome'} text={v13DiscoveryWelcome(lesson,locale)} mode={voiceMode} onModeChange={setVoiceMode}/>:next?<><p className={styles.kicker}>{t.practice} {next.index+1}/{lesson.tests.length}</p><h1>{next.slot.name}</h1><p>{next.slot.scales[locale]}</p><AssessmentVoice coachId={coachId} locale={locale} item={{id:next.slot.slotId+':intro',locale,text:next.slot.scales[locale]}} mode={voiceMode} onModeChange={setVoiceMode} enabled={!busy}/><p>{next.slot.expectedQuestionCount} {t.questions} · {next.slot.min}–{next.slot.max} {t.min}</p><p>{t.language}</p><div className={styles.choices}>{next.pins.map(pin=><button key={pin.id} type="button" disabled={!available(pin)} onClick={()=>void action(pin)}>{pin.locale.toUpperCase()} · {busy?t.wait:next.record?.started?.length?t.resume:t.start}</button>)}</div></>:<><h1>{t.results}</h1>{confirmed?<><p>{measured}/{lesson.tests.length}</p><p>{measured===lesson.tests.length&&!lesson.provisional?t.done:t.partial}</p>{!measured&&<p>{t.no}</p>}{lesson.tests.flatMap(s=>progress.get(s.slotId)?.measured||[]).map(result=><Link className={styles.secondary} key={result.id} href={'/'+result.instrumentLocale+'/app/results/'+encodeURIComponent(result.id)+'?'+v13SourceQuery(locale,row.number)} prefetch={false}>{t.result} · {result.definitionKey} ({result.instrumentLocale.toUpperCase()}) →</Link>)}</>:<p>{t.notConfirmed}</p>}</>}
-  {!welcomed&&accountId&&<button type="button" className={styles.secondary} disabled={!confirmed||busy} onClick={()=>setWelcomed(true)}>{(V13_REFLECTION_COPY[locale]||V13_REFLECTION_COPY.en).heading} →</button>}
-  {row.number===1&&locale==='ru'&&stage!==2&&<><Link className={styles.secondary} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Отдельная практика «Моё самочувствие» →</Link><small>Её отчёт не заменяет подтверждённые результаты тестов курса. К тестам можно вернуться из ленты занятий.</small></>}
+  {row.number===1&&locale==='ru'&&stage===3&&<><Link className={styles.secondary} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Отдельная практика «Моё самочувствие» →</Link><small>Её отчёт не заменяет подтверждённые результаты тестов курса. К тестам можно вернуться из ленты занятий.</small></>}
   {error&&<p role="alert">{t.error}</p>}
  </DiscoveryGoldenFrame>
 }

@@ -454,3 +454,33 @@ test('Carmen v15 is a fixed RU/EN Despina editorial recording; not public coach 
  const old=await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/carmen?v=2'));assert.equal(old.status,400)
  const blocked=harness({env:{...free,VERCEL:'1'}});assert.equal((await blocked.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/carmen?v=15',{headers:{'x-vercel-ip-country':'DE'}}))).status,503);assert.equal(blocked.syntheses.length,0)
 })
+
+
+test('Cleopatra v16 records fixed RU/EN Callirrhoe only, with immutable replay and no public admission',async()=>{
+ const h=harness({env:{...free,VERCEL:'1'}})
+ for(const locale of ['ru','en']){
+  const path=coachIntroAudioPath('cleopatra',locale)
+  assert.equal(path,'/api/coaching/intro/'+locale+'/cleopatra?v=16')
+  const req=()=>new Request('https://holistichouse.vercel.app'+path,{headers:{'x-vercel-ip-country':'CA'}})
+  assert.equal((await h.GET(new Request(req().url+'&archive=1'))).status,404)
+  const before=h.syntheses.length
+  const first=await h.GET(req());assert.equal(first.status,200);assert.equal(h.syntheses.length,before+1)
+  assert.equal(h.syntheses.at(-1).voiceName,'Callirrhoe');assert.equal(h.syntheses.at(-1).text,getCoachPresentation('cleopatra',locale).text)
+  const replay=await h.GET(req());assert.equal(replay.status,200);assert.equal(h.syntheses.length,before+1)
+  assert.deepEqual(Buffer.from(await first.arrayBuffer()),Buffer.from(await replay.arrayBuffer()))
+  assert.ok(h.objects.has('v16/'+locale+'/cleopatra.mp3'))
+  const input={provider:'gemini_tts_free',personaId:'cleopatra',locale,voiceName:'Callirrhoe',text:getCoachPresentation('cleopatra',locale).text,voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true}
+  assert.throws(()=>normalizeGeminiCoachTtsInput(input),/GEMINI_COACH_TTS_INVALID/)
+  assert.throws(()=>normalizeGeminiCoachTtsInput({...input,text:'arbitrary speech'},{preserveRecordedVoice:true}),/GEMINI_COACH_TTS_INVALID/)
+  assert.throws(()=>normalizeGeminiCoachTtsInput({...input,voiceName:'Kore'},{preserveRecordedVoice:true}),/GEMINI_COACH_TTS_INVALID/)
+ }
+ assert.ok(!COACH_OPENING_PUBLIC_IDS.includes('cleopatra'))
+ assert.equal(coachIntroAudioPath('cleopatra','es'),null)
+ assert.equal((await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/es/cleopatra?v=16'))).status,400)
+ assert.equal((await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/mira?v=16'))).status,400)
+ assert.equal((await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/cleopatra?v=15'))).status,400)
+ const blocked=harness({env:{...free,VERCEL:'1'}})
+ assert.equal((await blocked.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/cleopatra?v=16',{headers:{'x-vercel-ip-country':'DE'}}))).status,503)
+ assert.equal(blocked.syntheses.length,0)
+ assert.equal(h.fishCalls,0)
+})
