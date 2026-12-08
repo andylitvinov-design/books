@@ -858,11 +858,20 @@ async function verifyWorkspaceHydration(browser,locale){
     // Return from Ideas leaves the completed Self quiz at step 3: reveal
     // it using the guest-visible advanced control, then back through it.
     await openAdvancedGoal();
+    // React commits the back transition before the next mobile gesture.
+    // Two consecutive clicks on the same still-rendered Back button can
+    // invoke the stale step-3 handler twice on headed WebKit.
+    await expect(goalQuiz).toHaveAttribute("data-video-goal-quiz-audience","self");
+    await expect(goalQuiz).toHaveAttribute("data-video-goal-quiz-step","3");
     const backGoal=page.locator('[data-video-goal-quiz-back]');
-    for(let step=0;step<2;step++){
+    for(const target of ["2","1"]){
       await expect(backGoal).toBeVisible();
-      await backGoal.click();
+      await expect(backGoal).toBeEnabled();
+      if(engine==="webkit")await backGoal.tap();
+      else await backGoal.click();
+      await expect(goalQuiz).toHaveAttribute("data-video-goal-quiz-step",target,{timeout:15000});
     }
+    await expect(backGoal).toHaveCount(0);
     await expect(page.locator('[data-video-quick-scope]')).toHaveCount(2);
     const others=page.locator('[data-video-quick-scope="work"]');
     await expect(page.locator('[data-video-goal-audience-option]')).toHaveCount(0);
