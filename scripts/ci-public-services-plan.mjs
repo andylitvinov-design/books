@@ -794,9 +794,8 @@ const NODE_ONLY_PUBLIC_TESTS = new Set([
   'tests/alchemy-soul-mobile-landing.test.mjs',
   'tests/alchemy-soul-spanish-parity.test.mjs',
 ]);
-export function isDependencyFreePublicTest(path, source) {
-  if (!NODE_ONLY_PUBLIC_TESTS.has(path) || typeof source !== 'string' ||
-      !source.length || source.length > 200000) return false;
+function nodeOnlyPublicTestSource(source) {
+  if (typeof source !== 'string' || !source.length || source.length > 200000) return false;
   const lines = source.split('\n');
   let imports = 0;
   for (const line of lines) {
@@ -810,6 +809,23 @@ export function isDependencyFreePublicTest(path, source) {
     if (/^\s*export\b.*\bfrom\b/.test(line)) return false;
   }
   return imports > 0;
+}
+export function isDependencyFreePublicTest(path, source) {
+  return NODE_ONLY_PUBLIC_TESTS.has(path) && nodeOnlyPublicTestSource(source);
+}
+
+// New standalone contracts can be executed immediately without a storefront
+// build, but ONLY when the whole immutable diff is test-only and each new
+// file is a regular Git blob with reviewed Node-only imports. This is an
+// execution optimization, not a new security boundary: tests still run and
+// any mixed runtime, missing proof, deletion, or type change stays FULL.
+const PUBLIC_UNIT_TEST_PATH = /^tests\/(?:holistic-|alchemy-|remote-|direction-|public-service)[a-z0-9._-]*\.test\.mjs$/i;
+export function verifiedAddedPublicUnitTest(path, source, treeEntry) {
+  if (typeof path !== 'string' || !PUBLIC_UNIT_TEST_PATH.test(path) ||
+      path.includes('..') || typeof treeEntry !== 'string') return false;
+  const row = /^100644 blob [0-9a-f]{40}\t([^\r\n]+)\n?$/.exec(treeEntry);
+  return row?.[1] === path && nodeOnlyPublicTestSource(source) &&
+    /^\s*import\s+[\w{},\s]+\s+from\s+['"]node:test['"]\s*;?\s*$/m.test(source);
 }
 
 export function verifiedDockOrderOnly(rows, readSource) {
@@ -1064,22 +1080,33 @@ export function planPublicServicesEvent(env = process.env, git = execFileSync) {
     }
     const practitionerMediaPlan = planPrivatePractitionerMediaRows(rows);
     if(practitionerMediaPlan)return practitionerMediaPlan;
-    // A change confined to EXISTING public unit-test files cannot modify the
-    // deployed service routes, browser harness, consent or payment flow.
-    // Run these exact changed tests, not thirteen unrelated browser journeys.
-    // A new/deleted/renamed test, script, mixed runtime, or unknown file stays FULL.
-    const modifiedPublicUnitTest = /^tests\/(?:holistic-|alchemy-|remote-|direction-|public-service)[a-z0-9._-]*\.test\.mjs$/i;
+    // The entire exact diff must contain only standalone public unit tests.
+    // Existing modified tests retain the original npm fallback. New tests
+    // require explicit regular-blob + Node-only source proof and are executed
+    // by the same exact-test step; no runtime path is eligible for this lane.
+    const testPaths = rows.filter((_,i)=>i % 2 === 1);
     if (rows.length >= 2 && rows.length <= 24 &&
-        rows.every((item,i) => i % 2 === 0 ? item === 'M' : modifiedPublicUnitTest.test(item))) {
-      // Only the reviewed exact Node-only contracts qualify. If any
-      // source read or import proof fails, retain the existing npm path.
-      let dependencyFree = false;
-      try {
-        dependencyFree = rows.every((item,i) => i % 2 === 0 ||
-          (NODE_ONLY_PUBLIC_TESTS.has(item) &&
-            isDependencyFreePublicTest(item, String(git('git',['show','HEAD:'+item],options)))));
-      } catch { /* normal install path */ }
-      return {mode:'contracts',reason:'MODIFIED_PUBLIC_TESTS_ONLY',
+        new Set(testPaths).size === testPaths.length &&
+        rows.every((item,i) => i % 2 === 0 ? ['M','A'].includes(item) :
+          PUBLIC_UNIT_TEST_PATH.test(item) && !item.includes('..'))) {
+      let valid = true, dependencyFree = true;
+      for (let i=0; i<rows.length; i+=2) {
+        const [status,path] = [rows[i],rows[i+1]];
+        try {
+          if (status === 'A') {
+            const source = String(git('git',['show','HEAD:'+path],options));
+            const entry = String(git('git',['ls-tree','HEAD','--',path],options));
+            if (!verifiedAddedPublicUnitTest(path,source,entry)) { valid=false; break; }
+          } else if (!NODE_ONLY_PUBLIC_TESTS.has(path) ||
+            !isDependencyFreePublicTest(path,String(git('git',['show','HEAD:'+path],options)))) {
+            dependencyFree=false;
+          }
+        } catch {
+          if (status === 'A') { valid=false; break; }
+          dependencyFree=false;
+        }
+      }
+      if (valid) return {mode:'contracts',reason:'MODIFIED_PUBLIC_TESTS_ONLY',
         build:false,browser:false,metrics:false,cases:'none', ...(dependencyFree ? {dependencyFree:true} : {})};
     }
     const changed = [];
