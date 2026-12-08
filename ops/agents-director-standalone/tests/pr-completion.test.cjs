@@ -282,3 +282,22 @@ test('control is above manual PR input and no optimistic write or second timer i
  assert.match(source,/api\('codex_status'\)/);
  assert.equal((source.match(/win\.setInterval\(/g)||[]).length,1);
 });
+
+test('Tasks has exactly one Codex switch and the retired route cannot write',async()=>{
+ const nav=read('project-management-nav.js');
+ const html=read('project-management-public.html');
+ const legacySource=read('api/commander-codex.js');
+ assert.equal((html.match(/role="switch"/g)||[]).length,1);
+ assert.doesNotMatch(nav,/hh-codex-pr-control|commander-codex-pr-control\.js/);
+ assert.match(nav,/paths\.tasks\+'#pm-codex-title'/);
+ assert.doesNotMatch(legacySource,/codexPRControl|controlArgs/);
+ const oldHandler={exports:{}};
+ const mockRequire=()=>({callStore:async()=>({status:200,data:{owner:true,privateStoreConfigured:true}}),
+  sendJson:(_res,status,body)=>({status,body}),isOriginAllowed:()=>true});
+ new Function('require','module',legacySource)(mockRequire,oldHandler);
+ for(const action of ['pr-control','pr-history']){
+  const got=await oldHandler.exports({method:'POST',url:'/?action='+action,headers:{},body:{enabled:true}}, {setHeader(){}});
+  assert.equal(got.status,410);
+  assert.equal(got.body.error,'CODEX_PR_CONTROL_MOVED');
+ }
+});
