@@ -637,6 +637,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function canSendSideband(r){
     return !r.claritySelection&&!r.ended&&!r.paused&&r.ready&&r.socket?.readyState===1&&
       r.lastAssistantTurnFinished&&!r.speaking&&!r.humanTurnPending&&!r.player?.playing&&
+      (r.socket.bufferedAmount||0)<=200000&&
       !r.modelTurnComplete&&!r.pendingAudio?.length&&!r.inputText&&!r.interimInput&&!r.postBarge&&
       !r.bargeDetector.userActive&&!r.reconnectSoon&&
       Date.now()-(r.lastHumanAudioAt||0)>350
