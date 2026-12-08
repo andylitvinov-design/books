@@ -32,7 +32,7 @@ import {NativeDuplexCapture,NativeBargeFence} from '@/lib/coaching/native-duplex
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {createNativeVoiceSafetyGuard} from '@/lib/coaching/native-voice-safety.mjs'
 import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
-import {canResumeNativePractice,createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
+import {canResumeNativePractice,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
 import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds} from '@/lib/coaching/native-voice-window.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
@@ -185,12 +185,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  // A failed voice connection is not successful completion of the session.
  // Preserve the exact journal identity before resource cleanup; the next
  // trusted Play must read back this attempt, not silently create a new one.
- function interruptTransport(r,code='provider'){
+ function interruptTransport(r,code='provider',detail=null){
   if(!r||nativeWindow!==r)return
   if(r.earlyCompleted){stop(r);return}
   const id=nativeInterruptedAttemptId(r)
   if(id)interruptedAttempts.remember(r,id)
-  const notice=id?(ru?'Связь прервалась. Сессия не завершена. После восстановления канала нажмите Play, чтобы продолжить сохранённую сессию.':'Connection interrupted. Your session is unfinished. When the channel is available, press Play to continue the saved session.'):safeError(t,code)
+  const notice=id?(ru?'Связь прервалась. Сессия не завершена. ':'Connection interrupted. Your session is unfinished. ')+(detail||safeError(t,code)):detail||safeError(t,code)
   stop(r,'error',code,notice,Boolean(id))
  }
  function finishProviderWindow(r){
@@ -386,7 +386,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(waitDeadline===null)return
   const timer=setInterval(()=>{
    const left=nativeVoiceWaitSeconds(waitDeadline,performance.now())
-   setWaitSeconds(left);if(!left)clearInterval(timer)
+   setWaitSeconds(left);if(!left){clearInterval(timer);refreshWindow()}
   },1000)
   return ()=>clearInterval(timer)
  },[waitDeadline])
@@ -481,7 +481,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const raw=e.data instanceof ArrayBuffer?new TextDecoder('utf-8',{fatal:true}).decode(e.data):e.data
     if(typeof raw!=='string'||raw.length>600000)throw Error()
     const value=JSON.parse(raw)
-    if(value.error){interruptTransport(r);return}
+    if(value.error){if(nativeRetryableProviderError(value.error)&&canResumeNativePractice(r))reconnect(r);else interruptTransport(r);return}
     if(value.toolCall){
      if(r.bargeFence.waiting)return
      if(!r.turnDirector||!r.ready||r.parked||!r.inputGate.userSpeech||value.serverContent){stop(r,'error','provider');return}
@@ -579,10 +579,17 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    const stage=r.ready?'LIVE':setupSent?'SETUP_SENT':opened?'OPEN':'CONNECT'
    console.warn('HH_NATIVE_FREE_SOCKET_CLOSE',stage,safeCode)
    if(Date.now()>=r.expiresAtMs-1000){finishProviderWindow(r);return}
+   if(canRetryNativeStartup(r,socket,safeCode)){
+    r.startupRetries++;r.socket=null;r.socketAttempted=false
+    clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.reconnectTimer)
+    publish(r,{phase:'reconnecting'})
+    r.reconnectTimer=setTimeout(()=>{if(nativeWindow===r&&!r.closed&&!r.earlyCompleted&&!r.parked)connect(r)},500)
+    return
+   }
    if(r.started&&r.canResume&&r.resumeHandle&&safeCode!==1008){reconnect(r);return}
    const kind=r.ready||safeCode===1008||safeCode===1011?'provider':opened?'setup':'socket'
    const notice=safeError(t,kind)+' [WS '+stage+' '+safeCode+']'
-   if(r.started||r.pendingRecovery)interruptTransport(r,kind)
+   if(r.started||r.pendingRecovery)interruptTransport(r,kind,notice)
    else stop(r,'error',kind,notice)
   }
   socket.onerror=()=>{
@@ -619,7 +626,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(decision&&(!choice||choice.courseSessionId!==selectedTopic||decision.id!==choice.id||decision.revision!==choice.revision||decision.releaseId!==choice.releaseId||decision.scenarioReleaseId!==choice.scenarioReleaseId))return
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
-  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,earlyCompleted:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),duplex:new NativeDuplexCapture(),bargeFence:new NativeBargeFence(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
+  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,earlyCompleted:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,startupRetries:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),duplex:new NativeDuplexCapture(),bargeFence:new NativeBargeFence(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
   const selectedEdition=nativeAttunedClarityNewEdition(program,selectedTopic,personaId,locale)
@@ -1023,7 +1030,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   {ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot ref={ownerSimliPilot} target="coach" personaId="caesar" locale={locale} phase={phase} revision={accountId+'|'+personaId+'|'+locale+'|'+topic} portraitTarget={ownerSimliPortrait} autoStart onAutoAttempt={()=>{const r=active.current;if(!r||r.ownerSimliAttempted||r.view!==viewRef.current||!syntheticNativeCaesarAllowed(ownerSimliScope.current,r))return false;r.ownerSimliAttempted=true;return true}}/>}
   {!ongoing&&!switchOpen&&skillPreference.status==='error'&&<div role="alert" data-coach-preference-load-error><p>{({ru:'Не удалось подготовить разговор.',en:'Could not prepare the conversation.',es:'No se pudo preparar la conversación.'})[locale]||'Could not prepare the conversation.'}</p><button type="button" onClick={skillPreference.reload}>{({ru:'Повторить',en:'Retry',es:'Reintentar'})[locale]||'Retry'}</button></div>}
   {(phase==='ended'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
-  {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} nativePaused={paused} nativeInterrupted={phase==='error'} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
+  {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} nativePaused={paused} nativeInterrupted={phase==='error'} voiceNotice={phase==='error'?notice:''} voiceWaitSeconds={waitSeconds} checkingVoice={checkingWindow} onCheckVoice={refreshWindow} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
   {switchOpen&&!ongoing&&<section className={styles.nativeSessionProgress} data-native-session-switch aria-label={ru?'Переход к другой сессии':'Switch conversation'}>
    <div className={styles.nativeProgressDetails}>
     <div><strong>{ru?'Перейти к новой беседе?':'Switch to a new conversation?'}</strong></div>

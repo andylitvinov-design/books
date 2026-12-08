@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {V14_COURSE_SLOTS as currentSlots} from '../lib/app/personality-v14-course.mjs'
 import {PERSONALITY_ASSESSMENT_V13_SLOTS as slots} from '../lib/app/personality-assessment-v13.mjs'
 import {getDefinitionById,provenance} from '../lib/assessments/definitions.js'
-import {readV13Receipt,v13ReceiptDraft,v13ReceiptMatchesRun,v13Progress,launchV13Measurement} from '../lib/app/personality-v13-progress.mjs'
+import {readV13Receipt,v13ReceiptDraft,v13ReceiptMatchesRun,v13Progress,launchV13Measurement,v13ReceiptSlot} from '../lib/app/personality-v13-progress.mjs'
 const owner='10000000-0000-4000-8000-000000000001',other='10000000-0000-4000-8000-000000000002',runId='20000000-0000-4000-8000-000000000001'
 const slot=slots.find(s=>s.definitionKey==='gad-7'),pin=slot.pins.find(p=>p.locale==='en'),definition=getDefinitionById(pin.id)
 const run={id:runId,accountId:owner,...provenance(definition),status:'in_progress',timezone:'UTC',startedAt:'2026-12-05T12:00:00.000Z'}
@@ -48,4 +50,36 @@ test('start is account-scoped, retry-safe and navigates only after receipt readb
  assert.equal(pending.current,null)
  assert.ok(readV13Receipt(stored))
  await assert.rejects(launchV13Measurement({...args,isCurrent:()=>false}),/ACCOUNT_CHANGED/)
+})
+
+test('V14.1 receipt guard and client resolve the same exact current slots, including Zest',()=>{
+ const guard=readFileSync(new URL('../lib/app/personality-v13-journal-guard.js',import.meta.url),'utf8')
+ assert.match(guard,/const slot=v13ReceiptSlot\(data.slotId\)/)
+ assert.doesNotMatch(guard,/getV13Slot/)
+ assert.equal(currentSlots.length,56)
+ for(const s of currentSlots){
+  if(s.registryStatus!=='registered-reference'){assert.equal(v13ReceiptSlot(s.slotId),undefined);continue}
+  assert.equal(v13ReceiptSlot(s.slotId),s)
+  for(const p of s.pins){
+   const d=getDefinitionById(p.id)
+   const attempt={...run,...provenance(d)}
+   const draft=v13ReceiptDraft(s,p,attempt,owner)
+   const parsed=readV13Receipt(draft,{draft:true})
+   assert.equal(parsed?.definitionId,p.id,s.slotId)
+   assert.equal(v13ReceiptMatchesRun(parsed,{id:runId,account_id:owner,assessment_version_id:p.id,status:'draft'},owner),true)
+   assert.equal(v13ReceiptMatchesRun(parsed,{id:runId,account_id:other,assessment_version_id:p.id,status:'draft'},owner),false)
+  }
+ }
+ const zest=currentSlots.find(s=>s.definitionKey==='ipip-via-r-zest-4')
+ assert.ok(zest&&!slots.some(s=>s.slotId===zest.slotId))
+ assert.equal(v13ReceiptSlot(zest.slotId),zest)
+ assert.equal(v13ReceiptSlot('not-a-course-slot'),undefined)
+})
+test('mobile introduction leads with the localized construct, uses scoped art and retains actual language',()=>{
+ const player=readFileSync(new URL('../components/app/personality-v13-lesson-player.jsx',import.meta.url),'utf8')
+ assert.match(player,/data-v14-test-intro/)
+ assert.match(player,/<h1>\{next.slot.scales\[locale\]\|\|next.slot.scales.en\}<\/h1>/)
+ assert.match(player,/instrumentLanguage\[pin.locale\]/)
+ assert.match(player,/next.slot.definitionKey==='ipip-via-r-zest-4'\?intro.zest/)
+ assert.match(player,/next.slot.definitionKey==='phq-9'/)
 })
