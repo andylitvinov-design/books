@@ -237,6 +237,43 @@ export function verifiedEquivalentPriorCoreBuild(identity, previousHead, read) {
   }catch{return null;}
 }
 
+// Mandatory Core is an independent release gate. Delegate only its duplicate
+// prebuild test commands, never compilation, generated media, CSP, DB or E2E.
+// A protected policy change deliberately restores the complete local prebuild.
+// Exact event merge + both parents are required (no moving-base guessing).
+const PREBUILD_CORE_POLICY = 'aed6d70922680f3c664aa793d066309a90ce8214';
+const PREBUILD_CORE_ROUTER = '80665a0c3531989d71e93d6e69ef6ef6d53ef900';
+const PREBUILD_COMMAND = "node scripts/ensure-owner-video-renderer.mjs && node scripts/cache-ancient-coaching-photos.mjs && node --test tests/psychic-alchemy-featured-video.test.mjs && npm run test:coaching:release && node --test tests/public-coaching-discovery.test.mjs && node --test tests/tests-coaching-switchboard.test.mjs && node scripts/generate-soft-ocean-melody.mjs && node scripts/build-public-card-artwork.mjs && node scripts/build-report-pdf-art.mjs && node scripts/prepare-my-coach-natural-mp4.mjs";
+export function verifiedCorePrebuildOwner(env=process.env,git=execFileSync) {
+  const identity=exactCoreBuildIdentity(env,git);
+  if(!identity) return false;
+  try {
+    const opts={encoding:'utf8',maxBuffer:4*1024*1024,stdio:['ignore','pipe','pipe'],timeout:4000};
+    const get=(...args)=>String(git('git',args,opts));
+    for(const [file,sha] of [[CORE_WORKFLOW,PREBUILD_CORE_POLICY],['scripts/ci-quick-route.mjs',PREBUILD_CORE_ROUTER]]){
+      if(get('rev-parse',identity.base+':'+file).trim()!==sha ||
+         get('rev-parse','HEAD:'+file).trim()!==sha)return false;
+    }
+    const scripts=JSON.parse(get('show','HEAD:package.json')).scripts;
+    if(scripts.build!=='next build'||scripts.prebuild!==PREBUILD_COMMAND||
+       scripts.preprebuild||scripts.postprebuild||scripts.postbuild||
+       typeof scripts['test:coaching:release']!=='string'||!scripts['test:coaching:release'].trim())return false;
+    const fields=get('diff','--no-renames','--name-status','-z',identity.base,identity.merge).split('\0');
+    if(fields.pop()!==''||!fields.length||fields.length%2||fields.length>4096)return false;
+    const rows=[];
+    for(let i=0;i<fields.length;i+=2){
+      const [status,path]=fields.slice(i,i+2);
+      if(!['M','A','D'].includes(status)||!path||/[\x00-\x1f\x7f]/.test(path)||
+         path.split('/').some(x=>!x||x==='.'||x==='..'))return false;
+      rows.push(path);
+    }
+    // A real runtime/config path guarantees non-doc, non-CI-only Core
+    // and excludes the ASSETS/TEXT/DOCK routes under the reviewed router.
+    // Unknown, test-only, pure presentation and policy-only changes fall back.
+    return rows.some(path=>/^(?:app\/api\/.+\.(?:js|jsx|ts|tsx|mjs)|lib\/(?!ci\/).+\.(?:js|jsx|ts|tsx|mjs)|app\/layout\.tsx|middleware\.ts|next\.config\.ts|package(?:-lock)?\.json)$/.test(path));
+  } catch {return false;}
+}
+
 function coreBuildReader() {
   const deadline=Date.now()+10_000;
   return (endpoint,raw=false)=>{
@@ -251,7 +288,10 @@ function coreBuildReader() {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
-  if(process.argv[2]==='--previous-core-proof'){
+  if(process.argv[2]==='--prebuild-owner-proof'){
+    if(verifiedCorePrebuildOwner())console.log('HH_CORE_PREBUILD_OWNER_VERIFIED');
+    else process.exitCode=1;
+  } else if(process.argv[2]==='--previous-core-proof'){
     const proof=verifiedEquivalentPriorCoreBuild(exactCoreBuildIdentity(),
       process.env.HH_PREVIOUS_HEAD_SHA,coreBuildReader());
     if(proof){
