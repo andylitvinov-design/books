@@ -110,7 +110,7 @@ test('transport resume preserves only the completed unanswered question',()=>{
  assert.equal(g.canSend(3649),false)
  assert.equal(g.canSend(3650),true)
  assert.equal(g.nextQuestionReminder(17999),null)
- assert.ok(g.nextQuestionReminder(18650))
+ assert.equal(g.nextQuestionReminder(18650),null,'reconnect does not mistake silence for a failed answer')
  g.noteSentFrame(.02,64)
  assert.equal(g.resetTransport(19000),false)
  assert.equal(g.waitingForAnswer(),false)
@@ -166,11 +166,13 @@ test('English greeting replay is suppressed, a distinct reply preserves held aud
 test('question reminder is anchored to the unanswered question, not the opening',()=>{
  const gate=new NativeCoachInputGate()
  gate.noteCompletedRows([{role:'coach',text:'Рад нашей встрече. Я Алекс. Вам близка эта идея?'}],1000)
- const reminder=gate.nextQuestionReminder(16000).realtimeInput.text
+ assert.equal(gate.nextQuestionReminder(60000),null,'leave room to think')
+ gate.noteCompletedRows([{role:'client',text:'Повторите, пожалуйста.'}],60001)
+ const reminder=gate.nextQuestionReminder(75001).realtimeInput.text
  assert.match(reminder,/Вам близка эта идея\?/)
  assert.match(reminder,/do not greet, introduce yourself, restart the script/)
  assert.doesNotMatch(reminder,/Рад нашей встрече/)
- assert.equal(gate.nextQuestionReminder(32000),null)
+ assert.equal(gate.nextQuestionReminder(90000),null)
 })
 
 test('confirmed local barge reopens microphone without admitting echoed coach captions',()=>{
