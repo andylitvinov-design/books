@@ -3,6 +3,7 @@ import {ArrowLeft,ArrowRight,Target,Compass,Footprints,Sprout,BookOpen,ChartNoAx
 import {DREAMS_LANDING_COPY} from '@/lib/coaching/dreams-landing-copy.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {landingPortrait} from './course-landing'
+import shared from './course-landing.module.css'
 import s from './dreams-coaching-landing.module.css'
 const root='/images/holistic-house/'
 const photos=['reiki-approved-sunrise-v3.webp','magic-mirror-lotus.webp','course-focus-mountain-boy.webp','magic-mirror-lotus.webp','reiki-week-sunrise-approved.webp','reiki-approved-sunrise-v3.webp']
@@ -17,20 +18,19 @@ function Radar({t}){
 export default function DreamsCoachingLanding({locale='en',course,coach}){
  const lang=Object.hasOwn(DREAMS_LANDING_COPY,locale)?locale:'en',t=DREAMS_LANDING_COPY[lang]
  const free=coachCourseLaunchHref(lang,'basic-coaching',coach)
- return <main lang={lang} className={s.page} data-course-landing="dreams-coaching" data-coach-course-launch="dreams-coaching" data-dreams-landing-v2>
+ return <main lang={lang} className={s.page+" "+shared.compactLanding} data-course-landing="dreams-coaching" data-coach-course-launch="dreams-coaching" data-dreams-landing-v2>
   <div className={s.frame}>
    <header className={s.hero} data-course-landing-hero data-art="dreams-coaching">
     <Link href={'/'+lang+'/my-coach'} prefetch={false} className={s.back}><ArrowLeft size={18} aria-hidden="true"/>{t.back}</Link>
     <span className={s.eyebrow}>HOLISTIC HOUSE · MY COACH</span>
     <h1>Dreams Coaching</h1><p className={s.subtitle}>{t.subtitle}</p>
     <h2>{t.tagline}</h2><p className={s.intro}>{t.intro}</p>
-    <div className={s.benefits}>{t.benefits.map((x,i)=>{const Icon=icons[i];return <div key={x}><Icon aria-hidden="true"/><span>{x}</span></div>})}</div>
-    <div className={s.price} data-course-price><div><b>{t.course}</b><span>{t.compare}</span><small>{t.compareNote}</small></div><strong>{course.price}</strong></div>
+    <div className={s.heroFacts}><div><BookOpen aria-hidden="true"/><strong data-course-count={course.count}>{course.count}</strong><span>{({en:'Sessions',ru:'Сессий',es:'Sesiones'})[lang]}</span></div><div><Compass aria-hidden="true"/><strong data-course-minutes={course.durationMinutes}>{course.durationMinutes}</strong><span>{({en:'Min each',ru:'Мин каждая',es:'Min por sesión'})[lang]}</span></div><div data-course-price><Target aria-hidden="true"/><strong>{course.price}</strong><span>{t.course}</span></div></div>
     <p className={s.availability} role="status">{t.preview}</p>
-    <a className={s.cta} href="#dreams-programme">{t.cta}<ArrowRight aria-hidden="true"/></a>
+    <a className={s.cta} href="#dreams-programme" data-compact-hero-action>{t.cta}<ArrowRight aria-hidden="true"/></a>
    </header>
-   <section className={s.light}><h2>{t.expect}</h2><p><span data-course-count={course.count}>{course.count}</span> · <span data-course-minutes={course.durationMinutes}>{t.minute}</span> · {t.format}</p><div className={s.features}>{t.features.map((x,i)=>{const Icon=features[i];return <div key={x}><Icon aria-hidden="true"/><strong>{x}</strong></div>})}</div></section>
    <section id="dreams-programme" className={s.program} data-course-session-details><h2>{t.program}</h2><p>{t.format}</p>{groups.map((g,i)=><section key={g} data-course-module={i+1} className={s.group}><h3><b>{g}</b> · {t.modules[i]}</h3><ol>{t.lessons.slice(i*2,i*2+2).map((l,j)=>{const n=i*2+j;return <li key={n} id={'course-session-dreams_0'+(n+1)}><details><summary><img src={root+photos[n]} alt="" width="108" height="98" loading="lazy"/><span className={s.lessonTitle}><small>{String(n+1).padStart(2,'0')} · {t.minute}</small><strong>{l[0]}</strong><span>{l[1]}</span></span><ChevronDown size={22} aria-hidden="true"/></summary><div className={s.lessonDetails}><p><b>{t.practice}:</b> {l[2]}</p><p><b>{t.outcome}:</b> {l[3]}</p></div></details></li>})}</ol></section>)}</section>
+   <section className={s.light}><h2>{t.expect}</h2><p>{t.format}</p><div className={s.benefits}>{t.benefits.map((x,i)=>{const Icon=icons[i];return <div key={x}><Icon aria-hidden="true"/><span>{x}</span></div>})}</div><div className={s.price}><div><b>{t.course}</b><span>{t.compare}</span><small>{t.compareNote}</small></div><strong>{course.price}</strong></div><div className={s.features}>{t.features.map((x,i)=>{const Icon=features[i];return <div key={x}><Icon aria-hidden="true"/><strong>{x}</strong></div>})}</div></section>
    <section className={s.results}><h2>{t.results}</h2><ul>{t.resultItems.map(x=><li key={x}><Check aria-hidden="true"/>{x}</li>)}</ul></section>
    <section className={s.light}><h2>{t.progress}</h2><Radar t={t}/><p className={s.note}>{t.example}</p></section>
    <section className={s.book}><BookOpen size={32} aria-hidden="true"/><div><h2>{t.book}</h2><p>{t.bookText}</p></div></section>

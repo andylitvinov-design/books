@@ -1091,3 +1091,21 @@ test('IA deduplicates literal same-job test:app contracts only, keeping full fal
  assert.ok(body.includes("tests/app-http-security.test.mjs"));
  assert.ok(body.includes("tests/admin-login-security.test.mjs"));
 });
+
+
+test('IA shallow checkout and specialist static media reuse are pinned and fail closed',()=>{
+  const ia=workflow('ia-v2.yml'), perf=workflow('hh-public-performance-audit.yml'), core=workflow('hh-pr-core-release.yml');
+  assert.ok(ia.includes('exact_base: ${{ steps.readiness.outputs.exact_base }}'));
+  assert.ok(ia.includes('echo \'exact_base=false\' >> "$GITHUB_OUTPUT"'));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.exact_base == 'true') && 2 || 120"));
+  assert.ok(ia.includes('9e0da24ec49147ad819be43ddb475921ba4b2e3c'));
+  assert.ok(ia.includes("git('rev-parse','HEAD:.github/workflows/hh-pr-core-release.yml')!==core"));
+  assert.ok(ia.includes("git('rev-parse','HEAD:scripts/ci-quick-route.mjs')!==router"));
+  const key=core.split('\n').find(line=>line.includes('key: hh-core-static-media-v1-')).trim();
+  for(const s of [ia,perf]){
+    const restore=s.split('      - name: Restore protected public WAV and WebP cache (read-only)')[1].split('\n      - name:')[0];
+    assert.ok(restore.includes('actions/cache/restore@v4'));
+    assert.ok(restore.includes(key));
+    assert.ok(s.includes("HH_CI_STATIC_MEDIA_CACHE: '1'"));
+  }
+});

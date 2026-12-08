@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
-import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
+import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 import {MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
@@ -215,8 +215,9 @@ test('invalid or already expired reservation never becomes a fresh token window'
   assert.throws(()=>ownerNativeMintDeadline(grant,180,now),/NATIVE_TOKEN_WINDOW/)
  }
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
- assert.ok(server.includes('ownerNativeMintDeadline(grant,maxSeconds,mintNow)'))
- assert.match(server,/now:mintNow,enableTurnDirector:false,signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
+ assert.ok(server.includes('await reserve(config,actor,project,program,transportSeconds)'))
+ assert.ok(server.includes('ownerNativeMintDeadline(grant,transportSeconds,mintNow)'))
+ assert.match(server,/now:mintNow,transportSeconds,enableTurnDirector:false,signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
  assert.ok(server.includes('retireRejected(config,actor,grant)'))
 })
 
@@ -274,15 +275,16 @@ test('immersive owner call keeps both real waves inside the portrait and the exi
 })
 
 
-test('native dialogue keeps the actual chat and reveals all protocol fields with one accordion',()=>{
+test('native dialogue keeps the actual chat and reveals executable and saved protocol fields with one accordion',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const protocol=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(panel,/localCoachText\(persona\?\.(role|approach|description)/)
  assert.match(panel,/spec=\{spec\} snapshot=\{sampleProtocol\}/)
  assert.doesNotMatch(protocol,/<details|<summary/)
- // Compact Express may omit only stages without protocol fields. All other stages and fields remain visible.
- assert.match(protocol,/spec\.stages\.filter\(stage=>!lesson\|\|spec\.fields\.some\(field=>field\.stage===stage\.id\)\)\.map\(stage=>\{/)
- assert.match(protocol,/const fields=spec\.fields\.filter\(field=>field\.stage===stage\.id\)/)
+ // The exact executable edition supplies required fields; saved optional history remains visible.
+ assert.match(protocol,/const visibleFields=nativeVisibleProtocolFields\(spec,\[\.\.\.rows,\.\.\.status\.reviewed\]\)/)
+ assert.match(protocol,/spec\.stages\.filter\(stage=>!lesson\|\|visibleFields\.some\(field=>field\.stage===stage\.id\)\)\.map\(stage=>\{/)
+ assert.match(protocol,/const fields=visibleFields\.filter\(field=>field\.stage===stage\.id\)/)
  assert.match(protocol,/fields\.map\(field=>\{/)
  assert.match(protocol,/data-native-protocol-field=\{field\.id\}/)
  assert.match(protocol,/data-native-field-status/)
@@ -401,8 +403,9 @@ test('native Russian dialogue keeps the same single language in token, initial a
   const setup=JSON.parse(options.body).bidiGenerateContentSetup
   assert.deepEqual(setup.inputAudioTranscription,{languageCodes:['ru-RU']})
   assert.match(setup.systemInstruction.parts[0].text,/SESSION LANGUAGE LOCK: Russian \(ru-RU\)/)
-  assert.match(setup.systemInstruction.parts[0].text,/never try alternative languages/)
-  assert.match(setup.systemInstruction.parts[0].text,/do not advance the scenario/)
+  assert.match(setup.systemInstruction.parts[0].text,/Preserve ordinary code-switching, names, acronyms and product names/)
+  assert.match(setup.systemInstruction.parts[0].text,/never translate or guess an ambiguous phrase/i)
+  assert.match(setup.systemInstruction.parts[0].text,/do not advance the scenario/i)
   return {ok:true,json:async()=>({name:credential})}
  }})
  for(const handle of [null,'fixture-resume']){
@@ -417,7 +420,8 @@ test('native dialogue does not display or capture known foreign-language input',
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'Да',languageCode:'ru-RU'}},'ru'),{inputTranscription:{text:'Да',languageCode:'ru-RU'}})
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'7'}},'ru'),{inputTranscription:{text:'7'}})
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'hola',languageCode:'es-ES'}},'en'),{})
- assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:"Да, J'ai un"},interimInputTranscription:{text:'Да, hello'}},'ru'),{})
+ const mixed={inputTranscription:{text:"Да, J'ai un"},interimInputTranscription:{text:'Да, hello'}}
+ assert.deepEqual(filterGeminiSessionInput(mixed,'ru'),mixed)
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'Хорошо, 7 из 10'}},'ru'),{inputTranscription:{text:'Хорошо, 7 из 10'}})
  assert.ok(content.inputTranscription,'provider frame is not mutated')
 })
@@ -437,20 +441,38 @@ test('native call drives the existing reaction player rather than holding the po
 
 test('native evidence filter marks rejected language only when explicitly requested',()=>{
  const outputTranscription={text:'Hello'}
- assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'да hello'},outputTranscription},'ru',{markRejected:true}),{inputRejected:true,outputTranscription})
+ assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'hello there'},outputTranscription},'ru',{markRejected:true}),{inputRejected:true,outputTranscription})
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'да'}},'ru',{markRejected:true}),{inputTranscription:{text:'да'}})
+})
+
+test('mixed speech and names survive the Native transcript and protocol script gates',async()=>{
+ const {nativeCaptionScriptCompatible}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const [locale,text] of [['ru','Я устал от работы в IT'],['ru','Меня тревожит deadline'],['ru','Мне тяжело говорить с John'],['ru','Встреча в Zoom'],['ru','John'],['en','I work with Иван'],['es','Hablo con Иван']]){
+  const inputTranscription={text,finished:true}
+  assert.deepEqual(filterGeminiSessionInput({inputTranscription},locale,{markRejected:true}),{inputTranscription})
+  if(locale!=='es')assert.equal(nativeCaptionScriptCompatible(text,locale),true)
+ }
+ assert.equal(nativeCaptionScriptCompatible('hello there','ru'),false)
+ assert.equal(nativeCaptionScriptCompatible('你好','ru'),false)
+ assert.equal(nativeCaptionScriptCompatible('Добрый день','en'),false)
+ assert.equal(nativeCaptionScriptCompatible('Иван Иванов','en'),true,'name compatibility is not confirmed field evidence')
+ const tagged={inputTranscription:{text:'Моя работа в IT',languageCode:'en-US'}}
+ assert.deepEqual(filterGeminiSessionInput(tagged,'ru',{markRejected:true}),tagged)
 })
 
 
 import {FREE_TURN_DIRECTOR_VERSION,FREE_TURN_DIRECTOR_TOOL,freeTurnDirectorEligible,createFreeTurnDirector} from '../lib/coaching/free-coach-turn-director.mjs'
-test('owner Free turn director tool is locked in the token and mirrored on resume only in the explicit Express pilot',async()=>{
+test('new owner tokens cannot re-enable the retired synchronous turn Director; legacy setup remains compatible',async()=>{
  const selection={personaId:'sofia',locale:'ru',courseSessionId:'anti_stress_mini'},now=Date.now();let body
  const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,enableTurnDirector:true,fetcher:async(url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:credential})}}})
- assert.equal(token.turnDirector,FREE_TURN_DIRECTOR_VERSION);assert.ok(body.fieldMask.includes('tools'));assert.match(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/SYNCHRONOUS TURN DIRECTOR/)
- for(const handle of [null,'fixture-resume'])assert.deepEqual(geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',handle,token.turnDirector).setup.tools,body.bidiGenerateContentSetup.tools)
- assert.equal(body.bidiGenerateContentSetup.tools[0].functionDeclarations[0].name,FREE_TURN_DIRECTOR_TOOL)
+ assert.equal(token.turnDirector,undefined);assert.ok(body.fieldMask.includes('tools'));assert.doesNotMatch(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/SYNCHRONOUS TURN DIRECTOR/)
+ assert.match(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/LIVE DIALOGUE OWNERSHIP/)
+ assert.deepEqual(body.bidiGenerateContentSetup.tools,[])
+ for(const handle of [null,'fixture-resume'])assert.equal(geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',handle,null).setup.tools,undefined)
+ const legacy=geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',null,FREE_TURN_DIRECTOR_VERSION).setup
+ assert.equal(legacy.tools[0].functionDeclarations[0].name,FREE_TURN_DIRECTOR_TOOL)
  assert.equal(freeTurnDirectorEligible('clarity','clarity_day_1','sofia'),false);assert.equal(freeTurnDirectorEligible('anti-stress','anti_stress_mini','caesar'),false)
- assert.throws(()=>geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_ground',null,token.turnDirector))
+ assert.throws(()=>geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_ground',null,FREE_TURN_DIRECTOR_VERSION))
 })
 test('local director blocks undirected speech and replay; tool receives no arbitrary arguments',()=>{
  const plans=[],d=createFreeTurnDirector({capture:{planHumanReply:(text,options)=>{plans.push({text,options});return {instruction:'authored static',awaitVerification:'ready',holdAudio:true}},verifiedContinuation:field=>({field})}})
@@ -553,7 +575,7 @@ test('native Free and shared Free never use the newly configured Paid credential
 
 test('Express production native mint restores original tool-free setup for every admitted coach and locale',async()=>{
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
- assert.match(server,/now:mintNow,enableTurnDirector:false,signal:/)
+ assert.match(server,/now:mintNow,transportSeconds,enableTurnDirector:false,signal:/)
  for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en']){
   const now=Date.now(),selection={personaId,locale,courseSessionId:'anti_stress_mini'};let body
   const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,enableTurnDirector:false,fetcher:async(_url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:credential})}}})
@@ -684,4 +706,27 @@ test('runtime scenario pin is checked before mint and echoed with the existing d
   const token=await issueOwnerNativeDirectToken(project,selection,program,now+seconds*1000,{now,fetcher})
   assert.equal(calls,1);assert.equal(token.scenarioReleaseId,scenarioReleaseId);assert.equal(token.dialogueEdition,dialogueEdition)
  }
+})
+
+test('owner Mini reserves setup/recovery margin without increasing the authored practice time',async()=>{
+ const now=Date.now(),program='anti-stress',courseSessionId='anti_stress_mini'
+ for(const personaId of ['merlin','caesar']){
+  const selection={personaId,locale:'en',courseSessionId},seconds=geminiOwnerPracticeWindow(program,courseSessionId,personaId),transportSeconds=geminiOwnerTransportWindow(program,courseSessionId,personaId)
+  assert.equal(transportSeconds,seconds+90)
+  const grant={expiresAtMs:now+transportSeconds*1000,reservedSeconds:transportSeconds}
+  const deadline=ownerNativeMintDeadline(grant,transportSeconds,now)
+  let called=0
+  const token=await issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds,fetcher:async(_url,options)=>{called++;const body=JSON.parse(options.body);assert.equal(Date.parse(body.expireTime),deadline);assert.equal(body.uses,1);assert.ok(Date.parse(body.newSessionExpireTime)<=now+30000);return {ok:true,json:async()=>({name:credential})}}})
+  assert.equal(called,1);assert.equal(token.sessionSeconds,seconds);assert.equal(token.transportSeconds,transportSeconds)
+  assert.equal(token.voiceDelivery?.voiceName,token.voiceName)
+  assert.equal(token.voiceDelivery?.locale,selection.locale)
+  assert.equal(token.voiceDelivery?.mode,'therapy')
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline+1,{now,transportSeconds,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds:transportSeconds+1,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
+ }
+ for(const [p,id,seconds] of samples.filter(([,id])=>id!=='anti_stress_mini'))assert.equal(geminiOwnerTransportWindow(p,id,'merlin'),seconds)
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8'),panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(server,/reserve\(config,actor,project,program,transportSeconds\)/)
+ assert.match(server,/ownerNativeMintDeadline\(grant,transportSeconds,mintNow\)/)
+ assert.match(panel,/r\.attemptClock\.exhausted\(performance\.now\(\)\)/)
 })

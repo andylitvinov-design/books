@@ -21,23 +21,31 @@ test("Tantra Reiki renders one self-contained section per level, not a nine-card
 
 test("Tantra Reiki contains nine grounded level names and preserves EN/RU attunement variants", async () => {
   const journey = await readFile("components/tantra-reiki-journey.tsx", "utf8");
+  const stagesSource = await readFile("lib/academy/tantra-reiki-stages.ts", "utf8");
+  assert.match(journey, /import \{ TANTRA_REIKI_STAGES \} from "@\/lib\/academy\/tantra-reiki-stages"/);
+  assert.match(journey, /const stages = TANTRA_REIKI_STAGES;/);
+  const stages = JSON.parse(stagesSource.slice(stagesSource.indexOf(" = ") + 3, stagesSource.lastIndexOf(" as const;")));
   const expected = ["Spring of Life","Fire of Life","Ocean of Unity","The Vertical of Love","Inner Light","Worlds of Unity","Illumination","Creation of the World","Fullness of Unity"];
-  for(const label of expected) assert.ok(journey.includes(label), label);
-  assert.match(journey, /Денежный магнит/);
-  assert.match(journey, /Сжечь комплексы/);
-  assert.match(journey, /Талисман/);
-  assert.match(journey, /"Money Magnet"/);
-  assert.match(journey, /"Burn Away Complexes"/);
-  assert.match(journey, /"Attunement"/);
-  assert.match(journey, /"Luck · acceleration of time"/);
-  assert.match(journey, /"Talisman"/);
-  assert.doesNotMatch(journey, /The historical English text places Attunement here/);
-  assert.doesNotMatch(journey, /The historical English text lists Unity, Clearance and Luck here/);
+  assert.deepEqual(stages.map(stage => stage.en.title), expected);
+  for(const stage of stages) for(const locale of ["en","ru","es"]) {
+    assert.ok(stage[locale].title && stage[locale].subtitle && stage[locale].intro && stage[locale].practice);
+    assert.ok(stage[locale].att.length > 0);
+  }
+  assert.match(stagesSource, /Денежный магнит/);
+  assert.match(stagesSource, /Сжечь комплексы/);
+  assert.match(stagesSource, /Талисман/);
+  assert.match(stagesSource, /"Money Magnet"/);
+  assert.match(stagesSource, /"Burn Away Complexes"/);
+  assert.match(stagesSource, /"Attunement"/);
+  assert.match(stagesSource, /"Luck · acceleration of time"/);
+  assert.match(stagesSource, /"Talisman"/);
+  assert.doesNotMatch(stagesSource, /The historical English text places Attunement here/);
+  assert.doesNotMatch(stagesSource, /The historical English text lists Unity, Clearance and Luck here/);
   const source = JSON.parse(await readFile("data/academy/tantra-reiki-full.generated.json", "utf8"));
   assert.ok(source.blocks.en.some((block) => block.text.includes("Attunement (attunement of a person")));
   assert.ok(source.blocks.en.some((block) => block.text.includes("Clearance")));
 
-  assert.match(journey, /as const;/);
+  assert.match(stagesSource, /as const;/);
 });
 
 test("Mobile Tantra Reiki chapters occupy a scroll screen without clipping content", async () => {

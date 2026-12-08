@@ -71,6 +71,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - uses: actions/setup-node@v4
+        id: ci_static_node
         with:
           node-version: 22
       - name: Check first-screen CSS isolation and hero preloads
@@ -123,6 +124,12 @@ jobs:
         with:
           path: public/audio/mandala/scenarios
           key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'scripts/vercel-static-media-cache.mjs', '.github/actions/ci-ffmpeg-static/action.yml') }}
+      - name: Restore protected public WAV and WebP cache (read-only)
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && ((github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true') }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/hh-static-media
+          key: hh-core-static-media-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.ci_static_node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'scripts/vercel-static-media-cache.mjs', 'scripts/generate-mandala-melodies.mjs', 'scripts/generate-soft-ocean-melody.mjs', 'scripts/build-public-card-artwork.mjs', 'data/public-card-artwork.json') }}
       - name: Stage checksum-verified FFmpeg before npm lifecycle
         if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && ((github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true') }}
         uses: ./.github/actions/ci-ffmpeg-static
@@ -139,6 +146,7 @@ jobs:
         run: |
           npm run build
         env:
+          HH_CI_STATIC_MEDIA_CACHE: '1'
           NEXT_TELEMETRY_DISABLED: '1'
       - name: Measure stylesheet requests and document payloads on the exact PR build
         if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true' }}
@@ -275,6 +283,7 @@ jobs:
         if: steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'
         env:
           HH_PUBLIC_HTML_STATIC_PILOT: 'true'
+          HH_CI_STATIC_MEDIA_CACHE: '1'
           NEXT_TELEMETRY_DISABLED: '1'
         run: node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs
       - name: Restore production-owned Playwright browsers (read-only)

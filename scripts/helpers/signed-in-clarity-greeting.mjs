@@ -122,7 +122,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await quickRelax.click()
   const quickNative=coachPage.locator('[data-coach-native-entry-panel] [data-coach-native-rehearsal="anti-stress"]')
   await expect(quickNative).toBeVisible({timeout:15000})
-  await expect(quickNative.getByRole('status')).toHaveText('The existing Free Gemini voice configuration is unavailable.')
+  await expect(quickNative.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
   await expect(quickNative.locator('[data-coach-microphone-icon]')).toBeDisabled()
   await expect(quickNative.locator('input[type="checkbox"]')).toHaveCount(0)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
@@ -173,7 +173,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await button.click()
    const rehearsal=nativePanel.locator('[data-coach-native-rehearsal="'+program+'"]')
    await expect(rehearsal).toBeVisible({timeout:15000})
-   await expect(rehearsal.getByRole('status')).toHaveText('The existing Free Gemini voice configuration is unavailable.')
+   await expect(rehearsal.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
    await expect(rehearsal.locator('a[href*="google-free-proof"]')).toHaveCount(0)
    await expect(rehearsal.locator('input[type="checkbox"]')).toHaveCount(0)
    // Provider denial keeps the restored native call UI idle and provisional.
@@ -196,17 +196,17 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
    if(program==='anti-stress'){
-    // The current compact Express protocol renders all six authored fields
-    // before the first turn. Admission denial must leave every value empty,
+    // Merlin's current Express protocol omits the legacy reflection question
+    // on a fresh entry. Admission denial must leave every visible value empty,
     // every field pending, and every confirmation/write action unavailable.
     await expect(protocol).toHaveAttribute('data-express-protocol-session','express_relax_merlin')
     await expect(protocol).toHaveAttribute('data-express-protocol-version','hh-express-relax-preferences-v4-merlin')
-    await expect(protocol).toContainText('Captured: 0/6')
+    const expectedFields=['start_permission','opening_preference','neutral_anchor','practice_permission','practice_feedback']
+    await expect(protocol).toContainText('Captured: 0/'+expectedFields.length)
     await expect(protocol).toContainText('Saved: 0')
     const fields=protocol.locator('[data-native-protocol-field]')
-    await expect(fields).toHaveCount(6)
-    assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolField)),
-      ['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback'])
+    await expect(fields).toHaveCount(expectedFields.length)
+    assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolField)),expectedFields)
     assert.deepEqual(await protocol.locator('[data-native-protocol-stage]').evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolStage)),
       ['contact-state','preference','practice','result'])
     await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
