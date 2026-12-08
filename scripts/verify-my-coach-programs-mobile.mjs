@@ -39,6 +39,20 @@ async function assertCoachFirstFold(page,label) {
  return fold
 }
 
+async function assertCourseFirstFold(page,label){
+ await page.waitForFunction(()=>parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height'))>0)
+ await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))})
+ const fold=await page.evaluate(()=>{
+  const hero=document.querySelector('[data-course-landing-hero]'),action=hero?.querySelector('[data-compact-hero-action]'),dock=document.querySelector('[data-hh-unified-dock]'),testIcon=dock?.querySelector('[data-unified-dock-item="tests"] svg')
+  if(!hero||!action||!dock)return null
+  const r=action.getBoundingClientRect(),vv=visualViewport
+  const bottom=Math.min((vv?.offsetTop??0)+(vv?.height??innerHeight),dock.getBoundingClientRect().top,testIcon?.getBoundingClientRect().top??innerHeight)
+  const hit=[.25,.5,.75].every(p=>action.contains(document.elementFromPoint(r.left+r.width*p,r.top+r.height/2)))
+  return {bottom,actionBottom:r.bottom,actionTop:r.top,actionHeight:r.height,hit,scrollY,overflow:document.documentElement.scrollWidth-innerWidth}
+ })
+ assert.ok(fold&&fold.scrollY<=1&&fold.overflow<=1&&fold.actionTop>=0&&fold.actionHeight>=44&&fold.actionBottom<=fold.bottom+1&&fold.hit,label+': complete tappable first-fold CTA '+JSON.stringify(fold))
+}
+
 async function verifyCoachPicker(page, lang) {
  const rail = page.locator('[data-my-coach-rail]')
  const choices = rail.getByRole('button')
@@ -223,11 +237,17 @@ for(const engine of [chromium,webkit]){
     await cards.locator('[data-coach-comparison-launch="basic-coaching"]').click()
     await page.waitForURL('**/'+lang+'/my-coach/programs/basic-coaching'+coachQuery)
     await page.locator('[data-coach-course-launch="basic-coaching"]').waitFor()
+    await assertCourseFirstFold(page,'basic-coaching '+lang+' '+width+'x'+height)
+    await page.screenshot({path:out+'/basic-coaching-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
     assert.match(await page.locator('[data-course-landing-start]').first().getAttribute('href'),/clarityDay=1/)
     for(const [id,count,minutes,price] of [['express-relax',7,3,null],['dreams-coaching',6,20,10],['advanced-anti-stress',8,20,20],['personality-assessment',16,null,null]]){
      await page.goto(origin+'/'+lang+'/my-coach/programs/'+id+coachQuery,{waitUntil:'domcontentloaded'})
      const view=page.locator('[data-coach-course-launch="'+id+'"]')
      await view.waitFor()
+     if(id!=='personality-assessment'){
+      await assertCourseFirstFold(page,id+' '+lang+' '+width+'x'+height)
+      await page.screenshot({path:out+'/'+id+'-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
+     }
      assert.equal(await view.locator('[data-course-count]').getAttribute('data-course-count'),String(count))
      assert.equal(await view.locator('[data-course-session-details] li').count(),count)
      if(minutes)assert.equal(await view.locator('[data-course-minutes]').getAttribute('data-course-minutes'),String(minutes))
