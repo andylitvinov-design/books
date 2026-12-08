@@ -12,6 +12,16 @@ test('explicit microphone evidence is required',()=>{
  assert.equal(choose('продолжим','ru',{humanSpeech:true,allowContinue:false}),null)
  assert.equal(choose('начнем заново','ru',{humanSpeech:true,allowContinue:false}),'restart')
 })
+test('natural Phase 0 filler words do not turn a clear choice into a clarification',()=>{
+ for(const [locale,phrase,expected] of [['ru','Ну, заново.','restart'],['ru','Ну, сначала','restart'],['ru','Ладно, давайте начнём заново','restart'],['ru','Ну, продолжим, пожалуйста','continue'],['en','Well, start over.','restart'],['en','Okay, continue please','continue']]){
+  assert.equal(choose(phrase,locale,{humanSpeech:true}),expected)
+  assert.equal(choose(phrase,locale),null)
+  assert.equal(choose(phrase,locale,{humanSpeech:true,rejected:true}),null)
+ }
+ for(const phrase of ['Ну, не заново','Ну, заново или продолжить','Ну, может заново','Ну, «заново»','Ну, заново?','Ну, я не знаю'])assert.equal(choose(phrase,'ru',{humanSpeech:true}),null,phrase)
+ assert.equal(choose('Ну, продолжим','ru',{humanSpeech:true,allowContinue:false}),null)
+ assert.equal(choose('Ну, заново','ru',{humanSpeech:true,allowContinue:false}),'restart')
+})
 test('application-owned localized cue',()=>{
  for(const locale of ['ru','en'])for(const coach of ['mira','harry','sofia','alex','merlin','genie','max']){
   const packet=cue(locale,coach)
