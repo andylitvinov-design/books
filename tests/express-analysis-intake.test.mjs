@@ -72,3 +72,14 @@ test('private voice admission uses server-owned registry pin and the shared comp
  assert.ok(studio.includes('data-session-prompt-studio'))
  assert.ok(studio.includes("input('sessionPrompt'"))
 })
+
+import {SPECIALIST_COPY,specialistAudioPath,specialistMessengerUrl,specialistRequestReference,specialistRequestEnvelope,specialistReply} from '../lib/coaching/express-analysis-specialist.mjs'
+test('specialist completion uses neutral receipt, fixed voice and verified direct sender',()=>{
+ const ref='HH-A1B2C3D4E5F6',now=Date.now(),msg='HH_SPECIALIST '+ref
+ for(const locale of ['ru','en','es']){assert.ok(SPECIALIST_COPY[locale].intro.length<500);assert.ok(specialistReply(locale,ref).includes(ref+' PORTRAIT'));for(const coach of ['mira','max','sofia','alex','merlin','harry','genie'])assert.equal(specialistAudioPath(coach,locale),locale==='es'?null:'/api/coaching/intro/'+locale+'/'+coach+'?v=16')}
+ for(const channel of ['telegram','whatsapp'])assert.equal(new URL(specialistMessengerUrl(channel,ref)).searchParams.get('text'),msg)
+ assert.equal(specialistMessengerUrl('email',ref),null);assert.equal(specialistMessengerUrl('telegram','private protocol'),null);assert.equal(specialistRequestReference(msg+' other'),null)
+ const tg={type:'incoming',rawText:msg,userId:'123456789',eventId:'tg:123',messageId:'tg:123456789:23',sentAt:now,analysisDirectPeer:true},wa={type:'incoming',rawText:msg,userId:'14371234567',accountId:'12345678',eventId:'wa:wamid.abcdefgh',messageId:'wa:wamid.abcdefgh',sentAt:now,waProviderSentAt:now,analysisDirectPeer:true}
+ for(const [channel,event] of [['telegram',tg],['whatsapp',wa]]){assert.equal(specialistRequestEnvelope(channel,event,now).reference,ref);for(const patch of [{analysisDirectPeer:false},{stop:true},{callbackId:'abc'},{photoFileId:'abc'},{sentAt:now-601000},{rawText:msg+' other'}])assert.equal(specialistRequestEnvelope(channel,{...event,...patch},now),null)}
+ const panel=read('components/express-analysis-submission-panel.jsx'),hook=read('app/api/app/crm/messenger/webhook/[provider]/route.js'),store=read('lib/crm/messenger-webhook.js'),audio=read('app/api/coaching/intro/[locale]/[coach]/route.js');assert.ok(panel.includes('data-express-analysis-specialist-dialog')&&panel.includes('MyCoachMotionMedia')&&panel.includes('includeTranscript:false')&&panel.includes('window.location.assign(destination)'));assert.ok(hook.includes("processExpressAnalysisSpecialistPrompt('telegram'")&&hook.includes("processExpressAnalysisSpecialistPrompt('whatsapp'"));assert.ok(store.includes('hh_express_analysis_drawing_target_v1')&&store.includes('express-analysis-specialist-event'));assert.ok(audio.includes('specialistRecording?SPECIALIST_COPY[locale].intro')&&audio.includes('specialistRecording||carmenRecording||openingRecording||voiceName'))
+})

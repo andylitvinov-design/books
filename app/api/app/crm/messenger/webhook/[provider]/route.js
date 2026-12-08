@@ -10,7 +10,7 @@ import { PRIVATE_HEADERS, safeError } from '@/lib/app/http'
 import { MESSENGER_CHANNELS } from '@/lib/crm/messenger-policy'
 import { operationHash } from '@/lib/app/crypto'
 import { telegramPromptFailureEvidence } from '@/lib/crm/telegram-prompt-diagnostics.mjs'
-import { verifyMessengerWebhook,verifyMessengerChallenge,normalizeMessengerUpdates,ingestMessengerUpdate,processTelegramDiagnostic,processWhatsAppAccountLink,processWhatsAppDiagnostic,processExpressAnalysisDrawing } from '@/lib/crm/messenger-webhook'
+import { verifyMessengerWebhook,verifyMessengerChallenge,normalizeMessengerUpdates,ingestMessengerUpdate,processTelegramDiagnostic,processWhatsAppAccountLink,processWhatsAppDiagnostic,processExpressAnalysisDrawing,processExpressAnalysisSpecialistPrompt } from '@/lib/crm/messenger-webhook'
 import { sendTelegramDiagnosticPrompt, sendWhatsAppDiagnosticPrompt, ensureTelegramInlineWebhookUpdates, acknowledgeTelegramInlineCallback, sendTelegramCompanionMessage, sendHolisticBusinessRequestReply, sendHolisticBusinessWelcomePhoto, acknowledgeHolisticBusinessWelcomeCallback, assertHolisticBusinessConnection } from '@/lib/crm/messenger-provider'
 import { telegramPresentationOnStart } from '@/lib/crm/telegram-presentation.mjs'
 import {processTelegramCompanion} from '@/lib/crm/telegram-companion-service'
@@ -373,6 +373,8 @@ export async function POST(request,{params}){
             await recordWhatsAppInboundReceipt(event,config)
             continue
           }
+          const specialist=await processExpressAnalysisSpecialistPrompt('whatsapp',event,config)
+          if(specialist.handled){await recordWhatsAppInboundReceipt(event,config);if(specialist.reply&&!(await whatsappHumanTakeoverActive(event,config)))await sendWhatsAppDiagnosticPrompt({to:specialist.to,text:specialist.reply,locale:specialist.locale});continue}
           // Reuse the verified public Secretary catalogue, not a second AI
           // provider. Never intercept consent, STOP or an active private intake.
           const secretary=await processWhatsAppSecretary(event,config)
@@ -472,6 +474,8 @@ export async function POST(request,{params}){
           await ingestMessengerUpdate('telegram',event,config)
           continue
         }
+        const specialist=await processExpressAnalysisSpecialistPrompt('telegram',event,config)
+        if(specialist.handled){if(specialist.reply&&!(await telegramBotHumanTakeover(event,config)))await sendTelegramDiagnosticPrompt({to:specialist.to,text:specialist.reply,locale:specialist.locale});continue}
         const companion=await processTelegramCompanion(event,config)
         if(companion.handled){
           // Client-initiated bootstrap of native Telegram Menu. Never do this

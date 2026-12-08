@@ -2,6 +2,8 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import ExpressAnalysisProtocolReadyDialog from './express-analysis-protocol-ready-dialog'
+import MyCoachMotionMedia from './my-coach-motion-media'
+import {SPECIALIST_COPY,specialistAudioPath,specialistMessengerUrl} from '@/lib/coaching/express-analysis-specialist.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {analysisWaConsentUrl} from '@/lib/coaching/express-analysis-messenger.mjs'
 import {analysisDrawingMessengerLinks,EXPRESS_ANALYSIS_COPY} from '@/lib/coaching/express-analysis-intake.mjs'
@@ -29,8 +31,21 @@ const safeTelegramUrl=v=>typeof v==='string'&&/^https:\/\/t\.me\/[A-Za-z][A-Za-z
 export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,revision,accountId}){
  const lang=COPY[locale]?locale:'en',t=COPY[lang],channelCopy=CHANNEL_COPY[lang],query='?attempt='+encodeURIComponent(attemptId)
  const [view,setView]=useState(null),[protocol,setProtocol]=useState(null),[notification,setNotification]=useState(null)
- const [showCompletion,setShowCompletion]=useState(true)
- const [name,setName]=useState(''),[city,setCity]=useState(''),[consent,setConsent]=useState(false),[transcript,setTranscript]=useState(false)
+ const [showCompletion,setShowCompletion]=useState(false)
+ const [showSpecialist,setShowSpecialist]=useState(false),[speaking,setSpeaking]=useState(false),[audioError,setAudioError]=useState(false)
+ const specialistDialog=useRef(null),audioRef=useRef(null)
+ const specialist=SPECIALIST_COPY[lang]
+ const audioPath=protocol?specialistAudioPath(protocol.personaId,lang):null
+ useEffect(()=>{
+  if(!showSpecialist)return
+  const dialog=specialistDialog.current, audio=audioRef.current
+  if(dialog&&!dialog.open)dialog.showModal()
+  return()=>{audio?.pause();if(dialog?.open)dialog.close()}
+ },[showSpecialist])
+ function closeSpecialist(){if(lock.current)return;audioRef.current?.pause();setSpeaking(false);setShowSpecialist(false)}
+ function openSpecialist(){setAudioError(false);setSpeaking(false);setShowSpecialist(true)}
+ async function playSpecialist(){const audio=audioRef.current;if(!audio)return;if(!audio.paused){audio.pause();return}try{await audio.play()}catch{setAudioError(true);setSpeaking(false)}}
+ const [consent,setConsent]=useState(false)
  const [busy,setBusy]=useState(false),[error,setError]=useState(false),[link,setLink]=useState(''),[waLink,setWaLink]=useState(''),[waAccount,setWaAccount]=useState(null)
  const lock=useRef(false),generation=useRef(0)
  const refresh=useCallback(async signal=>{
@@ -50,7 +65,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
  useEffect(()=>{
   const ctl=new AbortController();generation.current++
   const stamp=generation.current
-  setView(null);setProtocol(null);setWaAccount(null);setWaLink('');setLink('');setError(false);setShowCompletion(true)
+  setView(null);setProtocol(null);setWaAccount(null);setWaLink('');setLink('');setError(false);setShowCompletion(false);setShowSpecialist(false);setConsent(false);setSpeaking(false);setAudioError(false)
   appFetch('daybook-journal?id='+encodeURIComponent(attemptId),undefined,'GET',{accountId,signal:ctl.signal}).then(result=>{
    const r=readAnalysisJournal(result.entry,{id:attemptId,locale:lang})
    if(!r||r.revision!==revision||r.protocol.status!=='reviewed'||analysisReviewProblems(r.protocol.answers,r.protocol.locale).length)throw Error('ANALYSIS_PROTOCOL_CHANGED')
@@ -94,9 +109,9 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
   if(!['telegram','whatsapp'].includes(channel)||!consent||!view?.ready||!protocol||view.receipt||
     (channel==='telegram'?!view.messengerVerified:view.messengers?.whatsapp?.verified!==true))return
   await action(async stamp=>{
-   const next=await appFetch(ROOT,{attemptId,revision,name,city,shareConfirmed:true,includeTranscript:transcript,channel},'POST',{accountId})
+   const next=await appFetch(ROOT,{attemptId,revision,name:'',city:'',shareConfirmed:true,includeTranscript:false,channel},'POST',{accountId})
    if(!receiptValid(next,lang)||!next.receipt)throw Error('ANALYSIS_RECEIPT_INVALID')
-   if(stamp===generation.current){setView(next);await refresh()}
+   if(stamp===generation.current){setView(next);audioRef.current?.pause();setSpeaking(false);const destination=specialistMessengerUrl(next.receipt.channel||'telegram',next.receipt.referenceCode);if(destination)window.location.assign(destination);else await refresh()}
   })
  }
  const selectedChannel=view?.receipt?.channel??(view?.receipt?'telegram':null)
@@ -122,7 +137,8 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
  </section>
  return <section className={styles.panel} lang={lang} data-express-analysis-submission>
   {protocol&&showCompletion&&<ExpressAnalysisProtocolReadyDialog protocol={protocol} revision={revision} accountId={accountId} onDismiss={()=>setShowCompletion(false)}/>}
-  <header><h2>{t.title}</h2><p>{protocol?t.saved:t.loading}</p><h3>{t.request}</h3></header>
+  <header><h2>{t.title}</h2><p>{protocol?t.saved:t.loading}</p></header>
+  {protocol&&<button type="button" data-express-analysis-specialist onClick={openSpecialist}>{specialist.title}</button>}
   {protocol&&<button type="button" className={styles.fallback} onClick={()=>setShowCompletion(true)}>{({ru:'Получить протокол сессии',en:'Get session protocol',es:'Recibir protocolo de sesión'})[lang]}</button>}
   {protocol&&<details><summary>{t.preview}</summary>{COACHING_FIELDS.filter(f=>protocol.answers[f.id]).map(f=><div key={f.id}><strong>{f.label[lang]}</strong><p>{protocol.answers[f.id]}</p></div>)}
    <details><summary>{t.noTranscript}</summary>{protocol.turns.map(turn=><p key={turn.id}><b>{turn.role==='client'?({ru:'Вы',en:'You',es:'Tú'})[lang]:({ru:'Коуч',en:'Coach',es:'Coach'})[lang]}: </b>{turn.text}</p>)}</details></details>}
@@ -132,10 +148,17 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
     <p role="status">{({ru:{accepted:'Telegram принял уведомление со ссылкой на протокол. Прочтение не подтверждено.',claimed:'Отправка уведомления начата. Получение не подтверждено.',pending:'Автоматическая отправка ожидает подтверждённого Telegram и согласия на уведомления об отчётах.',unconfirmed:'Результат отправки не подтверждён. Откройте сохранённый протокол.',suppressed:'Уведомление не отправлено: разрешение или связь изменились.',unavailable:'Автоматическое уведомление пока недоступно.'},en:{accepted:'Telegram accepted the protocol link notice. Reading is not confirmed.',claimed:'Notification attempt started. Receipt is not confirmed.',pending:'Automatic notification requires verified Telegram and report-notice consent.',unconfirmed:'Notification outcome is unknown. Open your saved protocol.',suppressed:'Notification was not sent because permission or the link changed.',unavailable:'Automatic notification is not available yet.'},es:{accepted:'Telegram aceptó el aviso con el enlace. No se confirma la lectura.',claimed:'Se inició el envío. La recepción no está confirmada.',pending:'El aviso automático requiere Telegram verificado y consentimiento para informes.',unconfirmed:'El resultado no está confirmado. Abre tu protocolo guardado.',suppressed:'El aviso no se envió porque cambió el permiso o el enlace.',unavailable:'El aviso automático aún no está disponible.'}})[lang][view.clientNotice||'pending']}</p>
     {view.clientNotice==='pending'&&<button type="button" disabled={busy} onClick={()=>void action(async()=>{await appFetch(ROOT,{action:'deliver',attemptId},'POST',{accountId});await refresh()})}>{({ru:'Отправить уведомление',en:'Send notification',es:'Enviar aviso'})[lang]}</button>}
    </div>}
-   <a href={selectedChannel==='whatsapp'?drawingLinks.whatsapp:drawingLinks.telegram} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{selectedChannel==='whatsapp'?channelCopy.whatsapp:channelCopy.telegram}</a>
+   <a href={specialistMessengerUrl(selectedChannel,view.receipt.referenceCode)||undefined} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{selectedChannel==='whatsapp'?channelCopy.whatsapp:channelCopy.telegram}</a>
    <Link href={'/'+lang+'/app/reports'}>{view.reportReady?t.report:t.cabinet}</Link>
    <Link href={'/'+lang+'/app/daybook'}>{t.daybook}</Link><Link href={'/'+lang+'/app/messages'}>{t.messages}</Link>
-  </section>:!view.ready?<p role="status">{t.unavailable}</p>:<section className={styles.review}>
+  </section>:null}
+  {showSpecialist&&protocol&&<dialog ref={specialistDialog} className={styles.specialistDialog} data-express-analysis-specialist-dialog aria-labelledby="analysis-specialist-title" onCancel={e=>{e.preventDefault();closeSpecialist()}}>
+   <div className={styles.specialistPortrait}><MyCoachMotionMedia personaId={protocol.personaId} context="session" phase={speaking?'speaking':'idle'}/></div>
+   <h2 id="analysis-specialist-title">{specialist.heading}</h2>
+   {audioPath&&!audioError&&<><audio ref={audioRef} src={audioPath} preload="none" onPlaying={()=>setSpeaking(true)} onPause={()=>setSpeaking(false)} onEnded={()=>setSpeaking(false)} onError={()=>{setAudioError(true);setSpeaking(false)}}/><button type="button" className={styles.fallback} onClick={()=>void playSpecialist()}>{speaking?specialist.pause:specialist.listen}</button></>}
+   {(!audioPath||audioError)&&<small role="status">{specialist.audioUnavailable}</small>}
+   <p>{specialist.intro}</p>
+   {!view?<p role="status">{t.loading}</p>:view.receipt?<><p role="status">{specialist.sent}</p><a className={styles.specialistChannel} data-channel={selectedChannel} href={specialistMessengerUrl(selectedChannel,view.receipt.referenceCode)||undefined} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{selectedChannel==='whatsapp'?specialist.whatsapp:specialist.telegram}</a></>:!view.ready?<><p role="status">{t.unavailable}</p><button type="button" disabled>{specialist.telegram}</button><button type="button" disabled>{specialist.whatsapp}</button></>:<section className={styles.review}>
    <div className={styles.consent}>
     {waVerified&&<strong role="status">{verifiedWaCopy.verified}</strong>}
     {waLink&&consent&&waAvailable&&<><a href={waLink} referrerPolicy="no-referrer" rel="noopener noreferrer" target="_blank">{verifiedWaCopy.open}</a><p>{waAccount?.linked===true?waConsentHelp:verifiedWaCopy.return}</p></>}
@@ -144,19 +167,19 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
      {link&&<a href={link} referrerPolicy="no-referrer" rel="noopener noreferrer" target="_blank">{t.open}</a>}
      {notification?.crmLinked&&<a href="https://t.me/holistichouse_bot" target="_blank" rel="noopener noreferrer">{t.open}</a>}
      <p>{channelCopy.return}</p></>}
-    <label>{t.name}<input value={name} maxLength={120} autoComplete="name" disabled={busy} onChange={e=>setName(e.target.value)}/></label>
-    <label>{t.city}<input value={city} maxLength={150} autoComplete="address-level2" disabled={busy} onChange={e=>setCity(e.target.value)}/></label>
-    <label><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>{t.share}</label>
-    <label><input type="checkbox" checked={transcript} disabled={busy||!consent} onChange={e=>setTranscript(e.target.checked)}/>{t.transcript}</label>
+    <label><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>{specialist.consent}</label>
    </div>
-   <div className={styles.mediaActions} data-express-analysis-channel-picker>
-    <button type="button" disabled={busy||!consent||!protocol||(!view.messengerVerified&&!notification?.verificationAvailable)} onClick={()=>void (view.messengerVerified?submit():connect())}>{channelCopy.telegram}</button>
-    {waAvailable?<button type="button" disabled={busy||!consent||!protocol||(!waVerified&&waAccount?.available!==true)} onClick={()=>void (waVerified?submit('whatsapp'):connectWhatsApp())}>{channelCopy.whatsapp}</button>:<a href={drawingLinks.whatsapp} aria-describedby="express-analysis-whatsapp-unavailable" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className={styles.fallback}>{channelCopy.whatsapp}</a>}
+   <div className={styles.specialistActions} data-express-analysis-channel-picker>
+    <button type="button" className={styles.specialistChannel} data-channel="telegram" disabled={busy||!consent||!protocol||(!view.messengerVerified&&!notification?.verificationAvailable)} onClick={()=>void (view.messengerVerified?submit():connect())}>{specialist.telegram}</button>
+    {waAvailable?<button type="button" className={styles.specialistChannel} data-channel="whatsapp" disabled={busy||!consent||!protocol||(!waVerified&&waAccount?.available!==true)} onClick={()=>void (waVerified?submit('whatsapp'):connectWhatsApp())}>{specialist.whatsapp}</button>:<button type="button" className={styles.specialistChannel} data-channel="whatsapp" aria-describedby="express-analysis-whatsapp-unavailable" disabled>{specialist.whatsapp}</button>}
    </div>
-   {!waAvailable&&<p id="express-analysis-whatsapp-unavailable" role="status">{drawing.manual}</p>}
+   {!waAvailable&&<p id="express-analysis-whatsapp-unavailable" role="status">{specialist.unavailable}</p>}
+   <button type="button" className={styles.fallback} disabled={busy} onClick={()=>void action(()=>refresh())}>{busy?t.busy:t.verify}</button>
   </section>}
-  {protocol&&drawingActions}
-  <button type="button" className={styles.fallback} disabled={busy} onClick={()=>void action(()=>refresh())}>{busy?t.busy:t.verify}</button>
-  {error&&<p role="alert">{t.error}</p>}<p>{drawing.note}</p>
+   {error&&<p role="alert">{t.error}</p>}
+   <button type="button" className={styles.fallback} disabled={busy} onClick={closeSpecialist}>{specialist.close}</button>
+  </dialog>}
+  {protocol&&view?.receipt&&drawingActions}
+  {error&&!showSpecialist&&<p role="alert">{t.error}</p>}<p>{drawing.note}</p>
  </section>
 }
