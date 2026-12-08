@@ -8,7 +8,7 @@ import {PRIVATE_HEADERS,readBody} from '@/lib/app/http'
 import {requireLukasGoogleActor} from '@/lib/coaching/lukas-video-auth.mjs'
 import {handleOwnerCaesarVideo} from '@/lib/coaching/caesar-owner-video-admission.mjs'
 import {readSimliChannel} from '@/lib/coaching/lukas-simli-readiness.mjs'
-import {startOwnerSimliDialogue} from '@/lib/coaching/live-avatar-pilot-server.mjs'
+import {startOwnerNativeCaesarDialogue} from '@/lib/coaching/live-avatar-pilot-server.mjs'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -37,7 +37,7 @@ export async function POST(request){
       )).rows[0]),
       reserve:entries=>consumeRateBatch(config,entries),
       readChannel:()=>readSimliChannel({apiKey:process.env.SIMLI_API_KEY}),
-      mint:body=>startOwnerSimliDialogue(body)
+      mint:body=>startOwnerNativeCaesarDialogue(body)
     })
     return json(result.data,result.status)
   }catch{return json({error:'AVATAR_UNAVAILABLE'},503)}
