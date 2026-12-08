@@ -22,6 +22,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) {
 }
 // PR-only parallel acceptance: both independent shards must pass.
 // Standalone/manual invocation retains the original full sequential suite.
+const section = process.env.HH_PUBLIC_SERVICES_SECTION || "all";
+assert.ok(["all", "programs"].includes(section), "Invalid Public Services section");
+console.log("Public Services section:", section);
 const shard = process.env.HH_PUBLIC_SERVICES_SHARD || "all";
 assert.ok(["all", "0", "1"].includes(shard), "Invalid Public Services shard");
 if (shard === "all" && process.env.HH_PUBLIC_SERVICES_PARALLEL === "1") {
@@ -922,6 +925,10 @@ try {
     }
   }
 
+  // Programs-only still runs the original complete Support/Temple/Business
+  // block above and the common browser/API/console diagnostics below.
+  // Unscoped/manual acceptance retains every following original journey.
+  if (section === "all") {
   // Mobile Assist keeps issues, questions, answers, and reset in one messenger.
   // The three responsive recommendations are separate small cards BELOW the chat.
   // Preserve all locale/desktop/privacy contracts; never navigate Telegram in CI.
@@ -1758,10 +1765,11 @@ try {
   for (const locale of localesFor(["en", "ru"], 0)) {
     for (const width of [320, 360, 390, 430, 1188]) {
       const page = await createPage(width);
-      await page.goto(origin + "/" + locale + "/services?assist=quiz", { waitUntil: "domcontentloaded" });
       if (width <= 760) {
+        // verifyMobileAssist performs its own fresh navigation.
         await verifyMobileAssist(page, locale, width);
       } else {
+        await page.goto(origin + "/" + locale + "/services?assist=quiz", { waitUntil: "domcontentloaded" });
         await expect.poll(
           () => page.evaluate(() => history.pushState.toString().includes("__NA")),
           { timeout: 30000, message: "Desktop Services catalogue must hydrate before interactions" },
@@ -2466,6 +2474,7 @@ try {
       await assertViewport(page, locale + "/reiki/" + program);
     } finally { await page.close(); }
   }
+  } // complete unscoped browser journeys
   diagnostics.devIssueOverlay = false;
   assert.deepEqual(diagnostics.pageErrors, [], "Unexpected browser page errors");
   // In isolated CI, getAppConfig() is guaranteed to return 503 before any

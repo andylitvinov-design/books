@@ -424,6 +424,42 @@ function full(reason) {
   return { mode: 'full', reason, build: true, browser: true, metrics: true, cases: 'all' };
 }
 
+// Only existing leaf files of the Temple Mysteries surface. The shared
+// dashboard, checkout, runtime APIs, navigation, harness and dependency
+// changes remain FULL. All three locales and four original viewports run.
+const TEMPLE_PROGRAM_LEAVES = new Set([
+  'components/app/temple-mysteries-landing.jsx',
+  'components/app/temple-mysteries-landing.module.css',
+  'lib/app/temple-mysteries.mjs',
+  'lib/app/temple-channel-pages.mjs',
+]);
+const TEMPLE_PROGRAM_TESTS = new Set([
+  'tests/temple-mysteries.test.mjs',
+  'tests/temple-tradition-pages.test.mjs',
+]);
+export function isTempleProgramDelta(rows) {
+  if (!Array.isArray(rows) || !rows.length || rows.length % 2 || rows.length > 12) return false;
+  const seen=new Set();
+  let leaf=false;
+  for(let i=0;i<rows.length;i+=2){
+    const [status,path]=rows.slice(i,i+2);
+    if(status!=='M'||seen.has(path)||(!TEMPLE_PROGRAM_LEAVES.has(path)&&!TEMPLE_PROGRAM_TESTS.has(path)))return false;
+    seen.add(path);
+    if(TEMPLE_PROGRAM_LEAVES.has(path))leaf=true;
+  }
+  return leaf;
+}
+export function planTempleProgramsOnly(rows, baseWorkflow, baseHarness) {
+  if(!isTempleProgramDelta(rows)||typeof baseWorkflow!=='string'||typeof baseHarness!=='string'||
+     !baseWorkflow.includes('HH_PUBLIC_SERVICES_SECTION:')||
+     !baseHarness.includes('HH_PUBLIC_SERVICES_SECTION')||
+     !baseHarness.includes('if (section === "all") {'))return null;
+  const trigger=parsePrTrigger(baseWorkflow,'.github/workflows/hh-public-services-production.yml');
+  if(!trigger||rows.some((path,i)=>i%2===1&&!matchesTrigger(trigger,[path],'codex/public-book-library')))return null;
+  return {mode:'focused',reason:'PROTECTED_TEMPLE_PROGRAMS_ONLY',
+    build:true,browser:true,metrics:false,cases:'verify-public-services-production.mjs',section:'programs'};
+}
+
 export function planPublicServicesChangedPaths(files, { mandalaOwned = new Set(), coreOwned = new Set(), publicOwned = new Map() } = {}) {
   if (!Array.isArray(files) || files.length === 0 ||
       files.some(file => typeof file !== 'string' || !file || file.startsWith('/') ||
@@ -1042,6 +1078,14 @@ export function planPublicServicesEvent(env = process.env, git = execFileSync) {
       const dockPlan=planVerifiedDockOrder(rows,(side,path)=>String(git('git',
         ['show',(side==='base'?diffBase:checkout)+':'+path],options)));
       if(dockPlan)return dockPlan;
+      // This proof runs only for the exact immutable tested merge. The scope
+      // cannot be selected on its own policy/harness rollout or on mixed changes.
+      if(isTempleProgramDelta(rows)){
+        const baseWorkflow=read(['show',diffBase+':.github/workflows/hh-public-services-production.yml']);
+        const baseHarness=read(['show',diffBase+':scripts/verify-public-services-production.mjs']);
+        const templePlan=planTempleProgramsOnly(rows,baseWorkflow,baseHarness);
+        if(templePlan)return templePlan;
+      }
     }
     if (env.GITHUB_REF === 'refs/pull/2483/merge') {
       if (reviewedMeditationRail2483(env,rows))
@@ -1428,6 +1472,7 @@ async function main() {
         'dependency_free=' + publicServicesDependencyFree(plan),
         'pr_heavy=' + requiresPublicServicesHeavyPr(plan),
         'engines=' + publicPlaywrightEngines(plan),
+        'section=' + (plan.section || 'all'),
         'cases=' + plan.cases].join('\n') + '\n');
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
