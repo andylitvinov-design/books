@@ -66,6 +66,14 @@ on:
       - 'tests/talisman-google-checkout.test.mjs'
       - 'tests/temple-insights-compact-cta.test.mjs'
       - 'tests/temple-support-hub.test.mjs'
+      # Existing leaf Temple presentation/content has its own real program
+      # journey in this suite. Shared dashboard/auth/checkout are never scoped.
+      - 'components/app/temple-mysteries-landing.jsx'
+      - 'components/app/temple-mysteries-landing.module.css'
+      - 'lib/app/temple-mysteries.mjs'
+      - 'lib/app/temple-channel-pages.mjs'
+      - 'tests/temple-mysteries.test.mjs'
+      - 'tests/temple-tradition-pages.test.mjs'
       - 'app/**/holistic-support/**'
       - 'app/**/services/**'
       - 'app/**/toronto/**'
@@ -321,6 +329,9 @@ jobs:
         run: node scripts/ci-public-services-plan.mjs
       - name: Verify fail-closed Public Services routing
         run: node --test tests/ci-public-services-plan.test.mjs
+      - name: Verify Temple presentation and channel contracts
+        if: steps.scope.outputs.reason == 'PROTECTED_TEMPLE_PROGRAMS_ONLY'
+        run: node --test tests/temple-mysteries.test.mjs tests/temple-tradition-pages.test.mjs
       - name: Verify independent public CI release proof (no store/payment browsers)
         if: ${{ github.event_name == 'pull_request' && steps.scope.outputs.release_proof == 'true' }}
         run: node --test tests/ci-public-release-evidence.test.mjs
@@ -462,6 +473,7 @@ jobs:
         id: public_acceptance
         env:
           HH_PUBLIC_CASES: ${{ steps.scope.outputs.cases }}
+          HH_PUBLIC_SERVICES_SECTION: ${{ steps.scope.outputs.section }}
           HH_PUBLIC_METRICS: ${{ steps.scope.outputs.metrics }}
           # Both locale shards must pass; manual dispatch retains serial QA.
           HH_PUBLIC_SERVICES_SHARD: all
@@ -552,20 +564,20 @@ jobs:
             if (( code != 0 )) && [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then exit "$code"; fi
             return "$code"
           }
-          # Balanced by measured run 45528356162 (about 521s vs 518s,
-          # compared with 746s vs 293s previously). Same case set, two lanes,
-          # independent browser contexts and unchanged per-case exit gates.
+          # Dec 8 full run 48091781979: 511s vs 451s in fixed lanes.
+          # Move 12s Alchemy and 19s cart to the lighter lane (estimated
+          # 480s vs 482s at that baseline). Retain two lanes and the existing
+          # bounded main shards; no sustained third worker under CPU pressure.
           lane_a() {
             local failed=0
-            run_case "verify-alchemy-one-screen.mjs" node scripts/verify-alchemy-one-screen.mjs || failed=1
             run_case "verify-public-services-production.mjs" node scripts/verify-public-services-production.mjs || failed=1
-            run_case "verify-service-cart-browser.mjs" node scripts/verify-service-cart-browser.mjs || failed=1
             run_case "verify-holistic-topics-browser.mjs" node scripts/verify-holistic-topics-browser.mjs || failed=1
             return "$failed"
           }
           lane_b() {
             local failed=0
             run_case "verify-home-consultation-first-screen.mjs" node scripts/verify-home-consultation-first-screen.mjs || failed=1
+            run_case "verify-alchemy-one-screen.mjs" node scripts/verify-alchemy-one-screen.mjs || failed=1
             run_case "verify-holistic-support-recommendations-mobile.mjs" node scripts/verify-holistic-support-recommendations-mobile.mjs || failed=1
             run_case "verify-ideas-mobile-browser.mjs" node scripts/verify-ideas-mobile-browser.mjs || failed=1
             run_case "verify-holistic-master-browser.mjs" node scripts/verify-holistic-master-browser.mjs || failed=1
@@ -574,6 +586,7 @@ jobs:
             run_case "verify-talisman-google-checkout-browser.mjs" node scripts/verify-talisman-google-checkout-browser.mjs || failed=1
             run_case "verify-storefront-shop-browser.mjs" node scripts/verify-storefront-shop-browser.mjs || failed=1
             run_case "verify-academy-messenger-order.mjs" node scripts/verify-academy-messenger-order.mjs || failed=1
+            run_case "verify-service-cart-browser.mjs" node scripts/verify-service-cart-browser.mjs || failed=1
             run_case "verify-direction-focus-mobile.mjs" node scripts/verify-direction-focus-mobile.mjs || failed=1
             return "$failed"
           }
