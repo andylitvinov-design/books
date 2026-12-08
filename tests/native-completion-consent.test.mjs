@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createNativeCompletionGate,nativeCompletionInstruction} from '../lib/coaching/native-completion-consent.mjs'
+import {createNativeCompletionGate,nativeCompletionInstruction,nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
 import {EXPRESS_RELAX_LIVE_COACH_IDS} from '../lib/coaching/express-dialogue-timing.mjs'
 import {livePracticeBudget as expressPracticeBudget,livePracticeTiming as expressTimingForCoach} from '../lib/coaching/express-live-practice-quality.mjs'
 import {createAntiStressGuidedVoicePacer} from '../lib/coaching/anti-stress-guided-voice.mjs'
@@ -62,4 +62,25 @@ test('new runtime does not return before full two minutes and never starts late'
  assert.match(early.nextCue(121999,264,36)?.realtimeInput.text||'',/cue 2 of 3/)
  const full=start(145,155)
  assert.match(full.nextCue(122000,265,35)?.realtimeInput.text||'',/return-to-the-room/)
+})
+
+test('explicit stop is sufficient without another question',()=>{
+ const gate=createNativeCompletionGate('ru')
+ gate.observe([client('хочу завершить практику')])
+ assert.equal(gate.confirmed(),true)
+ gate.reset()
+ gate.observe([client('не хочу завершить практику')])
+ assert.equal(gate.confirmed(),false)
+ gate.observe([coach('Готовы ли вы завершить практику?')],{turnComplete:true})
+ gate.observe([client('остановите практику')])
+ assert.equal(gate.confirmed(),true)
+})
+test('feedback is not a closed saved attempt without explicit finish',()=>{
+ const spec={compactExpress:true,fields:[{id:'practice_permission',options:[{value:'yes'},{value:'no'}]}]}
+ const permitted={rows:[{fieldId:'practice_permission',status:'candidate',value:'yes'}]}
+ const declined={rows:[{fieldId:'practice_permission',status:'candidate',value:'no'}]}
+ assert.equal(nativeCompletionCheckpoint(spec,permitted,'complete',false),'practice_feedback')
+ assert.equal(nativeCompletionCheckpoint(spec,permitted,'complete',true),'complete')
+ assert.equal(nativeCompletionCheckpoint(spec,declined,'complete',false),'complete')
+ assert.equal(nativeCompletionCheckpoint(spec,permitted,'neutral_anchor',false),'neutral_anchor')
 })
