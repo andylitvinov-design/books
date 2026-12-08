@@ -114,6 +114,8 @@ test('monitoring catalog exposes the cleared active checks and keeps uncleared m
     ...OPEN_PROFESSIONAL_2026_CATALOG.map((item) => item.key),
     ...ADDITIONAL_PROFESSIONAL_CATALOG.map((item) => item.key),
     ...V13_ADDITIONAL_CATALOG.map((item) => item.key),
+    'gse-10',
+    'ipip-aspect-assertiveness-10',
     'ipip-neo120-a1-trust-4',
     'ipip-neo120-c3-dutifulness-4',
     'ipip-neo120-c4-achievement-striving-4',

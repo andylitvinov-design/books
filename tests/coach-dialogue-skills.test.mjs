@@ -169,7 +169,12 @@ test('coach settings gear opens the shared full-width editor with two accessible
  assert.match(modalCss,/\.tabPanel\[hidden\]\{display:none!important\}/)
  assert.match(modalCss,/\.tabs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
  assert.match(modalCss,/@media\(max-width:699px\)\{\.dialog\{width:100%/)
- assert.match(native,/<MyCoachDialogueSkills[^>]*preference=\{skillPreference\}/)
+ assert.doesNotMatch(native,/MyCoachDialogueSkills|MyCoachSettingsDialog|data-coach-settings-trigger/)
+ assert.match(native,/useCoachSkillPreference\(accountId,personaId,skillMode\)/)
+ assert.match(native,/skillPreference\.status==='error'[^\n]*data-coach-preference-load-error[^\n]*onClick=\{skillPreference\.reload\}/)
+ assert.match(editor,/<details key=\{group\}><summary>/)
+ assert.doesNotMatch(editor,/meaning\.band\.labels|mods\[key\]/)
+ assert.match(modalCss,/\.actions>button:not\(\[data-coach-skill-save\]\)\{flex:1/)
 })
 
 import {buildCoachSkillPromptDocument,COACH_SKILL_PROMPT_SCHEMA,COACH_LIVE_BEHAVIOR_GROUPS} from '../lib/coaching/coach-dialogue-skills.mjs'
@@ -396,7 +401,6 @@ test('authenticated shared skill loader never substitutes defaults for a failed 
  const anonymous=await load(async()=>{throw Error('must not read')}).withSavedCoachSkillPolicy(config,null,persona,null,'relax')
  assert.deepEqual(anonymous.settings,{})
 })
-
 
 test('Carmen canonical compiler and admission stay consistent without provider calls',async()=>{
  const {CARMEN_ADMITTED}=await import('../lib/coaching/carmen-catalog-profile.mjs')

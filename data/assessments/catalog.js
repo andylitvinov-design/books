@@ -1,3 +1,4 @@
+import { V14_COMPLETION_CATALOG } from './personality-v14-source-completion.js'
 import { IPIP_NEO_FACET_CATALOG } from './ipip-neo120-facets-2026.js'
 import { V13_ADDITIONAL_CATALOG } from './personality-v13-source-additions.js'
 import { HH_SPLIT_V2_KEYS } from './hh-split-reflections-v2.js'
@@ -740,6 +741,7 @@ export const MONITORING_CATALOG = deepFreeze([
   ...ADDITIONAL_PROFESSIONAL_CATALOG,
   ...V13_ADDITIONAL_CATALOG,
   ...IPIP_NEO_FACET_CATALOG,
+  ...V14_COMPLETION_CATALOG,
   {
     key: 'mspss',
     version: 'v1',
