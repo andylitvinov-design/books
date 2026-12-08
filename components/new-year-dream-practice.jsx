@@ -6,7 +6,7 @@ import {NEW_YEAR_DREAM_RELEASE,NEW_YEAR_DREAM_TIME,newYearDreamScenario} from '@
 import {newYearDreamCard} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {newYearDreamBlueprint} from '@/lib/coaching/new-year-dream-protocol.mjs'
 import {createNewYearDreamMusic} from '@/lib/coaching/new-year-dream-music.mjs'
-import {dreamLocalSteps,dreamLocalNextIndex,dreamLocalAnswerValid,dreamYes,dreamNo,dreamSkip,dreamSkipAck,dreamFinishText,dreamStatusChoices,dreamReturnText,dreamLocalProtocol,deriveNewYearDreamReview} from '@/lib/coaching/new-year-dream-local.mjs'
+import {dreamLocalSteps,dreamLocalNextIndex,dreamLocalAnswerValid,dreamYes,dreamNo,dreamSkip,dreamSkipAck,dreamFinishText,dreamStopText,dreamStatusChoices,dreamReturnText,dreamLocalProtocol,deriveNewYearDreamReview} from '@/lib/coaching/new-year-dream-local.mjs'
 import {checkpointConfirmation} from '@/lib/coaching/coach-course-question-binding.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {useGooglePageAction} from './use-google-page-action'
@@ -29,7 +29,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  const [consent,setConsent]=useState(false),[stopped,setStopped]=useState(false),[elapsed,setElapsed]=useState(0),[quietUntil,setQuietUntil]=useState(0),[quietRemaining,setQuietRemaining]=useState(0)
  const [musicEnabled,setMusicEnabled]=useState(true),[musicUnavailable,setMusicUnavailable]=useState(false),[notice,setNotice]=useState(''),[finishNo,setFinishNo]=useState(false)
  const [completed,setCompleted]=useState(false),[storageConsent,setStorageConsent]=useState(false),[saving,setSaving]=useState(false),[saved,setSaved]=useState(false),[saveError,setSaveError]=useState(false)
- const state=useRef({id:null,startedAt:null,start:0}),music=useRef(null),audio=useRef(null),snapshot=useRef(null),mounted=useRef(true),busySave=useRef(false)
+ const state=useRef({id:null,startedAt:null,start:0}),music=useRef(null),audio=useRef(null),snapshot=useRef(null),mounted=useRef(true),busySave=useRef(false),quietGeneration=useRef(0)
  const step=steps[index],running=index>=0&&!completed
  const gate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'program',onAuthorized:async action=>{
   if(action.coachId!==coachId||state.current.id)return
@@ -42,7 +42,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
   music.current?.dispose();music.current=null
   if(audio.current){void audio.current.close().catch(()=>{});audio.current=null}
  }
- function resetField(){setInput('');setCandidate(null);setNotice('');setQuietUntil(0);setQuietRemaining(0);setFinishNo(false)}
+ function resetField(){quietGeneration.current++;setInput('');setCandidate(null);setNotice('');setQuietUntil(0);setQuietRemaining(0);setFinishNo(false)}
  function advance(added=[],permission=consent,stopFlag=stopped){
   setTurns(previous=>[...previous,...added])
   music.current?.setActivity('waiting')
@@ -52,7 +52,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  function stopPractice(){
   if(!running)return
   releaseMusic()
-  setStopped(true);setConsent(false)
+  setTurns(previous=>[...previous,u(dreamStopText(lang))]);setStopped(true);setConsent(false)
   resetField()
   // An explicit stop is never blocked by a timer or unanswered fields.
   const returnIndex=steps.findIndex(s=>s.id==='return')
@@ -72,7 +72,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  },[running,quietUntil])
  useEffect(()=>{
   if(!running)return
-  const park=()=>{if(document.visibilityState==='hidden'&&music.current){releaseMusic();setQuietUntil(0);setQuietRemaining(0);setMusicUnavailable(true)}}
+  const park=()=>{if(document.visibilityState==='hidden'){quietGeneration.current++;releaseMusic();setQuietUntil(0);setQuietRemaining(0)}}
   document.addEventListener('visibilitychange',park);window.addEventListener('pagehide',releaseMusic)
   return()=>{document.removeEventListener('visibilitychange',park);window.removeEventListener('pagehide',releaseMusic)}
  },[running])
@@ -83,6 +83,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  },[running,step?.kind,quietUntil,quietRemaining])
  async function beginQuiet(){
   if(!running||step?.kind!=='guide'||!consent||stopped||quietUntil)return
+  const generation=++quietGeneration.current
   setQuietRemaining(step.seconds);setQuietUntil(performance.now()+step.seconds*1000)
   if(!musicEnabled)return
   try{
@@ -95,11 +96,11 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
     if(!music.current)throw Error('NO_MUSIC')
     await context.resume()
    }
-   if(!mounted.current||!music.current||document.visibilityState!=='visible')return
+   if(generation!==quietGeneration.current||!mounted.current||!music.current||document.visibilityState!=='visible')return
    music.current.updateStage({sessionId:state.current.id,release:NEW_YEAR_DREAM_RELEASE,localGuided:true,active:true,practiceConsent:true,safe:true,stageId:step.stage})
    music.current.setActivity('quiet')
-   if(!await music.current.prepare()&&mounted.current)setMusicUnavailable(true)
-  }catch{releaseMusic();if(mounted.current)setMusicUnavailable(true)}
+   if(!await music.current.prepare()&&mounted.current&&generation===quietGeneration.current)setMusicUnavailable(true)
+  }catch{if(generation===quietGeneration.current){releaseMusic();if(mounted.current)setMusicUnavailable(true)}}
  }
  function toggleMusic(value){
   setMusicEnabled(value)
@@ -171,15 +172,15 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
     {!quietUntil?<button type="button" className={styles.primary} onClick={()=>void beginQuiet()}>{t.quiet}</button>:<><p role="timer" className={styles.timer}>{clock(quietRemaining)}</p><button type="button" className={styles.primary} disabled={quietRemaining>0} onClick={()=>advance([a(step.text)])}>{t.next}</button></>}
     <button type="button" className={styles.secondary} onClick={()=>advance([])}>{t.skipGuide}</button>
    </>:step?.kind==='return'?<>
-    <h2>{stage?.title}</h2><p>{dreamReturnText(lang)}</p><p>{t.feel}</p><button type="button" className={styles.primary} onClick={()=>{releaseMusic();advance([a(step.text)])}}>{t.next}</button>
+    <h2>{stage?.title}</h2><p>{dreamReturnText(lang)}</p><button type="button" className={styles.primary} onClick={()=>{releaseMusic();advance([a(step.text)])}}>{t.next}</button>
    </>:step?.kind==='finish'?<>
-    <h2>{step.text}</h2><button type="button" className={styles.primary} onClick={finish}>{dreamYes(lang)} · {t.finish}</button><button type="button" className={styles.secondary} onClick={()=>setFinishNo(true)}>{dreamNo(lang)} · {t.stay}</button>{finishNo&&<p role="status">{t.waiting}</p>}
+    <h2>{step.text}</h2><button type="button" className={styles.primary} onClick={finish}>{dreamYes(lang)} · {t.finish}</button><button type="button" className={styles.secondary} onClick={()=>{if(!finishNo){setTurns(previous=>[...previous,a(step.text),u(dreamNo(lang)),a(t.waiting)]);setFinishNo(true)}}}>{dreamNo(lang)} · {t.stay}</button>{finishNo&&<p role="status">{t.waiting}</p>}
    </>:step?.field?<>
     <h2>{step.field.question}</h2>
     {step.field.kind==='consent'?<><p>{t.ground}</p><button type="button" className={styles.primary} onClick={()=>chooseConsent(dreamYes(lang))}>{dreamYes(lang)}</button><button type="button" className={styles.secondary} onClick={()=>chooseConsent(dreamNo(lang))}>{dreamNo(lang)}</button></>:candidate!==null?<>
      <p>{checkpointConfirmation(step.field.question,candidate,lang)}</p><button type="button" className={styles.primary} onClick={confirmAnswer}>{dreamYes(lang)}</button><button type="button" className={styles.secondary} onClick={()=>{setInput(candidate);setCandidate(null)}}>{t.edit}</button>
     </>:<>
-     {step.field.kind==='rating'?<div className={styles.ratings}>{Array.from({length:11},(_,i)=><button key={i} type="button" className={styles.secondary} onClick={()=>chooseAnswer(String(i))}>{i}</button>)}</div>:step.field.id==='practice_status'?<div className={styles.choices}>{dreamStatusChoices(lang).map(value=><button key={value} type="button" className={styles.secondary} onClick={()=>chooseAnswer(value)}>{value}</button>)}</div>:<form onSubmit={e=>{e.preventDefault();chooseAnswer(input)}}><textarea aria-label={step.field.label} maxLength={1200} rows={4} value={input} onChange={e=>setInput(e.target.value)}/><button className={styles.primary} type="submit" disabled={!input.trim()}>{t.answer}</button></form>}
+     {step.field.kind==='rating'?<div className={styles.ratings}>{Array.from({length:11},(_,i)=><button key={i} type="button" className={styles.secondary} onClick={()=>chooseAnswer(String(i))}>{i}</button>)}</div>:step.field.id==='practice_status'?<div className={styles.choices}>{(stopped?dreamStatusChoices(lang).slice(3):!consent?dreamStatusChoices(lang).slice(2,3):dreamStatusChoices(lang)).map(value=><button key={value} type="button" className={styles.secondary} onClick={()=>chooseAnswer(value)}>{value}</button>)}</div>:<form onSubmit={e=>{e.preventDefault();chooseAnswer(input)}}><textarea aria-label={step.field.label} maxLength={1200} rows={4} value={input} onChange={e=>setInput(e.target.value)}/><button className={styles.primary} type="submit" disabled={!input.trim()}>{t.answer}</button></form>}
      <button type="button" className={styles.secondary} onClick={skipField}>{t.skip}</button>
     </>}
    </>:null}
