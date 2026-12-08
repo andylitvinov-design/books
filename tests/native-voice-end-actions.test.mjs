@@ -43,10 +43,11 @@ test('shared native modal has actionable controls and true duration',()=>{
 // A provider lease expiring before the logical session ends is an interruption, not completion.
 test('provider expiry preserves an unfinished attempt while a completed clock may end normally',()=>{
  const body=native.slice(native.indexOf('function finishProviderWindow(r)'),native.indexOf('function releaseCapture(r)'))
- const finish=new Function('nativeInterruptedAttemptId','performance','interruptTransport','stop',body+';return finishProviderWindow')
+ const finish=new Function('nativeInterruptedAttemptId','performance','interruptTransport','stop','console',body+';return finishProviderWindow')
  for(const [id,exhausted,expected] of [['attempt',false,'interrupted'],['attempt',true,'ended'],[null,false,'interrupted']]){
-  const events=[];const r={attemptClock:{exhausted:()=>exhausted}}
-  finish(()=>id,{now:()=>1000},()=>events.push('interrupted'),()=>events.push('ended'))(r)
+  const events=[]
+  const attemptClock={elapsed:()=>exhausted?300:245,remaining:()=>exhausted?0:55,exhausted:()=>exhausted}
+  finish(()=>id,{now:()=>1000},()=>events.push('interrupted'),()=>events.push('ended'),{info(){}})({attemptClock})
   assert.deepEqual(events,[expected])
  }
 })
@@ -74,7 +75,7 @@ test('early Mini finish retires the socket once and drains queued farewell audio
  assert.match(native,/onEnd:\(\)=>\{if\(current\(\)\)\{if\(r\.earlyCompleted\)\{stop\(r\);return\}/)
  assert.match(native,/const tick=\(\)=>\{if\(current\(\)&&!r\.earlyCompleted\)/)
  assert.match(native,/function reconnect\(r\)\{\s*r\.duplex\?\.reset\(\);r\.bargeFence\?\.reset\(\);r\.player\?\.setVolume\?\.\(1\)\s*if\(r\.earlyCompleted\)return\s*if\(!canResumeNativePractice\(r\)\)/)
- assert.match(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\);return\}\s*if\(packet\.goAway\)reconnect\(r\)/)
+ assert.match(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\);return\}\s*if\(nativeGoAwayReady\(r\)\)reconnect\(r\)/)
 })
 
 test('native Express end modal reuses the next coach portrait card and flushes before continuation',()=>{
