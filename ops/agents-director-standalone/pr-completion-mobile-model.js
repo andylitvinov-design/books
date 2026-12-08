@@ -42,10 +42,10 @@
     const date=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))?x:null;
     return {prNumber:prNumber(row.prNumber),status:row.status,
       reasonCode:typeof row.reasonCode==='string'&&/^[A-Z0-9_]{3,90}$/.test(row.reasonCode)?row.reasonCode:null,
-      headSha:sha,mergeSha,statusUpdatedAt:date(row.updatedAt),createdAt:date(row.createdAt),
+      headSha:sha,mergeSha,statusUpdatedAt:date(row.updatedAt??row.statusUpdatedAt),createdAt:date(row.createdAt),
       firstAttemptAt:date(row.firstAttemptAt),lastCheckedAt:date(row.lastCheckedAt),
       checkedCount:Number.isSafeInteger(row.checkedCount)&&row.checkedCount>=0?row.checkedCount:0,
-      dispatchAccepted:row.dispatchAccepted===true,requestId:UUID.test(row.requestId||'')?row.requestId:null};
+      dispatchAccepted:row.dispatchAccepted===true,workerStarted:row.workerStarted===true,requestId:UUID.test(row.requestId||'')?row.requestId:null};
   }
   function rowsFromStatus(payload){
     if(!payload||payload.schema!=='HH_COMMANDER_PR_COMPLETION_V1'||
@@ -59,10 +59,22 @@
   }
   function matchingCI(events,head){
     if(!SHA.test(head||'')||!Array.isArray(events))return null;
-    const candidates=events.filter(e=>e&&e.headSha===head&&Number.isSafeInteger(e.runId)&&
-       typeof e.conclusion==='string'&&['failure','success','timed_out','startup_failure'].includes(e.conclusion));
-    candidates.sort((a,b)=>Date.parse(b.recordedAt||0)-Date.parse(a.recordedAt||0));
-    return candidates[0]||null;
+    // This feed has terminal CI receipts, not proof of an active runner.
+    // Choose the latest result per workflow; a newer unrelated PASS must not
+    // hide a required Core failure or an unresolved specialist failure.
+    const candidates=events.filter(e=>e&&e.headSha===head&&Number.isSafeInteger(e.runId)&&e.runId>0&&
+       Number.isFinite(Date.parse(e.recordedAt||''))&&
+       ['failure','success','timed_out','startup_failure'].includes(e.conclusion));
+    candidates.sort((a,b)=>Date.parse(b.recordedAt)-Date.parse(a.recordedAt));
+    const latest=new Map();
+    for(const e of candidates){
+      const key=typeof e.workflowName==='string'&&e.workflowName?e.workflowName:'run:'+e.runId;
+      if(!latest.has(key))latest.set(key,e);
+    }
+    const core=latest.get('HH PR core release gate');
+    const failed=[...latest.values()].find(e=>e.conclusion!=='success'&&
+      (!core||core.conclusion!=='success'||Date.parse(e.recordedAt)>=Date.parse(core.recordedAt)));
+    return failed||core||candidates[0]||null;
   }
   function safeHistoricalLiveProof(row,data){
     const item=safeRow(row),e=data?.live_evidence,j=data?.journey;
@@ -87,8 +99,11 @@
     const merged=item.status==='MERGED'&&!!item.mergeSha;
     const live=merged&&safeHistoricalLiveProof(item,historicalLive);
     const watchdog=!!item.firstAttemptAt||item.checkedCount>0;
-    const ci=coreGreen?'done':failedCI?'error':
-      item.status==='WATCHING'?'active':'waiting';
+    const ci=coreGreen?'done':failedCI?'error':'waiting';
+    const workerText=item.workerStarted?
+      'Сервер подтвердил запуск Worker для заявки; Codex и коммит не доказаны':
+      item.dispatchAccepted?'Передача принята; запуск и коммит не подтверждены':
+      'Запуск пока не подтверждён';
     const current=item.status==='MERGED'?
       (live?'LIVE подтверждён историческим GitHub-свидетельством':
         'GitHub Merge подтверждён. LIVE проверяется отдельно'):
@@ -98,13 +113,15 @@
         'Передача Repair Worker — подтверждения коммита пока нет':
       item.reasonCode==='MERGE_CONFLICT_RESOLVED_WATCH_ONLY'?
         'Конфликт устранён, идёт повторная проверка':
-      item.reasonCode?.includes('BASE')?'Синхронизация базы':
       failedCI?'Ошибка CI: '+(latestCI.category||latestCI.conclusion):
+      coreGreen?'Core CI подтверждён; ожидаем защищённый Merge':
+      item.reasonCode==='BASE_ADVANCED'||item.reasonCode==='CI_POLICY_FALSE_BASE_BLOCK'?
+        'BASE изменился; нужна проверка совместимости, не автоматический sync':
       item.status==='LEASED'?'Watchdog получил задачу':
-      item.status==='QUEUED'?'Ожидаем Watchdog':'Проверка текущего HEAD';
+      item.status==='QUEUED'?'Ожидаем Watchdog':'Ожидаем подтверждения CI текущего HEAD';
     return {item,title:label[0],tone:label[1],current,
       detail:reasons[item.reasonCode]||item.reasonCode||'Нет зарегистрированной причины',
-      ciEvent:latestCI,
+      ciEvent:latestCI,workerText,
       stages:[
         {id:'request',label:'Заявка',state:'done'},
         {id:'watchdog',label:'Watchdog',state:watchdog?'done':'waiting'},

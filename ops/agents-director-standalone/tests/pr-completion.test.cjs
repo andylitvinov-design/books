@@ -40,7 +40,7 @@ test('CI failure is exact HEAD only; old red attempts cannot poison current gree
  assert.equal(result.stages[2].state,'error');
  const updated=M.present({...item,headSha:'d'.repeat(40)},[prior,current]);
  assert.equal(updated.ciEvent,null);
- assert.equal(updated.stages[2].state,'active');
+ assert.equal(updated.stages[2].state,'waiting');
 });
 test('Merge never marks LIVE green; Watchdog and AI have separate proofs',()=>{
  const row={...item,status:'MERGED',reasonCode:'GITHUB_MERGE_VERIFIED',
@@ -214,4 +214,40 @@ test('Tasks uses existing auth and distinguishes missing session from denied or 
   assert.deepEqual(bad.redirects,[]);
  }
  assert.match(read('project-management-public.html'),/Использовать текущую сессию/);
+});
+
+test('latest unrelated specialist success cannot hide an exact HEAD Core failure',()=>{
+ const event=(name,conclusion,runId,minute)=>({headSha:SHA,workflowName:name,conclusion,runId,
+  recordedAt:'2026-11-22T14:'+minute+':00Z'});
+ const core=event('HH PR core release gate','failure',100,'20');
+ const other=event('Specialist A','success',101,'21');
+ assert.equal(M.present(item,[other,core]).ciEvent.runId,100);
+ assert.equal(M.present(item,[other,core]).stages[2].state,'error');
+ const repaired=event('HH PR core release gate','success',102,'22');
+ assert.equal(M.present(item,[other,core,repaired]).stages[2].state,'done');
+ const late=event('Specialist B','failure',103,'23');
+ assert.equal(M.present(item,[repaired,late]).stages[2].state,'error');
+ const fixed=event('Specialist B','success',104,'24');
+ assert.equal(M.present(item,[repaired,late,fixed]).stages[2].state,'done');
+ assert.equal(M.present(item,[other]).stages[2].state,'waiting');
+});
+test('dispatch, worker start, CI and base compatibility are distinct evidence',()=>{
+ const watching=M.present({...item,dispatchAccepted:true,reasonCode:'BASE_ADVANCED'});
+ assert.equal(watching.stages[2].state,'waiting');
+ assert.match(watching.workerText,/запуск и коммит не подтверждены/);
+ assert.match(watching.current,/проверка совместимости/);
+ const started=M.present({...item,workerStarted:true});
+ assert.match(started.workerText,/Codex и коммит не доказаны/);
+ assert.equal(started.stages[2].state,'waiting');
+ assert.equal(M.safeRow({...item,workerStarted:'true'}).workerStarted,false);
+ assert.equal(M.safeRow(M.safeRow({...item,updatedAt:'2026-11-22T14:25:00Z'})).statusUpdatedAt,
+  '2026-11-22T14:25:00Z');
+});
+test('compact merge row shows verified LIVE and uses same timer with merge-bound backoff',()=>{
+ const source=read('pr-completion-mobile.js');
+ assert.match(source,/view\.hasLiveProof\?'LIVE подтверждён':'LIVE ещё не доказан'/);
+ assert.match(source,/prior\?\.mergeSha===item\.mergeSha/);
+ assert.match(source,/state\.liveProofs\.get\(n\)!==pending/);
+ assert.match(source,/if\(due\)void loadLiveProof\(due\.prNumber\)/);
+ assert.equal((source.match(/win\.setInterval\(/g)||[]).length,1);
 });

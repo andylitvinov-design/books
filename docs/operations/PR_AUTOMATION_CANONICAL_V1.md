@@ -3,9 +3,31 @@
 **Contract:** HH_PR_AUTOMATION_CANONICAL_V1 · **adopted:** 2026-11-04 · **status:** CURRENT.
 **Scope:** ChatGPT PR Sweep / PR Optimizer roles and the single PR backlog notifier for `andylitvinov-design/books`. This file is the one durable operating instruction for those roles. Historical role prompts live under [archive/PR_AUTOMATIONS_2026-11-04](archive/PR_AUTOMATIONS_2026-11-04/README.md); they are **NOT EXECUTABLE POLICY**.
 
-## Owner update — 2026-11-28 · HH_AGENTS_6_PLUS_4_V4
+## Current owner update — 2026-12-07 · HH_CODEX_MERGE_DIRECTOR_V1 (2+2)
 
-The ten active Chat automations now use the following Toronto cadence (no new scheduled tasks): six universal My Coach agents :00/:10/:20/:30/:40/:50, independent LIVE :05, Triage :15, Native Merge :35, Repair :45. Older cadence/disabled-role statements below are historical where they conflict. The existing GitHub workflows remain primary and their schedules are not changed. Triage :15 is the single writer of the existing root registry #1419 and its Sheet; an existing signed native Worker owns its reserved task. No new queue.
+This dated section supersedes all older cadence, owner-routing, manual /delivery and freshness wording below **for the already authorized PR backlog**. Keep the historical sections for audit; do not execute retired roles. No new queue, worker, cron, token, provider, API billing or branch-protection bypass. Cloud-only; no MacBook/desktop dependency.
+
+| Existing automation / Toronto cadence | Current exclusive role |
+| --- | --- |
+| Codex Merge Director (hourly) | Coordinator: reconcile current assigned work and bounded open-PR delta, hand off through the existing registry writer, follow verified execution/merge/LIVE. No second registry writer. |
+| Dispatcher :15 | Sole Chat writer of #1419 and existing Sheet; deduplicate root, authorize/route exactly one existing lane; choose next eligible independent PR. |
+| My Coach Repair :20 | Assigned My Coach source repairs only; verify lease, exact HEAD, focused tests and one non-force publish. |
+| Repair & Merge :45 | Other assigned source repairs and authorized bounded protected-merge recovery. |
+| LIVE Controller :05 | Independent deployed SHA and scoped functional acceptance; no repair, CI restart or deployment. |
+
+GitHub native workflow_run on completed exact-HEAD Core, review events, worker completion and protected auto-merge remain the primary execution path. Watchdog is recovery, not a mandatory extra wait. Never route to retired :35. Reuse #3128 inventory and #1419/Sheet, existing signed Task/Outcome receipts, existing publisher and existing PR-to-LIVE queue. Owner scope/ratings/holds/drafts, review, signed lease/CAS, privacy/consent/auth/payment/RLS, actual required checks and zero-additional-spend remain mandatory.
+
+- GREEN + verified current HEAD/BASE, actual required checks, mergeability, review, scope and lease: continue native protected merge. Do not launch a repair model or rerun CI merely to refresh a green result.
+- WAIT/pending current HEAD: leave the HEAD unchanged, move to the next independent eligible PR. RED/real conflict: only the assigned source owner repairs; one scoped publication and focused regression evidence. Never treat a diagnostic flag as source-write authority.
+- BASE advancement alone is not a repair authorization. Reuse green exact-HEAD evidence only when the **current protected classifier** proves semantic independence using complete bounded compare, paths, shared contracts/dependencies and trusted CI receipts. If proof is incomplete, use existing protected revalidation when needed; route a demonstrated false gate once to the shared #5237 policy root, not duplicate per-PR syncs.
+- Codex Cloud environment setup and account entitlement are separate owner/dot work. Do not assume they exist. A real supported launch and task ID/link, lease and quota proof are prerequisites. If unavailable, continue through an existing authorized GitHub-native/Chat repair lane; do not label that Codex. No paid or speculative fallback.
+- HH_PR_TRACE_V1 must distinguish assigned/dispatched, actual worker started, verified remote source SHA, CI green, protected merge SHA, canonical served SHA and independent feature LIVE. Report own vs observed; no evidence means unknown. The Tasks UI must not present a mere WATCHING state as CI running, a base change as an actual sync, or a diagnostic response as a Codex commit. Control-only merges do not require a website publication.
+
+**Runtime acceptance:** one actual authorized repair must yield a verifiable new remote HEAD and protected CI/merge; site-visible work additionally requires canonical release and functional evidence. Codex attribution requires its own actual task evidence, not a GitHub comment or successful scheduler. Until proven, report the precise missing stage and next eligible root.
+
+## Historical owner update — 2026-11-28 · HH_AGENTS_6_PLUS_4_V4
+
+The ten Chat automations then used the following Toronto cadence (no new scheduled tasks): six universal My Coach agents :00/:10/:20/:30/:40/:50, independent LIVE :05, Triage :15, Native Merge :35, Repair :45. Older cadence/disabled-role statements below are historical where they conflict. The existing GitHub workflows remain primary and their schedules are not changed. Triage :15 is the single writer of the existing root registry #1419 and its Sheet; an existing signed native Worker owns its reserved task. No new queue.
 
 **GitHub schedule clarification (28 Nov):** Watchdog `13,33,53`, Direction Watcher `1,21,41`, CI Worker `3` (UTC minute within each hour); seven scheduled control ticks per hour. Core completion is the primary route; Watchdog is recovery. Native cron health is determined from actual run timestamps, not cron syntax. A completed dry-run, worker completion relay or direct handoff is not a full reconcile; these explicit run titles cannot suppress a stale-cron rescue. Active runs and unknown/legacy manual titles remain conservative.
 
@@ -29,12 +51,12 @@ Do not mistake labels, a completed scheduler, a dispatched job, passing checks o
 | Existing source | Purpose / owner | How to interpret |
 | --- | --- | --- |
 | [Control Tower #3128](https://github.com/andylitvinov-design/books/issues/3128) + existing Watchdog receipts | Current full-open inventory and bounded deep-inspection snapshot; Watchdog publishes | Snapshot timestamp and coverage mandatory. `queued`, `running`, blocker hints, deep-sample and exact-HEAD active roots are *different* populations. Never add overlapping categories. |
-| [Root/incident registry #1419](https://github.com/andylitvinov-design/books/issues/1419) + existing Google Sheet | Source diagnosis and idempotent root×PR ownership; **:10** owns Chat writing | No second writer and no duplicate issue or spreadsheet; use existing authenticated receipts. |
+| [Root/incident registry #1419](https://github.com/andylitvinov-design/books/issues/1419) + existing Google Sheet | Source diagnosis and idempotent root×PR ownership; **:15** owns current Chat writing (see 2026-12-07 update) | No second writer and no duplicate issue or spreadsheet; use existing authenticated receipts. |
 | [Three cohort #3394](https://github.com/andylitvinov-design/books/issues/3394) | Historical matched comparisons | Frozen cohort windows and coverage; never compare unrelated populations or invent unobserved timestamps. |
 | [Monitor bridge #2876](https://github.com/andylitvinov-design/books/issues/2876) | Existing 6-window bottleneck and LIVE bridge | Read its existing record before proposing telemetry or new polling. |
 | Existing **PR Merge Blockers** Google Doc, `HH_CURRENT_BEGIN..HH_CURRENT_END` and append-only `HH-OBS-...` | Current analysis; **:20** is the only Chat writer | Latest dated snapshot, one observation paragraph per hourly execution, preserve all history and counters. |
 | Current GitHub PR HEAD, check-runs, workflow/job timestamps, leases and reviews | Final authority to edit, repair or arm merge | Use *only when* the current snapshot does not settle a narrowly scoped decision. No exhaustive duplicate re-scan. |
-| Current production alias/deployment + ancestry + specific functional smoke receipts | **:00** LIVE acceptance | Actual user-flow evidence required. A control-plane merge has no Vercel LIVE obligation. |
+| Current production alias/deployment + ancestry + specific functional smoke receipts | **:05** current LIVE acceptance | Actual user-flow evidence required. A control-plane merge has no Vercel LIVE obligation. |
 
 The reusable architecture already exists: [.github workflows](../../.github/workflows) (relative reference: repository root `.github/workflows`), [Control Tower V2](../ci/HH_PR_CONTROL_TOWER_V2.md), [PR timestamp coverage](PR_TIMESTAMP_COVERAGE_20261104.md), and [branch contract](BRANCH_DELIVERY_POLICY.md). **No new job, workflow, cron, agent, provider, API polling loop or monitor** is authorized by this document.
 
@@ -47,7 +69,7 @@ The reusable architecture already exists: [.github workflows](../../.github/work
 - `Draft`, `hold`, external owner, unknown lease, unreviewed conflicts, exhausted free quota, missing consent and unverified cost are **STOP** conditions for source changes and merge. Never change a clean PR HEAD while its required current-head jobs are queued/running merely to "refresh" it.
 - Stacked PRs merge into their parent only as an intermediate step; they are not production LIVE until the protected destination's merge and feature acceptance.
 
-## 4. One owner for each lane — no role overlap
+## 4. Historical role table — superseded by the current 2+2 owner update above
 
 | Toronto cadence (already scheduled; unchanged) | Exclusive responsibility | Allowed effects |
 | --- | --- | --- |

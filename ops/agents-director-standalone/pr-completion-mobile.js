@@ -137,14 +137,13 @@
   facts.append(
    singleDetail('HEAD',M.shortSHA(row.headSha)),
    singleDetail('Причина',view.detail),
-   singleDetail('Repair Worker',row.dispatchAccepted?
-      'Передача принята; начало работы отдельно не подтверждено':'Запуск пока не подтверждён')
+   singleDetail('Repair Worker',view.workerText)
   );
-  const diagnostic=latestHistory(row.prNumber).find(e=>e?.diagnostic);
+  const diagnostic=latestHistory(row.prNumber).find(e=>e?.headSha===row.headSha&&e?.diagnostic);
   if(diagnostic?.diagnostic){
    const d=diagnostic.diagnostic;
    facts.append(singleDetail('AI-диагностика',d.modelResponseVerified===true?
-     'Ответ бесплатной модели подтверждён · $0.00':d.status||'Статус неизвестен'));
+     'Ответ диагностической модели подтверждён; это не Codex и не коммит':d.status||'Статус неизвестен'));
   }
   if(row.mergeSha)facts.append(singleDetail('Merge SHA',M.shortSHA(row.mergeSha)));
   facts.append(singleDetail('LIVE',view.hasLiveProof?
@@ -175,18 +174,27 @@
  async function loadLiveProof(n){
   const item=state.rows.find(r=>r.prNumber===n);
   if(!item||item.status!=='MERGED'||!item.mergeSha||!state.opened.has(n))return;
+  if(!state.signedIn)return;
   const prior=state.liveProofs.get(n);
-  if(prior&&Date.now()-prior.at<15*60000)return;
+  if(prior?.mergeSha===item.mergeSha&&(prior.loading||prior.data||Date.now()-prior.at<15*60000))return;
+  const pending={at:Date.now(),mergeSha:item.mergeSha,data:null,loading:true};
+  state.liveProofs.set(n,pending);
+  const save=data=>{
+   if(state.liveProofs.get(n)!==pending)return;
+   const current=state.rows.find(row=>row.prNumber===n);
+   if(!state.signedIn||current?.mergeSha!==item.mergeSha){state.liveProofs.delete(n);return;}
+   state.liveProofs.set(n,{at:Date.now(),mergeSha:item.mergeSha,data});
+  };
   try{
    const response=await request('/api/pr-attribution?pr='+n,{
     method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',
     headers:{Accept:'application/json'}},12500);
-   if(!response.ok){state.liveProofs.set(n,{at:Date.now(),data:null});return;}
+   if(!response.ok){save(null);return;}
    const data=await response.json();
    const confirmed=M.safeHistoricalLiveProof(item,data);
-   state.liveProofs.set(n,{at:Date.now(),data:confirmed?data:null});
+   save(confirmed?data:null);
    renderRows();
-  }catch{state.liveProofs.set(n,{at:Date.now(),data:null});}
+  }catch{save(null);}
  }
  function trackedRow(item){
   const view=M.present(item,latestHistory(item.prNumber),
@@ -202,7 +210,7 @@
   const status=mk('div','pm-pr-summary');
   status.append(mk('span','pm-pr-status pm-pr-status-'+view.tone,view.title));
   const subtitle=mk('span','pm-pr-substatus',
-   item.status==='MERGED'?'LIVE ещё не доказан':
+   item.status==='MERGED'?(view.hasLiveProof?'LIVE подтверждён':'LIVE ещё не доказан'):
     item.status==='BLOCKED'?'Требует решения':view.current);
   status.append(subtitle);
   const act=mk('button','pm-pr-action','До LIVE');
@@ -327,10 +335,21 @@
   await refreshStatus();
   if(!state.refreshTimer)state.refreshTimer=win.setInterval(()=>{
     if(doc.visibilityState!=='hidden'||doc.visibilityState===undefined){
+     if(!state.signedIn)return;
      if(M.needsAutoRefresh(state.rows)){
       void refreshStatus(true).then(()=>{
        for(const n of state.opened)void loadHistory(n);
       });
+     }else{
+      // Reuse the existing visible-page timer. A merged expanded row can
+      // receive its independent LIVE receipt later. At most one eligible
+      // read per tick, with the existing 15-minute per-merge backoff.
+      const due=state.rows.find(r=>{
+       if(r.status!=='MERGED'||!r.mergeSha||!state.opened.has(r.prNumber))return false;
+       const p=state.liveProofs.get(r.prNumber);
+       return !p||p.mergeSha!==r.mergeSha||(!p.loading&&!p.data&&Date.now()-p.at>=15*60000);
+      });
+      if(due)void loadLiveProof(due.prNumber);
      }
     }
   },INTERVAL);
