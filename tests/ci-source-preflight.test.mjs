@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import ts from 'typescript';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   parsePaths,syntaxCandidates,impactsTypes,mayDelegateTypesToNext,rootFingerprint,
-  parseTypescriptDiagnostics,summarizeFindings,formatReport,checkJavascriptSyntax,
+  parseTypescriptDiagnostics,summarizeFindings,formatReport,checkJavascriptSyntax,typecheckBuildInfoPath,
 } from '../scripts/ci-source-preflight.mjs';
 
 test('null-separated change paths deduplicate',()=>{
@@ -223,4 +225,70 @@ test('delegated preflight reports unchecked types honestly and still demands exa
   assert.equal(report.typechecked,false);
   assert.equal(report.typecheckDelegated,true);
   assert.equal(report.status,'passed');
+});
+
+
+test('only proven additive test registration can delegate duplicate tsc with a manifest edit',()=>{
+  const cfg=readFileSync('next.config.ts','utf8');
+  const files=['package.json','tests/coach-new.test.mjs'];
+  const p=(paths,extra={})=>mayDelegateTypesToNext(paths,{eventName:'pull_request',route:'FULL',ciOnly:'false',nextConfig:cfg,additiveTestRegistration:true,...extra});
+  assert.equal(p(files),true);
+  assert.equal(p(files,{route:'CORE'}),true);
+  assert.equal(p(files,{additiveTestRegistration:false}),false);
+  assert.equal(p(files,{ciOnly:'true'}),false);
+  assert.equal(p(files,{eventName:'workflow_dispatch'}),false);
+  assert.equal(p(files,{route:'DOCK'}),false);
+  for(const path of ['package-lock.json','tsconfig.json','next.config.ts','lib/ci/specialist-aggregate.mjs','app/api/coaching/route.js','components/coaching-session.tsx','lib/auth/session.ts'])assert.equal(p([...files,path]),false,path);
+  assert.equal(p([...files,'components/public.tsx'],{route:'CORE'}),true);
+  assert.equal(p(files,{nextConfig:cfg+'\nconst x={typescript:{ignoreBuildErrors:true}};'}),false);
+  const source=readFileSync('scripts/ci-source-preflight.mjs','utf8');
+  assert.ok(source.includes("git(['show',base+':'+policy])!==readFileSync(policy,'utf8')"));
+  assert.ok(source.includes("git(['diff','--no-renames','--name-only','-z',base,'HEAD'])"));
+  assert.ok(source.includes("classifyPackageImpact({changed,basePackage,currentPackage}).mode==='core'"));
+  assert.ok(source.includes('verifiedAdditiveTypeRegistration(base,paths)'));
+});
+
+test('reuse the exact Next incremental graph only on known compatible real Core builds',()=>{
+  const nextConfig=readFileSync('next.config.ts','utf8');
+  const tsconfig=JSON.parse(readFileSync('tsconfig.json','utf8'));
+  const opts={eventName:'pull_request',route:'FULL',ciOnly:'false',nextVersion:'15.5.21',nextConfig,tsconfig,paths:['components/example.jsx']};
+  const p=extra=>typecheckBuildInfoPath({...opts,...extra});
+  assert.equal(p({}),'.next/cache/.tsbuildinfo');
+  assert.equal(p({route:'CORE'}),'.next/cache/.tsbuildinfo');
+  for(const extra of [{route:'DOCK'},{route:'TEXT'},{route:'UNKNOWN'},{ciOnly:'true'},{eventName:'workflow_dispatch'},{nextVersion:'16.0.0'},{nextConfig:'unknown'},{nextConfig:nextConfig+'\nconst cfg={distDir:"other"};'}, {nextConfig:nextConfig+'\nconst cfg={typescript:{ignoreBuildErrors:true}};'}, {paths:['package-lock.json']},{paths:['tsconfig.json']},{paths:['.github/workflows/hh-pr-core-release.yml']},{paths:['scripts/ci-source-preflight.mjs']},{tsconfig:{...tsconfig,compilerOptions:{...tsconfig.compilerOptions,incremental:false}}},{tsconfig:{...tsconfig,compilerOptions:{...tsconfig.compilerOptions,tsBuildInfoFile:'other'}}}])
+    assert.equal(p(extra),'tsconfig.tsbuildinfo',JSON.stringify(extra));
+});
+test('real Next checker and standalone tsc safely share compiler metadata, including red test diagnostics',async t=>{
+  const version=JSON.parse(readFileSync('node_modules/next/package.json','utf8')).version;
+  if(version!=='15.5.21')return t.skip('unreviewed Next version uses original standalone graph');
+  const nextModule=await import('next/dist/lib/typescript/runTypeCheck.js');
+  const runTypeCheck=nextModule.runTypeCheck??nextModule.default?.runTypeCheck;
+  assert.equal(typeof runTypeCheck,'function');
+  const dir=mkdtempSync(join(tmpdir(),'hh-shared-ts-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const cache=join(dir,'.next/cache'),config=join(dir,'tsconfig.json');
+  mkdirSync(cache,{recursive:true});
+  writeFileSync(config,JSON.stringify({compilerOptions:{strict:true,incremental:true,noEmit:true,target:'ES2017',module:'esnext',moduleResolution:'bundler',jsx:'preserve',skipLibCheck:true,esModuleInterop:true,resolveJsonModule:true,isolatedModules:true,types:[]},include:['**/*.ts']}));
+  const entry=join(dir,'index.ts'),testFile=join(dir,'example.test.ts');
+  const tsc=resolve('node_modules/typescript/lib/tsc.js');
+  const run=()=>spawnSync(process.execPath,[tsc,'--noEmit','--incremental','--tsBuildInfoFile','.next/cache/.tsbuildinfo','--pretty','false'],{cwd:dir,encoding:'utf8'});
+  const next=()=>runTypeCheck(ts,dir,join(dir,'.next'),config,cache,true);
+  writeFileSync(entry,'export const n:number=1;');
+  writeFileSync(testFile,'export const testValue:number=1;');
+  assert.equal(run().status,0);
+  assert.equal((await next()).incremental,true);
+  writeFileSync(entry,'export const n:number="bad";');
+  await assert.rejects(next());
+  const redSource=run();
+  assert.notEqual(redSource.status,0);
+  assert.match(redSource.stdout,/TS2322/);
+  writeFileSync(entry,'export const n:number=1;');
+  writeFileSync(testFile,'export const testValue:number="bad";');
+  await next(); // Next deliberately filters test-file diagnostics.
+  const redTest=run();
+  assert.notEqual(redTest.status,0);
+  assert.match(redTest.stdout,/TS2322/); // Standalone checker MUST remain red.
+  writeFileSync(testFile,'export const testValue:number=1;');
+  assert.equal(run().status,0);
+  assert.equal((await next()).incremental,true);
 });

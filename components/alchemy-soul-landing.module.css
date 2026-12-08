@@ -701,3 +701,12 @@
  .page[lang="es"] .requestSection .leadForm{padding:8px}
  .page[lang="es"] .requestSection .leadForm > label > select{height:44px;min-height:44px}
 }
+
+/* Embedded canonical Alchemy method screens below Advanced My Goal. */
+.embedded.page{width:100%;min-width:0;padding:0;background:transparent;--line:#e6d1a6;--deep:#164532;--ink:#173e2d;--teal:#0b6d4b;--muted:#405749}
+.embedded .panel{margin:0 0 12px;width:100%;max-width:100%;border-color:#e6d1a6;background:#fff8e7;border-radius:18px;box-shadow:0 2px 8px #725b3630}
+.embedded .sectionHeading h2,.embedded .painCard h3,.embedded .methodStep h3{color:#164532}
+.embedded .sectionHeading p,.embedded .painCard p,.embedded .methodStep p{font-size:15px;line-height:1.4;color:#344d3d}
+.embedded .eyebrow{color:#0b6d4b}
+.embedded .chapterAction{background:linear-gradient(135deg,#ffec91,#ffb800);color:#29220e!important}
+.embedded .safety{color:#415044}

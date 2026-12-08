@@ -1,0 +1,188 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
+
+test('opening and playback cannot feed back into Gemini, including the acoustic tail',()=>{
+ const gate=new NativeCoachInputGate()
+ const fake={inputTranscription:{text:'Привет'},interimInputTranscription:{text:'При'},outputTranscription:{text:'Привет'},turnComplete:true}
+ gate.beginCoachTurn()
+ assert.equal(gate.canSend(0),false)
+ gate.playbackStart()
+ gate.finishCoachTurn() // provider turn ends before queued audible PCM
+ assert.equal(gate.canSend(100),false)
+ assert.deepEqual(gate.observedContent(fake),{outputTranscription:{text:'Привет'},turnComplete:true})
+ gate.playbackEnd(200)
+ assert.equal(gate.canSend(849),false)
+ assert.equal(gate.canSend(850),true)
+ assert.equal(gate.observedContent(fake).inputTranscription,undefined)
+})
+
+test('only real mic frames sent while listening permit a user transcript, never a greeting cue',()=>{
+ const gate=new NativeCoachInputGate()
+ const words={inputTranscription:{text:'Да'},outputTranscription:{text:'Продолжим'}}
+ gate.noteSentFrame(.001,32)
+ assert.equal(gate.observedContent(words).inputTranscription,undefined)
+ gate.noteSentFrame(.02,32)
+ assert.equal(gate.observedContent(words).inputTranscription,undefined)
+ gate.noteSentFrame(.02,32)
+ assert.equal(gate.observedContent(words),words)
+ gate.beginCoachTurn()
+ gate.playbackStart()
+ assert.equal(gate.canSend(10),false)
+ assert.equal(gate.observedContent(words),words)
+ gate.finishCoachTurn()
+ assert.equal(gate.observedContent(words).inputTranscription,undefined)
+ gate.playbackEnd(100)
+ gate.reset(200)
+ assert.equal(gate.canSend(849),false)
+ assert.equal(gate.canSend(850),true)
+})
+
+test('native stage and minute ruler stay visible under the portrait before the transcript',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ assert.match(panel,/styles\.nativeSessionProgress[^\n]*data-native-session-progress/)
+ assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
+ assert.match(panel,/data-coach-minute-ruler/)
+ assert.match(panel,/r\.inputGate\.canSend\(performance\.now\(\)\)/)
+ assert.match(panel,/r\.protocolCapture\?\.observe\(observed,/)
+ assert.match(panel,/r\.practicePacer\?\.observe\(observed,/)
+ assert.match(css,/\.nativeRehearsal\[data-native-immersive-call\]>\.nativeSessionProgress\[data-native-session-progress\]\{display:block/)
+ assert.match(css,/#123d333d,#0b372d59/)
+})
+
+
+test('late speaker captions cannot enter protocol or visible transcript on a previously voiced turn',()=>{
+ const gate=new NativeCoachInputGate()
+ gate.noteSentFrame(.03,32);gate.noteSentFrame(.03,32)
+ gate.beginCoachTurn();gate.playbackStart()
+ const phrase='Оцените ваше напряжение от нуля до десяти'
+ const content={inputTranscription:{text:phrase},interimInputTranscription:{text:'Оцените ваше напряжение от нуля'},outputTranscription:{text:phrase}}
+ const safe=gate.observedContent(content,phrase)
+ assert.equal(safe.inputTranscription,undefined)
+ assert.equal(safe.interimInputTranscription,undefined)
+ assert.equal(safe.outputTranscription.text,phrase)
+ assert.equal(gate.observedContent({inputTranscription:{text:'Семь'}},phrase).inputTranscription.text,'Семь')
+ gate.finishCoachTurn();gate.playbackEnd(100)
+ gate.noteSentFrame(.03,32);gate.noteSentFrame(.03,32);gate.beginCoachTurn()
+ assert.equal(gate.observedContent({inputTranscription:{text:phrase}},phrase).inputTranscription.text,phrase) // new reply not yet audible
+})
+
+
+test('ASR rejection marker requires actual microphone evidence even with speaker protection',()=>{
+ const gate=new NativeCoachInputGate()
+ const rejected={inputRejected:true,outputTranscription:{text:'Coach reply'}}
+ assert.deepEqual(gate.observedContent(rejected),{outputTranscription:rejected.outputTranscription})
+ gate.noteSentFrame(.02,64)
+ assert.equal(gate.observedContent(rejected).inputRejected,true)
+ gate.finishCoachTurn()
+ assert.equal(gate.observedContent(rejected).inputRejected,undefined)
+})
+
+test('native replies release on complete caption segments without waiting for turnComplete',()=>{
+ const voice=()=>{const g=new NativeCoachInputGate();g.noteSentFrame(.02,64);return g}
+ const g=voice()
+ assert.deepEqual(g.filterHumanReply({outputTranscription:{text:'Хорошо'}},['first'],1000).audio,[])
+ assert.deepEqual(g.filterHumanReply({inputTranscription:{text:'Да, подходит'}},['second'],1100).audio,['first','second'])
+ const explicit=voice()
+ assert.deepEqual(explicit.filterHumanReply({inputTranscription:{text:'Да, подходит',finished:true}},['a'],1000).audio,['a'])
+ for(const content of [
+  {inputTranscription:{text:'Да, подходит',finished:false}},
+  {inputTranscription:{text:'Да, подходит',finished:null}},
+  {inputTranscription:{text:'Да, подходит'},interimInputTranscription:{text:'Да'}},
+  {inputTranscription:{text:'Да, подходит'},inputRejected:true}
+ ]){
+  const rejected=voice()
+  assert.deepEqual(rejected.filterHumanReply(content,['held'],1000).audio,[])
+ }
+ // Early audible output is not a verified protocol answer or consent.
+ const unfinished=voice()
+ unfinished.filterHumanReply({inputTranscription:{text:'Да, подходит',finished:false}},['held'],1000)
+ assert.deepEqual(unfinished.filterHumanReply({turnComplete:true},[],1100).audio,[])
+})
+
+test('transport resume preserves only the completed unanswered question',()=>{
+ const g=new NativeCoachInputGate()
+ g.noteCompletedRows([{role:'coach',text:'Хотите продолжить?'}],1000)
+ assert.equal(g.resetTransport(3000),true)
+ assert.equal(g.waitingForAnswer(),true)
+ assert.equal(g.canSend(3649),false)
+ assert.equal(g.canSend(3650),true)
+ assert.equal(g.nextQuestionReminder(17999),null)
+ assert.equal(g.nextQuestionReminder(18650),null,'reconnect does not mistake silence for a failed answer')
+ g.noteSentFrame(.02,64)
+ assert.equal(g.resetTransport(19000),false)
+ assert.equal(g.waitingForAnswer(),false)
+ assert.equal(g.userSpeech,false)
+ const interrupted=new NativeCoachInputGate()
+ interrupted.noteCompletedRows([{role:'coach',text:'Хотите продолжить?'}],1000)
+ interrupted.beginCoachTurn();interrupted.playbackStart()
+ assert.equal(interrupted.resetTransport(2000),false)
+ assert.equal(interrupted.waitingForAnswer(),false)
+})
+
+test('native panel validates approved voice and preserves only clean protocol questions on reconnect and park',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(panel,/token\.voiceName!==lockedCoachSessionVoice\(r\.personaId,r\.locale\)/)
+ assert.match(panel,/r\.token=Object\.freeze\(token\)/)
+ assert.equal((panel.match(/r\.inputGate\.resetTransport\(performance\.now\(\)\)/g)||[]).length,2)
+ assert.equal((panel.match(/resetBoundary\(\{preserveQuestion\}\)/g)||[]).length,2)
+ for(const path of ['native-rehearsal-protocol','relax-chat-preferences']){
+  const protocol=readFileSync(new URL('../lib/coaching/'+path+'.mjs',import.meta.url),'utf8')
+  assert.match(protocol,/function resetBoundary\(\{preserveQuestion=false\}=\{\}\)\{if\(!preserveQuestion\)/)
+ }
+ const token=readFileSync(new URL('../lib/coaching/owner-native-direct-token.mjs',import.meta.url),'utf8')
+ assert.match(token,/continue from the last completed exchange without greeting/)
+})
+
+test('completed opening cannot replay after a pause or transport resume',()=>{
+ const gate=new NativeCoachInputGate()
+ gate.noteCompletedRows([{role:'coach',text:'Рад нашей встрече. Я Алекс, ваш ИИ-коуч.'}],1000)
+ gate.finishCoachTurn()
+ assert.equal(gate.resetTransport(2000),true)
+ gate.beginCoachTurn()
+ assert.deepEqual(gate.filterOpeningReplay({modelTurn:{}},['first']).audio,[])
+ assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:'Рад нашей'}},['second']).audio,[])
+ const replay=gate.filterOpeningReplay({outputTranscription:{text:'Рад нашей встрече.'}},['third'])
+ assert.deepEqual(replay.audio,[])
+ assert.equal(replay.content.outputTranscription,undefined)
+ assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:'Я Алекс.'},turnComplete:true},['fourth']).audio,[])
+ gate.finishCoachTurn()
+ const next=gate.filterOpeningReplay({outputTranscription:{text:'Продолжим спокойно.'}},['valid'])
+ assert.deepEqual(next.audio,['valid'])
+ assert.equal(next.content.outputTranscription.text,'Продолжим спокойно.')
+})
+test('English greeting replay is suppressed, a distinct reply preserves held audio',()=>{
+ const gate=new NativeCoachInputGate()
+ gate.noteCompletedRows([{role:'coach',text:'Glad to meet you. I am your coach.'}],1000)
+ gate.finishCoachTurn()
+ assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:'Glad to'}},['a']).audio,[])
+ assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:'Glad to meet you.'}},['b']).audio,[])
+ gate.finishCoachTurn()
+ assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:'Glad to'}},['a']).audio,[])
+ assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:'Glad to hear that.'}},['b']).audio,['a','b'])
+})
+test('question reminder is anchored to the unanswered question, not the opening',()=>{
+ const gate=new NativeCoachInputGate()
+ gate.noteCompletedRows([{role:'coach',text:'Рад нашей встрече. Я Алекс. Вам близка эта идея?'}],1000)
+ assert.equal(gate.nextQuestionReminder(60000),null,'leave room to think')
+ gate.noteCompletedRows([{role:'client',text:'Повторите, пожалуйста.'}],60001)
+ const reminder=gate.nextQuestionReminder(75001).realtimeInput.text
+ assert.match(reminder,/Вам близка эта идея\?/)
+ assert.match(reminder,/do not greet, introduce yourself, restart the script/)
+ assert.doesNotMatch(reminder,/Рад нашей встрече/)
+ assert.equal(gate.nextQuestionReminder(90000),null)
+})
+
+test('confirmed local barge reopens microphone without admitting echoed coach captions',()=>{
+ const gate=new NativeCoachInputGate();gate.beginCoachTurn();gate.playbackStart()
+ assert.equal(gate.beginHumanInterruption(1000,'Сегодня мы начнем нашу практику спокойно'),true)
+ assert.equal(gate.canSend(1000),true);assert.equal(gate.userSpeech,false)
+ gate.noteSentFrame(.03,64);assert.equal(gate.userSpeech,true)
+ const echo=gate.observedContent({inputTranscription:{text:'Сегодня мы начнем нашу практику спокойно'}})
+ assert.equal(echo.inputTranscription,undefined)
+ const human=gate.observedContent({inputTranscription:{text:'Подождите, хочу сказать другое'}})
+ assert.equal(human.inputTranscription.text,'Подождите, хочу сказать другое')
+ gate.finishCoachTurn();assert.equal(gate.bargeCoachText,'')
+})

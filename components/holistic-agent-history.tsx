@@ -58,15 +58,15 @@ export function usePrivateChatHistory({authenticated,onRestore}:{
   }catch{setError(true);}
   finally{setBusy(false);}
  },[authenticated,busy,enabled]);
- const savePair=useCallback(async(user:string,assistant:string)=>{
+ const savePair=useCallback(async(user:string,assistant:string,wave?:{turnId:string;receipt:string})=>{
   if(!enabled||!authenticated||!consentRef.current||!owner.current)return;
-  const turnId=crypto.randomUUID();
+  const turnId=wave?.turnId??crypto.randomUUID();
   const binding=owner.current;
   try{
    const response=await fetch("/api/app/agent-chat-history",{
     method:"POST",credentials:"same-origin",cache:"no-store",
     headers:{"Content-Type":"application/json","x-hh-chat-owner":binding},
-    body:JSON.stringify({action:"append",turnId,user,assistant}),
+    body:JSON.stringify({action:"append",turnId,user,assistant,...(wave?{waveReceipt:wave.receipt}:{})}),
    });
    if(!response.ok)throw Error("HISTORY_SAVE_FAILED");
    // Never add unconfirmed records to the visible archive.

@@ -76,7 +76,7 @@ test('protected all-masters admin action is user-triggered, sequential and never
 test('public profile switches to exact verified EN channel mirror without token or private data',()=>{
  const api=read('app/api/public/english-intro-video/route.js')
  const player=read('components/app/profile-presentation-player.jsx')
- const profile=read('components/app/profile-hub-tabs.jsx')
+ const profile=read('components/practice-work-profile-intro.jsx')
  assert.match(api,/verifiedEnglishIntroYoutubeId\(receipt,channels.en\)/)
  assert.match(api,/youtubeId\}/)
  assert.match(api,/max-age=0, s-maxage=60/)
@@ -84,7 +84,7 @@ test('public profile switches to exact verified EN channel mirror without token 
  assert.match(player,/fetch\('\/api\/public\/english-intro-video'/)
  assert.match(player, /youtubeReady/)
  assert.match(player, /<SiteVideoPlayer key=/)
- assert.match(profile, /<ProfilePresentationPlayer key=\{selected\}/)
+ assert.match(profile, /<ProfilePresentationPlayer key=\{language\} locale=\{language\}/)
 })
 
 test('all public English HeyGen masters require exact paired English-channel YouTube receipts',()=>{

@@ -14,11 +14,11 @@ if (!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin))
 const output = "artifacts/holistic-support-mobile";
 await mkdir(output, {recursive: true});
 const copy = {
-  en: { title: "Holistic Support", tab: "Shamanic", accessible: "Shamanic",
+  en: { title: "Holistic Support", tab: "Academy", accessible: "Academy",
     question: "How can I find clarity this week?", intention: "I want calm before an important decision." },
-  ru: { title: "Холистическая поддержка", tab: "Шаманик", accessible: "Шаманик",
+  ru: { title: "Холистическая поддержка", tab: "Академия", accessible: "Академия",
     question: "Как прояснить мой выбор на этой неделе?", intention: "Хочу больше спокойствия перед важным решением." },
-  es: { title: "Apoyo holístico", tab: "Shamanic", accessible: "Shamanic",
+  es: { title: "Apoyo holístico", tab: "Academia", accessible: "Academia",
     question: "¿Cómo aclarar mi situación esta semana?", intention: "Quiero calma antes de una decisión importante." },
 };
 const evidence = [];
@@ -70,11 +70,11 @@ async function verify(engine, locale, width) {
     await dock.waitFor({state:"visible",timeout:30000});
     const dockIds=await dock.locator('[data-unified-dock-item]').evaluateAll(nodes=>
       nodes.map(node=>node.getAttribute('data-unified-dock-item')));
-    assert.deepEqual(dockIds,["mytube","reiki","coach","ai","services","practice","profile"],
+    assert.deepEqual(dockIds,["business","services","coach","tests","practice","mytube","profile"],
       label+": one original seven-destination navigation");
     assert.equal(await page.locator('.mobile-bottom-navigation:visible').count(),0,
       label+": no duplicate legacy mobile navigation");
-    // Production's approved sixth dock item is Shamanica, not retired Study.
+    // The approved third dock item is Academy (existing Shamanica route), not retired Study.
     // Check its real localized label, accessible name and public destination.
     const shamanica=dock.locator('[data-unified-dock-item="practice"]');
     await shamanica.waitFor({state:"visible",timeout:15000});

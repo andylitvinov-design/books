@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {TELEGRAM_SERVICE_OPTIONS} from '../lib/assist/telegram-service-options.mjs';
 import {ALI_SECRETARY_OFFER_JOURNEYS,aliSecretaryOfferJourney,
   aliSecretaryOfferLinkReply,aliSecretaryOfferActionHint,aliSecretaryInitialServiceIntent}
@@ -153,12 +154,36 @@ test('high-confidence natural enquiry selects a service before the ordinary gene
  assert.match(handler,/ai_consent_at=now\(\)/);
 });
 
-test('no photo repetition: first signed service greeting alone has welcome photo',()=>{
+test('only a fresh signed service entry sends the welcome photo and opens consent',async()=>{
  const handler=source('lib/crm/telegram-ai-diagnostic-v3-service.js');
  const sender=source('lib/crm/messenger-provider.js');
- assert.match(handler,/if\(entryStart\)\{/);
- assert.match(handler,/const welcomePhotoKey=aliWelcomePhotoKey\(/);
- assert.match(handler,/\.\.\.\(serviceEntry\?\{serviceWelcome:true\}:\{\}\)/);
+ const start=handler.indexOf('    if(entryStart');
+ const end=handler.indexOf('    if(!active)return',start);
+ assert.ok(start>=0&&end>start);
+ const writes=[];
+ const runEntry=runInNewContext('(async({entryStart,psychologistReentry,generalReentry,freeReentry,canReply=true})=>{'+
+   handler.slice(start,end)+'})',{
+   serviceEntry:{service:'general',offerId:'reading_tarot'},lang:'en',row:null,
+   diagnosticServiceEntry:false,supportChatStart:false,psychStart:null,freeStart:null,supportStart:null,assistantStart:null,
+   randomUUID:()=>'synthetic-context',connected:{owner_id:'tenant'},config:{},
+   encryptContext:(_owner,ctx)=>{assert.equal(ctx.offerId,'reading_tarot');return 'sealed';},
+   db:{query:async(sql,values)=>writes.push({sql,values})},TABLE:'intake',keys:{business:'tenant',user:'visitor'},
+   event:{},updateId:1,today:()=>1,nextCount:1,v3ButtonsFor,v3ServiceCopy,aliWelcomePhotoKey,
+   response:(_event,_lang,text,keyboard)=>({text,keyboard}),
+ });
+ const greeting=await runEntry({entryStart:'en'});
+ assert.equal(greeting.serviceWelcome,true);
+ assert.equal(greeting.welcomePhotoKey,aliWelcomePhotoKey({service:'general',offerId:'reading_tarot'}));
+ assert.deepEqual(greeting.keyboard,v3ButtonsFor('en','service_menu'));
+ assert.match(writes[0].sql,/values\(\$1,\$2,'consent'/);
+ assert.deepEqual(Array.from(writes[0].values).slice(0,2),['tenant','visitor']);
+ for(const flags of [{entryStart:null},{entryStart:'en',psychologistReentry:true},
+   {entryStart:'en',generalReentry:true},{entryStart:'en',freeReentry:true}]){
+   assert.equal(await runEntry(flags),undefined);
+ }
+ assert.equal(writes.length,1,'follow-ups and S00 re-entry must preserve the existing enrollment');
+ const capped=await runEntry({entryStart:'en',canReply:false});
+ assert.equal(capped.text,null);assert.equal(capped.serviceWelcome,undefined);assert.equal(capped.welcomePhotoKey,undefined);
  assert.match(sender,/serviceWelcome\?'sendPhoto':'sendMessage'/);
  assert.match(sender,/const topicPhoto=typeof welcomePhotoKey/);
  assert.doesNotMatch(sender,/clientPhotoUrl|userSuppliedImageUrl/);

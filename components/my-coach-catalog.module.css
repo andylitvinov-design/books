@@ -468,3 +468,11 @@
 .cardPortrait[data-persona=merlin],.avatarLarge[data-persona=merlin]{background-image:url('/images/holistic-house/my-coach-motion/merlin-still.webp');background-size:cover;background-position:center 24%;background-repeat:no-repeat}
 .cardPortrait[data-persona=harry],.avatarLarge[data-persona=harry]{background-image:url('/images/holistic-house/my-coach-motion/harry-still.svg');background-size:cover;background-position:center 24%;background-repeat:no-repeat}
 .cardPortrait[data-persona=merlin] .avatarSymbol,.cardPortrait[data-persona=harry] .avatarSymbol{display:none}
+
+/* Append editorial introduction links to the existing horizontal rail; preserve the first six live tiles and fold. */
+.editorialShortcut{text-decoration:none;min-width:0}
+.editorialShortcut:focus-visible{outline:2px solid #3d7765;outline-offset:-2px}
+.editorialShortcut .editorialShortcutPortrait{position:relative;display:grid;place-items:center;background:#f2e7d1!important;background-image:none!important;overflow:hidden;font-size:22px}
+.editorialShortcutPortrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.editorialShortcut strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card[data-my-coach-editorial-card]{scroll-margin-top:90px}

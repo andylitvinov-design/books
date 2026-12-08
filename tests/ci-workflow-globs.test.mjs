@@ -2,8 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parsePrTrigger, matchesTrigger, trustedConditionalJobs } from '../lib/ci/specialist-aggregate.mjs';
+import { sourceOnlyTests, sourceOnlyDiff, sourceOnlyCheckout } from '../scripts/ci-specialist-source-only.mjs';
 
 const workflow = (name) => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
+
+test('shared coaching audio suite retains therapy source, archive and database coverage', () => {
+  const source=workflow('hh-coach-audio-contract.yml');
+  const trigger=parsePrTrigger(source,'hh-coach-audio-contract.yml');
+  for(const path of ['lib/coaching/anti-stress-runs.mjs','lib/app/anti-stress-runs.js','app/api/app/anti-stress/session/route.js','components/app/anti-stress-archive.jsx','tests/anti-stress-export.test.mjs','tests/anti-stress-rls-isolated.sql','supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql','supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql','lib/coaching/coach-audio-profiles.mjs','lib/coaching/logical-course-clock-engine.mjs'])
+    assert.equal(matchesTrigger(trigger,[path]),true,path);
+  for(const suite of ['anti-stress-export.test.mjs','anti-stress-relay-entry.test.mjs','anti-stress-private-memory.test.mjs','anti-stress-therapy-course.test.mjs','anti-stress-runs.test.mjs','anti-stress-archive.test.mjs','anti-stress-gemini-mint.test.mjs','anti-stress-trusted-live-connection.test.mjs','clarity-course-clock.test.mjs','my-page-courses.test.mjs','coach-audio-profiles.test.mjs','my-coach-gemini-live-session-playback.test.mjs','anti-stress-rls-isolated.sql'])
+    assert.ok(source.includes(suite),suite);
+  assert.match(source,/ANTI_STRESS_RLS_SYNTHETIC_PASS/);
+  const policyPath='tests/ci-workflow-globs.test.mjs';
+  const target='codex/public-book-library';
+  const ownPath='.github/workflows/hh-coach-audio-contract.yml';
+  // Core executes this exact shared routing contract on every CI-policy diff.
+  // Do not allocate a separate audio/therapy/Postgres job for the contract alone.
+  assert.equal(matchesTrigger(trigger,[policyPath],target),false);
+  assert.equal(matchesTrigger(trigger,[ownPath],target),true);
+  for(const owned of ['lib/coaching/gemini-live-transport.mjs',
+    'app/api/app/anti-stress/session/route.js','tests/anti-stress-rls-isolated.sql',
+    'supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql']){
+    assert.equal(matchesTrigger(trigger,[owned,policyPath],target),true,owned);
+  }
+  const core=workflow('hh-pr-core-release.yml');
+  assert.ok(matchesTrigger(parsePrTrigger(core),[policyPath],target));
+  assert.ok(core.includes('node --test tests/ci-workflow-globs.test.mjs'));
+  assert.match(core,/tests\/ci-\*/);
+});
 
 test('My Progress retains required production push and targeted PR source checks', () => {
   const s = workflow('hh-my-progress-release.yml');
@@ -36,6 +63,22 @@ test('every CI YAML is structurally checked; touched workflows keep strict Shell
   assert.doesNotMatch(s, /continue-on-error:\s*true/);
 });
 
+
+test('actionlint checks every tracked workflow without checking out public media', () => {
+  const lint = workflow('hh-actionlint.yml');
+  const checkout = lint.split('      - uses: actions/checkout@v4')[1]
+    ?.split('      - name: Pin exact PR event base')[0];
+  assert.ok(checkout, 'exact shallow checkout must remain');
+  assert.match(checkout, /fetch-depth: 2/);
+  const sparse = checkout.split('sparse-checkout: |')[1]?.trim().split('\n').map(line => line.trim());
+  assert.deepEqual(sparse, ['.github', 'scripts', 'tests', 'lib/ci', 'lib/youtube', 'app/qa/youtube-phone']);
+  assert.match(lint, /git ls-tree -r --name-only -z HEAD -- \.github\/workflows\//);
+  assert.match(lint, /Missing tracked workflow:/);
+  assert.match(lint, /Workflow inventory mismatch/);
+  assert.match(lint, /git diff --name-only -z "\$BASE_SHA" HEAD -- '\.github\/workflows\/'/);
+  assert.match(lint, /actionlint -shellcheck= -color/);
+  assert.match(lint, /actionlint -color "\$\{files\[@\]\}"/);
+});
 
 test('actionlint does not rerun Core Git fixtures on the constrained slim runner', () => {
   const lint = workflow('hh-actionlint.yml');
@@ -275,9 +318,10 @@ test('IA v2 uses an exact mobile-dock batch for Messenger isolation and restores
   assert.ok(!s.includes('/^\\.github\\/workflows\\/ia-v2\\.yml$/'),
     'editing the IA workflow itself must retain the full specialist path');
   assert.match(s, /uses: actions\/cache\/restore@v4/);
-  assert.ok(s.includes("key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'package-lock.json') }}"));
-  assert.ok(s.includes("key: hh-core-next-v1-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}"));
-  assert.match(s, /path: \.next\/cache/);
+  assert.ok(s.includes("key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'scripts/vercel-static-media-cache.mjs', '.github/actions/ci-ffmpeg-static/action.yml') }}"));
+  assert.ok(s.includes("key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}"));
+  assert.match(s, /path: \|\n\s+\.next\/cache\n\s+tsconfig\.tsbuildinfo/);
+  assert.ok(s.includes('npm_lifecycle_event=prebuild node scripts/generate-soft-ocean-melody.mjs'));
   assert.doesNotMatch(s, /actions\/cache\/save@v4/,
     'PR workflow restores only; trusted production remains the sole cache writer');
 });
@@ -389,7 +433,7 @@ test('Mandala workflow-only speed route fails closed for all product or deleted 
 test('Mandala restores the same immutable production Core MP3 cache before safe generation', () => {
   const core=workflow('hh-pr-core-release.yml');
   const mandala=workflow('holistic-support-mandala.yml');
-  const cacheKey="key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'package-lock.json') }}";
+  const cacheKey="key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'scripts/vercel-static-media-cache.mjs', '.github/actions/ci-ffmpeg-static/action.yml') }}";
   const section=mandala.split('      - name: Restore production-owned scenario MP3 cache (read-only)\n')[1]
     ?.split('      - name: Generate original first-party melody masters\n')[0];
   assert.ok(section,'Mandala must reuse existing Core media, not build a parallel cache');
@@ -411,7 +455,7 @@ test('Mandala restores the same immutable production Core MP3 cache before safe 
   assert.match(mandala,/run: node --test tests\/mandala-scenario-audio\.test\.mjs/);
 });
 
-test('cheap Mandala UI source contracts fail before macOS WebKit without skipping real media',()=>{
+test('cheap Mandala UI source contracts have one required preflight owner before macOS WebKit',()=>{
   const source=workflow('holistic-support-mandala.yml');
   const preflight=source.split('  webkit_preflight:\n')[1]
     ?.split('  voice-webkit-macos:\n')[0]||'';
@@ -425,12 +469,15 @@ test('cheap Mandala UI source contracts fail before macOS WebKit without skippin
     'tests/mandala-approved-mobile-studio.test.mjs',
   ]) {
     assert.ok(preflight.includes(file),'fast source preflight missing '+file);
-    assert.ok(focused.includes(file),'full independent source acceptance must remain '+file);
+    assert.ok(!focused.split('      - name: Mandala and mobile support contracts\n')[1]?.split('\n      - name:')[0]?.includes(file),'source-only test must not repeat after dependency/media generation: '+file);
   }
   assert.ok(focused.includes('tests/mandala-workspace-tabs.test.mjs'),
     'TypeScript-dependent workspace test remains in the required full suite');
   assert.ok(!preflight.includes('tests/mandala-workspace-tabs.test.mjs'),
     'a no-install preflight must never import TypeScript-dependent workspace tests');
+  assert.match(preflight,/^    if: \$\{\{ github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false \}\}$/m,'Ready PRs must run preflight');
+  assert.match(preflight,/test "\$\(git rev-parse HEAD\)" = "\$GITHUB_SHA"/,'same tested candidate is required');
+  assert.match(preflight,/node --test tests\/video-studio-question-registry\.test\.mjs tests\/mandala-video-goal-media-coverage\.test\.mjs tests\/mandala-approved-mobile-studio\.test\.mjs tests\/video-reels-ci-routing\.test\.mjs/);
   assert.ok(preflight.includes('node scripts/ci-pr-readiness.mjs'));
   assert.ok(preflight.includes('git rev-parse HEAD^2'));
   assert.doesNotMatch(preflight,/npm ci|npm run build|actions\/cache\/save/,'preflight must remain a cheap no-install gate');
@@ -740,13 +787,28 @@ test('CI latency: keep all Public Services cases, balance two lanes and fail clo
   assert.doesNotMatch(s,/continue-on-error:\s*true/);
 });
 
+test('all three browser specialists restore the exact production-owned Next v2 cache',()=>{
+  const producer=workflow('hh-static-image-cost-guard.yml');
+  const key=producer.split('\n').find(line=>line.includes('key: hh-core-next-v2-'))?.trim();
+  assert.ok(key);
+  for(const file of ['ia-v2.yml','release-reaudit.yml','site-video-browser.yml']){
+    const block=workflow(file).split('      - name: Restore trusted production Next compiler cache\n')[1]?.split('\n      - name:')[0];
+    assert.ok(block,file);
+    assert.ok(block.includes(key),file+' must use the producer key');
+    assert.match(block,/path: \|\n\s+\.next\/cache\n\s+tsconfig\.tsbuildinfo/);
+    assert.match(block,/actions\/cache\/restore@v4/);
+    assert.doesNotMatch(block,/restore-keys:|actions\/cache\/save@v4/);
+  }
+});
+
 test('duplicate specialist lint is removed only on protected production PRs; real build, browser and read-only caches remain',()=>{
   for (const file of ['release-reaudit.yml','site-video-browser.yml']) {
     const s=workflow(file);
     assert.ok(s.includes('Restore trusted production Next compiler cache'));
     assert.ok(s.includes('Restore trusted production-owned scenario media cache'));
-    assert.ok(s.includes('hh-core-next-v1-')&&s.includes('hh-core-media-v1-'));
-    assert.ok(s.includes('path: .next/cache')&&s.includes('uses: actions/cache/restore@v4'));
+    assert.ok(s.includes('hh-core-next-v2-')&&s.includes('hh-core-media-v1-'));
+    assert.match(s, /path: \|\n\s+\.next\/cache\n\s+tsconfig\.tsbuildinfo/);
+    assert.ok(s.includes('uses: actions/cache/restore@v4'));
     assert.doesNotMatch(s,/actions\/cache\/save@v4/);
     assert.ok(s.includes('if [[ "$GITHUB_EVENT_NAME" == pull_request && "${GITHUB_BASE_REF:-}" == codex/public-book-library ]]; then'));
     assert.ok(s.includes('npm run build -- --no-lint'));
@@ -789,4 +851,243 @@ test('CI reduction phase 2: defer only Draft expensive jobs and duplicate produc
     assert.ok(y.includes('if: github.event_name != \'pull_request\''));
     assert.doesNotMatch(y,/continue-on-error:\s*true/);
   }
+});
+
+test('Spanish Services source contract belongs to Core; real billing changes stay isolated', () => {
+  const billing = parsePrTrigger(workflow('hh-billing-isolated.yml'));
+  const target = 'codex/public-book-library';
+  const spanish = 'tests/service-spanish-entry-regression.test.mjs';
+  assert.equal(matchesTrigger(billing, [spanish], target), false);
+  assert.equal(matchesTrigger(billing, [spanish, 'lib/app/coaching-brain.js'], target), false);
+  for (const path of ['app/api/payments/square/checkout/route.js',
+    'lib/billing/checkout.js', 'lib/commerce/square-gateway.js',
+    'tests/service-commerce-paypal.test.mjs', 'tests/service-square-api-cart.test.mjs',
+    'supabase/migrations/new.sql', 'middleware.ts', 'next.config.ts', 'package-lock.json']) {
+    assert.equal(matchesTrigger(billing, [spanish, path], target), true, path);
+  }
+  const core = workflow('hh-pr-core-release.yml');
+  const step = core.split('      - name: Spanish Services route source contract')[1]
+    ?.split('      - name:')[0];
+  assert.ok(step);
+  assert.ok(step.includes('node --test ' + spanish));
+  assert.ok(step.includes('Missing verified Core changed-file list'));
+  for (const path of [spanish, 'app/es/services/page.tsx', 'app/es/services/catalog/page.tsx',
+    'app/[locale]/services/page.tsx', 'app/[locale]/services/catalog/page.tsx',
+    'components/services-directory-page.tsx']) assert.ok(step.includes(path), path);
+});
+
+test('IA diagnostic source contracts run in mandatory preflight, not twice in explicit jobs', () => {
+  const ia = workflow('ia-v2.yml');
+  const preflight = ia.split('\n  browser_preflight:')[1]?.split('\n  verify:')[0];
+  const verify = ia.split('\n  verify:')[1];
+  assert.ok(preflight && verify);
+  const exact = 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"';
+  assert.ok(preflight.includes(exact));
+  assert.ok(verify.includes(exact));
+  assert.match(verify, /needs: \[browser_preflight\]/);
+  for (const file of ['tests/ia-v2-loopback-proxy.test.mjs','tests/ia-public-navigation-diagnostics.test.mjs']) {
+    assert.ok(preflight.includes(file), file);
+    assert.ok(!verify.includes(file), file + ' must not be repeated in the explicit heavy job');
+  }
+  assert.ok(verify.includes('tests/app-auth-pkce.integration.mjs'));
+  assert.ok(verify.includes('tests/manual-billing-security.test.mjs'));
+  assert.ok(verify.includes('npm run test:app'));
+  assert.ok(verify.includes('npm run verify:ia-v2'));
+});
+
+
+test('dedicated Clarity APIs keep focused Core/App/IA/Coach owners, not unrelated Axis or Practice', () => {
+  const endpoints = [
+  "app/api/app/clarity-course/route.js",
+  "app/api/app/clarity-course/clock/route.js",
+  "app/api/app/clarity-course/protocol/route.js",
+  "app/api/app/clarity-course/runs/route.js"
+];
+  const target = 'codex/public-book-library';
+  for (const endpoint of endpoints) {
+    for (const name of ['hh-profile-axis-matching.yml','practice-google-browser.yml']) {
+      const route = parsePrTrigger(workflow(name),name);
+      assert.equal(matchesTrigger(route,[endpoint],target),false,name+': isolated Clarity API');
+      assert.equal(matchesTrigger(route,[endpoint,'app/api/app/[...path]/route.js'],target),true,name+': shared dispatcher remains strict');
+    }
+    for (const name of ['hh-pr-core-release.yml','hh-personal-coaching-session.yml','hh-app-r1.yml','ia-v2.yml']) {
+      assert.equal(matchesTrigger(parsePrTrigger(workflow(name),name),[endpoint],target),true,name+': missing Clarity owner');
+    }
+  }
+  for (const [name, owned] of [['hh-profile-axis-matching.yml','lib/holistic-support/axis-offer-matcher.mjs'],['practice-google-browser.yml','components/app/practice-inner-navigation.jsx']]) {
+    assert.equal(matchesTrigger(parsePrTrigger(workflow(name),name),[endpoints[0],owned],target),true,name+': mixed owned change');
+  }
+});
+
+test('native PR receipts use slim runners; OPORA retains all real unit and browser acceptance', () => {
+  const native = workflow('holistic-house-native.yml');
+  assert.ok(native.includes("github.event_name == 'pull_request' && 'ubuntu-slim' || 'ubuntu-latest'"));
+  assert.ok(native.includes("github.event_name == 'pull_request' && 'ubuntu-slim' || 'macos-15'"));
+  assert.match(native,/native-current-contracts:[\s\S]*?npm run native:check/);
+  const opora = workflow('opora-module-ci.yml');
+  const [unit,browser] = opora.split('  as56-mobile-browser:');
+  for (const file of ['tests/opora-as56-brief-practice.test.mjs','tests/opora-as56-browser-fixture.test.mjs','tests/opora-as57-calm-morning.test.mjs']) assert.ok(unit.includes(file));
+  assert.match(browser,/Validate the isolated AS5\.6 fixture and safety regressions[\s\S]*?if: github\.event_name != 'pull_request'\s+run: node --test/);
+  for (const marker of ['actions/cache/restore@v4','ci-playwright-launch-proof.cjs','node scripts/verify-opora-as56-browser.mjs','node scripts/verify-opora-course-ready-viewport.mjs']) assert.ok(browser.includes(marker));
+  assert.doesNotMatch(browser,/continue-on-error:\s*true/);
+});
+
+
+test('scenario cache identity follows generator closure and pinned encoder, not unrelated npm changes',()=>{
+  const files=['hh-pr-core-release.yml','hh-static-image-cost-guard.yml','holistic-support-mandala.yml','ia-v2.yml','release-reaudit.yml','site-video-browser.yml','hh-public-services-production.yml'];
+  const producer=workflow(files[1]);
+  const key=producer.split('\n').find(line=>line.includes('key: hh-core-media-v1-'))?.trim();
+  assert.ok(key);
+  assert.doesNotMatch(key,/package-lock\.json/);
+  for(const source of ['scripts/generate-scenario-melodies.mjs','scripts/generate-mandala-melodies.mjs','lib/mandala/scenario-audio-catalog.mjs','scripts/vercel-static-media-cache.mjs','.github/actions/ci-ffmpeg-static/action.yml'])assert.ok(key.includes(source),source);
+  for(const file of files){
+    const source=workflow(file);
+    const restore=source.split('\n').findIndex(line=>line.includes('key: hh-core-media-v1-'));
+    assert.ok(restore>0,file);
+    assert.equal(source.split('\n')[restore].trim(),key,file);
+    const before=source.split('\n').slice(0,restore).join('\n');
+    assert.match(before,/uses: \.\/\.github\/actions\/ci-ffmpeg-static/);
+    assert.match(before,/stage: materialize/);
+  }
+  const push=producer.split('  push:')[1]?.split('  workflow_dispatch:')[0]||'';
+  for(const path of ['tsconfig.json','.github/actions/ci-ffmpeg-static/action.yml','scripts/vercel-static-media-cache.mjs'])assert.ok(push.includes(path),path+' must reseed on protected push');
+  assert.match(producer,/node scripts\/generate-scenario-melodies\.mjs --check/);
+  assert.match(producer,/github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/codex\/public-book-library'/);
+});
+
+test('IA cheap preflight checks out only its source contracts, not the full website media tree',()=>{
+  const ia=workflow('ia-v2.yml');
+  const preflight=ia.split('\n  browser_preflight:')[1]?.split('\n  verify:')[0];
+  assert.ok(preflight);
+  assert.match(preflight,/fetch-depth: 2/);
+  assert.match(preflight,/sparse-checkout-cone-mode: false/);
+  const paths=preflight.split('sparse-checkout: |\n')[1]?.split('\n      - ')[0]
+    .trim().split('\n').map(line=>line.trim());
+  const expected=["/scripts/verify-ia-v2.mjs","/scripts/ia-v2-loopback-proxy.mjs","/scripts/ia-public-navigation-diagnostics.mjs","/scripts/ci-pr-readiness.mjs","/scripts/ci-specialist-source-only.mjs","/tests/ia-v2-loopback-proxy.test.mjs","/tests/ia-public-navigation-diagnostics.test.mjs","/app/holistic-house-home.css"];
+  assert.deepEqual(paths,expected);
+  const sourcePath=file=>new URL('../'+file,import.meta.url);
+  for(const testPath of ['tests/ia-v2-loopback-proxy.test.mjs','tests/ia-public-navigation-diagnostics.test.mjs']){
+    const source=readFileSync(sourcePath(testPath),'utf8');
+    for(const match of source.matchAll(/(?:from\s+|new URL\()['"]\.\.\/([^'"]+)['"]/g)){
+      assert.ok(paths.includes('/'+match[1]),'preflight dependency must be checked out: '+match[1]);
+    }
+  }
+  for(const command of ['node scripts/ci-pr-readiness.mjs','node --check scripts/verify-ia-v2.mjs',
+    'node --check scripts/ia-v2-loopback-proxy.mjs','node --check scripts/ia-public-navigation-diagnostics.mjs',
+    'node --check scripts/ci-pr-readiness.mjs',
+    'node --test tests/ia-v2-loopback-proxy.test.mjs tests/ia-public-navigation-diagnostics.test.mjs']){
+    assert.ok(preflight.includes(command),command);
+  }
+  assert.ok(preflight.includes('test "$(git rev-parse HEAD^2)" = "$HH_EVENT_HEAD_SHA"'));
+  assert.match(ia,/needs: \[browser_preflight\]/);
+});
+
+
+test('Specialist PR failures stop unrelated browser cases without making skipped coverage a success', () => {
+  const s=workflow('hh-public-services-production.yml');
+  assert.ok(s.includes('wait -n -p finished "$lane_a_pid" "$lane_b_pid"'));
+  assert.ok(s.includes('kill "$lane_a_pid" "$lane_b_pid"'));
+  assert.ok(s.includes('if (( code != 0 )) && [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then exit "$code"; fi'));
+  const lane=s.split('          lane_b() {')[1];
+  assert.ok(lane.indexOf('verify-home-consultation-first-screen.mjs') < lane.indexOf('verify-holistic-support-recommendations-mobile.mjs'));
+  assert.ok(s.includes('Public Services acceptance failed; stopping remaining PR cases'));
+});
+
+test('IA and public performance restore pinned browser caches and repair only after actual launch failure', () => {
+  const ia=workflow('ia-v2.yml'), perf=workflow('hh-public-performance-audit.yml');
+  for (const s of [ia,perf]) {
+    assert.ok(s.includes('hh-public-browser-blobs-${{ runner.os }}-${{ runner.arch }}-pw1.63.0-v1'));
+    assert.ok(s.includes('install --with-deps chromium webkit'));
+    assert.doesNotMatch(s,/continue-on-error:\s*true/);
+  }
+  assert.ok(ia.includes('if ! node scripts/ci-playwright-launch-proof.cjs chromium webkit; then'));
+  assert.ok(ia.includes('if ! command -v redis-cli >/dev/null; then'));
+  assert.ok(perf.includes('if ! proof; then'));
+  assert.ok(perf.includes('await engine.launch({headless: true, timeout: 15000})'));
+  assert.ok(perf.includes('Restore protected production Next compiler cache for build-required audits'));
+  assert.ok(perf.includes('Actual Next production build and public document generation'));
+});
+
+
+test('specialist test-only fast paths retain exact SHA and fail closed on runtime changes',()=>{
+  const z=String.fromCharCode(0);
+  for(const [kind,paths] of Object.entries(sourceOnlyTests)){
+    for(const path of paths){
+      const good=['M',path,''].join(z);
+      assert.equal(sourceOnlyDiff(kind,good),true,path);
+      for(const status of ['A','D','T','R100','C100']) assert.equal(sourceOnlyDiff(kind,[status,path,''].join(z)),false);
+      assert.equal(sourceOnlyDiff(kind,good+'M'+z+'app/api/auth/route.js'+z),false);
+      assert.equal(sourceOnlyDiff(kind,good+good),false);
+      assert.equal(sourceOnlyDiff(kind,good.slice(0,-1)),false);
+      assert.equal(sourceOnlyDiff(kind,''),false);
+      const merge='a'.repeat(40),base='b'.repeat(40),head='c'.repeat(40);
+      const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:'codex/public-book-library',GITHUB_SHA:merge,HH_SOURCE_BASE:base,HH_SOURCE_HEAD:head};
+      const fakeGit=(_cmd,args)=>args[0]==='diff'?good:({'HEAD':merge,'HEAD^1':base,'HEAD^2':head})[args[1]];
+      assert.equal(sourceOnlyCheckout(kind,env,fakeGit),true);
+      for(const change of [{GITHUB_EVENT_NAME:'workflow_dispatch'},{HH_SOURCE_HEAD:'d'.repeat(40)},{HH_SOURCE_BASE:'e'.repeat(40)},{GITHUB_SHA:'f'.repeat(40)}])
+        assert.equal(sourceOnlyCheckout(kind,{...env,...change},fakeGit),false);
+      assert.equal(sourceOnlyCheckout(kind,env,()=>{throw Error('git unavailable')}),false);
+    }
+  }
+  const ia=workflow('ia-v2.yml'),perf=workflow('hh-public-performance-audit.yml');
+  assert.ok(ia.includes('node scripts/ci-specialist-source-only.mjs ia'));
+  assert.ok(perf.includes('node scripts/ci-specialist-source-only.mjs perf'));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.source_only != 'true' && 'postgres:17-alpine'"));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.source_only != 'true' && 'redis:7-alpine'"));
+  assert.ok(perf.includes("steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'"));
+  for(const file of sourceOnlyTests.ia) assert.ok(ia.split('\n  verify:')[0].includes(file));
+  for(const file of sourceOnlyTests.perf) assert.ok(perf.includes(file),file);
+});
+
+
+test('reviewed Core versions deduplicate IA prebuild only on existing private App UI',()=>{
+  const ia=workflow('ia-v2.yml');
+  const build=ia.split('- name: Real IA browser build with verified Core prebuild reuse')[1].split('- name: Full TypeScript outside production PR')[0];
+  assert.ok(build.includes('aed6d70922680f3c664aa793d066309a90ce8214'));
+  assert.ok(build.includes('80665a0c3531989d71e93d6e69ef6ef6d53ef900'));
+  assert.ok(build.includes("fields[i]!=='M'"));
+  assert.ok(build.includes('if(!hasUI) process.exit(1)'));
+  assert.ok(build.includes('messages-bottom-navigation'));
+  assert.ok(build.includes('npm run build'));
+  assert.ok(build.includes('./node_modules/.bin/next build --no-lint'));
+  assert.ok(ia.includes('run: npm run verify:ia-v2'));
+});
+test('performance audit resolves Lighthouse once and retains all twelve matched runs',()=>{
+  const perf=workflow('hh-public-performance-audit.yml');
+  assert.equal((perf.match(/npm install --prefix "\$RUNNER_TEMP\/hh-lighthouse-tools"/g)||[]).length,1);
+  assert.ok(perf.includes('lighthouse@13.6.0'));
+  assert.ok(perf.includes('timeout 135s "$lighthouse" "$origin$path"'));
+  assert.ok(perf.includes('for pass in 1 2; do'));
+  assert.ok(perf.includes('for lang in en ru es; do'));
+  assert.ok(perf.includes('for candidate in before after; do'));
+  assert.ok(perf.includes('node scripts/report-home-mobile-compare.mjs artifacts/home-perf'));
+  assert.ok(perf.includes('Restore production-owned scenario audio for build-required audits'));
+});
+
+test('Release re-audit retains browser, generated assets and real compilation when Core owns duplicate prebuild tests',()=>{
+ const y=workflow('release-reaudit.yml');
+ assert.match(y,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
+ assert.match(y,/--prebuild-owner-proof/);
+ for(const name of ['ensure-owner-video-renderer','cache-ancient-coaching-photos','generate-soft-ocean-melody','build-public-card-artwork','build-report-pdf-art','prepare-my-coach-natural-mp4','verify-maya-reader-release','verify-release-reaudit'])
+  assert.ok(y.includes('scripts/'+name+'.mjs'),name);
+ assert.ok(y.includes('./node_modules/.bin/next build --no-lint'));
+ assert.ok(y.includes('npm run build -- --no-lint'));
+ assert.ok(y.includes('playwright install --with-deps chromium webkit'));
+ assert.doesNotMatch(y,/continue-on-error:\s*true/);
+});
+test('IA deduplicates literal same-job test:app contracts only, keeping full fallback and real app run',()=>{
+ const y=workflow('ia-v2.yml');
+ const block=y.split('- name: IA security, ownership and navigation contracts')[1].split('- name: Application, CRM and billing functional contracts')[0];
+ const app=y.split('- name: Application, CRM and billing functional contracts')[1].split('- name:')[0];
+ assert.ok(block.includes("scripts['pretest:app']"));
+ assert.ok(block.includes("scripts['posttest:app']"));
+ assert.ok(block.includes('owned.filter(file=>!covered.has(file))'));
+ assert.ok(block.includes("['--conditions=react-server','--test',...remaining]"));
+ assert.ok(block.includes("result.error||result.status!==0"));
+ assert.ok(app.includes("steps.dock-scope.outputs.dock_only != 'true'"));
+ assert.ok(app.includes('run: npm run test:app'));
+ const body=block.split("<<'HH_IA_TEST_DEDUP'")[1].split('\n          HH_IA_TEST_DEDUP')[0];
+ assert.ok(body.includes("tests/app-auth-pkce.integration.mjs"));
+ assert.ok(body.includes("tests/app-http-security.test.mjs"));
+ assert.ok(body.includes("tests/admin-login-security.test.mjs"));
 });

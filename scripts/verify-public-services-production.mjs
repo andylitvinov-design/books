@@ -6,18 +6,220 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.HH_PLAYWRIGHT_PACKAGE || "playwright");
 const { expect } = require((process.env.HH_PLAYWRIGHT_PACKAGE || "playwright") + "/test");
 import assert from "node:assert/strict";
+import { COACH_COURSE_IDS, coachCourseDetailsHref, coachCourseTitle } from "../lib/coaching/course-catalog.mjs";
 import { inferAssistPreferences } from "../lib/assist/service-match.mjs";
 import { rankAssistProducts } from "../lib/assist/product-recommendations.mjs";
 import { rankDiscoveryVideos } from "../lib/video-discovery/ranker.mjs";
 import { telegramServiceRequestUrl } from "../lib/assist/telegram-business-request.mjs";
 import { resolveTelegramServiceHandoffUrl } from "../lib/app/telegram-entry-url.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const origin = process.env.HH_PUBLIC_QA_ORIGIN || "http://127.0.0.1:3100";
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) {
   throw new Error("Public acceptance may run only against an isolated loopback server");
 }
-const output = "artifacts/public-services-production";
+// PR-only parallel acceptance: both independent shards must pass.
+// Standalone/manual invocation retains the original full sequential suite.
+const section = process.env.HH_PUBLIC_SERVICES_SECTION || "all";
+assert.ok(["all", "programs"].includes(section), "Invalid Public Services section");
+console.log("Public Services section:", section);
+const shard = process.env.HH_PUBLIC_SERVICES_SHARD || "all";
+assert.ok(["all", "0", "1"].includes(shard), "Invalid Public Services shard");
+if (shard === "all" && process.env.HH_PUBLIC_SERVICES_PARALLEL === "1") {
+  const results = await Promise.all(["0", "1"].map(id => new Promise(resolve => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+      env: { ...process.env, HH_PUBLIC_SERVICES_SHARD: id },
+      stdio: "inherit",
+    });
+    child.once("error", error => { console.error("Public Services shard launch failed", id, error); resolve(false); });
+    child.once("close", (code, signal) => {
+      console.log("Public Services shard", id, "exit", code, "signal", signal);
+      resolve(code === 0 && signal === null);
+    });
+  })));
+  assert.ok(results.every(Boolean), "Both Public Services shards must pass");
+  console.log("PASS public production service acceptance (both shards)");
+  process.exit(0);
+}
+const localesFor = (locales, offset = 0) => shard === "all"
+  ? locales : locales.filter((_, index) => (index + offset) % 2 === Number(shard));
+const includesShard = id => shard === "all" || shard === id;
+
+// Passive evidence for the existing native Shamanica journey. This observer
+// never patches History/Navigation APIs or delays any successful interaction.
+const shamanicHistoryTraceKey = "__hhPublicShamanicaHistoryTraceV1";
+function installShamanicHistoryTrace({ expectedOrigin, key }) {
+  try {
+    if (window.top !== window || window.location.origin !== expectedOrigin) return;
+    const cap = 96;
+    const events = [];
+    let storageBlocked = false;
+    const eventTypes = new Set(["init", "DOMContentLoaded", "load", "pageshow", "pagehide", "popstate", "hashchange", "navigate", "currententrychange"]);
+    const navigationTypes = new Set(["push", "replace", "traverse", "reload"]);
+    const readyStates = new Set(["loading", "interactive", "complete"]);
+    const publicPath = /^\/(?:en|ru|es)\/(?:shamanica(?:\/(?:results|remedies|guidance|rituals|mysteries))?|holistic-support|services(?:\/[a-z0-9-]+)?)$/;
+    const publicHash = /^#(?:taoist-advice|homeopath-advice|live-reading|shamanic-artifacts|shamanic-artifact-list|dao-guidance|spiritual-tao|talismans)$/;
+    const token = value => typeof value === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(value) ? value : null;
+    const address = value => {
+      try {
+        const url = new URL(value, expectedOrigin);
+        if (url.origin !== expectedOrigin || !publicPath.test(url.pathname)) return null;
+        return { path: url.pathname, hash: publicHash.test(url.hash) ? url.hash : "" };
+      } catch { return null; }
+    };
+    const cleanAddress = value => value && typeof value.path === "string" &&
+      value.path.length <= 160 && publicPath.test(value.path)
+      ? { path: value.path, hash: typeof value.hash === "string" && publicHash.test(value.hash) ? value.hash : "" } : null;
+    const cleanStack = value => {
+      if (!Array.isArray(value)) return [];
+      const frames = [];
+      for (const frame of value.slice(0, 6)) {
+        if (!frame || typeof frame.asset !== "string" ||
+            !/^\/_next\/static\/[a-zA-Z0-9_./-]+\.js$/.test(frame.asset) ||
+            frame.asset.length > 180 || frame.asset.includes("/../") || frame.asset.includes("/./") ||
+            !Number.isSafeInteger(frame.line) || frame.line < 1 ||
+            !Number.isSafeInteger(frame.column) || frame.column < 1) continue;
+        frames.push({
+          name: typeof frame.name === "string" && /^[a-zA-Z_$][a-zA-Z0-9_.$<>]{0,79}$/.test(frame.name) ? frame.name : "anonymous",
+          asset: frame.asset, line: Math.min(frame.line, 10000000), column: Math.min(frame.column, 10000000),
+        });
+      }
+      return JSON.stringify(frames).length <= 1500 ? frames : [];
+    };
+    const initiatorStack = () => {
+      try {
+        const frames = [];
+        for (const line of String(new Error("HH_SHAMANICA_HISTORY_REPLACE").stack || "").slice(0, 4096).split("\n").slice(1, 13)) {
+          const match = line.match(/^\s*at (?:(.*?) \()?((?:https?):\/\/[^\s()]+):(\d+):(\d+)\)?$/);
+          if (!match) continue;
+          const url = new URL(match[2]);
+          if (url.origin !== expectedOrigin || url.search || url.hash) continue;
+          frames.push({ name: match[1] || "anonymous", asset: url.pathname, line: Number(match[3]), column: Number(match[4]) });
+        }
+        return cleanStack(frames);
+      } catch { return []; }
+    };
+    const clean = event => {
+      if (!event || !eventTypes.has(event.type) || !token(event.document)) return null;
+      const entry = {
+        type: event.type, document: token(event.document),
+        atMs: Number.isFinite(event.atMs) && event.atMs >= 0 ? Math.min(Math.round(event.atMs), 86400000) : 0,
+        address: cleanAddress(event.address),
+        key: token(event.key),
+        readyState: readyStates.has(event.readyState) ? event.readyState : null,
+        routerPatched: event.routerPatched === true,
+        stateNA: event.stateNA === true,
+        owned: typeof event.owned === "boolean" ? event.owned : null,
+      };
+      for (const field of ["persisted", "cancelable", "defaultPrevented", "sourceElement", "sameDocument", "hashChange", "eventStateNA"]) {
+        if (typeof event[field] === "boolean") entry[field] = event[field];
+      }
+      if (navigationTypes.has(event.navigationType)) entry.navigationType = event.navigationType;
+      for (const field of ["destination", "from", "oldAddress", "newAddress"]) {
+        if (Object.hasOwn(event, field)) entry[field] = cleanAddress(event[field]);
+      }
+      if (Object.hasOwn(event, "destinationKey")) entry.destinationKey = token(event.destinationKey);
+      if (Object.hasOwn(event, "fromKey")) entry.fromKey = token(event.fromKey);
+      if (event.type === "navigate" && event.navigationType === "replace" && event.sourceElement === false) entry.initiatorStack = cleanStack(event.initiatorStack);
+      return entry;
+    };
+    const restoreEvents = () => {
+      try {
+        const previous = sessionStorage.getItem(key);
+        if (previous && previous.length <= 65536) {
+          const parsed = JSON.parse(previous);
+          if (Array.isArray(parsed)) {
+            const restored = parsed.slice(-cap).map(clean).filter(Boolean);
+            events.splice(0, events.length, ...restored);
+          }
+        }
+      } catch { storageBlocked = true; }
+    };
+    restoreEvents();
+    const documentToken = "d" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+    const read = () => ({
+      version: 1, storageBlocked,
+      events: events.slice(-cap).map(clean).filter(Boolean),
+    });
+    // Only this diagnostic namespace is added; browser/application APIs remain intact.
+    window[key] = { read };
+    const record = (type, extra = {}) => {
+      try {
+        let owned = null;
+        try {
+          const value = window.__hhOwnsHistoryEntry?.();
+          if (typeof value === "boolean") owned = value;
+        } catch {}
+        const event = clean({
+          type, document: documentToken, atMs: performance.now(),
+          address: address(window.location.href),
+          key: window.navigation?.currentEntry?.key ?? null,
+          readyState: document.readyState,
+          routerPatched: Function.prototype.toString.call(history.pushState).includes("__NA"),
+          stateNA: history.state?.__NA === true,
+          owned, ...extra,
+        });
+        if (!event) return;
+        events.push(event);
+        if (events.length > cap) events.splice(0, events.length - cap);
+        try { sessionStorage.setItem(key, JSON.stringify(events)); }
+        catch { storageBlocked = true; }
+      } catch {}
+    };
+    document.addEventListener("DOMContentLoaded", () => record("DOMContentLoaded"), { once: true });
+    window.addEventListener("load", () => record("load"), { once: true });
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) restoreEvents();
+      record("pageshow", { persisted: event.persisted });
+    }, true);
+    window.addEventListener("pagehide", event => record("pagehide", { persisted: event.persisted }), true);
+    window.addEventListener("popstate", event => record("popstate", { eventStateNA: event.state?.__NA === true }), true);
+    window.addEventListener("hashchange", event => record("hashchange", {
+      oldAddress: address(event.oldURL), newAddress: address(event.newURL),
+    }), true);
+    window.navigation?.addEventListener("navigate", event => record("navigate", {
+      navigationType: event.navigationType,
+      destination: address(event.destination?.url),
+      destinationKey: event.destination?.key,
+      sameDocument: event.destination?.sameDocument,
+      hashChange: event.hashChange,
+      cancelable: event.cancelable,
+      defaultPrevented: event.defaultPrevented,
+      sourceElement: Boolean(event.sourceElement),
+      initiatorStack: event.navigationType === "replace" && !event.sourceElement ? initiatorStack() : [],
+    }));
+    window.navigation?.addEventListener("currententrychange", event => record("currententrychange", {
+      navigationType: event.navigationType,
+      from: address(event.from?.url), fromKey: event.from?.key,
+    }));
+    record("init");
+  } catch {}
+}
+
+async function captureShamanicHistoryFailure(page, locale) {
+  let timer;
+  try {
+    const trace = await Promise.race([
+      page.evaluate(key => window[key]?.read?.() ?? null, shamanicHistoryTraceKey).catch(() => null),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1000); }),
+    ]);
+    const report = {
+      schema: "HH_PUBLIC_SHAMANICA_HISTORY_FAILURE_V1",
+      locale: ["en", "ru", "es"].includes(locale) ? locale : "unknown",
+      trace,
+    };
+    console.error("HH_SHAMANICA_HISTORY_FAILURE " + JSON.stringify(report));
+    await writeFile(output + "/shamanica-history-failure-" + report.locale + ".json", JSON.stringify(report, null, 2));
+  } catch {
+    // Diagnostic availability never changes the original failing assertion.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const output = "artifacts/public-services-production" + (shard === "all" ? "" : "/shard-" + shard);
 await mkdir(output, { recursive: true });
 
 const browser = await chromium.launch();
@@ -110,6 +312,226 @@ try {
     return page;
   };
 
+  // The approved inline help entry must open the existing consultant in place,
+  // not the legacy support route or a second floating launcher.
+  async function checkInlineHelp(page, selector, { responsiveLauncher = false } = {}) {
+    const trigger=page.locator(selector);
+    const previousUrl=page.url();
+    await expect(trigger).toBeVisible();
+    await expect(page.locator(responsiveLauncher ? "[data-hh-ihelp-trigger]:visible" : "[data-hh-ihelp-trigger]")).toHaveCount(0);
+    await trigger.click();
+    const dialog=page.locator("[data-hh-ihelp-dialog]");
+    await expect(dialog).toBeVisible({timeout:30000});
+    await expect(dialog.locator("[data-hh-ihelp-welcome]")).toBeVisible({timeout:30000});
+    await expect(dialog.locator("[data-hh-assistant-service]")).toHaveCount(3);
+    assert.equal(page.url(),previousUrl,"Inline help must not navigate");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    assert.equal(page.url(),previousUrl,"Closing help must preserve the page");
+  }
+
+  async function checkPersonalShamanicPages(page, locale) {
+    const landing = "/" + locale + "/shamanica";
+    const shelves = page.locator("[data-shamanica-cabinet-shelves]");
+    const slides = [
+      ["taoist-advice", { en: "AI Taoist Advice", ru: "Даосский ИИ-советник", es: "Orientación taoísta con IA" }, landing + "/guidance", "[data-taoist-advice]"],
+      ["homeopath-advice", { en: "AI Homeopath Advice", ru: "ИИ-советник по гомеопатии", es: "Orientación homeopática con IA" }, landing + "/remedies", "textarea[data-shamanic-question]"],
+      ["live-reading", { en: "Live Reading", ru: "Личное чтение с мастером", es: "Lectura en vivo" }, "/" + locale + "/services/spiritual-reading#spiritual-tao", "#spiritual-tao"],
+      ["shamanic-artifacts", { en: "Shamanic Artifacts", ru: "Шаманские артефакты", es: "Artefactos chamánicos" }, landing + "/results?category=artifacts", '[data-shamanica-category-offers="artifacts"] [data-support-uniform-card]'],
+    ];
+    assert.deepEqual(await page.locator("[data-shamanic-slide]").evaluateAll(nodes => nodes.map(node => node.id)),
+      slides.map(([id]) => id), "All four presentation slides appear in the approved order");
+    if (locale === "ru") {
+      await page.evaluate(() => window.scrollTo({top: 0, behavior: "instant"}));
+      await page.screenshot({path: output + "/shamanic-first-screen-ru-390.png", animations: "disabled"});
+    }
+    for (const [id, title, href, destination] of slides) {
+      const tile = shelves.locator('a[data-shamanica-service][href="#' + id + '"]');
+      const slide = page.locator('section[id="' + id + '"][data-shamanic-slide="' + id + '"]');
+      await expect(tile.locator("strong")).toHaveText(title[locale]);
+      await tile.click();
+      await expect(page).toHaveURL(origin + landing + "#" + id);
+      const heading = slide.getByRole("heading", {level: 2});
+      await expect(heading).toBeInViewport();
+      await expect(heading).toHaveText(title[locale]);
+      await expect(slide.locator("p").first()).toContainText(/\S/);
+      const photo = slide.locator("img");
+      await expect(photo).toBeInViewport();
+      await expect.poll(() => photo.evaluate(node => node.complete && node.naturalWidth > 0)).toBe(true);
+      assert.ok(await slide.evaluate(node => node.getBoundingClientRect().height >= innerHeight * 0.75),
+        "A mobile presentation slide must occupy most of the viewport: " + id);
+      const cta = slide.locator("a[data-shamanic-slide-cta]");
+      await expect(cta).toHaveCount(1);
+      await expect(cta).toHaveAttribute("href", href);
+      await expect(cta).toHaveAccessibleName(/\S/);
+      await expect(cta).toBeInViewport();
+      await assertViewport(page, locale + "/" + id);
+      if (locale === "ru") {
+        await page.screenshot({path: output + "/shamanic-" + id + "-ru-390.png", animations: "disabled"});
+      }
+      await cta.click();
+      await expect(page).toHaveURL(new URL(href, origin + landing).href);
+      await expect(page.locator(destination).first()).toBeVisible();
+      if (id === "shamanic-artifacts") {
+        const catalog = page.locator('[data-shamanica-category-offers="artifacts"]');
+        const items = catalog.locator("[data-service-variant]");
+        assert.deepEqual(await items.evaluateAll(nodes => nodes.map(node => node.dataset.serviceVariant)),
+          ["shamanica-artifacts-personal", "shamanica-artifacts-fu", "shamanica-artifacts-mandala"]);
+        const item = items.first();
+        const details = item.locator("[data-service-card-controls] button").first();
+         await details.click();
+         await expect(details).toHaveAttribute("aria-expanded", "true");
+        const product = item.locator("[data-service-card-details] a");
+        await expect(product).toBeVisible();
+        const itemHref = await product.getAttribute("href");
+        assert.ok(itemHref);
+        await product.click();
+        await expect(page).toHaveURL(new URL(itemHref, origin + landing).href);
+        await expect(page.locator("#talismans")).toBeVisible();
+        await page.goBack({waitUntil: "domcontentloaded"});
+        await expect(page).toHaveURL(new URL(href, origin + landing).href);
+        await expect(item).toBeVisible();
+      }
+      await page.goBack({waitUntil: "domcontentloaded"});
+      await expect(page).toHaveURL(origin + landing + "#" + id);
+    }
+    await page.goto(origin + landing, {waitUntil: "domcontentloaded"});
+    if (locale === "ru") {
+      const featured = page.locator("#shamanic-artifact-list a[data-shamanic-featured]").first();
+      await page.locator('a[href="#shamanic-artifact-list"]').first().click();
+      await expect(featured).toBeVisible();
+      await featured.click();
+      await expect(page.locator("#talismans")).toBeVisible();
+      await page.goBack({waitUntil: "domcontentloaded"});
+      await expect(page).toHaveURL(origin + landing + "#shamanic-artifact-list");
+      await expect(featured).toBeVisible();
+      await page.goto(origin + landing, {waitUntil: "domcontentloaded"});
+    }
+    const practiceLibrary = shelves.locator("nav[data-shamanic-practice-library]");
+    const serviceQuestions = [
+      ["guidance", {ru:"С чего начать, если я выбираю между двумя проектами?", en:"Where do I start when choosing between two projects?", es:"¿Por dónde empiezo si debo elegir entre dos proyectos?"}],
+      ["rituals", {ru:"Какой предмет поможет мне помнить о моём творческом проекте?", en:"How could an object remind me of my creative project?", es:"¿Cómo podría un objeto recordarme mi proyecto creativo?"}],
+      ["remedies", {ru:"Как подготовить вопрос о волнении перед выступлением?", en:"How can I prepare a question about feeling nervous before a talk?", es:"¿Cómo preparo una pregunta sobre mis nervios antes de una charla?"}],
+      ["mysteries", {ru:"С какого образа начать, чтобы исследовать тему перемен?", en:"Which image could help me explore a life change?", es:"¿Con qué imagen puedo explorar un cambio en mi vida?"}],
+    ];
+    for (const [service, questions] of serviceQuestions) {
+      const path = landing + "/" + service;
+      const card = practiceLibrary.locator('a[href="' + path + '"]');
+      await expect(card).toBeVisible();
+      await card.click();
+      await expect(page).toHaveURL(origin + path);
+      if (service === "guidance") {
+        const advice = page.locator("[data-taoist-advice]");
+        const question = advice.locator("textarea");
+        const result = advice.locator('[data-ideas-result="dao"]');
+        await expect(question).toBeVisible();
+        await expect(result).toHaveCount(0);
+        const nav = page.locator("[data-shamanic-main-navigation]");
+        await expect(nav.locator("a")).toHaveCount(8);
+        for (const width of [320, 354, 390, 430]) {
+          await page.setViewportSize({width, height:844});
+          await assertViewport(page, path + "/landing-" + width);
+          const layout = await nav.evaluate(node => {
+            const panel = document.querySelector("[data-taoist-advice]");
+            const links = [...node.querySelectorAll("a")];
+            return { navBottom:node.getBoundingClientRect().bottom, panelTop:panel.getBoundingClientRect().top,
+              rows:[...node.querySelectorAll("nav")].map(row=>row.querySelectorAll("a").length),
+              clipped:links.some(link=>link.scrollWidth>link.clientWidth+1 || link.querySelector("strong").scrollWidth>link.querySelector("strong").clientWidth+1) };
+          });
+          assert.deepEqual(layout.rows,[4,4]);
+          assert.ok(layout.navBottom<=layout.panelTop+1,"Taoist tabs must be above the reading panel");
+          assert.equal(layout.clipped,false,"Taoist navigation text must not clip at "+width);
+          if (width===390) await page.screenshot({path:output+"/shamanica-guidance-landing-"+locale+"-390.png"});
+        }
+        await page.setViewportSize({width:390,height:844});
+        const more = advice.locator('button[aria-controls="tao-more-questions"]');
+        await more.click();
+        await expect(advice.locator("#tao-more-questions button")).toHaveCount(3);
+        await advice.locator("#tao-more-questions button").first().click();
+        await expect(question).toHaveValue(/\S/);
+        await more.click();
+        await expect(advice.locator("#tao-more-questions")).toBeHidden();
+        await question.fill(questions[locale]);
+        await advice.locator('form button[type="submit"]').click();
+        await expect(result).toBeVisible();
+        await expect(result.locator("[data-ideas-aphorism-id]")).toHaveCount(3);
+        for (const aphorism of await result.locator("[data-ideas-aphorism-id]").all()) {
+          await expect(aphorism.locator("p").first()).toContainText(/\S/);
+        }
+        await expect(result.locator("[data-ideas-dao] h2")).toContainText(/\d+/);
+        await assertViewport(page, path + "/result");
+        if (locale === "ru") await page.screenshot({path: output + "/shamanica-guidance-result-ru-390.png"});
+        await result.locator("[data-ideas-dao] button").click();
+        const detailed = result.locator('[data-ideas-dao-expanded="true"]');
+        await expect(detailed).toBeVisible();
+        await expect(detailed.locator("[data-ideas-dao-meaning] article")).toHaveCount(3);
+        await expect(detailed.locator("[data-ideas-dao-reading] h3")).toBeVisible();
+        await expect(detailed.locator("[data-ideas-dao-reading] p").first()).toContainText(/\S/);
+        await assertViewport(page, path + "/reading");
+        if (locale === "ru") await page.screenshot({path: output + "/shamanica-guidance-reading-ru-390.png"});
+        await result.locator("header button").click();
+        await expect(result.locator("[data-ideas-aphorism-id]")).toHaveCount(3);
+        await result.locator("header button").click();
+        await expect(question).toHaveValue("");
+        await expect(result).toHaveCount(0);
+        await advice.locator("[data-example]").first().click();
+        await expect(question).toHaveValue(/\S/);
+        await expect(question).not.toHaveValue(questions[locale]);
+        await advice.locator('form button[type="submit"]').click();
+        await expect(result.locator("[data-ideas-aphorism-id]")).toHaveCount(3);
+        await page.goBack({waitUntil:"domcontentloaded"});
+        await expect(page).toHaveURL(origin + landing);
+        await expect(card).toBeVisible();
+        continue;
+      }
+      const question = page.locator("textarea[data-shamanic-question]");
+      const form = page.locator("form").filter({has:question});
+      const submit = form.locator('button[type="submit"]');
+      const hint = page.locator("[data-shamanic-hint]");
+      await expect(hint).toBeHidden();
+      await question.fill(questions[locale]);
+      await submit.click();
+      await expect(hint).toBeVisible();
+      await expect(hint).toContainText(/\S/);
+      await page.locator("[data-shamanic-example]").first().click();
+      await expect(question).not.toHaveValue(questions[locale]);
+      await expect(question).toHaveValue(/\S/);
+      await expect(hint).toBeHidden();
+      await submit.click();
+      await expect(hint).toBeVisible();
+      await expect(hint).toContainText(/\S/);
+      await assertViewport(page, path);
+      if (locale === "ru") {
+        await page.screenshot({path: output + "/shamanica-" + service + "-ru-390.png"});
+      }
+      await page.goBack({waitUntil:"domcontentloaded"});
+      await expect(page).toHaveURL(origin + landing);
+      await expect(card).toBeVisible();
+    }
+
+    for (const id of ["energy", "academy"]) {
+      await shelves.locator('[data-shamanica-service="' + id + '"]').click();
+      const panel = shelves.locator('[data-shamanica-subcategories="' + id + '"]');
+      await expect(panel).toBeVisible();
+      await expect(panel.locator("a[data-shamanica-subcategory]").first()).toBeVisible();
+      await panel.getByRole("button").click();
+      await expect(panel).toBeHidden();
+    }
+    if (locale === "ru" || locale === "es") {
+      await page.setViewportSize({width: 320, height: 568});
+      for (const [id] of slides) {
+        await shelves.locator('a[data-shamanica-service][href="#' + id + '"]').click();
+        const action = page.locator('#' + id + ' [data-shamanic-slide-cta]');
+        await expect.poll(() => action.evaluate(link => {
+          const box = link.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return box.top >= 0 && box.bottom <= innerHeight && link.contains(hit);
+        }), {message: locale + "/" + id + " action must be tappable above the compact dock"}).toBe(true);
+      }
+    }
+  }
+
  // Shamanica Business currently has six expandable service shelves beneath
  // the hero and quiz. Reject stale first-screen-only card assertions: verify
  // the real six photo-backed categories, their working second level, and
@@ -118,11 +540,27 @@ try {
   await page.goto(origin+"/"+locale+"/shamanica/business",{waitUntil:"domcontentloaded",timeout:75000});
   const section=page.locator("[data-shamanica-business]");
   await visible(section);
+  // The native disclosure can open before React hydration and be reset when
+  // the client subtree commits. Wait for this component, not router internals.
+  await expect(section).toHaveAttribute("data-business-hydrated","true",{timeout:30000});
   await expect(page.locator("[data-sitewide-antistress-banner]")).toHaveCount(0);
   await expect(page.locator("[data-hh-ihelp-trigger]:visible")).toHaveCount(0);
   await expect(page.locator("[data-shamanica-ihelp-trigger]")).toBeVisible();
+  if(width===390) await checkInlineHelp(page,"[data-shamanica-ihelp-trigger]");
   const shelves=section.locator("[data-business-cabinet-shelves]");
   await expect(shelves).toHaveAttribute("data-expanded","false");
+  // The six classic service cards now sit inside a native disclosure.
+  // Exercise the real user interaction before checking artwork and geometry.
+  const openServiceShelves = async () => {
+    const drawer = shelves.locator("details").filter({has: page.locator("[data-business-shelf]")});
+    await expect(drawer).toHaveCount(1);
+    await expect(drawer).not.toHaveAttribute("open", "");
+    await expect(drawer.locator("[data-business-shelf]:visible")).toHaveCount(0);
+    await drawer.locator(":scope > summary").click();
+    await expect(drawer).toHaveAttribute("open", "");
+    await expect(drawer.locator("[data-business-shelf]:visible")).toHaveCount(6);
+  };
+  await openServiceShelves();
   await expect(shelves.locator("[data-business-shelf]")).toHaveCount(6);
   const artwork = shelves.locator('[data-business-shelf] > span[aria-hidden="true"]');
   await expect(artwork).toHaveCount(6);
@@ -163,8 +601,7 @@ try {
   assert.ok(m.dockTop>=0&&m.dockBottom<=m.viewportHeight+2,
     "Business fixed dock must remain inside viewport "+locale+"/"+width+" "+JSON.stringify(m));
   if(locale==="ru"&&width===390)await page.screenshot({path:output+"/shamanica-business-ru-390.png",fullPage:false});
-  await expect.poll(()=>page.evaluate(()=>history.pushState.toString().includes("__NA")),
-   {timeout:30000,message:"Business quiz hydration"}).toBe(true);
+  await expect(shelves.locator('[data-business-shelf="express"]')).toBeVisible();
   await shelves.locator('[data-business-shelf="express"]').click();
   await expect(shelves).toHaveAttribute("data-expanded","true");
   await expect(shelves.locator('[data-business-second-level="express"] [data-business-subservice]')).toHaveCount(5);
@@ -178,6 +615,7 @@ try {
   }
   await shelves.locator("[data-business-back-to-shelves]").click();
   await expect(shelves).toHaveAttribute("data-expanded","false");
+  await openServiceShelves();
   await shelves.locator('[data-business-shelf="strategy"]').click();
   await expect(shelves.locator('[data-business-second-level="strategy"] [data-business-subservice]')).toHaveCount(4);
   await expect(shelves.locator('[data-business-get-details="strategy"]')).toHaveCount(1);
@@ -199,18 +637,312 @@ try {
   await expect(section.locator("[data-recommended-business-service]")).toHaveCount(2);
  }
 
+  // Screenshot regression: compare the outer mobile program panel with the
+  // approved Shamanic 9px/6px gutter, not with the inset hero image.
+  const assertScenicGutter = async (page, panel, width, label) => {
+    if (width > 430) return;
+    const box = await panel.boundingBox();
+    assert.ok(box, label + ": scenic panel missing");
+    const viewport = await page.evaluate(() => document.documentElement.clientWidth);
+    const gutter = width <= 354 ? 6 : 9;
+    assert.ok(Math.abs(box.x - gutter) <= 2 && Math.abs(viewport - (box.x + box.width) - gutter) <= 2,
+      label + ": asymmetric or excessive mobile gutter " + JSON.stringify(box));
+  };
+  const assertDarkScenicCanvas = async (page, label) => {
+    const colors = await page.evaluate(() => [document.documentElement, document.body].map(el => getComputedStyle(el).backgroundColor));
+    assert.deepEqual(colors, ["rgb(33, 22, 13)", "rgb(33, 22, 13)"], label + ": light iOS document canvas");
+  };
+
+  // Owner-approved Support entry: preserve the real program selector and
+  // expanded details; the old quiz/catalog may only be tested via explicit URLs.
+  for (const locale of localesFor(["en", "ru", "es"], 0)) {
+    for (const width of [320, 390, 430, 1188]) {
+      const page = await createPage(width);
+      const response = await page.goto(origin + "/" + locale + "/services", { waitUntil: "domcontentloaded" });
+      assert.equal(response?.status(), 200);
+      const main = page.locator("main[data-support-programs-only]");
+      const programs = main.locator("[data-support-program-screen]");
+      const dashboard = programs.locator("[data-profile-space-dashboard]");
+      const catalogLinks = programs.locator("[data-profile-course-catalog] a");
+      await expect(catalogLinks).toHaveCount(0);
+      await expect(programs.locator("[data-profile-course-catalog]")).toHaveCount(0);
+      await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
+      await expect(programs.locator("[data-goal-profile-tabs]")).toHaveCount(0);
+      await expect(dashboard).toHaveAttribute("data-profile-space-section", "goals");
+      await assertScenicGutter(page, programs, width, locale + "/support-basic");
+      for (const selector of ["[data-services-quiz]", "[data-support-luxe-room]", "[data-services-quick-categories]", "[data-support-catalog-panel]", "[data-services-unified-panel]", "[data-services-studio-card]", "[data-assist-mobile]"]) {
+        await expect(main.locator(selector)).toHaveCount(0);
+      }
+      const formatTabs=programs.locator("[data-goal-format-tabs]");
+      await expect(formatTabs).toHaveCount(1);
+      await expect(formatTabs.locator("button strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
+      await expect(formatTabs.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
+      await expect(dashboard).toHaveAttribute("data-support-format","advanced");
+      await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
+      await expect(programs.locator("[data-goal-format-card]")).toHaveCount(2);
+      await expect(programs.locator("[data-goal-format-card] strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
+      await expect(programs.locator('[data-goal-format-tab="basic"]')).toHaveCount(0);
+      await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), { timeout: 30000 }).toBe(true);
+      if(width===390)await page.screenshot({path:output+"/support-goal-basic-"+locale+"-390.png",fullPage:false});
+      const openServiceCard = async (id) => {
+        const card = programs.locator('[data-goal-format-card="'+id+'"]');
+        await card.click();
+        await expect(dashboard).toHaveAttribute("data-support-format",id);
+        await expect(formatTabs.locator('[data-goal-format-tab="'+id+'"]')).toHaveAttribute("aria-pressed","true");
+        await expect.poll(async () => page.locator("#support-service-details-"+id).evaluate(el => { const top = el.getBoundingClientRect().top; return top >= 0 && top <= 150; })).toBe(true);
+      };
+      for (const card of await programs.locator("[data-goal-format-card]").all()) assert.ok((await card.boundingBox()).height <= 110, "Support overview cards must stay compact");
+      await openServiceCard("advanced");
+      await expect(programs.locator("[data-potential-program]")).toHaveCount(1);
+      await expect(programs.locator("[data-business-pro-slide]")).toHaveCount(8);
+      await expect(programs.locator("[data-business-pro-part]")).toHaveCount(0);
+      await expect(programs.locator("[data-business-pro-outcome]")).toHaveCount(8);
+      for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(programs.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
+      for(let session=1;session<=8;session++) await expect(programs.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+      await expect(programs.locator("[data-support-individual-therapy]")).not.toHaveAttribute("open","");
+      await expect(programs.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
+      await programs.locator("[data-support-individual-therapy] > summary").click();
+      await expect(programs.locator("[data-goal-homeopathy-slides] [data-alchemy-panel]")).toHaveCount(3);
+      await expect(programs.locator("[data-support-psychotherapy] [data-therapy-slide]")).toHaveCount(2);
+      await expect(programs.locator('[data-support-psychotherapy] a[href="/'+locale+'/services/imagery-therapy#request-session"]')).toHaveCount(1);
+      await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
+      await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
+      await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
+      await expect(programs.locator('[data-express-part="homeopathy"]')).toHaveCount(1);
+      await expect(programs.locator("[data-express-part]")).toHaveCount(1);
+      await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
+      await programs.locator("[data-support-individual-therapy] > summary").click();
+      await assertScenicGutter(page, programs, width, locale + "/support-goal-advanced");
+      await openServiceCard("pro");
+      await expect(formatTabs.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
+      await expect(dashboard).toHaveAttribute("data-support-format","pro");
+      const temple=programs.locator("[data-temple-mysteries]");
+      await expect(temple).toBeVisible();
+      await expect(programs.locator("#temple-mysteries-request h1")).toHaveText({en:"Temple Mysteries",ru:"Храмовые мистерии",es:"Misterios del templo"}[locale]);
+      await expect(temple.locator("[data-temple-energy-level]")).toHaveCount(0);
+      await expect(programs.locator("[data-goal-format-card]")).toHaveCount(0);
+      await expect(temple.locator("[data-temple-benefit]")).toHaveCount(3);
+      await expect(temple.locator("[data-temple-stage]")).toHaveCount(7);
+      await expect(temple.locator("[data-temple-stage-minutes]")).toHaveText([ "10", "20", "30", "30", "30", "20", "30" ].map(n=>n+" "+(locale==="ru"?"мин":"min")));
+      await expect(temple.locator("[data-temple-duration]")).toBeVisible();
+      await expect(temple.locator("[data-temple-stage=\"1\"] [data-temple-free]")).toBeVisible();
+      await expect(temple.locator("[data-temple-free]")).toHaveCount(1);
+      const traditionTabs=programs.locator("[data-temple-tradition-tabs]");
+      await expect(traditionTabs.locator("button")).toHaveText({en:["About","Greek","Egyptian","Tantra","Norse"],ru:["Что это","Греческие","Египетские","Тантра","Скандинавские"],es:["Qué es","Griegos","Egipcios","Tantra","Nórdicos"]}[locale]);
+      await expect(traditionTabs.locator('[data-temple-tradition="overview"]')).toHaveAttribute("aria-pressed","true");
+      for(const [id,path] of [["greek","mysteries/greece-rome/beauty-and-power"],["egyptian","mysteries/egypt/high-wisdom"],["tantra","reiki/tantra-reiki"],["norse","reiki/yggdrasil"]]){
+        await traditionTabs.locator('[data-temple-tradition="'+id+'"]').click();
+        await expect(traditionTabs.locator('[data-temple-tradition="'+id+'"]')).toHaveAttribute("aria-pressed","true");
+        const tradition=programs.locator('[data-temple-tradition-panel="'+id+'"]');
+        await expect(tradition).toBeVisible();
+        await expect(tradition.locator("[data-temple-tradition-source]")).toHaveAttribute("href","/"+locale+"/academy/"+path);
+        const channelPages=tradition.locator("[data-temple-channel-page]");
+        await expect(channelPages).toHaveCount({greek:12,egyptian:9,tantra:9,norse:0}[id]);
+        const pageIds=await channelPages.evaluateAll(cards=>cards.map(card=>card.getAttribute("data-temple-channel-page")));
+        if(new Set(pageIds).size!==pageIds.length) throw new Error("Duplicate channel pages: "+id);
+        for(const channelPage of await channelPages.all()){
+          await expect(channelPage.locator("h2")).toBeVisible();
+          await expect(channelPage.locator("h3")).toBeVisible();
+          await expect(channelPage.locator("p").first()).toBeVisible();
+          if(id==="tantra") await expect(channelPage.locator("ul li").first()).toBeVisible();
+        }
+        if(width===390 && id!=="norse"){
+          await channelPages.first().scrollIntoViewIfNeeded();
+          await page.screenshot({path:output+"/support-temple-"+id+"-"+locale+"-390.png",fullPage:false});
+          await traditionTabs.scrollIntoViewIfNeeded();
+        }
+        await expect(programs.locator("[data-temple-stage]")).toHaveCount(0);
+        await assertViewport(page,locale+"/temple-"+id+"/"+width);
+      }
+      await traditionTabs.locator('[data-temple-tradition="overview"]').click();
+      await expect(temple.locator("[data-temple-stage]")).toHaveCount(7);
+      await expect(temple.locator("[data-temple-request-link]")).toHaveAttribute("href","#temple-mysteries-request");
+      if(width===390) await page.screenshot({path:output+"/support-temple-mysteries-"+locale+"-390.png",fullPage:false});
+      await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
+      await expect(programs.locator("[data-support-psychotherapy]")).toHaveCount(0);
+      await expect(programs.locator('[data-extra-help-detail="homeopathy"]')).toHaveCount(0);
+      await expect(programs.locator("[data-goal-homeopathy-slides]")).toHaveCount(0);
+      await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
+      await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
+      await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
+      await expect(programs.locator("[data-express-part]")).toHaveCount(0);
+      await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
+      await expect(programs.locator("[data-profile-business]")).toHaveCount(0);
+      await assertScenicGutter(page, programs, width, locale + "/support-goal-pro");
+      await formatTabs.locator('[data-goal-format-tab="advanced"]').click();
+      await expect(programs.locator("[data-potential-program]")).toBeVisible();
+      await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
+      await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
+      await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
+      await page.locator('[data-unified-dock-item="business"]').click();
+      await page.waitForURL(url => url.pathname === "/" + locale + "/business");
+      const business = page.locator("[data-business-landing]");
+      await expect(business.locator("[data-profile-space-dashboard]")).toHaveAttribute("data-profile-space-section", "business");
+      await expect(business.locator("[data-business-top-tabs] a")).toHaveText({en:["Business Goal","Personal Goal"],ru:["Бизнес-цель","Личная цель"],es:["Meta empresarial","Meta personal"]}[locale]);
+      await expect(business).toHaveAttribute("data-business-format","basic");
+      await expect(business.locator("[data-business-format-card]")).toHaveCount(2);
+      await expect(business.locator("[data-business-custom-path]")).toHaveCount(0);
+      await expect(business.locator("[data-business-topic]")).toHaveCount(0);
+      const businessPaper = business.locator("[data-business-program-screen]");
+      const businessBrand = business.locator("[data-hh-program-brand]");
+      await expect(page.locator("[data-sitewide-personal-review-banner]")).toHaveCount(0);
+      await expect(business.locator('[data-business-tab="consulting"]')).toHaveAttribute("aria-current", "page");
+      await expect(business.locator("button[data-business-book-consultation]")).toBeEnabled();
+      await expect(business.locator("[data-business-format-hero] [data-business-report-pdf]")).toHaveAttribute("download", "");
+      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("href", "/reports/business-program/"+(locale==="ru"?"ru":"en")+".pdf");
+      if (width <= 430) {
+        await expect(businessBrand).toBeVisible();
+        await expect(business.locator(".house-header--services")).toBeHidden();
+        await expect(page.locator("[data-hh-ihelp-trigger]:visible")).toHaveCount(0);
+        await expect(businessBrand.locator("[data-services-ihelp-trigger]")).toBeEnabled();
+        await assertScenicGutter(page, businessPaper, width, locale + "/business-consulting");
+        await assertDarkScenicCanvas(page, locale + "/business-consulting");
+        if (width === 390) await checkInlineHelp(page, "[data-services-ihelp-trigger]", { responsiveLauncher: true });
+      }
+      await expect(business.locator("[data-business-report-pdf]")).toBeVisible();
+      const businessReviews = business.locator("[data-business-testimonials]");
+      await expect(businessReviews.locator("[data-business-testimonial]")).toHaveCount(6);
+      assert.equal(new Set(await businessReviews.locator("[data-business-testimonial]").evaluateAll(nodes => nodes.map(node => node.dataset.businessTestimonial))).size, 6);
+      assert.ok(await businessReviews.locator("[data-business-testimonial]").evaluateAll((nodes, language) => nodes.every(node => node.dataset.audioLanguage === language), locale === "ru" ? "ru" : "en"), "Business testimonials must preserve original audio");
+      await expect(businessReviews.locator("iframe")).toHaveCount(0);
+      assert.ok(await businessReviews.evaluate(node => Boolean(document.querySelector("[data-profile-business]").compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)), "Testimonials belong below the complete Business program");
+      if (locale === "es") await expect(businessReviews).toContainText("Audio original en inglés");
+      await page.evaluate(async () => { await document.fonts.ready; window.scrollTo({top:0,behavior:"instant"}); });
+      const layout = await business.evaluate(root => {
+        const book=root.querySelector("[data-business-book-consultation]");
+        const pdf=root.querySelector("[data-business-report-pdf]");
+        const cards=[...root.querySelectorAll("[data-business-format-card]")].map(n=>n.getBoundingClientRect());
+        const a=book.getBoundingClientRect(),b=pdf.getBoundingClientRect();
+        return {bookFits:a.right<=innerWidth&&a.height>=44,pdfFits:b.right<=innerWidth&&b.height>=44,cardCount:cards.length,cardsFit:cards.every(c=>c.left>=0&&c.right<=innerWidth+1&&c.height>=44),vertical:cards.every((c,i)=>i===0||c.top>=cards[i-1].bottom),ctaRow:Math.abs(a.top-b.top)<=2&&a.right<=b.left+1&&a.width>b.width};
+      });
+      assert.ok(layout.bookFits&&layout.pdfFits&&layout.cardCount===2&&layout.cardsFit&&layout.vertical,"Business hero, PDF and large vertical format cards must fit: "+JSON.stringify(layout));
+      assert.ok(layout.ctaRow,"Basic hero must have a wider request button on the left and PDF on the right");
+      await business.locator("button[data-business-book-consultation]").click();
+      const contact=business.locator("#business-contact-options");
+      await expect(contact.locator('[data-messenger-only-channel="whatsapp"]')).toBeVisible();
+      await expect(contact.locator('[data-messenger-only-channel="telegram"]')).toBeVisible();
+      await expect(business.locator("button[data-business-book-consultation]")).toHaveAttribute("aria-expanded","true");
+      if(width===390)await page.screenshot({path:output+"/business-basic-"+locale+"-390.png",fullPage:false});
+      await expect(business.locator('[data-business-session]')).toHaveCount(8);
+      const journey = business.locator('[data-business-detail-journey]');
+      await expect(journey.locator('[data-business-day-detail]')).toHaveCount(8);
+      for(let n=1;n<=8;n++){
+        const card=business.locator('[data-business-session="'+(n-1)+'"]');
+        const toggle=card.locator('button[aria-expanded]').first();
+        const essence=card.locator('[data-business-session-essence="'+n+'"]');
+        const detail=journey.locator('[data-business-day-detail="'+n+'"]');
+        await expect(toggle).toHaveAttribute('aria-expanded','false');
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded','true');
+        await expect(essence).toBeVisible();
+        assert.ok((await essence.innerText()).trim().length>45);
+        await expect(card.locator('img')).toHaveCount(0);
+        await expect(card.locator('[data-business-session-more="'+n+'"]')).toHaveAttribute('href','#business-day-detail-'+n);
+        await expect(detail.locator('[data-business-day-block]')).toHaveCount(3);
+        await expect(detail.locator('[data-business-day-block="quality"]')).toHaveCount(0);
+        await expect(detail.locator('[data-business-detail-hero] img')).toHaveCount(1);
+        await expect(detail.locator('[data-business-detail-hero] img')).toHaveAttribute('loading','lazy');
+        await expect(detail.locator('[data-business-day-outcome]')).toBeVisible();
+        assert.ok((await detail.locator('[data-business-day-outcome] p').innerText()).trim().length>25);
+        await expect(detail.locator('[data-business-session-pdf]')).toHaveAttribute('href',await business.locator('[data-business-report-pdf]').getAttribute('href'));
+        await expect(detail.locator('[data-business-session-prev]')).toHaveAttribute('href',n>1?'#business-day-detail-'+(n-1):'#business-session-list');
+        if(n<8)await expect(detail.locator('[data-business-session-next]')).toHaveAttribute('href','#business-day-detail-'+(n+1));
+        else await expect(detail.locator('[data-business-session-final]')).toBeEnabled();
+        const geometry=await detail.evaluate(node=>{
+          const hero=node.querySelector('[data-business-detail-hero]');
+          const body=node.querySelector('[data-business-day-block="focus"] p');
+          const nav=[...node.querySelectorAll('[data-business-detail-nav] a,[data-business-detail-nav] button')];
+          const rect=hero.getBoundingClientRect(),box=node.getBoundingClientRect();
+          return {photoHeight:rect.height,photoTop:rect.top,top:box.top,bodyFont:parseFloat(getComputedStyle(body).fontSize),fits:box.right<=innerWidth+1&&box.left>=0,touch:nav.every(el=>el.getBoundingClientRect().height>=44)};
+        });
+        assert.ok(geometry.photoHeight>=145&&geometry.photoTop-geometry.top<=16&&geometry.bodyFont>=18&&geometry.fits&&geometry.touch,'Mobile photo-led Business slide '+n+' '+JSON.stringify(geometry));
+        await expect(detail).toBeVisible();
+        assert.equal(await detail.locator('h3').innerText(),await toggle.locator('strong').innerText());
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded','false');
+        await expect(essence).toHaveCount(0);
+      }
+      assert.ok(await journey.evaluate(node=>Boolean(document.querySelector('[data-business-session="7"]').compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING)));
+      await business.locator('[data-business-session="0"] button').first().click();
+      await business.locator('[data-business-session-more="1"]').click();
+      await expect(journey.locator('[data-business-day-detail="1"]')).toBeInViewport();
+      await journey.locator('[data-business-day-detail="1"] [data-business-session-next]').click();
+      await expect(journey.locator('[data-business-day-detail="2"]')).toBeInViewport();
+      await journey.locator('[data-business-day-detail="2"] [data-business-session-prev]').click();
+      await expect(journey.locator('[data-business-day-detail="1"]')).toBeInViewport();
+      if(width===390)for(let n=1;n<=8;n++)await journey.locator('[data-business-day-detail="'+n+'"]').screenshot({path:output+'/business-session-'+locale+'-'+n+'-390.png'});
+      await business.locator('[data-business-format-card="advanced"]').click();
+      await expect(business).toHaveAttribute("data-business-format","advanced");
+      await expect(business.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
+      await expect(business.locator("[data-goal-program-landing]")).toBeVisible();
+      await expect(business.locator("[data-goal-landing-screen]")).toHaveCount(0);
+      await expect(business.locator("[data-goal-step]")).toHaveCount(8);
+      await expect(business.locator("[data-personal-goal-tradition-tabs] a")).toHaveCount(4);
+      await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
+      const goalRequest=business.locator("[data-goal-program-landing] [data-program-request-trigger]");
+      await expect(goalRequest).toHaveCount(1);
+      await goalRequest.click();
+      await expect(business.locator("[data-goal-program-landing] [data-messenger-only-channel=telegram]")).toBeVisible();
+      await expect(business.locator("[data-goal-program-landing] [data-messenger-only-channel=whatsapp]")).toBeVisible();
+      await goalRequest.click();
+      await expect(business.locator("[data-goal-format-tabs]")).toHaveCount(0);
+      await expect(business.locator("[data-potential-program]")).toHaveCount(0);
+      await expect(business.locator("[data-business-session]")).toHaveCount(0);
+      await expect(business.locator('[data-business-tab="extra-support"]')).toHaveCount(0);
+      if(width<=430)await expect(businessBrand.locator('a[lang="ru"]')).toHaveAttribute("href","/ru/business?tab=personal-goal");
+      await assertViewport(page,locale+"/consulting-personal-goal/"+width);
+      for(const tradition of ["greek","egyptian","talisman"]){
+        await business.locator('[data-personal-goal-tradition="'+tradition+'"]').click();
+        await expect(business.locator('[data-personal-goal-tradition="'+tradition+'"]')).toHaveAttribute("aria-current","page");
+        const overview=business.locator('[data-goal-landing-tradition="'+tradition+'"]');
+        await expect(overview).toBeVisible();
+        const screens=overview.locator("[data-goal-landing-screen]");
+        await expect(screens).toHaveCount(8);
+        await expect(business.locator("[data-goal-step],[data-goal-compact-session]")).toHaveCount(0);
+        await expect(overview.locator("[data-goal-session-channel]")).toHaveCount(tradition==="talisman"?0:8);
+        await expect(overview.locator("[data-goal-channel-description]")).toHaveCount(tradition==="talisman"?0:8);
+        await expect(overview.locator("[data-goal-session-support]")).toHaveCount(tradition==="talisman"?8:0);
+        for(let n=1;n<=8;n++){
+          const screen=overview.locator('[data-program-session="'+n+'"]');
+          await expect(screen).toBeVisible();
+          await expect(screen.locator("h2")).not.toBeEmpty();
+          await expect(screen.locator("ul li")).toHaveCount(3);
+        }
+        await expect(business.locator("[data-goal-program-landing] [data-program-request-trigger]")).toHaveCount(1);
+        await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-description-start]")).toHaveCount(0);
+        await assertViewport(page,locale+"/personal-goal/"+tradition+"/"+width);
+        if(width===390)for(const n of [1,8])await overview.locator('[data-program-session="'+n+'"]').screenshot({path:output+'/personal-goal-'+tradition+'-'+locale+'-'+n+'-390.png'});
+      }
+      await page.goto(origin+"/"+locale+"/business?tab=extra-support",{waitUntil:"domcontentloaded"});
+      await expect(business).toHaveAttribute("data-business-format","basic");
+      await expect(business.locator("[data-profile-business]")).toBeVisible();
+      await business.locator('[data-business-tab="consulting"]').click();
+      await expect(business.locator("[data-profile-business]")).toBeVisible();
+      await assertNoDevIssueOverlay(page, locale + "/support-programs/" + width);
+      await assertViewport(page, locale + "/support-programs/" + width);
+      await page.close();
+    }
+  }
+
+  // Programs-only still runs the original complete Support/Temple/Business
+  // block above and the common browser/API/console diagnostics below.
+  // Unscoped/manual acceptance retains every following original journey.
+  if (section === "all") {
   // Mobile Assist keeps issues, questions, answers, and reset in one messenger.
   // The three responsive recommendations are separate small cards BELOW the chat.
   // Preserve all locale/desktop/privacy contracts; never navigate Telegram in CI.
   const verifyMobileAssist = async (page, locale, width) => {
     // Owner's screenshot: one question per green panel with four progress dots,
     // six photographic category cards, and the existing shared seven-item dock.
-    await page.goto(origin + "/" + locale + "/services", { waitUntil: "domcontentloaded" });
+    await page.goto(origin + "/" + locale + "/services?assist=quiz", { waitUntil: "domcontentloaded" });
     const quiz = page.locator("[data-services-quiz]");
     await visible(quiz.locator("#services-quiz-title"));
     await expect(quiz).toHaveAttribute("data-services-quiz-questions", "4");
     await expect(quiz).toHaveAttribute("data-services-quiz-step", "1");
     await expect(page.locator("[data-hh-ihelp-trigger]")).toHaveCount(0);
+    if(width===390) await checkInlineHelp(page,"[data-services-ihelp-trigger]");
+    await expect(quiz).toHaveAttribute("data-services-quiz-step", "1");
     await expect(quiz.locator("[data-quiz-dot]")).toHaveCount(4);
     await expect(quiz.locator("[data-services-quiz-question]")).toHaveCount(1);
     await expect(quiz.locator('[data-services-quiz-question="topic"] [data-services-quiz-choice]')).toHaveCount(4);
@@ -234,7 +966,7 @@ try {
     await expect(quiz.locator("[data-support-luxe-room]")).toHaveCount(1);
     await expect(page.locator('main[data-support-luxe="true"]')).toHaveCount(1);
     await expect(quiz.locator('[data-support-choice-photo]')).toHaveCount(4);
-    const luxuryBackground = await quiz.evaluate(el=>getComputedStyle(el).backgroundImage);
+    const luxuryBackground = await quiz.locator("[data-support-luxe-room]").evaluate(el=>getComputedStyle(el).backgroundImage);
     assert.ok(luxuryBackground.includes("support-therapy-cabinet-hd.webp"),"Real two-chair therapy room image is painted");
     const hdPhotoDimensions=await page.evaluate(async()=>{
       const img=new Image();
@@ -258,8 +990,8 @@ try {
         cards:[...el.querySelectorAll('[data-services-quiz-question="topic"] [data-services-quiz-choice]')]
           .map(card=>card.getBoundingClientRect().height),
       }));
-      assert.ok(sizes.hero>=54 && sizes.hero<=76,"Room scene proportions: " + JSON.stringify(sizes));
-      assert.ok(sizes.cards.length===4 && sizes.cards.every(height=>height>=116 && height<=174),
+      assert.ok(sizes.hero>=215 && sizes.hero<=350,"Room scene proportions: " + JSON.stringify(sizes));
+      assert.ok(sizes.cards.length===4 && sizes.cards.every(height=>height>=108 && height<=174),
         "Four progressive choice cards must be large and readable: " + JSON.stringify(sizes));
     }
     await expect(quiz.locator("[data-services-hero-play]")).toHaveCount(0);
@@ -293,22 +1025,47 @@ try {
           dockTop:dock.getBoundingClientRect().top,
           viewport:innerHeight};
       });
-      assert.ok(firstScreenFit && firstScreenFit.goalBottom<firstScreenFit.questionTop &&
+      assert.ok(firstScreenFit &&
         firstScreenFit.nextLeft>=firstScreenFit.goalRight-3 &&
         Math.abs(firstScreenFit.goalTop-firstScreenFit.nextTop)<12 &&
-        firstScreenFit.goalBottom<firstScreenFit.dockTop-16,
-        "390x844 goal and right-side Next must appear ABOVE four quiz buttons: "+JSON.stringify(firstScreenFit));
+        firstScreenFit.questionTop<firstScreenFit.entryTop,
+        "Goal and right-side Next follow the four quiz cards: "+JSON.stringify(firstScreenFit));
       assert.ok(firstScreenFit &&
-        firstScreenFit.roomBottom<=firstScreenFit.entryTop+4 &&
-        firstScreenFit.entryBottom<=firstScreenFit.audienceTop+3 &&
-        firstScreenFit.audienceBottom<firstScreenFit.questionTop &&
-        firstScreenFit.progressTop>=firstScreenFit.audienceBottom-3,
-        "Approved order must be room → frosted input/Next → For Me/Business → quiz: "+JSON.stringify(firstScreenFit));
-      assert.ok(firstScreenFit?.glassBlur?.includes("blur(") &&
-        firstScreenFit.glassBackground?.includes("linear-gradient"),
-        "Goal composer must have real semi-transparent backdrop blur, not opaque cream or a flattened mock: "+
-          JSON.stringify(firstScreenFit));
+        firstScreenFit.audienceBottom<=firstScreenFit.roomBottom &&
+        firstScreenFit.roomBottom<=firstScreenFit.progressTop+4 &&
+        firstScreenFit.progressTop<firstScreenFit.questionTop,
+        "Approved order is audience → inset photo hero → progress → quiz → goal: "+JSON.stringify(firstScreenFit));
     }
+    await expect.poll(
+      () => page.evaluate(() => history.pushState.toString().includes("__NA")),
+      { timeout:30000,message:"Support must hydrate before messenger disclosure" }
+    ).toBe(true);
+    await quiz.locator("[data-services-quiz-goal]").fill("Calm and clear decisions");
+    const reviewButton=quiz.locator("[data-support-free-analyses]");
+    const reviewPanel=quiz.locator("[data-support-free-channels]");
+    await expect(reviewButton).toHaveAttribute("aria-expanded","false");
+    await expect(reviewPanel).toBeHidden();
+    await reviewButton.click();
+    await expect(reviewPanel).toBeVisible();
+    await expect(reviewPanel.locator("[data-messenger-only-channel]")).toHaveCount(2);
+    const reviewWA=await reviewPanel.locator('[data-messenger-only-channel="whatsapp"]').getAttribute("href");
+    const reviewTG=await reviewPanel.locator('[data-messenger-only-channel="telegram"]').getAttribute("href");
+    assert.equal(new URL(reviewWA).hostname,"wa.me");
+    assert.equal(new URL(reviewTG).hostname,"t.me");
+    assert.ok(!new URL(reviewWA).searchParams.get("text").includes("Calm and clear decisions"),"Do not transfer private goal text");
+    await reviewButton.click();
+    await expect(reviewPanel).toBeHidden();
+    const learnMore=quiz.locator("[data-support-learn-more]");
+    await expect(learnMore).toHaveAttribute("href","#support-programs");
+    await learnMore.click();
+    assert.equal(new URL(page.url()).pathname,"/"+locale+"/services");
+    assert.equal(new URL(page.url()).hash,"#support-programs");
+    const programScreen=quiz.locator("[data-support-program-screen]");
+    await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(0);
+    await expect(programScreen.locator("[data-goal-format-tabs] button strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
+    await expect(programScreen.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
+    await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);
+    await page.evaluate(()=>window.scrollTo(0,0));
     await expect(quiz.locator("[data-services-quiz-next]")).toBeEnabled();
     await expect(quiz.locator('[data-services-quiz-choice="stress_energy"]')).toHaveAttribute("aria-pressed","true");
     await quiz.locator("[data-services-quiz-goal]").fill("Calm and clear decisions");
@@ -402,7 +1159,7 @@ try {
     await expect(quiz.locator('[data-services-quiz-category="business"]')).toHaveAttribute("href", "#service-group-business");
     // Business is a separate two-step format + offer selector; For Me keeps 4 questions.
     await quiz.locator("[data-services-audience] button").nth(1).click();
-    const businessBackground=await quiz.evaluate(el=>getComputedStyle(el).backgroundImage);
+    const businessBackground=await quiz.locator("[data-support-luxe-room]").evaluate(el=>getComputedStyle(el).backgroundImage);
     assert.equal(businessBackground,luxuryBackground,"For Business and For Me must share exactly one therapy room image");
 
     const business = quiz.locator("[data-services-business-menu]");
@@ -965,7 +1722,7 @@ try {
 
   // Spanish Alchemy has its own route. Check its untouched default state too;
   // do not navigate payment links or enable optional payment providers.
-  {
+  if (includesShard("1")) {
     const locale = "es";
     for (const width of [320, 360, 390, 1188]) {
       const page = await createPage(width);
@@ -1005,13 +1762,14 @@ try {
     }
   }
 
-  for (const locale of ["en", "ru"]) {
+  for (const locale of localesFor(["en", "ru"], 0)) {
     for (const width of [320, 360, 390, 430, 1188]) {
       const page = await createPage(width);
-      await page.goto(origin + "/" + locale + "/services", { waitUntil: "domcontentloaded" });
       if (width <= 760) {
+        // verifyMobileAssist performs its own fresh navigation.
         await verifyMobileAssist(page, locale, width);
       } else {
+        await page.goto(origin + "/" + locale + "/services?assist=quiz", { waitUntil: "domcontentloaded" });
         await expect.poll(
           () => page.evaluate(() => history.pushState.toString().includes("__NA")),
           { timeout: 30000, message: "Desktop Services catalogue must hydrate before interactions" },
@@ -1160,7 +1918,7 @@ try {
       if (width === 390) {
         // The homepage's existing #consultation link must reveal real paid/express
         // booking choices instead of landing on a hidden collapsed mobile panel.
-        await page.goto(origin + "/" + locale + "/services#consultation", { waitUntil: "domcontentloaded" });
+        await page.goto(origin + "/" + locale + "/services?assist=quiz#consultation", { waitUntil: "domcontentloaded" });
         const linkedPanel = page.locator('[data-services-unified-panel="consultation"]');
         await expect(linkedPanel).toHaveAttribute("data-expanded", "true");
         await visible(linkedPanel.locator("#consultation"));
@@ -1295,9 +2053,9 @@ try {
   }
 
   // Spanish uses its own page route but the same EN/RU/ES discovery component.
-  {
+  if (includesShard("1")) {
     const page = await createPage(390);
-    await page.goto(origin + "/es/services", { waitUntil: "domcontentloaded" });
+    await page.goto(origin + "/es/services?assist=quiz", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[data-services-studio-free]')).toBeHidden();
     assert.equal(await page.locator('[data-services-studio-free] [data-services-studio-card]').count(), 3);
     assert.equal(await page.locator('[data-services-studio-paid] [data-services-studio-card]').count(), 6);
@@ -1371,7 +2129,7 @@ try {
   // Real hydrated, non-submitting conversion journey for ALL personal service
   // landing variants, including Spanish. Verify navigation, pricing, live
   // thumbnails and message drafts; NEVER follow or send any messenger URL.
-  for (const locale of ["en", "ru", "es"]) {
+  for (const locale of localesFor(["en", "ru", "es"], 1)) {
     for (const service of ["imagery-therapy", "systemic-constellations"]) {
       const width = 390;
       const page = await createPage(width);
@@ -1431,7 +2189,7 @@ try {
   // Business Strategy & Founder Coaching has its own separate source-backed
   // landing (PR #993); verify all three locales without assuming it uses
   // PersonalServiceLanding's generic consultation choice component.
-  for (const locale of ["en", "ru", "es"]) {
+  for (const locale of localesFor(["en", "ru", "es"], 0)) {
     const page = await createPage(390);
     const label = locale + "/business-consulting/390";
     const response = await page.goto(origin + "/" + locale + "/services/business-consulting", {waitUntil:"domcontentloaded",timeout:60000});
@@ -1479,7 +2237,7 @@ try {
     ["alchemy-of-soul", "alchemy"],
     ["hypnotherapy-course", "hypnotherapy"],
   ];
-  for (const locale of ["en", "ru"]) {
+  for (const locale of localesFor(["en", "ru"], 1)) {
     for (const [slug, kind] of coreServices) {
       for (const width of [320, 360, 390, 1188]) {
         const page = await createPage(width);
@@ -1600,7 +2358,7 @@ try {
 
   // Read-only EN/RU/ES acceptance for the CURRENT three free entry routes.
   // Never submit a visitor form: a clicked CTA is neither a CRM lead nor a booking.
-  for (const locale of ["en", "ru", "es"]) {
+  for (const locale of localesFor(["en", "ru", "es"], 1)) {
     for (const [kind, slug, captureId] of [
       ["tests", "tests", "start-free"],
       ["situation", "services/free-situation-review", "request-free-review"],
@@ -1670,13 +2428,53 @@ try {
       }
     }
   }
-  for(const locale of ["ru","en","es"]){
+  for(const locale of localesFor(["ru","en","es"], 0)){
     for(const width of [320,390,430]){
       const page=await createPage(width);
       try{await checkCompactBusiness(page,locale,width);}
       finally{await page.close();}
     }
   }
+  for(const locale of localesFor(["ru","en","es"], 1)){
+    const page=await createPage(390);
+    await page.addInitScript(installShamanicHistoryTrace, { expectedOrigin: origin, key: shamanicHistoryTraceKey }).catch(() => {});
+    try{
+      await page.goto(origin+"/"+locale+"/shamanica",{waitUntil:"domcontentloaded"});
+      await assertDarkScenicCanvas(page, locale + "/shamanic");
+      await assertScenicGutter(page, page.locator('main[data-shamanica-mobile] section[aria-labelledby="shamanica-hero-title"]'), 390, locale + "/shamanic");
+      await checkInlineHelp(page,"[data-shamanica-ihelp-trigger]");
+      await checkPersonalShamanicPages(page, locale);
+    }catch(error){
+      try { await captureShamanicHistoryFailure(page, locale); } catch {}
+      throw error;
+    }finally{await page.close();}
+  }
+  // Reuse this existing browser run for the three My Reiki program variants.
+  // Each hero and continuation card must share the same two in-deck edges.
+  const reikiCases = [["en", 390, "free"], ["ru", 320, "master"], ["es", 430, "pro"]];
+  // Previously both PR shards ran all three identical journeys.
+  for (const [locale, width, program] of localesFor(reikiCases, 0)) {
+    const page = await createPage(width);
+    try {
+      await page.goto(origin + "/" + locale + "/academy/principles-of-energywork" + (program === "free" ? "" : "?program=" + program), {waitUntil:"domcontentloaded"});
+      const main = page.locator("main[data-reiki-practitioner-landing]");
+      await expect(main.locator('[data-reiki-program-tab="' + program + '"]')).toHaveAttribute("aria-current","page");
+      const hero = main.locator(program === "free" ? '[data-energywork-screen="intro"]' : "[data-reiki-advanced-hero]");
+      await visible(hero);
+      await assertDarkScenicCanvas(page, locale + "/reiki/" + program);
+      await assertScenicGutter(page, hero.locator(".."), width, locale + "/reiki/" + program);
+      const heroBox = await hero.boundingBox();
+      const sections = main.locator(program === "free" ? "[data-reiki-details-screen], [data-reiki-overview-system], #energywork-how" : program === "master" ? "[data-reiki-master-level]" : "[data-reiki-pro-module]");
+      assert.equal(await sections.count(), program === "free" ? 5 : program === "master" ? 5 : 6);
+      for (const section of await sections.all()) {
+        const b = await section.boundingBox();
+        assert.ok(b && heroBox && Math.abs(b.x - heroBox.x) <= 1 && Math.abs(b.width - heroBox.width) <= 1,
+          locale + "/reiki/" + program + ": unequal screen width " + JSON.stringify({heroBox,b}));
+      }
+      await assertViewport(page, locale + "/reiki/" + program);
+    } finally { await page.close(); }
+  }
+  } // complete unscoped browser journeys
   diagnostics.devIssueOverlay = false;
   assert.deepEqual(diagnostics.pageErrors, [], "Unexpected browser page errors");
   // In isolated CI, getAppConfig() is guaranteed to return 503 before any

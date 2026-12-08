@@ -1,4 +1,4 @@
-import { safeDocumentationAdvance, safeTrustedPolicyAdvance, safeIndependentPublicMediaAdvance, safeIndependentCiMaintenanceAdvance, verifiedIndependentPublicRasterAdvance, safeIndependentPublicPresentationAdvance, safeDisjointPublicSourceAdvance, safeIndependentQaAdvance, safeIndependentDomainTestAdvance, safeScopedDisjointProductionAdvance, safeMixedProtectedAdvance } from '../lib/ci/production-base-impact.mjs';
+import { reviewedCoveragePreservingCiRows, safeIndependentLeafCiOwnerAdvance, safeDocumentationAdvance, safeTrustedPolicyAdvance, safeIndependentPublicMediaAdvance, safeIndependentCiMaintenanceAdvance, verifiedIndependentPublicRasterAdvance, safeIndependentPublicPresentationAdvance, safeDisjointPublicSourceAdvance, safeIndependentQaAdvance, safeIndependentDomainTestAdvance, safeScopedDisjointProductionAdvance, safeMixedProtectedAdvance } from '../lib/ci/production-base-impact.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -6,7 +6,7 @@ import {
   TARGET, parsePrTrigger, matchesTrigger, classifyPackageImpact, expectedWorkflows, resolveExpectedSpecialists, APPROVED_SPECIALIST_REPLACEMENTS, inspectWorkflowRuns, concurrencyOnlyAdvisory, selfTriggerRemovalAdvisory, isConcurrencyAdvisoryRun,
   inspectJobs, trustedConditionalJobs, trustedRequiredJobs, validateParameters,
 } from '../lib/ci/specialist-aggregate.mjs';
-import { verify, githubReader, optionalMandalaMacosSkip, optionalProfileWriterSkip, revalidateAfterTrustedPolicyAdvance, verifiedOptionalOwnerSelectorMigration, trustedAdditiveActionlint, requiresCurrentProductionBase } from '../scripts/ci-specialist-aggregate.mjs';
+import { mapSpecialistEvidence, verify, githubReader, optionalMandalaMacosSkip, optionalProfileWriterSkip, revalidateAfterTrustedPolicyAdvance, verifiedOptionalOwnerSelectorMigration, trustedAdditiveActionlint, requiresCurrentProductionBase } from '../scripts/ci-specialist-aggregate.mjs';
 // Run the focused dependency state/timeout regressions inside the existing
 // Core CI-policy test step; no new hosted workflow or required status.
 import './ci-specialist-wait.test.mjs';
@@ -1227,14 +1227,14 @@ test('base advances fail closed while matching tested checkout retains HEAD chec
   api.target = async () => BASE;
   api.pr = async () => currentPr();
   assert.deepEqual((await verify(api, ctx, sources, { maxWaitMs: 0 })).expected, [path]);
-  // The final target read must be definitive; don't invent a future target
-  // movement from another speculative read while a real specialist is green.
+  // Bracket the same final target proof with two actual protected-ref reads.
+  // A stable target needs no new specialist execution.
   let targetReads = 0;
   api.target = async () => { targetReads++; return BASE; };
   api.compare = async () => ({ status:'diverged' });
   api.pr = async () => currentPr();
   assert.deepEqual((await verify(api, ctx, sources, { maxWaitMs: 0 })).expected,[path]);
-  assert.equal(targetReads,1,'complete specialist evidence precedes one final target scan');
+  assert.equal(targetReads,2,'complete specialist evidence precedes the bracketed final target scan');
   api.target = async () => advanced;
   await assert.rejects(() => verify(api, ctx, sources, { maxWaitMs: 0 }),
     /PR_HEAD_BASE_OR_RELEASE_STATE_CHANGED/, 'unsafe production target remains blocking at final review');
@@ -2347,7 +2347,7 @@ test('base movement during Specialist preserves exact-HEAD results only for prov
   const ctx={repo,number:27,head:SHA,base:BASE};
   const good=await verify(api,ctx,files,{maxWaitMs:0});
   assert.deepEqual(good.expected,[path]);
-  assert.equal(liveReads,1,'verified disjoint production drift is reviewed once after real Specialist jobs');
+  assert.equal(liveReads,2,'one disjoint impact proof is bracketed by two final protected-ref reads');
   api.target=async()=>live;
   api.compare=async()=>comparison('.github/workflows/hh-pr-core-release.yml');
   await assert.rejects(()=>verify(api,ctx,files,{maxWaitMs:0}),/PRODUCTION_BASE_CHANGED/);
@@ -3381,4 +3381,145 @@ test('required hh-merge-check aggregates BASE-trusted specialists for CORE as we
   assert.match(job||'',/needs: \[scope\]/);
   assert.match(job||'',/Fail closed if mandatory Core failed/);
   assert.match(job||'',/Validate exact-head risk and required specialist workflows/);
+});
+
+
+test('completed specialist jobs use bounded concurrent readback with deterministic evidence order', async () => {
+  const runs = [0,1,2,3,4,5,6];
+  let active=0, maxActive=0;
+  const started=[];
+  const result=await mapSpecialistEvidence(runs, async id => {
+    started.push(id);
+    active++;
+    maxActive=Math.max(maxActive,active);
+    for(let n=0;n<3-id%3;n++) await Promise.resolve();
+    active--;
+    return {id};
+  });
+  assert.equal(maxActive,3);
+  assert.equal(active,0);
+  assert.deepEqual(started,runs);
+  assert.deepEqual(result,runs.map(id=>({id})));
+  assert.deepEqual(await mapSpecialistEvidence([],()=>{throw Error('unexpected');}),[]);
+});
+
+test('a failed specialist readback remains fail closed and prevents the next batch', async () => {
+  const started=[], finished=[];
+  await assert.rejects(mapSpecialistEvidence([0,1,2,3,4], async id => {
+    started.push(id);
+    try {
+      await Promise.resolve();
+      if(id===1)throw Error('SPECIALIST_DEPENDENCY_JOB_CANCELLED');
+      return id;
+    } finally { finished.push(id); }
+  }), /SPECIALIST_DEPENDENCY_JOB_CANCELLED/);
+  assert.deepEqual(started,[0,1,2]);
+  assert.deepEqual(finished.sort(),[0,1,2]);
+});
+
+
+test('batched pure prebuild test registration keeps existing tests and real domain owners', () => {
+  const old={scripts:{
+    prebuild:'node scripts/prepare.mjs && npm run test:coaching:release && npm run test:academy:release',
+    'test:coaching:release':'node --test tests/coach-old.test.mjs',
+    'test:academy:release':'node --test tests/academy-old.test.mjs tests/academy-last.test.mjs'
+  }, dependencies:{next:'15.0.0'}};
+  const next=structuredClone(old);
+  next.scripts['test:coaching:release']='node --test tests/coach-new.test.mjs tests/coach-old.test.mjs tests/coaching-extra.test.mjs';
+  next.scripts['test:academy:release']='node --test tests/academy-old.test.mjs tests/academy-new.test.mjs tests/academy-last.test.mjs';
+  const paths=['package.json','tests/coach-new.test.mjs','tests/coaching-extra.test.mjs','tests/academy-new.test.mjs','lib/coaching/voice.mjs'];
+  const check=(proposal=next,changed=paths,before=old)=>classifyPackageImpact({changed,basePackage:JSON.stringify(before),currentPackage:JSON.stringify(proposal)});
+  assert.deepEqual(check(),{mode:'core',reason:'BATCH_ADDITIVE_PREBUILD_TESTS',workflows:[]});
+  const yaml=pattern=>"on:\n  pull_request:\n    branches: ['codex/public-book-library']\n    paths:\n      - 'package.json'\n      - '"+pattern+"'\n";
+  const owners=new Map([
+    ['.github/workflows/hh-live-audio-ci.yml',yaml('lib/live-audio/**')],
+    ['.github/workflows/hh-personal-coaching-session.yml',yaml('lib/coaching/**')],
+  ]);
+  assert.deepEqual(expectedWorkflows({base:owners,current:owners,changed:paths,packageImpact:check()}),['.github/workflows/hh-personal-coaching-session.yml']);
+  for (const mutation of [
+    v=>{v.scripts['test:academy:release']='node --test tests/academy-new.test.mjs tests/academy-last.test.mjs'},
+    v=>{v.scripts['test:academy:release']='node --test tests/academy-last.test.mjs tests/academy-new.test.mjs tests/academy-old.test.mjs'},
+    v=>{v.scripts['test:academy:release']+=' && echo bypass'},
+    v=>{v.scripts['test:academy:release']+=' tests/academy-new.test.mjs'},
+    v=>{v.scripts.prebuild+=' && echo bypass'},
+    v=>{v.scripts['test:monetization']='node --test tests/wallet.test.mjs'},
+    v=>{v.dependencies.next='16.0.0'},
+    v=>{v.scripts['test:coaching:release']+=' tests/billing-new.test.mjs'},
+  ]) {const bad=structuredClone(next);mutation(bad);assert.equal(check(bad).mode,'full');}
+  assert.equal(check(next,paths.slice(0,3)).mode,'full');
+  assert.equal(check(next,[...paths,'package-lock.json']).mode,'full');
+  const before=structuredClone(old),after=structuredClone(next);
+  before.scripts['pretest:academy:release']=after.scripts['pretest:academy:release']='node scripts/side-effect.mjs';
+  assert.equal(check(after,paths,before).mode,'full');
+});
+
+test('complete merge-tree reuse is read-only and stays inside mandatory protected final reconciliation',()=>{
+ const source=readFileSync(new URL('../scripts/ci-specialist-aggregate.mjs',import.meta.url),'utf8');
+ const proof=source.split('export async function verifiedEquivalentProtectedMergeTree')[1].split('// A final gate reads')[0];
+ assert.match(proof,/oldMerge\.tree\.sha===newMerge\.tree\.sha/);
+ assert.match(proof,/c\.parents\[0\]\?\.sha===b/);
+ assert.match(proof,/c\.parents\[1\]\?\.sha===ctx\.head/);
+ assert.match(proof,/live\.mergeable!==true/);
+ assert.match(source,/const originalDiff = await api\.compare\(ctx\.base, liveBaseSha\);[\s\S]*?if \(await verifiedEquivalentProtectedMergeTree\(api,ctx,live,liveBaseSha,[\s\S]*?approvedBaseChanges\.add\(liveBaseSha\)/);
+ assert.ok(source.includes('acceptedBase=await verifyStableProtectedBase(api,ctx,verifyCurrentBase,fresh,sleep)'));
+});
+
+
+test('independent leaf CI owner keeps App R1 green after a complete Public Services planner-only advance',()=>{
+ const base='a'.repeat(40),live='b'.repeat(40);
+ const candidate=['.github/workflows/hh-app-r1.yml','tests/ci-heavy-impact.test.mjs'];
+ const delta={status:'ahead',base_commit:{sha:base},merge_base_commit:{sha:base},behind_by:0,
+  ahead_by:1,total_commits:1,commits:[{sha:live}],files:[
+  {filename:'scripts/ci-public-services-plan.mjs',status:'modified'},
+  {filename:'tests/ci-public-services-plan.test.mjs',status:'modified'}]};
+ const prove=(d=delta,p=candidate)=>safeIndependentLeafCiOwnerAdvance(d,base,live,p);
+ assert.equal(prove(),true);
+ assert.equal(prove({...delta,files:[delta.files[0]]}),true);
+ assert.equal(prove({...delta,files:[delta.files[1]]}),true);
+ for(const name of ['.github/workflows/hh-public-services-production.yml','scripts/ci-source-preflight.mjs',
+  'scripts/ci-specialist-aggregate.mjs','lib/ci/production-base-impact.mjs','package-lock.json',
+  'supabase/migrations/x.sql','lib/app/session.js','components/app/my-course.jsx','tests/ci-workflow-globs.test.mjs'])
+  assert.equal(prove({...delta,files:[...delta.files,{filename:name,status:'modified'}]}),false,name);
+ for(const status of ['added','removed','renamed'])
+  assert.equal(prove({...delta,files:[{...delta.files[0],status}]}),false,status);
+ assert.equal(prove({...delta,files:[{...delta.files[0],previous_filename:'scripts/ci-heavy-impact.mjs'}]}),false);
+ assert.equal(prove({...delta,files:[delta.files[0],delta.files[0]]}),false);
+ assert.equal(prove({...delta,commits:[]}),false);
+ assert.equal(prove({...delta,status:'diverged'}),false);
+ assert.equal(prove({...delta,files:Array(300).fill(delta.files[0])}),false);
+ assert.equal(prove(delta,[...candidate,'scripts/ci-public-services-plan.mjs']),false);
+ assert.equal(prove(delta,[...candidate,'scripts/ci-heavy-impact.mjs']),false);
+ assert.equal(prove(delta,['tests/ci-heavy-impact.test.mjs']),false);
+ assert.equal(prove(delta,['.github/workflows/ia-v2.yml']),false);
+ assert.equal(prove(delta,[candidate[0],candidate[0]]),false);
+});
+
+
+test('reviewed coverage-preserving maintenance revalidates the actual #6418 BASE promotion, not arbitrary workflows',()=>{
+ const base='63b2b03ceb454d358d288cb7667382d754cd170e',live='ba70bae0e0ee6f6ca923ae7e87c8cd109c29cfff';
+ const rows=[{"filename":".github/workflows/ia-v2.yml","sha":"4da13932e72b60791c3958f9f4a53df18429c175","additions":45,"deletions":14,"changes":59,"patch":"@@ -223,20 +223,51 @@ jobs:\n       # Keep all remaining security, DB, browser and application checks.\n       - name: IA security, ownership and navigation contracts\n         if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}\n-        run: >-\n-          node --conditions=react-server --test\n-          tests/ia-v2.test.mjs tests/ia-preview-verifier.test.mjs tests/admin-session-lifecycle.test.mjs\n-          tests/app-auth-pkce.integration.mjs\n-          tests/app-migration-contract.test.mjs tests/app-guest-report-migration.test.mjs\n-          tests/app-http-security.test.mjs tests/prescriptions.test.mjs\n-          tests/prescription-access.test.mjs tests/client-account-document-save.test.mjs\n-          tests/practitioner-private-relay.test.mjs tests/admin-login-security.test.mjs\n-          tests/remote-support-privacy-contract.test.mjs tests/client-session-recorder-auth.test.mjs\n-          tests/practitioner-preview-auth.test.mjs tests/admin-auth-refresh.test.mjs\n-          tests/oauth-public-pages.test.mjs tests/public-security-headers.test.mjs\n-          tests/crm-security-contract.test.mjs tests/session-delivery-security.test.mjs\n-          tests/practice-telegram-auth-fetch.test.mjs tests/crm-consent.test.mjs\n-          tests/manual-billing-security.test.mjs\n+        shell: bash\n+        run: |\n+          set -euo pipefail\n+          node --input-type=module - <<'HH_IA_TEST_DEDUP'\n+          import {readFileSync} from 'node:fs';\n+          import {spawnSync} from 'node:child_process';\n+          const owned=[\n+            'tests/ia-v2.test.mjs',\n+            'tests/ia-preview-verifier.test.mjs',\n+            'tests/admin-session-lifecycle.test.mjs',\n+            'tests/app-auth-pkce.integration.mjs',\n+            'tests/app-migration-contract.test.mjs',\n+            'tests/app-guest-report-migration.test.mjs',\n+            'tests/app-http-security.test.mjs',\n+            'tests/prescriptions.test.mjs',\n+            'tests/prescription-access.test.mjs',\n+            'tests/client-account-document-save.test.mjs',\n+            'tests/practitioner-private-relay.test.mjs',\n+            'tests/admin-login-security.test.mjs',\n+            'tests/remote-support-privacy-contract.test.mjs',\n+            'tests/client-session-recorder-auth.test.mjs',\n+            'tests/practitioner-preview-auth.test.mjs',\n+            'tests/admin-auth-refresh.test.mjs',\n+            'tests/oauth-public-pages.test.mjs',\n+            'tests/public-security-headers.test.mjs',\n+            'tests/crm-security-contract.test.mjs',\n+            'tests/session-delivery-security.test.mjs',\n+            'tests/practice-telegram-auth-fetch.test.mjs',\n+            'tests/crm-consent.test.mjs',\n+            'tests/manual-billing-security.test.mjs',\n+          ];\n+          const scripts=JSON.parse(readFileSync('package.json','utf8')).scripts||{};\n+          // The very next step executes npm run test:app unconditionally\n+          // in the same non-dock job. Only literal files under identical\n+          // Node flags qualify; hooks, shell changes or unknown syntax\n+          // keep all original IA security contracts.\n+          const match=/^node --conditions=react-server --test (tests\\/[a-zA-Z0-9_.\\/-]+\\.mjs(?: tests\\/[a-zA-Z0-9_.\\/-]+\\.mjs)*) && npm run test:monetization$/.exec(scripts['test:app']||'');\n+          const covered=new Set(match&&!scripts['pretest:app']&&!scripts['posttest:app']?match[1].split(' '):[]);\n+          const remaining=owned.filter(file=>!covered.has(file));\n+          console.log('IA duplicate same-job contracts delegated to test:app:',owned.filter(file=>covered.has(file)).join(', '));\n+          if(remaining.length){\n+            const result=spawnSync(process.execPath,['--conditions=react-server','--test',...remaining],{stdio:'inherit'});\n+            if(result.error||result.status!==0)process.exit(result.status||1);\n+          }\n+          HH_IA_TEST_DEDUP\n       - name: Application, CRM and billing functional contracts\n         if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}\n         run: npm run test:app","status":"modified"},{"filename":".github/workflows/release-reaudit.yml","sha":"5c9f3ceadb6a5b11822a733e7466b27012e1184a","additions":28,"deletions":1,"changes":29,"patch":"@@ -75,6 +75,7 @@ jobs:\n       - uses: actions/checkout@v4\n         with:\n           persist-credentials: false\n+          fetch-depth: 2\n       - uses: actions/setup-node@v4\n         with:\n           node-version: 22\n@@ -121,16 +122,42 @@ jobs:\n             tsconfig.tsbuildinfo\n           key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}\n       - name: Build exact proposed release\n+        shell: bash\n         run: |\n+          set -euo pipefail\n           # Dedicated source lint above and mandatory Core already check\n           # production PRs. Keep full Next type checking and compilation.\n+          # Read the proof helper from the tested protected BASE, never from\n+          # the candidate. A missing/changed policy or exact-parent mismatch\n+          # retains the complete original prebuild and real compilation.\n           if [[ \"$GITHUB_EVENT_NAME\" == pull_request && \"${GITHUB_BASE_REF:-}\" == codex/public-book-library ]]; then\n-            npm run build -- --no-lint\n+            tested_base=\"$(git rev-parse HEAD^1 2>/dev/null || true)\"\n+            proof_dir=\"$RUNNER_TEMP/hh-reaudit-prebuild-proof\"\n+            if [[ \"$tested_base\" =~ ^[0-9a-f]{40}$ ]] &&\n+               mkdir -p \"$proof_dir/scripts\" \"$proof_dir/lib/ci\" &&\n+               git show \"$tested_base:scripts/ci-site-video-scope.mjs\" > \"$proof_dir/scripts/ci-site-video-scope.mjs\" &&\n+               git show \"$tested_base:lib/ci/coach-only-impact.mjs\" > \"$proof_dir/lib/ci/coach-only-impact.mjs\" &&\n+               grep -q 'verifiedCorePrebuildOwner' \"$proof_dir/scripts/ci-site-video-scope.mjs\" &&\n+               node \"$proof_dir/scripts/ci-site-video-scope.mjs\" --prebuild-owner-proof; then\n+              echo 'Core owns identical prebuild tests; keep full Release re-audit compilation, CSP and browsers.' >> \"$GITHUB_STEP_SUMMARY\"\n+              node scripts/ensure-owner-video-renderer.mjs\n+              node scripts/cache-ancient-coaching-photos.mjs\n+              npm_lifecycle_event=prebuild node scripts/generate-soft-ocean-melody.mjs\n+              node scripts/build-public-card-artwork.mjs\n+              node scripts/build-report-pdf-art.mjs\n+              node scripts/prepare-my-coach-natural-mp4.mjs\n+              ./node_modules/.bin/next build --no-lint\n+            else\n+              npm run build -- --no-lint\n+            fi\n           else\n             npm run build\n           fi\n         env:\n           NEXT_TELEMETRY_DISABLED: '1'\n+          HH_PR_NUMBER: ${{ github.event.pull_request.number }}\n+          HH_HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n+          HH_EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}\n       - name: Verify real Maya runtime trace\n         run: node scripts/verify-maya-reader-release.mjs\n       - name: Verify proposed release locally","status":"modified"},{"filename":"scripts/ci-site-video-scope.mjs","sha":"3e9103a80367eb871e294fdbed9a274bf184d153","additions":41,"deletions":1,"changes":42,"patch":"@@ -275,6 +275,43 @@ export function verifiedEquivalentPriorCoreBuild(identity, previousHead, read) {\n   }catch{return null;}\n }\n \n+// Mandatory Core is an independent release gate. Delegate only its duplicate\n+// prebuild test commands, never compilation, generated media, CSP, DB or E2E.\n+// A protected policy change deliberately restores the complete local prebuild.\n+// Exact event merge + both parents are required (no moving-base guessing).\n+const PREBUILD_CORE_POLICY = 'aed6d70922680f3c664aa793d066309a90ce8214';\n+const PREBUILD_CORE_ROUTER = '80665a0c3531989d71e93d6e69ef6ef6d53ef900';\n+const PREBUILD_COMMAND = \"node scripts/ensure-owner-video-renderer.mjs && node scripts/cache-ancient-coaching-photos.mjs && node --test tests/psychic-alchemy-featured-video.test.mjs && npm run test:coaching:release && node --test tests/public-coaching-discovery.test.mjs && node --test tests/tests-coaching-switchboard.test.mjs && node scripts/generate-soft-ocean-melody.mjs && node scripts/build-public-card-artwork.mjs && node scripts/build-report-pdf-art.mjs && node scripts/prepare-my-coach-natural-mp4.mjs\";\n+export function verifiedCorePrebuildOwner(env=process.env,git=execFileSync) {\n+  const identity=exactCoreBuildIdentity(env,git);\n+  if(!identity) return false;\n+  try {\n+    const opts={encoding:'utf8',maxBuffer:4*1024*1024,stdio:['ignore','pipe','pipe'],timeout:4000};\n+    const get=(...args)=>String(git('git',args,opts));\n+    for(const [file,sha] of [[CORE_WORKFLOW,PREBUILD_CORE_POLICY],['scripts/ci-quick-route.mjs',PREBUILD_CORE_ROUTER]]){\n+      if(get('rev-parse',identity.base+':'+file).trim()!==sha ||\n+         get('rev-parse','HEAD:'+file).trim()!==sha)return false;\n+    }\n+    const scripts=JSON.parse(get('show','HEAD:package.json')).scripts;\n+    if(scripts.build!=='next build'||scripts.prebuild!==PREBUILD_COMMAND||\n+       scripts.preprebuild||scripts.postprebuild||scripts.postbuild||\n+       typeof scripts['test:coaching:release']!=='string'||!scripts['test:coaching:release'].trim())return false;\n+    const fields=get('diff','--no-renames','--name-status','-z',identity.base,identity.merge).split('\\0');\n+    if(fields.pop()!==''||!fields.length||fields.length%2||fields.length>4096)return false;\n+    const rows=[];\n+    for(let i=0;i<fields.length;i+=2){\n+      const [status,path]=fields.slice(i,i+2);\n+      if(!['M','A','D'].includes(status)||!path||/[\\x00-\\x1f\\x7f]/.test(path)||\n+         path.split('/').some(x=>!x||x==='.'||x==='..'))return false;\n+      rows.push(path);\n+    }\n+    // A real runtime/config path guarantees non-doc, non-CI-only Core\n+    // and excludes the ASSETS/TEXT/DOCK routes under the reviewed router.\n+    // Unknown, test-only, pure presentation and policy-only changes fall back.\n+    return rows.some(path=>/^(?:app\\/api\\/.+\\.(?:js|jsx|ts|tsx|mjs)|lib\\/(?!ci\\/).+\\.(?:js|jsx|ts|tsx|mjs)|app\\/layout\\.tsx|middleware\\.ts|next\\.config\\.ts|package(?:-lock)?\\.json)$/.test(path));\n+  } catch {return false;}\n+}\n+\n function coreBuildReader() {\n   const deadline=Date.now()+10_000;\n   return (endpoint,raw=false)=>{\n@@ -289,7 +326,10 @@ function coreBuildReader() {\n }\n \n if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url){\n-  if(process.argv[2]==='--previous-core-proof'){\n+  if(process.argv[2]==='--prebuild-owner-proof'){\n+    if(verifiedCorePrebuildOwner())console.log('HH_CORE_PREBUILD_OWNER_VERIFIED');\n+    else process.exitCode=1;\n+  } else if(process.argv[2]==='--previous-core-proof'){\n     const proof=verifiedEquivalentPriorCoreBuild(exactCoreBuildIdentity(),\n       process.env.HH_PREVIOUS_HEAD_SHA,coreBuildReader());\n     if(proof){","status":"modified"},{"filename":"tests/ci-site-video-scope.test.mjs","sha":"657a879c2389c2da17b66e33e23e4397f8be45c8","additions":35,"deletions":1,"changes":36,"patch":"@@ -1,7 +1,7 @@\n import assert from 'node:assert/strict';\n import {readFileSync} from 'node:fs';\n import test from 'node:test';\n-import {needsFullSiteVideoBrowser,classifyExactSiteVideo,exactCoreBuildIdentity,exactCoreIdentityLog,verifiedCompletedCoreBuild,verifiedEquivalentPriorCoreBuild} from '../scripts/ci-site-video-scope.mjs';\n+import {needsFullSiteVideoBrowser,classifyExactSiteVideo,exactCoreBuildIdentity,exactCoreIdentityLog,verifiedCompletedCoreBuild,verifiedEquivalentPriorCoreBuild,verifiedCorePrebuildOwner} from '../scripts/ci-site-video-scope.mjs';\n \n const one=filename=>[{filename,status:'modified'}];\n test('reviewed public-display changes can defer repeated Chromium and Redis E2E',()=>{\n@@ -297,3 +297,37 @@ test('Core reuses identical prior content only through the protected reader, oth\n  assert.match(core,/run: npm run build -- --no-lint/);\n  assert.ok(core.includes('Confirm one-runner Core and independent specialist release evidence'));\n });\n+\n+test('Core prebuild delegation requires exact event, reviewed protected policy, unchanged router, lifecycle and actual runtime delta',()=>{\n+ const sha='a'.repeat(40), merge='b'.repeat(40), base='c'.repeat(40);\n+ const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:'codex/public-book-library',GITHUB_REPOSITORY:'owner/repo',HH_PR_NUMBER:'7',GITHUB_SHA:merge,HH_HEAD_SHA:sha,HH_EVENT_BASE_SHA:base};\n+ const scripts={build:'next build',prebuild:\"node scripts/ensure-owner-video-renderer.mjs && node scripts/cache-ancient-coaching-photos.mjs && node --test tests/psychic-alchemy-featured-video.test.mjs && npm run test:coaching:release && node --test tests/public-coaching-discovery.test.mjs && node --test tests/tests-coaching-switchboard.test.mjs && node scripts/generate-soft-ocean-melody.mjs && node scripts/build-public-card-artwork.mjs && node scripts/build-report-pdf-art.mjs && node scripts/prepare-my-coach-natural-mp4.mjs\",'test:coaching:release':'node --test tests/coach.test.mjs'};\n+ const core='HH_CORE_BUILD_IDENTITY_V1\\nExact proposed release production build and TypeScript check\\nrun: npm run build -- --no-lint';\n+ const git=({rows=['M','app/layout.tsx'],manifest=scripts,policy='aed6d70922680f3c664aa793d066309a90ce8214',router='80665a0c3531989d71e93d6e69ef6ef6d53ef900',headCore=core,head=sha}={})=>(_bin,args)=>{\n+  const [cmd,arg]=args;\n+  if(cmd==='rev-parse'){\n+   if(arg==='HEAD')return merge;\n+   if(arg==='HEAD^1')return base;\n+   if(arg==='HEAD^2')return head;\n+   if(arg.endsWith(':.github/workflows/hh-pr-core-release.yml'))return policy;\n+   if(arg.endsWith(':scripts/ci-quick-route.mjs'))return router;\n+  }\n+  if(cmd==='show'){\n+   if(arg==='HEAD:package.json')return JSON.stringify({scripts:manifest});\n+   if(arg==='HEAD:.github/workflows/hh-pr-core-release.yml')return headCore;\n+   if(arg===base+':.github/workflows/hh-pr-core-release.yml')return core;\n+  }\n+  if(cmd==='diff')return rows.join('\\0')+'\\0';\n+  throw Error('unexpected git '+args.join(' '));\n+ };\n+ assert.equal(verifiedCorePrebuildOwner(env,git()),true);\n+ for(const path of ['lib/app/session.js','app/api/app/my-coach/route.js','next.config.ts','middleware.ts','package.json'])\n+  assert.equal(verifiedCorePrebuildOwner(env,git({rows:['M',path]})),true,path);\n+ for(const path of ['docs/guide.md','public/images/example.png','tests/my-coach.test.mjs','lib/ci/specialist-aggregate.mjs','app/[locale]/about/page.tsx','components/app/messages-bottom-navigation.jsx'])\n+  assert.equal(verifiedCorePrebuildOwner(env,git({rows:['M',path]})),false,path);\n+ for(const change of [{policy:'f'.repeat(40)},{router:'f'.repeat(40)},{headCore:core+' changed'},{head:'f'.repeat(40)},{manifest:{...scripts,postbuild:'node custom.js'}},{manifest:{...scripts,prebuild:scripts.prebuild+' && node custom.js'}},{rows:['R100','lib/app/x.js']},{rows:['M','lib/app/../x.js']},{rows:[]}])\n+  assert.equal(verifiedCorePrebuildOwner(env,git(change)),false,JSON.stringify(change));\n+ for(const change of [{GITHUB_EVENT_NAME:'push'},{GITHUB_EVENT_NAME:'workflow_dispatch'},{GITHUB_BASE_REF:'main'},{HH_EVENT_BASE_SHA:'f'.repeat(40)},{HH_HEAD_SHA:'f'.repeat(40)}])\n+  assert.equal(verifiedCorePrebuildOwner({...env,...change},git()),false);\n+ assert.equal(verifiedCorePrebuildOwner(env,()=>{throw Error('missing checkout')}),false);\n+});","status":"modified"},{"filename":"tests/ci-workflow-globs.test.mjs","sha":"228c39a8488d2fbeb63f510ab4f38a0857b5cd9a","additions":28,"deletions":0,"changes":28,"patch":"@@ -980,3 +980,31 @@ test('IA cheap preflight checks out only its source contracts, not the full webs\n   assert.ok(preflight.includes('test \"$(git rev-parse HEAD^2)\" = \"$HH_EVENT_HEAD_SHA\"'));\n   assert.match(ia,/needs: \\[browser_preflight\\]/);\n });\n+\n+test('Release re-audit retains browser, generated assets and real compilation when Core owns duplicate prebuild tests',()=>{\n+ const y=workflow('release-reaudit.yml');\n+ assert.match(y,/git show \"\\$tested_base:scripts\\/ci-site-video-scope\\.mjs\"/);\n+ assert.match(y,/--prebuild-owner-proof/);\n+ for(const name of ['ensure-owner-video-renderer','cache-ancient-coaching-photos','generate-soft-ocean-melody','build-public-card-artwork','build-report-pdf-art','prepare-my-coach-natural-mp4','verify-maya-reader-release','verify-release-reaudit'])\n+  assert.ok(y.includes('scripts/'+name+'.mjs'),name);\n+ assert.ok(y.includes('./node_modules/.bin/next build --no-lint'));\n+ assert.ok(y.includes('npm run build -- --no-lint'));\n+ assert.ok(y.includes('playwright install --with-deps chromium webkit'));\n+ assert.doesNotMatch(y,/continue-on-error:\\s*true/);\n+});\n+test('IA deduplicates literal same-job test:app contracts only, keeping full fallback and real app run',()=>{\n+ const y=workflow('ia-v2.yml');\n+ const block=y.split('- name: IA security, ownership and navigation contracts')[1].split('- name: Application, CRM and billing functional contracts')[0];\n+ const app=y.split('- name: Application, CRM and billing functional contracts')[1].split('- name:')[0];\n+ assert.ok(block.includes(\"scripts['pretest:app']\"));\n+ assert.ok(block.includes(\"scripts['posttest:app']\"));\n+ assert.ok(block.includes('owned.filter(file=>!covered.has(file))'));\n+ assert.ok(block.includes(\"['--conditions=react-server','--test',...remaining]\"));\n+ assert.ok(block.includes(\"result.error||result.status!==0\"));\n+ assert.ok(app.includes(\"steps.dock-scope.outputs.dock_only != 'true'\"));\n+ assert.ok(app.includes('run: npm run test:app'));\n+ const body=block.split(\"<<'HH_IA_TEST_DEDUP'\")[1].split('\\n          HH_IA_TEST_DEDUP')[0];\n+ assert.ok(body.includes(\"tests/app-auth-pkce.integration.mjs\"));\n+ assert.ok(body.includes(\"tests/app-http-security.test.mjs\"));\n+ assert.ok(body.includes(\"tests/admin-login-security.test.mjs\"));\n+});","status":"modified"}];
+ const candidate=['lib/coaching/gemini-live-free.mjs','lib/coaching/coach-session-director.mjs','tests/coach-session-director.test.mjs'];
+ const delta={status:'ahead',base_commit:{sha:base},merge_base_commit:{sha:base},behind_by:0,
+  ahead_by:1,total_commits:1,commits:[{sha:live}],files:rows};
+ assert.equal(reviewedCoveragePreservingCiRows(rows,candidate).size,5);
+ assert.equal(safeTrustedPolicyAdvance(delta,base,live,candidate),true);
+ const proof=(r,p=candidate)=>safeTrustedPolicyAdvance({...delta,files:r},base,live,p);
+ for(let i=0;i<rows.length;i++){
+  assert.equal(proof(rows.filter((_,j)=>i!==j)),false,'partial cohort');
+  for(const patch of [{sha:'f'.repeat(40)},{patch:rows[i].patch+'\n+malicious'},{patch:rows[i].patch.replace('node','evil')},
+   {additions:rows[i].additions+1},{status:'renamed'},{previous_filename:'old'}]){
+   const altered=rows.map((r,j)=>j===i?{...r,...patch}:r);
+   if(altered[i].patch===rows[i].patch&&Object.keys(patch)[0]==='patch')continue;
+   assert.equal(proof(altered),false,'altered review');
+  }
+ }
+ for(const p of ['.github/workflows/ia-v2.yml','scripts/ci-quick-route.mjs','package.json','lib/ci/production-base-impact.mjs','tests/ci-specialist-wait.test.mjs','app/../lib/x.js'])
+  assert.equal(proof(rows,[...candidate,p]),false,p);
+ for(const p of ['.github/workflows/hh-pr-core-release.yml','package-lock.json','supabase/migrations/x.sql','lib/app/session.js'])
+  assert.equal(proof([...rows,{filename:p,status:'modified'}]),false,p);
+ assert.equal(proof([...rows,rows[0]]),false);
+ assert.equal(safeTrustedPolicyAdvance({...delta,status:'diverged'},base,live,candidate),false);
+ assert.equal(safeTrustedPolicyAdvance({...delta,commits:[]},base,live,candidate),false);
+ // Independently accepted inert docs can compose with the full exact cohort.
+ assert.equal(proof([...rows,{filename:'docs/guides/intro.md',status:'modified'}]),true);
 });

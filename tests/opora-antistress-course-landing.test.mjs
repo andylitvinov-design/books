@@ -85,9 +85,9 @@ test('all major campaign surfaces expose the dedicated info landing without remo
   assert.match(publicCourses, /app\/course\?program=stress/)
   assert.ok(courseSeo.includes("permanentRedirect(`/${locale}/academy`)"),
     "legacy /courses must lead to the canonical public Academy");
-  assert.match(canonicalLanding, /"heroTitle": "Антистресс"/,
+  assert.match(canonicalLanding, /coachCourseTitle\("anti-stress-skills", locale\)/,
     "original dedicated Russian Anti-Stress landing is still available");
-  assert.match(spanishSeo, /OPORA Antiestrés/)
+  assert.match(spanishSeo, /Antiestrés: habilidades clave/)
   assert.doesNotMatch(reportBanner, /courses\/antistress/, 'screening results keep exactly one score-independent optional course link')
 })
 
