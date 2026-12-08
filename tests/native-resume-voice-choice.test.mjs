@@ -305,7 +305,7 @@ test('all native Mini authored answers pass microphone evidence, canonical captu
   const capture=createNativeRehearsalCapture(id,spec),gate=new NativeCoachInputGate()
   if(personaId!=='caesar')assert.equal(spec.releaseId,historical?PREVIOUS_EXPRESS_SCENARIO_RELEASE:ACTIVE_EXPRESS_SCENARIO_RELEASE)
   const requiresReflection=personaId==='caesar'||(historical&&personaId!=='genie')
-  const expected=['start_permission',...(requiresReflection?['coach_reflection']:[]),'opening_preference','neutral_anchor','practice_permission','practice_feedback']
+  const expected=['start_permission',...(requiresReflection?['coach_reflection']:[]),'opening_preference','neutral_anchor','practice_permission','practice_feedback',...(!historical&&personaId!=='caesar'?['practice_followup']:[])]
   let at=1,stored=null,corruptNext=false
   const receipts=new Map(),staged=new Map()
   const outbox={

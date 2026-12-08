@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {nativeMiniFarewell} from '../lib/coaching/native-mini-farewell.mjs'
+import {DEEP_REST_RELEASE,isDeepRestSpec,deepRestCloseAllowed} from '../lib/coaching/express-deep-rest.mjs'
 import {nativeProtocolReviewState} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 
 const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
@@ -9,9 +10,9 @@ const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.
 
 test('native hangup and natural end share the same completion flow',()=>{
  assert.match(native,/onClick=\{\(\)=>\{if\(active\.current\)stop\(active\.current\);else if\(switchOpen\)endPrevious\(\)\}\}/)
- assert.match(native,/if\(r\.attemptClock\.exhausted\(performance\.now\(\)\)\)\{stop\(r\);return\}/)
+ assert.match(native,/if\(r\.attemptClock\.exhausted\(performance\.now\(\)\)\)\{finishProviderWindow\(r\);return\}/)
  assert.match(native,/r\.timer=setTimeout\(\(\)=>finishProviderWindow\(r\)/)
- assert.match(native,/if\(!r\.attemptClock\?\.exhausted\(performance\.now\(\)\)\)interruptTransport\(r\)\s*else stop\(r\)/)
+ assert.match(native,/if\(!r\.attemptClock\?\.exhausted\(performance\.now\(\)\)\)interruptTransport\(r\)\s*else if\(isDeepRestSpec\(r\.captureSpec\)&&!deepRestCloseAllowed/)
  assert.match(native,/endActionsOpen:setEndActionsOpen/)
  assert.match(native,/\(phase==='ended'\|\|phase==='paused'\|\|phase==='error'\)&&endActionsOpen&&<MyCoachEarlyExit[^\n]+nativeEnd/)
  assert.match(native,/data-native-reopen-end-actions/)
@@ -69,12 +70,18 @@ test('shared native modal has actionable controls and true duration',()=>{
 // A provider lease expiring before the logical session ends is an interruption, not completion.
 test('provider expiry preserves an unfinished attempt while a completed clock may end normally',()=>{
  const body=native.slice(native.indexOf('function finishProviderWindow(r)'),native.indexOf('function releaseCapture(r)'))
- const finish=new Function('nativeInterruptedAttemptId','performance','interruptTransport','stop','console',body+';return finishProviderWindow')
+ const finish=new Function('nativeInterruptedAttemptId','performance','interruptTransport','stop','console','isDeepRestSpec','deepRestCloseAllowed','ru',body+';return finishProviderWindow')
  for(const [id,exhausted,expected] of [['attempt',false,'interrupted'],['attempt',true,'ended'],[null,false,'interrupted']]){
   const events=[]
   const attemptClock={elapsed:()=>exhausted?300:245,remaining:()=>exhausted?0:55,exhausted:()=>exhausted}
-  finish(()=>id,{now:()=>1000},()=>events.push('interrupted'),()=>events.push('ended'),{info(){}})({attemptClock})
+  finish(()=>id,{now:()=>1000},()=>events.push('interrupted'),()=>events.push('ended'),{info(){}},isDeepRestSpec,deepRestCloseAllowed,false)({attemptClock})
   assert.deepEqual(events,[expected])
+ }
+ for(const ready of [false,true]){
+  const events=[],captureSpec={releaseId:DEEP_REST_RELEASE,coachId:'mira',locale:'en'},rows=ready?[{fieldId:'practice_followup',status:'candidate',value:'Finish'}]:[]
+  const attemptClock={elapsed:()=>300,remaining:()=>0,exhausted:()=>true}
+  finish(()=>null,{now:()=>1000},()=>events.push('interrupted'),(_r,next='ended')=>events.push(next),{info(){}},isDeepRestSpec,deepRestCloseAllowed,false)({attemptClock,captureSpec,protocolCapture:{snapshot:()=>({rows}),checkpointCursor:()=>ready?'complete':'practice_followup'}})
+  assert.deepEqual(events,[ready?'ended':'error'])
  }
 })
 
@@ -101,12 +108,12 @@ test('early Mini finish retires the socket once and drains queued farewell audio
  assert.match(native,/onEnd:\(\)=>\{if\(current\(\)\)\{if\(r\.earlyCompleted\)\{stop\(r\);return\}/)
  assert.match(native,/const tick=\(\)=>\{if\(current\(\)&&!r\.earlyCompleted\)/)
  assert.match(native,/function reconnect\(r\)\{\s*r\.duplex\?\.reset\(\);r\.bargeFence\?\.reset\(\);r\.player\?\.setVolume\?\.\(1\)\s*if\(r\.earlyCompleted\)return\s*if\(!canResumeNativePractice\(r\)\)/)
- assert.match(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\);return\}\s*if\(nativeGoAwayReady\(r\)\)reconnect\(r\)/)
+ assert.match(native,/nativeMiniFarewell\(captionRows,r\.locale\)&&deepRestCloseAllowed\(r\.captureSpec,[^\n]+\)\)\{finishMiniFarewell\(r\);return\}\s*if\(nativeGoAwayReady\(r\)\)reconnect\(r\)/)
 })
 
 test('native Express end modal reuses the next coach portrait card and flushes before continuation',()=>{
  const card=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
- assert.match(native,/nextLessonCoachId=phase==='ended'&&mini&&spec\?\.compactExpress===true&&spec\.protocolCourseId==='express-relax'&&spec\.coachId===personaId&&expressRelaxCompletionTarget\(locale,personaId\)\?personaId:null/)
+ assert.match(native,/nextLessonCoachId=phase==='ended'&&mini&&spec\?\.compactExpress===true&&spec\.protocolCourseId==='express-relax'&&spec\.coachId===personaId&&expressRelaxCompletionTarget\(locale,personaId\)&&\(!isDeepRestSpec\(spec\)\|\|sampleProtocol\?\.rows\?\.some\([^\n]+\)\)\?personaId:null/)
  assert.match(native,/nativeEnd nextLessonCoachId=\{nextLessonCoachId\}/)
  assert.match(modal,/const expressModal=!canContinue&&Boolean\(nextLessonCoachId\)/)
  assert.match(modal,/expressModal&&\(expressFeedback\|\|<ExpressRelaxNextLesson[^\n]+busy=\{saving\} compact onContinue=\{\(\)=>onChoice\('next-lesson'\)\}/)
