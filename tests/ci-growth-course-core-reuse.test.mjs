@@ -345,9 +345,13 @@ test('IA Core proof accepts only exact existing Messenger UI source changes and 
     const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:'codex/public-book-library',GITHUB_SHA:merge,HH_PR_HEAD:head,HH_EVENT_BASE:base,...opts.env};
     const exit=()=>{failed=true;throw new Error('expected fallback');};
     const git=(_cmd,args)=>{
+      const coreBlob=opts.core||'5e3a459dc70f8bcd5a83e9e8cbe31b0a5dbf0189';
+      const routerBlob=opts.router||'80665a0c3531989d71e93d6e69ef6ef6d53ef900';
       const rev={'HEAD':merge,'HEAD^1':base,'HEAD^2':head,
-        [base+':.github/workflows/hh-pr-core-release.yml']:opts.core||'5e3a459dc70f8bcd5a83e9e8cbe31b0a5dbf0189',
-        [base+':scripts/ci-quick-route.mjs']:opts.router||'80665a0c3531989d71e93d6e69ef6ef6d53ef900'};
+        [base+':.github/workflows/hh-pr-core-release.yml']:coreBlob,
+        [base+':scripts/ci-quick-route.mjs']:routerBlob,
+        'HEAD:.github/workflows/hh-pr-core-release.yml':opts.candidateCore||coreBlob,
+        'HEAD:scripts/ci-quick-route.mjs':opts.candidateRouter||routerBlob};
       if(args[0]==='rev-parse' && rev[args[1]])return rev[args[1]]+'\n';
       if(args[0]==='merge-base'){if(opts.diverged)throw new Error('diverged');return '';}
       if(args[0]==='diff')return rows.flat().join(z)+z;
@@ -361,6 +365,10 @@ test('IA Core proof accepts only exact existing Messenger UI source changes and 
   const testRow=['M','tests/messages-simple-inbox.test.mjs'];
   assert.equal(accepted([ui]),true);
   assert.equal(accepted([ui,testRow]),true);
+  const reviewedCacheCore='9e0da24ec49147ad819be43ddb475921ba4b2e3c';
+  assert.equal(accepted([ui],{core:reviewedCacheCore}),true);
+  assert.equal(accepted([ui],{candidateCore:reviewedCacheCore}),false);
+  assert.equal(accepted([ui],{candidateRouter:'d'.repeat(40)}),false);
   for(const rows of [[testRow],[['A',ui[1]]],[['D',ui[1]]],
     [ui,['M','components/app/messages-bottom-navigation.jsx']],
     [ui,['M','package.json']],[ui,['M','.github/workflows/ia-v2.yml']],

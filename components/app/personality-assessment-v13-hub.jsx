@@ -8,6 +8,7 @@ import V13WhoResult from './v13-who-result'
 import V13ExternalResult from './v13-external-result'
 import {hasExternalForm,externalRecorded,externalRecords,displayedExternalValues} from '@/lib/app/v13-external-results.mjs'
 import {v14Lesson as v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
+import {completedV13RailSlots} from '@/lib/app/personality-v13-lesson-rail.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {v13Progress,launchV13Measurement} from '@/lib/app/personality-v13-progress.mjs'
@@ -18,6 +19,7 @@ import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
 import {V14_COURSE_MODULES as modules,V14_COURSE_X,v14ReuseHistory} from '@/lib/app/personality-v14-course.mjs'
 import {v13LibraryHref,v13OwnedHistory,v13RetakeHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
 import {TestDynamics} from './test-dynamics'
+import {celebrationLessonProgress} from '@/lib/app/test-completion-celebration.mjs'
 import PersonalityStar from './personality-star'
 import styles from './self-discovery.module.css'
 const V13InlineRunner=dynamic(()=>import('./app-workspace').then(m=>m.V13InlineRunner))
@@ -93,11 +95,11 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  async function launch(s,p,lessonFlow=false,audio=false){
   if(!confirmed||inFlight.current)return
   const token=active.current;inFlight.current=true;setBusy(true);setError(false)
-  try{const target=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,lessonFlow,audio,inline:lessonFlow,isCurrent:()=>active.current===token});if(active.current===token){if(lessonFlow){setPracticeLesson(activeLesson.number);if(target.completed)await returnToPractice(token);else setInlineRun({...target,owner:state.id,lesson:activeLesson.number,locale:p.locale,audio})}else window.location.assign(target)}}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
+  try{const target=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,lessonFlow,audio,inline:lessonFlow,isCurrent:()=>active.current===token});if(active.current===token){if(lessonFlow){setPracticeLesson(activeLesson.number);if(target.completed)await returnToPractice(token);else setInlineRun({...target,owner:state.id,lesson:activeLesson.number,locale:p.locale,audio,lessonProgress:celebrationLessonProgress(activeLesson.lesson.tests,progress,s.slotId)})}else window.location.assign(target)}}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
  }
  const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p);return}}}
 
- if(ready&&confirmed&&inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number)return <V13InlineRunner key={state.id+':'+inlineRun.runId} id={inlineRun.runId} owner={state.id} definitionId={inlineRun.definitionId} locale={inlineRun.locale} displayLocale={locale} lesson={inlineRun.lesson} audio={inlineRun.audio} onReturn={closeInline}/>
+ if(ready&&confirmed&&inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number)return <V13InlineRunner key={state.id+':'+inlineRun.runId} id={inlineRun.runId} owner={state.id} definitionId={inlineRun.definitionId} locale={inlineRun.locale} displayLocale={locale} lesson={inlineRun.lesson} audio={inlineRun.audio} completedSlots={completedV13RailSlots(activeLesson.lesson,progress,confirmed,slot=>externalRecorded(journal.entries,slot))} onReturn={closeInline} lessonProgress={inlineRun.lessonProgress}/>
  if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} row={activeLesson} locale={locale} initialPractice={practiceLesson===activeLesson.number||initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} owner={state.id} journalEntries={journal.entries} onWhoSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{setPracticeLesson(null);if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
  return <main className={styles.page+' '+pathStyles.page} data-cabinet-theme="daybook" data-personality-assessment-v13-hub>
   <header className={pathStyles.hero} style={{backgroundImage:'linear-gradient(90deg,#172d1bea 0%,#263922ab 48%,#60472033 100%),url('+hero+')'}}>
@@ -116,7 +118,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
    <button type="button" aria-pressed={tab==='results'} onClick={()=>{interacted.current=true;setTab('results')}}><BarChart3 size={23} aria-hidden="true"/><span>{v.results}</span></button>
   </nav>
   {!ready&&<section className={pathStyles.notice}><p role={state.phase==='error'?'alert':'status'}>{state.phase==='error'?t.error:state.phase==='guest'?t.signin:t.loading}</p>{state.phase==='guest'&&signIn}{state.phase==='error'&&<button type="button" className={pathStyles.secondary} onClick={onRetry}>{t.retry}</button>}</section>}
-  {ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b><p data-v13-external-summary>{externalSummary.scores}: {externalSaved}/{externalSlots.length} · {externalSummary.lessons}: {allPractices}/16</p>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
+  {tab==='feed'&&ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b><p data-v13-external-summary>{externalSummary.scores}: {externalSaved}/{externalSlots.length} · {externalSummary.lessons}: {allPractices}/16</p>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
   {tab==='feed'&&<div className={pathStyles.timeline} data-v13-course-path>
   {cards.map((card,mi)=>{
    const m=modules[mi],active=current?.module===mi,finished=card.lessons.every(l=>l.done)
@@ -148,46 +150,57 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
    </section>
   })}
   </div>}
-  {tab==='results'&&<div className={pathStyles.results} data-v13-results-tab>
-   {confirmed&&<section className={pathStyles.report}><h2>{externalSummary.scores} · {externalSaved}/{externalSlots.length}</h2>{externalSlots.map(slot=>{const Result=slot.definitionKey==='who-5'?V13WhoResult:V13ExternalResult;return <details key={slot.slotId}><summary>{slot.name} · {slot.scales[locale]}</summary><Result slot={slot} locale={locale} owner={state.id} entries={journal.entries} onSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)}/></details>})}</section>}
-   {ready&&<section className={pathStyles.report} data-v13-lesson-scores>
-    <h2>{({ru:'Результаты 16 занятий',en:'Results of the 16 lessons',es:'Resultados de las 16 lecciones'})[locale]}</h2>
-    <p>{({ru:'Баллы тестов курса и лучи звезды личности измеряют разные свойства. Здесь показаны исходные шкалы каждого занятия; результаты из истории не считаются завершением занятия.',en:'Course test scores and personality star rays measure different constructs. Here are the original lesson scales; history results do not establish lesson completion.',es:'Las pruebas del curso y los ejes de la estrella miden constructos distintos. Aquí se muestran las escalas originales; el historial no acredita la finalización.'})[locale]}</p>
-    {modules.flatMap(m=>m.lessons).map((lesson,i)=>{
-     const scoreCopy=({ru:{course:'В занятии',history:'Из личной истории',external:'Внешний результат (самостоятельный ввод)',range:'Диапазон'},en:{course:'In this lesson',history:'From personal history',external:'External result (self-entered)',range:'Range'},es:{course:'En esta lección',history:'Del historial personal',external:'Resultado externo (autoregistrado)',range:'Rango'}})[locale]
-     const format=n=>new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(n)
-     return <section key={lesson.id} data-v13-lesson-score={i+1}><h3>{i+1}. {lesson.title[locale]}</h3>
-      {lesson.tests.map(slot=>{
-       const course=confirmed?(progress.get(slot.slotId)?.measured||[]):[]
-       const history=v13OwnedHistory([slot],state.results,state.id,verifiedHistoryResult)
-       const latest=Object.values(history.reduce((out,r)=>{const k=r.instrumentLocale;if(!out[k]||Date.parse(r.measurementAt)>Date.parse(out[k].measurementAt))out[k]=r;return out},{}))
-       const external=confirmed&&hasExternalForm(slot)?externalRecords(journal.entries,slot.definitionKey):[]
-       return <div key={slot.slotId} data-v13-lesson-test={slot.definitionKey}><strong>{slot.name}</strong> <small>{slot.tier==='A'?'Basic A':'Advanced B'}</small>
-        {latest.map(r=><div key={r.id}><small>{course.some(c=>c.id===r.id)?scoreCopy.course:scoreCopy.history} · {r.instrumentLocale.toUpperCase()}</small>
-         {(r.dimensions||[]).filter(d=>Number.isFinite(d.value)&&Number.isFinite(d.min)&&Number.isFinite(d.max)&&d.min<d.max&&d.value>=d.min&&d.value<=d.max).map(d=><div key={d.key}><span>{d.sourceConstruct||d.label||slot.scales[locale]}: <b>{format(d.value)}</b> · {scoreCopy.range} {format(d.min)}–{format(d.max)}</span><meter min={d.min} max={d.max} value={d.value} aria-label={d.sourceConstruct||d.key}/></div>)}
-         <Link href={'/'+r.instrumentLocale+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(locale)} prefetch={false}>{({ru:'Открыть результат',en:'Open result',es:'Abrir resultado'})[locale]}</Link>
-        </div>)}
-        {external.slice(0,slot.definitionKey==='ecr-rs'?external.length:1).map(r=><div key={r.id}><small>{scoreCopy.external}{r.target?' · '+r.target:''}</small>{(slot.definitionKey==='who-5'?[{key:'who-5',label:{en:'Well-being',ru:'Благополучие',es:'Bienestar'},value:r.score,min:0,max:100}]:displayedExternalValues(r)).map(d=><div key={d.key}>{d.label[locale]}: <b>{format(d.value)}</b> · {scoreCopy.range} {format(d.min)}–{format(d.max)}<meter min={d.min} max={d.max} value={d.value} aria-label={d.label[locale]}/></div>)}</div>)}
-        {!latest.length&&!external.length&&<p>{t.no}</p>}
-       </div>
-      })}
-     </section>
-    })}
-   </section>}
-   <section className={pathStyles.report} data-v14-shared-x><h2>BESSI-96 · X</h2><p>{({ru:'Единый дополнительный профиль навыков: 96 вопросов, семь лучей звезды. Пока методика не допущена; повторное прохождение по занятиям не требуется.',en:'One shared skills profile: 96 questions, seven star rays. Admission pending; no repeated lesson attempts.',es:'Un perfil de habilidades compartido: 96 preguntas, siete ejes. Pendiente de aprobación; sin repetir por lección.'})[locale]} · {V14_COURSE_X.axisIds.length}</p></section>
-   {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries}/>}
-   {ready?modules.map((m,mi)=>{
+  {tab==='results'&&<div className={pathStyles.results} data-v13-results-tab data-v13-lesson-scores>
+   {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries} testCoverage={allSlots.filter(slot=>v13OwnedHistory([slot],state.results,state.id,verifiedHistoryResult).length||(confirmed&&hasExternalForm(slot)&&externalRecorded(journal.entries,slot))).length} renderGroups={({groupAxes,renderAxis})=>modules.map((m,mi)=>{
+    const axes=groupAxes(mi),axisCount=axes.filter(a=>a.value!==null).length
     const slots=m.lessons.flatMap(l=>l.tests)
     const history=v13OwnedHistory(slots,state.results,state.id,verifiedHistoryResult)
     const measured=confirmed?slots.filter(s=>progress.get(s.slotId)?.measured.length).length:0
-    return <section className={pathStyles.report} key={m.id} data-v13-module-report={mi+1}><h2>{mi+1}. {m.title[locale]}</h2><p>{v.program}: {confirmed?measured+' / '+slots.length:v.pending}</p><details><summary>{v.history} · {history.length}<ChevronDown size={19}/></summary><p>{t.note}</p>{history.length===0?<p>{t.no}</p>:['en','ru'].map(lang=>{
-     const rows=history.filter(r=>r.instrumentLocale===lang)
-     return rows.length>0?<div key={lang}><h3>{t.source}: {lang.toUpperCase()}</h3><TestDynamics results={rows} locale={locale==='es'?'en':locale} resultSourceQuery={v13SourceQuery(locale)} canRetake={id=>confirmed&&!pending.current&&Boolean(retake(id))} busy={busy} onRetake={launchRetake}/></div>:null
-    })}</details></section>
-   }):<p className={pathStyles.notice}>{t.signin}</p>}
+    const scoreCopy=({ru:{course:'В занятии',history:'Из личной истории',external:'Внешний результат · самостоятельный ввод',range:'Диапазон',tests:'Тесты с результатами',axes:'Измеренные оси',axisDetails:'Показатели звезды',empty:'Не измерено',open:'Подробнее',externalForm:'Внести внешний результат',externalEdit:'Внешний результат · просмотр и ввод',scoresNote:'Баллы тестов и лучи звезды измеряют разные свойства. История и самостоятельно введённые результаты не подтверждают завершение занятия.'},en:{course:'In this lesson',history:'From personal history',external:'External result · self-entered',range:'Range',tests:'Tests with results',axes:'Measured rays',axisDetails:'Star measures',empty:'Not measured',open:'Details',externalForm:'Enter external result',externalEdit:'External result · view or enter',scoresNote:'Test scores and star rays measure different constructs. History and self-entered scores do not prove lesson completion.'},es:{course:'En esta lección',history:'Del historial personal',external:'Resultado externo · autorregistrado',range:'Rango',tests:'Pruebas con resultados',axes:'Ejes medidos',axisDetails:'Medidas de la estrella',empty:'Sin medir',open:'Detalles',externalForm:'Introducir resultado externo',externalEdit:'Resultado externo · ver o introducir',scoresNote:'Las puntuaciones y los ejes miden constructos distintos. El historial y los resultados autorregistrados no acreditan la finalización.'}})[locale]
+    const format=n=>new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(n)
+    const slotRows=new Map(slots.map(slot=>{
+     const course=confirmed?(progress.get(slot.slotId)?.measured||[]):[]
+     const rows=v13OwnedHistory([slot],state.results,state.id,verifiedHistoryResult)
+     const latest=Object.values(rows.reduce((out,r)=>{const k=r.instrumentLocale;if(!out[k]||Date.parse(r.measurementAt)>Date.parse(out[k].measurementAt))out[k]=r;return out},{}))
+     const external=confirmed&&hasExternalForm(slot)?externalRecords(journal.entries,slot.definitionKey):[]
+     return [slot.slotId,{course,latest,external}]
+    }))
+    const testsWithResults=slots.filter(slot=>{const row=slotRows.get(slot.slotId);return row.latest.length||row.external.length}).length
+    return <section className={pathStyles.report+' '+pathStyles.resultGroup} key={mi} data-v13-module-report={mi+1}>
+     <details>
+      <summary className={pathStyles.resultGroupHead}><span><strong>{mi+1}. {m.title[locale]}</strong><small>{scoreCopy.axes}: {axisCount}/{axes.length} · {scoreCopy.tests}: {testsWithResults}/{slots.length}</small></span><ChevronDown size={21} aria-hidden="true"/></summary>
+      <div className={pathStyles.resultGroupBody}>
+       <p>{v.program}: {confirmed?measured+' / '+slots.length:v.pending}</p>
+       <details className={pathStyles.resultDisclosure}><summary>{scoreCopy.axisDetails}<ChevronDown size={17}/></summary>{axes.map(renderAxis)}</details>
+       {m.lessons.map((lesson,li)=><section className={pathStyles.resultLesson} key={lesson.id||li} data-v13-lesson-score={mi*4+li+1}><h3>{mi*4+li+1}. {lesson.title[locale]}</h3>
+        {lesson.tests.map(slot=>{
+         const {course,latest,external}=slotRows.get(slot.slotId)
+         const Result=slot.definitionKey==='who-5'?V13WhoResult:V13ExternalResult
+         return <article className={pathStyles.resultTest} key={slot.slotId} data-v13-lesson-test={slot.definitionKey}>
+          <div className={pathStyles.resultTestHead}><strong>{slot.name}</strong>{!latest.length&&!external.length?<small>{scoreCopy.empty}</small>:<small>{slot.tier==='A'?'Basic A':'Advanced B'}</small>}</div>
+          <small className={pathStyles.resultConstruct}>{slot.scales[locale]}</small>
+          {latest.map(r=><div className={pathStyles.resultAttempt} key={r.id}><small>{course.some(c=>c.id===r.id)?scoreCopy.course:scoreCopy.history} · {r.instrumentLocale.toUpperCase()} · {new Date(r.measurementAt).toLocaleDateString(locale)}</small>
+           {(r.dimensions||[]).filter(d=>Number.isFinite(d.value)&&Number.isFinite(d.min)&&Number.isFinite(d.max)&&d.min<d.max&&d.value>=d.min&&d.value<=d.max).map(d=><div className={pathStyles.resultScale} key={d.key}><div><span>{d.sourceConstruct||d.label||slot.scales[locale]}</span><b>{format(d.value)}</b></div><meter min={d.min} max={d.max} value={d.value} aria-label={d.sourceConstruct||d.key}/><small>{scoreCopy.range} {format(d.min)}–{format(d.max)}</small></div>)}
+           <Link className={pathStyles.resultLink} href={'/'+r.instrumentLocale+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(locale)} prefetch={false}>{scoreCopy.open} <ArrowRight size={15}/></Link>
+          </div>)}
+          {external.slice(0,slot.definitionKey==='ecr-rs'?external.length:1).map(r=><div className={pathStyles.resultAttempt} key={r.id}><small>{scoreCopy.external}{r.target?' · '+r.target:''}</small>{(slot.definitionKey==='who-5'?[{key:'who-5',label:{en:'Well-being',ru:'Благополучие',es:'Bienestar'},value:r.score,min:0,max:100}]:displayedExternalValues(r)).map(d=><div className={pathStyles.resultScale} key={d.key}><div><span>{d.label[locale]}</span><b>{format(d.value)}</b></div><meter min={d.min} max={d.max} value={d.value} aria-label={d.label[locale]}/><small>{scoreCopy.range} {format(d.min)}–{format(d.max)}</small></div>)}</div>)}
+          {confirmed&&hasExternalForm(slot)&&<details className={pathStyles.resultDisclosure}><summary>{external.length?scoreCopy.externalEdit:scoreCopy.externalForm}<ChevronDown size={15}/></summary><Result slot={slot} locale={locale} owner={state.id} entries={journal.entries} onSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)}/></details>}
+         </article>
+        })}
+       </section>)}
+       <details className={pathStyles.resultDisclosure}><summary>{v.history} · {history.length}<ChevronDown size={19}/></summary><p>{t.note}</p>{history.length===0?<p>{t.no}</p>:['en','ru','es'].map(lang=>{
+        const rows=history.filter(r=>r.instrumentLocale===lang)
+        return rows.length>0?<div key={lang}><h3>{t.source}: {lang.toUpperCase()}</h3><TestDynamics results={rows} locale={locale==='es'?'en':locale} resultSourceQuery={v13SourceQuery(locale)} canRetake={id=>confirmed&&!pending.current&&Boolean(retake(id))} busy={busy} onRetake={launchRetake}/></div>:null
+       })}</details>
+       <p>{scoreCopy.scoresNote}</p>
+      </div>
+     </details>
+    </section>
+   })}/>}
+   {ready&&journal.phase==='error'&&<button type="button" className={pathStyles.secondary} onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}
    {ready&&<Link className={pathStyles.primary} href={'/'+(locale==='es'?'en':locale)+'/app/history'} prefetch={false}>{t.all} <ArrowRight size={19}/></Link>}
   </div>}
-  <details className={pathStyles.about}><summary>{v.about}<ChevronDown size={18}/></summary><p>{t.intro}</p><p>{t.note}</p><p>{x.privacy}</p><Link href={'/'+locale+'/app/daybook/self-discovery'} prefetch={false}>{t.legacy} →</Link></details>
+  <details className={pathStyles.about}><summary>{v.about}<ChevronDown size={18}/></summary><p>{t.intro}</p><p>{t.note}</p><p>{x.privacy}</p>{tab==='results'&&<div data-v14-shared-x><h3>BESSI-96 · X</h3><p>{({ru:'Единый дополнительный профиль навыков: 96 вопросов, семь лучей звезды. Пока методика не допущена; повторное прохождение по занятиям не требуется.',en:'One shared skills profile: 96 questions, seven star rays. Admission pending; no repeated lesson attempts.',es:'Un perfil de habilidades compartido: 96 preguntas, siete ejes. Pendiente de aprobación; sin repetir por lección.'})[locale]} · {V14_COURSE_X.axisIds.length}</p></div>}<Link href={'/'+locale+'/app/daybook/self-discovery'} prefetch={false}>{t.legacy} →</Link></details>
   {tab==='feed'&&ready&&confirmed&&<footer className={pathStyles.footer}>{footerLesson?<button type="button" className={pathStyles.primary} onClick={continueLesson}><Flower2 size={24} aria-hidden="true"/>{v.next} {footerLesson.number}<ArrowRight size={22}/></button>:<button type="button" className={pathStyles.primary} onClick={()=>setTab('results')}>{completed===16?v.allDone:v.results}<ArrowRight size={22}/></button>}</footer>}
  </main>
 }

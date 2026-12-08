@@ -30,9 +30,13 @@ test('live tokens preserve each approved base voice and select exact mode only i
   assert.throws(()=>geminiFreeLiveSetup(internal)); assert.throws(()=>normalizeGeminiFreeLiveStart({...body,courseSessionId:ANTI_STRESS_SESSION_IDS[0]}))
   const therapy=geminiFreeLiveSetup(internal,{trustedTherapy:true})
   assert.equal(ordinary.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice);assert.equal(therapy.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice)
-  assert.ok(ordinary.systemInstruction.parts[0].text.includes(coachVocalDelivery(id,locale,voice,'coaching')))
-  assert.ok(therapy.systemInstruction.parts[0].text.includes(coachVocalDelivery(id,locale,voice,'therapy')))
-  assert.ok(!therapy.systemInstruction.parts[0].text.includes(coachVocalDelivery(id,locale,voice,'coaching')))
+  assert.ok(ordinary.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,'coaching')))
+  assert.ok(therapy.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,'therapy')))
+  assert.ok(!therapy.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,'coaching')))
+  if(id==='caesar'&&locale==='en')for(const setup of [ordinary,therapy]){
+   assert.match(setup.systemInstruction.parts[0].text,/75–85 words per minute/)
+   assert.doesNotMatch(setup.systemInstruction.parts[0].text,/120 words per minute|95 words per minute/)
+  }
   assert.equal(therapy.realtimeInputConfig.automaticActivityDetection.silenceDurationMs,1400)
  }
  assert.equal(coachAudioModeForCourse(coachProgramSettings(ANTI_STRESS_PROGRAM_ID)),'therapy')
@@ -70,7 +74,7 @@ test('exact outgoing provider JSON and browser socket agree for each approved RU
   const request={now,...opts,fetcher:async(_url,o)=>{sent=JSON.parse(o.body);return {ok:true,status:200,json:async()=>({name:'auth_tokens/synthetic-audio-profile'})}}}
   const token=mode==='therapy'?await issueGeminiAntiStressLiveToken(privateEnv,start,request):await issueGeminiFreeLiveToken(config,start,request)
   const setup=sent.bidiGenerateContentSetup;assert.ok(sent.fieldMask.split(',').includes('systemInstruction'))
-  assert.ok(setup.systemInstruction.parts[0].text.includes(coachVocalDelivery(id,locale,voice,mode)))
+  assert.ok(setup.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,mode)))
   assert.equal(token.audioProfile.version,COACH_AUDIO_PROFILE_VERSION);assert.equal(token.audioProfile.mode,mode);assert.equal(token.audioProfile.voiceName,voice)
   assert.equal(token.audioProfile.silenceDurationMs,mode==='therapy'?1400:900)
   const socket=geminiLiveSetupForToken(token,start).setup
@@ -79,7 +83,7 @@ test('exact outgoing provider JSON and browser socket agree for each approved RU
   assert.throws(()=>geminiLiveSetupForToken({...token,audioProfile:null},start))
   const {audioProfile,...legacy}=token;
   if(mode==='therapy')assert.throws(()=>geminiLiveSetupForToken(legacy,start));else assert.equal(geminiLiveSetupForToken(legacy,start).setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice);
-  if(mode==='coaching')assert.ok(!setup.systemInstruction.parts[0].text.includes(coachVocalDelivery(id,locale,voice,'therapy')));
+  if(mode==='coaching')assert.ok(!setup.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,'therapy')));
  }
  const ui=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  assert.ok(ui.includes('geminiLiveSetupForToken(token,r)'));assert.ok(ui.includes('[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,nativeSelected]'));assert.ok(ui.includes('data-coach-audio-profile-mode={runtime.current?.ready?'))
@@ -90,12 +94,12 @@ test('Russian Mira Live alone retains Erinome and the Russian presentation voice
  for(const mode of ['coaching','therapy']){
   const baseline=coachVocalDelivery('mira','ru','Erinome',mode)
   const live=coachLiveVocalDelivery('mira','ru','Erinome',mode)
-  assert.ok(live.includes(baseline));assert.ok(live.includes(MIRA_RU_LIVE_DELIVERY))
+  assert.match(live,/VOICE DELIVERY PROFILE/);assert.ok(live.includes(MIRA_RU_LIVE_DELIVERY))
   assert.ok(!baseline.includes(MIRA_RU_LIVE_DELIVERY),'recorded TTS stays unchanged')
   assert.match(live,/без английского или иного иностранного акцента/)
   assert.match(live,/после переподключения/)
   const en=coachVocalDelivery('mira','en','Sulafat',mode)
-  assert.ok(coachLiveVocalDelivery('mira','en','Sulafat',mode).startsWith(en+' '));assert.match(coachLiveVocalDelivery('mira','en','Sulafat',mode),/PRESENTATION VOICE CONTINUITY/)
+  assert.match(coachLiveVocalDelivery('mira','en','Sulafat',mode),/VOICE DELIVERY PROFILE/);assert.match(coachLiveVocalDelivery('mira','en','Sulafat',mode),/PRESENTATION VOICE CONTINUITY/)
   assert.equal(coachLiveVocalDelivery('mira','ru','Gacrux',mode),coachVocalDelivery('mira','ru','Gacrux',mode))
  }
  const start=normalizeGeminiFreeLiveStart(body)

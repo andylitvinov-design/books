@@ -245,3 +245,107 @@ test('unverified opening repair retains exact consent but never replays the auth
   assert.ok(!plan.instruction.includes(question))
  }
 })
+
+
+test('a delayed final ASR caption completes its original voiced turn exactly once',async()=>{
+ const {nativeRuntimeScenarioSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {createAntiStressObservedTranscript,markMissingNativeCaption}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+ const {createFreeTurnDirector,FREE_TURN_DIRECTOR_TOOL}=await import('../lib/coaching/free-coach-turn-director.mjs')
+ for(const controlled of [false,true])for(const locale of ['ru','en'])for(const textlessFinal of [false,true]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId:'alex',relaxPreferences:true,compactExpress:true})
+  const cap=createNativeRehearsalCapture('delayed-caption',spec),gate=new NativeCoachInputGate(),captions=createAntiStressObservedTranscript()
+  const director=controlled?createFreeTurnDirector({capture:cap}):null
+  cap.observe({outputTranscription:{text:spec.fields[0].question},turnComplete:true},1)
+  gate.noteSentFrame(.03,64);director?.humanTurn()
+  let now=1000,completed=0
+  const process=raw=>{
+   const content=gate.reconcileInputCompletion(raw,now++)
+   let observed=markMissingNativeCaption(gate.observedContent(content),{humanSpeech:gate.userSpeech,priorText:captions.snapshot().user})
+   director?.observeInput(observed)
+   if(!director)observed=gate.filterHumanReply(observed,[],now).content
+   cap.observe(observed,now);const rows=captions.observe(observed,now)
+   if(content.turnComplete){completed++;director?.complete();gate.finishCoachTurn()}
+   return {content,rows}
+  }
+  const yes=spec.fields[0].options[0].value
+  if(textlessFinal)process({inputTranscription:{text:yes,finished:false}})
+  if(director){director.toolCall({functionCalls:[{id:'late-1',name:FREE_TURN_DIRECTOR_TOOL,args:{}}]});gate.beginCoachTurn()}
+  const held=process({turnComplete:true})
+  assert.equal(held.content.turnComplete,undefined)
+  assert.equal(gate.awaitingInputCompletion(),true)
+  assert.equal(gate.canSend(2000),false,'another microphone turn cannot replace this answer')
+  assert.equal(cap.snapshot().rows.length,0)
+  const final=process({inputTranscription:textlessFinal?{finished:true}:{text:yes,finished:true}})
+  assert.equal(final.content.turnComplete,true)
+  assert.equal(final.rows.find(row=>row.role==='client')?.text,yes)
+  assert.equal(cap.snapshot().rows[0]?.value,yes)
+  assert.equal(completed,1)
+  assert.equal(gate.awaitingInputCompletion(),false)
+  assert.equal(gate.expireInputCompletion(5000),null)
+  if(director)assert.match(director.nextContinuation()?.realtimeInput.text||'',/Readiness is verified/)
+  assert.equal(gate.observedContent({inputTranscription:{text:yes,finished:true}}).inputTranscription,undefined,'duplicates after completion cannot fill another field')
+ }
+})
+
+test('Phase 0 uses delayed final speech without accepting an interim navigation choice',async()=>{
+ const {createAntiStressObservedTranscript}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+ const {chooseResume}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ for(const locale of ['ru','en']){
+  const gate=new NativeCoachInputGate(),captions=createAntiStressObservedTranscript(),text=locale==='ru'?'Продолжим':'Continue'
+  gate.noteSentFrame(.03,64)
+  captions.observe(gate.reconcileInputCompletion({inputTranscription:{text,finished:false}},1000),1)
+  assert.deepEqual(captions.observe(gate.reconcileInputCompletion({turnComplete:true},1100),2),[])
+  const final=gate.reconcileInputCompletion({inputTranscription:{finished:true}},1150)
+  const row=captions.observe(final,3).find(value=>value.role==='client')
+  assert.equal(chooseResume(row?.text,locale,{humanSpeech:gate.userSpeech,rejected:row?.rejected===true,allowContinue:true}),'continue')
+ }
+})
+
+test('missing or rejected final ASR has a fixed bound and never promotes a draft',async()=>{
+ const {createAntiStressObservedTranscript}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+ const gate=new NativeCoachInputGate(),captions=createAntiStressObservedTranscript()
+ gate.noteSentFrame(.03,64)
+ captions.observe(gate.reconcileInputCompletion({inputTranscription:{text:'Yes',finished:false}},1000),1)
+ captions.observe(gate.reconcileInputCompletion({turnComplete:true},1100),2)
+ assert.equal(gate.inputCompletionWait(1100),1200)
+ assert.equal(gate.reconcileInputCompletion({turnComplete:true},1800).turnComplete,undefined)
+ assert.equal(gate.inputCompletionWait(1800),500,'a duplicate boundary cannot extend the deadline')
+ assert.equal(gate.expireInputCompletion(2299),null)
+ const rejected=gate.expireInputCompletion(2300)
+ assert.deepEqual(rejected,{turnComplete:true,inputRejected:true})
+ assert.equal(gate.reconcileInputCompletion(rejected,2300).turnComplete,true)
+ const rows=captions.observe(rejected,3)
+ assert.equal(rows[0].rejected,true)
+ assert.equal(rows[0].text,'')
+ gate.finishCoachTurn()
+ assert.equal(gate.observedContent({inputTranscription:{text:'Yes',finished:true}}).inputTranscription,undefined)
+ const invalid=new NativeCoachInputGate();invalid.noteSentFrame(.03,64)
+ assert.deepEqual(invalid.reconcileInputCompletion({turnComplete:true,inputRejected:true},0),{turnComplete:true,inputRejected:true})
+ assert.equal(invalid.awaitingInputCompletion(),false)
+})
+
+test('final caption waiting keeps microphone, echo and cancellation fences',()=>{
+ const fake={inputTranscription:{text:'Yes',finished:true},turnComplete:true}
+ const silent=new NativeCoachInputGate()
+ assert.equal(silent.reconcileInputCompletion(fake,0),fake)
+ assert.equal(silent.observedContent(fake).inputTranscription,undefined)
+ assert.equal(silent.awaitingInputCompletion(),false)
+ for(const cancel of ['transport','interrupt']){
+  const gate=new NativeCoachInputGate();gate.noteSentFrame(.03,64)
+  gate.reconcileInputCompletion({turnComplete:true},0)
+  if(cancel==='transport')gate.resetTransport(100)
+  else{gate.reconcileInputCompletion({interrupted:true},100);gate.finishCoachTurn()}
+  assert.equal(gate.expireInputCompletion(2000),null)
+  assert.equal(gate.observedContent(fake).inputTranscription,undefined)
+ }
+ const echo=new NativeCoachInputGate(),phrase='Please take a comfortable seated position'
+ echo.noteSentFrame(.03,64);echo.beginCoachTurn();echo.playbackStart()
+ echo.reconcileInputCompletion({turnComplete:true},0)
+ const output=echo.reconcileInputCompletion({inputTranscription:{text:phrase,finished:true}},100,phrase)
+ assert.equal(output.turnComplete,undefined)
+ assert.equal(echo.awaitingInputCompletion(),true,'speaker echo cannot settle a missing client caption')
+ const normal=new NativeCoachInputGate();normal.noteSentFrame(.03,64)
+ normal.reconcileInputCompletion({inputTranscription:{text:'Yes',finished:true}},100)
+ assert.equal(normal.reconcileInputCompletion({turnComplete:true},101).turnComplete,true)
+ assert.equal(normal.awaitingInputCompletion(),false,'normal final-first input has no added wait')
+})

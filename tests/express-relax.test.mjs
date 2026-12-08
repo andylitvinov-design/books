@@ -579,7 +579,7 @@ test('canonical private protocol page opens exact native checkpoints, not arbitr
   const rows=spec.fields.slice(0,1).map(f=>({fieldId:f.id,label:f.label,status:'candidate',value:f.options[0].value}))
   const entry={...nativeRehearsalJournalDraft({id,program:spec.program,courseSessionId:spec.courseSessionId,version:spec.version,mode:spec.mode,locale,coachId:lesson.coachId,rows,resumeCursor:closed?'complete':'start_permission'},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
   const view=readNativeProtocolPageJournal(entry)
-  assert.ok(view);assert.equal(view.coachId,lesson.coachId);assert.equal(view.sessionId,lesson.id);assert.equal(view.closed,closed);assert.equal(view.courseCompletionVerified,false)
+  assert.ok(view);assert.equal(view.coachId,lesson.coachId);assert.equal(view.sessionId,lesson.id);assert.equal(view.closed,compactExpress?false:closed);assert.equal(view.courseCompletionVerified,false)
   assert.equal(select(entry)?.entry,entry);assert.equal(select(entry,other),null)
   assert.equal(protocolPageSelection(wrap(entry),id),null)
   assert.equal(select({...entry,text:entry.text+'\n\nUnverified extra content'}),null)
@@ -613,17 +613,17 @@ test('canonical private protocol page opens exact native checkpoints, not arbitr
  assert.equal(select({id,kind:'note',locale:'ru',revision:1,tags:['note'],text:'Ordinary private note',goalId:null}),null)
 })
 
-test('Express protocol renders its full selected schema even with no captured answers',async()=>{
+test('Express protocol renders every executable field even with no captured answers',async()=>{
  const {readFileSync}=await import('node:fs')
  const component=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  const compact=component.slice(component.indexOf('if(lesson)return'),component.indexOf('\n return <section',component.indexOf('if(lesson)return')))
  assert.ok(compact.length>0)
- assert.match(compact,/const fields=spec\.fields\.filter\(field=>group\.fields\.includes\(field\.id\)\)/)
+ assert.match(compact,/const fields=visibleFields\.filter\(field=>group\.fields\.includes\(field\.id\)\)/)
  assert.doesNotMatch(compact,/group\.fields\.includes\(field\.id\)\s*&&/)
  assert.match(compact,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed':row\?\.status\|\|'pending'\}/)
  assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
  assert.match(compact,/\{row&&!checked&&<><button type="button" disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
- assert.match(compact,/onClick=\{\(\)=>setExcluded\(previous=>\[\.\.\.previous,\{fieldId:row\.fieldId,value:row\.value\}\]\)\}/)
+ assert.match(compact,/onClick=\{\(\)=>exclude\(row\)\}/)
  assert.match(compact,/data-native-capture-check="true"/)
  assert.match(compact,/data-native-review-check=\{checked\?'true':'false'\}/)
  assert.match(compact,/data-native-save-check=\{persisted\?'true':'false'\}/)
