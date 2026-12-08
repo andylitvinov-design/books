@@ -702,7 +702,7 @@ test('Merlin Live retains the recorded RU/EN voice identity and calm speaking di
   }
 })
 
-test('all eight public coaches lock the recorded RU/EN voice and share TTS delivery',()=>{
+test('all eight public coaches lock the recorded RU/EN voice and use approved Live delivery',()=>{
  for(const id of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])for(const locale of ['ru','en']){
    const voice=approvedGeminiVoice(id,locale)
    const alternative=GEMINI_COACH_VOICE_OPTIONS[id].find(v=>v!==voice)
@@ -710,7 +710,8 @@ test('all eight public coaches lock the recorded RU/EN voice and share TTS deliv
    const setup=geminiFreeLiveSetup(input)
    assert.equal(input.voiceName,voice)
    assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice)
-   assert.ok(setup.systemInstruction.parts[0].text.includes(coachVocalDelivery(id,locale,voice)))
+   assert.ok(setup.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice)))
+   if(id==='caesar'&&locale==='en')assert.doesNotMatch(setup.systemInstruction.parts[0].text,/120 words per minute|95 words per minute/)
  }
 })
 
