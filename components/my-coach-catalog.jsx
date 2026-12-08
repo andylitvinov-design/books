@@ -16,7 +16,6 @@ import {getPublicCoachStylePassport} from '@/lib/coaching/coach-style-passports-
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import MyCoachExpressStart from './my-coach-express-start'
-import MyCoachCommunicationStyle from './my-coach-communication-style'
 import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import MyCoachEditorialCard from './my-coach-editorial-card'
@@ -24,6 +23,8 @@ import { HeaderCreditProfile } from './header-credit-profile'
 import { MandatoryMessengerActions } from './mandatory-messenger-actions'
 import { whatsappEnquiryUrl, telegramEnquiryUrlFromWhatsApp } from '@/lib/whatsapp-enquiry'
 
+// This panel first mounts when a coach profile is expanded.
+const MyCoachCommunicationStyle = dynamic(() => import('./my-coach-communication-style'), { ssr: false })
 const IdeasDiscovery = dynamic(() => import('./ideas-discovery').then(module => module.IdeasDiscovery), { ssr: false })
 
 const words = {

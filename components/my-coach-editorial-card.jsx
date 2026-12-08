@@ -13,12 +13,16 @@ export default function MyCoachEditorialCard({preview,locale,categories}){
  const c=copy[locale]||copy.en
  const [open,setOpen]=useState(false)
  const [portraitFailed,setPortraitFailed]=useState(false)
+ const [compactPortraitFailed,setCompactPortraitFailed]=useState(false)
+ const compactPortrait=!compactPortraitFailed&&preview.directoryPortrait
+ const portrait=compactPortrait||preview.portrait
  const [audioFailed,setAudioFailed]=useState(false)
  const id='my-coach-editorial-'+preview.id
  return <article className={styles.card} data-my-coach-editorial-card={preview.id} id={id}>
   <div className={styles.cardPortrait} style={{position:'relative',display:'grid',placeItems:'center',background:preview.id==='carmen'?'#f5e1e4':'#f3e7cd'}} aria-hidden="true">
    <span style={{fontSize:42}}>{preview.symbol}</span>
-   {preview.portrait&&!portraitFailed&&<img src={preview.portrait} alt="" width={136} height={152} loading="lazy" decoding="async" onError={()=>setPortraitFailed(true)}
+   {portrait&&!portraitFailed&&<img src={portrait} alt="" width={136} height={152} loading="lazy" decoding="async" fetchPriority="low"
+    onError={()=>compactPortrait?setCompactPortraitFailed(true):setPortraitFailed(true)}
     style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}}/>}
   </div>
   <div className={styles.cardBody}>
