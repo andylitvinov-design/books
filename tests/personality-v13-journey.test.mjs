@@ -34,7 +34,8 @@ test('native first lesson, old course, V13 hub and private history remain separa
  assert.match(landing,/data-assessment-v13-hub/)
  assert.match(hub,/state.phase==='ready'/)
  assert.match(hub,/v13OwnedHistory\(slots,state.results,state.id,verifiedHistoryResult\)/)
- assert.match(hub,/\/ru\/app\/daybook\/self-discovery\/wellbeing/)
+ assert.match(landing,/\/ru\/app\/daybook\/self-discovery\/wellbeing/)
+ assert.doesNotMatch(hub,/\/ru\/app\/daybook\/self-discovery\/wellbeing/)
  assert.doesNotMatch(hub,/localStorage|sessionStorage|appFetch\('runs'/)
 })
 
