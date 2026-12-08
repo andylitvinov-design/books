@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createNativeCompletionGate,nativeCompletionInstruction} from '../lib/coaching/native-completion-consent.mjs'
-import {expressPracticeBudget,expressTimingForCoach,EXPRESS_RELAX_LIVE_COACH_IDS} from '../lib/coaching/express-dialogue-timing.mjs'
+import {EXPRESS_RELAX_LIVE_COACH_IDS} from '../lib/coaching/express-dialogue-timing.mjs'
+import {livePracticeBudget as expressPracticeBudget,livePracticeTiming as expressTimingForCoach} from '../lib/coaching/express-live-practice-quality.mjs'
+import {createAntiStressGuidedVoicePacer} from '../lib/coaching/anti-stress-guided-voice.mjs'
+import {nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
 const coach=text=>({role:'coach',text}),client=(text,rejected=false)=>({role:'client',text,rejected})
 for(const [locale,question,affirm] of [['ru','Готовы ли вы завершить практику?','Да, готов'],['en','Are you ready to finish the practice?','Yes'],['es','¿Está listo para terminar la práctica?','Sí']]){
  test(locale+' closure needs a distinct admitted human answer',()=>{
@@ -42,4 +45,21 @@ for(const id of EXPRESS_RELAX_LIVE_COACH_IDS)test(id+' reserves a minimum two-mi
  assert.equal(expressPracticeBudget(145,155,id),120)
  assert.equal(expressPracticeBudget(146,154,id),null)
  assert.equal(expressPracticeBudget(110,190,id),155)
+})
+
+test('new runtime does not return before full two minutes and never starts late',()=>{
+ const invite=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'merlin'}).fields.find(f=>f.id==='practice_permission').question
+ const start=(elapsed,remaining)=>{
+  const p=createAntiStressGuidedVoicePacer('anti_stress_mini','en',{coachId:'merlin',canStart:()=>true,qualityRuntime:true})
+  p.noteAudio();p.observe({outputTranscription:{text:invite},turnComplete:true},1000,elapsed-1,remaining+1);p.playbackEnd(1200)
+  p.observe({inputTranscription:{text:'Yes'},turnComplete:true},2000,elapsed,remaining)
+  p.noteAudio();p.observe({outputTranscription:{text:'A quiet moment.'},turnComplete:true},3000,elapsed+1,remaining-1);p.playbackEnd(4000)
+  return p
+ }
+ const late=start(146,154);assert.equal(late.nextCue(60000,204,96),null)
+ const early=start(145,155)
+ assert.equal(early.nextCue(40000,183,117),null)
+ assert.match(early.nextCue(121999,264,36)?.realtimeInput.text||'',/cue 2 of 3/)
+ const full=start(145,155)
+ assert.match(full.nextCue(122000,265,35)?.realtimeInput.text||'',/return-to-the-room/)
 })
