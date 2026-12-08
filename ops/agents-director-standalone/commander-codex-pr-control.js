@@ -1,5 +1,31 @@
 'use strict';
+// Reuse the existing HttpOnly owner session; never store credentials in JS.
+function createOwnerSession(fetcher){
+ let pending=null;
+ async function refresh(){
+  if(pending)return pending;
+  pending=(async()=>{
+   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
+   try{
+    const r=await fetcher('/api/commander-session',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal:ctrl.signal});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.authenticated===true&&j.owner===true)return j;
+    throw Object.assign(Error(j.error||'OWNER_CHECK_UNAVAILABLE'),{status:r.status});
+   }finally{clearTimeout(timer)}
+  })();
+  try{return await pending}finally{pending=null}
+ }
+ async function read(send){
+  const r=await send();
+  if(r.status!==401)return r;
+  await refresh();
+  return send();
+ }
+ return {refresh,read};
+}
+if(typeof module==='object'&&module.exports)module.exports={createOwnerSession};
 (function(){
+ if(typeof document==='undefined')return;
  const root=document.getElementById('hh-codex-pr-control');
  if(!root||root.dataset.mounted)return;root.dataset.mounted='1';
  const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
@@ -13,18 +39,25 @@
  const bar=el('div','hh-cpc-row');bar.append(el('strong','','PR в обработке Codex'));const reload=btn('Обновить','hh-cpc-details');bar.append(reload);
  const list=el('div','hh-cpc-list');panel.append(bar,list);root.replaceChildren(row,status,panel);
  let state=null,busy=false,seq=0;
+ const ownerSession=createOwnerSession(fetch.bind(window));
  async function request(action,body){
-  const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),12000);
-  try{const r=await fetch('/api/commander-codex?action='+action,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal:ctrl.signal,...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
-   const j=await r.json();if(!r.ok&&r.status!==409)throw Error(j.error||'UNAVAILABLE');
-   if(j.schema!=='HH_CODEX_PR_CONTROL_V1'||typeof j.enabled!=='boolean'||!Number.isSafeInteger(j.revision))throw Error('INVALID_RESPONSE');return j;
-  }finally{clearTimeout(timeout)}
+  async function send(){
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),12000);
+   try{return await fetch('/api/commander-codex?action='+action,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',signal:ctrl.signal,...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})}
+   finally{clearTimeout(timeout)}
+  }
+  // Renew before a write; never replay a mutation after an ambiguous response.
+  if(body)await ownerSession.refresh();
+  const r=body?await send():await ownerSession.read(send);
+  const j=await r.json();
+  if(!r.ok&&r.status!==409)throw Object.assign(Error(j.error||'UNAVAILABLE'),{status:r.status});
+  if(j.schema!=='HH_CODEX_PR_CONTROL_V1'||typeof j.enabled!=='boolean'||!Number.isSafeInteger(j.revision))throw Error('INVALID_RESPONSE');return j;
  }
  function paint(j){
   state=j;sw.disabled=busy||j.canWrite!==true;sw.textContent=j.enabled?'ВКЛ':'ВЫКЛ';sw.setAttribute('aria-checked',String(j.enabled));
   status.textContent=j.conflict?'Настройка изменилась в другом окне. Проверьте актуальное состояние.':j.enabled?'Разрешено. Запуск и подключение Cloud подтверждаются отдельно.':'Обработка Codex запрещена; история сохраняется. Остановка запущенных задач проверяется отдельно.';
  }
- function fail(e){state=null;sw.disabled=true;sw.textContent='—';sw.setAttribute('aria-checked','false');status.textContent=/OWNER|ORIGIN/.test(String(e.message))?'Войдите как владелец для управления.':'Состояние не подтверждено. Обработка не разрешается.'}
+ function fail(e){state=null;sw.disabled=true;sw.textContent='—';sw.setAttribute('aria-checked','false');if(e.status===401&&['OWNER_SESSION_REQUIRED','OWNER_SESSION_EXPIRED'].includes(e.message)){status.textContent='Сессия завершена. ';const link=el('a','','Восстановить существующий вход');link.href='/commander-auth.html?next='+encodeURIComponent(location.pathname);status.append(link)}else if(e.status===403){status.textContent='Права владельца не подтверждены.'}else{status.textContent='Не удалось проверить настройку. Повторите обновление.'}}
  const date=x=>{const t=Date.parse(x);return Number.isFinite(t)?t:null};
  const fmt=x=>new Date(x).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
  const stage={STARTED:'Взят в работу',RUNNING:'Доработка',PATCH_PUBLISHED:'Патч опубликован',CI:'Проверки CI',MERGE_READY:'Готов к merge',MERGED:'Смержен',CANCEL_PENDING:'Остановка не подтверждена',CANCELLED:'Остановлен',FAILED:'Ошибка',BLOCKED:'Блокировка'};

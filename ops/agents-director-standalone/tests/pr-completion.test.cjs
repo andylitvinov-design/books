@@ -251,3 +251,15 @@ test('compact merge row shows verified LIVE and uses same timer with merge-bound
  assert.match(source,/if\(due\)void loadLiveProof\(due\.prNumber\)/);
  assert.equal((source.match(/win\.setInterval\(/g)||[]).length,1);
 });
+
+test('only the deployed owner RPC owns the switch and Tasks does not mount a second control',()=>{
+ const html=read('project-management-public.html'),nav=read('project-management-nav.js');
+ const control=read('commander-codex-pr-control.js'),rpcApi=read('api/commander-codex.js');
+ assert.doesNotMatch(html,/pm-codex-switch/);
+ assert.equal((nav.match(/codexControl.id='hh-codex-pr-control'/g)||[]).length,1);
+ assert.match(nav,/head.after\(codexControl\)/);
+ assert.match(control,/\/api\/commander-codex\?action=/);
+ assert.match(rpcApi,/await codexPRControl\(req,/);
+ for(const action of ['codex_status','codex_set'])
+  assert.deepEqual(API.parseBody({action}),{error:'ACTION_NOT_ALLOWED'});
+});
