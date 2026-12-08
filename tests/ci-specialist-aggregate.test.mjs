@@ -1,4 +1,4 @@
-import { safeDocumentationAdvance, safeTrustedPolicyAdvance, safeIndependentPublicMediaAdvance, safeIndependentCiMaintenanceAdvance, verifiedIndependentPublicRasterAdvance, safeIndependentPublicPresentationAdvance, safeDisjointPublicSourceAdvance, safeIndependentQaAdvance, safeIndependentDomainTestAdvance, safeScopedDisjointProductionAdvance, safeMixedProtectedAdvance } from '../lib/ci/production-base-impact.mjs';
+import { safeIndependentLeafCiOwnerAdvance, safeDocumentationAdvance, safeTrustedPolicyAdvance, safeIndependentPublicMediaAdvance, safeIndependentCiMaintenanceAdvance, verifiedIndependentPublicRasterAdvance, safeIndependentPublicPresentationAdvance, safeDisjointPublicSourceAdvance, safeIndependentQaAdvance, safeIndependentDomainTestAdvance, safeScopedDisjointProductionAdvance, safeMixedProtectedAdvance } from '../lib/ci/production-base-impact.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -3462,4 +3462,34 @@ test('complete merge-tree reuse is read-only and stays inside mandatory protecte
  assert.match(proof,/live\.mergeable!==true/);
  assert.match(source,/const originalDiff = await api\.compare\(ctx\.base, liveBaseSha\);[\s\S]*?if \(await verifiedEquivalentProtectedMergeTree\(api,ctx,live,liveBaseSha,[\s\S]*?approvedBaseChanges\.add\(liveBaseSha\)/);
  assert.ok(source.includes('acceptedBase=await verifyStableProtectedBase(api,ctx,verifyCurrentBase,fresh,sleep)'));
+});
+
+
+test('independent leaf CI owner keeps App R1 green after a complete Public Services planner-only advance',()=>{
+ const base='a'.repeat(40),live='b'.repeat(40);
+ const candidate=['.github/workflows/hh-app-r1.yml','tests/ci-heavy-impact.test.mjs'];
+ const delta={status:'ahead',base_commit:{sha:base},merge_base_commit:{sha:base},behind_by:0,
+  ahead_by:1,total_commits:1,commits:[{sha:live}],files:[
+  {filename:'scripts/ci-public-services-plan.mjs',status:'modified'},
+  {filename:'tests/ci-public-services-plan.test.mjs',status:'modified'}]};
+ const prove=(d=delta,p=candidate)=>safeIndependentLeafCiOwnerAdvance(d,base,live,p);
+ assert.equal(prove(),true);
+ assert.equal(prove({...delta,files:[delta.files[0]]}),true);
+ assert.equal(prove({...delta,files:[delta.files[1]]}),true);
+ for(const name of ['.github/workflows/hh-public-services-production.yml','scripts/ci-source-preflight.mjs',
+  'scripts/ci-specialist-aggregate.mjs','lib/ci/production-base-impact.mjs','package-lock.json',
+  'supabase/migrations/x.sql','lib/app/session.js','components/app/my-course.jsx','tests/ci-workflow-globs.test.mjs'])
+  assert.equal(prove({...delta,files:[...delta.files,{filename:name,status:'modified'}]}),false,name);
+ for(const status of ['added','removed','renamed'])
+  assert.equal(prove({...delta,files:[{...delta.files[0],status}]}),false,status);
+ assert.equal(prove({...delta,files:[{...delta.files[0],previous_filename:'scripts/ci-heavy-impact.mjs'}]}),false);
+ assert.equal(prove({...delta,files:[delta.files[0],delta.files[0]]}),false);
+ assert.equal(prove({...delta,commits:[]}),false);
+ assert.equal(prove({...delta,status:'diverged'}),false);
+ assert.equal(prove({...delta,files:Array(300).fill(delta.files[0])}),false);
+ assert.equal(prove(delta,[...candidate,'scripts/ci-public-services-plan.mjs']),false);
+ assert.equal(prove(delta,[...candidate,'scripts/ci-heavy-impact.mjs']),false);
+ assert.equal(prove(delta,['tests/ci-heavy-impact.test.mjs']),false);
+ assert.equal(prove(delta,['.github/workflows/ia-v2.yml']),false);
+ assert.equal(prove(delta,[candidate[0],candidate[0]]),false);
 });

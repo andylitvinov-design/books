@@ -980,3 +980,31 @@ test('IA cheap preflight checks out only its source contracts, not the full webs
   assert.ok(preflight.includes('test "$(git rev-parse HEAD^2)" = "$HH_EVENT_HEAD_SHA"'));
   assert.match(ia,/needs: \[browser_preflight\]/);
 });
+
+test('Release re-audit retains browser, generated assets and real compilation when Core owns duplicate prebuild tests',()=>{
+ const y=workflow('release-reaudit.yml');
+ assert.match(y,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
+ assert.match(y,/--prebuild-owner-proof/);
+ for(const name of ['ensure-owner-video-renderer','cache-ancient-coaching-photos','generate-soft-ocean-melody','build-public-card-artwork','build-report-pdf-art','prepare-my-coach-natural-mp4','verify-maya-reader-release','verify-release-reaudit'])
+  assert.ok(y.includes('scripts/'+name+'.mjs'),name);
+ assert.ok(y.includes('./node_modules/.bin/next build --no-lint'));
+ assert.ok(y.includes('npm run build -- --no-lint'));
+ assert.ok(y.includes('playwright install --with-deps chromium webkit'));
+ assert.doesNotMatch(y,/continue-on-error:\s*true/);
+});
+test('IA deduplicates literal same-job test:app contracts only, keeping full fallback and real app run',()=>{
+ const y=workflow('ia-v2.yml');
+ const block=y.split('- name: IA security, ownership and navigation contracts')[1].split('- name: Application, CRM and billing functional contracts')[0];
+ const app=y.split('- name: Application, CRM and billing functional contracts')[1].split('- name:')[0];
+ assert.ok(block.includes("scripts['pretest:app']"));
+ assert.ok(block.includes("scripts['posttest:app']"));
+ assert.ok(block.includes('owned.filter(file=>!covered.has(file))'));
+ assert.ok(block.includes("['--conditions=react-server','--test',...remaining]"));
+ assert.ok(block.includes("result.error||result.status!==0"));
+ assert.ok(app.includes("steps.dock-scope.outputs.dock_only != 'true'"));
+ assert.ok(app.includes('run: npm run test:app'));
+ const body=block.split("<<'HH_IA_TEST_DEDUP'")[1].split('\n          HH_IA_TEST_DEDUP')[0];
+ assert.ok(body.includes("tests/app-auth-pkce.integration.mjs"));
+ assert.ok(body.includes("tests/app-http-security.test.mjs"));
+ assert.ok(body.includes("tests/admin-login-security.test.mjs"));
+});
