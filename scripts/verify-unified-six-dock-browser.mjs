@@ -48,6 +48,26 @@ async function assertPinnedSixDock(page, id, active) {
   const buttons=await dock.locator("[data-unified-dock-item]").evaluateAll(
     els=>els.map(el=>el.dataset.unifiedDockItem));
   assert.deepEqual(buttons,ids,id+" one consistent seven-item navigation");
+  if ((page.viewportSize()?.width ?? 999) < 760) {
+    const visual = await dock.evaluate(node=>{
+      const style=getComputedStyle(node),rect=node.getBoundingClientRect();
+      const links=[...node.querySelectorAll('[data-unified-dock-item]')];
+      return {height:rect.height,background:style.backgroundImage,radius:style.borderTopLeftRadius,
+        labels:links.map(link=>{
+          const label=link.querySelector('[data-dock-compact-label]'),box=link.getBoundingClientRect();
+          const visualLabel=label&&getComputedStyle(label,'::after');
+          return {width:box.width,height:box.height,color:getComputedStyle(link).color,expected:label?.dataset.dockCompactLabel,
+            rendered:visualLabel?.content,font:parseFloat(visualLabel?.fontSize||'0'),whiteSpace:label&&getComputedStyle(label).whiteSpace,
+            aria:link.getAttribute('aria-label'),icon:link.querySelector('svg')?.getBoundingClientRect().width};
+        })};
+    });
+    assert.match(visual.background,/linear-gradient\(145deg, rgb\(11, 98, 70\), rgb\(3, 55, 42\)\)/,id+" same emerald reference");
+    assert.equal(visual.radius,"23px",id+" same reference radius");
+    assert.ok(visual.height>=66&&visual.height<=102,id+" compact height including safe area");
+    assert.ok(visual.labels.every((entry,index)=>entry.width>=44&&entry.height>=44&&entry.aria&&
+      entry.rendered===JSON.stringify(entry.expected)&&entry.font>=9&&entry.whiteSpace==="nowrap"&&
+      entry.color==="rgb(255, 248, 232)"&&entry.icon===(index===3?44:20)),id+" consistent accessible icons and compact labels "+JSON.stringify(visual));
+  }
   const oldDock='[data-support-mobile-bottom-nav]:visible,'+
     '[data-mandala-support-bottom-nav]:visible,.hh-mobile-app-nav:visible,'+
     '.hh-practice-inner-dock:visible,[data-legacy-practice-bottom-nav]:visible,'+
@@ -150,8 +170,8 @@ async function inspect(browserType,locale,width){
     return {background:current.backgroundImage,
       aiBackground:ai?getComputedStyle(ai).backgroundImage:""};
   });
-  assert.match(dockPalette.background,/radial-gradient/,
-    id+" approved mint waves on the shared ivory dock");
+  assert.match(dockPalette.background,/linear-gradient\(145deg, rgb\(11, 98, 70\), rgb\(3, 55, 42\)\)/,
+    id+" approved compact emerald dock");
   assert.match(dockPalette.aiBackground,/radial-gradient/,
     id+" teal illuminated My Tests button visible above the dock");
   const moreFilters=page.locator("[data-mytube-filter-toggle]");
@@ -718,7 +738,7 @@ try{
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await expect(page.locator("[data-profile-business]")).toBeVisible();
  await expect(dock.locator("span")).toHaveText(labels.ru);
- assert.ok(await dock.locator("span").evaluateAll(els=>els.every(el=>getComputedStyle(el,"::after").content==="none"||getComputedStyle(el,"::after").content==="normal")),"ordinary Business restores original visual labels");
+ assert.ok(await dock.locator("span").evaluateAll(els=>els.every(el=>getComputedStyle(el,"::after").content===JSON.stringify(el.dataset.dockCompactLabel))),"ordinary Business keeps the common compact visual labels");
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator("[data-goal-format-tabs] button strong")).toHaveText(["Алхимия души","Ритуалы и инициации"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
@@ -844,6 +864,7 @@ try{
  await expect(selfDiscovery.locator('[data-course-module]')).toHaveCount(4);
  await expect(selfDiscovery.locator('[data-assessment-v13-lesson]')).toHaveCount(16);
  await expect(page.locator('[data-unified-dock-item="tests"]')).toHaveAttribute("aria-current","page");
+ await assertPinnedSixDock(page,"reference:personality-assessment","tests");
  // The old AI dock entry is removed; exercise the existing Messenger route independently.
  await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
  // On the shared welcome the section bar exposes AI, Orders and Clients.
@@ -1450,7 +1471,7 @@ try{
    minAnswerFont:Math.min(...answers.map(measure)),
    minAnswerPhoto:Math.min(...answers.map(x=>x.querySelector("img")?.getBoundingClientRect().height??0)),
    minServiceHeading:Math.min(...services.map(x=>measure(x.querySelector("strong")))),
-   minDockLabel:Math.min(...labels.map(measure)),
+   minDockLabel:Math.min(...labels.map(el=>parseFloat(getComputedStyle(el,"::after").fontSize))),
    overflowX:document.documentElement.scrollWidth-innerWidth
   };
  });
