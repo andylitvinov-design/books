@@ -20,7 +20,8 @@ test('professional V13 shows introduction before launch and one compact one-tap 
  assert.match(css,/\.courseRunnerActions\{display:grid/)
  assert.match(runner,/data-discovery-v13-question/)
  assert.match(runner,/key=\{compactV13\?question\?\.id/)
- assert.match(css,/data-discovery-v13-question=true[^\n]*min-height:44px/)
+ const wordChoices=css.match(/\.runner\[data-discovery-v13-question=true\] :global\(\.hh-scale\.hh-scale-words button\)\{[^}]*min-height:\d+px/g)||[]
+ assert.deepEqual(wordChoices.map(rule=>Number(rule.match(/min-height:(\d+)px/)[1])),[54,48])
 })
 
 test('V13 cover uses automatic narration and inline portrait playback, without duplicated header/footer rows',()=>{

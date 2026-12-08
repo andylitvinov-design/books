@@ -8,6 +8,7 @@ import {discoveryNavigation} from '@/lib/app/self-discovery-themes.mjs'
 import {discoveryLesson,discoveryLessonTestKeys} from '@/lib/app/self-discovery-lessons.mjs'
 import {discoveryV4Session} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
+import TestCompletionCelebration from './test-completion-celebration'
 import AssessmentVoice from './assessment-voice'
 import useDiscoveryVoiceMode from './use-discovery-voice-mode'
 import {v13LessonForDefinition} from '@/lib/app/personality-v13-lesson-flow.mjs'
@@ -1784,9 +1785,9 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
   )
 }
 
-export function V13InlineRunner({id,owner,definitionId,locale,displayLocale,lesson,audio,completedSlots,onReturn}){
+export function V13InlineRunner({id,owner,definitionId,locale,displayLocale,lesson,audio,completedSlots,onReturn,lessonProgress}){
   return <SubscriptionProvider key={owner} accountId={owner} locale={locale}>
-    <Runner key={id} id={id} locale={locale} initialMode="guided" discoveryExercise={{lesson,locale:displayLocale,audio}} embeddedOwner={owner} embeddedDefinition={definitionId} lessonCompletedSlots={completedSlots} onExit={onReturn} onComplete={onReturn}/>
+    <Runner key={id} id={id} locale={locale} initialMode="guided" discoveryExercise={{lesson,locale:displayLocale,audio,lessonProgress}} embeddedOwner={owner} embeddedDefinition={definitionId} lessonCompletedSlots={completedSlots} onExit={onReturn} onComplete={onReturn}/>
   </SubscriptionProvider>
 }
 function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null, embeddedOwner = null, embeddedDefinition = null, lessonCompletedSlots = [] }) {
@@ -1804,7 +1805,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     [showDiscard, setShowDiscard] = useState(false),
     [mode, setMode] = useState(initialMode === 'guided' ? 'guided' : 'quick'),
     [safetyAcknowledged, setSafetyAcknowledged] = useState(false),
-    [pendingChoice, setPendingChoice] = useState(null)
+    [pendingChoice, setPendingChoice] = useState(null),
+    [completionScreen, setCompletionScreen] = useState(null)
   const operation = useRef(null),
     inflight = useRef(false),
     completion = useRef(null),
@@ -1851,6 +1853,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       if(embeddedOwner&&(value.accountId!==embeddedOwner||value.definitionId!==embeddedDefinition||!v13LessonForDefinition(getDefinitionById(value.definitionId),discoveryExercise.lesson)))throw Error('V13_RUN_UNVERIFIED')
       operation.current = null
       completion.current = null
+      setCompletionScreen(null)
       setRun(value)
       if (value.safetySignal) setSafetyAcknowledged(false)
       setContext(value.context || {})
@@ -1958,7 +1961,10 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       pending.result = result
       // The offer is queued only after server persistence. Course sequencing stays nonblocking.
       if (result?.id&&!discoveryExercise?.session&&!discoveryExercise?.lesson) offerAfterCompletion(`test:${result.id}`)
-      await onComplete(result, pending.destination)
+      if (embeddedOwner && discoveryExercise?.lesson) {
+        if (!result?.id) throw Error('V13_RESULT_UNVERIFIED')
+        setCompletionScreen({result, destination: pending.destination, startedAt:run.startedAt, finishedAt:Date.now(), questionCount:def.questions.length})
+      } else await onComplete(result, pending.destination)
     } catch (e) {
       setError(e)
     } finally {
@@ -1966,6 +1972,17 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       setBusy(false)
     }
   }
+  async function continueAfterCelebration() {
+    if (!completionScreen || finishing.current) return
+    finishing.current = true
+    setBusy(true)
+    setError(null)
+    try { await onComplete(completionScreen.result, completionScreen.destination) }
+    catch(e) { setError(e) }
+    finally { finishing.current = false; setBusy(false) }
+  }
+  if (completionScreen) return <TestCompletionCelebration locale={discoveryExercise.locale} questionCount={completionScreen.questionCount} startedAt={completionScreen.startedAt} finishedAt={completionScreen.finishedAt} lessonProgress={discoveryExercise.lessonProgress} busy={busy} error={Boolean(error)} onContinue={continueAfterCelebration}/>
+
   async function exit() {
     if (await save()) {try{await onExit()}catch(e){setError(e)}}
   }
