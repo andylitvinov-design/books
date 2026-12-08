@@ -58,8 +58,8 @@ export function BusinessGoalBooking({locale}:{locale:PublicLocale}) {
       <p role="status">{copyStatus}</p>
       <p>{t.telegram}</p>
       <MandatoryMessengerActions locale={locale} compact label={t.preview}
-        whatsappUrl={whatsappEnquiryUrl({locale,service:telegramBusinessServiceTitle("business",locale),request:t.request,context:prepared})}
-        telegramUrl={telegramServiceRequestUrl("business",locale)}/>
+        whatsappUrl={whatsappEnquiryUrl({locale,service:telegramBusinessServiceTitle("business",locale) ?? t.title,request:t.request,context:prepared})}
+        telegramUrl={telegramServiceRequestUrl("business",locale) ?? undefined}/>
       <p>{t.edit}</p>
     </section>}
   </section>;
