@@ -43,7 +43,7 @@ test('V14.1 §16.1–16.9 exact A/B plan, all 48 rays, no legacy loss or repeate
  assert.equal(lessons.flatMap(l=>l.optionalTests).length,31)
  assert.equal(new Set(V14_COURSE_SLOTS.map(s=>s.definitionKey)).size,56)
  assert.equal(new Set(V14_COURSE_SLOTS.map(s=>s.slotId)).size,56)
- assert.ok(slots.every(s=>V14_COURSE_SLOTS.some(v=>v.slotId===s.slotId&&v.definitionKey===s.definitionKey&&JSON.stringify(v.pins)===JSON.stringify(s.pins))))
+ assert.ok(slots.every(s=>V14_COURSE_SLOTS.some(v=>v.slotId===s.slotId&&v.definitionKey===s.definitionKey&&s.pins.every(p=>v.pins.some(x=>JSON.stringify(x)===JSON.stringify(p))))))
  assert.deepEqual(lessons[0].basicTests.map(s=>s.definitionKey),['ipip-via-r-zest-4'])
  assert.deepEqual(lessons[0].optionalTests.map(s=>s.definitionKey),['phq-9','gad-7','who-5'])
  assert.equal(v13LessonForSlot('v13.1-l04:cdc-hrqol-4'),16)

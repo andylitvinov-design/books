@@ -85,6 +85,12 @@ test('saved refusals and fully covered Mini attempts remain closed, including hi
    assert.equal(nativeCheckpointClosed(entry,spec),true)
    assert.equal((await find(spec,entry)).kind,'new')
   }
+  if(spec.releaseId===ACTIVE_EXPRESS_SCENARIO_RELEASE){
+   const required=nativeRequiredProtocolFields(spec).map(field=>row(spec,field.id));const unfinished=required.filter(r=>r.fieldId!=='practice_followup');
+   for(const rows of [unfinished,[...unfinished,row(spec,'practice_followup',1)],[...unfinished,row(spec,'practice_followup',0,'skipped')]]){
+    const entry=note(spec,rows,'complete');assert.equal(nativeCheckpointClosed(entry,spec),false);assert.equal((await find(spec,entry)).kind,'resume')
+   }
+  }
   const partial=note(spec,[row(spec,'practice_feedback')],'complete')
   assert.equal(nativeCheckpointClosed(partial,spec),false)
   assert.equal((await find(spec,partial)).kind,'resume')
@@ -125,7 +131,7 @@ test('fresh readiness does not hide a later missing field or restart already sav
   assert.equal(capture.canPractice(),false)
   const onlyReadiness=await find(spec,note(spec,[...rows,row(spec,'practice_feedback')],'complete'))
   assert.equal(nativeRecoveryCursor(onlyReadiness,spec),'complete')
-  assert.equal(onlyReadiness.continueAt,'practice_feedback')
+  assert.equal(onlyReadiness.continueAt,spec.releaseId===ACTIVE_EXPRESS_SCENARIO_RELEASE?'practice_followup':'practice_feedback')
  }
 })
 
