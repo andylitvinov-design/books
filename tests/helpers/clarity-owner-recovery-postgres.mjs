@@ -113,7 +113,8 @@ export async function verifyClarityOwnerRecovery(db,url,ownerId,otherOwnerId){
   await db.query('update app_private.client_ai_memory_settings set revision=revision+1 where account_id=$1',[ownerId])
   await unchangedAfterReject(()=>confirm(offered.recovery.proof))
 
-  const fresh=await prepare(),beforeConfirm=await snapshot()
+  const beforeOffer=await snapshot(),fresh=await prepare(),beforeConfirm=await snapshot()
+  assert.deepEqual(beforeConfirm,beforeOffer,'repeated preparation after consent revision changes still cannot reseal a draft')
   const results=await Promise.all([confirm(fresh.recovery.proof),confirm(fresh.recovery.proof)])
   assert.deepEqual(results[0],results[1],'concurrent confirmation returns one committed owner decision')
   assert.deepEqual([results[0].clarityTime.elapsedSeconds,results[0].clarityTime.remainingSeconds],[420,780])
@@ -121,6 +122,12 @@ export async function verifyClarityOwnerRecovery(db,url,ownerId,otherOwnerId){
   assert.equal(results[0].draft.protocol.id,protocolId)
   assert.deepEqual(results[0].draft.protocol.turns,draft.protocol.turns)
   assert.equal(results[0].draft.template.templateVersion,template.templateVersion)
+  const savedDraft=(await db.query('select revision,payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,protocolId])).rows[0]
+  const recoveredDraft=openSealed(savedDraft.payload_ciphertext,{accountId:ownerId,recordId:protocolId,field:'my_coach.draft'},config)
+  assert.equal(Number(savedDraft.revision),2)
+  assert.deepEqual(recoveredDraft.protocol.turns,draft.protocol.turns,'authorized secondary processing preserves every literal turn')
+  assert.equal(recoveredDraft.draftReviewProcessing.sourceRevision,2,'review marker is committed only in the authorized revision')
+  assert.equal(recoveredDraft.draftReviewProcessing.sourceTurnCount,draft.protocol.turns.length)
   const saved=(await db.query('select revision,payload_ciphertext,live_active from app_private.clarity_course_runs where account_id=$1 and id=$2',[ownerId,runId])).rows[0]
   const recovered=openSealed(saved.payload_ciphertext,{accountId:ownerId,recordId:runId,field:'clarity.course.run'},config)
   assert.equal(Number(saved.revision),run.clock.revision+1)
