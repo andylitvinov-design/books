@@ -4,7 +4,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {nativeMiniFarewell} from '../lib/coaching/native-mini-farewell.mjs'
-import {nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
 import {nativeProtocolReviewState} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 
 const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
