@@ -1,0 +1,9 @@
+# My Coach Voice Studio — design & acceptance (2026-12-09)
+
+Owner Roger reference: third Voice tab RU/EN/ES with five relative acoustic preferences (integer 0–10; neutral 5 = approved coach defaults): warmth, energy, pace, expressiveness, volume. Save and reset with existing settings, separately per account/persona across formats. Guests read-only. No new table, service or provider.
+
+Existing encrypted envelope: optional revision-bound sibling myCoachVoicePreferences; validated sparse choices; CAS; old builds ignore field and old revision edits invalidate stale settings. No client text or arbitrary prompt injection. Native server token binds saved profile, not browser drafts. Existing ordinary/trusted therapy direct prompt consumes saved policy. [04 SPEECH] sole ordinary numeric WPM target adjusts ±20%; three vocal traits become bounded audible-delivery instructions. Voice ID, identity, scenario, safety and consented meditation override remain. No new per-turn calls, delay or re-generation. Recorded greeting unchanged.
+
+Native PCM: ±6 dB after existing archive normalization, bounded soft knee, before echo/video reference. Same sample count, silence, rate, no microphone effect. Reconnect retains snapshot; apply on next new token. No fake regenerated preview.
+
+Acceptance: exact HEAD protected CI; native Express and Relax on iPhone with identical phrase A/B at 0/5/10: measure WPM/RMS, listener-rated warmth, energy and expression; verify protocol, latency, echo, barge-in, meditation pauses and mobile RU/EN/ES. No absolute control of Gemini prosody; provider A/B required. Audit remaining legacy Mini/acquaintance/relay and turn-based/Simli playback paths; implement any missing binding using the same snapshot. Dedicated preview uses existing consent/quota, never automatically on slider movement. No new paid resources or independent deployment; publisher and release-evidence only.
