@@ -19,12 +19,22 @@ import {coachModuleMotionMedia} from '../../lib/coaching/coach-module-media.mjs'
 import {normalizeGeminiFreeLiveStart,geminiFreeLiveSetup} from '../../lib/coaching/gemini-live-free.mjs'
 import {readCoachPreferenceEnvelope,nextCoachPreferenceEnvelope} from '../../lib/personal-coaching/coach-preference-envelope.mjs'
 import {coachModulePreferenceKey} from '../../lib/personal-coaching/coach-module-preference-keys.mjs'
+import {normalizeMyCoachProtocol} from '../../lib/personal-coaching/session-protocol.mjs'
+import {normalizeMyCoachDraft,coachDraftMatchesResume} from '../../lib/personal-coaching/protocol-draft.mjs'
 assert.deepEqual(registry.admittedIds,['carmen','cleopatra']);assert.equal(PUBLIC_COACH_PERSONA_IDS.length,10)
 for(const [id,voice,method] of [['carmen','Despina','appreciative_inquiry'],['cleopatra','Callirrhoe','grow']]){
  const source=COACH_MODULE_DIALOGUE_CONTENT.get(id).dialogue,runtime=coachPersonalityProfile(id)
  assert.ok(Object.isFrozen(source)&&Object.isFrozen(runtime));assert.notEqual(runtime,source);assert.ok(!Object.hasOwn(source,'signatureSpeech')&&!Object.hasOwn(source,'characterSignature'))
  assert.equal(runtime.signatureSpeech,getCoachSignatureSpeech(id));assert.equal(runtime.characterSignature,getCoachCharacterSignature(id))
  assert.ok(getCoachPersona(id));assert.ok(getCoachStylePassport(id));assert.ok(getCoachCompactProfile(id,'ru'));assert.ok(getCoachPersonalityCore(id));assert.ok(getCoachBiography(id));assert.ok(getCoachPersonalityMemory(id))
+ const protocol={id:'8afbf841-49a0-46e1-b5c1-124a116efa28',personaId:id,locale:'ru',startedAt:'2026-11-19T20:00:00.000Z',completedAt:'2026-11-19T20:20:00.000Z',durationSeconds:1200,goal:'',clientSummary:'',clientNextStep:'',turns:[{role:'user',content:'Хочу разобраться в цели.'},{role:'assistant',content:'Что для вас сейчас важно?'},{role:'user',content:'Хочу лучше понимать себя.'},{role:'assistant',content:'Что помогло бы вам в этом?'}]}
+ const snapshot=JSON.stringify(protocol)
+ const reviewed=normalizeMyCoachProtocol(protocol)
+ assert.equal(reviewed.personaId,id);assert.equal(reviewed.methodId,method);assert.equal(reviewed.locale,'ru');assert.deepEqual(reviewed.turns.map(t=>t.content),protocol.turns.map(t=>t.content))
+ const draft=normalizeMyCoachDraft({courseSessionId:'introductory',protocol})
+ assert.equal(draft.protocol.personaId,id);assert.equal(draft.protocol.provenance,'client_autosaved_unreviewed_draft')
+ assert.equal(coachDraftMatchesResume(draft,id),true);assert.equal(coachDraftMatchesResume(draft,id==='carmen'?'cleopatra':'carmen'),true)
+ assert.equal(coachDraftMatchesResume(draft,'unknown-module'),false);assert.equal(JSON.stringify(protocol),snapshot)
  assert.equal(getCoachCharacterSignature(id).length,10);assert.equal(Object.keys(getCoachSignatureSpeech(id)).length,10);assert.equal(resolveCoachMethodId(id),method);assert.ok(coachModuleMotionMedia(id)?.poster)
  for(const mode of ['balanced','relax','money'])assert.equal(buildCoachSkillPromptDocument(id,mode).dimensions.length,49)
  for(const locale of ['ru','en']){

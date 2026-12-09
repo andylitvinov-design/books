@@ -1,3 +1,10 @@
+// Keep modular admission and content checks in the existing mandatory coaching specialist entrypoint.
+import './coach-module-registry.test.mjs'
+import './coach-module-admission.test.mjs'
+import './coach-module-projection.test.mjs'
+import './coach-module-content.test.mjs'
+import './coach-module-media-preferences.test.mjs'
+import './coach-module-runtime.test.mjs'
 import {coachSkillLocalizedInstruction} from '../lib/coaching/coach-personality-v4-localization.mjs'
 import {COACH_V4_NEW_KEYS,COACH_V4_GROUPS} from '../lib/coaching/coach-personality-v4.mjs'
 import test from 'node:test'
