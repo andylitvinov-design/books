@@ -1,0 +1,158 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {chooseResume} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
+
+const choices=[
+ [
+  "ru",
+  "Я же уже сказал, давай заново.",
+  "restart"
+ ],
+ [
+  "ru",
+  "Я уже сказала, что хочу начать сначала.",
+  "restart"
+ ],
+ [
+  "ru",
+  "Я тебе уже говорил: давай начнём заново!",
+  "restart"
+ ],
+ [
+  "ru",
+  "Ну, я же уже сказал, давай заново, пожалуйста.",
+  "restart"
+ ],
+ [
+  "ru",
+  "Нет, давай заново.",
+  "restart"
+ ],
+ [
+  "ru",
+  "Давай начнём сначала.",
+  "restart"
+ ],
+ [
+  "ru",
+  "Я хочу начать заново.",
+  "restart"
+ ],
+ [
+  "ru",
+  "Я же уже сказал, давай продолжим.",
+  "continue"
+ ],
+ [
+  "ru",
+  "Я уже сказала, что хочу продолжить.",
+  "continue"
+ ],
+ [
+  "en",
+  "I already told you, let's start over.",
+  "restart"
+ ],
+ [
+  "en",
+  "I already said I want to continue.",
+  "continue"
+ ],
+ [
+  "en",
+  "No, let's start over.",
+  "restart"
+ ],
+ [
+  "en",
+  "Let's start again.",
+  "restart"
+ ]
+]
+const ambiguous=[
+ [
+  "ru",
+  "Я же уже сказал, не давай заново"
+ ],
+ [
+  "ru",
+  "Я же уже сказал, давай заново или продолжим"
+ ],
+ [
+  "ru",
+  "Я же уже сказал, давай заново?"
+ ],
+ [
+  "ru",
+  "Я же уже сказал, может заново"
+ ],
+ [
+  "ru",
+  "Я же уже сказал, «давай заново»"
+ ],
+ [
+  "ru",
+  "Я же уже сказал, да"
+ ],
+ [
+  "ru",
+  "Я же уже сказал, что не хочу продолжить"
+ ],
+ [
+  "ru",
+  "Если я сказал давай заново"
+ ],
+ [
+  "ru",
+  "Я не говорил давай заново"
+ ],
+ [
+  "en",
+  "I already said don't start over"
+ ],
+ [
+  "en",
+  "I already said start over or continue"
+ ],
+ [
+  "en",
+  "I already said 'start over'"
+ ],
+ [
+  "en",
+  "I already said yes"
+ ],
+ [
+  "en",
+  "I already told you, maybe start over"
+ ]
+]
+
+test('Phase 0 accepts complete natural explicit choices including repeated requests',()=>{
+ for(const [locale,phrase,expected] of choices){
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true}),expected,phrase)
+  assert.equal(chooseResume(phrase,locale),null,phrase)
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,rejected:true}),null,phrase)
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,allowContinue:false}),expected==='restart'?'restart':null,phrase)
+ }
+})
+test('Phase 0 reminder never authorizes a question, quote, alternative, negation or ambiguous yes',()=>{
+ for(const [locale,phrase] of ambiguous){
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,continueOffered:true}),null,phrase)
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,allowContinue:false}),null,phrase)
+ }
+})
+test('a verified restart suppresses the repeated provider question instead of playing it',()=>{
+ const gate=new NativeCoachInputGate()
+ gate.noteSentFrame(.05,60)
+ assert.equal(gate.userSpeech,true)
+ const select=text=>chooseResume(text,'ru',{humanSpeech:gate.userSpeech})
+ const text='Я же уже сказал, давай заново.'
+ const packet={inputTranscription:{text,finished:true},outputTranscription:{text:'Хотите продолжить с того места, где остановились?'},turnComplete:true}
+ const result=gate.filterNavigationReply(packet,['audio'],1,select)
+ assert.deepEqual(result.audio,[])
+ assert.equal(result.content.outputTranscription,undefined)
+ assert.equal(result.delivered,false)
+ assert.equal(select(text),'restart')
+})
