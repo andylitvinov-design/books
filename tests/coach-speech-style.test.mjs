@@ -50,3 +50,35 @@ test('compiler keeps speech in section 04, scenario and safety intact',()=>{
  assert.match(compiled,/EXACT SCENARIO/)
  assert.match(compiled,/SAFETY/)
 })
+
+test('ordinary Gemini and trusted therapy setups use the same validated profile independently',async()=>{
+ const {geminiFreeLiveSetup,normalizeGeminiFreeLiveStart}=await import('../lib/coaching/gemini-live-free.mjs')
+ const {ANTI_STRESS_SESSION_IDS}=await import('../lib/coaching/coach-program-mode.mjs')
+ const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const {COACH_SCENARIO_NATURAL_DIALOGUE_RULE}=await import('../lib/coaching/coach-live-prompt.mjs')
+ for(const p of COACH_LIVE_VOICE_PROFILES.filter(x=>x.admission==='approved-live')){
+  const {personaId,locale,voiceName}=p
+  const style=defaultCoachSpeechStyle(personaId,locale)
+  const speechStyle={...style,revision:2,coaching:{...style.coaching,wordMax:37},therapy:{...style.therapy,wordMax:31}}
+  const voiceDeliveryProfile=normalizeStoredCoachLiveVoice({voice_profile_key:p.profileKey,provider_voice_ref:voiceName,editorial_status:'approved',profile:p,speech_style:speechStyle},personaId,locale)
+  const body={personaId,locale,voiceName,settings:{},consent:true,voiceConsent:true,trainingUseConsent:true}
+  assert.throws(()=>normalizeGeminiFreeLiveStart({...body,voiceDeliveryProfile}),/GEMINI_LIVE_REQUEST_INVALID/)
+  const input={...normalizeGeminiFreeLiveStart(body),voiceDeliveryProfile}
+  const nativeSelection={personaId,locale,courseSessionId:ANTI_STRESS_SESSION_IDS[0],voiceDeliveryProfile}
+  const variants=[
+   [geminiFreeLiveSetup(input),'coaching',37],
+   [geminiFreeLiveSetup({...input,courseSessionId:ANTI_STRESS_SESSION_IDS[0]},{trustedTherapy:true}),'therapy',31],
+   [antiStressNativeSetup(nativeSelection,'anti-stress'),'therapy',31],
+  ]
+  for(const [setup,mode,max] of variants){
+   const prompt=setup.systemInstruction.parts[0].text
+   const instruction=coachSpeechStyleInstruction(personaId,locale,mode,voiceDeliveryProfile)
+   assert.ok(instruction.includes('–'+max+' spoken words'))
+   assert.equal(prompt.split(instruction).length,2)
+   assert.ok(prompt.indexOf('[04 SPEECH]')<prompt.indexOf(instruction)&&prompt.indexOf(instruction)<prompt.indexOf('[05 SESSION]'))
+   assert.ok(prompt.includes(COACH_SCENARIO_NATURAL_DIALOGUE_RULE))
+   assert.equal((setup.generationConfig?.speechConfig||setup.speechConfig).voiceConfig.prebuiltVoiceConfig.voiceName,voiceName)
+   assert.match(prompt,/explicit.*consent/i)
+  }
+ }
+})
