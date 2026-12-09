@@ -1,0 +1,167 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import ts from 'typescript'
+import * as React from 'react'
+import * as jsx from 'react/jsx-runtime'
+import {renderToStaticMarkup} from 'react-dom/server'
+import * as protocol from '../lib/coaching/native-rehearsal-protocol.mjs'
+import * as review from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import * as relaxation from '../lib/coaching/express-relax.mjs'
+import * as voiceChoice from '../lib/coaching/native-resume-voice-choice.mjs'
+import * as continuity from '../lib/coaching/native-session-continuity.mjs'
+import * as journal from '../lib/app/daybook-journal-contract.mjs'
+import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
+import {nativeDraftPresentation,recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
+
+const id='00000000-0000-4000-8000-000000000001'
+const partId='00000000-0000-4000-8000-000000000002'
+const spec={program:'clarity',courseSessionId:'clarity_day_1',locale:'en',version:'draft-projection-test-v1',resumeCoachId:'mira',stages:[{id:'situation',label:'Situation'}],
+ fields:[{id:'goal',label:'Goal',question:'What general outcome could be useful?',kind:'text',stage:'situation'}]}
+const snapshot=actual=>protocol.createNativeRehearsalCapture(id,actual).snapshot()
+function history(events,actual=spec){
+ const meta=normalizeNativeDraft({schema:'HH_NATIVE_DRAFT_V1',sessionId:id,program:actual.program,courseSessionId:actual.courseSessionId,
+  coachId:actual.coachId??actual.resumeCoachId,locale:actual.locale,version:actual.version,releaseId:actual.releaseId??null,chunkIndex:0,
+  events:events.map((event,index)=>({sequence:index+1,atMs:1000+index,...event}))})
+ return [{id:partId,revision:1,kind:'note',goalId:null,locale:actual.locale,timezone:'UTC',localDay:'2026-12-09',tags:['native-draft-v1',id],nativeDraft:meta,text:renderNativeDraft(meta)}]
+}
+
+// Render the actual production JSX with React. Only CSS and first-party
+// network factories are substituted; no persistence or provider is invoked.
+const source=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
+const compiled=ts.transpileModule(source,{fileName:'native-rehearsal-protocol.jsx',reportDiagnostics:true,
+ compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}})
+assert.deepEqual(compiled.diagnostics,[])
+const exports={}
+const noNetwork=()=>{throw Error('render must not start persistence or provider work')}
+const dependencies={react:React,'react/jsx-runtime':jsx,
+ '@/lib/app/client-fetch':{appFetch:noNetwork},
+ '@/lib/coaching/native-journal-outbox.mjs':{createNativeJournalSaver:noNetwork},
+ '@/lib/app/daybook-journal-contract.mjs':journal,
+ '@/lib/coaching/native-rehearsal-reviewed-save.mjs':review,
+ '@/lib/coaching/express-relax.mjs':relaxation,
+ '@/lib/coaching/native-resume-voice-choice.mjs':voiceChoice,
+ '@/lib/coaching/native-rehearsal-protocol.mjs':protocol,
+ '@/lib/coaching/native-session-continuity.mjs':continuity,
+ './native-rehearsal-protocol.module.css':{__esModule:true,default:{}}}
+runInNewContext(compiled.outputText,{exports,require:name=>{assert.ok(Object.hasOwn(dependencies,name),name);return dependencies[name]}},{timeout:2000})
+const render=(actual,shot,{full=true}={})=>renderToStaticMarkup(React.createElement(full?exports.default:exports.NativeDraftProtocolHistory,
+ {spec:actual,snapshot:shot,accountId:'synthetic-draft-owner',running:true}))
+
+test('unbound and uncertain original replies remain visible without creating clean answers',()=>{
+ const raw=history([{coach:'Please describe a completely unrelated fictional scene.'},{client:'An unmatched original reply'},
+  {coach:spec.fields[0].question},{client:'An uncertain original reply',inputFinal:true},{inputRejected:true}])
+ const original=structuredClone(raw),checked=recheckNativeDraftHistory(id,spec,raw)
+ assert.deepEqual(checked.rows,[])
+ const shown=nativeDraftPresentation(snapshot(spec),checked)
+ assert.deepEqual(shown.rows,[])
+ assert.equal(shown.draftAttempts.length,2)
+ assert.equal(shown.draftAttempts[0].fieldId,null)
+ assert.equal(shown.draftAttempts[1].state,'recognition_uncertain')
+ const html=render(spec,shown)
+ assert.match(html,/<section[^>]*data-native-draft-protocol="true"/)
+ assert.doesNotMatch(html,/<details|<summary/,'the host owns the single protocol accordion')
+ assert.match(html,/An unmatched original reply/)
+ assert.match(html,/An uncertain original reply/)
+ assert.match(html,/Topic needs clarification/)
+ assert.match(html,/Recognition not verified/)
+ assert.match(html,/data-native-field-status="pending"/)
+ assert.doesNotMatch(html,/data-native-field-status="(?:saved|reviewed|candidate)"/)
+ assert.doesNotMatch(html,/data-native-confirm-all/)
+ assert.deepEqual(raw,original)
+})
+
+test('later corrections retain every raw version while the current candidate and saved value stay distinct',()=>{
+ const raw=history([{coach:spec.fields[0].question},{client:'An earlier outcome'},
+  {coach:spec.fields[0].question},{client:'A revised outcome'}])
+ const checked=recheckNativeDraftHistory(id,spec,raw),shown=nativeDraftPresentation(snapshot(spec),checked)
+ assert.deepEqual(shown.rows.map(row=>row.value),['A revised outcome'])
+ assert.deepEqual(shown.draftAttempts.map(attempt=>attempt.text),['An earlier outcome','A revised outcome'])
+ const saved=[{fieldId:'goal',label:'Goal',status:'candidate',value:'A previously approved outcome'}]
+ const presented=review.nativeReviewedPresentation(shown,saved)
+ assert.deepEqual(presented.rows.map(row=>row.value),['A revised outcome'])
+ assert.deepEqual(presented.draftAttempts,shown.draftAttempts)
+ assert.deepEqual(saved.map(row=>row.value),['A previously approved outcome'])
+ const html=render(spec,presented)
+ assert.ok(html.indexOf('An earlier outcome')<html.indexOf('A revised outcome'))
+ assert.equal((html.match(/data-native-draft-answer=/g)||[]).length,2)
+ assert.match(html,/data-native-field-status="candidate"/)
+ assert.doesNotMatch(html,/data-native-field-status="(?:saved|reviewed)"/)
+})
+
+test('a later answer to a paraphrased question stays visible without replacing the earlier exact answer',()=>{
+ for(const [locale,question,first,later] of [
+  ['ru','Какую часть этой темы можно рассмотреть подробнее?','Пример обычного распорядка','Обычное распределение времени'],
+  ['en','What part of this topic could we explore in more detail?','An ordinary routine example','Everyday time management']]){
+  const actual=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'mira'})
+  const field=actual.fields.find(item=>item.id==='situation')
+  const checked=recheckNativeDraftHistory(id,actual,history([{coach:field.question},{client:first},{coach:question},{client:later}],actual))
+  const shown=nativeDraftPresentation(snapshot(actual),checked)
+  assert.deepEqual(shown.rows.map(row=>row.value),[first])
+  assert.deepEqual(shown.draftAttempts.map(attempt=>attempt.text),[first,later])
+  const approved=[{fieldId:field.id,label:field.label,status:'candidate',value:first}]
+  const presented=review.nativeReviewedPresentation(shown,approved)
+  assert.deepEqual(presented.rows,approved)
+  const html=render(actual,presented)
+  assert.ok(html.includes(first));assert.ok(html.includes(later))
+  assert.equal((html.match(/data-native-draft-answer=/g)||[]).length,2)
+  assert.doesNotMatch(html,/data-native-field-status="(?:saved|reviewed)"/)
+ }
+})
+
+test('draft projection cannot alter a clean journal or grant approval and it copies source attempts',()=>{
+ const checked=recheckNativeDraftHistory(id,spec,history([{client:'Raw reply without a question'}]))
+ const base={...snapshot(spec),resumeCursor:'intro'},shown=nativeDraftPresentation(base,checked)
+ const context={timezone:'UTC',localDay:'2026-12-09'}
+ assert.deepEqual(protocol.nativeRehearsalJournalDraft(shown,context),protocol.nativeRehearsalJournalDraft(base,context))
+ assert.notEqual(shown.draftAttempts,checked.attempts)
+ assert.notEqual(shown.draftAttempts[0],checked.attempts[0])
+ shown.draftAttempts[0].text='Presentation only'
+ assert.equal(checked.attempts[0].text,'Raw reply without a question')
+ const controller=review.createNativeReviewedAutosave({sessionId:id,accountId:'synthetic-draft-owner',spec,
+  ...context,save:noNetwork,schedule:()=>0,cancel:()=>{}})
+ assert.equal(controller.approveMany(shown,[{fieldId:'goal',status:'candidate',value:'Presentation only'}]),false)
+ assert.deepEqual(controller.status().reviewed,[])
+ controller.close()
+})
+
+test('live history renders in the existing compact Relax protocol as well as the generic protocol',()=>{
+ for(const locale of ['ru','en']){
+  const actual=protocol.nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,compactExpress:true,personaId:'mira'})
+  const text=locale==='ru'?'Ответ пока без определённого вопроса':'A reply without an identified question'
+  const checked=recheckNativeDraftHistory(id,actual,history([{client:text}],actual))
+  const html=render(actual,nativeDraftPresentation(snapshot(actual),checked))
+  assert.match(html,/data-native-draft-protocol/)
+  assert.ok(html.includes(text))
+  assert.match(html,/data-native-field-status="pending"/)
+  assert.doesNotMatch(html,/data-native-field-status="(?:saved|reviewed|candidate)"/)
+ }
+})
+
+test('all history labels are localized and literal markup is escaped by real React rendering',()=>{
+ const text='<script>alert("raw")</script> & <img src=x onerror=alert(1)>\nSecond line'
+ for(const [locale,title,unassigned] of [
+  ['ru','Черновой протокол · история ответов','Тема требует уточнения'],
+  ['en','Draft protocol · answer history','Topic needs clarification'],
+  ['es','Protocolo borrador · historial de respuestas','Tema por aclarar']]){
+  const actual={...spec,locale},shown={draftAttempts:[{fieldId:null,sequence:2,text,state:'unresolved',settled:false}]}
+  const html=render(actual,shown,{full:false})
+  assert.ok(html.includes(title));assert.ok(html.includes(unassigned))
+  assert.match(html,/&lt;script&gt;alert\(&quot;raw&quot;\)&lt;\/script&gt;/)
+  assert.doesNotMatch(html,/<(?:script|img)\b/)
+  assert.match(html,/white-space:pre-wrap;overflow-wrap:anywhere/)
+  assert.ok(html.includes('\nSecond line'))
+  assert.doesNotMatch(html,/<button|<input|data-native-save-check/)
+ }
+})
+
+test('an absent history stays absent and a fresh empty review cannot show an older attempt',()=>{
+ const base=snapshot(spec)
+ assert.equal(render(spec,base,{full:false}),'')
+ const previous=nativeDraftPresentation(base,{rows:[],attempts:[{fieldId:null,sequence:1,text:'Previous',state:'unresolved',settled:true}]})
+ assert.equal(nativeDraftPresentation(previous,null).draftAttempts[0].text,'Previous')
+ const cleared=nativeDraftPresentation(previous,{rows:[],attempts:[]})
+ assert.deepEqual(cleared.draftAttempts,[])
+ assert.equal(render(spec,cleared,{full:false}),'')
+})
