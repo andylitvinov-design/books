@@ -369,6 +369,7 @@ async function verifyFirstHeroNetwork(browser,browserName){
   assert.ok(!requests.has(anchor),'HD anchor requested before first hero frame');
   assert.ok(![...requests].some(path=>/\/reaction-v4\/mir-0[12]-reaction-v4\.mp4$/.test(path)),'HD successor requested before first hero frame');
   console.log(JSON.stringify({check:'public-hero-first-frame-network',browser:browserName,initialLayers:data.layers,hdAnchorRequested:false,hdSuccessorRequested:false}));
+  await verifyGenieRailArtwork(page,browserName,'normal-motion');
  }finally{resume();await context.close();}
 }
 
@@ -409,6 +410,11 @@ async function verifyDirectoryModeToggle(page,item,browserName){
  const mode=await page.locator('[data-my-coach-mode="ai"]').first().getAttribute('aria-pressed')==='true'?'all':'ai';
  const selector='[data-my-coach-mode="'+mode+'"]';
  const target=page.locator(selector).first();
+ // Directory filters and the Relax/Money landing direction are independent.
+ const activeDirection=page.locator('[data-my-coach-landing-mode][aria-pressed="true"]');
+ assert.equal(await activeDirection.count(),1);
+ const direction=await activeDirection.getAttribute('data-my-coach-landing-mode');
+ assert.ok(['relax','money'].includes(direction));
  await target.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
  try{
   await page.waitForFunction(async selector=>{
@@ -423,7 +429,7 @@ async function verifyDirectoryModeToggle(page,item,browserName){
    const after=locate();return !!after&&before.every((v,i)=>Math.abs(v-after[i])<1);
   },selector);
   await target.click();
-  await page.waitForFunction(mode=>document.querySelector('[data-my-coach-mode="'+mode+'"]')?.getAttribute('aria-pressed')==='true'&&document.querySelector('[data-my-coach-landing-mode="'+mode+'"]')?.getAttribute('aria-pressed')==='true',mode);
+  await page.waitForFunction(({mode,direction})=>document.querySelector('[data-my-coach-mode="'+mode+'"]')?.getAttribute('aria-pressed')==='true'&&document.querySelector('[data-my-coach-landing-mode="'+direction+'"]')?.getAttribute('aria-pressed')==='true'&&document.querySelectorAll('[data-my-coach-mode][aria-pressed="true"]').length===1&&document.querySelectorAll('[data-my-coach-landing-mode][aria-pressed="true"]').length===1,{mode,direction});
  }catch(error){
   const details=await page.evaluate(selector=>{const n=document.querySelector(selector),r=n?.getBoundingClientRect(),hit=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {scrollX,scrollY,pressed:n?.getAttribute('aria-pressed'),bounds:r?.toJSON(),hit:hit?.closest('[data-my-coach-mode]')?.getAttribute('data-my-coach-mode')||hit?.tagName||null};},selector).catch(()=>null);
   console.error(JSON.stringify({check:'directory-mode-real-click',path:item.path,browser:browserName,mode,details}));throw error;
@@ -431,6 +437,44 @@ async function verifyDirectoryModeToggle(page,item,browserName){
 }
 // The actual server-rendered portrait must stay visible even when hydration
 // never starts. Separate true no-JS and network chunk-failure cases.
+async function verifyGenieRailArtwork(page,browserName,mode){
+ const img=page.locator('[data-my-coach-rail] [data-persona="genie"] img').first();
+ await img.waitFor({state:'visible',timeout:15000});
+ await img.evaluate(el=>el.decode());
+ const image=await img.evaluate(el=>({src:el.currentSrc,decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
+ assert.ok(image.decoded&&image.cssWidth>0,'Genie rail must remain visible');
+ assert.match(image.src,/genie-natural-opening-v2-rail-w(?:256|512)\.webp$/);
+ console.log(JSON.stringify({check:'public-genie-rail-responsive-artwork',browser:browserName,mode,...image}));
+}
+// Real no-JS selection in both Chromium and WebKit. Low density uses
+// smaller prebuilt artwork; high density keeps the exact original image.
+async function verifyFeaturedCourseArtwork(page,browserName,dpr){
+ for(const [id,source,hash] of [
+  ['bright-mind-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
+  ['express-relax','reiki-approved-sunrise-v3.webp','9def1577e6b786de'],
+ ]){
+  const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();
+  await img.scrollIntoViewIfNeeded();
+  await img.evaluate(el=>el.decode());
+  const info=await img.evaluate(el=>({src:el.getAttribute('src'),chosen:new URL(el.currentSrc).pathname,decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,cssHeight:el.getBoundingClientRect().height,dpr:devicePixelRatio,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
+  assert.equal(info.src,'/images/holistic-house/'+source);
+  assert.equal(info.dpr,dpr);
+  assert.ok(info.decoded&&info.cssWidth>0&&info.cssHeight>0);
+  if(dpr<=2)assert.equal(info.chosen,'/images/holistic-house/static-card-media/'+hash+'-w'+(dpr===1?384:640)+'.webp');
+  else assert.equal(info.chosen,info.src);
+  console.log(JSON.stringify({check:'public-responsive-course-artwork',browser:browserName,id,...info}));
+ }
+}
+async function verifyCourseArtworkDpr(browser,browserName,dpr){
+ const context=await browser.newContext({...mobile,deviceScaleFactor:dpr,javaScriptEnabled:false,reducedMotion:'reduce',serviceWorkers:'block'});
+ try{
+  const page=await context.newPage();
+  const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+  assert.equal(response?.status(),200);
+  assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
+  await verifyFeaturedCourseArtwork(page,browserName,dpr);
+ }finally{await context.close();}
+}
 async function verifyHeroWithoutHydration(browser,browserName){
  for(const mode of ['no-js','blocked-chunks']){
   const context=await browser.newContext({...mobile,reducedMotion:'reduce',serviceWorkers:'block',javaScriptEnabled:mode!=='no-js'});
@@ -487,6 +531,7 @@ async function verifyHeroWithoutHydration(browser,browserName){
    assert.match(visible.src||'',/mira-natural-calm-v2\.webp$/);
    assert.ok(visible.decoded&&visible.inViewport&&visible.ancestorsVisible&&visible.uncovered,JSON.stringify({mode,...visible}));
    if(mode==='blocked-chunks')assert.ok(blocked>0,'the failure fixture must actually block JS');
+   await verifyGenieRailArtwork(page,browserName,mode);
    await page.screenshot({path:'artifacts/my-coach-css/'+browserName+'-'+mode+'-first-screen.png',animations:'disabled'});
    console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,blocked,...visible}));
   }finally{await context.close();}
@@ -496,6 +541,9 @@ for(const browserType of [chromium,webkit]){
  const browser=await browserType.launch({headless:true});
  try{
   if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}
+  // Course artwork is a separate contract from critical CSS. Always run
+  // the no-JS responsive selection checks on the real snapshot builds.
+  for(const dpr of [1,2,3])await verifyCourseArtworkDpr(browser,browserType.name(),dpr);
   for(const item of PUBLIC_DOCUMENTS){
    const context=await browser.newContext(mobile);
    try{

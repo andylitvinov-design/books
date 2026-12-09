@@ -25,9 +25,17 @@ test('newly registered source questionnaires cannot borrow older C3 receipt rows
  const result=historicalInterpretationCoverage(ASSESSMENT_DEFINITIONS,digestRows('2026-10-17.v3'),'2026-10-17.v3')
  assert.deepEqual(result.newer.map(row=>row.key).sort(),[
    'brief-maia-2',
+   'gse-10',
+   'ipip-aspect-assertiveness-10',
    'ipip-ipc-32',
    'ipip-emotion-decision-making-9',
    'ipip-empathic-concern-10',
+   'ipip-neo120-a1-trust-4',
+   'ipip-neo120-c3-dutifulness-4',
+   'ipip-neo120-c4-achievement-striving-4',
+   'ipip-neo120-c5-self-discipline-4',
+   'ipip-neo120-c6-cautiousness-4',
+   'ipip-neo120-e3-assertiveness-4',
    'ipip-responsive-distress-10',
    'ipip-responsive-joy-10',
    'ons-personal-wellbeing-4',

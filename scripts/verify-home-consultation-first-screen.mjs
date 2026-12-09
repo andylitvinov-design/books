@@ -152,7 +152,7 @@ for(const engine of [chromium,webkit]){
     const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:"reduce",serviceWorkers:"block"});
     const name=engine.name()+":"+locale+":"+width;const errors=[];
     page.on("pageerror",e=>errors.push(e.message.slice(0,200)));
-    page.on("console",m=>{if(m.type()==="error")errors.push(m.text().slice(0,200))});
+    page.on("console",m=>{if(m.type()==="error")errors.push((m.text()+" @ "+(m.location().url||page.url())).slice(0,500))});
     try{
      const dictationCalls=locale==="ru"&&width===390?await installDictationMock(page):null;
      const response=await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:60000});
@@ -195,18 +195,28 @@ for(const engine of [chromium,webkit]){
         assert.equal(await overview.locator("[data-course-module]").count(),4,name+": four modules");
         assert.equal(await overview.locator("[data-assessment-v13-lesson]").count(),16,name+": sixteen lessons");
         const first=overview.locator('[data-course-module="1"]');
-        assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),name+": first lesson is initially open");
+        const lesson=first.locator('[data-assessment-v13-lesson="1"]');
+        assert.equal(await first.locator('[data-assessment-v13-lesson]').count(),4,name+': four lesson rows in the first module');
+        const programme=overview.locator('[data-course-session-details]');
+        assert.equal(await programme.locator('details').count(),4,name+': only modules may disclose content');
+        assert.equal(await programme.locator('[data-assessment-v13-test]').count(),0,name+': no individual test rows');
+        assert.equal(await programme.locator('[data-assessment-v13-lesson] summary').count(),0,name+': no nested lesson disclosure');
+        assert.ok(await lesson.isVisible(),name+": first lesson is initially open");
         await first.locator(':scope > summary').click();
-        await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'hidden'});
+        await lesson.waitFor({state:'hidden'});
         assert.equal(await first.evaluate(el=>el.open),false);
         await first.locator(':scope > summary').click();
-        await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'visible'});
+        await lesson.waitFor({state:'visible'});
         assert.equal(await first.evaluate(el=>el.open),true);
-        if(locale==='ru')assert.equal(await first.getByRole('link').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': preserve real first lesson');
+        assert.equal(await lesson.getByRole('link').getAttribute('href'),'/'+locale+'/app/daybook/self-discovery?version=13&lesson=1',name+': preserve canonical V13 first lesson');
+        if(locale==='ru'){
+         assert.equal(await overview.locator('[data-assessment-v13-first-start]').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': separate native wellbeing practice remains available');
+        }
         const headerStart=overview.locator("[data-course-landing-start]");
         assert.equal(await headerStart.count(),1,name+": marked header action");
         const startLabel=(await headerStart.innerText()).trim();
-        assert.match(startLabel,/V13\.1/,name+": accurate enrollment version");
+        assert.equal((await overview.locator("h1").innerText()).trim(),"Personality Assessment V13.1",name+": accurate course version");
+        assert.equal(startLabel,{en:"Start free",ru:"Начать бесплатно",es:"Empezar gratis"}[locale],name+": approved localized enrollment action");
         const starts=overview.getByRole("link",{name:startLabel,exact:true});
         assert.equal(await starts.count(),2,name+": two primary actions");
         for(const start of await starts.all())assert.equal(await start.getAttribute("href"),"/"+locale+"/app/daybook/self-discovery?version=13",name+": existing protected V13 hub");

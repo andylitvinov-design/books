@@ -18,6 +18,11 @@ const labels={
   ru:["Консалтинг","Ресурсы","ИИ-коуч","Мои тесты","Академия","MyTube","Профиль"],
   es:["Consultoría","Recursos","Coach IA","Mis tests","Academia","MyTube","Perfil"],
 };
+const compactLabels={
+  ru:["Цели","Ресурсы","Коуч","Тесты","Академ.","MyTube","Профиль"],
+  en:["Goals","Resources","Coach","Tests","Academy","MyTube","Profile"],
+  es:["Metas","Recursos","Coach","Tests","Academia","MyTube","Perfil"],
+};
 
 // The fixed dock belongs to the ROOT shell, not to individual pages. Check
 // every user-reported route: guest public Studio/Practice/Master, public MyTube,
@@ -73,6 +78,53 @@ async function assertPinnedSixDock(page, id, active) {
     assert.ok(Math.abs(position.rectBottom-position.visibleBottom)<=3,
       id+" "+point+" dock stays at the visual bottom: "+JSON.stringify(position));
   }
+}
+
+async function assertCompactGoal(page,locale,id,exerciseStages=false){
+  const main=page.locator('main[data-business-active-tab="personal-goal"]');
+  await expect(main.locator("[data-goal-program-landing]")).toBeVisible({timeout:30000});
+  const dock=page.locator("[data-hh-unified-dock]");
+  await expect(dock).toBeVisible();
+  const links=dock.locator("[data-unified-dock-item]");
+  await expect(links).toHaveCount(7);
+  const labelsOnPage=await links.evaluateAll(els=>els.map(el=>{
+    const spans=el.querySelectorAll("span"),label=spans[0],rect=el.getBoundingClientRect();
+    return {count:spans.length,text:label?.textContent,aria:el.getAttribute("aria-label"),
+      compact:label?.dataset.dockCompactLabel,visible:label?getComputedStyle(label,"::after").content:null,
+      size:label?getComputedStyle(label).fontSize:null,width:rect.width,height:rect.height};
+  }));
+  assert.deepEqual(labelsOnPage.map(x=>x.text),labels[locale],id+" single original localized label");
+  assert.deepEqual(labelsOnPage.map(x=>x.compact),compactLabels[locale],id+" approved compact copy");
+  assert.ok(labelsOnPage.every(x=>x.count===1&&x.aria&&x.aria.startsWith(x.text)&&
+    x.visible===JSON.stringify(x.compact)&&x.size==="0px"&&x.width>=44&&x.height>=44),id+" compact visual labels, full accessible names and 44px targets");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),id+" no horizontal document overflow");
+  const hero=main.locator("[data-goal-program-landing]");
+  await expect(hero.locator("[data-program-request-trigger]")).toHaveCount(1);
+  await expect(main.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
+  await hero.locator("[data-program-request-trigger]").click();
+  await expect(hero.locator("[data-messenger-only-channel=telegram]")).toBeVisible();
+  await expect(hero.locator("[data-messenger-only-channel=whatsapp]")).toBeVisible();
+  await hero.locator("[data-program-request-trigger]").click();
+  const steps=main.locator("[data-goal-step]");
+  await expect(steps).toHaveCount(8);
+  await expect(main.locator("[data-goal-landing-screen]")).toHaveCount(0);
+  await expect(main.locator("[data-goal-compact-session]")).toHaveCount(0);
+  if(exerciseStages){
+    for(let n=1;n<=8;n++){
+      const step=main.locator('[data-goal-step="'+n+'"]');
+      await step.click();
+      await expect(step).toHaveAttribute("aria-expanded","true");
+      const detail=main.locator('[data-goal-compact-session="'+n+'"]');
+      await expect(detail).toBeVisible();
+      await expect(main.locator("[data-goal-compact-session]")).toHaveCount(1);
+      await expect(detail.locator('[data-goal-description-start]')).toHaveCount(0);
+      await expect(detail.locator('[data-goal-session-channel]')).toHaveCount(0);
+      await step.click();
+      await expect(step).toHaveAttribute("aria-expanded","false");
+      await expect(main.locator("[data-goal-compact-session]")).toHaveCount(0);
+    }
+  }
+  results.push({id,compactGoal:true,localizedLabels:7,stages:8,exerciseStages});
 }
 
 async function inspect(browserType,locale,width){
@@ -383,6 +435,9 @@ async function inspect(browserType,locale,width){
       }
     }
   }
+  // Reuse the existing browser matrix; no new workflow, browser or provider call.
+  await page.goto(origin+"/"+locale+"/business?tab=personal-goal",{waitUntil:"domcontentloaded",timeout:75000});
+  await assertCompactGoal(page,locale,id+":personal-goal",browserType===webkit&&locale==="ru"&&width===390);
   // Owner-approved 07 Nov Ideas → Voice Warm Peach color QA. Same real
   // public Studio/editor, never a painted mock or an extra test server.
   if(browserType===webkit && (width===390 || (locale==="ru" && width===320))){
@@ -648,42 +703,68 @@ try{
  await page.waitForURL(/\/ru\/business\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="business"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-business-landing] [data-profile-business]")).toBeVisible({timeout:30000});
+ await expect(page.locator("[data-business-view-tabs] a")).toHaveText(["Кратко","Подробно","Записаться"]);
+ await expect(page.locator("[data-business-report-pdf]")).toHaveCount(0);
+ await page.locator('[data-business-view-tab="details"]').click();
  await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
+ await page.locator('[data-business-view-tab="summary"]').click();
+ await expect(page.locator("[data-business-benefits]")).toBeVisible();
  await expect(page.locator("[data-business-book-consultation]")).toBeVisible();
  await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Бизнес-цель","Личная цель"]);
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await page.locator('[data-business-format-tab="advanced"]').click();
  await expect(page.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-goal-program-landing]")).toBeVisible();
- await expect(page.locator("[data-goal-landing-screen]")).toHaveCount(8);
+ await assertCompactGoal(page,"ru","chromium:business-tab-switch",true);
  await expect(page.locator("[data-goal-format-tabs]")).toHaveCount(0);
  await expect(page.locator("[data-potential-program]")).toHaveCount(0);
  await expect(page.locator('[data-business-tab="extra-support"]')).toHaveCount(0);
  await page.locator('[data-business-tab="consulting"]').click();
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await expect(page.locator("[data-profile-business]")).toBeVisible();
+ await expect(dock.locator("span")).toHaveText(labels.ru);
+ assert.ok(await dock.locator("span").evaluateAll(els=>els.every(el=>getComputedStyle(el,"::after").content==="none"||getComputedStyle(el,"::after").content==="normal")),"ordinary Business restores original visual labels");
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
- await expect(page.locator("[data-goal-format-tabs] button strong")).toHaveText(["Алхимия души","Ритуалы и инициации"]);
+ const resources=page.locator("[data-resources-menu]");
+ const resourceTabs=resources.locator("[data-goal-format-tabs]");
+ await expect(resourceTabs.locator("button strong")).toHaveText(["Инициации","Алхимия","Талисманы"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
- await page.locator('[data-goal-format-tab="advanced"]').click();
- await expect(page.locator("[data-potential-program]")).toHaveCount(1);
- await expect(page.locator("[data-business-pro-slide]")).toHaveCount(8);
- await expect(page.locator("[data-business-pro-part]")).toHaveCount(0);
- await expect(page.locator("[data-business-pro-outcome]")).toHaveCount(8);
- for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(page.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
- for(let session=1;session<=8;session++) await expect(page.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
- await expect(page.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
- await page.locator('[data-goal-format-tab="pro"]').click();
- await expect(page.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
- await expect(page.locator("[data-potential-program]")).toHaveCount(0);
- const personalExtra=page.locator('[data-extra-help][data-extra-help-variant="personal"]');
- await expect(personalExtra).toBeVisible();
- for(const selector of ["[data-extra-help-card]","[data-extra-help-detail]"]){
-   assert.deepEqual(await personalExtra.locator(selector).evaluateAll((nodes,sel)=>nodes.map(node=>node.getAttribute(sel.slice(1,-1))),selector),["energy","artifacts","constellations"]);
+ await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), {timeout:30000}).toBe(true);
+ const alchemy=resourceTabs.locator('[data-goal-format-tab="advanced"]');
+ await alchemy.click();
+ await expect(alchemy).toHaveAttribute("aria-pressed","true");
+ await expect(resources.locator("[data-potential-program]")).toHaveCount(1);
+ await expect(resources.locator("[data-business-pro-part]")).toHaveCount(0);
+ const tracks=resources.locator("[data-alchemy-track-tabs]");
+ await expect(tracks.locator("button strong")).toHaveText(["Здоровье","Душа","Цели"]);
+ for(const [track,sessions] of [["wu-xing",[1,2]],["personality",[3,4]],["goal",[5,6,7,8]]]){
+   const tab=tracks.locator('[data-alchemy-track-tab="'+track+'"]');
+   await tab.click();
+   await expect(tab).toHaveAttribute("aria-pressed","true");
+   await expect(resources.locator("[data-business-pro-slide]")).toHaveCount(sessions.length);
+   await expect(resources.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(sessions.length);
+   await expect(resources.locator("[data-business-pro-outcome]")).toHaveCount(sessions.length);
+   for(const session of sessions) await expect(resources.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+   await expect(resources.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
  }
+ const talismans=resourceTabs.locator('[data-goal-format-tab="talisman"]');
+ await talismans.click();
+ await expect(talismans).toHaveAttribute("aria-pressed","true");
+ await expect(resources.locator("[data-resources-talisman-panel] [data-tao-talisman-order]").first()).toBeVisible();
+ const initiations=resourceTabs.locator('[data-goal-format-tab="pro"]');
+ await initiations.click();
+ await expect(initiations).toHaveAttribute("aria-pressed","true");
+ await expect(resources.locator("[data-potential-program]")).toHaveCount(0);
+ const temple=page.locator("[data-temple-mysteries]");
+ await expect(temple).toBeVisible();
+ await expect(temple.locator("[data-temple-benefit]")).toHaveCount(3);
+ await expect(temple.locator("[data-temple-stage]")).toHaveCount(7);
  await expect(page.locator("[data-profile-business]")).toHaveCount(0);
- await personalExtra.locator('[data-extra-help-card="energy"]').click();
- await expect(personalExtra.locator('[data-extra-help-detail="energy"]')).toBeInViewport();
+ const templeRequest=temple.locator("[data-temple-request-link]");
+ await expect(templeRequest).toHaveAttribute("href","#temple-mysteries-request");
+ await templeRequest.click();
+ await expect(page.locator("#temple-mysteries-request h1")).toHaveText("Храмовые мистерии");
+ await expect(page.locator("#temple-mysteries-request")).toBeInViewport();
  await page.goto(origin+"/ru/academy/principles-of-energywork",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator('[data-energywork-screen="intro"]')).toBeVisible({timeout:30000});
  await page.locator('[data-unified-dock-item="profile"]').click();
@@ -695,7 +776,7 @@ try{
  await page.waitForURL(/\/ru\/holistic-support\/mandala\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="profile"]')).toHaveAttribute("aria-current","page");
  assert.equal(await page.locator('dialog[data-profile-auth-dialog]:visible').count(),0);
- results.push({journey:"MyTube → Consulting Business Goal/Personal Goal → Support two tabs → legacy Reiki → Profile → MyVideo",passed:true});
+ results.push({journey:"MyTube → Consulting Business Goal/Personal Goal → Resources three tabs → legacy Reiki → Profile → MyVideo",passed:true});
  await page.locator("[data-hh-unified-dock]").waitFor({state:"visible"});
  const videoHeader=page.locator("[data-video-hypno-scroll-start]");
  await videoHeader.waitFor({state:"visible",timeout:45000});

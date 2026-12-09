@@ -26,6 +26,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
  const coaches=rows.filter((row,index)=>row.coachId&&rows.findIndex(item=>item.coachId===row.coachId)===index)
  const StepIcons=[ClipboardCheck,Flower2,ChartNoAxesColumn]
  const editorial=id==='express-relax'
+ const compact=['express-relax','basic-coaching','advanced-anti-stress'].includes(id)
  // Express Live needs the destination document's route-scoped WebSocket CSP.
  // Keep ordinary course navigation client-side; never widen cabinet CSP.
  const SessionLink=editorial?'a':Link
@@ -43,7 +44,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
       {row.coachId?<img className={styles.lessonPhoto} src={landingPortrait(row.coachId)} alt="" width={112} height={128} loading="lazy" decoding="async"/>:<span className={styles.lessonNumber} aria-hidden="true">{String(index+1).padStart(2,'0')}</span>}
       <div className={styles.lessonBody}><div className={styles.meta}><span >{row.coachName?String(index+1).padStart(2,'0')+' · '+row.coachName:''}</span>{(row.minutes||minutes)&&<span>{row.minutes||minutes} {t.min}</span>}</div><h3>{row.title}</h3>{row.description&&<p>{row.description}</p>}{row.question&&<p className={styles.question}>{row.question}</p>}{row.result&&<p className={styles.result}>{row.result}</p>}{row.href&&!preview&&<SessionLink href={row.href} {...sessionLinkProps} className={styles.lessonLink}>{editorial?<><span className={styles.srOnly}>{row.actionLabel}: {row.coachName} — {row.title}</span><Play size={19} fill="currentColor" aria-hidden="true"/></>:<>{row.actionLabel}<ArrowRight size={18} aria-hidden="true"/></>}</SessionLink>}</div>
     </li>
- return <main lang={lang} className={styles.page+(editorial?" "+styles.expressEditorial:"")} data-express-landing-edition={editorial?"editorial-v2":undefined} data-course-landing={id} data-coach-course-launch={id} data-express-relax-course={id==='express-relax'?true:undefined}>
+ return <main lang={lang} className={styles.page+(editorial?" "+styles.expressEditorial:"")+(compact?" "+styles.compactLanding:"")} data-express-landing-edition={editorial?"editorial-v2":undefined} data-course-landing={id} data-coach-course-launch={id} data-express-relax-course={id==='express-relax'?true:undefined}>
   <div className={styles.frame}>
    {topContent}
    <header className={styles.hero} data-course-landing-hero data-art={art}>
@@ -55,16 +56,17 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
     {heroExtras}
     {!editorial&&(count||minutes||price||promotion)&&facts}
     {!editorial&&coaches.length>0&&<nav className={styles.rail} aria-label={t.coaches} data-course-landing-coaches>{coaches.map(row=><a href={'#course-session-'+row.id} className={styles.portrait} key={row.id}><img src={landingPortrait(row.coachId)} alt="" width={104} height={112} loading="lazy" decoding="async"/><span>{row.coachName}</span></a>)}</nav>}
-    {startHref&&!preview&&<SessionLink href={startHref} {...sessionLinkProps} className={styles.cta} data-course-landing-start data-course-self-guided={['anti-stress','anti-stress-skills','self-discovery','personality-assessment'].includes(id)?id:undefined}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></SessionLink>}
+    {startHref&&!preview&&<SessionLink href={startHref} {...sessionLinkProps} className={styles.cta} data-course-landing-start data-compact-hero-action={compact?true:undefined} data-course-self-guided={['anti-stress','anti-stress-skills','self-discovery','personality-assessment'].includes(id)?id:undefined}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></SessionLink>}
     {unavailableLabel&&<p className={styles.availability} role="status">{unavailableLabel}</p>}
+    {compact&&preview&&rows.length>0&&<a href="#course-landing-program" className={styles.cta} data-compact-hero-action>{({en:"Explore the programme",ru:"Посмотреть программу",es:"Ver el programa"})[lang]||"Explore the programme"}<ArrowRight size={24} aria-hidden="true"/></a>}
    </header>
-   {editorial&&<section className={styles.expressAbout} data-express-landing-about><h2>{editorialCopy.about}</h2><p>{description}</p>{facts}<img src="/images/holistic-house/my-page-mountain-sunrise.webp" alt="" width={720} height={240} loading="lazy" decoding="async"/></section>}
    {beforeProgram}
    {rows.length>0&&<section className={styles.program} data-course-session-details aria-labelledby="course-landing-program">
     <h2 id="course-landing-program">{programTitle||t.program}</h2>
     {programSubtitle&&<p className={styles.subtitle}>{programSubtitle}</p>}
     {grouped?groups.map((group,index)=><section key={group.module} className={styles.moduleGroup} data-course-module={index+1} aria-labelledby={'course-module-'+index}><h3 id={'course-module-'+index}>{group.module}</h3><ol className={styles.lessons}>{group.rows.map(row=>renderLesson(row,rows.indexOf(row)))}</ol></section>):<ol className={styles.lessons} data-deep-antistress-session-plan={id==='anti-stress'?true:undefined}>{rows.map(renderLesson)}</ol>}
    </section>}
+   {editorial&&<section className={styles.expressAbout} data-express-landing-about><h2>{editorialCopy.about}</h2><p>{description}</p>{facts}<img src="/images/holistic-house/my-page-mountain-sunrise.webp" alt="" width={720} height={240} loading="lazy" decoding="async"/></section>}
    {steps?.length>0&&<section className={styles.how} aria-labelledby="course-landing-how"><h2 id="course-landing-how">{t.how}</h2><ol className={styles.steps}>{steps.map((step,index)=>{const Icon=StepIcons[index]||Flower2;return <li key={step.title}><span className={styles.stepIcon}><Icon size={28} aria-hidden="true"/></span><div><h3>{step.title}</h3><p>{step.description}</p></div></li>})}</ol>
     {showExample&&<div className={styles.example}><div className={styles.gauges}><Gauge value={7} label={t.before} color="#e48027"/><ArrowRight size={24} aria-hidden="true"/><Gauge value={3} label={t.after} color="#669b32"/></div><p>{t.example}</p></div>}
    </section>}

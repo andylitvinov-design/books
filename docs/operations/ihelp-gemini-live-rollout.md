@@ -1,9 +1,0 @@
-# iHelp Live rollout boundary
-
-Owner report 2026-12-06: the compact page-help mount defaults to guest mode even when an account cookie exists. Its local branch returns before the authenticated model endpoint. #5834 is an allowlisted public text adapter, not Live. The microphone and phone controls in iHelp are hidden; device read-aloud does not mean Live.
-
-This candidate implements a narrow typed-to-Live public pilot. The browser recognizes reviewed topic/follow-up IDs, the server checks account eligibility, current country, Free model flags and shared quotas, then opens the existing Gemini Live upstream for AUDIO with output transcription. It retains first-party catalog guidance, does not send user text, history, or microphone data, and does not substitute a paid model. Local replies remain local on any rejection. No coach protocol or private-history setting is changed.
-
-Deployment requires HH_IHELP_GEMINI_LIVE_ENABLED=true only after verifying current actual unbilled Google project, regional availability, consent scope, the existing Free/Live approvals and an owner test. Do not infer approval from key presence or set paid flags. Do not claim microphone duplex or unrestricted dialogue is implemented. Before expanding beyond the reviewed public lane, obtain a separately reviewed private-data/voice consent policy and reuse a secure session transport with server-owned Director/catalog routing, interruption, teardown, and shared limits.
-
-Acceptance: run focused node tests and protected Core/Specialist gates; verify actual Live socket setup, PCM and completed caption in an eligible signed-in production account in RU/EN/ES, and check guest, expired consent, unknown region, quota, private input, interruption/reset, and fallback. Verify the screenshot phrase and actual catalog navigation. Then verify production alias on the hourly release. No manual Vercel deploy or duplicate CI wave.

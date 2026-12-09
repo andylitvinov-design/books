@@ -1,7 +1,4 @@
 'use client'
-import {coachSkillsModeForCourse} from '@/lib/coaching/coach-dialogue-skills.mjs'
-import MyCoachDialogueSkills from './my-coach-dialogue-skills'
-import useCoachSkillPreference from './use-coach-skill-preference'
 import {clarityCourseId,clarityCourseDay,clarityReturnHref,clarityCoachHref,clarityHomeworkCandidates,CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
 
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
@@ -383,7 +380,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [speechAmendments,setSpeechAmendments]=useState([])
   function restoreSpeechAmendments(value){const rows=value||[];speechAmendmentsRef.current=rows;setSpeechAmendments(rows)}
   useEffect(()=>{setSpeechReviews([]);setLastSpeechReviewModel('');setSpeechReviewConsent(false);setSpeechReviewAll(false);setSpeechReviewProvider('groq')},[personaId,locale])
-  const [viewExpanded,setViewExpanded]=useState(false)
+  const [viewExpanded,setViewExpanded]=useState(true)
   // Public greeting remains a separate, free pre-session screen. No Google
   // token, microphone or coaching clock starts until the user opts in.
   const [greetingAccepted,setGreetingAccepted]=useState(false)
@@ -608,8 +605,6 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [selectedGoal,setSelectedGoal]=useState('')
   const goalTopic=clarityDay||courseRunId||businessRunId?null:goalTopicById(initialGoalCourseId)
   const [selectedCourseId,setSelectedCourseId]=useState(()=>clarityCourseId(clarityDay)||businessDaybookCoachSession(initialBusinessCourseId)?.id||goalTopic?.id||DEFAULT_COACH_COURSE_SESSION_ID)
-  const skillMode=coachSkillsModeForCourse(selectedCourseId)
-  const skillPreference=useCoachSkillPreference(protocolOwnerReady?protocolOwnerRef.current:null,personaId,skillMode)
   const [acquaintanceEntry,setAcquaintanceEntry]=useState(null)
   const [miniEntry,setMiniEntry]=useState(null),miniPreparation=useRef(null)
   useEffect(()=>{
@@ -3539,6 +3534,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       setSelectedCourseId(id)
       setSelectedGoal(focus)
       setGreetingAccepted(true)
+      if(!privateProfile)setViewExpanded(true)
     })
     if(privateProfile){toggleComposer();return true}
     // Clarity's first protocol is allocated by the authenticated relay. A
@@ -3715,7 +3711,6 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         </Link>
       </div>
     </header>
-    {!greetingAccepted&&protocolOwnerReady&&<MyCoachDialogueSkills locale={conversationLang} personaId={personaId} mode={skillMode} overrides={skillPreference.values} onChange={skillPreference.change} preference={skillPreference} savedOnly/>}
     {!greetingAccepted&&businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted&&<Link href={'/'+lang+'/app/daybook/business?businessRunId='+encodeURIComponent(businessRunId)+'&week='+resumeList.businessBinding.lesson} prefetch={false}>{{en:'Open this lesson in your Business daybook',ru:'Открыть этот урок в бизнес-дневнике',es:'Abrir esta lección en tu diario de negocios'}[lang]}</Link>}
     {expressOpen&&<CoachExpressPanel key={personaId+'-'+conversationLang} personaId={personaId} locale={conversationLang} name={name} voiceName={selectedGeminiVoice} settings={settings} onClose={()=>setExpressOpen(false)}/>}
     {!greetingAccepted&&!expressOpen&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic}
@@ -4287,9 +4282,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
                 </button>
               </div>}
               <button type="submit" disabled={!courseGateAnswer.trim()||courseGateBusy||!courseGateEnabled||paused}>{t.send}</button>
+              {courseGate.step.prompt.repairAction==='leave_open'&&<p role="status" data-coach-repair-open>{({ru:'Пока оставим этот пункт открытым. Можно уточнить ответ текстом или пропустить его.',en:'We can leave this point open for now. You can clarify in writing or skip it.',es:'Podemos dejar este punto abierto por ahora. Puedes aclararlo por escrito u omitirlo.'})[lang]}</p>}
               <MyCoachCourseGateVoice prompt={courseGate.step.prompt} locale={conversationLang}
                 waiting={courseGateBusy}
-                disabled={!courseGateEnabled||paused||courseGateError||Boolean(courseGateAnswer.trim())}
+                disabled={!courseGateEnabled||paused||courseGateError||Boolean(courseGateAnswer.trim())||courseGate.step.prompt.repairAction==='leave_open'}
                 onDraft={setCourseGateAnswer}
                 onSubmit={(promptId,content)=>{if(courseGateRef.current?.step.prompt?.id===promptId&&!courseGateAttemptRef.current)
                   return runCourseGate('course-gate-answer',{promptId,content});return false}}/>

@@ -1,0 +1,25 @@
+# My Coach Prompt Architecture v1 — owner design contract (2026-12-06)
+
+The initial Gemini Live instruction is a single versioned deterministic server document compiled once before provider setup. Preserve locked identity, approved voices, original authored scenario releases, nonpersonal consent scope, safety, timeboxes, protocol and separate answer verification. No model-generated prompt, new provider call or per-turn database request. Never truncate required instructions to fit a target.
+
+## Nine sections and soft budgets
+Personality 350; behavior 1500 (13 groups); dialogue 650; speech 350; scenario 1300; protocol 650; tools 300; guardrails 650; opening/closing 250 characters (6000 target overall; 8000 duplicate review; 12000 technical audit). Targets, not Google limits. Real token count depends on model/language; distinguish estimates from provider counts. Long authored scenarios or approved voice requirements may exceed budget. Do not clip or drop protected content.
+
+## Implemented in this candidate
+Reconcile #6336 with merged #6337, retaining all 240 exact level anchors and five bands only as labels. Shared immutable document validates the scope and complete exact DB catalogue and preserves bundle fallback. All 24 existing axes resolve once (explicit selected values > baseline+mode). Native/full relay renders 13 labeled groups, preserving every exact behavior rather than averaging or shortening choices. Compact text projection remains within existing budget. Full/compact reapplication replaces only its own block, synchronizes explicitly selected overlapping old delivery settings, and preserves surrounding authored content. Standalone helper and full private relay option from #6337 retained. Existing ordinary direct course-ID plumbing and parallel read changes retained. No changes to persistence, provider setup fields, scenario, voice, safety or consent.
+
+## Remaining migration
+Separate new flexibility axis (currently structure supplies the related group), six editable passport characteristics and all-mode saved snapshot depend on #6347/#6340; reconcile without reintroducing stale five-band logic. Native and ordinary/relay whole-system assembly still use legacy surrounding paragraphs; migrate their source-owned sections to the nine-part contract after overlapping #6271/#6343/#6347 changes reconcile. Do not heuristically split protected authorial content. Add real provider-size inspection with access controls and no private logs; measure latency and dialogue quality on authorized device sessions. This candidate does not claim a 1500-character full behavior block, a universal 6000-character prompt or LIVE acceptance.
+
+## Whole-system integration — 2026-12-07
+
+Current merged catalogue: 26 axes (independent flexibility and bounded professional expressiveness), 260 exact level anchors, 13 behavior groups and six editable passport fields. The shared initial Live assembler renders nine ordered source-owned sections in native rehearsal, owner token, ordinary direct, and private therapy/Clarity relay setup. All original authorial instructions remain, without semantic truncation. Known skill/safety blocks are partitioned from the shared ordinary policy. Tool declarations remain in their existing API fields; related instructions and the owner Director rule enter the tools section. Runtime opening and continuity remain in the final section. Only exact duplicate whole source blocks within one section are removed.
+
+`inspectCoachLivePrompt` is a metadata-only QA diagnostic: Unicode character and UTF-8 byte counts, approximate chars/4 tokens (not the Google tokenizer), separate tool/initial-context sizes, nine section budgets, duplicate-line count and advisory budget class. No raw prompt logging, extra request, client-facing private data or new service. The 6000/8000/12000 targets are soft; full authorial/consent/voice instructions are never truncated. This migration does not claim existing full prompts fit 6000 characters. Authenticated operator UI and measured Google dialogue/latency remain acceptance work.
+
+The scenario release, consent, server-owned protocol, model, voice, timebox, tool declarations and token lock are unchanged. Existing #6271 draft must reconcile these sections during its independent scenario-version repair.
+
+
+## Voice navigation — 2026-12-09
+
+The foreground Gemini conversation includes questions about a pending previous-session choice. The initial navigation cue supplies only the already verified stage and saved-answer count. New sockets do not require the application to regenerate a non-choice response: play the direct provider reply on final microphone evidence; if no verified audible reply arrives, use the existing repair cue. An actual continue/restart remains a separate deterministic decision, acknowledgement and verified journal transition. Never replay old answers, authorize a practice from navigation or treat provisional ASR as consent. Older admitted sockets retain their original navigation contract. Ordinary dialogue, existing provider entitlements and protocol capture are otherwise unchanged.

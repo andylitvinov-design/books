@@ -74,7 +74,8 @@ test('all twelve personas, locked voice candidates, RU/EN/ES and separate audio-
   assert.match(setup.systemInstruction.parts[0].text,/the server owns coaching method/)
   assert.match(setup.systemInstruction.parts[0].text,/never replace a profile rating or completed profile with a GROW question/)
   assert.match(setup.systemInstruction.parts[0].text,/FORWARD DIALOGUE INVARIANT: ordinary fatigue/)
-  assert.match(setup.systemInstruction.parts[0].text,/After unclear speech ask for a brief clarification, not an exit choice/)
+  assert.match(setup.systemInstruction.parts[0].text,/clarify only within the question permission/)
+  assert.match(setup.systemInstruction.parts[0].text,/Ask zero or one relevant authorized question only when useful and permitted/)
   assert.equal(setup.responseModalities[0],'AUDIO')
  }
  for(const key of ['consent','voiceConsent','trainingUseConsent']){
@@ -340,8 +341,13 @@ test('human already talking before Gemini responds suppresses overlapping coach 
  assert.equal(gate.accept({audio:['next-turn']}),true)
  const source=load('components/my-coach-gemini-live.jsx')
  assert.match(source,/r\.bargeDetector\.userActive/)
- assert.match(source,/r\.player\.setVolume\(\.4\)/)
- assert.match(source,/else if\(event==='interrupt'\)interrupt\(\)/)
+ const admission=source.slice(source.indexOf('const admission=speakerSafe'),source.indexOf('function captureAdmittedFrame'))
+ assert.ok(admission.includes('r.duplexCapture.sample'))
+ assert.doesNotMatch(admission,/r\.player\.setVolume|action==='probe'/,'speculative admission cannot mute output')
+ assert.match(admission,/if\(admission\.action==='interrupt'&&!admission\.frames\.length\)interrupt\(\)/)
+ assert.match(admission,/\(admission\.action==='interrupt'\|\|admission\.action==='onset'\)&&i===0/)
+ assert.match(admission,/admission\.action==='onset'\)\)return/)
+ assert.match(source,/if\(event==='interrupt'&&!alreadyCut\)interrupt\(\)/,'confirmed interruption cuts once; clean onset after cut cannot cut twice')
  assert.match(source,/r\.player\.stop\(\)/)
  assert.match(source,/if\(partial\)commitOutput\(r\)/)
 })
@@ -696,12 +702,12 @@ test('Merlin Live retains the recorded RU/EN voice identity and calm speaking di
   for(const [locale,voice] of [['ru','Algieba'],['en','Algenib']]){
     const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,personaId:'merlin',locale,voiceName:'Gacrux'}))
     assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice)
-    assert.ok(setup.systemInstruction.parts[0].text.includes(locale==='ru'?MERLIN_RU_VOCAL_DELIVERY:MERLIN_VOCAL_DELIVERY))
+    assert.ok(setup.systemInstruction.parts[0].text.includes(locale==='ru'?MERLIN_RU_LIVE_DELIVERY:MERLIN_EN_LIVE_DELIVERY))
     assert.match(setup.systemInstruction.parts[0].text,/Never repeat your name, biography/)
   }
 })
 
-test('all eight public coaches lock the recorded RU/EN voice and share TTS delivery',()=>{
+test('all eight public coaches lock the recorded RU/EN voice and use approved Live delivery',()=>{
  for(const id of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])for(const locale of ['ru','en']){
    const voice=approvedGeminiVoice(id,locale)
    const alternative=GEMINI_COACH_VOICE_OPTIONS[id].find(v=>v!==voice)
@@ -709,7 +715,8 @@ test('all eight public coaches lock the recorded RU/EN voice and share TTS deliv
    const setup=geminiFreeLiveSetup(input)
    assert.equal(input.voiceName,voice)
    assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice)
-   assert.ok(setup.systemInstruction.parts[0].text.includes(coachVocalDelivery(id,locale,voice)))
+   assert.ok(setup.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice)))
+   if(id==='caesar'&&locale==='en')assert.doesNotMatch(setup.systemInstruction.parts[0].text,/120 words per minute|95 words per minute/)
  }
 })
 
@@ -879,14 +886,15 @@ test('off-stage question is a high-priority red signal and permitted course ques
  assert.equal(direct.signal,'unknown')
 })
 
-test('Gemini Live has one compact Director-led coaching hierarchy and practical one-question method discipline',()=>{
+test('Gemini Live owns conversation; the Director supplies only background protocol accents',()=>{
  const liveSource=load('lib/coaching/gemini-live-free.mjs')
- assert.match(liveSource,/LIVE DIRECTOR CONTROL — one coach, one next move/)
- assert.match(liveSource,/latest valid APPLICATION DIRECTOR CHECKPOINT is the single current steering instruction/)
+ assert.match(liveSource,/LIVE DIRECTOR CONTROL — background protocol oversight only/)
+ assert.match(liveSource,/Gemini owns the current conversation/)
+ assert.match(liveSource,/optional advice about a significant gap/)
  assert.match(liveSource,/ask at most ONE relevant, non-repeated open question/)
- assert.match(liveSource,/YELLOW, reconnect gently/)
- assert.match(liveSource,/RED, make the repair the priority/)
- assert.match(liveSource,/UNKNOWN means do not assume the previous turn was checked/)
+ assert.match(liveSource,/Do not force a return, interrupt, repeat an answered question or delay a response/)
+ assert.match(liveSource,/backgroundAccent:buildCoachBackgroundAccent/)
+ assert.doesNotMatch(liveSource,/single current steering instruction/)
  assert.match(liveSource,/Never announce traffic-light colors/)
  assert.match(liveSource,/client-led topic change may require a fresh agreement/)
  assert.match(liveSource,/no model invocation, second fee, DB transcript/)
@@ -987,11 +995,12 @@ test('Merlin, Caesar and Russian Mira receive distinct sustained Live styles, wi
    assert.ok(delivery.includes(MERLIN_RU_LIVE_DELIVERY));assert.match(delivery,/70–80 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
   }else if(id==='caesar'){
    assert.ok(!tts.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
-   assert.equal(delivery,[tts,'Keep the approved '+voice+' voice.',CAESAR_LIVE_VOCAL_CONTINUITY].join(' '))
+   assert.match(delivery,locale==='ru'?/80–95 words per minute/:/75–85 words per minute/);assert.ok(delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
    assert.match(delivery,/low-register resonant baritone/);assert.match(delivery,/after reconnecting/)
   }else if(id==='mira'&&locale==='ru'){
-   assert.equal(delivery,[tts,MIRA_RU_LIVE_DELIVERY].join(' '))
-  }else assert.equal(delivery,tts)
+   assert.match(delivery,/VOICE DELIVERY PROFILE/);assert.ok(delivery.includes(MIRA_RU_LIVE_DELIVERY))
+  }else assert.match(delivery,/VOICE DELIVERY PROFILE/)
+  assert.match(delivery,/PRESENTATION VOICE CONTINUITY/)
   assert.ok(!tts.includes(MIRA_RU_LIVE_DELIVERY))
   if(id!=='mira'||locale!=='ru')assert.ok(!delivery.includes(MIRA_RU_LIVE_DELIVERY))
   if(id!=='caesar')assert.ok(!delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
@@ -1002,7 +1011,7 @@ test('Merlin, Caesar and Russian Mira receive distinct sustained Live styles, wi
  const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,personaId:'merlin',locale:'en',voiceName:'Gacrux'}))
  assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Algenib')
  assert.ok(setup.systemInstruction.parts[0].text.includes(MERLIN_EN_LIVE_DELIVERY))
- assert.match(load('lib/coaching/anti-stress-free-native.mjs'),/coachLiveVocalDelivery\(personaId,locale,voice,mode\)/)
+ assert.match(load('lib/coaching/anti-stress-free-native.mjs'),/coachLiveVocalDelivery\(personaId,locale,voice,mode,selection\.voiceDeliveryProfile\)/)
  for(const path of ['components/anti-stress-native-rehearsal.jsx','components/my-coach-gemini-live.jsx'])assert.match(load(path),/new GeminiLivePcmPlayer\([^,]+,\{\s*personaId:r\.personaId,locale:r\.locale,/)
  assert.match(load('lib/coaching/gemini-coach-tts.mjs'),/style:coachVocalDelivery\(/)
 })
@@ -1023,6 +1032,7 @@ test('English Merlin Live boosts quiet PCM, limits peaks and schedules the same 
   assert.equal(player.append(encoded),true);assert.equal(rate,24000);assert.equal(buffer.length,raw.length)
   assert.deepEqual(buffer,scheduled);assert.deepEqual(buffer,reference)
   if(boost){assert.equal(buffer[0],0);assert.ok(Math.abs(buffer[1]-raw[1]*3)<1e-6);assert.ok(Math.abs(buffer[2]-raw[2]*3)<1e-6);assert.ok(Math.abs(buffer[3])<.95);assert.ok(Math.abs(buffer[4])<.95)}
+  else if(personaId==='mira'){assert.ok(buffer.every(x=>Number.isFinite(x)&&Math.abs(x)<.98));assert.equal(buffer[0],0)}
   else assert.deepEqual(buffer,raw)
   player.setMuted(true);assert.equal(gain.value,0);player.setMuted(false);assert.equal(gain.value,1);player.setVolume(.4);assert.equal(gain.value,.4);player.stop();assert.equal(gain.value,1)
  }
@@ -1135,4 +1145,88 @@ test('shared protocol validation differentiates text, exact choices, ratings, co
   assert.equal(v(review,yes).status,'confirmed');assert.equal(v(text,no,{confirmation:true}).reason,'correction')
   assert.equal(v(text,good,{relevance:'mismatch'}).reason,'mismatch')
  }
+})
+
+
+test('shared Live output compensates quiet speech without clipping, silence pumping, packet-dependent gain or changing pitch',async()=>{
+ const {CoachLiveOutputLevel,usesCoachLiveOutput,levelCoachLivePcm16}=await import('../lib/coaching/coach-live-output.mjs')
+ for(const id of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])for(const locale of ['ru','en'])assert.equal(usesCoachLiveOutput(id,locale),true)
+ for(const [id,locale] of [['lea','ru'],['mira','es'],[undefined,undefined]])assert.equal(usesCoachLiveOutput(id,locale),false)
+ const input=Float32Array.from({length:24000},(_,i)=>.035*Math.sin(i/10))
+ const whole=new CoachLiveOutputLevel().push(input.slice()),split=input.slice(),state=new CoachLiveOutputLevel()
+ for(let i=0;i<split.length;i+=137)state.push(split.subarray(i,i+137))
+ assert.deepEqual(whole,split);assert.ok(Math.max(...whole)>.08);assert.ok(Math.max(...whole)<=.10501)
+ assert.ok(whole.every((x,i)=>Math.sign(x)===Math.sign(input[i])))
+ const loud=Float32Array.from({length:24000},(_,i)=>.95*Math.sin(i/10));state.push(loud);assert.ok(loud.every(x=>Math.abs(x)<.98))
+ const silence=new Float32Array(24000);state.push(silence);assert.ok(silence.every(x=>x===0))
+ state.reset();assert.deepEqual(state.push(input.slice()),whole)
+ const bytes=new Uint8Array(960),view=new DataView(bytes.buffer);for(let i=0;i<480;i++)view.setInt16(i*2,Math.round(1000*Math.sin(i/10)),true)
+ const processed=levelCoachLivePcm16(bytes,'mira','ru');assert.equal(processed.length,bytes.length);assert.notDeepEqual(processed,bytes);assert.equal(levelCoachLivePcm16(bytes,'mira','es'),bytes)
+})
+
+test('Gemini voice checkpoint retains whole corrective guidance under a tight budget',()=>{
+ const review={signal:'red',codes:['question_overload','possible_repeated_question']}
+ for(let remaining=0;remaining<=620;remaining++){
+  const base='X'.repeat(620-remaining)
+  const result=appendScenarioDriftGuidance(base,review)
+  assert.ok(result.startsWith(base))
+  assert.ok(result.length<=620)
+  if(remaining>=' One question at most.'.length)assert.notEqual(result,base)
+ }
+ const required='X'.repeat(595)
+ const result=appendScenarioDriftGuidance(required,review)
+ assert.equal(result,required+' One question at most.')
+ assert.equal(appendScenarioDriftGuidance(required,{signal:'unknown',codes:['question_overload']}),required)
+})
+test('interrupted, private or unfinished pairs never become voice drift signals',()=>{
+ const u={role:'user',content:'I would like to discuss my project'}
+ const a={role:'assistant',content:'What matters? What holds you back?'}
+ const review=turns=>inspectScenarioDrift({turns,conversationAct:'substantive_reply',previousAct:'substantive_reply'})
+ assert.ok(review([u,a]).codes.includes('question_overload'))
+ for(const flag of ['interrupted','unanswered','requestedSavedContext','privateGreetingPrefix','rejected']){
+  assert.equal(review([{...u,[flag]:true},a]).signal,'unknown')
+  assert.equal(review([u,{...a,[flag]:true}]).signal,'unknown')
+ }
+ assert.equal(review([u,{...a,final:false}]).signal,'unknown')
+ const older={role:'assistant',content:'What matters?',requestedSavedContext:true}
+ const latest={role:'assistant',content:'What matters?'}
+ assert.equal(review([older,u,latest]).codes.includes('possible_repeated_question'),false)
+})
+
+import {buildCoachBackgroundAccent,readCoachBackgroundAccent,nativeBackgroundAccent,miniBackgroundAccent} from '../lib/coaching/coach-background-director.mjs'
+test('background Director is silent on ordinary turns and sends only compact significant accents',()=>{
+ for(const signal of ['green','unknown','yellow'])assert.equal(buildCoachBackgroundAccent({drift:{signal}}),null)
+ assert.equal(buildCoachBackgroundAccent({directive:{},terminal:true,drift:{signal:'red'}}),null)
+ const red=buildCoachBackgroundAccent({drift:{signal:'red',codes:['possible_repeated_question'],persistentRepeat:true}})
+ assert.match(red,/Avoid repeating/)
+ assert.equal(readCoachBackgroundAccent({guidance:'OLD DIRECTOR SCRIPT'}),null)
+ assert.equal(readCoachBackgroundAccent({backgroundAccent:red}),red)
+ assert.equal(readCoachBackgroundAccent({backgroundAccent:'x'.repeat(281)}),null)
+ assert.match(buildCoachBackgroundAccent({directive:{noQuestions:true,noAdvice:true}}),/No questions until invited/)
+ assert.match(buildCoachBackgroundAccent({fieldRepair:{fieldId:'goal',action:'leave_open',guidance:'PRIVATE_ANSWER'}}),/Leave unresolved field goal/)
+ assert.equal(buildCoachBackgroundAccent({fieldRepair:{fieldId:'private text',action:'clarify'}}),null)
+ const cue=text=>({realtimeInput:{text}})
+ assert.equal(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: opening_preference. Repair reason: recognition.')),null)
+ assert.match(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: practice_permission. Repair reason: recognition.')).text,/No inferred permission/)
+ assert.match(nativeBackgroundAccent(cue('[APPLICATION NATIVE RESUME ORDER] Field: goal. Repair reason: out_of_order.')).text,/Unresolved protocol field goal/)
+ assert.deepEqual(nativeBackgroundAccent(cue('[APPLICATION PROTOCOL REVIEW — NOT HUMAN SPEECH OR CONSENT] The client explicitly requests a review')), {explicitReview:true})
+})
+
+test('gated Mini relay omits ordinary steering but retains separate practice permission',()=>{
+ const mini=(action,extra={})=>'Mini180 application cue, not a human utterance or consent: '+JSON.stringify({action,stage:'ground',...extra})
+ assert.equal(miniBackgroundAccent(mini('listen-and-reflect')),null)
+ assert.equal(miniBackgroundAccent(mini('gentle-integration')),null)
+ assert.equal(miniBackgroundAccent(mini('guide-one-cue-and-wait',{instruction:'Approved cue'})).text,mini('guide-one-cue-and-wait',{instruction:'Approved cue'}))
+ assert.match(miniBackgroundAccent(mini('guide-one-cue-and-wait'),{recognitionFailed:true}).text,/Do not infer an answer or permission/)
+ assert.equal(miniBackgroundAccent(mini('invite-practice-consent')).key,'invite-practice-consent:ground')
+})
+
+test('native practice and private relay accents preserve safety assessment and do not synthesize a new turn',()=>{
+ const mini='Mini180 application cue, not a human utterance or consent: '+JSON.stringify({action:'assess-safety',stage:'ground'})
+ assert.equal(miniBackgroundAccent(mini).text,mini)
+ const native=load('components/anti-stress-native-rehearsal.jsx')
+ assert.match(native,/geminiLiveDirectorMessage\(accent\.text\)/)
+ assert.match(native,/requiredCorrection=\(r\.turnDirector\|\|accent\?\.explicitReview\)\?correction:null/)
+ const relay=load('lib/coaching/clarity-trusted-live-connection.mjs')
+ assert.match(relay,/safeBoundary&&geminiLiveAudioRms/)
 })

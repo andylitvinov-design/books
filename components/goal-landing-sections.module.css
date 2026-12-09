@@ -51,3 +51,24 @@
 .overview .screen[id^="goal-stage-description-"]{scroll-margin-top:96px}
 .overview .stageStart{display:flex;justify-content:center;align-items:center;min-height:48px;padding:10px 16px;border:1px solid #d8b575;border-radius:12px;background:#086348;color:#fff6e2!important;text-decoration:none;font:700 17px/1.25 system-ui,sans-serif;text-align:center}
 .overview .stageStart:focus-visible{outline:3px solid #d8b575;outline-offset:3px}
+
+/* Personal Goal consulting accordion: concise reading hierarchy, no viewport-sized slides. */
+.compactDetail{--goal-bg:#fffcf7;min-width:0;overflow:hidden;color:#143d3a;background:var(--hh-light-surface,#fffcf7);border-radius:14px}
+.compactDetail .artwork{aspect-ratio:16/7;max-height:150px}
+.compactContent{display:grid;gap:10px;padding:12px 14px;min-width:0}
+.compactDetail .compactPhase{margin:0!important;color:#795521!important;font:650 13px/1.4 system-ui,sans-serif!important;text-align:left}
+.compactDetail h3{margin:0!important;color:#143d3a!important;font:700 19px/1.2 Georgia,serif!important;text-align:left}
+.compactDetail ul{display:grid;gap:5px;padding-left:20px;margin:0;color:#143d3a;font:500 15px/1.45 system-ui,sans-serif}
+.compactDetail li{color:inherit!important;font:inherit!important;overflow-wrap:break-word}
+.compactOutcome{border-left:2px solid #d8b575;padding:4px 10px;color:#143d3a}
+.compactOutcome strong,.compactDetail .compactMethods strong{font:700 14px/1.4 system-ui,sans-serif!important;color:#795521!important}
+.compactDetail .compactOutcome p,.compactDetail .compactMethods p{margin:4px 0!important;text-align:left;color:#344a39!important;font:400 15px/1.45 system-ui,sans-serif!important;overflow-wrap:break-word}
+.compactMethods{border-top:1px solid #e9dfd1;min-width:0}
+.compactMethods summary{display:list-item;cursor:pointer;min-height:44px;padding:11px 0;box-sizing:border-box;color:#14634d;font:650 14px/1.4 system-ui,sans-serif;overflow-wrap:break-word}
+.compactDetail a.compactStart{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 12px;background:#086348;color:#fffaf0!important;border-radius:12px;text-decoration:none;font:700 16px/1.25 system-ui,sans-serif!important;text-align:center}
+.compactDetail :focus-visible{outline:3px solid #176e6e;outline-offset:2px}
+
+/* Full, independently readable Personal Goal tradition and support screens. */
+.overview[data-goal-landing-tradition] .screen h2{font-size:clamp(24px,6.1vw,36px)!important}
+.overview[data-goal-landing-tradition] .screen{scroll-margin-top:96px}
+.overview[data-goal-landing-tradition] .includes p{color:var(--goal-ink)!important;font:500 15px/1.45 system-ui,sans-serif!important;margin:6px 0 0!important;overflow-wrap:anywhere}

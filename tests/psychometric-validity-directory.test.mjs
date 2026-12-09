@@ -165,13 +165,13 @@ test('research explorer does not unlock new questionnaire items; site displays c
   assert.doesNotMatch(reference,/download=\{.*item\.key|startable\s*:\s*true/i)
 })
 
-test('all 152 runnable methods fall into honest, non-clinical evidence-readiness groups',()=>{
+test('all 160 runnable methods fall into honest, non-clinical evidence-readiness groups',()=>{
   assert.equal(ASSESSMENT_EVIDENCE_GROUPS.length,5)
   const active=MONITORING_CATALOG.filter(item=>item.startable===true)
-  assert.equal(active.length,152)
+  assert.equal(active.length,160)
   const groups=active.map(item=>assessmentValidity(item,{locale:'en'}).group)
   assert.equal(groups.filter(group=>group==='reviewed_exact_edition').length,0)
-  assert.equal(groups.filter(group=>group==='published_source_pending').length,79)
+  assert.equal(groups.filter(group=>group==='published_source_pending').length,87)
   assert.equal(groups.filter(group=>group==='author_self_reflection').length,64)
   assert.equal(groups.filter(group=>group==='symbolic_typology').length,9)
   const audit=auditAssessmentCatalog(MONITORING_CATALOG,{locale:'ru'})
@@ -179,7 +179,7 @@ test('all 152 runnable methods fall into honest, non-clinical evidence-readiness
   assert.equal(audit.evidenceGroups.reviewed_exact_edition,0)
   assert.equal(audit.evidenceGroups.symbolic_typology,9)
   assert.equal(audit.evidenceGroups.author_self_reflection,64)
-  assert.equal(audit.evidenceGroups.published_source_pending,79)
+  assert.equal(audit.evidenceGroups.published_source_pending,87)
   assert.ok(audit.evidenceGroups.reference_only>=1)
   const bach=MONITORING_CATALOG.find(item=>item.key==='hh-bach-flower-profile')
   assert.equal(assessmentEvidenceGroup(bach),'symbolic_typology')

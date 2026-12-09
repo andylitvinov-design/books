@@ -133,3 +133,22 @@ test('shared protocol gate requires confirmed rating dependencies and reopens li
  assert.equal(coachProtocolGateNext(gate),null)
  assert.throws(()=>createCoachProtocolGate({sessionId:'attempt',courseSessionId:'new_course',fields:[{id:'a',kind:'text',requiresConfirmed:['a']}]}),/COACH_PROTOCOL_GATE_INVALID/)
 })
+
+test('indexed authored draft lookup is exactly equivalent and returns isolated copies',()=>{
+ const drafts=coachFormatDraftTemplates()
+ assert.ok(drafts.length>0)
+ for(const t of drafts)for(const locale of ['en','ru','es']){
+  const scope={accountId:'owner',courseRunId:'run',protocolId:'attempt',programId:t.programId,sessionId:t.sessionId,variant:t.variant,templateVersion:t.templateVersion,scenarioVersion:t.sourceScenarioVersion,locale,coachId:'mira'}
+  const first=resolveCoachFormatDraftTemplate(scope)
+  assert.deepEqual(first,t)
+  assert.notEqual(first,t)
+  first.fields[0].question[locale]='MUTATED LOCAL COPY'
+  first.stages[0].label[locale]='MUTATED LOCAL COPY'
+  assert.deepEqual(resolveCoachFormatDraftTemplate(scope),t)
+  assert.deepEqual(resolveCoachFormatDraftTemplate({...scope,accountId:'another-owner',courseRunId:'another-run',protocolId:'another-attempt',coachId:'max'}),t)
+  for(const field of ['programId','sessionId','variant','templateVersion','scenarioVersion','locale','coachId'])
+   assert.equal(resolveCoachFormatDraftTemplate({...scope,[field]:'unknown'}),null,field)
+  for(const field of ['accountId','courseRunId','protocolId'])
+   assert.equal(resolveCoachFormatDraftTemplate({...scope,[field]:''}),null,field)
+ }
+})

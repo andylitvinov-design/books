@@ -273,8 +273,11 @@ test('sensitive and reference-only measures never become new public source score
 test('all 73 author-owned EN/RU families have an item-level qualified-review queue, never fake validation', () => {
   const report = auditProfileConstructLinks()
   const review = buildAuthorAxisReview(report)
-  assert.equal(report.counts.catalogue, 297)
-  assert.equal(report.counts.scoredAccount, 149)
+  // Six original-English IPIP-NEO-120 facets plus GSE and BFAS are account-only.
+  // GSE replaces its research reference, BFAS adds one catalogue key.
+  // The public starter and author-owned independent-review counts stay unchanged.
+  assert.equal(report.counts.catalogue, 304)
+  assert.equal(report.counts.scoredAccount, 157)
   assert.equal(report.counts.scoredGuest, 43)
   assert.equal(report.counts.authorMethodsAwaitingIndependentReview, 73)
   assert.equal(report.emptyResearchFacets.length, 0)

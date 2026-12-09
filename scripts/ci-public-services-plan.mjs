@@ -5,6 +5,16 @@ import { SHARED_COACH_DISPATCHER, verifiedCoachOnlySharedRouting } from '../lib/
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// Cache publication is optional, not browser acceptance. Keep at least eight
+// minutes of the 23-minute job budget for diagnostics, cleanup and GitHub
+// transport. Large caches are restored from the protected production seed;
+// do not compress/upload hundreds of MB at the end of a long PR job.
+export function publicServicesCacheSaveBudget(startEpoch, nowEpoch, cacheKiB) {
+  if(![startEpoch,nowEpoch,cacheKiB].every(Number.isSafeInteger) ||
+     startEpoch<=0 || nowEpoch<startEpoch || cacheKiB<=0) return false;
+  return nowEpoch-startEpoch<=15*60 && cacheKiB<=128*1024;
+}
+
 // Keep this registry identical to the existing browser commands in the workflow.
 // Unknown runtime paths, mixed scopes and unavailable git diffs always run ALL.
 export const PUBLIC_BROWSER_CASES = Object.freeze([
@@ -80,6 +90,7 @@ const TRUSTED_CI_CONTRACT_FILES = new Set([
   // Other independent CI harnesses, with no application runtime dependency.
   '.github/workflows/admin-seo-dashboard.yml',
   '.github/workflows/release-reaudit.yml',
+  '.github/workflows/hh-public-performance-audit.yml',
   'scripts/public-poster-readiness.mjs',
   'scripts/csp-navigation-diagnostics.mjs',
   'scripts/verify-release-reaudit.mjs',
@@ -355,6 +366,12 @@ const HARNESS_CASES = new Map([
 // funnel. The immutable BASE owner selects only relevant cases; missing,
 // added, removed, unknown or mixed critical paths continue to run all 13.
 const VERIFIED_CRITICAL_PUBLIC_CASES = [
+  // These existing QA helpers are imported only by the named Public Services
+  // browser drivers (the cart probe may also be reached through its fixture).
+  // App R1 and the support mock own their separate consumers.
+  [/^scripts\/helpers\/alchemy-(?:payment-disclosure-verifier|panel-overflow-diagnostics)\.mjs$/, ['verify-public-services-production.mjs']],
+  [/^scripts\/service-cart-(?:response-probe|browser-fixture)\.mjs$/, ['verify-service-cart-browser.mjs']],
+  [/^scripts\/fixtures\/holistic-support-directory\.mjs$/, ['verify-holistic-support-recommendations-mobile.mjs']],
   // Existing, individually reviewed page-local UI. These routes are exercised
   // by the main Services/Alchemy browser, not unrelated Reiki/Store/Talisman.
   // Exact modified files only, with the existing BASE trigger proof.
@@ -412,6 +429,42 @@ export function isTrustedCoreCiOwnerPath(path, trigger) {
 }
 function full(reason) {
   return { mode: 'full', reason, build: true, browser: true, metrics: true, cases: 'all' };
+}
+
+// Only existing leaf files of the Temple Mysteries surface. The shared
+// dashboard, checkout, runtime APIs, navigation, harness and dependency
+// changes remain FULL. All three locales and four original viewports run.
+const TEMPLE_PROGRAM_LEAVES = new Set([
+  'components/app/temple-mysteries-landing.jsx',
+  'components/app/temple-mysteries-landing.module.css',
+  'lib/app/temple-mysteries.mjs',
+  'lib/app/temple-channel-pages.mjs',
+]);
+const TEMPLE_PROGRAM_TESTS = new Set([
+  'tests/temple-mysteries.test.mjs',
+  'tests/temple-tradition-pages.test.mjs',
+]);
+export function isTempleProgramDelta(rows) {
+  if (!Array.isArray(rows) || !rows.length || rows.length % 2 || rows.length > 12) return false;
+  const seen=new Set();
+  let leaf=false;
+  for(let i=0;i<rows.length;i+=2){
+    const [status,path]=rows.slice(i,i+2);
+    if(status!=='M'||seen.has(path)||(!TEMPLE_PROGRAM_LEAVES.has(path)&&!TEMPLE_PROGRAM_TESTS.has(path)))return false;
+    seen.add(path);
+    if(TEMPLE_PROGRAM_LEAVES.has(path))leaf=true;
+  }
+  return leaf;
+}
+export function planTempleProgramsOnly(rows, baseWorkflow, baseHarness) {
+  if(!isTempleProgramDelta(rows)||typeof baseWorkflow!=='string'||typeof baseHarness!=='string'||
+     !baseWorkflow.includes('HH_PUBLIC_SERVICES_SECTION:')||
+     !baseHarness.includes('HH_PUBLIC_SERVICES_SECTION')||
+     !baseHarness.includes('if (section === "all") {'))return null;
+  const trigger=parsePrTrigger(baseWorkflow,'.github/workflows/hh-public-services-production.yml');
+  if(!trigger||rows.some((path,i)=>i%2===1&&!matchesTrigger(trigger,[path],'codex/public-book-library')))return null;
+  return {mode:'focused',reason:'PROTECTED_TEMPLE_PROGRAMS_ONLY',
+    build:true,browser:true,metrics:false,cases:'verify-public-services-production.mjs',section:'programs'};
 }
 
 export function planPublicServicesChangedPaths(files, { mandalaOwned = new Set(), coreOwned = new Set(), publicOwned = new Map() } = {}) {
@@ -794,9 +847,8 @@ const NODE_ONLY_PUBLIC_TESTS = new Set([
   'tests/alchemy-soul-mobile-landing.test.mjs',
   'tests/alchemy-soul-spanish-parity.test.mjs',
 ]);
-export function isDependencyFreePublicTest(path, source) {
-  if (!NODE_ONLY_PUBLIC_TESTS.has(path) || typeof source !== 'string' ||
-      !source.length || source.length > 200000) return false;
+function nodeOnlyPublicTestSource(source) {
+  if (typeof source !== 'string' || !source.length || source.length > 200000) return false;
   const lines = source.split('\n');
   let imports = 0;
   for (const line of lines) {
@@ -810,6 +862,69 @@ export function isDependencyFreePublicTest(path, source) {
     if (/^\s*export\b.*\bfrom\b/.test(line)) return false;
   }
   return imports > 0;
+}
+export function isDependencyFreePublicTest(path, source) {
+  return NODE_ONLY_PUBLIC_TESTS.has(path) && nodeOnlyPublicTestSource(source);
+}
+
+// New standalone contracts can be executed immediately without a storefront
+// build, but ONLY when the whole immutable diff is test-only and each new
+// file is a regular Git blob with reviewed Node-only imports. This is an
+// execution optimization, not a new security boundary: tests still run and
+// any mixed runtime, missing proof, deletion, or type change stays FULL.
+const PUBLIC_UNIT_TEST_PATH = /^tests\/(?:holistic-|alchemy-|remote-|direction-|public-service)[a-z0-9._-]*\.test\.mjs$/i;
+export function verifiedAddedPublicUnitTest(path, source, treeEntry) {
+  if (typeof path !== 'string' || !PUBLIC_UNIT_TEST_PATH.test(path) ||
+      path.includes('..') || typeof treeEntry !== 'string') return false;
+  const row = /^100644 blob [0-9a-f]{40}\t([^\r\n]+)\n?$/.exec(treeEntry);
+  return row?.[1] === path && nodeOnlyPublicTestSource(source) &&
+    /^\s*import\s+[\w{},\s]+\s+from\s+['"]node:test['"]\s*;?\s*$/m.test(source);
+}
+
+// A standalone new unit test may import the already installed TypeScript
+// compiler or an existing lib module. In that case execute the exact test
+// with npm dependencies, not an unrelated Next build/browser matrix. The
+// enclosing caller has already proved the ENTIRE diff contains tests only.
+// This is a cost/coverage routing proof, not a sandbox for untrusted tests.
+export function verifiedAddedPublicDependencyTest(path, source, treeEntry, readBase) {
+  if (typeof path !== 'string' || !PUBLIC_UNIT_TEST_PATH.test(path) ||
+      path.includes('..') || typeof source !== 'string' ||
+      !source.length || source.length > 200000 || typeof treeEntry !== 'string' ||
+      typeof readBase !== 'function') return false;
+  const row = /^100644 blob [0-9a-f]{40}\t([^\r\n]+)\n?$/.exec(treeEntry);
+  if (row?.[1] !== path ||
+      /\b(?:require\s*\(|import\s*\(|createRequire\b|execFile\b|spawn\b)/.test(source)) return false;
+  // Intentionally limited to ordinary named/default/namespace imports.
+  // Multiline named imports are allowed; unresolved or dynamic imports are
+  // not. Actual tests must still pass under the existing exact-test step.
+  const declaration = /^[ \t]*import[ \t]+[\w$*{}, \t\r\n]+?[ \t\r\n]+from[ \t]+(['"])([^'"\r\n]+)\1[ \t]*;?[ \t]*$/gm;
+  let sawTest = false, sawDependency = false, valid = true;
+  const rest = source.replace(declaration, (_line,_quote,specifier)=>{
+    if (specifier === 'node:test') sawTest = true;
+    if (/^node:(?:test|assert\/strict|fs|fs\/promises|path|url|vm|os|util|crypto)$/.test(specifier)) return '';
+    try {
+      if (specifier === 'typescript') {
+        const pkg=JSON.parse(readBase('source','package.json'));
+        const lock=JSON.parse(readBase('source','package-lock.json'));
+        const declared=pkg.devDependencies?.typescript;
+        const installed=lock.packages?.['node_modules/typescript'];
+        if (typeof declared !== 'string' || !declared ||
+            lock.packages?.['']?.devDependencies?.typescript !== declared ||
+            typeof installed?.version !== 'string' ||
+            !/^sha512-[A-Za-z0-9+/=]+$/.test(installed?.integrity || '')) valid=false;
+      } else if (/^\.\.\/lib\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:mjs|js|ts)$/.test(specifier) &&
+                 !specifier.slice(3).includes('..')) {
+        const target=specifier.slice(3);
+        const entry=readBase('tree',target);
+        const blob=/^100644 blob [0-9a-f]{40}\t([^\r\n]+)\n?$/.exec(entry);
+        if (blob?.[1] !== target) valid=false;
+      } else valid=false;
+      sawDependency=true;
+    } catch { valid=false; }
+    return '';
+  });
+  if (/(?:^|[;\n])[ \t]*(?:import\b(?!\s*\.)|export\b)/m.test(rest)) return false;
+  return valid && sawTest && sawDependency && /\btest\s*\(/.test(rest);
 }
 
 export function verifiedDockOrderOnly(rows, readSource) {
@@ -970,6 +1085,14 @@ export function planPublicServicesEvent(env = process.env, git = execFileSync) {
       const dockPlan=planVerifiedDockOrder(rows,(side,path)=>String(git('git',
         ['show',(side==='base'?diffBase:checkout)+':'+path],options)));
       if(dockPlan)return dockPlan;
+      // This proof runs only for the exact immutable tested merge. The scope
+      // cannot be selected on its own policy/harness rollout or on mixed changes.
+      if(isTempleProgramDelta(rows)){
+        const baseWorkflow=read(['show',diffBase+':.github/workflows/hh-public-services-production.yml']);
+        const baseHarness=read(['show',diffBase+':scripts/verify-public-services-production.mjs']);
+        const templePlan=planTempleProgramsOnly(rows,baseWorkflow,baseHarness);
+        if(templePlan)return templePlan;
+      }
     }
     if (env.GITHUB_REF === 'refs/pull/2483/merge') {
       if (reviewedMeditationRail2483(env,rows))
@@ -1064,22 +1187,38 @@ export function planPublicServicesEvent(env = process.env, git = execFileSync) {
     }
     const practitionerMediaPlan = planPrivatePractitionerMediaRows(rows);
     if(practitionerMediaPlan)return practitionerMediaPlan;
-    // A change confined to EXISTING public unit-test files cannot modify the
-    // deployed service routes, browser harness, consent or payment flow.
-    // Run these exact changed tests, not thirteen unrelated browser journeys.
-    // A new/deleted/renamed test, script, mixed runtime, or unknown file stays FULL.
-    const modifiedPublicUnitTest = /^tests\/(?:holistic-|alchemy-|remote-|direction-|public-service)[a-z0-9._-]*\.test\.mjs$/i;
+    // The entire exact diff must contain only standalone public unit tests.
+    // Existing modified tests retain the original npm fallback. New tests
+    // require explicit regular-blob + Node-only or existing dependency proof.
+    // All run in the exact-test step; no runtime path is eligible for this lane.
+    const testPaths = rows.filter((_,i)=>i % 2 === 1);
     if (rows.length >= 2 && rows.length <= 24 &&
-        rows.every((item,i) => i % 2 === 0 ? item === 'M' : modifiedPublicUnitTest.test(item))) {
-      // Only the reviewed exact Node-only contracts qualify. If any
-      // source read or import proof fails, retain the existing npm path.
-      let dependencyFree = false;
-      try {
-        dependencyFree = rows.every((item,i) => i % 2 === 0 ||
-          (NODE_ONLY_PUBLIC_TESTS.has(item) &&
-            isDependencyFreePublicTest(item, String(git('git',['show','HEAD:'+item],options)))));
-      } catch { /* normal install path */ }
-      return {mode:'contracts',reason:'MODIFIED_PUBLIC_TESTS_ONLY',
+        new Set(testPaths).size === testPaths.length &&
+        rows.every((item,i) => i % 2 === 0 ? ['M','A'].includes(item) :
+          PUBLIC_UNIT_TEST_PATH.test(item) && !item.includes('..'))) {
+      let valid = true, dependencyFree = true;
+      for (let i=0; i<rows.length; i+=2) {
+        const [status,path] = [rows[i],rows[i+1]];
+        try {
+          if (status === 'A') {
+            const source = String(git('git',['show','HEAD:'+path],options));
+            const entry = String(git('git',['ls-tree','HEAD','--',path],options));
+            if (!verifiedAddedPublicUnitTest(path,source,entry)) {
+              const readBase=(kind,file)=>String(git('git',kind==='tree' ?
+                ['ls-tree',diffBase,'--',file] : ['show',diffBase+':'+file],options));
+              if (!verifiedAddedPublicDependencyTest(path,source,entry,readBase)) { valid=false; break; }
+              dependencyFree=false;
+            }
+          } else if (!NODE_ONLY_PUBLIC_TESTS.has(path) ||
+            !isDependencyFreePublicTest(path,String(git('git',['show','HEAD:'+path],options)))) {
+            dependencyFree=false;
+          }
+        } catch {
+          if (status === 'A') { valid=false; break; }
+          dependencyFree=false;
+        }
+      }
+      if (valid) return {mode:'contracts',reason:'MODIFIED_PUBLIC_TESTS_ONLY',
         build:false,browser:false,metrics:false,cases:'none', ...(dependencyFree ? {dependencyFree:true} : {})};
     }
     const changed = [];
@@ -1340,6 +1479,7 @@ async function main() {
         'dependency_free=' + publicServicesDependencyFree(plan),
         'pr_heavy=' + requiresPublicServicesHeavyPr(plan),
         'engines=' + publicPlaywrightEngines(plan),
+        'section=' + (plan.section || 'all'),
         'cases=' + plan.cases].join('\n') + '\n');
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
