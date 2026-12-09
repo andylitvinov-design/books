@@ -517,5 +517,5 @@ test('release audit retains real default Support and compatibility Reiki outage 
 });
 test('CSP journey follows real Resources Soul Alchemy and About navigation in both history directions', () => {
   const s = read('scripts/verify-release-reaudit.mjs');
-  for (const marker of ["details[data-support-individual-therapy]","[data-express-part=\"homeopathy\"] a[href=\"/en/services/alchemy-of-soul\"]","await diagnosticsLink.click()","main[data-core-service-detail=\"alchemy\"]","actualAlchemyClick?.trusted, true","actualAboutClick?.trusted, true","historyPhase = 'back-to-alchemy'","historyPhase = 'forward-to-alchemy'","Resources Soul Alchemy stays same-policy"]) assert.ok(s.includes(marker), marker);
+  for (const marker of ["[data-alchemy-track-tab=\"wu-xing\"]","await healthTrack.click()","await expect(healthTrack).toHaveAttribute('aria-pressed', 'true')","toHaveAttribute('data-alchemy-track', 'wu-xing')","details[data-support-individual-therapy]","[data-express-part=\"homeopathy\"] a[href=\"/en/services/alchemy-of-soul\"]","await diagnosticsLink.click()","main[data-core-service-detail=\"alchemy\"]","actualAlchemyClick?.trusted, true","actualAboutClick?.trusted, true","historyPhase = 'back-to-alchemy'","historyPhase = 'forward-to-alchemy'","Resources Soul Alchemy stays same-policy"]) assert.ok(s.includes(marker), marker);
 });

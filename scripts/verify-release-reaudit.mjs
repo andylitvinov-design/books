@@ -849,7 +849,15 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await waitForDocument();
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','My Coach to Support stays same-policy');
-          // Resources now opens Soul Alchemy; the former diagnostics tab moved to Consulting.
+          // Resources opens the Soul track by default. The actual homeopathy
+          // disclosure and link belong to Health, not the default Soul track.
+          // Follow the same public UI a visitor uses before testing history.
+          const healthTrack = cspPage.locator('[data-alchemy-track-tab="wu-xing"]');
+          await expect(healthTrack).toHaveCount(1);
+          await expect(healthTrack).toBeVisible();
+          await healthTrack.click();
+          await expect(healthTrack).toHaveAttribute('aria-pressed', 'true');
+          await expect(cspPage.locator('[data-profile-space-dashboard]')).toHaveAttribute('data-alchemy-track', 'wu-xing');
           const therapy = cspPage.locator('details[data-support-individual-therapy]');
           await expect(therapy).toHaveCount(1);
           await expect(therapy.locator('summary')).toBeVisible();
