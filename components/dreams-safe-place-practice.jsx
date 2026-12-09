@@ -31,7 +31,7 @@ export default function DreamsSafePlacePractice({locale,coachId='mira'}){
   setOwner(profile.account.id);begin()
  }})
  const [stageId,setStageId]=useState(null),[agreed,setAgreed]=useState(false),[consented,setConsented]=useState(false)
- const [stopped,setStopped]=useState(false),[oriented,setOriented]=useState(false),[completed,setCompleted]=useState(false)
+ const [stopped,setStopped]=useState(false),[stopRequested,setStopRequested]=useState(false),[oriented,setOriented]=useState(false),[completed,setCompleted]=useState(false)
  const [values,setValues]=useState({}),[reviewed,setReviewed]=useState({}),[quiet,setQuiet]=useState(0),[waiting,setWaiting]=useState(false),[support,setSupport]=useState(false)
  const stage=scenario.stages.find(x=>x.id===stageId)
  const returnStage=()=>{setQuiet(0);setWaiting(false);setStageId('return');setOriented(false);setSupport(false);setReviewed(r=>({...r,orientation:false,ready_to_finish:false}))}
@@ -75,19 +75,19 @@ export default function DreamsSafePlacePractice({locale,coachId='mira'}){
   if(nextId){setWaiting(false);setQuiet(0);setStageId(nextId)}
  }
  function stop(){
-  setStopped(true);setConsented(false);returnStage()
+  setStopRequested(true);setStopped(true);setConsented(false);returnStage()
  }
  function finish(){
   if(!safePlaceCanFinish({oriented,ready:true}))return
   const finalValues={...values,ready_to_finish:t.finish},finalReviewed={...reviewed,ready_to_finish:true}
-  if(owner){try{snapshot.current=safePlaceArchiveProtocol({id:state.current.id,personaId:coachId,locale,startedAt:state.current.startedAt,completedAt:new Date().toISOString(),durationSeconds:Math.min(7200,Math.floor((performance.now()-state.current.start)/1000)),values:finalValues,reviewed:finalReviewed,stopped})}catch{setSaveError(true)}}
+  if(owner){try{snapshot.current=safePlaceArchiveProtocol({id:state.current.id,personaId:coachId,locale,startedAt:state.current.startedAt,completedAt:new Date().toISOString(),durationSeconds:Math.min(7200,Math.floor((performance.now()-state.current.start)/1000)),values:finalValues,reviewed:finalReviewed,stopped:stopRequested})}catch{setSaveError(true)}}
   mark('ready_to_finish',t.finish);setCompleted(true);setQuiet(0);setWaiting(false)
  }
  const fields=stage?scenario.fields.filter(f=>f.stage===stage.id&&f.kind!=='choice'):[]
- const back='/'+locale+'/my-coach/programs/dreams-coaching'
+ const back='/'+locale+'/my-coach/programs/dreams-coaching?coach='+encodeURIComponent(coachId)
  return <main lang={locale} className={s.page} data-dreams-safe-place data-scenario-release={scenario.release}>
   <header className={s.hero}><Link href={back} prefetch={false}>{t.back}</Link><small>MY COACH · DREAMS SESSIONS · 30 {t.min}</small><h1>{scenario.title}</h1><p>{name} · {t.mode}</p></header>
-  {!stageId?<section className={s.panel}><p>{scenario.description}</p><p>{t.privacy}</p><p>{t.warning}</p><label className={s.check}><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/>{t.agree}</label><p>{t.signNotice}</p><button disabled={!agreed||gate.busy} onClick={()=>void gate.begin({coachId})}>{t.account}</button><button className={s.secondary} disabled={!agreed||gate.busy} onClick={start}>{t.guest}</button>{gate.error&&!gate.open&&<p role="alert">{t.sign}</p>}{gate.open&&<ReikiJoinDialog mode="coach" locale={locale} busy={gate.busy} error={gate.error?t.sign:''} onGoogle={()=>void gate.signIn()} onDismiss={gate.dismiss}/>}</section>:completed?<section className={s.panel} data-safe-place-completion><h2>{t.thanks}</h2><p>{t.done} {saved?t.saved:t.notSaved}</p><h3>{t.review}</h3><dl>{scenario.fields.map(f=><div key={f.id}><dt>{f.label}</dt><dd>{reviewed[f.id]===true?(values[f.id]||t.skipped):t.empty}</dd></div>)}</dl>{owner&&!saved&&snapshot.current&&<><label className={s.check}><input type="checkbox" checked={storageConsent} disabled={saving} onChange={e=>setStorageConsent(e.target.checked)}/>{t.consent}</label><button disabled={!storageConsent||saving} onClick={()=>void save()}>{t.save}</button></>}{saveError&&<p role="alert">{t.error}</p>}{saved&&<Link className={s.primary} href={'/'+locale+'/app/protocols/'+snapshot.current.id}>{t.open}</Link>}<Link className={s.primary} href={back} prefetch={false}>{t.back}</Link><Link className={s.primary} href={'/'+locale+'/my-coach'} prefetch={false}>{t.coaches}</Link></section>:<section className={s.panel} data-safe-place-stage={stage.id}>
+  {!stageId?<section className={s.panel}><p>{scenario.description}</p><p>{t.intro}</p><p>{t.privacy}</p><p>{t.warning}</p><label className={s.check}><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/>{t.agree}</label><p>{t.signNotice}</p><button disabled={!agreed||gate.busy} onClick={()=>void gate.begin({coachId})}>{t.account}</button><button className={s.secondary} disabled={!agreed||gate.busy} onClick={start}>{t.guest}</button>{gate.error&&!gate.open&&<p role="alert">{t.sign}</p>}{gate.open&&<ReikiJoinDialog mode="coach" locale={locale} busy={gate.busy} error={gate.error?t.sign:''} onGoogle={()=>void gate.signIn()} onDismiss={gate.dismiss}/>}</section>:completed?<section className={s.panel} data-safe-place-completion><h2>{t.thanks}</h2><p>{t.done} {saved?t.saved:t.notSaved}</p><h3>{t.review}</h3><dl>{scenario.fields.map(f=><div key={f.id}><dt>{f.label}</dt><dd>{reviewed[f.id]===true?(values[f.id]||t.skipped):t.empty}</dd></div>)}</dl>{owner&&!saved&&snapshot.current&&<><label className={s.check}><input type="checkbox" checked={storageConsent} disabled={saving} onChange={e=>setStorageConsent(e.target.checked)}/>{t.consent}</label><button disabled={!storageConsent||saving} onClick={()=>void save()}>{t.save}</button></>}{saveError&&<p role="alert">{t.error}</p>}{saved&&<Link className={s.primary} href={'/'+locale+'/app/protocols/'+snapshot.current.id}>{t.open}</Link>}<Link className={s.primary} href={back} prefetch={false}>{t.back}</Link><Link className={s.primary} href={'/'+locale+'/my-coach'} prefetch={false}>{t.coaches}</Link></section>:<section className={s.panel} data-safe-place-stage={stage.id}>
    <p className={s.timing}>{t.time}: {stage.start/60}–{stage.end/60} {t.min}</p><progress value={stage.start} max={scenario.durationSeconds} aria-label={stage.title}/><h2>{stage.title}</h2><p className={s.guide}>{stage.guide}</p>{stageId==='integrate'&&<p>{t.after}</p>}
    {stage.quiet>0&&<div className={s.quiet}>{waiting?<><span aria-live="off">{quiet} {t.sec}</span><button className={s.secondary} onClick={()=>setWaiting(false)}>{t.pause}</button></>:<button className={s.secondary} onClick={()=>{setQuiet(quiet||stage.quiet);setWaiting(true)}}>{t.quiet} · {quiet||stage.quiet} {t.sec}</button>}</div>}
    {!waiting&&<>{fields.length>0&&<p className={s.muted}>{t.optional}</p>}{fields.map(f=>{
@@ -98,7 +98,7 @@ export default function DreamsSafePlacePractice({locale,coachId='mira'}){
     {reviewed[f.id]===true?<button className={s.secondary} onClick={()=>setReviewed(r=>({...r,[f.id]:false}))}>{t.edit}</button>:<div className={s.actions}><button className={s.secondary} disabled={valid===null} onClick={()=>mark(f.id,valid)}>{t.confirm}</button><button className={s.secondary} onClick={()=>mark(f.id,'')}>{t.skip}</button></div>}</div>
    })}
    {stageId==='request'?<><p>{t.consent}</p><div className={s.actions}><button onClick={()=>consent(true)}>{t.yes}</button><button className={s.secondary} onClick={()=>consent(false)}>{t.no}</button></div></>:stageId==='return'?<><button onClick={()=>{setOriented(true);mark('orientation',t.orientation);setSupport(false);setStageId('integrate')}}>{t.orientation}</button><button className={s.secondary} onClick={()=>setSupport(true)}>{t.support}</button>{support&&<p role="status">{t.ground}</p>}</>:stageId==='finish'?<><button onClick={finish}>{t.finish}</button><button className={s.secondary} onClick={returnStage}>{t.stay}</button></>:<button onClick={next}>{t.next}</button>}</>}
-   {stageId!=='return'&&stageId!=='finish'&&<button className={s.stop} onClick={stop}>{t.stop}</button>}
+   {!stopped&&stageId!=='return'&&stageId!=='integrate'&&stageId!=='finish'&&<button className={s.stop} onClick={stop}>{t.stop}</button>}
    <Link className={s.exit} href={back} prefetch={false}>{t.exit}</Link><p className={s.muted}>{t.prompt}</p>
   </section>}
  </main>

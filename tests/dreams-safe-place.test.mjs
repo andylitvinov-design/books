@@ -59,6 +59,12 @@ test('only explicitly reviewed form answers enter the existing archive; replay r
   assert.equal(deriveSafePlaceReview(p.turns.slice(0,-1),locale),null)
   assert.throws(()=>normalizeSafePlaceReview({...p.courseFieldReview,events:[]},p.turns,locale))
   assert.throws(()=>safePlaceArchiveProtocol({...p,values:{...values,practice_consent:t.no},reviewed}))
+  const declined={continuity:t.new,practice_consent:t.no,orientation:t.orientation,ready_to_finish:t.finish}
+  const decline=safePlaceArchiveProtocol({...p,values:declined,reviewed:Object.fromEntries(Object.keys(declined).map(k=>[k,true]))})
+  assert.ok(!decline.turns.some(x=>x.content===t.stop))
+  const stop=safePlaceArchiveProtocol({...p,values,reviewed,stopped:true})
+  assert.ok(stop.turns.some(x=>x.content===t.stop))
+  assert.equal(deriveSafePlaceReview(stop.turns,locale).events.find(e=>e.fieldId==='place').quote,'Tree')
   assert.equal(resolveCoachDialogueCourseContract(p.courseSessionId,locale,p.courseScenarioVersion).kind,'course-unavailable')
  }
 })
