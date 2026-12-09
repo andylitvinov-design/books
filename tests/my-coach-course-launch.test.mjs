@@ -491,6 +491,44 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  }
 })
 
+
+test('switching coach portraits preserves public presentation and explicit course scope',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const source=greeting.slice(greeting.indexOf(' function switchCoach('),greeting.indexOf(' function beginSwipe('))
+ assert.ok(source.startsWith(' function switchCoach('))
+ const run=Function('scope','direction','with(scope){'+source+';switchCoach(direction)}')
+ const ref=current=>({current})
+ const base={
+  URL,canSwitch:true,chosen:ref(false),switching:ref(false),gate:{busy:false},PUBLIC_COACH_RAIL_IDS:['merlin','mira'],
+  personaId:'merlin',lang:'ru',greetingCoachNeighbor:(_ids,_id,direction)=>direction===1?'mira':'alex',
+  coachSessionHref:(lang,id)=>'/'+lang+'/coaching/sessions?coach='+id,
+  clarityCoachHref:(href,day,run)=>href+(day?'&clarityDay='+day:'')+(run?'&courseRunId='+run:''),
+  clarityDay:null,courseRunId:null,goalTopic:null,businessLesson:null,businessRunId:null,
+  touchOrigin:ref(null),shortGreetingReveal:ref(null),clearTimeout:()=>{},audioRun:ref(0),
+  detachAudio:ref(()=>{}),player:ref(null),setGreetingStarted:()=>{},setPhase:()=>{},setError:()=>{},setAudioActive:()=>{},
+  goalCoachHref:(href,id)=>href+'&goalCourse='+id,window:{location:{origin:'https://example.test'}},
+  program:'clarity',restoredTopic:null,INTRODUCTORY_COACH_SESSION_ID:'introductory',clarityCourseDay:topic=>topic==='clarity_day_2'?2:null,
+ }
+ const scenarios=[
+  [{quickLanding:true,catalogIntroEntry:false},{}],
+  [{quickLanding:true,catalogIntroEntry:true,restoredTopic:'introductory'},{greetingProgram:'clarity',greetingTopic:'introductory'}],
+  [{quickLanding:false,catalogIntroEntry:false},{greetingProgram:'clarity'}],
+  [{quickLanding:false,catalogIntroEntry:false,restoredTopic:'clarity_day_2'},{greetingProgram:'clarity',greetingTopic:'clarity_day_2'}],
+  [{quickLanding:false,catalogIntroEntry:false,program:'anti-stress'},{greetingProgram:'anti-stress'}],
+  [{quickLanding:false,catalogIntroEntry:false,clarityDay:2,courseRunId:'saved-run'},{clarityDay:'2',courseRunId:'saved-run',greetingProgram:'clarity'}],
+  [{quickLanding:false,catalogIntroEntry:false,goalTopic:{id:'goal_v2_1'}},{goalCourse:'goal_v2_1'}],
+  [{quickLanding:false,catalogIntroEntry:false,businessLesson:{id:'business_1'},businessRunId:'business-run'},{businessCourse:'business_1',businessRunId:'business-run'}],
+ ]
+ for(const lang of ['ru','en','es'])for(const direction of [-1,1])for(const [overrides,expected] of scenarios){
+  const pushes=[]
+  run({...base,lang,switching:ref(false),...overrides,router:{push:href=>pushes.push(href)}},direction)
+  assert.equal(pushes.length,1)
+  const url=new URL(pushes[0],'https://example.test')
+  assert.equal(url.pathname,'/'+lang+'/coaching/sessions')
+  assert.deepEqual(Object.fromEntries(url.searchParams),{coach:direction===1?'mira':'alex',...expected})
+ }
+})
+
 test('greeting portrait leaves identity and action row unobstructed without dropping consent or allowance',()=>{
  const greeting=read('components/my-coach-greeting-gate.jsx')
  const name=greeting.indexOf('<div className={styles.coachName}>')
@@ -597,4 +635,25 @@ test('native one-tap entry keeps trusted playback unlock while awaiting saved co
  assert.ok(start.indexOf('await navigator.mediaDevices.getUserMedia')<start.indexOf("fetch('/api/app/my-coach/native-live-token'"))
  assert.match(hook,/pending\?\.scope===scope\?pending.request:appFetch/)
  assert.match(hook,/signal\?\.aborted\|\|!check\(v\)/)
+})
+
+test('greeting browser draft reads follow only the current and explicit adjacent portrait',()=>{
+ const browser=read('scripts/verify-my-coach-greeting-journey.mjs')
+ const source=browser.slice(browser.indexOf('function greetingDraftReadScope('),browser.indexOf('export async function verifyMyCoachGreetingJourney('))
+ assert.ok(source.startsWith('function greetingDraftReadScope('))
+ const readScope=new Function(source+';return greetingDraftReadScope')()
+ for(const [active,pending] of [['merlin',null],['merlin','harry'],['harry',null],['harry','merlin'],['merlin','genie']]){
+  for(const lesson of ['clarity_day_1','clarity_day_2','introductory',null])
+   for(const requested of ['merlin','harry','genie','alex',null]){
+    const expected=lesson==='clarity_day_1'&&(requested===active||
+      (requested===pending&&pending!==null&&((active==='merlin'&&pending==='harry')||(active==='harry'&&pending==='merlin'))))
+    assert.equal(readScope(lesson,requested,active,pending),expected)
+   }
+ }
+ assert.ok(browser.includes("assert.equal(body.personaId,'merlin')"))
+ assert.ok(browser.includes("assert.deepEqual(acquaintancePreviews,['prepare-text'])"))
+ assert.ok(browser.includes("assert.deepEqual(acquaintancePreviews,[])"))
+ assert.ok(browser.includes("pendingDraftCoach=destination"))
+ assert.ok(browser.includes("activeDraftCoach=destination"))
+ assert.ok(browser.includes("url.pathname==='/'+routeLocale+'/coaching/sessions'&&url.searchParams.get('coach')===destination"))
 })
