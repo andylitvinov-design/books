@@ -185,3 +185,33 @@ async function checkDreamNarration(){
  p=make();await p.enter(guide,true);pending({...makeResponse(),ok:false});await settle();assertNarration(statuses.at(-1)==="unavailable"&&ev.at(-1)==="music:quiet","missing archive blocked music");p.dispose();
 }
 test('recorded coach guidance and music share one context, use a fixed URL, duck, mute independently, and cancel stale audio',checkDreamNarration)
+
+
+import {createDreamGuideClock,DREAM_NARRATION_LOAD_MS} from '../lib/coaching/new-year-dream-guidance-audio.mjs'
+test('guide clock excludes voice loading and reserves 12 seconds after actual narration drains',()=>{
+ let c=createDreamGuideClock(45,{startedAt:100,expectsVoice:true})
+ assert.equal(c.snapshot(30100).remaining,45)
+ assert.equal(c.snapshot(30100).busy,true)
+ c.observe('playing',35100);assert.equal(c.snapshot(35100).remaining,45)
+ assert.equal(c.snapshot(80100).busy,true)
+ c.observe('idle',85100);assert.equal(c.snapshot(85100).remaining,12)
+ assert.equal(c.snapshot(97100).remaining,0);assert.equal(c.snapshot(97100).busy,false)
+ c=createDreamGuideClock(45,{startedAt:0,expectsVoice:true})
+ assert.equal(c.snapshot(DREAM_NARRATION_LOAD_MS).loadingExpired,true)
+ assert.equal(c.observe('unavailable',DREAM_NARRATION_LOAD_MS).remaining,45)
+ assert.equal(c.snapshot(90000).remaining,0)
+ c=createDreamGuideClock(45,{startedAt:0})
+ assert.equal(c.snapshot(45000).remaining,0)
+ assert.equal(c.observe('loading',46000).phase,'idle')
+})
+test('voice load deadline aborts only the stale narration and does not block the text/quiet fallback',async()=>{
+ let fire,resolve,starts=0,statuses=[],aborted=0,cleared=0
+ const ctx={state:'running',currentTime:1,destination:{},close:()=>Promise.resolve(),decodeAudioData:async()=>({duration:15}),createGain:()=>({gain:{value:0},connect(){},disconnect(){}}),createBufferSource:()=>({connect(){},disconnect(){},start(){starts++},stop(){}})}
+ const a=createDreamGuidanceAudio({sessionId:'fixture',release:NEW_YEAR_DREAM_RELEASE,createContext:()=>ctx,enabled:false,narrationEnabled:true,narrationTrack:()=>({href:'/api/coaching/practice-audio/ru/mira/new-year-dream-ground'}),fetcher:()=>new Promise(r=>resolve=r),createAbortController:()=>({signal:{},abort(){aborted++}}),schedule:(fn,ms)=>{assert.equal(ms,45000);fire=fn;return 1},cancel:()=>{cleared++},onNarrationStatus:s=>statuses.push(s)})
+ await a.enter({kind:'guide',stage:'ground'},true)
+ assert.equal(statuses.at(-1),'loading');fire()
+ assert.equal(statuses.at(-1),'unavailable');assert.equal(aborted,1);assert.equal(cleared,1)
+ resolve({ok:true,headers:{get:k=>k==='content-type'?'audio/mpeg':'2048'},arrayBuffer:async()=>({byteLength:2048})})
+ for(let i=0;i<12;i++)await Promise.resolve()
+ assert.equal(starts,0);a.dispose()
+})

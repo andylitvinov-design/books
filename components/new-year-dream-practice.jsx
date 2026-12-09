@@ -6,7 +6,7 @@ import {NEW_YEAR_DREAM_RELEASE,NEW_YEAR_DREAM_TIME,newYearDreamScenario} from '@
 import {newYearDreamCard} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {newYearDreamBlueprint} from '@/lib/coaching/new-year-dream-protocol.mjs'
 import {dreamNarrationTrack} from '@/lib/coaching/new-year-dream-guidance.mjs'
-import {createDreamGuidanceAudio} from '@/lib/coaching/new-year-dream-guidance-audio.mjs'
+import {createDreamGuidanceAudio,createDreamGuideClock} from '@/lib/coaching/new-year-dream-guidance-audio.mjs'
 import {dreamLocalSteps,dreamLocalNextIndex,dreamLocalAnswerValid,dreamYes,dreamNo,dreamSkip,dreamSkipAck,dreamFinishText,dreamStopText,dreamStatusChoices,dreamReturnText,dreamLocalProtocol,deriveNewYearDreamReview} from '@/lib/coaching/new-year-dream-local.mjs'
 import {checkpointConfirmation} from '@/lib/coaching/coach-course-question-binding.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
@@ -27,13 +27,13 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  const fields=useMemo(()=>newYearDreamBlueprint(lang).checkpoints,[lang])
  const name=localCoachText(getCoachPersona(coachId)?.name,lang)
  const [index,setIndex]=useState(-1),[owner,setOwner]=useState(null),[turns,setTurns]=useState([]),[input,setInput]=useState(''),[candidate,setCandidate]=useState(null)
- const [consent,setConsent]=useState(false),[stopped,setStopped]=useState(false),[elapsed,setElapsed]=useState(0),[quietUntil,setQuietUntil]=useState(0),[quietRemaining,setQuietRemaining]=useState(0)
+ const [consent,setConsent]=useState(false),[stopped,setStopped]=useState(false),[elapsed,setElapsed]=useState(0),[guideStarted,setGuideStarted]=useState(false),[quietRemaining,setQuietRemaining]=useState(0)
  const [musicEnabled,setMusicEnabled]=useState(true),[musicUnavailable,setMusicUnavailable]=useState(false),[notice,setNotice]=useState(''),[finishNo,setFinishNo]=useState(false)
  const trackAvailable=Boolean(dreamNarrationTrack(lang,coachId,'ground'))
  const [voiceEnabled,setVoiceEnabled]=useState(trackAvailable),[voiceStatus,setVoiceStatus]=useState('idle')
  const voiceCopy=lang==='ru'?{label:'Озвучивание медитации голосом коуча',loading:'Готовим голос коуча…',playing:'Коуч ведёт медитацию',unavailable:'Запись голоса пока недоступна. Можно продолжить с текстом и музыкой.',note:'Звучат заранее подготовленные общие инструкции. Ваши ответы и желание не передаются Google.'}:lang==='es'?{label:'Narración de la meditación',loading:'Preparando la voz…',playing:'El coach guía la meditación',unavailable:'La grabación no está disponible. Puede continuar con el texto y la música.',note:'Instrucciones generales grabadas. Sus respuestas no se envían a Google.'}:{label:'Coach meditation narration',loading:'Preparing your coach’s voice…',playing:'Your coach is guiding the meditation',unavailable:'The recording is unavailable. Continue with text and music.',note:'Recorded general instructions only. Your answers and wish are not sent to Google.'}
  const [completed,setCompleted]=useState(false),[storageConsent,setStorageConsent]=useState(false),[saving,setSaving]=useState(false),[saved,setSaved]=useState(false),[saveError,setSaveError]=useState(false)
- const state=useRef({id:null,startedAt:null,start:0}),guidanceAudio=useRef(null),musicPreference=useRef(true),voicePreference=useRef(trackAvailable),snapshot=useRef(null),mounted=useRef(true),busySave=useRef(false)
+ const state=useRef({id:null,startedAt:null,start:0}),guidanceAudio=useRef(null),guideTiming=useRef(null),musicPreference=useRef(true),voicePreference=useRef(trackAvailable),snapshot=useRef(null),mounted=useRef(true),busySave=useRef(false)
  const step=steps[index],running=index>=0&&!completed
  const gate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'program',onAuthorized:async action=>{
   if(action.coachId!==coachId||state.current.id)return
@@ -43,12 +43,17 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
   setOwner(profile.account.id);setTurns([a(t.intro)]);setIndex(0)
  }})
  const releaseMusic=()=>{guidanceAudio.current?.dispose();guidanceAudio.current=null}
- function resetQuiet(){setQuietUntil(0);setQuietRemaining(0)}
+ function resetQuiet(){guideTiming.current=null;setGuideStarted(false);setQuietRemaining(0);setVoiceStatus('idle')}
+ function updateNarration(status){
+  if(!mounted.current||!guideTiming.current)return
+  const timing=guideTiming.current.observe(status,performance.now())
+  setVoiceStatus(timing.phase);setQuietRemaining(timing.remaining)
+ }
  function getGuidanceAudio(){
   if(!guidanceAudio.current)guidanceAudio.current=createDreamGuidanceAudio({
    sessionId:state.current.id,release:NEW_YEAR_DREAM_RELEASE,enabled:musicPreference.current,
    narrationEnabled:voicePreference.current,narrationTrack:guide=>dreamNarrationTrack(lang,coachId,guide.stage),
-   onNarrationStatus:status=>{if(mounted.current)setVoiceStatus(status)},
+   onNarrationStatus:updateNarration,
    createContext:()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error('NO_AUDIO');return new Audio()},
    visible:()=>mounted.current&&document.visibilityState==='visible',
    onUnavailable:()=>{if(mounted.current)setMusicUnavailable(true)},
@@ -57,26 +62,27 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
   return guidanceAudio.current
  }
  function beginGuide(next,permission){
-  if(!state.current.id||next?.kind!=='guide'||permission!==true||document.visibilityState!=='visible')return
-  setQuietRemaining(next.seconds);setQuietUntil(performance.now()+next.seconds*1000)
+  if(!state.current.id||next?.kind!=='guide'||permission!==true||document.visibilityState!=='visible'||guideTiming.current)return
+  const expectsVoice=trackAvailable&&voicePreference.current
+  guideTiming.current=createDreamGuideClock(next.seconds,{startedAt:performance.now(),expectsVoice})
+  setGuideStarted(true);setVoiceStatus(expectsVoice?'loading':'idle');setQuietRemaining(next.seconds)
   if(musicPreference.current)setMusicUnavailable(false)
   void getGuidanceAudio().enter(next,permission)
  }
- function resetField(){setInput('');setCandidate(null);setNotice('');setQuietUntil(0);setQuietRemaining(0);setFinishNo(false)}
+ function resetField(){setInput('');setCandidate(null);setNotice('');resetQuiet();setFinishNo(false)}
  function advance(added=[],permission=consent,stopFlag=stopped){
   setTurns(previous=>[...previous,...added])
   const nextIndex=dreamLocalNextIndex(steps,index,permission,stopFlag),next=steps[nextIndex]
-  guidanceAudio.current?.leave(next,permission&&!stopFlag)
-  resetField();setIndex(nextIndex)
+  resetField();guidanceAudio.current?.leave(next,permission&&!stopFlag)
+  setIndex(nextIndex)
   // Every confirmed entry into guidance is a real user gesture. Start the
   // soundtrack and optional quiet interval immediately, not on a second click.
   if(!stopFlag&&next?.kind==='guide'&&permission===true)beginGuide(next,permission)
  }
  function stopPractice(){
   if(!running)return
-  releaseMusic()
+  resetField();releaseMusic()
   setTurns(previous=>[...previous,u(dreamStopText(lang))]);setStopped(true);setConsent(false)
-  resetField()
   // An explicit stop is never blocked by a timer or unanswered fields.
   const returnIndex=steps.findIndex(s=>s.id==='return')
   if(index<returnIndex)setIndex(returnIndex)
@@ -88,33 +94,44 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  },[])
  useEffect(()=>{
   if(!running)return
-  const tick=()=>{const now=performance.now();setElapsed(Math.floor(Math.max(0,now-state.current.start)/1000));setQuietRemaining(quietUntil?Math.max(0,Math.ceil((quietUntil-now)/1000)):0)}
+  const tick=()=>{
+   const now=performance.now();setElapsed(Math.floor(Math.max(0,now-state.current.start)/1000))
+   const timing=guideTiming.current?.snapshot(now)
+   if(!timing)return
+   if(timing.loadingExpired){guidanceAudio.current?.cancelNarrationLoad();updateNarration('unavailable');return}
+   setQuietRemaining(timing.remaining)
+  }
   tick()
   const interval=setInterval(tick,250)
   return()=>clearInterval(interval)
- },[running,quietUntil])
+ },[running])
  useEffect(()=>{
   if(!running)return
-  const park=()=>{guidanceAudio.current?.park();resetQuiet()}
+  const park=()=>{resetQuiet();guidanceAudio.current?.park()}
   const visibility=()=>{if(document.visibilityState==='hidden')park()}
   document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',park)
   return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',park)}
  },[running])
  // Questions are silent; the timer only ends an interval, never advances the scenario.
  useEffect(()=>{
-  if(running&&step?.kind==='guide'&&quietUntil&&quietRemaining===0&&voiceStatus!=='playing')guidanceAudio.current?.silence()
- },[running,step?.kind,quietUntil,quietRemaining,voiceStatus])
+  if(running&&step?.kind==='guide'&&guideStarted&&quietRemaining===0&&voiceStatus!=='playing'&&voiceStatus!=='loading')guidanceAudio.current?.silence()
+ },[running,step?.kind,guideStarted,quietRemaining,voiceStatus])
  function beginQuiet(){
-  if(running&&step?.kind==='guide'&&consent&&!stopped&&!quietUntil)beginGuide(step,consent)
+  if(running&&step?.kind==='guide'&&consent&&!stopped&&!guideStarted)beginGuide(step,consent)
  }
  function toggleMusic(value){
   musicPreference.current=value;setMusicEnabled(value)
   if(value)setMusicUnavailable(false)
   if(guidanceAudio.current)void guidanceAudio.current.setEnabled(value)
-  else if(value&&running&&step?.kind==='guide'&&consent&&!stopped&&quietUntil&&quietRemaining>0)void getGuidanceAudio().enter(step,consent)
+  else if(value&&running&&step?.kind==='guide'&&consent&&!stopped&&guideStarted&&quietRemaining>0)void getGuidanceAudio().enter(step,consent)
  }
  function toggleVoice(value){
   voicePreference.current=value;setVoiceEnabled(value)
+  const timing=guideTiming.current?.snapshot(performance.now())
+  if(timing){
+   if(!value)updateNarration('idle')
+   else if(timing.remaining>0&&!timing.busy)updateNarration('loading')
+  }
   if(guidanceAudio.current)void guidanceAudio.current.setNarrationEnabled(value)
  }
  function chooseConsent(value){
@@ -140,7 +157,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  }
  function finish(){
   if(step?.kind!=='finish'||completed)return
-  releaseMusic()
+  resetQuiet();releaseMusic()
   const final=[...turns,a(step.text),u(dreamYes(lang)),a(dreamFinishText(lang))]
   const now=new Date().toISOString()
   snapshot.current=dreamLocalProtocol({id:state.current.id,personaId:coachId,locale:lang,startedAt:state.current.startedAt,completedAt:now,durationSeconds:Math.min(7200,Math.floor((performance.now()-state.current.start)/1000)),turns:final})
@@ -182,7 +199,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
     {trackAvailable?<label className={styles.check}><input type="checkbox" checked={voiceEnabled} onChange={e=>toggleVoice(e.target.checked)}/>{voiceCopy.label}</label>:<p>{voiceCopy.unavailable}</p>}
     {voiceStatus!=='idle'&&<p role="status">{voiceCopy[voiceStatus]}</p>}
     {musicUnavailable&&<p role="status">{t.musicUnavailable}</p>}
-    {!quietUntil?<button type="button" className={styles.primary} onClick={beginQuiet}>{t.quiet}</button>:<><p role="timer" className={styles.timer}>{clock(quietRemaining)}</p><button type="button" className={styles.primary} disabled={quietRemaining>0||voiceStatus==='playing'} onClick={()=>advance([a(step.text)])}>{t.next}</button></>}
+    {!guideStarted?<button type="button" className={styles.primary} onClick={beginQuiet}>{t.quiet}</button>:<><p role="timer" className={styles.timer}>{clock(quietRemaining)}</p><button type="button" className={styles.primary} disabled={quietRemaining>0||voiceStatus==='playing'||voiceStatus==='loading'} onClick={()=>advance([a(step.text)])}>{t.next}</button></>}
     <button type="button" className={styles.secondary} onClick={()=>advance([])}>{t.skipGuide}</button>
    </>:step?.kind==='return'?<>
     <h2>{stage?.title}</h2><p>{dreamReturnText(lang)}</p><button type="button" className={styles.primary} onClick={()=>{releaseMusic();advance([a(step.text)])}}>{t.next}</button>
