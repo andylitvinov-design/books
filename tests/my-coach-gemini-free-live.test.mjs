@@ -1275,3 +1275,59 @@ test('native Clarity follows the selected registered course instead of generic t
  }
  for(const locale of ['ru','en','es'])assert.match(roadmapAttunedInstruction('max',locale,'nonpersonal'),/Only after work permission, invite the topic:/)
 })
+
+import {createNativeRehearsalCapture as modeCapture,nativeRehearsalStageRail as modeStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {COACHING_STAGE_COVERAGE_RULE,RELAX_DIALOGUE_PRIORITY_RULE} from '../lib/coaching/coach-dialogue-mode.mjs'
+
+test('admitted native Relax and Coaching use distinct dialogue priorities',()=>{
+ for(const locale of ['ru','en']){
+  const coach=roadmapNativeSetup({personaId:'max',locale,courseSessionId:'clarity_day_1'},'clarity').systemInstruction.parts[0].text
+  const relax=roadmapNativeSetup({personaId:'max',locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
+  assert.ok(coach.includes(COACHING_STAGE_COVERAGE_RULE));assert.ok(!coach.includes(RELAX_DIALOGUE_PRIORITY_RULE))
+  assert.ok(relax.includes(RELAX_DIALOGUE_PRIORITY_RULE));assert.ok(!relax.includes(COACHING_STAGE_COVERAGE_RULE))
+ }
+})
+
+function modeCoverageFixture(){
+ return {program:'clarity',courseSessionId:'clarity_day_1',locale:'en',version:'mode-stage-coverage-fixture',resumeCoachId:'max',
+  stages:[{id:'contact',label:'Contact'},{id:'explore',label:'Explore'},{id:'integrate',label:'Integrate'}],
+  fields:[{id:'point_a',stage:'explore',label:'A',kind:'text',question:'What is useful in the example?'},
+   {id:'point_b',stage:'explore',label:'B',kind:'text',question:'What makes that useful?'},
+   {id:'point_c',stage:'integrate',label:'C',kind:'text',question:'What is a possible conclusion?'}]}
+}
+test('native Coaching stage rail keeps earlier gaps open and respects explicit skips',()=>{
+ const spec=modeCoverageFixture(),shot={...spec,rows:[{fieldId:'point_c',status:'candidate'}]}
+ const blocked=modeStageRail(spec,shot,'integrate')
+ assert.equal(blocked.position,2);assert.equal(blocked.observedPosition,3);assert.equal(blocked.blockedByProtocol,true)
+ assert.equal(blocked.rows[2].recorded,1);assert.equal(blocked.rows[2].confirmed,0)
+ const ready={...shot,rows:[...shot.rows,{fieldId:'point_a',status:'candidate'},{fieldId:'point_b',status:'skipped'}]}
+ const advanced=modeStageRail(spec,ready,'integrate')
+ assert.equal(advanced.position,3);assert.equal(advanced.blockedByProtocol,undefined)
+ assert.equal(advanced.rows[1].skipped,1);assert.equal(advanced.rows[1].confirmed,0)
+ const relax={...spec,program:'anti-stress',courseSessionId:'anti_stress_ground'}
+ assert.equal(modeStageRail(relax,{...shot,program:relax.program,courseSessionId:relax.courseSessionId},'integrate').position,3)
+})
+test('native Coaching detects a cross-stage gap without discarding a bound late draft',()=>{
+ const spec=modeCoverageFixture(),capture=modeCapture('mode-test',spec);let time=0
+ const ask=field=>capture.observe({outputTranscription:{text:spec.fields[field].question},turnComplete:true},++time)
+ const answer=text=>capture.observe({inputTranscription:{text,finished:true},turnComplete:true},++time)
+ ask(2);assert.equal(capture.checkpointCursor(),'f0')
+ answer('A useful conclusion is to consider a realistic option.')
+ assert.equal(capture.snapshot().rows[0].fieldId,'point_c');assert.equal(capture.snapshot().rows[0].status,'candidate')
+ assert.equal(capture.checkpointCursor(),'f0');assert.equal(capture.stageId(),'explore')
+ const accent=nativeBackgroundAccent(capture.nextCorrection())
+ assert.equal(accent.fieldId,'point_a');assert.ok(!accent.explicitReview)
+ ask(0);answer('A concrete example is useful.');assert.equal(capture.checkpointCursor(),'f1')
+ ask(1);answer('Skip this question');assert.equal(capture.checkpointCursor(),'complete')
+ assert.equal(capture.snapshot().rows.find(row=>row.fieldId==='point_b').status,'skipped');assert.equal(capture.snapshot().rows.length,3)
+})
+test('native Coaching does not promote an uncertain late answer or overwrite a resolved answer',()=>{
+ const spec=modeCoverageFixture(),capture=modeCapture('mode-test-2',spec);let time=0
+ const ask=field=>capture.observe({outputTranscription:{text:spec.fields[field].question},turnComplete:true},++time)
+ const answer=text=>capture.observe({inputTranscription:{text,finished:true},turnComplete:true},++time)
+ ask(2);answer('Maybe');assert.equal(capture.snapshot().rows.length,0);assert.equal(capture.checkpointCursor(),'f0')
+ ask(0);answer('A concrete example is useful.')
+ const before=capture.snapshot().rows.find(row=>row.fieldId==='point_a').value
+ ask(0);answer('A different example would be useful.')
+ assert.equal(capture.snapshot().rows.find(row=>row.fieldId==='point_a').value,before);assert.equal(capture.checkpointCursor(),'f1')
+})
