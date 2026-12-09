@@ -24,7 +24,7 @@ const RELEASE=NEW_YEAR_DREAM_RELEASE
 function fakeContext(){
  const sources=[],gains=[];
  const context={state:"running",currentTime:10,destination:{},decodeAudioData:async()=>({duration:MUSIC.durationSeconds}),
- createGain(){const g={gain:{value:0,events:[],cancelScheduledValues(){},setValueAtTime(v){this.value=v},linearRampToValueAtTime(v,t){this.value=v;this.events.push([v,t])}},connect(){},disconnect(){this.disconnected=true}};gains.push(g);return g},
+ createGain(){const g={gain:{value:0,events:[],holds:[],cancelScheduledValues(){},setValueAtTime(v,time){this.value=v;this.holds.push([v,time])},linearRampToValueAtTime(v,t){this.value=v;this.events.push([v,t])}},connect(){},disconnect(){this.disconnected=true}};gains.push(g);return g},
  createBufferSource(){const s={start(){this.started=true},stop(t){this.stops=(this.stops||[]).concat(t)},connect(g){this.connectedTo=g},disconnect(){this.disconnected=true}};sources.push(s);return s}};
  return {context,sources,gains};
 }
@@ -48,7 +48,7 @@ async function checkMusic(){
  a.setEnabled(false);check(sources[0].stops.includes(0),"manual mute did not cut");
  a.updateStage({...scope,stageId:"resource"});check(sources.length===1,"manual disable overridden");
  a.setEnabled(true);check(sources.length===2,"enable did not resume");
- a.updateStage({...scope,stageId:"close"});check(gains[1].gain.value===0&&sources[1].stops[0]>context.currentTime,"no fade");
+ a.updateStage({...scope,stageId:"close"});check(gains[3].gain.value===0&&sources[1].stops[0]>context.currentTime,"no fade");
  a.setActivity("coach");check(!sources[1].stops.includes(0),"closure speech cut fade");
  a.setActivity("client");check(sources[1].stops.includes(0),"client answer did not cut tail");
  a.updateStage({...scope,stageId:"future"});check(sources.length===2,"terminal return revived");
@@ -174,7 +174,7 @@ async function checkDreamNarration(){
  const guide={kind:"guide",stage:"ground",text:"private wish must never be transmitted"};
  let p=make();
  assertNarration(!await p.enter(guide,false)&&requests.length===0,"unconsented narration");
- await p.enter(guide,true);assertNarration(requests[0]===track.href&&ev.includes("resume")&&ev.includes("music:quiet"),"consented entry or fixed source missing");
+ await p.enter(guide,true);assertNarration(requests[0]===track.href&&ev.includes("resume")&&ev.includes("music:coach"),"consented entry or fixed source missing");
  pending(makeResponse());await settle();assertNarration(statuses.at(-1)==="playing"&&ev.at(-1)==="voice:start"&&ev[ev.lastIndexOf("voice:start")-1]==="music:coach","coach did not duck music");
  await p.setEnabled(false);assertNarration(!ev.includes("voice:stop"),"music mute stopped narration");
  await p.setEnabled(true);assertNarration(requests.length===1,"music toggle duplicated voice");
@@ -240,4 +240,27 @@ test('Dream acoustic master: explicit opt-in, fixed signed object, and verified 
  a.updateStage(scope);a.setActivity('quiet');assert.equal(await a.prepare(),false);assert.equal(sources.length,0)
  a.setEnabled(true);assert.equal(await a.prepare(),true);assert.equal(sources.length,1)
  a.dispose()
+})
+
+
+test('soft Dream start uses an independent six-second envelope and very quiet speech bed',async()=>{
+ const {context,gains,sources}=fakeContext();
+ const a=createNewYearDreamMusic({context,sessionId:'soft',release:RELEASE,enabled:true,loadRecording:async()=>({byteLength:MUSIC.bytes}),createAbortController:()=>({signal:{},abort(){}})});
+ a.updateStage({sessionId:'soft',release:RELEASE,authorizedPrivate:true,active:true,practiceConsent:true,safe:true,stageId:'ground'});
+ a.setActivity('coach');assert.equal(await a.prepare(),true);
+ assert.equal(sources.length,1);assert.equal(gains.length,2);
+ assert.equal(MUSIC.coachGain,.06);assert.equal(MUSIC.quietGain,.16);
+ assert.deepEqual(gains[1].gain.holds[0],[0,10]);
+ assert.deepEqual(gains[1].gain.events,[[1,16]]);
+ context.currentTime=11;a.setActivity('quiet');
+ assert.deepEqual(gains[0].gain.events.at(-1),[.16,14]);
+ context.currentTime=12;a.setActivity('coach');
+ // No AudioParam.cancelAndHoldAtTime in this fixture: fallback must hold the
+ // actual in-flight ramp value, not the previously scheduled target.
+ assert.ok(Math.abs(gains[0].gain.holds.at(-1)[0]-(.06+.10/3))<1e-8);
+ assert.deepEqual(gains[1].gain.events,[[1,16]]);
+ const events=gains[0].gain.events.length;a.setActivity('coach');assert.equal(gains[0].gain.events.length,events);
+ a.setActivity('waiting');assert.equal(gains[0].gain.value,0);
+ assert.deepEqual(gains[1].gain.events,[[1,16]]);
+ a.dispose();assert.ok(gains.every(n=>n.disconnected===true));assert.equal(sources.length,1);
 })
