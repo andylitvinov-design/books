@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {defaultCoachSpeechStyle,normalizeCoachSpeechStyleRecord,resolveCoachSpeechStyle,coachSpeechStyleInstruction} from '../lib/coaching/coach-speech-style.mjs'
+import {defaultCoachSpeechStyle,normalizeCoachSpeechStyleRecord,resolveCoachSpeechStyle,coachSpeechStyleInstruction,compactCoachSpeechStyleInstruction} from '../lib/coaching/coach-speech-style.mjs'
 import {COACH_LIVE_VOICE_PROFILES,normalizeStoredCoachLiveVoice} from '../lib/coaching/coach-live-voice-profiles.mjs'
 import {compileCoachLivePrompt,COACH_LIVE_PROMPT_SECTIONS} from '../lib/coaching/coach-live-prompt.mjs'
 const ids=['mira','max','sofia','alex','merlin','harry','genie','caesar','carmen','cleopatra','new-coach']
@@ -81,4 +81,19 @@ test('ordinary Gemini and trusted therapy setups use the same validated profile 
    assert.match(prompt,/explicit.*consent/i)
   }
  }
+})
+
+test('compact spoken fallback retains wording and priority within the old budget',()=>{
+ for(const id of ids)for(const locale of ['en','ru','es'])for(const mode of ['coaching','therapy']){
+  const p=defaultCoachSpeechStyle(id,locale),compact=compactCoachSpeechStyleInstruction(id,locale,mode)
+  assert.ok(compact.length<=300,compact)
+  assert.ok(compact.includes(p[mode].wordMin+'–'+p[mode].wordMax+' spoken words as soft targets'))
+  assert.ok(compact.includes(p[mode].sentenceMin+'–'+p[mode].sentenceMax+' sentences'))
+  assert.match(compact,/at most one authorized question/)
+  assert.match(compact,/direct requests, exact checkpoints, consent, safety and practice override length/)
+  assert.doesNotMatch(compact,/exactly two sentences|under 35 spoken words/)
+ }
+ const profile=defaultCoachSpeechStyle('mira','ru')
+ const tuned={...profile,revision:2,coaching:{...profile.coaching,wordMax:41}}
+ assert.match(compactCoachSpeechStyleInstruction('mira','ru','coaching',{source:'database-verified',speechStyle:tuned}),/12–41 spoken words/)
 })
