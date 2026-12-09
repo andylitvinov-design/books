@@ -51,7 +51,7 @@ test('closed generic protocols expose late candidates for every coach and RU/EN 
   assert.equal(review.kind,'review');assert.equal(review.reviewOnly,true);assert.equal(review.remaining,0)
   assert.equal(review.changedRows.length,1);assert.equal(review.changedRows[0].fieldId,field.id)
   assert.equal(review.changedRows[0].value,valueFor(spec,field,true))
-  assert.equal(review.snapshot.rows.length,spec.fields.length)
+  assert.equal(review.snapshot.rows.length,new Set([...nativeRequiredProtocolFields(spec).map(field=>field.id),field.id]).size,'only stored required rows and actual late evidence are present')
   assert.equal(Object.hasOwn(review.snapshot,'resumeCursor'),false)
   assert.equal(Object.hasOwn(review.snapshot,'entryCheck'),false)
   assert.equal(nativeCheckpointClosed(entry,spec),true,'rechecking is pure and cannot reopen the canonical attempt')
