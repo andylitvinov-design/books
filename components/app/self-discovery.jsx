@@ -189,7 +189,7 @@ export default function SelfDiscovery({locale='en',initialTheme='wellbeing',init
    const results=boot.results.filter(row=>row&&typeof row.id==='string'&&row.id)
     .slice().sort((a,b)=>(Date.parse(b.measurementAt)||0)-(Date.parse(a.measurementAt)||0)||String(b.id).localeCompare(String(a.id)))
    if(!Array.isArray(saved.vectorHistory))throw Error('INVALID_HISTORY')
-   setState({phase:'ready',id,vectors,vectorHistory:saved.vectorHistory,results,runs:boot.runs||[]})
+   setState({phase:'ready',id,vectors,vectorHistory:saved.vectorHistory,results,runs:boot.runs||[],localizedAssessmentIds:boot.localizedAssessmentIds||[]})
   }catch(e){if(token===epoch.current&&!abort.signal.aborted)clear(isAuthError(e)?'guest':'error')}
  },[clear])
  useEffect(()=>{
