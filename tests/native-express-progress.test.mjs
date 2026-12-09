@@ -272,6 +272,19 @@ test('authored optional Clarity fields do not hold the rail in an earlier stage 
  }
 })
 
+test('unanswered optional Clarity points stay visible for review without becoming required or answered',()=>{
+ for(const {spec,required,rows,label} of optionalClarityCases()){
+  assert.deepEqual(nativeVisibleProtocolFields(spec).map(field=>field.id),spec.fields.map(field=>field.id),label+' / empty protocol')
+  assert.deepEqual(nativeVisibleProtocolFields(spec,rows).map(field=>field.id),spec.fields.map(field=>field.id),label+' / required points recorded')
+  assert.equal(nativeRequiredProtocolFields(spec).length,required.length,label)
+  if(spec.courseSessionId==='clarity_day_1'){assert.equal(spec.fields.length,17);assert.equal(required.length,12)}
+  const rail=nativeRehearsalStageRail(spec,{...spec,rows},spec.stages.at(-1).id)
+  assert.equal(rail.total,spec.fields.length,label)
+  assert.equal(rail.recorded,required.length,label+' / optional points have no invented answers')
+  assert.equal(rail.blockedByProtocol,undefined,label)
+ }
+})
+
 test('Clarity recovery omits unasked optional fields without inventing skips or discarding reviewed optional answers',()=>{
  for(const {spec,optional,rows,label} of optionalClarityCases()){
   const progress=nativeProgressSnapshot(spec,rows,'complete')
