@@ -19,3 +19,6 @@ Caesar is registered as an **established compatibility package**, not re-admitte
 
 ### Media identity invariant
 A source-owned module must use its own verified poster and two separate clips. The package index reserves exact paths and SHA-256 identities for every supplied motion manifest, including held characters. Reusing another character's asset, even under a different filename, fails registration. Registered public records are recursively immutable; the existing shared skill score identity remains unchanged. This is a structural guard, not a substitute for actual acoustic, visual, device or provider acceptance.
+
+### Independent speech style
+Every package includes a validated `speechStyle` triple (sentence flow, expressive emphasis, transition style). Caesar, Carmen and Cleopatra retain their exact released presets; the existing DB voice-passport metadata and release-pinned fallback remain authoritative. New modules require their own style. Live and turn TTS reject a sibling locale's voice even when that voice belongs to the same persona. Approved Spanish uses Spanish presentation continuity, not English. The existing natural continuous Gemini response and scenario/consent controls remain unchanged.

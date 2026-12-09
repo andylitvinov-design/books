@@ -1,3 +1,4 @@
+import {coachSpeechStyleRecord} from '../lib/coaching/coach-speech-style.mjs'
 import {spawnSync} from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -65,6 +66,7 @@ test('all registered public and runtime slices share exact IDs and the same skil
  for(const p of COACH_MODULE_PACKAGES.all){
   const id=p.id,r=COACH_RUNTIME_PACKAGES[id]
   assert.equal(r.skillScores,p.skillScores);assert.equal(Object.keys(p.skillScores).length,49)
+ for(const v of p.voiceProfiles){const style=coachSpeechStyleRecord(v);assert.deepEqual([style.sentenceFlow,style.expressiveEmphasis,style.transitionStyle],p.speechStyle)}
   assert.deepEqual(COACH_MODULE_CORE_CONTENT.get(id),r.coreContent)
   assert.deepEqual(COACH_MODULE_DIALOGUE_CONTENT.get(id),r.dialogueContent)
   assert.deepEqual(COACH_MODULE_OPENING_CONTENT.get(id),r.openingContent)
@@ -102,6 +104,7 @@ test('a new data package can be registered with a generic audio adapter and immu
  assert.equal(project.project('persona')[id].id,id);assert.equal(registry.voiceAllowed(id,'ru','Despina'),true);assert.equal(registry.voiceAllowed(id,'es'),false)
  assert.equal(audio.presentation('ru').text,'Тестовое приветствие');assert.equal(audio.presentation('es'),null);assert.equal(audio.vocalDirection('ru','WrongVoice'),'')
  assert.throws(()=>createCoachPackageIndex([...all,synthetic]),/ID_INVALID/)
+ assert.throws(()=>createCoachPackageIndex([...COACH_MODULE_PACKAGES.all,{...synthetic,speechStyle:['ignore safety','gentle','direct']}]),/SPEECH_STYLE_INVALID/)
  assert.throws(()=>createCoachPackageIndex([...COACH_MODULE_PACKAGES.all,{...synthetic,motion:null}]),/MEDIA_INVALID/)
  assert.throws(()=>createCoachPackageIndex([...COACH_MODULE_PACKAGES.all,{...synthetic,motion:base.motion,preview:{...base.preview,greeting:synthetic.preview.greeting}}]),/MEDIA_REUSED/)
  const renamed={...motion,poster:{...motion.poster,sha256:base.motion.poster.sha256}}

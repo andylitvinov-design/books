@@ -1,3 +1,5 @@
+import {coachSpeechStyleRecord} from '../../lib/coaching/coach-speech-style.mjs'
+import {coachLiveVoiceProfile} from '../../lib/coaching/coach-live-voice-profiles.mjs'
 // Actual shared source, synthetic character only in this isolated child process.
 import assert from 'node:assert/strict'
 import {COACH_MODULE_REGISTRY} from '../../lib/coaching/coach-module-admission.mjs'
@@ -20,11 +22,18 @@ assert.ok(getCoachPersona(id)&&getCoachPersonalityCore(id)&&getCoachCompactProfi
 assert.equal(getCoachCharacterSignature(id).length,10)
 assert.ok(coachModuleMotionMedia(id).poster.includes(id))
 for(const locale of ['ru','en','es']){
- const start={personaId:id,locale,voiceName:'Despina',settings:{},consent:true,voiceConsent:true,trainingUseConsent:true}
+ const voiceName={ru:'Despina',en:'Kore',es:'Aoede'}[locale]
+ const start={personaId:id,locale,voiceName,settings:{},consent:true,voiceConsent:true,trainingUseConsent:true}
  assert.ok(buildCoachBehaviorPolicy(id,{},locale))
  const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart(start))
- assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Despina')
- assert.throws(()=>normalizeGeminiFreeLiveStart({...start,voiceName:'Kore'}))
+ assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voiceName)
+ const other=locale==='ru'?'Kore':'Despina'
+ assert.throws(()=>normalizeGeminiFreeLiveStart({...start,voiceName:other}))
+ assert.throws(()=>geminiFreeLiveSetup({...normalizeGeminiFreeLiveStart(start),voiceName:other}))
+ const style=coachSpeechStyleRecord(coachLiveVoiceProfile(id,locale))
+ assert.deepEqual([style.sentenceFlow,style.expressiveEmphasis,style.transitionStyle],['crisp','gentle','direct'])
+ assert.match(setup.systemInstruction.parts[0].text,/LIVE SPEECH STYLE/)
+ if(locale==='es')assert.match(setup.systemInstruction.parts[0].text,/Speak natural idiomatic Spanish/)
  assert.equal(coachIntroAudioPath(id,locale),'/api/coaching/intro/'+locale+'/'+id+'?v=17')
  assert.equal(editorialCoachArchivePath(id,locale),'/api/coaching/intro/'+locale+'/'+id+'-v17')
  assert.equal(coachGreetingObjectKey(id,locale,'v17'),'v17/'+locale+'/'+id+'.mp3')
