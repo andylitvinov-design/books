@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_TOOL,nativeNavigationDeclaration,nativeSemanticNavigationEnabled,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeNavigationResponse,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement} from '../lib/coaching/native-semantic-navigation.mjs'
+import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_TOOL,nativeNavigationDeclaration,nativeSemanticNavigationEnabled,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeNavigationResponse,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement,takeNativeNavigationRepair} from '../lib/coaching/native-semantic-navigation.mjs'
 import {geminiOwnerPracticeSetup} from '../lib/coaching/gemini-live-transport.mjs'
+import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
+import {readFileSync} from 'node:fs'
 
 const socket={}
 const ctx={pending:true,humanSpeech:true,allowContinue:true,ready:true,socket,generation:1}
@@ -46,4 +48,29 @@ test('the initial cue has no fixed confirmation phrase; the acknowledgement asks
  assert.match(cue,/no prescribed words or repeated confirmation/)
  assert.doesNotMatch(cue,/PRIVATE|private-id|Хотите продолжить/)
  assert.match(nativeSemanticNavigationAcknowledgement('ru','restart').clientContent.turns[0].parts[0].text,/Do not ask a question/)
+})
+
+test('one automatic repair budget survives technical reconnects until a new pending entry',()=>{
+ const state={}
+ assert.equal(takeNativeNavigationRepair(state),true)
+ assert.equal(takeNativeNavigationRepair(state),false)
+ assert.equal(takeNativeNavigationRepair(state),false)
+ assert.equal(takeNativeNavigationRepair(null),false)
+ state.resumeClarificationSent=false
+ assert.equal(takeNativeNavigationRepair(state),true)
+})
+test('token negotiation locks identical tool declaration on token and socket; default remains tool-free',async()=>{
+ const project={model:'gemini-3.1-flash-live-preview',apiKey:'AIza'+'f'.repeat(35)}
+ for(const locale of ['ru','en'])for(const navigationMode of [null,NATIVE_SEMANTIC_NAVIGATION]){
+  const selection={personaId:'merlin',locale,courseSessionId:'clarity_day_1'},now=Date.now()
+  let body
+  const token=await issueOwnerNativeDirectToken(project,selection,'clarity',now+170000,{now,navigationMode,fetcher:async(_url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:'auth_tokens/semantic-fixture-123456789'})}}})
+  const setup=geminiOwnerPracticeSetup(token.model,token.voiceName,locale,'clarity',selection.courseSessionId,null,null,selection.personaId,token.navigationMode??null).setup
+  assert.deepEqual(body.bidiGenerateContentSetup.tools,setup.tools??[])
+  assert.equal(body.fieldMask.split(',').includes('tools'),true)
+  assert.equal(token.navigationMode,navigationMode??undefined)
+  assert.equal(body.bidiGenerateContentSetup.systemInstruction.parts[0].text.includes('SEMANTIC NAVIGATION V1:'),navigationMode!==null)
+ }
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ assert.match(server,/HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'&&request.headers.get\(NATIVE_NAVIGATION_HEADER\)===NATIVE_SEMANTIC_NAVIGATION/)
 })

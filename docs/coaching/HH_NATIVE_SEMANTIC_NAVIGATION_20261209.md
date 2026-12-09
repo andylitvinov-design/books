@@ -8,3 +8,6 @@ The phase-0 voice loop is an architectural split-brain: Gemini understands natur
 - The earlier Free handshake incident #6273 disabled provider tools. This candidate therefore requires both new client capability header and server HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED=true. No environment change, additional token mint, paid service, provider switch or extra deployment is authorized here. Default stays tool-free, with legacy #6503 fallback. Do not enable until owner Free real-device handshake/tool-response/audio acceptance, including interrupted/rejected captions, cancellation, same-session resume, restart, cross-coach handoff, expired window, absence of repeated prompts and normal subsequent dialogue. Verify all native RU/EN personas; ES/native private relay remains separately scoped. Do not claim full LIVE from a gated code merge.
 
 Reference: https://ai.google.dev/gemini-api/docs/live-api/tools
+
+## Repair 2026-12-09
+Preserve the exact existing token timeout/disabled Director contract, add token/socket declaration parity tests with mock transport, and bound application-generated clarification to one per pending entry, including transport reconnects. This applies even with semantic mode off. A provider-generated free-form response is not claimed to be deterministically bounded. No activation before real Free acceptance.
