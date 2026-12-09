@@ -437,7 +437,13 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  assert.match(approved,/Pro: Dreams Coaching<\/strong><small>6 sessions/)
  assert.match(greeting,/\{!quickLanding&&<><div className=\{styles.tiles\}/)
  assert.doesNotMatch(approved,/expressAnalysisHref|\/coaching\/intake/)
- assert.match(approved,/href=\{coachCourseEntryHref\(lang,'clarity',personaId\)\}/)
+ assert.doesNotMatch(approved,/href=\{coachCourseEntryHref\(lang,'clarity',personaId\)\}/)
+ assert.match(approved,/<button type="button"[^>]*data-coach-quick-goal[^>]*onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/)
+ assert.match(greeting,/restoredTopic:quickLanding\?null:restoredTopic/)
+ assert.match(greeting,/router.push\(quickLanding\?href\+'&entry=express-coaching':href\)/)
+ assert.match(greeting,/\{directCoaching\?<section data-coach-direct-coaching>/)
+ assert.match(greeting,/\(!greetingStarted&&!directCoaching\)/)
+ assert.match(approved,/id="hh-quick-course-voice">\{liveNotice\}/)
  assert.match(approved,/aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
  assert.match(greeting,/const catalogIntroEntry=query\?\.get\('greetingProgram'\)==='clarity'&&query\?\.get\('greetingTopic'\)===INTRODUCTORY_COACH_SESSION_ID/)
  assert.match(greeting,/const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&\(!query\?\.has\('greetingProgram'\)\|\|catalogIntroEntry\)/)
@@ -656,4 +662,20 @@ test('greeting browser draft reads follow only the current and explicit adjacent
  assert.ok(browser.includes("pendingDraftCoach=destination"))
  assert.ok(browser.includes("activeDraftCoach=destination"))
  assert.ok(browser.includes("url.pathname==='/'+routeLocale+'/coaching/sessions'&&url.searchParams.get('coach')===destination"))
+})
+
+
+test('Express action selects the current authorized Clarity scenario without a greeting-route bounce',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const source=greeting.slice(greeting.indexOf(' function choosePrimarySession('),greeting.indexOf('  function showTopics('))
+ assert.ok(source.startsWith(' function choosePrimarySession('))
+ const run=Function('scope','trusted','with(scope){'+source+';choosePrimarySession(trusted)}')
+ for(const lang of ['ru','en','es'])for(const quickLanding of [true,false])for(const nativeClarityEntry of [true,false]){
+  const calls=[]
+  const scope={greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
+  run(scope,true)
+  assert.deepEqual(calls,nativeClarityEntry?[['native','clarity','clarity_day_1',true]]:[['session','clarity_day_1',{startVoice:true},scope.mainEntry]])
+  calls.length=0;run({...scope,primaryDisabled:true},true);assert.deepEqual(calls,[])
+  run({...scope,greetingStarted:false,directCoaching:false},true);assert.deepEqual(calls,[])
+ }
 })

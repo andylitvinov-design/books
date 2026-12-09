@@ -190,11 +190,12 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const quick=page.locator('[data-my-coach-greeting-gate="'+personaId+'"] [data-coach-approved-quick-actions]')
       await quick.waitFor({state:'attached'})
       assert.equal(await quick.locator('[data-coach-greeting-relax]').count(),1)
-      assert.equal(await quick.locator('button[data-coach-greeting-relax], a').count(),4)
+      assert.equal(await quick.locator('button[data-coach-greeting-relax], button[data-coach-quick-goal], a').count(),4)
       assert.equal(await quick.locator('[data-coach-quick-pro-relax]').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/advanced-anti-stress?coach='+personaId)
       assert.equal(await quick.locator('[data-coach-quick-pro-dreams]').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/dreams-coaching?coach='+personaId)
       assert.equal(await page.locator('[data-coach-greeting-player], [data-coach-greeting-tiles]').count(),0)
-      assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&clarityDay=1')
+      assert.equal(await quick.locator('button[data-coach-quick-goal]').count(),1)
+      assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),null)
       assert.equal(await quick.getAttribute('aria-hidden'),'true')
       assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')
       // Check the actual portrait arrows, not only the direct entry URLs.
@@ -214,11 +215,12 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         const nextQuick=nextPortrait.locator('[data-coach-approved-quick-actions]')
         await nextQuick.waitFor({state:'attached'})
         await nextPortrait.locator('[data-coach-greeting-play]:enabled').waitFor()
-        assert.equal(await nextQuick.locator('button[data-coach-greeting-relax], a').count(),4)
+        assert.equal(await nextQuick.locator('button[data-coach-greeting-relax], button[data-coach-quick-goal], a').count(),4)
         assert.equal(await nextQuick.locator('[data-coach-quick-pro-relax]').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/advanced-anti-stress?coach='+destination)
         assert.equal(await nextQuick.locator('[data-coach-quick-pro-dreams]').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/dreams-coaching?coach='+destination)
         assert.equal(await nextPortrait.locator('[data-coach-greeting-main-actions], [data-coach-greeting-course], [data-coach-greeting-tiles], [data-coach-greeting-player]').count(),0)
-        assert.equal(await nextQuick.locator('[data-coach-quick-goal]').getAttribute('href'),'/'+routeLocale+'/coaching/sessions?coach='+activeCoach+'&clarityDay=1')
+        assert.equal(await nextQuick.locator('button[data-coach-quick-goal]').count(),1)
+        assert.equal(await nextQuick.locator('[data-coach-quick-goal]').getAttribute('href'),null)
         activeDraftCoach=destination
         pendingDraftCoach=null
       }
@@ -477,6 +479,21 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.equal(await document.locator('[data-clarity-protocol-status="not_explored"]').count(),checkpoints.length)
     if (routeLocale===locale && !explicit) {
       savedView=null
+      // Exercise the new presentation itself, not only its attributes.
+      await page.goto(origin+'/'+locale+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity&greetingTopic=introductory',{waitUntil:'domcontentloaded',timeout:90000})
+      await gate.locator('[data-coach-greeting-play]').click()
+      const direct=gate.locator('button[data-coach-quick-goal]')
+      await direct.waitFor({timeout:20000})
+      const directDocument=await page.evaluate(()=>performance.timeOrigin)
+      const directUrl=page.url()
+      await direct.click()
+      await rail.waitFor({timeout:15000})
+      assert.equal(await rail.getAttribute('data-coach-course-session-id'),'clarity_day_1')
+      assert.equal(page.url(),directUrl,'Express Coaching must enter the scenario without a second portrait')
+      assert.equal(await page.evaluate(()=>performance.timeOrigin),directDocument)
+      assert.equal(await page.locator('[data-coach-greeting-main-actions], [data-coach-greeting-player], [data-coach-greeting-tiles]').count(),0)
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.deepEqual(starts,[])
       // An unavailable private voice offer keeps the same coach and exposes
       // the explicit working text path; it cannot silently change providers.
       await page.goto(origin+'/'+locale+'/coaching/sessions?coach='+personaId+'&clarityDay=1',{waitUntil:'domcontentloaded',timeout:90000})
