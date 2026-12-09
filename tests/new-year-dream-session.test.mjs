@@ -76,3 +76,41 @@ test('music is scoped to authored stages for every locale',()=>{
  }
  assert.equal(createNewYearDreamMusic({context:fakeContext().context,sessionId:'other',release:'old'}),null)
 })
+
+import {createDreamGuidanceAudio} from '../lib/coaching/new-year-dream-guidance-audio.mjs'
+async function checkGuidanceAudio(){
+ const events=[],contexts=[];
+ let available=true,shown=true,blocked=0,interrupted=0;
+ const createContext=()=>{const c={state:"suspended",resume(){events.push("resume");this.state="running";return Promise.resolve()},close(){events.push("close");this.state="closed";return Promise.resolve()}};contexts.push(c);return c};
+ const createMusic=options=>{events.push("create:"+options.runtime);return {updateStage(s){check(s.localGuided&&s.practiceConsent&&s.safe&&s.sessionId==="attempt","unverified scope");events.push("stage:"+s.stageId)},setActivity(a){events.push("activity:"+a)},prepare:async()=>available,setEnabled:v=>events.push("enabled:"+v),dispose:()=>events.push("dispose")}};
+ const build=(enabled=true)=>createDreamGuidanceAudio({sessionId:"attempt",release:"v2",createContext,createMusic,visible:()=>shown,onUnavailable:()=>blocked++,onInterrupted:()=>interrupted++,enabled});
+ const guide=stage=>({kind:"guide",stage});
+ let a=build();
+ check(!await a.enter({kind:"field",stage:"clarify"},true)&&contexts.length===0,"non-guidance created audio");
+ check(!await a.enter(guide("ground"),false)&&contexts.length===0,"denied consent created audio");
+ const start=a.enter(guide("ground"),true);
+ check(events.includes("resume"),"resume not initiated inside gesture");
+ check(await start,"automatic entry failed");
+ check(events.includes("stage:ground")&&events.includes("activity:quiet"),"music did not start at first guidance");
+ await a.enter(guide("resource"),true);check(contexts.length===1,"duplicated context");
+ a.leave({kind:"field"},true);check(events.at(-1)==="activity:waiting","question not silent");
+ await a.enter(guide("future"),true);
+ a.leave({kind:"return"},true);check(events.at(-1)==="stage:close","normal return not faded");
+ a.dispose();check(events.at(-1)==="close","context leaked");
+ a=build(false);
+ check(!await a.enter(guide("ground"),true)&&contexts.length===1,"opt-out created context");
+ check(await a.setEnabled(true)&&contexts.length===2,"enable did not start active guidance");
+ await a.setEnabled(false);check(events.at(-1)==="enabled:false","disable not immediate");
+ a.silence();check(!await a.setEnabled(true),"music restarted during question");
+ await a.enter(guide("ground"),true);contexts.at(-1).state="interrupted";contexts.at(-1).onstatechange();
+ check(interrupted===1&&contexts.at(-1).state==="closed","audio interruption did not park");
+ check(!await a.setEnabled(true),"auto-resumed after interruption");
+ a.dispose();
+ // Resolve an old resume after an explicit stop; it must not start audio.
+ let resolveResume;const staleEvents=[];
+ const b=createDreamGuidanceAudio({sessionId:"attempt",release:"v2",createContext:()=>({state:"suspended",resume:()=>new Promise(r=>{resolveResume=r}),close:()=>Promise.resolve()}),createMusic:()=>({updateStage:()=>staleEvents.push("played"),setActivity:()=>{},prepare:async()=>true,dispose:()=>{}})});
+ const old=b.enter(guide("ground"),true);b.park();resolveResume();check(!await old&&staleEvents.length===0,"late resume revived stopped attempt");b.dispose();
+ available=false;a=build();check(!await a.enter(guide("ground"),true)&&blocked===1&&contexts.at(-1).state==="closed","missing asset broke session");a.dispose();
+ shown=false;a=build();const count=contexts.length;check(!await a.enter(guide("ground"),true)&&contexts.length===count,"hidden page created audio");a.dispose();
+}
+test('automatic local guide entry unlocks music in consent gesture; questions, opt-out, return, interruption and stale resume are fenced',checkGuidanceAudio)

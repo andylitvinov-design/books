@@ -5,7 +5,7 @@ import {getCoachPersona,localCoachText,coachSessionHref} from '@/lib/coaching/pe
 import {NEW_YEAR_DREAM_RELEASE,NEW_YEAR_DREAM_TIME,newYearDreamScenario} from '@/lib/coaching/new-year-dream-session.mjs'
 import {newYearDreamCard} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {newYearDreamBlueprint} from '@/lib/coaching/new-year-dream-protocol.mjs'
-import {createNewYearDreamMusic} from '@/lib/coaching/new-year-dream-music.mjs'
+import {createDreamGuidanceAudio} from '@/lib/coaching/new-year-dream-guidance-audio.mjs'
 import {dreamLocalSteps,dreamLocalNextIndex,dreamLocalAnswerValid,dreamYes,dreamNo,dreamSkip,dreamSkipAck,dreamFinishText,dreamStopText,dreamStatusChoices,dreamReturnText,dreamLocalProtocol,deriveNewYearDreamReview} from '@/lib/coaching/new-year-dream-local.mjs'
 import {checkpointConfirmation} from '@/lib/coaching/coach-course-question-binding.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
@@ -29,7 +29,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  const [consent,setConsent]=useState(false),[stopped,setStopped]=useState(false),[elapsed,setElapsed]=useState(0),[quietUntil,setQuietUntil]=useState(0),[quietRemaining,setQuietRemaining]=useState(0)
  const [musicEnabled,setMusicEnabled]=useState(true),[musicUnavailable,setMusicUnavailable]=useState(false),[notice,setNotice]=useState(''),[finishNo,setFinishNo]=useState(false)
  const [completed,setCompleted]=useState(false),[storageConsent,setStorageConsent]=useState(false),[saving,setSaving]=useState(false),[saved,setSaved]=useState(false),[saveError,setSaveError]=useState(false)
- const state=useRef({id:null,startedAt:null,start:0}),music=useRef(null),audio=useRef(null),snapshot=useRef(null),mounted=useRef(true),busySave=useRef(false),quietGeneration=useRef(0)
+ const state=useRef({id:null,startedAt:null,start:0}),guidanceAudio=useRef(null),musicPreference=useRef(true),snapshot=useRef(null),mounted=useRef(true),busySave=useRef(false)
  const step=steps[index],running=index>=0&&!completed
  const gate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'program',onAuthorized:async action=>{
   if(action.coachId!==coachId||state.current.id)return
@@ -38,16 +38,33 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
   state.current={id:crypto.randomUUID(),startedAt:new Date().toISOString(),start:performance.now()}
   setOwner(profile.account.id);setTurns([a(t.intro)]);setIndex(0)
  }})
- const releaseMusic=()=>{
-  music.current?.dispose();music.current=null
-  if(audio.current){void audio.current.close().catch(()=>{});audio.current=null}
+ const releaseMusic=()=>{guidanceAudio.current?.dispose();guidanceAudio.current=null}
+ function resetQuiet(){setQuietUntil(0);setQuietRemaining(0)}
+ function getGuidanceAudio(){
+  if(!guidanceAudio.current)guidanceAudio.current=createDreamGuidanceAudio({
+   sessionId:state.current.id,release:NEW_YEAR_DREAM_RELEASE,enabled:musicPreference.current,
+   createContext:()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error('NO_AUDIO');return new Audio()},
+   visible:()=>mounted.current&&document.visibilityState==='visible',
+   onUnavailable:()=>{if(mounted.current)setMusicUnavailable(true)},
+   onInterrupted:()=>{if(mounted.current)resetQuiet()}
+  })
+  return guidanceAudio.current
  }
- function resetField(){quietGeneration.current++;setInput('');setCandidate(null);setNotice('');setQuietUntil(0);setQuietRemaining(0);setFinishNo(false)}
+ function beginGuide(next,permission){
+  if(!state.current.id||next?.kind!=='guide'||permission!==true||document.visibilityState!=='visible')return
+  setQuietRemaining(next.seconds);setQuietUntil(performance.now()+next.seconds*1000)
+  if(musicPreference.current)setMusicUnavailable(false)
+  void getGuidanceAudio().enter(next,permission)
+ }
+ function resetField(){setInput('');setCandidate(null);setNotice('');setQuietUntil(0);setQuietRemaining(0);setFinishNo(false)}
  function advance(added=[],permission=consent,stopFlag=stopped){
   setTurns(previous=>[...previous,...added])
-  music.current?.setActivity('waiting')
-  resetField()
-  setIndex(dreamLocalNextIndex(steps,index,permission,stopFlag))
+  const nextIndex=dreamLocalNextIndex(steps,index,permission,stopFlag),next=steps[nextIndex]
+  guidanceAudio.current?.leave(next,permission&&!stopFlag)
+  resetField();setIndex(nextIndex)
+  // Every confirmed entry into guidance is a real user gesture. Start the
+  // soundtrack and optional quiet interval immediately, not on a second click.
+  if(!stopFlag&&next?.kind==='guide'&&permission===true)beginGuide(next,permission)
  }
  function stopPractice(){
   if(!running)return
@@ -72,39 +89,23 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  },[running,quietUntil])
  useEffect(()=>{
   if(!running)return
-  const park=()=>{if(document.visibilityState==='hidden'){quietGeneration.current++;releaseMusic();setQuietUntil(0);setQuietRemaining(0)}}
-  document.addEventListener('visibilitychange',park);window.addEventListener('pagehide',releaseMusic)
-  return()=>{document.removeEventListener('visibilitychange',park);window.removeEventListener('pagehide',releaseMusic)}
+  const park=()=>{guidanceAudio.current?.park();resetQuiet()}
+  const visibility=()=>{if(document.visibilityState==='hidden')park()}
+  document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',park)
+  return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',park)}
  },[running])
- // A new stage is reached only through an explicit control, never by a timer.
- // Audio is local-only and ends before questions, navigation and closure.
+ // Questions are silent; the timer only ends an interval, never advances the scenario.
  useEffect(()=>{
-  if(!running||step?.kind!=='guide'||!quietUntil||quietRemaining===0)music.current?.setActivity('waiting')
+  if(running&&step?.kind==='guide'&&quietUntil&&quietRemaining===0)guidanceAudio.current?.silence()
  },[running,step?.kind,quietUntil,quietRemaining])
- async function beginQuiet(){
-  if(!running||step?.kind!=='guide'||!consent||stopped||quietUntil)return
-  const generation=++quietGeneration.current
-  setQuietRemaining(step.seconds);setQuietUntil(performance.now()+step.seconds*1000)
-  if(!musicEnabled)return
-  try{
-   if(!audio.current){
-    const Audio=window.AudioContext||window.webkitAudioContext
-    if(!Audio)throw Error('NO_AUDIO')
-    const context=new Audio()
-    audio.current=context
-    music.current=createNewYearDreamMusic({context,sessionId:state.current.id,release:NEW_YEAR_DREAM_RELEASE,runtime:'local-guided'})
-    if(!music.current)throw Error('NO_MUSIC')
-    await context.resume()
-   }
-   if(generation!==quietGeneration.current||!mounted.current||!music.current||document.visibilityState!=='visible')return
-   music.current.updateStage({sessionId:state.current.id,release:NEW_YEAR_DREAM_RELEASE,localGuided:true,active:true,practiceConsent:true,safe:true,stageId:step.stage})
-   music.current.setActivity('quiet')
-   if(!await music.current.prepare()&&mounted.current&&generation===quietGeneration.current)setMusicUnavailable(true)
-  }catch{if(generation===quietGeneration.current){releaseMusic();if(mounted.current)setMusicUnavailable(true)}}
+ function beginQuiet(){
+  if(running&&step?.kind==='guide'&&consent&&!stopped&&!quietUntil)beginGuide(step,consent)
  }
  function toggleMusic(value){
-  setMusicEnabled(value)
-  music.current?.setEnabled(value)
+  musicPreference.current=value;setMusicEnabled(value)
+  if(value)setMusicUnavailable(false)
+  if(guidanceAudio.current)void guidanceAudio.current.setEnabled(value)
+  else if(value&&running&&step?.kind==='guide'&&consent&&!stopped&&quietUntil&&quietRemaining>0)void getGuidanceAudio().enter(step,consent)
  }
  function chooseConsent(value){
   if(step?.field?.kind!=='consent')return
@@ -169,7 +170,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
     {step.stage==='archetype'&&<p className={styles.examples}>{scenario.archetypes.map(x=>x.label+' — '+x.quality).join(' · ')}</p>}
     <label className={styles.check}><input type="checkbox" checked={musicEnabled} onChange={e=>toggleMusic(e.target.checked)}/>{t.music}</label>
     {musicUnavailable&&<p role="status">{t.musicUnavailable}</p>}
-    {!quietUntil?<button type="button" className={styles.primary} onClick={()=>void beginQuiet()}>{t.quiet}</button>:<><p role="timer" className={styles.timer}>{clock(quietRemaining)}</p><button type="button" className={styles.primary} disabled={quietRemaining>0} onClick={()=>advance([a(step.text)])}>{t.next}</button></>}
+    {!quietUntil?<button type="button" className={styles.primary} onClick={beginQuiet}>{t.quiet}</button>:<><p role="timer" className={styles.timer}>{clock(quietRemaining)}</p><button type="button" className={styles.primary} disabled={quietRemaining>0} onClick={()=>advance([a(step.text)])}>{t.next}</button></>}
     <button type="button" className={styles.secondary} onClick={()=>advance([])}>{t.skipGuide}</button>
    </>:step?.kind==='return'?<>
     <h2>{stage?.title}</h2><p>{dreamReturnText(lang)}</p><button type="button" className={styles.primary} onClick={()=>{releaseMusic();advance([a(step.text)])}}>{t.next}</button>
@@ -177,7 +178,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
     <h2>{step.text}</h2><button type="button" className={styles.primary} onClick={finish}>{dreamYes(lang)} · {t.finish}</button><button type="button" className={styles.secondary} onClick={()=>{if(!finishNo){setTurns(previous=>[...previous,a(step.text),u(dreamNo(lang)),a(t.waiting)]);setFinishNo(true)}}}>{dreamNo(lang)} · {t.stay}</button>{finishNo&&<p role="status">{t.waiting}</p>}
    </>:step?.field?<>
     <h2>{step.field.question}</h2>
-    {step.field.kind==='consent'?<><p>{t.ground}</p><button type="button" className={styles.primary} onClick={()=>chooseConsent(dreamYes(lang))}>{dreamYes(lang)}</button><button type="button" className={styles.secondary} onClick={()=>chooseConsent(dreamNo(lang))}>{dreamNo(lang)}</button></>:candidate!==null?<>
+    {step.field.kind==='consent'?<><p>{t.ground}</p><label className={styles.check}><input type="checkbox" checked={musicEnabled} onChange={e=>toggleMusic(e.target.checked)}/>{t.music}</label><p>{lang==='ru'?'Музыка начнётся автоматически с медитацией.':lang==='es'?'La música comenzará automáticamente con la meditación.':'Music starts automatically with the meditation.'}</p><button type="button" className={styles.primary} onClick={()=>chooseConsent(dreamYes(lang))}>{dreamYes(lang)}</button><button type="button" className={styles.secondary} onClick={()=>chooseConsent(dreamNo(lang))}>{dreamNo(lang)}</button></>:candidate!==null?<>
      <p>{checkpointConfirmation(step.field.question,candidate,lang)}</p><button type="button" className={styles.primary} onClick={confirmAnswer}>{dreamYes(lang)}</button><button type="button" className={styles.secondary} onClick={()=>{setInput(candidate);setCandidate(null)}}>{t.edit}</button>
     </>:<>
      {step.field.kind==='rating'?<div className={styles.ratings}>{Array.from({length:11},(_,i)=><button key={i} type="button" className={styles.secondary} onClick={()=>chooseAnswer(String(i))}>{i}</button>)}</div>:step.field.id==='practice_status'?<div className={styles.choices}>{(stopped?dreamStatusChoices(lang).slice(3):!consent?dreamStatusChoices(lang).slice(2,3):dreamStatusChoices(lang)).map(value=><button key={value} type="button" className={styles.secondary} onClick={()=>chooseAnswer(value)}>{value}</button>)}</div>:<form onSubmit={e=>{e.preventDefault();chooseAnswer(input)}}><textarea aria-label={step.field.label} maxLength={1200} rows={4} value={input} onChange={e=>setInput(e.target.value)}/><button className={styles.primary} type="submit" disabled={!input.trim()}>{t.answer}</button></form>}
