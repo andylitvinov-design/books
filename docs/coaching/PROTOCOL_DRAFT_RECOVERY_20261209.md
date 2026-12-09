@@ -69,6 +69,7 @@ Existing RU/EN native voice admission and ES availability remain unchanged.
 | Private Profile V3 action commits but acknowledgment is lost | Replay an encrypted exact request ID receipt; never execute the structured transition twice. |
 | Profile action never committed | Keep the exact submitted answer locally; only an explicit Continue with matching source/question may rebind its revision. |
 | Preparing or retrying a start/continue choice encounters legacy or pending review metadata | Derive the preview without any persistent change. Reprocess once within the explicit decision CAS, bind it to the new revision, and keep exact decision replay byte-for-byte read-only. |
+| A newly admitted coach module uses its own opening questions | Include its admitted question bank alongside historical questions, preserving early name evidence and preventing a short answer to another gate from granting permission. Held modules remain unavailable. |
 
 ## Recheck and confirmed answers
 
@@ -159,8 +160,11 @@ retention survives an early return while automatic final saving remains tied to
 the complete, acknowledged and currently validated source.
 ## Risk-based production synchronization
 
-Reconciled the exact production base 26d5b7350774b0fe8801ec6eca7e775e20269ab0,
-including Deep Rest and the newer voice/navigation changes. Closed-attempt
+Reconciled the exact production base 14e240ccfe67b2984118cc9436088bcf455ab32f,
+including Deep Rest, the newer voice/navigation changes and Coach Module V1.
+The latter overlapped the shared opening code and required an actual base
+integration. Module admission and activation holds remain intact; uncertain
+recognition still cannot satisfy opening permission. Closed-attempt
 review selects the exact prior or older scenario release; the separate Deep
 Rest finish field is excluded from automatic informational promotion. The
 existing completion and provider admission gates remain in force.
