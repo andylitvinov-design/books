@@ -302,7 +302,7 @@ function GoalFormatCards({locale,format,onChange,formats=GOAL_FORMATS}) {
   </section>
 }
 
-export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, personalGoalStandalone = false, goalTradition = 'about', businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null }) {
+export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, personalGoalStandalone = false, goalTradition = 'about', businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null, businessView = null }) {
   const selected = Object.hasOwn(TEXT, locale) ? locale : 'en'
   const t = TEXT[selected]
   const videoHint = {en:'Create videos for yourself, loved ones and work.',ru:'Создавайте видео для себя, близких и работы.',es:'Crea vídeos para ti, tus seres queridos y el trabajo.'}[selected]
@@ -332,6 +332,8 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   const b = BUSINESS[selected]
   const [businessStage, setBusinessStage] = useState(null)
   const [businessContactOpen, setBusinessContactOpen] = useState(false)
+  const businessSummary = businessStandalone && businessView === 'summary'
+  const businessBookingHref = '/'+selected+'/business?view=book'
   const bp = BUSINESS_PROGRAM_COPY[selected]
   const consultingSessions = BUSINESS_CONSULTING_SESSIONS[selected]
   const consultingLabels = BUSINESS_CONSULTING_LABELS[selected]
@@ -431,15 +433,16 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         <h1>{formatTitle || (businessStandalone ? {en:'Business Consulting',ru:'Бизнес-консалтинг',es:'Consultoría empresarial'}[selected] : b.title)}</h1>
         <p className={styles.businessIntro}>{formatIntro || b.intro}</p>
         <div className={styles.businessActions} data-business-hero-actions>
-          {businessStandalone && businessFormat==='basic' && <button type="button" onClick={requestBusinessSession} aria-expanded={businessContactOpen} aria-controls={businessContactOpen?'business-contact-options':undefined} data-business-book-consultation>{formatRequest}<ArrowRight size={18} aria-hidden="true"/></button>}
+          {businessStandalone && businessFormat==='basic' && businessView && <Link href={businessBookingHref} prefetch={false} data-business-book-consultation>{formatRequest}<ArrowRight size={18} aria-hidden="true"/></Link>}
+          {businessStandalone && businessFormat==='basic' && !businessView && <button type="button" onClick={requestBusinessSession} aria-expanded={businessContactOpen} aria-controls={businessContactOpen?'business-contact-options':undefined} data-business-book-consultation>{formatRequest}<ArrowRight size={18} aria-hidden="true"/></button>}
           {businessStandalone && businessFormat!=='basic' && <Link href={'/'+selected+'/services/business-consulting#business-offers'} prefetch={false} data-business-book-consultation aria-label={formatRequest || {en:'Book a Consultation',ru:'Записаться на консультацию',es:'Reservar una consulta'}[selected]}>{formatRequest || {en:'Book a Consultation',ru:'Записаться',es:'Reservar consulta'}[selected]}<ArrowRight size={18} aria-hidden="true"/></Link>}
-          {businessStandalone && businessFormat==='basic' && <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} download data-business-details data-business-report-pdf>{{en:'Download PDF',ru:'Скачать PDF',es:'Descargar PDF (EN)'}[selected]}</a>}
+          {businessStandalone && businessFormat==='basic' && !businessSummary && <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} download data-business-details data-business-report-pdf>{{en:'Download PDF',ru:'Скачать PDF',es:'Descargar PDF (EN)'}[selected]}</a>}
           {!businessFormat && <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" data-business-details data-business-report-pdf aria-label={b.details}>{businessStandalone && selected==='es'?'PDF (EN)':b.details}</a>}
         </div>
       </header>
       {businessOverview}
       {businessSupplement}
-      {(!businessFormat || businessFormat==='basic') && <>
+      {!businessSummary && (!businessFormat || businessFormat==='basic') && <>
       {!businessFormat && <><h2 className={styles.businessHeading}>{b.question}</h2>
       <div className={styles.businessTopics}>{b.topics.map(([title,detail],index)=>
         <button key={index} type="button" className={styles.businessTopic} data-business-topic={index} aria-pressed={businessStage===businessTopicSessions[index]} onClick={()=>openBusinessStage(businessTopicSessions[index])}>
@@ -515,7 +518,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
             <nav className={styles.businessDetailNav} data-business-detail-nav aria-label={consultingLabels.session+' '+number+' / 8'}>
               <a href={index>0?'#business-day-detail-'+index:'#business-session-list'} data-business-session-prev><ArrowLeft size={16} aria-hidden="true"/>{index>0?slideLabels.previous:slideLabels.all}</a>
               <div className={styles.businessDetailProgress} aria-label={number+' / 8'}><strong>{number} / 8</strong><div aria-hidden="true">{consultingSessions.map((_,i)=><span key={i} data-current={i===index}/>)}</div></div>
-              {index<7?<a href={'#business-day-detail-'+(number+1)} data-business-session-next>{slideLabels.next}<ArrowRight size={16} aria-hidden="true"/></a>:<button type="button" data-business-session-final onClick={requestBusinessSession}>{slideLabels.request}<ArrowRight size={16} aria-hidden="true"/></button>}
+              {index<7?<a href={'#business-day-detail-'+(number+1)} data-business-session-next>{slideLabels.next}<ArrowRight size={16} aria-hidden="true"/></a>:businessView?<Link href={businessBookingHref} prefetch={false} data-business-session-final>{slideLabels.request}<ArrowRight size={16} aria-hidden="true"/></Link>:<button type="button" data-business-session-final onClick={requestBusinessSession}>{slideLabels.request}<ArrowRight size={16} aria-hidden="true"/></button>}
             </nav>
           </article>
         })}
@@ -523,7 +526,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       </section>}
       <ProfileProgramRequest locale={selected} program="business" open={businessContactOpen} onOpenChange={setBusinessContactOpen} request={businessFormat==='basic'?{en:'I would like more details about the 8-session business program.',ru:'Хочу узнать подробности о бизнес-программе из 8 сессий.',es:'Quiero conocer los detalles del programa empresarial de 8 sesiones.'}[selected]:bp.request} option={businessFormat?b.program+' · '+businessFormat:b.program} showTrigger={false} detailsOnly={businessFormat==='basic'}/>
       </>}
-      {(!businessFormat || businessFormat==='basic') && <Link href={'/' + selected + '/shamanica/business'} className={styles.profileInsight} prefetch={false}>
+      {!businessSummary && (!businessFormat || businessFormat==='basic') && <Link href={'/' + selected + '/shamanica/business'} className={styles.profileInsight} prefetch={false}>
         <Compass size={23} aria-hidden="true"/>{b.tools}<ArrowRight size={19} aria-hidden="true"/>
       </Link>}
     </section>}
@@ -646,9 +649,9 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
 }
 
 // Public standalone Business entry: keep the embedded mode internal to this JS component.
-/** @param {{locale?: string, businessFormat?: 'basic'|'advanced'|'pro'|null, formatTitle?: string|null, formatIntro?: string|null, formatRequest?: string|null, businessOverview?: import('react').ReactNode, businessSupplement?: import('react').ReactNode}} props */
-export function StandaloneBusinessProgram({locale = "en",businessFormat=null,formatTitle=null,formatIntro=null,formatRequest=null,businessOverview=null,businessSupplement=null}) {
-  return <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} embeddedSection="business" homeDiscovery={true} businessStandalone={true} businessFormat={businessFormat} formatTitle={formatTitle} formatIntro={formatIntro} formatRequest={formatRequest} businessOverview={businessOverview} businessSupplement={businessSupplement} />
+/** @param {{locale?: string, businessFormat?: 'basic'|'advanced'|'pro'|null, formatTitle?: string|null, formatIntro?: string|null, formatRequest?: string|null, businessOverview?: import('react').ReactNode, businessSupplement?: import('react').ReactNode, businessView?: 'summary'|'details'|null}} props */
+export function StandaloneBusinessProgram({locale = "en",businessFormat=null,formatTitle=null,formatIntro=null,formatRequest=null,businessOverview=null,businessSupplement=null,businessView=null}) {
+  return <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} embeddedSection="business" homeDiscovery={true} businessStandalone={true} businessFormat={businessFormat} formatTitle={formatTitle} formatIntro={formatIntro} formatRequest={formatRequest} businessOverview={businessOverview} businessSupplement={businessSupplement} businessView={businessView} />
 }
 
 /** The original My Goal landing, without the unrelated Support tabs. */
