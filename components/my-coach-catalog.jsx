@@ -7,7 +7,7 @@ import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
-import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic } from 'lucide-react'
+import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, Layers, BarChart3, Star } from 'lucide-react'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
@@ -194,7 +194,7 @@ const landingCourseArt = {
   'express-relax':'lotus','basic-coaching':'stones','advanced-anti-stress':'stones',
   'dreams-coaching':'mountain','bright-mind-coaching':'mountain','personality-assessment':'lotus',
 }
-const landingKindIcons={all:BookOpen,relax:Leaf,business:Target,pro:Sparkles}
+const landingKindIcons={all:Layers,relax:Flower2,business:BarChart3,pro:Star}
 const landingTopics={relax:['resilience','relationships','habits'],business:['career','decisions']}
 function coachInDirection(persona,direction){
   const topics=landingTopics[direction]
@@ -469,7 +469,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               const nativeHelp = document.querySelector('[data-hh-ihelp-trigger]')
               if (nativeHelp instanceof HTMLElement) nativeHelp.click()
               else window.location.assign('/' + lang + '/contact')
-            }}><span aria-hidden="true">ⓘ</span> iHelp</button>
+            }}><span aria-hidden="true">?</span><span className={heroStyles.helpText}>iHelp</span></button>
           <HeaderCreditProfile locale={lang} />
         </nav>
       </header>
@@ -477,6 +477,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       <section className={[styles.hero, heroStyles.landing].join(' ')} id="my-coach-top" aria-labelledby="my-coach-heading">
         <div className={[styles.heroCopy, heroStyles.heroHeading].join(' ')}>
           <div className={heroStyles.titleRow}>
+            <Leaf className={heroStyles.titleLeaf} aria-hidden="true"/>
             <h1 id="my-coach-heading">My Coach</h1>
           </div>
           <p className={heroStyles.tagline}>{directoryMode === 'human' ? h.intro : ({en:'Personal AI coaches for your goals',ru:'AI-коучи для ваших целей',es:'Coaches de IA para tus metas'})[lang]}</p>

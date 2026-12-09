@@ -188,7 +188,8 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
       const link = root.locator('[data-my-coach-course-link="'+id+'"]')
       assert.equal(new URL(await link.getAttribute('href'),'https://example.invalid').pathname,'/'+locale+'/my-coach/programs/'+id)
       const box = await link.boundingBox()
-      assert.ok(box && box.height>=44 && box.y>=before.y+before.height-2, 'Compact accessible course link below portrait')
+      const currentHero = await hero.boundingBox()
+      assert.ok(box && currentHero && box.height>=44 && box.y>=currentHero.y+currentHero.height-2, 'Compact accessible course link below portrait')
     }
     if (button === business) await screenshot()
   }
@@ -251,11 +252,11 @@ async function verifyCompactPortrait(page, root, id) {
     const action = hero.querySelector('[data-my-coach-hero-start]')
     const program = node.querySelector('[data-my-coach-program-panel]')
     const dock = document.querySelector('[data-hh-unified-dock]')
-    const ai = dock?.querySelector('[data-unified-dock-item="ai"] svg')
+    const tests = dock?.querySelector('[data-unified-dock-item="tests"] svg')
     const vv = window.visualViewport
     const bottom = Math.min((vv?.offsetTop ?? 0) + (vv?.height ?? innerHeight),
       dock?.getBoundingClientRect().top ?? innerHeight,
-      ai?.getBoundingClientRect().top ?? innerHeight)
+      tests?.getBoundingClientRect().top ?? innerHeight)
     const firstSix = [...rail.querySelectorAll('button')].slice(0, 6)
     const rect = element => {
       const r = element.getBoundingClientRect()

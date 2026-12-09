@@ -957,7 +957,7 @@
   .landing .landingKindButton span {min-height:37px;gap:3px}
   .landing .landingKindButton svg {width:14px;height:14px}
   .landing:has(> .heroStage) {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(min-content,1fr) auto auto auto}
-  .landing .heroStage[data-my-coach-hero] {height:auto;min-height:clamp(225px,calc(100svh - 415px),420px);max-height:none;padding:8px 9px;gap:4px}
+  .landing .heroStage[data-my-coach-hero] {height:auto;min-height:clamp(190px,calc(100dvh - 465px),380px);max-height:none;padding:8px 9px;gap:4px}
   .landing .heroStage[data-my-coach-hero] .stageGreeting {margin:clamp(12px,3svh,25px) 0 0 5px;width:43%;max-width:43%}
   .landing .heroStage[data-my-coach-hero] .stageActions {margin:auto 0 0;min-height:44px}
   .landing .heroStage[data-my-coach-hero] .talkButton,
@@ -976,4 +976,16 @@
 @media(max-width:355px){
   .landing .landingKindButton svg {display:none}
   .landing .compactCourseCard .compactCourseArt {width:28px;height:30px}
+}
+
+/* Repeated owner reference, 09 Dec: align title and preserve real account and iHelp controls. */
+.landing .heroHeading .titleRow{justify-content:flex-start;gap:10px;align-items:center}
+.landing .titleLeaf{flex:none;width:clamp(25px,4vw,40px);height:clamp(25px,4vw,40px);color:#fff5df}
+.catalogRoot .stickyHeader :global([data-hh-credit-profile]){background:#36271a;border-color:#d8bc81;color:#fff4da;box-shadow:none}
+.catalogRoot .stickyHeader :global([data-hh-credit-count]),.catalogRoot .stickyHeader :global([data-hh-credit-profile-link]){color:#fff4da}
+@media(max-width:540px){
+ .catalogRoot .stickyHeader .helpPill{width:44px;min-width:44px;min-height:44px;padding:0;font-size:20px}
+ .catalogRoot .stickyHeader .helpText{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .landing .heroHeading .titleRow{gap:7px}
+ .landing .heroHeading .tagline{padding-left:32px}
 }
