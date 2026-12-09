@@ -1548,3 +1548,6 @@ test('canonical page accepts only the exact reserved verified journal projection
 
 // Verify the immutable source archive and separately pinned compatible runtime.
 import './coach-scenario-source-releases.test.mjs'
+
+// Keep the new local Dreams archive contract inside the existing mandatory specialist suite.
+import './dreams-safe-place.test.mjs'
