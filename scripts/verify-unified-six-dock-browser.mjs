@@ -703,7 +703,12 @@ try{
  await page.waitForURL(/\/ru\/business\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="business"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-business-landing] [data-profile-business]")).toBeVisible({timeout:30000});
+ await expect(page.locator("[data-business-view-tabs] a")).toHaveText(["Кратко","Подробно","Записаться"]);
+ await expect(page.locator("[data-business-report-pdf]")).toHaveCount(0);
+ await page.locator('[data-business-view-tab="details"]').click();
  await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
+ await page.locator('[data-business-view-tab="summary"]').click();
+ await expect(page.locator("[data-business-benefits]")).toBeVisible();
  await expect(page.locator("[data-business-book-consultation]")).toBeVisible();
  await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Бизнес-цель","Личная цель"]);
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
@@ -733,14 +738,16 @@ try{
  await page.locator('[data-goal-format-tab="pro"]').click();
  await expect(page.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
  await expect(page.locator("[data-potential-program]")).toHaveCount(0);
- const personalExtra=page.locator('[data-extra-help][data-extra-help-variant="personal"]');
- await expect(personalExtra).toBeVisible();
- for(const selector of ["[data-extra-help-card]","[data-extra-help-detail]"]){
-   assert.deepEqual(await personalExtra.locator(selector).evaluateAll((nodes,sel)=>nodes.map(node=>node.getAttribute(sel.slice(1,-1))),selector),["energy","artifacts","constellations"]);
- }
+ const temple=page.locator("[data-temple-mysteries]");
+ await expect(temple).toBeVisible();
+ await expect(temple.locator("[data-temple-benefit]")).toHaveCount(3);
+ await expect(temple.locator("[data-temple-stage]")).toHaveCount(7);
  await expect(page.locator("[data-profile-business]")).toHaveCount(0);
- await personalExtra.locator('[data-extra-help-card="energy"]').click();
- await expect(personalExtra.locator('[data-extra-help-detail="energy"]')).toBeInViewport();
+ const templeRequest=temple.locator("[data-temple-request-link]");
+ await expect(templeRequest).toHaveAttribute("href","#temple-mysteries-request");
+ await templeRequest.click();
+ await expect(page.locator("#temple-mysteries-request h1")).toHaveText("Храмовые мистерии");
+ await expect(page.locator("#temple-mysteries-request")).toBeInViewport();
  await page.goto(origin+"/ru/academy/principles-of-energywork",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator('[data-energywork-screen="intro"]')).toBeVisible({timeout:30000});
  await page.locator('[data-unified-dock-item="profile"]').click();

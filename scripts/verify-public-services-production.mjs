@@ -781,16 +781,20 @@ try {
       await expect(business.locator("[data-profile-space-dashboard]")).toHaveAttribute("data-profile-space-section", "business");
       await expect(business.locator("[data-business-top-tabs] a")).toHaveText({en:["Business Goal","Personal Goal"],ru:["Бизнес-цель","Личная цель"],es:["Meta empresarial","Meta personal"]}[locale]);
       await expect(business).toHaveAttribute("data-business-format","basic");
-      await expect(business.locator("[data-business-format-card]")).toHaveCount(2);
+      await expect(business).toHaveAttribute("data-business-view","summary");
+      await expect(business.locator("[data-business-view-tabs] a")).toHaveText({en:["Overview","Details","Book"],ru:["Кратко","Подробно","Записаться"],es:["Resumen","Detalles","Reservar"]}[locale]);
+      await expect(business.locator('[data-business-view-tab="summary"]')).toHaveAttribute("aria-current","page");
+      await expect(business.locator("[data-business-goal-top-nav]")).toBeVisible();
+      await expect(business.locator("[data-business-program-screen] [data-business-top-tabs]")).toHaveCount(0);
+      await expect(business.locator("[data-business-benefits] article")).toHaveCount(4);
+      await expect(business.locator("[data-business-session],[data-business-day-detail],[data-business-report-pdf]")).toHaveCount(0);
       await expect(business.locator("[data-business-custom-path]")).toHaveCount(0);
       await expect(business.locator("[data-business-topic]")).toHaveCount(0);
       const businessPaper = business.locator("[data-business-program-screen]");
       const businessBrand = business.locator("[data-hh-program-brand]");
       await expect(page.locator("[data-sitewide-personal-review-banner]")).toHaveCount(0);
       await expect(business.locator('[data-business-tab="consulting"]')).toHaveAttribute("aria-current", "page");
-      await expect(business.locator("button[data-business-book-consultation]")).toBeEnabled();
-      await expect(business.locator("[data-business-format-hero] [data-business-report-pdf]")).toHaveAttribute("download", "");
-      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("href", "/reports/business-program/"+(locale==="ru"?"ru":"en")+".pdf");
+      await expect(business.locator("a[data-business-book-consultation]")).toHaveAttribute("href","/"+locale+"/business?view=book");
       if (width <= 430) {
         await expect(businessBrand).toBeVisible();
         await expect(business.locator(".house-header--services")).toBeHidden();
@@ -800,6 +804,32 @@ try {
         await assertDarkScenicCanvas(page, locale + "/business-consulting");
         if (width === 390) await checkInlineHelp(page, "[data-services-ihelp-trigger]", { responsiveLauncher: true });
       }
+      if(width===390)await page.screenshot({path:output+"/business-basic-"+locale+"-390.png",fullPage:false});
+      await business.locator("a[data-business-book-consultation]").click();
+      await expect(business).toHaveAttribute("data-business-view","book");
+      await expect(business.locator('[data-business-view-tab="book"]')).toHaveAttribute("aria-current","page");
+      await expect(business.locator("[data-business-booking-form]")).toBeVisible();
+      await expect(business.locator("[data-business-session],[data-business-day-detail]")).toHaveCount(0);
+      await expect(business.locator("[data-business-booking-preview]")).toHaveCount(0);
+      await business.locator('[data-business-booking-field="name"]').fill("UI Test");
+      await business.locator('[data-business-booking-field="goal"]').fill("Test business goal");
+      await business.locator('[data-business-booking-field="format"]').selectOption("1");
+      await business.locator('[data-business-booking-field="availability"]').fill("Tuesday, Toronto time");
+      await business.locator("[data-business-prepare-request]").click();
+      const prepared=business.locator("[data-business-booking-preview]");
+      await expect(prepared).toBeVisible();
+      await expect(prepared.locator("[data-business-request-text]")).toHaveValue(/Test business goal/);
+      await expect(prepared.locator('[data-messenger-only-channel="whatsapp"]')).toBeVisible();
+      await expect(prepared.locator('[data-messenger-only-channel="telegram"]')).toBeVisible();
+      await business.locator('[data-business-booking-field="goal"]').fill("Updated goal");
+      await expect(prepared).toHaveCount(0);
+      await assertViewport(page,locale+"/business-booking/"+width);
+      await business.locator('[data-business-view-tab="details"]').click();
+      await expect(business).toHaveAttribute("data-business-view","details");
+      await expect(business.locator('[data-business-view-tab="details"]')).toHaveAttribute("aria-current","page");
+      await expect(business.locator("[data-business-benefits],[data-business-booking-form]")).toHaveCount(0);
+      await expect(business.locator("[data-business-format-hero] [data-business-report-pdf]")).toHaveAttribute("download", "");
+      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("href", "/reports/business-program/"+(locale==="ru"?"ru":"en")+".pdf");
       await expect(business.locator("[data-business-report-pdf]")).toBeVisible();
       const businessReviews = business.locator("[data-business-testimonials]");
       await expect(businessReviews.locator("[data-business-testimonial]")).toHaveCount(6);
@@ -812,18 +842,11 @@ try {
       const layout = await business.evaluate(root => {
         const book=root.querySelector("[data-business-book-consultation]");
         const pdf=root.querySelector("[data-business-report-pdf]");
-        const cards=[...root.querySelectorAll("[data-business-format-card]")].map(n=>n.getBoundingClientRect());
         const a=book.getBoundingClientRect(),b=pdf.getBoundingClientRect();
-        return {bookFits:a.right<=innerWidth&&a.height>=44,pdfFits:b.right<=innerWidth&&b.height>=44,cardCount:cards.length,cardsFit:cards.every(c=>c.left>=0&&c.right<=innerWidth+1&&c.height>=44),vertical:cards.every((c,i)=>i===0||c.top>=cards[i-1].bottom),ctaRow:Math.abs(a.top-b.top)<=2&&a.right<=b.left+1&&a.width>b.width};
+        return {bookFits:a.right<=innerWidth&&a.height>=44,pdfFits:b.right<=innerWidth&&b.height>=44,ctaRow:Math.abs(a.top-b.top)<=2&&a.right<=b.left+1&&a.width>b.width};
       });
-      assert.ok(layout.bookFits&&layout.pdfFits&&layout.cardCount===2&&layout.cardsFit&&layout.vertical,"Business hero, PDF and large vertical format cards must fit: "+JSON.stringify(layout));
+      assert.ok(layout.bookFits&&layout.pdfFits,"Business detail hero and PDF must fit: "+JSON.stringify(layout));
       assert.ok(layout.ctaRow,"Basic hero must have a wider request button on the left and PDF on the right");
-      await business.locator("button[data-business-book-consultation]").click();
-      const contact=business.locator("#business-contact-options");
-      await expect(contact.locator('[data-messenger-only-channel="whatsapp"]')).toBeVisible();
-      await expect(contact.locator('[data-messenger-only-channel="telegram"]')).toBeVisible();
-      await expect(business.locator("button[data-business-book-consultation]")).toHaveAttribute("aria-expanded","true");
-      if(width===390)await page.screenshot({path:output+"/business-basic-"+locale+"-390.png",fullPage:false});
       await expect(business.locator('[data-business-session]')).toHaveCount(8);
       const journey = business.locator('[data-business-detail-journey]');
       await expect(journey.locator('[data-business-day-detail]')).toHaveCount(8);
@@ -848,7 +871,7 @@ try {
         await expect(detail.locator('[data-business-session-pdf]')).toHaveAttribute('href',await business.locator('[data-business-report-pdf]').getAttribute('href'));
         await expect(detail.locator('[data-business-session-prev]')).toHaveAttribute('href',n>1?'#business-day-detail-'+(n-1):'#business-session-list');
         if(n<8)await expect(detail.locator('[data-business-session-next]')).toHaveAttribute('href','#business-day-detail-'+(n+1));
-        else await expect(detail.locator('[data-business-session-final]')).toBeEnabled();
+        else await expect(detail.locator('[data-business-session-final]')).toHaveAttribute("href","/"+locale+"/business?view=book");
         const geometry=await detail.evaluate(node=>{
           const hero=node.querySelector('[data-business-detail-hero]');
           const body=node.querySelector('[data-business-day-block="focus"] p');
@@ -872,7 +895,7 @@ try {
       await journey.locator('[data-business-day-detail="2"] [data-business-session-prev]').click();
       await expect(journey.locator('[data-business-day-detail="1"]')).toBeInViewport();
       if(width===390)for(let n=1;n<=8;n++)await journey.locator('[data-business-day-detail="'+n+'"]').screenshot({path:output+'/business-session-'+locale+'-'+n+'-390.png'});
-      await business.locator('[data-business-format-card="advanced"]').click();
+      await business.locator('[data-business-format-tab="advanced"]').click();
       await expect(business).toHaveAttribute("data-business-format","advanced");
       await expect(business.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
       await expect(business.locator("[data-goal-program-landing]")).toBeVisible();

@@ -168,3 +168,22 @@ test('actual normal Hang Up retains final canonical answer and cursor through du
   assert.equal(controller.status().saved.length,1)
  }
 })
+
+
+test('native Mini captures every current executable checkpoint without a synchronous Director',()=>{
+ for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const locale of ['ru','en']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const cap=createNativeRehearsalCapture(id,spec)
+  const fields=spec.fields.filter(f=>personaId==='caesar'||f.id!=='coach_reflection')
+  let at=1
+  const reaction=locale==='ru'?'Рад снова встретиться. ':'Good to meet again. '
+  for(const field of fields){
+   const question=field.id==='start_permission'?(reaction+field.question).replace(/\?$/u,''):field.question
+   cap.observe({outputTranscription:{text:question},turnComplete:true},at++)
+   const answer=field.id==='start_permission'&&locale==='ru'?'Да, я согласен':field.options[0].value
+   const changed=cap.observe({inputTranscription:{text:answer,finished:true},turnComplete:true},at++)
+   assert.equal(changed?.rows.find(row=>row.fieldId===field.id)?.value,field.options[0].value,personaId+' '+locale+' '+field.id)
+  }
+  assert.equal(cap.snapshot().rows.length,fields.length,personaId+' '+locale)
+ }
+})
