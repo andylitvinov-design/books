@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parsePrTrigger, matchesTrigger, trustedConditionalJobs } from '../lib/ci/specialist-aggregate.mjs';
+import { sourceOnlyTests, sourceOnlyDiff, sourceOnlyCheckout } from '../scripts/ci-specialist-source-only.mjs';
 
 const workflow = (name) => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
 
@@ -962,7 +963,7 @@ test('IA cheap preflight checks out only its source contracts, not the full webs
   assert.match(preflight,/sparse-checkout-cone-mode: false/);
   const paths=preflight.split('sparse-checkout: |\n')[1]?.split('\n      - ')[0]
     .trim().split('\n').map(line=>line.trim());
-  const expected=["/scripts/verify-ia-v2.mjs","/scripts/ia-v2-loopback-proxy.mjs","/scripts/ia-public-navigation-diagnostics.mjs","/scripts/ci-pr-readiness.mjs","/tests/ia-v2-loopback-proxy.test.mjs","/tests/ia-public-navigation-diagnostics.test.mjs","/app/holistic-house-home.css"];
+  const expected=["/scripts/verify-ia-v2.mjs","/scripts/ia-v2-loopback-proxy.mjs","/scripts/ia-public-navigation-diagnostics.mjs","/scripts/ci-pr-readiness.mjs","/scripts/ci-specialist-source-only.mjs","/tests/ia-v2-loopback-proxy.test.mjs","/tests/ia-public-navigation-diagnostics.test.mjs","/app/holistic-house-home.css"];
   assert.deepEqual(paths,expected);
   const sourcePath=file=>new URL('../'+file,import.meta.url);
   for(const testPath of ['tests/ia-v2-loopback-proxy.test.mjs','tests/ia-public-navigation-diagnostics.test.mjs']){
@@ -979,4 +980,132 @@ test('IA cheap preflight checks out only its source contracts, not the full webs
   }
   assert.ok(preflight.includes('test "$(git rev-parse HEAD^2)" = "$HH_EVENT_HEAD_SHA"'));
   assert.match(ia,/needs: \[browser_preflight\]/);
+});
+
+
+test('Specialist PR failures stop unrelated browser cases without making skipped coverage a success', () => {
+  const s=workflow('hh-public-services-production.yml');
+  assert.ok(s.includes('wait -n -p finished "$lane_a_pid" "$lane_b_pid"'));
+  assert.ok(s.includes('kill "$lane_a_pid" "$lane_b_pid"'));
+  assert.ok(s.includes('if (( code != 0 )) && [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then exit "$code"; fi'));
+  const lane=s.split('          lane_b() {')[1];
+  assert.ok(lane.indexOf('verify-home-consultation-first-screen.mjs') < lane.indexOf('verify-holistic-support-recommendations-mobile.mjs'));
+  assert.ok(s.includes('Public Services acceptance failed; stopping remaining PR cases'));
+});
+
+test('IA and public performance restore pinned browser caches and repair only after actual launch failure', () => {
+  const ia=workflow('ia-v2.yml'), perf=workflow('hh-public-performance-audit.yml');
+  for (const s of [ia,perf]) {
+    assert.ok(s.includes('hh-public-browser-blobs-${{ runner.os }}-${{ runner.arch }}-pw1.63.0-v1'));
+    assert.ok(s.includes('install --with-deps chromium webkit'));
+    assert.doesNotMatch(s,/continue-on-error:\s*true/);
+  }
+  assert.ok(ia.includes('if ! node scripts/ci-playwright-launch-proof.cjs chromium webkit; then'));
+  assert.ok(ia.includes('if ! command -v redis-cli >/dev/null; then'));
+  assert.ok(perf.includes('if ! proof; then'));
+  assert.ok(perf.includes('await engine.launch({headless: true, timeout: 15000})'));
+  assert.ok(perf.includes('Restore protected production Next compiler cache for build-required audits'));
+  assert.ok(perf.includes('Actual Next production build and public document generation'));
+});
+
+
+test('specialist test-only fast paths retain exact SHA and fail closed on runtime changes',()=>{
+  const z=String.fromCharCode(0);
+  for(const [kind,paths] of Object.entries(sourceOnlyTests)){
+    for(const path of paths){
+      const good=['M',path,''].join(z);
+      assert.equal(sourceOnlyDiff(kind,good),true,path);
+      for(const status of ['A','D','T','R100','C100']) assert.equal(sourceOnlyDiff(kind,[status,path,''].join(z)),false);
+      assert.equal(sourceOnlyDiff(kind,good+'M'+z+'app/api/auth/route.js'+z),false);
+      assert.equal(sourceOnlyDiff(kind,good+good),false);
+      assert.equal(sourceOnlyDiff(kind,good.slice(0,-1)),false);
+      assert.equal(sourceOnlyDiff(kind,''),false);
+      const merge='a'.repeat(40),base='b'.repeat(40),head='c'.repeat(40);
+      const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:'codex/public-book-library',GITHUB_SHA:merge,HH_SOURCE_BASE:base,HH_SOURCE_HEAD:head};
+      const fakeGit=(_cmd,args)=>args[0]==='diff'?good:({'HEAD':merge,'HEAD^1':base,'HEAD^2':head})[args[1]];
+      assert.equal(sourceOnlyCheckout(kind,env,fakeGit),true);
+      for(const change of [{GITHUB_EVENT_NAME:'workflow_dispatch'},{HH_SOURCE_HEAD:'d'.repeat(40)},{HH_SOURCE_BASE:'e'.repeat(40)},{GITHUB_SHA:'f'.repeat(40)}])
+        assert.equal(sourceOnlyCheckout(kind,{...env,...change},fakeGit),false);
+      assert.equal(sourceOnlyCheckout(kind,env,()=>{throw Error('git unavailable')}),false);
+    }
+  }
+  const ia=workflow('ia-v2.yml'),perf=workflow('hh-public-performance-audit.yml');
+  assert.ok(ia.includes('node scripts/ci-specialist-source-only.mjs ia'));
+  assert.ok(perf.includes('node scripts/ci-specialist-source-only.mjs perf'));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.source_only != 'true' && 'postgres:17-alpine'"));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.source_only != 'true' && 'redis:7-alpine'"));
+  assert.ok(perf.includes("steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'"));
+  for(const file of sourceOnlyTests.ia) assert.ok(ia.split('\n  verify:')[0].includes(file));
+  for(const file of sourceOnlyTests.perf) assert.ok(perf.includes(file),file);
+});
+
+
+test('reviewed Core versions deduplicate IA prebuild only on existing private App UI',()=>{
+  const ia=workflow('ia-v2.yml');
+  const build=ia.split('- name: Real IA browser build with verified Core prebuild reuse')[1].split('- name: Full TypeScript outside production PR')[0];
+  assert.ok(build.includes('aed6d70922680f3c664aa793d066309a90ce8214'));
+  assert.ok(build.includes('80665a0c3531989d71e93d6e69ef6ef6d53ef900'));
+  assert.ok(build.includes("fields[i]!=='M'"));
+  assert.ok(build.includes('if(!hasUI) process.exit(1)'));
+  assert.ok(build.includes('messages-bottom-navigation'));
+  assert.ok(build.includes('npm run build'));
+  assert.ok(build.includes('./node_modules/.bin/next build --no-lint'));
+  assert.ok(ia.includes('run: npm run verify:ia-v2'));
+});
+test('performance audit resolves Lighthouse once and retains all twelve matched runs',()=>{
+  const perf=workflow('hh-public-performance-audit.yml');
+  assert.equal((perf.match(/npm install --prefix "\$RUNNER_TEMP\/hh-lighthouse-tools"/g)||[]).length,1);
+  assert.ok(perf.includes('lighthouse@13.6.0'));
+  assert.ok(perf.includes('timeout 135s "$lighthouse" "$origin$path"'));
+  assert.ok(perf.includes('for pass in 1 2; do'));
+  assert.ok(perf.includes('for lang in en ru es; do'));
+  assert.ok(perf.includes('for candidate in before after; do'));
+  assert.ok(perf.includes('node scripts/report-home-mobile-compare.mjs artifacts/home-perf'));
+  assert.ok(perf.includes('Restore production-owned scenario audio for build-required audits'));
+});
+
+test('Release re-audit retains browser, generated assets and real compilation when Core owns duplicate prebuild tests',()=>{
+ const y=workflow('release-reaudit.yml');
+ assert.match(y,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
+ assert.match(y,/--prebuild-owner-proof/);
+ for(const name of ['ensure-owner-video-renderer','cache-ancient-coaching-photos','generate-soft-ocean-melody','build-public-card-artwork','build-report-pdf-art','prepare-my-coach-natural-mp4','verify-maya-reader-release','verify-release-reaudit'])
+  assert.ok(y.includes('scripts/'+name+'.mjs'),name);
+ assert.ok(y.includes('./node_modules/.bin/next build --no-lint'));
+ assert.ok(y.includes('npm run build -- --no-lint'));
+ assert.ok(y.includes('playwright install --with-deps chromium webkit'));
+ assert.doesNotMatch(y,/continue-on-error:\s*true/);
+});
+test('IA deduplicates literal same-job test:app contracts only, keeping full fallback and real app run',()=>{
+ const y=workflow('ia-v2.yml');
+ const block=y.split('- name: IA security, ownership and navigation contracts')[1].split('- name: Application, CRM and billing functional contracts')[0];
+ const app=y.split('- name: Application, CRM and billing functional contracts')[1].split('- name:')[0];
+ assert.ok(block.includes("scripts['pretest:app']"));
+ assert.ok(block.includes("scripts['posttest:app']"));
+ assert.ok(block.includes('owned.filter(file=>!covered.has(file))'));
+ assert.ok(block.includes("['--conditions=react-server','--test',...remaining]"));
+ assert.ok(block.includes("result.error||result.status!==0"));
+ assert.ok(app.includes("steps.dock-scope.outputs.dock_only != 'true'"));
+ assert.ok(app.includes('run: npm run test:app'));
+ const body=block.split("<<'HH_IA_TEST_DEDUP'")[1].split('\n          HH_IA_TEST_DEDUP')[0];
+ assert.ok(body.includes("tests/app-auth-pkce.integration.mjs"));
+ assert.ok(body.includes("tests/app-http-security.test.mjs"));
+ assert.ok(body.includes("tests/admin-login-security.test.mjs"));
+});
+
+
+test('IA shallow checkout and specialist static media reuse are pinned and fail closed',()=>{
+  const ia=workflow('ia-v2.yml'), perf=workflow('hh-public-performance-audit.yml'), core=workflow('hh-pr-core-release.yml');
+  assert.ok(ia.includes('exact_base: ${{ steps.readiness.outputs.exact_base }}'));
+  assert.ok(ia.includes('echo \'exact_base=false\' >> "$GITHUB_OUTPUT"'));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.exact_base == 'true') && 2 || 120"));
+  assert.ok(ia.includes('9e0da24ec49147ad819be43ddb475921ba4b2e3c'));
+  assert.ok(ia.includes("git('rev-parse','HEAD:.github/workflows/hh-pr-core-release.yml')!==core"));
+  assert.ok(ia.includes("git('rev-parse','HEAD:scripts/ci-quick-route.mjs')!==router"));
+  const key=core.split('\n').find(line=>line.includes('key: hh-core-static-media-v1-')).trim();
+  for(const s of [ia,perf]){
+    const restore=s.split('      - name: Restore protected public WAV and WebP cache (read-only)')[1].split('\n      - name:')[0];
+    assert.ok(restore.includes('actions/cache/restore@v4'));
+    assert.ok(restore.includes(key));
+    assert.ok(s.includes("HH_CI_STATIC_MEDIA_CACHE: '1'"));
+  }
 });

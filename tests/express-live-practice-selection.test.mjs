@@ -5,12 +5,14 @@ import {relaxChatPreferenceSpec} from '../lib/coaching/relax-chat-preferences.mj
 import {expressPracticeView} from '../lib/app/intelligent-daybook-express.mjs'
 import {resolveExpressLiveSelection,makeExpressLiveCue,createExpressLivePracticeGate,loadExpressLivePracticeMemory} from '../lib/coaching/express-live-practice-selection.mjs'
 import {createFreeTurnDirector,FREE_TURN_DIRECTOR_TOOL} from '../lib/coaching/free-coach-turn-director.mjs'
+import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 const memory={complete:true,discomfortPracticeIds:[]}
 function fixture(coachId,locale,variant,focus){
  const spec=relaxChatPreferenceSpec({program:'anti-stress',courseSessionId:'anti_stress_mini',locale},coachId)
  const rows=['start_permission','support_focus','neutral_anchor','practice_permission'].map(fieldId=>{const f=spec.fields.find(r=>r.id===fieldId);return {fieldId,label:f.label,status:'candidate',value:f.options[fieldId==='neutral_anchor'?variant:fieldId==='support_focus'?focus:0].value}})
  const snapshot={...spec,id:'synthetic-attempt',rows}
- return {spec,snapshot,memory,elapsedSeconds:90,remainingSeconds:90,canPractice:true,resolveResource:registeredPractice,select:choosePractice,practiceView:expressPracticeView}
+ return {spec,snapshot,memory,elapsedSeconds:90,remainingSeconds:210,canPractice:true,resolveResource:registeredPractice,select:choosePractice,practiceView:expressPracticeView}
 }
 test('all 126 coach/voice language/variant/goal cases; no private history in cue',()=>{
  for(const r of PRACTICE_REGISTRY)for(const locale of ['en','ru'])for(let variant=0;variant<3;variant++)for(let focus=0;focus<3;focus++){
@@ -20,7 +22,7 @@ test('all 126 coach/voice language/variant/goal cases; no private history in cue
   const cue=makeExpressLiveCue(selected).realtimeInput.text
   assert.match(cue,/APPLICATION VERIFIED PRACTICE START/);assert.ok(cue.includes(selected.steps[1]))
   for(const secret of ['synthetic-attempt','discomfortPracticeIds','ownerId','support_focus'])assert.ok(!cue.includes(secret))
-  for(const patch of [{memory:null},{memory:{complete:false,discomfortPracticeIds:[]}},{memory:{complete:true,discomfortPracticeIds:[r.practiceId]}},{canPractice:false},{remainingSeconds:54},{elapsedSeconds:126},{snapshot:{...input.snapshot,rows:input.snapshot.rows.filter(x=>x.fieldId!=='practice_permission')}},{snapshot:{...input.snapshot,coachId:'caesar'}}])assert.equal(resolveExpressLiveSelection({...input,...patch}),null)
+  for(const patch of [{memory:null},{memory:{complete:false,discomfortPracticeIds:[]}},{memory:{complete:true,discomfortPracticeIds:[r.practiceId]}},{canPractice:false},{remainingSeconds:54},{elapsedSeconds:206},{snapshot:{...input.snapshot,rows:input.snapshot.rows.filter(x=>x.fieldId!=='practice_permission')}},{snapshot:{...input.snapshot,coachId:'caesar'}}])assert.equal(resolveExpressLiveSelection({...input,...patch}),null)
  }
 })
 test('controlled Director requires exact issued cue and blocks pacing on denied selection',()=>{
@@ -29,10 +31,10 @@ test('controlled Director requires exact issued cue and blocks pacing on denied 
  const capture={snapshot:()=>input.snapshot,canPractice:()=>true,planHumanReply:()=>({instruction:'wait',awaitVerification:'practice_permission',holdAudio:true}),verifiedContinuation:()=>raw}
  const call=id=>({functionCalls:[{id,name:FREE_TURN_DIRECTOR_TOOL}]})
  for(const history of [null,{complete:true,discomfortPracticeIds:['express_relax_mira']},memory]){
-  const director=createFreeTurnDirector({capture,practiceGate:createExpressLivePracticeGate({spec:input.spec,capture,memory:history})})
+  const director=createFreeTurnDirector({capture,coachId:input.spec.coachId,practiceGate:createExpressLivePracticeGate({spec:input.spec,capture,memory:history})})
   assert.throws(()=>director.appTurn(raw),/BOUNDARY/)
   director.humanTurn();director.toolCall(call('once'));director.complete()
-  const cue=director.nextContinuation({elapsedSeconds:90,remainingSeconds:90})
+  const cue=director.nextContinuation({elapsedSeconds:90,remainingSeconds:210})
   assert.equal(director.allowPacing(),false)
   if(history===memory){assert.match(cue.realtimeInput.text,/VERIFIED PRACTICE START/);assert.throws(()=>director.appTurn(raw),/BOUNDARY/)}
   else assert.match(cue.realtimeInput.text,/Close warmly without an exercise/)
@@ -142,9 +144,71 @@ test('assigned history preserves protected voice-history worsening and never rev
  assert.equal(resolveExpressLiveSelection({...fixture('sofia','en',1,1),memory:combined}),null)
 })
 
-test('Express live selection shares late boundary and reserves closing',()=>{
+test('five-minute Express live selection reserves 60 seconds of practice and 35 seconds of closing',()=>{
  const input=fixture('merlin','en',0,1)
- for(const [elapsedSeconds,remainingSeconds,allowed] of [[115,65,true],[125,55,true],[126,54,false],[115,54,false],[120,60,true],[120,49,false]]){
+ // Positive five-minute cases include the exact 205 s / 95 s boundary.
+ // Former three-minute positive fixtures remain explicit negative cases.
+ for(const [elapsedSeconds,remainingSeconds,allowed] of [[90,210,true],[195,105,true],[205,95,true],[206,94,false],[195,94,false],[200,100,true],[90,90,false],[115,65,false],[125,55,false],[120,60,false],[126,54,false],[115,54,false],[120,49,false]]){
   assert.equal(Boolean(resolveExpressLiveSelection({...input,elapsedSeconds,remainingSeconds})),allowed)
+ }
+})
+
+
+test('Harry live current and pinned editions use the reviewed neutral script without relabeling Daybook v1',()=>{
+ for(const locale of ['en','ru'])for(const releaseId of [ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE])for(let variant=0;variant<3;variant++){
+  const input=fixture('harry',locale,variant,1)
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'harry',compactExpress:true,scenarioReleaseId:releaseId})
+  const rows=input.snapshot.rows.filter(row=>spec.fields.some(f=>f.id===row.fieldId)).map(row=>{const field=spec.fields.find(f=>f.id===row.fieldId);return {...row,label:field.label,value:field.options[row.fieldId==='neutral_anchor'?variant:row.fieldId==='support_focus'?1:0].value}})
+  const snapshot={...spec,id:'current-harry',rows}
+  const before=expressPracticeView({coachId:'harry',version:1,variant},locale)
+  const live=resolveExpressLiveSelection({...input,spec,snapshot})
+  assert.ok(live)
+  assert.deepEqual(live.steps,registeredPractice('express_relax_harry').instructions[locale])
+  assert.notEqual(before.variant,spec.fields.find(f=>f.id==='neutral_anchor').options[variant].value)
+  assert.deepEqual(expressPracticeView({coachId:'harry',version:1,variant},locale),before,'historical label/body is untouched')
+  for(const broken of [
+   {snapshot:{...snapshot,releaseId:releaseId===ACTIVE_EXPRESS_SCENARIO_RELEASE?PREVIOUS_EXPRESS_SCENARIO_RELEASE:ACTIVE_EXPRESS_SCENARIO_RELEASE}},
+   {spec:{...spec,releaseId:'unknown-edition'},snapshot:{...snapshot,releaseId:'unknown-edition'}},
+   {spec:{...spec,version:'unknown-version'},snapshot:{...snapshot,version:'unknown-version'}},
+   {spec:{...spec,protocolSessionId:'other-method'}},
+   {snapshot:{...snapshot,protocolSessionId:'other-method'}},
+   {spec:{...spec,compactExpress:false}},
+   {snapshot:{...snapshot,rows:rows.filter(row=>row.fieldId!=='practice_permission')}},
+   {resolveResource:id=>({...registeredPractice(id),instructions:{}})},
+  ])assert.equal(resolveExpressLiveSelection({...input,spec,snapshot,...broken}),null)
+ }
+})
+
+test('historical Harry variant labels cannot be silently converted into current live permission',()=>{
+ for(const locale of ['en','ru']){
+  const input=fixture('harry',locale,0,1)
+  const oldLabels=[0,1,2].map(variant=>expressPracticeView({coachId:'harry',version:1,variant},locale).variant)
+  const fields=input.spec.fields.map(field=>field.id==='neutral_anchor'?{...field,options:field.options.map((option,i)=>({...option,value:oldLabels[i]}))}:field)
+  const spec={...input.spec,fields},snapshot={...input.snapshot,rows:input.snapshot.rows.map(row=>row.fieldId==='neutral_anchor'?{...row,value:oldLabels[0]}:row)}
+  assert.equal(resolveExpressLiveSelection({...input,spec,snapshot}),null,'a legacy choice must not select a different current method by index')
+  assert.deepEqual(oldLabels,locale==='en'?['Holiday','Free day','Friendly company']:['Каникулы','Свободный день','Дружеская компания'])
+ }
+})
+
+
+test('Harry live gate accepts only actual separately completed readiness and practice permission',()=>{
+ for(const locale of ['en','ru'])for(const releaseId of [ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'harry',compactExpress:true,scenarioReleaseId:releaseId})
+  const capture=createNativeRehearsalCapture('actual-harry',spec)
+  const gate=createExpressLivePracticeGate({spec,capture,memory})
+  const timing={elapsedSeconds:90,remainingSeconds:210}
+  let at=0
+  for(let turn=0;turn<10&&!capture.canPractice();turn++){
+   const field=spec.fields.find(f=>f.id===(capture.checkpointCursor()||'start_permission'))
+   assert.ok(field)
+   capture.observe({outputTranscription:{text:field.question},turnComplete:true},++at)
+   assert.equal(gate(timing),null,'a question or an incomplete checkpoint never starts practice')
+   capture.observe({inputTranscription:{text:field.options[0].answers[0]},turnComplete:true},++at)
+  }
+  assert.equal(capture.canPractice(),true)
+  const cue=gate(timing)
+  assert.match(cue.realtimeInput.text,/APPLICATION VERIFIED PRACTICE START/)
+  for(const step of registeredPractice('express_relax_harry').instructions[locale])assert.ok(cue.realtimeInput.text.includes(step))
+  assert.equal(gate({elapsedSeconds:90,remainingSeconds:90}),null,'existing minimum and closing reserve remain protected')
  }
 })

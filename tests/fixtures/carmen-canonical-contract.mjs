@@ -1,3 +1,4 @@
+import {resolveCoachLiveVoice,coachVoiceDeliveryReceipt,coachMeditationVoiceDirection} from '../../lib/coaching/coach-live-voice-profiles.mjs'
 import {CARMEN_OPENING_QUESTIONS} from '../../lib/coaching/carmen-opening-questions.mjs'
 import {COACH_OPENING_QUESTION_BANK,COACH_OPENING_IDS,coachOpeningLiveInstruction} from '../../lib/coaching/coach-opening-protocol.mjs'
 import {COACH_PERSONAL_EXAMPLE_OFFERS} from '../../lib/coaching/coach-personal-example.mjs'
@@ -38,6 +39,13 @@ export function verifyCarmenCanonicalContract(){
  assert.equal(Boolean(getCoachStylePassport('carmen')),CARMEN_ADMITTED)
  assert.equal(Boolean(buildCoachSkillPromptDocument('carmen')),CARMEN_ADMITTED)
  assert.equal(Boolean(approvedGeminiVoice('carmen','ru')),CARMEN_ADMITTED)
+ for(const locale of ['ru','en']){
+  const selected=resolveCoachLiveVoice('carmen',locale,'Despina');assert.equal(Boolean(selected),CARMEN_ADMITTED)
+  assert.equal(resolveCoachLiveVoice('carmen',locale,'Kore'),null)
+  if(selected){assert.equal(coachVoiceDeliveryReceipt('carmen',locale,'Despina','therapy').voiceName,'Despina');assert.match(coachMeditationVoiceDirection(selected,'therapy'),/MEDITATION/)}
+ }
+ assert.equal(resolveCoachLiveVoice('carmen','es','Despina'),null)
+ assert.equal(resolveCoachLiveVoice('cleopatra','ru','Callirrhoe'),null)
  assert.equal(Boolean(getCoachPersonalityCore('carmen')),CARMEN_ADMITTED)
  assert.equal(Boolean(getCoachBiography('carmen')),CARMEN_ADMITTED)
  assert.equal(Boolean(getCoachPersonalityMemory('carmen')),CARMEN_ADMITTED)

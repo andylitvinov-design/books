@@ -39,7 +39,7 @@ test('native questions hide redundant Next, preserve crisis acknowledgement and 
 test('canonical guided Discovery saves answer and next cursor atomically, retains explicit submission, retry and safety',()=>{
  const ui=readFileSync(new URL('../components/app/app-workspace.jsx',import.meta.url),'utf8')
  const runner=ui.slice(ui.indexOf('function Runner({'),ui.indexOf('function profileNumber('))
- assert.ok(runner.includes("discoveryAutoAdvance&&mode==='guided'&&!compactV13&&!hasTraumaAdministration(def)"))
+ assert.ok(runner.includes("discoveryAutoAdvance&&mode==='guided'&&!hasTraumaAdministration(def)"))
  assert.ok(runner.includes('const compactV13=Boolean(discoveryExercise?.lesson&&v13LessonForDefinition(def,discoveryExercise.lesson))'))
  assert.ok(runner.includes('autoAdvance&&questionId===question?.id ? index+1 : index'))
  assert.ok(runner.includes('await save({ [questionId]: value }, progress)'))

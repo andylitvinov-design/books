@@ -17,6 +17,22 @@ function archivedGreetingWav(){
  return body
 }
 
+// Provider denial leaves only the protocol's disabled status indicators.
+async function expectPendingProtocolChecks(rehearsal){
+ const fields=rehearsal.locator('[data-native-rehearsal-protocol] [data-native-protocol-field]')
+ await expect(fields.first()).toBeAttached()
+ await expect(rehearsal.locator('input[type="checkbox"]')).toHaveCount((await fields.count())*2)
+ for(const field of await fields.all()){
+  for(const attribute of ['data-native-capture-check','data-native-review-check']){
+   const indicator=field.locator('input[type="checkbox"]['+attribute+']')
+   await expect(indicator).toHaveCount(1)
+   await expect(indicator).toHaveAttribute(attribute,'false')
+   await expect(indicator).toBeDisabled()
+   await expect(indicator).not.toBeChecked()
+  }
+ }
+}
+
 // This fixture uses the same migrations and owner policy as the deployed route.
 // Keep it local to the browser suite so the DB suite can exercise missing-schema behavior.
 export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
@@ -122,9 +138,9 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await quickRelax.click()
   const quickNative=coachPage.locator('[data-coach-native-entry-panel] [data-coach-native-rehearsal="anti-stress"]')
   await expect(quickNative).toBeVisible({timeout:15000})
-  await expect(quickNative.getByRole('status')).toHaveText('The existing Free Gemini voice configuration is unavailable.')
+  await expect(quickNative.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
   await expect(quickNative.locator('[data-coach-microphone-icon]')).toBeDisabled()
-  await expect(quickNative.locator('input[type="checkbox"]')).toHaveCount(0)
+  await expectPendingProtocolChecks(quickNative)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
   // The legacy contract remains applicable to an explicitly selected course.
@@ -173,9 +189,9 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await button.click()
    const rehearsal=nativePanel.locator('[data-coach-native-rehearsal="'+program+'"]')
    await expect(rehearsal).toBeVisible({timeout:15000})
-   await expect(rehearsal.getByRole('status')).toHaveText('The existing Free Gemini voice configuration is unavailable.')
+   await expect(rehearsal.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
    await expect(rehearsal.locator('a[href*="google-free-proof"]')).toHaveCount(0)
-   await expect(rehearsal.locator('input[type="checkbox"]')).toHaveCount(0)
+   await expectPendingProtocolChecks(rehearsal)
    // Provider denial keeps the restored native call UI idle and provisional.
    // No verified course, automatic text fallback, or example save on denial.
    const progress=rehearsal.locator('[data-native-session-progress]')
@@ -196,17 +212,17 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
    if(program==='anti-stress'){
-    // The current compact Express protocol renders all six authored fields
-    // before the first turn. Admission denial must leave every value empty,
+    // Merlin's current Express protocol omits the legacy reflection question
+    // on a fresh entry. Admission denial must leave every visible value empty,
     // every field pending, and every confirmation/write action unavailable.
     await expect(protocol).toHaveAttribute('data-express-protocol-session','express_relax_merlin')
     await expect(protocol).toHaveAttribute('data-express-protocol-version','hh-express-relax-preferences-v4-merlin')
-    await expect(protocol).toContainText('Captured: 0/6')
+    const expectedFields=['start_permission','opening_preference','neutral_anchor','practice_permission','practice_feedback']
+    await expect(protocol).toContainText('Captured: 0/'+expectedFields.length)
     await expect(protocol).toContainText('Saved: 0')
     const fields=protocol.locator('[data-native-protocol-field]')
-    await expect(fields).toHaveCount(6)
-    assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolField)),
-      ['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback'])
+    await expect(fields).toHaveCount(expectedFields.length)
+    assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolField)),expectedFields)
     assert.deepEqual(await protocol.locator('[data-native-protocol-stage]').evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolStage)),
       ['contact-state','preference','practice','result'])
     await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
