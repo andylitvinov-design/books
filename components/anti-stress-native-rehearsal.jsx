@@ -43,6 +43,7 @@ import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coachin
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftCaptureLimitReached} from '@/lib/coaching/native-draft-journal.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeVerifiedRawReady} from '@/lib/coaching/native-verified-promotion.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeContinueQuestion,resumeChoiceCue,resumeLiveNavigationCue,resumeNavigationReplyCue,resumeAcknowledgementCue,directResumeAcknowledgementMatches,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_HEADER,nativeSemanticNavigationEnabled,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeExplicitNavigationFallback,nativeNavigationResponse,takeNativeNavigationRepair} from '@/lib/coaching/native-semantic-navigation.mjs'
@@ -64,12 +65,54 @@ let nativeWindow=null
 const pendingDraftWriters=new Set()
 function flushPendingDraftWriter(task){
  if(task.flushing)return task.promise
+ if(!pendingDraftWriters.has(task))return Promise.resolve(false)
  task.flushing=true
  task.promise=task.writer.settleLocal().then(async staged=>{
+  if(!pendingDraftWriters.has(task))return false
   const saved=await task.writer.flush()
+  if(!pendingDraftWriters.has(task))return false
   // An expired account session closes its old HTTP writer. Once every
   // operation is durably staged, fresh authenticated recovery owns the retry.
   const recoverable=task.writer.isStopped?.()&&task.writer.canTransfer?.()&&staged.every(result=>result.status==='fulfilled')
+  if(saved&&task.finalization){
+   const {accountId,spec,snapshot,controller,applied}=task.finalization
+   const current=()=>pendingDraftWriters.has(task)&&task.accountId===accountId&&
+    task.writer.matches?.(spec,snapshot.id)===true&&controller.matchesScope?.(spec)===true
+   let retired=false
+   const settleTerminal=async()=>{
+    const status=controller.status()
+    // A tombstone must finish local staging even if its controller also closed.
+    // A replaced/expired controller cannot authorize another automatic write.
+    if(status.deleted===true){
+     if(!await controller.settleDeleted()||!current())return false
+     retired=true;return true
+    }
+    if(status.closed===true){retired=true;return true}
+    return null
+   }
+   const flushReviewed=async()=>{
+    if(!current())return false
+    const before=await settleTerminal()
+    if(!current())return false
+    if(before!==null)return before
+    const acknowledged=await controller.flush()
+    if(!current())return false
+    const after=await settleTerminal()
+    if(!current())return false
+    return after===null?acknowledged:after
+   }
+   if(!current()||!await flushReviewed())return false
+   if(!retired){
+    // The voice window is already closed. Reconcile only this captured attempt,
+    // after its literal draft reached storage, with the ordinary approval gates.
+    const checked=task.writer.recheck(),raw=task.writer.state()
+    if(!current()||!checked||raw.recheck!==checked||raw.eventCount!==checked.events||raw.fullyRetained!==true)return false
+    if(raw.eventCount!==0){
+     if(!nativeVerifiedRawReady(controller.status(),raw)||!nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,true,raw,applied))return false
+     if(!current()||!await flushReviewed())return false
+    }
+   }
+  }
   if(saved||recoverable){task.writer.close();pendingDraftWriters.delete(task)}
   return saved||recoverable
  }).finally(()=>{task.flushing=false})
@@ -78,7 +121,14 @@ function flushPendingDraftWriter(task){
 }
 function finishDraftWriter(r){
  if(!r.draftRecorder||[...pendingDraftWriters].some(task=>task.writer===r.draftRecorder))return
- const writer=r.draftRecorder,task={accountId:r.accountId,writer,promise:null,flushing:false}
+ const writer=r.draftRecorder
+ let finalization=null
+ if(r.autoSaveProtocol===true&&r.entryReady===true&&!r.pendingRecovery&&!r.closed&&r.reviewedSave&&r.protocolCapture&&r.captureSpec){
+  const captured=r.protocolCapture.snapshot()
+  const snapshot=Object.freeze({...captured,rows:Object.freeze(captured.rows.map(row=>Object.freeze({...row})))})
+  finalization=Object.freeze({accountId:r.accountId,spec:Object.freeze({...r.captureSpec}),snapshot,controller:r.reviewedSave,applied:r.autoSaveApplied})
+ }
+ const task={accountId:r.accountId,writer,finalization,promise:null,flushing:false}
  pendingDraftWriters.add(task)
  void flushPendingDraftWriter(task)
 }
@@ -190,9 +240,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function clean(r){
   if(!r)return
+  finishDraftWriter(r)
   r.autoSaveProtocol=false
   r.pendingBackgroundAccent=null
-  finishDraftWriter(r)
   r.view?.stopOwnerSimli?.();r.closed=true;r.ready=false
   try{r.abort.abort()}catch{}
   clearTimeout(r.timer);clearTimeout(r.pauseTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)

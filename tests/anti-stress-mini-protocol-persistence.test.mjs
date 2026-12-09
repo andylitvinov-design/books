@@ -12,6 +12,7 @@ import './native-resume-voice-choice.test.mjs'
 import './native-protocol-client-review.test.mjs'
 import './native-coach-input-gate.test.mjs'
 import './native-draft-journal.test.mjs'
+import './native-informational-dialogue-binding.test.mjs'
 import './native-consent-caption.test.mjs'
 const id='11111111-1111-4111-8111-111111111111',other='33333333-3333-4333-8333-333333333333'
 const owner='deletion-fixture-owner',opts={timezone:'UTC',localDay:'2026-12-08'}
