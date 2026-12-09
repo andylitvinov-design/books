@@ -100,11 +100,11 @@ export async function GET(request){
     if(!match||url.search!==''&&!/^\?v=(?:[2-9]|[1-9][0-9]{1,3})$/.test(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
     const [,locale,personaId]=match
     const version=url.search?'v'+url.search.slice(3):'v2'
-    const module=getCoachModulePackage(personaId)
+    const coachPackage=getCoachModulePackage(personaId)
     const legacy=/^(?:mira|max|sofia|alex|merlin|harry|genie|caesar|lea|noah|iris|ray)$/.test(personaId)
-    if(!legacy&&module?.kind!=='new')throw new AppError('MY_COACH_INTRO_INVALID',400)
+    if(!legacy&&coachPackage?.kind!=='new')throw new AppError('MY_COACH_INTRO_INVALID',400)
     const moduleRecording=coachModuleGreetingIdentity(personaId,locale,version)
-    if((module?.kind==='new'||isModuleGreetingVersion(version))&&!moduleRecording)throw new AppError('MY_COACH_INTRO_INVALID',400)
+    if((coachPackage?.kind==='new'||isModuleGreetingVersion(version))&&!moduleRecording)throw new AppError('MY_COACH_INTRO_INVALID',400)
     const merlinRevision=['v10','v11','v12','v13'].includes(version)
     if(merlinRevision&&(personaId!=='merlin'||locale!=='ru'))throw new AppError('MY_COACH_INTRO_INVALID',400)
     if(version==='v3'&&(personaId!=='genie'||locale==='es'))throw new AppError('MY_COACH_INTRO_INVALID',400)
