@@ -1,0 +1,17 @@
+# My Coach: meditation continuity on iPhone — 2026-12-09
+
+Owner report: Express 5:00, at 1:33 the screen auto-locked during meditation; on return the pause modal appeared and resumed voice sounded quieter.
+
+## Immediate patch
+- Shared visible-call Screen Wake Lock during speaking/listening/thinking. No silent-audio workaround, no background recording, no new API charges. Release on Pause/End/hidden/teardown and stale asynchronous grants. Operating-system refusal is respected.
+- Native resume explicitly restores requested gain=1 while preserving output mute. Existing normalizers/persona voices unchanged.
+- Allow the existing WebKit duplex route recovery on Chrome iOS only when the actual AudioSession API exists; preserve unsupported-platform behavior. Physical output loudness is not measurable from application PCM alone.
+- Exact deployed bd7dea29 source pauses on visibilitychange in both engines; native park resets the practice pacer and keeps its existing 10-minute pause window, bounded by the original provider expiry. Do not claim this is continuous locked-screen playback.
+
+## Next release: dedicated meditation listening mode
+Use the existing Session Director's authored/explicitly consented practice stage, not silence or inferred emotion. Before the meditation cue, set an audio-only listening segment. On supported mobile browsers use an audible, bounded, first-party HTMLMediaElement audio sequence with Media Session metadata and separate speech/music gain, retaining the existing approved voice and music sources. No microphone capture or private TTS submission while hidden. For dynamic narration, prepare only a consented public practice block; no extra paid provider and no personal data in the audio cache. Track the last actually played block/offset, logical attempt ID, remaining time and safe return point in the existing private checkpoint, not a second journal. No inferred consent or completed practice. When foreground returns, restore the exact pending feedback question or unplayed cue; reacquire microphone only with trusted consent/gesture. If the OS suspends background media or provider expires, persist and park; allow continuation of the same logical attempt with existing recovery rules. No automatic token mint.
+Alternative immediately usable design: optional dark, low-luminance foreground view with a visible Stop/return control, backed by Wake Lock rather than pretending to turn hardware off. Implement for all supported RU/EN/ES guided practice paths, including #6479's separately authored narration, only after its own admission gate. Preserve explicit Pause/End and hidden microphone privacy.
+## Acceptance / release hold
+- Physical iPhone Chrome and Safari: auto-lock idle setting, device locked manually during audible cue and quiet interval, 15s/60s/180s, return; verify actual loudspeaker output, muted control, headphones, no duplicate turns, unchanged logical attempt, true pause accounting, no hidden recording.
+- Compare same coach/locale, same device route and volume, fixed authored phrase, before/after, record local measurement only with separate consent. Browser gain=1 does not prove loudspeaker SPL; no blanket gain increase.
+- #6507 overlaps both runtime components, #6479 has a separate meditation player. MERGE FIRST: reconcile with current protected production and those owned changes before Ready; do not trigger a separate preview/deploy or bypass mandatory gates.
