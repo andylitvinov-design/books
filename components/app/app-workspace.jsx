@@ -1731,12 +1731,14 @@ function TestPlanSummary({ locale, planId, results, onBack }) {
 }
 
 
-function RunnerAnswerChoices({ definition, question, selected, onChoose, locale, disabled }) {
+function RunnerAnswerChoices({ definition, question, selected, onChoose, locale, disabled, oneTap = false }) {
   const min = question.min ?? definition.answerScale?.min
   const max = question.max ?? definition.answerScale?.max
-  const anchors = question.responseAnchors || definition.responseAnchors
-  // ONS4 asks eleven choices; a numeric selector prevents mobile overflow.
-  if (question.inputType === 'scale-select') return (
+  const numericOneTap = oneTap && ['scale-select','day-count'].includes(question.inputType)
+  const anchors = numericOneTap && question.inputType === 'day-count' ? null : question.responseAnchors || definition.responseAnchors
+  // Outside the course, retain the existing compact numeric selectors. In a
+  // one-tap lesson use real buttons, including for an unchanged revisited value.
+  if (!numericOneTap && question.inputType === 'scale-select') return (
     <label className="hh-day-count-select">
       <span>{locale === 'ru' ? 'Оценка по шкале (0–10)' : 'Rating on a 0–10 scale'}</span>
       <select aria-label={locale === 'ru' ? 'Оценка от 0 до 10' : 'Rating from 0 to 10'}
@@ -1751,7 +1753,7 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
       </select>
     </label>
   )
-  if (question.inputType === 'day-count') return (
+  if (!numericOneTap && question.inputType === 'day-count') return (
     <label className="hh-day-count-select">
       <span>{locale === 'ru' ? 'Количество дней за последние 30 дней (0–30)' : 'Number of days in the past 30 days (0–30)'}</span>
       <select aria-label={locale === 'ru' ? 'Количество дней' : 'Number of days'}
@@ -1766,7 +1768,8 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
   )
   return (
     <>
-      <div className={anchors ? 'hh-scale hh-scale-words' : 'hh-scale'}>
+      {numericOneTap && <p className="hh-runner-instructions">{(question.inputType === 'day-count' ? {ru:'Количество дней',en:'Number of days',es:'Número de días'} : {ru:'Оценка',en:'Rating',es:'Puntuación'})[locale] || (question.inputType === 'day-count' ? 'Number of days' : 'Rating')} ({min}–{max})</p>}
+      <div className={anchors ? 'hh-scale hh-scale-words' : 'hh-scale'} data-course-numeric-one-tap={numericOneTap ? 'true' : undefined}>
         {Array.from({ length: max - min + 1 }, (_, i) => min + i).map(value => (
           <button key={value} type="button" aria-pressed={selected === value}
             className={asrs6ChoiceClass(definition, question, value)}
@@ -1898,8 +1901,9 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             : (locale === 'ru' ? 'В целом, не только сегодня' : 'In general, not only today')
   const compactV13=Boolean(v16Context)||Boolean(discoveryExercise?.lesson&&v13LessonForDefinition(def,discoveryExercise.lesson))
   const autoAdvance=Boolean(def)&&discoveryAutoAdvance&&mode==='guided'&&!hasTraumaAdministration(def)
-  // A revisited select may retain its current value without firing onChange.
-  const manualGuidedNext=!autoAdvance||Boolean(question&&['scale-select','day-count'].includes(question.inputType)&&Object.prototype.hasOwnProperty.call(run?.answers||{},question.id))
+  // The compact course uses buttons even for numeric ranges; a repeated value
+  // is an intentional answer. Only legacy guided selects need manual Next.
+  const manualGuidedNext=!autoAdvance||Boolean(!compactV13&&question&&['scale-select','day-count'].includes(question.inputType)&&Object.prototype.hasOwnProperty.call(run?.answers||{},question.id))
   async function save(answers = {}, progress = index) {
     if (inflight.current || completion.current) return null
     inflight.current = true
@@ -2201,7 +2205,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           )}
           <RunnerAnswerChoices definition={def} question={question}
             selected={pendingChoice?.questionId===question.id?pendingChoice.value:run.answers[question.id]} onChoose={value => chooseAnswer(value)}
-            locale={locale} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} />
+            oneTap={compactV13&&autoAdvance} locale={locale} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} />
         </fieldset>
       ) : (
         <div className="hh-runner-complete">
