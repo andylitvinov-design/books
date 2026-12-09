@@ -201,3 +201,19 @@ test('Simli mirror accepts a normal burst of 20ms Gemini packets',()=>{
  assert.equal(failures,0);assert.ok(timers.size>32)
  relay.clear();assert.equal(timers.size,0);assert.equal(sent.length,0)
 })
+
+import {ownerCaesarDialogueCsp} from '../lib/coaching/owner-caesar-video-csp.mjs'
+test('native Caesar owner Simli CSP matches the exact deployed scope without opening other documents',()=>{
+ const env={VERCEL_ENV:'production',HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true'}
+ for(const path of ['/en/coaching/sessions','/ru/coaching/sessions','/ru/coaching/sessions/'])assert.equal(ownerCaesarDialogueCsp(path,env),true)
+ for(const path of ['/es/coaching/sessions','/en/my-coach','/ru/app/messages','/en/coaching/sessions/other','/admin/coach-live-avatar','/api/app/my-coach/owner-caesar-video','/ru/app/daybook','/en','/'])assert.equal(ownerCaesarDialogueCsp(path,env),false)
+ for(const key of Object.keys(env))assert.equal(ownerCaesarDialogueCsp('/en/coaching/sessions',{...env,[key]:''}),false,key)
+ assert.equal(ownerCaesarDialogueCsp('/en/coaching/sessions',{...env,VERCEL_ENV:'preview'}),false)
+ assert.equal(ownerCaesarDialogueCsp('/en/coaching/sessions',{...env,HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-non-sensitive-only'}),false)
+ const middleware=read('middleware.ts')
+ assert.match(middleware,/const ownerCaesarDialoguePage = ownerCaesarDialogueCsp\(pathname, process\.env\)/)
+ assert.match(middleware,/const ownerSimliDialogueOrigin = \(ownerSimliDialoguePage\|\|ownerCaesarDialoguePage\|\|ownerLukasVideoCheckPage\) \? ' wss:\/\/api\.simli\.ai https:\/\/api\.simli\.ai wss:\/\/\*\.livekit\.cloud https:\/\/\*\.livekit\.cloud' : ''/)
+ assert.match(middleware,/media-src[^\n]*\|\|ownerCaesarDialoguePage\|\|ownerLukasVideoCheckPage\) \? ' blob:'/)
+ assert.match(middleware,/"connect-src 'self'"[^\n]*\+ ownerSimliDialogueOrigin/)
+ assert.match(middleware,/process\.env\.HH_SIMLI_OWNER_DIALOGUE_PILOT==='owner-non-sensitive-only'/)
+})
