@@ -15,6 +15,7 @@ import {v13Progress,launchV13Measurement} from '@/lib/app/personality-v13-progre
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import {buildExplorerEntries} from '@/lib/assessments/test-explorer'
+import {v14LocalizedEntries} from '@/lib/app/personality-v14-localized-entry.mjs'
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
 import {V14_COURSE_MODULES as modules,V14_COURSE_X,v14ReuseHistory} from '@/lib/app/personality-v14-course.mjs'
 import {v13LibraryHref,v13OwnedHistory,v13RetakeHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
@@ -41,7 +42,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  const [snapshot,setSnapshot]=useState(null),[inlineRun,setInlineRun]=useState(null),[practiceLesson,setPracticeLesson]=useState(null)
  const state=snapshot?.id===initialState.id&&initialState.phase==='ready'?snapshot:initialState
  const t=copy[locale]||copy.en, ready=state.phase==='ready'&&Boolean(state.id)
- const entries=useMemo(()=>ready?{en:buildExplorerEntries({locale:'en',audience:'account'}),ru:buildExplorerEntries({locale:'ru',audience:'account'})}:{},[ready])
+ const entries=useMemo(()=>{if(!ready)return {};const en=buildExplorerEntries({locale:'en',audience:'account'});return {en,ru:v14LocalizedEntries(en,buildExplorerEntries({locale:'ru',audience:'account'}),'ru',state.localizedAssessmentIds),es:v14LocalizedEntries(en,buildExplorerEntries({locale:'es',audience:'account'}),'es',state.localizedAssessmentIds)}},[ready,state.localizedAssessmentIds])
  const x=progressCopy[locale]||progressCopy.en
  const [journal,setJournal]=useState({phase:'loading',entries:[]}),[retry,setRetry]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false)
  const active=useRef(null),pending=useRef(null),inFlight=useRef(false)
@@ -85,7 +86,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
   const [boot,saved]=await Promise.all([appFetch('bootstrap',undefined,'GET',{accountId:owner}),collectJournalExport(appFetch,owner,()=>active.current===token)])
   if(active.current!==token)return
   if(boot.account.id!==owner||boot.account.onboardingState!=='active'||boot.results.some(r=>r?.accountId&&r.accountId!==owner))throw Object.assign(Error('ACCOUNT_CHANGED'),{code:'ACCOUNT_CHANGED'})
-  setSnapshot({...state,results:boot.results,runs:boot.runs})
+  setSnapshot({...state,results:boot.results,runs:boot.runs,localizedAssessmentIds:boot.localizedAssessmentIds||[]})
   setJournal({phase:'ready',accountId:owner,entries:saved.entries})
   setInlineRun(null)
  }
@@ -93,11 +94,12 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
   try{await returnToPractice()}catch(e){if(e?.status===401||e?.status===403||e?.code==='ACCOUNT_CHANGED'){onSessionLost?.();return}throw e}
  }
  async function launch(s,p,lessonFlow=false,audio=false){
-  if(!confirmed||inFlight.current)return
+  const selectedLesson=lessonFlow?v13Lesson(s.lesson):null
+  if(!confirmed||inFlight.current||lessonFlow&&!selectedLesson)return
   const token=active.current;inFlight.current=true;setBusy(true);setError(false)
-  try{const target=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,lessonFlow,audio,inline:lessonFlow,isCurrent:()=>active.current===token});if(active.current===token){if(lessonFlow){setPracticeLesson(activeLesson.number);if(target.completed)await returnToPractice(token);else setInlineRun({...target,owner:state.id,lesson:activeLesson.number,locale:p.locale,audio,lessonProgress:celebrationLessonProgress(activeLesson.lesson.tests,progress,s.slotId)})}else window.location.assign(target)}}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
+  try{const target=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,lessonFlow,audio,inline:lessonFlow,isCurrent:()=>active.current===token});if(active.current===token){if(lessonFlow){setTab('feed');setLessonNumber(selectedLesson.number);setPracticeLesson(selectedLesson.number);if(target.completed)await returnToPractice(token);else setInlineRun({...target,owner:state.id,lesson:selectedLesson.number,locale:p.locale,audio,lessonProgress:celebrationLessonProgress(selectedLesson.lesson.tests,progress,s.slotId)})}else window.location.assign(target)}}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
  }
- const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p);return}}}
+ const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p,true);return}}}
 
  if(ready&&confirmed&&inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number)return <V13InlineRunner key={state.id+':'+inlineRun.runId} id={inlineRun.runId} owner={state.id} definitionId={inlineRun.definitionId} locale={inlineRun.locale} displayLocale={locale} lesson={inlineRun.lesson} audio={inlineRun.audio} completedSlots={completedV13RailSlots(activeLesson.lesson,progress,confirmed,slot=>externalRecorded(journal.entries,slot))} onReturn={closeInline} lessonProgress={inlineRun.lessonProgress}/>
  if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} row={activeLesson} locale={locale} initialPractice={practiceLesson===activeLesson.number||initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} owner={state.id} journalEntries={journal.entries} onWhoSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{setPracticeLesson(null);if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
@@ -181,7 +183,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
           <small className={pathStyles.resultConstruct}>{slot.scales[locale]}</small>
           {latest.map(r=><div className={pathStyles.resultAttempt} key={r.id}><small>{course.some(c=>c.id===r.id)?scoreCopy.course:scoreCopy.history} · {r.instrumentLocale.toUpperCase()} · {new Date(r.measurementAt).toLocaleDateString(locale)}</small>
            {(r.dimensions||[]).filter(d=>Number.isFinite(d.value)&&Number.isFinite(d.min)&&Number.isFinite(d.max)&&d.min<d.max&&d.value>=d.min&&d.value<=d.max).map(d=><div className={pathStyles.resultScale} key={d.key}><div><span>{d.sourceConstruct||d.label||slot.scales[locale]}</span><b>{format(d.value)}</b></div><meter min={d.min} max={d.max} value={d.value} aria-label={d.sourceConstruct||d.key}/><small>{scoreCopy.range} {format(d.min)}–{format(d.max)}</small></div>)}
-           <Link className={pathStyles.resultLink} href={'/'+r.instrumentLocale+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(locale)} prefetch={false}>{scoreCopy.open} <ArrowRight size={15}/></Link>
+           <Link className={pathStyles.resultLink} href={'/'+(r.instrumentLocale==='es'?'en':r.instrumentLocale)+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(locale)} prefetch={false}>{scoreCopy.open} <ArrowRight size={15}/></Link>
           </div>)}
           {external.slice(0,slot.definitionKey==='ecr-rs'?external.length:1).map(r=><div className={pathStyles.resultAttempt} key={r.id}><small>{scoreCopy.external}{r.target?' · '+r.target:''}</small>{(slot.definitionKey==='who-5'?[{key:'who-5',label:{en:'Well-being',ru:'Благополучие',es:'Bienestar'},value:r.score,min:0,max:100}]:displayedExternalValues(r)).map(d=><div className={pathStyles.resultScale} key={d.key}><div><span>{d.label[locale]}</span><b>{format(d.value)}</b></div><meter min={d.min} max={d.max} value={d.value} aria-label={d.label[locale]}/><small>{scoreCopy.range} {format(d.min)}–{format(d.max)}</small></div>)}</div>)}
           {confirmed&&hasExternalForm(slot)&&<details className={pathStyles.resultDisclosure}><summary>{external.length?scoreCopy.externalEdit:scoreCopy.externalForm}<ChevronDown size={15}/></summary><Result slot={slot} locale={locale} owner={state.id} entries={journal.entries} onSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)}/></details>}
