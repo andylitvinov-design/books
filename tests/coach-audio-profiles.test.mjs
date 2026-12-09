@@ -1,3 +1,4 @@
+import './coach-speech-style.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {COACH_PERSONAS} from '../lib/coaching/persona-registry.mjs'

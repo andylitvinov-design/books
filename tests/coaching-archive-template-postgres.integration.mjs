@@ -7,8 +7,9 @@ import { transaction, closeDatabase } from '../lib/app/database.js'
 import { bindCourseProtocolTemplate } from '../lib/app/course-protocol-run-template.js'
 import { seedProtocolTemplates } from '../lib/coaching/protocol-template-seed.mjs'
 import { writeProtocolStudio } from '../lib/app/protocol-template-registry.js'
-import { saveCoachDraft, listCoachDrafts, resumeCoachDraft, readDirectCoachDraftDecision, stepCoachCourseGate, stepCoachDraftClock } from '../lib/app/my-coach-protocol-drafts.js'
-import { saveMyCoachProtocol, listMyCoachProtocols, readMyCoachProtocol, deleteMyCoachProtocol } from '../lib/app/personal-coaching.js'
+import { saveCoachDraft, listCoachDrafts, resumeCoachDraft, discardCoachDraft, readDirectCoachDraftDecision, stepCoachCourseGate, stepCoachDraftClock } from '../lib/app/my-coach-protocol-drafts.js'
+import { saveMyCoachProtocol, listMyCoachProtocols, readMyCoachProtocol, readMyCoachProtocolPage, deleteMyCoachProtocol } from '../lib/app/personal-coaching.js'
+import { openSealed,seal } from '../lib/app/crypto.js'
 import { prepareDirectCoachRecovery, confirmDirectCoachRecovery } from '../lib/coaching/coach-session-recovery.mjs'
 import { coachOpeningProgress, coachOpeningProtocolSnapshot } from '../lib/coaching/coach-opening-protocol.mjs'
 import { coachCourseProtocolRows, coachCourseProtocolSchema } from '../lib/coaching/coach-course-protocol-schema.mjs'
@@ -90,6 +91,12 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   await assert.rejects(readMyCoachProtocol(config,other,id),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
   await deleteMyCoachProtocol(config,owner,{id,confirmed:true})
   await assert.rejects(saveMyCoachProtocol(config,owner,reviewed),{code:'MY_COACH_DRAFT_CONFLICT'})
+  await assert.rejects(save(owner,3,second),{code:'MY_COACH_DRAFT_CONFLICT',status:409})
+  const discardedId=randomUUID(),discardedProtocol={...protocol,id:discardedId}
+  await discardCoachDraft(config,owner,{id:discardedId,confirmed:true})
+  await assert.rejects(save(owner,1,discardedProtocol),{code:'MY_COACH_DRAFT_DISCARDED',status:410})
+  assert.deepEqual((await db.query('select state,payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,discardedId])).rows,
+   [{state:'discarded',payload_ciphertext:null}])
 
   // Synthetic completed provider captions; actual encrypted PostgreSQL
   // checkpoint, review, promotion and cabinet readback. No live provider.
@@ -126,19 +133,42 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
    assert.equal(acknowledged.draftCourseReview.events.length,1)
    assert.equal(acknowledged.draftCourseReview.events[0].quote,answer)
    assert.equal(acknowledged.draftCourseReview.events[0].fieldId,'situation')
+   caption('user','A flexible schedule');caption('assistant','Thank you for explaining.')
    const {opening:omittedOpening,...bad}=snapshot()
    assert.ok(omittedOpening)
-   await assert.rejects(save(3,bad),{code:'MY_COACH_DRAFT_CONFLICT'})
-   assert.equal((await read()).revision,2)
-   assert.deepEqual((await read()).draftCourseReview,acknowledged.draftCourseReview)
+   assert.equal((await save(3,bad)).revision,3)
+   const pending=await read()
+   assert.equal(pending.revision,3)
+   assert.deepEqual(pending.protocol.turns,bad.turns)
+   assert.equal(pending.draftReviewProcessing.state,'pending')
+   assert.equal(pending.draftCourseReview,undefined,'stale review cannot drive current progress')
+   const pendingRow=(await db.query('select payload_ciphertext,revision,updated_at from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,voiceId])).rows[0]
+   const draftContext={accountId:ownerId,recordId:voiceId,field:'my_coach.draft'}
+   const pendingPayload=openSealed(pendingRow.payload_ciphertext,draftContext,config)
+   assert.deepEqual(pendingPayload.draftCourseReview,acknowledged.draftCourseReview,'last verified evidence remains encrypted')
+   assert.equal(pendingPayload.draftReviewProcessing.sourceRevision,3)
+   await assert.rejects(saveMyCoachProtocol(config,owner,{consent:true,draftRevision:3,protocol:bad}),{code:'MY_COACH_DRAFT_CONFLICT'})
+   // Simulate a historical pending processing marker on a fully retained source.
+   // Exact owner-page access retries it without a source revision or date change.
+   await db.query('update app_private.my_coach_protocol_drafts set payload_ciphertext=$3 where account_id=$1 and protocol_id=$2',
+    [ownerId,voiceId,seal({...pendingPayload,protocol:{...pendingPayload.protocol,opening:omittedOpening}},draftContext,config)])
+   const refreshed=await readMyCoachProtocolPage(config,owner,voiceId)
+   assert.equal(refreshed.kind,'draft')
+   assert.equal(refreshed.draft.revision,3)
+   assert.equal(refreshed.draft.draftReviewProcessing.state,'checked')
+   const refreshedRow=(await db.query('select payload_ciphertext,revision,updated_at from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,voiceId])).rows[0]
+   assert.equal(refreshedRow.revision,pendingRow.revision)
+   assert.equal(new Date(refreshedRow.updated_at).toISOString(),new Date(pendingRow.updated_at).toISOString())
+   assert.equal(openSealed(refreshedRow.payload_ciphertext,draftContext,config).draftReviewProcessing.state,'checked')
+   assert.equal((await save(3)).revision,3,'same source revision remains idempotent after processing')
    caption('user','Repeat');caption('assistant',checkpointConfirmation(q2,'Repeat','en'))
    caption('user','Yes');caption('assistant','Next')
-   assert.equal((await save(3)).revision,3)
+   assert.equal((await save(4)).revision,4)
    const before=await read()
    assert.deepEqual(before.draftCourseReview,acknowledged.draftCourseReview)
    const encrypted=(await db.query('select payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,voiceId])).rows[0]
    assert.ok(encrypted.payload_ciphertext&&!encrypted.payload_ciphertext.includes(answer))
-   const request={consent:true,draftRevision:3,protocol:snapshot()}
+   const request={consent:true,draftRevision:4,protocol:snapshot()}
    const result=await Promise.all([saveMyCoachProtocol(config,owner,request),saveMyCoachProtocol(config,owner,request)])
    assert.deepEqual(result.map(x=>x.alreadySaved).sort(),[false,true])
    const record=await readMyCoachProtocol(config,owner,voiceId)
@@ -148,7 +178,11 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
    const rows=coachCourseProtocolRows(voiceCourse,record.turns,record.courseFieldReview,'en',{scenarioVersion:record.courseScenarioVersion,template:record.template})
    assert.equal(rows.find(f=>f.id==='situation').status,'confirmed')
    assert.equal(rows.find(f=>f.id==='situation').quote,answer)
-   assert.equal(rows.find(f=>f.id==='wishes').status,'not_explored')
+   const unreviewed=rows.find(f=>f.id==='wishes')
+   assert.equal(unreviewed.status,'needs_confirmation','retained raw words remain a candidate, never a confirmed answer')
+   assert.equal(unreviewed.quote,'A flexible schedule')
+   assert.equal(unreviewed.source,'visible_prompt_candidate')
+   assert.equal(record.courseFieldReview.events.some(event=>event.fieldId==='wishes'),false,'no confirmation is invented from raw capture')
    assert.ok(JSON.stringify(myCoachProtocolPdfOptions(record,{locale:'en',template:record.template})).includes(answer))
    assert.equal((await listCoachDrafts(config,other)).drafts.some(item=>item.id===voiceId),false)
    assert.equal((await listMyCoachProtocols(config,other)).protocols.some(item=>item.id===voiceId),false)

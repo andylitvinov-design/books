@@ -40,7 +40,15 @@ test('canonical guided Discovery saves answer and next cursor atomically, retain
  const ui=readFileSync(new URL('../components/app/app-workspace.jsx',import.meta.url),'utf8')
  const runner=ui.slice(ui.indexOf('function Runner({'),ui.indexOf('function profileNumber('))
  assert.ok(runner.includes("discoveryAutoAdvance&&mode==='guided'&&!hasTraumaAdministration(def)"))
- assert.ok(runner.includes('const compactV13=Boolean(discoveryExercise?.lesson&&v13LessonForDefinition(def,discoveryExercise.lesson))'))
+ const compact=runner.match(/const compactV13=([^\n]+)/)
+ assert.ok(compact,'compact course selector must exist')
+ // Both immutable V16 placement context and the existing V13 lesson use
+ // the shared compact runner. Unrelated assessments must stay outside it.
+ const compactCourse=new Function('v16Context','discoveryExercise','v13LessonForDefinition','def','return '+compact[1])
+ for(const v16Context of [null,{revision:1}])for(const lesson of [null,1])for(const match of [false,true]){
+  const exercise=lesson===null?null:{lesson}
+  assert.equal(compactCourse(v16Context,exercise,()=>match,{}),Boolean(v16Context)||Boolean(lesson&&match))
+ }
  assert.ok(runner.includes('autoAdvance&&questionId===question?.id ? index+1 : index'))
  assert.ok(runner.includes('await save({ [questionId]: value }, progress)'))
  assert.ok(runner.includes('setRun(next)'))

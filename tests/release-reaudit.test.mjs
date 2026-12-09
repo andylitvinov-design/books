@@ -566,3 +566,53 @@ test('active Soul Alchemy landing retains localized links without speculative RS
   assert.ok(verifier.includes('No unexplained JavaScript diagnostics during CSP navigation'));
   assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
 });
+
+test('optional therapy catalogue settles once and cannot insert late content above a usable link', async () => {
+  const {settleTherapyCatalogue}=await import('../lib/browser/settle-therapy-catalogue.mjs');
+  const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
+  const cases=[];
+  function fixture(load){
+    let timeout,clears=0;
+    const values=[];
+    const dispose=settleTherapyCatalogue(load,value=>values.push(value),{
+      schedule(fn,ms){assert.equal(ms,8000);timeout=fn;return 7},
+      cancel(id){assert.equal(id,7);clears++}
+    });
+    const row={values,dispose,timeout:()=>timeout(),clears:()=>clears};
+    cases.push(row);return row;
+  }
+  const Component=()=>null;
+  const ready=fixture(()=>Promise.resolve(Component));await flush();
+  assert.deepEqual(ready.values,[{Component}]);ready.timeout();
+  assert.equal(ready.values.length,1);
+  const rejected=fixture(()=>Promise.reject(Error('chunk')));await flush();
+  assert.deepEqual(rejected.values,[{Component:null}]);
+  let late;const slow=fixture(()=>new Promise(resolve=>{late=resolve}));await flush();
+  slow.timeout();assert.deepEqual(slow.values,[{Component:null}]);
+  late(Component);await flush();assert.equal(slow.values.length,1);
+  let afterUnmount;const gone=fixture(()=>new Promise(resolve=>{afterUnmount=resolve}));await flush();
+  gone.dispose();afterUnmount(Component);gone.timeout();await flush();
+  assert.deepEqual(gone.values,[]);
+  assert.ok(cases.every(row=>row.clears()>=1));
+});
+
+test('Resources keeps the loaded catalogue and permanent CTA in the same committed branch', () => {
+  const source=read('components/app/profile-space-dashboard.jsx');
+  const start=source.indexOf("&& (therapyCatalogue?<>");
+  const finish=source.indexOf("</>)",start);
+  const slot=source.slice(start,finish);
+  assert.ok(start>=0&&finish>start);
+  assert.ok(slot.includes('<AlchemyHomeopathySlides locale={selected}/>'));
+  assert.ok(slot.indexOf('<AlchemyHomeopathySlides')<slot.indexOf('<ExpressProgramOverview'));
+  assert.ok(slot.includes('onlyPart="homeopathy"'));
+  assert.ok(slot.includes('/services/psychohomeopathy'));
+  assert.ok(slot.includes('role="status"'));
+  assert.ok(slot.includes('<noscript>'));
+  assert.ok(source.includes('settleTherapyCatalogue(loadAlchemyHomeopathySlides,setTherapyCatalogue)'));
+  const audit=read('scripts/verify-release-reaudit.mjs');
+  assert.ok(audit.includes("toHaveAttribute('data-therapy-catalogue-state', 'ready'"));
+  assert.ok(audit.includes('await publicServiceLink.click()'));
+  assert.ok(audit.includes("assert.equal(serviceClick?.trusted,true)"));
+  assert.ok(audit.includes("'Resources service stays same-policy'"));
+  assert.ok(audit.includes('No unexplained JavaScript diagnostics during CSP navigation'));
+});

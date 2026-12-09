@@ -860,11 +860,34 @@ async function exercise(engine, browserType, width) {
           await expect(individualServices.locator('summary')).toBeVisible();
           await individualServices.locator('summary').click();
           await expect(individualServices).toHaveAttribute('open', '');
+          // The catalogue and the permanent CTA must arrive in the same render.
+          // Explicitly require the real loaded catalogue, not its timeout fallback.
+          await expect(individualServices).toHaveAttribute('data-therapy-catalogue-state', 'ready', { timeout: 12000 });
+          await expect(individualServices.locator('[data-goal-homeopathy-slides]')).toBeVisible();
           const publicServiceLink = individualServices.locator('[data-express-part="homeopathy"] a[href="/en/services/alchemy-of-soul"]');
           await expect(publicServiceLink).toHaveCount(1);
           await expect(publicServiceLink).toBeVisible();
+          await cspPage.evaluate(() => {
+            window.__hhResourceServiceClicks = [];
+            for (const type of ['pointerdown', 'pointerup', 'click']) {
+              document.addEventListener(type, event => {
+                const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+                const rect = anchor?.getBoundingClientRect();
+                window.__hhResourceServiceClicks.push({type, trusted:event.isTrusted, href:anchor?.getAttribute('href') || null,
+                  x:event.clientX, y:event.clientY, rect:rect?{x:rect.x,y:rect.y,width:rect.width,height:rect.height}:null});
+              }, {capture:true,once:true});
+            }
+          });
           await publicServiceLink.click();
-          await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul');
+          try {
+            await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul');
+          } catch(error) {
+            const evidence = await cspPage.evaluate(()=>window.__hhResourceServiceClicks).catch(()=>null);
+            throw new Error(`${error.message}; resourceServiceClick=${JSON.stringify(evidence)}`);
+          }
+          const serviceClick=await cspPage.evaluate(()=>window.__hhResourceServiceClicks?.find(event=>event.type==='click'));
+          assert.equal(serviceClick?.href,'/en/services/alchemy-of-soul');
+          assert.equal(serviceClick?.trusted,true);
           await expect(cspPage.locator('main[data-core-service-detail="alchemy"][data-alchemy-soul-landing]')).toBeVisible();
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
