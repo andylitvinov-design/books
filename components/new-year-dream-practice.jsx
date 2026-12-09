@@ -6,7 +6,7 @@ import {NEW_YEAR_DREAM_RELEASE,NEW_YEAR_DREAM_TIME,newYearDreamScenario} from '@
 import {newYearDreamCard} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {newYearDreamBlueprint} from '@/lib/coaching/new-year-dream-protocol.mjs'
 import {dreamNarrationTrack} from '@/lib/coaching/new-year-dream-guidance.mjs'
-import {NEW_YEAR_DREAM_MUSIC} from '@/lib/coaching/new-year-dream-music.mjs'
+import {NEW_YEAR_DREAM_MUSIC,findApprovedDreamMusic} from '@/lib/coaching/new-year-dream-music.mjs'
 import {createDreamGuidanceAudio,createDreamGuideClock} from '@/lib/coaching/new-year-dream-guidance-audio.mjs'
 import {dreamLocalSteps,dreamLocalNextIndex,dreamLocalAnswerValid,dreamYes,dreamNo,dreamSkip,dreamSkipAck,dreamFinishText,dreamStopText,dreamStatusChoices,dreamReturnText,dreamLocalProtocol,deriveNewYearDreamReview} from '@/lib/coaching/new-year-dream-local.mjs'
 import {checkpointConfirmation} from '@/lib/coaching/coach-course-question-binding.mjs'
@@ -31,12 +31,21 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  const [consent,setConsent]=useState(false),[stopped,setStopped]=useState(false),[elapsed,setElapsed]=useState(0),[guideStarted,setGuideStarted]=useState(false),[quietRemaining,setQuietRemaining]=useState(0)
  const [musicEnabled,setMusicEnabled]=useState(false),[musicUnavailable,setMusicUnavailable]=useState(false),[notice,setNotice]=useState(''),[finishNo,setFinishNo]=useState(false)
  const trackAvailable=Boolean(dreamNarrationTrack(lang,coachId,'ground'))
- const musicCopy=lang==='ru'?{title:'Шопен · Largo, Op. 65 — виолончель и фортепиано',note:'Настоящее акустическое исполнение. Источник и файл проверены; редакционная оценка прослушивания пока отсутствует.',withMusic:'Да, начать с Largo',without:'Да, без музыки',source:'Запись и права',toggle:'Сопровождение Largo'}:lang==='es'?{title:'Chopin · Largo, op. 65 — violonchelo y piano',note:'Interpretación acústica real. Origen y archivo verificados; valoración editorial de escucha pendiente.',withMusic:'Sí, comenzar con Largo',without:'Sí, sin música',source:'Grabación y derechos',toggle:'Acompañamiento Largo'}:{title:'Chopin · Largo, Op. 65 — cello and piano',note:'Real acoustic performance. Source and file verified; editorial listening review is pending.',withMusic:'Yes, begin with Largo',without:'Yes, without music',source:'Recording and rights',toggle:'Largo accompaniment'}
+ const musicCopy=lang==='ru'?{title:'That Zen Moment',note:'Мягкая медитативная музыка. Доступна после прослушивания и одобрения записи владельцем библиотеки.',withMusic:'Да, начать с музыкой',without:'Да, без музыки',source:'Запись и авторство',toggle:'Музыкальное сопровождение',checking:'Проверяем доступность музыки…',unavailable:'Одобренная запись пока недоступна.'}:lang==='es'?{title:'That Zen Moment',note:'Música suave de meditación, disponible tras la aprobación de la grabación.',withMusic:'Sí, comenzar con música',without:'Sí, sin música',source:'Grabación y autoría',toggle:'Acompañamiento musical',checking:'Comprobando la música…',unavailable:'La grabación aprobada aún no está disponible.'}:{title:'That Zen Moment',note:'Gentle meditation music, available after the recording has been listened to and approved.',withMusic:'Yes, begin with music',without:'Yes, without music',source:'Recording and attribution',toggle:'Music accompaniment',checking:'Checking music availability…',unavailable:'The approved recording is not available yet.'}
+ const [musicAdmission,setMusicAdmission]=useState('checking')
  const [voiceEnabled,setVoiceEnabled]=useState(trackAvailable),[voiceStatus,setVoiceStatus]=useState('idle')
  const voiceCopy=lang==='ru'?{label:'Озвучивание медитации голосом коуча',loading:'Готовим голос коуча…',playing:'Коуч ведёт медитацию',unavailable:'Запись голоса пока недоступна. Можно продолжить с текстом и музыкой.',note:'Звучат заранее подготовленные общие инструкции. Ваши ответы и желание не передаются Google.'}:lang==='es'?{label:'Narración de la meditación',loading:'Preparando la voz…',playing:'El coach guía la meditación',unavailable:'La grabación no está disponible. Puede continuar con el texto y la música.',note:'Instrucciones generales grabadas. Sus respuestas no se envían a Google.'}:{label:'Coach meditation narration',loading:'Preparing your coach’s voice…',playing:'Your coach is guiding the meditation',unavailable:'The recording is unavailable. Continue with text and music.',note:'Recorded general instructions only. Your answers and wish are not sent to Google.'}
  const [completed,setCompleted]=useState(false),[storageConsent,setStorageConsent]=useState(false),[saving,setSaving]=useState(false),[saved,setSaved]=useState(false),[saveError,setSaveError]=useState(false)
  const state=useRef({id:null,startedAt:null,start:0}),guidanceAudio=useRef(null),guideTiming=useRef(null),musicPreference=useRef(false),voicePreference=useRef(trackAvailable),snapshot=useRef(null),mounted=useRef(true),busySave=useRef(false)
  const step=steps[index],running=index>=0&&!completed
+ const musicConsentStep=running&&step?.field?.kind==='consent'
+ useEffect(()=>{
+  if(!musicConsentStep)return
+  const controller=new AbortController();let current=true
+  setMusicAdmission('checking')
+  void findApprovedDreamMusic({signal:controller.signal}).then(row=>{if(current)setMusicAdmission(row?'available':'unavailable')},()=>{if(current)setMusicAdmission('unavailable')})
+  return()=>{current=false;controller.abort()}
+ },[musicConsentStep])
  const gate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'program',onAuthorized:async action=>{
   if(action.coachId!==coachId||state.current.id)return
   const profile=await appFetch('bootstrap?view=portrait')
@@ -139,7 +148,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  function chooseConsent(value,withMusic=false){
   if(step?.field?.kind!=='consent')return
   const yes=value===dreamYes(lang)
-  musicPreference.current=yes&&withMusic===true;setMusicEnabled(musicPreference.current)
+  musicPreference.current=yes&&withMusic===true&&musicAdmission==='available';setMusicEnabled(musicPreference.current)
   setConsent(yes)
   advance([a(step.field.question),u(value)],yes)
  }
@@ -198,7 +207,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
    {step?.kind==='guide'?<>
     <h2>{stage?.title}</h2><p>{step.text}</p>
     {step.stage==='archetype'&&<p className={styles.examples}>{scenario.archetypes.map(x=>x.label+' — '+x.quality).join(' · ')}</p>}
-    <label className={styles.check}><input type="checkbox" checked={musicEnabled} onChange={e=>toggleMusic(e.target.checked)}/>{musicCopy.toggle}</label><p className={styles.examples}>{musicCopy.note}</p>
+    <label className={styles.check}><input type="checkbox" checked={musicEnabled} disabled={musicAdmission!=='available'} onChange={e=>toggleMusic(e.target.checked)}/>{musicCopy.toggle}</label><p className={styles.examples}>{musicCopy.note}</p>
     {trackAvailable?<label className={styles.check}><input type="checkbox" checked={voiceEnabled} onChange={e=>toggleVoice(e.target.checked)}/>{voiceCopy.label}</label>:<p>{voiceCopy.unavailable}</p>}
     {voiceStatus!=='idle'&&<p role="status">{voiceCopy[voiceStatus]}</p>}
     {musicUnavailable&&<p role="status">{t.musicUnavailable}</p>}
@@ -210,7 +219,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
     <h2>{step.text}</h2><button type="button" className={styles.primary} onClick={finish}>{dreamYes(lang)} · {t.finish}</button><button type="button" className={styles.secondary} onClick={()=>{if(!finishNo){setTurns(previous=>[...previous,a(step.text),u(dreamNo(lang)),a(t.waiting)]);setFinishNo(true)}}}>{dreamNo(lang)} · {t.stay}</button>{finishNo&&<p role="status">{t.waiting}</p>}
    </>:step?.field?<>
     <h2>{step.field.question}</h2>
-    {step.field.kind==='consent'?<><p>{t.ground}</p><p><strong>{musicCopy.title}</strong></p><p className={styles.examples}>{NEW_YEAR_DREAM_MUSIC.performer}. {musicCopy.note} <a href={NEW_YEAR_DREAM_MUSIC.sourcePage} target="_blank" rel="noreferrer">{musicCopy.source}</a></p>{trackAvailable?<label className={styles.check}><input type="checkbox" checked={voiceEnabled} onChange={e=>toggleVoice(e.target.checked)}/>{voiceCopy.label}</label>:<p>{voiceCopy.unavailable}</p>}<p>{voiceCopy.note}</p><button type="button" className={styles.primary} onClick={()=>chooseConsent(dreamYes(lang),true)}>{musicCopy.withMusic}</button><button type="button" className={styles.secondary} onClick={()=>chooseConsent(dreamYes(lang),false)}>{musicCopy.without}</button><button type="button" className={styles.secondary} onClick={()=>chooseConsent(dreamNo(lang))}>{dreamNo(lang)}</button></>:candidate!==null?<>
+    {step.field.kind==='consent'?<><p>{t.ground}</p><p><strong>{musicCopy.title}</strong></p><p className={styles.examples}>{NEW_YEAR_DREAM_MUSIC.performer}. {musicCopy.note} <a href={NEW_YEAR_DREAM_MUSIC.sourcePage} target="_blank" rel="noreferrer">{musicCopy.source}</a> · <a href={NEW_YEAR_DREAM_MUSIC.licenseUrl} target="_blank" rel="noreferrer">{NEW_YEAR_DREAM_MUSIC.license}</a></p>{trackAvailable?<label className={styles.check}><input type="checkbox" checked={voiceEnabled} onChange={e=>toggleVoice(e.target.checked)}/>{voiceCopy.label}</label>:<p>{voiceCopy.unavailable}</p>}<p>{voiceCopy.note}</p>{musicAdmission!=='available'&&<p role="status">{musicAdmission==='checking'?musicCopy.checking:musicCopy.unavailable}</p>}<button type="button" className={styles.primary} disabled={musicAdmission!=='available'} onClick={()=>chooseConsent(dreamYes(lang),true)}>{musicCopy.withMusic}</button><button type="button" className={styles.secondary} onClick={()=>chooseConsent(dreamYes(lang),false)}>{musicCopy.without}</button><button type="button" className={styles.secondary} onClick={()=>chooseConsent(dreamNo(lang))}>{dreamNo(lang)}</button></>:candidate!==null?<>
      <p>{checkpointConfirmation(step.field.question,candidate,lang)}</p><button type="button" className={styles.primary} onClick={confirmAnswer}>{dreamYes(lang)}</button><button type="button" className={styles.secondary} onClick={()=>{setInput(candidate);setCandidate(null)}}>{t.edit}</button>
     </>:<>
      {step.field.kind==='rating'?<div className={styles.ratings}>{Array.from({length:11},(_,i)=><button key={i} type="button" className={styles.secondary} onClick={()=>chooseAnswer(String(i))}>{i}</button>)}</div>:step.field.id==='practice_status'?<div className={styles.choices}>{(stopped?dreamStatusChoices(lang).slice(3):!consent?dreamStatusChoices(lang).slice(2,3):dreamStatusChoices(lang)).map(value=><button key={value} type="button" className={styles.secondary} onClick={()=>chooseAnswer(value)}>{value}</button>)}</div>:<form onSubmit={e=>{e.preventDefault();chooseAnswer(input)}}><textarea aria-label={step.field.label} maxLength={1200} rows={4} value={input} onChange={e=>setInput(e.target.value)}/><button className={styles.primary} type="submit" disabled={!input.trim()}>{t.answer}</button></form>}
