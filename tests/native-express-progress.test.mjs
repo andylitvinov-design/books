@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {nativeProgressSnapshot,normalizeNativeProgressSnapshot,nativeContinuationCue,nativeContinuationInstruction} from '../lib/coaching/native-session-continuity.mjs'
-import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {geminiLiveNativeResumeMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {expressRelaxResumeReadiness} from '../lib/coaching/express-relax-resume.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
@@ -158,6 +158,26 @@ test('rejected or interrupted input does not advance the restored queue',()=>{
  assert.equal(cap.checkpointCursor(),'f3')
  d.coach(fixture.fields[3].question);d.human('A neutral chair could offer support')
  assert.equal(cap.checkpointCursor(),'f1')
+})
+
+test('resumed mismatched answer repairs the actual pending field while earlier stage stays open',()=>{
+ const cap=createNativeRehearsalCapture(id,fixture,{resumeCursor:'f3',progress:nativeProgressSnapshot(fixture,saved,'f3')}),d=driver(cap)
+ d.coach(expressRelaxResumeReadiness('en'));d.human('Yes')
+ d.coach(fixture.fields[3].question);d.human('My goal: to achieve a concrete outcome')
+ assert.deepEqual(cap.snapshot().rows,[])
+ assert.equal(cap.checkpointCursor(),'f3')
+ const repair=cap.nextCorrection().realtimeInput.text
+ assert.match(repair,/Field: support/);assert.match(repair,/mismatch/)
+ const rail=nativeRehearsalStageRail(fixture,{...cap.snapshot(),rows:[...saved,...cap.snapshot().rows]},cap.stageId())
+ assert.equal(rail.position,2);assert.equal(rail.blockedByProtocol,true)
+ d.coach(fixture.fields[3].question);d.human('A neutral chair could offer support')
+ assert.equal(cap.snapshot().rows[0].fieldId,'support')
+ assert.equal(cap.checkpointCursor(),'f1');assert.equal(cap.stageId(),'situation')
+ d.coach('That is a concrete and useful point of support.')
+ assert.equal(cap.nextCorrection(),null)
+ d.coach(fixture.fields[4].question)
+ assert.match(cap.nextCorrection().realtimeInput.text,/Field: gap/)
+ assert.doesNotMatch(JSON.stringify(cap.snapshot()),/PRIVATE_PRIOR_ANSWER_DO_NOT_SEND/)
 })
 
 test('unfinished attuned opening uses the performing coach, one work invitation and original record identity',()=>{
