@@ -112,6 +112,9 @@ test('a clearly marked unrelated answer is not recorded as the requested field',
  assert.match(cue,/mismatch/)
  d.coach(en.fields[1].question);d.human('A neutral chair could help')
  assert.equal(cap.snapshot().rows[0].fieldId,'support')
+ assert.equal(cap.checkpointCursor(),'f0','clarifying the later field does not complete the earlier stage')
+ assert.equal(cap.stageId(),'situation')
+ assert.match(cap.nextCorrection().realtimeInput.text,/Field: goal/)
 })
 
 test('spoken ratings use the validated number and remain reviewable without another question',()=>{

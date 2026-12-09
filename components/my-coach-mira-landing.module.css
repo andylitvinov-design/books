@@ -301,12 +301,6 @@
     linear-gradient(0deg,rgba(24,37,29,.42) 0%,transparent 46%)!important;
 }
 @media(max-width:540px){
-  .brandControls :global([data-hh-credit-profile]){display:none!important}
-  .brandControls .helpPill{
-    width:auto!important;min-width:67px!important;min-height:39px;
-    padding:0 10px!important;font-size:12px!important;
-  }
-  .brandControls .localePill{min-width:53px!important;padding:0 7px!important}
   .heroHeading{padding:9px 4px 13px!important}
   .heroHeading h1{font-size:clamp(34px,9vw,40px)!important;line-height:1.02!important}
   .tagline{font-size:clamp(13px,3.6vw,16px);line-height:1.2}
@@ -353,7 +347,6 @@
   .coachRailHeading{margin-top:11px}
 }
 @media(max-width:355px){
-  .brandControls .helpPill{min-width:53px!important;padding:0 6px!important;font-size:11px!important}
   .heroStage{height:clamp(280px,43svh,300px)}
   .stageGreeting h2{font-size:24px}
   .stageGreeting p{font-size:11px}
@@ -654,10 +647,10 @@
   .landing:has(> .heroStage) {
     /* Fit the first fold to the usable viewport, including the raised AI action.
        The intrinsic minimum is a scrollable fallback for extreme heights/zoom. */
-    --coach-header-budget: 54px;
-    --coach-dock-clearance: 34px;
-    min-height: calc(100svh - var(--coach-header-budget) - var(--hh-unified-nav-height, calc(94px + env(safe-area-inset-bottom, 0px))) - var(--coach-dock-clearance)) !important;
-    min-height: calc(100dvh - var(--coach-header-budget) - var(--hh-unified-nav-height, calc(94px + env(safe-area-inset-bottom, 0px))) - var(--coach-dock-clearance)) !important;
+    --coach-header-budget: 48px;
+    --coach-dock-clearance: 26px;
+    min-height: calc(100svh - var(--coach-header-budget) - var(--hh-unified-nav-height, calc(66px + env(safe-area-inset-bottom, 0px))) - var(--coach-dock-clearance)) !important;
+    min-height: calc(100dvh - var(--coach-header-budget) - var(--hh-unified-nav-height, calc(66px + env(safe-area-inset-bottom, 0px))) - var(--coach-dock-clearance)) !important;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(min-content, 1fr) auto auto;
@@ -699,7 +692,7 @@
 /* Preserve the approved expanded-viewport portrait geometry; short mobile
    viewports reserve the extra 4px for the raised dock action. */
 @media (max-width: 540px) and (min-height: 781px) {
-  .landing:has(> .heroStage) { --coach-dock-clearance: 30px; }
+  .landing:has(> .heroStage) { --coach-dock-clearance: 26px; }
 }
 
 /* On short phones the two navigation links share a row, so the portrait
@@ -971,10 +964,9 @@
   .landing .compactCourseCard small {font-size:10px}
   .landing .coachRailHeading {margin:3px 0 1px}
   .landing .coachRailHeading h2 {font-size:clamp(15px,4.4vw,21px)}
-  .landing .coachRailHeading a {padding:4px 7px;min-height:32px}
+  .landing .coachRailHeading a {padding:4px 7px;min-height:44px}
 }
 @media(max-width:355px){
-  .landing .landingKindButton svg {display:none}
   .landing .compactCourseCard .compactCourseArt {width:28px;height:30px}
 }
 
@@ -984,6 +976,9 @@
 .catalogRoot .stickyHeader :global([data-hh-credit-profile]){background:#36271a;border-color:#d8bc81;color:#fff4da;box-shadow:none}
 .catalogRoot .stickyHeader :global([data-hh-credit-count]),.catalogRoot .stickyHeader :global([data-hh-credit-profile-link]){color:#fff4da}
 @media(max-width:540px){
+ .catalogRoot .stickyHeader{min-height:48px!important}
+ .catalogRoot .stickyHeader .brandControls{gap:5px}
+ .catalogRoot .stickyHeader .localePill{width:48px;min-width:48px;min-height:44px;padding:0}
  .catalogRoot .stickyHeader .helpPill{width:44px;min-width:44px;min-height:44px;padding:0;font-size:20px}
  .catalogRoot .stickyHeader .helpText{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .landing .heroHeading .titleRow{gap:7px}

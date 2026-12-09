@@ -470,7 +470,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               if (nativeHelp instanceof HTMLElement) nativeHelp.click()
               else window.location.assign('/' + lang + '/contact')
             }}><span aria-hidden="true">?</span><span className={heroStyles.helpText}>iHelp</span></button>
-          <HeaderCreditProfile locale={lang} />
+          <HeaderCreditProfile locale={lang} compactOnMobile />
         </nav>
       </header>
 
@@ -533,7 +533,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <h2>{hw.choose}</h2>
           <a href="#all-coaches">{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>
         </div>
-        <div className={heroStyles.coachRail} data-my-coach-rail role="group" aria-label={hw.choose}>
+        {/* Reset the scroll-snap anchor when a filter changes the visible roster. */}
+        <div className={heroStyles.coachRail} data-my-coach-rail role="group" aria-label={hw.choose} key={courseDirection}>
           {PUBLIC_COACH_RAIL_IDS.map(id => {
             const persona = getCoachPersona(id)
             if (!coachInDirection(persona,courseDirection)) return null

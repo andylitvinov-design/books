@@ -79,6 +79,21 @@ try {
         const rail = root.locator('[data-my-coach-rail]')
         const modes = root.locator('[data-my-coach-landing-kind-switch]')
         await page.evaluate(() => document.fonts.ready)
+        if (mobile) {
+          await page.waitForFunction(() => parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height')) > 0)
+          const profile = root.locator('header [data-hh-credit-profile]')
+          const trigger = profile.locator('summary')
+          const box = await trigger.boundingBox()
+          assert.ok(box && box.width >= 44 && box.height >= 44, 'Mobile account control remains visible and tappable')
+          assert.equal(await profile.locator('details').getAttribute('open'), null, 'Profile menu starts closed')
+          await trigger.click()
+          assert.ok(await profile.locator('[data-hh-credit-details]').isVisible(), 'Credit balance stays available from the compact profile')
+          assert.match(await profile.locator('[data-hh-credit-details] a').getAttribute('href'), /^\/(?:en|ru)\/app\/portrait$/)
+          await page.keyboard.press('Escape')
+          assert.equal(await profile.locator('details').getAttribute('open'), null, 'Profile menu closes with Escape')
+          await trigger.blur()
+        }
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
         const portraits = rail.locator('img:not([src$="/genie-natural-opening-v2.webp"])')
         await portraits.evaluateAll(async images => {
           // Decode the static portraits without scrolling the rail or the page.
@@ -197,6 +212,8 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
   await all.blur()
   const mira=root.locator('[data-my-coach-rail] button:has([data-persona="mira"])')
   if(await mira.count())await mira.click()
+  assert.ok(Math.abs(await root.locator('[data-my-coach-rail]').evaluate(node=>node.scrollLeft)) <= 1,
+    'Returning to All restores the beginning of the coach rail without a clipped first portrait')
   await page.evaluate(()=>window.scrollTo(0,0))
   const after = await hero.boundingBox()
   assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to All restores portrait geometry')

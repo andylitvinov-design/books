@@ -10,4 +10,21 @@ Owner re-supplied full-page mock FF74F0BF-EF10-429F-AF32-7903D9F1B973.webp (706 
 
 Integrate #6466 with #6439 in one candidate. Prior dock-only artifact 16191182167 cannot establish new full-page visual baseline. Keep v1–v3 snapshots and 4% guard threshold unchanged. Run combined exact-head browser/Core evidence; review mobile 390×844 and desktop 1440×1000 EN/RU/ES, compact 390×680/430×740 and shared dock Chromium/WebKit 320/354/390/430; verify real links, selector, first fold, overflow, focus and CTA non-overlap. Only update V4 baseline with actual render and documented owner approval. No automated approval, guard waiver, added workflow, preview or direct deploy. Normal protected publisher after required checks.
 
-Visual/browser acceptance pending. Local full Next/typecheck unavailable in connected session. GLOBAL_PR_ONE_PUBLISH_V1: staged existing PRs; local_checks=source_invariants_partial; extra_waves=owner_reconfirmed_full_page_consolidation; cost_new_spend=NO_NEW_SERVICES
+## Rendered repair, 09 Dec
+
+The matching view is `/en/my-coach`, a fresh guest, Mira selected and All selected. The supplied image includes browser chrome; approximately 353 × 654 CSS px is an inference from a 2× scale, not a known device viewport. Keep the original source image dimensions. Compare RU/ES as localization checks rather than pretending their pixels match the English reference.
+
+| Reference region | Existing owner | Change and retained action |
+| --- | --- | --- |
+| Brand, locale, help, account | MyCoachCatalog / HeaderCreditProfile | Restore visible wordmark and 44px controls. Opt-in compact account menu retains real balance, cabinet link, Escape and outside-click handling; starts closed. |
+| Four direction tabs | MyCoachCatalog | Keep four icons at narrow widths. Real course/coach filtering; no provider call or enrollment on selection. |
+| Portrait and gold action | MyCoachCatalog / MyCoachMotionMedia | Preserve approved media and canonical launch/consent flow; reserve separate 44px action area. |
+| Two course cards | Catalog course projection | Keep canonical localized URLs and actual durations; courses below portrait. |
+| Coach rail | MyCoachCatalog | Direction changes reset the scroll-snap container so the first coach is not clipped. Persona selection and full directory remain working. |
+| Shared bottom navigation | UnifiedMobileDock | Seven existing routes, full accessible names and single-line visual labels; minimum 10px type, 44px link targets, raised Tests, existing Safari/keyboard exclusions. |
+
+Exact-head CI 48417670523 built successfully and reached the real browser guard. It exposed the stale V3 style reference and a repeatable horizontal rail shift after filtering. Library 48417670241 independently found 9px labels below the existing 10px Shamanica threshold. The repair fixes these source causes and leaves all thresholds intact. Initial real local screenshots additionally exposed the hidden profile/wordmark, oversized help and missing narrow-screen icons.
+
+The mobile fold now uses the actual 66px dock fallback before ResizeObserver reports its height, a 48px header and a 26px gap above the dock. Captures explicitly wait for the measured dock and settled frames. A new baseline remains a reviewable candidate until its exact version tree has owner approval; V1–V3 are immutable.
+
+GLOBAL_PR_ONE_PUBLISH_V1: staged_before_open=n/a; local_checks=render_and_types; extra_waves=confirmed_design_guard_and_library_failures; cost_new_spend=NO_NEW_SERVICES
