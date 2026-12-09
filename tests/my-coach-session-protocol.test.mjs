@@ -1,3 +1,4 @@
+import './ordinary-session-intelligence.test.mjs'
 import './protocol-coverage.test.mjs'
 import './coach-draft-clock.test.mjs'
 import './coach-profile-intake.test.mjs'

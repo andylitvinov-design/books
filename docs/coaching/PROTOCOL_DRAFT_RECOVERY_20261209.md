@@ -166,3 +166,51 @@ Next gates, not claimed complete:
   compatibility. Preserve source citations and manual confirmation.
 - Production release remains subject to existing CI, protected merge, READY
   deployment, release-evidence and authenticated browser/device acceptance.
+
+
+## Private Session Intelligence — phase 2 / ordinary archive parity
+
+The ordinary owner-scoped archive now presents a source-numbered transcript,
+explicit uncertainty/interruption markers and an extractive recap from exact
+confirmed canonical fields. A draft, pending review, missing pinned template,
+wrong speaker, uncertain/unfinished caption or mismatched source cannot become
+a confirmed recap. Every real repetition and every existing client speech
+amendment remains separate because the ordinary archive lacks stable duplicate
+provider event IDs. Do not guess duplicates from equal text. Existing client
+goal, takeaway, next step and linked correction history remain authoritative.
+The projections are read-only and never update the transcript, grant consent,
+advance a course, send provider context, or add a call or storage record.
+The separate native projection is retained; no model or library download.
+RU/EN/ES copy. The new four unit tests run in the existing release suite.
+
+Retain concurrent recovery CI fixes from b618b33c. Hosted verification is
+required; no tests are skipped and no protection is relaxed.
+
+Provider privacy audit (code and public terms, not account attestation):
+- Production engines advertise ordinary gemini_live_free=false and gate native
+  free voice by practitioner access. Free native prompts explicitly require
+  nonpersonal scope. This is a test/pilot boundary, not approval to transmit
+  actual personal coaching data. Account billing, region, contracts and real
+  route admission still require independent verification. Consent alone is not
+  a substitute for a permitted provider mode. Do not silently upgrade to paid.
+- Simli's Privacy Policy v003 (2026-11-30) and DPA say real-time rendered audio
+  and video are not retained after a session, and exclude real-time sessions
+  from model training; avatar creation assets have distinct terms/opt-out.
+  https://www.simli.com/legal/privacy-policy
+  https://www.simli.com/legal/data-processing-agreement
+  Do not treat this as a verified account DPA or expand current synthetic pilot
+  eligibility. Synthetic AI speech can repeat sensitive client facts; it is
+  not inherently safe. Actual customer avatar rendering remains an audit gate.
+- Native/ordinary new reporting projections run locally in the authenticated
+  UI, use existing encrypted record readback, no new endpoint, analytics,
+  transcript uploads, provider calls, vendor credentials or subscription.
+  Existing optional Groq quality review and voice routes are not changed or
+  certified by this work.
+- Chrome's built-in foundation-model APIs are desktop-only and do not list
+  Russian among supported input/output languages as of this review.
+  https://developer.chrome.com/docs/ai/get-started
+  Do not silently ship this as a universal multilingual summarizer. The
+  deterministic extractive recap is the supported fallback. True optional
+  local semantic summarization still needs an independently audited licensed
+  multilingual model, isolated offline inference, performance/device tests,
+  evidence validation and explicit client review. No cloud fallback.
