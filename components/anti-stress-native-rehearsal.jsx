@@ -34,7 +34,7 @@ import {NativeDuplexCapture,NativeBargeFence} from '@/lib/coaching/native-duplex
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {createNativeVoiceSafetyGuard} from '@/lib/coaching/native-voice-safety.mjs'
 import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
-import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
+import {canResumeNativePractice,nativeGoAwayReady,updateNativeResumeCheckpoint,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
 import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds} from '@/lib/coaching/native-voice-window.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
@@ -493,8 +493,17 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   try{old?.close(1000,'resume')}catch{}
   clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   if(r.parked)return // reconnect only after a new trusted owner resume gesture
-  r.reconnects++;publish(r,{phase:'reconnecting'})
-  r.reconnectTimer=setTimeout(()=>{if(nativeWindow===r&&!r.closed&&!r.earlyCompleted&&!r.parked)connect(r,true)},350)
+  publish(r,{phase:'reconnecting'})
+  const attempt=()=>{
+   r.reconnectTimer=null
+   if(nativeWindow!==r||r.closed||r.earlyCompleted||r.parked)return
+   if(!canResumeNativePractice(r)){interruptTransport(r);return}
+   // Offline time is not a provider attempt. Keep the original deadline and
+   // never reopen the mic, mint a token or queue audio while disconnected.
+   if(navigator.onLine===false){r.reconnectTimer=setTimeout(attempt,1000);return}
+   r.reconnects++;connect(r,true)
+  }
+  r.reconnectTimer=setTimeout(attempt,350)
  }
  function connect(r,resume=false){
   if(nativeWindow!==r||r.closed||r.earlyCompleted||r.parked||!r.view)return
@@ -505,6 +514,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   try{socket=new WebSocket(geminiLiveSocketUrl(r.token.token));socket.binaryType='arraybuffer'}
   catch{if(resume&&canResumeNativePractice(r))reconnect(r);else interruptTransport(r,'socket');return}
   r.socket=socket;r.ready=false;r.goAwayPending=false
+  const resumedEarlier=resume&&r.checkpointCurrent===false
   let opened=false,setupSent=false
   const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket
   socket.onopen=()=>{
@@ -544,12 +554,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     let packet=readGeminiLiveServerMessage(JSON.stringify(value))
     const filtered=r.bargeFence.filter(value.serverContent,packet)
     if(filtered!==value.serverContent){value.serverContent=filtered;packet=readGeminiLiveServerMessage(JSON.stringify(value))}
-    if(packet.resumable!==null)r.resumeHandle=packet.resumeHandle
+    updateNativeResumeCheckpoint(r,packet)
     if(packet.goAway)r.goAwayPending=true
     if(packet.setupComplete){
      if(r.ready)throw Error()
      clearTimeout(r.setupTimer);r.ready=true
-     if(!r.parked){if(r.entryReady)r.attemptClock.start(performance.now());publish(r,{phase:'listening'});continueConnection(r)}
+     if(!r.parked){if(r.entryReady)r.attemptClock.start(performance.now());publish(r,{phase:'listening',...(resume?{notice:resumedEarlier?(ru?'Связь восстановлена с последней подтверждённой точки. Если последняя фраза потерялась, повторите её.':'Connection restored from the last available checkpoint. Please repeat your last sentence if it was lost.') :''}:{})});continueConnection(r)}
     }
     if(!r.ready)return
     if(!r.entryReady&&!r.pendingRecovery){if(nativeGoAwayReady(r))reconnect(r);return}
