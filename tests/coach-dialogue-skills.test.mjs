@@ -1,3 +1,4 @@
+import './coach-module-packages.test.mjs'
 // Keep modular admission and content checks in the existing mandatory coaching specialist entrypoint.
 import './coach-module-registry.test.mjs'
 import './coach-module-admission.test.mjs'

@@ -1,4 +1,6 @@
 import {parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
+import {getCoachModulePackage} from '../lib/coaching/coach-modules/public-index.mjs'
+import {coachModuleGreetingIdentity,isModuleGreetingVersion} from '../lib/coaching/coach-modules/recorded-greeting.mjs'
 import './my-coach-greeting-mp3-store.test.mjs'
 import test from 'node:test'
 import {coachIntroAudioPath,coachSessionOpeningAudioPath,startDirectCoachIntroAudio} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
@@ -60,7 +62,7 @@ function harness({env=free,lookupError=false,writeError=false,synthError=false}=
     if(range)return new Response(null,{status:416,headers:{'Content-Range':`bytes */${audio.length}`}})
     return new Response(audio,{headers:{'Content-Type':'audio/mpeg','Content-Length':String(audio.length)}})
   }
-  const deps={parseEditorialCoachArchivePath,NextResponse:Response,URL,Buffer,AbortSignal,process:{env},
+  const deps={parseEditorialCoachArchivePath,getCoachModulePackage,coachModuleGreetingIdentity,isModuleGreetingVersion,NextResponse:Response,URL,Buffer,AbortSignal,process:{env},
     getAppConfig:()=>config,consumeRate:async(_c,bucket,limit,seconds)=>rates.push({bucket,limit,seconds}),
     safeError:error=>({code:error.code||'INTERNAL_ERROR',status:error.status||500}),AppError,
     getCoachPresentation,coachOpeningIntro,coachSessionOpeningLine,coachSpokenText,coachOpeningRecordingLine,
