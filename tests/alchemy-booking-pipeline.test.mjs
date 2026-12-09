@@ -69,3 +69,19 @@ test('server checks practitioner/RLS, prevents double booking and separates paym
   assert.match(chooser,/credentials: "same-origin", cache: "no-store"/)
   assert.match(chooser,/data-booking-cart-link/)
 })
+
+
+test('messenger-only contact UI never starts the hidden legacy booking status request', () => {
+  const chooser = read('components/contact-channel-chooser.tsx')
+  const policy = read('lib/crm/website-messenger-only.mjs')
+  const effect = chooser.slice(chooser.indexOf('// Never trust a typed name'), chooser.indexOf('async function checkBookingStatus()'))
+  assert.match(effect,/if \(!bookingSku \|\| websiteMessengerOnlyUi\(\)\) return;\s*let active = true;\s*fetch\("\/api\/service-enquiries\/booking-status"/)
+  assert.match(effect,/credentials: "same-origin", cache: "no-store"/)
+  assert.match(effect,/status\.bookingSku !== bookingSku/)
+  assert.match(effect,/setBookingConfirmed\(status\.booked === true\)/)
+  assert.match(chooser,/if \(websiteMessengerOnlyUi\(\)\) return <div data-contact-channel-chooser/)
+  assert.match(policy,/NEXT_PUBLIC_HH_WEBSITE_MESSENGER_ONLY!=="false"/)
+  const explicit = chooser.slice(chooser.indexOf('async function checkBookingStatus()'), chooser.indexOf('async function checkBookingStatus()')+1500)
+  assert.match(explicit,/fetch\("\/api\/service-enquiries\/booking-status"/)
+  assert.match(explicit,/status\.bookingSku !== bookingSku/)
+})

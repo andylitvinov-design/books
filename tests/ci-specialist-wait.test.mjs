@@ -1841,3 +1841,52 @@ test('P0: more than twelve protected overlapping paths reuse only a byte-identic
   assert.equal(await prove({...f,cmp:{...f.cmp,files:[{filename:p,status:'modified'}]},rows:[{filename:p,status:'M'}]}),false,p);
  assert.equal(await verifiedEquivalentProtectedMergeTree({commit:async()=>{throw Error('GitHub unavailable')}},f.ctx,f.live,f.target,f.cmp,f.rows,f.tested),false);
 });
+
+test('final gate refreshes pending mergeability only for an eligible complete tree comparison',async()=>{
+ const f=equivalentMergeFixture();
+ const files={base:new Map(),current:new Map(),testedMergeSha:f.tested,changedRows:[
+  ...f.rows,{filename:'.github/workflows/hh-pr-core-release.yml',status:'M'},
+ ]};
+ async function gate({tree=f.commits[f.current].tree,delta=f.cmp,
+   initial={...f.live,mergeable:null,merge_commit_sha:null},afterWait=()=>f.live}={}) {
+  const waits=[];
+  const api={
+   pr:async()=>waits.length ? afterWait(waits.length) : initial,
+   target:async()=>f.target,
+   compare:async()=>delta,
+   commit:async id=>id===f.current?{...f.commits[id],tree}:f.commits[id],
+   runs:async()=>[],
+  };
+  const verdict=verify(api,f.ctx,files,{
+   maxWaitMs:10000,sleep:async ms=>{waits.push(ms);},
+  });
+  return {verdict,waits};
+ }
+ const accepted=await gate();
+ assert.equal((await accepted.verdict).acceptedBase,f.target);
+ assert.deepEqual(accepted.waits,[1000]);
+ const different=await gate({tree:{sha:'1'.repeat(40)}});
+ await assert.rejects(different.verdict,/PRODUCTION_BASE_CHANGED/);
+ assert.deepEqual(different.waits,[1000]);
+ const lockfile=await gate({delta:{...f.cmp,files:[
+  ...f.cmp.files,{filename:'package-lock.json',status:'modified'},
+ ]}});
+ await assert.rejects(lockfile.verdict,/PRODUCTION_BASE_CHANGED/);
+ assert.deepEqual(lockfile.waits,[]);
+ const conflict=await gate({afterWait:()=>({...f.live,mergeable:false})});
+ await assert.rejects(conflict.verdict,/MERGE_CONFLICT/);
+ assert.deepEqual(conflict.waits,[1000]);
+
+ const stale={...f.live,base:{...f.live.base,sha:f.target},merge_commit_sha:f.tested};
+ const recovered=await gate({initial:stale,afterWait:attempt=>attempt===1?stale:f.live});
+ assert.equal((await recovered.verdict).acceptedBase,f.target);
+ assert.deepEqual(recovered.waits,[1000,2000]);
+ const stillStale=await gate({initial:stale,afterWait:()=>stale});
+ await assert.rejects(stillStale.verdict,/PRODUCTION_BASE_CHANGED/);
+ assert.deepEqual(stillStale.waits,[1000,2000,4000]);
+ const staleLockfile=await gate({initial:stale,delta:{...f.cmp,files:[
+  ...f.cmp.files,{filename:'package-lock.json',status:'modified'},
+ ]}});
+ await assert.rejects(staleLockfile.verdict,/PRODUCTION_BASE_CHANGED/);
+ assert.deepEqual(staleLockfile.waits,[]);
+});

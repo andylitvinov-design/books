@@ -66,6 +66,14 @@ on:
       - 'tests/talisman-google-checkout.test.mjs'
       - 'tests/temple-insights-compact-cta.test.mjs'
       - 'tests/temple-support-hub.test.mjs'
+      # Existing leaf Temple presentation/content has its own real program
+      # journey in this suite. Shared dashboard/auth/checkout are never scoped.
+      - 'components/app/temple-mysteries-landing.jsx'
+      - 'components/app/temple-mysteries-landing.module.css'
+      - 'lib/app/temple-mysteries.mjs'
+      - 'lib/app/temple-channel-pages.mjs'
+      - 'tests/temple-mysteries.test.mjs'
+      - 'tests/temple-tradition-pages.test.mjs'
       - 'app/**/holistic-support/**'
       - 'app/**/services/**'
       - 'app/**/toronto/**'
@@ -219,9 +227,8 @@ jobs:
     defaults:
       run:
         shell: bash
-    # Full verified browser acceptance has exceeded 20m only in post-PASS
-    # artifact/cache cleanup; preserve coverage and avoid false CANCELLED.
-    # 23m is a hard ceiling, not extra test work or a new deployment.
+    # Retain the original 23-minute ceiling. Cache publication is optional
+    # and must not consume the final browser/diagnostic/cleanup budget.
     timeout-minutes: 23
     env:
       CI: 'true'
@@ -230,6 +237,9 @@ jobs:
       HH_PUBLIC_QA_ORIGIN: http://127.0.0.1:3100
       HH_PLAYWRIGHT_PACKAGE: /tmp/hh-public-services-tools/node_modules/playwright
     steps:
+      - name: Record Public Services job budget start
+        id: job_clock
+        run: echo "epoch=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -319,6 +329,9 @@ jobs:
         run: node scripts/ci-public-services-plan.mjs
       - name: Verify fail-closed Public Services routing
         run: node --test tests/ci-public-services-plan.test.mjs
+      - name: Verify Temple presentation and channel contracts
+        if: steps.scope.outputs.reason == 'PROTECTED_TEMPLE_PROGRAMS_ONLY'
+        run: node --test tests/temple-mysteries.test.mjs tests/temple-tradition-pages.test.mjs
       - name: Verify independent public CI release proof (no store/payment browsers)
         if: ${{ github.event_name == 'pull_request' && steps.scope.outputs.release_proof == 'true' }}
         run: node --test tests/ci-public-release-evidence.test.mjs
@@ -460,6 +473,7 @@ jobs:
         id: public_acceptance
         env:
           HH_PUBLIC_CASES: ${{ steps.scope.outputs.cases }}
+          HH_PUBLIC_SERVICES_SECTION: ${{ steps.scope.outputs.section }}
           HH_PUBLIC_METRICS: ${{ steps.scope.outputs.metrics }}
           # Both locale shards must pass; manual dispatch retains serial QA.
           HH_PUBLIC_SERVICES_SHARD: all
@@ -545,30 +559,34 @@ jobs:
               tail -n 3 "$log" || true
             fi
             printf '%s,%s,%s\n' "$label" "$outcome" "$((SECONDS-started))" >> artifacts/public-services-production/timings.csv
+            # On PRs, stop this lane immediately after a real case failure.
+            # Full manual QA continues to collect every diagnostic.
+            if (( code != 0 )) && [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then exit "$code"; fi
             return "$code"
           }
-          # Balanced by measured run 45528356162 (about 521s vs 518s,
-          # compared with 746s vs 293s previously). Same case set, two lanes,
-          # independent browser contexts and unchanged per-case exit gates.
+          # Dec 8 full run 48091781979: 511s vs 451s in fixed lanes.
+          # Move 12s Alchemy and 19s cart to the lighter lane (estimated
+          # 480s vs 482s at that baseline). Retain two lanes and the existing
+          # bounded main shards; no sustained third worker under CPU pressure.
           lane_a() {
             local failed=0
-            run_case "verify-alchemy-one-screen.mjs" node scripts/verify-alchemy-one-screen.mjs || failed=1
             run_case "verify-public-services-production.mjs" node scripts/verify-public-services-production.mjs || failed=1
-            run_case "verify-service-cart-browser.mjs" node scripts/verify-service-cart-browser.mjs || failed=1
             run_case "verify-holistic-topics-browser.mjs" node scripts/verify-holistic-topics-browser.mjs || failed=1
             return "$failed"
           }
           lane_b() {
             local failed=0
+            run_case "verify-home-consultation-first-screen.mjs" node scripts/verify-home-consultation-first-screen.mjs || failed=1
+            run_case "verify-alchemy-one-screen.mjs" node scripts/verify-alchemy-one-screen.mjs || failed=1
             run_case "verify-holistic-support-recommendations-mobile.mjs" node scripts/verify-holistic-support-recommendations-mobile.mjs || failed=1
             run_case "verify-ideas-mobile-browser.mjs" node scripts/verify-ideas-mobile-browser.mjs || failed=1
             run_case "verify-holistic-master-browser.mjs" node scripts/verify-holistic-master-browser.mjs || failed=1
-            run_case "verify-home-consultation-first-screen.mjs" node scripts/verify-home-consultation-first-screen.mjs || failed=1
             run_case "verify-business-quiz-mobile.mjs" node scripts/verify-business-quiz-mobile.mjs || failed=1
             run_case "verify-reiki-mobile-order-browser.mjs" node scripts/verify-reiki-mobile-order-browser.mjs || failed=1
             run_case "verify-talisman-google-checkout-browser.mjs" node scripts/verify-talisman-google-checkout-browser.mjs || failed=1
             run_case "verify-storefront-shop-browser.mjs" node scripts/verify-storefront-shop-browser.mjs || failed=1
             run_case "verify-academy-messenger-order.mjs" node scripts/verify-academy-messenger-order.mjs || failed=1
+            run_case "verify-service-cart-browser.mjs" node scripts/verify-service-cart-browser.mjs || failed=1
             run_case "verify-direction-focus-mobile.mjs" node scripts/verify-direction-focus-mobile.mjs || failed=1
             return "$failed"
           }
@@ -577,8 +595,40 @@ jobs:
           lane_b &
           lane_b_pid=$!
           trap 'kill "$lane_a_pid" "$lane_b_pid" "$SERVER_PID" 2>/dev/null || true' EXIT
-          wait "$lane_a_pid" || { echo "::error::Public Services acceptance lane A failed"; status=1; }
-          wait "$lane_b_pid" || { echo "::error::Public Services acceptance lane B failed"; status=1; }
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # Fail immediately on the first failed lane rather than waiting
+            # for an unrelated multi-minute successful lane. Success still
+            # requires both lanes; manual QA still collects all case evidence.
+            finished=''
+            if wait -n -p finished "$lane_a_pid" "$lane_b_pid"; then
+              if [[ "${finished:-}" == "$lane_a_pid" ]]; then
+                wait "$lane_b_pid" || status=1
+              elif [[ "${finished:-}" == "$lane_b_pid" ]]; then
+                wait "$lane_a_pid" || status=1
+              else
+                status=1
+              fi
+            else
+              wait_code=$?
+              # bash wait -n may see no running job if both fast lanes
+              # already exited. Reap their exact statuses, never infer PASS.
+              if (( wait_code == 127 )) && [[ -z "${finished:-}" ]]; then
+                wait "$lane_a_pid" || status=1
+                wait "$lane_b_pid" || status=1
+              else
+                status=1
+                kill "$lane_a_pid" "$lane_b_pid" 2>/dev/null || true
+              fi
+            fi
+            if (( status != 0 )); then
+              echo "::error::Public Services acceptance failed; stopping remaining PR cases"
+              cat artifacts/public-services-production/timings.csv
+              exit 1
+            fi
+          else
+            wait "$lane_a_pid" || { echo "::error::Public Services acceptance lane A failed"; status=1; }
+            wait "$lane_b_pid" || { echo "::error::Public Services acceptance lane B failed"; status=1; }
+          fi
           # Measure unladen production TTFB *after* browsers finish, never under
           # concurrent test load; do not save HTML, Flight bodies or private data.
           if [[ "$HH_PUBLIC_METRICS" == true ]]; then
@@ -624,10 +674,34 @@ jobs:
             artifacts/academy-messenger-order/
           retention-days: 7
           if-no-files-found: warn
-      # Explicit save also works after browser failure: a successful, exact
-      # production build is still reusable on a subsequent push to THIS PR.
+      # Optional cache publication must never consume the critical acceptance
+      # tail. A long or failed acceptance, large cache, or unknown clock skips
+      # the write; existing read-only protected/PR cache restores stay enabled.
+      - name: Check optional PR-local compiler cache write budget
+        id: cache_budget
+        if: ${{ success() && github.event_name == 'pull_request' && steps.public_acceptance.outcome == 'success' && steps.public_acceptance.outputs.build_ok == 'true' && steps.next_cache.outputs.cache-hit != 'true' }}
+        env:
+          HH_PUBLIC_JOB_START_EPOCH: ${{ steps.job_clock.outputs.epoch }}
+        run: |
+          node --input-type=module <<'HH_CACHE_BUDGET'
+          import {appendFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          import {publicServicesCacheSaveBudget} from './scripts/ci-public-services-plan.mjs';
+          let save=false;
+          try {
+            const start=Number(process.env.HH_PUBLIC_JOB_START_EPOCH);
+            const now=Math.floor(Date.now()/1000);
+            if(publicServicesCacheSaveBudget(start,now,1)){
+              const raw=execFileSync('du',['-sk','.next/cache'],{encoding:'utf8',timeout:3000});
+              const size=Number(raw.trim().split(/\s+/)[0]);
+              save=publicServicesCacheSaveBudget(start,Math.floor(Date.now()/1000),size);
+            }
+          } catch { /* Unknown optional cache cost => skip the write. */ }
+          appendFileSync(process.env.GITHUB_OUTPUT,'save='+save+'\n');
+          if(!save)console.log('Public Services: optional cache publication skipped to preserve completed acceptance');
+          HH_CACHE_BUDGET
       - name: Save successful PR-local Next.js compiler cache
-        if: ${{ always() && github.event_name == 'pull_request' && steps.public_acceptance.outputs.build_ok == 'true' && steps.next_cache.outputs.cache-hit != 'true' }}
+        if: ${{ success() && steps.cache_budget.outputs.save == 'true' }}
         uses: actions/cache/save@v4
         with:
           path: .next/cache
