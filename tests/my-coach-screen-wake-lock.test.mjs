@@ -55,6 +55,6 @@ test('both existing runtimes hold only active calls and preserve hidden-page pri
   assert.match(source,/createCoachScreenWakeLock\(\{navigatorLike:navigator,documentLike:document\}\)/)
   assert.match(source,/screenWakeLock\?\.setActive\(coachScreenNeedsWake/)
   assert.match(source,/screenWakeLock\?\.release\(\)/)
-  assert.match(source,/visibilityState==='hidden'\)(?:r\.park\(\)|pauseSession\(\))/)
+  assert.match(source,/visibilityState==='hidden'\)(?:r\.park\(\{keepPractice:|pauseSession\(\))/)
  }
 })
