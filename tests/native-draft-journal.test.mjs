@@ -226,3 +226,27 @@ test('malformed, duplicated and wrong-scope raw chunks fail closed on recheck',(
  assert.throws(()=>recheckNativeDraftHistory(sessionId,spec,[entry,entry]),/SCOPE/)
  assert.throws(()=>recheckNativeDraftHistory(sessionId,spec,[{...entry,text:'changed'}]),/INVALID/)
 })
+
+
+test('draft field history preserves unverified and rejected replies next to later valid evidence',async()=>{
+ const {remote,writer}=recorder()
+ writer.append(coach(spec.fields[0].question))
+ writer.append(client('Unreliable recognition',2),{inputFinal:true})
+ writer.append([],{inputRejected:true,atMs:at+3})
+ writer.append(coach(spec.fields[0].question,4))
+ writer.append(client('A considered outcome',5),{inputFinal:true})
+ writer.append([...client('A considered outcome',6),...coach('Thank you.',6)])
+ writer.append(client('A separate discussion',7))
+ assert.equal(await writer.flush(),true)
+ const history=await readNativeDraftHistory({fetcher:remote.fetcher,accountId,sessionId,spec})
+ const checked=recheckNativeDraftHistory(sessionId,spec,history)
+ assert.equal(checked.rows[0]?.value,'A considered outcome')
+ assert.deepEqual(checked.attempts.map(({fieldId,text,state,sequence})=>({fieldId,text,state,sequence})),[
+  {fieldId:'goal',text:'Unreliable recognition',state:'recognition_uncertain',sequence:2},
+  {fieldId:'goal',text:'A considered outcome',state:'candidate',sequence:5},
+  {fieldId:null,text:'A separate discussion',state:'unresolved',sequence:7}
+ ])
+ assert.equal(checked.attempts[1].questionSequence,4)
+ assert.equal(writer.state().reviewed,false)
+ writer.close()
+})

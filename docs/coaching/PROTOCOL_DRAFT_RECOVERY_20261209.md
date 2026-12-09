@@ -84,3 +84,24 @@ CAS, receipts, deletion and owner separation. Synthetic tests are not evidence o
 a real microphone conversation, physical iPhone playback or production delivery.
 The PR records the actual runs. LIVE requires protected merge, the existing
 hourly production publisher, READY deployment and canonical release-evidence SHA.
+
+## Owner clarification — distinct dialogue, draft and final layers
+
+The encrypted append-only transcript is the source of truth. The profile's recheck
+now exposes a separate field-grouped draft history (including rejected recognition,
+unresolved and unassigned replies) and all saved transcript parts, alongside the
+canonical reviewed entry. The field history is a deterministic projection of the
+same durable source, not a second database or provider memory. A repeated paired
+caption is shown once; every independent reply stays in its original order. Only
+an exact observed authored question binds a field; ambiguous utterances remain
+unassigned and interrupted questions cannot bind a reply. A candidate is not an
+approved result. Existing explicit approval, account checks, encryption and CAS
+remain mandatory.
+
+The background Director forwards every recognized repair reason, not just special
+permission/feedback/gap cases. It sends fixed public field IDs and reason-specific
+advice at the existing idle boundary: respond to the person, clarify the same
+point once if welcome, and leave it open if unclear. It never sends the raw answer
+or starts a separate mandatory model turn; a voluntary further clarification is
+captured and rechecked again. Stop, reflection, consent and practice boundaries
+are preserved. No additional provider calls, schema or paid services.

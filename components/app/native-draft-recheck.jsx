@@ -11,9 +11,14 @@ const words={
  en:{open:'Recheck protocol',loading:'Rechecking the saved transcript…',error:'Could not verify this record and its edition. Retry the check.',same:'Transcript rechecked. There are no new answer variants to confirm.',pending:'These are transcript candidates. Saved answers change only after your confirmation.',openAttempt:'This session is still open. Candidates and the saved record are shown here; no voice conversation is started.',original:'Saved protocol',unmatched:'Some words could not be matched to fields. The original transcript remains in this entry.',skipped:'Skipped'},
  es:{open:'Revisar el protocolo',loading:'Revisando la transcripción guardada…',error:'No se pudo verificar la entrada y su versión. Reintenta la revisión.',same:'Transcripción revisada. No hay nuevas respuestas que confirmar.',pending:'Estas son respuestas propuestas. Las respuestas guardadas solo cambian tras tu confirmación.',openAttempt:'La sesión sigue abierta. Aquí se muestran las propuestas y la entrada guardada; no se inicia una conversación de voz.',original:'Protocolo guardado',unmatched:'Algunas palabras no se pudieron asociar a campos. La transcripción original permanece en esta entrada.',skipped:'Omitido'},
 }
+const auditWords={
+ ru:{draft:'Черновой протокол · история ответов',log:'Полный диалог · все сохранённые части',unassigned:'Без точной привязки к вопросу',candidate:'Кандидат · ожидает подтверждения',unresolved:'Исходный ответ · требует проверки',recognition_uncertain:'Распознавание не подтверждено'},
+ en:{draft:'Draft protocol · answer history',log:'Full dialogue · all saved parts',unassigned:'Not bound to an exact question',candidate:'Candidate · awaiting approval',unresolved:'Original reply · needs review',recognition_uncertain:'Recognition not verified'},
+ es:{draft:'Protocolo borrador · historial de respuestas',log:'Diálogo completo · todas las partes guardadas',unassigned:'Sin pregunta identificada',candidate:'Propuesta · pendiente de confirmación',unresolved:'Respuesta original · pendiente de revisión',recognition_uncertain:'Reconocimiento sin verificar'}
+}
 export default function NativeDraftRecheck({accountId,entry,locale='en',disabled=false}){
- const t=words[locale]||words.en,request=useRef(null),[status,setStatus]=useState('idle'),[result,setResult]=useState(null)
- useEffect(()=>{request.current?.abort();request.current=null;setResult(null);setStatus('idle');return()=>{request.current?.abort();request.current=null}},[accountId,entry.id])
+ const t=words[locale]||words.en,a=auditWords[locale]||auditWords.en,request=useRef(null),[status,setStatus]=useState('idle'),[result,setResult]=useState(null),[showDraft,setShowDraft]=useState(false),[showLog,setShowLog]=useState(false)
+ useEffect(()=>{request.current?.abort();request.current=null;setResult(null);setStatus('idle');setShowDraft(false);setShowLog(false);return()=>{request.current?.abort();request.current=null}},[accountId,entry.id])
  async function recheck(){
   if(!accountId||disabled||status==='loading')return
   request.current?.abort();const abort=new AbortController();request.current=abort;setStatus('loading')
@@ -34,6 +39,16 @@ export default function NativeDraftRecheck({accountId,entry,locale='en',disabled
     spec={result.spec} snapshot={result.snapshot} running={false} reviewOnlyEntry={result.entry}/>:
     <dl>{result.snapshot.rows.map(row=><div key={row.fieldId}><dt>{row.label}</dt><dd>{row.status==='skipped'?t.skipped:row.value}</dd></div>)}</dl>}
    <details><summary>{t.original}</summary><p style={{whiteSpace:'pre-wrap'}}>{result.entry.text}</p></details>
+   <details onToggle={event=>setShowDraft(event.currentTarget.open)}><summary>{a.draft}</summary>
+    {showDraft&&[...result.spec.fields,{id:null,label:a.unassigned}].map(field=>{
+     const attempts=(result.recheck.attempts||[]).filter(attempt=>attempt.fieldId===field.id)
+     if(!attempts.length)return null
+     return <section key={field.id??'unassigned'}><h4>{field.label}</h4><ol>{attempts.map(attempt=><li key={attempt.sequence}><small>{a[attempt.state]}</small><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{attempt.text}</p></li>)}</ol></section>
+    })}
+   </details>
+   <details onToggle={event=>setShowLog(event.currentTarget.open)}><summary>{a.log}</summary>
+    {showLog&&result.history.map(part=><p key={part.id} style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{part.text}</p>)}
+   </details>
   </>}
  </section>
 }
