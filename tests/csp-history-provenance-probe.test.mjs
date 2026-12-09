@@ -52,7 +52,7 @@ test('CSP browser audit identifies the actual My Coach home and keeps visible he
     assert.ok(catalog.includes(marker), 'Real catalog must retain ' + marker);
     assert.ok(helper.includes(marker), 'Browser helper must verify ' + marker);
   }
-  for (const check of ["page.locator('main[data-my-coach-catalog]')", "page.waitForURL(url=>url.pathname===target", "await root.count(),1", "await root.getAttribute('lang'),locale", "waitFor({state:'visible'", "data-my-coach-program-details", "data-home-dialogue-entry", "document.documentElement.scrollWidth<=innerWidth+1"]) {
+  for (const check of ["page.locator('main[data-my-coach-catalog]')", "page.waitForURL(url=>url.pathname===target", "await root.count(),1", "await root.getAttribute('lang'),locale", "waitFor({state:'visible'", "data-my-coach-course-link", "data-my-coach-landing-mode", "aria-pressed", "data-home-dialogue-entry", "document.documentElement.scrollWidth<=innerWidth+1"]) {
     assert.ok(helper.includes(check), 'Home acceptance must retain ' + check);
   }
   for (const source of [audit,history]) {
