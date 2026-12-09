@@ -11,6 +11,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
+import {isV16AssignmentEntry} from '@/lib/app/personality-v16-assignment-marker.mjs'
 import DaybookGoalContext from './daybook-goal-context'
 import {createJournalSessionGuard} from '@/lib/app/daybook-session-guard.mjs'
 import {createGoalWorkspaceMemory} from '@/lib/app/daybook-goal-editor-session.mjs'
@@ -193,7 +194,7 @@ export default function DaybookJournal({locale,...serverRoute}){
   finally{if(token===epoch.current)setBusy(false)}
  }
  const today=localJournalDay(new Date().toISOString(),Intl.DateTimeFormat().resolvedOptions().timeZone)
- const visible=entries.filter(entry=>(tab!=='today'||entry.localDay===today)&&(!query||[progressEventReadable(entry,locale)??guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text,...entry.tags].join(' ').toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale))))
+ const visible=entries.filter(entry=>!isV16AssignmentEntry(entry)&&(tab!=='today'||entry.localDay===today)&&(!query||[progressEventReadable(entry,locale)??guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text,...entry.tags].join(' ').toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale))))
  function entryHref(entry){
   const guide=parseGuideEntry(entry),legacy=parseStageEntry(entry)
   const versionedWeek=goalV2Week(guide?.week)
