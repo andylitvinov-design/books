@@ -44,7 +44,7 @@ import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistor
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
-import {chooseResume,resumeContinueQuestion,resumeChoiceCue,resumeLiveNavigationCue,resumeNavigationReplyCue,resumeAcknowledgementCue,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume,resumeContinueQuestion,resumeChoiceCue,resumeLiveNavigationCue,resumeNavigationReplyCue,resumeAcknowledgementCue,directResumeAcknowledgementMatches,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_HEADER,nativeSemanticNavigationEnabled,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeExplicitNavigationFallback,nativeNavigationResponse,takeNativeNavigationRepair} from '@/lib/coaching/native-semantic-navigation.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
@@ -809,7 +809,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      const semantic=nativeSemanticNavigationEnabled(r.token?.navigationMode)
      // Semantic mode never requires a phrase allowlist to deliver a native reply.
      const select=text=>semantic?null:chooseResume(text,r.locale,{humanSpeech:human,allowContinue:r.pendingRecovery.remaining!==0,continueOffered:r.resumeContinueOffered===true})
-     const navigation=human&&!r.turnDirector?r.inputGate.filterNavigationReply(inputObserved,packet.audio,Date.now(),select):null
+     const navigation=human&&!r.turnDirector?r.inputGate.filterNavigationReply(inputObserved,packet.audio,Date.now(),select,{streamDirect:true}):null
      const observed=navigation?navigation.content:human&&inputObserved?{...inputObserved,outputTranscription:undefined,modelTurn:undefined}:inputObserved
      r.turnDirector?.observeInput(observed)
      const rows=publishCaptions(r,observed)
@@ -819,8 +819,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       r.recoveryAck?.noteAudio()
       if(!r.player.append(data))throw Error()
      }
+     if(navigation?.rejected&&navigation.played){r.player.stop();r.inputGate.playbackEnd(performance.now())}
      if(human&&!r.parked&&!suppressed)for(const data of navigation?.audio||[]){
-      if(semantic&&r.semanticNavigation){
+      if(!semantic||r.semanticNavigation){
        if(!r.semanticNavigationAck){r.semanticNavigationAck=createResumeAcknowledgement();r.recoveryAck=r.semanticNavigationAck}
        r.semanticNavigationAck.noteAudio()
       }
@@ -835,7 +836,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        const navigationContext={humanSpeech:human,pending:true,allowContinue:r.pendingRecovery.remaining!==0,socket,generation:r.pauseGeneration}
         const action=semantic?(r.semanticNavigation?completeNativeNavigation(r.semanticNavigation,row,navigationContext):nativeExplicitNavigationFallback(row,r.locale,navigationContext)):chooseResume(row?.text,r.locale,{humanSpeech:human,rejected:!row||row.rejected===true,allowContinue:r.pendingRecovery.remaining!==0,continueOffered:r.resumeContinueOffered===true})
        r.resumeContinueOffered=false
-       if(semantic&&action&&r.semanticNavigation&&navigation?.delivered&&r.semanticNavigationAck){
+       const coachRow=rows.findLast(v=>v.role==='coach')
+       const nativeAckMatches=semantic?Boolean(r.semanticNavigation):Boolean(action&&directResumeAcknowledgementMatches(coachRow,r.locale,action))
+       if(action&&nativeAckMatches&&navigation?.delivered&&r.semanticNavigationAck){
         // The same native turn supplied the acknowledgement. Verify its audible
         // completion and the journal; never generate a second spoken response.
         const acknowledgement=r.semanticNavigationAck;r.semanticNavigation=null;r.semanticNavigationAck=null
@@ -847,15 +850,17 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
         // On failed recognition the existing on-screen controls remain available.
         if(!navigation?.delivered)publish(r,{notice:r.locale==='ru'?'Голосовой выбор не получен. Можно выбрать продолжение или новую сессию на экране.':'Voice selection was not received. You can choose to continue or start a new session on screen.'})
        }else if(action){
-        if(semantic)clearSemanticNavigation(r)
+        clearSemanticNavigation(r)
         // A late final caption may have revised an earlier non-choice. Retire
         // its remaining PCM before the one authoritative acknowledgement.
         if(navigation?.played){r.player.stop();r.inputGate.playbackEnd(performance.now())}
         void r.resolveRecovery(action,'voice')
        }else if(navigation?.delivered&&row&&!row.rejected){
+        clearSemanticNavigation(r)
         // Gemini already answered the actual question; do not generate again.
         r.resumeContinueOffered=resumeContinueQuestion(rows.findLast(v=>v.role==='coach')?.text,r.locale)
        }else{
+        clearSemanticNavigation(r)
         // No audible verified reply: allow one application repair, never a loop.
         if(navigation?.played){r.player.stop();r.inputGate.playbackEnd(performance.now())}
         if(takeNativeNavigationRepair(r)){

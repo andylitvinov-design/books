@@ -4,6 +4,8 @@ import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_TOOL,nativeNavigationDeclar
 import {geminiOwnerPracticeSetup} from '../lib/coaching/gemini-live-transport.mjs'
 import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
 import {readFileSync} from 'node:fs'
+import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
+import {directResumeAcknowledgementText,directResumeAcknowledgementMatches,resumeLiveNavigationCue,resumeChoiceInstruction} from '../lib/coaching/native-resume-voice-choice.mjs'
 
 const socket={}
 const ctx={pending:true,humanSpeech:true,allowContinue:true,ready:true,socket,generation:1}
@@ -93,11 +95,42 @@ test('missing optional navigation tool cannot strand a clear final voice choice'
 test('pending recovery exposes explicit choice and archived fields separately from active review',()=>{
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(host,/nativeExplicitNavigationFallback\(row,r.locale,navigationContext\)/)
- assert.match(host,/semantic&&action&&r.semanticNavigation&&navigation\?\.delivered&&r.semanticNavigationAck/)
+ assert.match(host,/action&&nativeAckMatches&&navigation\?\.delivered&&r.semanticNavigationAck/)
  assert.match(host,/data-native-resume-choice open>/)
  assert.match(host,/data-native-entry-awaiting-choice/)
  assert.match(host,/data-native-recovery-protocol-preview/)
  assert.match(host,/recoveryPreview\.fields\.map[^\n]+<ProtocolFieldChecks[^\n]+persisted=\{Boolean\(row\)\}/)
  assert.match(host,/recoveryChoice:null,protocolOpen:true/)
  assert.match(host,/Чистовой протокол · проверка ответов/)
+})
+
+
+test('direct Phase 0 plays first native PCM before final ASR without authorizing navigation',()=>{
+ const gate=new NativeCoachInputGate();gate.userSpeech=true
+ const select=()=>{throw Error('direct playback must not authorize or classify a choice')}
+ const stream={streamDirect:true}
+ const first=gate.filterNavigationReply({interimInputTranscription:{text:'начнём'}},['pcm1'],0,select,stream)
+ assert.deepEqual(first.audio,['pcm1']);assert.equal(first.delivered,true)
+ const next=gate.filterNavigationReply({inputTranscription:{text:'начнём заново',finished:true}},['pcm2'],5,select,stream)
+ assert.deepEqual(next.audio,['pcm2'])
+ const end=gate.filterNavigationReply({turnComplete:true},[],10,select,stream)
+ assert.equal(end.delivered,true)
+ const rejected=new NativeCoachInputGate();rejected.userSpeech=true
+ rejected.filterNavigationReply({interimInputTranscription:{text:'maybe'}},['pcm'],0,select,stream)
+ const denied=rejected.filterNavigationReply({inputRejected:true},['late'],10,select,stream)
+ assert.deepEqual(denied.audio,[]);assert.equal(denied.delivered,false);assert.equal(denied.played,true);assert.equal(denied.rejected,true)
+ assert.deepEqual(new NativeCoachInputGate().filterNavigationReply({},['unsolicited'],0,select,stream).audio,[])
+ const legacy=new NativeCoachInputGate();legacy.userSpeech=true
+ assert.deepEqual(legacy.filterNavigationReply({interimInputTranscription:{text:'continue'}},['pcm'],0,()=>null).audio,[])
+})
+test('same-turn direct acknowledgement replaces redundant generation only for matching final words',()=>{
+ for(const locale of ['ru','en'])for(const action of ['continue','restart']){
+  const phrase=directResumeAcknowledgementText(locale,action)
+  assert.equal(directResumeAcknowledgementMatches({role:'coach',text:phrase},locale,action),true)
+  assert.equal(directResumeAcknowledgementMatches({role:'coach',text:phrase+'?'},locale,action),false)
+  assert.equal(directResumeAcknowledgementMatches({role:'client',text:phrase},locale,action),false)
+  assert.equal(directResumeAcknowledgementMatches({role:'coach',text:directResumeAcknowledgementText(locale,action==='continue'?'restart':'continue')},locale,action),false)
+  assert.match(resumeLiveNavigationCue(locale,'merlin',true,false,null,null,null).clientContent.turns[0].parts[0].text,/immediately in this same native audio reply/)
+ }
+ assert.match(resumeChoiceInstruction(),/speak the supplied short acknowledgement immediately/)
 })
