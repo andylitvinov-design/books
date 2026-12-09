@@ -47,6 +47,7 @@ Existing RU/EN native voice admission and ES availability remain unchanged.
 | An admitted microphone caption exceeds the recognition reducer's length limit | Retain the literal source in bounded incomplete fragments without expanding answer/consent recognition. |
 | A final caption is subsequently rejected | Preserve its original text and an append-only rejection boundary; do not turn it into a field candidate. |
 | Network request never resolves | Bound each write/readback; later revisions still stage independently. |
+| Daybook rejects a write/readback with HTTP 429 | Keep the exact immutable operation and wait the full 60-second allowance window. New words and progress still stage locally, but cannot cancel the cooldown. Raw and reviewed writers retain three bounded automatic retries; the final cooldown alone sends nothing. Only an exact ACK retires a queued revision. |
 | Browser closes after local staging | Same-owner encrypted IndexedDB operations replay in original revision order. |
 | Server committed but its response was lost | Reuse the exact operation; authenticated readback may retire only an exact saved source prefix. |
 | Ciphertext removal fails after acknowledgment | A later replay verifies the saved prefix instead of creating a new attempt. |
@@ -98,6 +99,22 @@ later absent. It cannot satisfy opening consent, a reviewed course field or a
 batch confirmation. Existing privacy and safety gates remain in every transport.
 
 ## Validation and release evidence
+
+The pinned Clarity scenario's `optional` and `P2` priorities survive the native
+protocol projection. Optional informational points stay visible, capturable and
+available for explicit correction, but do not hold the stage rail, recovery queue
+or required-coverage completion open. Leaving one unanswered creates neither an
+answer nor a skip. A genuinely pending optional question retains its recovery
+cursor; after it is handled, the next required gap takes precedence. Missing or
+unknown priority and permission/readiness gates remain required. Authored release
+bytes, field identities and the Relax consent/practice reducers are unchanged.
+
+Deterministic regression tests cover a complete 60-second rate-limit window,
+later locally staged answers and progress, ordered idempotent readback, bounded
+retry exhaustion and account close. Separate actual pinned Clarity fixtures cover
+Days 1–3, RU/EN, required gaps, omitted optional fields, cross-coach recovery and
+late explicit review. These are synthetic checks; they do not establish that a
+specific reported phone session hit a rate limit or prove microphone acceptance.
 
 Regression coverage lives in the existing coaching/Core/Specialist suites:
 ordinary encrypted queue and explicit discard; raw/native recheck and final

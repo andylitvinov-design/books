@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {nativeProgressSnapshot,normalizeNativeProgressSnapshot,nativeContinuationCue,nativeContinuationInstruction} from '../lib/coaching/native-session-continuity.mjs'
-import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail,nativeRequiredProtocolFields,nativeVisibleProtocolFields,nativeRehearsalReviewedRow,nativeRehearsalCaptureInstruction} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {clarityReleaseScenario} from '../lib/coaching/clarity-scenario-releases-content.mjs'
 import {geminiLiveNativeResumeMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {expressRelaxResumeReadiness} from '../lib/coaching/express-relax-resume.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
@@ -26,6 +27,96 @@ function driver(capture){
   rejected:()=>capture.observe({inputRejected:true,turnComplete:true},++atMs),
   interrupted:()=>capture.observe({interrupted:true,turnComplete:true},++atMs)}
 }
+
+test('pinned Clarity optional priorities remain visible without becoming required coverage',()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3'])for(const dialogueEdition of [null,NATIVE_ATTUNED_CLARITY_EDITION]){
+  const spec=nativeRehearsalProtocolSpec('clarity',courseSessionId,locale,{personaId,dialogueEdition})
+  const source=clarityReleaseScenario(courseSessionId,'clarity-20261130-timing',locale)
+  const optional=spec.fields.filter(field=>['optional','P2'].includes(source.fields.find(item=>item.id===field.id).priority))
+  assert.ok(optional.length>0)
+  assert.deepEqual(nativeRequiredProtocolFields(spec).map(field=>field.id),spec.fields.filter(field=>!optional.includes(field)).map(field=>field.id))
+  assert.deepEqual(nativeVisibleProtocolFields(spec).map(field=>field.id),spec.fields.map(field=>field.id))
+  for(const field of optional){
+   assert.equal(field.priority,source.fields.find(item=>item.id===field.id).priority)
+   assert.ok(nativeRehearsalCaptureInstruction(spec).includes(field.id))
+  }
+ }
+ const protectedFields=[{id:'required',priority:'P0'},{id:'unknown'},{id:'future',priority:'future'},
+  {id:'work_permission',priority:'optional',kind:'consent'},{id:'practice_readiness',priority:'P2'}]
+ assert.deepEqual(nativeRequiredProtocolFields({program:'clarity',fields:protectedFields}),protectedFields)
+ const relax={program:'anti-stress',fields:[{id:'preference',priority:'optional'}]}
+ assert.deepEqual(nativeRequiredProtocolFields(relax),relax.fields)
+})
+
+test('Day 1 can leave feelings open while a missing authored core point still blocks the next stage',()=>{
+ for(const locale of ['ru','en'])for(const omitImpact of [false,true]){
+  const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'max'})
+  const cap=createNativeRehearsalCapture(id,spec),d=driver(cap),field=name=>spec.fields.find(item=>item.id===name)
+  d.coach(field('situation').question);d.human(locale==='ru'?'В нейтральном примере человек изучает новый распорядок дня.':'The neutral example is a person exploring a new daily routine.')
+  if(!omitImpact){d.coach(field('impact').question);d.human(locale==='ru'?'Распорядок мог бы оставлять больше времени для обычного занятия.':'The routine could leave more time for an ordinary activity.')}
+  d.coach(field('outer_body_health').question);d.human('6')
+  const snapshot=cap.snapshot(),rail=nativeRehearsalStageRail(spec,snapshot,'balance')
+  assert.equal(snapshot.rows.some(row=>row.fieldId==='feelings'),false,'an omitted optional answer is never fabricated or skipped')
+  assert.ok(snapshot.rows.some(row=>row.fieldId==='outer_body_health'))
+  if(omitImpact){
+   assert.equal(cap.checkpointCursor(),'f'+spec.fields.indexOf(field('impact')))
+   assert.equal(cap.stageId(),'situation');assert.equal(rail.blockedByProtocol,true)
+   assert.match(cap.nextCorrection().realtimeInput.text,/Field: impact/)
+  }else{
+   assert.equal(cap.stageId(),'balance');assert.equal(rail.blockedByProtocol,undefined)
+   assert.equal(cap.nextCorrection(),null)
+   assert.notEqual(cap.checkpointCursor(),'f'+spec.fields.indexOf(field('feelings')))
+  }
+ }
+})
+
+test('Day 2 and Day 3 P2 points do not reclaim a resumed stage or prevent required closure',()=>{
+ for(const courseSessionId of ['clarity_day_2','clarity_day_3'])for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('clarity',courseSessionId,locale,{personaId:'max'})
+  const required=nativeRequiredProtocolFields(spec),pending=required.at(-1),cursor='f'+spec.fields.indexOf(pending)
+  const saved=required.slice(0,-1).map(field=>({fieldId:field.id,status:'candidate'}))
+  const progress=nativeProgressSnapshot(spec,saved,cursor)
+  assert.deepEqual(progress.remainingFieldIds,[pending.id])
+  const cap=createNativeRehearsalCapture(id,spec,{resumeCursor:cursor,progress,navigationConfirmed:true}),d=driver(cap)
+  d.coach(pending.question);d.human(locale==='ru'?'Продолжить изучение нейтрального примера.':'Continue exploring the neutral example.')
+  assert.equal(cap.checkpointCursor(),'complete');assert.equal(cap.nextCorrection(),null)
+  assert.deepEqual(cap.snapshot().rows.map(row=>row.fieldId),[pending.id])
+  const complete=nativeProgressSnapshot(spec,[...saved,...cap.snapshot().rows],'complete')
+  assert.equal(complete.pendingFieldId,null);assert.deepEqual(complete.remainingFieldIds,[])
+  const rail=nativeRehearsalStageRail(spec,{...cap.snapshot(),rows:[...saved,...cap.snapshot().rows]},pending.stage)
+  assert.equal(rail.blockedByProtocol,undefined)
+  assert.ok(spec.fields.filter(field=>field.priority==='P2').every(field=>!complete.completedFieldIds.includes(field.id)&&!complete.skippedFieldIds.includes(field.id)))
+ }
+})
+
+test('a requested optional point remains capturable and explicitly reviewable after required coverage',()=>{
+ const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1','en',{personaId:'max'}),field=spec.fields.find(item=>item.id==='feelings')
+ const saved=nativeRequiredProtocolFields(spec).map(item=>({fieldId:item.id,status:'candidate'})),cursor='f'+spec.fields.indexOf(field)
+ const progress=nativeProgressSnapshot(spec,saved,cursor)
+ assert.equal(progress.pendingFieldId,field.id);assert.deepEqual(progress.remainingFieldIds,[field.id])
+ const cap=createNativeRehearsalCapture(id,spec,{resumeCursor:cursor,progress,navigationConfirmed:true}),d=driver(cap)
+ d.coach(field.question);d.human('A quiet sense of curiosity could arise in the example.')
+ assert.equal(cap.checkpointCursor(),'complete')
+ assert.equal(cap.snapshot().rows[0].fieldId,field.id)
+ assert.deepEqual(nativeRehearsalReviewedRow(spec,cap.snapshot().rows[0]),cap.snapshot().rows[0])
+ d.human('Please return to field '+(spec.fields.indexOf(field)+1))
+ assert.match(cap.nextCorrection().realtimeInput.text,/Field: feelings/)
+ d.coach(field.question);d.human('A calm sense of interest could arise in the example.')
+ assert.equal(cap.snapshot().rows[0].value,'A calm sense of interest could arise in the example.')
+ assert.equal(cap.checkpointCursor(),'complete')
+})
+
+test('an unresolved optional answer can remain open when the coach reaches the next authored core point',()=>{
+ const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1','en',{personaId:'max'}),cap=createNativeRehearsalCapture(id,spec),d=driver(cap)
+ const field=name=>spec.fields.find(item=>item.id===name)
+ d.coach(field('situation').question);d.human('The neutral example is a person exploring a new daily routine.')
+ d.coach(field('feelings').question);d.human('Not sure')
+ d.coach(field('impact').question);d.human('The routine could leave more time for an ordinary activity.')
+ assert.equal(cap.snapshot().rows.some(row=>row.fieldId==='feelings'),false)
+ assert.equal(cap.snapshot().rows.some(row=>row.fieldId==='impact'),true)
+ assert.equal(cap.checkpointCursor(),'f'+spec.fields.indexOf(field('outer_body_health')))
+ assert.equal(cap.nextCorrection(),null)
+})
 
 test('reviewed answers produce only field status; actual pending point precedes earlier gaps',()=>{
  const progress=nativeProgressSnapshot(fixture,saved,'f3')
@@ -198,7 +289,7 @@ test('unfinished attuned opening uses the performing coach, one work invitation 
   assert.equal(cap.snapshot().rows.length,1,'one actual work permission is sufficient')
   assert.equal(cap.snapshot().resumeCoachId,'mira')
   assert.equal(cap.snapshot().activeCoachId,'caesar')
-  assert.equal(cap.checkpointCursor(),'f1')
+  assert.equal(cap.checkpointCursor(),'f'+spec.fields.indexOf(nativeRequiredProtocolFields(spec)[1]),'the next core point follows permission; optional feelings stay open')
  }
 })
 

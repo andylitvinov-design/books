@@ -16,7 +16,7 @@ const options={timezone:'America/Toronto',localDay:'2026-12-09'}
 const specFor=(personaId='mira',locale='en',program='clarity',session='clarity_day_1')=>nativeRehearsalProtocolSpec(program,session,locale,{personaId})
 const valueFor=(spec,field,changed=false)=>field.options?field.options[changed?1:0].value:field.kind==='rating'?(changed?'6':'4'):
  spec.locale==='ru'?(changed?'Новый нейтральный пример':'Прежний нейтральный пример'):(changed?'New neutral example':'Previous neutral example')
-function note(spec,{rows=nativeRequiredProtocolFields(spec).map(field=>({fieldId:field.id,label:field.label,status:'candidate',value:valueFor(spec,field)})),cursor='complete',updatedAt=savedAt}={}){
+function note(spec,{rows=(spec.mode==='relax-preferences'?nativeRequiredProtocolFields(spec):spec.fields).map(field=>({fieldId:field.id,label:field.label,status:'candidate',value:valueFor(spec,field)})),cursor='complete',updatedAt=savedAt}={}){
  const snapshot={...createNativeRehearsalCapture(id,spec).snapshot(),rows,resumeCursor:cursor}
  const entry=nativeRehearsalJournalDraft(snapshot,options)
  return {...entry,revision:3,updatedAt,tags:[...entry.tags,nativeElapsedTag(30,geminiOwnerPracticeWindow(spec.program,spec.courseSessionId,spec.coachId))]}
@@ -34,6 +34,26 @@ function changedHistory(spec,config){
  const field=spec.fields.find(field=>field.kind==='text')??spec.fields[0]
  return {field,history:[raw(spec,[{coach:field.question},{client:valueFor(spec,field,true)}],config)]}
 }
+
+test('Clarity closure leaves omitted optional points open and still accepts their explicit reviewed save',async()=>{
+ const spec=specFor(),required=nativeRequiredProtocolFields(spec)
+ const rows=required.map(field=>({fieldId:field.id,label:field.label,status:'candidate',value:valueFor(spec,field)}))
+ const entry=note(spec,{rows}),closed=await discover(spec,entry),optional=spec.fields.find(field=>field.id==='feelings')
+ assert.equal(closed.kind,'closed');assert.equal(nativeCheckpointClosed(entry,spec),true)
+ assert.deepEqual(readNativeCheckpoint(entry,spec).rows.map(row=>row.fieldId),required.map(field=>field.id))
+ assert.equal(readNativeCheckpoint(entry,spec).rows.some(row=>row.fieldId===optional.id),false)
+ const history=[raw(spec,[{coach:optional.question},{client:'A calm sense of curiosity could arise in this example.'}])]
+ const review=nativeClosedDraftReview(closed,spec,history)
+ assert.deepEqual(review.changedRows.map(row=>row.fieldId),[optional.id])
+ let stored=null
+ const writer=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...options,restored:entry,reviewOnly:true,
+  save:async draft=>{stored={...draft,revision:draft.revision+1};return stored}})
+ assert.equal(writer.approve(review.snapshot,optional.id,review.changedRows[0].value,'candidate'),true)
+ assert.equal(await writer.flush(),true)
+ assert.equal(nativeCheckpointClosed(stored,spec),true)
+ assert.equal(readNativeCheckpoint(stored,spec).rows.find(row=>row.fieldId===optional.id).value,review.changedRows[0].value)
+ writer.close()
+})
 
 test('closed generic protocols expose late candidates for every coach and RU/EN program without voice continuation',async()=>{
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const [program,session] of [
