@@ -18,12 +18,12 @@ test('New Year Dream is a separate immutable localized 12-minute release',()=>{
  assert.equal(newYearDreamScenario('xx'),null)
 })
 
-import {createNewYearDreamMusic,NEW_YEAR_DREAM_MUSIC as MUSIC} from '../lib/coaching/new-year-dream-music.mjs'
+import {createNewYearDreamMusic,loadDreamAcousticRecording,NEW_YEAR_DREAM_MUSIC as MUSIC} from '../lib/coaching/new-year-dream-music.mjs'
 import {newYearDreamMusicMode} from '../lib/coaching/new-year-dream-session.mjs'
 const RELEASE=NEW_YEAR_DREAM_RELEASE
 function fakeContext(){
  const sources=[],gains=[];
- const context={state:"running",currentTime:10,destination:{},decodeAudioData:async()=>({duration:96}),
+ const context={state:"running",currentTime:10,destination:{},decodeAudioData:async()=>({duration:MUSIC.durationSeconds}),
  createGain(){const g={gain:{value:0,events:[],cancelScheduledValues(){},setValueAtTime(v){this.value=v},linearRampToValueAtTime(v,t){this.value=v;this.events.push([v,t])}},connect(){},disconnect(){this.disconnected=true}};gains.push(g);return g},
  createBufferSource(){const s={start(){this.started=true},stop(t){this.stops=(this.stops||[]).concat(t)},connect(g){this.connectedTo=g},disconnect(){this.disconnected=true}};sources.push(s);return s}};
  return {context,sources,gains};
@@ -32,9 +32,9 @@ function check(ok,message){if(!ok)throw Error(message)}
 async function checkMusic(){
  const {context,sources,gains}=fakeContext();let calls=0;
  const createAbortController=()=>({signal:{},abort(){}});
- const response=()=>({ok:true,arrayBuffer:async()=>({byteLength:44+96*24000*2})});
- const fetcher=async path=>{check(path===MUSIC.asset,"wrong asset");calls++;return response()};
- const a=createNewYearDreamMusic({context,sessionId:"attempt-1",release:RELEASE,fetcher,createAbortController});
+ const response=()=>({byteLength:MUSIC.bytes});
+ const loadRecording=async()=>{calls++;return response()};
+ const a=createNewYearDreamMusic({context,sessionId:"attempt-1",release:RELEASE,enabled:true,loadRecording,createAbortController});
  const scope={sessionId:"attempt-1",release:RELEASE,authorizedPrivate:true,active:true,practiceConsent:true,safe:true};
  check(await a.prepare(),"prepare failed");check(calls===1&&sources.length===0,"preload played");
  a.setActivity("coach");a.updateStage({...scope,stageId:"clarify"});check(sources.length===0,"intro played");
@@ -54,14 +54,14 @@ async function checkMusic(){
  a.updateStage({...scope,stageId:"future"});check(sources.length===2,"terminal return revived");
  a.dispose();check(calls===1,"repeated download");
  const b=fakeContext();let resolve;
- const c=createNewYearDreamMusic({context:b.context,sessionId:"attempt-1",release:RELEASE,fetcher:()=>new Promise(r=>{resolve=r}),createAbortController});
+ const c=createNewYearDreamMusic({context:b.context,sessionId:"attempt-1",release:RELEASE,enabled:true,loadRecording:()=>new Promise(r=>{resolve=r}),createAbortController});
  c.updateStage({...scope,stageId:"ground"});c.setActivity("coach");await Promise.resolve();
  c.pause();resolve(response());await Promise.resolve();await Promise.resolve();await Promise.resolve();
  c.updateStage({...scope,stageId:"ground"});c.setActivity("coach");
  check(b.sources.length===0,"late decode revived paused session");c.dispose();
- const d=fakeContext();const e=createNewYearDreamMusic({context:d.context,sessionId:"attempt-1",release:RELEASE,fetcher:async()=>({ok:false}),createAbortController});
+ const d=fakeContext();const e=createNewYearDreamMusic({context:d.context,sessionId:"attempt-1",release:RELEASE,enabled:true,loadRecording:async()=>{throw Error("unavailable")},createAbortController});
  e.updateStage({...scope,stageId:"ground"});e.setActivity("coach");check(await e.prepare()===false&&d.sources.length===0,"asset failure not silent");e.dispose();
- const f=fakeContext();const g=createNewYearDreamMusic({context:f.context,sessionId:"attempt-1",release:RELEASE,fetcher:async()=>response(),createAbortController});
+ const f=fakeContext();const g=createNewYearDreamMusic({context:f.context,sessionId:"attempt-1",release:RELEASE,enabled:true,loadRecording:async()=>response(),createAbortController});
  await g.prepare();g.updateStage({...scope,stageId:"ground"});g.setActivity("coach");
  g.updateStage({...scope,stageId:"ground",safe:false});check(f.sources[0].stops.includes(0),"safety did not stop");
  g.updateStage({...scope,stageId:"ground"});g.setActivity("coach");check(f.sources.length===1,"unsafe practice restarted");g.dispose();
@@ -123,7 +123,7 @@ async function exerciseDreamLiveAudio(){
  const binding={sessionId:"session",connectionId:"connection",courseSessionId:NEW_YEAR_DREAM_ID,release:NEW_YEAR_DREAM_RELEASE,provider:"gemini_live",authorizedPrivate:true};
  let route=true,created=0,mirrored=0,ends=0,failures=0;
  const createMusic=()=>{created++;return {prepare:async()=>true,updateStage:s=>events.push("stage:"+s.stageId),setActivity:a=>events.push("activity:"+a),setMuted:m=>events.push("muted:"+m),setEnabled:m=>events.push("enabled:"+m),pause:()=>events.push("pause"),dispose:()=>events.push("dispose")}};
- const make=()=>createDreamLiveAudio({context,binding,createMusic,routeAccepted:()=>route,onUnavailable:()=>failures++});
+ const make=()=>createDreamLiveAudio({context,binding,createMusic,musicEnabled:true,routeAccepted:()=>route,onUnavailable:()=>failures++});
  const scope={sessionId:binding.sessionId,connectionId:binding.connectionId,release:binding.release,active:true,safe:true,practiceConsent:"accepted",consentTurnId:"consent"};
  const event=(revision,stageId,delivery,extra={})=>({...scope,revision,stageId,delivery,...extra});
  checkLive(createDreamLiveAudio({context,binding:{...binding,provider:"gemini_live_free"},createMusic})===null,"free provider accepted");
@@ -214,4 +214,30 @@ test('voice load deadline aborts only the stale narration and does not block the
  resolve({ok:true,headers:{get:k=>k==='content-type'?'audio/mpeg':'2048'},arrayBuffer:async()=>({byteLength:2048})})
  for(let i=0;i<12;i++)await Promise.resolve()
  assert.equal(starts,0);a.dispose()
+})
+
+
+test('Dream acoustic master: explicit opt-in, fixed signed object, and verified MP3 bytes',async()=>{
+ const bytes=new ArrayBuffer(MUSIC.bytes),signed=MUSIC.origin+MUSIC.objectPath+'?token=fixture.header.signature'
+ const receipt={id:MUSIC.id,mime:'audio/mpeg',bytes:MUSIC.bytes,reviewStage:'technical_preview',url:signed}
+ let calls=[]
+ const fetcher=(data=receipt,media={})=>async(url,options)=>{
+  calls.push({url,options})
+  if(url===MUSIC.asset)return {ok:true,json:async()=>data}
+  return {ok:true,headers:{get:k=>k==='content-type'?'audio/mpeg':String(MUSIC.bytes)},arrayBuffer:async()=>bytes,...media}
+ }
+ assert.equal(await loadDreamAcousticRecording({fetcher:fetcher(),verifySha256:async b=>b===bytes}),bytes)
+ assert.equal(calls.length,2);assert.equal(calls[0].options.method,'POST')
+ assert.deepEqual(JSON.parse(calls[0].options.body),{action:'open',assetId:MUSIC.id})
+ assert.equal(calls[1].options.credentials,'omit');assert.equal(calls[1].options.referrerPolicy,'no-referrer')
+ for(const bad of [{...receipt,url:'https://attacker.example/'+MUSIC.id},{...receipt,url:signed+'&extra=1'},{...receipt,url:MUSIC.origin+'/storage/v1/object/sign/other/private.mp3?token=fixture.header.signature'},{...receipt,reviewStage:'private'},{...receipt,id:'wrong'},{...receipt,bytes:5}]){
+  calls=[];await assert.rejects(loadDreamAcousticRecording({fetcher:fetcher(bad),verifySha256:async()=>true}));assert.equal(calls.length,1)
+ }
+ calls=[];await assert.rejects(loadDreamAcousticRecording({fetcher:fetcher(receipt),verifySha256:async()=>false}));assert.equal(calls.length,2)
+ const {context,sources}=fakeContext()
+ const a=createNewYearDreamMusic({context,sessionId:'selected',release:RELEASE,loadRecording:async()=>bytes,createAbortController:()=>({signal:{},abort(){}})})
+ const scope={sessionId:'selected',release:RELEASE,authorizedPrivate:true,active:true,practiceConsent:true,safe:true,stageId:'ground'}
+ a.updateStage(scope);a.setActivity('quiet');assert.equal(await a.prepare(),false);assert.equal(sources.length,0)
+ a.setEnabled(true);assert.equal(await a.prepare(),true);assert.equal(sources.length,1)
+ a.dispose()
 })
