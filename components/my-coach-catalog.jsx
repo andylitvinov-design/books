@@ -21,12 +21,15 @@ import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import MyCoachEditorialCard, { MyCoachEditorialShortcut } from './my-coach-editorial-card'
 import { HeaderCreditProfile } from './header-credit-profile'
-import { MandatoryMessengerActions } from './mandatory-messenger-actions'
 import { whatsappEnquiryUrl, telegramEnquiryUrlFromWhatsApp } from '@/lib/whatsapp-enquiry'
 
 // Expanded coach profile only; do not load its controls before first paint.
 const MyCoachCommunicationStyle = dynamic(() => import('./my-coach-communication-style'), { ssr: false })
 const IdeasDiscovery = dynamic(() => import('./ideas-discovery').then(module => module.IdeasDiscovery), { ssr: false })
+const MyCoachMessengerActions = dynamic(
+  () => import('./mandatory-messenger-actions').then(module => module.MandatoryMessengerActions),
+  { ssr: false },
+)
 
 const words = {
   en: {
@@ -839,9 +842,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <div className={styles.humanContact} hidden={!humanContactOpen}
             id="my-coach-human-andrey-channels" role="region" aria-label={h.contactLabel}
             data-my-coach-human-message-menu>
-            <MandatoryMessengerActions locale={lang} whatsappUrl={humanMessageUrl}
+            {humanContactOpen && <MyCoachMessengerActions locale={lang} whatsappUrl={humanMessageUrl}
               telegramUrl={telegramEnquiryUrlFromWhatsApp(humanMessageUrl)}
-              label={h.contactLabel} compact />
+              label={h.contactLabel} compact />}
           </div>
         </div>
         <p className={styles.humanNote}>{h.note}</p>
