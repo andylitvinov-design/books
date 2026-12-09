@@ -906,16 +906,16 @@
 /* 2026-12-08 owner-approved My Coach mock. Scope to the existing catalog only.
    Preserve the real media and auth action; reserve a separate CTA strip so
    its hitbox never covers the portrait. Shared dock is maintained in #6439. */
-:global([data-my-coach-catalog]) {
+.catalogRoot[data-my-coach-catalog] {
   background:linear-gradient(#23170f 0 222px,#f8efdd 222px 100%) !important;
 }
-:global([data-my-coach-catalog]) .stickyHeader {
+.catalogRoot[data-my-coach-catalog] .stickyHeader {
   background:#23170f; border-radius:0; color:#fff4da;
   backdrop-filter:none; -webkit-backdrop-filter:none;
 }
-:global([data-my-coach-catalog]) .stickyHeader > a {color:#fff4da;font-weight:700}
-:global([data-my-coach-catalog]) .stickyHeader .localePill,
-:global([data-my-coach-catalog]) .stickyHeader .helpPill {
+.catalogRoot[data-my-coach-catalog] .stickyHeader > a {color:#fff4da;font-weight:700}
+.catalogRoot[data-my-coach-catalog] .stickyHeader .localePill,
+.catalogRoot[data-my-coach-catalog] .stickyHeader .helpPill {
   color:#fff4da;background:#36271a;border-color:#d8bc81;box-shadow:none;
 }
 .landing .heroHeading {padding:10px 4px 8px!important;background:#23170f}
@@ -950,7 +950,7 @@
 .compactCourseArt[data-art=mountain] {background-image:url('/images/holistic-house/course-focus-mountain-boy.webp')!important}
 .landing .coachRailHeading h2 {color:#103e31}
 @media(max-width:540px){
-  :global([data-my-coach-catalog]) {background:linear-gradient(#23170f 0 166px,#f8efdd 166px 100%)!important;padding-inline:10px}
+  .catalogRoot[data-my-coach-catalog] {background:linear-gradient(#23170f 0 166px,#f8efdd 166px 100%)!important;padding-inline:10px}
   .landing .heroHeading {padding:2px 0 5px!important}
   .landing .heroHeading .titleRow h1 {font-size:clamp(27px,8vw,34px)!important}
   .landing .landingKindButton {font-size:clamp(11px,3.25vw,14px)}

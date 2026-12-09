@@ -92,7 +92,8 @@ test("Ideas rolling preview iPhone bug regression: first selected phrase is show
  assert.ok(render.includes('height*(0.75-0.48*progress)'),"each phrase moves slowly up the real screen");
  assert.ok(render.includes('ctx.fillText(part,width*0.5,lineY,maxWidth)'),"real video Canvas draws text");
  assert.ok(render.includes('textScale === "small"')&&render.includes('textScale === "large"'));
- assert.ok(cmp.includes('onResetPreview();onChange(old=>'),"size slider refreshes the first actual phrase");
+ assert.match(cmp,/data-video-ideas-text-size[\s\S]*?const textScale=scaleValues\[Number\(event\.currentTarget\.value\)\];\s*onResetPreview\(\);\s*onChange\(old=>\(\{\.\.\.old,textScale\}\)\)/,
+   "size slider reads the event before resetting the preview and updating the first actual phrase");
  assert.ok(cmp.includes('motion:"rise"'),"Ideas enables rolling renderer");
  assert.ok(studio.includes('paintSingleVideoTextOverlay(ctx,previewSeekSeconds,singleTextSource,affirmationLines,affirmations,duration,cinematicPlan,timelineTextClips,reelModeActive)'));
  assert.equal((studio.match(/paintSingleVideoTextOverlay\(ctx,/g)||[]).length,5,

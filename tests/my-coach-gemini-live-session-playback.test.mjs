@@ -239,10 +239,11 @@ test('the public default uses Native admission and does not upload a speculative
   for(let i=0;i<7;i++){
     captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)})
     assert.equal(h.sent.length,before,'candidate PCM remains browser-local')
+    assert.equal(h.r.player.requestedVolume,1,'unconfirmed overlap never changes coach gain')
     assert.equal(h.r.inputEvidence,undefined,'a probe cannot authorize provider captions')
     assert.equal(watch.length,deadlines,'a probe cannot create a reply deadline')
   }
-  assert.equal(h.r.player.requestedVolume,0,'local mute verifies the residual onset')
+  assert.equal(h.r.player.requestedVolume,1,'candidate verification never mutes the speaker')
   captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)})
   assert.deepEqual(h.events.interruptions,['Tell me what matters.'])
   assert.equal(h.sent.length-before,8,'confirmed onset is released once, in capture order')
@@ -254,15 +255,15 @@ test('the public default uses Native admission and does not upload a speculative
   h.assertLive()
 })
 
-test('a failed overlap probe restores output without evidence or provider audio',()=>{
+test('an unconfirmed overlap leaves output uninterrupted without evidence or provider audio',()=>{
   const h=session()
   h.receive({audio:[coachVoicePcm(2)],output:'No rush.',turnComplete:true})
   for(let i=0;i<12;i++)captureBlock(h,{echo:true})
   const before=h.sent.length
   captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)})
   assert.equal(h.r.duplexCapture.probing,true)
-  assert.equal(h.r.player.requestedVolume,0)
-  for(let i=0;i<8;i++)captureBlock(h,{echo:true})
+  assert.equal(h.r.player.requestedVolume,1)
+  for(let i=0;i<8;i++){captureBlock(h,{echo:true});assert.equal(h.r.player.requestedVolume,1)}
   assert.equal(h.r.player.requestedVolume,1)
   assert.equal(h.r.duplexCapture.probing,false)
   assert.equal(h.r.duplexCapture.held.length,0)
@@ -557,18 +558,20 @@ test('a quiet caller interrupts stronger echo while contaminated onset stays out
   assert.ok(transmittedFrames(h).every(frame=>geminiLiveAudioRms(frame)<.005))
   const beforeSpeech=h.sent.length
   // The first quiet syllable is dominated by loudspeaker echo. It may start
-  // a local probe, but sending that raw mixture would violate echo admission.
-  // Subsequent clean speech after the speaker mute must still reach Gemini.
-  for(let i=0;i<18;i++){
+  // a local candidate, but sending that raw mixture would violate echo admission.
+  // After the confirmed cut, allow the measured acoustic tail to decay.
+  // The cut must still happen promptly; only clean human PCM may reach Gemini.
+  for(let i=0;i<24;i++){
     const frequency=i===0?1125:375
     captureBlock(h,{echo:true,person:t=>.025*Math.sin(2*Math.PI*frequency*t)})
+    if(i===11)assert.equal(h.events.interruptions.length,1,'quiet caller must cut within 384 ms')
   }
   assert.deepEqual(h.events.interruptions,['Reply on speakerphone'])
   assert.equal(h.r.player.playing,false)
   const accepted=transmittedFrames(h).slice(beforeSpeech)
   assert.ok(accepted.length>0)
   assert.ok(accepted.every(frame=>toneAmplitude(frame,1125)<.012),'dominant echo was not uploaded with the quiet first syllable')
-  assert.ok(accepted.some(frame=>toneAmplitude(frame,375)>.012),'the sustained caller reaches the same socket after the mute probe')
+  assert.ok(accepted.some(frame=>toneAmplitude(frame,375)>.012),'the sustained caller reaches the same socket after confirmed cut and echo tail')
   h.assertLive()
 })
 
@@ -584,9 +587,10 @@ test('multiple loudspeaker reflections do not interrupt the coach or hide the qu
   h.receive({audio:[coachVoicePcm(2)],output:'Second reply'})
   for(let i=0;i<18;i++)captureBlock(h,{paths:roomEcho})
   const beforeSpeech=h.sent.length
-  for(let i=0;i<12;i++){
+  for(let i=0;i<24;i++){
     const frequency=i===0?1125:625
     captureBlock(h,{paths:roomEcho,person:t=>.025*Math.sin(2*Math.PI*frequency*t)})
+    if(i===11)assert.equal(h.events.interruptions.length,1,'quiet caller over reflections must cut within 384 ms')
   }
   assert.deepEqual(h.events.interruptions,['Second reply'])
   assert.equal(h.r.player.playing,false)
@@ -903,7 +907,7 @@ test('cold microphone startup connects only after the worklet or fallback can co
     }
     const r={context,stream:{},ended:false,duplexCapture:new NativeDuplexCapture()}
     r.duplexCapture.sample({samples:new Float32Array([.2]),level:.2,frameMs:32,blocked:true,audible:true})
-    const install=runInNewContext('('+section('  async function installCapture(','  function connect(')+')',
+    const install=runInNewContext('('+section('  async function installCapture(','  function retryDirectHandshake(')+')',
       {window:{AudioWorkletNode:WorkletNode},capture(){}})
     const ready=install(r)
     assert.equal(r.duplexCapture.held.length,0,'replacement capture cannot inherit held PCM')
@@ -1025,7 +1029,7 @@ test('capture graph never attaches after a pause invalidates an in-flight workle
     audioWorklet:{addModule:()=>new Promise(resolve=>{finish=resolve})},
     createMediaStreamSource(){assert.fail('obsolete microphone graph attached')},
   }}
-  const install=runInNewContext('('+section('  async function installCapture(','  function connect(')+')',
+  const install=runInNewContext('('+section('  async function installCapture(','  function retryDirectHandshake(')+')',
     {window:{AudioWorkletNode:class{constructor(){events.push('created')}}},capture(){assert.fail('obsolete PCM delivered')}})
   const loading=install(r)
   r.captureEpoch++

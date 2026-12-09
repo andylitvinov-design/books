@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import {ArrowLeft,ArrowRight,Target,Compass,Footprints,Sprout,BookOpen,ChartNoAxesColumn,Flower2,Check,ChevronDown} from 'lucide-react'
 import {DREAMS_LANDING_COPY} from '@/lib/coaching/dreams-landing-copy.mjs'
+import {safePlaceScenario,safePlaceHref} from '@/lib/coaching/dreams-safe-place.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {landingPortrait} from './course-landing'
 import shared from './course-landing.module.css'
@@ -29,6 +30,7 @@ export default function DreamsCoachingLanding({locale='en',course,coach}){
     <p className={s.availability} role="status">{t.preview}</p>
     <a className={s.cta} href="#dreams-programme" data-compact-hero-action>{t.cta}<ArrowRight aria-hidden="true"/></a>
    </header>
+   <section className={s.light} data-dreams-independent-session="dreams-safe-place"><span>Dreams Sessions · 30 {lang==='ru'?'мин':'min'}</span><h2>{safePlaceScenario(lang).title}</h2><p>{safePlaceScenario(lang).description}</p><p>{({ru:'Самостоятельная практика, без живого диалога с ИИ.',en:'Self-guided practice, without live AI dialogue.',es:'Práctica autónoma, sin diálogo de IA en vivo.'})[lang]}</p><Link href={safePlaceHref(lang)+(coach?'?coach='+encodeURIComponent(coach):'')} prefetch={false} className={s.cta}>{({ru:'Открыть практику',en:'Open practice',es:'Abrir práctica'})[lang]}<ArrowRight aria-hidden="true"/></Link></section>
    <section id="dreams-programme" className={s.program} data-course-session-details><h2>{t.program}</h2><p>{t.format}</p>{groups.map((g,i)=><section key={g} data-course-module={i+1} className={s.group}><h3><b>{g}</b> · {t.modules[i]}</h3><ol>{t.lessons.slice(i*2,i*2+2).map((l,j)=>{const n=i*2+j;return <li key={n} id={'course-session-dreams_0'+(n+1)}><details><summary><img src={root+photos[n]} alt="" width="108" height="98" loading="lazy"/><span className={s.lessonTitle}><small>{String(n+1).padStart(2,'0')} · {t.minute}</small><strong>{l[0]}</strong><span>{l[1]}</span></span><ChevronDown size={22} aria-hidden="true"/></summary><div className={s.lessonDetails}><p><b>{t.practice}:</b> {l[2]}</p><p><b>{t.outcome}:</b> {l[3]}</p></div></details></li>})}</ol></section>)}</section>
    <section className={s.light}><h2>{t.expect}</h2><p>{t.format}</p><div className={s.benefits}>{t.benefits.map((x,i)=>{const Icon=icons[i];return <div key={x}><Icon aria-hidden="true"/><span>{x}</span></div>})}</div><div className={s.price}><div><b>{t.course}</b><span>{t.compare}</span><small>{t.compareNote}</small></div><strong>{course.price}</strong></div><div className={s.features}>{t.features.map((x,i)=>{const Icon=features[i];return <div key={x}><Icon aria-hidden="true"/><strong>{x}</strong></div>})}</div></section>
    <section className={s.results}><h2>{t.results}</h2><ul>{t.resultItems.map(x=><li key={x}><Check aria-hidden="true"/>{x}</li>)}</ul></section>

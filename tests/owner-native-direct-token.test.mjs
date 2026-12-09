@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
-import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
+import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 import {MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
@@ -215,8 +215,9 @@ test('invalid or already expired reservation never becomes a fresh token window'
   assert.throws(()=>ownerNativeMintDeadline(grant,180,now),/NATIVE_TOKEN_WINDOW/)
  }
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
- assert.ok(server.includes('ownerNativeMintDeadline(grant,maxSeconds,mintNow)'))
- assert.match(server,/now:mintNow,enableTurnDirector:false,signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
+ assert.ok(server.includes('await reserve(config,actor,project,program,transportSeconds)'))
+ assert.ok(server.includes('ownerNativeMintDeadline(grant,transportSeconds,mintNow)'))
+ assert.match(server,/now:mintNow,transportSeconds,enableTurnDirector:false,signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
  assert.ok(server.includes('retireRejected(config,actor,grant)'))
 })
 
@@ -274,15 +275,16 @@ test('immersive owner call keeps both real waves inside the portrait and the exi
 })
 
 
-test('native dialogue keeps the actual chat and reveals all protocol fields with one accordion',()=>{
+test('native dialogue keeps the actual chat and reveals executable and saved protocol fields with one accordion',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const protocol=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(panel,/localCoachText\(persona\?\.(role|approach|description)/)
  assert.match(panel,/spec=\{spec\} snapshot=\{sampleProtocol\}/)
  assert.doesNotMatch(protocol,/<details|<summary/)
- // Compact Express may omit only stages without protocol fields. All other stages and fields remain visible.
- assert.match(protocol,/spec\.stages\.filter\(stage=>!lesson\|\|spec\.fields\.some\(field=>field\.stage===stage\.id\)\)\.map\(stage=>\{/)
- assert.match(protocol,/const fields=spec\.fields\.filter\(field=>field\.stage===stage\.id\)/)
+ // The exact executable edition supplies required fields; saved optional history remains visible.
+ assert.match(protocol,/const visibleFields=nativeVisibleProtocolFields\(spec,\[\.\.\.rows,\.\.\.status\.reviewed\]\)/)
+ assert.match(protocol,/spec\.stages\.filter\(stage=>!lesson\|\|visibleFields\.some\(field=>field\.stage===stage\.id\)\)\.map\(stage=>\{/)
+ assert.match(protocol,/const fields=visibleFields\.filter\(field=>field\.stage===stage\.id\)/)
  assert.match(protocol,/fields\.map\(field=>\{/)
  assert.match(protocol,/data-native-protocol-field=\{field\.id\}/)
  assert.match(protocol,/data-native-field-status/)
@@ -321,7 +323,9 @@ test('native call does not duplicate the pre-entry disclosure or mint another to
  assert.match(navigation,/if\(r\.pendingRecovery\)/)
  assert.match(navigation,/if\(!r\.parked&&!human&&!suppressed\)for\(const data of packet\.audio\)/)
  assert.match(navigation,/chooseResume\(row\?\.text,r\.locale,\{humanSpeech:human/)
- assert.match(navigation,/if\(action\)void r\.resolveRecovery\(action,'voice'\)/)
+ assert.match(navigation,/void r\.resolveRecovery\(action,'voice'\)/)
+ assert.match(navigation,/r\.inputGate\.filterNavigationReply\(/)
+ assert.match(navigation,/else if\(navigation\?\.delivered&&row&&!row\.rejected\)/)
  assert.doesNotMatch(panel.replace(navigation,''),/for\(const data of packet\.audio\).*r\.player\.append/)
  assert.equal((panel.match(/native-live-token/g)||[]).length,1)
  assert.match(panel,/running=\{ongoing\}/)
@@ -460,14 +464,17 @@ test('mixed speech and names survive the Native transcript and protocol script g
 
 
 import {FREE_TURN_DIRECTOR_VERSION,FREE_TURN_DIRECTOR_TOOL,freeTurnDirectorEligible,createFreeTurnDirector} from '../lib/coaching/free-coach-turn-director.mjs'
-test('owner Free turn director tool is locked in the token and mirrored on resume only in the explicit Express pilot',async()=>{
+test('new owner tokens cannot re-enable the retired synchronous turn Director; legacy setup remains compatible',async()=>{
  const selection={personaId:'sofia',locale:'ru',courseSessionId:'anti_stress_mini'},now=Date.now();let body
  const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,enableTurnDirector:true,fetcher:async(url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:credential})}}})
- assert.equal(token.turnDirector,FREE_TURN_DIRECTOR_VERSION);assert.ok(body.fieldMask.includes('tools'));assert.match(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/SYNCHRONOUS TURN DIRECTOR/)
- for(const handle of [null,'fixture-resume'])assert.deepEqual(geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',handle,token.turnDirector).setup.tools,body.bidiGenerateContentSetup.tools)
- assert.equal(body.bidiGenerateContentSetup.tools[0].functionDeclarations[0].name,FREE_TURN_DIRECTOR_TOOL)
+ assert.equal(token.turnDirector,undefined);assert.ok(body.fieldMask.includes('tools'));assert.doesNotMatch(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/SYNCHRONOUS TURN DIRECTOR/)
+ assert.match(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/LIVE DIALOGUE OWNERSHIP/)
+ assert.deepEqual(body.bidiGenerateContentSetup.tools,[])
+ for(const handle of [null,'fixture-resume'])assert.equal(geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',handle,null).setup.tools,undefined)
+ const legacy=geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',null,FREE_TURN_DIRECTOR_VERSION).setup
+ assert.equal(legacy.tools[0].functionDeclarations[0].name,FREE_TURN_DIRECTOR_TOOL)
  assert.equal(freeTurnDirectorEligible('clarity','clarity_day_1','sofia'),false);assert.equal(freeTurnDirectorEligible('anti-stress','anti_stress_mini','caesar'),false)
- assert.throws(()=>geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_ground',null,token.turnDirector))
+ assert.throws(()=>geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_ground',null,FREE_TURN_DIRECTOR_VERSION))
 })
 test('local director blocks undirected speech and replay; tool receives no arbitrary arguments',()=>{
  const plans=[],d=createFreeTurnDirector({capture:{planHumanReply:(text,options)=>{plans.push({text,options});return {instruction:'authored static',awaitVerification:'ready',holdAudio:true}},verifiedContinuation:field=>({field})}})
@@ -515,30 +522,39 @@ test('missing native captions trigger repair only for a voiced completed turn',a
  assert.deepEqual(capture.observe(markMissingNativeCaption(frame,{humanSpeech:true}),1),[{role:'client',text:'',atMs:1,rejected:true},{role:'coach',text:'Please continue',atMs:1}])
 })
 
-test('private tension rating is absent from live dialogue even when protocol is expanded; exactly one finished surface may render it',()=>{
+test('private tension is outside dialogue/protocol and Deep Rest may rate before and after; finished surfaces stay exclusive',async()=>{
+ const {isDeepRestSpec,DEEP_REST_RELEASE}=await import('../lib/coaching/express-deep-rest.mjs')
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
  const protocolStart=panel.indexOf('<div id="native-live-protocol"')
  const transcriptStart=panel.indexOf('<section className={dialogue.liveTranscript}')
  assert.ok(protocolStart>=0&&transcriptStart>protocolStart)
  assert.doesNotMatch(panel.slice(protocolStart,transcriptStart),/<ExpressRelaxTension/)
- // Two mutually exclusive render sites: the ended Express popup and the non-course finished result.
+ // One stage-scoped private live rating and two mutually exclusive finished surfaces.
  const occurrences=panel.match(/<ExpressRelaxTension\b/g)||[]
- assert.equal(occurrences.length,2)
+ assert.equal(occurrences.length,3)
+ assert.match(panel.slice(transcriptStart),/\{mini&&isDeepRestSpec\(spec\)&&sampleProtocol&&running&&\['state','need','resource','integration'\]\.includes\(matchedStageId\)&&<ExpressRelaxTension[^>]*beforeOpen=\{matchedStageId!=='integration'\} afterOpen=\{matchedStageId==='integration'\} finished=\{false\}/)
+ const rating=readFileSync(new URL('../components/express-relax-tension.jsx',import.meta.url),'utf8')
+ assert.ok(rating.includes('controller.current.setTension(snapshot,when,value,selectedTopic)'))
+ assert.doesNotMatch(rating,/socket\.send|geminiLiveTextMessage/)
  assert.match(panel,/\(phase==='ended'\|\|phase==='paused'\|\|phase==='error'\)&&endActionsOpen&&<MyCoachEarlyExit[^\n]+expressFeedback=\{nextLessonCoachId&&sampleProtocol\?\.id&&accountId\?<ExpressRelaxTension[^>]*beforeOpen=\{false\} afterOpen finished compact/)
  assert.match(panel.slice(transcriptStart),/\{mini&&!nextLessonCoachId&&spec\.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension[^>]*beforeOpen=\{false\} afterOpen finished\/>\}/)
  assert.match(modal,/const expressModal=!canContinue&&Boolean\(nextLessonCoachId\)/)
  assert.match(modal,/expressModal&&\(expressFeedback\|\|<ExpressRelaxNextLesson/)
  const expression=panel.match(/const nextLessonCoachId=(.+)\n/)?.[1]
  assert.ok(expression)
- const nextId=new Function('phase','mini','spec','personaId','locale','expressRelaxCompletionTarget','return '+expression)
+ const nextId=new Function('phase','mini','spec','personaId','locale','expressRelaxCompletionTarget','isDeepRestSpec','sampleProtocol','ru','return '+expression)
  for(const phase of ['idle','connecting','listening','speaking','reconnecting','paused','error','ended']){
   for(const mini of [false,true])for(const course of ['express-relax','caesar-mini'])for(const compactExpress of [false,true])for(const valid of [false,true]){
    const personaId=course==='express-relax'?'mira':'caesar'
    const spec={coachId:personaId,protocolCourseId:course,compactExpress}
-   const next=nextId(phase,mini,spec,personaId,'ru',()=>valid?{href:'/next'}:null)
+   const next=nextId(phase,mini,spec,personaId,'ru',()=>valid?{href:'/next'}:null,isDeepRestSpec,null,true)
    const expected=phase==='ended'&&mini&&course==='express-relax'&&compactExpress&&valid?personaId:null
    assert.equal(next,expected)
+   if(course==='express-relax'){
+    const deep={...spec,releaseId:DEEP_REST_RELEASE}
+    for(const finish of [false,true])assert.equal(nextId(phase,mini,deep,personaId,'ru',()=>valid?{href:'/next'}:null,isDeepRestSpec,{rows:finish?[{fieldId:'practice_followup',status:'candidate',value:'Завершить'}]:[]},true),finish?expected:null)
+   }
    for(const endActionsOpen of [false,true])for(const snapshot of [null,{id:'attempt'}])for(const accountId of [null,'owner']){
     const popup=Boolean(phase==='ended'&&endActionsOpen&&next&&snapshot?.id&&accountId)
     const inline=Boolean(mini&&!next&&spec.coachId&&snapshot&&phase==='ended')
@@ -570,7 +586,7 @@ test('native Free and shared Free never use the newly configured Paid credential
 
 test('Express production native mint restores original tool-free setup for every admitted coach and locale',async()=>{
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
- assert.match(server,/now:mintNow,enableTurnDirector:false,signal:/)
+ assert.match(server,/now:mintNow,transportSeconds,enableTurnDirector:false,signal:/)
  for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en']){
   const now=Date.now(),selection={personaId,locale,courseSessionId:'anti_stress_mini'};let body
   const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,enableTurnDirector:false,fetcher:async(_url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:credential})}}})
@@ -701,4 +717,28 @@ test('runtime scenario pin is checked before mint and echoed with the existing d
   const token=await issueOwnerNativeDirectToken(project,selection,program,now+seconds*1000,{now,fetcher})
   assert.equal(calls,1);assert.equal(token.scenarioReleaseId,scenarioReleaseId);assert.equal(token.dialogueEdition,dialogueEdition)
  }
+})
+
+test('every owner-native format reserves setup/recovery margin without increasing authored practice time',async()=>{
+ const now=Date.now()
+ for(const [program,courseSessionId,personaId] of [...samples.map(([p,id])=>[p,id,'merlin']),['anti-stress','anti_stress_mini','caesar']]){
+  const selection={personaId,locale:'en',courseSessionId},seconds=geminiOwnerPracticeWindow(program,courseSessionId,personaId),transportSeconds=geminiOwnerTransportWindow(program,courseSessionId,personaId)
+  assert.equal(transportSeconds,seconds+90)
+  const grant={expiresAtMs:now+transportSeconds*1000,reservedSeconds:transportSeconds}
+  const deadline=ownerNativeMintDeadline(grant,transportSeconds,now)
+  let called=0
+  const token=await issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds,fetcher:async(_url,options)=>{called++;const body=JSON.parse(options.body);assert.equal(Date.parse(body.expireTime),deadline);assert.equal(body.uses,1);assert.ok(Date.parse(body.newSessionExpireTime)<=now+30000);return {ok:true,json:async()=>({name:credential})}}})
+  assert.equal(called,1);assert.equal(token.sessionSeconds,seconds);assert.equal(token.transportSeconds,transportSeconds)
+  assert.equal(token.voiceDelivery?.voiceName,token.voiceName)
+  assert.equal(token.voiceDelivery?.locale,selection.locale)
+  assert.equal(token.voiceDelivery?.mode,program==='anti-stress'?'therapy':'coaching')
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline+1,{now,transportSeconds,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds:transportSeconds+1,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
+ }
+ for(const [p,id,seconds] of samples)assert.equal(geminiOwnerTransportWindow(p,id,'merlin'),seconds+90)
+ assert.throws(()=>ownerNativeMintDeadline({expiresAtMs:now+1291000,reservedSeconds:1291},1291,now),/NATIVE_TOKEN_WINDOW/)
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8'),panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(server,/reserve\(config,actor,project,program,transportSeconds\)/)
+ assert.match(server,/ownerNativeMintDeadline\(grant,transportSeconds,mintNow\)/)
+ assert.match(panel,/r\.attemptClock\.exhausted\(performance\.now\(\)\)/)
 })
