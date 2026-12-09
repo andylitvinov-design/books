@@ -595,16 +595,14 @@ test('canonical private protocol page opens exact native checkpoints, not arbitr
   const spec=nativeRehearsalProtocolSpec(program,sessionId,locale,{personaId:'mira'})
   const snapshot={id,program,courseSessionId:sessionId,locale,version:spec.version,releaseId:spec.releaseId,resumeCoachId:'mira',resumeCursor:closed?'complete':'intro',rows:[]}
   const entry={...nativeRehearsalJournalDraft(snapshot,{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
-  const expected={variant:'generic',program,sessionId,coachId:'mira',locale,version:spec.version,closed:program==='clarity'?false:closed,courseCompletionVerified:false}
+  const expected={variant:'generic',program,sessionId,coachId:'mira',locale,version:spec.version,closed:false,courseCompletionVerified:false}
   assert.deepEqual(readNativeProtocolPageJournal(entry),expected)
-  if(program==='clarity'){
-   // Reaching the last question cannot stand in for saving its answers.
-   // Only a complete cursor plus every saved or explicitly skipped field closes.
-   const rows=spec.fields.map((field,index)=>({fieldId:field.id,label:field.label,status:index%3===0?'skipped':'candidate',value:index%3===0?'':field.kind==='rating'?'4':'Reviewed neutral example'}))
-   const filled={...nativeRehearsalJournalDraft({...snapshot,rows},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
-   assert.deepEqual(readNativeProtocolPageJournal(filled),{...expected,closed})
-   assert.equal(select(filled)?.entry,filled)
-  }
+  // Reaching the last question cannot stand in for saving its answers, for
+  // any native program. Every saved or explicitly skipped field is required.
+  const rows=spec.fields.map((field,index)=>({fieldId:field.id,label:field.label,status:index%3===0?'skipped':'candidate',value:index%3===0?'':field.kind==='rating'?'4':'Reviewed neutral example'}))
+  const filled={...nativeRehearsalJournalDraft({...snapshot,rows},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
+  assert.deepEqual(readNativeProtocolPageJournal(filled),{...expected,closed})
+  assert.equal(select(filled)?.entry,filled)
   assert.equal(select(entry)?.entry,entry)
   assert.equal(select({...entry,tags:[...entry.tags,'native-coach-max']}),null)
   assert.equal(select({...entry,tags:entry.tags.filter(t=>!t.startsWith('native-coach-'))}),null)

@@ -1,4 +1,6 @@
 import {speechTranscriptDisplayRows} from '@/lib/personal-coaching/speech-amendments.mjs'
+import {ordinaryTranscriptFlags,ordinarySavedRecap} from '@/lib/personal-coaching/ordinary-session-intelligence.mjs'
+import {coachCourseProtocolRows,coachStoredScenarioVersion} from '@/lib/coaching/coach-course-protocol-schema.mjs'
 import styles from './my-coaching-plan.module.css'
 
 const copy={
@@ -6,10 +8,26 @@ const copy={
  en:{correction:'Client-confirmed transcription correction',original:'Original recognition',interrupted:'Reply interrupted; may not have been fully heard',unavailable:'Corrections could not be displayed. The original dialogue is preserved.'},
  es:{correction:'Corrección de transcripción confirmada',original:'Reconocimiento original',interrupted:'Respuesta interrumpida',unavailable:'No se pudieron mostrar las correcciones. El diálogo original se conserva.'}
 }
-export default function CoachArchiveTranscript({protocol,locale='en',you,coach}){
- const t=copy[locale]||copy.en
+const intelligenceCopy={
+ ru:{recap:'Сводка проверенных ответов',empty:'Нет подтверждённых ответов с точной исходной репликой.',source:'Реплика',recognition_uncertain:'Распознавание не подтверждено',unanswered:'Ответ не подтверждён',provisional:'Предварительный фрагмент'},
+ en:{recap:'Reviewed answer recap',empty:'No confirmed answers with an exact source turn.',source:'Turn',recognition_uncertain:'Recognition unverified',unanswered:'Answer unconfirmed',provisional:'Provisional fragment'},
+ es:{recap:'Resumen de respuestas revisadas',empty:'No hay respuestas confirmadas con un fragmento original exacto.',source:'Turno',recognition_uncertain:'Reconocimiento sin verificar',unanswered:'Respuesta sin confirmar',provisional:'Fragmento provisional'}
+}
+export default function CoachArchiveTranscript({protocol,locale='en',you,coach,saved=false}){
+ const t=copy[locale]||copy.en,i=intelligenceCopy[locale]||intelligenceCopy.en
  const {rows,correctionsUnavailable}=speechTranscriptDisplayRows(protocol)
+ let recap=[]
+ // Exact owner-reviewed archive only; an unavailable pinned template must not
+ // fall back to a newer edition or create a speculative summary.
+ if(saved===true&&protocol.provenance==='client_reviewed_dialogue'&&(!protocol.templateVersion||protocol.template?.templateVersion===protocol.templateVersion)){
+  try{recap=ordinarySavedRecap(protocol,coachCourseProtocolRows(protocol.courseSessionId,protocol.turns,protocol.courseFieldReview,protocol.locale,{
+   scenarioVersion:coachStoredScenarioVersion(protocol),dialogueRelease:protocol.dialogueRelease??null,template:protocol.template
+  }),{saved:true})}catch{/* original transcript remains available */}
+ }
  return <div data-coach-archive-transcript>
+  {saved===true&&<details data-coach-private-saved-recap><summary>{i.recap}</summary>
+   {recap.length?<dl>{recap.map(row=><div key={row.fieldId}><dt>{row.label}</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.value}<small style={{display:'block'}}>{i.source} #{row.sequence}</small></dd></div>)}</dl>:<p>{i.empty}</p>}
+  </details>}
   {correctionsUnavailable&&<p role="status">{t.unavailable}</p>}
   {rows.map(row=>row.kind==='correction'?
    <div className={styles.reportSection} key={row.key} data-coach-archive-correction={row.correction.id}>
@@ -18,9 +36,9 @@ export default function CoachArchiveTranscript({protocol,locale='en',you,coach})
     <details><summary>{t.original}</summary><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.correction.raw}</p></details>
    </div>:
    <div className={styles.reportSection} key={row.key}>
-    <b>{row.turn.role==='user'?you:row.turn.authorPersonaId||coach}</b>
+    <b>{i.source} #{Number(row.key.slice(5))+1} · {row.turn.role==='user'?you:row.turn.authorPersonaId||coach}</b>
     <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.turn.content}</p>
-    {row.turn.interrupted===true&&<small>{t.interrupted}</small>}
+    {ordinaryTranscriptFlags(row.turn).map(flag=><small key={flag} style={{display:'block'}}>{flag==='interrupted'?t.interrupted:i[flag]}</small>)}
    </div>)}
  </div>
 }
