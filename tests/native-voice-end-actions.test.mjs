@@ -1,3 +1,5 @@
+import {DEEP_REST_RELEASE,deepRestQuestion} from '../lib/coaching/express-deep-rest.mjs'
+import {createNativeCompletionGate,nativeCompletionInstruction,nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -7,33 +9,35 @@ import {nativeProtocolReviewState} from '../lib/coaching/native-rehearsal-review
 const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
 const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
 
-test('native hangup and natural end share the same completion flow',()=>{
+test('native hangup and confirmed natural end share the same completion flow',()=>{
  assert.match(native,/onClick=\{\(\)=>\{if\(active\.current\)stop\(active\.current\);else if\(switchOpen\)endPrevious\(\)\}\}/)
- assert.match(native,/if\(r\.attemptClock\.exhausted\(performance\.now\(\)\)\)\{stop\(r\);return\}/)
+ assert.match(native,/if\(r\.attemptClock\.exhausted\(performance\.now\(\)\)\)\{finishProviderWindow\(r\);return\}/)
  assert.match(native,/r\.timer=setTimeout\(\(\)=>finishProviderWindow\(r\)/)
- assert.match(native,/if\(!r\.attemptClock\?\.exhausted\(performance\.now\(\)\)\)interruptTransport\(r\)\s*else stop\(r\)/)
+ assert.match(native,/if\(Date\.now\(\)>=r\.expiresAtMs-1000\)\{finishProviderWindow\(r\);return\}/)
  assert.match(native,/endActionsOpen:setEndActionsOpen/)
  assert.match(native,/\(phase==='ended'\|\|phase==='paused'\|\|phase==='error'\)&&endActionsOpen&&<MyCoachEarlyExit[^\n]+nativeEnd/)
  assert.match(native,/data-native-reopen-end-actions/)
 })
 
-test('review and empty protocol notices take precedence over the native end menu',()=>{
+test('completed sessions show the end menu while pending and empty protocols remain reviewable',()=>{
  const body=native.slice(native.indexOf(' function stop(r,'),native.indexOf(' // A failed voice connection'))
  const row={fieldId:'field',status:'candidate',value:'synthetic answer'}
  const cases=[
   {next:'ended',rows:[row],reviewed:[row],elapsed:150,protocolOpen:undefined,menu:true},
-  {next:'ended',rows:[row],reviewed:[],elapsed:150,protocolOpen:true,menu:false},
+  {next:'ended',rows:[row],reviewed:[],elapsed:150,protocolOpen:true,menu:true},
   {next:'ended',rows:[row],reviewed:[],excluded:[row],elapsed:150,protocolOpen:undefined,menu:true},
   {next:'ended',rows:[row],reviewed:[row],deleted:true,elapsed:150,protocolOpen:undefined,menu:true},
-  {next:'ended',rows:[],reviewed:[],elapsed:150,protocolOpen:true,menu:false},
+  {next:'ended',rows:[],reviewed:[],elapsed:150,protocolOpen:true,menu:true},
   {next:'error',rows:[],reviewed:[],elapsed:150,recoverable:true,protocolOpen:true,menu:true},
+  {next:'error',rows:[row],reviewed:[],elapsed:150,recoverable:true,protocolOpen:true,menu:false},
   {next:'idle',rows:[],reviewed:[],elapsed:0,protocolOpen:true,menu:false},
  ]
  for(const {next,rows,reviewed,excluded=[],deleted=false,elapsed,recoverable,protocolOpen,menu} of cases){
   const snapshot={rows},presentation={}
   const attempt={entryReady:true,protocolCapture:{snapshot:()=>snapshot},reviewedSave:{status:()=>({reviewed,excluded,deleted}),flush:()=>true}}
-  const stop=new Function('nativeWindow','pauseAttempt','reviewedPresentation','elapsedVoice','publish','clean','nativeProtocolReviewState',body+';return stop')(
-   attempt,()=>{},(_attempt,captured)=>captured,()=>elapsed,(_attempt,patch)=>Object.assign(presentation,patch),()=>{},nativeProtocolReviewState
+  const stop=new Function('nativeWindow','pauseAttempt','reviewedPresentation','elapsedVoice','publish','clean','nativeProtocolReviewState','nativeCompletionCheckpoint','safeError','t',body+';return stop')(
+   attempt,()=>{},(_attempt,captured)=>captured,()=>elapsed,(_attempt,patch)=>Object.assign(presentation,patch),()=>{},nativeProtocolReviewState,nativeCompletionCheckpoint,
+   (_copy,code)=>{assert.fail('Unexpected protocol stop error: '+code)},{},
   )
   stop(attempt,next,null,null,recoverable)
   assert.deepEqual(presentation.sampleProtocol,snapshot)
@@ -41,6 +45,10 @@ test('review and empty protocol notices take precedence over the native end menu
   assert.equal(presentation.endActionsOpen,menu)
  }
  assert.match(native,/role="alert" data-native-empty-protocol/)
+ const choose=native.slice(native.indexOf(" async function chooseEndAction"),native.indexOf(" useImperativeHandle(ref,"))
+ assert.match(choose,/if\(!href\|\|reviewBeforeLeave\(\)\)return/)
+ assert.ok(choose.indexOf("reviewBeforeLeave()")<choose.indexOf("await flushNativeReviewedScope(accountId,spec)"))
+ assert.ok(choose.indexOf("await flushNativeReviewedScope(accountId,spec)")<choose.indexOf("window.location.assign(href)"))
 })
 
 test('parking opens a distinct pause dialog and a new attempt clears it',()=>{
@@ -67,13 +75,22 @@ test('shared native modal has actionable controls and true duration',()=>{
 })
 
 // A provider lease expiring before the logical session ends is an interruption, not completion.
-test('provider expiry preserves an unfinished attempt while a completed clock may end normally',()=>{
+test('provider expiry needs both an exhausted clock and confirmed completion',()=>{
  const body=native.slice(native.indexOf('function finishProviderWindow(r)'),native.indexOf('function releaseCapture(r)'))
- const finish=new Function('nativeInterruptedAttemptId','performance','interruptTransport','stop','console',body+';return finishProviderWindow')
- for(const [id,exhausted,expected] of [['attempt',false,'interrupted'],['attempt',true,'ended'],[null,false,'interrupted']]){
+ const finish=new Function('ru','performance','interruptTransport','stop','console',body+';return finishProviderWindow')
+ const cases=[
+  {exhausted:false,confirmed:false,expected:['interrupted']},
+  {exhausted:false,confirmed:true,expected:['interrupted']},
+  {exhausted:true,confirmed:false,expected:['interrupted','provider']},
+  {exhausted:true,confirmed:true,expected:['ended']},
+  {exhausted:false,confirmed:true,earlyCompleted:true,expected:['ended']},
+ ]
+ for(const {exhausted,confirmed,earlyCompleted,expected} of cases){
   const events=[]
   const attemptClock={elapsed:()=>exhausted?300:245,remaining:()=>exhausted?0:55,exhausted:()=>exhausted}
-  finish(()=>id,{now:()=>1000},()=>events.push('interrupted'),()=>events.push('ended'),{info(){}})({attemptClock})
+  finish(false,{now:()=>1000},(_attempt,code)=>events.push(code?['interrupted',code]:['interrupted']),()=>events.push(['ended']),{info(){}})(
+   {attemptClock,earlyCompleted,completionGate:{confirmed:()=>confirmed}}
+  )
   assert.deepEqual(events,[expected])
  }
 })
@@ -100,13 +117,16 @@ test('early Mini finish retires the socket once and drains queued farewell audio
  }
  assert.match(native,/onEnd:\(\)=>\{if\(current\(\)\)\{if\(r\.earlyCompleted\)\{stop\(r\);return\}/)
  assert.match(native,/const tick=\(\)=>\{if\(current\(\)&&!r\.earlyCompleted\)/)
- assert.match(native,/function reconnect\(r\)\{\s*r\.duplex\?\.reset\(\);r\.bargeFence\?\.reset\(\);r\.player\?\.setVolume\?\.\(1\)\s*if\(r\.earlyCompleted\)return\s*if\(!canResumeNativePractice\(r\)\)/)
- assert.match(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\);return\}\s*if\(nativeGoAwayReady\(r\)\)reconnect\(r\)/)
+ assert.match(native,/function reconnect\(r\)\{\s*r\.duplex\?\.reset\(\);r\.bargeFence\?\.reset\(\);r\.player\?\.setVolume\?\.\(1\)\s*if\(r\.earlyCompleted\)return\s*r\.completionGate\?\.reset\(\);r\.completionTurnAudio=false\s*if\(!canResumeNativePractice\(r\)\)/)
+ assert.match(native,/r\.completionGate\.observe\(captionRows,\{turnComplete:true,coachAudio\}\)\s*if\(r\.completionGate\.confirmed\(\)\)\{finishMiniFarewell\(r\);return\}/)
+ assert.match(native,/if\(coachAudio&&nativeMiniFarewell\(captionRows,r\.locale\)&&!r\.completionRepairSent\)r\.completionRepairPending=true/)
+ assert.doesNotMatch(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\)/)
+ assert.match(native,/if\(nativeGoAwayReady\(r\)\)reconnect\(r\)/)
 })
 
 test('native Express end modal reuses the next coach portrait card and flushes before continuation',()=>{
  const card=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
- assert.match(native,/nextLessonCoachId=phase==='ended'&&mini&&spec\?\.compactExpress===true&&spec\.protocolCourseId==='express-relax'&&spec\.coachId===personaId&&expressRelaxCompletionTarget\(locale,personaId\)\?personaId:null/)
+ assert.match(native,/nextLessonCoachId=phase==='ended'&&mini&&spec\?\.compactExpress===true&&spec\.protocolCourseId==='express-relax'&&spec\.coachId===personaId&&expressRelaxCompletionTarget\(locale,personaId\)&&\(!isDeepRestSpec\(spec\)\|\|sampleProtocol\?\.rows\?\.some\([^\n]+\)\)\?personaId:null/)
  assert.match(native,/nativeEnd nextLessonCoachId=\{nextLessonCoachId\}/)
  assert.match(modal,/const expressModal=!canContinue&&Boolean\(nextLessonCoachId\)/)
  assert.match(modal,/expressModal&&\(expressFeedback\|\|<ExpressRelaxNextLesson[^\n]+busy=\{saving\} compact onContinue=\{\(\)=>onChoice\('next-lesson'\)\}/)
@@ -162,4 +182,18 @@ test('retire only the exact detached expired voice window, never an active or un
  const effect=native.slice(native.indexOf('// A suspended Safari tab'),native.indexOf('useLayoutEffect(()=>{\n  switchRef.current=null'))
  assert.match(effect,/visibilitychange/)
  assert.doesNotMatch(effect,/\bstart\(|getUserMedia|native-live-token/)
+})
+
+test('Deep Rest closure uses its exact separate question and preserves an unfinished followup',()=>{
+ for(const locale of ['ru','en']){
+  const gate=createNativeCompletionGate(locale,{deepRest:true}),yes=locale==='ru'?'Да':'Yes',no=locale==='ru'?'Нет':'No',client=text=>({role:'client',text}),coach=text=>({role:'coach',text});
+  assert.ok(nativeCompletionInstruction(locale,{deepRest:true}).includes(deepRestQuestion(locale)));
+  gate.observe([client(yes)]);assert.equal(gate.confirmed(),false);
+  gate.observe([coach(deepRestQuestion(locale))],{turnComplete:true,coachAudio:false});gate.observe([client(yes)]);assert.equal(gate.confirmed(),false);
+  gate.observe([coach(deepRestQuestion(locale))],{turnComplete:true});gate.observe([client(no)]);assert.equal(gate.confirmed(),false);
+  gate.observe([coach(deepRestQuestion(locale))],{turnComplete:true});gate.observe([client(yes)]);assert.equal(gate.confirmed(),true);
+  const spec={releaseId:DEEP_REST_RELEASE,coachId:'merlin',compactExpress:true,fields:[{id:'practice_permission',options:[{value:yes}]}]};
+  const snapshot={rows:[{fieldId:'practice_permission',status:'candidate',value:yes}]};
+  assert.equal(nativeCompletionCheckpoint(spec,snapshot,'complete',false),'practice_followup');assert.equal(nativeCompletionCheckpoint(spec,snapshot,'complete',true),'complete');
+ }
 })

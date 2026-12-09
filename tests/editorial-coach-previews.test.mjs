@@ -11,12 +11,15 @@ test('both editorial introductions are localized and do not expand session admis
   assert.deepEqual(rows.map(row=>row.id),['carmen','cleopatra'])
   for(const row of rows){
    for(const key of ['name','role','description','archetype','style','workStyle','greeting'])assert.ok(row[key]?.length>0,key)
-   assert.deepEqual(Object.keys(row).sort(),['id','name','role','description','symbol','topic','related','archetype','style','workStyle','greeting','portrait','audio','motion'].sort())
+   assert.deepEqual(Object.keys(row).sort(),['id','name','role','description','symbol','topic','related','archetype','style','workStyle','greeting','portrait','directoryPortrait','audio','motion'].sort())
    if(locale==='es')assert.equal(row.audio,null)
    else assert.equal(row.audio,'/api/coaching/intro/'+locale+'/'+row.id+'-v'+(row.id==='carmen'?15:16))
    assert.equal(editorialCoachPreviews(locale).some(item=>item.id===row.id),!PUBLIC_COACH_PERSONA_IDS.includes(row.id))
   }
   assert.equal(rows[1].portrait,null)
+  assert.equal(rows[1].directoryPortrait,null)
+  assert.equal(editorialCoachPreviews(locale,[],false)[0].directoryPortrait,null)
+  assert.equal(editorialCoachPreviews(locale,[],true)[0].directoryPortrait,'/images/holistic-house/my-coach-motion/carmen-directory-456-v1.webp')
   assert.equal(rows[1].motion,null)
   assert.equal(editorialCoachPreviews(locale,[],false)[0].motion,null)
   const motion=editorialCoachPreviews(locale,[],true)[0].motion
@@ -32,6 +35,9 @@ test('editorial cards never link to or start live sessions',()=>{
  const card=readFileSync(new URL('../components/my-coach-editorial-card.jsx',import.meta.url),'utf8')
  const catalog=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
  assert.match(card,/data-my-coach-editorial-card/)
+ assert.equal((card.match(/const \{portrait,onError\}=useDirectoryPortrait\(preview\)/g)||[]).length,2)
+ assert.match(card,/const portrait=compactPortrait\|\|preview\.portrait/)
+ assert.match(card,/poster=\{preview\.portrait\|\|undefined\}/)
  assert.match(card,/preload="none"/)
  assert.doesNotMatch(card,/coachSessionHref|MyCoachExpressStart|speechSynthesis|gemini-live/)
  assert.match(catalog,/visibleEditorialPreviews\.map/)

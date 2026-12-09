@@ -182,14 +182,16 @@ export const potentialProgramCopy = {
   }
 } as const;
 
-export function PotentialProgram({locale}: {locale:PublicLocale}) {
+export function PotentialProgram({locale,track}: {locale:PublicLocale;track?:typeof proTracks[number]}) {
   const t = potentialProgramCopy[locale];
-  return <section className={styles.proLanding} data-potential-program data-business-advanced-support data-business-pro-landing aria-label={t.heading}>
-    <h2>{t.heading}</h2>
-    <nav className={styles.sessionNav} aria-label={t.heading}>
-      {t.slides.map((slide,index)=><a key={index} href={"#potential-session-"+(index+1)} aria-label={t.session+" "+(index+1)+": "+slide[0]}>{index+1}</a>)}
+  const visibleSlides = t.slides.map((slide,index)=>({slide,index})).filter(({index})=>!track||proTracks[index]===track);
+  const heading = track ? t.tracks[track] : t.heading;
+  return <section className={styles.proLanding} data-potential-program data-business-advanced-support data-business-pro-landing aria-label={heading}>
+    <h2>{heading}</h2>
+    <nav className={styles.sessionNav} aria-label={heading}>
+      {visibleSlides.map(({slide,index})=><a key={index} href={"#potential-session-"+(index+1)} aria-label={t.session+" "+(index+1)+": "+slide[0]}>{index+1}</a>)}
     </nav>
-    {t.slides.map(([title,description,outcome],index)=>{
+    {visibleSlides.map(({slide:[title,description,outcome],index})=>{
       const photo=proPhotos[index], track=proTracks[index];
       return <article className={styles.proSlide} key={index} id={"potential-session-"+(index+1)} data-business-pro-slide={index+1} data-business-pro-track={track} data-business-pro-wu-xing={index===0?true:undefined}>
         {/* eslint-disable-next-line @next/next/no-img-element */}

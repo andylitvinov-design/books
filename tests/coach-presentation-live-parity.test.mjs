@@ -112,7 +112,7 @@ test('all released RU/EN voice passports pin archive, approved provider and one 
    assert.equal(receipt.source,'database-verified');assert.equal(receipt.wpmMin,p[mode].wpmMin)
    assert.ok(prompt.includes(coachVoiceNumericDirection(selected,mode)))
    assert.equal((prompt.match(/VOICE DELIVERY PROFILE/g)||[]).length,1)
-   assert.equal((prompt.match(/words per minute/g)||[]).length,1)
+   assert.equal((prompt.match(/words per minute/g)||[]).length,2) // one ordinary and one consented meditation target
    assert.doesNotMatch(prompt,/\d+(?:\.\d+)?[–-]\d+(?:\.\d+)? s pauses/)
    assert.equal(resolveCoachLiveVoice(p.personaId,p.locale,p.voiceName,null).source,'release-pinned')
    assert.ok(!coachVocalDelivery(p.personaId,p.locale,p.voiceName,mode).includes('VOICE DELIVERY PROFILE'))

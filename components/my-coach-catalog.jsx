@@ -16,15 +16,19 @@ import {getPublicCoachStylePassport} from '@/lib/coaching/coach-style-passports-
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import MyCoachExpressStart from './my-coach-express-start'
-import MyCoachCommunicationStyle from './my-coach-communication-style'
 import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import MyCoachEditorialCard, { MyCoachEditorialShortcut } from './my-coach-editorial-card'
 import { HeaderCreditProfile } from './header-credit-profile'
-import { MandatoryMessengerActions } from './mandatory-messenger-actions'
 import { whatsappEnquiryUrl, telegramEnquiryUrlFromWhatsApp } from '@/lib/whatsapp-enquiry'
 
+// Expanded coach profile only; do not load its controls before first paint.
+const MyCoachCommunicationStyle = dynamic(() => import('./my-coach-communication-style'), { ssr: false })
 const IdeasDiscovery = dynamic(() => import('./ideas-discovery').then(module => module.IdeasDiscovery), { ssr: false })
+const MyCoachMessengerActions = dynamic(
+  () => import('./mandatory-messenger-actions').then(module => module.MandatoryMessengerActions),
+  { ssr: false },
+)
 
 const words = {
   en: {
@@ -637,7 +641,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             </button>
           </div>
         </div>
-        <div id="my-coach-filter-panel" className={showFilters ? styles.filterPanel : styles.filterPanelHidden}>
+        <div id="my-coach-filter-panel" hidden={!showFilters} className={showFilters ? styles.filterPanel : styles.filterPanelHidden}>
           <div className={styles.topicRail} role="group" aria-label={t.topics}>
             <button type="button" aria-pressed={topic === 'all'} className={topic === 'all' ? styles.topicActive : styles.topicChip}
               onClick={() => setTopic('all')}>{d.allTopics}</button>
@@ -836,9 +840,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <div className={styles.humanContact} hidden={!humanContactOpen}
             id="my-coach-human-andrey-channels" role="region" aria-label={h.contactLabel}
             data-my-coach-human-message-menu>
-            <MandatoryMessengerActions locale={lang} whatsappUrl={humanMessageUrl}
+            {humanContactOpen && <MyCoachMessengerActions locale={lang} whatsappUrl={humanMessageUrl}
               telegramUrl={telegramEnquiryUrlFromWhatsApp(humanMessageUrl)}
-              label={h.contactLabel} compact />
+              label={h.contactLabel} compact />}
           </div>
         </div>
         <p className={styles.humanNote}>{h.note}</p>

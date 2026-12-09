@@ -55,6 +55,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   # Obsolete PR heads may cancel; explicit post-LIVE manual audits remain independent.
   group: hh-public-performance-${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
@@ -63,7 +64,9 @@ concurrency:
 jobs:
   measure-public:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false || startsWith(github.event.pull_request.title, 'perf(home):') }}
-    runs-on: ubuntu-latest
+    # Match Core's image for proof-eligible PRs. Other audit invocations keep
+    # the existing runner selection.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library' && github.event.pull_request.draft == false && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
@@ -279,13 +282,74 @@ jobs:
           path: artifacts/home-perf/*.json
           if-no-files-found: ignore
           retention-days: 7
+      - name: Resolve protected Core ownership for the snapshot coaching suite
+        id: coaching_owner
+        if: >-
+          steps.snapshot_scope.outputs.changed == 'true' &&
+          steps.snapshot_scope.outputs.source_only != 'true' &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.base.ref == 'codex/public-book-library' &&
+          github.event.pull_request.draft == false &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HH_PR_NUMBER: ${{ github.event.pull_request.number }}
+          HH_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          tested_base="$(git rev-parse HEAD^1)"
+          [[ "$(git rev-list --parents -1 HEAD)" == "$GITHUB_SHA $tested_base $HH_HEAD_SHA" ]] || exit 0
+          [[ "$EVENT_BASE" =~ ^[a-f0-9]{40}$ && "$tested_base" =~ ^[a-f0-9]{40}$ ]] || exit 0
+          if [[ "$EVENT_BASE" != "$tested_base" ]]; then
+            # The event may precede the actual merge checkout. Require GitHub's
+            # full-history ancestry result before running policy from that parent.
+            relation="$(gh api "repos/$GITHUB_REPOSITORY/compare/$EVENT_BASE...$tested_base?per_page=1" \
+              --jq 'select(.behind_by == 0 and .base_commit.sha == .merge_base_commit.sha) | [.status,.base_commit.sha] | @tsv' 2>/dev/null)" || exit 0
+            [[ "$relation" == $'ahead	'"$EVENT_BASE" ]] || exit 0
+          fi
+          proof_dir="$RUNNER_TEMP/hh-perf-core-proof"
+          mkdir -p "$proof_dir/scripts" "$proof_dir/lib/ci"
+          git show "$tested_base:scripts/ci-site-video-scope.mjs" > "$proof_dir/scripts/ci-site-video-scope.mjs" || exit 0
+          git show "$tested_base:lib/ci/coach-only-impact.mjs" > "$proof_dir/lib/ci/coach-only-impact.mjs" || exit 0
+          grep -q -- '--completed-core-proof' "$proof_dir/scripts/ci-site-video-scope.mjs" || exit 0
+          git diff --quiet "$tested_base" HEAD -- package.json package-lock.json .npmrc || exit 0
+          HH_EVENT_BASE_SHA="$tested_base" node "$proof_dir/scripts/ci-site-video-scope.mjs" --prebuild-owner-proof || exit 0
+          echo "tested_base=$tested_base" >> "$GITHUB_OUTPUT"
       - name: Actual Next production build and public document generation
-        if: steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'
+        if: >-
+          steps.snapshot_scope.outputs.changed == 'true' &&
+          steps.snapshot_scope.outputs.source_only != 'true' &&
+          steps.coaching_owner.outputs.tested_base == ''
         env:
           HH_PUBLIC_HTML_STATIC_PILOT: 'true'
           HH_CI_STATIC_MEDIA_CACHE: '1'
           NEXT_TELEMETRY_DISABLED: '1'
         run: node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs
+      - name: Build public documents while Core runs the identical coaching suite
+        if: steps.coaching_owner.outputs.tested_base != ''
+        env:
+          HH_PUBLIC_HTML_STATIC_PILOT: 'true'
+          HH_CI_STATIC_MEDIA_CACHE: '1'
+          NEXT_TELEMETRY_DISABLED: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-public-html-snapshots.mjs --prepare
+          # The protected owner proof pins this lifecycle. Only defer the
+          # identical coaching suite. Keep every other test and generator.
+          node scripts/ensure-owner-video-renderer.mjs
+          node scripts/cache-ancient-coaching-photos.mjs
+          node --test tests/psychic-alchemy-featured-video.test.mjs
+          node --test tests/public-coaching-discovery.test.mjs
+          node --test tests/tests-coaching-switchboard.test.mjs
+          npm_lifecycle_event=prebuild node scripts/generate-soft-ocean-melody.mjs
+          node scripts/build-public-card-artwork.mjs
+          node scripts/build-report-pdf-art.mjs
+          node scripts/prepare-my-coach-natural-mp4.mjs
+          npm --ignore-scripts run build
+          node scripts/build-public-html-snapshots.mjs
       - name: Restore production-owned Playwright browsers (read-only)
         if: steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'
         uses: actions/cache/restore@v4
@@ -339,6 +403,43 @@ jobs:
           done
           [[ "$ready" == true ]]
           node scripts/verify-public-html-snapshot-local.mjs
+      - name: Verify completed Core coaching evidence
+        id: coaching_core
+        if: steps.coaching_owner.outputs.tested_base != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HH_PR_NUMBER: ${{ github.event.pull_request.number }}
+          HH_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HH_EVENT_BASE_SHA: ${{ steps.coaching_owner.outputs.tested_base }}
+        run: |
+          set -euo pipefail
+          if HH_PERF_NPM_VERSION="$(npm --version)" \
+            node "$RUNNER_TEMP/hh-perf-core-proof/scripts/ci-site-video-scope.mjs" --completed-core-proof; then
+            echo 'verified=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run deferred coaching tests locally when Core evidence is unavailable
+        if: steps.coaching_owner.outputs.tested_base != '' && steps.coaching_core.outputs.verified != 'true'
+        shell: bash
+        env:
+          HH_PUBLIC_HTML_STATIC_PILOT: 'true'
+          HH_CI_STATIC_MEDIA_CACHE: '1'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          # Recreate the pre-compilation input state. Do not expose generated
+          # .next files or the finished HTML documents to source tests.
+          source_dir="$RUNNER_TEMP/hh-perf-coaching-fallback"
+          git worktree add --detach "$source_dir" "$GITHUB_SHA"
+          trap 'git worktree remove --force "$source_dir"' EXIT
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$source_dir/node_modules"
+          (
+            cd "$source_dir"
+            node scripts/build-public-html-snapshots.mjs --prepare
+            node scripts/ensure-owner-video-renderer.mjs
+            node scripts/cache-ancient-coaching-photos.mjs
+            npm run test:coaching:release
+          )
       - name: Preserve actual My Coach before/after browser evidence
         if: always() && steps.snapshot_scope.outputs.critical_css == 'true' && steps.snapshot_scope.outputs.source_only != 'true'
         uses: actions/upload-artifact@v4

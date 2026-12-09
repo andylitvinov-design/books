@@ -1,3 +1,4 @@
+import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import { V14_COMPLETION_DEFINITIONS } from '../data/assessments/personality-v14-source-completion.js'
 import { IPIP_NEO_FACET_DEFINITIONS } from '../data/assessments/ipip-neo120-facets-2026.js'
 import { V13_ADDITIONAL_DEFINITIONS } from '../data/assessments/personality-v13-source-additions.js'
@@ -242,6 +243,7 @@ test('canonical 170 prior definitions and earlier 169/153-definition baselines r
   const bachV2Ids=new Set(['181604ad-23ed-4c9b-952b-299519edcacf','25fe2fac-ccaf-4483-b213-cf78db40af0e'])
   assert.equal(ASSESSMENT_DEFINITIONS.filter(d=>bachV2Ids.has(d.id)&&d.version==='v2').length,2)
   const extraNewIDs=new Set([...ADDITIONAL_PROFESSIONAL_DEFINITIONS,...V13_ADDITIONAL_DEFINITIONS,...IPIP_NEO_FACET_DEFINITIONS,...V14_COMPLETION_DEFINITIONS].map(d=>d.id))
+  for(const id of V14_LOCALIZED_IDS) extraNewIDs.add(id)
   const historicalDefinitions=ASSESSMENT_DEFINITIONS.filter(d=>!TANTRIC_REFLECTION_KEYS.includes(d.key)&&!extraNewIDs.has(d.id))
   const prior=historicalDefinitions.filter(d=>!splitV2Ids.has(d.id)&&!bachV2Ids.has(d.id)).filter(d=>!['ipip-via-r-strengths-96','cfpb-financial-wellbeing-5'].includes(d.key)).filter(d=>!['pcl-5','itq-adult'].includes(d.key)).filter(d=>!(d.key==='gad-7'&&d.instrumentLocale==='ru')).filter(d=>!newViaIds.has(d.id)).filter(d=>!['ipip-cognitive-failures-10','ipip-optimism-10','ipip-attending-to-emotions-10','ipip-locus-of-control-internality-10','ipip-locus-of-control-powerful-others-10','ipip-locus-of-control-chance-10','ipip-positive-expressivity-9','ipip-negative-expressivity-10'].includes(d.key)).filter(d=>d.key!=='asrs-6'&&!ids.has(d.id))
   const digest=value=>createHash('sha256').update(canonicalJSON(value)).digest('hex')

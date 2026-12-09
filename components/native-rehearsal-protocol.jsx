@@ -15,6 +15,16 @@ const copy={
  en:{title:'Practice protocol',notice:'Review only neutral fictional examples. “Confirm answer” automatically saves that answer to your private Daybook. Do not save personal details or unreviewed answers.',remove:'Skip answer',skipped:'Skipped',saving:'Saving reviewed answers…',saved:'Reviewed examples saved in Daybook.',error:'Save not confirmed. Retry; do not clear site data until confirmed.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',reviewed:'Approved for saving',stored:'Saved in Daybook',verify:'Confirm answer',changed:'New answer · needs confirmation',noFields:'No example protocol fields in this stage.',archive:'Open Daybook'}
 }
 const empty={state:'idle',revision:0,reviewed:[],saved:[],excluded:[]}
+function ProtocolFieldChecks({ru,row,checked,persisted}){
+ const recorded=Boolean(row)
+ const capturedLabel=ru?'Пункт записан':'Answer captured'
+ const correctLabel=ru?'Данные корректны':'Answer verified'
+ return <span className={styles.fieldChecks} data-native-field-checks>
+  <span className={styles.checkItem} title={capturedLabel}><input type="checkbox" checked={recorded} readOnly disabled aria-label={capturedLabel} data-native-capture-check={recorded?'true':'false'}/><small>{ru?'Записан':'Captured'}</small></span>
+  <span className={styles.checkItem} title={correctLabel}><input type="checkbox" checked={recorded&&checked} readOnly disabled aria-label={correctLabel} data-native-review-check={recorded&&checked?'true':'false'}/><small>{ru?'Корректен':'Verified'}</small></span>
+  <span hidden data-native-save-check={persisted?'true':'false'}/>
+ </span>
+}
 export default function NativeRehearsalProtocol({spec,snapshot,accountId,running=false,reviewStateRef}){
  const mini=spec.mode==='relax-preferences',ru=spec.locale==='ru'
  const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Нажатие «Подтвердить ответ» сохраняет выбранный ответ в личном Daybook. Самооценка напряжения сохраняется отдельно в этой же записи только после вашего подтверждения. Весь разговор не сохраняется.':'Only neutral exercise choices appear here. Confirming an answer saves that choice to your private Daybook. Your optional tension rating is saved to the same entry only with your confirmation. The full conversation is not saved.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',saving:ru?'Сохраняем ответы…':'Saving answers…',saved:ru?'Ответы сохранены в Daybook.':'Exercise choices saved in Daybook.',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale],controller=useRef(null)
@@ -68,7 +78,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
   {id:'contact-state',label:ru?'Контакт и состояние':'Contact and state',fields:['start_permission','coach_reflection','opening_preference']},
   {id:'preference',label:ru?'Потребность и опора':'Preferred support',fields:['neutral_anchor']},
   {id:'practice',label:ru?'Практика':'Practice',fields:['practice_permission']},
-  {id:'result',label:ru?'Результат':'Result',fields:['practice_feedback']}
+  {id:'result',label:ru?'Результат':'Result',fields:['practice_feedback','practice_followup']}
  ]
  if(status.deleted)return <section className={styles.panel} data-native-rehearsal-protocol data-native-protocol-deleted>
   <h3>{t.title}</h3>
@@ -89,9 +99,9 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
      const approved=reviewed.get(field.id),stored=saved.get(field.id),row=byField.get(field.id)||approved
      const checked=same(row,approved),persisted=same(row,stored)
      return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
-      <dt>{field.label}</dt>
+      <dt className={styles.fieldHeading}><span>{field.label}</span><ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted}/></dt>
       <dd><small>{persisted?t.stored:checked?t.reviewed:row?.status==='skipped'?t.skipped:row?.status==='candidate'?t.candidate:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>}{stored&&!persisted&&<p>{t.stored}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
-      {row&&<p data-native-field-checks><small data-native-capture-check="true">✓ {ru?'Зафиксирован':'Captured'}</small>{' · '}<small data-native-review-check={checked?'true':'false'}>{checked?'✓':'○'} {ru?(checked?'Разрешено сохранить':'Ожидает проверки'):(checked?'Approved for saving':'Awaiting review')}</small>{' · '}<small data-native-save-check={persisted?'true':'false'}>{persisted?'✓':'○'} {ru?(persisted?'Сохранён':'Не сохранён'):(persisted?'Saved':'Not saved')}</small></p>}
+      
       {row&&!checked&&<><button type="button" disabled={!sessionId||!accountId} onClick={()=>confirm(row)} aria-label={t.verify+': '+row.label}>{t.verify}</button> <button type="button" onClick={()=>exclude(row)} aria-label={t.remove+': '+row.label}>{t.remove}</button></>}
      </div>
     })}</dl>
@@ -116,9 +126,9 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
      const approved=reviewed.get(field.id),stored=saved.get(field.id),row=byField.get(field.id)||approved
      const checked=same(row,approved),persisted=same(row,stored)
      return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
-      <dt>{field.label}</dt>
+      <dt className={styles.fieldHeading}><span>{field.label}</span><ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted}/></dt>
       <dd><small>{persisted?t.stored:checked?t.reviewed:approved&&row?t.changed:row?.status==='candidate'?t.candidate:row?.status==='skipped'?t.skipped:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>}{stored&&!persisted&&<p>{t.stored}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
-      {row&&<p data-native-field-checks><small data-native-capture-check="true">✓ {ru?'Зафиксирован':'Captured'}</small>{' · '}<small data-native-review-check={checked?'true':'false'}>{checked?'✓':'○'} {ru?(checked?'Разрешено сохранить':'Ожидает проверки'):(checked?'Approved for saving':'Awaiting review')}</small>{' · '}<small data-native-save-check={persisted?'true':'false'}>{persisted?'✓':'○'} {ru?(persisted?'Сохранён':'Не сохранён'):(persisted?'Saved':'Not saved')}</small></p>}
+      
       {row&&!checked&&<><button type="button" disabled={!sessionId||!accountId} onClick={()=>confirm(row)} aria-label={t.verify+': '+row.label}>{t.verify}</button> <button type="button" onClick={()=>exclude(row)} aria-label={t.remove+': '+row.label}>{t.remove}</button></>}
      </div>
     })}</dl>}
