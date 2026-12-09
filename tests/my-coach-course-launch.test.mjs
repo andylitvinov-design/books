@@ -106,15 +106,15 @@ test('compact course hero and accessible full coach directory do not start or re
  assert.doesNotMatch(directory,/getUserMedia|startSession\(|sessionStorage|localStorage/)
 })
 
-test('archive-only query accepts the exact version and archive flag in either order',()=>{
+test('archive-only query accepts bounded module versions; identity is independently required by the route',()=>{
  const route=read('app/api/coaching/intro/[locale]/[coach]/route.js')
  const match=route.match(/if\s*\(\s*archiveOnly\s*\)\s*\{\s*if\s*\(\s*!\s*\/(.+?)\/\s*\.test\s*\(\s*url\.search\s*\)/)
  assert.ok(match,'The archive-only branch validates the complete raw query')
  const re=new RegExp(match[1])
- for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]){
+ for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,99,100,9999]){
   for(const query of ['?v='+v+'&archive=1','?archive=1&v='+v])assert.equal(re.test(query),true,query)
  }
- for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=17','?v=4&archive=2',
+ for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=10000','?archive=1&v=01','?v=4&archive=2',
   '?v=4&archive=1&archive=1','?archive=1&v=4&v=4','?v=4&archive=1&text=hello','?v=4',
   '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34','?v=15&archive=1&text=hello','?v=15&archive=1&archive=1','?v=16&archive=1&text=hello','?archive=1&v=16&v=16','?v=16&archive=1&archive=1'])assert.equal(re.test(bad),false,bad)
 })

@@ -1,4 +1,6 @@
 import {parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
+import {getCoachModulePackage} from '../lib/coaching/coach-modules/public-index.mjs'
+import {coachModuleGreetingIdentity,isModuleGreetingVersion} from '../lib/coaching/coach-modules/recorded-greeting.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
@@ -199,7 +201,7 @@ test('public intro uses fixed authored text and applies Sofia prosody',async()=>
  const calls=[]
  class AppError extends Error{constructor(code,status){super(code);this.code=code;this.status=status}}
  class NextResponse{constructor(body,options){this.body=body;this.status=options.status}static json(body,options){return {body,status:options.status}}}
- const context={parseEditorialCoachArchivePath,URL,AbortSignal,AppError,NextResponse,safeError:e=>({code:e.code,status:e.status}),getCoachPresentation:()=>({text:'fixed editorial introduction'}),coachOpeningIntro:()=> 'fixed opening protocol',getAppConfig:()=>({}),googleChirpConfig:()=>null,myCoachFishVoice,myCoachFishProsody,myCoachFishConfig:()=>({key:'test',model:'synthetic'}),consumeRate:async()=>{},fetch:async(_url,options)=>{calls.push(JSON.parse(options.body));return {ok:true,body:'synthetic',headers:{get:()=> 'audio/mpeg'}}}}
+ const context={parseEditorialCoachArchivePath,getCoachModulePackage,coachModuleGreetingIdentity,isModuleGreetingVersion,URL,AbortSignal,AppError,NextResponse,safeError:e=>({code:e.code,status:e.status}),getCoachPresentation:()=>({text:'fixed editorial introduction'}),coachOpeningIntro:()=> 'fixed opening protocol',getAppConfig:()=>({}),googleChirpConfig:()=>null,myCoachFishVoice,myCoachFishProsody,myCoachFishConfig:()=>({key:'test',model:'synthetic'}),consumeRate:async()=>{},fetch:async(_url,options)=>{calls.push(JSON.parse(options.body));return {ok:true,body:'synthetic',headers:{get:()=> 'audio/mpeg'}}}}
  const get=vm.runInNewContext(`${route}; GET`,context)
  const request=url=>({url,headers:{get:()=> 'same-origin'},signal:new AbortController().signal})
  assert.equal((await get(request('https://example.test/api/coaching/intro/en/sofia'))).status,200)
@@ -215,7 +217,7 @@ test('a recorded public intro remains an archive-only read without S00 or provid
  let reads=0
  class AppError extends Error{constructor(code,status){super(code);this.code=code;this.status=status}}
  class NextResponse{constructor(body,options){this.body=body;this.status=options.status}static json(body,options){return {body,status:options.status}}}
- const context={parseEditorialCoachArchivePath,URL,AppError,NextResponse,getCoachPresentation:()=>({text:'fixed editorial introduction'}),getAppConfig:()=>({}),
+ const context={parseEditorialCoachArchivePath,getCoachModulePackage,coachModuleGreetingIdentity,isModuleGreetingVersion,URL,AppError,NextResponse,getCoachPresentation:()=>({text:'fixed editorial introduction'}),getAppConfig:()=>({}),
   safeError:e=>({code:e.code,status:e.status}),fetch:()=>{throw Error('NO_PROVIDER_EXPECTED')},
   readSavedCoachGreeting:async()=>{reads++;return {status:200,body:'existing-mp3',headers:new Headers()}}}
  const get=vm.runInNewContext(route+';GET',context)
@@ -223,4 +225,9 @@ test('a recorded public intro remains an archive-only read without S00 or provid
  assert.equal(response.status,200)
  assert.equal(response.body,'existing-mp3')
  assert.equal(reads,1)
+ for(const path of ['en/sofia?v=17&archive=1','en/sofia?archive=1&v=9999','en/missing-coach?v=17&archive=1','ru/caesar?v=17&archive=1']){
+  const rejected=await get({url:'https://example.test/api/coaching/intro/'+path,headers:new Headers()})
+  assert.equal(rejected.status,400,path)
+ }
+ assert.equal(reads,1,'unknown module/version cannot reach archive storage or a provider')
 })
