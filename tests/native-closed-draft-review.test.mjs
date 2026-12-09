@@ -212,8 +212,8 @@ test('Daybook explicitly rechecks an older raw attempt even when a newer canonic
 })
 
 test('Daybook resolver admits only the exact stored native edition, never a current-edition fallback',async()=>{
- const {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE}=await import('../lib/coaching/express-scenario-releases.mjs')
- for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[null]:[null,ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+ const {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE}=await import('../lib/coaching/express-scenario-releases.mjs')
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[null]:[null,ACTIVE_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   const selection={personaId,relaxPreferences:true,compactExpress:true}
   const spec=release?nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...selection,scenarioReleaseId:release}):nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,selection)
   const entry=note(spec),source=raw(spec,[{client:locale==='ru'?'Поздняя реплика':'Later words'}])
@@ -250,4 +250,19 @@ test('Daybook raw recheck fails visibly on abort, changed identity, missing sour
  assert.ok(surface.includes('running={false} reviewOnlyEntry={result.entry}'))
  assert.ok(surface.includes("status==='error'&&<p role=\"alert\""))
  assert.doesNotMatch(surface,/getUserMedia|WebSocket|live-relay|new Audio|startSession|createNativeDraftRecorder/)
+})
+
+test('historical review bounds every source, canonical and paged read and ignores a late response',async()=>{
+ const spec=specFor(),entry=note(spec),{history}=changedHistory(spec),source=history[0]
+ for(const blockedCall of [1,2,3,4]){
+  let calls=0,complete,transport
+  const request=readNativeDraftReview({accountId:owner,sourceId:rawId,timeoutMs:5,fetcher:async(path,_body,_method,scope)=>{
+   calls++
+   if(calls===blockedCall){transport=scope.signal;return new Promise(resolve=>{complete=resolve})}
+   return path.includes('?limit=')?{entries:history,nextCursor:null}:{entry:path.endsWith(rawId)?source:entry}
+  }})
+  await assert.rejects(request,/NATIVE_DRAFT_TIMEOUT/);assert.equal(calls,blockedCall);assert.equal(transport.aborted,true)
+  complete(blockedCall===3?{entries:history,nextCursor:null}:{entry:blockedCall===1?source:entry})
+  await assert.rejects(request,/NATIVE_DRAFT_TIMEOUT/);assert.equal(calls,blockedCall,'late data cannot resume review or create a candidate')
+ }
 })

@@ -337,9 +337,10 @@ test('park and resume the same bounded microphone session after the view is unmo
  const {createNativeAttemptClock}=await import('../lib/coaching/native-attempt-clock.mjs')
  const {createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId}=await import('../lib/coaching/native-practice-resume.mjs')
  const helpers=panel.slice(panel.indexOf('let nativeWindow=null'),panel.indexOf('export function nativeVoiceStartNotice'))
+ const finalizer=panel.slice(panel.indexOf(' function preserveFinalNativeInput(r)'),panel.indexOf(' async function retryDraftSave()'))
+ assert.ok(finalizer.includes('publishCaptions(r,boundary)'))
+ const rawCapture=panel.slice(panel.indexOf(' function captureNativeDraftInput('),panel.indexOf(' function publishCaptions('))
  const lifecycle=panel.slice(panel.indexOf(" function stop(r,next='ended'"),panel.indexOf(' function toggleMic()'))
- const finalInput=panel.slice(panel.indexOf(' function preserveFinalNativeInput(r){'),panel.indexOf(' async function retryDraftSave(){'))
- assert.ok(finalInput.includes('publishCaptions(r,boundary)'))
  assert.ok(helpers.includes('function attachView'))
  assert.ok(lifecycle.includes('async function resumeParked'))
  const events=[],sent=[],history=[{role:'user',text:'fictional example'}],protocol={id:'same-protocol'}
@@ -351,7 +352,7 @@ test('park and resume the same bounded microphone session after the view is unmo
   stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
  r.attemptClock.start(10000)
  const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,setTimeout:(callback,delay)=>{assert.equal(typeof callback,'function');assert.equal(delay,600000);events.push('pause timeout scheduled');return 78},clearTimeout:id=>{if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true})}
- const api=vm.runInNewContext(helpers+'\n'+lifecycle+'\n'+finalInput+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
+ const api=vm.runInNewContext(helpers+'\n'+rawCapture+'\n'+finalizer+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
  const originalSocket=r.socket,originalToken=r.token
  const oldView=r.view
  oldView.active.current=r

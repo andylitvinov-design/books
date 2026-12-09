@@ -6,6 +6,7 @@ import {createCoachDraftQueue,recoverCoachDraftOutbox,coachDraftOutboxIdentity,d
 import {coachTranscriptQualityFields,coachTranscriptQualityExtends,pendingCoachSpeechReviewRows} from '../lib/personal-coaching/protocol-quality.mjs'
 import {coachProviderHistory} from '../lib/coaching/coach-audible-history.mjs'
 import {coachDraftAcknowledgmentFromPage} from '../lib/personal-coaching/protocol-draft-ack.mjs'
+import {createEncryptedCoachOutbox} from '../lib/personal-coaching/encrypted-coach-outbox.mjs'
 
 const owner='synthetic-owner',id='11111111-1111-4111-8111-111111111111'
 const snapshot=(count,protocolId=id)=>({courseSessionId:'introductory',protocol:{id:protocolId,personaId:'mira',locale:'en',completedAt:'2026-12-09T00:00:00.000Z',turns:Array.from({length:count},(_,index)=>({role:'user',content:'Synthetic answer '+index}))}})
@@ -58,6 +59,29 @@ test('storage refusal still permits server ACK, but a conflicting local operatio
  const outbox=fixtureOutbox(),old=snapshot(1);await outbox.stage(owner,coachDraftOutboxIdentity(old),1,old)
  const conflict=createCoachDraftQueue(()=>assert.fail('conflicting operation must not be sent'),()=>{},0,{ownerId:owner,outbox,...noRetry})
  conflict.offer(snapshot(2));assert.equal(await conflict.flush(),null);assert.equal(outbox.rows.size,1);conflict.stop()
+})
+test('a hung IndexedDB open cannot strand the server save and a late database handle is closed',async()=>{
+ const original=globalThis.indexedDB,opens=[];let closed=0,sent=0
+ globalThis.indexedDB={open:()=>{const request={};opens.push(request);return request}}
+ try{
+  const outbox=createEncryptedCoachOutbox({namespace:'stalled-open-test',storageTimeoutMs:5})
+  const queue=createCoachDraftQueue(async(revision,value)=>{sent++;return {saved:true,id:value.protocol.id,revision}},()=>{},0,{ownerId:owner,outbox,...noRetry})
+  queue.offer(snapshot(1));assert.equal(await queue.flush(),1)
+  assert.equal(sent,1);assert.ok(opens.length>0)
+  for(const request of opens){request.result={close:()=>closed++,transaction:()=>assert.fail('a late database open cannot create a transaction')};request.onsuccess()}
+  assert.equal(closed,opens.length);assert.deepEqual(await queue.settleLocal(),[]);queue.stop()
+ }finally{if(original===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=original}
+})
+test('a stalled IndexedDB transaction aborts and permits an exact server acknowledgment',async()=>{
+ const original=globalThis.indexedDB;let aborted=0,closed=0,sent=0
+ const database={close:()=>closed++,transaction:()=>({objectStore:()=>({get:()=>({})}),abort:()=>aborted++})}
+ globalThis.indexedDB={open:()=>{const request={result:database};queueMicrotask(()=>request.onsuccess());return request}}
+ try{
+  const outbox=createEncryptedCoachOutbox({namespace:'stalled-transaction-test',storageTimeoutMs:5})
+  const queue=createCoachDraftQueue(async(revision,value)=>{sent++;return {saved:true,id:value.protocol.id,revision}},()=>{},0,{ownerId:owner,outbox,...noRetry})
+  queue.offer(snapshot(1));assert.equal(await queue.flush(),1);assert.equal(sent,1)
+  assert.ok(aborted>0);assert.ok(closed>0);queue.stop()
+ }finally{if(original===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=original}
 })
 test('wrong ACK and normal conflicts retain copies; a verified discard retires every queued revision once',async()=>{
  const outbox=fixtureOutbox(),value=snapshot(1),identity=coachDraftOutboxIdentity(value)

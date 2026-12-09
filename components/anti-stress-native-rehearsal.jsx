@@ -30,6 +30,7 @@ import {nativeMiniFarewell} from '@/lib/coaching/native-mini-farewell.mjs'
 import {createNativeCompletionGate,nativeCompletionCheckpoint} from '@/lib/coaching/native-completion-consent.mjs'
 import {createExpressReviewCapture} from '@/lib/coaching/express-stt-review-client.mjs'
 import {createAntiStressObservedTranscript,markMissingNativeCaption,finalizedObservedInputBoundary} from '@/lib/coaching/anti-stress-observed-transcript.mjs'
+import {appendObservedCaption} from '@/lib/coaching/gemini-caption-assembly.mjs'
 import {NativeCoachInputGate} from '@/lib/coaching/native-coach-input-gate.mjs'
 import {NativeDuplexCapture,NativeBargeFence} from '@/lib/coaching/native-duplex-capture.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
@@ -39,7 +40,7 @@ import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRe
 import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds} from '@/lib/coaching/native-voice-window.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
-import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation} from '@/lib/coaching/native-draft-journal.mjs'
+import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftCaptureLimitReached} from '@/lib/coaching/native-draft-journal.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
@@ -175,7 +176,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const nextLessonCoachId=phase==='ended'&&mini&&spec?.compactExpress===true&&spec.protocolCourseId==='express-relax'&&spec.coachId===personaId&&expressRelaxCompletionTarget(locale,personaId)&&(!isDeepRestSpec(spec)||sampleProtocol?.rows?.some(row=>row.fieldId==='practice_followup'&&row.status==='candidate'&&row.value===(ru?'Завершить':'Finish')))?personaId:null
  const choice=recoveryChoice?.accountId===accountId&&recoveryChoice.personaId===personaId&&recoveryChoice.locale===locale&&recoveryChoice.courseSessionId===topic?recoveryChoice:null
  function saveNeutralProtocol(r,snapshot){
-  if(!r.autoSaveProtocol)return true
+  if(!r.autoSaveProtocol||r.closed)return true
   const ok=nativeAutoSaveVerifiedProtocol(r.captureSpec,snapshot,r.reviewedSave,true,r.draftRecorder?.state(),r.autoSaveApplied)
   if(!ok)publish(r,{protocolOpen:true,notice:safeError(t,'protocol-recovery')})
   return ok
@@ -189,6 +190,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function clean(r){
   if(!r)return
+  r.autoSaveProtocol=false
+  r.pendingBackgroundAccent=null
   finishDraftWriter(r)
   r.view?.stopOwnerSimli?.();r.closed=true;r.ready=false
   try{r.abort.abort()}catch{}
@@ -204,7 +207,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   try{void r.context?.close().catch(()=>{})}catch{}
   try{restoreCoachIos27LiveDuplex(navigator)}catch{}
   // Optional cleanup must never prevent microphone/socket shutdown.
-  for(const reset of [()=>r.protocolCapture?.resetBoundary(),()=>r.practicePacer?.reset(),()=>r.turnDirector?.reset(),()=>r.captionCapture?.reset(),()=>r.safetyGuard?.reset(),()=>r.reviewCapture?.reset()])try{reset()}catch{}
+  for(const reset of [()=>r.protocolCapture?.resetBoundary(),()=>r.practicePacer?.reset(),()=>r.turnDirector?.reset(),()=>r.captionCapture?.reset(),()=>r.draftInputCapture?.reset(),()=>r.safetyGuard?.reset(),()=>r.reviewCapture?.reset()])try{reset()}catch{}
   r.reviewCapture=null
  }
  function stop(r,next='ended',code=null,localNotice=null,recoverable=false){
@@ -213,6 +216,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.view?.active.current===r)r.view.active.current=null
   let saveIssue=false,needsReview=false
   try{
+   captureNativeDraftInput(r,null,true)
    pauseAttempt(r)
    if(r.protocolCapture&&r.entryReady){
     if(!r.parked&&!r.pendingRecovery&&r.inputGate?.userSpeech===true){
@@ -273,6 +277,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  // Retire transport immediately; let scheduled farewell PCM drain before showing end actions.
  function finishMiniFarewell(r){
   if(nativeWindow!==r||r.closed||r.earlyCompleted)return
+  r.pendingBackgroundAccent=null
   r.view?.stopOwnerSimli?.();r.earlyCompleted=true;r.ready=false;r.resumeHandle=null
   clearInterval(r.interval);clearTimeout(r.reconnectTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer)
   r.reconnectTimer=null
@@ -286,6 +291,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(nativeWindow!==r||r.closed)return
   if(r.earlyCompleted){stop(r);return}
   preserveFinalNativeInput(r)
+  r.pendingBackgroundAccent=null
   r.completionGate?.reset();r.completionTurnAudio=false;r.completionRepairPending=false
   void Promise.resolve(r.reviewedSave?.flush()).catch(()=>{})
   void r.draftRecorder?.flush()
@@ -364,8 +370,16 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    r.socket.send(JSON.stringify(recoveryQuestion(r,true)))
   }
  }
+ function stopForNativeDraftLimit(r,status=r.draftRecorder?.state?.()){
+  if(!status?.captureLimitReached&&!status?.unrecordedCount)return false
+  const notice=r.locale==='ru'
+   ?(status.captureLimitReached?'Достигнут предел объёма черновика. ':'Есть фрагменты, ожидающие сохранения. ')+'Голосовой захват остановлен, чтобы сохранить запись. Проверьте статус сохранения и при необходимости повторите попытку. Черновик можно перепроверить в Daybook; сессия не завершена.'
+   :(status.captureLimitReached?'The draft size limit has been reached. ':'Some fragments await saving. ')+'Voice capture stopped to preserve the record. Check the save status and retry if needed. You can recheck the draft in Daybook; the session is unfinished.'
+  stop(r,'error',null,notice);return true
+ }
  async function resumeParked(r,trusted,explicitEntry=false){
   if(trusted!==true||nativeWindow!==r||!r.parked||r.closed||r.earlyCompleted||r.resuming||document.visibilityState==='hidden')return
+  if(stopForNativeDraftLimit(r))return
   if(r.expiresAtMs!==undefined&&Date.now()>=r.expiresAtMs){finishProviderWindow(r);return}
   const generation=r.pauseGeneration;r.resuming=true
   const current=()=>nativeWindow===r&&!r.closed&&r.pauseGeneration===generation
@@ -529,6 +543,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   return ()=>{window.removeEventListener('online',retry);document.removeEventListener('visibilitychange',retry)}
  },[accountId])
  function preserveFinalNativeInput(r){
+  captureNativeDraftInput(r,null,true)
   if(!r||r.closed||r.parked||r.pendingRecovery||!r.entryReady||!r.protocolCapture||r.inputGate?.userSpeech!==true)return
   const boundary=finalizedObservedInputBoundary()
   const interruptedCoach=r.captionCapture.snapshot().assistant
@@ -568,24 +583,88 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    setSampleProtocol(nativeDraftPresentation(shot,recheck))
   }catch{if(viewRef.current===view)setDraftSaveStatus(previous=>({...previous,state:'error'}))}
  }
- function publishCaptions(r,observed){
+ // Preserve recognized microphone words before semantic repair or a Director
+ // decision can suppress the reply. This reducer never receives coach output
+ // and its incomplete boundaries are raw history, not answer/consent evidence.
+ function captureNativeDraftInput(r,observed,boundary=false){
+  if(!r||r.closed||!r.entryReady||r.pendingRecovery||!r.draftRecorder){
+   r?.draftInputCapture?.reset()
+   if(r){r.draftFinalCaption=null;r.draftCompletedCaption=null;r.draftInputRejected=false;r.draftOverflowCaption=null}
+   return
+  }
+  if(r.parked||!boundary&&r.inputGate?.userSpeech!==true)return
+  if(r.draftInputWriter!==r.draftRecorder){
+   r.draftInputCapture=createAntiStressObservedTranscript();r.draftInputWriter=r.draftRecorder
+   r.draftFinalCaption=null;r.draftCompletedCaption=null;r.draftInputRejected=false;r.draftOverflowCaption=null
+  }
+  const capture=r.draftInputCapture,atMs=Date.now()
+  if(observed?.inputTranscription?.text||observed?.interimInputTranscription?.text)r.draftCompletedCaption=null
+  const stage=(text,final)=>{
+   if(!text||final&&text===r.draftFinalCaption)return
+   if(final){if(r.draftRecorder.append([{role:'client',text,atMs}],{inputFinal:true}))r.draftFinalCaption=text;return}
+   // Raw overflow is retained as bounded, non-evidence fragments. Preserve
+   // literal whitespace and Unicode across consecutive chunks.
+   for(let offset=0;offset<text.length;){
+    let end=Math.min(offset+7500,text.length)
+    if(end<text.length&&/[\uD800-\uDBFF]/u.test(text[end-1])&&/[\uDC00-\uDFFF]/u.test(text[end]))end--
+    r.draftRecorder.append([{role:'client',text:text.slice(offset,end),atMs}],{inputIncomplete:true});offset=end
+   }
+  }
+  if(boundary||observed?.interrupted===true||observed?.inputRejected===true){
+   const pending=capture.snapshot().user
+   const final=capture.observe(finalizedObservedInputBoundary(),atMs).find(row=>row.role==='client'&&!row.rejected)
+   stage(final?.text??pending,Boolean(final));r.draftFinalCaption=null;r.draftCompletedCaption=null;r.draftOverflowCaption=null
+   if(!observed?.inputRejected)return
+  }
+  if(observed?.inputRejected===true){
+   // Only the previously admitted safe buffer was drained above. Neither an
+   // upstream nor a language rejection admits this packet's replacement text.
+   // Keep the rejection marker separate from that retained original fragment.
+   capture.observe({inputRejected:true,turnComplete:observed.turnComplete===true},atMs)
+   if(!r.draftInputRejected&&r.draftRecorder.append([],{inputRejected:true,atMs}))r.draftInputRejected=true
+   r.draftFinalCaption=null;r.draftCompletedCaption=null;return
+  }
+  if(!observed)return
+  const prior=r.draftOverflowCaption??capture.snapshot().user
+  const combined=appendObservedCaption(appendObservedCaption(prior,observed.inputTranscription?.text),observed.interimInputTranscription?.text)
+  if(r.draftOverflowCaption!==null&&r.draftOverflowCaption!==undefined||combined.length>8000){
+   const retained=r.draftOverflowCaption??r.draftFinalCaption??''
+   stage(retained&&combined.startsWith(retained)?combined.slice(retained.length):combined,false)
+   // Keep the rest of this oversized turn out of candidate/consent capture,
+   // even if a later packet contains only a short final suffix.
+   r.draftOverflowCaption=observed.turnComplete===true?null:combined
+   r.draftFinalCaption=null;r.draftCompletedCaption=null;r.draftInputRejected=false;capture.reset();return
+  }
+  capture.observe({inputTranscription:observed.inputTranscription,interimInputTranscription:observed.interimInputTranscription},atMs)
+  const pending=capture.snapshot().user
+  if(pending)r.draftInputRejected=false
+  if(observed.inputTranscription?.finished===true&&capture.inputSettled()&&!observed.interimInputTranscription?.text)stage(pending,true)
+  if(observed.turnComplete===true){
+   const final=capture.observe({turnComplete:true},atMs).find(row=>row.role==='client'&&!row.rejected)
+   stage(final?.text??pending,Boolean(final));r.draftCompletedCaption=final?.text??null;r.draftFinalCaption=null
+  }
+ }
+ function publishCaptions(r,observed,settleInput=false){
   if(r.parked)return []
   const before=r.captionCapture.snapshot()
   const rows=r.captionCapture.observe(observed,Date.now())
   if(r.entryReady&&!r.pendingRecovery&&r.draftRecorder){
    if(observed?.inputRejected===true||rows.some(row=>row.role==='client'&&row.rejected)){
-    r.draftRecorder.append([],{inputRejected:true,atMs:Date.now()});r.draftFinalCaption=null
+    captureNativeDraftInput(r,{inputRejected:true,turnComplete:observed?.turnComplete===true},true)
    }
-   // Explicit provider final ASR is durable before model completion. A late
-   // response or missing field match cannot suppress this first raw copy.
-   const currentCaption=r.captionCapture.snapshot().user
-   if(observed?.inputTranscription?.finished===true&&observed.turnComplete!==true&&r.inputGate?.userSpeech===true&&currentCaption&&currentCaption!==r.draftFinalCaption){
-    if(r.draftRecorder.append([{role:'client',text:currentCaption,atMs:Date.now()}],{inputFinal:true}))r.draftFinalCaption=currentCaption
-   }
-   if(rows.length){r.draftRecorder.append(rows);r.draftFinalCaption=null}
+   // Only a real, accepted completion can settle the earlier literal ASR.
+   // Lifecycle drains and safety/Phase 0 paths leave that source unverified.
+   const completedClient=rows.find(row=>row.role==='client'&&!row.rejected)
+   const rawCompleted=r.draftCompletedCaption??r.draftFinalCaption
+   if(settleInput&&observed?.turnComplete===true&&observed.interrupted!==true&&observed.inputRejected!==true&&
+    rawCompleted&&completedClient?.text===rawCompleted)r.draftRecorder.append([{role:'client',text:rawCompleted,atMs:completedClient.atMs}])
+   if(observed?.turnComplete===true||observed?.inputRejected===true||observed?.interrupted===true){r.draftCompletedCaption=null;r.draftFinalCaption=null}
+   const delivered=rows.filter(row=>row.role==='coach')
+   if(delivered.length)r.draftRecorder.append(delivered)
   }
   const completed=rows.filter(row=>!row.rejected&&row.text).map(row=>({role:row.role==='client'?'user':'assistant',text:row.text}))
   if(observed?.interrupted===true){
+   captureNativeDraftInput(r,null,true)
    r.captionCapture.reset()
    // A coach may be interrupted mid-sentence; display the actual fragment,
    // but never convert incomplete human words into a confirmed answer.
@@ -595,6 +674,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    }
   }
   const client=rows.find(row=>row.role==='client')
+  if(client||observed?.interrupted===true)r.pendingBackgroundAccent=null
   publish(r,{...(client?{captionIssue:client.rejected===true}:{}),...(completed.length?{turns:[...r.presentation.turns,...completed].slice(-40)}:{}),drafts:r.captionCapture.snapshot()})
   return rows
  }
@@ -604,6 +684,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.earlyCompleted)return
   r.completionGate?.reset();r.completionTurnAudio=false
   if(!canResumeNativePractice(r)){interruptTransport(r);return}
+  r.pendingBackgroundAccent=null
   clearSemanticNavigation(r);r.recoveryAck?.abort();const preserveQuestion=r.inputGate.resetTransport(performance.now())
   r.view?.stopOwnerSimli?.();pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
   clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null
@@ -640,7 +721,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    const boundary=r.inputGate.expireInputCompletion(performance.now())
    // Re-enter the ordinary socket path with the real held completion marked
    // rejected. This is local cleanup, never a new provider or human message.
-   if(boundary)socket.onmessage({data:JSON.stringify({serverContent:boundary})})
+   if(boundary){captureNativeDraftInput(r,null,true);socket.onmessage({data:JSON.stringify({serverContent:boundary})})}
   }
   socket.onmessage=e=>{
    if(!current())return
@@ -687,6 +768,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(inputWait!==null){
      if(!r.inputCompletionTimer)r.inputCompletionTimer=setTimeout(settleInputCompletion,Math.max(1,Math.ceil(inputWait)))
     }else{clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null}
+    const priorCaption=r.captionCapture.snapshot()
+    const inputObserved=markMissingNativeCaption(r.inputGate.observedContent(value.serverContent,priorCaption.assistant),{humanSpeech:r.inputGate.userSpeech,priorText:priorCaption.user})
+    captureNativeDraftInput(r,inputObserved)
+    if(r.inputGate.userSpeech&&(inputObserved?.inputTranscription?.text||inputObserved?.interimInputTranscription?.text||inputObserved?.inputRejected))r.pendingBackgroundAccent=null
     // No app cue or genuine microphone turn: discard unsolicited model speech
     // and its empty completion boundary; keep listening to the same question.
     if(r.inputGate.rejectUnsolicited(packet)){
@@ -699,8 +784,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(r.turnDirector&&packet.turnComplete&&r.turnDirector.awaitingHuman()){stop(r,'error','director');return}
     if(packet.audio.length||packet.output){if(r.inputGate.userSpeech)r.reviewCapture?.freeze();r.inputGate.beginCoachTurn()}
     const suppressed=r.turnDirector?.suppressOutput()===true
-    const priorCaption=r.captionCapture.snapshot()
-    const inputObserved=markMissingNativeCaption(r.inputGate.observedContent(value.serverContent,priorCaption.assistant),{humanSpeech:r.inputGate.userSpeech,priorText:priorCaption.user})
     // Verification-only consent turn: never treat withheld audio or its
     // captions as a delivered question or play a premature exercise.
     const safety=!r.parked?r.safetyGuard.observe(inputObserved,{humanSpeech:r.inputGate.userSpeech,atMs:Date.now()}):null
@@ -781,7 +864,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const observed=suppressed&&reply.content?{...reply.content,outputTranscription:undefined,modelTurn:undefined}:reply.content
     r.turnDirector?.observeInput(observed)
     if(observed?.interrupted===true)preserveFinalNativeInput(r)
-    const captionRows=publishCaptions(r,observed)
+    const captionRows=publishCaptions(r,observed,true)
     const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r),Math.min(r.attemptClock.remaining(performance.now()),(r.expiresAtMs-Date.now())/1000))
     if(sample){
@@ -949,15 +1032,18 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const writer=createNativeDraftRecorder({fetcher:appFetch,accountId,sessionId,spec:captureSpec,timezone,localDay,history,
      notify:status=>{
       if(r.draftRecorder!==writer||draftRecorderRef.current!==writer)return
-      if(status.state==='error')queueMicrotask(()=>{
+      if(status.captureLimitReached||status.unrecordedCount>0||status.state==='error')queueMicrotask(()=>{
        // Expired authorization or an actual capacity failure cannot leave
        // the microphone collecting more words with no viable draft writer.
-       if(nativeWindow===r&&!r.closed&&r.draftRecorder===writer&&(status.fullyRetained===false||writer.isStopped()))stop(r,'error','protocol-recovery')
+       if(nativeWindow===r&&!r.closed&&r.draftRecorder===writer){
+        if(stopForNativeDraftLimit(r,status))return
+        if(status.fullyRetained===false||writer.isStopped())stop(r,'error','protocol-recovery')
+       }
       })
       r.presentation.draftSaveStatus=status
       // Run after ACK and recheck, never on the audible response path.
       if(status.state==='saved'&&r.autoSaveProtocol)queueMicrotask(()=>{
-       if(r.draftRecorder!==writer||draftRecorderRef.current!==writer||!r.entryReady||!r.autoSaveProtocol||!r.protocolCapture)return
+       if(r.closed||nativeWindow!==r||r.draftRecorder!==writer||draftRecorderRef.current!==writer||!r.entryReady||r.pendingRecovery||!r.autoSaveProtocol||!r.protocolCapture)return
        saveNeutralProtocol(r,r.protocolCapture.snapshot())
       })
       if(r.view){
@@ -967,7 +1053,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        if(r.protocolCapture)setSampleProtocol(reviewedPresentation(r,r.protocolCapture.snapshot()))
       }
      }})
-    r.draftRecorder=writer;draftRecorderRef.current=writer;r.draftFinalCaption=null
+    r.draftRecorder=writer;draftRecorderRef.current=writer;r.draftFinalCaption=null;r.draftInputCapture=null;r.draftInputWriter=null;r.draftInputRejected=false;r.draftOverflowCaption=null
     publish(r,{draftSaveStatus:writer.state()})
     if(recovery?.kind==='history')publish(r,{notice:ru?'Прежняя запись сохранена в Daybook; начат отдельный протокол.':'Your earlier entry remains in Daybook; starting a separate protocol.'})
     if(restored)publish(r,{notice:ru?'Протокол восстановлен. Продолжаем с сохранённой точки.':'Protocol restored. Continuing from the saved checkpoint.'})
@@ -982,6 +1068,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     r.resumeContinueOffered=false
     r.completionGate=createNativeCompletionGate(locale,{deepRest:isDeepRestSpec(captureSpec)})
     r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null,progress:r.resumeProgress,navigationConfirmed:r.resumeNavigationConfirmed})
+    r.pendingBackgroundAccent=null;r.lastBackgroundAccent=null
    if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),qualityRuntime:true,deepRest:isDeepRestSpec(captureSpec),canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
    publish(r,{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor&&nativeSharedClarityRecovery(captureSpec)?{protocolOpen:true}:{}),...(r.resumeCursor?{matchedStageId:r.resumeProgress?r.resumeProgress.stageId:nativeCheckpointStage(captureSpec,r.resumeCursor)}:{})})
      interruptedAttempts.clear({...r,captureSpec:preferredSpec})
@@ -1015,9 +1102,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       if(!acknowledged){interruptTransport(r,'protocol-recovery');return}
       r.recoveryAcknowledged=true;r.recoveryAck=null
       if(!sameResume(r.pendingRecovery,latest)||!matchesRecoveryFence(latest)){interruptTransport(r,'protocol-recovery');return}
-      await bindSession(latest,action,r.recoverySource);if(!sameConnection())return;r.pendingRecovery=null;r.recoveryAction=null;r.recoverySource=null;publish(r,{recoveryChoice:null})
+      await bindSession(latest,action,r.recoverySource);if(!sameConnection()||stopForNativeDraftLimit(r))return;r.pendingRecovery=null;r.recoveryAction=null;r.recoverySource=null;publish(r,{recoveryChoice:null})
        r.configureDirector?.()
-       r.inputGate.reset(performance.now());r.captionCapture.reset()
+       r.inputGate.reset(performance.now());r.captionCapture.reset();r.draftInputCapture?.reset()
        publish(r,{elapsed:elapsedVoice(r),remaining:r.attemptClock.remaining(performance.now())})
        await persistEntry(r)
       }catch{if(sameConnection())interruptTransport(r,'protocol-recovery')}
@@ -1044,8 +1131,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      const preview=nativeRecoveryProtocolPreview(recovery,captureSpec)
      if(!preview)throw Error('NATIVE_PARKED_ENTRY_PREVIEW')
      r.pendingRecovery=recovery;r.started=false;r.entryReady=false;r.entrySaved=false
+     r.pendingBackgroundAccent=null
      r.recoveryAcknowledged=false;r.recoveryAction=null;r.recoverySource=null;r.resumeClarificationSent=false;clearSemanticNavigation(r)
-     r.inputGate.reset(performance.now());r.captionCapture.reset()
+     r.inputGate.reset(performance.now());r.captionCapture.reset();r.draftInputCapture?.reset()
      if(r.configureDirector)r.turnDirector=createFreeTurnDirector({capture:{planHumanReply:()=>({instruction:'Wait silently for the separate application navigation decision. Do not speak or begin practice.',holdAudio:true}),verifiedContinuation:()=>null}})
      publish(r,{recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,releaseId:recovery.releaseId,scenarioReleaseId:recovery.scenarioReleaseId,originalCoachId:recovery.originalCoachId,previousCoachId:recovery.previousCoachId,requiresEditionChoice:false,preview},reviewAvailable:false,reviewEnabled:false})
      return true
@@ -1079,7 +1167,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!current())return
     if(recovery.kind==='closed'){
      const closedSpec=legacyExpressSpec&&recovery.scenarioReleaseId===undefined?legacyExpressSpec:
-       [previousSpec,...olderSpecs].find(candidate=>candidate&&candidate.releaseId===recovery.releaseId)??preferredSpec
+      [...(previousSpec?[previousSpec]:[]),...olderSpecs].find(candidate=>candidate.releaseId===recovery.releaseId)??preferredSpec
      const exactSpec=nativeRecoverySpec(recovery,closedSpec)
      const history=await readNativeDraftHistory({fetcher:appFetch,accountId,sessionId:recovery.entry.id,spec:exactSpec,signal:r.abort.signal})
      if(!current())return
@@ -1103,9 +1191,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(recovery.kind==='resume'&&!decision){
       const requiresEditionChoice=nativeEditionChoiceRequired(recovery,preferredSpec,previousFor(recovery))
       const previewSpec=requiresEditionChoice?previousFor(recovery):legacyExpressSpec&&recovery.scenarioReleaseId===undefined?legacyExpressSpec:preferredSpec
+      const rawHistory=await readNativeDraftHistory({fetcher:appFetch,accountId,sessionId:recovery.entry.id,spec:nativeRecoverySpec(recovery,previewSpec),signal:r.abort.signal})
+      if(!current())return
       const preview=nativeRecoveryProtocolPreview(recovery,previewSpec)
       if(!preview){stop(r,'error','protocol-recovery');return}
       publish(r,{recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,releaseId:recovery.releaseId,scenarioReleaseId:recovery.scenarioReleaseId,originalCoachId:recovery.originalCoachId,previousCoachId:recovery.previousCoachId,requiresEditionChoice,preview}})
+      // Keep the explicit new-session action available; only continuing this
+      // full attempt is blocked. Its raw record remains reviewable in Daybook.
+      if(nativeDraftCaptureLimitReached(rawHistory)){stopForNativeDraftLimit(r,{captureLimitReached:true,state:'saved'});return}
       // A historical Clarity attempt is bound to a different server-locked
       // prompt. Resolve continue/restart before mint rather than swap the
       // edition after opening the voice window or consume a second mint.
@@ -1115,6 +1208,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
 
      }else{publish(r,{recoveryChoice:null});await bindSession(recovery,decision?.action)}
     }else await bindSession(null,null)
+    if(!current()||stopForNativeDraftLimit(r))return
     step='mic'
    r.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(!current()){r.stream.getTracks().forEach(track=>track.stop());return}
@@ -1156,7 +1250,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       r.bargeFence.interrupt(r.inputGate.beginHumanInterruption(performance.now(),coachText))
       r.turnDirector?.reset();r.reviewCapture?.reset();r.practicePacer?.reset()
       if(prior.assistant||prior.user)publishCaptions(r,{interrupted:true})
-      r.protocolCapture?.resetBoundary({preserveQuestion:true});r.safetyGuard?.reset()
+      r.pendingBackgroundAccent=null;r.protocolCapture?.resetBoundary({preserveQuestion:true});r.safetyGuard?.reset()
       r.player.stop();r.player.setVolume(1)
       resampler=new GeminiLivePcmResampler(r.context.sampleRate);captureHeld=false
       publish(r,{phase:'listening',micReady:true})
@@ -1172,7 +1266,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      r.view?.waveRef.current?.style.setProperty('--coach-mic-level',String(Math.min(1,level*5)))
      for(const frame of result.frames){
       const pcm=resampler.push(frame.samples)
-      if(pcm.length){const alreadyVoiced=r.inputGate.userSpeech;r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(frame.level,frame.ms);r.reviewCapture?.append(pcm,frame.level>=r.inputGate.speechThreshold);if(!alreadyVoiced&&r.inputGate.userSpeech){if(r.presentation.captionIssue)publish(r,{captionIssue:false});r.turnDirector?.humanTurn()}}
+      if(pcm.length){const alreadyVoiced=r.inputGate.userSpeech;r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(frame.level,frame.ms);r.reviewCapture?.append(pcm,frame.level>=r.inputGate.speechThreshold);if(!alreadyVoiced&&r.inputGate.userSpeech){r.pendingBackgroundAccent=null;if(r.presentation.captionIssue)publish(r,{captionIssue:false});r.turnDirector?.humanTurn()}}
      }
     }catch{stop(r,'error','buffer')}
    }
@@ -1228,6 +1322,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     r.token=Object.freeze(token);r.expiresAtMs=token.expiresAtMs;r.expiryMonotonic=performance.now()+Math.max(0,token.expiresAtMs-now)
    
    const tick=()=>{if(current()&&!r.earlyCompleted){
+    const pendingAccent=r.pendingBackgroundAccent
+    // A delayed one-shot correction belongs only to the same unanswered
+    // point. Its local evidence never enters the provider checkpoint.
+    if(pendingAccent&&(r.turnDirector||!r.entryReady||r.pendingRecovery||r.inputGate.userSpeech||!r.inputGate.mayRepairQuestion()||
+     pendingAccent.capture!==r.protocolCapture||pendingAccent.cursor!==r.protocolCapture?.checkpointCursor?.()||
+     pendingAccent.evidence!==JSON.stringify(r.protocolCapture?.snapshot?.()?.rows?.find(row=>row.fieldId===pendingAccent.fieldId)??null)))r.pendingBackgroundAccent=null
     const now=Date.now(),remaining=r.attemptClock.remaining(performance.now())
      if(nativeGoAwayReady(r,now)){reconnect(r);return}
     publish(r,{remaining:r.pendingRecovery?r.pendingRecovery.remaining:remaining})
@@ -1244,15 +1344,20 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        const correction=r.inputGate.mayRepairQuestion()&&!verified?r.protocolCapture?.nextCorrection?.():null
        // Ordinary replies belong to Gemini. Only explicit review and
        // separately consented practice pacing open application turns.
-       const accent=!r.turnDirector?nativeBackgroundAccent(correction):null
+       const nextAccent=!r.turnDirector?nativeBackgroundAccent(correction):null
+       if(correction)r.pendingBackgroundAccent=null
+       if(nextAccent?.text&&nextAccent.text!==r.lastBackgroundAccent)r.pendingBackgroundAccent={...nextAccent,capture:r.protocolCapture,cursor:r.protocolCapture?.checkpointCursor?.(),evidence:JSON.stringify(r.protocolCapture?.snapshot?.()?.rows?.find(row=>row.fieldId===nextAccent.fieldId)??null)}
+       const accent=nextAccent?.explicitReview?nextAccent:r.pendingBackgroundAccent
        const requiredCorrection=(r.turnDirector||accent?.explicitReview)?correction:null
        const pacing=!verified&&!requiredCorrection&&(!r.inputGate.waitingForAnswer()||isDeepRestSpec(r.captureSpec)&&r.practicePacer?.isActive())&&(!r.turnDirector||r.turnDirector.allowPacing())?r.practicePacer?.nextCue(now,passed,Math.min(remaining,(r.expiresAtMs-now)/1000)):null
        const completionRepair=r.completionRepairPending?{realtimeInput:{text:'[APPLICATION CLOSURE CHECK — NOT HUMAN SPEECH OR CONSENT] Do not end or restart the session. The client has not confirmed readiness to finish. Respond to their actual feedback; if the guided practice is still active, continue gently without rushing. Otherwise ask the mandatory readiness-to-finish question exactly once and wait. Do not read this event aloud.'}}:null
        const cue=completionRepair||verified||requiredCorrection||pacing||(r.turnDirector?r.inputGate.nextQuestionReminder(performance.now()):null)
        if(completionRepair){r.completionRepairPending=false;r.completionRepairSent=true}
        // Optional guidance never marks the mic busy or opens a model turn.
+       // nextCorrection consumes its one allowed repair; retain that accent
+       // through temporary traffic, partial noise or a competing app cue.
        if(!cue&&accent?.text&&r.inputGate.voicedMs===0&&r.socket.bufferedAmount<=200000&&r.lastBackgroundAccent!==accent.text){
-        try{r.socket.send(JSON.stringify(geminiLiveDirectorMessage(accent.text)));r.lastBackgroundAccent=accent.text}catch{}
+        try{r.socket.send(JSON.stringify(geminiLiveDirectorMessage(accent.text)));r.lastBackgroundAccent=accent.text;r.pendingBackgroundAccent=null}catch{}
        }
        if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue));r.protocolCapture?.noteApplicationCue?.(cue);publish(r,{matchedStageId:r.protocolCapture?.dialogueStageId?.()||r.protocolCapture?.stageId()||null})}catch{stop(r,'error','buffer')}
       }

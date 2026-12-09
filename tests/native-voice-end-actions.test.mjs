@@ -21,6 +21,7 @@ test('native hangup and confirmed natural end share the same completion flow',()
 
 test('completed sessions show the end menu while pending and empty protocols remain reviewable',()=>{
  const body=native.slice(native.indexOf(' function stop(r,'),native.indexOf(' // A failed voice connection'))
+ const rawCapture=native.slice(native.indexOf(' function captureNativeDraftInput('),native.indexOf(' function publishCaptions('))
  const row={fieldId:'field',status:'candidate',value:'synthetic answer'}
  const cases=[
   {next:'ended',rows:[row],reviewed:[row],elapsed:150,protocolOpen:undefined,menu:true},
@@ -35,7 +36,7 @@ test('completed sessions show the end menu while pending and empty protocols rem
  for(const {next,rows,reviewed,excluded=[],deleted=false,elapsed,recoverable,protocolOpen,menu} of cases){
   const snapshot={rows},presentation={}
   const attempt={entryReady:true,protocolCapture:{snapshot:()=>snapshot},reviewedSave:{status:()=>({reviewed,excluded,deleted}),flush:()=>true}}
-  const stop=new Function('nativeWindow','pauseAttempt','reviewedPresentation','elapsedVoice','publish','clean','nativeProtocolReviewState','nativeCompletionCheckpoint','safeError','t',body+';return stop')(
+  const stop=new Function('nativeWindow','pauseAttempt','reviewedPresentation','elapsedVoice','publish','clean','nativeProtocolReviewState','nativeCompletionCheckpoint','safeError','t',rawCapture+'\n'+body+';return stop')(
    attempt,()=>{},(_attempt,captured)=>captured,()=>elapsed,(_attempt,patch)=>Object.assign(presentation,patch),()=>{},nativeProtocolReviewState,nativeCompletionCheckpoint,
    (_copy,code)=>{assert.fail('Unexpected protocol stop error: '+code)},{},
   )

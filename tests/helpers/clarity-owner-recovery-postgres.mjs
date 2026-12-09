@@ -6,7 +6,7 @@ import {seal,openSealed} from '../../lib/app/crypto.js'
 import {bindClarityRunTemplates} from '../../lib/app/clarity-protocol-templates.js'
 import {clarityRunLiveEnabled,reserveClarityCredentialInTransaction,retireClarityCredentialInTransaction,readClarityBoundStart} from '../../lib/app/clarity-course-runs.js'
 import {createClarityRun,beginFreeClarityRun,advanceClarityRun} from '../../lib/coaching/clarity-course-runs.mjs'
-import {normalizeMyCoachDraft} from '../../lib/personal-coaching/protocol-draft.mjs'
+import {normalizeMyCoachDraft,processCoachDraftReview} from '../../lib/personal-coaching/protocol-draft.mjs'
 import {resumeCoachDraft} from '../../lib/app/my-coach-protocol-drafts.js'
 import {deriveClarityRelayReview} from '../../lib/coaching/coach-course-protocol-schema.mjs'
 import {checkpointConfirmation} from '../../lib/coaching/coach-course-question-binding.mjs'
@@ -63,6 +63,8 @@ export async function verifyClarityOwnerRecovery(db,url,ownerId,otherOwnerId){
   }
   const initial=await snapshot(),offered=await prepare()
   assert.deepEqual(await snapshot(),initial,'S00 preparation must remain byte-for-byte read-only')
+  await prepare()
+  assert.deepEqual(await snapshot(),initial,'repeated S00 preparation cannot migrate legacy review metadata')
   assert.deepEqual([offered.recovery.elapsedSeconds,offered.recovery.remainingSeconds],[420,780])
   assert.equal(offered.recovery.previousCoach,'mira')
   assert.equal(offered.recovery.previousMeetingAt,new Date(start+420000).toISOString())
@@ -113,8 +115,19 @@ export async function verifyClarityOwnerRecovery(db,url,ownerId,otherOwnerId){
   await db.query('update app_private.client_ai_memory_settings set revision=revision+1 where account_id=$1',[ownerId])
   await unchangedAfterReject(()=>confirm(offered.recovery.proof))
 
-  const beforeOffer=await snapshot(),fresh=await prepare(),beforeConfirm=await snapshot()
-  assert.deepEqual(beforeConfirm,beforeOffer,'repeated preparation after consent revision changes still cannot reseal a draft')
+  // A deferred deterministic review is still raw source. Merely offering
+  // S00 must not persist a repaired projection or rotate its ciphertext.
+  const beforeOffer=await snapshot()
+  await prepare()
+  assert.deepEqual(await snapshot(),beforeOffer,'repeated preparation after consent revision changes still cannot reseal a draft')
+  const pendingDraft={...draft,draftReviewProcessing:{version:'hh-coach-draft-review-processing-v1',state:'pending',
+   sourceRevision:1,sourceTurnCount:draft.protocol.turns.length,processedTurnCount:0,reason:'review_unavailable'}}
+  await db.query('update app_private.my_coach_protocol_drafts set payload_ciphertext=$3 where account_id=$1 and protocol_id=$2',
+   [ownerId,protocolId,encrypt(pendingDraft,protocolId,'my_coach.draft')])
+  const pendingBefore=await snapshot(),fresh=await prepare(),beforeConfirm=await snapshot()
+  assert.deepEqual(beforeConfirm,pendingBefore,'S00 cannot persist pending review reprocessing')
+  await prepare()
+  assert.deepEqual(await snapshot(),pendingBefore,'pending review stays byte-for-byte intact until confirmation')
   const results=await Promise.all([confirm(fresh.recovery.proof),confirm(fresh.recovery.proof)])
   assert.deepEqual(results[0],results[1],'concurrent confirmation returns one committed owner decision')
   assert.deepEqual([results[0].clarityTime.elapsedSeconds,results[0].clarityTime.remainingSeconds],[420,780])
@@ -122,12 +135,14 @@ export async function verifyClarityOwnerRecovery(db,url,ownerId,otherOwnerId){
   assert.equal(results[0].draft.protocol.id,protocolId)
   assert.deepEqual(results[0].draft.protocol.turns,draft.protocol.turns)
   assert.equal(results[0].draft.template.templateVersion,template.templateVersion)
-  const savedDraft=(await db.query('select revision,payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,protocolId])).rows[0]
-  const recoveredDraft=openSealed(savedDraft.payload_ciphertext,{accountId:ownerId,recordId:protocolId,field:'my_coach.draft'},config)
-  assert.equal(Number(savedDraft.revision),2)
-  assert.deepEqual(recoveredDraft.protocol.turns,draft.protocol.turns,'authorized secondary processing preserves every literal turn')
-  assert.equal(recoveredDraft.draftReviewProcessing.sourceRevision,2,'review marker is committed only in the authorized revision')
-  assert.equal(recoveredDraft.draftReviewProcessing.sourceTurnCount,draft.protocol.turns.length)
+  const storedDraft=(await db.query('select revision,payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,protocolId])).rows[0]
+  const recoveredDraft=openSealed(storedDraft.payload_ciphertext,{accountId:ownerId,recordId:protocolId,field:'my_coach.draft'},config)
+  assert.equal(Number(storedDraft.revision),2)
+  const expectedProcessing=processCoachDraftReview(pendingDraft,template,{revision:2}).draftReviewProcessing
+  assert.deepEqual(recoveredDraft.protocol.turns,draft.protocol.turns,'explicit continuation never edits retained literal source')
+  assert.equal(recoveredDraft.draftReviewProcessing.sourceRevision,Number(storedDraft.revision))
+  assert.deepEqual(recoveredDraft.draftReviewProcessing,expectedProcessing,'review reprocessing is committed with the acknowledged decision revision')
+  assert.deepEqual(results[0].draft.draftReviewProcessing,recoveredDraft.draftReviewProcessing)
   const saved=(await db.query('select revision,payload_ciphertext,live_active from app_private.clarity_course_runs where account_id=$1 and id=$2',[ownerId,runId])).rows[0]
   const recovered=openSealed(saved.payload_ciphertext,{accountId:ownerId,recordId:runId,field:'clarity.course.run'},config)
   assert.equal(Number(saved.revision),run.clock.revision+1)

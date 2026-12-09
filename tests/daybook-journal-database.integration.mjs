@@ -109,7 +109,7 @@ test('journal remains editable when its previously selected goal is later comple
 test('raw native transcript uses existing encryption, append-only CAS, exact readback and deletion tombstone',async()=>{
  const nativeDraft={schema:'HH_NATIVE_DRAFT_V1',sessionId:randomUUID(),program:'clarity',courseSessionId:'clarity_day_1',
   coachId:'mira',locale:'en',version:'hh-fixture-v1',releaseId:null,chunkIndex:0,
-  events:[{sequence:1,atMs:0,client:'Synthetic raw draft source'}]}
+  events:[{sequence:1,atMs:0,client:'Synthetic unfinished raw source',inputIncomplete:true}]}
  const input=entry({nativeDraft,text:renderNativeDraft(nativeDraft),tags:['native-draft-v1',nativeDraft.sessionId]})
  const initial=await repo.save(a,input)
  assert.deepEqual(initial.entry.nativeDraft,nativeDraft)
@@ -119,6 +119,7 @@ test('raw native transcript uses existing encryption, append-only CAS, exact rea
  const append={...input,operationId:randomUUID(),revision:1,nativeDraft:next,text:renderNativeDraft(next)}
  assert.equal((await repo.save(a,append)).entry.revision,2)
  assert.deepEqual((await repo.read(a,input.id)).entry.nativeDraft,next)
+ assert.equal((await repo.read(a,input.id)).entry.nativeDraft.events[0].inputIncomplete,true,'database readback preserves unfinished recognition without promotion')
  const raw=(await admin.query('select payload_ciphertext from app_private.daybook_entries where id=$1',[input.id])).rows[0]
  assert.equal(raw.payload_ciphertext.includes(nativeDraft.events[0].client),false)
  const erase={...append,operationId:randomUUID(),revision:2,text:'Rewrite',tags:[]}

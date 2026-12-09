@@ -13,7 +13,11 @@ The ordinary conversation continues to use the existing encrypted
 `draftReviewProcessing` records whether deterministic rechecking covers the
 current raw source. Review failure retains that source and the prior internal
 review, while withholding a stale review from the current verified projection.
-Exact checkpoint retries, owner page reads and continuation reprocess it.
+Exact checkpoint retries, owner protocol page reads and explicit continuation
+reprocess it. Preparing the start/continue choice derives the current review in
+memory without changing encrypted source, revision or clocks. The first
+confirmed continuation stores the review with that decision's new revision;
+an exact replay returns the committed result without another write.
 
 Native voice now keeps an additional raw layer in the existing encrypted Daybook
 notes. Append-only `HH_NATIVE_DRAFT_V1` metadata and its rendered transcript must
@@ -32,28 +36,46 @@ Existing RU/EN native voice admission and ES availability remain unchanged.
 | Failure | Recovery |
 | --- | --- |
 | Final microphone caption arrives before model completion | Stage final input immediately; lifecycle boundaries drain only explicit finalized input. |
+| A final microphone caption and semantic rejection arrive in one completion packet | Retain the microphone-filtered literal input before semantic filters or a Director early return, then append the independent rejection status. |
 | Stop, park, page departure, reconnect or transport error | Preserve final input before resetting observers; incomplete coach output stays marked interrupted. |
+| A microphone hypothesis is unfinished when the turn or connection ends | Preserve the known filtered text with `inputIncomplete: true`; never treat it as a completed answer or permission. |
+| A later upstream or language rejection invalidates an already buffered fragment | Keep the previously admitted words as incomplete raw text, then record rejection; exclude the new rejected packet's text. |
+| An admitted microphone caption exceeds the recognition reducer's length limit | Retain the literal source in bounded incomplete fragments without expanding answer/consent recognition. |
 | A final caption is subsequently rejected | Preserve its original text and an append-only rejection boundary; do not turn it into a field candidate. |
 | Network request never resolves | Bound each write/readback; later revisions still stage independently. |
 | Browser closes after local staging | Same-owner encrypted IndexedDB operations replay in original revision order. |
 | Server committed but its response was lost | Reuse the exact operation; authenticated readback may retire only an exact saved source prefix. |
 | Ciphertext removal fails after acknowledgment | A later replay verifies the saved prefix instead of creating a new attempt. |
 | Browser storage is unavailable | Attempt ordinary server persistence and show an unconfirmed error until actual acknowledgment; never claim local durability. |
+| IndexedDB opens or transactions never finish | Bound the storage wait, abort a stalled transaction, close any late database handle and allow an independently acknowledged server save. |
 | Account changes or authorization expires | Abort the old writer; retain ciphertext for its owner and recover through fresh authenticated requests. |
 | User explicitly discards an ordinary draft while offline | Persist an encrypted id-only discard intent; replay deletion before any draft writes. |
 | Server confirms deletion | Retire only the deleted identity; never recreate it from the pending queue. |
 | One unrelated native draft has a conflict | Scope recovery to the selected practice/attempt; leave other drafts intact. |
-| Native raw text exceeds a note's size | Rotate immutable numbered parts before overflow; an actual capacity failure remains visible. |
+| Native raw text exceeds a note's size | Rotate immutable numbered parts; reserve closing capacity before stopping new input. An unaccepted literal append remains available for retry and cannot be reported saved or safely transferred. |
 | Native cursor says complete but required saved answers are missing | Resume at the first genuinely missing field using the original protocol and clock. |
+| An opening reply was not recognized by the ordered scenario reducer | Independently recheck later informational answers against their exact delivered questions and existing validators, without restoring consent or moving the runtime cursor. |
+| A different coach continues the same Clarity attempt | Keep a preceding complete answer in its original question context, then clear transient bindings. The new coach's first words cannot answer the previous coach's outstanding question without a newly delivered question. |
+| An answer is followed by an independent reply without another question | Keep both literal replies; bind the observed question only once and leave the independent reply unassigned. |
+| A correction cue is ready while the socket is busy or another cue takes priority | Retain the one-shot fixed background accent until successful idle delivery. New input, changed field evidence or lifecycle boundaries invalidate it. It never opens a model turn or blocks speech. |
 | Late raw words follow a fully closed native protocol | Recheck before opening another call; show an inline review of the same closed note without microphone, token or extra session time. |
 | A newer attempt hides an older raw conversation from latest-session discovery | The original Daybook raw card can recheck that exact attempt and all its parts, independently of newer sessions. |
+| More than 1,000 newer diary entries precede the selected attempt | Follow checked pagination to the original attempt without a fixed page cutoff; retain only its bounded parts and resume the same page after a temporary rate limit. |
+| A read for rechecking never returns | Bound and cancel the read, reject late results and show an unconfirmed retry state. |
+| Final ASR is stored before an ordinary accepted turn completes | Keep it provisional; only an exact subsequent client completion can settle it for automatic informational saving. Stop, interruption, safety and Phase 0 drains cannot create that completion. |
+| A later acknowledged recheck invalidates an automatically saved answer | Reconcile only the controller's current automatic ownership through the same canonical CAS queue; preserve all original raw words and manual/historical decisions. |
+| The user manually confirms the same text that was previously saved automatically | Record the manual decision independently of text equality so later automatic correction cannot replace it. |
+| A raw acknowledgement arrives after voice-session cleanup | Finish durable raw storage; do not restart active automatic promotion. The original attempt remains available for separate review. |
 | Private Profile V3 action commits but acknowledgment is lost | Replay an encrypted exact request ID receipt; never execute the structured transition twice. |
 | Profile action never committed | Keep the exact submitted answer locally; only an explicit Continue with matching source/question may rebind its revision. |
+| Preparing or retrying a start/continue choice encounters legacy or pending review metadata | Derive the preview without any persistent change. Reprocess once within the explicit decision CAS, bind it to the new revision, and keep exact decision replay byte-for-byte read-only. |
 
 ## Recheck and confirmed answers
 
 Native recheck runs locally over validated raw parts using the existing scenario
-capture and field validators. It creates candidates only. It cannot set the
+capture, exact question matcher and field validators. It creates candidates only.
+A later invalid correction invalidates the earlier candidate for that same field;
+the original and corrected words remain in the append-only source. It cannot set the
 runtime cursor, readiness, practice permission or provider history. It runs after
 capture, on returning to the page, after retry and when recovering the original
 attempt. A closed-note review compares exact candidate values and revisions.
@@ -76,8 +98,10 @@ Regression coverage lives in the existing coaching/Core/Specialist suites:
 ordinary encrypted queue and explicit discard; raw/native recheck and final
 caption lifecycle; original-attempt and cross-coach recovery; Daybook contracts,
 readback, export and provider privacy; Profile V3 receipts; closed-note review.
-The existing browser acceptance script also runs a synthetic real
-IndexedDB/WebCrypto close/reopen fixture in Chromium and WebKit.
+The existing Practice browser script and the actual App R1 Chromium/WebKit
+runner also include a synthetic real IndexedDB/WebCrypto close/reopen fixture.
+The latter executes in the existing network-isolated Playwright container;
+source-only Practice checks do not count as browser execution.
 
 PostgreSQL integration fixtures exercise actual encrypted writes, readback,
 CAS, receipts, deletion and owner separation. Synthetic tests are not evidence of
@@ -95,8 +119,8 @@ same durable source, not a second database or provider memory. A repeated paired
 caption is shown once; every independent reply stays in its original order. Only
 an exact observed authored question binds a field; ambiguous utterances remain
 unassigned and interrupted questions cannot bind a reply. A candidate is not an
-approved result. Existing explicit approval, account checks, encryption and CAS
-remain mandatory.
+approved result. Account checks, encryption and CAS remain mandatory; permission,
+ratings, disputed and historical corrections keep their separate approval gates.
 
 The background Director forwards every recognized repair reason, not just special
 permission/feedback/gap cases. It sends fixed public field IDs and reason-specific
@@ -121,6 +145,18 @@ manual approved answers are never silently overwritten; their corrections stay
 available for explicit approval. Closed historical attempts retain their existing
 review-only guard. No new provider calls, data tables or consent bypass.
 
+Automatic provenance belongs to the existing canonical controller for this
+runtime. A manual confirmation takes ownership even if its text is identical to
+the prior automatic value. A later raw recheck can withdraw only a value still
+owned by that automatic path; it cannot manufacture a manual skip or erase a
+manual/historical answer. Retraction and any eligible replacement share the
+existing revision queue. Stale raw callbacks cannot restore an older value.
+
+The raw-first recorder emits the original finalized input before semantic
+filters. Only the normal accepted completion path may add its exact paired
+client completion; an assistant-only record cannot settle recognition. Thus raw
+retention survives an early return while automatic final saving remains tied to
+the complete, acknowledged and currently validated source.
 ## Risk-based production synchronization
 
 Reconciled the exact production base 26d5b7350774b0fe8801ec6eca7e775e20269ab0,

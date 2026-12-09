@@ -412,8 +412,13 @@ test('explicit opening refusal stops the bound relay, not ordinary protocol requ
  assert.match(input,/if\(clarityCourseDay\(selectedCourseId\)\)\{\s*if\(!captured\)return true/)
  assert.match(input,/if\(declined&&!coachingBrainSafety\(guard\)&&!coachingBrainBoundary\(guard\)\)\{\s*setPaused\(true\);setStreamingPreview\(''\);return true/)
  const transport=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
- assert.ok(transport.includes('if(decision===true&&!boundaryOnly){stop();return true}'))
- assert.ok(transport.includes('if(!boundaryOnly)void checkpoint(r,value,preceding)'),'boundary preservation never triggers another Director turn')
+ const commit=transport.slice(transport.indexOf('  function commitInput('),transport.indexOf('  function commitOutput('))
+ assert.ok(commit.includes('if(decision===true&&!boundaryOnly){stop();return true}'))
+ // A lifecycle drain archives the final caption without treating it as a
+ // fresh refusal/consent decision or requesting another Director turn.
+ const archiveOnly=input.indexOf("if(details?.boundaryOnly===true){appendLiveTranscript('user',text);return false}")
+ assert.ok(archiveOnly>=0&&archiveOnly<input.indexOf('const guard='))
+ assert.ok(commit.includes('if(!boundaryOnly)void checkpoint(r,value,preceding)'))
  assert.ok(transport.includes("if(r?.claritySelection){stopCourseRelay(r,'idle');return}"))
 })
 

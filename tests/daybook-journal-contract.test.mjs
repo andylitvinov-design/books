@@ -71,6 +71,20 @@ test('a client-only final fragment keeps trailing whitespace through canonical j
  assert.deepEqual(readback,input)
  assert.ok(first.text.endsWith(meta.events[0].client))
 })
+test('unfinished microphone words remain literal raw evidence with an explicit incomplete status in every locale',()=>{
+ for(const locale of ['ru','en','es']){
+  const event={sequence:1,atMs:0,client:'  Unfinished source\nwith exact spacing  ',inputIncomplete:true}
+  const meta={...rawDraft(locale),events:[event]},input=rawWrite(meta)
+  assert.deepEqual(journalWrite(journalWrite(input)),input)
+  assert.ok(input.text.endsWith(event.client))
+  assert.ok(!Object.hasOwn(normalizeNativeDraft(meta).events[0],'inputFinal'))
+  const completed={...meta,events:[...meta.events,{sequence:2,atMs:1,client:'Later complete source'}]}
+  assert.equal(nativeDraftExtends(meta,completed),true)
+  assert.equal(nativeDraftExtends(meta,{...meta,events:[{sequence:1,atMs:0,client:event.client,inputFinal:true}]}),false,'a later final cannot rewrite an unfinished source as settled evidence')
+  for(const delta of [{inputIncomplete:false},{inputFinal:true},{inputRejected:true},{coach:'Withheld output'},{client:undefined}])
+   assert.throws(()=>normalizeNativeDraft({...meta,events:[{...event,...delta}]}))
+ }
+})
 test('native raw append preserves its exact attempt, edition and chunk without rewriting earlier words',()=>{
  const first=rawDraft(),extra={sequence:2,atMs:first.events[0].atMs-1,client:'A correction is another literal event.'}
  const next={...first,events:[...first.events,extra]}
