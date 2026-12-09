@@ -113,7 +113,7 @@ export default function MyCoachProtocolPage({locale,protocolId}){
     <h2>{t.saved}</h2><CoachSessionArchiveHeader protocol={protocol} locale={lang} reviewed/>
     {[[t.goal,protocol.goal],[t.summary,protocol.clientSummary],[t.step,protocol.clientNextStep]].map(([label,body])=><section className={styles.reportSection} key={label}><h3>{label}</h3><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{body||t.empty}</p></section>)}
     <MyCoachSavedProfileV3 protocol={protocol} locale={lang}/>
-    <CoachArchiveTranscript protocol={protocol} locale={lang} you={t.you} coach={t.coach}/>
+    <CoachArchiveTranscript protocol={protocol} locale={lang} you={t.you} coach={t.coach} saved/>
     <ProtocolClientCorrection accountId={state.accountId} protocolId={protocolId} locale={lang}/>
    </article>}
   </div>}
