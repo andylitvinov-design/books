@@ -21,7 +21,7 @@ test('New Year Dream is a separate immutable localized 12-minute release',()=>{
 import {createNewYearDreamMusic,selectApprovedDreamMusic,findApprovedDreamMusic,loadDreamAcousticRecording,NEW_YEAR_DREAM_MUSIC as MUSIC} from '../lib/coaching/new-year-dream-music.mjs'
 import {newYearDreamMusicMode} from '../lib/coaching/new-year-dream-session.mjs'
 const RELEASE=NEW_YEAR_DREAM_RELEASE
-const MUSIC_BYTES=11000000
+const MUSIC_BYTES=MUSIC.bytes
 function fakeContext(){
  const sources=[],gains=[];
  const context={state:"running",currentTime:10,destination:{},decodeAudioData:async()=>({duration:MUSIC.durationSeconds}),
@@ -232,19 +232,28 @@ test('Dream Zen track: only one owner-reviewed recording and its own signed obje
   return {ok:true,headers:{get:k=>k==='content-type'?'audio/mpeg':String(MUSIC_BYTES)},arrayBuffer:async()=>bytes,...media};
  }
  assert.deepEqual(selectApprovedDreamMusic([row]),{id,title:row.title,bytes:row.bytes});
- for(const invalid of [[],[row,row],[{...row,title:'Chopin'}],[{...row,status:'ready',reviewStage:'technical_preview'}],[{...row,rightsConfirmed:false}],[{...row,qualityScore:null}],[{...row,bytes:5}],[{...row,mime:'audio/wav'}],[{...row,category:'energy'}],[{...row,id:'invalid'}]]){
+ for(const invalid of [[],[row,row],[{...row,title:'Chopin'}],[{...row,status:'ready',reviewStage:'technical_preview'}],[{...row,rightsConfirmed:false}],[{...row,qualityScore:null}],[{...row,bytes:5}],[{...row,bytes:MUSIC_BYTES+1}],[{...row,mime:'audio/wav'}],[{...row,category:'energy'}],[{...row,id:'invalid'}]]){
   assert.equal(selectApprovedDreamMusic(invalid),null);
   calls=[];await assert.rejects(loadDreamAcousticRecording({fetcher:fetcher(receipt,invalid)}));assert.equal(calls.length,1)
  }
  calls=[];assert.deepEqual(await findApprovedDreamMusic({fetcher:fetcher()}),{id,title:row.title,bytes:row.bytes});assert.equal(calls.length,1);
- calls=[];assert.equal(await loadDreamAcousticRecording({fetcher:fetcher()}),bytes);
+ const expectedDigest=Uint8Array.from(MUSIC.sha256.match(/../g),x=>parseInt(x,16)).buffer;
+ let digestCalls=0;
+ const subtle={digest:async(algorithm,input)=>{digestCalls++;assert.equal(algorithm,'SHA-256');assert.equal(input,bytes);return expectedDigest}};
+ calls=[];assert.equal(await loadDreamAcousticRecording({fetcher:fetcher(),subtle}),bytes);
+ assert.equal(digestCalls,1);
  assert.equal(calls.length,3);assert.equal(calls[0].options.method,'GET');assert.equal(calls[1].options.method,'POST');
  assert.deepEqual(JSON.parse(calls[1].options.body),{action:'open',assetId:id});
  assert.equal(calls[2].options.credentials,'omit');assert.equal(calls[2].options.referrerPolicy,'no-referrer');
  for(const bad of [{...receipt,url:'https://attacker.example/'+id},{...receipt,url:signed+'&extra=1'},{...receipt,url:MUSIC.origin+'/storage/v1/object/sign/other/private.mp3?token=fixture.header.signature'},{...receipt,reviewStage:'technical_preview'},{...receipt,id:'wrong'},{...receipt,title:'other'},{...receipt,bytes:5}]){
   calls=[];await assert.rejects(loadDreamAcousticRecording({fetcher:fetcher(bad)}));assert.equal(calls.length,2)
  }
- calls=[];await assert.rejects(loadDreamAcousticRecording({fetcher:fetcher(receipt,[row],{arrayBuffer:async()=>new ArrayBuffer(10)})}));assert.equal(calls.length,3);
+ calls=[];await assert.rejects(loadDreamAcousticRecording({fetcher:fetcher(receipt,[row],{arrayBuffer:async()=>new ArrayBuffer(10)}),subtle}));assert.equal(calls.length,3);
+ // Same size/approved name is not enough: the full acquired recording is pinned.
+ calls=[];await assert.rejects(loadDreamAcousticRecording({fetcher:fetcher(),subtle:{digest:async()=>new Uint8Array(32).buffer}}),/DREAM_RECORDING_BYTES_INVALID/);assert.equal(calls.length,3);
+ calls=[];await assert.rejects(loadDreamAcousticRecording({fetcher:fetcher(),subtle:null}),/DREAM_RECORDING_BYTES_INVALID/);assert.equal(calls.length,3);
+ calls=[];await assert.rejects(loadDreamAcousticRecording({fetcher:fetcher(),subtle:{digest:async()=>{throw Error('crypto failed')}}}),/DREAM_RECORDING_BYTES_INVALID/);assert.equal(calls.length,3);
+ const abort={aborted:false};calls=[];await assert.rejects(loadDreamAcousticRecording({fetcher:fetcher(),signal:abort,subtle:{digest:async()=>{abort.aborted=true;return expectedDigest}}}),/DREAM_RECORDING_BYTES_INVALID/);assert.equal(calls.length,3);
  const {context,sources}=fakeContext();
  const a=createNewYearDreamMusic({context,sessionId:'selected',release:RELEASE,loadRecording:async()=>bytes,createAbortController:()=>({signal:{},abort(){}})})
  const scope={sessionId:'selected',release:RELEASE,authorizedPrivate:true,active:true,practiceConsent:true,safe:true,stageId:'ground'}
