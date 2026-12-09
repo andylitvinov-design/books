@@ -56,7 +56,7 @@ test('cross-edition return is resolved before mint and stale editions never matc
  assert.equal(sameResume(r,{...r}),true)
  assert.equal(sameResume(r,{...r,releaseId:'new'}),false)
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
- for(const anchor of ['if(requiresEditionChoice){stop(r,\'idle\');return}','captureSpec=previousSpec;r.captureSpec=captureSpec','token.dialogueEdition!==','spec:preferredSpec,previousSpec,fetcher:appFetch','decision.releaseId!==recovery.releaseId'])assert.ok(source.includes(anchor),anchor)
+ for(const anchor of ['if(requiresEditionChoice){stop(r,\'idle\');return}','captureSpec=previousFor(recovery);r.captureSpec=captureSpec','token.dialogueEdition!==','spec:preferredSpec,previousSpec,olderSpecs,fetcher:appFetch','decision.releaseId!==recovery.releaseId'])assert.ok(source.includes(anchor),anchor)
 })
 
 test('explicit parked entry can ask on the original admitted socket, not on a technical reconnect',()=>{

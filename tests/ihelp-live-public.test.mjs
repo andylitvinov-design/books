@@ -74,3 +74,23 @@ test('same iHelp chat before guest fallback; server authentication, no-store and
  assert.ok(route.indexOf('await consumeRateBatch')<route.indexOf('await requestIHelpLiveReply('));
  assert.match(route,/headers:PRIVATE_HEADERS/);
 });
+
+test('historical iHelp relationship aliases use the sole approved public topic and bounded followups',()=>{
+ const groups=[
+  ['ru',['Что такое здоровые отношения'],[['Приведи пример','example'],['Можно пример','example'],['Объясни проще','simple'],['Простыми словами','simple'],['Расскажи подробнее','detail'],['Объясни подробнее','detail'],['Подробнее','detail']]],
+  ['en',['Help me find a practice or material about relationships','What are healthy relationships'],[['Give an example','example'],['Can you give an example','example'],['Explain more simply','simple'],['In simple words','simple'],['Tell me more','detail'],['Explain further','detail'],['More detail','detail']]],
+  ['es',['Ayúdame a encontrar una práctica o material sobre relaciones','Qué son las relaciones saludables'],[['Dame un ejemplo','example'],['Puedes dar un ejemplo','example'],['Explica de forma sencilla','simple'],['En palabras simples','simple'],['Cuéntame más','detail'],['Explica con más detalle','detail'],['Más detalles','detail']]],
+ ];
+ for(const [locale,phrases,followups] of groups)for(const phrase of phrases){
+  const expected={topic:'ihelp_relationships',kind:'definition'},history=[{role:'user',text:phrase},{role:'assistant',text:'PRIVATE_ASSISTANT_SENTINEL'}];
+  assert.deepEqual(ihelpLiveIntent(phrase+'?',locale,[]),expected);
+  assert.ok(ihelpLivePrompt({...expected,locale}));
+  assert.equal(ihelpLiveIntent(phrase+' PRIVATE_SENTINEL',locale,[]),null);
+  for(const [q,kind] of followups){
+   const result=ihelpLiveIntent(q,locale,history);
+   assert.deepEqual(result,{topic:'ihelp_relationships',kind});
+   const prompt=ihelpLivePrompt({...result,locale});assert.ok(prompt);assert.doesNotMatch(JSON.stringify(prompt),/PRIVATE_ASSISTANT_SENTINEL/);
+   assert.equal(ihelpLiveIntent(q,locale,[...history,{role:'user',text:'PRIVATE_SENTINEL',localOnly:true}]),null);
+  }
+ }
+});
