@@ -286,7 +286,9 @@ export function ContactChannelChooser({
   // to unlock the cart. Only the original signed HttpOnly cookie + RLS can read
   // the practitioner's confirmed booking status.
   useEffect(() => {
-    if (!bookingSku) return;
+    // Messenger-only renders no booking/payment controls. Do not start a
+    // private status lookup on that hidden legacy form or during its teardown.
+    if (!bookingSku || websiteMessengerOnlyUi()) return;
     let active = true;
     fetch("/api/service-enquiries/booking-status", {
       credentials: "same-origin", cache: "no-store",

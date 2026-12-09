@@ -67,7 +67,7 @@ test("Four featured practices open pages and two additional categories retain th
 
 test("Shamanic branding and navigation are consistent without changing shared route slugs",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
- const banner=read("components/sitewide-antistress-banner.tsx");
+ const banner=read("components/sitewide-review-ribbon.tsx");
  const meta=read("app/[locale]/shamanica/page.tsx");
  const results=read("app/[locale]/shamanica/results/page.tsx");
  const services=read("components/services-assist-quiz.tsx");

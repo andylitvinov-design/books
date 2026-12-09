@@ -361,7 +361,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
     <main className={styles.page} lang={locale} data-core-service-detail="alchemy" data-alchemy-soul-landing="teal-media-story-v4">
       <div className={styles.shell}>
         <nav className={styles.breadcrumb} aria-label={locale === "ru" ? "Навигация" : locale === "es" ? "Ruta de navegación" : "Breadcrumb"}>
-          <Link href={"/" + locale + "/services"}><ArrowLeft size={15} aria-hidden="true" />{t.back}</Link>
+          <Link prefetch={false} href={"/" + locale + "/services"}><ArrowLeft size={15} aria-hidden="true" />{t.back}</Link>
           <span aria-hidden="true">/</span><span>{t.title}</span>
         </nav>
 
@@ -374,7 +374,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
             <p>{t.featuredIntro}</p>
             <div className={styles.featuredVideoActions}>
               <a className={styles.featuredVideoAction} href="#alchemy-request">{t.featuredVideoAction}<ArrowRight size={16} aria-hidden="true" /></a>
-              <Link className={styles.featuredFree} href={freeReview}>{t.featuredVideoFree}<ArrowUpRight size={14} aria-hidden="true" /></Link>
+              <Link prefetch={false} className={styles.featuredFree} href={freeReview}>{t.featuredVideoFree}<ArrowUpRight size={14} aria-hidden="true" /></Link>
             </div>
           </div>
           <div className={styles.featuredVideoMedia} data-alchemy-featured-video={featuredIntroVideo.youtubeId}>
@@ -410,7 +410,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
             <span>{locale === "ru" ? "Запрос не списывает оплату и не подтверждает запись." : locale === "es" ? "Enviar una solicitud no cobra ni confirma una reserva." : "An enquiry does not charge you or confirm a booking."}</span>
             <a href="#alchemy-options-title">{locale === "ru" ? "Сравнить форматы" : locale === "es" ? "Comparar formatos" : "Compare formats"}<ArrowRight size={14} aria-hidden="true" /></a>
           </div>
-          <div className={styles.heroBottom}><span>{t.place}</span><Link href={freeReview}>{t.freeStart}<ArrowUpRight size={14} aria-hidden="true" /></Link></div>
+          <div className={styles.heroBottom}><span>{t.place}</span><Link prefetch={false} href={freeReview}>{t.freeStart}<ArrowUpRight size={14} aria-hidden="true" /></Link></div>
           <details className={styles.heroMore} data-alchemy-details="introduction">
             <summary>{locale === "ru" ? "Как проходит работа" : locale === "es" ? "Cómo trabajamos" : "How the approach works"}</summary>
             <div className={styles.heroMoreContent}>
@@ -527,7 +527,7 @@ function AlchemyMethodSlides({locale,embedded=false}: {locale:AlchemyLocale;embe
               <h3>{t.pains[0].title}</h3><p>{t.pains[0].text}</p>
             </article>
           </div>
-          <Link className={styles.chapterAction} href={optionsHref}>{t.cta}<ArrowRight size={17} aria-hidden="true" /></Link>
+          <Link prefetch={false} className={styles.chapterAction} href={optionsHref}>{t.cta}<ArrowRight size={17} aria-hidden="true" /></Link>
           <details className={styles.chapterMore}>
             <summary>{locale === "ru" ? "Другие запросы" : locale === "es" ? "Otros motivos" : "Other situations"}</summary>
             <div className={styles.moreGrid}>
@@ -551,7 +551,7 @@ function AlchemyMethodSlides({locale,embedded=false}: {locale:AlchemyLocale;embe
               </li>
             ))}
           </ol>
-          <Link className={styles.chapterAction} href={optionsHref}>{t.cta}<ArrowRight size={17} aria-hidden="true"/></Link>
+          <Link prefetch={false} className={styles.chapterAction} href={optionsHref}>{t.cta}<ArrowRight size={17} aria-hidden="true"/></Link>
           <details className={styles.chapterMore}>
             <summary>{locale === "ru" ? "Остальные этапы" : locale === "es" ? "Otras etapas" : "Explore the next steps"}</summary>
             <div className={styles.moreGrid}>
@@ -580,7 +580,7 @@ function AlchemyMethodSlides({locale,embedded=false}: {locale:AlchemyLocale;embe
               <div className={styles.reportRow} key={row.key}><strong>{row.key}</strong><span>{row.value}</span></div>
             ))}
           </div>
-          <Link className={styles.chapterAction} href={"/" + locale + "/services/alchemy-of-soul/example-report"}>
+          <Link prefetch={false} className={styles.chapterAction} href={"/" + locale + "/services/alchemy-of-soul/example-report"}>
             {report.action}<ArrowUpRight size={16} aria-hidden="true" />
           </Link>
           <p className={styles.reportNote}>{report.note}</p>

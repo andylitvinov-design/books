@@ -515,7 +515,42 @@ test('release audit retains real default Support and compatibility Reiki outage 
   const s = read('scripts/verify-release-reaudit.mjs');
   for (const marker of ["'services', 'services?assist=quiz'", "main[data-support-programs-only] [data-support-program-screen] [data-profile-space-dashboard]", "locator('[data-assist-reiki-session]')).toHaveCount(0)", "if (path.endsWith('/services?assist=quiz'))", "locator('[data-assist-reiki-session] [role=\"status\"] button')"]) assert.ok(s.includes(marker), marker);
 });
-test('CSP journey follows real Support diagnostics and About navigation in both history directions', () => {
+test('CSP journey follows real Resources Soul Alchemy and About navigation in both history directions', () => {
   const s = read('scripts/verify-release-reaudit.mjs');
-  for (const marker of ["[data-express-part=\"diagnostics\"] a[href=\"/en/services/free-situation-review\"]", "await diagnosticsLink.click()", "main[data-free-entry-landing=\"situation\"]", "actualAboutClick?.trusted, true", "historyPhase = 'back-to-diagnostics'", "historyPhase = 'forward-to-diagnostics'", "Support diagnostics stays same-policy"]) assert.ok(s.includes(marker), marker);
+  for (const marker of ["[data-alchemy-track-tab=\"wu-xing\"]","await healthTrack.click()","await expect(healthTrack).toHaveAttribute('aria-pressed', 'true')","toHaveAttribute('data-alchemy-track', 'wu-xing')","details[data-support-individual-therapy]","[data-express-part=\"homeopathy\"] a[href=\"/en/services/alchemy-of-soul\"]","await diagnosticsLink.click()","main[data-core-service-detail=\"alchemy\"]","actualAlchemyClick?.trusted, true","actualAboutClick?.trusted, true","historyPhase = 'back-to-alchemy'","historyPhase = 'forward-to-alchemy'","Resources Soul Alchemy stays same-policy"]) assert.ok(s.includes(marker), marker);
+});
+
+// Keep explicit click navigation; avoid speculative viewport RSC from a restoring service document.
+test('core service detail links keep explicit navigation without speculative RSC', () => {
+  const source = read('components/core-service-detail.tsx');
+  const links = source.match(/<Link(?=\s)[^>]*>/g) || [];
+  assert.equal(links.length, 3);
+  for (const link of links) {
+    assert.match(link, /\bprefetch=\{false\}/);
+    assert.match(link, /\bhref=/);
+  }
+  const verifier = read('scripts/verify-release-reaudit.mjs');
+  assert.match(verifier, /\['rapid-history', 'loaded-history'\]/);
+  assert.ok(verifier.includes('No unexplained JavaScript diagnostics during CSP navigation'));
+  assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
+});
+
+test('active Soul Alchemy landing retains localized links without speculative RSC', () => {
+  for (const path of ['app/[locale]/services/alchemy-of-soul/page.tsx', 'app/es/services/alchemy-of-soul/page.tsx']) {
+    const route = read(path);
+    assert.match(route, /@\/components\/alchemy-soul-landing/);
+    assert.match(route, /<AlchemySoulLanding\s+locale=/);
+  }
+  const source = read('components/alchemy-soul-landing.tsx');
+  const links = source.match(/<Link(?=\s)[^>]*>/g) || [];
+  assert.equal(links.length, 6);
+  for (const link of links) {
+    assert.match(link, /\bprefetch=\{false\}/);
+    assert.match(link, /\bhref=/);
+  }
+  assert.ok(source.includes('href={"/" + locale + "/services"}'));
+  assert.equal(links.filter(link => link.includes('href={freeReview}')).length, 2);
+  const verifier = read('scripts/verify-release-reaudit.mjs');
+  assert.ok(verifier.includes('No unexplained JavaScript diagnostics during CSP navigation'));
+  assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
 });
