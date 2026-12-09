@@ -1251,3 +1251,27 @@ test('native practice and private relay accents preserve safety assessment and d
  const relay=load('lib/coaching/clarity-trusted-live-connection.mjs')
  assert.match(relay,/safeBoundary&&geminiLiveAudioRms/)
 })
+
+
+import {antiStressNativeSetup as roadmapNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
+import {nativeRuntimeScenarioSpec as roadmapNativeSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION as roadmapAttunedEdition} from '../lib/coaching/native-attuned-clarity.mjs'
+import {attunedCoachingInstruction as roadmapAttunedInstruction} from '../lib/coaching/coach-attuned-session-20261205.mjs'
+
+test('native Clarity follows the selected registered course instead of generic topic discovery',()=>{
+ for(const locale of ['ru','en']) for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3']) for(const dialogueEdition of [null,roadmapAttunedEdition]){
+  const personaId='max'
+  const selection={personaId,locale,courseSessionId,...(dialogueEdition?{dialogueEdition}:{})}
+  const spec=roadmapNativeSpec('clarity',courseSessionId,locale,{personaId,compactExpress:true,dialogueEdition})
+  const prompt=roadmapNativeSetup(selection,'clarity').systemInstruction.parts[0].text
+  assert.ok(prompt.includes(spec.stages.map(stage=>stage.label).join(' → ')))
+  for(const field of spec.fields)assert.ok(prompt.includes(field.question),field.id)
+  assert.match(prompt,/Never ask for names, identity, personal circumstances/)
+  if(dialogueEdition){
+   assert.match(prompt,/do not ask any exact sample question until separate work permission is affirmatively answered/)
+   assert.match(prompt,/Cover the registered stage objectives in order/)
+   assert.doesNotMatch(prompt,/Only after work permission, invite the topic:/)
+  }else assert.match(prompt,/Follow the authored stages in order/)
+ }
+ for(const locale of ['ru','en','es'])assert.match(roadmapAttunedInstruction('max',locale,'nonpersonal'),/Only after work permission, invite the topic:/)
+})
