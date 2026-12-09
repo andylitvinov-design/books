@@ -1,3 +1,4 @@
+import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ASSESSMENT_DEFINITIONS, getAssessmentDefinition } from '../lib/assessments/definitions.js'
@@ -38,7 +39,13 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   }
   // Four new one-scale IPIP forms and a four-scale ONS form extend the old
   // 2574 source/language/response-case checks; the six NEО facets add 36 further checks.
-  assert.equal(checked, 2574 + (4 + 4 + 8 + 8 + 6 + 2) * 2 * 3)
+  // Preserve the old source baseline and explicitly count each appended edition.
+  const localized = runnable.filter(def => V14_LOCALIZED_IDS.includes(def.id))
+  assert.equal(localized.length, 47)
+  const localizedDimensions = localized.reduce((sum, def) => sum + (def.scoring?.dimensions?.length ?? def.factors?.length ?? def.questions.length), 0)
+  assert.equal(localizedDimensions, 69)
+  assert.equal(checked - localizedDimensions * 2 * 3, 2574 + (4 + 4 + 8 + 8 + 6 + 2) * 2 * 3)
+  assert.equal(checked, 3180)
 })
 
 test('semantic descriptions preserve independent construct detail for decimal means', () => {

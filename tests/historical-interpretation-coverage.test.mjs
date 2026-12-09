@@ -1,3 +1,4 @@
+import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ASSESSMENT_DEFINITIONS } from '../lib/assessments/definitions.js'
@@ -23,7 +24,8 @@ test('every immutable prior interpretation release keeps exactly 230 approved or
 
 test('newly registered source questionnaires cannot borrow older C3 receipt rows',()=>{
  const result=historicalInterpretationCoverage(ASSESSMENT_DEFINITIONS,digestRows('2026-10-17.v3'),'2026-10-17.v3')
- assert.deepEqual(result.newer.map(row=>row.key).sort(),[
+ assert.equal(result.newer.filter(row=>V14_LOCALIZED_IDS.includes(row.id)).length,V14_LOCALIZED_IDS.length)
+ assert.deepEqual(result.newer.filter(row=>!V14_LOCALIZED_IDS.includes(row.id)).map(row=>row.key).sort(),[
    'brief-maia-2',
    'gse-10',
    'ipip-aspect-assertiveness-10',
