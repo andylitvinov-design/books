@@ -15,7 +15,7 @@ const copy={
  en:{title:'Practice protocol',notice:'Review only neutral fictional examples. Verified informational answers are saved after draft storage when automatic saving is enabled. Other answers can be confirmed manually. The draft transcript is stored separately; its existence does not verify an answer.',remove:'Skip answer',skipped:'Skipped',saving:'Saving reviewed answers…',saved:'Reviewed examples saved in Daybook.',error:'Save not confirmed. Retry; do not clear site data until confirmed.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',reviewed:'Approved for saving',stored:'Saved in Daybook',verify:'Confirm answer',changed:'New answer · needs confirmation',noFields:'No example protocol fields in this stage.',archive:'Open Daybook'}
 }
 const empty={state:'idle',revision:0,reviewed:[],saved:[],excluded:[]}
-function ProtocolFieldChecks({ru,row,checked,persisted}){
+export function ProtocolFieldChecks({ru,row,checked,persisted}){
  const recorded=Boolean(row)
  const capturedLabel=ru?'Пункт записан':'Answer captured'
  const correctLabel=ru?'Данные корректны':'Answer verified'
