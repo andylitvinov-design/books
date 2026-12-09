@@ -54,7 +54,7 @@ function host({personaId='mira',locale='en'}={}){
   player:{playing:false,append(data){played.push(data);return true},stop:()=>{},setVolume:()=>{}},socket:{readyState:1,bufferedAmount:0,send:packet=>sent.push(JSON.parse(packet)),close:()=>{}},
   view:{active:{current:null},waveRef:{current:null},setters:{}},presentation:{turns:[],drafts:{user:'',assistant:''}}}
  r.view.active.current=r
- const declarations=['publish','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','clearSemanticNavigation','releaseCapture','park','reconnect','stop','clean','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','stopForNativeDraftLimit','resumeParked'].map(named)
+ const declarations=['publish','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','clearSemanticNavigation','releaseCapture','clearPracticeHold','park','reconnect','stop','clean','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','stopForNativeDraftLimit','resumeParked'].map(named)
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
  const handler=source.slice(source.indexOf('  const settleInputCompletion=()=>{'),source.indexOf('  // WebSocket error is opaque in Safari.'))
  assert.ok(handler.includes('socket.onmessage=e=>{'))
