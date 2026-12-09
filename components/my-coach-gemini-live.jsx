@@ -913,7 +913,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function handleAudio(r,packet){
     if(r.ended)return
     let frame
-    try{frame=readGeminiLiveServerMessage(packet)}catch{notify(t.failure);return}
+    try{frame=readGeminiLiveServerMessage(packet,r.locale)}catch{notify(t.failure);return}
     if(!r.expressIntro&&frame.resumable!==null){
       r.checkpointCurrent=frame.resumable
       if(frame.resumable)r.resumeHandle=frame.resumeHandle
