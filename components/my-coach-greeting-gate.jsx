@@ -357,6 +357,15 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    // Existing route remounts MyCoachLiveDialogue by persona ID. Do not start Live here.
    if(goalTopic)router.push(goalCoachHref(href,goalTopic.id))
    else if(businessLesson)router.push(href+'&businessCourse='+encodeURIComponent(businessLesson.id)+'&businessRunId='+encodeURIComponent(businessRunId))
+   else if(quickLanding){
+     // Keep both approved public presentation entry forms on the four-action layout.
+     const next=new URL(href,window.location.origin)
+     if(catalogIntroEntry){
+       next.searchParams.set('greetingProgram','clarity')
+       next.searchParams.set('greetingTopic',INTRODUCTORY_COACH_SESSION_ID)
+     }
+     router.push(next.pathname+next.search)
+   }
    else {
      const next=new URL(href,window.location.origin)
      next.searchParams.set('greetingProgram',program)

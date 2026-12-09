@@ -186,6 +186,25 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&clarityDay=1')
       assert.equal(await quick.getAttribute('aria-hidden'),'true')
       assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')
+      // Check the actual portrait arrows, not only the direct entry URLs.
+      let activeCoach=personaId
+      for(const direction of ['next','previous']){
+        const portrait=page.locator('[data-my-coach-greeting-gate="'+activeCoach+'"]')
+        await portrait.locator('[data-coach-greeting-play]:enabled').waitFor()
+        await portrait.locator('[data-coach-greeting-'+direction+']').click()
+        await page.waitForURL(url=>url.searchParams.get('coach')!==activeCoach)
+        const url=new URL(page.url())
+        activeCoach=url.searchParams.get('coach')
+        assert.equal(url.searchParams.get('greetingProgram'),suffix?'clarity':null)
+        assert.equal(url.searchParams.get('greetingTopic'),suffix?'introductory':null)
+        const nextPortrait=page.locator('[data-my-coach-greeting-gate="'+activeCoach+'"]')
+        const nextQuick=nextPortrait.locator('[data-coach-approved-quick-actions]')
+        await nextQuick.waitFor({state:'attached'})
+        assert.equal(await nextQuick.locator('button[data-coach-greeting-relax], a').count(),4)
+        assert.equal(await nextPortrait.locator('[data-coach-greeting-main-actions], [data-coach-greeting-course], [data-coach-greeting-tiles], [data-coach-greeting-player]').count(),0)
+        assert.equal(await nextQuick.locator('[data-coach-quick-goal]').getAttribute('href'),'/'+routeLocale+'/coaching/sessions?coach='+activeCoach+'&clarityDay=1')
+      }
+      assert.equal(activeCoach,personaId)
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     }
     await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
