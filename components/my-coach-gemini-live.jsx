@@ -1653,8 +1653,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       // The player's output RMS is not microphone input. Only capture() may publish the live mic level.
     })
     r.player.setMuted(propsRef.current.outputMuted)
-    r.screenWakeLock=createCoachScreenWakeLock({navigatorLike:navigator,documentLike:document})
     runtime.current=r
+    r.screenWakeLock=createCoachScreenWakeLock({navigatorLike:navigator,documentLike:document})
     context.onstatechange=()=>handleAudioContextState(r)
     // This optional platform signal must never prevent ordinary Web Audio.
     try{watchLiveAudioSession(r)}catch{}
