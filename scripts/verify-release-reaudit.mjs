@@ -333,12 +333,9 @@ async function exercise(engine, browserType, width) {
           const portrait = home.locator('[data-my-coach-human-card="andrey-litvinov"] img');
           await expect(portrait).toHaveCount(1);
           const image = await portrait.elementHandle();
-          try {
-            await decodeReadyPoster(image, expect);
-            const source = new URL(await image.evaluate(node => node.currentSrc));
-            assert.equal(source.origin, new URL(origin).origin, 'Human portrait remains a public local asset');
-            assert.match(source.pathname, /^\/images\/holistic-house\/portrait-static\/andy-\d+-[a-f0-9]+\.webp$/, 'Human portrait must not require a runtime image transform');
-          } finally { await image.dispose(); }
+          const source = new URL(await decodeReadyPoster(image, expect));
+          assert.equal(source.origin, new URL(origin).origin, 'Human portrait remains a public local asset');
+          assert.match(source.pathname, /^\/images\/holistic-house\/portrait-static\/andy-\d+-[a-f0-9]+\.webp$/, 'Human portrait must not require a runtime image transform');
           await page.evaluate(() => scrollTo(0, 0));
         }
         if (path.endsWith('/services')) {
