@@ -10,12 +10,21 @@ const copy={
  en:{intro:'Introduction',show:'About the coach',close:'Close',status:'Live sessions are not available yet',archetype:'Archetype',style:'Style',work:'Approach',listen:'Recorded greeting',unavailable:'The recording is not available yet. Read the greeting below.',textOnly:'Only the text is available in this language for now.'},
  es:{intro:'Presentación',show:'Sobre el coach',close:'Cerrar',status:'Las sesiones en directo aún no están disponibles',archetype:'Arquetipo',style:'Estilo',work:'Enfoque',listen:'Saludo grabado',unavailable:'La grabación aún no está disponible. Lee el saludo abajo.',textOnly:'Por ahora solo está disponible el texto en este idioma.'}
 }
+// The original gated archive portrait remains the fallback. Both public card
+// surfaces use one lightweight derivative rather than the large archive JPEG.
+function useDirectoryPortrait(preview){
+ const [compactPortraitFailed,setCompactPortraitFailed]=useState(false)
+ const [failed,setFailed]=useState(false)
+ const compactPortrait=!compactPortraitFailed&&preview.directoryPortrait
+ const portrait=compactPortrait||preview.portrait
+ return {portrait:failed?null:portrait,onError:()=>compactPortrait?setCompactPortraitFailed(true):setFailed(true)}
+}
 export function MyCoachEditorialShortcut({preview,locale,onOpen}){
  const c=copy[locale]||copy.en
- const [failed,setFailed]=useState(false)
+ const {portrait,onError}=useDirectoryPortrait(preview)
  return <a href={'#my-coach-editorial-'+preview.id} className={heroStyles.railCard+' '+styles.editorialShortcut}
   onClick={event=>{event.preventDefault();onOpen()}} aria-label={c.intro+': '+preview.name} title={preview.name+' · '+c.intro} data-my-coach-editorial-shortcut={preview.id}>
-  <span className={heroStyles.railPortrait+' '+styles.editorialShortcutPortrait} aria-hidden="true">{preview.symbol}{preview.portrait&&!failed&&<img src={preview.portrait} width={136} height={152} loading="lazy" decoding="async" alt="" onError={()=>setFailed(true)}/>}</span>
+  <span className={heroStyles.railPortrait+' '+styles.editorialShortcutPortrait} aria-hidden="true">{preview.symbol}{portrait&&<img src={portrait} width={136} height={152} loading="lazy" decoding="async" fetchPriority="low" alt="" onError={onError}/>}</span>
   <strong>{preview.name}</strong>
  </a>
 }
@@ -42,13 +51,13 @@ function EditorialMotion({preview}){
 
 export default function MyCoachEditorialCard({preview,locale,categories,open=false,onToggle}){
  const c=copy[locale]||copy.en
- const [portraitFailed,setPortraitFailed]=useState(false)
+ const {portrait,onError}=useDirectoryPortrait(preview)
  const [audioFailed,setAudioFailed]=useState(false)
  const id='my-coach-editorial-'+preview.id
  return <article className={styles.card} data-my-coach-editorial-card={preview.id} id={id}>
   <div className={styles.cardPortrait} style={{position:'relative',display:'grid',placeItems:'center',background:preview.id==='carmen'?'#f5e1e4':'#f3e7cd'}} aria-hidden="true">
    <span style={{fontSize:42}}>{preview.symbol}</span>
-   {preview.portrait&&!portraitFailed&&<img src={preview.portrait} alt="" width={136} height={152} loading="lazy" decoding="async" onError={()=>setPortraitFailed(true)}
+   {portrait&&<img src={portrait} alt="" width={136} height={152} loading="lazy" decoding="async" fetchPriority="low" onError={onError}
     style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}}/>}
   </div>
   <div className={styles.cardBody}>

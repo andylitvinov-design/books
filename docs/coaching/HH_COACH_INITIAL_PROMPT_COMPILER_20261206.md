@@ -18,3 +18,8 @@ Current merged catalogue: 26 axes (independent flexibility and bounded professio
 `inspectCoachLivePrompt` is a metadata-only QA diagnostic: Unicode character and UTF-8 byte counts, approximate chars/4 tokens (not the Google tokenizer), separate tool/initial-context sizes, nine section budgets, duplicate-line count and advisory budget class. No raw prompt logging, extra request, client-facing private data or new service. The 6000/8000/12000 targets are soft; full authorial/consent/voice instructions are never truncated. This migration does not claim existing full prompts fit 6000 characters. Authenticated operator UI and measured Google dialogue/latency remain acceptance work.
 
 The scenario release, consent, server-owned protocol, model, voice, timebox, tool declarations and token lock are unchanged. Existing #6271 draft must reconcile these sections during its independent scenario-version repair.
+
+
+## Voice navigation — 2026-12-09
+
+The foreground Gemini conversation includes questions about a pending previous-session choice. The initial navigation cue supplies only the already verified stage and saved-answer count. New sockets do not require the application to regenerate a non-choice response: play the direct provider reply on final microphone evidence; if no verified audible reply arrives, use the existing repair cue. An actual continue/restart remains a separate deterministic decision, acknowledgement and verified journal transition. Never replay old answers, authorize a practice from navigation or treat provisional ASR as consent. Older admitted sockets retain their original navigation contract. Ordinary dialogue, existing provider entitlements and protocol capture are otherwise unchanged.
