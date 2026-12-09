@@ -8,7 +8,7 @@ const revision=V16_CATALOG.defaultRevision,course=compileV16Course(revision),les
 const args={assignedRevision:1,welcomed:true,owner:'a',availablePlacementIds:ids}
 const nav=(options={})=>v16LessonNavigation(course,1,'ru',{...args,...options})
 test('16 lessons, three canonical named tests, all three locales, same rail on introduction and runner',()=>{
- for(const module of course.modules)for(const lesson of module.lessons)for(const locale of ['ru','en','es']){
+ for(const courseModule of course.modules)for(const lesson of courseModule.lessons)for(const locale of ['ru','en','es']){
   const available=lesson.tests.map(p=>p.id)
   const opts={assignedRevision:1,welcomed:true,owner:'a',availablePlacementIds:available}
   const n=v16LessonNavigation(course,lesson.number,locale,opts)

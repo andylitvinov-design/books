@@ -19,7 +19,7 @@ test('all 48 active methods, 398 exact questions, 16 ordered lessons, 16 disable
   const b=buildV16CourseBattery(course,{...fixtures(),locale})
   assert.equal(b.modules.length,4)
   assert.equal(b.totals.tests,48);assert.equal(b.totals.questions,398)
-  for(const module of b.modules)for(const lesson of module.lessons){
+  for(const courseModule of b.modules)for(const lesson of courseModule.lessons){
    assert.equal(lesson.tests.length,3)
    const source=course.modules.flatMap(m=>m.lessons).find(l=>l.id===lesson.id)
    assert.deepEqual(lesson.tests.map(t=>t.placementId),source.tests.map(p=>p.id))
