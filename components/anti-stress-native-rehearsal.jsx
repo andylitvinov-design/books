@@ -622,7 +622,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
         // No audible, verified reply: keep the existing bounded repair cue.
         if(navigation?.played){r.player.stop();r.inputGate.playbackEnd(performance.now())}
         const heard=row&&!row.rejected&&typeof row.text==='string'&&row.text.trim()
-        const cue=heard?resumeNavigationReplyCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,r.pendingRecovery.previousCoachId??null,r.pendingRecovery,r.presentation.recoveryChoice?.preview):recoveryQuestion(r,true)
+        const cue=heard?resumeNavigationReplyCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,r.pendingRecovery.previousCoachId??null,r.pendingRecovery,r.presentation.recoveryChoice?.preview,{liveNavigation:!r.turnDirector}):recoveryQuestion(r,true)
         r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))
        }
       }
