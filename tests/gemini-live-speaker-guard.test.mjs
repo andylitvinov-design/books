@@ -17,14 +17,15 @@ test('speaker-safe input cannot reopen while output is queued, playing or in its
  assert.equal(guard.blocks(NaN),true)
 })
 
-test('speaker gate precedes resampling, interruption, review and provider audio in live capture',()=>{
+test('explicit strict speaker gate precedes resampling, interruption, review and provider audio',()=>{
  const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  const capture=source.slice(source.indexOf('  function capture(r,chunk)'),source.indexOf('  async function installCapture'))
- const gate=capture.indexOf('if(speakerSafe&&(speakerBlocked||r.player.reference.recent')
+ const gate=capture.indexOf('if(speakerSafe&&protectedPlayback)')
  const resume=capture.indexOf('if(r.speakerCaptureHeld)')
  assert.ok(gate>=0&&resume>gate)
- assert.match(source,/allowAcousticBargeIn=false/)
- assert.match(capture,/const speakerSafe=r\.allowAcousticBargeIn!==true/)
+ assert.match(source,/allowAcousticBargeIn=true/)
+ assert.match(capture,/const speakerSafe=r\.allowAcousticBargeIn===false/)
+ assert.match(capture,/r\.duplexCapture\.sample/)
  const blocked=capture.slice(gate,resume)
  assert.match(blocked,/pendingMic\.length=0/)
  assert.match(blocked,/new GeminiLivePcmResampler/)
