@@ -4,11 +4,13 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createReactionPlayback} from '@/lib/coaching/coach-reaction-playback.mjs'
 import {coachVideoDocumentOrigin} from '@/lib/coaching/coach-video-sources.mjs'
 import styles from './my-coach-motion-media.module.css'
+import {coachNativeMediaBounds,useCoachNativeRatio} from '@/lib/coaching/coach-native-display.mjs'
 
 // Separate visual-only renderer for the verified V4 original-camera group.
 // Two fixed video elements retain the outgoing endpoint until the incoming
 // video is ready. The live audio owner and the legacy card player are untouched.
 export default function CoachReactionDirectorMedia({media,intent,enabled,onReady,onUnavailable}){
+  const pixelRatio=useCoachNativeRatio()
   const firstRef=useRef(null),secondRef=useRef(null)
   const controller=useRef(null)
   const latest=useRef({intent,enabled})
@@ -48,6 +50,7 @@ export default function CoachReactionDirectorMedia({media,intent,enabled,onReady
   return [firstRef,secondRef].map((ref,index)=>
     <video key={index} ref={ref}
       className={[styles.video,styles.reactionLayer].join(' ')}
+      style={coachNativeMediaBounds(media,pixelRatio)}
       data-coach-reaction-layer={index}
       data-reaction-visible={visible===index?'true':'false'}
       data-coach-reaction-block={visible===index?activeBlock:undefined}

@@ -14,6 +14,7 @@ import dynamic from 'next/dynamic'
 const loadReactionDirector=()=>import('./coach-reaction-director-media')
 const CoachReactionDirectorMedia=dynamic(()=>import('./coach-reaction-director-media'),{ssr:false})
 import CoachPresentationLayers from './coach-presentation-layers'
+import {coachNativeMediaBounds,useCoachNativeRatio} from '@/lib/coaching/coach-native-display.mjs'
 import {selectCoachReactionCameraGroup,ownerSessionCameraPreference} from '@/lib/coaching/coach-reaction-director.mjs'
 import {qualityScreenedReactionMedia,qualityScreenedPublicPresence,coachPresentationReturn} from '@/lib/coaching/coach-reaction-quality.mjs'
 import {withStagedV8Reactions,stagedV8Presentation,stagedV8Return} from '@/lib/coaching/coach-reaction-v8.mjs'
@@ -55,7 +56,11 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   // Warm only the selected coach's call renderer, not the public directory.
   // The actual MP4 is still selected by the verified camera controller.
   useEffect(()=>{if(sessionContext||context==='greeting')void loadReactionDirector().catch(()=>{})},[sessionContext,context])
-  const presentationActive=isCoachPresentationContext(context,presentationLoop)
+  const pixelRatio=useCoachNativeRatio()
+  const originalPresentation=isCoachPresentationContext(context,presentationLoop)
+  // Full-size avatars and non-directory cards reuse the screened HD presence.
+  // Compact directory cards retain their existing lazy thumbnail, not SD video.
+  const presentationActive=originalPresentation||(!sessionContext&&!deferPoster)
   const pinnedPresentation=useMemo(()=>presentationActive?protectedCoachPresence(personaId,REACTION_V4_RELEASED):null,[presentationActive,personaId])
   const presentation=useMemo(()=>stagedV8Presentation(personaId,REACTION_V4_RELEASED,qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,pinnedPresentation)),[pinnedPresentation,personaId])
   // Owner 2026-11-28: original acting is additive, never replaced by HD.
@@ -63,7 +68,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   // Native resolution is not an eligibility criterion for a pinned original.
   // Existing decoded-layer handoff retains the outgoing frame; media-level
   // pose/color matching is a separate remaster, not a crossfade of faces.
-  const opening=presentationActive?coachPresentationOpening(personaId):null
+  const opening=originalPresentation?coachPresentationOpening(personaId):null
   const openingActive=Boolean(opening&&openingDone!==personaId)
   const returnClip=useMemo(()=>opening&&presentation?(stagedV8Return(personaId,REACTION_V4_RELEASED,presentation,opening)||coachPresentationReturn(personaId,REACTION_V4_RELEASED,presentation,opening)):null,[personaId,presentation,opening])
   const returnActive=Boolean(!openingActive&&returnClip&&returnDone!==personaId)
@@ -137,11 +142,12 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const framePoster = presentationActive?null:coachVideoPosterPath(src)
   // Keep the initial poster stable beneath the two presentation layers.
   const preferredPoster=presentationActive?(openingActive?opening?.poster||presentation?.poster||pinnedPresentation?.poster:presentation?.poster||pinnedPresentation?.poster||opening?.poster):sessionContext?(released?.poster||sessionPoster):framePoster
-  // Large Harry surfaces must not reveal the old tiny rail poster on error.
-  const harryOriginalPoster=MEDIA_ROOT+'harry-greeting-real-v2.webp'
-  const largeHarryFallback=personaId==='harry'&&(presentationActive||sessionContext)
-    ? (preferredPoster===harryOriginalPoster?(pinnedPresentation?.poster||sessionPoster||harryOriginalPoster):harryOriginalPoster):fallbackPoster
-  const poster=preferredPoster&&preferredPoster!==missingPoster?preferredPoster:largeHarryFallback
+  // All large surfaces fall back to verified HD anchors, never rail images.
+  const largeSurface=presentationActive||sessionContext
+  const hdAnchor=largeSurface?(pinnedPresentation||protectedCoachPresence(personaId,REACTION_V4_RELEASED)):null
+  const backupPoster=largeSurface?[hdAnchor?.poster,sessionPoster,coachPresentationOpening(personaId)?.poster].find(path=>path&&path!==missingPoster):fallbackPoster
+  const poster=preferredPoster&&preferredPoster!==missingPoster?preferredPoster:backupPoster
+  const posterSource=poster===opening?.poster?opening:poster===released?.poster?released:poster===hdAnchor?.poster?hdAnchor:poster===presentation?.poster?presentation:poster===coachPresentationOpening(personaId)?.poster?coachPresentationOpening(personaId):null
   const mediaIdentity=presentationActive?personaId+'-presentation':released?.anchorHash||src
 
   useLayoutEffect(()=>{
@@ -181,7 +187,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   useEffect(()=>{setOpeningDone(null);setReturnDone(null);setUnavailableCamera(null)},[personaId,presentationActive])
   const reserveActive=sessionContext&&!protectedHold&&Boolean(sessionReserve)&&(!released||unavailableCamera===personaId+':'+cameraGroup)
   const shouldPlay=requestPoster&&supported&&hasVideo&&motionAllowed&&(sessionContext||inViewport)&&pageVisible&&
-    (presentationActive?Boolean(opening||presentation):sessionContext?Boolean(released||reserveActive):(!protectedHold&&(isGenie||Boolean(src))))
+    (presentationActive?Boolean(opening||presentation):sessionContext?Boolean(released||reserveActive):false)
   useEffect(()=>{
     if(presentationActive||sessionContext)return
     const video=videoRef.current
@@ -214,9 +220,9 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     data-coach-natural-performance={presentationActive?(openingActive?'protected-original':returnActive?'matched-return':presentation?'reaction-v4-presentation':'still'):released?'reaction-v4':isGenie?'samir-three-state-v1':hasVideo&&(personaId!=='harry'||Boolean(greetingSrc))?'v1':'still'}
     data-coach-motion-scene={visualScene} data-coach-motion-ready={videoReady?'true':'false'}
     aria-hidden="true">
-    {requestPoster&&<img src={poster} className={styles.poster} alt="" draggable={false} loading={context==='hero'||context==='greeting'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':deferPoster?'low':undefined}
+    {requestPoster&&poster&&<img src={poster} style={largeSurface?coachNativeMediaBounds(posterSource,pixelRatio):undefined} className={styles.poster} alt="" draggable={false} loading={context==='hero'||context==='greeting'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':deferPoster?'low':undefined}
       onError={poster===preferredPoster?()=>setMissingPoster(preferredPoster):undefined} />}
-    {deferPoster&&<noscript><img src={poster} className={styles.poster} alt="" draggable={false} loading="lazy" decoding="async" fetchPriority="low"/></noscript>}
+    {deferPoster&&poster&&<noscript><img src={poster} className={styles.poster} alt="" draggable={false} loading="lazy" decoding="async" fetchPriority="low"/></noscript>}
     {presentationActive?<CoachPresentationLayers key={personaId} opening={opening} returnClip={returnClip} presence={presentation}
         openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} pilotActivated={pilotActivated} publicHero={context==='hero'&&deferHiddenHeroMedia} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:reserveActive?<CoachPresentationLayers key={personaId+':reserve:'+sessionReserve.id} opening={null} returnClip={null} presence={sessionReserve} openingActive={false} returnActive={false} enabled={shouldPlay} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie
       ? <SamirMotionVideos take={samirTake} cycle={!neutralOnly&&(state==='idle'||state==='greeting')} onReady={setVideoReady} />
@@ -224,7 +230,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
           src={src} poster={poster} muted loop playsInline autoPlay preload="metadata"
           controls={false} disablePictureInPicture
           onPlaying={()=>setVideoReady(true)} onError={()=>{setVideoReady(false);if(src)setFailedLegacy(previous=>previous.includes(src)?previous:[...previous,src])}} />)}
-    {requestPoster&&(!deferPoster||inViewport)&&motionAllowed&&hasVideo&&!presentationActive&&!sessionContext&&!released&&!protectedHold&&(isGenie||!['greeting','session','hero'].includes(context))&&<span className={styles.sceneGraphics}>
+    {shouldPlay&&requestPoster&&(!deferPoster||inViewport)&&motionAllowed&&hasVideo&&!presentationActive&&!sessionContext&&!released&&!protectedHold&&(isGenie||!['greeting','session','hero'].includes(context))&&<span className={styles.sceneGraphics}>
       <span className={styles.sceneHalo}/><span className={styles.sceneArc}/>
       <span className={styles.scenePoint}/>
     </span>}

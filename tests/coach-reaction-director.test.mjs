@@ -582,8 +582,8 @@ test('Harry catalog preserves the approved native source and avoids 3x mobile ov
  assert.ok(css.includes('width:min(100%,256px)!important;max-width:256px!important;'))
  assert.equal(256*3,original.width)
  assert.ok(css.includes("background-image:url('/images/holistic-house/my-coach-motion/harry-greeting-real-v2.webp')!important"))
- assert.ok(media.includes("const harryOriginalPoster=MEDIA_ROOT+'harry-greeting-real-v2.webp'"))
- assert.ok(media.includes('preferredPoster!==missingPoster?preferredPoster:largeHarryFallback'))
+ assert.ok(media.includes('const hdAnchor=largeSurface?'))
+ assert.ok(media.includes('preferredPoster!==missingPoster?preferredPoster:backupPoster'))
 })
 
 
@@ -1057,4 +1057,26 @@ test('active sessions retain screened HD presence on unavailable reaction playba
  assert.ok(player.includes("armStall(i);playPrepared(i,token)"))
  assert.ok(player.includes("fail(i,slot.id,{slot})"))
  assert.ok(player.includes("clearStall();clearPending()"))
+})
+
+test('all large coach video surfaces use native physical bounds and never use directory SD motion',async()=>{
+ const {coachNativeMediaBounds}=await import('../lib/coaching/coach-native-display.mjs')
+ for(const dpr of [1,1.5,2,3,4]){
+  for(const clip of [...Object.values(COACH_ORIGINAL_OPENINGS),...Object.keys(COACH_PROTECTED_PRESENCE).map(id=>protectedCoachPresence(id,REACTION_V4_RELEASED))]){
+   const style=coachNativeMediaBounds(clip,dpr)
+   assert.ok(parseInt(style.maxWidth)*dpr<=clip.width)
+   assert.ok(parseInt(style.maxHeight)*dpr<=clip.height)
+  }
+ }
+ assert.deepEqual(coachNativeMediaBounds(HARRY_PRESENTATION_OPENING,3),{maxWidth:'256px',maxHeight:'448px',margin:'auto',objectFit:'contain'})
+ assert.equal(coachNativeMediaBounds(null,3),undefined)
+ const readSource=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+ const player=readSource('components/my-coach-motion-media.jsx')
+ assert.ok(player.includes('originalPresentation||(!sessionContext&&!deferPoster)'))
+ assert.ok(player.includes('const opening=originalPresentation?'))
+ assert.ok(player.includes('sessionContext?Boolean(released||reserveActive):false'))
+ assert.ok(player.includes('coachNativeMediaBounds(posterSource,pixelRatio)'))
+ assert.ok(readSource('components/coach-presentation-layers.jsx').includes('coachNativeMediaBounds(clip,pixelRatio)'))
+ assert.ok(readSource('components/coach-reaction-director-media.jsx').includes('coachNativeMediaBounds(media,pixelRatio)'))
+ assert.ok(readSource('components/app/coaching-avatar.jsx').includes('hdPortrait?.poster||'))
 })

@@ -3,11 +3,13 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import {coachPresentationMetadataMatches} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
 import {coachVideoDocumentOrigin,coachVideoSources,coachVideoSourceMatches,COACH_VIDEO_STARTUP_MS} from '@/lib/coaching/coach-video-sources.mjs'
 import styles from './my-coach-motion-media.module.css'
+import {coachNativeMediaBounds,useCoachNativeRatio} from '@/lib/coaching/coach-native-display.mjs'
 import {publicHeroLayerRequested} from '@/lib/public-coach-directory-media.mjs'
 
 // Original welcome, measured same-camera return, then presence.
 // Separate role identity allows two layers to reuse the same immutable MP4.
 export default function CoachPresentationLayers({opening,returnClip,presence,openingActive,returnActive,enabled,pilotActivated=true,publicHero=false,onOpeningDone,onReturnDone,onReady}){
+  const pixelRatio=useCoachNativeRatio()
   const openingRef=useRef(null)
   const returnRef=useRef(null)
   const presenceRef=useRef(null)
@@ -159,6 +161,7 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     // Public hero video layers are transparent until a verified frame. Its
     // original outer img is the fallback; avoid redundant HD poster requests.
     return <video key={videoRole+':'+(src||clip.src)} ref={ref} className={[styles.video,styles.presentationLayer].join(' ')}
+      style={coachNativeMediaBounds(clip,pixelRatio)}
       data-coach-presentation-video={visibleRole===videoRole?'true':undefined}
       data-presentation-layer={videoRole} data-presentation-visible={visibleRole===videoRole?'true':'false'}
       crossOrigin={external?'anonymous':undefined} src={src||undefined} poster={publicHero?undefined:clip.poster} muted loop={videoRole==='presence'} playsInline preload={!src?'none':videoRole==='opening'?'auto':'metadata'}
