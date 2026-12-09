@@ -531,3 +531,18 @@ test('CSP journey follows the Resources health consultation and About in both hi
     'Resources service stays same-policy',
   ]) assert.ok(s.includes(marker), marker);
 });
+
+// The public About document participates in rapid cross-policy history restores.
+// Do not start speculative RSC requests for links the visitor has not selected.
+test('About page links opt out of speculative RSC prefetch without changing destinations', () => {
+  const source = read('app/[locale]/about/page.tsx');
+  const links = source.match(/<Link\\s[^>]*>/g) || [];
+  assert.equal(links.length, 3);
+  for (const link of links) assert.ok(link.includes('prefetch={false}'), link);
+  assert.ok(source.includes('href={link.href} key={link.href}'));
+  assert.ok(source.includes('href={"/" + typedLocale + "/client"}'));
+  assert.ok(source.includes('href={current.cabinet.href}'));
+  const boundary = read('scripts/verify-release-reaudit.mjs');
+  assert.ok(boundary.includes("No unexplained JavaScript diagnostics during CSP navigation"));
+  assert.ok(boundary.includes("No uncaught browser errors during CSP navigation"));
+});

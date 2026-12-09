@@ -1,8 +1,9 @@
+import {DEEP_REST_RELEASE,deepRestQuestion} from '../lib/coaching/express-deep-rest.mjs'
+import {createNativeCompletionGate,nativeCompletionInstruction,nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {nativeMiniFarewell} from '../lib/coaching/native-mini-farewell.mjs'
-import {nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
 import {nativeProtocolReviewState} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 
 const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
@@ -125,7 +126,7 @@ test('early Mini finish retires the socket once and drains queued farewell audio
 
 test('native Express end modal reuses the next coach portrait card and flushes before continuation',()=>{
  const card=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
- assert.match(native,/nextLessonCoachId=phase==='ended'&&mini&&spec\?\.compactExpress===true&&spec\.protocolCourseId==='express-relax'&&spec\.coachId===personaId&&expressRelaxCompletionTarget\(locale,personaId\)\?personaId:null/)
+ assert.match(native,/nextLessonCoachId=phase==='ended'&&mini&&spec\?\.compactExpress===true&&spec\.protocolCourseId==='express-relax'&&spec\.coachId===personaId&&expressRelaxCompletionTarget\(locale,personaId\)&&\(!isDeepRestSpec\(spec\)\|\|sampleProtocol\?\.rows\?\.some\([^\n]+\)\)\?personaId:null/)
  assert.match(native,/nativeEnd nextLessonCoachId=\{nextLessonCoachId\}/)
  assert.match(modal,/const expressModal=!canContinue&&Boolean\(nextLessonCoachId\)/)
  assert.match(modal,/expressModal&&\(expressFeedback\|\|<ExpressRelaxNextLesson[^\n]+busy=\{saving\} compact onContinue=\{\(\)=>onChoice\('next-lesson'\)\}/)
@@ -181,4 +182,18 @@ test('retire only the exact detached expired voice window, never an active or un
  const effect=native.slice(native.indexOf('// A suspended Safari tab'),native.indexOf('useLayoutEffect(()=>{\n  switchRef.current=null'))
  assert.match(effect,/visibilitychange/)
  assert.doesNotMatch(effect,/\bstart\(|getUserMedia|native-live-token/)
+})
+
+test('Deep Rest closure uses its exact separate question and preserves an unfinished followup',()=>{
+ for(const locale of ['ru','en']){
+  const gate=createNativeCompletionGate(locale,{deepRest:true}),yes=locale==='ru'?'Да':'Yes',no=locale==='ru'?'Нет':'No',client=text=>({role:'client',text}),coach=text=>({role:'coach',text});
+  assert.ok(nativeCompletionInstruction(locale,{deepRest:true}).includes(deepRestQuestion(locale)));
+  gate.observe([client(yes)]);assert.equal(gate.confirmed(),false);
+  gate.observe([coach(deepRestQuestion(locale))],{turnComplete:true,coachAudio:false});gate.observe([client(yes)]);assert.equal(gate.confirmed(),false);
+  gate.observe([coach(deepRestQuestion(locale))],{turnComplete:true});gate.observe([client(no)]);assert.equal(gate.confirmed(),false);
+  gate.observe([coach(deepRestQuestion(locale))],{turnComplete:true});gate.observe([client(yes)]);assert.equal(gate.confirmed(),true);
+  const spec={releaseId:DEEP_REST_RELEASE,coachId:'merlin',compactExpress:true,fields:[{id:'practice_permission',options:[{value:yes}]}]};
+  const snapshot={rows:[{fieldId:'practice_permission',status:'candidate',value:yes}]};
+  assert.equal(nativeCompletionCheckpoint(spec,snapshot,'complete',false),'practice_followup');assert.equal(nativeCompletionCheckpoint(spec,snapshot,'complete',true),'complete');
+ }
 })
