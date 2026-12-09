@@ -314,7 +314,7 @@ test('the live Express UI opens the restored protocol on Continue and retains th
  const surface=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const panel=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  assert.ok(surface.includes('sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor&&nativeSharedClarityRecovery(captureSpec)?{protocolOpen:true}:{})'))
- assert.ok(surface.includes('return nativeReviewedPresentation(snapshot,r.reviewedSave?.status().saved||[])'))
+ assert.ok(surface.includes('return nativeReviewedPresentation(nativeDraftPresentation(snapshot,r.draftRecorder?.state().recheck),r.reviewedSave?.status().saved||[])'))
  assert.match(surface,/if\(sample\)\{\s*(?:if\(r\.autoSaveProtocol\)saveNeutralProtocol\(r,sample\)\s*)?publish\(r,\{sampleProtocol:reviewedPresentation\(r,sample\)\}\)\s*\}/,
   'new samples must still project saved and fresh rows regardless of autosave consent')
  assert.ok(surface.includes('snapshot={sampleProtocol} accountId={accountId}'))

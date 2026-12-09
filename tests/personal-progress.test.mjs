@@ -78,6 +78,8 @@ test('structured records are validated and cannot be retagged or shared through 
  assert.equal(isPrivateProgressSource({...row,tags:[]}),true)
  assert.equal(isPrivateProgressSource({tags:['relax-tension-v1']}),true)
  assert.equal(isPrivateProgressSource({tags:['hh-assigned-practice-v1','express-relax-practice']}),true)
+ assert.equal(isPrivateProgressSource({tags:['native-draft-v1']}),true)
+ assert.equal(isPrivateProgressSource({nativeDraft:{schema:'HH_NATIVE_DRAFT_V1'},tags:[]}),true)
  assert.equal(isPrivateProgressSource({tags:['ordinary']}),false)
  assert.throws(()=>assertProgressJournalWrite(row,{...row,tags:[],text:'generic note'}))
  assert.throws(()=>assertProgressJournalWrite(null,{...row,text:'invalid'}))

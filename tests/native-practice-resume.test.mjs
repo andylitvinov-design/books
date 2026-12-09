@@ -61,11 +61,14 @@ test('completed Mini cannot reconnect or greet, while valid open windows retain 
   const lines=source.split('\n')
   const start=lines.findIndex(line=>line.trim().startsWith('function '+name+'('))
   assert.ok(start>=0)
-  const prefix=lines.slice(start+1,start+(name==='reconnect'?3:2))
-  if(name==='reconnect')assert.equal(prefix[0].trim(),'r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)')
+  const prefix=lines.slice(start+1,start+(name==='reconnect'?4:2))
+  if(name==='reconnect'){
+   assert.equal(prefix[0].trim(),'preserveFinalNativeInput(r)')
+   assert.equal(prefix[1].trim(),'r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)')
+  }
   const line=prefix.at(-1)
   assert.ok(line?.trim().startsWith('if(')&&line.trim().endsWith('return'))
-  return new Function(...params,prefix.join('\n')+'\nreturn true')
+  return new Function('preserveFinalNativeInput',...params,prefix.join('\n')+'\nreturn true').bind(null,r=>r.drain?.())
  }
  const connect=gate('connect',['r','nativeWindow'])
  const greet=gate('greet',['r'])
@@ -83,8 +86,8 @@ test('completed Mini cannot reconnect or greet, while valid open windows retain 
   assert.equal(greet({...valid,...patch}),undefined)
  }
  const cleanup=[]
- assert.equal(reconnect({...valid,earlyCompleted:true,duplex:{reset:()=>cleanup.push('duplex')},bargeFence:{reset:()=>cleanup.push('fence')},player:{setVolume:value=>cleanup.push(value)}}),undefined)
- assert.deepEqual(cleanup,['duplex','fence',1])
+ assert.equal(reconnect({...valid,earlyCompleted:true,drain:()=>cleanup.push('final-input'),duplex:{reset:()=>cleanup.push('duplex')},bargeFence:{reset:()=>cleanup.push('fence')},player:{setVolume:value=>cleanup.push(value)}}),undefined)
+ assert.deepEqual(cleanup,['final-input','duplex','fence',1])
 })
 
 test('initial closed socket can retry once with the exact original credential only',()=>{

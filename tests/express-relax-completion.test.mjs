@@ -33,7 +33,7 @@ test('explicit stars use same revisioned journal without inventing tension or re
 })
 
 import {expressSessionPractice,initialExpressPractice,moveExpressPractice} from '../lib/coaching/express-relax-practice.mjs'
-import {expressRelaxScript} from '../lib/coaching/express-relax-scripts.mjs'
+import {expressIndependentModule} from '../lib/coaching/express-relax-independent-practices.mjs'
 test('one self-guided session URL contains every authored step, localized and ordered',()=>{
  const links=new Set()
  for(const locale of ['en','ru','es'])for(const [i,lesson] of EXPRESS_RELAX_LESSONS.entries()){
@@ -42,7 +42,7 @@ test('one self-guided session URL contains every authored step, localized and or
   assert.equal(practice.totalSessions,7)
   assert.equal(practice.id,lesson.id)
   assert.equal(practice.coachId,lesson.coachId)
-  assert.deepEqual(practice.slides.map(s=>s.instruction),expressRelaxScript(lesson.coachId,locale))
+  assert.deepEqual(practice.slides.map(s=>s.instruction),expressIndependentModule(lesson.coachId,locale).exercises.map(exercise=>exercise.instruction))
   assert.equal(practice.slides.length,3)
   assert.equal(new Set(practice.slides.map(s=>s.id)).size,practice.slides.length)
   assert.ok(practice.title&&practice.description)
@@ -77,7 +77,7 @@ test('continuation has the next canonical coach, a real portrait, and a final re
   if(!next){assert.deepEqual(target,{kind:'results',href:'/'+locale+'/app/daybook?program=express-relax'});continue}
   assert.equal(target.kind,'next')
   assert.equal(target.coachId,next.coachId);assert.equal(target.position,i+2);assert.equal(target.total,7)
-  assert.equal(target.minutes,3);assert.equal(target.title,next.title[locale]);assert.equal(target.description,next.description[locale]);assert.ok(target.name)
+  assert.equal(target.minutes,next.durationSeconds/60);assert.equal(target.title,next.title[locale]);assert.equal(target.description,next.description[locale]);assert.ok(target.name)
   assert.equal(target.href,expressRelaxSessionHref(locale,next.coachId))
   assert.ok(existsSync(new URL('../public'+target.portrait,import.meta.url)),target.portrait)
   if(next.coachId==='genie')assert.ok(target.portrait.endsWith('/genie-calm-loop-poster.webp'))
