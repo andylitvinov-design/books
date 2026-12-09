@@ -13,20 +13,24 @@ const makeId=(pin,locale)=>{
  const s=bytes.toString('hex')
  return [s.slice(0,8),s.slice(8,12),s.slice(12,16),s.slice(16,20),s.slice(20)].join('-')
 }
-export function compileV16TranslationCandidates(){
+export function compileV16TranslationCandidates(locale=null){
+ if(locale!==null&&!['ru','es'].includes(locale))throw Error('V16_TRANSLATION_LOCALE')
  const active=new Set(V16_CATALOG.defaultRevision.placements.filter(p=>p.enabled).map(p=>p.key)),seen=new Set()
- return manifest.candidates.map(candidate=>{
+ return manifest.candidates.filter(candidate=>locale===null||candidate.locale===locale).map(candidate=>{
   const key=candidate.key+':'+candidate.locale
   if(!active.has(candidate.key)||seen.has(key))throw Error('V16_TRANSLATION_SCOPE')
   seen.add(key)
   const pin=V16_CATALOG.methods.find(m=>m.key===candidate.key)?.pins.find(p=>p.locale==='en')
   if(!pin)throw Error('V16_TRANSLATION_NO_SOURCE')
-  const definition=translateV16Definition(getDefinitionById(pin.id),candidate,pin,makeId,digest)
+  const sourceCanonicalHash=manifest.sourceCanonicalHashes?.[pin.id]
+  if(!sourceCanonicalHash)throw Error('V16_TRANSLATION_SOURCE_DIGEST_MISSING')
+  const definition=translateV16Definition(getDefinitionById(pin.id),candidate,pin,makeId,digest,sourceCanonicalHash)
   return {status:'review-only',releaseReview:candidate.releaseReview,definition}
  })
 }
 if(process.argv[1]&&new URL('file://'+process.argv[1]).href===import.meta.url){
  const path=process.argv[2]
  if(!path)throw Error('Review output path required')
- await writeFile(path,JSON.stringify({status:'review-only',candidates:compileV16TranslationCandidates(),pending:manifest.pending},null,2)+'\n')
+ const locale=process.argv[3]||null
+ await writeFile(path,JSON.stringify({status:'review-only',candidates:compileV16TranslationCandidates(locale),pending:manifest.pending.filter(c=>locale===null||c.locale===locale)},null,2)+'\n')
 }

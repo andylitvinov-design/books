@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {V16_CATALOG,compileV16Course,editV16Revision} from '../lib/app/personality-v16-modular.mjs'
+import {v16MethodTitle,V16_RUSSIAN_LABELS} from '../lib/app/personality-v16-russian-labels.mjs'
 import {v16LessonNavigation,v16NavigationTarget} from '../lib/app/personality-v16-lesson-navigation.mjs'
 const revision=V16_CATALOG.defaultRevision,course=compileV16Course(revision),lesson=course.modules[0].lessons[0],ids=lesson.tests.map(p=>p.id)
 const args={assignedRevision:1,welcomed:true,owner:'a',availablePlacementIds:ids}
@@ -12,7 +13,7 @@ test('16 lessons, three canonical named tests, all three locales, same rail on i
   const opts={assignedRevision:1,welcomed:true,owner:'a',availablePlacementIds:available}
   const n=v16LessonNavigation(course,lesson.number,locale,opts)
   assert.equal(n.labels.length,5)
-  assert.deepEqual(n.labels.slice(1,-1),lesson.tests.map(p=>p.method.title))
+  assert.deepEqual(n.labels.slice(1,-1),lesson.tests.map(p=>v16MethodTitle(p.method,locale)))
   assert.equal(n.stage,2)
   assert.deepEqual(n.completed,[1])
   assert.deepEqual(n.selectableStages,[1,2,3,4])
@@ -72,3 +73,5 @@ test('same existing golden frame and guarded revision-bound callbacks, no duplic
  const ui=readFileSync(new URL('../components/app/personality-v16-lesson-frame.jsx',import.meta.url),'utf8')
  for(const s of ['DiscoveryGoldenFrame','stageLabels={navigation.labels}','completed={navigation.completed}','v16NavigationTarget(navigation,stage)','selectableStages={runner?[]:navigation.selectableStages}'])assert.ok(ui.includes(s),s)
 })
+
+test('all default tests have Russian names, EN/ES unchanged',()=>{assert.equal(Object.keys(V16_RUSSIAN_LABELS).length,48);for(const p of course.active){assert.match(v16MethodTitle(p.method,'ru'),/[А-Яа-яЁё]/);assert.equal(v16MethodTitle(p.method,'en'),p.method.title);assert.equal(v16MethodTitle(p.method,'es'),p.method.title)}})

@@ -10,14 +10,14 @@ import {compileV16TranslationCandidates} from '../scripts/compile-v16-translatio
 const manifest=JSON.parse(readFileSync(new URL('../docs/assessments/v16-translation-candidates-20261209.json',import.meta.url),'utf8'))
 const digest=text=>'sha256:'+createHash('sha256').update(text).digest('hex')
 const stripText=q=>Object.fromEntries(Object.entries(q).filter(([k])=>!['text','responseAnchors'].includes(k)))
-test('exact 50 independent review-only editions and four explicit source holds',()=>{
- assert.equal(manifest.candidates.length,50)
- assert.equal(manifest.candidates.filter(c=>c.locale==='ru').length,25)
+test('51 review-only editions; Russian MHC-SF has an explicit rights hold',()=>{
+ assert.equal(manifest.candidates.length,51)
+ assert.equal(manifest.candidates.filter(c=>c.locale==='ru').length,26)
  assert.equal(manifest.candidates.filter(c=>c.locale==='es').length,25)
- assert.equal(manifest.pending.length,4)
- assert.deepEqual(manifest.pending.map(c=>c.key+':'+c.locale).sort(),['gad-7:es','mhc-sf:es','mhc-sf:ru','phq-9:es'])
+ assert.equal(manifest.pending.length,3)
+ assert.deepEqual(manifest.pending.map(c=>c.key+':'+c.locale).sort(),['gad-7:es','mhc-sf:es','phq-9:es'])
  const all=compileV16TranslationCandidates()
- assert.equal(new Set(all.map(c=>c.definition.id)).size,50)
+ assert.equal(new Set(all.map(c=>c.definition.id)).size,51)
  for(const c of all)assert.equal(c.status,'review-only')
 })
 test('real source hashes, item identity, ranges, scoring, safety and attribution remain exact',()=>{
@@ -38,7 +38,7 @@ test('real source hashes, item identity, ranges, scoring, safety and attribution
 })
 test('source version or changed item order/anchor count fails closed',()=>{
  const c=manifest.candidates[0],pin=V16_CATALOG.methods.find(m=>m.key===c.key).pins.find(p=>p.locale==='en'),o=getDefinitionById(pin.id)
- const compile=(candidate,source=o)=>translateV16Definition(source,candidate,pin,()=> 'a',digest)
+ const compile=(candidate,source=o)=>translateV16Definition(source,candidate,pin,()=> 'a',digest,manifest.sourceCanonicalHashes[pin.id])
  assert.throws(()=>compile({...c,items:c.items.slice(1)}),/ITEM_COUNT/)
  assert.throws(()=>compile({...c,items:[...c.items].reverse()}),/ITEM_SHAPE/)
  assert.throws(()=>compile({...c,responseAnchors:['changed']}),/TEXT_SHAPE/)

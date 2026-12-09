@@ -3166,6 +3166,97 @@
         "Muy exacto"
       ],
       "instructions": null
+    },
+    {
+      "key": "mhc-sf",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "fe2feb75-6428-52a1-a9a6-ea45f0e43242",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-adult-dec2011-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:c70b5b61ad92d2daad15dbaf4e145d27262abe94cc9f2a64eda275c257b6a853",
+        "questionCount": 14
+      },
+      "sourcePermission": "Copyrighted measure; author grants use without individual permission when proper credit is given (page 1). Original English only; no questionnaire translation is supplied.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "author-contact-and-publication-rights-required",
+        "source": "https://peplab.web.unc.edu/wp-content/uploads/sites/18901/2018/11/MHC-SFoverview.pdf",
+        "detail": "Independent HH draft from the pinned adult Dec 2011 EN form, not a transcription of the Osin–Leontiev 2020 Russian adaptation. Their publication p.129 confirms revised item 6 and 0–5 scale. Journal terms CC BY-NC-SA; Keyes requests contact for other languages. Document permission and compare authorized form before registration. No independent validation claim.",
+        "publicationHold": true,
+        "reference": "https://doi.org/10.14515/monitoring.2020.1.06",
+        "rightsReference": "https://www.monitoringjournal.ru/index.php/monitoring/en/agreements"
+      },
+      "title": "Психологическое благополучие (MHC-SF)",
+      "items": [
+        {
+          "id": "mhc_sf.01",
+          "text": "что вы испытываете счастье"
+        },
+        {
+          "id": "mhc_sf.02",
+          "text": "что жизнь вызывает у вас интерес"
+        },
+        {
+          "id": "mhc_sf.03",
+          "text": "что вы удовлетворены своей жизнью"
+        },
+        {
+          "id": "mhc_sf.04",
+          "text": "что вам есть что важное предложить обществу"
+        },
+        {
+          "id": "mhc_sf.05",
+          "text": "что вы принадлежите к сообществу, например к социальной группе или к своему местному сообществу"
+        },
+        {
+          "id": "mhc_sf.06",
+          "text": "что наше общество — хорошее место для жизни всех людей или становится таким"
+        },
+        {
+          "id": "mhc_sf.07",
+          "text": "что люди в своей основе добры"
+        },
+        {
+          "id": "mhc_sf.08",
+          "text": "что вам понятен уклад нашего общества"
+        },
+        {
+          "id": "mhc_sf.09",
+          "text": "что вам нравится большинство сторон вашей личности"
+        },
+        {
+          "id": "mhc_sf.10",
+          "text": "что вы хорошо справляетесь с обязанностями в повседневной жизни"
+        },
+        {
+          "id": "mhc_sf.11",
+          "text": "что у вас тёплые и доверительные отношения с другими людьми"
+        },
+        {
+          "id": "mhc_sf.12",
+          "text": "что у вас был опыт, который побуждал вас развиваться и становиться лучше"
+        },
+        {
+          "id": "mhc_sf.13",
+          "text": "что вы уверенно формируете или выражаете собственные идеи и мнения"
+        },
+        {
+          "id": "mhc_sf.14",
+          "text": "что у вашей жизни есть направление или смысл"
+        }
+      ],
+      "responseAnchors": [
+        "Ни разу",
+        "Один-два раза",
+        "Около одного раза в неделю",
+        "Около двух-трёх раз в неделю",
+        "Почти ежедневно",
+        "Ежедневно"
+      ],
+      "instructions": "Опросник MHC-SF для взрослых от 18 лет. Ответьте, пожалуйста, на вопросы о своих переживаниях за прошедший месяц. Для каждого пункта выберите вариант, отражающий частоту соответствующего переживания. Как часто в течение прошедшего месяца вы чувствовали…"
     }
   ],
   "pending": [
@@ -3203,22 +3294,6 @@
     },
     {
       "key": "mhc-sf",
-      "locale": "ru",
-      "sourcePin": {
-        "id": "fe2feb75-6428-52a1-a9a6-ea45f0e43242",
-        "locale": "en",
-        "version": "v1",
-        "translationVersion": "original-en-adult-dec2011-v1",
-        "scoringVersion": "v1",
-        "contentHash": "sha256:c70b5b61ad92d2daad15dbaf4e145d27262abe94cc9f2a64eda275c257b6a853",
-        "questionCount": 14
-      },
-      "reason": "author-language-form-review",
-      "source": "https://peplab.web.unc.edu/wp-content/uploads/sites/18901/2018/11/MHC-SFoverview.pdf",
-      "detail": "The source author asks to be contacted for other-language forms or translation/validation. Obtain authorized exact December 2011 adult form including revised item 6 before public localization."
-    },
-    {
-      "key": "mhc-sf",
       "locale": "es",
       "sourcePin": {
         "id": "fe2feb75-6428-52a1-a9a6-ea45f0e43242",
@@ -3233,5 +3308,33 @@
       "source": "https://peplab.web.unc.edu/wp-content/uploads/sites/18901/2018/11/MHC-SFoverview.pdf",
       "detail": "The source author asks to be contacted for other-language forms or translation/validation. Obtain authorized exact December 2011 adult form including revised item 6 before public localization."
     }
-  ]
+  ],
+  "sourceCanonicalHashes": {
+    "b3cb9fb1-0626-52c6-a678-fc71b1ae34b3": "sha256:86b3c6a2fc11462c66620b6835de10fc8beac4f568d756c7783b0fcdb6609181",
+    "1dc07474-20bf-55ac-a3f4-5259a798e915": "sha256:5df7220051a06a926e17cd9544522e91fb7f10ba945afaad18d68bc8e6abd427",
+    "96b0c77e-6431-5bac-a999-0e5ec4fa2250": "sha256:75a7f10c0322d8092b4ed88d68d71c7c5da711b6cd53dcd4ef724eca2c003e70",
+    "f6a8cc1b-7f05-5034-985c-139e4b91fb64": "sha256:36909454f6d0151efeb26e7e253194548dc1683e2db579f68ba1b186a7739a44",
+    "c2506513-5f3c-599f-a790-506411bc2c05": "sha256:3275b6aaaa19c8f52a2f892ac94384626984d50f561f404fda9cbee3d912503f",
+    "20f3b56b-262e-5712-a0e3-62c365aab031": "sha256:6f1a2bbd823baffceebc8016985fa13f823686440b1b6433a16a58de38a4b4bf",
+    "a4b6a1c9-78de-4c57-a98b-52dd2e9f8190": "sha256:d71fbd1aa17fb30ec4481dd81b51114255931f1618c9c4a5e7887b9cec0d0e22",
+    "806b0b4d-3bf2-56bd-ad80-d3f6e4fb7341": "sha256:b628fbdf99ec2869b353c7098bd600f90ad31c3cd8d23a079936bb23d804b875",
+    "ac69dd83-0fa4-5ffd-ae46-f86e48edd369": "sha256:666d2327041564f4036e9f47475f4c15b904894de3db7ad7a5b20f21e965ace7",
+    "894265db-986a-5181-aaf5-ec3b8a9d08b3": "sha256:0bc1fa7a3633aac901eebbd7546cfd719b4198545a51dac433ba1a63e458999d",
+    "dad93d2a-d4b3-570c-baa1-f509e854a542": "sha256:8be799e2ccc49824968be3f56cd9200cd881a2c19276754b4bc7c85c025a8fbc",
+    "c1d1b8f4-7e06-53e2-a5f8-539874959f6d": "sha256:c8287dd0a258e65d78008fe4a8750e2a9bb15f106b7e1fb97a486c3004dc2afc",
+    "25d4624c-2830-5180-adfc-a35c3215c638": "sha256:22a111567e40a9aad6f40562fc4a9c993d262274d845933f72e960ddfe8d1b41",
+    "8be9c7c3-f82b-440c-b3fb-073075fc5d08": "sha256:0670dba0d23a348ff0b7d66dd5312c3a41ffcc2ed6ffeae42bab182432808b9b",
+    "15a996b5-1b78-5b97-afb2-b1c9ef2078b1": "sha256:67982ec12cbd3608b12a25f900cda30916824da0f06b40e547ed4d7a22377021",
+    "4599d220-c3c1-5a32-acbb-3fce95d4bb4c": "sha256:8e7c130cd2eebf63ed2f63a1a618649c62023b61295be76928ae6d5fbf329828",
+    "6b3e1ac6-397d-48a9-bfcd-29afec6f0410": "sha256:77ecb7aa044ba29f753c1feb59a1792d9286007cccbcc0baede46413b0842406",
+    "47f0cced-c738-560f-a260-f5c93c17042c": "sha256:fd781447ecae0ac836db3c84281ce92fa880f1a9bf9954769de0a8876def884d",
+    "13deba1e-e350-5593-85c7-30f2c9815cbd": "sha256:00b20d0d0629ee95ae20ee259fa578d2f8671b763b3d40c84f26a4a003bdd72f",
+    "c239828d-da4c-5de2-9e50-aa38fad4ad32": "sha256:bc7261e9a3b92dcb97e1d89384f5246f1b692cf426dacaf6250bee772da4620b",
+    "60840db2-d128-5f62-82e5-3639499a218d": "sha256:135162d59843a20ff512275d38966b8eac8f1bd3ded4e8ceb2a72103933bd2c8",
+    "706d25e1-bab7-564c-8807-f11bd01d0dca": "sha256:556d8c7ab1afd8fe270f86ba3e0cf07c45478775ee81ad6d123e11318d28463f",
+    "11ebb81e-c150-5168-a235-c8d6ac948a0f": "sha256:ad4652676d0ce2e1890ff30917656e529fcfef800cf1269702c9e6e92dfdad3e",
+    "01939380-b360-5430-956d-bb2a198621cd": "sha256:d0d166e71c1e2cf196e680b9d97a6e113bb59541d1ddedd214e993c6a1ebddf4",
+    "0934a6ef-65e8-58ff-a897-ff021e4a863d": "sha256:d5564f06da9690f2dbeb676a4b8aa2c19e4c2300a3930716d314f29975430838",
+    "fe2feb75-6428-52a1-a9a6-ea45f0e43242": "sha256:c70b5b61ad92d2daad15dbaf4e145d27262abe94cc9f2a64eda275c257b6a853"
+  }
 }
