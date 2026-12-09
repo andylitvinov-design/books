@@ -9,6 +9,8 @@ import {getCoachBiography} from '../../lib/coaching/coach-biographies.mjs'
 import {getCoachPersonalityMemory} from '../../lib/coaching/coach-personality-memory.mjs'
 import {getCoachCharacterSignature} from '../../lib/coaching/coach-character-signature.mjs'
 import {getCoachSignatureSpeech} from '../../lib/coaching/coach-signature-speech.mjs'
+import {coachPersonalityProfile} from '../../lib/coaching/coach-personality-dialogue.mjs'
+import {COACH_MODULE_DIALOGUE_CONTENT} from '../../lib/coaching/coach-module-dialogue-content.mjs'
 import {coachPersonalityPractice} from '../../lib/coaching/coach-personality-practice.mjs'
 import {coachOpeningQuestion,coachOpeningIntro,coachOpeningLiveInstruction,COACH_OPENING_IDS} from '../../lib/coaching/coach-opening-protocol.mjs'
 import {buildCoachSkillPromptDocument,COACH_SKILL_BASE} from '../../lib/coaching/coach-dialogue-skills.mjs'
@@ -19,6 +21,9 @@ import {readCoachPreferenceEnvelope,nextCoachPreferenceEnvelope} from '../../lib
 import {coachModulePreferenceKey} from '../../lib/personal-coaching/coach-module-preference-keys.mjs'
 assert.deepEqual(registry.admittedIds,['carmen','cleopatra']);assert.equal(PUBLIC_COACH_PERSONA_IDS.length,10)
 for(const [id,voice,method] of [['carmen','Despina','appreciative_inquiry'],['cleopatra','Callirrhoe','grow']]){
+ const source=COACH_MODULE_DIALOGUE_CONTENT.get(id).dialogue,runtime=coachPersonalityProfile(id)
+ assert.ok(Object.isFrozen(source)&&Object.isFrozen(runtime));assert.notEqual(runtime,source);assert.ok(!Object.hasOwn(source,'signatureSpeech')&&!Object.hasOwn(source,'characterSignature'))
+ assert.equal(runtime.signatureSpeech,getCoachSignatureSpeech(id));assert.equal(runtime.characterSignature,getCoachCharacterSignature(id))
  assert.ok(getCoachPersona(id));assert.ok(getCoachStylePassport(id));assert.ok(getCoachCompactProfile(id,'ru'));assert.ok(getCoachPersonalityCore(id));assert.ok(getCoachBiography(id));assert.ok(getCoachPersonalityMemory(id))
  assert.equal(getCoachCharacterSignature(id).length,10);assert.equal(Object.keys(getCoachSignatureSpeech(id)).length,10);assert.equal(resolveCoachMethodId(id),method);assert.ok(coachModuleMotionMedia(id)?.poster)
  for(const mode of ['balanced','relax','money'])assert.equal(buildCoachSkillPromptDocument(id,mode).dimensions.length,49)
