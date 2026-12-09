@@ -973,6 +973,10 @@
   /* Short phones retain six complete coach cards above the raised dock.
      Keep the 44px actions; spend the smaller viewport on portrait height. */
   .landing .heroStage[data-my-coach-hero] {min-height:160px}
+  /* Wider Cyrillic fallback glyphs must not force a five-line greeting to
+     grow the portrait past the picker budget. Preserve the copy and font. */
+  .landing .heroStage[data-my-coach-hero] .stageGreeting {margin-top:4px;width:50%;max-width:50%}
+  .landing .programPanel {margin-top:4px!important}
 }
 
 /* Repeated owner reference, 09 Dec: align title and preserve real account and iHelp controls. */
