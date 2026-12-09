@@ -903,7 +903,7 @@ test('cold microphone startup connects only after the worklet or fallback can co
     }
     const r={context,stream:{},ended:false,duplexCapture:new NativeDuplexCapture()}
     r.duplexCapture.sample({samples:new Float32Array([.2]),level:.2,frameMs:32,blocked:true,audible:true})
-    const install=runInNewContext('('+section('  async function installCapture(','  function connect(')+')',
+    const install=runInNewContext('('+section('  async function installCapture(','  function retryDirectHandshake(')+')',
       {window:{AudioWorkletNode:WorkletNode},capture(){}})
     const ready=install(r)
     assert.equal(r.duplexCapture.held.length,0,'replacement capture cannot inherit held PCM')
@@ -1025,7 +1025,7 @@ test('capture graph never attaches after a pause invalidates an in-flight workle
     audioWorklet:{addModule:()=>new Promise(resolve=>{finish=resolve})},
     createMediaStreamSource(){assert.fail('obsolete microphone graph attached')},
   }}
-  const install=runInNewContext('('+section('  async function installCapture(','  function connect(')+')',
+  const install=runInNewContext('('+section('  async function installCapture(','  function retryDirectHandshake(')+')',
     {window:{AudioWorkletNode:class{constructor(){events.push('created')}}},capture(){assert.fail('obsolete PCM delivered')}})
   const loading=install(r)
   r.captureEpoch++
