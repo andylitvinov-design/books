@@ -297,7 +297,7 @@ jobs:
           node --check ops/agents-director-standalone/api/commander-pr-completion.js
           node --check ops/agents-director-standalone/commander-auth.js
           node --check ops/agents-director-standalone/owner-google-signin.js
-          node --test ops/agents-director-standalone/tests/director.test.cjs ops/agents-director-standalone/tests/pr-completion.test.cjs
+          node --test ops/agents-director-standalone/tests/director.test.cjs ops/agents-director-standalone/tests/pr-completion.test.cjs ops/agents-director-standalone/tests/commander-shared-owner-session.test.js ops/agents-director-standalone/tests/commander-codex-owner-session.test.js
       - name: Verify cloud OpenRouter worker leases, zero-cost, and typed SQL contracts
         if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
         run: node --test tests/commander-openrouter-worker.test.mjs

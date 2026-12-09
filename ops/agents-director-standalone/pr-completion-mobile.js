@@ -49,6 +49,17 @@
   finally{clearTimeout(timer);}
  }
  async function ownerSession(){
+  if(win.HHCommanderOwnerSession){
+   try{
+    const session=await win.HHCommanderOwnerSession.refresh();
+    if(session?.authenticated===true&&session?.owner===true)return true;
+    throw {code:'OWNER_ACCESS_DENIED',status:403};
+   }catch(error){
+    const code=error?.code||error?.message;
+    if(error?.status===401&&['OWNER_SESSION_REQUIRED','OWNER_SESSION_EXPIRED'].includes(code))return false;
+    throw {code:error?.status===403?'OWNER_ACCESS_DENIED':'OWNER_CHECK_UNAVAILABLE',status:error?.status===403?403:503};
+   }
+  }
   const response=await request(AUTH,{method:'GET',credentials:'same-origin',cache:'no-store',
     redirect:'error',headers:{Accept:'application/json'}},10500);
   const data=await response.json().catch(()=>null);
@@ -57,10 +68,13 @@
   throw {code:response.status===403?'OWNER_ACCESS_DENIED':'OWNER_CHECK_UNAVAILABLE',status:response.status===403?403:503};
  }
  async function api(action,fields={},retry=true){
+  // Status/history use POST for the gateway envelope but are read-only.
+  // Preflight the owner before submit; never replay a mutation on 401.
+  if(action==='submit'&&!await ownerSession())throw {code:'OWNER_SESSION_REQUIRED',status:401};
   let response;
   try{response=await request(API,{...ctx(),body:JSON.stringify({action,...fields})});}
   catch{return Promise.reject({code:'PR_GATEWAY_UNAVAILABLE'});}
-  if(response.status===401&&retry){
+  if(response.status===401&&retry&&(action==='status'||action==='history')){
    // Existing session endpoint refreshes the HttpOnly Supabase owner cookie.
    if(await ownerSession())return api(action,fields,false);
   }
