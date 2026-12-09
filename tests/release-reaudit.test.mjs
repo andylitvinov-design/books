@@ -546,3 +546,23 @@ test('About page links opt out of speculative RSC prefetch without changing dest
   assert.ok(boundary.includes("No unexplained JavaScript diagnostics during CSP navigation"));
   assert.ok(boundary.includes("No uncaught browser errors during CSP navigation"));
 });
+
+test('active Soul Alchemy landing retains localized links without speculative RSC', () => {
+  for (const path of ['app/[locale]/services/alchemy-of-soul/page.tsx', 'app/es/services/alchemy-of-soul/page.tsx']) {
+    const route = read(path);
+    assert.match(route, /\bfrom\s+["']@\/components\/alchemy-soul-landing["']/);
+    assert.match(route, /<AlchemySoulLanding\s+locale=/);
+  }
+  const source = read('components/alchemy-soul-landing.tsx');
+  const links = source.match(/<Link(?=\s)[^>]*>/g) || [];
+  assert.equal(links.length, 6);
+  for (const link of links) {
+    assert.match(link, /\bprefetch=\{false\}/);
+    assert.match(link, /\bhref=/);
+  }
+  assert.ok(source.includes('href={"/" + locale + "/services"}'));
+  assert.equal(links.filter(link => link.includes('href={freeReview}')).length, 2);
+  const verifier = read('scripts/verify-release-reaudit.mjs');
+  assert.ok(verifier.includes('No unexplained JavaScript diagnostics during CSP navigation'));
+  assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
+});
