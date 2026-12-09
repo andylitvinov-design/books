@@ -8,7 +8,7 @@ import { DocumentPathProvider } from "@/components/document-pathname";
 import { SitewideIHelp } from "@/components/sitewide-ihelp";
 import { HomePersonalSpaceProvider } from "@/components/home-personal-space";
 import { SitewideLeadCaptureDeferred } from "@/components/sitewide-lead-capture-deferred";
-import { SitewideAntistressBanner } from "@/components/sitewide-antistress-banner";
+import { SitewideAntistressBanner } from "@/components/sitewide-review-ribbon";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { PublicPageTraffic } from "@/components/public-page-traffic";
 import { Ga4Analytics } from "@/components/ga4-analytics";

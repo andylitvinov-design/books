@@ -6,13 +6,14 @@ import { useEffect, useMemo, useState } from 'react'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import Image from 'next/image'
+import { StaticPortrait } from '@/components/static-portrait'
 import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic } from 'lucide-react'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
 } from '@/lib/coaching/persona-registry-public.mjs'
 import {getPublicCoachStylePassport} from '@/lib/coaching/coach-style-passports-public.mjs'
+import {coachModuleMotionMedia} from '@/lib/coaching/coach-module-media.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import {MY_COACH_STATIC_ARTWORK} from '@/lib/coaching/my-coach-static-artwork.mjs'
@@ -503,19 +504,20 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           {PUBLIC_COACH_RAIL_IDS.map(id => {
             const persona = getCoachPersona(id)
             if (!persona) return null
-            const stillImage = id === 'harry'
+            const moduleMotion=coachModuleMotionMedia(id)
+            const stillImage = moduleMotion?.poster || (id === 'harry'
               ? '/images/holistic-house/my-coach-motion/harry-soft-still.webp'
               : id === 'genie' ? MY_COACH_STATIC_ARTWORK.genie256
               : id === 'caesar' ? '/images/holistic-house/my-coach-motion/caesar-emblem.svg'
-              : `/images/holistic-house/my-coach-motion/${id}-still.webp`
-            const railSrcSet=id==='genie'?stillImage+' 256w, '+MY_COACH_STATIC_ARTWORK.genie512+' 512w':undefined
-            const railSizes=id==='genie'?'(max-width: 540px) 80px, 140px':undefined
+              : `/images/holistic-house/my-coach-motion/${id}-still.webp`)
+            const railSrcSet=id==='genie'&&!moduleMotion?.poster?stillImage+' 256w, '+MY_COACH_STATIC_ARTWORK.genie512+' 512w':undefined
+            const railSizes=railSrcSet?'(max-width: 540px) 80px, 140px':undefined
             return <button type="button" key={id} className={heroStyles.railCard}
               aria-pressed={selected.id === id}
               onClick={() => { setActivatedCoach(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
               <span className={heroStyles.railPortrait} data-persona={id} data-genie-roster-photo={id==='genie'?'webp':undefined} aria-hidden="true">
                 <picture>
-                  <source media="(prefers-reduced-motion: reduce)" type={id==='caesar'?'image/svg+xml':'image/webp'}
+                  <source media="(prefers-reduced-motion: reduce)" type={moduleMotion?.posterType||(id==='caesar'?'image/svg+xml':'image/webp')}
                     srcSet={railSrcSet||stillImage} sizes={railSizes} />
                   <img
                     className={heroStyles.railPhoto}
@@ -812,8 +814,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         <div className={styles.cardGrid}>
           <article className={styles.cardSelected} data-my-coach-human-card="andrey-litvinov">
             <div className={styles.humanPortrait}>
-              <Image src="/images/holistic-house/andy-about.png" width={320} height={380}
-                alt={h.name} sizes="(max-width: 540px) 100px, 136px" />
+              <StaticPortrait src="/images/holistic-house/andy-about.png" width={320} height={380}
+                alt={h.name} sizes="(max-width: 540px) 100px, 136px" loading="lazy" />
             </div>
             <div className={styles.cardBody}>
               <h2>{h.name}</h2>

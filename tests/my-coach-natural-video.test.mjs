@@ -1,6 +1,8 @@
 import test from 'node:test'
 // Keep the Carmen mirror regressions in the existing release test entrypoint.
 import './carmen-review-media.test.mjs'
+// Startup integrity must be checked by the existing dependency-installed prebuild.
+import './public-webpack-bootstrap-integrity.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -219,4 +221,14 @@ test('Carmen review mirror is nonproduction-off and refuses partial or wrong byt
   await assert.rejects(stageCarmenReviewMedia({directory,production:true,fetchImpl:fake,log}),/Existing Carmen review set is invalid/)
   assert.equal(fetches,1,'existing invalid set cannot trigger replacement')
  }finally{await rm(root,{recursive:true,force:true})}
+})
+
+
+test('immutable Genie rail retains coach-module poster priority and original responsive sizing',()=>{
+ const catalog=source('components/my-coach-catalog.jsx')
+ assert.match(catalog,/const moduleMotion=coachModuleMotionMedia\(id\)/)
+ assert.match(catalog,/const stillImage = moduleMotion\?\.poster \|\|/)
+ assert.match(catalog,/id==='genie'&&!moduleMotion\?\.poster\?stillImage\+' 256w, '\+MY_COACH_STATIC_ARTWORK\.genie512\+' 512w'/)
+ assert.match(catalog,/const railSizes=railSrcSet\?'\(max-width: 540px\) 80px, 140px':undefined/)
+ assert.match(catalog,/type=\{moduleMotion\?\.posterType\|\|/)
 })
