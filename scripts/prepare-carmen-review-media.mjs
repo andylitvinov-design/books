@@ -5,12 +5,16 @@ import {mkdir,mkdtemp,readFile,writeFile,rename,rm,stat} from 'node:fs/promises'
 import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {CARMEN_REVIEW_MEDIA,CARMEN_REVIEW_ROOT,carmenReviewSource} from '../lib/coaching/carmen-release-evidence.mjs'
+// Provider URL suffix is not a format declaration: the pinned anchor is JPEG.
+const mediaMime=item=>item.kind==='image'?(item.mime||'image/png'):'video/mp4'
 export function validCarmenReviewBytes(bytes,item){
  if(!Buffer.isBuffer(bytes)||!item||bytes.length!==item.size||
   createHash('sha256').update(bytes).digest('hex')!==item.sha256)return false
- return item.kind==='image'
-  ?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
-  :item.kind==='video'&&bytes.toString('ascii',4,8)==='ftyp'
+ if(item.kind==='image'){
+  if(mediaMime(item)==='image/jpeg')return bytes.length>=5&&bytes.subarray(0,3).equals(Buffer.from([255,216,255]))&&bytes.subarray(-2).equals(Buffer.from([255,217]))
+  return mediaMime(item)==='image/png'&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+ }
+ return item.kind==='video'&&bytes.toString('ascii',4,8)==='ftyp'
 }
 async function verifiedDirectory(directory){
  for(const item of CARMEN_REVIEW_MEDIA){
@@ -23,10 +27,10 @@ async function download(item,fetchImpl){
  const url=carmenReviewSource(item)
  if(!url)throw Error('unlisted Carmen source')
  const response=await fetchImpl(url,{redirect:'error',signal:AbortSignal.timeout(25000),
-  headers:{Accept:item.kind==='image'?'image/png':'video/mp4'}})
+  headers:{Accept:mediaMime(item)}})
  if(!response.ok)throw Error('HTTP '+response.status)
  const type=(response.headers.get('content-type')||'').split(';')[0].toLowerCase()
- if(!(type==='application/octet-stream'||type===(item.kind==='image'?'image/png':'video/mp4')))throw Error('MIME')
+ if(!(type==='application/octet-stream'||type===mediaMime(item)))throw Error('MIME '+item.id+' expected '+mediaMime(item)+' received '+(type||'missing'))
  const length=response.headers.get('content-length')
  if(length!==null&&Number(length)!==item.size)throw Error('size header')
  if(!response.body)throw Error('missing body')

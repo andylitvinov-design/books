@@ -22,6 +22,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) {
 }
 // PR-only parallel acceptance: both independent shards must pass.
 // Standalone/manual invocation retains the original full sequential suite.
+const section = process.env.HH_PUBLIC_SERVICES_SECTION || "all";
+assert.ok(["all", "programs"].includes(section), "Invalid Public Services section");
+console.log("Public Services section:", section);
 const shard = process.env.HH_PUBLIC_SERVICES_SHARD || "all";
 assert.ok(["all", "0", "1"].includes(shard), "Invalid Public Services shard");
 if (shard === "all" && process.env.HH_PUBLIC_SERVICES_PARALLEL === "1") {
@@ -43,6 +46,11 @@ if (shard === "all" && process.env.HH_PUBLIC_SERVICES_PARALLEL === "1") {
 const localesFor = (locales, offset = 0) => shard === "all"
   ? locales : locales.filter((_, index) => (index + offset) % 2 === Number(shard));
 const includesShard = id => shard === "all" || shard === id;
+const resourcesTabsCopy = {
+  en: {primary:["Initiations", "Alchemy", "Talismans"], alchemy:["Health", "Soul", "Goals"]},
+  ru: {primary:["Инициации", "Алхимия", "Талисманы"], alchemy:["Здоровье", "Душа", "Цели"]},
+  es: {primary:["Iniciaciones", "Alquimia", "Talismanes"], alchemy:["Salud", "Alma", "Metas"]},
+};
 
 // Passive evidence for the existing native Shamanica journey. This observer
 // never patches History/Navigation APIs or delays any successful interaction.
@@ -671,57 +679,86 @@ try {
         await expect(main.locator(selector)).toHaveCount(0);
       }
       const formatTabs=programs.locator("[data-goal-format-tabs]");
+      const trackTabs=programs.locator("[data-alchemy-track-tabs]");
       await expect(formatTabs).toHaveCount(1);
-      await expect(formatTabs.locator("button strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
+      await expect(formatTabs.locator("button strong")).toHaveText(resourcesTabsCopy[locale].primary);
       await expect(formatTabs.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","advanced");
+      await expect(dashboard).toHaveAttribute("data-alchemy-track","personality");
+      await expect(trackTabs.locator("button strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
+      await expect(trackTabs.locator('[data-alchemy-track-tab="personality"]')).toHaveAttribute("aria-pressed","true");
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
-      await expect(programs.locator("[data-goal-format-card]")).toHaveCount(2);
-      await expect(programs.locator("[data-goal-format-card] strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
-      await expect(programs.locator('[data-goal-format-tab="basic"]')).toHaveCount(0);
+      await expect(programs.locator("[data-goal-format-card]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), { timeout: 30000 }).toBe(true);
       if(width===390)await page.screenshot({path:output+"/support-goal-basic-"+locale+"-390.png",fullPage:false});
-      const openServiceCard = async (id) => {
-        const card = programs.locator('[data-goal-format-card="'+id+'"]');
-        await card.click();
+      const selectResourceTab = async (id) => {
+        const tab = formatTabs.locator('[data-goal-format-tab="'+id+'"]');
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-pressed","true");
         await expect(dashboard).toHaveAttribute("data-support-format",id);
-        await expect(formatTabs.locator('[data-goal-format-tab="'+id+'"]')).toHaveAttribute("aria-pressed","true");
-        await expect.poll(async () => page.locator("#support-service-details-"+id).evaluate(el => { const top = el.getBoundingClientRect().top; return top >= 0 && top <= 150; })).toBe(true);
       };
-      for (const card of await programs.locator("[data-goal-format-card]").all()) assert.ok((await card.boundingBox()).height <= 110, "Support overview cards must stay compact");
-      await openServiceCard("advanced");
+      const selectAlchemyTrack = async (id) => {
+        const tab = trackTabs.locator('[data-alchemy-track-tab="'+id+'"]');
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-pressed","true");
+        await expect(dashboard).toHaveAttribute("data-alchemy-track",id);
+      };
+      const assertAlchemySessions = async (track, sessions) => {
+        const slides = programs.locator("[data-business-pro-slide]");
+        await expect(slides).toHaveCount(sessions.length);
+        await expect(programs.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(sessions.length);
+        await expect(programs.locator("[data-business-pro-outcome]")).toHaveCount(sessions.length);
+        for (const session of sessions) await expect(programs.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+      };
       await expect(programs.locator("[data-potential-program]")).toHaveCount(1);
-      await expect(programs.locator("[data-business-pro-slide]")).toHaveCount(8);
       await expect(programs.locator("[data-business-pro-part]")).toHaveCount(0);
-      await expect(programs.locator("[data-business-pro-outcome]")).toHaveCount(8);
-      for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(programs.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
-      for(let session=1;session<=8;session++) await expect(programs.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
-      await expect(programs.locator("[data-support-individual-therapy]")).not.toHaveAttribute("open","");
-      await expect(programs.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
-      await programs.locator("[data-support-individual-therapy] > summary").click();
-      await expect(programs.locator("[data-goal-homeopathy-slides] [data-alchemy-panel]")).toHaveCount(3);
+      await assertAlchemySessions("personality", [3,4]);
+      const therapy=programs.locator("[data-support-individual-therapy]");
+      await expect(therapy).not.toHaveAttribute("open","");
+      await expect(therapy.locator("[data-support-psychotherapy]")).toBeHidden();
+      await therapy.locator(":scope > summary").click();
       await expect(programs.locator("[data-support-psychotherapy] [data-therapy-slide]")).toHaveCount(2);
       await expect(programs.locator('[data-support-psychotherapy] a[href="/'+locale+'/services/imagery-therapy#request-session"]')).toHaveCount(1);
+      await expect(programs.locator('[data-express-part="homeopathy"]')).toHaveCount(0);
+
+      await selectAlchemyTrack("wu-xing");
+      await assertAlchemySessions("wu-xing", [1,2]);
+      await expect(therapy).not.toHaveAttribute("open","");
+      await therapy.locator(":scope > summary").click();
+      await expect(programs.locator("[data-goal-homeopathy-slides] [data-alchemy-panel]")).toHaveCount(3);
+      await expect(programs.locator('[data-express-part="homeopathy"]')).toHaveCount(1);
+      await expect(programs.locator("[data-support-psychotherapy]")).toHaveCount(0);
+
+      await selectAlchemyTrack("goal");
+      await assertAlchemySessions("goal", [5,6,7,8]);
+      await expect(therapy).toHaveCount(0);
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
-      await expect(programs.locator('[data-express-part="homeopathy"]')).toHaveCount(1);
-      await expect(programs.locator("[data-express-part]")).toHaveCount(1);
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
-      await programs.locator("[data-support-individual-therapy] > summary").click();
       await assertScenicGutter(page, programs, width, locale + "/support-goal-advanced");
-      await openServiceCard("pro");
+
+      await selectResourceTab("talisman");
+      const talismans=programs.locator("[data-resources-talisman-panel] [data-taoist-talisman-catalog]");
+      await expect(talismans).toBeVisible();
+      await expect(talismans.locator("[data-tao-talisman-order]").first()).toBeVisible();
+      await expect(trackTabs).toHaveCount(0);
+      await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
+      await selectResourceTab("pro");
       await expect(formatTabs.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","pro");
       const temple=programs.locator("[data-temple-mysteries]");
       await expect(temple).toBeVisible();
       await expect(programs.locator("#temple-mysteries-request h1")).toHaveText({en:"Temple Mysteries",ru:"Храмовые мистерии",es:"Misterios del templo"}[locale]);
-      await expect(temple.locator("[data-temple-energy-level=\"2\"]")).toBeVisible();
+      await expect(temple.locator("[data-temple-energy-level]")).toHaveCount(0);
+      await expect(programs.locator("[data-goal-format-card]")).toHaveCount(0);
       await expect(temple.locator("[data-temple-benefit]")).toHaveCount(3);
-      await expect(temple.locator("[data-temple-stage]")).toHaveCount(6);
-      await expect(temple.locator("[data-temple-stage-minutes]")).toHaveText([ "15–30", "30", "30", "30", "30", "20–30" ].map(n=>n+" "+(locale==="ru"?"мин":"min")));
+      await expect(temple.locator("[data-temple-stage]")).toHaveCount(7);
+      await expect(temple.locator("[data-temple-stage-minutes]")).toHaveText([ "10", "20", "30", "30", "30", "20", "30" ].map(n=>n+" "+(locale==="ru"?"мин":"min")));
       await expect(temple.locator("[data-temple-duration]")).toBeVisible();
+      await expect(temple.locator("[data-temple-stage=\"1\"] [data-temple-free]")).toBeVisible();
+      await expect(temple.locator("[data-temple-free]")).toHaveCount(1);
       const traditionTabs=programs.locator("[data-temple-tradition-tabs]");
       await expect(traditionTabs.locator("button")).toHaveText({en:["About","Greek","Egyptian","Tantra","Norse"],ru:["Что это","Греческие","Египетские","Тантра","Скандинавские"],es:["Qué es","Griegos","Egipcios","Tantra","Nórdicos"]}[locale]);
       await expect(traditionTabs.locator('[data-temple-tradition="overview"]')).toHaveAttribute("aria-pressed","true");
@@ -731,11 +768,26 @@ try {
         const tradition=programs.locator('[data-temple-tradition-panel="'+id+'"]');
         await expect(tradition).toBeVisible();
         await expect(tradition.locator("[data-temple-tradition-source]")).toHaveAttribute("href","/"+locale+"/academy/"+path);
+        const channelPages=tradition.locator("[data-temple-channel-page]");
+        await expect(channelPages).toHaveCount({greek:12,egyptian:9,tantra:9,norse:0}[id]);
+        const pageIds=await channelPages.evaluateAll(cards=>cards.map(card=>card.getAttribute("data-temple-channel-page")));
+        if(new Set(pageIds).size!==pageIds.length) throw new Error("Duplicate channel pages: "+id);
+        for(const channelPage of await channelPages.all()){
+          await expect(channelPage.locator("h2")).toBeVisible();
+          await expect(channelPage.locator("h3")).toBeVisible();
+          await expect(channelPage.locator("p").first()).toBeVisible();
+          if(id==="tantra") await expect(channelPage.locator("ul li").first()).toBeVisible();
+        }
+        if(width===390 && id!=="norse"){
+          await channelPages.first().scrollIntoViewIfNeeded();
+          await page.screenshot({path:output+"/support-temple-"+id+"-"+locale+"-390.png",fullPage:false});
+          await traditionTabs.scrollIntoViewIfNeeded();
+        }
         await expect(programs.locator("[data-temple-stage]")).toHaveCount(0);
         await assertViewport(page,locale+"/temple-"+id+"/"+width);
       }
       await traditionTabs.locator('[data-temple-tradition="overview"]').click();
-      await expect(temple.locator("[data-temple-stage]")).toHaveCount(6);
+      await expect(temple.locator("[data-temple-stage]")).toHaveCount(7);
       await expect(temple.locator("[data-temple-request-link]")).toHaveAttribute("href","#temple-mysteries-request");
       if(width===390) await page.screenshot({path:output+"/support-temple-mysteries-"+locale+"-390.png",fullPage:false});
       await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
@@ -745,25 +797,12 @@ try {
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
-      await expect(programs.locator('[data-express-part="constellations"] a[href="/'+locale+'/services/business-consulting"]')).toHaveCount(1);
-      await expect(programs.locator("[data-express-part]")).toHaveCount(1);
-      const extra=programs.locator("[data-extra-help]");
-      await expect(extra).toBeVisible();
+      await expect(programs.locator("[data-express-part]")).toHaveCount(0);
+      await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
       await expect(programs.locator("[data-profile-business]")).toHaveCount(0);
-      await expect(extra.locator("[data-extra-help-submenu]")).toHaveCount(0);
-      await expect(extra.locator("[data-extra-help-card]")).toHaveCount(3);
-      await expect(extra.locator("[data-extra-help-detail]")).toHaveCount(3);
-      for(const id of ["energy","artifacts","constellations"]){
-        const card=extra.locator('[data-extra-help-card="'+id+'"]');
-        const detail=extra.locator('[data-extra-help-detail="'+id+'"]');
-        await card.click();
-        await expect(detail).toBeVisible();
-        await expect(detail.locator("[data-extra-help-cta]")).toHaveCount(1);
-        if(width===390)await page.screenshot({path:output+"/support-extra-"+id+"-"+locale+"-390.png",fullPage:false});
-        await detail.locator('a[href="#extra-help-overview"]').click();
-      }
       await assertScenicGutter(page, programs, width, locale + "/support-goal-pro");
-      await openServiceCard("advanced");
+      await formatTabs.locator('[data-goal-format-tab="advanced"]').click();
+      await expect(programs.locator("[data-potential-program]")).toBeVisible();
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
@@ -773,16 +812,20 @@ try {
       await expect(business.locator("[data-profile-space-dashboard]")).toHaveAttribute("data-profile-space-section", "business");
       await expect(business.locator("[data-business-top-tabs] a")).toHaveText({en:["Business Goal","Personal Goal"],ru:["Бизнес-цель","Личная цель"],es:["Meta empresarial","Meta personal"]}[locale]);
       await expect(business).toHaveAttribute("data-business-format","basic");
-      await expect(business.locator("[data-business-format-card]")).toHaveCount(2);
+      await expect(business).toHaveAttribute("data-business-view","summary");
+      await expect(business.locator("[data-business-view-tabs] a")).toHaveText({en:["Overview","Details","Book"],ru:["Кратко","Подробно","Записаться"],es:["Resumen","Detalles","Reservar"]}[locale]);
+      await expect(business.locator('[data-business-view-tab="summary"]')).toHaveAttribute("aria-current","page");
+      await expect(business.locator("[data-business-goal-top-nav]")).toBeVisible();
+      await expect(business.locator("[data-business-program-screen] [data-business-top-tabs]")).toHaveCount(0);
+      await expect(business.locator("[data-business-benefits] article")).toHaveCount(4);
+      await expect(business.locator("[data-business-session],[data-business-day-detail],[data-business-report-pdf]")).toHaveCount(0);
       await expect(business.locator("[data-business-custom-path]")).toHaveCount(0);
       await expect(business.locator("[data-business-topic]")).toHaveCount(0);
       const businessPaper = business.locator("[data-business-program-screen]");
       const businessBrand = business.locator("[data-hh-program-brand]");
       await expect(page.locator("[data-sitewide-personal-review-banner]")).toHaveCount(0);
       await expect(business.locator('[data-business-tab="consulting"]')).toHaveAttribute("aria-current", "page");
-      await expect(business.locator("button[data-business-book-consultation]")).toBeEnabled();
-      await expect(business.locator("[data-business-format-hero] [data-business-report-pdf]")).toHaveAttribute("download", "");
-      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("href", "/reports/business-program/"+(locale==="ru"?"ru":"en")+".pdf");
+      await expect(business.locator("a[data-business-book-consultation]")).toHaveAttribute("href","/"+locale+"/business?view=book");
       if (width <= 430) {
         await expect(businessBrand).toBeVisible();
         await expect(business.locator(".house-header--services")).toBeHidden();
@@ -792,6 +835,32 @@ try {
         await assertDarkScenicCanvas(page, locale + "/business-consulting");
         if (width === 390) await checkInlineHelp(page, "[data-services-ihelp-trigger]", { responsiveLauncher: true });
       }
+      if(width===390)await page.screenshot({path:output+"/business-basic-"+locale+"-390.png",fullPage:false});
+      await business.locator("a[data-business-book-consultation]").click();
+      await expect(business).toHaveAttribute("data-business-view","book");
+      await expect(business.locator('[data-business-view-tab="book"]')).toHaveAttribute("aria-current","page");
+      await expect(business.locator("[data-business-booking-form]")).toBeVisible();
+      await expect(business.locator("[data-business-session],[data-business-day-detail]")).toHaveCount(0);
+      await expect(business.locator("[data-business-booking-preview]")).toHaveCount(0);
+      await business.locator('[data-business-booking-field="name"]').fill("UI Test");
+      await business.locator('[data-business-booking-field="goal"]').fill("Test business goal");
+      await business.locator('[data-business-booking-field="format"]').selectOption("1");
+      await business.locator('[data-business-booking-field="availability"]').fill("Tuesday, Toronto time");
+      await business.locator("[data-business-prepare-request]").click();
+      const prepared=business.locator("[data-business-booking-preview]");
+      await expect(prepared).toBeVisible();
+      await expect(prepared.locator("[data-business-request-text]")).toHaveValue(/Test business goal/);
+      await expect(prepared.locator('[data-messenger-only-channel="whatsapp"]')).toBeVisible();
+      await expect(prepared.locator('[data-messenger-only-channel="telegram"]')).toBeVisible();
+      await business.locator('[data-business-booking-field="goal"]').fill("Updated goal");
+      await expect(prepared).toHaveCount(0);
+      await assertViewport(page,locale+"/business-booking/"+width);
+      await business.locator('[data-business-view-tab="details"]').click();
+      await expect(business).toHaveAttribute("data-business-view","details");
+      await expect(business.locator('[data-business-view-tab="details"]')).toHaveAttribute("aria-current","page");
+      await expect(business.locator("[data-business-benefits],[data-business-booking-form]")).toHaveCount(0);
+      await expect(business.locator("[data-business-format-hero] [data-business-report-pdf]")).toHaveAttribute("download", "");
+      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("href", "/reports/business-program/"+(locale==="ru"?"ru":"en")+".pdf");
       await expect(business.locator("[data-business-report-pdf]")).toBeVisible();
       const businessReviews = business.locator("[data-business-testimonials]");
       await expect(businessReviews.locator("[data-business-testimonial]")).toHaveCount(6);
@@ -804,18 +873,11 @@ try {
       const layout = await business.evaluate(root => {
         const book=root.querySelector("[data-business-book-consultation]");
         const pdf=root.querySelector("[data-business-report-pdf]");
-        const cards=[...root.querySelectorAll("[data-business-format-card]")].map(n=>n.getBoundingClientRect());
         const a=book.getBoundingClientRect(),b=pdf.getBoundingClientRect();
-        return {bookFits:a.right<=innerWidth&&a.height>=44,pdfFits:b.right<=innerWidth&&b.height>=44,cardCount:cards.length,cardsFit:cards.every(c=>c.left>=0&&c.right<=innerWidth+1&&c.height>=44),vertical:cards.every((c,i)=>i===0||c.top>=cards[i-1].bottom),ctaRow:Math.abs(a.top-b.top)<=2&&a.right<=b.left+1&&a.width>b.width};
+        return {bookFits:a.right<=innerWidth&&a.height>=44,pdfFits:b.right<=innerWidth&&b.height>=44,ctaRow:Math.abs(a.top-b.top)<=2&&a.right<=b.left+1&&a.width>b.width};
       });
-      assert.ok(layout.bookFits&&layout.pdfFits&&layout.cardCount===2&&layout.cardsFit&&layout.vertical,"Business hero, PDF and large vertical format cards must fit: "+JSON.stringify(layout));
+      assert.ok(layout.bookFits&&layout.pdfFits,"Business detail hero and PDF must fit: "+JSON.stringify(layout));
       assert.ok(layout.ctaRow,"Basic hero must have a wider request button on the left and PDF on the right");
-      await business.locator("button[data-business-book-consultation]").click();
-      const contact=business.locator("#business-contact-options");
-      await expect(contact.locator('[data-messenger-only-channel="whatsapp"]')).toBeVisible();
-      await expect(contact.locator('[data-messenger-only-channel="telegram"]')).toBeVisible();
-      await expect(business.locator("button[data-business-book-consultation]")).toHaveAttribute("aria-expanded","true");
-      if(width===390)await page.screenshot({path:output+"/business-basic-"+locale+"-390.png",fullPage:false});
       await expect(business.locator('[data-business-session]')).toHaveCount(8);
       const journey = business.locator('[data-business-detail-journey]');
       await expect(journey.locator('[data-business-day-detail]')).toHaveCount(8);
@@ -840,7 +902,7 @@ try {
         await expect(detail.locator('[data-business-session-pdf]')).toHaveAttribute('href',await business.locator('[data-business-report-pdf]').getAttribute('href'));
         await expect(detail.locator('[data-business-session-prev]')).toHaveAttribute('href',n>1?'#business-day-detail-'+(n-1):'#business-session-list');
         if(n<8)await expect(detail.locator('[data-business-session-next]')).toHaveAttribute('href','#business-day-detail-'+(n+1));
-        else await expect(detail.locator('[data-business-session-final]')).toBeEnabled();
+        else await expect(detail.locator('[data-business-session-final]')).toHaveAttribute("href","/"+locale+"/business?view=book");
         const geometry=await detail.evaluate(node=>{
           const hero=node.querySelector('[data-business-detail-hero]');
           const body=node.querySelector('[data-business-day-block="focus"] p');
@@ -864,18 +926,48 @@ try {
       await journey.locator('[data-business-day-detail="2"] [data-business-session-prev]').click();
       await expect(journey.locator('[data-business-day-detail="1"]')).toBeInViewport();
       if(width===390)for(let n=1;n<=8;n++)await journey.locator('[data-business-day-detail="'+n+'"]').screenshot({path:output+'/business-session-'+locale+'-'+n+'-390.png'});
-      await business.locator('[data-business-format-card="advanced"]').click();
+      await business.locator('[data-business-format-tab="advanced"]').click();
       await expect(business).toHaveAttribute("data-business-format","advanced");
       await expect(business.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
       await expect(business.locator("[data-goal-program-landing]")).toBeVisible();
-      await expect(business.locator("[data-goal-landing-screen]")).toHaveCount(8);
-      await expect(business.locator('[data-express-part="diagnostics"] a[href="/'+locale+'/services/free-situation-review"]')).toHaveCount(1);
+      await expect(business.locator("[data-goal-landing-screen]")).toHaveCount(0);
+      await expect(business.locator("[data-goal-step]")).toHaveCount(8);
+      await expect(business.locator("[data-personal-goal-tradition-tabs] a")).toHaveCount(4);
+      await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
+      const goalRequest=business.locator("[data-goal-program-landing] [data-program-request-trigger]");
+      await expect(goalRequest).toHaveCount(1);
+      await goalRequest.click();
+      await expect(business.locator("[data-goal-program-landing] [data-messenger-only-channel=telegram]")).toBeVisible();
+      await expect(business.locator("[data-goal-program-landing] [data-messenger-only-channel=whatsapp]")).toBeVisible();
+      await goalRequest.click();
       await expect(business.locator("[data-goal-format-tabs]")).toHaveCount(0);
       await expect(business.locator("[data-potential-program]")).toHaveCount(0);
       await expect(business.locator("[data-business-session]")).toHaveCount(0);
       await expect(business.locator('[data-business-tab="extra-support"]')).toHaveCount(0);
       if(width<=430)await expect(businessBrand.locator('a[lang="ru"]')).toHaveAttribute("href","/ru/business?tab=personal-goal");
       await assertViewport(page,locale+"/consulting-personal-goal/"+width);
+      for(const tradition of ["greek","egyptian","talisman"]){
+        await business.locator('[data-personal-goal-tradition="'+tradition+'"]').click();
+        await expect(business.locator('[data-personal-goal-tradition="'+tradition+'"]')).toHaveAttribute("aria-current","page");
+        const overview=business.locator('[data-goal-landing-tradition="'+tradition+'"]');
+        await expect(overview).toBeVisible();
+        const screens=overview.locator("[data-goal-landing-screen]");
+        await expect(screens).toHaveCount(8);
+        await expect(business.locator("[data-goal-step],[data-goal-compact-session]")).toHaveCount(0);
+        await expect(overview.locator("[data-goal-session-channel]")).toHaveCount(tradition==="talisman"?0:8);
+        await expect(overview.locator("[data-goal-channel-description]")).toHaveCount(tradition==="talisman"?0:8);
+        await expect(overview.locator("[data-goal-session-support]")).toHaveCount(tradition==="talisman"?8:0);
+        for(let n=1;n<=8;n++){
+          const screen=overview.locator('[data-program-session="'+n+'"]');
+          await expect(screen).toBeVisible();
+          await expect(screen.locator("h2")).not.toBeEmpty();
+          await expect(screen.locator("ul li")).toHaveCount(3);
+        }
+        await expect(business.locator("[data-goal-program-landing] [data-program-request-trigger]")).toHaveCount(1);
+        await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-description-start]")).toHaveCount(0);
+        await assertViewport(page,locale+"/personal-goal/"+tradition+"/"+width);
+        if(width===390)for(const n of [1,8])await overview.locator('[data-program-session="'+n+'"]').screenshot({path:output+'/personal-goal-'+tradition+'-'+locale+'-'+n+'-390.png'});
+      }
       await page.goto(origin+"/"+locale+"/business?tab=extra-support",{waitUntil:"domcontentloaded"});
       await expect(business).toHaveAttribute("data-business-format","basic");
       await expect(business.locator("[data-profile-business]")).toBeVisible();
@@ -887,6 +979,10 @@ try {
     }
   }
 
+  // Programs-only still runs the original complete Support/Temple/Business
+  // block above and the common browser/API/console diagnostics below.
+  // Unscoped/manual acceptance retains every following original journey.
+  if (section === "all") {
   // Mobile Assist keeps issues, questions, answers, and reset in one messenger.
   // The three responsive recommendations are separate small cards BELOW the chat.
   // Preserve all locale/desktop/privacy contracts; never navigate Telegram in CI.
@@ -1020,7 +1116,8 @@ try {
     assert.equal(new URL(page.url()).hash,"#support-programs");
     const programScreen=quiz.locator("[data-support-program-screen]");
     await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(0);
-    await expect(programScreen.locator("[data-goal-format-tabs] button strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
+    await expect(programScreen.locator("[data-goal-format-tabs] button strong")).toHaveText(resourcesTabsCopy[locale].primary);
+    await expect(programScreen.locator("[data-alchemy-track-tabs] button strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
     await expect(programScreen.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
     await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);
     await page.evaluate(()=>window.scrollTo(0,0));
@@ -1723,10 +1820,11 @@ try {
   for (const locale of localesFor(["en", "ru"], 0)) {
     for (const width of [320, 360, 390, 430, 1188]) {
       const page = await createPage(width);
-      await page.goto(origin + "/" + locale + "/services?assist=quiz", { waitUntil: "domcontentloaded" });
       if (width <= 760) {
+        // verifyMobileAssist performs its own fresh navigation.
         await verifyMobileAssist(page, locale, width);
       } else {
+        await page.goto(origin + "/" + locale + "/services?assist=quiz", { waitUntil: "domcontentloaded" });
         await expect.poll(
           () => page.evaluate(() => history.pushState.toString().includes("__NA")),
           { timeout: 30000, message: "Desktop Services catalogue must hydrate before interactions" },
@@ -2155,8 +2253,10 @@ try {
     await visible(main.locator('h1#business-hero-title'));
     assert.equal(await main.locator("h1").count(), 1);
     const portrait = main.locator('.person img, img[alt="Andrey Litvinov"]').first();
-    assert.ok(await portrait.evaluate(img => img.complete && img.naturalWidth > 20),
-      "Business practitioner portrait should load: " + label);
+    await expect.poll(
+      () => portrait.evaluate(img => img.complete && img.naturalWidth > 20),
+      { message: "Business practitioner portrait should load: " + label, timeout: 15000 },
+    ).toBe(true);
     const free = main.locator('a[data-business-cta="free-hero"]');
     const href = await free.getAttribute("href");
     assert.equal(href, "/" + locale + "/services/free-situation-review?topic=business",
@@ -2408,7 +2508,9 @@ try {
   }
   // Reuse this existing browser run for the three My Reiki program variants.
   // Each hero and continuation card must share the same two in-deck edges.
-  for (const [locale, width, program] of [["en", 390, "free"], ["ru", 320, "master"], ["es", 430, "pro"]]) {
+  const reikiCases = [["en", 390, "free"], ["ru", 320, "master"], ["es", 430, "pro"]];
+  // Previously both PR shards ran all three identical journeys.
+  for (const [locale, width, program] of localesFor(reikiCases, 0)) {
     const page = await createPage(width);
     try {
       await page.goto(origin + "/" + locale + "/academy/principles-of-energywork" + (program === "free" ? "" : "?program=" + program), {waitUntil:"domcontentloaded"});
@@ -2429,6 +2531,7 @@ try {
       await assertViewport(page, locale + "/reiki/" + program);
     } finally { await page.close(); }
   }
+  } // complete unscoped browser journeys
   diagnostics.devIssueOverlay = false;
   assert.deepEqual(diagnostics.pageErrors, [], "Unexpected browser page errors");
   // In isolated CI, getAppConfig() is guaranteed to return 503 before any

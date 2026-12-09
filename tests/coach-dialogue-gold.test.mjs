@@ -38,3 +38,28 @@ test('existing descriptive QA reports only eligible synthetic captures; missing 
  assert.throws(()=>evaluateSyntheticDialogueCaptures(payload([a,a])),/INVALID_SYNTHETIC_DIALOGUE_CAPTURE/);
  assert.throws(()=>evaluateSyntheticDialogueCaptures({...payload([a]),syntheticOnly:false}),/INVALID_SYNTHETIC_DIALOGUE_CAPTURE/);
 });
+test('matched A/B comparisons lock each revision across families and count only complete matched cases',()=>{
+ const [c1,c2]=COACH_DIALOGUE_GOLD_CASES;
+ const a={...make(c1),revision:'blind-A'},b={...make(c1,'B'),revision:'blind-B',pairs:c1.clientTurns.map(client=>({client,coach:'I understand.'}))};
+ const unmatched={...make(c2),revision:'blind-A'};
+ const report=evaluateSyntheticDialogueCaptures(payload([a,b,unmatched]));
+ const comparison=report.coverage.find(x=>x.modality==='text'&&x.split===c1.split);
+ assert.equal(comparison.comparisonKind,'distinct_revisions');
+ assert.equal(comparison.completeA,2);
+ assert.equal(comparison.completeB,1);
+ assert.equal(comparison.matchedComplete,1);
+ assert.equal(comparison.matchedObservations.A.pairs,6);
+ assert.equal(comparison.matchedObservations.B.pairs,6);
+ assert.equal(comparison.matchedObservations.deltaCountsBminusA.possibleMultipleQuestions,-6);
+ assert.equal(comparison.matchedObservations.deltaCountsBminusA.genericAcknowledgments,6);
+ assert.throws(()=>evaluateSyntheticDialogueCaptures(payload([a,{...unmatched,revision:'mixed-version'}])),/INVALID_SYNTHETIC_DIALOGUE_CAPTURE/);
+ const held=COACH_DIALOGUE_GOLD_CASES.find(c=>c.split!==c1.split);
+ assert.throws(()=>evaluateSyntheticDialogueCaptures(payload([a,{...make(held),revision:'mixed-version'}])),/INVALID_SYNTHETIC_DIALOGUE_CAPTURE/);
+ const same=evaluateSyntheticDialogueCaptures(payload([a,{...b,revision:a.revision}])).coverage.find(x=>x.modality==='text'&&x.split===c1.split);
+ assert.equal(same.comparisonKind,'same_revision_repeatability');
+ const missing=evaluateSyntheticDialogueCaptures(payload([a])).coverage.find(x=>x.modality==='text'&&x.split===c1.split);
+ assert.equal(missing.matchedObservations,null);
+ assert.equal(missing.comparisonKind,'unavailable');
+ const voice={...make(c1,'A','voice'),revision:'voice-A'};
+ assert.equal(evaluateSyntheticDialogueCaptures(payload([a,voice])).captures.length,2);
+});

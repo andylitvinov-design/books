@@ -1,3 +1,4 @@
+import {parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
 import './my-coach-greeting-mp3-store.test.mjs'
 import test from 'node:test'
 import {coachIntroAudioPath,coachSessionOpeningAudioPath,startDirectCoachIntroAudio} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
@@ -59,7 +60,7 @@ function harness({env=free,lookupError=false,writeError=false,synthError=false}=
     if(range)return new Response(null,{status:416,headers:{'Content-Range':`bytes */${audio.length}`}})
     return new Response(audio,{headers:{'Content-Type':'audio/mpeg','Content-Length':String(audio.length)}})
   }
-  const deps={NextResponse:Response,URL,Buffer,AbortSignal,process:{env},
+  const deps={parseEditorialCoachArchivePath,NextResponse:Response,URL,Buffer,AbortSignal,process:{env},
     getAppConfig:()=>config,consumeRate:async(_c,bucket,limit,seconds)=>rates.push({bucket,limit,seconds}),
     safeError:error=>({code:error.code||'INTERNAL_ERROR',status:error.status||500}),AppError,
     getCoachPresentation,coachOpeningIntro,coachSessionOpeningLine,coachSpokenText,coachOpeningRecordingLine,
@@ -453,4 +454,73 @@ test('Carmen v15 is a fixed RU/EN Despina editorial recording; not public coach 
  const wrong=await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/mira?v=15'));assert.equal(wrong.status,400)
  const old=await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/carmen?v=2'));assert.equal(old.status,400)
  const blocked=harness({env:{...free,VERCEL:'1'}});assert.equal((await blocked.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/carmen?v=15',{headers:{'x-vercel-ip-country':'DE'}}))).status,503);assert.equal(blocked.syntheses.length,0)
+})
+
+
+test('Cleopatra v16 records fixed RU/EN Callirrhoe only, with immutable replay and no public admission',async()=>{
+ const h=harness({env:{...free,VERCEL:'1'}})
+ for(const locale of ['ru','en']){
+  const path=coachIntroAudioPath('cleopatra',locale)
+  assert.equal(path,'/api/coaching/intro/'+locale+'/cleopatra?v=16')
+  const req=()=>new Request('https://holistichouse.vercel.app'+path,{headers:{'x-vercel-ip-country':'CA'}})
+  assert.equal((await h.GET(new Request(req().url+'&archive=1'))).status,404)
+  const before=h.syntheses.length
+  const first=await h.GET(req());assert.equal(first.status,200);assert.equal(h.syntheses.length,before+1)
+  assert.equal(h.syntheses.at(-1).voiceName,'Callirrhoe');assert.equal(h.syntheses.at(-1).text,getCoachPresentation('cleopatra',locale).text)
+  const replay=await h.GET(req());assert.equal(replay.status,200);assert.equal(h.syntheses.length,before+1)
+  assert.deepEqual(Buffer.from(await first.arrayBuffer()),Buffer.from(await replay.arrayBuffer()))
+  assert.ok(h.objects.has('v16/'+locale+'/cleopatra.mp3'))
+  const input={provider:'gemini_tts_free',personaId:'cleopatra',locale,voiceName:'Callirrhoe',text:getCoachPresentation('cleopatra',locale).text,voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true}
+  assert.throws(()=>normalizeGeminiCoachTtsInput(input),/GEMINI_COACH_TTS_INVALID/)
+  assert.throws(()=>normalizeGeminiCoachTtsInput({...input,text:'arbitrary speech'},{preserveRecordedVoice:true}),/GEMINI_COACH_TTS_INVALID/)
+  assert.throws(()=>normalizeGeminiCoachTtsInput({...input,voiceName:'Kore'},{preserveRecordedVoice:true}),/GEMINI_COACH_TTS_INVALID/)
+ }
+ assert.ok(!COACH_OPENING_PUBLIC_IDS.includes('cleopatra'))
+ assert.equal(coachIntroAudioPath('cleopatra','es'),null)
+ assert.equal((await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/es/cleopatra?v=16'))).status,400)
+ assert.equal((await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/mira?v=16'))).status,400)
+ assert.equal((await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/cleopatra?v=15'))).status,400)
+ const blocked=harness({env:{...free,VERCEL:'1'}})
+ assert.equal((await blocked.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/cleopatra?v=16',{headers:{'x-vercel-ip-country':'DE'}}))).status,503)
+ assert.equal(blocked.syntheses.length,0)
+ assert.equal(h.fishCalls,0)
+})
+
+test('editorial path aliases serve only exact immutable archived recordings, including proxy queries and ranges',async()=>{
+ const origin='https://holistichouse.vercel.app'
+ const mp3=await encodedFixture()
+ const h=harness({env:{}})
+ for(const [id,version] of [['carmen','v15'],['cleopatra','v16']])for(const locale of ['ru','en']){
+  const path='/api/coaching/intro/'+locale+'/'+id+'-'+version
+  assert.equal((await h.GET(new Request(origin+path))).status,404)
+  h.objects.set(version+'/'+locale+'/'+id+'.mp3',mp3)
+  for(const suffix of ['', '?proxy=1&v=2&text=ignored', '/']){
+   const response=await h.GET(new Request(origin+path+suffix))
+   assert.equal(response.status,200)
+   assert.equal(response.headers.get('content-type'),'audio/mpeg')
+   assert.equal(response.headers.get('accept-ranges'),'bytes')
+   assert.match(response.headers.get('cache-control'),/immutable/)
+   assert.deepEqual(Buffer.from(await response.arrayBuffer()),mp3)
+  }
+  const partial=await h.GET(new Request(origin+path,{headers:{Range:'bytes=0-1'}}))
+  assert.equal(partial.status,206)
+  assert.equal(partial.headers.get('content-range'),'bytes 0-1/'+mp3.length)
+  assert.deepEqual(Buffer.from(await partial.arrayBuffer()),mp3.subarray(0,2))
+  const invalid=await h.GET(new Request(origin+path,{headers:{Range:'bytes=99999999-'}}))
+  assert.equal(invalid.status,416)
+  assert.equal(invalid.headers.get('content-range'),'bytes */'+mp3.length)
+  const cross=await h.GET(new Request(origin+path,{headers:{'sec-fetch-site':'cross-site'}}))
+  assert.equal(cross.status,403)
+ }
+ for(const path of ['/es/carmen-v15','/ru/carmen-v16','/en/cleopatra-v15','/ru/mira-v15']){
+  assert.equal((await h.GET(new Request(origin+'/api/coaching/intro'+path))).status,400)
+ }
+ const failure=harness({lookupError:true})
+ assert.equal((await failure.GET(new Request(origin+'/api/coaching/intro/en/carmen-v15'))).status,503)
+ for(const candidate of [h,failure]){
+  assert.equal(candidate.syntheses.length,0)
+  assert.equal(candidate.rates.length,0)
+  assert.equal(candidate.writes,0)
+  assert.equal(candidate.fishCalls,0)
+ }
 })

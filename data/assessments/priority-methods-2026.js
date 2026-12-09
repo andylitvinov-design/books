@@ -338,16 +338,16 @@ export const PRIORITY_METHODS_2026 = Object.freeze([
       "en": "Personal effectiveness",
       "ru": "Личная эффективность"
     },
-    "status": "rights_review",
+    "status": "open_reuse",
     "scales": {
       "en": "Self-efficacy; standard 10–40 response sum.",
       "ru": "Самоэффективность; сумма ответов 10–40."
     },
     "rights": {
-      "en": "Some versions claim open licences. Verify the exact edition, author terms, language and commercial digital scope before publication.",
-      "ru": "Для отдельных версий встречаются открытые лицензии. Нужно подтвердить точную редакцию, перевод и коммерческое онлайн-использование."
+      "en": "Original 1995 English edition: author permission dated 17 June 2026 and CC BY 4.0 OpenScales licence, with attribution. Account-only manual choice. Other language editions remain under review.",
+      "ru": "Оригинальная английская редакция 1995 года: разрешение автора от 17 июня 2026 года и лицензия OpenScales CC BY 4.0 с указанием авторства. Только добровольный выбор в кабинете. Другие языковые версии проходят проверку."
     },
-    "source": "https://userpage.fu-berlin.de/~health/selfscal.htm",
+    "source": "https://github.com/stmueller/OpenScales/blob/main/permissions/schwarzer_june172026.pdf",
     "registryKey": "gse-10",
     "scoring": {
       "en": "Ten 1–4 items; published total 10–40.",

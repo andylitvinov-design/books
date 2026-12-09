@@ -1,4 +1,8 @@
 import test from 'node:test'
+import './coach-conversation-needs.test.mjs'
+import './coach-client-led-live.test.mjs'
+import './coach-client-led-dialogue.test.mjs'
+import './coach-response-guard-regression.test.mjs'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {clarityDialogueScope} from '../lib/coaching/clarity-dialogue-scope.mjs'
@@ -340,7 +344,8 @@ test('Model phrase freedom is bounded by the Director-owned question and safety 
     assert.equal(enforceCoachSessionDirective(candidate,directive),candidate,
       'Keep novel, useful language instead of a canned method question: '+locale)
   }
-  // Positive evidence of a premature action request still invokes the gate.
+  // A bare question is rejected before character flavor or stage repair can
+  // disguise its missing response to the substantive client turn.
   for(const [locale,userMessage,question] of [
     ['ru','Я хочу разобраться с рабочим вопросом.','Какой шаг вы сделаете завтра?'],
     ['en','I want to clarify a work situation.','What step will you take tomorrow?'],
@@ -349,9 +354,8 @@ test('Model phrase freedom is bounded by the Director-owned question and safety 
     const {input,persona}=inputFor('alex',userMessage,[],locale)
     const directive=coachSessionDirective(input,persona)
     const draft={mode:'ai',message:question,planSuggestion:'',evidenceQuote:''}
-    const checked=enforceCoachSessionDirective(draft,directive)
-    assert.notEqual(checked.message,question,'Do not push early commitment: '+locale)
-    assert.ok(checked.message.length>=12,'Retain an authored in-phase fallback: '+locale)
+    assert.throws(()=>enforceCoachSessionDirective(draft,directive),
+      /COACHING_BRAIN_RESPONSE_INVALID/,'Require a response before another question: '+locale)
   }
 
   for(const bad of [

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verify, requiresCurrentProductionBase, classifyPrState, diagnoseAggregateError, awaitPositiveMergeability, verifiedPriorSpecialistEvidence, verifiedEquivalentHeadTrees, reusePriorSpecialistState, revalidateAfterTrustedPolicyAdvance } from '../scripts/ci-specialist-aggregate.mjs';
 import { createRequire } from 'node:module';
-import { verifyStableProtectedBase, observeProtectedBaseDrift, independentPackageOnlyAdvisories, verifiedCoachDispatcherIsolation, independentDispatcherAdvisories, provenNonApplicableWorkflows, withCompletedSpecialistEvidence, mergeReadyReceipt } from '../scripts/ci-specialist-aggregate.mjs';
+import { verifyStableProtectedBase, observeProtectedBaseDrift, independentPackageOnlyAdvisories, verifiedCoachDispatcherIsolation, independentDispatcherAdvisories, provenNonApplicableWorkflows, withCompletedSpecialistEvidence, mergeReadyReceipt, verifiedEquivalentProtectedMergeTree } from '../scripts/ci-specialist-aggregate.mjs';
 import { inspectJobs, trustedRequiredJobs, inspectWorkflowRuns } from '../lib/ci/specialist-aggregate.mjs';
 import { safeComposedIndependentAdvance, safeIsolatedFeatureAdvance, safeUnrelatedPublicLeafAdvance, safeIndependentRouterPolicyAdvance, safeMixedProtectedAdvance, safeDetachedCiSourceAdvance, safeStandaloneVideoAfterSpecialistScopeAdvance, safeNonOverlappingProductAdvance, safeIndependentMixedCandidateAdvance, normalizeIdenticalProtectedOverlap, safeDetachedBenchmarkAdvance, safeTrustedPolicyAdvance, safeAdditiveProtectedProductAdvance, safeIndependentOwnerHarnessAdvance } from '../lib/ci/production-base-impact.mjs';
 
@@ -1805,4 +1805,88 @@ test('mixed protected policy plus independent leaf QA owner does not restart all
  assert.equal(safeTrustedPolicyAdvance({...mixed,commits:[]},base,live,candidates),false);
  assert.equal(safeTrustedPolicyAdvance({...mixed,files:[...mixed.files,mixed.files[0]]},base,live,candidates),false);
  assert.equal(safeTrustedPolicyAdvance({...mixed,files:[...mixed.files,{filename:'docs/a.md',status:'renamed',previous_filename:'docs/b.md'}]},base,live,candidates),false);
+});
+
+const equivalentMergeFixture = ()=>{
+ const head='a'.repeat(40),old='b'.repeat(40),target='c'.repeat(40),tested='d'.repeat(40),current='e'.repeat(40),same='f'.repeat(40),repo='owner/repo';
+ const ctx={head,base:old,number:27,repo};
+ const rows=Array.from({length:18},(_,i)=>({filename:'components/coach-presentation-'+i+'.jsx',status:'M'}));
+ const cmp={status:'ahead',base_commit:{sha:old},merge_base_commit:{sha:old},behind_by:0,ahead_by:1,total_commits:1,commits:[{sha:target}],files:rows.map(r=>({filename:r.filename,status:'modified'}))};
+ const live={number:27,state:'open',draft:false,mergeable:true,mergeable_state:'clean',merge_commit_sha:current,head:{sha:head,repo:{full_name:repo}},base:{sha:target,ref:'codex/public-book-library',repo:{full_name:repo}}};
+ const commits={[tested]:{sha:tested,tree:{sha:same},parents:[{sha:old},{sha:head}]},[current]:{sha:current,tree:{sha:same},parents:[{sha:target},{sha:head}]}};
+ return {ctx,target,tested,current,rows,cmp,live,commits};
+};
+
+test('P0: more than twelve protected overlapping paths reuse only a byte-identical complete proposed merge tree',async()=>{
+ const f=equivalentMergeFixture();
+ const prove=(x=f)=>verifiedEquivalentProtectedMergeTree({commit:async id=>x.commits[id]},x.ctx,x.live,x.target,x.cmp,x.rows,x.tested);
+ assert.equal(await prove(),true);
+ for(const x of [
+  {...f,live:{...f.live,mergeable:null}},
+  {...f,live:{...f.live,mergeable_state:'dirty'}},
+  {...f,live:{...f.live,draft:true}},
+  {...f,live:{...f.live,head:{...f.live.head,sha:'1'.repeat(40)}}},
+  {...f,cmp:{...f.cmp,commits:[]}},
+  {...f,cmp:{...f.cmp,status:'diverged'}},
+  {...f,cmp:{...f.cmp,files:Array(300).fill(f.cmp.files[0])}},
+  {...f,cmp:{...f.cmp,files:[f.cmp.files[0],f.cmp.files[0]]}},
+  {...f,cmp:{...f.cmp,files:[{...f.cmp.files[0],previous_filename:'components/old.jsx'}]}},
+  {...f,cmp:{...f.cmp,files:[{filename:'components/unrelated.jsx',status:'modified'}]}},
+  {...f,commits:{...f.commits,[f.current]:{...f.commits[f.current],tree:{sha:'1'.repeat(40)}}}},
+  {...f,commits:{...f.commits,[f.current]:{...f.commits[f.current],parents:[{sha:f.ctx.base},{sha:f.ctx.head}]}}},
+  {...f,commits:{...f.commits,[f.current]:{...f.commits[f.current],parents:[{sha:f.target},{sha:'1'.repeat(40)}]}}},
+  {...f,commits:{}},
+ ]) assert.equal(await prove(x),false);
+ for(const p of ['.github/workflows/hh-pr-core-release.yml','package.json','supabase/migrations/x.sql','lib/ci/x.mjs','lib/app/private-memory.js','app/layout.tsx','lib/auth/x.mjs','tests/ci-specialist-wait.test.mjs'])
+  assert.equal(await prove({...f,cmp:{...f.cmp,files:[{filename:p,status:'modified'}]},rows:[{filename:p,status:'M'}]}),false,p);
+ assert.equal(await verifiedEquivalentProtectedMergeTree({commit:async()=>{throw Error('GitHub unavailable')}},f.ctx,f.live,f.target,f.cmp,f.rows,f.tested),false);
+});
+
+test('final gate refreshes pending mergeability only for an eligible complete tree comparison',async()=>{
+ const f=equivalentMergeFixture();
+ const files={base:new Map(),current:new Map(),testedMergeSha:f.tested,changedRows:[
+  ...f.rows,{filename:'.github/workflows/hh-pr-core-release.yml',status:'M'},
+ ]};
+ async function gate({tree=f.commits[f.current].tree,delta=f.cmp,
+   initial={...f.live,mergeable:null,merge_commit_sha:null},afterWait=()=>f.live}={}) {
+  const waits=[];
+  const api={
+   pr:async()=>waits.length ? afterWait(waits.length) : initial,
+   target:async()=>f.target,
+   compare:async()=>delta,
+   commit:async id=>id===f.current?{...f.commits[id],tree}:f.commits[id],
+   runs:async()=>[],
+  };
+  const verdict=verify(api,f.ctx,files,{
+   maxWaitMs:10000,sleep:async ms=>{waits.push(ms);},
+  });
+  return {verdict,waits};
+ }
+ const accepted=await gate();
+ assert.equal((await accepted.verdict).acceptedBase,f.target);
+ assert.deepEqual(accepted.waits,[1000]);
+ const different=await gate({tree:{sha:'1'.repeat(40)}});
+ await assert.rejects(different.verdict,/PRODUCTION_BASE_CHANGED/);
+ assert.deepEqual(different.waits,[1000]);
+ const lockfile=await gate({delta:{...f.cmp,files:[
+  ...f.cmp.files,{filename:'package-lock.json',status:'modified'},
+ ]}});
+ await assert.rejects(lockfile.verdict,/PRODUCTION_BASE_CHANGED/);
+ assert.deepEqual(lockfile.waits,[]);
+ const conflict=await gate({afterWait:()=>({...f.live,mergeable:false})});
+ await assert.rejects(conflict.verdict,/MERGE_CONFLICT/);
+ assert.deepEqual(conflict.waits,[1000]);
+
+ const stale={...f.live,base:{...f.live.base,sha:f.target},merge_commit_sha:f.tested};
+ const recovered=await gate({initial:stale,afterWait:attempt=>attempt===1?stale:f.live});
+ assert.equal((await recovered.verdict).acceptedBase,f.target);
+ assert.deepEqual(recovered.waits,[1000,2000]);
+ const stillStale=await gate({initial:stale,afterWait:()=>stale});
+ await assert.rejects(stillStale.verdict,/PRODUCTION_BASE_CHANGED/);
+ assert.deepEqual(stillStale.waits,[1000,2000,4000]);
+ const staleLockfile=await gate({initial:stale,delta:{...f.cmp,files:[
+  ...f.cmp.files,{filename:'package-lock.json',status:'modified'},
+ ]}});
+ await assert.rejects(staleLockfile.verdict,/PRODUCTION_BASE_CHANGED/);
+ assert.deepEqual(staleLockfile.waits,[]);
 });

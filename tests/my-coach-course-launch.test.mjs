@@ -111,12 +111,12 @@ test('archive-only query accepts the exact version and archive flag in either or
  const match=route.match(/if\s*\(\s*archiveOnly\s*\)\s*\{\s*if\s*\(\s*!\s*\/(.+?)\/\s*\.test\s*\(\s*url\.search\s*\)/)
  assert.ok(match,'The archive-only branch validates the complete raw query')
  const re=new RegExp(match[1])
- for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14,15]){
+ for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]){
   for(const query of ['?v='+v+'&archive=1','?archive=1&v='+v])assert.equal(re.test(query),true,query)
  }
- for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=16','?v=4&archive=2',
+ for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=17','?v=4&archive=2',
   '?v=4&archive=1&archive=1','?archive=1&v=4&v=4','?v=4&archive=1&text=hello','?v=4',
-  '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34','?v=15&archive=1&text=hello','?v=15&archive=1&archive=1'])assert.equal(re.test(bad),false,bad)
+  '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34','?v=15&archive=1&text=hello','?v=15&archive=1&archive=1','?v=16&archive=1&text=hello','?archive=1&v=16&v=16','?v=16&archive=1&archive=1'])assert.equal(re.test(bad),false,bad)
 })
 
 test('My Daybook is a plain localized peer navigation link to the protected free course, not a start action',()=>{
@@ -439,7 +439,8 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  assert.doesNotMatch(approved,/expressAnalysisHref|\/coaching\/intake/)
  assert.match(approved,/href=\{coachCourseEntryHref\(lang,'clarity',personaId\)\}/)
  assert.match(approved,/aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
- assert.match(greeting,/const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&!query\?\.has\('greetingProgram'\)/)
+ assert.match(greeting,/const catalogIntroEntry=query\?\.get\('greetingProgram'\)==='clarity'&&query\?\.get\('greetingTopic'\)===INTRODUCTORY_COACH_SESSION_ID/)
+ assert.match(greeting,/const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&\(!query\?\.has\('greetingProgram'\)\|\|catalogIntroEntry\)/)
  const chat=greeting.indexOf('data-coach-greeting-acquaintance',visible)
  const relax=greeting.indexOf('data-coach-greeting-relax',visible)
  const main=greeting.indexOf('data-coach-greeting-live-start',visible)
@@ -453,7 +454,8 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  assert.doesNotMatch(style,/\.entryChoices \.mainAction\{grid-column:1\/-1/)
  assert.match(style,/\.quickStack\{display:grid;grid-template-rows:repeat\(2,minmax\(44px,1fr\)\);gap:7px/)
  assert.match(style,/\.approvedQuickActions\{display:grid;gap:7px/)
- assert.match(style,/\.approvedQuickButton\{[^}]*min-height:44px/)
+ const quickHeight=style.match(/\.approvedQuickButton\{[^}]*min-height:(\d+)px/)
+ assert.ok(quickHeight&&Number(quickHeight[1])>=44,'quick-offer touch target must be at least 44 CSS pixels')
  assert.match(greeting,/data-coach-greeting-action-seconds=\{COACH_ACQUAINTANCE_TARGET_SECONDS\}/)
  assert.match(greeting,/data-coach-greeting-action-mode="therapy"/)
  assert.match(greeting,/liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic/)
@@ -503,14 +505,12 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  assert.ok(name>=0&&quick>name&&legacy>quick&&stack>legacy&&main>stack&&nativeNotice>main&&privateNotice>nativeNotice&&fieldsetEnd>privateNotice&&allowance>fieldsetEnd)
  assert.doesNotMatch(greeting.slice(name,quick),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
  const approved=greeting.slice(quick,legacy)
- const disclosure=approved.indexOf('{quickVoiceConsentOpen&&<section')
+ const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
- assert.doesNotMatch(approved.slice(0,disclosure),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
- assert.match(approved.slice(disclosure),/data-coach-quick-voice-consent[\s\S]*?nativeVoiceStartNotice\(lang\)/)
- assert.match(approved,/if\(nativeOwner\)\{if\(event\.nativeEvent\.isTrusted\)setQuickVoiceConsent\(\{accountId,personaId,locale:lang\}\);return\}/)
- assert.match(approved,/setQuickVoiceConsent\(null\);if\(event\.nativeEvent\.isTrusted\)void openRelax\(true\)/)
- assert.match(greeting,/const quickVoiceConsentOpen=quickLanding&&nativeOwner&&quickVoiceConsent\?\.accountId===accountId&&quickVoiceConsent\?\.personaId===personaId&&quickVoiceConsent\?\.locale===lang/)
- assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-native-voice">[\s\S]*?<summary>[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)
+ assert.match(approved,/id="hh-quick-native-voice" data-coach-quick-voice-notice>\{nativeVoiceStartNotice\(lang,personaId\)\}/)
+ assert.doesNotMatch(approved,/setQuickVoiceConsent|Agree and start|data-coach-quick-voice-consent/)
+ assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-native-voice">[\s\S]*?<summary>[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-course-voice">[\s\S]*?<summary>[\s\S]*?\{liveNotice\}/)
  assert.equal((greeting.match(/<CoachingDailyAllowance /g)||[]).length,1)
  assert.match(greeting.slice(allowance),/<CoachingDailyAllowance value=\{allowance\}/)
@@ -531,7 +531,7 @@ test('Express course entry bypasses only the greeting playback, not eligibility 
  const greeting=read('components/my-coach-greeting-gate.jsx')
  assert.match(greeting,/aria-describedby=\{nativeOwner\?'hh-express-relax-voice':undefined\}/)
  assert.ok(greeting.indexOf('id="hh-express-relax-voice"')>greeting.indexOf('</fieldset>'))
- assert.match(greeting,/id="hh-express-relax-voice">[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(greeting,/id="hh-express-relax-voice">[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
 })
 
 test('all My Coach launch modes render one shared Express visual system while preserving launch boundaries',()=>{
@@ -577,4 +577,24 @@ test('greeting video remains bright and hidden actions collapse without changing
  assert.match(css,/\.screen\[data-greeting-phase='playing'\] \.cinemaShade\{background:none\}/)
  assert.match(css,/\.cinema\[data-expanded='false'\] \.ctaArea \[data-greeting-actions-visible=false\]\{display:none\}/)
  assert.match(css,/\.approvedQuickActions\{display:grid;gap:7px;width:min\(100%,400px\)/)
+})
+
+test('native one-tap entry keeps trusted playback unlock while awaiting saved coach preferences',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const native=read('components/anti-stress-native-rehearsal.jsx')
+ const hook=read('components/use-coach-skill-preference.js')
+ const relay=read('components/my-coach-live-dialogue.jsx')
+ assert.match(greeting,/flushSync\(\(\)=>setNativeRequest\(request\)\);nativeStartRef.current\?\.start\(true\)/)
+ assert.match(native,/\[expanded,setExpanded\]=useState\(true\)/)
+ assert.match(relay,/\[viewExpanded,setViewExpanded\]=useState\(true\)/)
+ const start=native.slice(native.indexOf('async function start(trusted'),native.indexOf('function chooseRecoveryManually'))
+ assert.match(start,/if\(trusted!==true/)
+ assert.doesNotMatch(start,/if\(skillPreference.status==='loading'/)
+ assert.ok(start.indexOf('r.context.resume()')<start.indexOf('await readiness'))
+ assert.ok(start.indexOf('await readiness')<start.indexOf('await skillPreference.readForStart(r.abort.signal)'))
+ assert.ok(start.indexOf('await skillPreference.readForStart(r.abort.signal)')<start.indexOf('r.dialogueSkills=resolveCoachSkills(personaId,skillMode,values)'))
+ assert.ok(start.indexOf('r.dialogueSkills=resolveCoachSkills(personaId,skillMode,values)')<start.indexOf('await navigator.mediaDevices.getUserMedia'))
+ assert.ok(start.indexOf('await navigator.mediaDevices.getUserMedia')<start.indexOf("fetch('/api/app/my-coach/native-live-token'"))
+ assert.match(hook,/pending\?\.scope===scope\?pending.request:appFetch/)
+ assert.match(hook,/signal\?\.aborted\|\|!check\(v\)/)
 })

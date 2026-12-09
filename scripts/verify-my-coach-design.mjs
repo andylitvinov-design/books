@@ -117,6 +117,7 @@ try {
         if (compact) {
           await verifyCompactPortrait(page, root, id)
           console.log(id + ' compact portrait geometry PASS')
+          await verifyEditorialShortcuts(root)
           continue
         }
         const style = await root.evaluate(node => {
@@ -156,6 +157,7 @@ try {
             await assert.rejects(compare(page, reference, regression, id), /visual difference/)
           }
         }
+        if (!capture) await verifyEditorialShortcuts(root)
         console.log(id + ' PASS')
       } catch (error) {
         recordFailure(locale + '-' + viewport.width + 'x' + viewport.height, error)
@@ -300,4 +302,23 @@ async function verifyCompactPortrait(page, root, id) {
   } finally {
     await previous.evaluate(node => node.remove())
   }
+}
+
+// Test the new navigation after the existing unmodified visual and geometry gates.
+async function verifyEditorialShortcuts(root) {
+ const rail=root.locator('[data-my-coach-rail]')
+ const selected=rail.locator('button[aria-pressed=true]')
+ const previous=await selected.innerText()
+ for (const id of ['carmen','cleopatra']) {
+  const card=root.locator('[data-my-coach-editorial-card="'+id+'"]')
+  if (await card.count()===0) continue // canonical admission removes the editorial duplicate
+  const link=rail.locator('[data-my-coach-editorial-shortcut="'+id+'"]')
+  assert.equal(await link.count(),1,id+' introduction in chooser')
+  await link.click()
+  const toggle=card.locator('#my-coach-editorial-'+id+'-toggle')
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true')
+  assert.ok(await card.locator('#my-coach-editorial-'+id+'-profile').isVisible())
+  assert.equal(await selected.innerText(),previous,'Introduction must not switch the active session persona')
+  assert.equal(await card.locator('[data-my-coach-start], [data-my-coach-hero-start]').count(),0)
+ }
 }

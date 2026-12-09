@@ -1,5 +1,5 @@
 'use client'
-import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
+import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -11,18 +11,20 @@ import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHor
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
-} from '@/lib/coaching/persona-registry.mjs'
-import {getCoachStylePassport} from '@/lib/coaching/coach-style-passports.mjs'
+} from '@/lib/coaching/persona-registry-public.mjs'
+import {getPublicCoachStylePassport} from '@/lib/coaching/coach-style-passports-public.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import MyCoachExpressStart from './my-coach-express-start'
-import MyCoachCommunicationStyle from './my-coach-communication-style'
 import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
+import MyCoachEditorialCard, { MyCoachEditorialShortcut } from './my-coach-editorial-card'
 import { HeaderCreditProfile } from './header-credit-profile'
 import { MandatoryMessengerActions } from './mandatory-messenger-actions'
 import { whatsappEnquiryUrl, telegramEnquiryUrlFromWhatsApp } from '@/lib/whatsapp-enquiry'
 
+// Expanded coach profile only; do not load its controls before first paint.
+const MyCoachCommunicationStyle = dynamic(() => import('./my-coach-communication-style'), { ssr: false })
 const IdeasDiscovery = dynamic(() => import('./ideas-discovery').then(module => module.IdeasDiscovery), { ssr: false })
 
 const words = {
@@ -293,7 +295,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const hw = miraCopy[lang]
   const programs = programLandingCopy[lang]
   const courseCopy = courseSelectorCopy[lang]
-  const {courseOptions,legacyOptions} = catalogData
+  const {courseOptions,legacyOptions,editorialPreviews=[]} = catalogData
   const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : 'express-relax')
   const [courseDirection, setCourseDirection] = useState('relax')
   const [courseJoined,setCourseJoined]=useState(false)
@@ -326,6 +328,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const [activatedCoach,setActivatedCoach]=useState(null)
   const [selectedMethod,setSelectedMethod]=useState('')
   const [expandedId, setExpandedId] = useState(null)
+  const [editorialOpenId,setEditorialOpenId]=useState(null)
+  const [pendingEditorialId,setPendingEditorialId]=useState(null)
   const [directoryMode, setDirectoryMode] = useState('all')
   const [humanExpanded, setHumanExpanded] = useState(false)
   const [humanContactOpen, setHumanContactOpen] = useState(false)
@@ -350,7 +354,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     const haystack = [
       persona.id, persona.name[lang], persona.role[lang], persona.description[lang],
       persona.suitable[lang], categories[persona.topic],
-      ...['archetype','style','workStyle'].map(key=>localCoachText(getCoachStylePassport(persona.id)?.[key],lang)),
+      ...['archetype','style','workStyle'].map(key=>localCoachText(getPublicCoachStylePassport(persona.id)?.[key],lang)),
       ...persona.related.map(id => categories[id]), ...persona.methods,
     ].join(' ')
     return normalizeSearch(haystack).includes(normalizeSearch(search))
@@ -361,9 +365,30 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   }) : list, [list, sortBy, topic])
   // All and AI-only views use the same registered public personas.
   const displayedCoaches = visibleList
+  const editorialOptions=editorialPreviews.filter(preview=>!PUBLIC_COACH_PERSONA_IDS.includes(preview.id))
+  const visibleEditorialPreviews = editorialOptions.filter(preview => {
+    if (PUBLIC_COACH_PERSONA_IDS.includes(preview.id) || onlyFavorites || paceFilter !== 'any') return false
+    if (topic !== 'all' && preview.topic !== topic && !preview.related.includes(topic)) return false
+    return !search.trim() || normalizeSearch([preview.id,preview.name,preview.role,preview.description,preview.archetype,preview.style,preview.workStyle,categories[preview.topic],...preview.related.map(key=>categories[key])].join(' ')).includes(normalizeSearch(search))
+  })
+  const editorialCount=editorialOptions.length
+  const editorialCountNote=editorialCount ? ({ru:` · ${editorialCount} презентации новых коучей`,en:` · ${editorialCount} new coach introductions`,es:` · ${editorialCount} presentaciones de nuevos coaches`})[lang] : ''
+  const openEditorial = id => {
+    setDirectoryMode('ai');setSearch('');setTopic('all');setOnlyFavorites(false);setPaceFilter('any')
+    setEditorialOpenId(id);setPendingEditorialId(id)
+  }
+  useEffect(()=>{
+    if(!pendingEditorialId)return
+    const el=document.getElementById('my-coach-editorial-'+pendingEditorialId)
+    if(el){
+      el.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+      document.getElementById(el.id+'-toggle')?.focus({preventScroll:true})
+    }
+    setPendingEditorialId(null)
+  },[pendingEditorialId])
   const coachModes = directoryMode === 'all' || directoryMode === 'ai' || directoryMode === 'human'
   const selected = getCoachPersona(selectedId) || PUBLIC_COACH_PERSONAS[0]
-  const selectedPassport = getCoachStylePassport(selected.id)
+  const selectedPassport = getPublicCoachStylePassport(selected.id)
   const safeSettings = normalizeCoachSettings(selected.id, settings)
   const updateSettings = (field, value) => setSettings(previous =>
     normalizeCoachSettings(selected.id, { ...previous, [field]: value }))
@@ -505,6 +530,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               <strong>{localCoachText(persona.shortName ?? persona.name, lang)}</strong>
             </button>
           })}
+          {editorialOptions.map(preview=><MyCoachEditorialShortcut key={preview.id} preview={preview} locale={lang} onOpen={()=>openEditorial(preview.id)}/>)}
         </div>
         </>}
       </section>
@@ -520,7 +546,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       )}
       <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" aria-label={hw.browse}>
         <a href="#my-coach-top" className={heroStyles.directoryBack} aria-label={hw.back}>‹</a>
-        <div><h2>My Coach</h2><p>{directoryMode === 'human' ? h.intro : directoryMode === 'ai' ? hw.browse : directoryMode === 'express' ? extra.diagnosticLead : directoryMode === 'tao' ? extra.taoLead : h.combinedIntro}</p></div>
+        <div><h2>My Coach</h2><p>{directoryMode === 'human' ? h.intro : directoryMode === 'ai' ? hw.browse+editorialCountNote : directoryMode === 'express' ? extra.diagnosticLead : directoryMode === 'tao' ? extra.taoLead : h.combinedIntro+editorialCountNote}</p></div>
       </section>
 
 
@@ -612,7 +638,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             </button>
           </div>
         </div>
-        <div id="my-coach-filter-panel" className={showFilters ? styles.filterPanel : styles.filterPanelHidden}>
+        <div id="my-coach-filter-panel" hidden={!showFilters} className={showFilters ? styles.filterPanel : styles.filterPanelHidden}>
           <div className={styles.topicRail} role="group" aria-label={t.topics}>
             <button type="button" aria-pressed={topic === 'all'} className={topic === 'all' ? styles.topicActive : styles.topicChip}
               onClick={() => setTopic('all')}>{d.allTopics}</button>
@@ -631,7 +657,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             onClick={() => { setTopic('all'); setSearch(''); setPaceFilter('any'); setOnlyFavorites(false); setSortBy('all') }}>
             <RotateCcw size={15} aria-hidden="true" />{d.clear}</button>
         </div>
-        {displayedCoaches.length ? <div className={styles.cardGrid}>
+        {(displayedCoaches.length || visibleEditorialPreviews.length) ? <div className={styles.cardGrid}>
+          {visibleEditorialPreviews.map(preview=><MyCoachEditorialCard key={preview.id} preview={preview} locale={lang} categories={categories} open={editorialOpenId===preview.id} onToggle={()=>setEditorialOpenId(current=>current===preview.id?null:preview.id)}/>)}
           {displayedCoaches.map(persona => {
             const isSelected = selected.id === persona.id
             const isExpanded = expandedId === persona.id

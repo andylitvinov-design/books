@@ -75,6 +75,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -121,16 +122,42 @@ jobs:
             tsconfig.tsbuildinfo
           key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
       - name: Build exact proposed release
+        shell: bash
         run: |
+          set -euo pipefail
           # Dedicated source lint above and mandatory Core already check
           # production PRs. Keep full Next type checking and compilation.
+          # Read the proof helper from the tested protected BASE, never from
+          # the candidate. A missing/changed policy or exact-parent mismatch
+          # retains the complete original prebuild and real compilation.
           if [[ "$GITHUB_EVENT_NAME" == pull_request && "${GITHUB_BASE_REF:-}" == codex/public-book-library ]]; then
-            npm run build -- --no-lint
+            tested_base="$(git rev-parse HEAD^1 2>/dev/null || true)"
+            proof_dir="$RUNNER_TEMP/hh-reaudit-prebuild-proof"
+            if [[ "$tested_base" =~ ^[0-9a-f]{40}$ ]] &&
+               mkdir -p "$proof_dir/scripts" "$proof_dir/lib/ci" &&
+               git show "$tested_base:scripts/ci-site-video-scope.mjs" > "$proof_dir/scripts/ci-site-video-scope.mjs" &&
+               git show "$tested_base:lib/ci/coach-only-impact.mjs" > "$proof_dir/lib/ci/coach-only-impact.mjs" &&
+               grep -q 'verifiedCorePrebuildOwner' "$proof_dir/scripts/ci-site-video-scope.mjs" &&
+               node "$proof_dir/scripts/ci-site-video-scope.mjs" --prebuild-owner-proof; then
+              echo 'Core owns identical prebuild tests; keep full Release re-audit compilation, CSP and browsers.' >> "$GITHUB_STEP_SUMMARY"
+              node scripts/ensure-owner-video-renderer.mjs
+              node scripts/cache-ancient-coaching-photos.mjs
+              npm_lifecycle_event=prebuild node scripts/generate-soft-ocean-melody.mjs
+              node scripts/build-public-card-artwork.mjs
+              node scripts/build-report-pdf-art.mjs
+              node scripts/prepare-my-coach-natural-mp4.mjs
+              ./node_modules/.bin/next build --no-lint
+            else
+              npm run build -- --no-lint
+            fi
           else
             npm run build
           fi
         env:
           NEXT_TELEMETRY_DISABLED: '1'
+          HH_PR_NUMBER: ${{ github.event.pull_request.number }}
+          HH_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HH_EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       - name: Verify real Maya runtime trace
         run: node scripts/verify-maya-reader-release.mjs
       - name: Verify proposed release locally

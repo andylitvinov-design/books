@@ -70,7 +70,7 @@ export function PriorityMethodsReview({ locale = 'en', runnableKeys = [], onOpen
             <small>{c.intro}</small>
           </span>
           <span className={styles.badgeRow} aria-hidden="true">
-            <span className={styles.reusable}>1 {c.available}</span>
+            <span className={styles.reusable}>{PRIORITY_METHODS_RIGHTS_COUNTS.open_reuse} {c.available}</span>
             <span className={styles.pending}>{PRIORITY_METHODS_RIGHTS_COUNTS.permission_required} {c.pending}</span>
             <span className={styles.review}>{PRIORITY_METHODS_RIGHTS_COUNTS.rights_review} {c.review}</span>
           </span>
