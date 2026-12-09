@@ -141,7 +141,7 @@ test('Restart creates a separate selected-coach attempt without old answers, cov
  assert.equal(readNativeGenericTags(note.tags).coachId,'alex')
  const progress=nativeProgressSnapshot(selected,saved.rows,saved.cursor)
  assert.deepEqual(progress.completedFieldIds,[]);assert.deepEqual(progress.skippedFieldIds,[])
- assert.equal(progress.remainingFieldIds.length,nativeRequiredProtocolFields(selected).length,'only authored required fields enter the automatic recovery queue')
+ assert.equal(progress.remainingFieldIds.length,nativeRequiredProtocolFields(selected).length,'restart has all required questions open without forcing optional points')
 })
 
 test('legacy records retain original coach attribution and can be continued without reassigning scope',async()=>{

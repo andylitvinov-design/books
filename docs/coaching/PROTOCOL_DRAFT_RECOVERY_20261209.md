@@ -104,9 +104,10 @@ The pinned Clarity scenario's `optional` and `P2` priorities survive the native
 protocol projection. Optional informational points stay visible, capturable and
 available for explicit correction, but do not hold the stage rail, recovery queue
 or required-coverage completion open. Leaving one unanswered creates neither an
-answer nor a skip. A genuinely pending optional question retains its recovery
-cursor; after it is handled, the next required gap takes precedence. Missing or
-unknown priority and permission/readiness gates remain required. Authored release
+answer nor a skip. The persisted checkpoint remains intact for provenance;
+the current recovery target selects unresolved required work. Voluntarily
+answered optional points remain capturable and reviewable. Missing or unknown
+priority and permission/readiness gates remain required. Authored release
 bytes, field identities and the Relax consent/practice reducers are unchanged.
 
 Deterministic regression tests cover a complete 60-second rate-limit window,
