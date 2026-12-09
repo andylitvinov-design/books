@@ -62,7 +62,7 @@
  }
  function syncMode(){el('pr-row').hidden=el('mode').value!=='pr'}
  async function request(path,method='GET',body){
-  const r=await win.fetch(API+path,{method,credentials:'same-origin',cache:'no-store',redirect:'error',
+  const r=await (win.HHCommanderOwnerSession?.request||win.fetch.bind(win))(API+path,{method,credentials:'same-origin',cache:'no-store',redirect:'error',
    headers:{Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},
    ...(body?{body:JSON.stringify(body)}:{})});
   let j;try{j=await r.json()}catch{throw Error('Сервер не вернул JSON')}

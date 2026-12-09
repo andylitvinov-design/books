@@ -263,3 +263,31 @@ test('only the deployed owner RPC owns the switch and Tasks does not mount a sec
  for(const action of ['codex_status','codex_set'])
   assert.deepEqual(API.parseBody({action}),{error:'ACTION_NOT_ALLOWED'});
 });
+
+test('Tasks uses the shared session before submit and never automatically replays a write',async()=>{
+ const {runInNewContext}=require('node:vm');
+ const source=read('pr-completion-mobile.js');
+ const nodes=new Map(),calls=[];
+ const node=()=>({hidden:true,disabled:true,dataset:{},value:'6458',handlers:{},replaceChildren(){},append(){},setAttribute(){},removeAttribute(){},addEventListener(name,fn){this.handlers[name]=fn}});
+ const doc={getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)},createElement:node};
+ const win={HHPRCompletionMobileModel:{rowsFromStatus:()=>[],time:()=>'',needsAutoRefresh:()=>false,prNumber:()=>6458},
+  HHCommanderOwnerSession:{refresh:async()=>{calls.push('refresh');return {authenticated:true,owner:true}}},
+  sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},location:{replace(){}},crypto:{randomUUID:()=> 'fixed-id'},
+  addEventListener(){},setInterval(){return 1},
+  fetch:async(url,opts)=>{
+   assert.equal(url,'/api/commander-pr-completion');
+   const body=JSON.parse(opts.body);calls.push(body.action);
+   return body.action==='submit'
+    ? {status:401,ok:false,json:async()=>({error:'OWNER_SESSION_EXPIRED'})}
+    : {status:200,ok:true,json:async()=>({schema:'HH_COMMANDER_PR_COMPLETION_V1'})};
+  }};
+ runInNewContext(source,{window:win,document:doc,AbortController,setTimeout,clearTimeout});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls,['refresh','status']);
+ nodes.get('pm-pr-completion-form').handlers.submit({preventDefault(){}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls,['refresh','status','refresh','submit']);
+ assert.equal(nodes.get('pm-pr-completion-form').hidden,true);
+ const html=read('project-management-public.html');
+ assert.ok(html.indexOf('project-management-nav.js?v=20261208-shared-session')<html.indexOf('pr-completion-mobile.js?v=20261209-shared-session'));
+});

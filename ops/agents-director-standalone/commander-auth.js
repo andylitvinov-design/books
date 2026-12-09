@@ -20,7 +20,7 @@
     try{
       const u=new URL(value,MONITOR)
       if(u.origin!==MONITOR||u.hash||u.pathname.includes('//'))return '/agents.html'
-      const allowed=new Set(['/agents.html','/pr-monitor.html','/task-editor.html','/chats.html','/projects.html','/memory.html','/ci-errors.html','/project-management-public.html'])
+      const allowed=new Set(['/','/index.html','/briefing.html','/automations.html','/learning.html','/skills.html','/competitors.html','/agents.html','/pr-monitor.html','/task-editor.html','/chats.html','/projects.html','/memory.html','/ci-errors.html','/project-management-public.html'])
       if(!allowed.has(u.pathname))return '/agents.html'
       if(u.pathname==='/chats.html'){
         const entries=[...u.searchParams.entries()]
@@ -33,10 +33,10 @@
   }
 
   async function fetchWithTimeout(url,options,label){
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),11000)
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000)
     try{return await fetch(url,{...options,signal:controller.signal})}
     catch(error){
-      if(error?.name==='AbortError')throw Error(label+' не ответил за 11 секунд. Повторите проверку.')
+      if(error?.name==='AbortError')throw Error(label+' не ответил за 20 секунд. Повторите проверку.')
       throw error
     }finally{clearTimeout(timer)}
   }
@@ -75,7 +75,7 @@
       throw Error(data.error||'Supabase не подтвердил права владельца.')
     }
     // Keep the token only in this page's memory until the cookie handoff succeeds.
-    sessionToken=''
+    sessionToken='';sessionRefreshToken=''
     clearRemember()
     location.replace(next)
   }

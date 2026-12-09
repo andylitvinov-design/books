@@ -163,7 +163,7 @@
   const opts={method:method||'GET',credentials:'same-origin',cache:'no-store',
    headers:{Accept:'application/json',...(payload?{'Content-Type':'application/json'}:{})}};
   if(payload)opts.body=JSON.stringify(payload);
-  const response=await fetch(url,opts),data=await json(response);
+  const response=await (win.HHCommanderOwnerSession?.request(url,opts)||fetch(url,opts)),data=await json(response);
   if(!response.ok)throw Error(data.error||'HTTP_'+response.status);
   return data;
  }
@@ -271,7 +271,7 @@
   const raw=val('source');if(raw.length<8)return;
   const original=val('prompt');by('improve').disabled=true;set('prompt-note','Проверяю доступность бесплатной ИИ-модели владельца…');
   try{
-   const r=await fetch('/api/pm-agent-chat?action=decompose',{
+   const r=await (win.HHCommanderOwnerSession?.request||fetch)('/api/pm-agent-chat?action=decompose',{
     method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({message:raw})});
    const data=await json(r);
@@ -364,12 +364,21 @@
  }
  async function checkAuth(){
   try{
-   const r=await fetch('/api/commander-session',{credentials:'same-origin',cache:'no-store'});
-   const d=await json(r);
-   if(r.ok&&d.authenticated===true){await initializeOwner();return}
-  }catch{}
-  set('login-status','Продолжите через Google — отдельный код PR Monitor не нужен.');
-  win.HHGoogleOwnerSSO?.mount(by('google-owner'),s=>set('login-status',s));
+   let d;
+   if(win.HHCommanderOwnerSession)d=await win.HHCommanderOwnerSession.refresh();
+   else{
+    const r=await fetch('/api/commander-session',{credentials:'same-origin',cache:'no-store'});
+    d=await json(r);if(!r.ok)throw Object.assign(Error(d.error||'OWNER_CHECK_UNAVAILABLE'),{status:r.status});
+   }
+   if(d.authenticated===true&&d.owner===true){await initializeOwner();return}
+   throw Object.assign(Error('OWNER_ACCESS_DENIED'),{status:403});
+  }catch(e){
+   if(e.status===401&&['OWNER_SESSION_REQUIRED','OWNER_SESSION_EXPIRED'].includes(e.message)){
+    set('login-status','Восстановите существующую сессию Holistic House — отдельный код не нужен.');
+    win.HHGoogleOwnerSSO?.mount(by('google-owner'),s=>set('login-status',s));return;
+   }
+   set('login-status',e.status===403?'Права владельца не подтверждены.':'Проверка сессии временно недоступна. Обновите страницу; повторный вход не нужен.');
+  }
  }
  function bind(){
   by('login-form').addEventListener('submit',login);
