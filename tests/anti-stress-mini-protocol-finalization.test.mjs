@@ -90,7 +90,7 @@ function named(name){
 // Only browser/audio resources and the remote journal transport are fixtures.
 function host(r){
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
- const code=['let nativeWindow=r;const pendingDraftWriters=new Set();',pause,...['publish','reviewedPresentation','saveNeutralProtocol','finishDraftWriter','flushPendingDraftWriter','clean','stop','captureNativeDraftInput','publishCaptions'].map(named),'globalThis.invoke=(...args)=>stop(r,...args)'].join('\n')
+ const code=['let nativeWindow=r;const pendingDraftWriters=new Set();',pause,...['publish','reviewedPresentation','saveNeutralProtocol','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','clean','stop','captureNativeDraftInput','publishCaptions'].map(named),'globalThis.invoke=(...args)=>stop(r,...args)'].join('\n')
  const context={r,Date,Promise,performance,clearTimeout,clearInterval,navigator:{},restoreCoachIos27LiveDuplex:()=>{},t:{},safeError:(_t,key)=>key,createAntiStressObservedTranscript,finalizedObservedInputBoundary,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint}
  vm.runInNewContext(code,context)
  return context.invoke
