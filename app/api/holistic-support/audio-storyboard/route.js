@@ -6,7 +6,7 @@
 import {NextResponse} from "next/server";
 import {isBoundedCoachReviewWav} from "@/lib/coaching/coach-speech-review-wav.mjs";
 import {coachSpeechReviewEnabled,isCoachSpeechReviewRequest,coachOrdinarySpeechReviewEnabled} from "@/lib/coaching/coach-speech-review-config.mjs";
-import {shouldUseCoachLargeV3} from "@/lib/coaching/coach-stt-model.mjs";
+import {shouldUseCoachLargeV3,coachWhisperReviewQuality} from "@/lib/coaching/coach-stt-model.mjs";
 import {coachSpeechReviewGlossary} from "@/lib/coaching/coach-speech-review-glossary.mjs";
 import {AppError} from "@/lib/assessments/contracts";
 import {getAppConfig,requireSameOrigin} from "@/lib/app/config";
@@ -67,6 +67,9 @@ export async function POST(request){
     if(textOnly&&purpose!==null&&purpose!=="ali_chat"&&purpose!=="my_coach")throw new AppError("AUDIO_STT_PURPOSE_INVALID",400);
     if(purpose==="my_coach"){
       const actor=await createRequestAuth(request,config).verified();
+      // Authenticated legacy clients must obey the same My Coach provider
+      // admission as the current UI; Basic dictation is not a review bypass.
+      if(!coachSpeechReviewEnabled(process.env))throw new AppError("AUDIO_STT_REVIEW_DISABLED",503);
       if(reviewScope==="ordinary"&&!coachOrdinarySpeechReviewEnabled(process.env))throw new AppError("AUDIO_STT_REVIEW_DISABLED",503);
       if(isCoachSpeechReviewRequest({purpose,filename:file.name,review:form.get("review")})&&(!textOnly||!coachSpeechReviewEnabled(process.env)))
         throw new AppError("AUDIO_STT_REVIEW_DISABLED",503);
@@ -110,8 +113,13 @@ export async function POST(request){
       enabled:process.env.HH_MY_COACH_STT_GLOSSARY_ENABLED==="true"});
     if(glossary)multipart.set("prompt",glossary);
     // Plain chat dictation needs text only; do not reject a short phrase for missing timecodes.
-    multipart.set("response_format",textOnly?"json":"verbose_json");
-    if(!textOnly)multipart.set("timestamp_granularities[]","segment");
+    const coachReview=purpose==="my_coach"&&textOnly&&isCoachSpeechReviewRequest({purpose,filename:file.name,review:form.get("review")});
+    // Quality-sensitive protocol reviews use the full model only after verified
+    // free entitlement; never silently downgrade or bypass the existing gate.
+    if(coachReview&&multipart.get("model")!=="whisper-large-v3")throw new AppError("AUDIO_STT_HIGH_QUALITY_UNAVAILABLE",503);
+    multipart.set("response_format",textOnly&&!coachReview?"json":"verbose_json");
+    if(!textOnly||coachReview)multipart.set("timestamp_granularities[]","segment");
+    if(coachReview)multipart.set("temperature","0");
     if(language!=="auto")multipart.set("language",language);
     const provider=await fetch(GROQ_TRANSCRIPT_URL,{
       method:"POST",cache:"no-store",redirect:"error",
@@ -123,6 +131,7 @@ export async function POST(request){
     if(!provider.ok)throw new AppError("AUDIO_STT_PROVIDER_UNAVAILABLE",503);
     const result=await provider.json();
     if(textOnly){
+      if(coachReview&&!coachWhisperReviewQuality(result))throw new AppError("AUDIO_STT_RECOGNITION_UNCERTAIN",422);
       const recognized=typeof result?.text==="string"?result.text.replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/gu," ").trim():"";
       const text=purpose==="my_coach"?recognized:recognized.slice(0,2000);
       if(!text)throw new AppError("AUDIO_STT_EMPTY",422);

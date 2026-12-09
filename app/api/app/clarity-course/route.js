@@ -1,5 +1,5 @@
 import {readClarityCourseClock} from '@/lib/app/clarity-course-clock-store.js'
-import {clarityRunStorageEnabled,listClarityRuns,excludeBoundClarityResults} from '@/lib/app/clarity-course-runs.js'
+import {listClarityRuns,excludeBoundClarityResults} from '@/lib/app/clarity-course-runs.js'
 import {NextResponse} from 'next/server'
 import {getAppConfig,requestOrigin} from '@/lib/app/config'
 import {createRequestAuth} from '@/lib/app/session'
@@ -33,7 +33,7 @@ export async function GET(request){
    if(!page.nextCursor)break
    cursor=page.nextCursor
   }
-  const runCatalog=clarityRunStorageEnabled()?await listClarityRuns(config,actor):null
+  const runCatalog=await listClarityRuns(config,actor,{optionalSchema:true})
   const legacyResults=runCatalog?await excludeBoundClarityResults(config,actor,results):results
   return auth.apply(NextResponse.json({grant,results:legacyResults,complete,...(runCatalog?{runCatalog}:{})},{headers:PRIVATE_HEADERS}))
  }catch(error){

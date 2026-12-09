@@ -10,8 +10,23 @@ function event(run,day,type,atMs,{seg=50,coachId='mira',decision='start',turn='c
   ...(type==='begin'?{consent:{kind:'explicit_client_session_consent',decision,protocolId,connectionId,coachId,atMs,turnId:turn}}:{evidence:type==='observe'?'server_observed_connected':'server_observed_stop'})}
 }
 function tick(run,day,start,duration,seg=50){for(let t=10000;t<=duration;t+=10000)run=advanceClarityRun(run,event(run,day,'observe',start+t,{seg}));return run}
+test('an allowance-managed Clarity run preserves completed time and caps the next protocol credential',async()=>{
+ const {clarityRunCredentialWindow}=await import('../lib/coaching/clarity-course-runs.mjs')
+ const data=input(1,'free',1)
+ let run=beginFreeClarityRun(data,event(data,1,'begin',0))
+ run=tick(run,1,0,1200000)
+ // The server may move an existing free clock to allowance-backed admission.
+ run=validateClarityRun({...run,clock:{...run.clock,dailyPolicy:'shared_allowance'}})
+ const now=1200001, cutoff=now+32000
+ const window=clarityRunCredentialWindow(run,{day:2,protocolId:run.protocolIds[1],now,previousCredentialExpiresAt:now,allowanceExpiresAtMs:cutoff})
+ assert.equal(Date.parse(window.expiresAt),cutoff)
+ assert.equal(Date.parse(window.newSessionExpireTime),cutoff)
+ const active=advanceClarityRun(run,event(run,2,'begin',now,{seg:51}))
+ assert.equal(active.clock.days[0].elapsedMs,1200000)
+ assert.equal(active.clock.days[1].status,'active')
+})
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
-import {clarityRelayArchiveMatches,clarityRelayHandoffEligible} from '../lib/coaching/clarity-course-runs.mjs'
+import {clarityRelayArchiveMatches,clarityRelayHandoffEligible,clarityRelayVisitMetadata} from '../lib/coaching/clarity-course-runs.mjs'
 test('new Clarity runs pin all three days and reconnect preserves historical or unknown releases',()=>{
  const data=input(1,'free',1),fresh=createClarityRun(data)
  assert.equal(fresh.dialogueRelease,ACTIVE_CLARITY_DIALOGUE_RELEASE)
@@ -61,6 +76,63 @@ test('two independent runs, 7 + 13 minutes, coach change, no reset or cross-run 
  assert.equal(clarityRunSummary(run).currentDay,2)
  assert.throws(()=>advanceClarityRun(run,event(run,2,'begin',1210000,{seg:52})),/DAILY_SESSION_LIMIT/)
  assert.equal(clarityRunSummary(paid).status,'ready')
+})
+test('Mira to Max the next day restores the exact prior visit, answer, pending topic and 780 seconds',async()=>{
+ const {coachDraftRecoveryContext}=await import('../lib/personal-coaching/protocol-draft.mjs')
+ const {coachCourseProtocolSchema,deriveClarityRelayReview}=await import('../lib/coaching/coach-course-protocol-schema.mjs')
+ const {resolveClarityDialogueRelease}=await import('../lib/coaching/clarity-scenario-releases.mjs')
+ const {checkpointConfirmation}=await import('../lib/coaching/coach-course-question-binding.mjs')
+ const start=Date.UTC(2026,10,25,17),nextDay=start+86400000
+ const data={...input(1,'free',1),createdAt:start}
+ let run=beginFreeClarityRun(data,event(data,1,'begin',start))
+ run=tick(run,1,start,420000)
+ run=advanceClarityRun(run,event(run,1,'disconnect',start+425000))
+ const courseSessionId='clarity_day_1',protocolId=run.protocolIds[0]
+ const {scenarioVersion}=resolveClarityDialogueRelease(courseSessionId,run.dialogueRelease)
+ const pin={scenarioVersion,dialogueRelease:run.dialogueRelease}
+ const fields=coachCourseProtocolSchema(courseSessionId,'en',pin).checkpoints
+ const situation=fields.find(field=>field.id==='situation'),priority=fields.find(field=>field.id==='priority')
+ const quote='I am choosing a new work schedule.'
+ const turn=(role,content)=>({role,content,visitId:id(50),coachId:'mira',...(role==='assistant'?{authorPersonaId:'mira'}:{})})
+ const turns=[turn('assistant',situation.question),turn('user',quote),turn('assistant',checkpointConfirmation(situation.question,quote,'en')),
+  turn('user','Yes'),turn('assistant',priority.question)]
+ const protocol={id:protocolId,courseSessionId,courseScenarioVersion:scenarioVersion,dialogueRelease:run.dialogueRelease,
+  locale:'en',personaId:'mira',durationSeconds:1,turns}
+ const draft={protocol,courseSessionId,privateCoachId:'max',updatedAt:new Date(nextDay).toISOString(),
+  draftCourseReview:deriveClarityRelayReview(courseSessionId,turns,-1,run.dialogueRelease)}
+ const binding={...clarityRunResumeMetadata(run,1,protocolId),dialogueRelease:run.dialogueRelease,protocolId,
+  relayVisits:clarityRelayVisitMetadata(run,1,protocolId)}
+ const options={binding,clarityTime:binding.clarityTime,now:nextDay}
+ const recovery=coachDraftRecoveryContext(draft,options)
+ assert.equal(recovery.previousCoach,'mira')
+ assert.equal(recovery.previousMeetingAt,new Date(start+420000).toISOString())
+ assert.equal(recovery.secondsSincePreviousMeeting,86400-420)
+ assert.equal(recovery.elapsedSeconds,420)
+ assert.equal(recovery.remainingSeconds,780)
+ assert.equal(recovery.pendingQuestion,priority.question)
+ assert.equal(recovery.topicId,'priority')
+ assert.equal(recovery.stageId,'needs')
+ assert.equal(recovery.pendingQuestionTurnIndex,4)
+ assert.deepEqual(recovery.confirmed,[{id:'situation',label:situation.label,quote,turnIndex:1}])
+ const restarted=coachDraftRecoveryContext({...draft,traversal:{startTurnIndex:turns.length}},options)
+ assert.deepEqual(restarted.confirmed,[])
+ assert.equal(restarted.pendingQuestion,null)
+ assert.equal(restarted.remainingSeconds,780)
+ assert.equal(restarted.previousCoach,'mira')
+ const interrupted={...protocol,turns:[...turns.slice(0,-1),{...turns.at(-1),interrupted:true}]}
+ assert.equal(coachDraftRecoveryContext({...draft,protocol:interrupted},options).pendingQuestion,null)
+ const wrongBinding={...binding,protocolId:id(99)}
+ const mismatch=coachDraftRecoveryContext(draft,{...options,binding:wrongBinding,clarityTime:null})
+ assert.deepEqual(mismatch.confirmed,[])
+ assert.equal(mismatch.pendingQuestion,null)
+ assert.equal(mismatch.previousMeetingAt,null)
+ assert.equal(mismatch.secondsSincePreviousMeeting,null)
+ assert.equal(mismatch.remainingSeconds,null)
+ run=advanceClarityRun(run,event(run,1,'begin',nextDay,{seg:51,coachId:'max',decision:'continue'}))
+ run=tick(run,1,nextDay,780000,51)
+ assert.equal(run.clock.days[0].protocolId,protocolId)
+ assert.equal(run.clock.days[0].status,'time_limit')
+ assert.deepEqual(run.clock.days[0].segments.map(s=>[s.coachId,s.elapsedMs]),[['mira',420000],['max',780000]])
 })
 test('paid run never uses a free slot; all three sessions cap at sixty minutes',()=>{
  let run=createClarityRun(input(10,'paid',2))
@@ -154,7 +226,7 @@ test('server reads run bindings in the same owner-scoped draft transaction',()=>
  assert.match(store,/requested.get\(id\)!=='clarity_day_'\+day/)
  assert.match(store,/clarityRunResumeMetadata\(run,day,id\)/)
  assert.match(draft,/day&&!binding\?await readClarityCourseClockInTransaction/)
- assert.match(draft,/await readClarityResumeBindings\(db,actor,config,courseItems,\{includeVisits:true\}\)/)
+ assert.match(draft,/await readClarityResumeBindings\(db,actor,config,courseItems,\{includeVisits:true,readOnly:true\}\)/)
 })
 
 test('bound early archive review preserves the draft until a genuine trusted timed end',()=>{
@@ -237,8 +309,9 @@ test('stale connection recovery uses owner lock, database time and CAS, never a 
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const store=read('lib/app/clarity-course-runs.js')
  const wrapper=store.slice(store.indexOf('export async function recoverExpiredClarityRun('),store.indexOf('// Called by existing draft/report adapters'))
- assert.match(wrapper,/return clarityRunSummary\(await readClarityRunForRelay\(config,actor,runId\)\)/)
- const recovery=store.slice(store.indexOf('export async function readClarityRunForRelay('),store.indexOf('export async function listClarityRuns('))
+ assert.match(wrapper,/prepareClarityRunRecoveryInTransaction\(db,actor,config,runId\)/)
+ assert.match(wrapper,/return clarityRunSummary\(await recovery\.commit\(\)\)/)
+ const recovery=store.slice(store.indexOf('export async function prepareClarityRunRecoveryInTransaction('),store.indexOf('export async function listClarityRuns('))
  assert.match(recovery,/requireEnabled\(\)/)
  assert.match(recovery,/await lockCourseOwner\(db,actor\)/)
  assert.match(recovery,/await read\(db,actor,config,id,true\)/)
@@ -246,6 +319,10 @@ test('stale connection recovery uses owner lock, database time and CAS, never a 
  assert.match(recovery,/row\.course_run_id!==id/)
  assert.match(recovery,/Math\.min\(closed,expires\)>now/)
  assert.match(recovery,/const now=await serverStamp\(db\)/)
+ assert.match(recovery,/row\.program_kind!=='clarity'/)
+ assert.match(recovery,/directCoachingWindowActive\(db,actor,now\)/)
+ assert.match(recovery,/leaseProof=operationHash/)
+ assert.match(store.slice(store.indexOf('export async function readClarityRunForRelay(')),/requireLiveEnabled\(\)/)
  assert.match(recovery,/expireClarityRunObservation\(before,now\)/)
  assert.match(recovery,/if\(after!==before\)await writeClock\(db,actor,config,before,after\)/)
  assert.doesNotMatch(recovery,/claimTrustedFreeCoachingDays|issueGeminiFreeLiveToken|fetch\(/)
@@ -267,6 +344,9 @@ test('private credential reservation is account-locked, bounded and cannot expos
  assert.match(sql,/account_id uuid primary key references app.accounts\(id\) on delete cascade/)
  assert.doesNotMatch(sql,/grant delete[^\n]*clarity_live_credential_windows/i)
  assert.match(store,/const TRUSTED_RUN_ADAPTER_READY=false/)
+ assert.match(store,/clarityRunLiveEnabled=.*TRUSTED_RUN_ADAPTER_READY&&clarityRunStorageEnabled/)
+ const reservation=store.slice(store.indexOf('export async function reserveClarityRunCredential('),store.indexOf('// Internal relay only:'))
+ assert.match(reservation,/requireLiveEnabled\(\)/)
 })
 
 
@@ -318,8 +398,9 @@ test('daily quota preflight reads the shared slot before credential reservation 
  assert.match(preflight,/protocolId.toLowerCase\(\)/)
  assert.doesNotMatch(preflight,/insert into|update |delete from/i)
  const body=store.slice(store.indexOf('export async function reserveClarityCredentialInTransaction'),store.indexOf('export async function reserveClarityRunCredential'))
- const lock=body.indexOf('await lockCourseOwner'),check=body.indexOf("if(run.access==='free')await assertFreeCoachingDayAvailable")
+ const lock=body.indexOf('await lockCourseOwner'),check=body.indexOf('await assertFreeCoachingDayAvailable')
  assert.ok(lock>=0&&check>lock&&check<body.indexOf('insert into '))
+ assert.doesNotMatch(store,/reserveTrustedFreeCoachingTime|settleTrustedFreeCoachingTime|hasTrustedFreeCoachingWindow/)
  assert.match(body,/new Date\(now\).toISOString\(\).slice\(0,10\)/)
  assert.doesNotMatch(body,/await claimTrustedFreeCoachingDays/)
 })
@@ -393,4 +474,48 @@ test('invalid clock, shared logical day or run ID, improperly ordered pages and 
  assert.equal(greetingRunPage({...page(run(2)),hasMore:true,nextCursor:4}),null)
  const first=Array.from({length:20},(_,i)=>run(23-i));assert.equal(greetingRunPage({runs:first,hasMore:true,nextCursor:4}).nextCursor,4)
  assert.equal(greetingRunPage(page({...run(1),totalElapsedMs:9})),null)
+})
+
+// Owner storage recovery shares the required coaching release suite.
+import './clarity-owner-recovery.test.mjs'
+
+import './clarity-provider-scope.test.mjs'
+
+
+import {confirmedPassportFields,relaxPassportPreferences,projectClarityActionPlan} from '../lib/coaching/personal-passport.mjs'
+test('Personal Passport rejects unconfirmed, archived, duplicate and unrelated evidence',()=>{
+ const row={id:'goal',label:'Goal',status:'confirmed',source:'client_reviewed_quote',quote:'Client goal'}
+ const savedAt='2026-12-04T12:00:00.000Z'
+ assert.deepEqual(confirmedPassportFields([row],['goal'],id(1),savedAt),[{id:'goal',label:'Goal',value:'Client goal',source:{protocolId:id(1),fieldId:'goal',savedAt}}])
+ for(const rejected of [{...row,status:'needs_confirmation'},{...row,source:'daybook'},{...row,archived:true},{...row,requiresSeparateReview:true},{...row,quote:' '},{...row,id:'other'}])
+  assert.deepEqual(confirmedPassportFields([rejected],['goal'],id(1),savedAt),[])
+ assert.deepEqual(confirmedPassportFields([row,row],['goal'],id(1),savedAt),[])
+})
+test('Personal Action Plan accepts only one exact run/day reviewed record and marks partial',()=>{
+ const run=clarityRunSummary(createClarityRun(input(800,'free',1)))
+ const d=run.days[0],savedAt='2026-12-04T12:00:00.000Z'
+ const snapshot={courseRunId:run.id,day:1,protocolId:d.protocolId,
+  transcript:{courseRunId:run.id,id:d.protocolId,reviewed:true},
+  sessionProtocol:{id:d.protocolId,day:1,reviewed:true},
+  result:{id:d.protocolId,day:1,courseSessionId:'clarity_day_1',savedAt,rows:[{id:'request',label:'Request',status:'confirmed',source:'client_reviewed_quote',quote:'Client request'}],homework:[]}}
+ const plan=projectClarityActionPlan(run,[snapshot])
+ assert.equal(plan.reviewed,1);assert.equal(plan.complete,false)
+ assert.equal(plan.sections[0].fields[0].value,'Client request')
+ assert.equal(plan.sections[1].status,'missing')
+ for(const rejected of [{...snapshot,courseRunId:id(900)},{...snapshot,protocolId:id(900)},{...snapshot,sessionProtocol:{...snapshot.sessionProtocol,reviewed:false}},{...snapshot,transcript:{...snapshot.transcript,courseRunId:id(900)}}])
+  assert.equal(projectClarityActionPlan(run,[rejected]).reviewed,0)
+ assert.equal(projectClarityActionPlan(run,[snapshot,snapshot]).sections[0].status,'unavailable')
+ assert.equal(projectClarityActionPlan(run,[{day:1,error:true}]).sections[0].status,'unavailable')
+ assert.equal(projectClarityActionPlan(run,[{...snapshot,result:null}]).sections[0].status,'needs_review')
+})
+test('Relax Passport never promotes older feedback, incomplete pages or noncomfortable practices',()=>{
+ const lesson={id:'express_relax_mira',coachId:'mira'}
+ const progress={complete:true,lessons:[{lesson,reviewed:{id:id(1)},feedback:'comfortable'}]}
+ const comparison={complete:true,rows:[{lesson,attemptId:id(1),localDay:'2026-12-04',before:0,after:0}]}
+ assert.equal(relaxPassportPreferences(progress,comparison)[0].attemptId,id(1))
+ assert.deepEqual(relaxPassportPreferences({...progress,complete:false},comparison),[])
+ assert.deepEqual(relaxPassportPreferences(progress,{...comparison,complete:false}),[])
+ assert.deepEqual(relaxPassportPreferences(progress,{...comparison,rows:[{lesson,attemptId:id(2)}]}),[])
+ assert.deepEqual(relaxPassportPreferences({...progress,lessons:[{lesson,reviewed:{id:id(1)},feedback:'uncomfortable'}]},comparison),[])
+ assert.deepEqual(relaxPassportPreferences(progress,{...comparison,rows:[...comparison.rows,...comparison.rows]}),[])
 })

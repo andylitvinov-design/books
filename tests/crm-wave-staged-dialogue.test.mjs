@@ -72,7 +72,7 @@ test('No false payment, booking, sensitive, unsupported or forged-history action
 });
 test('One shared Wave route is downstream of Telegram/Web safety and auth',()=>{
  const telegram=src('lib/crm/telegram-ai-diagnostic-v3-service.js');
- assert.ok(telegram.indexOf('waveNativeTurn({message:prior.ctx.pending.text')<telegram.indexOf('result=await v3Generate('));
+ assert.ok(telegram.indexOf('planTelegramWaveTurn(prior.ctx,prior.ctx.pending.text')<telegram.indexOf('result=await v3Generate('));
  assert.match(telegram,/!row\.ai_consent_at/);
  const web=src('app/api/holistic-agent/turn/route.js');
  assert.ok(web.indexOf('await auth.verified()')<web.indexOf('waveNativeTurn({message:body.message'));

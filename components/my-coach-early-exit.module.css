@@ -13,3 +13,25 @@
 
 /* Shared completion card follows the approved cream / gold / emerald mock. */
 .dialog[data-completion=true] .art{background:radial-gradient(ellipse,#f6d46c92,transparent 72%);height:96px}.dialog[data-completion=true] .art span{background:radial-gradient(circle at 37% 30%,#f6d06a,#ba791f);color:#fff9df;border-color:#fff3bd;box-shadow:0 0 28px #eeb64c99,0 5px 18px #95601e35}.dialog[data-completion=true] .note{margin:12px 0 5px}.partialNote{font-size:12px;color:#56655a;line-height:1.35;margin:0 0 12px;text-align:left}.materials{border-radius:19px;padding:12px 8px;background:linear-gradient(145deg,#f4e2c2,#fff9ed);border:1px solid #fff8e8;margin-bottom:16px}.materials>strong{font-family:Georgia,serif;font-size:17px;color:#164a3b}.materials>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}.materials span{display:flex;flex-direction:column;align-items:center;gap:6px;line-height:1.16;font-size:12px;font-weight:700;padding:0 5px;overflow-wrap:anywhere}.materials span+span{border-left:1px solid #d9c39a}.materials svg{color:#97651d;background:#f7dfaa;border-radius:11px;padding:5px;box-sizing:content-box}.dialog[data-completion=true] .actions{gap:10px}.dialog[data-completion=true] .actions button{min-height:59px}.dialog[data-completion=true] .switch{box-shadow:0 5px 14px #005e4740,0 0 12px #e6c45d66}.dialog[data-completion=true] .subtitle{font-style:italic}.dialog[data-completion=true] .ornament{margin-bottom:12px}@media(max-height:760px){.dialog[data-completion=true]{padding:15px}.dialog[data-completion=true] .art{height:68px}.dialog[data-completion=true] .art span{width:60px;height:60px}.dialog[data-completion=true] .art span svg{width:36px}.dialog[data-completion=true] .actions button{min-height:53px}.dialog[data-completion=true] .materials{padding:8px;margin-bottom:10px}.dialog[data-completion=true] .note{font-size:13px}}
+
+/* Native Express feedback belongs inside this dialog only. Keep small touch-safe actions. */
+.dialog[data-express-relax-modal=true]{width:min(94vw,450px);max-height:calc(100dvh - 16px);padding:11px 12px 12px;border-radius:20px;overscroll-behavior:contain}
+.dialog[data-express-relax-modal=true] .close{right:8px;top:8px;width:44px;height:44px;z-index:1}
+.dialog[data-express-relax-modal=true] .art{height:35px;margin:0 0 3px;background:none}
+.dialog[data-express-relax-modal=true] .art span{width:34px;height:34px;box-shadow:0 2px 8px #eeb64c66}
+.dialog[data-express-relax-modal=true] .art span svg{width:23px;height:23px}
+.dialog[data-express-relax-modal=true] .art i{display:none}
+.dialog[data-express-relax-modal=true] h2{font-size:22px;line-height:1.15;margin:0 25px}
+.dialog[data-express-relax-modal=true] .subtitle{font-size:12px;line-height:1.25;margin:3px 0 6px}
+.dialog[data-express-relax-modal=true] .time{padding:6px 9px;gap:7px;border-radius:11px}
+.dialog[data-express-relax-modal=true] .time>svg{width:20px;height:20px;flex-shrink:0}
+.dialog[data-express-relax-modal=true] .time strong{font-size:12px;display:block}
+.dialog[data-express-relax-modal=true] .time progress{height:5px;margin-top:3px}
+.dialog[data-express-relax-modal=true] .note{font-size:11px;line-height:1.25;margin:5px 1px 6px}
+.dialog[data-express-relax-modal=true] .actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:7px}
+.dialog[data-express-relax-modal=true] .actions button{min-height:44px;border-radius:10px;font-size:12px;font-weight:650;gap:5px;padding:5px 4px;overflow-wrap:anywhere}
+.dialog[data-express-relax-modal=true] .actions button svg{width:17px;height:17px}
+.dialog[data-express-relax-modal=true] .actions .switch{background:#fffaf0;color:#125c49;border:1px solid #16896e;box-shadow:none}
+.dialog[data-express-relax-modal=true] .actions .exit{border-width:1px}
+.dialog[data-express-relax-modal=true] .error,.dialog[data-express-relax-modal=true]>p[role=status]{font-size:12px;margin:4px 0}
+@media(max-width:340px){.dialog[data-express-relax-modal=true]{padding:8px}.dialog[data-express-relax-modal=true] h2{font-size:20px}}

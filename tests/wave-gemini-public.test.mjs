@@ -120,7 +120,7 @@ test('public follow-ups use only finite topic and intent, never raw conversation
 });
 test('public intelligence precedes generic entry but not active journey or friend',()=>{
  const route=readFileSync(new URL('../app/api/holistic-agent/turn/route.js',import.meta.url),'utf8');
- assert.ok(route.indexOf('const publicGemini=')<route.indexOf('const entryNavigation='));
+ assert.ok(route.indexOf('const publicGemini=')<route.indexOf('let entryNavigation='));
  assert.match(route,/body\.journeyPath==null&&body\.companionMode==null/);
  assert.match(route,/waveGeminiPublicReply\(\{message:body\.message,locale:body\.locale,history:body\.history/);
 });

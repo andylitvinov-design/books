@@ -6,9 +6,14 @@ import {useSearchParams} from 'next/navigation'
 import {appFetch} from '@/lib/app/client-fetch'
 import MyCoachContext from './my-coach-context'
 import MyCoachDraftArchive from './my-coach-draft-archive'
+import AntiStressArchive from './anti-stress-archive'
+import AntiStressMiniArchive from './anti-stress-mini-archive'
 import CoachSessionArchiveHeader from './coach-session-archive-header'
 import CoachArchiveTranscript from './coach-archive-transcript'
 import CourseArchiveReview from './course-archive-review'
+import ProtocolClientCorrection from './protocol-client-correction'
+import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
+import {daybookGoalProtocolTopic,daybookExpressProtocolTopic,daybookExpressCourse} from '@/lib/app/my-page-daybook.mjs'
 import MyCoachSavedProfileV3 from './my-coach-saved-profile-v3'
 import CoachRatingRadar from '../coach-rating-radar'
 import DaybookDailySettings from './daybook-daily-settings'
@@ -19,7 +24,7 @@ import {PRIMARY_GOAL_AREAS,orderedCoachingAreas,summarizeCoachingProgress} from 
 import styles from './my-coaching-plan.module.css'
 import {downloadCoachingSessionPdf,openCoachingSessionPdf} from '@/lib/personal-coaching/session-pdf'
 import {downloadCoachQualityTranscript} from '@/lib/personal-coaching/protocol-quality.mjs'
-import {myCoachProtocolPdfOptions} from '@/lib/personal-coaching/session-protocol.mjs'
+import {myCoachProtocolPdfOptions,protocolRecordLocale} from '@/lib/personal-coaching/session-protocol.mjs'
 import {goalReviewedResult,isGoalReviewedResult} from '@/lib/coaching/goal-reviewed-results.mjs'
 import {COACH_PROFILE_AXES} from '@/lib/coaching/coach-profile-intake.mjs'
 
@@ -163,7 +168,7 @@ function SavedGoalResults({protocol,locale,onDownload}){
 }
 function SavedProtocolOverview({protocol,locale}){
  let overview
- try{overview=myCoachProtocolPdfOptions(protocol,{locale}).protocolOverview}catch{return null}
+ try{overview=myCoachProtocolPdfOptions(protocol,{locale,template:protocol.template}).protocolOverview}catch{return null}
  return overview?<div data-coach-saved-protocol-overview><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{overview}</p></div>:null
 }
 function SavedProtocolCheckin({protocol,locale}){
@@ -208,6 +213,10 @@ export default function MyCoachingPlan({accountId,locale='en'}){
  const lang=copy[locale]?locale:'en',t={...copy[lang],...uiCopy[lang]}
  const searchParams=useSearchParams()
  const requestedTab=searchParams?.get('tab')
+ const focusedExpress=requestedTab==='reports'?daybookExpressProtocolTopic(searchParams?.get('expressSession')):null
+ const focusedTopic=focusedExpress||(requestedTab==='reports'?daybookGoalProtocolTopic(searchParams?.get('goalSession')):null)
+ const focusedMethod=focusedExpress?daybookExpressCourse(locale).sessions.find(s=>daybookExpressProtocolTopic(s.coachId)===focusedExpress):null
+ const focusedSession=focusedMethod?.number||focusedTopic?.slice(-1)
  const [tab,setTab]=useState(['reports','context'].includes(requestedTab)?requestedTab:'plan'),[plan,setPlan]=useState(null),[reports,setReports]=useState([])
  const [protocols,setProtocols]=useState([]),[protocolError,setProtocolError]=useState(''),[protocolDeleting,setProtocolDeleting]=useState('')
  const [protocolPage,setProtocolPage]=useState({accountId:'',hasMore:false,nextCursor:null})
@@ -215,6 +224,7 @@ export default function MyCoachingPlan({accountId,locale='en'}){
  const activeAccountRef=useRef(accountId),loadRevision=useRef(0)
  activeAccountRef.current=accountId
  const visibleProtocols=protocolPage.accountId===accountId?protocols:[]
+ const matchingProtocols=focusedTopic?visibleProtocols.filter(p=>p.courseSessionId===focusedTopic):visibleProtocols
  const [drafts,setDrafts]=useState({}),[selections,setSelections]=useState({}),[areas,setAreas]=useState({}),[planConsents,setPlanConsents]=useState({})
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[saving,setSaving]=useState(''),[importing,setImporting]=useState('')
  const [notice,setNotice]=useState(''),[reportError,setReportError]=useState(''),[revoking,setRevoking]=useState(''),[contextError,setContextError]=useState(''),[deleting,setDeleting]=useState(''),[deleteError,setDeleteError]=useState('')
@@ -307,7 +317,7 @@ export default function MyCoachingPlan({accountId,locale='en'}){
  }
  function exportProtocol(protocol,print=false,documentKind='protocol'){
   try{
-   const options=myCoachProtocolPdfOptions(protocol,{locale:lang,documentKind})
+   const options=myCoachProtocolPdfOptions(protocol,{locale:protocolRecordLocale(protocol),documentKind,template:protocol.template})
    if(print)openCoachingSessionPdf(options)
    else downloadCoachingSessionPdf(options)
    setProtocolError('')
@@ -486,12 +496,20 @@ export default function MyCoachingPlan({accountId,locale='en'}){
    </details>}
   </>}
   {tab==='reports'&&<section className={styles.reports}>
-   {protocolPage.accountId===accountId&&!loading&&(!protocolError||visibleProtocols.length>0)&&<CourseArchiveReview key={'course-review:'+accountId} accountId={accountId} locale={lang} protocols={visibleProtocols} hasMore={protocolPage.hasMore} plan={plan}/>}
-   <MyCoachDraftArchive key={accountId} accountId={accountId} locale={lang} onReviewed={()=>void load()}/>
+   {focusedTopic&&<section className={styles.reportCard} data-daybook-protocol-focus={focusedTopic}><Link href={'/'+lang+'/my-page#daybook'} prefetch={false}>{({en:'Back to Daybook',ru:'Назад в Daybook',es:'Volver a Daybook'})[lang]}</Link><h2>{({en:'Protocol · Session ',ru:'Протокол · Сессия ',es:'Protocolo · Sesión '})[lang]+focusedSession}</h2>{focusedMethod&&<h3>{focusedMethod.title}</h3>}<p>{(focusedExpress?{en:'Choose an attempt with this coach. Corrections are private notes; the original protocol stays unchanged.',ru:'Выберите попытку с этим коучем. Правки сохраняются как личные заметки; исходный протокол не меняется.',es:'Elige un intento con este coach. Las correcciones son notas privadas; el original no cambia.'}:{en:'Choose the report from the relevant conversation. Reports may belong to different goals. Corrections are private notes; the original protocol stays unchanged.',ru:'Выберите отчёт нужного диалога. Протоколы могут относиться к разным целям. Правки сохраняются как личные заметки; исходный протокол не меняется.',es:'Elige el informe de la conversación correspondiente. Los informes pueden pertenecer a metas distintas. Las correcciones son notas privadas; el original no cambia.'})[lang]}</p></section>}
+   {!focusedTopic&&<AntiStressArchive key={'anti-stress:'+accountId+':'+(searchParams?.get('antiStressRun')||'')} accountId={accountId} locale={lang} runId={searchParams?.get('antiStressRun')||null}/>}
+
+   {!focusedTopic&&searchParams?.get('miniRun')&&searchParams?.get('miniProtocol')&&<AntiStressMiniArchive key={accountId+':'+searchParams.get('miniRun')+':'+searchParams.get('miniProtocol')} accountId={accountId} locale={lang} runId={searchParams.get('miniRun')} protocolId={searchParams.get('miniProtocol')}/>}
+   {!focusedTopic&&protocolPage.accountId===accountId&&!loading&&(!protocolError||visibleProtocols.length>0)&&<CourseArchiveReview key={'course-review:'+accountId} accountId={accountId} locale={lang} protocols={visibleProtocols} hasMore={protocolPage.hasMore} plan={plan}/>}
+   <MyCoachDraftArchive key={accountId+':'+(focusedTopic||'all')} accountId={accountId} locale={lang} courseSessionId={focusedTopic} onReviewed={()=>void load()}/>
    {reportError&&<p className={styles.inlineError} role="alert">{t.reportError}</p>}
    {protocolError&&<p className={styles.inlineError} role="alert">{protocolError}</p>}
-   {visibleProtocols.map(protocol=><article key={protocol.id} className={styles.reportCard} data-my-coach-saved-protocol={protocol.id}>
+   {matchingProtocols.map(protocol=>{
+    const recordLocale=protocolRecordLocale(protocol)
+    if(!recordLocale)return <p key={protocol.id} role="status">{protocolCopy[lang].error}</p>
+    return ((lang)=><article key={protocol.id} lang={lang} className={styles.reportCard} data-my-coach-saved-protocol={protocol.id} data-protocol-locale={lang}>
     <CoachSessionArchiveHeader protocol={protocol} locale={lang} reviewed/>
+    {protocolPageHref(lang,protocol.id)&&<Link className={styles.primaryButton} href={protocolPageHref(lang,protocol.id)} prefetch={false}>{({ru:'Открыть протокол',en:'Open protocol',es:'Abrir protocolo'})[lang]}</Link>}
     {isGoalReviewedResult(protocol.courseSessionId)?<><SavedGoalResults protocol={protocol} locale={lang} onDownload={()=>exportProtocol(protocol,false,'results')}/><details className={styles.reportDetails}><summary>{protocolCopy[lang].title} <ChevronDown size={16}/></summary><SavedProtocolOverview protocol={protocol} locale={lang}/></details></>:<SavedProtocolOverview protocol={protocol} locale={lang}/>} 
    <SavedProtocolCheckin protocol={protocol} locale={lang}/>
     {protocol.clientSummary&&<div className={styles.reportSection}><b>{lang==='ru'?'Мой итог':lang==='es'?'Mi conclusión':'My takeaway'}</b><p>{protocol.clientSummary}</p></div>}
@@ -501,6 +519,7 @@ export default function MyCoachingPlan({accountId,locale='en'}){
      <button type="button" className={styles.primaryButton} onClick={()=>exportProtocol(protocol,false,'transcript')}><Download size={16}/>{({en:'Download transcript PDF',ru:'Скачать стенограмму PDF',es:'Descargar transcripción PDF'})[lang]}</button>
      <CoachArchiveTranscript protocol={protocol} locale={lang} you={({en:'You',ru:'Вы',es:'Tú'})[lang]} coach={protocolCopy[lang].coach}/>
     </details>
+    <ProtocolClientCorrection key={accountId+':'+protocol.id} accountId={accountId} protocolId={protocol.id} locale={lang}/>
     <div className={styles.importPanel}>
      <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
       <button type="button" className={styles.primaryButton} onClick={()=>exportProtocol(protocol,false)}><Download size={16}/>{({en:'Download protocol PDF',ru:'Скачать протокол PDF',es:'Descargar protocolo PDF'})[lang]}</button>
@@ -508,7 +527,7 @@ export default function MyCoachingPlan({accountId,locale='en'}){
       <button type="button" className={styles.primaryButton} disabled={!!protocolDeleting} onClick={()=>deleteProtocol(protocol)}><Trash2 size={16}/>{protocolCopy[lang].delete}</button>
      </div>
     </div>
-   </article>)}
+   </article>)(recordLocale)})}
    {protocolPage.accountId===accountId&&protocolPage.hasMore&&protocolPage.nextCursor&&
     <button type="button" className={styles.primaryButton} data-my-coach-load-earlier
       disabled={protocolPageLoading} onClick={()=>void loadEarlierProtocols()}>
@@ -518,8 +537,9 @@ export default function MyCoachingPlan({accountId,locale='en'}){
         en:'Show earlier sessions',ru:'Показать предыдущие сессии',es:'Mostrar sesiones anteriores',
       }[lang])}
     </button>}
-   {!reports.length&&!visibleProtocols.length&&!reportError&&!protocolError&&<div className={styles.empty}><ClipboardList size={24}/><p>{t.reportsEmpty}</p></div>}
-   {reports.map(record=>{
+   {focusedTopic&&!loading&&!matchingProtocols.length&&!protocolError&&<p role="status">{({en:'No reviewed protocol for this session in the loaded archive.',ru:'В загруженном архиве нет проверенного протокола этой сессии.',es:'No hay un protocolo revisado de esta sesión en el archivo cargado.'})[lang]}</p>}
+   {!focusedTopic&&!reports.length&&!visibleProtocols.length&&!reportError&&!protocolError&&<div className={styles.empty}><ClipboardList size={24}/><p>{t.reportsEmpty}</p></div>}
+   {(focusedTopic?[]:reports).map(record=>{
     const report=record.report||{},accepted=(report.actionCandidates||[]).filter(item=>item.status==='accepted')
     const available=accepted.filter(item=>!importedKeys.has(record.id+'|'+item.candidateId))
     const selected=selections[record.id]||[]

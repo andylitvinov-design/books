@@ -1,0 +1,10 @@
+.card{border:1px solid #ded2c4;border-radius:18px;padding:16px;background:#fbf7f0;color:#3e382e;display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.card h3,.card h4,.card p,.card dl,.card dd{margin:0}
+.card dl{display:grid;gap:10px}
+.card dt,.card p{font-size:.84rem;color:#66594c}
+.rating{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;font-size:.9rem}
+.rating meter{grid-column:1/-1;width:100%;height:12px;accent-color:#638b76}
+.rating meter::-webkit-meter-optimum-value,.rating meter::-webkit-meter-suboptimum-value,.rating meter::-webkit-meter-even-less-good-value{background:#638b76}
+.rating meter::-moz-meter-bar{background:#638b76}
+
+.tensionSummary{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;text-align:center}.tensionSummary>div{display:grid;gap:4px;padding:10px;background:#f1e8d9;border-radius:10px}.tensionSummary>div strong{font-size:26px;color:#33473e}.tensionSummary>p{grid-column:1/-1;text-align:center}.tensionInput{display:grid;gap:8px}.tensionInput label{display:grid;gap:5px}.tensionInput input{width:100%;box-sizing:border-box;min-height:44px;font:inherit;border:1px solid #b5b1a4;border-radius:8px;padding:8px;color:#39382c;background:#fff}.tensionChoices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.tensionInput button{min-height:44px;border:1px solid #a5aa9a;border-radius:8px;background:#fff;color:#33473e;font:inherit;padding:4px;cursor:pointer}.tensionInput button[aria-pressed=true]{background:#335c47;color:#fff}.tensionInput button:disabled{opacity:.55;cursor:default}

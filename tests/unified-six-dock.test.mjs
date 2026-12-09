@@ -8,15 +8,15 @@ import {requiresRealMediaWebKit} from "../lib/ci/merge-check-light.mjs";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("one seven-button dock includes Services and My Coach on existing destinations",()=>{
- assert.deepEqual(UNIFIED_DOCK_IDS,["mytube","reiki","coach","ai","services","practice","profile"]);
+ assert.deepEqual(UNIFIED_DOCK_IDS,["business","services","coach","tests","practice","mytube","profile"]);
  for(const locale of ["en","ru","es"]){
   assert.deepEqual(UNIFIED_DOCK_IDS.map(id=>unifiedMobileDockHref(locale,id)),[
-   "/"+locale+"/mytube",
-   "/"+locale+"/academy/principles-of-energywork",
-   "/"+locale+"/my-coach",
-   "/"+locale+"/app/messages?section=ai",
+   "/"+locale+"/business",
    "/"+locale+"/services",
+   "/"+locale+"/my-coach",
+   "/"+locale+"/my-coach/programs/personality-assessment",
    "/"+locale+"/shamanica",
+   "/"+locale+"/mytube",
    "/"+locale+"/my-page"
   ]);
   for(const id of UNIFIED_DOCK_IDS)assert.ok(unifiedMobileDockHref(locale,id));
@@ -27,9 +27,9 @@ test("one seven-button dock includes Services and My Coach on existing destinati
 test("shared seven-tab dock has the approved labels in every language",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
  const expected={
-  en:{mytube:"MyTube",reiki:"My Reiki",coach:"My Coach",ai:"AI/Chat",services:"Support",practice:"Shamanic",profile:"Profile"},
-  ru:{mytube:"MyTube",reiki:"My Reiki",coach:"Мой коуч",ai:"ИИ/Чат",services:"Поддержка",practice:"Шаманик",profile:"Профиль"},
-  es:{mytube:"MyTube",reiki:"My Reiki",coach:"Mi coach",ai:"IA/Chat",services:"Apoyo",practice:"Shamanic",profile:"Perfil"}
+  en:{mytube:"MyTube",business:"Consulting",coach:"AI Coach",tests:"My Tests",services:"Resources",practice:"Academy",profile:"Profile"},
+  ru:{mytube:"MyTube",business:"Консалтинг",coach:"ИИ-коуч",tests:"Мои тесты",services:"Ресурсы",practice:"Академия",profile:"Профиль"},
+  es:{mytube:"MyTube",business:"Consultoría",coach:"Coach IA",tests:"Mis tests",services:"Recursos",practice:"Academia",profile:"Perfil"}
  };
  for(const [locale,names] of Object.entries(expected)){
   const row=dock.split("\n").find(line=>line.trimStart().startsWith(locale+": {"));
@@ -43,12 +43,12 @@ test("shared seven-tab dock has the approved labels in every language",()=>{
 
 test("standalone public tabs bypass native link handoff but not private CSP",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
- assert.ok(dock.includes('["mytube", "reiki", "practice", "coach", "services"].includes(id)'));
+ assert.ok(dock.includes('["mytube", "business", "practice", "coach", "services"].includes(id)'));
  assert.ok(dock.includes('window.matchMedia?.("(display-mode: standalone)")'));
  assert.ok(dock.includes('(window.navigator as Navigator & {standalone?: boolean}).standalone'));
  assert.ok(dock.includes("event.preventDefault();"));
  assert.ok(dock.includes("router.push(href);"));
- assert.ok(!dock.includes('"ai", "profile"].includes(id)'));
+ assert.ok(!dock.includes('"tests", "profile"].includes(id)'));
  assert.ok(!dock.includes("window.open("));
  const csp=read("components/csp-navigation-boundary.tsx");
  assert.ok(csp.includes("window.location.assign(url.href)"));
@@ -90,24 +90,29 @@ test("route-aware single dock, guest/signed-in consistency and private pages exc
   }
   assert.equal(unifiedMobileDockActive("/"+locale+"/mytube"),"mytube");
   assert.equal(unifiedMobileDockActive("/"+locale+"/holistic-support/mandala"),"profile");
-  assert.equal(isUnifiedMobileDockAppPath("/"+locale+"/academy/principles-of-energywork"),true,"My Reiki is a primary app destination");
+  assert.equal(isUnifiedMobileDockAppPath("/"+locale+"/academy/principles-of-energywork"),true,"My Reiki keeps the app dock");
   assert.equal(isUnifiedMobileDockAppPath("/"+locale+"/academy/principles-of-energywork/learn"),false,"classic learner retains immersive handling");
   assert.equal(isUnifiedMobileDockAppPath("/"+locale+"/academy/principles-of-energywork/daybook"),false,"Daybook learner retains immersive handling");
-  assert.equal(unifiedMobileDockActive("/"+locale+"/academy/principles-of-energywork"),"reiki");
-  assert.equal(unifiedMobileDockActive("/"+locale+"/academy/principles-of-energywork/daybook"),"reiki");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/academy/principles-of-energywork"),"practice");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/academy/principles-of-energywork/daybook"),"practice");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/business"),"business");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/services/business-consulting"),"business");
+  assert.equal(unifiedMobileDockHref(locale,"reiki"),null);
   assert.equal(unifiedMobileDockHref(locale,"video"),null,"MyVideo no longer belongs to the dock");
-  assert.equal(unifiedMobileDockActive("/"+locale+"/holistic-support/mandala","#video-director-chat"),"ai");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/holistic-support/mandala","#video-director-chat"),null);
   assert.equal(unifiedMobileDockActive("/"+locale+"/holistic-support/mobile"),"practice");
   assert.equal(unifiedMobileDockActive("/"+locale+"/shamanica"),"practice");
   // Public Work is the second Profile mode; only the protected editor is Study.
   assert.equal(unifiedMobileDockActive("/"+locale+"/practice"),"profile");
   assert.equal(unifiedMobileDockActive("/"+locale+"/app/practice"),"practice");
-  assert.equal(unifiedMobileDockActive("/"+locale+"/app/messages"),"ai");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/app/messages"),null);
   assert.equal(unifiedMobileDockActive("/"+locale+"/app/portrait"),"profile");
   assert.equal(unifiedMobileDockActive("/"+locale+"/my-page"),"profile");
   assert.equal(isUnifiedMobileDockPath("/"+locale+"/my-page"),true);
   assert.equal(unifiedMobileDockActive("/"+locale+"/masters"),null);
   assert.equal(unifiedMobileDockActive("/"+locale+"/my-coach"),"coach");
+  for(const suffix of ["/tests","/client/tests","/app/tests"])assert.equal(unifiedMobileDockActive("/"+locale+suffix),"tests");
+  assert.equal(unifiedMobileDockHref(locale,"ai"),null);
    assert.equal(unifiedMobileDockActive("/"+locale+"/masters"),null);
   assert.equal(unifiedMobileDockActive("/"+locale+"/services"),"services");
   assert.equal(unifiedMobileDockActive("/"+locale+"/services/free-situation-review"),"services");
@@ -185,7 +190,7 @@ test("one screenshot-1 style seven-button dock and protected old docks removed v
   ".hh-mobile-app-nav",".hh-practice-inner-dock","data-legacy-practice-bottom-nav",".mobile-bottom-navigation"])
   assert.ok(hide.includes(former),former);
 });
-test("center AI opens the existing Messenger agent; Video Director is a separate real action",()=>{
+test("Messenger and Video Director remain separate real actions after removing the old dock tab",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
  assert.match(dock,/data-video-director-chat-details/);
  assert.match(dock,/detail.open = true/);
@@ -258,7 +263,7 @@ test("MyTube unified dock media changes require BASE-trusted WebKit without hidi
 });
 
 
-test("central AI navigates to the single Messenger, original video deep link remains available",()=>{
+test("original Messenger and Video Director deep links remain available",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
  const agent=read("components/app/messenger-ai-workspace.jsx");
  assert.match(dock,/data-hh-unified-dock/);
@@ -377,4 +382,60 @@ test("MyVideo is one visible Profile tool with the original public Studio destin
  assert.ok(workspace.includes("target?.matches('a[data-clarity-reiki-practitioner]')"));
  assert.match(css,/\.myVideoCard\{/);
  assert.ok(!read("components/unified-mobile-dock.tsx").includes('video: "MyVideo"'));
+});
+
+test("Consulting has two goal destinations and reuses the original My Goal program",()=>{
+ const route=read("app/[locale]/business/page.tsx");
+ assert.match(route,/tab:"consulting", query:""/);
+ assert.doesNotMatch(route,/tab:"extra-support"/);
+ assert.match(route,/tab:"personal-goal", query:"\?tab=personal-goal"/);
+ assert.match(route,/data-business-format-tab=\{id\}/);
+ assert.match(route,/StandaloneBusinessProgram locale=\{locale\}/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/embeddedSection="business" homeDiscovery=\{true\} businessStandalone=\{true\}/);
+ assert.match(route,/StandalonePersonalGoalProgram locale=\{locale\}/);
+ assert.doesNotMatch(route,/BusinessArtifactSlides|id:"pro"/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/supportLanding=\{true\} personalGoalStandalone=\{true\}/);
+ const potential=read("components/potential-program.tsx");
+ assert.doesNotMatch(route,/<PotentialProgram/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/<PotentialProgram locale=\{selected\}/);
+ assert.match(potential,/data-potential-program/);
+ assert.match(potential,/data-business-pro-wu-xing=/);
+ assert.match(potential,/data-business-pro-wu-xing-cta/);
+ assert.ok(potential.includes('/services/dao-health-profile'));
+ assert.match(potential,/data-business-pro-outcome/);
+ assert.doesNotMatch(potential,/data-business-pro-part=|PRO II/);
+ assert.match(potential,/const proTracks = \["wu-xing","wu-xing","personality","personality","goal","goal","goal","goal"\] as const/);
+ const data=JSON.parse(potential.match(/export const potentialProgramCopy = ([\s\S]*?) as const;/)[1]);
+ for(const locale of ["ru","en","es"]){
+   assert.equal(data[locale].slides.length,8);
+   assert.equal(new Set(data[locale].slides.map(s=>s[0])).size,8);
+   assert.equal(data[locale].parts,undefined);
+ }
+ for(const heading of ["Активизация потенциала личности","Активизация лидерского потенциала","Достижение цели — мобилизация потенциала","Activating leadership potential","Goal attainment — mobilizing personal potential","Activación del potencial de liderazgo","Logro de metas — movilización del potencial personal"]) assert.ok(potential.includes(heading));
+ const artifacts=read("components/business-artifact-slides.tsx");
+ for(const id of ["daoist","egyptian","norse","greek"])assert.ok(artifacts.includes('id:"'+id+'"'));
+ assert.match(artifacts,/MandatoryMessengerActions/);
+ assert.match(read("components/services-assist-quiz.tsx"),/supportLanding=\{true\}/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/data-business-book-consultation/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/Soul Alchemy/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/Rituals & Initiations/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/!embeddedSection && !supportLanding && <nav className=\{styles.courseCatalog\}/);
+});
+
+ test("My Tests opens the approved Self Discovery landing, with separate AI Coach and iHelp",()=>{
+ for(const locale of ["en","ru","es"]){
+  const href=unifiedMobileDockHref(locale,"tests");
+  assert.equal(href,"/"+locale+"/my-coach/programs/personality-assessment");
+  for(const path of [href,href+"/","/"+locale+"/my-coach/programs/self-discovery"]){
+   assert.equal(isUnifiedMobileDockAppPath(path),true);
+   assert.equal(unifiedMobileDockActive(path),"tests");
+  }
+  assert.equal(unifiedMobileDockActive("/"+locale+"/my-coach"),"coach");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/app/messages"),null);
+ }
+ const page=read("app/[locale]/my-coach/programs/[program]/page.jsx");
+ assert.ok(page.includes("if(program==='personality-assessment')return <SelfDiscoveryCourse"));
+ const help=read("components/sitewide-ihelp.tsx");
+ assert.match(help,/data-hh-ihelp-trigger/);
+ assert.match(help,/<HolisticAgentChat locale=\{locale\} compact messengerView/);
 });

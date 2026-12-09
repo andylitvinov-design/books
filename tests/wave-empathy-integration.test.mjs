@@ -83,7 +83,7 @@ test('Coach no-advice and correction rules are still Director-owned',()=>{
  const d=coachSessionDirective(input,persona);
  assert.equal(d.canOfferAction,false);
  assert.equal(d.methodLocked,true);
- assert.match(d.empathyReflection||'',/тревожно|страшно/u);
+ assert.match(d.empathyReflection||'',/тревог|страх/u);
 });
 test('No new provider or hidden data writes in the empathy integration',()=>{
  const code=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -108,3 +108,13 @@ test('Host Judgment must never intercept direct service questions with emotion p
   assert.notEqual(result.state,'emotion_acknowledged');
  }
 });
+
+
+test('Director uses persona-specific explicit emotional reflection, not inferred emotion or new protocol data',()=>{
+ const results=new Set();for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
+  const {input,persona}=normalizeGenerativeCoachInput({personaId,locale:'ru',consent:true,message:'Мне тревожно, но мне стало легче',turns:[]});const d=coachSessionDirective(input,persona)
+  assert.match(d.empathyReflection||'',/тревогу и облегчение/u);results.add(d.empathyReflection);assert.equal(d.canOfferAction,false);assert.match(coachSessionDirectivePrompt(d),/Never derive a protocol field/)
+ }
+ assert.equal(results.size,8)
+ const {input,persona}=normalizeGenerativeCoachInput({personaId:'mira',locale:'ru',consent:true,message:'Мне тревожно?',turns:[]});assert.equal(coachSessionDirective(input,persona).empathyReflection,null)
+})

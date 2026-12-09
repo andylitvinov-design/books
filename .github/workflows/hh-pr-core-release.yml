@@ -155,7 +155,7 @@ jobs:
               # Cross-cutting fast-lane and Specialist policy suites still
               # run for ANY CI workflow change (ci_touched).
               case "$f" in
-                scripts/ci-source-preflight.mjs|tests/ci-source-preflight.test.mjs|scripts/vercel-scenario-music-cache.mjs|tests/ci-vercel-scenario-music-cache.test.mjs|scripts/generate-soft-ocean-melody.mjs|scripts/generate-scenario-melodies.mjs|.github/workflows/hh-pr-core-release.yml)
+                scripts/ci-source-preflight.mjs|tests/ci-source-preflight.test.mjs|scripts/vercel-scenario-music-cache.mjs|tests/ci-vercel-scenario-music-cache.test.mjs|scripts/generate-soft-ocean-melody.mjs|scripts/generate-scenario-melodies.mjs|scripts/vercel-static-media-cache.mjs|scripts/generate-mandala-melodies.mjs|tests/static-media-cache.test.mjs|.github/workflows/hh-pr-core-release.yml)
                   preflight_touched=true ;;
               esac
               case "$f" in
@@ -230,12 +230,26 @@ jobs:
             echo "repair_touched=$repair_touched"
           } >> "$GITHUB_OUTPUT"
           echo "Docs-only: $docs_only; CI-policy-only: $ci_only; CI-touched: $ci_touched; preflight-contracts: $preflight_touched; repair-contracts: $repair_touched" >> "$GITHUB_STEP_SUMMARY"
+      - name: Scope My Coach Design Guard from the verified changed paths
+        id: coach_design
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              app/*/my-coach/*|app/globals.css|app/holistic-light-tokens.css|assets/fonts/NotoSans-Regular.ttf|components/my-coach-*|components/public-site-header*|public/images/holistic-house/my-coach*|docs/design/my-coach/*|scripts/verify-my-coach-design.mjs|scripts/verify-my-coach-home-entry.mjs)
+                echo 'applies=true' >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+            esac
+          done < /tmp/hh-pr-changed-files.z
+          echo 'applies=false' >> "$GITHUB_OUTPUT"
       - name: Route exact image and proven public JSX changes without Next build
         id: fast
         if: github.event_name == 'pull_request'
         shell: bash
         env:
           HH_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HH_COACH_DESIGN: ${{ steps.coach_design.outputs.applies }}
           HH_EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
@@ -255,6 +269,9 @@ jobs:
             git show "$tested_base:scripts/ci-quick-route.mjs" > "$RUNNER_TEMP/hh-quick-route/ci-quick-route.mjs"
             route="$(HH_TESTED_BASE_SHA="$tested_base" HH_HEAD_SHA="$HH_HEAD_SHA" node "$RUNNER_TEMP/hh-quick-route/ci-quick-route.mjs")"
           fi
+          if [[ "$HH_COACH_DESIGN" == true && "$route" != FULL ]]; then
+            route=CORE
+          fi
           case "$route" in ASSETS|TEXT|DOCK|CORE|FULL) ;; *) echo "Unknown fast route" >&2; exit 1 ;; esac
           echo "route=$route" >> "$GITHUB_OUTPUT"
           echo "Verified CI route: $route (HEAD $HH_HEAD_SHA; BASE $tested_base)" >> "$GITHUB_STEP_SUMMARY"
@@ -267,6 +284,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+        id: ci_static_node
       # Confirmed upstream incident #3599: ffmpeg-static postinstall downloaded
       # ffmpeg-linux-x64.gz/README with HTTP 504 on two exact-head attempts.
       # For strictly CI-only PRs we run policy/test contracts, not the product
@@ -388,7 +406,7 @@ jobs:
           key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
       - name: Verify Source Preflight unit contracts
         if: ${{ github.event_name != 'pull_request' || (steps.diff.outputs.preflight_touched == 'true' && steps.diff.outputs.docs_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT') }}
-        run: node --test tests/ci-source-preflight.test.mjs tests/ci-vercel-scenario-music-cache.test.mjs
+        run: node --test tests/ci-source-preflight.test.mjs tests/ci-vercel-scenario-music-cache.test.mjs tests/static-media-cache.test.mjs
       - name: Source Preflight — syntax and TypeScript before costly Next build
         if: ${{ github.event_name != 'pull_request' || (steps.diff.outputs.docs_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT') }}
         id: source_preflight
@@ -563,9 +581,40 @@ jobs:
       - name: Mobile Dock Core geometry and iPhone keyboard contracts
         if: ${{ github.event_name == 'pull_request' && steps.fast.outputs.route == 'DOCK' }}
         run: node --test tests/mobile-visual-dock.test.mjs tests/messages-iphone-keyboard-layout.test.mjs
+      - name: Verify versioned My Coach baselines and owner approval
+        if: steps.coach_design.outputs.applies == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          folder=docs/design/my-coach
+          base="$(git rev-parse HEAD^1)"
+          if git diff --quiet "$base" HEAD -- "$folder"; then exit 0; fi
+          version="$(jq -er '.version | numbers | select(. > 0 and . == floor)' "$folder/current.json")"
+          snapshot="$folder/v$version"
+          tree="$(git rev-parse "HEAD:$snapshot")"
+          if ! git cat-file -e "$base:$folder/current.json" 2>/dev/null; then
+            # Bootstrap the owner-approved production reference from issue 6012.
+            test "$version" = 1
+            test "$(jq -er '.source' "$snapshot/manifest.json")" = 37440fa69853f4c317adc608ca59a84d37a75518
+            exit 0
+          fi
+          while IFS= read -r old_snapshot; do
+            if [[ "$old_snapshot" =~ ^docs/design/my-coach/v[0-9]+$ ]]; then
+              git diff --quiet "$base" HEAD -- "$old_snapshot" || {
+                echo "::error::Published design snapshots are immutable: $old_snapshot"
+                exit 1
+              }
+            fi
+          done < <(git ls-tree -d --name-only "$base:$folder" | sed "s#^#$folder/#")
+          comment="$(jq -er '.approvalCommentId | numbers | select(. > 0 and . == floor)' "$folder/current.json")"
+          gh api "repos/$GITHUB_REPOSITORY/issues/comments/$comment" |
+            jq -e --arg approval "HH_DESIGN_APPROVED my-coach v$version $tree" '
+              .user.login == "andylitvinov-design" and (.body | gsub("\r"; "") | split("\n") | index($approval) != null)
+            ' > /dev/null
       - name: Verify equivalent prior HEAD production build
         id: reuse_build
-        if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && steps.diff.outputs.docs_only != 'true' && steps.diff.outputs.ci_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT' && steps.fast.outputs.route != 'DOCK' }}
+        if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && steps.coach_design.outputs.applies != 'true' && steps.diff.outputs.docs_only != 'true' && steps.diff.outputs.ci_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT' && steps.fast.outputs.route != 'DOCK' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -599,6 +648,12 @@ jobs:
         with:
           path: public/audio/mandala/scenarios
           key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'scripts/vercel-static-media-cache.mjs', '.github/actions/ci-ffmpeg-static/action.yml') }}
+      - name: Restore protected public WAV and WebP cache (read-only)
+        if: ${{ (github.event_name != 'pull_request' || (steps.diff.outputs.docs_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT' && steps.fast.outputs.route != 'DOCK')) && (steps.diff.outputs.ci_only != 'true') && steps.reuse_build.outputs.reused != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/hh-static-media
+          key: hh-core-static-media-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.ci_static_node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'scripts/vercel-static-media-cache.mjs', 'scripts/generate-mandala-melodies.mjs', 'scripts/generate-soft-ocean-melody.mjs', 'scripts/build-public-card-artwork.mjs', 'data/public-card-artwork.json') }}
       - name: Exact proposed release production build and TypeScript check
         if: ${{ (github.event_name != 'pull_request' || (steps.diff.outputs.docs_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT' && steps.fast.outputs.route != 'DOCK')) && (steps.diff.outputs.ci_only != 'true') && steps.reuse_build.outputs.reused != 'true' }}
         # CI-only changes still run Core lint and guard-unit; a full app build
@@ -608,6 +663,36 @@ jobs:
         # repository-wide lint inside Next for ordinary source PRs. npm prebuild
         # regressions, full Next production build and TypeScript still run.
         run: npm run build -- --no-lint
+        env:
+          HH_CI_STATIC_MEDIA_CACHE: '1'
+      - name: My Coach Design Guard
+        if: steps.coach_design.outputs.applies == 'true'
+        env:
+          HH_PLAYWRIGHT_PACKAGE: ${{ runner.temp }}/hh-design-browser/node_modules/playwright
+          HH_PUBLIC_QA_ORIGIN: http://127.0.0.1:3100
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/hh-design-browser" --ignore-scripts --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/hh-design-browser/node_modules/.bin/playwright" install --with-deps chromium
+          npm run start -- --hostname 127.0.0.1 --port 3100 > "$RUNNER_TEMP/hh-design-next.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for _ in {1..30}; do
+            if curl --silent --fail --max-time 3 "$HH_PUBLIC_QA_ORIGIN/en/my-coach" > /dev/null; then
+              node scripts/verify-my-coach-design.mjs --prove-regression
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -n 80 "$RUNNER_TEMP/hh-design-next.log"
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.coach_design.outputs.applies == 'true' }}
+        with:
+          name: my-coach-design-guard
+          path: artifacts/my-coach-design/
+          if-no-files-found: ignore
+          retention-days: 7
   hh-merge-check:
     name: hh-merge-check
     # Required hh-merge-check owns the Core result and independently evaluated

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizeLighthouse, summarizePair } from "../scripts/report-home-mobile-compare.mjs";
 import { snapshot, assertHeroPreload } from "../scripts/measure-home-css-network.mjs";
+import { summarizeLighthouse, summarizePair } from "../scripts/report-home-mobile-compare.mjs";
 
 const fixture = (score, extra = {}) => ({
   lighthouseVersion: "13.6.0",
@@ -37,24 +37,20 @@ test("matched paired mobile-only median identifies pass/fail without hiding regr
   assert.throws(() => summarizePair(before,[{...after[0],settings:{formFactor:"desktop",throttlingMethod:"simulate"}},after[1]]));
 });
 
-test("network audit verifies the actual SSR persona, not a stale hardcoded image or unrelated preload", () => {
+test("network audit requires actual eager My Coach SSR portrait and matching preload", () => {
+  const image="/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp";
+  const other="/images/holistic-house/my-coach-motion/max-natural-calm-v2.webp";
   const scenic="/images/holistic-house/ideas-pine-reference.webp";
-  const current="/images/holistic-house/ali-inner-alchemist-hero.webp";
-  const previous="/images/holistic-house/my-coach-motion/max-living.webp";
-  const html=(image,preload=image,loading="eager",priority="high",includeScenic=false,includeHero=true)=>
-    '<link rel="preload" as="image" fetchpriority="high" href="'+preload+'">'+
-    (includeScenic?'<link rel="preload" as="image" fetchpriority="high" href="'+scenic+'">':'')+
-    (includeHero?'<div class="heroContent" data-home-ali-persona="alex"><img width="530" loading="'+loading+'" src="'+image+'" fetchPriority="'+priority+'" height="480"/></div>':'');
-  for(const image of [current,previous]){
-    const data=snapshot(html(image));
-    assert.equal(data.heroImage.src,image);
-    assert.doesNotThrow(()=>assertHeroPreload(data));
-    assert.doesNotThrow(()=>assertHeroPreload(snapshot(html(image,image,"eager","high",true))));
-  }
-  assert.throws(()=>assertHeroPreload(snapshot(html(current,previous))));
-  assert.throws(()=>assertHeroPreload(snapshot(html(current,scenic))));
-  assert.throws(()=>assertHeroPreload(snapshot(html(current,current,"lazy"))));
-  assert.throws(()=>assertHeroPreload(snapshot(html(current,current,"eager","low"))));
-  assert.throws(()=>assertHeroPreload(snapshot(html(current,current,"eager","high",true,false))));
-  assert.throws(()=>assertHeroPreload(snapshot(html("/unapproved.webp"))));
+  const portrait=(src=image,loading="eager",priority="high")=>'<span data-coach-motion-context="hero"><img src="'+src+'" loading="'+loading+'" fetchPriority="'+priority+'"></span>';
+  const fixture=(body=portrait(),preload=image)=>'<link rel="preload" as="image" fetchpriority="high" href="'+preload+'"><main data-my-coach-catalog=""><h1 id="my-coach-heading">My Coach</h1>'+body+'</main>';
+  assert.doesNotThrow(()=>assertHeroPreload(snapshot(fixture())));
+  assert.doesNotThrow(()=>assertHeroPreload(snapshot(fixture(portrait(other),other))));
+  for(const html of [
+    fixture(portrait(),other),fixture(portrait(),scenic),fixture(portrait(image,"lazy")),
+    fixture(portrait(image,"eager","low")),fixture(""),fixture(portrait()+portrait()),
+    fixture(portrait("/unapproved.webp"),"/unapproved.webp"),
+    fixture().replace('data-my-coach-catalog=""',''),fixture().replace('id="my-coach-heading"',''),
+    fixture()+'<div data-my-coach-intro-overlay></div>',
+    fixture()+'<div class="holistic-house-loading-scene_scene__legacy"></div>',
+  ]) assert.throws(()=>assertHeroPreload(snapshot(html)));
 });

@@ -4,7 +4,7 @@ import {createCoachActiveClock} from '../lib/coaching/coach-active-clock.mjs'
 import {readFileSync} from 'node:fs'
 import {CLARITY_DAY_ONE_BUDGETS,clarityDayOneScenario,clarityDayOneTimebox,clarityDayOneGapPlan,clarityDayOneBalanceSummary,clarityDayOneTimeGuidance} from '../lib/coaching/clarity-day-one-scenario.mjs'
 import {coachCourseProtocolGuidance,coachCourseCheckpointGuidance} from '../lib/coaching/coach-course-protocol-schema.mjs'
-test('v5 budgets, stages and all localized protocol fields',()=>{
+test('Day 1 budgets, stages and all localized protocol fields',()=>{
  for(const b of Object.values(CLARITY_DAY_ONE_BUDGETS))assert.equal(b.reduce((a,x)=>a+x,0),20)
  for(const l of ['ru','en','es']){
   const p=clarityDayOneScenario(l)
@@ -15,8 +15,36 @@ test('v5 budgets, stages and all localized protocol fields',()=>{
   assert.equal(p.fields.find(f=>f.id==='balance_review').progressStage,'balance')
  }
 })
+test('Day 1 rail uses field titles while the Director retains the authored questions',()=>{
+ for(const locale of ['ru','en','es']){
+  const scenario=clarityDayOneScenario(locale)
+  const {checkpoints}=coachCourseProtocolSchema('clarity_day_1',locale,{scenarioVersion:scenario.version})
+  for(const row of checkpoints){
+   assert.notEqual(row.label,row.question,row.id+' in '+locale)
+   assert.doesNotMatch(row.label,/[?¿]/)
+   assert.equal(row.question,scenario.fields.find(field=>field.id===row.id).question)
+  }
+ }
+})
+test('each approved active-time schedule preserves contact, integration and the 20-minute cap',()=>{
+ const stages=['situation','balance','verification','needs','support','integration','reserve']
+ const schedules={short:[2,6,1,5,3,2,1],normal:[3,6,1,4,3,2,1],long:[5,5,1,4,2,2,1]}
+ for(const [pace,minutes] of Object.entries(schedules)){
+  assert.equal(clarityDayOneTimebox(null,pace).stage,'contact')
+  let elapsed=0
+  for(const [index,duration] of minutes.entries()){
+   assert.equal(clarityDayOneTimebox(elapsed,pace).stage,stages[index])
+   elapsed+=duration*60
+   assert.equal(clarityDayOneTimebox(elapsed-1,pace).stage,stages[index])
+  }
+  assert.equal(clarityDayOneTimebox(1019,pace).close,false)
+  assert.equal(clarityDayOneTimebox(1020,pace).close,true)
+  assert.equal(elapsed,1200)
+  assert.equal(clarityDayOneTimebox(elapsed,pace).stage,'ended')
+ }
+})
 test('normal timing and reserved closing, not fabricated progress',()=>{
- for(const [t,s] of [[0,'situation'],[240,'balance'],[540,'verification'],[600,'needs'],[840,'support'],[960,'integration'],[1140,'reserve'],[1200,'ended']])assert.equal(clarityDayOneTimebox(t).stage,s)
+ for(const [t,s] of [[0,'situation'],[179,'situation'],[180,'balance'],[540,'verification'],[600,'needs'],[840,'support'],[1019,'support'],[1020,'integration'],[1140,'reserve'],[1200,'ended']])assert.equal(clarityDayOneTimebox(t).stage,s)
  assert.equal(clarityDayOneTimebox(null).stage,'contact')
  assert.equal(clarityDayOneTimebox(540).progressStage,'balance')
  assert.equal(clarityDayOneTimebox(1140).progressStage,'integration')
@@ -37,16 +65,16 @@ test('only confirmed valid numbers count; zero is real and no auto-priority',()=
  const r=clarityDayOneBalanceSummary([{id:'outer_body_health',status:'confirmed',current:0},{id:'outer_finance',status:'needs_confirmation',current:2},{id:'outer_relationships',status:'confirmed',current:8},{id:'outer_lifestyle',status:'confirmed',current:11}])
  assert.equal(r.coverage,2);assert.deepEqual(r.lowest,['body_health']);assert.deepEqual(r.highest,['relationships']);assert.equal(r.priority,null)
 })
-test('actual shared text/live prompt and timed checkpoint consume v5 policy',()=>{
- const p=coachCourseProtocolGuidance('clarity_day_1','ru')
- assert.match(p,/Clarity Day 1 v5.0/);assert.match(p,/Before any balance questions/);assert.match(p,/not two ratings/)
+test('actual shared text/live prompt and timed checkpoint consume the active Day 1 policy',()=>{
+ const p=coachCourseProtocolGuidance('clarity_day_1','ru',null,'clarity-20261130-timing')
+ assert.match(p,/Clarity Day 1 v6.0/);assert.match(p,/Before any balance questions/);assert.match(p,/not two ratings/)
  const opening={completed:true,answers:{focus:{kind:'goal'}}}
- assert.equal(coachCourseCheckpointGuidance('clarity_day_1','ru',opening,{conversationAct:'substantive_reply',timebox:{elapsedSeconds:960}}),clarityDayOneTimeGuidance(960))
- assert.equal(coachCourseCheckpointGuidance('clarity_day_1','ru',opening,{conversationAct:'correction',timebox:{elapsedSeconds:960}}),'')
+ assert.equal(coachCourseCheckpointGuidance('clarity_day_1','ru',opening,{conversationAct:'substantive_reply',dialogueRelease:'clarity-20261130-timing',timebox:{elapsedSeconds:1020}}),clarityDayOneTimeGuidance(1020))
+ assert.equal(coachCourseCheckpointGuidance('clarity_day_1','ru',opening,{conversationAct:'correction',timebox:{elapsedSeconds:1020}}),'')
  assert.match(coachCourseProtocolGuidance('clarity_day_2','ru'),/Shared flow/)
 })
 
-import {clarityDayOneStageView,openingStagePosition,courseStagePosition} from '../lib/coaching/coach-session-stage-view.mjs'
+import {clarityDayOneStageView,openingStagePosition,courseStagePosition,groupedSessionPosition} from '../lib/coaching/coach-session-stage-view.mjs'
 import {coachProtocolSessionControlUtterance,coachProtocolEvidenceVeto} from '../lib/coaching/coach-protocol-relevance.mjs'
 import {coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
 test('owner regression: interface commands are not goals, facts or a refusal of coaching',()=>{
@@ -145,8 +173,8 @@ test('server draft v5 preserves decision and moves directly to priority on refus
   return coachCourseGateView(value)
  }
  let view=run('course-gate-start')
- assert.equal(view.scenarioVersion,CLARITY_DAY_ONE_VERSION)
- assert.equal(view.review.version,CLARITY_DAY_ONE_REVIEW_VERSION)
+ assert.equal(view.scenarioVersion,'hh-clarity-day-one-v5')
+ assert.equal(view.review.version,'hh-coach-course-review-day-one-v5')
  for(const field of ['situation','feelings','impact']){
   assert.equal(view.prompt.fieldId,field)
   view=run('course-gate-answer',{promptId:view.prompt.id,content:'skip this question'})
@@ -291,9 +319,20 @@ test('restored verified minutes are frozen during recap, safety hold and unknown
  assert.ok(ui.includes('const courseClockHeld=courseResumeRequired||Boolean(courseGate?.step.paused)||clarityTimeUnknown'))
  assert.ok(ui.includes('!coachProfileOpenRef.current&&!courseClockHeld&&'))
  assert.ok(ui.includes('clarityVoiceActive,courseClockHeld,resumePending,restoredDraft])'))
- assert.ok(ui.includes('activeClockRef.current.restore(timeKnown?restoredTime.elapsedSeconds:p.durationSeconds||0)'))
+ const restoreTime=ui.match(/activeClockRef\.current\.restore\((timeKnown\?[^\n]+?)\)\);setSessionClockStarted\(true\)/)?.[1]
+ assert.ok(restoreTime)
+ const seconds=new Function('timeKnown','restoredTime','restoredLogicalTime','p','return '+restoreTime)
+ assert.equal(seconds(true,{elapsedSeconds:420},{historyKnown:true,elapsedSeconds:900},{durationSeconds:1200}),420)
+ assert.equal(seconds(false,null,{historyKnown:true,elapsedSeconds:240},{durationSeconds:900}),240)
+ assert.equal(seconds(false,null,{historyKnown:false,elapsedSeconds:900},{durationSeconds:180}),180)
+ assert.equal(seconds(false,null,null,{}),0)
  assert.ok(ui.includes("if(payload.action==='course-gate-continue')setCourseResumeRequired(false)"))
- assert.ok(ui.includes('&&!clarityTimeUnknown?Math.floor(activeSessionSeconds):null'))
+ const unknownExpression=ui.match(/const sessionTimeUnknown=([^\n]+)/)?.[1]
+ assert.ok(unknownExpression)
+ const unknown=new Function('clarityTimeUnknown','draftClockEligible','logicalTime','return '+unknownExpression)
+ for(const [clarity,draft,time,expected] of [[true,false,null,true],[true,true,{historyKnown:true},true],[false,true,null,true],[false,true,{historyKnown:false},true],[false,true,{historyKnown:true},false],[false,false,null,false]])
+  assert.equal(unknown(clarity,draft,time),expected)
+ assert.ok(ui.includes('&&!sessionTimeUnknown?Math.floor(activeSessionSeconds):null'))
  const clock=createCoachActiveClock()
  assert.equal(clock.restore(420),420)
  assert.equal(clock.sample(10000),420)
@@ -323,11 +362,12 @@ test('live course panel keeps authored wheel checkpoints in the same six groups 
  }
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const card=readFileSync(new URL('../components/my-coach-session-state-card.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes("courseProtocol={coreMode==='course'}"))
-  assert.ok(ui.includes('const stagePosition=approvedClarity?.position||groupedSessionPosition'))
+ assert.ok(ui.includes('contractKind={sessionContract.kind}'))
+  assert.ok(ui.includes('const stagePosition=acquaintanceProgress?.position||approvedClarity?.position||groupedSessionPosition'))
   assert.ok(ui.includes('position={approvedClarity?.core||detailPosition}'))
   assert.ok(ui.includes('clarityVersionedStageView(selectedCourseId,openingPosition,detailPosition'))
- assert.ok(card.includes('{!courseProtocol&&<section className={styles.informationSection}'))
+ assert.ok(card.includes("const standardInformation=contractKind==='profile'||contractKind==='free-method'"))
+ assert.ok(card.includes("{(standardInformation||contractKind==='acquaintance')&&<section"))
  assert.ok(card.includes('data-coach-preferred-name'))
 })
 
@@ -374,4 +414,20 @@ test('explicit opening refusal stops the bound relay, not ordinary protocol requ
  const transport=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  assert.ok(transport.includes('if(decision===true){stop();return true}'))
  assert.ok(transport.includes("if(r?.claritySelection){stopCourseRelay(r,'idle');return}"))
+})
+
+test('unversioned day one resumes only its own legacy fields in all three locales',async()=>{
+ const {resolveSessionContract}=await import('../lib/coaching/coach-course-protocol-schema.mjs')
+ for(const locale of ['en','ru','es']){
+  const contract=resolveSessionContract({entryKind:'course',courseSessionId:'clarity_day_1',resume:true,scenarioVersion:null,dialogueRelease:null,locale})
+  assert.equal(contract.kind,'course-ready')
+  assert.equal(contract.stages,null)
+  const opening=openingStagePosition(coachOpeningProgress({turns:[],locale}),locale)
+  const core=courseStagePosition(contract.schema.checkpoints.map(field=>({...field,status:'not_explored'})),{allowProvisional:false})
+  const groups=groupedSessionPosition(opening,core,{mode:'course',courseId:contract.courseSessionId,courseStages:contract.stages,locale,openingActive:true})
+  const rows=groups.rows.flatMap(group=>group.coreChildren)
+  assert.deepEqual(rows.map(row=>row.id).sort(),contract.schema.checkpoints.map(row=>row.id).sort())
+  assert.ok(rows.some(row=>row.id==='request'))
+  assert.ok(!rows.some(row=>row.id==='balance_consent'))
+ }
 })

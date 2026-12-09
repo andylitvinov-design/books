@@ -2,46 +2,24 @@
 import {useEffect,useMemo,useState} from 'react'
 import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseTitle,coachCourseDetailsHref,coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import Link from 'next/link'
-import {ArrowRight,BookOpen,Briefcase,ChevronRight,Flower2,MessageCircle,Target} from 'lucide-react'
+import {ArrowRight,BookOpen,ChevronRight,Flower2,MessageCircle,Target} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
-import {combineMyPageCourses,savedCoachCourseTitle} from '@/lib/app/my-page-courses.mjs'
+import {combineMyPageCourses} from '@/lib/app/my-page-courses.mjs'
 import {CoursePurchaseHistory} from '../commerce/course-purchase-history'
-import {clarityMyPageRunHref} from '@/lib/coaching/clarity-resume-scope.mjs'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
-import {guideGoalProgress} from '@/lib/app/daybook-guide.mjs'
-import {profileDaybookHref} from '@/lib/profile/profile-daybook-route.mjs'
+import {guideGoalV2Progress} from '@/lib/app/daybook-guide.mjs'
+import {courseView,COURSE_COPY as COPY} from './my-page-course-view'
 import ProfileGoalConsole,{goalList} from './profile-goal-console'
+import {daybookCourseChoices,daybookGoalSessions} from '@/lib/app/my-page-daybook.mjs'
+import {expressRelaxJournalProgress} from '@/lib/coaching/express-relax.mjs'
+import {daybookIndependentPracticeCoaches} from '@/lib/app/my-page-daybook.mjs'
 import profileStyles from './profile-personal-summary.module.css'
 import styles from './my-page-courses.module.css'
 
-const COPY={
- en:{title:'My Courses',all:'All my courses',loading:'Loading your courses…',empty:'No courses started yet.',partial:'Some course history is unavailable or incomplete.',retry:'Try again',growth:'Personal course',calm_balance:'Calm & Balance',business_focus:'Focus & Productivity',confidence:'Confidence & Inner Strength',reiki:'Reiki Practitioner',business:'90-day business programme',coach:'My Coach',run:'Course',session:'Session',minutes:'min',lessons:'lessons',days:'days',slides:'Saved position',saved:'Saved sessions',active:'Continue',paused:'Paused',setup:'Continue setup',completed:'Completed',closed:'Archived',unknown:'Progress unavailable',progress:'Course progress',time:'Coaching time',review:'Open history'},
- ru:{title:'Мои курсы',all:'Все мои курсы',loading:'Загружаем ваши курсы…',empty:'Вы ещё не начали ни одного курса.',partial:'Часть истории курсов недоступна или загружена не полностью.',retry:'Повторить',growth:'Персональный курс',calm_balance:'Антистресс',business_focus:'Фокус и продуктивность',confidence:'Уверенность и опора',reiki:'Практик Рейки',business:'Бизнес-программа на 90 дней',coach:'Мой коуч',run:'Курс',session:'Сессия',minutes:'мин',lessons:'уроков',days:'дней',slides:'Сохранённая позиция',saved:'Сохранённые сессии',active:'Продолжить',paused:'На паузе',setup:'Продолжить настройку',completed:'Завершён',closed:'В архиве',unknown:'Прогресс недоступен',progress:'Прогресс курса',time:'Время коучинга',review:'Открыть историю'},
- es:{title:'Mis cursos',all:'Todos mis cursos',loading:'Cargando tus cursos…',empty:'Todavía no has iniciado ningún curso.',partial:'Parte del historial de cursos no está disponible o está incompleto.',retry:'Reintentar',growth:'Curso personal',calm_balance:'Antiestrés',business_focus:'Enfoque y productividad',confidence:'Confianza y fortaleza interior',reiki:'Practicante de Reiki',business:'Programa empresarial de 90 días',coach:'Mi coach',run:'Curso',session:'Sesión',minutes:'min',lessons:'lecciones',days:'días',slides:'Posición guardada',saved:'Sesiones guardadas',active:'Continuar',paused:'En pausa',setup:'Continuar configuración',completed:'Completado',closed:'Archivado',unknown:'Progreso no disponible',progress:'Progreso del curso',time:'Tiempo de coaching',review:'Abrir historial'}
-}
 const CABINET={
  en:{explore:'Explore programs',newGoal:'Create a new goal',manage:'Open course',details:'Program details',coach:'My Coach',settings:'Settings',reports:'My reports',sessions:'My sessions',videos:'MyVideo',start:'Start program'},
  ru:{explore:'Выбрать программу',newGoal:'Создать новую цель',manage:'Открыть курс',details:'О программе',coach:'Мой коуч',settings:'Настройки',reports:'Мои отчёты',sessions:'Мои сессии',videos:'MyVideo',start:'Начать программу'},
  es:{explore:'Explorar programas',newGoal:'Crear una nueva meta',manage:'Abrir curso',details:'Detalles del programa',coach:'Mi coach',settings:'Ajustes',reports:'Mis informes',sessions:'Mis sesiones',videos:'MyVideo',start:'Iniciar programa'}
-}
-function courseView(c,locale,t){
- const root='/'+locale,appRoot='/'+(locale==='es'?'en':locale)+'/app'
- const fallback=c.done===null||c.total===null?'':c.done+'/'+c.total
- switch(c.kind){
-  case 'self-discovery':return {title:coachCourseTitle('self-discovery',locale),detail:[fallback?fallback+' '+({en:'tests',ru:'тестов',es:'pruebas'}[locale]):'',c.axes+'/16 '+({en:'axes',ru:'осей',es:'ejes'}[locale])].filter(Boolean).join(' · '),href:root+'/app/daybook/self-discovery?theme=all&view=results',Icon:BookOpen}
-  case 'goal':return {art:/health|здоров|salud|well.?being/i.test(c.title)?'health':/money|деньг|финанс|dinero|finanz/i.test(c.title)?'money':'goal',title:c.title,detail:c.progress?c.progress.completedWeeks+'/8 '+({en:'weeks',ru:'недель',es:'semanas'})[locale]:'',href:c.progress?.next?profileDaybookHref(root+'/app',c.id,c.progress.next.week,c.progress.next.step):profileDaybookHref(root+'/app',c.id),Icon:Target}
-  case 'growth':return {art:c.courseId==='anti-stress-skills'||c.presetId==='calm_balance'?'antistress':'growth',title:coachCourseTitle(c.courseId,locale)||t[c.presetId]||t.growth,detail:fallback?fallback+' '+t.lessons:'',href:appRoot+'/course?view=courses&courseId='+encodeURIComponent(c.id),Icon:BookOpen}
-  case 'reiki':return {title:t.reiki,detail:fallback?(c.state==='completed'?fallback+' · '+t.completed:t.slides+' · '+fallback):'',href:root+'/academy/principles-of-energywork/learn'+(c.slideId?'?slide='+encodeURIComponent(c.slideId):''),Icon:Flower2}
-  case 'business':return {title:t.business,detail:fallback+' '+t.days,href:appRoot+'/business',Icon:Briefcase}
-  case 'clarity':{
-   const href=clarityMyPageRunHref(locale,c)
-   return href?{title:coachCourseTitle('clarity',locale)+' · '+t.run+' '+c.ordinal,detail:[c.day?t.session+' '+c.day+'/3':'',t.time+' '+Math.floor(c.done/60000)+'/60 '+t.minutes].filter(Boolean).join(' · '),href,Icon:MessageCircle}:null
-  }
-  case 'legacy':{
-   return {art:c.group==='antistress'?'antistress':'clarity',title:savedCoachCourseTitle(c.group,locale)||t.coach,detail:t.saved+' · '+c.done,href:appRoot+'/my-coaching-plan?tab=reports',Icon:c.group==='goal'?Target:MessageCircle}
-  }
-  default:return null
- }
 }
 function ProgressRing({percent,label,unknown}){
  const known=Number.isInteger(percent)&&percent>=0&&percent<=100
@@ -102,18 +80,21 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
  const goalSnapshot=accountId&&goalState?.owner===accountId&&goalState.retry===retry&&goalState.lang===lang?goalState:null
  const snapshot=useMemo(()=>goalSnapshot?{...goalSnapshot,onRetry:()=>setRetry(n=>n+1)}:null,[goalSnapshot])
  const goalRows=useMemo(()=>goalList(goalSnapshot?.plan).map(goal=>{
-  const id=String(goal.id),progress=guideGoalProgress(goalSnapshot?.entries,id)
+  const id=String(goal.id),progress=guideGoalV2Progress(goalSnapshot?.entries,id)
   return {key:'goal:'+id,kind:'goal',id,title:goal.title,state:progress?.next===null?'completed':'active',percent:progress?.percent??null,progress}
  }),[goalSnapshot])
  const root='/'+(lang==='es'?'en':lang)+'/app', localRoot='/'+lang
  const rows=useMemo(()=>[...goalRows,...(current?.courses||[])],[goalRows,current])
+ // The goal workbook already reads the owner's journal. Reuse that exact
+ // snapshot for Express rather than reading every page of the journal twice.
+ const expressJournal=useMemo(()=>goalRows.length?{phase:goalSnapshot?.entriesError?'failed':Array.isArray(goalSnapshot?.entries)?'ready':'loading',progress:Array.isArray(goalSnapshot?.entries)?expressRelaxJournalProgress(goalSnapshot.entries,{complete:true}):null,independentCoaches:daybookIndependentPracticeCoaches(goalSnapshot?.entries)}:null,[goalRows.length,goalSnapshot])
  useEffect(()=>{
   if(!onSummary||!accountId)return
   const eligible=rows.filter(c=>!['legacy'].includes(c.kind)&&c.state!=='closed')
   const done=eligible.filter(c=>c.state==='completed').length
   const complete=Boolean(current&&!current.partial&&goalSnapshot&&!goalSnapshot.error&&!goalSnapshot.entriesError&&goalSnapshot.entries!==null)
-  onSummary({owner:accountId,plan:goalSnapshot?.plan||null,planFailed:!!goalSnapshot?.error,focus:goalRows[0]?.title||null,done,total:eligible.length,percent:complete&&eligible.length?Math.round(100*done/eligible.length):null})
- },[accountId,rows,current,goalSnapshot,goalRows,onSummary])
+  onSummary({owner:accountId,plan:goalSnapshot?.plan||null,planFailed:!!goalSnapshot?.error,focus:goalRows[0]?.title||null,goalCount:goalSnapshot&&!goalSnapshot.error?goalRows.length:null,done,total:eligible.length,ready:Boolean(current&&goalSnapshot),partial:Boolean(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError),active:complete?eligible.filter(c=>c.state==='active').length:null,goals:goalRows.map(g=>({id:g.id,title:g.title})),expressJournal,choices:daybookCourseChoices(rows,c=>courseView(c,lang,t),{locale:lang,goalCourseTitle:coachCourseTitle('goal',lang),goalSessionsFor:c=>daybookGoalSessions(c.id,lang,goalSnapshot?.entries)}),percent:complete&&eligible.length?Math.round(100*done/eligible.length):null})
+ },[accountId,rows,current,goalSnapshot,goalRows,onSummary,lang,t,expressJournal])
  const [showAvailable,setShowAvailable]=useState(false)
  const canExplore=Boolean(current&&goalSnapshot&&!goalSnapshot.error)
  const entryAction={
@@ -161,7 +142,7 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
   {(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError)&&<div className={styles.notice} role="status">{t.partial} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></div>}
   {canExplore&&<div id="my-course-discovery" className={styles.discovery} hidden={rows.length>0&&!showAvailable}>
    <h3>{labels.explore}</h3>
-   <Link className={styles.secondary} href={localRoot+'/app/daybook?start=vector'} prefetch={false}>{labels.newGoal}<ArrowRight size={16}/></Link>
+   <Link className={styles.secondary} href={localRoot+'/app/daybook?start=vector&goalVersion=2'} prefetch={false}>{labels.newGoal}<ArrowRight size={16}/></Link>
    <div className={styles.list}>{available.map(item=>{
     const content=<><Link className={styles.resume} href={item.href} prefetch={false}>{item.action||labels.start}<ArrowRight size={18}/></Link>{item.details&&item.details!==item.href&&<Link className={styles.secondary} href={item.details} prefetch={false}>{labels.details}<ArrowRight size={16}/></Link>}</>
     return expand(item.key,item,null,'','',content,'available')

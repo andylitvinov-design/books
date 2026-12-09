@@ -4,7 +4,10 @@ import {useEffect, useRef, useState} from 'react'
 import {ChevronRight, MessagesSquare} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {acquaintanceScenario} from '@/lib/coaching/coach-acquaintance.mjs'
+import {ACQUAINTANCE_V5_SCENARIO_VERSION} from '@/lib/coaching/acquaintance-v5-scenario.mjs'
 import {getCoachPersona} from '@/lib/coaching/persona-registry.mjs'
+import MyPageAcquaintanceReview from './my-page-acquaintance-review'
+import AcquaintanceProtocol from '../my-coach-acquaintance-protocol'
 import styles from './my-page-client-profile.module.css'
 
 const endpoint = 'my-coach/acquaintance'
@@ -34,6 +37,14 @@ const copy = {
     disable: 'Desactivar el guardado de respuestas', permissions: 'Ajustes del perfil y de la memoria de IA', aiPermissions: 'Permisos permanentes para la memoria de IA', memory: 'Guardar los datos aprobados en la memoria cifrada de mi cuenta', sensitive: 'Incluir los detalles personales y emocionales que apruebe', external: 'Permitir el procesamiento externo por IA de los datos aprobados. Los encuentros usan Google Gemini Live.', saveConsent: 'Guardar permisos', clear: 'Eliminar el perfil de presentación', confirmClear: 'Eliminar definitivamente mi perfil de presentación y el historial de encuentros', confirmRemove: 'Confirmar eliminación',
   },
 }
+const progressCopy={
+ en:{title:'Confirmed topics',startedWith:'Started with',continue:'Continue introduction',unavailable:'Voice continuation is currently unavailable.',
+  status:{confirmed:'Confirmed',pending:'Awaiting confirmation',partial:'Partially answered',stale:'Needs an update',awaiting_answer:'Awaiting answer',skipped:'Skipped',private:'Hidden or removed',unknown:'Open'}},
+ ru:{title:'Подтверждённые темы',startedWith:'Начали с коучем',continue:'Продолжить знакомство',unavailable:'Голосовое продолжение сейчас недоступно.',
+  status:{confirmed:'Подтверждено',pending:'Ожидает подтверждения',partial:'Частично отвечено',stale:'Требует сверки',awaiting_answer:'Ожидает ответа',skipped:'Пропущено',private:'Скрыто или удалено',unknown:'Открыто'}},
+ es:{title:'Temas confirmados',startedWith:'Comenzó con',continue:'Continuar la presentación',unavailable:'La continuación por voz no está disponible.',
+  status:{confirmed:'Confirmado',pending:'Pendiente de confirmación',partial:'Respuesta parcial',stale:'Requiere revisión',awaiting_answer:'Pendiente de respuesta',skipped:'Omitido',private:'Oculto o eliminado',unknown:'Abierto'}},
+}
 const consentLabels = {memory_enabled:'memory', sensitive_enabled:'sensitive', third_party_inference_enabled:'external'}
 const preferences = new Set(['conversation_style', 'boundaries', 'expectations'])
 
@@ -50,7 +61,7 @@ export default function MyPageAcquaintanceProfile({accountId, locale}) {
 }
 
 function Editor({accountId, lang}) {
-  const t = copy[lang], scenario = acquaintanceScenario(lang)
+  const t = copy[lang], progress=progressCopy[lang], scenario = acquaintanceScenario(lang)
   const [data, setData] = useState(null), [error, setError] = useState(''), [notice, setNotice] = useState('')
   const [attempt, setAttempt] = useState(0), [busy, setBusy] = useState(false), [consent, setConsent] = useState({})
   const [edit, setEdit] = useState(null), [removing, setRemoving] = useState(false), [deleting, setDeleting] = useState(false)
@@ -58,12 +69,12 @@ function Editor({accountId, lang}) {
   useEffect(()=>{
     const controller = new AbortController()
     setError(''); setData(null); setEdit(null); setDeleting(false); setRemoving(false)
-    appFetch(endpoint, undefined, 'GET', {accountId, signal:controller.signal}).then(view=>{
+    appFetch(endpoint+'?archiveLocale='+lang, undefined, 'GET', {accountId, signal:controller.signal}).then(view=>{
       if (!view?.memoryConsent || !Array.isArray(view.profile)) throw Error('INVALID_VIEW')
       if (!controller.signal.aborted) { setData(view); setConsent(view.memoryConsent) }
     }).catch(()=>{if (!controller.signal.aborted) setError('failed')})
     return ()=>controller.abort()
-  },[accountId, attempt])
+  },[accountId, attempt, lang])
 
   async function write(body) {
     if (!data || pending.current) return
@@ -89,7 +100,13 @@ function Editor({accountId, lang}) {
   const support = scenario.stages.find(stage=>stage.id==='support').fields
   groupIds.push(support.filter(id=>!preferences.has(id)), support.filter(id=>preferences.has(id)))
   const questions = new Map(scenario.questions.map(q=>[q.field,q.question]))
-  const missing = scenario.questions.filter(question=>!fields.has(question.field))
+  const v5=acquaintanceScenario(lang,ACQUAINTANCE_V5_SCENARIO_VERSION)
+  const v5Questions=v5.questions.filter(q=>q.id.endsWith('.1'))
+  const legacyFields=new Set(groupIds.flat())
+  v5.stages.forEach((stage,index)=>groupIds[index].push(...stage.fields.filter(id=>!legacyFields.has(id))))
+  v5Questions.forEach(q=>questions.set(q.field,q.label))
+  const coverage=(data?.topicCoverage||[]).filter(row=>Object.hasOwn(progress.status,row.status)&&questions.has(row.field))
+  const missing = v5Questions.filter(question=>!fields.has(question.field))
   const adding = Boolean(edit && !fields.has(edit.id))
   const consentChanged = data && Object.keys(consentLabels).some(key=>consent[key]!==data.memoryConsent[key])
   return <div id="acquaintance-profile-content" className={styles.editor} aria-busy={busy}>
@@ -97,6 +114,15 @@ function Editor({accountId, lang}) {
     {notice && <p role="status">{t[notice]}</p>}
     {!data && !error && <p role="status">{t.loading}</p>}
     {data && <>
+      {coverage.length>0&&<details data-acquaintance-topic-coverage>
+        <summary>{progress.title} · {coverage.filter(row=>row.status==='confirmed').length}/{coverage.length}</summary>
+        <ul>{coverage.map(row=><li key={row.id}>{questions.get(row.field)} · {progress.status[row.status]}</li>)}</ul>
+      </details>}
+      {data.pendingQuestion&&<p data-acquaintance-pending-question>{data.pendingQuestion}</p>}
+      {data.continuation?<a className={styles.secondary} href={data.continuation.href}>{progress.continue}</a>:
+        data.continuationUnavailable&&<p role="status">{progress.unavailable}</p>}
+      {data.encounter?.transport==='gemini_live_duplex'&&data.encounter.phase==='ended'&&!data.encounter.reviewed&&
+        <MyPageAcquaintanceReview accountId={accountId} encounterId={data.encounter.id} locale={lang} onReviewed={()=>setAttempt(n=>n+1)}/>}
       {data.updatedAt && <p>{t.updated} · <time dateTime={new Date(data.updatedAt).toISOString()}>{new Date(data.updatedAt).toLocaleString(lang)}</time></p>}
       {!fields.size && <p>{t.empty}</p>}
       {data.ownerProfileEditable && missing.length>0 && (adding ?
@@ -127,7 +153,16 @@ function Editor({accountId, lang}) {
         </div>)}
       </fieldset>)}
       {data.encounters?.length>0 && <details><summary>{t.history} ({data.encounters.length})</summary><ul>
-        {data.encounters.map(row=><li key={row.id}>{getCoachPersona(row.personaId)?.name?.[lang] || row.personaId} · {new Date(row.startedAt).toLocaleString(lang)} · {row.reviewed?t.reviewed:t.draft}</li>)}
+        {data.encounters.map(row=>{
+          const session=data.encounter?.id===row.id?data.encounter:data.sessions?.find(item=>item.id===row.id)
+          const name=getCoachPersona(row.personaId)?.name?.[lang]||row.personaId
+          const origin=row.originPersonaId!==row.personaId?getCoachPersona(row.originPersonaId)?.name?.[lang]:null
+          const active=data.encounter?.id===row.id&&session?.phase!=='ended'&&session?.transport==='gemini_live_duplex'
+          return <li key={row.id}>{name} · {new Date(row.startedAt).toLocaleString(lang)} · {row.reviewed?t.reviewed:t.draft}
+            {origin&&<small> · {progress.startedWith} {origin}</small>}
+            {session?.protocol&&!active&&<AcquaintanceProtocol protocol={session.protocol} archiveTemplate={session.archiveTemplate} locale={lang} reviewed={session.reviewed} turns={session.turns}/>}
+          </li>
+        })}
       </ul></details>}
       <details><summary>{t.permissions}</summary>
       {data.ownerProfileEditable && <p>{t.manual}</p>}

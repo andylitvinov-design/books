@@ -14,6 +14,7 @@ import {useSearchParams} from 'next/navigation'
 import {reportDaybookWeek} from '@/lib/consultations/report-program.mjs'
 import DaybookWeekReports from './daybook-week-reports'
 import CoachingCourseDashboard from './coaching-course-dashboard'
+import NativeCourseCheckpointArchive from './native-course-checkpoint-archive'
 import DaybookGames from './daybook-games'
 import {gameProgress} from '@/lib/app/daybook-games.mjs'
 import {clarityPracticeNotes} from '@/lib/app/clarity-practice.mjs'
@@ -25,6 +26,7 @@ import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {CLARITY_SYLLABUS,CLARITY_TASKS,CLARITY_DAY_COUNT,clarityDayTag,clarityDayNotes,clarityRecordedDays,clarityLegacyNotes,clarityLocale,clarityDaybookPath} from '@/lib/app/clarity-program.mjs'
 import {programContinuation,programDaybookPath,programOnboardingPath} from '@/lib/app/program-daybook-entry.mjs'
+import {pageAuthReturnPath} from '@/lib/app/page-auth-continuation.mjs'
 import {stageCoachCourseChoice} from '@/lib/app/coach-course-choice.mjs'
 import css from './clarity-program.module.css'
 const COPY={
@@ -141,7 +143,8 @@ function useProgramStart(locale,program){
  const gate=useGooglePageAction({locale:lang,continuation:programContinuation(program),kind:'program',check:'bootstrap?view=portrait',
   onAuthorized:({coachId},boot)=>{
    if(program==='clarity'&&coachId)stageCoachCourseChoice(program,coachId,boot.account.id)
-   window.location.assign(boot.account.onboardingState==='active'?programDaybookPath(lang,program):programOnboardingPath(lang,program))
+   const destination=program==='self-discovery-v13'?pageAuthReturnPath(window.location.href,programContinuation(program),lang)||programDaybookPath(lang,program):programDaybookPath(lang,program)
+   window.location.assign(boot.account.onboardingState==='active'?destination:programOnboardingPath(lang,program))
   }})
  return {lang,t,busy:gate.busy,error:gate.error&&!gate.open,begin:(coachId=null)=>gate.begin({coachId}),
   join:gate.open?<ReikiJoinDialog mode="coach" locale={lang} busy={gate.busy} error={gate.error?t.authError:''} onGoogle={()=>void gate.signIn()} onDismiss={gate.dismiss}/>:null}
@@ -250,7 +253,7 @@ export function ClarityDaybook({locale='en',accountId,entries:allEntries,hasMore
   <CoachingCourseDashboard key={accountId} accountId={accountId} locale={lang} program="clarity" title={t.title} sessions={days} selected={day} onSelect={chooseDay} practiceCounts={counts} loaded={!hasMore} 
    practiceFlow={onClose=><DaybookGames day={day} accountId={accountId} locale={lang} entries={entries} hasMore={hasMore} loadingAll={loadingAll} loadError={loadError} onLoadAll={onLoadAll} onSaved={entry=>{setSelected(day);onSaved(entry)}} onSessionLost={onSessionLost} onClose={onClose} onNextDay={()=>{chooseDay(Math.min(day+1,3));onClose()}}/>}
    results={<><ClarityCourseResults state={resultState} day={day} locale={lang} entries={entries} hasMore={hasMore} loadingAll={loadingAll} onLoadAll={onLoadAll} loadError={loadError}/><DaybookWeekReports key={accountId+':clarity'} locale={lang} accountId={accountId} program="clarity" week={day} showEmpty/></>}
-   protocol={<ClarityCourseProtocol key={day} state={resultState} day={day} locale={lang} accountId={accountId} onSessionLost={onSessionLost}/>}
+   protocol={<><ClarityCourseProtocol key={day} state={resultState} day={day} locale={lang} accountId={accountId} onSessionLost={onSessionLost}/><NativeCourseCheckpointArchive accountId={accountId} program="clarity" sessionId={'clarity_day_'+day} locale={lang} entries={allEntries} hasMore={hasMore} busy={loadingAll} onMore={onLoadAll} error={loadError}/></>}
    sessionAvailable={false}
    sessionStatus={<ClarityCourseStatus state={resultState} day={day} locale={lang}/>}
    homeworkStatus={resultState.phase==='ready'&&!hasMore&&homeworkTotal>0?{label:homeworkDone+'/'+homeworkTotal,complete:homeworkDone===homeworkTotal}:null}

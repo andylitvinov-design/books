@@ -134,3 +134,21 @@
   .page .myPageBrand button::before { content:''; position:absolute; inset:5px 0; border:1px solid #c8a66c; border-radius:999px; }
   .page[data-cabinet-theme="daybook"] .socialModes a { min-height:40px; padding-block:6px; }
 }
+
+/* Three equally sized cabinet tabs, without changing the site dock. */
+.page[data-cabinet-theme="daybook"] .socialModes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.page[data-cabinet-theme="daybook"] .socialModes a{min-height:44px;font:700 clamp(15px,4vw,22px)/1.2 Georgia,serif}
+.page [hidden]{display:none!important}
+
+/* Keep the approved warm profile palette; do not restyle Daybook, Work or the shared dock. */
+.page[data-my-page-view="profile"]{background:radial-gradient(ellipse at 85% 5%,#604426 0,transparent 55%),linear-gradient(180deg,#281c0f 5%,#3a2918 62%,#80623b 100%);padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.page[data-my-page-view="profile"] .socialModes a[aria-current="page"]{border-color:#dfbc74;box-shadow:0 0 8px #e6c06d45}
+
+/* Only the Daybook tab transitions from the dark shared masthead to a warm
+   cream canvas. Profile and Work deliberately retain their existing colors. */
+.page[data-cabinet-theme="daybook"][data-my-page-view="daybook"] {
+  background:linear-gradient(180deg,#262615 0,#332c17 82px,#c4a46e 205px,#f4e3bc 355px,#f8ebd1 100%);
+}
+.page[data-cabinet-theme="daybook"][data-my-page-view="daybook"] .socialModes a[aria-current="page"] {
+  border-color:#f2da9d;box-shadow:0 0 0 1px #f2da9d66,0 2px 8px #dfbf7366;
+}

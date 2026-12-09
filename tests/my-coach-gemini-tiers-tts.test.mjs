@@ -147,7 +147,7 @@ test('Gemini TTS rejects malformed RIFF chunks, stereo and non-24kHz PCM',async(
   }
 })
 
-test('runtime wiring keeps server Director, quotas, WAV player and Gemini Live off',()=>{
+test('runtime keeps text Director and standalone codecs while My Coach dynamic speech stays unavailable',()=>{
   const brain=source('lib/app/coaching-brain.js')
   const route=source('app/api/app/[...path]/route.js')
   const tts=source('app/api/app/my-coach/voice/synthesize/route.js')
@@ -162,10 +162,11 @@ test('runtime wiring keeps server Director, quotas, WAV player and Gemini Live o
   assert.match(tts,/consumeRate\(config/)
   assert.match(tts,/audio\/wav/)
   assert.match(ui,/geminiVoiceByLocale/)
-  assert.match(ui,/const usingExistingVoice=geminiVoiceTier==='existing'/)
-  assert.match(ui,/geminiVoiceReady\?geminiVoiceTier:null/)
-  assert.match(ui,/const chosenCloudAgreed=usingExistingVoice\?cloudAgreed:geminiVoiceReady/)
-  assert.ok(ui.includes('const chosenCloudAvailable=usingExistingVoice?(lockedSessionVoice?matchingFreeVoice:cloudAvailable):geminiVoiceReady'))
+  assert.match(ui,/const geminiVoiceReady=false/)
+  assert.doesNotMatch(ui,/chosenCloudProvider|chosenCloudAvailable|chosenCloudAgreed/)
+  assert.doesNotMatch(ui,/fetch\('\/api\/app\/my-coach\/voice\/synthesize'/)
+  assert.match(tts,/const myCoachDynamicSpeechEnabled=\(\)=>false/)
+  assert.match(tts,/if\(!myCoachDynamicSpeechEnabled\(\)\)throw new AppError\('MY_COACH_TTS_DISABLED',503\)/)
   assert.match(ui,/geminiTextPrivacyDetails/)
   assert.match(ui,/geminiVoicePrivacyDetails/)
   assert.match(ui,/data-gemini-voice-consent/)
@@ -201,4 +202,24 @@ test('session TTS locks every approved RU/EN voice while explicit historical rec
       return {ok:true,status:200,json:async()=>({steps:[{type:'model_output',content:[{type:'audio',data:makeMonoPcmWav().toString('base64')}]}]})}
     }})
   }
+})
+
+
+test('Carmen editorial TTS rejects arbitrary text, unapproved voice, locale, preview and paid provider',async()=>{
+ const {carmenEditorialPresentation,carmenVocalDirection}=await import('../lib/coaching/carmen-editorial-audio.mjs')
+ const {coachVocalDelivery}=await import('../lib/coaching/gemini-voice-catalog.mjs')
+ for(const locale of ['ru','en']){
+  const p=carmenEditorialPresentation(locale)
+  const request={provider:'gemini_tts_free',personaId:'carmen',locale,voiceName:'Despina',text:p.text,voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true}
+  assert.throws(()=>normalizeGeminiCoachTtsInput(request),/GEMINI_COACH_TTS_INVALID/)
+  const input=normalizeGeminiCoachTtsInput(request,{preserveRecordedVoice:true})
+  assert.equal(input.voiceName,'Despina');assert.equal(input.text,p.text)
+  for(const change of [{text:'Unapproved private text'},{voiceName:'Kore'},{locale:'es'},{provider:'gemini_tts_paid'},{preview:true},{trainingUseConsent:false}])assert.throws(()=>normalizeGeminiCoachTtsInput({...request,...change},{preserveRecordedVoice:true}),/GEMINI_COACH_TTS_INVALID/)
+  assert.equal(coachVocalDelivery('carmen',locale,'Despina'),carmenVocalDirection(locale,'Despina'))
+  assert.equal(allowedGeminiCoachVoice('carmen','Despina'),false,'general persona admission still closed')
+  let calls=0;const wav=makeMonoPcmWav()
+  const received=await synthesizeGeminiCoachTts({config:geminiCoachTtsConfig(free,'gemini_tts_free'),input,fetcher:async(_url,req)=>{calls++;const b=JSON.parse(req.body);assert.equal(b.generation_config.speech_config[0].voice,'Despina');assert.equal(b.input[0].content[0].text,p.text);assert.equal(b.input[0].content[0].annotations[0].style,carmenVocalDirection(locale,'Despina'));assert.equal(b.store,false);return {ok:true,json:async()=>({output_audio:{data:wav.toString('base64')}})}}})
+  assert.deepEqual(received,wav);assert.equal(calls,1)
+  await assert.rejects(synthesizeGeminiCoachTts({config:geminiCoachTtsConfig(free,'gemini_tts_free'),input:{...input,text:'injected'},fetcher:async()=>{throw Error('unexpected call')}}),/GEMINI_COACH_TTS_DISABLED/)
+ }
 })

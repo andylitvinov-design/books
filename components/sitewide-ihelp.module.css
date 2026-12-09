@@ -249,3 +249,14 @@
 }
 .chat :global([data-hh-agent-preview][data-page-help]:not([data-has-messages])>form:not([data-gemini-pending="true"]):not([data-voice-onboarding="true"])>div>button[type="submit"]){margin-left:auto;width:46px;min-width:46px;height:46px}
 .bottomNav{background:transparent}
+
+/* Business uses the shared inline Support help on phones. Keep the existing
+   floating launcher on desktop, where the desktop site navigation remains. */
+@media(max-width:760px){
+ :global(body:has(main[data-business-landing])) .launcher{display:none;}
+}
+
+/* Optional modules load only after explicit help intent; never show stale route content. */
+.chat[hidden]{display:none!important}
+.deferredStatus{flex:1;min-height:0;padding:16px;color:inherit;overflow:auto}
+.deferredStatus button{min-height:44px;padding:8px 16px;border:1px solid currentColor;border-radius:14px;background:transparent;color:inherit;cursor:pointer}

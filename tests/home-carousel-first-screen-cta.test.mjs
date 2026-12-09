@@ -92,12 +92,12 @@ test("retained consultation links and My Coach first screen remain independently
  assert.match(entry,/data-home-send-to-ali/);
  assert.match(browser,/verifyMyCoachHome/);
  assert.match(read("scripts/verify-my-coach-home-entry.mjs"),/data-my-coach-catalog/);
- assert.match(browser,/homeProgramIds=\[\.\.\.COACH_COURSE_IDS,"reiki"\]/);
+ assert.match(browser,/homeProgramIds=\[\.\.\.COACH_COURSE_IDS,"psychosomatics","reiki"\]/);
  assert.match(browser,/await page\.goto\(origin\+detailHref\(locale,id\)/);
  assert.match(browser,/coachCourseEntryHref\(locale,id\)/);
  assert.match(entry,/data-home-intent-option=\{program\.id\}/);
  assert.match(entry,/<Link href=\{program\.href\}/);
- // The approved seven-slot dock now uses My Reiki; MyVideo lives in Profile.
- assert.match(browser,/"mytube","reiki","coach","ai","services","practice","profile"/);
+ // The approved seven-slot dock uses Consulting, Resources, AI Coach, My Tests, Academy, MyTube and Profile in this exact order.
+ assert.match(browser,/"business","services","coach","tests","practice","mytube","profile"/);
  assert.doesNotMatch(browser,/data-home-quick-booking|data-home-quick-cta/);
 });

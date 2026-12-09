@@ -64,7 +64,7 @@ const statusCopy=(t,phase)=>({
   ready:t.waiting,listening:t.listening,thinking:t.thinking,speaking:t.speaking,paused:t.paused,
 })[phase]||t.waiting
 
-export default function CoachingLiveVoice({locale='en',sessionId,accountId,disabled=false}){
+export default function CoachingLiveVoice({locale='en',sessionId,accountId,recoveryProof,disabled=false}){
   const initial=Object.hasOwn(labels,locale)?locale:'en'
   const [visible,setVisible]=useState(false)
   const [language,setLanguage]=useState(initial)
@@ -326,6 +326,7 @@ export default function CoachingLiveVoice({locale='en',sessionId,accountId,disab
         headers:{
           'Content-Type':'application/json',
           ...(accountId?{'x-hh-account-id':accountId}:{}),
+          ...(recoveryProof?{'x-hh-coach-recovery':recoveryProof}:{}),
         },
         body:JSON.stringify({sessionId,locale:replyLocale,text:reply,
           voiceConsent:true,cloudVoiceConsent:true}),
@@ -381,6 +382,7 @@ export default function CoachingLiveVoice({locale='en',sessionId,accountId,disab
         headers:{
           'Content-Type':'application/json',
           ...(accountId?{'x-hh-account-id':accountId}:{}),
+          ...(recoveryProof?{'x-hh-coach-recovery':recoveryProof}:{}),
         },
         body:JSON.stringify({
           sessionId,locale:localeRef.current,message,history:context,voiceConsent:true,

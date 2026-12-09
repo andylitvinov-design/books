@@ -8,8 +8,7 @@ import Link from "next/link";
 import {MessageCircleQuestion, X} from "lucide-react";
 
 import type {HolisticAgentQuickPrompt} from "@/components/holistic-agent-chat";
-import {IHelpTopics} from "@/components/ihelp-welcome";
-import {pageHelpFromRoute} from "@/lib/ihelp/page-context.mjs";
+import {createDeferredHelpLoader} from "@/lib/ihelp/deferred-context.mjs";
 import type {IHelpPageContext} from "@/lib/ihelp/page-context.mjs";
 import {isPublicInstallPath, type PublicLocale} from "@/lib/public-locales";
 import styles from "./sitewide-ihelp.module.css";
@@ -62,7 +61,19 @@ function PageHelp({pathname}:{pathname:string}){
  const [nativeVideoOpen,setNativeVideoOpen]=useState(false);
  const [mounted,setMounted]=useState(false);
  const [quickPrompt,setQuickPrompt]=useState<HolisticAgentQuickPrompt|undefined>(undefined);
- const [context,setContext]=useState<IHelpPageContext>(()=>pageHelpFromRoute({locale,pathname}));
+ // These locale dictionaries and topic styles are not needed for the launcher.
+ const [helpLoader]=useState(()=>createDeferredHelpLoader(async()=>{
+   const [contextModule,topicsModule]=await Promise.all([
+     import("@/lib/ihelp/page-context.mjs"),
+     import("@/components/ihelp-welcome"),
+   ]);
+   return {pageHelpFromRoute:contextModule.pageHelpFromRoute,Topics:topicsModule.IHelpTopics};
+ }));
+ const [help,setHelp]=useState<{context:IHelpPageContext;Topics:typeof import("@/components/ihelp-welcome").IHelpTopics}|null>(null);
+ const [helpStatus,setHelpStatus]=useState<"idle"|"loading"|"ready"|"failed">("idle");
+ const context=help?.context;
+ const IHelpTopics=help?.Topics;
+ useEffect(()=>()=>helpLoader.cancel(),[helpLoader]);
  const launcher=useRef<HTMLButtonElement>(null);
  const dialog=useRef<HTMLElement>(null);
  const closeButton=useRef<HTMLButtonElement>(null);
@@ -82,10 +93,11 @@ function PageHelp({pathname}:{pathname:string}){
  useEffect(()=>{
    if(priorPath.current!==pathname){
      priorPath.current=pathname;
-     // A navigation cannot trigger an unsolicited help popup.
+     // A navigation cannot trigger an unsolicited help popup or a stale optional import.
+     helpLoader.cancel();
      setOpen(false);
    }
- },[pathname]);
+ },[pathname,helpLoader]);
 
  useEffect(()=>{
    if(!open)return;
@@ -95,6 +107,7 @@ function PageHelp({pathname}:{pathname:string}){
    function handleKey(event:KeyboardEvent){
      if(event.key==="Escape"){
        event.preventDefault();
+       helpLoader.cancel();
        setOpen(false);
        window.requestAnimationFrame(()=>restoreHelpFocus());
        return;
@@ -117,7 +130,7 @@ function PageHelp({pathname}:{pathname:string}){
      document.removeEventListener("keydown",handleKey);
      document.body.style.overflow=before;
    };
- },[open]);
+ },[open,helpLoader]);
 
 
  // On iPhone, the on-screen keyboard changes visualViewport but not always
@@ -172,7 +185,7 @@ function PageHelp({pathname}:{pathname:string}){
  },[pathname,locale]);
  function restoreHelpFocus(){
   const trigger=document.querySelector<HTMLButtonElement>("[data-daybook-inline-help], [data-shamanica-ihelp-trigger], [data-services-ihelp-trigger], [data-my-page-inline-help]");
-  (trigger||launcher.current)?.focus({preventScroll:true});
+  (trigger?.getClientRects().length ? trigger : launcher.current)?.focus({preventScroll:true});
  }
  function chooseTopic(prompt:string){
    // An explicit chip fills the existing unsent composer; no network call or diagnosis.
@@ -183,6 +196,7 @@ function PageHelp({pathname}:{pathname:string}){
  function close(){
    // Stop any ongoing browser narration when the user closes iHelp.
    window.dispatchEvent(new Event("hh:voice-companion-stop"));
+   helpLoader.cancel();
    setOpen(false);
    window.requestAnimationFrame(()=>restoreHelpFocus());
  }
@@ -213,12 +227,17 @@ function PageHelp({pathname}:{pathname:string}){
      }
    }
    const params=new URLSearchParams(window.location.search);
-   setContext(pageHelpFromRoute({
-     locale,pathname,hash:window.location.hash,
-     activeTab:selectedEditorTab(),photo:params.get("mode")==="photo"
-   }));
+   const input={locale,pathname,hash:window.location.hash,
+     activeTab:selectedEditorTab(),photo:params.get("mode")==="photo"};
    setMounted(true);
    setOpen(true);
+   setHelpStatus("loading");
+   void helpLoader.load().then(result=>{
+     if(result.kind==="stale")return;
+     if(result.kind==="failed"){setHelpStatus("failed");return;}
+     setHelp({context:result.modules.pageHelpFromRoute(input),Topics:result.modules.Topics});
+     setHelpStatus("ready");
+   });
  }
  // Scenic headers open this same dialog; hide only the redundant floating launcher,
  // never the dialog itself.
@@ -235,7 +254,7 @@ function PageHelp({pathname}:{pathname:string}){
      <button type="button" tabIndex={-1} aria-label={t.close}
        className={styles.backdrop} onClick={close}/>
      <section id="hh-ihelp-panel" role="dialog" aria-modal="true"
-       data-hh-ihelp-dialog data-hh-ihelp-section={context.section}
+       data-hh-ihelp-dialog data-hh-ihelp-section={helpStatus==="ready"?context?.section:undefined}
        ref={dialog} aria-labelledby="hh-ihelp-heading" className={styles.panel}>
        <header className={styles.header}>
          <div className={styles.heading}><strong id="hh-ihelp-heading">{t.title}</strong>
@@ -243,10 +262,15 @@ function PageHelp({pathname}:{pathname:string}){
          <button type="button" ref={closeButton} className={styles.close} onClick={close}
            aria-label={t.close}><X size={21} aria-hidden="true"/></button>
        </header>
-       <div className={styles.chat}>
-         <Suspense fallback={null}><HolisticAgentChat locale={locale} compact messengerView pageHelp={context} quickPrompt={quickPrompt}/></Suspense>
+       {helpStatus==="loading"&&<p className={styles.deferredStatus} role="status">{locale==="ru"?"Загрузка помощника…":locale==="es"?"Cargando asistente…":"Loading guide…"}</p>}
+       {helpStatus==="failed"&&<div className={styles.deferredStatus} role="alert">
+         <p>{locale==="ru"?"Не удалось загрузить помощника.":locale==="es"?"No se pudo cargar el asistente.":"Could not load the guide."}</p>
+         <button type="button" onClick={show}>{locale==="ru"?"Повторить":locale==="es"?"Reintentar":"Retry"}</button>
+       </div>}
+       <div className={styles.chat} hidden={helpStatus!=="ready"||!context}>
+         {context&&<Suspense fallback={null}><HolisticAgentChat locale={locale} compact messengerView pageHelp={context} quickPrompt={quickPrompt}/></Suspense>}
        </div>
-       <IHelpTopics locale={locale} onSelect={chooseTopic}/>
+       {helpStatus==="ready"&&IHelpTopics&&<IHelpTopics locale={locale} onSelect={chooseTopic}/>} 
        <nav className={styles.bottomNav} aria-label={
          locale==="ru"?"Разделы сообщений":locale==="es"?"Secciones de mensajes":"Message sections"}>
          <span aria-current="page">{t.ai}</span>

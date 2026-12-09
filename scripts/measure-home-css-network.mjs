@@ -1,25 +1,27 @@
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
-const paths=["/","/ru","/es"];
+const paths=["/","/ru","/es","/en/my-coach","/ru/my-coach","/es/my-coach"];
+const attr=(tag,name)=>tag?.match(new RegExp("(?:^|\\s)"+name+"\\s*=\\s*([\"'])(.*?)\\1","i"))?.[2]??null;
 export function snapshot(html) {
   const links=[...html.matchAll(/<link\b[^>]*\brel=["']stylesheet["'][^>]*>/gi)]
-    .map(x=>x[0].match(/\bhref=["']([^"']+)/i)?.[1]).filter(Boolean);
+    .map(x=>attr(x[0],"href")).filter(Boolean);
   const preloads=[...html.matchAll(/<link\b[^>]*\brel=["']preload["'][^>]*>/gi)].map(x=>x[0]);
-  // The approved guide can change: validate the ACTUAL first SSR hero image
-  // rather than accepting any preloaded asset or the old Max-only directory.
-  const heroTag=html.match(/<div\b[^>]*\bdata-home-ali-persona=(["'])[^"']+\1[^>]*>\s*(?:<!--[\s\S]*?-->\s*)*(<img\b[^>]*>)/i)?.[2];
-  const attr=(tag,name)=>tag?.match(new RegExp("(?:^|\\s)"+name+"\\s*=\\s*([\"'])(.*?)\\1","i"))?.[2]??null;
-  const heroImage=heroTag?{src:attr(heroTag,"src"),loading:attr(heroTag,"loading"),fetchPriority:attr(heroTag,"fetchpriority")}:null;
-  return {decodedHtmlBytes:Buffer.byteLength(html),cssLinks:links,heroImage,
-    highPriorityImages:preloads.filter(x=>/\bas=["']image["']/i.test(x)&&/fetchpriority=["']high["']/i.test(x))
-      .map(x=>x.match(/\bhref=["']([^"']+)/i)?.[1]).filter(Boolean)};
+  // The canonical landing is My Coach, not the retired scenic home.
+  // Match its actual server-rendered hero span and direct portrait image.
+  const portraits=[...html.matchAll(/<span\b[^>]*\bdata-coach-motion-context=(["'])hero\1[^>]*>\s*(?:<!--[\s\S]*?-->\s*)*(<img\b[^>]*>)/gi)];
+  const heroImages=portraits.map(x=>({src:attr(x[2],"src"),loading:attr(x[2],"loading"),fetchPriority:attr(x[2],"fetchpriority")}));
+  return {decodedHtmlBytes:Buffer.byteLength(html),cssLinks:links,heroImages,
+    catalog:/<main\b[^>]*\bdata-my-coach-catalog(?:[=\s>])/i.test(html),
+    heading:/<h1\b[^>]*\bid=["']my-coach-heading["']/i.test(html),
+    blockingOverlay:/<(?:main|div|section|span)\b[^>]*(?:data-my-coach-intro-overlay|class=["'][^"']*\bholistic-house-loading-scene(?:_scene)?(?:__[\w-]+)?\b)/i.test(html),
+    highPriorityImages:preloads.filter(x=>attr(x,"as")==="image"&&attr(x,"fetchpriority")==="high")
+      .map(x=>attr(x,"href")).filter(Boolean)};
 }
-export function assertHeroPreload(data,path="/"){
-  // Match the actual rendered guide. A scenic or stale persona preload
-  // cannot substitute for the real portrait.
-  const hero=data.heroImage;
-  assert.ok(hero&&/^\/images\/holistic-house\/(?:ali-inner-alchemist-hero\.webp|my-coach-motion\/[a-z0-9_-]+\.webp)$/i.test(hero.src??""),
-    "Approved SSR persona image missing: "+path);
+export function assertHeroPreload(data,path="/en/my-coach"){
+  assert.ok(data.catalog&&data.heading&&!data.blockingOverlay,"My Coach SSR frame missing or blocked: "+path);
+  assert.equal(data.heroImages.length,1,"Exactly one SSR hero portrait required: "+path);
+  const hero=data.heroImages[0];
+  assert.ok(/^\/images\/holistic-house\/my-coach-motion\/[a-z0-9_-]+\.(?:webp|svg)$/i.test(hero.src??""),"Approved SSR persona image missing: "+path);
   assert.equal(hero.loading,"eager","Hero image must load eagerly: "+path);
   assert.equal(hero.fetchPriority,"high","Hero image priority missing: "+path);
   assert.ok(data.highPriorityImages.includes(hero.src),"Actual SSR hero image preload missing: "+path);
@@ -28,7 +30,7 @@ async function main(){
   const origin=new URL(process.argv[2]||"http://127.0.0.1:3000");
   const list=[];
   for(const path of paths){
-    const response=await fetch(new URL(path,origin),{signal:AbortSignal.timeout(20000)});
+    const response=await fetch(new URL(path,origin),{headers:{Accept:"text/html"},signal:AbortSignal.timeout(20000)});
     assert.equal(response.status,200,path);
     const data=snapshot(await response.text());
     const unique=[...new Set(data.cssLinks)];
@@ -39,11 +41,9 @@ async function main(){
       cssBytes+=Buffer.byteLength(await s.text());
     }
     assert.ok(data.decodedHtmlBytes<300000,"HTML payload regression >300 KB: "+path);
-    assert.ok(data.highPriorityImages.some(href=>/ideas-pine-reference\.webp/.test(href)),
-      "Scenic hero background preload missing: "+path);
     assertHeroPreload(data,path);
     list.push({path,htmlBytes:data.decodedHtmlBytes,cssFiles:unique.length,cssBytes,
-      heroImage:data.heroImage,highPriorityImages:data.highPriorityImages});
+      heroImage:data.heroImages[0],highPriorityImages:data.highPriorityImages});
   }
   console.log(JSON.stringify({origin:origin.origin,source:"built-Next-local",note:"CSS and HTML decoded bytes are uncompressed; these are not Lighthouse times",pages:list},null,2));
 }

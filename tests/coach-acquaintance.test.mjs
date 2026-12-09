@@ -1,4 +1,6 @@
 import test from 'node:test'
+import './coach-attuned-memory.test.mjs'
+import './coach-acquaintance-greeting-recap.test.mjs'
 import assert from 'node:assert/strict'
 import {ACQUAINTANCE_FIELDS,ACQUAINTANCE_QUESTIONS,ACQUAINTANCE_STAGES,acquaintanceClock,acquaintanceContinuation,acquaintanceScenario,acquaintanceInstruction,applyReviewedAcquaintance,projectAcquaintanceProfile,createAcquaintanceSessionProtocol,advanceAcquaintanceProtocolStage,issueAcquaintanceProtocolQuestion,checkAcquaintanceProtocolAnswer,markAcquaintanceProtocolReview} from '../lib/coaching/coach-acquaintance.mjs'
 
@@ -78,6 +80,11 @@ test('a directly submitted answer keeps the complete original words and awaits c
  const turn={turnId:'reply-1',questionId:'Q01',field:'preferred_name',answer,check,at:3000}
  const row=checkAcquaintanceProtocolAnswer(issued,turn).answers[0]
  assert.deepEqual([row.status,row.checkStatus,row.confidence,row.evidenceQuote,row.normalizedValue],['needs_review','self_reported','unknown',answer,'Taylor'])
+ const isolated=checkAcquaintanceProtocolAnswer(issued,{...turn,reportedQuote:'Taylor',check:{...check,evidenceQuote:'Taylor'}}).answers[0]
+ assert.equal(isolated.answer,answer)
+ assert.equal(isolated.evidenceQuote,'Taylor')
+ assert.throws(()=>checkAcquaintanceProtocolAnswer(issued,{...turn,reportedQuote:'Other',
+  check:{...check,evidenceQuote:'Other',normalizedValue:'Other'}}),/EVIDENCE_INVALID/)
  for(const altered of [{evidenceQuote:'Taylor'},{normalizedValue:'Other'},{confidence:'high'}]){
   assert.throws(()=>checkAcquaintanceProtocolAnswer(issued,{...turn,check:{...check,...altered}}),/EVIDENCE_INVALID/)
  }
@@ -171,4 +178,88 @@ test('field correction history is bounded, traces owner and encounter revisions,
   status:'cleared',value:'',quote:'owner_removed_field',turnId:'removed'}]}))
  assert.deepEqual(cleared.fields.support_preferences.history,[])
  assert.ok(!JSON.stringify(cleared).includes('Private revision'))
+})
+
+test('v5 sessions persist exact question variants and keep review at 145 seconds', async()=>{
+ const {ACQUAINTANCE_V5_SCENARIO_VERSION:scenarioVersion}=await import('../lib/coaching/acquaintance-v5-scenario.mjs')
+ const scenario=acquaintanceScenario('es',scenarioVersion)
+ assert.equal(scenario.questions.length,66)
+ const protocol=createAcquaintanceSessionProtocol({protocolId:'v5-protocol',startedAt:1000,locale:'es',scenarioVersion})
+ assert.deepEqual(protocol.stages.map(stage=>stage.id),['S01','S02','S03','S04','S05','S06'])
+ const issued=issueAcquaintanceProtocolQuestion(protocol,{questionId:'Q01.3',assistantTurnId:'question-1',issuedAt:1100})
+ assert.equal(issued.currentQuestion.questionId,'Q01.3')
+ assert.equal(issued.currentQuestion.field,'preferred_name')
+ assert.throws(()=>issueAcquaintanceProtocolQuestion(protocol,{questionId:'Q01',assistantTurnId:'question-1',issuedAt:1100}))
+ assert.throws(()=>issueAcquaintanceProtocolQuestion(protocol,{questionId:'Q22.2',assistantTurnId:'question-2',issuedAt:146000,continueAcrossStages:true}))
+ assert.equal(markAcquaintanceProtocolReview(issued).activeStageId,'S06')
+})
+
+test('v5 coverage keeps partial legacy topics eligible and skips confirmed or withheld topics',async()=>{
+ const {acquaintanceV5Coverage,acquaintanceV5Questions}=await import('../lib/coaching/acquaintance-v5-coverage.mjs')
+ const profile={fields:{preferred_name:{status:'confirmed'},address_style:{status:'confirmed'},occupation:{status:'cleared'}}}
+ const coverage=acquaintanceV5Coverage({profile,skipped:['life_stage']})
+ const status=Object.fromEntries(coverage.map(row=>[row.id,row.status]))
+ assert.equal(status.T01,'confirmed')
+ assert.equal(status.T03,'partial')
+ assert.equal(status.T04,'private')
+ assert.equal(status.T07,'skipped')
+ const questions=acquaintanceV5Questions({locale:'ru',coverage,issued:['Q02.1'],variant:2})
+ assert.equal(questions[0].id,'Q03.3')
+ assert.equal(new Set(questions.map(q=>q.topicId)).size,questions.length)
+ assert.ok(questions.every(q=>!['T01','T02','T04','T07'].includes(q.topicId)))
+ const restarted=acquaintanceV5Coverage({profile,reuseProfile:false})
+ assert.equal(restarted[0].status,'unknown')
+ assert.equal(restarted[3].status,'private')
+})
+
+test('standalone volunteered evidence belongs to one observed human turn and topic',async()=>{
+ const {recordVolunteeredAcquaintanceFact}=await import('../lib/coaching/coach-acquaintance.mjs')
+ const {ACQUAINTANCE_V5_SCENARIO_VERSION:scenarioVersion}=await import('../lib/coaching/acquaintance-v5-scenario.mjs')
+ const protocol=createAcquaintanceSessionProtocol({protocolId:'freeform-record',startedAt:1000,scenarioVersion})
+ const human={id:'human-turn',role:'user',content:'I teach music.'}
+ const check={questionId:'Q04.2',field:'occupation',status:'matched',confidence:'high',evidenceQuote:'I teach music',normalizedValue:'I teach music'}
+ assert.equal(recordVolunteeredAcquaintanceFact(protocol,{sourceTurn:{...human,role:'assistant'},check,at:3000}),null)
+ assert.equal(recordVolunteeredAcquaintanceFact(protocol,{sourceTurn:human,check:{...check,evidenceQuote:'I teach art'},at:3000}),null)
+ const result=recordVolunteeredAcquaintanceFact(protocol,{sourceTurn:human,check,at:3000})
+ assert.equal(result.protocol.currentQuestion,null)
+ assert.equal(result.protocol.answers[0].status,'needs_review')
+ assert.equal(result.protocol.answers[0].sourceTurnId,human.id)
+ assert.equal(recordVolunteeredAcquaintanceFact(result.protocol,{sourceTurn:human,check:{...check,questionId:'Q04.3'},at:3000}),null)
+})
+
+test('aged current-state answers reopen for review while stable and private topics retain their status',async()=>{
+ const {acquaintanceV5Coverage,acquaintanceV5Questions}=await import('../lib/coaching/acquaintance-v5-coverage.mjs')
+ const now=Date.parse('2026-11-29T18:00:00Z')
+ const older='2026-11-28T18:00:00Z',recent='2026-11-28T18:00:01Z'
+ const profile={fields:{
+  current_feelings:{status:'confirmed',recordedAt:older},current_concerns:{status:'confirmed',recordedAt:recent},
+  current_needs:{status:'cleared',recordedAt:older},priorities:{status:'confirmed',recordedAt:older},
+  values:{status:'confirmed',recordedAt:older},current_challenges:{status:'confirmed',recordedAt:older},
+ }}
+ const coverage=acquaintanceV5Coverage({profile,now,skipped:['current_challenges']})
+ const status=Object.fromEntries(coverage.map(row=>[row.field,row.status]))
+ assert.deepEqual(Object.fromEntries(Object.keys(profile.fields).map(field=>[field,status[field]])),{
+  current_feelings:'stale',current_concerns:'confirmed',current_needs:'private',priorities:'stale',
+  values:'confirmed',current_challenges:'skipped',
+ })
+ const allowed=acquaintanceV5Questions({coverage,locale:'ru',issued:['Q12.3']}).map(row=>row.field)
+ assert.ok(allowed.includes('current_feelings'))
+ assert.ok(['priorities','current_concerns','current_needs','current_challenges','values'].every(field=>!allowed.includes(field)))
+ const pending=acquaintanceV5Coverage({profile,now,protocol:{answers:[{field:'current_feelings',status:'needs_review'}]}})
+ assert.equal(pending.find(row=>row.field==='current_feelings').status,'pending')
+})
+
+test('first-party review recognizes every authored v5 label and leaves a conflicting field unresolved',async()=>{
+ const {acquaintanceScenario}=await import('../lib/coaching/coach-acquaintance.mjs')
+ const {ACQUAINTANCE_V5_SCENARIO_VERSION}=await import('../lib/coaching/acquaintance-v5-scenario.mjs')
+ const {checkpointVolunteeredEvidence}=await import('../lib/coaching/coach-course-question-binding.mjs')
+ for(const locale of ['en','ru','es']){
+  const topics=acquaintanceScenario(locale,ACQUAINTANCE_V5_SCENARIO_VERSION).questions
+   .filter(row=>row.id.endsWith('.1')).map(({field,label})=>({id:field,label}))
+  const lines=topics.map(({label},index)=>label+': literal '+index)
+  const result=checkpointVolunteeredEvidence(topics,[...lines,topics[0].label+': a different value'].join('; '))
+  assert.equal(topics.length,22)
+  assert.deepEqual(result.observed,topics.map(({id})=>id))
+  assert.deepEqual(result.answers,topics.slice(1).map(({id},index)=>({fieldId:id,quote:'literal '+(index+1)})))
+ }
 })

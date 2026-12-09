@@ -1,9 +1,10 @@
 import test from 'node:test'
+import './owner-native-direct-token.test.mjs'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFileSync} from 'node:fs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
-import {normalizeClarityRelayEntry,resolveClarityRelaySelection,attachClarityRelayEntry} from '../lib/coaching/clarity-relay-entry.mjs'
+import {normalizeClarityRelayEntry,resolveClarityRelaySelection,attachClarityRelayEntry,clarityRelayRecoveryProof} from '../lib/coaching/clarity-relay-entry.mjs'
 import {createClarityRun,advanceClarityRun} from '../lib/coaching/clarity-course-runs.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const owner=id(100),body={courseSessionId:'clarity_day_1',personaId:'mira',locale:'ru',consent:true,voiceConsent:true,trainingUseConsent:true}
@@ -48,12 +49,80 @@ class Socket extends EventEmitter{
  send(text){this.sent.push(JSON.parse(text))}
  close(){if(this.readyState===3)return;this.readyState=3;this.emit('close')}
 }
-function fixture({prepareBody=async b=>({body:b,session:null}),open=async()=>({close:async()=>{}})}={}){
+function fixture({prepareBody=async b=>({body:b,session:null}),authorizeRecovery=async()=>{},open=async()=>({close:async()=>{}})}={}){
  const client=new Socket();let seq=1,opens=0,timer=null
  const relay=attachClarityRelayEntry(client,{owner,uuid:()=>id(seq++),readRun:()=>{throw Error('unexpected')},
-  prepareBody,open:async v=>{opens++;return open(v)},schedule:fn=>{timer=fn;return 1},cancel:()=>{timer=null}})
+  authorizeRecovery,prepareBody,open:async v=>{opens++;return open(v)},schedule:fn=>{timer=fn;return 1},cancel:()=>{timer=null}})
  return {client,relay,expire:()=>timer?.(),get opens(){return opens}}
 }
+test('relay never opens or exposes selection when S00 confirmation is rejected',async()=>{
+ let requested
+ const x=fixture({authorizeRecovery:async entry=>{requested=entry;throw Error('S00 required')}})
+ x.client.emit('message',frame())
+ await x.relay.settled()
+ assert.equal(requested?.runId,null)
+ assert.equal(x.opens,0)
+ assert.deepEqual(x.client.sent,[{type:'hh_clarity_unavailable'}])
+})
+test('relay consumes the S00 proof before forwarding the existing provider body',async()=>{
+ const observed=[]
+ const x=fixture({authorizeRecovery:async entry=>{observed.push('recovery');assert.equal(entry.body.recoveryProof,'proof')},
+  open:async ({body:opening})=>{observed.push('open');assert.deepEqual(opening,body);return {close:async()=>{}}}})
+ x.client.emit('message',frame({body:{...body,recoveryProof:'proof'}}))
+ await x.relay.settled()
+ assert.deepEqual(observed,['recovery','open'])
+})
+test('fresh Clarity S00 requires an explicit choice and signs the account, login, coach and release',async()=>{
+ const input={runId:null,day:1,personaId:'mira',dialogueRelease:ACTIVE_CLARITY_DIALOGUE_RELEASE}
+ const context={actor:{id:owner,claims:{session_id:'login-1'}},key:Buffer.alloc(32,4),now:1000000,
+  readRun:()=>assert.fail(),readHandoff:()=>assert.fail()}
+ await assert.rejects(clarityRelayRecoveryProof(input,context),invalid)
+ const recovery=await clarityRelayRecoveryProof({...input,confirmed:true},context)
+ assert.equal(recovery.mode,'start')
+ assert.equal(recovery.protocolId,null)
+ const proof={...input,recoveryProof:recovery.recoveryProof}
+ await clarityRelayRecoveryProof(proof,{...context,verify:true})
+ await assert.rejects(clarityRelayRecoveryProof({...proof,personaId:'max'},{...context,verify:true}),invalid)
+ await assert.rejects(clarityRelayRecoveryProof({...proof,dialogueRelease:null},{...context,verify:true}),invalid)
+ for(const actor of [{id:id(101),claims:{session_id:'login-1'}},{id:owner,claims:{session_id:'login-2'}}])
+  await assert.rejects(clarityRelayRecoveryProof(proof,{...context,actor,verify:true}),invalid)
+})
+test('existing Clarity S00 keeps the pinned protocol and requires a current handoff receipt for a different coach',async()=>{
+ const runId=id(20),protocolId=id(21),connectionId=id(26)
+ const run=createClarityRun({id:runId,ordinal:1,access:'free',protocolIds:[protocolId,id(22),id(23)],createdAt:0})
+ const active=advanceClarityRun(run,{type:'begin',courseRunId:runId,expectedRevision:0,day:1,protocolId,
+  segmentId:id(25),connectionId,coachId:'mira',atMs:0,
+  consent:{kind:'explicit_client_session_consent',decision:'start',protocolId,connectionId,coachId:'mira',atMs:0,turnId:'t:1'}})
+ const input={runId,day:1,personaId:'mira',dialogueRelease:active.dialogueRelease,confirmed:true}
+ const context={actor:{id:owner,claims:{session_id:'login-1'}},key:Buffer.alloc(32,9),now:1000000,
+  readRun:async requested=>{assert.equal(requested,runId);return active},readHandoff:async()=>null}
+ const resumed=await clarityRelayRecoveryProof(input,context)
+ assert.equal(resumed.protocolId,protocolId)
+ assert.equal(resumed.mode,'continue')
+ const handoff={...input,personaId:'max'}
+ await assert.rejects(clarityRelayRecoveryProof(handoff,context),invalid)
+ let receipt='approved-original'
+ const approved={...context,readHandoff:async (id,coach)=>{assert.equal(id,protocolId);assert.equal(coach,'max');return receipt}}
+ const recovery=await clarityRelayRecoveryProof(handoff,approved)
+ await clarityRelayRecoveryProof({...handoff,recoveryProof:recovery.recoveryProof},{...approved,verify:true})
+ receipt='subsequent-decision'
+ await assert.rejects(clarityRelayRecoveryProof({...handoff,recoveryProof:recovery.recoveryProof},{...approved,verify:true}),invalid)
+})
+test('replacing a same-coach decision invalidates old Play and bounds a restarted opening to the prior visit',async()=>{
+ const runId=id(30),protocolId=id(31),connectionId=id(36),segmentId=id(35)
+ const run=createClarityRun({id:runId,ordinal:1,access:'free',protocolIds:[protocolId,id(32),id(33)],createdAt:0})
+ const active=advanceClarityRun(run,{type:'begin',courseRunId:runId,expectedRevision:0,day:1,protocolId,segmentId,connectionId,coachId:'mira',atMs:0,
+  consent:{kind:'explicit_client_session_consent',decision:'start',protocolId,connectionId,coachId:'mira',atMs:0,turnId:'consent:1'}})
+ const input={runId,day:1,personaId:'mira',dialogueRelease:active.dialogueRelease,confirmed:true}
+ let handoff={request:'continue',restartAfterVisitId:null}
+ const context={actor:{id:owner,claims:{session_id:'my-login'}},key:Buffer.alloc(32,6),now:1000000,readRun:()=>active,readHandoff:()=>handoff}
+ const original=await clarityRelayRecoveryProof(input,context)
+ handoff={request:'new-restart',restartAfterVisitId:segmentId}
+ await assert.rejects(clarityRelayRecoveryProof({...input,recoveryProof:original.recoveryProof},{...context,verify:true}),invalid)
+ const prepared=await clarityRelayRecoveryProof(input,context)
+ const verified=await clarityRelayRecoveryProof({...input,recoveryProof:prepared.recoveryProof},{...context,verify:true})
+ assert.equal(verified.restartOpening,true)
+})
 test('initial listener attaches synchronously; one accepted frame opens relay once without exposing token',async()=>{
  const x=fixture({open:async ({selection})=>{assert.equal(selection.protocolId,id(2));return {close:async()=>{}}}})
  x.client.emit('message',Buffer.from(frame()));await x.relay.settled()
@@ -84,6 +153,28 @@ test('upgrade preserves same-origin auth and shared provider quota; direct token
 })
 
 
+test('shared Vercel deadline shortens the authenticated relay segment and an upgrade failure is private',async()=>{
+ const route=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
+ const run=new Function('Date','getDeadline','prepareClarityLiveUpgrade','getAppConfig','experimental_upgradeWebSocket','AppError','NextResponse','PRIVATE_HEADERS',
+  route.slice(route.indexOf('export const maxDuration')).replaceAll('export ','')+'\nreturn GET')
+ const now=2_000_000
+ const headers={'Cache-Control':'private, no-store'}
+ for(const [platformDuration,expected] of [[undefined,770000],[300000,270000],[900000,770000],[20000,-10000]]){
+  let deadline=null,upgrades=0
+  class SafeAppError extends Error{}
+  const GET=run({now:()=>now},()=>platformDuration===undefined?undefined:new Date(now+platformDuration),
+   async(_req,_config,options)=>{
+    deadline=options.segmentDeadlineMs
+    if(deadline<=now)throw new SafeAppError()
+    return {attach(){}}
+   },()=>({}),async()=>{upgrades++;throw Error('upstream handshake detail')},SafeAppError,
+   {json:(body,options)=>({body,...options})},headers)
+  const response=await GET({})
+  assert.equal(deadline,now+expected)
+  assert.equal(upgrades,expected>0?1:0)
+  if(upgrades)assert.deepEqual(response,{body:{error:'CLARITY_COURSE_UNAVAILABLE'},status:503,headers})
+ }
+})
 test('Vercel SDK route verifies identity before upgrade and attaches synchronously, with bounded segments',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const route=read('app/api/app/my-coach/live-relay/route.js'),upgrade=read('lib/app/clarity-live-upgrade.js')
@@ -94,12 +185,11 @@ test('Vercel SDK route verifies identity before upgrade and attaches synchronous
   assert.ok(lock.packages['node_modules/'+key].integrity)
  }
  assert.match(route,/export const maxDuration=800/)
- assert.match(route,/const segmentDeadlineMs=Date\.now\(\)\+770000/)
  assert.match(upgrade,/createProviderSocket,segmentDeadlineMs,selection/)
  const relay=read('lib/app/clarity-live-relay.js')
  assert.match(relay,/setup,segmentDeadlineMs,/)
  assert.match(relay,/segmentDeadlineMs<=Date\.now\(\)\+15000/)
- assert.ok(route.indexOf('await prepareClarityLiveUpgrade(')<route.indexOf('return experimental_upgradeWebSocket('))
+ assert.ok(route.indexOf('await prepareClarityLiveUpgrade(')<route.indexOf('await experimental_upgradeWebSocket('))
  assert.match(route,/experimental_upgradeWebSocket\(client=>\{[\s\S]*?prepared\.attach\(client\)/)
  assert.match(route,/perMessageDeflate:false,followRedirects:false/)
  assert.match(upgrade,/await consumeRate\(config,\{op:'clarity-live-upgrade',actor:actor\.id\},12,3600\)/)
@@ -108,18 +198,18 @@ test('Vercel SDK route verifies identity before upgrade and attaches synchronous
 
 test('relay restart recovers only an exact expired credential and keeps credited time',async()=>{
  const source=readFileSync(new URL('../lib/app/clarity-course-runs.js',import.meta.url),'utf8')
- const start=source.indexOf('export async function readClarityRunForRelay('),end=source.indexOf('export async function listClarityRuns(',start)
+ const start=source.indexOf('async function prepareClarityRunRecoveryInTransaction('),end=source.indexOf('export async function listClarityRuns(',start)
  assert.ok(start>=0&&end>start)
  const original={id:id(10),clock:{days:[{status:'active',day:1,protocolId:id(11),elapsedMs:5000,segments:[{connectionId:id(15),startedAt:1000,observedAt:6000}]}]}}
- const row={lease_id:id(15),course_run_id:id(10),course_day:1,protocol_id:id(11),reserved_at_ms:0,possible_expires_at_ms:30000,provider_closed_at_ms:null}
- let now=30001,credential=row,writes=0,locked=false
+ const row={lease_id:id(15),course_run_id:id(10),course_day:1,protocol_id:id(11),reserved_at_ms:0,possible_expires_at_ms:30000,provider_closed_at_ms:null,program_kind:'clarity'}
+ let now=30001,credential=row,writes=0,locked=false,liveEnabled=true,transactions=0,queries=0,directActive=false
  const after={...original,clock:{days:[{...original.clock.days[0],status:'paused'}]}}
- const db={query:async(sql,params)=>{assert.equal(locked,true);assert.match(sql,/for update/);assert.deepEqual(params,[owner]);return {rows:credential?[credential]:[]}}}
- const f=new Function('requireEnabled','transaction','lockCourseOwner','read','serverStamp','conflict','expireClarityRunObservation','writeClock',
+ const db={query:async(sql,params)=>{queries++;assert.equal(locked,true);assert.match(sql,/for update/);assert.deepEqual(params,[owner]);return {rows:credential?[credential]:[]}}}
+ const f=new Function('requireEnabled','requireLiveEnabled','transaction','lockCourseOwner','read','serverStamp','conflict','unavailable','directCoachingWindowActive','operationHash','expireClarityRunObservation','writeClock',
   source.slice(start,end).replace('export async function','async function')+'\nreturn readClarityRunForRelay')(
-  ()=>{},async(config,actor,fn)=>{assert.equal(actor.id,owner);locked=false;return fn(db)},
+  ()=>{},()=>{if(!liveEnabled)throw Error('live unavailable')},async(config,actor,fn)=>{transactions++;assert.equal(actor.id,owner);locked=false;return fn(db)},
   async()=>{locked=true},async(_db,actor,_config,runId,lock)=>{assert.equal(actor.id,owner);assert.equal(runId,original.id);assert.equal(lock,true);return original},
-  async()=>now,()=>Error('conflict'),(run,t)=>{assert.equal(run,original);assert.equal(t,now);return after},
+  async()=>now,()=>Error('conflict'),()=>Error('unavailable'),async()=>directActive,()=> 'synthetic-recovery-proof',(run,t)=>{assert.equal(run,original);assert.equal(t,now);return after},
   async(_db,actor,_config,before,next)=>{assert.equal(actor.id,owner);assert.equal(before,original);assert.equal(next,after);writes++})
  assert.equal(await f({}, {id:owner},original.id),after)
  assert.equal(writes,1);assert.equal(after.clock.days[0].elapsedMs,5000)
@@ -127,7 +217,23 @@ test('relay restart recovers only an exact expired credential and keeps credited
  now=30001;credential={...row,lease_id:id(99)};await assert.rejects(f({}, {id:owner},original.id),/conflict/)
  credential=null;await assert.rejects(f({}, {id:owner},original.id),/conflict/)
  credential={...row,provider_closed_at_ms:5000};await assert.rejects(f({}, {id:owner},original.id),/conflict/)
+ for(const altered of [
+  {...row,program_kind:'therapy'}, {...row,course_run_id:id(90)},
+  {...row,course_day:2}, {...row,protocol_id:id(91)},
+ ]){
+  credential=altered;await assert.rejects(f({}, {id:owner},original.id),/conflict/)
+ }
+ credential=row;directActive=true
+ await assert.rejects(f({}, {id:owner},original.id),/conflict/)
+ directActive=false
  assert.equal(writes,1)
+ // Storage recovery does not grant private Live admission: the actual wrapper
+ // must reject before opening its transaction or examining owner credentials.
+ const beforeGate={transactions,queries,writes}
+ liveEnabled=false
+ await assert.rejects(f({}, {id:owner},original.id),/live unavailable/)
+ assert.deepEqual({transactions,queries,writes},beforeGate)
+ assert.equal(after.clock.days[0].elapsedMs,5000)
 })
 
 test('browser relay resumes the same exact protocol only after foreground Play and durable clock ACK',async()=>{
@@ -240,7 +346,7 @@ test('browser WebSocket relay opens same-origin only and releases microphone aft
  const runId=id(10),protocolId=id(11),wire=JSON.stringify
  let socket,visible=true,timerId=0
  const captureSocket=value=>{socket=value}
- const timers=new Map(),clocks=[],selectionFrames=[],played=[],drained=[],closed=[]
+ const timers=new Map(),clocks=[],selectionFrames=[],played=[],drained=[],closed=[],notices=[]
  class BrowserSocket {
   constructor(url){this.url=url;this.readyState=0;this.bufferedAmount=0;this.sent=[];captureSocket(this)}
   send(raw){this.sent.push(JSON.parse(raw))}
@@ -252,7 +358,7 @@ test('browser WebSocket relay opens same-origin only and releases microphone aft
  const opts={selection:{accountId:owner,day:1,body,runId,protocolId,minimumElapsedMs:5000},explicitPlay:true,
   isForeground:()=>visible,origin:'https://holistichouse.vercel.app',WebSocketImpl:BrowserSocket,
   onSelection:x=>selectionFrames.push(x),onClock:x=>{clocks.push(x);return true},onProvider:x=>played.push(x),
-  onDrainingProvider:x=>drained.push(x),onClosed:x=>closed.push(x),
+  onDrainingProvider:x=>drained.push(x),onClosed:x=>closed.push(x),onAllowance:level=>notices.push(level),
   schedule:fn=>{timers.set(++timerId,fn);return timerId},cancel:id=>timers.delete(id),documentTarget:target,windowTarget:target}
  assert.throws(()=>connectClarityBrowserRelay({...opts,explicitPlay:false}),/INVALID/)
  assert.throws(()=>connectClarityBrowserRelay({...opts,origin:'https://holistichouse.vercel.app/elsewhere'}),/INVALID/)
@@ -271,6 +377,8 @@ test('browser WebSocket relay opens same-origin only and releases microphone aft
  assert.equal(h.sendAudio(audio),false)
  socket.receive(clock(5000,'active'))
  assert.equal(clocks[0].binding.protocolId,protocolId);assert.equal(h.sendAudio(audio),true)
+ socket.receive({type:'hh_coaching_allowance',level:'critical'});assert.deepEqual(notices,['critical'])
+ assert.equal(h.sendAudio(audio),true)
  assert.equal(h.sendAudio({type:'observe'}),false)
  assert.equal(h.sendAudio({clientContent:{turns:[]}}),false)
  assert.equal(h.sendAudio({realtimeInput:{audio:{data:'AAAA',mimeType:'audio/pcm;rate=16000'}}}),false)
@@ -328,12 +436,12 @@ test('existing voice panel routes Clarity through the trusted relay and binds th
  const voice=read('components/my-coach-gemini-live.jsx'),page=read('components/my-coach-live-dialogue.jsx')
  const begin=voice.slice(voice.indexOf('  async function begin('),voice.indexOf('  function startSession('))
  assert.ok(begin.indexOf('connectCourseRelay(r);return')<begin.indexOf('const token=await getToken(r)'))
- assert.match(voice,/onClarityRelayClock\?\.\(ack,selected\)!==true/)
+ assert.match(voice,/const callback=r\.therapyMode\?propsRef\.current\.onTherapyRelayClock:propsRef\.current\.onClarityRelayClock\s+if\(callback\?\.\(ack,selected\)!==true\)return false/)
  assert.match(voice,/r\.ready=true[\s\S]*?server sends the opening/)
  assert.match(voice,/if\(r\.claritySelection\)return !r\.ended&&!r\.paused&&r\.clarityRelay\?\.sendAudio/)
  assert.match(page,/projectClarityPanelClock\(\{previous:relayClockRef\.current,selection,owner,ack\}\)/)
  assert.match(page,/relayClockRef\.current=next;protocolIdRef\.current=next\.protocolId/)
- assert.match(page,/if\(clarityCourseActive\)\{clock\.setRunning/)
+ assert.match(page,/if\(clarityCourseActive\|\|draftClockEligible\)\{clock\.setRunning\(window.performance.now\(\),false\);return\}/)
  assert.match(page,/if\(clarityCourseDay\(selectedCourseId\)&&!restoredDraft&&\(!relayClockRef\.current/)
  assert.match(page,/next\.status==='time_limit'/)
  assert.match(page,/finishCourseSegment\(choice==='switch'\)/)
@@ -401,6 +509,12 @@ test('committed relay visits preserve authorship across the same protocol and re
  assert.match(ui,/personaId:protocolOriginPersonaRef\.current\|\|personaId/)
  assert.match(ui,/item\.relayHandoff===true&&result\?\.relayHandoff===true/)
  assert.match(store,/clarityRelayArchiveMatches\(relayBinding,value\.protocol,\{from:old\.protocol\.turns\.length\}\)/)
+})
+
+test('an old cross-mode selection cannot authorize archive transfer to Gemini Free',()=>{
+ const memorySelection={provider:'gemini_live_free',consent:true,fingerprint:'a'.repeat(64)}
+ assert.throws(()=>normalizeClarityRelayEntry(frame({runId:id(10),memorySelection}),owner),invalid)
+ assert.throws(()=>normalizeClarityRelayEntry(frame({memorySelection}),owner),invalid)
 })
 
 test('relay initialization times out before provider allocation and disposes a late controller',async()=>{
@@ -526,4 +640,131 @@ test('returning client starts fresh Clarity with server-allocated protocol, with
  assert.equal(projectClarityPanelClock({selection,owner,ack}).protocolId,protocolId)
  apply('introductory',day,true,{hasPreviousProtocol:true},ref,{randomUUID:()=>localId})
  assert.equal(ref.current,localId)
+})
+
+test('native rehearsal capability and all three modes retain a single authenticated WebSocket upgrade',async()=>{
+ const source=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
+ const run=new Function('Date','getDeadline','prepareClarityLiveUpgrade','prepareCoachNativeRehearsal','getAppConfig','experimental_upgradeWebSocket','AppError','NextResponse','PRIVATE_HEADERS','URL',
+  source.slice(source.indexOf('export const maxDuration')).replaceAll('export ','')+'\nreturn GET')
+ const now=2_000_000,headers={'Cache-Control':'private, no-store'}
+ class SafeAppError extends Error{}
+ for(const mode of ['clarity','anti-stress','acquaintance'])for(const upgrade of [false,true]){
+  const calls=[]
+  const GET=run({now:()=>now},()=>new Date(now+300000),async()=>assert.fail('wrong private entry'),
+   async(_request,_config,options)=>{
+    calls.push(['auth',options.program,options.segmentDeadlineMs,options.upgrade])
+    return {auth:{apply:value=>value},capability:{available:true},attach:client=>calls.push(['attach',client])}
+   },()=>({}),async attach=>{calls.push(['upgrade']);attach('socket');return 'upgraded'},SafeAppError,
+   {json:(body,options)=>({body,...options})},headers,URL)
+  const response=await GET({url:'https://example.test/api/app/my-coach/live-relay?mode='+mode+'-native',headers:{get:()=>upgrade?'websocket':null}})
+  assert.deepEqual(calls,upgrade?[['auth',mode,now+270000,true],['upgrade'],['attach','socket']]:[['auth',mode,now+270000,false]])
+  assert.deepEqual(response,upgrade?'upgraded':{body:{available:true},headers})
+ }
+})
+
+
+test('owner greeting actions enter the actual native microphone panel before any dormant private or text route',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length))
+ const factory=new Function('owner','pending',[
+  "const calls=[],nativeOwner=owner,nativeOwnerPending=pending,nativeClarityEntry=owner,greetingStarted=true,entryPending=false,primaryDisabled=pending;",
+  "const accountSaving=true,accountId='test-account',personaId='mira',lang='ru',selectedTopic='clarity_day_1',launchIntent={kind:'session'},mainEntry={kind:'new'},clarityPreparationFailed=false;",
+  "const chosen={current:false},switching={current:false},audioRun={current:0},detachAudio={current:()=>{}},player={current:null},topicDialog={current:null},relaxRequest={current:null},gate={busy:false,begin:()=>calls.push('login')};",
+  "const starts=[],nativeStartRef={current:{start:trusted=>starts.push(trusted)}},flushSync=fn=>fn();const setAudioActive=()=>{},setPhase=()=>{},setPrimaryNotice=()=>{},setSheetOpen=()=>{},setRelaxBusy=()=>{},setNativeRequest=request=>calls.push(request),chooseSession=()=>calls.push('legacy-clarity');",
+  "const enterOrNavigateAcquaintance=()=>calls.push('legacy-acquaintance'),onRelaxStart=async()=>{calls.push('legacy-mini');return true},showMiniUnavailable=()=>calls.push('unavailable');",
+  "const ANTI_STRESS_MINI_SESSION_ID='anti_stress_mini',ANTI_STRESS_MINI_VERSION='fixture',ANTI_STRESS_MINI_SECONDS=180;",
+  section('function openNativeVoice(','function chooseSession('),
+  section('function choosePrimarySession(','function showTopics('),
+  section('async function openRelax(',' return <div className={styles.screen}'),
+  "return {calls,starts,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
+ ].join('\n'))
+ for(const [owner,pending] of [[true,false],[false,true],[false,false]]){
+  const expected=owner?['clarity','anti-stress','acquaintance']:pending?[]:['legacy-clarity','legacy-mini','legacy-acquaintance']
+  const primary=factory(owner,pending),mini=factory(owner,pending),meet=factory(owner,pending)
+  primary.primary(true);await mini.mini(true);meet.meet(true)
+  const calls=[...primary.calls,...mini.calls,...meet.calls].map(x=>typeof x==='string'?x:x.program)
+  assert.deepEqual(calls,expected)
+  for(const fixture of [primary,mini,meet])assert.deepEqual(fixture.starts,owner?[true]:[])
+ }
+ const restored=factory(true,false);restored.meet(false);assert.equal(restored.calls[0].program,'acquaintance');assert.deepEqual(restored.starts,[])
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(panel,/setAgree\(|!agree/)
+ assert.equal((panel.match(/type="checkbox"/g)||[]).length,1)
+ assert.match(panel,/mini&&spec\?\.compactExpress===true&&ongoing&&!choice&&sampleProtocol\?\.id&&<label[^>]+data-native-neutral-autosave>[\s\S]*?<input type="checkbox" checked=\{autoSaveProtocol\} onChange=\{toggleAutoSaveProtocol\} disabled=\{!active\.current\?\.entryReady\|\|!active\.current\?\.reviewedSave\}/)
+ const optIn=panel.slice(panel.indexOf('function toggleAutoSaveProtocol('),panel.indexOf('r.autoSaveProtocol=e.target.checked===true'))
+ assert.match(optIn,/!e\.nativeEvent\.isTrusted/)
+ assert.match(optIn,/!r\.entryReady/)
+ assert.match(panel,/r\.autoSaveProtocol=false;r\.presentation\.autoSaveProtocol=false/)
+ assert.match(panel,/trusted!==true/)
+ assert.match(panel,/data-native-session-progress/)
+ assert.match(panel,/SessionProgressRail className=\{dialogue.sessionProgressSegments\}/)
+ assert.match(panel,/coachMinuteRuler\(elapsed,seconds\)/)
+ assert.ok(panel.indexOf('data-coach-progress-ruler')<panel.indexOf('data-coach-minute-ruler'))
+ assert.ok(panel.indexOf('data-coach-minute-ruler')<panel.indexOf('<ChevronDown className={dialogue.sessionProgressChevron}'))
+ assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
+ assert.match(panel,/voiceConsent:true/)
+ assert.match(source,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
+ assert.match(source,/data-coach-greeting-relax[\s\S]*?aria-describedby=\{nativeOwner\?'hh-greeting-native-voice':undefined\}/)
+ assert.doesNotMatch(source,/<AntiStressMiniPreview\b/)
+ const engines=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')
+ assert.match(engines,/native_free_owner:practitionerEmailAllowed\(actor\)/)
+ assert.match(engines,/gemini_live_free:false/)
+})
+
+
+test('owner-native relay opens without Cloud OAuth and retains owner, consent/allowance and real provider admission',async()=>{
+ const source=readFileSync(new URL('../lib/app/anti-stress-native-upgrade.js',import.meta.url),'utf8')
+ assert.doesNotMatch(source,/nativeGoogleOAuthReader|googleFreeProjectReaderForRequest|validGoogleProjectIdentity|authorizedCoachNativeFreeProject/)
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(panel,/google-free-proof|google_read_authorization_required|project_reader_unavailable/)
+ assert.match(panel,/getUserMedia/)
+ const load=new Function('process','requireSameOrigin','createRequestAuth','verifiedCoachingQuotaOwner','acquaintanceCountry','sharedFreeCoachingAllowanceEnabled','createAcquaintanceFreeAllowance','consumeRate','consumeRateBatch','AppError','configuredCoachNativeFreeProject','authorizeNativeOwnerDirectFreeProject','geminiLiveTokenQuota','openGeminiLiveUpstream','attachAntiStressNative','CLARITY_NATIVE_SEGMENT_SECONDS','readClarityNativeProgress','randomUUID',source.replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')+'\nreturn prepareCoachNativeRehearsal')
+ class ErrorStub extends Error{}
+ const env={HH_GEMINI_FREE_API_KEY:'fixture-only'},config={},programs=['anti-stress','clarity','acquaintance'],model='gemini-3.1-flash-live-preview'
+ for(const program of programs){
+  for(const ownerAllowed of [true,false]){
+   let admitted=0,reserved=0,provider=0,attached=null
+   const actor={id:'fixture-owner',claims:{sub:'fixture-owner'}}
+   const prepare=load({env},()=>{},()=>({verified:async()=>actor}),()=>ownerAllowed,()=> 'CA',()=>true,
+    (_config,actual,options)=>{assert.equal(actual,actor);assert.deepEqual(options,{nativeClarity:program==='clarity',nativeProgram:program});return {reserveConnection:()=>{reserved++},settleConnection:()=>{}}},
+    async()=>{},async()=>{},ErrorStub,()=>({model}),
+    input=>{assert.deepEqual({owner:input.owner,program:input.program,country:input.country,env:input.env},{owner:actor.id,program,country:'CA',env});admitted++;return {model,apiKey:'fixture-only'}},
+    ()=>({attempts:[],successful:[]}),()=>{provider++},(_client,options)=>{attached=options},600,async()=>({activeSessionId:'clarity_day_1'}),()=> 'fixture-uuid')
+   const request={headers:{get:key=>key==='upgrade'?'websocket':null}}
+   const readiness=await prepare(request,config,{program})
+   assert.equal(readiness.capability.available,ownerAllowed)
+   assert.equal(admitted,0);assert.equal(reserved,0);assert.equal(provider,0)
+   if(!ownerAllowed){await assert.rejects(prepare(request,config,{program,upgrade:true,segmentDeadlineMs:Date.now()+60000}),/ANTI_STRESS_NATIVE_UNAVAILABLE/);continue}
+   assert.equal(readiness.capability.reason,'configured_pending_provider')
+   const prepared=await prepare(request,config,{program,upgrade:true,segmentDeadlineMs:Date.now()+60000})
+   prepared.attach('socket');assert.ok(attached)
+   assert.equal(admitted,0);assert.equal(reserved,0);assert.equal(provider,0)
+   await attached.attempt();await attached.delivered()
+   assert.equal(reserved,0);assert.equal(provider,0)
+   assert.equal((await attached.verifyProject({signal:new AbortController().signal})).apiKey,'fixture-only')
+   assert.equal(admitted,1);assert.equal(provider,0)
+  }
+ }
+})
+
+test('one trusted tap unlocks audio but denied native readiness never requests microphone',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const start=panel.slice(panel.indexOf('async function start(trusted'),panel.indexOf('activateCoachIos27LiveDuplex(navigator)',panel.indexOf('async function start(trusted')))
+ const unlock=start.indexOf('r.context.resume()'),admission=start.indexOf('const verified=await readiness'),denial=start.indexOf("if(verified?.available!==true"),mic=start.indexOf('await navigator.mediaDevices.getUserMedia')
+ assert.ok(unlock>=0&&admission>unlock&&denial>admission&&mic>denial)
+ assert.ok(start.includes('if(!current())return'))
+})
+
+test('native voice rail is visible independent of the collapsible protocol body',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ assert.match(panel,/<section className=\{styles\.nativeSessionProgress\} data-native-session-progress/)
+ assert.match(panel,/aria-expanded=\{protocolOpen\} aria-controls="native-live-protocol"/)
+ assert.match(panel,/onClick=\{\(\)=>setProtocolOpen\(v=>!v\)\}/)
+ assert.match(panel,/id="native-live-protocol" className=\{styles\.nativeProgressDetails\} hidden=\{!protocolOpen\}/)
+ assert.ok(panel.indexOf('data-coach-minute-ruler')<panel.indexOf('hidden={!protocolOpen}'))
+ assert.ok(panel.indexOf('hidden={!protocolOpen}')<panel.indexOf('data-coach-live-transcript'))
+ assert.match(css,/\.nativeSessionProgress\{display:block/)
+ assert.match(css,/\.nativeProgressDetails\[hidden\]\{display:none\}/)
+ assert.match(css,/\.nativeProgressDetails:not\(\[hidden\]\)\{display:grid/)
 })

@@ -13,7 +13,10 @@ import {gameProgress} from '@/lib/app/daybook-games.mjs'
 import DaybookGames from './daybook-games'
 import ClaritySemanticResult from '../clarity-semantic-result'
 import {ClarityProtocolDocuments} from './clarity-course-protocol'
+import PersonalActionPlan from './personal-action-plan'
+import dynamic from 'next/dynamic'
 import css from './clarity-program.module.css'
+const NativeCourseCheckpointArchive=dynamic(()=>import('./native-course-checkpoint-archive'))
 const COPY={
  en:{title:'My Coaching Courses',back:'All courses',free:'Free',paid:'Paid',ready:'Ready',in_progress:'In progress',completed:'Completed',open:'Open Daybook',session:'Session',protocol:'Course protocol',results:'Session results',draft:'Saved draft — not a reviewed report',empty:'No saved dialogue yet',notes:'Personal notes',practices:'Practices',homework:'Homework',load:'Load more',loading:'Loading…',retry:'Retry',error:'Could not verify saved data.',legacy:'Earlier workbook & archive',unavailable:'New purchases and live sessions are not available yet.',client:'You',coach:'Coach',duplicate:'Conflicting notes. Review your journal.',not_started:'Not started',active:'Active',paused:'Paused',time_limit:'20 minutes completed',minutes:'min'},
  ru:{title:'Мои курсы коучинга',back:'Все курсы',free:'Бесплатный',paid:'Платный',ready:'Готов к началу',in_progress:'В процессе',completed:'Завершён',open:'Открыть Daybook',session:'Сессия',protocol:'Протокол курса',results:'Результаты сессии',draft:'Сохранённый черновик — без итоговой проверки',empty:'Пока нет сохранённого диалога',notes:'Личные заметки',practices:'Практики',homework:'Домашнее задание',load:'Загрузить ещё',loading:'Загрузка…',retry:'Повторить',error:'Не удалось проверить сохранённые данные.',legacy:'Предыдущая рабочая тетрадь и архив',unavailable:'Покупка новых курсов и живые сессии пока недоступны.',client:'Вы',coach:'Коуч',duplicate:'Записи конфликтуют. Проверьте дневник.',not_started:'Не начата',active:'Активна',paused:'Пауза',time_limit:'20 минут завершены',minutes:'мин'},
@@ -69,6 +72,7 @@ function RunDetail({run,accountId,locale,entries,hasMore,loadingAll,loadError,on
   <button type="button" onClick={onBack}>{t.back}</button>
   <h2>{coachCourseTitle('clarity',locale)} · #{run.ordinal}</h2>
   <p>{t[run.access]} · {t[run.status]} · {minutes(run.totalElapsedMs)}/60 {t.minutes}</p>
+  <PersonalActionPlan run={run} accountId={accountId} locale={locale} onSessionLost={onSessionLost} onOpenDay={day=>setOpen(day)}/>
   <h3>{t.protocol}</h3>
   {run.days.map(day=>{
    const notes=clarityDayNotes(scoped,day.day),progress=gameProgress(entries,day.day,run.id)
@@ -124,6 +128,7 @@ export default function ClarityRunCatalog({initialCatalog,accountId,locale,onLeg
    {page.runs.map(r=><article key={r.id} className={css.card}><h2>{coachCourseTitle('clarity',locale)} · #{r.ordinal}</h2><p>{new Date(r.createdAt).toLocaleDateString(locale)} · {t[r.access]} · {t[r.status]}</p><progress value={r.totalElapsedMs} max={3600000} aria-label={t.title}/><p>{minutes(r.totalElapsedMs)}/60 {t.minutes}</p><button type="button" className={css.primary} onClick={()=>setSelected(r.id)}>{t.open}</button></article>)}
    {page.hasMore&&<button type="button" disabled={busy} onClick={()=>void more()}>{busy?t.loading:failed?t.retry:t.load}</button>}
    {failed&&<p role="alert">{t.error}</p>}
+   <NativeCourseCheckpointArchive accountId={accountId} program="clarity" locale={locale} entries={props.entries} hasMore={props.hasMore} busy={props.loadingAll} onMore={props.onLoadAll} error={props.loadError}/>
    <p>{t.unavailable}</p><button type="button" onClick={onLegacy}>{t.legacy}</button>
   </>}
  </div>

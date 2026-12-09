@@ -1,4 +1,5 @@
 import test from 'node:test'
+import './coach-archive-boundary-observations.test.mjs'
 import assert from 'node:assert/strict'
 import {archivedSupervisorCandidate,archiveQualityProjection,archiveReviewStoredVerdict} from '../lib/personal-coaching/coach-archive-quality.mjs'
 import {coachCourseProtocolSchema,COACH_COURSE_FIELD_REVIEW_VERSION} from '../lib/coaching/coach-course-protocol-schema.mjs'
@@ -90,5 +91,74 @@ test('the local audit uses the archived scenario version before the first field 
   assert.deepEqual(report.fields.map(f=>[f.fieldId,f.label]),expected.map(f=>[f.id,f.label]))
   assert.equal(report.evidenceCounts.total,5)
   assert.equal(archiveQualityProjection({...source,courseScenarioVersion:undefined}).evidenceCounts.total,3)
+ }
+})
+
+test('private recall and greeting cannot be reused in archived or live supervisor evidence',()=>{
+ for(const locale of ['ru','en','es']){
+  const p=fixture(locale),q=p.turns[0].content,a=p.turns[1].content,e=p.turns[2].content
+  const state={protocol:{...p,provenance:'client_autosaved_unreviewed_draft',turns:p.turns.slice(0,3)},revision:5,courseSessionId:p.courseSessionId,courseGate:{paused:false,prompt:{kind:'confirm',fieldId:'goal',questionId:'q:1',text:e,turnIndex:2},gate:{sessionId:id,courseSessionId:p.courseSessionId,pending:{phase:'awaiting_echo',fieldId:'goal',questionId:'q:1',deliveryId:'display:0',candidate:{sourceId:'t:1',quote:a}},history:[{type:'issue',fieldId:'goal',questionId:'q:1'},{type:'delivery',fieldId:'goal',questionId:'q:1',deliveryId:'display:0',final:true},{type:'answer',fieldId:'goal',questionId:'q:1',deliveryId:'display:0',turnId:'t:1',text:a,final:true}]}}}
+  assert.ok(archivedSupervisorCandidate(p,'goal','review1'))
+  const candidate=liveSupervisorCandidate(state,'review1');assert.ok(candidate)
+  const review=validateSupervisorVerdict(prepareSupervisorCandidate(candidate),{reviewId:'review1',fieldId:'goal',verdict:'PARTIAL',informationType:'goal',reasonCode:'incomplete',evidence:[{turnId:'t:1',quote:a}]})
+  assert.ok(liveSupervisorAdvisory(state,review))
+  for(const flag of ['requestedSavedContext','privateGreetingPrefix']){
+   for(let i=0;i<4;i++){
+    const flagged={...p,turns:p.turns.map((turn,j)=>j===i?{...turn,[flag]:true}:turn)}
+    assert.equal(archivedSupervisorCandidate(flagged,'goal','review1'),null)
+    const report=archiveQualityProjection(flagged,[{fieldId:'goal',state:'reviewed',verdict:'MATCH'}],true)
+    assert.equal(report.semanticEligible,0);assert.equal(report.semanticReviewed,0)
+    assert.ok(report.fields.every(field=>field.semanticStatus==='not_performed'))
+    if(i<3){
+     const next={...state,protocol:{...state.protocol,turns:flagged.turns.slice(0,3)}}
+     assert.equal(liveSupervisorCandidate(next,'review1'),null)
+     assert.equal(liveSupervisorAdvisory(next,review),null)
+    }
+   }
+  }
+ }
+})
+
+import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
+test('Clarity archived semantic review is bound to the exact saved release and version',()=>{
+ const cases=[['clarity_day_1','situation',{en:'I have a lot of work',ru:'У меня много работы',es:'Tengo mucho trabajo'}],['clarity_day_2','episode',{en:'I worked late twice',ru:'Я дважды работал допоздна',es:'Trabajé hasta tarde dos veces'}],['clarity_day_3','priority',{en:'Relationships',ru:'Отношения',es:'Relaciones'}]]
+ for(const releaseId of ['clarity-20261128-contact','clarity-20261130-timing'])for(const locale of ['en','ru','es'])for(const [courseSessionId,fieldId,quotes] of cases){
+  const release=resolveClarityDialogueRelease(courseSessionId,releaseId),scenarioVersion=release.scenarioVersion
+  const field=coachCourseProtocolSchema(courseSessionId,locale,{scenarioVersion,dialogueRelease:releaseId}).checkpoints.find(row=>row.id===fieldId)
+  const quote=quotes[locale],yes={en:'Yes',ru:'Да',es:'Sí'}[locale]
+  const p={id,provenance:'client_reviewed_dialogue',locale,courseSessionId,courseScenarioVersion:scenarioVersion,dialogueRelease:releaseId,turns:[{role:'assistant',content:field.question},{role:'user',content:quote},{role:'assistant',content:checkpointConfirmation(field.question,quote,locale)},{role:'user',content:yes}],courseFieldReview:{version:release.reviewVersion,courseSessionId,events:[{fieldId,status:'confirmed',turnIndex:1,quote,revision:1,binding:{questionTurnIndex:0,confirmationTurnIndex:3}}]}}
+  const c=archivedSupervisorCandidate(p,fieldId,'review1')
+  assert.ok(c,courseSessionId+' '+locale+' '+releaseId)
+  assert.deepEqual(c.input.scenario,{courseSessionId,version:scenarioVersion})
+  assert.equal(c.source.scenarioVersion,scenarioVersion);assert.equal(c.source.dialogueRelease,releaseId)
+  assert.equal(c.input.context.length,0)
+  assert.equal(archiveQualityProjection(p).semanticEligible,1)
+  assert.equal(archivedSupervisorCandidate({...p,dialogueRelease:'invalid'},fieldId,'review1'),null)
+  assert.equal(archivedSupervisorCandidate({...p,courseScenarioVersion:'invalid'},fieldId,'review1'),null)
+  assert.equal(archivedSupervisorCandidate({...p,courseFieldReview:{...p.courseFieldReview,version:'invalid'}},fieldId,'review1'),null)
+  const flagged={...p,turns:p.turns.map((t,i)=>i===0?{...t,requestedSavedContext:true}:t)}
+  assert.equal(archivedSupervisorCandidate(flagged,fieldId,'review1'),null)
+  const audit=archiveQualityProjection(flagged)
+  assert.equal(audit.semanticEligible,0);assert.equal(audit.evidenceCounts.questionBound,0)
+  assert.equal(audit.evidenceCounts.clientReviewed,1)
+ }
+})
+
+import {archiveDialogueObservations} from '../lib/personal-coaching/coach-archive-quality.mjs'
+test('private archive exposes bounded descriptive dialogue observations without quotes or semantic ratings',()=>{
+ const u=content=>({role:'user',content}),a=content=>({role:'assistant',content})
+ for(const [generic,q1,q2] of [['Понимаю вас.','Что важно?','Что мешает?'],['I understand.','What matters?','What is difficult?'],['Te entiendo.','¿Qué importa?','¿Qué te preocupa?']]){
+  const turns=[u('PRIVATE_SENTINEL'),a(generic),u('PRIVATE_SENTINEL'),a(q1),u('PRIVATE_SENTINEL'),a(q2),u('PRIVATE_SENTINEL'),a(q1+' '+q2)]
+  const p={...fixture(),turns},report=archiveDialogueObservations(p)
+  assert.equal(report.status,'observed_only');assert.equal(report.eligiblePairs,4);assert.equal(report.genericAcknowledgments,1);assert.equal(report.questionOnlyStreaks,1);assert.equal(report.possibleMultipleQuestions,1)
+  assert.equal(report.overallScore,null);assert.equal(report.semanticStatus,'not_assessed')
+  assert.doesNotMatch(JSON.stringify(report),/PRIVATE_SENTINEL/)
+  assert.deepEqual(archiveQualityProjection(p).dialogueObservations,report)
+  assert.equal(archiveDialogueObservations({...p,provenance:'client_autosaved_unreviewed_draft'}).status,'not_assessed')
+  for(const flag of ['interrupted','unanswered','requestedSavedContext','privateGreetingPrefix','rejected','final']){
+   const restricted=turns.map(r=>({...r,[flag]:flag!=='final'}))
+   assert.equal(archiveDialogueObservations({...p,turns:restricted}).eligiblePairs,0)
+  }
+  assert.equal(archiveDialogueObservations({...p,turns:Array.from({length:300},(_,i)=>i%2? a(generic):u('PRIVATE_SENTINEL'))}).eligiblePairs,100)
  }
 })

@@ -1,6 +1,7 @@
 import test,{before,after} from 'node:test'
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {randomUUID,webcrypto} from 'node:crypto'
+import {protocolCorrectionId} from '../lib/app/protocol-correction-link.mjs'
 import {readFile} from 'node:fs/promises'
 import pg from 'pg'
 import {initializeCanonicalDaybookSchema} from './helpers/daybook-canonical-schema.mjs'
@@ -8,7 +9,8 @@ import {createDaybookJournalRepository} from '../lib/app/daybook-journal.js'
 import {createPersonalGoalRepository} from '../lib/app/daybook-personal-goals.js'
 import {createDaybookCoachRepository} from '../lib/app/daybook-coach.js'
 import {issueCoachContextSession} from '../lib/app/coach-context-session.js'
-import {manageCoachContextConsent,buildCoachContextSnapshot,coachContextConsentOptions,readCoachEntrySources} from '../lib/app/coach-context-snapshot.js'
+import {manageCoachContextConsent,buildCoachContextSnapshot,coachContextConsentOptions,readCoachEntrySources,readCoachMaterialOpeningNote} from '../lib/app/coach-context-snapshot.js'
+import {coachContextPolicy} from '../lib/coaching/context-cloud-policy.mjs'
 import {appendCoachContextGrant} from '../lib/coaching/context-cloud-grant-writer.mjs'
 import {closeDatabase,transaction} from '../lib/app/database.js'
 const url=process.env.HH_DAYBOOK_COACH_TEST_DATABASE_URL
@@ -148,9 +150,30 @@ test('material notes share only the approved excerpt and stop sharing after asse
   assert.deepEqual(await load(b,'groq',bSession.token),[])
   assert.deepEqual(await load(a,'gemini_free'),[])
   assert.deepEqual(await load(a,'groq',otherSession.token),[])
+  const geminiEnv={...env,HH_COACH_CONTEXT_GEMINI_FREE_POLICY:'synthetic',
+   HH_COACH_CONTEXT_GEMINI_FREE_NOTICE_EN:'synthetic',HH_COACH_CONTEXT_GEMINI_FREE_NOTICE_RU:'synthetic',
+   HH_COACH_CONTEXT_GEMINI_FREE_NOTICE_ES:'synthetic'}
+  const materialScope={itemId:draft.id,topicKey,sourceRevision:materialPreview.item.sourceRevision,contextSessionToken:materialSession.token}
+  assert.equal(await readCoachMaterialOpeningNote(config,a,materialScope,geminiEnv),'')
+  const geminiReview={...review,provider:'gemini_free'}
+  await assert.rejects(manageCoachContextConsent(config,a,geminiReview,geminiEnv),{code:'CONTEXT_PROVIDER_UNAVAILABLE'})
+  await assert.rejects(manageCoachContextConsent(config,a,{...geminiReview,operation:'grant',confirmed:true,
+   sourceRevision:materialPreview.item.sourceRevision,policyVersion:materialPreview.policyVersion,reviewToken:materialPreview.reviewToken},geminiEnv),
+   {code:'CONTEXT_PROVIDER_UNAVAILABLE'})
+  const historical={provider:'gemini_free',policyVersion:coachContextPolicy('gemini_free',geminiEnv).version,category:'journal_excerpt',
+   itemId:draft.id,sessionId:materialSession.sessionId,expiresAt:new Date(materialSession.expiresAt),sourceRevision:materialScope.sourceRevision}
+  await transaction(config,a,db=>appendCoachContextGrant(db,a,historical,'grant',true))
+  assert.equal(await readCoachMaterialOpeningNote(config,a,materialScope,geminiEnv,'gemini_free'),'')
+  assert.deepEqual((await buildCoachContextSnapshot(config,a,{...historical,role:'coach',topicKey,sessionOnly:true,includeJournal:true})).items,[])
+  const note=await readCoachMaterialOpeningNote(config,a,materialScope,env,'groq')
+  assert.ok(note.includes(approvedText))
+  assert.ok(!note.includes('Private ending'))
+  assert.equal(await readCoachMaterialOpeningNote(config,b,materialScope,env,'groq'),'')
+  assert.equal(await readCoachMaterialOpeningNote(config,a,{...materialScope,itemId:randomUUID()},env,'groq'),'')
   if(material.kind==='video')await admin.query("update app_private.personal_videos set ready_at=ready_at+interval '1 second' where id=$1",[material.id])
   else await admin.query("update app_private.client_live_photos_v1 set status='deleted' where id=$1",[material.id])
   assert.deepEqual(await load(),[])
+  assert.equal(await readCoachMaterialOpeningNote(config,a,materialScope,env,'groq'),'')
   await assert.rejects(manageCoachContextConsent(config,a,review,env),{code:'CONTEXT_ITEM_UNAVAILABLE'})
   assert.deepEqual((await journal.read(a,draft.id)).entry.material,material)
  }
@@ -187,6 +210,39 @@ test('a material note bound to a private portrait stops projecting if storage re
  version++
  assert.deepEqual(await load(),[])
  await assert.rejects(manageCoachContextConsent(storageConfig,a,review,env),{code:'CONTEXT_ITEM_UNAVAILABLE'})
+})
+
+test('client correction can enter a new coach session only by an explicit current-revision excerpt grant',async()=>{
+ const original=randomUUID(),id=await protocolCorrectionId(original,bytes=>webcrypto.subtle.digest('SHA-256',bytes))
+ const currentSession=issueCoachContextSession(config,a),topicKey='personal_growth'
+ const draft={...entry,id,operationId:randomUUID(),revision:0,kind:'note',tags:['pc:'+original],text:'I choose an earlier plan.'}
+ await journal.save(a,draft)
+ const saved=await journal.save(a,{...draft,operationId:randomUUID(),revision:1,text:'I choose a small daily action.'})
+ assert.equal(saved.entry.revision,2)
+ const source=await journal.read(a,id)
+ assert.equal(source.entry.correctionHistory[0].text,draft.text)
+ const selection={operation:'issue',kind:'journal',itemId:id,revision:2,coachId:'mira'}
+ const {token}=await handoff.handle(a,selection)
+ const resolved=await handoff.handle(a,{operation:'resolve',token,coachId:'mira',contextSessionToken:currentSession.token})
+ assert.equal(resolved.source.correction,true);assert.equal(resolved.source.text,saved.entry.text)
+ assert.doesNotMatch(JSON.stringify(resolved),/earlier plan|correctionHistory/)
+ const scope={role:'coach',provider:'groq',policyVersion:coachContextPolicy('groq',env).version,topicKey,sessionId:currentSession.sessionId,sessionOnly:true,includeJournal:true}
+ const review={operation:'review',provider:'groq',category:'journal_excerpt',itemId:id,topicKey,
+  excerpt:{revision:2,start:0,end:saved.entry.text.length},contextSessionToken:currentSession.token}
+ const checked=await manageCoachContextConsent(config,a,review,env)
+ assert.equal(checked.item.text,saved.entry.text)
+ assert.deepEqual((await buildCoachContextSnapshot(config,a,scope)).items,[])
+ const grant={...review,operation:'grant',confirmed:true,sourceRevision:checked.item.sourceRevision,policyVersion:checked.policyVersion,reviewToken:checked.reviewToken}
+ await manageCoachContextConsent(config,a,grant,env)
+ assert.deepEqual((await buildCoachContextSnapshot(config,a,scope)).items,[{kind:'journal_excerpt',sourceKind:'selected_daybook_excerpt',text:saved.entry.text}])
+ assert.deepEqual((await buildCoachContextSnapshot(config,a,{...scope,sessionId:otherSession.sessionId})).items,[])
+ await assert.rejects(handoff.handle(b,{operation:'resolve',token,coachId:'mira',contextSessionToken:bSession.token}))
+ await journal.save(a,{...draft,operationId:randomUUID(),revision:2,text:'I choose a new small action.'})
+ assert.deepEqual((await buildCoachContextSnapshot(config,a,scope)).items,[])
+ await assert.rejects(handoff.handle(a,{operation:'resolve',token,coachId:'mira',contextSessionToken:currentSession.token}),{code:'DAYBOOK_COACH_SOURCE_CHANGED'})
+ await assert.rejects(manageCoachContextConsent(config,a,grant,env))
+ await journal.remove(a,{id,operationId:randomUUID(),revision:3})
+ assert.deepEqual((await buildCoachContextSnapshot(config,a,scope)).items,[])
 })
 
 test('revoked auth session fails before private reads; real account erasure cascades consent metadata',async()=>{

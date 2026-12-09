@@ -10,7 +10,22 @@ type ServiceHints = {
   formats: ReadonlyArray<{ terms: RegExp; answer: Translations }>;
 };
 
-const services: Record<ShamanicServiceId, ServiceHints> = {
+const homeopathyIntroduction: Record<PublicLocale, Introduction> = {
+  en: {
+    description: "Search the author’s psycho-homeopathy library for images and themes in traditional remedy portraits. This on-device search compares words with published descriptions. The results are reading suggestions and cannot guide diagnosis, dosage or treatment.",
+    examples: ["Which portraits describe fear of public speaking and trembling?", "Where does the archive describe restless sleep and fatigue?"],
+  },
+  ru: {
+    description: "Найдите образы и темы в авторской библиотеке психогомеопатии. Поиск на вашем устройстве сравнивает слова с опубликованными описаниями препаратов. Результаты предназначены для чтения. По ним нельзя ставить диагноз, выбирать лечение или дозировку.",
+    examples: ["В каких описаниях встречаются страх публичного выступления и дрожь?", "Где в архиве описаны беспокойный сон и усталость?"],
+  },
+  es: {
+    description: "Explora las imágenes y los temas de la biblioteca de psicohomeopatía del autor. La búsqueda en tu dispositivo compara palabras con descripciones publicadas. Los resultados son sugerencias de lectura y no sirven para diagnosticar ni elegir tratamientos o dosis.",
+    examples: ["¿Qué retratos describen el miedo a hablar en público y el temblor?", "¿Dónde se describen el sueño inquieto y el cansancio?"],
+  },
+};
+
+const services: Record<Exclude<ShamanicServiceId, "remedies">, ServiceHints> = {
   guidance: {
     intro: {
       ru: { description: "В И-Цзин и Таро образ помогает взглянуть на ситуацию с другой стороны. Начните с вопроса о том, что сейчас зависит от вас.", examples: ["Как сделать выбор между двумя путями?", "О чём спросить И-Цзин?"] },
@@ -65,33 +80,6 @@ const services: Record<ShamanicServiceId, ServiceHints> = {
       general: { ru: "Закончите фразу «Я хочу чаще помнить о…». Выберите небольшой предмет, связанный с вашим ответом, и положите его там, где сможете сделать один шаг в этом направлении.", en: "Finish “I want to remember…” Choose a small object connected with your answer and place it somewhere you can take one step towards it.", es: "Completa «Quiero tener presente…». Escoge un objeto pequeño relacionado con tu respuesta y déjalo en un lugar donde puedas dar un paso en esa dirección." },
     },
   },
-  remedies: {
-    intro: {
-      ru: { description: "Если трудно подобрать слова для своего состояния, начните с одного недавнего эпизода. Здесь можно найти вопрос для размышления или подготовиться к личной консультации.", examples: ["Как объяснить близкому, что меня тревожит?", "Что взять с собой на консультацию?"] },
-      en: { description: "When a feeling is hard to put into words, start with one recent moment. Find a prompt to explore it or prepare for a personal consultation.", examples: ["How can I tell my partner what is worrying me?", "What should I bring to a consultation?"] },
-      es: { description: "Cuando cuesta ponerle palabras a una emoción, empieza con un momento reciente. Encuentra una pregunta para explorar lo que sientes o preparar una consulta personal.", examples: ["¿Cómo le explico a mi pareja lo que me preocupa?", "¿Qué puedo llevar a la consulta?"] },
-    },
-    formats: [
-      { terms: /лекарств|дозиров|доз[ауые]|препарат|гомеопат|medicat|dosage|dosis|medicin|homeop|homoeop/iu, answer: {
-        ru: "Подбор средства и вопросы о дозировке обсудите с врачом или фармацевтом. Чтобы подготовиться, запишите, что вас беспокоит, когда это началось и на какой вопрос вы хотите получить ответ.",
-        en: "For questions about a remedy or dose, speak with a clinician or pharmacist. To prepare, write down what concerns you, when it began and the question you most want answered.",
-        es: "Para elegir un remedio o aclarar una dosis, consulta con un profesional sanitario o farmacéutico. Anota qué te preocupa, cuándo empezó y qué te gustaría aclarar.",
-      } },
-      { terms: /консультац|разбор|consult|written review|revisión escrita/iu, answer: {
-        ru: "Подготовьте три короткие строки: один конкретный эпизод, что вы тогда почувствовали и какая поддержка была бы полезна. С ними можно начать письменный разбор или личную встречу.",
-        en: "Bring three short notes: one specific event, how you felt at the time and what support would have helped. They can be the starting point for a written review or a personal session.",
-        es: "Lleva tres apuntes breves: un episodio concreto, cómo te sentiste y qué apoyo te habría servido. Con ellos puedes iniciar una revisión escrita o una consulta personal.",
-      } },
-    ],
-    topics: {
-      relationships: { ru: "Попробуйте фразу «Когда произошло …, я почувствовал(а) …, и мне было важно …». Назовите одно конкретное событие. Какую небольшую просьбу вы хотели бы добавить?", en: "Try “When … happened, I felt …, and what mattered to me was …” Choose one specific event. What small request would you like to add?", es: "Prueba «Cuando pasó …, me sentí …, y para mí era importante …». Elige un episodio concreto. ¿Qué pequeña petición te gustaría añadir?" },
-      stress: { ru: "Дайте переживанию точное имя. Это беспокойство, досада или растерянность? Вспомните минуту перед его появлением и допишите «В тот момент мне особенно хотелось…».", en: "Find a precise word for the feeling. Was it worry, frustration or uncertainty? Recall the minute before it appeared and finish “What I most wanted then was…”", es: "Busca una palabra precisa para la emoción. ¿Era inquietud, frustración o desconcierto? Recuerda el instante anterior y completa «En ese momento lo que más quería era…»." },
-      resources: { ru: "Сравните два недавних момента: когда сил стало меньше и когда немного больше. Что различалось? Выберите одно условие, которое сможете устроить себе сегодня.", en: "Compare two recent moments: one when you felt drained and one when you had a little more energy. What was different? Choose one condition you can recreate today.", es: "Compara dos momentos recientes: uno en que te faltaron fuerzas y otro en que recuperaste un poco de energía. ¿Qué cambió? Elige una condición que puedas repetir hoy." },
-      work: { ru: "Выберите рабочий эпизод, который всё ещё занимает ваши мысли. Запишите отдельно, что от вас попросили и что вы потребовали от себя. Какую договорённость вам хотелось бы уточнить?", en: "Choose a moment at work that is still on your mind. Write separately what was asked of you and what you expected of yourself. Which expectation would you like to clarify?", es: "Elige una situación laboral que sigas recordando. Anota por separado lo que te pidieron y lo que te exigiste. ¿Qué expectativa te gustaría aclarar?" },
-      direction: { ru: "Примерьте каждый вариант, закончив фразу «Если я выберу это, я почувствую…». Какую важную потребность вы узнаёте за каждым из ответов?", en: "For each option, finish “If I choose this, I imagine I will feel…” What important need can you recognise behind each answer?", es: "Para cada opción completa «Si elijo esto, imagino que sentiré…». ¿Qué necesidad importante reconoces detrás de cada respuesta?" },
-      general: { ru: "Вспомните момент, когда этот вопрос особенно вас задел. Назовите чувство одним словом и допишите «Мне бы тогда помогло…». С этого можно начать разговор о поддержке.", en: "Recall a moment when this question felt especially important. Name the feeling in one word and finish “What would have helped me then was…” That can open a conversation about support.", es: "Recuerda un momento en que esta pregunta te tocó de cerca. Nombra la emoción en una palabra y completa «En aquel momento me habría ayudado…». Así puedes iniciar una conversación sobre el apoyo que necesitas." },
-    },
-  },
   mysteries: {
     intro: {
       ru: { description: "Греческие и египетские образы помогают исследовать личные переходы через истории. Выберите качество, которое сейчас хочется развить, и попробуйте выразить его в поступке.", examples: ["Как отметить переход к новому этапу?", "С какого архетипа начать?"] },
@@ -122,10 +110,10 @@ const services: Record<ShamanicServiceId, ServiceHints> = {
 };
 
 export function getShamanicServiceCopy(service: ShamanicServiceId, locale: PublicLocale): Introduction {
-  return services[service].intro[locale];
+  return service === "remedies" ? homeopathyIntroduction[locale] : services[service].intro[locale];
 }
 
-export function getShamanicServiceHint(service: ShamanicServiceId, locale: PublicLocale, question: string): string {
+export function getShamanicServiceHint(service: Exclude<ShamanicServiceId, "remedies">, locale: PublicLocale, question: string): string {
   const input = question.trim().slice(0, 500);
   if (!input) return "";
 

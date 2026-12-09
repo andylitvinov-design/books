@@ -54,9 +54,9 @@ test('waiting audio expires during slow request and timeout reports once',async(
 import './coach-gemini-speech-review.test.mjs'
 
 import {coachSpeechReviewEnabled,isCoachSpeechReviewRequest} from '../lib/coaching/coach-speech-review-config.mjs'
-test('optional review has independent default-off server gate',()=>{
+test('private review stays closed despite legacy opt-in flags',()=>{
  const env={HH_MY_COACH_SPEECH_REVIEW_ENABLED:'true',HH_AUDIO_STT_FREE_CONFIRMED:'true',HH_FIRST_VIDEO_GROQ_FREE_CONFIRMED:'true',HH_FIRST_VIDEO_GROQ_API_KEY:'synthetic'}
- assert.equal(coachSpeechReviewEnabled(env),true)
+ assert.equal(coachSpeechReviewEnabled(env),false)
  for(const key of Object.keys(env))assert.equal(coachSpeechReviewEnabled({...env,[key]:''}),false)
  assert.equal(coachSpeechReviewEnabled({}),false)
  assert.equal(isCoachSpeechReviewRequest({purpose:'my_coach',filename:'coach-review.wav'}),true)
@@ -124,7 +124,7 @@ test('ordinary observation is explicitly gated and excludes sensitive, typed and
  for(const patch of [{enabled:false},{source:'typed'},{reviewAvailable:false},{sensitive:true},{count:30},{raw:''},{raw:'a'.repeat(1201)}])assert.equal(canObserveOrdinarySpeech({...a,...patch}),false)
  const env={HH_MY_COACH_SPEECH_REVIEW_ENABLED:'true',HH_AUDIO_STT_FREE_CONFIRMED:'true',HH_FIRST_VIDEO_GROQ_FREE_CONFIRMED:'true',HH_FIRST_VIDEO_GROQ_API_KEY:'mock'}
  assert.equal(coachOrdinarySpeechReviewEnabled(env),false)
- assert.equal(coachOrdinarySpeechReviewEnabled({...env,HH_MY_COACH_STT_ORDINARY_REVIEW_ENABLED:'true'}),true)
+ assert.equal(coachOrdinarySpeechReviewEnabled({...env,HH_MY_COACH_STT_ORDINARY_REVIEW_ENABLED:'true'}),false)
 })
 test('matching observation disappears; disagreement is only a candidate; edit wins',()=>{
  const row={observationOnly:true,raw:'Я не согласен',locale:'ru',edited:null,pending:true}
@@ -200,6 +200,120 @@ test('review appears in transcript and optional consent before start',()=>{
  const feed=ui.slice(ui.indexOf('data-coach-live-transcript'),ui.indexOf('data-coach-private-recall'))
  for(const value of ['data-coach-visible-speech-review','data-coach-unconfirmed-speech-candidate','data-coach-latest-confirmed-speech','confirmSpeechAmendment(row)'])assert.ok(feed.includes(value))
  assert.ok(ui.includes('data-coach-preplay-speech-review'))
- assert.ok(greeting.includes('{greetingStarted&&speechReviewControl}'))
+ assert.match(greeting,/\{speechReviewControl&&<div[^>]*data-greeting-actions-visible=\{greetingStarted\?'true':'false'\} aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}>\{speechReviewControl\}/)
  assert.ok(ui.includes('[turns,speechPreview,streamingPreview,speechReviewActivity,speechAmendments.length]'))
+})
+
+test('actual shared STT POST closes only authenticated My Coach and preserves Ali and Studio',async()=>{
+ const source=readFileSync(new URL('../app/api/holistic-support/audio-storyboard/route.js',import.meta.url),'utf8')
+ const admittedLegacyEnv={
+  HH_AUDIO_STT_FREE_CONFIRMED:'true',HH_FIRST_VIDEO_GROQ_FREE_CONFIRMED:'true',HH_FIRST_VIDEO_GROQ_API_KEY:'synthetic',
+  HH_MY_COACH_SPEECH_REVIEW_ENABLED:'true',HH_MY_COACH_STT_ORDINARY_REVIEW_ENABLED:'true',
+  HH_MY_COACH_STT_LONG_REVIEW_ENABLED:'true',HH_MY_COACH_STT_LARGE_V3_BASIC_ENABLED:'true',
+  HH_MY_COACH_STT_LARGE_V3_FREE_CONFIRMED:'true',HH_MY_COACH_STT_GLOSSARY_ENABLED:'true',
+ }
+ async function probe({purpose='my_coach',filename='dictation.wav',review=null,reviewScope=null,
+  output='text',consent='yes',signedOut=false,badOrigin=false,rateLimited=false,env=admittedLegacyEnv}={}){
+  const calls=[],rates=[],providerRequests=[],actor={id:'synthetic-owner'},config={},privateHeaders={'Cache-Control':'private, no-store'}
+  let parsed=0,bytes=0,outbound=0,normalizations=0
+  class AppError extends Error{constructor(code,status){super(code);this.code=code;this.status=status}}
+  class AudioFile{
+   constructor(){this.name=filename;this.type='audio/wav';this.size=3244}
+   async arrayBuffer(){bytes++;return new ArrayBuffer(this.size)}
+  }
+  const file=new AudioFile()
+  class OutboundForm{
+   constructor(){outbound++;this.values=new Map()}
+   set(key,value){this.values.set(key,value)}
+   get(key){return this.values.get(key)}
+  }
+  const fields={file,locale:'ru',purpose,output,consent,review,review_scope:reviewScope}
+  const form={get:key=>Object.hasOwn(fields,key)?fields[key]:null}
+  const body=source.replace(/^import[^\n]*\n/gm,'').replace(/^export const /gm,'const ')
+   .replace('export async function POST','async function POST')+'\nreturn POST'
+  const POST=new Function('NextResponse','isBoundedCoachReviewWav','coachSpeechReviewEnabled',
+   'isCoachSpeechReviewRequest','coachOrdinarySpeechReviewEnabled','shouldUseCoachLargeV3',
+   'coachSpeechReviewGlossary','AppError','getAppConfig','requireSameOrigin','createRequestAuth',
+   'consumeRate','PRIVATE_HEADERS','safeError','normalizeTimedTranscript','isSpeechTranscriptLanguageMismatch',
+   'process','fetch','FormData','File','AbortSignal',body)(
+    {json:(value,{status=200,headers}={})=>({body:value,status,headers})},
+    ()=>{calls.push('wav');return true},coachSpeechReviewEnabled,isCoachSpeechReviewRequest,coachOrdinarySpeechReviewEnabled,
+    ()=>false,()=>'',AppError,()=>config,
+    ()=>{calls.push('origin');if(badOrigin)throw new AppError('ORIGIN_NOT_ALLOWED',403)},
+    ()=>({verified:async()=>{calls.push('auth');if(signedOut)throw new AppError('SIGN_IN_REQUIRED',401);return actor}}),
+    async(actual,bucket,limit,window)=>{assert.equal(actual,config);calls.push('rate');rates.push({bucket,limit,window});if(rateLimited)throw new AppError('RATE_LIMITED',429)},
+    privateHeaders,error=>({code:error.code||'INTERNAL_ERROR',status:error.status||500}),
+    result=>{normalizations++;return {text:result.text,segments:result.segments}},
+    ()=>false,{env},
+    async(url,options)=>{calls.push('provider');providerRequests.push({url,options});return {ok:true,status:200,json:async()=>({text:'Synthetic transcript',language:'ru',segments:[{start:0,end:1,text:'Synthetic transcript'}]})}},
+    OutboundForm,AudioFile,{timeout:ms=>({timeout:ms}),any:signals=>({signals})})
+  const response=await POST({signal:{synthetic:true},headers:{get:name=>name==='content-type'?'multipart/form-data; boundary=synthetic':name==='content-length'?'4000':null},
+   formData:async()=>{parsed++;calls.push('form');return form}})
+  assert.equal(response.headers,privateHeaders)
+  return {response,calls,rates,providerRequests,parsed,bytes,outbound,normalizations}
+ }
+ for(const options of [
+  {},{filename:'coach-review.wav'},{review:'yes'},{filename:'coach-review.wav',reviewScope:'ordinary'},
+ ]){
+  const result=await probe(options)
+  assert.equal(result.response.status,503);assert.equal(result.response.body.error,'AUDIO_STT_REVIEW_DISABLED')
+  assert.deepEqual(result.calls,['origin','form','auth'])
+  assert.equal(result.parsed,1);assert.equal(result.bytes,0);assert.equal(result.outbound,0)
+  assert.deepEqual(result.rates,[]);assert.deepEqual(result.providerRequests,[]);assert.equal(result.normalizations,0)
+ }
+ for(const [options,status,error,expectedCalls] of [
+  [{signedOut:true},401,'SIGN_IN_REQUIRED',['origin','form','auth']],
+  [{badOrigin:true},403,'ORIGIN_NOT_ALLOWED',['origin']],
+  [{consent:'no'},400,'AUDIO_STT_CONSENT_REQUIRED',['origin','form']],
+ ]){
+  const result=await probe(options)
+  assert.equal(result.response.status,status);assert.equal(result.response.body.error,error)
+  assert.deepEqual(result.calls,expectedCalls)
+  assert.equal(result.bytes,0);assert.equal(result.outbound,0)
+  assert.deepEqual(result.rates,[]);assert.deepEqual(result.providerRequests,[])
+ }
+ const ali=await probe({purpose:'ali_chat'})
+ assert.equal(ali.response.status,200)
+ assert.equal(ali.response.body.version,'hh-audio-dictation-v1')
+ assert.equal(ali.response.body.text,'Synthetic transcript')
+ assert.equal(ali.response.body.provider,'groq_free_confirmed')
+ assert.equal(ali.response.body.charged,false);assert.equal(ali.response.body.locallyStored,false)
+ assert.deepEqual(ali.rates,[
+  {bucket:{op:'ali-chat-stt-free-user-minute',userId:'synthetic-owner'},limit:6,window:60},
+  {bucket:{op:'ali-chat-stt-free-user-day',userId:'synthetic-owner'},limit:60,window:86400},
+  {bucket:{op:'ali-chat-stt-free-global-minute'},limit:6,window:60},
+  {bucket:{op:'ali-chat-stt-free-global-day'},limit:60,window:86400},
+  {bucket:{op:'my-coach-stt-free-global-minute'},limit:12,window:60},
+  {bucket:{op:'my-coach-stt-free-global-day'},limit:240,window:86400},
+ ])
+ assert.equal(ali.calls.indexOf('auth')<ali.calls.indexOf('rate'),true)
+ assert.equal(ali.calls.lastIndexOf('rate')<ali.calls.indexOf('provider'),true)
+ assert.equal(ali.bytes,0);assert.equal(ali.outbound,1);assert.equal(ali.providerRequests.length,1)
+ assert.equal(ali.providerRequests[0].url,'https://api.groq.com/openai/v1/audio/transcriptions')
+ assert.equal(ali.providerRequests[0].options.body.get('model'),'whisper-large-v3-turbo')
+ assert.equal(ali.providerRequests[0].options.body.get('response_format'),'json')
+ const studio=await probe({purpose:null,output:null})
+ assert.equal(studio.response.status,200);assert.equal(studio.response.body.version,'hh-audio-stt-v1')
+ assert.equal(studio.response.body.provider,'groq_free_confirmed')
+ assert.equal(studio.response.body.charged,false);assert.equal(studio.response.body.locallyStored,false)
+ assert.equal(studio.response.body.mediaGenerated,false)
+ assert.equal(studio.calls.includes('auth'),false);assert.equal(studio.normalizations,1)
+ assert.deepEqual(studio.rates,[
+  {bucket:{op:'audio-stt-free-global-day'},limit:20,window:86400},
+  {bucket:{op:'audio-stt-free-global-minute'},limit:3,window:60},
+ ])
+ assert.equal(studio.outbound,1);assert.equal(studio.providerRequests.length,1)
+ assert.equal(studio.providerRequests[0].options.body.get('response_format'),'verbose_json')
+ assert.equal(studio.providerRequests[0].options.body.get('timestamp_granularities[]'),'segment')
+ for(const options of [{purpose:'ali_chat'},{purpose:null,output:null}]){
+  const disabled=await probe({...options,env:{}})
+  assert.equal(disabled.response.status,503);assert.equal(disabled.response.body.error,'AUDIO_STT_FREE_PROVIDER_NOT_CONFIGURED')
+  assert.equal(disabled.parsed,0);assert.equal(disabled.outbound,0);assert.deepEqual(disabled.providerRequests,[])
+  const limited=await probe({...options,rateLimited:true})
+  assert.equal(limited.response.status,429);assert.equal(limited.rates.length,1)
+  assert.equal(limited.outbound,0);assert.deepEqual(limited.providerRequests,[])
+ }
+ const otherSignedOut=await probe({purpose:'ali_chat',signedOut:true})
+ assert.equal(otherSignedOut.response.status,401);assert.deepEqual(otherSignedOut.rates,[])
+ assert.equal(otherSignedOut.outbound,0);assert.deepEqual(otherSignedOut.providerRequests,[])
 })

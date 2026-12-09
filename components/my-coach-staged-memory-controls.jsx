@@ -1,7 +1,11 @@
 'use client'
 
 import {useEffect,useRef,useState} from 'react'
+import dynamic from 'next/dynamic'
+import {coachPrivateMemoryRecipient} from '@/lib/coaching/coach-staged-memory.mjs'
 import styles from './my-coach-live-dialogue.module.css'
+
+const CoachAssessmentReview=dynamic(()=>import('./app/coach-assessment-review'))
 
 export const coachContextTopicOptions=[
  ['body_health','Body & Health','Тело и здоровье','Cuerpo y salud'],
@@ -15,7 +19,7 @@ export const coachContextTopicOptions=[
 ]
 const copy={
  ru:{title:'Память коуча · по вашему разрешению',prior:'Проверить прошлые сессии и вспомнить моё имя и краткие итоги',
-   extra:'Google Gemini Free может использовать переданные данные для улучшения моделей. Согласие касается только выбранных сведений, не всего кабинета.',
+   extra:'Сохранённые сведения доступны для вашего личного просмотра.',
    other:'Сохранённые сведения передаются выбранному провайдеру только с этим разрешением.',
    loading:'Проверяю сохранённые данные…',found:'Сохранённая сессия найдена',none:'Ранее сохранённых коучинг-сессий нет',
    name:'Имя',recap:'Вывод',step:'Следующий шаг',unavailable:'Память недоступна; сессия продолжается без неё.',
@@ -24,9 +28,9 @@ const copy={
    choose:'Выберите тему',details:'Цели и профиль · после знакомства',approved:'Разрешённые записи',
    empty:'Разрешённых записей по выбранной теме пока нет',share:'Передать только отдельно разрешённые записи, не весь профиль',
    sharePrior:'Отдельно разрешаю передать этому AI-коучу моё имя, краткий итог первой сохранённой сессии и до двух последних, включая статусы проверенных пунктов и незакрытых вопросов',
-   shareAxes:'Отдельно разрешаю передать подтверждённые оценки восьми смысловых осей (0–10) выбранному AI. Google Gemini Free может использовать их для обучения.'},
+   shareAxes:'Отдельно разрешаю передать подтверждённые оценки восьми смысловых осей (0–10) выбранному AI.'},
  en:{title:'Coach memory · only with your permission',prior:'Check for previous coaching sessions and recall my preferred name and brief conclusions',
-   extra:'Google Gemini Free may use submitted content to improve its models. This permission covers only the chosen details, not your entire account.',
+   extra:'Saved information is available for your private review.',
    other:'Only the selected information may be sent to the chosen model provider with this permission.',
    loading:'Checking saved information…',found:'Saved previous session found',none:'No earlier saved coaching session',
    name:'Preferred name',recap:'Conclusion',step:'Next step',unavailable:'Saved memory unavailable; the session can continue without it.',
@@ -35,9 +39,9 @@ const copy={
    choose:'Choose a topic',details:'Goals and profile · after introductions',approved:'Approved items',
    empty:'No approved items for this topic yet',share:'Share individually approved items, not the full profile',
    sharePrior:'Separately allow this AI coach to receive my name, first saved session recap and up to two recent recaps, including reviewed checkpoint and unresolved-question status',
-   shareAxes:'Separately allow the selected AI to receive my reviewed 0–10 meaning-axis ratings. Google Gemini Free may use them for training.'},
+   shareAxes:'Separately allow the selected AI to receive my reviewed 0–10 meaning-axis ratings.'},
  es:{title:'Memoria del coach · solo con tu permiso',prior:'Buscar sesiones anteriores y recordar mi nombre y sus conclusiones breves',
-   extra:'Gemini Free puede usar los datos enviados para mejorar modelos. Este permiso solo cubre la información elegida, no toda tu cuenta.',
+   extra:'La información guardada está disponible para tu consulta privada.',
    other:'Solo la información seleccionada puede enviarse al proveedor con tu permiso.',
    loading:'Revisando datos guardados…',found:'Hay una sesión anterior guardada',none:'No hay sesiones de coaching anteriores guardadas',
    name:'Nombre',recap:'Conclusión',step:'Siguiente paso',unavailable:'Memoria no disponible; la sesión puede continuar sin ella.',
@@ -46,19 +50,23 @@ const copy={
    choose:'Selecciona un tema',details:'Metas y perfil · después de conocernos',approved:'Datos aprobados',
    empty:'Todavía no hay datos aprobados para este tema',share:'Compartir solo elementos aprobados, no todo el perfil',
    sharePrior:'Autorizo al coach IA a recibir mi nombre, el primer resumen guardado y hasta dos resúmenes recientes, incluidos los estados de revisión y las preguntas pendientes',
-   shareAxes:'Autorizo por separado a la IA a recibir mis puntuaciones revisadas de los ocho ejes (0–10). Gemini Free puede usarlas para entrenar modelos.'},
+   shareAxes:'Autorizo por separado a la IA a recibir mis puntuaciones revisadas de los ocho ejes (0–10).'},
 }
 
 export default function MyCoachStagedMemoryControls({locale='en',provider='gemini_free',
  invitationAccepted=false,identityConfirmed=false,focusConfirmed=false,priorAllowed=false,onPriorAllowed,
  topicKey='',onTopicKey,assessmentsAllowed=false,onAssessmentsAllowed,onMemoryChange,
- contextSessionToken,contextRevision=0,children}){
+ contextSessionToken,contextAccountId,contextRevision=0,reviewedSessionActive=false,onReviewedFieldsWithdraw,children}){
  const lang=copy[locale]?locale:'en',t=copy[lang]
  const [allowGoals,setAllowGoals]=useState(false)
  const [allowProfile,setAllowProfile]=useState(false)
  const [sharePersonal,setSharePersonal]=useState(false)
  const [sharePrior,setSharePrior]=useState(false)
- const [shareReviewedFields,setShareReviewedFields]=useState(false)
+ const [reviewedFieldProof,setReviewedFieldProof]=useState('')
+ const [reviewedFieldNotice,setReviewedFieldNotice]=useState('')
+ const [reviewedGrant,setReviewedGrant]=useState(null)
+ const [reviewedBusy,setReviewedBusy]=useState(false)
+ const [reviewedError,setReviewedError]=useState(false)
  const [shareAxes,setShareAxes]=useState(false)
  const [identity,setIdentity]=useState(null)
  const [stageToken,setStageToken]=useState('')
@@ -69,15 +77,17 @@ export default function MyCoachStagedMemoryControls({locale='en',provider='gemin
  const [focusRevision,setFocusRevision]=useState(0)
  const lastCallback=useRef(onMemoryChange)
  lastCallback.current=onMemoryChange
+ const sharingEligible=coachPrivateMemoryRecipient(provider)
  const wantsMemory=priorAllowed||allowGoals||allowProfile||assessmentsAllowed
  const effectiveTopicKey=topicKey||(allowProfile?'meaning_purpose':'')
+ const shareReviewedFields=Boolean(reviewedSessionActive&&reviewedGrant&&reviewedGrant.stageToken===stageToken&&
+   reviewedGrant.sessionToken===contextSessionToken&&reviewedGrant.expiresAt>Date.now())
 
  useEffect(()=>{
    if(!invitationAccepted||!priorAllowed)setSharePrior(false)
-   if(!invitationAccepted||!priorAllowed||!sharePrior||provider!=='groq')setShareReviewedFields(false)
- },[invitationAccepted,priorAllowed,sharePrior,provider])
+ },[invitationAccepted,priorAllowed])
  useEffect(()=>{
-   setIdentity(null);setStageToken('');setPersonal(null);setShareReviewedFields(false)
+   setIdentity(null);setStageToken('');setPersonal(null);setReviewedFieldProof('');setReviewedFieldNotice('');setReviewedGrant(null)
    if(!invitationAccepted||!wantsMemory){setLoadingIdentity(false);return}
    const controller=new AbortController()
    setLoadingIdentity(true);setFailed(false)
@@ -92,10 +102,42 @@ export default function MyCoachStagedMemoryControls({locale='en',provider='gemin
         typeof value.stageToken!=='string'||value.stageToken.length>140)throw Error('INVALID')
      if(controller.signal.aborted)return
      setIdentity(value.prior||null);setStageToken(value.stageToken)
+     if(typeof value.reviewedFieldProof==='string'&&/^[0-9a-f]{64}$/.test(value.reviewedFieldProof))
+       setReviewedFieldProof(value.reviewedFieldProof)
+     if(typeof value.reviewedFieldNotices?.[lang]==='string')setReviewedFieldNotice(value.reviewedFieldNotices[lang])
    }).catch(()=>{if(!controller.signal.aborted)setFailed(true)})
      .finally(()=>{if(!controller.signal.aborted)setLoadingIdentity(false)})
    return()=>controller.abort()
- },[provider,invitationAccepted,wantsMemory,priorAllowed,focusRevision])
+ },[provider,invitationAccepted,wantsMemory,priorAllowed,focusRevision,lang])
+
+ useEffect(()=>{
+   if(!reviewedGrant)return
+   const timer=setTimeout(()=>setReviewedGrant(current=>current===reviewedGrant?null:current),
+     Math.max(0,reviewedGrant.expiresAt-Date.now()))
+   return()=>clearTimeout(timer)
+ },[reviewedGrant])
+
+ async function changeReviewedPermission(enabled){
+   if(!reviewedSessionActive||!contextSessionToken||!contextAccountId||reviewedBusy)return
+   if(!enabled){onReviewedFieldsWithdraw?.();setReviewedGrant(null)}
+   setReviewedBusy(true);setReviewedError(false)
+   try{
+     const response=await fetch('/api/app/my-coach/staged-memory',{
+       method:'POST',credentials:'same-origin',cache:'no-store',
+       headers:{'Content-Type':'application/json','X-HH-Account-ID':contextAccountId},
+       body:JSON.stringify({stage:'reviewed_fields',provider:'groq',decision:enabled?'grant':'revoke',
+         contextSessionToken,...(enabled?{stageToken,reviewProof:reviewedFieldProof,confirmed:true}:{})}),
+     })
+     if(!response.ok)throw Error('UNAVAILABLE')
+     const result=await response.json()
+     if(enabled){
+       if(result.granted!==true||!Number.isSafeInteger(result.expiresAt)||result.expiresAt<=Date.now())
+         throw Error('UNAVAILABLE')
+       setReviewedGrant({stageToken,sessionToken:contextSessionToken,expiresAt:result.expiresAt})
+     }
+   }catch{setReviewedError(true)}
+   finally{setReviewedBusy(false)}
+ }
 
  useEffect(()=>{
    setPersonal(null);setSharePersonal(false);setShareAxes(false)
@@ -135,10 +177,13 @@ export default function MyCoachStagedMemoryControls({locale='en',provider='gemin
 
  return <section className={styles.goalPrivacy} data-coach-staged-memory aria-label={t.title}>
    <label data-coach-prior-session-opt-in>
-     <input type="checkbox" checked={priorAllowed} onChange={event=>{if(!event.target.checked)setSharePrior(false);onPriorAllowed?.(event.target.checked)}}/>
+     <input type="checkbox" checked={priorAllowed} disabled={reviewedBusy} onChange={event=>{
+       if(!event.target.checked){if(shareReviewedFields)void changeReviewedPermission(false);setSharePrior(false)}
+       onPriorAllowed?.(event.target.checked)
+     }}/>
      {' '}{t.prior}
    </label>
-   <small>{provider==='gemini_free'?t.extra:t.other}</small>
+   <small>{sharingEligible?t.other:t.extra}</small>
    {invitationAccepted&&wantsMemory&&loadingIdentity?<p role="status">{t.loading}</p>:null}
    {invitationAccepted&&priorAllowed&&identity&&!loadingIdentity?<div data-coach-prior-summary>
      <p>{identity.hasPreviousSession?t.found:t.none}
@@ -159,16 +204,22 @@ export default function MyCoachStagedMemoryControls({locale='en',provider='gemin
        </details>}
      </div>}
    </div>:null}
-   {invitationAccepted&&priorAllowed&&identity&&!loadingIdentity&&
+   {sharingEligible&&invitationAccepted&&priorAllowed&&identity&&!loadingIdentity&&
      <label data-coach-prior-provider-sharing>
-       <input type="checkbox" checked={sharePrior} onChange={event=>setSharePrior(event.target.checked)}/>
+       <input type="checkbox" checked={sharePrior} disabled={reviewedBusy} onChange={event=>{
+         if(!event.target.checked&&shareReviewedFields)void changeReviewedPermission(false)
+         setSharePrior(event.target.checked)
+       }}/>
        {' '}{t.sharePrior}
      </label>}
-   {invitationAccepted&&identityConfirmed&&priorAllowed&&sharePrior&&provider==='groq'&&!loadingIdentity&&identity?.reviewedFields?.fields?.length>0&&
+   {invitationAccepted&&identityConfirmed&&priorAllowed&&sharePrior&&provider==='groq'&&!loadingIdentity&&
+     reviewedFieldProof&&reviewedFieldNotice&&reviewedSessionActive&&contextSessionToken&&contextAccountId&&identity?.reviewedFields?.fields?.length>0&&
      <label data-coach-reviewed-fields-sharing>
-       <input type="checkbox" checked={shareReviewedFields} onChange={event=>setShareReviewedFields(event.target.checked)}/>
-       {' '}{({ru:'Разрешаю передать проверенному Groq (без хранения данных) до трёх коротких подтверждённых ответов из предыдущего протокола. Полная история не передаётся этим разрешением.',en:'Allow verified Groq (zero data retention) to receive up to three short reviewed answers from the previous protocol. This does not share the full archive.',es:'Autorizo a Groq verificado (sin retención) a recibir hasta tres respuestas breves revisadas del protocolo anterior. No se comparte el archivo completo.'})[lang]}
+       <input type="checkbox" checked={shareReviewedFields} disabled={reviewedBusy} onChange={event=>void changeReviewedPermission(event.target.checked)}/>
+       {' '}{({ru:'Разрешаю Groq получить до трёх коротких подтверждённых ответов из этого протокола для текущей текстовой беседы.',en:'Allow Groq to receive up to three short reviewed answers from this protocol for the current text conversation.',es:'Autorizo a Groq a recibir hasta tres respuestas breves revisadas de este protocolo para la conversación de texto actual.'})[lang]}
+       <small>{reviewedFieldNotice}</small>
      </label>}
+   {reviewedError&&<p role="status">{({ru:'Не удалось обновить разрешение на отправку ответов.',en:'Could not update permission to share reviewed answers.',es:'No se pudo actualizar el permiso para compartir respuestas revisadas.'})[lang]}</p>}
    {identityConfirmed&&focusConfirmed&&<details className={styles.voicePrivacyDetails} data-coach-memory-personal>
      <summary>{t.details}</summary>
      {children}
@@ -206,7 +257,8 @@ export default function MyCoachStagedMemoryControls({locale='en',provider='gemin
           lang==='es'?'No se envía a IA automáticamente. Vacío no es cero.':
           'Not sent to AI automatically. Blank is not zero.'}</small>
       </div>}
-    {allowProfile&&personal?.profileAudit?.status==='available'&&
+    {allowProfile&&contextAccountId&&<CoachAssessmentReview key={contextAccountId+':'+(contextSessionToken||'')+':'+lang} accountId={contextAccountId} locale={lang}/>}
+    {sharingEligible&&allowProfile&&personal?.profileAudit?.status==='available'&&
       <label data-coach-axes-provider-sharing>
         <input type="checkbox" checked={shareAxes}
           onChange={event=>{setSharePersonal(false);setShareAxes(event.target.checked)}}/>
@@ -221,7 +273,7 @@ export default function MyCoachStagedMemoryControls({locale='en',provider='gemin
          <ul>{personal.context.items.map((item,index)=><li key={index}>{item.text}</li>)}</ul>:
          <p>{t.empty}</p>}
      </div>:null}
-     {personal&&(personal.context?.items?.length||personal.profile?.preferredLanguage)&&
+     {sharingEligible&&personal&&(personal.context?.items?.length||personal.profile?.preferredLanguage)&&
        <label data-coach-memory-final-sharing>
          <input type="checkbox" checked={sharePersonal} onChange={event=>setSharePersonal(event.target.checked)}/>
          {' '}{t.share}

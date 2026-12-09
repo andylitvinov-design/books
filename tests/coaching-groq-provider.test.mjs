@@ -323,7 +323,7 @@ test('every public persona can send its server prompt without raising the client
     const streamed=coachStreamingMessages(conversationalCoachMessages(voice.input,voice.persona,'grow','goal'))
     assert.ok(validGroqCoachingMessages(streamed),label+' streamed bounds')
     assert.deepEqual(streamed.at(-1),{role:'user',content:message},label)
-    assert.match(streamed[0].content,/STREAMED SPEECH OUTPUT/,label)
+    assert.match(streamed.slice(0,streamed.findIndex(m=>m.role!=='system')).map(m=>m.content).join(''),/STREAMED SPEECH OUTPUT/,label)
   }
   assert.equal(validGroqCoachingMessages([{role:'user',content:'x'.repeat(12_001)}]),false)
   assert.equal(validGroqCoachingMessages([{role:'system',content:'x'.repeat(40_001)}]),false)

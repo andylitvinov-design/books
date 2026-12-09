@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {geminiFreeLiveSetup,normalizeGeminiFreeLiveStart} from '../lib/coaching/gemini-live-free.mjs'
+import {thematicScenarioVersion} from '../lib/coaching/session-blueprint.mjs'
 import {coachCourseSessionBrief,coachCourseLiveInstruction} from '../lib/coaching/coach-course-journey.mjs'
 import {sessionBlueprint} from '../lib/coaching/session-blueprint.mjs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE,resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
@@ -28,9 +29,13 @@ test('registered course brief is localized and carries no client data',()=>{
  assert.throws(()=>coachCourseSessionBrief('unregistered'))
 })
 test('Gemini live setup uses the shared course instruction',()=>{
- const source=readFileSync(new URL('../lib/coaching/gemini-live-free.mjs',import.meta.url),'utf8')
- assert.ok(source.includes('coachCourseLiveInstruction(courseSessionId,locale,courseScenarioVersion,value.dialogueRelease)'))
- assert.ok(source.includes('systemInstruction:{parts:[{text:liveInstruction(input)}]}'))
+ for(const locale of ['en','ru','es']){
+  const courseSessionId='goal_result',courseScenarioVersion=thematicScenarioVersion(courseSessionId)
+  const input=normalizeGeminiFreeLiveStart({personaId:'mira',locale,voiceName:'Sulafat',courseSessionId,
+   courseScenarioVersion,consent:true,voiceConsent:true,trainingUseConsent:true})
+  const instruction=geminiFreeLiveSetup(input).systemInstruction.parts[0].text
+  assert.ok(instruction.includes(coachCourseLiveInstruction(courseSessionId,locale,courseScenarioVersion)))
+ }
 })
 
 test('Clarity brief and stage layout select the edition of the run across locales',()=>{

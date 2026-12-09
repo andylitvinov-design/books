@@ -1,3 +1,4 @@
+import {coachPrivateMemoryRecipient} from '../lib/coaching/coach-staged-memory.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -41,7 +42,8 @@ test('account-bound entry projection is awaited before Play and kept out of prov
   assert.match(bootstrap,/accountId:id/)
   assert.match(bootstrap,/setGreetingIdentity\(\{status:'ready',[\s\S]*entryContext:value.entryContext/)
   assert.match(route,/readMyCoachGreetingIdentity\(config,actor,\{includeContext\}\)/)
-  assert.match(storage,/includeContext\?\{entryContext:projectCoachEntryContext/)
+  assert.match(storage,/const blocked=protocol&&!hasNewerDraft&&protocolMemoryBlocked\(await readProtocolMemoryBarriers\(db,actor,\[protocol\.id\]\),protocol\.id\)/)
+  assert.match(storage,/includeContext\?\{entryContext:blocked\?\{kind:'correction_pending'\}:projectCoachEntryContext\(protocol,hasNewerDraft\)/)
   const enter=ui.slice(ui.indexOf('function enterCoachingFromGreeting'),ui.indexOf('const motionPhase'))
   assert.match(enter,/if\(greetingIdentity.status==='loading'(?:\|\|entryMemoryGrant\?\.status==='loading')?(?:\|\|courseRunId)?\)return/)
   assert.doesNotMatch(enter,/loadPrivateRecall|captureBasicIntroduction/)
@@ -58,8 +60,8 @@ function simulateGreetingReads(){
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const start=ui.indexOf('  useEffect(()=>{\n    let active=true\n    const controller=new AbortController()')
   const nextEffect=ui.indexOf('\n  useEffect(',start+12)
-  const pending=[],timers=new Set(),states=[],ready=[]
-  const owner={current:null}
+  const pending=[],timers=new Set(),states=[],ready=[],recoveryResets=[]
+  const owner={current:null},emotionReleaseRef={current:{sessionId:'old-visit'}},visualResets=[]
   let cleanup
   runInNewContext(ui.slice(start,nextEffect),{
     AbortController,greetingIdentityAttempt:0,
@@ -67,7 +69,9 @@ function simulateGreetingReads(){
     setTimeout:callback=>{timers.add(callback);return callback},
     clearTimeout:callback=>timers.delete(callback),
     turnsRef:{current:[]},protocolStartedRef:{current:null},protocolOwnerRef:owner,
-    namePreferenceVersion:{current:null},
+    directRecovery:{current:{reset:()=>recoveryResets.push(owner.current)}},
+    namePreferenceVersion:{current:null},emotionReleaseRef,
+    setEmotionRelease:value=>visualResets.push(['release',value]),setEmotionDecision:value=>visualResets.push(['decision',value]),setEmotionSuspended:value=>visualResets.push(['suspended',value]),
     setGreetingIdentity:value=>states.push(value),
     setProtocolOwnerReady:value=>ready.push(value),
     appFetch:(path,body,method,{accountId,signal})=>new Promise((resolve,reject)=>{
@@ -75,7 +79,7 @@ function simulateGreetingReads(){
       pending.push({path,accountId,signal,resolve,reject})
     }),
   })
-  return {pending,timers,states,ready,owner,cleanup}
+  return {pending,timers,states,ready,owner,cleanup,recoveryResets,emotionReleaseRef,visualResets}
 }
 
 const ownerId='10000000-0000-4000-8000-000000000001'
@@ -90,6 +94,8 @@ test('slow account verification and memory loading each get their own bounded ti
   state.pending[1].resolve({account:{id:ownerId}})
   await nextRead()
   assert.equal(state.pending[2].accountId,ownerId)
+  assert.equal(state.emotionReleaseRef.current,null)
+  assert.deepEqual(state.visualResets,[['release',null],['decision',null],['suspended',false]])
   ;[...state.timers][0]()
   await nextRead()
   assert.equal(state.pending.length,4)
@@ -110,6 +116,7 @@ test('greeting memory stops on account mismatch or unmount',async()=>{
   assert.equal(changed.pending.length,2)
   assert.equal(changed.owner.current,null)
   assert.deepEqual(changed.ready,[true,false])
+  assert.deepEqual(changed.recoveryResets,[null,ownerId])
   assert.equal(changed.states.at(-1).name,'')
   const closed=simulateGreetingReads()
   closed.cleanup()
@@ -119,15 +126,15 @@ test('greeting memory stops on account mismatch or unmount',async()=>{
   assert.equal(closed.states.length,0)
 })
 
-test('entry consent explicitly binds the ticket to Gemini Free and discards a withdrawn request',async()=>{
+test('entry consent binds the approved provider, blocks Gemini Free, and discards a withdrawn request',async()=>{
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const start=ui.indexOf('  async function approveEntryMemory(')
   const end=ui.indexOf('\n  }',start)+4
   let finish
   const requests=[],states=[],owner='synthetic-owner'
-  const approve=runInNewContext(ui.slice(start,end)+'\napproveEntryMemory',{
+  const makeApprove=provider=>runInNewContext(ui.slice(start,end)+'\napproveEntryMemory',{
     AbortController,setTimeout,clearTimeout,
-    entryMemoryRequest:{current:null},protocolOwnerRef:{current:owner},memoryProvider:'gemini_free',entryContextTopic:'',contextSession:null,
+    entryMemoryRequest:{current:null},protocolOwnerRef:{current:owner},memoryProvider:provider,coachPrivateMemoryRecipient,entryContextTopic:'',contextSession:null,
     setContextPaused:()=>{},
     setEntryMemoryGrant:value=>states.push(value),
     appFetch:(path,body,method,opts)=>{
@@ -135,14 +142,35 @@ test('entry consent explicitly binds the ticket to Gemini Free and discards a wi
       return new Promise(resolve=>{finish=resolve})
     },
   })
+  await makeApprove('gemini_free')(true)
+  assert.equal(requests.length,0)
+  const approve=makeApprove('groq')
   const enabling=approve(true)
   await approve(false)
   finish({schema:'hh-my-coach-staged-memory-v1',stage:'identity',stageToken:'synthetic'})
   await enabling
   assert.equal(states.at(-1),null)
   assert.deepEqual(requests,[{path:'my-coach/staged-memory',method:'POST',accountId:owner,
-    body:{stage:'identity',provider:'gemini_free',entry:true,consent:{
+    body:{stage:'identity',provider:'groq',entry:true,consent:{
       sessionAccepted:true,priorSessions:true,providerSharing:true,
     }},
   }])
+})
+
+test('corrected memory shows a private notice without exposing old or corrected content in any locale',()=>{
+  const blocked={kind:'correction_pending',value:'Synthetic previous step',topic:'Synthetic focus',conclusions:'Synthetic conclusion',nextStep:'Synthetic next step'}
+  const notices=[]
+  for(const locale of ['en','ru','es']){
+    const notice=recall.privateCoachEntryText(blocked,locale)
+    assert.ok(notice.length>20)
+    assert.doesNotMatch(notice,/Synthetic/)
+    assert.equal(recall.privateCoachRecallText(blocked,locale),notice)
+    assert.equal(recall.coachReturningEntryRecall({
+      identity:{owner:'synthetic-owner',status:'ready',entryMemoryEnabled:true,entryContext:blocked},
+      grant:{owner:'synthetic-owner',status:'ready',provider:'groq',reviewedEntry:{provenance:'client_reviewed_dialogue',date:'2026-11-25T00:00:00Z',topic:'Synthetic focus',clientNextStep:'Synthetic next step'}},
+      owner:'synthetic-owner',provider:'groq',
+    },locale),'')
+    notices.push(notice)
+  }
+  assert.equal(new Set(notices).size,3)
 })

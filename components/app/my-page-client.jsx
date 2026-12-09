@@ -4,7 +4,9 @@ import {useCallback,useEffect,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
 import css from './my-page.module.css'
+import CoachingDailyAllowance,{useCoachingDailyAllowance} from '../coaching-daily-allowance'
 import ProfilePersonalSummary from './profile-personal-summary'
+import {myPageTab} from '@/lib/app/my-page-daybook.mjs'
 import CoachPersonalMemoryPanel from './coach-personal-memory-panel'
 
 const C={
@@ -18,7 +20,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const cabinetLocale=locale==='es'?'en':locale
  const [status,setStatus]=useState('loading')
  const [data,setData]=useState(null)
- const [profile,setProfile]=useState({handle:'',displayName:'',bio:''})
+  const [profile,setProfile]=useState({handle:'',displayName:'',bio:''})
  const [entry,setEntry]=useState('')
  const [postNotice,setPostNotice]=useState('')
  const [posting,setPosting]=useState(false)
@@ -26,7 +28,9 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const [busy,setBusy]=useState(false)
  const [notice,setNotice]=useState('')
  const [section,setSection]=useState('')
+ const allowance=useCoachingDailyAllowance(status==='ready'&&section==='my-settings'?data?.accountId:null,locale)
  const editingProfile=section==='my-page-name'
+ const daybookMode=myPageTab(section)==='daybook'
  useEffect(()=>{
   const readSection=()=>setSection(window.location.hash.slice(1))
   readSection()
@@ -36,6 +40,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  useEffect(()=>{
   if(status!=='ready'||!section)return
   const frame=requestAnimationFrame(()=>{
+   if(section==='daybook'||section==='profile'){window.scrollTo(0,0);return}
    const target=document.getElementById(section)
    if(!target||!target.closest('[data-universal-my-page]'))return
    target.focus({preventScroll:true})
@@ -106,11 +111,12 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
          onClick={()=>void perform({action:'deleteItem',itemId:item.id})}>{t.remove}</button>
        </div>
       </article>
- return <main className={css.page} data-universal-my-page data-cabinet-theme="daybook">
+ return <main className={css.page} data-universal-my-page data-cabinet-theme="daybook" data-my-page-view={daybookMode?'daybook':'profile'}>
   <header className={css.myPageBrand}><Link href={'/'+locale} prefetch={false}><span aria-hidden="true">✦</span>Holistic House</Link><button type="button" data-my-page-inline-help onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))} aria-label="iHelp"><span aria-hidden="true">?</span> iHelp</button></header>
-  <nav className={css.socialModes} data-profile-mode-switch data-profile-mode-active="live" aria-label={locale==='ru'?'Страницы профиля':locale==='es'?'Páginas del perfil':'Profile pages'}>
-    <Link href={'/'+locale+'/my-page'} data-profile-mode="live" prefetch={false} aria-current="page">{locale==='ru'?'Моя страничка':locale==='es'?'Mi página':'My Page'}</Link>
-    <Link href={'/'+locale+'/practice'} data-profile-mode="work" prefetch={false}>{locale==='ru'?'Профиль мастера':locale==='es'?'Perfil profesional':'Practitioner profile'}</Link>
+  <nav className={css.socialModes} data-profile-mode-switch data-profile-mode-active={daybookMode?'daybook':'live'} aria-label={locale==='ru'?'Страницы профиля':locale==='es'?'Páginas del perfil':'Profile pages'}>
+    <a href="#daybook" data-profile-mode="daybook" aria-current={daybookMode?'page':undefined}>{({en:'Daybook',ru:'Дневник',es:'Agenda'})[locale]}</a>
+    <a href="#profile" data-profile-mode="live" aria-current={!daybookMode?'page':undefined}>{({en:'Profile',ru:'Профиль',es:'Perfil'})[locale]}</a>
+    <Link href={'/'+locale+'/practice'} data-profile-mode="work" prefetch={false}>{({en:'Work',ru:'Работа',es:'Trabajo'})[locale]}</Link>
    </nav>
   {status==='loading'?<p role="status">{t.loading}</p>:null}
   {(status==='guest'||status==='error')?<section className={css.card} data-my-page-public-fallback={status}>
@@ -122,10 +128,10 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
     <Link className={css.secondary} href={'/'+locale+'/holistic-support/mandala'} prefetch={false} data-my-page-my-video>MyVideo</Link></div></section>:null}
   {notice?<p role="status" className={notice===t.saved?css.notice:css.error}>{notice}</p>:null}
   {status==='ready'&&data?<>
-   <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section}
+   <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section} daybookMode={daybookMode} settingsExtra={allowance?<CoachingDailyAllowance value={allowance}/>:null}
        onEdit={()=>{window.location.hash='my-page-name'}}
        onAddVideo={video=>void perform({action:'addVideo',videoId:video.id,title:video.theme+' · '+video.duration_seconds+'s'})}/>
-   {section==='my-profile'&&ownerMemorySearch&&data.accountId?<CoachPersonalMemoryPanel key={data.accountId} accountId={data.accountId} locale={locale} selectionEnabled={ownerMemorySelection}/>:null}
+   {section==='my-profile'&&ownerMemorySearch&&data.accountId?<CoachPersonalMemoryPanel key={'memory:'+data.accountId} accountId={data.accountId} locale={locale} selectionEnabled={ownerMemorySelection}/>:null}
    <p hidden={section!=='my-resources'} data-my-page-media-library style={{margin:'12px 0'}}>
      <Link href={'/'+locale+'/app/videos?tab=avatars'} className={css.secondary} prefetch={false}>
        {locale==='ru'?'Мои материалы · AI-аватары, видео, фотографии':
@@ -161,14 +167,14 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
     <p>{({ru:'Три дня самостоятельных упражнений в личном Daybook.',en:'Three days of self-guided exercises in your private Daybook.',es:'Tres días de ejercicios autónomos en tu diario privado.'})[locale]}</p>
     <Link className={css.button} href={'/'+locale+'/app/daybook?program=anti-stress'} prefetch={false}>{({ru:'Открыть практики',en:'Open practices',es:'Abrir prácticas'})[locale]}</Link>
    </section>
-   <section hidden={section!=='my-journal'&&section!=='my-page-entry'} className={css.card} aria-label={t.feed} data-my-page-private-feed>
-    <h2>{t.feed}</h2>
+   <section id="my-journal" tabIndex={-1} hidden={section!=='my-journal'&&section!=='my-page-entry'} className={css.card} aria-label={t.feed} data-my-page-private-feed>
+    <h2>{section==='my-page-entry'?({en:'Add goal to journal',ru:'Добавить цель в дневник',es:'Añadir meta al diario'})[locale]:t.feed}</h2>
     <p className={css.small}>{t.feedPrivacy}</p>
     <label className={css.label} htmlFor="my-page-entry">{t.postType}</label>
-    <textarea id="my-page-entry" className={css.area} maxLength={1200} rows={3} placeholder={t.write}
+    <textarea id="my-page-entry" className={css.area} maxLength={1200} rows={3} placeholder={section==='my-page-entry'?({en:'What goal do you want to work towards?',ru:'К какой цели вы хотите двигаться?',es:'¿Qué meta quieres alcanzar?'})[locale]:t.write}
       disabled={posting} value={entry} onChange={e=>setEntry(e.target.value)}/>
     <div className={css.actions}><button className={css.button} type="button" disabled={busy||posting||!entry.trim()||!data.accountId}
-       onClick={()=>void publishEntry()}>{posting?t.publishing:t.post}</button></div>
+       onClick={()=>void publishEntry()}>{posting?t.publishing:({en:'Save privately',ru:'Сохранить приватно',es:'Guardar en privado'})[locale]}</button></div>
     {postNotice?<p role="status" className={postNotice===t.posted?css.notice:css.error}>{postNotice}</p>:null}
     <div className={css.feed}>{!posts.length?<p className={css.empty}>{t.noPosts}</p>:posts.map(renderItem)}</div>
    </section>

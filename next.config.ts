@@ -27,11 +27,6 @@ const homepagePublicImageSources = [
   "/images/holistic-house/ideas-pine-reference.webp",
   "/images/video-goal-art/:path*",
   "/images/holistic-house/andy-about.png",
-  "/images/holistic-house/ali-inner-alchemist-hero.webp",
-  "/videos/holistic-house/film-collection-v3/sun-warm-ocean-dawn.jpg",
-  "/images/holistic-house/course-focus-mountain-boy.webp",
-  "/images/holistic-house/shamanic-cards-business-hd.avif",
-  "/images/holistic-house/books-library.webp",
 ] as const;
 
 // Only approved pages with an explicit Record button may ask for microphone.
@@ -58,6 +53,24 @@ const liveAudioHostSources = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Reduce peak Webpack compilation memory after the Vercel SIGKILL/OOM.
+  // Keep normal typechecking, build workers and release gates intact.
+  experimental: {
+    webpackMemoryOptimizations: true,
+    // Explicitly keep the worker when using the custom Webpack callback.
+    webpackBuildWorker: true,
+  },
+  webpack(config, { dev }) {
+    if (!dev) {
+      // The standard 2-core/8 GiB Vercel build was killed twice during
+      // Webpack compilation, including with memory optimizations enabled.
+      // Bound in-flight modules on all production builds; on Vercel also
+      // avoid restoring or accumulating a large Webpack cache in memory.
+      config.parallelism = 8;
+      if (process.env.VERCEL === "1") config.cache = false;
+    }
+    return config;
+  },
   // ffmpeg-static uses __dirname to locate its downloaded native executable.
   // Keep the package external to Next webpack so its binary path remains valid.
   // The private Gemini Live socket uses Node resolution for its optional native masking addon.
@@ -195,6 +208,8 @@ const nextConfig: NextConfig = {
     ],
   },
   outputFileTracingIncludes: {
+    // Only the internal public document reader traces build-generated HTML.
+    "/internal-public-html/*/*": ["./assets/public-html-snapshots/*.json"],
     // Reuse the pinned encoder only when recording a missing public greeting.
     "/api/coaching/intro/*/*": ["./node_modules/ffmpeg-static/ffmpeg"],
     // The /sitemap.xml metadata route reads remedy files through fs at runtime.

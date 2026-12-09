@@ -1,11 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import { Sparkles } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
 import type { ShamanicServiceId } from "@/lib/shamanica-personal-catalog";
 import { getShamanicServiceHint } from "@/lib/shamanica-service-hints";
 import styles from "./shamanic-service.module.css";
+
+const HomeopathyAnswer = dynamic(() => import("./shamanic-homeopathy-answer"));
+
+const archiveLabels = {
+  ru: { question: "Какую тему вы ищете в архиве?", submit: "Найти описания", result: "Результат поиска" },
+  en: { question: "Which theme would you like to explore in the archive?", submit: "Find portraits", result: "Search result" },
+  es: { question: "¿Qué tema buscas en el archivo?", submit: "Buscar retratos", result: "Resultado de la búsqueda" },
+};
 
 const labels = {
   en: { question: "What would you like to ask?", example: "Try a question", submit: "Get a hint", result: "Your hint", privacy: "Your question stays on this device.", placeholder: "Write your question in your own words…" },
@@ -18,25 +27,25 @@ export function ShamanicQuestion({ locale, service, examples }: {
   service: ShamanicServiceId;
   examples: readonly string[];
 }) {
-  const t = labels[locale];
+  const t = service === "remedies" ? { ...labels[locale], ...archiveLabels[locale] } : labels[locale];
   const [question, setQuestion] = useState("");
-  const [hint, setHint] = useState("");
+  const [submittedQuestion, setSubmittedQuestion] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
 
   const answer = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (hint) answer.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
-  }, [hint]);
+    if (submittedQuestion) answer.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [submittedQuestion]);
 
   function edit(value: string) {
     setQuestion(value);
-    setHint("");
+    setSubmittedQuestion("");
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!question.trim()) return;
-    setHint(getShamanicServiceHint(service, locale, question));
+    setSubmittedQuestion(question.trim());
   }
 
   return (
@@ -54,8 +63,11 @@ export function ShamanicQuestion({ locale, service, examples }: {
         <Sparkles size={17} aria-hidden="true" />{t.submit}
       </button>
       <div role="status" aria-live="polite" aria-atomic="true">
-        {hint && <div ref={answer} className={styles.answer} data-shamanic-hint>
-          <strong>{t.result}</strong><p>{hint}</p>
+        {submittedQuestion && <div ref={answer} className={styles.answer} data-shamanic-hint>
+          <strong>{t.result}</strong>
+          {service === "remedies"
+            ? <HomeopathyAnswer locale={locale} question={submittedQuestion} />
+            : <p>{getShamanicServiceHint(service, locale, submittedQuestion)}</p>}
         </div>}
       </div>
     </form>

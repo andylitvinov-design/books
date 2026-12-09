@@ -10,7 +10,7 @@ test("Support and both Shamanic headers open the shared iHelp dialog", () => {
  const help=read("components/sitewide-ihelp.tsx");
  assert.match(support,/data-services-ihelp-trigger[\s\S]{0,250}hh:open-ihelp/);
  assert.doesNotMatch(support,/className=\{styles.help\} href=/);
- assert.match(shamanic,/data-shamanica-ihelp-trigger aria-haspopup="dialog"[\s\S]{0,180}hh:open-ihelp/);
+ assert.match(shamanic,/data-shamanica-ihelp-trigger[^>]+aria-haspopup="dialog"[\s\S]{0,180}hh:open-ihelp/);
  assert.ok(!shamanic.includes('"/holistic-support/mobile"}><Sparkles size={18}/>{t.help}'));
  assert.ok(help.includes('window.addEventListener("hh:open-ihelp",onBusinessHelp)'));
  assert.ok(help.includes('{!inlineHelpRoute&&<button'));
@@ -39,4 +39,17 @@ test("the Services help button follows the mounted listener for its locale, incl
  unsubscribe();
  leaveEnglish();
  assert.deepEqual(states,[false,true,true,true,false]);
+});
+
+test("Shamanic help waits for the mounted listener on the actual route", () => {
+ const shamanic=read("components/shamanica-mobile.tsx");
+ assert.match(shamanic,/useSyncExternalStore\(subscribeInlineHelp, \(\) => inlineHelpReady\(pathname\), \(\) => false\)/);
+ assert.match(shamanic,/data-shamanica-ihelp-trigger[^>]+disabled=\{!helpReady\}/);
+ for(const path of ["/en/shamanica","/ru/shamanica/business","/es/shamanica/remedies"]) {
+  assert.equal(inlineHelpReady(path),false);
+  const leave=registerInlineHelp(path);
+  assert.equal(inlineHelpReady(path),true);
+  leave();
+  assert.equal(inlineHelpReady(path),false);
+ }
 });

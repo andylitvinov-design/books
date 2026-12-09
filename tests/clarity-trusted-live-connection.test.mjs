@@ -1,13 +1,38 @@
 import test from 'node:test'
+import './clarity-resume-progress.test.mjs'
 import assert from 'node:assert/strict'
 import {EventEmitter,once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
 import WebSocket,{WebSocketServer} from 'ws'
 import {createClarityRun,advanceClarityRun,clarityRunSummary,clarityRunCredentialWindow} from '../lib/coaching/clarity-course-runs.mjs'
 import {clarityReleaseTimeGuidance} from '../lib/coaching/clarity-scenario-releases-content.mjs'
-import {geminiLiveDirectorMessage} from '../lib/coaching/gemini-live-transport.mjs'
+import {geminiLiveDirectorMessage,geminiLiveStartMessage,geminiLiveContinueMessage} from '../lib/coaching/gemini-live-transport.mjs'
+import {clarityRelayRecoveryProof} from '../lib/coaching/clarity-relay-entry.mjs'
+import {geminiLiveTokenQuota} from '../lib/coaching/gemini-live-quota.mjs'
 import {bindClarityTrustedLiveConnection} from '../lib/coaching/clarity-trusted-live-connection.mjs'
+import {createClarityResumeProgress} from '../lib/coaching/clarity-resume-progress.mjs'
+import {coachCourseProtocolRows} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {clarityPlaybackRelease} from '../lib/coaching/clarity-dialogue-scope.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+test('stalled provider close is terminated while durable stop is still pending', {timeout:5000}, async()=>{
+ let releaseStop
+ const stopPending=new Promise(resolve=>{releaseStop=resolve})
+ const f=fixture({beforePersist:async e=>{if(e.type==='pause')await stopPending}})
+ f.ready();f.consent();await f.relay.settled()
+ f.provider.close=()=>{f.provider.readyState=2}
+ let terminated=false
+ f.provider.terminate=()=>{terminated=true;f.provider.readyState=3;f.provider.emit('close',1006)}
+ try{
+  f.client.input({type:'hh_clarity_pause'})
+  assert.equal(f.provider.readyState,2)
+  await new Promise(resolve=>setTimeout(resolve,1650))
+  assert.equal(terminated,true)
+  assert.equal(f.client.readyState,1)
+  assert.equal(f.retirements.length,0)
+ }finally{releaseStop();await f.relay.settled()}
+ assert.equal(f.client.messages.at(-1).status,'paused')
+ assert.equal(f.retirements.length,0)
+})
 class Socket extends EventEmitter{
  constructor(){super();this.readyState=1;this.bufferedAmount=0;this.messages=[];this.pings=[]}
  send(value){this.messages.push(JSON.parse(value))}
@@ -16,14 +41,16 @@ class Socket extends EventEmitter{
  input(value){this.emit('message',JSON.stringify(value))}
  pong(){this.emit('pong',Buffer.from(this.pings.at(-1)))}
 }
-function fixture({beforePersist=async()=>{},segmentBudgetMs=null,previousRun=null,loadOpeningNote}={}){
- const base=previousRun?previousRun.clock.lastEventAt+1000:1795100000000,client=new Socket(),provider=new Socket(),protocolId=id(2)
+function fixture({beforePersist=async()=>{},segmentBudgetMs=null,dailyBudgetMs=null,previousRun=null,loadOpeningNote,restartOpening=false,awaitClientTurn=false,resumeProgress=null,coachId='mira',reconnectDelayMs=1000}={}){
+ const visits=previousRun?.clock.days[0].segments.length||0
+ const base=previousRun?previousRun.clock.lastEventAt+reconnectDelayMs:1795100000000,client=new Socket(),provider=new Socket(),protocolId=id(2)
  let run=previousRun||createClarityRun({id:id(1),ordinal:1,access:'free',protocolIds:[protocolId,id(3),id(4)],createdAt:base})
  const previousCredentialExpiresAt=previousRun?base:null
- const lease={leaseId:previousRun?id(11):id(10),run,day:1,protocolId,now:base,previousCredentialExpiresAt,
-  ...clarityRunCredentialWindow(run,{day:1,protocolId,now:base,previousCredentialExpiresAt})}
- let now=base,seq=previousRun?200:20,tid=0;const timers=new Map(),events=[],retirements=[]
- const relay=bindClarityTrustedLiveConnection({client,provider,lease,coachId:'mira',setup:{setup:{model:'synthetic'}},loadOpeningNote,segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),
+ const lease={leaseId:id(10+visits),run,day:1,protocolId,now:base,previousCredentialExpiresAt,
+  dailyAllowanceDeadlineAtMs:dailyBudgetMs===null?null:base+dailyBudgetMs,
+  ...clarityRunCredentialWindow(run,{day:1,protocolId,now:base,previousCredentialExpiresAt,allowanceExpiresAtMs:dailyBudgetMs===null?null:base+dailyBudgetMs})}
+ let now=base,seq=20+visits*1000,tid=0;const timers=new Map(),events=[],retirements=[]
+ const relay=bindClarityTrustedLiveConnection({client,provider,lease,coachId,setup:{setup:{model:'synthetic'}},loadOpeningNote,restartOpening,awaitClientTurn,resumeProgress,segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),
   schedule:(fn,ms)=>{timers.set(++tid,{fn,at:now+ms});return tid},cancel:key=>timers.delete(key),
   retireLease:async binding=>{retirements.push({binding,status:run.clock.days[0].status,elapsed:run.clock.days[0].elapsedMs})},
   persist:async e=>{events.push(e);await beforePersist(e);run=advanceClarityRun(run,e);return clarityRunSummary(run)}})
@@ -64,71 +91,16 @@ test('resumed relay selects the recorded release time cue and keeps untagged run
   resumed.client.input({type:'hh_clarity_pause'});await resumed.relay.settled()
  }
 })
-test('relay loads an approved reference only after consent and before its first generation',async()=>{
- let finish,entered
- const reading=new Promise(resolve=>{entered=resolve})
- const note='CLIENT-APPROVED REFERENCE DATA (synthetic reviewed results)'
- const f=fixture({loadOpeningNote:()=>new Promise(resolve=>{finish=resolve;entered()})})
- f.ready()
- assert.equal(f.provider.messages.length,1)
- f.consent()
- await reading
+test('Free relay never loads an archived note even with historical sharing options',async()=>{
+ let reads=0
+ const secret='Synthetic private prior quote'
+ const f=fixture({loadOpeningNote:async()=>{reads++;return secret}})
+ f.ready();f.consent();await f.relay.settled()
+ const requests=f.provider.messages.filter(packet=>packet.clientContent?.turnComplete)
+ assert.equal(requests.length,1)
+ assert.equal(reads,0)
+ assert.ok(!JSON.stringify(f.provider.messages).includes(secret))
  assert.deepEqual(f.events.map(event=>event.type),['begin'])
- f.client.input({realtimeInput:{audio:{data:'AAAAAA==',mimeType:'audio/pcm;rate=16000'}}})
- f.provider.input({serverContent:{turnComplete:true}})
- assert.equal(f.provider.messages.length,1)
- assert.ok(!f.client.messages.some(frame=>frame.serverContent))
- finish(note)
- await f.relay.settled()
- const requests=f.provider.messages.filter(packet=>packet.clientContent?.turnComplete)
- assert.equal(requests.length,1)
- assert.equal(requests[0].clientContent.turns[0].parts[0].text,note)
- assert.ok(!f.client.messages.some(frame=>JSON.stringify(frame).includes(note)))
-})
-test('loss of the relay client during the opening lookup never discloses the stored reference',async()=>{
- let finish,entered
- const reading=new Promise(resolve=>{entered=resolve})
- const f=fixture({loadOpeningNote:()=>new Promise(resolve=>{finish=resolve;entered()})})
- f.ready();f.consent();await reading
- f.client.close()
- finish('CLIENT-APPROVED REFERENCE DATA (stale synthetic results)')
- await f.relay.settled()
- assert.equal(f.provider.messages.length,1)
- assert.deepEqual(f.events.map(event=>event.type),['begin','disconnect'])
-})
-test('Clarity rechecks opening memory after persisting begin when consent is revoked during that write',async()=>{
- let pendingBegin,completeBegin
- const writing=new Promise(resolve=>{pendingBegin=resolve})
- const write=new Promise(resolve=>{completeBegin=resolve})
- let memoryApproved=true
- const note='CLIENT-APPROVED REFERENCE DATA (revoked during begin)'
- const f=fixture({
-  beforePersist:async event=>{if(event.type==='begin'){pendingBegin();await write}},
-  loadOpeningNote:async()=>memoryApproved?note:'',
- })
- f.ready();f.consent();await writing
- memoryApproved=false
- completeBegin()
- await f.relay.settled()
- const requests=f.provider.messages.filter(packet=>packet.clientContent?.turnComplete)
- assert.equal(requests.length,1)
- assert.equal(JSON.stringify(requests).includes(note),false)
-})
-test('Clarity completes an explicit pause while opening memory is still pending',async()=>{
- let entered,release
- const checking=new Promise(resolve=>{entered=resolve})
- const pending=new Promise(resolve=>{release=resolve})
- const f=fixture({loadOpeningNote:()=>{entered();return pending}})
- f.ready();f.consent();await checking
- f.client.input({type:'hh_clarity_pause'})
- await new Promise(resolve=>setImmediate(resolve))
- assert.equal(f.provider.readyState,3)
- assert.equal(f.client.readyState,3)
- assert.deepEqual(f.events.map(event=>event.type),['begin','pause'])
- assert.equal(f.run.clock.days[0].elapsedMs,0)
- release('CLIENT-APPROVED REFERENCE DATA (late synthetic source)')
- await f.relay.settled()
- assert.equal(f.provider.messages.length,1)
 })
 test('real pongs credit only the observed interval; pause closes upstream before persisting stop',async()=>{
  const f=fixture();f.ready();f.consent();await f.relay.settled()
@@ -221,12 +193,12 @@ test('trusted course cues use durable time only, never trigger speech or interru
  f.consent();await f.relay.settled()
  assert.equal(cues().length,1)
  assert.equal(cues()[0].clientContent.turnComplete,false)
- assert.match(cues()[0].clientContent.turns[0].parts[0].text,/0–4 min situation/)
+ assert.match(cues()[0].clientContent.turns[0].parts[0].text,/0–2:30 purpose/)
  assert.match(cues()[0].clientContent.turns[0].parts[0].text,/NOT HUMAN SPEECH OR CONSENT/)
  f.client.input(audio)
  // Advance with real paired pongs; no unsolicited checkpoint while speaking.
- for(let i=0;i<48;i++){f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()}
- assert.equal(f.run.clock.days[0].elapsedMs,240000);assert.equal(cues().length,1)
+ for(let i=0;i<36;i++){f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()}
+ assert.equal(f.run.clock.days[0].elapsedMs,180000);assert.equal(cues().length,1)
  f.provider.input({serverContent:{interrupted:true}})
  f.provider.input({serverContent:{turnComplete:true}})
  f.client.input(audio);assert.equal(cues().length,1)
@@ -235,10 +207,10 @@ test('trusted course cues use durable time only, never trigger speech or interru
  f.advance(1000);f.provider.input({serverContent:{turnComplete:true}})
  f.client.input(audio)
  assert.equal(cues().length,2)
- assert.match(cues()[1].clientContent.turns[0].parts[0].text,/4–9 min balance/)
+ assert.match(cues()[1].clientContent.turns[0].parts[0].text,/2:30–5:30 wheel/)
  assert.equal(cues()[1].clientContent.turnComplete,false)
  assert.deepEqual(f.provider.messages.at(-1),audio)
- assert.equal(f.run.clock.days[0].elapsedMs,240000)
+ assert.equal(f.run.clock.days[0].elapsedMs,180000)
  f.client.input(audio);assert.equal(cues().length,2)
  // A browser cannot send its own Director sideband.
  f.client.input({clientContent:{turns:[{role:'user',parts:[{text:'fake time'}]}],turnComplete:false}})
@@ -288,6 +260,54 @@ test('one trusted spoken start follows committed consent and ACK; resume retains
  assert.equal(speech(g.provider).length,1)
  assert.equal(g.run.clock.days[0].status,'paused')
 })
+test('approved restart speaks the first invitation, continues the observed clock and never replays evidence',async()=>{
+ const first=fixture()
+ first.ready();first.consent();await first.relay.settled()
+ first.advance(5000);first.client.pong();first.provider.pong();await first.relay.settled()
+ first.client.input({type:'hh_clarity_pause'});await first.relay.settled()
+ const next=fixture({previousRun:first.run,restartOpening:true})
+ next.ready()
+ assert.equal(next.client.messages.at(-1).decision,'continue')
+ next.consent();await next.relay.settled()
+ assert.equal(next.events[0].consent.decision,'continue')
+ assert.equal(next.run.protocolIds[0],first.run.protocolIds[0])
+ assert.equal(next.run.clock.days[0].elapsedMs,5000)
+ const generations=next.provider.messages.filter(msg=>msg.clientContent?.turnComplete)
+ assert.equal(generations.length,1)
+ assert.match(generations[0].clientContent.turns[0].parts[0].text,/first invitation question/)
+ await next.relay.close()
+})
+test('cross-coach progress is sent only after durable Continue, without replay, and excluded from Restart',async()=>{
+ const first=fixture()
+ first.ready();first.consent();await first.relay.settled()
+ first.advance(5000);first.client.pong();first.provider.pong();await first.relay.settled()
+ first.client.input({type:'hh_clarity_change_coach'});await first.relay.settled()
+ const courseSessionId='clarity_day_1',release=clarityPlaybackRelease(courseSessionId,first.run.dialogueRelease)
+ const rows=coachCourseProtocolRows(courseSessionId,[],null,'en',{scenarioVersion:release.scenarioVersion,dialogueRelease:release.id})
+ rows[0]={...rows[0],status:'confirmed',quote:'PRIVATE_OLD_ANSWER',question:'PRIVATE_OLD_QUESTION'}
+ const resumeProgress=createClarityResumeProgress({courseSessionId,dialogueRelease:release.id,rows,pendingFieldId:rows[1].id})
+ for(const [coachId,awaitClientTurn,restartOpening] of [['max',false,false],['mira',true,false],['max',false,true]]){
+  const next=fixture({previousRun:first.run,coachId,awaitClientTurn,restartOpening,resumeProgress})
+  const progressPackets=()=>next.provider.messages.filter(message=>JSON.stringify(message).includes('EXPRESS COACHING PROGRESS'))
+  const order=[]
+  const clientSend=next.client.send.bind(next.client),providerSend=next.provider.send.bind(next.provider)
+  next.client.send=value=>{if(JSON.parse(value).type==='hh_clarity_clock')order.push('ack');clientSend(value)}
+  next.provider.send=value=>{const message=JSON.parse(value);if(value.includes('EXPRESS COACHING PROGRESS'))order.push('progress');if(message.clientContent?.turnComplete)order.push('spoken');providerSend(value)}
+  next.ready();assert.equal(progressPackets().length,0)
+  next.consent();await next.relay.settled()
+  assert.equal(progressPackets().length,restartOpening?0:1)
+  assert.deepEqual(order,restartOpening?['ack','spoken']:awaitClientTurn?['ack','progress']:['ack','progress','spoken'])
+  assert.equal(next.run.protocolIds[0],first.run.protocolIds[0])
+  assert.equal(next.run.clock.days[0].elapsedMs,5000)
+  assert.doesNotMatch(JSON.stringify(next.provider.messages),/PRIVATE_OLD_/)
+  if(!restartOpening){
+   assert.equal(progressPackets()[0].clientContent.turnComplete,false)
+   assert.ok(JSON.stringify(progressPackets()).includes(rows[0].id+'|'+rows[0].progressStage+'|filled'))
+  }
+  await next.relay.close()
+ }
+ assert.throws(()=>fixture({previousRun:first.run,resumeProgress:{...resumeProgress,turns:[{content:'PRIVATE_OLD_ANSWER'}]}}),/CLARITY_RELAY_INVALID/)
+})
 test('failed delivery of start ACK stops without opening speech or adding time',async()=>{
  const f=fixture();f.ready()
  f.client.send=()=>{throw Error('synthetic closed client')}
@@ -318,6 +338,57 @@ test('relay backpressure stops both sockets and preserves only durably observed 
 })
 
 
+test('Clarity hands off 420/780 next day and rolls Max across the host deadline under the ordinary two-token allowance',async()=>{
+ const actor={id:id(100),claims:{session_id:'next-day-login'}}
+ const key=Buffer.alloc(32,7),handoff={request:'same authorized Max continue',restartAfterVisitId:null}
+ const credit=async(relay,seconds)=>{
+  for(let i=0;i<seconds;i+=5){relay.advance(5000);relay.client.pong();relay.provider.pong();await relay.relay.settled()}
+ }
+ const mira=fixture({segmentBudgetMs:770000})
+ mira.ready();mira.consent();await mira.relay.settled()
+ await credit(mira,420)
+ mira.client.input({type:'hh_clarity_change_coach'});await mira.relay.settled()
+ assert.equal(mira.run.clock.days[0].elapsedMs,420000)
+ const nextGrants=[]
+ async function nextVisit(previous,reconnectDelayMs,oldProof){
+  const run=previous.run,now=run.clock.lastEventAt+reconnectDelayMs
+  const scope={runId:run.id,day:1,personaId:'max',dialogueRelease:run.dialogueRelease,confirmed:true}
+  const context={actor,key,now,readRun:()=>run,readHandoff:()=>handoff}
+  if(oldProof)await assert.rejects(clarityRelayRecoveryProof({...scope,recoveryProof:oldProof},{...context,verify:true}))
+  const prepared=await clarityRelayRecoveryProof(scope,context)
+  assert.equal(prepared.protocolId,mira.run.protocolIds[0])
+  const accepted=await clarityRelayRecoveryProof({...scope,recoveryProof:prepared.recoveryProof},{...context,verify:true})
+  assert.deepEqual(accepted,oldProof?{restartOpening:false,awaitClientTurn:true}:{restartOpening:false})
+  assert.equal(prepared.awaitClientTurn,accepted.awaitClientTurn)
+  nextGrants.push(prepared.recoveryProof)
+  const session=fixture({previousRun:run,reconnectDelayMs,segmentBudgetMs:770000,coachId:'max',restartOpening:accepted.restartOpening,awaitClientTurn:accepted.awaitClientTurn})
+  session.ready();session.consent();await session.relay.settled()
+  return session
+ }
+ const max=await nextVisit(mira,86400000)
+ assert.equal(1200000-max.run.clock.days[0].elapsedMs,780000)
+ // The 770 seconds are wall time. At the cutoff only the previous paired pongs count.
+ await credit(max,765)
+ max.advance(5000);await max.relay.settled()
+ assert.equal(max.run.clock.days[0].status,'paused')
+ assert.equal(max.retirements.length,1)
+ assert.equal(max.run.clock.days[0].elapsedMs,1185000)
+ const rollover=await nextVisit(max,1000,nextGrants[0])
+ assert.equal(rollover.run.clock.days[0].elapsedMs,1185000)
+ await credit(rollover,15)
+ const finished=rollover.run.clock.days[0]
+ assert.equal(finished.status,'time_limit')
+ assert.equal(finished.elapsedMs,1200000)
+ assert.equal(finished.protocolId,mira.run.protocolIds[0])
+ assert.deepEqual(finished.segments.map(s=>[s.coachId,s.elapsedMs]),[['mira',420000],['max',765000],['max',15000]])
+ const spoken=[mira,max,rollover].flatMap(s=>s.provider.messages.filter(msg=>msg.clientContent?.turnComplete===true))
+ assert.deepEqual(spoken,[geminiLiveStartMessage(),geminiLiveContinueMessage()])
+ assert.equal(rollover.provider.messages.filter(msg=>msg.clientContent?.turnComplete).length,0)
+ const ordinary=geminiLiveTokenQuota(actor.id).successful
+ assert.equal(nextGrants.length,new Set(nextGrants).size)
+ assert.equal(nextGrants.length,ordinary.find(row=>row.bucket.op==='my-coach-live-free-actor-hour').limit)
+ assert.ok(ordinary.filter(row=>row.seconds===86400).every(row=>nextGrants.length<=row.limit))
+})
 test('two host segments reach exactly 20 active minutes despite setup and consent delays',async()=>{
  const f=fixture({segmentBudgetMs:770000});f.advance(20000);f.ready();f.consent();await f.relay.settled()
  for(let i=0;i<149;i++){f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()}
@@ -415,4 +486,24 @@ test('pause racing the last observation cannot retire twice or overwrite termina
  assert.equal(g.retirements.length,1)
  assert.equal(g.client.messages.filter(m=>m.status==='time_limit').length,1)
  assert.equal(g.events.filter(e=>e.type==='pause').length,0)
+})
+
+test('the verified daily cutoff warns twice and pauses without completing Clarity',async()=>{
+ const f=fixture({dailyBudgetMs:325000})
+ f.ready();f.consent();await f.relay.settled()
+ for(let step=0;step<64;step++){
+  f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()
+ }
+ f.advance(5000);await f.relay.settled()
+ assert.deepEqual(f.client.messages.filter(packet=>packet.type==='hh_coaching_allowance').map(packet=>packet.level),['low','critical','empty'])
+ assert.equal(f.client.messages.at(-1).status,'paused')
+ assert.equal(f.run.clock.days[0].elapsedMs,320000)
+})
+
+test('a shorter platform segment does not issue daily exhaustion notices',async()=>{
+ const f=fixture({dailyBudgetMs:55000,segmentBudgetMs:20000})
+ f.ready();f.consent();await f.relay.settled()
+ f.advance(20000);await f.relay.settled()
+ assert.deepEqual(f.client.messages.filter(packet=>packet.type==='hh_coaching_allowance'),[])
+ assert.equal(f.client.messages.at(-1).status,'paused')
 })

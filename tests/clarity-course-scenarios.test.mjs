@@ -1,3 +1,7 @@
+import './anti-stress-therapy-course.test.mjs'
+import './anti-stress-runs.test.mjs'
+import './anti-stress-archive.test.mjs'
+import './anti-stress-gemini-mint.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {clarityScenarioVersion,clarityScenarioReviewVersion,clarityVersionedScenario,clarityScenarioGateFields,clarityScenarioReviewOf,clarityScenarioGuidance,clarityScenarioTimeGuidance,clarityMetricScore,clarityPracticeStatus} from '../lib/coaching/clarity-course-scenarios.mjs'
@@ -8,6 +12,9 @@ import {courseStagePosition,groupedSessionPosition} from '../lib/coaching/coach-
 import {claritySemanticResult,clarityMethodOutcome} from '../lib/coaching/clarity-session-fields.mjs'
 import {claritySessionProtocol} from '../lib/coaching/clarity-course-protocol.mjs'
 import {coachCourseHandoffEligible} from '../lib/coaching/coach-course-continuity.mjs'
+// This suite covers the original immutable V6/V2/V2 contracts. The active
+// measured release has independent exact-field/measurement/relay regressions.
+const historicRelease='clarity-20261130-timing'
 const ids=['clarity_day_2','clarity_day_3']
 const locales=['en','ru','es']
 test('B/C: one versioned registry feeds questions, gate, display, report and resume',()=>{
@@ -39,7 +46,7 @@ test('B/C: one versioned registry feeds questions, gate, display, report and res
   assert.equal(grouped.rows.flatMap(r=>r.coreChildren).length,rows.length)
   assert.ok(grouped.rows.every(r=>r.tone==='gray'))
   assert.ok(clarityScenarioGuidance(course,locale).includes(version))
-  assert.ok(coachCourseProtocolGuidance(course,locale).includes(version))
+  assert.ok(coachCourseProtocolGuidance(course,locale,null,historicRelease).includes(version))
   assert.ok(clarityScenarioTimeGuidance(course,1020).includes('Integrate'))
   assert.ok(clarityScenarioTimeGuidance(course,1200).includes('Time limit'))
   assert.ok( coachCourseHandoffEligible(course,{scenarioVersion:version,paused:false}))
@@ -52,7 +59,7 @@ const fixture=(course,locale='en')=>{
  const scenarioVersion=clarityScenarioVersion(course),schema=coachCourseProtocolSchema(course,locale,{scenarioVersion})
  const turns=[],events=[]
  const add=(id,quote,kind='text',decision=null)=>{
-  const question=kind==='review'?clarityDayOneReviewPrompt(id,coachCourseProtocolRows(course,turns,{version:clarityScenarioReviewVersion(course),courseSessionId:course,events},locale),locale,false,course):schema.checkpoints.find(r=>r.id===id).question
+  const question=kind==='review'?clarityDayOneReviewPrompt(id,coachCourseProtocolRows(course,turns,{version:clarityScenarioReviewVersion(course),courseSessionId:course,events},locale),locale,false,course,historicRelease):schema.checkpoints.find(r=>r.id===id).question
   const n=turns.length+1
   turns.push({role:'assistant',content:question},{role:'user',content:quote})
   const binding={questionTurnIndex:n-1}
@@ -156,11 +163,26 @@ test('timecode guidance targets current scenario checkpoints, preserves dialogue
   assert.match(clarityScenarioTimeGuidance(course,1200),/do not start another question/)
   for(const locale of ['ru','en','es']){
    assert.match(clarityScenarioGuidance(course,locale),/Active-time windows/)
-   assert.match(coachCourseProtocolGuidance(course,locale),/Follow the live dialogue first/)
+   assert.match(coachCourseProtocolGuidance(course,locale,null,historicRelease),/Follow the live dialogue first/)
   }
  }
  assert.match(clarityScenarioTimeGuidance('clarity_day_1',1200),/do not start another coaching question/)
- assert.match(clarityScenarioTimeGuidance('clarity_day_1',240),/4–9 min balance/)
+ assert.match(clarityScenarioTimeGuidance('clarity_day_1',180),/3–9 min balance/)
+})
+
+test('Daybook keeps the historical Clarity result schema after the active release changes',async()=>{
+ const {claritySemanticResult}=await import('../lib/coaching/clarity-session-fields.mjs')
+ const {resolveClarityDialogueRelease}=await import('../lib/coaching/clarity-scenario-releases.mjs')
+ for(const day of [2,3]){
+  const course='clarity_day_'+day
+  const old=resolveClarityDialogueRelease(course,'clarity-20261129-contact')
+  const current=resolveClarityDialogueRelease(course)
+  assert.notEqual(old.scenarioVersion,current.scenarioVersion)
+  for(const release of [old,current]){
+   const row={id:'needs',scenarioVersion:release.scenarioVersion,status:'not_explored'}
+   assert.equal(claritySemanticResult(day,[row]).version,release.scenarioVersion)
+  }
+ }
 })
 
 test('all Clarity time hints fit the Gemini Director sideband budget',()=>{
@@ -175,12 +197,12 @@ test('all Clarity time hints fit the Gemini Director sideband budget',()=>{
 test('a current answer is verified before a timed transition, while closing remains protected',()=>{
  const opening={completed:true,answers:{focus:{kind:'goal'}}}
  for(const locale of ['ru','en','es']){
-  for(const [course,field,seconds,closeAt] of [['clarity_day_1','situation',240,960],['clarity_day_2','episode',240,1020],['clarity_day_3','priority',180,1020]]){
+  for(const [course,field,seconds,closeAt] of [['clarity_day_1','situation',180,1020],['clarity_day_2','episode',240,1020],['clarity_day_3','priority',180,1020]]){
    const schema=coachCourseProtocolSchema(course,locale,{scenarioVersion:clarityScenarioVersion(course)})
    const row=schema.checkpoints.find(x=>x.id===field)
    assert.ok(row)
    const turns=[{role:'assistant',content:row.question}]
-   const directive={conversationAct:'substantive_reply',timebox:{elapsedSeconds:seconds}}
+   const directive={dialogueRelease:historicRelease,conversationAct:'substantive_reply',timebox:{elapsedSeconds:seconds}}
    const hint=coachCourseCheckpointGuidance(course,locale,opening,directive,turns,'I have been considering my work and relationships.')
    assert.match(hint,/Current field:/)
    assert.match(hint,/Finish or leave this field open/)
@@ -197,14 +219,14 @@ test('unverified time uses short scenario-order guidance; separate permissions n
   for(const locale of ['en','ru','es']){
    const schema=coachCourseProtocolSchema(course,locale,{scenarioVersion:clarityScenarioVersion(course)})
    for(const elapsedSeconds of [null,undefined,NaN,-1]){
-    const directive={conversationAct:'substantive_reply',timebox:{elapsedSeconds}}
+    const directive={dialogueRelease:historicRelease,conversationAct:'substantive_reply',timebox:{elapsedSeconds}}
     const hint=coachCourseCheckpointGuidance(course,locale,opening,directive,[],'I want to explore this.')
     assert.match(hint,/Active time unverified/)
     assert.match(hint,/approved scenario order/)
     assert.ok(hint.length<=450)
    }
    for(const row of schema.checkpoints.filter(x=>x.requiresSeparateReview)){
-    const directive={conversationAct:'substantive_reply',timebox:{elapsedSeconds:300}}
+    const directive={dialogueRelease:historicRelease,conversationAct:'substantive_reply',timebox:{elapsedSeconds:300}}
     const hint=coachCourseCheckpointGuidance(course,locale,opening,directive,[{role:'assistant',content:row.question}],'yes')
     assert.doesNotMatch(hint,/Current field:/)
     assert.equal(hint,clarityScenarioTimeGuidance(course,300))
@@ -304,7 +326,7 @@ test('course priority never authorizes dependent questions or separate permissio
    ['clarity_day_3','priority',true],['clarity_day_3','goal',false]]){
    const row=coachCourseProtocolSchema(course,locale,{scenarioVersion:clarityScenarioVersion(course)}).checkpoints.find(x=>x.id===id)
    assert.ok(row)
-   assert.equal(coachCourseIndependentQuestion(course,locale,row.question),expected)
+   assert.equal(coachCourseIndependentQuestion(course,locale,row.question,null,historicRelease),expected)
   }
  }
  assert.equal(coachCourseIndependentQuestion('goal_forged','en','What should I do?'),false)
@@ -377,7 +399,8 @@ test('B: eight core axes precede support, radar never invents a rating or choose
 })
 
 import {clarityTranscriptReviewVersion} from '../lib/coaching/clarity-course-scenarios.mjs'
-import {deriveClarityRelayReview,coachReviewScenarioVersion} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {deriveClarityRelayReview as derivePinnedClarityRelayReview,coachReviewScenarioVersion} from '../lib/coaching/coach-course-protocol-schema.mjs'
+const deriveClarityRelayReview=(course,turns,afterIndex=-1)=>derivePinnedClarityRelayReview(course,turns,afterIndex,historicRelease)
 test('all three Clarity relay scenarios preserve exact version, client-reviewed evidence, stage projection and visit scope',()=>{
  const visitId='11111111-1111-4111-8111-111111111111'
  const make=(role,content,extra={})=>({role,content,coachId:'mira',visitId,...(role==='assistant'?{authorPersonaId:'mira'}:{}),...extra})

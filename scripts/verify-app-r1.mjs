@@ -1,4 +1,5 @@
 import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
+import {verifySignedInClarityGreeting} from './helpers/signed-in-clarity-greeting.mjs'
 import { observeHistoryNavigation, collectHistoryNavigationEvidence } from './helpers/history-navigation-diagnostics.mjs'
 import { boundedBestEffort, preserveBrowserFailure } from './helpers/browser-failure-evidence.mjs'
 import { assertAlchemyPaymentsExpanded } from './helpers/alchemy-payment-disclosure-verifier.mjs'
@@ -104,6 +105,11 @@ async function ready(){
    await page.reload({waitUntil:'domcontentloaded'})
   }
  }
+}
+async function checkSignedInClarityGreeting(){
+ const db=await adminClient()
+ try{await verifySignedInClarityGreeting(context,origin,A,db)}finally{await db.end()}
+ passed('signed-in default Clarity reads the real owner catalog (HTTP 200) and opens Day 1 progress before voice or a run starts')
 }
 // The compact account suggestions may already include Monthly Life Profile.
 // Exercise a genuinely new public selection, never infer novelty from a title.
@@ -668,7 +674,23 @@ async function verifyPublicServiceConversionJourneys(){
  passed('public EN/RU service conversion journeys: mobile/desktop layout, hydrated same-service footer, disclosure, private free-review handoff and screenshots')
 }
 
-try {
+
+if(process.argv.includes('--clarity-greeting')){
+ try{
+  const login=await api('auth/start',{locale:'en'})
+  assert.equal(login.status,200)
+  const provider=new URL(login.data.redirectUrl)
+  assert.equal(provider.origin,new URL(process.env.HH_APP_SUPABASE_URL).origin)
+  const consent=await context.request.get(provider.href,{maxRedirects:0})
+  assert.equal(consent.status(),302)
+  const callback=new URL(consent.headers().location)
+  assert.equal(callback.origin,origin)
+  const session=await context.request.get(callback.href,{maxRedirects:0})
+  assert.ok([302,303,307].includes(session.status()))
+  assert.equal((await api('onboarding',{adult:true,necessary:true,marketing:false,uiLocale:'en',timezone:'UTC',goal:'explore',displayName:''})).status,200)
+  await checkSignedInClarityGreeting()
+ }finally{await browser.close()}
+}else try {
  await verifyPublicServiceConversionJourneys()
  // Public test picker must work anonymously before OAuth.
  const guestPickerContext=await browser.newContext({viewport:{width:390,height:844}})
@@ -866,6 +888,7 @@ try {
  await page.getByRole('button',{name:'Continue with Google'}).click();await expect(page.getByRole('heading',{name:'Create my private space'})).toBeVisible({timeout:60000})
  await page.getByLabel('I am 18 or older.').check();await page.getByLabel('I agree to private processing',{exact:false}).check();assert.equal(await page.getByLabel('I agree to optional marketing',{exact:false}).count(),0)
  await page.getByRole('button',{name:'Create my private space'}).click();await ready();
+ await checkSignedInClarityGreeting()
  await assertCabinetPortrait(page,expect,{origin});
  await expect(page.locator('[data-profile-report-archive]')).toBeVisible();
  await openCabinetMyTests(page,expect,{origin});

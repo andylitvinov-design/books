@@ -5,7 +5,7 @@ const copy={
  en:{title:'Gemini · access',intro:'Gemini answers general questions. Personal information and conversation history are not sent. Google may use public inputs and outputs to improve models.',adult:'I am at least 18 years old.',region:'I am in a region eligible for free Gemini (not the EEA, UK or Switzerland).',consent:'I consent to Gemini Free processing public topics only.',request:'Request access',pending:'Request saved. Eligibility review is required.',eligible:'Access confirmed. Gemini answers are labelled separately.',revoke:'Withdraw consent',off:'Access not enabled.',error:'Could not check or save access.',loading:'Checking access…'},
  es:{title:'Gemini · acceso',intro:'Gemini responde preguntas generales. No se envían datos personales ni el historial. Google puede utilizar entradas públicas y respuestas para mejorar sus modelos.',adult:'Tengo al menos 18 años.',region:'Estoy en una región apta para Gemini gratuito (fuera del EEE, Reino Unido y Suiza).',consent:'Acepto que Gemini Free procese solo temas públicos.',request:'Solicitar acceso',pending:'Solicitud guardada. Se requiere verificar la elegibilidad.',eligible:'Acceso confirmado. Las respuestas Gemini se identifican por separado.',revoke:'Retirar consentimiento',off:'Acceso no activado.',error:'No se pudo verificar o guardar el acceso.',loading:'Comprobando acceso…'}
 };
-type Status='not_enabled'|'pending'|'eligible';
+type Status='not_enabled'|'pending'|'eligible'|'sign_in';
 const endpoint='/api/holistic-agent/gemini-access';
 export default function WaveGeminiAccess({locale}:{locale:'ru'|'en'|'es'}){
  const t=copy[locale]||copy.en;
@@ -16,6 +16,7 @@ export default function WaveGeminiAccess({locale}:{locale:'ru'|'en'|'es'}){
   const controller=new AbortController();
   setStatus(null);setError(false);
   void fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async r=>{
+   if(r.status===401){if(!controller.signal.aborted)setStatus('sign_in');return;}
    if(!r.ok)throw Error('access');
    const d=await r.json();
    if(!['not_enabled','pending','eligible'].includes(d.status))throw Error('access');
@@ -35,7 +36,7 @@ export default function WaveGeminiAccess({locale}:{locale:'ru'|'en'|'es'}){
  }
  return <details onToggle={e=>setOpen(e.currentTarget.open)} data-hh-wave-gemini-access><summary>{t.title}</summary>
   <div style={{display:'grid',gap:8,padding:8,fontSize:13}}>
-   <p>{t.intro}</p><p role="status">{error?t.error:status==='eligible'?t.eligible:status==='pending'?t.pending:status==='not_enabled'?t.off:t.loading}</p>
+   <p>{t.intro}</p><p role="status">{error?t.error:status==='sign_in'?(locale==='ru'?'Войдите в личный кабинет, чтобы запросить доступ к Gemini Live.':locale==='es'?'Inicia sesión para solicitar acceso a Gemini Live.':'Sign in to request Gemini Live access.'):status==='eligible'?t.eligible:status==='pending'?t.pending:status==='not_enabled'?t.off:t.loading}</p>
    {status==='not_enabled'&&<><label><input type="checkbox" checked={adult} onChange={e=>setAdult(e.target.checked)}/>{t.adult}</label>
    <label><input type="checkbox" checked={region} onChange={e=>setRegion(e.target.checked)}/>{t.region}</label>
    <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>{t.consent}</label>

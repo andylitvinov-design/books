@@ -3,73 +3,63 @@
 import {coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { CheckCircle2, PlayCircle, CalendarDays, ChevronDown, ChevronRight, ClipboardList, Compass, Flame, Info, Leaf, Plus, Rocket, ShieldCheck, Target } from 'lucide-react'
+import { CheckCircle2, PlayCircle, CalendarDays, ChevronDown, ChevronRight, ClipboardList, Compass, Flame, Gem, Info, Leaf, Plus, Rocket, ShieldCheck, Target } from 'lucide-react'
 import { appFetch } from '@/lib/app/client-fetch'
 import css from './profile-goal-console.module.css'
 import ProfileProgramRequest from './profile-program-request'
-import GoalLandingSections from '@/components/goal-landing-sections'
-import { guideGoalProgress } from '@/lib/app/daybook-guide.mjs'
+import GoalLandingSections, { GoalLandingSessionDetail } from '@/components/goal-landing-sections'
+import {getPersonalGoalLanding} from '@/lib/goal-landing.mjs'
+import { GOAL_V2_GROUP } from '@/lib/coaching/my-goal-v2.mjs'
+import { guideGoalV2Progress } from '@/lib/app/daybook-guide.mjs'
 import { collectJournalExport } from '@/lib/app/daybook-journal-export.mjs'
-import { profileDaybookHref } from '@/lib/profile/profile-daybook-route.mjs'
-import { GOAL_STAGE_IDS, goalStageRecord as stageRecord } from '@/lib/profile/goal-stage-progress.mjs'
+import { profileDaybookHref, goalV2DaybookHref } from '@/lib/profile/profile-daybook-route.mjs'
 
 const VALID_GOALS = new Set(['active', 'accepted', 'in_progress'])
-const STEPS = [
-  { id: 'result', icon: Target },
-  { id: 'motivation', icon: Flame },
-  { id: 'plan', icon: ClipboardList },
-  { id: 'resources', icon: Leaf },
-  { id: 'obstacles', icon: ShieldCheck },
-  { id: 'possibilities', icon: Compass },
-  { id: 'acceleration', icon: Rocket },
-  { id: 'integration', icon: Rocket },
-]
+const stageIcons = [Target, Leaf, ShieldCheck, ClipboardList, Flame, Compass, Gem, Rocket]
+const STEPS = GOAL_V2_GROUP.sessions.map((s,i)=>({...s,icon:stageIcons[i]}))
 const COPY = {
   en: {
     goals: 'My Goals', add: 'Create a new goal', empty: 'No goal selected yet. You can explore all 8 steps now.',
     error: 'Saved goals are temporarily unavailable.', retry: 'Open my goals',
-    hint: 'Choose a goal to see its eight-stage path.', plan: '8 Stages to My Goal',
+    hint: 'Choose a goal to see its eight-stage path.', plan: '8 Stages of Transformation',
     zero: 'Create a new goal', zeroDetail: 'Name your goal and describe what you want',
     progress: 'Goal progress', unmeasured: 'Not measured', ready: 'Ready', active: 'Active', done: 'Done', locked: 'Locked',
-    title: ['Define the Result', 'Ignite Motivation', 'Build an Action Plan', 'Activate Resources', 'Overcome Inner Blocks', 'Find New Opportunities', 'Accelerate Toward the Goal', 'Results & New Perspectives'],
-    detail: ['Clarify your desired outcome', 'Reconnect with your inner why', 'Choose your next practical actions', 'Find your energy and support', 'Work with obstacles gently', 'Discover new options and solutions', 'Strengthen what works and adjust your next actions', 'Reflect on results and choose what comes next'],
-    tool: ['Goal coaching', 'AI coach & My Why', 'Coaching Daybook', 'Courses and practices', 'Guided coaching', 'AI brainstorming', 'Action review', 'Progress review'],
     noStages: 'Step progress appears after it has been saved; these are entry points, not completed stages.',
     stageProgress: 'Step progress', open: 'Explore', start: 'Start',
-    lesson: 'Take lesson', week: 'Week', of: 'of', courseProgress: 'Course progress', completedWeeks: 'weeks completed', courseDone: 'Course completed', courseLoading: 'Loading course progress…', courseError: 'Course progress unavailable', courseRetry: 'Retry',
+    lesson: 'Take lesson', week: 'Session', of: 'of', courseProgress: 'Practice progress', completedWeeks: 'sessions of practice completed', courseDone: 'All practices completed', courseLoading: 'Loading course progress…', courseError: 'Course progress unavailable', courseRetry: 'Retry',
   },
   ru: {
     goals: 'Мои цели', add: 'Создать новую цель', empty: 'Цель пока не выбрана. Все 8 этапов доступны для знакомства.',
     error: 'Пока не удалось загрузить сохранённые цели.', retry: 'Открыть мои цели',
-    hint: 'Выберите цель, чтобы пройти её восемь этапов.', plan: '8 этапов к моей цели',
+    hint: 'Выберите цель, чтобы пройти её восемь этапов.', plan: '8 этапов трансформации',
     zero: 'Создать новую цель', zeroDetail: 'Назовите цель и опишите желаемый результат',
     progress: 'Прогресс цели', unmeasured: 'Не измерен', ready: 'Доступен', active: 'Активен', done: 'Пройден', locked: 'Закрыт',
-    title: ['Определить результат', 'Зажечь мотивацию', 'Построить план', 'Активировать ресурсы', 'Преодолеть препятствия', 'Найти возможности', 'Ускорение к цели', 'Итоги и новые перспективы'],
-    detail: ['Что конкретно я хочу получить', 'Зачем мне это важно', 'Мои следующие действия', 'Моя энергия, люди и поддержка', 'Мягкая работа со страхами', 'Новые пути и решения', 'Усилить работающие действия и скорректировать план', 'Оценить результаты и выбрать дальнейшее направление'],
-    tool: ['Коучинг цели', 'ИИ-коуч и My Why', 'Дневник коучинга', 'Курсы и практики', 'Коучинг и образы', 'Поиск решений с ИИ', 'Обзор действий', 'Обзор прогресса'],
     noStages: 'Процент появится после сохранения прогресса этапа. Доступ к практикам не означает завершение.',
     stageProgress: 'Прогресс этапа', open: 'Открыть', start: 'Начать',
-    lesson: 'Пройти урок', week: 'Неделя', of: 'из', courseProgress: 'Прогресс курса', completedWeeks: 'недель завершено', courseDone: 'Курс завершён', courseLoading: 'Загрузка прогресса курса…', courseError: 'Прогресс курса недоступен', courseRetry: 'Повторить',
+    lesson: 'Пройти урок', week: 'Сессия', of: 'из', courseProgress: 'Прогресс практик', completedWeeks: 'сессий с выполненными практиками', courseDone: 'Все практики выполнены', courseLoading: 'Загрузка прогресса курса…', courseError: 'Прогресс курса недоступен', courseRetry: 'Повторить',
   },
   es: {
     goals: 'Mis metas', add: 'Crear una nueva meta', empty: 'Aún no has elegido una meta. Puedes explorar las 8 etapas.',
     error: 'No se pudieron cargar las metas guardadas.', retry: 'Abrir mis metas',
-    hint: 'Elige una meta para explorar sus ocho etapas.', plan: '8 etapas hacia mi meta',
+    hint: 'Elige una meta para explorar sus ocho etapas.', plan: '8 etapas de transformación',
     zero: 'Crear una nueva meta', zeroDetail: 'Nombra tu meta y describe el resultado deseado',
     progress: 'Progreso de la meta', unmeasured: 'Sin medir', ready: 'Disponible', active: 'Activo', done: 'Hecho', locked: 'Bloqueado',
-    title: ['Definir el resultado', 'Encender la motivación', 'Construir un plan', 'Activar recursos', 'Superar obstáculos', 'Encontrar posibilidades', 'Acelerar hacia la meta', 'Resultados y nuevas perspectivas'],
-    detail: ['Aclarar el resultado deseado', 'Reconectar con tu porqué', 'Planificar los próximos pasos', 'Encontrar energía y apoyo', 'Abordar bloqueos con cuidado', 'Explorar nuevas soluciones', 'Reforzar lo que funciona y ajustar las acciones', 'Revisar resultados y elegir el siguiente rumbo'],
-    tool: ['Coaching de objetivos', 'Coach IA y My Why', 'Diario de coaching', 'Cursos y prácticas', 'Coaching guiado', 'Ideas con IA', 'Revisión de acciones', 'Revisión del progreso'],
     noStages: 'El porcentaje aparece cuando se guarda el avance. Abrir una práctica no significa completarla.',
     stageProgress: 'Progreso del paso', open: 'Explorar', start: 'Empezar',
-    lesson: 'Hacer lección', week: 'Semana', of: 'de', courseProgress: 'Progreso del curso', completedWeeks: 'semanas completadas', courseDone: 'Curso completado', courseLoading: 'Cargando progreso…', courseError: 'Progreso no disponible', courseRetry: 'Reintentar',
+    lesson: 'Hacer lección', week: 'Sesión', of: 'de', courseProgress: 'Progreso de prácticas', completedWeeks: 'sesiones con prácticas completadas', courseDone: 'Prácticas completadas', courseLoading: 'Cargando progreso…', courseError: 'Progreso no disponible', courseRetry: 'Reintentar',
   },
 }
 const LANDING = {
-  en: { label: 'GOAL PROGRAM', intro: 'Eight sessions with weekly practice help you turn an intention into a result.', start: 'Start Program', details: 'Program Details', benefits: 'What you’ll gain', items: [['Clarity & Direction','Understand your goal'],['Energy & Motivation','Find your inner drive'],['Action Plan','Build your next steps'],['Real Results','Track meaningful progress']], subtitle: 'A practical path from intention to results.', current: 'My current goal', create: 'Choose what you want to work on', overview: 'Program overview' },
-  ru: { label: 'ПРОГРАММА ЦЕЛИ', intro: 'Восемь сессий с еженедельной практикой помогут пройти от намерения до результата.', start: 'Начать программу', details: 'О программе', benefits: 'Что даст программа', items: [['Ясность и направление','Понять свою цель'],['Энергия и мотивация','Найти внутреннюю силу'],['План действий','Определить шаги'],['Результаты','Отследить изменения']], subtitle: 'Практический путь от намерения к результату.', current: 'Моя текущая цель', create: 'Выберите, над чем хотите поработать', overview: 'Обзор программы' },
-  es: { label: 'PROGRAMA DE METAS', intro: 'Ocho sesiones con práctica semanal para convertir tu intención en un resultado.', start: 'Iniciar programa', details: 'Ver programa', benefits: 'Qué conseguirás', items: [['Claridad y dirección','Comprender tu meta'],['Energía y motivación','Encontrar tu impulso'],['Plan de acción','Definir tus pasos'],['Resultados','Medir tu progreso']], subtitle: 'Un camino práctico hacia los resultados.', current: 'Mi meta actual', create: 'Elige en qué quieres trabajar', overview: 'Resumen del programa' },
+  en: { label: 'GOAL PROGRAM', intro: 'Eight sessions to achieve your goal and reveal your personal potential.', start: 'Start Program', details: 'Program Details', benefits: 'What you’ll gain', items: [['Clarity & Direction','Understand your goal'],['Energy & Motivation','Find your inner drive'],['Action Plan','Build your next steps'],['Real Results','Track meaningful progress']], subtitle: 'From vision to self-realization.', current: 'My current goal', create: 'Choose what you want to work on', overview: 'Program overview' },
+  ru: { label: 'ПРОГРАММА ЦЕЛИ', intro: 'Восемь сессий для достижения цели и раскрытия личного потенциала.', start: 'Начать программу', details: 'О программе', benefits: 'Что даст программа', items: [['Ясность и направление','Понять свою цель'],['Энергия и мотивация','Найти внутреннюю силу'],['План действий','Определить шаги'],['Результаты','Отследить изменения']], subtitle: 'От видения к самореализации.', current: 'Моя текущая цель', create: 'Выберите, над чем хотите поработать', overview: 'Обзор программы' },
+  es: { label: 'PROGRAMA DE METAS', intro: 'Ocho sesiones para avanzar hacia tu meta y descubrir tu potencial.', start: 'Iniciar programa', details: 'Ver programa', benefits: 'Qué conseguirás', items: [['Claridad y dirección','Comprender tu meta'],['Energía y motivación','Encontrar tu impulso'],['Plan de acción','Definir tus pasos'],['Resultados','Medir tu progreso']], subtitle: 'De la visión a la autorrealización.', current: 'Mi meta actual', create: 'Elige en qué quieres trabajar', overview: 'Resumen del programa' },
 }
+const COMPACT_LANDING = {
+  en:{title:'My Goal',tagline:'From vision to self-realization',start:'Begin your journey',details:'Program tools',progress:'My progress',progressNote:'Create a goal to track your completed sessions and saved progress.',tools:'Coaching, systemic mapping, assessments and guided reflection.',benefits:['Clarity','Energy','Action plan','Progress']},
+  ru:{title:'Моя цель',tagline:'От видения к самореализации',start:'Начать свой путь',details:'Инструменты программы',progress:'Мой прогресс',progressNote:'Создайте цель, чтобы отслеживать пройденные сессии и сохранённые результаты.',tools:'Коучинг, системные расстановки, диагностика и практики саморефлексии.',benefits:['Ясность','Энергия','План действий','Результат']},
+  es:{title:'Mi meta',tagline:'De la visión a la autorrealización',start:'Comenzar mi camino',details:'Herramientas del programa',progress:'Mi progreso',progressNote:'Crea una meta para consultar las sesiones completadas y el progreso guardado.',tools:'Coaching, mapas sistémicos, evaluaciones y reflexión guiada.',benefits:['Claridad','Energía','Plan de acción','Progreso']},
+}
+const benefitIcons=[Compass,Flame,ClipboardList,CheckCircle2]
 const percent = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? Math.round(value) : null
 const validGoal = goal => goal && typeof goal.title === 'string' && goal.title.trim() && VALID_GOALS.has(goal.status)
 export function goalList(data) {
@@ -90,7 +80,7 @@ function getStatus(step, value, t) {
   if (value === 100) return t.done
   return t.ready
 }
-export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null }) {
+export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null, supportFormat = null, formatCards = null, supportSlides = null, supportIntro = null, supportLabel = null, supportTitle = null, supportRequest = undefined, supportContext = "support", goalTradition = "about" }) {
   const lang = Object.hasOwn(COPY, locale) ? locale : 'en'
   const t = COPY[lang]
   const landing = LANDING[lang]
@@ -111,8 +101,6 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   const view = cabinetSnapshot?.owner === accountId ? cabinetSnapshot : state.owner === accountId ? state : { owner: null, loading: Boolean(accountId), error: false, plan: null }
   const goals = useMemo(() => goalList(view.plan), [view.plan])
   const selected = selectedGoalId ? goals.find(goal => String(goal.id) === selectedGoalId) || null : goals[0] || null
-  const records = STEPS.map(({ id }) => selected ? stageRecord(selected, GOAL_STAGE_IDS.indexOf(id)) : null)
-  const scores = records.map(row => percent(row?.progressPercent ?? row?.percent))
   const hasSelected = Boolean(selected)
   useEffect(() => {
     if (!accountId || !hasSelected || cabinetSnapshot) return undefined
@@ -126,25 +114,33 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   }, [accountId, hasSelected, courseRetry, cabinetSnapshot])
   const courseView = cabinetSnapshot?.owner === accountId ? {entries:cabinetSnapshot.entries,error:cabinetSnapshot.entriesError} : course.owner === accountId ? course : {entries: null, error: false}
   const goalId = selected ? String(selected.id) : null
-  const progress = useMemo(() => courseView.entries && goalId ? guideGoalProgress(courseView.entries, goalId) : null, [courseView.entries, goalId])
+  const progress = useMemo(() => courseView.entries && goalId ? guideGoalV2Progress(courseView.entries, goalId) : null, [courseView.entries, goalId])
+  const records = STEPS.map((_,i)=>{const n=progress?.stageCounts[i];return n?{status:n.completed===n.total?'completed':n.completed?'active':'ready',progressPercent:n.completed*100/n.total}:null})
+  const scores = records.map(row => percent(row?.progressPercent))
   const overall = progress?.percent ?? null
   const next = progress?.next
-  const lessonHref = next && goalId ? profileDaybookHref(root, goalId, next.week, next.step) : null
-  const goalHref = lessonHref || profileDaybookHref(root, goalId)
+  const lessonHref = next && goalId ? goalV2DaybookHref(root, goalId, next.week, next.step) : null
+  const goalHref = lessonHref || goalV2DaybookHref(root, goalId)
   const ready = !view.loading && !view.error
   const showLanding = ready && !selected
-  const startHref = root + '/daybook?start=vector'
-  return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)}>
-    {showLanding && <header className={css.programHero} data-goal-program-landing data-profile-space-scenic>
-      <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{landing.label}</p>
-      <h1>{coachCourseTitle('goal',lang)}</h1><p className={css.programIntro}>{landing.intro}</p>
-      <ProfileProgramRequest locale={lang} program="goal"/>
+  const showGoalCourse = !showLanding || !supportFormat || supportFormat==='basic'
+  const startHref = root + '/daybook?start=vector&goalVersion=2'
+  const compactLanding = showLanding && showGoalCourse && supportContext==='consulting'
+  const guided=compactLanding?getPersonalGoalLanding(lang,goalTradition):null
+  const compact=guided?{...COMPACT_LANDING[lang],...guided.compact}:COMPACT_LANDING[lang]
+  const fullTraditionLanding=Boolean(guided&&guided.tradition!=='about')
+  return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)} data-goal-compact={compactLanding || undefined} data-goal-tradition={compactLanding?guided.tradition:undefined}>
+    {showLanding && <header className={css.programHero} id={supportFormat==='pro'?'temple-mysteries-request':undefined} data-goal-program-landing data-profile-space-scenic>
+      <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{supportLabel?((supportContext==='consulting'?{en:'CONSULTING',ru:'КОНСАЛТИНГ',es:'CONSULTORÍA'}:{en:'SUPPORT',ru:'ПОДДЕРЖКА',es:'APOYO'})[lang]+' · '+supportLabel):landing.label}</p>
+      <h1>{compactLanding?compact.title:supportTitle||coachCourseTitle('goal',lang)}</h1>{compactLanding && <p className={css.heroTagline}>{compact.tagline}</p>}<p className={css.programIntro}>{guided?.compact.intro||supportIntro||landing.intro}</p>
+      <ProfileProgramRequest locale={lang} program="goal" detailsOnly={compactLanding} request={guided?.request||supportRequest} option={guided?guided.compact.tagline:supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
     </header>}
+    {showLanding && supportFormat && !compactLanding && formatCards}
     {!selectedGoalId && goals.length > 1 && <div className={css.goalStrip} aria-label={t.goals}>
       <h2 className={css.stripTitle}><Target size={18} aria-hidden="true" />{t.goals} ({goals.length})</h2>
       {goals.map(goal => {
         const active = selected?.id === goal.id
-        return <Link key={goal.id} href={active ? goalHref : profileDaybookHref(root, String(goal.id))} prefetch={false} className={active ? css.goalActive : css.goalChip}
+        return <Link key={goal.id} href={active ? goalHref : goalV2DaybookHref(root, String(goal.id))} prefetch={false} className={active ? css.goalActive : css.goalChip}
           data-profile-goal-link={goal.id}>
           <Target size={23} aria-hidden="true" />
           <strong>{goal.title}</strong>{active && <CheckCircle2 size={19} aria-hidden="true" />}
@@ -174,48 +170,68 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
           <Link href={coachCourseDetailsHref(lang,'goal')} prefetch={false} data-goal-public-details><Info size={20} aria-hidden="true"/>{landing.details}</Link>
         </div>
       </>}
-    {showLanding && <section className={css.benefits} aria-label={landing.benefits}>
+    {showLanding && showGoalCourse && <section className={css.benefits} id={supportFormat==='basic'?'support-service-details-basic':undefined} aria-label={landing.benefits}>
       <h2>{landing.benefits}</h2>
-      <div className={css.benefitGrid}>{landing.items.map(([title,detail],index)=><div key={title} className={css.benefit}>
-        <span className={css.benefitPhoto} data-benefit-photo={index} aria-hidden="true"/>
-        <span><strong>{title}</strong><small>{detail}</small></span>
-      </div>)}</div>
+      <div className={css.benefitGrid}>{landing.items.map(([title,detail],index)=>{
+        const BenefitIcon=benefitIcons[index]
+        return <div key={title} className={css.benefit}>
+          {compactLanding?<BenefitIcon className={css.benefitIcon} size={24} aria-hidden="true"/>:<span className={css.benefitPhoto} data-benefit-photo={index} aria-hidden="true"/>}
+          <span><strong>{compactLanding?compact.benefits[index]:title}</strong><small>{detail}</small></span>
+        </div>
+      })}</div>
     </section>}
-    {showLanding && <div className={css.activeUtilities}><Link href={startHref} prefetch={false} data-goal-vector-entry><Plus size={20} aria-hidden="true"/>{t.add}</Link></div>}
-    <div id="goal-program-stages" className={css.programStages}>
-    <h2 className={css.stepsTitle}>{t.plan}</h2>
-    <p className={css.programSubtitle}>{landing.subtitle}</p>
+    {showLanding && showGoalCourse && !compactLanding && <div className={css.activeUtilities}><Link href={startHref} prefetch={false} data-goal-vector-entry><Plus size={20} aria-hidden="true"/>{t.add}</Link></div>}
+    {guided && <section className={css.compactTools} data-goal-methodology data-egyptian-goal-methodology={guided.tradition==='egyptian'||undefined}>
+      <h2>{compact.details}</h2><p>{guided.methodIntro}</p>
+      <ol className={css.guidedMethodList}>{guided.methodology.map(([title,detail])=><li key={title}><strong>{title}</strong><p>{detail}</p></li>)}</ol>
+    </section>}
+    {fullTraditionLanding && <GoalLandingSections locale={lang} tradition={guided.tradition}/>}
+    {showGoalCourse && !fullTraditionLanding && <div id="goal-program-stages" className={css.programStages}>
+    <h2 className={css.stepsTitle}>{guided?.heading||t.plan}</h2>
+    <p className={css.programSubtitle}>{guided?.subtitle||landing.subtitle}</p>
     <div className={css.steps}>
-          {STEPS.map(({ id, icon: Icon }, index) => {
+          {STEPS.map(({ id, icon: Icon, title, description }, index) => {
             const value = selected && !view.loading && !view.error ? scores[index] : null
             const status = selected && !view.loading && !view.error ? getStatus(records[index], value, t) : t.open
             const expanded = expandedStage === id
+            const guidedLesson=guided?.lessons[index]
+            const stageTitle=guidedLesson?.title||title[lang]
+            const stageDescription=guidedLesson?.channel||guidedLesson?.description||description[lang]
             return <div key={id} className={css.stageGroup} data-goal-stage-group={id}>
               <button type="button" id={'goal-stage-button-' + id} className={css.step}
                 aria-expanded={expanded} aria-controls={'goal-stage-options-' + id}
                 onClick={() => setExpandedStage(current => current === id ? null : id)}
-                aria-label={(index + 1) + '. ' + t.title[index] + '. ' + t.tool[index] + '. ' + status}
+                aria-label={(index + 1) + '. ' + stageTitle + '. ' + stageDescription + '. ' + status}
                 data-profile-mode-switch data-goal-step={index + 1} data-goal-step-status={selected && records[index]?.status || 'explore'} data-current-week={Boolean(selected && next?.week === index + 1)}>
               <span className={css.number}>{index + 1}</span>
               <Icon className={css.stepIcon} size={27} aria-hidden="true" />
-              <span className={css.stepBody}><strong>{t.title[index]}</strong><small>{t.detail[index]}</small>
+              <span className={css.stepBody}><strong>{stageTitle}</strong><small>{stageDescription}</small>
                 {selected && value !== null && <span className={css.progressTrack}><span style={{ width: value + '%' }}/></span>}</span>
               {selected && <span className={css.stepState}>{value !== null && <b>{value + '%'}</b>}<small>{status}</small></span>}
               <ChevronDown size={18} aria-hidden="true" className={css.stageChevron} />
               </button>
               <div id={'goal-stage-options-' + id} role="region" aria-labelledby={'goal-stage-button-' + id}
                 className={css.stageOptions} hidden={!expanded} data-goal-stage-options={id}>
-                <Link href={profileDaybookHref(root, goalId, index + 1)} prefetch={false}
+                {compactLanding ? (expanded && <GoalLandingSessionDetail locale={lang} sessionId={id} guided={Boolean(guided)} tradition={guided?.tradition}/>) : showLanding ? <a href={'#goal-stage-description-' + id}
+                  className={css.stageStart} data-goal-stage-start={index + 1} data-goal-stage-description-link>
+                  <PlayCircle size={21} aria-hidden="true"/><strong>{t.start}</strong><ChevronRight size={18} aria-hidden="true"/>
+                </a> : <Link href={goalV2DaybookHref(root, goalId, index + 1)} prefetch={false}
                   className={css.stageStart} data-goal-stage-start={index + 1}>
                   <PlayCircle size={21} aria-hidden="true"/><strong>{t.start}</strong><ChevronRight size={18} aria-hidden="true"/>
-                </Link>
+                </Link>}
               </div>
             </div>
           })}
     </div>
-    {selected && <p className={css.disclaimer}>{t.noStages}</p>}
+    {selected && <p className={css.disclaimer}>{t.noStages} <Link href={profileDaybookHref(root,goalId)} prefetch={false}>{({en:'Open earlier workbook',ru:'Открыть прежний дневник',es:'Abrir diario anterior'})[lang]}</Link></p>}
     {selected && children && <div className={css.focusDetails}>{children}</div>}
-    </div>
-    {showLanding && <GoalLandingSections locale={lang} showHeading={false}/> }
+    </div>}
+    {!compactLanding && <>{showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false} stageStartHref={number => goalV2DaybookHref(root, goalId, number)} startLabel={t.start}/> }</>}
+    {guided && <section className={css.compactTools} data-goal-offer data-egyptian-goal-package={guided.tradition==='egyptian'||undefined}>
+      {guided.package.length>0 && <><h2>{guided.packageTitle}</h2>
+      <div className={css.guidedPackageGrid}>{guided.package.map(([count,label])=><div key={label}><strong>{count}</strong><span>{label}</span></div>)}</div></>}
+      <p className={css.guidedNotice}>{guided.notice}</p>
+    </section>}
+    {showLanding && supportFormat && supportSlides && !compactLanding && <div id={supportFormat!=='basic'?'support-service-details-'+supportFormat:undefined} data-goal-format-slides={supportFormat}>{supportSlides}</div>}
   </section>
 }

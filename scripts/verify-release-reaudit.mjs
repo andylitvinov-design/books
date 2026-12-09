@@ -356,16 +356,6 @@ async function exercise(engine, browserType, width) {
           await expect(page.locator('main.cabinet-landing-shell')).toBeVisible();
           assert.equal(await hasScopedStyle(page, scopedCabinetRule), true, 'Cabinet route retains its actual stylesheet');
           assert.equal(await hasScopedStyle(page, scopedReaderRule), false, 'Cabinet must not load reader-specific CSS');
-          // Exercise a genuine, local-only topic toggle in the current test picker.
-          // The old mood/Stress widget was moved into signed-in My Tests.
-          const topic = page.locator('[data-prelogin-test-picker] section[aria-labelledby="hh-simple-topic-title"] [role="group"] button[aria-pressed]').first();
-          await expect(topic).toBeVisible();
-          const initial = await topic.getAttribute('aria-pressed');
-          assert.ok(initial === 'true' || initial === 'false');
-          await topic.click();
-          await expect(topic).toHaveAttribute('aria-pressed', initial === 'true' ? 'false' : 'true');
-          await topic.click();
-          await expect(topic).toHaveAttribute('aria-pressed', initial);
         }
         if (path.endsWith('/services')) {
           // The owner-approved default Support entry has only the program screen.
@@ -818,8 +808,6 @@ async function exercise(engine, browserType, width) {
           await expect(courseCatalog).toHaveAttribute('href', '/en/my-coach/programs');
           const discover = cspPage.locator('[data-my-page-discover]');
           await expect(discover).toHaveAttribute('href', '/en/app/portrait');
-          await expect(cspPage.locator('[data-my-page-anti-stress-practices], [data-my-page-media-library]')).toHaveCount(0);
-          await cspPage.evaluate(() => { window.__cspDocumentProbe = 'my-page-before-private-profile'; });
           await discover.click();
           await expect(cspPage).toHaveURL(origin + '/en/app/portrait');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'private');

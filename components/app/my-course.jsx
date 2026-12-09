@@ -239,12 +239,14 @@ export function MyCourse({ data, locale = 'en' }) {
     actionLock.current = null; newCourseId.current = null
     setShowCourse(coursesIndexEntry || coursesDiscoverEntry || Boolean(selectedCourseFromUrl())); setBusy(false); setDirectLaunchCourseId(null); setPendingPrograms({}); pendingProgramIntent.current={}; pendingProgramConcerns.current={}
     selectedCourse.current = selectedCourseFromUrl()
+    if(selectedCourse.current&&new URLSearchParams(window.location.search).get('practice')==='today')setDirectLaunchCourseId(selectedCourse.current)
     setView(coursesIndexEntry ? 'list' : coursesDiscoverEntry ? 'new' : selectedCourse.current ? 'detail' : 'list')
     void refresh(selectedCourse.current, { updateUrl: Boolean(selectedCourse.current) && !coursesIndexEntry && !coursesDiscoverEntry, openPrimaryToday: !coursesIndexEntry && !coursesDiscoverEntry })
     const navigate = () => {
       generation.current += 1; actionLock.current = null; setBusy(false)
       selectedCourse.current = selectedCourseFromUrl()
       const query = new URLSearchParams(window.location.search)
+      setDirectLaunchCourseId(selectedCourse.current&&query.get('practice')==='today'?selectedCourse.current:null)
       const returningToIndex = query.get('view') === 'courses'
       const returningToDiscovery = query.get('view') === 'discover' && !query.get('courseId') && !query.get('program')
       setShowCourse(returningToIndex || returningToDiscovery || Boolean(selectedCourse.current))
@@ -681,7 +683,7 @@ export function MyCourse({ data, locale = 'en' }) {
     </section>}
 
     {!showDashboard && stage === 4 && <CourseToday locale={locale} key={state.course.id} courseId={state.course.id} accountId={accountId} access={access} launchDirectly={directLaunchCourseId===state.course.id}
-      onLaunchConsumed={()=>setDirectLaunchCourseId(null)}
+      onLaunchConsumed={()=>{setDirectLaunchCourseId(null);const url=new URL(window.location.href);if(url.searchParams.get('practice')==='today'){url.searchParams.delete('practice');window.history.replaceState(window.history.state,'',url)}}}
       onCourseChange={courseChanged} onExit={() => { if (isSelected(state.course.id,viewGeneration)) { changeView('list'); setShowCourse(false) } }} />}
 
     {stage !== 4 && !stressWelcome && !compactBaselineNav && <footer className={styles.footer}><LockKeyhole size={15}/><span>{t.safe} {t.note}</span></footer>}

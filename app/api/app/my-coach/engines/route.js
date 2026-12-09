@@ -1,3 +1,5 @@
+import {practitionerEmailAllowed} from '@/lib/app/practitioner-access.js'
+import {acquaintanceFreePilotReadiness} from '@/lib/app/acquaintance-free-pilot-readiness.js'
 // Dedicated metadata-only My Coach route. The literal URL is unchanged;
 // Next's exact route takes precedence over the old app catch-all.
 // Keep the old generic route's verified account, rate bucket and private headers.
@@ -8,10 +10,7 @@ import {consumeRate} from '@/lib/app/database'
 import {PRIVATE_HEADERS,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
-import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
-import {geminiFreeLiveConfig,geminiFreeLiveUnavailableReason} from '@/lib/coaching/gemini-live-free.mjs'
-import {coachSpeechReviewEnabled,coachOrdinarySpeechReviewEnabled} from '@/lib/coaching/coach-speech-review-config.mjs'
-import {geminiSpeechReviewEnabled} from '@/lib/coaching/gemini-speech-review-provider.mjs'
+import {clarityLiveRelayConfig} from '@/lib/app/clarity-live-availability.js'
 
 export const runtime='nodejs'
 export const preferredRegion='yul1'
@@ -33,13 +32,16 @@ async function handle(request){
     return auth.apply(NextResponse.json({schema:'HH_MY_COACH_ENGINES_V1',
         gemini_free:Boolean(geminiCoachTextConfig(process.env,'gemini_free')),
         gemini_paid:Boolean(geminiCoachTextConfig(process.env,'gemini_paid')),
-        gemini_tts_free:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_free')),
-        gemini_tts_paid:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_paid')),
-        gemini_live_free:Boolean(geminiFreeLiveConfig(process.env)),
-        gemini_live_reason:geminiFreeLiveUnavailableReason(process.env),
-        speech_review_free:coachSpeechReviewEnabled(process.env),
-        speech_review_ordinary:coachOrdinarySpeechReviewEnabled(process.env),
-        speech_review_gemini:geminiSpeechReviewEnabled(process.env),
+        gemini_tts_free:false,
+        gemini_tts_paid:false,
+        gemini_live_free:false,
+        native_free_owner:practitionerEmailAllowed(actor),
+        gemini_live_free_training:acquaintanceFreePilotReadiness(request,config,actor),
+        clarity_live_ready:Boolean(clarityLiveRelayConfig()),
+        gemini_live_reason:'eligible_training_entry_required',
+        speech_review_free:false,
+        speech_review_ordinary:false,
+        speech_review_gemini:false,
         live:false},{headers:PRIVATE_HEADERS}))
   }catch(error){
     const safe=safeError(error)

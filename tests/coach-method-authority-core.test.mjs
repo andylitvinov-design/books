@@ -4,9 +4,41 @@ import {COACH_PERSONAS,PUBLIC_COACH_PERSONA_IDS,COACH_METHOD_CODES,resolveCoachM
 import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
 import {coachSessionDirective} from '../lib/coaching/coach-session-director.mjs'
 import {newCoachSession,sealCoachSession,openCoachSession,advanceCoachSession} from '../lib/coaching/session-authority.mjs'
+import {coachActionPlanWithdrawn} from '../lib/coaching/director-evidence.mjs'
 const actor={id:'99999999-0000-4000-8000-000000000001',claims:{session_id:'11111111-0000-4000-8000-000000000001'}}
 const otherActor={id:'99999999-0000-4000-8000-000000000002',claims:{session_id:'11111111-0000-4000-8000-000000000001'}}
 const config={encryptionKey:Buffer.alloc(32,15)}
+test('an explicit withdrawn plan loses its evidence across coaches, locales and encrypted recovery',()=>{
+ const now=Date.now(),planFlags=['clientActionApproved','timingSpecified','feasibilityChecked','summaryReviewed','ifThenPlan']
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const [locale,message] of [['ru','Я не буду этого делать'],['en','I will not do that'],['es','No voy a hacerlo']]){
+  const fresh=newCoachSession(actor,personaId,now)
+  const before={...fresh,evidence:{...fresh.evidence,goalRestated:true,keyFactsCaptured:true,optionsExplored:true,...Object.fromEntries(planFlags.map(key=>[key,true]))}}
+  const result=advanceCoachSession(before,{message,locale,activeSeconds:1201},now)
+  for(const flag of planFlags)assert.equal(result.session.evidence[flag],false)
+  for(const flag of ['goalRestated','keyFactsCaptured','optionsExplored'])assert.equal(result.session.evidence[flag],true)
+  assert.equal(result.closingOfferDue,false)
+  const restored=openCoachSession(sealCoachSession(result.session,config,actor),config,actor,personaId,now)
+  const later=advanceCoachSession(restored,{message:'A little more context.',locale,activeSeconds:1202},now)
+  for(const flag of planFlags)assert.equal(later.session.evidence[flag],false)
+ }
+})
+test('plan withdrawal ignores questions, reports and examples, and a replacement earns new evidence',()=>{
+ for(const text of ['I will not do that','I won’t do it','I cancel this plan','Я не буду этого делать','Я этого делать не буду','Я отменяю этот план','No voy a hacerlo','No lo haré','Cancelo este plan'])assert.equal(coachActionPlanWithdrawn(text),true,text)
+ for(const text of ['I will not give up','Я не буду торопиться','No voy a rendirme','"I will not do that"','«Я не буду этого делать»','“No voy a hacerlo”','He says: I will not do that','Она сказала: я не буду этого делать','Él dice: no voy a hacerlo','If I said I will not do that','Если я не буду этого делать','Si yo no voy a hacerlo','I will not do that?'])assert.equal(coachActionPlanWithdrawn(text),false,text)
+ const now=Date.now(),fresh=newCoachSession(actor,'mira',now)
+ const before={...fresh,evidence:{...fresh.evidence,optionsExplored:true,clientActionApproved:true,timingSpecified:true,feasibilityChecked:true,summaryReviewed:true}}
+ for(const text of ['I will not do that. I will write tomorrow.','I will not do that but I will write tomorrow.','Я не буду этого делать. Я начну с письма.','No voy a hacerlo. Voy a escribir una carta.']){
+  const cancelled=advanceCoachSession(before,{message:text},now).session
+  assert.equal(cancelled.evidence.clientActionApproved,false,text)
+  assert.equal(cancelled.evidence.feasibilityChecked,false)
+  assert.equal(cancelled.evidence.summaryReviewed,false)
+  const approved=advanceCoachSession(cancelled,{message:'I will write tomorrow.'},now).session
+  assert.equal(approved.evidence.clientActionApproved,true)
+  assert.equal(approved.evidence.timingSpecified,true)
+  assert.equal(approved.evidence.feasibilityChecked,false)
+  assert.equal(advanceCoachSession(approved,{message:'It is realistic'},now).session.evidence.feasibilityChecked,true)
+ }
+})
 test('all registered personas allow only two canonical method choices',()=>{
  assert.equal(PUBLIC_COACH_PERSONA_IDS.length,8)
  assert.ok(COACH_PERSONAS.length>=PUBLIC_COACH_PERSONA_IDS.length)

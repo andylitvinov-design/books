@@ -2,8 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parsePrTrigger, matchesTrigger, trustedConditionalJobs } from '../lib/ci/specialist-aggregate.mjs';
+import { sourceOnlyTests, sourceOnlyDiff, sourceOnlyCheckout } from '../scripts/ci-specialist-source-only.mjs';
 
 const workflow = (name) => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
+
+test('shared coaching audio suite retains therapy source, archive and database coverage', () => {
+  const source=workflow('hh-coach-audio-contract.yml');
+  const trigger=parsePrTrigger(source,'hh-coach-audio-contract.yml');
+  for(const path of ['lib/coaching/anti-stress-runs.mjs','lib/app/anti-stress-runs.js','app/api/app/anti-stress/session/route.js','components/app/anti-stress-archive.jsx','tests/anti-stress-export.test.mjs','tests/anti-stress-rls-isolated.sql','supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql','supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql','lib/coaching/coach-audio-profiles.mjs','lib/coaching/logical-course-clock-engine.mjs'])
+    assert.equal(matchesTrigger(trigger,[path]),true,path);
+  for(const suite of ['anti-stress-export.test.mjs','anti-stress-relay-entry.test.mjs','anti-stress-private-memory.test.mjs','anti-stress-therapy-course.test.mjs','anti-stress-runs.test.mjs','anti-stress-archive.test.mjs','anti-stress-gemini-mint.test.mjs','anti-stress-trusted-live-connection.test.mjs','clarity-course-clock.test.mjs','my-page-courses.test.mjs','coach-audio-profiles.test.mjs','my-coach-gemini-live-session-playback.test.mjs','anti-stress-rls-isolated.sql'])
+    assert.ok(source.includes(suite),suite);
+  assert.match(source,/ANTI_STRESS_RLS_SYNTHETIC_PASS/);
+  const policyPath='tests/ci-workflow-globs.test.mjs';
+  const target='codex/public-book-library';
+  const ownPath='.github/workflows/hh-coach-audio-contract.yml';
+  // Core executes this exact shared routing contract on every CI-policy diff.
+  // Do not allocate a separate audio/therapy/Postgres job for the contract alone.
+  assert.equal(matchesTrigger(trigger,[policyPath],target),false);
+  assert.equal(matchesTrigger(trigger,[ownPath],target),true);
+  for(const owned of ['lib/coaching/gemini-live-transport.mjs',
+    'app/api/app/anti-stress/session/route.js','tests/anti-stress-rls-isolated.sql',
+    'supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql']){
+    assert.equal(matchesTrigger(trigger,[owned,policyPath],target),true,owned);
+  }
+  const core=workflow('hh-pr-core-release.yml');
+  assert.ok(matchesTrigger(parsePrTrigger(core),[policyPath],target));
+  assert.ok(core.includes('node --test tests/ci-workflow-globs.test.mjs'));
+  assert.match(core,/tests\/ci-\*/);
+});
 
 test('My Progress retains required production push and targeted PR source checks', () => {
   const s = workflow('hh-my-progress-release.yml');
@@ -926,4 +953,177 @@ test('scenario cache identity follows generator closure and pinned encoder, not 
   for(const path of ['tsconfig.json','.github/actions/ci-ffmpeg-static/action.yml','scripts/vercel-static-media-cache.mjs'])assert.ok(push.includes(path),path+' must reseed on protected push');
   assert.match(producer,/node scripts\/generate-scenario-melodies\.mjs --check/);
   assert.match(producer,/github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/codex\/public-book-library'/);
+});
+
+test('IA cheap preflight checks out only its source contracts, not the full website media tree',()=>{
+  const ia=workflow('ia-v2.yml');
+  const preflight=ia.split('\n  browser_preflight:')[1]?.split('\n  verify:')[0];
+  assert.ok(preflight);
+  assert.match(preflight,/fetch-depth: 2/);
+  assert.match(preflight,/sparse-checkout-cone-mode: false/);
+  const paths=preflight.split('sparse-checkout: |\n')[1]?.split('\n      - ')[0]
+    .trim().split('\n').map(line=>line.trim());
+  const expected=["/scripts/verify-ia-v2.mjs","/scripts/ia-v2-loopback-proxy.mjs","/scripts/ia-public-navigation-diagnostics.mjs","/scripts/ci-pr-readiness.mjs","/scripts/ci-specialist-source-only.mjs","/tests/ia-v2-loopback-proxy.test.mjs","/tests/ia-public-navigation-diagnostics.test.mjs","/app/holistic-house-home.css"];
+  assert.deepEqual(paths,expected);
+  const sourcePath=file=>new URL('../'+file,import.meta.url);
+  for(const testPath of ['tests/ia-v2-loopback-proxy.test.mjs','tests/ia-public-navigation-diagnostics.test.mjs']){
+    const source=readFileSync(sourcePath(testPath),'utf8');
+    for(const match of source.matchAll(/(?:from\s+|new URL\()['"]\.\.\/([^'"]+)['"]/g)){
+      assert.ok(paths.includes('/'+match[1]),'preflight dependency must be checked out: '+match[1]);
+    }
+  }
+  for(const command of ['node scripts/ci-pr-readiness.mjs','node --check scripts/verify-ia-v2.mjs',
+    'node --check scripts/ia-v2-loopback-proxy.mjs','node --check scripts/ia-public-navigation-diagnostics.mjs',
+    'node --check scripts/ci-pr-readiness.mjs',
+    'node --test tests/ia-v2-loopback-proxy.test.mjs tests/ia-public-navigation-diagnostics.test.mjs']){
+    assert.ok(preflight.includes(command),command);
+  }
+  assert.ok(preflight.includes('test "$(git rev-parse HEAD^2)" = "$HH_EVENT_HEAD_SHA"'));
+  assert.match(ia,/needs: \[browser_preflight\]/);
+});
+
+
+test('Specialist PR failures stop unrelated browser cases without making skipped coverage a success', () => {
+  const s=workflow('hh-public-services-production.yml');
+  assert.ok(s.includes('wait -n -p finished "$lane_a_pid" "$lane_b_pid"'));
+  assert.ok(s.includes('kill "$lane_a_pid" "$lane_b_pid"'));
+  assert.ok(s.includes('if (( code != 0 )) && [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then exit "$code"; fi'));
+  const lane=s.split('          lane_b() {')[1];
+  assert.ok(lane.indexOf('verify-home-consultation-first-screen.mjs') < lane.indexOf('verify-holistic-support-recommendations-mobile.mjs'));
+  assert.ok(s.includes('Public Services acceptance failed; stopping remaining PR cases'));
+});
+
+test('IA and public performance restore pinned browser caches and repair only after actual launch failure', () => {
+  const ia=workflow('ia-v2.yml'), perf=workflow('hh-public-performance-audit.yml');
+  for (const s of [ia,perf]) {
+    assert.ok(s.includes('hh-public-browser-blobs-${{ runner.os }}-${{ runner.arch }}-pw1.63.0-v1'));
+    assert.ok(s.includes('install --with-deps chromium webkit'));
+    assert.doesNotMatch(s,/continue-on-error:\s*true/);
+  }
+  assert.ok(ia.includes('if ! node scripts/ci-playwright-launch-proof.cjs chromium webkit; then'));
+  assert.ok(ia.includes('if ! command -v redis-cli >/dev/null; then'));
+  assert.ok(perf.includes('if ! proof; then'));
+  assert.ok(perf.includes('await engine.launch({headless: true, timeout: 15000})'));
+  assert.ok(perf.includes('Restore protected production Next compiler cache for build-required audits'));
+  assert.ok(perf.includes('Actual Next production build and public document generation'));
+});
+
+
+test('specialist test-only fast paths retain exact SHA and fail closed on runtime changes',()=>{
+  const z=String.fromCharCode(0);
+  for(const [kind,paths] of Object.entries(sourceOnlyTests)){
+    for(const path of paths){
+      const good=['M',path,''].join(z);
+      assert.equal(sourceOnlyDiff(kind,good),true,path);
+      for(const status of ['A','D','T','R100','C100']) assert.equal(sourceOnlyDiff(kind,[status,path,''].join(z)),false);
+      assert.equal(sourceOnlyDiff(kind,good+'M'+z+'app/api/auth/route.js'+z),false);
+      assert.equal(sourceOnlyDiff(kind,good+good),false);
+      assert.equal(sourceOnlyDiff(kind,good.slice(0,-1)),false);
+      assert.equal(sourceOnlyDiff(kind,''),false);
+      const merge='a'.repeat(40),base='b'.repeat(40),head='c'.repeat(40);
+      const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:'codex/public-book-library',GITHUB_SHA:merge,HH_SOURCE_BASE:base,HH_SOURCE_HEAD:head};
+      const fakeGit=(_cmd,args)=>args[0]==='diff'?good:({'HEAD':merge,'HEAD^1':base,'HEAD^2':head})[args[1]];
+      assert.equal(sourceOnlyCheckout(kind,env,fakeGit),true);
+      for(const change of [{GITHUB_EVENT_NAME:'workflow_dispatch'},{HH_SOURCE_HEAD:'d'.repeat(40)},{HH_SOURCE_BASE:'e'.repeat(40)},{GITHUB_SHA:'f'.repeat(40)}])
+        assert.equal(sourceOnlyCheckout(kind,{...env,...change},fakeGit),false);
+      assert.equal(sourceOnlyCheckout(kind,env,()=>{throw Error('git unavailable')}),false);
+    }
+  }
+  const ia=workflow('ia-v2.yml'),perf=workflow('hh-public-performance-audit.yml');
+  assert.ok(ia.includes('node scripts/ci-specialist-source-only.mjs ia'));
+  assert.ok(perf.includes('node scripts/ci-specialist-source-only.mjs perf'));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.source_only != 'true' && 'postgres:17-alpine'"));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.source_only != 'true' && 'redis:7-alpine'"));
+  assert.ok(perf.includes("steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'"));
+  for(const file of sourceOnlyTests.ia) assert.ok(ia.split('\n  verify:')[0].includes(file));
+  for(const file of sourceOnlyTests.perf) assert.ok(perf.includes(file),file);
+});
+
+
+test('reviewed Core versions deduplicate IA prebuild only on existing private App UI',()=>{
+  const ia=workflow('ia-v2.yml');
+  const build=ia.split('- name: Real IA browser build with verified Core prebuild reuse')[1].split('- name: Full TypeScript outside production PR')[0];
+  assert.ok(build.includes('aed6d70922680f3c664aa793d066309a90ce8214'));
+  assert.ok(build.includes('80665a0c3531989d71e93d6e69ef6ef6d53ef900'));
+  assert.ok(build.includes("fields[i]!=='M'"));
+  assert.ok(build.includes('if(!hasUI) process.exit(1)'));
+  assert.ok(build.includes('messages-bottom-navigation'));
+  assert.ok(build.includes('npm run build'));
+  assert.ok(build.includes('./node_modules/.bin/next build --no-lint'));
+  assert.ok(ia.includes('run: npm run verify:ia-v2'));
+});
+test('performance audit resolves Lighthouse once and retains all twelve matched runs',()=>{
+  const perf=workflow('hh-public-performance-audit.yml');
+  assert.equal((perf.match(/npm install --prefix "\$RUNNER_TEMP\/hh-lighthouse-tools"/g)||[]).length,1);
+  assert.ok(perf.includes('lighthouse@13.6.0'));
+  assert.ok(perf.includes('timeout 135s "$lighthouse" "$origin$path"'));
+  assert.ok(perf.includes('for pass in 1 2; do'));
+  assert.ok(perf.includes('for lang in en ru es; do'));
+  assert.ok(perf.includes('for candidate in before after; do'));
+  assert.ok(perf.includes('node scripts/report-home-mobile-compare.mjs artifacts/home-perf'));
+  assert.ok(perf.includes('Restore production-owned scenario audio for build-required audits'));
+});
+
+test('Public Performance retains independent snapshots and a real fallback for unproven coaching tests',()=>{
+ const y=workflow('hh-public-performance-audit.yml');
+ const step=name=>y.split('- name: '+name)[1]?.split('\n      - name:')[0];
+ const owner=step('Resolve protected Core ownership');
+ assert.match(owner,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
+ assert.match(owner,/--prebuild-owner-proof/);
+ const regular=step('Actual Next production build and public document generation');
+ assert.match(regular,/tested_base == ''/);
+ assert.match(regular,/npm run build && node scripts\/build-public-html-snapshots\.mjs/);
+ const delegated=step('Build public documents while Core runs the identical coaching suite');
+ assert.match(delegated,/tested_base != ''/);
+ assert.match(delegated,/--prepare[\s\S]+npm --ignore-scripts run build[\s\S]+node scripts\/build-public-html-snapshots\.mjs/);
+ assert.match(step('Verify completed Core coaching evidence'),/--completed-core-proof/);
+ const fallback=step('Run deferred coaching tests locally');
+ assert.match(fallback,/steps\.coaching_core\.outputs\.verified != 'true'/);
+ assert.match(fallback,/git worktree add --detach[\s\S]+npm run test:coaching:release/);
+});
+
+test('Release re-audit retains browser, generated assets and real compilation when Core owns duplicate prebuild tests',()=>{
+ const y=workflow('release-reaudit.yml');
+ assert.match(y,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
+ assert.match(y,/--prebuild-owner-proof/);
+ for(const name of ['ensure-owner-video-renderer','cache-ancient-coaching-photos','generate-soft-ocean-melody','build-public-card-artwork','build-report-pdf-art','prepare-my-coach-natural-mp4','verify-maya-reader-release','verify-release-reaudit'])
+  assert.ok(y.includes('scripts/'+name+'.mjs'),name);
+ assert.ok(y.includes('./node_modules/.bin/next build --no-lint'));
+ assert.ok(y.includes('npm run build -- --no-lint'));
+ assert.ok(y.includes('playwright install --with-deps chromium webkit'));
+ assert.doesNotMatch(y,/continue-on-error:\s*true/);
+});
+test('IA deduplicates literal same-job test:app contracts only, keeping full fallback and real app run',()=>{
+ const y=workflow('ia-v2.yml');
+ const block=y.split('- name: IA security, ownership and navigation contracts')[1].split('- name: Application, CRM and billing functional contracts')[0];
+ const app=y.split('- name: Application, CRM and billing functional contracts')[1].split('- name:')[0];
+ assert.ok(block.includes("scripts['pretest:app']"));
+ assert.ok(block.includes("scripts['posttest:app']"));
+ assert.ok(block.includes('owned.filter(file=>!covered.has(file))'));
+ assert.ok(block.includes("['--conditions=react-server','--test',...remaining]"));
+ assert.ok(block.includes("result.error||result.status!==0"));
+ assert.ok(app.includes("steps.dock-scope.outputs.dock_only != 'true'"));
+ assert.ok(app.includes('run: npm run test:app'));
+ const body=block.split("<<'HH_IA_TEST_DEDUP'")[1].split('\n          HH_IA_TEST_DEDUP')[0];
+ assert.ok(body.includes("tests/app-auth-pkce.integration.mjs"));
+ assert.ok(body.includes("tests/app-http-security.test.mjs"));
+ assert.ok(body.includes("tests/admin-login-security.test.mjs"));
+});
+
+
+test('IA shallow checkout and specialist static media reuse are pinned and fail closed',()=>{
+  const ia=workflow('ia-v2.yml'), perf=workflow('hh-public-performance-audit.yml'), core=workflow('hh-pr-core-release.yml');
+  assert.ok(ia.includes('exact_base: ${{ steps.readiness.outputs.exact_base }}'));
+  assert.ok(ia.includes('echo \'exact_base=false\' >> "$GITHUB_OUTPUT"'));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.exact_base == 'true') && 2 || 120"));
+  assert.ok(ia.includes('9e0da24ec49147ad819be43ddb475921ba4b2e3c'));
+  assert.ok(ia.includes("git('rev-parse','HEAD:.github/workflows/hh-pr-core-release.yml')!==core"));
+  assert.ok(ia.includes("git('rev-parse','HEAD:scripts/ci-quick-route.mjs')!==router"));
+  const key=core.split('\n').find(line=>line.includes('key: hh-core-static-media-v1-')).trim();
+  for(const s of [ia,perf]){
+    const restore=s.split('      - name: Restore protected public WAV and WebP cache (read-only)')[1].split('\n      - name:')[0];
+    assert.ok(restore.includes('actions/cache/restore@v4'));
+    assert.ok(restore.includes(key));
+    assert.ok(s.includes("HH_CI_STATIC_MEDIA_CACHE: '1'"));
+  }
 });

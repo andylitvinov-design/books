@@ -2,6 +2,29 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createCoachDraftQueue} from '../lib/personal-coaching/protocol-draft-queue.mjs'
+import {coachDraftReceiptMatches} from '../lib/personal-coaching/protocol-draft.mjs'
+
+test('resume binds the inner protocol ID, course, author and exact private handoff revision before hydration',()=>{
+ const id='abcd1234-abcd-4321-8123-abcdef123456'
+ const item={id,revision:4,courseSessionId:'clarity_day_1',personaId:'mira'}
+ const draft={...item,protocol:{id:id.toUpperCase(),personaId:'mira'}}
+ assert.equal(coachDraftReceiptMatches(item,draft,'mira',false),true)
+ const receipt={mode:'continue',chosenAt:'2026-11-30T12:00:00.000Z'}
+ assert.equal(coachDraftReceiptMatches(item,{...draft,revision:5},'mira',false,receipt),true)
+ assert.equal(coachDraftReceiptMatches(item,draft,'mira',false,receipt),false)
+ assert.equal(coachDraftReceiptMatches(item,{...draft,revision:5},'mira',false,{...receipt,mode:'restart'}),false)
+ assert.equal(coachDraftReceiptMatches(item,draft,'max',false),false)
+ assert.equal(coachDraftReceiptMatches(item,{...draft,revision:5},'max',false,receipt),false)
+ for(const mismatch of [{id:'other'},{revision:3},{revision:5},{courseSessionId:'introductory'},
+   {protocol:{...draft.protocol,id:'other'}},{protocol:{...draft.protocol,personaId:'max'}}])
+   assert.equal(coachDraftReceiptMatches(item,{...draft,...mismatch},'mira',false),false)
+ const handoff={...item,courseSessionId:'introductory',privateHandoff:true,activeCoachId:'mira'}
+ const moved={...draft,courseSessionId:handoff.courseSessionId,revision:5}
+ assert.equal(coachDraftReceiptMatches(handoff,moved,'max',true),true)
+ assert.equal(coachDraftReceiptMatches(handoff,moved,'max',false),false)
+ assert.equal(coachDraftReceiptMatches(handoff,moved,'mira',true),false)
+ assert.equal(coachDraftReceiptMatches(handoff,moved,'mira',true,receipt),true)
+})
 test('restored revision continues, never resets',async()=>{
  const calls=[];const queue=createCoachDraftQueue(async(revision,value)=>{calls.push(revision);return {id:value.protocol.id,revision,saved:true}},()=>{},8)
  queue.offer({courseSessionId:'introductory',protocol:{id:'test',turns:[{role:'user',content:'First'}]}})
@@ -30,7 +53,7 @@ test('reviewed draft retains selected course and finalized tombstone cannot recr
  const writer=readFileSync(new URL('../lib/app/personal-coaching.js',import.meta.url),'utf8')
  assert.ok(archive.includes('courseSessionId:item.courseSessionId'))
  assert.ok(server.includes('protocol.courseSessionId!==old.courseSessionId'))
- assert.ok(writer.includes('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision)'))
+ assert.ok(writer.includes('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision,template,row,readBindings)'))
  assert.ok(server.includes('coachDraftReviewDecision(row,revision,Boolean(existing))'))
  assert.ok(server.includes("if(decision==='conflict')throw conflict()"))
  assert.match(writer,/if\(draft\?\.state==='finalized'&&!existing\)throw new AppError\('MY_COACH_PROTOCOL_CONFLICT',409\)/)
@@ -106,7 +129,7 @@ test('greeting list summary never returns a transcript or private profile',()=>{
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  assert.ok(route.includes("view:params.get('view')"))
- assert.ok(store.includes("view==='summary'?selected.map(item=>coachDraftListSummary(item,clock,bindings.get(item.id.toLowerCase()))):selected"))
+ assert.ok(store.includes("view==='summary'?selected.map(item=>coachDraftListSummary(item,clock,bindings.get(item.id.toLowerCase()))):await Promise.all(selected"))
  // Normal resume remains persona-scoped; a course query is explicitly
  // constrained by both coach and course on the owner-scoped server page.
  assert.ok(ui.includes("new URLSearchParams({view:'summary',personaId,...(clarityDay?{courseSessionId:clarityCourseId(clarityDay)}:{}),...(courseRunId?{courseRunId}:{}),...(cursor||{})})"))
@@ -174,7 +197,8 @@ test('Clarity resume does not promote a browser duration into verified minutes',
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  assert.match(store,/clarityClockResumeTime\(clock,day,value\.protocol\.id\)/)
  assert.match(ui,/data-clarity-resume-time/)
- assert.match(ui,/clarityTimeUnknown\?timeUnverifiedText/)
+ assert.match(ui,/sessionTimeUnknown=clarityTimeUnknown\|\|draftClockEligible/)
+ assert.match(ui,/sessionTimeUnknown\?timeUnverifiedText/)
 })
 
 
@@ -222,7 +246,7 @@ test('explicit continuation after private restore freezes the active clock and k
  assert.ok(ui.includes('data-coach-resume-minutes'))
  assert.doesNotMatch(gate,/Начать заново|window\.confirm/)
  assert.ok(gate.includes('onResumeSession(entry.item)'))
- assert.ok(gate.indexOf("if(entry.kind!=='new')")<gate.indexOf('onStart?.(id,options)'))
+ assert.ok(gate.indexOf("if(entry.kind!=='new')")<gate.indexOf('onStart?.({kind,courseSessionId:id'))
  assert.ok(ui.includes('onResumeSession={restorePrivateDraft}'))
 })
 
@@ -255,11 +279,11 @@ test('a bound but unstarted course cannot inherit the legacy clock',()=>{
  assert.equal(result.clarityTime,undefined)
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  assert.ok(ui.includes('(result.courseRunId||null)!==(item.courseRunId||null)'))
- assert.ok(ui.includes('restored.courseSessionId!==item.courseSessionId'))
+ assert.ok(ui.includes('!coachDraftReceiptMatches(item,restored,personaId,approvedHandoff,result.continuity)'))
 })
 
 
-import {deriveCoachDraftReview} from '../lib/personal-coaching/protocol-draft.mjs'
+import {deriveCoachDraftReview,carryAcknowledgedCoachReview,coachDraftReviewExtends} from '../lib/personal-coaching/protocol-draft.mjs'
 import {coachCourseProtocolSchema} from '../lib/coaching/coach-course-protocol-schema.mjs'
 import {checkpointConfirmation} from '../lib/coaching/coach-course-question-binding.mjs'
 test('unfinished thematic draft recovers verified answers without erasing them on a later interrupted question',()=>{
@@ -282,7 +306,10 @@ test('unfinished thematic draft recovers verified answers without erasing them o
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const archive=readFileSync(new URL('../components/app/my-coach-draft-archive.jsx',import.meta.url),'utf8')
- assert.ok(store.includes('seal(checkpoint,context(actor,id),config)'))
+ const initialWrite=store.slice(store.indexOf(' const initialCheckpoint=entryRecoverySessionId'),store.indexOf(' const logicalTime=coachDraftLogicalTime(acknowledged,template)'))
+ assert.match(initialWrite,/persistedPayload=initialCheckpoint\s+await db\.query\("insert into app_private\.my_coach_protocol_drafts/)
+ assert.match(initialWrite,/seal\(persistedPayload,context\(actor,id\),config\)/)
+ assert.match(initialWrite,/const acknowledged=await readVerifiedCoachDraft\(db,actor,config,id,input\.revision,persistedPayload\)/)
  assert.ok(ui.includes('result.draft.draftCourseReview'))
  assert.ok(archive.includes('useState(item.draftCourseReview||null)'))
 })
@@ -329,17 +356,18 @@ test('thematic non-Clarity gates hand off through the existing server continuati
  assert.equal(coachCourseHandoffEligible('life_direction',{gate:{courseSessionId:'life_direction'},paused:true}),false)
 })
 
-test('a verified ordinary draft can continue through the voice loop without restarting or cloud synthesis',()=>{
+test('a verified ordinary draft retains text history without an automatic non-Free voice loop',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const voice=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
- assert.match(ui,/const ordinaryVoice=Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered\.privateProfileV3Requested\)/)
+ assert.match(ui,/const ordinaryVoice=Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered\.privateProfileV3Requested&&\s*!p\.profileCheckin&&!coachProfileArchiveEnvelope\(p\)&&!boundary\?\.profileTrack\)/)
  assert.match(ui,/setRestoredPrivateVoice\(ordinaryVoice\)/)
  assert.match(ui,/privateTextOnly&&!privateResumeVoice\?<span data-coach-private-text-resume/)
- assert.match(ui,/<MyCoachSpeechLoop ref=\{speechRef\} privateResume=\{privateResumeVoice\}/)
- assert.match(ui,/canStart=\{\(!resumePending\|\|reviewVoiceStart\)&&!courseGateRequired/)
+ assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b/)
+ assert.match(ui,/data-coach-free-live-unavailable role="status"/)
+ assert.match(ui,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
  assert.match(ui,/if\(privateTextOnly&&voiceTurn&&!privateResumeVoice\)return null/)
  assert.match(ui,/if\(restoredDraft\)forceLocal=true/)
- assert.match(ui,/onSessionStart=\{\(\)=>\{setCloudAgreed\(true\);captureBasicIntroduction\(\)\}\}/)
+ assert.match(ui,/if\(restoredDraft\)forceLocal=true/)
  assert.match(voice,/function beginVoiceBargeMonitor\(generation\)\{[^]*?if\(privateResume\)return/)
  assert.match(voice,/if\(privateResume\)return startPrivateResume\(\)/)
  assert.match(voice,/if\(privateResume\)\{startPrivateResume\(\);return\}/)
@@ -417,14 +445,14 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  const live=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  const controls=ui.slice(ui.indexOf('  const reviewVoiceStart='),ui.indexOf('  const speechReviewAvailable='))
  const canStart=ui.match(/enabled=\{liveVoiceReady\} canStart=\{([^}]+)\}/)[1]
- const inputs={resumePending:true,protocolOwnerReady:true,privateResumeVoice:true,restoredRelay:false,
+ const inputs={acquaintanceEntry:null,resumePending:true,protocolOwnerReady:true,privateResumeVoice:true,restoredRelay:false,
   earlyExit:null,protocolOpen:false,protocolSaved:false,protocolSaveLocked:false,clarityTimeLimit:{current:false},
-  paused:true,nameCorrectionRef:{current:null},courseGateRequired:false,busy:false,coachProfileOpen:false,replaying:false,liveVoiceReady:true}
+  paused:true,nameCorrectionRef:{current:null},courseUnavailable:false,gateConflict:false,visibleClarityBatch:null,courseGateRequired:false,busy:false,coachProfileOpen:false,replaying:false,liveVoiceReady:true}
  const play=overrides=>{const data={...inputs,...overrides};return Function(...Object.keys(data),controls+';return '+canStart)(...Object.values(data))}
  assert.equal(play({}),true)
  assert.equal(play({privateResumeVoice:false,restoredRelay:true}),true)
  for(const guard of [{protocolOwnerReady:false},{resumePending:false},{privateResumeVoice:false},{protocolOpen:true},{protocolSaved:true},
-  {protocolSaveLocked:true},{earlyExit:{}},{clarityTimeLimit:{current:true}},{courseGateRequired:true},{busy:true},{coachProfileOpen:true},{liveVoiceReady:false}])
+  {protocolSaveLocked:true},{earlyExit:{}},{clarityTimeLimit:{current:true}},{courseUnavailable:true},{gateConflict:true},{visibleClarityBatch:{}},{courseGateRequired:true},{busy:true},{coachProfileOpen:true},{liveVoiceReady:false}])
   assert.equal(play(guard),false,JSON.stringify(guard))
  const restore=ui.slice(ui.indexOf('  async function restorePrivateDraft('),ui.indexOf('  function beginRestoredConversation('))
  assert.doesNotMatch(restore,/startSession\?\.|getUserMedia|live-token/)
@@ -433,9 +461,86 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  assert.match(live,/if\(frame\.setupComplete\)[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(live,/ack\.status==='active'[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(ui,/localRecoveryTurns=\{restoredDraft\?\[\]/)
- assert.match(ui,/openingPrior=\{restoredDraft\?null:openingPrior\}/)
- assert.match(ui,/clarityOpeningMemoryStageToken=\{restoredDraft\?'':liveEntryToken\}/)
- assert.match(ui,/const liveContextAccess=liveVoiceSelected&&!restoredDraft&&/)
+ const freeVoice=ui.slice(ui.indexOf('<MyCoachGeminiLive ref='),ui.indexOf('/>:<span data-coach-free-live-unavailable'))
+ assert.ok(freeVoice.includes('localRecoveryTurns='))
+ assert.doesNotMatch(freeVoice,/\b(?:openingPrior|clarityOpeningMemoryStageToken|liveContextAccess)=/)
  assert.match(live,/continuing:p\.restoredConversation\|\|recovery\.continuing/)
- assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(note\):geminiLiveStartMessage\(note\)/)
+ assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(\):geminiLiveStartMessage\(\)/)
+})
+
+test('coach handoff selects an allowed active method while keeping the original protocol method',()=>{
+ const source=readFileSync('components/my-coach-live-dialogue.jsx','utf8')
+ assert.match(source,/restoredMethod\.current=p\.methodId/)
+ assert.match(source,/methodId:resumedMethod,methodSessionId:/)
+ assert.match(source,/methodId:restoredMethod\.current\|\|visibleMethodId/)
+ assert.match(source,/methodId:locked\?\.methodId\|\|restoredMethod\.current\|\|visibleMethodId/)
+})
+
+test('ordinary S00 restores one exact unanswered question from the saved coach turn',async()=>{
+ const {coachDraftPendingQuestion:pending}=await import('../lib/personal-coaching/protocol-draft.mjs')
+ assert.equal(typeof pending,'function')
+ for(const [locale,line,question] of [
+  ['en','You want more time. What would help you make room for it?','What would help you make room for it?'],
+  ['ru','Вам важно время для себя. Что поможет его освободить?','Что поможет его освободить?'],
+  ['es','Quieres más tiempo. ¿Qué te ayudaría a encontrarlo?','¿Qué te ayudaría a encontrarlo?'],
+ ]){
+  const last={role:'assistant',content:line}
+  const protocol={locale,turns:[{role:'user',content:'Private client transcript'},last]}
+  assert.equal(pending(protocol),question)
+  assert.equal(pending({...protocol,turns:[...protocol.turns,{role:'user',content:'I have already answered.',unanswered:true}]}),null)
+  for(const change of [{interrupted:true},{mode:'safety'},{mode:'boundary'},{privateGreetingPrefix:true},{requestedSavedContext:true}]){
+   assert.equal(pending({...protocol,turns:[{...last,...change}]}),null)
+  }
+ }
+ for(const content of ['Why? What now?','Are you ready? Take your time.','Could you answer this: “What do you want?”','What '+('x'.repeat(800))+'?']){
+  assert.equal(pending({locale:'en',turns:[{role:'assistant',content}]}),null)
+ }
+})
+
+test('omitted final course review preserves acknowledged answers and exact archive retries',()=>{
+ const scope={locale:'en',personaId:'mira',allowPrior:true,priorSession:{name:'Mary',topic:'Work'}}
+ const messages=['Yes','Correct','Continue','goal','I feel calm','Yes']
+ const opening=coachOpeningProtocolSnapshot(coachOpeningProgress({...scope,turns:messages}))
+ const course='life_direction',schema=coachCourseProtocolSchema(course,'en')
+ const history=messages.flatMap(content=>[{role:'user',content},{role:'assistant',content:'next'}])
+ const confirmed=(id,answer)=>{
+  const q=schema.checkpoints.find(f=>f.id===id).question
+  return [{role:'assistant',content:q},{role:'user',content:answer},{role:'assistant',content:checkpointConfirmation(q,answer,'en')},{role:'user',content:'Yes'},{role:'assistant',content:'Next'}]
+ }
+ const turns=[...history,...confirmed('situation','I am looking for stable income')]
+ const time='2026-11-30T12:00:00.000Z'
+ const p=normalizeMyCoachProtocol({id:'abcd1234-abcd-4321-8123-abcdef123456',courseSessionId:course,locale:'en',personaId:'mira',
+  startedAt:time,completedAt:time,turnLayout:'chronological',opening,turns})
+ const review=deriveCoachDraftReview(p,course)
+ assert.equal(review.events.length,1)
+ const draft={courseSessionId:course,protocol:p,draftCourseReview:review}
+ const saved=carryAcknowledgedCoachReview(p,{draft})
+ assert.deepEqual(saved.courseFieldReview,review)
+ assert.deepEqual(carryAcknowledgedCoachReview(p,{existing:saved}),saved)
+ // A second literal confirmation may append to the acknowledged review.
+ const extended=normalizeMyCoachProtocol({...p,turns:[...p.turns,...confirmed('wishes','I want a flexible schedule')]})
+ const complete=carryAcknowledgedCoachReview(extended,{draft})
+ assert.equal(complete.courseFieldReview.events.length,2)
+ assert.deepEqual(complete.courseFieldReview.events[0],review.events[0])
+ assert.throws(()=>carryAcknowledgedCoachReview(extended,{existing:saved}),/MY_COACH_DRAFT_CONFLICT/)
+ // Never alter an explicit review or substitute transcript data for a gate receipt.
+ assert.equal(carryAcknowledgedCoachReview(saved,{draft}),saved)
+ assert.equal(carryAcknowledgedCoachReview(p,{draft:{...draft,courseGate:{}}}),p)
+ assert.equal(carryAcknowledgedCoachReview(p,{draft:{...draft,draftCourseReview:null}}),p)
+ assert.equal(carryAcknowledgedCoachReview(p,{}),p)
+ assert.throws(()=>carryAcknowledgedCoachReview({...p,id:'different'},{draft}),/MY_COACH_DRAFT_CONFLICT/)
+ assert.throws(()=>carryAcknowledgedCoachReview({...p,courseSessionId:'introductory'},{draft}),/MY_COACH_DRAFT_CONFLICT/)
+ assert.throws(()=>carryAcknowledgedCoachReview({...p,turns:p.turns.slice(0,-1)},{draft}),/MY_COACH_DRAFT_CONFLICT/)
+ assert.throws(()=>carryAcknowledgedCoachReview(p,{draft:{...draft,draftCourseReview:{...review,events:[{...review.events[0],quote:'not acknowledged'}]}}}),/MY_COACH_DRAFT_CONFLICT/)
+ const writer=readFileSync(new URL('../lib/app/personal-coaching.js',import.meta.url),'utf8')
+ assert.ok(writer.indexOf('carryAcknowledgedCoachReview(protocol,{draft:old,existing,template})')<writer.indexOf('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision,template,row,readBindings)'))
+})
+
+test('ordinary checkpoints cannot drop or rewrite acknowledged protocol evidence',()=>{
+ const prior={version:'review-v1',courseSessionId:'life_direction',events:[{fieldId:'situation',quote:'Literal answer',revision:1}]}
+ assert.equal(coachDraftReviewExtends(null,null),true)
+ assert.equal(coachDraftReviewExtends(prior,prior),true)
+ assert.equal(coachDraftReviewExtends(prior,{...prior,events:[...prior.events,{fieldId:'wishes',quote:'New answer',revision:2}]}),true)
+ for(const changed of [null,{...prior,events:[]},{...prior,version:'other'},{...prior,courseSessionId:'other'},
+  {...prior,events:[{...prior.events[0],quote:'Changed'}]}])assert.equal(coachDraftReviewExtends(prior,changed),false)
 })

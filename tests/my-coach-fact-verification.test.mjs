@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {beginPrivateCoachSalutation} from '../lib/coaching/coach-private-greeting.mjs'
+import {acquaintanceRecoveryChoices,beginPrivateCoachSalutation,privateCoachRecoveryText} from '../lib/coaching/coach-private-greeting.mjs'
 import {coachOpeningProgress,coachSessionOpeningLine,coachSessionNameSalutation,COACH_OPENING_PUBLIC_IDS,coachExplicitNameCorrection,coachNameCorrectionDecision} from '../lib/coaching/coach-opening-protocol.mjs'
 import {coachSessionStateView} from '../lib/coaching/coach-session-state-view.mjs'
 import {coachConfirmedEvidence} from '../lib/coaching/director-evidence.mjs'
@@ -120,4 +120,149 @@ test('owner incident: interface commands never become life facts or an opening r
   assert.equal(p.answers.name,undefined)
  }
  assert.equal(coachOpeningProgress({turns:['Yes','Call me Happy']}).answers.name.value,'Happy')
+})
+
+test('S00 speaks the approved recovery facts, stopping point and decision in schedule order',async()=>{
+ const speech=await import('../lib/coaching/coach-private-greeting.mjs')
+ assert.equal(typeof speech.privateCoachRecoveryText,'function')
+ const decisions={
+  en:'Would you like to start over or continue where we left off?',
+  ru:'Начнём заново или продолжим с того места, где остановились?',
+  es:'¿Empezamos de nuevo o continuamos donde lo dejamos?',
+ }
+ for(const [locale,decision] of Object.entries(decisions)){
+  const result=speech.privateCoachRecoveryText({locale,facts:['Last confirmed fact'],pendingQuestion:'Exact pending question?'})
+  assert.equal(result.decision,decision)
+  assert.ok(result.speech.indexOf('Last confirmed fact')>=0)
+  assert.ok(result.speech.indexOf('Last confirmed fact')<result.speech.indexOf('Exact pending question?'))
+  assert.ok(result.speech.endsWith(decision))
+  assert.ok(!speech.privateCoachRecoveryText({locale}).speech.includes('undefined'))
+  const continueOnly=speech.privateCoachRecoveryText({locale,canRestart:false,pendingQuestion:'Exact pending question?'})
+  assert.notEqual(continueOnly.decision,decision)
+  assert.ok(continueOnly.speech.includes('Exact pending question?'))
+ }
+})
+
+test('the first-party handoff recap uses the previous coach, device calendar, confirmed evidence and server remainder',()=>{
+ for(const [locale,salutation,minutes] of [['en','Hello, Anna.','minutes'],['ru','Здравствуйте, Анна.','минут'],['es','Hola, Ana.','minutos']]){
+  const previousMeetingAt='2026-11-29T02:15:00.000Z'
+  const recap=privateCoachRecoveryText({locale,salutation,previousMeetingAt,previousCoachName:'Mira',
+   elapsedSeconds:420,remainingSeconds:780,pendingQuestion:'Priority?',facts:['one','two','three','four']})
+  const expectedDate=new Intl.DateTimeFormat(locale,{dateStyle:'long'}).format(new Date(previousMeetingAt))
+  assert.ok(recap.context.includes(expectedDate))
+  assert.ok(recap.context.startsWith(salutation))
+  assert.ok(recap.context.includes('Mira'))
+  assert.ok(recap.time.includes('7 '+minutes))
+  assert.ok(recap.time.includes('13 '+minutes))
+  assert.deepEqual(recap.confirmed,['one','two','three'])
+  assert.ok(!recap.speech.includes('four'))
+  assert.ok(recap.speech.indexOf('Priority?')<recap.speech.indexOf(recap.time))
+  assert.ok(recap.speech.includes(recap.review))
+  assert.equal(privateCoachRecoveryText({locale,elapsedSeconds:420,remainingSeconds:null}).time.includes('13'),false)
+ }
+ const unknown=privateCoachRecoveryText({previousMeetingAt:'yesterday',updatedAt:'2026-11-29T10:00:00Z',elapsedSeconds:null,remainingSeconds:null})
+ assert.equal(unknown.context,'')
+ assert.equal(unknown.time,'')
+ assert.equal(unknown.review,'')
+ assert.match(privateCoachRecoveryText({elapsedSeconds:1200,remainingSeconds:0}).time,/0 seconds/u)
+ assert.match(privateCoachRecoveryText({elapsedSeconds:425}).time,/recorded duration: 7 minutes 5 seconds/u)
+})
+
+test('S00 distinguishes a new introduction with a retained profile from a resumable encounter',()=>{
+ const labels={
+  en:['Use my saved profile','Start fresh','new introduction'],
+  ru:['Использовать мой профиль','С чистого листа','нового знакомства'],
+  es:['Usar mi perfil guardado','Empezar de cero','nueva presentación'],
+ }
+ for(const [locale,[reuse,fresh,decision]] of Object.entries(labels)){
+  const modes=['continue','restart']
+  const next=acquaintanceRecoveryChoices({modes,remainingSeconds:0},locale)
+  assert.deepEqual(next,{nextEncounter:true,choices:[{id:'continue',label:reuse},{id:'restart',label:fresh}]})
+  const recap=privateCoachRecoveryText({locale,nextEncounter:next.nextEncounter,facts:['Reviewed fact']})
+  assert.ok(recap.decision.includes(decision))
+  assert.ok(recap.speech.includes('Reviewed fact'))
+  assert.equal(recap.time,'')
+  const active=acquaintanceRecoveryChoices({modes,remainingSeconds:65},locale)
+  assert.equal(active.nextEncounter,false)
+  assert.notEqual(active.choices[0].label,reuse)
+  assert.notEqual(privateCoachRecoveryText({locale}).decision,recap.decision)
+  for(const permitted of [['start'],['restart']]){
+   const restricted=acquaintanceRecoveryChoices({modes:permitted,remainingSeconds:0},locale)
+   assert.equal(restricted.nextEncounter,false)
+   assert.deepEqual(restricted.choices.map(row=>row.id),permitted)
+  }
+ }
+})
+
+test('S00 renders the trusted interval since the previous meeting separately from consumed session time',()=>{
+ const previousMeetingAt='2026-11-29T02:15:00.000Z'
+ for(const locale of ['en','ru','es']){
+  for(const [seconds,amount,unit] of [[0,0,'second'],[120,2,'minute'],[86399,23,'hour'],[86400,1,'day']]){
+   const recap=privateCoachRecoveryText({locale,previousMeetingAt,secondsSincePreviousMeeting:seconds,
+    elapsedSeconds:420,remainingSeconds:780})
+   const interval=new Intl.RelativeTimeFormat(locale).format(-amount,unit)
+   assert.ok(recap.context.includes(interval))
+   assert.ok(recap.speech.includes(interval))
+   assert.ok(recap.time.includes('13'))
+  }
+  const dateOnly=new Intl.DateTimeFormat(locale,{dateStyle:'long'}).format(new Date(previousMeetingAt))
+  for(const bad of [null,-1,NaN]){
+   const recap=privateCoachRecoveryText({locale,previousMeetingAt,secondsSincePreviousMeeting:bad})
+   assert.ok(recap.context.includes(dateOnly))
+   assert.ok(!recap.context.includes('('))
+  }
+  assert.equal(privateCoachRecoveryText({locale,secondsSincePreviousMeeting:86400}).context,'')
+ }
+})
+
+test('S00 accepts only an explicit available command in the current language',async()=>{
+ const {coachRecoveryCommand}=await import('../lib/coaching/coach-private-greeting.mjs')
+ assert.equal(typeof coachRecoveryCommand,'function')
+ const choices=['continue','restart']
+ for(const [locale,resume,restart,ambiguous,denied] of [
+  ['en','Continue where we left off.','START OVER!','Continue or restart','Do not restart'],
+  ['ru','Давай продолжим.','Начнём заново!','Продолжить или начать заново','Не продолжать'],
+  ['es','¡Continuemos!','Empezar de nuevo.','Continuar o reiniciar','No reiniciar'],
+ ]){
+  assert.equal(coachRecoveryCommand(resume,locale,choices),'continue')
+  assert.equal(coachRecoveryCommand(restart,locale,choices),'restart')
+  assert.equal(coachRecoveryCommand(restart,locale,['continue']),null)
+  assert.equal(coachRecoveryCommand(ambiguous,locale,choices),null)
+  assert.equal(coachRecoveryCommand(denied,locale,choices),null)
+ }
+ assert.equal(coachRecoveryCommand('Continue my session','en',choices),'continue')
+ assert.equal(coachRecoveryCommand('Продолжить сессию','ru',choices),'continue')
+ assert.equal(coachRecoveryCommand('Reiniciar sesión','es',choices),'restart')
+ assert.equal(coachRecoveryCommand('continue','es',choices),null)
+ assert.equal(coachRecoveryCommand('restart','en',['start']),null)
+})
+
+test('S00 microphone requires browser-enforced installed local recognition',async()=>{
+ const {localCoachRecognitionAvailable,createLocalCoachRecognition}=await import('../lib/coaching/coach-private-greeting.mjs')
+ assert.equal(typeof localCoachRecognitionAvailable,'function')
+ const options=[]
+ class LocalRecognition{
+  static available(input){options.push(input);return 'available'}
+  get processLocally(){return this.local}
+  set processLocally(value){this.local=value}
+  start(){assert.fail('creation must not start capture')}
+  abort(){}
+ }
+ class RemoteRecognition{
+  static available(){assert.fail('unsupported browser must not be probed')}
+  start(){assert.fail('remote microphone must not be used')}
+ }
+ assert.equal(await localCoachRecognitionAvailable(RemoteRecognition,'en'),false)
+ assert.equal(createLocalCoachRecognition(RemoteRecognition,'en'),null)
+ assert.equal(await localCoachRecognitionAvailable(LocalRecognition,'es'),true)
+ assert.deepEqual(options,[{langs:['es-ES'],processLocally:true}])
+ const local=createLocalCoachRecognition(LocalRecognition,'es')
+ assert.equal(local.processLocally,true)
+ assert.equal(local.lang,'es-ES')
+ assert.equal(local.continuous,false)
+ assert.equal(local.interimResults,false)
+ LocalRecognition.available=()=> 'downloadable'
+ assert.equal(await localCoachRecognitionAvailable(LocalRecognition,'ru'),false)
+ LocalRecognition.available=()=>Promise.reject(Error('permission'))
+ assert.equal(await localCoachRecognitionAvailable(LocalRecognition,'ru'),false)
 })

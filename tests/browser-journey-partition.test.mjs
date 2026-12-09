@@ -19,8 +19,11 @@ function run(suite, fail = '') {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }
 test('both engines execute all original journeys once plus hydration for each fresh app', () => {
-  assert.match(source, /browser: \[chromium, webkit\]/)
-  assert.match(source, /suite: \[core, extended\]/)
+  const matrix=source.split('matrix: ${{ fromJSON(')[1].split(') }}')[0]
+  const plans=[...matrix.matchAll(/'({"include":\[.*?\]})'/g)].map(match=>JSON.parse(match[1]).include)
+  const pair=['chromium','webkit'].map(browser=>({browser,suite:'core'}))
+  assert.match(matrix,/workflow_dispatch' && \(inputs.business_acceptance \|\| inputs.memory_acceptance\)/)
+  assert.deepEqual(plans,[pair,[...pair,...pair.map(item=>({...item,suite:'extended'}))],[pair[0]]])
   const all = []
   for (const [suite, scripts] of Object.entries(expected)) {
     const result = run(suite)
@@ -53,7 +56,12 @@ test('matrix retains bounded isolated setup and unique evidence; aggregate rejec
   assert.match(source, /persist-credentials: false/)
   assert.match(source, /permissions:\n  contents: read/)
   assert.match(source, /app-r1-browser-synthetic-evidence-\$\{\{ matrix.browser \}\}-\$\{\{ matrix.suite \}\}/)
-  assert.match(source, /browser-journey-complete:\n    name: browser \(\$\{\{ matrix.browser \}\}\)\n    strategy:\n      fail-fast: false\n      matrix:\n        browser: \[chromium, webkit\]\n    needs: browser\n    if: always\(\)/)
+  const summary=source.split('  browser-journey-complete:')[1]
+  assert.match(summary,/name: browser-journey-complete/)
+  assert.match(summary,/needs: browser/)
+  assert.match(summary,/always\(\) && \(github.event_name != 'pull_request' \|\| github.event.pull_request.draft == false\)/)
+  assert.doesNotMatch(summary,/strategy:/)
+  assert.match(summary,/MATRIX_RESULT: .*needs.browser.result/)
   const gate = source.match(/run: (test "\$MATRIX_RESULT" = success)/)[1]
   for (const state of ['success', 'failure', 'cancelled', 'skipped', '']) {
     assert.equal(spawnSync('bash', ['-c', gate], { env: { ...process.env, MATRIX_RESULT: state } }).status, state === 'success' ? 0 : 1)

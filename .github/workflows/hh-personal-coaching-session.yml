@@ -8,6 +8,16 @@ on:
       - 'lib/personal-coaching/**'
       # Brain changes must always trigger the private coaching specialist gate.
       - 'lib/app/coaching-brain.js'
+      - 'lib/app/coach-life-registry.js'
+      - 'lib/app/coach-emotion-studio.js'
+      - 'app/api/admin/coaching-emotion/**'
+      - 'components/coach-emotion-studio*'
+      - 'supabase/migrations/*coach_emotion_video*'
+      - 'tests/helpers/coach-emotion-*.mjs'
+      - 'lib/app/coaching-wisdom.js'
+      - 'supabase/migrations/*coach_life_registry*'
+      - 'tests/coaching-life-registry.test.mjs'
+      - 'tests/coaching-wisdom-retrieval.test.mjs'
       - 'docs/coaching/clarity-course-runs.proposal.sql'
       - 'lib/app/clarity-course-runs.js'
       - 'lib/app/coaching-free-day-quota.js'
@@ -29,6 +39,7 @@ on:
       - 'lib/agent-director/commander-owned-runtime.mjs'
       - 'components/coaching-brain-panel*'
       - 'tests/coaching-brain.test.mjs'
+      - 'tests/coaching-free-text-allowance.test.mjs'
       - 'tests/agent-director-owned-runtime.test.mjs'
       - 'components/coaching-context-review*'
       - 'components/coaching-report-preview*'
@@ -54,6 +65,10 @@ on:
       - 'supabase/migrations/20261110153118_hh_coaching_report_storage_v1.sql'
       - 'tests/coaching-report-*.test.mjs'
       - 'tests/my-coach-session-protocol.test.mjs'
+      - 'tests/anti-stress-mini-*.test.mjs'
+      - 'tests/anti-stress-mini.test.mjs'
+      - 'components/app/anti-stress-mini-*'
+      - 'app/admin/coaching-quality/page.jsx'
       - 'components/my-coach-live-dialogue*'
       # Every dedicated My Coach endpoint has a focused private Coaching owner.
       - 'app/api/app/my-coach/**'
@@ -165,21 +180,27 @@ jobs:
           done
           node --check lib/app/personal-coaching-catalog.js
           node --check lib/app/personal-coaching.js
+          node --test tests/coach-dialogue-skills.test.mjs
           node --check lib/app/coaching-report-v2.js
           node --check lib/app/coaching-life-plan.js
           node --check lib/personal-coaching/session-protocol.mjs
           node --check app/api/app/my-coach/protocol/route.js
           node --test tests/my-coach-session-protocol.test.mjs tests/my-coach-durable-archive.test.mjs tests/my-coach-private-draft-resume.test.mjs tests/coach-profile-session-v3.test.mjs tests/coach-profile-archive-v3.test.mjs tests/coach-profile-draft-v3.test.mjs tests/coach-method-authority-core.test.mjs tests/coach-method-session-transport.test.mjs
-          node --conditions=react-server --test tests/coach-profile-proof-v3.test.mjs
+          node --conditions=react-server --test tests/coach-profile-proof-v3.test.mjs tests/coaching-free-text-allowance.test.mjs
           node --test tests/coaching-life-plan.test.mjs tests/coaching-report-save-intent.test.mjs tests/coaching-report-store.test.mjs tests/coaching-report-review.test.mjs tests/coaching-report-preview.test.mjs tests/coaching-report-source.test.mjs tests/coaching-report-v2.test.mjs
-          node --test tests/coaching-quality-engine.test.mjs tests/coaching-brain.test.mjs tests/coaching-live-voice.test.mjs tests/coaching-fish-tts.test.mjs tests/coaching-methodology.test.mjs tests/agent-director-owned-runtime.test.mjs
+          node --test tests/coach-emotion-video.test.mjs
+          node --test tests/coaching-quality-engine.test.mjs tests/coaching-brain.test.mjs tests/coaching-live-voice.test.mjs tests/coaching-fish-tts.test.mjs tests/coaching-methodology.test.mjs tests/agent-director-owned-runtime.test.mjs tests/coaching-life-registry.test.mjs tests/coaching-wisdom-retrieval.test.mjs
           node --check lib/personal-coaching/traditions.js
           node --check lib/academy/coaching-audio-model.js
           node --check lib/academy/coaching-audio-store.js
           node --test tests/coaching-overload-session.test.mjs tests/coaching-grow-20-measurement.test.mjs tests/coaching-feasibility.test.mjs tests/coaching-reconnect.test.mjs tests/coaching-one-screen-mobile.test.mjs tests/personal-coaching-client-context.test.mjs tests/personal-coaching-session.test.mjs tests/personal-coaching-voice.test.mjs tests/personal-coaching-model-selection.test.mjs tests/coaching-intelligence-p1.test.mjs tests/coaching-intelligence-offline.test.mjs tests/coaching-intelligence-state.test.mjs tests/coaching-author-audio.test.mjs tests/coaching-author-audio-synthetic.test.mjs tests/coaching-audio-my-materials.test.mjs tests/tradition-coaching-courses.test.mjs tests/tradition-coaching-completion.test.mjs tests/tradition-coaching-persistence.test.mjs tests/business-coaching-90-days.test.mjs tests/academy-discovery-hero.test.mjs tests/reports-development-program.test.mjs
       - name: Verify course relay, trusted clock and independent results
         run: |
+          node scripts/clarity-scenario-release.mjs verify
+          node scripts/basic-goal-template-digests.mjs
+          node --conditions=react-server --test tests/basic-coaching-goal-release.test.mjs tests/coach-basic-goal-measurements.test.mjs tests/clarity-scenario-releases.test.mjs tests/coach-format-curriculum.test.mjs
           node --conditions=react-server --test tests/clarity-trusted-live-connection.test.mjs tests/clarity-relay-entry.test.mjs tests/clarity-course-clock.test.mjs tests/clarity-course-runs.test.mjs tests/clarity-repeat-payment.test.mjs tests/clarity-resume-scope.test.mjs tests/clarity-journal-scope.test.mjs tests/goal-course-runs.test.mjs tests/goal-course-result-document.test.mjs
+          node --conditions=react-server --test tests/anti-stress-mini*.test.mjs tests/acquaintance-gemini-live.test.mjs
       # Drafts normally defer the costly full App database matrix. Rehearse
       # only the new Clarity proposal on the already allocated focused runner.
       # Ready PRs still use the original App R1 database gate, not this shortcut.

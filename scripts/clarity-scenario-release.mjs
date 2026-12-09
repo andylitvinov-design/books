@@ -87,9 +87,9 @@ function bodyIndex(records) {
   const imports = ids.map((id, index) => {
     const prefix = './bodies/' + id + '/'
     return `import * as body${index} from '${prefix}${editorial[0]}'
-import {COACH_SHARED_SESSION_FLOW as flow${index}} from '${prefix}${editorial[1]}'`
+import {COACH_SHARED_SESSION_FLOW as flow${index}, clarityDayOneTimebox as timebox${index}} from '${prefix}${editorial[1]}'`
   }).join('\n')
-  const entries = ids.map((id, index) => `  "${id}": {...body${index}, COACH_SHARED_SESSION_FLOW: flow${index}}`)
+  const entries = ids.map((id, index) => `  "${id}": {...body${index}, COACH_SHARED_SESSION_FLOW: flow${index}, clarityDayOneTimebox: timebox${index}}`)
   return generated + imports + '\nconst bodies = {\n' + entries.join(',\n') + '\n}\nexport default bodies\n'
 }
 

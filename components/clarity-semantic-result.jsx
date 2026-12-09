@@ -41,18 +41,42 @@ export function ClarityInnerVector({rows,locale='en'}){
   <small>{x.hint}</small>
  </section>
 }
+const measuredCopy={
+ en:{title:'My goal map',measurements:'Session self-ratings',before:'Before',after:'After',change:'Change',missing:'Not recorded',hint:'Same 0–10 scale. A change describes your self-rating, not achievement of your goal. Missing or unverified ratings are not estimated.',partial:'Goal and first step reviewed; some planning details remain open.',next:'Explore Dreams Coaching · six sessions'},
+ ru:{title:'Моя карта цели',measurements:'Измерения до и после сессии',before:'До',after:'После',change:'Изменение',missing:'Нет оценки',hint:'Одна и та же шкала 0–10. Изменение отражает вашу самооценку, а не достижение цели. Пропущенные и неподтверждённые оценки не рассчитываются.',partial:'Цель и первый шаг сверены; некоторые детали плана пока открыты.',next:'Подробнее о Dreams Coaching · 6 сессий'},
+ es:{title:'Mi mapa de la meta',measurements:'Autoevaluaciones de la sesión',before:'Antes',after:'Después',change:'Cambio',missing:'Sin valoración',hint:'La misma escala de 0 a 10. El cambio refleja tu autoevaluación, no la consecución de la meta. No se estiman valores omitidos o sin confirmar.',partial:'Meta y primer paso revisados; algunos detalles del plan siguen abiertos.',next:'Conoce Dreams Coaching · seis sesiones'}
+}
+function GoalMeasurements({metrics,locale}){
+ const t=measuredCopy[locale]||measuredCopy.en
+ const display=n=>n===null?t.missing:n+'/10'
+ return <section data-basic-goal-measurements style={{display:'grid',gap:8}}>
+  <h4 style={{margin:0}}>{t.measurements}</h4>
+  {metrics.map(m=><div key={m.id} style={{border:'1px solid #d5c7b4',borderRadius:10,padding:10,display:'grid',gap:5}}>
+   <strong>{m.label}</strong>
+   <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:6,fontVariantNumeric:'tabular-nums'}}>
+    <div><small>{t.before}</small><div>{display(m.before)}</div></div>
+    <div><small>{t.after}</small><div>{display(m.after)}</div></div>
+    <div><small>{t.change}</small><div>{m.change===null?'—':(m.change>0?'+':'')+m.change}</div></div>
+   </div>
+   {[[t.before,m.before],[t.after,m.after]].map(([label,value])=>value!==null&&<div key={label} role="img" aria-label={label+': '+display(value)} style={{height:6,background:'#e6dfd4',borderRadius:6,overflow:'hidden'}}><div style={{height:'100%',width:value*10+'%',background:'#477c65'}}/></div>)}
+  </div>)}
+  <small>{t.hint}</small>
+ </section>
+}
 export default function ClaritySemanticResult({day,rows,locale='en'}){
  const t=copy[locale]||copy.en,model=claritySemanticResult(day,rows,locale)
  if(!model)return null
- const nodes=model.nodes,outcome=outcomeCopy[locale]||outcomeCopy.en
+ const nodes=model.nodes,outcome=outcomeCopy[locale]||outcomeCopy.en,measured=model.measurements,mt=measuredCopy[locale]||measuredCopy.en
  return <section data-clarity-semantic-result={model.kind} style={{display:'grid',gap:12,overflowWrap:'anywhere'}}>
   {day===2&&<ClarityInnerVector rows={rows} locale={locale}/>}
-  <h3 style={{margin:0}}>{t[model.kind]}</h3>
-  {model.methodOutcome&&<p role="status" data-clarity-method-outcome={model.methodOutcome.outcome}>{(methodCopy[locale]||methodCopy.en)[model.methodOutcome.outcome]}</p>}
+  <h3 style={{margin:0}}>{measured?mt.title:t[model.kind]}</h3>
+  {model.methodOutcome&&<p role="status" data-clarity-method-outcome={model.methodOutcome.outcome}>{measured&&model.methodOutcome.outcome==='goal_partial_plan'?mt.partial:(methodCopy[locale]||methodCopy.en)[model.methodOutcome.outcome]}</p>}
   {model.kind==='goal'&&<p data-clarity-goal-outcome>{outcome.goal[model.goalStatus||'unknown']}</p>}
   {model.kind==='support'&&<p data-clarity-practice-outcome>{outcome.practice[model.practiceStatus||'unknown']}</p>}
-  {day!==2&&model.axes&&<Radar axes={model.axes} t={t} locale={locale}/>}
+  {measured&&<GoalMeasurements metrics={measured} locale={locale}/>}
+  {day!==2&&model.axes&&<>{measured&&<h4 style={{margin:0}}>{t.outer}</h4>}<Radar axes={model.axes} t={t} locale={locale}/></>}
   {model.dream&&<div style={{border:'1px solid #b79565',borderRadius:14,padding:16,textAlign:'center'}}><strong style={{whiteSpace:'pre-wrap'}}>{model.dream.value||t.dreamEmpty}</strong>{model.dream.source&&<p><small>{model.dream.source==='daybook'?t.self:t.coach}</small></p>}</div>}
   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,135px),1fr))',gap:8}}>{nodes.map(node=><div key={node.id} style={{border:'1px solid #d5c7b4',borderRadius:10,padding:10}}><strong>{node.label}</strong><p style={{whiteSpace:'pre-wrap'}}>{node.value||t.missing}</p>{node.source&&<small>{node.source==='daybook'?t.self:t.coach}</small>}</div>)}</div>
+  {measured&&model.methodOutcome?.reviewed&&['goal_plan','goal_partial_plan','goal_exploring'].includes(model.methodOutcome.outcome)&&<a href={'/'+(['en','ru','es'].includes(locale)?locale:'en')+'/my-coach/programs/dreams-coaching'} data-basic-goal-dreams-details>{mt.next}</a>}
  </section>
 }

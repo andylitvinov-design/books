@@ -1,6 +1,7 @@
 'use client'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {useEffect,useRef,useState} from 'react'
+import dynamic from 'next/dynamic'
 import {ArrowLeft,ArrowRight,Check,Flower2,Play,Pause,RotateCcw} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
@@ -8,6 +9,8 @@ import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {daybookGames,gameNotes,gameProgress,gameTag,validGameAnswer,gameResult,decodeSavedGame,antiStressDays,skipLabel} from '@/lib/app/anti-stress-daybook-games.mjs'
 import css from './clarity-practice.module.css'
 import CoachingCourseDashboard from './coaching-course-dashboard'
+import NativeCourseCheckpointArchive from './native-course-checkpoint-archive'
+const AntiStressArchive=dynamic(()=>import('./anti-stress-archive'))
 const EXTRA={ru:{start:'Начать практику',pause:'Пауза',resume:'Продолжить практику',reset:'Сначала',ready:'Время вышло. Отметьте свой опыт; можно пропустить.',result:'Твой результат',before:'До',after:'После',saved:'Результат сохранён',copy:'Скопировать результат для коуча',copied:'Скопировано',copyError:'Не удалось скопировать. Можно открыть запись в дневнике.',restoreError:'Не удалось восстановить карточку результата. Проверьте запись в дневнике.'},en:{start:'Start practice',pause:'Pause',resume:'Resume practice',reset:'Restart',ready:'Time is up. Mark your experience or skip.',result:'Your result',before:'Before',after:'After',saved:'Result saved',copy:'Copy result for your coach',copied:'Copied',copyError:'Could not copy. Open the note in your journal.',restoreError:'Could not restore the result card. Review the note in your journal.'},es:{start:'Iniciar práctica',pause:'Pausa',resume:'Continuar práctica',reset:'Reiniciar',ready:'Terminó el tiempo. Indica tu experiencia u omite.',result:'Tu resultado',before:'Antes',after:'Después',saved:'Resultado guardado',copy:'Copiar resultado para tu coach',copied:'Copiado',copyError:'No se pudo copiar. Abre la nota en tu diario.',restoreError:'No se pudo restaurar la tarjeta. Revisa la nota en tu diario.'}}
 const C={
  ru:['К дневнику','Практики дня','День','Далее','Назад','Мой результат','Сохранить результат','Сохранено','Повторить сохранение','Загрузить записи','Не удалось загрузить записи','Записи дублируются. Проверьте личный дневник.','Личные ответы не передаются коучу автоматически.','Завершено','К следующему дню','Открыть конструктор цели','Выйти без сохранения?','Сохранение…','Не подтверждено. Повторите ту же запись.','Сохранить и закончить','Выберите значение','Мои результаты','Выберите до трёх','Открыть карту жизни и смысловых осей'],
@@ -17,11 +20,19 @@ const C={
 const EXTRA_COURSE={ru:{title:coachCourseTitle('anti-stress','ru'),back:'В My Page',skip:'Пропустить',privacy:'Самостоятельные упражнения, не лечение. Можно остановиться или пропустить любой шаг.',note:'Не нужно делиться травматическими историями. Если становится некомфортно, прекратите упражнение и отдохните.',input:'Ваши слова',results:'Практики сохранены'},en:{title:coachCourseTitle('anti-stress','en'),back:'Back to My Page',skip:'Skip',privacy:'Self-guided exercises, not treatment. Stop or skip any step.',note:'No need to share traumatic stories. If uncomfortable, stop the exercise and rest.',input:'Your own words',results:'Practices saved'},es:{title:coachCourseTitle('anti-stress','es'),back:'Volver a Mi página',skip:'Omitir',privacy:'Ejercicios autónomos, no tratamiento. Puedes parar u omitir cualquier paso.',note:'No hace falta contar historias traumáticas. Si sientes malestar, para y descansa.',input:'Tus palabras',results:'Prácticas guardadas'}}
 export default function AntiStressDaybook(props){
  const lang=Object.hasOwn(C,props.locale)?props.locale:'en',t=C[lang],labels=EXTRA_COURSE[lang]
- const [selected,setSelected]=useState(null)
+ const [selected,setSelected]=useState(null),[showProtocols,setShowProtocols]=useState(false),[showVoice,setShowVoice]=useState(false)
  const day=selected??([1,2,3].find(n=>!gameProgress(props.entries,n).complete)||3)
  const onClose=()=>window.location.assign('/'+lang+'/my-page')
  return <section data-anti-stress-daybook style={{display:'flex',flexDirection:'column',height:'100%',maxWidth:640,margin:'0 auto',padding:'max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom))',boxSizing:'border-box'}}>
- {props.hasMore?<div className={css.flow}><button className={css.secondary} onClick={onClose}>{labels.back}</button><section className={css.paper}><h2>{labels.title}</h2><button className={css.primary} disabled={props.loadingAll} onClick={props.onLoadAll}>{t[9]}</button>{props.loadError&&<p role="alert">{t[10]}</p>}</section></div>:<CoachingCourseDashboard accountId={props.accountId} locale={lang} program="anti-stress" title={labels.title} sessions={antiStressDays(lang).map(title=>[title,labels.privacy])} selected={day} onSelect={setSelected} practiceCounts={[1,2,3].map(n=>({done:gameProgress(props.entries,n).done,total:3}))} selfGuided backHref={'/'+lang+'/my-page'} practiceFlow={close=><Games key={props.accountId+':'+day} {...props} day={day} lang={lang} t={t} labels={{...labels,back:t[0]}} onSaved={entry=>{setSelected(day);props.onSaved(entry)}} onSelect={setSelected} onClose={close} onNextDay={()=>setSelected(Math.min(day+1,3))}/>}/>}
+ <button type="button" className={css.secondary} aria-expanded={showVoice} onClick={()=>setShowVoice(v=>!v)}>{({ru:'Сохранённые голосовые сессии',en:'Saved voice sessions',es:'Sesiones de voz guardadas'})[lang]}</button>
+ {showVoice?<NativeCourseCheckpointArchive showEmpty accountId={props.accountId} program="anti-stress" locale={lang} entries={props.entries} hasMore={props.hasMore} busy={props.loadingAll} onMore={props.onLoadAll} error={props.loadError}/>:<>
+ {process.env.NEXT_PUBLIC_HH_ANTI_STRESS_LIVE_ENABLED==='true'&&<button type="button" className={css.secondary}
+  aria-expanded={showProtocols} onClick={()=>setShowProtocols(show=>!show)}>
+   {showProtocols?t[0]:({ru:'Зафиксированные протоколы',en:'Finalized protocols',es:'Protocolos finalizados'})[lang]}
+ </button>}
+ {showProtocols?<AntiStressArchive key={props.accountId} accountId={props.accountId} locale={lang} finalizedOnly/>:
+props.hasMore?<div className={css.flow}><button className={css.secondary} onClick={onClose}>{labels.back}</button><section className={css.paper}><h2>{labels.title}</h2><button className={css.primary} disabled={props.loadingAll} onClick={props.onLoadAll}>{t[9]}</button>{props.loadError&&<p role="alert">{t[10]}</p>}</section></div>:<CoachingCourseDashboard accountId={props.accountId} locale={lang} program="anti-stress" title={labels.title} sessions={antiStressDays(lang).map(title=>[title,labels.privacy])} selected={day} onSelect={setSelected} practiceCounts={[1,2,3].map(n=>({done:gameProgress(props.entries,n).done,total:3}))} selfGuided backHref={'/'+lang+'/my-page'} practiceFlow={close=><Games key={props.accountId+':'+day} {...props} day={day} lang={lang} t={t} labels={{...labels,back:t[0]}} onSaved={entry=>{setSelected(day);props.onSaved(entry)}} onSelect={setSelected} onClose={close} onNextDay={()=>setSelected(Math.min(day+1,3))}/>}/>}
+ </>}
  </section>
 }
 function PracticeTimer({seconds,x}){
