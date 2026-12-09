@@ -93,3 +93,18 @@ test('Living Dialogue: eight distinct profiles, grounded wisdom, and repair acro
   assert.match(repair.judgmentGuidance,/Withdraw the contradicted interpretation/)
  }
 })
+
+// Emotional presence remains character-specific, without a mechanical word budget.
+test('every expanded coach preserves distinct identity and flexible speech across locales',()=>{
+ for(const id of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en','es']){
+  const prompt=coachPersonalityBaseInstruction(id,locale)
+  assert.doesNotMatch(prompt,/12–28 spoken words|Normally two short sentences total/)
+  assert.match(prompt,/actual client meaning determine natural length/)
+  assert.match(prompt,/at most one question when useful and authorized/)
+  const turn=coachPersonalityTurn({personaId:id,stage:'reality',locale})
+  const guidance=coachPersonalityTurnGuidance(turn)
+  assert.doesNotMatch(guidance,/12–28 spoken words|normally two short sentences total/)
+  assert.match(guidance,/vary length and rhythm/)
+  assert.match(guidance,/signature or aphorism is optional/)
+ }
+})

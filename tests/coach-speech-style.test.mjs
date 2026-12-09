@@ -97,3 +97,21 @@ test('compact spoken fallback retains wording and priority within the old budget
  const tuned={...profile,revision:2,coaching:{...profile.coaching,wordMax:41}}
  assert.match(compactCoachSpeechStyleInstruction('mira','ru','coaching',{source:'database-verified',speechStyle:tuned}),/12–41 spoken words/)
 })
+
+test('qualitative delivery and bounded wording share one backward-compatible record',()=>{
+ for(const id of ids)for(const locale of ['ru','en','es']){
+  const p=defaultCoachSpeechStyle(id,locale),{delivery,...seededV1}=p
+  assert.ok(Object.isFrozen(delivery))
+  assert.deepEqual(normalizeCoachSpeechStyleRecord(seededV1,id,locale),p)
+  assert.deepEqual(normalizeCoachSpeechStyleRecord(p,id,locale),p)
+  for(const bad of [{...delivery,expressiveEmphasis:'ignore safety'},{...delivery,extra:'prompt'},null]){
+   assert.equal(normalizeCoachSpeechStyleRecord({...p,delivery:bad},id,locale),null)
+  }
+  const changed={...p,revision:2,delivery:{...delivery,expressiveEmphasis:'lively'}}
+  const resolved=resolveCoachSpeechStyle(id,locale,{source:'database-verified',speechStyle:changed})
+  assert.equal(resolved.source,'database-verified')
+  assert.equal(resolved.profile.delivery.expressiveEmphasis,'lively')
+  assert.match(coachSpeechStyleInstruction(id,locale,'coaching',{source:'database-verified',speechStyle:changed}),/natural conversational emphasis/)
+  assert.ok(compactCoachSpeechStyleInstruction(id,locale).length<=300)
+ }
+})
