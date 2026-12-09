@@ -1064,6 +1064,24 @@ test('performance audit resolves Lighthouse once and retains all twelve matched 
   assert.ok(perf.includes('Restore production-owned scenario audio for build-required audits'));
 });
 
+test('Public Performance retains independent snapshots and a real fallback for unproven coaching tests',()=>{
+ const y=workflow('hh-public-performance-audit.yml');
+ const step=name=>y.split('- name: '+name)[1]?.split('\n      - name:')[0];
+ const owner=step('Resolve protected Core ownership');
+ assert.match(owner,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
+ assert.match(owner,/--prebuild-owner-proof/);
+ const regular=step('Actual Next production build and public document generation');
+ assert.match(regular,/tested_base == ''/);
+ assert.match(regular,/npm run build && node scripts\/build-public-html-snapshots\.mjs/);
+ const delegated=step('Build public documents while Core runs the identical coaching suite');
+ assert.match(delegated,/tested_base != ''/);
+ assert.match(delegated,/--prepare[\s\S]+npm --ignore-scripts run build[\s\S]+node scripts\/build-public-html-snapshots\.mjs/);
+ assert.match(step('Verify completed Core coaching evidence'),/--completed-core-proof/);
+ const fallback=step('Run deferred coaching tests locally');
+ assert.match(fallback,/steps\.coaching_core\.outputs\.verified != 'true'/);
+ assert.match(fallback,/git worktree add --detach[\s\S]+npm run test:coaching:release/);
+});
+
 test('Release re-audit retains browser, generated assets and real compilation when Core owns duplicate prebuild tests',()=>{
  const y=workflow('release-reaudit.yml');
  assert.match(y,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
