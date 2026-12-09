@@ -376,3 +376,17 @@ test('Phase 0 streams a finalized non-choice response without a second generatio
  empty.filterNavigationReply({inputTranscription:{text:'Где остановились?',finished:true},outputTranscription:{text:'На знакомстве.'}},[],1000,select)
  assert.equal(empty.filterNavigationReply({turnComplete:true},[],1010,select).delivered,false)
 })
+
+test('late corrected final navigation choice retires already streamed non-choice audio without fabricating consent',async()=>{
+ const {chooseResume}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ const select=text=>chooseResume(text,'ru',{humanSpeech:true,continueOffered:true})
+ const gate=new NativeCoachInputGate();gate.noteSentFrame(.02,64)
+ const prior=gate.filterNavigationReply({inputTranscription:{text:'Где остановились?',finished:true,startOffset:'0s',endOffset:'1s'}},['initial'],1000,select)
+ assert.equal(prior.delivered,true)
+ const final=gate.filterNavigationReply({inputTranscription:{text:'Да',finished:true,startOffset:'0s',endOffset:'1s'},turnComplete:true},['not-played'],1100,select)
+ assert.equal(final.played,true);assert.equal(final.delivered,false);assert.deepEqual(final.audio,[])
+ assert.equal(final.content.inputRejected,undefined)
+ gate.finishCoachTurn()
+ gate.noteSentFrame(.02,64)
+ assert.equal(gate.filterNavigationReply({inputTranscription:{text:'Где остановились?',finished:true}},['fresh'],1200,select).delivered,true)
+})
