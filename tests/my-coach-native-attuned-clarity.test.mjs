@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NATIVE_ATTUNED_CLARITY_EDITION as edition,compileNativeAttunedClaritySpec,nativeAttunedClarityInstruction,createNativeAttunedOpeningGate} from '../lib/coaching/native-attuned-clarity.mjs'
-import {attunedCoachingScenario} from '../lib/coaching/coach-attuned-session-20261205.mjs'
+import {attunedCoachingScenario,attunedOpeningInvitation} from '../lib/coaching/coach-attuned-session-20261205.mjs'
 import {nativeRehearsalProtocolSpec,matchNativeRehearsalQuestion} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {antiStressNativeSetup,readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 import {nativeRehearsalJournalDraft} from '../lib/coaching/native-rehearsal-protocol.mjs'
@@ -23,19 +23,26 @@ test('exact explicit native edition across the eight authored coaches and three 
    assert.equal(matchNativeRehearsalQuestion(spec,field.question)?.id,field.id)
   }
   const prompt=antiStressNativeSetup({personaId,locale,courseSessionId,dialogueEdition:edition},'clarity').systemInstruction.parts[0].text
-  assert.ok(prompt.includes(attunedCoachingScenario(personaId,locale,'nonpersonal').welcome))
+  assert.ok(prompt.includes(attunedOpeningInvitation(attunedCoachingScenario(personaId,locale,'nonpersonal'))))
   assert.ok(prompt.includes(nativeAttunedClarityInstruction(spec,personaId)))
   assert.doesNotMatch(prompt,/Ask the third-person sample questions exactly/)
  }
 })
-test('observed separate permission gate, including disagreement and early topic',()=>{
+test('one work invitation, one ambiguity repair, natural assent and no third opening gate',()=>{
  const s=attunedCoachingScenario('genie','ru','nonpersonal'),g=createNativeAttunedOpeningGate('genie','ru')
  const c=text=>g.observe({role:'coach',text}),u=text=>g.observe({role:'client',text})
  u('Да');assert.equal(g.ready(),false)
  c(s.welcome);u('Да');assert.equal(g.ready(),false)
- c(s.perspective);u('Нет, мне ближе другой взгляд');assert.equal(g.ready(),false)
- c(s.permission);u('Деньги');assert.equal(g.ready(),false)
- c(s.permission);u('Да, давайте');assert.equal(g.ready(),true)
+ c(s.perspective);u('Да');assert.equal(g.ready(),false)
+ c(attunedOpeningInvitation(s));u('Деньги');assert.equal(g.ready(),false)
+ c(s.permission);u("Ну, о'кей.");assert.equal(g.ready(),true)
+ c(s.permission);u('Нет');assert.equal(g.ready(),true)
+ const late=createNativeAttunedOpeningGate('genie','ru')
+ for(let i=0;i<3;i++){late.observe({role:'coach',text:s.permission});late.observe({role:'client',text:i===2?'Да':'Не знаю'})}
+ assert.equal(late.ready(),false)
+ const refused=createNativeAttunedOpeningGate('genie','ru')
+ refused.observe({role:'coach',text:s.permission});refused.observe({role:'client',text:'Нет'})
+ assert.equal(refused.declined(),true);assert.equal(refused.ready(),false)
 })
 test('unknown edition and non-Clarity scope fail closed',()=>{
  assert.throws(()=>nativeRehearsalProtocolSpec('clarity','clarity_day_1','ru',{personaId:'genie',dialogueEdition:'unknown'}))
@@ -66,9 +73,12 @@ test('new and historical native edition admission and journal identity',async()=
   assert.equal(result.releaseId,entry===draft?edition:previousSpec.releaseId)
  }
  const g=createNativeAttunedOpeningGate('genie','ru',{resumedIntro:true}),s=attunedCoachingScenario('genie','ru','nonpersonal')
- g.observe({role:'coach',text:s.permission});g.observe({role:'client',text:'Да'});assert.equal(g.ready(),false)
- g.observe({role:'coach',text:s.perspective});g.observe({role:'client',text:'Да'})
+ g.observe({role:'coach',text:s.perspective});g.observe({role:'client',text:'Да'});assert.equal(g.ready(),false)
  g.observe({role:'coach',text:s.permission});g.observe({role:'client',text:'Да'});assert.equal(g.ready(),true)
+ const unclear=createNativeAttunedOpeningGate('genie','ru',{resumedIntro:true})
+ unclear.observe({role:'coach',text:s.permission});unclear.observe({role:'client',text:'Не знаю'})
+ unclear.observe({role:'coach',text:s.permission});unclear.observe({role:'client',text:'Да'})
+ assert.equal(unclear.ready(),false)
 })
 
 
