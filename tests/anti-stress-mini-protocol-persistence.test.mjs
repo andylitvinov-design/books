@@ -4,15 +4,17 @@ import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,nativeRehearsalJo
 import {recoverNativeJournalOutbox,createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,flushNativeReviewedScope,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeProtocolNavigationBlock,nativeRecoveryProtocolPreview,findNativeSessionCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import './native-resume-voice-choice.test.mjs'
 import './native-protocol-client-review.test.mjs'
 import './native-coach-input-gate.test.mjs'
+import './native-draft-journal.test.mjs'
 const id='11111111-1111-4111-8111-111111111111',other='33333333-3333-4333-8333-333333333333'
 const owner='deletion-fixture-owner',opts={timezone:'UTC',localDay:'2026-12-08'}
 const failure=(code,status)=>Object.assign(Error(code),{code,status})
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}}
-function fixture(locale='en'){
- const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira',compactExpress:true})
+function fixture(locale='en',personaId='mira'){
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
  const scope=JSON.stringify([owner,spec.program,spec.courseSessionId,spec.coachId,spec.locale,spec.version,spec.releaseId??null])
  const snapshot=createNativeRehearsalCapture(id,spec).snapshot()
  const draft=(entryId=id,revision=0)=>({...nativeRehearsalJournalDraft({...snapshot,id:entryId,resumeCursor:'start_permission'},opts),revision})
@@ -25,6 +27,146 @@ function fixture(locale='en'){
  }
  return {spec,scope,snapshot,draft,outbox,records}
 }
+function manualTimers(){
+ let sequence=0
+ const tasks=new Map()
+ return {schedule(fn,delay){const id=++sequence;tasks.set(id,{fn,delay});return id},cancel(id){tasks.delete(id)},
+  delays:()=>[...tasks.values()].map(task=>task.delay),
+  run(delay){const entry=[...tasks].find(([,task])=>task.delay===delay);assert.ok(entry,'expected timer '+delay);tasks.delete(entry[0]);entry[1].fn()},
+ }
+}
+const settle=()=>new Promise(resolve=>setImmediate(resolve))
+
+test('lost native write and readback responses time out and retry the same exact staged operation',async()=>{
+ for(const locale of ['ru','en'])for(const stalledMethod of ['POST','GET']){
+  const f=fixture(locale),clock=manualTimers(),lost=deferred(),draft=f.draft(),writes=[]
+  let remote=null,stalled=false,stalledSignal=null,reads=0
+  const fetcher=async(_path,body,method,options)=>{
+   assert.equal(options.accountId,owner)
+   if(method!=='GET'){
+    writes.push(body.operationId)
+    if(!remote){remote={...body,revision:body.revision+1};delete remote.operationId}
+   }else reads++
+   if(!stalled&&method===stalledMethod){stalled=true;stalledSignal=options.signal;return lost.promise}
+   return method==='GET'?{entry:remote}:{saved:true,entry:remote}
+  }
+  const saver=createNativeJournalSaver(fetcher,owner,f.spec,{outbox:f.outbox,timeoutMs:25,...clock})
+  const operation=await saver.stage(draft),attempt=saver.save(draft,operation)
+  await settle();assert.deepEqual(clock.delays(),[25]);clock.run(25)
+  await assert.rejects(attempt,error=>error.code==='NATIVE_JOURNAL_TIMEOUT'&&error.status===408)
+  assert.equal(stalledSignal.aborted,true);assert.equal(f.records.size,1);assert.deepEqual(clock.delays(),[])
+  const previousReads=reads
+  lost.resolve(stalledMethod==='GET'?{entry:remote}:{saved:true,entry:remote});await settle()
+  assert.equal(reads,previousReads,'a late write ACK cannot start a readback after the timeout')
+  assert.equal(f.records.size,1,'a late reply cannot remove the retry operation')
+  const saved=await saver.save(draft,operation)
+  assert.equal(saved.revision,1);assert.equal(f.records.size,0);assert.equal(writes.length,2)
+  assert.equal(new Set(writes).size,1);assert.equal(writes[0],operation.operationId);assert.deepEqual(clock.delays(),[])
+ }
+})
+
+test('native autosave retries transient failures automatically with a bounded budget for all coaches and RU/EN',async()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+  const f=fixture(locale,personaId),clock=manualTimers(),writes=[]
+  let online=false,remote=null
+  const fetcher=async(_path,body,method)=>{
+   if(method==='GET')return {entry:remote}
+   writes.push(body.operationId)
+   if(!online)throw failure('SERVICE_UNAVAILABLE',503)
+   remote={...body,revision:body.revision+1};delete remote.operationId
+   return {saved:true,entry:remote}
+  }
+  const transport=createNativeJournalSaver(fetcher,owner,f.spec,{outbox:f.outbox})
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+  assert.equal(controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'}),true)
+  assert.equal(await controller.flush(),false);assert.equal(f.records.size,1)
+  for(const delay of [1000,3000,10000]){
+   assert.deepEqual(clock.delays(),[delay]);clock.run(delay);await settle()
+   assert.equal(controller.status().state,'error');assert.equal(f.records.size,1)
+  }
+  assert.deepEqual(clock.delays(),[]);assert.equal(writes.length,4,'three retries after the first failure')
+  assert.equal(new Set(writes).size,1,'each retry keeps the immutable durable operation ID')
+  online=true;assert.equal(await controller.flush(),true,'manual/online recovery remains possible after the bounded budget')
+  assert.equal(controller.status().revision,1);assert.equal(controller.status().state,'saved')
+  assert.equal(f.records.size,0);assert.deepEqual(clock.delays(),[])
+  controller.close()
+ }
+})
+
+test('a transient native staging failure retries without losing the reviewed snapshot',async()=>{
+ const f=fixture(),clock=manualTimers(),stage=f.outbox.stage
+ let staged=0,remote=null
+ f.outbox.stage=async(...args)=>{if(++staged===1)throw failure('NATIVE_OUTBOX_STORAGE');return stage(...args)}
+ const transport=createNativeJournalSaver(async(_path,body,method)=>{
+  if(method==='GET')return {entry:remote}
+  remote={...body,revision:body.revision+1};delete remote.operationId
+  return {saved:true,entry:remote}
+ },owner,f.spec,{outbox:f.outbox})
+ const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+ controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+ assert.equal(await controller.flush(),false);assert.deepEqual(clock.delays(),[1000])
+ clock.run(1000);await settle()
+ assert.equal(controller.status().state,'saved');assert.equal(controller.status().revision,1)
+ assert.equal(remote.id,id);assert.equal(f.records.size,0);assert.deepEqual(clock.delays(),[])
+ controller.close()
+})
+
+test('native retry stops on authoritative access failures, conflicts and tombstones',async()=>{
+ for(const [code,status] of [['ACCOUNT_CHANGED',409],['UNAUTHORIZED',401],['FORBIDDEN',403],['CONSENT_REQUIRED',403],['JOURNAL_REVISION_CONFLICT',409],['JOURNAL_ENTRY_DELETED',410]]){
+  const f=fixture(),clock=manualTimers()
+  let requests=0
+  const transport=createNativeJournalSaver(async()=>{requests++;throw failure(code,status)},owner,f.spec,{outbox:f.outbox})
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+  controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+  assert.equal(await controller.flush(),false);assert.equal(requests,1);assert.deepEqual(clock.delays(),[],code)
+  assert.equal(f.records.size,code==='JOURNAL_ENTRY_DELETED'?0:1)
+  assert.equal(controller.status().state,code==='JOURNAL_ENTRY_DELETED'?'deleted':'error')
+  controller.close()
+ }
+})
+
+test('closing or clearing an account cancels scheduled native retries',async()=>{
+ for(const accountChange of [false,true]){
+  const f=fixture(),clock=manualTimers()
+  let requests=0
+  const transport=createNativeJournalSaver(async()=>{requests++;throw new TypeError('Synthetic network failure')},owner,f.spec,{outbox:f.outbox})
+  clearNativeReviewedSaveSessions(owner)
+  const controller=nativeReviewedSaveSession({accountId:owner,sessionId:id,spec:f.spec,create:()=>createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})})
+  controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+  assert.equal(await controller.flush(),false);assert.deepEqual(clock.delays(),[1000])
+  if(accountChange)clearNativeReviewedSaveSessions(owner);else controller.close()
+  assert.deepEqual(clock.delays(),[]);assert.equal(await controller.flush(),false);assert.equal(requests,1)
+  assert.equal(f.records.size,1,'the exact encrypted operation remains recoverable for its original account')
+  clearNativeReviewedSaveSessions(owner)
+ }
+})
+
+test('closing a native writer aborts a hung request without acknowledging or retrying its operation',async()=>{
+ const f=fixture(),clock=manualTimers(),lost=deferred()
+ let signal=null,requests=0
+ const transport=createNativeJournalSaver(async(_path,_body,_method,options)=>{requests++;signal=options.signal;return lost.promise},owner,f.spec,{outbox:f.outbox,...clock})
+ const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+ controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+ const writing=controller.flush();await settle();assert.equal(signal.aborted,false)
+ controller.close();assert.equal(await writing,false);assert.equal(signal.aborted,true)
+ assert.deepEqual(clock.delays(),[]);assert.equal(requests,1);assert.equal(controller.status().revision,0);assert.equal(f.records.size,1)
+ lost.resolve({saved:true,entry:{id,revision:1}});await settle()
+ assert.equal(controller.status().revision,0);assert.equal(f.records.size,1)
+})
+
+test('native outbox recovery bounds hung requests and honors cancellation during a request',async()=>{
+ for(const action of ['timeout','abort']){
+  const f=fixture(),clock=manualTimers(),abort=new AbortController()
+  await f.outbox.stage(f.scope,f.draft())
+  let signal=null
+  const recovering=recoverNativeJournalOutbox({accountId:owner,spec:f.spec,outbox:f.outbox,signal:abort.signal,timeoutMs:25,...clock,
+   fetcher:async(_path,_body,_method,options)=>{signal=options.signal;return new Promise(()=>{})}})
+  await settle()
+  if(action==='timeout')clock.run(25);else abort.abort()
+  await assert.rejects(recovering,error=>error.code===(action==='timeout'?'NATIVE_JOURNAL_TIMEOUT':'NATIVE_OUTBOX_CANCELLED'))
+  assert.equal(signal.aborted,true);assert.equal(f.records.size,1);assert.deepEqual(clock.delays(),[])
+ }
+})
 test('reload retires only confirmed deleted-note operations and drains unrelated valid writes',async()=>{
  for(const locale of ['ru','en']){
   const f=fixture(locale),remote=new Map(),calls=[]
@@ -175,7 +317,7 @@ test('restored protocol view keeps the runtime writer, pinned edition and origin
  const clarity=await import('../lib/coaching/native-attuned-clarity.mjs')
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
 const expression=source.slice(source.indexOf(' const waitLabel='),source.indexOf(' // Only a genuinely ended canonical seven-lesson'))+'\nspec'
-const presentation=(runtime,snapshot,personaId)=>vm.runInNewContext(expression,{...protocol,...saved,...clarity,ru:runtime.locale==='ru',t:{},ids:[runtime.courseSessionId],topic:runtime.courseSessionId,program:runtime.program,locale:runtime.locale,personaId,mini:runtime.mode==='relax-preferences',sampleProtocol:snapshot,useMemo:f=>f()})
+const presentation=(runtime,snapshot,personaId,closedDraftReview=null)=>vm.runInNewContext(expression,{...protocol,...saved,...clarity,ru:runtime.locale==='ru',t:{},ids:[runtime.courseSessionId],topic:runtime.courseSessionId,program:runtime.program,locale:runtime.locale,personaId,mini:runtime.mode==='relax-preferences',sampleProtocol:snapshot,closedDraftReview,accountId:owner,useMemo:f=>f()})
 for(const coachId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en'])for(const edition of [editions.ACTIVE_EXPRESS_SCENARIO_RELEASE,editions.PREVIOUS_EXPRESS_SCENARIO_RELEASE,undefined]){
  const owner=coachId+locale+String(edition)
  const options={personaId:coachId,compactExpress:true,relaxPreferences:true}
@@ -201,6 +343,9 @@ for(const locale of ['ru','en'])for(const performer of ['mira','max'])for(const 
  assert.equal(ui.releaseId,runtime.releaseId)
  assert.equal(ui.resumeCoachId,'mira')
  assert.equal(ui.activeCoachId,performer)
+ const review={accountId:owner,personaId:performer,spec:runtime}
+ assert.equal(presentation(runtime,snapshot,performer,review),runtime,'closed review retains its exact pinned specification')
+ assert.notEqual(presentation(runtime,snapshot,performer,{...review,accountId:'another-owner'}),runtime,'another account cannot supply the review specification')
 }
 
 })

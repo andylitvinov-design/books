@@ -116,7 +116,7 @@ test('early Mini finish retires the socket once and drains queued farewell audio
  }
  assert.match(native,/onEnd:\(\)=>\{if\(current\(\)\)\{if\(r\.earlyCompleted\)\{stop\(r\);return\}/)
  assert.match(native,/const tick=\(\)=>\{if\(current\(\)&&!r\.earlyCompleted\)/)
- assert.match(native,/function reconnect\(r\)\{\s*r\.duplex\?\.reset\(\);r\.bargeFence\?\.reset\(\);r\.player\?\.setVolume\?\.\(1\)\s*if\(r\.earlyCompleted\)return\s*r\.completionGate\?\.reset\(\);r\.completionTurnAudio=false\s*if\(!canResumeNativePractice\(r\)\)/)
+ assert.match(native,/function reconnect\(r\)\{\s*preserveFinalNativeInput\(r\)\s*r\.duplex\?\.reset\(\);r\.bargeFence\?\.reset\(\);r\.player\?\.setVolume\?\.\(1\)\s*if\(r\.earlyCompleted\)return\s*r\.completionGate\?\.reset\(\);r\.completionTurnAudio=false\s*if\(!canResumeNativePractice\(r\)\)/)
  assert.match(native,/r\.completionGate\.observe\(captionRows,\{turnComplete:true,coachAudio\}\)\s*if\(r\.completionGate\.confirmed\(\)\)\{finishMiniFarewell\(r\);return\}/)
  assert.match(native,/if\(coachAudio&&nativeMiniFarewell\(captionRows,r\.locale\)&&!r\.completionRepairSent\)r\.completionRepairPending=true/)
  assert.doesNotMatch(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\)/)

@@ -1,0 +1,86 @@
+# My Coach: capture first, recheck separately
+
+Owner request, 9 December 2026: retain the draft conversation before extracting,
+checking or correcting the protocol. An incomplete review must not erase or
+prevent the first saved copy. This updates earlier native guidance that limited
+first-party persistence to approved neutral fields; provider restrictions and
+explicit confirmation of those fields remain unchanged.
+
+## Existing storage, separate meanings
+
+The ordinary conversation continues to use the existing encrypted
+`my_coach_protocol_drafts` record and its original identity, revision and release.
+`draftReviewProcessing` records whether deterministic rechecking covers the
+current raw source. Review failure retains that source and the prior internal
+review, while withholding a stale review from the current verified projection.
+Exact checkpoint retries, owner page reads and continuation reprocess it.
+
+Native voice now keeps an additional raw layer in the existing encrypted Daybook
+notes. Append-only `HH_NATIVE_DRAFT_V1` metadata and its rendered transcript must
+match on every write and independent readback. Every part binds the original
+attempt, course, edition, locale and actual coach. The original `native-practice`
+note remains the separately approved protocol. No new database table, provider,
+background service or release workflow is introduced.
+
+Raw native notes are excluded from automatic coach memory and the explicit
+Daybook provider excerpt. They do not prove permission, correctness, completion
+or course credit. The start notice describes first-party draft persistence.
+Existing RU/EN native voice admission and ES availability remain unchanged.
+
+## Failure paths
+
+| Failure | Recovery |
+| --- | --- |
+| Final microphone caption arrives before model completion | Stage final input immediately; lifecycle boundaries drain only explicit finalized input. |
+| Stop, park, page departure, reconnect or transport error | Preserve final input before resetting observers; incomplete coach output stays marked interrupted. |
+| A final caption is subsequently rejected | Preserve its original text and an append-only rejection boundary; do not turn it into a field candidate. |
+| Network request never resolves | Bound each write/readback; later revisions still stage independently. |
+| Browser closes after local staging | Same-owner encrypted IndexedDB operations replay in original revision order. |
+| Server committed but its response was lost | Reuse the exact operation; authenticated readback may retire only an exact saved source prefix. |
+| Ciphertext removal fails after acknowledgment | A later replay verifies the saved prefix instead of creating a new attempt. |
+| Browser storage is unavailable | Attempt ordinary server persistence and show an unconfirmed error until actual acknowledgment; never claim local durability. |
+| Account changes or authorization expires | Abort the old writer; retain ciphertext for its owner and recover through fresh authenticated requests. |
+| User explicitly discards an ordinary draft while offline | Persist an encrypted id-only discard intent; replay deletion before any draft writes. |
+| Server confirms deletion | Retire only the deleted identity; never recreate it from the pending queue. |
+| One unrelated native draft has a conflict | Scope recovery to the selected practice/attempt; leave other drafts intact. |
+| Native raw text exceeds a note's size | Rotate immutable numbered parts before overflow; an actual capacity failure remains visible. |
+| Native cursor says complete but required saved answers are missing | Resume at the first genuinely missing field using the original protocol and clock. |
+| Late raw words follow a fully closed native protocol | Recheck before opening another call; show an inline review of the same closed note without microphone, token or extra session time. |
+| A newer attempt hides an older raw conversation from latest-session discovery | The original Daybook raw card can recheck that exact attempt and all its parts, independently of newer sessions. |
+| Private Profile V3 action commits but acknowledgment is lost | Replay an encrypted exact request ID receipt; never execute the structured transition twice. |
+| Profile action never committed | Keep the exact submitted answer locally; only an explicit Continue with matching source/question may rebind its revision. |
+
+## Recheck and confirmed answers
+
+Native recheck runs locally over validated raw parts using the existing scenario
+capture and field validators. It creates candidates only. It cannot set the
+runtime cursor, readiness, practice permission or provider history. It runs after
+capture, on returning to the page, after retry and when recovering the original
+attempt. A closed-note review compares exact candidate values and revisions.
+Neither device time nor the note's update time proves that a field was reviewed:
+technical clock/cursor writes can advance the latter without confirming an answer.
+
+The existing explicit answer-confirmation controls save accepted corrections to
+the canonical reviewed note. A review-only writer cannot change Phase 0, elapsed
+time, ratings, practice permission or turn a closed attempt into a resumed voice
+session. Starting a new call keeps the old transcript; its review bypass is bound
+to the freshly read canonical and raw revisions.
+
+Uncertain recognition remains raw evidence even when an `unanswered` marker is
+later absent. It cannot satisfy opening consent, a reviewed course field or a
+batch confirmation. Existing privacy and safety gates remain in every transport.
+
+## Validation and release evidence
+
+Regression coverage lives in the existing coaching/Core/Specialist suites:
+ordinary encrypted queue and explicit discard; raw/native recheck and final
+caption lifecycle; original-attempt and cross-coach recovery; Daybook contracts,
+readback, export and provider privacy; Profile V3 receipts; closed-note review.
+The existing browser acceptance script also runs a synthetic real
+IndexedDB/WebCrypto close/reopen fixture in Chromium and WebKit.
+
+PostgreSQL integration fixtures exercise actual encrypted writes, readback,
+CAS, receipts, deletion and owner separation. Synthetic tests are not evidence of
+a real microphone conversation, physical iPhone playback or production delivery.
+The PR records the actual runs. LIVE requires protected merge, the existing
+hourly production publisher, READY deployment and canonical release-evidence SHA.

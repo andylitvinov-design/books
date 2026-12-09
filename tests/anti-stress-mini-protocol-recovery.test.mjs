@@ -6,6 +6,8 @@ import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from 
 import {expressRelaxResumeReadiness,expressRelaxResumeField} from '../lib/coaching/express-relax-resume.mjs'
 import {geminiOwnerPracticeWindow,geminiLiveNativeResumeMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {nativeElapsedTag} from '../lib/coaching/native-attempt-clock.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import './native-closed-draft-review.test.mjs'
 import {readFileSync} from 'node:fs'
 const id='12345678-1234-4234-8234-123456789abc',accountId='recovery-fixture'
 function scopes(){
@@ -141,5 +143,46 @@ test('adjusted performing coach keeps the original Clarity checkpoint scope and 
   assert.equal(bound.activeCoachId,'max')
   assert.equal(nativeRecoveryCursor(recovery,bound),'f2')
   assert.equal(recovery.entry.id,id)
+ }
+})
+
+test('every generic coach and RU/EN program reopens unsaved completed fields with the original checkpoint metadata',async()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const [program,lesson] of [
+  ['anti-stress','anti_stress_ground'],['anti-stress','anti_stress_calm'],['anti-stress','anti_stress_resource'],['acquaintance','acquaintance_public'],
+ ]){
+  const spec=nativeRehearsalProtocolSpec(program,lesson,locale,{personaId})
+  const covered=spec.fields.map((field,index)=>({fieldId:field.id,label:field.label,status:index%2?'skipped':'candidate',value:index%2?'':field.kind==='rating'?'4':'Synthetic saved example'}))
+  for(const rows of [[],covered.slice(1),covered.filter((_,index)=>index!==Math.min(1,covered.length-1))]){
+   const entry=note(spec,rows,'complete'),missing=spec.fields.findIndex(field=>!rows.some(row=>row.fieldId===field.id)),target='f'+missing
+   assert.ok(readNativeCheckpoint(entry,spec),personaId+' / '+locale+' / '+lesson)
+   assert.equal(nativeCheckpointClosed(entry,spec),false)
+   const recovery=await find(spec,entry)
+   assert.equal(recovery.kind,'resume');assert.equal(recovery.cursor,'complete')
+   assert.equal(recovery.entry.id,id);assert.equal(recovery.entry.revision,3);assert.equal(recovery.elapsed,30)
+   assert.equal(nativeRecoveryCursor(recovery,spec),target);assert.equal(recovery.continueAt,target)
+   const cue=JSON.stringify(geminiLiveNativeResumeMessage(spec,target))
+   assert.ok(cue.includes('CONTINUE_AT='+target))
+   assert.ok(!cue.includes('Synthetic saved example'));assert.ok(!cue.includes(id))
+   let stored=null
+   const writer=createNativeReviewedAutosave({sessionId:id,accountId,spec,timezone:'UTC',localDay:'2026-12-08',restored:entry,
+    save:async draft=>{stored={...draft,revision:draft.revision+1};return {id,revision:stored.revision}}})
+   const snapshot=createNativeRehearsalCapture(id,spec,{resumeCursor:target}).snapshot()
+   assert.equal(writer.setEntryCheck(snapshot,{action:'continue',source:'voice',checkpoint:recovery}),true)
+   assert.equal(await writer.flush(),true)
+   const restored=readNativeCheckpoint(stored,spec)
+   assert.equal(restored.cursor,'complete');assert.equal(restored.elapsed,30);assert.deepEqual(restored.rows,rows)
+   assert.equal(restored.entryCheck.previousCursor,'complete');assert.equal(restored.entryCheck.previousRevision,3)
+   assert.equal(restored.entryCheck.previousElapsed,30);assert.equal(stored.localDay,entry.localDay)
+   writer.close()
+  }
+  const full=note(spec,covered,'complete')
+  assert.equal(nativeCheckpointClosed(full,spec),true);assert.equal((await find(spec,full)).kind,'new')
+  const intro=await find(spec,note(spec,[],'intro'))
+  assert.equal(nativeRecoveryCursor(intro,spec),'intro','an unfinished opening remains required')
+  const advanced=await find(spec,note(spec,covered.slice(1),'f'+(spec.fields.length-1)))
+  assert.equal(nativeRecoveryCursor(advanced,spec),'f0');assert.equal(advanced.cursor,'f'+(spec.fields.length-1))
+  const budget=geminiOwnerPracticeWindow(spec.program,spec.courseSessionId,spec.coachId)
+  const expired=await find(spec,note(spec,[],'complete',budget))
+  assert.equal(expired.kind,'resume');assert.equal(expired.remaining,0,'repairing coverage never grants extra live time')
  }
 })

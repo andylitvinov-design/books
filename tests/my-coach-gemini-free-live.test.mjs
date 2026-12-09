@@ -917,7 +917,7 @@ test('typed turn marks pending only after successful socket send',()=>{
  const typed=source.slice(source.indexOf('  function sendText(text){'),source.indexOf('  useImperativeHandle(ref,',source.indexOf('  function sendText(text){')))
  const r={ended:false,paused:false,ready:true,introSent:true,claritySelection:false,history:[],openingHistory:[],replyWatch:{touch:()=>{}},postBarge:false}
  let succeeds=false
- const send=runInNewContext(typed+'\nsendText',{runtime:{current:r},propsRef:{current:{}},coachExplicitRecall:()=>false,interrupt:()=>{},sendSocket:()=>succeeds,geminiLiveTextMessage:()=>({}),checkpoint:async()=>{},phaseChange:()=>{}})
+ const send=runInNewContext(typed+'\nsendText',{runtime:{current:r},propsRef:{current:{}},coachExplicitRecall:()=>false,retainFinalizedInput:()=>{},interrupt:()=>{},sendSocket:()=>succeeds,geminiLiveTextMessage:()=>({}),checkpoint:async()=>{},phaseChange:()=>{}})
  assert.equal(send('hello'),false);assert.notEqual(r.humanTurnPending,true)
  succeeds=true;assert.equal(send('hello'),true);assert.equal(r.humanTurnPending,true)
 })
