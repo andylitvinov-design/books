@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
-import {chooseResume as choose,resumeChoiceCue as cue,resumeNavigationContext as navigationContext,resumeNavigationReplyCue as navigationReply,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume as choose,resumeContinueQuestion,resumeChoiceCue as cue,resumeLiveNavigationCue as liveNavigation,resumeNavigationContext as navigationContext,resumeNavigationReplyCue as navigationReply,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
 test('explicit microphone evidence is required',()=>{
  for(const [locale,phrase,expected] of [['ru','Продолжим!','continue'],['ru','Начнём заново','restart'],['en','Continue please','continue'],['en',"Let's start over",'restart']]){
   assert.equal(choose(phrase,locale,{humanSpeech:true}),expected)
@@ -486,4 +486,53 @@ test('explicit Mini neutral autosave uses the existing reviewed storage gate',as
   assert.equal(nativeAutoSaveNeutralProtocol(spec,snapshot,controller,true),true)
   assert.equal(calls,1)
  }
+})
+
+
+test('short affirmatives require the observed single-option continuation question',()=>{
+ for(const [locale,question,reply,binary] of [['ru','Хотите продолжить с того места, где остановились?','хочу','Продолжить или начать заново?'],['en','Would you like to continue where you left off?','yes','Continue or restart?']]){
+  assert.equal(resumeContinueQuestion(question,locale),true)
+  assert.equal(resumeContinueQuestion(binary,locale),false)
+  assert.equal(choose(reply,locale,{humanSpeech:true}),null)
+  assert.equal(choose(reply,locale,{humanSpeech:true,continueOffered:true}),'continue')
+  assert.equal(choose(reply,locale,{humanSpeech:true,continueOffered:true,rejected:true}),null)
+  assert.notEqual(choose(reply,locale,{humanSpeech:true,continueOffered:true,allowContinue:false}),'continue')
+ }
+ assert.equal(choose('продолжим?','ru',{humanSpeech:true}),null)
+})
+test('verified native navigation resumes compact checkpoints without fabricating readiness or practice consent',async()=>{
+ const {nativeRuntimeScenarioSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {geminiLiveNativeResumeMessage}=await import('../lib/coaching/gemini-live-transport.mjs')
+ for(const locale of ['ru','en'])for(const coachId of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
+  const capture=createNativeRehearsalCapture('verified-resume',spec,{resumeCursor:'opening_preference',navigationConfirmed:true})
+  assert.equal(capture.checkpointCursor(),'opening_preference')
+  assert.equal(capture.snapshot().rows.length,0)
+  assert.equal(capture.canPractice(),false)
+  const cue=geminiLiveNativeResumeMessage(spec,'opening_preference',null,{navigationConfirmed:true}).clientContent.turns[0].parts[0].text
+  assert.match(cue,/NAVIGATION_CONFIRMED=1/)
+  assert.doesNotMatch(cue,/Готовы продолжить\?|Are you ready to continue\?/)
+ }
+})
+
+test('direct navigation supplies only verified checkpoint metadata before microphone speech',()=>{
+ const recovery={kind:'resume',entry:{id:'private-note',revision:4,text:'PRIVATE_HISTORY'},cursor:'coach_reflection',remaining:95}
+ const preview={id:'private-note',revision:4,fields:[{id:'one'},{id:'two'}],rows:[{fieldId:'one',status:'candidate',value:'PRIVATE_ANSWER'}]}
+ for(const locale of ['ru','en'])for(const coach of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
+  const text=liveNavigation(locale,coach,true,false,null,recovery,preview).clientContent.turns[0].parts[0].text
+  assert.match(text,/LIVE NAVIGATION MODE/)
+  assert.match(text,/answer the actual microphone question or comment immediately/)
+  assert.match(text,/"checkpoint":"coach_reflection","savedAnswerCount":1,"total":2/)
+  assert.doesNotMatch(text,/PRIVATE_|private-note/)
+  assert.match(text,/Never begin the scenario or any practice/)
+  assert.match(liveNavigation(locale,coach,false,true,null,recovery,preview).clientContent.turns[0].parts[0].text,/only explicit restart/)
+ }
+})
+
+test('English initial recovery uses the same unambiguous single continuation question',()=>{
+ const message=cue('en','sofia').clientContent.turns[0].parts[0].text
+ assert.match(message,/If you prefer to start again, just say so\. Would you like to continue where you left off\?/)
+ assert.doesNotMatch(message,/or start again\?/)
+ const fallback=navigationReply('en','sofia',true,null,null,null,{liveNavigation:true})
+ assert.match(fallback.clientContent.turns[0].parts[0].text,/remain in LIVE NAVIGATION MODE/)
 })

@@ -2,9 +2,12 @@
 import {ArrowRight,Mic} from 'lucide-react'
 import {introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {coachSessionHref} from '@/lib/coaching/persona-registry-public.mjs'
-import {ReikiJoinDialog} from './reiki-join-dialog'
+import dynamic from 'next/dynamic'
 import {useGooglePageAction} from './use-google-page-action'
 import styles from './my-coach-express-start.module.css'
+
+// Sign-in is only shown after an explicit action or a verified resume.
+const ReikiJoinDialog=dynamic(()=>import('./reiki-join-dialog').then(m=>m.ReikiJoinDialog),{ssr:false})
 
 const COPY={
  en:{talk:'Talk now with Mira',checking:'Checking your account…',error:'Could not continue. Please try again.'},
