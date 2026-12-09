@@ -128,3 +128,41 @@ including Deep Rest and the newer voice/navigation changes. Closed-attempt
 review selects the exact prior or older scenario release; the separate Deep
 Rest finish field is excluded from automatic informational promotion. The
 existing completion and provider admission gates remain in force.
+
+
+## Private Session Intelligence — phase 1 (2026-12-09)
+
+No new vendor, model, API call, storage, audio recording or billing. The explicit
+owner-scoped Daybook review now derives a clean transcript and a recap of the
+exact stored canonical revision. The cleaned view collapses only adjacent,
+exact provisional/completion pairs within a contiguous source and same coach.
+It retains independently repeated and changed words, interrupted replies,
+rejected and provisional recognition, sequence gaps and source note/revision
+references. Raw entries remain untouched. The recap excludes unsaved candidates,
+skips and empty answers. Exact settled same-field text matches are navigation
+hints, not proof of when or how a historical answer was approved. Do not derive
+clinical interpretations, consent, advice or commitments from these matches.
+RU/EN/ES labels are provided; this does not change existing voice admission.
+No projections enter provider prompts or automatic memory. Account/entry changes
+hide previously loaded review data synchronously, before effect cleanup.
+The UI is explicit review-time only, outside the live voice path.
+
+Next gates, not claimed complete:
+- P0: verify actual provider/data-use entitlement, purpose and regional terms,
+  all routes (including direct browser WebSocket, Simli, telemetry), owner-only
+  encryption/read/delete/retention and processor agreements. Existing Free Live
+  route must not be treated as permitted for confidential or personal customer
+  data merely because consent was collected. No paid upgrade or live admission
+  changes in this phase. Until this audit passes, use synthetic data only for
+  new provider/model evaluation. Do not send any transcript to Fireflies.
+- P1: extend the same deterministic projections to ordinary dialogue using the
+  existing encrypted draft/review contract; support customer-confirmed new
+  fields and corrections through the existing schema/authority rather than
+  a duplicate journal or unreviewed inference.
+- P2: benchmark optional on-device multilingual extraction/summarization on
+  synthetic RU/EN/ES fixtures, with no external inference or telemetry and a
+  deterministic fallback. Do not download model weights in the foreground.
+  No claims of free hosted inference, clinical accuracy, or guaranteed mobile
+  compatibility. Preserve source citations and manual confirmation.
+- Production release remains subject to existing CI, protected merge, READY
+  deployment, release-evidence and authenticated browser/device acceptance.

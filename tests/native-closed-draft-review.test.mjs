@@ -8,6 +8,7 @@ import {nativeElapsedTag} from '../lib/coaching/native-attempt-clock.mjs'
 import {geminiOwnerPracticeWindow} from '../lib/coaching/gemini-live-transport.mjs'
 import {findNativeSessionCheckpoint,nativeClosedDraftReview,nativeRecoverySpec,nativeRecoveryCursor,nativeRecoveryProtocolPreview,nativeCheckpointClosed,readNativeCheckpoint,createNativeReviewedAutosave,nativeReviewedSaveSession,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeDraftReviewSpec,readNativeDraftReview} from '../lib/coaching/native-draft-review.mjs'
+import './native-session-intelligence.test.mjs'
 
 const id='11111111-1111-4111-8111-111111111111',rawId='22222222-2222-4222-8222-222222222222',owner='closed-review-owner'
 const savedAt='2026-12-09T15:00:00.000Z',later='2026-12-09T15:00:01.000Z',earlier='2026-12-09T14:59:59.000Z'
@@ -202,6 +203,8 @@ test('Daybook explicitly rechecks an older raw attempt even when a newer canonic
   assert.equal(result.entry.id,id);assert.equal(result.closed,closed)
   assert.equal(result.spec.resumeCoachId,personaId);assert.equal(result.spec.locale,locale)
   assert.equal(result.snapshot.rows.find(row=>row.fieldId===field.id).value,valueFor(spec,field,true))
+  assert.equal(result.savedRecap.find(row=>row.fieldId===field.id)?.value,valueFor(spec,field,false),'recap uses stored answer, not the new candidate')
+  assert.ok(result.cleanTranscript.some(row=>row.role==='client'&&row.text===valueFor(spec,field,true)))
   assert.equal(result.review?.reviewOnly,closed?true:undefined)
   assert.equal(calls.filter(path=>path==='daybook-journal?id='+id).length,2,'canonical revision is rechecked after full history')
   assert.ok(!calls.some(path=>path.includes(newer.id)),'latest session is never rebound or modified')

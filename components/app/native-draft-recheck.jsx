@@ -16,16 +16,23 @@ const auditWords={
  en:{draft:'Draft protocol · answer history',log:'Full dialogue · all saved parts',unassigned:'Not bound to an exact question',candidate:'Candidate · awaiting approval',unresolved:'Original reply · needs review',recognition_uncertain:'Recognition not verified'},
  es:{draft:'Protocolo borrador · historial de respuestas',log:'Diálogo completo · todas las partes guardadas',unassigned:'Sin pregunta identificada',candidate:'Propuesta · pendiente de confirmación',unresolved:'Respuesta original · pendiente de revisión',recognition_uncertain:'Reconocimiento sin verificar'}
 }
+const intelligenceWords={
+ ru:{recap:'Сводка сохранённых ответов',empty:'Пока нет сохранённых ответов для сводки.',clean:'Очищенный диалог',notice:'Удалены только точные технические дубли. Исходные слова и неопределённость сохранены.',client:'Клиент',coach:'Коуч',provisional:'Распознанный фрагмент · не подтверждён',recognition_uncertain:'Распознавание не подтверждено',interrupted:'Прервано',gap:'Пропуск в сохранённой последовательности',rejected:'Граница отклонённого распознавания',matches:'Совпадающие реплики',revision:'Версия записи'},
+ en:{recap:'Saved answer recap',empty:'No saved answers to summarize yet.',clean:'Clean transcript',notice:'Only exact technical duplicates are removed. Original words and uncertainty are retained.',client:'Client',coach:'Coach',provisional:'Recognized fragment · not confirmed',recognition_uncertain:'Recognition unverified',interrupted:'Interrupted',gap:'Gap in saved sequence',rejected:'Rejected recognition boundary',matches:'Matching transcript lines',revision:'Saved revision'},
+ es:{recap:'Resumen de respuestas guardadas',empty:'Aún no hay respuestas guardadas para resumir.',clean:'Transcripción depurada',notice:'Solo se eliminan duplicados técnicos exactos. Se conservan las palabras originales y la incertidumbre.',client:'Cliente',coach:'Coach',provisional:'Fragmento reconocido · sin confirmar',recognition_uncertain:'Reconocimiento sin verificar',interrupted:'Interrumpido',gap:'Falta una parte de la secuencia guardada',rejected:'Límite de reconocimiento rechazado',matches:'Fragmentos coincidentes',revision:'Versión guardada'},
+}
 export default function NativeDraftRecheck({accountId,entry,locale='en',disabled=false}){
- const t=words[locale]||words.en,a=auditWords[locale]||auditWords.en,request=useRef(null),[status,setStatus]=useState('idle'),[result,setResult]=useState(null),[showDraft,setShowDraft]=useState(false),[showLog,setShowLog]=useState(false)
- useEffect(()=>{request.current?.abort();request.current=null;setResult(null);setStatus('idle');setShowDraft(false);setShowLog(false);return()=>{request.current?.abort();request.current=null}},[accountId,entry.id])
+ const t=words[locale]||words.en,a=auditWords[locale]||auditWords.en,i=intelligenceWords[locale]||intelligenceWords.en,request=useRef(null),[status,setStatus]=useState('idle'),[loaded,setLoaded]=useState(null),[showDraft,setShowDraft]=useState(false),[showLog,setShowLog]=useState(false),[showClean,setShowClean]=useState(false)
+ // Do not render the old owner's result even for the render before effect cleanup.
+ const result=loaded?.accountId===accountId&&loaded?.sourceId===entry.id?loaded.value:null
+ useEffect(()=>{request.current?.abort();request.current=null;setLoaded(null);setStatus('idle');setShowDraft(false);setShowLog(false);setShowClean(false);return()=>{request.current?.abort();request.current=null}},[accountId,entry.id])
  async function recheck(){
   if(!accountId||disabled||status==='loading')return
   request.current?.abort();const abort=new AbortController();request.current=abort;setStatus('loading')
   try{
    if(result&&!await flushNativeReviewedScope(accountId,result.spec))throw Error('NATIVE_REVIEW_SAVE_UNCONFIRMED')
    const next=await readNativeDraftReview({accountId,sourceId:entry.id,fetcher:appFetch,signal:abort.signal})
-   if(!abort.signal.aborted&&request.current===abort){setResult(next);setStatus('ready')}
+   if(!abort.signal.aborted&&request.current===abort){setLoaded({accountId,sourceId:entry.id,value:next});setStatus('ready')}
   }catch{if(!abort.signal.aborted&&request.current===abort)setStatus('error')}
  }
  return <section data-native-draft-recheck>
@@ -38,6 +45,16 @@ export default function NativeDraftRecheck({accountId,entry,locale='en',disabled
    {result.closed&&result.review?<NativeRehearsalProtocol key={accountId+':'+result.entry.id+':'+result.entry.revision} accountId={accountId}
     spec={result.spec} snapshot={result.snapshot} running={false} reviewOnlyEntry={result.entry}/>:
     <dl>{result.snapshot.rows.map(row=><div key={row.fieldId}><dt>{row.label}</dt><dd>{row.status==='skipped'?t.skipped:row.value}</dd></div>)}</dl>}
+   <details><summary>{i.recap}</summary>
+    <small>{i.revision}: {result.entry.revision}</small>
+    {result.savedRecap.length?<dl>{result.savedRecap.map(row=><div key={row.fieldId}><dt>{row.label}</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.value}
+     {row.matchingSequences.length>0&&<small style={{display:'block'}}>{i.matches}: {row.matchingSequences.map(n=>'#'+n).join(', ')}</small>}</dd></div>)}</dl>:<p>{i.empty}</p>}
+   </details>
+   <details onToggle={event=>setShowClean(event.currentTarget.open)}><summary>{i.clean}</summary>
+    {showClean&&<><p>{i.notice}</p><ol>{result.cleanTranscript.map((row,index)=><li key={index}>
+     {row.kind==='speech'?<><small>#{row.sequence} · {i[row.role]}{row.role==='coach'?' · '+row.coachId:''}{row.state!=='settled'?' · '+i[row.state]:''}</small><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.text}</p></>:<small>#{row.sequence} · {i[row.kind]}</small>}
+    </li>)}</ol></>}
+   </details>
    <details><summary>{t.original}</summary><p style={{whiteSpace:'pre-wrap'}}>{result.entry.text}</p></details>
    <details onToggle={event=>setShowDraft(event.currentTarget.open)}><summary>{a.draft}</summary>
     {showDraft&&[...result.spec.fields,{id:null,label:a.unassigned}].map(field=>{
