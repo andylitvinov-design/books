@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createAntiStressGuidedVoicePacer} from '../lib/coaching/anti-stress-guided-voice.mjs'
+import {expressAttunementInvitation} from '../lib/coaching/express-relax-attunement.mjs'
+import {deepRestScript} from '../lib/coaching/express-deep-rest.mjs'
 
 const invite='Would you like me to guide this general practice now?'
 function delivered(p,content,now,elapsed,remaining=900-elapsed){
@@ -68,4 +70,33 @@ test('native integration retains only the same transport and displays an honest 
  assert.match(source,/data-native-meditation-dark/)
  assert.match(source,/dialog\.showModal\(\)/)
  assert.match(source,/dialog\?\.open\)dialog\.close\(\)/)
+})
+
+test('five-minute Merlin Deep Rest resumes its actual authored block and retains the 120-second minimum',()=>{
+ const p=createAntiStressGuidedVoicePacer('anti_stress_mini','ru',{coachId:'merlin',canStart:()=>true,qualityRuntime:true,deepRest:true})
+ const invitation=expressAttunementInvitation('merlin','ru')
+ assert.ok(invitation)
+ delivered(p,{outputTranscription:{text:invitation}},80000,80,220)
+ p.noteAudio();p.playbackStart(90000)
+ p.observe({inputTranscription:{text:'Да',finished:true},outputTranscription:{text:deepRestScript('merlin','ru')[0]},turnComplete:true},90000,90,210)
+ p.playbackEnd(91000)
+ assert.equal(p.isActive(),true)
+ assert.equal(p.pauseAtBoundary(101000),true)
+ assert.equal(p.nextCue(201000,101,199),null)
+ assert.equal(p.resumeAfterPause(201000),true)
+ assert.equal(p.nextCue(214999,114,186),null)
+ const next=p.nextCue(215000,115,185)
+ assert.ok(next.realtimeInput.text.includes(deepRestScript('merlin','ru')[1]))
+ delivered(p,{outputTranscription:{text:deepRestScript('merlin','ru')[1]}},215000,115,185)
+ const third=p.nextCue(240000,140,160)
+ assert.ok(third.realtimeInput.text.includes(deepRestScript('merlin','ru')[2]))
+ delivered(p,{outputTranscription:{text:deepRestScript('merlin','ru')[2]}},240000,140,160)
+ // A further long lock-screen interval cannot count as the mandatory
+ // 120 seconds of the practice, even though wall time has advanced.
+ assert.equal(p.pauseAtBoundary(250000),true)
+ assert.equal(p.resumeAfterPause(370000),true)
+ assert.equal(p.nextCue(399000,189,111),null)
+ assert.equal(p.nextCue(429999,209,91),null)
+ const close=p.nextCue(465000,245,55)
+ assert.match(close.realtimeInput.text,/return-to-the-room/)
 })
