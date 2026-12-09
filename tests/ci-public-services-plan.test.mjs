@@ -1928,6 +1928,16 @@ test('Public Services, practitioner editor and Home delegate only duplicate PR l
   assert.ok(home.includes('HH_TEST_BROWSER=webkit node tests/home-conversation-browser.mjs'));
 });
 
+test('snapshot and Services CI-only maintenance retains source contracts and fails closed on runtime changes',()=>{
+  const paths=['.github/workflows/hh-public-performance-audit.yml','scripts/ci-public-services-plan.mjs',
+    'scripts/ci-site-video-scope.mjs','tests/ci-public-services-plan.test.mjs',
+    'tests/ci-site-video-scope.test.mjs','tests/ci-workflow-globs.test.mjs'];
+  const plan=planPublicServicesChangedPaths(paths);
+  assert.equal(plan.mode,'contracts');
+  assert.equal(plan.browser,false);
+  assert.equal(planPublicServicesChangedPaths([...paths,'middleware.ts']).mode,'full');
+});
+
 test('CI-only Public Services plus Home/Practice lint policy does not build the storefront',()=>{
   const base='a'.repeat(40),head='b'.repeat(40),z=String.fromCharCode(0);
   const paths=['.github/workflows/hh-public-services-production.yml',

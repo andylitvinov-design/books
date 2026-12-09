@@ -110,6 +110,15 @@ test('exact CI routing-only edits retain source tests without unrelated runtime 
 });
 
 
+test('pure snapshot and Services contract maintenance leaves real Site Video runtime untouched',()=>{
+ const files=['.github/workflows/hh-public-performance-audit.yml','scripts/ci-public-services-plan.mjs',
+  'tests/ci-public-services-plan.test.mjs','scripts/ci-site-video-scope.mjs',
+  'tests/ci-site-video-scope.test.mjs','tests/ci-workflow-globs.test.mjs'
+ ].map(filename=>({filename,status:'modified'}));
+ assert.equal(needsFullSiteVideoBrowser(files),false);
+ assert.equal(needsFullSiteVideoBrowser([...files,{filename:'next.config.ts',status:'modified'}]),true);
+});
+
 test('mixed #6418 CI-only owners do not allocate an unrelated Site Video browser build',()=>{
  const rows=["scripts/ci-site-video-scope.mjs","tests/ci-site-video-scope.test.mjs",".github/workflows/ia-v2.yml",".github/workflows/release-reaudit.yml","tests/ci-workflow-globs.test.mjs"].map(filename=>({filename,status:'modified'}));
  assert.equal(needsFullSiteVideoBrowser(rows),false);

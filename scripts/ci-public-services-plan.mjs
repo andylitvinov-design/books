@@ -90,6 +90,7 @@ const TRUSTED_CI_CONTRACT_FILES = new Set([
   // Other independent CI harnesses, with no application runtime dependency.
   '.github/workflows/admin-seo-dashboard.yml',
   '.github/workflows/release-reaudit.yml',
+  '.github/workflows/hh-public-performance-audit.yml',
   'scripts/public-poster-readiness.mjs',
   'scripts/csp-navigation-diagnostics.mjs',
   'scripts/verify-release-reaudit.mjs',

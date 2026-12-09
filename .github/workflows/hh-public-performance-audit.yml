@@ -318,32 +318,37 @@ jobs:
           HH_EVENT_BASE_SHA="$tested_base" node "$proof_dir/scripts/ci-site-video-scope.mjs" --prebuild-owner-proof || exit 0
           echo "tested_base=$tested_base" >> "$GITHUB_OUTPUT"
       - name: Actual Next production build and public document generation
-        if: steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'
+        if: >-
+          steps.snapshot_scope.outputs.changed == 'true' &&
+          steps.snapshot_scope.outputs.source_only != 'true' &&
+          steps.coaching_owner.outputs.tested_base == ''
         env:
           HH_PUBLIC_HTML_STATIC_PILOT: 'true'
           HH_CI_STATIC_MEDIA_CACHE: '1'
           NEXT_TELEMETRY_DISABLED: '1'
-          COACHING_TESTED_BASE: ${{ steps.coaching_owner.outputs.tested_base }}
+        run: node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs
+      - name: Build public documents while Core runs the identical coaching suite
+        if: steps.coaching_owner.outputs.tested_base != ''
+        env:
+          HH_PUBLIC_HTML_STATIC_PILOT: 'true'
+          HH_CI_STATIC_MEDIA_CACHE: '1'
+          NEXT_TELEMETRY_DISABLED: '1'
         shell: bash
         run: |
           set -euo pipefail
           node scripts/build-public-html-snapshots.mjs --prepare
-          if [[ -n "$COACHING_TESTED_BASE" ]]; then
-            # The protected owner proof pins this lifecycle. Only defer the
-            # identical coaching suite. Keep every other test and generator.
-            node scripts/ensure-owner-video-renderer.mjs
-            node scripts/cache-ancient-coaching-photos.mjs
-            node --test tests/psychic-alchemy-featured-video.test.mjs
-            node --test tests/public-coaching-discovery.test.mjs
-            node --test tests/tests-coaching-switchboard.test.mjs
-            npm_lifecycle_event=prebuild node scripts/generate-soft-ocean-melody.mjs
-            node scripts/build-public-card-artwork.mjs
-            node scripts/build-report-pdf-art.mjs
-            node scripts/prepare-my-coach-natural-mp4.mjs
-            npm --ignore-scripts run build
-          else
-            npm run build
-          fi
+          # The protected owner proof pins this lifecycle. Only defer the
+          # identical coaching suite. Keep every other test and generator.
+          node scripts/ensure-owner-video-renderer.mjs
+          node scripts/cache-ancient-coaching-photos.mjs
+          node --test tests/psychic-alchemy-featured-video.test.mjs
+          node --test tests/public-coaching-discovery.test.mjs
+          node --test tests/tests-coaching-switchboard.test.mjs
+          npm_lifecycle_event=prebuild node scripts/generate-soft-ocean-melody.mjs
+          node scripts/build-public-card-artwork.mjs
+          node scripts/build-report-pdf-art.mjs
+          node scripts/prepare-my-coach-natural-mp4.mjs
+          npm --ignore-scripts run build
           node scripts/build-public-html-snapshots.mjs
       - name: Restore production-owned Playwright browsers (read-only)
         if: steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.source_only != 'true'

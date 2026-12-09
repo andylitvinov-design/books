@@ -41,6 +41,10 @@ const CI_ROUTING_ONLY = new Set([
   // helper. Their workflow/contract edits do not change the video runtime.
   '.github/workflows/ia-v2.yml',
   '.github/workflows/release-reaudit.yml',
+  // Public snapshot/job and Services test routing are detached CI inputs.
+  '.github/workflows/hh-public-performance-audit.yml',
+  'scripts/ci-public-services-plan.mjs',
+  'tests/ci-public-services-plan.test.mjs',
   'tests/ci-workflow-globs.test.mjs',
 ]);
 
