@@ -1,3 +1,10 @@
+// Keep modular admission and content checks in the existing mandatory coaching specialist entrypoint.
+import './coach-module-registry.test.mjs'
+import './coach-module-admission.test.mjs'
+import './coach-module-projection.test.mjs'
+import './coach-module-content.test.mjs'
+import './coach-module-media-preferences.test.mjs'
+import './coach-module-runtime.test.mjs'
 import {coachSkillLocalizedInstruction} from '../lib/coaching/coach-personality-v4-localization.mjs'
 import {COACH_V4_NEW_KEYS,COACH_V4_GROUPS} from '../lib/coaching/coach-personality-v4.mjs'
 import test from 'node:test'
@@ -403,4 +410,21 @@ test('authenticated shared skill loader never substitutes defaults for a failed 
  assert.deepEqual(defaults.settings,{})
  const anonymous=await load(async()=>{throw Error('must not read')}).withSavedCoachSkillPolicy(config,null,persona,null,'relax')
  assert.deepEqual(anonymous.settings,{})
+})
+
+test('Carmen canonical compiler and admission stay consistent without provider calls',async()=>{
+ const {CARMEN_ADMITTED}=await import('../lib/coaching/carmen-catalog-profile.mjs')
+ const {verifyCarmenCanonicalContract,verifyCarmenPreferenceRollback}=await import('./fixtures/carmen-canonical-contract.mjs')
+ const status=CARMEN_ADMITTED?'enabled':'closed'
+ assert.equal(verifyCarmenCanonicalContract(),status)
+ assert.equal(verifyCarmenPreferenceRollback(),status)
+ if(!CARMEN_ADMITTED){
+  const {spawnSync}=await import('node:child_process')
+  const {fileURLToPath}=await import('node:url')
+  const loader=fileURLToPath(new URL('./fixtures/carmen-admission-test-loader.mjs',import.meta.url))
+  const fixtureUrl=new URL('./fixtures/carmen-canonical-contract.mjs',import.meta.url).href
+  const script='import assert from "node:assert/strict";import {verifyCarmenCanonicalContract,verifyCarmenPreferenceRollback} from '+JSON.stringify(fixtureUrl)+';assert.equal(verifyCarmenCanonicalContract(),"enabled");assert.equal(verifyCarmenPreferenceRollback(),"enabled");'
+  const child=spawnSync(process.execPath,['--import',loader,'--input-type=module','-e',script],{encoding:'utf8',timeout:30000})
+  assert.equal(child.status,0,child.stderr||child.error?.message)
+ }
 })
