@@ -1,4 +1,4 @@
-import {coachSpeechStyleRecord} from '../lib/coaching/coach-speech-style.mjs'
+import {defaultCoachSpeechStyle,resolveCoachSpeechStyle} from '../lib/coaching/coach-speech-style.mjs'
 import {spawnSync} from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -66,7 +66,14 @@ test('all registered public and runtime slices share exact IDs and the same skil
  for(const p of COACH_MODULE_PACKAGES.all){
   const id=p.id,r=COACH_RUNTIME_PACKAGES[id]
   assert.equal(r.skillScores,p.skillScores);assert.equal(Object.keys(p.skillScores).length,49)
- for(const v of p.voiceProfiles){const style=coachSpeechStyleRecord(v);assert.deepEqual([style.sentenceFlow,style.expressiveEmphasis,style.transitionStyle],p.speechStyle)}
+ for(const v of p.voiceProfiles){
+  const style=defaultCoachSpeechStyle(v.personaId,v.locale)
+  assert.deepEqual([style.delivery.sentenceFlow,style.delivery.expressiveEmphasis,style.delivery.transitionStyle],p.speechStyle)
+  const stored={...style,revision:2,delivery:{sentenceFlow:'connected',expressiveEmphasis:'nuanced',transitionStyle:'flowing'}}
+  const selected=resolveCoachSpeechStyle(v.personaId,v.locale,{source:'database-verified',speechStyle:stored})
+  assert.equal(selected.source,'database-verified');assert.deepEqual(selected.profile.delivery,stored.delivery)
+  assert.equal(resolveCoachSpeechStyle(v.personaId,v.locale,{source:'unverified',speechStyle:stored}).profile.revision,1)
+ }
   assert.deepEqual(COACH_MODULE_CORE_CONTENT.get(id),r.coreContent)
   assert.deepEqual(COACH_MODULE_DIALOGUE_CONTENT.get(id),r.dialogueContent)
   assert.deepEqual(COACH_MODULE_OPENING_CONTENT.get(id),r.openingContent)

@@ -1,4 +1,4 @@
-import {coachSpeechStyleRecord} from '../../lib/coaching/coach-speech-style.mjs'
+import {defaultCoachSpeechStyle} from '../../lib/coaching/coach-speech-style.mjs'
 import {coachLiveVoiceProfile} from '../../lib/coaching/coach-live-voice-profiles.mjs'
 // Actual shared source, synthetic character only in this isolated child process.
 import assert from 'node:assert/strict'
@@ -30,9 +30,10 @@ for(const locale of ['ru','en','es']){
  const other=locale==='ru'?'Kore':'Despina'
  assert.throws(()=>normalizeGeminiFreeLiveStart({...start,voiceName:other}))
  assert.throws(()=>geminiFreeLiveSetup({...normalizeGeminiFreeLiveStart(start),voiceName:other}))
- const style=coachSpeechStyleRecord(coachLiveVoiceProfile(id,locale))
- assert.deepEqual([style.sentenceFlow,style.expressiveEmphasis,style.transitionStyle],['crisp','gentle','direct'])
- assert.match(setup.systemInstruction.parts[0].text,/LIVE SPEECH STYLE/)
+ assert.equal(coachLiveVoiceProfile(id,locale).voiceName,voiceName)
+ const style=defaultCoachSpeechStyle(id,locale)
+ assert.deepEqual([style.delivery.sentenceFlow,style.delivery.expressiveEmphasis,style.delivery.transitionStyle],['crisp','gentle','direct'])
+ assert.ok(setup.systemInstruction.parts[0].text.includes('SPEECH STYLE '+style.version))
  if(locale==='es')assert.match(setup.systemInstruction.parts[0].text,/Speak natural idiomatic Spanish/)
  assert.equal(coachIntroAudioPath(id,locale),'/api/coaching/intro/'+locale+'/'+id+'?v=17')
  assert.equal(editorialCoachArchivePath(id,locale),'/api/coaching/intro/'+locale+'/'+id+'-v17')

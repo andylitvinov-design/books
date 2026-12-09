@@ -11,11 +11,11 @@ import {nativeVisibleProtocolFields} from '@/lib/coaching/native-rehearsal-proto
 import {nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
 
 const copy={
- ru:{title:'Учебный протокол',notice:'Проверяйте только нейтральные вымышленные примеры. Нажатие «Подтвердить ответ» автоматически сохраняет именно этот ответ в личном Daybook. Личные сведения и непроверенные ответы не сохраняются.',remove:'Пропустить ответ',skipped:'Пропущено',saving:'Сохраняем проверенные ответы…',saved:'Проверенные примеры сохранены в Daybook.',error:'Сохранение не подтверждено. Повторите отправку; не очищайте данные сайта до подтверждения.',retry:'Повторить сохранение',pending:'Ожидает ответа',candidate:'Учебный ответ · не проверен',reviewed:'Разрешено сохранение',stored:'Сохранён в Daybook',verify:'Подтвердить ответ',changed:'Новый вариант · требует подтверждения',noFields:'Нет полей учебного протокола на этом этапе.',archive:'Открыть Daybook'},
- en:{title:'Practice protocol',notice:'Review only neutral fictional examples. “Confirm answer” automatically saves that answer to your private Daybook. Do not save personal details or unreviewed answers.',remove:'Skip answer',skipped:'Skipped',saving:'Saving reviewed answers…',saved:'Reviewed examples saved in Daybook.',error:'Save not confirmed. Retry; do not clear site data until confirmed.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',reviewed:'Approved for saving',stored:'Saved in Daybook',verify:'Confirm answer',changed:'New answer · needs confirmation',noFields:'No example protocol fields in this stage.',archive:'Open Daybook'}
+ ru:{title:'Учебный протокол',notice:'Проверяйте только нейтральные вымышленные примеры. Проверенные обычные ответы сохраняются после записи черновика, если автосохранение включено. Остальные ответы можно подтвердить вручную. Черновая расшифровка сохраняется отдельно; её наличие не подтверждает правильность ответа.',remove:'Пропустить ответ',skipped:'Пропущено',saving:'Сохраняем проверенные ответы…',saved:'Проверенные примеры сохранены в Daybook.',error:'Сохранение не подтверждено. Повторите отправку; не очищайте данные сайта до подтверждения.',retry:'Повторить сохранение',pending:'Ожидает ответа',candidate:'Учебный ответ · не проверен',reviewed:'Разрешено сохранение',stored:'Сохранён в Daybook',verify:'Подтвердить ответ',changed:'Новый вариант · требует подтверждения',noFields:'Нет полей учебного протокола на этом этапе.',archive:'Открыть Daybook'},
+ en:{title:'Practice protocol',notice:'Review only neutral fictional examples. Verified informational answers are saved after draft storage when automatic saving is enabled. Other answers can be confirmed manually. The draft transcript is stored separately; its existence does not verify an answer.',remove:'Skip answer',skipped:'Skipped',saving:'Saving reviewed answers…',saved:'Reviewed examples saved in Daybook.',error:'Save not confirmed. Retry; do not clear site data until confirmed.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',reviewed:'Approved for saving',stored:'Saved in Daybook',verify:'Confirm answer',changed:'New answer · needs confirmation',noFields:'No example protocol fields in this stage.',archive:'Open Daybook'}
 }
 const empty={state:'idle',revision:0,reviewed:[],saved:[],excluded:[]}
-function ProtocolFieldChecks({ru,row,checked,persisted}){
+export function ProtocolFieldChecks({ru,row,checked,persisted}){
  const recorded=Boolean(row)
  const capturedLabel=ru?'Пункт записан':'Answer captured'
  const correctLabel=ru?'Данные корректны':'Answer verified'
@@ -25,27 +25,28 @@ function ProtocolFieldChecks({ru,row,checked,persisted}){
   <span hidden data-native-save-check={persisted?'true':'false'}/>
  </span>
 }
-export default function NativeRehearsalProtocol({spec,snapshot,accountId,running=false,reviewStateRef}){
+export default function NativeRehearsalProtocol({spec,snapshot,accountId,running=false,reviewStateRef,reviewOnlyEntry=null}){
  const mini=spec.mode==='relax-preferences',ru=spec.locale==='ru'
- const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Нажатие «Подтвердить ответ» сохраняет выбранный ответ в личном Daybook. Самооценка напряжения сохраняется отдельно в этой же записи только после вашего подтверждения. Весь разговор не сохраняется.':'Only neutral exercise choices appear here. Confirming an answer saves that choice to your private Daybook. Your optional tension rating is saved to the same entry only with your confirmation. The full conversation is not saved.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',saving:ru?'Сохраняем ответы…':'Saving answers…',saved:ru?'Ответы сохранены в Daybook.':'Exercise choices saved in Daybook.',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale],controller=useRef(null)
+ const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Проверенные нейтральные варианты автоматически сохраняются после записи черновика, если автосохранение включено. Согласия подтверждаются отдельно. Самооценка напряжения сохраняется отдельно в этой же записи только после вашего подтверждения. Черновая расшифровка сохраняется отдельно и перепроверяется.':'Only neutral exercise choices appear here. Verified neutral choices are saved after draft storage when automatic saving is enabled. Consent is confirmed separately. Your optional tension rating is saved to the same entry only with your confirmation. The draft transcript is saved separately and rechecked.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',saving:ru?'Сохраняем ответы…':'Saving answers…',saved:ru?'Ответы сохранены в Daybook.':'Exercise choices saved in Daybook.',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale],controller=useRef(null)
  const [status,setStatus]=useState(empty),[reviewRejected,setReviewRejected]=useState(false)
  const excluded=status.excluded??[]
  const controllerScope=useRef(null)
  const sessionId=snapshot?.id
  useEffect(()=>{
   if(!sessionId||!accountId){setStatus(empty);return}
-  const item=nativeReviewedSaveSession({sessionId,accountId,spec,create:()=>{
-   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
-   const localDay=localJournalDay(new Date().toISOString(),timezone)
+  const reviewOnly=Boolean(reviewOnlyEntry)
+  const item=nativeReviewedSaveSession({sessionId,accountId,spec,...(reviewOnly?{reviewOnly:true,minimumRevision:reviewOnlyEntry.revision}:{}),create:()=>{
+   const timezone=reviewOnlyEntry?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
+   const localDay=reviewOnlyEntry?.localDay||localJournalDay(new Date().toISOString(),timezone)
    const saver=createNativeJournalSaver(appFetch,accountId,spec)
-   return createNativeReviewedAutosave({sessionId,accountId,spec,timezone,localDay,stage:saver.stage,save:(draft,operation)=>saver.save(draft,operation)})
+   return createNativeReviewedAutosave({sessionId,accountId,spec,timezone,localDay,...(reviewOnly?{restored:reviewOnlyEntry,reviewOnly:true}:{}),stage:saver.stage,save:(draft,operation,context)=>saver.save(draft,operation,context)})
   }})
   controller.current=item;controllerScope.current={sessionId,accountId,spec}
   const unsubscribe=item.subscribe(setStatus)
   const retry=()=>{if(item.status().state==='error')void item.flush()}
   window.addEventListener('online',retry)
   return ()=>{unsubscribe();window.removeEventListener('online',retry);if(controller.current===item){controller.current=null;controllerScope.current=null}}
- },[sessionId,accountId,spec])
+ },[sessionId,accountId,spec,reviewOnlyEntry])
  const rows=(snapshot?.rows||[]).filter(row=>!excluded.some(x=>x.fieldId===row.fieldId&&x.status===row.status&&x.value===row.value))
  const byField=new Map(rows.map(row=>[row.fieldId,row]))
  const visibleFields=nativeVisibleProtocolFields(spec,[...rows,...status.reviewed])
@@ -107,7 +108,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
     })}</dl>
    </section>
   })}
-  {pendingRows.length>0&&<><p className={styles.compactSummary}>{ru?'Проверьте нейтральные ответы. Личные сведения и весь разговор не сохраняются.':'Review these neutral answers. Personal details and the full conversation are not saved.'}</p><button className={styles.save} type="button" data-native-confirm-all disabled={!sessionId||!accountId} onClick={()=>confirmMany(pendingRows)}>{ru?'Подтвердить и сохранить':'Confirm and save'} ({pendingRows.length})</button></>}
+  {pendingRows.length>0&&<><p className={styles.compactSummary}>{ru?'Проверьте нейтральные ответы. Исходные слова остаются в отдельном черновике.':'Review these neutral answers. The original words remain in the separate draft.'}</p><button className={styles.save} type="button" data-native-confirm-all disabled={!sessionId||!accountId} onClick={()=>confirmMany(pendingRows)}>{ru?'Подтвердить и сохранить':'Confirm and save'} ({pendingRows.length})</button></>}
   {reviewRejected&&<p role="alert" data-native-review-rejected>{ru?'Ответ не принят для сохранения. Проверьте его и повторите подтверждение.':'The answer was not accepted for saving. Check it and confirm again.'}</p>}
   {status.state==='saving'&&<p role="status">{t.saving}</p>}
   {status.state==='saved'&&storedCount>0&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook?program=express-relax#express-protocol-'+spec.coachId}>{t.archive}</a></p>}
