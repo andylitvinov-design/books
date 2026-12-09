@@ -1,3 +1,4 @@
+import {spawnSync} from 'node:child_process'
 // Full source integration, run in the existing coaching release suite.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -33,4 +34,14 @@ test('module admission is consistent in roster, catalog, skills, and numeric/leg
   assert.ok(getCoachPersona(id))
   for(const locale of ['ru','en'])assert.equal(approvedGeminiVoice(id,locale),coachLiveVoiceProfile(id,locale).voiceName)
  }
+})
+
+// Real provider-independent execution in a disposable child process only.
+// Release evidence is never modified on disk or supplied by a user/request.
+test('both staged personas exercise the shared canonical runtime with test-only acceptance',()=>{
+ const loader=new URL('./fixtures/coach-module-dual-admission-loader.mjs',import.meta.url)
+ const contract=new URL('./fixtures/coach-module-dual-admission-contract.mjs',import.meta.url)
+ const child=spawnSync(process.execPath,['--import',loader.href,contract.pathname],{encoding:'utf8',timeout:30000})
+ assert.equal(child.status,0,[child.error?.message,child.stdout,child.stderr].filter(Boolean).join('\n'))
+ assert.match(child.stdout,/MODULE_DUAL_ADMISSION_CONTRACT_OK/)
 })

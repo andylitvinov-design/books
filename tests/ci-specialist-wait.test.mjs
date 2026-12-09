@@ -1847,18 +1847,18 @@ test('final gate refreshes pending mergeability only for an eligible complete tr
  const files={base:new Map(),current:new Map(),testedMergeSha:f.tested,changedRows:[
   ...f.rows,{filename:'.github/workflows/hh-pr-core-release.yml',status:'M'},
  ]};
- async function gate({tree=f.commits[f.current].tree,delta=f.cmp,refresh=f.live}={}) {
+ async function gate({tree=f.commits[f.current].tree,delta=f.cmp,
+   initial={...f.live,mergeable:null,merge_commit_sha:null},afterWait=()=>f.live}={}) {
   const waits=[];
-  let ready=false;
   const api={
-   pr:async()=>ready?refresh:{...f.live,mergeable:null,merge_commit_sha:null},
+   pr:async()=>waits.length ? afterWait(waits.length) : initial,
    target:async()=>f.target,
    compare:async()=>delta,
    commit:async id=>id===f.current?{...f.commits[id],tree}:f.commits[id],
    runs:async()=>[],
   };
   const verdict=verify(api,f.ctx,files,{
-   maxWaitMs:10000,sleep:async ms=>{waits.push(ms);ready=true;},
+   maxWaitMs:10000,sleep:async ms=>{waits.push(ms);},
   });
   return {verdict,waits};
  }
@@ -1873,7 +1873,20 @@ test('final gate refreshes pending mergeability only for an eligible complete tr
  ]}});
  await assert.rejects(lockfile.verdict,/PRODUCTION_BASE_CHANGED/);
  assert.deepEqual(lockfile.waits,[]);
- const conflict=await gate({refresh:{...f.live,mergeable:false}});
+ const conflict=await gate({afterWait:()=>({...f.live,mergeable:false})});
  await assert.rejects(conflict.verdict,/MERGE_CONFLICT/);
  assert.deepEqual(conflict.waits,[1000]);
+
+ const stale={...f.live,base:{...f.live.base,sha:f.target},merge_commit_sha:f.tested};
+ const recovered=await gate({initial:stale,afterWait:attempt=>attempt===1?stale:f.live});
+ assert.equal((await recovered.verdict).acceptedBase,f.target);
+ assert.deepEqual(recovered.waits,[1000,2000]);
+ const stillStale=await gate({initial:stale,afterWait:()=>stale});
+ await assert.rejects(stillStale.verdict,/PRODUCTION_BASE_CHANGED/);
+ assert.deepEqual(stillStale.waits,[1000,2000,4000]);
+ const staleLockfile=await gate({initial:stale,delta:{...f.cmp,files:[
+  ...f.cmp.files,{filename:'package-lock.json',status:'modified'},
+ ]}});
+ await assert.rejects(staleLockfile.verdict,/PRODUCTION_BASE_CHANGED/);
+ assert.deepEqual(staleLockfile.waits,[]);
 });

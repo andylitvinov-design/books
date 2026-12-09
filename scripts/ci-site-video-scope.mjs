@@ -41,6 +41,10 @@ const CI_ROUTING_ONLY = new Set([
   // helper. Their workflow/contract edits do not change the video runtime.
   '.github/workflows/ia-v2.yml',
   '.github/workflows/release-reaudit.yml',
+  // Public snapshot/job and Services test routing are detached CI inputs.
+  '.github/workflows/hh-public-performance-audit.yml',
+  'scripts/ci-public-services-plan.mjs',
+  'tests/ci-public-services-plan.test.mjs',
   'tests/ci-workflow-globs.test.mjs',
 ]);
 
@@ -149,7 +153,7 @@ export function exactCoreIdentityLog(log, identity, run) {
     markers[0]>checkout+1 && markers[0]<readiness && lines[markers[0]].trim()===wanted;
 }
 
-function inspectCoreBuild(identity, read) {
+function inspectCoreBuild(identity, read, matchesRuntime = () => true) {
   const unavailable = {proof:null,pending:false};
   if (!identity || typeof read!=='function') return unavailable;
   try {
@@ -181,7 +185,8 @@ function inspectCoreBuild(identity, read) {
       if (index===0 && run.status==='in_progress' && job.status==='in_progress' &&
           (build.status==='in_progress' || built)) pending = true;
       if (!built || job.status!=='completed' || job.conclusion!=='success') continue;
-      if (exactCoreIdentityLog(read(prefix+'/jobs/'+job.id+'/logs',true),identity,run))
+      const log = read(prefix+'/jobs/'+job.id+'/logs',true);
+      if (exactCoreIdentityLog(log,identity,run) && matchesRuntime(log))
         return {proof:{runId:run.id,attempt:run.run_attempt,jobId:job.id},pending:false};
     }
     return {proof:null,pending};
@@ -189,8 +194,24 @@ function inspectCoreBuild(identity, read) {
   return unavailable;
 }
 
-export function verifiedCompletedCoreBuild(identity, read) {
-  return inspectCoreBuild(identity, read).proof;
+export function verifiedCompletedCoreBuild(identity, read, matchesRuntime) {
+  return inspectCoreBuild(identity, read, matchesRuntime).proof;
+}
+
+export function matchesCoreCoachingRuntime(log, {imageVersion,nodeVersion,npmVersion}) {
+  if (![imageVersion,nodeVersion,npmVersion].every(value =>
+    typeof value === 'string' && /^\d+\.\d+\.\d+$/.test(value))) return false;
+  const group = name => {
+    const marker = '##[group]' + name;
+    const lines = log.split(/\r?\n/).map(line => line.replace(/^\S+Z\s+/, ''));
+    const start = lines.indexOf(marker);
+    const end = lines.indexOf('##[endgroup]', start + 1);
+    return start >= 0 && end > start ? lines.slice(start + 1, end) : [];
+  };
+  const image = group('Runner Image');
+  const runtime = group('Environment details');
+  return image.includes('Image: ubuntu-24.04') && image.includes('Version: ' + imageVersion) &&
+    runtime.includes('node: v' + nodeVersion) && runtime.includes('npm: ' + npmVersion);
 }
 
 export async function waitForCompletedCoreBuild(identity, makeReader, {now=Date.now,sleep=delay}={}) {
@@ -365,6 +386,12 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.met
       if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,
         'Prior real Core build reused on an identical proposed merge tree: run '+proof.runId+'\n');
     }else process.exitCode=1;
+  } else if (process.argv[2] === '--completed-core-proof') {
+    const proof = verifiedCompletedCoreBuild(exactCoreBuildIdentity(), coreBuildReader(), log =>
+      matchesCoreCoachingRuntime(log, {imageVersion:process.env.ImageVersion,
+        nodeVersion:process.versions.node, npmVersion:process.env.HH_PERF_NPM_VERSION}));
+    if (proof) console.log('HH_COMPLETED_CORE_BUILD: ' + JSON.stringify(proof));
+    else process.exitCode = 1;
   } else if(process.argv[2]==='--core-plan'){
     console.log(exactCoreBuildIdentity()?'REUSE_CANDIDATE':'INDEPENDENT_BUILD');
   } else if(process.argv[2]==='--core-proof'){
