@@ -1730,12 +1730,14 @@ function TestPlanSummary({ locale, planId, results, onBack }) {
 }
 
 
-function RunnerAnswerChoices({ definition, question, selected, onChoose, locale, disabled }) {
+function RunnerAnswerChoices({ definition, question, selected, onChoose, locale, disabled, oneTap = false }) {
   const min = question.min ?? definition.answerScale?.min
   const max = question.max ?? definition.answerScale?.max
-  const anchors = question.responseAnchors || definition.responseAnchors
-  // ONS4 asks eleven choices; a numeric selector prevents mobile overflow.
-  if (question.inputType === 'scale-select') return (
+  const numericOneTap = oneTap && ['scale-select','day-count'].includes(question.inputType)
+  const anchors = numericOneTap && question.inputType === 'day-count' ? null : question.responseAnchors || definition.responseAnchors
+  // Outside the course, retain the existing compact numeric selectors. In a
+  // one-tap lesson use real buttons, including for an unchanged revisited value.
+  if (!numericOneTap && question.inputType === 'scale-select') return (
     <label className="hh-day-count-select">
       <span>{locale === 'ru' ? 'Оценка по шкале (0–10)' : 'Rating on a 0–10 scale'}</span>
       <select aria-label={locale === 'ru' ? 'Оценка от 0 до 10' : 'Rating from 0 to 10'}
@@ -1750,7 +1752,7 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
       </select>
     </label>
   )
-  if (question.inputType === 'day-count') return (
+  if (!numericOneTap && question.inputType === 'day-count') return (
     <label className="hh-day-count-select">
       <span>{locale === 'ru' ? 'Количество дней за последние 30 дней (0–30)' : 'Number of days in the past 30 days (0–30)'}</span>
       <select aria-label={locale === 'ru' ? 'Количество дней' : 'Number of days'}
@@ -1765,7 +1767,8 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
   )
   return (
     <>
-      <div className={anchors ? 'hh-scale hh-scale-words' : 'hh-scale'}>
+      {numericOneTap && <p className="hh-runner-instructions">{(question.inputType === 'day-count' ? {ru:'Количество дней',en:'Number of days',es:'Número de días'} : {ru:'Оценка',en:'Rating',es:'Puntuación'})[locale] || (question.inputType === 'day-count' ? 'Number of days' : 'Rating')} ({min}–{max})</p>}
+      <div className={anchors ? 'hh-scale hh-scale-words' : 'hh-scale'} data-course-numeric-one-tap={numericOneTap ? 'true' : undefined}>
         {Array.from({ length: max - min + 1 }, (_, i) => min + i).map(value => (
           <button key={value} type="button" aria-pressed={selected === value}
             className={asrs6ChoiceClass(definition, question, value)}
@@ -1796,7 +1799,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
   const discoveryAutoAdvance=Boolean(discoveryExercise||sourceParams.get('from')==='self-discovery')
   const voiceScope=discoveryExercise?.session||(discoveryExercise?.lesson?'v13.1-l'+String(discoveryExercise.lesson).padStart(2,'0'):discoveryExercise?.exercise===3?discoveryExercise.theme:null)
   const [voiceMode,setVoiceMode]=useDiscoveryVoiceMode(voiceScope,discoveryExercise?.audio?'audio':'text')
-  const c = COPY[locale],
+  const c = locale==='es'?{...COPY.en,loading:'Abriendo tu espacio…',retry:'Reintentar',back:'Atrás',next:'Siguiente',saveExit:'Guardar y salir',saving:'Guardando…',saved:'Guardado de forma segura',unsaved:'Sin guardar',saveError:'No se ha guardado. Reintenta.',conflict:'El registro ha cambiado. Vuelve a cargar la versión guardada.',reload:'Volver a cargar',result:'Resultado',history:'Historial',tests:'Pruebas',optional:'Contexto opcional',skip:'Puedes omitirlo',nonDiagnostic:'Esta autoevaluación no es un diagnóstico.',decline:'Descartar',delete:'Eliminar',cancel:'Cancelar',error:'No se pudo completar la operación.',notFound:'No encontrado',reauth:'Vuelve a iniciar sesión.'}:COPY[locale],
     [run, setRun] = useState(null),
     [error, setError] = useState(null),
     [busy, setBusy] = useState(false),
@@ -1842,7 +1845,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           tap: 'Answers save automatically without changing pages.',
           guidedPrompt: 'Take your time. Choose the answer that feels closest to your experience.',
           part: 'Part',
-          question: 'Question',
+          question: locale==='es'?'Pregunta':'Question',
           switch: 'Test mode',
         }
 
@@ -1874,7 +1877,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     quickMinutes = def ? Math.max(1, Number(monitoringCatalogItem(def.key)?.durationMinutes) || Math.ceil(def.questions.length / 5)) : 1,
     guidedMinutes = Math.max(quickMinutes + 1, Math.ceil(quickMinutes * 1.4)),
     timeUnit = locale === 'ru' ? 'мин' : 'min',
-    timeframe = def?.key === 'hh-bach-flower-profile'
+    timeframe = locale==='es'&&def?.source?.translationStatus==='hh-forward-translation-unvalidated' ? (def.timeframe==='past-2-weeks'?'Durante las últimas dos semanas':def.timeframe==='past-30-days'?'Durante los últimos 30 días':'En general, no solo hoy') : def?.key === 'hh-bach-flower-profile'
       ? (locale === 'ru' ? 'Часть ответов относится к текущей ситуации, часть — к привычным эмоциональным реакциям. Отвечайте без спешки.' : 'Some statements describe your present situation; others concern your recurring emotional patterns. Answer at your own pace.')
       : def?.timeframe === 'past-6-months'
         ? (locale === 'ru' ? 'За последние 6 месяцев' : 'Over the past 6 months')
@@ -1891,8 +1894,9 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             : (locale === 'ru' ? 'В целом, не только сегодня' : 'In general, not only today')
   const compactV13=Boolean(discoveryExercise?.lesson&&v13LessonForDefinition(def,discoveryExercise.lesson))
   const autoAdvance=Boolean(def)&&discoveryAutoAdvance&&mode==='guided'&&!hasTraumaAdministration(def)
-  // A revisited select may retain its current value without firing onChange.
-  const manualGuidedNext=!autoAdvance||Boolean(question&&['scale-select','day-count'].includes(question.inputType)&&Object.prototype.hasOwnProperty.call(run?.answers||{},question.id))
+  // The compact course uses buttons even for numeric ranges; a repeated value
+  // is an intentional answer. Only legacy guided selects need manual Next.
+  const manualGuidedNext=!autoAdvance||Boolean(!compactV13&&question&&['scale-select','day-count'].includes(question.inputType)&&Object.prototype.hasOwnProperty.call(run?.answers||{},question.id))
   async function save(answers = {}, progress = index) {
     if (inflight.current || completion.current) return null
     inflight.current = true
@@ -2085,10 +2089,10 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       </details>
       {(def.source?.copyright || def.source?.citation) && (
         <details className="hh-secondary hh-runner-methodology">
-          <summary>{locale === 'ru' ? 'Источник и методика' : 'Source and methodology'}</summary>
+          <summary>{locale === 'ru' ? 'Источник и методика' : locale==='es'?'Fuente y metodología':'Source and methodology'}</summary>
           {def.source.copyright && <small>{def.source.copyright}</small>}
           {def.source.citation && <small>{def.source.citation}</small>}
-          {def.source.url && <a href={def.source.url} target="_blank" rel="noopener noreferrer">{locale === 'ru' ? 'Открыть оригинал' : 'Open original source'}</a>}
+          {def.source.url && <a href={def.source.url} target="_blank" rel="noopener noreferrer">{locale === 'ru' ? 'Открыть оригинал' : locale==='es'?'Abrir fuente original':'Open original source'}</a>}
         </details>
       )}
   </>)
@@ -2158,7 +2162,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       <Body key={compactV13?question?.id||'context':undefined} {...(golden?{className:discoveryGoldenStyles.runnerBody}:{})}>
       <p className="hh-runner-instructions">{hasTraumaAdministration(def) ? (def.key === 'itq-adult' ? 'Follow the instructions for each section below.' : 'During the past month') : timeframe}</p>
       {hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}
-      {def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
+      {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>}{def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
       <Asrs6SourceNotice definition={def} startedAt={run.startedAt} locale={locale} />
       {!compactV13&&voiceAllowed&&question&&<AssessmentVoice locale={locale} mode={voiceMode} onModeChange={next=>{setVoiceMode(next);if(next==='audio')setMode('guided')}} item={assessmentAudioItem(def,question)} enabled={mode==='guided'}/>}
 
@@ -2187,14 +2191,14 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           <legend>
             {def.key === 'hh-bach-flower-profile' && <p className="hh-kicker">{bachSectionName(question.section)}</p>}
             <TraumaSectionInstructions question={question} />
-            <h1>{question.text}</h1>
+            <h1 lang={def.instrumentLocale}>{question.text}</h1>
           </legend>
           {def.key === 'cdc-hrqol-4' && question.id === 'hrqol4.04' && run.answers['hrqol4.02'] === 0 && run.answers['hrqol4.03'] === 0 && (
             <p className="hh-muted">{locale === 'ru' ? 'По правилам CDC, если физически и психологически нездоровых дней не было, здесь выберите 0.' : 'CDC guidance: if physical and mental unhealthy days were both 0, select 0 here.'}</p>
           )}
           <RunnerAnswerChoices definition={def} question={question}
             selected={pendingChoice?.questionId===question.id?pendingChoice.value:run.answers[question.id]} onChoose={value => chooseAnswer(value)}
-            locale={locale} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} />
+            oneTap={compactV13&&autoAdvance} locale={locale} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} />
         </fieldset>
       ) : (
         <div className="hh-runner-complete">

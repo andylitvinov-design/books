@@ -636,3 +636,24 @@ test('native one-tap entry keeps trusted playback unlock while awaiting saved co
  assert.match(hook,/pending\?\.scope===scope\?pending.request:appFetch/)
  assert.match(hook,/signal\?\.aborted\|\|!check\(v\)/)
 })
+
+test('greeting browser draft reads follow only the current and explicit adjacent portrait',()=>{
+ const browser=read('scripts/verify-my-coach-greeting-journey.mjs')
+ const source=browser.slice(browser.indexOf('function greetingDraftReadScope('),browser.indexOf('export async function verifyMyCoachGreetingJourney('))
+ assert.ok(source.startsWith('function greetingDraftReadScope('))
+ const readScope=new Function(source+';return greetingDraftReadScope')()
+ for(const [active,pending] of [['merlin',null],['merlin','harry'],['harry',null],['harry','merlin'],['merlin','genie']]){
+  for(const lesson of ['clarity_day_1','clarity_day_2','introductory',null])
+   for(const requested of ['merlin','harry','genie','alex',null]){
+    const expected=lesson==='clarity_day_1'&&(requested===active||
+      (requested===pending&&pending!==null&&((active==='merlin'&&pending==='harry')||(active==='harry'&&pending==='merlin'))))
+    assert.equal(readScope(lesson,requested,active,pending),expected)
+   }
+ }
+ assert.ok(browser.includes("assert.equal(body.personaId,'merlin')"))
+ assert.ok(browser.includes("assert.deepEqual(acquaintancePreviews,['prepare-text'])"))
+ assert.ok(browser.includes("assert.deepEqual(acquaintancePreviews,[])"))
+ assert.ok(browser.includes("pendingDraftCoach=destination"))
+ assert.ok(browser.includes("activeDraftCoach=destination"))
+ assert.ok(browser.includes("url.pathname==='/'+routeLocale+'/coaching/sessions'&&url.searchParams.get('coach')===destination"))
+})
