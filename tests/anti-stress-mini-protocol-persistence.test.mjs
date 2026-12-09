@@ -139,8 +139,9 @@ test('excluded neutral answers survive panel remount and cannot be autosaved wit
 test('current Express coverage counts executable questions and preserves optional historical answers',()=>{
  for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max','caesar'])for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[undefined]:[ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true,...(release?{scenarioReleaseId:release}:{})})
-  const expected=personaId!=='caesar'&&(release===ACTIVE_EXPRESS_SCENARIO_RELEASE||personaId==='genie')?5:6
-  assert.equal(spec.fields.length,6,'the published schema and historical field IDs remain intact')
+  const deep=personaId!=='caesar'&&release===ACTIVE_EXPRESS_SCENARIO_RELEASE
+  const expected=deep?6:personaId==='genie'?5:6
+  assert.equal(spec.fields.length,deep?7:6,'only the new edition adds explicit readiness to finish')
   const required=nativeRequiredProtocolFields(spec)
   assert.equal(required.length,expected)
   const rows=required.map(field=>({fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}))
@@ -150,10 +151,10 @@ test('current Express coverage counts executable questions and preserves optiona
   const note={...nativeRehearsalJournalDraft(snapshot,opts),revision:2}
   const preview=nativeRecoveryProtocolPreview({kind:'resume',entry:note,cursor:'neutral_anchor',elapsed:null},spec)
   assert.equal(preview.fields.length,expected)
-  if(expected===5){
+  if(deep||expected===5){
    const reflection=spec.fields.find(field=>field.id==='coach_reflection')
    const history=[...rows,{fieldId:reflection.id,label:reflection.label,status:'candidate',value:reflection.options[0].value}]
-   assert.equal(nativeVisibleProtocolFields(spec,history).length,6,'an explicitly reviewed optional answer remains visible')
+   assert.equal(nativeVisibleProtocolFields(spec,history).length,expected+1,'an explicitly reviewed optional answer remains visible')
   }
  }
 })
