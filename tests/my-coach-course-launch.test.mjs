@@ -679,3 +679,26 @@ test('Express action selects the current authorized Clarity scenario without a g
   run({...scope,greetingStarted:false,directCoaching:false},true);assert.deepEqual(calls,[])
  }
 })
+
+test('signed-out direct Express entry requests authentication without starting a session or voice',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const start=greeting.indexOf(' function authorizeDirectCoaching(')
+ const source=greeting.slice(start,greeting.indexOf(' return <div',start))
+ assert.ok(start>0&&source.includes('gate.begin'))
+ const run=Function('scope','with(scope){'+source+';authorizeDirectCoaching()}')
+ for(const lang of ['ru','en','es']){
+  const calls=[]
+  const scope={directCoaching:true,accountSaving:false,launchIntent:{kind:'authorize',action:'clarity_day_2'},entryPending:false,
+   gate:{busy:false,begin:action=>calls.push(action)},chosen:{current:false},switching:{current:false},lang,
+   onStart:()=>assert.fail('Authentication must not start a session'),openNativeVoice:()=>assert.fail('Authentication must not start voice')}
+  run(scope)
+  assert.deepEqual(calls,[{id:'clarity_day_2',locale:lang}])
+  for(const blocked of [{directCoaching:false},{accountSaving:true},{launchIntent:{kind:'session'}},{entryPending:true},
+   {gate:{...scope.gate,busy:true}},{chosen:{current:true}},{switching:{current:true}}]){
+   calls.length=0;run({...scope,...blocked});assert.deepEqual(calls,[])
+  }
+ }
+ // The guest's authentication action cannot inherit the account-only start lock.
+ assert.match(greeting,/data-coach-direct-coaching-sign-in disabled=\{entryPending\|\|gate\.busy\} onClick=\{authorizeDirectCoaching\}/)
+ assert.match(greeting,/Boolean\(courseRunId&&!accountSaving\)/)
+})

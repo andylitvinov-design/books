@@ -67,6 +67,76 @@ function assertDirectorAndDaybook(tuple, personaId, locale, checkpoints) {
   return daybook
 }
 
+// Exercise an expired account on a bookmarked bound entry. Authentication uses
+// an intercepted HTTPS hop; no real Google account or private record is used.
+export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'})
+  const path='/'+locale+'/coaching/sessions?coach=merlin&clarityDay=2&courseRunId='+runId+'&entry=express-coaching'
+  const oauthUrl='https://my-coach-oauth.invalid/return'
+  let signedIn=false
+  const authorizations=[],starts=[],errors=[]
+  try{
+    await context.addInitScript(()=>{
+      window.__hhCaptureAttempts=0
+      if(navigator.mediaDevices)Object.defineProperty(navigator.mediaDevices,'getUserMedia',{
+        value:async()=>{window.__hhCaptureAttempts++;throw new Error('Synthetic fixture has no microphone')},
+      })
+    })
+    await context.routeWebSocket('**/*',socket=>{if(!socket.url().includes('/_next/'))starts.push(socket.url());socket.close()})
+    await context.route('**/*',route=>{
+      const request=route.request(),url=new URL(request.url())
+      if(request.url()===oauthUrl&&request.method()==='GET'){
+        signedIn=true
+        return route.fulfill({status:302,headers:{location:origin+path+'&hh_resume=my-coach-action'}})
+      }
+      if(url.origin!==origin)return route.abort()
+      if(!url.pathname.startsWith('/api/'))return request.method()==='GET'?route.continue():route.abort()
+      if(url.pathname==='/api/app/bootstrap')return signedIn?
+        route.fulfill({json:{account:{id:account,onboardingState:'active'},results:[],runs:[],requests:[],consents:[],services:[]}}):
+        route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}})
+      if(url.pathname==='/api/app/auth/status')return signedIn?route.fulfill({json:{authenticated:true}}):route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}})
+      if(url.pathname==='/api/app/auth/start'){
+        assert.equal(request.method(),'POST')
+        const body=request.postDataJSON()
+        assert.equal(body.returnPath,path,'Google continuation must retain the exact bound entry')
+        assert.equal(body.locale,locale)
+        assert.equal(body.continueTo,'my-coach-action')
+        assert.equal(body.provider,'google')
+        authorizations.push(body.returnPath)
+        return route.fulfill({json:{redirectUrl:oauthUrl}})
+      }
+      if(url.pathname==='/api/app/my-coach/engines')return route.fulfill({json:{schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,clarity_live_ready:false}})
+      if(/\/(?:live-token|live-context|live-checkpoint|session)$/.test(url.pathname)||request.method()!=='GET'&&/^\/api\/app\/(?:my-coach\/|clarity-course)/.test(url.pathname))starts.push(url.pathname)
+      return route.fulfill({status:503,json:{error:'SYNTHETIC_OFFLINE'}})
+    })
+    const page=await context.newPage()
+    page.on('pageerror',error=>errors.push(error.message))
+    await page.goto(origin+path,{waitUntil:'domcontentloaded',timeout:90000})
+    const signIn=page.locator('[data-coach-direct-coaching-sign-in]')
+    await signIn.waitFor({timeout:20000})
+    await page.waitForFunction(()=>!document.querySelector('[data-coach-direct-coaching-sign-in]')?.disabled)
+    assert.equal(await page.locator('[data-coach-greeting-cinema]').count(),0)
+    assert.equal(await page.locator('[data-coach-direct-coaching-start]').count(),0)
+    assert.deepEqual(authorizations,[])
+    assert.deepEqual(starts,[])
+    await signIn.click()
+    const dialog=page.locator('[data-hh-google-join="coach"]')
+    await dialog.waitFor()
+    const returned=page.waitForNavigation({waitUntil:'domcontentloaded',timeout:20000})
+    await dialog.locator('[data-hh-google-join-action]').click()
+    await returned
+    await page.locator('[data-coach-direct-coaching-start]').waitFor({timeout:20000})
+    await page.waitForFunction(()=>!new URL(location.href).searchParams.has('hh_resume'))
+    assert.equal(page.url(),origin+path)
+    assert.equal(await signIn.count(),0)
+    assert.equal(await page.locator('[data-coach-greeting-cinema]').count(),0)
+    assert.deepEqual(authorizations,[path])
+    assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+    assert.deepEqual(starts,[],'Signing in cannot start or resume a session or provider')
+    assert.deepEqual(errors,[])
+  }finally{await context.close()}
+}
+
 // Only the exact current portrait and its explicit next destination may read
 // the synthetic Clarity draft during the arrow transition. Never authorize
 // a POST, different lesson, account, or arbitrary persona through this rule.
@@ -76,6 +146,7 @@ function greetingDraftReadScope(selected, requestedCoach, activeCoach, pendingCo
     ((activeCoach==='merlin'&&pendingCoach==='harry')||(activeCoach==='harry'&&pendingCoach==='merlin'))
   ))
 }
+
 
 export async function verifyMyCoachGreetingJourney(browser, origin, locale, {explicit=false,routeLocale=locale}={}) {
   const context = await browser.newContext({
@@ -640,6 +711,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await gate.locator('#hh-greeting-course-voice').isVisible(),false)
       assert.deepEqual(starts,[])
     }
+    if(routeLocale===locale&&!explicit)await verifyDirectCoachingGuestEntry(browser,origin,locale)
     return tuple
   } catch(error) {
     // Preserve the actual failed synthetic document before context cleanup.

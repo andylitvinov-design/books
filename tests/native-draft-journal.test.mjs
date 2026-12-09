@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftSender,nativeDraftCaptureLimitReached} from '../lib/coaching/native-draft-journal.mjs'
-import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeDraftInformationalField,nativeDraftReviewCandidate,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeDraftInformationalField,nativeDraftReviewCandidate,createNativeRehearsalCapture,nativeDraftQuestionBinding} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
@@ -697,4 +697,53 @@ test('only an exact completed client reply settles raw evidence across lifecycle
  const handover=recheckNativeDraftHistory(sessionId,spec,[...first,...next])
  assert.equal(handover.rows[0]?.value,'Original caption','the old final remains available for manual review')
  assert.equal(handover.attempts[0].settled,false,'coach handover cannot invent a completed client turn')
+})
+
+
+test('natural neutral question wording becomes a draft candidate without granting automatic verification',async()=>{
+ const {nativeVerifiedEvidence}=await import('../lib/coaching/native-verified-promotion.mjs')
+ for(const [locale,question,answer] of [
+  ['ru','Какую часть этой темы можно рассмотреть подробнее?','Обычное распределение времени'],
+  ['en','What part of this topic could we explore in more detail?','Everyday time management']
+ ]){
+  const actual=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'mira'})
+  const field=actual.fields.find(f=>f.id==='situation')
+  assert.ok(field)
+  const spoken=(locale==='ru'?'Спасибо за пояснение. ':'Thank you for explaining. ')+question
+  assert.equal(nativeDraftQuestionBinding(actual,spoken)?.binding,'paraphrase')
+  const history=rawHistory(actual,[{coach:spoken},{client:answer}])
+  const checked=recheckNativeDraftHistory(sessionId,actual,history)
+  assert.equal(checked.rows.length,1)
+  assert.equal(checked.rows[0].fieldId,field.id)
+  assert.equal(checked.rows[0].value,answer)
+  assert.equal(checked.fieldEvidence[field.id].binding,'paraphrase')
+  assert.equal(checked.attempts[0].fieldId,field.id)
+  assert.equal(nativeDraftPresentation(createNativeRehearsalCapture(sessionId,actual).snapshot(),checked).rows[0].value,answer)
+  assert.equal(nativeVerifiedEvidence(actual,checked.rows[0],{eventCount:2,recheck:checked},()=>true),null)
+  for(const invalid of [question+' '+question,'“'+question+'”',locale==='ru'?'Например. '+question:'For example. '+question]){
+   assert.equal(nativeDraftQuestionBinding(actual,invalid),null)
+  }
+  const rejected=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:spoken},{client:answer,inputFinal:true},{inputRejected:true}]))
+  assert.equal(rejected.rows.length,0)
+  const exact=locale==='ru'?'Пример обычного распорядка':'An ordinary routine example'
+  const later=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:field.question},{client:exact},{coach:spoken},{client:answer}]))
+  assert.equal(later.rows[0].value,exact)
+  assert.equal(later.fieldEvidence[field.id].sequence,2)
+  assert.equal(later.fieldEvidence[field.id].binding,undefined)
+  const laterRejected=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:field.question},{client:exact},{coach:spoken},{client:answer,inputFinal:true},{inputRejected:true}]))
+  assert.equal(laterRejected.rows[0].value,exact)
+ }
+})
+test('Express Relax ordinary feedback variants remain review-only; no consent or rating aliases',()=>{
+ for(const [locale,question] of [['ru','Как вам это упражнение?'],['en','How did that exercise feel?']]){
+  const actual=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId:'mira',relaxPreferences:true,compactExpress:true})
+  const field=actual.fields.find(f=>f.id==='practice_feedback')
+  const answer=field.options[0].value
+  const binding=nativeDraftQuestionBinding(actual,question)
+  assert.equal(binding?.field.id,field.id)
+  const checked=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:question},{client:answer}]))
+  assert.equal(checked.rows[0]?.fieldId,field.id)
+  assert.equal(checked.fieldEvidence[field.id].binding,'paraphrase')
+  assert.equal(nativeDraftQuestionBinding(actual,locale==='ru'?'Можно начать упражнение?':'May we start the exercise?'),null)
+ }
 })
