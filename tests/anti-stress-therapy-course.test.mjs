@@ -695,8 +695,8 @@ test('Express continuation carries only a stage, persists stage-only drafts, and
 
 test('durable stage-only continuation across all nonpersonal native course formats and coaches',async()=>{
  const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalStageRail}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
- const {createNativeReviewedAutosave,findNativeSessionCheckpoint,readNativeGenericCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
- const {nativeContinuationCue,nativeCheckpointStage,nativeInitialCursor}=await import('../lib/coaching/native-session-continuity.mjs')
+ const {createNativeReviewedAutosave,findNativeSessionCheckpoint,readNativeGenericCheckpoint,nativeSharedClarityRecovery}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {nativeContinuationCue,nativeCheckpointStage,nativeInitialCursor,nativeProgressSnapshot}=await import('../lib/coaching/native-session-continuity.mjs')
  const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
  const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
  const id='11111111-1111-4111-8111-111111111111'
@@ -717,18 +717,42 @@ test('durable stage-only continuation across all nonpersonal native course forma
   queue.close()
   const rec=await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[partial],nextCursor:null})})
   assert.equal(rec.kind,'resume');assert.equal(rec.entry.id,id)
-  const cue=nativeContinuationCue(spec,rec.cursor)
-  assert.ok(cue.includes('CONTINUE_AT='+rec.continueAt));assert.ok(!cue.includes(answer)&&!cue.includes(id)&&!cue.includes('owner'))
+  const checkpoint=readNativeGenericCheckpoint(rec.entry,spec)
+  assert.ok(checkpoint)
+  // The runtime projects verified saved states for shared Clarity recovery.
+  // A legacy cursor alone must neither infer those states nor manufacture skips.
+  const progress=nativeSharedClarityRecovery(spec)?nativeProgressSnapshot(spec,checkpoint.rows,rec.cursor):null
+  const legacyCue=nativeContinuationCue(spec,rec.cursor)
+  assert.ok(legacyCue.includes('CONTINUE_AT='+rec.cursor))
+  assert.ok(!legacyCue.includes('INFORMATION_PROGRESS='))
+  const cue=nativeContinuationCue(spec,rec.cursor,progress)
+  if(progress){
+   const pending=spec.fields.find((candidate,index)=>index>0&&!['P2','optional'].includes(candidate.priority))
+   assert.ok(pending)
+   assert.equal(rec.continueAt,'f'+spec.fields.indexOf(pending))
+   assert.equal(progress.pendingFieldId,pending.id)
+   assert.deepEqual(progress.completedFieldIds,[field.id])
+   assert.deepEqual(progress.skippedFieldIds,[])
+   assert.ok(!spec.fields.some(candidate=>['P2','optional'].includes(candidate.priority)&&progress.remainingFieldIds.includes(candidate.id)))
+  }else assert.equal(cue,legacyCue)
+  assert.ok(cue.includes('CONTINUE_AT='+rec.continueAt))
+  for(const message of [cue,legacyCue])assert.ok(!message.includes(answer)&&!message.includes(id)&&!message.includes('owner'))
   assert.ok(antiStressNativeSetup({personaId,locale,courseSessionId},program).systemInstruction.parts[0].text.includes('NATIVE RESUME EXCEPTION'))
-  const resumed=createNativeRehearsalCapture(id,spec,{resumeCursor:rec.cursor})
+  const resumed=createNativeRehearsalCapture(id,spec,{resumeCursor:rec.cursor,progress})
   assert.equal(resumed.canPractice(),false);assert.equal(resumed.snapshot().rows.length,0)
   assert.equal(nativeCheckpointStage(spec,rec.cursor),spec.fields[Number(rec.cursor.slice(1))].stage)
   send(resumed,'coach',locale==='ru'?'Готовы продолжить?':'Are you ready to continue?')
   send(resumed,'client',locale==='ru'?'Да':'Yes')
   assert.equal(resumed.canPractice(),false)
+  assert.equal(resumed.checkpointCursor(),rec.continueAt)
   const next=spec.fields[Number(rec.continueAt.slice(1))],response=next.kind==='rating'?'3':locale==='ru'?'Обычный предмет':'An ordinary object'
   send(resumed,'coach',next.question);assert.ok(send(resumed,'client',response)?.rows.length)
-  assert.equal(resumed.canPractice(),true)
+  if(progress){
+   const remaining=progress.remainingFieldIds.filter(fieldId=>fieldId!==next.id)
+   assert.ok(remaining.length>0)
+   assert.equal(resumed.canPractice(),false,'fresh readiness and one answer cannot bypass remaining required fields')
+   assert.equal(resumed.checkpointCursor(),'f'+spec.fields.findIndex(candidate=>candidate.id===remaining[0]))
+  }else assert.equal(resumed.canPractice(),true)
   const restored=createNativeReviewedAutosave({...opts,restored:rec.entry})
   assert.equal(restored.status().saved[0].value,answer)
   assert.equal(restored.status().revision,partial.revision)

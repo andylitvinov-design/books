@@ -483,13 +483,23 @@ test('duplex refresh makes a distinct guarded route transition on iOS WebKit',as
  for(const device of [
    {...ipad,maxTouchPoints:0},
    {...standalone,userAgent:'Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/144.0'},
-   {...standalone,userAgent:standalone.userAgent+' CriOS/144.0'},
+   {...standalone,userAgent:standalone.userAgent+' CriOS/144.0',audioSession:undefined},
    {...standalone,userAgent:standalone.userAgent+' FxiOS/145.0'},
    {...standalone,userAgent:'iPhone Gecko/145 Firefox/145'},
    {...standalone,audioSession:undefined},
    {...standalone,get audioSession(){throw Error('unavailable')}},
  ])assert.equal(refreshCoachLiveDuplex(device,current),false)
  assert.deepEqual(writes,[])
+ const chrome={...standalone,userAgent:standalone.userAgent+' CriOS/144.0'}
+ category='auto'
+ assert.equal(refreshCoachLiveDuplex(chrome,current,false),true)
+ assert.deepEqual(writes,['play-and-record'],'supported Chrome iOS is not excluded from route recovery')
+ writes.length=0
+ assert.equal(restoreCoachIos27LiveDuplex(chrome),true)
+ assert.deepEqual(writes,['playback','auto'],'released Chrome iOS microphone retires the duplex category')
+ writes.length=0
+ assert.equal(refreshCoachLiveDuplex(chrome,current),true)
+ assert.deepEqual(writes,['play-and-record'],'trusted Chrome iOS resume restores the live category')
 })
 
 test('greeting swipe follows public rail in both directions, ignores vertical, short and invalid gestures',()=>{

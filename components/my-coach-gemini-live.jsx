@@ -5,6 +5,7 @@ import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/co
 import {GeminiLiveSpeakerGuard} from '@/lib/coaching/gemini-live-echo.mjs'
 import {NativeDuplexCapture} from '@/lib/coaching/native-duplex-capture.mjs'
 import {canRetryDirectResume} from '@/lib/coaching/native-practice-resume.mjs'
+import {createCoachScreenWakeLock,coachScreenNeedsWake} from '@/lib/coaching/coach-screen-wake-lock.mjs'
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
 import {scheduleCoachingAllowanceNotices} from '@/lib/coaching/coaching-allowance-live.mjs'
 import {coachingAllowanceNoticeText} from '@/lib/coaching/coaching-allowance-presentation.mjs'
@@ -187,6 +188,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const r=runtime.current
     if(r?.paused&&value!=='paused'&&value!=='idle'){r.pausedPhase=value;return}
     if(r&&value!=='paused')r.currentPhase=value
+    r?.screenWakeLock?.setActive(coachScreenNeedsWake(value)&&!r.ended&&!r.paused)
     setPhase(value)
     propsRef.current.onVoiceStateChange?.({phase:value,beat:0})
   }
@@ -204,6 +206,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r?.speechReviewBuffer?.clear();r?.speechReviewQueue?.cancel()
     if(!r||r.ended)return
     r.ended=true
+    r.screenWakeLock?.release()
     r.privateGreeting?.cancel()
     r.replyWatch?.clear()
     try{r.abort?.abort()}catch{}
@@ -253,6 +256,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function pauseSession({disconnect=false}={}){
     const r=runtime.current
     if(!r||r.ended)return false
+    r.screenWakeLock?.release()
     if(r.nativeAcquaintance)return stopAcquaintanceMedia(r,'paused')
     if(r.expressIntro){stop();return true}
     if(r.claritySelection)return stopCourseRelay(r,'paused')
@@ -1687,6 +1691,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     })
     r.player.setMuted(propsRef.current.outputMuted)
     runtime.current=r
+    r.screenWakeLock=createCoachScreenWakeLock({navigatorLike:navigator,documentLike:document})
     context.onstatechange=()=>handleAudioContextState(r)
     // This optional platform signal must never prevent ordinary Web Audio.
     try{watchLiveAudioSession(r)}catch{}
