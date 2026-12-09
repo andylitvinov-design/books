@@ -5,7 +5,7 @@ import {parseCaesarVideoAction,parseLukasVideoAction,startCaesarVideoSession,end
 
 const actor={id:'11111111-1111-4111-8111-111111111111'}
 const id='22222222-2222-4222-8222-222222222222'
-const contract={validUntilSeconds:9000,customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,tokenTtlSeconds:300,caesarCoachingAudioApproved:true}
+const contract={validUntilSeconds:9000,customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,tokenTtlSeconds:300,caesarCoachingAudioApproved:true,caesarModelImprovementOptOutVerified:true,caesarComposeTokenPolicy:'provider-enforced-single-use'}
 const body={action:'start',nonSensitiveConsent:true,privacyConsentVersion:'caesar-video-v1'}
 const state={contract,providerRemaining:2800,cycleEndSeconds:5000,monthEndSeconds:5000,freeOnly:true,providerCycleVerified:true,channelActiveCount:0,providerCycle:'cycle',overheadSeconds:5,apiKey:'synthetic'}
 const reservation={allowed:true,sessionId:id,videoSeconds:300,providerReserved:305,createdAtSeconds:1000,latestPossibleEndSeconds:1635}
@@ -49,10 +49,44 @@ test('mock provider receives only fixed Caesar configuration and duration, never
 })
 test('settlement requires actual Caesar history, not Lukas or duplicate cross-role evidence',async()=>{
   const proof={reservation,contract,nowSeconds:1800,rows:[row],activeCount:0,target:'coach'}
-  assert.deepEqual(providerSettlementEvidence(proof),{sessionId:id,verified:true,ended:true,videoSeconds:40,providerSeconds:43})
+  assert.deepEqual(providerSettlementEvidence(proof),{sessionId:id,verified:true,ended:true,videoSeconds:40,providerSeconds:43,providerEndedAtSeconds:row.endTime})
   const wrong={...row,face_id:SIMLI_LUKAS_FACE,sessionAggregator:'hh-lukas-'+id}
   for(const rows of [[wrong],[row,wrong],[row,{...row}],[{...row,face_id:SIMLI_LUKAS_FACE}]])assert.equal(providerSettlementEvidence({...proof,rows}),null)
   assert.equal(providerSettlementEvidence({...proof,nowSeconds:1634}),null)
   const c=ctx();c.body={action:'end',sessionId:id};c.now=()=>1800
   assert.deepEqual(await endCaesarVideoSession(c),{allowed:true,state:'settled',videoCharged:40,providerCharged:43});assert.ok(c.calls.includes('settled'))
+})
+
+test('Caesar reports only its own video limit even if a stale reservation contains a Gemini Free exhaustion hint',async()=>{
+ const c=ctx()
+ const reserve=c.reserve
+ c.reserve=async options=>({...await reserve(options),dailyAllowanceEnds:true})
+ const result=await startCaesarVideoSession(c)
+ assert.equal(result.allowed,true)
+ assert.equal(result.maxVideoSeconds,300)
+ assert.equal(Object.hasOwn(result,'dailyAllowanceEnds'),false)
+ assert.deepEqual(c.calls,['rate',['reserve',305,false],'begin',['mint','coach'],['hold',true]])
+})
+
+test('Caesar denies reusable or unknown provider tokens and unverified opt-out even with legacy singleUseVerified=true',async()=>{
+  for(const evidence of [
+    {caesarComposeTokenPolicy:'reusable'},
+    {caesarComposeTokenPolicy:undefined},
+    {caesarComposeTokenPolicy:'first-party-single-mint-only'},
+    {caesarModelImprovementOptOutVerified:undefined},
+    {caesarModelImprovementOptOutVerified:false},
+    {billingSecondsVerified:false},
+    {accountHistoryComplete:false}
+  ]){
+    const rejected={...contract,...evidence}
+    for(const owner of [false,true]){
+      const c=ctx({providerState:{...state,contract:rejected},owner})
+      assert.deepEqual(await startCaesarVideoSession(c),{allowed:false,code:'UNAVAILABLE'})
+      assert.deepEqual(c.calls,['rate'])
+    }
+    let called=0
+    await assert.rejects(mintReservedSimliToken({reservation,contract:rejected,target:'coach',nowSeconds:1000,apiKey:'synthetic',cycleEndSeconds:5000,monthEndSeconds:5000,issueDeadlineSeconds:1030,fetcher:async()=>{called++;throw Error('unexpected')}}))
+    assert.equal(called,0)
+    assert.equal(providerSettlementEvidence({reservation,contract:rejected,nowSeconds:1800,rows:[row],activeCount:0,target:'coach'}),null)
+  }
 })

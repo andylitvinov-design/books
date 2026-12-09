@@ -330,6 +330,8 @@
 .entryChoices .mainAction .ctaCopy small{text-align:start}
 .entryChoices .meetAction{justify-content:flex-start;padding:6px 12px;gap:7px}
 .quickStack .meetAction>svg{width:21px;height:21px}
+.cinemaTop [data-caesar-video-entry]{margin-inline-start:auto}
+.caesarVideoNotice{position:relative;z-index:2;margin:4px 0 0;padding:6px 10px;border-radius:9px;background:#fffcf7;color:#143d3a;font-size:13px;line-height:1.35}
 
 /* 06 Dec final owner greeting: portrait from first paint, compact four-offer stack; no lower player. */
 .cinema[data-approved-quick-layout=true][data-expanded='false']{min-height:calc(var(--hh-coach-visible-height,100dvh) - 56px);padding-bottom:max(16px,env(safe-area-inset-bottom));justify-content:flex-start}

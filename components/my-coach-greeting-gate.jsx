@@ -20,6 +20,9 @@ import {goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {greetingSwipeDirection,greetingCoachNeighbor} from '@/lib/coaching/coach-greeting-swipe.mjs'
 import {coachIntroAudioPath,startDirectCoachIntroAudio} from '@/lib/personal-coaching/direct-coach-intro-audio.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
+import CaesarGreetingMedia from './caesar-greeting-media'
+import {CaesarVideoEntry} from './caesar-video-layer'
+import {caesarPresentation,startCaesarGreetingVideo} from '@/lib/coaching/caesar-greeting-video.mjs'
 import {MyCoachSettingsDialog} from './my-coach-dialogue-skills'
 import {coachSkillsModeForCourse} from '@/lib/coaching/coach-dialogue-skills.mjs'
 import {MyCoachInlineProfile} from './my-coach-compact-profile'
@@ -143,11 +146,14 @@ function CourseProgress({progress,lang}){
 
 // Audio is the existing public, first-party recorded welcome MP3. The video
 // portrait is silent; no fake lip-sync or Gemini/TTS billing is involved.
-export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',pageLocale=locale,onRestoreLocale,name,methodId,onStart,onExpressStart,onRelaxStart,expressAvailable=false,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,initialBusinessCourseId=null,businessRunId=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume,clarityLiveReady=false,clarityPreparation=null,onPrepareClaritySession,nativeFreeOwner=null}){
+export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',pageLocale=locale,onRestoreLocale,name,methodId,onStart,onExpressStart,onRelaxStart,expressAvailable=false,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,onRequestCaesarVideo,caesarVideoNotice='',resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,initialBusinessCourseId=null,businessRunId=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume,clarityLiveReady=false,clarityPreparation=null,onPrepareClaritySession,nativeFreeOwner=null}){
  const lang=words[locale]?locale:'en',t=words[lang]
  const playerReady=useSyncExternalStore(subscribeToHydration,playerIsReadyInBrowser,playerIsPendingOnServer)
  const router=useRouter(),query=useSearchParams()
  const persona=getCoachPersona(personaId)
+ const caesarMedia=caesarPresentation(personaId,lang)
+ const greetingVideoRef=useRef(null)
+ const [videoVisible,setVideoVisible]=useState(false)
  const expressIntent=query?.get('expressRelax')===personaId&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId?expressRelaxCompletion(personaId):null
  const [browsedProgram,setProgram]=useState(()=>clarityDay||courseRunId?'clarity':businessDaybookCoachSession(initialBusinessCourseId)?'goal':canonicalCoachCourseId(query?.get('greetingProgram'))||'clarity')
  const program=goalTopic?'goal':browsedProgram
@@ -273,6 +279,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const gateError=({en:'Could not continue. Please try again.',ru:'Не удалось продолжить. Попробуйте ещё раз.',es:'No pudimos continuar. Inténtalo de nuevo.'})[lang]
  const gate=useGooglePageAction({locale:pageLocale,continuation:'my-coach-action',kind:'coach-topic',onAuthorized:async action=>{
    if(action.locale&&words[action.locale])onRestoreLocale?.(action.locale)
+    if(action.id==='caesar-video'){
+      if(personaId==='caesar')await onRequestCaesarVideo?.()
+      return
+    }
    if(action.id===expressActionId){
      if(!publicExpressCoach||chosen.current||switching.current)return
      const selectedLang=words[action.locale]?action.locale:lang
@@ -320,7 +330,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  },[personaId,lang,accountId])
  useEffect(()=>{clearTimeout(shortGreetingReveal.current);audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null;
    topicDialog.current?.close();setSheetOpen(false);chosen.current=false;switching.current=false;touchOrigin.current=null;setExpandedGroup(null);
-   setGreetingStarted(false);setPhase('preview');setError('');setExpressNotice('');setPrimaryNotice('');setAudioActive(false);setTime(0);setDuration(null);setExpanded(false);setSettingsOpen(false);setGreetingFrame(null)},[personaId,lang])
+   setGreetingStarted(false);setPhase('preview');setError('');setExpressNotice('');setPrimaryNotice('');setAudioActive(false);setTime(0);setDuration(null);setExpanded(false);setSettingsOpen(false);setGreetingFrame(null);setVideoVisible(false)},[personaId,lang])
  useEffect(()=>{
    const pending=pendingAcquaintanceNavigation
    if(!pending||courseRunId||clarityDay||goalTopic||businessRunId)return
@@ -353,7 +363,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    audioRun.current++
    detachAudio.current();player.current?.cancel?.()
    player.current=null
-   setGreetingStarted(false);setPhase('preview');setError('');setAudioActive(false)
+   setGreetingStarted(false);setPhase('preview');setError('');setAudioActive(false);setVideoVisible(false)
    // Existing route remounts MyCoachLiveDialogue by persona ID. Do not start Live here.
    if(goalTopic)router.push(goalCoachHref(href,goalTopic.id))
    else if(businessLesson)router.push(href+'&businessCourse='+encodeURIComponent(businessLesson.id)+'&businessRunId='+encodeURIComponent(businessRunId))
@@ -396,25 +406,27 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    if(switching.current||chosen.current)return
    if(!greetingFrame&&!expanded)captureGreetingFrame()
    clearTimeout(shortGreetingReveal.current)
+   const clip=caesarMedia?.greeting
    const url=coachIntroAudioPath(personaId,lang)
-   if(!url){setError(ui.error);setPhase('preview');return}
+   if(!clip&&!url){setError(ui.error);setPhase('preview');return}
    audioRun.current++
    const generation=audioRun.current
    detachAudio.current();player.current?.cancel?.()
    player.current=null
-   setError('');setTime(0);setDuration(null);setAudioActive(false);setPhase('playing')
+   setError('');setTime(0);setDuration(null);setAudioActive(false);setVideoVisible(false);setPhase('playing')
    let failed=false
    function revealAtPosition(seconds){
      if(audioRun.current===generation&&Number.isFinite(seconds)&&seconds>=GREETING_ACTION_DELAY_SECONDS)setGreetingStarted(true)
    }
-   function fail(){if(audioRun.current!==generation)return;failed=true;detachAudio.current();player.current=null;setAudioActive(false);setError(ui.error);setPhase('preview')}
+   function fail(){if(audioRun.current!==generation)return;failed=true;detachAudio.current();player.current=null;setAudioActive(false);setVideoVisible(false);setError(ui.error);setPhase('preview')}
    try{
-     const active=startDirectCoachIntroAudio(url,{
+     const options={
        locale:lang,muted:muteRef.current,archiveOnly:true,
-       onStart:()=>{if(audioRun.current===generation){setAudioActive(true);setPhase('playing')}},
-       onEnd:()=>{if(audioRun.current===generation){const audio=player.current?.audio;if(!audio?.ended||!Number.isFinite(audio.duration)||audio.duration<=0){fail();return}setDuration(audio.duration);setTime(audio.duration);revealAtPosition(audio.duration);if(audio.duration<GREETING_ACTION_DELAY_SECONDS){shortGreetingReveal.current=window.setTimeout(()=>revealAtPosition(GREETING_ACTION_DELAY_SECONDS),(GREETING_ACTION_DELAY_SECONDS-audio.duration)*1000)}detachAudio.current();player.current=null;setAudioActive(false);setPhase('complete')}},
+       onStart:()=>{if(audioRun.current===generation){setAudioActive(true);setVideoVisible(Boolean(clip));setPhase('playing')}},
+       onEnd:()=>{if(audioRun.current===generation){const audio=player.current?.audio;if(!audio?.ended||!Number.isFinite(audio.duration)||audio.duration<=0){fail();return}setDuration(audio.duration);setTime(audio.duration);revealAtPosition(audio.duration);if(audio.duration<GREETING_ACTION_DELAY_SECONDS){shortGreetingReveal.current=window.setTimeout(()=>revealAtPosition(GREETING_ACTION_DELAY_SECONDS),(GREETING_ACTION_DELAY_SECONDS-audio.duration)*1000)}detachAudio.current();player.current=null;setAudioActive(false);setVideoVisible(false);setPhase('complete')}},
        onBlocked:fail,onError:fail,
-     })
+     }
+     const active=clip?startCaesarGreetingVideo(greetingVideoRef.current,clip,options):startDirectCoachIntroAudio(url,options)
      if(failed){active.cancel();return}
      player.current=active
      const audio=active.audio
@@ -567,13 +579,15 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      <div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}
        data-coach-greeting-frame-locked={greetingFrame?'true':undefined} data-approved-quick-layout={quickLanding?'true':undefined}
        style={greetingFrame?{'--hh-greeting-media-ratio':greetingFrame.media,'--hh-greeting-portrait-ratio':greetingFrame.portrait}:undefined}>
-       <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true"><MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/></div>
+       <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true">{caesarMedia?<CaesarGreetingMedia key={lang} media={caesarMedia} videoRef={greetingVideoRef} active={videoVisible&&(phase==='playing'||phase==='paused')} waiting={Boolean(caesarMedia.greeting)&&phase==='playing'&&!videoVisible}/>:<MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/>}</div>
        <div className={styles.cinemaShade} aria-hidden="true"/>
        <div className={styles.cinemaTop}>
          {quickLanding?<div className={styles.courseHeading}><button type="button" className={styles.videoLabel} data-coach-greeting-course-badge aria-haspopup="dialog" onClick={event=>{sheetTrigger.current=event.currentTarget;setDialogMode('courses');setSheetOpen(true)}}><GraduationCap size={19} aria-hidden="true"/><span>{quickTitle}</span></button></div>:<span className={styles.videoLabel} data-coach-greeting-course-badge><GraduationCap size={19} aria-hidden="true"/><span>{presentation.title}</span></span>}
          {accountSaving&&resumeControl&&(savedSessions.length>0||resumeCursor||resumeError)&&<button type="button" className={styles.resumeTrigger} data-coach-resume-trigger aria-haspopup="dialog" aria-label={ui.resume} onClick={()=>setResumePickerOpen(true)}><RotateCcw size={18} aria-hidden="true"/></button>}
          <button type="button" className={styles.settingsTrigger} data-coach-settings-trigger aria-haspopup="dialog" aria-expanded={settingsOpen} aria-label={settingsLabel} onClick={()=>setSettingsOpen(true)}><Settings size={23} aria-hidden="true"/></button>
+         {personaId==='caesar'&&typeof onRequestCaesarVideo==='function'&&<CaesarVideoEntry personaId={personaId} locale={lang} disabled={gate.busy||entryPending||relaxBusy} onRequest={()=>void gate.begin({id:'caesar-video',locale:lang})}/>}
        </div>
+       {personaId==='caesar'&&caesarVideoNotice&&<p role="status" className={styles.caesarVideoNotice}>{caesarVideoNotice}</p>}
        <div ref={portraitSpaceRef} className={styles.portraitSpace} data-coach-greeting-portrait-space data-coach-greeting-swipe={canSwitch?'true':undefined}
          onTouchStart={beginSwipe} onTouchEnd={endSwipe}
          onTouchMove={event=>{if(event.touches.length!==1)touchOrigin.current=null}}
