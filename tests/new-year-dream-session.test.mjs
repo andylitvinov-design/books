@@ -114,3 +114,49 @@ async function checkGuidanceAudio(){
  shown=false;a=build();const count=contexts.length;check(!await a.enter(guide("ground"),true)&&contexts.length===count,"hidden page created audio");a.dispose();
 }
 test('automatic local guide entry unlocks music in consent gesture; questions, opt-out, return, interruption and stale resume are fenced',checkGuidanceAudio)
+
+import {createDreamLiveAudio} from '../lib/coaching/new-year-dream-live-audio.mjs'
+function checkLive(ok,message){if(!ok)throw Error(message)}
+async function exerciseDreamLiveAudio(){
+ const events=[];
+ const context={state:"running"};
+ const binding={sessionId:"session",connectionId:"connection",courseSessionId:NEW_YEAR_DREAM_ID,release:NEW_YEAR_DREAM_RELEASE,provider:"gemini_live",authorizedPrivate:true};
+ let route=true,created=0,mirrored=0,ends=0,failures=0;
+ const createMusic=()=>{created++;return {prepare:async()=>true,updateStage:s=>events.push("stage:"+s.stageId),setActivity:a=>events.push("activity:"+a),setMuted:m=>events.push("muted:"+m),setEnabled:m=>events.push("enabled:"+m),pause:()=>events.push("pause"),dispose:()=>events.push("dispose")}};
+ const make=()=>createDreamLiveAudio({context,binding,createMusic,routeAccepted:()=>route,onUnavailable:()=>failures++});
+ const scope={sessionId:binding.sessionId,connectionId:binding.connectionId,release:binding.release,active:true,safe:true,practiceConsent:"accepted",consentTurnId:"consent"};
+ const event=(revision,stageId,delivery,extra={})=>({...scope,revision,stageId,delivery,...extra});
+ checkLive(createDreamLiveAudio({context,binding:{...binding,provider:"gemini_live_free"},createMusic})===null,"free provider accepted");
+ checkLive(createDreamLiveAudio({context,binding:{...binding,authorizedPrivate:false},createMusic})===null,"unapproved voice accepted");
+ let a=make();let currentTurn="ground-1";
+ const cb=a.playerCallbacks({onScheduledPcm:()=>mirrored++,onEnd:()=>ends++},()=>currentTurn);
+ checkLive(a.applyCheckpoint(event(0,"contact","waiting"))&&created===0,"greeting music");
+ checkLive(!a.applyCheckpoint(event(1,"ground","guidance",{practiceConsent:"unknown",turnId:currentTurn}))&&created===0,"unknown consent accepted");
+ checkLive(a.applyCheckpoint(event(2,"ground","guidance",{turnId:currentTurn}))&&created===1,"verified grounding not accepted");
+ checkLive(events.at(-1)==="activity:waiting","checkpoint alone played music");
+ cb.onScheduledPcm(new Float32Array(24),1,context);
+ checkLive(events.at(-1)==="activity:coach"&&mirrored===1,"actual PCM did not activate speech duck");
+ cb.onEnd();checkLive(events.at(-1)==="activity:waiting"&&ends===1,"drain became unapproved quiet");
+ checkLive(a.applyCheckpoint(event(3,"ground","quiet",{afterTurnId:currentTurn}))&&events.at(-1)==="activity:quiet","verified quiet not audible");
+ a.clientSpeech();checkLive(events.at(-1)==="activity:waiting","client speech not silenced");
+ a.clientSpeech(false);checkLive(events.at(-1)==="activity:quiet","authorized quiet not restored");
+ a.setOutputSuppressed(true);checkLive(events.at(-1)==="activity:client","mic probe did not suppress music");
+ a.setOutputSuppressed(false);checkLive(events.at(-1)==="activity:quiet","probe restoration failed");
+ a.setEnabled(false);checkLive(events.includes("enabled:false")&&events.at(-1)==="activity:waiting","opt-out");
+ a.setEnabled(true);checkLive(events.at(-1)==="activity:quiet","opt-in");
+ currentTurn="archetype-1";a.applyCheckpoint(event(4,"archetype","guidance",{turnId:currentTurn}));
+ cb.onScheduledPcm(new Float32Array(24),2,context);checkLive(events.at(-1)==="activity:coach","next guidance");
+ cb.onPlaybackClear();checkLive(events.at(-1)==="activity:client","interruption not silenced");
+ cb.onScheduledPcm(new Float32Array(24),3,context);checkLive(events.at(-1)==="activity:client","interrupted stale voice revived audio");
+ checkLive(!a.applyCheckpoint(event(3,"ground","quiet",{afterTurnId:"ground-1"})),"stale revision accepted");
+ checkLive(!a.applyCheckpoint(event(5,"resource","guidance",{connectionId:"different",turnId:"other"})),"wrong connection accepted");
+ a.applyCheckpoint(event(5,"resource","guidance",{turnId:"resource-1"}));currentTurn="resource-1";cb.onScheduledPcm(new Float32Array(24),4,context);
+ a.applyCheckpoint(event(6,"close","return"));checkLive(events.at(-1)==="stage:close","return did not fade");
+ a.dispose();checkLive(events.at(-1)==="dispose","teardown not disposed");
+ a=make();route=false;
+ a.applyCheckpoint(event(0,"ground","guidance",{turnId:"g"}));a.voiceScheduled("g");checkLive(events.at(-1)==="activity:waiting","unverified acoustic route played");
+ a.routeChanged();checkLive(events.at(-1)==="dispose","route loss not terminal");a.dispose();
+ route=true;a=make();a.applyCheckpoint(event(0,"ground","guidance",{turnId:"g"}));a.voiceScheduled("g");a.applyCheckpoint(event(1,"ground","stop",{safe:false}));checkLive(events.at(-1)==="dispose","safety did not stop");checkLive(!a.applyCheckpoint(event(2,"ground","guidance",{turnId:"g2"})),"unsafe attempt revived");
+ checkLive(failures===0,"unexpected failure");
+}
+test('private Dream soundtrack requires admitted scope and exact scheduled PCM; silence, interruption, stale events and output-route loss are fenced',exerciseDreamLiveAudio)
