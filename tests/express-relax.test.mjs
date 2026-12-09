@@ -1,3 +1,4 @@
+import {TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
@@ -367,7 +368,7 @@ test('Seven Arts sequence, live cue and updated distinct Max/Harry anchors',()=>
 
 test('new trust-first and historical attuned live paths follow verified state and hypothesis before separate practice permission',()=>{
  for(const historical of [false,true])for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
-  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true,...(historical?{scenarioReleaseId:PREVIOUS_EXPRESS_SCENARIO_RELEASE}:{})})
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true,scenarioReleaseId:historical?PREVIOUS_EXPRESS_SCENARIO_RELEASE:TRUST_FIRST_EXPRESS_SCENARIO_RELEASE})
   const c=createNativeRehearsalCapture('compact-fixture',spec);let t=1
   const field=id=>spec.fields.find(f=>f.id===id)
   const ask=id=>c.observe({outputTranscription:{text:field(id).question},turnComplete:true},t++)
