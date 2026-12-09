@@ -385,3 +385,13 @@ test('verified informational promotion requires exact saved raw evidence and nev
   controller.close()
  }
 })
+
+
+test('Deep Rest readiness to finish is not an automatically approved informational answer',async()=>{
+ const {nativeVerifiedInformationalField}=await import('../lib/coaching/native-verified-promotion.mjs')
+ for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const field=spec.fields.find(f=>f.id==='practice_followup')
+  assert.ok(field);assert.equal(nativeVerifiedInformationalField(spec,field),false)
+ }
+})

@@ -168,10 +168,10 @@ test('actual closed-review startup gate stays before microphone and only a fresh
  const start=source.indexOf("    if(recovery.kind==='closed'){"),end=source.indexOf("     if(recovery.kind==='version-unavailable')",start)
  assert.ok(start>=0&&end>start&&end<source.indexOf("    step='mic'",end))
  const body=source.slice(start,end)
- const invoke=new Function('env',`return (async()=>{const {previousSpec,preferredSpec,legacyExpressSpec,nativeRecoverySpec,readNativeDraftHistory,appFetch,accountId,r,current,nativeClosedDraftReview,stop,ru,setClosedDraftReview,setSampleProtocol,setProtocolOpen,setElapsed,setRemaining,setRecoveryChoice,setDraftSaveStatus,closedRestart,personaId}=env;let recovery=env.recovery,decision=env.decision;${body};return {recovery,decision}})()`)
+ const invoke=new Function('env',`return (async()=>{const {previousSpec,olderSpecs,preferredSpec,legacyExpressSpec,nativeRecoverySpec,readNativeDraftHistory,appFetch,accountId,r,current,nativeClosedDraftReview,stop,ru,setClosedDraftReview,setSampleProtocol,setProtocolOpen,setElapsed,setRemaining,setRecoveryChoice,setDraftSaveStatus,closedRestart,personaId}=env;let recovery=env.recovery,decision=env.decision;${body};return {recovery,decision}})()`)
  const spec=specFor(),entry=note(spec),closed=await discover(spec,entry),{history}=changedHistory(spec),review=nativeClosedDraftReview(closed,spec,history)
  async function run(decision,entries=history){
-  const effects=[],env={previousSpec:null,preferredSpec:spec,legacyExpressSpec:null,nativeRecoverySpec,readNativeDraftHistory:async()=>entries,
+  const effects=[],env={previousSpec:null,olderSpecs:[],preferredSpec:spec,legacyExpressSpec:null,nativeRecoverySpec,readNativeDraftHistory:async()=>entries,
    appFetch:()=>assert.fail('this branch may only recheck the first-party draft'),accountId:owner,r:{abort:new AbortController()},current:()=>true,
    nativeClosedDraftReview,stop:(_r,phase)=>effects.push(['stop',phase]),ru:false,closedRestart:Boolean(decision),personaId:'mira',recovery:closed,decision}
   for(const key of ['setClosedDraftReview','setSampleProtocol','setProtocolOpen','setElapsed','setRemaining','setRecoveryChoice','setDraftSaveStatus'])env[key]=value=>effects.push([key,value])

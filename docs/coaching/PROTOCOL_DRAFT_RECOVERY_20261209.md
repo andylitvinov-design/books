@@ -120,3 +120,11 @@ promoted field may replace that field within the same runtime. Historical or
 manual approved answers are never silently overwritten; their corrections stay
 available for explicit approval. Closed historical attempts retain their existing
 review-only guard. No new provider calls, data tables or consent bypass.
+
+## Risk-based production synchronization
+
+Reconciled the exact production base 26d5b7350774b0fe8801ec6eca7e775e20269ab0,
+including Deep Rest and the newer voice/navigation changes. Closed-attempt
+review selects the exact prior or older scenario release; the separate Deep
+Rest finish field is excluded from automatic informational promotion. The
+existing completion and provider admission gates remain in force.
