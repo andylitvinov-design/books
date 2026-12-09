@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_TOOL,nativeNavigationDeclaration,nativeSemanticNavigationEnabled,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeNavigationResponse,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement,takeNativeNavigationRepair} from '../lib/coaching/native-semantic-navigation.mjs'
+import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_TOOL,nativeNavigationDeclaration,nativeSemanticNavigationEnabled,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeExplicitNavigationFallback,nativeNavigationResponse,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement,takeNativeNavigationRepair} from '../lib/coaching/native-semantic-navigation.mjs'
 import {geminiOwnerPracticeSetup} from '../lib/coaching/gemini-live-transport.mjs'
 import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
 import {readFileSync} from 'node:fs'
@@ -73,4 +73,31 @@ test('token negotiation locks identical tool declaration on token and socket; de
  }
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  assert.match(server,/HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'&&request.headers.get\(NATIVE_NAVIGATION_HEADER\)===NATIVE_SEMANTIC_NAVIGATION/)
+})
+
+test('missing optional navigation tool cannot strand a clear final voice choice',()=>{
+ for(const [locale,phrase,action] of [['ru','Начнём заново','restart'],['ru','Ну давайте продолжим','continue'],['en','Start over','restart'],['en','Continue please','continue']]){
+  assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,ctx),action)
+  for(const patch of [{pending:false},{humanSpeech:false},{socket:null},{generation:null}])assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,{...ctx,...patch}),null)
+  assert.equal(nativeExplicitNavigationFallback({...row(phrase),rejected:true},locale,ctx),null)
+  assert.equal(nativeExplicitNavigationFallback({role:'coach',text:phrase},locale,ctx),null)
+  assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,{...ctx,allowContinue:false}),action==='restart'?action:null)
+ }
+ for(const [locale,phrase] of [['ru','Да'],['ru','Какой у нас план?'],['ru','Продолжить или начать заново'],['ru','«Начнём заново»'],['ru','Начнём заново?'],['ru','Не продолжим'],['en','Yes'],['en','What is the plan?'],['en','Continue or start over'],['en','Start over?'],['en','“Start over”']]){
+  assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,ctx),null)
+  assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,{...ctx,allowContinue:false}),null)
+ }
+ assert.equal(nativeExplicitNavigationFallback(row('start over'),'ru',ctx),null)
+ assert.equal(nativeExplicitNavigationFallback(row('начнём заново'),'en',ctx),null)
+})
+test('pending recovery exposes explicit choice and archived fields separately from active review',()=>{
+ const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(host,/nativeExplicitNavigationFallback\(row,r.locale,navigationContext\)/)
+ assert.match(host,/semantic&&action&&r.semanticNavigation&&navigation\?\.delivered&&r.semanticNavigationAck/)
+ assert.match(host,/data-native-resume-choice open>/)
+ assert.match(host,/data-native-entry-awaiting-choice/)
+ assert.match(host,/data-native-recovery-protocol-preview/)
+ assert.match(host,/recoveryPreview\.fields\.map[^\n]+<ProtocolFieldChecks[^\n]+persisted=\{Boolean\(row\)\}/)
+ assert.match(host,/recoveryChoice:null,protocolOpen:true/)
+ assert.match(host,/Чистовой протокол · проверка ответов/)
 })
