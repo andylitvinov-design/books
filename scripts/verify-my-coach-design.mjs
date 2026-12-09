@@ -50,7 +50,8 @@ try {
   }
   for (const locale of ['en', 'ru', 'es']) {
     const viewports = [{ width: 390, height: 844 }, { width: 1440, height: 1000 }]
-    if (!capture) viewports.push({ width: 390, height: 680 }, { width: 430, height: 740 })
+    if (!capture) viewports.push({ width: 320, height: 568 }, { width: 354, height: 655 },
+      { width: 390, height: 680 }, { width: 430, height: 740 })
     for (const viewport of viewports) {
       const compact = viewport.height < 781
       const mobile = viewport.width <= 540
@@ -112,7 +113,7 @@ try {
             'Primary control must support visible keyboard focus')
           await control.blur()
         }
-        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
 
         const id = locale + '-' + viewport.width + (compact ? 'x' + viewport.height : '')
         const actual = resolve(output, id + '.png')
@@ -212,9 +213,17 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
   await all.blur()
   const mira=root.locator('[data-my-coach-rail] button:has([data-persona="mira"])')
   if(await mira.count())await mira.click()
-  assert.ok(Math.abs(await root.locator('[data-my-coach-rail]').evaluate(node=>node.scrollLeft)) <= 1,
+  const railStart = await root.locator('[data-my-coach-rail]').evaluate(node => ({
+    scroll: node.scrollLeft,
+    padding: parseFloat(getComputedStyle(node).paddingLeft) || 0,
+    left: node.getBoundingClientRect().left,
+    first: node.querySelector('button').getBoundingClientRect().left,
+  }))
+  // A natural snap can consume the rail's 1px mobile / 3px desktop padding.
+  // Reject an actual clipped portrait, while preserving that valid snap point.
+  assert.ok(Math.abs(railStart.scroll) <= railStart.padding + 1 && railStart.first >= railStart.left - 1,
     'Returning to All restores the beginning of the coach rail without a clipped first portrait')
-  await page.evaluate(()=>window.scrollTo(0,0))
+  await page.evaluate(()=>window.scrollTo({ top: 0, behavior: 'instant' }))
   const after = await hero.boundingBox()
   assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to All restores portrait geometry')
 }

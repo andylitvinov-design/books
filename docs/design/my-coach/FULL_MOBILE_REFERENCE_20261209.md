@@ -27,4 +27,6 @@ Exact-head CI 48417670523 built successfully and reached the real browser guard.
 
 The mobile fold now uses the actual 66px dock fallback before ResizeObserver reports its height, a 48px header and a 26px gap above the dock. Captures explicitly wait for the measured dock and settled frames. A new baseline remains a reviewable candidate until its exact version tree has owner approval; V1–V3 are immutable.
 
+Actual 320×568 inspection found the rail extending 20px into the raised dock. A short-viewport-only portrait minimum of 160px removes that overlap while preserving 44px actions and complete coach names. The existing compact guard now also covers 320×568 and 354×655 in all three locales. Its rail reset assertion allows the natural 1px mobile / 3px desktop padding snap, but still rejects a clipped first portrait. Screenshot positioning uses instant scrolling so global smooth scrolling cannot contaminate geometry or baseline captures.
+
 GLOBAL_PR_ONE_PUBLISH_V1: staged_before_open=n/a; local_checks=render_and_types; extra_waves=confirmed_design_guard_and_library_failures; cost_new_spend=NO_NEW_SERVICES

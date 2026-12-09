@@ -969,6 +969,11 @@
 @media(max-width:355px){
   .landing .compactCourseCard .compactCourseArt {width:28px;height:30px}
 }
+@media(max-width:540px) and (max-height:620px){
+  /* Short phones retain six complete coach cards above the raised dock.
+     Keep the 44px actions; spend the smaller viewport on portrait height. */
+  .landing .heroStage[data-my-coach-hero] {min-height:160px}
+}
 
 /* Repeated owner reference, 09 Dec: align title and preserve real account and iHelp controls. */
 .landing .heroHeading .titleRow{justify-content:flex-start;gap:10px;align-items:center}
