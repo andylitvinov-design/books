@@ -37,7 +37,7 @@ import {NativeDuplexCapture,NativeBargeFence} from '@/lib/coaching/native-duplex
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {createNativeVoiceSafetyGuard} from '@/lib/coaching/native-voice-safety.mjs'
 import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
-import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
+import {canResumeNativePractice,nativeGoAwayReady,updateNativeResumeCheckpoint,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
 import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds} from '@/lib/coaching/native-voice-window.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
@@ -132,8 +132,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const meditationLockCopy=({ru:{label:'Разрешить выключение экрана',note:'При блокировке микрофон выключится. Если iPhone разрешит, текущая инструкция прозвучит до конца. Затем продолжите с того же места после разблокировки.',draining:'Коуч заканчивает текущую инструкцию. Микрофон выключен.'},en:{label:'Allow screen lock',note:'Locking turns off the microphone. If supported, the current instruction finishes playing. Unlock and continue from there.',draining:'The coach is finishing the current instruction. The microphone is off.'},es:{label:'Permitir bloquear la pantalla',note:'Al bloquear se apaga el micrófono. Si es compatible, termina la instrucción actual. Desbloquea y continúa desde allí.',draining:'El coach está terminando la instrucción actual. El micrófono está apagado.'}})[locale]
  function toggleMeditationLock(e){
   const r=active.current
-  if(!e.nativeEvent.isTrusted||!r||r.parked||r.closed||!r.practicePacer?.isActive())return
-  r.allowMeditationLock=e.target.checked===true
+  if(!e.nativeEvent.isTrusted||document.visibilityState!=='visible'||!darkPracticeRef.current?.open||!r?.entryReady||!r.ready||r.parked||r.closed||r.earlyCompleted||r.micMuted||r.outputMuted||!r.practicePacer?.isActive())return
+  r.allowMeditationLock=!r.allowMeditationLock
   publish(r,{})
  }
  useEffect(()=>{
@@ -569,8 +569,17 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   try{old?.close(1000,'resume')}catch{}
   clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   if(r.parked)return // reconnect only after a new trusted owner resume gesture
-  r.reconnects++;publish(r,{phase:'reconnecting'})
-  r.reconnectTimer=setTimeout(()=>{if(nativeWindow===r&&!r.closed&&!r.earlyCompleted&&!r.parked)connect(r,true)},350)
+  publish(r,{phase:'reconnecting'})
+  const attempt=()=>{
+   r.reconnectTimer=null
+   if(nativeWindow!==r||r.closed||r.earlyCompleted||r.parked)return
+   if(!canResumeNativePractice(r)){interruptTransport(r);return}
+   // Offline time is not a provider attempt. Keep the original deadline and
+   // never reopen the mic, mint a token or queue audio while disconnected.
+   if(navigator.onLine===false){r.reconnectTimer=setTimeout(attempt,1000);return}
+   r.reconnects++;connect(r,true)
+  }
+  r.reconnectTimer=setTimeout(attempt,350)
  }
  function connect(r,resume=false){
   if(nativeWindow!==r||r.closed||r.earlyCompleted||r.parked||!r.view)return
@@ -581,6 +590,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   try{socket=new WebSocket(geminiLiveSocketUrl(r.token.token));socket.binaryType='arraybuffer'}
   catch{if(resume&&canResumeNativePractice(r))reconnect(r);else interruptTransport(r,'socket');return}
   r.socket=socket;r.ready=false;r.goAwayPending=false
+  const resumedEarlier=resume&&r.checkpointCurrent===false
   let opened=false,setupSent=false
   const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket
   socket.onopen=()=>{
@@ -631,12 +641,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     let packet=readGeminiLiveServerMessage(JSON.stringify(value))
     const filtered=r.bargeFence.filter(value.serverContent,packet)
     if(filtered!==value.serverContent){value.serverContent=filtered;packet=readGeminiLiveServerMessage(JSON.stringify(value))}
-    if(packet.resumable!==null)r.resumeHandle=packet.resumeHandle
+    updateNativeResumeCheckpoint(r,packet)
     if(packet.goAway)r.goAwayPending=true
     if(packet.setupComplete){
      if(r.ready)throw Error()
      clearTimeout(r.setupTimer);r.ready=true
-     if(!r.parked){if(r.entryReady)r.attemptClock.start(performance.now());publish(r,{phase:'listening'});continueConnection(r)}
+     if(!r.parked){if(r.entryReady)r.attemptClock.start(performance.now());publish(r,{phase:'listening',...(resume?{notice:resumedEarlier?(ru?'Связь восстановлена с последней подтверждённой точки. Если последняя фраза потерялась, повторите её.':'Connection restored from the last available checkpoint. Please repeat your last sentence if it was lost.') :''}:{})});continueConnection(r)}
     }
     if(!r.ready)return
     if(!r.entryReady&&!r.pendingRecovery){if(nativeGoAwayReady(r))reconnect(r);return}
@@ -1254,7 +1264,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <Moon size={34} aria-hidden="true"/><strong>{meditationCopy.active}</strong>
     <time>{remaining!==null?clock(remaining):clock(seconds)}</time>
     <small>{meditationLockAllowed?meditationLockCopy?.note:meditationCopy.note}</small>
-    {meditationLockCopy&&<label><input type="checkbox" checked={meditationLockAllowed} onChange={toggleMeditationLock}/>{meditationLockCopy.label}</label>}
+    {meditationLockCopy&&<button type="button" role="switch" aria-checked={meditationLockAllowed} className={styles.nativeMeditationSwitch} data-native-meditation-lock onClick={toggleMeditationLock}><span aria-hidden="true"/>{meditationLockCopy.label}</button>}
    </div>
    <div className={styles.nativeMeditationActions}>
     <button type="button" autoFocus onClick={()=>setDarkPractice(false)}>{meditationCopy.back}</button>

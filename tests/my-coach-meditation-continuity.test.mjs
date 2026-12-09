@@ -114,3 +114,24 @@ test('a fully drained parked cue is not repeated and quiet time remains frozen',
  assert.equal(p.nextCue(171999,161,739),null)
  assert.match(p.nextCue(172000,162,738).realtimeInput.text,/one short next cue/)
 })
+
+test('screen lock is a visible post-admission switch, never a second entry consent',()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.equal((source.match(/type="checkbox"/g)||[]).length,1)
+ assert.match(source,/role="switch" aria-checked=\{meditationLockAllowed\}[^>]*data-native-meditation-lock onClick=\{toggleMeditationLock\}/)
+ const start=source.indexOf(' function toggleMeditationLock(e){')
+ const end=source.indexOf('\n useEffect(',start)
+ assert.ok(start>=0&&end>start)
+ const dialog={open:true},document={visibilityState:'visible'},active={current:null}
+ let publishes=0
+ const toggle=new Function('active','document','darkPracticeRef','publish',source.slice(start,end)+'\nreturn toggleMeditationLock')(active,document,{current:dialog},()=>publishes++)
+ const trusted={nativeEvent:{isTrusted:true}},r={entryReady:true,ready:true,parked:false,closed:false,practicePacer:{isActive:()=>true}}
+ active.current=r
+ toggle({nativeEvent:{isTrusted:false}});assert.equal(publishes,0)
+ document.visibilityState='hidden';toggle(trusted);assert.equal(publishes,0);document.visibilityState='visible'
+ dialog.open=false;toggle(trusted);assert.equal(publishes,0);dialog.open=true
+ r.entryReady=false;toggle(trusted);assert.equal(publishes,0);r.entryReady=true
+ r.micMuted=true;toggle(trusted);assert.equal(publishes,0);r.micMuted=false
+ toggle(trusted);assert.equal(r.allowMeditationLock,true);assert.equal(publishes,1)
+ toggle(trusted);assert.equal(r.allowMeditationLock,false);assert.equal(publishes,2)
+})

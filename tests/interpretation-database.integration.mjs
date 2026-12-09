@@ -60,6 +60,12 @@ async function foundation(db){
    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(auth.jwt()->>'sub','')::uuid $$;
    GRANT USAGE ON SCHEMA auth TO authenticated; GRANT EXECUTE ON FUNCTION auth.jwt(),auth.uid() TO authenticated;`)
  await db.query(await readFile(new URL('supabase/migrations/20261002164037_hh_app_r1_foundation.sql',root),'utf8'))
+ // Match the narrow locale constraint from the release seed in this disposable DB.
+ // The normal fixture below inserts every exact registered source once.
+ const esSeed=await readFile(new URL('supabase/seeds/v14-localized-es-20261208.sql',root),'utf8')
+ const localeDDL=esSeed.split('\n').filter(line=>line.startsWith('alter table app.assessment_versions ')).join('\n')
+ assert.equal(localeDDL.split('\n').length,2)
+ await db.query(localeDDL)
  assert.equal(approvedRowCount,release.recordCount,'Historical source receipts match pinned release')
  assert.equal(historicalDefinitions.length*2,release.recordCount)
  assert.equal(ASSESSMENT_DEFINITIONS.length,historicalDefinitions.length+newDefinitions.length)
