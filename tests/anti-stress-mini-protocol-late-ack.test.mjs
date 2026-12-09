@@ -339,10 +339,35 @@ test('final Relax reconciliation never promotes consent for any coach or locale'
  }
 })
 
-test('paraphrased or unsettled original replies remain drafts at finalization',async()=>{
+test('late acknowledged known wording corrections supersede an earlier exact answer for every coach and RU/EN',async()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId}),field=spec.fields.find(item=>item.id==='situation')
+  const question=locale==='ru'?'Какую часть этой темы можно рассмотреть подробнее?':'What part of this topic could we explore in more detail?'
+  const first=locale==='ru'?'Пример обычного распорядка':'An ordinary routine example'
+  const value=locale==='ru'?'Обычное распределение времени':'Everyday time management'
+  const f=await fixture({spec,events:[{coach:field.question},{client:first},{coach:question},{client:value}]}),ack=deferred()
+  const evidence=f.writer.state().recheck.fieldEvidence[field.id]
+  assert.equal(evidence.binding,'wording_variant');assert.equal(evidence.sequence,4)
+  f.setRawFlush(()=>ack.promise);f.api.clean(f.r);const task=taskFor(f)
+  await later()
+  assert.deepEqual(f.controller.status().saved,[],'recognized wording does not bypass pending raw storage')
+  assert.equal(f.writes.length,0)
+  ack.resolve(true);assert.equal(await task.promise,true)
+  assert.deepEqual(f.controller.status().saved.map(row=>row.value),[value],personaId+' '+locale)
+  assert.equal(f.controller.status().automatic[0].sequence,4,'the final save owns the latest literal source')
+  assert.equal(f.api.tasks.size,0);f.close()
+ }
+})
+
+test('unrecognized, quoted or unsettled original replies remain drafts at finalization',async()=>{
  const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1','en',{personaId:'mira'}),field=spec.fields.find(item=>item.kind==='text')
  for(const events of [
-  [{coach:'What part of this topic could we explore in more detail?'},{client:'An ordinary neutral routine'}],
+  [{coach:'What might this general conversation be about?'},{client:'An ordinary neutral routine'}],
+  [{coach:'She asked. What part of this topic could we explore in more detail?'},{client:'An ordinary neutral routine'}],
+  [{coach:'If someone asked. What part of this topic could we explore in more detail?'},{client:'An ordinary neutral routine'}],
+  [{coach:'"What part of this topic could we explore in more detail?"'},{client:'An ordinary neutral routine'}],
+  [{coach:'What part of this topic could we explore in more detail?'},{client:'An ordinary neutral routine',inputFinal:true}],
+  [{coach:'What part of this topic could we explore in more detail?'},{client:'An ordinary neutral routine',inputFinal:true},{inputRejected:true}],
   [{coach:field.question},{client:'An ordinary neutral routine',inputFinal:true}],
   [{coach:field.question},{client:'An ordinary neutral routine',inputFinal:true},{inputRejected:true}],
  ]){
