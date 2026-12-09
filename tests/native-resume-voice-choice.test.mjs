@@ -528,3 +528,11 @@ test('direct navigation supplies only verified checkpoint metadata before microp
   assert.match(liveNavigation(locale,coach,false,true,null,recovery,preview).clientContent.turns[0].parts[0].text,/only explicit restart/)
  }
 })
+
+test('English initial recovery uses the same unambiguous single continuation question',()=>{
+ const message=cue('en','sofia').clientContent.turns[0].parts[0].text
+ assert.match(message,/If you prefer to start again, just say so\. Would you like to continue where you left off\?/)
+ assert.doesNotMatch(message,/or start again\?/)
+ const fallback=navigationReply('en','sofia',true,null,null,null,{liveNavigation:true})
+ assert.match(fallback.clientContent.turns[0].parts[0].text,/remain in LIVE NAVIGATION MODE/)
+})
