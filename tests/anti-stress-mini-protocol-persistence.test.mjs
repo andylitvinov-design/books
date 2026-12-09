@@ -12,6 +12,7 @@ import './native-resume-voice-choice.test.mjs'
 import './native-protocol-client-review.test.mjs'
 import './native-coach-input-gate.test.mjs'
 import './native-draft-journal.test.mjs'
+import './native-informational-dialogue-binding.test.mjs'
 import './native-consent-caption.test.mjs'
 const id='11111111-1111-4111-8111-111111111111',other='33333333-3333-4333-8333-333333333333'
 const owner='deletion-fixture-owner',opts={timezone:'UTC',localDay:'2026-12-08'}
@@ -93,6 +94,93 @@ test('native autosave retries transient failures automatically with a bounded bu
   online=true;assert.equal(await controller.flush(),true,'manual/online recovery remains possible after the bounded budget')
   assert.equal(controller.status().revision,1);assert.equal(controller.status().state,'saved')
   assert.equal(f.records.size,0);assert.deepEqual(clock.delays(),[])
+  controller.close()
+ }
+})
+
+test('native reviewed answers survive a full journal rate window while newer progress stages without early retries',async()=>{
+ for(const locale of ['ru','en']){
+  const f=fixture(locale),clock=manualTimers(),writes=[]
+  let now=0,remote=null,limited=false
+  const transport=createNativeJournalSaver(async(_path,body,method)=>{
+   if(method==='GET')return {entry:remote}
+   writes.push({at:now,id:body.operationId,revision:body.revision})
+   if(limited&&now<60000)throw failure('RATE_LIMITED',429)
+   assert.equal(body.revision,remote?.revision??0)
+   const {operationId,...draft}=body
+   assert.ok(operationId)
+   remote={...draft,revision:draft.revision+1}
+   return {saved:true,entry:remote}
+  },owner,f.spec,{outbox:f.outbox})
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+  controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+  assert.equal(await controller.flush(),true)
+  const field=f.spec.fields.find(row=>row.id==='opening_preference')
+  const row={fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}
+  const raw=acknowledgedRaw(f.spec,[{coach:field.question},{client:row.value,inputFinal:true},{client:row.value}])
+  limited=true
+  assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[row]},controller,true,raw,new Map()),true)
+  assert.equal(await controller.flush(),false)
+  assert.deepEqual(clock.delays(),[60000])
+  assert.equal(controller.status().saved.length,0,'a pending write must not appear saved')
+  assert.equal(writes.length,2)
+  assert.equal(f.records.size,1)
+  now=20000
+  assert.equal(controller.setElapsed(f.snapshot,20),true)
+  assert.equal(await controller.flush(),false)
+  await settle()
+  assert.equal(writes.length,2,'new progress and explicit flush cannot defeat the rate window')
+  assert.equal(f.records.size,2,'both immutable revisions stage while HTTP is deferred')
+  assert.deepEqual(clock.delays(),[60000])
+  now=60000;clock.run(60000);await settle()
+  assert.equal(controller.status().state,'saved')
+  assert.deepEqual(controller.status().saved,[row])
+  assert.equal(controller.status().savedElapsed,20)
+  assert.equal(controller.status().revision,3)
+  assert.deepEqual(writes.map(write=>[write.at,write.revision]),[[0,0],[0,1],[60000,1],[60000,2]])
+  assert.equal(writes[1].id,writes[2].id,'a rate-limit retry preserves the original idempotency key')
+  assert.equal(f.records.size,0)
+  assert.deepEqual(readNativeCheckpoint(remote,f.spec).rows,[row])
+  assert.deepEqual(clock.delays(),[])
+  controller.close()
+ }
+})
+
+test('native rate-limit retries remain bounded and closing the account cancels the cooldown',async()=>{
+ for(const close of [false,true]){
+  const f=fixture(),clock=manualTimers();let calls=0,online=false,remote=null
+  const transport=createNativeJournalSaver(async(_path,body,method)=>{
+   if(method==='GET')return {entry:remote}
+   calls++
+   if(!online)throw failure('RATE_LIMITED',429)
+   const {operationId,...draft}=body;assert.ok(operationId);remote={...draft,revision:draft.revision+1}
+   return {saved:true,entry:remote}
+  },owner,f.spec,{outbox:f.outbox})
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+  controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+  assert.equal(await controller.flush(),false)
+  if(close){
+   controller.close()
+   assert.deepEqual(clock.delays(),[])
+   assert.equal(await controller.flush(),false)
+   assert.equal(calls,1)
+   assert.equal(f.records.size,1,'close retains the encrypted original operation for scoped recovery')
+   continue
+  }
+  for(let retry=0;retry<3;retry++){
+   assert.deepEqual(clock.delays(),[60000]);clock.run(60000);await settle()
+  }
+  assert.equal(calls,4)
+  assert.equal(await controller.flush(),false,'the last 429 still enforces its own cooldown')
+  assert.equal(calls,4)
+  clock.run(60000);await settle()
+  assert.equal(calls,4,'the final cooldown expiry cannot send a fourth automatic retry')
+  assert.deepEqual(clock.delays(),[])
+  assert.equal(f.records.size,1)
+  online=true
+  assert.equal(await controller.flush(),true)
+  assert.equal(controller.status().revision,1)
+  assert.equal(f.records.size,0)
   controller.close()
  }
 })

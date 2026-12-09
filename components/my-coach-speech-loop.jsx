@@ -9,7 +9,7 @@ import {startCoachRecordedTurn,coachRecordedSupported} from '@/lib/personal-coac
 import {coachVoiceFragmentNeedsReview,coachDraftWithoutUncertainSpeech} from '@/lib/personal-coaching/coach-voice-turn-quality.mjs'
 import {coachBasicListeningMode,createCoachBasicEndpointPolicy,coachBasicBackchannel} from '@/lib/personal-coaching/coach-basic-dialogue-policy.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
-import {suspectSpokenLanguage} from '@/lib/coaching/coach-speech-evidence.mjs'
+import {suspectSpokenLanguage,isSuspectShortRussianSpeech} from '@/lib/coaching/coach-speech-evidence.mjs'
 import {chooseDictationLanguage,coachSpeechLanguageMemory,coachSpeechNeedsLanguageReview,coachSpokenTurnLocale,readDictationResults,finishCoachDictation,detectedSpeechLocale,ios27NeedsSpeechRecovery,hasCoachSpokenAnswer} from '@/lib/personal-coaching/my-coach-dictation.mjs'
 import {setCoachIos27AudioSession,refreshCoachIos27PlaybackRoute,setCoachIos27DuplexRoute} from '@/lib/personal-coaching/coach-ios-audio-route.mjs'
 import {startCoachingMp3Playback,primeCoachingAudioGesture,unlockCoachingAudioContext,shouldUseCoachingWebAudio} from '@/lib/personal-coaching/streamed-mp3-playback.mjs'
@@ -682,6 +682,11 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
   function captionNeedsRepeat(value){
     return suspectSpokenLanguage(value,recognizedLanguageRef.current.slice(0,2))
   }
+  // Keep only the existing explicitly uncertain acoustic draft for manual review.
+  // It is never a confirmed transcript, next-language hint or coach input.
+  function canReviewUncertainCaption(value){
+    return isSuspectShortRussianSpeech(String(value||'').trim().replace(/[.!?…,;:]+$/gu,'').trim(),recognizedLanguageRef.current.slice(0,2))
+  }
   function requestSpeechRepeat(){
     heardRef.current=''
     transcriptRef.current?.('')
@@ -689,7 +694,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     setNotice(t.clarifySpeech)
   }
   function holdRecognizedDraft(value){
-    if(captionNeedsRepeat(value)){requestSpeechRepeat();return}
+    if(captionNeedsRepeat(value)&&!canReviewUncertainCaption(value)){requestSpeechRepeat();return}
     const candidate=appendSpokenAnswer(draftAtStartRef.current,value,MY_COACH_PROTOCOL_MAX_TURN_CHARS)
     // Never silently append an unchanged unverified fragment or backchannel
     // to a later substantive turn. Explicit typed review/send still works.
@@ -1011,7 +1016,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     // Review suspicious ASR before it can change the next language hint or
     // become a coaching goal. Keep the draft editable, with no extra API call.
     const spoken=heardRef.current||text
-    if(captionNeedsRepeat(spoken)){requestSpeechRepeat();return}
+    if(captionNeedsRepeat(spoken)&&!canReviewUncertainCaption(spoken)){requestSpeechRepeat();return}
     const languageContext={selection:selectionAtRecognitionRef.current,recognizedLanguage:recognizedLanguageRef.current,fallback:lang}
     if(coachVoiceFragmentNeedsReview(spoken)||coachSpeechNeedsLanguageReview(spoken,languageContext)){
       const candidate=String(text||'').trim()

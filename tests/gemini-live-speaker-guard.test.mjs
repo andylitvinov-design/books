@@ -91,7 +91,20 @@ test('native voice safety uses final mic-admitted words only, before saving or p
  const gate=source.indexOf('const safety=!r.parked?r.safetyGuard.observe(inputObserved')
  assert.ok(gate>=0)
  for(const next of ['r.protocolCapture?.observe(observed','r.practicePacer?.observe(observed','r.player.append(data)','r.reviewCapture?.complete(captionRows'])assert.ok(source.indexOf(next)>gate)
- assert.match(source,/if\(safety\)\{stop\(r,'ended',null,safety\.notice\);return\}/)
+ const safetyStart=source.indexOf('if(safety){',gate),afterSafety=source.indexOf('if(r.pendingRecovery){',safetyStart)
+ assert.ok(safetyStart>gate&&afterSafety>safetyStart)
+ // Execute the production branch: retain final raw client speech, withhold
+ // coach output, then stop before protocol capture or any audible playback.
+ const handleSafety=new Function('safety','r','inputObserved','publishCaptions','stop',
+  source.slice(safetyStart,afterSafety)+"return 'continue'")
+ const runtime={},events=[],input={inputTranscription:{text:'Стоп',finished:true},outputTranscription:{text:'withheld'},modelTurn:{parts:[]}}
+ const publish=(r,content)=>events.push(['raw',r,content]),stop=(...args)=>events.push(['stop',...args])
+ assert.equal(handleSafety({notice:'stop notice'},runtime,input,publish,stop),undefined)
+ assert.deepEqual(events,[['raw',runtime,{...input,outputTranscription:undefined,modelTurn:undefined}],['stop',runtime,'ended',null,'stop notice']])
+ assert.equal(input.outputTranscription.text,'withheld','does not mutate the received packet')
+ events.length=0
+ assert.equal(handleSafety(null,runtime,input,publish,stop),'continue')
+ assert.deepEqual(events,[])
 })
 
 

@@ -31,6 +31,105 @@ function fixtureOutbox(){
 }
 const microtasks=async()=>{for(let i=0;i<16;i++)await Promise.resolve()}
 const noRetry={schedule:()=>1,unschedule:()=>{}}
+function retryClock(){
+ let now=0,sequence=0
+ const tasks=new Map()
+ return {now:()=>now,schedule(fn,delay){const token=++sequence;tasks.set(token,{fn,at:now+delay});return token},unschedule(token){tasks.delete(token)},
+  delays:()=>[...tasks.values()].map(task=>task.at-now).sort((a,b)=>a-b),
+  async advance(ms){
+   const end=now+ms
+   for(;;){
+    const next=[...tasks].filter(([,task])=>task.at<=end).sort((a,b)=>a[1].at-b[1].at)[0]
+    if(!next)break
+    tasks.delete(next[0]);now=next[1].at;next[1].fn();await new Promise(setImmediate)
+   }
+   now=end
+  },
+ }
+}
+test('rate-limited drafts stage new words immediately and retry in order after the full server window',async()=>{
+ const clock=retryClock(),outbox=fixtureOutbox(),sent=[]
+ const queue=createCoachDraftQueue(async(revision,value)=>{
+  sent.push([clock.now(),revision,value.protocol.turns.length])
+  if(clock.now()<60000)throw Object.assign(Error('RATE_LIMITED'),{status:429,code:'RATE_LIMITED'})
+  return {saved:true,id:value.protocol.id,revision}
+ },()=>{},0,{ownerId:owner,outbox,...clock})
+ queue.offer(snapshot(1));assert.equal(await queue.flush(),null)
+ assert.deepEqual(clock.delays(),[60000]);assert.equal(queue.revision(),0)
+ await clock.advance(30000)
+ const next=snapshot(2);queue.offer(next);next.protocol.turns[1].content='changed after offer'
+ await queue.settleLocal();assert.equal(await queue.flush(),null)
+ assert.deepEqual((await outbox.list(owner)).map(op=>[op.revision,op.value.protocol.turns.length]),[[1,1],[2,2]])
+ assert.equal((await outbox.list(owner))[1].value.protocol.turns[1].content,'Synthetic answer 1')
+ assert.deepEqual(sent,[[0,1,1]]);assert.deepEqual(clock.delays(),[30000])
+ await clock.advance(29999);assert.equal(await queue.flush(),null);assert.equal(sent.length,1)
+ await clock.advance(1)
+ assert.deepEqual(sent,[[0,1,1],[60000,1,1],[60000,2,2]])
+ assert.equal(queue.revision(),2);assert.equal(queue.pending(),0);assert.equal(outbox.rows.size,0)
+ assert.deepEqual(clock.delays(),[]);queue.stop()
+})
+test('permanent rate limits exhaust only the bounded automatic budget and new offers cannot reset a cooldown',async()=>{
+ const clock=retryClock(),outbox=fixtureOutbox(),sent=[]
+ const queue=createCoachDraftQueue(async()=>{sent.push(clock.now());throw Object.assign(Error('RATE_LIMITED'),{status:429})},()=>{},0,{ownerId:owner,outbox,...clock})
+ queue.offer(snapshot(1));assert.equal(await queue.flush(),null)
+ for(let attempt=0;attempt<3;attempt++){
+  await clock.advance(30000);queue.offer(snapshot(attempt+2));await queue.settleLocal()
+  assert.equal(await queue.flush(),null);assert.deepEqual(clock.delays(),[30000])
+  await clock.advance(30000)
+ }
+ assert.deepEqual(sent,[0,60000,120000,180000])
+ queue.offer(snapshot(5));await queue.settleLocal();assert.equal(await queue.flush(),null)
+ assert.deepEqual(clock.delays(),[60000])
+ await clock.advance(60000)
+ assert.deepEqual(sent,[0,60000,120000,180000]);assert.deepEqual(clock.delays(),[])
+ assert.equal(queue.revision(),0);assert.equal(queue.pending(),5);assert.equal(outbox.rows.size,5)
+ queue.stop()
+})
+test('stopping during a rate cooldown cancels its delayed send while preserving encrypted words',async()=>{
+ const clock=retryClock(),outbox=fixtureOutbox();let sends=0
+ const queue=createCoachDraftQueue(async()=>{sends++;throw Object.assign(Error('RATE_LIMITED'),{status:429})},()=>{},0,{ownerId:owner,outbox,...clock})
+ queue.offer(snapshot(1));assert.equal(await queue.flush(),null)
+ assert.deepEqual(clock.delays(),[60000]);queue.stop();assert.deepEqual(clock.delays(),[])
+ await clock.advance(60000);assert.equal(sends,1);assert.equal(outbox.rows.size,1)
+ assert.equal(queue.offer(snapshot(2)),false);assert.equal(await queue.flush(),null)
+})
+test('new words during an in-flight rate retry cannot renew the automatic retry budget',async()=>{
+ const clock=retryClock(),outbox=fixtureOutbox(),sent=[];let rejectRequest
+ const queue=createCoachDraftQueue(async()=>{
+  sent.push(clock.now());await new Promise((_,reject)=>{rejectRequest=reject})
+ },()=>{},0,{ownerId:owner,outbox,...clock})
+ queue.offer(snapshot(1));await microtasks()
+ for(let attempt=0;attempt<4;attempt++){
+  queue.offer(snapshot(attempt+2));await queue.settleLocal()
+  const waiting=queue.flush()
+  rejectRequest(Object.assign(Error('RATE_LIMITED'),{status:429}))
+  assert.equal(await waiting,null);assert.deepEqual(clock.delays(),[60000])
+  await clock.advance(60000)
+ }
+ assert.deepEqual(sent,[0,60000,120000,180000]);assert.deepEqual(clock.delays(),[])
+ assert.equal(queue.revision(),0);assert.equal(outbox.rows.size,5);queue.stop()
+})
+test('an access failure, conflict or tombstone after rate cooldown cannot become an automatic save',async()=>{
+ for(const [status,code] of [[401,'AUTH_REQUIRED'],[403,'ACCESS_DENIED'],[409,'MY_COACH_DRAFT_CONFLICT'],[410,'JOURNAL_ENTRY_DELETED']]){
+  const clock=retryClock(),outbox=fixtureOutbox();let sends=0
+  const queue=createCoachDraftQueue(async()=>{
+   if(++sends===1)throw Object.assign(Error('RATE_LIMITED'),{status:429})
+   throw Object.assign(Error(code),{status,code})
+  },()=>{},0,{ownerId:owner,outbox,...clock})
+  queue.offer(snapshot(1));assert.equal(await queue.flush(),null);await clock.advance(60000)
+  assert.equal(sends,2);assert.equal(queue.revision(),0);assert.deepEqual(clock.delays(),[])
+  assert.equal(outbox.rows.size,status===410?0:1);assert.equal(queue.isStopped(),status!==409)
+  await clock.advance(60000);assert.equal(sends,2);queue.stop()
+ }
+})
+test('ordinary transient failures retain their existing short bounded retry delays',async()=>{
+ const clock=retryClock(),outbox=fixtureOutbox(),sent=[]
+ const queue=createCoachDraftQueue(async()=>{sent.push(clock.now());throw Object.assign(Error('SERVICE_UNAVAILABLE'),{status:503})},()=>{},0,{ownerId:owner,outbox,...clock})
+ queue.offer(snapshot(1));assert.equal(await queue.flush(),null)
+ for(const delay of [1500,5000,15000]){assert.deepEqual(clock.delays(),[delay]);await clock.advance(delay)}
+ assert.deepEqual(sent,[0,1500,6500,21500]);assert.deepEqual(clock.delays(),[])
+ assert.equal(queue.revision(),0);assert.equal(outbox.rows.size,1);queue.stop()
+})
 test('new finalized words stage independently of a stalled network, survive replacement queue and replay in exact order',async()=>{
  const outbox=fixtureOutbox(),sent=[],states=[];let rejectFirst
  const queue=createCoachDraftQueue(async(revision,value)=>{sent.push([revision,value.protocol.turns.length]);await new Promise((_,reject)=>{rejectFirst=reject})},state=>states.push(state),0,{ownerId:owner,outbox,...noRetry})

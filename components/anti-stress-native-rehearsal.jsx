@@ -1,10 +1,12 @@
 'use client'
 import {PREVIOUS_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '@/lib/coaching/express-scenario-releases.mjs'
 import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2} from 'lucide-react'
+import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2,Moon} from 'lucide-react'
 import {nativeBackgroundAccent} from '@/lib/coaching/coach-background-director.mjs'
 import {geminiLiveDirectorMessage,GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,geminiLiveNativeResumeMessage,readGeminiLiveServerMessage,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
-import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
+import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex,selectCoachIosMeditationPlayback} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
+import {createCoachScreenWakeLock,coachScreenNeedsWake} from '@/lib/coaching/coach-screen-wake-lock.mjs'
+import {startParkedMeditationDrain} from '@/lib/coaching/coach-parked-meditation-drain.mjs'
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
@@ -43,6 +45,7 @@ import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coachin
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftCaptureLimitReached} from '@/lib/coaching/native-draft-journal.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeVerifiedRawReady} from '@/lib/coaching/native-verified-promotion.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeContinueQuestion,resumeChoiceCue,resumeLiveNavigationCue,resumeNavigationReplyCue,resumeAcknowledgementCue,directResumeAcknowledgementMatches,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_HEADER,nativeSemanticNavigationEnabled,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeExplicitNavigationFallback,nativeNavigationResponse,takeNativeNavigationRepair} from '@/lib/coaching/native-semantic-navigation.mjs'
@@ -62,15 +65,90 @@ const clock=seconds=>Math.floor(Math.max(0,seconds)/60)+':'+String(Math.max(0,se
 // Do not persist credentials or start recording away from the call screen.
 let nativeWindow=null
 const pendingDraftWriters=new Set()
+function pendingDraftWriterCurrent(task){
+ if(!pendingDraftWriters.has(task))return false
+ const final=task.finalization
+ return !final||task.accountId===final.accountId&&task.writer.matches?.(final.spec,final.snapshot.id)===true&&final.controller.matchesScope?.(final.spec)===true
+}
+function wakePendingDraftWriter(task){
+ if(!pendingDraftWriterCurrent(task)||task.flushing||task.wakeQueued)return
+ const raw=task.writer.state?.()
+ // A reviewed ACK cannot force an outstanding raw request through its retry
+ // delay. Only an acknowledged draft (or no captured speech) can continue.
+ if(raw?.state!=='saved'&&!(raw?.state==='idle'&&raw.eventCount===0&&raw.fullyRetained===true))return
+ task.wakeQueued=true
+ queueMicrotask(()=>{
+  task.wakeQueued=false
+  if(pendingDraftWriterCurrent(task)&&!task.flushing)void flushPendingDraftWriter(task)
+ })
+}
+function notifyPendingDraftWriter(writer,accountId,status){
+ for(const task of pendingDraftWriters){
+  if(task.writer!==writer||task.accountId!==accountId)continue
+  const previous=task.rawState;task.rawState=status.state
+  if(status.state==='saved'&&previous!=='saved')wakePendingDraftWriter(task)
+ }
+}
+function retirePendingDraftWriter(task){
+ pendingDraftWriters.delete(task)
+ task.unsubscribe?.();task.unsubscribe=null
+ task.writer.close()
+}
 function flushPendingDraftWriter(task){
  if(task.flushing)return task.promise
+ if(!pendingDraftWriters.has(task))return Promise.resolve(false)
  task.flushing=true
  task.promise=task.writer.settleLocal().then(async staged=>{
+  if(!pendingDraftWriters.has(task))return false
   const saved=await task.writer.flush()
+  if(!pendingDraftWriters.has(task))return false
   // An expired account session closes its old HTTP writer. Once every
   // operation is durably staged, fresh authenticated recovery owns the retry.
   const recoverable=task.writer.isStopped?.()&&task.writer.canTransfer?.()&&staged.every(result=>result.status==='fulfilled')
-  if(saved||recoverable){task.writer.close();pendingDraftWriters.delete(task)}
+  if(saved&&task.finalization){
+   const {spec,snapshot,controller,applied}=task.finalization
+   const current=()=>pendingDraftWriterCurrent(task)
+   let retired=false
+   const settleTerminal=async()=>{
+    const status=controller.status()
+    // A tombstone must finish local staging even if its controller also closed.
+    // A replaced/expired controller cannot authorize another automatic write.
+    if(status.deleted===true){
+     if(!await controller.settleDeleted()||!current())return false
+     retired=true;return true
+    }
+    if(status.closed===true){retired=true;return true}
+    return null
+   }
+   const flushReviewed=async()=>{
+    if(!current())return false
+    const before=await settleTerminal()
+    if(!current())return false
+    if(before!==null)return before
+    const acknowledged=await controller.flush()
+    if(!current())return false
+    const after=await settleTerminal()
+    if(!current())return false
+    return after===null?acknowledged:after
+   }
+   if(!current()||!await flushReviewed())return false
+   if(!retired){
+    // The voice window is already closed. Reconcile only this captured attempt,
+    // after its literal draft reached storage, with the ordinary approval gates.
+    const checked=task.writer.recheck(),raw=task.writer.state()
+    if(!current()||!checked||raw.recheck!==checked||raw.fullyRetained!==true)return false
+    // A restored journal may lack earlier chunks. Its immutable acknowledged
+    // words remain reviewable, but incomplete evidence cannot auto-fill fields
+    // or keep this finished writer blocking every subsequent conversation.
+    const manualOnly=raw.state==='saved'&&Number.isSafeInteger(raw.eventCount)&&Number.isSafeInteger(checked.events)&&checked.events>=0&&checked.events<raw.eventCount
+    if(!manualOnly&&raw.eventCount!==checked.events)return false
+    if(!manualOnly&&raw.eventCount!==0){
+     if(!nativeVerifiedRawReady(controller.status(),raw)||!nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,true,raw,applied))return false
+     if(!current()||!await flushReviewed())return false
+    }
+   }
+  }
+  if(saved||recoverable)retirePendingDraftWriter(task)
   return saved||recoverable
  }).finally(()=>{task.flushing=false})
  void task.promise.catch(()=>{})
@@ -78,14 +156,38 @@ function flushPendingDraftWriter(task){
 }
 function finishDraftWriter(r){
  if(!r.draftRecorder||[...pendingDraftWriters].some(task=>task.writer===r.draftRecorder))return
- const writer=r.draftRecorder,task={accountId:r.accountId,writer,promise:null,flushing:false}
+ const writer=r.draftRecorder
+ let finalization=null
+ if(r.autoSaveProtocol===true&&r.entryReady===true&&!r.pendingRecovery&&!r.closed&&r.reviewedSave&&r.protocolCapture&&r.captureSpec){
+  const captured=r.protocolCapture.snapshot()
+  const snapshot=Object.freeze({...captured,rows:Object.freeze(captured.rows.map(row=>Object.freeze({...row})))})
+  finalization=Object.freeze({accountId:r.accountId,spec:Object.freeze({...r.captureSpec}),snapshot,controller:r.reviewedSave,applied:r.autoSaveApplied})
+ }
+ const task={accountId:r.accountId,writer,finalization,promise:null,flushing:false,wakeQueued:false,rawState:writer.state?.()?.state,unsubscribe:null}
  pendingDraftWriters.add(task)
+ if(finalization){
+  let previous=finalization.controller.status()
+  task.unsubscribe=finalization.controller.subscribe?.(status=>{
+   const acknowledged=status.state==='saved'&&(previous.state!=='saved'||status.revision!==previous.revision)
+   const deleted=status.deleted===true&&previous.deleted!==true
+   previous=status
+   if(acknowledged||deleted)wakePendingDraftWriter(task)
+  })??null
+ }
  void flushPendingDraftWriter(task)
 }
 const interruptedAttempts=createNativeRecoveryFence()
 const matchesWindow=(r,accountId,personaId,locale,program,topic)=>r&&!r.closed&&r.accountId===accountId&&r.personaId===personaId&&r.locale===locale&&r.program===program&&(!topic||r.courseSessionId===topic)
 function publish(r,patch){
+ const guidedPracticeActive=Boolean(r.ready&&!r.parked&&!r.closed&&!r.earlyCompleted&&!r.micMuted&&!r.outputMuted&&r.practicePacer?.isActive())
+ if(guidedPracticeActive!==Boolean(r.presentation.guidedPracticeActive))patch={...patch,guidedPracticeActive}
+ if(!guidedPracticeActive&&!r.parked)r.allowMeditationLock=false
+ const meditationLockAllowed=Boolean(r.allowMeditationLock)
+ if(meditationLockAllowed!==Boolean(r.presentation.meditationLockAllowed))patch={...patch,meditationLockAllowed}
  Object.assign(r.presentation,patch)
+ // Keep the visible, admitted call awake during spoken cues and quiet listening.
+ // Actual backgrounding still uses the existing microphone/privacy park path.
+ r.screenWakeLock?.setActive(coachScreenNeedsWake(r.presentation.phase)&&!r.parked&&!r.closed&&!(guidedPracticeActive&&meditationLockAllowed))
  for(const [key,value] of Object.entries(patch))r.view?.setters[key]?.(value)
 }
 // Local presentation only: show saved answers plus fresh candidates without
@@ -136,11 +238,27 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [draftSaveStatus,setDraftSaveStatus]=useState(null)
  const [closedDraftReview,setClosedDraftReview]=useState(null)
  const draftRecorderRef=useRef(null)
+ const [guidedPracticeActive,setGuidedPracticeActive]=useState(false),[darkPractice,setDarkPractice]=useState(false)
+ const [meditationLockAllowed,setMeditationLockAllowed]=useState(false)
+ const darkPracticeRef=useRef(null)
  const protocolReviewRef=useRef(null)
  const [reviewPrompt,setReviewPrompt]=useState('')
  const [endActionsOpen,setEndActionsOpen]=useState(false),[endSaving,setEndSaving]=useState(false),[endError,setEndError]=useState(false)
  const endBusyRef=useRef(false)
  const ru=locale==='ru'
+ const meditationCopy=({ru:{dark:'Тёмный экран медитации',active:'Медитация продолжается',back:'Вернуться к экрану',pause:'Пауза',end:'Завершить',note:'Экран остаётся активным. При блокировке телефона звук может остановиться.'},en:{dark:'Dim meditation screen',active:'Meditation continues',back:'Return to session',pause:'Pause',end:'End',note:'The screen stays awake. Locking the phone may interrupt audio.'},es:{dark:'Pantalla oscura de meditación',active:'La meditación continúa',back:'Volver a la sesión',pause:'Pausa',end:'Finalizar',note:'La pantalla permanece activa. Bloquear el teléfono puede interrumpir el audio.'}})[locale]||{dark:'Dim meditation screen',active:'Meditation continues',back:'Return to session',pause:'Pause',end:'End',note:'Locking the phone may interrupt audio.'}
+ const meditationLockCopy=({ru:{label:'Разрешить выключение экрана',note:'При блокировке микрофон выключится. Если iPhone разрешит, текущая инструкция прозвучит до конца. Затем продолжите с того же места после разблокировки.',draining:'Коуч заканчивает текущую инструкцию. Микрофон выключен.'},en:{label:'Allow screen lock',note:'Locking turns off the microphone. If supported, the current instruction finishes playing. Unlock and continue from there.',draining:'The coach is finishing the current instruction. The microphone is off.'},es:{label:'Permitir bloquear la pantalla',note:'Al bloquear se apaga el micrófono. Si es compatible, termina la instrucción actual. Desbloquea y continúa desde allí.',draining:'El coach está terminando la instrucción actual. El micrófono está apagado.'}})[locale]
+ function toggleMeditationLock(e){
+  const r=active.current
+  if(!e.nativeEvent.isTrusted||document.visibilityState!=='visible'||!darkPracticeRef.current?.open||!r?.entryReady||!r.ready||r.parked||r.closed||r.earlyCompleted||r.micMuted||r.outputMuted||!r.practicePacer?.isActive())return
+  r.allowMeditationLock=!r.allowMeditationLock
+  publish(r,{})
+ }
+ useEffect(()=>{
+  const dialog=darkPracticeRef.current
+  if(!darkPractice||!guidedPracticeActive){if(dialog?.open)dialog.close();if(darkPractice)setDarkPractice(false);return}
+  try{if(dialog&&!dialog.open)dialog.showModal()}catch{setDarkPractice(false)}
+ },[darkPractice,guidedPracticeActive])
  const persona=getCoachPersona(personaId)
  const name=localCoachText(persona?.name,locale)||t?.coach
  const backLabel=ru?'К выбору сессий':'Back to session selection'
@@ -190,10 +308,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function clean(r){
   if(!r)return
+  finishDraftWriter(r)
   r.autoSaveProtocol=false
   r.pendingBackgroundAccent=null
-  finishDraftWriter(r)
   r.view?.stopOwnerSimli?.();r.closed=true;r.ready=false
+  r.screenWakeLock?.release();r.parkedAudioDrain?.finish(false);r.parkedAudioDrain=null;r.practiceHoldSocket=null;r.allowMeditationLock=false
   try{r.abort.abort()}catch{}
   clearTimeout(r.timer);clearTimeout(r.pauseTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
@@ -287,8 +406,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   publish(r,{micReady:false})
   if(!r.player?.playing)stop(r)
  }
- function park(r){
+ function clearPracticeHold(r){
+  if(!r.practiceHoldSocket)return
+  r.parkedAudioDrain?.finish(false);r.parkedAudioDrain=null
+  r.practiceHoldSocket=null;r.practicePacer?.reset();r.turnDirector?.reset()
+ }
+ function park(r,options){
   if(nativeWindow!==r||r.closed)return
+  const {keepPractice=false,drainPractice=false}=options||{}
   if(r.earlyCompleted){stop(r);return}
   preserveFinalNativeInput(r)
   r.pendingBackgroundAccent=null
@@ -297,22 +422,42 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   void r.draftRecorder?.flush()
   // Before requesting a credential there is no reservation to retain.
   if(!r.tokenRequestStarted){stop(r,'idle');return}
-  if(r.parked&&!r.resuming)return
+  if(r.parked&&!r.resuming){if(!drainPractice)r.parkedAudioDrain?.finish(false);if(!keepPractice)clearPracticeHold(r);return}
+  // The consented meditation survives only a clean local audio boundary on
+  // the same admitted transport. Never retain unfinished human input.
+  const hold=keepPractice&&r.entryReady&&r.ready&&!r.pendingRecovery&&!r.resolvingRecovery&&!r.micMuted&&!r.outputMuted&&r.socket?.readyState===1&&
+   !r.inputGate.userSpeech&&!r.inputGate.voicedMs&&!r.inputGate.coachPending&&!r.inputGate.awaitingInputCompletion()&&!r.inputGate.isReflecting()&&
+   (!r.turnDirector||r.turnDirector.allowPacing())&&r.practicePacer?.pauseAtBoundary(Date.now())===true
+  if(hold)r.practiceHoldSocket=r.socket
+  else clearPracticeHold(r)
   r.view?.stopOwnerSimli?.();r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
+  r.screenWakeLock?.release()
   clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null
   pauseAttempt(r)
   clearSemanticNavigation(r);r.recoveryAck?.abort();const preserveQuestion=r.inputGate.resetTransport(performance.now())
-  releaseCapture(r);r.practicePacer?.reset();r.protocolCapture?.resetBoundary({preserveQuestion});r.turnDirector?.reset();r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;r.player?.stop()
+  releaseCapture(r);if(!hold){r.practicePacer?.reset();r.turnDirector?.reset()}r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null
   if(r.started&&r.ready&&r.socket?.readyState===1){
    try{r.socket.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))}catch{}
   }
-  void r.context?.suspend?.().catch(()=>{})
-  restoreCoachIos27LiveDuplex(navigator)
+  // Only a fully received cue, after a separate visible user opt-in and
+  // physical mic release, may finish from the existing bounded local PCM.
+  // No new provider turn is requested while the document is hidden.
+  if(hold&&drainPractice&&r.allowMeditationLock&&!r.stream&&r.player?.playing){
+   r.parkedAudioDrain=startParkedMeditationDrain({context:r.context,player:r.player,expiresAtMs:r.expiresAtMs,
+    selectPlayback:()=>selectCoachIosMeditationPlayback(navigator),restoreRoute:()=>restoreCoachIos27LiveDuplex(navigator),
+    onResult:completed=>{
+     r.parkedAudioDrain=null
+     if(nativeWindow!==r||r.closed||!r.parked)return
+     if(completed&&r.practiceHoldSocket===r.socket)r.practicePacer?.finishParkedPlayback()
+     publish(r,{notice:''})
+    }})
+  }
+  if(!r.parkedAudioDrain){r.player?.stop();void r.context?.suspend?.().catch(()=>{});restoreCoachIos27LiveDuplex(navigator)}
   r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
   clearTimeout(r.pauseTimer)
   r.pauseTimer=setTimeout(()=>{if(nativeWindow===r&&r.parked&&!r.closed)interruptTransport(r)},600000)
-  publish(r,{phase:'paused',endActionsOpen:true,notice:'',captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
+  publish(r,{phase:'paused',endActionsOpen:true,notice:r.parkedAudioDrain?(meditationLockCopy?.draining||'The coach is finishing the current instruction.'): '',captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
  }
  async function persistEntry(r){
   if(r.entrySaving||r.entrySaved||r.closed)return
@@ -381,6 +526,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(trusted!==true||nativeWindow!==r||!r.parked||r.closed||r.earlyCompleted||r.resuming||document.visibilityState==='hidden')return
   if(stopForNativeDraftLimit(r))return
   if(r.expiresAtMs!==undefined&&Date.now()>=r.expiresAtMs){finishProviderWindow(r);return}
+  r.parkedAudioDrain?.finish(false);r.parkedAudioDrain=null
   const generation=r.pauseGeneration;r.resuming=true
   const current=()=>nativeWindow===r&&!r.closed&&r.pauseGeneration===generation
   let stream
@@ -405,7 +551,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    r.stream=stream;r.source=r.context.createMediaStreamSource(stream);r.source.connect(r.node)
    stream.getAudioTracks().forEach(track=>{track.enabled=!r.micMuted})
    activateCoachIos27LiveDuplex(navigator)
-   r.parked=false;clearTimeout(r.pauseTimer);r.practicePacer?.reset()
+   const restoredPractice=!explicitEntry&&r.practiceHoldSocket===r.socket&&r.ready&&r.socket?.readyState===1&&!r.goAwayPending&&!r.micMuted&&!r.outputMuted&&r.practicePacer?.resumeAfterPause(Date.now())===true
+   if(!restoredPractice){clearPracticeHold(r);r.practicePacer?.reset()}
+   r.practiceHoldSocket=null
+   r.parked=false;clearTimeout(r.pauseTimer)
+   // Reset the app's gain without overriding an explicit speaker mute.
+   r.player?.setVolume?.(1);r.player?.setMuted?.(r.outputMuted)
    if(r.entryReady&&r.ready&&r.socket?.readyState===1)r.attemptClock.start(performance.now())
    publish(r,{phase:r.ready?'listening':'connecting',endActionsOpen:false,notice:''})
    if(r.token&&(!r.socket||r.socket.readyState>1)){
@@ -513,12 +664,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   switchRef.current=null;waitRef.current=null;setSwitchOpen(false);setWaitDeadline(null);setWaitSeconds(0);setCheckingWindow(false)
   setEndActionsOpen(false);setEndSaving(false);setEndError(false);setReviewPrompt('');endBusyRef.current=false
   setAutoSaveProtocol(false);setDraftSaveStatus(null);setClosedDraftReview(null);draftRecorderRef.current=null;setRecoveryChoice(null);setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true);setCaptionIssue(false);setMicReady(false);setReviewAvailable(false);setReviewEnabled(false);setReviewStatus(null)
-  setExpanded(true)
+  setExpanded(true);setGuidedPracticeActive(false);setDarkPractice(false);setMeditationLockAllowed(false)
   interruptedAttempts.setAccount(accountId)
   if(nativeWindow&&nativeWindow.accountId!==accountId)nativeWindow.stop()
-  for(const task of pendingDraftWriters)if(task.accountId!==accountId){task.writer.close();pendingDraftWriters.delete(task)}
+  for(const task of pendingDraftWriters)if(task.accountId!==accountId)retirePendingDraftWriter(task)
   if(!accountId||!t||!ids?.length)return
-  const view={active,waveRef,setTopic,refreshWindow,ownerSimliPilot,ownerSimliAllowed:r=>syntheticNativeCaesarAllowed(ownerSimliScope.current,r),stopOwnerSimli:()=>ownerSimliPilot.current?.stop(),setters:{autoSaveProtocol:setAutoSaveProtocol,draftSaveStatus:setDraftSaveStatus,phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus,recoveryChoice:setRecoveryChoice}}
+  const view={active,waveRef,setTopic,refreshWindow,ownerSimliPilot,ownerSimliAllowed:r=>syntheticNativeCaesarAllowed(ownerSimliScope.current,r),stopOwnerSimli:()=>ownerSimliPilot.current?.stop(),setters:{meditationLockAllowed:setMeditationLockAllowed,guidedPracticeActive:setGuidedPracticeActive,autoSaveProtocol:setAutoSaveProtocol,draftSaveStatus:setDraftSaveStatus,phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus,recoveryChoice:setRecoveryChoice}}
   viewRef.current=view
   if(nativeWindow)retireExpiredPrevious(nativeWindow)
   if(matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic)&&ids.includes(nativeWindow.courseSessionId)&&(!nativeWindow.view||nativeWindow.parked))attachView(nativeWindow,view)
@@ -682,6 +833,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   preserveFinalNativeInput(r)
   r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)
   if(r.earlyCompleted)return
+  clearPracticeHold(r)
   r.completionGate?.reset();r.completionTurnAudio=false
   if(!canResumeNativePractice(r)){interruptTransport(r);return}
   r.pendingBackgroundAccent=null
@@ -739,6 +891,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const raw=e.data instanceof ArrayBuffer?new TextDecoder('utf-8',{fatal:true}).decode(e.data):e.data
     if(typeof raw!=='string'||raw.length>600000)throw Error()
     const value=JSON.parse(raw)
+    // A new provider turn while parked invalidates the retained quiet boundary.
+    // Resumption metadata alone is harmless; no hidden speech is played.
+    if(r.parked&&r.practiceHoldSocket&&(value.toolCall||value.toolCallCancellation||value.serverContent&&(value.serverContent.modelTurn||value.serverContent.outputTranscription||value.serverContent.inputTranscription||value.serverContent.interimInputTranscription||value.serverContent.interrupted)))clearPracticeHold(r)
     if(value.error){if(nativeRetryableProviderError(value.error)&&canResumeNativePractice(r))reconnect(r);else interruptTransport(r);return}
     if(value.toolCall){
      if(r.bargeFence.waiting)return
@@ -985,10 +1140,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   // A continued visit never inherits voice consent or a previous answer.
   r.autoSaveProtocol=false;r.presentation.autoSaveProtocol=false;r.autoSaveApplied=new Map()
   r.presentation.sampleProtocol=null;r.presentation.endActionsOpen=false;setEndError(false)
-  r.stop=()=>stop(r);r.park=()=>park(r);r.resume=(trusted,explicitEntry=false)=>resumeParked(r,trusted,explicitEntry);r.expire=()=>finishProviderWindow(r)
+  r.stop=()=>stop(r);r.park=options=>park(r,options);r.resume=(trusted,explicitEntry=false)=>resumeParked(r,trusted,explicitEntry);r.expire=()=>finishProviderWindow(r)
+  r.screenWakeLock=createCoachScreenWakeLock({navigatorLike:navigator,documentLike:document})
   nativeWindow=r;attachView(r,viewRef.current)
   const current=()=>nativeWindow===r&&!r.closed
-  r.visibilityHandler=event=>{if(event.type==='pagehide'||document.visibilityState==='hidden')r.park()}
+  r.visibilityHandler=event=>{if(event.type==='pagehide'||document.visibilityState==='hidden')r.park({keepPractice:event.type!=='pagehide'||event.persisted===true,drainPractice:event.type==='visibilitychange'})}
   document.addEventListener('visibilitychange',r.visibilityHandler)
   window.addEventListener('pagehide',r.visibilityHandler)
   let step='audio'
@@ -1047,6 +1203,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const boundView=viewRef.current
     const writer=createNativeDraftRecorder({fetcher:appFetch,accountId,sessionId,spec:captureSpec,timezone,localDay,history,
      notify:status=>{
+      notifyPendingDraftWriter(writer,accountId,status)
       if(r.draftRecorder!==writer||draftRecorderRef.current!==writer)return
       if(status.captureLimitReached||status.unrecordedCount>0||status.state==='error')queueMicrotask(()=>{
        // Expired authorization or an actual capacity failure cannot leave
@@ -1242,7 +1399,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(canSend())view.ownerSimliPilot.current?.schedule(samples,startAt,context,canSend)
     },
     onPlaybackClear:()=>r.view?.ownerSimliPilot.current?.clear(),
-    onStart:()=>{if(current()&&!r.parked){if(!r.inputGate.playing){r.duplex.reset();r.player.setVolume(1)}r.inputGate.playbackStart();r.practicePacer?.playbackStart(Date.now());publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}r.inputGate.playbackEnd(performance.now());r.recoveryAck?.playbackEnd();if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:r.resolvingRecovery||!r.entryReady&&!r.pendingRecovery?'thinking':'listening'})}}},onError:()=>{if(!r.parked)stop(r,'error','playback')}
+    onStart:()=>{if(current()&&!r.parked){if(!r.inputGate.playing){r.duplex.reset();r.player.setVolume(1)}r.inputGate.playbackStart();r.practicePacer?.playbackStart(Date.now());publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(true);return}r.inputGate.playbackEnd(performance.now());r.recoveryAck?.playbackEnd();if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:r.resolvingRecovery||!r.entryReady&&!r.pendingRecovery?'thinking':'listening'})}}},onError:()=>{if(r.parkedAudioDrain){r.parkedAudioDrain.finish(false);return}if(!r.parked)stop(r,'error','playback')}
    })
    r.player.setMuted(r.outputMuted)
    const capture=chunk=>{
@@ -1377,7 +1534,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        }
        if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue));r.protocolCapture?.noteApplicationCue?.(cue);publish(r,{matchedStageId:r.protocolCapture?.dialogueStageId?.()||r.protocolCapture?.stageId()||null})}catch{stop(r,'error','buffer')}
       }
-     }else r.practicePacer?.reset()
+     }else if(!r.parked||!r.practiceHoldSocket)r.practicePacer?.reset()
     }
    }}
    tick();r.interval=setInterval(tick,1000)
@@ -1473,6 +1630,20 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   </div>
   </div>
   {!ongoing&&!switchOpen&&<p className={styles.nativeLocalNotice} data-native-protocol-storage-notice>{ru?'Речь сохраняется в защищённом Daybook. После записи черновика проверенные обычные ответы автоматически переходят в чистовой протокол; автосохранение можно отключить. Согласия и оценки подтверждаются отдельно.':'Speech is stored in your protected Daybook. After the draft is saved, verified informational answers are added automatically to the reviewed protocol; you can turn this off. Consent and ratings require separate confirmation.'}</p>}
+  {guidedPracticeActive&&running&&<button type="button" className={styles.nativeMeditationEntry} data-native-meditation-dim onClick={()=>setDarkPractice(true)}><Moon size={18} aria-hidden="true"/>{meditationCopy.dark}</button>}
+  <dialog ref={darkPracticeRef} className={styles.nativeMeditationDialog} data-native-meditation-dark aria-label={meditationCopy.active} onClose={()=>setDarkPractice(false)}>
+   <div className={styles.nativeMeditationCenter}>
+    <Moon size={34} aria-hidden="true"/><strong>{meditationCopy.active}</strong>
+    <time>{remaining!==null?clock(remaining):clock(seconds)}</time>
+    <small>{meditationLockAllowed?meditationLockCopy?.note:meditationCopy.note}</small>
+    {meditationLockCopy&&<button type="button" role="switch" aria-checked={meditationLockAllowed} className={styles.nativeMeditationSwitch} data-native-meditation-lock onClick={toggleMeditationLock}><span aria-hidden="true"/>{meditationLockCopy.label}</button>}
+   </div>
+   <div className={styles.nativeMeditationActions}>
+    <button type="button" autoFocus onClick={()=>setDarkPractice(false)}>{meditationCopy.back}</button>
+    <button type="button" onClick={()=>{setDarkPractice(false);if(active.current)park(active.current,{keepPractice:true})}}>{meditationCopy.pause}</button>
+    <button type="button" onClick={()=>{setDarkPractice(false);if(active.current)stop(active.current)}}>{meditationCopy.end}</button>
+   </div>
+  </dialog>
   {ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot ref={ownerSimliPilot} target="coach" personaId="caesar" locale={locale} phase={phase} revision={accountId+'|'+personaId+'|'+locale+'|'+topic} portraitTarget={ownerSimliPortrait} autoStart onAutoAttempt={()=>{const r=active.current;if(!r||r.ownerSimliAttempted||r.view!==viewRef.current||!syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,r))return false;r.ownerSimliAttempted=true;return true}}/>}
   {!ongoing&&!switchOpen&&skillPreference.status==='error'&&<div role="alert" data-coach-preference-load-error><p>{({ru:'Не удалось подготовить разговор.',en:'Could not prepare the conversation.',es:'No se pudo preparar la conversación.'})[locale]||'Could not prepare the conversation.'}</p><button type="button" onClick={skillPreference.reload}>{({ru:'Повторить',en:'Retry',es:'Reintentar'})[locale]||'Retry'}</button></div>}
   {(phase==='ended'||phase==='error'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
