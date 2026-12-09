@@ -83,7 +83,17 @@ test('Vercel and existing performance CI use the same fail-closed snapshot build
  assert.ok(!JSON.stringify(pkg.scripts).includes('build-public-html-snapshots.mjs'));
  const step=workflow.split('- name: Actual Next production build and public document generation')[1]?.split('\n      - name:')[0];
  assert.ok(step?.includes('HH_PUBLIC_HTML_STATIC_PILOT: \'true\''));
- assert.ok(step?.includes('run: '+command));
+ assert.match(step,/node scripts\/build-public-html-snapshots\.mjs --prepare[\s\S]+else\s+npm run build\s+fi\s+node scripts\/build-public-html-snapshots\.mjs/);
+ assert.match(step,/COACHING_TESTED_BASE:[^\n]+steps\.coaching_owner\.outputs\.tested_base/);
+ assert.match(step,/npm --ignore-scripts run build/);
+ const owner=workflow.split('- name: Resolve protected Core ownership')[1]?.split('\n      - name:')[0];
+ assert.match(owner,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
+ assert.match(owner,/--prebuild-owner-proof/);
+ const evidence=workflow.split('- name: Verify completed Core coaching evidence')[1]?.split('\n      - name:')[0];
+ assert.match(evidence,/--completed-core-proof/);
+ const fallback=workflow.split('- name: Run deferred coaching tests locally')[1]?.split('\n      - name:')[0];
+ assert.match(fallback,/steps\.coaching_core\.outputs\.verified != 'true'/);
+ assert.match(fallback,/git worktree add --detach[\s\S]+npm run test:coaching:release/);
 });
 
 test('public snapshot requires explicit document Accept on every route',()=>{
