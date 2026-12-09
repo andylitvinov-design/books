@@ -328,6 +328,19 @@ async function exercise(engine, browserType, width) {
         assert.equal(response.status(), 200);
         await page.locator('main').first().waitFor();
         await settlePublicDocument('before-assertions');
+        if (['/?lang=en', '/?lang=ru', '/es'].includes(path)) {
+          const home = await verifyMyCoachHome(page, locale);
+          const portrait = home.locator('[data-my-coach-human-card="andrey-litvinov"] img');
+          await expect(portrait).toHaveCount(1);
+          const image = await portrait.elementHandle();
+          try {
+            await decodeReadyPoster(image, expect);
+            const source = new URL(await image.evaluate(node => node.currentSrc));
+            assert.equal(source.origin, new URL(origin).origin, 'Human portrait remains a public local asset');
+            assert.match(source.pathname, /^\/images\/holistic-house\/portrait-static\/andy-\d+-[a-f0-9]+\.webp$/, 'Human portrait must not require a runtime image transform');
+          } finally { await image.dispose(); }
+          await page.evaluate(() => scrollTo(0, 0));
+        }
         if (path.endsWith('/services')) {
           // The owner-approved default Support entry has only the program screen.
           await expect(page.locator('main[data-support-programs-only] [data-support-program-screen] [data-profile-space-dashboard]')).toBeVisible();

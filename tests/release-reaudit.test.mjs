@@ -230,6 +230,19 @@ test('Services re-audit waits for real hydration and decodes even hidden lazy po
   assert.doesNotMatch(helper,/return\s*;\s*\/\/.*hidden/);
 });
 
+test('home aliases keep strict network and hydration checks and decode the actual human portrait',()=>{
+  const verifier=read('scripts/verify-release-reaudit.mjs');
+  assert.ok(verifier.includes("waitUntil: (path.endsWith('/services') || path.endsWith('/services?assist=quiz')) ? 'domcontentloaded' : 'networkidle'"));
+  assert.ok(verifier.includes("if (['/?lang=en', '/?lang=ru', '/es'].includes(path))"));
+  assert.ok(verifier.includes('const home = await verifyMyCoachHome(page, locale)'));
+  assert.ok(verifier.includes("home.locator('[data-my-coach-human-card=\"andrey-litvinov\"] img')"));
+  assert.ok(verifier.includes('await expect(portrait).toHaveCount(1)'));
+  assert.ok(verifier.includes('await decodeReadyPoster(image, expect)'));
+  assert.ok(verifier.includes('node.currentSrc'));
+  assert.ok(verifier.includes('Human portrait remains a public local asset'));
+  assert.ok(verifier.includes('Human portrait must not require a runtime image transform'));
+});
+
 test('Services release audit scopes simulated directory failure without weakening page or image gates', () => {
   const verifier=read('scripts/verify-release-reaudit.mjs');
   const reiki=read('components/assist-reiki-session.tsx');
