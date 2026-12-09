@@ -53,3 +53,14 @@ test('emotional reflection is evidence-bounded, variable, and respects privacy',
   assert.match(neutral,/NONPERSONAL MODE: reflect only permitted neutral/)
  }
 })
+
+// Keep the shared reflection prompt within its existing provider budget.
+test('emotional reflection stays compact without relaxing protected scope',()=>{
+ for(const id of ["mira","harry","sofia","alex","merlin","genie","max","caesar"])for(const locale of ['ru','en','es'])for(const nonpersonal of [false,true]){
+  const p=coachEmotionalReflectionInstruction(id,locale,{nonpersonal})
+  assert.ok(p.length<=1859,id+'/'+locale)
+  assert.match(p,/A reflection is not a new fact/)
+  assert.match(p,/exact consent questions/)
+  assert.match(p,nonpersonal?/NONPERSONAL MODE: reflect only permitted neutral/:/AUTHORIZED PERSONAL MODE ONLY/)
+ }
+})
