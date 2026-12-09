@@ -178,7 +178,13 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
    const rows=coachCourseProtocolRows(voiceCourse,record.turns,record.courseFieldReview,'en',{scenarioVersion:record.courseScenarioVersion,template:record.template})
    assert.equal(rows.find(f=>f.id==='situation').status,'confirmed')
    assert.equal(rows.find(f=>f.id==='situation').quote,answer)
-   assert.equal(rows.find(f=>f.id==='wishes').status,'not_explored')
+   const wishes=rows.find(f=>f.id==='wishes')
+   // Preserve the actual partial answer as a draft candidate; a later control
+   // phrase/assent cannot confirm a different reply or erase the original.
+   assert.equal(wishes.status,'needs_confirmation')
+   assert.equal(wishes.quote,'A flexible schedule')
+   assert.equal(wishes.source,'visible_prompt_candidate')
+   assert.equal(record.courseFieldReview.events.some(event=>event.fieldId==='wishes'),false)
    assert.ok(JSON.stringify(myCoachProtocolPdfOptions(record,{locale:'en',template:record.template})).includes(answer))
    assert.equal((await listCoachDrafts(config,other)).drafts.some(item=>item.id===voiceId),false)
    assert.equal((await listMyCoachProtocols(config,other)).protocols.some(item=>item.id===voiceId),false)

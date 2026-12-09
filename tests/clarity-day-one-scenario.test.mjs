@@ -412,7 +412,8 @@ test('explicit opening refusal stops the bound relay, not ordinary protocol requ
  assert.match(input,/if\(clarityCourseDay\(selectedCourseId\)\)\{\s*if\(!captured\)return true/)
  assert.match(input,/if\(declined&&!coachingBrainSafety\(guard\)&&!coachingBrainBoundary\(guard\)\)\{\s*setPaused\(true\);setStreamingPreview\(''\);return true/)
  const transport=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
- assert.ok(transport.includes('if(decision===true){stop();return true}'))
+ assert.ok(transport.includes('if(decision===true&&!boundaryOnly){stop();return true}'))
+ assert.ok(transport.includes('if(!boundaryOnly)void checkpoint(r,value,preceding)'),'boundary preservation never triggers another Director turn')
  assert.ok(transport.includes("if(r?.claritySelection){stopCourseRelay(r,'idle');return}"))
 })
 
