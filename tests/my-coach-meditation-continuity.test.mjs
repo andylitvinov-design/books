@@ -65,7 +65,7 @@ test('native integration retains only the same transport and displays an honest 
  assert.match(source,/r\.practiceHoldSocket===r\.socket&&r\.ready/)
  assert.match(source,/!r\.inputGate\.userSpeech&&!r\.inputGate\.voicedMs&&!r\.inputGate\.coachPending/)
  assert.match(source,/else if\(!r\.parked\|\|!r\.practiceHoldSocket\)r\.practicePacer\?\.reset\(\)/)
- assert.match(source,/function reconnect\(r\)\{\s*clearPracticeHold\(r\)/)
+ assert.match(source,/function reconnect\(r\)\{\s*preserveFinalNativeInput\(r\)[\s\S]*?clearPracticeHold\(r\)[\s\S]*?r\.inputGate\.resetTransport/)
  assert.match(source,/releaseCapture\(r\);if\(!hold\)/)
  assert.ok(source.indexOf('releaseCapture(r);if(!hold)')<source.indexOf('if(hold&&drainPractice&&r.allowMeditationLock'))
  assert.match(source,/drainPractice:event.type==='visibilitychange'/)
@@ -134,4 +134,38 @@ test('screen lock is a visible post-admission switch, never a second entry conse
  r.micMuted=true;toggle(trusted);assert.equal(publishes,0);r.micMuted=false
  toggle(trusted);assert.equal(r.allowMeditationLock,true);assert.equal(publishes,1)
  toggle(trusted);assert.equal(r.allowMeditationLock,false);assert.equal(publishes,2)
+})
+
+test('protocol finalization, mic release and optional meditation drain execute in order',()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const capture=source.slice(source.indexOf(' function releaseCapture(r)'),source.indexOf(' // Retire transport immediately'))
+ const park=source.slice(source.indexOf(' function clearPracticeHold(r)'),source.indexOf(' async function persistEntry(r)'))
+ assert.ok(capture.includes('track.stop()')&&park.includes('function park(r,options)'))
+ for(const [mode,expectedDrain] of [['clean',true],['voiced',false],['unconfirmed',false],['muted',false],['not-opted-in',false],['manual',false]]){
+  const events=[],packets=[]
+  const r={entryReady:true,tokenRequestStarted:true,started:true,ready:true,allowMeditationLock:mode!=='not-opted-in',outputMuted:mode==='muted',
+   inputGate:{userSpeech:mode==='voiced',voicedMs:mode==='voiced'?80:0,coachPending:false,awaitingInputCompletion:()=>mode==='unconfirmed',isReflecting:()=>false,resetTransport:()=>true},
+   stream:{getTracks:()=>[{stop:()=>events.push('mic-stop')}]},
+   socket:{readyState:1,send:packet=>packets.push(JSON.parse(packet))},
+   player:{playing:true,setVolume:()=>{},stop:()=>events.push('pcm-stop')},
+   context:{suspend:async()=>events.push('suspend')},
+   practicePacer:{pauseAtBoundary:()=>true,reset:()=>events.push('pacer-reset'),finishParkedPlayback:()=>events.push('cue-drained')},
+   reviewedSave:{flush:async()=>events.push('review-flush')},draftRecorder:{flush:async()=>events.push('draft-flush')},
+   screenWakeLock:{release:()=>events.push('wake-release')},presentation:{},expiresAtMs:Date.now()+300000}
+  const drain={finish:()=>{}}
+  const methods=new Function('nativeWindow','preserveFinalNativeInput','pauseAttempt','clearSemanticNavigation','publish','restoreCoachIos27LiveDuplex','selectCoachIosMeditationPlayback','startParkedMeditationDrain','navigator','setTimeout','clearTimeout','meditationLockCopy','performance',capture+park+';return {park,clearPracticeHold}')(
+   r,()=>events.push('final-input'),()=>events.push('clock-pause'),()=>{},(_r,p)=>Object.assign(r.presentation,p),()=>{},()=>true,
+   opts=>{assert.equal(r.stream,null);assert.equal(r.parked,true);assert.ok(events.includes('mic-stop'));events.push('audio-drain');drain.complete=opts.onResult;return drain},
+   {},()=>1,()=>{},{draining:'drain'},{now:()=>0})
+  methods.park(r,{keepPractice:true,drainPractice:mode!=='manual'})
+  assert.ok(events.indexOf('final-input')<events.indexOf('draft-flush'))
+  assert.ok(events.indexOf('draft-flush')<events.indexOf('mic-stop'))
+  assert.equal(r.stream,null)
+  assert.equal(r.parked,true)
+  assert.equal(r.presentation.phase,'paused')
+  assert.equal(events.includes('audio-drain'),expectedDrain,mode)
+  assert.equal(events.includes('pcm-stop'),!expectedDrain,mode)
+  assert.deepEqual(packets,[{realtimeInput:{audioStreamEnd:true}}])
+  if(expectedDrain){assert.equal(r.practiceHoldSocket,r.socket);drain.complete(true);assert.ok(events.includes('cue-drained'));assert.equal(r.parkedAudioDrain,null)}
+ }
 })

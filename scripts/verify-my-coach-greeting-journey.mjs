@@ -67,6 +67,16 @@ function assertDirectorAndDaybook(tuple, personaId, locale, checkpoints) {
   return daybook
 }
 
+// Only the exact current portrait and its explicit next destination may read
+// the synthetic Clarity draft during the arrow transition. Never authorize
+// a POST, different lesson, account, or arbitrary persona through this rule.
+function greetingDraftReadScope(selected, requestedCoach, activeCoach, pendingCoach) {
+  return selected==='clarity_day_1'&&(requestedCoach===activeCoach||(
+    pendingCoach!==null&&requestedCoach===pendingCoach&&
+    ((activeCoach==='merlin'&&pendingCoach==='harry')||(activeCoach==='harry'&&pendingCoach==='merlin'))
+  ))
+}
+
 export async function verifyMyCoachGreetingJourney(browser, origin, locale, {explicit=false,routeLocale=locale}={}) {
   const context = await browser.newContext({
     viewport:{width:390,height:844}, isMobile:true, hasTouch:true, serviceWorkers:'block',
@@ -77,6 +87,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
   const acquaintancePreviews=[]
   const voice = []
   const errors = []
+  const personaId = 'merlin'
+  let activeDraftCoach=personaId,pendingDraftCoach=null
   let page
   let savedView = null
   let releaseRecording
@@ -157,7 +169,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       if (url.pathname==='/api/app/my-coach/draft' && request.method()==='GET') {
         assert.equal(request.headers()['x-hh-account-id'],account)
         const selected=url.searchParams.get('courseSessionId')
-        if(selected){assert.equal(selected,'clarity_day_1');assert.equal(url.searchParams.get('personaId'),personaId)}
+        if(selected)assert.ok(greetingDraftReadScope(selected,url.searchParams.get('personaId'),activeDraftCoach,pendingDraftCoach),'Draft GET must bind to the current or explicitly requested adjacent portrait')
         return route.fulfill({json:url.searchParams.get('view')==='summary'?{
           drafts:[],nextCursor:null,...(selected?{clarityRegistryRequired:true,clarityProtocolTemplate:clarityTemplate}:{}),
         }:{}})
@@ -171,7 +183,6 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     })
     page = await context.newPage()
     page.on('pageerror',error=>errors.push(error.message))
-    const personaId = 'merlin'
     // The unbound portrait is a distinct public quick-action entry. Retain the
     // full course journey below by opening its explicit program selection.
     if(!explicit)for(const suffix of ['', '&greetingProgram=clarity&greetingTopic=introductory']){
@@ -186,6 +197,36 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&clarityDay=1')
       assert.equal(await quick.getAttribute('aria-hidden'),'true')
       assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')
+      // Check the actual portrait arrows, not only the direct entry URLs.
+      let activeCoach=personaId
+      for(const [direction,destination] of [['next','harry'],['previous',personaId]]){
+        const portrait=page.locator('[data-my-coach-greeting-gate="'+activeCoach+'"]')
+        await portrait.locator('[data-coach-greeting-play]:enabled').waitFor()
+        pendingDraftCoach=destination
+        await portrait.locator('[data-coach-greeting-'+direction+']').click()
+        await page.waitForURL(url=>url.pathname==='/'+routeLocale+'/coaching/sessions'&&url.searchParams.get('coach')===destination)
+        const url=new URL(page.url())
+        assert.equal(url.searchParams.get('coach'),destination)
+        activeCoach=destination
+        assert.equal(url.searchParams.get('greetingProgram'),suffix?'clarity':null)
+        assert.equal(url.searchParams.get('greetingTopic'),suffix?'introductory':null)
+        const nextPortrait=page.locator('[data-my-coach-greeting-gate="'+activeCoach+'"]')
+        const nextQuick=nextPortrait.locator('[data-coach-approved-quick-actions]')
+        await nextQuick.waitFor({state:'attached'})
+        await nextPortrait.locator('[data-coach-greeting-play]:enabled').waitFor()
+        assert.equal(await nextQuick.locator('button[data-coach-greeting-relax], a').count(),4)
+        assert.equal(await nextQuick.locator('[data-coach-quick-pro-relax]').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/advanced-anti-stress?coach='+destination)
+        assert.equal(await nextQuick.locator('[data-coach-quick-pro-dreams]').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/dreams-coaching?coach='+destination)
+        assert.equal(await nextPortrait.locator('[data-coach-greeting-main-actions], [data-coach-greeting-course], [data-coach-greeting-tiles], [data-coach-greeting-player]').count(),0)
+        assert.equal(await nextQuick.locator('[data-coach-quick-goal]').getAttribute('href'),'/'+routeLocale+'/coaching/sessions?coach='+activeCoach+'&clarityDay=1')
+        activeDraftCoach=destination
+        pendingDraftCoach=null
+      }
+      assert.equal(activeCoach,personaId)
+      assert.equal(activeDraftCoach,personaId)
+      assert.equal(pendingDraftCoach,null)
+      assert.deepEqual(starts,[])
+      assert.deepEqual(acquaintancePreviews,[])
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     }
     await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})

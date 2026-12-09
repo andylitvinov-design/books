@@ -12,7 +12,7 @@ import {getCoachSignatureSpeech} from '../../lib/coaching/coach-signature-speech
 import {coachPersonalityProfile} from '../../lib/coaching/coach-personality-dialogue.mjs'
 import {COACH_MODULE_DIALOGUE_CONTENT} from '../../lib/coaching/coach-module-dialogue-content.mjs'
 import {coachPersonalityPractice} from '../../lib/coaching/coach-personality-practice.mjs'
-import {coachOpeningQuestion,coachOpeningIntro,coachOpeningLiveInstruction,COACH_OPENING_IDS} from '../../lib/coaching/coach-opening-protocol.mjs'
+import {coachOpeningQuestion,coachOpeningIntro,coachOpeningLiveInstruction,coachOpeningProgress,COACH_OPENING_IDS} from '../../lib/coaching/coach-opening-protocol.mjs'
 import {buildCoachSkillPromptDocument,COACH_SKILL_BASE} from '../../lib/coaching/coach-dialogue-skills.mjs'
 import {resolveCoachLiveVoice} from '../../lib/coaching/coach-live-voice-profiles.mjs'
 import {coachModuleMotionMedia} from '../../lib/coaching/coach-module-media.mjs'
@@ -40,6 +40,37 @@ for(const [id,voice,method] of [['carmen','Despina','appreciative_inquiry'],['cl
  for(const locale of ['ru','en']){
   assert.ok(coachPersonalityPractice(id,1,locale));assert.ok(coachOpeningIntro(id,locale));assert.ok(buildCoachBehaviorPolicy(id,{},locale).systemInstructions.includes(getCoachPersonalityCore(id).competence))
   for(const gate of COACH_OPENING_IDS)assert.ok(coachOpeningLiveInstruction(id,locale).includes(coachOpeningQuestion(id,gate,locale)))
+  const replies=locale==='ru'?{yes:'Да',name:'Анна',focus:'цель',feelings:'спокойно'}:{yes:'Yes',name:'Anna',focus:'goal',feelings:'I feel calm'}
+  for(let variant=0;variant<4;variant++){
+   const label=id+':'+locale+':'+variant
+   const exchange=(gate,content,flags={})=>[
+    {role:'assistant',content:coachOpeningQuestion(id,gate,locale,variant)},
+    {role:'user',content,...flags},
+   ]
+   const progress=turns=>coachOpeningProgress({personaId:id,locale,turns})
+   const earlyName=progress([...exchange('name',replies.name),...exchange('invitation',replies.yes)])
+   assert.equal(earlyName.answers.name?.value,replies.name,label+': early name keeps its question binding')
+   assert.equal(earlyName.current,'focus',label+': confirmed invitation reuses the actual earlier name')
+   const wrongGate=progress(exchange('feelings',replies.yes))
+   assert.equal(wrongGate.checkmarks.invitation,false,label+': feelings answer cannot grant session consent')
+   assert.equal(wrongGate.current,'invitation')
+   const uncertain=progress(exchange('invitation',replies.yes,{recognitionUncertain:true}))
+   assert.equal(uncertain.checkmarks.invitation,false,label+': uncertain words cannot grant consent')
+   const uncertainName=progress([...exchange('name',replies.name,{recognitionUncertain:true}),...exchange('invitation',replies.yes)])
+   assert.equal(uncertainName.answers.name,undefined,label+': uncertain early name remains unconfirmed')
+   assert.equal(uncertainName.current,'name')
+   const beforeConfirmation=[...exchange('invitation',replies.yes),...exchange('name',replies.name),...exchange('focus',replies.focus),...exchange('feelings',replies.feelings)]
+   assert.equal(progress(beforeConfirmation).current,'confirmation',label+': ordinary opening reaches its explicit final gate')
+   assert.equal(progress([...beforeConfirmation,...exchange('feelings',replies.yes)]).completed,false,label+': another gate cannot confirm the session')
+   assert.equal(progress([...beforeConfirmation,...exchange('confirmation',replies.yes,{recognitionUncertain:true})]).completed,false,label+': uncertain final answer cannot confirm the session')
+   const completeTurns=[...beforeConfirmation,...exchange('confirmation',replies.yes)],literal=JSON.stringify(completeTurns)
+   const complete=progress(completeTurns)
+   assert.equal(complete.completed,true,label+': the actual consented opening completes')
+   assert.equal(complete.answers.name.value,replies.name)
+   assert.equal(complete.answers.focus.kind,'goal')
+   assert.equal(complete.answers.feelings.quote,replies.feelings)
+   assert.equal(JSON.stringify(completeTurns),literal,label+': literal source turns are immutable')
+  }
   assert.equal(resolveCoachLiveVoice(id,locale,voice).profile.voiceName,voice)
   const start={personaId:id,locale,voiceName:voice,settings:{},consent:true,voiceConsent:true,trainingUseConsent:true}
   const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart(start));assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice)

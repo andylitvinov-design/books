@@ -1,6 +1,7 @@
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {notFound} from 'next/navigation'
 import SelfDiscovery from '@/components/app/self-discovery'
+import PersonalityV16RussianHub from '@/components/app/personality-v16-russian-hub'
 import {discoveryTheme,discoveryView} from '@/lib/app/self-discovery-themes.mjs'
 import {discoveryV4Session} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import {parseV13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
@@ -14,6 +15,12 @@ export default async function SelfDiscoveryPage({params,searchParams}){
  const {locale}=await params
  if(!['en','ru','es'].includes(locale))notFound()
  const query=await searchParams
+ if(query?.version==='16'){
+  if(locale!=='ru')notFound()
+  const lesson=query.lesson===undefined?null:parseV13Lesson(query.lesson)
+  if(query.lesson!==undefined&&!lesson)notFound()
+  return <PersonalityV16RussianHub initialLesson={lesson} initialPractice={Boolean(lesson)&&query.phase==='practice'}/>
+ }
  const session=query?.session
  const v13Lesson=query?.version==='13'?parseV13Lesson(query?.lesson):null
  if(query?.version==='13'&&query?.lesson!==undefined&&!v13Lesson)notFound()
