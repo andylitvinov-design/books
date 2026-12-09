@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRetryableProviderError} from '../lib/coaching/native-practice-resume.mjs'
+import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRetryableProviderError,updateNativeResumeCheckpoint,canRetryDirectResume} from '../lib/coaching/native-practice-resume.mjs'
 const fixture={canResume:true,started:true,token:{token:'fixture'},resumeHandle:'fixture-handle',expiresAtMs:20000,reconnects:0}
 test('bounded recovery requires original valid handle and lease',()=>{
  assert.equal(canResumeNativePractice(fixture,1000),true)
@@ -130,4 +130,45 @@ test('GoAway waits for a quiet resumable checkpoint',()=>{
  assert.match(source,/r\.goAwayPending=true/)
  assert.match(source,/if\(nativeGoAwayReady\(r\)\)reconnect\(r\)/)
  assert.match(source,/if\(current\(\)&&!r.ready\)\{if\(resume&&canResumeNativePractice\(r\)\)reconnect\(r\)/)
+})
+
+test('temporary nonresumable turn preserves the last valid handle but cannot trigger planned handoff',()=>{
+ const r={...fixture,ready:true,goAwayPending:true}
+ updateNativeResumeCheckpoint(r,{resumable:true,resumeHandle:'previous'})
+ assert.equal(r.resumeHandle,'previous')
+ assert.equal(r.checkpointCurrent,true)
+ updateNativeResumeCheckpoint(r,{resumable:false,resumeHandle:null})
+ assert.equal(r.resumeHandle,'previous')
+ assert.equal(r.checkpointCurrent,false)
+ assert.equal(canResumeNativePractice(r,1000),true)
+ assert.equal(nativeGoAwayReady(r,1000),false)
+ updateNativeResumeCheckpoint(r,{resumable:null,resumeHandle:null})
+ assert.equal(r.checkpointCurrent,false)
+ updateNativeResumeCheckpoint(r,{resumable:true,resumeHandle:'fresh'})
+ assert.equal(r.resumeHandle,'fresh')
+ assert.equal(nativeGoAwayReady(r,1000),true)
+ updateNativeResumeCheckpoint(r,{resumable:true,resumeHandle:'x'.repeat(8193)})
+ assert.equal(r.resumeHandle,'fresh')
+ assert.equal(r.checkpointCurrent,false)
+})
+test('ordinary direct handshake recovery is bounded and cannot reopen other transports',()=>{
+ const r={resumeHandle:'handle',reconnects:1,liveToken:{expiresAt:new Date(30000).toISOString()},stream:{active:true}}
+ assert.equal(canRetryDirectResume(r,{now:1000}),true)
+ for(const patch of [{ended:true},{paused:true},{expressIntro:true},{claritySelection:true},{nativeAcquaintance:true},{resumeHandle:null},{resumeHandle:'x'.repeat(8193)},{reconnects:3},{stream:{active:false}},{liveToken:null}])assert.equal(canRetryDirectResume({...r,...patch},{now:1000}),false)
+ assert.equal(canRetryDirectResume(r,{now:25001}),false)
+ assert.equal(canRetryDirectResume(r,{now:1000,denied:true}),false)
+ assert.equal(canRetryDirectResume(r,{now:1000,online:false}),false)
+})
+test('all retry paths reuse their original token and avoid counting offline time',()=>{
+ const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const ordinary=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ assert.match(native,/updateNativeResumeCheckpoint\(r,packet\)/)
+ assert.match(native,/if\(navigator\.onLine===false\)\{r\.reconnectTimer=setTimeout\(attempt,1000\);return\}\s*r\.reconnects\+\+;connect\(r,true\)/)
+ assert.match(native,/const resumedEarlier=resume&&r\.checkpointCurrent===false/)
+ const helper=ordinary.slice(ordinary.indexOf('  function retryDirectHandshake('),ordinary.indexOf('  function connect(r,token'))
+ assert.match(helper,/canRetryDirectResume/)
+ assert.match(helper,/r\.ready=false;r\.socket=null/)
+ assert.match(helper,/scheduleReconnect\(r\)/)
+ assert.doesNotMatch(helper,/getToken\(|fetch\(|getUserMedia/)
+ assert.match(ordinary,/else if\(resume\)retryDirectHandshake\(r,socket\)/)
 })

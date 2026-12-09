@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import {NativeBargeFence} from '../lib/coaching/native-duplex-capture.mjs'
+import {updateNativeResumeCheckpoint} from '../lib/coaching/native-practice-resume.mjs'
 import {createAntiStressObservedTranscript,finalizedObservedInputBoundary,markMissingNativeCaption} from '../lib/coaching/anti-stress-observed-transcript.mjs'
 import {filterGeminiSessionInput,readGeminiLiveServerMessage,geminiLiveDirectorMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {nativeBackgroundAccent} from '../lib/coaching/coach-background-director.mjs'
@@ -62,7 +63,7 @@ function host({personaId='mira',locale='en'}={}){
  assert.ok(notification.includes('stopForNativeDraftLimit(r,status)'))
  const tick=source.slice(source.indexOf('   const tick=()=>{'),source.indexOf('   tick();r.interval=setInterval(tick,1000)'))
  assert.ok(tick.includes('nextCorrection'))
- const context={r,Date,Promise,ArrayBuffer,TextDecoder,createAntiStressObservedTranscript,finalizedObservedInputBoundary,markMissingNativeCaption,filterGeminiSessionInput,readGeminiLiveServerMessage,geminiLiveDirectorMessage,nativeBackgroundAccent,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint,isDeepRestSpec,appendObservedCaption,token:{sessionSeconds:180},document:{visibilityState:'visible'},
+ const context={r,Date,Promise,ArrayBuffer,TextDecoder,createAntiStressObservedTranscript,finalizedObservedInputBoundary,markMissingNativeCaption,filterGeminiSessionInput,readGeminiLiveServerMessage,updateNativeResumeCheckpoint,geminiLiveDirectorMessage,nativeBackgroundAccent,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint,isDeepRestSpec,appendObservedCaption,token:{sessionSeconds:180},document:{visibilityState:'visible'},
   viewRef:{current:r.view},boundView:r.view,setDraftSaveStatus:status=>Object.assign(r.presentation,{draftSaveStatus:status}),setSampleProtocol:snapshot=>Object.assign(r.presentation,{sampleProtocol:snapshot}),
   performance:{now:()=>now},queueMicrotask:fn=>microtasks.push(fn),setTimeout:(fn,delay)=>{const token=++nextTimer;timers.set(token,{fn,delay});return token},clearTimeout:token=>timers.delete(token),clearInterval:()=>{},navigator:{},restoreCoachIos27LiveDuplex:()=>{},
   nativeGoAwayReady:()=>false,nativeMiniFarewell:()=>false,canResumeNativePractice:()=>true,t:{},safeError:(_t,code)=>code,

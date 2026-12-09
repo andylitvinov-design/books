@@ -35,6 +35,10 @@ Existing RU/EN native voice admission and ES availability remain unchanged.
 
 | Failure | Recovery |
 | --- | --- |
+| A natural coach reply combines a short response with the exact authored question | Ordinary thematic review recognizes only the literal question suffix, then independently requires the original answer, exact echo and settled explicit assent. Ambiguous fields across languages, quoted or hypothetical questions, ratings and consent remain excluded. |
+| A newer parser discovers an earlier field after a later field was acknowledged | Revalidate the stored source-bound review, preserve every acknowledged event and revision, then append newly recoverable fields. A later confirmed answer to the same field cannot be replaced by its earlier source. |
+| An unfinished client answer passes through save, readback or review | Retain its immutable `interim` flag. Reload cannot turn partial source into a confirmed answer; a later finalized utterance remains a separate source turn. |
+| An identical final Save is retried after the review parser changes | Carry only the exact already-archived review after validating the same scope and source. Retry cannot enrich or replace an immutable archive. Active drafts still receive deterministic rechecking. |
 | Final microphone caption arrives before model completion | Stage final input immediately; lifecycle boundaries drain only explicit finalized input. |
 | A final microphone caption and semantic rejection arrive in one completion packet | Retain the microphone-filtered literal input before semantic filters or a Director early return, then append the independent rejection status. |
 | Stop, park, page departure, reconnect or transport error | Preserve final input before resetting observers; incomplete coach output stays marked interrupted. |
@@ -168,6 +172,13 @@ recognition still cannot satisfy opening permission. Closed-attempt
 review selects the exact prior or older scenario release; the separate Deep
 Rest finish field is excluded from automatic informational promotion. The
 existing completion and provider admission gates remain in force.
+
+The subsequent production sync includes scenario-led natural speech (`154f58ad`)
+and resumable transport (`ced5b764`). Ordinary transcript binding and normalization
+share the same narrow literal question boundary while direct question receipts
+remain strict. Native reconnect still drains available raw input before reset,
+preserves the elapsed practice clock and keeps Phase 0 separate. The socket-handler
+fixture uses the real resume-checkpoint helper introduced by that production base.
 
 
 ## Private Session Intelligence — phase 1 (2026-12-09)

@@ -722,9 +722,9 @@ test('runtime scenario pin is checked before mint and echoed with the existing d
  }
 })
 
-test('owner Mini reserves setup/recovery margin without increasing the authored practice time',async()=>{
- const now=Date.now(),program='anti-stress',courseSessionId='anti_stress_mini'
- for(const personaId of ['merlin','caesar']){
+test('every owner-native format reserves setup/recovery margin without increasing authored practice time',async()=>{
+ const now=Date.now()
+ for(const [program,courseSessionId,personaId] of [...samples.map(([p,id])=>[p,id,'merlin']),['anti-stress','anti_stress_mini','caesar']]){
   const selection={personaId,locale:'en',courseSessionId},seconds=geminiOwnerPracticeWindow(program,courseSessionId,personaId),transportSeconds=geminiOwnerTransportWindow(program,courseSessionId,personaId)
   assert.equal(transportSeconds,seconds+90)
   const grant={expiresAtMs:now+transportSeconds*1000,reservedSeconds:transportSeconds}
@@ -734,11 +734,12 @@ test('owner Mini reserves setup/recovery margin without increasing the authored 
   assert.equal(called,1);assert.equal(token.sessionSeconds,seconds);assert.equal(token.transportSeconds,transportSeconds)
   assert.equal(token.voiceDelivery?.voiceName,token.voiceName)
   assert.equal(token.voiceDelivery?.locale,selection.locale)
-  assert.equal(token.voiceDelivery?.mode,'therapy')
+  assert.equal(token.voiceDelivery?.mode,program==='anti-stress'?'therapy':'coaching')
   await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline+1,{now,transportSeconds,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
   await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds:transportSeconds+1,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
  }
- for(const [p,id,seconds] of samples.filter(([,id])=>id!=='anti_stress_mini'))assert.equal(geminiOwnerTransportWindow(p,id,'merlin'),seconds)
+ for(const [p,id,seconds] of samples)assert.equal(geminiOwnerTransportWindow(p,id,'merlin'),seconds+90)
+ assert.throws(()=>ownerNativeMintDeadline({expiresAtMs:now+1291000,reservedSeconds:1291},1291,now),/NATIVE_TOKEN_WINDOW/)
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8'),panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(server,/reserve\(config,actor,project,program,transportSeconds\)/)
  assert.match(server,/ownerNativeMintDeadline\(grant,transportSeconds,mintNow\)/)

@@ -4,6 +4,7 @@ import {suspectSpokenLanguage} from '@/lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
 import {GeminiLiveSpeakerGuard} from '@/lib/coaching/gemini-live-echo.mjs'
 import {NativeDuplexCapture} from '@/lib/coaching/native-duplex-capture.mjs'
+import {canRetryDirectResume} from '@/lib/coaching/native-practice-resume.mjs'
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
 import {scheduleCoachingAllowanceNotices} from '@/lib/coaching/coaching-allowance-live.mjs'
 import {coachingAllowanceNoticeText} from '@/lib/coaching/coaching-allowance-presentation.mjs'
@@ -1227,6 +1228,15 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     return true
   }
 
+  function retryDirectHandshake(r,socket=null,denied=false){
+    if(!canRetryDirectResume(r,{denied,online:typeof navigator==='undefined'||navigator.onLine!==false})){
+      failPausedResume(r,{denied});return
+    }
+    // Detach before close so its delayed close cannot schedule a second retry.
+    r.ready=false;r.socket=null
+    try{socket?.close(1000,'session-resume-retry')}catch{}
+    scheduleReconnect(r)
+  }
   function connect(r,token,{resume=false}={}){
     if(r.ended)return
     if(r.paused&&resume){r.resumePending=true;return}
@@ -1238,7 +1248,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       // Gemini can send JSON as binary frames. ArrayBuffer keeps decoding synchronous
       // so setup, PCM and interruption stay in their original wire order.
       socket.binaryType='arraybuffer'
-    }catch{if(resume)failPausedResume(r);else{notify(t.connection);stop()}return}
+    }catch{if(resume)retryDirectHandshake(r);else{notify(t.connection);stop()}return}
     r.socket=socket
     r.speechEpoch=(r.speechEpoch||0)+1
     r.lastInputEnd=null
@@ -1247,7 +1257,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     phaseChange('loading')
     const setupTimer=setTimeout(()=>{
       if(!r.ready&&!r.ended&&r.socket===socket){
-        if(r.paused||resume)failPausedResume(r)
+        if(r.paused)failPausedResume(r)
+        else if(resume)retryDirectHandshake(r,socket)
         else{notify(t.setupTimeout);stop()}
       }
     },LIVE_START_TIMEOUT_MS)
@@ -1258,7 +1269,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         if(r.expressIntro)delete setup.setup.sessionResumption
         else if(resume)setup.setup.sessionResumption={handle}
         if(!sendSocket(r,setup))throw Error('SETUP_SEND_FAILED')
-      }catch(error){if(resume||r.paused)failPausedResume(r,{denied:error?.message!=='SETUP_SEND_FAILED'});else{notify(t.setupInvalid);stop()}}
+      }catch(error){clearTimeout(setupTimer);if(r.paused)failPausedResume(r,{denied:error?.message!=='SETUP_SEND_FAILED'});else if(resume)retryDirectHandshake(r,socket,error?.message!=='SETUP_SEND_FAILED');else{notify(t.setupInvalid);stop()}}
     }
     socket.onmessage=event=>{
       if(r.ended||r.socket!==socket)return
