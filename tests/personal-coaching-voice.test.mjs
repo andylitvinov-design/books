@@ -185,7 +185,9 @@ test('rejected and weak speech never overwrite a reliable previous language hint
   assert.equal(coachSpeechNeedsLanguageReview('postawszym.',{selection:'auto',recognizedLanguage:'ru-RU'}),true)
   assert.equal(coachSpeechNeedsLanguageReview('postawszym',{selection:'ru',recognizedLanguage:'en-GB'}),true)
   assert.equal(coachSpeechNeedsLanguageReview('postawszym',{selection:'en',recognizedLanguage:'ru-RU'}),false)
-  assert.equal(coachSpeechNeedsLanguageReview('Reiki',{selection:'ru'}),false)
+  assert.equal(coachSpeechNeedsLanguageReview('Reiki',{selection:'ru'}),true,'standalone foreign-script hypothesis requires clarification')
+  assert.equal(coachSpeechNeedsLanguageReview('Я изучаю Reiki',{selection:'ru'}),false,'clear localized speech may include names')
+  for(const foreign of ['No.','Now.','Sí','Yes.'])assert.equal(coachSpeechNeedsLanguageReview(foreign,{selection:'ru'}),true)
   assert.equal(coachSpeechNeedsLanguageReview('Уставшим',{selection:'ru'}),false)
 })
 test('speech review precedes language memory and coach delivery, with no extra provider call',()=>{
