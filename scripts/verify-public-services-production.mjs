@@ -46,6 +46,11 @@ if (shard === "all" && process.env.HH_PUBLIC_SERVICES_PARALLEL === "1") {
 const localesFor = (locales, offset = 0) => shard === "all"
   ? locales : locales.filter((_, index) => (index + offset) % 2 === Number(shard));
 const includesShard = id => shard === "all" || shard === id;
+const resourcesTabsCopy = {
+  en: {primary:["Initiations", "Alchemy", "Talismans"], alchemy:["Health", "Soul", "Goals"]},
+  ru: {primary:["Инициации", "Алхимия", "Талисманы"], alchemy:["Здоровье", "Душа", "Цели"]},
+  es: {primary:["Iniciaciones", "Alquimia", "Talismanes"], alchemy:["Salud", "Alma", "Metas"]},
+};
 
 // Passive evidence for the existing native Shamanica journey. This observer
 // never patches History/Navigation APIs or delays any successful interaction.
@@ -674,47 +679,73 @@ try {
         await expect(main.locator(selector)).toHaveCount(0);
       }
       const formatTabs=programs.locator("[data-goal-format-tabs]");
+      const trackTabs=programs.locator("[data-alchemy-track-tabs]");
       await expect(formatTabs).toHaveCount(1);
-      await expect(formatTabs.locator("button strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
+      await expect(formatTabs.locator("button strong")).toHaveText(resourcesTabsCopy[locale].primary);
       await expect(formatTabs.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","advanced");
+      await expect(dashboard).toHaveAttribute("data-alchemy-track","personality");
+      await expect(trackTabs.locator("button strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
+      await expect(trackTabs.locator('[data-alchemy-track-tab="personality"]')).toHaveAttribute("aria-pressed","true");
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
-      await expect(programs.locator("[data-goal-format-card]")).toHaveCount(2);
-      await expect(programs.locator("[data-goal-format-card] strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
-      await expect(programs.locator('[data-goal-format-tab="basic"]')).toHaveCount(0);
+      await expect(programs.locator("[data-goal-format-card]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), { timeout: 30000 }).toBe(true);
       if(width===390)await page.screenshot({path:output+"/support-goal-basic-"+locale+"-390.png",fullPage:false});
-      const openServiceCard = async (id) => {
-        const card = programs.locator('[data-goal-format-card="'+id+'"]');
-        await card.click();
+      const selectResourceTab = async (id) => {
+        const tab = formatTabs.locator('[data-goal-format-tab="'+id+'"]');
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-pressed","true");
         await expect(dashboard).toHaveAttribute("data-support-format",id);
-        await expect(formatTabs.locator('[data-goal-format-tab="'+id+'"]')).toHaveAttribute("aria-pressed","true");
-        await expect.poll(async () => page.locator("#support-service-details-"+id).evaluate(el => { const top = el.getBoundingClientRect().top; return top >= 0 && top <= 150; })).toBe(true);
       };
-      for (const card of await programs.locator("[data-goal-format-card]").all()) assert.ok((await card.boundingBox()).height <= 110, "Support overview cards must stay compact");
-      await openServiceCard("advanced");
+      const selectAlchemyTrack = async (id) => {
+        const tab = trackTabs.locator('[data-alchemy-track-tab="'+id+'"]');
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-pressed","true");
+        await expect(dashboard).toHaveAttribute("data-alchemy-track",id);
+      };
+      const assertAlchemySessions = async (track, sessions) => {
+        const slides = programs.locator("[data-business-pro-slide]");
+        await expect(slides).toHaveCount(sessions.length);
+        await expect(programs.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(sessions.length);
+        await expect(programs.locator("[data-business-pro-outcome]")).toHaveCount(sessions.length);
+        for (const session of sessions) await expect(programs.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+      };
       await expect(programs.locator("[data-potential-program]")).toHaveCount(1);
-      await expect(programs.locator("[data-business-pro-slide]")).toHaveCount(8);
       await expect(programs.locator("[data-business-pro-part]")).toHaveCount(0);
-      await expect(programs.locator("[data-business-pro-outcome]")).toHaveCount(8);
-      for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(programs.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
-      for(let session=1;session<=8;session++) await expect(programs.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
-      await expect(programs.locator("[data-support-individual-therapy]")).not.toHaveAttribute("open","");
-      await expect(programs.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
-      await programs.locator("[data-support-individual-therapy] > summary").click();
-      await expect(programs.locator("[data-goal-homeopathy-slides] [data-alchemy-panel]")).toHaveCount(3);
+      await assertAlchemySessions("personality", [3,4]);
+      const therapy=programs.locator("[data-support-individual-therapy]");
+      await expect(therapy).not.toHaveAttribute("open","");
+      await expect(therapy.locator("[data-support-psychotherapy]")).toBeHidden();
+      await therapy.locator(":scope > summary").click();
       await expect(programs.locator("[data-support-psychotherapy] [data-therapy-slide]")).toHaveCount(2);
       await expect(programs.locator('[data-support-psychotherapy] a[href="/'+locale+'/services/imagery-therapy#request-session"]')).toHaveCount(1);
+      await expect(programs.locator('[data-express-part="homeopathy"]')).toHaveCount(0);
+
+      await selectAlchemyTrack("wu-xing");
+      await assertAlchemySessions("wu-xing", [1,2]);
+      await expect(therapy).not.toHaveAttribute("open","");
+      await therapy.locator(":scope > summary").click();
+      await expect(programs.locator("[data-goal-homeopathy-slides] [data-alchemy-panel]")).toHaveCount(3);
+      await expect(programs.locator('[data-express-part="homeopathy"]')).toHaveCount(1);
+      await expect(programs.locator("[data-support-psychotherapy]")).toHaveCount(0);
+
+      await selectAlchemyTrack("goal");
+      await assertAlchemySessions("goal", [5,6,7,8]);
+      await expect(therapy).toHaveCount(0);
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
-      await expect(programs.locator('[data-express-part="homeopathy"]')).toHaveCount(1);
-      await expect(programs.locator("[data-express-part]")).toHaveCount(1);
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
-      await programs.locator("[data-support-individual-therapy] > summary").click();
       await assertScenicGutter(page, programs, width, locale + "/support-goal-advanced");
-      await openServiceCard("pro");
+
+      await selectResourceTab("talisman");
+      const talismans=programs.locator("[data-resources-talisman-panel] [data-taoist-talisman-catalog]");
+      await expect(talismans).toBeVisible();
+      await expect(talismans.locator("[data-tao-talisman-order]").first()).toBeVisible();
+      await expect(trackTabs).toHaveCount(0);
+      await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
+      await selectResourceTab("pro");
       await expect(formatTabs.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","pro");
       const temple=programs.locator("[data-temple-mysteries]");
@@ -1085,7 +1116,8 @@ try {
     assert.equal(new URL(page.url()).hash,"#support-programs");
     const programScreen=quiz.locator("[data-support-program-screen]");
     await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(0);
-    await expect(programScreen.locator("[data-goal-format-tabs] button strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
+    await expect(programScreen.locator("[data-goal-format-tabs] button strong")).toHaveText(resourcesTabsCopy[locale].primary);
+    await expect(programScreen.locator("[data-alchemy-track-tabs] button strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
     await expect(programScreen.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
     await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);
     await page.evaluate(()=>window.scrollTo(0,0));
@@ -2221,8 +2253,10 @@ try {
     await visible(main.locator('h1#business-hero-title'));
     assert.equal(await main.locator("h1").count(), 1);
     const portrait = main.locator('.person img, img[alt="Andrey Litvinov"]').first();
-    assert.ok(await portrait.evaluate(img => img.complete && img.naturalWidth > 20),
-      "Business practitioner portrait should load: " + label);
+    await expect.poll(
+      () => portrait.evaluate(img => img.complete && img.naturalWidth > 20),
+      { message: "Business practitioner portrait should load: " + label, timeout: 15000 },
+    ).toBe(true);
     const free = main.locator('a[data-business-cta="free-hero"]');
     const href = await free.getAttribute("href");
     assert.equal(href, "/" + locale + "/services/free-situation-review?topic=business",
