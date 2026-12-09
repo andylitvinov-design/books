@@ -84,3 +84,22 @@ test('landing, catalog counts and preview prices are consistent without granting
  assert.ok(landing.includes('groupByModule={isAssessment}'))
  assert.ok(landing.includes('data-course-pace-options'))
 })
+
+
+test('Pro Relax eight resource imagery scenarios are localized, versioned and preserve timing and consent',()=>{
+ const names=[['Protected place','Защищённое место','Lugar protegido'],['Warm spring','Тёплый источник','Manantial cálido'],['Flowering meadow','Цветущий луг','Pradera florida'],['River and its flow','Река и её течение','Río y corriente'],['Personal garden','Личный сад','Jardín personal'],['Tree of strength','Дерево силы','Árbol de fortaleza'],['Path and crossroads','Дорога и перекрёсток','Camino y cruce'],['Inner home','Внутренний дом','Hogar interior']]
+ for(const [li,l] of ['en','ru','es'].entries())for(const [variant,duration] of [['standard',1200],['relaxed-style',1800]]){
+  const c=coachFormatCurriculum('advanced-anti-stress',l,variant)
+  assert.equal(c.version,'hh-pro-relax-imagery-v2')
+  assert.equal(c.lessons.length,8)
+  for(const [i,lesson] of c.lessons.entries()){
+   const s=coachFormatScenario(c.id,lesson.id,l,variant)
+   assert.equal(s.durationSeconds,duration)
+   assert.equal(lesson.motif,names[i][li])
+   assert.ok(s.practice.startsWith(lesson.motif))
+   assert.match(s.practice,/15–30/)
+   assert.ok(s.requiresSeparateConsent)
+   assert.ok(s.script.find(p=>p.id==='integration').instruction.includes(['ready to finish','Готовы ли вы завершить практику','lista para terminar'][li]))
+  }
+ }
+})
