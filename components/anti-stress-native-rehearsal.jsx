@@ -5,6 +5,7 @@ import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,Lo
 import {nativeBackgroundAccent} from '@/lib/coaching/coach-background-director.mjs'
 import {geminiLiveDirectorMessage,GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,geminiLiveNativeResumeMessage,readGeminiLiveServerMessage,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
+import {createCoachScreenWakeLock,coachScreenNeedsWake} from '@/lib/coaching/coach-screen-wake-lock.mjs'
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
@@ -63,6 +64,9 @@ const interruptedAttempts=createNativeRecoveryFence()
 const matchesWindow=(r,accountId,personaId,locale,program,topic)=>r&&!r.closed&&r.accountId===accountId&&r.personaId===personaId&&r.locale===locale&&r.program===program&&(!topic||r.courseSessionId===topic)
 function publish(r,patch){
  Object.assign(r.presentation,patch)
+ // Keep the visible, admitted call awake during spoken cues and quiet listening.
+ // Actual backgrounding still uses the existing microphone/privacy park path.
+ if(patch.phase!==undefined)r.screenWakeLock?.setActive(coachScreenNeedsWake(r.presentation.phase)&&!r.parked&&!r.closed)
  for(const [key,value] of Object.entries(patch))r.view?.setters[key]?.(value)
 }
 // Local presentation only: show saved answers plus fresh candidates without
@@ -163,6 +167,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function clean(r){
   if(!r)return
   r.view?.stopOwnerSimli?.();r.closed=true;r.ready=false
+  r.screenWakeLock?.release()
   try{r.abort.abort()}catch{}
   clearTimeout(r.timer);clearTimeout(r.pauseTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
@@ -261,6 +266,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(!r.tokenRequestStarted){stop(r,'idle');return}
   if(r.parked&&!r.resuming)return
   r.view?.stopOwnerSimli?.();r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
+  r.screenWakeLock?.release()
   clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null
   pauseAttempt(r)
@@ -359,6 +365,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    stream.getAudioTracks().forEach(track=>{track.enabled=!r.micMuted})
    activateCoachIos27LiveDuplex(navigator)
    r.parked=false;clearTimeout(r.pauseTimer);r.practicePacer?.reset()
+   // Reset the app's gain without overriding an explicit speaker mute.
+   r.player?.setVolume?.(1);r.player?.setMuted?.(r.outputMuted)
    if(r.entryReady&&r.ready&&r.socket?.readyState===1)r.attemptClock.start(performance.now())
    publish(r,{phase:r.ready?'listening':'connecting',endActionsOpen:false,notice:''})
    if(r.token&&(!r.socket||r.socket.readyState>1)){
@@ -778,6 +786,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.autoSaveProtocol=false;r.presentation.autoSaveProtocol=false
   r.presentation.sampleProtocol=null;r.presentation.endActionsOpen=false;setEndError(false)
   r.stop=()=>stop(r);r.park=()=>park(r);r.resume=(trusted,explicitEntry=false)=>resumeParked(r,trusted,explicitEntry);r.expire=()=>finishProviderWindow(r)
+  r.screenWakeLock=createCoachScreenWakeLock({navigatorLike:navigator,documentLike:document})
   nativeWindow=r;attachView(r,viewRef.current)
   const current=()=>nativeWindow===r&&!r.closed
   r.visibilityHandler=event=>{if(event.type==='pagehide'||document.visibilityState==='hidden')r.park()}
