@@ -87,10 +87,11 @@ test('landing, catalog counts and preview prices are consistent without granting
 
 
 test('Pro Relax eight resource imagery scenarios are localized, versioned and preserve timing and consent',()=>{
- const names=[['Protected place','Защищённое место','Lugar protegido'],['Warm spring','Тёплый источник','Manantial cálido'],['Flowering meadow','Цветущий луг','Pradera florida'],['River and its flow','Река и её течение','Río y corriente'],['Personal garden','Личный сад','Jardín personal'],['Tree of strength','Дерево силы','Árbol de fortaleza'],['Path and crossroads','Дорога и перекрёсток','Camino y cruce'],['Inner home','Внутренний дом','Hogar interior']]
+ const names=[["Protected place","Защищённое место","Lugar protegido"],["Warm spring","Тёплый источник","Manantial cálido"],["Flowering meadow","Цветущий луг","Pradera florida"],["Mountain and solid earth","Гора и прочная земля","Montaña y tierra firme"],["Protected garden","Защищённый сад","Jardín protegido"],["Tree of life","Дерево жизни","Árbol de la vida"],["Kind presence","Доброжелательное присутствие","Presencia amable"],["Inner sanctuary","Внутреннее святилище","Refugio interior"]]
  for(const [li,l] of ['en','ru','es'].entries())for(const [variant,duration] of [['standard',1200],['relaxed-style',1800]]){
   const c=coachFormatCurriculum('advanced-anti-stress',l,variant)
-  assert.equal(c.version,'hh-pro-relax-imagery-v2')
+  assert.equal(c.version,'hh-pro-relax-resource-v3')
+  assert.equal(c.phases.find(p=>p.id==='practice').to-c.phases.find(p=>p.id==='practice').from,variant==='standard'?720:1080)
   assert.equal(c.lessons.length,8)
   for(const [i,lesson] of c.lessons.entries()){
    const s=coachFormatScenario(c.id,lesson.id,l,variant)
@@ -98,8 +99,12 @@ test('Pro Relax eight resource imagery scenarios are localized, versioned and pr
    assert.equal(lesson.motif,names[i][li])
    assert.ok(s.practice.startsWith(lesson.motif))
    assert.match(s.practice,/15–30/)
+   assert.match(s.practice,/45–90/)
+   assert.ok(["resource_image","resource_detail","resource_feeling","resource_quality","resource_recall_cue"].every(f=>s.fields.includes(f)))
+   assert.ok(!['tension_cue','concern_category','early_cue','demand'].some(f=>s.fields.includes(f)))
    assert.ok(s.requiresSeparateConsent)
    assert.ok(s.script.find(p=>p.id==='integration').instruction.includes(['ready to finish','Готовы ли вы завершить практику','lista para terminar'][li]))
   }
  }
 })
+
