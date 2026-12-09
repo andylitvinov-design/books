@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
+import {nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
 import {createAntiStressObservedTranscript,finalizedObservedInputBoundary} from '../lib/coaching/anti-stress-observed-transcript.mjs'
 import {createNativeRehearsalCapture,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
@@ -89,7 +90,7 @@ function named(name){
 function host(r){
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
  const code=['let nativeWindow=r;',pause,...['publish','reviewedPresentation','saveNeutralProtocol','clean','stop','publishCaptions'].map(named),'globalThis.invoke=()=>stop(r)'].join('\n')
- const context={r,Date,Promise,performance,clearTimeout,clearInterval,navigator:{},restoreCoachIos27LiveDuplex:()=>{},t:{},safeError:(_t,key)=>key,finalizedObservedInputBoundary,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeReviewedPresentation}
+ const context={r,Date,Promise,performance,clearTimeout,clearInterval,navigator:{},restoreCoachIos27LiveDuplex:()=>{},t:{},safeError:(_t,key)=>key,finalizedObservedInputBoundary,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeCompletionCheckpoint}
  vm.runInNewContext(code,context)
  return context.invoke
 }
@@ -165,5 +166,24 @@ test('actual normal Hang Up retains final canonical answer and cursor through du
   assert.equal(controller.status().revision,revision)
   assert.equal(wire.writes.length,writes,'a repeated local stop cannot duplicate canonical input')
   assert.equal(controller.status().saved.length,1)
+ }
+})
+
+
+test('native Mini captures every current executable checkpoint without a synchronous Director',()=>{
+ for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const locale of ['ru','en']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const cap=createNativeRehearsalCapture(id,spec)
+  const fields=spec.fields.filter(f=>personaId==='caesar'||f.id!=='coach_reflection')
+  let at=1
+  const reaction=locale==='ru'?'Рад снова встретиться. ':'Good to meet again. '
+  for(const field of fields){
+   const question=field.id==='start_permission'?(reaction+field.question).replace(/\?$/u,''):field.question
+   cap.observe({outputTranscription:{text:question},turnComplete:true},at++)
+   const answer=field.id==='start_permission'&&locale==='ru'?'Да, я согласен':field.options[0].value
+   const changed=cap.observe({inputTranscription:{text:answer,finished:true},turnComplete:true},at++)
+   assert.equal(changed?.rows.find(row=>row.fieldId===field.id)?.value,field.options[0].value,personaId+' '+locale+' '+field.id)
+  }
+  assert.equal(cap.snapshot().rows.length,fields.length,personaId+' '+locale)
  }
 })

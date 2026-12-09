@@ -123,3 +123,75 @@ test('native Express endpointer is faster without changing long-practice or ordi
   assert.equal(setup('clarity','clarity_day_1').realtimeInputConfig.automaticActivityDetection.silenceDurationMs,900)
  }
 })
+
+import {COACH_LIVE_VOICE_PROFILES,coachMeditationVoiceProfile,coachMeditationVoiceDirection,resolveCoachLiveVoice,coachVoiceNumericDirection,coachVoiceDeliveryReceipt,coachMeditationVoiceRecord,normalizeStoredCoachLiveVoice} from '../lib/coaching/coach-live-voice-profiles.mjs'
+
+test('third mode is slower than both base passports without modifying the locked identity',()=>{
+ for(const profile of COACH_LIVE_VOICE_PROFILES){
+  const before=JSON.stringify(profile)
+  const selection={profile}
+  const m=coachMeditationVoiceProfile(selection)
+  assert.ok(m.wpmMin<m.wpmMax)
+  assert.ok(m.wpmMax<Math.min(profile.coaching.wpmMin,profile.therapy.wpmMin))
+  assert.ok(m.pauseMinMs>=3000&&m.quietPauseMinMs>=8000)
+  assert.equal(JSON.stringify(profile),before)
+ }
+})
+test('all approved RU/EN Live voices carry a phase-scoped meditation override',()=>{
+ for(const profile of COACH_LIVE_VOICE_PROFILES.filter(p=>p.admission==='approved-live')){
+  const {personaId,locale,voiceName}=profile
+  const selection=resolveCoachLiveVoice(personaId,locale,voiceName)
+  for(const mode of ['coaching','therapy']){
+   const instruction=coachLiveVocalDelivery(personaId,locale,voiceName,mode)
+   assert.ok(instruction.includes(coachMeditationVoiceDirection(selection,mode)))
+   assert.ok(instruction.includes(coachVoiceNumericDirection(selection,mode)))
+   assert.match(instruction,/switch to MEDITATION before the first spoken guidance cue/)
+   assert.match(instruction,/explicitly agrees/)
+   assert.match(instruction,/APPLICATION PRACTICE PACING/)
+   assert.match(instruction,/supersede ALL ordinary coaching\/therapy/)
+   assert.match(instruction,/return to (coaching|therapy) BEFORE asking/)
+   assert.match(instruction,/reconnect alone neither starts nor restarts/)
+   assert.equal(coachVoiceDeliveryReceipt(personaId,locale,voiceName,mode).voiceName,voiceName)
+  }
+ }
+})
+test('unapproved and fallback voices stay unchanged; meditation guidance never grants admission',()=>{
+ const fallback=coachMeditationVoiceDirection(null,'therapy')
+ assert.match(fallback,/Start in therapy/)
+ assert.match(fallback,/return to therapy BEFORE asking/)
+ assert.match(fallback,/this mode does not authorize a new exercise/)
+ assert.equal(coachLiveVocalDelivery('merlin','es','Algieba','therapy'),coachVocalDelivery('merlin','es','Algieba','therapy'))
+ assert.equal(resolveCoachLiveVoice('merlin','es','Algieba'),null)
+})
+
+import {buildCoachAcquaintanceLiveSetup} from '../lib/coaching/coach-session-director.mjs'
+import {paceAndLevelCoachLivePcm16} from '../lib/coaching/coach-live-output.mjs'
+
+test('stored meditation profile is validated and exposed in every approved voice receipt',()=>{
+ for(const p of COACH_LIVE_VOICE_PROFILES.filter(p=>p.admission==='approved-live')){
+  const meditation=coachMeditationVoiceRecord(p)
+  const row={voice_profile_key:p.profileKey,provider_voice_ref:p.voiceName,editorial_status:'approved',profile:p,meditation}
+  const stored=normalizeStoredCoachLiveVoice(row,p.personaId,p.locale)
+  assert.equal(stored.meditationSource,'database-verified')
+  const receipt=coachVoiceDeliveryReceipt(p.personaId,p.locale,p.voiceName,'therapy',stored)
+  assert.deepEqual(receipt.meditation,{...meditation,source:'database-verified'})
+  const mismatch=normalizeStoredCoachLiveVoice({...row,meditation:{...meditation,wpmMin:1}},p.personaId,p.locale)
+  assert.equal(mismatch.source,'database-verified')
+  assert.equal(mismatch.meditationSource,'release-pinned')
+  assert.deepEqual(mismatch.meditation,meditation)
+  const setup=buildCoachAcquaintanceLiveSetup({model:'gemini-3.1-flash-live-preview',personaId:p.personaId,locale:p.locale,settings:{},voice:p.voiceName,voiceDeliveryProfile:stored}).setup
+  assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,p.voiceName)
+  assert.ok(setup.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(p.personaId,p.locale,p.voiceName,'coaching',stored)))
+ }
+})
+test('completed turn PCM uses exactly the released output rate, without changing the input',()=>{
+ const input=new Uint8Array(960),view=new DataView(input.buffer)
+ for(let i=0;i<480;i++)view.setInt16(i*2,Math.round(4000*Math.sin(i/12)),true)
+ const original=input.slice()
+ for(const p of COACH_LIVE_VOICE_PROFILES.filter(p=>p.admission==='approved-live')){
+  const output=paceAndLevelCoachLivePcm16(input,p.personaId,p.locale)
+  assert.equal(output.length,2*Math.ceil(480*100/p.output.ratePercent))
+  assert.deepEqual(input,original)
+ }
+ assert.equal(paceAndLevelCoachLivePcm16(input,'caesar','es'),input)
+})

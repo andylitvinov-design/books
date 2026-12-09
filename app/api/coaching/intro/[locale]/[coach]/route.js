@@ -15,6 +15,7 @@ import {coachSpokenText} from '@/lib/coaching/coach-spoken-text.mjs'
 import {readSavedCoachGreeting,saveCoachGreetingOnce,isMp3Bytes} from '@/lib/coaching/coach-greeting-mp3-store.mjs'
 import {geminiCoachTtsConfig,normalizeGeminiCoachTtsInput,synthesizeGeminiCoachTts} from '@/lib/coaching/gemini-coach-tts.mjs'
 import {approvedGeminiVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
+import {parseEditorialCoachArchivePath} from '@/lib/coaching/editorial-coach-archive.mjs'
 import {encodeCoachGreetingMp3} from '@/lib/coaching/coach-greeting-mp3.mjs'
 
 export const runtime='nodejs'
@@ -76,6 +77,17 @@ export async function GET(request){
     if(request.headers.get('sec-fetch-site')==='cross-site')
       throw new AppError('MY_COACH_INTRO_CROSS_SITE',403)
     const url=new URL(request.url)
+    // Immutable path alias works even when a proxy strips or appends query parameters.
+    // No synthesis, rate grant or storage write is reachable through this branch.
+    const editorialArchive=parseEditorialCoachArchivePath(url.pathname)
+    if(editorialArchive){
+      const {personaId,locale,version}=editorialArchive
+      let saved
+      try{saved=await readSavedCoachGreeting(getAppConfig(),personaId,locale,fetch,request.headers.get('range'),version)}
+      catch{throw new AppError('MY_COACH_INTRO_STORAGE_UNAVAILABLE',503)}
+      if(!saved)throw new AppError('MY_COACH_INTRO_RECORDING_UNAVAILABLE',404)
+      return storedAudioResponse(saved)
+    }
     const archiveOnly=url.searchParams.get('archive')==='1'
     // The explicit archive-only query is read-only: no rate grant, provider call or storage write on miss.
     if(archiveOnly){

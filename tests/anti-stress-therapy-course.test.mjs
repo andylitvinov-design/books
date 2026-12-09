@@ -1,7 +1,8 @@
-import test from 'node:test'
-import assert from 'node:assert/strict'
 import './express-deep-rest.test.mjs'
 import {DEEP_REST_RELEASE} from '../lib/coaching/express-deep-rest.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import './native-completion-consent.test.mjs'
 import {COACH_PROGRAM_TYPES,coachProgramSettings,coachProgramModeInstruction,ANTI_STRESS_PROGRAM_ID,ANTI_STRESS_SESSION_IDS} from '../lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_COURSE,antiStressScenario,antiStressTimeGuidance,antiStressLiveInstruction,antiStressProtocolRows,antiStressResult,antiStressDirective,antiStressCourseResult} from '../lib/coaching/anti-stress-course.mjs'
 test('program mode is server catalog-owned and old programs retain coaching',()=>{

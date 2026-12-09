@@ -1275,8 +1275,8 @@
 .dashboard[data-support-format] [data-therapy-slide] .expressIncludes li p{margin:4px 0 0;color:inherit;font:inherit}
 @media(max-width:374px){.dashboard[data-support-format] [data-goal-format-tabs] button{gap:3px;padding-inline:3px}.dashboard[data-support-format] [data-goal-format-tabs] svg{width:16px;height:16px}}
 
-/* Resources now contains two support directions; Consulting supplies its own navigation. */
-.dashboard[data-support-format] .profileTabs[data-goal-format-tabs]{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Resources: three equal primary destinations, independent of Consulting. */
+.dashboard[data-resources-menu] .profileTabs[data-goal-format-tabs]{grid-template-columns:repeat(3,minmax(0,1fr))}
 
 /* Temple Mysteries — Academy-style navigation on the warm brown shell. */
 .dashboard[data-support-format] .supportTopNav{display:grid;gap:6px;margin:0 0 7px;padding:3px 0 7px;min-width:0;background:radial-gradient(ellipse at 50% 10%,#684016 0%,#2b1a10 56%,#21160d 100%);border-radius:12px 12px 0 0}
@@ -1287,3 +1287,19 @@
 .templeTraditionTabs button[aria-pressed=true]{background:linear-gradient(135deg,#087a52,#03452f);color:#fff4d9!important;border:2px solid #e6c16c;box-shadow:0 0 0 1px #f7dfac}
 .templeTraditionTabs button:focus-visible{outline:2px solid #fff0b5;outline-offset:-3px}
 @media(min-width:700px){.dashboard[data-support-format] .supportTopNav{gap:9px;padding:8px 0 10px}.templeTraditionTabs{gap:8px}.templeTraditionTabs button{min-height:48px}}
+
+/* Approved Resources mockup: emerald/cream/gold pills on the brown shell. */
+.dashboard[data-resources-menu] .supportTopNav .profileTabs[data-goal-format-tabs] button{min-height:46px;gap:4px;padding:6px 4px}
+.dashboard[data-resources-menu] [data-goal-format-tabs] strong{font-size:clamp(12px,3.35vw,18px)!important}
+.alchemyTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;min-width:0;padding:4px;border:1.5px solid #e8c578;border-radius:999px;background:linear-gradient(135deg,#17513d,#073e2e);box-shadow:0 2px 6px #10090555}
+.alchemyTabs button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:40px;min-width:0;padding:5px 3px;border:1px solid #e8c98e;border-radius:999px;background:linear-gradient(145deg,#fff8e7,#f7dfb1);color:#173f30!important;cursor:pointer;box-sizing:border-box}
+.alchemyTabs strong{min-width:0;overflow-wrap:normal;font:700 clamp(12px,3.4vw,17px)/1.1 Georgia,serif!important}
+.alchemyTabs svg{flex:none;width:clamp(15px,4.4vw,20px);height:clamp(15px,4.4vw,20px)}
+.alchemyTabs button[aria-pressed=true]{background:linear-gradient(135deg,#087a52,#03452f);color:#fff4d9!important;border:2px solid #e6c16c}
+.alchemyTabs button:focus-visible{outline:2px solid #fff0b5;outline-offset:-3px}
+.resourcesTalisman{display:grid;gap:12px;min-width:0;padding:10px;border:1px solid #dfc28a;border-radius:22px;background:linear-gradient(145deg,#fffaf0,#f8e7bf);color:#153f30}
+.resourcesTalisman>header{padding:16px 12px;border-radius:16px;background:linear-gradient(130deg,#087352,#063b2e);color:#fff6df}
+.resourcesTalisman>header h1{font:700 clamp(26px,7vw,42px)/1.1 Georgia,serif!important;color:inherit!important;margin:5px 0 8px!important}
+.resourcesTalisman>header p{font:500 15px/1.45 system-ui,sans-serif!important;color:inherit!important;margin:0!important}
+@media(max-width:374px){.dashboard[data-resources-menu] .supportTopNav .profileTabs[data-goal-format-tabs] button{gap:2px;padding-inline:2px}.dashboard[data-resources-menu] [data-goal-format-tabs] strong{font-size:11.5px!important}.alchemyTabs{gap:3px;padding:3px}.alchemyTabs button{gap:2px;padding-inline:2px}.alchemyTabs strong{font-size:11.5px!important}}
+@media(min-width:700px){.alchemyTabs button{min-height:48px}.alchemyTabs{gap:8px;padding:5px}}

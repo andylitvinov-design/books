@@ -1,3 +1,4 @@
+import {TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
@@ -40,8 +41,8 @@ test('native Relax Chat receives its assigned practice and keeps its nonpersonal
 })
 
 import {expressRelaxPrivateTemplates,expressRelaxPrivateResult} from '../lib/coaching/express-relax-private-template.mjs'
-import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
-import {PREVIOUS_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
+import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 test('approved v2 order, coach assignment, seven private templates and unique rehearsal versions',()=>{
  const order=['mira','max','harry','genie','alex','sofia','merlin']
  assert.deepEqual(EXPRESS_RELAX_LESSONS.map(x=>x.coachId),order)
@@ -624,10 +625,13 @@ test('Express protocol renders every executable field even with no captured answ
  assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
  assert.match(compact,/\{row&&!checked&&<><button type="button" disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
  assert.match(compact,/onClick=\{\(\)=>exclude\(row\)\}/)
- assert.match(compact,/data-native-capture-check="true"/)
- assert.match(compact,/data-native-review-check=\{checked\?'true':'false'\}/)
- assert.match(compact,/data-native-save-check=\{persisted\?'true':'false'\}/)
- assert.match(compact,/\{row&&<p data-native-field-checks>/)
+ assert.match(compact,/<dt className=\{styles\.fieldHeading\}><span>\{field\.label\}<\/span><ProtocolFieldChecks ru=\{ru\} row=\{row\} checked=\{checked\} persisted=\{persisted\}\/>/)
+ const checks=component.slice(component.indexOf('function ProtocolFieldChecks('),component.indexOf('export default function'))
+ assert.match(checks,/const recorded=Boolean\(row\)/)
+ assert.match(checks,/type="checkbox" checked=\{recorded\} readOnly disabled/)
+ assert.match(checks,/type="checkbox" checked=\{recorded&&checked\} readOnly disabled/)
+ assert.match(checks,/data-native-save-check=\{persisted\?'true':'false'\}/)
+ assert.doesNotMatch(compact,/row&&<ProtocolFieldChecks/)
  assert.match(compact,/\{row&&!checked&&<><button[^>]*disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
  assert.match(compact,/\{row&&!checked&&<>[\s\S]*?aria-label=\{t\.remove\+': '\+row\.label\}/)
  assert.match(compact,/entrySection\|\|<p[^>]*data-native-entry-check-pending>/)
@@ -836,4 +840,48 @@ test('five-minute Relax verified continuation requires a standalone empathic sta
   assert.match(answer('neutral_anchor'),/REQUIRED EMPATHIC STEP/)
   assert.ok(!c.canPractice())
  }
+})
+
+
+test('Compact Express protocol rail cannot pass uncaptured checkpoints or another release',()=>{
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const c=createNativeRehearsalCapture('protocol-rail-fixture',spec);let at=1
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const ask=f=>c.observe({outputTranscription:{text:f.question},turnComplete:true},at++)
+  const reply=t=>c.observe({inputTranscription:{text:t},turnComplete:true},at++)
+  const empty=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
+  assert.equal(empty.position,1);assert.equal(empty.recorded,0);assert.equal(empty.blockedByProtocol,true);assert.equal(empty.observedPosition,2)
+  ask(field('start_permission'));reply(field('start_permission').options[0].value)
+  // Caesar is a separate three-minute Mini protocol. Unlike Seven Arts,
+  // it still requires the response to his perspective in the contact stage.
+  if(personaId==='caesar'){
+   const contactGap=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
+   assert.equal(contactGap.position,1);assert.equal(contactGap.recorded,1);assert.equal(contactGap.blockedByProtocol,true)
+   ask(field('coach_reflection'));reply(field('coach_reflection').options[0].value)
+  }
+  const ready=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
+  assert.equal(ready.position,2,personaId+' '+locale);assert.equal(ready.recorded,personaId==='caesar'?2:1);assert.ok(!ready.blockedByProtocol)
+  const drift=nativeRehearsalStageRail(spec,c.snapshot(),'integration',93)
+  assert.equal(drift.position,2);assert.equal(drift.blockedByProtocol,true)
+  const wrong=nativeRehearsalStageRail(spec,{...c.snapshot(),releaseId:'different-release'},'state',93)
+  assert.equal(wrong.position,1);assert.equal(wrong.recorded,0)
+ }
+})
+test('Harry owner-device wording binds feedback only; short duration is not consent or a comfort classification',()=>{
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true})
+ const c=createNativeRehearsalCapture('harry-duration-feedback',spec);let at=1
+ const field=id=>spec.fields.find(f=>f.id===id)
+ const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)
+ const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+ for(const id of ['start_permission','opening_preference','neutral_anchor','practice_permission']){const f=field(id);ask(f.question);reply(f.options[0].value)}
+ assert.equal(c.canPractice(),true)
+ const feedback='Как вам была эта короткая практика?'
+ assert.equal(matchNativeRehearsalQuestion(spec,feedback)?.id,'practice_feedback')
+ assert.equal(matchNativeRehearsalQuestion(spec,'Удобно. '+feedback)?.id,'practice_feedback')
+ ask(feedback);reply('короткая')
+ assert.ok(!c.snapshot().rows.some(r=>r.fieldId==='practice_feedback'))
+ assert.equal(c.checkpointCursor(),'practice_feedback')
+ ask(feedback);reply(field('practice_feedback').options[0].value)
+ assert.equal(c.snapshot().rows.find(r=>r.fieldId==='practice_feedback')?.value,field('practice_feedback').options[0].value)
 })

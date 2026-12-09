@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
+import {expressRelaxDialogueOpening} from '../lib/coaching/express-relax.mjs'
+import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,matchNativeRehearsalQuestion} from '../lib/coaching/native-rehearsal-protocol.mjs'
 
 test('opening and playback cannot feed back into Gemini, including the acoustic tail',()=>{
  const gate=new NativeCoachInputGate()
@@ -188,6 +190,63 @@ test('confirmed local barge reopens microphone without admitting echoed coach ca
 })
 
 
+test('every authored native Mini welcome is blocked on a later turn including Caesar after a meditation and reconnect',()=>{
+ for(const coachId of ['caesar','mira','max','harry','genie','alex','sofia','merlin'])for(const locale of ['en','ru']){
+  const welcome=expressRelaxDialogueOpening(coachId,locale)
+  assert.ok(welcome,coachId+' '+locale)
+  const g=new NativeCoachInputGate()
+  g.noteCompletedRows([{role:'coach',text:welcome}],1000)
+  g.finishCoachTurn()
+  g.noteCompletedRows([{role:'coach',text:locale==='en'?'Gently return your attention to the space around you.':'Мягко верните внимание к пространству вокруг вас.'}],100000)
+  g.finishCoachTurn()
+  g.resetTransport(101000)
+  assert.deepEqual(g.filterOpeningReplay({modelTurn:{}},['held']).audio,[],coachId+' '+locale)
+  const replay=g.filterOpeningReplay({outputTranscription:{text:welcome},turnComplete:true},['replay'])
+  assert.deepEqual(replay.audio,[],coachId+' '+locale)
+  assert.equal(replay.content.outputTranscription,undefined)
+  g.finishCoachTurn()
+  const valid=locale==='en'?'Thank you. Take a moment to rest.':'Спасибо. Побудьте немного в покое.'
+  const next=g.filterOpeningReplay({outputTranscription:{text:valid},turnComplete:true},['valid'])
+  assert.deepEqual(next.audio,['valid'])
+  assert.equal(next.content.outputTranscription.text,valid)
+ }
+})
+
+test('Caesar contractions do not bypass replay guard; a normal empathic response is not a new welcome',()=>{
+ const g=new NativeCoachInputGate()
+ g.noteCompletedRows([{role:'coach',text:expressRelaxDialogueOpening('caesar','en')}],1000)
+ g.finishCoachTurn()
+ assert.deepEqual(g.filterOpeningReplay({outputTranscription:{text:'I’m glad we’ve met.'}},['replay']).audio,[])
+ g.finishCoachTurn()
+ const valid=g.filterOpeningReplay({outputTranscription:{text:'I am glad these minutes suited you.'},turnComplete:true},['valid'])
+ assert.deepEqual(valid.audio,['valid'])
+ assert.equal(valid.content.outputTranscription.text,'I am glad these minutes suited you.')
+})
+
+test('unverified opening repair retains exact consent but never replays the authored introduction',()=>{
+ for(const coachId of ['caesar','mira','max','harry','genie','alex','sofia','merlin'])for(const locale of ['en','ru']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
+  const cap=createNativeRehearsalCapture('repair',spec)
+  const question=spec.fields[0].question
+  const suffix=question.slice([...question.matchAll(/[.!…]\s+/gu)].at(coachId==='caesar'?-3:-2).index).replace(/^[.!…]\s+/u,'')
+  assert.equal(matchNativeRehearsalQuestion(spec,suffix)?.id,'start_permission')
+  const wrong=locale==='en'?'Gently return your attention to the space around you.':'Мягко верните внимание к пространству вокруг вас.'
+  cap.observe({outputTranscription:{text:wrong,finished:true},turnComplete:true},1000)
+  assert.equal(cap.canPractice(),false)
+  const correction=cap.nextCorrection()?.realtimeInput.text
+  assert.ok(correction,coachId+' '+locale)
+  assert.ok(correction.includes(suffix),coachId+' '+locale)
+  assert.ok(!correction.includes(question),coachId+' '+locale)
+  assert.ok(correction.includes('Never greet, introduce yourself'))
+  assert.equal(cap.nextCorrection(),null)
+  assert.equal(cap.canPractice(),false)
+  const plan=createNativeRehearsalCapture('unbound',spec).planHumanReply('yes')
+  assert.ok(plan.instruction.includes(suffix))
+  assert.ok(!plan.instruction.includes(question))
+ }
+})
+
+
 test('a delayed final ASR caption completes its original voiced turn exactly once',async()=>{
  const {nativeRuntimeScenarioSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const {createAntiStressObservedTranscript,markMissingNativeCaption}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
@@ -289,4 +348,85 @@ test('final caption waiting keeps microphone, echo and cancellation fences',()=>
  normal.reconcileInputCompletion({inputTranscription:{text:'Yes',finished:true}},100)
  assert.equal(normal.reconcileInputCompletion({turnComplete:true},101).turnComplete,true)
  assert.equal(normal.awaitingInputCompletion(),false,'normal final-first input has no added wait')
+})
+
+test('Phase 0 streams a finalized non-choice response without a second generation, but not an explicit decision',async()=>{
+ const {chooseResume}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ const select=text=>chooseResume(text,'ru',{humanSpeech:true,continueOffered:true})
+ const fresh=()=>{const g=new NativeCoachInputGate();g.noteSentFrame(.02,64);return g}
+ const g=fresh()
+ assert.deepEqual(g.filterNavigationReply({outputTranscription:{text:'Мы остановились'}},['a'],1000,select).audio,[])
+ const reply=g.filterNavigationReply({inputTranscription:{text:'А где мы остановились?',finished:true}},['b'],1010,select)
+ assert.deepEqual(reply.audio,['a','b']);assert.equal(reply.delivered,true)
+ assert.equal(reply.content.outputTranscription.text,'Мы остановились')
+ assert.deepEqual(g.filterNavigationReply({outputTranscription:{text:'на этапе знакомства.'}},['c'],1020,select).audio,['c'])
+ assert.equal(g.filterNavigationReply({turnComplete:true},[],1030,select).delivered,true)
+ const chosen=fresh()
+ assert.deepEqual(chosen.filterNavigationReply({inputTranscription:{text:'Да',finished:true},outputTranscription:{text:'Продолжим'}},['wrong'],1000,select).audio,[])
+ const completed=chosen.filterNavigationReply({turnComplete:true},[],1010,select)
+ assert.equal(completed.delivered,false);assert.equal(completed.played,false)
+ assert.equal(completed.content.inputRejected,undefined)
+ const partial=fresh()
+ assert.deepEqual(partial.filterNavigationReply({inputTranscription:{text:'А где',finished:false}},['held'],1000,select).audio,[])
+ assert.equal(partial.filterNavigationReply({turnComplete:true,inputRejected:true},[],1010,select).delivered,false)
+ const late=fresh()
+ assert.deepEqual(late.filterNavigationReply({inputTranscription:{text:'Где остановились?'},outputTranscription:{text:'На знакомстве.'}},['held'],1000,select).audio,[])
+ assert.deepEqual(late.filterNavigationReply({turnComplete:true},[],1010,select).audio,['held'])
+ const empty=fresh()
+ empty.filterNavigationReply({inputTranscription:{text:'Где остановились?',finished:true},outputTranscription:{text:'На знакомстве.'}},[],1000,select)
+ assert.equal(empty.filterNavigationReply({turnComplete:true},[],1010,select).delivered,false)
+})
+
+test('late corrected final navigation choice retires already streamed non-choice audio without fabricating consent',async()=>{
+ const {chooseResume}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ const select=text=>chooseResume(text,'ru',{humanSpeech:true,continueOffered:true})
+ const gate=new NativeCoachInputGate();gate.noteSentFrame(.02,64)
+ const prior=gate.filterNavigationReply({inputTranscription:{text:'Где остановились?',finished:true,startOffset:'0s',endOffset:'1s'}},['initial'],1000,select)
+ assert.equal(prior.delivered,true)
+ const final=gate.filterNavigationReply({inputTranscription:{text:'Да',finished:true,startOffset:'0s',endOffset:'1s'},turnComplete:true},['not-played'],1100,select)
+ assert.equal(final.played,true);assert.equal(final.delivered,false);assert.deepEqual(final.audio,[])
+ assert.equal(final.content.inputRejected,undefined)
+ gate.finishCoachTurn()
+ gate.noteSentFrame(.02,64)
+ assert.equal(gate.filterNavigationReply({inputTranscription:{text:'Где остановились?',finished:true}},['fresh'],1200,select).delivered,true)
+})
+
+test('first native reply streams on a textless final ASR marker without waiting for coach completion',()=>{
+ for(const [welcome,answer,reply] of [
+  ['Рад нашей встрече. Я Мерлин, ваш ИИ-коуч. Вам близко это приглашение?','Ну, окей.','Спасибо. Устройтесь удобно.'],
+  ['Glad to meet you. I am your AI coach. Shall we begin?','Yes, okay.','Thank you. Make yourself comfortable.']
+ ]){
+  const gate=new NativeCoachInputGate()
+  gate.noteCompletedRows([{role:'coach',text:welcome}],1);gate.finishCoachTurn()
+  gate.noteSentFrame(.03,64)
+  const send=(content,audio,now)=>{
+   const filtered=gate.filterHumanReply(content,audio,now)
+   return gate.filterOpeningReplay(filtered.content,filtered.audio)
+  }
+  assert.deepEqual(send({inputTranscription:{text:answer,finished:false}},[],10).audio,[])
+  assert.deepEqual(send({outputTranscription:{text:reply}},['first'],20).audio,[])
+  const released=send({inputTranscription:{finished:true}},[],30)
+  assert.deepEqual(released.audio,['first'])
+  assert.equal(released.content.outputTranscription.text,reply)
+  assert.equal(released.content.turnComplete,undefined)
+  assert.deepEqual(send({outputTranscription:{text:' '}},['second'],40).audio,['second'])
+  assert.deepEqual(send({turnComplete:true},[],50).audio,[])
+ }
+})
+
+test('textless final marker cannot promote separate interim, rejected or interrupted input',()=>{
+ for(const content of [
+  {interimInputTranscription:{text:'Да, подходит'}},
+  {inputTranscription:{text:'Да, подходит',finished:false},inputRejected:true},
+  {inputTranscription:{text:'Да, подходит',finished:false},interimInputTranscription:{text:'Да'}},
+  {}
+ ]){
+  const gate=new NativeCoachInputGate();gate.noteSentFrame(.03,64)
+  assert.deepEqual(gate.filterHumanReply(content,['held'],10).audio,[])
+  assert.deepEqual(gate.filterHumanReply({inputTranscription:{finished:true}},[],20).audio,[])
+ }
+ const interrupted=new NativeCoachInputGate();interrupted.noteSentFrame(.03,64)
+ interrupted.filterHumanReply({inputTranscription:{text:'Да',finished:false}},['held'],10)
+ assert.deepEqual(interrupted.filterHumanReply({interrupted:true},[],20).audio,[])
+ assert.deepEqual(interrupted.filterHumanReply({inputTranscription:{finished:true}},[],30).audio,[])
 })

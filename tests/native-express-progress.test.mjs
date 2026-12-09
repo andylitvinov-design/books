@@ -6,7 +6,7 @@ import {geminiLiveNativeResumeMessage} from '../lib/coaching/gemini-live-transpo
 import {expressRelaxResumeReadiness} from '../lib/coaching/express-relax-resume.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
-import {attunedCoachingScenario} from '../lib/coaching/coach-attuned-session-20261205.mjs'
+import {attunedCoachingScenario,attunedOpeningStatement} from '../lib/coaching/coach-attuned-session-20261205.mjs'
 
 const id='00000000-0000-4000-8000-000000000001'
 const secret='PRIVATE_PRIOR_ANSWER_DO_NOT_SEND'
@@ -160,23 +160,26 @@ test('rejected or interrupted input does not advance the restored queue',()=>{
  assert.equal(cap.checkpointCursor(),'f1')
 })
 
-test('unfinished attuned opening uses the performing coach and retains original record identity',()=>{
+test('unfinished attuned opening uses the performing coach, one work invitation and original record identity',()=>{
  const spec={...nativeRehearsalProtocolSpec('clarity','clarity_day_1','ru',{personaId:'mira',dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION}),activeCoachId:'caesar'}
  const progress=nativeProgressSnapshot(spec,[],'intro')
- const cap=createNativeRehearsalCapture(id,spec,{resumeCursor:'intro',progress}),d=driver(cap)
  const active=attunedCoachingScenario('caesar','ru','nonpersonal'),origin=attunedCoachingScenario('mira','ru','nonpersonal')
- assert.ok(nativeContinuationInstruction(spec).includes(active.perspective))
- assert.ok(!nativeContinuationInstruction(spec).includes(origin.perspective))
- d.coach(expressRelaxResumeReadiness('ru'));d.human('Да')
- d.coach(spec.fields[0].question);d.human('Общие способы поддержки в такой ситуации')
- assert.deepEqual(cap.snapshot().rows,[])
- d.coach(active.perspective);d.human('Такой взгляд понятен')
- d.coach(active.permission);d.human('Да')
- d.coach(spec.fields[0].question);d.human('Общие способы поддержки в такой ситуации')
- assert.equal(cap.snapshot().rows.length,1)
- assert.equal(cap.snapshot().resumeCoachId,'mira')
- assert.equal(cap.snapshot().activeCoachId,'caesar')
- assert.equal(cap.checkpointCursor(),'f1')
+ const instruction=nativeContinuationInstruction(spec)
+ assert.ok(instruction.includes(attunedOpeningStatement(active.perspective)))
+ assert.ok(!instruction.includes(attunedOpeningStatement(origin.perspective)))
+ assert.ok(!instruction.includes(active.perspective),'no separate worldview question')
+ for(const navigationConfirmed of [false,true]){
+  const cap=createNativeRehearsalCapture(id,spec,{resumeCursor:'intro',progress,navigationConfirmed}),d=driver(cap)
+  if(!navigationConfirmed){d.coach(expressRelaxResumeReadiness('ru'));d.human('Да')}
+  d.coach(spec.fields[0].question);d.human('Общие способы поддержки в такой ситуации')
+  assert.deepEqual(cap.snapshot().rows,[],'navigation is not work consent')
+  d.coach(active.permission);d.human('Да')
+  d.coach(spec.fields[0].question);d.human('Общие способы поддержки в такой ситуации')
+  assert.equal(cap.snapshot().rows.length,1,'one actual work permission is sufficient')
+  assert.equal(cap.snapshot().resumeCoachId,'mira')
+  assert.equal(cap.snapshot().activeCoachId,'caesar')
+  assert.equal(cap.checkpointCursor(),'f1')
+ }
 })
 
 test('legacy callers retain cursor-only packets and capture without new progress metadata',()=>{
