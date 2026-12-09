@@ -44,12 +44,14 @@ test('course entry, selector, details below rail and private Daybook handoff are
  const view=read('components/my-coach-course-launch.jsx')
  const start=read('components/app/clarity-program.jsx')
  const dashboard=read('components/app/coaching-course-dashboard.jsx')
- // Owner-approved compact top navigation links directly to existing course landings.
+ // The approved full mobile reference puts two real course links below the
+ // portrait and above the coach rail; the top row only selects a direction.
  assert.match(landing,/data-my-coach-landing-mode=\{mode\} aria-pressed=\{courseDirection === mode\}/)
  assert.match(landing,/landingCourseGroups\[courseDirection\]\.map/)
  assert.match(landing,/data-my-coach-course-link=\{id\}/)
  assert.match(landing,/href=\{catalogCourseHref\(p,selected\.id==='mira'\?null:selected\.id\)\}/)
- assert.ok(landing.indexOf('data-my-coach-course-link')<landing.indexOf('data-my-coach-hero='))
+ const hero=landing.indexOf('data-my-coach-hero='), links=landing.indexOf('data-my-coach-course-link'), rail=landing.indexOf('data-my-coach-rail role=')
+ assert.ok(hero>=0&&hero<links&&links<rail,'Course cards remain below the portrait and before the coach rail')
  assert.doesNotMatch(landing,/data-my-coach-free-course/)
  assert.match(comparison,/coachCourseLaunchHref\(lang,p\.id,coach\)/)
  assert.match(page,/normalizeLaunchCoach\(query\?\.coach\)/)
