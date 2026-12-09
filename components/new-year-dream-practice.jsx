@@ -5,6 +5,7 @@ import {getCoachPersona,localCoachText,coachSessionHref} from '@/lib/coaching/pe
 import {NEW_YEAR_DREAM_RELEASE,NEW_YEAR_DREAM_TIME,newYearDreamScenario} from '@/lib/coaching/new-year-dream-session.mjs'
 import {newYearDreamCard} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {newYearDreamBlueprint} from '@/lib/coaching/new-year-dream-protocol.mjs'
+import {dreamNarrationTrack} from '@/lib/coaching/new-year-dream-guidance.mjs'
 import {createDreamGuidanceAudio} from '@/lib/coaching/new-year-dream-guidance-audio.mjs'
 import {dreamLocalSteps,dreamLocalNextIndex,dreamLocalAnswerValid,dreamYes,dreamNo,dreamSkip,dreamSkipAck,dreamFinishText,dreamStopText,dreamStatusChoices,dreamReturnText,dreamLocalProtocol,deriveNewYearDreamReview} from '@/lib/coaching/new-year-dream-local.mjs'
 import {checkpointConfirmation} from '@/lib/coaching/coach-course-question-binding.mjs'
@@ -28,8 +29,11 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  const [index,setIndex]=useState(-1),[owner,setOwner]=useState(null),[turns,setTurns]=useState([]),[input,setInput]=useState(''),[candidate,setCandidate]=useState(null)
  const [consent,setConsent]=useState(false),[stopped,setStopped]=useState(false),[elapsed,setElapsed]=useState(0),[quietUntil,setQuietUntil]=useState(0),[quietRemaining,setQuietRemaining]=useState(0)
  const [musicEnabled,setMusicEnabled]=useState(true),[musicUnavailable,setMusicUnavailable]=useState(false),[notice,setNotice]=useState(''),[finishNo,setFinishNo]=useState(false)
+ const trackAvailable=Boolean(dreamNarrationTrack(lang,coachId,'ground'))
+ const [voiceEnabled,setVoiceEnabled]=useState(trackAvailable),[voiceStatus,setVoiceStatus]=useState('idle')
+ const voiceCopy=lang==='ru'?{label:'Озвучивание медитации голосом коуча',loading:'Готовим голос коуча…',playing:'Коуч ведёт медитацию',unavailable:'Запись голоса пока недоступна. Можно продолжить с текстом и музыкой.',note:'Звучат заранее подготовленные общие инструкции. Ваши ответы и желание не передаются Google.'}:lang==='es'?{label:'Narración de la meditación',loading:'Preparando la voz…',playing:'El coach guía la meditación',unavailable:'La grabación no está disponible. Puede continuar con el texto y la música.',note:'Instrucciones generales grabadas. Sus respuestas no se envían a Google.'}:{label:'Coach meditation narration',loading:'Preparing your coach’s voice…',playing:'Your coach is guiding the meditation',unavailable:'The recording is unavailable. Continue with text and music.',note:'Recorded general instructions only. Your answers and wish are not sent to Google.'}
  const [completed,setCompleted]=useState(false),[storageConsent,setStorageConsent]=useState(false),[saving,setSaving]=useState(false),[saved,setSaved]=useState(false),[saveError,setSaveError]=useState(false)
- const state=useRef({id:null,startedAt:null,start:0}),guidanceAudio=useRef(null),musicPreference=useRef(true),snapshot=useRef(null),mounted=useRef(true),busySave=useRef(false)
+ const state=useRef({id:null,startedAt:null,start:0}),guidanceAudio=useRef(null),musicPreference=useRef(true),voicePreference=useRef(trackAvailable),snapshot=useRef(null),mounted=useRef(true),busySave=useRef(false)
  const step=steps[index],running=index>=0&&!completed
  const gate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'program',onAuthorized:async action=>{
   if(action.coachId!==coachId||state.current.id)return
@@ -43,6 +47,8 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  function getGuidanceAudio(){
   if(!guidanceAudio.current)guidanceAudio.current=createDreamGuidanceAudio({
    sessionId:state.current.id,release:NEW_YEAR_DREAM_RELEASE,enabled:musicPreference.current,
+   narrationEnabled:voicePreference.current,narrationTrack:guide=>dreamNarrationTrack(lang,coachId,guide.stage),
+   onNarrationStatus:status=>{if(mounted.current)setVoiceStatus(status)},
    createContext:()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error('NO_AUDIO');return new Audio()},
    visible:()=>mounted.current&&document.visibilityState==='visible',
    onUnavailable:()=>{if(mounted.current)setMusicUnavailable(true)},
@@ -96,8 +102,8 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  },[running])
  // Questions are silent; the timer only ends an interval, never advances the scenario.
  useEffect(()=>{
-  if(running&&step?.kind==='guide'&&quietUntil&&quietRemaining===0)guidanceAudio.current?.silence()
- },[running,step?.kind,quietUntil,quietRemaining])
+  if(running&&step?.kind==='guide'&&quietUntil&&quietRemaining===0&&voiceStatus!=='playing')guidanceAudio.current?.silence()
+ },[running,step?.kind,quietUntil,quietRemaining,voiceStatus])
  function beginQuiet(){
   if(running&&step?.kind==='guide'&&consent&&!stopped&&!quietUntil)beginGuide(step,consent)
  }
@@ -106,6 +112,10 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
   if(value)setMusicUnavailable(false)
   if(guidanceAudio.current)void guidanceAudio.current.setEnabled(value)
   else if(value&&running&&step?.kind==='guide'&&consent&&!stopped&&quietUntil&&quietRemaining>0)void getGuidanceAudio().enter(step,consent)
+ }
+ function toggleVoice(value){
+  voicePreference.current=value;setVoiceEnabled(value)
+  if(guidanceAudio.current)void guidanceAudio.current.setNarrationEnabled(value)
  }
  function chooseConsent(value){
   if(step?.field?.kind!=='consent')return
@@ -169,8 +179,10 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
     <h2>{stage?.title}</h2><p>{step.text}</p>
     {step.stage==='archetype'&&<p className={styles.examples}>{scenario.archetypes.map(x=>x.label+' — '+x.quality).join(' · ')}</p>}
     <label className={styles.check}><input type="checkbox" checked={musicEnabled} onChange={e=>toggleMusic(e.target.checked)}/>{t.music}</label>
+    {trackAvailable?<label className={styles.check}><input type="checkbox" checked={voiceEnabled} onChange={e=>toggleVoice(e.target.checked)}/>{voiceCopy.label}</label>:<p>{voiceCopy.unavailable}</p>}
+    {voiceStatus!=='idle'&&<p role="status">{voiceCopy[voiceStatus]}</p>}
     {musicUnavailable&&<p role="status">{t.musicUnavailable}</p>}
-    {!quietUntil?<button type="button" className={styles.primary} onClick={beginQuiet}>{t.quiet}</button>:<><p role="timer" className={styles.timer}>{clock(quietRemaining)}</p><button type="button" className={styles.primary} disabled={quietRemaining>0} onClick={()=>advance([a(step.text)])}>{t.next}</button></>}
+    {!quietUntil?<button type="button" className={styles.primary} onClick={beginQuiet}>{t.quiet}</button>:<><p role="timer" className={styles.timer}>{clock(quietRemaining)}</p><button type="button" className={styles.primary} disabled={quietRemaining>0||voiceStatus==='playing'} onClick={()=>advance([a(step.text)])}>{t.next}</button></>}
     <button type="button" className={styles.secondary} onClick={()=>advance([])}>{t.skipGuide}</button>
    </>:step?.kind==='return'?<>
     <h2>{stage?.title}</h2><p>{dreamReturnText(lang)}</p><button type="button" className={styles.primary} onClick={()=>{releaseMusic();advance([a(step.text)])}}>{t.next}</button>
@@ -178,7 +190,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
     <h2>{step.text}</h2><button type="button" className={styles.primary} onClick={finish}>{dreamYes(lang)} · {t.finish}</button><button type="button" className={styles.secondary} onClick={()=>{if(!finishNo){setTurns(previous=>[...previous,a(step.text),u(dreamNo(lang)),a(t.waiting)]);setFinishNo(true)}}}>{dreamNo(lang)} · {t.stay}</button>{finishNo&&<p role="status">{t.waiting}</p>}
    </>:step?.field?<>
     <h2>{step.field.question}</h2>
-    {step.field.kind==='consent'?<><p>{t.ground}</p><label className={styles.check}><input type="checkbox" checked={musicEnabled} onChange={e=>toggleMusic(e.target.checked)}/>{t.music}</label><p>{lang==='ru'?'Музыка начнётся автоматически с медитацией.':lang==='es'?'La música comenzará automáticamente con la meditación.':'Music starts automatically with the meditation.'}</p><button type="button" className={styles.primary} onClick={()=>chooseConsent(dreamYes(lang))}>{dreamYes(lang)}</button><button type="button" className={styles.secondary} onClick={()=>chooseConsent(dreamNo(lang))}>{dreamNo(lang)}</button></>:candidate!==null?<>
+    {step.field.kind==='consent'?<><p>{t.ground}</p><label className={styles.check}><input type="checkbox" checked={musicEnabled} onChange={e=>toggleMusic(e.target.checked)}/>{t.music}</label>{trackAvailable?<label className={styles.check}><input type="checkbox" checked={voiceEnabled} onChange={e=>toggleVoice(e.target.checked)}/>{voiceCopy.label}</label>:<p>{voiceCopy.unavailable}</p>}<p>{voiceCopy.note}</p><p>{lang==='ru'?'Музыка начнётся автоматически с медитацией.':lang==='es'?'La música comenzará automáticamente con la meditación.':'Music starts automatically with the meditation.'}</p><button type="button" className={styles.primary} onClick={()=>chooseConsent(dreamYes(lang))}>{dreamYes(lang)}</button><button type="button" className={styles.secondary} onClick={()=>chooseConsent(dreamNo(lang))}>{dreamNo(lang)}</button></>:candidate!==null?<>
      <p>{checkpointConfirmation(step.field.question,candidate,lang)}</p><button type="button" className={styles.primary} onClick={confirmAnswer}>{dreamYes(lang)}</button><button type="button" className={styles.secondary} onClick={()=>{setInput(candidate);setCandidate(null)}}>{t.edit}</button>
     </>:<>
      {step.field.kind==='rating'?<div className={styles.ratings}>{Array.from({length:11},(_,i)=><button key={i} type="button" className={styles.secondary} onClick={()=>chooseAnswer(String(i))}>{i}</button>)}</div>:step.field.id==='practice_status'?<div className={styles.choices}>{(stopped?dreamStatusChoices(lang).slice(3):!consent?dreamStatusChoices(lang).slice(2,3):dreamStatusChoices(lang)).map(value=><button key={value} type="button" className={styles.secondary} onClick={()=>chooseAnswer(value)}>{value}</button>)}</div>:<form onSubmit={e=>{e.preventDefault();chooseAnswer(input)}}><textarea aria-label={step.field.label} maxLength={1200} rows={4} value={input} onChange={e=>setInput(e.target.value)}/><button className={styles.primary} type="submit" disabled={!input.trim()}>{t.answer}</button></form>}

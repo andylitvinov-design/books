@@ -160,3 +160,28 @@ async function exerciseDreamLiveAudio(){
  checkLive(failures===0,"unexpected failure");
 }
 test('private Dream soundtrack requires admitted scope and exact scheduled PCM; silence, interruption, stale events and output-route loss are fenced',exerciseDreamLiveAudio)
+
+function assertNarration(ok,message){if(!ok)throw Error(message)}
+async function checkDreamNarration(){
+ const ev=[],contexts=[],statuses=[],requests=[];
+ const track={href:"/api/coaching/practice-audio/ru/mira/new-year-dream-ground?edition=new-year-dream-20261208-v2"};
+ let pending=null;const deferred=()=>new Promise(resolve=>{pending=resolve});
+ const makeResponse=()=>({ok:true,headers:{get:key=>key==="content-type"?"audio/mpeg":"2048"},arrayBuffer:async()=>({byteLength:2048})});
+ const createContext=()=>{const c={state:"suspended",currentTime:1,destination:{},resume(){this.state="running";ev.push("resume");return Promise.resolve()},close(){this.state="closed";ev.push("close");return Promise.resolve()},decodeAudioData:async()=>({duration:15}),createGain:()=>({gain:{value:0},connect(){},disconnect(){}}),createBufferSource(){const source={connect(){},disconnect(){},start(){ev.push("voice:start")},stop(){ev.push("voice:stop")},onended:null};c.source=source;return source}};contexts.push(c);return c};
+ const createMusic=()=>({updateStage:s=>ev.push("stage:"+s.stageId),setActivity:a=>ev.push("music:"+a),prepare:async()=>true,setEnabled:v=>ev.push("music-enabled:"+v),dispose:()=>ev.push("music:dispose")});
+ const settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
+ const make=(enabled=true)=>createDreamGuidanceAudio({sessionId:"attempt",release:"v2",createContext,createMusic,enabled,narrationEnabled:true,narrationTrack:()=>track,onNarrationStatus:x=>statuses.push(x),fetcher:async href=>{requests.push(href);return deferred()},createAbortController:()=>({signal:{},abort:()=>ev.push("abort")})});
+ const guide={kind:"guide",stage:"ground",text:"private wish must never be transmitted"};
+ let p=make();
+ assertNarration(!await p.enter(guide,false)&&requests.length===0,"unconsented narration");
+ await p.enter(guide,true);assertNarration(requests[0]===track.href&&ev.includes("resume")&&ev.includes("music:quiet"),"consented entry or fixed source missing");
+ pending(makeResponse());await settle();assertNarration(statuses.at(-1)==="playing"&&ev.at(-1)==="voice:start"&&ev[ev.lastIndexOf("voice:start")-1]==="music:coach","coach did not duck music");
+ await p.setEnabled(false);assertNarration(!ev.includes("voice:stop"),"music mute stopped narration");
+ await p.setEnabled(true);assertNarration(requests.length===1,"music toggle duplicated voice");
+ contexts[0].source.onended();assertNarration(statuses.at(-1)==="idle"&&ev.at(-1)==="music:quiet","voice end did not restore music");
+ await p.enter({...guide,stage:"future"},true);const late=pending;p.leave({kind:"field"},true);late(makeResponse());await settle();assertNarration(ev.filter(x=>x==="voice:start").length===1,"late response played during a question");
+ await p.enter(guide,true);pending(makeResponse());await settle();p.park();assertNarration(ev.includes("voice:stop")&&contexts[0].state==="closed","park leaked audio");p.dispose();
+ p=make(false);await p.enter(guide,true);pending(makeResponse());await settle();assertNarration(statuses.at(-1)==="playing","narration depends on music preference");await p.setNarrationEnabled(false);assertNarration(statuses.at(-1)==="idle","narration disable failed");p.dispose();
+ p=make();await p.enter(guide,true);pending({...makeResponse(),ok:false});await settle();assertNarration(statuses.at(-1)==="unavailable"&&ev.at(-1)==="music:quiet","missing archive blocked music");p.dispose();
+}
+test('recorded coach guidance and music share one context, use a fixed URL, duck, mute independently, and cancel stale audio',checkDreamNarration)

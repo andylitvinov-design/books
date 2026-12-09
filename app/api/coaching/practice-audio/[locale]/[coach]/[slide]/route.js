@@ -1,3 +1,5 @@
+import {resolveDreamNarration} from '@/lib/coaching/new-year-dream-guidance.mjs'
+import {COACH_MEDITATION_VOICE_VERSION} from '@/lib/coaching/coach-live-voice-profiles.mjs'
 import {NextResponse} from 'next/server'
 import {createHash} from 'node:crypto'
 import {geolocation} from '@vercel/functions'
@@ -30,11 +32,14 @@ export async function GET(request,{params}){
  try{
   if(request.headers.get('sec-fetch-site')==='cross-site')throw new AppError('PRACTICE_AUDIO_INVALID',403)
   const {locale,coach,slide}=await params
-  const url=new URL(request.url),practice=expressSessionPractice(locale,coach)
-  if(!practice||url.searchParams.size!==1||url.searchParams.get('edition')!==practice.edition)throw new AppError('PRACTICE_AUDIO_INVALID',400)
-  const item=practice.slides.find(s=>s.id===slide),voiceName=approvedGeminiVoice(coach,locale)
-  if(!item||!voiceName)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
-  const version='practice-v1-'+createHash('sha256').update(JSON.stringify([practice.edition,locale,coach,slide,voiceName,item.instruction])).digest('hex')
+  const url=new URL(request.url),edition=url.searchParams.get('edition')
+  if(url.searchParams.size!==1||url.searchParams.getAll('edition').length!==1)throw new AppError('PRACTICE_AUDIO_INVALID',400)
+  const dream=resolveDreamNarration(locale,coach,slide,edition)
+  const practice=dream?null:expressSessionPractice(locale,coach)
+  if(!dream&&(!practice||edition!==practice.edition))throw new AppError('PRACTICE_AUDIO_INVALID',400)
+  const item=dream?{instruction:dream.text}:practice.slides.find(s=>s.id===slide),voiceName=approvedGeminiVoice(coach,locale)
+  if(!item||!voiceName||dream&&dream.voiceName!==voiceName)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
+  const version=(dream?'dream-practice-v1-':'practice-v1-')+createHash('sha256').update(JSON.stringify([edition,locale,coach,slide,voiceName,item.instruction,...(dream?[COACH_MEDITATION_VOICE_VERSION]:[])])).digest('hex')
   const config=getAppConfig()
   const cached=await readSavedCoachGreeting(config,coach,locale,fetch,request.headers.get('range'),version)
   if(cached)return storedResponse(cached)
@@ -44,7 +49,7 @@ export async function GET(request,{params}){
   const input=normalizeGeminiCoachTtsInput({provider:'gemini_tts_free',locale,personaId:coach,voiceName,text:item.instruction,voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true},{preserveRecordedVoice:true})
   await consumeRate(config,{op:'my-coach-gemini-public-intro-minute'},3,60)
   await consumeRate(config,{op:'my-coach-gemini_tts_free-global-day'},24,86400)
-  const wav=await synthesizeGeminiCoachTts({config:vendor,input,signal:AbortSignal.any([request.signal,AbortSignal.timeout(30000)])})
+  const wav=await synthesizeGeminiCoachTts({config:vendor,input,signal:AbortSignal.any([request.signal,AbortSignal.timeout(30000)]),...(dream?{trustedMeditation:true,trustedProgramSettings:{type:'therapy'}}:{})})
   const audio=await encodeCoachGreetingMp3(wav,{signal:request.signal})
   if(!isMp3Bytes(audio))throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',503)
   const saved=await saveCoachGreetingOnce(config,coach,locale,audio,fetch,version)
