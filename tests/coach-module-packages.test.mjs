@@ -93,7 +93,9 @@ test('fixed greeting adapter accepts only registered version, locale and exact a
 test('a new data package can be registered with a generic audio adapter and immutable projections',()=>{
  const id='test-coach',version='v17',base=getCoachModulePackage('carmen'),voices={ru:'Despina',en:null,es:null}
  const audio=createFixedCoachModuleAudio({voices,greetings:{ru:'Тестовое приветствие'},styles:{ru:'Спокойно'},directions:{ru:{coaching:'Measured',therapy:'Gentle'}}})
- const synthetic={...base,id,kind:'new',admission:{id,version:'fixture',presentationVersion:version,voices,gates:{mediaStaged:true,visualDeviceAccepted:true,acousticReviewed:true,runtimeWired:true,publicAdmission:true}},publicContent:{...base.publicContent,persona:{...base.publicContent.persona,id}},preview:{...base.preview,greeting:{ru:'Тестовое приветствие'}},voiceProfiles:[{...base.voiceProfiles[0],personaId:id,profileKey:id+'-gemini-ru',locale:'ru',presentationVersion:version,voiceName:'Despina'}],...audio}
+ const root='/images/holistic-house/my-coach-motion/'+id+'/'
+ const motion={poster:{path:root+'portrait.jpg',sha256:'d'.repeat(64)},opening:{path:root+'opening.mp4',sha256:'e'.repeat(64)},listening:{path:root+'listening.mp4',sha256:'f'.repeat(64)}}
+ const synthetic={...base,id,kind:'new',motion,admission:{id,version:'fixture',presentationVersion:version,voices,gates:{mediaStaged:true,visualDeviceAccepted:true,acousticReviewed:true,runtimeWired:true,publicAdmission:true}},publicContent:{...base.publicContent,persona:{...base.publicContent.persona,id}},preview:{greeting:{ru:'Тестовое приветствие'},mediaStaged:true,portrait:motion.poster.path,directoryPortrait:null,motion:{opening:motion.opening.path,listening:motion.listening.path}},voiceProfiles:[{...base.voiceProfiles[0],personaId:id,profileKey:id+'-gemini-ru',locale:'ru',presentationVersion:version,voiceName:'Despina'}],...audio}
  const all=[...COACH_MODULE_PACKAGES.all,synthetic],index=createCoachPackageIndex(all)
  const registry=createCoachModuleRegistry(index.staged.map(p=>p.admission)),contentRegistry=createCoachPackageContentRegistry(registry,index)
  const project=createCoachContentProjection(contentRegistry,Object.fromEntries(index.all.map(p=>[p.id,p.publicContent])),['persona','passport','characterV4','compact'])
@@ -101,6 +103,10 @@ test('a new data package can be registered with a generic audio adapter and immu
  assert.equal(audio.presentation('ru').text,'Тестовое приветствие');assert.equal(audio.presentation('es'),null);assert.equal(audio.vocalDirection('ru','WrongVoice'),'')
  assert.throws(()=>createCoachPackageIndex([...all,synthetic]),/ID_INVALID/)
  assert.throws(()=>createCoachPackageIndex([...COACH_MODULE_PACKAGES.all,{...synthetic,motion:null}]),/MEDIA_INVALID/)
+ assert.throws(()=>createCoachPackageIndex([...COACH_MODULE_PACKAGES.all,{...synthetic,motion:base.motion,preview:{...base.preview,greeting:synthetic.preview.greeting}}]),/MEDIA_REUSED/)
+ const renamed={...motion,poster:{...motion.poster,sha256:base.motion.poster.sha256}}
+ assert.throws(()=>createCoachPackageIndex([...COACH_MODULE_PACKAGES.all,{...synthetic,motion:renamed}]),/MEDIA_REUSED/)
+ assert.ok(Object.isFrozen(index.get(id))&&Object.isFrozen(index.get(id).motion.poster)&&Object.isFrozen(index.get(id).publicContent.persona))
  assert.throws(()=>createCoachPackageIndex([...COACH_MODULE_PACKAGES.all,{...synthetic,publicContent:{...synthetic.publicContent,persona:{...synthetic.publicContent.persona,name:{ru:'Incomplete'}}}}]),/PUBLIC_CONTENT_INVALID/)
  assert.throws(()=>createCoachPackageIndex([...COACH_MODULE_PACKAGES.all,{...synthetic,id:'mira',publicContent:{...synthetic.publicContent,persona:{...synthetic.publicContent.persona,id:'mira'}}}]),/COMPATIBILITY_INVALID/)
  assert.throws(()=>collectCoachRuntimePackages(index,Object.values(COACH_RUNTIME_PACKAGES)),/ROSTER_INVALID/)
