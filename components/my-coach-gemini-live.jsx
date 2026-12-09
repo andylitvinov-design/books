@@ -1085,7 +1085,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       r.resampler=new GeminiLivePcmResampler(r.context.sampleRate)
     }
     const level=geminiLiveAudioRms(audio)
-    const residual=protectedPlayback&&echoRecent&&level>=.0105?
+    const residual=protectedPlayback&&echoRecent?
       r.player.reference.residualLevel(audio,r.context.sampleRate,r.context.currentTime):null
     const micLevel=residual??level
     propsRef.current.onMicLevel?.(Math.max(0,Math.min(1,micLevel*4)))
@@ -1093,18 +1093,18 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const admission=speakerSafe?{action:null,frames:[{samples:audio,level:micLevel,ms:frameMs}]}:
       r.duplexCapture.sample({samples:audio,level,residual,frameMs,blocked:protectedPlayback,
         audible:r.player.playing&&!r.player.userMuted,echoRecent})
-    if(admission.action==='probe')r.player.setVolume(0)
-    else if(admission.action==='restore')r.player.setVolume(1)
-    // Only independently voiced frames surviving the speaker-mute probe may
-    // reach the existing capture/evidence pipeline. No second overlap detector
-    // may delay or recut this already-confirmed onset.
+    // The candidate is entirely silent to the output graph. A confirmed
+    // quieter caller may stop local playback before any clean mic frame is
+    // available; do not manufacture provider or ASR evidence for that cut.
+    if(admission.action==='interrupt'&&!admission.frames.length)interrupt()
     for(let i=0;i<admission.frames.length;i++){
       if(!captureAdmittedFrame(r,admission.frames[i],protectedPlayback,
-        admission.action==='interrupt'&&i===0))return
+        (admission.action==='interrupt'||admission.action==='onset')&&i===0,
+        admission.action==='onset'))return
     }
     if(r.reconnectSoon)maybeReconnectOnGoAway(r)
   }
-  function captureAdmittedFrame(r,frame,protectedPlayback,admittedOnset=false){
+  function captureAdmittedFrame(r,frame,protectedPlayback,admittedOnset=false,alreadyCut=false){
     const wasUserActive=r.bargeDetector.userActive
     // interrupt() clears outputText. Preserve the words playing at this onset
     // so matching captions still remain outside verified client evidence.
@@ -1116,7 +1116,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       r.bargeDetector.quietMs=0
     }
     const event=admittedOnset?'interrupt':r.bargeDetector.sample(frame.level,false,frame.ms)
-    if(event==='interrupt')interrupt()
+    if(event==='interrupt'&&!alreadyCut)interrupt()
     else if(event==='restore')r.player.setVolume(1)
     if((!protectedPlayback&&frame.level>=.013)||r.bargeDetector.userActive)r.lastHumanAudioAt=Date.now()
     if(r.awaitingBargeReply&&r.currentPhase==='listening'&&
