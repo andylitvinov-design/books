@@ -536,7 +536,7 @@ test('CSP journey follows the Resources health consultation and About in both hi
 // Do not start speculative RSC requests for links the visitor has not selected.
 test('About page links opt out of speculative RSC prefetch without changing destinations', () => {
   const source = read('app/[locale]/about/page.tsx');
-  const links = source.match(/<Link\\s[^>]*>/g) || [];
+  const links = source.match(/<Link\s[^>]*>/g) || [];
   assert.equal(links.length, 3);
   for (const link of links) assert.ok(link.includes('prefetch={false}'), link);
   assert.ok(source.includes('href={link.href} key={link.href}'));
