@@ -51,7 +51,7 @@ test('closed generic protocols expose late candidates for every coach and RU/EN 
   assert.equal(review.kind,'review');assert.equal(review.reviewOnly,true);assert.equal(review.remaining,0)
   assert.equal(review.changedRows.length,1);assert.equal(review.changedRows[0].fieldId,field.id)
   assert.equal(review.changedRows[0].value,valueFor(spec,field,true))
-  assert.equal(review.snapshot.rows.length,spec.fields.length)
+  assert.equal(review.snapshot.rows.length,new Set([...nativeRequiredProtocolFields(spec).map(field=>field.id),field.id]).size,'only stored required rows and actual late evidence are present')
   assert.equal(Object.hasOwn(review.snapshot,'resumeCursor'),false)
   assert.equal(Object.hasOwn(review.snapshot,'entryCheck'),false)
   assert.equal(nativeCheckpointClosed(entry,spec),true,'rechecking is pure and cannot reopen the canonical attempt')
@@ -103,6 +103,47 @@ test('older different raw words stay a suggestion while an unrelated unmatched r
  assert.ok(review.unresolvedRaw);assert.equal(review.changedRows.length,1)
  assert.notDeepEqual(review.snapshot.rows,readNativeCheckpoint(entry,spec).rows)
  assert.equal(readNativeCheckpoint(entry,spec).rows[0].value,valueFor(spec,spec.fields[0]),'pure recheck never rewrites a curated canonical answer')
+})
+
+test('closed review retains unbound and uncertain original replies without creating clean rows',async()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor('mira',locale),rows=nativeRequiredProtocolFields(spec).map(field=>({fieldId:field.id,label:field.label,status:'skipped',value:''}))
+  const entry=note(spec,{rows}),original=structuredClone(entry),closed=await discover(spec,entry)
+  const field=spec.fields.find(item=>item.kind==='text')
+  const history=[raw(spec,[{client:'An original reply with no identified question'},
+   {coach:field.question},{client:'An uncertain original reply',inputFinal:true},{inputRejected:true}])]
+  const review=nativeClosedDraftReview(closed,spec,history)
+  assert.ok(review?.unresolvedRaw)
+  assert.deepEqual(review.changedRows,[])
+  assert.deepEqual(review.snapshot.rows,rows)
+  assert.deepEqual(review.snapshot.draftAttempts,review.recheck.attempts)
+  assert.equal(review.snapshot.draftAttempts[0].fieldId,null)
+  assert.equal(review.snapshot.draftAttempts[1].state,'recognition_uncertain')
+  assert.notEqual(review.snapshot.draftAttempts,review.recheck.attempts)
+  assert.notEqual(review.snapshot.draftAttempts[0],review.recheck.attempts[0])
+  assert.deepEqual(entry,original)
+  assert.equal(nativeCheckpointClosed(entry,spec),true)
+  const writer=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...options,restored:entry,reviewOnly:true,
+   save:async()=>assert.fail('showing draft attempts must not save a clean answer')})
+  assert.equal(await writer.flush(),true)
+  assert.deepEqual(writer.status().reviewed,rows)
+  writer.close()
+ }
+})
+
+test('closed Daybook snapshot preserves attempts when no new review is needed and retains canonical rows',async()=>{
+ const spec=specFor(),field=spec.fields.find(item=>item.kind==='text'),entry=note(spec)
+ const source=raw(spec,[{coach:field.question},{client:valueFor(spec,field)}])
+ const fetcher=async path=>path.includes('?limit=')?{entries:[source,entry],nextCursor:null}:{entry:path.endsWith(rawId)?source:entry}
+ const result=await readNativeDraftReview({accountId:owner,sourceId:rawId,fetcher})
+ assert.equal(result.closed,true)
+ assert.equal(result.review,null)
+ assert.deepEqual(result.snapshot.rows,readNativeCheckpoint(entry,spec).rows)
+ assert.deepEqual(result.snapshot.draftAttempts,result.recheck.attempts)
+ assert.equal(result.snapshot.draftAttempts.length,1)
+ assert.equal(result.snapshot.draftAttempts[0].text,valueFor(spec,field))
+ assert.equal(result.snapshot.draftAttempts[0].fieldId,field.id)
+ assert.notEqual(result.snapshot.draftAttempts[0],result.recheck.attempts[0])
 })
 
 test('closed review validates canonical/raw identity and its bypass key changes with either revision',async()=>{

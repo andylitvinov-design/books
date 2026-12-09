@@ -28,7 +28,10 @@ test('natural work assent opens the next authored Clarity answer for every coach
   for(const phrase of locale==='ru'?['Ну, пойдём.','Ну, пойдем.']:["Let's go.",'Let’s go.']){
    const {cap,spec,value}=captureAfterWorkReply(personaId,locale,{inputTranscription:{text:phrase,finished:true}},{resumedIntro})
    assert.deepEqual(cap.snapshot().rows,[{fieldId:spec.fields[0].id,label:spec.fields[0].label,status:'candidate',value}],personaId+' '+locale+' '+phrase)
-   assert.equal(cap.checkpointCursor(),'f1')
+   assert.equal(spec.fields[1].id,'feelings')
+   assert.equal(spec.fields[1].priority,'optional')
+   assert.equal(spec.fields[2].id,'impact')
+   assert.equal(cap.checkpointCursor(),'f2')
   }
  }
 })

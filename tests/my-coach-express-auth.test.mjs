@@ -29,9 +29,10 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  assert.match(authorization,/setReadyTopic\(action.id\)/)
  assert.doesNotMatch(authorization,/setPhase\(|onStart\?\.|chooseSession\(/)
  // OAuth restores the intended topic, not fabricated playback.
- // A fresh screen after redirect must play the greeting before starting.
+ // Normal OAuth return retains the greeting; the explicit bound direct entry
+ // skips presentation only, retaining account, course and fresh voice-consent gates.
  const choose=greeting.slice(greeting.indexOf(' function chooseSession('),greeting.indexOf(' function showTopics('))
- assert.match(choose,/if\(entryPending\|\|!greetingStarted\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
+ assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(choose,/if\(courseRunId&&!accountSaving\)return/)
  assert.match(choose,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
  assert.match(choose,/const entry=selectedEntry\|\|[\s\S]*?resolvePrimaryCoachEntry\([\s\S]*?if\(entry.kind==='resume'&&onResumeSession\)[\s\S]*?if\(courseRunId&&!entry.boundStart\)return[\s\S]*?onStart\?\.\(\{kind,courseSessionId:id/)
@@ -39,7 +40,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  assert.match(authorization,/if\(businessRunId\|\|courseRunId\|\|goalTopic\|\|clarityDay\|\|sessionProgram!=='clarity'\)return/)
  assert.match(authorization,/clarityCourseDay\(action.id\)\)router.replace\(clarityCoachHref/)
  assert.match(greeting,/const businessLesson=businessRunId\?businessDaybookCoachSession\(initialBusinessCourseId\):null/)
- assert.match(greeting,/launchIntent=coachGreetingIntent\(\{program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic,accountSaving,lookup:courseLookup\}\)/)
+ assert.match(greeting,/launchIntent=coachGreetingIntent\(\{program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic:quickLanding\?null:restoredTopic,accountSaving,lookup:courseLookup\}\)/)
  assert.match(greeting,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}/)
  assert.match(greeting,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*audio\?\.ended.*setPhase\('complete'\)/)
  assert.equal((greeting.match(/setPhase\('complete'\)/g)||[]).length,1)
@@ -55,6 +56,45 @@ test('generic Talk and card controls pin the ordinary session, and My Plan keeps
  assert.match(catalog, /className=\{styles.cardButton\}\s+href=\{introductoryCoachHref\(withCourse\(coachSessionHref\(lang, persona.id,/)
  assert.match(catalog, /href=\{selectedHref\}><Leaf[^\n]+hw.plan/)
  assert.ok(gate.includes("href||introductoryCoachHref(coachSessionHref(lang,'mira'))"))
+})
+
+test('direct Express entry skips only presentation and preserves account, course and voice consent gates',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const predicate=greeting.match(/const directCoaching=(Boolean\([^\n]+\))/)?.[1]
+ assert.ok(predicate,'read the actual bound-entry predicate')
+ const direct=Function('scope','with(scope){return '+predicate+'}')
+ const route={clarityDay:1,courseRunId:'run-1',goalTopic:null,businessRunId:null,initialBusinessCourseId:null,query:new URLSearchParams('entry=express-coaching')}
+ assert.equal(direct(route),true)
+ for(const blocked of [{clarityDay:null},{courseRunId:null},{goalTopic:{id:'topic'}},{businessRunId:'business-1'},{initialBusinessCourseId:'business_day_1'},{query:new URLSearchParams()}]){
+  assert.equal(direct({...route,...blocked}),false)
+ }
+ const start=greeting.indexOf(' function chooseSession(')
+ const source=greeting.slice(start,greeting.indexOf(' function choosePrimarySession(',start))
+ assert.ok(source.startsWith(' function chooseSession('))
+ const choose=Function('scope','id','options','entry','with(scope){'+source+';chooseSession(id,options,entry)}')
+ for(const lang of ['ru','en','es']){
+  function attempt(overrides={},options={},entry={kind:'new',boundStart:true},id='clarity_day_1'){
+   const calls=[]
+   const scope={...route,lang,entryPending:false,greetingStarted:false,directCoaching:true,chosen:{current:false},switching:{current:false},gate:{busy:false,begin:()=>calls.push('authorize')},
+    businessDaybookCoachSession:()=>null,accountSaving:true,clarityCourseId:day=>'clarity_day_'+day,clarityCourseDay:value=>value==='clarity_day_1'?1:0,
+    INTRODUCTORY_COACH_SESSION_ID:'introductory',nativeOwnerPending:false,nativeClarityEntry:false,courseLookup:{status:'ready'},card:{progress:{session:1,complete:false}},
+    setPrimaryNotice:()=>{},gateError:'unavailable',topicDialog:{current:null},audioRun:{current:0},detachAudio:{current:()=>{}},player:{current:null},
+    accountId:'owner-1',personaId:'mira',readyForLive:true,selectedTopic:'clarity_day_1',onStart:payload=>calls.push(payload),...overrides}
+   choose(scope,id,options,entry)
+   return calls
+  }
+  for(const blocked of [{entryPending:true},{directCoaching:false},{chosen:{current:true}},{switching:{current:true}},{gate:{busy:true}},{accountSaving:false},{courseLookup:{status:'loading'}},{card:{progress:{session:1,complete:true}}}]){
+   assert.deepEqual(attempt(blocked),[])
+  }
+  assert.deepEqual(attempt({}, {}, {kind:'new',boundStart:false}),[])
+  assert.deepEqual(attempt({}, {}, {kind:'new',boundStart:true},'clarity_day_2'),[])
+  const quiet=attempt()[0]
+  assert.equal(quiet.accountId,'owner-1');assert.equal(quiet.courseRunId,'run-1')
+  assert.equal(quiet.startVoice,false);assert.equal(quiet.liveConsent,false)
+  assert.equal(attempt({}, {startVoice:true})[0].liveConsent,true)
+  assert.equal(attempt({readyForLive:false}, {startVoice:true})[0].liveConsent,false)
+  assert.equal(attempt({selectedTopic:'clarity_day_2'}, {startVoice:true})[0].liveConsent,false)
+ }
 })
 
 test('coach auth reuses verified status and Google PKCE, and returns to the exact first-party source',()=>{

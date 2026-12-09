@@ -42,7 +42,7 @@ test('topic modal is free until explicit item selection; topic is committed befo
  assert.match(gate,/data-coach-greeting-thematic[^\n]*setDialogMode\('sessions'\)/)
  assert.match(gate,/data-coach-greeting-courses[^\n]*setDialogMode\('courses'\)/)
  assert.match(gate,/accountId=\{accountSaving\?accountId:null\}/)
- assert.match(gate,/onClick=\{\(\)=>chooseSession\(item\.id\)\}/)
+ assert.match(gate,/onClick=\{event=>chooseSession\(item\.id,\{startVoice:nativeClarityEntry&&Boolean\(clarityCourseDay\(item\.id\)\)&&event\.nativeEvent\.isTrusted\}\)\}/)
  assert.doesNotMatch(gate.slice(gate.indexOf('function showTopics'),gate.indexOf('const label=')),/onStart|chooseSession|live-token/)
  const enter=page.slice(page.indexOf('function enterCoachingFromGreeting'),page.indexOf('const motionPhase='))
  assert.match(enter,/setSelectedCourseId\(id\)/)
