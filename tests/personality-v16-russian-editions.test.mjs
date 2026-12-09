@@ -1,3 +1,4 @@
+import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -33,11 +34,12 @@ test('Russian-only compilation and materialized definitions; full source and num
   }
  }
 })
-test('MHC-SF is an independent held draft; prepared forms do not become canonical without release',()=>{
+test('Held drafts are not canonical; reviewed versions are exact',()=>{
  const mhc=V16_RUSSIAN_REVIEW_DEFINITIONS.find(d=>d.key==='mhc-sf')
  assert.equal(mhc.source.translationReleaseReview.publicationHold,true)
  assert.match(mhc.questions[5].text,/всех людей/)
  assert.equal(mhc.questions.length,14)
  assert.equal(mhc.responseAnchors.length,6)
- for(const d of V16_RUSSIAN_REVIEW_DEFINITIONS)assert.throws(()=>getDefinitionById(d.id),/UNKNOWN_INSTRUMENT/)
+ assert.equal(V16_RU_CANONICAL_IDS.length,22)
+ for(const d of V16_RUSSIAN_REVIEW_DEFINITIONS){if(V16_RU_CANONICAL_IDS.includes(d.id))assert.equal(getDefinitionById(d.id),d);else assert.throws(()=>getDefinitionById(d.id),/UNKNOWN_INSTRUMENT/)}
 })

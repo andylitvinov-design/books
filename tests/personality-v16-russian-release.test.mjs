@@ -22,11 +22,11 @@ test('Russian assignment is immutable and contains all 48 named Russian editions
  assert.equal(compileV16RussianCourse({...assignment,revision:changed}).active.length,47)
  assert.equal(course.active.length,48)
 })
-test('exact canonical registry and explicit server approval required; seven source holds cannot be waived',()=>{
+test('exact canonical registry and explicit server approval required; four source holds cannot be waived',()=>{
  assert.deepEqual(buildV16RussianRegistryEntries(entries,lookup,[]),[])
  assert.deepEqual(buildV16RussianRegistryEntries(entries,()=>null,ids),[])
  const ru=buildV16RussianRegistryEntries(entries,lookup,ids)
- assert.equal(ru.length,41)
+ assert.equal(ru.length,44)
  assert.ok(ru.every(e=>!e.guestEligible&&!e.starterEligible))
  assert.ok(ru.find(e=>e.key==='phq-9').managedSafety)
  for(const e of V16_RU_EDITIONS.filter(e=>e.stage==='source-review-hold'))assert.ok(!ru.some(x=>x.key===e.key))
@@ -36,7 +36,7 @@ test('real Russian launch binds exact course and edition release, row content, a
  const ru=buildV16RussianRegistryEntries(entries,lookup,ids)
  const args={assignedRevision:1,locale:'ru',owner:'a',entriesByLocale:{ru,en:entries},publishedRows:rows,canonicalGate:()=>true}
  const b=buildV16CourseBattery(course,args)
- assert.equal(b.totals.available,41);assert.equal(b.instrumentLocale,'ru')
+ assert.equal(b.totals.available,44);assert.equal(b.instrumentLocale,'ru')
  const l=b.modules[0].lessons[0],t=l.tests[0],e=t.editions[0]
  const selection={assignedRevision:1,catalogRelease:V16_RU_EDITION_RELEASE,lessonId:l.id,placementId:t.placementId,definitionId:e.definitionId}
  const target=resolveV16BatteryTarget(b,selection)
@@ -50,10 +50,10 @@ test('real Russian launch binds exact course and edition release, row content, a
  assert.ok(matchesV16Measurement(p,row,'a',()=>true))
  assert.ok(!matchesV16Measurement(p,{...row,instrumentLocale:'en'},'a',()=>true))
 })
-test('staged registration SQL contains 19 eligible Russian candidates only; never seeds a held edition',()=>{
+test('staged registration SQL contains 22 eligible Russian candidates only; never seeds a held edition',()=>{
  const allowed=V16_RU_EDITIONS.filter(e=>e.stage==='review-candidate').map(e=>e.pin.id)
  const definitions=approvedV16RussianSeedDefinitions(allowed,id=>V16_RUSSIAN_REVIEW_DEFINITIONS.find(d=>d.id===id))
- assert.equal(definitions.length,19)
+ assert.equal(definitions.length,22)
  const sql=readFileSync(new URL('../docs/assessments/v16-ru-registration-candidate-20261209.sql',import.meta.url),'utf8')
  assert.equal(sql,makeV16RussianRegistrationSql(definitions))
  assert.throws(()=>approvedV16RussianSeedDefinitions([V16_RU_EDITIONS.find(e=>e.key==='mhc-sf').pin.id],()=>null),/SEED_NOT_ELIGIBLE/)

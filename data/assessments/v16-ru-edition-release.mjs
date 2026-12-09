@@ -103,8 +103,14 @@ export const V16_RU_EDITIONS=deepFreeze([
     },
     "sourceCanonicalHash": "sha256:5df7220051a06a926e17cd9544522e91fb7f10ba945afaad18d68bc8e6abd427",
     "definitionCanonicalHash": "sha256:1b3ffdbd8ea69abb99b783b77fd9280c268b7ad26fea79c9626f06e7ae76e626",
-    "stage": "source-review-hold",
-    "review": "translation-rights-and-source-review"
+    "stage": "review-candidate",
+    "review": "translation-rights-and-source-review",
+    "releaseEvidence": {
+      "source": "https://nfa.dk/vaerktoejer/spoergeskemaer/spoergeskema-til-maaling-af-udbraendthed-cbi/copenhagen-burnout-inventory-cbi",
+      "evidence": "NFA permits free commercial and noncommercial use with attribution. Own HH forward translation, not a transcription of a third-party adaptation.",
+      "reviewedOn": "2026-12-09",
+      "independentValidation": false
+    }
   },
   {
     "key": "cdc-healthy-days-symptoms",
@@ -259,8 +265,14 @@ export const V16_RU_EDITIONS=deepFreeze([
     },
     "sourceCanonicalHash": "sha256:6f1a2bbd823baffceebc8016985fa13f823686440b1b6433a16a58de38a4b4bf",
     "definitionCanonicalHash": "sha256:b90ea7fbdfdc61124b84dce93a213ffc0a9b4f4449bbfbfa9fe354c1661bd11a",
-    "stage": "source-review-hold",
-    "review": "clinical-source-and-language-review"
+    "stage": "review-candidate",
+    "review": "clinical-source-and-language-review",
+    "releaseEvidence": {
+      "source": "https://multiculturalmentalhealth.ca/clinical-tools/screening-for-common-mental-disorders/",
+      "evidence": "PHQ family permissions include translation, reproduction and distribution. Own HH forward translation; descriptive physical-symptom burden, no etiological or diagnostic claim.",
+      "reviewedOn": "2026-12-09",
+      "independentValidation": false
+    }
   },
   {
     "key": "brief-maia-2",
@@ -675,8 +687,14 @@ export const V16_RU_EDITIONS=deepFreeze([
     },
     "sourceCanonicalHash": "sha256:77ecb7aa044ba29f753c1feb59a1792d9286007cccbcc0baede46413b0842406",
     "definitionCanonicalHash": "sha256:25369cddd0c52d8f07e4e3ab94e21d5695fa6983d7935b0cda56994e50725528",
-    "stage": "source-review-hold",
-    "review": "compare-existing-author-translation"
+    "stage": "review-candidate",
+    "review": "compare-existing-author-translation",
+    "releaseEvidence": {
+      "source": "https://openscales.net/scale.php?code=GSE",
+      "evidence": "Author grant to OpenScales in June 2026 is CC BY 4.0; retain source and encoding attribution. Own HH forward translation of exact pinned English edition.",
+      "reviewedOn": "2026-12-09",
+      "independentValidation": false
+    }
   },
   {
     "key": "ipip-aspect-withdrawal-10",

@@ -33,7 +33,7 @@ test('run retry, reload, verified completion, retake and separate historical cov
  assert.equal(projectV16Progress(state,[],[result],()=>false)[0].linkedResult,null)
 })
 test('approval never includes held forms, RU only and exact managed safety',()=>{
- assert.equal(v16ApprovedIds().length,1)
+ assert.equal(v16ApprovedIds().length,22)
  assert.throws(()=>v16ApprovedIds(V16_RU_EDITIONS.find(e=>e.stage==='source-review-hold').pin.id))
  const e={definition:{id:pin.id,questions:[]},guestEligible:false,starterEligible:false,selectable:true,free:true,rightsStatus:'cleared',managedSafety:false}
  assert.ok(v16CanonicalGate({id:owner},slot,pin,e))
