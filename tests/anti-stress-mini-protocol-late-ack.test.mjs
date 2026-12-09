@@ -12,32 +12,43 @@ import {nativeVerifiedRawReady} from '../lib/coaching/native-verified-promotion.
 const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
 const pending=source.slice(source.indexOf('const pendingDraftWriters=new Set()'),source.indexOf('const interruptedAttempts='))
 const cleanup=source.slice(source.indexOf(' function clean(r){'),source.indexOf(' function stop(r,'))
+const notificationStart=source.indexOf('     notify:status=>{')
+const notification=source.slice(notificationStart+'     notify:status=>{'.length,source.indexOf('\n     }})',notificationStart))
 assert.ok(pending.includes('function finishDraftWriter(')&&pending.includes('function flushPendingDraftWriter('))
 assert.ok(cleanup.includes('finishDraftWriter(r)'))
 const id='11111111-1111-4111-8111-111111111111',partId='22222222-2222-4222-8222-222222222222'
 const owner='synthetic-finalization-owner',context={timezone:'UTC',localDay:'2026-12-09'}
 const later=()=>new Promise(resolve=>setImmediate(resolve))
 function deferred(){let resolve;const promise=new Promise(done=>{resolve=done});return {promise,resolve}}
-function host(){
- const env={nativeAutoSaveVerifiedProtocol,nativeVerifiedRawReady,clearTimeout:()=>{},clearInterval:()=>{},navigator:{},restoreCoachIos27LiveDuplex:()=>{}}
- vm.runInNewContext(pending+'\n'+cleanup+'\nglobalThis.api={clean,finishDraftWriter,flushPendingDraftWriter,tasks:pendingDraftWriters}',env)
+function host(r){
+ // The original view no longer owns this writer. Its real ACK bridge must run
+ // before the presentation guard without reviving the closed live callback.
+ const env={r,writer:r.draftRecorder,accountId:r.accountId,draftRecorderRef:{current:null},queueMicrotask,nativeAutoSaveVerifiedProtocol,nativeVerifiedRawReady,clearTimeout:()=>{},clearInterval:()=>{},navigator:{},restoreCoachIos27LiveDuplex:()=>{}}
+ vm.runInNewContext(pending+'\n'+cleanup+'\nglobalThis.api={clean,finishDraftWriter,flushPendingDraftWriter,retirePendingDraftWriter,tasks:pendingDraftWriters,notify:status=>{'+notification+'}}',env)
  return env.api
 }
-function makeHistory(spec,events){
+function retryClock(){
+ let sequence=0
+ const timers=new Map()
+ return {schedule(fn,delay){const id=++sequence;timers.set(id,{fn,delay});return id},cancel:id=>timers.delete(id),
+  async retry(){assert.ok(timers.size>0,'only an existing queue retry may resume');const [id,timer]=timers.entries().next().value;timers.delete(id);timer.fn();await later();await later()},
+  get pending(){return timers.size}}
+}
+function makeHistory(spec,events,{chunkIndex=0,firstSequence=1}={}){
  const meta=normalizeNativeDraft({schema:'HH_NATIVE_DRAFT_V1',sessionId:id,program:spec.program,courseSessionId:spec.courseSessionId,
-  coachId:spec.activeCoachId??spec.coachId??spec.resumeCoachId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId??null,chunkIndex:0,
-  events:events.map((event,index)=>({sequence:index+1,atMs:1000+index,...event}))})
+  coachId:spec.activeCoachId??spec.coachId??spec.resumeCoachId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId??null,chunkIndex,
+  events:events.map((event,index)=>({sequence:firstSequence+index,atMs:1000+index,...event}))})
  return {meta,entry:{id:partId,revision:1,kind:'note',goalId:null,locale:spec.locale,...context,tags:['native-draft-v1',id],nativeDraft:meta,text:renderNativeDraft(meta)}}
 }
-async function fixture({spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1','en',{personaId:'mira'}),events,authorize=true}={}){
+async function fixture({spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1','en',{personaId:'mira'}),events,authorize=true,timer=null,historyOptions}={}){
  const field=spec.fields.find(item=>spec.mode==='relax-preferences'?item.id==='opening_preference':item.kind==='text')
  const value=field.options?.[0].value??(spec.locale==='ru'?'Обычное распределение времени':'An ordinary neutral routine')
  events??=[{coach:field.question},{client:value}]
- const raw=events.length?makeHistory(spec,events):null,history=raw?[raw.entry]:[]
- let checked=recheckNativeDraftHistory(id,spec,history),acknowledged=false,rawFlush=async()=>true,staging=async()=>[],stopped=false,transferable=false,rawState=null,saveFailure=false,saveWait=null,stored=null
- const calls={raw:0,recheck:0,close:0,microphone:0,socket:0},writes=[]
+ const raw=events.length?makeHistory(spec,events,historyOptions):null,history=raw?[raw.entry]:[],eventCount=raw?.meta.events.at(-1)?.sequence??0
+ let checked=recheckNativeDraftHistory(id,spec,history),acknowledged=false,rawFlush=async()=>true,staging=async()=>[],stopped=false,transferable=false,rawState=null,fullyRetained=true,saveFailure=false,saveWait=null,stored=null
+ const calls={raw:0,recheck:0,close:0,microphone:0,socket:0,subscriptions:0,unsubscribed:0},writes=[]
  const base=createNativeRehearsalCapture(id,spec).snapshot(),snapshot={...base,rows:checked.rows.map(row=>({...row}))}
- const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...context,schedule:()=>0,cancel:()=>{},save:async(draft,_operation,{signal})=>{
+ const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...context,schedule:timer?.schedule??(()=>0),cancel:timer?.cancel??(()=>{}),save:async(draft,_operation,{signal})=>{
   writes.push(structuredClone(draft))
   if(saveFailure)throw saveFailure===true?Object.assign(Error('NETWORK_ERROR'),{code:'NETWORK_ERROR'}):saveFailure
   if(saveWait)await saveWait()
@@ -47,19 +58,23 @@ async function fixture({spec=nativeRehearsalProtocolSpec('clarity','clarity_day_
  assert.equal(controller.setEntryCheck(base,{action:'new',source:'automatic'}),true)
  assert.equal(await controller.flush(),true)
  writes.length=0
+ const subscribe=controller.subscribe
+ controller.subscribe=listener=>{calls.subscriptions++;const remove=subscribe(listener);return()=>{calls.unsubscribed++;remove()}}
+ let api=null
  const writer={
   settleLocal:()=>staging(),
-  async flush(){calls.raw++;const saved=await rawFlush();if(saved)acknowledged=true;return saved},
-  state:()=>({state:rawState??(acknowledged?(events.length?'saved':'idle'):'pending'),fullyRetained:true,eventCount:events.length,recheck:checked}),
-  recheck(){calls.recheck++;checked=recheckNativeDraftHistory(id,spec,history);return checked},
+  async flush(){calls.raw++;const saved=await rawFlush();if(saved)acknowledged=true;api?.notify(writer.state());return saved},
+  state:()=>({state:rawState??(acknowledged?(events.length?'saved':'idle'):'pending'),fullyRetained,eventCount,recheck:checked}),
+  recheck(){calls.recheck++;checked=recheckNativeDraftHistory(id,spec,history);api?.notify(writer.state());return checked},
   matches:(selection,sessionId)=>nativeDraftMatchesSelection(raw?.meta??{sessionId:id,program:spec.program,courseSessionId:spec.courseSessionId,coachId:spec.activeCoachId??spec.coachId??spec.resumeCoachId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId??null},selection,sessionId),
   isStopped:()=>stopped,canTransfer:()=>transferable,close(){calls.close++},
  }
  const r={accountId:owner,entryReady:true,pendingRecovery:null,closed:false,autoSaveProtocol:authorize,autoSaveApplied:new Map(),captureSpec:spec,reviewedSave:controller,draftRecorder:writer,
   protocolCapture:{snapshot:()=>snapshot,resetBoundary:()=>{}},socket:{close:()=>{calls.socket++}},stream:{getTracks:()=>[{stop:()=>{calls.microphone++}}]}}
- const api=host()
+ api=host(r)
  return {api,r,spec,field,value,snapshot,controller,writer,writes,calls,
-  get stored(){return stored},setRawFlush:fn=>{rawFlush=fn},setStaging:fn=>{staging=fn},setStopped:(stop,transfer)=>{stopped=stop;transferable=transfer},setRawState:value=>{rawState=value},setSaveFailure:value=>{saveFailure=value},setSaveWait:fn=>{saveWait=fn},
+  get stored(){return stored},setRawFlush:fn=>{rawFlush=fn},setStaging:fn=>{staging=fn},setStopped:(stop,transfer)=>{stopped=stop;transferable=transfer},setRawState:value=>{rawState=value},setFullyRetained:value=>{fullyRetained=value},setSaveFailure:value=>{saveFailure=value},setSaveWait:fn=>{saveWait=fn},
+  acknowledgeRaw(){acknowledged=true;rawState=null;api.notify(writer.state())},
   close(){controller.close()}}
 }
 const taskFor=f=>{const tasks=[...f.api.tasks];assert.equal(tasks.length,1);return tasks[0]}
@@ -345,4 +360,130 @@ test('an authorized attempt with no raw speech drains without inventing a candid
  assert.equal(await task.promise,true)
  assert.deepEqual(f.controller.status().saved,[])
  assert.equal(f.writes.length,0);assert.equal(f.api.tasks.size,0);f.close()
+})
+
+test('a later raw retry ACK resumes the same pending task before the obsolete view guard and coalesces duplicate notifications',async()=>{
+ const f=await fixture()
+ f.setRawFlush(async()=>false);f.setRawState('error')
+ f.api.clean(f.r);const task=taskFor(f)
+ assert.equal(await task.promise,false)
+ const first=task.promise,calls=f.calls.raw
+ assert.equal(f.calls.subscriptions,1);assert.equal(f.calls.unsubscribed,0)
+ f.setRawFlush(async()=>true);f.acknowledgeRaw()
+ for(let i=0;i<5;i++)f.api.notify(f.writer.state())
+ assert.equal(task.promise,first,'the ACK resumes off the notification stack')
+ await later();assert.equal(await task.promise,true)
+ assert.notEqual(task.promise,first)
+ assert.equal(f.calls.raw,calls+1,'one ACK transition schedules one resume')
+ assert.deepEqual(f.controller.status().saved.map(row=>row.value),[f.value])
+ assert.equal(f.api.tasks.size,0);assert.equal(f.calls.unsubscribed,1)
+ const finished=f.calls.raw
+ f.api.notify(f.writer.state());await later()
+ assert.equal(f.calls.raw,finished,'a retired task cannot be woken')
+ f.close()
+})
+
+test('the existing canonical retry ACK resumes failed technical or clean finalization without manual retry',async()=>{
+ for(const boundary of ['technical','clean']){
+  const timer=retryClock(),f=await fixture({timer})
+  f.setSaveFailure(true)
+  if(boundary==='technical'){
+   assert.equal(f.controller.setCursor(f.snapshot,'f0',1),true)
+   assert.equal(await f.controller.flush(),false)
+  }
+  f.api.clean(f.r);const task=taskFor(f)
+  assert.equal(await task.promise,false)
+  assert.equal(f.api.tasks.has(task),true)
+  const first=task.promise,failedWrites=f.writes.length
+  f.setSaveFailure(false)
+  await timer.retry()
+  assert.notEqual(task.promise,first,boundary)
+  assert.equal(await task.promise,true)
+  assert.deepEqual(f.controller.status().saved.map(row=>row.value),[f.value])
+  assert.equal(f.writes.length,failedWrites+(boundary==='technical'?2:1),'only queue recovery and the missing answer may write')
+  assert.equal(f.api.tasks.size,0);assert.equal(f.calls.unsubscribed,1)
+  assert.equal(timer.pending,0);f.close()
+ }
+})
+
+test('a canonical retry tombstone wakes the pending raw task only to settle deletion and unsubscribe',async()=>{
+ const timer=retryClock(),f=await fixture({timer})
+ f.setSaveFailure(true);f.api.clean(f.r);const task=taskFor(f)
+ assert.equal(await task.promise,false)
+ const rechecks=f.calls.recheck,writes=f.writes.length
+ f.setSaveFailure(Object.assign(Error('JOURNAL_ENTRY_DELETED'),{code:'JOURNAL_ENTRY_DELETED',status:410}))
+ await timer.retry()
+ assert.equal(await task.promise,true)
+ assert.equal(f.controller.status().deleted,true)
+ assert.deepEqual(f.controller.status().saved,[])
+ assert.equal(f.calls.recheck,rechecks,'deleted notification never replays candidates')
+ assert.equal(f.writes.length,writes+1)
+ assert.equal(f.api.tasks.size,0);assert.equal(f.calls.unsubscribed,1);f.close()
+})
+
+test('canonical notifications cannot bypass a raw retry delay or repeat a failed finalization without a new ACK',async()=>{
+ const f=await fixture()
+ f.setRawFlush(async()=>false);f.setRawState('error')
+ f.api.clean(f.r);const task=taskFor(f)
+ assert.equal(await task.promise,false)
+ const before=f.calls.raw
+ assert.equal(f.controller.setCursor(f.snapshot,'f0',1),true)
+ assert.equal(await f.controller.flush(),true)
+ await later()
+ assert.equal(f.calls.raw,before,'canonical success cannot send a pending raw write early')
+ f.setRawFlush(async()=>true);f.setSaveFailure(true);f.acknowledgeRaw()
+ await later();assert.equal(await task.promise,false)
+ const after=f.calls.raw,writes=f.writes.length
+ for(let i=0;i<5;i++)f.api.notify(f.writer.state())
+ await later()
+ assert.equal(f.calls.raw,after);assert.equal(f.writes.length,writes,'duplicate saved notifications are not another retry policy')
+ f.api.retirePendingDraftWriter(task)
+ assert.equal(f.calls.unsubscribed,1);f.close()
+})
+
+test('account-switch retirement unsubscribes and cancels an already queued ACK wake',async()=>{
+ const f=await fixture()
+ f.setRawFlush(async()=>false);f.setRawState('error')
+ f.api.clean(f.r);const task=taskFor(f)
+ assert.equal(await task.promise,false)
+ f.setRawFlush(async()=>true);f.acknowledgeRaw()
+ f.api.retirePendingDraftWriter(task)
+ const before=f.calls.raw
+ assert.equal(f.calls.unsubscribed,1)
+ await later()
+ assert.equal(f.calls.raw,before)
+ assert.deepEqual(f.controller.status().saved,[])
+ assert.equal(f.writes.length,0)
+ f.api.notify(f.writer.state());await later()
+ assert.equal(f.calls.raw,before);f.close()
+})
+
+test('an immutable saved replay with missing earlier sequences retires for manual review without admitting incomplete evidence',async()=>{
+ const f=await fixture({historyOptions:{chunkIndex:1,firstSequence:4}})
+ assert.equal(f.writer.state().eventCount,5)
+ assert.equal(f.writer.state().recheck.events,2)
+ f.api.clean(f.r);const task=taskFor(f)
+ assert.equal(await task.promise,true)
+ const raw=f.writer.state()
+ assert.equal(raw.state,'saved');assert.equal(raw.fullyRetained,true)
+ assert.equal(nativeVerifiedRawReady(f.controller.status(),raw),false,'a missing prefix remains ineligible for automatic evidence')
+ assert.equal(raw.recheck.attempts[0].text,f.value,'original text remains available to manual review')
+ assert.deepEqual(f.controller.status().saved,[])
+ assert.equal(f.writes.length,0)
+ assert.equal(f.api.tasks.size,0);assert.equal(f.calls.close,1);assert.equal(f.calls.unsubscribed,1)
+ f.close()
+})
+
+test('replay evidence gaps cannot retire pending, errored, unretained or unacknowledged raw work',async()=>{
+ for(const boundary of ['pending','error','unretained','failed_flush']){
+  const f=await fixture({historyOptions:{chunkIndex:1,firstSequence:4}})
+  if(boundary==='pending'||boundary==='error')f.setRawState(boundary)
+  if(boundary==='unretained')f.setFullyRetained(false)
+  if(boundary==='failed_flush')f.setRawFlush(async()=>false)
+  f.api.clean(f.r);const task=taskFor(f)
+  assert.equal(await task.promise,false,boundary)
+  assert.equal(f.api.tasks.has(task),true);assert.equal(f.calls.close,0)
+  assert.deepEqual(f.controller.status().saved,[]);assert.equal(f.writes.length,0)
+  f.api.retirePendingDraftWriter(task);f.close()
+ }
 })

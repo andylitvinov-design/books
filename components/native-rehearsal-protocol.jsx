@@ -24,15 +24,15 @@ export function NativeDraftProtocolHistory({spec,snapshot}){
  const attempts=snapshot?.draftAttempts
  if(!Array.isArray(attempts)||!attempts.length)return null
  const t=draftCopy[spec.locale]||draftCopy.en,fields=new Map(spec.fields.map(field=>[field.id,field.label]))
- return <details className={styles.stage} data-native-draft-protocol open>
-  <summary>{t.title} · {attempts.length}</summary>
+ return <section className={styles.stage} data-native-draft-protocol aria-label={t.title}>
+  <h3>{t.title} · {attempts.length}</h3>
   <p>{t.notice}</p>
   <ol>{attempts.map(attempt=><li key={attempt.sequence} data-native-draft-answer={attempt.sequence} data-native-draft-field={attempt.fieldId??'unassigned'} data-native-draft-state={attempt.state}>
    <strong>{fields.get(attempt.fieldId)||t.unassigned}</strong>
    <p><small>{t[attempt.state]||t.unresolved}{attempt.settled===false&&attempt.state!=='recognition_uncertain'?' · '+t.provisional:''}</small></p>
    <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{attempt.text}</p>
   </li>)}</ol>
- </details>
+ </section>
 }
 export function ProtocolFieldChecks({ru,row,checked,persisted}){
  const recorded=Boolean(row)
