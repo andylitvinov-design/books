@@ -22,3 +22,29 @@ test('Dream recordings are only the immutable displayed guide and approved local
  assert.equal(coachGreetingObjectKey('mira','es','dream-practice-v1-'+'a'.repeat(64)),null)
  assert.equal(coachGreetingObjectKey('carmen','ru','dream-practice-v1-'+'a'.repeat(64)),null)
 })
+
+import {dreamRecordedMeditation} from '../lib/coaching/new-year-dream-guidance.mjs'
+import {normalizeGeminiCoachTtsInput,synthesizeGeminiCoachTts} from '../lib/coaching/gemini-coach-tts.mjs'
+import {coachVocalDelivery} from '../lib/coaching/gemini-voice-catalog.mjs'
+test('recorded Dream TTS preserves ordinary speech contract and admits only fixed approved public cues',async()=>{
+ const track=dreamNarrationTrack('ru','mira','ground')
+ const config={provider:'gemini_tts_free',model:'gemini-3.8-flash-lite-tts',apiKey:'AIza'+'A'.repeat(36)}
+ const normalize=text=>normalizeGeminiCoachTtsInput({provider:config.provider,locale:'ru',personaId:'mira',voiceName:track.voiceName,text,voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true},{preserveRecordedVoice:true})
+ let sent=null,calls=0
+ const fetcher=async(_url,request)=>{calls++;sent=JSON.parse(request.body);return {ok:false,status:503}}
+ const normal=normalize('Нейтральный тест.')
+ await assert.rejects(synthesizeGeminiCoachTts({config,input:normal,fetcher,trustedProgramSettings:{type:'therapy'}}),/GEMINI_COACH_TTS_UNAVAILABLE/)
+ assert.equal(sent.input[0].content[0].annotations[0].style,coachVocalDelivery('mira','ru',track.voiceName,'therapy'))
+ assert.equal(sent.store,false)
+ const approved=normalize(track.text)
+ await assert.rejects(synthesizeGeminiCoachTts({config,input:approved,fetcher,trustedMeditation:true}),/GEMINI_COACH_TTS_UNAVAILABLE/)
+ assert.equal(sent.input[0].content[0].text,track.text)
+ assert.equal(sent.input[0].content[0].annotations[0].style,dreamRecordedMeditation(approved))
+ assert.equal(sent.generation_config.speech_config[0].voice,track.voiceName)
+ assert.match(sent.input[0].content[0].annotations[0].style,/Read only the supplied authored text/)
+ assert.doesNotMatch(sent.input[0].content[0].annotations[0].style,/PHASE-DEPENDENT LIVE VOICE MODE/)
+ const count=calls
+ for(const invalid of [normal,{...approved,text:track.text+' private answer'},{...approved,voiceName:'Gacrux'},{...approved,preview:true},{...approved,locale:'es'}])
+  await assert.rejects(synthesizeGeminiCoachTts({config,input:invalid,fetcher,trustedMeditation:true}),/GEMINI_COACH_TTS_INVALID/)
+ assert.equal(calls,count)
+})
