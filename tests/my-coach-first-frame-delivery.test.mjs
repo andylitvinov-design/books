@@ -47,3 +47,12 @@ test('interaction-only modules are split without changing first-screen controls'
  assert.match(src,/<button type="button"[\s\S]*data-my-coach-mira-talk/);
  assert.match(catalog,/dynamic\(\(\) => import\('.\/my-coach-communication-style'\)/);
 });
+
+
+test('contact links are loaded only after opening the existing people-card control',async()=>{
+ const catalog=await readFile(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8');
+ assert.doesNotMatch(catalog,/^import\b[^\n]*from ['"]\.\/mandatory-messenger-actions['"]/m);
+ assert.match(catalog,/dynamic\(\s*\(\) => import\('\.\/mandatory-messenger-actions'\)\.then\(module => module\.MandatoryMessengerActions\),\s*\{ ssr: false \}/);
+ assert.match(catalog,/aria-expanded=\{humanContactOpen\}\s+aria-controls="my-coach-human-andrey-channels"/);
+ assert.match(catalog,/hidden=\{!humanContactOpen\}[\s\S]*\{humanContactOpen && <MyCoachMessengerActions locale=\{lang\} whatsappUrl=\{humanMessageUrl\}\s*telegramUrl=\{telegramEnquiryUrlFromWhatsApp\(humanMessageUrl\)\}\s*label=\{h.contactLabel\} compact \/>\}/);
+});
