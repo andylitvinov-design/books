@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft,nativeRequiredProtocolFields,nativeVisibleProtocolFields,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {recoverNativeJournalOutbox,createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
-import {createNativeReviewedAutosave,nativeReviewedSaveSession,flushNativeReviewedScope,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeProtocolNavigationBlock,nativeRecoveryProtocolPreview,findNativeSessionCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,flushNativeReviewedScope,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeProtocolNavigationBlock,nativeRecoveryProtocolPreview,findNativeSessionCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import './native-resume-voice-choice.test.mjs'
@@ -348,4 +348,39 @@ for(const locale of ['ru','en'])for(const performer of ['mira','max'])for(const 
  assert.notEqual(presentation(runtime,snapshot,performer,{...review,accountId:'another-owner'}),runtime,'another account cannot supply the review specification')
 }
 
+})
+
+
+test('verified informational promotion requires exact saved raw evidence and never approves consent or replaces a manual correction',async()=>{
+ for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max','caesar'])for(const locale of ['ru','en']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const field=spec.fields.find(f=>f.id==='opening_preference'),permission=spec.fields.find(f=>f.id==='start_permission')
+  const row={fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}
+  const gate={fieldId:permission.id,label:permission.label,status:'candidate',value:permission.options[0].value}
+  const base=createNativeRehearsalCapture(id,spec).snapshot(),snapshot={...base,rows:[row,gate]}
+  let note=null
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...opts,save:async draft=>(note={...draft,revision:draft.revision+1})})
+  assert.equal(controller.setEntryCheck(base,{action:'new',source:'automatic'}),true)
+  assert.equal(await controller.flush(),true)
+  const applied=new Map(),raw={state:'saved',fullyRetained:true,eventCount:4,recheck:{events:4,rows:[row,gate],fieldEvidence:{[row.fieldId]:{sequence:3},[gate.fieldId]:{sequence:1}},attempts:[{fieldId:row.fieldId,sequence:3,state:'candidate',settled:true},{fieldId:gate.fieldId,sequence:1,state:'candidate',settled:true}]}}
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,true,{...raw,state:'pending'},applied),true)
+  assert.equal(controller.status().reviewed.length,0)
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,false,raw,applied),true)
+  assert.equal(controller.status().reviewed.length,0)
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,true,raw,applied),true)
+  assert.equal(await controller.flush(),true)
+  assert.deepEqual(controller.status().saved,[row])
+  const corrected={...row,value:field.options[1].value},next={...base,rows:[corrected]}
+  const later={...raw,eventCount:6,recheck:{events:6,rows:[corrected],fieldEvidence:{[row.fieldId]:{sequence:5}},attempts:[{fieldId:row.fieldId,sequence:5,state:'candidate',settled:true}]}}
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,next,controller,true,later,applied),true)
+  assert.equal(await controller.flush(),true)
+  assert.deepEqual(controller.status().saved,[corrected])
+  assert.equal(controller.approve(snapshot,row.fieldId,row.value,row.status),true)
+  assert.equal(await controller.flush(),true)
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,next,controller,true,later,applied),true)
+  assert.equal(await controller.flush(),true)
+  assert.deepEqual(controller.status().saved,[row])
+  assert.ok(note)
+  controller.close()
+ }
 })

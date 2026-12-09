@@ -40,7 +40,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation} from '@/lib/coaching/native-draft-journal.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveNeutralProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeContinueQuestion,resumeChoiceCue,resumeLiveNavigationCue,resumeNavigationReplyCue,resumeAcknowledgementCue,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import styles from './my-coach-greeting-gate.module.css'
@@ -103,7 +103,7 @@ const pauseAttempt=r=>{
  if(r.protocolCapture)r.reviewedSave?.setElapsed(r.protocolCapture.snapshot(),spent)
 }
 export function nativeVoiceStartNotice(locale,personaId){
-  const base=locale==='ru'?'18+ · Выбор голосового формата означает согласие на передачу голоса Google Gemini Free (возможно обучение моделей) и сохранение черновой расшифровки в вашем защищённом Daybook, с зашифрованной очередью на этом устройстве. Черновик перепроверяется отдельно и не означает подтверждения ответов. Только общие или вымышленные примеры, без личных, медицинских и конфиденциальных данных.':'18+ · Choosing live voice consents to sending audio to Google Gemini Free (may be used to train models) and saving a draft transcript to your protected Daybook, with an encrypted pending queue on this device. Drafts are rechecked separately and do not confirm answers. General or fictional examples only; no personal, health or confidential information.'
+  const base=locale==='ru'?'18+ · Выбор голосового формата означает согласие на передачу голоса Google Gemini Free (возможно обучение моделей) и сохранение черновой расшифровки в вашем защищённом Daybook, с зашифрованной очередью на этом устройстве. Черновик перепроверяется отдельно. Проверенные обычные ответы автоматически сохраняются в чистовой протокол; это можно отключить. Согласия и оценки подтверждаются отдельно. Только общие или вымышленные примеры, без личных, медицинских и конфиденциальных данных.':'18+ · Choosing live voice consents to sending audio to Google Gemini Free (may be used to train models) and saving a draft transcript to your protected Daybook, with an encrypted pending queue on this device. Drafts are rechecked separately. Verified informational answers are saved to the reviewed protocol automatically; you can turn this off. Consent and ratings require separate confirmation. General or fictional examples only; no personal, health or confidential information.'
   if(personaId!=='caesar'||process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT!=='true')return base
   return base+(locale==='ru'?' В разрешённом тесте Цезаря запуск сессии также означает согласие на передачу только неперсональной речи ИИ в Simli для видео (до 3 минут); микрофон и история в Simli не передаются.':' In the eligible Caesar test, starting the session also consents to sending only non-personal AI speech to Simli for video (up to 3 minutes); microphone and history are not sent to Simli.')
 }
@@ -174,13 +174,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const choice=recoveryChoice?.accountId===accountId&&recoveryChoice.personaId===personaId&&recoveryChoice.locale===locale&&recoveryChoice.courseSessionId===topic?recoveryChoice:null
  function saveNeutralProtocol(r,snapshot){
   if(!r.autoSaveProtocol)return true
-  const ok=nativeAutoSaveNeutralProtocol(r.captureSpec,snapshot,r.reviewedSave,true)
+  const ok=nativeAutoSaveVerifiedProtocol(r.captureSpec,snapshot,r.reviewedSave,true,r.draftRecorder?.state(),r.autoSaveApplied)
   if(!ok)publish(r,{protocolOpen:true,notice:safeError(t,'protocol-recovery')})
   return ok
  }
  function toggleAutoSaveProtocol(e){
   const r=active.current
-  if(!e.nativeEvent.isTrusted||!r||r.closed||r.pendingRecovery||!r.entryReady||!r.reviewedSave||!r.protocolCapture||r.captureSpec?.mode!=='relax-preferences'||r.captureSpec.compactExpress!==true)return
+  if(!e.nativeEvent.isTrusted||!r||r.closed||r.pendingRecovery||!r.entryReady||!r.reviewedSave||!r.protocolCapture||!r.draftRecorder)return
   r.autoSaveProtocol=e.target.checked===true
   publish(r,{autoSaveProtocol:r.autoSaveProtocol})
   if(r.autoSaveProtocol)saveNeutralProtocol(r,r.protocolCapture.snapshot())
@@ -336,7 +336,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    }
    r.started=true
    if(!r.entrySaved){void persistEntry(r);return}
-   r.entryReady=true;r.attemptClock.start(performance.now())
+   r.entryReady=true;r.autoSaveProtocol=Boolean(r.draftRecorder&&r.reviewedSave);publish(r,{autoSaveProtocol:r.autoSaveProtocol});r.attemptClock.start(performance.now())
+   if(r.autoSaveProtocol)saveNeutralProtocol(r,r.protocolCapture.snapshot())
    publish(r,{elapsed:elapsedVoice(r),remaining:r.attemptClock.remaining(performance.now()),reviewAvailable:Boolean(r.program==='anti-stress'&&r.courseSessionId===ANTI_STRESS_MINI_SESSION_ID&&r.token?.expressReview?.model==='whisper-large-v3')})
    r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(r.resumeCursor?geminiLiveNativeResumeMessage(r.captureSpec,r.resumeCursor,r.resumeProgress??null,{navigationConfirmed:r.resumeNavigationConfirmed===true}):geminiLiveStartMessage()))
   }catch{interruptTransport(r)}
@@ -841,7 +842,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const matchesRecoveryFence=recovery=>interruptedAttempts.matches({...r,captureSpec:preferredSpec},recovery)&&(!previousSpec||interruptedAttempts.matches({...r,captureSpec:previousSpec},recovery))&&(!legacyExpressSpec||interruptedAttempts.matches({...r,captureSpec:legacyExpressSpec},recovery))
   // Admission before microphone; no checkpoint is bound before explicit choice.
   // A continued visit never inherits voice consent or a previous answer.
-  r.autoSaveProtocol=false;r.presentation.autoSaveProtocol=false
+  r.autoSaveProtocol=false;r.presentation.autoSaveProtocol=false;r.autoSaveApplied=new Map()
   r.presentation.sampleProtocol=null;r.presentation.endActionsOpen=false;setEndError(false)
   r.stop=()=>stop(r);r.park=()=>park(r);r.resume=(trusted,explicitEntry=false)=>resumeParked(r,trusted,explicitEntry);r.expire=()=>finishProviderWindow(r)
   nativeWindow=r;attachView(r,viewRef.current)
@@ -886,7 +887,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    let sessionId=crypto.randomUUID()
     const bindSession=async(recovery,action,source=action?'manual':'automatic')=>{
      if(r.draftRecorder)finishDraftWriter(r)
-      r.autoSaveProtocol=false;publish(r,{autoSaveProtocol:false})
+      r.autoSaveProtocol=false;r.autoSaveApplied=new Map();publish(r,{autoSaveProtocol:false})
      if(action==='restart'){sessionId=crypto.randomUUID();r.resumeCursor=null;r.resumeProgress=null;captureSpec=preferredSpec;r.captureSpec=captureSpec}
      r.entryData={action:action??'new',source,checkpoint:action?recovery:null}
      if(nativeContinuitySupported(captureSpec)){
@@ -912,6 +913,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        if(nativeWindow===r&&!r.closed&&r.draftRecorder===writer&&(status.fullyRetained===false||writer.isStopped()))stop(r,'error','protocol-recovery')
       })
       r.presentation.draftSaveStatus=status
+      // Run after ACK and recheck, never on the audible response path.
+      if(status.state==='saved'&&r.autoSaveProtocol)queueMicrotask(()=>{
+       if(r.draftRecorder!==writer||draftRecorderRef.current!==writer||!r.entryReady||!r.autoSaveProtocol||!r.protocolCapture)return
+       saveNeutralProtocol(r,r.protocolCapture.snapshot())
+      })
       if(r.view){
        publish(r,{draftSaveStatus:status,...(r.protocolCapture?{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot())}:{})})
       }else if(viewRef.current===boundView){
@@ -1301,6 +1307,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <p className={styles.nativeCallStatus} role="status">{!ongoing&&!switchOpen&&waitSeconds>0?waitLabel+' '+clock(waitSeconds):notice||(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended)}</p>
   </div>
   </div>
+  {!ongoing&&!switchOpen&&<p className={styles.nativeLocalNotice} data-native-protocol-storage-notice>{ru?'Речь сохраняется в защищённом Daybook. После записи черновика проверенные обычные ответы автоматически переходят в чистовой протокол; автосохранение можно отключить. Согласия и оценки подтверждаются отдельно.':'Speech is stored in your protected Daybook. After the draft is saved, verified informational answers are added automatically to the reviewed protocol; you can turn this off. Consent and ratings require separate confirmation.'}</p>}
   {ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot ref={ownerSimliPilot} target="coach" personaId="caesar" locale={locale} phase={phase} revision={accountId+'|'+personaId+'|'+locale+'|'+topic} portraitTarget={ownerSimliPortrait} autoStart onAutoAttempt={()=>{const r=active.current;if(!r||r.ownerSimliAttempted||r.view!==viewRef.current||!syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,r))return false;r.ownerSimliAttempted=true;return true}}/>}
   {!ongoing&&!switchOpen&&skillPreference.status==='error'&&<div role="alert" data-coach-preference-load-error><p>{({ru:'Не удалось подготовить разговор.',en:'Could not prepare the conversation.',es:'No se pudo preparar la conversación.'})[locale]||'Could not prepare the conversation.'}</p><button type="button" onClick={skillPreference.reload}>{({ru:'Повторить',en:'Retry',es:'Reintentar'})[locale]||'Retry'}</button></div>}
   {(phase==='ended'||phase==='error'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
@@ -1329,9 +1336,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      <button type="button" data-express-resume-restart disabled={ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'restart')}>{ru?'Начать заново':'Start again'}</button>
     </div>
    </details>}
-   {mini&&spec?.compactExpress===true&&ongoing&&!choice&&sampleProtocol?.id&&<label className={styles.nativeLocalNotice} data-native-neutral-autosave>
+   {ongoing&&!choice&&sampleProtocol?.id&&active.current?.draftRecorder&&<label className={styles.nativeLocalNotice} data-native-neutral-autosave>
     <input type="checkbox" checked={autoSaveProtocol} onChange={toggleAutoSaveProtocol} disabled={!active.current?.entryReady||!active.current?.reviewedSave}/>
-    {ru?'Автоматически принимать нейтральные варианты упражнения в проверенный протокол (можно исправить). Черновая расшифровка сохраняется отдельно.':'Automatically accept recognized neutral exercise choices into the reviewed protocol (you can correct them). The draft transcript is saved separately.'}
+    {ru?'Автоматически сохранять проверенные обычные ответы после записи черновика (можно отключить). Согласия, оценки и спорные исправления проверяются отдельно.':'Automatically save verified informational answers after draft storage (you can turn this off). Consent, ratings and disputed corrections are reviewed separately.'}
    </label>}
    {draftSaveStatus&&<section className={styles.nativeSessionProgress} data-native-draft-status={draftSaveStatus.state} aria-label={ru?'Черновой протокол':'Draft protocol'}>
     <strong>{ru?'Черновой протокол':'Draft protocol'}</strong>

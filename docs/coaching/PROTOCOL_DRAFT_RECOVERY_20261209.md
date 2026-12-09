@@ -105,3 +105,18 @@ point once if welcome, and leave it open if unclear. It never sends the raw answ
 or starts a separate mandatory model turn; a voluntary further clarification is
 captured and rechecked again. Stop, reflection, consent and practice boundaries
 are preserved. No additional provider calls, schema or paid services.
+
+## Automatic promotion after verified raw storage
+
+A trusted voice start/continue enables the disclosed first-party automatic
+informational save by default, with an in-session opt-out. Promotion runs only
+after the raw writer's exact acknowledgement, complete current recheck and
+settled, exactly question-bound input. A provisional final ASR fragment (even
+when it yields a provisional candidate), rejected recognition, ambiguous field,
+permission, safety/readiness, rating, score, explicit skip or manual exclusion
+cannot enter this automatic path. New ordinary fields use the existing canonical
+reviewed saver; a newer independently captured correction to an automatically
+promoted field may replace that field within the same runtime. Historical or
+manual approved answers are never silently overwritten; their corrections stay
+available for explicit approval. Closed historical attempts retain their existing
+review-only guard. No new provider calls, data tables or consent bypass.

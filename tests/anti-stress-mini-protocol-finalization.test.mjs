@@ -7,7 +7,7 @@ import {createAntiStressObservedTranscript,finalizedObservedInputBoundary} from 
 import {createNativeRehearsalCapture,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import {createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
-import {createNativeReviewedAutosave,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeReviewedPresentation,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeDraftPresentation} from '../lib/coaching/native-draft-journal.mjs'
 const id='11111111-1111-4111-8111-111111111111',accountId='normal-stop-fixture'
 const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
@@ -91,7 +91,7 @@ function named(name){
 function host(r){
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
  const code=['let nativeWindow=r;const pendingDraftWriters=new Set();',pause,...['publish','reviewedPresentation','saveNeutralProtocol','finishDraftWriter','flushPendingDraftWriter','clean','stop','publishCaptions'].map(named),'globalThis.invoke=(...args)=>stop(r,...args)'].join('\n')
- const context={r,Date,Promise,performance,clearTimeout,clearInterval,navigator:{},restoreCoachIos27LiveDuplex:()=>{},t:{},safeError:(_t,key)=>key,finalizedObservedInputBoundary,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint}
+ const context={r,Date,Promise,performance,clearTimeout,clearInterval,navigator:{},restoreCoachIos27LiveDuplex:()=>{},t:{},safeError:(_t,key)=>key,finalizedObservedInputBoundary,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint}
  vm.runInNewContext(code,context)
  return context.invoke
 }
@@ -147,11 +147,11 @@ test('actual normal Hang Up retains final canonical answer and cursor through du
   assert.ok(checkpoint)
   assert.equal(checkpoint.cursor,'opening_preference','stop updates cursor after final client capture')
   assert.equal(checkpoint.elapsed,12)
-  assert.equal(checkpoint.rows.length,autoSaveProtocol?1:0)
+  assert.equal(checkpoint.rows.length,0,'consent remains separate; no raw ACK in this transport fixture')
   assert.equal(wire.records.size,0,'only acknowledged outbox operations are retired')
   assert.deepEqual(wire.writes.map(row=>row.revision),wire.writes.map((_row,i)=>i),'revisions are ordered with no duplicate write')
   assert.equal(new Set(wire.staged.map(op=>op.operationId)).size,wire.staged.length)
-  if(!autoSaveProtocol){
+  {
    assert.equal(nativeProtocolReviewState(r.presentation.sampleProtocol,controller.status()).pending,1)
    assert.equal(r.presentation.protocolOpen,true)
    const row=r.presentation.sampleProtocol.rows[0]
@@ -203,7 +203,7 @@ test('pause and reconnect drain only explicitly final microphone input before re
   r.view.active.current=r
   const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
   const code=['let nativeWindow=r;',pause,...['publish','reviewedPresentation','saveNeutralProtocol','publishCaptions','preserveFinalNativeInput','releaseCapture',action].map(named),action+'(r)'].join('\n')
-  vm.runInNewContext(code,{r,Date,Promise,performance,clearTimeout,clearInterval,setTimeout:()=>0,navigator:{},restoreCoachIos27LiveDuplex:()=>{},canResumeNativePractice:()=>true,nativeDraftPresentation,nativeReviewedPresentation,finalizedObservedInputBoundary,nativeAutoSaveNeutralProtocol})
+  vm.runInNewContext(code,{r,Date,Promise,performance,clearTimeout,clearInterval,setTimeout:()=>0,navigator:{},restoreCoachIos27LiveDuplex:()=>{},canResumeNativePractice:()=>true,nativeDraftPresentation,nativeReviewedPresentation,finalizedObservedInputBoundary,nativeAutoSaveVerifiedProtocol})
   assert.equal(cap.snapshot().rows.length,final?1:0,action+' '+final)
   assert.equal(saved.length,final?1:0,action+' '+final)
   assert.equal(r.presentation.turns.length,final?1:0)

@@ -250,3 +250,16 @@ test('draft field history preserves unverified and rejected replies next to late
  assert.equal(writer.state().reviewed,false)
  writer.close()
 })
+
+
+test('raw field projection distinguishes provisional input from an exact settled reply',async()=>{
+ const {writer}=recorder()
+ writer.append(coach(spec.fields[0].question))
+ writer.append(client('An exact answer',2),{inputFinal:true})
+ assert.equal(writer.recheck().attempts[0].settled,false)
+ writer.append([...client('An exact answer',3),...coach('Thank you.',3)])
+ assert.equal(writer.recheck().attempts[0].settled,true)
+ assert.equal(writer.recheck().attempts.length,1)
+ assert.equal(await writer.flush(),true)
+ writer.close()
+})
