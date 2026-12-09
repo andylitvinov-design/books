@@ -8,7 +8,7 @@ import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
 import {createNativeReviewedAutosave,nativeAutoSaveVerifiedProtocol,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
-import {nativeVerifiedEvidence} from '../lib/coaching/native-verified-promotion.mjs'
+import {nativeVerifiedEvidence,selectNativeVerifiedPromotion} from '../lib/coaching/native-verified-promotion.mjs'
 import {nativeBackgroundAccent} from '../lib/coaching/coach-background-director.mjs'
 
 const id='00000000-0000-4000-8000-000000000071'
@@ -80,23 +80,48 @@ test('listening coda keeps exact source through draft recheck and acknowledged c
  }
 })
 
-test('reviewed paraphrase associations remain draft-only after exact-question coda support',()=>{
- for(const locale of ['ru','en']){
-  const spec=specFor(locale),w=words(locale)
-  for(const question of [w.alias,w.alias+' '+w.tail,w.prefix+w.alias+' '+w.tail]){
+test('known informational wording variants share live and settled raw binding with a listening coda',()=>{
+ for(const locale of ['ru','en'])for(const coachId of PUBLIC_COACH_PERSONA_IDS){
+  if(!nativeAttunedClaritySupported('clarity','clarity_day_1',coachId,locale,NATIVE_ATTUNED_CLARITY_EDITION))continue
+  const spec=specFor(locale,coachId),w=words(locale)
+  for(const question of [w.alias,w.alias+' '+w.tail,w.prefix+w.alias+' '+w.tail,
+   (locale==='ru'?'Спасибо за пояснение. ':'Thank you for explaining. ')+w.alias+' '+w.tail]){
    const source=raw(spec,[{coach:question},{client:w.answer}])
-   assert.equal(matchNativeRehearsalQuestion(spec,question),null,'a coda cannot upgrade a paraphrase to exact')
-   assert.equal(nativeDraftQuestionBinding(spec,question)?.binding,'paraphrase')
+   assert.equal(matchNativeRehearsalQuestion(spec,question)?.id,'situation',coachId+' '+locale)
+   assert.equal(nativeDraftQuestionBinding(spec,question)?.binding,'wording_variant')
+   const d=driver(spec);d.coach(question);d.client(w.answer)
+   assert.deepEqual(d.capture.snapshot().rows,source.recheck.rows)
+   assert.equal(d.capture.nextCorrection(),null)
    assert.equal(source.recheck.rows[0]?.fieldId,'situation')
    assert.equal(source.recheck.attempts[0]?.fieldId,'situation')
    assert.equal(source.recheck.attempts[0]?.state,'candidate')
-   assert.equal(source.recheck.fieldEvidence.situation.binding,'paraphrase')
-   assert.equal(nativeVerifiedEvidence(spec,source.recheck.rows[0],source,nativeRehearsalReviewedRow),null)
+   assert.equal(source.recheck.attempts[0]?.settled,true)
+   assert.equal(source.recheck.fieldEvidence.situation.binding,'wording_variant')
+   assert.equal(nativeVerifiedEvidence(spec,source.recheck.rows[0],source,nativeRehearsalReviewedRow),2)
+   const entryCheck={action:'new',source:'automatic'},status={entryCheck,savedEntryCheck:entryCheck}
+   assert.deepEqual(selectNativeVerifiedPromotion(spec,d.capture.snapshot(),status,source,nativeRehearsalReviewedRow),
+    [{row:source.recheck.rows[0],sequence:2}])
+   assert.deepEqual(selectNativeVerifiedPromotion(spec,d.capture.snapshot(),status,{...source,state:'pending'},nativeRehearsalReviewedRow),[],
+    'recognized wording cannot substitute for the raw storage acknowledgement')
+   for(const binding of ['paraphrase','unknown']){
+    const legacy={...source,recheck:{...source.recheck,fieldEvidence:{situation:{...source.recheck.fieldEvidence.situation,binding}}}}
+    assert.equal(nativeVerifiedEvidence(spec,source.recheck.rows[0],legacy,nativeRehearsalReviewedRow),null,
+     'only the shared deterministic binding can supply current source evidence')
+   }
   }
+ }
+})
+
+test('a listening coda cannot bind quoted, indirect, hypothetical or altered wording variants',()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor(locale),w=words(locale)
   for(const question of ['«'+w.alias+'» '+w.tail,w.prefix+"'"+w.alias+"' "+w.tail,w.unknown+' '+w.alias+' '+w.tail,
    w.alias+' '+w.tail+' '+w.unknown,
    (locale==='ru'?'Я не спрашиваю. ':'I am not asking. ')+w.alias+' '+w.tail,
+   (locale==='ru'?'Он спросил. ':'She asked. ')+w.alias+' '+w.tail,
+   (locale==='ru'?'Если бы мы спросили. ':'If someone asked. ')+w.alias+' '+w.tail,
    (locale==='ru'?w.alias.replace('этой темы','вашей личной истории'):w.alias.replace('this topic','your confidential history'))+' '+w.tail]){
+   assert.equal(matchNativeRehearsalQuestion(spec,question),null,question)
    assert.equal(nativeDraftQuestionBinding(spec,question),null,question)
    assert.deepEqual(raw(spec,[{coach:question},{client:w.answer}]).recheck.rows,[])
   }
@@ -113,11 +138,17 @@ test('coda recognition rejects ambiguous, quoted, hypothetical and altered quest
    w.prefix+"'"+q+"' "+w.tail,w.prefix+'‘'+q+'’ '+w.tail,
    (locale==='ru'?'Например, я мог бы спросить. ':'For example, I would ask. ')+q+' '+w.tail,
    (locale==='ru'?'Я не спрашиваю. ':'I am not asking. ')+q+' '+w.tail,
+   (locale==='ru'?'Он спросил. ':'She asked. ')+q+' '+w.tail,
+   (locale==='ru'?'Если бы мы спросили. ':'If someone asked. ')+q+' '+w.tail,
    w.unknown+' '+q+' '+w.tail,changed+' '+w.tail,privateQuestion+' '+w.tail,
    q+' '+(locale==='ru'?'Это подтверждает ваше согласие.':'That confirms your permission.'),
    q+' '+w.tail+' '+w.unknown,q+' '+w.tail+' '+w.tail
   ]
-  for(const text of bad)assert.equal(matchNativeRehearsalQuestion(spec,text),null,text)
+  for(const text of bad){
+   assert.equal(matchNativeRehearsalQuestion(spec,text),null,text)
+   assert.equal(nativeDraftQuestionBinding(spec,text),null,text)
+   assert.deepEqual(raw(spec,[{coach:text},{client:w.answer}]).recheck.rows,[],text)
+  }
   const ambiguous={...spec,fields:[spec.fields[0],{...spec.fields[0],id:'other'}]}
   assert.equal(matchNativeRehearsalQuestion(ambiguous,q+' '+w.tail),null)
  }

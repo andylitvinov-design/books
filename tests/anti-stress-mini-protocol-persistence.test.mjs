@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft,nativeRequiredProtocolFields,nativeVisibleProtocolFields,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft,nativeRequiredProtocolFields,nativeVisibleProtocolFields,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {recoverNativeJournalOutbox,createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
-import {createNativeReviewedAutosave,nativeReviewedSaveSession,flushNativeReviewedScope,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeProtocolNavigationBlock,nativeRecoveryProtocolPreview,findNativeSessionCheckpoint,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,flushNativeReviewedScope,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeProtocolNavigationBlock,nativeRecoveryProtocolPreview,readNativeCheckpoint,nativeReviewedPresentation} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {nativeVerifiedInformationalField} from '../lib/coaching/native-verified-promotion.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
 import './native-resume-voice-choice.test.mjs'
 import './native-protocol-client-review.test.mjs'
 import './native-coach-input-gate.test.mjs'
@@ -396,7 +397,7 @@ test('current Express coverage counts executable questions and preserves optiona
 test('deleted protocol permits leaving without claiming that cancelled answers were saved',()=>{
  const snapshot={id,rows:[{fieldId:'start_permission',label:'Readiness',status:'candidate',value:'Yes'}]}
  const state=nativeProtocolReviewState(snapshot,{state:'deleted',deleted:true,reviewed:snapshot.rows,saved:[],pendingOperations:2})
- assert.deepEqual(state,{sessionId:id,pending:0,unsaved:0,writePending:false})
+ assert.deepEqual(state,{sessionId:id,pending:0,unresolved:0,unsaved:0,writePending:false})
  assert.equal(nativeProtocolNavigationBlock(snapshot,owner,{...state,accountId:owner},{requireSaved:true}),null)
  assert.equal(nativeProtocolNavigationBlock(snapshot,'other',{...state,accountId:owner},{requireSaved:true}),'review')
 })
@@ -485,6 +486,43 @@ function acknowledgedRaw(spec,events){
  const entry={id:other,revision:1,kind:'note',goalId:null,locale:spec.locale,...opts,tags:['native-draft-v1',id],nativeDraft:meta,text:renderNativeDraft(meta)}
  return {state:'saved',fullyRetained:true,eventCount:events.length,recheck:recheckNativeDraftHistory(id,spec,[entry])}
 }
+
+test('all native coaches save the same reviewed wording from live capture through acknowledged raw to the canonical protocol',async()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const program of ['clarity','anti-stress']){
+  const spec=program==='clarity'
+   ?nativeRehearsalProtocolSpec(program,'clarity_day_1',locale,{personaId,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION})
+   :nativeRuntimeScenarioSpec(program,'anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const field=spec.fields.find(value=>value.id===(program==='clarity'?'situation':'opening_preference'))
+  const question=program==='clarity'?(locale==='ru'?'Какую часть этой темы можно рассмотреть подробнее?':'What part of this topic could we explore in more detail?'):
+   (locale==='ru'?'Как вы себя сейчас чувствуете?':'How are you feeling right now?')
+  const answer=program==='clarity'?(locale==='ru'?'Распределение времени в нейтральном примере':'Time management in a neutral example'):field.options[0].value
+  const cursor=program==='clarity'?'f'+spec.fields.indexOf(field):field.id
+  const capture=createNativeRehearsalCapture(id,spec,{resumeCursor:cursor,navigationConfirmed:true}),base=capture.snapshot()
+  capture.observe({outputTranscription:{text:question},turnComplete:true},1)
+  capture.observe({inputTranscription:{text:answer,finished:true},turnComplete:true},2)
+  const live=capture.snapshot(),row=live.rows.find(value=>value.fieldId===field.id)
+  assert.equal(row?.value,answer,personaId+' '+locale+' '+program)
+  let note=null
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...opts,save:async draft=>(note={...draft,revision:draft.revision+1})})
+  assert.equal(controller.setEntryCheck(base,{action:'new',source:'automatic'}),true)
+  assert.equal(await controller.flush(),true)
+  const before=controller.status(),events=[{coach:question},{client:answer,inputFinal:true}],provisional=acknowledgedRaw(spec,events)
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,live,controller,true,provisional,new Map()),true)
+  assert.deepEqual(controller.status().saved,[],'a final caption alone is not a completed reply')
+  const complete=acknowledgedRaw(spec,[...events,{client:answer}])
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,live,controller,true,{...complete,state:'pending'},new Map()),true)
+  assert.deepEqual(controller.status().saved,[],'raw storage must acknowledge before canonical storage')
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,live,controller,true,complete,new Map()),true)
+  assert.equal(await controller.flush(),true)
+  assert.deepEqual(controller.status().saved,[row])
+  assert.deepEqual(readNativeCheckpoint(note,spec).rows,[row],'a reload sees the same canonical field and literal value')
+  assert.equal(controller.status().savedCursor,before.savedCursor,'saving a response cannot fabricate session progression')
+  assert.equal(controller.status().savedEntryCheck,before.savedEntryCheck)
+  assert.ok(controller.status().saved.every(value=>nativeVerifiedInformationalField(spec,spec.fields.find(field=>field.id===value.fieldId))))
+  controller.close()
+ }
+})
+
 async function automaticFixture(){
  const f=fixture(),writes=[],applied=new Map();let note=null,hold=null
  const saver=createNativeJournalSaver(async(_path,body,method,scope)=>{
@@ -555,6 +593,90 @@ test('manual same-value approval and restored history cannot be replaced or revo
  assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[]},restored,true,acknowledgedRaw(f.spec,[...later,{inputRejected:true}]),forged),true)
  await restored.flush();assert.equal(written,0);assert.deepEqual(restored.status().saved,[f.row(0)])
  restored.close()
+})
+
+test('a newer wording variant revokes stale automatic evidence while manual and historical ownership survives',async()=>{
+ const f=await automaticFixture(),initial=f.turn(0),question='How are you feeling right now?'
+ const later=[...initial,{coach:question},{client:f.row(1).value,inputFinal:true},{client:f.row(1).value}]
+ assert.equal(f.promote(initial),true);await f.controller.flush()
+ assert.equal(f.promote(later,[f.row(0)]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[],'an older live value cannot keep obsolete automatic verification')
+ assert.equal(f.controller.status().automatic[0].revoked,true)
+ assert.equal(f.promote(later,[f.row(1)]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[f.row(1)],'the live agreed, settled wording variant becomes the corrected canonical answer')
+ assert.equal(f.controller.approve({...f.snapshot,rows:[f.row(1)]},f.row(1).fieldId,f.row(1).value,'candidate'),true)
+ await f.controller.flush()
+ const invalid=[...later,{coach:question},{client:'Not sure'}]
+ assert.equal(f.promote(invalid,[]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[f.row(1)],'an unresolved automated correction cannot delete a manual decision')
+ const historical=f.note();f.controller.close()
+ let writes=0
+ const restored=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,restored:historical,save:async draft=>{writes++;return {...draft,revision:draft.revision+1}}})
+ assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[]},restored,true,acknowledgedRaw(f.spec,invalid),new Map()),true)
+ await restored.flush()
+ assert.deepEqual(restored.status().saved,[f.row(1)])
+ assert.equal(writes,0,'historical approval has no current-runtime automatic provenance')
+ restored.close()
+})
+
+test('cancelled review restores the displayed answer without silently re-promoting revoked automatic provenance',async()=>{
+ const f=await automaticFixture(),initial=f.turn(0)
+ assert.equal(f.promote(initial),true);await f.controller.flush()
+ const original=f.row(0),fieldIndex=f.spec.fields.findIndex(field=>field.id===original.fieldId)
+ const reviewing=[...initial,{client:'Please return to field '+(fieldIndex+1)}]
+ assert.equal(f.promote(reviewing,[]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[])
+ const cancelled=[...reviewing,{client:'Never mind'}],raw=acknowledgedRaw(f.spec,cancelled)
+ assert.deepEqual(raw.recheck.rows,[original])
+ assert.deepEqual(raw.recheck.invalidatedFieldIds,[])
+ assert.equal(f.promote(cancelled,[original]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[],'cancellation is not new verified evidence for an already revoked automatic source')
+ assert.equal(f.controller.status().automatic[0].revoked,true)
+ assert.equal(f.controller.approve({...f.snapshot,rows:[original]},original.fieldId,original.value,original.status),true)
+ await f.controller.flush()
+ const saved=f.note()
+ assert.equal(f.promote(reviewing,[]),true);await f.controller.flush()
+ assert.equal(f.promote(cancelled,[original]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[original],'the explicit manual decision remains owned by the user')
+ assert.deepEqual(nativeReviewedPresentation({...f.snapshot,rows:[],invalidatedFieldIds:[]},f.controller.status().saved).rows,[original])
+ f.controller.close()
+ const restored=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,restored:saved,save:async()=>assert.fail('review cancellation must not rewrite a historical approved answer')})
+ assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[]},restored,true,acknowledgedRaw(f.spec,reviewing),new Map()),true)
+ assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[original]},restored,true,raw,new Map()),true)
+ await restored.flush()
+ assert.deepEqual(nativeReviewedPresentation({...f.snapshot,rows:[],invalidatedFieldIds:[]},restored.status().saved).rows,[original])
+ restored.close()
+})
+
+test('unresolved fields remain visible for clarification without trapping exit when no candidate can be acted on',()=>{
+ const f=fixture(),field=f.spec.fields.find(row=>row.id==='opening_preference')
+ const row={fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}
+ const status={state:'saved',reviewed:[row],saved:[row],excluded:[],pendingOperations:0}
+ const empty={...f.snapshot,rows:[],invalidatedFieldIds:[field.id,field.id]}
+ const invalid=nativeProtocolReviewState(empty,status)
+ assert.equal(invalid.pending,0)
+ assert.equal(invalid.unresolved,1)
+ assert.equal(invalid.unsaved,0)
+ assert.equal(nativeProtocolNavigationBlock(empty,owner,{...invalid,accountId:owner}),null,'no displayed answer means no confirm/skip action is possible')
+ assert.equal(nativeProtocolNavigationBlock(empty,owner,null),null,'unresolved-only state cannot trap exit before the review panel mounts')
+ assert.equal(nativeProtocolNavigationBlock(empty,owner,{...invalid,accountId:owner,writePending:true},{requireSaved:true}),'save','a real write still needs acknowledgement even without an actionable answer')
+ const withPrevious=nativeReviewedPresentation(empty,[row])
+ assert.deepEqual(withPrevious.rows,[row],'the prior saved value remains available separately from the current unresolved answer')
+ const priorReview=nativeProtocolReviewState(withPrevious,status)
+ assert.equal(priorReview.unresolved,1)
+ assert.equal(priorReview.pending,0)
+ assert.equal(nativeProtocolNavigationBlock(withPrevious,owner,{...priorReview,accountId:owner}),null)
+ assert.equal(nativeProtocolNavigationBlock(withPrevious,owner,{...priorReview,accountId:owner,writePending:true},{requireSaved:true}),'save','ordinary durable-write gates remain active')
+ const fresh={...row,value:field.options[1].value},corrected={...f.snapshot,rows:[fresh],invalidatedFieldIds:[]}
+ const pending=nativeProtocolReviewState(corrected,status)
+ assert.equal(pending.pending,1)
+ assert.equal(pending.unresolved,0)
+ assert.equal(nativeProtocolNavigationBlock(corrected,owner,{...pending,accountId:owner}),'review','a real new candidate still needs confirmation or explicit exclusion')
+ const resolved={...f.snapshot,rows:[row],invalidatedFieldIds:[]},review=nativeProtocolReviewState(resolved,status)
+ assert.equal(review.pending,0)
+ assert.equal(review.unresolved,0)
+ assert.equal(nativeProtocolNavigationBlock(resolved,owner,{...review,accountId:owner}),null)
+ assert.equal(nativeProtocolReviewState(empty,{...status,deleted:true}).unresolved,0)
 })
 
 test('disputed automatic correction stays pending after retraction until live capture independently agrees',async()=>{

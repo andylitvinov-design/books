@@ -183,7 +183,7 @@ function publish(r,patch){
 // Local presentation only: show saved answers plus fresh candidates without
 // replaying prior dialogue or handing any saved value to the provider.
 function reviewedPresentation(r,snapshot){
- return nativeReviewedPresentation(nativeDraftPresentation(snapshot,r.draftRecorder?.state().recheck),r.reviewedSave?.status().saved||[])
+ return nativeReviewedPresentation(nativeDraftPresentation(snapshot,r.draftRecorder?.state().recheck,{eventCount:r.draftRecorder?.state().eventCount}),r.reviewedSave?.status().saved||[])
 }
 function attachView(r,view){
  if(r.view&&r.view!==view&&r.view.active.current===r)r.view.active.current=null
@@ -329,7 +329,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const shot=reviewedPresentation(r,captured)
     const review=nativeProtocolReviewState(shot,r.reviewedSave?.status())
     needsReview=review.pending>0
-    publish(r,{sampleProtocol:shot,...(needsReview||!shot.rows.length?{protocolOpen:true}:{})})
+    publish(r,{sampleProtocol:shot,...(needsReview||review.unresolved>0||!shot.rows.length?{protocolOpen:true}:{})})
    }
   }catch{saveIssue=true}
   finally{

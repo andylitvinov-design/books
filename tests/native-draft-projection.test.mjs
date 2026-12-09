@@ -90,7 +90,7 @@ test('later corrections retain every raw version while the current candidate and
  assert.doesNotMatch(html,/data-native-field-status="(?:saved|reviewed)"/)
 })
 
-test('a later answer to a paraphrased question stays visible without replacing the earlier exact answer',()=>{
+test('a later known wording variant replaces the exact draft while preserving every original answer and approval',()=>{
  for(const [locale,question,first,later] of [
   ['ru','Какую часть этой темы можно рассмотреть подробнее?','Пример обычного распорядка','Обычное распределение времени'],
   ['en','What part of this topic could we explore in more detail?','An ordinary routine example','Everyday time management']]){
@@ -98,11 +98,14 @@ test('a later answer to a paraphrased question stays visible without replacing t
   const field=actual.fields.find(item=>item.id==='situation')
   const checked=recheckNativeDraftHistory(id,actual,history([{coach:field.question},{client:first},{coach:question},{client:later}],actual))
   const shown=nativeDraftPresentation(snapshot(actual),checked)
-  assert.deepEqual(shown.rows.map(row=>row.value),[first])
+  assert.deepEqual(shown.rows.map(row=>row.value),[later],'the current answer follows transcript order, not question wording priority')
+  assert.equal(checked.fieldEvidence[field.id].binding,'wording_variant')
+  assert.equal(checked.fieldEvidence[field.id].sequence,4)
   assert.deepEqual(shown.draftAttempts.map(attempt=>attempt.text),[first,later])
   const approved=[{fieldId:field.id,label:field.label,status:'candidate',value:first}]
   const presented=review.nativeReviewedPresentation(shown,approved)
-  assert.deepEqual(presented.rows,approved)
+  assert.deepEqual(presented.rows.map(row=>row.value),[later])
+  assert.deepEqual(approved.map(row=>row.value),[first],'displaying a correction cannot rewrite a prior approval')
   const html=render(actual,presented)
   assert.ok(html.includes(first));assert.ok(html.includes(later))
   assert.equal((html.match(/data-native-draft-answer=/g)||[]).length,2)
@@ -159,9 +162,67 @@ test('all history labels are localized and literal markup is escaped by real Rea
 test('an absent history stays absent and a fresh empty review cannot show an older attempt',()=>{
  const base=snapshot(spec)
  assert.equal(render(spec,base,{full:false}),'')
- const previous=nativeDraftPresentation(base,{rows:[],attempts:[{fieldId:null,sequence:1,text:'Previous',state:'unresolved',settled:true}]})
+ const previous=nativeDraftPresentation(base,{events:1,rows:[],attempts:[{fieldId:null,sequence:1,text:'Previous',state:'unresolved',settled:true}]})
  assert.equal(nativeDraftPresentation(previous,null).draftAttempts[0].text,'Previous')
- const cleared=nativeDraftPresentation(previous,{rows:[],attempts:[]})
+ const cleared=nativeDraftPresentation(previous,{events:0,rows:[],attempts:[]})
  assert.deepEqual(cleared.draftAttempts,[])
  assert.equal(render(spec,cleared,{full:false}),'')
+})
+
+test('a fresh full replay updates rows and history together while a stale replay changes neither',()=>{
+ const first=[{coach:spec.fields[0].question},{client:'An earlier outcome'}]
+ const corrected=[...first,{coach:spec.fields[0].question},{client:'A revised outcome',inputFinal:true},{client:'A revised outcome'}]
+ const oldReview=recheckNativeDraftHistory(id,spec,history(first))
+ const currentReview=recheckNativeDraftHistory(id,spec,history(corrected))
+ const previous=nativeDraftPresentation(snapshot(spec),oldReview)
+ const current=nativeDraftPresentation(previous,currentReview,{eventCount:corrected.length})
+ assert.deepEqual(current.rows.map(row=>row.value),['A revised outcome'])
+ assert.deepEqual(current.draftAttempts.map(attempt=>attempt.text),['An earlier outcome','A revised outcome'])
+ assert.notEqual(current.draftAttempts,currentReview.attempts)
+ assert.notEqual(current.draftAttempts[1],currentReview.attempts[1])
+ assert.equal(nativeDraftPresentation(current,oldReview,{eventCount:corrected.length}),current)
+ assert.equal(nativeDraftPresentation(current,{...oldReview,rows:[],invalidatedFieldIds:['goal']},{eventCount:corrected.length}),current,
+  'late invalidation cannot erase a newer candidate or its original history')
+ assert.equal(nativeDraftPresentation(current,{rows:[],attempts:[]},{eventCount:corrected.length}),current,
+  'a synthetic full replay without its event count cannot claim freshness')
+ const rejectedEvents=[...corrected,{inputRejected:true}]
+ const rejectedReview=recheckNativeDraftHistory(id,spec,history(rejectedEvents))
+ const rejected=nativeDraftPresentation(current,rejectedReview,{eventCount:rejectedEvents.length})
+ assert.deepEqual(rejected.rows,[])
+ assert.deepEqual(rejected.invalidatedFieldIds,['goal'])
+ assert.deepEqual(rejected.draftAttempts.map(attempt=>attempt.text),['An earlier outcome','A revised outcome'])
+ assert.equal(rejected.draftAttempts[1].state,'recognition_uncertain')
+ assert.deepEqual(previous.draftAttempts.map(attempt=>attempt.text),['An earlier outcome'])
+ assert.deepEqual(current.rows.map(row=>row.value),['A revised outcome'])
+})
+
+test('an attempts-only closed review preserves canonical rows and renders unbound and uncertain history',()=>{
+ for(const locale of ['ru','en']){
+  const actual=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'mira'})
+  const rows=protocol.nativeRequiredProtocolFields(actual).map(field=>({fieldId:field.id,label:field.label,status:'skipped',value:''}))
+  const entry={...protocol.nativeRehearsalJournalDraft({...snapshot(actual),rows,resumeCursor:'complete'},
+   {timezone:'UTC',localDay:'2026-12-09'}),revision:3}
+  const original=structuredClone(entry),checkpoint=review.readNativeCheckpoint(entry,actual)
+  assert.ok(checkpoint)
+  assert.equal(review.nativeCheckpointClosed(entry,actual),true)
+  const closed={kind:'closed',reviewOnly:true,remaining:0,entry,cursor:checkpoint.cursor,elapsed:checkpoint.elapsed}
+  const raw=history([{client:'An unbound original reply'},
+   {coach:actual.fields[0].question},{client:'An uncertain later reply',inputFinal:true},{inputRejected:true}],actual)
+  const result=review.nativeClosedDraftReview(closed,actual,raw)
+  assert.equal(result.reviewOnly,true)
+  assert.equal(result.remaining,0)
+  assert.equal(result.unresolvedRaw,true)
+  assert.deepEqual(result.changedRows,[])
+  assert.deepEqual(result.snapshot.rows,checkpoint.rows,'history alone cannot alter independently reviewed closed rows')
+  assert.deepEqual(result.snapshot.draftAttempts.map(attempt=>attempt.text),['An unbound original reply','An uncertain later reply'])
+  assert.equal(result.snapshot.draftAttempts[0].fieldId,null)
+  assert.equal(result.snapshot.draftAttempts[1].state,'recognition_uncertain')
+  assert.notEqual(result.snapshot.draftAttempts,result.recheck.attempts)
+  assert.notEqual(result.snapshot.draftAttempts[0],result.recheck.attempts[0])
+  const html=render(actual,result.snapshot,{full:false})
+  assert.match(html,/An unbound original reply/)
+  assert.match(html,/An uncertain later reply/)
+  assert.doesNotMatch(html,/<button|<input|data-native-save-check/)
+  assert.deepEqual(entry,original)
+ }
 })
