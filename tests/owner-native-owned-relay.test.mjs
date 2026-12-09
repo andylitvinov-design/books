@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
+import {readFileSync} from 'node:fs'
 import {attachOwnedNativeRelay,nativeOwnedRelayInput} from '../lib/coaching/owner-native-owned-relay.mjs'
 
 class Socket extends EventEmitter{
@@ -69,7 +70,7 @@ test('owned relay never returns provider credential and releases exact grant onl
 
 
 test('invalid server grant metadata retires only the exact unused token without opening upstream',async()=>{
- for(const patch of [{sessionSeconds:601},{sessionSeconds:0},{sessionSeconds:NaN},{expiresAtMs:500001},{connectUntilMs:100000},{connectUntilMs:400000},{token:''},{turnDirector:{}}]){
+ for(const patch of [{sessionSeconds:601},{sessionSeconds:0},{sessionSeconds:NaN},{expiresAtMs:500001},{connectUntilMs:100000},{connectUntilMs:400000},{token:''},{turnDirector:{}},{navigationMode:'HH_NATIVE_SEMANTIC_NAVIGATION_V1'}]){
   const client=new Socket();let retired=0,opened=0,settled=0
   const controller=attachOwnedNativeRelay(client,{program:'anti-stress',deadlineAt:500000,now:()=>100000,schedule:()=>1,cancel:()=>{},
    admit:async()=>({locale:'ru',personaId:'sofia',token:{token:'fixture-server-token',model:'gemini-3.1-flash-live-preview',voiceName:'Kore',courseSessionId:'anti_stress_mini',sessionSeconds:300,expiresAtMs:400000,connectUntilMs:130000,...patch},finalizeUnusedServerToken:async()=>{retired++;return true},finalizeServerClose:async()=>{settled++;return true}}),openProvider:()=>{opened++;throw Error('unexpected upstream')}})
@@ -78,4 +79,13 @@ test('invalid server grant metadata retires only the exact unused token without 
   assert.equal(client.sent.some(packet=>packet.type==='hh_native_relay_admitted'),false)
   assert.deepEqual(client.sent.at(-1),{type:'hh_native_relay_end',released:true})
  }
+})
+
+
+test('relay admission excludes semantic navigation tools while direct token route keeps negotiation',()=>{
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(server,/navigationMode:!serverOwned&&process\.env\.HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'/)
+ assert.match(panel,/\[NATIVE_NAVIGATION_HEADER\]:NATIVE_SEMANTIC_NAVIGATION/)
+ assert.match(panel,/r\.ownedRelay\?\{type:'hh_native_relay_begin'\}:geminiOwnerPracticeSetup\([^\n]+r\.token\.navigationMode\?\?null\)/)
 })
