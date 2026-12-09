@@ -97,6 +97,11 @@ test('general BASE-owned Mandala routing works for all PRs, never for payment/pr
 test('any verified complex PR uses its real owner browser cases instead of all 13',()=>{
   const trigger=parsePrTrigger(workflow('hh-public-services-production.yml'));
   const cases=[
+    ['scripts/helpers/alchemy-payment-disclosure-verifier.mjs',['verify-public-services-production.mjs']],
+    ['scripts/helpers/alchemy-panel-overflow-diagnostics.mjs',['verify-public-services-production.mjs']],
+    ['scripts/service-cart-response-probe.mjs',['verify-service-cart-browser.mjs']],
+    ['scripts/service-cart-browser-fixture.mjs',['verify-service-cart-browser.mjs']],
+    ['scripts/fixtures/holistic-support-directory.mjs',['verify-holistic-support-recommendations-mobile.mjs']],
     ['app/api/payments/talismans/checkout/route.js',['verify-talisman-google-checkout-browser.mjs','verify-service-cart-browser.mjs']],
     ['lib/commerce/talisman-checkout.js',['verify-talisman-google-checkout-browser.mjs','verify-service-cart-browser.mjs']],
     ['components/commerce/service-cart.tsx',['verify-service-cart-browser.mjs','verify-storefront-shop-browser.mjs','verify-public-services-production.mjs']],

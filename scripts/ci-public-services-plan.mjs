@@ -365,6 +365,12 @@ const HARNESS_CASES = new Map([
 // funnel. The immutable BASE owner selects only relevant cases; missing,
 // added, removed, unknown or mixed critical paths continue to run all 13.
 const VERIFIED_CRITICAL_PUBLIC_CASES = [
+  // These existing QA helpers are imported only by the named Public Services
+  // browser drivers (the cart probe may also be reached through its fixture).
+  // App R1 and the support mock own their separate consumers.
+  [/^scripts\/helpers\/alchemy-(?:payment-disclosure-verifier|panel-overflow-diagnostics)\.mjs$/, ['verify-public-services-production.mjs']],
+  [/^scripts\/service-cart-(?:response-probe|browser-fixture)\.mjs$/, ['verify-service-cart-browser.mjs']],
+  [/^scripts\/fixtures\/holistic-support-directory\.mjs$/, ['verify-holistic-support-recommendations-mobile.mjs']],
   // Existing, individually reviewed page-local UI. These routes are exercised
   // by the main Services/Alchemy browser, not unrelated Reiki/Store/Talisman.
   // Exact modified files only, with the existing BASE trigger proof.
