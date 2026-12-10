@@ -369,7 +369,7 @@ async function verifyRightAlignedPortraits(page, root, id, screenshot) {
         const raised = dock?.querySelector('[data-unified-dock-item="tests"] svg')
         const h = node.getBoundingClientRect(), r = media.getBoundingClientRect(), a = cta.getBoundingClientRect()
         return {
-          gap: h.right - r.right, width: r.width, dpr: devicePixelRatio,
+          gap: h.right - r.right, width: r.width, dpr: devicePixelRatio, viewportWidth: innerWidth,
           mediaBottom: r.bottom, actionTop: a.top, actionHeight: a.height,
           railBottom: rail.getBoundingClientRect().bottom,
           usableBottom: Math.min(dock?.getBoundingClientRect().top ?? innerHeight, raised?.getBoundingClientRect().top ?? innerHeight),
@@ -389,11 +389,19 @@ async function verifyRightAlignedPortraits(page, root, id, screenshot) {
       if (persona === 'harry') assert.ok(m.width > 0 && m.width <= 256.5, label + ' Harry native-width budget')
       assert.ok(m.mediaBottom <= m.actionTop + 2 && m.actionHeight >= 44, label + ' separate tappable CTA')
       assert.ok(m.railBottom <= m.usableBottom + 2 && m.overflow <= 1, label + ' first fold / no overflow')
-      assert.ok(m.sources.length > 0 && m.sources.every(s => s.fit === 'contain' && ['right', '100%'].includes(s.position.split(' ')[0])), label + ' whole poster/video fits right')
+      const harry = persona === 'harry'
+      assert.ok(m.sources.length > 0 && m.sources.every(s => {
+        const [horizontal, vertical] = s.position.split(' ')
+        return ['right', '100%'].includes(horizontal) &&
+          (harry ? s.fit === 'cover' && ['top', '0%'].includes(vertical) : s.fit === 'contain')
+      }), label + ' right-aligned media; Harry uses a top-safe crop only when needed')
       const decoded = m.sources.filter(s => s.tag === 'IMG')
       assert.ok(decoded.length > 0 && decoded.every(s =>
         s.intrinsicWidth > 0 && s.intrinsicHeight > 0 && s.width > 0 && s.height > 0 &&
         s.rightGap >= -1 && s.rightGap <= 2), label + ' decoded full source anchored right')
+      if (harry) assert.ok(decoded.every(s => s.width >= Math.min(m.width, m.viewportWidth * .53) - 1 &&
+        s.width <= 256.5 && s.intrinsicWidth >= s.width * m.dpr - 2),
+        label + ' Harry must occupy the intended field without enlarging beyond native Retina width')
       await screenshot(persona)
     }
   } finally {

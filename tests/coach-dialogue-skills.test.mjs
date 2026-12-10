@@ -152,7 +152,7 @@ test('exact database rows must match the full and compact versioned editorial ca
 })
 
 import {readFileSync as readSettingsSource} from 'node:fs'
-test('coach settings gear opens the shared full-width editor with three accessible persistent tabs',()=>{
+test('coach settings opens a shared quick editor and retains all three accessible advanced tabs',()=>{
  const source=path=>readSettingsSource(new URL('../'+path,import.meta.url),'utf8')
  const gate=source('components/my-coach-greeting-gate.jsx')
  const editor=source('components/my-coach-dialogue-skills.jsx')
@@ -164,6 +164,14 @@ test('coach settings gear opens the shared full-width editor with three accessib
  assert.match(editor,/useCoachSkillPreference\(accountId,personaId,mode\)/)
  assert.match(editor,/panel readOnly/)
  assert.match(editor,/const tabs=\['skills','characteristics','voice'\]/)
+ assert.match(editor,/const quickKeys=\['emotion','sexuality','empathy','humor','structure'\]/)
+ assert.match(editor,/panel&&!advanced&&<QuickSettings/)
+ assert.match(editor,/data-coach-settings-advanced aria-expanded=\{advanced\}/)
+ assert.match(editor,/hidden=\{panel&&!advanced\}/)
+ assert.match(editor,/archiveOnly:true/)
+ assert.match(gate,/allowVoicePreview=\{phase!==\x27playing\x27&&!audioActive\}/)
+ assert.match(modalCss,/\.quickSlider input::-webkit-slider-thumb/)
+ assert.match(modalCss,/background:linear-gradient\(105deg,#ffe292,#ffbf32\)/)
  assert.match(editor,/role="tablist"/)
  assert.match(editor,/role="tab"[^>]*aria-selected=\{tab===id\}/)
  assert.match(editor,/data-coach-settings-section="skills"[^>]*hidden=\{tab!=='skills'\}/)

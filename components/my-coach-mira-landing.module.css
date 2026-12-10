@@ -1025,6 +1025,16 @@
     -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%);
     mask-image:linear-gradient(90deg,transparent,#000 10%);
   }
+  /* Harry's approved 768×1344 source is substantially narrower than the
+     other portraits. On short screens, a pure contain fit makes his face
+     too small and wastes the text-side field. Keep the top of the original
+     frame visible; crop only the surplus lower frame when necessary.
+     At taller heights the natural-width fit is still preserved. */
+  .landing .heroStage[data-my-coach-hero='harry'] .heroPortrait :global([data-coach-motion-context="hero"]) :is(img,video){
+    min-width:min(100%,53vw);
+    object-fit:cover;
+    object-position:right top;
+  }
   .landing .programPanel{margin:4px 0 0!important}
   .landing .compactCourseCard{min-height:44px;padding-block:3px}
   .landing .coachRailHeading{margin:2px 0 0}
