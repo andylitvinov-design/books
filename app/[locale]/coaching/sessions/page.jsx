@@ -15,6 +15,7 @@ import { goalTopicById } from '@/lib/coaching/coach-program-topics.mjs'
 import DreamsBalanceIntroPractice from '@/components/dreams-balance-intro-practice'
 import {dreamsIntroRequested,dreamsIntroQuery} from '@/lib/coaching/dreams-balance-intro.mjs'
 import {isQuickGoalCoachingQuery} from '@/lib/coaching/coach-quick-goal-entry.mjs'
+import {coachChannelEntry} from '@/lib/coaching/goal-entry-link.mjs'
 import styles from './page.module.css'
 import { metadataBaseFor } from '@/data/site-metadata'
 
@@ -60,6 +61,8 @@ export default async function PublicCoachingPage({params,searchParams}){
  }
  const discoveryContext=discoveryLesson(query?.selfDiscoveryLesson)
  const selection=resolveCoachSelection(query)
+ const channelEntry=coachChannelEntry(query)
+ if(channelEntry&&(channelEntry.invalid||!selection||['clarityDay','courseRunId','goalCourse','businessCourse','businessRunId','acquaintance','greetingProgram','greetingTopic','expressRelax','selfDiscoveryLesson'].some(k=>query?.[k]!==undefined)))notFound()
  const day=clarityDay(query?.clarityDay),courseRunId=clarityResumeRunId(query?.courseRunId)
  const goalCourseId=goalTopicById(query?.goalCourse)?.id??null
  const continueAcquaintance=query?.acquaintance==='continue'
@@ -70,7 +73,7 @@ export default async function PublicCoachingPage({params,searchParams}){
    const previous=query?.greetingProgram
    if(['love','health'].includes(previous))redirect(coachCourseLaunchHref(locale,previous,selection.personaId))
  }
- const personaSelection=selection?{...selection,clarityDay:day,courseRunId,continueAcquaintance}:null
+ const personaSelection=selection?{...selection,clarityDay:day,courseRunId,continueAcquaintance,channelEntry}:null
  const businessRunId=clarityResumeRunId(query?.businessRunId)
  const businessCourseId=typeof query?.businessCourse==='string'&&businessDaybookCoachSession(query?.businessCourse)?.id
  if(query?.businessRunId!==undefined&&(!businessRunId||!businessCourseId))notFound()

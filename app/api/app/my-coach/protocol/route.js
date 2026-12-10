@@ -6,7 +6,7 @@ import {PRIVATE_HEADERS,readBody,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {readCoachFormatCourseMemory} from '@/lib/app/coach-format-course-memory'
 import {projectSpeechDictionary} from '@/lib/personal-coaching/speech-dictionary.mjs'
-import {readMyCoachGreetingIdentity,readMyCoachPreviousContext,saveMyCoachGreetingName,listMyCoachProtocols,saveMyCoachProtocol,deleteMyCoachProtocol,readMyCoachProtocolPage,readDreamsIntroCompletion} from '@/lib/app/personal-coaching'
+import {readMyCoachGreetingIdentity,readMyCoachPreviousContext,saveMyCoachGreetingName,listMyCoachProtocols,saveMyCoachProtocol,deleteMyCoachProtocol,readMyCoachProtocolPage,readMyCoachChatPersonalization,writeMyCoachChatPersonalization,readDreamsIntroCompletion} from '@/lib/app/personal-coaching'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -53,6 +53,12 @@ export async function GET(request){
       await consumeRate(config,{op:'my-coach-private-recall',actor:actor.id},30,3600)
       return auth.apply(NextResponse.json(await readMyCoachPreviousContext(config,actor,params.get('exclude')),{headers:PRIVATE_HEADERS}))
     }
+    if(params.get('view')==='chat-personalization'){
+      if(provided!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+      if([...params.keys()].length!==1||params.getAll('view').length!==1)throw new AppError('MY_COACH_PROTOCOL_CURSOR_INVALID',400)
+      await consumeRate(config,{op:'my-coach-chat-personalization-read',actor:actor.id},60,3600)
+      return auth.apply(NextResponse.json(await readMyCoachChatPersonalization(config,actor),{headers:PRIVATE_HEADERS}))
+    }
     if(params.get('view')==='greeting-identity'){
       if(provided!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
       const includeContext=params.get('includeContext')==='true'
@@ -91,6 +97,11 @@ export async function POST(request){
       await consumeRate(config,{op:'my-coach-speech-dictionary',actor:actor.id},6,3600)
       const page=await listMyCoachProtocols(config,actor,{})
       return auth.apply(NextResponse.json({locale:input.locale,terms:projectSpeechDictionary(page.protocols,input.locale)},{headers:PRIVATE_HEADERS}))
+    }
+    if(input.action==='set-chat-personalization'){
+      if(provided!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+      await consumeRate(config,{op:'my-coach-chat-personalization-write',actor:actor.id},30,3600)
+      return auth.apply(NextResponse.json(await writeMyCoachChatPersonalization(config,actor,input),{headers:PRIVATE_HEADERS}))
     }
     await consumeRate(config,{op:'my-coach-protocol',actor:actor.id},15,3600)
     let result
