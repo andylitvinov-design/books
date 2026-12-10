@@ -46,8 +46,8 @@ create table app_private.coach_video_orders (
  operation_id uuid not null, coach_id text not null, format text not null check(format in ('reaction','support')),
  topic text not null check(topic in ('rest','courage','celebrate')), locale text not null check(locale in ('ru','en','es')),
  credits integer not null check((format='reaction' and credits=15) or (format='support' and credits=30)),
- status text not null check(status in ('submitting','generating','review','archiving','ready','failed','unknown','deleted')),
- provider_id text unique, asset_sha256 text check(asset_sha256 ~ '^[a-f0-9]{64}$'), bytes integer check(bytes between 1024 and 12000000),
+ status text not null check(status in ('submitting','generating','review','archiving','ready','failed','unknown','deleting','deleted')),
+ provider_id text unique, archive_token uuid, asset_sha256 text check(asset_sha256 ~ '^[a-f0-9]{64}$'), bytes integer check(bytes between 1024 and 12000000),
  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
  unique(account_id,operation_id), foreign key(account_id,operation_id) references app_private.video_credit_charges(account_id,operation_id),
  check(status<>'ready' or (provider_id is not null and asset_sha256 is not null and bytes is not null))
@@ -58,7 +58,7 @@ alter table app_private.coach_video_credit_purchases enable row level security;
 alter table app_private.coach_video_credit_purchases force row level security;
 alter table app_private.coach_video_orders enable row level security;
 alter table app_private.coach_video_orders force row level security;
-revoke all on app_private.coach_video_credit_purchases,app_private.coach_video_orders from public,anon,authenticated;
+revoke all on app_private.coach_video_credit_purchases,app_private.coach_video_orders from public,anon,authenticated,service_role,hh_app_inbox;
 grant select,insert,update on app_private.coach_video_credit_purchases,app_private.coach_video_orders to hh_app_backend;
 create policy coach_pack_owner_read on app_private.coach_video_credit_purchases for select to hh_app_backend using(account_id=(select auth.uid()) and (select app_private.account_active()));
 create policy coach_pack_worker on app_private.coach_video_credit_purchases for all to hh_app_backend using(current_setting('hh.coach_video_worker',true)='verified') with check(current_setting('hh.coach_video_worker',true)='verified');
@@ -70,5 +70,27 @@ create policy coach_paid_grant_worker on app_private.video_credit_grants for ins
 -- Preserve original promo policies; only verified server path may create/settle paid charges.
 create policy coach_charge_insert_guard on app_private.video_credit_charges as restrictive for insert to hh_app_backend with check(paid_used=0 or current_setting('hh.coach_video_worker',true)='verified');
 create policy coach_charge_update_guard on app_private.video_credit_charges as restrictive for update to hh_app_backend using(paid_used=0 or current_setting('hh.coach_video_worker',true)='verified') with check(paid_used=0 or current_setting('hh.coach_video_worker',true)='verified');
+-- Retain only deterministic private object coordinates for delayed deletion after
+-- account cascade. No client text/provider URL. Never remove a live order object.
+create table app_private.coach_video_cleanup (
+ order_id uuid primary key, account_id uuid not null,
+ not_before timestamptz not null default now()+interval '15 minutes',
+ created_at timestamptz not null default now()
+);
+alter table app_private.coach_video_cleanup enable row level security;
+alter table app_private.coach_video_cleanup force row level security;
+revoke all on app_private.coach_video_cleanup from public,anon,authenticated,service_role,hh_app_inbox;
+grant select,insert,delete on app_private.coach_video_cleanup to hh_app_backend;
+create policy coach_cleanup_enqueue on app_private.coach_video_cleanup for insert to hh_app_backend with check(account_id=(select auth.uid()) or current_setting('hh.coach_video_worker',true)='verified');
+create policy coach_cleanup_worker on app_private.coach_video_cleanup for all to hh_app_backend using(current_setting('hh.coach_video_worker',true)='verified') with check(current_setting('hh.coach_video_worker',true)='verified');
+create function app_private.coach_video_enqueue_erasure() returns trigger language plpgsql security invoker set search_path='' as $
+begin
+ insert into app_private.coach_video_cleanup(order_id,account_id) values(old.id,old.account_id) on conflict(order_id) do nothing;
+ return old;
+end $;
+create trigger coach_video_enqueue_erasure after delete on app_private.coach_video_orders for each row execute function app_private.coach_video_enqueue_erasure();
+revoke execute on function app_private.coach_video_enqueue_erasure() from public,anon,authenticated;
+grant execute on function app_private.coach_video_enqueue_erasure() to hh_app_backend;
+-- Export metadata remains owner scoped even after feature/spend pause.
 -- Existing account-scoped policies still apply to worker transactions, using owner from the saved job.
 commit;
