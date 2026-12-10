@@ -3,6 +3,7 @@
 import {useState} from 'react'
 import Link from 'next/link'
 import {SEX_COACHING_AXES,SEX_COACHING_TRACKS,SEX_COACHING_RESOURCE_OUTLINES,sexCoachingPairedRatings} from '@/lib/coaching/sex-coaching-curriculum.mjs'
+import {sexGuidedHref} from '@/lib/coaching/sex-coaching-guided-catalog.mjs'
 import styles from './my-coach-program-comparison.module.css'
 
 const COPY={
@@ -22,13 +23,15 @@ const COPY={
     "questions": "Reflection questions — any may be skipped",
     "practice": "Optional practice",
     "outcome": "Intended learning outcome",
-    "preview": "Authored plans for future AI or joint sessions; not an active call or enrollment.",
-    "resources": "8 resource meditation outlines · no recordings yet",
+    "preview": "Individual self-guided lessons are available now; AI dialogue and joint partner sessions are not enabled.",
+    "resources": "8 written resource practices · no recorded audio",
     "safety": "For pain, violence, coercion or significant distress, seek qualified professional support. Stop any exercise at any time.",
     "daily": "Daily self-guided education · about 10 min per lesson. Progress is not saved.",
-    "planned": "Voice, text AI, saved progress and reviewed reports are not connected to this program yet.",
+    "planned": "No AI dialogue, microphone or account progress in these lessons. You may review or download the optional local result.",
     "min": "min",
-    "individual": "Read individually; no partner participation or sharing is required."
+    "individual": "Individual reflection only; partner participation and answer sharing are not required.",
+    "launch": "Open individual self-guided lesson",
+    "newExpress": "Start the full Express self-reflection · 20 min · free"
   },
   "ru": {
     "title": "Sex Coaching · Чувственность и близость · 18+",
@@ -46,13 +49,15 @@ const COPY={
     "questions": "Вопросы для размышления — любой можно пропустить",
     "practice": "Добровольная практика",
     "outcome": "Ожидаемый учебный результат",
-    "preview": "Авторские планы будущих AI-сессий или занятий для пар; не действующий звонок и не запись на курс.",
-    "resources": "8 планов ресурсных медитаций · без записей",
+    "preview": "Самостоятельные индивидуальные занятия доступны; AI-диалог и совместные сессии с партнёром пока не подключены.",
+    "resources": "8 текстовых ресурсных практик · без аудиозаписи",
     "safety": "При боли, насилии, принуждении или выраженном дистрессе обратитесь к квалифицированному специалисту. Любое упражнение можно остановить.",
     "daily": "Ежедневные самостоятельные практики · около 10 мин. Прогресс не сохраняется.",
-    "planned": "Голосовой и текстовый AI, сохранение прогресса и проверенные отчёты ещё не подключены к этой программе.",
+    "planned": "Без AI-диалога, микрофона и сохранения прогресса в аккаунте. Можно просмотреть или скачать добровольный локальный итог.",
     "min": "мин",
-    "individual": "Изучайте индивидуально; участие партнёра и передача ответов не обязательны."
+    "individual": "Только индивидуальная рефлексия; участие партнёра и передача ответов не требуются.",
+    "launch": "Начать самостоятельное занятие",
+    "newExpress": "Начать полный Express · 20 мин · бесплатно"
   },
   "es": {
     "title": "Sex Coaching · Sensualidad e intimidad · 18+",
@@ -70,13 +75,15 @@ const COPY={
     "questions": "Preguntas de reflexión: puedes omitir cualquiera",
     "practice": "Práctica opcional",
     "outcome": "Resultado educativo previsto",
-    "preview": "Planes escritos para futuras sesiones con IA o en pareja; no son llamadas activas ni inscripción.",
-    "resources": "8 planes de meditaciones de recursos · sin grabaciones",
+    "preview": "Hay prácticas individuales autoguiadas; el diálogo con IA y las sesiones conjuntas aún no están habilitados.",
+    "resources": "8 prácticas de recursos escritas · sin audio grabado",
     "safety": "Ante dolor, violencia, coerción o angustia importante, busca apoyo profesional cualificado. Puedes detener cualquier ejercicio.",
     "daily": "Prácticas diarias autoguiadas · unos 10 min. No se guarda el progreso.",
-    "planned": "La IA de voz y texto, el progreso guardado y los informes revisados aún no están conectados al programa.",
+    "planned": "Sin diálogo con IA, micrófono ni progreso en cuenta. Puedes revisar o descargar el resultado local opcional.",
     "min": "min",
-    "individual": "Lee individualmente; no se requiere participación de pareja ni compartir respuestas."
+    "individual": "Solo reflexión individual; no se requiere participación de pareja ni compartir respuestas.",
+    "launch": "Abrir práctica individual autoguiada",
+    "newExpress": "Iniciar Express completo · 20 min · gratis"
   }
 }
 function ScenarioDetails({scenario,lang,t,number}){
@@ -90,6 +97,7 @@ function ScenarioDetails({scenario,lang,t,number}){
     <p><strong>{t.practice}</strong> · {scenario.practice[lang]}</p>
     <p><strong>{t.outcome}</strong> · {scenario.outcome[lang]}</p>
    </details>
+   <Link className={styles.programPreviewLink} prefetch={false} href={sexGuidedHref(lang,scenario.id)} data-sex-guided-launch={scenario.id}>{t.launch}</Link>
   </div>
  </li>
 }
@@ -103,6 +111,7 @@ export default function SexCoachingCard({lang='en'}){
   <div className={styles.expanded}>
    <h2 id="sex-coaching-title" className={styles.name}>{t.title}</h2>
    <p>{t.intro}</p><p>{t.safety}</p>
+   <Link className={styles.programPreviewLink} prefetch={false} href={sexGuidedHref(locale,'sex_express_01')} data-sex-guided-launch='sex_express_01'>{t.newExpress}</Link>
    <Link className={styles.programPreviewLink} prefetch={false} href={'/'+locale+'/coaching/sessions?start=tantric_intimacy_reflective_v1'}>{t.start}</Link>
    <p>{t.available}</p>
    {!open?<button type="button" className={styles.programPreviewLink} onClick={()=>setOpen(true)}>{t.consent}</button>:<>
@@ -118,7 +127,7 @@ export default function SexCoachingCard({lang='en'}){
      {track.id==='sex_couples'&&<p>{t.individual}</p>}
      <ul className={styles.sessions}>{track.sessions.map((s,i)=><ScenarioDetails key={s.id} scenario={s} lang={locale} t={t} number={i+1}/>)}</ul>
     </details>)}
-    <details><summary>{t.resources}</summary><ol>{SEX_COACHING_RESOURCE_OUTLINES.map(r=><li key={r.id}><strong>{r.title[locale]} · {r.minutes} {t.min}</strong><p>{r.practice[locale]}</p></li>)}</ol></details>
+    <details><summary>{t.resources}</summary><ol>{SEX_COACHING_RESOURCE_OUTLINES.map(r=><li key={r.id}><strong>{r.title[locale]} · {r.minutes} {t.min}</strong><p>{r.practice[locale]}</p><Link className={styles.programPreviewLink} prefetch={false} href={sexGuidedHref(locale,r.id)} data-sex-guided-launch={r.id}>{t.launch}</Link></li>)}</ol></details>
     <p>{t.planned}</p><button type="button" className={styles.programPreviewLink} onClick={reset}>{t.close}</button>
    </>}
   </div>
