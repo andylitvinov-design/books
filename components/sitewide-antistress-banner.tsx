@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { cardArtworkUrl } from "@/lib/public-card-artwork";
 import { StaticPortrait } from "@/components/static-portrait";
-import { usePathname } from "next/navigation";
+import { useDocumentPathname } from "./document-pathname";
 import { ArrowRight, ChevronDown, Sparkles } from "lucide-react";
 import { useId, useState } from "react";
 import styles from "./sitewide-antistress-banner.module.css";
@@ -131,7 +131,7 @@ const isDistractionSensitivePage = (pathname: string) =>
   /^\/(?:ru|en|es)\/app\/(?:course|runs|results|documents|settings|privacy)(?:\/|$)/.test(pathname);
 
 export function SitewideAntistressBanner({ initialLocale = "en" }: { initialLocale?: Locale }) {
-  const pathname = usePathname() || "";
+  const pathname = useDocumentPathname() || "";
   if (isDistractionSensitivePage(pathname)) return null;
   const match = pathname.match(/^\/(ru|en|es)(?:\/|$)/);
   const locale = (match?.[1] as Locale | undefined) ?? initialLocale;

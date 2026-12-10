@@ -248,7 +248,8 @@ export async function middleware(request: NextRequest) {
         ? ' ' + url.origin : ''
     } catch { return '' }
   })()
-  const privateDocument = privatePath(pathname)
+  const expressAnalysisDocument = /^\/(en|ru|es)\/coaching\/intake\/?$/.test(pathname) && request.nextUrl.searchParams.getAll('express').length===1 && request.nextUrl.searchParams.get('express')==='1'
+  const privateDocument = privatePath(pathname) || expressAnalysisDocument
   const publicDocument = !privateDocument && !pathname.startsWith('/api/')
   const tantraReikiPage = /^\/(en|ru|es)\/academy\/reiki\/tantra-reiki(?:\/|$)/.test(pathname)
   // Public video pages use only these two reviewed embed providers. Keep the
@@ -378,6 +379,8 @@ export async function middleware(request: NextRequest) {
   ].join('; ')
   requestHeaders.set('x-nonce', nonce)
   requestHeaders.set('x-csp-class', cspClass)
+  requestHeaders.delete('x-hh-express-analysis')
+  if(expressAnalysisDocument)requestHeaders.set('x-hh-express-analysis','1')
   requestHeaders.set('Content-Security-Policy', csp)
   // The standalone Commander sign-in document must be rendered by Next so its
   // external bootstrap script receives this request's CSP nonce. A static file
@@ -391,7 +394,7 @@ export async function middleware(request: NextRequest) {
     : NextResponse.next({ request: { headers: requestHeaders } })
   for (const { name, value, options } of authCookieChanges) response.cookies.set(name, value, options)
   response.headers.set('Content-Security-Policy', csp)
-  if (privatePath(request.nextUrl.pathname) || authCookieChanges.length) {
+  if (privateDocument || authCookieChanges.length) {
     response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate')
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
     response.headers.set('Content-Security-Policy', csp)

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { CoachingIntakeForm } from "@/components/coaching-intake-form";
+import { validAnalysisAttemptId } from "@/lib/coaching/express-analysis-journal-identity.mjs";
 import { isPublicLocale } from "@/data/academy/catalog";
 import { metadataBaseFor } from "@/data/site-metadata";
 import styles from "../coaching-page.module.css";
@@ -69,6 +70,8 @@ export default async function CoachingPage({ params, searchParams }: Props) {
   const privateCopyMode = privateValue === "1";
   // Repeated/unknown values fail closed, without reading identity from the URL.
   const invalidPrivateReturn = privateValue !== undefined && !privateCopyMode;
+  const attempt = query?.attempt;
+  const invalidAttempt = attempt !== undefined && (query?.express !== "1" || privateCopyMode || !validAnalysisAttemptId(attempt));
   return <div className={styles.page} lang={locale}>
     <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
     <main className={styles.shell}>
@@ -86,8 +89,8 @@ export default async function CoachingPage({ params, searchParams }: Props) {
           <Image src="/images/holistic-house/course-start-heron.webp" alt={t.artAlt} fill priority sizes="(max-width: 680px) 100vw, 35vw" />
         </div>
       </section>
-      {invalidPrivateReturn ? <p role="alert" data-coaching-invalid-private-return>{t.invalidPrivateReturn}</p>
-        : <CoachingIntakeForm locale={locale} initialPrivateCopyMode={privateCopyMode} />}
+      {invalidPrivateReturn || invalidAttempt ? <p role="alert" data-coaching-invalid-private-return>{t.invalidPrivateReturn}</p>
+        : <CoachingIntakeForm locale={locale} initialPrivateCopyMode={privateCopyMode} initialExpressMode={query?.express === "1" && !privateCopyMode} initialCoachId={typeof query?.coach === "string" ? query.coach : "mira"} initialAnalysisAttempt={typeof attempt === "string" ? attempt : null} />}
     </main>
   </div>;
 }
