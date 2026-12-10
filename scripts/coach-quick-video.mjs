@@ -51,7 +51,7 @@ async function main(){
  const dir=join(root,run),receipt=join(dir,'job.json')
  if(['status','wait'].includes(action)&&!model){await status(dir,receipt,action==='wait');return}
  if(!['plan','submit'].includes(action)||!imageUrl||!detail||(action==='submit'?approve!=='--approve':Boolean(approve)))throw Error('QUICK_USAGE')
- const externalTaskId='hh_kling_'+run.padEnd(12,'0')
+ const externalTaskId='hh_kling_'+hash(Buffer.from(run)).slice(0,32)
  const input={model,imageUrl,externalTaskId,duration:5}
  if(model==='kling-turbo')input.prompt=detail
  else {

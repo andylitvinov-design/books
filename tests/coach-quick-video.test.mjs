@@ -38,3 +38,44 @@ test('allowlisted archive and HTTPS upgrade, rejects SSRF and unapproved output'
  assert.throws(()=>approvedDownloadUrl('https://127.0.0.1/test.mp4','wan-motion',{}))
  assert.throws(()=>approvedDownloadUrl('https://example.com/test.mp4','kling-turbo',{}))
 })
+
+import {ownerQuickVideoCatalog,ownerQuickVideoReadiness,planOwnerQuickVideo,verifyQuickVideoSources,claimOwnerQuickVideo} from '../lib/coaching/coach-quick-video-admin.mjs'
+const catalog={portraits:[{id:'carmen',path:'/images/holistic-house/my-coach-motion/carmen-review-v1/carmen-anchor.jpg'}],references:[{id:'mira',path:'/images/holistic-house/my-coach-motion/mira-natural-calm-v2.mp4',duration:5.25}]}
+const ownerInput={model:'wan-motion',coach:'carmen',reference:'mira',requestId:'hh_kling_'+('a'.repeat(32))}
+test('owner plan binds immutable first-party media; price rounds actual conservative reference length',()=>{
+ const p=planOwnerQuickVideo(ownerInput,{catalog,env:{}})
+ assert.equal(p.estimateCents,63);assert.equal(p.duration,5.25)
+ assert.equal(p.request.referenceUrl,'https://holistichouse.vercel.app'+catalog.references[0].path)
+ assert.throws(()=>planOwnerQuickVideo({...ownerInput,reference:'https://other.example/ref.mp4'},{catalog,env:{}}))
+ assert.throws(()=>planOwnerQuickVideo({...ownerInput,coach:'__proto__'},{catalog,env:{}}))
+ assert.throws(()=>planOwnerQuickVideo({...ownerInput,requestId:'unsafe'},{catalog,env:{}}))
+ const actual=ownerQuickVideoCatalog()
+ assert.ok(actual.portraits.some(x=>x.id==='mira'));assert.ok(actual.references.some(x=>x.id==='mira'))
+ assert.ok(actual.references.every(x=>x.duration<=5.3))
+})
+test('browser paid gate requires durable production store, explicit flags and keys',()=>{
+ const e={HH_COACH_QUICK_VIDEO_SPEND_APPROVED:'true',HH_COACH_QUICK_VIDEO_BROWSER_ENABLED:'true',DASHSCOPE_API_KEY:'mock',VERCEL_ENV:'production'}
+ assert.equal(ownerQuickVideoReadiness(e).wanEnabled,false)
+ const ready={...e,PRESCRIPTIONS_KV_REST_API_URL:'mock',PRESCRIPTIONS_KV_REST_API_TOKEN:'mock',PRESCRIPTIONS_DATA_ENCRYPTION_KEY:'mock'}
+ assert.equal(ownerQuickVideoReadiness(ready).wanEnabled,true)
+ assert.equal(ownerQuickVideoReadiness({...ready,VERCEL_ENV:'preview'}).wanEnabled,false)
+ assert.equal(ownerQuickVideoReadiness({...ready,KLING_API_KEY:'mock'}).klingEnabled,false)
+ assert.equal(ownerQuickVideoReadiness({...ready,KLING_API_KEY:'mock',HH_KLING_PAID_GENERATION_ENABLED:'true'}).klingEnabled,true)
+})
+test('immutable media HEAD preflight blocks absent or oversized inputs',async()=>{
+ const p=planOwnerQuickVideo(ownerInput,{catalog,env:{}})
+ let calls=0
+ const f=async(u,o)=>{calls++;assert.equal(o.method,'HEAD');assert.equal(o.redirect,'error');return {ok:true,headers:new Headers({'content-type':u.endsWith('.mp4')?'video/mp4':'image/jpeg','content-length':'5000'})}}
+ await verifyQuickVideoSources(p.request,{fetchImpl:f});assert.equal(calls,2)
+ await assert.rejects(verifyQuickVideoSources(p.request,{fetchImpl:async()=>({ok:false,headers:new Headers()})}),/QUICK_SOURCE_UNAVAILABLE/)
+ await assert.rejects(verifyQuickVideoSources(p.request,{fetchImpl:async()=>({ok:true,headers:new Headers({'content-type':'image/jpeg','content-length':'5000001'})})}),/QUICK_SOURCE_UNAVAILABLE/)
+})
+test('atomic limiter denies duplicate and fourth distinct request; store failure fails closed',async()=>{
+ const counts=new Map(),store={async consumeAccessAttempt(key,limit){const n=(counts.get(key)||0)+1;counts.set(key,n);return n<=limit}}
+ assert.equal(await claimOwnerQuickVideo(store,ownerInput.requestId),true)
+ assert.equal(await claimOwnerQuickVideo(store,ownerInput.requestId),false)
+ for(const c of ['b','c'])assert.equal(await claimOwnerQuickVideo(store,'hh_kling_'+c.repeat(32)),true)
+ assert.equal(await claimOwnerQuickVideo(store,'hh_kling_'+'d'.repeat(32)),false)
+ assert.equal(await claimOwnerQuickVideo(null,ownerInput.requestId),false)
+ await assert.rejects(claimOwnerQuickVideo({consumeAccessAttempt:async()=>{throw Error('unavailable')}},ownerInput.requestId))
+})
