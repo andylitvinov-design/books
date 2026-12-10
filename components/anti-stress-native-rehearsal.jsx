@@ -1484,7 +1484,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(Date.now()>=r.expiresAtMs){finishProviderWindow(r);return}
     // Keep the pending answer bound to its original voiced input. A second
     // microphone turn cannot be mixed into the short final-caption wait.
-    if(r.inputGate.awaitingInputCompletion()){if(r.presentation.micReady)publish(r,{micReady:false});return}
+    if(!r.inputGate.canProbeInterruption(r.player.playing)){if(r.presentation.micReady)publish(r,{micReady:false});return}
     if(captureGeneration!==r.pauseGeneration||captureSocket!==r.socket){captureGeneration=r.pauseGeneration;captureSocket=r.socket;r.duplex.reset();resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
     try{
      if(r.socket.bufferedAmount>200000)throw Error()
@@ -1493,15 +1493,19 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      const echoRecent=r.player.reference.recent(r.context.currentTime)
      const blocked=!r.inputGate.canSend(performance.now())||r.player.playing||echoRecent
      const residual=blocked&&echoRecent?r.player.reference.residualLevel(samples,r.context.sampleRate,r.context.currentTime):null
-     const result=r.entryReady&&!r.pendingRecovery?r.duplex.sample({samples,level,residual,frameMs,blocked,audible:r.player.playing&&!r.outputMuted,echoRecent}):{action:null,frames:blocked?[]:[{samples,level,ms:frameMs}]}
+     const result=(r.entryReady||r.pendingRecovery)?r.duplex.sample({samples,level,residual,frameMs,blocked,audible:r.player.playing&&!r.outputMuted,echoRecent}):{action:null,frames:blocked?[]:[{samples,level,ms:frameMs}]}
      if(result.action==='interrupt'){
       const prior=r.captionCapture.snapshot()
       const coachText=prior.assistant||[...r.presentation.turns].reverse().find(turn=>turn.role==='assistant')?.text||''
+      // Cut all scheduled PCM and avatar speech before journal/UI/Director work.
       r.bargeFence.interrupt(r.inputGate.beginHumanInterruption(performance.now(),coachText))
+      r.player.stop()
+      clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null
+      if(r.pendingRecovery)clearSemanticNavigation(r)
+      r.completionGate.discardInterruptedReply();r.completionTurnAudio=false
       r.turnDirector?.reset();r.reviewCapture?.reset();r.practicePacer?.reset()
       if(prior.assistant||prior.user)publishCaptions(r,{interrupted:true})
       r.pendingBackgroundAccent=null;r.protocolCapture?.resetBoundary({preserveQuestion:true});r.safetyGuard?.reset()
-      r.player.stop();r.player.setVolume(1)
       resampler=new GeminiLivePcmResampler(r.context.sampleRate);captureHeld=false
       publish(r,{phase:'listening',micReady:true})
      }
@@ -1658,7 +1662,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    requestAnimationFrame(()=>document.getElementById('native-live-protocol')?.scrollIntoView({block:'start'}));return
   }
   const lang=['en','ru','es'].includes(locale)?locale:'en'
-  const href=action==='chat'?(accountId&&coachSessionHref(lang,personaId)?coachSessionHref(lang,personaId)+'&entry=written-chat':null):action==='next-lesson'?(nextLessonCoachId?expressRelaxCompletionTarget(lang,nextLessonCoachId)?.href:null):action==='exercises'?(nextLessonCoachId?expressRelaxExercisesHref(lang,nextLessonCoachId):null):action==='cabinet'?(nextLessonCoachId?'/'+lang+'/app/portrait':null):{switch:'/'+lang+'/my-coach',daybook:'/'+lang+'/app/daybook',exit:'/'+lang}[action]
+  const href=action==='chat'?(accountId&&coachSessionHref(lang,personaId)&&sampleProtocol?.id?coachSessionHref(lang,personaId)+'&entry=written-chat':null):action==='next-lesson'?(nextLessonCoachId?expressRelaxCompletionTarget(lang,nextLessonCoachId)?.href:null):action==='exercises'?(nextLessonCoachId?expressRelaxExercisesHref(lang,nextLessonCoachId):null):action==='cabinet'?(nextLessonCoachId?'/'+lang+'/app/portrait':null):{switch:'/'+lang+'/my-coach',daybook:'/'+lang+'/app/daybook',exit:'/'+lang}[action]
   if(!href||reviewBeforeLeave())return
   setReviewPrompt('')
   endBusyRef.current=true;setEndSaving(true);setEndError(false)

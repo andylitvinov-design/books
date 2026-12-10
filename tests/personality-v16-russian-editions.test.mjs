@@ -40,6 +40,6 @@ test('Held drafts are not canonical; reviewed versions are exact',()=>{
  assert.match(mhc.questions[5].text,/всех людей/)
  assert.equal(mhc.questions.length,14)
  assert.equal(mhc.responseAnchors.length,6)
- assert.equal(V16_RU_CANONICAL_IDS.length,22)
+ assert.equal(V16_RU_CANONICAL_IDS.length,21)
  for(const d of V16_RUSSIAN_REVIEW_DEFINITIONS){if(V16_RU_CANONICAL_IDS.includes(d.id))assert.equal(getDefinitionById(d.id),d);else assert.throws(()=>getDefinitionById(d.id),/UNKNOWN_INSTRUMENT/)}
 })

@@ -26,13 +26,14 @@ import { COACHING_TOPIC_GROUPS, COACHING_OUTCOMES, COACHING_SESSION_MODES, COACH
 import { stageIdeasCoachingQuestion, takeIdeasCoachingQuestion } from '@/lib/ideas-coaching-handoff'
 import { getCoachPersona, localCoachText, coachStagePrompt, personaMethodFit } from '@/lib/coaching/persona-registry.mjs'
 import {sexGuidedMayVisit,sexGuidedChoiceAllowed,sexGuidedRecord,sexGuidedNext,sexGuidedPairedMeasures} from '@/lib/coaching/sex-coaching-guided-flow.mjs'
+import SexGuidedReviewSave from './sex-guided-review-save'
 import styles from './public-coaching-discovery.module.css'
 
 
 const guidedCopy={
- en:{note:'Reflect privately. Only optional choices and ratings stay in this tab; no microphone, AI, personal text or account saving.',stop:'Stop and clear',choose:'Choose an option or skip this question.',practice:'Read at your own pace. Stop if uncomfortable. No recording or timer.',change:'Your optional before/after comparison',unmeasured:'No paired rating — not measured.',complete:'Reflection complete',edit:'Review the last step',back:'Return to programs and clear'},
- ru:{note:'Обдумывайте ответы про себя. В этой вкладке остаются только добровольные варианты и оценки; без микрофона, AI, личного текста и сохранения в аккаунт.',stop:'Остановиться и очистить',choose:'Выберите вариант или пропустите вопрос.',practice:'Читайте в своём темпе. При дискомфорте остановитесь. Без записи и таймера.',change:'Ваше добровольное сравнение до и после',unmeasured:'Парной оценки нет — не измерено.',complete:'Рефлексия завершена',edit:'Вернуться к последнему шагу',back:'К программам и очистить'},
- es:{note:'Reflexiona en privado. Solo las opciones y valoraciones opcionales quedan en esta pestaña; sin micrófono, IA, texto personal ni guardado en cuenta.',stop:'Detener y borrar',choose:'Elige una opción u omite la pregunta.',practice:'Lee a tu ritmo. Detente si hay malestar. Sin grabación ni temporizador.',change:'Tu comparación opcional antes y después',unmeasured:'Sin par de valoraciones: no medido.',complete:'Reflexión terminada',edit:'Revisar el último paso',back:'Volver a programas y borrar'},
+ en:{note:'Reflect privately. Choices and ratings stay in this tab unless you explicitly save the optional reviewed self-report at the end. No microphone, AI or personal text.',stop:'Stop and clear',choose:'Choose an option or skip this question.',practice:'Read at your own pace. Stop if uncomfortable. No recording or timer.',change:'Your optional before/after comparison',unmeasured:'No paired rating — not measured.',complete:'Reflection complete',edit:'Review the last step',back:'Return to programs and clear'},
+ ru:{note:'Обдумывайте ответы про себя. Варианты и оценки остаются в этой вкладке, если вы отдельно не сохраните добровольный самоотчёт в конце. Без микрофона, AI и личного текста.',stop:'Остановиться и очистить',choose:'Выберите вариант или пропустите вопрос.',practice:'Читайте в своём темпе. При дискомфорте остановитесь. Без записи и таймера.',change:'Ваше добровольное сравнение до и после',unmeasured:'Парной оценки нет — не измерено.',complete:'Рефлексия завершена',edit:'Вернуться к последнему шагу',back:'К программам и очистить'},
+ es:{note:'Reflexiona en privado. Las opciones y valoraciones quedan en esta pestaña salvo que guardes expresamente el autoinforme opcional al final. Sin micrófono, IA ni texto personal.',stop:'Detener y borrar',choose:'Elige una opción u omite la pregunta.',practice:'Lee a tu ritmo. Detente si hay malestar. Sin grabación ni temporizador.',change:'Tu comparación opcional antes y después',unmeasured:'Sin par de valoraciones: no medido.',complete:'Reflexión terminada',edit:'Revisar el último paso',back:'Volver a programas y borrar'},
 }
 const preferredCoachingStarters=Object.freeze({
   mira:['grow_reflect_v1','oskar_wellbeing_resources_v1','oskar_resources_v1'],
@@ -880,6 +881,7 @@ export default function PublicCoachingDiscovery({expressAvailable=false,locale='
               <h2>{g.change}</h2>
               {guidedPairs.length?guidedPairs.map(pair=><p key={pair.id}>{tr(pair.label,lang)}: {pair.before}/10 → {pair.after}/10 ({pair.delta>0?'+':''}{pair.delta})</p>):<p>{g.unmeasured}</p>}
               <button type="button" className={styles.secondary} onClick={()=>{setFinished(false);setFinishedAt(null);setCopied(false);setCopyError(false);setPdfError('');setDraft(answers[current.id]||'')}}>{g.edit}</button>
+              <SexGuidedReviewSave key={session.scenarioId+':'+finishedAt} sessionId={session.scenarioId} answers={answers} adultConfirmed={adultAcknowledged} locale={lang} hasPairs={guidedPairs.length>0}/>
             </section>:<CoachingActionPlan key={session.schemeKey||session.modelKey} locale={lang}
               initial={draftCoachingActionPlan(session.questions,answers,question,lang)}
               onSave={value=>{setApprovedPlan(value);return true}}/>}
@@ -889,7 +891,7 @@ export default function PublicCoachingDiscovery({expressAvailable=false,locale='
             {copyError&&<><p className={styles.alert} role="alert">{t.copyFallback}</p>
               <textarea className={styles.copyFallback} readOnly value={summaryText()} rows={7}/></>}
             <button type="button" className={styles.secondary} onClick={backToModels}>{guidedOnly?g.back:t.restart}</button>
-            <p className={styles.disclaimer}><LockKeyhole size={14}/>{t.memory}</p>
+            <p className={styles.disclaimer}><LockKeyhole size={14}/>{guidedOnly?g.note:t.memory}</p>
           </div>:pendingFollowup?<div className={styles.questionScreen} data-public-coaching-followup>
             <p className={styles.stage}>{t.clarify}</p>
             <CoachingChatThread turn={followupTurn} locale={lang} coachPersona={selectedPersona}
@@ -976,7 +978,7 @@ export default function PublicCoachingDiscovery({expressAvailable=false,locale='
           </div>
           {entryStep==='questions'&&pendingFollowup&&<button type="button" className={styles.followupSkip} disabled={dictating} onClick={()=>finishFollowup(true)}>{t.clarifySkip}</button>}
            {entryStep==='questions'&&requiresAdult&&!pendingFollowup&&<button type="button" className={styles.sensitiveSkip} disabled={dictating} onClick={()=>advance(true)}>{t.skipSensitive}</button>}
-          <p className={styles.disclaimer}><LockKeyhole size={14}/>{t.memory}</p>
+          <p className={styles.disclaimer}><LockKeyhole size={14}/>{guidedOnly?g.note:t.memory}</p>
         </footer>}
       </section>}
     </div>
