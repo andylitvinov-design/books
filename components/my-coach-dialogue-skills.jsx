@@ -4,6 +4,7 @@ import {Settings,X} from 'lucide-react'
 import useCoachSkillPreference from './use-coach-skill-preference'
 import styles from './my-coach-settings-dialog.module.css'
 import CoachCharacterCharacteristics from './coach-character-characteristics'
+import CoachVoiceSettings from './coach-voice-settings'
 import {COACH_CHARACTER_FIELDS} from '@/lib/coaching/coach-character-preferences.mjs'
 import {COACH_V4_GROUPS} from '@/lib/coaching/coach-personality-v4.mjs'
 import {coachSkillLocalizedInstruction} from '@/lib/coaching/coach-personality-v4-localization.mjs'
@@ -15,17 +16,17 @@ const copy={
  es:{title:'Personalidad y habilidades',note:'Ajusta este personaje. Guarda una vez para aplicar estos valores en todas las conversaciones futuras con este personaje en tu cuenta. Son preferencias, no puntuaciones clínicas.',base:'Personaje',mode:'Formato',reset:'Restaurar cambios',save:'Guardar para todas las conversaciones',clear:'Eliminar perfil',loading:'Cargando ajustes…',error:'No se pudieron cargar los ajustes.',retry:'Reintentar',fallback:'Usar valores predeterminados',saved:'Guardado de forma privada.',cleared:'Perfil eliminado.',conflict:'Los ajustes cambiaron. Recarga antes de guardar.',active:'Perfil guardado activo',groups:['Cualidades personales · 16','Competencias profesionales · 20','Métodos · 10','Ajustes del diálogo · 3']}
 }
 const tabCopy={
- en:{label:'Coach profile sections',skills:'Skills',characteristics:'Characteristics',save:'Apply & save',busy:'Saving…'},
- ru:{label:'Разделы настроек коуча',skills:'Скиллы',characteristics:'Характеристики',save:'Применить и сохранить',busy:'Сохранение…'},
- es:{label:'Secciones del perfil',skills:'Habilidades',characteristics:'Características',save:'Aplicar y guardar',busy:'Guardando…'}
+ en:{label:'Coach profile sections',skills:'Skills',characteristics:'Characteristics',voice:'Voice',save:'Apply & save',busy:'Saving…'},
+ ru:{label:'Разделы настроек коуча',skills:'Скиллы',characteristics:'Характеристики',voice:'Голос',save:'Применить и сохранить',busy:'Сохранение…'},
+ es:{label:'Secciones del perfil',skills:'Habilidades',characteristics:'Características',voice:'Voz',save:'Aplicar y guardar',busy:'Guardando…'}
 }
-const tabs=['skills','characteristics']
+const tabs=['skills','characteristics','voice']
 export default function MyCoachDialogueSkills({locale='en',personaId,mode,overrides,onChange,preference,panel=false,readOnly=false}){
  const [tab,setTab]=useState('skills'),uid=useId(),tabRefs=useRef({})
  function moveTab(event){
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return
   event.preventDefault()
-  const next=event.key==='Home'?'skills':event.key==='End'?'characteristics':tabs[1-tabs.indexOf(tab)]
+  const next=event.key==='Home'?tabs[0]:event.key==='End'?tabs[tabs.length-1]:tabs[(tabs.indexOf(tab)+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]
   setTab(next);tabRefs.current[next]?.focus()
  }
  const t=copy[locale]||copy.en,lang=copy[locale]?locale:'en',values=resolveCoachSkills(personaId,mode,overrides)
@@ -41,7 +42,7 @@ export default function MyCoachDialogueSkills({locale='en',personaId,mode,overri
   {preference?.status==='fallback'&&<button type="button" onClick={preference.reload}>{t.retry}</button>}
   {preference?.settings&&<p>{t.active}</p>}
   <div className={styles.tabs} role="tablist" aria-label={labels.label} data-coach-settings-tabs>
-   {tabs.map(id=><button key={id} type="button" role="tab" data-coach-settings-tab={id} id={uid+'-tab-'+id} aria-controls={uid+'-panel-'+id} aria-selected={tab===id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)} onKeyDown={moveTab} ref={node=>{tabRefs.current[id]=node}}>{labels[id]} <span aria-hidden="true">{id==='skills'?COACH_SKILL_KEYS.length:COACH_CHARACTER_FIELDS.length}</span></button>)}
+   {tabs.map(id=><button key={id} type="button" role="tab" data-coach-settings-tab={id} id={uid+'-tab-'+id} aria-controls={uid+'-panel-'+id} aria-selected={tab===id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)} onKeyDown={moveTab} ref={node=>{tabRefs.current[id]=node}}>{labels[id]} <span aria-hidden="true">{id==='skills'?COACH_SKILL_KEYS.length:id==='characteristics'?COACH_CHARACTER_FIELDS.length:5}</span></button>)}
   </div>
   <div role="tabpanel" id={uid+'-panel-skills'} aria-labelledby={uid+'-tab-skills'} data-coach-settings-section="skills" className={styles.tabPanel} hidden={tab!=='skills'}>
   {COACH_SKILL_GROUPS.map((group,i)=><details key={group}><summary>{t.groups[i].replace(/ · \d+$/,'')} <span className={styles.groupCount}>{COACH_V4_GROUPS[group].length}</span></summary>
@@ -55,6 +56,9 @@ export default function MyCoachDialogueSkills({locale='en',personaId,mode,overri
   </div>
   <div role="tabpanel" id={uid+'-panel-characteristics'} aria-labelledby={uid+'-tab-characteristics'} data-coach-settings-section="characteristics" className={styles.tabPanel} hidden={tab!=='characteristics'}>
    <CoachCharacterCharacteristics personaId={personaId} locale={lang} choices={preference?.characteristics||{}} onChange={preference?.changeCharacteristics} disabled={disabled||!preference}/>
+  </div>
+  <div role="tabpanel" id={uid+'-panel-voice'} aria-labelledby={uid+'-tab-voice'} data-coach-settings-section="voice" className={styles.tabPanel} hidden={tab!=='voice'}>
+   <CoachVoiceSettings locale={lang} values={preference?.voicePreferences||{}} onChange={preference?.changeVoicePreferences} disabled={disabled||!preference}/>
   </div>
   {!readOnly&&<div className={styles.actions} data-coach-settings-actions>
    {preference&&<button type="button" data-coach-skill-save disabled={disabled} onClick={preference.save}>{preference.busy?labels.busy:labels.save}</button>}
