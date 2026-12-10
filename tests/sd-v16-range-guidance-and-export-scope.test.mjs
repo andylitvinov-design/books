@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {SD_V16_RANGE_GUIDANCE} from '../data/assessments/sd-v16-range-guidance-20261210.js'
-import {selfDiscoveryRangeGuidance} from '../lib/assessments/sd-v16-range-guidance.js'
+import {selfDiscoveryRangeGuidance,withSelfDiscoveryRangeAction} from '../lib/assessments/sd-v16-range-guidance.js'
+import {getAssessmentDefinition} from '../lib/assessments/definitions.js'
+import {scoreAssessment} from '../lib/assessments/scoring.js'
+import {interpretationBandModel} from '../lib/assessments/interpretation-registry.js'
 import {scopedInterpretationDefinitions} from '../scripts/interpretation-export-scope.mjs'
 
 test('exact editorial range copy covers every attainable value once in both languages',()=>{
@@ -38,4 +41,41 @@ test('exact additive export rejects missing definitions, stale identities, parti
  assert.throws(()=>scopedInterpretationDefinitions({...input,definitions:[{...definition,contentHash:'different'}]}),/SCOPE_DEFINITION/)
  assert.throws(()=>scopedInterpretationDefinitions({...input,scope:{...scope,entries:[entry,entry]}}),/DUPLICATE/)
  assert.throws(()=>scopedInterpretationDefinitions({...input,approvedDigests:{[JSON.stringify(['id',hash,version,'en'])]:'existing'}}),/APPROVAL_COLLISION/)
+})
+
+test('range-specific guidance preserves the two-action score-linked report contract',()=>{
+ const original=['For 12 on the measured tendency, consider a situation and an exception.','Preserve the existing source guidance and safety notes.']
+ for(const [, , , , , , ,ranges] of SD_V16_RANGE_GUIDANCE)for(const range of ranges){
+  const next=withSelfDiscoveryRangeAction(original,{action:range.action})
+  assert.equal(next.length,2)
+  assert.equal(next[0],original[0])
+  assert.ok(next[1].startsWith(original[1]))
+  assert.ok(next[1].includes(range.action))
+  assert.deepEqual(withSelfDiscoveryRangeAction(next,{action:range.action}),next)
+ }
+ assert.equal(withSelfDiscoveryRangeAction(original,null),original)
+ const empty=[]
+ assert.equal(withSelfDiscoveryRangeAction(empty,{action:'Do not add to trauma guidance.'}),empty)
+ // Exact regression for the failing isolated-verification CI example.
+ const definition=getAssessmentDefinition('ipip-emotion-decision-making-9','v1','en')
+ for(const position of [0,.5,1]){
+  const answers=Object.fromEntries(definition.questions.map(q=>{
+   const min=q.min??definition.answerScale.min,max=q.max??definition.answerScale.max
+   return [q.id,Math.round(min+(max-min)*position)]
+  }))
+  const result=scoreAssessment(definition,answers)
+  const dimension=result.dimensions[0]
+  for(const locale of ['en','ru']){
+   const copy=selfDiscoveryRangeGuidance(definition,dimension,locale)
+   assert.ok(copy,'expected exact range copy')
+   const model=interpretationBandModel(result,dimension,locale)
+   assert.equal(model.verified,true)
+   assert.equal(model.actions.length,2)
+   assert.ok(model.actions[0].includes(String(dimension.value)))
+   assert.ok(model.actions[1].includes(copy.action))
+   assert.ok(model.meaning.includes(copy.meaning))
+   assert.equal(model.code,'continuous')
+   assert.deepEqual(model.bands,[])
+  }
+ }
 })
