@@ -1,3 +1,5 @@
+import './coach-module-readiness.test.mjs'
+import {inspectCoachModuleReadiness} from '../scripts/check-coach-module-readiness.mjs'
 import {defaultCoachSpeechStyle,resolveCoachSpeechStyle} from '../lib/coaching/coach-speech-style.mjs'
 import {spawnSync} from 'node:child_process'
 import test from 'node:test'
@@ -129,4 +131,21 @@ test('future module uses the real shared runtime, all three approved locales and
  const result=spawnSync(process.execPath,['--import',loader.href,contract.pathname],{encoding:'utf8',timeout:30000})
  assert.equal(result.status,0,[result.error?.message,result.stdout,result.stderr].filter(Boolean).join('\n'))
  assert.match(result.stdout,/FUTURE_MODULE_RUNTIME_OK/)
+})
+
+test('readiness diagnostic agrees with the actual generated source registry without promoting held characters',async()=>{
+ const rows=await inspectCoachModuleReadiness()
+ assert.deepEqual(rows.map(row=>row.id),COACH_MODULE_PACKAGES.all.map(p=>p.id))
+ for(const row of rows){
+  const p=getCoachModulePackage(row.id),entry=COACH_MODULE_REGISTRY.get(row.id)
+  assert.equal(row.sourceReady,true)
+  assert.equal(row.admission,p.kind==='established'?'established':entry.admitted?'admitted':'held')
+  assert.deepEqual(row.blockedBy,entry?[...entry.blockedBy]:[])
+  assert.deepEqual(row.gates,entry?{...entry.gates}:null)
+  for(const locale of ['ru','en','es']){
+   const v=p.voiceProfiles.find(profile=>profile.locale===locale)
+   assert.equal(row.locales[locale].voice,v?.voiceName??null)
+   assert.equal(row.locales[locale].admission,!v?'not-configured':!entry?'established':COACH_MODULE_REGISTRY.voiceAllowed(row.id,locale,v.voiceName)?'approved-live':'editorial-only')
+  }
+ }
 })

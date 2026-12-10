@@ -9,6 +9,7 @@ import MessengerSignIn from './messenger-sign-in'
 import CrmMessengerPanel from './crm-messenger'
 import MessagesClientRequests from './messages-client-requests'
 import MessagesSimpleInbox from './messages-simple-inbox'
+import CoachCompanion from './coach-companion'
 import styles from './messages-hub.module.css'
 
 const COPY={
@@ -175,6 +176,7 @@ export default function MessagesHub({locale='en',embedded=false,onClientsCount=u
   // conversation-list UI, WITHOUT connecting to the owner-only Telegram CRM.
   // Their direct threads and assigned requests remain separately authorized.
   if(embedded&&requestData?.accountId)return <div className={styles.embeddedMessages} data-embedded-member-messages>
+    {!directDestination&&!directThreadId&&<CoachCompanion key={requestData.accountId+':'+locale} accountId={requestData.accountId} locale={locale}/>}
     <MessagesSimpleInbox
     key={requestData.accountId+':member'} locale={locale}
     accountId={requestData.accountId} requests={requestData.requests||[]}
@@ -249,6 +251,7 @@ export default function MessagesHub({locale='en',embedded=false,onClientsCount=u
     </div>
     <section id="hh-inbox-panel-chats" role="tabpanel" aria-labelledby="hh-inbox-tab-chats"
       hidden={tab!=='chats'} className={styles.panel}>
+      {tab==='chats'&&!ownerAccountId&&requestData?.accountId&&!directDestination&&!directThreadId&&!directOpen&&<CoachCompanion key={requestData.accountId+':'+locale} accountId={requestData.accountId} locale={locale}/>}
       {ownerAccountId&&<div className={styles.sources} role="group" aria-label={t.sources}>
         <button type="button" aria-pressed={source==='crm'} onClick={()=>setSource('crm')}>
           {t.crmSource}</button>
