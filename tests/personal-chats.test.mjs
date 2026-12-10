@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {projectCoachChats,emptyChatOffer} from '../lib/app/personal-chats.mjs'
+import {projectCoachChats,emptyChatOffer,selectPersonalCoachChatDraft} from '../lib/app/personal-chats.mjs'
 const id='b671cbe1-c42c-4cc8-99bf-933c8a3f56de',id2='017609da-954d-4f40-99e2-8ba2d334b7cc',at='2026-12-09T21:00:00Z',later='2026-12-09T22:00:00Z'
 test('real saved and started conversations grouped by coach, with handoff and no transcript',()=>{
  const result=projectCoachChats([{id,personaId:'max',provenance:'client_reviewed_dialogue',savedAt:at,turns:[{role:'assistant',authorPersonaId:'mira',content:'private text'}]}],[{id,personaId:'max',updatedAt:later,turnCount:5},{id:id2,personaId:'max',updatedAt:later,turnCount:1}],['max','mira'])
@@ -21,4 +21,19 @@ test('only active ordinary owner draft receives an exact chat handoff',()=>{
  assert.equal(rows.find(r=>r.coachId==='mira').sessions[0].canResumeChat,true)
  assert.equal(rows.find(r=>r.coachId==='max').sessions[0].canResumeChat,undefined)
  assert.equal(rows.find(r=>r.coachId==='mira').sessions[1].canResumeChat,undefined)
+})
+
+
+test('continue the most recent eligible ordinary draft even after a newer saved or structured session',()=>{
+ const first={id,at,state:'draft',canResumeChat:true},second={id:id2,at:later,state:'draft',canResumeChat:true}
+ const latest={id:id2,at:later,state:'saved'}
+ assert.equal(selectPersonalCoachChatDraft([latest,first]),first)
+ assert.equal(selectPersonalCoachChatDraft([first,second]),second)
+ assert.equal(selectPersonalCoachChatDraft([{...latest,canResumeChat:true},first]),first)
+ assert.equal(selectPersonalCoachChatDraft([{...second,canResumeChat:false},first]),first)
+ assert.equal(selectPersonalCoachChatDraft([{...second,id:'bad'},first]),first)
+ assert.equal(selectPersonalCoachChatDraft([{...second,at:'bad'},first]),first)
+ assert.equal(selectPersonalCoachChatDraft([latest,{...first,canResumeChat:false}]),null)
+ const original=[first,second];selectPersonalCoachChatDraft(original);assert.deepEqual(original,[first,second])
+ assert.equal(selectPersonalCoachChatDraft(null),null)
 })
