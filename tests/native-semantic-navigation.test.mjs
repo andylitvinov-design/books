@@ -98,10 +98,14 @@ test('pending recovery exposes explicit choice and archived fields separately fr
  assert.match(host,/reuseNativeNavigationAcknowledgement\(action,navigation,r.semanticNavigationAck\)/)
  assert.match(host,/data-native-resume-choice open>/)
  assert.match(host,/data-native-entry-awaiting-choice/)
- assert.match(host,/data-native-recovery-protocol-preview/)
- assert.match(host,/recoveryPreview\.fields\.map[^\n]+<ProtocolFieldChecks[^\n]+persisted=\{Boolean\(row\)\}/)
+ const protocol=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
+ assert.match(host,/previousProtocol=\{previousPreview\} awaitingChoice=\{Boolean\(choice\)\}/)
+ assert.match(protocol,/data-native-recovery-protocol-preview/)
+ assert.match(protocol,/preview\.fields\.map[^\n]+<ProtocolFieldChecks[^\n]+persisted=\{Boolean\(row\)\}/)
+ assert.match(protocol,/data-native-protocol-tab-panel="previous"/)
+ assert.match(protocol,/data-native-protocol-tab-panel="final"/)
+ assert.match(protocol,/awaitingChoice\?<p role="status">\{t.waiting\}<\/p>:children/)
  assert.match(host,/recoveryChoice:null,protocolOpen:true/)
- assert.match(host,/Чистовой протокол · проверка ответов/)
 })
 
 
