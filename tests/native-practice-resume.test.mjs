@@ -191,7 +191,7 @@ test('trusted native pause continuation emits exactly one coach turn, even after
  const resume=source.slice(source.indexOf(' async function resumeParked('),source.indexOf(' function toggleReview('))
  assert.match(resume,/if\(trusted!==true/)
  assert.match(resume,/if\(!restoredPractice&&r\.entryReady&&!r\.pendingRecovery\)r\.pendingParkedContinuation=generation/)
- assert.ok(resume.indexOf('await audioReady')<resume.indexOf('r.pendingParkedContinuation=generation'))
+ assert.ok(resume.indexOf('await bounded(audioReady)')>=0&&resume.indexOf('await bounded(audioReady)')<resume.indexOf('r.pendingParkedContinuation=generation'))
  assert.match(source,/r\.pauseGeneration=\(r\.pauseGeneration\|\|0\)\+1;r\.pendingParkedContinuation=null/)
 })
 

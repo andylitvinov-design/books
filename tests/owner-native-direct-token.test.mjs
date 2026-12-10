@@ -355,14 +355,14 @@ test('park and resume the same bounded microphone session after the view is unmo
  assert.ok(helpers.includes('function attachView'))
  assert.ok(lifecycle.includes('async function resumeParked'))
  const events=[],sent=[],history=[{role:'user',text:'fictional example'}],protocol={id:'same-protocol'}
- let now=30000,permission=true
+ let now=30000,permission=true,nextMic=null,deadlineCallback=null
  const track=()=>({enabled:true,stop(){events.push('track stopped')}})
  const stream=()=>{const mic=track();return {getTracks:()=>[mic],getAudioTracks:()=>[mic]}}
  const view=()=>({active:{current:null},waveRef:{current:null},setTopic:()=>{},setters:{phase:value=>events.push(value)}})
  const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,entryReady:true,entrySaved:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,attemptClock:createNativeAttemptClock(180),pauseGeneration:0,reconnectTimer:77,micMuted:false,inputGate:new NativeCoachInputGate(),presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
   stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
  r.attemptClock.start(10000)
- const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,setTimeout:(callback,delay)=>{assert.equal(typeof callback,'function');assert.equal(delay,600000);events.push('pause timeout scheduled');return 78},clearTimeout:id=>{if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true}),geminiLiveContinueMessage}
+ const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,setTimeout:(callback,delay)=>{assert.equal(typeof callback,'function');if(delay===8000){deadlineCallback=callback;return 79}assert.equal(delay,600000);events.push('pause timeout scheduled');return 78},clearTimeout:id=>{if(id===79)deadlineCallback=null;if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return nextMic?nextMic():stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true}),geminiLiveContinueMessage}
  const api=vm.runInNewContext(helpers+'\n'+rawCapture+'\n'+finalizer+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
  const originalSocket=r.socket,originalToken=r.token
  const oldView=r.view
@@ -408,10 +408,33 @@ test('park and resume the same bounded microphone session after the view is unmo
  assert.equal(events.filter(value=>value.startsWith('/api/')).length,1,'readiness only; no token request')
  assert.equal(api.elapsedVoice(r),20)
  api.park(r)
+ let releaseLate,signalMic
+ const lateMic=new Promise(resolve=>{releaseLate=resolve})
+ const micRequested=new Promise(resolve=>{signalMic=resolve})
+ nextMic=()=>{signalMic();return lateMic}
+ const delayed=api.resumeParked(r,true)
+ await micRequested
+ const priorSent=sent.filter(packet=>packet.clientContent).length
+ assert.equal(typeof deadlineCallback,'function')
+ deadlineCallback()
+ await delayed
+ assert.equal(r.closed,false,'timeout is retryable')
+ assert.equal(r.parked,true)
+ assert.equal(r.resuming,false)
+ assert.equal(r.presentation.sampleProtocol,protocol)
+ assert.equal(r.presentation.turns,history)
+ assert.match(r.presentation.notice,/Продолжить/)
+ assert.equal(sent.filter(packet=>packet.clientContent).length,priorSent,'no cue on failed resume')
+ let lateStopped=0
+ releaseLate({getTracks:()=>[{stop:()=>{lateStopped++}}]})
+ for(let i=0;i<8;i++)await Promise.resolve()
+ assert.equal(lateStopped,1,'retired permission stream is released')
+ assert.equal(r.stream,null)
+ nextMic=null
  permission=false
  await api.resumeParked(r,true)
  assert.equal(r.closed,true)
- assert.equal(events.filter(value=>value==='mic requested').length,1,'no microphone after owner access is revoked')
+ assert.equal(events.filter(value=>value==='mic requested').length,2,'no microphone after owner access is revoked')
 })
 
 test('native Russian dialogue keeps the same single language in token, initial and resumed socket',async()=>{

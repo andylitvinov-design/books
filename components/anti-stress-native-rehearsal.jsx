@@ -587,23 +587,29 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.parkedAudioDrain?.finish(false);r.parkedAudioDrain=null
   const generation=r.pauseGeneration;r.resuming=true
   const current=()=>nativeWindow===r&&!r.closed&&r.pauseGeneration===generation
-  let stream
+  let stream,resumeDeadline
+  // Bound the whole resume attempt; never attach a late microphone to a retired generation.
+  const deadline=new Promise((_,reject)=>{resumeDeadline=setTimeout(()=>reject(Error('NATIVE_PARKED_RESUME_TIMEOUT')),8000)})
+  const bounded=promise=>Promise.race([promise,deadline])
   try{
    prepareCoachIos27LiveDuplex(navigator)
-   const audioReady=r.context.resume();void audioReady.catch(()=>{})
+   const audioReady=r.context.resume();void audioReady.then(()=>{if(!current()&&r.parked&&!r.resuming&&!r.closed)void r.context.suspend().catch(()=>{})},()=>{})
    // Recheck first-party owner admission without minting any new credential.
-   const verified=await fetch(path,{credentials:'same-origin',cache:'no-store',signal:r.abort.signal}).then(response=>response.ok?response.json():null)
+   const verified=await bounded(fetch(path,{credentials:'same-origin',cache:'no-store',signal:r.abort.signal}).then(response=>response.ok?response.json():null))
    if(!current())return
    if(verified?.available!==true||verified.model!=='gemini-3.1-flash-live-preview'){stop(r,'error',verified?.reason==='owner_required'?'NATIVE_TOKEN_OWNER_REQUIRED':verified?.reason||'connection_check_failed');return}
-   stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
-   if(!current()){stream.getTracks().forEach(track=>track.stop());return}
-   await audioReady
+   await bounded(navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(media=>{
+    if(!current()){media.getTracks().forEach(track=>track.stop());return}
+    stream=media
+   }))
+   if(!current()){stream?.getTracks().forEach(track=>track.stop());return}
+   await bounded(audioReady)
    if(!current()){stream.getTracks().forEach(track=>track.stop());return}
    // The new explicit visit may ask S00 on the still-admitted socket. Keep
    // capture parked during journal verification; never mint a second token.
    if(explicitEntry&&r.prepareReentry){
-    try{await r.prepareReentry(current)}
-    catch{stream.getTracks().forEach(track=>track.stop());if(current())interruptTransport(r,'protocol-recovery');return}
+    try{await bounded(r.prepareReentry(current))}
+    catch(error){if(error?.message==='NATIVE_PARKED_RESUME_TIMEOUT')throw error;stream.getTracks().forEach(track=>track.stop());if(current())interruptTransport(r,'protocol-recovery');return}
     if(!current()){stream.getTracks().forEach(track=>track.stop());return}
    }
    r.stream=stream;r.source=r.context.createMediaStreamSource(stream);r.source.connect(r.node)
@@ -625,10 +631,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     else reconnect(r)
    }
    continueConnection(r)
-  }catch{
+  }catch(error){
    stream?.getTracks().forEach(track=>track.stop())
-   if(current()){r.resuming=true;park(r);publish(r,{phase:'paused',notice:safeError(t,'mic')})}
-  }finally{if(current())r.resuming=false}
+   if(current()){
+    r.resuming=true;park(r)
+    const timedOut=error?.message==='NATIVE_PARKED_RESUME_TIMEOUT'
+    publish(r,{phase:'paused',notice:timedOut?(r.locale==='ru'?'Связь не восстановилась. Нажмите «Продолжить» ещё раз — текущая сессия сохранена.':'Connection did not recover. Tap Continue again — your current session is retained.'):safeError(t,'mic')})
+   }
+  }finally{clearTimeout(resumeDeadline);if(current())r.resuming=false}
  }
  function toggleReview(){
   const r=active.current
