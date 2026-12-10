@@ -1,4 +1,5 @@
 'use client'
+import {VARIED_REST_RELEASE,variedRestCourseCard} from '@/lib/coaching/express-relax-varied-practices.mjs'
 import {Check,ArrowRight,BookOpen,Flower2,Star} from 'lucide-react'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import {expressRelaxCompletion,expressRelaxCompletionTarget,expressRelaxExercisesHref,validCoachRating} from '@/lib/coaching/express-relax-completion.mjs'
@@ -34,6 +35,7 @@ export default function ExpressRelaxCompletion({spec,state,ready,onRate,onRetry,
  if(!model)return null
  const {current,position,total}=model
  const currentName=localCoachText(getCoachPersona(current.coachId)?.name,lang)
+ const currentTitle=spec.releaseId===VARIED_REST_RELEASE?variedRestCourseCard(current.coachId,lang)?.title||current.title[lang]:current.title[lang]
  const delta=validTensionTopic(state.tensionTopic)?tensionChange(state.tension.before,state.tension.after):null
  const busy=navigationBusy||!ready||state.state==='saving'||state.state==='error'
  // Position rail, not an invented completed-course counter. Previous positions are unverified.
@@ -42,7 +44,7 @@ export default function ExpressRelaxCompletion({spec,state,ready,onRate,onRetry,
  const russianPoints=n=>n===1?'балл':n>=2&&n<=4?'балла':'баллов'
  const deltaLabel=delta===null?t.noPair:delta===0?t.same:lang==='ru'?'На '+Math.abs(delta)+' '+russianPoints(Math.abs(delta))+(delta<0?' ниже':' выше'):delta<0?t.lower(-delta):t.higher(delta)
  return <section className={styles.root} data-express-relax-completion data-compact={compact?'true':undefined} aria-labelledby={compact?undefined:'express-relax-completion-title'} aria-label={compact?t.course:undefined}>
-  {!compact&&<header className={styles.header}><div className={styles.brand}><Flower2 size={23} aria-hidden="true"/> HOLISTIC HOUSE</div><h2 id="express-relax-completion-title"><Check className={styles.check} size={32} aria-hidden="true"/>{t.done}</h2><p>{t.course} · {currentName} · {current.title[lang]}</p></header>}
+  {!compact&&<header className={styles.header}><div className={styles.brand}><Flower2 size={23} aria-hidden="true"/> HOLISTIC HOUSE</div><h2 id="express-relax-completion-title"><Check className={styles.check} size={32} aria-hidden="true"/>{t.done}</h2><p>{t.course} · {currentName} · {currentTitle}</p></header>}
   <div className={styles.position}><strong>{t.session} {position} {t.of} {total}</strong><div aria-hidden="true" className={styles.rail}>{Array.from({length:total},(_,i)=><i key={i} data-current={i===position-1?'true':undefined}/>)}</div></div>
   <section className={styles.result}><h3><Flower2 size={23} aria-hidden="true"/>{t.tension}</h3>{validTensionTopic(state.tensionTopic)&&<p className={styles.topic}>{tensionTopicLabel(state.tensionTopic,lang)}</p>}<div className={styles.meters}><Meter label={t.before} value={state.tension.before} missing={t.missing}/><ArrowRight size={23} aria-hidden="true"/><Meter label={t.after} value={state.tension.after} missing={t.missing}/></div><p className={styles.delta} data-direction={delta===null?'missing':delta<0?'lower':delta>0?'higher':'same'}>{deltaLabel}</p>{children}</section>
   <section className={styles.rating}><div><h3>{t.stars}</h3><small>{t.skip}</small></div><div className={styles.stars} role="group" aria-label={t.stars}>{[1,2,3,4,5].map(n=><button type="button" key={n} aria-label={t.rate(n)} aria-pressed={state.coachRating===n} disabled={!ready||navigationBusy} onClick={()=>onRate(n)}><Star size={28} fill={validCoachRating(state.coachRating)&&state.coachRating>=n?'currentColor':'none'} aria-hidden="true"/></button>)}</div></section>
