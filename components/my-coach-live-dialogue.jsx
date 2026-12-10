@@ -85,6 +85,8 @@ import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach
 import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCourseFocusLabel,COACH_PROGRAM_GROUPS} from '@/lib/coaching/coach-course-journey.mjs'
 import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
+import {chatPersonalizationPayload} from '@/lib/coaching/coach-chat-personalization.mjs'
+import MyCoachChatPersonalization,{useCoachChatPreferences} from './my-coach-chat-personalization'
 import MyCoachCompactProfile from './my-coach-compact-profile'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachReactionIntent,coachExplicitFarewell} from '@/lib/coaching/coach-reaction-director.mjs'
@@ -1497,6 +1499,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const courseGateRequired=!clarityPinnedVersion&&!conversationReviewAlreadyStarted&&!freshPrivateProfile&&!profileV3&&coachCourseGateHandoffRequired({enabled:courseGateEnabled,autosave:autoSaveEnabled,courseSessionId:selectedCourseId,locale:conversationLang,opening:openingProgress})
   const courseGateCanStart=Boolean(courseGateRequired&&!courseGate&&!courseGateAttemptRef.current&&voiceState.phase==='idle'&&!busy&&!paused&&!protocolOpen)
   const geminiChatEntryVisible=!acquaintanceEntry&&(!privateTextOnly||writtenChatEntry&&restoredWrittenChat)&&!courseGateRequired&&!clarityCourseDay(selectedCourseId)&&!paused&&voiceState.phase==='idle'
+  const chatPreferences=useCoachChatPreferences(protocolOwnerReady?protocolOwnerRef.current:null,coachEngine==='gemini_paid'&&geminiConsent&&geminiCapabilities.gemini_paid===true)
   const freeWrittenChatAllowed=!restoredDraft&&(coachEngine==='gemini_free'||turns.length===0)
   const writtenChannelReady=geminiEngineReady&&(!restoredDraft||restoredGeminiChatAuthorized)
   const channelHref=(kind,id=null)=>coachChannelHref(coachSessionHref(lang,personaId,settings),kind,id)
@@ -2620,6 +2623,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             ...(sessionToken?{contextSessionToken:sessionToken}:{}),
           }:{}),
           ...(selectedGeminiEngine?{
+            ...(geminiEngineReady&&!forceLocal&&chatPreferences.ready?{chatPersonalization:chatPersonalizationPayload(chatPreferences.values,{engine:coachEngine,voiceTurn,courseSessionId:selectedCourseId,geminiConsent})}:{}),
             engine:coachEngine,geminiConsent:true,
             ...(coachEngine==='gemini_free'?{geminiFreeDataConsent:true}:{})
           }:{}),
@@ -4528,6 +4532,15 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             <span>{geminiTextPrivacyDetails[lang][coachEngine==='gemini_free'?'free':'paid']}{coachEngine==='gemini_free'?' '+({ru:'Используйте только неперсональные примеры; не сообщайте личные или чувствительные сведения.',en:'Use nonpersonal examples only; do not share personal or sensitive information.',es:'Usa solo ejemplos no personales; no compartas información personal o sensible.'})[lang]:''}</span>
           </label>}
         </section>}
+        {geminiChatEntryVisible&&selectedCourseId===INTRODUCTORY_COACH_SESSION_ID&&!freshProfileAwaiting&&!profileV3Active&&!profileV3Busy&&!profileV3Fault&&<MyCoachChatPersonalization key={protocolOwnerReady?protocolOwnerRef.current:'guest'} locale={lang} preferences={chatPreferences} disabled={busy||authRequired} canShare={coachEngine==='gemini_paid'&&geminiEngineReady} profileName={greetingIdentity.owner===protocolOwnerRef.current?greetingIdentity.name:''} canSaveName={coachEngine==='gemini_paid'&&protocolOwnerReady&&greetingIdentity.status==='ready'&&greetingIdentity.owner===protocolOwnerRef.current} onSaveName={async candidate=>{
+          const owner=protocolOwnerRef.current
+          if(!owner||!protocolOwnerReady||greetingIdentity.owner!==owner||greetingIdentity.status!=='ready')throw Error('NAME_NOT_SAVED')
+          const response=await fetch('/api/app/my-coach/protocol',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},body:JSON.stringify({action:'set-preferred-name',name:candidate,confirmed:true,expectedPreferenceVersion:namePreferenceVersion.current})})
+          const result=await response.json()
+          if(!response.ok||result.saved!==true||result.preferredName!==candidate||protocolOwnerRef.current!==owner)throw Error('NAME_NOT_SAVED')
+          namePreferenceVersion.current=result.preferenceVersion
+          setGreetingIdentity(old=>old.owner===owner?{...old,name:candidate}:old)
+        }}/>}
         {((acquaintanceText&&!acquaintanceResult)||(!acquaintanceEntry&&!courseGateRequired&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current&&!paused&&!freshProfileAwaiting&&!profileV3Active&&!profileV3Busy&&!profileV3Fault))&&<form className={`${styles.composer} ${callStyles.composer}`} onSubmit={send}>
           <label htmlFor="hh-my-coach-live-input">{t.field}</label>
           <button type="button" className={callStyles.moreButton} aria-controls="hh-coach-more-options" aria-expanded={moreOptionsOpen} aria-label={({ru:'Дополнительные настройки',en:'More options',es:'Más opciones'})[lang]} onClick={()=>setMoreOptionsOpen(value=>!value)}><Plus size={23} aria-hidden="true"/></button>
