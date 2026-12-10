@@ -1,6 +1,7 @@
 import test from 'node:test'
 // Keep profile contract tests inside the already-tested coaching/navigation suite.
 import './my-coach-compact-profile.test.mjs'
+import './my-coach-news-feed.test.mjs'
 import './my-coach-three-programs.test.mjs'
 import './coach-practice-review.test.mjs'
 import assert from 'node:assert/strict'

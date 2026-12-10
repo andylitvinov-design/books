@@ -29,3 +29,5 @@
 .more{width:100%}.note{text-align:center;font:500 14px/1.5 system-ui;padding:10px 6px;margin:0}
 .feed button:focus-visible,.feed a:focus-visible,.feed select:focus-visible,.feed input:focus-visible{outline:2px solid #946b24;outline-offset:3px}
 @media(max-width:350px){.quick{flex-wrap:wrap}.quick label{flex-basis:100%}.advanced{grid-template-columns:1fr}.chips button{font-size:11px}}
+
+.story{padding:15px 12px;border-radius:14px;background:#f1ebdb;border-left:3px solid #b69852;display:grid;gap:10px}.story span{font:700 12px system-ui;color:#315847}.story h3{font:700 25px/1.15 Georgia,serif;margin:0;color:#164437}.story p{font:500 16px/1.55 system-ui;margin:0}

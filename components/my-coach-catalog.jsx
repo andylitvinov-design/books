@@ -360,6 +360,12 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const [directoryMode, setDirectoryMode] = useState('all')
   const [directoryView,setDirectoryView]=useState('list')
   const feedCopy=({ru:{title:'Коучи',feed:'News feed',list:'Коучи',description:'Знакомьтесь с коучами, смотрите видео и выбирайте того, кто вам близок.'},en:{title:'Coaches',feed:'News feed',list:'Coaches',description:'Meet your coaches, watch their videos and find the right connection.'},es:{title:'Coaches',feed:'News feed',list:'Coaches',description:'Conoce a los coaches, mira sus vídeos y encuentra tu conexión.'}})[lang]
+  // Restore the public feed on Back or a deep link; list switch remains explicit.
+  useEffect(()=>{
+    const sync=()=>{if(window.location.hash==='#all-coaches')setDirectoryView('feed')}
+    sync();window.addEventListener('hashchange',sync)
+    return()=>window.removeEventListener('hashchange',sync)
+  },[])
   const openFeed=()=>{setDirectoryView('feed');setDirectoryMode('all')}
   const switchDirectoryView=view=>{setDirectoryView(view);if(view==='feed'&&!['all','ai'].includes(directoryMode))setDirectoryMode('all')}
   const [humanExpanded, setHumanExpanded] = useState(false)
