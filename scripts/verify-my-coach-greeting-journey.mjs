@@ -277,6 +277,9 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const sideRail=profile.locator('[data-coach-profile-rail]')
       const chat=profile.locator('[data-coach-profile-chat]')
       assert.equal(await presentationPlay.count(),1)
+      const profileLanguage=await page.locator('[data-coach-language-control] select').inputValue()
+      assert.equal(await presentationPlay.locator('span').first().innerText(),{ru:'О себе',en:'About me',es:'Sobre mí'}[profileLanguage])
+      assert.equal(await profile.getAttribute('data-coach-profile-swipe'),'true')
       assert.equal(await profile.locator('[data-coach-settings-trigger]').count(),1)
       assert.equal(await sideRail.locator('[data-coach-profile-share]').count(),1)
       assert.equal(await chat.isVisible(),true)
@@ -295,13 +298,34 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         await favorite.click()
         assert.equal(await favorite.getAttribute('aria-pressed'),was)
       }
-      // Check the actual portrait arrows, not only the direct entry URLs.
+      // Check both arrow controls and React touch-event wiring in Chromium/WebKit.
+      // These are synthetic DOM touch sequences, not a physical iPhone gesture.
+      const dispatchSwipe=async(surface,dx,dy)=>{
+        await surface.evaluate((target,{dx,dy})=>{
+          const box=target.getBoundingClientRect()
+          const x=box.left+box.width/2-dx/2,y=box.top+box.height/2
+          const point=(clientX,clientY)=>({identifier:7,target,clientX,clientY})
+          const start=point(x,y),end=point(x+dx,y+dy)
+          const send=(type,touches,changedTouches)=>{
+            const event=new Event(type,{bubbles:true,cancelable:true})
+            Object.defineProperties(event,{touches:{value:touches},changedTouches:{value:changedTouches}})
+            target.dispatchEvent(event)
+          }
+          send('touchstart',[start],[start])
+          send('touchmove',[end],[end])
+          send('touchend',[],[end])
+        },{dx,dy})
+      }
+      const beforeVertical=page.url()
+      await dispatchSwipe(profile.locator('[data-coach-greeting-portrait-space]'),8,110)
+      assert.equal(page.url(),beforeVertical,'Vertical touch must not navigate')
       let activeCoach=personaId
-      for(const [direction,destination] of [['next','harry'],['previous',personaId]]){
+      for(const [mode,direction,destination] of [['arrow','next','harry'],['arrow','previous',personaId],['swipe','next','harry'],['swipe','previous',personaId]]){
         const portrait=page.locator('[data-my-coach-greeting-gate="'+activeCoach+'"]')
         await portrait.locator('[data-coach-greeting-play]:enabled').waitFor()
         pendingDraftCoach=destination
-        await portrait.locator('[data-coach-greeting-'+direction+']').click()
+        if(mode==='arrow')await portrait.locator('[data-coach-greeting-'+direction+']').click()
+        else await dispatchSwipe(portrait.locator(direction==='next'?'[data-coach-greeting-portrait-space]':'[data-coach-profile-v2] h2'),direction==='next'?-120:120,8)
         await page.waitForURL(url=>url.pathname==='/'+routeLocale+'/coaching/sessions'&&url.searchParams.get('coach')===destination)
         const url=new URL(page.url())
         assert.equal(url.searchParams.get('coach'),destination)

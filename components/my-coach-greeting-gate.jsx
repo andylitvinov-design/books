@@ -74,9 +74,9 @@ const words={
 // Presentation-only UI: use the same public favorite list as the catalog.
 const PROFILE_FAVORITES_KEY='hh-my-coach-favorites-v1'
 const profileWords={
- en:{presentation:'Presentation',pause:'Pause',talk:'Talk',favorite:'Favorite coach',share:'Share coach',copied:'Public link copied.',shareError:'Copy this public link:',topics:{clarity:'Clarity',resilience:'Balance',relationships:'Relationships',career:'Career',meaning:'Meaning',habits:'Habits',creativity:'Creativity',decisions:'Decisions'}},
- ru:{presentation:'Презентация',pause:'Пауза',talk:'Общаться',favorite:'Избранный коуч',share:'Поделиться коучем',copied:'Публичная ссылка скопирована.',shareError:'Скопируйте публичную ссылку:',topics:{clarity:'Ясность',resilience:'Баланс',relationships:'Отношения',career:'Карьера',meaning:'Смысл',habits:'Привычки',creativity:'Творчество',decisions:'Решения'}},
- es:{presentation:'Presentación',pause:'Pausa',talk:'Hablar',favorite:'Coach favorito',share:'Compartir coach',copied:'Enlace público copiado.',shareError:'Copia este enlace público:',topics:{clarity:'Claridad',resilience:'Equilibrio',relationships:'Relaciones',career:'Carrera',meaning:'Sentido',habits:'Hábitos',creativity:'Creatividad',decisions:'Decisiones'}},
+ en:{about:'About me',topicsLabel:'Coaching topics',pause:'Pause',talk:'Talk',favorite:'Favorite coach',share:'Share coach',copied:'Public link copied.',shareError:'Copy this public link:',topics:{clarity:'Clarity',resilience:'Balance',relationships:'Relationships',career:'Career',meaning:'Meaning',habits:'Habits',creativity:'Creativity',decisions:'Decisions'}},
+ ru:{about:'О себе',topicsLabel:'Темы коучинга',pause:'Пауза',talk:'Общаться',favorite:'Избранный коуч',share:'Поделиться коучем',copied:'Публичная ссылка скопирована.',shareError:'Скопируйте публичную ссылку:',topics:{clarity:'Ясность',resilience:'Баланс',relationships:'Отношения',career:'Карьера',meaning:'Смысл',habits:'Привычки',creativity:'Творчество',decisions:'Решения'}},
+ es:{about:'Sobre mí',topicsLabel:'Temas de coaching',pause:'Pausa',talk:'Hablar',favorite:'Coach favorito',share:'Compartir coach',copied:'Enlace público copiado.',shareError:'Copia este enlace público:',topics:{clarity:'Claridad',resilience:'Equilibrio',relationships:'Relaciones',career:'Carrera',meaning:'Sentido',habits:'Hábitos',creativity:'Creatividad',decisions:'Decisiones'}},
 }
 function readProfileFavorites(){
  try{
@@ -627,10 +627,17 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    // Signing in does not choose a recovery mode or grant voice consent.
    void gate.begin({id:launchIntent.action,locale:lang})
  }
+ // One gesture listener per view: entire public profile or legacy portrait.
+ const swipeHandlers={
+   onTouchStart:beginSwipe,onTouchEnd:endSwipe,
+   onTouchMove:event=>{if(event.touches.length!==1)touchOrigin.current=null},
+   onTouchCancel:()=>{touchOrigin.current=null},
+   onClickCapture:event=>{if(switching.current){event.preventDefault();event.stopPropagation()}},
+ }
  const greetingPlay=<button type="button" className={quickLanding?styles.profilePlay:styles.centerPlay} data-coach-greeting-play
-   disabled={!playerReady||phase==='playing'&&!audioActive} aria-label={!playerReady?t.loading:phase==='playing'?ui.pause:phase==='complete'?ui.replay:t.play} onClick={toggleGreeting}>
+   disabled={!playerReady||phase==='playing'&&!audioActive} aria-label={!playerReady?t.loading:phase==='playing'?ui.pause:quickLanding?profileUi.about+' — '+(phase==='complete'?ui.replay:t.play):phase==='complete'?ui.replay:t.play} onClick={toggleGreeting}>
    {playerReady?(phase==='playing'?<Pause size={quickLanding?20:35} fill="currentColor" aria-hidden="true"/>:<Play size={quickLanding?20:35} fill="currentColor" aria-hidden="true"/>):!quickLanding?<span>{t.loading}</span>:<Play size={20} aria-hidden="true"/>}
-   {quickLanding&&<><span>{phase==='playing'?profileUi.pause:profileUi.presentation}</span>{duration!==null&&<span className={styles.profilePlayTime}>{clockText(duration)}</span>}</>}
+   {quickLanding&&<><span>{phase==='playing'?profileUi.pause:profileUi.about}</span>{duration!==null&&<span className={styles.profilePlayTime}>{clockText(duration)}</span>}</>}
  </button>
  const quickCourseChooser=<button type="button" className={styles.videoLabel} data-coach-greeting-course-badge aria-haspopup="dialog" onClick={event=>{sheetTrigger.current=event.currentTarget;setDialogMode('courses');setSheetOpen(true)}}><GraduationCap size={19} aria-hidden="true"/><span>{quickTitle}</span><ChevronDown size={16} aria-hidden="true"/></button>
  return <div className={styles.screen} data-my-coach-greeting-gate={personaId}
@@ -648,7 +655,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        {primaryNotice&&<p role="status">{primaryNotice}</p>}
        {speechReviewControl}
      </section>:<div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}
-       data-coach-greeting-frame-locked={greetingFrame?'true':undefined} data-approved-quick-layout={quickLanding?'true':undefined} data-coach-profile-v2={quickLanding?'true':undefined}
+       data-coach-greeting-frame-locked={greetingFrame?'true':undefined} data-approved-quick-layout={quickLanding?'true':undefined} data-coach-profile-v2={quickLanding?'true':undefined} data-coach-profile-swipe={quickLanding&&canSwitch?'true':undefined}
+       {...(quickLanding?swipeHandlers:{})}
        style={greetingFrame?{'--hh-greeting-media-ratio':greetingFrame.media,'--hh-greeting-portrait-ratio':greetingFrame.portrait}:undefined}>
        <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true"><MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/></div>
        <div className={styles.cinemaShade} aria-hidden="true"/>
@@ -658,10 +666,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          {quickLanding?greetingPlay:<button type="button" className={styles.settingsTrigger} data-coach-settings-trigger aria-haspopup="dialog" aria-expanded={settingsOpen} aria-label={settingsLabel} onClick={()=>setSettingsOpen(true)}><Settings size={23} aria-hidden="true"/></button>}
        </div>
        <div ref={portraitSpaceRef} className={styles.portraitSpace} data-coach-greeting-portrait-space data-coach-greeting-swipe={canSwitch?'true':undefined}
-         onTouchStart={beginSwipe} onTouchEnd={endSwipe}
-         onTouchMove={event=>{if(event.touches.length!==1)touchOrigin.current=null}}
-         onTouchCancel={()=>{touchOrigin.current=null}}
-         onClickCapture={event=>{if(switching.current){event.preventDefault();event.stopPropagation()}}}>
+         {...(!quickLanding?swipeHandlers:{})}>
          {canSwitch&&<><button type="button" className={styles.coachArrow} data-coach-greeting-previous onClick={()=>switchCoach(-1)} aria-label={t.previous}><ChevronLeft size={25} aria-hidden="true"/></button>
          <button type="button" className={styles.coachArrow} data-coach-greeting-next onClick={()=>switchCoach(1)} aria-label={t.next}><ChevronRight size={25} aria-hidden="true"/></button></>}
          {!quickLanding&&(phase==='preview'||phase==='paused')&&greetingPlay}
@@ -674,7 +679,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        <fieldset className={styles.overlay} disabled={!playerReady} aria-label={label}>
          <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p>{quickLanding&&<p className={styles.profileDescription}>{localCoachText(persona?.description,lang)}</p>}</div>
          {quickLanding&&<>
-           <div className={styles.profileTopics} aria-label={profileUi.presentation}>{profileTopics.map(id=><span key={id}>{profileUi.topics[id]}</span>)}</div>
+           <div className={styles.profileTopics} aria-label={profileUi.topicsLabel}>{profileTopics.map(id=><span key={id}>{profileUi.topics[id]}</span>)}</div>
            <div className={styles.profileBottom} data-coach-profile-bottom>
              <div className={styles.courseHeading}>{quickCourseChooser}</div>
              <button type="button" className={styles.profileTalk} data-coach-profile-chat disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={()=>openAcquaintance(false)}><MessageCircle size={23} aria-hidden="true"/><span>{profileUi.talk}</span></button>

@@ -485,3 +485,6 @@
  .profileBottom .videoLabel svg:first-child{width:17px}.profileTalk svg{width:20px}
  .profileTopics span{padding-inline:8px}
 }
+
+/* Full unbound portrait swipe, without taking over vertical scrolling or pinch zoom. */
+.cinema[data-coach-profile-swipe='true']{touch-action:pan-y pinch-zoom}

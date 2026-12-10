@@ -7,6 +7,8 @@ import {getCoachCourseLaunch,coachCourseLaunchHref,normalizeLaunchCoach,courseLa
 import {coachGreetingIntent,projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry,projectPrimarySessionProgress} from '../lib/coach-course-session-progress.mjs'
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
+import {greetingSwipeDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
+import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry-public.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('legacy program links remain available and business resolves to the eight-session goal course',()=>{
  for(const lang of ['en','ru','es'])for(const [program,count] of [['clarity',3],['business',8],['love',8],['health',8]]){
@@ -719,4 +721,46 @@ test('immersive quick profile preserves the archived greeting and independent co
  assert.match(gate,/aria-pressed=\{favoriteIds.includes\(personaId\)\}/)
  assert.match(css,/\.profileTalk\{border:1px solid #f7e1a0;background:#f7df9b/)
  assert.match(css,/\.profileRail button\{[^}]*width:44px;height:44px/)
+})
+
+test('profile touch gestures navigate both ways and reject vertical, short, multi-touch and control gestures',()=>{
+ const source=read('components/my-coach-greeting-gate.jsx')
+ const handlers=source.slice(source.indexOf(' function beginSwipe('),source.indexOf(' // Preserve the actual preview proportions'))
+ assert.ok(handlers.includes('function endSwipe('))
+ const make=Function('scope','with(scope){'+handlers+';return {begin:beginSwipe,end:endSwipe}}')
+ const scenarios=[
+   {dx:-120,dy:8,expected:1},{dx:120,dy:8,expected:-1},
+   {dx:8,dy:120,expected:0},{dx:80,dy:75,expected:0},
+   {dx:55,dy:0,expected:0},{dx:120,dy:0,expected:0,control:true},
+   {dx:-120,dy:0,expected:0,multi:true},{dx:-120,dy:0,expected:0,wrongId:true},
+   {dx:-120,dy:0,expected:0,cancel:true},{dx:-120,dy:0,expected:0,chosen:true},
+   {dx:120,dy:0,expected:0,switching:true},{dx:-120,dy:0,expected:0,disabled:true},
+   {dx:-120,dy:0,expected:0,stillTouching:true},
+ ]
+ for(const c of scenarios){
+   const calls=[],touchOrigin={current:null},scope={
+     touchOrigin,canSwitch:!c.disabled,chosen:{current:Boolean(c.chosen)},switching:{current:Boolean(c.switching)},
+     greetingSwipeDirection,switchCoach:direction=>calls.push(direction),
+   }
+   const h=make(scope),start={identifier:5,clientX:200,clientY:200}
+   h.begin({target:{closest:()=>c.control?{}:null},touches:c.multi?[start,start]:[start]})
+   if(c.cancel)touchOrigin.current=null
+   h.end({touches:c.stillTouching?[start]:[],changedTouches:[{identifier:c.wrongId?6:5,clientX:200+c.dx,clientY:200+c.dy}]})
+   assert.deepEqual(calls,c.expected?[c.expected]:[])
+   assert.equal(touchOrigin.current,null)
+ }
+ for(let i=0;i<PUBLIC_COACH_RAIL_IDS.length;i++){
+   const id=PUBLIC_COACH_RAIL_IDS[i],n=PUBLIC_COACH_RAIL_IDS.length
+   assert.equal(greetingCoachNeighbor(PUBLIC_COACH_RAIL_IDS,id,1),PUBLIC_COACH_RAIL_IDS[(i+1)%n])
+   assert.equal(greetingCoachNeighbor(PUBLIC_COACH_RAIL_IDS,id,-1),PUBLIC_COACH_RAIL_IDS[(i+n-1)%n])
+ }
+ assert.match(source,/data-coach-profile-swipe=\{quickLanding&&canSwitch\?'true':undefined\}/)
+ assert.match(source,/\{\.\.\.\(quickLanding\?swipeHandlers:\{\}\)\}/)
+ assert.match(source,/\{\.\.\.\(!quickLanding\?swipeHandlers:\{\}\)\}/)
+ assert.match(source,/onTouchMove:event=>\{if\(event\.touches\.length!==1\)touchOrigin\.current=null\}/)
+ assert.match(source,/onTouchCancel:\(\)=>\{touchOrigin\.current=null\}/)
+ assert.match(source,/ru:\{about:'О себе',topicsLabel:/)
+ assert.match(source,/en:\{about:'About me',topicsLabel:/)
+ assert.match(source,/es:\{about:'Sobre mí',topicsLabel:/)
+ assert.match(read('components/my-coach-greeting-gate.module.css'),/\.cinema\[data-coach-profile-swipe='true'\]\{touch-action:pan-y pinch-zoom\}/)
 })
