@@ -826,3 +826,26 @@ test('retargeting and cancelling explicit reviews cannot erase other existing dr
   assert.deepEqual(checked.invalidatedFieldIds,[])
  }
 })
+
+test('natural state words retain exact raw source and canonical reviewed candidate across current Express coaches',()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const [locale,question,words,value] of [
+  ['ru','Как ты себя сейчас чувствуешь?','сжато и тяжело','Напряжение'],
+  ['en','How are you feeling at the moment?','tight and heavy','Tension']
+ ]){
+  const actual=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
+  const field=actual.fields.find(f=>f.id==='opening_preference')
+  assert.ok(field?.options.some(option=>option.value===value),personaId+' '+locale)
+  const checked=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:question},{client:words,inputFinal:true},{client:words}]))
+  const row=checked.rows.find(row=>row.fieldId===field.id)
+  assert.equal(row?.value,value,personaId+' '+locale)
+  assert.equal(checked.attempts[0].text,words)
+  assert.equal(checked.attempts[0].settled,true)
+  const shown=nativeDraftPresentation(createNativeRehearsalCapture(sessionId,actual).snapshot(),checked)
+  assert.deepEqual(shown.draftRowEvidence.find(item=>item.fieldId===field.id),{fieldId:field.id,sequence:2,status:'candidate',value})
+  const failed=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:question},{client:words,inputFinal:true},{inputRejected:true}]))
+  assert.ok(!failed.rows.some(row=>row.fieldId===field.id))
+  assert.ok(!failed.attempts.some(attempt=>attempt.settled))
+  assert.equal(nativeDraftReviewCandidate(actual,question,locale==='ru'?'не сжато и тяжело':'not tight and heavy'),null)
+  assert.equal(nativeDraftReviewCandidate(actual,actual.fields.find(f=>f.id==='practice_permission').question,words),null)
+ }
+})
