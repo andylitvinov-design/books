@@ -38,7 +38,7 @@ export default function DiscoveryCourseHub({locale,outline,released}){
     const lesson=started&&lessons.find(l=>l.activities.some(a=>a.id===started.placementId))
     if(lesson){setLessonId(lesson.id);setWelcomed(true);setActive(started.placementId)}
    }
-  }catch(e){if(!mounted.current||token!==epoch.current)return;owner.current=null;setSnapshot(null);setStatus(e?.status===401?'guest':e?.status===503?'preview':'error')}
+  }catch(e){if(!mounted.current||token!==epoch.current)return;owner.current=null;setSnapshot(null);setStatus(e?.status===401?'guest':e?.code==='DISCOVERY_NOT_RELEASED'?'preview':'error')}
  }
  useEffect(()=>{
   mounted.current=true;void load({resume:true})
@@ -69,7 +69,7 @@ export default function DiscoveryCourseHub({locale,outline,released}){
     if(!edition||!next.runId||next.placementId!==input.placementId||next.definitionId!==input.definitionId)throw Error('DISCOVERY_RUN_UNVERIFIED')
     pending.current=null
     if(next.completed){setActive(null);await load();return}
-    setRun({courseId:outline.courseId,courseTitle:outline.title,locale,runId:next.runId,placementId:input.placementId,definitionKey:test.definitionKey,edition,navigation:{...nav,lessonId:lesson.id,lessonNumber:lesson.number,activePlacementId:input.placementId},title:lesson.number+'/'+lessons.length+' · '+lesson.title,lessonProgress:{done:nav.coverage.covered,total:nav.coverage.configured}})
+    setRun({courseId:outline.courseId,courseTitle:outline.title,locale,runId:next.runId,placementId:input.placementId,definitionKey:test.definitionKey,edition,navigation:{...nav,lessonId:lesson.id,lessonNumber:lesson.number,activePlacementId:input.placementId},title:lesson.number+'/'+lessons.length+' · '+lesson.title,lessonProgress:{done:lesson.activities.filter(a=>a.kind==='assessment'&&(completed(a)||a.id===input.placementId)).length,total:lesson.activities.filter(a=>a.kind==='assessment').length}})
    }else{
     if(!next.enrolled)throw Error('DISCOVERY_ASSIGNMENT_UNVERIFIED')
     setSnapshot(next);setActive(null)
@@ -99,7 +99,7 @@ export default function DiscoveryCourseHub({locale,outline,released}){
  }
  return <main className="hh-app" data-discovery-course={outline.courseId}>
   <section className={styles.panel}><Link href={'/'+locale+'/app/daybook/courses'} prefetch={false}>{t.courses}</Link><h1>{outline.title}</h1><p>{t.modules}: {outline.totals.modules} · {t.lessons}: {outline.totals.lessons} · {t.activities}: {outline.totals.activities} · {t.tests}: {outline.totals.tests}</p><p>{t.privacy}</p>
-   {status==='preview'?<p>{t.preview}</p>:status==='loading'?<p aria-live="polite">{t.loading}</p>:status==='guest'?<><p>{t.guest}</p><Link href={'/'+locale+'/app/portrait'}>{t.signIn}</Link> <button onClick={()=>void load({resume:true})}>{t.retry}</button></>:status==='error'?<><p role="alert">{t.error}</p><button onClick={()=>void load({resume:true})}>{t.retry}</button></>:!snapshot?.enrolled?<><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {t.consent}</label><button className="hh-primary" disabled={!consent||busy} onClick={()=>void command({action:'enroll',consent:true,acceptUnavailable:true})}>{t.start}</button></>:<p>{t.coverage}: {snapshot.progress.filter(p=>p.completed).length}/{outline.totals.activities} · {t.tests}: {snapshot.battery.totals.available}/{outline.totals.tests} {t.pending==='Pending'?'':' '}</p>}{alert}
+   {status==='preview'?<p>{t.preview}</p>:status==='loading'?<p aria-live="polite">{t.loading}</p>:status==='guest'?<><p>{t.guest}</p><Link href={'/'+locale+'/app/portrait'}>{t.signIn}</Link> <button onClick={()=>void load({resume:true})}>{t.retry}</button></>:status==='error'?<><p role="alert">{t.error}</p><button onClick={()=>void load({resume:true})}>{t.retry}</button></>:!snapshot?.enrolled?<><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> {t.consent}</label><button className="hh-primary" disabled={!consent||busy} onClick={()=>void command({action:'enroll',consent:true,acceptUnavailable:true})}>{t.start}</button></>:<p>{t.coverage}: {snapshot.progress.filter(p=>p.completed).length}/{outline.totals.activities} · {t.tests}: {snapshot.battery.totals.available}/{outline.totals.tests} </p>}{alert}
   </section>
   {outline.modules.map((m,i)=><section className={styles.panel} key={m.id}><h2>{i+1}. {m.title}</h2>{m.lessons.map(l=>{const done=l.activities.filter(completed).length,started=l.activities.some(a=>progress.get(a.id)?.currentRunId);return <details key={l.id}><summary>{l.number}. {l.title}{snapshot?.enrolled?' · '+done+'/'+l.activities.length:''}</summary>{l.activities.map(a=><p key={a.id}>{a.title} · {t[a.kind]}{a.questionCount?' · '+t.questions+': '+a.questionCount:''}{a.kind==='assessment'?(snapshot?available(a)?'':' · '+t.unavailable:a.held||!a.hasLocalePin?' · '+t.candidate:''):''}</p>)}{snapshot?.enrolled&&status==='ready'&&<button type="button" className="hh-primary" style={{width:'100%',background:'#18764d',color:'#fff'}} disabled={busy} onClick={()=>choose(l)}>{done===l.activities.length?t.review:done||started?t.resume:t.open}</button>}</details>})}</section>)}
  </main>
