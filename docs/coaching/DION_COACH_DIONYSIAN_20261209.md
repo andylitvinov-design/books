@@ -32,3 +32,10 @@ Run node scripts/generate-coach-module-index.mjs --check; node scripts/check-coa
 
 ## Follow-up: static editorial launch candidate (2026-12-10)
 Three exact first-party WebP assets under `public/images/holistic-house/my-coach-motion/dion/` preserve the two owner-approved V2 sources and a lightweight 456x510 directory derivative. The public editorial projection can show an independently pinned still without claiming motion acceptance. The new hash/size and projection test keeps all five admission gates false; no video or speech is simulated. The existing read-only audio archive may be populated only through the existing approved region/quota/free recording route. Real provider auditions and native device verification remain required. No new spending or extra production deployment.
+
+## Owner-approved short introduction (2026-12-10, v18)
+RU: Привет! Я Дион. Ну что, чего тебе хочется? Любви? Свободы? Приключений? Или просто снова почувствовать вкус к жизни?
+EN: Hi! I'm Dion. So, what are you craving? Love? Freedom? Adventure? Or just a taste for life again?
+ES: ¡Hola! Soy Dion. Y bien, ¿qué te apetece? ¿Amor? ¿Libertad? ¿Aventuras? ¿O simplemente volver a saborear la vida?
+
+Target approximately 12 seconds (not measured): playful natural baritone, direct gaze, slight smile; no lecture. Keep Rasalgethi RU/EN and no ES audio until reviewed. The existing v17 recordings remain immutable and available through their original read-only archive aliases; v18 uses a separate recording key and is the only current synthesis identity. All five session-admission gates remain false. After ordinary CI and production release, record v18 RU/EN using the existing fixed-text region/quota-gated Free route, then verify MP3 archive and listen on native devices. No additional providers or paid service activation.
