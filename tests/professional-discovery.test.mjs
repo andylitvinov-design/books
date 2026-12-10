@@ -24,11 +24,11 @@ test('exact frequency, negative direction, missing and incomparable observations
  a=recordCheckin(a,'tension',8);b=recordCheckin(b,'tension',3);assert.deepEqual(compareCheckin(CHECKINS[1],a,b,true),{delta:-5,beneficial:5})
 })
 test('progress, consented choice, focus limit, no aggregate personal grade',()=>{
- let w=makeWave('2026-11-01');const module=MODULES[2]
- assert.equal(moduleProgress(module,w).first,0)
- for(const {id,key} of steps(module))w=recordStep(w,id,key,key==='measurement'?{status:'skip'}:key==='barrier'?'unknown':'both')
- assert.equal(moduleProgress(module,w).reviewed,12);assert.equal(moduleProgress(MODULES[0],w).reviewed,0)
- for(const id of module.metricIds.slice(0,3))w=toggleFocus(w,id)
+ let w=makeWave('2026-11-01');const selectedModule=MODULES[2]
+ assert.equal(moduleProgress(selectedModule,w).first,0)
+ for(const {id,key} of steps(selectedModule))w=recordStep(w,id,key,key==='measurement'?{status:'skip'}:key==='barrier'?'unknown':'both')
+ assert.equal(moduleProgress(selectedModule,w).reviewed,12);assert.equal(moduleProgress(MODULES[0],w).reviewed,0)
+ for(const id of selectedModule.metricIds.slice(0,3))w=toggleFocus(w,id)
  assert.equal(w.focus.length,2);assert.equal(planFor(w,w.focus[0],'ru').days.length,7)
  w=recordStep(w,w.focus[0],'action','none');assert.equal(w.focus.length,1)
  const s={version:2,waves:[w]};assert.equal(validateState(s,'2026-12-10'),true);assert.equal(validateState({...s,employeeId:'x'},'2026-12-10'),false)
