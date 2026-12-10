@@ -10,6 +10,7 @@ import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import { resolveCoachSelection } from '@/lib/coaching/persona-registry.mjs'
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import { goalTopicById } from '@/lib/coaching/coach-program-topics.mjs'
+import {isQuickGoalCoachingQuery} from '@/lib/coaching/coach-quick-goal-entry.mjs'
 import styles from './page.module.css'
 import { metadataBaseFor } from '@/data/site-metadata'
 
@@ -37,6 +38,7 @@ export default async function PublicCoachingPage({params,searchParams}){
  const {locale}=await params
  if(!locales.includes(locale))notFound()
  const query=await searchParams
+ if((query?.entry==='goal-coaching'||Array.isArray(query?.entry)&&query.entry.includes('goal-coaching'))&&!isQuickGoalCoachingQuery(query))notFound()
  const discoveryContext=discoveryLesson(query?.selfDiscoveryLesson)
  const selection=resolveCoachSelection(query)
  const day=clarityDay(query?.clarityDay),courseRunId=clarityResumeRunId(query?.courseRunId)
