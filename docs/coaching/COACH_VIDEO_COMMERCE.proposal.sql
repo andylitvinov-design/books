@@ -50,7 +50,8 @@ create table app_private.coach_video_orders (
  provider_id text unique, archive_token uuid, asset_sha256 text check(asset_sha256 ~ '^[a-f0-9]{64}$'), bytes integer check(bytes between 1024 and 12000000),
  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
  unique(account_id,operation_id), foreign key(account_id,operation_id) references app_private.video_credit_charges(account_id,operation_id),
- check(status<>'ready' or (provider_id is not null and asset_sha256 is not null and bytes is not null))
+ check(status<>'ready' or (provider_id is not null and asset_sha256 is not null and bytes is not null)),
+ check((asset_sha256 is null)=(bytes is null))
 );
 create index coach_video_order_owner_idx on app_private.coach_video_orders(account_id,created_at desc);
 create index coach_video_order_state_idx on app_private.coach_video_orders(status,created_at);
