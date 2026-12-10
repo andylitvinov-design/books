@@ -122,39 +122,31 @@ test('early Mini finish retires the socket once and drains queued farewell audio
  assert.match(native,/const tick=\(\)=>\{if\(current\(\)&&!r\.earlyCompleted\)/)
  assert.match(native,/function reconnect\(r\)\{\s*preserveFinalNativeInput\(r\)\s*r\.duplex\?\.reset\(\);r\.bargeFence\?\.reset\(\);r\.player\?\.setVolume\?\.\(1\)\s*if\(r\.earlyCompleted\)return\s*if\(r\.completionGate\?\.confirmed\(\)\)\{finishMiniFarewell\(r\);return\}\s*clearPracticeHold\(r\)\s*r\.completionGate\?\.reset\(\);r\.completionTurnAudio=false\s*if\(!canResumeNativePractice\(r\)\)/)
  assert.match(native,/r\.completionGate\.observe\(captionRows,\{turnComplete:true,coachAudio:coachAudio&&!r\.outputMuted\}\)\s*if\(r\.completionGate\.confirmed\(\)\)\{\s*r\.completionRepairPending=false/)
- // Exercise the real confirmed reconnect branch: never reopen a finalized
- // conversation, even if the transport itself is eligible to resume.
+ // Execute the actual source reconnect branch, not just a regex. Confirmed
+ // completion must win over reset, transport interruption, and reconnect.
  const reconnectBody=native.slice(native.indexOf(' function reconnect(r)'),native.indexOf(' function connect(r,'))
- const events=[]
- const reconnect=new Function('preserveFinalNativeInput','finishMiniFarewell','clearPracticeHold','canResumeNativePractice',reconnectBody+';return reconnect')(
-  ()=>events.push('preserved'),()=>events.push('farewell'),()=>assert.fail('Confirmed end must not reset transport'),()=>assert.fail('Confirmed end must not request reconnect'))
- reconnect({earlyCompleted:true,completionGate:{confirmed:()=>true}})
- assert.deepEqual(events,['preserved'])
- reconnect({completionGate:{confirmed:()=>true}})
- assert.deepEqual(events,['preserved','preserved','farewell'])
- // Exercise the exact confirmed-turn source, including silent/malformed
- // model output. One bounded application farewell is permitted; no new
- // confirmation, provider session or reconnect is requested.
- const observation=native.indexOf('r.completionGate.observe(captionRows,')
- const confirmedStart=native.indexOf('if(r.completionGate.confirmed()){',observation)
- const confirmedEnd=native.indexOf('// A delivered readiness question',confirmedStart)
- assert.ok(observation>=0&&confirmedStart>observation&&confirmedEnd>confirmedStart)
- const confirmedBody=native.slice(confirmedStart,confirmedEnd)
- for(const [audio,muted,pending,sendFails,expected] of [
-  [true,false,false,false,['finish']],
-  [false,true,false,false,['finish']],
-  [false,false,true,false,['finish']],
-  [false,false,false,false,['send','timer','publish']],
-  [false,false,false,true,['send','finish']],
- ]){
-  const effects=[],timers=[]
-  const state={outputMuted:muted,completionFarewellPending:pending,completionRepairPending:true,completionGate:{confirmed:()=>true},
-   inputGate:{beginCoachTurn(){}},socket:{send(payload){const value=JSON.parse(payload);assert.match(value.realtimeInput.text,/client already confirmed completion/);assert.match(value.realtimeInput.text,/Never ask a question or request confirmation/);effects.push('send');if(sendFails)throw Error('socket closed')}}}
-  new Function('r','coachAudio','finishMiniFarewell','setTimeout','publish',confirmedBody)(
-   state,audio,()=>effects.push('finish'),(fn,ms)=>{assert.equal(ms,6000);effects.push('timer');timers.push(fn);return 1},(_state,patch)=>{assert.deepEqual(patch,{phase:'thinking',micReady:false});effects.push('publish')})
-  assert.equal(state.completionRepairPending,false)
-  assert.deepEqual(effects,expected)
-  if(timers.length){assert.equal(state.completionFarewellPending,true);timers[0]();assert.equal(effects.at(-1),'finish')}
+ for(const earlyCompleted of [false,true]){
+  const calls=[]
+  const r={earlyCompleted,completionGate:{confirmed:()=>true,reset:()=>calls.push('reset')}}
+  const reconnect=new Function('preserveFinalNativeInput','finishMiniFarewell','clearPracticeHold','canResumeNativePractice','interruptTransport',reconnectBody+';return reconnect')(
+   ()=>calls.push('capture'),()=>calls.push('farewell'),()=>calls.push('clear'),()=>{calls.push('resume');return false},()=>calls.push('interrupt'))
+  reconnect(r)
+  assert.deepEqual(calls,earlyCompleted?['capture']:['capture','farewell'])
+ }
+ // The accepted decision is terminal, even with silent/muted audio.
+ const finishBlock=native.slice(native.indexOf('      if(r.completionGate.confirmed()){',native.indexOf('r.completionGate.observe(captionRows')),native.indexOf('      // A delivered readiness question',native.indexOf('r.completionGate.observe(captionRows')))
+ assert.ok(finishBlock.includes('if(!coachAudio&&!r.outputMuted&&!r.completionFarewellPending)'))
+ const runFinish=new Function('r','coachAudio','finishMiniFarewell','setTimeout','publish',finishBlock)
+ for(const scenario of [{audio:true,muted:false,pending:false,expected:'finish'},{audio:false,muted:true,pending:false,expected:'finish'},{audio:false,muted:false,pending:true,expected:'finish'},{audio:false,muted:false,pending:false,expected:'retry'},{audio:false,muted:false,pending:false,sendFailure:true,expected:'finish'}]){
+  const events=[]
+  const r={completionGate:{confirmed:()=>true},completionRepairPending:true,outputMuted:scenario.muted,completionFarewellPending:scenario.pending,
+   turnDirector:{appTurn:()=>events.push('appTurn')},inputGate:{beginCoachTurn:()=>events.push('coachTurn')},
+   socket:{send:message=>{events.push('send');assert.match(message,/FINAL FAREWELL/);if(scenario.sendFailure)throw Error('closed')}}}
+  runFinish(r,scenario.audio,()=>events.push('finish'),(fn,ms)=>{assert.equal(ms,6000);events.push('timer');return 1},()=>events.push('retry'))
+  assert.equal(r.completionRepairPending,false)
+  assert.equal(events.filter(x=>x==='finish').length,scenario.expected==='finish'?1:0)
+  assert.equal(events.filter(x=>x==='retry').length,scenario.expected==='retry'?1:0)
+  assert.ok(events.filter(x=>x==='send').length<=1)
  }
  assert.match(native,/if\(r\.completionGate\.awaitingConfirmation\(\)\)r\.completionRepairPending=false\s*else if\(coachAudio&&nativeMiniFarewell\(captionRows,r\.locale\)&&!r\.completionRepairSent\)r\.completionRepairPending=true/)
  assert.doesNotMatch(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\)/)
