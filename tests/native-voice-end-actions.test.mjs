@@ -107,14 +107,16 @@ test('Mini recognizes a completed farewell but never a question, quoted example 
 test('early Mini finish retires the socket once and drains queued farewell audio',()=>{
  const body=native.slice(native.indexOf(' function finishMiniFarewell(r)'),native.indexOf(' function park(r,options)'))
  for(const playing of [true,false]){
-  const events=[]
+  const events=[],timers=[]
   const r={socket:{close:()=>events.push('closed')},ready:true,closed:false,resumeHandle:'resume',interval:1,reconnectTimer:2,setupTimer:3,socketErrorTimer:4,practicePacer:{reset:()=>events.push('pacer')},player:{playing}}
-  const finish=new Function('nativeWindow','clearInterval','clearTimeout','releaseCapture','publish','stop',body+';return finishMiniFarewell')(r,()=>events.push('interval'),()=>events.push('timer'),()=>events.push('mic'),()=>events.push('publish'),()=>events.push('ended'))
+  const finish=new Function('nativeWindow','clearInterval','clearTimeout','releaseCapture','publish','stop','setTimeout',body+';return finishMiniFarewell')(r,()=>events.push('interval'),()=>events.push('timer'),()=>events.push('mic'),()=>events.push('publish'),()=>events.push('ended'),(fn,ms)=>{assert.equal(ms,20000);timers.push(fn);return 1})
   finish(r);finish(r)
   assert.equal(r.earlyCompleted,true);assert.equal(r.ready,false);assert.equal(r.socket,null);assert.equal(r.resumeHandle,null)
   assert.equal(events.filter(x=>x==='closed').length,1)
   assert.ok(events.includes('mic'));assert.ok(events.includes('interval'));assert.ok(events.includes('pacer'))
   assert.equal(events.includes('ended'),!playing)
+  assert.equal(timers.length,playing?1:0)
+  if(playing){timers[0]();assert.equal(events.filter(x=>x==='ended').length,1)}
  }
  assert.match(native,/onEnd:\(\)=>\{if\(current\(\)\)\{if\(r\.earlyCompleted\)\{stop\(r\);return\}/)
  assert.match(native,/const tick=\(\)=>\{if\(current\(\)&&!r\.earlyCompleted\)/)

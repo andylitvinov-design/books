@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {COACH_LIVE_VOICE_PROFILES,normalizeStoredCoachLiveVoice} from '../lib/coaching/coach-live-voice-profiles.mjs'
 import {coachLiveVocalDelivery,coachVocalDelivery} from '../lib/coaching/gemini-voice-catalog.mjs'
-import {defaultCoachSpeechStyle,coachSpeechStyleInstruction} from '../lib/coaching/coach-speech-style.mjs'
+import {defaultCoachSpeechStyle,coachSpeechStyleInstruction,coachTextStyleInstruction} from '../lib/coaching/coach-speech-style.mjs'
 
 test('approved live voice composes exactly one canonical style; recorded and held voice paths do not change',()=>{
  for(const p of COACH_LIVE_VOICE_PROFILES){
@@ -44,4 +44,22 @@ test('editorial reader uses one approved lookup and both seed entry points share
  const seed=read('scripts/seed-coach-speech-style.mjs')
  assert.match(seed,/v\.safe_config->'liveDelivery'=d\.profile/)
  assert.match(seed,/not \(v\.safe_config \? 'liveSpeechStyle'\)/)
+})
+
+
+test('written Gemini uses the same reviewed wording revision across persona and locale without acoustic commands',()=>{
+ for(const p of COACH_LIVE_VOICE_PROFILES){
+  const {personaId,locale,voiceName}=p
+  const style=defaultCoachSpeechStyle(personaId,locale)
+  const tuned={...style,revision:9,coaching:{...style.coaching,wordMax:48}}
+  const stored=normalizeStoredCoachLiveVoice({voice_profile_key:p.profileKey,provider_voice_ref:voiceName,editorial_status:'approved',profile:p,speech_style:tuned},personaId,locale)
+  const text=coachTextStyleInstruction(personaId,locale,'coaching',stored)
+  assert.ok(text.includes('/ '+personaId+' / '+locale+' / coaching / revision '+(stored?9:1)))
+  assert.match(text,/written words/)
+  assert.match(text,/soft targets/)
+  assert.match(text,/exact scenario checkpoints/)
+  assert.doesNotMatch(text,/VOICE DELIVERY PROFILE|Vocal delivery:|spoken words/)
+  if(stored)assert.match(text,/–48 written words/)
+  assert.equal(coachTextStyleInstruction(personaId,locale,'coaching',{source:'database-verified',speechStyle:{...tuned,personaId:'wrong'}}),coachTextStyleInstruction(personaId,locale))
+ }
 })
