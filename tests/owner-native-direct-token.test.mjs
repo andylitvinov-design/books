@@ -810,3 +810,53 @@ test('Phase 0 only delivers a single verified invitation and acknowledgement, pr
   }
  }
 })
+
+// Staged audition is an independent owner-only test; never public admission.
+test('held Carmen and Cleopatra use exact source-owned voices only in staged audition',async()=>{
+ const {readStagedCoachAuditionEntry,stagedCoachAuditionDescriptor,stagedCoachAuditionSetup}=await import('../lib/coaching/staged-coach-audition.mjs')
+ const {COACH_MODULE_REGISTRY}=await import('../lib/coaching/coach-module-admission.mjs')
+ const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
+ const {lockedCoachSessionVoice}=await import('../lib/coaching/gemini-voice-catalog.mjs')
+ for(const [personaId,voiceName,presentationVersion,identity] of [['carmen','Despina','v15','vitality'],['cleopatra','Callirrhoe','v16','sovereignty']]){
+  if(COACH_MODULE_REGISTRY.isAdmitted(personaId))continue // already released: no staged audition
+  assert.ok(!PUBLIC_COACH_PERSONA_IDS.includes(personaId))
+  for(const locale of ['ru','en']){
+   const entry={type:'hh_staged_coach_audition_enter',accountId:'owner',personaId,locale,adult:true,nonpersonalOnly:true,voiceConsent:true}
+   assert.equal(lockedCoachSessionVoice(personaId,locale),null)
+   assert.equal(stagedCoachAuditionDescriptor(personaId,locale).voiceName,voiceName)
+   const selection=readStagedCoachAuditionEntry(JSON.stringify(entry),'owner')
+   for(const patch of [{voiceConsent:false},{adult:false},{nonpersonalOnly:false},{locale:'es'},{accountId:'other'},{personaId:'dion'},{voiceName:'Kore'}])assert.throws(()=>readStagedCoachAuditionEntry(JSON.stringify({...entry,...patch}),'owner'))
+   assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,type:'hh_anti_stress_native_enter',courseSessionId:'acquaintance_public'}),'owner','acquaintance'))
+   assert.throws(()=>stagedCoachAuditionSetup({...selection,voiceName:'Kore'}))
+   const now=Date.now();let calls=0
+   await assert.rejects(issueOwnerNativeDirectToken(project,selection,'acquaintance',now+180000,{now,fetcher:async()=>{throw Error('must not mint')}}))
+   await assert.rejects(issueOwnerNativeDirectToken(project,selection,'acquaintance',now+180000,{now,stagedAudition:true,transcriptionVocabularyProfile:'hh-native-asr-vocabulary-v1',fetcher:async()=>{calls++;throw Error('unexpected provider')}}),/NATIVE_TOKEN_LOCAL_SETUP/)
+   assert.equal(calls,0)
+   const token=await issueOwnerNativeDirectToken(project,selection,'acquaintance',now+180000,{now,stagedAudition:true,fetcher:async(url,options)=>{
+    calls++
+    const body=JSON.parse(options.body),setup=body.bidiGenerateContentSetup
+    assert.equal(body.uses,1);assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voiceName)
+    assert.deepEqual(setup.tools,[]);assert.match(setup.systemInstruction.parts[0].text,new RegExp(identity,'i'))
+    assert.match(setup.systemInstruction.parts[0].text,/49-skill profile/)
+    assert.match(setup.systemInstruction.parts[0].text,/fictional|imaginary/i)
+    assert.match(setup.systemInstruction.parts[0].text,/No personal protocol/)
+    return {ok:true,json:async()=>({name:credential})}
+   }})
+   assert.equal(calls,1);assert.equal(token.voiceName,voiceName);assert.equal(token.voiceDelivery,null)
+   assert.equal(token.audition.presentationVersion,presentationVersion);assert.equal(token.sessionSeconds,180)
+   assert.equal(token.expressReview,undefined);assert.equal(token.transcriptionVocabularyProfile,undefined);assert.ok(!COACH_MODULE_REGISTRY.isAdmitted(personaId))
+  }
+ }
+ assert.equal(stagedCoachAuditionDescriptor('mira','ru'),null)
+ assert.equal(stagedCoachAuditionDescriptor('carmen','es'),null)
+})
+test('staged audition route uses verified owner, exact mode and existing reservation',()=>{
+ const route=readFileSync(new URL('../app/api/app/my-coach/native-live-token/route.js',import.meta.url),'utf8')
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ assert.match(route,/verifiedCoachingQuotaOwner\(actor\)/)
+ assert.match(route,/search==='\?mode=coach-audition'/)
+ assert.ok(server.indexOf('if(!verifiedCoachingQuotaOwner(actor))')<server.indexOf('readStagedCoachAuditionEntry(JSON.stringify(body)'))
+ assert.match(server,/if\(!stagedAudition\)\{/)
+ assert.match(server,/stagedAudition\?null:issueExpressReviewGrant/)
+ assert.match(server,/await reserve\(config,actor,project,program,transportSeconds\)/)
+})
