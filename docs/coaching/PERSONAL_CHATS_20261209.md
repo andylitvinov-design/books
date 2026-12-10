@@ -1,0 +1,8 @@
+# Personal Chats · coaches and courses
+
+Owner request 9 December 2026. In the existing Messenger `?section=chats`, the personal Chats folder has two accessible subtabs: Coaches and Courses. Existing AI, Orders, Clients and News remain intact. The separate shared-dock change should target the existing `/{locale}/app/messages?section=chats` route, not create another messenger.
+
+- Empty guest/verified empty Coaches: Start talking to a coach for free. Empty Courses: free Self Discovery and Reiki Practitioner. No offers masquerading as empty history on failed/partial reads. A real started/acknowledged draft or reviewed saved protocol creates an actual coach row, newest first, one per registered public persona, with exact protected protocol links. Resume/call uses the existing authorized persona route and its own recovery rules; no new transport or invented text-chat route. Text Gemini conversation history is a separate dependency.
+- Existing account-bound enrollments and run projections drive course rows and progress. No fake enrollments; no guesses about unknown progress. Support companion stays consent-gated, no provider spend or schema changes.
+- Existing repositories remain authoritative; new GET only returns minimized history metadata. Scan is limited to five pages per source, flags partial, full archive remains accessible. Guest has no private data. Verify account crossover and 320–430 px mobile layouts RU/EN/ES.
+- Isolated model checks passed in staging JS execution; Node/Next/browser and exact-head protected CI still required. Existing archive and course links must be checked from signed-in test accounts; no LIVE claim until production release evidence. 
