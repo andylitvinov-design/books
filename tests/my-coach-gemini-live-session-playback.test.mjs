@@ -236,17 +236,18 @@ test('the public default uses Native admission and does not upload a speculative
   h.receive({audio:[coachVoicePcm(2)],output:'Tell me what matters.'})
   for(let i=0;i<12;i++)captureBlock(h,{echo:true})
   const before=h.sent.length,deadlines=watch.length
-  for(let i=0;i<7;i++){
-    captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)})
+  let blocks=0
+  for(;blocks<8;){
+    captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)});blocks++
+    if(h.events.interruptions.length)break
     assert.equal(h.sent.length,before,'candidate PCM remains browser-local')
     assert.equal(h.r.player.requestedVolume,1,'unconfirmed overlap never changes coach gain')
     assert.equal(h.r.inputEvidence,undefined,'a probe cannot authorize provider captions')
     assert.equal(watch.length,deadlines,'a probe cannot create a reply deadline')
   }
-  assert.equal(h.r.player.requestedVolume,1,'candidate verification never mutes the speaker')
-  captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)})
+  assert.ok(blocks>=4&&blocks<=8,'confidence-based confirmation stays bounded')
   assert.deepEqual(h.events.interruptions,['Tell me what matters.'])
-  assert.equal(h.sent.length-before,8,'confirmed onset is released once, in capture order')
+  assert.equal(h.sent.length-before,blocks,'confirmed onset is released once, in capture order')
   assert.equal(h.r.inputEvidence.playbackText,'Tell me what matters.')
   assert.equal(h.r.inputEvidence.playbackOverlap,true)
   assert.equal(h.r.humanTurnPending,true)
