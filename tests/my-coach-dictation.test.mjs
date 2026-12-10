@@ -398,7 +398,7 @@ test('Gemini retry waits for actual eligibility and prefers admitted Live while 
   assert.ok(toggle.indexOf('if(selectedGeminiEngine){')<
     toggle.indexOf('if(geminiAvailabilityInFlightRef.current)return'))
   const fromProbe=toggle.indexOf('await readGeminiEngineStatus(checkController.signal)')
-  const checked=toggle.indexOf('if(!status.capabilities.gemini_live_free&&!status.capabilities.gemini_free)')
+  const checked=toggle.indexOf('if(!status.capabilities.gemini_live_free&&(!status.capabilities.gemini_free||!freeWrittenChatAllowed))')
   const selected=toggle.indexOf("setCoachEngine(chooseLive?'gemini_live_free':'gemini_free')")
   assert.ok(fromProbe>0&&checked>fromProbe&&selected>checked)
   const preflight=toggle.slice(toggle.indexOf('if(geminiAvailabilityInFlightRef.current)return'),checked)

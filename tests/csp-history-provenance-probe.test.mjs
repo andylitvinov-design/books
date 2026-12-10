@@ -48,7 +48,7 @@ test('CSP browser audit identifies the actual My Coach home and keeps visible he
   const audit = readFileSync(new URL('../scripts/verify-release-reaudit.mjs',import.meta.url),'utf8');
   const history = readFileSync(new URL('../scripts/csp-history-provenance-probe.mjs',import.meta.url),'utf8');
   assert.match(catalog,/<main[^>]*data-my-coach-catalog/);
-  for (const marker of ['data-my-coach-hero', 'data-my-coach-rail', 'my-coach-heading']) {
+  for (const marker of ['data-my-coach-hero', 'data-my-coach-rail', 'my-coach-heading', 'data-my-coach-course-link', 'data-my-coach-landing-mode']) {
     assert.ok(catalog.includes(marker), 'Real catalog must retain ' + marker);
     assert.ok(helper.includes(marker), 'Browser helper must verify ' + marker);
   }

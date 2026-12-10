@@ -3,10 +3,27 @@
 import {setTimeout as sleep} from 'node:timers/promises';
 import {request} from 'node:https';
 import {gunzipSync} from 'node:zlib';
+import {verifyPublicWebpackBootstrap} from '../lib/public-webpack-bootstrap-integrity.mjs';
 
 const base=new URL(process.env.HH_CACHE_BASE_URL||'https://holistichouse.vercel.app');
 if(base.protocol!=='https:'||base.username||base.password||base.pathname!=='/'||base.search||base.hash)throw Error('HH_CACHE_BASE_URL must be a bare HTTPS origin');
 const paths=['en','ru','es'].flatMap(locale=>['/'+locale+'/my-coach','/'+locale+'/my-coach/programs','/'+locale+'/services']);
+// Fetch only the signed runtime, once per exact URL for this acceptance run.
+const downloaded=new Map();
+function downloadRuntime(path){
+ if(!downloaded.has(path))downloaded.set(path,(async()=>{
+  const target=new URL(path,base);
+  if(target.origin!==base.origin)throw Error('webpack runtime must be same-origin');
+  const res=await fetch(target,{redirect:'manual',signal:AbortSignal.timeout(15000)});
+  if(res.status!==200 || !/^(?:application|text)\/(?:x-)?(?:java|ecma)script\b/i.test(res.headers.get('content-type')||'')){
+   await res.body?.cancel();
+   throw Error('invalid webpack runtime response: '+res.status);
+  }
+  // fetch decodes transport compression before hashing, as the browser does.
+  return Buffer.from(await res.arrayBuffer());
+ })());
+ return downloaded.get(path);
+}
 async function probe(path,accept){
  const start=performance.now();
  return new Promise((resolve,reject)=>{
@@ -14,7 +31,7 @@ async function probe(path,accept){
    const ttfbMs=Math.round(performance.now()-start),chunks=[];
    res.on('data',chunk=>chunks.push(chunk));
    res.on('error',reject);
-   res.on('end',()=>{
+   res.on('end',async()=>{
     try{
      const h=res.headers,wire=Buffer.concat(chunks),encoding=h['content-encoding']||'identity';
      const policy=h['cache-control']||'',csp=h['content-security-policy']||'',vary=h.vary||'',edge=h['x-vercel-cache']||'';
@@ -28,7 +45,12 @@ async function probe(path,accept){
      const valid=res.statusCode===200&&/^text\/html\b/i.test(h['content-type']||'')&&!/\b(?:private|no-store)\b/i.test(policy)
        &&!('set-cookie' in h)&&!/(?:^|,)\s*(?:cookie|authorization|\*)\s*(?:,|$)/i.test(vary)
        &&Boolean(scripts)&&!/'(?:nonce-[^']+|unsafe-inline|unsafe-eval)'/i.test(scripts)&&deliveryOk;
-     resolve({status:res.statusCode,edge,policy,ttfbMs,encoding,wireBytes:wire.length,blocking,inlineCss,valid});
+     let runtimeError=null;
+     if(valid){
+       try{await verifyPublicWebpackBootstrap(body,downloadRuntime);}
+       catch(error){runtimeError=error.message;}
+     }
+     resolve({status:res.statusCode,edge,policy,ttfbMs,encoding,wireBytes:wire.length,blocking,inlineCss,valid:valid&&!runtimeError,runtimeError});
     }catch(error){reject(error)}
    });
   });
@@ -50,4 +72,4 @@ for(const path of paths){
   console.log(JSON.stringify({path,accept,pass,attempts}));
  }
 }
-if(failed){console.error('Public HTML LIVE cache/CSS acceptance FAILED; do not report rollout complete.');process.exitCode=1;}
+if(failed){console.error('Public HTML LIVE cache/CSS/runtime-integrity acceptance FAILED; do not report rollout complete.');process.exitCode=1;}
