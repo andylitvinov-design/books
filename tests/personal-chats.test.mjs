@@ -15,3 +15,10 @@ test('show welcome offers only to guests or confirmed complete empty histories',
  assert.equal(emptyChatOffer({guest:true}),true)
  assert.equal(emptyChatOffer({ready:true,count:0}),true)
 })
+
+test('only active ordinary owner draft receives an exact chat handoff',()=>{
+ const rows=projectCoachChats([],[{id,personaId:'max',activeCoachId:'mira',courseSessionId:'introductory',privateHandoff:true,updatedAt:later,turnCount:4},{id:id2,personaId:'mira',courseSessionId:'clarity_day_1',privateHandoff:true,updatedAt:at,turnCount:2}],['max','mira'])
+ assert.equal(rows.find(r=>r.coachId==='mira').sessions[0].canResumeChat,true)
+ assert.equal(rows.find(r=>r.coachId==='max').sessions[0].canResumeChat,undefined)
+ assert.equal(rows.find(r=>r.coachId==='mira').sessions[1].canResumeChat,undefined)
+})
