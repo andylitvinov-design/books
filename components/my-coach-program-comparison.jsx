@@ -65,10 +65,11 @@ export default function CoachProgramComparison({locale='en',coach=null}){
      <span className={styles.art} data-art="business" aria-hidden="true"/>
      <div className={styles.intro}>
       <Link href={'/'+lang+'/my-coach/programs/professional-discovery'} prefetch={false} className={styles.select} data-professional-discovery-entry>
-       <span className={styles.name}>{({ru:'Профессиональное самопознание',en:'Professional Discovery',es:'Autoconocimiento profesional'})[lang]}</span>
-       <span className={styles.description}>{({ru:'16 самостоятельных занятий · личный план развития',en:'16 self-guided lessons · personal growth plan',es:'16 lecciones autónomas · plan personal de desarrollo'})[lang]}</span>
+       <span className={styles.name}>{({ru:'Бизнес-эффективность',en:'Business Effectiveness',es:'Eficacia empresarial'})[lang]}</span>
+       <span className={styles.description}>{({ru:'16 показателей · 4 модуля · личный план',en:'16 indicators · 4 modules · personal plan',es:'16 indicadores · 4 módulos · plan personal'})[lang]}</span>
        <ArrowRight className={styles.chevron} size={19} aria-hidden="true"/>
       </Link>
+      <Link href={'/'+lang+'/my-coach/programs/professional-discovery/organization'} className={styles.programPreviewLink} prefetch={false} data-business-conditions-entry>{({ru:'Для работодателя · условия труда',en:'For employers · working conditions',es:'Para empresas · condiciones laborales'})[lang]}</Link>
      </div>
     </article>
     <SexCoachingCard key={lang} lang={lang}/>

@@ -1,3 +1,4 @@
+<!-- Historical only: superseded by approved V2 in professional-discovery-v2-20261210.md -->
 # Professional Discovery V1 — independent corporate self-development pilot
 
 Owner request 2026-12-10. Concept: https://docs.google.com/document/d/1zBfDOidNEXTfHWB_uzgKXanoq3frethyTq5rQz1la7Q/edit
