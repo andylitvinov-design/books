@@ -244,3 +244,14 @@ test('reviewed and draft protocols are separate accessible tab panels, with revi
   assert.match(render(actual,snapshot(actual)),/data-native-protocol-tab="draft"/,'draft tab remains available before first answer')
  }
 })
+
+test('a previous session snapshot cannot render its history under another protocol',()=>{
+ const actual=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_1','en',{personaId:'mira'})
+ const other=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_3','en',{personaId:'mira'})
+ const shot=nativeDraftPresentation(snapshot(actual),recheckNativeDraftHistory(id,actual,history([{client:'Earlier unrelated sample reply'}],actual)))
+ assert.match(render(actual,shot),/Earlier unrelated sample reply/)
+ const html=render(other,shot)
+ assert.doesNotMatch(html,/Earlier unrelated sample reply/)
+ assert.match(html,/data-native-protocol-tab="final"/)
+ assert.match(html,/data-native-field-status="pending"/)
+})

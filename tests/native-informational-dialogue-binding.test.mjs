@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,matchNativeRehearsalQuestion,nativeDraftQuestionBinding,nativeRehearsalReviewedRow,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,matchNativeRehearsalQuestion,nativeDraftQuestionBinding,nativeDraftReviewQuestionBinding,nativeProtocolSnapshotMatches,nativeScenarioReleaseId,nativeRehearsalReviewedRow,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClaritySupported} from '../lib/coaching/native-attuned-clarity.mjs'
 import {attunedCoachingScenario} from '../lib/coaching/coach-attuned-session-20261205.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
-import {recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
+import {recheckNativeDraftHistory,nativeDraftPresentation} from '../lib/coaching/native-draft-journal.mjs'
 import {createNativeReviewedAutosave,nativeAutoSaveVerifiedProtocol,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeVerifiedEvidence,selectNativeVerifiedPromotion} from '../lib/coaching/native-verified-promotion.mjs'
+import {resolveNativeScenarioSelection,ANTI_STRESS_NATIVE_TOPICS,CLARITY_NATIVE_TOPICS,ACQUAINTANCE_NATIVE_TOPICS} from '../lib/coaching/anti-stress-free-native.mjs'
 import {nativeBackgroundAccent} from '../lib/coaching/coach-background-director.mjs'
 
 const id='00000000-0000-4000-8000-000000000071'
@@ -267,5 +268,56 @@ test('isolated fragments in broad Clarity questions remain reviewable but never 
   assert.equal(nativeVerifiedEvidence(spec,row,source,nativeRehearsalReviewedRow),null)
   const entryCheck={action:'new',source:'automatic'}
   assert.deepEqual(selectNativeVerifiedPromotion(spec,{rows:[row]},{entryCheck,savedEntryCheck:entryCheck},source,nativeRehearsalReviewedRow),[])
+ }
+})
+
+test('natural neutral paraphrases can suggest one field without authorizing a live checkpoint or automatic approval',()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor(locale),field=spec.fields.find(f=>f.id==='feelings')
+  const question=locale==='ru'?'Какие эмоции мог бы испытывать человек в этом примере?':'Which emotions could arise in this example?'
+  const answer=locale==='ru'?'Печально':'Sad'
+  assert.equal(nativeDraftQuestionBinding(spec,question),null)
+  assert.equal(nativeDraftReviewQuestionBinding(spec,question)?.field.id,field.id)
+  const source=raw(spec,[{coach:question},{client:answer}]),row=source.recheck.rows[0]
+  assert.equal(row?.fieldId,field.id);assert.equal(row?.value,answer)
+  assert.equal(source.recheck.attempts[0]?.binding,'review_suggestion')
+  assert.equal(nativeVerifiedEvidence(spec,row,source,nativeRehearsalReviewedRow),null)
+  const d=driver(spec);d.coach(question);d.client(answer)
+  assert.equal(d.capture.snapshot().rows.some(row=>row.fieldId===field.id),false)
+  const previous=locale==='ru'?'Спокойствие':'Calmness'
+  const exact=raw(spec,[{coach:field.question},{client:previous},{coach:question},{client:answer}])
+  assert.equal(exact.recheck.rows[0]?.value,previous)
+  const rejected=raw(spec,[{coach:field.question},{client:previous},{coach:question},{client:answer,inputFinal:true},{inputRejected:true}])
+  assert.equal(rejected.recheck.rows[0]?.value,previous)
+  const ambiguous=locale==='ru'?'Какие эмоции и потребности возникают в этом примере?':'Which emotions and needs arise in this example?'
+  for(const invalid of [ambiguous,question+' '+question,'“'+question+'”',locale==='ru'?'Какие эмоции не возникают в этом примере?':'Which emotions do not arise in this example?'])
+   assert.equal(nativeDraftReviewQuestionBinding(spec,invalid),null)
+ }
+})
+test('native session registry pins browser and server to the same template, not a foreign replay or release',()=>{
+ const courses=[['anti-stress',ANTI_STRESS_NATIVE_TOPICS],['clarity',CLARITY_NATIVE_TOPICS],['acquaintance',ACQUAINTANCE_NATIVE_TOPICS]]
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie','caesar']){
+  const claritySignatures=new Set()
+  for(const [program,topics] of courses)for(const courseSessionId of topics){
+   const dialogueEdition=nativeAttunedClaritySupported(program,courseSessionId,personaId,locale,NATIVE_ATTUNED_CLARITY_EDITION)?NATIVE_ATTUNED_CLARITY_EDITION:null
+   const spec=nativeRuntimeScenarioSpec(program,courseSessionId,locale,{relaxPreferences:courseSessionId==='anti_stress_mini',personaId,compactExpress:true,dialogueEdition})
+   const release=nativeScenarioReleaseId(spec)
+   const server=resolveNativeScenarioSelection({courseSessionId,locale,personaId,scenarioReleaseId:release,...(dialogueEdition?{dialogueEdition}:{})},program)
+   assert.deepEqual(server,spec,program+' '+courseSessionId+' '+personaId+' '+locale)
+   assert.equal(spec.program,program);assert.equal(spec.courseSessionId,courseSessionId)
+   assert.ok(spec.fields.length);assert.equal(new Set(spec.fields.map(f=>f.id)).size,spec.fields.length)
+   if(program==='clarity'){
+    const signature=JSON.stringify(spec.fields.map(f=>[f.id,f.stage]))
+    assert.ok(!claritySignatures.has(signature))
+    claritySignatures.add(signature)
+   }
+   const shot=createNativeRehearsalCapture(id,spec).snapshot()
+   assert.equal(nativeProtocolSnapshotMatches(spec,shot),true)
+   for(const change of [{courseSessionId:'foreign'},{locale:locale==='ru'?'en':'ru'},{version:'foreign'},{releaseId:'foreign'}])
+    assert.equal(nativeProtocolSnapshotMatches(spec,{...shot,...change}),false)
+   const source=raw(spec,[{client:locale==='ru'?'Нейтральная реплика':'Neutral reply'}])
+   assert.equal(nativeDraftPresentation(shot,{...source.recheck,scope:{...source.recheck.scope,sessionId:randomUUID()}}),shot)
+   assert.throws(()=>resolveNativeScenarioSelection({courseSessionId,locale,personaId,scenarioReleaseId:'foreign'},program))
+  }
  }
 })
