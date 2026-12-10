@@ -269,6 +269,32 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),null)
       assert.equal(await quick.getAttribute('aria-hidden'),'true')
       assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')
+      // Owner 10 Dec: one Play above the side rail, a working independent
+      // conversation entry and the original hidden course offers.
+      const profile=page.locator('[data-coach-profile-v2="true"]')
+      await profile.waitFor({state:'visible'})
+      const presentationPlay=profile.locator('[data-coach-greeting-play]')
+      const sideRail=profile.locator('[data-coach-profile-rail]')
+      const chat=profile.locator('[data-coach-profile-chat]')
+      assert.equal(await presentationPlay.count(),1)
+      assert.equal(await profile.locator('[data-coach-settings-trigger]').count(),1)
+      assert.equal(await sideRail.locator('[data-coach-profile-share]').count(),1)
+      assert.equal(await chat.isVisible(),true)
+      const [frame,playBox,railBox,chatBox]=await Promise.all([
+        profile.locator('[data-coach-greeting-media-frame]').boundingBox(),
+        presentationPlay.boundingBox(),sideRail.boundingBox(),chat.boundingBox(),
+      ])
+      assert.ok(frame&&playBox&&railBox&&chatBox,'Profile controls have rendered geometry')
+      assert.ok(playBox.height>=44&&playBox.x+playBox.width<=frame.x+frame.width+2&&playBox.y<railBox.y,'One presentation control above the side rail')
+      assert.ok(chatBox.height>=44&&chatBox.x+chatBox.width<=frame.x+frame.width+2,'Talk touch target fits inside profile')
+      const favorite=sideRail.locator('[data-coach-profile-favorite]')
+      if(await favorite.count()){
+        const was=await favorite.getAttribute('aria-pressed')
+        await favorite.click()
+        assert.equal(await favorite.getAttribute('aria-pressed'),was==='true'?'false':'true')
+        await favorite.click()
+        assert.equal(await favorite.getAttribute('aria-pressed'),was)
+      }
       // Check the actual portrait arrows, not only the direct entry URLs.
       let activeCoach=personaId
       for(const [direction,destination] of [['next','harry'],['previous',personaId]]){
