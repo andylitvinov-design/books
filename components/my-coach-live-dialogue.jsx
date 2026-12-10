@@ -1491,6 +1491,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const conversationReviewAlreadyStarted=courseFieldReview?.version===THEMATIC_TRANSCRIPT_REVIEW_VERSION&&courseFieldReview.events?.length>0
   const courseGateRequired=!clarityPinnedVersion&&!conversationReviewAlreadyStarted&&!freshPrivateProfile&&!profileV3&&coachCourseGateHandoffRequired({enabled:courseGateEnabled,autosave:autoSaveEnabled,courseSessionId:selectedCourseId,locale:conversationLang,opening:openingProgress})
   const courseGateCanStart=Boolean(courseGateRequired&&!courseGate&&!courseGateAttemptRef.current&&voiceState.phase==='idle'&&!busy&&!paused&&!protocolOpen)
+  const geminiChatEntryVisible=!acquaintanceEntry&&!privateTextOnly&&!courseGateRequired&&!clarityCourseDay(selectedCourseId)&&!paused&&voiceState.phase==='idle'
   // Never let the free dialogue ask another core question while the server gate is required.
   useEffect(()=>{
     if(courseGateRequired&&!courseGate&&!busy&&voiceState.phase!=='idle')speechRef.current?.stop?.()
@@ -1818,6 +1819,12 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       setDraft('');setError('');return {mode:'private-archive'}
     }
     if(privateTextOnly&&!privateResumeVoice)return await sendMessage(draft.trim(),{forceLocal:true})
+    // An explicitly chosen written Gemini channel never starts audio or TTS.
+    // A running native Live session keeps its existing same-socket text path.
+    if(geminiChatEntryVisible&&selectedGeminiEngine){
+      if(!geminiEngineReady){setError(({ru:'Сначала разрешите обработку текста выбранным Gemini.',en:'First allow text processing by the selected Gemini service.',es:'Primero autoriza el procesamiento de texto por el servicio Gemini seleccionado.'})[lang]);return null}
+      return await sendMessage(draft.trim())
+    }
     if(liveVoiceSelected){
       // Typed turns go over the SAME Gemini Live WebSocket, never the old
       // text-model + WAV-TTS pipeline. Do not charge another provider.
@@ -2641,6 +2648,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       }):await response.json().catch(()=>null)
       if(!response.ok||!result?.mode||result.personaId!==personaId)throw Error('COACH_REPLY_UNAVAILABLE')
       if(controller.signal.aborted||turnRequestRef.current!==requestId)return null
+      if(selectedGeminiEngine&&!voiceTurn&&result.mode==='offline'&&result.offlineReason&&result.offlineReason!=='structured_opening'){
+        retainPendingClient();setDraft('');setSpeechPreview('')
+        setError(({ru:'Gemini не ответил. Ваше сообщение осталось в истории без ответа; другой AI не был запущен.',en:'Gemini did not answer. Your message remains unanswered in the transcript; no other AI was started.',es:'Gemini no respondió. Tu mensaje queda sin respuesta en el historial; no se inició otra IA.'})[lang])
+        return null
+      }
       const answer=assistantText(result)
       if(!answer||answer.length>900)throw Error('COACH_REPLY_UNAVAILABLE')
       if(result.mode==='ai'&&result.semanticEvidence&&
@@ -4458,6 +4470,27 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               <button key={row.id} type="button" disabled={courseGateBusy||!courseGateEnabled||paused} onClick={()=>void runCourseGate('course-gate-correct',{fieldId:row.id})}>{({ru:'Уточнить',en:'Correct',es:'Corregir'})[lang]}: {row.label}</button>)}
           </div>:<button type="button" disabled={!courseGateCanStart||courseGateBusy} onClick={()=>void runCourseGate('course-gate-start')}>{({ru:'Проверить ответы по протоколу',en:'Start verified checkpoints',es:'Iniciar puntos verificados'})[lang]}</button>}
         </section>}
+        {geminiChatEntryVisible&&!freshProfileAwaiting&&!profileV3Active&&!profileV3Busy&&!profileV3Fault&&<section data-coach-gemini-chat-entry className={styles.coachEnginePicker} aria-label={({ru:'Текстовый чат с коучем',en:'Written chat with coach',es:'Chat escrito con el coach'})[lang]}>
+          <strong>{({ru:'Чат с коучем · Gemini',en:'Coach chat · Gemini',es:'Chat con el coach · Gemini'})[lang]}</strong>
+          <div className={callStyles.providerRow}>
+            {['gemini_free','gemini_paid'].map(engine=><button key={engine} type="button" className={styles.experienceModeControl}
+              data-coach-gemini-chat-engine={engine} aria-pressed={coachEngine===engine}
+              disabled={busy||authRequired||!geminiCapabilities[engine]} onClick={()=>{
+                if(coachEngine===engine)return
+                engineManuallySelectedRef.current=true
+                speechRef.current?.stop?.();cancelPendingCoachTurn()
+                setGeminiLiveConsent(false);setLiveDirectorProgress(null)
+                setGeminiVoiceTier('existing');setGeminiVoiceConsent(false)
+                setCoachEngine(engine);setGeminiConsent(false);setPlaybackNotice('')
+                toggleComposer()
+              }}>{engine==='gemini_free'?({ru:'Free · без личных данных',en:'Free · nonpersonal',es:'Free · sin datos personales'})[lang]:({ru:'Paid · приватный чат',en:'Paid · private chat',es:'Paid · chat privado'})[lang]}</button>)}
+          </div>
+          {!geminiCapabilities.gemini_free&&!geminiCapabilities.gemini_paid&&<small role="status">{({ru:'Gemini сейчас недоступен. Текущий режим не изменён.',en:'Gemini is currently unavailable. Your existing mode is unchanged.',es:'Gemini no está disponible ahora. Tu modo actual no cambia.'})[lang]}</small>}
+          {selectedGeminiEngine&&<label>
+            <input type="checkbox" checked={geminiConsent} disabled={busy} onChange={event=>setGeminiConsent(event.target.checked)}/>
+            <span>{geminiTextPrivacyDetails[lang][coachEngine==='gemini_free'?'free':'paid']}{coachEngine==='gemini_free'?' '+({ru:'Используйте только неперсональные примеры; не сообщайте личные или чувствительные сведения.',en:'Use nonpersonal examples only; do not share personal or sensitive information.',es:'Usa solo ejemplos no personales; no compartas información personal o sensible.'})[lang]:''}</span>
+          </label>}
+        </section>}
         {((acquaintanceText&&!acquaintanceResult)||(!acquaintanceEntry&&!courseGateRequired&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current&&!paused&&!freshProfileAwaiting&&!profileV3Active&&!profileV3Busy&&!profileV3Fault))&&<form className={`${styles.composer} ${callStyles.composer}`} onSubmit={send}>
           <label htmlFor="hh-my-coach-live-input">{t.field}</label>
           <button type="button" className={callStyles.moreButton} aria-controls="hh-coach-more-options" aria-expanded={moreOptionsOpen} aria-label={({ru:'Дополнительные настройки',en:'More options',es:'Más opciones'})[lang]} onClick={()=>setMoreOptionsOpen(value=>!value)}><Plus size={23} aria-hidden="true"/></button>
@@ -4623,7 +4656,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             engineManuallySelectedRef.current=true
             speechRef.current?.stop?.()
             setCoachEngine(event.target.value)
-            setGeminiConsent(event.target.value==='gemini_free')
+            setGeminiConsent(false)
             setGeminiLiveConsent(false)
             setLiveDirectorProgress(null)
             if(event.target.value==='gemini_free'){
@@ -4643,13 +4676,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             <option value="gemini" disabled>{({ru:'Gemini Live · после проверки',en:'Gemini Live · pending approval',es:'Gemini Live · pendiente'})[lang]}</option>
           </select>
         </label>
-        {coachEngine==='gemini_paid'&&<label className={styles.coachEnginePicker} data-gemini-text-consent>
+        {selectedGeminiEngine&&!geminiChatEntryVisible&&<label className={styles.coachEnginePicker} data-gemini-text-consent>
           <input type="checkbox" checked={geminiConsent} onChange={event=>setGeminiConsent(event.target.checked)}/>
-          <span>{({
-            ru:'Согласен(на) передавать текст Gemini Paid; Google не использует его для улучшения моделей.',
-            en:'I agree to use Gemini Paid; Google does not use submitted text to improve models.',
-            es:'Acepto Gemini Paid; Google no usa mis textos para mejorar modelos.',
-          })[lang]}</span>
+          <span>{geminiTextPrivacyDetails[lang][coachEngine==='gemini_free'?'free':'paid']}</span>
         </label>}
         {liveVoiceSelected&&<>
           <label className={styles.coachEnginePicker}>

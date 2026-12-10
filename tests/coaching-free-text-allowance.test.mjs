@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {myCoachGenerativeStreamTurn,myCoachGenerativeTurn} from '../lib/app/coaching-brain.js'
 import {runTrustedFreeCoachingRequest} from '../lib/app/coaching-free-day-quota.js'
+import {geminiCoachTextConfig,verifiedGeminiCoachingReply} from '../lib/coaching/gemini-coach-text.mjs'
 
 const env={
  HH_COACHING_BRAIN_ENABLED:'true',
@@ -43,3 +44,46 @@ for(const [name,invoke] of [
   assert.match(typeof answer==='string'?answer:JSON.stringify(answer),/"mode":"safety"/)
  })
 }
+
+
+const geminiEnv={...env,HH_MY_COACH_GEMINI_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',
+ HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_GEMINI_FREE_API_KEY:'AIza'+'x'.repeat(32)}
+test('explicit Gemini text reaches only Gemini with full character skills and written style',async()=>{
+ const observed=[]
+ let captured
+ const result=await myCoachGenerativeTurn({...body,engine:'gemini_free',geminiConsent:true,geminiFreeDataConsent:true},{
+  env:geminiEnv,requireRecovery:async()=>{},reserveModelCall:async()=>observed.push('reserved'),
+  fetcher:async(url,options)=>{
+   observed.push('provider')
+   captured={url,body:JSON.parse(options.body)}
+   return new Response('{}',{status:503})
+  }
+ })
+ assert.deepEqual(observed,['reserved','provider'])
+ // Assert outside the adapter's error handler: a swallowed fetch assertion
+ // must never make this regression pass.
+ assert.match(captured.url,/generativelanguage\.googleapis\.com/)
+ const data=captured.body,system=data.systemInstruction.parts[0].text
+ assert.match(system,/DIALOGUE PERSONALITY \(style preferences only;/)
+ assert.match(system,/END DIALOGUE PERSONALITY/)
+ assert.match(system,/TEXT STYLE hh-coach-speech-style-v1 \/ mira \/ en/)
+ assert.match(system,/Written chat channel:/)
+ assert.doesNotMatch(system,/Vocal delivery:|Conversational delivery \(never read aloud\)/)
+ assert.equal(data.contents.at(-1).parts[0].text,body.message)
+ assert.equal(result.mode,'offline')
+})
+test('Gemini text retains existing consent and per-user message bounds; full trusted prompt is not truncated',async()=>{
+ const config=geminiCoachTextConfig(geminiEnv,'gemini_free')
+ const content='reviewed policy '.repeat(900)
+ const reply=JSON.stringify({message:'A concrete reply',planSuggestion:'',evidenceQuote:'',clientEvidence:{kind:'none',quote:''}})
+ let calls=0
+ const fetcher=async(url,options)=>{
+  calls++
+  assert.equal(JSON.parse(options.body).systemInstruction.parts[0].text,content)
+  return new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:reply}]}}]}))
+ }
+ assert.equal((await verifiedGeminiCoachingReply(config,{messages:[{role:'system',content},{role:'user',content:'hello'}]},fetcher)).text,reply)
+ await assert.rejects(verifiedGeminiCoachingReply(config,{messages:[{role:'system',content},{role:'user',content:'x'.repeat(11001)}]},fetcher),/GEMINI_COACH_REQUEST_INVALID/)
+ await assert.rejects(myCoachGenerativeTurn({...body,engine:'gemini_free',geminiConsent:true},{env:geminiEnv,fetcher}),/COACHING_BRAIN_INPUT_INVALID/)
+ assert.equal(calls,1)
+})
