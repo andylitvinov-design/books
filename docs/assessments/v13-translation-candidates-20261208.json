@@ -1,0 +1,803 @@
+{
+  "release": "personality-assessment-v13.1",
+  "status": "review-only-not-registered",
+  "baseCommit": "388ae4ac400146edfae26fde934d154c5c52b7d2",
+  "candidates": [
+    {
+      "key": "ipip-attending-to-emotions-10",
+      "sourcePin": {
+        "id": "16f2f3e7-2462-5e62-b94b-ff452b51819a",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:5a5a80f4a3f0ad4ec20e52a4ca9e8745f5e646dd08e181d44aff9caef260334a",
+        "questionCount": 10
+      },
+      "translationStatus": "hh-forward-translation-unvalidated-review-only",
+      "permissionBasis": "Public-domain IPIP exact source, translation with unchanged response ordering",
+      "locales": {
+        "ru": {
+          "items": [
+            "Размышляю о причинах своих эмоций.",
+            "Уделяю много внимания своим чувствам.",
+            "Обычно осознаю, что чувствую.",
+            "Замечаю свои эмоции.",
+            "Часто останавливаюсь, чтобы проанализировать свои чувства.",
+            "Редко задумываюсь о том, что чувствую.",
+            "Редко анализирую свои эмоции.",
+            "Не нахожусь в контакте со своими чувствами.",
+            "Часто игнорирую свои чувства.",
+            "Редко замечаю свои эмоциональные реакции."
+          ],
+          "anchors": [
+            "Совсем не похоже на меня",
+            "Скорее не похоже на меня",
+            "Ни похоже, ни не похоже",
+            "Скорее похоже на меня",
+            "Очень похоже на меня"
+          ]
+        },
+        "es": {
+          "items": [
+            "Pienso en las causas de mis emociones.",
+            "Presto mucha atención a mis sentimientos.",
+            "Normalmente soy consciente de cómo me siento.",
+            "Noto mis emociones.",
+            "A menudo me detengo a analizar cómo me siento.",
+            "Rara vez pienso en cómo me siento.",
+            "Rara vez analizo mis emociones.",
+            "No estoy en contacto con mis sentimientos.",
+            "A menudo ignoro mis sentimientos.",
+            "Rara vez noto mis reacciones emocionales."
+          ],
+          "anchors": [
+            "Muy poco exacto",
+            "Moderadamente inexacto",
+            "Ni exacto ni inexacto",
+            "Moderadamente exacto",
+            "Muy exacto"
+          ]
+        }
+      }
+    },
+    {
+      "key": "ipip-empathic-concern-10",
+      "sourcePin": {
+        "id": "608dce45-8984-51bc-9f1d-5dc8aa9eac8e",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:e8661dad68762e77e466943ab40231675c2447a6872176063c3a74165067558f",
+        "questionCount": 10
+      },
+      "translationStatus": "hh-forward-translation-unvalidated-review-only",
+      "permissionBasis": "Public-domain IPIP exact source, translation with unchanged response ordering",
+      "locales": {
+        "ru": {
+          "items": [
+            "Забочусь о других людях.",
+            "Сочувствую тем, чьё положение хуже моего.",
+            "Сочувствую бездомным людям.",
+            "Считаю, что преступникам следует помогать, а не наказывать их.",
+            "Считаю, что бедные люди заслуживают нашего сочувствия.",
+            "Мало беспокоюсь о других людях.",
+            "Не испытываю сочувствия к преступникам.",
+            "Смотрю свысока на любые проявления слабости.",
+            "Не люблю вмешиваться в чужие проблемы.",
+            "Мало сочувствую безработным."
+          ],
+          "anchors": [
+            "Совсем не похоже на меня",
+            "Скорее не похоже на меня",
+            "Ни похоже, ни не похоже",
+            "Скорее похоже на меня",
+            "Очень похоже на меня"
+          ]
+        },
+        "es": {
+          "items": [
+            "Me preocupo por los demás.",
+            "Siento compasión por quienes están en una situación peor que la mía.",
+            "Simpatizo con las personas sin hogar.",
+            "Creo que quienes cometen delitos deberían recibir ayuda en vez de castigo.",
+            "Creo que las personas pobres merecen nuestra compasión.",
+            "Me preocupo poco por los demás.",
+            "No siento compasión por quienes cometen delitos.",
+            "Desprecio cualquier muestra de debilidad.",
+            "No me gusta involucrarme en los problemas ajenos.",
+            "Siento poca compasión por las personas desempleadas."
+          ],
+          "anchors": [
+            "Muy poco exacto",
+            "Moderadamente inexacto",
+            "Ni exacto ni inexacto",
+            "Moderadamente exacto",
+            "Muy exacto"
+          ]
+        }
+      }
+    },
+    {
+      "key": "ipip-responsive-distress-10",
+      "sourcePin": {
+        "id": "eea5bd21-9620-5fd6-bc2a-9809e590fbd2",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:3f6e099c8027c79bc1fe1d8d46910d0f56c63ed08989714e984d04addde8b282",
+        "questionCount": 10
+      },
+      "translationStatus": "hh-forward-translation-unvalidated-review-only",
+      "permissionBasis": "Public-domain IPIP exact source, translation with unchanged response ordering",
+      "locales": {
+        "ru": {
+          "items": [
+            "Меня глубоко трогают несчастья других.",
+            "Меня легко растрогать до слёз.",
+            "Переживаю из-за горя других людей.",
+            "Меня расстраивают несчастья незнакомых людей.",
+            "Я бы расстроился, увидев раненое животное.",
+            "Сохраняю спокойствие даже в напряжённых ситуациях.",
+            "Меня нелегко вывести из равновесия происходящими событиями.",
+            "Страдания других людей меня не затрагивают.",
+            "Редко плачу во время грустных фильмов.",
+            "Сохраняю спокойствие в чрезвычайных ситуациях."
+          ],
+          "anchors": [
+            "Совсем не похоже на меня",
+            "Скорее не похоже на меня",
+            "Ни похоже, ни не похоже",
+            "Скорее похоже на меня",
+            "Очень похоже на меня"
+          ]
+        },
+        "es": {
+          "items": [
+            "Me conmueven profundamente las desgracias ajenas.",
+            "Me emociono fácilmente hasta las lágrimas.",
+            "Sufro por las penas de los demás.",
+            "Me afectan las desgracias de desconocidos.",
+            "Me entristecería ver a un animal herido.",
+            "Mantengo la calma incluso en situaciones tensas.",
+            "Los acontecimientos no me alteran fácilmente.",
+            "El sufrimiento de los demás no me afecta.",
+            "Rara vez lloro con películas tristes.",
+            "Mantengo la calma en situaciones de emergencia."
+          ],
+          "anchors": [
+            "Muy poco exacto",
+            "Moderadamente inexacto",
+            "Ni exacto ni inexacto",
+            "Moderadamente exacto",
+            "Muy exacto"
+          ]
+        }
+      }
+    },
+    {
+      "key": "ipip-ipc-32",
+      "sourcePin": {
+        "id": "7b4be9f3-7473-59e1-9d82-39aff2d669ac",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:a26750f12dabfba9f5b74ea815c56b75982e8cfac3c11d49d288b670935cb68a",
+        "questionCount": 32
+      },
+      "translationStatus": "hh-forward-translation-unvalidated-review-only",
+      "permissionBasis": "Public-domain IPIP exact source, translation with unchanged response ordering",
+      "locales": {
+        "ru": {
+          "items": [
+            "Мало говорю в присутствии незнакомых людей.",
+            "Говорю тихо.",
+            "Многое терплю от других.",
+            "Интересуюсь людьми.",
+            "Чувствую себя комфортно среди людей.",
+            "Требую быть в центре внимания.",
+            "Безжалостно критикую других.",
+            "Считаю, что люди должны сами о себе заботиться.",
+            "Я очень закрытый человек.",
+            "Даю другим закончить то, что они говорят.",
+            "Принимаю происходящее таким, какое оно есть.",
+            "Успокаиваю и ободряю других.",
+            "Начинаю разговоры.",
+            "Говорю больше остальных.",
+            "Возражаю другим.",
+            "Не поддаюсь на жалостливые истории.",
+            "Мало разговариваю.",
+            "Редко хвалюсь собственными достижениями.",
+            "В первую очередь думаю о других.",
+            "Интересуюсь самочувствием других.",
+            "Общаюсь со многими разными людьми на вечеринках.",
+            "Говорю громко.",
+            "Резко отвечаю людям.",
+            "Не особенно обдумываю происходящее.",
+            "Мне мало что есть сказать.",
+            "Не люблю быть в центре внимания.",
+            "Редко искажаю правду.",
+            "Хорошо лажу с другими.",
+            "Люблю большие вечеринки.",
+            "Требую внимания.",
+            "У меня острый язык.",
+            "Не интересуюсь чужими проблемами."
+          ],
+          "anchors": [
+            "Совсем не похоже на меня",
+            "Скорее не похоже на меня",
+            "Ни похоже, ни не похоже",
+            "Скорее похоже на меня",
+            "Очень похоже на меня"
+          ]
+        },
+        "es": {
+          "items": [
+            "Hablo poco cuando estoy con desconocidos.",
+            "Hablo en voz baja.",
+            "Tolero mucho de los demás.",
+            "Me intereso por las personas.",
+            "Me siento a gusto entre la gente.",
+            "Exijo ser el centro de atención.",
+            "Critico despiadadamente a los demás.",
+            "Creo que las personas deben valerse por sí mismas.",
+            "Soy una persona muy reservada.",
+            "Dejo que los demás terminen de hablar.",
+            "Acepto las cosas tal como vienen.",
+            "Tranquilizo y animo a los demás.",
+            "Inicio conversaciones.",
+            "Hablo más que los demás.",
+            "Llevo la contraria a otros.",
+            "No me dejo convencer por historias lastimeras.",
+            "No hablo mucho.",
+            "Rara vez presumo de mis logros.",
+            "Pienso primero en los demás.",
+            "Me intereso por el bienestar de los demás.",
+            "Hablo con muchas personas distintas en las fiestas.",
+            "Hablo en voz alta.",
+            "Respondo bruscamente a la gente.",
+            "No suelo pensar mucho las cosas.",
+            "Tengo poco que decir.",
+            "No me gusta ser el centro de atención.",
+            "Rara vez distorsiono la verdad.",
+            "Me llevo bien con los demás.",
+            "Me encantan las fiestas multitudinarias.",
+            "Exijo atención.",
+            "Tengo una lengua mordaz.",
+            "No me interesan los problemas ajenos."
+          ],
+          "anchors": [
+            "Muy poco exacto",
+            "Moderadamente inexacto",
+            "Ni exacto ni inexacto",
+            "Moderadamente exacto",
+            "Muy exacto"
+          ]
+        }
+      }
+    },
+    {
+      "key": "mini-ipip-20",
+      "sourcePin": {
+        "id": "921c3ba9-2c20-5763-867f-29553cd491cd",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:90b6a606ad9ff09a80379e983caf58be69d8a70072fde24c7172bb43aa0240eb",
+        "questionCount": 20
+      },
+      "translationStatus": "hh-forward-translation-unvalidated-review-only",
+      "permissionBasis": "Public-domain IPIP exact source, translation with unchanged response ordering",
+      "locales": {
+        "ru": {
+          "items": [
+            "Я душа компании.",
+            "Сочувствую чувствам других.",
+            "Сразу выполняю домашние дела.",
+            "У меня часто меняется настроение.",
+            "У меня яркое воображение.",
+            "Мало разговариваю.",
+            "Не интересуюсь чужими проблемами.",
+            "Часто забываю класть вещи на свои места.",
+            "Большую часть времени чувствую себя расслабленно.",
+            "Не интересуюсь абстрактными идеями.",
+            "Общаюсь со многими разными людьми на вечеринках.",
+            "Чувствую эмоции других.",
+            "Люблю порядок.",
+            "Легко расстраиваюсь.",
+            "Мне трудно понимать абстрактные идеи.",
+            "Держусь в тени.",
+            "Не особенно интересуюсь другими людьми.",
+            "Устраиваю беспорядок.",
+            "Редко унываю.",
+            "У меня не очень хорошее воображение."
+          ],
+          "anchors": [
+            "Совсем не похоже на меня",
+            "Скорее не похоже на меня",
+            "Ни похоже, ни не похоже",
+            "Скорее похоже на меня",
+            "Очень похоже на меня"
+          ]
+        },
+        "es": {
+          "items": [
+            "Soy el alma de la fiesta.",
+            "Me solidarizo con los sentimientos de los demás.",
+            "Hago las tareas domésticas enseguida.",
+            "Tengo cambios de ánimo frecuentes.",
+            "Tengo una imaginación viva.",
+            "No hablo mucho.",
+            "No me interesan los problemas ajenos.",
+            "A menudo olvido devolver las cosas a su lugar.",
+            "Estoy relajado la mayor parte del tiempo.",
+            "No me interesan las ideas abstractas.",
+            "Hablo con muchas personas distintas en las fiestas.",
+            "Siento las emociones de los demás.",
+            "Me gusta el orden.",
+            "Me altero fácilmente.",
+            "Me cuesta comprender las ideas abstractas.",
+            "Me mantengo en un segundo plano.",
+            "No me interesan mucho los demás.",
+            "Desordeno las cosas.",
+            "Rara vez me siento decaído.",
+            "No tengo buena imaginación."
+          ],
+          "anchors": [
+            "Muy poco exacto",
+            "Moderadamente inexacto",
+            "Ni exacto ni inexacto",
+            "Moderadamente exacto",
+            "Muy exacto"
+          ]
+        }
+      }
+    },
+    {
+      "key": "ipip-locus-of-control-internality-10",
+      "sourcePin": {
+        "id": "3cd0d016-d40e-5837-a90c-36fb9c794ace",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:4bab4e91124abd7a1034e4221dadbd2794f4ecf39a1192924c6a72e1e9b2f65c",
+        "questionCount": 10
+      },
+      "translationStatus": "hh-forward-translation-unvalidated-review-only",
+      "permissionBasis": "Public-domain IPIP exact source, translation with unchanged response ordering",
+      "locales": {
+        "ru": {
+          "items": [
+            "Считаю, что мой успех зависит от способностей, а не от удачи.",
+            "Считаю, что события в моей жизни определяются только мной.",
+            "Просто знаю, что добьюсь успеха.",
+            "Считаю, что упорным трудом человек может добиться чего угодно.",
+            "Мне комфортно с самим собой.",
+            "Всегда знаю, почему поступаю так или иначе.",
+            "Везде вижу трудности.",
+            "Считаю, что несчастья происходят из-за невезения.",
+            "Не могу справляться самостоятельно.",
+            "Чувствую, что в моей жизни нет направления."
+          ],
+          "anchors": [
+            "Совсем не похоже на меня",
+            "Скорее не похоже на меня",
+            "Ни похоже, ни не похоже",
+            "Скорее похоже на меня",
+            "Очень похоже на меня"
+          ]
+        },
+        "es": {
+          "items": [
+            "Creo que mi éxito depende de mi capacidad y no de la suerte.",
+            "Creo que los acontecimientos de mi vida dependen únicamente de mí.",
+            "Simplemente sé que tendré éxito.",
+            "Creo que trabajando duro se puede conseguir cualquier cosa.",
+            "Me siento a gusto conmigo mismo.",
+            "Siempre sé por qué hago las cosas.",
+            "Veo dificultades por todas partes.",
+            "Creo que las desgracias ocurren por mala suerte.",
+            "No puedo valerme por mí mismo.",
+            "Siento que mi vida carece de rumbo."
+          ],
+          "anchors": [
+            "Muy poco exacto",
+            "Moderadamente inexacto",
+            "Ni exacto ni inexacto",
+            "Moderadamente exacto",
+            "Muy exacto"
+          ]
+        }
+      }
+    },
+    {
+      "key": "ipip-aspect-industriousness-10",
+      "sourcePin": {
+        "id": "674407f4-04f2-5cfc-a9a1-2ba8702fe8a4",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:04e6c71c699c983908c11b88dcb752c7482c30774b8a9978936b12a4b398071d",
+        "questionCount": 10
+      },
+      "translationStatus": "hh-forward-translation-unvalidated-review-only",
+      "permissionBasis": "Public-domain IPIP exact source, translation with unchanged response ordering",
+      "locales": {
+        "ru": {
+          "items": [
+            "Выполняю свои планы.",
+            "Заканчиваю то, что начинаю.",
+            "Быстро справляюсь с делами.",
+            "Всегда знаю, что делаю.",
+            "Трачу время впустую.",
+            "Мне трудно приступить к работе.",
+            "Порчу дело.",
+            "Не сосредотачиваюсь на текущей задаче.",
+            "Откладываю принятие решений.",
+            "Легко отвлекаюсь."
+          ],
+          "anchors": [
+            "Совсем не похоже на меня",
+            "Скорее не похоже на меня",
+            "Ни похоже, ни не похоже",
+            "Скорее похоже на меня",
+            "Очень похоже на меня"
+          ]
+        },
+        "es": {
+          "items": [
+            "Llevo a cabo mis planes.",
+            "Termino lo que empiezo.",
+            "Hago las cosas con rapidez.",
+            "Siempre sé lo que estoy haciendo.",
+            "Pierdo el tiempo.",
+            "Me cuesta ponerme a trabajar.",
+            "Estropeo las cosas.",
+            "No centro mi atención en la tarea que tengo entre manos.",
+            "Pospongo las decisiones.",
+            "Me distraigo con facilidad."
+          ],
+          "anchors": [
+            "Muy poco exacto",
+            "Moderadamente inexacto",
+            "Ni exacto ni inexacto",
+            "Moderadamente exacto",
+            "Muy exacto"
+          ]
+        }
+      }
+    },
+    {
+      "key": "ipip-optimism-10",
+      "sourcePin": {
+        "id": "3bcd58c5-07d2-522a-ade3-ee97081c7915",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:9aad38d04d3e172962eb97080d8257bc94f23d1648e7e6d7eb1963e4fa3aaa32",
+        "questionCount": 10
+      },
+      "translationStatus": "hh-forward-translation-unvalidated-review-only",
+      "permissionBasis": "Public-domain IPIP exact source, translation with unchanged response ordering",
+      "locales": {
+        "ru": {
+          "items": [
+            "Просто знаю, что добьюсь успеха.",
+            "Мне комфортно с самим собой.",
+            "Редко унываю.",
+            "Смотрю на светлую сторону жизни.",
+            "Мрачно смотрю на будущее.",
+            "Чувствую, что в моей жизни нет направления.",
+            "Не люблю себя.",
+            "Часто унываю.",
+            "Везде вижу трудности.",
+            "Часто бываю в плохом настроении."
+          ],
+          "anchors": [
+            "Совсем не похоже на меня",
+            "Скорее не похоже на меня",
+            "Ни похоже, ни не похоже",
+            "Скорее похоже на меня",
+            "Очень похоже на меня"
+          ]
+        },
+        "es": {
+          "items": [
+            "Simplemente sé que tendré éxito.",
+            "Me siento a gusto conmigo mismo.",
+            "Rara vez me siento decaído.",
+            "Veo el lado positivo de la vida.",
+            "Tengo una visión sombría del futuro.",
+            "Siento que mi vida carece de rumbo.",
+            "No me gusto.",
+            "A menudo me siento decaído.",
+            "Veo dificultades por todas partes.",
+            "A menudo estoy de mal humor."
+          ],
+          "anchors": [
+            "Muy poco exacto",
+            "Moderadamente inexacto",
+            "Ni exacto ni inexacto",
+            "Moderadamente exacto",
+            "Muy exacto"
+          ]
+        }
+      }
+    },
+    {
+      "key": "cbi-personal",
+      "sourcePin": {
+        "id": "1dc07474-20bf-55ac-a3f4-5259a798e915",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:5df7220051a06a926e17cd9544522e91fb7f10ba945afaad18d68bc8e6abd427",
+        "questionCount": 6
+      },
+      "translationStatus": "hh-forward-translation-unvalidated-review-only",
+      "permissionBasis": "NFA free commercial/noncommercial with attribution; verify derivative scope before release",
+      "locales": {
+        "ru": {
+          "items": [
+            "Как часто вы чувствуете усталость?",
+            "Как часто вы чувствуете физическое истощение?",
+            "Как часто вы чувствуете эмоциональное истощение?",
+            "Как часто вы думаете: «Я больше не могу»?",
+            "Как часто вы чувствуете себя измотанным?",
+            "Как часто вы чувствуете слабость и подверженность болезням?"
+          ],
+          "anchors": [
+            "Никогда или почти никогда",
+            "Редко",
+            "Иногда",
+            "Часто",
+            "Всегда"
+          ]
+        },
+        "es": {
+          "items": [
+            "¿Con qué frecuencia siente cansancio?",
+            "¿Con qué frecuencia siente agotamiento físico?",
+            "¿Con qué frecuencia siente agotamiento emocional?",
+            "¿Con qué frecuencia piensa: «Ya no puedo más»?",
+            "¿Con qué frecuencia se siente exhausto?",
+            "¿Con qué frecuencia se siente débil y propenso a enfermar?"
+          ],
+          "anchors": [
+            "Nunca o casi nunca",
+            "Rara vez",
+            "A veces",
+            "A menudo",
+            "Siempre"
+          ]
+        }
+      }
+    },
+    {
+      "key": "rses-10",
+      "sourcePin": {
+        "id": "cd9f2026-0005-5bc1-8e42-7a912a620005",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:12b7cf0a24a21f2b89eec5456fa46fc277ba800ffb3e14a0d51aa9d82212be7a",
+        "questionCount": 10
+      },
+      "translationStatus": "hh-forward-translation-unvalidated-review-only",
+      "permissionBasis": "UMD public domain and adaptation with attribution; compare published local forms before release",
+      "locales": {
+        "ru": {
+          "items": [
+            "Я чувствую себя достойным человеком, по крайней мере не хуже других.",
+            "Я считаю, что у меня есть ряд хороших качеств.",
+            "В целом я склонен считать себя неудачником.",
+            "Я способен справляться с делами не хуже большинства других людей.",
+            "Мне кажется, что мне мало чем можно гордиться.",
+            "Я отношусь к себе положительно.",
+            "В целом я доволен собой.",
+            "Я хотел бы больше уважать себя.",
+            "Временами я определённо чувствую себя бесполезным.",
+            "Временами думаю, что я ни на что не гожусь."
+          ],
+          "anchors": [
+            "Совершенно не согласен",
+            "Не согласен",
+            "Согласен",
+            "Полностью согласен"
+          ]
+        },
+        "es": {
+          "items": [
+            "Siento que soy una persona valiosa, al menos tanto como las demás.",
+            "Creo que tengo varias buenas cualidades.",
+            "En conjunto, tiendo a pensar que soy un fracaso.",
+            "Soy capaz de hacer las cosas tan bien como la mayoría de las personas.",
+            "Siento que tengo poco de lo que enorgullecerme.",
+            "Tengo una actitud positiva hacia mí mismo.",
+            "En general, estoy satisfecho conmigo mismo.",
+            "Me gustaría respetarme más.",
+            "A veces me siento claramente inútil.",
+            "A veces pienso que no sirvo para nada."
+          ],
+          "anchors": [
+            "Totalmente en desacuerdo",
+            "En desacuerdo",
+            "De acuerdo",
+            "Totalmente de acuerdo"
+          ]
+        }
+      }
+    }
+  ],
+  "officialSourceQueue": [
+    {
+      "key": "phq-9",
+      "sourcePin": {
+        "id": "a251ab33-c65a-4eaf-a74c-43e4cb219c4c",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:04e213b6b64ccc7534d493d3c567d3adc7ca7a5e606c8ef2990449c4ee812b58",
+        "questionCount": 9
+      },
+      "ru": "Existing repository lib/app/wellbeing-golden.mjs PHQ_RU: Russian Pfizer form; exact provenance and independent validation not established for this transcription",
+      "es": "https://www.nih.gov/node/19946",
+      "source": "https://www.phqscreeners.com/",
+      "todo": "Reuse the existing Russian form after exact source review; Spanish official file. Retain the ninth-item safety metadata and existing explicit consent."
+    },
+    {
+      "key": "gad-7",
+      "sourcePin": {
+        "id": "b60ae0a9-7cf6-44d8-9e18-3e8d9cbcdd29",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:e94b48a147790054e4b114402e855e56e732238a67a18b2f74945d80244f6db1",
+        "questionCount": 7
+      },
+      "ru": "Existing immutable GAD7_RU_V1; unvalidated HH translation",
+      "es": "https://www.sbirtoregon.org/screening-forms/",
+      "source": "https://www.phqscreeners.com/",
+      "todo": "Preserve existing RU history; import reviewed Spanish version; official source preferred."
+    },
+    {
+      "key": "k6",
+      "sourcePin": {
+        "id": "531f52bf-39df-4149-a0e1-03b89f90aa85",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:1cdfc9c4f7b67fa0218062a1393b51aa89154f1ef50e3bd02b44336379445f46",
+        "questionCount": 6
+      },
+      "ru": "https://www.hcp.med.harvard.edu/ncs/k6_scales.php",
+      "es": "https://www.hcp.med.harvard.edu/ncs/k6_scales.php",
+      "source": "https://www.hcp.med.harvard.edu/ncs/k6_scales.php",
+      "todo": "Author allows published translations and further translations; verify exact six-item form and anchors with required copyright and citation."
+    },
+    {
+      "key": "erq",
+      "sourcePin": {
+        "id": "b3cb9fb1-0626-52c6-a678-fc71b1ae34b3",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:86b3c6a2fc11462c66620b6835de10fc8beac4f568d756c7783b0fcdb6609181",
+        "questionCount": 10
+      },
+      "ru": "https://spl.stanford.edu/resources",
+      "es": "https://spl.stanford.edu/resources",
+      "source": "https://spl.stanford.edu/resources",
+      "todo": "Prefer exact author-hosted ten-item language versions; preserve separate reappraisal/suppression means."
+    },
+    {
+      "key": "brief-maia-2",
+      "sourcePin": {
+        "id": "a4b6a1c9-78de-4c57-a98b-52dd2e9f8190",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-2018-items-2023-selection-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:d71fbd1aa17fb30ec4481dd81b51114255931f1618c9c4a5e7887b9cec0d0e22",
+        "questionCount": 24
+      },
+      "ru": "https://osher.ucsf.edu/research/maia",
+      "es": "https://osher.ucsf.edu/research/maia",
+      "source": "https://osher.ucsf.edu/research/maia",
+      "todo": "Map original 24 selected items to full MAIA-2 translations, not 32-item MAIA v1 or a different short form. No independent short-form validation claim."
+    },
+    {
+      "key": "cdc-hrqol-4",
+      "sourcePin": {
+        "id": "806b0b4d-3bf2-56bd-ad80-d3f6e4fb7341",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:b628fbdf99ec2869b353c7098bd600f90ad31c3cd8d23a079936bb23d804b875",
+        "questionCount": 4
+      },
+      "ru": "https://archive.cdc.gov/www_cdc_gov/hrqol/hrqol14_measure.htm",
+      "es": "https://archive.cdc.gov/www_cdc_gov/hrqol/hrqol14_measure.htm",
+      "source": "https://archive.cdc.gov/www_cdc_gov/hrqol/hrqol14_measure.htm",
+      "todo": "Verify exact language version or translate public-domain federal text; preserve rating and 0–30 day counts and skip rule."
+    },
+    {
+      "key": "mspss",
+      "sourcePin": {
+        "id": "dad93d2a-d4b3-570c-baa1-f509e854a542",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:8be799e2ccc49824968be3f56cd9200cd881a2c19276754b4bc7c85c025a8fbc",
+        "questionCount": 12
+      },
+      "ru": "https://gzimet.wixsite.com/mspss",
+      "es": "https://gzimet.wixsite.com/mspss",
+      "source": "https://gzimet.wixsite.com/mspss",
+      "todo": "Review exact source translations from linked catalogue, distinguish significant other from partner, preserve all four means."
+    },
+    {
+      "key": "scs-sf",
+      "sourcePin": {
+        "id": "c2506513-5f3c-599f-a790-506411bc2c05",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:3275b6aaaa19c8f52a2f892ac94384626984d50f561f404fda9cbee3d912503f",
+        "questionCount": 12
+      },
+      "ru": "https://self-compassion.org/self-compassion-scales-for-researchers/",
+      "es": "https://self-compassion.org/self-compassion-scales-for-researchers/",
+      "source": "https://self-compassion.org/self-compassion-scales-for-researchers/",
+      "todo": "Review exact 12-item short-form versions rather than deriving from unverified full-scale translations. Retain total-only interpretation."
+    },
+    {
+      "key": "gse-10",
+      "sourcePin": {
+        "id": "6b3e1ac6-397d-48a9-bfcd-29afec6f0410",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:77ecb7aa044ba29f753c1feb59a1792d9286007cccbcc0baede46413b0842406",
+        "questionCount": 10
+      },
+      "ru": "https://userpage.fu-berlin.de/~health/selfscal.htm",
+      "es": "https://userpage.fu-berlin.de/~health/selfscal.htm",
+      "source": "https://openscales.net/scale.php?code=GSE",
+      "todo": "Original author RU and ES editions available. Reconcile original order/anchors to the official forms rather than automatically importing altered English encoding."
+    },
+    {
+      "key": "cfpb-financial-wellbeing-5",
+      "sourcePin": {
+        "id": "2b0e07c9-a9ba-5a39-a111-16927b32299b",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:10b19f9ba9ab5910365d4e41122ee809875b6a9ff55fd664b399c3a99f7a0ed7",
+        "questionCount": 7
+      },
+      "ru": "https://www.consumerfinance.gov/data-research/research-reports/financial-well-being-scale/",
+      "es": "https://www.consumerfinance.gov/data-research/research-reports/financial-well-being-scale/",
+      "source": "https://www.consumerfinance.gov/data-research/research-reports/financial-well-being-scale/",
+      "todo": "Verify Spanish abbreviated form; draft Russian version only after checking exact wording; preserve 2 scoring qualifiers and US calibration, not local norms."
+    }
+  ]
+}

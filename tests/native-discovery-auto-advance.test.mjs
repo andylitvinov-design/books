@@ -39,8 +39,16 @@ test('native questions hide redundant Next, preserve crisis acknowledgement and 
 test('canonical guided Discovery saves answer and next cursor atomically, retains explicit submission, retry and safety',()=>{
  const ui=readFileSync(new URL('../components/app/app-workspace.jsx',import.meta.url),'utf8')
  const runner=ui.slice(ui.indexOf('function Runner({'),ui.indexOf('function profileNumber('))
- assert.ok(runner.includes("discoveryAutoAdvance&&mode==='guided'&&!compactV13&&!hasTraumaAdministration(def)"))
- assert.ok(runner.includes('const compactV13=Boolean(discoveryExercise?.lesson&&v13LessonForDefinition(def,discoveryExercise.lesson))'))
+ assert.ok(runner.includes("discoveryAutoAdvance&&mode==='guided'&&!hasTraumaAdministration(def)"))
+ const compact=runner.match(/const compactV13=([^\n]+)/)
+ assert.ok(compact,'compact course selector must exist')
+ // Both immutable V16 placement context and the existing V13 lesson use
+ // the shared compact runner. Unrelated assessments must stay outside it.
+ const compactCourse=new Function('v16Context','discoveryExercise','v13LessonForDefinition','def','return '+compact[1])
+ for(const v16Context of [null,{revision:1}])for(const lesson of [null,1])for(const match of [false,true]){
+  const exercise=lesson===null?null:{lesson}
+  assert.equal(compactCourse(v16Context,exercise,()=>match,{}),Boolean(v16Context)||Boolean(lesson&&match))
+ }
  assert.ok(runner.includes('autoAdvance&&questionId===question?.id ? index+1 : index'))
  assert.ok(runner.includes('await save({ [questionId]: value }, progress)'))
  assert.ok(runner.includes('setRun(next)'))
@@ -64,4 +72,28 @@ test('V13 professional lesson inventory preserves all 31 canonical slots and nev
  assert.ok(player.includes('planList(true)'))
  assert.ok(player.includes("slot.definitionKey==='who-5'"))
  assert.ok(player.includes('External scores are not verified course results.'))
+})
+
+
+test('compact Discovery uses one-tap numeric answers including an unchanged revisited value; legacy selectors remain',()=>{
+ const ui=readFileSync(new URL('../components/app/app-workspace.jsx',import.meta.url),'utf8')
+ const choices=ui.slice(ui.indexOf('function RunnerAnswerChoices('),ui.indexOf('export function V13InlineRunner('))
+ const runner=ui.slice(ui.indexOf('function Runner({'),ui.indexOf('function profileNumber('))
+ assert.ok(choices.includes("numericOneTap = oneTap && ['scale-select','day-count'].includes(question.inputType)"))
+ for(const kind of ['scale-select','day-count'])assert.ok(choices.includes("!numericOneTap && question.inputType === '"+kind+"'"))
+ assert.ok(choices.includes("numericOneTap && question.inputType === 'day-count' ? null"))
+ assert.ok(choices.includes('Array.from({ length: max - min + 1 }, (_, i) => min + i)'))
+ assert.ok(choices.includes('aria-pressed={selected === value}'))
+ assert.ok(choices.includes('onClick={() => void onChoose(value)}'))
+ assert.ok(runner.includes('oneTap={compactV13&&autoAdvance}'))
+ const match=runner.match(/const manualGuidedNext=([^\n]+)/)
+ assert.ok(match)
+ // Execute the exact small navigation predicate for first and revisited answers.
+ const needsNext=new Function('autoAdvance','compactV13','question','run','return '+match[1])
+ for(const inputType of ['scale-select','day-count','likert'])for(const saved of [false,true]){
+  const question={id:'q',inputType},run={answers:saved?{q:0}:{}}
+  assert.equal(needsNext(true,true,question,run),false)
+  assert.equal(needsNext(false,true,question,run),true)
+  assert.equal(needsNext(true,false,question,run),saved&&inputType!=='likert')
+ }
 })

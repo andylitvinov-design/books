@@ -1,3 +1,5 @@
+import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
+import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import { V14_COMPLETION_DEFINITIONS } from '../data/assessments/personality-v14-source-completion.js'
 import { IPIP_NEO_FACET_DEFINITIONS } from '../data/assessments/ipip-neo120-facets-2026.js'
 import { V13_ADDITIONAL_DEFINITIONS } from '../data/assessments/personality-v13-source-additions.js'
@@ -135,6 +137,7 @@ test('one MHC-SF replaces its research reference in EN/RU guest/account filters 
   assert.equal(ASSESSMENT_DEFINITIONS.filter(d=>bachV2Ids.has(d.id)&&d.version==='v2').length,2)
   const tantricIds=new Set(TANTRIC_REFLECTION_DEFINITIONS.map(d=>d.id))
   const additions=new Set([...ADDITIONAL_PROFESSIONAL_DEFINITIONS,...V13_ADDITIONAL_DEFINITIONS,...IPIP_NEO_FACET_DEFINITIONS,...V14_COMPLETION_DEFINITIONS].map(d=>d.id))
+  for(const id of [...V14_LOCALIZED_IDS,...V16_RU_CANONICAL_IDS]) additions.add(id)
   const prior=ASSESSMENT_DEFINITIONS.filter(d=>!tantricIds.has(d.id)&&!additions.has(d.id)).filter(d=>!splitV2Ids.has(d.id)&&!bachV2Ids.has(d.id)).filter(d=>!['ipip-via-r-strengths-96','cfpb-financial-wellbeing-5'].includes(d.key)).filter(d=>!['pcl-5','itq-adult'].includes(d.key)).filter(d=>!(d.key==='gad-7'&&d.instrumentLocale==='ru')).filter(d=>!newViaIds.has(d.id)).filter(d=>!['ipip-cognitive-failures-10','ipip-optimism-10','ipip-attending-to-emotions-10','ipip-locus-of-control-internality-10','ipip-locus-of-control-powerful-others-10','ipip-locus-of-control-chance-10','ipip-positive-expressivity-9','ipip-negative-expressivity-10'].includes(d.key)).filter(x=>x.key!=='asrs-6'&&x.key!=='mhc-sf'&&!['hh-socionics-32','hh-enneagram-36','hh-disc-style-20','hh-temperaments-16'].includes(x.key))
   assert.equal(prior.length,169)
   assert.equal(digest(prior),'6258ebd96876d8ce3af28b49ee2437746a33bf80b2c6e8e2060fd1e20c98126c')

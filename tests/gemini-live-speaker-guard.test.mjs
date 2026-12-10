@@ -17,14 +17,15 @@ test('speaker-safe input cannot reopen while output is queued, playing or in its
  assert.equal(guard.blocks(NaN),true)
 })
 
-test('speaker gate precedes resampling, interruption, review and provider audio in live capture',()=>{
+test('explicit strict speaker gate precedes resampling, interruption, review and provider audio',()=>{
  const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  const capture=source.slice(source.indexOf('  function capture(r,chunk)'),source.indexOf('  async function installCapture'))
- const gate=capture.indexOf('if(speakerSafe&&(speakerBlocked||r.player.reference.recent')
+ const gate=capture.indexOf('if(speakerSafe&&protectedPlayback)')
  const resume=capture.indexOf('if(r.speakerCaptureHeld)')
  assert.ok(gate>=0&&resume>gate)
- assert.match(source,/allowAcousticBargeIn=false/)
- assert.match(capture,/const speakerSafe=r\.allowAcousticBargeIn!==true/)
+ assert.match(source,/allowAcousticBargeIn=true/)
+ assert.match(capture,/const speakerSafe=r\.allowAcousticBargeIn===false/)
+ assert.match(capture,/r\.duplexCapture\.sample/)
  const blocked=capture.slice(gate,resume)
  assert.match(blocked,/pendingMic\.length=0/)
  assert.match(blocked,/new GeminiLivePcmResampler/)
@@ -90,5 +91,57 @@ test('native voice safety uses final mic-admitted words only, before saving or p
  const gate=source.indexOf('const safety=!r.parked?r.safetyGuard.observe(inputObserved')
  assert.ok(gate>=0)
  for(const next of ['r.protocolCapture?.observe(observed','r.practicePacer?.observe(observed','r.player.append(data)','r.reviewCapture?.complete(captionRows'])assert.ok(source.indexOf(next)>gate)
- assert.match(source,/if\(safety\)\{stop\(r,'ended',null,safety\.notice\);return\}/)
+ const safetyStart=source.indexOf('if(safety){',gate),afterSafety=source.indexOf('if(r.pendingRecovery){',safetyStart)
+ assert.ok(safetyStart>gate&&afterSafety>safetyStart)
+ // Execute the production branch: retain final raw client speech, withhold
+ // coach output, then stop before protocol capture or any audible playback.
+ const handleSafety=new Function('safety','r','inputObserved','publishCaptions','stop',
+  source.slice(safetyStart,afterSafety)+"return 'continue'")
+ const runtime={},events=[],input={inputTranscription:{text:'Стоп',finished:true},outputTranscription:{text:'withheld'},modelTurn:{parts:[]}}
+ const publish=(r,content)=>events.push(['raw',r,content]),stop=(...args)=>events.push(['stop',...args])
+ assert.equal(handleSafety({notice:'stop notice'},runtime,input,publish,stop),undefined)
+ assert.deepEqual(events,[['raw',runtime,{...input,outputTranscription:undefined,modelTurn:undefined}],['stop',runtime,'ended',null,'stop notice']])
+ assert.equal(input.outputTranscription.text,'withheld','does not mutate the received packet')
+ events.length=0
+ assert.equal(handleSafety(null,runtime,input,publish,stop),'continue')
+ assert.deepEqual(events,[])
+})
+
+
+test('ordinary native audio streams before final ASR; strict modes and protocol evidence remain protected',async()=>{
+ const {NativeCoachInputGate}=await import('../lib/coaching/native-coach-input-gate.mjs')
+ const {createAntiStressObservedTranscript}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+
+ for(const streamOrdinaryAudio of [true,false]){
+  const g=new NativeCoachInputGate({streamOrdinaryAudio}),capture=createAntiStressObservedTranscript()
+  g.noteSentFrame(.03,64)
+  const first=g.filterHumanReply({inputTranscription:{text:'Ну, пойдём.',finished:false},outputTranscription:{text:'Хорошо.'}},['first'],10)
+  assert.deepEqual(first.audio,streamOrdinaryAudio?['first']:[])
+  assert.deepEqual(capture.observe(first.content,10),[])
+  const second=g.filterHumanReply({inputTranscription:{text:'Ну, пойдём.',finished:true},outputTranscription:{text:'Хорошо.'},turnComplete:true},['second'],20)
+  assert.deepEqual(second.audio,streamOrdinaryAudio?['second']:['first','second'])
+  assert.equal(capture.observe(second.content,20).find(x=>x.role==='client')?.text,'Ну, пойдём.')
+  g.finishCoachTurn();g.noteSentFrame(.03,64)
+  const invalid=g.filterHumanReply({inputRejected:true,outputTranscription:{text:'No'}},['bad'],30)
+  assert.deepEqual(invalid.audio,[])
+  const rejected=g.filterHumanReply({turnComplete:true},[],40)
+  assert.equal(rejected.content.inputRejected,true)
+  assert.equal(capture.observe(rejected.content,40).find(x=>x.role==='client')?.rejected,true)
+  g.finishCoachTurn();g.noteSentFrame(.03,64)
+  const missing=g.filterHumanReply({outputTranscription:{text:'Okay'}},['audio'],50)
+  assert.deepEqual(missing.audio,streamOrdinaryAudio?['audio']:[])
+  assert.equal(g.filterHumanReply({turnComplete:true},[],60).content.inputRejected,true)
+ }
+ const g=new NativeCoachInputGate({streamOrdinaryAudio:true})
+ g.noteCompletedRows([{role:'coach',text:'Здравствуйте, рад нашей встрече.'}],0)
+ assert.ok(g.openingPrefix)
+ const chunk='a'.repeat(16000)
+ assert.deepEqual(g.filterOpeningReplay({},[chunk]).audio,[])
+ assert.deepEqual(g.filterOpeningReplay({},[chunk]).audio,[chunk,chunk])
+ g.finishCoachTurn()
+ assert.deepEqual(g.filterOpeningReplay({outputTranscription:{text:'Здравствуйте, рад нашей встрече.'}},[chunk]).audio,[])
+ assert.equal(g.openingReplayState,'blocked')
+ g.finishCoachTurn()
+ assert.deepEqual(g.filterOpeningReplay({},[chunk]).audio,[])
+ assert.deepEqual(g.filterOpeningReplay({inputRejected:true,turnComplete:true},[]).audio,[])
 })

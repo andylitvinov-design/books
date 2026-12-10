@@ -6,6 +6,7 @@ import {runInNewContext} from 'node:vm'
 import {coachCapturedClientTurns,coachEvidenceMarks,openingCapturedAnswers} from '../lib/coaching/coach-session-stage-view.mjs'
 import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import {GeminiLiveSpeakerGuard} from '../lib/coaching/gemini-live-echo.mjs'
+import {NativeDuplexCapture} from '../lib/coaching/native-duplex-capture.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '../lib/personal-coaching/coach-barge-in.mjs'
 import {coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
 import * as duplex from '../lib/personal-coaching/coach-ios-live-duplex.mjs'
@@ -96,10 +97,11 @@ function audioClock(sampleRate=48000){
   return {context,sources,advanceTo,get heardSamples(){return heardSamples}}
 }
 
-// Historical duplex contracts explicitly exercise the opt-in acoustic mode.
-// Production defaults to speaker-safe; its actual callback wiring is tested below.
-function session(sampleRate=48000,environment={}, {allowAcousticBargeIn=true}={}){
-  const clock=audioClock(sampleRate),events={final:[],interim:[],notices:[],phases:[],gestures:[],input:[],drafts:[],inputPreviews:[],interruptions:[]}
+// Derive the default from the actual public prop; these callbacks must exercise
+// production admission unless a test explicitly chooses strict turn taking.
+const acousticDefault=component.match(/allowAcousticBargeIn=(true|false),/)?.[1]==='true'
+function session(sampleRate=48000,environment={}, {allowAcousticBargeIn=acousticDefault}={}){
+  const clock=audioClock(sampleRate),events={final:[],interim:[],notices:[],phases:[],gestures:[],input:[],inputDetails:[],drafts:[],inputPreviews:[],interruptions:[]}
   let stops=0,socketCloses=0,micStops=0
   const track={readyState:'live',stop(){micStops++;this.readyState='ended'}}
   const sent=[],credential={token:'auth_tokens/synthetic-existing-session'}
@@ -110,20 +112,20 @@ function session(sampleRate=48000,environment={}, {allowAcousticBargeIn=true}={}
     history:[],openingHistory:[],characterSeenIds:new Set(),inputText:'',outputText:'',speaking:false,interrupted:false,
     modelTurnComplete:false,hadAudio:false,outputWithoutAudio:false,lastAssistantTurnFinished:false,
     pendingAudio:[],pendingAudioChars:0,audioResuming:false,audioNoticeShown:false,playbackNoticeShown:false,
-    audioGate:new GeminiLiveBargeGate(),bargeDetector:new GeminiLiveBargeDetector(),pendingMic:[],speakerGuard:new GeminiLiveSpeakerGuard(),speakerCaptureHeld:false,allowAcousticBargeIn,
+    audioGate:new GeminiLiveBargeGate(),bargeDetector:new GeminiLiveBargeDetector(),duplexCapture:new NativeDuplexCapture(),pendingMic:[],speakerGuard:new GeminiLiveSpeakerGuard(),speakerCaptureHeld:false,allowAcousticBargeIn,
     resampler:new GeminiLivePcmResampler(clock.context.sampleRate),liveToken:credential,reconnectSoon:false}
   const runtime={current:r}
   const propsRef={current:{
     onOutputInterim:text=>events.interim.push(text),
     onOutputFinal:(text,options)=>events.final.push({text,interrupted:options.interrupted}),
-    onInputFinal:text=>events.input.push(text),
+    onInputFinal:(text,details)=>{events.input.push(text);events.inputDetails.push(details)},
     onUnconfirmedInput:text=>events.drafts.push(text),
     onInputInterim:text=>events.inputPreviews.push(text),
     onInterrupted:text=>events.interruptions.push(text),
   }}
   const methods=runInNewContext(limits+'\n'+helpers+'\n'+playerFactory+
-    '\n({handleAudio,capture,sendText,preserveUnconfirmedInput,flushPendingAudio,discardAudioTurn,interrupt,makePlayer,handleAudioContextState,watch:()=>watchLiveAudioSession(runtime.current)})',{
-    GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,suspectSpokenLanguage,...privateRecall,
+    '\n({handleAudio,capture,sendText,preserveUnconfirmedInput,retainFinalizedInput,flushPendingAudio,discardAudioTurn,interrupt,makePlayer,handleAudioContextState,watch:()=>watchLiveAudioSession(runtime.current)})',{
+    GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,NativeDuplexCapture,readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,suspectSpokenLanguage,...privateRecall,
     geminiLiveAudioRms,geminiLivePcmMessage,geminiLiveTextMessage,Float32Array,Uint8Array,coachCharacterObservedIds,
     Date:class extends Date{static now(){return 100000+clock.context.currentTime*1000}},
     performance:{now:()=>clock.context.currentTime*1000},
@@ -143,12 +145,12 @@ function session(sampleRate=48000,environment={}, {allowAcousticBargeIn=true}={}
     ...duplex,...environment,
   },{timeout:1000})
   methods.makePlayer(r,clock.context)
-  function receive({audio=[],output,input,inputFinished,inputLanguage,inputStart,inputEnd,interim,turnComplete=false,interrupted=false}={}){
+  function receive({audio=[],output,input,inputFinished,inputLanguage,inputStart,inputEnd,inputRejected=false,interim,turnComplete=false,interrupted=false}={}){
     methods.handleAudio(r,JSON.stringify({serverContent:{
       modelTurn:{parts:audio.map(data=>({inlineData:{mimeType:'audio/pcm;rate=24000',data}}))},
       ...(output?{outputTranscription:{text:output}}:{}),
-      ...(input?{inputTranscription:{text:input,finished:inputFinished,languageCode:inputLanguage,startOffset:inputStart,endOffset:inputEnd}}:{}),
-      ...(interim?{interimInputTranscription:{text:interim}}:{}),turnComplete,interrupted,
+      ...(input||typeof inputFinished==='boolean'?{inputTranscription:{text:input,finished:inputFinished,languageCode:inputLanguage,startOffset:inputStart,endOffset:inputEnd}}:{}),
+      ...(interim?{interimInputTranscription:{text:interim}}:{}),inputRejected,turnComplete,interrupted,
     }}))
   }
   function assertLive(){
@@ -226,6 +228,122 @@ function toneAmplitude(frame,frequency){
   return 2*Math.hypot(sine,cosine)/frame.length
 }
 
+test('the public default uses Native admission and does not upload a speculative overlap',()=>{
+  assert.equal(acousticDefault,true,'test the actual component default')
+  const h=session(),watch=[]
+  h.r.replyWatch={touch:ms=>watch.push(ms),clear(){}}
+  assert.ok(h.r.duplexCapture instanceof NativeDuplexCapture)
+  h.receive({audio:[coachVoicePcm(2)],output:'Tell me what matters.'})
+  for(let i=0;i<12;i++)captureBlock(h,{echo:true})
+  const before=h.sent.length,deadlines=watch.length
+  for(let i=0;i<7;i++){
+    captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)})
+    assert.equal(h.sent.length,before,'candidate PCM remains browser-local')
+    assert.equal(h.r.player.requestedVolume,1,'unconfirmed overlap never changes coach gain')
+    assert.equal(h.r.inputEvidence,undefined,'a probe cannot authorize provider captions')
+    assert.equal(watch.length,deadlines,'a probe cannot create a reply deadline')
+  }
+  assert.equal(h.r.player.requestedVolume,1,'candidate verification never mutes the speaker')
+  captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)})
+  assert.deepEqual(h.events.interruptions,['Tell me what matters.'])
+  assert.equal(h.sent.length-before,8,'confirmed onset is released once, in capture order')
+  assert.equal(h.r.inputEvidence.playbackText,'Tell me what matters.')
+  assert.equal(h.r.inputEvidence.playbackOverlap,true)
+  assert.equal(h.r.humanTurnPending,true)
+  assert.equal(watch.at(-1),5000,'the existing post-barge watchdog starts after send')
+  assert.equal(h.r.player.requestedVolume,1)
+  h.assertLive()
+})
+
+test('an unconfirmed overlap leaves output uninterrupted without evidence or provider audio',()=>{
+  const h=session()
+  h.receive({audio:[coachVoicePcm(2)],output:'No rush.',turnComplete:true})
+  for(let i=0;i<12;i++)captureBlock(h,{echo:true})
+  const before=h.sent.length
+  captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)})
+  assert.equal(h.r.duplexCapture.probing,true)
+  assert.equal(h.r.player.requestedVolume,1)
+  for(let i=0;i<8;i++){captureBlock(h,{echo:true});assert.equal(h.r.player.requestedVolume,1)}
+  assert.equal(h.r.player.requestedVolume,1)
+  assert.equal(h.r.duplexCapture.probing,false)
+  assert.equal(h.r.duplexCapture.held.length,0)
+  assert.equal(h.sent.length,before)
+  assert.equal(h.r.inputEvidence,undefined)
+  assert.deepEqual(h.events.interruptions,[])
+  h.assertLive()
+})
+
+test('failed microphone sends cannot authorize ASR or a reply deadline after a confirmed cut',()=>{
+  const h=session(),watch=[]
+  h.r.replyWatch={touch:ms=>watch.push(ms),clear(){}}
+  h.receive({audio:[pcm(2)],output:'Old reply'})
+  const deadlines=watch.length,send=h.r.socket.send
+  h.r.socket.send=()=>{throw Error('synthetic microphone send failure')}
+  for(let i=0;i<8;i++)captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*375*t)})
+  assert.equal(h.sent.length,0)
+  assert.equal(h.r.inputEvidence,undefined)
+  assert.equal(h.r.humanTurnPending,undefined)
+  assert.equal(h.r.duplexCapture.admitted,false)
+  assert.equal(h.r.duplexCapture.held.length,0)
+  assert.equal(h.r.bargeDetector.userActive,false)
+  assert.equal(watch.length,deadlines)
+  h.receive({input:'Caption without sent speech.'})
+  assert.equal(h.r.inputText,'')
+  h.r.socket.send=send
+  humanTurn(h)
+  assert.ok(h.r.inputEvidence,'fresh successfully sent speech can recover on the same connection')
+  assert.ok(h.sent.length>0)
+  h.assertLive()
+})
+
+test('a prematurely completed caption cannot reuse the same active microphone onset',()=>{
+  const h=session()
+  for(let i=0;i<9;i++)captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*375*t)})
+  h.receive({input:'One answer.',turnComplete:true})
+  assert.deepEqual(h.events.input,['One answer.'])
+  assert.equal(h.r.bargeDetector.userActive,true)
+  captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*375*t)})
+  h.receive({input:'One answer.',turnComplete:true})
+  assert.deepEqual(h.events.input,['One answer.'],'an onset authorizes one committed client turn')
+  h.assertLive()
+})
+
+test('new reply resets an admitted onset once without resetting a probe on later streamed parts',()=>{
+  const h=session()
+  h.r.duplexCapture.admitted=true
+  h.receive({audio:[pcm(2)],output:'New reply'})
+  assert.equal(h.r.duplexCapture.admitted,false)
+  captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*375*t)})
+  assert.equal(h.r.duplexCapture.probing,true)
+  const held=h.r.duplexCapture.held[0]
+  h.receive({audio:[pcm(.3)]})
+  assert.equal(h.r.duplexCapture.probing,true,'another chunk is not a new reply')
+  assert.equal(h.r.duplexCapture.held[0],held,'first independently voiced block remains available')
+  for(let i=0;i<7;i++)captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*375*t)})
+  assert.deepEqual(h.events.interruptions,['New reply'])
+  h.assertLive()
+})
+
+test('output mute changes discard a speculative onset and restore volume for unmute',()=>{
+  const h=session()
+  h.receive({audio:[pcm(2)],output:'Current reply'})
+  captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*375*t)})
+  assert.equal(h.r.duplexCapture.probing,true)
+  const effect=section('  useEffect(()=>{\n    const r=runtime.current\n    r?.duplexCapture?.reset()', '  useEffect(()=>{\n    const onHidden=')
+  const apply=outputMuted=>runInNewContext(effect,{runtime:h.runtime,outputMuted,useEffect:fn=>fn()})
+  apply(true)
+  assert.equal(h.r.duplexCapture.held.length,0)
+  assert.equal(h.r.duplexCapture.probing,false)
+  assert.equal(h.r.player.userMuted,true)
+  assert.equal(h.r.player.requestedVolume,1)
+  assert.equal(h.r.player.output.gain.value,0)
+  apply(false)
+  assert.equal(h.r.player.output.gain.value,1)
+  assert.equal(h.sent.length,0)
+  assert.equal(h.r.inputEvidence,undefined)
+  h.assertLive()
+})
+
 test('speaker loopback and an isolated sound leave the full greeting audible and out of Gemini input',()=>{
   const h=session()
   h.receive({audio:[coachVoicePcm(2)],output:'Full greeting',turnComplete:true})
@@ -289,9 +407,100 @@ test('actual mic speech authorizes only one committed caption, even if the clien
   assert.deepEqual(coachEvidenceMarks({quote:captured.invitation,status:'pending'}),{recorded:false,verified:false})
 })
 
+test('textless provider final marker retains its own microphone segment, once',()=>{
+  for(const locale of ['ru','en','es']){
+    const text={ru:'Небольшой следующий шаг.',en:'A small next step.',es:'Un pequeño siguiente paso.'}[locale]
+    const h=session();h.r.locale=locale;humanTurn(h)
+    h.receive({input:text,inputFinished:false,inputStart:'1s',inputEnd:'2s'})
+    h.receive({inputFinished:true})
+    assert.equal(h.r.inputText,text)
+    assert.equal(h.r.interimInput,'')
+    assert.equal(h.r.inputExplicitFinal,true)
+    h.receive({turnComplete:true})
+    h.receive({inputFinished:true,turnComplete:true})
+    assert.deepEqual(h.events.input,[text])
+    assert.deepEqual(h.events.drafts,[])
+    assert.equal(h.events.inputDetails[0].boundaryOnly,undefined)
+  }
+})
+
+test('textless final marker cannot promote a separate interim, rejected or microphone-free input',()=>{
+  for(const kind of ['separate','separate-after-provider','rejected','unvoiced']){
+    const h=session()
+    if(kind!=='unvoiced')humanTurn(h)
+    if(kind!=='separate')h.receive({input:'A provisional fragment.',inputFinished:false})
+    if(kind.startsWith('separate'))h.receive({interim:'A separate low-latency hypothesis.'})
+    if(kind==='rejected')h.receive({inputRejected:true})
+    h.receive({inputFinished:true})
+    h.retainFinalizedInput(h.r)
+    h.receive({turnComplete:true})
+    assert.deepEqual(h.events.input,[],kind)
+    assert.deepEqual(h.r.openingHistory,[],kind)
+  }
+})
+
+test('transport boundaries archive actual final client words without a model reply, consent handling or duplicates',()=>{
+  for(const boundary of ['stop','pause','park','reconnect'])for(const marker of ['text','textless']){
+    const checkpoints=[],h=session(48000,{checkpoint:(_r,text)=>checkpoints.push(text)})
+    humanTurn(h)
+    h.receive({input:'My completed microphone answer.',inputFinished:marker==='text'})
+    if(marker==='textless')h.receive({inputFinished:true})
+    const r=h.r
+    r.modelTurnComplete=true
+    const socket=r.socket
+    const source=boundary==='stop'?section('  function stop(){','  // A background pause'):
+      boundary==='pause'?section('  function pauseSession(','  function releasePausedCapture('):
+      boundary==='park'?section('  function parkPausedSocket(','  function failPausedResume('):
+      section('  function connect(','  function scheduleReconnect(')
+    const result=runInNewContext(source+'\n'+(boundary==='stop'?'stop':boundary==='pause'?'pauseSession':boundary==='park'?'parkPausedSocket':'connect'),{
+      runtime:h.runtime,generation:{current:0},starting:{current:false},propsRef:h.propsRef,
+      retainFinalizedInput:h.retainFinalizedInput,commitOutput(){assert.fail('no coach reply exists')},
+      teardown:state=>{state.ended=true},setAudioNeedsGesture(){},phaseChange(){},notify(){},
+      clearTimeout(){},releasePausedCapture(){},GeminiLiveBargeDetector,sendSocket:()=>true,
+      t:{resumeUnavailable:'unavailable'},interrupt(){assert.fail('no audio to interrupt')},
+      Date,WebSocket:class{constructor(){return socket}},geminiLiveSocketUrl:()=>'/synthetic',
+      LIVE_START_TIMEOUT_MS:10000,setTimeout:()=>1,scheduleReconnect(){},finishAudibleTurn(){},
+    })
+    if(boundary==='stop'||boundary==='pause')result()
+    else if(boundary==='park')result(r)
+    else{
+      r.reconnects=0;r.resumeHandle='existing';r.stream.active=true
+      result(r,{token:'synthetic',expiresAt:'2099-01-01T00:00:00Z'})
+      socket.onclose({code:1011})
+    }
+    h.retainFinalizedInput(r)
+    assert.deepEqual(h.events.input,['My completed microphone answer.'],boundary+' / '+marker)
+    assert.equal(h.events.inputDetails[0].boundaryOnly,true)
+    assert.equal(h.events.inputDetails[0].reviewAvailable,false)
+    assert.deepEqual(h.events.drafts,[])
+    assert.deepEqual(checkpoints,[],'closing a transport must not request a Director turn')
+    assert.equal(r.inputEvidence,null)
+  }
+})
+
+test('transport boundary retains no provisional, echoed, rejected or already-published answer as final',()=>{
+  for(const kind of ['unfinished','implicit','interim','rejected','echo','published','unvoiced']){
+    const h=session()
+    if(kind!=='unvoiced')humanTurn(h)
+    if(kind==='interim')h.receive({interim:'A provisional fragment.'})
+    else h.receive({input:'An actual phrase.',inputFinished:kind==='unfinished'?false:kind==='implicit'?undefined:true})
+    if(kind==='rejected')h.r.inputEvidence.captionRejected=true
+    if(kind==='echo'){h.r.inputEvidence.playbackOverlap=true;h.r.inputEvidence.playbackText='An actual phrase.'}
+    if(kind==='published')h.r.inputEvidence.replyPublished=true
+    h.retainFinalizedInput(h.r)
+    h.retainFinalizedInput(h.r)
+    assert.deepEqual(h.events.input,[],kind)
+    assert.ok(h.events.drafts.length<=1,'provisional text is offered at most once')
+  }
+})
+
 test('a suspect caption cannot reach the Director or invitation, and the next genuine mic turn remains available',()=>{
   for(const [locale,foreign,providerLanguage,valid] of [
     ['ru','Eu não estou pronto.',undefined,'Да, я готов.'],
+     ['ru','No.',undefined,'Нет.'],
+     ['ru','Now.',undefined,'Ну, да.'],
+     ['en','Да.',undefined,'Yes, I am ready.'],
+     ['es','Yes.',undefined,'Sí, estoy listo.'],
     ['en','Aún no estoy listo.','es-ES','Yes, I am ready.'],
     ['es','Eu não estou pronto.','pt-BR','Sí, quiero empezar.'],
   ]){
@@ -432,23 +641,28 @@ test('real overlapping speech retains its first mic block and the next answer us
   h.assertLive()
 })
 
-test('a quiet caller can interrupt stronger speakerphone echo without losing the first syllable',()=>{
+test('a quiet caller interrupts stronger echo while contaminated onset stays out of provider audio',()=>{
   const h=session()
   h.receive({audio:[coachVoicePcm(2)],output:'Reply on speakerphone'})
   for(let i=0;i<18;i++)captureBlock(h,{echo:true})
   assert.deepEqual(h.events.interruptions,[])
   assert.ok(transmittedFrames(h).every(frame=>geminiLiveAudioRms(frame)<.005))
   const beforeSpeech=h.sent.length
-  // The louder loudspeaker plays throughout the onset. Only the caller has
-  // the 1125 Hz component, and only in the first 32 ms block.
-  for(let i=0;i<18;i++){
+  // The first quiet syllable is dominated by loudspeaker echo. It may start
+  // a local candidate, but sending that raw mixture would violate echo admission.
+  // After the confirmed cut, allow the measured acoustic tail to decay.
+  // The cut must still happen promptly; only clean human PCM may reach Gemini.
+  for(let i=0;i<24;i++){
     const frequency=i===0?1125:375
     captureBlock(h,{echo:true,person:t=>.025*Math.sin(2*Math.PI*frequency*t)})
+    if(i===11)assert.equal(h.events.interruptions.length,1,'quiet caller must cut within 384 ms')
   }
   assert.deepEqual(h.events.interruptions,['Reply on speakerphone'])
   assert.equal(h.r.player.playing,false)
-  const onset=transmittedFrames(h)[beforeSpeech]
-  assert.ok(onset&&toneAmplitude(onset,1125)>.012,'the quiet first syllable reached the original socket')
+  const accepted=transmittedFrames(h).slice(beforeSpeech)
+  assert.ok(accepted.length>0)
+  assert.ok(accepted.every(frame=>toneAmplitude(frame,1125)<.012),'dominant echo was not uploaded with the quiet first syllable')
+  assert.ok(accepted.some(frame=>toneAmplitude(frame,375)>.012),'the sustained caller reaches the same socket after confirmed cut and echo tail')
   h.assertLive()
 })
 
@@ -464,14 +678,17 @@ test('multiple loudspeaker reflections do not interrupt the coach or hide the qu
   h.receive({audio:[coachVoicePcm(2)],output:'Second reply'})
   for(let i=0;i<18;i++)captureBlock(h,{paths:roomEcho})
   const beforeSpeech=h.sent.length
-  for(let i=0;i<12;i++){
+  for(let i=0;i<24;i++){
     const frequency=i===0?1125:625
     captureBlock(h,{paths:roomEcho,person:t=>.025*Math.sin(2*Math.PI*frequency*t)})
+    if(i===11)assert.equal(h.events.interruptions.length,1,'quiet caller over reflections must cut within 384 ms')
   }
   assert.deepEqual(h.events.interruptions,['Second reply'])
   assert.equal(h.r.player.playing,false)
-  const onset=transmittedFrames(h)[beforeSpeech]
-  assert.ok(onset&&toneAmplitude(onset,1125)>.012,'the quieter caller retained the onset over room reflections')
+  const accepted=transmittedFrames(h).slice(beforeSpeech)
+  assert.ok(accepted.length>0)
+  assert.ok(accepted.every(frame=>toneAmplitude(frame,1125)<.012),'room-dominated onset stays local')
+  assert.ok(accepted.some(frame=>toneAmplitude(frame,625)>.012),'the quieter caller is admitted after the reflections decay')
   h.assertLive()
 })
 
@@ -716,7 +933,8 @@ test('socket rollover drains a completed reply and resumes the original credenti
     lastAssistantTurnFinished:false,modelTurnComplete:true,hadAudio:true,outputText:'Full reply',
     player:{playing:true,setVolume(){}},stream:{active:true},
     pendingAudio:[],inputText:'incomplete fragment',bargeDetector:{userActive:false},
-    audioGate:new GeminiLiveBargeGate()}
+    audioGate:new GeminiLiveBargeGate(),duplexCapture:new NativeDuplexCapture()}
+  r.duplexCapture.admitted=true
   const code=section('function audioTranscription(','\n\n')+'\n'+
     section('  function preserveUnconfirmedInput(','  function commitInput(')+
     section('  function finishAudibleTurn(','  // A local playback fault')+
@@ -745,6 +963,7 @@ test('socket rollover drains a completed reply and resumes the original credenti
   methods.finishAudibleTurn(r)
   assert.deepEqual(final,['Full reply'])
   assert.equal(r.reconnects,1)
+  assert.equal(r.duplexCapture.admitted,false,'a resumed socket cannot inherit microphone admission')
   const timer=timers.get(r.reconnectTimer)
   assert.ok(timer)
   timer.fn()
@@ -777,10 +996,13 @@ test('cold microphone startup connects only after the worklet or fallback can co
       createScriptProcessor:()=>{events.push('fallback node');return node('fallback')},
       createGain:()=>Object.assign(node('sink'),{gain:{value:1}}),
     }
-    const r={context,stream:{},ended:false}
-    const install=runInNewContext('('+section('  async function installCapture(','  function connect(')+')',
+    const r={context,stream:{},ended:false,duplexCapture:new NativeDuplexCapture()}
+    r.duplexCapture.sample({samples:new Float32Array([.2]),level:.2,frameMs:32,blocked:true,audible:true})
+    const install=runInNewContext('('+section('  async function installCapture(','  function retryDirectHandshake(')+')',
       {window:{AudioWorkletNode:WorkletNode},capture(){}})
     const ready=install(r)
+    assert.equal(r.duplexCapture.held.length,0,'replacement capture cannot inherit held PCM')
+    assert.equal(r.duplexCapture.probing,false)
     assert.deepEqual(events,['load'],'the mic never backs up during the worklet fetch')
     r.ended=outcome.startsWith('ended')
     if(outcome==='unavailable'||outcome==='ended-then-rejected')reject(Error('worklet load failed'))
@@ -898,7 +1120,7 @@ test('capture graph never attaches after a pause invalidates an in-flight workle
     audioWorklet:{addModule:()=>new Promise(resolve=>{finish=resolve})},
     createMediaStreamSource(){assert.fail('obsolete microphone graph attached')},
   }}
-  const install=runInNewContext('('+section('  async function installCapture(','  function connect(')+')',
+  const install=runInNewContext('('+section('  async function installCapture(','  function retryDirectHandshake(')+')',
     {window:{AudioWorkletNode:class{constructor(){events.push('created')}}},capture(){assert.fail('obsolete PCM delivered')}})
   const loading=install(r)
   r.captureEpoch++
@@ -933,16 +1155,19 @@ test('visibility pause parks microphone and preserves same socket, token and his
   const r={ready:true,ended:false,introSent:true,liveToken:token,resumeHandle:'checkpoint',
     reconnects:0,history,socket,stream:{getAudioTracks:()=>[track],getTracks:()=>[track]},
     context:{suspend:()=>Promise.resolve()},player:{setVolume(){}},pendingMic:[1],
-    replyWatch:{clear(){}},modelTurnComplete:true}
+    replyWatch:{clear(){}},modelTurnComplete:true,duplexCapture:new NativeDuplexCapture()}
+  r.duplexCapture.sample({samples:new Float32Array([.2]),level:.2,frameMs:32,blocked:true,audible:true})
   const methods=runInNewContext(section('  function pauseSession(','  function interrupt(){')+
     '\n({pauseSession,parkPausedSocket})',{
     runtime:{current:r},propsRef:{current:{}},GeminiLiveBargeDetector,Date,
     phaseChange:value=>phases.push(value),notify:value=>notices.push(value),
     t:{resumeUnavailable:'unavailable'},sendSocket:(_r,p)=>sent.push(p),
-    preserveUnconfirmedInput(){},setAudioNeedsGesture(){},clearTimeout(){},
+    preserveUnconfirmedInput(){},retainFinalizedInput(){},setAudioNeedsGesture(){},clearTimeout(){},
     interrupt(){assert.fail('complete reply must not be discarded')}
   })
   assert.equal(methods.pauseSession(),true)
+  assert.equal(r.duplexCapture.held.length,0,'pause releases buffered speculative microphone frames')
+  assert.equal(r.duplexCapture.probing,false)
   assert.equal(r.paused,true)
   assert.equal(track.enabled,false)
   assert.equal(track.readyState,'ended','every pause releases the possibly zombie iOS track')
@@ -996,7 +1221,7 @@ function pausedMicrophoneHarness({muted=false,frames=true,pending=false}={}){
       return true
     },setTimeout(fn,ms){const id={};timers.set(id,{fn,ms});return id},
     clearTimeout:id=>timers.delete(id),setAudioNeedsGesture(){},
-    flushPendingAudio(){},flushSideband(){},preserveUnconfirmedInput(){},
+    flushPendingAudio(){},flushSideband(){},preserveUnconfirmedInput(){},retainFinalizedInput(){},
     scheduleReconnect(){assert.fail('healthy socket must not reconnect')},
     getToken(){assert.fail('resume must never mint a token')},
     handleAudio(){assert.fail('greeting must not replay')},
@@ -1086,7 +1311,7 @@ test('a delayed close event cannot turn a dead socket into a listening microphon
   const notices=[]
   const resume=runInNewContext(section('  function parkPausedSocket(','  function interrupt(){')+'\nresumePausedSession',{
     propsRef:{current:{enabled:true,canStart:true}},document:{visibilityState:'visible'},Date,
-    preserveUnconfirmedInput(){},notify:text=>notices.push(text),t:{resumeUnavailable:'unavailable'},
+    preserveUnconfirmedInput(){},retainFinalizedInput(){},notify:text=>notices.push(text),t:{resumeUnavailable:'unavailable'},
     navigator:{mediaDevices:{getUserMedia(){assert.fail('must not reopen a mic on a dead socket without a checkpoint')}}}
   })
   assert.equal(await resume(r),false)
@@ -1102,7 +1327,7 @@ test('temporary resume timeout preserves the original checkpoint for explicit re
   const r={ended:false,paused:true,socket:{close:(...args)=>closed.push(args)},
     resumeHandle:'same-checkpoint',liveToken:token,reconnects:1,modelTurnComplete:true}
   const fail=runInNewContext(section('  function parkPausedSocket(','  async function resumePausedSession(')+
-    '\nfailPausedResume',{Date,pauseSession(){},preserveUnconfirmedInput(){},
+    '\nfailPausedResume',{Date,pauseSession(){},preserveUnconfirmedInput(){},retainFinalizedInput(){},
       notify:value=>notices.push(value),t:{resumeUnavailable:'unavailable',resumeRetry:'retry'}})
   fail(r)
   assert.equal(r.resumeUnavailable,false)
@@ -1488,7 +1713,7 @@ test('the first verified course clock ACK waits for the right speaker without fo
 })
 
 
-test('production speaker-safe mode drops all loud microphone frames until playback and tail end',()=>{
+test('explicit speaker-safe opt-out drops all loud microphone frames until playback and tail end',()=>{
  const h=session(48000,{}, {allowAcousticBargeIn:false})
  h.receive({audio:[coachVoicePcm(1)],output:'Rate your tension from zero to ten.',turnComplete:true})
  for(let i=0;i<29;i++)captureBlock(h,{paths:[[.07,.9],[.11,.5]],person:t=>.1*Math.sin(2*Math.PI*375*t)})

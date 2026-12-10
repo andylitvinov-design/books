@@ -52,17 +52,13 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
       {group.lessons.map((lesson,i)=>{
        const n=index*4+i+1
        return <li key={n} id={'course-session-v13-'+n}>
-        <details className={styles.v13Lesson} data-assessment-v13-lesson={n} open={n===1}>
-         <summary className={styles.v13LessonHead}>
+        <div className={styles.v13Lesson} data-assessment-v13-lesson={n}>
+         <div className={styles.v13LessonHead}>
           <span><small>{d.lesson} {n}</small><strong>{lesson.title[lang]}</strong><span className={styles.v13Time}><Clock3 size={18} aria-hidden="true"/> {duration(lesson.tests)} {t.min} · {lesson.tests.length} {d.tests}</span></span>
-          <ChevronDown size={24} aria-hidden="true"/>
-         </summary>
+         </div>
          {lesson.provisional&&<p className={styles.question}>{t.provisional}</p>}
          {n===1&&<Link className={styles.lessonLink} href={'/'+lang+'/app/daybook/self-discovery?version=13&lesson=1'} prefetch={false}>{compactCopy.lesson} →</Link>}
-         {lesson.tests.map(test=><div className={styles.v13Test} key={test.name} data-assessment-v13-test={test.name}>
-          <div><strong>{test.name}</strong><p>{test.scales[lang]}</p><span className={styles.v13Time}><Clock3 size={14} aria-hidden="true"/> {time(test.min,test.max)} {t.min}</span></div>
-         </div>)}
-        </details>
+        </div>
        </li>
       })}
      </ol>

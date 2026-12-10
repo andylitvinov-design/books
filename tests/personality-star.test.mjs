@@ -5,6 +5,7 @@ import {buildPersonalityStar,starGeometry,PERSONALITY_STAR_AXES,personalityStarA
 import {getDefinitionById,provenance} from '../lib/assessments/definitions.js'
 import {scoreAssessment} from '../lib/assessments/scoring.js'
 import {verifiedHistoryResult} from '../lib/assessments/verified-history.js'
+import {V14_COURSE_SLOTS} from '../lib/app/personality-v14-course.mjs'
 const owner='10000000-0000-4000-8000-000000000001'
 const current=PERSONALITY_STAR_AXES.find(a=>a.key==='ipip-via-r-zest-4')
 function scored(axis,answer='min',overrides={}){
@@ -95,7 +96,7 @@ test('star print is scoped to the report even when the browser blocks a popup',(
  assert.doesNotMatch(chart,/window\.print\s*\(/)
  assert.match(chart,/doc\.importNode\(svg,true\)/)
  assert.match(chart,/\{printBlocked&&<p role="alert"/)
- assert.match(chart,/sourceCount=axes\.filter\(a=>a\.pins\.some\(p=>p\.locale===language\)\)\.length/)
+ assert.match(chart,/sourceCount=axes\.filter\(a=>a\.pins\.some\(p=>language==='all'\|\|p\.locale===language\)\)\.length/)
  assert.match(chart,/append\('p',t\.sources\+': '\+sourceCount\+'\/'\+axes\.length\)/)
 })
 
@@ -108,4 +109,52 @@ test('registered star tests use exact account-only manual admission including Br
  for(const bad of [{guestEligible:true},{starterEligible:true},{managedSafety:true},{rightsStatus:'review'},{free:false},{selectable:false},{definition:{...d,key:'wrong'}},{definition:{...d,contentHash:'wrong'}},{definition:{...d,questions:d.questions.slice(1)}}])assert.equal(href({...entry,...bad}),null)
  assert.equal(personalityStarAssessmentHref(axis,'ru',{en:[entry]}),null)
  assert.equal(personalityStarAssessmentHref({...axis,status:'review'},'en',{en:[entry]}),null)
+})
+
+test('all languages keeps the actual verified source, ownership and explicit-language isolation',()=>{
+ const row=scored(current)
+ const all=project([row],{instrumentLocale:'all'}).find(a=>a.id===current.id)
+ const en=project([row],{instrumentLocale:'en'}).find(a=>a.id===current.id)
+ assert.deepEqual(all,en)
+ assert.equal(all.source.locale,'en')
+ assert.equal(project([row],{instrumentLocale:'ru'}).find(a=>a.id===current.id).value,null)
+ assert.equal(project([{...row,accountId:'another'}],{instrumentLocale:'all'}).find(a=>a.id===current.id).value,null)
+ assert.equal(project([{...row,contentHash:'wrong'}],{instrumentLocale:'all'}).find(a=>a.id===current.id).value,null)
+})
+test('context-only GAD-7 and K6 measurements never invent a personality ray',()=>{
+ const rows=['gad-7','k6'].map(key=>{
+  const slot=V14_COURSE_SLOTS.find(s=>s.definitionKey===key)
+  assert.ok(slot?.pins.length,key)
+  const row=scored({key,pins:slot.pins})
+  assert.equal(verifiedHistoryResult(row),true,key)
+  return row
+ })
+ assert.ok(project(rows,{instrumentLocale:'all'}).every(a=>a.value===null))
+})
+test('extra measured rays remain available when basic view has no matching measurement',()=>{
+ const extra=PERSONALITY_STAR_AXES.find(a=>!a.main&&a.key==='ipip-optimism-10')
+ const row=scored(extra)
+ const axes=project([row],{instrumentLocale:'all'})
+ assert.ok(axes.find(a=>a.id===extra.id).value!==null)
+ assert.ok(axes.filter(a=>a.main).every(a=>a.value===null))
+})
+test('results are star-first with one collapsed card per V14.1 module and preserved original scores',()=>{
+ const ui=readFileSync(new URL('../components/app/personality-assessment-v13-hub.jsx',import.meta.url),'utf8')
+ const section=ui.slice(ui.indexOf("  {tab==='results'&&<div"),ui.indexOf('  <details className={pathStyles.about}'))
+ assert.ok(section.indexOf('<PersonalityStar')<section.indexOf('data-v13-module-report'))
+ assert.match(section,/renderGroups=\{\(\{groupAxes,renderAxis\}\)=>modules\.map/)
+ assert.match(section,/m\.lessons\.map/)
+ assert.match(section,/lesson\.tests\.map/)
+ assert.match(section,/externalRecords\(journal\.entries,slot\.definitionKey\)/)
+ assert.match(section,/data-v13-module-report=\{mi\+1\}>\s*<details>/)
+ assert.match(section,/data-v13-lesson-test/)
+ assert.match(section,/meter min=\{d\.min\} max=\{d\.max\} value=\{d\.value\}/)
+ assert.doesNotMatch(section,/externalSlots\.map|modules\.flatMap\(m=>m\.lessons\)\.map/)
+ assert.match(section,/TestDynamics results=\{rows\}/)
+ assert.match(section,/testCoverage=/)
+ const chart=readFileSync(new URL('../components/app/personality-star.jsx',import.meta.url),'utf8')
+ assert.match(chart,/\[language,setLanguage\]=useState\('all'\)/)
+ assert.match(chart,/fullAxes\.some\(a=>a\.value!==null\)/)
+ assert.match(chart,/testCoverage>0/)
+ assert.match(chart,/!renderGroups&&<details/)
 })

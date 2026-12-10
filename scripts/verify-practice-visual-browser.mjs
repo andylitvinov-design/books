@@ -3,6 +3,7 @@
 // Browser screenshots/overlays are visual evidence only when this script runs.
 import assert from 'node:assert/strict'
 import {guideText,guideTag} from '../lib/app/daybook-guide.mjs'
+import {verifyCoachDraftOutboxStorage} from './verify-coach-draft-outbox-browser.mjs'
 import { createRequire } from 'node:module'
 import { mkdir, writeFile, readFile } from 'node:fs/promises'
 const require = createRequire(import.meta.url)
@@ -127,6 +128,7 @@ for(const browserType of [chromium,webkit]){
   const browser=await browserType.launch({headless:true})
   try{
     report.push(await verifyNativeOutboxStorage(browser,browserType.name()))
+    report.push(await verifyCoachDraftOutboxStorage(browser,browserType.name(),origin))
     for(const locale of ['ru','en','es']){
       const cases=[
         ...[320,354,390,430].map(width=>({width,session:'guest',ready:false})),

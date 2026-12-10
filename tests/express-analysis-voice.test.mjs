@@ -4,12 +4,37 @@ import {newAnalysisProtocol,appendAnalysisTurn,analysisQuestionField,provisional
 import {createAnalysisRecorder,findAnalysisDraft,findLatestAnalysisProtocol,readReviewedAnalysisForHandoff} from '../lib/coaching/express-analysis-recording.mjs'
 import {EXPRESS_ANALYSIS_COPY} from '../lib/coaching/express-analysis-intake.mjs'
 import {authoredExpressAnalysisTemplate,validateExpressAnalysisTemplate,editExpressAnalysisPrompt,expressAnalysisPromptPin,assertExpressAnalysisPromptPin,stageExpressAnalysisTemplate} from '../lib/coaching/express-analysis-session-template.mjs'
-import {inspectCoachLivePrompt,COACH_LIVE_PROMPT_SECTIONS} from '../lib/coaching/coach-live-prompt.mjs'
+import {inspectCoachLivePrompt,COACH_LIVE_PROMPT_SECTIONS,coachLiveSessionLanguageInstruction} from '../lib/coaching/coach-live-prompt.mjs'
+import {lockedCoachSessionVoice,coachLiveVocalDelivery} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {coachLiveVoiceProfile,normalizeStoredCoachLiveVoice} from '../lib/coaching/coach-live-voice-profiles.mjs'
+import {defaultCoachSpeechStyle} from '../lib/coaching/coach-speech-style.mjs'
 const template=authoredExpressAnalysisTemplate()
 const id='11111111-1111-4111-8111-111111111111'
 const base=()=>newAnalysisProtocol({id,personaId:'merlin',locale:'ru'})
 const turn=(id,text,field=null)=>({id,role:'client',text,field,final:true})
 const day={timezone:'America/Toronto',localDay:'2026-12-05'}
+test('analysis uses the shared approved live delivery and one speech style without changing identity or leaking private answers',()=>{
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie']){
+  const voiceName=lockedCoachSessionVoice(personaId,locale),profile=coachLiveVoiceProfile(personaId,locale)
+  const stored=normalizeStoredCoachLiveVoice({voice_profile_key:profile.profileKey,provider_voice_ref:voiceName,editorial_status:'approved',profile,speech_style:defaultCoachSpeechStyle(personaId,locale)},personaId,locale)
+  const protocol=appendAnalysisTurn(newAnalysisProtocol({id,personaId,locale}),turn('private','PRIVATE_ANSWER_NOT_FOR_SETUP','request'))
+  const prompt=analysisVoiceInstruction(personaId,locale,protocol,template,'SELECTED_SKILLS',stored)
+  assert.equal(inspectCoachLivePrompt(prompt).sectionCount,9)
+  assert.ok(prompt.includes(coachLiveSessionLanguageInstruction(locale)))
+  assert.equal(prompt.split('SESSION LANGUAGE LOCK: ').length,2)
+  assert.ok(prompt.includes(coachLiveVocalDelivery(personaId,locale,voiceName,'coaching',stored)))
+  assert.match(prompt,new RegExp('VOICE DELIVERY PROFILE[^\\n]+ '+profile.profileKey))
+  assert.equal(prompt.split('SPEECH STYLE hh-coach-speech-style-v1 / ').length,2)
+  assert.match(prompt,/No meditation, anti-stress preamble/)
+  assert.doesNotMatch(prompt,/PRIVATE_ANSWER_NOT_FOR_SETUP/)
+  const wrong={...stored,profile:{...profile,voiceName:'wrong-voice'},speechStyle:{unsafe:'UNTRUSTED_STYLE'}}
+  assert.equal(analysisVoiceInstruction(personaId,locale,protocol,template,'SELECTED_SKILLS',wrong),analysisVoiceInstruction(personaId,locale,protocol,template,'SELECTED_SKILLS'))
+ }
+ const es=analysisVoiceInstruction('mira','es',newAnalysisProtocol({id,personaId:'mira',locale:'es'}),template)
+ assert.equal(lockedCoachSessionVoice('mira','es'),null)
+ assert.ok(es.includes(coachLiveSessionLanguageInstruction('es')))
+ assert.doesNotMatch(es,/VOICE DELIVERY PROFILE|SPEECH STYLE hh-coach-speech-style-v1/)
+})
 test('all completed actual turns remain, ambiguous fields stay unassigned, no interim or invented completion',()=>{
  let p=base()
  assert.equal(analysisQuestionField(EXPRESS_ANALYSIS_COPY.ru.questions[0],'ru'),'request')

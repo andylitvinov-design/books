@@ -1,3 +1,11 @@
+import './coach-module-packages.test.mjs'
+// Keep modular admission and content checks in the existing mandatory coaching specialist entrypoint.
+import './coach-module-registry.test.mjs'
+import './coach-module-admission.test.mjs'
+import './coach-module-projection.test.mjs'
+import './coach-module-content.test.mjs'
+import './coach-module-media-preferences.test.mjs'
+import './coach-module-runtime.test.mjs'
 import {coachSkillLocalizedInstruction} from '../lib/coaching/coach-personality-v4-localization.mjs'
 import {COACH_V4_NEW_KEYS,COACH_V4_GROUPS} from '../lib/coaching/coach-personality-v4.mjs'
 import test from 'node:test'
@@ -76,15 +84,18 @@ test('saved settings fit native entry and become locked Gemini behavioral instru
  assert.match(expected,/humor 1\/10: Avoid jokes/)
  assert.match(expected,/nonpersonal/)
  const now=Date.now()
- let called=0
+ const requests=[]
  await issueOwnerNativeDirectToken({apiKey:'AIza'+'f'.repeat(36),model:'gemini-3.1-flash-live-preview'},parsed,'anti-stress',now+180000,{now,fetcher:async(url,options)=>{
-  called++
-  const body=JSON.parse(options.body)
-  assert.ok(body.fieldMask.includes('systemInstruction'))
-  assert.ok(body.bidiGenerateContentSetup.systemInstruction.parts[0].text.includes(expected))
+  requests.push(options.body)
   return {ok:true,json:async()=>({name:'auth_tokens/fixture-only-token'})}
  }})
- assert.equal(called,1)
+ assert.equal(requests.length,1)
+ const body=JSON.parse(requests[0])
+ assert.ok(body.fieldMask.split(',').includes('systemInstruction'))
+ const locked=body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+ for(const section of expected.split(/\n\n(?=\[\d{2} [^\n]+\]\n)/)){
+  assert.ok(locked.includes(section),section.split('\n')[0])
+ }
 })
 
 import {coachSkillsCompactInstruction,coachSkillsModeForCourse,withCoachSkillPolicy} from '../lib/coaching/coach-dialogue-skills.mjs'
@@ -400,4 +411,21 @@ test('authenticated shared skill loader never substitutes defaults for a failed 
  assert.deepEqual(defaults.settings,{})
  const anonymous=await load(async()=>{throw Error('must not read')}).withSavedCoachSkillPolicy(config,null,persona,null,'relax')
  assert.deepEqual(anonymous.settings,{})
+})
+
+test('Carmen canonical compiler and admission stay consistent without provider calls',async()=>{
+ const {CARMEN_ADMITTED}=await import('../lib/coaching/carmen-catalog-profile.mjs')
+ const {verifyCarmenCanonicalContract,verifyCarmenPreferenceRollback}=await import('./fixtures/carmen-canonical-contract.mjs')
+ const status=CARMEN_ADMITTED?'enabled':'closed'
+ assert.equal(verifyCarmenCanonicalContract(),status)
+ assert.equal(verifyCarmenPreferenceRollback(),status)
+ if(!CARMEN_ADMITTED){
+  const {spawnSync}=await import('node:child_process')
+  const {fileURLToPath}=await import('node:url')
+  const loader=fileURLToPath(new URL('./fixtures/carmen-admission-test-loader.mjs',import.meta.url))
+  const fixtureUrl=new URL('./fixtures/carmen-canonical-contract.mjs',import.meta.url).href
+  const script='import assert from "node:assert/strict";import {verifyCarmenCanonicalContract,verifyCarmenPreferenceRollback} from '+JSON.stringify(fixtureUrl)+';assert.equal(verifyCarmenCanonicalContract(),"enabled");assert.equal(verifyCarmenPreferenceRollback(),"enabled");'
+  const child=spawnSync(process.execPath,['--import',loader,'--input-type=module','-e',script],{encoding:'utf8',timeout:30000})
+  assert.equal(child.status,0,child.stderr||child.error?.message)
+ }
 })
