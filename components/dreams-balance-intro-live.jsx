@@ -45,7 +45,7 @@ export default function DreamsBalanceIntroLive({locale,coachId}){
     if(!account)throw Error('ACCOUNT_REQUIRED')
     setOwner(account)
     const v=await read(account,null,controller.signal)
-    if(!controller.signal.aborted){setReady(v.ready===true);setDraft(v.draft??null);setReviewed(v.reviewed??null)}
+    if(!controller.signal.aborted){setReady(v.ready===true);setDraft(v.draft??null);setReviewed(v.reviewed??null);if(v.draft?.readyToSave)setRecord(v.draft)}
    }catch(e){if(!controller.signal.aborted&&e?.status!==401)setError(true)}
    finally{if(!controller.signal.aborted)setLoading(false)}
   })()
@@ -59,7 +59,7 @@ export default function DreamsBalanceIntroLive({locale,coachId}){
    if(!mounted.current||ticket!==generation.current)return
    setReady(v.ready===true)
    if(id){setRecord(v.record);if(v.record?.status==='reviewed')setReviewed(v.record)}
-   else{setDraft(v.draft??null);setReviewed(v.reviewed??null)}
+   else{setDraft(v.draft??null);setReviewed(v.reviewed??null);if(v.draft?.readyToSave)setRecord(v.draft)}
    setError(false)
   }catch{if(mounted.current&&ticket===generation.current)setError(true)}
  },[owner,read])
@@ -75,6 +75,17 @@ export default function DreamsBalanceIntroLive({locale,coachId}){
   finally{lock.current=false;if(mounted.current)setWorking(false)}
  }
  const active=!['idle','paused'].includes(phase)
+ useEffect(()=>{
+  if(!owner||!record?.id||!active)return
+  const timer=setInterval(()=>void refresh(record.id),5000)
+  return()=>clearInterval(timer)
+ },[owner,record?.id,active,refresh])
+ useEffect(()=>{
+  // Do not remove the audio component while its final answer is playing.
+  // Once the shared voice engine returns to listening, the server-confirmed
+  // closing sequence can open the review without another spoken question.
+  if(record?.readyToSave&&phase==='listening'){voiceRef.current?.stop();setPhase('idle');void refresh(record.id)}
+ },[record?.readyToSave,record?.id,phase,refresh])
  function stopAndCheck(){voiceRef.current?.stop();setPhase('idle');void refresh(record?.id??null)}
  async function save(){
   if(!owner||!record||record.busy||!record.readyToSave||active||!reviewConsent||lock.current)return
@@ -90,7 +101,8 @@ export default function DreamsBalanceIntroLive({locale,coachId}){
   finally{lock.current=false;if(mounted.current)setWorking(false)}
  }
  const current=reviewed||record||draft
- const canVoice=Boolean(ready&&owner&&voice&&locale!=='es'&&record?.status==='draft'&&record.personaId===coachId&&record.locale===locale&&record.remainingMs>0&&!record.readyToSave&&(!record.busy||active)&&voiceConsent&&storageConsent&&!working)
+ const voiceEnabled=Boolean(ready&&owner&&voice&&locale!=='es'&&record?.status==='draft'&&record.personaId===coachId&&record.locale===locale&&voiceConsent&&storageConsent&&!working)
+ const canVoice=voiceEnabled&&record.remainingMs>0&&!record.readyToSave&&!record.busy
  const selection=record&&owner?{mode:'dreams',sessionId:record.id,accountId:owner,personaId:coachId,locale,consent:true,voiceConsent,storageConsent}:null
  if(textMode)return <DreamsBalanceIntroPractice locale={locale} coachId={coachId}/>
  return <main className={s.page} lang={locale} data-dreams-intro-live>
@@ -106,11 +118,11 @@ export default function DreamsBalanceIntroLive({locale,coachId}){
      {draft?<><button disabled={working||!voiceConsent||!storageConsent||draft.busy||draft.locale!==locale} onClick={()=>void prepare('continue')}>{t.resume}</button><button className={s.secondary} disabled={working||!voiceConsent||!storageConsent||draft.busy||draft.readyToSave} onClick={()=>void prepare('restart')}>{t.restart}</button></>:<button disabled={working||!voiceConsent||!storageConsent} onClick={()=>void prepare('start')}>{t.start}</button>}
     </>}
    </>:<>
-    {!record.readyToSave&&<>
+    {(!record.readyToSave||active)&&<>
      <div className={voiceStyles.portrait}><MyCoachMotionMedia personaId={coachId} context="session" phase={['speaking','listening','thinking'].includes(phase)?phase:'idle'}/></div>
      <p id="hh-dreams-voice-note">{ready?t.ready:t.unavailable}</p>
      <MyCoachGeminiLive ref={voiceRef} locale={locale} personaId={coachId} voiceName={voice} courseSessionId={DREAMS_INTRO_ID}
-      expressIntro analysisSelection={selection} enabled={canVoice} canStart={canVoice} playNoticeId="hh-dreams-voice-note"
+      expressIntro analysisSelection={selection} enabled={voiceEnabled} canStart={canVoice} playNoticeId="hh-dreams-voice-note"
       onVoiceStateChange={v=>{setPhase(v.phase);if(v.phase==='idle'||v.phase==='paused')void refresh(record.id)}} onExpressDeadline={()=>void refresh(record.id)}/>
      <button className={s.secondary} onClick={stopAndCheck}>{t.stop}</button>
      {record.busy&&!active&&<p role="status">{t.busy}</p>}

@@ -103,3 +103,57 @@ test('Dreams intro preserves exact authored wheel questions and only a reviewed 
   assert.equal(resolveCoachDialogueCourseContract(p.courseSessionId,locale,p.courseScenarioVersion).kind,'course-unavailable')
  }
 })
+
+
+import {authoredProtocolTemplates} from '../lib/coaching/protocol-template-seed.mjs'
+import {DREAMS_LIVE_TAG,DREAMS_LIVE_SCHEMA,newDreamsLiveRecord,normalizeDreamsLiveRecord,dreamsLiveJournalText,readDreamsLiveJournal,appendDreamsLiveObserved,dreamsLiveProjection,dreamsLiveCompletion,assertDreamsLiveTemplate,dreamsLiveCoach} from '../lib/coaching/dreams-balance-live.mjs'
+import {createExpressRelayClient} from '../lib/coaching/clarity-relay-client.mjs'
+import {geminiCoachDreamsIntroConfig} from '../lib/coaching/gemini-live-provider.mjs'
+import {isAnalysisJournalSource} from '../lib/coaching/express-analysis-journal-identity.mjs'
+const liveId='12345678-1234-4123-8123-123456789012',visitId='87654321-1234-4123-8123-123456789012'
+const liveTemplate=()=>authoredProtocolTemplates().find(({template})=>template.sessionId==='clarity_day_1'&&template.releaseId===DREAMS_INTRO_SOURCE_RELEASE&&template.schemaVersion==='hh-clarity-day-one-v6')?.template
+const liveRecord=locale=>newDreamsLiveRecord({id:liveId,personaId:'merlin',locale,startedAt:'2026-12-10T00:00:00.000Z'})
+test('private Dreams has its own server-observed protocol and exact registered release',()=>{
+ const t=liveTemplate()
+ assert.equal(assertDreamsLiveTemplate(t),t)
+ assert.throws(()=>assertDreamsLiveTemplate({...t,releaseId:'other'}))
+ for(const locale of ['ru','en']){
+  const p=liveRecord(locale)
+  assert.equal(p.schema,DREAMS_LIVE_SCHEMA)
+  const progress=dreamsLiveProjection(p,t)
+  assert.equal(progress.readyToSave,false)
+  assert.ok(progress.missing.includes('balance_consent'))
+  assert.equal(dreamsLiveCompletion(p,t),false)
+  const q=appendDreamsLiveObserved(p,[{role:'coach',text:'A question'},{role:'client',text:'A response'}],visitId)
+  assert.equal(q.turns.length,2)
+  assert.equal(q.turns[0].coachId,'merlin')
+  assert.equal(q.turns[0].visitId,visitId)
+  assert.equal(dreamsLiveProjection(q,t).readyToSave,false)
+  const barrier=appendDreamsLiveObserved(q,[{role:'client',text:'',rejected:true}],visitId)
+  assert.equal(barrier.turns.at(-1).role,'boundary')
+  const row={id:q.id,locale,kind:'note',goalId:null,tags:[DREAMS_LIVE_TAG],revision:1,text:dreamsLiveJournalText(q)}
+  assert.equal(isAnalysisJournalSource(row),true)
+  assert.deepEqual(readDreamsLiveJournal(row),q)
+  assert.equal(readDreamsLiveJournal({...row,id:visitId}),null)
+  assert.throws(()=>normalizeDreamsLiveRecord({...q,sourceVersion:'other'}))
+  assert.throws(()=>normalizeDreamsLiveRecord({...q,turns:[{role:'user',content:'forged',coachId:'merlin',visitId:'invalid'}]}))
+ }
+ assert.equal(dreamsLiveCoach('merlin','es'),false)
+})
+test('Dreams relay is separately consented and never uses a free provider configuration',()=>{
+ const args={mode:'dreams',sessionId:liveId,accountId:visitId,personaId:'merlin',locale:'ru',consent:true,voiceConsent:true,storageConsent:true}
+ const c=createExpressRelayClient(args)
+ assert.equal(JSON.parse(c.entry).type,'hh_dreams_enter')
+ assert.equal(c.snapshot().canSendAudio,false)
+ for(const key of ['consent','voiceConsent','storageConsent'])assert.throws(()=>createExpressRelayClient({...args,[key]:false}))
+ assert.throws(()=>createExpressRelayClient({...args,locale:'es'}))
+ assert.equal(geminiCoachDreamsIntroConfig({}),null)
+ assert.equal(geminiCoachDreamsIntroConfig({HH_MY_COACH_GEMINI_LIVE_ENABLED:'true',HH_MY_COACH_EXPRESS_ANALYSIS_LIVE_ENABLED:'true'}),null)
+ const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ assert.match(gate,/dreamsCompletion\.mode==='private-live'/)
+ assert.doesNotMatch(gate,/dreamsCompletion\.mode==='self-guided-text'/)
+ const route=readFileSync(new URL('../app/api/app/my-coach/dreams-intro-live/route.js',import.meta.url),'utf8')
+ assert.match(route,/geminiCoachDreamsIntroConfig/)
+ assert.match(route,/onObservedTurn/)
+ assert.match(route,/analysis-paid-pilot-day-v1/)
+})

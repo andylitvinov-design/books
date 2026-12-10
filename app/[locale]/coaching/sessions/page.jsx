@@ -46,7 +46,7 @@ export default async function PublicCoachingPage({params,searchParams}){
  if(dreamsIntroRequested(query)){
   const entry=dreamsIntroQuery(query)
   if(!entry)notFound()
-  return <DreamsBalanceIntroLive locale={locale} coachId={entry.coachId}/>
+  return <DreamsBalanceIntroLive key={locale+':'+entry.coachId} locale={locale} coachId={entry.coachId}/>
  }
  if((query?.entry==='goal-coaching'||Array.isArray(query?.entry)&&query.entry.includes('goal-coaching'))&&!isQuickGoalCoachingQuery(query))notFound()
  if(sexGuidedRequested(query)){

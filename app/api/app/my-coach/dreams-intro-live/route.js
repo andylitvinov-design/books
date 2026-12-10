@@ -107,6 +107,7 @@ export async function GET(request){
      const claim=await repo.lease(actor,scope,'claim')
      if(closed||client.readyState!==1)throw unavailable()
      const instruction=dreamsLivePrompt(claim.record,claim.template,skillInstruction,voiceProfile)
+     let lastMissing=JSON.stringify(claim.view.missing)
      clearTimeout(timer)
      upstream=new WebSocket(GEMINI_LIVE_PRIVATE_WEBSOCKET,{headers:{'x-goog-api-key':providerConfig.apiKey},handshakeTimeout:12000,maxPayload:400000,perMessageDeflate:false,followRedirects:false})
      bindExpressRelay({client,provider:upstream,model:providerConfig.model,entry,
@@ -115,7 +116,11 @@ export async function GET(request){
       activate:async()=>Math.min((await repo.lease(actor,scope,'activate',{hardDeadline:deadline})).deadlineAt,deadline),
       onObservedTurn:async rows=>{
        const result=await repo.lease(actor,scope,'observe',{rows})
-       return {guidance:result.view.readyToSave?null:dreamsLiveBackground(result.record,result.template)}
+       const missing=JSON.stringify(result.view.missing),changed=missing!==lastMissing
+       lastMissing=missing
+       // An answer awaiting its echo/affirmation is not a new question cue.
+       // Only a real review-progress transition advances the Director hint.
+       return {guidance:result.view.readyToSave||!changed?null:dreamsLiveBackground(result.record,result.template)}
       },
       release:async()=>{await repo.lease(actor,scope,'settle')}})
     }catch{
