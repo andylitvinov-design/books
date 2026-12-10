@@ -63,7 +63,8 @@ concurrency:
 
 jobs:
   measure-public:
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false || startsWith(github.event.pull_request.title, 'perf(home):') || (github.event_name == 'pull_request' && github.event.pull_request.draft == true && github.event.pull_request.base.ref == 'codex/public-book-library' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'codex/my-coach-live-first-load-audit-20261210' && github.event.pull_request.title == 'perf(audit): live first-load baseline (#6000)') }}
+    if: >-
+      ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false || startsWith(github.event.pull_request.title, 'perf(home):') || (github.event_name == 'pull_request' && github.event.pull_request.draft == true && github.event.pull_request.base.ref == 'codex/public-book-library' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'codex/my-coach-live-first-load-audit-20261210' && github.event.pull_request.title == 'perf(audit): live first-load baseline (#6000)') }}
     # Match Core's image for proof-eligible PRs. Other audit invocations keep
     # the existing runner selection.
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library' && github.event.pull_request.draft == false && 'ubuntu-24.04' || 'ubuntu-latest' }}
@@ -80,7 +81,8 @@ jobs:
       # One draft-only diagnostic on the existing runner; never merge this
       # temporary audit branch as a release authorization.
       - name: Capture canonical LIVE curl and two Google PSI mobile reports
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true && github.event.pull_request.base.ref == 'codex/public-book-library' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'codex/my-coach-live-first-load-audit-20261210' && github.event.pull_request.title == 'perf(audit): live first-load baseline (#6000)' }}
+        if: >-
+          ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true && github.event.pull_request.base.ref == 'codex/public-book-library' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'codex/my-coach-live-first-load-audit-20261210' && github.event.pull_request.title == 'perf(audit): live first-load baseline (#6000)' }}
         env:
           EXPECTED_AUDIT_HEAD: ${{ github.event.pull_request.head.sha }}
         shell: bash
