@@ -87,6 +87,7 @@ import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.m
 import {coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {chatPersonalizationPayload} from '@/lib/coaching/coach-chat-personalization.mjs'
 import MyCoachChatPersonalization,{useCoachChatPreferences} from './my-coach-chat-personalization'
+import MyCoachWrittenChatAssist,{CoachWrittenChatWelcome} from './my-coach-written-chat-assist'
 import MyCoachCompactProfile from './my-coach-compact-profile'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachReactionIntent,coachExplicitFarewell} from '@/lib/coaching/coach-reaction-director.mjs'
@@ -3864,7 +3865,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         </section>}
   </section>:null
   return <section ref={sessionRootRef} className={`${styles.root} ${callStyles.rootV6}`} lang={lang} data-coach-dock-v6 data-coach-dialogue-active={sessionHasStarted?'true':'false'} data-my-coach-live-dialogue={personaId} data-coach-session-kind={acquaintanceEntry?'acquaintance':undefined} data-my-coach-immersive-session data-session-visual-v2 data-session-visual-v3 data-session-visual-v4 data-session-visual-v5 data-coach-view-expanded={viewExpanded?'true':'false'} data-coach-session-started={sessionClockStarted?'true':'false'} data-coach-prestart-profile={showCoachProfile?'true':'false'} data-coach-showcase={introComplete?'false':'true'}
-    data-coach-greeting-stage={greetingAccepted?'session':'introduction'} data-coach-entry-recovery={entryRecoveryVisible?'true':undefined}>
+    data-coach-greeting-stage={greetingAccepted?'session':'introduction'} data-coach-entry-recovery={entryRecoveryVisible?'true':undefined} data-coach-written-chat={writtenChatEntry?'true':undefined}>
     <header className={styles.sessionTopbar}>
       <Link className={styles.sessionBrand} href={'/'+lang} {...browseProps} onClick={keepCoachTab?pauseForNavigation:navigateBackToCoaches} aria-label="Holistic House">
         <span className={styles.sessionBrandMark} aria-hidden="true">✿</span><span>Holistic House</span>
@@ -3895,9 +3896,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     </header>
     {!greetingAccepted&&businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted&&<Link href={'/'+lang+'/app/daybook/business?businessRunId='+encodeURIComponent(businessRunId)+'&week='+resumeList.businessBinding.lesson} prefetch={false}>{{en:'Open this lesson in your Business daybook',ru:'Открыть этот урок в бизнес-дневнике',es:'Abrir esta lección en tu diario de negocios'}[lang]}</Link>}
     {expressOpen&&<CoachExpressPanel key={personaId+'-'+conversationLang} personaId={personaId} locale={conversationLang} name={name} voiceName={selectedGeminiVoice} settings={settings} onClose={()=>setExpressOpen(false)}/>}
-    {!greetingAccepted&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId&&!goalTopic&&<Link className={styles.chooseCoach} href={channelHref('written-chat')} prefetch={false} data-coach-open-written-chat><MessageCircle size={18} aria-hidden="true"/>{({ru:'Написать коучу',en:'Message coach',es:'Escribir al coach'})[lang]}</Link>}
+    {!greetingAccepted&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId&&!goalTopic&&<Link className={styles.chooseCoach} href={channelHref('written-chat')} prefetch={false} data-coach-open-written-chat><MessageCircle size={18} aria-hidden="true"/>{({ru:'Чат с коучем',en:'Chat with coach',es:'Chat con el coach'})[lang]}</Link>}
     {!greetingAccepted&&channelEntry&&!entryRecoveryVisible&&<section className={styles.entryRecoveryPanel} data-coach-channel-entry={channelEntry.kind}>
       <h2>{name} · {writtenChatEntry?({ru:'Чат',en:'Chat',es:'Chat'})[lang]:({ru:'Звонок',en:'Call',es:'Llamada'})[lang]}</h2>
+      {writtenChatEntry&&!exactChannelDraftId&&<CoachWrittenChatWelcome personaId={personaId} locale={conversationLang}/>}
       <p>{({ru:'Открытие страницы не отправляет историю внешнему AI и не запускает звонок.',en:'Opening this page does not send history to external AI or start a call.',es:'Abrir esta página no envía el historial a la IA externa ni inicia una llamada.'})[lang]}</p>
       {!protocolOwnerReady?<><Link href={'/'+lang+'/my-page'} prefetch={false}>{({ru:'Войти в личный кабинет',en:'Sign in to your account',es:'Iniciar sesión'})[lang]}</Link><button type="button" onClick={retryGreetingIdentity}>{({ru:'Проверить вход',en:'Check sign-in',es:'Comprobar sesión'})[lang]}</button></>:exactChannelDraftId?<>
         {resumeBusy||resumeList?.owner!==protocolOwnerRef.current?<p role="status">{({ru:'Проверяем выбранную сессию…',en:'Checking selected session…',es:'Comprobando sesión…'})[lang]}</p>:resumeList.items.length===1?<button type="button" disabled={resumeBusy||greetingIdentity.status==='loading'} onClick={()=>void restorePrivateDraft(resumeList.items[0])}>{({ru:'Открыть сохранённую сессию',en:'Open saved session',es:'Abrir sesión guardada'})[lang]}</button>:<p role="status">{({ru:'Эта сессия недоступна для продолжения.',en:'This session is not available to continue.',es:'Esta sesión no está disponible para continuar.'})[lang]}</p>}
@@ -4281,7 +4283,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         {clarityNextQuestion?<p>{clarityNextQuestion.text}</p>:!courseGate&&!profileV3&&detailPosition.rows.find(row=>row.active)&&<p>{({ru:'Следующий пункт для уточнения:',en:'Suggested next checkpoint:',es:'Siguiente punto sugerido:'})[lang]} {detailPosition.rows.find(row=>row.active).label}</p>}
         <button type="button" data-coach-resume-confirm onClick={beginRestoredConversation}>{({ru:'Продолжить сессию',en:'Continue session',es:'Continuar sesión'})[lang]}</button>
       </section>}
-      {sessionContract.kind==='free-method'&&!initialGoalCourseId&&!clarityDay&&!restoredDraft&&!sessionHasStarted&&<MyCoachCourseJourney locale={conversationLang}
+      {!writtenChatEntry&&sessionContract.kind==='free-method'&&!initialGoalCourseId&&!clarityDay&&!restoredDraft&&!sessionHasStarted&&<MyCoachCourseJourney locale={conversationLang}
         value={selectedCourseId} onSelect={id=>{
           if(protocolStartedRef.current)return
           if(clarityCourseDay(id)){
@@ -4376,8 +4378,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           {voiceState.phase==='listening'&&<span role="status">{captions.listening}</span>}
         </div>
         <div className={`${styles.transcriptFeed} ${callStyles.feed}`} ref={transcriptRef} role="log" aria-live="polite" aria-relevant="additions">
-          {!turns.length&&<div className={styles.transcriptCoach}><strong>{name}</strong><p>{introduction}</p></div>}
-          {greetingAccepted&&privateEntry&&!entryRecall&&turns.length<=1&&<p data-coach-private-entry-context>{privateEntry}</p>}
+          {!turns.length&&(!writtenChatEntry||!restoredDraft&&!exactChannelDraftId)&&<div className={styles.transcriptCoach}><strong>{name}</strong>{writtenChatEntry&&!restoredDraft&&!exactChannelDraftId?<CoachWrittenChatWelcome personaId={personaId} locale={conversationLang}/>:<p>{introduction}</p>}</div>}
+          {greetingAccepted&&!writtenChatEntry&&privateEntry&&!entryRecall&&turns.length<=1&&<p data-coach-private-entry-context>{privateEntry}</p>}
           {turns.map((turn,index)=><div key={index}
             className={turn.role==='user'?styles.transcriptUser:styles.transcriptCoach}>
             <strong>{turn.role==='user'?t.user:turnCoachName(turn)}
@@ -4541,6 +4543,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           namePreferenceVersion.current=result.preferenceVersion
           setGreetingIdentity(old=>old.owner===owner?{...old,name:candidate}:old)
         }}/>}
+        {writtenChatEntry&&greetingAccepted&&selectedCourseId===INTRODUCTORY_COACH_SESSION_ID&&<MyCoachWrittenChatAssist key={personaId+':'+conversationLang+':'+(exactChannelDraftId||'new')} personaId={personaId} locale={conversationLang} opening={openingProgress} stageIndex={visibleStageIndex} lastTurn={turns.at(-1)}
+          blocked={paused||voicePaused||resumePending||entryRecoveryVisible||protocolOpen||protocolSaved||protocolSaving||courseGateRequired||Boolean(courseGate)||Boolean(courseGateAttemptRef.current)||courseGateBusy||freshProfileAwaiting||freshPrivateProfile||profileSelected||profileV3Active||profileV3Busy||profileV3Fault||Boolean(nameCorrectionRef.current)||Boolean(inFlightClientRef.current)}
+          disabled={busy||authRequired||!writtenChannelReady} hasDraft={Boolean(draft.trim())} showOffers={writtenChannelReady&&!busy&&!authRequired} onNavigate={navigateBackToCoaches}
+          onDraft={text=>{setDraft(previous=>previous.trim()?previous:text);setError('');toggleComposer()}}/>}
         {((acquaintanceText&&!acquaintanceResult)||(!acquaintanceEntry&&!courseGateRequired&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current&&!paused&&!freshProfileAwaiting&&!profileV3Active&&!profileV3Busy&&!profileV3Fault))&&<form className={`${styles.composer} ${callStyles.composer}`} onSubmit={send}>
           <label htmlFor="hh-my-coach-live-input">{t.field}</label>
           <button type="button" className={callStyles.moreButton} aria-controls="hh-coach-more-options" aria-expanded={moreOptionsOpen} aria-label={({ru:'Дополнительные настройки',en:'More options',es:'Más opciones'})[lang]} onClick={()=>setMoreOptionsOpen(value=>!value)}><Plus size={23} aria-hidden="true"/></button>
