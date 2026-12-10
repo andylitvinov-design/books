@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+const identityBytes=new Uint8Array([255,216,255,217]);const identitySha256=createHash('sha256').update(identityBytes).digest('hex')
+const identityResponse=()=>new Response(identityBytes,{headers:{'content-type':'image/jpeg','content-length':'4'}})
 import {buildQuickVideo,submitQuickVideo,readQuickVideo,approvedDownloadUrl,quickVideoReadiness} from '../lib/coaching/coach-quick-video.mjs'
 const imageUrl='https://holistichouse.vercel.app/images/coach.jpg',referenceUrl='https://holistichouse.vercel.app/videos/ref.mp4'
-const move={model:'wan-motion',imageUrl,referenceUrl,duration:5}
+const move={model:'wan-motion',imageUrl,referenceUrl,duration:5,shotIntent:'MOTION_TRANSFER',identitySha256}
 const env={DASHSCOPE_API_KEY:'mock-only',HH_COACH_QUICK_VIDEO_SPEND_APPROVED:'true'}
 test('exact official move and mix routes, standard mode, estimates',()=>{
  assert.equal(buildQuickVideo(move,{}).body.model,'wan2.2-animate-move')
@@ -26,6 +29,7 @@ test('no paid request without gate',async()=>{
 })
 test('mock official async POST and independent GET, no duplicate POST',async()=>{
  let calls=0;const fetchImpl=async(url,opts)=>{
+  if(url===imageUrl){assert.equal(opts.method,'GET');return identityResponse()}
   calls++;assert.equal(opts.redirect,'error')
   if(calls===1){assert.match(url,/dashscope-intl\.aliyuncs\.com\/api\/v1\/services\/aigc\/image2video\/video-synthesis$/);assert.equal(opts.method,'POST');assert.equal(opts.headers['X-DashScope-Async'],'enable');return {ok:true,json:async()=>({output:{task_id:'task-12345678',task_status:'PENDING'}})}}
   assert.match(url,/\/api\/v1\/tasks\/task-12345678$/);assert.equal(opts.method,'GET');return {ok:true,json:async()=>({output:{task_id:'task-12345678',task_status:'SUCCEEDED',results:{video_url:'https://dashscope-result-sg.oss-ap-southeast-1.aliyuncs.com/test.mp4'}},usage:{video_duration:5}})}
@@ -40,12 +44,12 @@ test('allowlisted archive and HTTPS upgrade, rejects SSRF and unapproved output'
 })
 
 import {ownerQuickVideoCatalog,ownerQuickVideoReadiness,planOwnerQuickVideo,verifyQuickVideoSources,claimOwnerQuickVideo} from '../lib/coaching/coach-quick-video-admin.mjs'
-const catalog={portraits:[{id:'carmen',path:'/images/holistic-house/my-coach-motion/carmen-review-v1/carmen-anchor.jpg'}],references:[{id:'mira',path:'/images/holistic-house/my-coach-motion/mira-natural-calm-v2.mp4',duration:5.25}]}
-const ownerInput={model:'wan-motion',coach:'carmen',reference:'mira',requestId:'hh_kling_'+('a'.repeat(32))}
+const catalog={portraits:[{id:'carmen',path:'/images/holistic-house/my-coach-motion/carmen-review-v1/carmen-anchor.jpg',identitySha256}],references:[{id:'mira',path:'/images/holistic-house/my-coach-motion/mira-natural-calm-v2.mp4',duration:5.25}]}
+const ownerInput={model:'wan-motion',shotIntent:'MOTION_TRANSFER',coach:'carmen',reference:'mira',requestId:'hh_kling_'+('a'.repeat(32))}
 test('owner plan binds immutable first-party media; price rounds actual conservative reference length',()=>{
  const p=planOwnerQuickVideo(ownerInput,{catalog,env:{}})
  assert.equal(p.estimateCents,63);assert.equal(p.duration,5.25)
- assert.equal(planOwnerQuickVideo({...ownerInput,model:'wan-animate'},{catalog,env:{}}).estimateCents,95)
+ assert.equal(planOwnerQuickVideo({...ownerInput,model:'wan-animate',shotIntent:'CHARACTER_REPLACE'},{catalog,env:{}}).estimateCents,95)
  assert.equal(p.request.referenceUrl,'https://holistichouse.vercel.app'+catalog.references[0].path)
  assert.throws(()=>planOwnerQuickVideo({...ownerInput,reference:'https://other.example/ref.mp4'},{catalog,env:{}}))
  assert.throws(()=>planOwnerQuickVideo({...ownerInput,coach:'__proto__'},{catalog,env:{}}))
@@ -82,9 +86,10 @@ test('atomic limiter denies duplicate and fourth distinct request; store failure
 })
 
 test('Kling image approval survives normalization; exactly one POST then independent read',async()=>{
- const image={model:'kling-turbo',imageUrl,prompt:'A natural warm smile, fixed camera.',duration:5,externalTaskId:'hh_kling_abcdefghijkl'}
+ const image={model:'kling-turbo',imageUrl,shotIntent:'CINEMATIC_REACTION',identitySha256,prompt:'A natural warm smile, fixed camera.',duration:5,externalTaskId:'hh_kling_abcdefghijkl'}
  let calls=0
  const fetchImpl=async(url,opts)=>{
+  if(url===imageUrl)return identityResponse()
   calls++
   if(calls===1){
    assert.equal(url,'https://api-singapore.klingai.com/image-to-video/kling-2.5-turbo')
@@ -102,4 +107,13 @@ test('Kling image approval survives normalization; exactly one POST then indepen
  assert.equal(job.id,'kling-12345678')
  const output=await readQuickVideo(image.model,job.id,{env:e,fetchImpl})
  assert.equal(output.state,'succeeded');assert.equal(output.duration,5);assert.equal(calls,2)
+})
+
+test('VID-001 paid quick adapter blocks wrong engine and unverified or changed identity before POST',async()=>{
+ let posts=0;const fetchImpl=async(url,opts)=>{if(opts.method==='POST')posts++;return identityResponse()}
+ await assert.rejects(submitQuickVideo({...move,shotIntent:'CINEMATIC_ACTION'},{env,fetchImpl}),/VID_001_WRONG_ENGINE/)
+ await assert.rejects(submitQuickVideo({...move,identitySha256:undefined},{env,fetchImpl}),/QUICK_IDENTITY_UNVERIFIED/)
+ await assert.rejects(submitQuickVideo({...move,identitySha256:'b'.repeat(64)},{env,fetchImpl}),/QUICK_IDENTITY_MISMATCH/)
+ assert.equal(posts,0)
+ assert.throws(()=>planOwnerQuickVideo(ownerInput,{catalog:{...catalog,portraits:[{...catalog.portraits[0],identitySha256:null}]},env:{}}),/QUICK_IDENTITY_UNVERIFIED/)
 })
