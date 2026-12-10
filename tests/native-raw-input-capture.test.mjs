@@ -42,9 +42,9 @@ function named(name){
 // Execute the production socket handler, journal capture, captions and lifecycle.
 // The transport/audio/journal endpoints alone are synthetic; input gating and
 // protocol/safety reducers are their real production implementations.
-function host({personaId='mira',locale='en'}={}){
+function host({personaId='mira',locale='en',expectCompletion=false}={}){
  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
- const events=[],played=[],failures=[],microtasks=[],sent=[],timers=new Map();let now=1000,nextTimer=0
+ const events=[],played=[],failures=[],microtasks=[],sent=[],completions=[],timers=new Map();let now=1000,nextTimer=0
  const writer=()=>({append(rows,options={}){events.push({rows:plain(rows),options:plain(options)});return true},
   state:()=>({recheck:{rows:[]}}),settleLocal:async()=>[],flush:async()=>true,close:()=>{}})
  const r={accountId:'synthetic-raw-owner',personaId,locale,program:'anti-stress',courseSessionId:'anti_stress_mini',ready:true,started:true,entryReady:true,entrySaved:true,tokenRequestStarted:true,closed:false,parked:false,expiresAtMs:Date.now()+60000,
@@ -67,14 +67,14 @@ function host({personaId='mira',locale='en'}={}){
   viewRef:{current:r.view},boundView:r.view,setDraftSaveStatus:status=>Object.assign(r.presentation,{draftSaveStatus:status}),setSampleProtocol:snapshot=>Object.assign(r.presentation,{sampleProtocol:snapshot}),
   performance:{now:()=>now},queueMicrotask:fn=>microtasks.push(fn),setTimeout:(fn,delay)=>{const token=++nextTimer;timers.set(token,{fn,delay});return token},clearTimeout:token=>timers.delete(token),clearInterval:()=>{},navigator:{},restoreCoachIos27LiveDuplex:()=>{},
   nativeGoAwayReady:()=>false,nativeMiniFarewell:()=>false,canResumeNativePractice:()=>true,t:{},safeError:(_t,code)=>code,
-  interruptTransport:()=>failures.push('unexpected transport failure'),finishMiniFarewell:()=>failures.push('unexpected completion')}
+  interruptTransport:()=>failures.push('unexpected transport failure'),finishMiniFarewell:()=>expectCompletion?completions.push('completed'):failures.push('unexpected completion')}
  vm.runInNewContext(['let nativeWindow=r;const pendingDraftWriters=new Set();const socket=r.socket;const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket;const writer=r.draftRecorder;const draftRecorderRef={current:writer};',pause,...declarations,handler,tick,'globalThis.notify=status=>{'+notification+'};',
   'globalThis.api={captureNativeDraftInput,publishCaptions,preserveFinalNativeInput,park,reconnect,stop,stopForNativeDraftLimit,resumeParked,tick}'].join('\n'),context)
  const emit=content=>r.socket.onmessage({data:JSON.stringify({serverContent:content})})
  const voiced=()=>r.inputGate.noteSentFrame(.02,64)
  const ask=(text=spec.fields[0].question)=>{r.inputGate.beginCoachTurn();emit({outputTranscription:{text},turnComplete:true})}
  const expire=()=>{const timer=timers.get(r.inputCompletionTimer);assert.ok(timer);now+=timer.delay+1;timer.fn()}
- return {r,spec,events,played,failures,microtasks,sent,notify:context.notify,emit,voiced,ask,expire,writer,...context.api}
+ return {r,spec,events,played,failures,microtasks,sent,completions,notify:context.notify,emit,voiced,ask,expire,writer,...context.api}
 }
 const clients=f=>f.events.flatMap(event=>event.rows.filter(row=>row.role==='client').map(row=>({text:row.text,...event.options})))
 const coaches=f=>f.events.flatMap(event=>event.rows.filter(row=>row.role==='coach').map(row=>row.text))
@@ -539,4 +539,33 @@ test('restored capacity blocks a parked microphone reacquisition and is checked 
  const choice=start.slice(start.indexOf("if(recovery.kind==='resume'&&!decision){"),start.indexOf("    step='mic'"))
  assert.ok(choice.indexOf('publish(r,{recoveryChoice:{')<choice.indexOf('if(nativeDraftCaptureLimitReached(rawHistory))'),'a full old attempt still offers its explicit Restart action')
  assert.match(choice,/else\{publish\(r,\{recoveryChoice:null\}\);await bindSession\(recovery,decision\?\.action\)\}/)
+})
+
+test('native socket never plays a duplicate readiness question after accepted consent and retries farewell only once',()=>{
+ for(const locale of ['ru','en']){
+  const f=host({locale,expectCompletion:true}),gate=createNativeCompletionGate(locale,{coaching:true})
+  f.r.completionGate=gate
+  const question=locale==='ru'?'Готовы ли вы завершить сессию?':'Are you ready to finish the session?'
+  const answer=locale==='ru'?'Готов. Так готов.':'Yes'
+  const farewell=locale==='ru'?'Спасибо за разговор. До встречи!':'Thank you for the conversation. Take care!'
+  const pcm={parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:'AAAA'}}]}
+  f.r.completionTurnAudio=true;f.ask(question)
+  assert.equal(gate.awaitingConfirmation(),true)
+  f.voiced()
+  f.emit({inputTranscription:{text:answer,finished:true},outputTranscription:{text:farewell+' '+question},modelTurn:pcm})
+  assert.deepEqual(f.played,[])
+  f.emit({turnComplete:true})
+  assert.deepEqual(f.played,[])
+  assert.equal(gate.confirmed(),true)
+  assert.equal(f.r.completionFarewellPending,true)
+  assert.equal(f.sent.filter(p=>p.realtimeInput?.text?.includes('APPLICATION FINAL FAREWELL')).length,1)
+  f.tick();f.tick()
+  assert.equal(f.sent.filter(p=>p.realtimeInput?.text?.includes('APPLICATION FINAL FAREWELL')).length,1)
+  f.emit({outputTranscription:{text:farewell},modelTurn:pcm,turnComplete:true})
+  assert.deepEqual(f.played,['AAAA'])
+  assert.deepEqual(f.completions,['completed'])
+  assert.deepEqual(f.failures,[])
+  assert.equal(coaches(f).filter(text=>text.includes(question)).length,1)
+  assert.deepEqual(completedClients(f).slice(-1),[{text:answer}])
+ }
 })
