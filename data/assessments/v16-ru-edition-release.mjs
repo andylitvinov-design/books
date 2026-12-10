@@ -51,8 +51,14 @@ export const V16_RU_EDITIONS=deepFreeze([
     },
     "sourceCanonicalHash": "sha256:86b3c6a2fc11462c66620b6835de10fc8beac4f568d756c7783b0fcdb6609181",
     "definitionCanonicalHash": "sha256:48841ee318db5f4f1eed6cbe787da06706d68518c73a88454bee3ae0537617e0",
-    "stage": "review-candidate",
-    "review": "bilingual-editorial-review"
+    "stage": "source-review-hold",
+    "review": "commercial-digital-use-and-translation-rights-pending",
+    "releaseEvidence": {
+      "source": "https://spl.stanford.edu/resources",
+      "evidence": "Stanford laboratory permits academic research use with appropriate citation. Commercial digital redistribution and translation scope not established. Published RU adaptation is separate; do not relabel the HH draft as validated.",
+      "reviewedOn": "2026-12-10",
+      "independentValidation": false
+    }
   },
   {
     "key": "ipip-attending-to-emotions-10",
