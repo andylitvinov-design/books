@@ -9,12 +9,12 @@ import {expressRelaxResumeCue} from '../lib/coaching/express-relax-resume.mjs'
 test('seven distinct localized three-block scripts',()=>{assert.equal(deepRestCoachIds.length,7);for(const locale of ['ru','en','es']){const values=deepRestCoachIds.map(id=>deepRestScript(id,locale));assert.equal(new Set(values.map(x=>x.join(' '))).size,7);assert.ok(values.every(x=>x.length===3&&x.every(y=>y.length>80)))}})
 test('minimum and closing reserve',()=>{assert.equal(deepRestBudget(95,205),150);assert.equal(deepRestBudget(125,175),120);assert.equal(deepRestBudget(126,174),null);assert.equal(deepRestBudget(30,270),180);assert.equal(deepRestBudget(95,174),null)})
 test('normal finish needs separate positive evidence',()=>{for(const locale of ['ru','en']){const spec={releaseId:DEEP_REST_RELEASE,coachId:'mira',locale};const fields=relaxChatPreferenceFields(locale,'mira',{compactExpress:true,deepRest:true});assert.equal(fields.at(-1).question,deepRestQuestion(locale));const row={fieldId:'practice_followup',status:'candidate',value:fields.at(-1).options[0].value};assert.equal(deepRestCloseAllowed(spec,{rows:[]},'complete'),false);assert.equal(deepRestCloseAllowed(spec,{rows:[row]},'practice_followup'),false);assert.equal(deepRestCloseAllowed(spec,{rows:[row]},'complete'),true);assert.equal(deepRestCloseAllowed(spec,{rows:[{...row,value:fields.at(-1).options[1].value}]},'complete'),false)}})
-test('runtime pin adds finish field and protects duration',()=>{for(const coachId of deepRestCoachIds){const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:coachId,compactExpress:true});assert.equal(spec.releaseId,DEEP_REST_RELEASE);assert.equal(spec.voicePlan.minPracticeSeconds,120);assert.equal(spec.fields.at(-1).id,'practice_followup')}})
+test('runtime pin adds finish field and protects duration',()=>{for(const coachId of deepRestCoachIds){const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:coachId,compactExpress:true,scenarioReleaseId:DEEP_REST_RELEASE});assert.equal(spec.releaseId,DEEP_REST_RELEASE);assert.equal(spec.voicePlan.minPracticeSeconds,120);assert.equal(spec.fields.at(-1).id,'practice_followup')}})
 
 test('active deep-rest prompt, negative readiness, explicit finish and journal use the exact release',()=>{
  for(const coachId of deepRestCoachIds)for(const locale of ['ru','en']){
-  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
-  const prompt=antiStressNativeSetup({personaId:coachId,locale,courseSessionId:spec.courseSessionId},'anti-stress').systemInstruction.parts[0].text
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true,scenarioReleaseId:DEEP_REST_RELEASE})
+  const prompt=antiStressNativeSetup({personaId:coachId,locale,courseSessionId:spec.courseSessionId,scenarioReleaseId:DEEP_REST_RELEASE},'anti-stress').systemInstruction.parts[0].text
   assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(spec)))
   assert.ok(prompt.includes(deepRestQuestion(locale)))
   for(const block of deepRestScript(coachId,locale))assert.ok(prompt.includes(block))
@@ -37,7 +37,7 @@ test('active deep-rest prompt, negative readiness, explicit finish and journal u
  }
 })
 test('deep-rest return is timed from the first heard practice audio, not from consent or transcript completion',()=>{
- const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'merlin',compactExpress:true})
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'merlin',compactExpress:true,scenarioReleaseId:DEEP_REST_RELEASE})
  const invite=spec.fields.find(f=>f.id==='practice_permission').question
  const p=createAntiStressGuidedVoicePacer('anti_stress_mini','en',{coachId:'merlin',deepRest:true,canStart:()=>true})
  p.noteAudio();p.playbackStart(1000);p.observe({outputTranscription:{text:invite},turnComplete:true},1100,29,271);p.playbackEnd(1500)
@@ -67,7 +67,7 @@ test('unmarked Express checkpoints retain the Trust First voice admission withou
 test('varied-rest candidate: unique methods, RU/EN/ES content, existing admission and pinned old edition',async()=>{
  const {VARIED_REST_RELEASE,VARIED_REST_COURSE_IDS,VARIED_REST_EDITORIAL_IDS,variedRestPractice}=await import('../lib/coaching/express-relax-varied-practices.mjs')
  const {ACTIVE_EXPRESS_SCENARIO_RELEASE,resolveExpressScenarioRelease}=await import('../lib/coaching/express-scenario-releases.mjs')
- assert.equal(ACTIVE_EXPRESS_SCENARIO_RELEASE,DEEP_REST_RELEASE)
+ assert.equal(ACTIVE_EXPRESS_SCENARIO_RELEASE,VARIED_REST_RELEASE)
  assert.equal(VARIED_REST_EDITORIAL_IDS.length,11)
  assert.equal(VARIED_REST_COURSE_IDS.length,7)
  assert.equal(new Set(VARIED_REST_EDITORIAL_IDS.map(id=>variedRestPractice(id,'ru').method)).size,11)
@@ -82,6 +82,7 @@ test('varied-rest candidate: unique methods, RU/EN/ES content, existing admissio
   const old=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...options,scenarioReleaseId:DEEP_REST_RELEASE})
   const p=variedRestPractice(id,locale)
   assert.equal(spec.releaseId,VARIED_REST_RELEASE)
+  assert.deepEqual(nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...options,scenarioReleaseId:undefined}),spec)
   assert.equal(spec.fields.find(f=>f.id==='practice_permission').question,p.permission)
   assert.deepEqual(spec.fields.find(f=>f.id==='neutral_anchor').options.map(o=>o.value),p.anchors)
   assert.equal(spec.fields.at(-1).id,'practice_followup')

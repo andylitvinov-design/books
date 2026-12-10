@@ -1,3 +1,4 @@
+import {ACTIVE_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import './express-deep-rest.test.mjs'
 import {DEEP_REST_RELEASE} from '../lib/coaching/express-deep-rest.mjs'
 import test from 'node:test'
@@ -366,7 +367,7 @@ test('guided native voice uses four independent runtime windows without rewritin
   assert.equal(rail.rows[rail.position-1].id,practice.id)
   assert.ok(rail.rows.every(r=>r.confirmed===0&&r.tone==='gray'))
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId:sessionId},'anti-stress').systemInstruction.parts[0].text
-  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale,'merlin',{deepRest:sessionId==='anti_stress_mini'})))
+  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale,'merlin',{deepRest:sessionId==='anti_stress_mini',...(sessionId==='anti_stress_mini'?{releaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE}:{})})))
   if(sessionId==='anti_stress_mini'){
    assert.notEqual(antiStressGuidedVoiceInstruction(scenario,locale,'merlin'),antiStressGuidedVoiceInstruction(scenario,locale,'mira'))
    assert.match(prompt,/quiet-observation/)
