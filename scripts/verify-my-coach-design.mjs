@@ -56,7 +56,7 @@ try {
       const compact = viewport.height < 781
       const mobile = viewport.width <= 540
       const context = await browser.newContext({
-        viewport, deviceScaleFactor: 1, isMobile: mobile,
+        viewport, deviceScaleFactor: mobile && compact ? 3 : 1, isMobile: mobile,
         hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: 'block',
       })
       try {
@@ -132,6 +132,7 @@ try {
         }
         if (compact) {
           await verifyCompactPortrait(page, root, id)
+          await verifyRightAlignedRetinaPortrait(page, root, id)
           console.log(id + ' compact portrait geometry PASS')
           await verifyEditorialShortcuts(root)
           continue
@@ -334,6 +335,49 @@ async function verifyCompactPortrait(page, root, id) {
     console.log(id + ' first-fold geometry: ' + before.hero.height + ' → ' + actual.hero.height + ' CSS px')
   } finally {
     await previous.evaluate(node => node.remove())
+  }
+}
+
+// The 3x Harry native-width panel previously inherited left:0 from the
+// shared strip rule. Measure the actual rendered panel, not just its CSS.
+async function verifyRightAlignedRetinaPortrait(page, root, id) {
+  const rail = root.locator('[data-my-coach-rail]')
+  const previous = await rail.locator('button[aria-pressed="true"] [data-persona]').getAttribute('data-persona')
+  const choose = persona => rail.locator('button:has([data-persona="' + persona + '"])')
+  assert.equal(await choose('harry').count(), 1, id + ' Harry remains selectable')
+  try {
+    await choose('harry').click()
+    const hero = root.locator('[data-my-coach-hero="harry"]')
+    await hero.waitFor({ state: 'visible' })
+    await page.evaluate(async () => {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    const measured = await hero.evaluate(node => {
+      const media = node.querySelector('[data-coach-motion-context="hero"]')
+      const cta = node.querySelector('[data-my-coach-hero-start]')
+      const rail = document.querySelector('[data-my-coach-rail]')
+      const dock = document.querySelector('[data-hh-unified-dock]')
+      const raised = dock?.querySelector('[data-unified-dock-item="tests"] svg')
+      const h = node.getBoundingClientRect(), m = media.getBoundingClientRect(), a = cta.getBoundingClientRect()
+      return {
+        gap: h.right - m.right, width: m.width, dpr: devicePixelRatio,
+        mediaBottom: m.bottom, actionTop: a.top,
+        railBottom: rail.getBoundingClientRect().bottom,
+        usableBottom: Math.min(dock?.getBoundingClientRect().top ?? innerHeight, raised?.getBoundingClientRect().top ?? innerHeight),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        positions: [...media.querySelectorAll('img,video')].map(el => getComputedStyle(el).objectPosition)
+      }
+    })
+    assert.ok(measured.dpr >= 3, id + ' Retina regression must run at 3x DPR')
+    assert.ok(measured.gap >= -1 && measured.gap <= 3, id + ' right-aligned Harry media: ' + JSON.stringify(measured))
+    assert.ok(measured.width <= 256.5 && measured.width > 0, id + ' preserve Harry native-width budget')
+    assert.ok(measured.mediaBottom <= measured.actionTop + 2, id + ' separate gold CTA strip')
+    assert.ok(measured.railBottom <= measured.usableBottom + 2 && measured.overflow <= 1, id + ' compact first fold after selecting Harry')
+    assert.ok(measured.positions.length > 0 && measured.positions.every(p => /^(right|100%)(\s|$)/.test(p)), id + ' poster/video right crop alignment')
+  } finally {
+    if (previous && previous !== 'harry') await choose(previous).click()
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   }
 }
 
