@@ -2,7 +2,7 @@
 
 import { isShamanicPracticePage } from "@/lib/shamanica-route-scope";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useDocumentPathname } from "./document-pathname";
 import { ArrowRight, Sparkles } from "lucide-react";
 import styles from "./sitewide-antistress-banner.module.css";
 
@@ -65,7 +65,7 @@ const isDistractionSensitivePage = (pathname: string) =>
   /^\/(?:ru|en|es)\/app\/(?:course|runs|results|documents|settings|privacy)(?:\/|$)/.test(pathname);
 
 export function SitewideAntistressBanner({ initialLocale = "en" }: { initialLocale?: Locale }) {
-  const pathname = usePathname() || "";
+  const pathname = useDocumentPathname() || "";
   if (isDistractionSensitivePage(pathname)) return null;
   const match = pathname.match(/^\/(ru|en|es)(?:\/|$)/);
   const locale = (match?.[1] as Locale | undefined) ?? initialLocale;

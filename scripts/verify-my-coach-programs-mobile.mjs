@@ -366,7 +366,7 @@ for(const engine of [chromium,webkit]){
     const gate=page.locator('[data-my-coach-greeting-gate]')
     const play=gate.locator('[data-coach-greeting-play]')
     try {
-      await page.goto(origin+'/'+lang+'/coaching/sessions?coach=merlin',{waitUntil:'commit'})
+      await page.goto(origin+'/'+lang+'/coaching/sessions?coach=merlin&greetingProgram=clarity',{waitUntil:'commit'})
       await play.waitFor({state:'attached'})
       assert.ok(await play.isDisabled(), 'Server-rendered Play must not discard an early tap')
       assert.ok((await play.textContent()).trim(), 'Show a loading label until Play is ready')

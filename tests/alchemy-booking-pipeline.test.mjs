@@ -75,8 +75,9 @@ test('messenger-only contact UI never starts the hidden legacy booking status re
   const chooser = read('components/contact-channel-chooser.tsx')
   const policy = read('lib/crm/website-messenger-only.mjs')
   const effect = chooser.slice(chooser.indexOf('// Never trust a typed name'), chooser.indexOf('async function checkBookingStatus()'))
-  assert.match(effect,/if \(!bookingSku \|\| websiteMessengerOnlyUi\(\)\) return;\s*let active = true;\s*fetch\("\/api\/service-enquiries\/booking-status"/)
-  assert.match(effect,/credentials: "same-origin", cache: "no-store"/)
+  assert.match(effect,/if \(!bookingSku \|\| websiteMessengerOnlyUi\(\)\) return;\s*const request = startBookingStatusRequest\(/)
+  assert.doesNotMatch(effect,/\bfetch\s*\(/)
+  assert.match(effect,/return \(\) => request\.cancel\(\)/)
   assert.match(effect,/status\.bookingSku !== bookingSku/)
   assert.match(effect,/setBookingConfirmed\(status\.booked === true\)/)
   assert.match(chooser,/if \(websiteMessengerOnlyUi\(\)\) return <div data-contact-channel-chooser/)
@@ -84,4 +85,53 @@ test('messenger-only contact UI never starts the hidden legacy booking status re
   const explicit = chooser.slice(chooser.indexOf('async function checkBookingStatus()'), chooser.indexOf('async function checkBookingStatus()')+1500)
   assert.match(explicit,/fetch\("\/api\/service-enquiries\/booking-status"/)
   assert.match(explicit,/status\.bookingSku !== bookingSku/)
+})
+
+
+test('automatic booking status reuses the shared bounded read and retains signed booking and lifecycle guards',()=>{
+  const chooser=read('components/contact-channel-chooser.tsx')
+  const helper=read('lib/browser/optional-document-json-get.js')
+  const start=chooser.indexOf('// Never trust a typed name')
+  const end=chooser.indexOf('async function checkBookingStatus()',start)
+  assert.ok(start>0&&end>start)
+  const effect=chooser.slice(start,end)
+  assert.match(effect,/if \(!bookingSku \|\| websiteMessengerOnlyUi\(\)\) return;\s*const request = startBookingStatusRequest\(/)
+  assert.match(effect,/status\.bookingSku !== bookingSku/)
+  assert.match(effect,/typeof status\.referenceCode !== "string"/)
+  assert.match(effect,/setBookingConfirmed\(status\.booked === true\)/)
+  assert.match(effect,/return \(\) => request\.cancel\(\)/)
+  assert.match(helper,/lifecycleTarget\.__hhOptionalReadsDeparting !== true/)
+  assert.match(helper,/lifecycleTarget\.__hhOwnsHistoryEntry\?\.\(\) !== false/)
+  assert.match(helper,/addEventListener\?\.\('pagehide', onPageHide/)
+  assert.match(helper,/credentials: 'same-origin', signal: controller\.signal/)
+  assert.match(helper,/privateRead \? \{ cache: 'no-store' \}/)
+  assert.match(chooser.slice(end),/async function checkBookingStatus\(\)[\s\S]*?fetch\("\/api\/service-enquiries\/booking-status"/)
+})
+
+test('shared booking read cancels a response that completes after document departure',async()=>{
+  const {startBookingStatusRequest}=await import('../lib/browser/optional-document-json-get.js')
+  const events=new Map(), seen=[]
+  const lifecycleTarget={
+    addEventListener(name,fn){events.set(name,fn)},
+    removeEventListener(name,fn){if(events.get(name)===fn)events.delete(name)}
+  }
+  let finish,signal,calls=0
+  const request=startBookingStatusRequest(v=>seen.push(v),{
+    lifecycleTarget,setTimer:()=>7,clearTimer(){},
+    fetchImpl(path,options){
+      assert.equal(path,'/api/service-enquiries/booking-status')
+      assert.equal(options.credentials,'same-origin')
+      assert.equal(options.cache,'no-store')
+      signal=options.signal;calls++
+      return new Promise(resolve=>{finish=resolve})
+    }
+  })
+  await Promise.resolve()
+  assert.equal(calls,1)
+  events.get('pagehide')()
+  assert.equal(signal.aborted,true)
+  finish({ok:true,json:async()=>({bookingSku:'personal-session-60',booked:true})})
+  await request.done
+  assert.deepEqual(seen,[])
+  assert.equal(events.size,0)
 })

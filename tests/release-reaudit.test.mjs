@@ -1046,3 +1046,47 @@ test('actual CSP failure finally keeps failure, artifact and cleanup if formatti
   assert.ok(source.includes("assert.deepEqual(unexpectedErrors, [], 'No unexplained JavaScript diagnostics during CSP navigation')"));
   assert.ok(source.includes("if (readiness === 'loaded-history') assert.deepEqual(cspErrors, [], 'No page errors in the fully loaded navigation journey')"));
 });
+
+test('shared first-paint navigation and locale read the original document during hydration, then the live router',()=>{
+ const hook=read('components/document-pathname.tsx');
+ const body=hook.slice(hook.indexOf('export function useDocumentPathname()')).replace('export ','');
+ const build=new Function('usePathname','useContext','useSyncExternalStore','DocumentPath','subscribe',body+';return useDocumentPathname;');
+ for(const original of ['/en/about','/ru/about','/es/about','/en/my-coach','/en/app/portrait']){
+  for(const destination of ['/en/academy/reiki/tantra-reiki','/en/services','/ru/about','/es/about','/en/app/portrait']){
+   const during=build(()=>destination,()=>original,(_subscribe,_client,server)=>server(),null,()=>()=>{});
+   const after=build(()=>destination,()=>original,(_subscribe,client)=>client(),null,()=>()=>{});
+   assert.equal(during(),original);assert.equal(after(),destination);
+  }
+ }
+ const fallback=build(()=>'/en/about',()=>null,(_subscribe,_client,server)=>server(),null,()=>()=>{});
+ assert.equal(fallback(),'/en/about');
+ for(const path of [
+  'components/site-navigation.tsx','components/sitewide-ihelp.tsx',
+  'components/sitewide-review-ribbon.tsx','components/mobile-bottom-navigation.tsx',
+  'components/unified-mobile-dock.tsx','components/home-personal-space.tsx','components/use-navigation-locale.ts',
+ ]){
+  const component=read(path);assert.match(component,/useDocumentPathname\(\)/,path);
+  assert.doesNotMatch(component,/\busePathname\(\)/,path);
+ }
+ const root=read('app/layout.tsx');
+ assert.match(root,/<DocumentPathProvider pathname=\{initialPathname\}>/);
+ assert.ok(read('components/sitewide-antistress-banner.tsx').includes('export { SitewideAntistressBanner } from "./sitewide-review-ribbon";'));
+ const verifier=read('scripts/verify-release-reaudit.mjs');
+ assert.match(verifier,/\['rapid-history', 'loaded-history'\]/);
+ assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
+});
+
+// Keep explicit click navigation; do not start optional viewport RSC requests.
+
+test('About and core service links never prefetch speculative RSC on history restoration',()=>{
+ for(const path of ['app/[locale]/about/page.tsx','app/es/about/page.tsx','components/core-service-detail.tsx']){
+  const source=read(path);
+  const links=source.match(/<Link(?=\s)[^>]*>/g)||[];
+  assert.equal(links.length,3,path);
+  for(const link of links){assert.match(link,/\bprefetch=\{false\}/,path);assert.match(link,/\bhref=/,path)}
+ }
+ const source=read('scripts/verify-release-reaudit.mjs');
+ assert.match(source,/\['rapid-history', 'loaded-history'\]/);
+ assert.ok(source.includes('No unexplained JavaScript diagnostics during CSP navigation'));
+ assert.ok(source.includes('No uncaught browser errors during CSP navigation'));
+});
