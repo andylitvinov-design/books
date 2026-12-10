@@ -6,8 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import Image from 'next/image'
-import { StaticPortrait } from './static-portrait'
+import { StaticPortrait } from '@/components/static-portrait'
 import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, Layers, BarChart3, Star } from 'lucide-react'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
@@ -17,6 +16,7 @@ import {getPublicCoachStylePassport} from '@/lib/coaching/coach-style-passports-
 import {coachModuleMotionMedia} from '@/lib/coaching/coach-module-media.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
+import {MY_COACH_STATIC_ARTWORK} from '@/lib/coaching/my-coach-static-artwork.mjs'
 import MyCoachExpressStart from './my-coach-express-start'
 import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
@@ -542,11 +542,11 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             const moduleMotion=coachModuleMotionMedia(id)
             const stillImage = moduleMotion?.poster || (id === 'harry'
               ? '/images/holistic-house/my-coach-motion/harry-soft-still.webp'
-              : id === 'genie' ? '/images/holistic-house/my-coach-motion/genie-natural-opening-v2-rail-w256.webp'
+              : id === 'genie' ? MY_COACH_STATIC_ARTWORK.genie256
               : id === 'caesar' ? '/images/holistic-house/my-coach-motion/caesar-emblem.svg'
               : `/images/holistic-house/my-coach-motion/${id}-still.webp`)
-            const railSrcSet=id==='genie'?stillImage+' 256w, '+stillImage.replace('-w256.webp','-w512.webp')+' 512w':undefined
-            const railSizes=id==='genie'?'(max-width: 540px) 80px, 140px':undefined
+            const railSrcSet=id==='genie'&&!moduleMotion?.poster?stillImage+' 256w, '+MY_COACH_STATIC_ARTWORK.genie512+' 512w':undefined
+            const railSizes=railSrcSet?'(max-width: 540px) 80px, 140px':undefined
             return <button type="button" key={id} className={heroStyles.railCard}
               aria-pressed={selected.id === id}
               onClick={() => { setActivatedCoach(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
@@ -634,7 +634,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <TaoSageIcon/><span>{h.tao}</span>
         </button>
       </div>
-      {coachModes && <section className={styles.discover} aria-label={t.topics} hidden={directoryMode === 'human'}>
+      {coachModes && <section className={styles.discover} aria-label={t.topics} hidden={directoryMode === 'human'} data-my-coach-deferred>
 
         <div className={[styles.visualTopics, styles.compactTopics].join(' ')}
           role="group" aria-label={d.topicsLabel}>
@@ -844,13 +844,13 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       </section>}
 
       {coachModes && <section className={styles.humanDirectory} hidden={directoryMode === 'ai'} aria-label={h.real}
-        data-my-coach-real-people data-my-coach-combined={directoryMode === 'all' ? 'true' : undefined}>
+        data-my-coach-real-people data-my-coach-deferred data-my-coach-combined={directoryMode === 'all' ? 'true' : undefined}>
         {directoryMode === 'all' && <h2 className={styles.humanSectionHeading}>{h.real}</h2>}
         <div className={styles.cardGrid}>
           <article className={styles.cardSelected} data-my-coach-human-card="andrey-litvinov">
             <div className={styles.humanPortrait}>
               <StaticPortrait src="/images/holistic-house/andy-about.png" width={320} height={380}
-                alt={h.name} sizes="(max-width: 540px) 100px, 136px" />
+                alt={h.name} sizes="(max-width: 540px) 100px, 136px" loading="lazy" />
             </div>
             <div className={styles.cardBody}>
               <h2>{h.name}</h2>
