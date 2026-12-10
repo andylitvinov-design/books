@@ -6,7 +6,8 @@ import { performance } from 'node:perf_hooks';
 import { analyzePublicHtmlPayload } from './hh-public-html-metrics.mjs';
 
 // One explicit read-only diagnostic mode; standard public TTFB path unchanged.
-if (process.argv[2] === '--live-first-load') {
+if (['--live-first-load','--live-first-load-ui'].includes(process.argv[2])) {
+  const uiMode=process.argv[2]==='--live-first-load-ui';
   const {spawnSync} = await import('node:child_process');
   const fs = await import('node:fs');
   const {join} = await import('node:path');
@@ -64,7 +65,14 @@ if (process.argv[2] === '--live-first-load') {
       ['contact-portrait','/images/holistic-house/portrait-static/mira-contact-768-ead394491a96.webp']]){
       request(name,origin+path,{accept:'image/webp'});
     }
-    for(let i=1;i<=2;i++){
+    if(uiMode){
+      try{
+        const {measurePublicPsiUi}=await import('./measure-hh-public-psi-ui.mjs');
+        const observation=await measurePublicPsiUi(output);
+        results.psi=observation.psi;
+        results.liveBrowserDiagnostic=observation.network;
+      }catch(e){results.psi=[{source:'official-public-psi-ui',error:String(e?.message||e).slice(0,1200)}]}
+    }else for(let i=1;i<=2;i++){
       const url=new URL('https://www.googleapis.com/pagespeedonline/v5/runPagespeed');
       url.searchParams.set('url',page);
       url.searchParams.set('strategy','mobile');
@@ -95,7 +103,7 @@ if (process.argv[2] === '--live-first-load') {
     results.releaseAfter=release('release-after');
     const first=results.releaseBefore,last=results.releaseAfter;
     results.releasePinned=Boolean(first?.available&&last?.available&&first.environment==='production'&&last.environment==='production'&&first.branch==='codex/public-book-library'&&first.project_id==='prj_4jAwcx6lrKyUKZ3R9vgC5xwwyC0b'&&first.sha&&first.deployment_id&&first.sha===last.sha&&first.deployment_id===last.deployment_id);
-    const validPsi=results.psi.length===2&&results.psi.every(v=>v.formFactor==='mobile'&&v.requestedUrl===page&&v.finalUrl===page&&Number.isFinite(v.performance)&&Number.isFinite(v.lcpMs)&&v.fetchTime&&Date.parse(v.fetchTime)>=Date.parse(results.capturedAtUtc)-60000)&&results.psi[0].fetchTime!==results.psi[1].fetchTime;
+    const validPsi=uiMode?results.psi.length===2&&results.psi.every(v=>v.reportVerified===true&&v.formFactor==='mobile'&&v.requestedUrl===page&&Number.isFinite(v.performance)&&Number.isFinite(v.lcpMs)&&v.fresh===true)&&results.psi[0].reportUrl!==results.psi[1].reportUrl&&results.psi[0].fetchTime!==results.psi[1].fetchTime:(results.psi.length===2&&results.psi.every(v=>v.formFactor==='mobile'&&v.requestedUrl===page&&v.finalUrl===page&&Number.isFinite(v.performance)&&Number.isFinite(v.lcpMs)&&v.fetchTime&&Date.parse(v.fetchTime)>=Date.parse(results.capturedAtUtc)-60000)&&results.psi[0].fetchTime!==results.psi[1].fetchTime);
     const docs=[1,2].every(i=>['root-','canonical-'].every(k=>results.requests[k+i].exitCode===0&&results.requests[k+i].status===200&&results.requests[k+i].finalUrl===page));
     results.liveBaselineAvailable=results.releasePinned&&validPsi&&docs;
     results.lcpGoalMet=results.liveBaselineAvailable&&results.psi.every(v=>v.lcpMs<2500&&v.performance>=90);

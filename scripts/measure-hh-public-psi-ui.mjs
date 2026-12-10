@@ -1,0 +1,139 @@
+// Diagnostic only: official, unauthenticated public PageSpeed UI, plus a
+// separate live browser network observation (never a substitute for PSI).
+import {writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const TARGET='https://holistichouse.vercel.app/en/my-coach';
+const ORIGIN=new URL(TARGET).origin;
+const REPORT_PATH=/^\/analysis\/https-holistichouse-vercel-app-en-my-coach\/[a-zA-Z0-9_-]+\/?$/;
+const normalize=s=>s.replace(/[\u00a0\u202f]/g,' ').trim();
+const safeUrl=s=>{try{const u=new URL(s);return u.origin===ORIGIN?u.pathname:u.origin}catch{return ''}};
+const single=values=>{const v=[...new Set(values.filter(Number.isFinite))];return v.length===1?v[0]:null};
+function metricsFromText(text){
+  const body=normalize(text);
+  const pos=body.indexOf('Diagnose performance issues');
+  const lab=pos>=0?body.slice(pos):body;
+  const duration=label=>single([...lab.matchAll(new RegExp(label+'\\s*[:\\n ]*([0-9]+(?:\\.[0-9]+)?)\\s*(ms|s)\\b','gi'))].map(m=>Number(m[1])*(m[2].toLowerCase()==='s'?1000:1)));
+  const performance=single([...lab.matchAll(/(?:^|\n)\s*(\d{1,3})\s*\n\s*Performance\s*(?=\n|$)/g)].map(m=>Number(m[1])).filter(n=>n<=100));
+  const cls=single([...lab.matchAll(/Cumulative Layout Shift\s*[:\n ]*([0-9]+(?:\.[0-9]+)?)(?=\s|$)/gi)].map(m=>Number(m[1])));
+  return {performance,lcpMs:duration('Largest Contentful Paint'),fcpMs:duration('First Contentful Paint'),tbtMs:duration('Total Blocking Time'),speedIndexMs:duration('Speed Index'),cls};
+}
+async function reportTexts(p){
+  const parts=[];
+  for(const f of p.frames()){
+    try{const t=await f.locator('body').innerText({timeout:2500});if(t)parts.push(t)}catch{}
+  }
+  return parts.join('\n');
+}
+function reportTime(text){
+  const line=normalize(text).match(/Report from\s+([A-Za-z]{3,9}\s+\d{1,2},\s+\d{4},\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM))/i)?.[1];
+  if(!line)return {displayedReportTime:null,fetchTime:null};
+  const parsed=Date.parse(line+' UTC');
+  return {displayedReportTime:line,fetchTime:Number.isFinite(parsed)?new Date(parsed).toISOString():null};
+}
+async function onePsi(browser,output,run){
+  const context=await browser.newContext({locale:'en-US',timezoneId:'UTC',viewport:{width:1440,height:1080}});
+  const p=await context.newPage();
+  const started=Date.now();
+  let text='';
+  try{
+    await p.goto('https://pagespeed.web.dev/',{waitUntil:'domcontentloaded',timeout:25000});
+    const notice=p.getByText('Ok, Got it.',{exact:true}).first();
+    if(await notice.isVisible().catch(()=>false))await notice.click({timeout:2000}).catch(()=>{});
+    await p.getByRole('textbox').first().fill(TARGET,{timeout:15000});
+    await p.getByRole('button',{name:'Analyze',exact:true}).first().click({timeout:15000});
+    // Observe the ordinary public UI; no private RPC, login, challenge or quota bypass.
+    await p.waitForURL(u=>u.origin==='https://pagespeed.web.dev'&&REPORT_PATH.test(u.pathname),{timeout:120000});
+    const mobile=p.getByText('Mobile',{exact:true}).first();
+    if(new URL(p.url()).searchParams.get('form_factor')!=='mobile'&&await mobile.isVisible().catch(()=>false)){
+      await mobile.click({timeout:3000}).catch(()=>{});
+    }
+    const deadline=Date.now()+60000;
+    let metrics;
+    do{
+      text=await reportTexts(p);
+      metrics=metricsFromText(text);
+      if(Number.isFinite(metrics.lcpMs)&&Number.isFinite(metrics.performance))break;
+      await p.waitForTimeout(1200);
+    }while(Date.now()<deadline);
+    for(const label of ['LCP breakdown','LCP request discovery']){
+      const item=p.getByText(label,{exact:true}).first();
+      if(await item.isVisible().catch(()=>false))await item.click({timeout:1500}).catch(()=>{});
+    }
+    text=await reportTexts(p);
+    const url=new URL(p.url()),time=reportTime(text);
+    const values=await p.locator('input').evaluateAll(inputs=>inputs.map(i=>i.value)).catch(()=>[]);
+    const targetVisible=values.includes(TARGET)||text.includes(TARGET);
+    const mobileVerified=url.searchParams.get('form_factor')==='mobile';
+    const fresh=Boolean(time.fetchTime&&Date.parse(time.fetchTime)>=started-90000&&Date.parse(time.fetchTime)<=Date.now()+60000);
+    const result={run,source:'official-public-psi-ui',reportUrl:url.href,requestedUrl:targetVisible&&REPORT_PATH.test(url.pathname)?TARGET:null,
+      finalUrl:null,formFactor:mobileVerified?'mobile':null,...time,...metrics,fresh,
+      reportVerified:targetVisible&&mobileVerified&&fresh&&REPORT_PATH.test(url.pathname)&&Number.isFinite(metrics.performance)&&Number.isFinite(metrics.lcpMs)};
+    writeFileSync(join(output,'psi-ui-'+run+'.txt'),text.slice(0,200000));
+    await p.screenshot({path:join(output,'psi-ui-'+run+'.png'),fullPage:true,timeout:12000}).catch(()=>{});
+    writeFileSync(join(output,'psi-ui-'+run+'.json'),JSON.stringify(result,null,2));
+    return result;
+  }catch(e){
+    text=await reportTexts(p).catch(()=>text);
+    writeFileSync(join(output,'psi-ui-'+run+'.txt'),text.slice(0,200000));
+    await p.screenshot({path:join(output,'psi-ui-'+run+'.png'),timeout:8000}).catch(()=>{});
+    return {run,source:'official-public-psi-ui',reportVerified:false,error:String(e?.message||e).slice(0,1200)};
+  }finally{await context.close()}
+}
+async function observeLivePage(browser,output){
+  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const p=await context.newPage();
+  const cdp=await context.newCDPSession(p);
+  const requests=new Map();
+  try{
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:93750});
+    cdp.on('Network.requestWillBeSent',e=>{
+      if(requests.size>=350)return;
+      requests.set(e.requestId,{url:safeUrl(e.request.url),type:e.type||null,priority:e.request.initialPriority||null,start:e.timestamp});
+    });
+    cdp.on('Network.responseReceived',e=>{const x=requests.get(e.requestId);if(x){x.status=e.response.status;x.mimeType=e.response.mimeType;x.fromDiskCache=e.response.fromDiskCache;}});
+    cdp.on('Network.loadingFinished',e=>{const x=requests.get(e.requestId);if(x){x.end=e.timestamp;x.encodedDataLength=e.encodedDataLength;}});
+    await p.addInitScript(()=>{
+      const lcp=[];window.__hhAuditLcp=lcp;
+      try{new PerformanceObserver(list=>{for(const e of list.getEntries())lcp.push({startTime:e.startTime,renderTime:e.renderTime,loadTime:e.loadTime,size:e.size,url:e.url,tag:e.element?.tagName||null,id:e.element?.id||null});}).observe({type:'largest-contentful-paint',buffered:true});}catch{}
+    });
+    const start=Date.now();
+    await p.goto(ORIGIN+'/',{waitUntil:'commit',timeout:30000});
+    await p.waitForTimeout(8000);
+    const observation=await p.evaluate(()=>({
+      page:location.href,
+      lcp:window.__hhAuditLcp||[],
+      navigation:performance.getEntriesByType('navigation').map(e=>({responseStart:e.responseStart,redirectStart:e.redirectStart,redirectEnd:e.redirectEnd,domContentLoadedEventEnd:e.domContentLoadedEventEnd,loadEventEnd:e.loadEventEnd})),
+      paint:performance.getEntriesByType('paint').map(e=>({name:e.name,startTime:e.startTime})),
+      resources:performance.getEntriesByType('resource').slice(0,300).map(e=>({name:e.name,initiatorType:e.initiatorType,startTime:e.startTime,responseEnd:e.responseEnd,transferSize:e.transferSize})),
+      visibleHero:[...document.querySelectorAll('img')].filter(i=>{const r=i.getBoundingClientRect();return r.width>80&&r.height>80&&r.bottom>0&&r.top<innerHeight}).slice(0,12).map(i=>({src:i.currentSrc||i.src,complete:i.complete,naturalWidth:i.naturalWidth,fetchPriority:i.fetchPriority}))
+    }));
+    for(const r of observation.resources)r.name=safeUrl(r.name);
+    for(const r of observation.lcp)if(r.url)r.url=safeUrl(r.url);
+    for(const r of observation.visibleHero)r.src=safeUrl(r.src);
+    const result={kind:'live-chromium-network-diagnostic-not-psi-or-iphone',profile:{viewport:'390x844',latencyMs:150,downloadBytesPerSec:200000,uploadBytesPerSec:93750},observedMs:Date.now()-start,...observation,network:[...requests.values()]};
+    writeFileSync(join(output,'browser-network.json'),JSON.stringify(result,null,2));
+    await p.screenshot({path:join(output,'browser-first-screen.png'),timeout:8000}).catch(()=>{});
+    console.log('HH_LIVE_BROWSER',JSON.stringify({kind:result.kind,lcp:result.lcp,paint:result.paint,navigation:result.navigation,visibleHero:result.visibleHero,mediaRequests:result.network.filter(r=>/\.mp4$|mira.*\.webp$/.test(r.url)).slice(0,12)}));
+    return {observed:true,lcp:result.lcp,paint:result.paint};
+  }catch(e){return {observed:false,error:String(e?.message||e).slice(0,1200)}}
+  finally{await context.close()}
+}
+export async function measurePublicPsiUi(output){
+  if(!process.env.HH_PSI_PLAYWRIGHT)throw Error('Explicit pinned Playwright module is required');
+  const {chromium}=await import(pathToFileURL(process.env.HH_PSI_PLAYWRIGHT).href);
+  const browser=await chromium.launch({headless:true,channel:'chrome'});
+  try{
+    const network=await observeLivePage(browser,output);
+    const psi=[];
+    for(let run=1;run<=2;run++){
+      const r=await onePsi(browser,output,run);
+      psi.push(r);
+      console.log('HH_LIVE_PSI_UI',JSON.stringify(r));
+      if(!r.reportVerified)break;
+    }
+    return {psi,network};
+  }finally{await browser.close()}
+}
