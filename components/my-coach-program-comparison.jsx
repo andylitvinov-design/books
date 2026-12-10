@@ -61,6 +61,16 @@ export default function CoachProgramComparison({locale='en',coach=null}){
    </div>
    <section className={styles.cards} aria-label={copy.title}>
     {programs.map(p=><ComparisonCard key={p.id} program={p} lang={lang} coach={coach}/>)}
+    <article className={styles.card} data-coach-comparison-program="professional-discovery">
+     <span className={styles.art} data-art="business" aria-hidden="true"/>
+     <div className={styles.intro}>
+      <Link href={'/'+lang+'/my-coach/programs/professional-discovery'} prefetch={false} className={styles.select} data-professional-discovery-entry>
+       <span className={styles.name}>{({ru:'Профессиональное самопознание',en:'Professional Discovery',es:'Autoconocimiento profesional'})[lang]}</span>
+       <span className={styles.description}>{({ru:'16 самостоятельных занятий · личный план развития',en:'16 self-guided lessons · personal growth plan',es:'16 lecciones autónomas · plan personal de desarrollo'})[lang]}</span>
+       <ArrowRight className={styles.chevron} size={19} aria-hidden="true"/>
+      </Link>
+     </div>
+    </article>
     <SexCoachingCard key={lang} lang={lang}/>
    </section>
   </div>
