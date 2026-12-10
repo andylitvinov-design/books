@@ -40,3 +40,10 @@ test('editor metadata has no question answers and journal marker works without n
  assert.ok(isDiscoveryAssignmentEntry({text:DISCOVERY_ASSIGNMENT_MARKER+'\n{}'}))
  assert.equal(isDiscoveryAssignmentEntry({text:'ordinary journal'}),false)
 })
+
+test('assignment copies mutable database revision rather than sharing a live reference',()=>{
+ const source=JSON.parse(JSON.stringify(r1)),assigned=createDiscoveryAssignment(owner,id,'ru',source)
+ const first=source.placements[0];first.enabled=!first.enabled
+ assert.equal(discoveryAssignedRevision(assigned).placements[0].enabled,r1.placements[0].enabled)
+ assert.ok(Object.isFrozen(assigned.curriculum)&&Object.isFrozen(assigned.curriculum.placements[0]))
+})
