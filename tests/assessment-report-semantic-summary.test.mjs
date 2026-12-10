@@ -46,11 +46,38 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   const localizedDimensions = localized.reduce((sum, def) => sum + (def.scoring?.dimensions?.length ?? def.factors?.length ?? def.questions.length), 0)
   assert.equal(localizedDimensions, 69)
   const v16=runnable.filter(def=>V16_RU_CANONICAL_IDS.includes(def.id))
-  assert.equal(v16.length,22)
+  assert.equal(v16.length,21)
+  // RU ERQ has two dimensions, both held pending commercial/translation rights.
+  // Check the exact remaining per-instrument dimensions, not just a smaller aggregate.
+  const expectedV16Dimensions = {
+    'brcs': 1,
+    'cbi-personal': 1,
+    'cdc-healthy-days-symptoms': 5,
+    'cdc-hrqol-4': 6,
+    'gse-10': 1,
+    'ipip-aspect-assertiveness-10': 1,
+    'ipip-aspect-openness-10': 1,
+    'ipip-aspect-withdrawal-10': 1,
+    'ipip-emotion-decision-making-9': 1,
+    'ipip-locus-of-control-powerful-others-10': 1,
+    'ipip-negative-expressivity-10': 1,
+    'ipip-positive-expressivity-9': 1,
+    'ipip-via-r-bravery-4': 1,
+    'ipip-via-r-capacity-for-love-4': 1,
+    'ipip-via-r-fairness-4': 1,
+    'ipip-via-r-forgiveness-4': 1,
+    'ipip-via-r-honesty-4': 1,
+    'ipip-via-r-perspective-4': 1,
+    'ipip-via-r-self-regulation-4': 1,
+    'ipip-via-r-social-intelligence-4': 1,
+    'phq-15': 1,
+  }
+  assert.deepEqual(Object.fromEntries(v16.map(def=>[def.key,def.scoring?.dimensions?.length??def.factors?.length??def.questions.length])),expectedV16Dimensions)
+  assert.ok(!v16.some(def=>def.key==='erq'))
   const v16Dimensions=v16.reduce((sum,def)=>sum+(def.scoring?.dimensions?.length??def.factors?.length??def.questions.length),0)
-  assert.equal(v16Dimensions,32)
+  assert.equal(v16Dimensions,30)
   assert.equal(checked - (localizedDimensions+v16Dimensions) * 2 * 3, 2574 + (4 + 4 + 8 + 8 + 6 + 2) * 2 * 3)
-  assert.equal(checked, 3180+32*6)
+  assert.equal(checked, 3180+30*6)
 })
 
 test('semantic descriptions preserve independent construct detail for decimal means', () => {
