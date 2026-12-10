@@ -306,3 +306,25 @@ test('Caesar uses mute lock and bounded same-stream recovery, not a new token',(
  assert.ok(pilot.includes('data-caesar-video-failure='))
  assert.equal((pilot.match(/action:'start-dialogue'/g)||[]).length,1)
 })
+
+test('fresh native Caesar bypasses only the redundant status preflight, not the one-shot server admission',()=>{
+ const pilot=read('components/simli-dialogue-pilot.jsx')
+ const direct=pilot.slice(pilot.indexOf('  const directOwnerStart='),pilot.indexOf('  const [available,'))
+ assert.match(direct,/automatic&&personaId==='caesar'&&\['ru','en'\]\.includes\(locale\)&&typeof onAutoAttempt==='function'/)
+ const effect=pilot.slice(pilot.indexOf('    // Automatic native Caesar already has'),pilot.indexOf('    const hide='))
+ assert.match(effect,/if\(directOwnerStart\)\{\s*setAvailable\(true\);setChecked\(false\)\s*\}else\{/)
+ assert.equal((effect.match(/action:'status'/g)||[]).length,1)
+ assert.equal(effect.includes("action:'start-dialogue'"),false)
+ const start=pilot.slice(pilot.indexOf('  async function start('),pilot.indexOf('  const videoStatus='))
+ assert.ok(start.indexOf("onAutoAttempt?.()!==true")>=0)
+ assert.ok(start.indexOf("onAutoAttempt?.()!==true")<start.indexOf("current.tokenRequested=true"))
+ assert.ok(start.indexOf("const sdk=await import('simli-client')")<start.indexOf("action:'start-dialogue'"))
+ assert.equal((start.match(/action:'start-dialogue'/g)||[]).length,1)
+ assert.ok(start.includes('current.cleanupUnconfirmed=true'))
+ assert.ok(start.includes("silentOutput:target==='coach'"))
+ for(const stage of ['sdk','token','transport','frame']){
+  assert.ok(start.includes("stamp('"+stage+"')"))
+  assert.ok(pilot.includes('data-caesar-'+stage+'-ms={startupTiming?.'+stage+'}'))
+ }
+ assert.ok(start.indexOf("await current.videoEvidence.ready")<start.indexOf("stamp('frame')"))
+})
