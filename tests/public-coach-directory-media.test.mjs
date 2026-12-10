@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {clarityDay,clarityCoachHref} from '../lib/coaching/clarity-entry-link.mjs';
 import {observeDirectoryMedia,DIRECTORY_MEDIA_MARGIN_PX,publicHeroLayerRequested,publicHeroPoster} from '../lib/public-coach-directory-media.mjs';
 import {COACH_ORIGINAL_OPENINGS,protectedCoachPresence} from '../lib/coaching/coach-reaction-v4-registry.mjs';
@@ -66,14 +67,15 @@ test('public hero errors and reduced motion retain the stage-specific approved f
  for(const [personaId,opening] of Object.entries(COACH_ORIGINAL_OPENINGS)){
   const hd=protectedCoachPresence(personaId,REACTION_V4_RELEASED).poster;
   const state={context:'hero',deferHiddenHeroMedia:true,motionAllowed:true,openingPoster:opening.poster,currentPoster:hd};
+  const fallback=personaId==='mira'?'/images/holistic-house/portrait-static/mira-contact-768-ead394491a96.webp':hd;
   for(const phase of ['opening-error','return-unavailable','visible-presence-error']){
-   assert.equal(publicHeroPoster({...state,videoReady:false}),hd,personaId+' '+phase);
+   assert.equal(publicHeroPoster({...state,videoReady:false}),fallback,personaId+' '+phase);
   }
   // The outgoing decoded frame remains visible when only its hidden successor
   // fails. No fallback image needs replacing while that frame still covers it.
   assert.equal(publicHeroPoster({...state,videoReady:true}),opening.poster,personaId+' retained outgoing frame');
   for(const videoReady of [false,true]){
-   assert.equal(publicHeroPoster({...state,motionAllowed:false,videoReady}),hd,personaId+' reduced motion after opening');
+   assert.equal(publicHeroPoster({...state,motionAllowed:false,videoReady}),fallback,personaId+' reduced motion after opening');
   }
   assert.equal(publicHeroPoster({...state,motionAllowed:false,videoReady:false,currentPoster:opening.poster}),opening.poster,personaId+' reduced motion from initial load');
  }
@@ -86,13 +88,28 @@ test('poster optimization cannot alter non-public contexts, camera choice or a c
   assert.equal(publicHeroPoster({...state,context}),state.currentPoster,context+' original camera policy');
  }
  assert.equal(publicHeroPoster({...state,deferHiddenHeroMedia:false}),state.currentPoster,'unoptimized hero');
- for(const openingPoster of [null,undefined,''])assert.equal(publicHeroPoster({...state,openingPoster}),state.currentPoster,'no separate original opening');
+ for(const openingPoster of [null,undefined,''])assert.equal(publicHeroPoster({...state,openingPoster}),'/images/holistic-house/portrait-static/mira-contact-768-ead394491a96.webp','light public fallback without an opening');
  assert.equal(publicHeroPoster(state),mira.poster);
  assert.equal(publicHeroPoster({...state,openingPoster:harry.poster,currentPoster:protectedCoachPresence('harry',REACTION_V4_RELEASED).poster}),harry.poster,'no prior-persona poster cache');
  const source=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8');
  assert.match(source,/const preferredPoster=publicHeroPoster\(\{context,deferHiddenHeroMedia,motionAllowed,videoReady,openingPoster:opening\?\.poster,currentPoster\}\)/);
  assert.match(source,/const currentPoster=presentationActive\?\(openingActive\?opening\?\.poster\|\|presentation\?\.poster\|\|pinnedPresentation\?\.poster:presentation\?\.poster\|\|pinnedPresentation\?\.poster\|\|opening\?\.poster\):sessionContext\?\(released\?\.poster\|\|sessionPoster\):framePoster/);
  assert.match(source,/preferredPoster!==missingPoster\?preferredPoster:largeHarryFallback/);
+});
+
+test('Mira public fallback is a hashed WebP under 100 KiB while the original contact anchor stays intact',()=>{
+ const opening=COACH_ORIGINAL_OPENINGS.mira.poster;
+ const anchor=protectedCoachPresence('mira',REACTION_V4_RELEASED).poster;
+ const poster=publicHeroPoster({context:'hero',deferHiddenHeroMedia:true,motionAllowed:false,videoReady:false,openingPoster:opening,currentPoster:anchor});
+ const asset=readFileSync(new URL('../public'+poster,import.meta.url));
+ const original=readFileSync(new URL('../public'+anchor,import.meta.url));
+ assert.equal(asset.toString('ascii',8,12),'WEBP');
+ assert.ok(asset.length<100*1024);
+ const hash=createHash('sha256').update(asset).digest('hex').slice(0,12);
+ assert.match(poster,new RegExp('-'+hash+'\\.webp$'));
+ assert.equal(createHash('sha256').update(original).digest('hex'),'45dcb4ab91aa699355366d7204fb7d6b1c1c88d269e4117c2c3c6bf18e015e89');
+ const config=readFileSync(new URL('../next.config.ts',import.meta.url),'utf8');
+ assert.match(config,/portrait-static\/:path\*[\s\S]{0,180}max-age=31536000, immutable/);
 });
 
 test('public Clarity entry keeps the exact resume route without importing private protocol construction',()=>{
