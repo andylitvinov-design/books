@@ -1,3 +1,4 @@
+import {DEEP_REST_RELEASE} from '../lib/coaching/express-deep-rest.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {nativeConsentCaptionSpec} from '../lib/coaching/native-consent-caption.mjs'
@@ -15,7 +16,7 @@ const replies={
 }
 const scopes=[]
 for(const coachId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
- for(const releaseId of coachId==='caesar'?[undefined]:[ACTIVE_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+ for(const releaseId of coachId==='caesar'?[undefined]:[ACTIVE_EXPRESS_SCENARIO_RELEASE,DEEP_REST_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   scopes.push(nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId:coachId,relaxPreferences:true,compactExpress:true,
    ...(releaseId?{scenarioReleaseId:releaseId}:{})}))
  }
@@ -129,10 +130,10 @@ test('an accepted opening alias still requires a new explicit answer to the sepa
 })
 
 test('Merlin exact authored opening accepts the owner phrase without repeating the introduction',()=>{
- for(const releaseId of [ACTIVE_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+ for(const releaseId of [ACTIVE_EXPRESS_SCENARIO_RELEASE,DEEP_REST_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   const spec=scopes.find(value=>value.coachId==='merlin'&&value.locale==='ru'&&value.releaseId===releaseId)
   const {capture,ask,reply}=conversation(spec),opening=readiness(spec)
-  assert.ok(opening.question.endsWith('Вам близко это приглашение?'))
+  assert.ok(opening.question.endsWith(releaseId===ACTIVE_EXPRESS_SCENARIO_RELEASE?'Готовы начать?':'Вам близко это приглашение?'))
   ask(opening.question);reply('Ну, окей.')
   assert.equal(capture.checkpointCursor(),releaseId===PREVIOUS_EXPRESS_SCENARIO_RELEASE?'coach_reflection':'opening_preference')
   assert.equal(capture.nextCorrection(),null)

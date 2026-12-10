@@ -200,7 +200,8 @@ test('one expanded checklist uses method-authentic stages and no false checkmark
 
 test('compact 20-minute ruler follows the existing active clock, not the stage index',async()=>{
  const {coachMinuteRuler,coachTimeboxState}=await import('../lib/coaching/session-timebox.mjs')
- const {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_TIME}=await import('../lib/coaching/new-year-dream-session.mjs')
+ const {NEW_YEAR_DREAM_ID}=await import('../lib/coaching/new-year-dream-session.mjs')
+ const {getScenarioModule}=await import('../lib/coaching/scenario-module-catalog.mjs')
  for(const [seconds,completed] of [[null,0],[0,0],[59,0],[60,1],[239,3],[240,4],[1199,19],[1200,20],[7200,20]]){
   assert.deepEqual(coachMinuteRuler(seconds),{total:20,completed})
  }
@@ -208,14 +209,14 @@ test('compact 20-minute ruler follows the existing active clock, not the stage i
  assert.deepEqual(coachMinuteRuler(720,600),{total:10,completed:10})
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
- const rulerCall=ui.match(/const minuteRuler=(coachMinuteRuler\(sessionTimebox\.elapsedSeconds,selectedCourseId===NEW_YEAR_DREAM_ID\?NEW_YEAR_DREAM_TIME\.target:logicalTime\?\.budgetSeconds\))/)
+ const rulerCall=ui.match(/const minuteRuler=(coachMinuteRuler\(sessionTimebox\.elapsedSeconds,getScenarioModule\(selectedCourseId\)\?\.time\.target\?\?logicalTime\?\.budgetSeconds\))/)
  assert.ok(rulerCall,'active clock and course-specific authored budget must drive the same ruler')
- const renderRuler=new Function('coachMinuteRuler','sessionTimebox','selectedCourseId','NEW_YEAR_DREAM_ID','NEW_YEAR_DREAM_TIME','logicalTime','return '+rulerCall[1])
+ const renderRuler=new Function('coachMinuteRuler','sessionTimebox','selectedCourseId','getScenarioModule','logicalTime','return '+rulerCall[1])
  for(const elapsed of [null,0,59,60,420,719,720,900]){
   const expected={total:12,completed:Math.min(12,Math.floor((elapsed??0)/60))}
-  assert.deepEqual(renderRuler(coachMinuteRuler,coachTimeboxState(elapsed,NEW_YEAR_DREAM_ID),NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_TIME,{budgetSeconds:1200}),expected)
-  assert.deepEqual(renderRuler(coachMinuteRuler,coachTimeboxState(elapsed),'goal_result',NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_TIME,undefined),coachMinuteRuler(elapsed))
-  assert.deepEqual(renderRuler(coachMinuteRuler,coachTimeboxState(elapsed),'goal_result',NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_TIME,{budgetSeconds:600}),coachMinuteRuler(elapsed,600))
+  assert.deepEqual(renderRuler(coachMinuteRuler,coachTimeboxState(elapsed,NEW_YEAR_DREAM_ID),NEW_YEAR_DREAM_ID,getScenarioModule,{budgetSeconds:1200}),expected)
+  assert.deepEqual(renderRuler(coachMinuteRuler,coachTimeboxState(elapsed),'goal_result',getScenarioModule,undefined),coachMinuteRuler(elapsed))
+  assert.deepEqual(renderRuler(coachMinuteRuler,coachTimeboxState(elapsed),'goal_result',getScenarioModule,{budgetSeconds:600}),coachMinuteRuler(elapsed,600))
  }
  assert.match(ui,/sessionClockStarted&&openingProgress\.completed&&!openingProgress\.declined&&!resumePending&&document\.visibilityState/)
  assert.ok(ui.indexOf('data-coach-progress-ruler')<ui.indexOf('data-coach-minute-ruler'))
