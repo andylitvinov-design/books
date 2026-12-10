@@ -1,0 +1,9 @@
+# V16 RU registration release gate (10 Dec 2026)
+
+The 48 default methods contain 1 already-published RU pin, 21 exact V14 dependency editions, 22 exact V16 candidates and 4 source-review-held editions. The 43 not-yet-registered non-held editions contain 329 items. The V14 RU seed has 24 definitions; three are outside V16 and are not included in this release artifact.
+
+The offline compiler `scripts/compile-v16-ru-course-release.mjs` combines the two existing reviewed seed inputs into a single additive SQL artifact **only after** an explicit approval manifest supplies every exact eligible definition ID. It refuses partial or duplicate approvals, held IDs, noncanonical or tampered payloads. It checks SHA-256 against the immutable edition inventory in Node. No approval manifest is generated automatically. No database connection or activation.
+
+Use the existing source/linguistic review, isolated DB and exact-head release gates. Generate a JSON manifest containing release, approved=true, and the explicitly reviewed definitionIds. Then run `node scripts/compile-v16-ru-course-release.mjs approved-manifest.json release-ru.sql` in a clean checkout. Verify the resulting 43 rows against the runtime, apply via the existing reviewed release process, then read back exact published rows. The revision schema must separately go through the normal migration process. Never release held editions or silently substitute EN. Keep feature flag off until authenticated device acceptance.
+
+Authoring evidence: verified all 43 exact seed payloads against the committed canonical registry arrays and metadata, 329 questions, and seven fail-closed fixture checks. The digest was represented by fixture values in the authoring isolate; actual Node crypto verification is committed as a required test and not claimed executed here. No production writes, no new provider or costs.
