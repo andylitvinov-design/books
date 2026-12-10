@@ -76,6 +76,65 @@ test('opaque Clarity run continuation keeps its exact day and rejects unrelated 
  assert.equal(safePageAuthReturnPath('/en/coaching/sessions?coach=mira&clarityDay=2&courseRunId=unknown','my-coach-action','en'),false)
 })
 
+test('bound direct Express entry preserves exact locale, coach, run and day through one-shot Google continuation',()=>{
+ const run='12345678-1234-4234-8234-123456789abc',otherRun='22345678-1234-4234-8234-123456789abc'
+ for(const locale of ['ru','en','es'])for(const coach of PUBLIC_COACH_PERSONA_IDS)for(const day of [1,2,3]){
+  const path=clarityCoachHref(coachSessionHref(locale,coach),day,run)+'&entry=express-coaching'
+  const input={continuation:'my-coach-action',locale,kind:'coach-topic'},action={id:'clarity_day_'+day,locale}
+  const b=browser(path)
+  assert.equal(safePageAuthReturnPath(path,input.continuation,locale),true)
+  assert.equal(rememberPageAuthAction({...input,action},b,now),path)
+  assert.equal(takePageAuthAction(input,b,now+1),null,'A URL without the callback marker cannot resume an action')
+  const otherCoach=PUBLIC_COACH_PERSONA_IDS.find(id=>id!==coach)
+  const otherLocale=locale==='ru'?'en':'ru'
+  for(const wrong of [
+   path.replace(run,otherRun),path.replace('clarityDay='+day,'clarityDay='+(day%3+1)),
+   path.replace('coach='+coach,'coach='+otherCoach),path.replace('/'+locale+'/', '/'+otherLocale+'/'),
+   path.replace('entry=express-coaching','entry=unknown'),path.replace('&entry=express-coaching',''),
+   path+'&entry=express-coaching',path+'&courseRunId='+run,
+  ]){
+   b.location=new URL(wrong+'&hh_resume=my-coach-action',b.location)
+   assert.equal(takePageAuthAction(input,b,now+2),null,wrong)
+   assert.notEqual(b.sessionStorage.getItem(PAGE_AUTH_KEY),null,'Mismatched navigation must not consume the exact pending action')
+  }
+  const resumed=pageAuthSuccessPath(path,input.continuation,locale)
+  assert.equal(resumed,path+'&hh_resume=my-coach-action')
+  b.location=new URL(resumed,b.location)
+  assert.deepEqual(takePageAuthAction(input,b,now+3),action)
+  assert.equal(b.location.pathname+b.location.search,path,'Auth returns to the direct view without changing the selected course scope')
+  assert.equal(takePageAuthAction(input,b,now+4),null)
+  assert.equal(b.sessionStorage.getItem(PAGE_AUTH_KEY),null)
+ }
+})
+
+test('direct Express continuation rejects mixed, malformed and duplicate scope before sanitization',()=>{
+ const run='12345678-1234-4234-8234-123456789abc',continuation='my-coach-action'
+ for(const locale of ['ru','en','es']){
+  const path='/'+locale+'/coaching/sessions?coach=mira&clarityDay=2&courseRunId='+run+'&entry=express-coaching'
+  const invalid=[
+   path.replace('entry=express-coaching','entry=other'),path.replace('entry=express-coaching','entry='),
+   path.replace('coach=mira&',''),path.replace('coach=mira','coach='),
+   path.replace('clarityDay=2&',''),...['0','4','02','-1'].map(day=>path.replace('clarityDay=2','clarityDay='+day)),
+   path.replace('courseRunId='+run+'&',''),path.replace(run,'invalid'),
+   ...['coach=mira','clarityDay=2','courseRunId='+run,'entry=express-coaching','entry=other'].map(value=>path+'&'+value),
+   ...['goalCourse=goal_result','goalVersion=2','businessCourse=business_daybook_1','businessRunId='+run,
+    'greetingProgram=clarity','greetingTopic=introductory','greetingProgram=unknown','greetingTopic='].map(value=>path+'&'+value),
+   ...['/my-coach','/coaching','/app/daybook','/coaching/sessions/extra','/coaching/sessions/'].map(route=>path.replace('/coaching/sessions',route)),
+   path.replace('/'+locale+'/', '/'+(locale==='ru'?'en':'ru')+'/'),path+'&extra=one&extra=two',
+  ]
+  for(const wrong of invalid){
+   assert.equal(safePageAuthReturnPath(wrong,continuation,locale),false,wrong)
+   assert.equal(pageAuthReturnPath(wrong,continuation,locale),null,wrong)
+   assert.equal(pageAuthSuccessPath(wrong,continuation,locale),null,wrong)
+   assert.throws(()=>rememberPageAuthAction({continuation,locale,kind:'coach-topic',action:{id:'clarity_day_2',locale}},browser(wrong),now),/INVALID_PAGE_AUTH_ACTION/)
+  }
+  for(const wrongContinuation of ['clarity-daybook','goal-daybook','self-discovery-v13-daybook']){
+   assert.equal(safePageAuthReturnPath(path,wrongContinuation,locale),false)
+   assert.equal(pageAuthReturnPath(path,wrongContinuation,locale),null)
+  }
+ }
+})
+
 
 test('selected greeting program survives Google return without accepting arbitrary program values',()=>{
  assert.equal(safePageAuthReturnPath('/en/coaching/sessions?coach=mira&greetingProgram=business','my-coach-action','en'),true)

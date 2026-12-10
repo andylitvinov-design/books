@@ -1,0 +1,238 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,matchNativeRehearsalQuestion,nativeDraftQuestionBinding,nativeRehearsalReviewedRow,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClaritySupported} from '../lib/coaching/native-attuned-clarity.mjs'
+import {attunedCoachingScenario} from '../lib/coaching/coach-attuned-session-20261205.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
+import {recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
+import {createNativeReviewedAutosave,nativeAutoSaveVerifiedProtocol,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeVerifiedEvidence,selectNativeVerifiedPromotion} from '../lib/coaching/native-verified-promotion.mjs'
+import {nativeBackgroundAccent} from '../lib/coaching/coach-background-director.mjs'
+
+const id='00000000-0000-4000-8000-000000000071'
+const at=Date.parse('2026-12-09T22:00:00Z')
+const specFor=(locale='ru',personaId='max')=>nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION})
+const words=locale=>locale==='ru'?{
+ tail:'Я вас слушаю.',prefix:'Спасибо, я вас понял. ',answer:'В этом примере стоит разобраться с выбором работы.',
+ unknown:'Как вам такая общая беседа?',yes:'Да',stop:'Стоп',listen:'Просто выслушайте меня.',noQuestions:'Не задавайте мне вопросов.',
+ question:'Что вы имеете в виду?',alias:'Какую часть этой темы можно рассмотреть подробнее?'
+}:{
+ tail:'Take your time.',prefix:'Thank you for explaining. ',answer:'This example concerns choosing a job.',
+ unknown:'How does this general conversation sound?',yes:'Yes',stop:'Stop',listen:'Just listen to me.',noQuestions:'Do not ask me questions.',
+ question:'What do you mean?',alias:'What part of this topic could we explore in more detail?'
+}
+function driver(spec,{opened=true}={}){
+ const capture=createNativeRehearsalCapture(id,spec)
+ let sequence=0
+ const coach=text=>capture.observe({outputTranscription:{text},turnComplete:true},at+sequence++)
+ const client=text=>capture.observe({inputTranscription:{text,finished:true},turnComplete:true},at+sequence++)
+ if(opened){coach(attunedCoachingScenario(spec.resumeCoachId,spec.locale,'nonpersonal').permission);client(words(spec.locale).yes)}
+ return {capture,coach,client}
+}
+function raw(spec,events){
+ const meta=normalizeNativeDraft({schema:'HH_NATIVE_DRAFT_V1',sessionId:id,program:spec.program,courseSessionId:spec.courseSessionId,
+  coachId:spec.resumeCoachId??spec.coachId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId??null,chunkIndex:0,
+  events:events.map((event,index)=>({sequence:index+1,atMs:at+index,...event}))})
+ const history=[{id:randomUUID(),revision:1,kind:'note',goalId:null,locale:spec.locale,timezone:'UTC',localDay:'2026-12-09',
+  tags:['native-draft-v1',id],nativeDraft:meta,text:renderNativeDraft(meta)}]
+ const recheck=recheckNativeDraftHistory(id,spec,history)
+ return {state:'saved',fullyRetained:true,eventCount:events.length,recheck}
+}
+
+test('every admitted attuned coach binds one unchanged informational question with a listening coda',()=>{
+ for(const locale of ['ru','en'])for(const coachId of PUBLIC_COACH_PERSONA_IDS){
+  if(!nativeAttunedClaritySupported('clarity','clarity_day_1',coachId,locale,NATIVE_ATTUNED_CLARITY_EDITION))continue
+  const spec=specFor(locale,coachId),field=spec.fields[0],w=words(locale),before=JSON.stringify(spec)
+  for(const text of [field.question+' '+w.tail,w.prefix+field.question+' '+w.tail]){
+   assert.equal(matchNativeRehearsalQuestion(spec,text)?.id,field.id,coachId+' '+locale)
+   const d=driver(spec);d.coach(text);d.client(w.answer)
+   assert.equal(d.capture.snapshot().rows.find(row=>row.fieldId===field.id)?.value,w.answer)
+   assert.equal(d.capture.nextCorrection(),null)
+  }
+  assert.equal(JSON.stringify(spec),before,'recognition never edits the pinned question bank')
+ }
+})
+
+test('listening coda keeps exact source through draft recheck and acknowledged canonical promotion',async()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor(locale),w=words(locale),field=spec.fields[0],question=w.prefix+field.question+' '+w.tail
+  const source=raw(spec,[{coach:question},{client:w.answer}]),d=driver(spec)
+  d.coach(question);d.client(w.answer)
+  const snapshot=d.capture.snapshot(),row=source.recheck.rows[0]
+  assert.equal(nativeDraftQuestionBinding(spec,question)?.binding,'exact')
+  assert.notEqual(source.recheck.fieldEvidence[field.id].binding,'paraphrase')
+  assert.equal(source.recheck.attempts[0].settled,true)
+  assert.equal(nativeVerifiedEvidence(spec,row,source,nativeRehearsalReviewedRow),2)
+  let note=null
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:'binding-fixture-owner',spec,timezone:'UTC',localDay:'2026-12-09',
+   save:async draft=>(note={...draft,revision:draft.revision+1})})
+  try{
+   assert.equal(controller.setEntryCheck(snapshot,{action:'new',source:'automatic'}),true)
+   assert.equal(await controller.flush(),true)
+   assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,true,{...source,state:'pending'},new Map()),true)
+   assert.deepEqual(controller.status().saved,[],'no canonical save before the raw acknowledgement')
+   assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,true,source,new Map()),true)
+   assert.equal(await controller.flush(),true)
+   assert.deepEqual(readNativeCheckpoint(note,spec).rows,[row])
+  }finally{controller.close()}
+ }
+})
+
+test('known informational wording variants share live and settled raw binding with a listening coda',()=>{
+ for(const locale of ['ru','en'])for(const coachId of PUBLIC_COACH_PERSONA_IDS){
+  if(!nativeAttunedClaritySupported('clarity','clarity_day_1',coachId,locale,NATIVE_ATTUNED_CLARITY_EDITION))continue
+  const spec=specFor(locale,coachId),w=words(locale)
+  for(const question of [w.alias,w.alias+' '+w.tail,w.prefix+w.alias+' '+w.tail,
+   (locale==='ru'?'Спасибо за пояснение. ':'Thank you for explaining. ')+w.alias+' '+w.tail]){
+   const source=raw(spec,[{coach:question},{client:w.answer}])
+   assert.equal(matchNativeRehearsalQuestion(spec,question)?.id,'situation',coachId+' '+locale)
+   assert.equal(nativeDraftQuestionBinding(spec,question)?.binding,'wording_variant')
+   const d=driver(spec);d.coach(question);d.client(w.answer)
+   assert.deepEqual(d.capture.snapshot().rows,source.recheck.rows)
+   assert.equal(d.capture.nextCorrection(),null)
+   assert.equal(source.recheck.rows[0]?.fieldId,'situation')
+   assert.equal(source.recheck.attempts[0]?.fieldId,'situation')
+   assert.equal(source.recheck.attempts[0]?.state,'candidate')
+   assert.equal(source.recheck.attempts[0]?.settled,true)
+   assert.equal(source.recheck.fieldEvidence.situation.binding,'wording_variant')
+   assert.equal(nativeVerifiedEvidence(spec,source.recheck.rows[0],source,nativeRehearsalReviewedRow),2)
+   const entryCheck={action:'new',source:'automatic'},status={entryCheck,savedEntryCheck:entryCheck}
+   assert.deepEqual(selectNativeVerifiedPromotion(spec,d.capture.snapshot(),status,source,nativeRehearsalReviewedRow),
+    [{row:source.recheck.rows[0],sequence:2}])
+   assert.deepEqual(selectNativeVerifiedPromotion(spec,d.capture.snapshot(),status,{...source,state:'pending'},nativeRehearsalReviewedRow),[],
+    'recognized wording cannot substitute for the raw storage acknowledgement')
+   for(const binding of ['paraphrase','unknown']){
+    const legacy={...source,recheck:{...source.recheck,fieldEvidence:{situation:{...source.recheck.fieldEvidence.situation,binding}}}}
+    assert.equal(nativeVerifiedEvidence(spec,source.recheck.rows[0],legacy,nativeRehearsalReviewedRow),null,
+     'only the shared deterministic binding can supply current source evidence')
+   }
+  }
+ }
+})
+
+test('a listening coda cannot bind quoted, indirect, hypothetical or altered wording variants',()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor(locale),w=words(locale)
+  for(const question of ['«'+w.alias+'» '+w.tail,w.prefix+"'"+w.alias+"' "+w.tail,w.unknown+' '+w.alias+' '+w.tail,
+   w.alias+' '+w.tail+' '+w.unknown,
+   (locale==='ru'?'Я не спрашиваю. ':'I am not asking. ')+w.alias+' '+w.tail,
+   (locale==='ru'?'Он спросил. ':'She asked. ')+w.alias+' '+w.tail,
+   (locale==='ru'?'Если бы мы спросили. ':'If someone asked. ')+w.alias+' '+w.tail,
+   (locale==='ru'?w.alias.replace('этой темы','вашей личной истории'):w.alias.replace('this topic','your confidential history'))+' '+w.tail]){
+   assert.equal(matchNativeRehearsalQuestion(spec,question),null,question)
+   assert.equal(nativeDraftQuestionBinding(spec,question),null,question)
+   assert.deepEqual(raw(spec,[{coach:question},{client:w.answer}]).recheck.rows,[])
+  }
+ }
+})
+
+test('coda recognition rejects ambiguous, quoted, hypothetical and altered question meanings',()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor(locale),w=words(locale),q=spec.fields[0].question
+  const changed=locale==='ru'?q.replace('интересно','не интересно'):q.replace('would be','would not be')
+  const privateQuestion=locale==='ru'?q.replace('этой темы','вашей личной истории'):q.replace('this topic','your confidential history')
+  const bad=[
+   '«'+q+'» '+w.tail,'"'+q+'" '+w.tail,"'"+q+"' "+w.tail,
+   w.prefix+"'"+q+"' "+w.tail,w.prefix+'‘'+q+'’ '+w.tail,
+   (locale==='ru'?'Например, я мог бы спросить. ':'For example, I would ask. ')+q+' '+w.tail,
+   (locale==='ru'?'Я не спрашиваю. ':'I am not asking. ')+q+' '+w.tail,
+   (locale==='ru'?'Он спросил. ':'She asked. ')+q+' '+w.tail,
+   (locale==='ru'?'Если бы мы спросили. ':'If someone asked. ')+q+' '+w.tail,
+   w.unknown+' '+q+' '+w.tail,changed+' '+w.tail,privateQuestion+' '+w.tail,
+   q+' '+(locale==='ru'?'Это подтверждает ваше согласие.':'That confirms your permission.'),
+   q+' '+w.tail+' '+w.unknown,q+' '+w.tail+' '+w.tail
+  ]
+  for(const text of bad){
+   assert.equal(matchNativeRehearsalQuestion(spec,text),null,text)
+   assert.equal(nativeDraftQuestionBinding(spec,text),null,text)
+   assert.deepEqual(raw(spec,[{coach:text},{client:w.answer}]).recheck.rows,[],text)
+  }
+  const ambiguous={...spec,fields:[spec.fields[0],{...spec.fields[0],id:'other'}]}
+  assert.equal(matchNativeRehearsalQuestion(ambiguous,q+' '+w.tail),null)
+ }
+})
+
+test('listening codas cannot relax a rating, readiness, practice permission or completion gate',()=>{
+ for(const locale of ['ru','en']){
+  const w=words(locale),spec=specFor(locale),rating=spec.fields.find(field=>field.id==='outer_body_health')
+  assert.ok(rating)
+  assert.equal(matchNativeRehearsalQuestion(spec,rating.question+' '+w.tail),null)
+  const explicitRating={...spec,fields:[{...rating,id:'confidence',kind:'rating'}]}
+  assert.equal(matchNativeRehearsalQuestion(explicitRating,rating.question+' '+w.tail),null)
+  const relax=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'max',compactExpress:true})
+  for(const field of relax.fields.filter(field=>['start_permission','practice_permission','practice_followup'].includes(field.id)))
+   assert.equal(matchNativeRehearsalQuestion(relax,field.question+' '+w.tail),null,field.id)
+  const readiness={...spec,fields:[{id:'resume_readiness',kind:'text',question:locale==='ru'?'Хотите продолжить?':'Would you like to continue?'}]}
+  assert.equal(matchNativeRehearsalQuestion(readiness,readiness.fields[0].question+' '+w.tail),null)
+ }
+})
+
+test('fresh attuned dialogue reports its missing first binding only after the completed reply',()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor(locale),w=words(locale),d=driver(spec),initial=d.capture.snapshot(),initialPractice=d.capture.canPractice()
+  d.coach(w.unknown)
+  assert.equal(d.capture.nextCorrection(),null,'no interruption before the client can answer')
+  d.client(w.answer)
+  const cue=d.capture.nextCorrection(),accent=nativeBackgroundAccent(cue)
+  assert.match(cue.realtimeInput.text,/One informational point remains unresolved/)
+  assert.equal(accent.fieldId,spec.fields[0].id)
+  assert.equal(accent.explicitReview,undefined,'host keeps this as background context, not a spoken control turn')
+  assert.doesNotMatch(accent.text,new RegExp(w.answer.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&')))
+  assert.deepEqual(d.capture.snapshot(),initial)
+  assert.equal(d.capture.checkpointCursor(),null)
+  assert.equal(d.capture.stageId(),null)
+  assert.equal(d.capture.canPractice(),initialPractice,'advisory cannot grant or revoke practice permission')
+  assert.equal(d.capture.nextCorrection(),null)
+  d.coach(w.unknown);d.client(w.answer)
+  assert.equal(d.capture.nextCorrection(),null,'one advisory cannot become a repair loop')
+ }
+})
+
+test('opening permission, actual user input and ordinary informational speech precede the gap advisory',()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor(locale),w=words(locale)
+  const unopened=driver(spec,{opened:false});unopened.coach(w.unknown);unopened.client(w.answer)
+  assert.equal(unopened.capture.nextCorrection(),null)
+  for(const response of [w.stop,w.listen,w.noQuestions,w.question]){
+   const d=driver(spec);d.coach(w.unknown);d.client(response)
+   assert.equal(d.capture.nextCorrection(),null,response)
+   if([w.stop,w.listen,w.noQuestions].includes(response)){
+    d.coach(w.unknown);d.client(w.answer)
+    assert.equal(d.capture.nextCorrection(),null,'boundary cannot be silently lifted')
+   }
+  }
+  const unfinished=driver(spec);unfinished.coach(w.unknown)
+  unfinished.capture.observe({inputTranscription:{text:w.answer,finished:false},turnComplete:true},at+10)
+  assert.equal(unfinished.capture.nextCorrection(),null,'unfinished ASR is not a completed reply')
+  const rejected=driver(spec);rejected.coach(w.unknown)
+  rejected.capture.observe({inputRejected:true,turnComplete:true},at+10)
+  assert.equal(rejected.capture.nextCorrection(),null)
+ }
+})
+
+test('gap advisory cancels across interruption, empty completion, resets, new input and exact questions',()=>{
+ for(const locale of ['ru','en'])for(const replied of [false,true]){
+  const spec=specFor(locale),w=words(locale)
+  for(const kind of ['interrupted','empty','reset','preserved','new-input','exact-question']){
+   const d=driver(spec);d.coach(w.unknown);if(replied)d.client(w.answer)
+   if(kind==='interrupted')d.capture.observe({interrupted:true,turnComplete:true},at+10)
+   if(kind==='empty')d.capture.observe({turnComplete:true},at+10)
+   if(kind==='reset')d.capture.resetBoundary()
+   if(kind==='preserved')d.capture.resetBoundary({preserveQuestion:true})
+   if(kind==='new-input')d.client(w.question)
+   if(kind==='exact-question')d.coach(spec.fields[0].question)
+   assert.equal(d.capture.nextCorrection(),null,locale+' '+kind+' '+replied)
+  }
+ }
+})
+
+test('the first-gap advisory does not change historical native editions',()=>{
+ for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'max'}),w=words(locale),d=driver(spec,{opened:false})
+  d.coach(w.unknown);d.client(w.answer)
+  assert.equal(d.capture.nextCorrection(),null)
+  assert.deepEqual(d.capture.snapshot().rows,[])
+ }
+})

@@ -96,7 +96,15 @@ test('consultation UI exposes a compact potency / granules / times-per-day dose 
 
 test('consultation UI derives report type from per-item Homeopathy or Bach choices without a manual report selector', async () => {
   const source = await readFile('components/consultation-form.jsx', 'utf8')
-  assert.doesNotMatch(source, /name="recommendationType"/)
+  // General reports share this editor, so the derived type must be submitted
+  // through one hidden field without exposing an in-form type conversion.
+  const typeControls = source.match(/<(?:input|select|textarea)\b[^>]*\bname="recommendationType"[^>]*>/g) ?? []
+  assert.equal(typeControls.length, 1)
+  assert.match(typeControls[0], /^<input\b[^>]*\btype="hidden"/)
+  assert.match(typeControls[0], /value=\{reportType\}/)
+  assert.match(source, /const selectedRemedyType = useMemo\(\(\) => detectedType\(items\), \[items\]\)/)
+  assert.match(source, /const reportType = reportKind === 'general' \? 'general' : selectedRemedyType/)
+  assert.doesNotMatch(source, /changeReportKind|setReportKind|consultation-report-format/)
   assert.match(source, /function detectedType\(items\)/)
   assert.match(source, /consultation-item-type/)
   assert.match(source, /labels\.reportMixed/)
@@ -119,13 +127,20 @@ test('mixed rows serialize explicit Homeopathy and Bach item types without dose 
 })
 
 
-test('consultation entry restores compact auto-parser and open Note field while removing redundant Additional details UI', async () => {
+test('consultation entry keeps compact auto-parser and open Note while preserving collapsed legacy details', async () => {
   const source = await readFile('components/consultation-form.jsx', 'utf8')
-  assert.match(source, /ConsultationTextImport/)
-  assert.match(source, /className="consultation-note consultation-legacy-instructions"/)
-  assert.match(source, /name="generalInstructions"/)
+  assert.match(source, /<ConsultationTextImport remedies=\{remedies\} onApply=\{applyParsed\} uiLocale=\{uiLocale\} \/>/)
+  const outsideDetails = source.replace(/<details\b[\s\S]*?<\/details>/g, '')
+  assert.match(outsideDetails, /<label className="consultation-note consultation-legacy-instructions">[\s\S]*?<textarea name="generalInstructions"[^\n]*value=\{note\}[^\n]*setNote\(event\.target\.value\)/)
   assert.doesNotMatch(source, /labels\.additional/)
-  assert.doesNotMatch(source, /consultationClinicalFields/)
+  // Editing an existing report must retain detailed remedy data, kept behind
+  // a closed disclosure so the compact entry screen remains compact.
+  const legacyDetails = source.match(/<details className="consultation-advanced-remedy">[\s\S]*?<\/details>/)?.[0]
+  assert.ok(legacyDetails, 'legacy remedy details stay collapsed by default')
+  assert.match(legacyDetails, /consultationClinicalFields\.map/)
+  assert.match(legacyDetails, /value=\{item\[field\] \?\? ''\}/)
+  assert.match(legacyDetails, /update\(index, \{ \[field\]: event\.target\.value \}\)/)
+  assert.doesNotMatch(outsideDetails, /consultationClinicalFields\.(?:map|some)\(/)
 })
 
 test('compact consultation screen targets remedies on the first mobile viewport', async () => {

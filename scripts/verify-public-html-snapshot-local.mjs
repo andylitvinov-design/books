@@ -5,6 +5,7 @@ import {request as httpsRequest} from 'node:https';
 import {gunzipSync,brotliDecompressSync} from 'node:zlib';
 import {PUBLIC_DOCUMENTS} from '../lib/public-html-snapshot-policy.mjs';
 import {DIRECTORY_MEDIA_MARGIN_PX} from '../lib/public-coach-directory-media.mjs';
+import {MY_COACH_STATIC_ARTWORK} from '../lib/coaching/my-coach-static-artwork.mjs';
 const base=process.env.HH_SNAPSHOT_SMOKE_URL || 'http://127.0.0.1:3399';
 const critical=process.env.HH_VERIFY_CRITICAL_CSS==='true';
 const get=(path,headers={})=>fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(20000),headers:{accept:'text/html',...headers}});
@@ -369,6 +370,31 @@ async function verifyFirstHeroNetwork(browser,browserName){
   assert.ok(!requests.has(anchor),'HD anchor requested before first hero frame');
   assert.ok(![...requests].some(path=>/\/reaction-v4\/mir-0[12]-reaction-v4\.mp4$/.test(path)),'HD successor requested before first hero frame');
   console.log(JSON.stringify({check:'public-hero-first-frame-network',browser:browserName,initialLayers:data.layers,hdAnchorRequested:false,hdSuccessorRequested:false}));
+  await hero.evaluate(node=>{
+   const img=node.querySelector('img');
+   node.__hhPosterSources=[img.getAttribute('src')];
+   node.__hhPosterObserver=new MutationObserver(()=>node.__hhPosterSources.push(img.getAttribute('src')));
+   node.__hhPosterObserver.observe(img,{attributes:true,attributeFilter:['src']});
+  });
+  // The approved opening lasts about five seconds. Observe its real handoff
+  // as well as first paint: a later hidden poster swap must not restart LCP.
+  resume();
+  await hero.locator('video[data-presentation-layer="presence"][data-presentation-visible="true"]').waitFor({state:'visible',timeout:30000});
+  const stable=await hero.evaluate(node=>{
+   node.__hhPosterObserver.disconnect();
+   return {src:node.querySelector('img').getAttribute('src'),sources:[...new Set(node.__hhPosterSources)]};
+  });
+  assert.equal(stable.src,original.replace('.mp4','.webp'));
+  assert.deepEqual(stable.sources,[original.replace('.mp4','.webp')]);
+  assert.ok(!requests.has(anchor),'hidden HD anchor requested during normal opening-to-presence handoff');
+  console.log(JSON.stringify({check:'public-hero-post-opening-poster',browser:browserName,...stable,hdAnchorRequested:false}));
+  // Once reduced motion actually hides the verified video, retain the
+  // pre-existing HD contact-frame fallback rather than the lower-res opening.
+  try{
+   await page.emulateMedia({reducedMotion:'reduce'});
+   await page.waitForFunction(expected=>document.querySelector('[data-coach-motion-context="hero"][data-coach-motion-media="mira"] img')?.getAttribute('src')===expected,anchor,{timeout:15000});
+   console.log(JSON.stringify({check:'public-hero-reduced-motion-fallback',browser:browserName,src:anchor}));
+  }finally{await page.emulateMedia({reducedMotion:'no-preference'});}
   await verifyGenieRailArtwork(page,browserName,'normal-motion');
  }finally{resume();await context.close();}
 }
@@ -410,11 +436,13 @@ async function verifyDirectoryModeToggle(page,item,browserName){
  const mode=await page.locator('[data-my-coach-mode="ai"]').first().getAttribute('aria-pressed')==='true'?'all':'ai';
  const selector='[data-my-coach-mode="'+mode+'"]';
  const target=page.locator(selector).first();
- // Directory filters and the Relax/Money landing direction are independent.
+ // Directory filters and the four approved V4 landing directions are independent.
+ const directions=await page.locator('[data-my-coach-landing-mode]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-my-coach-landing-mode')));
+ assert.deepEqual(directions,['all','relax','business','pro']);
  const activeDirection=page.locator('[data-my-coach-landing-mode][aria-pressed="true"]');
  assert.equal(await activeDirection.count(),1);
  const direction=await activeDirection.getAttribute('data-my-coach-landing-mode');
- assert.ok(['relax','money'].includes(direction));
+ assert.equal(direction,'all','fresh V4 landing must start with all directions');
  await target.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
  try{
   await page.waitForFunction(async selector=>{
@@ -441,9 +469,14 @@ async function verifyGenieRailArtwork(page,browserName,mode){
  const img=page.locator('[data-my-coach-rail] [data-persona="genie"] img').first();
  await img.waitFor({state:'visible',timeout:15000});
  await img.evaluate(el=>el.decode());
- const image=await img.evaluate(el=>({src:el.currentSrc,decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
+ const image=await img.evaluate(el=>({src:el.currentSrc,fallback:el.getAttribute('src'),srcSet:el.getAttribute('srcset'),sizes:el.getAttribute('sizes'),decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
  assert.ok(image.decoded&&image.cssWidth>0,'Genie rail must remain visible');
- assert.match(image.src,/genie-natural-opening-v2-rail-w(?:256|512)\.webp$/);
+ const {genie256,genie512}=MY_COACH_STATIC_ARTWORK;
+ for(const src of [genie256,genie512])assert.match(src,/^\/images\/holistic-house\/static-card-media\/pixel-exact-[a-f0-9]{64}\.webp$/);
+ assert.equal(image.fallback,genie256);
+ assert.equal(image.srcSet,genie256+' 256w, '+genie512+' 512w');
+ assert.equal(image.sizes,'(max-width: 540px) 80px, 140px');
+ assert.ok([genie256,genie512].includes(new URL(image.src).pathname),'Genie must select a verified content-addressed rail image');
  console.log(JSON.stringify({check:'public-genie-rail-responsive-artwork',browser:browserName,mode,...image}));
 }
 // Real no-JS selection in both Chromium and WebKit. Low density uses
@@ -464,6 +497,21 @@ async function verifyFeaturedCourseArtwork(page,browserName,dpr){
   else assert.equal(info.chosen,info.src);
   console.log(JSON.stringify({check:'public-responsive-course-artwork',browser:browserName,id,...info}));
  }
+ // Basic Coaching owns the approved Reiki Week image. Its exact-pixel output
+ // has one immutable source at every DPR; Express Relax above keeps its own
+ // independently pinned 384/640/original responsive artwork.
+ const id='basic-coaching',source=MY_COACH_STATIC_ARTWORK.reikiWeek;
+ assert.match(source,/^\/images\/holistic-house\/static-card-media\/pixel-exact-[a-f0-9]{64}\.webp$/);
+ const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();
+ await img.scrollIntoViewIfNeeded();
+ await img.evaluate(el=>el.decode());
+ const info=await img.evaluate(el=>({src:el.getAttribute('src'),srcSet:el.getAttribute('srcset'),chosen:new URL(el.currentSrc).pathname,decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,cssHeight:el.getBoundingClientRect().height,dpr:devicePixelRatio,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
+ assert.equal(info.src,source);
+ assert.equal(info.srcSet,null);
+ assert.equal(info.chosen,source);
+ assert.equal(info.dpr,dpr);
+ assert.ok(info.decoded&&info.cssWidth>0&&info.cssHeight>0);
+ console.log(JSON.stringify({check:'public-pixel-exact-course-artwork',browser:browserName,id,...info}));
 }
 async function verifyCourseArtworkDpr(browser,browserName,dpr){
  const context=await browser.newContext({...mobile,deviceScaleFactor:dpr,javaScriptEnabled:false,reducedMotion:'reduce',serviceWorkers:'block'});

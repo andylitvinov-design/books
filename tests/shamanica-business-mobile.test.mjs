@@ -60,5 +60,12 @@ test("Business mobile fits the approved illustrated screen with one real help tr
  assert.match(compact,/@media\(max-width:359px\)/);
  assert.match(compact,/focus-visible/);
  for(const id of ["express","remedies","strategy","artifacts","energy","energywork"])assert.ok(ui.includes(`id:"${id}"`),id);
- assert.match(shell,/className=\{styles\.helpButton\} data-shamanica-ihelp-trigger aria-haspopup="dialog"/);
+ const triggers=shell.match(/<button\b[^>]*\bdata-shamanica-ihelp-trigger\b[\s\S]*?<\/button>/g)||[];
+ assert.equal(triggers.length,1,"one inline help trigger");
+ assert.match(triggers[0],/className=\{styles\.helpButton\}/);
+ assert.match(triggers[0],/disabled=\{!helpReady\}/);
+ assert.match(triggers[0],/aria-haspopup="dialog"/);
+ assert.match(triggers[0],/aria-controls="hh-ihelp-panel"/);
+ assert.match(triggers[0],/window\.dispatchEvent\(new Event\("hh:open-ihelp"\)\)/);
+ assert.match(shell,/useSyncExternalStore\(subscribeInlineHelp, \(\) => inlineHelpReady\(pathname\), \(\) => false\)/);
 });

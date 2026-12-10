@@ -5,6 +5,23 @@ import {getVisibleCoachPrograms,getCoachProgramComparison,COACH_VISIBLE_PROGRAM_
 import {coachCourseLaunchHref,getCoachCourseLaunch} from '../lib/coach-course-launch.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
+import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
+import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
+
+// Execute the actual catalog definitions and filtering expression with public
+// course data. These checks protect discoverability and entitlement independently
+// of the approved visual move of the cards from above to below the portrait.
+function catalogDirections(){
+ const jsx=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ const groupSource=jsx.match(/const landingCourseGroups = (\{[\s\S]*?\n\})/)?.[1]
+ const nameSource=jsx.match(/const landingCourseNames = (\{[\s\S]*?\n\})/)?.[1]
+ const selection=jsx.match(/const directionCourses=(.+)\n/)?.[1]
+ assert.ok(groupSource&&nameSource&&selection,'Existing catalog direction definitions are present')
+ const groups=new Function('return ('+groupSource+')')()
+ const names=new Function('return ('+nameSource+')')()
+ const select=new Function('courseOptions','courseDirection','landingCourseGroups','return '+selection)
+ return {jsx,groups,names,select:(courses,direction)=>select(courses,direction,groups)}
+}
 
 test('six public products show owner-approved formats, preserve historical routes and do not grant paid enrollment',()=>{
  assert.deepEqual(COACH_VISIBLE_PROGRAM_IDS,['express-relax','basic-coaching','dreams-coaching','bright-mind-coaching','advanced-anti-stress','personality-assessment'])
@@ -61,20 +78,37 @@ test('relaxation and psychosomatics courses reuse one mobile landing without cha
 })
 
 test('compact course direction cards preserve canonical landing links and access',()=>{
- const jsx=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ const {jsx,groups,names,select}=catalogDirections()
  const css=readFileSync(new URL('../components/my-coach-mira-landing.module.css',import.meta.url),'utf8')
- assert.ok(jsx.includes("relax: [{id:'express-relax',label:'Express Relax',Icon:Leaf},{id:'advanced-anti-stress',label:'Advanced Relax'"))
- assert.ok(jsx.includes("money: [{id:'basic-coaching',label:'Express Analysis',bonus:true,Icon:Target},{id:'dreams-coaching',label:'Dreams Coaching'"))
+ assert.deepEqual(groups,{all:['express-relax','basic-coaching'],relax:['express-relax','advanced-anti-stress'],business:['basic-coaching','dreams-coaching'],pro:['bright-mind-coaching','personality-assessment']})
+ for(const [locale,title] of [['en','Express Coaching'],['ru','Экспресс-коучинг'],['es','Coaching exprés']]){
+  assert.equal(names[locale]['basic-coaching'],title)
+  const {courseOptions}=getMyCoachCatalogData(locale), before=JSON.stringify(courseOptions)
+  assert.equal(select(courseOptions,'all'),courseOptions,'All retains every public course')
+  for(const mode of ['relax','business','pro']){
+   const visible=select(courseOptions,mode)
+   assert.deepEqual(visible.map(p=>p.id),courseOptions.filter(p=>groups[mode].includes(p.id)).map(p=>p.id))
+   for(const p of visible){
+    assert.equal(p,courseOptions.find(original=>original.id===p.id),'Filtering cannot replace availability or session metadata')
+    assert.equal(catalogCourseHref(p,'harry'),coachCourseLaunchHref(locale,p.id,'harry'))
+    assert.equal(coachCourseOffer(p.id,locale),null,'A discovery filter cannot grant paid enrollment')
+   }
+  }
+  assert.equal(JSON.stringify(courseOptions),before,'Switching directions does not mutate course data')
+ }
  assert.ok(jsx.includes('data-my-coach-course-link={id} href={catalogCourseHref(p,'))
- assert.ok(jsx.includes('courses={courseOptions}'))
+ assert.ok(jsx.includes('courses={directionCourses}'))
  assert.ok(css.includes('.compactCourseRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))'))
  assert.match(css,/\.compactCourseCard\{[^}]*min-height:44px/)
 })
 
 test('self-discovery remains in the existing full course catalog and localized V13.1 landing',()=>{
- const jsx=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
- assert.ok(jsx.includes('courses={courseOptions}'))
+ const {jsx,select}=catalogDirections()
+ assert.ok(jsx.includes("const [courseDirection, setCourseDirection] = useState('all')"))
+ assert.ok(jsx.includes('courses={directionCourses}'))
  for(const lang of ['en','ru','es']){
+  const {courseOptions}=getMyCoachCatalogData(lang)
+  for(const direction of ['all','pro'])assert.ok(select(courseOptions,direction).some(p=>p.id==='personality-assessment'),lang+' '+direction+' retains self-discovery')
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment'),'/'+lang+'/my-coach/programs/personality-assessment')
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment','harry'),'/'+lang+'/my-coach/programs/personality-assessment?coach=harry')
  }

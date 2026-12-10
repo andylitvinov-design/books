@@ -7,7 +7,8 @@ import {createAntiStressObservedTranscript,finalizedObservedInputBoundary} from 
 import {createNativeRehearsalCapture,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import {createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
-import {createNativeReviewedAutosave,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeReviewedPresentation,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeDraftPresentation} from '../lib/coaching/native-draft-journal.mjs'
 const id='11111111-1111-4111-8111-111111111111',accountId='normal-stop-fixture'
 const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
 
@@ -89,8 +90,8 @@ function named(name){
 // Only browser/audio resources and the remote journal transport are fixtures.
 function host(r){
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
- const code=['let nativeWindow=r;',pause,...['publish','reviewedPresentation','saveNeutralProtocol','clean','stop','publishCaptions'].map(named),'globalThis.invoke=()=>stop(r)'].join('\n')
- const context={r,Date,Promise,performance,clearTimeout,clearInterval,navigator:{},restoreCoachIos27LiveDuplex:()=>{},t:{},safeError:(_t,key)=>key,finalizedObservedInputBoundary,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeCompletionCheckpoint}
+ const code=['let nativeWindow=r;const pendingDraftWriters=new Set();',pause,...['publish','reviewedPresentation','saveNeutralProtocol','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','clean','stop','captureNativeDraftInput','publishCaptions'].map(named),'globalThis.invoke=(...args)=>stop(r,...args)'].join('\n')
+ const context={r,Date,Promise,performance,clearTimeout,clearInterval,navigator:{},restoreCoachIos27LiveDuplex:()=>{},t:{},safeError:(_t,key)=>key,createAntiStressObservedTranscript,finalizedObservedInputBoundary,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint}
  vm.runInNewContext(code,context)
  return context.invoke
 }
@@ -146,11 +147,11 @@ test('actual normal Hang Up retains final canonical answer and cursor through du
   assert.ok(checkpoint)
   assert.equal(checkpoint.cursor,'opening_preference','stop updates cursor after final client capture')
   assert.equal(checkpoint.elapsed,12)
-  assert.equal(checkpoint.rows.length,autoSaveProtocol?1:0)
+  assert.equal(checkpoint.rows.length,0,'consent remains separate; no raw ACK in this transport fixture')
   assert.equal(wire.records.size,0,'only acknowledged outbox operations are retired')
   assert.deepEqual(wire.writes.map(row=>row.revision),wire.writes.map((_row,i)=>i),'revisions are ordered with no duplicate write')
   assert.equal(new Set(wire.staged.map(op=>op.operationId)).size,wire.staged.length)
-  if(!autoSaveProtocol){
+  {
    assert.equal(nativeProtocolReviewState(r.presentation.sampleProtocol,controller.status()).pending,1)
    assert.equal(r.presentation.protocolOpen,true)
    const row=r.presentation.sampleProtocol.rows[0]
@@ -166,6 +167,46 @@ test('actual normal Hang Up retains final canonical answer and cursor through du
   assert.equal(controller.status().revision,revision)
   assert.equal(wire.writes.length,writes,'a repeated local stop cannot duplicate canonical input')
   assert.equal(controller.status().saved.length,1)
+ }
+})
+
+test('actual error shutdown retains explicit final input before transport cleanup without claiming completion',async()=>{
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'merlin',compactExpress:true})
+ const cap=createNativeRehearsalCapture(id,spec),wire=transport(spec)
+ const controller=createNativeReviewedAutosave({sessionId:id,accountId,spec,timezone:'UTC',localDay:'2026-12-09',stage:wire.saver.stage,save:wire.saver.save})
+ controller.setEntryCheck(cap.snapshot(),{action:'new',source:'automatic'});await controller.flush()
+ const gate=new NativeCoachInputGate(),captions=createAntiStressObservedTranscript()
+ cap.observe({outputTranscription:{text:spec.fields[0].question},turnComplete:true},1)
+ gate.noteSentFrame(.05,50)
+ const input=gate.observedContent({inputTranscription:{text:'Да',finished:true}})
+ cap.observe(input,2);captions.observe(input,2)
+ const r={entryReady:true,protocolCapture:cap,captureSpec:spec,inputGate:gate,captionCapture:captions,reviewedSave:controller,autoSaveProtocol:true,abort:new AbortController(),presentation:{turns:[]},attemptClock:{elapsed:()=>12,pause:()=>12,remaining:()=>88},view:{active:{current:null},waveRef:{current:null},setters:{}}}
+ r.view.active.current=r
+ host(r)('error','socket','Connection interrupted',true)
+ assert.equal(r.presentation.phase,'error')
+ assert.equal(r.presentation.sampleProtocol.rows[0]?.value,spec.fields[0].options[0].value)
+ assert.equal(r.presentation.turns[0]?.text,'Да')
+ assert.equal(await controller.flush(),true)
+ assert.notEqual(readNativeCheckpoint(wire.remote.get(id),spec).cursor,'complete')
+ controller.close()
+})
+
+test('pause and reconnect drain only explicitly final microphone input before resetting the boundary',()=>{
+ for(const action of ['park','reconnect'])for(const final of [true,false]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'alex',compactExpress:true})
+  const cap=createNativeRehearsalCapture(id,spec),gate=new NativeCoachInputGate(),captions=createAntiStressObservedTranscript()
+  cap.observe({outputTranscription:{text:spec.fields[0].question},turnComplete:true},1)
+  gate.noteSentFrame(.05,50)
+  const input=gate.observedContent({inputTranscription:{text:'Yes',finished:final}})
+  cap.observe(input,2);captions.observe(input,2)
+  const saved=[],r={entryReady:true,tokenRequestStarted:true,started:true,ready:true,protocolCapture:cap,captureSpec:spec,inputGate:gate,captionCapture:captions,reviewedSave:{status:()=>({saved:[]}),setCursor:(snapshot)=>saved.push(snapshot),setElapsed:()=>{},flush:async()=>true},autoSaveProtocol:false,abort:new AbortController(),presentation:{turns:[]},attemptClock:{elapsed:()=>12,pause:()=>12,remaining:()=>88},view:{active:{current:null},waveRef:{current:null},setters:{}},socket:{readyState:1,send:()=>{},close:()=>{}}}
+  r.view.active.current=r
+  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
+  const code=['let nativeWindow=r;',pause,...['publish','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','clearSemanticNavigation','releaseCapture','clearPracticeHold',action].map(named),action+'(r)'].join('\n')
+  vm.runInNewContext(code,{r,Date,Promise,performance,clearTimeout,clearInterval,setTimeout:()=>0,navigator:{},restoreCoachIos27LiveDuplex:()=>{},canResumeNativePractice:()=>true,nativeDraftPresentation,nativeReviewedPresentation,createAntiStressObservedTranscript,finalizedObservedInputBoundary,nativeAutoSaveVerifiedProtocol})
+  assert.equal(cap.snapshot().rows.length,final?1:0,action+' '+final)
+  assert.equal(saved.length,final?1:0,action+' '+final)
+  assert.equal(r.presentation.turns.length,final?1:0)
  }
 })
 
@@ -187,3 +228,5 @@ test('native Mini captures every current executable checkpoint without a synchro
   assert.equal(cap.snapshot().rows.length,fields.length,personaId+' '+locale)
  }
 })
+
+import './native-raw-input-capture.test.mjs'

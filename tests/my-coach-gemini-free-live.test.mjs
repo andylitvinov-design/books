@@ -922,7 +922,7 @@ test('typed turn marks pending only after successful socket send',()=>{
  const typed=source.slice(source.indexOf('  function sendText(text){'),source.indexOf('  useImperativeHandle(ref,',source.indexOf('  function sendText(text){')))
  const r={ended:false,paused:false,ready:true,introSent:true,claritySelection:false,history:[],openingHistory:[],replyWatch:{touch:()=>{}},postBarge:false}
  let succeeds=false
- const send=runInNewContext(typed+'\nsendText',{runtime:{current:r},propsRef:{current:{}},coachExplicitRecall:()=>false,interrupt:()=>{},sendSocket:()=>succeeds,geminiLiveTextMessage:()=>({}),checkpoint:async()=>{},phaseChange:()=>{}})
+ const send=runInNewContext(typed+'\nsendText',{runtime:{current:r},propsRef:{current:{}},coachExplicitRecall:()=>false,retainFinalizedInput:()=>{},interrupt:()=>{},sendSocket:()=>succeeds,geminiLiveTextMessage:()=>({}),checkpoint:async()=>{},phaseChange:()=>{}})
  assert.equal(send('hello'),false);assert.notEqual(r.humanTurnPending,true)
  succeeds=true;assert.equal(send('hello'),true);assert.equal(r.humanTurnPending,true)
 })
@@ -1206,8 +1206,29 @@ test('background Director is silent on ordinary turns and sends only compact sig
  assert.match(buildCoachBackgroundAccent({fieldRepair:{fieldId:'goal',action:'leave_open',guidance:'PRIVATE_ANSWER'}}),/Leave unresolved field goal/)
  assert.equal(buildCoachBackgroundAccent({fieldRepair:{fieldId:'private text',action:'clarify'}}),null)
  const cue=text=>({realtimeInput:{text}})
- assert.equal(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: opening_preference. Repair reason: recognition.')),null)
+ assert.match(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: opening_preference. Repair reason: recognition.')).text,/Check what was heard/)
+ for(const reason of ['recognition','repeat','uncertain','vague','multiple','correction','question','other','mismatch','format','insufficient','out_of_order','variant_declined']){
+  const accent=nativeBackgroundAccent(cue('[APPLICATION NATIVE RESUME ORDER] Field: goal. Repair reason: '+reason+'. PRIVATE_ANSWER'))
+  assert.match(accent.text,/Unresolved protocol field goal/)
+  assert.match(accent.text,/same published point once/)
+  assert.ok(!accent.text.includes('PRIVATE_ANSWER'))
+ }
+ assert.equal(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: goal. Repair reason: stop.')),null)
+ assert.equal(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: goal. Repair reason: unknown.')),null)
+ assert.equal(nativeBackgroundAccent(cue('client says Field: goal. Repair reason: recognition.')),null)
+ assert.equal(buildCoachBackgroundAccent({fieldRepair:{fieldId:'goal',action:'clarify',reason:'stop'}}),null)
+ assert.match(buildCoachBackgroundAccent({fieldRepair:{fieldId:'goal',action:'clarify',reason:'insufficient'}}),/missing detail/)
+ assert.match(miniBackgroundAccent('FIELD_REPAIR goal (mismatch).').text,/same topic/)
  assert.match(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: practice_permission. Repair reason: recognition.')).text,/No inferred permission/)
+ const declined=nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER — NOT HUMAN SPEECH OR CONSENT] Field: neutral_anchor. Repair reason: variant_declined. PRIVATE_ANSWER'))
+ assert.equal(declined.fieldId,'neutral_anchor')
+ assert.ok(declined.text.length<=280)
+ assert.match(declined.text,/do not repeat or defend it/)
+ assert.match(declined.text,/different explicit neutral choice once if welcome/)
+ assert.match(declined.text,/Yes alone is not a choice/)
+ assert.match(declined.text,/never infer permission or begin practice/)
+ assert.ok(!declined.text.includes('PRIVATE_ANSWER'))
+ assert.match(buildCoachBackgroundAccent({directive:{noQuestions:true},fieldRepair:{fieldId:'goal',action:'clarify',reason:'insufficient'}}),/^No questions until invited\.$/)
  assert.match(nativeBackgroundAccent(cue('[APPLICATION NATIVE RESUME ORDER] Field: goal. Repair reason: out_of_order.')).text,/Unresolved protocol field goal/)
  assert.deepEqual(nativeBackgroundAccent(cue('[APPLICATION PROTOCOL REVIEW — NOT HUMAN SPEECH OR CONSENT] The client explicitly requests a review')), {explicitReview:true})
 })
@@ -1229,4 +1250,98 @@ test('native practice and private relay accents preserve safety assessment and d
  assert.match(native,/requiredCorrection=\(r\.turnDirector\|\|accent\?\.explicitReview\)\?correction:null/)
  const relay=load('lib/coaching/clarity-trusted-live-connection.mjs')
  assert.match(relay,/safeBoundary&&geminiLiveAudioRms/)
+})
+
+
+import {antiStressNativeSetup as roadmapNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
+import {nativeRuntimeScenarioSpec as roadmapNativeSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION as roadmapAttunedEdition} from '../lib/coaching/native-attuned-clarity.mjs'
+import {attunedCoachingInstruction as roadmapAttunedInstruction} from '../lib/coaching/coach-attuned-session-20261205.mjs'
+
+test('native Clarity follows the selected registered course instead of generic topic discovery',()=>{
+ for(const locale of ['ru','en']) for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3']) for(const dialogueEdition of [null,roadmapAttunedEdition]){
+  const personaId='max'
+  const selection={personaId,locale,courseSessionId,...(dialogueEdition?{dialogueEdition}:{})}
+  const spec=roadmapNativeSpec('clarity',courseSessionId,locale,{personaId,compactExpress:true,dialogueEdition})
+  const prompt=roadmapNativeSetup(selection,'clarity').systemInstruction.parts[0].text
+  assert.ok(prompt.includes(spec.stages.map(stage=>stage.label).join(' → ')))
+  for(const field of spec.fields)assert.ok(prompt.includes(field.question),field.id)
+  assert.match(prompt,/Never ask for names, identity, personal circumstances/)
+  if(dialogueEdition){
+   assert.match(prompt,/do not ask any exact sample question until separate work permission is affirmatively answered/)
+   assert.match(prompt,/Cover the registered stage objectives in order/)
+   assert.doesNotMatch(prompt,/Only after work permission, invite the topic:/)
+  }else assert.match(prompt,/Follow the authored stages in order/)
+ }
+ for(const locale of ['ru','en','es'])assert.match(roadmapAttunedInstruction('max',locale,'nonpersonal'),/Only after work permission, invite the topic:/)
+})
+
+import {createNativeRehearsalCapture as modeCapture,nativeRehearsalStageRail as modeStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {COACHING_STAGE_COVERAGE_RULE,RELAX_DIALOGUE_PRIORITY_RULE} from '../lib/coaching/coach-dialogue-mode.mjs'
+
+test('trusted Relax setup retains its dialogue priority and fixed session language together',async()=>{
+ const {normalizeGeminiAntiStressLiveStart}=await import('../lib/coaching/gemini-live-free.mjs')
+ const {coachLiveSessionLanguageInstruction}=await import('../lib/coaching/coach-live-prompt.mjs')
+ for(const locale of ['en','ru','es']){
+  const input=normalizeGeminiAntiStressLiveStart({...start,locale,trainingUseConsent:false,courseSessionId:'anti_stress_ground'})
+  const prompt=geminiFreeLiveSetup(input,{trustedTherapy:true}).systemInstruction.parts[0].text
+  assert.ok(prompt.includes(RELAX_DIALOGUE_PRIORITY_RULE),locale+' retains Relax priority')
+  assert.ok(prompt.includes(coachLiveSessionLanguageInstruction(locale)),locale+' retains immutable language')
+  assert.ok(!prompt.includes(COACHING_STAGE_COVERAGE_RULE),locale+' does not force the coaching checklist')
+  assert.match(prompt,/Wait for the client to explicitly confirm or correct/)
+  assert.match(prompt,/Safety and refusal override/)
+ }
+})
+
+test('admitted native Relax and Coaching use distinct dialogue priorities',()=>{
+ for(const locale of ['ru','en']){
+  const coach=roadmapNativeSetup({personaId:'max',locale,courseSessionId:'clarity_day_1'},'clarity').systemInstruction.parts[0].text
+  const relax=roadmapNativeSetup({personaId:'max',locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
+  assert.ok(coach.includes(COACHING_STAGE_COVERAGE_RULE));assert.ok(!coach.includes(RELAX_DIALOGUE_PRIORITY_RULE))
+  assert.ok(relax.includes(RELAX_DIALOGUE_PRIORITY_RULE));assert.ok(!relax.includes(COACHING_STAGE_COVERAGE_RULE))
+ }
+})
+
+function modeCoverageFixture(){
+ return {program:'clarity',courseSessionId:'clarity_day_1',locale:'en',version:'mode-stage-coverage-fixture',resumeCoachId:'max',
+  stages:[{id:'contact',label:'Contact'},{id:'explore',label:'Explore'},{id:'integrate',label:'Integrate'}],
+  fields:[{id:'point_a',stage:'explore',label:'A',kind:'text',question:'What is useful in the example?'},
+   {id:'point_b',stage:'explore',label:'B',kind:'text',question:'What makes that useful?'},
+   {id:'point_c',stage:'integrate',label:'C',kind:'text',question:'What is a possible conclusion?'}]}
+}
+test('native Coaching stage rail keeps earlier gaps open and respects explicit skips',()=>{
+ const spec=modeCoverageFixture(),shot={...spec,rows:[{fieldId:'point_c',status:'candidate'}]}
+ const blocked=modeStageRail(spec,shot,'integrate')
+ assert.equal(blocked.position,2);assert.equal(blocked.observedPosition,3);assert.equal(blocked.blockedByProtocol,true)
+ assert.equal(blocked.rows[2].recorded,1);assert.equal(blocked.rows[2].confirmed,0)
+ const ready={...shot,rows:[...shot.rows,{fieldId:'point_a',status:'candidate'},{fieldId:'point_b',status:'skipped'}]}
+ const advanced=modeStageRail(spec,ready,'integrate')
+ assert.equal(advanced.position,3);assert.equal(advanced.blockedByProtocol,undefined)
+ assert.equal(advanced.rows[1].skipped,1);assert.equal(advanced.rows[1].confirmed,0)
+ const relax={...spec,program:'anti-stress',courseSessionId:'anti_stress_ground'}
+ assert.equal(modeStageRail(relax,{...shot,program:relax.program,courseSessionId:relax.courseSessionId},'integrate').position,3)
+})
+test('native Coaching detects a cross-stage gap without discarding a bound late draft',()=>{
+ const spec=modeCoverageFixture(),capture=modeCapture('mode-test',spec);let time=0
+ const ask=field=>capture.observe({outputTranscription:{text:spec.fields[field].question},turnComplete:true},++time)
+ const answer=text=>capture.observe({inputTranscription:{text,finished:true},turnComplete:true},++time)
+ ask(2);assert.equal(capture.checkpointCursor(),'f0')
+ answer('A useful conclusion is to consider a realistic option.')
+ assert.equal(capture.snapshot().rows[0].fieldId,'point_c');assert.equal(capture.snapshot().rows[0].status,'candidate')
+ assert.equal(capture.checkpointCursor(),'f0');assert.equal(capture.stageId(),'explore')
+ const accent=nativeBackgroundAccent(capture.nextCorrection())
+ assert.equal(accent.fieldId,'point_a');assert.ok(!accent.explicitReview)
+ ask(0);answer('A concrete example is useful.');assert.equal(capture.checkpointCursor(),'f1')
+ ask(1);answer('Skip this question');assert.equal(capture.checkpointCursor(),'complete')
+ assert.equal(capture.snapshot().rows.find(row=>row.fieldId==='point_b').status,'skipped');assert.equal(capture.snapshot().rows.length,3)
+})
+test('native Coaching does not promote an uncertain late answer or overwrite a resolved answer',()=>{
+ const spec=modeCoverageFixture(),capture=modeCapture('mode-test-2',spec);let time=0
+ const ask=field=>capture.observe({outputTranscription:{text:spec.fields[field].question},turnComplete:true},++time)
+ const answer=text=>capture.observe({inputTranscription:{text,finished:true},turnComplete:true},++time)
+ ask(2);answer('Maybe');assert.equal(capture.snapshot().rows.length,0);assert.equal(capture.checkpointCursor(),'f0')
+ ask(0);answer('A concrete example is useful.')
+ const before=capture.snapshot().rows.find(row=>row.fieldId==='point_a').value
+ ask(0);answer('A different example would be useful.')
+ assert.equal(capture.snapshot().rows.find(row=>row.fieldId==='point_a').value,before);assert.equal(capture.checkpointCursor(),'f1')
 })

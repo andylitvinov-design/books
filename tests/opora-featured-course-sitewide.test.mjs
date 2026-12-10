@@ -53,11 +53,22 @@ test('original navy and burgundy free-review banner stays distinct from contextu
   assert.ok(course.includes('data-tests-course-banner'))
   assert.ok(course.includes('app/course?program=stress'))
   assert.ok(course.includes('locale === "es" ? "en" : locale'))
-  assert.ok(home.includes('<HomepageTopicJourneys locale={locale} />\n      <TestSelectionCourseBanner locale={locale} />'))
+  // Home's approved dialogue-first layout defers discovery sections; course
+  // offers remain contextual to the test explorer instead of its first paint.
+  assert.match(home, /<HomeDialogueEntry locale=\{locale\} \/>/)
+  assert.match(home, /<HomeDeferredSections locale=\{locale\} \/>/)
+  assert.ok(home.indexOf('<HomeDialogueEntry') < home.indexOf('<HomeDeferredSections'))
+  assert.doesNotMatch(home, /<HomepageTopicJourneys|<TestSelectionCourseBanner/)
   assert.ok(picker.includes('<PublicTestExplorer locale={locale} embedded'))
   assert.ok(!picker.includes('<TestSelectionCourseBanner'))
-  assert.ok(publicExplorer.includes('<TestSelectionCourseBanner locale={locale} showReview />'))
-  assert.ok(publicExplorer.indexOf('<TestExplorer') < publicExplorer.indexOf('<TestSelectionCourseBanner'))
+  const leadingReview = '{reviewFirst && <TestSelectionCourseBanner locale={locale} showCourse={false} showReview />}'
+  const trailingOffers = '<TestSelectionCourseBanner locale={locale} showReview={!reviewFirst} />'
+  assert.match(publicExplorer, /reviewFirst = false/)
+  assert.ok(publicExplorer.includes(leadingReview))
+  assert.ok(publicExplorer.includes(trailingOffers))
+  assert.equal((publicExplorer.match(/<TestSelectionCourseBanner\b/g) ?? []).length, 2)
+  assert.ok(publicExplorer.indexOf(leadingReview) < publicExplorer.indexOf('<TestExplorer'))
+  assert.ok(publicExplorer.indexOf('<TestExplorer') < publicExplorer.indexOf(trailingOffers))
   assert.match(client, /phase === 'catalog' && <div id="cabinet-tests"><PublicTestExplorer/)
   assert.ok(!client.includes('TestSelectionCourseBanner'))
   assert.match(course, /coursePrimary/)
@@ -67,13 +78,14 @@ test('original navy and burgundy free-review banner stays distinct from contextu
   assert.ok(course.includes('services/free-situation-review'))
   assert.ok(course.includes('andy-about.png'))
   assert.ok(course.includes('showReview &&'))
-  assert.ok(style.includes('.reviewCard{'))
-  assert.ok(style.includes('grid-template-columns:88px minmax(0,1fr)'))
+  assert.ok(course.includes('showCourse &&'))
+  assert.match(style, /\.courseCard,\s*\.reviewCard\s*\{[^}]*background:\s*#fffefa/)
+  assert.match(style, /\.courseCardInner\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(122px,\s*31%\) minmax\(0,\s*1fr\)/)
+  assert.match(style, /@media\s*\(max-width:\s*560px\)[\s\S]*?\.courseCardInner,\s*\.testOffersPair \.courseCardInner\s*\{\s*grid-template-columns:\s*minmax\(98px,\s*30%\) minmax\(0,\s*1fr\)/)
   for (const translation of ['Пройдите курс «Антистресс»', 'Take the free Anti-Stress course', 'Haz el curso gratuito «Antiestrés»']) {
     assert.ok(offers.includes(translation), translation)
   }
-  assert.ok(style.includes('.courseCard{'))
-  assert.ok(style.includes('.courseActions{'))
+  assert.match(style, /\.courseActions\s*\{[^}]*display:\s*flex/)
   assert.ok(style.includes('max-width:680px'))
   for (const unwanted of ['localStorage', 'sessionStorage', 'fetch(']) {
     assert.ok(!bar.includes(unwanted) && !offers.includes(unwanted))

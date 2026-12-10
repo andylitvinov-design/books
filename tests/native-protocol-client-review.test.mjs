@@ -5,6 +5,9 @@ import {createNativeRehearsalCapture,nativeProtocolReviewRequest,nativeRehearsal
 import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {nativeProgressSnapshot} from '../lib/coaching/native-session-continuity.mjs'
 import {expressRelaxResumeReadiness} from '../lib/coaching/express-relax-resume.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
+import {attunedCoachingScenario,attunedOpeningInvitation} from '../lib/coaching/coach-attuned-session-20261205.mjs'
 
 const id='00000000-0000-4000-8000-000000000001'
 const old='OLD_REVIEWED_ANSWER_NOT_FOR_PROVIDER'
@@ -59,6 +62,46 @@ test('fresh generic capture recognizes revision without recording the navigation
  d.coach(en.fields[0].question);d.human('A more concrete outcome')
  assert.deepEqual(cap.snapshot().rows.map(({fieldId,value})=>[fieldId,value]),[['goal','A more concrete outcome']])
 })
+
+test('reviewed wording variants honor the attuned opening and explicit correction for every native Clarity coach',()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION})
+  const question=locale==='ru'?'Какую часть этой темы можно рассмотреть подробнее?':'What part of this topic could we explore in more detail?'
+  const first=locale==='ru'?'Распределение времени в нейтральном примере':'Time management in a neutral example'
+  const corrected=locale==='ru'?'Спокойный распорядок в нейтральном примере':'A calm routine in a neutral example'
+  const cap=createNativeRehearsalCapture(id,spec),d=driver(cap)
+  d.coach(question);d.human(first)
+  assert.deepEqual(cap.snapshot().rows,[],'equivalent wording cannot bypass the opening work invitation')
+  d.coach(attunedOpeningInvitation(attunedCoachingScenario(personaId,locale,'nonpersonal')))
+  d.human(locale==='ru'?'Да':'Yes')
+  d.coach(question);d.human(first)
+  assert.equal(cap.snapshot().rows.find(row=>row.fieldId==='situation')?.value,first,personaId+' '+locale)
+  const cursor=cap.checkpointCursor()
+  d.coach(question);d.human(corrected)
+  assert.equal(cap.snapshot().rows.find(row=>row.fieldId==='situation')?.value,first,'a repeated question cannot silently replace a resolved point')
+  d.human(locale==='ru'?'Вернёмся к ситуации':'Please return to situation')
+  assert.match(cap.nextCorrection().realtimeInput.text,/Field: situation/)
+  d.coach(question);d.human(corrected)
+  assert.equal(cap.snapshot().rows.find(row=>row.fieldId==='situation')?.value,corrected)
+  assert.equal(cap.snapshot().rows.length,1,'review navigation and opening assent are not informational answers')
+  assert.equal(cap.checkpointCursor(),cursor,'revisiting a field preserves the remaining scenario checkpoint')
+ }
+})
+
+test('quoted, hypothetical, multiple and unrecognized questions cannot fill a native field by cursor alone',()=>{
+ for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'mira'})
+  const question=locale==='ru'?'Какую часть этой темы можно рассмотреть подробнее?':'What part of this topic could we explore in more detail?'
+  const answer=locale==='ru'?'Нейтральный распорядок в примере':'A neutral routine in the example'
+  for(const spoken of ['“'+question+'”',(locale==='ru'?'Например. ':'For example. ')+question,question+' '+question,
+   locale==='ru'?'Как вам качество звука?':'How is the sound quality?']){
+   const cap=createNativeRehearsalCapture(id,spec),d=driver(cap)
+   d.coach(spoken);d.human(answer)
+   assert.deepEqual(cap.snapshot().rows,[],spoken)
+   assert.notEqual(cap.checkpointCursor(),'complete')
+  }
+ }
+})
 test('ambiguous field asks once without saving; numbered follow-up targets correct field',()=>{
  const {cap,d}=resume()
  d.coach(en.fields[1].question);d.human('Go back to field 99')
@@ -112,6 +155,9 @@ test('a clearly marked unrelated answer is not recorded as the requested field',
  assert.match(cue,/mismatch/)
  d.coach(en.fields[1].question);d.human('A neutral chair could help')
  assert.equal(cap.snapshot().rows[0].fieldId,'support')
+ assert.equal(cap.checkpointCursor(),'f0','clarifying the later field does not complete the earlier stage')
+ assert.equal(cap.stageId(),'situation')
+ assert.match(cap.nextCorrection().realtimeInput.text,/Field: goal/)
 })
 
 test('spoken ratings use the validated number and remain reviewable without another question',()=>{
