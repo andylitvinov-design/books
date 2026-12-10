@@ -279,8 +279,11 @@ test('failed microphone sends cannot authorize ASR or a reply deadline after a c
   h.r.replyWatch={touch:ms=>watch.push(ms),clear(){}}
   h.receive({audio:[pcm(2)],output:'Old reply'})
   const deadlines=watch.length,send=h.r.socket.send
-  h.r.socket.send=()=>{throw Error('synthetic microphone send failure')}
-  for(let i=0;i<8;i++)captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*375*t)})
+  let failedSends=0
+  h.r.socket.send=()=>{failedSends++;throw Error('synthetic microphone send failure')}
+  // Check the failed confirmed onset itself, not a later fresh speculative probe.
+  for(let i=0;i<8&&!failedSends;i++)captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*375*t)})
+  assert.equal(failedSends,1,'a confirmed cut attempted exactly one microphone send')
   assert.equal(h.sent.length,0)
   assert.equal(h.r.inputEvidence,undefined)
   assert.equal(h.r.humanTurnPending,undefined)
