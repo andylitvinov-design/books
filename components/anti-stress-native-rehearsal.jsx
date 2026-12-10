@@ -3,7 +3,7 @@ import {EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS} from '@/lib/coaching/express-sc
 import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2,Moon} from 'lucide-react'
 import {nativeBackgroundAccent} from '@/lib/coaching/coach-background-director.mjs'
-import {geminiLiveDirectorMessage,GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,geminiLiveNativeResumeMessage,readGeminiLiveServerMessage,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
+import {geminiLiveDirectorMessage,GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,geminiLiveNativeResumeMessage,geminiLiveContinueMessage,readGeminiLiveServerMessage,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex,selectCoachIosMeditationPlayback} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
 import {createCoachScreenWakeLock,coachScreenNeedsWake} from '@/lib/coaching/coach-screen-wake-lock.mjs'
 import {startParkedMeditationDrain} from '@/lib/coaching/coach-parked-meditation-drain.mjs'
@@ -451,7 +451,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    (!r.turnDirector||r.turnDirector.allowPacing())&&r.practicePacer?.pauseAtBoundary(Date.now())===true
   if(hold)r.practiceHoldSocket=r.socket
   else clearPracticeHold(r)
-  r.view?.stopOwnerSimli?.();r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
+  r.view?.stopOwnerSimli?.();r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1;r.pendingParkedContinuation=null
   r.screenWakeLock?.release()
   clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null
@@ -557,6 +557,17 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  // Retain the one-invitation budget and accepted decision across reconnects.
  function continueConnection(r){
   if(!r.started||!r.pendingRecovery&&!r.entryReady){greet(r);return}
+  // A trusted return from a paused, already admitted conversation owns one
+  // audible continuation. Setup/reconnect may deliver it only if still unsent.
+  if(r.pendingParkedContinuation===r.pauseGeneration&&!r.closed&&!r.earlyCompleted&&!r.parked&&r.ready&&r.entryReady&&!r.pendingRecovery&&r.socket?.readyState===1){
+   r.pendingParkedContinuation=null
+   try{
+    const cue=geminiLiveContinueMessage()
+    r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))
+    publish(r,{phase:'thinking',micReady:false})
+   }catch{interruptTransport(r)}
+   return
+  }
   const action=nativePendingChoiceAction(r)
   if(action==='resolve'){void r.resolveRecovery(r.recoveryAction,r.recoverySource);return}
   // Never reissue a spoken navigation question after technical recovery.
@@ -602,6 +613,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    if(!restoredPractice){clearPracticeHold(r);r.practicePacer?.reset()}
    r.practiceHoldSocket=null
    r.parked=false;clearTimeout(r.pauseTimer)
+   // A retained, consented meditation must keep its pacing. An explicit new
+   // Phase 0 entry keeps its separate navigation path; never greet over it.
+   if(!restoredPractice&&r.entryReady&&!r.pendingRecovery)r.pendingParkedContinuation=generation
    // Reset the app's gain without overriding an explicit speaker mute.
    r.player?.setVolume?.(1);r.player?.setMuted?.(r.outputMuted)
    if((r.entryReady||r.pendingRecovery&&r.started)&&r.ready&&r.socket?.readyState===1)startDialogueClock(r)
