@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {normalizeChatPersonalization,chatPersonalizationPayload,coachChatPreferenceInstruction,coachChatProfileData} from '../lib/coaching/coach-chat-personalization.mjs'
+import {normalizeChatPersonalization,chatPersonalizationPayload,coachChatPreferenceInstruction,coachChatProfileData,readChatAccountPreferences,nextChatAccountPreferences,normalizeChatAccountPreferenceWrite} from '../lib/coaching/coach-chat-personalization.mjs'
 const free={engine:'gemini_free',courseSessionId:'introductory',geminiConsent:true}
 const paid={...free,engine:'gemini_paid'}
 const privateValues={tone:'friendly',length:'long',name:'Alex',address:'neutral',background:'I am working on a goal',shareContext:true}
@@ -37,5 +37,22 @@ test('written channel source wires preference through server and separates profi
  assert.match(source('lib/coaching/generative-persona.mjs'),/normalizeChatPersonalization\(body.chatPersonalization/)
  assert.match(source('lib/app/coaching-brain.js'),/chatPersonalization:parsed.chatPersonalization/)
  assert.match(source('lib/coaching/conversational-persona.mjs'),/role:'user',content:coachChatProfileData\(chatPersonalization\)/)
- assert.match(source('components/my-coach-chat-personalization.jsx'),/JSON.stringify\(\{tone:next.tone,length:next.length\}\)/)
+ assert.doesNotMatch(source('components/my-coach-chat-personalization.jsx'),/localStorage|sessionStorage/)
+ assert.match(source('components/my-coach-chat-personalization.jsx'),/expectedVersion:record.version/)
+ assert.match(source('app/api/app/my-coach/protocol/route.js'),/writeMyCoachChatPersonalization\(config,actor,input\)/)
+ assert.match(source('lib/app/personal-coaching.js'),/envelope.myCoachChatPersonalization=nextChatAccountPreferences/)
+})
+
+test('account preference revisions are owner-storage settings, never inference permission',()=>{
+ const v1='00000000-0000-4000-8000-000000000001',v2='00000000-0000-4000-8000-000000000002'
+ const settings={tone:'reflective',length:'long',address:'neutral',background:'My personal goal'}
+ assert.equal(readChatAccountPreferences(undefined).version,null)
+ const request={action:'set-chat-personalization',confirmed:true,expectedVersion:null,settings}
+ const saved=nextChatAccountPreferences(undefined,request,v1)
+ assert.deepEqual(readChatAccountPreferences(saved),{version:v1,settings})
+ assert.throws(()=>nextChatAccountPreferences(saved,request,v2),/CONFLICT/)
+ for(const raw of [{...request,confirmed:false},{...request,settings:{...settings,shareContext:true}},{...request,settings:{...settings,name:'Alex'}},{...request,settings:{...settings,background:'x'.repeat(301)}},{...request,settings:{...settings,tone:['reflective']}}])assert.throws(()=>normalizeChatAccountPreferenceWrite(raw))
+ const cleared=nextChatAccountPreferences(saved,{...request,expectedVersion:v1,settings:readChatAccountPreferences(undefined).settings},v2)
+ assert.equal(readChatAccountPreferences(cleared).settings.background,'')
+ assert.deepEqual(chatPersonalizationPayload({...settings,shareContext:false},paid),{tone:'reflective',length:'long'})
 })
