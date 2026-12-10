@@ -1,3 +1,5 @@
+import {variedRestCourseCard} from '../lib/coaching/express-relax-varied-practices.mjs'
+import {DEEP_REST_RELEASE} from '../lib/coaching/express-deep-rest.mjs'
 import {TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -30,7 +32,7 @@ test('one course, every existing non-Caesar coach once, seven methods and 35 min
 })
 test('native Relax Chat receives its assigned practice and keeps its nonpersonal boundary',()=>{
  for(const locale of ['en','ru'])for(const row of EXPRESS_RELAX_LESSONS){
-  const instruction=antiStressNativeSetup({personaId:row.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
+  const instruction=antiStressNativeSetup({personaId:row.coachId,locale,courseSessionId:'anti_stress_mini',scenarioReleaseId:DEEP_REST_RELEASE},'anti-stress').systemInstruction.parts[0].text
   assert.ok(instruction.includes(row.methodId))
   assert.ok(instruction.includes('Nonpersonal rehearsal only'))
   assert.ok(instruction.includes('Wait for a real affirmative reply'))
@@ -142,7 +144,7 @@ test('Living Personality: seven distinct stage-linked original dialogue banks re
    assert.ok(guide.includes(LIVING_RELAX_VERSION));assert.match(guide,/at most ONE aphorism or metaphor/);assert.match(guide,/Skip all wisdom if distressed/)
    assert.ok(expressRelaxGuidance(lesson.coachId,locale).includes(guide))
    if(locale!=='es'){
-    const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
+    const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini',scenarioReleaseId:DEEP_REST_RELEASE},'anti-stress').systemInstruction.parts[0].text
     assert.ok(prompt.includes(guide));assert.match(prompt,/Consent questions remain exact and separate/)
     for(const other of EXPRESS_RELAX_LESSONS.filter(x=>x.coachId!==lesson.coachId))assert.ok(!prompt.includes(livingRelaxMaterial(other.coachId,locale)[0].text))
    }
@@ -185,7 +187,7 @@ test('Living dialogue: approved natural questions and full neutral replies captu
 test('Express Relax reflection policy reaches seven live prompts without authorizing personal disclosure',()=>{
  for(const locale of ['ru','en','es'])for(const lesson of EXPRESS_RELAX_LESSONS){
   const privateGuide=expressRelaxGuidance(lesson.coachId,locale),freeGuide=expressRelaxGuidance(lesson.coachId,locale,{nonpersonal:true});assert.match(privateGuide,/AUTHORIZED PERSONAL MODE ONLY/);assert.match(freeGuide,/NONPERSONAL MODE/);assert.match(freeGuide,/A reflection is not a new fact/)
-  if(locale!=='es'){const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text;assert.match(prompt,/EMOTIONAL REFLECTION/);assert.match(prompt,/NONPERSONAL MODE/);assert.match(prompt,/current protocol field/)}
+  if(locale!=='es'){const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini',scenarioReleaseId:DEEP_REST_RELEASE},'anti-stress').systemInstruction.parts[0].text;assert.match(prompt,/EMOTIONAL REFLECTION/);assert.match(prompt,/NONPERSONAL MODE/);assert.match(prompt,/current protocol field/)}
  }
 })
 
@@ -361,7 +363,7 @@ test('Seven Arts sequence, live cue and updated distinct Max/Harry anchors',()=>
   assert.deepEqual(values('max'),max);assert.deepEqual(values('harry'),harry)
  }
  for(const locale of ['ru','en','es']){
-  assert.deepEqual(getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows.map(row=>row.title),EXPRESS_RELAX_LESSONS.map(row=>row.title[locale]))
+  assert.deepEqual(getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows.map(row=>row.title),EXPRESS_RELAX_LESSONS.map(row=>variedRestCourseCard(row.coachId,locale).title))
   assert.ok(expressRelaxGuidance('merlin',locale,{nonpersonal:true}).includes('stage 7 of 7'))
  }
 })
@@ -764,7 +766,7 @@ test('Compact Express exact non-consent question suffix survives missing ASR pun
 })
 
 test('trust-first Harry does not demand agreement with philosophy, waits for verified state and honors a passive rest choice',()=>{
- const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true})
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true,scenarioReleaseId:DEEP_REST_RELEASE})
  const c=createNativeRehearsalCapture('harry-trust-first',spec);let at=1
  const f=id=>spec.fields.find(field=>field.id===id)
  const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)
@@ -789,7 +791,7 @@ test('trust-first Harry does not demand agreement with philosophy, waits for ver
 
 test('fresh Express starts with method invitation, never accepts state before readiness, then reflects the state',()=>{
  for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
-  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true,scenarioReleaseId:DEEP_REST_RELEASE})
   const f=id=>spec.fields.find(field=>field.id===id)
   const opening=f('start_permission'),state=f('opening_preference')
   const guide=expressRelaxGuidance(lesson.coachId,locale,{nonpersonal:true})
@@ -867,7 +869,7 @@ test('Compact Express protocol rail cannot pass uncaptured checkpoints or anothe
  }
 })
 test('Harry owner-device wording binds feedback only; short duration is not consent or a comfort classification',()=>{
- const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true})
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true,scenarioReleaseId:DEEP_REST_RELEASE})
  const c=createNativeRehearsalCapture('harry-duration-feedback',spec);let at=1
  const field=id=>spec.fields.find(f=>f.id===id)
  const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)

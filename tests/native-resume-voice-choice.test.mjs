@@ -207,7 +207,8 @@ test('legacy Harry title and anchor remain readable without relabelling or fresh
  const {readExpressScenarioReleaseMarker}=await import('../lib/coaching/express-scenario-releases.mjs')
  const opts={personaId:'harry',relaxPreferences:true,compactExpress:true}
  for(const locale of ['ru','en']){
-  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,opts)
+  const {DEEP_REST_RELEASE}=await import('../lib/coaching/express-deep-rest.mjs')
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...opts,scenarioReleaseId:DEEP_REST_RELEASE})
   const legacy=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,opts)
   const field=spec.fields.find(f=>f.id==='neutral_anchor')
   const value=field.historicalValues[0]
