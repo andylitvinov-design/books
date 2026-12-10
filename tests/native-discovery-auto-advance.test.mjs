@@ -97,3 +97,36 @@ test('compact Discovery uses one-tap numeric answers including an unchanged revi
   assert.equal(needsNext(true,false,question,run),saved&&inputType!=='likert')
  }
 })
+
+
+test('shared completion counts only configured and credited lesson tests',async()=>{
+ const {remainingLessonTests}=await import('../lib/app/test-completion-celebration.mjs')
+ for(const [input,expected] of [[{done:2,total:4},2],[{done:4,total:4},0],[{done:1,total:4},3],[{done:1,total:1},0],[{done:5,total:4},null],[{done:-1,total:4},null],[{done:'2',total:4},null],[{done:1.2,total:4},null],[{done:0,total:0},null],[null,null]])assert.equal(remainingLessonTests(input),expected)
+})
+
+test('approved completion is shared by cabinet and guest, without bypassing submission or optional context',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+ const ui=read('components/app/app-workspace.jsx')
+ const runner=ui.slice(ui.indexOf('function Runner({'),ui.indexOf('function profileNumber('))
+ const component=read('components/app/test-completion-celebration.jsx')
+ const guest=read('components/app/cabinet-landing.jsx')
+ const expression=runner.match(/const completionReady=([^\n]+)/)?.[1]
+ assert.ok(expression)
+ const ready=new Function('def','allAnswered','isContext','mode','autoAdvance','index','return '+expression)
+ const simple={questions:[{},{}],optionalContext:[]},context={...simple,optionalContext:['note']}
+ assert.equal(ready(simple,true,true,'guided',true,2),true)
+ assert.equal(ready(simple,false,true,'guided',true,2),false)
+ assert.equal(ready(simple,true,false,'quick',false,0),true)
+ assert.equal(ready(simple,true,false,'guided',false,1),true)
+ assert.equal(ready(context,true,false,'guided',false,1),false)
+ assert.equal(ready(context,true,true,'guided',false,2),true)
+ assert.match(runner,/completionReady\?<TestCompletionCelebration/)
+ assert.match(runner,/saved=\{false\} inline/)
+ assert.match(runner,/if \(!completionReady\) \{/)
+ assert.ok(runner.indexOf('await appFetch(\x60runs/\x24{id}/submit')<runner.indexOf('else await onComplete(result, pending.destination)'))
+ assert.match(runner,/run\.safetySignal && !safetyAcknowledged/)
+ assert.match(guest,/definition\.questions\.every\(item=>Object\.prototype\.hasOwnProperty\.call\(run\.answers/)
+ assert.match(guest,/persistedAnswersComplete.*<TestCompletionCelebration/)
+ assert.match(guest,/saveContextAndFinish\('report'\)/)
+ for(const text of ['Поздравляем!','Congratulations!','¡Felicidades!','data-test-completion-state','remainingLessonTests','100%'])assert.ok(component.includes(text),text)
+})
