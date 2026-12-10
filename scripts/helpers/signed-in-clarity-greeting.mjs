@@ -270,6 +270,21 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await toggle.click()
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
+   // Draft is the owner-approved default. Explicitly open Reviewed before
+   // asserting its fields, rather than requiring a hidden tab to be visible.
+   const draftTab=protocol.locator('[data-native-protocol-tab="draft"]')
+   const reviewedTab=protocol.locator('[data-native-protocol-tab="final"]')
+   const previousTab=protocol.locator('[data-native-protocol-tab="previous"]')
+   await expect(draftTab).toHaveAttribute('aria-selected','true')
+   await expect(reviewedTab).toHaveAttribute('aria-selected','false')
+   await expect(previousTab).toHaveAttribute('aria-selected','false')
+   await expect(protocol.locator('[data-native-protocol-tab-panel="draft"]')).toBeVisible()
+   await expect(protocol.locator('[data-native-protocol-tab-panel="final"]')).toBeHidden()
+   await expect(protocol.locator('[data-native-protocol-tab-panel="previous"]')).toBeHidden()
+   await reviewedTab.click()
+   await expect(reviewedTab).toHaveAttribute('aria-selected','true')
+   await expect(protocol.locator('[data-native-protocol-tab-panel="final"]')).toBeVisible()
+   await expect(protocol.locator('[data-native-protocol-tab-panel="draft"]')).toBeHidden()
    if(program==='anti-stress'){
     // The fresh Deep Rest release omits legacy reflection but adds a separate
     // readiness-to-finish field. Admission denial must leave every visible value empty,
