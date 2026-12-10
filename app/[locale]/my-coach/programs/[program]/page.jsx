@@ -1,5 +1,4 @@
-import NewYearDreamPractice from '@/components/new-year-dream-practice'
-import {NEW_YEAR_DREAM_ID} from '@/lib/coaching/new-year-dream-session.mjs'
+import {resolveScenarioModuleRenderer} from '@/components/scenario-module-renderers'
 import {getScenarioModule,scenarioModuleIds} from '@/lib/coaching/scenario-module-catalog.mjs'
 import BrightMindCourse from '@/components/bright-mind-course'
 import PublicCoachProgramLanding from '@/components/public-coach-program-landing'
@@ -29,9 +28,10 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
  const scenario=getScenarioModule(program)
  if(scenario){
   // Editorial registration is not provider admission. Only this existing local renderer is wired.
-  if(program!==NEW_YEAR_DREAM_ID||scenario.renderer!=='new-year-guided'||!COACH_COMPARISON_LOCALES.includes(locale))notFound()
+  const Renderer=resolveScenarioModuleRenderer(scenario)
+  if(!Renderer||!COACH_COMPARISON_LOCALES.includes(locale))notFound()
   const query=await searchParams,coach=normalizeLaunchCoach(query?.coach)
-  return <NewYearDreamPractice key={locale+':'+coach} locale={locale} coachId={coach}/>
+  return <Renderer key={scenario.release+':'+locale+':'+coach} locale={locale} coachId={coach}/>
  }
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)notFound()

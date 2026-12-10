@@ -7,6 +7,7 @@ import {checkpointConfirmation} from '../lib/coaching/coach-course-question-bind
 import {coachCourseProtocolRows} from '../lib/coaching/coach-course-protocol-schema.mjs'
 import {normalizeMyCoachProtocol} from '../lib/personal-coaching/session-protocol.mjs'
 import {coachConversationReviewMatches} from '../lib/personal-coaching/protocol-draft.mjs'
+import {validateScenarioModuleFinalReview,deriveScenarioModuleDraftReview} from '../lib/coaching/scenario-module-review.mjs'
 const a=content=>({role:'assistant',content,mode:'offline'}),u=content=>({role:'user',content})
 const question=(locale,id)=>newYearDreamBlueprint(locale).checkpoints.find(f=>f.id===id).question
 const answer=(locale,id,value)=>[a(question(locale,id)),u(value),a(checkpointConfirmation(question(locale,id),value,locale)),u(dreamYes(locale))]
@@ -43,6 +44,9 @@ test('local archive reconstructs exact client reviews, not model claims or uncon
  const protocol=normalizeMyCoachProtocol(raw)
  assert.equal(protocol.courseScenarioVersion,NEW_YEAR_DREAM_RELEASE)
  assert.equal(coachConversationReviewMatches(protocol),true)
+ assert.deepEqual(validateScenarioModuleFinalReview(protocol),protocol.courseFieldReview)
+ assert.deepEqual(deriveScenarioModuleDraftReview(protocol,NEW_YEAR_DREAM_ID),protocol.courseFieldReview)
+ assert.equal(deriveScenarioModuleDraftReview({...protocol,courseScenarioVersion:'wrong'},NEW_YEAR_DREAM_ID),null)
  const rows=coachCourseProtocolRows(NEW_YEAR_DREAM_ID,protocol.turns,protocol.courseFieldReview,locale)
  assert.equal(rows.find(r=>r.id==='wish').quote,'Создать творческий проект')
  assert.equal(rows.find(r=>r.id==='practice_consent').methodDecision,'accepted')

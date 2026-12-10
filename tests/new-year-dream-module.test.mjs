@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {getScenarioModule,scenarioModuleCards,scenarioModuleIds,scenarioModuleTopics} from '../lib/coaching/scenario-module-catalog.mjs'
+import {createScenarioModuleRegistry} from '../lib/coaching/scenario-module-contract.mjs'
+import {coachTimeboxState,coachTimeboxPrompt} from '../lib/coaching/session-timebox.mjs'
 import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_RELEASE} from '../lib/coaching/new-year-dream-session.mjs'
 import {normalizeGeminiFreeLiveStart} from '../lib/coaching/gemini-live-free.mjs'
 import {goalTopicById} from '../lib/coaching/coach-program-topics.mjs'
@@ -38,4 +40,16 @@ test('unknown module ids and malformed coach ids cannot generate registered entr
  for(const id of ['unknown','__proto__','constructor',null,{}])assert.equal(getScenarioModule(id),null)
  assert.deepEqual(scenarioModuleCards('ru','../../secret'),[])
  assert.deepEqual(scenarioModuleCards('ru',null),[])
+})
+
+test('module contract rejects duplicate releases, missing language, invalid schema and provider elevation',()=>{
+ const m=getScenarioModule(NEW_YEAR_DREAM_ID)
+ assert.throws(()=>createScenarioModuleRegistry([m,m]),/SCENARIO_MODULE_INVALID/)
+ assert.throws(()=>createScenarioModuleRegistry([{...m,personalLiveAdmission:'approved'}]),/SCENARIO_MODULE_INVALID/)
+ assert.throws(()=>createScenarioModuleRegistry([{...m,card:locale=>locale==='es'?{}:m.card(locale)}]),/SCENARIO_MODULE_INVALID/)
+ assert.throws(()=>createScenarioModuleRegistry([{...m,blueprint:locale=>({...m.blueprint(locale),checkpoints:[]})}]),/SCENARIO_MODULE_INVALID/)
+ const time=coachTimeboxState(m.clock.closing,m.id)
+ assert.equal(time.phase,'closing');assert.equal(time.offerWrapUp,true)
+ assert.equal(coachTimeboxPrompt(time),m.clock.prompt)
+ assert.notEqual(coachTimeboxPrompt({...time,scenarioId:null}),m.clock.prompt)
 })

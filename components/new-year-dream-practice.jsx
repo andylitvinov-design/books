@@ -185,7 +185,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
   }catch{if(mounted.current)setSaveError(true)}
   finally{busySave.current=false;if(mounted.current)setSaving(false)}
  }
- const reviewed=deriveNewYearDreamReview(turns)?.events||[]
+ const reviewed=deriveNewYearDreamReview(turns,lang)?.events||[]
  const stage=scenario.stages.find(s=>s.id===step?.stage)
  const hasAnswers=reviewed.some(e=>e.status==='confirmed'&&e.fieldId!=='practice_consent')
  return <main className={styles.shell} data-new-year-dream-practice data-dream-release={NEW_YEAR_DREAM_RELEASE}>
