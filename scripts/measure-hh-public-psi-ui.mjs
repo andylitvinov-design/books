@@ -137,3 +137,126 @@ export async function measurePublicPsiUi(output){
     return {psi,network};
   }finally{await browser.close()}
 }
+
+
+// Controlled live A/B only: all three arms use the same real document,
+// untouched CSS, scripts, images, CSP and signed bytes. Resource holds are
+// an instrument, NOT proposed production script/CSS interception logic.
+// A fresh context and route handling are used in all arms equally.
+const CRITICAL_POSTERS=new Set([
+  '/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp',
+  '/images/holistic-house/my-coach-motion/mira-still.webp'
+]);
+async function resourceOrderArm(browser,output,mode,run){
+  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'block',locale:'en-US'});
+  const page=await context.newPage();
+  const cdp=await context.newCDPSession(page);
+  const started=Date.now();
+  const pathOf=value=>{try{const u=new URL(value);return u.origin===ORIGIN?u.pathname:null}catch{return null}};
+  let release,releaseReason=null,releaseMs=null,timer;
+  const gate=new Promise(resolve=>{release=resolve});
+  const releaseGate=reason=>{
+    if(releaseReason!==null)return;
+    releaseReason=reason;releaseMs=Date.now()-started;clearTimeout(timer);release();
+  };
+  const completed=new Set(),held=[];
+  let pageErrors=0;
+  const failures=[];
+  page.on('pageerror',()=>{pageErrors++});
+  page.on('requestfailed',r=>{const p=pathOf(r.url());if(p&&failures.length<30)failures.push({path:p,type:r.resourceType(),error:r.failure()?.errorText||null})});
+  page.on('requestfinished',r=>{
+    const path=pathOf(r.url());
+    if(CRITICAL_POSTERS.has(path)){
+      completed.add(path);
+      if(completed.size===CRITICAL_POSTERS.size)releaseGate('both-original-posters-received');
+    }
+  });
+  try{
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:93750});
+    await context.route('**/*',async route=>{
+      const r=route.request(),path=pathOf(r.url()),type=r.resourceType();
+      if(path&&!CRITICAL_POSTERS.has(path)&&mode!=='baseline'){
+        const otherImage=type==='image'&&path.startsWith('/images/');
+        const fullCss=type==='stylesheet'&&path.startsWith('/_next/static/')&&path.endsWith('.css');
+        const appScript=type==='script'&&path.startsWith('/_next/static/chunks/')&&path.endsWith('.js');
+        if(otherImage||fullCss||(mode==='hero-first'&&appScript)){
+          if(releaseReason===null)held.push({path,type,heldMs:Date.now()-started});
+          await gate;
+        }
+      }
+      try{await route.continue()}catch{}
+    });
+    await page.addInitScript(()=>{
+      window.__hhOrder={lcp:[],poster:null};
+      try{
+        new PerformanceObserver(list=>{
+          for(const e of list.getEntries())window.__hhOrder.lcp.push({startTime:e.startTime,renderTime:e.renderTime,loadTime:e.loadTime,size:e.size,url:e.url,tag:e.element?.tagName||null});
+        }).observe({type:'largest-contentful-paint',buffered:true});
+      }catch{}
+      let watched=false;
+      const inspect=()=>{
+        const img=document.querySelector('[data-coach-motion-context="hero"] img');
+        if(!img||watched||!img.getAttribute('src')?.endsWith('/mira-natural-calm-v2.webp'))return;
+        watched=true;
+        const complete=()=>{
+          if(!img.complete||img.naturalWidth<=0)return;
+          const loadedAt=performance.now();
+          // Capture the already decoded/loaded image's paint opportunity
+          // without replacing the image, hiding content or mutating styles.
+          requestAnimationFrame(()=>requestAnimationFrame(()=>{
+            const rect=img.getBoundingClientRect(),style=getComputedStyle(img);
+            window.__hhOrder.poster={loadedAt,paintOpportunityAt:performance.now(),naturalWidth:img.naturalWidth,width:rect.width,height:rect.height,display:style.display,visibility:style.visibility,opacity:style.opacity};
+          }));
+        };
+        if(img.complete)complete();
+        else img.addEventListener('load',complete,{once:true});
+      };
+      new MutationObserver(inspect).observe(document,{subtree:true,childList:true});
+      document.addEventListener('DOMContentLoaded',inspect,{once:true});
+    });
+    timer=setTimeout(()=>releaseGate('bounded-3500ms-diagnostic-timeout'),3500);
+    if(mode==='baseline')releaseGate('unchanged-no-hold');
+    const response=await page.goto(ORIGIN+'/',{waitUntil:'commit',timeout:30000});
+    await page.waitForTimeout(10000);
+    const result=await page.evaluate(()=>({
+      page:location.href,criticalInline:document.querySelectorAll('style[data-hh-critical-css]').length,
+      fullCss:document.querySelectorAll('link[data-hh-full-css]').length,
+      heading:!!document.querySelector('#my-coach-heading'),
+      cta:!!document.querySelector('[data-my-coach-hero-start]'),
+      hero:!!document.querySelector('[data-coach-motion-context="hero"] img'),
+      paint:performance.getEntriesByType('paint').map(e=>({name:e.name,startTime:e.startTime})),
+      navigation:performance.getEntriesByType('navigation').map(e=>({responseStart:e.responseStart,domContentLoadedEventEnd:e.domContentLoadedEventEnd,loadEventEnd:e.loadEventEnd})),
+      lcp:window.__hhOrder?.lcp||[],poster:window.__hhOrder?.poster||null,
+      resources:performance.getEntriesByType('resource').slice(0,400).map(e=>({name:e.name,initiatorType:e.initiatorType,startTime:e.startTime,responseEnd:e.responseEnd,transferSize:e.transferSize})),
+    }));
+    for(const r of result.resources)r.name=safeUrl(r.name);
+    for(const r of result.lcp)if(r.url)r.url=safeUrl(r.url);
+    const full={mode,run,source:'live-browser-controlled-request-order-not-psi',status:response?.status()??null,releaseReason,releaseMs,held,completed:[...completed],pageErrors,failures,...result};
+    writeFileSync(join(output,'order-'+run+'-'+mode+'.json'),JSON.stringify(full,null,2));
+    await page.screenshot({path:join(output,'order-'+run+'-'+mode+'.png'),timeout:8000}).catch(()=>{});
+    const opening=result.resources.find(r=>r.name.endsWith('/mira-natural-calm-v2.webp'));
+    const fallback=result.resources.find(r=>r.name.endsWith('/mira-still.webp'));
+    const compact={mode,run,status:full.status,page:full.page,releaseReason,releaseMs,heldCount:held.length,criticalInline:result.criticalInline,fullCss:result.fullCss,heading:result.heading,cta:result.cta,hero:result.hero,pageErrors,failures:failures.length,paint:result.paint,poster:result.poster,lcp:result.lcp,openingEndMs:opening?.responseEnd??null,fallbackEndMs:fallback?.responseEnd??null,loadEndMs:result.navigation[0]?.loadEventEnd??null};
+    console.log('HH_LIVE_RESOURCE_ORDER',JSON.stringify(compact));
+    return compact;
+  }catch(e){
+    const result={mode,run,source:'live-browser-controlled-request-order-not-psi',error:String(e?.message||e).slice(0,1200),releaseReason,releaseMs,heldCount:held.length};
+    console.log('HH_LIVE_RESOURCE_ORDER',JSON.stringify(result));return result;
+  }finally{releaseGate('cleanup');clearTimeout(timer);await context.close()}
+}
+export async function measureLiveResourceOrder(output){
+  if(!process.env.HH_PSI_PLAYWRIGHT)throw Error('Explicit pinned Playwright module is required');
+  const {chromium}=await import(pathToFileURL(process.env.HH_PSI_PLAYWRIGHT).href);
+  const browser=await chromium.launch({headless:true,channel:'chrome'});
+  const runs=[];
+  try{
+    const modes=['baseline','css-images','hero-first','hero-first','css-images','baseline'];
+    for(let i=0;i<modes.length;i++)runs.push(await resourceOrderArm(browser,output,modes[i],i+1));
+    // Do not convert this experiment into a pass/fail PSI or release gate.
+    const summary={source:'live-browser-diagnostic-only',runs};
+    writeFileSync(join(output,'resource-order-summary.json'),JSON.stringify(summary,null,2));
+    console.log('HH_LIVE_RESOURCE_ORDER_SUMMARY',JSON.stringify(summary));
+    return summary;
+  }finally{await browser.close()}
+}

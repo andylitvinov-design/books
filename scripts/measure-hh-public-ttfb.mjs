@@ -6,8 +6,9 @@ import { performance } from 'node:perf_hooks';
 import { analyzePublicHtmlPayload } from './hh-public-html-metrics.mjs';
 
 // One explicit read-only diagnostic mode; standard public TTFB path unchanged.
-if (['--live-first-load','--live-first-load-ui'].includes(process.argv[2])) {
+if (['--live-first-load','--live-first-load-ui','--live-first-load-order'].includes(process.argv[2])) {
   const uiMode=process.argv[2]==='--live-first-load-ui';
+  const orderMode=process.argv[2]==='--live-first-load-order';
   const {spawnSync} = await import('node:child_process');
   const fs = await import('node:fs');
   const {join} = await import('node:path');
@@ -65,7 +66,13 @@ if (['--live-first-load','--live-first-load-ui'].includes(process.argv[2])) {
       ['contact-portrait','/images/holistic-house/portrait-static/mira-contact-768-ead394491a96.webp']]){
       request(name,origin+path,{accept:'image/webp'});
     }
-    if(uiMode){
+    if(orderMode){
+      try{
+        const {measureLiveResourceOrder}=await import('./measure-hh-public-psi-ui.mjs');
+        results.liveResourceOrder=await measureLiveResourceOrder(output);
+      }catch(e){results.liveResourceOrder={error:String(e?.message||e).slice(0,1200)}}
+      results.psi=[{source:'not-run',error:'Official PSI API quota exhausted and public PSI UI previously unable to resolve target; no retry in diagnostic A/B'}];
+    }else if(uiMode){
       try{
         const {measurePublicPsiUi}=await import('./measure-hh-public-psi-ui.mjs');
         const observation=await measurePublicPsiUi(output);
