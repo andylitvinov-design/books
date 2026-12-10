@@ -370,7 +370,7 @@ test('guided native voice uses four independent runtime windows without rewritin
   assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale,'merlin',{deepRest:sessionId==='anti_stress_mini',...(sessionId==='anti_stress_mini'?{releaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE}:{})})))
   if(sessionId==='anti_stress_mini'){
    assert.notEqual(antiStressGuidedVoiceInstruction(scenario,locale,'merlin'),antiStressGuidedVoiceInstruction(scenario,locale,'mira'))
-   assert.match(prompt,/quiet-observation/)
+   assert.match(prompt,/open-awareness/)
    assert.match(prompt,/MANDATORY RELAX CHAT TURN ORDER/)
   }else assert.equal(antiStressGuidedVoiceInstruction(scenario,locale,'merlin'),antiStressGuidedVoiceInstruction(scenario,locale))
   assert.match(prompt,/not a description/);assert.match(prompt,/no practice on silence or refusal/)
@@ -407,9 +407,11 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
  for(const locale of ['ru','en']){
   const selection={personaId:'merlin',locale,courseSessionId:'anti_stress_mini'}
   const instruction=antiStressNativeSetup(selection,'anti-stress').systemInstruction.parts[0].text
-  const {expressAttunementText,expressAttunementInvitation}=await import('../lib/coaching/express-relax-attunement.mjs')
-  const greeting=expressAttunementText('merlin',locale,'state'),focus=expressAttunementText('merlin',locale,'desired')
-  for(const wording of [expressAttunementText('merlin',locale,'welcome'),greeting,focus,expressAttunementInvitation('merlin',locale)])assert.ok(instruction.includes(wording))
+  const {nativeRuntimeScenarioSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+  const current=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'merlin',compactExpress:true})
+  const question=id=>current.fields.find(f=>f.id===id).question
+  const greeting=question('opening_preference'),focus=question('neutral_anchor')
+  for(const wording of [question('start_permission'),greeting,focus,question('practice_permission')])assert.ok(instruction.includes(wording))
   assert.match(instruction,/Wait for every actual reply/);assert.match(instruction,/clarify once/i)
   assert.match(instruction,/Do not start a sample unless explicitly requested/)
   assert.match(instruction,/Never solicit real personal details/)
@@ -514,7 +516,7 @@ test('Express Relax uses seven coach-specific closed protocols and persists only
    const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId})
    assert.equal(spec.coachId,lesson.coachId);assert.equal(spec.fields.length,8)
    questions.add(spec.fields.find(f=>f.id==='neutral_anchor').question)
-   assert.ok(antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text.includes(spec.fields[0].question))
+   assert.ok(antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini',scenarioReleaseId:DEEP_REST_RELEASE},'anti-stress').systemInstruction.parts[0].text.includes(spec.fields[0].question))
    const capture=createNativeRehearsalCapture('fixture-'+lesson.coachId,spec);let at=100
    for(const field of spec.fields){capture.observe({outputTranscription:{text:field.question},turnComplete:true},at++);assert.ok(capture.observe({inputTranscription:{text:field.options[0].value},turnComplete:true},at++))}
    const snapshot=capture.snapshot();assert.equal(snapshot.coachId,lesson.coachId)

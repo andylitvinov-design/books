@@ -203,6 +203,7 @@ function entryFixture(overrides={}){
  const events=[],pins=[],resolutions=[]
  const template=templateFor(),owner='owner-a'
  const values={
+  writtenChatEntry:false,geminiCapabilities:{gemini_free:true,gemini_paid:true},
   draftMountedRef:{current:true},greetingEntered:{current:false},resumeInFlight:{current:false},
   greetingIdentity:{status:'ready',hasPreviousProtocol:false},entryMemoryGrant:null,
   protocolOwnerRef:{current:owner},protocolOwnerReady:true,personaId:'merlin',courseRunId:null,clarityDay:null,
@@ -285,4 +286,12 @@ test('explicit server legacy preparation and already-bound template preserve exi
  const bound=entryFixture({clarityDay:1,preparedGreetingClarity:null,preflightTemplate:template,
   resumeList:{owner:'owner-a',items:[],clarityRegistryRequired:true}})
  assert.equal(bound.enter(bound.intent),true);assert.equal(bound.pins[0].template,template)
+})
+
+
+test('written chat entry must not enter a prepared Clarity voice course',()=>{
+ const x=entryFixture({writtenChatEntry:true})
+ assert.equal(x.enter(x.intent,{confirmedFresh:true,writtenChatEngine:'gemini_paid'}),false)
+ assert.deepEqual(x.pins,[])
+ assert.deepEqual(x.events,[])
 })
