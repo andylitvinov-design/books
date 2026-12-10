@@ -12,12 +12,13 @@ const COPY={
  en:{courses:'All courses',modules:'Modules',lessons:'Lessons',activities:'Activities',tests:'Tests',preview:'Programme preview. Participation is not open yet.',loading:'Checking course status…',guest:'Sign in to take the course.',signIn:'Sign in',retry:'Try again',error:'Unable to verify the action. Please check your connection and retry.',privacy:'For personal development only. Results are not a diagnosis or an employment suitability assessment. Do not use for personnel decisions.',consent:'I want to begin the available part of the course and save my personal results. Unavailable tests will not be counted.',start:'Start course',open:'Start lesson',resume:'Continue lesson',review:'Open lesson',back:'Back to lessons',welcome:'Welcome',next:'Continue',finish:'Confirm I completed this activity',completed:'Completed',saved:'Result saved',pending:'Not completed',unavailable:'Edition unavailable',candidate:'Review and publication required',startTest:'Start test',resumeTest:'Continue test',retake:'Retake test',results:'Lesson results',result:'Open result',nextLesson:'Next lesson',questions:'Questions',coverage:'Confirmed',note:'Unavailable and unfinished activities do not count as complete. Practice completion is self-reported.',assessment:'Test',practice:'Practice',reflection:'Reflection',coaching:'Coaching exercise',tierB:'Additional'},
  es:{courses:'Todos los cursos',modules:'Módulos',lessons:'Lecciones',activities:'Actividades',tests:'Pruebas',preview:'Vista previa del programa. La participación aún no está abierta.',loading:'Comprobando el estado del curso…',guest:'Inicia sesión para realizar el curso.',signIn:'Iniciar sesión',retry:'Reintentar',error:'No se pudo verificar la acción. Comprueba la conexión y vuelve a intentarlo.',privacy:'Solo para el desarrollo personal. Los resultados no son un diagnóstico ni una evaluación de aptitud laboral. No los uses para decisiones de personal.',consent:'Quiero comenzar la parte disponible y guardar mis resultados personales. No se contabilizarán las pruebas no disponibles.',start:'Comenzar curso',open:'Comenzar lección',resume:'Continuar lección',review:'Abrir lección',back:'Volver a las lecciones',welcome:'Bienvenida',next:'Continuar',finish:'Confirmo que completé esta actividad',completed:'Completado',saved:'Resultado guardado',pending:'Pendiente',unavailable:'Edición no disponible',candidate:'Requiere revisión y publicación',startTest:'Comenzar prueba',resumeTest:'Continuar prueba',retake:'Repetir prueba',results:'Resultados de la lección',result:'Abrir resultado',nextLesson:'Siguiente lección',questions:'Preguntas',coverage:'Confirmado',note:'Las actividades no disponibles o pendientes no se contabilizan. La práctica se confirma personalmente.',assessment:'Prueba',practice:'Práctica',reflection:'Reflexión',coaching:'Ejercicio de coaching',tierB:'Adicional'}
 }
-export default function DiscoveryCourseHub({locale,outline,released}){
- const t=COPY[locale],path='discovery-courses/'+outline.courseId+'/'+locale
- const lessons=outline.modules.flatMap(m=>m.lessons)
+export default function DiscoveryCourseHub({locale,outline:previewOutline,released}){
+ const t=COPY[locale],path='discovery-courses/'+previewOutline.courseId+'/'+locale
  const [snapshot,setSnapshot]=useState(null),[status,setStatus]=useState(released?'loading':'preview'),[lessonId,setLessonId]=useState(null),[welcomed,setWelcomed]=useState(false),[active,setActive]=useState(null),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),[run,setRun]=useState(null)
+ const outline=snapshot?.outline||previewOutline,lessons=outline.modules.flatMap(m=>m.lessons)
  const epoch=useRef(0),mounted=useRef(false),owner=useRef(null),inflight=useRef(false),pending=useRef(null)
- const verify=(next,id)=>Boolean(next?.accountId===id&&next.courseId===outline.courseId&&next.locale===locale&&next.release===outline.release&&next.revision===outline.revision)
+ const verify=(next,id,expected=null)=>Boolean(next?.accountId===id&&next.courseId===previewOutline.courseId&&next.locale===locale&&next.release===previewOutline.release&&Number.isSafeInteger(next.revision)&&next.revision>=1&&(expected===null||expected===next.revision))
+ const verifiedOutline=next=>Boolean(next.outline?.courseId===next.courseId&&next.outline.release===next.release&&next.outline.revision===next.revision&&Array.isArray(next.outline.modules))
  function reset(){epoch.current++;owner.current=null;pending.current=null;inflight.current=false;setSnapshot(null);setRun(null);setLessonId(null);setActive(null);setWelcomed(false);setConsent(false);setBusy(false);setStatus('guest')}
  async function load({resume=false}={}){
   if(!released)return
@@ -31,11 +32,11 @@ export default function DiscoveryCourseHub({locale,outline,released}){
    owner.current=id
    const next=await appFetch(path,undefined,'GET',{accountId:id})
    if(!mounted.current||token!==epoch.current||owner.current!==id)return
-   if(!verify(next,id))throw Error('ACCOUNT_CHANGED')
+   if(!verify(next,id)||!verifiedOutline(next))throw Error('ACCOUNT_CHANGED')
    setSnapshot(next);setStatus('ready')
    if(resume&&next.enrolled){
     const started=next.progress.find(p=>p.currentRunId)
-    const lesson=started&&lessons.find(l=>l.activities.some(a=>a.id===started.placementId))
+    const lesson=started&&next.outline.modules.flatMap(m=>m.lessons).find(l=>l.activities.some(a=>a.id===started.placementId))
     if(lesson){setLessonId(lesson.id);setWelcomed(true);setActive(started.placementId)}
    }
   }catch(e){if(!mounted.current||token!==epoch.current)return;owner.current=null;setSnapshot(null);setStatus(e?.status===401?'guest':e?.code==='DISCOVERY_NOT_RELEASED'?'preview':'error')}
@@ -63,7 +64,7 @@ export default function DiscoveryCourseHub({locale,outline,released}){
   try{
    const next=await appFetch(path,payload,'POST',{accountId:id})
    if(!mounted.current||token!==epoch.current||owner.current!==id)return
-   if(!verify(next,id))throw Error('ACCOUNT_CHANGED')
+   if(!verify(next,id,payload.expectedRevision))throw Error('ACCOUNT_CHANGED')
    if(input.action==='launch'){
     const test=tests.get(input.placementId),edition=test?.editions.find(e=>e.definitionId===input.definitionId&&e.locale===locale&&e.status==='available')
     if(!edition||!next.runId||next.placementId!==input.placementId||next.definitionId!==input.definitionId)throw Error('DISCOVERY_RUN_UNVERIFIED')
@@ -71,11 +72,11 @@ export default function DiscoveryCourseHub({locale,outline,released}){
     if(next.completed){setActive(null);await load();return}
     setRun({courseId:outline.courseId,courseTitle:outline.title,locale,runId:next.runId,placementId:input.placementId,definitionKey:test.definitionKey,edition,navigation:{...nav,lessonId:lesson.id,lessonNumber:lesson.number,activePlacementId:input.placementId},title:lesson.number+'/'+lessons.length+' · '+lesson.title,lessonProgress:{done:lesson.activities.filter(a=>a.kind==='assessment'&&(completed(a)||a.id===input.placementId)).length,total:lesson.activities.filter(a=>a.kind==='assessment').length}})
    }else{
-    if(!next.enrolled)throw Error('DISCOVERY_ASSIGNMENT_UNVERIFIED')
+    if(!next.enrolled||!verifiedOutline(next))throw Error('DISCOVERY_ASSIGNMENT_UNVERIFIED')
     setSnapshot(next);setActive(null)
-    if(input.action==='enroll'){setConsent(false);choose(lessons[0])}
+    if(input.action==='enroll'){setConsent(false);choose(next.outline.modules.flatMap(m=>m.lessons)[0])}
    }
-  }catch(e){if(!mounted.current||token!==epoch.current)return;if(e?.status===401||e?.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED')reset();else setError(true)}
+  }catch(e){if(!mounted.current||token!==epoch.current)return;if(e?.status===401||e?.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED')reset();else if(e?.code==='DISCOVERY_STALE_REVISION'){setActive(null);setConsent(false);await load()}else setError(true)}
   finally{if(mounted.current&&token===epoch.current){inflight.current=false;setBusy(false)}}
  }
  function launch(a){
