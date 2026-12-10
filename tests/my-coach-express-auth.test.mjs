@@ -114,3 +114,36 @@ test('cancel and failure retain legacy guest routes and remove the new page resu
  assert.equal((api.match(/if\(pageReturn\) url\.searchParams\.delete\('hh_resume'\)/g)||[]).length,2)
  assert.equal((api.match(/new URL\(failedPracticeDestination\)/g)||[]).length,2)
 })
+
+
+test('owner quick choices retain the native wheel and the separate 15-question G1 scenario',async()=>{
+ const {QUICK_LIFE_NATIVE_SESSION,QUICK_GOAL_SESSION,QUICK_COACHING_LABELS,quickGoalCoachingHref,isQuickGoalCoachingQuery}=await import('../lib/coaching/coach-quick-goal-entry.mjs')
+ const {goalFirstStages,GOAL_FIRST_VERSION}=await import('../lib/coaching/goal-first-session.mjs')
+ const {sessionBlueprint,thematicScenarioVersion}=await import('../lib/coaching/session-blueprint.mjs')
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ assert.equal(QUICK_LIFE_NATIVE_SESSION,'clarity_day_1')
+ assert.equal(QUICK_GOAL_SESSION,'goal_result')
+ assert.equal(thematicScenarioVersion(QUICK_GOAL_SESSION),GOAL_FIRST_VERSION)
+ for(const locale of ['en','ru','es']){
+  const stages=goalFirstStages(locale),blueprint=sessionBlueprint(QUICK_GOAL_SESSION,locale,{expanded:true})
+  assert.equal(blueprint.version,GOAL_FIRST_VERSION)
+  assert.equal(blueprint.durationSeconds,1200)
+  assert.equal(stages.length,6)
+  assert.equal(blueprint.checkpoints.length,15)
+  assert.deepEqual(blueprint.checkpoints,stages.flatMap(stage=>stage.fields))
+  assert.notEqual(QUICK_COACHING_LABELS[locale].goal,QUICK_COACHING_LABELS[locale].life)
+  const query=new URL(quickGoalCoachingHref(locale,'merlin'),'https://holistichouse.vercel.app').searchParams
+  assert.equal(isQuickGoalCoachingQuery(query),true)
+  const predicate=greeting.match(/const directCoaching=(Boolean\([^\n]+\))/)?.[1]
+  assert.ok(predicate)
+  const direct=Function('scope','with(scope){return '+predicate+'}')
+  const scope={clarityDay:null,courseRunId:null,goalTopic:{id:QUICK_GOAL_SESSION},businessRunId:null,initialBusinessCourseId:null,query,isQuickGoalCoachingQuery}
+  assert.equal(direct(scope),true)
+  assert.equal(direct({...scope,goalTopic:{id:'goal_v2_1'}}),false)
+  assert.equal(direct({...scope,query:new URLSearchParams(query.toString()+'&clarityDay=1')}),false)
+ }
+ assert.match(greeting,/dreamsIntroHref\(lang,personaId\)/)
+ assert.match(greeting,/data-coach-quick-diagnostics href=\{expressAnalysisHref\(lang,personaId\)\}/)
+ assert.doesNotMatch(greeting,/data-coach-quick-life/)
+ assert.match(greeting,/id:directGoalCoaching\?goalTopic.id:launchIntent.action/)
+})

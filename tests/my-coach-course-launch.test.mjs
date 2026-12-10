@@ -432,18 +432,23 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  const miniPosition=approved.indexOf('data-coach-greeting-relax'),goal=approved.indexOf('data-coach-quick-goal'),proRelax=approved.indexOf('data-coach-quick-pro-relax'),dreams=approved.indexOf('data-coach-quick-pro-dreams')
  assert.ok(miniPosition>0&&goal>miniPosition&&proRelax>goal&&dreams>proRelax)
  assert.match(approved,/Express Relax<\/strong><small>7 × 5 min/)
- assert.match(approved,/Express Coaching<\/strong><small>20 min/)
+ assert.match(approved,/Express Diagnostics<\/strong><small>20 min/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'advanced-anti-stress',personaId\)/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'dreams-coaching',personaId\)/)
  assert.match(approved,/Pro: Relax Program<\/strong><small>8 sessions/)
- assert.match(approved,/Pro: Dreams Coaching<\/strong><small>6 sessions/)
+ assert.match(approved,/dreamsComplete\?'Pro: Dreams Coaching':'Dreams Coaching'/)
+ assert.match(approved,/dreamsComplete\?'6 sessions':'20 min · Free'/)
+ assert.match(approved,/dreamsIntroHref\(lang,personaId\)/)
  assert.match(greeting,/\{!quickLanding&&<><div className=\{styles.tiles\}/)
- assert.doesNotMatch(approved,/expressAnalysisHref|\/coaching\/intake/)
+ assert.doesNotMatch(approved,/choosePrimarySession|data-coach-quick-life/)
+ assert.match(approved,/expressAnalysisHref\(lang,personaId\)/)
  assert.doesNotMatch(approved,/href=\{coachCourseEntryHref\(lang,'clarity',personaId\)\}/)
- assert.match(approved,/<button type="button"[^>]*data-coach-quick-goal[^>]*onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/)
+ assert.match(approved,/<a[^>]*data-coach-quick-diagnostics[^>]*href=\{expressAnalysisHref\(lang,personaId\)\}/)
+ assert.match(greeting,/dreamsCompletion\?\.accountId===accountId/)
+ assert.match(greeting,/my-coach\/protocol\?view=dreams-intro/)
  assert.match(greeting,/restoredTopic:quickLanding\?null:restoredTopic/)
  assert.match(greeting,/router.push\(quickLanding\?href\+'&entry=express-coaching':href\)/)
- assert.match(greeting,/\{directCoaching\?<section data-coach-direct-coaching>/)
+ assert.match(greeting,/\{directCoaching\?<section data-coach-direct-coaching data-coach-direct-goal=/)
  assert.match(greeting,/\(!greetingStarted&&!directCoaching\)/)
  assert.match(approved,/id="hh-quick-course-voice">\{liveNotice\}/)
  assert.match(approved,/aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
@@ -690,7 +695,7 @@ test('signed-out direct Express entry requests authentication without starting a
  const run=Function('scope','with(scope){'+source+';authorizeDirectCoaching()}')
  for(const lang of ['ru','en','es']){
   const calls=[]
-  const scope={directCoaching:true,accountSaving:false,launchIntent:{kind:'authorize',action:'clarity_day_2'},entryPending:false,
+  const scope={directCoaching:true,directGoalCoaching:false,accountSaving:false,launchIntent:{kind:'authorize',action:'clarity_day_2'},entryPending:false,
    gate:{busy:false,begin:action=>calls.push(action)},chosen:{current:false},switching:{current:false},lang,
    onStart:()=>assert.fail('Authentication must not start a session'),openNativeVoice:()=>assert.fail('Authentication must not start voice')}
   run(scope)

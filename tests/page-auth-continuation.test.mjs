@@ -240,6 +240,29 @@ test('V13 sign-in preserves exact public lesson, phase and audio; rejects privat
 })
 
 
+test('quick goal entry preserves its exact authored topic through one-shot authentication and rejects mixed scopes',async()=>{
+ const {quickGoalCoachingHref,isQuickGoalCoachingQuery}=await import('../lib/coaching/coach-quick-goal-entry.mjs')
+ for(const locale of ['ru','en','es'])for(const coach of PUBLIC_COACH_PERSONA_IDS){
+  const path=quickGoalCoachingHref(locale,coach),input={continuation:'my-coach-action',locale,kind:'coach-topic'},action={id:'goal_result',locale}
+  const b=browser(path),query=new URL(path,'https://holistichouse.vercel.app').searchParams
+  assert.equal(isQuickGoalCoachingQuery(query),true)
+  assert.equal(isQuickGoalCoachingQuery(Object.fromEntries(query)),true)
+  assert.equal(safePageAuthReturnPath(path,input.continuation,locale),true)
+  assert.equal(rememberPageAuthAction({...input,action},b,now),path)
+  for(const wrong of [path.replace('goal_result','goal_v2_1'),path.replace('goal_result','clarity_day_1'),path+'&clarityDay=1',path+'&courseRunId=12345678-1234-4234-8234-123456789abc',path+'&greetingTopic=introductory',path+'&businessCourse=business_daybook_1',path+'&entry=goal-coaching',path+'&coach='+coach,path.replace('coach='+coach,'coach=unknown'),path+'&extra=one',path.replace('/coaching/sessions','/my-coach')]){
+   assert.equal(safePageAuthReturnPath(wrong,input.continuation,locale),false,wrong)
+   assert.equal(pageAuthReturnPath(wrong,input.continuation,locale),null,wrong)
+  }
+  b.location=new URL(pageAuthSuccessPath(path,input.continuation,locale),b.location)
+  assert.deepEqual(takePageAuthAction(input,b,now+1),action)
+  assert.equal(b.location.pathname+b.location.search,path)
+  assert.equal(takePageAuthAction(input,b,now+2),null)
+ }
+ assert.equal(quickGoalCoachingHref('invalid','mira'),null)
+ assert.equal(quickGoalCoachingHref('ru','unknown'),null)
+})
+
+
 test('Express Analysis continuation is bound to the exact locale, seven supported coaches and optional opaque attempt',()=>{
  const continuation='my-coach-action',id='12345678-1234-4234-8234-123456789abc'
  for(const locale of ['en','ru','es']){
@@ -253,5 +276,20 @@ test('Express Analysis continuation is bound to the exact locale, seven supporte
   for(const query of ['', '?express=0&coach=mira','?express=1&coach=caesar','?express=1&coach=mira&attempt=invalid','?express=1&coach=mira&coach=max','?express=1&coach=mira&attempt='+id+'&attempt='+id,'?express=1&express=1&coach=mira','?express=1&coach=mira&token=private'])assert.equal(safePageAuthReturnPath(root+query,continuation,locale),false,query)
   assert.equal(pageAuthReturnPath(root+'?express=1&coach=mira&coach=max',continuation,locale),null)
   assert.equal(safePageAuthReturnPath(root+'?express=1&coach=mira',continuation,locale==='ru'?'en':'ru'),false)
+ }
+})
+
+test('Dreams intro OAuth preserves exact persona and rejects mixed or duplicate entry scopes',async()=>{
+ const {dreamsIntroHref,DREAMS_INTRO_ID}=await import('../lib/coaching/dreams-balance-intro.mjs')
+ for(const locale of ['ru','en','es'])for(const coach of PUBLIC_COACH_PERSONA_IDS){
+  const path=dreamsIntroHref(locale,coach),input={continuation:'my-coach-action',locale,kind:'coach-topic'},action={id:DREAMS_INTRO_ID,locale}
+  assert.equal(safePageAuthReturnPath(path,input.continuation,locale),true)
+  assert.equal(pageAuthReturnPath('https://holistichouse.vercel.app'+path,input.continuation,locale),path)
+  for(const extra of ['&entry=goal-coaching','&coach=mira','&clarityDay=1','&goalCourse=goal_result','&next=https://evil.test'])assert.equal(safePageAuthReturnPath(path+extra,input.continuation,locale),false)
+  const b=browser(path)
+  assert.equal(rememberPageAuthAction({...input,action},b,now),path)
+  b.location=new URL(pageAuthSuccessPath(path,input.continuation,locale),b.location.origin)
+  assert.deepEqual(takePageAuthAction(input,b,now),action)
+  assert.equal(takePageAuthAction(input,b,now),null)
  }
 })

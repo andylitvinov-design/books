@@ -6,6 +6,7 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { CoachingIntakeForm } from "@/components/coaching-intake-form";
 import { validAnalysisAttemptId } from "@/lib/coaching/express-analysis-journal-identity.mjs";
+import { PUBLIC_COACH_PERSONA_IDS } from "@/lib/coaching/public-persona-ids.mjs";
 import { isPublicLocale } from "@/data/academy/catalog";
 import { metadataBaseFor } from "@/data/site-metadata";
 import styles from "../coaching-page.module.css";
@@ -70,6 +71,8 @@ export default async function CoachingPage({ params, searchParams }: Props) {
   const privateCopyMode = privateValue === "1";
   // Repeated/unknown values fail closed, without reading identity from the URL.
   const invalidPrivateReturn = privateValue !== undefined && !privateCopyMode;
+  const explicitCoach = query?.coach;
+  const invalidExpressCoach = query?.express === "1" && explicitCoach !== undefined && (typeof explicitCoach !== "string" || !PUBLIC_COACH_PERSONA_IDS.includes(explicitCoach));
   const attempt = query?.attempt;
   const invalidAttempt = attempt !== undefined && (query?.express !== "1" || privateCopyMode || !validAnalysisAttemptId(attempt));
   return <div className={styles.page} lang={locale}>
@@ -89,7 +92,7 @@ export default async function CoachingPage({ params, searchParams }: Props) {
           <Image src="/images/holistic-house/course-start-heron.webp" alt={t.artAlt} fill priority sizes="(max-width: 680px) 100vw, 35vw" />
         </div>
       </section>
-      {invalidPrivateReturn || invalidAttempt ? <p role="alert" data-coaching-invalid-private-return>{t.invalidPrivateReturn}</p>
+      {invalidPrivateReturn || invalidAttempt || invalidExpressCoach ? <p role="alert" data-coaching-invalid-private-return>{t.invalidPrivateReturn}</p>
         : <CoachingIntakeForm locale={locale} initialPrivateCopyMode={privateCopyMode} initialExpressMode={query?.express === "1" && !privateCopyMode} initialCoachId={typeof query?.coach === "string" ? query.coach : "mira"} initialAnalysisAttempt={typeof attempt === "string" ? attempt : null} />}
     </main>
   </div>;
