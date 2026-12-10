@@ -217,7 +217,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const catalogIntroEntry=query?.get('greetingProgram')==='clarity'&&query?.get('greetingTopic')===INTRODUCTORY_COACH_SESSION_ID
  const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&(!query?.has('greetingProgram')||catalogIntroEntry)
  const [dreamsCompletion,setDreamsCompletion]=useState(null)
- const dreamsComplete=Boolean(quickLanding&&accountSaving&&accountId&&dreamsCompletion?.accountId===accountId&&dreamsCompletion.status==='complete'&&dreamsCompletion.mode==='self-guided-text')
+ const dreamsComplete=Boolean(quickLanding&&accountSaving&&accountId&&dreamsCompletion?.accountId===accountId&&dreamsCompletion.status==='complete'&&dreamsCompletion.mode==='private-live')
  useEffect(()=>{
   setDreamsCompletion(null)
   if(!quickLanding||!accountSaving||!accountId)return

@@ -12,7 +12,7 @@ import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import { resolveCoachSelection } from '@/lib/coaching/persona-registry.mjs'
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import { goalTopicById } from '@/lib/coaching/coach-program-topics.mjs'
-import DreamsBalanceIntroPractice from '@/components/dreams-balance-intro-practice'
+import DreamsBalanceIntroLive from '@/components/dreams-balance-intro-live'
 import {dreamsIntroRequested,dreamsIntroQuery} from '@/lib/coaching/dreams-balance-intro.mjs'
 import {isQuickGoalCoachingQuery} from '@/lib/coaching/coach-quick-goal-entry.mjs'
 import {coachChannelEntry} from '@/lib/coaching/goal-entry-link.mjs'
@@ -46,7 +46,7 @@ export default async function PublicCoachingPage({params,searchParams}){
  if(dreamsIntroRequested(query)){
   const entry=dreamsIntroQuery(query)
   if(!entry)notFound()
-  return <DreamsBalanceIntroPractice locale={locale} coachId={entry.coachId}/>
+  return <DreamsBalanceIntroLive locale={locale} coachId={entry.coachId}/>
  }
  if((query?.entry==='goal-coaching'||Array.isArray(query?.entry)&&query.entry.includes('goal-coaching'))&&!isQuickGoalCoachingQuery(query))notFound()
  if(sexGuidedRequested(query)){
