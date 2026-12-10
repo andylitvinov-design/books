@@ -700,50 +700,129 @@ test('only an exact completed client reply settles raw evidence across lifecycle
 })
 
 
-test('natural neutral question wording becomes a draft candidate without granting automatic verification',async()=>{
+test('reviewed informational wording variants bind the same live and draft field and require settled source evidence',async()=>{
  const {nativeVerifiedEvidence}=await import('../lib/coaching/native-verified-promotion.mjs')
- for(const [locale,question,answer] of [
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const dialogueEdition of [null,NATIVE_ATTUNED_CLARITY_EDITION])for(const [locale,question,answer] of [
   ['ru','Какую часть этой темы можно рассмотреть подробнее?','Обычное распределение времени'],
   ['en','What part of this topic could we explore in more detail?','Everyday time management']
  ]){
-  const actual=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'mira'})
+  const actual=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId,dialogueEdition})
   const field=actual.fields.find(f=>f.id==='situation')
   assert.ok(field)
   const spoken=(locale==='ru'?'Спасибо за пояснение. ':'Thank you for explaining. ')+question
-  assert.equal(nativeDraftQuestionBinding(actual,spoken)?.binding,'paraphrase')
-  const history=rawHistory(actual,[{coach:spoken},{client:answer}])
+  assert.equal(nativeDraftQuestionBinding(actual,spoken)?.binding,'wording_variant')
+  const capture=createNativeRehearsalCapture(sessionId,actual,{resumeCursor:'f'+actual.fields.indexOf(field),navigationConfirmed:true})
+  capture.observe({outputTranscription:{text:spoken},turnComplete:true},at)
+  capture.observe({inputTranscription:{text:answer,finished:true},turnComplete:true},at+1)
+  assert.equal(capture.snapshot().rows.find(row=>row.fieldId===field.id)?.value,answer,personaId+' '+locale)
+  const history=rawHistory(actual,[{coach:spoken},{client:answer,inputFinal:true},{client:answer}])
   const checked=recheckNativeDraftHistory(sessionId,actual,history)
   assert.equal(checked.rows.length,1)
   assert.equal(checked.rows[0].fieldId,field.id)
   assert.equal(checked.rows[0].value,answer)
-  assert.equal(checked.fieldEvidence[field.id].binding,'paraphrase')
+  assert.equal(checked.fieldEvidence[field.id].binding,'wording_variant')
   assert.equal(checked.attempts[0].fieldId,field.id)
+  assert.equal(checked.attempts[0].settled,true)
   assert.equal(nativeDraftPresentation(createNativeRehearsalCapture(sessionId,actual).snapshot(),checked).rows[0].value,answer)
-  assert.equal(nativeVerifiedEvidence(actual,checked.rows[0],{eventCount:2,recheck:checked},()=>true),null)
-  for(const invalid of [question+' '+question,'“'+question+'”',locale==='ru'?'Например. '+question:'For example. '+question]){
+  assert.equal(nativeVerifiedEvidence(actual,checked.rows[0],{eventCount:3,recheck:checked},()=>true),2)
+  const provisional=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:spoken},{client:answer,inputFinal:true}]))
+  assert.equal(nativeVerifiedEvidence(actual,provisional.rows[0],{eventCount:2,recheck:provisional},()=>true),null,'an ASR final without actual turn settlement is still unverified')
+  for(const binding of ['paraphrase','unknown']){
+   const untrusted={...checked,fieldEvidence:{[field.id]:{...checked.fieldEvidence[field.id],binding}}}
+   assert.equal(nativeVerifiedEvidence(actual,checked.rows[0],{eventCount:3,recheck:untrusted},()=>true),null,'legacy or unknown associations are not reviewed wording variants')
+  }
+  for(const invalid of [question+' '+question,'“'+question+'”',locale==='ru'?'Например. '+question:'For example. '+question,
+   ...(locale==='ru'?['Он спросил. ','Если бы мы спросили. ']:['She asked. ','If someone asked. ']).map(prefix=>prefix+question)]){
    assert.equal(nativeDraftQuestionBinding(actual,invalid),null)
   }
   const rejected=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:spoken},{client:answer,inputFinal:true},{inputRejected:true}]))
   assert.equal(rejected.rows.length,0)
   const exact=locale==='ru'?'Пример обычного распорядка':'An ordinary routine example'
   const later=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:field.question},{client:exact},{coach:spoken},{client:answer}]))
-  assert.equal(later.rows[0].value,exact)
-  assert.equal(later.fieldEvidence[field.id].sequence,2)
-  assert.equal(later.fieldEvidence[field.id].binding,undefined)
+  // The literal newer answer must remain reviewable; old exact wording is
+  // not permission to hide a correction delivered with equivalent wording.
+  assert.equal(later.rows[0].value,answer)
+  assert.equal(later.fieldEvidence[field.id].sequence,4)
+  assert.equal(later.fieldEvidence[field.id].binding,'wording_variant')
   const laterRejected=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:field.question},{client:exact},{coach:spoken},{client:answer,inputFinal:true},{inputRejected:true}]))
-  assert.equal(laterRejected.rows[0].value,exact)
+  assert.deepEqual(laterRejected.rows,[],'rejected latest evidence cannot fall back to an obsolete automatically accepted answer')
+  assert.ok(laterRejected.invalidatedFieldIds.includes(field.id))
  }
 })
-test('Express Relax ordinary feedback variants remain review-only; no consent or rating aliases',()=>{
- for(const [locale,question] of [['ru','Как вам это упражнение?'],['en','How did that exercise feel?']]){
-  const actual=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId:'mira',relaxPreferences:true,compactExpress:true})
+test('Express Relax reviewed feedback variants retain canonical answer validation and never alias consent or rating',()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const [locale,question] of [['ru','Как вам это упражнение?'],['en','How did that exercise feel?']]){
+  const actual=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
   const field=actual.fields.find(f=>f.id==='practice_feedback')
   const answer=field.options[0].value
   const binding=nativeDraftQuestionBinding(actual,question)
   assert.equal(binding?.field.id,field.id)
   const checked=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[{coach:question},{client:answer}]))
   assert.equal(checked.rows[0]?.fieldId,field.id)
-  assert.equal(checked.fieldEvidence[field.id].binding,'paraphrase')
+  assert.equal(checked.fieldEvidence[field.id].binding,'wording_variant')
   assert.equal(nativeDraftQuestionBinding(actual,locale==='ru'?'Можно начать упражнение?':'May we start the exercise?'),null)
+  assert.equal(nativeDraftQuestionBinding({...actual,fields:[{...field,kind:'rating'}]},question),null)
+  assert.equal(nativeDraftQuestionBinding({...actual,fields:[{...field,id:'practice_permission'}]},question),null)
+  assert.equal(nativeDraftReviewCandidate(actual,question,locale==='ru'?'Не знаю':'Not sure'),null)
+ }
+})
+
+test('fresh raw review replaces stale live candidates while a pending recheck cannot roll back newer capture',()=>{
+ const actual=nativeRehearsalProtocolSpec('clarity','clarity_day_1','en',{personaId:'mira'})
+ const field=actual.fields.find(f=>f.id==='situation'),question='What part of this topic could we explore in more detail?'
+ const first='An ordinary routine example',next='Everyday time management'
+ const prefix=[{coach:field.question},{client:first}],events=[...prefix,{coach:question},{client:next}]
+ const prior=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,prefix))
+ const current=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,events))
+ const base=createNativeRehearsalCapture(sessionId,actual).snapshot(),oldLive={...base,rows:prior.rows},newLive={...base,rows:current.rows}
+ assert.equal(nativeDraftPresentation(oldLive,current,{eventCount:events.length}).rows[0].value,next)
+ assert.equal(nativeDraftPresentation(newLive,prior,{eventCount:events.length}).rows[0].value,next,'the recheck microtask may still describe the previous raw revision')
+ assert.equal(nativeDraftPresentation(oldLive,current).rows[0].value,next,'explicit stored-attempt review uses the complete provided history')
+ const invalidEvents=[...events,{coach:question},{client:'An unfinished correction',inputIncomplete:true}]
+ const invalid=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,invalidEvents))
+ assert.deepEqual(nativeDraftPresentation(newLive,invalid,{eventCount:invalidEvents.length}).rows,[])
+ assert.ok(invalid.invalidatedFieldIds.includes(field.id))
+ assert.equal(nativeDraftPresentation(newLive,invalid,{eventCount:invalidEvents.length+1}).rows[0].value,next,'stale invalidation has no authority over newer live capture')
+ const requested=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,[...prefix,{client:'Please return to situation'}]))
+ assert.ok(requested.invalidatedFieldIds.includes(field.id),'explicit review preserves an unresolved correction instead of redisplaying an old candidate')
+ assert.deepEqual(nativeDraftPresentation(oldLive,requested).rows,[])
+})
+
+test('cancelling an explicit field review restores its prior literal candidate and original source sequence',()=>{
+ for(const [locale,cancels] of [['en',['Never mind','Cancel']],['ru',['Отмена','Продолжим']]]){
+  const actual=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'mira'})
+  const field=actual.fields.find(row=>row.id==='situation'),otherField=actual.fields.find(row=>row.id==='feelings')
+  const values=locale==='ru'?['Нейтральный распорядок в примере','Спокойное ощущение в нейтральном примере']:['A neutral routine in the example','A calm feeling in the neutral example']
+  const original=[{coach:field.question},{client:values[0]},{coach:otherField.question},{client:values[1]}]
+  const before=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,original))
+  const request=locale==='ru'?'Вернёмся к ситуации':'Please return to situation'
+  for(const cancel of cancels)for(const askedAgain of [false,true]){
+   const reviewing=[...original,{client:request},...(askedAgain?[{coach:field.question}]:[])]
+   const open=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,reviewing))
+   assert.ok(open.invalidatedFieldIds.includes(field.id))
+   const events=[...reviewing,{client:cancel}],checked=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,events))
+   assert.deepEqual([...checked.rows].sort((a,b)=>a.fieldId.localeCompare(b.fieldId)),[...before.rows].sort((a,b)=>a.fieldId.localeCompare(b.fieldId)),cancel+' '+askedAgain)
+   assert.deepEqual(checked.invalidatedFieldIds,[])
+   assert.deepEqual(checked.fieldEvidence,before.fieldEvidence,'cancel restores the earlier provenance; it must not create a new answered source')
+   assert.equal(checked.attempts.at(-1).state,'unresolved','cancellation is not a new informational answer')
+   assert.equal(nativeDraftPresentation({...createNativeRehearsalCapture(sessionId,actual).snapshot(),rows:[]},checked).rows.find(row=>row.fieldId===field.id).value,values[0])
+  }
+ }
+})
+
+test('retargeting and cancelling explicit reviews cannot erase other existing draft fields',()=>{
+ for(const locale of ['ru','en']){
+  const actual=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'mira'})
+  const fields=['situation','feelings'].map(id=>actual.fields.find(row=>row.id===id))
+  const values=locale==='ru'?['Нейтральный распорядок в примере','Спокойное ощущение в нейтральном примере']:['A neutral routine in the example','A calm feeling in the neutral example']
+  const initial=fields.flatMap((field,index)=>[{coach:field.question},{client:values[index]}])
+  const before=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,initial))
+  const request=field=>(locale==='ru'?'Вернёмся к пункту ':'Please return to field ')+(actual.fields.indexOf(field)+1)
+  const cancel=locale==='ru'?'Отмена':'Never mind'
+  const events=[...initial,{client:request(fields[0])},{client:request(fields[1])},{client:cancel},
+   {client:request(fields[0])},{client:cancel}]
+  const checked=recheckNativeDraftHistory(sessionId,actual,rawHistory(actual,events))
+  assert.deepEqual([...checked.rows].sort((a,b)=>a.fieldId.localeCompare(b.fieldId)),[...before.rows].sort((a,b)=>a.fieldId.localeCompare(b.fieldId)))
+  assert.deepEqual(checked.fieldEvidence,before.fieldEvidence)
+  assert.deepEqual(checked.invalidatedFieldIds,[])
  }
 })

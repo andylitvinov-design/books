@@ -183,6 +183,29 @@ test('resumed mismatched answer repairs the actual pending field while earlier s
  assert.doesNotMatch(JSON.stringify(cap.snapshot()),/PRIVATE_PRIOR_ANSWER_DO_NOT_SEND/)
 })
 
+test('protocol rail preserves invalidated saved history without counting it or passing its reopened stage',()=>{
+ for(const status of ['candidate','skipped']){
+  const rows=fixture.fields.map(field=>({fieldId:field.id,label:field.label,status:'candidate',value:'A reviewed neutral example'}))
+  rows[0]={...rows[0],status,value:status==='skipped'?'':'A previously saved neutral topic'}
+  const snapshot={...createNativeRehearsalCapture(id,fixture).snapshot(),rows}
+  const complete=nativeRehearsalStageRail(fixture,snapshot,'support')
+  assert.equal(complete.position,3)
+  assert.equal(complete.blockedByProtocol,undefined)
+  const unresolved={...snapshot,invalidatedFieldIds:['topic','topic']},before=structuredClone(unresolved)
+  const rail=nativeRehearsalStageRail(fixture,unresolved,'support')
+  assert.equal(rail.position,2,'the unanswered current point keeps its earlier stage open')
+  assert.equal(rail.blockedByProtocol,true)
+  assert.equal(rail.observedPosition,3,'observed dialogue progress is retained separately')
+  assert.equal(rail.recorded,fixture.fields.length-1,'only current answers count as captured')
+  assert.equal(rail.rows.find(stage=>stage.id==='situation').skipped,0,'invalidation cannot become an artificial skip')
+  assert.equal(rail.total,complete.total,'the published fields remain present')
+  assert.ok(rail.rows.every(stage=>stage.confirmed===0),'the rail never grants verification')
+  assert.deepEqual(unresolved,before,'the previous saved value remains available as history')
+  assert.deepEqual(nativeRehearsalStageRail(fixture,{...unresolved,invalidatedFieldIds:[]},'support'),complete,
+   'clearing the unresolved state restores ordinary coverage')
+ }
+})
+
 test('unfinished attuned opening uses the performing coach, one work invitation and original record identity',()=>{
  const spec={...nativeRehearsalProtocolSpec('clarity','clarity_day_1','ru',{personaId:'mira',dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION}),activeCoachId:'caesar'}
  const progress=nativeProgressSnapshot(spec,[],'intro')
@@ -269,6 +292,19 @@ test('authored optional Clarity fields do not hold the rail in an earlier stage 
   const blocked=nativeRehearsalStageRail(spec,{...spec,rows:rows.filter(row=>row.fieldId!==missing.id)},last.id)
   assert.equal(blocked.blockedByProtocol,true,label)
   assert.equal(blocked.position,spec.stages.findIndex(stage=>stage.id===missing.stage)+1,label)
+ }
+})
+
+test('unanswered optional Clarity points stay visible for review without becoming required or answered',()=>{
+ for(const {spec,required,rows,label} of optionalClarityCases()){
+  assert.deepEqual(nativeVisibleProtocolFields(spec).map(field=>field.id),spec.fields.map(field=>field.id),label+' / empty protocol')
+  assert.deepEqual(nativeVisibleProtocolFields(spec,rows).map(field=>field.id),spec.fields.map(field=>field.id),label+' / required points recorded')
+  assert.equal(nativeRequiredProtocolFields(spec).length,required.length,label)
+  if(spec.courseSessionId==='clarity_day_1'){assert.equal(spec.fields.length,17);assert.equal(required.length,12)}
+  const rail=nativeRehearsalStageRail(spec,{...spec,rows},spec.stages.at(-1).id)
+  assert.equal(rail.total,spec.fields.length,label)
+  assert.equal(rail.recorded,required.length,label+' / optional points have no invented answers')
+  assert.equal(rail.blockedByProtocol,undefined,label)
  }
 })
 

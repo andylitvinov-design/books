@@ -1279,6 +1279,20 @@ test('native Clarity follows the selected registered course instead of generic t
 import {createNativeRehearsalCapture as modeCapture,nativeRehearsalStageRail as modeStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {COACHING_STAGE_COVERAGE_RULE,RELAX_DIALOGUE_PRIORITY_RULE} from '../lib/coaching/coach-dialogue-mode.mjs'
 
+test('trusted Relax setup retains its dialogue priority and fixed session language together',async()=>{
+ const {normalizeGeminiAntiStressLiveStart}=await import('../lib/coaching/gemini-live-free.mjs')
+ const {coachLiveSessionLanguageInstruction}=await import('../lib/coaching/coach-live-prompt.mjs')
+ for(const locale of ['en','ru','es']){
+  const input=normalizeGeminiAntiStressLiveStart({...start,locale,trainingUseConsent:false,courseSessionId:'anti_stress_ground'})
+  const prompt=geminiFreeLiveSetup(input,{trustedTherapy:true}).systemInstruction.parts[0].text
+  assert.ok(prompt.includes(RELAX_DIALOGUE_PRIORITY_RULE),locale+' retains Relax priority')
+  assert.ok(prompt.includes(coachLiveSessionLanguageInstruction(locale)),locale+' retains immutable language')
+  assert.ok(!prompt.includes(COACHING_STAGE_COVERAGE_RULE),locale+' does not force the coaching checklist')
+  assert.match(prompt,/Wait for the client to explicitly confirm or correct/)
+  assert.match(prompt,/Safety and refusal override/)
+ }
+})
+
 test('admitted native Relax and Coaching use distinct dialogue priorities',()=>{
  for(const locale of ['ru','en']){
   const coach=roadmapNativeSetup({personaId:'max',locale,courseSessionId:'clarity_day_1'},'clarity').systemInstruction.parts[0].text

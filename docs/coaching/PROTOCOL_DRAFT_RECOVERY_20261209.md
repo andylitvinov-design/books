@@ -47,6 +47,7 @@ Existing RU/EN native voice admission and ES availability remain unchanged.
 | An admitted microphone caption exceeds the recognition reducer's length limit | Retain the literal source in bounded incomplete fragments without expanding answer/consent recognition. |
 | A final caption is subsequently rejected | Preserve its original text and an append-only rejection boundary; do not turn it into a field candidate. |
 | Network request never resolves | Bound each write/readback; later revisions still stage independently. |
+| Daybook rejects a write/readback with HTTP 429 | Keep the exact immutable operation and wait the full 60-second allowance window. New words and progress still stage locally, but cannot cancel the cooldown. Raw and reviewed writers retain three bounded automatic retries; the final cooldown alone sends nothing. Only an exact ACK retires a queued revision. |
 | Browser closes after local staging | Same-owner encrypted IndexedDB operations replay in original revision order. |
 | Server committed but its response was lost | Reuse the exact operation; authenticated readback may retire only an exact saved source prefix. |
 | Ciphertext removal fails after acknowledgment | A later replay verifies the saved prefix instead of creating a new attempt. |
@@ -58,7 +59,7 @@ Existing RU/EN native voice admission and ES availability remain unchanged.
 | One unrelated native draft has a conflict | Scope recovery to the selected practice/attempt; leave other drafts intact. |
 | Native raw text exceeds a note's size | Rotate immutable numbered parts; reserve closing capacity before stopping new input. An unaccepted literal append remains available for retry and cannot be reported saved or safely transferred. |
 | Native cursor says complete but required saved answers are missing | Resume at the first genuinely missing field using the original protocol and clock. |
-| An opening reply was not recognized by the ordered scenario reducer | Independently recheck later informational answers against their exact delivered questions and existing validators, without restoring consent or moving the runtime cursor. |
+| An opening reply was not recognized by the ordered scenario reducer | Independently recheck later informational answers against the shared authored/known-wording binding and existing validators, without restoring consent or moving the runtime cursor. |
 | A different coach continues the same Clarity attempt | Keep a preceding complete answer in its original question context, then clear transient bindings. The new coach's first words cannot answer the previous coach's outstanding question without a newly delivered question. |
 | An answer is followed by an independent reply without another question | Keep both literal replies; bind the observed question only once and leave the independent reply unassigned. |
 | A correction cue is ready while the socket is busy or another cue takes priority | Retain the one-shot fixed background accent until successful idle delivery. New input, changed field evidence or lifecycle boundaries invalidate it. It never opens a model turn or blocks speech. |
@@ -69,7 +70,7 @@ Existing RU/EN native voice admission and ES availability remain unchanged.
 | Final ASR is stored before an ordinary accepted turn completes | Keep it provisional; only an exact subsequent client completion can settle it for automatic informational saving. Stop, interruption, safety and Phase 0 drains cannot create that completion. |
 | A later acknowledged recheck invalidates an automatically saved answer | Reconcile only the controller's current automatic ownership through the same canonical CAS queue; preserve all original raw words and manual/historical decisions. |
 | The user manually confirms the same text that was previously saved automatically | Record the manual decision independently of text equality so later automatic correction cannot replace it. |
-| A raw acknowledgement arrives after voice-session cleanup | Finish durable raw storage; do not restart active automatic promotion. The original attempt remains available for separate review. |
+| A raw acknowledgement arrives after voice-session cleanup | Drain the captured, opted-in attempt through its original controller after raw storage and recheck. Never reopen the microphone or a historical controller. Account change, deletion and replacement cancel its authority; acknowledged history with missing earlier chunks stays manual-only and cannot block the next Start. |
 | Private Profile V3 action commits but acknowledgment is lost | Replay an encrypted exact request ID receipt; never execute the structured transition twice. |
 | Profile action never committed | Keep the exact submitted answer locally; only an explicit Continue with matching source/question may rebind its revision. |
 | Preparing or retrying a start/continue choice encounters legacy or pending review metadata | Derive the preview without any persistent change. Reprocess once within the explicit decision CAS, bind it to the new revision, and keep exact decision replay byte-for-byte read-only. |
@@ -78,7 +79,7 @@ Existing RU/EN native voice admission and ES availability remain unchanged.
 ## Recheck and confirmed answers
 
 Native recheck runs locally over validated raw parts using the existing scenario
-capture, exact question matcher and field validators. It creates candidates only.
+capture, shared scenario question binding and field validators. It creates candidates only.
 A later invalid correction invalidates the earlier candidate for that same field;
 the original and corrected words remain in the append-only source. It cannot set the
 runtime cursor, readiness, practice permission or provider history. It runs after
@@ -98,6 +99,23 @@ later absent. It cannot satisfy opening consent, a reviewed course field or a
 batch confirmation. Existing privacy and safety gates remain in every transport.
 
 ## Validation and release evidence
+
+The pinned Clarity scenario's `optional` and `P2` priorities survive the native
+protocol projection. Optional informational points stay visible, capturable and
+available for explicit correction, but do not hold the stage rail, recovery queue
+or required-coverage completion open. Leaving one unanswered creates neither an
+answer nor a skip. The persisted checkpoint remains intact for provenance;
+the current recovery target selects unresolved required work. Voluntarily
+answered optional points remain capturable and reviewable. Missing or unknown
+priority and permission/readiness gates remain required. Authored release
+bytes, field identities and the Relax consent/practice reducers are unchanged.
+
+Deterministic regression tests cover a complete 60-second rate-limit window,
+later locally staged answers and progress, ordered idempotent readback, bounded
+retry exhaustion and account close. Separate actual pinned Clarity fixtures cover
+Days 1–3, RU/EN, required gaps, omitted optional fields, cross-coach recovery and
+late explicit review. These are synthetic checks; they do not establish that a
+specific reported phone session hit a rate limit or prove microphone acceptance.
 
 Regression coverage lives in the existing coaching/Core/Specialist suites:
 ordinary encrypted queue and explicit discard; raw/native recheck and final
@@ -121,8 +139,9 @@ now exposes a separate field-grouped draft history (including rejected recogniti
 unresolved and unassigned replies) and all saved transcript parts, alongside the
 canonical reviewed entry. The field history is a deterministic projection of the
 same durable source, not a second database or provider memory. A repeated paired
-caption is shown once; every independent reply stays in its original order. Only
-an exact observed authored question binds a field; ambiguous utterances remain
+caption is shown once; every independent reply stays in its original order. An
+observed authored question or a fixed, reviewed scenario wording variant binds a
+field; ambiguous utterances remain
 unassigned and interrupted questions cannot bind a reply. A candidate is not an
 approved result. Account checks, encryption and CAS remain mandatory; permission,
 ratings, disputed and historical corrections keep their separate approval gates.
@@ -140,7 +159,7 @@ are preserved. No additional provider calls, schema or paid services.
 A trusted voice start/continue enables the disclosed first-party automatic
 informational save by default, with an in-session opt-out. Promotion runs only
 after the raw writer's exact acknowledgement, complete current recheck and
-settled, exactly question-bound input. A provisional final ASR fragment (even
+settled input bound to the delivered authored/known-wording question. A provisional final ASR fragment (even
 when it yields a provisional candidate), rejected recognition, ambiguous field,
 permission, safety/readiness, rating, score, explicit skip or manual exclusion
 cannot enter this automatic path. New ordinary fields use the existing canonical
@@ -162,6 +181,33 @@ filters. Only the normal accepted completion path may add its exact paired
 client completion; an assistant-only record cannot settle recognition. Thus raw
 retention survives an early return while automatic final saving remains tied to
 the complete, acknowledged and currently validated source.
+## Current answers, wording variants and display freshness
+
+Live capture, raw replay and source-history projection share one question matcher.
+Known informational wording is limited to the pinned Clarity and compact Relax
+scenario tables and admitted languages. Its `wording_variant` provenance can
+qualify for the existing automatic path only after every ordinary evidence gate
+passes. Historical `paraphrase` and unknown binding kinds remain review-only.
+Quoted, indirect and hypothetical question prefixes do not identify an answer
+field, including when an otherwise valid question has a short listening coda.
+Permission and rating questions retain their separate, stricter rules.
+
+The latest valid paired reply owns the current candidate and source sequence.
+A later failed or withdrawn clarification invalidates that current value without
+removing original transcript words or historical/manual decisions. A full replay
+updates displayed rows and answer history only when its event count matches the
+current recorder. An attempts-only closed review attaches history without
+replacing the separately selected canonical rows.
+
+An explicit cancelled revisit restores its previous candidate and original
+source sequence; it creates no new automatic authority. Unresolved fields show
+no current captured/reviewed checkmarks and do not inflate the stage rail.
+`pending` counts only displayed candidates that can be confirmed or excluded;
+`unresolved` counts fields still needing clarification. Unresolved-only state
+opens the protocol for review but cannot trap exit behind a nonexistent action.
+Actual scoped pending writes and actionable candidates keep their save/review
+gates. A restored historical value stays labelled as previously saved.
+
 ## Risk-based production synchronization
 
 Reconciled the exact production base 14e240ccfe67b2984118cc9436088bcf455ab32f,

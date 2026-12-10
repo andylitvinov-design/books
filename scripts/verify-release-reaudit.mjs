@@ -176,6 +176,7 @@ async function exercise(engine, browserType, width) {
   });
   const publicDiagnostics = { pageErrors: [], requests: [], responses: [], failedRequests: [], checkpoints: [], lifecycle: [], statsResponses: [], statsFetch: [] };
   let publicPhase = 'initial';
+  let publicStage = 'initial';
   await context.addInitScript({ content: catalogStatsDiagnosticSource() });
   await context.addInitScript(() => {
     if (window.top !== window) return;
@@ -240,7 +241,10 @@ async function exercise(engine, browserType, width) {
     // A previously reached Playwright networkidle state can precede hydration's
     // queued Next prefetches. Observe their actual completion after hydration,
     // including requests triggered by poster scrolling, before replacing a page.
-    if (await page.locator('body[data-fast-home]').count()) {
+    publicStage = stage + ':document-kind';
+    const fastHome = await page.locator('body[data-fast-home]').count();
+    publicStage = stage + ':hydration';
+    if (fastHome) {
       await expect.poll(() => page.evaluate(() => document.documentElement.dataset.homeInteractive === 'true'),
         { timeout: 15000 }).toBe(true);
     } else {
@@ -249,6 +253,7 @@ async function exercise(engine, browserType, width) {
     }
     let frameTimer = null;
     try {
+      publicStage = stage + ':animation-frames';
       // WebKit may stall requestAnimationFrame on a background or suspended page.
       // Fail this real release check explicitly rather than hanging the 35-minute job.
       await Promise.race([
@@ -261,6 +266,7 @@ async function exercise(engine, browserType, width) {
       if (frameTimer !== null) clearTimeout(frameTimer);
     }
     try {
+      publicStage = stage + ':request-settlement';
       await expect.poll(() => publicPageState.pendingPublicRequests.size === 0 && Date.now() - publicPageState.lastPublicRequestActivity >= 500, { timeout: 15000, message: 'Hydrated public document requests must finish before the next audit navigation' }).toBe(true);
     } catch (error) {
       // Keep the full settlement gate. Emit bounded, query-free request
@@ -286,12 +292,53 @@ async function exercise(engine, browserType, width) {
   };
   try {
     for (const [path, locale] of routes) {
+      publicStage = 'route-setup';
       // The Maya hub is audited fully, but in a new tab to avoid retaining
       // the previous eighteen WebKit document/reader render trees.
       const routeTimer = setTimeout(() => {
-        console.error('[release-reaudit] ROUTE_STALLED ' + engine + '/' + width + ' ' + path +
-          ' after 90s; checkpoints=' + JSON.stringify(publicDiagnostics.checkpoints.slice(-4)));
-        process.exit(1); // Fatal: do not count unverified route as passing.
+        console.error('[release-reaudit] ROUTE_STALLED ' + engine + '/' + width +
+          ' after 90s; stage=' + publicStage);
+        try {
+          // A stalled renderer cannot answer another evaluate or screenshot.
+          // Preserve only bounded host-side observations before the fatal exit.
+          const safeUrl = value => {
+            if (typeof value !== 'string') return null;
+            try {
+              const url = new URL(value, origin);
+              if (!['http:', 'https:'].includes(url.protocol)) return null;
+              const image = url.pathname === '/_next/image' ? url.searchParams.get('url') : null;
+              return { origin: url.origin.slice(0, 256), pathname: url.pathname.slice(0, 512),
+                imageSource: image && image.length <= 512 && /^\/(?:images|academy|videos)\/[a-zA-Z0-9_./-]+$/.test(image) && !image.includes('..') ? image : null };
+            } catch { return null; }
+          };
+          const requestRow = row => ({ phase: safeUrl(row.phase), time: row.time,
+            url: safeUrl(row.url), method: row.method, resourceType: row.resourceType });
+          const pending = [...publicPageState.pendingPublicRequests].slice(0, 25).map(request => {
+            try { return { url: safeUrl(request.url()), method: request.method(), resourceType: request.resourceType() }; }
+            catch { return { unavailable: true }; }
+          });
+          const snapshot = {
+            schema: 'HH_PUBLIC_ROUTE_STALL_V1', engine, width, route: safeUrl(path), stage: publicStage, timeoutMs: 90000,
+            pendingRequests: publicPageState.pendingPublicRequests.size, pending,
+            quietForMs: Date.now() - publicPageState.lastPublicRequestActivity,
+            pageErrorCount: publicDiagnostics.pageErrors.length,
+            requests: publicDiagnostics.requests.slice(-25).map(requestRow),
+            responses: publicDiagnostics.responses.slice(-25).map(requestRow),
+            failedRequests: publicDiagnostics.failedRequests.slice(-25).map(requestRow),
+            checkpoints: publicDiagnostics.checkpoints.slice(-8).map(row => ({ type: row.type, stage: row.stage,
+              path: safeUrl(row.path), time: row.time, pendingRequests: row.pendingRequests,
+              hydrated: row.state?.hydrated, readyState: row.state?.readyState })),
+            // These are explicitly the last successful reads, not a fabricated
+            // current-document lifecycle snapshot from an unresponsive renderer.
+            lastReadLifecycle: publicDiagnostics.lifecycle.slice(-20).map(row => ({ type: row.type, time: row.time,
+              url: safeUrl(row.url), readyState: row.readyState, persisted: row.persisted })),
+          };
+          writeFileSync(`${evidence}/${label}-${engine}-${width}-route-stall.json`, JSON.stringify(snapshot, null, 2));
+        } catch {
+          console.error('[release-reaudit] ROUTE_STALL_EVIDENCE_WRITE_FAILED');
+        } finally {
+          process.exit(1); // Fatal: do not count unverified route as passing.
+        }
       }, 90000);
       if (path === '/books/maya-tradition') {
         console.info('[release-reaudit] isolating real Maya hub after previous navigations');
@@ -320,14 +367,17 @@ async function exercise(engine, browserType, width) {
         // The Services catalog keeps requesting nonessential content after first paint.
         // Use document readiness, then the existing full hydration, lifecycle,
         // CSP, image-decoding and pending-request assertions below. No silent pass.
+        publicStage = 'navigation';
         const response = await page.goto(origin + path, {
           waitUntil: (path.endsWith('/services') || path.endsWith('/services?assist=quiz')) ? 'domcontentloaded' : 'networkidle',
           timeout: 35000,
         });
         console.info('[release-reaudit] navigated ' + engine + '/' + width + ': ' + path);
         assert.equal(response.status(), 200);
+        publicStage = 'main-visible';
         await page.locator('main').first().waitFor();
         await settlePublicDocument('before-assertions');
+        publicStage = 'assertions';
         if (['/?lang=en', '/?lang=ru', '/es'].includes(path)) {
           const home = await verifyMyCoachHome(page, locale);
           const portrait = home.locator('[data-my-coach-human-card="andrey-litvinov"] img');
@@ -403,6 +453,7 @@ async function exercise(engine, browserType, width) {
         }
         await settlePublicDocument('before-next-navigation');
         assert.deepEqual(errors, [], 'No page errors after public poster decoding and scrolling');
+        publicStage = 'before-next-navigation:lifecycle-read';
         publicDiagnostics.lifecycle = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__publicAuditLifecycle') || '[]'));
         assert.deepEqual(publicDiagnostics.lifecycle.filter(event => ['window-error', 'unhandled-rejection'].includes(event.type)), [], 'No uncaught errors before leaving the public document');
         return { ...state, posterWarnings };
@@ -410,6 +461,8 @@ async function exercise(engine, browserType, width) {
       if (!routePassed) {
         // Retain the fatal route result and its evidence, then isolate later
         // routes from requests belonging to the failed, departed document.
+        publicDiagnostics.checkpoints.push({ type: 'route-failure', stage: publicStage, path, time: Date.now() });
+        publicStage = 'failed-route-retirement';
         const lifecycle = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__publicAuditLifecycle') || '[]')).catch(() => []);
         publicDiagnostics.retiredDocuments ??= [];
         publicDiagnostics.retiredDocuments.push({ path, lifecycle, statsFetch: await page.evaluate(() => JSON.parse(sessionStorage.getItem('__catalogStatsDiagnostic') || '[]')).catch(() => []), pendingRequests: publicPageState.pendingPublicRequests.size });

@@ -497,6 +497,10 @@ test('transport boundary retains no provisional, echoed, rejected or already-pub
 test('a suspect caption cannot reach the Director or invitation, and the next genuine mic turn remains available',()=>{
   for(const [locale,foreign,providerLanguage,valid] of [
     ['ru','Eu não estou pronto.',undefined,'Да, я готов.'],
+     ['ru','No.',undefined,'Нет.'],
+     ['ru','Now.',undefined,'Ну, да.'],
+     ['en','Да.',undefined,'Yes, I am ready.'],
+     ['es','Yes.',undefined,'Sí, estoy listo.'],
     ['en','Aún no estoy listo.','es-ES','Yes, I am ready.'],
     ['es','Eu não estou pronto.','pt-BR','Sí, quiero empezar.'],
   ]){

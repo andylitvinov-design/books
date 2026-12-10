@@ -443,6 +443,133 @@ test('Maya hub route remains fatal with bounded WebKit navigation and poster dec
   ]) assert.ok(poster.includes(anchor), 'Strict bounded poster decoding: ' + anchor);
 });
 
+function runPublicRouteWatchdog({ writeFails = false } = {}) {
+  const source = read('scripts/verify-release-reaudit.mjs');
+  const ast = ts.createSourceFile('verify-release-reaudit.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const timers = [];
+  function visit(node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'routeTimer') timers.push(node.initializer);
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert.equal(timers.length, 1, 'Exercise the actual public route watchdog');
+  const secret = 'private-draft-not-for-artifacts';
+  const origin = 'http://127.0.0.1:3123';
+  const path = '/es/books?draft=' + secret;
+  const row = index => ({
+    phase: path, time: index, method: 'GET', resourceType: 'image',
+    url: origin.replace('://', '://private-user:private-password@') + '/images/portrait.webp?token=' + secret + '#' + secret,
+    headers: { authorization: secret }, body: secret, error: secret, stack: secret,
+  });
+  const entries = Array.from({ length: 64 }, (_, i) => row(i));
+  entries[60].url = origin + '/' + 'x'.repeat(10000);
+  entries[61].url = 'data:text/plain,' + secret;
+  entries[62].url = origin + '/_next/image?url=/private/' + secret;
+  entries[63].url = origin + '/_next/image?url=/images/portrait.webp&token=' + secret;
+  const pending = new Set(entries.map((entry, i) => ({
+    url() { if (i === 0) throw Error(secret); return entry.url; },
+    method: () => entry.method, resourceType: () => entry.resourceType,
+    headers() { throw Error('Do not read request headers'); },
+  })));
+  const writes = [], logs = [], exits = [];
+  let callback;
+  const exit = new Error('fatal route exit');
+  runInNewContext(timers[0].getText(ast), {
+    URL, origin, path, engine: 'webkit', width: 390, label: 'local', evidence: '/tmp/evidence',
+    publicPhase: path, publicStage: 'before-assertions:document-kind',
+    publicPageState: { pendingPublicRequests: pending, lastPublicRequestActivity: Date.now() - 1000 },
+    publicDiagnostics: {
+      requests: entries, responses: entries, failedRequests: entries,
+      pageErrors: [{ message: secret }],
+      checkpoints: entries.map((entry, i) => ({ type: 'settled', stage: 'before-next-navigation', path, time: i, pendingRequests: 0, state: { hydrated: true, readyState: 'complete', url: entry.url, privateDraft: secret } })),
+      lifecycle: entries.map((entry, i) => ({ type: 'load', time: i, url: entry.url, readyState: 'complete', persisted: false, message: secret })),
+    },
+    page: new Proxy({}, { get() { throw Error('Renderer is unavailable'); } }),
+    setTimeout(fn, milliseconds) { assert.equal(milliseconds, 90000, 'Fatal deadline is unchanged'); callback = fn; return 1; },
+    writeFileSync(file, content) { if (writeFails) throw Error(secret); writes.push({ file, content }); },
+    console: { error: message => logs.push(message) },
+    process: { exit(code) { exits.push(code); throw exit; } },
+  });
+  assert.throws(callback, error => error === exit);
+  assert.deepEqual(exits, [1], 'Every stall remains fatal, including an evidence write failure');
+  assert.doesNotMatch(JSON.stringify({ writes, logs }), /private-draft|private-user|private-password/);
+  return { writes, logs };
+}
+
+test('public route watchdog saves bounded sanitized host evidence even when the renderer is unavailable', () => {
+  const { writes, logs } = runPublicRouteWatchdog();
+  assert.equal(writes.length, 1, 'Save evidence synchronously before fatal exit');
+  assert.equal(writes[0].file, '/tmp/evidence/local-webkit-390-route-stall.json');
+  const snapshot = JSON.parse(writes[0].content);
+  assert.equal(snapshot.schema, 'HH_PUBLIC_ROUTE_STALL_V1');
+  assert.equal(snapshot.route.pathname, '/es/books');
+  assert.equal(snapshot.stage, 'before-assertions:document-kind');
+  assert.equal(snapshot.timeoutMs, 90000);
+  assert.equal(snapshot.pendingRequests, 64);
+  assert.equal(snapshot.pending.length, 25);
+  assert.equal(snapshot.pending[0].unavailable, true, 'One stale request must not lose the remaining evidence');
+  assert.ok(snapshot.quietForMs >= 1000);
+  assert.equal(snapshot.pageErrorCount, 1);
+  for (const key of ['requests', 'responses', 'failedRequests']) {
+    assert.equal(snapshot[key].length, 25);
+    assert.equal(snapshot[key].at(-1).time, 63, 'Keep the latest observations');
+    assert.equal(snapshot[key].at(-4).url.pathname.length, 512, 'Individual fields remain bounded');
+    assert.equal(snapshot[key].at(-3).url, null, 'Do not serialize data URL payloads');
+    assert.equal(snapshot[key].at(-2).url.imageSource, null, 'Only validated public image paths may leave the optimizer query');
+    assert.equal(snapshot[key].at(-1).url.imageSource, '/images/portrait.webp');
+  }
+  assert.equal(snapshot.checkpoints.length, 8);
+  assert.equal(snapshot.lastReadLifecycle.length, 20);
+  assert.equal(snapshot.lastReadLifecycle.at(-3).url, null);
+  assert.ok(logs.some(row => row.includes('ROUTE_STALLED')));
+});
+
+test('public route watchdog stays fatal if its evidence cannot be written', () => {
+  const { writes, logs } = runPublicRouteWatchdog({ writeFails: true });
+  assert.equal(writes.length, 0);
+  assert.ok(logs.some(row => row.includes('ROUTE_STALL_EVIDENCE_WRITE_FAILED')));
+});
+
+test('public route stages distinguish a stalled lifecycle read from completed settlement and retain the first failure', async () => {
+  const source = read('scripts/verify-release-reaudit.mjs');
+  const begin = source.indexOf("await settlePublicDocument('before-next-navigation');");
+  const end = source.indexOf('return { ...state, posterWarnings };', begin);
+  assert.ok(begin > 0 && end > begin);
+  let lifecycleReads = 0;
+  const context = {
+    assert, path: '/es/books', publicStage: 'assertions',
+    publicDiagnostics: { lifecycle: [], checkpoints: [] },
+    page: { evaluate() { lifecycleReads += 1; return new Promise(() => {}); } },
+    async settlePublicDocument() { context.publicStage = 'before-next-navigation:request-settlement'; },
+  };
+  // Keep the empty error arrays in the same VM realm as the real assertion.
+  runInNewContext('(async () => { const errors = []; ' + source.slice(begin, end) + '})()', context)
+    .catch(error => { context.failure = error; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(context.failure, undefined);
+  assert.equal(lifecycleReads, 1);
+  assert.equal(context.publicStage, 'before-next-navigation:lifecycle-read', 'Do not blame requests that have already settled');
+
+  const ast = ts.createSourceFile('verify-release-reaudit.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const failures = [];
+  function visit(node) {
+    if (ts.isIfStatement(node) && node.expression.getText(ast) === '!routePassed') failures.push(node.thenStatement);
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert.equal(failures.length, 1);
+  context.publicStage = 'main-visible';
+  runInNewContext('(async () => ' + failures[0].getText(ast) + ')()', context)
+    .catch(error => { context.failure = error; });
+  await Promise.resolve();
+  assert.equal(context.failure, undefined);
+  assert.equal(lifecycleReads, 2);
+  assert.equal(context.publicStage, 'failed-route-retirement');
+  assert.equal(context.publicDiagnostics.checkpoints.length, 1);
+  assert.equal(context.publicDiagnostics.checkpoints[0].type, 'route-failure');
+  assert.equal(context.publicDiagnostics.checkpoints[0].stage, 'main-visible', 'Cleanup cannot erase the original failure stage');
+});
+
 test('language menu keyboard readiness is installed with native handlers and cleared on cleanup', () => {
   const { menus, listeners, cleanup } = navigationHarness();
   assert.equal(menus[0].dataset.hhKeyboardReady, 'true');
