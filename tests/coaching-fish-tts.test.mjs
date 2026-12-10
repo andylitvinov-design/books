@@ -83,3 +83,19 @@ test('when progressive MP3 is unsupported, browser blob playback remains cancell
   player.cancel()
   assert.equal(revoked,1)
 })
+
+
+test('Basic barge probe is completely silent and never overrides explicit speaker mute',async()=>{
+  const gain={value:1}
+  class Audio{async play(){this.onplaying?.()}pause(){}removeAttribute(){}load(){}}
+  const env={Audio,URL:{createObjectURL:()=>'/blob:test',revokeObjectURL(){}}}
+  const context={createGain:()=>({gain,connect(){},disconnect(){}}),destination:{}}
+  const player=startCoachingMp3Playback(new Response(new Blob(['sample'],{type:'audio/mpeg'})),{environment:env,audioContext:context,probeMuted:true})
+  await player.run
+  assert.equal(player.audio.muted,true);assert.equal(gain.value,0)
+  player.setProbeMuted(false);assert.equal(player.audio.muted,false);assert.equal(gain.value,1)
+  player.setProbeMuted(true);player.setMuted(true);player.setProbeMuted(false)
+  assert.equal(player.audio.muted,true);assert.equal(gain.value,0)
+  player.setMuted(false);assert.equal(player.audio.muted,false);assert.equal(gain.value,1)
+  player.cancel()
+})
