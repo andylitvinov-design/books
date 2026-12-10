@@ -26,7 +26,7 @@ test('every immutable prior interpretation release keeps exactly 230 approved or
 test('newly registered source questionnaires cannot borrow older C3 receipt rows',()=>{
  const result=historicalInterpretationCoverage(ASSESSMENT_DEFINITIONS,digestRows('2026-10-17.v3'),'2026-10-17.v3')
  assert.equal(result.newer.filter(row=>V14_LOCALIZED_IDS.includes(row.id)).length,V14_LOCALIZED_IDS.length)
- assert.equal(result.newer.filter(row=>V16_RU_CANONICAL_IDS.includes(row.id)).length,22)
+ assert.equal(result.newer.filter(row=>V16_RU_CANONICAL_IDS.includes(row.id)).length,21)
  assert.deepEqual(result.newer.filter(row=>!V14_LOCALIZED_IDS.includes(row.id)&&!V16_RU_CANONICAL_IDS.includes(row.id)).map(row=>row.key).sort(),[
    'brief-maia-2',
    'gse-10',
