@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { safePublicPagePath, sourceFromPublicEntry } from "@/lib/analytics/public-page-traffic.mjs";
+import { safePublicPagePath, sourceFromPublicEntry, privateCoachingReflectionUrl } from "@/lib/analytics/public-page-traffic.mjs";
 import { ENQUIRY_ATTRIBUTION_COOKIE, ENQUIRY_ATTRIBUTION_TTL, advanceEnquiryAttribution } from "@/lib/analytics/enquiry-attribution.mjs";
 
 const readCookie = (name: string) => document.cookie.split("; ").find(part => part.startsWith(name + "="))?.slice(name.length + 1) || "";
@@ -13,6 +13,7 @@ function countAllowed() {
   // Preserve every explicit refusal saved before or after this change.
   // New public-page aggregates are anonymous and require no tracking cookie.
   return window.location.hostname === "holistichouse.vercel.app" &&
+    !privateCoachingReflectionUrl(window.location.href) &&
     !hasCookie("hh_public_stats_consent", "denied") &&
     !hasCookie("hh_public_stats_skip", "1");
 }
@@ -28,6 +29,7 @@ function sendPublicStat(path: string, source: string, event: "landing" | "view" 
     method: "POST",
     credentials: "same-origin",
     cache: "no-store",
+    referrerPolicy: "no-referrer",
     keepalive: true,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path, source, event }),

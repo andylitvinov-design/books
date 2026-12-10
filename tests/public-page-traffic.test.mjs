@@ -1,9 +1,36 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {safePublicPagePath,safePublicSource,sourceFromPublicEntry} from '../lib/analytics/public-page-traffic.mjs'
+import {safePublicPagePath,safePublicSource,sourceFromPublicEntry,privateCoachingReflectionUrl} from '../lib/analytics/public-page-traffic.mjs'
 import {summarizePublicPageTraffic,publicPageDigestLines} from '../lib/analytics/public-page-traffic-report.mjs'
 import {existsSync, readFileSync} from 'node:fs'
 
+// Guest reflection URLs are already source-owned. Exercise the exact public
+// links and malformed mixed starts without admitting them to analytics.
+test('all intimate guest launches opt out of automatic page and click statistics',()=>{
+ for(const locale of ['ru','en','es']){
+  const route='https://holistichouse.vercel.app/'+locale+'/coaching/sessions'
+  for(const suffix of ['?start=hh_sex_guided_sex_express_01_v1','?start=hh_sex_guided_unknown_v1','?start=hh_sex_guided_sensual_01_v1&coach=mira','?start=ordinary&start=hh_sex_guided_x','?start=tantric_intimacy_reflective_v1','?start=hh%5Fsex%5Fguided%5Fx']){
+   assert.equal(privateCoachingReflectionUrl(route+suffix),true)
+  }
+  for(const suffix of ['', '?start=grow_overload_20_v1','?topic=sex','?start=unrelated&coach=mira']){
+   assert.equal(privateCoachingReflectionUrl(route+suffix),false)
+  }
+  assert.equal(privateCoachingReflectionUrl(route+'/?start=hh_sex_guided_x'),true)
+  assert.equal(privateCoachingReflectionUrl(route+'-other?start=hh_sex_guided_x'),false)
+  assert.equal(privateCoachingReflectionUrl('https://holistichouse.vercel.app/'+locale+'/my-coach/programs?start=hh_sex_guided_x'),false)
+  assert.equal(safePublicPagePath('/'+locale+'/coaching/sessions'),'/'+locale+'/coaching/sessions')
+ }
+ assert.equal(privateCoachingReflectionUrl('invalid'),false)
+ assert.equal(privateCoachingReflectionUrl(null),false)
+ const collector=readFileSync(new URL('../components/public-page-traffic.tsx',import.meta.url),'utf8')
+ const middleware=readFileSync(new URL('../middleware.ts',import.meta.url),'utf8')
+ assert.match(collector,/!privateCoachingReflectionUrl\(window\.location\.href\)/)
+ assert.match(collector,/referrerPolicy: "no-referrer"/)
+ assert.match(collector,/function sendPublicStat[\s\S]*?if \(!countAllowed\(\)\) return;/)
+ assert.match(collector,/const recordClick = \(event: MouseEvent\) => \{\s*if \(!countAllowed\(\)/)
+ assert.match(middleware,/const sensitiveReflectionDocument = privateCoachingReflectionUrl\(request\.url\)/)
+ assert.match(middleware,/if \(sensitiveReflectionDocument \|\| privateDocument \|\| authCookieChanges\.length\) \{[\s\S]*?'X-Robots-Tag', 'noindex, nofollow, noarchive'[\s\S]*?'Referrer-Policy', 'no-referrer'/)
+})
 const period={yesterday:'2026-10-24',weekStart:'2026-10-18'}
 test('strictly public marketing paths, no private pages, queries or arbitrary slugs',()=>{
  assert.equal(safePublicPagePath('/en/services/alchemy-of-soul'),'/en/services/alchemy-of-soul')

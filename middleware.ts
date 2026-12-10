@@ -7,6 +7,7 @@ import { refreshAdminAuth } from './lib/app/admin-auth-refresh'
 import { personalVideoStorageCsp } from './lib/app/personal-video-storage-csp.mjs'
 import { ownerCaesarDialogueCsp } from './lib/coaching/owner-caesar-video-csp.mjs'
 import { instantHomeLocale } from './lib/instant-home-policy.mjs'
+import { privateCoachingReflectionUrl } from './lib/analytics/public-page-traffic.mjs'
 
 // Separate static-only CSP. Never weaken Next's nonce policy on private/API/RSC.
 const INSTANT_PUBLIC_HOME_CSP = [
@@ -249,6 +250,7 @@ export async function middleware(request: NextRequest) {
     } catch { return '' }
   })()
   const expressAnalysisDocument = /^\/(en|ru|es)\/coaching\/intake\/?$/.test(pathname) && request.nextUrl.searchParams.getAll('express').length===1 && request.nextUrl.searchParams.get('express')==='1'
+  const sensitiveReflectionDocument = privateCoachingReflectionUrl(request.url)
   const privateDocument = privatePath(pathname) || expressAnalysisDocument
   const publicDocument = !privateDocument && !pathname.startsWith('/api/')
   const tantraReikiPage = /^\/(en|ru|es)\/academy\/reiki\/tantra-reiki(?:\/|$)/.test(pathname)
@@ -394,7 +396,7 @@ export async function middleware(request: NextRequest) {
     : NextResponse.next({ request: { headers: requestHeaders } })
   for (const { name, value, options } of authCookieChanges) response.cookies.set(name, value, options)
   response.headers.set('Content-Security-Policy', csp)
-  if (privateDocument || authCookieChanges.length) {
+  if (sensitiveReflectionDocument || privateDocument || authCookieChanges.length) {
     response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate')
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
     response.headers.set('Content-Security-Policy', csp)
