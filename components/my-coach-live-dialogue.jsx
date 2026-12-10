@@ -4911,6 +4911,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           <button type="button" data-coach-edit-result disabled={protocolSaved||protocolSaving||protocolSaveLocked} onClick={()=>setProtocolEditing(value=>!value)}>{protocolEditing?({en:'Done',ru:'Готово',es:'Listo'})[lang]:({en:'Edit',ru:'Редактировать',es:'Editar'})[lang]}</button>
           <button type="button" data-coach-close-protocol disabled={protocolSaving||(protocolSaveLocked&&!protocolSaved)} onClick={closeProtocolToRating}>{protocolSaved?protocolUi.close:clarityTimeLimit.current?({en:'Daybook',ru:'В дневник',es:'Al diario'})[lang]:({en:'Cancel',ru:'Отменить',es:'Cancelar'})[lang]}</button>
         </div>
+        {protocolSaved&&protocolOwnerReady&&<Link data-coach-saved-protocol-chat href={channelHref('written-chat')} prefetch={false}>{({ru:'Открыть протокол в чате с коучем',en:'Open protocol in coach chat',es:'Abrir protocolo en el chat con el coach'})[lang]}</Link>}
         {protocolSaved&&clarityCourseDay(selectedCourseId)&&<Link href={clarityReturnHref(lang,clarityCourseDay(selectedCourseId),activeCourseRunId)} data-clarity-return>{({en:'Return to course day',ru:'Вернуться в день курса',es:'Volver al día del curso'})[lang]}</Link>}
         {selectedCourseId==='clarity_day_1'&&dialogueRelease===BASIC_GOAL_MEASURED_RELEASE&&courseScenarioVersion===BASIC_GOAL_MEASURED_VERSION&&clarityTimeLimit.current===true&&protocolOwnerReady&&!courseReviewInvalid&&!gateConflict&&insightRows.some(row=>row.status==='confirmed'&&['client_reviewed_quote','server_verified'].includes(row.source))&&
           <BasicGoalTelegramCompletion key={protocolIdRef.current} locale={conversationLang} accountId={protocolOwnerRef.current} saved={protocolSaved} saving={protocolSaving} onSave={saveProtocol} readSavedId={()=>protocolSaveSnapshotRef.current?.id||protocolIdRef.current}/>}
@@ -4977,6 +4978,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         <div className={styles.ratingActions}>
           {!ratingSaved&&<button type="button" disabled={!rating.stars||ratingSaving}
             onClick={submitSessionRating}>{ratingSaving?ratingUi.sending:ratingUi.send}</button>}
+          {protocolSaved&&protocolOwnerReady&&<Link data-coach-rating-chat href={channelHref('written-chat')} prefetch={false}>{({ru:'Открыть чат с протоколом',en:'Open chat with protocol',es:'Abrir chat con el protocolo'})[lang]}</Link>}
           <Link data-coach-rating-skip href={'/'+lang+'/my-coach'}>
             {ratingSaved?ratingUi.done:ratingUi.skip}
           </Link>

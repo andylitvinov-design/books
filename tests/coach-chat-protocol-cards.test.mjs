@@ -26,3 +26,31 @@ test('bounds results and rejects malformed identifiers, dates and payloads',()=>
  assert.equal(result.truncated,true)
  for(const bad of [{id:null,at:null,state:'draft'},{id:id(1),at,state:'reviewed',text:'private'},{id:id(1),at:'bad',state:'draft'},{id:id(1),at,state:'unknown'}])assert.equal(validCoachProtocolCard(bad),false)
 })
+
+// The source contract is registered in the existing focused coaching suite.
+import {readFileSync} from 'node:fs'
+const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+test('completion and the saved report lead to the same coach chat, never before the save gate',()=>{
+ const ui=source('components/my-coach-live-dialogue.jsx'),native=source('components/anti-stress-native-rehearsal.jsx'),menu=source('components/my-coach-early-exit.jsx')
+ const leave=ui.slice(ui.indexOf('async function leaveEarlySession'),ui.indexOf('function endWithProtocol'))
+ assert.ok(leave.indexOf("if(!revision)throw Error('DRAFT_NOT_SYNCED')")<leave.indexOf('window.location.assign('))
+ assert.match(ui,/protocolSaved&&protocolOwnerReady&&<Link data-coach-saved-protocol-chat href=\{channelHref\('written-chat'\)\}/)
+ assert.match(ui,/protocolSaved&&protocolOwnerReady&&<Link data-coach-rating-chat href=\{channelHref\('written-chat'\)\}/)
+ const end=native.slice(native.indexOf('async function chooseEndAction'),native.indexOf('useImperativeHandle(ref'))
+ assert.match(end,/action==='chat'/)
+ assert.ok(end.indexOf('await flushNativeReviewedScope')<end.indexOf('window.location.assign(href)'))
+ assert.ok(end.indexOf('await recoverNativeDraftOutbox')<end.indexOf('window.location.assign(href)'))
+ assert.match(menu,/data-native-end-chat/)
+ assert.match(menu,/data-coach-completion-chat/)
+})
+test('chat is a private first-party projection with exact edit link and account fencing',()=>{
+ const route=source('app/api/app/my-coach/chat-protocols/route.js'),cards=source('components/coach-chat-protocol-cards.jsx'),editor=source('components/app/protocol-client-correction.jsx')
+ assert.match(route,/await auth\.verified\(\)/)
+ assert.match(route,/request\.headers\.get\('x-hh-account-id'\)!==actor\.id/)
+ assert.match(route,/headers:PRIVATE_HEADERS/)
+ assert.match(cards,/response\?\.accountId!==accountId\|\|response\.coachId!==coachId/)
+ assert.match(cards,/protocolPageHref\(lang,row\.id\)\+\(row\.state==='draft'\?'':'#protocol-correction'\)/)
+ assert.match(editor,/window\.location\.hash!=='#protocol-correction'/)
+ assert.match(editor,/anchor\.current\?\.scrollIntoView/)
+ assert.match(editor,/protocolCorrectionId\(protocolId\)/)
+})

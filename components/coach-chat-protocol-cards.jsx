@@ -38,14 +38,14 @@ export default function CoachChatProtocolCards({accountId,coachId,locale='en',re
     }
    }catch(error){
     if(isCurrent()&&!request.signal.aborted){
-     if(error?.status===401||error?.status===403||error?.code==='ACCOUNT_CHANGED'){revoked=true;setState(empty)}
+     if(error?.status===401||error?.status===403||error?.code==='ACCOUNT_CHANGED'){revoked=true;setState({scope,phase:'locked',cards:[],partial:false})}
      else setState({scope,phase:'error',cards:[],partial:false})
     }
    }finally{if(controller===request)controller=null}
   }
   const visibility=()=>{if(document.visibilityState==='hidden')hide();else void read(true)}
   const focus=()=>void read()
-  const signedOut=()=>{hide();revoked=true}
+  const signedOut=()=>{hide();revoked=true;setState({scope,phase:'locked',cards:[],partial:false})}
   const show=e=>{if(e.persisted)void read(true)}
   try{channel=new BroadcastChannel('hh-app-session');channel.onmessage=e=>{if(e.data==='signed-out')signedOut()}}catch{}
   document.addEventListener('visibilitychange',visibility)
@@ -56,7 +56,7 @@ export default function CoachChatProtocolCards({accountId,coachId,locale='en',re
  if(!accountId||!coachId)return null
  const current=state.scope===scope?state:empty
  const cards=current.cards.filter(row=>row.state!=='draft'||row.id!==currentDraftId)
- if(current.phase==='ready'&&!cards.length&&!current.partial)return null
+ if(current.phase==='locked'||current.phase==='ready'&&!cards.length&&!current.partial)return null
  return <section className={styles.root} data-coach-chat-protocol-cards aria-label={t.heading}>
   <div className={styles.heading}><strong>{t.heading}</strong><button type="button" aria-label={t.refresh} title={t.refresh} disabled={current.phase==='loading'} onClick={()=>setRetry(n=>n+1)}><RefreshCw size={17} aria-hidden="true"/></button></div>
   {current.phase==='loading'&&<p role="status">{t.loading}</p>}
