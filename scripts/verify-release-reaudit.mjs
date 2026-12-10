@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit, expect } from '@playwright/test';
 import { classifyCspNavigationCancellation, traverseCspHistory } from './csp-navigation-diagnostics.mjs';
 import { verifyAboutPlayerHydration } from './about-player-hydration-probe.mjs';
-import { publicRouteFailureSummary, publicAuditHostResources } from './public-route-failure-evidence.mjs';
+import { publicRouteFailureSummary, publicAuditHostResources, publicCspFailureSummary } from './public-route-failure-evidence.mjs';
 
 const origin = process.env.REAUDIT_ORIGIN || 'http://127.0.0.1:3123';
 const url = new URL(origin);
@@ -708,6 +708,7 @@ async function exercise(engine, browserType, width) {
         let interruptedDocumentProbe;
         let lifecycleTrace = [];
         let historyPhase = 'initial';
+        let cspCheckFailed = false;
         await cspContext.exposeBinding('__recordCspPageShow', (_source, state) => pageShows.push({ phase: historyPhase, ...state }));
         await cspContext.addInitScript(() => {
           if (window.top !== window) return;
@@ -1128,6 +1129,7 @@ async function exercise(engine, browserType, width) {
           assert.deepEqual(unexpectedErrors, [], 'No unexplained JavaScript diagnostics during CSP navigation');
           return { interruptedDocumentProbe, pageShows, cspErrors, navigationCancellations, nativeHistoryCancellations, myPageGuestFixtureUsed, bfcachePersistedVerified: false, samePolicySoftNavigation: true, privatePublicReload: true, privateBottomNavigationAbsent: true, publicTestsNavigationVerified: true, visibleWordmarkExit: true, publicHomeHistoryVerified: true, tantraReload: true, backForwardVerified: true, privateIframeBlocked: true, aboutRendererAllowed: true, providerResponseStubbed: true, decodedPlaybackClaimed: false };
         } catch (error) {
+          cspCheckFailed = true;
           const state = await cspPage.evaluate(() => ({ url: location.href, documentClass: document.body.dataset.cspClass, documentReady: document.readyState })).catch(() => null);
           throw new Error(`${error.message}; document=${JSON.stringify(state)}; navigation=${JSON.stringify(navigationTrace)}; pageShows=${JSON.stringify(pageShows)}; cspErrors=${JSON.stringify(cspErrors)}`);
         } finally {
@@ -1135,6 +1137,15 @@ async function exercise(engine, browserType, width) {
           lifecycleTrace = await cspPage.evaluate(() => JSON.parse(sessionStorage.getItem('__cspLifecycleTrace') || '[]')).catch(() => lifecycleTrace);
           const fetchTelemetry = await cspPage.evaluate(() => JSON.parse(sessionStorage.getItem('__cspRequestTelemetry') || '[]')).catch(() => []);
           const statsFetch = await cspPage.evaluate(() => JSON.parse(sessionStorage.getItem('__catalogStatsDiagnostic') || '[]')).catch(() => []);
+          if (cspCheckFailed) {
+            try {
+              console.error('[release-reaudit] CSP_FAILURE_EVIDENCE ' + JSON.stringify(publicCspFailureSummary({
+                engine, width, readiness, phase: historyPhase, origin, lifecycleTrace,
+                requestTelemetry, fetchTelemetry, cspErrors, failedRequests, nativeHistoryCancellations,
+                interruptedDocumentProbe,
+              })));
+            } catch { /* Console diagnostics must not replace the original failed check. */ }
+          }
           writeFileSync(`${evidence}/${label}-csp-${engine}-${readiness}.json`, JSON.stringify({ statsResponses, statsFetch, requestTelemetry, fetchTelemetry, readiness, interruptedDocumentProbe, pageShows, lifecycleTrace, navigationTrace, cspErrors, navigationCancellations, nativeHistoryCancellations, failedRequests, bfcacheNotUsed }, null, 2));
           await cspContext.close(); if (cspBrowser !== browser) await cspBrowser.close();
         }

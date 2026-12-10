@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { isTransientYouTubePosterTimeout } from '../scripts/public-poster-readiness.mjs';
-import { publicRouteFailureSummary, publicAuditHostResources } from '../scripts/public-route-failure-evidence.mjs';
+import { publicRouteFailureSummary, publicAuditHostResources, publicCspFailureSummary } from '../scripts/public-route-failure-evidence.mjs';
 import { readFileSync } from 'node:fs';
+import { attachCspRequestTelemetry } from '../scripts/csp-request-telemetry.mjs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
@@ -894,3 +895,154 @@ test('core service detail links keep explicit navigation without speculative RSC
   assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
 });
 
+
+// Keep these diagnostics in the mandatory Release suite, including formatter/logger failures.
+test('CSP response diagnostics add passive HTTP status without reading response payloads', () => {
+  const listeners = {}, events = [];
+  const origin = 'http://127.0.0.1:3123';
+  let time = 1000;
+  attachCspRequestTelemetry({ on: (name, fn) => { listeners[name] = fn; } }, origin, events, () => time++);
+  const request = { url: () => origin + '/en/services?_rsc=private-query#private-fragment' };
+  const forbidden = () => { throw Error('Response payload must not be read'); };
+  listeners.request(request);
+  for (const status of [200, 304, 599, 99, 600, NaN, '200', null]) {
+    listeners.response({ request: () => request, status: () => status,
+      headers: forbidden, body: forbidden, text: forbidden, json: forbidden });
+  }
+  listeners.response({ request: () => request, status() { throw Error('unavailable'); } });
+  listeners.response({ request: () => request });
+  listeners.requestfailed(request);
+  assert.deepEqual(events.slice(1, 11).map(row => row.status ?? null),
+    [200, 304, 599, null, null, null, null, null, null, null]);
+  assert.ok(events.every(row => row.id === 'request-1' && row.path === '/en/services' && row.rsc === true));
+  assert.equal(events.at(-1).type, 'request-failed');
+  assert.doesNotMatch(JSON.stringify(events), /private-query|private-fragment|headers|body|http/);
+  for (let i = 0; i < 600; i++) listeners.request(request);
+  assert.equal(events.length, 512);
+});
+
+test('CSP failure console projection preserves the first cause and safe event correlation', () => {
+  const origin = 'http://127.0.0.1:3123', privateId = 'private-identifier-sentinel';
+  const documentProbe = privateId + '-document', navigationEntryKey = privateId + '-entry';
+  const common = { documentProbe, navigationEntryKey, url: origin + '/en/services',
+    ownsHistoryEntry: true, readyState: 'complete', visibilityState: 'visible', documentClass: 'public-video' };
+  const input = {
+    engine: 'chromium', width: 390, readiness: 'rapid-history', phase: 'forward-to-tantra', origin,
+    interruptedDocumentProbe: documentProbe,
+    lifecycleTrace: [
+      { ...common, type: 'pageshow', time: 990, persisted: false },
+      { ...common, type: 'window-error', time: 1000, message: 'Uncaught Error: Connection closed.\n' + privateId,
+        filename: 'http://private-user:private-password@127.0.0.1:3123/_next/static/chunks/31255-c7c904d6581c47f1.js?token=' + privateId + '#' + privateId, line: 1 },
+      { ...common, type: 'pagehide', time: 1001, persisted: false },
+      { ...common, type: 'init', time: 1002, documentProbe: privateId + '-other-document',
+        navigationEntryKey: privateId + '-other-entry', url: origin + '/en/academy/reiki/tantra-reiki', documentClass: 'tantra-media' },
+    ],
+    cspErrors: [{ phase: 'back-to-resource-service', time: 1000.5, message: 'Connection closed.',
+      stack: 'Error: Connection closed.\n at ' + origin + '/_next/static/chunks/31255-c7c904d6581c47f1.js?token=' + privateId + ':1:10' }],
+    requestTelemetry: [
+      { type: 'request-start', time: 998, path: '/en/services', rsc: true, id: privateId + '-request' },
+      { type: 'request-response', time: 999, path: '/en/services', rsc: true, id: privateId + '-request', status: 503 },
+      { type: 'request-failed', time: 1000.1, path: '/en/services', rsc: true, id: privateId + '-request' },
+      { type: 'request-start', time: 1003, path: '/api/app/private', rsc: false, id: privateId },
+    ],
+    fetchTelemetry: [{ type: 'fetch-start', time: 997, path: '/en/services', rsc: true, documentProbe }],
+    failedRequests: [{ phase: 'back-to-resource-service', url: origin + '/en/services?_rsc=' + privateId,
+      method: 'GET', error: 'net::ERR_ABORTED ' + privateId }],
+    nativeHistoryCancellations: [{ kind: 'native-history-read-detached-before-traversal',
+      phase: 'back-to-resource-service', method: 'goBack', from: origin + '/en/about', target: origin + '/en/services' }],
+  };
+  const unchanged = JSON.stringify(input);
+  const summary = publicCspFailureSummary(input), encoded = JSON.stringify(summary);
+  assert.equal(JSON.stringify(input), unchanged, 'Projection cannot mutate observations or classify the error');
+  assert.equal(summary.firstError.kind, 'connection-closed');
+  assert.equal(summary.firstError.message, 'Connection closed.');
+  assert.equal(summary.firstError.sourceChunk, '/_next/static/chunks/31255-c7c904d6581c47f1.js');
+  assert.equal(summary.firstError.nearbyPageErrorPhase, 'back-to-resource-service');
+  assert.equal(summary.firstError.ownsEntry, true);
+  assert.equal(summary.firstError.fromInterruptedDocument, true);
+  assert.equal(summary.firstError.atMs, 0);
+  assert.equal(summary.fetches[0].document, summary.firstError.document);
+  assert.notEqual(summary.lifecycle.at(-1).document, summary.firstError.document);
+  assert.notEqual(summary.lifecycle.at(-1).entry, summary.firstError.entry);
+  assert.deepEqual(summary.requests.map(row => row.type), ['request-start', 'request-response', 'request-failed']);
+  assert.ok(summary.requests.every(row => row.request === summary.requests[0].request));
+  assert.equal(summary.requests[1].status, 503);
+  assert.equal(summary.failedRequests[0].reason, 'aborted');
+  assert.equal(summary.truncated, true, 'Omitted unapproved paths are explicit');
+  assert.doesNotMatch(encoded, /private-identifier|private-user|private-password|private-query|token|headers|body|https?:|[?#]/);
+  assert.ok(encoded.length <= 8192);
+  const unknown = publicCspFailureSummary({ origin, engine: privateId, width: privateId, phase: privateId,
+    cspErrors: [{ message: privateId, time: 1 }] });
+  assert.equal(unknown.firstError.message, 'Runtime error; full detail retained in artifact');
+  assert.doesNotMatch(JSON.stringify(unknown), /private-identifier/);
+  const large = publicCspFailureSummary({ ...input,
+    lifecycleTrace: [...Array.from({ length: 1200 }, (_, i) => ({ ...common, type: 'load', time: i - 1200 })),
+      ...input.lifecycleTrace, ...Array.from({ length: 1200 }, (_, i) => ({ ...common, type: 'load', time: 1100 + i }))],
+    requestTelemetry: Array.from({ length: 2000 }, (_, i) => ({ ...input.requestTelemetry[1], time: i })),
+  });
+  assert.equal(large.firstError.kind, 'connection-closed', 'Keep the first cause even outside the bounded context sample');
+  assert.equal(large.counts.lifecycle, 2404);
+  assert.equal(large.counts.requests, 2000);
+  assert.equal(large.truncated, true);
+  assert.ok(JSON.stringify(large).length <= 8192);
+  assert.equal(publicCspFailureSummary().firstError, null);
+});
+
+test('actual CSP failure finally keeps failure, artifact and cleanup if formatting or console fails', async () => {
+  const source = read('scripts/verify-release-reaudit.mjs');
+  const ast = ts.createSourceFile('verify-release-reaudit.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const scopes = [];
+  function visit(node) {
+    if (ts.isTryStatement(node) && node.finallyBlock?.getText(ast).includes('CSP_FAILURE_EVIDENCE')) scopes.push(node);
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert.equal(scopes.length, 1, 'Exercise the actual CSP catch/finally');
+  const scope = scopes[0];
+  for (const mode of ['normal', 'formatter-fails', 'console-fails', 'successful-check']) {
+    const calls = [], logs = [], writes = [];
+    const lifecycleTrace = [{ type: 'window-error', time: 1, message: 'Uncaught Error: Connection closed.',
+      url: 'http://127.0.0.1:3123/en/services', ownsHistoryEntry: true }];
+    const context = {
+      origin: 'http://127.0.0.1:3123', engine: 'chromium', width: 390, readiness: 'rapid-history',
+      historyPhase: 'back-to-resource-service', evidence: '/tmp/evidence', label: 'local',
+      lifecycleTrace, requestTelemetry: [], cspErrors: [], failedRequests: [], nativeHistoryCancellations: [],
+      interruptedDocumentProbe: undefined, navigationTrace: [], pageShows: [], statsResponses: [],
+      navigationCancellations: [], bfcacheNotUsed: [], original: new Error('original CSP check failed'),
+      cspPage: { async evaluate(fn) {
+        calls.push('evaluate');
+        const text = String(fn);
+        if (text.includes('__cspLifecycleTrace')) return lifecycleTrace;
+        if (text.includes('__cspRequestTelemetry') || text.includes('__catalogStatsDiagnostic')) return [];
+        return { url: 'http://127.0.0.1:3123/en/services', documentClass: 'public-video', documentReady: 'complete' };
+      } },
+      publicCspFailureSummary(input) {
+        calls.push('format');
+        if (mode === 'formatter-fails') throw Error('private diagnostic failure');
+        return publicCspFailureSummary(input);
+      },
+      console: { error(line) { calls.push('console'); if (mode === 'console-fails') throw Error('private logger failure'); logs.push(line); } },
+      writeFileSync(path, content) { calls.push('artifact'); writes.push({ path, content }); },
+      cspContext: { async close() { calls.push('context-close'); } },
+      cspBrowser: { async close() { calls.push('browser-close'); } }, browser: {},
+    };
+    const body = mode === 'successful-check' ? "return 'ok';" : 'throw original;';
+    const actual = '(async () => { let cspCheckFailed = false; try {' + body + '} '
+      + scope.catchClause.getText(ast) + ' finally ' + scope.finallyBlock.getText(ast) + ' })()';
+    const result = runInNewContext(actual, context);
+    if (mode === 'successful-check') assert.equal(await result, 'ok');
+    else await assert.rejects(result, error => error.message.startsWith('original CSP check failed')
+      && !error.message.includes('private diagnostic') && !error.message.includes('private logger'));
+    assert.equal(writes.length, 1);
+    assert.deepEqual(JSON.parse(writes[0].content).lifecycleTrace, lifecycleTrace);
+    assert.deepEqual(calls.slice(-3), ['artifact', 'context-close', 'browser-close']);
+    assert.equal(calls.filter(item => item === 'evaluate').length, mode === 'successful-check' ? 3 : 4,
+      'Diagnostic hook adds no browser RPC');
+    assert.equal(calls.includes('format'), mode !== 'successful-check');
+    assert.equal(logs.length, mode === 'normal' ? 1 : 0);
+    if (logs.length) assert.match(logs[0], /^\[release-reaudit\] CSP_FAILURE_EVIDENCE /);
+  }
+  assert.ok(source.includes("assert.deepEqual(lifecycleTrace.filter(event => ['window-error', 'unhandled-rejection'].includes(event.type)), [], 'No uncaught browser errors during CSP navigation')"));
+  assert.ok(source.includes("assert.deepEqual(unexpectedErrors, [], 'No unexplained JavaScript diagnostics during CSP navigation')"));
+  assert.ok(source.includes("if (readiness === 'loaded-history') assert.deepEqual(cspErrors, [], 'No page errors in the fully loaded navigation journey')"));
+});
