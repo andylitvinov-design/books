@@ -1,3 +1,4 @@
+import './coach-module-dion.test.mjs'
 import './coach-module-readiness.test.mjs'
 import {inspectCoachModuleReadiness} from '../scripts/check-coach-module-readiness.mjs'
 import {defaultCoachSpeechStyle,resolveCoachSpeechStyle} from '../lib/coaching/coach-speech-style.mjs'

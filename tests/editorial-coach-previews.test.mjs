@@ -5,15 +5,15 @@ import {editorialCoachPreviews} from '../lib/coaching/editorial-coach-previews.m
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {editorialCoachArchivePath,parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
 
-test('both editorial introductions are localized and do not expand session admission',()=>{
+test('all editorial introductions are localized and do not expand session admission',()=>{
  for(const locale of ['ru','en','es']){
   const rows=editorialCoachPreviews(locale,[])
-  assert.deepEqual(rows.map(row=>row.id),['carmen','cleopatra'])
+  assert.deepEqual(rows.map(row=>row.id),['carmen','cleopatra','dion'])
   for(const row of rows){
    for(const key of ['name','role','description','archetype','style','workStyle','greeting'])assert.ok(row[key]?.length>0,key)
    assert.deepEqual(Object.keys(row).sort(),['id','name','role','description','symbol','topic','related','archetype','style','workStyle','greeting','portrait','directoryPortrait','audio','motion'].sort())
    if(locale==='es')assert.equal(row.audio,null)
-   else assert.equal(row.audio,'/api/coaching/intro/'+locale+'/'+row.id+'-v'+(row.id==='carmen'?15:16))
+   else assert.equal(row.audio,'/api/coaching/intro/'+locale+'/'+row.id+'-v'+({carmen:15,cleopatra:16,dion:18}[row.id]))
    assert.equal(editorialCoachPreviews(locale).some(item=>item.id===row.id),!PUBLIC_COACH_PERSONA_IDS.includes(row.id))
   }
   assert.equal(rows[1].portrait,null)
@@ -27,8 +27,15 @@ test('both editorial introductions are localized and do not expand session admis
   assert.match(motion.listening,/carmen-listening-silent\.mp4$/)
   assert.equal(editorialCoachPreviews(locale,[],false)[0].portrait,null)
   assert.match(editorialCoachPreviews(locale,[],true)[0].portrait,/^\/images\/holistic-house\/my-coach-motion\/carmen-review-v1\/carmen-anchor\.jpg$/)
-  assert.deepEqual(editorialCoachPreviews(locale,['carmen']).map(row=>row.id),['cleopatra'])
-  assert.deepEqual(editorialCoachPreviews(locale,['carmen','cleopatra']),[])
+  assert.deepEqual(editorialCoachPreviews(locale,['carmen']).map(row=>row.id),['cleopatra','dion'])
+  assert.deepEqual(editorialCoachPreviews(locale,['carmen','cleopatra']).map(row=>row.id),['dion'])
+  assert.deepEqual(editorialCoachPreviews(locale,['carmen','cleopatra','dion']),[])
+  const dion=rows.find(row=>row.id==='dion')
+  assert.equal(dion.portrait,'/images/holistic-house/my-coach-motion/dion/dion-anchor-v2.webp')
+  assert.equal(dion.directoryPortrait,'/images/holistic-house/my-coach-motion/dion/dion-directory-456-v2.webp')
+  assert.equal(dion.motion,null)
+  assert.equal(editorialCoachPreviews(locale,[],false).find(row=>row.id==='dion').portrait,null)
+  assert.equal(editorialCoachPreviews(locale,[],true).find(row=>row.id==='dion').motion,null)
  }
 })
 test('editorial cards never link to or start live sessions',()=>{
@@ -61,7 +68,7 @@ test('first-screen editorial shortcuts open the matching presentation, never a l
 
 test('editorial path aliases are exact and read-only, never choose a new recording',()=>{
  for(const locale of ['ru','en']){
-  for(const [id,version] of [['carmen','v15'],['cleopatra','v16']]){
+  for(const [id,version] of [['carmen','v15'],['cleopatra','v16'],['dion','v18']]){
    const path=editorialCoachArchivePath(id,locale)
    assert.deepEqual(parseEditorialCoachArchivePath(path),{locale,personaId:id,version})
    assert.deepEqual(parseEditorialCoachArchivePath(path+'/'),{locale,personaId:id,version})
