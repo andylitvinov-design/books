@@ -62,3 +62,44 @@ test('unmarked Express checkpoints retain the Trust First voice admission withou
   assert.equal(nativeEditionChoiceRequired({kind:'resume',releaseId:undefined},current,old),true)
  }
 })
+
+
+test('varied-rest candidate: unique methods, RU/EN/ES content, existing admission and pinned old edition',async()=>{
+ const {VARIED_REST_RELEASE,VARIED_REST_COURSE_IDS,VARIED_REST_EDITORIAL_IDS,variedRestPractice}=await import('../lib/coaching/express-relax-varied-practices.mjs')
+ const {ACTIVE_EXPRESS_SCENARIO_RELEASE,resolveExpressScenarioRelease}=await import('../lib/coaching/express-scenario-releases.mjs')
+ assert.equal(ACTIVE_EXPRESS_SCENARIO_RELEASE,DEEP_REST_RELEASE)
+ assert.equal(VARIED_REST_EDITORIAL_IDS.length,11)
+ assert.equal(VARIED_REST_COURSE_IDS.length,7)
+ assert.equal(new Set(VARIED_REST_EDITORIAL_IDS.map(id=>variedRestPractice(id,'ru').method)).size,11)
+ for(const id of VARIED_REST_EDITORIAL_IDS)for(const locale of ['ru','en','es']){
+  const p=variedRestPractice(id,locale);assert.equal(p.blocks.length,3);assert.equal(p.anchors.length,3);assert.ok(p.blocks.every(b=>b.length>80))
+ }
+ for(const id of ['caesar','cleopatra','carmen','dion'])assert.equal(resolveExpressScenarioRelease(id,'ru',VARIED_REST_RELEASE),null)
+ assert.equal(resolveExpressScenarioRelease('sofia','es',VARIED_REST_RELEASE),null)
+ for(const id of VARIED_REST_COURSE_IDS)for(const locale of ['ru','en']){
+  const options={relaxPreferences:true,personaId:id,compactExpress:true,scenarioReleaseId:VARIED_REST_RELEASE}
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,options)
+  const old=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...options,scenarioReleaseId:DEEP_REST_RELEASE})
+  const p=variedRestPractice(id,locale)
+  assert.equal(spec.releaseId,VARIED_REST_RELEASE)
+  assert.equal(spec.fields.find(f=>f.id==='practice_permission').question,p.permission)
+  assert.deepEqual(spec.fields.find(f=>f.id==='neutral_anchor').options.map(o=>o.value),p.anchors)
+  assert.equal(spec.fields.at(-1).id,'practice_followup')
+  assert.equal(spec.voicePlan.minPracticeSeconds,120)
+  assert.notDeepEqual(spec.fields.find(f=>f.id==='neutral_anchor'),old.fields.find(f=>f.id==='neutral_anchor'))
+  const setup=antiStressNativeSetup({personaId:id,locale,courseSessionId:spec.courseSessionId,scenarioReleaseId:VARIED_REST_RELEASE},'anti-stress').systemInstruction.parts[0].text
+  for(const block of p.blocks)assert.ok(setup.includes(block),id+' '+locale)
+  assert.ok(setup.includes(p.permission))
+  assert.ok(!setup.includes(deepRestScript(id,locale)[0]))
+  assert.ok(!deepRestCloseAllowed(spec,{rows:[]},'complete'))
+  const cap=createNativeRehearsalCapture('varied-rest-fixture',spec);let t=1000
+  const ask=f=>cap.observe({outputTranscription:{text:f.question},turnComplete:true},t++)
+  const answer=value=>cap.observe({inputTranscription:{text:value},turnComplete:true},t++)
+  for(const key of ['start_permission','opening_preference','neutral_anchor','practice_permission','practice_feedback','practice_followup']){
+   const field=spec.fields.find(f=>f.id===key);ask(field);assert.ok(answer(field.options[0].value),id+' '+locale+' '+key)
+  }
+  assert.equal(cap.checkpointCursor(),'complete')
+  const note=nativeRehearsalJournalDraft({...cap.snapshot(),resumeCursor:'complete'},{timezone:'UTC',localDay:'2026-12-10'})
+  assert.ok(note.text.includes(VARIED_REST_RELEASE));assert.ok(note.text.includes(p.title))
+ }
+})
