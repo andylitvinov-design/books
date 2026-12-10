@@ -4,6 +4,7 @@ const copy={en:{value:'Correct rating',level:'Correct self-assessment',minutes:'
 export default function PersonalProgressCorrectionFields({draft,locale,disabled,onChange}){
  const lang=copy[locale]?locale:'en',t=copy[lang],e=readProgressEvent(draft)
  if(!e)return <p role="alert">{t.invalid}</p>
+ if(e.type==='coaching-effect')return <p style={{whiteSpace:'pre-wrap'}}>{progressEventReadable(draft,lang)}</p>
  function change(key,raw){const value=raw===''?null:Number(raw),text=progressEventCorrection(draft,{[key]:value});if(text!==null)onChange(text)}
  const ratings=Array.from({length:11},(_,i)=>i)
  const select=(label,key,value,options,optional=false)=><label>{label}<select value={value??''} disabled={disabled} onChange={ev=>change(key,ev.target.value)}>{optional&&<option value="">{t.empty}</option>}{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>

@@ -201,3 +201,35 @@ test('combined report separates course metrics, periods and zero, rejects incomp
  assert.throws(()=>unifiedProgressPdfOptions({model,deep,clarity:[{...clarity[0],confidence:3}]},opts))
  for(const locale of ['en','es'])assert.equal(unifiedProgressPdfOptions({model,deep,clarity},{...opts,locale}).locale,locale)
 })
+
+
+test('coaching effect uses one exact private attempt and immutable pre/post phases',async()=>{
+ const {coachingEffectJournalId,coachingEffectRows,normalizeCoachingEffect,validCoachingEffectTransition}=await import('../lib/coaching/coaching-effect.mjs')
+ const {progressJournalDraft,readProgressEvent,assertProgressJournalWrite,progressEventReadable,isPrivateProgressSource,progressEventCorrection}=await import('../lib/app/personal-progress-events.mjs')
+ const sessionId='b2222222-2222-4222-8222-222222222222',otherId='b2222222-2222-4222-8222-222222222223'
+ for(const [sessionKind,scenarioVersion] of [['life','clarity-20261130-timing'],['life','hh-coaching-attuned-20261205-v1-native-clarity'],['goal','hh-goal-g1-v1-20261129']])for(const locale of ['ru','en','es']){
+  const before={type:'coaching-effect',sessionId,sessionKind,scenarioVersion,before:[0,null,7],after:null}
+  const after={...before,after:[8,4,2]}
+  const options={id:coachingEffectJournalId(sessionId),locale,timezone:'UTC',localDay:'2026-12-09'}
+  const start={...progressJournalDraft(before,options),revision:1},end={...progressJournalDraft(after,options),revision:2}
+  assert.notEqual(coachingEffectJournalId(sessionId),coachingEffectJournalId(otherId))
+  assert.equal(readProgressEvent(start).before[0],0)
+  assert.deepEqual(coachingEffectRows(readProgressEvent(end),locale).map(r=>r.change),[8,null,-5])
+  assert.doesNotThrow(()=>assertProgressJournalWrite(null,{...start,revision:0}))
+  assert.doesNotThrow(()=>assertProgressJournalWrite(start,end))
+  assert.throws(()=>assertProgressJournalWrite(null,end))
+  assert.equal(isPrivateProgressSource(end),true)
+  assert.equal(progressEventCorrection(end,{before:[1,2,3]}),null)
+  assert.match(progressEventReadable(end,locale),/\+8/)
+  assert.match(progressEventReadable(end,locale),/-5/)
+  assert.equal(readProgressEvent({...end,id:coachingEffectJournalId(otherId)}),null)
+  assert.throws(()=>progressJournalDraft(before,{...options,id:sessionId}))
+  for(const bad of [{...after,before:[1,null,7]},{...after,scenarioVersion:'wrong'},{...after,sessionId:otherId},{...after,before:null}])assert.equal(validCoachingEffectTransition(before,bad),false)
+  for(const scores of [[11,2,3],[-1,2,3],['0',2,3],[null,null,null],[0,2],Array(3)])assert.equal(normalizeCoachingEffect({...before,before:scores}),null)
+  const missing={...after,before:null}
+  assert.equal(validCoachingEffectTransition(null,missing),true)
+  assert.equal(validCoachingEffectTransition(missing,after),false)
+  assert.deepEqual(coachingEffectRows(missing,locale).map(r=>r.change),[null,null,null])
+  assert.equal(validCoachingEffectTransition(after,{...after,after:[8,4,3]}),false)
+ }
+})
