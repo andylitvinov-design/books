@@ -94,7 +94,7 @@ test('coach profile stays on greeting; selected courses show authored stages bef
   assert.match(live,/data-coach-prestart-profile=\{showCoachProfile\?'true':'false'\}/)
   assert.match(greeting,/<MyCoachInlineProfile personaId=/)
   assert.doesNotMatch(live,/MyCoachInlineProfile/)
-  assert.match(live,/\{!greetingAccepted&&!expressOpen&&!\(businessRunId&&resumeList\?\.owner===protocolOwnerRef\.current&&resumeList\?\.businessCompleted\)&&<MyCoachGreetingGate/)
+  assert.match(live,/\{!greetingAccepted&&!expressOpen&&!channelEntry&&!\(businessRunId&&resumeList\?\.owner===protocolOwnerRef\.current&&resumeList\?\.businessCompleted\)&&<MyCoachGreetingGate/)
   assert.match(live,/\{expressOpen&&<CoachExpressPanel key=\{personaId\+'-'\+conversationLang\}/)
   const lamps=live.indexOf('{(acquaintanceProgress||((greetingAccepted&&selectedCourseProtocol||sessionHasStarted)&&!courseUnavailable&&!gateConflict))&&<details className={styles.sessionProgress}')
   assert.ok(lamps>0,'authored course rail remains available in accepted dialogue')
