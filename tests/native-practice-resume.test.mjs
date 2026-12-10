@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRetryableProviderError,updateNativeResumeCheckpoint,canRetryDirectResume} from '../lib/coaching/native-practice-resume.mjs'
+import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRetryableProviderError,updateNativeResumeCheckpoint,canRetryDirectResume,createNativeRecoveryFence,nativeInterruptedContinueDecision} from '../lib/coaching/native-practice-resume.mjs'
 const fixture={canResume:true,started:true,token:{token:'fixture'},resumeHandle:'fixture-handle',expiresAtMs:20000,reconnects:0}
 test('bounded recovery requires original valid handle and lease',()=>{
  assert.equal(canResumeNativePractice(fixture,1000),true)
@@ -212,4 +212,36 @@ test('ordinary paused Live sends the existing continuation cue once and never ta
  assert.match(source,/r\.parkedWelcomePending=r\.introSent===true&&!r\.humanTurnPending/)
  assert.match(source,/if\(r\.parkedWelcomePending\)sendParkedWelcome\(r\)/)
  assert.match(source,/r\.pauseEpoch=\(r\.pauseEpoch\|\|0\)\+1\s*r\.parkedWelcomePending=false/)
+})
+
+test('explicit interruption Continue requires exact retained attempt, never restarts or chooses another protocol',()=>{
+ const fence=createNativeRecoveryFence(),scope={accountId:'owner',personaId:'harry',locale:'ru',program:'anti-stress',courseSessionId:'mini',captureSpec:{version:'v1',releaseId:'r1'}}
+ fence.setAccount('owner');fence.remember(scope,'attempt-a')
+ const recovery={kind:'resume',entry:{id:'attempt-a',revision:3},cursor:'f2',releaseId:'r1',scenarioReleaseId:'s1',remaining:180}
+ assert.equal(fence.expected(scope),'attempt-a')
+ assert.equal(fence.expected({...scope,accountId:'other'}),null)
+ assert.equal(fence.expected({...scope,personaId:'mira'}),null)
+ assert.deepEqual(nativeInterruptedContinueDecision(recovery,[fence.expected(scope)]),{action:'continue',id:'attempt-a',revision:3,cursor:'f2',releaseId:'r1',scenarioReleaseId:'s1',remaining:180})
+ for(const ids of [[],[null],['attempt-b'],['attempt-a','attempt-b']])assert.equal(nativeInterruptedContinueDecision(recovery,ids),null)
+ for(const patch of [{kind:'closed'},{kind:'new'},{entry:{id:'attempt-b'}},{remaining:0},{remaining:null}])assert.equal(nativeInterruptedContinueDecision({...recovery,...patch},['attempt-a']),null)
+ fence.setAccount('other');assert.equal(fence.expected(scope),null)
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(source,/onResume=\{e=>void start\(e\.nativeEvent\.isTrusted,topic,null,false,true\)\}/)
+ const lookup=source.indexOf('if(continueInterrupted){'),navigation=source.indexOf("if(recovery.kind==='resume'&&!decision)",lookup)
+ assert.ok(lookup>=0&&navigation>lookup)
+ assert.match(source.slice(lookup,navigation),/decision=nativeInterruptedContinueDecision\(recovery,expectedIds\)/)
+ assert.match(source.slice(lookup,navigation),/!decision\|\|!matchesRecoveryFence\(recovery\)/)
+ assert.match(source,/confirmedOnScreen:r\.interruptedContinue===true/)
+ const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
+ assert.match(modal,/canContinue&&voiceNotice/)
+})
+test('warm resume cue can return to exactly one known unresolved question without exporting its text',async()=>{
+ const {geminiLiveContinueMessage}=await import('../lib/coaching/gemini-live-transport.mjs')
+ const msg=opts=>geminiLiveContinueMessage(opts).clientContent.turns[0].parts[0].text
+ assert.match(msg({sameConversation:true,repeatPendingQuestion:true}),/last unanswered substantive question/)
+ assert.match(msg({sameConversation:true,repeatPendingQuestion:true}),/Do not invent an earlier question/)
+ assert.doesNotMatch(msg({sameConversation:false,repeatPendingQuestion:true}),/last unanswered substantive question/)
+ assert.doesNotMatch(msg({sameConversation:true,repeatPendingQuestion:false}),/last unanswered substantive question/)
+ assert.match(msg(),/PHASE_ZERO_CLOSED=1/)
+ assert.match(msg(),/still-required work or practice permission/)
 })

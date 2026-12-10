@@ -39,7 +39,7 @@ import {NativeDuplexCapture,NativeBargeFence} from '@/lib/coaching/native-duplex
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {createNativeVoiceSafetyGuard} from '@/lib/coaching/native-voice-safety.mjs'
 import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
-import {canResumeNativePractice,nativeGoAwayReady,updateNativeResumeCheckpoint,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
+import {canResumeNativePractice,nativeGoAwayReady,updateNativeResumeCheckpoint,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedContinueDecision,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
 import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds} from '@/lib/coaching/native-voice-window.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
@@ -551,7 +551,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    r.entryReady=true;r.autoSaveProtocol=Boolean(r.draftRecorder&&r.reviewedSave);publish(r,{autoSaveProtocol:r.autoSaveProtocol,...(r.ownerSimliOpeningResult?{phase:'listening'}:{})});startDialogueClock(r)
    if(r.autoSaveProtocol)saveNeutralProtocol(r,r.protocolCapture.snapshot())
    publish(r,{reviewAvailable:Boolean(r.program==='anti-stress'&&r.courseSessionId===ANTI_STRESS_MINI_SESSION_ID&&r.token?.expressReview?.model==='whisper-large-v3')})
-   r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(r.resumeCursor?geminiLiveNativeResumeMessage(r.captureSpec,r.resumeCursor,r.resumeProgress??null,{navigationConfirmed:r.resumeNavigationConfirmed===true}):geminiLiveStartMessage({restartConfirmed:r.entryData?.action==='restart'&&r.recoveryAcknowledged===true})))
+   r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(r.resumeCursor?geminiLiveNativeResumeMessage(r.captureSpec,r.resumeCursor,r.resumeProgress??null,{navigationConfirmed:r.resumeNavigationConfirmed===true,confirmedOnScreen:r.interruptedContinue===true}):geminiLiveStartMessage({restartConfirmed:r.entryData?.action==='restart'&&r.recoveryAcknowledged===true})))
   }catch{interruptTransport(r)}
  }
  // Retain the one-invitation budget and accepted decision across reconnects.
@@ -562,7 +562,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(Number.isSafeInteger(r.pendingParkedContinuation)&&r.pendingParkedContinuation===r.pauseGeneration&&!r.closed&&!r.earlyCompleted&&!r.parked&&r.ready&&r.entryReady&&!r.pendingRecovery&&r.socket?.readyState===1){
    r.pendingParkedContinuation=null
    try{
-    const cue=geminiLiveContinueMessage()
+    const cue=geminiLiveContinueMessage({sameConversation:r.checkpointCurrent!==false,repeatPendingQuestion:Boolean(r.inputGate.pendingQuestion&&!r.inputGate.isReflecting?.()&&!r.inputGate.questionsBlocked?.())})
     r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))
     publish(r,{phase:'thinking',micReady:false})
    }catch{interruptTransport(r)}
@@ -636,7 +636,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    if(current()){
     r.resuming=true;park(r)
     const timedOut=error?.message==='NATIVE_PARKED_RESUME_TIMEOUT'
-    publish(r,{phase:'paused',notice:timedOut?(r.locale==='ru'?'Связь не восстановилась. Нажмите «Продолжить» ещё раз — текущая сессия сохранена.':'Connection did not recover. Tap Continue again — your current session is retained.'):safeError(t,'mic')})
+    publish(r,{phase:'paused',notice:timedOut?(r.locale==='ru'?'Связь не восстановилась. Нажмите «Продолжить» ещё раз — сессия остаётся на паузе.':'Connection did not recover. Tap Continue again — your session remains paused.'):safeError(t,'mic')})
    }
   }finally{clearTimeout(resumeDeadline);if(current())r.resuming=false}
  }
@@ -1187,7 +1187,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
   clearTimeout(r.setupTimer);r.setupTimer=setTimeout(()=>{if(current()&&!r.ready){if(resume&&canResumeNativePractice(r))reconnect(r);else interruptTransport(r,'setup')}},15000)
  }
- async function start(trusted,selectedTopic=topic,decision=null,explicitEntry=false){
+ async function start(trusted,selectedTopic=topic,decision=null,explicitEntry=false,continueInterrupted=false){
   if(trusted!==true||!accountId||!ids?.includes(selectedTopic)||document.visibilityState==='hidden')return
   // Only a deliberate Start may acquire a new microphone. Retiring an already
   // expired detached runtime does not authorize a new credential.
@@ -1436,6 +1436,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     }
     let recovery=await findNativeSessionCheckpoint({accountId,spec:preferredSpec,previousSpec,olderSpecs,fetcher:appFetch,signal:r.abort.signal,includeClosed:true})
     if(!current())return
+    if(continueInterrupted){
+     const expectedIds=[preferredSpec,previousSpec,legacyExpressSpec,...olderSpecs].filter(Boolean).map(edition=>interruptedAttempts.expected({...r,captureSpec:edition})).filter(Boolean)
+     decision=nativeInterruptedContinueDecision(recovery,expectedIds)
+     if(!decision||!matchesRecoveryFence(recovery)){
+      stop(r,'error','protocol-recovery',ru?'Не удалось подтвердить прежнюю сессию. Новый разговор не начат.':'Could not verify the interrupted session. No new conversation was started.',true);return
+     }
+     r.interruptedContinue=true
+    }
     if(recovery.kind==='closed'){
      const closedSpec=legacyExpressSpec&&recovery.scenarioReleaseId===undefined?legacyExpressSpec:
       [...(previousSpec?[previousSpec]:[]),...olderSpecs].find(candidate=>candidate.releaseId===recovery.releaseId)??preferredSpec
@@ -1772,7 +1780,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   {ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot ref={ownerSimliPilot} target="coach" personaId="caesar" locale={locale} phase={phase} revision={accountId+'|'+personaId+'|'+locale+'|'+topic} portraitTarget={ownerSimliPortrait} autoStart onAutoAttempt={()=>{const r=active.current;if(!r||r.ownerSimliOpeningDisabled||r.ownerSimliAttempted||r.view!==viewRef.current||!syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,r))return false;r.ownerSimliAttempted=true;return true}}/>}
   {!ongoing&&!switchOpen&&skillPreference.status==='error'&&<div role="alert" data-coach-preference-load-error><p>{({ru:'Не удалось подготовить разговор.',en:'Could not prepare the conversation.',es:'No se pudo preparar la conversación.'})[locale]||'Could not prepare the conversation.'}</p><button type="button" onClick={skillPreference.reload}>{({ru:'Повторить',en:'Retry',es:'Reintentar'})[locale]||'Retry'}</button></div>}
   {(phase==='ended'||phase==='error'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
-  {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} nativePaused={paused} nativeInterrupted={phase==='error'} voiceNotice={phase==='error'?notice:''} voiceWaitSeconds={waitSeconds} checkingVoice={checkingWindow} onCheckVoice={refreshWindow} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
+  {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} nativePaused={paused} nativeInterrupted={phase==='error'} voiceNotice={phase==='error'||paused?notice:''} voiceWaitSeconds={waitSeconds} checkingVoice={checkingWindow} onCheckVoice={refreshWindow} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted,topic,null,false,true)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
   {switchOpen&&!ongoing&&<section className={styles.nativeSessionProgress} data-native-session-switch aria-label={ru?'Переход к другой сессии':'Switch conversation'}>
    <div className={styles.nativeProgressDetails}>
     <div><strong>{ru?'Перейти к новой беседе?':'Switch to a new conversation?'}</strong></div>

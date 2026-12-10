@@ -403,7 +403,7 @@ test('park and resume the same bounded microphone session after the view is unmo
  assert.equal(r.presentation.turns,history)
  assert.equal(r.presentation.sampleProtocol,protocol)
  await api.resumeParked(r,true)
- assert.deepEqual(sent,[{realtimeInput:{audioStreamEnd:true}},geminiLiveContinueMessage()],'one continuation without a second greeting')
+ assert.deepEqual(sent,[{realtimeInput:{audioStreamEnd:true}},geminiLiveContinueMessage({sameConversation:true,repeatPendingQuestion:false})],'one continuation without a second greeting')
  assert.equal(events.filter(value=>value==='mic requested').length,1)
  assert.equal(events.filter(value=>value.startsWith('/api/')).length,1,'readiness only; no token request')
  assert.equal(api.elapsedVoice(r),20)
