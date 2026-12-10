@@ -348,7 +348,7 @@ export default function PublicCoachingDiscovery({expressAvailable=false,locale='
   const [style,setStyle]=useState('all')
   const [session,setSession]=useState(guidedEntry)
   const [liveChat,setLiveChat]=useState(Boolean(selectedPersona))
-  const [entryStep,setEntryStep]=useState(guidedOnly?'questions':'intro')
+  const [entryStep,setEntryStep]=useState('intro')
   const [checkin,setCheckin]=useState('')
   const [sessionTopic,setSessionTopic]=useState('')
   const [adultAcknowledged,setAdultAcknowledged]=useState(false)
@@ -967,7 +967,7 @@ export default function PublicCoachingDiscovery({expressAvailable=false,locale='
           <div className={styles.sessionActions}>
             <button type="button" className={styles.secondary} disabled={dictating} onClick={moveBack}>{t.previous}</button>
             {entryStep==='intro'
-              ?<button type="button" className={styles.primary} onClick={()=>setEntryStep('topic')}>{t.continueSession}<ArrowRight size={17}/></button>
+              ?<button type="button" className={styles.primary} onClick={()=>guidedOnly?setEntryStep('questions'):setEntryStep('topic')}>{t.continueSession}<ArrowRight size={17}/></button>
               :entryStep==='topic'
               ?<button type="button" className={styles.primary} disabled={!sessionTopic} onClick={()=>setEntryStep('questions')}>{t.beginQuestions}<ArrowRight size={17}/></button>
               :pendingFollowup

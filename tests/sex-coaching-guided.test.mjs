@@ -66,6 +66,8 @@ test('existing runner receives only the strict guest scope and does not mount th
  assert.match(page,/if\(!entry\)notFound\(\)/)
  assert.match(page,/guidedEntry=\{entry.scheme\}/)
  assert.match(ui,/guidedOnly\?null:getCoachPersona/)
+ assert.match(ui,/const \[entryStep,setEntryStep\]=useState\('intro'\)/)
+ assert.match(ui,/onClick=\{\(\)=>guidedOnly\?setEntryStep\('questions'\):setEntryStep\('topic'\)\}/)
  assert.match(ui,/entryStep==='questions'&&!guidedOnly&&<div className=\{styles.messengerReply\}/)
  assert.match(ui,/if\(!adultAcknowledged\|\|!current\)return/)
  assert.match(ui,/current.guidedPractice&&sexGuidedMayVisit\(current,answers\)/)
