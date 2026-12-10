@@ -1,3 +1,5 @@
+// Registered coaching release suite: include the written-channel scenario contract.
+import './my-coach-written-chat-scenarios.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
