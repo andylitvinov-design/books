@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {getScenarioModule,scenarioModuleCards,scenarioModuleIds} from '../lib/coaching/scenario-module-catalog.mjs'
+import {getScenarioModule,scenarioModuleCards,scenarioModuleIds,scenarioModuleTopics} from '../lib/coaching/scenario-module-catalog.mjs'
 import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_RELEASE} from '../lib/coaching/new-year-dream-session.mjs'
 import {normalizeGeminiFreeLiveStart} from '../lib/coaching/gemini-live-free.mjs'
 import {goalTopicById} from '../lib/coaching/coach-program-topics.mjs'
+import {coachCourseSessionBrief,coachCourseProgramSettings} from '../lib/coaching/coach-course-journey.mjs'
 import {sessionBlueprint,thematicScenarioVersion} from '../lib/coaching/session-blueprint.mjs'
 test('editorial module registers localized entry, selected coach, release and schema without admission',()=>{
  const module=getScenarioModule(NEW_YEAR_DREAM_ID)
@@ -11,6 +12,8 @@ test('editorial module registers localized entry, selected coach, release and sc
  assert.equal(module.execution,'local-authored-guidance')
  assert.ok(Object.isFrozen(module))
  assert.deepEqual(scenarioModuleIds,[NEW_YEAR_DREAM_ID])
+ assert.deepEqual(scenarioModuleTopics,[module.topic])
+ assert.equal(coachCourseProgramSettings(NEW_YEAR_DREAM_ID).type,module.programType)
  const labels={ru:'Новогодняя медитация',en:'New Year Meditation',es:'Meditación de Año Nuevo'}
  for(const locale of Object.keys(labels)){
   for(const coach of ['mira','caesar','carmen','cleopatra']){
@@ -23,6 +26,10 @@ test('editorial module registers localized entry, selected coach, release and sc
   assert.equal(blueprint.version,NEW_YEAR_DREAM_RELEASE)
   assert.equal(blueprint.stages.length,8)
   assert.equal(blueprint.checkpoints.length,17)
+  const brief=coachCourseSessionBrief(NEW_YEAR_DREAM_ID,locale)
+  assert.equal(brief.programId,module.topic.programId)
+  assert.equal(brief.scenarioVersion,module.release)
+  assert.equal(brief.plannedSeconds,module.time.target)
  }
  assert.equal(thematicScenarioVersion(NEW_YEAR_DREAM_ID),NEW_YEAR_DREAM_RELEASE)
  assert.throws(()=>normalizeGeminiFreeLiveStart({courseSessionId:NEW_YEAR_DREAM_ID}),/GEMINI_LIVE_REQUEST_INVALID/)
