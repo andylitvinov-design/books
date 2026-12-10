@@ -7,6 +7,7 @@ import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-pu
 import {COMPANION_TOPICS,companionSupportText,companionPractice} from '@/lib/app/coach-companion.mjs'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import styles from './coach-companion.module.css'
+import CoachCompanionInbox from './coach-companion-inbox'
 
 const COPY={
  ru:{title:'Поддержка My Coach',sub:'Фразы, маленькие практики и ваши достижения',coach:'Коуч для продолжения',auto:'По недавним сохранённым сессиям',choose:'Выберите тему',consent:'По вашему запросу используем сохранённые результаты тестов, завершённые курсы и проверенные вами диалоги. Только для этой подборки; ничего не отправляется в чат или внешнему сервису.',load:'Получить подборку',busy:'Подбираем…',error:'Не удалось открыть подборку. Попробуйте ещё раз.',partial:'Некоторые записи недоступны. Подборка может быть неполной.',empty:'Нет подтверждённых достижений или результатов, подходящих для этой подборки. Вы можете выбрать тему сами.',test:'Фраза для размышления',completed:'Завершённый курс',text:'Составить фразу',practice:'Составить мини-медитацию',library:'Готовые медитации',continue:'Открыть выбранного коуча',editorial:'Текстовая подборка Holistic House. Не новое сообщение коуча.',reset:'Очистить подборку',topics:{energy:'Отдых и опора',relationships:'Отношения',work:'Работа и решения',meaning:'Цели и смысл'},kinds:{growth:'Учебный курс',reiki:'Курс Рейки',business:'Бизнес-курс'}},
@@ -49,6 +50,7 @@ export default function CoachCompanion({accountId,locale='en'}){
    <Heart size={20} aria-hidden="true"/><span><strong>{t.title}</strong><small>{t.sub}</small></span><ChevronDown size={18} aria-hidden="true"/>
   </button>
   {open&&<div className={styles.body}>
+   <CoachCompanionInbox key={accountId+':'+lang} accountId={accountId} locale={lang} coachId={coach||null}/>
    <label>{t.coach}<select value={coach} disabled={busy} onChange={e=>{clear();setCoach(e.target.value)}}>
     <option value="">{t.auto}</option>
     {PUBLIC_COACH_PERSONA_IDS.map(id=><option key={id} value={id}>{localCoachText(getCoachPersona(id)?.name,lang)||id}</option>)}
