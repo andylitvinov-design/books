@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {geminiCoachTextConfig,verifiedGeminiCoachingReply} from '../lib/coaching/gemini-coach-text.mjs'
+import {geminiCoachTextConfig,geminiCoachTextConfigForBrain,verifiedGeminiCoachingReply} from '../lib/coaching/gemini-coach-text.mjs'
 import {geminiCoachTtsConfig,normalizeGeminiCoachTtsInput,synthesizeGeminiCoachTts} from '../lib/coaching/gemini-coach-tts.mjs'
 import {GEMINI_COACH_VOICE_OPTIONS,coachGeminiVoiceOptions,allowedGeminiCoachVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 const key='AIza'+('A'.repeat(35))
@@ -222,4 +222,25 @@ test('Carmen editorial TTS rejects arbitrary text, unapproved voice, locale, pre
   assert.deepEqual(received,wav);assert.equal(calls,1)
   await assert.rejects(synthesizeGeminiCoachTts({config:geminiCoachTtsConfig(free,'gemini_tts_free'),input:{...input,text:'injected'},fetcher:async()=>{throw Error('unexpected call')}}),/GEMINI_COACH_TTS_DISABLED/)
  }
+})
+
+
+test('effective written availability cannot bypass the Coaching Brain master gate',()=>{
+  for(const [tier,flags] of [['gemini_free',free],['gemini_paid',paid]]){
+    assert.ok(geminiCoachTextConfig(flags,tier))
+    for(const master of [undefined,'false','TRUE','1',''])assert.equal(geminiCoachTextConfigForBrain({...flags,HH_COACHING_BRAIN_ENABLED:master},tier),null)
+    const enabled={...flags,HH_COACHING_BRAIN_ENABLED:'true'}
+    assert.deepEqual(geminiCoachTextConfigForBrain(enabled,tier),geminiCoachTextConfig(flags,tier))
+    for(const flag of Object.keys(flags).filter(name=>!name.includes('_TTS_'))){
+      const incomplete={...enabled};delete incomplete[flag]
+      assert.equal(geminiCoachTextConfigForBrain(incomplete,tier),null)
+    }
+    for(const invalid of [null,'toString','__proto__','constructor','groq'])assert.equal(geminiCoachTextConfigForBrain(enabled,invalid),null)
+  }
+  for(const path of ['app/api/app/my-coach/engines/route.js','app/api/app/[...path]/route.js']){
+    const route=source(path)
+    assert.match(route,/gemini_free:Boolean\(geminiCoachTextConfigForBrain\(process.env,'gemini_free'\)\)/)
+    assert.match(route,/gemini_paid:Boolean\(geminiCoachTextConfigForBrain\(process.env,'gemini_paid'\)\)/)
+  }
+  assert.match(source('lib/app/coaching-brain.js'),/const providers=engine\?\[geminiCoachTextConfigForBrain\(env,engine\)\]/)
 })
