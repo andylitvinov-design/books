@@ -228,20 +228,24 @@ test('Simli mirror prevents LiveKit attach and reattach from unmuting either ele
   set muted(value){this.#muted=Boolean(value)}
  }
  const video=new Media(),audio=new Media(),ordinary=new Media()
- let client
  class Sdk{
-  constructor(token,v,a){client=this;this.video=v;this.audio=a;assert.equal(v.muted,true);assert.equal(a.muted,true)}
+  constructor(token,v,a){this.video=v;this.audio=a;assert.equal(v.muted,true);assert.equal(a.muted,true)}
   on(){}
   async start(){this.video.muted=false;this.audio.muted=false}
   async stop(){this.audio.muted=false}
  }
  const renderer=await connectSimliAvatar({sdk:{SimliClient:Sdk,LogLevel:{ERROR:1}},sessionToken:'synthetic',video,audio,silentOutput:true})
  assert.equal(video.muted,true);assert.equal(audio.muted,true)
- client.audio.muted=false;client.video.muted=false
+ audio.muted=false;video.muted=false
  assert.equal(audio.muted,true);assert.equal(video.muted,true);assert.equal(ordinary.muted,false)
  // The override is scoped to these elements; release only after SDK stop.
- await renderer.stop();assert.equal(audio.muted,true);assert.equal(Object.hasOwn(audio,'muted'),false)
- audio.muted=false;assert.equal(audio.muted,false)
+ await renderer.stop()
+ for(const media of [audio,video]){
+  assert.equal(media.muted,true)
+  assert.equal(Object.hasOwn(media,'muted'),false)
+  media.muted=false
+  assert.equal(media.muted,false)
+ }
  const audibleVideo=new Media(),audibleAudio=new Media()
  class AudibleSdk{on(){} async start(){audibleAudio.muted=false} async stop(){}}
  const audible=await connectSimliAvatar({sdk:{SimliClient:AudibleSdk,LogLevel:{ERROR:1}},sessionToken:'synthetic',video:audibleVideo,audio:audibleAudio})
