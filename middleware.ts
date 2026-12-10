@@ -156,7 +156,8 @@ export async function middleware(request: NextRequest) {
   const materialLibraryPage = pathname === '/admin/materials'
   // Only the six-persona My Coach session may establish Gemini's direct
   // constrained, short-lived WebSocket. Other private pages stay same-origin.
-  const geminiCoachLiveSocket = /^\/(en|ru|es)\/coaching\/sessions\/?$/.test(pathname) &&
+  const dreamsIntroDocument = /^\/(en|ru|es)\/coaching\/sessions\/?$/.test(pathname) && request.nextUrl.searchParams.getAll('entry').includes('dreams-intro')
+  const geminiCoachLiveSocket = !dreamsIntroDocument && /^\/(en|ru|es)\/coaching\/sessions\/?$/.test(pathname) &&
     process.env.HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED === 'true'
   const geminiCoachLiveOrigin = geminiCoachLiveSocket ? ' wss://generativelanguage.googleapis.com' : ''
   const liveAudioPage = /^\/(en|ru|es)\/live(?:\/host)?\/?$/.test(pathname)
@@ -249,7 +250,7 @@ export async function middleware(request: NextRequest) {
     } catch { return '' }
   })()
   const expressAnalysisDocument = /^\/(en|ru|es)\/coaching\/intake\/?$/.test(pathname) && request.nextUrl.searchParams.getAll('express').length===1 && request.nextUrl.searchParams.get('express')==='1'
-  const privateDocument = privatePath(pathname) || expressAnalysisDocument
+  const privateDocument = privatePath(pathname) || expressAnalysisDocument || dreamsIntroDocument
   const publicDocument = !privateDocument && !pathname.startsWith('/api/')
   const tantraReikiPage = /^\/(en|ru|es)\/academy\/reiki\/tantra-reiki(?:\/|$)/.test(pathname)
   // Public video pages use only these two reviewed embed providers. Keep the
@@ -354,7 +355,7 @@ export async function middleware(request: NextRequest) {
     process.env.HH_SIMLI_FREE_ACCOUNT_VERIFIED==='true'
   // The native Caesar route has its own narrower owner-only scope. The
   // legacy dialogue scope above does not admit it and blocked the WebRTC SDK.
-  const ownerCaesarDialoguePage = ownerCaesarDialogueCsp(pathname, process.env)
+  const ownerCaesarDialoguePage = !dreamsIntroDocument && ownerCaesarDialogueCsp(pathname, process.env)
   const ownerLukasVideoCheckPage = /^\/(en|ru|es)\/app\/messages\/?$/.test(pathname) &&
     process.env.NEXT_PUBLIC_HH_LUKAS_VIDEO_CHECK==='true' &&
     process.env.HH_COACH_AVATAR_PILOT==='owner-free-only' &&
@@ -379,6 +380,8 @@ export async function middleware(request: NextRequest) {
   ].join('; ')
   requestHeaders.set('x-nonce', nonce)
   requestHeaders.set('x-csp-class', cspClass)
+  requestHeaders.delete('x-hh-dreams-intro')
+  if(dreamsIntroDocument)requestHeaders.set('x-hh-dreams-intro','1')
   requestHeaders.delete('x-hh-express-analysis')
   if(expressAnalysisDocument)requestHeaders.set('x-hh-express-analysis','1')
   requestHeaders.set('Content-Security-Policy', csp)

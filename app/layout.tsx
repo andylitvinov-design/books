@@ -46,7 +46,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const pageLocale = (await headers()).get("x-public-page-locale");
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const cspClass = (await headers()).get("x-csp-class") ?? "restricted";
-  const privateAnalysis = (await headers()).get("x-hh-express-analysis") === "1";
+  const privateAnalysis = (await headers()).get("x-hh-express-analysis") === "1" || (await headers()).get("x-hh-dreams-intro") === "1";
   const standaloneCommander = (await headers()).get("x-standalone-commander") === "1";
   const lang = pageLocale === "es" || pageLocale === "en" ? pageLocale : "ru";
   const publicOrigin = metadataBaseFor().toString().replace(/\/$/, "");
