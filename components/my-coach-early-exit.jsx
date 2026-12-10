@@ -24,7 +24,7 @@ const nativePauseCopy={
  es:{title:'Sesión en pausa',interrupted:'Conexión interrumpida',subtitle:'Puedes continuar donde te quedaste.',resume:'Continuar sesión',end:'Finalizar conversación',note:'El micrófono está apagado. El tiempo en pausa no cuenta como tiempo de conversación.',recovery:'Tu sesión no ha terminado. Continúa cuando el canal de voz esté disponible.'}
 }
 const formatNativeTime=value=>Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0')
-export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nextLessonCoachId=null,expressFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,voiceNotice='',voiceWaitSeconds=0,checkingVoice=false,onCheckVoice,onResume,onFinish,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
+export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nextLessonCoachId=null,expressFeedback=null,coachingFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,voiceNotice='',voiceWaitSeconds=0,checkingVoice=false,onCheckVoice,onResume,onFinish,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
  const t=copy[locale]||copy.en,c=completionCopy[locale]||completionCopy.en,dialog=useRef(null)
  useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();return()=>{if(el?.open)el.close()}},[])
  const elapsed=Math.max(0,Number.isFinite(seconds)?seconds:0),value=Math.min(1200,elapsed)
@@ -42,6 +42,7 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nextLes
    {nativeInterrupted&&voiceNotice&&<p role="status" className={styles.note} data-native-interruption-detail>{voiceNotice}</p>}
    {nativeInterrupted&&voiceWaitSeconds>0&&<p className={styles.note} data-native-recovery-wait>{({ru:'Проверка резерва через',en:'Reservation recheck in',es:'Comprobación de reserva en'})[locale]||'Reservation recheck in'} {formatNativeTime(voiceWaitSeconds)}</p>}
    {error&&<p role="alert" className={styles.error}>{d.error}</p>}{saving&&<p role="status">{d.saving}</p>}
+   {!canContinue&&coachingFeedback}
    {expressModal&&(expressFeedback||<ExpressRelaxNextLesson coachId={nextLessonCoachId} locale={locale} busy={saving} compact onContinue={()=>onChoice('next-lesson')}/>)}
    <div className={styles.actions}>
     {canContinue?<><button type="button" className={styles.switch} disabled={saving||resumeDisabled} onClick={onResume} data-native-resume-session><Play size={26}/>{p.resume}</button>

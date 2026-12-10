@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { isTransientYouTubePosterTimeout } from '../scripts/public-poster-readiness.mjs';
+import { publicRouteFailureSummary, publicAuditHostResources } from '../scripts/public-route-failure-evidence.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -230,6 +231,19 @@ test('Services re-audit waits for real hydration and decodes even hidden lazy po
   assert.doesNotMatch(helper,/return\s*;\s*\/\/.*hidden/);
 });
 
+test('home aliases keep strict network and hydration checks and decode the actual human portrait',()=>{
+  const verifier=read('scripts/verify-release-reaudit.mjs');
+  assert.ok(verifier.includes("waitUntil: (path.endsWith('/services') || path.endsWith('/services?assist=quiz')) ? 'domcontentloaded' : 'networkidle'"));
+  assert.ok(verifier.includes("if (['/?lang=en', '/?lang=ru', '/es'].includes(path))"));
+  assert.ok(verifier.includes('const home = await verifyMyCoachHome(page, locale)'));
+  assert.ok(verifier.includes("home.locator('[data-my-coach-human-card=\"andrey-litvinov\"] img')"));
+  assert.ok(verifier.includes('await expect(portrait).toHaveCount(1)'));
+  assert.ok(verifier.includes('await decodeReadyPoster(image, expect)'));
+  assert.ok(verifier.includes('const source = new URL(await decodeReadyPoster(image, expect))'));
+  assert.ok(verifier.includes('Human portrait remains a public local asset'));
+  assert.ok(verifier.includes('Human portrait must not require a runtime image transform'));
+});
+
 test('Services release audit scopes simulated directory failure without weakening page or image gates', () => {
   const verifier=read('scripts/verify-release-reaudit.mjs');
   const reiki=read('components/assist-reiki-session.tsx');
@@ -430,6 +444,253 @@ test('Maya hub route remains fatal with bounded WebKit navigation and poster dec
   ]) assert.ok(poster.includes(anchor), 'Strict bounded poster decoding: ' + anchor);
 });
 
+function runPublicRouteWatchdog({ writeFails = false } = {}) {
+  const source = read('scripts/verify-release-reaudit.mjs');
+  const ast = ts.createSourceFile('verify-release-reaudit.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const timers = [];
+  function visit(node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'routeTimer') timers.push(node.initializer);
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert.equal(timers.length, 1, 'Exercise the actual public route watchdog');
+  const secret = 'private-draft-not-for-artifacts';
+  const origin = 'http://127.0.0.1:3123';
+  const path = '/es/books?draft=' + secret;
+  const row = index => ({
+    phase: path, time: index, method: 'GET', resourceType: 'image',
+    url: origin.replace('://', '://private-user:private-password@') + '/images/portrait.webp?token=' + secret + '#' + secret,
+    headers: { authorization: secret }, body: secret, error: secret, stack: secret,
+  });
+  const entries = Array.from({ length: 64 }, (_, i) => row(i));
+  entries[60].url = origin + '/' + 'x'.repeat(10000);
+  entries[61].url = 'data:text/plain,' + secret;
+  entries[62].url = origin + '/_next/image?url=/private/' + secret;
+  entries[63].url = origin + '/_next/image?url=/images/portrait.webp&token=' + secret;
+  const pending = new Set(entries.map((entry, i) => ({
+    url() { if (i === 0) throw Error(secret); return entry.url; },
+    method: () => entry.method, resourceType: () => entry.resourceType,
+    headers() { throw Error('Do not read request headers'); },
+  })));
+  const writes = [], logs = [], exits = [];
+  let callback;
+  const exit = new Error('fatal route exit');
+  runInNewContext(timers[0].getText(ast), {
+    URL, origin, path, engine: 'webkit', width: 390, label: 'local', evidence: '/tmp/evidence',
+    publicPhase: path, publicStage: 'before-assertions:document-kind',
+    publicPageState: { pendingPublicRequests: pending, lastPublicRequestActivity: Date.now() - 1000 },
+    publicDiagnostics: {
+      requests: entries, responses: entries, failedRequests: entries,
+      browserEvents: [], hostResources: [],
+      pageErrors: [{ message: secret }],
+      checkpoints: entries.map((entry, i) => ({ type: 'settled', stage: 'before-next-navigation', path, time: i, pendingRequests: 0, state: { hydrated: true, readyState: 'complete', url: entry.url, privateDraft: secret } })),
+      lifecycle: entries.map((entry, i) => ({ type: 'load', time: i, url: entry.url, readyState: 'complete', persisted: false, message: secret })),
+    },
+    page: new Proxy({}, { get() { throw Error('Renderer is unavailable'); } }),
+    captureHostResources() {},
+    setTimeout(fn, milliseconds) { assert.equal(milliseconds, 90000, 'Fatal deadline is unchanged'); callback = fn; return 1; },
+    writeFileSync(file, content) { if (writeFails) throw Error(secret); writes.push({ file, content }); },
+    console: { error: message => logs.push(message) },
+    process: { exit(code) { exits.push(code); throw exit; } },
+  });
+  assert.throws(callback, error => error === exit);
+  assert.deepEqual(exits, [1], 'Every stall remains fatal, including an evidence write failure');
+  assert.doesNotMatch(JSON.stringify({ writes, logs }), /private-draft|private-user|private-password/);
+  return { writes, logs };
+}
+
+test('public route watchdog saves bounded sanitized host evidence even when the renderer is unavailable', () => {
+  const { writes, logs } = runPublicRouteWatchdog();
+  assert.equal(writes.length, 1, 'Save evidence synchronously before fatal exit');
+  assert.equal(writes[0].file, '/tmp/evidence/local-webkit-390-route-stall.json');
+  const snapshot = JSON.parse(writes[0].content);
+  assert.equal(snapshot.schema, 'HH_PUBLIC_ROUTE_STALL_V1');
+  assert.equal(snapshot.route.pathname, '/es/books');
+  assert.equal(snapshot.stage, 'before-assertions:document-kind');
+  assert.equal(snapshot.timeoutMs, 90000);
+  assert.equal(snapshot.pendingRequests, 64);
+  assert.equal(snapshot.pending.length, 25);
+  assert.equal(snapshot.pending[0].unavailable, true, 'One stale request must not lose the remaining evidence');
+  assert.ok(snapshot.quietForMs >= 1000);
+  assert.equal(snapshot.pageErrorCount, 1);
+  for (const key of ['requests', 'responses', 'failedRequests']) {
+    assert.equal(snapshot[key].length, 25);
+    assert.equal(snapshot[key].at(-1).time, 63, 'Keep the latest observations');
+    assert.equal(snapshot[key].at(-4).url.pathname.length, 512, 'Individual fields remain bounded');
+    assert.equal(snapshot[key].at(-3).url, null, 'Do not serialize data URL payloads');
+    assert.equal(snapshot[key].at(-2).url.imageSource, null, 'Only validated public image paths may leave the optimizer query');
+    assert.equal(snapshot[key].at(-1).url.imageSource, '/images/portrait.webp');
+  }
+  assert.equal(snapshot.checkpoints.length, 8);
+  assert.equal(snapshot.lastReadLifecycle.length, 20);
+  assert.equal(snapshot.lastReadLifecycle.at(-3).url, null);
+  assert.ok(logs.some(row => row.includes('ROUTE_STALLED')));
+});
+
+test('public route watchdog stays fatal if its evidence cannot be written', () => {
+  const { writes, logs } = runPublicRouteWatchdog({ writeFails: true });
+  assert.equal(writes.length, 0);
+  assert.ok(logs.some(row => row.includes('ROUTE_STALL_EVIDENCE_WRITE_FAILED')));
+});
+
+test('public route stages distinguish a stalled lifecycle read from completed settlement and retain the first failure', async () => {
+  const source = read('scripts/verify-release-reaudit.mjs');
+  const begin = source.indexOf("await settlePublicDocument('before-next-navigation');");
+  const end = source.indexOf('return { ...state, posterWarnings };', begin);
+  assert.ok(begin > 0 && end > begin);
+  let lifecycleReads = 0;
+  const context = {
+    assert, path: '/es/books', publicStage: 'assertions',
+    origin: 'http://127.0.0.1:3123', engine: 'webkit', width: 1365, label: 'local', evidence: '/tmp/evidence',
+    results: [{ errorName: 'TimeoutError', error: 'locator.waitFor: Timeout 30000ms exceeded.', path: '/es/books' }],
+    publicRouteFailureSummary, captureHostResources() {}, writeFileSync() {},
+    publicDiagnostics: { lifecycle: [], checkpoints: [], browserEvents: [], hostResources: [] },
+    page: { evaluate() { lifecycleReads += 1; return new Promise(() => {}); } },
+    async settlePublicDocument() { context.publicStage = 'before-next-navigation:request-settlement'; },
+  };
+  // Keep the empty error arrays in the same VM realm as the real assertion.
+  runInNewContext('(async () => { const errors = []; ' + source.slice(begin, end) + '})()', context)
+    .catch(error => { context.failure = error; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(context.failure, undefined);
+  assert.equal(lifecycleReads, 1);
+  assert.equal(context.publicStage, 'before-next-navigation:lifecycle-read', 'Do not blame requests that have already settled');
+
+  const ast = ts.createSourceFile('verify-release-reaudit.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const failures = [];
+  function visit(node) {
+    if (ts.isIfStatement(node) && node.expression.getText(ast) === '!routePassed') failures.push(node.thenStatement);
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert.equal(failures.length, 1);
+  context.publicStage = 'main-visible';
+  runInNewContext('(async () => ' + failures[0].getText(ast) + ')()', context)
+    .catch(error => { context.failure = error; });
+  await Promise.resolve();
+  assert.equal(context.failure, undefined);
+  assert.equal(lifecycleReads, 2);
+  assert.equal(context.publicStage, 'failed-route-retirement');
+  assert.equal(context.publicDiagnostics.checkpoints.length, 1);
+  assert.equal(context.publicDiagnostics.checkpoints[0].type, 'route-failure');
+  assert.equal(context.publicDiagnostics.checkpoints[0].stage, 'main-visible', 'Cleanup cannot erase the original failure stage');
+});
+
+test('the real first failed public check is written before a hung cleanup and survives the fatal watchdog', async () => {
+  const source = read('scripts/verify-release-reaudit.mjs');
+  const ast = ts.createSourceFile('verify-release-reaudit.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  let check, failureBlock, watchdog;
+  function visit(node) {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === 'check') check = node;
+    if (ts.isIfStatement(node) && node.expression.getText(ast) === '!routePassed') failureBlock = node.thenStatement;
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'routeTimer') watchdog = node.initializer;
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert.ok(check && failureBlock && watchdog, 'Execute the actual check, retirement and fatal callback');
+  for (const writeFails of [false, true]) {
+    const secret = 'private-first-error-payload';
+    const order = [], writes = [], logs = [], exits = [];
+    const actualError = new Error('locator.waitFor: Timeout 30000ms exceeded. URL http://user:password@127.0.0.1:3123/ru/books?token=' + secret + '#' + secret + '\nCall log:\n - locator resolved to hidden <main>' + secret + '</main>');
+    actualError.name = 'TimeoutError';
+    let callback;
+    const fatal = new Error('fatal exit');
+    const context = {
+      URL, origin: 'http://127.0.0.1:3123', path: '/ru/books', engine: 'webkit', width: 1365,
+      label: 'local', evidence: '/tmp/evidence', results: [], actualError,
+      publicPhase: '/ru/books', publicStage: 'main-visible', publicRouteFailureSummary,
+      publicDiagnostics: { requests: [], responses: [], failedRequests: [], pageErrors: [], lifecycle: [], checkpoints: [], browserEvents: [], hostResources: [] },
+      publicPageState: { pendingPublicRequests: new Set(), lastPublicRequestActivity: Date.now() },
+      captureHostResources(reason) { order.push(reason); },
+      page: { evaluate() { order.push('evaluate'); return new Promise(() => {}); } },
+      writeFileSync(file, content) { order.push('write'); if (writeFails) throw Error(secret); writes.push({ file, data: JSON.parse(content) }); },
+      console: { error: message => logs.push(message) },
+      setTimeout(fn, timeout) { assert.equal(timeout, 90000); callback = fn; return 1; },
+      process: { exit(code) { exits.push(code); throw fatal; } },
+    };
+    assert.equal(await runInNewContext(check.getText(ast) + "\ncheck('public-page', {engine, width, path}, async () => {throw actualError})", context), false);
+    runInNewContext('(async () => ' + failureBlock.getText(ast) + ')()', context).catch(error => { context.unexpected = error; });
+    await Promise.resolve();
+    assert.equal(context.unexpected, undefined);
+    assert.deepEqual(order, ['first-failed-check', 'write', 'evaluate'], 'No cleanup browser call precedes the synchronous failure write');
+    const first = context.publicDiagnostics.firstFailure;
+    assert.equal(first.stage, 'main-visible');
+    assert.equal(first.error.name, 'TimeoutError');
+    assert.match(first.error.message, /locator\.waitFor: Timeout 30000ms exceeded/);
+    assert.equal(first.error.hiddenElementReported, true);
+    assert.equal(first.error.locatorResolutionCount, 1);
+    assert.equal(context.publicStage, 'failed-route-retirement');
+    runInNewContext(watchdog.getText(ast), context);
+    assert.throws(callback, error => error === fatal);
+    assert.deepEqual(exits, [1]);
+    assert.equal(context.publicDiagnostics.firstFailure, first, 'Cleanup and evidence errors cannot replace the actual cause');
+    assert.doesNotMatch(JSON.stringify({ writes, logs, first }), /private-first-error|user:password|token=|<main>/);
+    if (writeFails) {
+      assert.equal(writes.length, 0);
+      assert.ok(logs.some(line => line.includes('FIRST_FAILURE_EVIDENCE_WRITE_FAILED')));
+      assert.ok(logs.some(line => line.includes('ROUTE_STALL_EVIDENCE_WRITE_FAILED')));
+    } else {
+      assert.equal(writes.length, 2);
+      assert.match(writes[0].file, /first-failure\.json$/);
+      assert.equal(writes[0].data.schema, 'HH_PUBLIC_ROUTE_FAILURE_V1');
+      assert.match(writes[1].file, /route-stall\.json$/);
+      assert.deepEqual(writes[0].data.firstFailure, writes[1].data.firstFailure);
+    }
+  }
+});
+
+test('public failure evidence excludes call-log DOM, URL secrets, headers and arbitrary error names', () => {
+  const secret = 'secret-customer-payload';
+  const failure = publicRouteFailureSummary({ path: '/ru/books?token=' + secret,
+    errorName: secret,
+    error: 'page.evaluate: URL https://user:password@example.test/books?token=' + secret + '#' + secret + ' Authorization: Bearer ' + secret + '\nCall log: waiting for navigation to finish\n<main>' + secret + '</main>' },
+  { origin: 'http://127.0.0.1:3123', stage: 'main-visible', time: 12 });
+  assert.equal(failure.error.name, 'Error');
+  assert.equal(failure.pathname, '/ru/books');
+  assert.match(failure.error.message, /https:\/\/example\.test\/books/);
+  assert.equal(failure.error.waitingForNavigationReported, true);
+  assert.doesNotMatch(JSON.stringify(failure), /secret-customer|user:password|token=|<main>/);
+  const data = publicRouteFailureSummary({ error: 'page.evaluate: data:text/plain,' + secret + ' /ru/books?token=' + secret },
+    { origin: 'http://127.0.0.1:3123', stage: 'main-visible' });
+  assert.doesNotMatch(JSON.stringify(data), /secret-customer|token=/);
+});
+
+test('host evidence emits only a bounded own process tree and numeric cgroup memory without arguments or environment', () => {
+  const calls = [];
+  const status = (parent, rss, name = 'private-name') => `Name:\t${name}\nPPid:\t${parent}\nVmRSS:\t${rss} kB\n`;
+  const stat = (id, parent) => `${id} (private-name) ${['S', parent, ...Array(9).fill(0), 20, 4].join(' ')}`;
+  const files = new Map([
+    ['/proc/10/status', status(7, 100)], ['/proc/11/status', status(10, 200, 'WPEWebProcess')], ['/proc/12/status', status(11, 300)],
+    ['/proc/55/status', status(7, 900000)], ['/proc/10/stat', stat(10, 7)], ['/proc/11/stat', stat(11, 10)], ['/proc/12/stat', stat(12, 11)],
+    ['/proc/self/cgroup', '0::/private-container-path\n'],
+    ['/sys/fs/cgroup/memory.current', '123456\n'], ['/sys/fs/cgroup/memory.max', 'max\n'],
+    ['/sys/fs/cgroup/memory.events', 'low 0\noom 2\noom_kill 1\nprivate 999\n'],
+  ]);
+  const read = path => { calls.push(path); if (!files.has(path)) throw Error('unreadable-private-value'); return files.get(path); };
+  const sample = publicAuditHostResources({ pid: 10, platform: 'linux', list: () => ['12', '55', '11', '10', '77', 'self'], read });
+  assert.deepEqual(sample.processes.map(row => row.pid).sort(), [10, 11, 12]);
+  assert.equal(sample.sumRssKiB, 600, 'Unrelated processes never enter the RSS sum');
+  assert.equal(sample.processes.find(row => row.pid === 10).role, 'audit-node');
+  assert.equal(sample.processes.find(row => row.pid === 11).role, 'webkit-renderer');
+  assert.equal(sample.processes.find(row => row.pid === 12).role, 'child', 'Unknown private process names become a fixed enum');
+  assert.equal(sample.processes[0].userTicks, 20);
+  assert.equal(sample.processes[0].systemTicks, 4);
+  assert.equal(sample.cgroup.memoryCurrentBytes, 123456);
+  assert.equal(sample.cgroup.memoryMaxUnlimited, true);
+  assert.deepEqual(sample.cgroup.events, { low: 0, oom: 2, oom_kill: 1 });
+  assert.doesNotMatch(JSON.stringify(sample), /private|unreadable|900000/);
+  assert.ok(calls.every(path => !/cmdline|environ/.test(path)));
+  const unavailable = publicAuditHostResources({ pid: 10, platform: 'linux', list() { throw Error('unreadable'); }, read });
+  assert.equal(unavailable.sumRssKiB, null);
+  assert.deepEqual(unavailable.processes, []);
+  let reads = 0;
+  const bounded = publicAuditHostResources({ pid: 10, platform: 'linux', list: () => Array.from({ length: 1000 }, (_, i) => String(i + 10)),
+    read(path) { reads += 1; if (/\/status$/.test(path)) return status(10, 1); throw Error('gone'); } });
+  assert.equal(bounded.processes.length, 64);
+  assert.equal(bounded.processListTruncated, true);
+  assert.ok(reads < 600, 'An unbounded host process list cannot expand diagnostics indefinitely');
+});
+
 test('language menu keyboard readiness is installed with native handlers and cleared on cleanup', () => {
   const { menus, listeners, cleanup } = navigationHarness();
   assert.equal(menus[0].dataset.hhKeyboardReady, 'true');
@@ -515,7 +776,104 @@ test('release audit retains real default Support and compatibility Reiki outage 
   const s = read('scripts/verify-release-reaudit.mjs');
   for (const marker of ["'services', 'services?assist=quiz'", "main[data-support-programs-only] [data-support-program-screen] [data-profile-space-dashboard]", "locator('[data-assist-reiki-session]')).toHaveCount(0)", "if (path.endsWith('/services?assist=quiz'))", "locator('[data-assist-reiki-session] [role=\"status\"] button')"]) assert.ok(s.includes(marker), marker);
 });
-test('CSP journey follows real Support diagnostics and About navigation in both history directions', () => {
+test('CSP journey follows the Resources health consultation and About in both history directions', () => {
   const s = read('scripts/verify-release-reaudit.mjs');
-  for (const marker of ["[data-express-part=\"diagnostics\"] a[href=\"/en/services/free-situation-review\"]", "await diagnosticsLink.click()", "main[data-free-entry-landing=\"situation\"]", "actualAboutClick?.trusted, true", "historyPhase = 'back-to-diagnostics'", "historyPhase = 'forward-to-diagnostics'", "Support diagnostics stays same-policy"]) assert.ok(s.includes(marker), marker);
+  for (const marker of [
+    '[data-alchemy-track-tab="wu-xing"]',
+    "await expect(healthTab).toHaveAttribute('aria-pressed', 'true')",
+    'details[data-support-individual-therapy]',
+    "await expect(individualServices).toHaveAttribute('open', '')",
+    '[data-express-part="homeopathy"] a[href="/en/services/alchemy-of-soul"]',
+    'await publicServiceLink.click()',
+    'main[data-core-service-detail="alchemy"][data-alchemy-soul-landing]',
+    'actualAboutClick?.trusted, true',
+    "historyPhase = 'back-to-resource-service'",
+    "historyPhase = 'forward-to-resource-service'",
+    'Resources service stays same-policy',
+  ]) assert.ok(s.includes(marker), marker);
+});
+
+// The public About document participates in rapid cross-policy history restores.
+// Do not start speculative RSC requests for links the visitor has not selected.
+test('About page links opt out of speculative RSC prefetch without changing destinations', () => {
+  const source = read('app/[locale]/about/page.tsx');
+  const links = source.match(/<Link\s[^>]*>/g) || [];
+  assert.equal(links.length, 3);
+  for (const link of links) assert.ok(link.includes('prefetch={false}'), link);
+  assert.ok(source.includes('href={link.href} key={link.href}'));
+  assert.ok(source.includes('href={"/" + typedLocale + "/client"}'));
+  assert.ok(source.includes('href={current.cabinet.href}'));
+  const boundary = read('scripts/verify-release-reaudit.mjs');
+  assert.ok(boundary.includes("No unexplained JavaScript diagnostics during CSP navigation"));
+  assert.ok(boundary.includes("No uncaught browser errors during CSP navigation"));
+});
+
+test('active Soul Alchemy landing retains localized links without speculative RSC', () => {
+  for (const path of ['app/[locale]/services/alchemy-of-soul/page.tsx', 'app/es/services/alchemy-of-soul/page.tsx']) {
+    const route = read(path);
+    assert.match(route, /\bfrom\s+["']@\/components\/alchemy-soul-landing["']/);
+    assert.match(route, /<AlchemySoulLanding\s+locale=/);
+  }
+  const source = read('components/alchemy-soul-landing.tsx');
+  const links = source.match(/<Link(?=\s)[^>]*>/g) || [];
+  assert.equal(links.length, 6);
+  for (const link of links) {
+    assert.match(link, /\bprefetch=\{false\}/);
+    assert.match(link, /\bhref=/);
+  }
+  assert.ok(source.includes('href={"/" + locale + "/services"}'));
+  assert.equal(links.filter(link => link.includes('href={freeReview}')).length, 2);
+  const verifier = read('scripts/verify-release-reaudit.mjs');
+  assert.ok(verifier.includes('No unexplained JavaScript diagnostics during CSP navigation'));
+  assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
+});
+
+test('optional therapy catalogue settles once and cannot insert late content above a usable link', async () => {
+  const {settleTherapyCatalogue}=await import('../lib/browser/settle-therapy-catalogue.mjs');
+  const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
+  const cases=[];
+  function fixture(load){
+    let timeout,clears=0;
+    const values=[];
+    const dispose=settleTherapyCatalogue(load,value=>values.push(value),{
+      schedule(fn,ms){assert.equal(ms,8000);timeout=fn;return 7},
+      cancel(id){assert.equal(id,7);clears++}
+    });
+    const row={values,dispose,timeout:()=>timeout(),clears:()=>clears};
+    cases.push(row);return row;
+  }
+  const Component=()=>null;
+  const ready=fixture(()=>Promise.resolve(Component));await flush();
+  assert.deepEqual(ready.values,[{Component}]);ready.timeout();
+  assert.equal(ready.values.length,1);
+  const rejected=fixture(()=>Promise.reject(Error('chunk')));await flush();
+  assert.deepEqual(rejected.values,[{Component:null}]);
+  let late;const slow=fixture(()=>new Promise(resolve=>{late=resolve}));await flush();
+  slow.timeout();assert.deepEqual(slow.values,[{Component:null}]);
+  late(Component);await flush();assert.equal(slow.values.length,1);
+  let afterUnmount;const gone=fixture(()=>new Promise(resolve=>{afterUnmount=resolve}));await flush();
+  gone.dispose();afterUnmount(Component);gone.timeout();await flush();
+  assert.deepEqual(gone.values,[]);
+  assert.ok(cases.every(row=>row.clears()>=1));
+});
+
+test('Resources keeps the loaded catalogue and permanent CTA in the same committed branch', () => {
+  const source=read('components/app/profile-space-dashboard.jsx');
+  const start=source.indexOf("&& (therapyCatalogue?<>");
+  const finish=source.indexOf("</>)",start);
+  const slot=source.slice(start,finish);
+  assert.ok(start>=0&&finish>start);
+  assert.ok(slot.includes('<AlchemyHomeopathySlides locale={selected}/>'));
+  assert.ok(slot.indexOf('<AlchemyHomeopathySlides')<slot.indexOf('<ExpressProgramOverview'));
+  assert.ok(slot.includes('onlyPart="homeopathy"'));
+  assert.ok(slot.includes('/services/psychohomeopathy'));
+  assert.ok(slot.includes('role="status"'));
+  assert.ok(slot.includes('<noscript>'));
+  assert.ok(source.includes('settleTherapyCatalogue(loadAlchemyHomeopathySlides,setTherapyCatalogue)'));
+  const audit=read('scripts/verify-release-reaudit.mjs');
+  assert.ok(audit.includes("toHaveAttribute('data-therapy-catalogue-state', 'ready'"));
+  assert.ok(audit.includes('await publicServiceLink.click()'));
+  assert.ok(audit.includes("assert.equal(serviceClick?.trusted,true)"));
+  assert.ok(audit.includes("'Resources service stays same-policy'"));
+  assert.ok(audit.includes('No unexplained JavaScript diagnostics during CSP navigation'));
 });

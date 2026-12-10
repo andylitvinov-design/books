@@ -233,3 +233,43 @@ test('coaching effect uses one exact private attempt and immutable pre/post phas
   assert.equal(validCoachingEffectTransition(after,{...after,after:[8,4,3]}),false)
  }
 })
+
+test('coaching effect recorder retries the same operation and restores the actual baseline',async()=>{
+ const {createCoachingEffectRecorder}=await import('../lib/coaching/coaching-effect-recorder.mjs')
+ const {coachingEffectJournalId,coachingEffectRows}=await import('../lib/coaching/coaching-effect.mjs')
+ const {assertProgressJournalWrite}=await import('../lib/app/personal-progress-events.mjs')
+ const accountId='a1111111-1111-4111-8111-111111111111',sessionId='b2222222-2222-4222-8222-222222222222'
+ const options={accountId,sessionId,sessionKind:'life',scenarioVersion:'clarity-20261130-timing',locale:'ru',timezone:'UTC',day:'2026-12-09'}
+ let stored=null,failFirst=true,operations=[],counter=0
+ const fetcher=async(path,body,method,scope)=>{
+  assert.equal(scope.accountId,accountId)
+  if(method==='GET'){assert.equal(path,'daybook-journal?id='+coachingEffectJournalId(sessionId));return {entry:stored}}
+  assert.equal(path,'daybook-journal');operations.push(body.operationId)
+  if(stored?.lastOperation===body.operationId)return {saved:true,entry:stored}
+  assert.equal(body.revision,stored?.revision??0)
+  assertProgressJournalWrite(stored,body)
+  stored={...body,revision:body.revision+1,lastOperation:body.operationId}
+  if(failFirst){failFirst=false;throw Error('lost ACK')}
+  return {saved:true,entry:stored}
+ }
+ const newId=()=>('c3333333-3333-4333-8333-'+String(++counter).padStart(12,'0'))
+ const first=createCoachingEffectRecorder({...options,fetcher,newId,fresh:true})
+ assert.equal(first.record('before',[0,5,null]),true)
+ assert.equal(await first.flush(),false)
+ assert.equal(first.snapshot().pendingPhase,'before')
+ assert.equal(first.record('after',[1,2,3]),false)
+ assert.equal(await first.retry(),true)
+ assert.equal(operations[0],operations[1])
+ assert.deepEqual(first.snapshot().event.before,[0,5,null])
+ assert.equal(first.record('before',[1,2,3]),false)
+ const resumed=createCoachingEffectRecorder({...options,fetcher,newId})
+ assert.equal(await resumed.load(),true)
+ assert.deepEqual(resumed.snapshot().event.before,[0,5,null])
+ assert.equal(resumed.record('after',[8,3,7]),true)
+ assert.equal(await resumed.flush(),true)
+ assert.deepEqual(coachingEffectRows(resumed.snapshot().event,'ru').map(r=>r.change),[8,-2,null])
+ assert.equal(resumed.record('after',[1,2,3]),false)
+ const conflict=createCoachingEffectRecorder({...options,fetcher,newId,scenarioVersion:'hh-coaching-attuned-20261205-v1-native-clarity'})
+ assert.equal(await conflict.load(),false)
+ assert.equal(conflict.record('after',[1,2,3]),false)
+})

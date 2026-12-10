@@ -91,7 +91,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   assert.equal(catalog.status(),200,'The real signed-in owner catalog must work with transport writes disabled')
   assert.deepEqual((await catalog.json()).runs,[])
   const gate=coachPage.locator('[data-my-coach-greeting-gate="merlin"]')
-  // The owner pilot has five quick offers, not the legacy course
+  // Approved unbound portrait has four quick offers, not the legacy course
   // selector. Verify the real signed-in surface before entering the selected
   // course. The disclosed Relax action opens the existing native entry; an
   // unavailable provider must still deny voice before microphone acquisition.
@@ -151,6 +151,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   assert.deepEqual(unexpectedVoice,[])
   await quickNativePanel.getByRole('button',{name:'Back to session selection',exact:true}).click()
   await expect(quickNativePanel).toHaveCount(0)
+  await expect(coachPage.locator('[data-my-coach-live-dialogue] > header')).toBeVisible()
   await expect(quickCoaching).toBeEnabled()
   await expect(quickCoaching).toHaveAttribute('aria-describedby','hh-quick-native-voice')
   const quickUrl=coachPage.url(),quickDocument=await coachPage.evaluate(()=>performance.timeOrigin)
@@ -160,7 +161,41 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await quickCoaching.click()
   const quickClarity=quickNativePanel.locator('[data-coach-native-rehearsal="clarity"]')
   await expect(quickClarity).toBeVisible({timeout:15000})
-  await expect(quickClarity.locator('select')).toHaveValue('clarity_day_1')
+  await expect(quickClarity.locator('[data-native-session-picker]')).toHaveValue('clarity_day_1')
+  await expect(quickClarity.locator('[data-native-session-picker]')).toBeDisabled()
+  await expect(quickClarity.locator('[data-coaching-effect-phase="before"] select')).toHaveCount(3)
+
+  // Owner-approved full-bleed native dialogue. No provider success, client
+  // microphone or writes are needed to exercise the real signed-in layout.
+  const nativeHero=quickClarity.locator('[data-native-hero-expanded]')
+  const nativeHeader=coachPage.locator('[data-my-coach-live-dialogue] > header')
+  await expect(nativeHeader).toBeHidden()
+  await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
+  const originalViewport=coachPage.viewportSize()
+  if(originalViewport){
+   for(const width of [320,354,390,430]){
+    await coachPage.setViewportSize({width,height:844})
+    await expect.poll(async()=>nativeHero.evaluate(hero=>{
+     const b=hero.getBoundingClientRect(),dock=hero.querySelector('[data-coach-call-dock]').getBoundingClientRect()
+     const shell=hero.closest('[data-my-coach-live-dialogue]').getBoundingClientRect()
+     const picker=hero.parentElement.querySelector('select').getBoundingClientRect()
+     const view=window.visualViewport?.height||window.innerHeight
+     return Math.abs(b.left-shell.left)<=2&&Math.abs(b.width-shell.width)<=2&&
+       b.height>=view-8&&dock.bottom<=b.bottom-5&&dock.top>=b.top&&
+       dock.left>=b.left&&dock.right<=b.right&&picker.top>=b.bottom&&
+       [...hero.querySelectorAll('button')].every(button=>{
+        const rect=button.getBoundingClientRect()
+        return rect.width>=43&&rect.height>=43&&rect.left>=b.left&&rect.right<=b.right
+       })
+    }),{timeout:5000,message:'native dialogue fills viewport, controls fit and picker follows portrait at '+width}).toBe(true)
+   }
+   await coachPage.setViewportSize(originalViewport)
+  }
+  const nativeExpand=quickClarity.locator('[data-native-hero-expand]')
+  await nativeExpand.click()
+  await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','false')
+  await nativeExpand.click()
+  await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
   await expect(quickClarity.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
   await expect(quickClarity.locator('[data-coach-microphone-icon]')).toBeDisabled()
   await expectPendingProtocolChecks(quickClarity)

@@ -449,12 +449,12 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    if(audio&&Number.isFinite(audio.duration)&&audio.duration>0){audio.currentTime=Math.max(0,Math.min(audio.duration,Number(value)));setTime(audio.currentTime)}
  }
  function toggleMute(){muteRef.current=!muteRef.current;player.current?.setMuted?.(muteRef.current);setMuted(muteRef.current)}
- function openNativeVoice(program,topic=null,trusted=false){
+ function openNativeVoice(program,topic=null,trusted=false,lifeCoaching=false){
    if(!nativeOwner||entryPending||gate.busy||chosen.current||switching.current)return false
    audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
    setAudioActive(false);setPhase('preview');setPrimaryNotice('');setSheetOpen(false);topicDialog.current?.close()
-   const request={program,topic,accountId,personaId,locale:lang}
-   if(trusted===true){flushSync(()=>setNativeRequest(request));nativeStartRef.current?.start(true)}
+   const request={program,topic,accountId,personaId,locale:lang,lifeCoaching}
+   if(trusted===true&&!lifeCoaching){flushSync(()=>setNativeRequest(request));nativeStartRef.current?.start(true)}
    else setNativeRequest(request)
    return true
  }
@@ -584,13 +584,14 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  }
  return <div className={styles.screen} data-my-coach-greeting-gate={personaId}
    data-greeting-phase={phase}>
-   {selectedNative&&<div ref={nativePanel} data-coach-native-entry-panel><button type="button" className={styles.nativeCallBack} onClick={()=>setNativeRequest(null)}><ArrowLeft size={18} aria-hidden="true"/>{({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a elegir sesión'})[lang]}</button><AntiStressNativeRehearsal ref={nativeStartRef} key={accountId+':'+personaId+':'+lang+':'+selectedNative.program+':'+(selectedNative.topic||'')} accountId={accountId} personaId={personaId} locale={lang} program={selectedNative.program} initialTopic={selectedNative.topic} onBack={()=>setNativeRequest(null)}/></div>}
+   {selectedNative&&<div ref={nativePanel} data-coach-native-entry-panel><button type="button" className={styles.nativeCallBack} onClick={()=>setNativeRequest(null)}><ArrowLeft size={18} aria-hidden="true"/>{({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a elegir sesión'})[lang]}</button><AntiStressNativeRehearsal ref={nativeStartRef} key={accountId+':'+personaId+':'+lang+':'+selectedNative.program+':'+(selectedNative.topic||'')} accountId={accountId} personaId={personaId} locale={lang} program={selectedNative.program} initialTopic={selectedNative.topic} lifeCoaching={selectedNative.lifeCoaching===true} onBack={()=>setNativeRequest(null)}/></div>}
    {!selectedNative&&<>
    <div className={styles.firstView}>
      {directCoaching?<section data-coach-direct-coaching data-coach-direct-goal={directGoalCoaching?'true':undefined}>
        <Link className={styles.nativeCallBack} href={coachSessionHref(lang,personaId)} prefetch={false}><ArrowLeft size={18} aria-hidden="true"/>{t.back}</Link>
        <h2>{quickTitle} · {label}</h2>
        <p>{primaryLabel}</p>
+       {directGoalCoaching&&<p className={styles.freeNotice}>{({ru:'Детальный сценарий цели · 15 вопросов. Используется существующий приватный режим; отдельный живой голос доступен только при подтверждённой поддержке провайдера.',en:'Detailed goal scenario · 15 questions. Uses the existing private mode; native live voice requires verified provider support.',es:'Escenario detallado de metas · 15 preguntas. Usa el modo privado existente; la voz en directo requiere soporte verificado del proveedor.'})[lang]}</p>}
        {readyForLive&&<p className={styles.freeNotice} id="hh-direct-coaching-voice">{liveNotice}</p>}
        {(launchIntent.kind==='authorize'||directGoalCoaching&&!accountSaving)?<button type="button" className={styles.nativeCallEntry} data-coach-direct-coaching-sign-in disabled={entryPending||gate.busy} onClick={authorizeDirectCoaching}>{({ru:'Войти и продолжить',en:'Sign in to continue',es:'Iniciar sesión para continuar'})[lang]}</button>:
        <button type="button" className={styles.nativeCallEntry} data-coach-direct-coaching-start data-coach-greeting-session-id={selectedTopic||undefined} disabled={primaryDisabled||!playerReady} aria-describedby={readyForLive?'hh-direct-coaching-voice':undefined} onClick={event=>choosePrimarySession(event.nativeEvent.isTrusted)}>{launchIntent.kind==='completed'?ui.done:actionLabel}</button>}
@@ -626,7 +627,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
             <button type="button" className={styles.approvedQuickButton} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-quick-native-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={21} aria-hidden="true"/><strong>Express Relax</strong><small>7 × 5 min</small><ChevronRight size={19} aria-hidden="true"/></button>
             {!nativeOwner&&<button type="button" className={styles.approvedQuickButton} data-coach-quick-goal data-coach-greeting-session-id={selectedTopic||undefined} disabled={primaryDisabled} aria-describedby={nativeOwner?'hh-quick-native-voice':readyForLive?'hh-quick-course-voice':undefined} onClick={event=>choosePrimarySession(event.nativeEvent.isTrusted)}><MessageCircle size={21} aria-hidden="true"/><strong>Express Coaching</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></button>}
             {nativeOwner&&<>
-              <button type="button" className={styles.approvedQuickButton} data-coach-quick-life data-coach-greeting-session-id={QUICK_LIFE_NATIVE_SESSION} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-describedby="hh-quick-native-voice" onClick={event=>openNativeVoice('clarity',QUICK_LIFE_NATIVE_SESSION,event.nativeEvent.isTrusted)}><MessageCircle size={21} aria-hidden="true"/><strong>{QUICK_COACHING_LABELS[lang].life}</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></button>
+              <button type="button" className={styles.approvedQuickButton} data-coach-quick-life data-coach-greeting-session-id={QUICK_LIFE_NATIVE_SESSION} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-describedby="hh-quick-native-voice" onClick={event=>openNativeVoice('clarity',QUICK_LIFE_NATIVE_SESSION,event.nativeEvent.isTrusted,true)}><MessageCircle size={21} aria-hidden="true"/><strong>{QUICK_COACHING_LABELS[lang].life}</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></button>
               <Link className={styles.approvedQuickButton} data-coach-quick-goal href={quickGoalCoachingHref(lang,personaId)} prefetch={false}><Target size={21} aria-hidden="true"/><strong>{QUICK_COACHING_LABELS[lang].goal}</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></Link>
             </>}
             <Link className={styles.approvedQuickButton} data-coach-quick-pro-relax href={coachCourseLaunchHref(lang,'advanced-anti-stress',personaId)} prefetch={false}><Flower2 size={21} aria-hidden="true"/><strong>Pro: Relax Program</strong><small>8 sessions</small><ChevronRight size={19} aria-hidden="true"/></Link>

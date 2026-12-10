@@ -443,7 +443,7 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  assert.match(approved,/<button type="button"[^>]*data-coach-quick-goal[^>]*onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/)
  assert.match(greeting,/restoredTopic:quickLanding\?null:restoredTopic/)
  assert.match(greeting,/router.push\(quickLanding\?href\+'&entry=express-coaching':href\)/)
- assert.match(greeting,/\{directCoaching\?<section data-coach-direct-coaching>/)
+ assert.match(greeting,/\{directCoaching\?<section data-coach-direct-coaching data-coach-direct-goal=/)
  assert.match(greeting,/\(!greetingStarted&&!directCoaching\)/)
  assert.match(approved,/id="hh-quick-course-voice">\{liveNotice\}/)
  assert.match(approved,/aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
@@ -690,7 +690,7 @@ test('signed-out direct Express entry requests authentication without starting a
  const run=Function('scope','with(scope){'+source+';authorizeDirectCoaching()}')
  for(const lang of ['ru','en','es']){
   const calls=[]
-  const scope={directCoaching:true,accountSaving:false,launchIntent:{kind:'authorize',action:'clarity_day_2'},entryPending:false,
+  const scope={directCoaching:true,directGoalCoaching:false,accountSaving:false,launchIntent:{kind:'authorize',action:'clarity_day_2'},entryPending:false,
    gate:{busy:false,begin:action=>calls.push(action)},chosen:{current:false},switching:{current:false},lang,
    onStart:()=>assert.fail('Authentication must not start a session'),openNativeVoice:()=>assert.fail('Authentication must not start voice')}
   run(scope)

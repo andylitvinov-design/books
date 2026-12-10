@@ -84,3 +84,43 @@ test('feedback is not a closed saved attempt without explicit finish',()=>{
  assert.equal(nativeCompletionCheckpoint(spec,declined,'complete',false),'complete')
  assert.equal(nativeCompletionCheckpoint(spec,permitted,'neutral_anchor',false),'neutral_anchor')
 })
+
+test('owner reproduction: repeated final readiness is one confirmation even with a redundant coach question',()=>{
+ const gate=createNativeCompletionGate('ru',{coaching:true})
+ gate.observe([client('Хочу закончить сессию'),coach('Спасибо. Готовы ли вы завершить сессию? ')],{turnComplete:true})
+ assert.equal(gate.confirmed(),false)
+ assert.equal(gate.awaitingConfirmation(),true)
+ gate.observe([client('Готов. Так готов.'),coach('Спасибо за разговор. Всего доброго. Готовы ли вы завершить сессию?')],{turnComplete:true})
+ assert.equal(gate.confirmed(),true)
+ assert.equal(gate.awaitingConfirmation(),false)
+})
+for(const [locale,question,repeat,negative,request,hardStop] of [
+ ['ru','Вы готовы завершить сессию?','Да, да, готов','Да, но хочу продолжить','Хочу закончить сессию','Стоп'],
+ ['en','Are you ready to end the session?','Yes, yes, ready','Yes, but continue','I want to end the session','Stop'],
+ ['es','¿Estás lista para terminar la sesión?','Sí, sí, estoy lista','Sí, pero quiero continuar','Quiero terminar la sesión','Pare']
+]){
+ test(locale+' coaching close: one audible question, explicit answer, urgent stop',()=>{
+  const gate=createNativeCompletionGate(locale,{coaching:true})
+  gate.observe([client(request)])
+  assert.equal(gate.confirmed(),false)
+  gate.observe([coach(question)],{turnComplete:true,coachAudio:false})
+  assert.equal(gate.awaitingConfirmation(),false)
+  gate.observe([client(repeat)])
+  assert.equal(gate.confirmed(),false)
+  gate.observe([coach(question)],{turnComplete:true})
+  assert.equal(gate.awaitingConfirmation(),true)
+  gate.observe([client(negative)])
+  assert.equal(gate.confirmed(),false)
+  gate.observe([coach(question)],{turnComplete:true})
+  gate.observe([client(repeat,true),coach(question)],{turnComplete:true})
+  assert.equal(gate.confirmed(),false)
+  assert.equal(gate.awaitingConfirmation(),true)
+  gate.observe([client(repeat),coach(question)],{turnComplete:true})
+  assert.equal(gate.confirmed(),true)
+  assert.equal(gate.awaitingConfirmation(),false)
+  gate.reset()
+  gate.observe([client(hardStop)])
+  assert.equal(gate.confirmed(),true)
+  assert.match(nativeCompletionInstruction(locale,{coaching:true}),/do not ask for confirmation again/)
+ })
+}

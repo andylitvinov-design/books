@@ -53,6 +53,9 @@ import {understandCoachingTurn} from '@/lib/personal-coaching/coaching-turn-unde
 import styles from './my-coach-live-dialogue.module.css'
 import callStyles from './my-coach-call-dock.module.css'
 import MyCoachEarlyExit from './my-coach-early-exit'
+import CoachingEffectAfter,{CoachingEffectInputs} from './coaching-effect-rating'
+import {COACHING_EFFECT_EMPTY,validCoachingEffectScope} from '@/lib/coaching/coaching-effect.mjs'
+import {createCoachingEffectRecorder} from '@/lib/coaching/coaching-effect-recorder.mjs'
 import {coachCompletionDestination,coachEarlyExitDestination,coachShouldOfferEarlyExit} from '@/lib/coaching/coach-early-exit.mjs'
 import {BASIC_GOAL_MEASURED_RELEASE,BASIC_GOAL_MEASURED_VERSION} from '@/lib/coaching/basic-coaching-measurements.mjs'
 import BasicGoalTelegramCompletion from './basic-goal-telegram-completion'
@@ -540,6 +543,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [draftRecovery,setDraftRecovery]=useState(null)
   const draftRecoveryRef=useRef(null)
   const [freshRecovery,setFreshRecovery]=useState(null)
+  const [goalEffectBefore,setGoalEffectBefore]=useState(null),goalEffectRecorder=useRef(null)
   const [trainingPreview,setTrainingPreview]=useState(null)
   const freshRecoveryRef=useRef(null)
   const freshRecoveryAttempt=useRef(null)
@@ -3535,7 +3539,12 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         setAllowOpeningPrior(false);setEntryMemoryGrant(null);setStagedMemory(null);setContextPaused(true)
       }
       if(enterCoachingFromGreeting(prepared.intent,{...prepared.options,confirmedFresh:true,recoveryProtocolId:prepared.scope.protocolId,courseTemplate:directRecovery.current.template(prepared.scope)})!==true)throw Error('RECOVERY_ENTRY_CHANGED')
-      setFreshRecovery(null)
+      if(prepared.id==='goal_result'&&validCoachingEffectScope('goal',prepared.scope.courseScenarioVersion)&&protocolIdRef.current===prepared.scope.protocolId){
+        const recorder=createCoachingEffectRecorder({fetcher:appFetch,accountId:prepared.owner,sessionId:prepared.scope.protocolId,sessionKind:'goal',scenarioVersion:prepared.scope.courseScenarioVersion,locale:conversationLang,fresh:true})
+        goalEffectRecorder.current=recorder
+        if(goalEffectBefore?.id===prepared.scope.protocolId)recorder?.record('before',goalEffectBefore.values)
+      }
+      setGoalEffectBefore(null);setFreshRecovery(null)
     }catch{
       if(freshRecoveryAttempt.current===prepared&&protocolOwnerRef.current===prepared.owner&&draftMountedRef.current)
         setFreshRecovery({...prepared,status:'error'})
@@ -3797,6 +3806,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               </button>}
           </>}
           {freshRecovery.status==='ready'&&!freshRecovery.native&&<>
+            {freshRecovery.id==='goal_result'&&validCoachingEffectScope('goal',freshRecovery.scope.courseScenarioVersion)&&<CoachingEffectInputs kind="goal" locale={conversationLang} values={goalEffectBefore?.id===freshRecovery.scope.protocolId?goalEffectBefore.values:COACHING_EFFECT_EMPTY} onChange={values=>setGoalEffectBefore({id:freshRecovery.scope.protocolId,values})}/>}
             <p>{privateCoachEntryText(freshRecovery.preview,conversationLang)||({ru:'Можно начать новую сессию.',en:'You can start a new session.',es:'Puedes comenzar una nueva sesión.'})[lang]}</p>
             <button type="button" onClick={()=>void confirmFreshSession()}>{(['unavailable','disabled'].includes(freshRecovery.preview.kind)?
               {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>
@@ -4840,6 +4850,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             alt="" width={78} height={78}/>
           <div><h2>{ratingUi.title}</h2><strong>{name}</strong><p>{ratingUi.subtitle}</p></div>
         </div>
+        {selectedCourseId==='goal_result'&&protocolSaved&&protocolOwnerReady&&validCoachingEffectScope('goal',courseScenarioVersion)&&<CoachingEffectAfter key={protocolOwnerRef.current+':'+protocolIdRef.current} recorder={goalEffectRecorder.current} accountId={protocolOwnerRef.current} sessionId={protocolIdRef.current} kind="goal" scenarioVersion={courseScenarioVersion} locale={conversationLang} disabled={ratingSaving}/>}
         <div className={styles.ratingStars} role="group" aria-label={ratingUi.stars}>
           {[1,2,3,4,5].map(value=><button key={value} type="button"
             aria-label={value+' / 5'} aria-pressed={rating.stars===value}
