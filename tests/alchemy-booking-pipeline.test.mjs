@@ -71,14 +71,31 @@ test('server checks practitioner/RLS, prevents double booking and separates paym
 })
 
 
+test('messenger-only contact UI never starts the hidden legacy booking status request', () => {
+  const chooser = read('components/contact-channel-chooser.tsx')
+  const policy = read('lib/crm/website-messenger-only.mjs')
+  const effect = chooser.slice(chooser.indexOf('// Never trust a typed name'), chooser.indexOf('async function checkBookingStatus()'))
+  assert.match(effect,/if \(!bookingSku \|\| websiteMessengerOnlyUi\(\)\) return;\s*const request = startBookingStatusRequest\(/)
+  assert.doesNotMatch(effect,/\bfetch\s*\(/)
+  assert.match(effect,/return \(\) => request\.cancel\(\)/)
+  assert.match(effect,/status\.bookingSku !== bookingSku/)
+  assert.match(effect,/setBookingConfirmed\(status\.booked === true\)/)
+  assert.match(chooser,/if \(websiteMessengerOnlyUi\(\)\) return <div data-contact-channel-chooser/)
+  assert.match(policy,/NEXT_PUBLIC_HH_WEBSITE_MESSENGER_ONLY!=="false"/)
+  const explicit = chooser.slice(chooser.indexOf('async function checkBookingStatus()'), chooser.indexOf('async function checkBookingStatus()')+1500)
+  assert.match(explicit,/fetch\("\/api\/service-enquiries\/booking-status"/)
+  assert.match(explicit,/status\.bookingSku !== bookingSku/)
+})
+
+
 test('automatic booking status reuses the shared bounded read and retains signed booking and lifecycle guards',()=>{
   const chooser=read('components/contact-channel-chooser.tsx')
   const helper=read('lib/browser/optional-document-json-get.js')
-  const start=chooser.indexOf('const request = startBookingStatusRequest')
+  const start=chooser.indexOf('// Never trust a typed name')
   const end=chooser.indexOf('async function checkBookingStatus()',start)
   assert.ok(start>0&&end>start)
   const effect=chooser.slice(start,end)
-  assert.match(chooser,/if \(!bookingSku\) return;/)
+  assert.match(effect,/if \(!bookingSku \|\| websiteMessengerOnlyUi\(\)\) return;\s*const request = startBookingStatusRequest\(/)
   assert.match(effect,/status\.bookingSku !== bookingSku/)
   assert.match(effect,/typeof status\.referenceCode !== "string"/)
   assert.match(effect,/setBookingConfirmed\(status\.booked === true\)/)
