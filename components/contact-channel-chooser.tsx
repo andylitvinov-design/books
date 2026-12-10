@@ -15,6 +15,7 @@ import { telegramEnquiryUrlFromWhatsApp } from "@/lib/whatsapp-enquiry";
 import { readOrganicEventReferral, withOrganicEventReferral } from "@/lib/organic-event-referrals";
 import { readPaidAdReferral, withPaidAdReferral } from "@/lib/paid-ad-referrals";
 import { RECEIPT_SESSION_KEY } from "@/lib/practitioners/enquiry-receipt.mjs";
+import { startBookingStatusRequest } from "@/lib/browser/optional-document-json-get.js";
 import styles from "./contact-channel-chooser.module.css";
 import {MandatoryMessengerActions} from "@/components/mandatory-messenger-actions";
 import {websiteMessengerOnlyUi} from "@/lib/crm/website-messenger-only.mjs";
@@ -289,18 +290,16 @@ export function ContactChannelChooser({
     // Messenger-only renders no booking/payment controls. Do not start a
     // private status lookup on that hidden legacy form or during its teardown.
     if (!bookingSku || websiteMessengerOnlyUi()) return;
-    let active = true;
-    fetch("/api/service-enquiries/booking-status", {
-      credentials: "same-origin", cache: "no-store",
-    }).then(response => response.ok ? response.json() : null)
-      .then(status => {
-        if (!active || !status || status.bookingSku !== bookingSku ||
-            !/^HH-[A-F0-9]{12}$/.test(status.referenceCode || "")) return;
-        setSaved({ saved: true, referenceCode: status.referenceCode });
-        setBookingConfirmed(status.booked === true);
-        setBookingStartsAt(status.booked === true && typeof status.startsAt === "string" ? status.startsAt : null);
-      }).catch(() => { /* No signed proof or offline: never unlock payment. */ });
-    return () => { active = false; };
+    const request = startBookingStatusRequest((status: {
+      bookingSku?: string; referenceCode?: string; booked?: boolean; startsAt?: unknown;
+    }) => {
+      if (!status || status.bookingSku !== bookingSku ||
+          typeof status.referenceCode !== "string" || !/^HH-[A-F0-9]{12}$/.test(status.referenceCode)) return;
+      setSaved({ saved: true, referenceCode: status.referenceCode });
+      setBookingConfirmed(status.booked === true);
+      setBookingStartsAt(status.booked === true && typeof status.startsAt === "string" ? status.startsAt : null);
+    });
+    return () => request.cancel();
   }, [bookingSku, enquiryResetKey]);
 
   async function checkBookingStatus() {

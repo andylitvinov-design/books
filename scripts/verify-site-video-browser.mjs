@@ -423,7 +423,9 @@ try {
           await expect(block.locator('a[href^="https://app.heygen.com"]')).toHaveCount(0)
           const endpoint = new URL('/api/public/english-intro-video?videoId='+
             encodeURIComponent(englishMasterId), origin)
-          const reply = await context.request.get(endpoint.href,{timeout:15000})
+          // Only an isolated idempotent receipt read may retry a transport reset.
+          // Playwright maxRetries retries ECONNRESET, never a non-200 response.
+          const reply = await context.request.get(endpoint.href,{timeout:15000,maxRetries:live?0:1})
           assert.equal(reply.status(),200,'Exact EN source lookup must respond')
           const data=await reply.json()
           assert.ok(data?.youtubeId===null||

@@ -1,5 +1,5 @@
 'use client'
-import {useCallback,useEffect,useImperativeHandle,useRef,useState} from 'react'
+import {useCallback,useEffect,useImperativeHandle,useId,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver} from '@/lib/coaching/native-journal-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
@@ -7,7 +7,7 @@ import {createNativeReviewedAutosave,nativeReviewedSaveSession,nativeProtocolRev
 import styles from './native-rehearsal-protocol.module.css'
 import {expressRelaxLesson} from '@/lib/coaching/express-relax.mjs'
 import {nativeEntryCheckLabel} from '@/lib/coaching/native-resume-voice-choice.mjs'
-import {nativeVisibleProtocolFields} from '@/lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeVisibleProtocolFields,nativeProtocolSnapshotMatches} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
 
 const copy={
@@ -16,9 +16,9 @@ const copy={
 }
 const empty={state:'idle',revision:0,reviewed:[],saved:[],excluded:[]}
 const draftCopy={
- ru:{title:'Черновой протокол · история ответов',notice:'Здесь исходные ответы из диалога, включая ответы, которые требуют уточнения. Проверенные ответы появляются в чистовом протоколе.',unassigned:'Тема требует уточнения',candidate:'Ответ ожидает проверки',unresolved:'Исходный ответ · требует проверки',recognition_uncertain:'Распознавание не подтверждено',provisional:'Распознанный фрагмент · ожидает завершения'},
- en:{title:'Draft protocol · answer history',notice:'Original replies from the dialogue remain here, including replies that need clarification. Reviewed replies appear in the final protocol.',unassigned:'Topic needs clarification',candidate:'Reply awaiting review',unresolved:'Original reply · needs review',recognition_uncertain:'Recognition not verified',provisional:'Recognized fragment · awaiting completion'},
- es:{title:'Protocolo borrador · historial de respuestas',notice:'Aquí se conservan las respuestas originales del diálogo, incluidas las que necesitan aclaración. Las respuestas revisadas aparecen en el protocolo final.',unassigned:'Tema por aclarar',candidate:'Respuesta pendiente de revisión',unresolved:'Respuesta original · pendiente de revisión',recognition_uncertain:'Reconocimiento sin verificar',provisional:'Fragmento reconocido · pendiente de finalizar'}
+ ru:{title:'Черновой протокол · история ответов',notice:'Здесь исходные ответы из диалога, включая ответы, которые требуют уточнения. Проверенные ответы появляются в чистовом протоколе.',unassigned:'Тема требует уточнения',candidate:'Ответ ожидает проверки',suggested:'Предложенное соответствие · проверьте',unresolved:'Исходный ответ · требует проверки',recognition_uncertain:'Распознавание не подтверждено',provisional:'Распознанный фрагмент · ожидает завершения'},
+ en:{title:'Draft protocol · answer history',notice:'Original replies from the dialogue remain here, including replies that need clarification. Reviewed replies appear in the final protocol.',unassigned:'Topic needs clarification',candidate:'Reply awaiting review',suggested:'Suggested field · verify',unresolved:'Original reply · needs review',recognition_uncertain:'Recognition not verified',provisional:'Recognized fragment · awaiting completion'},
+ es:{title:'Protocolo borrador · historial de respuestas',notice:'Aquí se conservan las respuestas originales del diálogo, incluidas las que necesitan aclaración. Las respuestas revisadas aparecen en el protocolo final.',unassigned:'Tema por aclarar',candidate:'Respuesta pendiente de revisión',suggested:'Campo sugerido · revisar',unresolved:'Respuesta original · pendiente de revisión',recognition_uncertain:'Reconocimiento sin verificar',provisional:'Fragmento reconocido · pendiente de finalizar'}
 }
 export function NativeDraftProtocolHistory({spec,snapshot}){
  const attempts=snapshot?.draftAttempts
@@ -29,10 +29,39 @@ export function NativeDraftProtocolHistory({spec,snapshot}){
   <p>{t.notice}</p>
   <ol>{attempts.map(attempt=><li key={attempt.sequence} data-native-draft-answer={attempt.sequence} data-native-draft-field={attempt.fieldId??'unassigned'} data-native-draft-state={attempt.state}>
    <strong>{fields.get(attempt.fieldId)||t.unassigned}</strong>
-   <p><small>{t[attempt.state]||t.unresolved}{attempt.settled===false&&attempt.state!=='recognition_uncertain'?' · '+t.provisional:''}</small></p>
+   <p><small>{attempt.binding==='review_suggestion'&&attempt.state==='candidate'?t.suggested:t[attempt.state]||t.unresolved}{attempt.settled===false&&attempt.state!=='recognition_uncertain'?' · '+t.provisional:''}</small></p>
    <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{attempt.text}</p>
   </li>)}</ol>
  </section>
+}
+// The history and field checklist remain mounted under the same session controller.
+const protocolTabsCopy={
+ ru:{label:'Протокол сессии',final:'Чистовой',draft:'Черновой',empty:'Исходные ответы появятся здесь по ходу разговора.'},
+ en:{label:'Session protocol',final:'Reviewed',draft:'Draft',empty:'Original replies will appear here during the conversation.'},
+ es:{label:'Protocolo de sesión',final:'Revisado',draft:'Borrador',empty:'Las respuestas originales aparecerán aquí durante la conversación.'}
+}
+export function NativeProtocolTabs({spec,snapshot,children}){
+ const t=protocolTabsCopy[spec.locale]||protocolTabsCopy.en,id=useId()
+ const [tab,setTab]=useState('final')
+ const select=(value)=>setTab(value)
+ function onKeyDown(event){
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return
+  event.preventDefault()
+  const next=event.key==='Home'?'final':event.key==='End'?'draft':tab==='final'?'draft':'final'
+  select(next)
+  event.currentTarget.querySelector('[data-native-protocol-tab="'+next+'"]')?.focus()
+ }
+ return <>
+  <div className={styles.protocolTabs} role="tablist" aria-label={t.label} onKeyDown={onKeyDown}>
+   {['final','draft'].map(value=><button key={value} type="button" role="tab" id={id+'-'+value+'-tab'} aria-controls={id+'-'+value+'-panel'} aria-selected={tab===value} tabIndex={tab===value?0:-1} data-native-protocol-tab={value} onClick={()=>select(value)}>{t[value]}</button>)}
+  </div>
+  <div className={styles.protocolTabPanel} role="tabpanel" id={id+'-draft-panel'} aria-labelledby={id+'-draft-tab'} tabIndex={0} hidden={tab!=='draft'} data-native-protocol-tab-panel="draft">
+   {snapshot?.draftAttempts?.length?<NativeDraftProtocolHistory spec={spec} snapshot={snapshot}/>:<p>{t.empty}</p>}
+  </div>
+  <div className={styles.protocolTabPanel} role="tabpanel" id={id+'-final-panel'} aria-labelledby={id+'-final-tab'} tabIndex={0} hidden={tab!=='final'} data-native-protocol-tab-panel="final">
+   {children}
+  </div>
+ </>
 }
 export function ProtocolFieldChecks({ru,row,checked,persisted}){
  const recorded=Boolean(row)
@@ -44,15 +73,17 @@ export function ProtocolFieldChecks({ru,row,checked,persisted}){
   <span hidden data-native-save-check={persisted?'true':'false'}/>
  </span>
 }
-export default function NativeRehearsalProtocol({spec,snapshot,accountId,running=false,reviewStateRef,reviewOnlyEntry=null}){
+export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,accountId,running=false,reviewStateRef,reviewOnlyEntry=null}){
+ const snapshot=nativeProtocolSnapshotMatches(spec,incomingSnapshot)?incomingSnapshot:null
  const mini=spec.mode==='relax-preferences',ru=spec.locale==='ru'
  const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Проверенные нейтральные варианты автоматически сохраняются после записи черновика, если автосохранение включено. Согласия подтверждаются отдельно. Самооценка напряжения сохраняется отдельно в этой же записи только после вашего подтверждения. Черновая расшифровка сохраняется отдельно и перепроверяется.':'Only neutral exercise choices appear here. Verified neutral choices are saved after draft storage when automatic saving is enabled. Consent is confirmed separately. Your optional tension rating is saved to the same entry only with your confirmation. The draft transcript is saved separately and rechecked.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',saving:ru?'Сохраняем ответы…':'Saving answers…',saved:ru?'Ответы сохранены в Daybook.':'Exercise choices saved in Daybook.',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale],controller=useRef(null)
- const [status,setStatus]=useState(empty),[reviewRejected,setReviewRejected]=useState(false)
- const excluded=status.excluded??[]
+ const [scopedStatus,setScopedStatus]=useState(null),[reviewRejected,setReviewRejected]=useState(false)
  const controllerScope=useRef(null)
  const sessionId=snapshot?.id
+ const status=scopedStatus?.sessionId===sessionId&&scopedStatus?.accountId===accountId&&scopedStatus?.spec===spec?scopedStatus.value:empty
+ const excluded=status.excluded??[]
  useEffect(()=>{
-  if(!sessionId||!accountId){setStatus(empty);return}
+  if(!sessionId||!accountId){setScopedStatus(null);return}
   const reviewOnly=Boolean(reviewOnlyEntry)
   const item=nativeReviewedSaveSession({sessionId,accountId,spec,...(reviewOnly?{reviewOnly:true,minimumRevision:reviewOnlyEntry.revision}:{}),create:()=>{
    const timezone=reviewOnlyEntry?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -61,7 +92,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
    return createNativeReviewedAutosave({sessionId,accountId,spec,timezone,localDay,...(reviewOnly?{restored:reviewOnlyEntry,reviewOnly:true}:{}),stage:saver.stage,save:(draft,operation,context)=>saver.save(draft,operation,context)})
   }})
   controller.current=item;controllerScope.current={sessionId,accountId,spec}
-  const unsubscribe=item.subscribe(setStatus)
+  const unsubscribe=item.subscribe(value=>setScopedStatus({sessionId,accountId,spec,value}))
   const retry=()=>{if(item.status().state==='error')void item.flush()}
   window.addEventListener('online',retry)
   return ()=>{unsubscribe();window.removeEventListener('online',retry);if(controller.current===item){controller.current=null;controllerScope.current=null}}
@@ -110,7 +141,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
   <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{visibleFields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}{invalidated.size>0&&<> · {ru?'Требуют уточнения: ':'Need clarification: '}{invalidated.size}</>}</p>
   {!rows.length&&<p>{running?(ru?'Ответы появятся в полях по ходу разговора.':'Answers will appear in these fields during the conversation.'):(ru?'Шаблон занятия загружен. Ответы появятся после начала диалога.':'Session template loaded. Answers will appear once the conversation begins.')}</p>}
   {entrySection||<p className={styles.compactSummary} data-native-entry-check-pending>{ru?'Фаза 0 · Проверка сессии: ожидает подтверждения сохранения.':'Phase 0 · Session entry: awaiting confirmed storage.'}</p>}
-  <NativeDraftProtocolHistory spec={spec} snapshot={snapshot}/>
+  <NativeProtocolTabs key={sessionId||"pending"} spec={spec} snapshot={snapshot}>
   {compactGroups.map(group=>{
    // Render the exact selected lesson template independently of speech capture.
    const fields=visibleFields.filter(field=>group.fields.includes(field.id))
@@ -134,13 +165,14 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
   {status.state==='saving'&&<p role="status">{t.saving}</p>}
   {status.state==='saved'&&storedCount>0&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook?program=express-relax#express-protocol-'+spec.coachId}>{t.archive}</a></p>}
   {status.state==='error'&&<><p role="alert">{t.error}</p><button className={styles.save} type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
+  </NativeProtocolTabs>
  </section>
  return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={lesson?spec.version:undefined} aria-label={t.title}>
   {lesson&&<h3>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>}
   <p>{t.notice}</p>
   <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{visibleFields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}{invalidated.size>0&&<> · {ru?'Требуют уточнения: ':'Need clarification: '}{invalidated.size}</>}</p>
   {entrySection||<p className={styles.compactSummary} data-native-entry-check-pending>{ru?'Фаза 0 · Проверка сессии: ожидает подтверждения сохранения.':'Phase 0 · Session entry: awaiting confirmed storage.'}</p>}
-  <NativeDraftProtocolHistory spec={spec} snapshot={snapshot}/>
+  <NativeProtocolTabs key={sessionId||"pending"} spec={spec} snapshot={snapshot}>
   {spec.stages.filter(stage=>!lesson||visibleFields.some(field=>field.stage===stage.id)).map(stage=>{
    const fields=visibleFields.filter(field=>field.stage===stage.id)
    return <section key={stage.id} className={styles.stage} data-native-protocol-stage={stage.id}>
@@ -162,6 +194,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
   {status.state==='saving'&&<p role="status">{t.saving}</p>}
   {status.state==='saved'&&storedCount>0&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook'+(lesson?'?program=express-relax#express-protocol-'+spec.coachId:'')}>{t.archive}</a></p>}
   {status.state==='error'&&<><p role="alert">{t.error}</p><button className={styles.save} type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
+  </NativeProtocolTabs>
 
  </section>
 }

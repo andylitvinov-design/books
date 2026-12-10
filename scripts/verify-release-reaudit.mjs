@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit, expect } from '@playwright/test';
 import { classifyCspNavigationCancellation, traverseCspHistory } from './csp-navigation-diagnostics.mjs';
 import { verifyAboutPlayerHydration } from './about-player-hydration-probe.mjs';
+import { publicRouteFailureSummary, publicAuditHostResources } from './public-route-failure-evidence.mjs';
 
 const origin = process.env.REAUDIT_ORIGIN || 'http://127.0.0.1:3123';
 const url = new URL(origin);
@@ -46,7 +47,7 @@ const scopedCabinetRule = '.cabinet-landing-shell .hh-test-mode-grid';
 
 async function check(name, detail, fn) {
   try { const extra = await fn(); results.push({ name, ...detail, ok: true, ...extra }); return true; }
-  catch (error) { results.push({ name, ...detail, ok: false, error: String(error.message).slice(0, 1800) }); return false; }
+  catch (error) { results.push({ name, ...detail, ok: false, errorName: error.name, error: String(error.message).slice(0, 1800) }); return false; }
 }
 async function assertCspPublicHome(page) {
   await verifyMyCoachHome(page, 'en');
@@ -193,8 +194,18 @@ async function exercise(engine, browserType, width) {
       body: JSON.stringify({ error: 'PRACTITIONERS_UNAVAILABLE' }),
     });
   });
-  const publicDiagnostics = { pageErrors: [], requests: [], responses: [], failedRequests: [], checkpoints: [], lifecycle: [], statsResponses: [], statsFetch: [] };
+  const publicDiagnostics = { pageErrors: [], requests: [], responses: [], failedRequests: [], checkpoints: [], lifecycle: [], statsResponses: [], statsFetch: [], browserEvents: [], hostResources: [] };
   let publicPhase = 'initial';
+  let publicStage = 'initial';
+  const recordBrowserEvent = type => {
+    publicDiagnostics.browserEvents.push({ type, time: Date.now(), stage: publicStage });
+    if (publicDiagnostics.browserEvents.length > 16) publicDiagnostics.browserEvents.shift();
+  };
+  const captureHostResources = reason => {
+    publicDiagnostics.hostResources.push({ reason, time: Date.now(), stage: publicStage, ...publicAuditHostResources() });
+    if (publicDiagnostics.hostResources.length > 4) publicDiagnostics.hostResources.shift();
+  };
+  browser.on('disconnected', () => recordBrowserEvent('browser-disconnected'));
   await context.addInitScript({ content: catalogStatsDiagnosticSource() });
   await context.addInitScript(() => {
     if (window.top !== window) return;
@@ -220,6 +231,8 @@ async function exercise(engine, browserType, width) {
   const createPublicPage = async () => {
   const errors = [];
   const page = await context.newPage();
+  page.on('crash', () => recordBrowserEvent('page-crash'));
+  page.on('close', () => recordBrowserEvent('page-close'));
   attachCatalogStatsResponseDiagnostic(page, origin, publicDiagnostics.statsResponses);
   page.on('pageerror', error => {
     errors.push(String(error.message).slice(0, 300));
@@ -255,11 +268,15 @@ async function exercise(engine, browserType, width) {
   let publicPageState = await createPublicPage();
   let page = publicPageState.page;
   let errors = publicPageState.errors;
+  captureHostResources('public-lane-start');
   const settlePublicDocument = async stage => {
     // A previously reached Playwright networkidle state can precede hydration's
     // queued Next prefetches. Observe their actual completion after hydration,
     // including requests triggered by poster scrolling, before replacing a page.
-    if (await page.locator('body[data-fast-home]').count()) {
+    publicStage = stage + ':document-kind';
+    const fastHome = await page.locator('body[data-fast-home]').count();
+    publicStage = stage + ':hydration';
+    if (fastHome) {
       await expect.poll(() => page.evaluate(() => document.documentElement.dataset.homeInteractive === 'true'),
         { timeout: 15000 }).toBe(true);
     } else {
@@ -268,6 +285,7 @@ async function exercise(engine, browserType, width) {
     }
     let frameTimer = null;
     try {
+      publicStage = stage + ':animation-frames';
       // WebKit may stall requestAnimationFrame on a background or suspended page.
       // Fail this real release check explicitly rather than hanging the 35-minute job.
       await Promise.race([
@@ -280,6 +298,7 @@ async function exercise(engine, browserType, width) {
       if (frameTimer !== null) clearTimeout(frameTimer);
     }
     try {
+      publicStage = stage + ':request-settlement';
       await expect.poll(() => publicPageState.pendingPublicRequests.size === 0 && Date.now() - publicPageState.lastPublicRequestActivity >= 500, { timeout: 15000, message: 'Hydrated public document requests must finish before the next audit navigation' }).toBe(true);
     } catch (error) {
       // Keep the full settlement gate. Emit bounded, query-free request
@@ -305,12 +324,57 @@ async function exercise(engine, browserType, width) {
   };
   try {
     for (const [path, locale] of routes) {
+      publicStage = 'route-setup';
       // The Maya hub is audited fully, but in a new tab to avoid retaining
       // the previous eighteen WebKit document/reader render trees.
       const routeTimer = setTimeout(() => {
-        console.error('[release-reaudit] ROUTE_STALLED ' + engine + '/' + width + ' ' + path +
-          ' after 90s; checkpoints=' + JSON.stringify(publicDiagnostics.checkpoints.slice(-4)));
-        process.exit(1); // Fatal: do not count unverified route as passing.
+        console.error('[release-reaudit] ROUTE_STALLED ' + engine + '/' + width +
+          ' after 90s; stage=' + publicStage);
+        try {
+          captureHostResources('route-watchdog');
+          // A stalled renderer cannot answer another evaluate or screenshot.
+          // Preserve only bounded host-side observations before the fatal exit.
+          const safeUrl = value => {
+            if (typeof value !== 'string') return null;
+            try {
+              const url = new URL(value, origin);
+              if (!['http:', 'https:'].includes(url.protocol)) return null;
+              const image = url.pathname === '/_next/image' ? url.searchParams.get('url') : null;
+              return { origin: url.origin.slice(0, 256), pathname: url.pathname.slice(0, 512),
+                imageSource: image && image.length <= 512 && /^\/(?:images|academy|videos)\/[a-zA-Z0-9_./-]+$/.test(image) && !image.includes('..') ? image : null };
+            } catch { return null; }
+          };
+          const requestRow = row => ({ phase: safeUrl(row.phase), time: row.time,
+            url: safeUrl(row.url), method: row.method, resourceType: row.resourceType });
+          const pending = [...publicPageState.pendingPublicRequests].slice(0, 25).map(request => {
+            try { return { url: safeUrl(request.url()), method: request.method(), resourceType: request.resourceType() }; }
+            catch { return { unavailable: true }; }
+          });
+          const snapshot = {
+            schema: 'HH_PUBLIC_ROUTE_STALL_V1', engine, width, route: safeUrl(path), stage: publicStage, timeoutMs: 90000,
+            firstFailure: publicDiagnostics.firstFailure || null,
+            browserEvents: publicDiagnostics.browserEvents.slice(-16),
+            hostResources: publicDiagnostics.hostResources.slice(-4),
+            pendingRequests: publicPageState.pendingPublicRequests.size, pending,
+            quietForMs: Date.now() - publicPageState.lastPublicRequestActivity,
+            pageErrorCount: publicDiagnostics.pageErrors.length,
+            requests: publicDiagnostics.requests.slice(-25).map(requestRow),
+            responses: publicDiagnostics.responses.slice(-25).map(requestRow),
+            failedRequests: publicDiagnostics.failedRequests.slice(-25).map(requestRow),
+            checkpoints: publicDiagnostics.checkpoints.slice(-8).map(row => ({ type: row.type, stage: row.stage,
+              path: safeUrl(row.path), time: row.time, pendingRequests: row.pendingRequests,
+              hydrated: row.state?.hydrated, readyState: row.state?.readyState })),
+            // These are explicitly the last successful reads, not a fabricated
+            // current-document lifecycle snapshot from an unresponsive renderer.
+            lastReadLifecycle: publicDiagnostics.lifecycle.slice(-20).map(row => ({ type: row.type, time: row.time,
+              url: safeUrl(row.url), readyState: row.readyState, persisted: row.persisted })),
+          };
+          writeFileSync(`${evidence}/${label}-${engine}-${width}-route-stall.json`, JSON.stringify(snapshot, null, 2));
+        } catch {
+          console.error('[release-reaudit] ROUTE_STALL_EVIDENCE_WRITE_FAILED');
+        } finally {
+          process.exit(1); // Fatal: do not count unverified route as passing.
+        }
       }, 90000);
       if (path === '/books/maya-tradition') {
         console.info('[release-reaudit] isolating real Maya hub after previous navigations');
@@ -339,14 +403,27 @@ async function exercise(engine, browserType, width) {
         // The Services catalog keeps requesting nonessential content after first paint.
         // Use document readiness, then the existing full hydration, lifecycle,
         // CSP, image-decoding and pending-request assertions below. No silent pass.
+        publicStage = 'navigation';
         const response = await page.goto(origin + path, {
           waitUntil: (path.endsWith('/services') || path.endsWith('/services?assist=quiz')) ? 'domcontentloaded' : 'networkidle',
           timeout: 35000,
         });
         console.info('[release-reaudit] navigated ' + engine + '/' + width + ': ' + path);
         assert.equal(response.status(), 200);
+        publicStage = 'main-visible';
         await page.locator('main').first().waitFor();
         await settlePublicDocument('before-assertions');
+        publicStage = 'assertions';
+        if (['/?lang=en', '/?lang=ru', '/es'].includes(path)) {
+          const home = await verifyMyCoachHome(page, locale);
+          const portrait = home.locator('[data-my-coach-human-card="andrey-litvinov"] img');
+          await expect(portrait).toHaveCount(1);
+          const image = await portrait.elementHandle();
+          const source = new URL(await decodeReadyPoster(image, expect));
+          assert.equal(source.origin, new URL(origin).origin, 'Human portrait remains a public local asset');
+          assert.match(source.pathname, /^\/images\/holistic-house\/portrait-static\/andy-\d+-[a-f0-9]+\.webp$/, 'Human portrait must not require a runtime image transform');
+          await page.evaluate(() => scrollTo(0, 0));
+        }
         // The approved Home must not receive these private/reader route styles.
         if (path.startsWith('/?lang=') || path === '/es') {
           assert.equal(await hasScopedStyle(page, scopedReaderRule), false, 'Home must not load reader-specific CSS');
@@ -422,6 +499,7 @@ async function exercise(engine, browserType, width) {
         }
         await settlePublicDocument('before-next-navigation');
         assert.deepEqual(errors, [], 'No page errors after public poster decoding and scrolling');
+        publicStage = 'before-next-navigation:lifecycle-read';
         publicDiagnostics.lifecycle = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__publicAuditLifecycle') || '[]'));
         assert.deepEqual(publicDiagnostics.lifecycle.filter(event => ['window-error', 'unhandled-rejection'].includes(event.type)), [], 'No uncaught errors before leaving the public document');
         return { ...state, posterWarnings };
@@ -429,6 +507,20 @@ async function exercise(engine, browserType, width) {
       if (!routePassed) {
         // Retain the fatal route result and its evidence, then isolate later
         // routes from requests belonging to the failed, departed document.
+        publicDiagnostics.firstFailure ??= publicRouteFailureSummary(results.at(-1), { origin, stage: publicStage });
+        publicDiagnostics.checkpoints.push({ type: 'route-failure', stage: publicStage, path, time: Date.now() });
+        // This synchronous host write must precede every cleanup browser RPC:
+        // a timed-out renderer can also hang evaluate/close until the watchdog.
+        try {
+          captureHostResources('first-failed-check');
+          writeFileSync(`${evidence}/${label}-${engine}-${width}-first-failure.json`, JSON.stringify({
+            schema: 'HH_PUBLIC_ROUTE_FAILURE_V1', engine, width,
+            firstFailure: publicDiagnostics.firstFailure,
+            browserEvents: publicDiagnostics.browserEvents.slice(-16),
+            hostResources: publicDiagnostics.hostResources.slice(-4),
+          }, null, 2));
+        } catch { console.error('[release-reaudit] FIRST_FAILURE_EVIDENCE_WRITE_FAILED'); }
+        publicStage = 'failed-route-retirement';
         const lifecycle = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__publicAuditLifecycle') || '[]')).catch(() => []);
         publicDiagnostics.retiredDocuments ??= [];
         publicDiagnostics.retiredDocuments.push({ path, lifecycle, statsFetch: await page.evaluate(() => JSON.parse(sessionStorage.getItem('__catalogStatsDiagnostic') || '[]')).catch(() => []), pendingRequests: publicPageState.pendingPublicRequests.size });
@@ -872,69 +964,56 @@ async function exercise(engine, browserType, width) {
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe), undefined, 'Leaving private must load a new public document');
           await cspPage.evaluate(() => { window.__cspDocumentProbe = 'public-home-before-about'; });
           // My Coach and the programs-only Support mobile screen intentionally
-          // have no visible legacy menu. Follow Support's real Diagnostics link,
-          // then the actual public review page's navigation to About.
+          // have no visible legacy menu. Resources now opens Soul Alchemy.
+          // Select the real Health tab and open the existing consultation disclosure,
+          // then use its reviewed public service link and that page's About menu.
           await cspPage.locator('[data-hh-unified-dock] [data-unified-dock-item="services"]').click();
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await waitForDocument();
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','My Coach to Support stays same-policy');
-          // Resources opens the Soul track by default. The actual homeopathy
-          // disclosure and link belong to Health, not the default Soul track.
-          // Follow the same public UI a visitor uses before testing history.
-          const healthTrack = cspPage.locator('[data-alchemy-track-tab="wu-xing"]');
-          await expect(healthTrack).toHaveCount(1);
-          await expect(healthTrack).toBeVisible();
-          await healthTrack.click();
-          await expect(healthTrack).toHaveAttribute('aria-pressed', 'true');
+          const healthTab = cspPage.locator('[data-alchemy-track-tab="wu-xing"]');
+          await expect(healthTab).toHaveCount(1);
+          await expect(healthTab).toBeVisible();
+          await healthTab.click();
+          await expect(healthTab).toHaveAttribute('aria-pressed', 'true');
           await expect(cspPage.locator('[data-profile-space-dashboard]')).toHaveAttribute('data-alchemy-track', 'wu-xing');
-          const therapy = cspPage.locator('details[data-support-individual-therapy]');
-          await expect(therapy).toHaveCount(1);
-          await expect(therapy.locator('summary')).toBeVisible();
-          await therapy.locator('summary').click();
-          const diagnosticsLink = therapy.locator('[data-express-part="homeopathy"] a[href="/en/services/alchemy-of-soul"]');
-          await expect(diagnosticsLink).toHaveCount(1);
-          await expect(therapy).toHaveAttribute('open', '');
-          // The opened disclosure inserts a lazy catalogue ABOVE this link.
-          // On rapid WebKit navigation, mere visibility can precede that layout change.
-          await expect(therapy.locator('[data-goal-homeopathy-slides]')).toBeVisible({ timeout: 20000 });
-          await expect(diagnosticsLink).toBeVisible();
-          await diagnosticsLink.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
-          await expect.poll(() => diagnosticsLink.evaluate(el => new Promise(resolve => {
-            const hit = () => {
-              const r = el.getBoundingClientRect();
-              return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
-            };
-            const a = hit();
-            requestAnimationFrame(() => requestAnimationFrame(() => {
-              const b = hit();
-              resolve(el.isConnected && b.width > 0 && b.height > 0 &&
-                Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 &&
-                Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1 &&
-                b.x >= 0 && b.x < innerWidth && b.y >= 0 && b.y < innerHeight &&
-                el.contains(document.elementFromPoint(b.x, b.y)));
-            }));
-          })), { timeout: 20000, message: 'Soul Alchemy link must settle after lazy layout and receive the click' }).toBe(true);
+          const individualServices = cspPage.locator('details[data-support-individual-therapy]');
+          await expect(individualServices).toHaveCount(1);
+          await expect(individualServices.locator('summary')).toBeVisible();
+          await individualServices.locator('summary').click();
+          await expect(individualServices).toHaveAttribute('open', '');
+          // The catalogue and the permanent CTA must arrive in the same render.
+          // Explicitly require the real loaded catalogue, not its timeout fallback.
+          await expect(individualServices).toHaveAttribute('data-therapy-catalogue-state', 'ready', { timeout: 12000 });
+          await expect(individualServices.locator('[data-goal-homeopathy-slides]')).toBeVisible();
+          const publicServiceLink = individualServices.locator('[data-express-part="homeopathy"] a[href="/en/services/alchemy-of-soul"]');
+          await expect(publicServiceLink).toHaveCount(1);
+          await expect(publicServiceLink).toBeVisible();
           await cspPage.evaluate(() => {
-            window.__hhAlchemyClickEvidence = null;
-            document.addEventListener('click', event => {
-              const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-              window.__hhAlchemyClickEvidence = { href: link?.getAttribute('href') || null, trusted: event.isTrusted };
-            }, { capture: true, once: true });
+            window.__hhResourceServiceClicks = [];
+            for (const type of ['pointerdown', 'pointerup', 'click']) {
+              document.addEventListener(type, event => {
+                const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+                const rect = anchor?.getBoundingClientRect();
+                window.__hhResourceServiceClicks.push({type, trusted:event.isTrusted, href:anchor?.getAttribute('href') || null,
+                  x:event.clientX, y:event.clientY, rect:rect?{x:rect.x,y:rect.y,width:rect.width,height:rect.height}:null});
+              }, {capture:true,once:true});
+            }
           });
-          await diagnosticsLink.click();
+          await publicServiceLink.click();
           try {
-            await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul', { timeout: 20000 });
-          } catch (error) {
-            const clickEvidence = await cspPage.evaluate(() => window.__hhAlchemyClickEvidence).catch(() => null);
-            throw new Error(`${error.message}; alchemyClick=${JSON.stringify(clickEvidence)}`);
+            await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul');
+          } catch(error) {
+            const evidence = await cspPage.evaluate(()=>window.__hhResourceServiceClicks).catch(()=>null);
+            throw new Error(`${error.message}; resourceServiceClick=${JSON.stringify(evidence)}`);
           }
-          const actualAlchemyClick = await cspPage.evaluate(() => window.__hhAlchemyClickEvidence);
-          assert.equal(actualAlchemyClick?.href, '/en/services/alchemy-of-soul');
-          assert.equal(actualAlchemyClick?.trusted, true);
-          await expect(cspPage.locator('main[data-core-service-detail="alchemy"]')).toBeVisible();
+          const serviceClick=await cspPage.evaluate(()=>window.__hhResourceServiceClicks?.find(event=>event.type==='click'));
+          assert.equal(serviceClick?.href,'/en/services/alchemy-of-soul');
+          assert.equal(serviceClick?.trusted,true);
+          await expect(cspPage.locator('main[data-core-service-detail="alchemy"][data-alchemy-soul-landing]')).toBeVisible();
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
-          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','Resources Soul Alchemy stays same-policy');
+          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','Resources service stays same-policy');
           await expect(cspPage.locator('.site-main-menu-trigger')).toBeVisible();
           await cspPage.locator('.site-main-menu-trigger').click();
           const publicAbout = cspPage.locator('.site-main-menu-more [data-nav-item="about"]');
@@ -958,7 +1037,7 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),
-            'public-home-before-about', 'Alchemy About preserves same-policy soft navigation');
+            'public-home-before-about', 'Resources service About preserves same-policy soft navigation');
           const actualAboutClick = await cspPage.evaluate(() => window.__hhAboutClickEvidence);
           assert.equal(actualAboutClick?.href, '/en/about');
           assert.equal(actualAboutClick?.trusted, true);
@@ -979,8 +1058,8 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
           await expect.poll(() => cspPage.evaluate(() => window.__cspInitDocumentProbe), { message: 'Restored interrupted router must be replaced with a fresh document' }).not.toBe(interruptedDocumentProbe);
-          historyPhase = 'back-to-alchemy';
-          await traverseHistory('back', '/en/services/alchemy-of-soul', 'public-video', 'main[data-core-service-detail="alchemy"]');
+          historyPhase = 'back-to-resource-service';
+          await traverseHistory('back', '/en/services/alchemy-of-soul', 'public-video', 'main[data-core-service-detail="alchemy"][data-alchemy-soul-landing]');
           await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
@@ -1010,8 +1089,8 @@ async function exercise(engine, browserType, width) {
           await traverseHistory('forward', '/en/services', 'public-video', 'main[data-support-programs-only]');
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await waitForDocument();
-          historyPhase = 'forward-to-alchemy';
-          await traverseHistory('forward', '/en/services/alchemy-of-soul', 'public-video', 'main[data-core-service-detail="alchemy"]');
+          historyPhase = 'forward-to-resource-service';
+          await traverseHistory('forward', '/en/services/alchemy-of-soul', 'public-video', 'main[data-core-service-detail="alchemy"][data-alchemy-soul-landing]');
           await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();

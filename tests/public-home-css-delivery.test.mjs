@@ -221,19 +221,40 @@ test('deferred directories and known closed controls retain their roots, visible
  assert.equal(result,'.hero{color:red}');
 });
 
-test('deferred card identity only selects artwork and suppresses fallback glyphs',async()=>{
- const {default:postcss}=await import('postcss');
- const css=postcss.parse(readFileSync(new URL('../components/my-coach-catalog.module.css',import.meta.url),'utf8'));
+// This contract runs before npm install. Inspect the actual flat, literal
+// artwork rules, including selector lists and rules inside media blocks.
+// Reject unsupported nested declarations rather than silently skipping them.
+function assertCardIdentityArtwork(css){
+ const source=css.replace(/\/\*[\s\S]*?\*\//g,'');
  let inspected=0;
- css.walkRules(rule=>{
+ for(const rule of source.matchAll(/([^{}]+)\{/g)){
   // Descendant avatar decorations are omitted with their nodes. This contract
   // protects the retained portrait container's size and containing block.
-  if(!rule.selectors.some(selector=>/^\.cardPortrait\[data-persona=[^\]]+\]$/.test(selector.trim())))return;
+  if(!rule[1].split(',').some(selector=>/^\.cardPortrait\[data-persona=[^\]]+\]$/.test(selector.trim())))continue;
   inspected++;
-  rule.walkDecls(decl=>{
-   if(decl.prop==='font-size'&&decl.value==='0')return;
-   assert.match(decl.prop,/^background(?:-(?:image|size|position|repeat))?$/,rule.selector+' must keep its containing block independent of card identity');
-  });
- });
+  const start=rule.index+rule[0].length,end=source.indexOf('}',start);
+  assert.notEqual(end,-1,'unterminated card identity rule');
+  const body=source.slice(start,end);
+  assert.doesNotMatch(body,/[{\\]/,'card identity contract requires flat literal declarations');
+  for(const raw of body.split(';').map(value=>value.trim()).filter(Boolean)){
+   const declaration=raw.match(/^([a-z-]+)\s*:\s*(.+)$/s);
+   assert.ok(declaration,'unsupported card identity declaration: '+raw);
+   const [,property,value]=declaration;
+   if(property==='font-size'&&value.replace(/\s*!important\s*$/,'').trim()==='0')continue;
+   assert.match(property,/^background(?:-(?:image|size|position|repeat))?$/,rule[1].trim()+' must keep its containing block independent of card identity');
+  }
+ }
  assert.ok(inspected>0,'expected the actual directory artwork selectors');
+}
+test('deferred card identity only selects artwork and suppresses fallback glyphs',()=>{
+ assertCardIdentityArtwork(readFileSync(new URL('../components/my-coach-catalog.module.css',import.meta.url),'utf8'));
+});
+test('card identity guard rejects geometry mutations in grouped and media rules',()=>{
+ const css=readFileSync(new URL('../components/my-coach-catalog.module.css',import.meta.url),'utf8');
+ const selectors='.avatarLarge[data-persona=mira],.cardPortrait[data-persona=mira]';
+ assertCardIdentityArtwork(css+'@media(min-width:1px){'+selectors+'{background-image:url("/portrait.webp");font-size:0!important}}');
+ for(const declaration of ['position:absolute','inset:0','width:100vw','height:100vh','transform:translateY(-100vh)','font-size:12px']){
+  assert.throws(()=>assertCardIdentityArtwork(css+'@media(min-width:1px){'+selectors+'{'+declaration+'}}'),/containing block independent/);
+ }
+ assert.throws(()=>assertCardIdentityArtwork(css+selectors+'{background:none;& .child{position:absolute}}'),/flat literal declarations/);
 });
