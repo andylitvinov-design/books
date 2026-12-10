@@ -47,8 +47,8 @@ import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeVerifiedRawReady} from '@/lib/coaching/native-verified-promotion.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
-import {chooseResume,resumeContinueQuestion,resumeChoiceCue,resumeLiveNavigationCue,resumeNavigationReplyCue,resumeAcknowledgementCue,directResumeAcknowledgementMatches,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
-import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_HEADER,nativeSemanticNavigationEnabled,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeExplicitNavigationFallback,nativeNavigationResponse,takeNativeNavigationRepair} from '@/lib/coaching/native-semantic-navigation.mjs'
+import {chooseResume,resumeContinueQuestion,resumeChoiceCue,resumeLiveNavigationCue,resumeNavigationReplyCue,resumeAcknowledgementCue,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
+import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_HEADER,nativeSemanticNavigationEnabled,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeExplicitNavigationFallback,nativeNavigationAckMatches,nativeNavigationResponse,takeNativeNavigationRepair} from '@/lib/coaching/native-semantic-navigation.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
 
@@ -976,10 +976,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      }
      if(navigation?.rejected&&navigation.played){r.player.stop();r.inputGate.playbackEnd(performance.now())}
      if(human&&!r.parked&&!suppressed)for(const data of navigation?.audio||[]){
-      if(!semantic||r.semanticNavigation){
-       if(!r.semanticNavigationAck){r.semanticNavigationAck=createResumeAcknowledgement();r.recoveryAck=r.semanticNavigationAck}
-       r.semanticNavigationAck.noteAudio()
-      }
+      // Track the first native PCM even without a semantic tool call.
+      // This is playback evidence only; no action is authorized here.
+      if(!r.semanticNavigationAck){r.semanticNavigationAck=createResumeAcknowledgement();r.recoveryAck=r.semanticNavigationAck}
+      r.semanticNavigationAck.noteAudio()
       if(!r.player.append(data))throw Error()
      }
      if(packet.turnComplete){
@@ -992,7 +992,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
         const action=semantic?(r.semanticNavigation?completeNativeNavigation(r.semanticNavigation,row,navigationContext):nativeExplicitNavigationFallback(row,r.locale,navigationContext)):chooseResume(row?.text,r.locale,{humanSpeech:human,rejected:!row||row.rejected===true,allowContinue:r.pendingRecovery.remaining!==0,continueOffered:r.resumeContinueOffered===true})
        r.resumeContinueOffered=false
        const coachRow=rows.findLast(v=>v.role==='coach')
-       const nativeAckMatches=semantic?Boolean(r.semanticNavigation):Boolean(action&&directResumeAcknowledgementMatches(coachRow,r.locale,action))
+       const nativeAckMatches=nativeNavigationAckMatches(action,coachRow,r.locale,{semanticCandidate:semantic&&Boolean(r.semanticNavigation)})
        if(action&&nativeAckMatches&&navigation?.delivered&&r.semanticNavigationAck){
         // The same native turn supplied the acknowledgement. Verify its audible
         // completion and the journal; never generate a second spoken response.
