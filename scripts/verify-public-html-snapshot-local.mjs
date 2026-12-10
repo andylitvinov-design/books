@@ -352,6 +352,7 @@ async function verifyFirstHeroNetwork(browser,browserName){
   page.on('request',request=>requests.add(new URL(request.url()).pathname));
   const original='/images/holistic-house/my-coach-motion/mira-natural-calm-v2.mp4';
   const anchor='/images/holistic-house/my-coach-motion/reaction-v4/mira-original-contact-anchor-v3.png';
+  const contactPoster='/images/holistic-house/portrait-static/mira-contact-768-ead394491a96.webp';
   await page.route('**'+original,async route=>{await held;await route.continue().catch(()=>{});});
   const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded'});
   assert.equal(response?.status(),200);
@@ -433,13 +434,17 @@ async function verifyFirstHeroNetwork(browser,browserName){
   assert.deepEqual(stable.sources,[original.replace('.mp4','.webp')]);
   assert.ok(!requests.has(anchor),'hidden HD anchor requested during normal opening-to-presence handoff');
   console.log(JSON.stringify({check:'public-hero-post-opening-poster',browser:browserName,...stable,hdAnchorRequested:false}));
-  // Once reduced motion actually hides the verified video, retain the
-  // pre-existing HD contact-frame fallback rather than the lower-res opening.
+  // Verify that the contact-frame WebP decodes when reduced motion hides the video.
   try{
    phase='reduced-motion-fallback';
    await page.emulateMedia({reducedMotion:'reduce'});
-   await page.waitForFunction(expected=>document.querySelector('[data-coach-motion-context="hero"][data-coach-motion-media="mira"] img')?.getAttribute('src')===expected,anchor,{timeout:15000});
-   console.log(JSON.stringify({check:'public-hero-reduced-motion-fallback',browser:browserName,src:anchor}));
+   await page.waitForFunction(expected=>document.querySelector('[data-coach-motion-context="hero"][data-coach-motion-media="mira"] img')?.getAttribute('src')===expected,contactPoster,{timeout:15000});
+   const fallback=hero.locator('img[fetchpriority="high"]');
+   await fallback.evaluate(img=>img.decode());
+   assert.ok(requests.has(contactPoster),'expected the browser to request the contact WebP');
+   assert.ok(!requests.has(anchor),'reduced motion requested the HD anchor');
+   await page.screenshot({path:'artifacts/my-coach-css/'+browserName+'-reduced-motion-contact.png',animations:'disabled'});
+   console.log(JSON.stringify({check:'public-hero-reduced-motion-fallback',browser:browserName,src:contactPoster,hdAnchorRequested:false}));
   }finally{await page.emulateMedia({reducedMotion:'no-preference'});}
   await verifyGenieRailArtwork(page,browserName,'normal-motion');
  }catch(error){
