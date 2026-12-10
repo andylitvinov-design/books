@@ -28,18 +28,19 @@ export default function DiscoveryCourseHub({locale,outline:previewOutline,releas
    const boot=await appFetch('bootstrap?view=portrait')
    if(!mounted.current||token!==epoch.current)return
    const id=boot.account.id
-   if(owner.current&&owner.current!==id){setLessonId(null);setActive(null);setWelcomed(false);pending.current=null}
+   if(owner.current!==id){setSnapshot(null);setLessonId(null);setActive(null);setWelcomed(false);setConsent(false);pending.current=null}
    owner.current=id
    const next=await appFetch(path,undefined,'GET',{accountId:id})
    if(!mounted.current||token!==epoch.current||owner.current!==id)return
    if(!verify(next,id)||!verifiedOutline(next))throw Error('ACCOUNT_CHANGED')
    setSnapshot(next);setStatus('ready')
    if(resume&&next.enrolled){
-    const started=next.progress.find(p=>p.currentRunId)
+    const admitted=new Set(next.battery.modules.flatMap(m=>m.lessons.flatMap(l=>l.tests.filter(t=>t.requestedLanguageAvailable&&t.preferredEditionId).map(t=>t.placementId))))
+    const started=next.progress.find(p=>p.currentRunId&&admitted.has(p.placementId))
     const lesson=started&&next.outline.modules.flatMap(m=>m.lessons).find(l=>l.activities.some(a=>a.id===started.placementId))
     if(lesson){setLessonId(lesson.id);setWelcomed(true);setActive(started.placementId)}
    }
-  }catch(e){if(!mounted.current||token!==epoch.current)return;owner.current=null;setSnapshot(null);setStatus(e?.status===401?'guest':e?.code==='DISCOVERY_NOT_RELEASED'?'preview':'error')}
+  }catch(e){if(!mounted.current||token!==epoch.current)return;owner.current=null;pending.current=null;setSnapshot(null);setLessonId(null);setActive(null);setWelcomed(false);setConsent(false);setStatus(e?.status===401?'guest':e?.code==='DISCOVERY_NOT_RELEASED'?'preview':'error')}
  }
  useEffect(()=>{
   mounted.current=true;void load({resume:true})
