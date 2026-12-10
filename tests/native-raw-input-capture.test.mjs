@@ -49,7 +49,7 @@ function host({personaId='mira',locale='en'}={}){
   state:()=>({recheck:{rows:[]}}),settleLocal:async()=>[],flush:async()=>true,close:()=>{}})
  const r={accountId:'synthetic-raw-owner',personaId,locale,program:'anti-stress',courseSessionId:'anti_stress_mini',ready:true,started:true,entryReady:true,entrySaved:true,tokenRequestStarted:true,closed:false,parked:false,expiresAtMs:Date.now()+60000,
   inputGate:new NativeCoachInputGate(),bargeFence:new NativeBargeFence(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),protocolCapture:createNativeRehearsalCapture(id,spec),captureSpec:spec,
-  completionGate:{confirmed:()=>false,awaitingConfirmation:()=>false,observe:()=>{},reset:()=>{}},attemptClock:{elapsed:()=>1,remaining:()=>200,pause:()=>1,exhausted:()=>false},draftRecorder:writer(),
+  completionGate:{confirmed:()=>false,awaitingConfirmation:()=>false,filterClosingReply:reply=>reply,observe:()=>{},reset:()=>{}},attemptClock:{elapsed:()=>1,remaining:()=>200,pause:()=>1,exhausted:()=>false},draftRecorder:writer(),
   reviewedSave:{status:()=>({saved:[]}),setCursor:()=>true,setElapsed:()=>true,flush:async()=>true},abort:new AbortController(),
   player:{playing:false,append(data){played.push(data);return true},stop:()=>{},setVolume:()=>{}},socket:{readyState:1,bufferedAmount:0,send:packet=>sent.push(JSON.parse(packet)),close:()=>{}},
   view:{active:{current:null},waveRef:{current:null},setters:{}},presentation:{turns:[],drafts:{user:'',assistant:''}}}

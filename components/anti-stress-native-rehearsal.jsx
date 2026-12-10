@@ -314,7 +314,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.view?.stopOwnerSimli?.();r.closed=true;r.ready=false
   r.screenWakeLock?.release();r.parkedAudioDrain?.finish(false);r.parkedAudioDrain=null;r.practiceHoldSocket=null;r.allowMeditationLock=false
   try{r.abort.abort()}catch{}
-  clearTimeout(r.timer);clearTimeout(r.pauseTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
+  clearTimeout(r.timer);clearTimeout(r.completionFarewellTimer);clearTimeout(r.pauseTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
   try{r.socket?.close(1000,'practice ended')}catch{}
   r.token=null;r.resumeHandle=null
@@ -374,7 +374,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  // trusted Play must read back this attempt, not silently create a new one.
  function interruptTransport(r,code='provider',detail=null){
   if(!r||nativeWindow!==r)return
-  if(r.earlyCompleted){stop(r);return}
+  if(r.earlyCompleted||r.completionGate?.confirmed()){stop(r);return}
   const id=nativeInterruptedAttemptId(r)
   if(id)interruptedAttempts.remember(r,id)
   const notice=id?(ru?'Связь прервалась. Сессия не завершена. ':'Connection interrupted. Your session is unfinished. ')+(detail||safeError(t,code)):detail||safeError(t,code)
@@ -397,6 +397,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function finishMiniFarewell(r){
   if(nativeWindow!==r||r.closed||r.earlyCompleted)return
   r.pendingBackgroundAccent=null
+  clearTimeout(r.completionFarewellTimer);r.completionFarewellPending=false
   r.view?.stopOwnerSimli?.();r.earlyCompleted=true;r.ready=false;r.resumeHandle=null
   clearInterval(r.interval);clearTimeout(r.reconnectTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer)
   r.reconnectTimer=null
@@ -405,6 +406,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   releaseCapture(r);r.practicePacer?.reset()
   publish(r,{micReady:false})
   if(!r.player?.playing)stop(r)
+  else r.completionFarewellTimer=setTimeout(()=>{if(nativeWindow===r&&r.earlyCompleted)stop(r)},20000)
  }
  function clearPracticeHold(r){
   if(!r.practiceHoldSocket)return
@@ -414,7 +416,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function park(r,options){
   if(nativeWindow!==r||r.closed)return
   const {keepPractice=false,drainPractice=false}=options||{}
-  if(r.earlyCompleted){stop(r);return}
+  if(r.earlyCompleted||r.completionGate?.confirmed()){stop(r);return}
   preserveFinalNativeInput(r)
   r.pendingBackgroundAccent=null
   r.completionGate?.reset();r.completionTurnAudio=false;r.completionRepairPending=false
@@ -833,6 +835,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   preserveFinalNativeInput(r)
   r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)
   if(r.earlyCompleted)return
+  if(r.completionGate?.confirmed()){finishMiniFarewell(r);return}
   clearPracticeHold(r)
   r.completionGate?.reset();r.completionTurnAudio=false
   if(!canResumeNativePractice(r)){interruptTransport(r);return}
@@ -1030,6 +1033,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     }
     const reply=r.turnDirector?{content:inputObserved,audio:packet.audio}:r.inputGate.filterHumanReply(inputObserved,packet.audio,Date.now())
     Object.assign(reply,r.inputGate.filterOpeningReplay(reply.content,reply.audio))
+    if(!r.parked&&!suppressed)Object.assign(reply,r.completionGate.filterClosingReply(reply,{humanSpeech:r.inputGate.userSpeech,retry:r.completionFarewellPending===true,now:Date.now()}))
     if(reply.audio.length&&!r.parked&&!suppressed){r.practicePacer?.noteAudio();r.completionTurnAudio=true}
     const observed=suppressed&&reply.content?{...reply.content,outputTranscription:undefined,modelTurn:undefined}:reply.content
     r.turnDirector?.observeInput(observed)
@@ -1053,13 +1057,25 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(packet.interrupted){r.turnDirector?.reset();r.reviewCapture?.reset();r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();if(!r.parked)publish(r,{phase:'listening'})}
     if(!packet.interrupted&&!r.parked&&!suppressed)for(const data of reply.audio)if(!r.player.append(data))throw Error()
     if(packet.turnComplete){r.turnDirector?.complete();if(!packet.interrupted&&!r.parked)void r.reviewCapture?.complete(captionRows,r.inputGate.userSpeech);r.inputGate.finishCoachTurn()}
-    if(packet.interrupted){r.completionGate.reset();r.completionTurnAudio=false}
+    if(packet.interrupted){if(r.completionFarewellPending){finishMiniFarewell(r);return}r.completionGate.reset();r.completionTurnAudio=false}
     if(packet.turnComplete){
      const coachAudio=r.completionTurnAudio===true;r.completionTurnAudio=false
-     if(!packet.interrupted&&!r.parked&&!suppressed&&!r.outputMuted){
-      r.completionGate.observe(captionRows,{turnComplete:true,coachAudio})
+     if(!packet.interrupted&&!r.parked&&!suppressed&&(!r.outputMuted||r.completionGate.awaitingConfirmation()||r.completionFarewellPending)){
+      r.completionGate.observe(captionRows,{turnComplete:true,coachAudio:coachAudio&&!r.outputMuted})
       if(r.completionGate.confirmed()){
        r.completionRepairPending=false
+       // The accepted human decision is final. If the buffered model reply
+       // was malformed or silent, request at most one short native farewell
+       // on the existing socket. A failed retry still opens the end modal.
+       if(!coachAudio&&!r.outputMuted&&!r.completionFarewellPending){
+        r.completionFarewellPending=true
+        const cue={realtimeInput:{text:'[APPLICATION FINAL FAREWELL — NOT HUMAN SPEECH OR CONSENT] The client already confirmed completion. Say only one brief thank-you and goodbye in the selected language. Never ask a question or request confirmation. Do not read this control event aloud.'}}
+        try{
+         r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))
+         r.completionFarewellTimer=setTimeout(()=>finishMiniFarewell(r),6000)
+         publish(r,{phase:'thinking',micReady:false});return
+        }catch{}
+       }
        finishMiniFarewell(r);return
       }
       // A delivered readiness question owns the next human turn.
@@ -1403,11 +1419,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(canSend())view.ownerSimliPilot.current?.schedule(samples,startAt,context,canSend)
     },
     onPlaybackClear:()=>r.view?.ownerSimliPilot.current?.clear(),
-    onStart:()=>{if(current()&&!r.parked){if(!r.inputGate.playing){r.duplex.reset();r.player.setVolume(1)}r.inputGate.playbackStart();r.practicePacer?.playbackStart(Date.now());publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(true);return}r.inputGate.playbackEnd(performance.now());if(r.pendingRecovery)r.inputGate.notePhaseZeroProgress(performance.now());r.recoveryAck?.playbackEnd();if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:r.resolvingRecovery||!r.entryReady&&!r.pendingRecovery?'thinking':'listening'})}}},onError:()=>{if(r.parkedAudioDrain){r.parkedAudioDrain.finish(false);return}if(!r.parked)stop(r,'error','playback')}
+    onStart:()=>{if(current()&&!r.parked){if(!r.inputGate.playing){r.duplex.reset();r.player.setVolume(1)}r.inputGate.playbackStart();r.practicePacer?.playbackStart(Date.now());publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(true);return}r.inputGate.playbackEnd(performance.now());if(r.pendingRecovery)r.inputGate.notePhaseZeroProgress(performance.now());r.recoveryAck?.playbackEnd();if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:r.resolvingRecovery||!r.entryReady&&!r.pendingRecovery?'thinking':'listening'})}}},onError:()=>{if(r.earlyCompleted||r.completionGate?.confirmed()){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(false);return}if(!r.parked)stop(r,'error','playback')}
    })
    r.player.setMuted(r.outputMuted)
    const capture=chunk=>{
-    if(!current()||!r.ready||r.parked||r.resolvingRecovery||(!r.entryReady&&!r.pendingRecovery)||r.micMuted||r.socket?.readyState!==1||r.earlyCompleted)return
+    if(!current()||!r.ready||r.parked||r.resolvingRecovery||(!r.entryReady&&!r.pendingRecovery)||r.micMuted||r.socket?.readyState!==1||r.earlyCompleted||r.completionFarewellPending)return
     if(Date.now()>=r.expiresAtMs){finishProviderWindow(r);return}
     // Keep the pending answer bound to its original voiced input. A second
     // microphone turn cannot be mixed into the short final-caption wait.
@@ -1530,7 +1546,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&Math.min(r.expiresAtMs-now,remaining*1000)>10000){
       if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech&&!r.inputGate.isReflecting()){
        // No protocol, pacing or reminder cue competes with a delivered closure question.
-       if(r.completionGate.awaitingConfirmation())return
+       if(r.completionGate.awaitingConfirmation()||r.completionFarewellPending)return
        const verified=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})
        const correction=r.inputGate.mayRepairQuestion()&&!verified?r.protocolCapture?.nextCorrection?.():null
        // Ordinary replies belong to Gemini. Only explicit review and
