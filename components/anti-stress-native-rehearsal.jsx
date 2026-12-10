@@ -559,7 +559,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(!r.started||!r.pendingRecovery&&!r.entryReady){greet(r);return}
   // A trusted return from a paused, already admitted conversation owns one
   // audible continuation. Setup/reconnect may deliver it only if still unsent.
-  if(r.pendingParkedContinuation===r.pauseGeneration&&!r.closed&&!r.earlyCompleted&&!r.parked&&r.ready&&r.entryReady&&!r.pendingRecovery&&r.socket?.readyState===1){
+  if(Number.isSafeInteger(r.pendingParkedContinuation)&&r.pendingParkedContinuation===r.pauseGeneration&&!r.closed&&!r.earlyCompleted&&!r.parked&&r.ready&&r.entryReady&&!r.pendingRecovery&&r.socket?.readyState===1){
    r.pendingParkedContinuation=null
    try{
     const cue=geminiLiveContinueMessage()
