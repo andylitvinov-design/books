@@ -131,3 +131,22 @@ test('finish consent is not bound to a turn containing a rating request or anoth
   assert.equal(gate.awaitingConfirmation(),true)
  }
 })
+
+test('Deep Rest pacing and setup keep private rating and closure out of the feedback turn',async()=>{
+ const {antiStressGuidedVoiceInstruction}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
+ const {antiStressMiniScenario}=await import('../lib/coaching/anti-stress-course.mjs')
+ for(const coachId of deepRestCoachIds)for(const locale of ['ru','en']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true,scenarioReleaseId:DEEP_REST_RELEASE})
+  const text=antiStressGuidedVoiceInstruction(antiStressMiniScenario(locale),locale,coachId,{deepRest:true,releaseId:DEEP_REST_RELEASE})
+  assert.match(text,/separate feedback and explicit readiness-to-finish turns/)
+  const cap=createNativeRehearsalCapture('separate-rating-turn',spec);let now=1000
+  for(const key of ['start_permission','opening_preference','neutral_anchor','practice_permission','practice_feedback']){
+   const f=spec.fields.find(x=>x.id===key)
+   cap.observe({outputTranscription:{text:f.question},turnComplete:true},now++)
+   cap.observe({inputTranscription:{text:f.options[0].value},turnComplete:true},now++)
+  }
+  const cue=cap.verifiedContinuation('practice_feedback')?.realtimeInput?.text
+  assert.ok(cue?.includes(deepRestQuestion(locale)))
+  assert.doesNotMatch(cue,/Называть число вслух не нужно|There is no need to say|Invite optional private self-rating/)
+ }
+})
