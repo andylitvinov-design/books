@@ -7,9 +7,9 @@ const env={HH_COACH_WAN_ENABLED:'true',HH_COACH_WAN_SPEND_APPROVED:'true',REPLIC
 const id='prediction123'
 test('fixed models and bounded, non-user-editable prompts',()=>{
  const i=buildWanInput({mode:'i2v',image})
- assert.equal(i.num_frames,81);assert.equal(i.resolution,'720p');assert.equal(i.disable_safety_checker,undefined)
+ assert.equal(i.num_frames,81);assert.equal(i.resolution,'720p');assert.equal(i.aspect_ratio,'9:16');assert.equal(i.disable_safety_checker,undefined)
  assert.equal(i.interpolate_output,false);assert.match(i.image,/^data:image\/jpeg;/)
- assert.match(buildWanInput({mode:'s2v',image,audio}).audio,/^data:audio\/wav;/)
+ const speech=buildWanInput({mode:'s2v',image,audio});assert.match(speech.audio,/^data:audio\/wav;/);assert.equal(speech.num_frames_per_chunk,81);assert.equal(speech.interpolate,false)
  assert.throws(()=>buildWanInput({mode:'other',image}),/WAN_MODE/)
  assert.throws(()=>buildWanInput({mode:'s2v',image}),/WAN_INPUT_SIZE/)
  assert.throws(()=>buildWanInput({mode:'i2v',image,audio}),/WAN_UNEXPECTED_AUDIO/)

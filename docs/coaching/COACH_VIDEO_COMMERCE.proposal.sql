@@ -37,6 +37,8 @@ alter table app_private.video_credit_charges add constraint hh_xp_v2_sku_price_c
  (sku='cinematic_premium' and credits=1000 and price_version='xp-v2-20261121' and paid_used=0) or
  (sku='coach_reaction' and credits=15 and price_version='coach-video-v1' and paid_used=credits) or
  (sku='coach_support' and credits=30 and price_version='coach-video-v1' and paid_used=credits));
+-- CHECK must not accept NULL through SQL three-valued logic.
+alter table app_private.video_credit_charges add constraint coach_paid_sku_required check(paid_used=0 or (sku is not null and sku in ('coach_reaction','coach_support')));
 alter table app_private.video_credit_charges drop constraint video_credit_spend_breakdown;
 alter table app_private.video_credit_charges add constraint video_credit_spend_breakdown check(
  starter_used+monthly_used+paid_used=credits and ((monthly_used=0 and monthly_period is null) or (monthly_used>0 and monthly_period is not null)) and
@@ -84,11 +86,11 @@ revoke all on app_private.coach_video_cleanup from public,anon,authenticated,ser
 grant select,insert,delete on app_private.coach_video_cleanup to hh_app_backend;
 create policy coach_cleanup_enqueue on app_private.coach_video_cleanup for insert to hh_app_backend with check(account_id=(select auth.uid()) or current_setting('hh.coach_video_worker',true)='verified');
 create policy coach_cleanup_worker on app_private.coach_video_cleanup for all to hh_app_backend using(current_setting('hh.coach_video_worker',true)='verified') with check(current_setting('hh.coach_video_worker',true)='verified');
-create function app_private.coach_video_enqueue_erasure() returns trigger language plpgsql security invoker set search_path='' as $
+create function app_private.coach_video_enqueue_erasure() returns trigger language plpgsql security invoker set search_path='' as $coach_erasure$
 begin
  insert into app_private.coach_video_cleanup(order_id,account_id) values(old.id,old.account_id) on conflict(order_id) do nothing;
  return old;
-end $;
+end $coach_erasure$;
 create trigger coach_video_enqueue_erasure after delete on app_private.coach_video_orders for each row execute function app_private.coach_video_enqueue_erasure();
 revoke execute on function app_private.coach_video_enqueue_erasure() from public,anon,authenticated;
 grant execute on function app_private.coach_video_enqueue_erasure() to hh_app_backend;

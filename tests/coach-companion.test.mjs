@@ -1,3 +1,6 @@
+import './coach-video-commerce.test.mjs'
+import './coach-video-recovery.test.mjs'
+import './coach-wan-provider.test.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {COMPANION_TOPICS,normalizeCompanionRequest,selectCompanionCoach,completedCompanionCourses,companionTestTopic,companionSupportText,companionPractice,companionPreview} from '../lib/app/coach-companion.mjs'

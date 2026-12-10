@@ -61,7 +61,7 @@ test('coach video paid ledger on PG17: verified grant, owner isolation, worker-o
     await db.query(v2.replace(/^\s*begin;\s*$/im,'').replace(/^\s*commit;\s*$/im,''))
     const proposal=await readFile(new URL('../docs/coaching/COACH_VIDEO_COMMERCE.proposal.sql',import.meta.url),'utf8')
     await db.query(proposal.replace(/^\s*begin;\s*$/im,'').replace(/^\s*commit;\s*$/im,''))
-    const owner=randomUUID(),stranger=randomUUID(),op=randomUUID()
+    const owner=randomUUID(),stranger=randomUUID()
     for(const id of [owner,stranger]){
       await db.query('insert into auth.users(id,email) values($1,$2)',[id,id+'@example.invalid'])
       await db.query('insert into auth.sessions(id,user_id) values($1,$1)',[id])
@@ -102,6 +102,7 @@ test('coach video paid ledger on PG17: verified grant, owner isolation, worker-o
     await assert.rejects(worker(owner,grant),codeIs('23505'))
     const hold=()=>db.query("insert into app_private.video_credit_charges(account_id,operation_id,credits,starter_used,monthly_used,paid_used,sku,price_version) values($1,$2,30,0,0,30,'coach_support','coach-video-v1')",[owner,operation])
     await assert.rejects(as('hh_app_backend',owner,hold),codeIs('42501'))
+    await assert.rejects(worker(owner,()=>db.query("insert into app_private.video_credit_charges(account_id,operation_id,credits,starter_used,monthly_used,paid_used,sku,price_version) values($1,$2,30,0,0,30,null,'coach-video-v1')",[owner,randomUUID()])),codeIs('23514'))
     await worker(owner,hold)
     await worker(owner,()=>db.query("insert into app_private.coach_video_orders(id,account_id,operation_id,coach_id,format,topic,locale,credits,status) values($1,$2,$3,'mira','support','rest','ru',30,'submitting')",[video,owner,operation]))
     assert.equal((await as('hh_app_backend',stranger,()=>db.query('select count(*)::int n from app_private.coach_video_orders'))).rows[0].n,0)
