@@ -84,6 +84,16 @@ export function CoachQuickVideoStudio({locale,catalog,ready}:{locale:Locale;cata
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[poll,busy,job?.id,job?.state]);
  function reset(){if(busy||(!terminal(job?.state||"")&&!ack))return;persist(null);setJob(null);setUrl("");setError("");setRecoverId("");setPoll(false);setPaid(false);setRights(false);setAck(false);}
+ const statusLabels={
+  ru:{PENDING:"В очереди",RUNNING:"Генерируется",SUCCEEDED:"Готово",FAILED:"Ошибка",CANCELED:"Отменено",submitted:"В очереди",processing:"Генерируется",succeeded:"Готово",failed:"Ошибка",canceled:"Отменено",unknown:"Не подтверждено",UNKNOWN:"Неизвестно",not_found:"Не найдено",not_submitted:"Не отправлено",submitting:"Отправка"},
+  en:{PENDING:"Queued",RUNNING:"Generating",SUCCEEDED:"Ready",FAILED:"Failed",CANCELED:"Canceled",submitted:"Queued",processing:"Generating",succeeded:"Ready",failed:"Failed",canceled:"Canceled",unknown:"Unconfirmed",UNKNOWN:"Unknown",not_found:"Not found",not_submitted:"Not submitted",submitting:"Submitting"},
+  es:{PENDING:"En cola",RUNNING:"Generando",SUCCEEDED:"Listo",FAILED:"Error",CANCELED:"Cancelado",submitted:"En cola",processing:"Generando",succeeded:"Listo",failed:"Error",canceled:"Cancelado",unknown:"Sin confirmar",UNKNOWN:"Desconocido",not_found:"No encontrado",not_submitted:"No enviado",submitting:"Enviando"}
+ }[locale] as Record<string,string>;
+ const localErrors={
+  ru:{validation:"Проверьте портрет, референс и описание.",source_unavailable:"Проверенный исходник пока недоступен в LIVE.",quote_changed:"Цена изменилась. Проверьте расчёт заново.",unauthorized:"Войдите как владелец.",approval:"Подтвердите права и стоимость."},
+  en:{validation:"Check portrait, reference and prompt.",source_unavailable:"Verified source is not available in LIVE yet.",quote_changed:"Estimate changed. Review the price again.",unauthorized:"Sign in as owner.",approval:"Confirm rights and price."},
+  es:{validation:"Revise el retrato, la referencia y la descripción.",source_unavailable:"La fuente verificada aún no está disponible en LIVE.",quote_changed:"Cambió la estimación. Revise el precio.",unauthorized:"Inicie sesión como propietario.",approval:"Confirme los derechos y el precio."}
+ }[locale] as Record<string,string>;
  const providerUrl=(job?.model||model)==="kling-turbo"?"https://klingai.com/":"https://modelstudio.console.alibabacloud.com/";
  return <section id="coach-quick-video" className="site-video-review-entry" aria-label={t.title} style={{display:"grid",gap:12,overflowWrap:"anywhere"}}>
   <div><strong>{t.title}</strong><p>{t.limit}</p></div>
@@ -101,7 +111,7 @@ export function CoachQuickVideoStudio({locale,catalog,ready}:{locale:Locale;cata
    <button type="button" disabled={!available||!valid||!paid||!rights} onClick={()=>void start()}>{t.generate}</button>
   </fieldset>
   {job&&<div style={{display:"grid",gap:8}}>
-   <strong role="status">{t.status}: {job.state}</strong>
+   <strong role="status">{t.status}: {statusLabels[job.state]||statusLabels.UNKNOWN}</strong>
    <small>{job.id||job.requestId}</small>
    {isPending(job.state)&&<p>{t.pending}</p>}
    {!job.id&&job.state!=="not_submitted"&&<label>{t.manual}<input value={recoverId} maxLength={128} onChange={e=>setRecoverId(e.target.value)} style={{width:"100%"}}/></label>}
@@ -110,7 +120,7 @@ export function CoachQuickVideoStudio({locale,catalog,ready}:{locale:Locale;cata
    {!terminal(job.state)&&<label><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> {t.ack}</label>}
    <button type="button" disabled={busy||(!terminal(job.state)&&!ack)} onClick={reset}>{t.new}</button>
   </div>}
-  {error&&<p role="alert">{error==="download_unavailable"?t.unavailable:error==="limit_or_duplicate"||error==="limit_unavailable"?t.limit:error==="provider_uncertain"||error==="provider_unavailable"?t.unknown:error==="disabled"?t.disabled:error}</p>}
+  {error&&<p role="alert">{error==="download_unavailable"?t.unavailable:error==="limit_or_duplicate"||error==="limit_unavailable"?t.limit:error==="provider_uncertain"||error==="provider_unavailable"?t.unknown:error==="disabled"?t.disabled:(localErrors[error]||t.unknown)}</p>}
   <a href={providerUrl} target="_blank" rel="noopener noreferrer">{t.fallback}</a>
  </section>;
 }

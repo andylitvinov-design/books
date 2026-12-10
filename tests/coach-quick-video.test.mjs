@@ -45,6 +45,7 @@ const ownerInput={model:'wan-motion',coach:'carmen',reference:'mira',requestId:'
 test('owner plan binds immutable first-party media; price rounds actual conservative reference length',()=>{
  const p=planOwnerQuickVideo(ownerInput,{catalog,env:{}})
  assert.equal(p.estimateCents,63);assert.equal(p.duration,5.25)
+ assert.equal(planOwnerQuickVideo({...ownerInput,model:'wan-animate'},{catalog,env:{}}).estimateCents,95)
  assert.equal(p.request.referenceUrl,'https://holistichouse.vercel.app'+catalog.references[0].path)
  assert.throws(()=>planOwnerQuickVideo({...ownerInput,reference:'https://other.example/ref.mp4'},{catalog,env:{}}))
  assert.throws(()=>planOwnerQuickVideo({...ownerInput,coach:'__proto__'},{catalog,env:{}}))
