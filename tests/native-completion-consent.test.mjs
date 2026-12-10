@@ -124,3 +124,46 @@ for(const [locale,question,repeat,negative,request,hardStop] of [
   assert.match(nativeCompletionInstruction(locale,{coaching:true}),/do not ask for confirmation again/)
  })
 }
+
+for(const [locale,question,answer,thanks,repeated,decline] of [
+ ['ru','Готовы ли вы завершить сессию?','Готов. Так готов.','Спасибо за разговор. До встречи!','Спасибо. Готовы ли вы завершить сессию?','Нет'],
+ ['en','Are you ready to finish the session?','Yes','Thank you. Take care!','Thank you. Are you ready to finish the session','No'],
+ ['es','¿Está listo para terminar la sesión?','Sí','Gracias por la conversación. Hasta pronto.','Gracias. ¿Está listo para terminar la sesión?','No']
+]){
+ test(locale+' closure buffers only the final reply and withholds duplicate confirmation before playback',()=>{
+  const gate=createNativeCompletionGate(locale,{coaching:true})
+  const ordinary={content:{outputTranscription:{text:'ordinary'}},audio:['abc']}
+  assert.equal(gate.filterClosingReply(ordinary,{humanSpeech:true}),ordinary)
+  for(const [spoken,valid] of [[thanks,true],[repeated,false]]){
+   gate.reset()
+   gate.observe([coach(question)],{turnComplete:true})
+   const first=gate.filterClosingReply({content:{inputTranscription:{text:answer,finished:true},outputTranscription:{text:spoken}},audio:['first']},{humanSpeech:true})
+   assert.deepEqual(first.audio,[])
+   assert.equal(first.content.outputTranscription,undefined)
+   const last=gate.filterClosingReply({content:{turnComplete:true},audio:['last']},{humanSpeech:true})
+   assert.deepEqual(last.audio,valid?['first','last']:[])
+   assert.equal(last.content.outputTranscription?.text,valid?spoken:undefined)
+   gate.observe([client(answer),...(valid?[coach(spoken)]:[])],{turnComplete:true,coachAudio:valid})
+   assert.equal(gate.confirmed(),true)
+   if(!valid){
+    const retry=gate.filterClosingReply({content:{outputTranscription:{text:thanks},turnComplete:true},audio:['retry']},{retry:true})
+    assert.deepEqual(retry.audio,['retry'])
+    assert.equal(retry.content.outputTranscription.text,thanks)
+   }
+  }
+  gate.reset();gate.observe([coach(question)],{turnComplete:true})
+  const negative=gate.filterClosingReply({content:{inputTranscription:{text:decline,finished:true},outputTranscription:{text:question},turnComplete:true},audio:['normal']},{humanSpeech:true})
+  assert.deepEqual(negative.audio,['normal'])
+  gate.observe([client(decline)],{turnComplete:true})
+  assert.equal(gate.confirmed(),false)
+ })
+}
+test('interim or rejected closure speech is not completion and a reset discards buffered PCM',()=>{
+ const gate=createNativeCompletionGate('ru',{coaching:true})
+ gate.observe([coach('Готовы ли вы завершить сессию?')],{turnComplete:true})
+ gate.filterClosingReply({content:{inputTranscription:{text:'Готов',finished:false},outputTranscription:{text:'Спасибо'},},audio:['old']},{humanSpeech:true})
+ gate.reset()
+ const ordinary={content:{outputTranscription:{text:'Продолжаем'}},audio:['new']}
+ assert.equal(gate.filterClosingReply(ordinary,{humanSpeech:true}),ordinary)
+ assert.equal(gate.confirmed(),false)
+})
