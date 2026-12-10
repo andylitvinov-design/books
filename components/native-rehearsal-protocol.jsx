@@ -20,10 +20,10 @@ const draftCopy={
  en:{title:'Draft protocol · answer history',notice:'Original replies from the dialogue remain here, including replies that need clarification. Reviewed replies appear in the final protocol.',unassigned:'Topic needs clarification',candidate:'Reply awaiting review',suggested:'Suggested field · verify',unresolved:'Original reply · needs review',recognition_uncertain:'Recognition not verified',provisional:'Recognized fragment · awaiting completion'},
  es:{title:'Protocolo borrador · historial de respuestas',notice:'Aquí se conservan las respuestas originales del diálogo, incluidas las que necesitan aclaración. Las respuestas revisadas aparecen en el protocolo final.',unassigned:'Tema por aclarar',candidate:'Respuesta pendiente de revisión',suggested:'Campo sugerido · revisar',unresolved:'Respuesta original · pendiente de revisión',recognition_uncertain:'Reconocimiento sin verificar',provisional:'Fragmento reconocido · pendiente de finalizar'}
 }
-export function NativeDraftProtocolHistory({spec,snapshot}){
+export function NativeDraftProtocolHistory({spec,snapshot,locale=spec.locale}){
  const attempts=snapshot?.draftAttempts
  if(!Array.isArray(attempts)||!attempts.length)return null
- const t=draftCopy[spec.locale]||draftCopy.en,fields=new Map(spec.fields.map(field=>[field.id,field.label]))
+ const t=draftCopy[locale]||draftCopy.en,fields=new Map(spec.fields.map(field=>[field.id,field.label]))
  return <section className={styles.stage} data-native-draft-protocol aria-label={t.title}>
   <h3>{t.title} · {attempts.length}</h3>
   <p>{t.notice}</p>
@@ -52,8 +52,8 @@ function PreviousProtocol({spec,preview}){
   <dl>{preview.fields.map(field=>{const row=preview.rows.find(item=>item.fieldId===field.id);return <div key={field.id} data-native-recovery-preview-field={field.id}><dt className={styles.fieldHeading}><span>{field.label}</span><ProtocolFieldChecks ru={spec.locale==='ru'} row={row} checked={Boolean(row)} persisted={Boolean(row)}/></dt><dd>{row?(row.status==='skipped'?t.skipped:row.value):t.missing}</dd></div>})}</dl>
  </section>
 }
-export function NativeProtocolTabs({spec,snapshot,previousProtocol=null,awaitingChoice=false,children}){
- const t=protocolTabsCopy[spec.locale]||protocolTabsCopy.en,id=useId()
+export function NativeProtocolTabs({spec,snapshot,previousProtocol=null,awaitingChoice=false,tabLocale=spec.locale,draftExtra=null,previousContent=null,children}){
+ const t=protocolTabsCopy[tabLocale]||protocolTabsCopy.en,id=useId()
  const [tab,setTab]=useState('final')
  function onKeyDown(event){
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return
@@ -67,13 +67,14 @@ export function NativeProtocolTabs({spec,snapshot,previousProtocol=null,awaiting
    {protocolTabOrder.map(value=><button key={value} type="button" role="tab" id={id+'-'+value+'-tab'} aria-controls={id+'-'+value+'-panel'} aria-selected={tab===value} tabIndex={tab===value?0:-1} data-native-protocol-tab={value} onClick={()=>setTab(value)}>{t[value]}</button>)}
   </div>
   <div className={styles.protocolTabPanel} role="tabpanel" id={id+'-draft-panel'} aria-labelledby={id+'-draft-tab'} tabIndex={0} hidden={tab!=='draft'} data-native-protocol-tab-panel="draft">
-   {awaitingChoice?<p role="status">{t.waiting}</p>:snapshot?.draftAttempts?.length?<NativeDraftProtocolHistory spec={spec} snapshot={snapshot}/>:<p>{t.empty}</p>}
+   {awaitingChoice?<p role="status">{t.waiting}</p>:snapshot?.draftAttempts?.length?<NativeDraftProtocolHistory spec={spec} snapshot={snapshot} locale={tabLocale}/>:<p>{t.empty}</p>}
+   {!awaitingChoice&&draftExtra}
   </div>
   <div className={styles.protocolTabPanel} role="tabpanel" id={id+'-final-panel'} aria-labelledby={id+'-final-tab'} tabIndex={0} hidden={tab!=='final'} data-native-protocol-tab-panel="final">
    {awaitingChoice?<p role="status">{t.waiting}</p>:children}
   </div>
   <div className={styles.protocolTabPanel} role="tabpanel" id={id+'-previous-panel'} aria-labelledby={id+'-previous-tab'} tabIndex={0} hidden={tab!=='previous'} data-native-protocol-tab-panel="previous">
-   <PreviousProtocol spec={spec} preview={previousProtocol}/>
+   {previousContent??<PreviousProtocol spec={spec} preview={previousProtocol}/>}
   </div>
  </>
 }
@@ -87,7 +88,7 @@ export function ProtocolFieldChecks({ru,row,checked,persisted}){
   <span hidden data-native-save-check={persisted?'true':'false'}/>
  </span>
 }
-export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,accountId,running=false,reviewStateRef,reviewOnlyEntry=null,previousProtocol=null,awaitingChoice=false}){
+export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,accountId,running=false,reviewStateRef,reviewOnlyEntry=null,previousProtocol=null,awaitingChoice=false,tabLocale=spec.locale,draftExtra=null,previousContent=null}){
  const snapshot=!awaitingChoice&&nativeProtocolSnapshotMatches(spec,incomingSnapshot)?incomingSnapshot:null
  const mini=spec.mode==='relax-preferences',ru=spec.locale==='ru'
  const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Проверенные нейтральные варианты автоматически сохраняются после записи черновика, если автосохранение включено. Согласия подтверждаются отдельно. Самооценка напряжения сохраняется отдельно в этой же записи только после вашего подтверждения. Черновая расшифровка сохраняется отдельно и перепроверяется.':'Only neutral exercise choices appear here. Verified neutral choices are saved after draft storage when automatic saving is enabled. Consent is confirmed separately. Your optional tension rating is saved to the same entry only with your confirmation. The draft transcript is saved separately and rechecked.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',saving:ru?'Сохраняем ответы…':'Saving answers…',saved:ru?'Ответы сохранены в Daybook.':'Exercise choices saved in Daybook.',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale],controller=useRef(null)
@@ -155,7 +156,7 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
   <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{visibleFields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}{invalidated.size>0&&<> · {ru?'Требуют уточнения: ':'Need clarification: '}{invalidated.size}</>}</p>
   {!rows.length&&<p>{running?(ru?'Ответы появятся в полях по ходу разговора.':'Answers will appear in these fields during the conversation.'):(ru?'Шаблон занятия загружен. Ответы появятся после начала диалога.':'Session template loaded. Answers will appear once the conversation begins.')}</p>}
   {entrySection||<p className={styles.compactSummary} data-native-entry-check-pending>{ru?'Фаза 0 · Проверка сессии: ожидает подтверждения сохранения.':'Phase 0 · Session entry: awaiting confirmed storage.'}</p>}
-  <NativeProtocolTabs spec={spec} snapshot={snapshot} previousProtocol={previousProtocol} awaitingChoice={awaitingChoice}>
+  <NativeProtocolTabs spec={spec} snapshot={snapshot} previousProtocol={previousProtocol} awaitingChoice={awaitingChoice} tabLocale={tabLocale} draftExtra={draftExtra} previousContent={previousContent}>
   {compactGroups.map(group=>{
    // Render the exact selected lesson template independently of speech capture.
    const fields=visibleFields.filter(field=>group.fields.includes(field.id))
@@ -186,7 +187,7 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
   <p>{t.notice}</p>
   <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{visibleFields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}{invalidated.size>0&&<> · {ru?'Требуют уточнения: ':'Need clarification: '}{invalidated.size}</>}</p>
   {entrySection||<p className={styles.compactSummary} data-native-entry-check-pending>{ru?'Фаза 0 · Проверка сессии: ожидает подтверждения сохранения.':'Phase 0 · Session entry: awaiting confirmed storage.'}</p>}
-  <NativeProtocolTabs spec={spec} snapshot={snapshot} previousProtocol={previousProtocol} awaitingChoice={awaitingChoice}>
+  <NativeProtocolTabs spec={spec} snapshot={snapshot} previousProtocol={previousProtocol} awaitingChoice={awaitingChoice} tabLocale={tabLocale} draftExtra={draftExtra} previousContent={previousContent}>
   {spec.stages.filter(stage=>!lesson||visibleFields.some(field=>field.stage===stage.id)).map(stage=>{
    const fields=visibleFields.filter(field=>field.stage===stage.id)
    return <section key={stage.id} className={styles.stage} data-native-protocol-stage={stage.id}>

@@ -283,3 +283,19 @@ test('native call keeps the shared three-tab component present instead of replac
  assert.doesNotMatch(host,/recoveryPreview\?<section data-native-recovery-protocol-preview/)
  assert.match(host,/previousProtocol\?\.accountId===accountId&&previousProtocol\.personaId===personaId&&previousProtocol\.locale===locale&&previousProtocol\.program===program&&previousProtocol\.courseSessionId===topic/)
 })
+
+
+test('archive slots retain original versions and raw details in their own localized tabs',()=>{
+ const actual=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_1','en',{personaId:'mira'})
+ const shot=nativeDraftPresentation(snapshot(actual),recheckNativeDraftHistory(id,actual,history([{client:'Archive original reply'}],actual)))
+ const html=renderToStaticMarkup(React.createElement(exports.NativeProtocolTabs,{spec:actual,snapshot:shot,tabLocale:'es',
+  previousContent:React.createElement('p',null,'Immutable baseline value'),
+  draftExtra:React.createElement('p',null,'Unconfirmed archive candidate')},React.createElement('p',null,'Saved reviewed value')))
+ const draft=html.indexOf('data-native-protocol-tab-panel="draft"'),final=html.indexOf('data-native-protocol-tab-panel="final"'),previous=html.indexOf('data-native-protocol-tab-panel="previous"')
+ assert.ok(draft>=0&&draft<final&&final<previous)
+ assert.ok(html.indexOf('Archive original reply')>draft&&html.indexOf('Archive original reply')<final)
+ assert.ok(html.indexOf('Unconfirmed archive candidate')>draft&&html.indexOf('Unconfirmed archive candidate')<final)
+ assert.ok(html.indexOf('Saved reviewed value')>final&&html.indexOf('Saved reviewed value')<previous)
+ assert.ok(html.indexOf('Immutable baseline value')>previous)
+ assert.match(html,/>Borrador<\/button>/);assert.match(html,/>Revisado<\/button>/);assert.match(html,/>Anterior<\/button>/)
+})
