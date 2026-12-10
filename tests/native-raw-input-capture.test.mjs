@@ -10,7 +10,7 @@ import {filterGeminiSessionInput,readGeminiLiveServerMessage,geminiLiveDirectorM
 import {nativeBackgroundAccent} from '../lib/coaching/coach-background-director.mjs'
 import {createNativeVoiceSafetyGuard} from '../lib/coaching/native-voice-safety.mjs'
 import {createNativeRehearsalCapture,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
-import {nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
+import {createNativeCompletionGate,nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
 import {isDeepRestSpec} from '../lib/coaching/express-deep-rest.mjs'
 import {createNativeReviewedAutosave,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeDraftPresentation,recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
@@ -49,7 +49,7 @@ function host({personaId='mira',locale='en'}={}){
   state:()=>({recheck:{rows:[]}}),settleLocal:async()=>[],flush:async()=>true,close:()=>{}})
  const r={accountId:'synthetic-raw-owner',personaId,locale,program:'anti-stress',courseSessionId:'anti_stress_mini',ready:true,started:true,entryReady:true,entrySaved:true,tokenRequestStarted:true,closed:false,parked:false,expiresAtMs:Date.now()+60000,
   inputGate:new NativeCoachInputGate(),bargeFence:new NativeBargeFence(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),protocolCapture:createNativeRehearsalCapture(id,spec),captureSpec:spec,
-  completionGate:{confirmed:()=>false,observe:()=>{},reset:()=>{}},attemptClock:{elapsed:()=>1,remaining:()=>200,pause:()=>1,exhausted:()=>false},draftRecorder:writer(),
+  completionGate:{confirmed:()=>false,awaitingConfirmation:()=>false,observe:()=>{},reset:()=>{}},attemptClock:{elapsed:()=>1,remaining:()=>200,pause:()=>1,exhausted:()=>false},draftRecorder:writer(),
   reviewedSave:{status:()=>({saved:[]}),setCursor:()=>true,setElapsed:()=>true,flush:async()=>true},abort:new AbortController(),
   player:{playing:false,append(data){played.push(data);return true},stop:()=>{},setVolume:()=>{}},socket:{readyState:1,bufferedAmount:0,send:packet=>sent.push(JSON.parse(packet)),close:()=>{}},
   view:{active:{current:null},waveRef:{current:null},setters:{}},presentation:{turns:[],drafts:{user:'',assistant:''}}}
@@ -251,6 +251,30 @@ test('native one-shot background correction survives backpressure, partial noise
   assert.equal(f.r.protocolCapture.canPractice(),false)
   assert.deepEqual(f.failures,[])
  }
+})
+
+test('a delivered closure question clears the stale repair, prevents competing application cues and preserves a declined answer',()=>{
+ const f=correctionHost(),gate=createNativeCompletionGate('en')
+ f.r.completionGate=gate
+ f.r.completionRepairPending=true
+ // This host has synthetic audio endpoints. Represent a PCM frame already
+ // delivered in this same turn; the actual socket caption handler owns consent.
+ f.r.completionTurnAudio=true
+ f.ask('Are you ready to finish the practice?')
+ assert.equal(gate.awaitingConfirmation(),true)
+ assert.equal(f.r.completionRepairPending,false)
+ assert.equal(f.r.inputGate.canSend(1000),true)
+ assert.equal(f.r.inputGate.userSpeech,false)
+ assert.equal(f.r.inputGate.isReflecting(),false)
+ const sentBefore=f.sent.length
+ f.tick();f.tick()
+ assert.equal(f.sent.length,sentBefore,'no reminder or correction may compete with the closure question')
+ const rawBefore=clients(f).length
+ f.voiced();f.emit({inputTranscription:{text:'No',finished:true},turnComplete:true})
+ assert.deepEqual(clients(f).slice(rawBefore),[{text:'No',inputFinal:true},{text:'No'}])
+ assert.equal(gate.confirmed(),false)
+ assert.equal(gate.awaitingConfirmation(),false)
+ assert.deepEqual(f.failures,[])
 })
 
 test('native delayed accents expire on new speech, delivery boundaries, a fresh question, review and lifecycle changes',()=>{
