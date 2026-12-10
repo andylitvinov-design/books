@@ -80,3 +80,26 @@ test('atomic limiter denies duplicate and fourth distinct request; store failure
  assert.equal(await claimOwnerQuickVideo(null,ownerInput.requestId),false)
  await assert.rejects(claimOwnerQuickVideo({consumeAccessAttempt:async()=>{throw Error('unavailable')}},ownerInput.requestId))
 })
+
+test('Kling image approval survives normalization; exactly one POST then independent read',async()=>{
+ const image={model:'kling-turbo',imageUrl,prompt:'A natural warm smile, fixed camera.',duration:5,externalTaskId:'hh_kling_abcdefghijkl'}
+ let calls=0
+ const fetchImpl=async(url,opts)=>{
+  calls++
+  if(calls===1){
+   assert.equal(url,'https://api-singapore.klingai.com/image-to-video/kling-2.5-turbo')
+   assert.equal(opts.method,'POST')
+   const body=JSON.parse(opts.body)
+   assert.equal(body.contents[1].url,imageUrl);assert.equal(body.settings.duration,5)
+   return {ok:true,json:async()=>({code:0,data:{id:'kling-12345678',status:'submitted'}})}
+  }
+  assert.equal(opts.method,'GET')
+  assert.match(url,/\/tasks\?task_ids=kling-12345678$/)
+  return {ok:true,json:async()=>({code:0,data:[{id:'kling-12345678',status:'succeeded',outputs:[{type:'video',url:'https://cdn.example/result.mp4',duration:5}]}]})}
+ }
+ const e={HH_COACH_QUICK_VIDEO_SPEND_APPROVED:'true',KLING_API_KEY:'mock-only-123456789'}
+ const job=await submitQuickVideo(image,{env:e,fetchImpl})
+ assert.equal(job.id,'kling-12345678')
+ const output=await readQuickVideo(image.model,job.id,{env:e,fetchImpl})
+ assert.equal(output.state,'succeeded');assert.equal(output.duration,5);assert.equal(calls,2)
+})
