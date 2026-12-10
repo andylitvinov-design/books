@@ -1390,3 +1390,23 @@ test('saved Voice Studio snapshot reaches locked Gemini direct token and schedul
  assert.ok(Math.abs(quiet[1])<Math.abs(neutral[1])&&Math.abs(neutral[1])<Math.abs(loud[1]))
  assert.ok(Math.abs(loud[1]/neutral[1]-10**(6/20))<1e-5)
 })
+
+test('registered attuned course uses only its authored closing and does not repeat resolved reflection',async()=>{
+ const {attunedCoachingScenario,ATTUNED_COACHING_IDS}=await import('../lib/coaching/coach-attuned-session-20261205.mjs')
+ for(const personaId of ATTUNED_COACHING_IDS) for(const locale of ['ru','en','es']){
+  const publicScenario=attunedCoachingScenario(personaId,locale,'nonpersonal')
+  const registered=roadmapAttunedInstruction(personaId,locale,'nonpersonal',{registeredCourse:true})
+  const ordinary=roadmapAttunedInstruction(personaId,locale,'nonpersonal')
+  const personal=roadmapAttunedInstruction(personaId,locale,'authorized-personal')
+  assert.ok(!registered.includes(publicScenario.closing),personaId+' '+locale+' has no extra reflection')
+  assert.match(registered,/REGISTERED COURSE CLOSING:/)
+  assert.match(registered,/at most once after a substantive answer or explicit skip/)
+  assert.match(registered,/next unresolved authored question, including any eligible post-session measurement/)
+  assert.match(registered,/Do not invent an unasked measure, baseline, score/)
+  assert.match(registered,/NONPERSONAL ONLY:/)
+  assert.ok(ordinary.includes(publicScenario.closing))
+  assert.match(ordinary,/Ask once;/)
+  assert.match(personal,/AUTHORIZED PERSONAL ONLY:/)
+  assert.match(personal,/Ask once;/)
+ }
+})

@@ -18,6 +18,7 @@
   margin-right:2px;border-left:1px solid #eee8dc;border-radius:0 999px 999px 0;
   color:#42685a;text-decoration:none}
 .profile svg{display:block}
+.compactProfile{display:none}
 .summary:focus-visible,.profile:focus-visible{outline:2px solid #0b8b70;outline-offset:2px}
 .popover{position:absolute;z-index:100;right:0;top:calc(100% + 8px);width:215px;
   max-width:calc(100vw - 20px);padding:14px 15px;border:1px solid #e4e2d8;border-radius:16px;
@@ -34,3 +35,12 @@
  .profile{width:34px}
 }
 @media(prefers-reduced-motion:reduce){.fill{transition:none}}
+/* The opt-in catalog header keeps both account and balance in one user-opened menu. */
+@media(max-width:540px){
+ .widget[data-mobile-compact=true]{width:44px;max-width:44px;height:44px}
+ .widget[data-mobile-compact=true] .summary{width:44px;min-height:44px;padding:0}
+ .widget[data-mobile-compact=true] .compactProfile{display:block;flex:none}
+ .widget[data-mobile-compact=true] .sparkle,
+ .widget[data-mobile-compact=true] .readout,
+ .widget[data-mobile-compact=true] > .profile{display:none}
+}

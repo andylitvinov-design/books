@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NATIVE_ATTUNED_CLARITY_EDITION as edition,compileNativeAttunedClaritySpec,nativeAttunedClarityInstruction,createNativeAttunedOpeningGate} from '../lib/coaching/native-attuned-clarity.mjs'
 import {attunedCoachingScenario,attunedOpeningInvitation} from '../lib/coaching/coach-attuned-session-20261205.mjs'
-import {nativeRehearsalProtocolSpec,matchNativeRehearsalQuestion} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRehearsalProtocolSpec,matchNativeRehearsalQuestion,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import {antiStressNativeSetup,readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 import {nativeRehearsalJournalDraft} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {nativeContinueAt} from '../lib/coaching/native-session-continuity.mjs'
@@ -10,6 +11,44 @@ import {nativeAttunedClarityNoteEdition,NATIVE_ATTUNED_CLARITY_TAG} from '../lib
 import {assertNativeJournalScopeUnchanged} from '../lib/coaching/native-journal-scope.mjs'
 import {findNativeSessionCheckpoint,readNativeGenericCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 const coaches=['mira','max','sofia','harry','alex','merlin','genie','caesar']
+function captureAfterWorkReply(personaId,locale,reply,{invitation=true,completedInvitation=true,microphone=true,resumedIntro=false}={}){
+ const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId,dialogueEdition:edition})
+ const cap=createNativeRehearsalCapture('11111111-1111-4111-8111-111111111111',spec,resumedIntro?{resumeCursor:'intro',navigationConfirmed:true}:{})
+ const gate=new NativeCoachInputGate()
+ if(invitation)cap.observe({outputTranscription:{text:typeof invitation==='string'?invitation:attunedOpeningInvitation(attunedCoachingScenario(personaId,locale,'nonpersonal'))},...(completedInvitation?{turnComplete:true}:{})},1)
+ if(microphone)gate.noteSentFrame(.03,64)
+ cap.observe(gate.observedContent({...reply,outputTranscription:{text:spec.fields[0].question},turnComplete:true}),2)
+ gate.finishCoachTurn();gate.noteSentFrame(.03,64)
+ const value=locale==='ru'?'Общие способы выбирать направление развития':'General ways to choose a development direction'
+ cap.observe(gate.observedContent({inputTranscription:{text:value,finished:true},turnComplete:true}),3)
+ return {cap,spec,value}
+}
+test('natural work assent opens the next authored Clarity answer for every coach, without becoming that answer',()=>{
+ for(const personaId of coaches)for(const locale of ['ru','en'])for(const resumedIntro of [false,true]){
+  for(const phrase of locale==='ru'?['Ну, пойдём.','Ну, пойдем.']:["Let's go.",'Let’s go.']){
+   const {cap,spec,value}=captureAfterWorkReply(personaId,locale,{inputTranscription:{text:phrase,finished:true}},{resumedIntro})
+   assert.deepEqual(cap.snapshot().rows,[{fieldId:spec.fields[0].id,label:spec.fields[0].label,status:'candidate',value}],personaId+' '+locale+' '+phrase)
+   assert.equal(spec.fields[1].id,'feelings')
+   assert.equal(spec.fields[1].priority,'optional')
+   assert.equal(spec.fields[2].id,'impact')
+   assert.equal(cap.checkpointCursor(),'f2')
+  }
+ }
+})
+test('natural assent still requires a completed work invitation and final microphone evidence',()=>{
+ for(const locale of ['ru','en']){
+  const phrase=locale==='ru'?'Ну, пойдём.':"Let's go."
+  const final={inputTranscription:{text:phrase,finished:true}}
+  for(const options of [{invitation:false},{invitation:locale==='ru'?'Хотите попробовать?':'Would you like to try?'},{completedInvitation:false},{microphone:false}]){
+   assert.deepEqual(captureAfterWorkReply('max',locale,final,options).cap.snapshot().rows,[],locale+' '+JSON.stringify(options))
+  }
+  for(const reply of [{inputTranscription:{text:phrase,finished:false}},{interimInputTranscription:{text:phrase}},{...final,inputRejected:true},{...final,interrupted:true}]){
+   assert.deepEqual(captureAfterWorkReply('max',locale,reply).cap.snapshot().rows,[],locale+' '+JSON.stringify(reply))
+  }
+  const refused=locale==='ru'?['Не пойдём.','Пойдём?','«Пойдём»','Ну, «пойдём».',"Ну, 'пойдём'.",'＂пойдём＂','пойдём﹖','Если захочу, пойдём.','Пойдём домой.','Пойдём или не пойдём.',"Let's go."]:["Don't go.","Let's go?","“Let's go”","Let's \"go\".","＂Let's go＂","Let's go﹖","If I can, let's go.","Let's go home.",'Пойдём.']
+  for(const text of refused)assert.deepEqual(captureAfterWorkReply('max',locale,{inputTranscription:{text,finished:true}}).cap.snapshot().rows,[],text)
+ }
+})
 test('exact explicit native edition across the eight authored coaches and three sessions; legacy unchanged',()=>{
  for(const personaId of coaches)for(const locale of ['ru','en'])for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3']){
   const legacy=nativeRehearsalProtocolSpec('clarity',courseSessionId,locale,{personaId})
