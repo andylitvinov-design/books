@@ -84,6 +84,7 @@ import {isMyCoachProtocolId} from '@/lib/personal-coaching/protocol-archive.mjs'
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCourseFocusLabel,COACH_PROGRAM_GROUPS} from '@/lib/coaching/coach-course-journey.mjs'
 import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
+import {coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
 import MyCoachCompactProfile from './my-coach-compact-profile'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachReactionIntent,coachExplicitFarewell} from '@/lib/coaching/coach-reaction-director.mjs'
@@ -363,7 +364,9 @@ function CoachCheckpointMemory({accountId,id,revision,promptId,locale}){
   </aside>
 }
 
-export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',personaId='mira',settings={},methodPreference,onClose,onGuided,initialGoalCourseId=null,initialBusinessCourseId=null,businessRunId=null,continueAcquaintance=false,clarityDay=null,courseRunId=null}){
+export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',personaId='mira',settings={},methodPreference,onClose,onGuided,initialGoalCourseId=null,initialBusinessCourseId=null,businessRunId=null,continueAcquaintance=false,clarityDay=null,courseRunId=null,channelEntry=null}){
+  const writtenChatEntry=channelEntry?.kind==='written-chat'
+  const exactChannelDraftId=channelEntry?.draftId||null
   const lang=copy[locale]?locale:'en',t=copy[lang]
   const persona=getCoachPersona(personaId)
   const [draft,setDraft]=useState('')
@@ -514,6 +517,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [restoredClarityTimeKnown,setRestoredClarityTimeKnown]=useState(false)
   const [restoredRelay,setRestoredRelay]=useState(false)
   const [restoredPrivateVoice,setRestoredPrivateVoice]=useState(false)
+  const [restoredWrittenChat,setRestoredWrittenChat]=useState(false)
   const privateTextOnly=(restoredDraft&&!restoredRelay)||freshPrivateProfile||Boolean(courseGate)||courseGateBusy||Boolean(courseGateAttemptRef.current)
   const initialDraftRevision=useRef(0)
   const restoredOpeningScope=useRef(null),restoredProfileCheckin=useRef(null),restoredMethod=useRef(null)
@@ -824,7 +828,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // Clarity uses its own Live transport. Acquaintance uses Live or its
   // first-party text protocol. Neither entry needs the general text provider.
   const privateTherapyEntry=ANTI_STRESS_SESSION_IDS.includes(selectedCourseId)||selectedCourseId===ANTI_STRESS_MINI_SESSION_ID
-  const prepareTextModel=greetingAccepted&&!acquaintanceEntry&&!clarityCourseDay(selectedCourseId)&&!privateTherapyEntry
+  const prepareTextModel=!writtenChatEntry&&greetingAccepted&&!acquaintanceEntry&&!clarityCourseDay(selectedCourseId)&&!privateTherapyEntry
   useEffect(()=>{
     if(!prepareTextModel)return
     setReadiness({status:'checking',reason:''})
@@ -1014,6 +1018,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const courseVoiceOffline=(nativeOwnerStatus?.accountId===protocolOwnerRef.current&&nativeOwnerStatus?.allowed?({ru:'Приватный голосовой канал недоступен. Для неперсональной практики Gemini Live вернитесь к выбору голосовой сессии.',en:'Private live voice is unavailable. Return to session selection for nonpersonal Gemini Live practice.',es:'La voz privada no está disponible. Vuelve a elegir sesión para la práctica de voz no personal con Gemini Live.'}):({ru:'Голосовая связь сейчас недоступна.',en:'Live voice is unavailable right now.',es:'La conexión de voz no está disponible ahora.'}))[lang]
   const selectedGeminiEngine=coachEngine==='gemini_free'||coachEngine==='gemini_paid'
   const geminiEngineReady=selectedGeminiEngine&&geminiCapabilities[coachEngine]===true&&geminiConsent
+  const restoredGeminiChatAuthorized=writtenChatEntry&&restoredWrittenChat&&restoredDraft&&coachEngine==='gemini_paid'&&geminiEngineReady&&!freshPrivateProfile&&!courseGate&&!profileV3
   const geminiVoices=coachGeminiVoiceOptions(personaId)
   const voiceSelectionKey=personaId+':'+conversationLang
   const lockedSessionVoice=lockedCoachSessionVoice(personaId,conversationLang)
@@ -1337,7 +1342,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // The preferred name stays first-party; sharing past-session context remains opt-in.
   const entryMemoryReady=shareSavedMemory&&entryMemoryGrant?.status==='ready'&&entryMemoryGrant.owner===protocolOwnerRef.current&&entryMemoryGrant.provider===memoryProvider
   const entryTopic=entryMemoryReady?entryMemoryGrant.topic:''
-  const localNameScope={
+  const localNameScope=writtenChatEntry&&coachEngine==='gemini_free'?{allowPrior:false,priorSession:{}}:{
     allowPrior:allowOpeningPrior||Boolean(greetingIdentity.name||entryTopic),
     priorSession:{name:greetingIdentity.name||openingPrior?.name||'',topic:openingPrior?.topic||entryTopic},
   }
@@ -1491,7 +1496,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const conversationReviewAlreadyStarted=courseFieldReview?.version===THEMATIC_TRANSCRIPT_REVIEW_VERSION&&courseFieldReview.events?.length>0
   const courseGateRequired=!clarityPinnedVersion&&!conversationReviewAlreadyStarted&&!freshPrivateProfile&&!profileV3&&coachCourseGateHandoffRequired({enabled:courseGateEnabled,autosave:autoSaveEnabled,courseSessionId:selectedCourseId,locale:conversationLang,opening:openingProgress})
   const courseGateCanStart=Boolean(courseGateRequired&&!courseGate&&!courseGateAttemptRef.current&&voiceState.phase==='idle'&&!busy&&!paused&&!protocolOpen)
-  const geminiChatEntryVisible=!acquaintanceEntry&&!privateTextOnly&&!courseGateRequired&&!clarityCourseDay(selectedCourseId)&&!paused&&voiceState.phase==='idle'
+  const geminiChatEntryVisible=!acquaintanceEntry&&(!privateTextOnly||writtenChatEntry&&restoredWrittenChat)&&!courseGateRequired&&!clarityCourseDay(selectedCourseId)&&!paused&&voiceState.phase==='idle'
+  const freeWrittenChatAllowed=!restoredDraft&&(coachEngine==='gemini_free'||turns.length===0)
+  const writtenChannelReady=geminiEngineReady&&(!restoredDraft||restoredGeminiChatAuthorized)
+  const channelHref=(kind,id=null)=>coachChannelHref(coachSessionHref(lang,personaId,settings),kind,id)
+  const switchChannelId=!protocolSaved&&!protocolOpen&&autoSaveEnabled&&turns.length>0&&selectedCourseId===INTRODUCTORY_COACH_SESSION_ID&&!freshPrivateProfile&&!courseGate&&!profileV3&&protocolIdRef.current?protocolIdRef.current:null
   // Never let the free dialogue ask another core question while the server gate is required.
   useEffect(()=>{
     if(courseGateRequired&&!courseGate&&!busy&&voiceState.phase!=='idle')speechRef.current?.stop?.()
@@ -1817,6 +1826,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     // An explicit typed archive lookup never interrupts either voice engine.
     if(!nameCorrectionRef.current&&!openingProgress.pendingNameCorrection&&handlePrivateLiveRecall(draft.trim())){
       setDraft('');setError('');return {mode:'private-archive'}
+    }
+    if(writtenChatEntry){
+      if(!writtenChannelReady){setError(({ru:'Выберите доступный Gemini и подтвердите согласие на обработку текста.',en:'Choose an available Gemini service and consent to text processing.',es:'Elige un servicio Gemini disponible y autoriza el procesamiento de texto.'})[lang]);return null}
+      return await sendMessage(draft.trim())
     }
     if(privateTextOnly&&!privateResumeVoice)return await sendMessage(draft.trim(),{forceLocal:true})
     // An explicitly chosen written Gemini channel never starts audio or TTS.
@@ -2345,7 +2358,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(courseUnavailable||courseGateRequired||courseGateRef.current||courseGateAttemptRef.current||courseGateBusyRef.current)return null
     if(profileV3BusyRef.current||profileV3FaultRef.current||(profileV3Ref.current&&!profileV3Ref.current.step.closed))return null
     if(privateTextOnly&&voiceTurn&&!privateResumeVoice)return null
-    if(restoredDraft)forceLocal=true
+    if(restoredDraft&&!restoredGeminiChatAuthorized)forceLocal=true
     if(freshPrivateProfile)forceLocal=true
     if(freshProfileAwaiting)return null
     let message=String(raw||'').trim()
@@ -2615,7 +2628,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           openingHistory,
           // The deterministic server opening needs the same name-only context.
           // External-provider memory sharing still requires its separate consent.
-          ...(shareSavedMemory&&localOpeningScope.allowPrior&&localOpeningScope.priorSession?{openingPrior:localOpeningScope.priorSession,allowOpeningPrior:true}:{}),
+          ...(coachEngine!=='gemini_free'&&shareSavedMemory&&localOpeningScope.allowPrior&&localOpeningScope.priorSession?{openingPrior:localOpeningScope.priorSession,allowOpeningPrior:true}:{}),
           sessionContext:coachEphemeralContext(providerHistory,providerWindow,responseLocale,message),
           semanticHints:semanticHintsRef.current,
           characterSeenIds:coachCharacterObservedIds(providerHistory),
@@ -3063,12 +3076,12 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(draftMountedRef.current&&protocolOwnerRef.current===owner&&!protocolStartedRef.current)setResumeList({owner,items:data.draft?[data.draft]:[],cursor:null,businessBinding:data.binding,businessCompleted:data.completed})
         return
       }
-      const query=clarityDay?new URLSearchParams({view:'summary',personaId,...(clarityDay?{courseSessionId:clarityCourseId(clarityDay)}:{}),...(courseRunId?{courseRunId}:{}),...(cursor||{})}):new URLSearchParams({view:'summary',...(cursor||{})})
+      const query=exactChannelDraftId?new URLSearchParams({view:'summary',draftId:exactChannelDraftId}):clarityDay?new URLSearchParams({view:'summary',personaId,...(clarityDay?{courseSessionId:clarityCourseId(clarityDay)}:{}),...(courseRunId?{courseRunId}:{}),...(cursor||{})}):new URLSearchParams({view:'summary',...(cursor||{})})
       const response=await fetch('/api/app/my-coach/draft?'+query.toString(),{signal:controller.signal,credentials:'same-origin',cache:'no-store',headers:{'X-HH-Account-ID':owner}})
       const result=await response.json().catch(()=>null)
       if(!response.ok||!Array.isArray(result?.drafts))throw Error('RESUME_LOAD')
       if(!draftMountedRef.current||protocolOwnerRef.current!==owner||protocolStartedRef.current)return
-      const items=result.drafts.filter(row=>getCoachPersona(row?.personaId)&&Number.isInteger(row.turnCount)&&row.turnCount>0&&(!goalTopic||row.courseSessionId===goalTopic.id)&&(!courseRunId||row.courseRunId===courseRunId)&&(!clarityDay||((row?.personaId===personaId||(clarityDay&&(row?.crossCoach===true||row?.relayHandoff===true)))&&row.courseSessionId===clarityCourseId(clarityDay))))
+      const items=result.drafts.filter(row=>(!exactChannelDraftId||row.id===exactChannelDraftId&&row.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(row.activeCoachId||row.personaId)===personaId)&&getCoachPersona(row?.personaId)&&Number.isInteger(row.turnCount)&&row.turnCount>0&&(!goalTopic||row.courseSessionId===goalTopic.id)&&(!courseRunId||row.courseRunId===courseRunId)&&(!clarityDay||((row?.personaId===personaId||(clarityDay&&(row?.crossCoach===true||row?.relayHandoff===true)))&&row.courseSessionId===clarityCourseId(clarityDay))))
       const boundStart=!cursor&&!result.nextCursor&&result.drafts.length===0&&validBoundClarityStart(result.boundStart,courseRunId,clarityCourseId(clarityDay))?result.boundStart:null
       setResumeList(previous=>({owner,items:cursor&&previous?.owner===owner?[...new Map([...previous.items,...items].map(x=>[x.id,x])).values()]:items,cursor:result.nextCursor||null,boundStart,clarityProtocolTemplate:result.clarityProtocolTemplate||null,clarityRegistryRequired:result.clarityRegistryRequired}))
     }catch{if(draftMountedRef.current&&protocolOwnerRef.current===owner)setResumeError(true)}
@@ -3394,6 +3407,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       const ordinaryVoice=Boolean(approvedHandoff&&item.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered.privateProfileV3Requested&&
         !p.profileCheckin&&!coachProfileArchiveEnvelope(p)&&!boundary?.profileTrack)
       setRestoredPrivateVoice(ordinaryVoice)
+      setRestoredWrittenChat(Boolean(writtenChatEntry&&ordinaryVoice&&item.id===exactChannelDraftId&&recovered.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId))
       const relay=restoredClarityRelayBinding({owner,runId:result.courseRunId,protocol:p,courseSessionId:recovered.courseSessionId,time:restoredTime,personaId,handoff:result.relayHandoff===true,structured:Boolean(thematic||structured||recovered.privateProfileV3Requested)})
       relayClockRef.current=relay;setRestoredRelay(Boolean(relay))
       profileV3Ref.current=structured;setProfileV3(structured)
@@ -3429,7 +3443,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         }else if(thematic?.step.crossCoach&&!thematic.step.paused){setResumePending(false);setPaused(false)}
         else{setResumePending(true);setPaused(true)}
         setAllowOpeningPrior(false);setStagedMemory(null);setContextTopic('');setContextPaused(true)
-        setGeminiLiveConsent(false);setGeminiConsent(false);setCoachEngine(relay||(ordinaryVoice&&geminiCapabilities.gemini_live_free===true)?'gemini_live_free':'groq_stream');setDraft('')
+        setGeminiLiveConsent(false);setGeminiConsent(false);setCoachEngine(!writtenChatEntry&&(relay||(ordinaryVoice&&geminiCapabilities.gemini_live_free===true))?'gemini_live_free':'groq_stream');setDraft('')
       })
       if(!timedEnd&&thematic?.step.crossCoach&&!thematic.step.paused)toggleComposer()
     }catch{if(draftMountedRef.current&&protocolOwnerRef.current===owner){setDraftRecovery(null);setResumeError(true)}}
@@ -3593,7 +3607,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     const entered=offerFreshSession(id,{intent,privateProfile})
     return entered||'pending'
   }
-  function enterCoachingFromGreeting(intent,{recoveryProtocolId=null,confirmedFresh=false,nativeRecovery=null,courseTemplate=null}={}){
+  function enterCoachingFromGreeting(intent,{recoveryProtocolId=null,confirmedFresh=false,nativeRecovery=null,courseTemplate=null,writtenChatEngine=null}={}){
     if(!draftMountedRef.current||greetingEntered.current||resumeInFlight.current)return false
     if(greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading')return false
     const accountId=protocolOwnerRef.current
@@ -3626,6 +3640,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(draftRecovery?.owner===accountId)return false
     const privateProfile=kind==='profile'
     if(id===COACH_ACQUAINTANCE_ID||kind!==entryKindFor(id,privateProfile))return false
+    if(writtenChatEntry&&(!confirmedFresh||id!==INTRODUCTORY_COACH_SESSION_ID||privateProfile||!['gemini_free','gemini_paid'].includes(writtenChatEngine)||geminiCapabilities[writtenChatEngine]!==true))return false
     if(privateProfile&&(!profileV3Enabled||!coachProfileTrackForCourse(id)))return false
     if(businessDaybookCoachSession(id)&&!businessRunId)return
     if(businessRunId){
@@ -3691,13 +3706,19 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       setSelectedCourseId(id)
       setSelectedGoal(focus)
       setGreetingAccepted(true)
-      if(!privateProfile)setViewExpanded(true)
+      if(writtenChatEntry){
+        engineManuallySelectedRef.current=true
+        setCoachEngine(writtenChatEngine);setGeminiConsent(false);setGeminiLiveConsent(false);setGeminiVoiceConsent(false)
+        setAllowOpeningPrior(false);setEntryMemoryGrant(null);setStagedMemory(null);setContextTopic('');setContextPaused(true)
+        setViewExpanded(false)
+      }else if(!privateProfile)setViewExpanded(true)
     })
     if(privateProfile){toggleComposer();return true}
     // Clarity's first protocol is allocated by the authenticated relay. A
     // local UUID (even for a returning client) would reject its first ACK.
     if(!clarityCourseDay(id)&&saveToAccount&&greetingIdentity.hasPreviousProtocol&&!protocolIdRef.current)
       protocolIdRef.current=crypto.randomUUID()
+    if(writtenChatEntry){toggleComposer();return true}
     if(intent.startVoice===true&&!confirmedFresh)startFreshVoiceRef.current?.(id,intent.liveConsent===true)
     return true
   }
@@ -3870,7 +3891,21 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     </header>
     {!greetingAccepted&&businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted&&<Link href={'/'+lang+'/app/daybook/business?businessRunId='+encodeURIComponent(businessRunId)+'&week='+resumeList.businessBinding.lesson} prefetch={false}>{{en:'Open this lesson in your Business daybook',ru:'Открыть этот урок в бизнес-дневнике',es:'Abrir esta lección en tu diario de negocios'}[lang]}</Link>}
     {expressOpen&&<CoachExpressPanel key={personaId+'-'+conversationLang} personaId={personaId} locale={conversationLang} name={name} voiceName={selectedGeminiVoice} settings={settings} onClose={()=>setExpressOpen(false)}/>}
-    {!greetingAccepted&&!expressOpen&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic}
+    {!greetingAccepted&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId&&!goalTopic&&<Link className={styles.chooseCoach} href={channelHref('written-chat')} prefetch={false} data-coach-open-written-chat><MessageCircle size={18} aria-hidden="true"/>{({ru:'Написать коучу',en:'Message coach',es:'Escribir al coach'})[lang]}</Link>}
+    {!greetingAccepted&&channelEntry&&!entryRecoveryVisible&&<section className={styles.entryRecoveryPanel} data-coach-channel-entry={channelEntry.kind}>
+      <h2>{name} · {writtenChatEntry?({ru:'Чат',en:'Chat',es:'Chat'})[lang]:({ru:'Звонок',en:'Call',es:'Llamada'})[lang]}</h2>
+      <p>{({ru:'Открытие страницы не отправляет историю внешнему AI и не запускает звонок.',en:'Opening this page does not send history to external AI or start a call.',es:'Abrir esta página no envía el historial a la IA externa ni inicia una llamada.'})[lang]}</p>
+      {!protocolOwnerReady?<><Link href={'/'+lang+'/my-page'} prefetch={false}>{({ru:'Войти в личный кабинет',en:'Sign in to your account',es:'Iniciar sesión'})[lang]}</Link><button type="button" onClick={retryGreetingIdentity}>{({ru:'Проверить вход',en:'Check sign-in',es:'Comprobar sesión'})[lang]}</button></>:exactChannelDraftId?<>
+        {resumeBusy||resumeList?.owner!==protocolOwnerRef.current?<p role="status">{({ru:'Проверяем выбранную сессию…',en:'Checking selected session…',es:'Comprobando sesión…'})[lang]}</p>:resumeList.items.length===1?<button type="button" disabled={resumeBusy||greetingIdentity.status==='loading'} onClick={()=>void restorePrivateDraft(resumeList.items[0])}>{({ru:'Открыть сохранённую сессию',en:'Open saved session',es:'Abrir sesión guardada'})[lang]}</button>:<p role="status">{({ru:'Эта сессия недоступна для продолжения.',en:'This session is not available to continue.',es:'Esta sesión no está disponible para continuar.'})[lang]}</p>}
+        {resumeError&&<button type="button" onClick={()=>void loadPrivateResume()}>{({ru:'Повторить проверку',en:'Check again',es:'Comprobar de nuevo'})[lang]}</button>}
+      </>:<>
+        {['gemini_free','gemini_paid'].map(engine=><button type="button" key={engine} data-coach-new-chat-engine={engine} disabled={greetingIdentity.status==='loading'||resumeBusy||!geminiCapabilities[engine]} onClick={()=>offerFreshSession(INTRODUCTORY_COACH_SESSION_ID,{writtenChatEngine:engine})}>{engine==='gemini_free'?({ru:'Новый чат · Gemini Free',en:'New chat · Gemini Free',es:'Nuevo chat · Gemini gratuito'})[lang]:({ru:'Новый приватный чат · Gemini Paid',en:'New private chat · Gemini Paid',es:'Nuevo chat privado · Gemini de pago'})[lang]}</button>)}
+        <p>{geminiTextPrivacyDetails[lang].free} {({ru:'Для Free используйте только неперсональные примеры.',en:'Use nonpersonal examples only with Free.',es:'Usa solo ejemplos no personales con Free.'})[lang]}</p>
+        {!geminiCapabilities.gemini_free&&!geminiCapabilities.gemini_paid&&<p role="status">{({ru:'Gemini пока недоступен.',en:'Gemini is not available yet.',es:'Gemini no está disponible todavía.'})[lang]}</p>}
+      </>}
+      <Link href={'/'+lang+'/app/messages?section=chats'} prefetch={false}>{({ru:'К чатам',en:'Back to Chats',es:'Volver a Chats'})[lang]}</Link>
+    </section>}
+    {!greetingAccepted&&!expressOpen&&!channelEntry&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic}
       clarityLiveReady={geminiCapabilities.clarity_live_ready}
       nativeFreeOwner={protocolOwnerReady&&nativeOwnerStatus?.accountId===protocolOwnerRef.current?nativeOwnerStatus.allowed:null}
       clarityPreparation={preparedGreetingClarity} onPrepareClaritySession={(id,options)=>{void greetingClarityReader.current.prepare(id,options)}}
@@ -3974,7 +4009,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           showPicker={false} size="large"
           phase={trainingEntry?motionPhase:voiceState.phase==='speaking'?'speaking':paused?'paused':busy?'thinking':voiceState.phase} beat={trainingEntry?null:voiceState.beat} scene={visualScene}/>
       </div>
-      {!entryRecoveryVisible&&!acquaintanceResult&&(acquaintancePlayback||!acquaintanceTextChoice)&&!replaying&&(liveVoiceSelected&&liveVoiceReady)&&((!introComplete&&['idle','loading'].includes(voiceState.phase))||voiceState.phase==='paused')&&
+      {!writtenChatEntry&&!entryRecoveryVisible&&!acquaintanceResult&&(acquaintancePlayback||!acquaintanceTextChoice)&&!replaying&&(liveVoiceSelected&&liveVoiceReady)&&((!introComplete&&['idle','loading'].includes(voiceState.phase))||voiceState.phase==='paused')&&
         <button type="button" className={styles.heroPlayControl}
           data-coach-hero-play aria-describedby="hh-coach-voice-play-notice" aria-label={acquaintancePlayback?acquaintancePlayLabel:voiceState.phase==='paused'?({ru:'Продолжить разговор',en:'Continue conversation',es:'Continuar conversación'})[lang]:lang==='ru'?'Начать голосовую сессию':lang==='es'?'Iniciar sesión de voz':'Start coaching session'}
           title={acquaintancePlayback?acquaintancePlayLabel:voiceState.phase==='paused'?({ru:'Продолжить разговор',en:'Continue conversation',es:'Continuar conversación'})[lang]:lang==='ru'?'Начать сессию':lang==='es'?'Iniciar sesión':'Start session'}
@@ -4005,9 +4040,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             toggleComposer()
           }}>{({ru:'Подвести итог',en:'Reflect & close',es:'Resumir y cerrar'}[lang])}</button>
         </div>}
+      {switchChannelId&&<Link href={channelHref(writtenChatEntry?'resume-call':'written-chat',switchChannelId)} prefetch={false} onClick={navigateBackToCoaches} data-coach-switch-channel>{writtenChatEntry?({ru:'Продолжить звонком',en:'Continue by call',es:'Continuar por llamada'})[lang]:({ru:'Продолжить в чате',en:'Continue in chat',es:'Continuar en chat'})[lang]}</Link>}
       <div className={`${styles.voiceControls} ${callStyles.dock}`} data-coach-inline-voice data-coach-call-dock>
         <div className={`${styles.voiceCenter} ${callStyles.center}`} data-voice-active={voiceState.phase!=='idle'?'true':undefined}>
-          {acquaintancePlayback&&!acquaintanceResult?<AcquaintanceQuestionVoice key={acquaintanceEntry.operationId+':'+personaId+':'+conversationLang} ref={speechRef}
+          {writtenChatEntry?<span data-coach-written-channel>{({ru:'Текстовый чат',en:'Written chat',es:'Chat escrito'})[lang]}</span>:acquaintancePlayback&&!acquaintanceResult?<AcquaintanceQuestionVoice key={acquaintanceEntry.operationId+':'+personaId+':'+conversationLang} ref={speechRef}
             accountId={acquaintanceEntry.accountId} locale={conversationLang} available={false} archive={archivedGreeting} playLabel={acquaintancePlayLabel}
             muted={outputMuted} disabled={!liveVoiceReady||pilotView?.busy} className={styles.keyboardControl}
             voiceDeadline={acquaintanceDeadline===null?null:acquaintanceDeadline-35000}
@@ -4475,7 +4511,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           <div className={callStyles.providerRow}>
             {['gemini_free','gemini_paid'].map(engine=><button key={engine} type="button" className={styles.experienceModeControl}
               data-coach-gemini-chat-engine={engine} aria-pressed={coachEngine===engine}
-              disabled={busy||authRequired||!geminiCapabilities[engine]} onClick={()=>{
+              disabled={busy||authRequired||!geminiCapabilities[engine]||(engine==='gemini_free'&&!freeWrittenChatAllowed)} onClick={()=>{
                 if(coachEngine===engine)return
                 engineManuallySelectedRef.current=true
                 speechRef.current?.stop?.();cancelPendingCoachTurn()
@@ -4486,6 +4522,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               }}>{engine==='gemini_free'?({ru:'Free · без личных данных',en:'Free · nonpersonal',es:'Free · sin datos personales'})[lang]:({ru:'Paid · приватный чат',en:'Paid · private chat',es:'Paid · chat privado'})[lang]}</button>)}
           </div>
           {!geminiCapabilities.gemini_free&&!geminiCapabilities.gemini_paid&&<small role="status">{({ru:'Gemini сейчас недоступен. Текущий режим не изменён.',en:'Gemini is currently unavailable. Your existing mode is unchanged.',es:'Gemini no está disponible ahora. Tu modo actual no cambia.'})[lang]}</small>}
+          {restoredDraft&&<p>{({ru:'Прежняя приватная переписка не передаётся в Gemini Free. Для продолжения нужны разрешённый Gemini Paid и новое согласие на передачу сообщений этой сессии.',en:'Private saved messages are not sent to Gemini Free. Continuation requires approved Gemini Paid and new consent to send messages from this session.',es:'Los mensajes privados guardados no se envían a Gemini gratuito. Se requiere Gemini de pago autorizado y nuevo consentimiento para enviar mensajes de esta sesión.'})[lang]}</p>}
           {selectedGeminiEngine&&<label>
             <input type="checkbox" checked={geminiConsent} disabled={busy} onChange={event=>setGeminiConsent(event.target.checked)}/>
             <span>{geminiTextPrivacyDetails[lang][coachEngine==='gemini_free'?'free':'paid']}{coachEngine==='gemini_free'?' '+({ru:'Используйте только неперсональные примеры; не сообщайте личные или чувствительные сведения.',en:'Use nonpersonal examples only; do not share personal or sensitive information.',es:'Usa solo ejemplos no personales; no compartas información personal o sensible.'})[lang]:''}</span>
@@ -4500,7 +4537,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           {/* Keep Send in place during the mouse press, including the press generated by a tap. */}
           <button className={styles.send} type="submit"
             onMouseDown={event=>{if(event.button===0&&document.activeElement===composerRef.current)event.preventDefault()}}
-            disabled={busy||acquaintanceTextBusy||(acquaintanceText&&!acquaintanceSnapshot?.protocol?.currentQuestion?.questionId)||!draft.trim()||authRequired||(selectedGeminiEngine&&!geminiEngineReady&&!liveVoiceSelected)}>
+            disabled={busy||acquaintanceTextBusy||(acquaintanceText&&!acquaintanceSnapshot?.protocol?.currentQuestion?.questionId)||!draft.trim()||authRequired||(selectedGeminiEngine&&!geminiEngineReady&&!liveVoiceSelected)||(writtenChatEntry&&!writtenChannelReady)}>
             <span>{busy?t.sending:t.send}</span><ArrowRight size={20} aria-hidden="true"/>
           </button>
         </form>}
@@ -4533,7 +4570,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             {ru:'Вернуться к Basic · Groq',en:'Switch to Basic · Groq',es:'Cambiar a Basic · Groq'}[lang]):(
             {ru:'Перейти на Pro · Gemini',en:'Switch to Pro · Gemini',es:'Cambiar a Pro · Gemini'}[lang])}
           aria-pressed={selectedGeminiEngine||liveVoiceSelected}
-          disabled={privateTextOnly||replaying||paused||voicePaused||protocolOpen||clarityCourseActive}
+          disabled={privateTextOnly||replaying||paused||voicePaused||protocolOpen||clarityCourseActive||writtenChatEntry}
           onClick={async ()=>{
             // Leaving Pro immediately cancels its in-flight model/audio, but
             // simply opening Pro must NEVER silence a healthy Basic microphone.
@@ -4589,7 +4626,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               return
             }
             setGeminiCapabilities(status.capabilities)
-            if(!status.capabilities.gemini_live_free&&!status.capabilities.gemini_free){
+            if(!status.capabilities.gemini_live_free&&(!status.capabilities.gemini_free||!freeWrittenChatAllowed)){
               setPlaybackNotice(({ru:'Gemini Free не готов на сервере. Basic продолжает работать.',en:'Gemini Free is not ready on the server. Basic still works.',es:'Gemini gratuito no está listo en el servidor. Basic sigue activo.'})[lang])
               return
             }
@@ -4652,7 +4689,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
 
         <label className={styles.coachEnginePicker} data-coach-engine-choice>
           <span>{({ru:'Движок диалога',en:'Dialogue engine',es:'Motor de diálogo'})[lang]}</span>
-          <select value={coachEngine} disabled={busy||privateTextOnly||courseGateRequired||voicePaused||paused||Boolean(clarityCourseDay(selectedCourseId))} onChange={event=>{
+          <select value={coachEngine} disabled={busy||privateTextOnly||courseGateRequired||voicePaused||paused||Boolean(clarityCourseDay(selectedCourseId))||writtenChatEntry} onChange={event=>{
             engineManuallySelectedRef.current=true
             speechRef.current?.stop?.()
             setCoachEngine(event.target.value)
@@ -4670,7 +4707,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           }}>
             <option value="groq_stream">{({ru:'Groq · поток',en:'Groq · streaming',es:'Groq · flujo'})[lang]}</option>
             <option value="groq_strict">{({ru:'Groq · стабильный',en:'Groq · validated',es:'Groq · validado'})[lang]}</option>
-            <option value="gemini_free" disabled={!geminiCapabilities.gemini_free}>Gemini · Free</option>
+            <option value="gemini_free" disabled={!geminiCapabilities.gemini_free||!freeWrittenChatAllowed}>Gemini · Free</option>
             <option value="gemini_paid" disabled={!geminiCapabilities.gemini_paid}>Gemini · Paid</option>
             <option value="gemini_live_free" disabled={!geminiCapabilities.gemini_live_free}>Gemini Live · Free · RU/EN</option>
             <option value="gemini" disabled>{({ru:'Gemini Live · после проверки',en:'Gemini Live · pending approval',es:'Gemini Live · pendiente'})[lang]}</option>

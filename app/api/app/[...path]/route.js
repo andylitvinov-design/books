@@ -1531,6 +1531,8 @@ async function handle(request, { params }) {
       const body=await readBody(request,16384)
       if(clarityCourseDay(body?.courseSessionId))throw new AppError('CLARITY_COURSE_AUDIO_ONLY',409)
       const geminiMode=['gemini_free','gemini_paid'].includes(body?.engine)?body.engine:null
+      // The private draft recovery grant is not a Free provider disclosure grant.
+      if(geminiMode==='gemini_free'&&request.headers.get('x-hh-coach-draft-id'))throw new AppError('COACH_RECOVERY_REQUIRED',409)
       // Per-user + global limits are consumed BEFORE a model request. No
       // chargeable second provider call or automatic upgrade on error.
       const reserveGeminiCall=async()=>{
