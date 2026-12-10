@@ -1,3 +1,4 @@
+import {variedRestCourseCard} from '../lib/coaching/express-relax-varied-practices.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
@@ -77,7 +78,7 @@ test('continuation has the next canonical coach, a real portrait, and a final re
   if(!next){assert.deepEqual(target,{kind:'results',href:'/'+locale+'/app/daybook?program=express-relax'});continue}
   assert.equal(target.kind,'next')
   assert.equal(target.coachId,next.coachId);assert.equal(target.position,i+2);assert.equal(target.total,7)
-  assert.equal(target.minutes,next.durationSeconds/60);assert.equal(target.title,next.title[locale]);assert.equal(target.description,next.description[locale]);assert.ok(target.name)
+  assert.equal(target.minutes,next.durationSeconds/60);assert.equal(target.title,variedRestCourseCard(next.coachId,locale).title);assert.equal(target.description,variedRestCourseCard(next.coachId,locale).description);assert.ok(target.name)
   assert.equal(target.href,expressRelaxSessionHref(locale,next.coachId))
   assert.ok(existsSync(new URL('../public'+target.portrait,import.meta.url)),target.portrait)
   if(next.coachId==='genie')assert.ok(target.portrait.endsWith('/genie-calm-loop-poster.webp'))
