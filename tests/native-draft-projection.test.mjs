@@ -260,7 +260,7 @@ test('a previous session snapshot cannot render its history under another protoc
 test('all three protocol tabs stay available during recovery; old answers cannot fill the current panels',()=>{
  const actual=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_1','ru',{personaId:'mira'})
  const old='Synthetic previous protocol value',live='Synthetic current draft value'
- const preview={fields:[{id:actual.fields[0].id,label:actual.fields[0].label}],rows:[{fieldId:actual.fields[0].id,status:'candidate',value:old}],elapsed:419}
+ const preview={fields:[{id:actual.fields[0].id,label:actual.fields[0].label}],rows:[{fieldId:actual.fields[0].id,status:'candidate',value:old}],elapsed:419,remaining:781}
  const shot=nativeDraftPresentation(snapshot(actual),recheckNativeDraftHistory(id,actual,history([{client:live}],actual)))
  const pending=render(actual,shot,{previousProtocol:preview,awaitingChoice:true})
  for(const tab of ['final','draft','previous'])assert.match(pending,new RegExp('data-native-protocol-tab="'+tab+'"'))
@@ -268,6 +268,7 @@ test('all three protocol tabs stay available during recovery; old answers cannot
  assert.doesNotMatch(pending,/data-native-protocol-field=/)
  assert.ok(pending.indexOf(old)>pending.indexOf('data-native-protocol-tab-panel="previous"'))
  assert.match(pending,/6:59/)
+ assert.match(pending,/13:01/)
  const active=render(actual,shot,{previousProtocol:preview})
  assert.ok(active.indexOf(live)>active.indexOf('data-native-protocol-tab-panel="draft"'))
  assert.ok(active.indexOf(live)<active.indexOf('data-native-protocol-tab-panel="final"'))

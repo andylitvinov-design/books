@@ -47,7 +47,7 @@ function PreviousProtocol({spec,preview}){
  if(!preview)return <p role="status">{t.historyEmpty}</p>
  return <section className={styles.stage} data-native-recovery-protocol-preview aria-label={t.historyTitle}>
   <h3>{t.historyTitle}</h3>
-  <p role="status">{t.saved}{preview.rows.length}/{preview.fields.length}{Number.isFinite(preview.elapsed)?' · '+protocolClock(preview.elapsed):''}</p>
+  <p role="status">{t.saved}{preview.rows.length}/{preview.fields.length}{Number.isFinite(preview.elapsed)?' · '+protocolClock(preview.elapsed):''}{Number.isFinite(preview.remaining)?' · '+(({ru:'Осталось',en:'Remaining',es:'Restante'})[spec.locale]||'Remaining')+': '+protocolClock(preview.remaining):''}</p>
   <p>{t.historyNotice}</p>
   <dl>{preview.fields.map(field=>{const row=preview.rows.find(item=>item.fieldId===field.id);return <div key={field.id} data-native-recovery-preview-field={field.id}><dt className={styles.fieldHeading}><span>{field.label}</span><ProtocolFieldChecks ru={spec.locale==='ru'} row={row} checked={Boolean(row)} persisted={Boolean(row)}/></dt><dd>{row?(row.status==='skipped'?t.skipped:row.value):t.missing}</dd></div>})}</dl>
  </section>
