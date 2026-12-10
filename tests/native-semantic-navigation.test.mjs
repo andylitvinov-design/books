@@ -47,8 +47,9 @@ test('the initial cue has no fixed confirmation phrase; the acknowledgement asks
  const recovery={kind:'resume',entry:{id:'private-id',revision:2},cursor:'f0'}
  const preview={id:'private-id',revision:2,fields:[{id:'a'}],rows:[{fieldId:'a',status:'candidate',value:'PRIVATE'}]}
  const cue=nativeSemanticNavigationCue('ru','merlin',true,false,null,recovery,preview).clientContent.turns[0].parts[0].text
- assert.match(cue,/No prescribed words or repeated confirmation for the initial question/)
- assert.doesNotMatch(cue,/PRIVATE|private-id|Хотите продолжить/)
+ assert.match(cue,/single application-supplied invitation/)
+ assert.match(cue,/No second invitation/)
+ assert.doesNotMatch(cue,/PRIVATE|private-id/)
  assert.match(nativeSemanticNavigationAcknowledgement('ru','restart').clientContent.turns[0].parts[0].text,/Do not ask a question/)
 })
 
@@ -245,4 +246,40 @@ test('Phase 0 inactivity bound starts only after voiced PCM, follows real speech
  assert.match(host,/if\(!r\.player\.append\(data\)\)throw Error\(\)\s*r\.inputGate\.notePhaseZeroProgress/)
  assert.match(host,/if\(r\.pendingRecovery\)r\.inputGate\.notePhaseZeroProgress\(performance\.now\(\)\);r\.recoveryAck\?\.playbackEnd/)
  assert.match(host,/r\.resumeClarificationSent=false;r\.phaseZeroStallRecovered=false;clearSemanticNavigation\(r\)/)
+})
+
+test('one Phase 0 invitation and one verified acknowledgement, never replayed',async()=>{
+ const {createNativePhaseZeroSpeechGate}=await import('../lib/coaching/native-phase-zero-speech.mjs')
+ const {resumeChoiceText,chooseResume}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ for(const locale of ['ru','en'])for(const coach of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
+  const invitation=resumeChoiceText(locale,coach,true,false,null)
+  const phrase=locale==='ru'?'Да, давай заново.':'Yes, let’s start over.'
+  const ack=directResumeAcknowledgementText(locale,'restart')
+  const gate=createNativePhaseZeroSpeechGate()
+  const send=(content,audio,opts={})=>gate.filter({content,audio},{locale,invitation,select:row=>chooseResume(row.text,locale,{humanSpeech:true}),now:1,...opts})
+  assert.deepEqual(send({outputTranscription:{text:invitation}},['first']).audio,[])
+  assert.deepEqual(send({turnComplete:true},['last']).audio,['first','last'])
+  assert.deepEqual(send({turnComplete:true,outputTranscription:{text:invitation}},['repeat']).audio,[])
+  const bad=send({turnComplete:true,inputTranscription:{text:phrase,finished:true},outputTranscription:{text:ack+' '+invitation}},['bad'],{mode:'reply'})
+  assert.equal(bad.action,'restart');assert.deepEqual(bad.audio,[])
+  assert.equal(bad.content.outputTranscription,undefined)
+  assert.deepEqual(send({turnComplete:true,outputTranscription:{text:ack}},['ack'],{mode:'ack',expectedAction:'restart'}).audio,['ack'])
+  assert.deepEqual(send({turnComplete:true,outputTranscription:{text:ack}},['replay'],{mode:'ack',expectedAction:'restart'}).audio,[])
+  const fresh=createNativePhaseZeroSpeechGate()
+  const f=(content,audio,opts={})=>fresh.filter({content,audio},{locale,invitation,select:row=>chooseResume(row.text,locale,{humanSpeech:true}),now:1,...opts})
+  assert.deepEqual(f({turnComplete:true,outputTranscription:{text:invitation+' '+invitation}},['duplicate']).audio,[])
+  assert.deepEqual(f({turnComplete:true,outputTranscription:{text:invitation}},['retry']).audio,[])
+  const ambiguous=f({turnComplete:true,inputTranscription:{text:locale==='ru'?'Не знаю':'Not sure',finished:true},outputTranscription:{text:ack}},['false-ack'],{mode:'reply'})
+  assert.equal(ambiguous.action,null);assert.deepEqual(ambiguous.audio,[])
+  const valid=f({turnComplete:true,inputTranscription:{text:phrase,finished:true},outputTranscription:{text:ack}},['native-ack'],{mode:'reply'})
+  assert.equal(valid.action,'restart');assert.deepEqual(valid.audio,['native-ack'])
+ }
+ const interrupted=createNativePhaseZeroSpeechGate()
+ interrupted.filter({content:{outputTranscription:{text:'partial'}},audio:['old']},{now:1})
+ interrupted.retireInvitation()
+ assert.deepEqual(interrupted.filter({content:{turnComplete:true,outputTranscription:{text:'partial'}},audio:['late']},{invitation:'partial',now:2}).audio,[])
+ const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(host,/recoveryQuestion\(r,true\)|resumeNavigationReplyCue\(r\./)
+ assert.match(host,/r\.phaseZeroSpeech\.filter/)
+ assert.match(host,/const action=verified\.action/)
 })
