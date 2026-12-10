@@ -91,7 +91,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   assert.equal(catalog.status(),200,'The real signed-in owner catalog must work with transport writes disabled')
   assert.deepEqual((await catalog.json()).runs,[])
   const gate=coachPage.locator('[data-my-coach-greeting-gate="merlin"]')
-  // Approved unbound portrait has four quick offers, not the legacy course
+  // The owner pilot has five quick offers, not the legacy course
   // selector. Verify the real signed-in surface before entering the selected
   // course. The disclosed Relax action opens the existing native entry; an
   // unavailable provider must still deny voice before microphone acquisition.
@@ -103,12 +103,14 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(quick.locator('[data-coach-express-analysis-pending]')).toHaveCount(0)
   await expect(quick.locator('[data-coach-greeting-relax]')).toContainText('Express Relax')
   await expect(quick.locator('[data-coach-greeting-relax]')).toContainText('7 × 5 min')
-  await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Express Coaching')
+  await expect(quick.locator('[data-coach-quick-life]')).toContainText('Life Coaching')
+  await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Goal Coaching')
+  await expect(quick.locator('[data-coach-quick-goal]')).toHaveAttribute('href','/en/coaching/sessions?coach=merlin&goalCourse=goal_result&entry=goal-coaching')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toContainText('Pro: Relax Program')
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toHaveAttribute('href',/\/my-coach\/programs\/advanced-anti-stress(?:\?|$)/)
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toHaveAttribute('href',/\/my-coach\/programs\/dreams-coaching(?:\?|$)/)
-  const quickCoaching=quick.locator('button[data-coach-quick-goal]')
+  const quickCoaching=quick.locator('button[data-coach-quick-life]')
   await expect(quickCoaching).toHaveCount(1)
   await expect(quickCoaching).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
   assert.equal(await quickCoaching.getAttribute('href'),null)
@@ -121,7 +123,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   // Trial actionability waits for stable geometry without activating a session.
   await quickOffers.first().click({trial:true,timeout:30000})
   const offerBoxes=await quickOffers.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
-  assert.equal(offerBoxes.length,4,'exactly four quick offers')
+  assert.equal(offerBoxes.length,5,'exactly five owner pilot quick offers')
   for(let i=0;i<offerBoxes.length;i++){
     const diagnostic='quick offer '+(i+1)+'; boxes='+JSON.stringify(offerBoxes)
     assert.ok(offerBoxes[i].height>=44,'minimum 44px target: '+diagnostic)
@@ -169,6 +171,14 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
   assert.equal((await db.query('select 1 from app_private.clarity_course_runs where account_id=$1',[ownerId])).rowCount,0)
+  await quickNativePanel.getByRole('button',{name:'Back to session selection',exact:true}).click()
+  await expect(quickNativePanel).toHaveCount(0)
+  await quick.locator('[data-coach-quick-goal]').click()
+  await expect(gate.locator('[data-coach-direct-goal="true"]')).toBeVisible({timeout:15000})
+  await expect(gate.locator('[data-coach-direct-coaching-start]')).toHaveAttribute('data-coach-greeting-session-id','goal_result')
+  await expect(gate.locator('[data-coach-greeting-cinema]')).toHaveCount(0)
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  assert.deepEqual(unexpectedVoice,[])
   // The legacy contract remains applicable to an explicitly selected course.
   await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
   const slot=gate.locator('[data-coach-greeting-cta-slot]')
