@@ -1345,3 +1345,24 @@ test('native Coaching does not promote an uncertain late answer or overwrite a r
  ask(0);answer('A different example would be useful.')
  assert.equal(capture.snapshot().rows.find(row=>row.fieldId==='point_a').value,before);assert.equal(capture.checkpointCursor(),'f1')
 })
+
+
+test('registered attuned course uses only its authored closing and does not repeat resolved reflection',async()=>{
+ const {attunedCoachingScenario,ATTUNED_COACHING_IDS}=await import('../lib/coaching/coach-attuned-session-20261205.mjs')
+ for(const personaId of ATTUNED_COACHING_IDS) for(const locale of ['ru','en','es']){
+  const publicScenario=attunedCoachingScenario(personaId,locale,'nonpersonal')
+  const registered=roadmapAttunedInstruction(personaId,locale,'nonpersonal',{registeredCourse:true})
+  const ordinary=roadmapAttunedInstruction(personaId,locale,'nonpersonal')
+  const personal=roadmapAttunedInstruction(personaId,locale,'authorized-personal')
+  assert.ok(!registered.includes(publicScenario.closing),personaId+' '+locale+' has no extra reflection')
+  assert.match(registered,/REGISTERED COURSE CLOSING:/)
+  assert.match(registered,/at most once after a substantive answer or explicit skip/)
+  assert.match(registered,/next unresolved authored question, including any eligible post-session measurement/)
+  assert.match(registered,/Do not invent an unasked measure, baseline, score/)
+  assert.match(registered,/NONPERSONAL ONLY:/)
+  assert.ok(ordinary.includes(publicScenario.closing))
+  assert.match(ordinary,/Ask once;/)
+  assert.match(personal,/AUTHORIZED PERSONAL ONLY:/)
+  assert.match(personal,/Ask once;/)
+ }
+})

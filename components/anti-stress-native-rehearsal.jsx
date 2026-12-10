@@ -1059,8 +1059,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      const coachAudio=r.completionTurnAudio===true;r.completionTurnAudio=false
      if(!packet.interrupted&&!r.parked&&!suppressed&&!r.outputMuted){
       r.completionGate.observe(captionRows,{turnComplete:true,coachAudio})
-      if(r.completionGate.confirmed()){finishMiniFarewell(r);return}
-      if(coachAudio&&nativeMiniFarewell(captionRows,r.locale)&&!r.completionRepairSent)r.completionRepairPending=true
+      if(r.completionGate.confirmed()){
+       r.completionRepairPending=false
+       finishMiniFarewell(r);return
+      }
+      // A delivered readiness question owns the next human turn.
+      if(r.completionGate.awaitingConfirmation())r.completionRepairPending=false
+      else if(coachAudio&&nativeMiniFarewell(captionRows,r.locale)&&!r.completionRepairSent)r.completionRepairPending=true
      }
     }
     if(nativeGoAwayReady(r))reconnect(r)
@@ -1123,7 +1128,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(decision&&!closedRestart&&(!choice||choice.courseSessionId!==selectedTopic||decision.id!==choice.id||decision.revision!==choice.revision||decision.releaseId!==choice.releaseId||decision.scenarioReleaseId!==choice.scenarioReleaseId))return
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
-  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,earlyCompleted:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),completionGate:createNativeCompletionGate(locale),completionTurnAudio:false,safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,startupRetries:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate({streamOrdinaryAudio:program==='clarity'||program==='acquaintance'}),duplex:new NativeDuplexCapture(),bargeFence:new NativeBargeFence(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
+  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,earlyCompleted:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),completionGate:createNativeCompletionGate(locale,{coaching:program==='clarity'||program==='acquaintance'}),completionTurnAudio:false,safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,startupRetries:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate({streamOrdinaryAudio:program==='clarity'||program==='acquaintance'}),duplex:new NativeDuplexCapture(),bargeFence:new NativeBargeFence(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
   const selectedEdition=nativeAttunedClarityNewEdition(program,selectedTopic,personaId,locale)
@@ -1239,7 +1244,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    r.resumeProgress=r.resumeCursor&&nativeSharedClarityRecovery(captureSpec)?nativeProgressSnapshot(captureSpec,r.reviewedSave.status().saved,r.resumeCursor):null
    r.resumeNavigationConfirmed=Boolean(r.resumeCursor&&action==='continue'&&['voice','manual'].includes(source))
     r.resumeContinueOffered=false
-    r.completionGate=createNativeCompletionGate(locale,{deepRest:isDeepRestSpec(captureSpec)})
+    r.completionGate=createNativeCompletionGate(locale,{deepRest:isDeepRestSpec(captureSpec),coaching:program==='clarity'||program==='acquaintance'})
     r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null,progress:r.resumeProgress,navigationConfirmed:r.resumeNavigationConfirmed})
     r.pendingBackgroundAccent=null;r.lastBackgroundAccent=null
    if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),qualityRuntime:true,deepRest:isDeepRestSpec(captureSpec),canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
@@ -1513,6 +1518,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(r.attemptClock.exhausted(performance.now())){finishProviderWindow(r);return}
      if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&Math.min(r.expiresAtMs-now,remaining*1000)>10000){
       if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech&&!r.inputGate.isReflecting()){
+       // No protocol, pacing or reminder cue competes with a delivered closure question.
+       if(r.completionGate.awaitingConfirmation())return
        const verified=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})
        const correction=r.inputGate.mayRepairQuestion()&&!verified?r.protocolCapture?.nextCorrection?.():null
        // Ordinary replies belong to Gemini. Only explicit review and
