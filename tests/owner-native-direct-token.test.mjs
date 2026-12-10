@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
-import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
+import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,geminiLiveContinueMessage,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 import {MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
@@ -362,7 +362,7 @@ test('park and resume the same bounded microphone session after the view is unmo
  const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,entryReady:true,entrySaved:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,attemptClock:createNativeAttemptClock(180),pauseGeneration:0,reconnectTimer:77,micMuted:false,inputGate:new NativeCoachInputGate(),presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
   stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
  r.attemptClock.start(10000)
- const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,setTimeout:(callback,delay)=>{assert.equal(typeof callback,'function');assert.equal(delay,600000);events.push('pause timeout scheduled');return 78},clearTimeout:id=>{if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true})}
+ const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,setTimeout:(callback,delay)=>{assert.equal(typeof callback,'function');assert.equal(delay,600000);events.push('pause timeout scheduled');return 78},clearTimeout:id=>{if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true}),geminiLiveContinueMessage}
  const api=vm.runInNewContext(helpers+'\n'+rawCapture+'\n'+finalizer+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
  const originalSocket=r.socket,originalToken=r.token
  const oldView=r.view
@@ -397,12 +397,13 @@ test('park and resume the same bounded microphone session after the view is unmo
  await api.resumeParked(r,true)
  assert.equal(r.parked,false)
  assert.ok(events.includes('cancel reconnect:78'),'trusted resume cancels the parked expiry timer')
- assert.equal(r.presentation.phase,'listening')
+ assert.equal(r.presentation.phase,'thinking')
  assert.equal(r.socket,originalSocket)
  assert.equal(r.token,originalToken)
  assert.equal(r.presentation.turns,history)
  assert.equal(r.presentation.sampleProtocol,protocol)
- assert.equal(sent.length,1,'no second greeting')
+ await api.resumeParked(r,true)
+ assert.deepEqual(sent,[{realtimeInput:{audioStreamEnd:true}},geminiLiveContinueMessage()],'one continuation without a second greeting')
  assert.equal(events.filter(value=>value==='mic requested').length,1)
  assert.equal(events.filter(value=>value.startsWith('/api/')).length,1,'readiness only; no token request')
  assert.equal(api.elapsedVoice(r),20)
