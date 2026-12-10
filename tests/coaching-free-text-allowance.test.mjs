@@ -87,3 +87,17 @@ test('Gemini text retains existing consent and per-user message bounds; full tru
  await assert.rejects(myCoachGenerativeTurn({...body,engine:'gemini_free',geminiConsent:true},{env:geminiEnv,fetcher}),/COACHING_BRAIN_INPUT_INVALID/)
  assert.equal(calls,1)
 })
+
+
+test('disabled master cannot dispatch or reserve an otherwise configured Gemini text request',async()=>{
+ for(const master of [undefined,'false']){
+   const result=await myCoachGenerativeTurn({...body,engine:'gemini_free',geminiConsent:true,geminiFreeDataConsent:true},{
+     env:{...geminiEnv,HH_COACHING_BRAIN_ENABLED:master},requireRecovery:async()=>{},
+     reserveModelCall:()=>assert.fail('disabled master reserved a model call'),
+     runProviderRequest:()=>assert.fail('disabled master opened provider work'),
+     fetcher:()=>assert.fail('disabled master called a provider'),
+   })
+   assert.equal(result.mode,'offline')
+   assert.equal(result.inference,undefined)
+ }
+})
