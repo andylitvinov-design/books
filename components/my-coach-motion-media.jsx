@@ -5,7 +5,7 @@ import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {coachVisualClip,normalizeCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachNaturalTake,coachNaturalVideoPath,coachVideoPosterPath} from '@/lib/coaching/coach-natural-motion.mjs'
 import styles from './my-coach-motion-media.module.css'
-import {observeDirectoryMedia} from '@/lib/public-coach-directory-media.mjs'
+import {observeDirectoryMedia,publicHeroPoster} from '@/lib/public-coach-directory-media.mjs'
 import SamirMotionVideos from './samir-motion-videos'
 import {samirMotionTake} from '@/lib/coaching/samir-motion.mjs'
 import {releasedReactionMedia,protectedCoachPresence,isCoachPresentationContext,coachPresentationOpening,releasedCoachPresentationLoop} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
@@ -139,8 +139,10 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const moduleSource=isModuleMotion?(presentationActive&&openingDone!==personaId?moduleMotion.opening:moduleMotion.listening):null
   const src=isModuleMotion?(failedLegacy.includes(moduleSource)?null:moduleSource):presentationActive?(activePresentation?.src||null):reserveSrc
   const framePoster = presentationActive?null:coachVideoPosterPath(src)
-  // Keep the initial poster stable beneath the two presentation layers.
-  const preferredPoster=presentationActive?(openingActive?opening?.poster||presentation?.poster||pinnedPresentation?.poster:presentation?.poster||pinnedPresentation?.poster||opening?.poster):sessionContext?(released?.poster||sessionPoster):framePoster
+  const currentPoster=presentationActive?(openingActive?opening?.poster||presentation?.poster||pinnedPresentation?.poster:presentation?.poster||pinnedPresentation?.poster||opening?.poster):sessionContext?(released?.poster||sessionPoster):framePoster
+  // Keep the initial public poster while a verified video covers it. Error
+  // and reduced-motion states still receive the existing camera fallback.
+  const preferredPoster=publicHeroPoster({context,deferHiddenHeroMedia,motionAllowed,videoReady,openingPoster:opening?.poster,currentPoster})
   // Large Harry surfaces must not reveal the old tiny rail poster on error.
   const harryOriginalPoster=MEDIA_ROOT+'harry-greeting-real-v2.webp'
   const largeHarryFallback=personaId==='harry'&&(presentationActive||sessionContext)

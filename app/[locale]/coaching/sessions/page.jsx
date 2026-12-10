@@ -6,6 +6,8 @@ import { notFound,redirect } from 'next/navigation'
 import { PublicSiteHeader } from '@/components/public-site-header'
 import PublicCoachingDiscovery from '@/components/public-coaching-discovery'
 import { getPublicCoachingCatalog } from '@/lib/coaching/public-coaching-catalog'
+import {sexGuidedEntry} from '@/lib/coaching/sex-coaching-guided-catalog.mjs'
+import {sexGuidedRequested} from '@/lib/coaching/sex-coaching-guided-flow.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import { resolveCoachSelection } from '@/lib/coaching/persona-registry.mjs'
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
@@ -39,6 +41,16 @@ export default async function PublicCoachingPage({params,searchParams}){
  if(!locales.includes(locale))notFound()
  const query=await searchParams
  if((query?.entry==='goal-coaching'||Array.isArray(query?.entry)&&query.entry.includes('goal-coaching'))&&!isQuickGoalCoachingQuery(query))notFound()
+ if(sexGuidedRequested(query)){
+   const entry=sexGuidedEntry(query)
+   if(!entry)notFound()
+   // A separate explicit guest scope using the existing runner; no live
+   // persona selection, database, memory lookup or provider is initialized.
+   return <div className={styles.fullWidth} lang={locale} data-coaching-full-width>
+     <div className={styles.header}><PublicSiteHeader locale={locale}/></div>
+     <PublicCoachingDiscovery key={entry.scheme.schemeKey} locale={locale} catalog={entry.catalog} guidedEntry={entry.scheme}/>
+   </div>
+ }
  const discoveryContext=discoveryLesson(query?.selfDiscoveryLesson)
  const selection=resolveCoachSelection(query)
  const day=clarityDay(query?.clarityDay),courseRunId=clarityResumeRunId(query?.courseRunId)

@@ -47,3 +47,8 @@ import './my-coach-training-portrait.test.mjs'
 
 import './acquaintance-free-pilot-readiness.test.mjs'
 import './acquaintance-free-pilot-availability.test.mjs'
+
+// Express Analysis: private consent, journal replay, advisory timing and messenger handoff.
+import './express-analysis-intake.test.mjs'
+import './express-analysis-voice.test.mjs'
+import './express-analysis-messenger.test.mjs'

@@ -48,11 +48,11 @@ test('CSP browser audit identifies the actual My Coach home and keeps visible he
   const audit = readFileSync(new URL('../scripts/verify-release-reaudit.mjs',import.meta.url),'utf8');
   const history = readFileSync(new URL('../scripts/csp-history-provenance-probe.mjs',import.meta.url),'utf8');
   assert.match(catalog,/<main[^>]*data-my-coach-catalog/);
-  for (const marker of ['data-my-coach-hero', 'data-my-coach-rail', 'my-coach-heading']) {
+  for (const marker of ['data-my-coach-hero', 'data-my-coach-rail', 'my-coach-heading', 'data-my-coach-course-link', 'data-my-coach-landing-mode']) {
     assert.ok(catalog.includes(marker), 'Real catalog must retain ' + marker);
     assert.ok(helper.includes(marker), 'Browser helper must verify ' + marker);
   }
-  for (const check of ["page.locator('main[data-my-coach-catalog]')", "page.waitForURL(url=>url.pathname===target", "await root.count(),1", "await root.getAttribute('lang'),locale", "waitFor({state:'visible'", "data-my-coach-course-link", "data-my-coach-landing-mode", "aria-pressed", "data-home-dialogue-entry", "document.documentElement.scrollWidth<=innerWidth+1"]) {
+  for (const check of ["page.locator('main[data-my-coach-catalog]')", "page.waitForURL(url=>url.pathname===target", "await root.count(),1", "await root.getAttribute('lang'),locale", "waitFor({state:'visible'", "data-my-coach-landing-mode=\"all\"", "getAttribute('aria-pressed'),'true'", "await root.locator('[data-my-coach-landing-mode]').count(),4", "data-my-coach-course-link", "await root.locator('[data-my-coach-course-link]').count(),2", "data-home-dialogue-entry", "document.documentElement.scrollWidth<=innerWidth+1"]) {
     assert.ok(helper.includes(check), 'Home acceptance must retain ' + check);
   }
   for (const source of [audit,history]) {

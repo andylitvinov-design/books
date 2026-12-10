@@ -21,14 +21,15 @@ test('public course enrollments focus on Anti-Stress without deleting old progra
 })
 
 test('original navy and burgundy free-review banner stays distinct from contextual course offers', () => {
-  const bar = read('components/sitewide-antistress-banner.tsx')
+  const bar = read('components/sitewide-review-ribbon.tsx')
+  const offers = read('components/sitewide-antistress-banner.tsx')
   const style = read('components/sitewide-antistress-banner.module.css')
   const layout = read('app/layout.tsx')
   const home = read('components/holistic-house-home.tsx')
   const picker = read('app/[locale]/client/tests/page.tsx')
   const publicExplorer = read('components/app/public-test-explorer.jsx')
   const client = read('components/app/cabinet-landing.jsx')
-  const course = bar.slice(bar.indexOf('export function TestSelectionCourseBanner'))
+  const course = offers.slice(offers.indexOf('export function TestSelectionCourseBanner'))
   assert.match(layout, /<SitewideAntistressBanner initialLocale=\{lang\} \/>/)
   assert.match(bar, /export function SitewideAntistressBanner/)
   assert.match(bar, /data-sitewide-personal-review-banner/)
@@ -52,11 +53,22 @@ test('original navy and burgundy free-review banner stays distinct from contextu
   assert.ok(course.includes('data-tests-course-banner'))
   assert.ok(course.includes('app/course?program=stress'))
   assert.ok(course.includes('locale === "es" ? "en" : locale'))
-  assert.ok(home.includes('<HomepageTopicJourneys locale={locale} />\n      <TestSelectionCourseBanner locale={locale} />'))
+  // Home's approved dialogue-first layout defers discovery sections; course
+  // offers remain contextual to the test explorer instead of its first paint.
+  assert.match(home, /<HomeDialogueEntry locale=\{locale\} \/>/)
+  assert.match(home, /<HomeDeferredSections locale=\{locale\} \/>/)
+  assert.ok(home.indexOf('<HomeDialogueEntry') < home.indexOf('<HomeDeferredSections'))
+  assert.doesNotMatch(home, /<HomepageTopicJourneys|<TestSelectionCourseBanner/)
   assert.ok(picker.includes('<PublicTestExplorer locale={locale} embedded'))
   assert.ok(!picker.includes('<TestSelectionCourseBanner'))
-  assert.ok(publicExplorer.includes('<TestSelectionCourseBanner locale={locale} showReview />'))
-  assert.ok(publicExplorer.indexOf('<TestExplorer') < publicExplorer.indexOf('<TestSelectionCourseBanner'))
+  const leadingReview = '{reviewFirst && <TestSelectionCourseBanner locale={locale} showCourse={false} showReview />}'
+  const trailingOffers = '<TestSelectionCourseBanner locale={locale} showReview={!reviewFirst} />'
+  assert.match(publicExplorer, /reviewFirst = false/)
+  assert.ok(publicExplorer.includes(leadingReview))
+  assert.ok(publicExplorer.includes(trailingOffers))
+  assert.equal((publicExplorer.match(/<TestSelectionCourseBanner\b/g) ?? []).length, 2)
+  assert.ok(publicExplorer.indexOf(leadingReview) < publicExplorer.indexOf('<TestExplorer'))
+  assert.ok(publicExplorer.indexOf('<TestExplorer') < publicExplorer.indexOf(trailingOffers))
   assert.match(client, /phase === 'catalog' && <div id="cabinet-tests"><PublicTestExplorer/)
   assert.ok(!client.includes('TestSelectionCourseBanner'))
   assert.match(course, /coursePrimary/)
@@ -66,16 +78,17 @@ test('original navy and burgundy free-review banner stays distinct from contextu
   assert.ok(course.includes('services/free-situation-review'))
   assert.ok(course.includes('andy-about.png'))
   assert.ok(course.includes('showReview &&'))
-  assert.ok(style.includes('.reviewCard{'))
-  assert.ok(style.includes('grid-template-columns:88px minmax(0,1fr)'))
+  assert.ok(course.includes('showCourse &&'))
+  assert.match(style, /\.courseCard,\s*\.reviewCard\s*\{[^}]*background:\s*#fffefa/)
+  assert.match(style, /\.courseCardInner\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(122px,\s*31%\) minmax\(0,\s*1fr\)/)
+  assert.match(style, /@media\s*\(max-width:\s*560px\)[\s\S]*?\.courseCardInner,\s*\.testOffersPair \.courseCardInner\s*\{\s*grid-template-columns:\s*minmax\(98px,\s*30%\) minmax\(0,\s*1fr\)/)
   for (const translation of ['Пройдите курс «Антистресс»', 'Take the free Anti-Stress course', 'Haz el curso gratuito «Antiestrés»']) {
-    assert.ok(bar.includes(translation), translation)
+    assert.ok(offers.includes(translation), translation)
   }
-  assert.ok(style.includes('.courseCard{'))
-  assert.ok(style.includes('.courseActions{'))
+  assert.match(style, /\.courseActions\s*\{[^}]*display:\s*flex/)
   assert.ok(style.includes('max-width:680px'))
   for (const unwanted of ['localStorage', 'sessionStorage', 'fetch(']) {
-    assert.ok(!bar.includes(unwanted))
+    assert.ok(!bar.includes(unwanted) && !offers.includes(unwanted))
   }
 })
 
@@ -91,3 +104,19 @@ test('all public course banners and landing pages lead to the Anti-Stress option
   assert.doesNotMatch(landing, /\?entry=personal/)
   assert.match(cabinet, /\?program=stress/)
 })
+
+
+test('global review ribbon and iHelp route checks do not import contextual media/catalogue modules',()=>{
+ const root=read('app/layout.tsx'), ribbon=read('components/sitewide-review-ribbon.tsx');
+ const offers=read('components/sitewide-antistress-banner.tsx'), help=read('components/sitewide-ihelp.tsx');
+ const routes=read('lib/shamanica-route-scope.ts'), catalog=read('lib/shamanica-personal-catalog.ts');
+ assert.match(root,/from "@\/components\/sitewide-review-ribbon"/);
+ assert.doesNotMatch(root,/from "@\/components\/sitewide-antistress-banner"/);
+ assert.doesNotMatch(ribbon,/next\/image|static-portrait|public-card-artwork|course-catalog|TestSelectionCourseBanner|shamanica-personal-catalog/);
+ assert.match(offers,/export \{ SitewideAntistressBanner \} from "\.\/sitewide-review-ribbon"/);
+ assert.match(ribbon,/from "@\/lib\/shamanica-route-scope"/);
+ assert.match(help,/from "@\/lib\/shamanica-route-scope"/);
+ assert.doesNotMatch(help,/from "@\/lib\/shamanica-personal-catalog"/);
+ assert.doesNotMatch(routes,/^import /m);
+ assert.match(catalog,/export \{ isShamanicServiceId, isShamanicPracticePage \} from "\.\/shamanica-route-scope"/);
+});

@@ -1,3 +1,4 @@
+import './coach-module-dion.test.mjs'
 import './coach-module-readiness.test.mjs'
 import {inspectCoachModuleReadiness} from '../scripts/check-coach-module-readiness.mjs'
 import {defaultCoachSpeechStyle,resolveCoachSpeechStyle} from '../lib/coaching/coach-speech-style.mjs'
@@ -99,7 +100,12 @@ test('fixed greeting adapter accepts only registered version, locale and exact a
   for(const change of [{text:'arbitrary text'},{voiceName:'WrongVoice'},{provider:'gemini_tts_paid'},{preview:true}])assert.equal(isCoachModuleEditorialGreeting({...input,...change}),false)
   assert.equal(coachModuleGreetingIdentity(id,locale,'v2'),null)
  }
- assert.equal(coachGreetingObjectKey('mira','ru','v17'),null)
+ for(const id of ['mira','max','sofia','alex','merlin','harry','genie']){
+  for(const locale of ['ru','en'])assert.equal(coachGreetingObjectKey(id,locale,'v17'),'specialist-v17/'+locale+'/'+id+'.mp3')
+  assert.equal(coachGreetingObjectKey(id,'es','v17'),null)
+  assert.equal(coachGreetingObjectKey(id,'ru','v18'),null)
+ }
+ assert.equal(coachGreetingObjectKey('caesar','ru','v17'),null)
 })
 test('a new data package can be registered with a generic audio adapter and immutable projections',()=>{
  const id='test-coach',version='v17',base=getCoachModulePackage('carmen'),voices={ru:'Despina',en:null,es:null}

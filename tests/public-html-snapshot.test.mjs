@@ -92,3 +92,27 @@ test('public snapshot requires explicit document Accept on every route',()=>{
   assert.equal(candidate({pathname:doc.path,method:'HEAD'},{accept:'*/*'}),null,doc.path+' HEAD');
  }
 });
+
+test('performance CI isolates the static pilot and owns real Next processes',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const workflow=await readFile(new URL('../.github/workflows/hh-public-performance-audit.yml',import.meta.url),'utf8');
+ const step=name=>workflow.split('- name: '+name)[1]?.split('\n      - name:')[0]||'';
+ const network=step('Measure stylesheet requests and document payloads on the exact PR build');
+ const comparison=step('Compare protected BASE vs current PR on same local transport');
+ const snapshot=step('Verify local production document routing, isolation and hydration');
+ for(const block of [network,comparison,snapshot]){
+  assert.ok(block.includes('node node_modules/next/dist/bin/next start --hostname 127.0.0.1'),'direct child');
+  assert.doesNotMatch(block,/\bnpm start\b/);
+  assert.ok(block.includes('kill -0'),'child readiness');
+  assert.match(block,/trap '[^\n]*wait "/);
+ }
+ assert.match(comparison,/cd "\$baseline_dir" && exec node .*--port 3398/);
+ assert.match(network,/--port 3399/);
+ assert.match(comparison,/--port 3399/);
+ assert.match(snapshot,/HH_SNAPSHOT_SMOKE_URL: http:\/\/127\.0\.0\.1:3401/);
+ assert.match(snapshot,/--port 3401/);
+ assert.doesNotMatch(snapshot,/--port 3399/);
+ assert.ok(snapshot.includes('Accept: text/html'),'document request');
+ assert.ok(snapshot.includes('build-static-v1'),'actual snapshot response');
+ assert.ok(snapshot.includes('node scripts/verify-public-html-snapshot-local.mjs'),'full audit retained');
+});
