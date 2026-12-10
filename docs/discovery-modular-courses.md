@@ -27,3 +27,7 @@ The overview is previewable after deployment. Enrolment and writes fail closed u
 Targeted checks:
 node --test tests/discovery-course-engine.test.mjs tests/discovery-course-state.test.mjs tests/discovery-course-revisions.test.mjs
 Existing V16, canonical runner, journal access, assessment API, and app build checks must also pass.
+
+## Production metadata audit — 2026-12-10
+
+Read-only exact-ID/locale/version/scoring/translation/content-hash/question-count check of all 51 pinned editions against app.assessment_versions: 27/27 EN published exact metadata, 23/24 RU published exact metadata. The pinned RU ERQ is missing (c27075a1-7746-8b10-9c70-9a027ad34960). Three assessment positions have English-only pins and five have no admitted source pins. Metadata agreement is not a full registry or item-content acceptance check. The legacy sd_v16_course_revisions table exists; the new discovery_course_revisions table does not yet exist. No production records or flags changed.
