@@ -1495,7 +1495,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(r.pendingRecovery)r.turnDirector=createFreeTurnDirector({capture:{planHumanReply:()=>({instruction:'Wait silently for the separate application navigation decision. Do not speak or begin practice.',holdAudio:true}),verifiedContinuation:()=>null}})
      else r.configureDirector()
     }
-    r.token=Object.freeze(token);r.expiresAtMs=token.expiresAtMs;r.expiryMonotonic=performance.now()+Math.max(0,token.expiresAtMs-now)
+    r.player?.setVoicePreferences(token.voicePreferences);r.token=Object.freeze(token);r.expiresAtMs=token.expiresAtMs;r.expiryMonotonic=performance.now()+Math.max(0,token.expiresAtMs-now)
    
    const tick=()=>{if(current()&&!r.earlyCompleted){
     const pendingAccent=r.pendingBackgroundAccent

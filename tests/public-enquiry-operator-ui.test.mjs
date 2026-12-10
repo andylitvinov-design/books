@@ -54,7 +54,7 @@ test('exact guest operator CI still requires private RLS audit and real browser 
  assert.match(ia,/files\.every\(file=>operatorExpected\.has\(file\)\)/)
  assert.match(ia,/fields\[i-1\]===status/)
  assert.match(ia,/operator_only='\+operatorOnly/)
- assert.match(ia,/fetch-depth: 120/)
+ assert.ok(ia.includes("fetch-depth: ${{ (needs.browser_preflight.outputs.source_only == 'true' || needs.browser_preflight.outputs.exact_base == 'true') && 2 || 120 }}"))
  assert.match(ia,/git\('merge-base','--is-ancestor',process\.env\.HH_EXPECTED_BASE,base\)/)
  assert.match(ia,/messengerOnly=baseValid &&/)
  assert.match(ia,/head===process\.env\.HH_EXPECTED_HEAD/)
