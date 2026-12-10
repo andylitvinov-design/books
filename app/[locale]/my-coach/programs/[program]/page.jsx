@@ -1,6 +1,6 @@
 import NewYearDreamPractice from '@/components/new-year-dream-practice'
 import {NEW_YEAR_DREAM_ID} from '@/lib/coaching/new-year-dream-session.mjs'
-import {newYearDreamCard} from '@/lib/coaching/new-year-dream-entry.mjs'
+import {getScenarioModule,scenarioModuleIds} from '@/lib/coaching/scenario-module-catalog.mjs'
 import BrightMindCourse from '@/components/bright-mind-course'
 import PublicCoachProgramLanding from '@/components/public-coach-program-landing'
 import {NEW_COACH_OFFER_IDS} from '@/lib/coaching/public-coach-offers.mjs'
@@ -14,10 +14,11 @@ import {COACH_LAUNCH_IDS,COACH_COMPARISON_LOCALES} from '@/lib/coach-program-com
 import {getCoachCourseLaunch,normalizeLaunchCoach,coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import MyCoachCourseLaunch from '@/components/my-coach-course-launch'
 
-export function generateStaticParams(){return COACH_COMPARISON_LOCALES.flatMap(locale=>[...COACH_LAUNCH_IDS,NEW_YEAR_DREAM_ID].map(program=>({locale,program})))}
+export function generateStaticParams(){return COACH_COMPARISON_LOCALES.flatMap(locale=>[...new Set([...COACH_LAUNCH_IDS,...scenarioModuleIds])].map(program=>({locale,program})))}
 export async function generateMetadata({params}){
  const {locale,program}=await params
- if(program===NEW_YEAR_DREAM_ID&&COACH_COMPARISON_LOCALES.includes(locale)){const card=newYearDreamCard(locale);return {title:card.title+' | Holistic House',description:card.description,robots:{index:false}}}
+ const scenario=getScenarioModule(program)
+ if(scenario&&COACH_COMPARISON_LOCALES.includes(locale)){const card=scenario.card(locale);return {title:card.cta+' | Holistic House',description:card.description,robots:{index:false}}}
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)return {title:'Not found',robots:{index:false}}
  return {metadataBase:metadataBaseFor(),title:launch.course.title+' | Holistic House',description:launch.intro,
@@ -25,8 +26,10 @@ export async function generateMetadata({params}){
 }
 export default async function CoachCourseLaunchPage({params,searchParams}){
  const {locale,program}=await params
- if(program===NEW_YEAR_DREAM_ID){
-  if(!COACH_COMPARISON_LOCALES.includes(locale))notFound()
+ const scenario=getScenarioModule(program)
+ if(scenario){
+  // Editorial registration is not provider admission. Only this existing local renderer is wired.
+  if(program!==NEW_YEAR_DREAM_ID||scenario.renderer!=='new-year-guided'||!COACH_COMPARISON_LOCALES.includes(locale))notFound()
   const query=await searchParams,coach=normalizeLaunchCoach(query?.coach)
   return <NewYearDreamPractice key={locale+':'+coach} locale={locale} coachId={coach}/>
  }

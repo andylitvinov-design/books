@@ -1,5 +1,5 @@
 'use client'
-import {newYearDreamCard,newYearDreamHref} from '@/lib/coaching/new-year-dream-entry.mjs'
+import {scenarioModuleCards} from '@/lib/coaching/scenario-module-catalog.mjs'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
@@ -496,7 +496,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
         </div>
 
-        {!goalCourseId&&!clarityDay&&<Link className={heroStyles.dreamCard} data-my-coach-new-year-dream={selected.id} href={newYearDreamHref(lang,selected.id)} prefetch={false}><Sparkles size={25} aria-hidden="true"/><span><strong>{newYearDreamCard(lang).title}</strong><small>{newYearDreamCard(lang).duration} · {newYearDreamCard(lang).description}</small></span><ArrowRight size={19} aria-hidden="true"/></Link>}
+        {!goalCourseId&&!clarityDay&&scenarioModuleCards(lang,selected.id).map(entry=><Link key={entry.id} className={heroStyles.dreamCard} data-my-coach-scenario={entry.id} data-my-coach-new-year-dream={entry.id==='new-year-dream-session'?selected.id:undefined} href={entry.href} prefetch={false}><Sparkles size={25} aria-hidden="true"/><span><strong>{entry.cta}</strong><small>{entry.duration} · {entry.description}</small></span><ArrowRight size={19} aria-hidden="true"/></Link>)}
         <div className={heroStyles.coachRailHeading}>
           <h2>{hw.choose}</h2>
           <a href="#all-coaches">{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>

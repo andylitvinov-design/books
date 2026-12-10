@@ -1,0 +1,34 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {getScenarioModule,scenarioModuleCards,scenarioModuleIds} from '../lib/coaching/scenario-module-catalog.mjs'
+import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_RELEASE} from '../lib/coaching/new-year-dream-session.mjs'
+import {normalizeGeminiFreeLiveStart} from '../lib/coaching/gemini-live-free.mjs'
+import {goalTopicById} from '../lib/coaching/coach-program-topics.mjs'
+import {sessionBlueprint,thematicScenarioVersion} from '../lib/coaching/session-blueprint.mjs'
+test('editorial module registers localized entry, selected coach, release and schema without admission',()=>{
+ const module=getScenarioModule(NEW_YEAR_DREAM_ID)
+ assert.equal(module.personalLiveAdmission,'not-granted')
+ assert.equal(module.execution,'local-authored-guidance')
+ assert.ok(Object.isFrozen(module))
+ assert.deepEqual(scenarioModuleIds,[NEW_YEAR_DREAM_ID])
+ const labels={ru:'Новогодняя медитация',en:'New Year Meditation',es:'Meditación de Año Nuevo'}
+ for(const locale of Object.keys(labels)){
+  for(const coach of ['mira','caesar','carmen','cleopatra']){
+   const [card]=scenarioModuleCards(locale,coach)
+   assert.equal(card.cta,labels[locale])
+   assert.equal(card.href,'/'+locale+'/my-coach/programs/'+NEW_YEAR_DREAM_ID+'?coach='+coach)
+  }
+  assert.equal(goalTopicById(NEW_YEAR_DREAM_ID),module.topic)
+  const blueprint=sessionBlueprint(NEW_YEAR_DREAM_ID,locale)
+  assert.equal(blueprint.version,NEW_YEAR_DREAM_RELEASE)
+  assert.equal(blueprint.stages.length,8)
+  assert.equal(blueprint.checkpoints.length,17)
+ }
+ assert.equal(thematicScenarioVersion(NEW_YEAR_DREAM_ID),NEW_YEAR_DREAM_RELEASE)
+ assert.throws(()=>normalizeGeminiFreeLiveStart({courseSessionId:NEW_YEAR_DREAM_ID}),/GEMINI_LIVE_REQUEST_INVALID/)
+})
+test('unknown module ids and malformed coach ids cannot generate registered entry',()=>{
+ for(const id of ['unknown','__proto__','constructor',null,{}])assert.equal(getScenarioModule(id),null)
+ assert.deepEqual(scenarioModuleCards('ru','../../secret'),[])
+ assert.deepEqual(scenarioModuleCards('ru',null),[])
+})

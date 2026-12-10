@@ -1,6 +1,5 @@
 'use client'
-import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_TIME} from '@/lib/coaching/new-year-dream-session.mjs'
-import {newYearDreamCard,newYearDreamHref} from '@/lib/coaching/new-year-dream-entry.mjs'
+import {getScenarioModule,scenarioModuleCards} from '@/lib/coaching/scenario-module-catalog.mjs'
 import {expressTimingForCoach} from '@/lib/coaching/express-dialogue-timing.mjs'
 import {clarityCourseId,clarityCourseDay,clarityCoachHref,CLARITY_COURSE_GROUP,CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
 
@@ -259,9 +258,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    businessLesson?coachCourseLocal(businessLesson.title,lang):goalTopic?coachCourseLocal(goalTopic.title,lang):selectedTopic&&clarityCourseDay(selectedTopic)?CLARITY_COURSE_GROUP.sessions[clarityCourseDay(selectedTopic)-1].title[lang]:sessionCourse.title
  // Durations come from the selected authored scenario. A saved percentage is
  // never converted into an invented remaining-time or provider allowance.
- const sessionSeconds=selectedTopic===NEW_YEAR_DREAM_ID?NEW_YEAR_DREAM_TIME.target:businessLesson?businessDaybookCoachBlueprint(businessLesson.id,lang).durationSeconds:
+ const moduleTime=getScenarioModule(selectedTopic)?.time.target
+ const sessionSeconds=moduleTime??(businessLesson?businessDaybookCoachBlueprint(businessLesson.id,lang).durationSeconds:
    !freshIntroduction&&sessionProgram==='clarity'?CLARITY_COURSE_SECONDS:
-   sessionProgram==='anti-stress'?ANTI_STRESS_SESSION_SECONDS:null
+   sessionProgram==='anti-stress'?ANTI_STRESS_SESSION_SECONDS:null)
  const sessionMinutes=sessionSeconds===null?null:sessionSeconds/60
  const resumeTiming=mainEntry?.kind==='resume'&&mainEntry.item?.courseSessionId===selectedTopic?mainEntry.item.clarityTime:null
  const remainingSeconds=clarityCourseDay(selectedTopic)&&mainEntry?.item?.courseRunId&&
@@ -595,7 +595,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
            {quickLanding&&<div className={styles.approvedQuickActions} data-coach-approved-quick-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
             <button type="button" className={styles.approvedQuickButton} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-quick-native-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={21} aria-hidden="true"/><strong>Express Relax</strong><small>7 × 5 min</small><ChevronRight size={19} aria-hidden="true"/></button>
             <Link className={styles.approvedQuickButton} data-coach-quick-goal href={coachCourseEntryHref(lang,'clarity',personaId)} prefetch={false}><MessageCircle size={21} aria-hidden="true"/><strong>Express Coaching</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></Link>
-            <Link className={styles.approvedQuickButton} data-coach-quick-new-year-dream href={newYearDreamHref(lang,personaId)} prefetch={false}><Sparkles size={21} aria-hidden="true"/><strong>{newYearDreamCard(lang).title}</strong><small>{newYearDreamCard(lang).duration}</small><ChevronRight size={19} aria-hidden="true"/></Link>
+            {scenarioModuleCards(lang,personaId).map(entry=><Link key={entry.id} className={styles.approvedQuickButton} data-coach-quick-scenario={entry.id} data-coach-quick-new-year-dream={entry.id==='new-year-dream-session'?true:undefined} href={entry.href} prefetch={false}><Sparkles size={21} aria-hidden="true"/><strong>{entry.cta}</strong><small>{entry.duration}</small><ChevronRight size={19} aria-hidden="true"/></Link>)}
             <Link className={styles.approvedQuickButton} data-coach-quick-pro-relax href={coachCourseLaunchHref(lang,'advanced-anti-stress',personaId)} prefetch={false}><Flower2 size={21} aria-hidden="true"/><strong>Pro: Relax Program</strong><small>8 sessions</small><ChevronRight size={19} aria-hidden="true"/></Link>
             <Link className={styles.approvedQuickButton} data-coach-quick-pro-dreams href={coachCourseLaunchHref(lang,'dreams-coaching',personaId)} prefetch={false}><Target size={21} aria-hidden="true"/><strong>Pro: Dreams Coaching</strong><small>6 sessions</small><ChevronRight size={19} aria-hidden="true"/></Link>
             {nativeOwner&&<p className={styles.entryVoiceNotice} id="hh-quick-native-voice" data-coach-quick-voice-notice>{nativeVoiceStartNotice(lang,personaId)}</p>}
