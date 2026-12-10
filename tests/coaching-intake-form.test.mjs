@@ -145,7 +145,7 @@ test('API auth, origin, bounded body and OAuth safe redirect to localized coachi
   // Spanish OAuth entry and callback must expose the same finite allowlist,
   // including the newer verified Telegram Cabinet/course destinations.
   // Private direct-messages still requires a verified recipient, never an open URL.
-  const spanishContinue = "['enquiry','coaching-intake','practice-preview','direct-messages','video-studio','cabinet','course','tests','my-tests','my-courses','business','my-coach-mira','clarity-daybook','goal-daybook','business-daybook']";
+  const spanishContinue = "['enquiry','coaching-intake','practice-preview','direct-messages','video-studio','cabinet','course','tests','my-tests','my-courses','business','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','self-discovery-v13-daybook','anti-stress-daybook']";
   assert.ok(api.includes(spanishContinue+".includes(body.continueTo)"),
     'Spanish login allows only enumerated first-party destinations');
   assert.ok(api.includes(spanishContinue+".includes(url.searchParams.get('continue'))"),

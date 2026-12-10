@@ -9,7 +9,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit, expect } from '@playwright/test';
 import { classifyCspNavigationCancellation, traverseCspHistory } from './csp-navigation-diagnostics.mjs';
 import { verifyAboutPlayerHydration } from './about-player-hydration-probe.mjs';
-import { publicRouteFailureSummary, publicAuditHostResources } from './public-route-failure-evidence.mjs';
+import { publicRouteFailureSummary, publicAuditHostResources, publicCspFailureSummary } from './public-route-failure-evidence.mjs';
+import { boundedBestEffort } from './helpers/browser-failure-evidence.mjs';
 
 const origin = process.env.REAUDIT_ORIGIN || 'http://127.0.0.1:3123';
 const url = new URL(origin);
@@ -26,9 +27,35 @@ const routes = [
   ['/books/maya-tradition', 'en'], ['/books/maya-tradition?lang=ru', 'ru'],
 ];
 const volumes = ['maya-egregor-gods', 'maya-calendar', 'maya-exorcism', 'maya-mysteries'];
+
+// Check actual loaded CSS, including nested media rules, rather than inferring
+// route isolation from filenames or successful source compilation.
+async function hasScopedStyle(page, selector) {
+  return page.evaluate(wanted => {
+    const normalize = value => value.replace(/\s*>\s*/g, ' > ').replace(/\s+/g, ' ').trim();
+    const visit = rules => [...rules].some(rule => {
+      if (typeof rule.selectorText === 'string' &&
+          rule.selectorText.split(',').some(part => normalize(part) === normalize(wanted))) return true;
+      return rule.cssRules ? visit(rule.cssRules) : false;
+    });
+    return [...document.styleSheets].some(sheet => {
+      try { return visit(sheet.cssRules); } catch { return false; }
+    });
+  }, selector);
+}
+const scopedReaderRule = '.reader-shell .reader-layout > *';
+const scopedCabinetRule = '.cabinet-landing-shell .hh-test-mode-grid';
+
 async function check(name, detail, fn) {
   try { const extra = await fn(); results.push({ name, ...detail, ok: true, ...extra }); return true; }
   catch (error) { results.push({ name, ...detail, ok: false, errorName: error.name, error: String(error.message).slice(0, 1800) }); return false; }
+}
+function readPublicDocumentDiagnostics() {
+  const read = key => {
+    try { return JSON.parse(sessionStorage.getItem(key) || '[]'); }
+    catch { return null; }
+  };
+  return { lifecycle: read('__publicAuditLifecycle'), statsFetch: read('__catalogStatsDiagnostic') };
 }
 async function assertCspPublicHome(page) {
   await verifyMyCoachHome(page, 'en');
@@ -303,6 +330,7 @@ async function exercise(engine, browserType, width) {
     }
     publicDiagnostics.checkpoints.push({ type: 'settled', stage, path: publicPhase, time: Date.now(), pendingRequests: publicPageState.pendingPublicRequests.size, lastRequestActivity: publicPageState.lastPublicRequestActivity });
   };
+  let publicLaneFailed = false;
   try {
     for (const [path, locale] of routes) {
       publicStage = 'route-setup';
@@ -405,6 +433,16 @@ async function exercise(engine, browserType, width) {
           assert.match(source.pathname, /^\/images\/holistic-house\/portrait-static\/andy-\d+-[a-f0-9]+\.webp$/, 'Human portrait must not require a runtime image transform');
           await page.evaluate(() => scrollTo(0, 0));
         }
+        // The approved Home must not receive these private/reader route styles.
+        if (path.startsWith('/?lang=') || path === '/es') {
+          assert.equal(await hasScopedStyle(page, scopedReaderRule), false, 'Home must not load reader-specific CSS');
+          assert.equal(await hasScopedStyle(page, scopedCabinetRule), false, 'Home must not load Cabinet-specific CSS');
+        }
+        if (path === '/en/client' || path === '/ru/client') {
+          await expect(page.locator('main.cabinet-landing-shell')).toBeVisible();
+          assert.equal(await hasScopedStyle(page, scopedCabinetRule), true, 'Cabinet route retains its actual stylesheet');
+          assert.equal(await hasScopedStyle(page, scopedReaderRule), false, 'Cabinet must not load reader-specific CSS');
+        }
         if (path.endsWith('/services')) {
           // The owner-approved default Support entry has only the program screen.
           await expect(page.locator('main[data-support-programs-only] [data-support-program-screen] [data-profile-space-dashboard]')).toBeVisible();
@@ -476,27 +514,64 @@ async function exercise(engine, browserType, width) {
         return { ...state, posterWarnings };
       });
       if (!routePassed) {
-        // Retain the fatal route result and its evidence, then isolate later
-        // routes from requests belonging to the failed, departed document.
+        // Keep the original failed check authoritative before any browser cleanup.
         publicDiagnostics.firstFailure ??= publicRouteFailureSummary(results.at(-1), { origin, stage: publicStage });
         publicDiagnostics.checkpoints.push({ type: 'route-failure', stage: publicStage, path, time: Date.now() });
-        // This synchronous host write must precede every cleanup browser RPC:
-        // a timed-out renderer can also hang evaluate/close until the watchdog.
+        try {
+          console.error('[release-reaudit] PUBLIC_ROUTE_FAILURE ' + JSON.stringify({
+            schema: 'HH_PUBLIC_ROUTE_FAILURE_V1', engine, width,
+            firstFailure: publicDiagnostics.firstFailure,
+          }));
+        } catch { /* Console diagnostics cannot replace the original failed check. */ }
+        // Preserve host evidence synchronously even if the renderer never replies.
         try {
           captureHostResources('first-failed-check');
-          writeFileSync(`${evidence}/${label}-${engine}-${width}-first-failure.json`, JSON.stringify({
+          writeFileSync(evidence + '/' + label + '-' + engine + '-' + width + '-first-failure.json', JSON.stringify({
             schema: 'HH_PUBLIC_ROUTE_FAILURE_V1', engine, width,
             firstFailure: publicDiagnostics.firstFailure,
             browserEvents: publicDiagnostics.browserEvents.slice(-16),
             hostResources: publicDiagnostics.hostResources.slice(-4),
           }, null, 2));
-        } catch { console.error('[release-reaudit] FIRST_FAILURE_EVIDENCE_WRITE_FAILED'); }
-        publicStage = 'failed-route-retirement';
-        const lifecycle = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__publicAuditLifecycle') || '[]')).catch(() => []);
+        } catch {
+          try { console.error('[release-reaudit] FIRST_FAILURE_EVIDENCE_WRITE_FAILED'); } catch {}
+        }
+        const failedPage = page;
+        const retired = { path, lifecycle: null, statsFetch: null,
+          pendingRequests: publicPageState.pendingPublicRequests.size, outcomes: {} };
         publicDiagnostics.retiredDocuments ??= [];
-        publicDiagnostics.retiredDocuments.push({ path, lifecycle, statsFetch: await page.evaluate(() => JSON.parse(sessionStorage.getItem('__catalogStatsDiagnostic') || '[]')).catch(() => []), pendingRequests: publicPageState.pendingPublicRequests.size });
-        await page.close();
-        publicPageState = await createPublicPage();
+        publicDiagnostics.retiredDocuments.push(retired);
+        publicStage = 'failed-route-retirement:diagnostics';
+        let observed = null;
+        retired.outcomes.diagnostics = await boundedBestEffort(async () => {
+          observed = await failedPage.evaluate(readPublicDocumentDiagnostics);
+        });
+        if (retired.outcomes.diagnostics === 'completed') {
+          retired.lifecycle = observed.lifecycle;
+          retired.statsFetch = observed.statsFetch;
+        }
+        publicStage = 'failed-route-retirement:close';
+        retired.outcomes.close = await boundedBestEffort(() => failedPage.close());
+        if (retired.outcomes.close !== 'completed') {
+          throw Object.assign(new Error(publicDiagnostics.firstFailure.error.message),
+            { name: publicDiagnostics.firstFailure.error.name });
+        }
+        publicStage = 'failed-route-retirement:replacement';
+        let replacement = null, acceptReplacement = true;
+        retired.outcomes.replacement = await boundedBestEffort(async () => {
+          const next = await createPublicPage();
+          if (acceptReplacement) replacement = next;
+          else await boundedBestEffort(() => next.page.close());
+        });
+        acceptReplacement = false;
+        if (retired.outcomes.replacement !== 'completed' || !replacement) {
+          // A deadline may win just before the result becomes locally available.
+          if (replacement) await boundedBestEffort(() => replacement.page.close());
+          throw Object.assign(new Error(publicDiagnostics.firstFailure.error.message),
+            { name: publicDiagnostics.firstFailure.error.name });
+        }
+        // Only this completed operation may adopt a new document. Late promises
+        // may retire their own page, never overwrite the active page or errors.
+        publicPageState = replacement;
         page = publicPageState.page;
         errors = publicPageState.errors;
       }
@@ -679,6 +754,7 @@ async function exercise(engine, browserType, width) {
         let interruptedDocumentProbe;
         let lifecycleTrace = [];
         let historyPhase = 'initial';
+        let cspCheckFailed = false;
         await cspContext.exposeBinding('__recordCspPageShow', (_source, state) => pageShows.push({ phase: historyPhase, ...state }));
         await cspContext.addInitScript(() => {
           if (window.top !== window) return;
@@ -947,6 +1023,7 @@ async function exercise(engine, browserType, width) {
           await expect(healthTab).toBeVisible();
           await healthTab.click();
           await expect(healthTab).toHaveAttribute('aria-pressed', 'true');
+          await expect(cspPage.locator('[data-profile-space-dashboard]')).toHaveAttribute('data-alchemy-track', 'wu-xing');
           const individualServices = cspPage.locator('details[data-support-individual-therapy]');
           await expect(individualServices).toHaveCount(1);
           await expect(individualServices.locator('summary')).toBeVisible();
@@ -1098,6 +1175,7 @@ async function exercise(engine, browserType, width) {
           assert.deepEqual(unexpectedErrors, [], 'No unexplained JavaScript diagnostics during CSP navigation');
           return { interruptedDocumentProbe, pageShows, cspErrors, navigationCancellations, nativeHistoryCancellations, myPageGuestFixtureUsed, bfcachePersistedVerified: false, samePolicySoftNavigation: true, privatePublicReload: true, privateBottomNavigationAbsent: true, publicTestsNavigationVerified: true, visibleWordmarkExit: true, publicHomeHistoryVerified: true, tantraReload: true, backForwardVerified: true, privateIframeBlocked: true, aboutRendererAllowed: true, providerResponseStubbed: true, decodedPlaybackClaimed: false };
         } catch (error) {
+          cspCheckFailed = true;
           const state = await cspPage.evaluate(() => ({ url: location.href, documentClass: document.body.dataset.cspClass, documentReady: document.readyState })).catch(() => null);
           throw new Error(`${error.message}; document=${JSON.stringify(state)}; navigation=${JSON.stringify(navigationTrace)}; pageShows=${JSON.stringify(pageShows)}; cspErrors=${JSON.stringify(cspErrors)}`);
         } finally {
@@ -1105,6 +1183,15 @@ async function exercise(engine, browserType, width) {
           lifecycleTrace = await cspPage.evaluate(() => JSON.parse(sessionStorage.getItem('__cspLifecycleTrace') || '[]')).catch(() => lifecycleTrace);
           const fetchTelemetry = await cspPage.evaluate(() => JSON.parse(sessionStorage.getItem('__cspRequestTelemetry') || '[]')).catch(() => []);
           const statsFetch = await cspPage.evaluate(() => JSON.parse(sessionStorage.getItem('__catalogStatsDiagnostic') || '[]')).catch(() => []);
+          if (cspCheckFailed) {
+            try {
+              console.error('[release-reaudit] CSP_FAILURE_EVIDENCE ' + JSON.stringify(publicCspFailureSummary({
+                engine, width, readiness, phase: historyPhase, origin, lifecycleTrace,
+                requestTelemetry, fetchTelemetry, cspErrors, failedRequests, nativeHistoryCancellations,
+                interruptedDocumentProbe,
+              })));
+            } catch { /* Console diagnostics must not replace the original failed check. */ }
+          }
           writeFileSync(`${evidence}/${label}-csp-${engine}-${readiness}.json`, JSON.stringify({ statsResponses, statsFetch, requestTelemetry, fetchTelemetry, readiness, interruptedDocumentProbe, pageShows, lifecycleTrace, navigationTrace, cspErrors, navigationCancellations, nativeHistoryCancellations, failedRequests, bfcacheNotUsed }, null, 2));
           await cspContext.close(); if (cspBrowser !== browser) await cspBrowser.close();
         }
@@ -1170,6 +1257,8 @@ async function exercise(engine, browserType, width) {
             const response = await page.goto(origin + readerPath, { waitUntil: 'domcontentloaded', timeout: 35000 });
             assert.equal(response.status(), 200);
             await page.locator('.reader-article').waitFor({ state: 'visible', timeout: 20000 });
+            await expect.poll(() => hasScopedStyle(page, scopedReaderRule)).toBe(true);
+            assert.equal(await hasScopedStyle(page, scopedCabinetRule), false, 'Book reader must not load Cabinet CSS');
             const language = await page.evaluate(() => ({ htmlLang: document.documentElement.lang, mainLang: document.querySelector('main')?.lang }));
             assert.equal(language.htmlLang, locale, 'Reader document language');
             assert.equal(language.mainLang, locale, 'Reader main language');
@@ -1186,11 +1275,43 @@ async function exercise(engine, browserType, width) {
         }
       }
     }
+  } catch (error) {
+    publicLaneFailed = true;
+    throw error;
   } finally {
-    publicDiagnostics.lifecycle = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__publicAuditLifecycle') || '[]')).catch(() => publicDiagnostics.lifecycle);
-    publicDiagnostics.statsFetch = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__catalogStatsDiagnostic') || '[]')).catch(() => publicDiagnostics.statsFetch);
-    writeFileSync(`${evidence}/${label}-public-${engine}-${width}-diagnostics.json`, JSON.stringify(publicDiagnostics, null, 2));
-    await context.close(); await browser.close();
+    const finalPage = page, teardown = {};
+    publicDiagnostics.teardown = teardown;
+    let evidenceError, evidenceWriteFailed = false;
+    const persistDiagnostics = () => {
+      try {
+        writeFileSync(evidence + '/' + label + '-public-' + engine + '-' + width + '-diagnostics.json',
+          JSON.stringify(publicDiagnostics, null, 2));
+      } catch (error) {
+        if (!evidenceWriteFailed) evidenceError = error;
+        evidenceWriteFailed = true;
+      }
+    };
+    // A failed diagnostics read must not withhold the last host-side snapshot.
+    persistDiagnostics();
+    let observed = null;
+    teardown.diagnostics = await boundedBestEffort(async () => {
+      observed = await finalPage.evaluate(readPublicDocumentDiagnostics);
+    });
+    if (teardown.diagnostics === 'completed') {
+      if (observed.lifecycle !== null) publicDiagnostics.lifecycle = observed.lifecycle;
+      if (observed.statsFetch !== null) publicDiagnostics.statsFetch = observed.statsFetch;
+    }
+    teardown.contextClose = await boundedBestEffort(() => context.close());
+    teardown.browserClose = await boundedBestEffort(() => browser.close());
+    persistDiagnostics();
+    if (!publicLaneFailed && (evidenceWriteFailed || teardown.contextClose !== 'completed' || teardown.browserClose !== 'completed')) {
+      if (publicDiagnostics.firstFailure) {
+        throw Object.assign(new Error(publicDiagnostics.firstFailure.error.message),
+          { name: publicDiagnostics.firstFailure.error.name });
+      }
+      if (evidenceWriteFailed) throw evidenceError;
+      throw new Error('Release re-audit public browser cleanup did not complete');
+    }
   }
 }
 if (label === 'local' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {

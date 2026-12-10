@@ -156,14 +156,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PORT=3399 HOSTNAME=127.0.0.1 npm start >/tmp/hh-home-css.log 2>&1 &
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3399 >/tmp/hh-home-css.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+          ready=false
           for attempt in {1..35}; do
-            if curl -fsS -o /dev/null http://127.0.0.1:3399/; then break; fi
+            kill -0 "$pid" 2>/dev/null || { tail -60 /tmp/hh-home-css.log; exit 1; }
+            if curl -fsS -o /dev/null http://127.0.0.1:3399/; then
+              kill -0 "$pid" 2>/dev/null || { tail -60 /tmp/hh-home-css.log; exit 1; }
+              ready=true
+              break
+            fi
             printf 'Home response readiness attempt %s\n' "$attempt"
             sleep 1
           done
+          [[ "$ready" == true ]]
           node scripts/measure-home-css-network.mjs http://127.0.0.1:3399 | tee /tmp/hh-home-css-metrics.json
           { echo '## Homepage network first paint (uncompressed)'; echo '```json'; cat /tmp/hh-home-css-metrics.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Build exact protected PR BASE in isolated local worktree for fair Lighthouse comparison
@@ -199,15 +206,22 @@ jobs:
           # The previous LIVE-CDN-vs-local comparison mixed HTTP/2 and HTTP/1.1.
           baseline_dir="$RUNNER_TEMP/hh-home-baseline"
           [[ -d "$baseline_dir/.next" ]] || { echo 'Exact BASE build missing'; exit 1; }
-          PORT=3398 HOSTNAME=127.0.0.1 npm start --prefix "$baseline_dir" >/tmp/hh-home-base-server.log 2>&1 &
+          (cd "$baseline_dir" && exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3398) >/tmp/hh-home-base-server.log 2>&1 &
           baseline_pid=$!
-          PORT=3399 HOSTNAME=127.0.0.1 npm start >/tmp/hh-home-lh-server.log 2>&1 &
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3399 >/tmp/hh-home-lh-server.log 2>&1 &
           app_pid=$!
-          trap 'kill "$app_pid" "$baseline_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$app_pid" "$baseline_pid" 2>/dev/null || true; wait "$app_pid" "$baseline_pid" 2>/dev/null || true' EXIT
           for target in 3398 3399; do
+            target_pid="$baseline_pid"
+            if [[ "$target" == 3399 ]]; then target_pid="$app_pid"; fi
             ready=false
             for attempt in {1..35}; do
-              if curl -fsS -o /dev/null "http://127.0.0.1:$target/"; then ready=true; break; fi
+              kill -0 "$target_pid" 2>/dev/null || { tail -60 /tmp/hh-home-base-server.log /tmp/hh-home-lh-server.log; exit 1; }
+              if curl -fsS -o /dev/null "http://127.0.0.1:$target/"; then
+                kill -0 "$target_pid" 2>/dev/null || { tail -60 /tmp/hh-home-base-server.log /tmp/hh-home-lh-server.log; exit 1; }
+                ready=true
+                break
+              fi
               printf 'Lighthouse port %s readiness attempt %s\n' "$target" "$attempt"
               sleep 1
             done
@@ -390,18 +404,28 @@ jobs:
           NEXT_TELEMETRY_DISABLED: '1'
           HH_SNAPSHOT_PLAYWRIGHT: ${{ runner.temp }}/hh-static-browser/node_modules/playwright/index.mjs
           HH_VERIFY_CRITICAL_CSS: ${{ steps.snapshot_scope.outputs.critical_css }}
+          HH_SNAPSHOT_SMOKE_URL: http://127.0.0.1:3401
         run: |
           set -euo pipefail
-          PORT=3399 HOSTNAME=127.0.0.1 npm start >/tmp/hh-static-server.log 2>&1 &
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3401 >/tmp/hh-static-server.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
           ready=false
           for attempt in {1..45}; do
-            if curl -fsS -o /dev/null http://127.0.0.1:3399/robots.txt; then ready=true; break; fi
+            kill -0 "$pid" 2>/dev/null || { tail -60 /tmp/hh-static-server.log; exit 1; }
+            if curl -fsS -o /dev/null "$HH_SNAPSHOT_SMOKE_URL/robots.txt"; then
+              kill -0 "$pid" 2>/dev/null || { tail -60 /tmp/hh-static-server.log; exit 1; }
+              ready=true
+              break
+            fi
             printf 'Static pilot readiness attempt %s\n' "$attempt"
             sleep 1
           done
           [[ "$ready" == true ]]
+          # Verify the isolated snapshot process, not a previous dynamic build.
+          curl -fsS -H 'Accept: text/html' -D /tmp/hh-static-response.headers -o /dev/null "$HH_SNAPSHOT_SMOKE_URL/en/my-coach"
+          grep -iEq '^x-hh-public-html:[[:space:]]*build-static-v1[[:space:]]*$' /tmp/hh-static-response.headers || { tail -60 /tmp/hh-static-server.log; exit 1; }
+          kill -0 "$pid" 2>/dev/null || { tail -60 /tmp/hh-static-server.log; exit 1; }
           node scripts/verify-public-html-snapshot-local.mjs
       - name: Verify completed Core coaching evidence
         id: coaching_core

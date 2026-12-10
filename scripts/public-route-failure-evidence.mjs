@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { sanitizeCspRequest } from './csp-request-telemetry.mjs';
 
 const processRoles = new Map([
   ['MiniBrowser', 'webkit-browser'], ['WPEWebProcess', 'webkit-renderer'], ['WebKitWebProces', 'webkit-renderer'],
@@ -96,4 +97,119 @@ export function publicAuditHostResources({ read = readFileSync, list = readdirSy
     break;
   }
   return result;
+}
+
+
+const cspFailurePhases = new Set(['initial', 'back-from-tantra', 'back-to-resource-service',
+  'back-to-support', 'back-to-public-home', 'back-to-private', 'forward-to-public-home',
+  'forward-to-support', 'forward-to-resource-service', 'forward-to-public', 'forward-to-tantra',
+  'anonymous-private-account']);
+
+// Console projection of observations already retained in the full artifact.
+// It cannot classify, accept, retry or change a failed navigation.
+export function publicCspFailureSummary({ engine, width, readiness, phase, origin,
+  lifecycleTrace = [], requestTelemetry = [], fetchTelemetry = [], cspErrors = [],
+  failedRequests = [], nativeHistoryCancellations = [], interruptedDocumentProbe } = {}) {
+  const array = value => Array.isArray(value) ? value : [];
+  const rows = value => array(value).slice(-512).filter(row => row && typeof row === 'object');
+  const finite = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
+  const boolean = value => typeof value === 'boolean' ? value : null;
+  const oneOf = (value, allowed) => allowed.includes(value) ? value : null;
+  const phaseName = value => cspFailurePhases.has(value) ? value : null;
+  const path = value => sanitizeCspRequest(value, origin)?.path ?? null;
+  const errors = rows(cspErrors);
+  const isError = row => row && ['window-error', 'unhandled-rejection'].includes(row.type);
+  const first = array(lifecycleTrace).find(isError) || array(cspErrors).find(row => row && typeof row === 'object') || null;
+  const anchor = finite(first?.time);
+  const relative = value => anchor !== null && finite(value) !== null
+    ? Math.round((value - anchor) * 10) / 10 : null;
+  const nearest = (values, limit) => rows(values).filter(row => finite(row.time) !== null)
+    .sort((a, b) => Math.abs(a.time - (anchor ?? 0)) - Math.abs(b.time - (anchor ?? 0)))
+    .slice(0, limit).sort((a, b) => a.time - b.time);
+  const peer = anchor === null ? null : errors.filter(row => finite(row.time) !== null && Math.abs(row.time - anchor) <= 1000)
+    .sort((a, b) => Math.abs(a.time - anchor) - Math.abs(b.time - anchor))[0];
+  const ids = () => {
+    const values = new Map();
+    return value => {
+      if (typeof value !== 'string' || !value || value.length > 512) return null;
+      if (!values.has(value)) { if (values.size >= 64) return null; values.set(value, values.size + 1); }
+      return values.get(value);
+    };
+  };
+  // Only within-summary ordinals leave; never raw document/history/request IDs.
+  const documentId = ids(), entryId = ids(), requestId = ids();
+  const safeError = publicRouteFailureSummary({ errorName: first?.errorName,
+    error: typeof first?.message === 'string' ? first.message : '' },
+  { origin, stage: 'csp-navigation', time: anchor ?? 0 }).error;
+  const connectionClosed = /^(?:Uncaught )?(?:Error: )?Connection closed\.$/.test(safeError.message);
+  const sourceLines = [first?.filename, ...String(peer?.stack || '').slice(0, 4096).split('\n').slice(0, 8)];
+  let sourceChunk = null;
+  for (const line of sourceLines) {
+    if (typeof line !== 'string') continue;
+    const safe = publicRouteFailureSummary({ error: line }, { origin, stage: 'csp-navigation' }).error.message;
+    sourceChunk = safe.match(/\/_next\/static\/chunks\/(?:\d+|[a-f0-9]{8,32}|webpack|main-app|main|framework|polyfills)-[a-f0-9]{8,64}\.js\b/i)?.[0] || null;
+    if (sourceChunk) break;
+  }
+  const lifecycleRow = row => ({
+    type: oneOf(row.type, ['init', 'pageshow', 'pagehide', 'popstate', 'currententrychange', 'load',
+      'domcontentloaded', 'visibilitychange', 'navigate', 'window-error', 'unhandled-rejection', 'policy-violation', 'resource-error']),
+    atMs: relative(row.time), path: path(row.url), document: documentId(row.documentProbe),
+    entry: entryId(row.navigationEntryKey), ownsEntry: boolean(row.ownsHistoryEntry),
+    ready: oneOf(row.readyState, ['loading', 'interactive', 'complete']),
+    visibility: oneOf(row.visibilityState, ['visible', 'hidden']),
+    policy: oneOf(row.documentClass, ['private', 'public-video', 'tantra-media']),
+    persisted: boolean(row.persisted), navigation: oneOf(row.navigationType, ['push', 'replace', 'reload', 'traverse']),
+    sameDocument: boolean(row.sameDocument), destination: path(row.destination),
+  });
+  const summary = {
+    schema: 'HH_CSP_FAILURE_SUMMARY_V1', engine: oneOf(engine, ['chromium', 'webkit']),
+    width: oneOf(width, [390, 1365]), readiness: oneOf(readiness, ['rapid-history', 'loaded-history']),
+    failurePhase: phaseName(phase),
+    firstError: first ? { ...lifecycleRow(first), nearbyPageErrorPhase: phaseName(peer?.phase || first.phase),
+      name: safeError.name, kind: connectionClosed ? 'connection-closed' : 'other-runtime-error',
+      message: connectionClosed ? 'Connection closed.' : 'Runtime error; full detail retained in artifact',
+      sourceChunk, line: Number.isInteger(first.line) && first.line >= 0 && first.line <= 1000000 ? first.line : null,
+      fromInterruptedDocument: typeof first.documentProbe === 'string' && typeof interruptedDocumentProbe === 'string'
+        ? first.documentProbe === interruptedDocumentProbe : null } : null,
+    counts: { lifecycle: array(lifecycleTrace).length, requests: array(requestTelemetry).length,
+      fetches: array(fetchTelemetry).length, pageErrors: array(cspErrors).length,
+      failedRequests: array(failedRequests).length, nativeCancellations: array(nativeHistoryCancellations).length },
+    truncated: [lifecycleTrace, requestTelemetry, fetchTelemetry, cspErrors, failedRequests, nativeHistoryCancellations]
+      .some(value => array(value).length > 512),
+    lifecycle: nearest(lifecycleTrace, 12).map(lifecycleRow),
+    requests: nearest(requestTelemetry, 16).filter(row => path(row.path)).map(row => ({
+      type: oneOf(row.type, ['request-start', 'request-response', 'request-failed', 'request-finished']),
+      atMs: relative(row.time), path: path(row.path), rsc: boolean(row.rsc), request: requestId(row.id),
+      status: Number.isInteger(row.status) && row.status >= 100 && row.status <= 599 ? row.status : null,
+    })),
+    fetches: nearest(fetchTelemetry, 8).filter(row => path(row.path)).map(row => ({
+      type: oneOf(row.type, ['fetch-start', 'target-ready']), atMs: relative(row.time),
+      path: path(row.path), rsc: boolean(row.rsc), document: documentId(row.documentProbe),
+    })),
+    failedRequests: rows(failedRequests).slice(-6).flatMap(row => {
+      const safe = sanitizeCspRequest(row.url, origin); if (!safe) return [];
+      const raw = typeof row.error === 'string' ? row.error.slice(0, 256) : '';
+      const reason = /ERR_ABORTED|NS_BINDING_ABORTED|Load request cancelled/i.test(raw) ? 'aborted'
+        : /ERR_CONNECTION_CLOSED/i.test(raw) ? 'connection-closed' : 'other-network-error';
+      return [{ phase: phaseName(row.phase), path: safe.path, rsc: safe.rsc,
+        method: oneOf(row.method, ['GET', 'HEAD']), reason }];
+    }),
+    nativeCancellations: rows(nativeHistoryCancellations).slice(-4).map(row => ({
+      kind: oneOf(row.kind, ['native-history-read-detached-before-traversal', 'native-history-waiter-cancelled-after-proven-arrival']),
+      phase: phaseName(row.phase), method: oneOf(row.method, ['goBack', 'goForward']),
+      from: path(row.from), target: path(row.target),
+    })),
+  };
+  summary.truncated ||= summary.lifecycle.length < summary.counts.lifecycle || summary.requests.length < summary.counts.requests
+    || summary.fetches.length < summary.counts.fetches || summary.failedRequests.length < summary.counts.failedRequests
+    || summary.nativeCancellations.length < summary.counts.nativeCancellations;
+  // All emitted strings are fixed enums, allowlisted paths or public chunk IDs.
+  // Keep the first failure even if the surrounding event sample must shrink.
+  const lists = ['lifecycle', 'requests', 'fetches', 'failedRequests', 'nativeCancellations'];
+  while (JSON.stringify(summary).length > 8192) {
+    const key = lists.reduce((chosen, name) => summary[name].length > summary[chosen].length ? name : chosen, lists[0]);
+    if (!summary[key].length) break;
+    summary[key].pop(); summary.truncated = true;
+  }
+  return summary;
 }

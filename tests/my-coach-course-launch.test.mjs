@@ -151,7 +151,7 @@ test('greeting course metadata is real and course selection wraps without changi
 })
 
 test('old personal review ribbon is excluded from program launch and greeting routes in all locales',()=>{
- const source=read('components/sitewide-antistress-banner.tsx')
+ const source=read('components/sitewide-review-ribbon.tsx')
  const policy=source.split('const isDistractionSensitivePage = (pathname: string) =>')[1].split('export function SitewideAntistressBanner')[0]
  const rules=[...policy.matchAll(/(\/\^.*?\/)\.test\(pathname\)/g)].map(m=>new RegExp(m[1].slice(1,-1)))
  for(const lang of ['en','ru','es']){
