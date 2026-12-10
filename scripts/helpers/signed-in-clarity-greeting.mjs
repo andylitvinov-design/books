@@ -103,17 +103,14 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(quick.locator('[data-coach-express-analysis-pending]')).toHaveCount(0)
   await expect(quick.locator('[data-coach-greeting-relax]')).toContainText('Express Relax')
   await expect(quick.locator('[data-coach-greeting-relax]')).toContainText('7 × 5 min')
-  await expect(quick.locator('[data-coach-quick-life]')).toContainText('Life Coaching')
-  await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Goal Coaching')
-  await expect(quick.locator('[data-coach-quick-goal]')).toHaveAttribute('href','/en/coaching/sessions?coach=merlin&goalCourse=goal_result&entry=goal-coaching')
+  await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Express Diagnostics')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toContainText('Pro: Relax Program')
-  await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
+  await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('20 min · Free')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toHaveAttribute('href',/\/my-coach\/programs\/advanced-anti-stress(?:\?|$)/)
-  await expect(quick.locator('[data-coach-quick-pro-dreams]')).toHaveAttribute('href',/\/my-coach\/programs\/dreams-coaching(?:\?|$)/)
-  const quickCoaching=quick.locator('button[data-coach-quick-life]')
+  await expect(quick.locator('[data-coach-quick-pro-dreams]')).toHaveAttribute('href','/en/coaching/sessions?coach=merlin&entry=dreams-intro')
+  const quickCoaching=quick.locator('a[data-coach-quick-diagnostics]')
   await expect(quickCoaching).toHaveCount(1)
-  await expect(quickCoaching).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
-  assert.equal(await quickCoaching.getAttribute('href'),null)
+  await expect(quickCoaching).toHaveAttribute('href','/en/coaching/intake?express=1&coach=merlin')
   await expect(gate.locator('[data-coach-greeting-play]')).toBeEnabled()
   await gate.locator('[data-coach-greeting-play]').click()
   await expect(quick).toHaveAttribute('data-greeting-actions-visible','true',{timeout:30000})
@@ -123,7 +120,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   // Trial actionability waits for stable geometry without activating a session.
   await quickOffers.first().click({trial:true,timeout:30000})
   const offerBoxes=await quickOffers.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
-  assert.equal(offerBoxes.length,5,'exactly five owner pilot quick offers')
+  assert.equal(offerBoxes.length,4,'exactly four quick offers')
   for(let i=0;i<offerBoxes.length;i++){
     const diagnostic='quick offer '+(i+1)+'; boxes='+JSON.stringify(offerBoxes)
     assert.ok(offerBoxes[i].height>=44,'minimum 44px target: '+diagnostic)
@@ -152,18 +149,27 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await quickNativePanel.getByRole('button',{name:'Back to session selection',exact:true}).click()
   await expect(quickNativePanel).toHaveCount(0)
   await expect(coachPage.locator('[data-my-coach-live-dialogue] > header')).toBeVisible()
-  await expect(quickCoaching).toBeEnabled()
-  await expect(quickCoaching).toHaveAttribute('aria-describedby','hh-quick-native-voice')
+  // Diagnostics is a real direct link to the existing private intake. It is
+  // never the Clarity day selected by the current course progress.
+  await quickCoaching.click()
+  await expect(coachPage).toHaveURL(origin+'/en/coaching/intake?express=1&coach=merlin')
+  await expect(coachPage.locator('[data-express-analysis-voice][data-express-analysis-coach="merlin"]')).toBeVisible()
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  assert.deepEqual(unexpectedVoice,[])
+  // Keep the full native Clarity geometry and provider denial coverage through
+  // its explicit legacy course route rather than misrouting the new CTA.
+  await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
+  await expect(gate.locator('[data-coach-greeting-play]')).toBeEnabled()
+  await gate.locator('[data-coach-greeting-play]').click()
+  const explicitClarity=gate.locator('[data-coach-greeting-live-start]')
+  await expect(explicitClarity).toBeVisible({timeout:30000})
+  await expect(explicitClarity).toBeEnabled()
   const quickUrl=coachPage.url(),quickDocument=await coachPage.evaluate(()=>performance.timeOrigin)
   const quickGreetingRequests=greetingRequests
-  // A real Express Coaching tap enters day 1 directly in the same document.
-  // The real disabled-provider response must still prevent microphone and writes.
-  await quickCoaching.click()
+  await explicitClarity.click()
   const quickClarity=quickNativePanel.locator('[data-coach-native-rehearsal="clarity"]')
   await expect(quickClarity).toBeVisible({timeout:15000})
   await expect(quickClarity.locator('[data-native-session-picker]')).toHaveValue('clarity_day_1')
-  await expect(quickClarity.locator('[data-native-session-picker]')).toBeDisabled()
-  await expect(quickClarity.locator('[data-coaching-effect-phase="before"] select')).toHaveCount(3)
 
   // Owner-approved full-bleed native dialogue. No provider success, client
   // microphone or writes are needed to exercise the real signed-in layout.
@@ -206,13 +212,13 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
   assert.equal((await db.query('select 1 from app_private.clarity_course_runs where account_id=$1',[ownerId])).rowCount,0)
-  await quickNativePanel.getByRole('button',{name:'Back to session selection',exact:true}).click()
-  await expect(quickNativePanel).toHaveCount(0)
-  await quick.locator('[data-coach-quick-goal]').click()
+  await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&entry=dreams-intro',{waitUntil:'domcontentloaded',timeout:90000})
+  await expect(coachPage.locator('[data-dreams-balance-intro][data-scenario-release="clarity-20261130-timing"]')).toBeVisible()
+  assert.deepEqual(unexpectedVoice,[])
+  await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&goalCourse=goal_result&entry=goal-coaching',{waitUntil:'domcontentloaded',timeout:90000})
   await expect(gate.locator('[data-coach-direct-goal="true"]')).toBeVisible({timeout:15000})
   await expect(gate.locator('[data-coach-direct-coaching-start]')).toHaveAttribute('data-coach-greeting-session-id','goal_result')
   await expect(gate.locator('[data-coach-greeting-cinema]')).toHaveCount(0)
-  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
   // The legacy contract remains applicable to an explicitly selected course.
   await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})

@@ -69,3 +69,37 @@ test('only explicitly reviewed form answers enter the existing archive; replay r
   assert.equal(resolveCoachDialogueCourseContract(p.courseSessionId,locale,p.courseScenarioVersion).kind,'course-unavailable')
  }
 })
+
+import {DREAMS_INTRO_ID,DREAMS_INTRO_VERSION,DREAMS_INTRO_SOURCE_RELEASE,DREAMS_INTRO_SECONDS,dreamsIntroScenario,dreamsIntroControlValue,dreamsIntroCanFinish,dreamsIntroArchiveProtocol,dreamsIntroCompletedRecord,deriveDreamsIntroReview} from '../lib/coaching/dreams-balance-intro.mjs'
+import {clarityDayOneScenario as originalWheel} from '../lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/coaching/clarity-day-one-scenario.mjs'
+import {coachConversationReviewMatches} from '../lib/personal-coaching/protocol-draft.mjs'
+test('Dreams intro preserves exact authored wheel questions and only a reviewed saved separate record completes',()=>{
+ for(const locale of ['ru','en','es']){
+  const s=dreamsIntroScenario(locale)
+  assert.equal(s.sourceRelease,'clarity-20261130-timing')
+  assert.equal(s.sourceRelease,DREAMS_INTRO_SOURCE_RELEASE)
+  assert.equal(s.durationSeconds,DREAMS_INTRO_SECONDS)
+  assert.equal(s.durationSeconds,1200)
+  assert.deepEqual(s.fields.map(f=>f.question),originalWheel(locale).fields.filter(f=>f.stage!=='contact'&&f.id!=='homework_consent').map(f=>f.question))
+  const axes=s.fields.filter(f=>f.kind==='rating')
+  assert.equal(axes.length,8)
+  const answers=Object.fromEntries(s.fields.map(f=>[f.id,f.kind==='control'?dreamsIntroControlValue(f,locale):f.kind==='rating'?'6':'My reviewed response']))
+  assert.equal(dreamsIntroCanFinish(locale,answers),true)
+  for(const axis of axes){const partial={...answers};delete partial[axis.id];assert.equal(dreamsIntroCanFinish(locale,partial),false);assert.equal(dreamsIntroCanFinish(locale,{...answers,[axis.id]:'11'}),false)}
+  assert.equal(dreamsIntroCanFinish(locale,{...answers,balance_consent:''}),false)
+  const p=dreamsIntroArchiveProtocol({id:'12345678-1234-4123-8123-123456789012',personaId:'merlin',locale,startedAt:'2026-12-08T00:00:00.000Z',completedAt:'2026-12-08T00:20:00.000Z',durationSeconds:1200,answers})
+  assert.equal(p.courseSessionId,DREAMS_INTRO_ID);assert.equal(p.courseScenarioVersion,DREAMS_INTRO_VERSION)
+  const normalized=normalizeMyCoachProtocol(p)
+  assert.deepEqual(normalized.courseFieldReview,p.courseFieldReview)
+  assert.equal(coachConversationReviewMatches(normalized),true)
+  assert.equal(coachCourseProtocolRows(p.courseSessionId,p.turns,p.courseFieldReview,locale).filter(f=>f.status==='confirmed').length,s.fields.length)
+  assert.equal(dreamsIntroCompletedRecord(normalized),false)
+  const record={...normalized,savedAt:'2026-12-08T00:20:01.000Z'}
+  assert.equal(dreamsIntroCompletedRecord(record),true)
+  assert.equal(dreamsIntroCompletedRecord({...record,courseSessionId:'clarity_day_1'}),false)
+  assert.equal(dreamsIntroCompletedRecord({...record,turns:record.turns.slice(0,-1)}),false)
+  assert.equal(dreamsIntroCompletedRecord({...record,courseFieldReview:{...record.courseFieldReview,events:[]}}),false)
+  assert.equal(deriveDreamsIntroReview(p.turns.slice(1),locale),null)
+  assert.equal(resolveCoachDialogueCourseContract(p.courseSessionId,locale,p.courseScenarioVersion).kind,'course-unavailable')
+ }
+})

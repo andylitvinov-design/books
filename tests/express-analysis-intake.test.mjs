@@ -9,17 +9,17 @@ test('Express analysis enters the existing form, preserves required answers and 
 
 test('Express Analysis uses a scoped consented recorder, with no provider activation by draft review',()=>{const form=read('components/coaching-intake-form.tsx'),panel=read('components/express-analysis-voice-panel.jsx');assert.ok(form.includes('<ExpressAnalysisVoicePanel'));assert.ok(panel.includes('createAnalysisJournalSaver(appFetch,owner,coach,lang)'));assert.ok(panel.includes('recoverAnalysisJournalOutbox({fetcher:appFetch,accountId:id,personaId:coach,locale:lang'));assert.ok(panel.includes('voiceConsent&&storageConsent'));});
 
-test('Four portrait actions preserve direct coaching and the course sheet retains the separate private analysis entry',()=>{
+test('Four portrait actions route diagnostics to the authored intake and retain the course sheet entry',()=>{
  const gate=read('components/my-coach-greeting-gate.jsx'),sheet=read('components/my-coach-course-sheet.jsx');
  const stack=gate.slice(gate.indexOf('{quickLanding&&<div className={styles.approvedQuickActions}'),gate.indexOf('{!expressIntent&&!quickLanding&&'));
  for(const marker of ['data-coach-greeting-relax','data-coach-quick-goal','data-coach-quick-pro-relax','data-coach-quick-pro-dreams'])assert.ok(stack.includes(marker),marker);
- assert.match(stack,/<button type="button"[^>]*data-coach-quick-goal[^>]*onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/);
- assert.ok(!stack.includes('expressAnalysisHref'));
+ assert.match(stack,/<a[^>]*data-coach-quick-diagnostics[^>]*href=\{expressAnalysisHref\(lang,personaId\)\}[^>]*><MessageCircle[^>]*\/><strong>Express Diagnostics<\/strong><small>20 min<\/small>/);
+ assert.ok(!stack.includes('choosePrimarySession'));
  assert.ok(!stack.includes("coachCourseEntryHref(lang,'clarity',personaId)"));
  assert.ok(sheet.includes('<a className={styles.topics} data-coach-course-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)}'));
  assert.ok(sheet.includes('EXPRESS_ANALYSIS_COPY[lang].duration'));
  assert.ok(sheet.includes("!sessions&&['mira','max','sofia','alex','merlin','harry','genie'].includes(personaId)"));
- for(const lang of ['ru','en','es'])for(const coach of ['mira','max','sofia','alex','merlin','harry','genie'])assert.equal(expressAnalysisHref(lang,coach),'/'+lang+'/coaching/intake?express=1&coach='+coach);
+ for(const lang of ['ru','en','es'])for(const coach of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])assert.equal(expressAnalysisHref(lang,coach),'/'+lang+'/coaching/intake?express=1&coach='+coach);
 });
 
 test('Compact native Free relax entry uses inline disclosure and explicit launch without redundant confirmation',()=>{const gate=read('components/my-coach-greeting-gate.jsx');assert.ok(!gate.includes('window.confirm'));assert.ok(gate.includes('data-coach-quick-voice-notice'));assert.ok(gate.includes('hh-quick-native-voice'));assert.ok(gate.includes('onClick={event=>void openRelax(event.nativeEvent.isTrusted)}'));assert.ok(!gate.includes('setQuickVoiceConsent'));assert.ok(!gate.includes('data-coach-quick-voice-consent'));});

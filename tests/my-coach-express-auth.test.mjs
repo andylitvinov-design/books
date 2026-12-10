@@ -142,7 +142,8 @@ test('owner quick choices retain the native wheel and the separate 15-question G
   assert.equal(direct({...scope,goalTopic:{id:'goal_v2_1'}}),false)
   assert.equal(direct({...scope,query:new URLSearchParams(query.toString()+'&clarityDay=1')}),false)
  }
- assert.match(greeting,/openNativeVoice\('clarity',QUICK_LIFE_NATIVE_SESSION,event.nativeEvent.isTrusted,true\)/)
- assert.match(greeting,/href=\{quickGoalCoachingHref\(lang,personaId\)\}/)
+ assert.match(greeting,/dreamsIntroHref\(lang,personaId\)/)
+ assert.match(greeting,/data-coach-quick-diagnostics href=\{expressAnalysisHref\(lang,personaId\)\}/)
+ assert.doesNotMatch(greeting,/data-coach-quick-life/)
  assert.match(greeting,/id:directGoalCoaching\?goalTopic.id:launchIntent.action/)
 })

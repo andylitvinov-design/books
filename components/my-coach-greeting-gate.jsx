@@ -1,4 +1,6 @@
 'use client'
+import {expressAnalysisHref} from '@/lib/coaching/express-analysis-intake.mjs'
+import {dreamsIntroHref} from '@/lib/coaching/dreams-balance-intro.mjs'
 import {expressTimingForCoach} from '@/lib/coaching/express-dialogue-timing.mjs'
 import {clarityCourseId,clarityCourseDay,clarityCoachHref,CLARITY_COURSE_GROUP,CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
 
@@ -17,7 +19,7 @@ import {getCoachPersona,localCoachText,PUBLIC_COACH_RAIL_IDS,coachSessionHref,CO
 import {expressRelaxCompletion} from '@/lib/coaching/express-relax-completion.mjs'
 import {nativeCourseSessionIds} from '@/lib/coaching/native-session-continuity.mjs'
 import {goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
-import {QUICK_COACHING_LABELS,QUICK_LIFE_NATIVE_SESSION,isQuickGoalCoachingQuery,quickGoalCoachingHref} from '@/lib/coaching/coach-quick-goal-entry.mjs'
+import {QUICK_COACHING_LABELS,isQuickGoalCoachingQuery} from '@/lib/coaching/coach-quick-goal-entry.mjs'
 import {greetingSwipeDirection,greetingCoachNeighbor} from '@/lib/coaching/coach-greeting-swipe.mjs'
 import {coachIntroAudioPath,startDirectCoachIntroAudio} from '@/lib/personal-coaching/direct-coach-intro-audio.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
@@ -214,6 +216,26 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  // The four-action portrait selects the Express course, not the legacy free introduction.
  const catalogIntroEntry=query?.get('greetingProgram')==='clarity'&&query?.get('greetingTopic')===INTRODUCTORY_COACH_SESSION_ID
  const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&(!query?.has('greetingProgram')||catalogIntroEntry)
+ const [dreamsCompletion,setDreamsCompletion]=useState(null)
+ const dreamsComplete=Boolean(quickLanding&&accountSaving&&accountId&&dreamsCompletion?.accountId===accountId&&dreamsCompletion.status==='complete'&&dreamsCompletion.mode==='self-guided-text')
+ useEffect(()=>{
+  setDreamsCompletion(null)
+  if(!quickLanding||!accountSaving||!accountId)return
+  let request
+  const read=()=>{
+   request?.abort();request=new AbortController()
+   const current=request
+   setDreamsCompletion(null)
+   void appFetch('my-coach/protocol?view=dreams-intro',undefined,'GET',{accountId,signal:current.signal}).then(result=>{
+    if(!current.signal.aborted&&result?.schema==='HH_DREAMS_INTRO_COMPLETION_V1'&&result.accountId===accountId)setDreamsCompletion(result)
+   }).catch(()=>{})
+  }
+  const visible=()=>{if(document.visibilityState==='visible')read()}
+  const restored=event=>{if(event.persisted)read()}
+  read()
+  document.addEventListener('visibilitychange',visible);window.addEventListener('pageshow',restored)
+  return()=>{request?.abort();document.removeEventListener('visibilitychange',visible);window.removeEventListener('pageshow',restored)}
+ },[quickLanding,accountSaving,accountId])
  // Only an explicit bound course can use this presentation-free admission view; normal authorization still applies.
  const directCoaching=Boolean((clarityDay&&courseRunId&&!goalTopic&&!businessRunId&&!initialBusinessCourseId&&query?.get('entry')==='express-coaching')||(!clarityDay&&!courseRunId&&goalTopic?.id==='goal_result'&&!businessRunId&&!initialBusinessCourseId&&isQuickGoalCoachingQuery(query)))
  const directGoalCoaching=directCoaching&&goalTopic?.id==='goal_result'
@@ -625,13 +647,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
            {expressIntent&&<div className={styles.entryChoices} data-express-relax-entry><button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{actions.minutes(relaxMinutes)}</small></span><ChevronRight size={23} aria-hidden="true"/></button></div>}
            {quickLanding&&<div className={styles.approvedQuickActions} data-coach-approved-quick-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
             <button type="button" className={styles.approvedQuickButton} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-quick-native-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={21} aria-hidden="true"/><strong>Express Relax</strong><small>7 × 5 min</small><ChevronRight size={19} aria-hidden="true"/></button>
-            {!nativeOwner&&<button type="button" className={styles.approvedQuickButton} data-coach-quick-goal data-coach-greeting-session-id={selectedTopic||undefined} disabled={primaryDisabled} aria-describedby={nativeOwner?'hh-quick-native-voice':readyForLive?'hh-quick-course-voice':undefined} onClick={event=>choosePrimarySession(event.nativeEvent.isTrusted)}><MessageCircle size={21} aria-hidden="true"/><strong>Express Coaching</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></button>}
-            {nativeOwner&&<>
-              <button type="button" className={styles.approvedQuickButton} data-coach-quick-life data-coach-greeting-session-id={QUICK_LIFE_NATIVE_SESSION} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-describedby="hh-quick-native-voice" onClick={event=>openNativeVoice('clarity',QUICK_LIFE_NATIVE_SESSION,event.nativeEvent.isTrusted,true)}><MessageCircle size={21} aria-hidden="true"/><strong>{QUICK_COACHING_LABELS[lang].life}</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></button>
-              <Link className={styles.approvedQuickButton} data-coach-quick-goal href={quickGoalCoachingHref(lang,personaId)} prefetch={false}><Target size={21} aria-hidden="true"/><strong>{QUICK_COACHING_LABELS[lang].goal}</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></Link>
-            </>}
+            <a className={styles.approvedQuickButton} data-coach-quick-goal data-coach-quick-diagnostics href={expressAnalysisHref(lang,personaId)}><MessageCircle size={21} aria-hidden="true"/><strong>Express Diagnostics</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></a>
             <Link className={styles.approvedQuickButton} data-coach-quick-pro-relax href={coachCourseLaunchHref(lang,'advanced-anti-stress',personaId)} prefetch={false}><Flower2 size={21} aria-hidden="true"/><strong>Pro: Relax Program</strong><small>8 sessions</small><ChevronRight size={19} aria-hidden="true"/></Link>
-            <Link className={styles.approvedQuickButton} data-coach-quick-pro-dreams href={coachCourseLaunchHref(lang,'dreams-coaching',personaId)} prefetch={false}><Target size={21} aria-hidden="true"/><strong>Pro: Dreams Coaching</strong><small>6 sessions</small><ChevronRight size={19} aria-hidden="true"/></Link>
+            <a className={styles.approvedQuickButton} data-coach-quick-pro-dreams data-dreams-intro-complete={dreamsComplete?'true':'false'} href={dreamsComplete?coachCourseLaunchHref(lang,'dreams-coaching',personaId):dreamsIntroHref(lang,personaId)}><Target size={21} aria-hidden="true"/><strong>{dreamsComplete?'Pro: Dreams Coaching':'Dreams Coaching'}</strong><small>{dreamsComplete?'6 sessions':'20 min · Free'}</small><ChevronRight size={19} aria-hidden="true"/></a>
             {nativeOwner&&<p className={styles.entryVoiceNotice} id="hh-quick-native-voice" data-coach-quick-voice-notice>{nativeVoiceStartNotice(lang,personaId)}</p>}
             {readyForLive&&!nativeOwner&&<p className={styles.entryVoiceNotice} id="hh-quick-course-voice">{liveNotice}</p>}
           </div>}
