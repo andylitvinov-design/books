@@ -24,7 +24,7 @@
 
 /* The same two sections and one save action are used in the native inline editor. */
 .editor{min-width:0}
-.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
 .tabs button{min-width:0;min-height:48px;border:1px solid currentColor;border-radius:12px;background:transparent;color:inherit;font:650 13px/1.2 system-ui;padding:8px 5px;cursor:pointer;overflow-wrap:anywhere}
 .tabs button span{display:inline-block;margin-left:2px;font-size:11px}
 .tabs button[aria-selected=true]{background:#d5f4c5;color:#123d2f;border-color:#d5f4c5}
@@ -50,3 +50,5 @@
 .body .skillRow :global(input[type=range]){min-height:44px}
 .body :global([data-coach-character-note]){font-size:12px;margin:0;line-height:1.35}.body :global([data-coach-characteristics]>label){padding:4px 0}
 .actions{gap:5px;margin-top:5px}.body .actions{padding:5px 0 max(5px,env(safe-area-inset-bottom))}.actions>[data-coach-skill-save]{min-height:44px}.actions>button:not([data-coach-skill-save]){flex:1;min-width:0;padding:5px;font-size:12px}
+
+.voicePanel{display:grid;gap:8px;min-width:0}.voiceEnds{display:flex;justify-content:space-between;align-items:center;gap:8px}.voicePanel input[type=range]{width:100%;min-height:44px;accent-color:#b8efab}.voicePanel>button{min-height:44px}

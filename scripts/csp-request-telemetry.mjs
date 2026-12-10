@@ -8,7 +8,7 @@ export function sanitizeCspRequest(input, origin) {
     if (address === null) return null;
     const url = new URL(address, base);
     if (url.origin !== base.origin || url.username || url.password) return null;
-    if (!['/', '/en/about', '/en/services', '/en/services/free-situation-review', '/en/academy/reiki/tantra-reiki', '/api/test-catalog/stats', '/api/public/telegram-diagnostic', '/api/public/english-intro-video'].includes(url.pathname)) return null;
+    if (!['/', '/en/about', '/en/services', '/en/services/free-situation-review', '/en/services/alchemy-of-soul', '/en/academy/reiki/tantra-reiki', '/api/test-catalog/stats', '/api/public/telegram-diagnostic', '/api/public/english-intro-video'].includes(url.pathname)) return null;
     // Native fetch omits fragments from its network URL. Normalize only this
     // observation clone; never change the caller's URL or emit fragment values.
     url.hash = '';
