@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {coachFeedScripts,narratedFeedAsset,COACH_FEED_LOCALES,COACH_FEED_NARRATED_RELEASES} from '../lib/coaching/coach-feed-editorial.mjs'
 import {coachFeedLibrary,interleaveCoachFeed,filterCoachFeed} from '../lib/coaching/coach-feed-library.mjs'
+import {publicCoachContactPoster} from '../lib/public-coach-directory-media.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {editorialCoachPreviews} from '../lib/coaching/editorial-coach-previews.mjs'
 test('all public and editorial coaches have an independent truthful introduction',()=>{
@@ -20,6 +21,17 @@ test('all public and editorial coaches have an independent truthful introduction
  }
  assert.deepEqual(coachFeedLibrary('invalid'),[])
  assert.equal(coachFeedLibrary('not-admitted',{id:'not-admitted',motion:{opening:'https://example.invalid/video.mp4'}})[0].src,null)
+})
+test('feed uses the same approved lightweight Mira contact frame as the public hero',()=>{
+ const original='/images/holistic-house/my-coach-motion/reaction-v4/mira-original-contact-anchor-v3.png';
+ const small='/images/holistic-house/portrait-static/mira-contact-768-ead394491a96.webp';
+ assert.equal(publicCoachContactPoster(original),small);
+ const presence=coachFeedLibrary('mira').find(item=>item.kind==='presence');
+ assert.ok(presence?.src);
+ assert.equal(presence.poster,small);
+ assert.ok(readFileSync(new URL('../public'+small,import.meta.url)).length<100*1024);
+ assert.equal(publicCoachContactPoster('/images/holistic-house/my-coach-motion/another-frame.png'),'/images/holistic-house/my-coach-motion/another-frame.png');
+ assert.equal(coachFeedLibrary('not-admitted',{id:'not-admitted',portrait:'https://example.invalid/private.png'})[0].poster,null);
 })
 test('interleave all coaches before later takes; no repeats; filter stable IDs',()=>{
  const roster=PUBLIC_COACH_PERSONA_IDS.map(id=>coachFeedLibrary(id))
