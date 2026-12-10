@@ -392,6 +392,17 @@ async function exercise(engine, browserType, width) {
         page = publicPageState.page;
         errors = publicPageState.errors;
       }
+      // The exact #6565 WebKit/390 audit loaded /es/books and its resources,
+      // then the renderer stopped responding even to failure diagnostics. Keep
+      // every real locale acceptance, but give each WebKit book list a new tab.
+      // Cross-document navigation/history checks below remain independent.
+      if (engine === 'webkit' && ['/en/books','/ru/books','/es/books'].includes(path)) {
+        console.info('[release-reaudit] isolating real book list document: ' + path);
+        await page.close();
+        publicPageState = await createPublicPage();
+        page = publicPageState.page;
+        errors = publicPageState.errors;
+      }
       // In the real WebKit mobile audit /en/client completed and fully settled,
       // but the following /ru/client navigation never resolved. Each private
       // landing locale now gets an isolated page so no prior guest/Next document
