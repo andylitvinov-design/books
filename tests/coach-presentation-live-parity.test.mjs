@@ -120,3 +120,29 @@ test('all released RU/EN voice passports pin archive, approved provider and one 
  }
  assert.equal(coachLiveVoiceProfile('caesar','es'),null)
 })
+
+
+test('Max keeps firm projection and bounded fallback gain before archive calibration',()=>{
+ for(const locale of ['ru','en'])for(const mode of ['coaching','therapy'])assert.match(coachLiveVocalDelivery('max',locale,approvedGeminiVoice('max',locale),mode),/Firm, grounded mid-low resonance/)
+
+ for(const locale of ['ru','en']){
+  const level=new CoachLiveOutputLevel('max',locale)
+  const quiet=new Float32Array(24000).fill(.035);level.push(quiet)
+  assert.ok(quiet.at(-1)>.17&&quiet.at(-1)<.2)
+  const loud=new Float32Array(24000).fill(.95);level.push(loud)
+  assert.ok(loud.every(v=>Number.isFinite(v)&&Math.abs(v)<1))
+  assert.equal(level.setReferenceRms(.16),true)
+  level.reset();const calibrated=new Float32Array(24000).fill(.04);level.push(calibrated)
+  assert.ok(Math.abs(calibrated.at(-1)-.16)<.01)
+ }
+})
+
+
+test('immutable stereo archive with chunked transfer is a valid calibration reference',async()=>{
+ const left=new Float32Array(24000).fill(.16),right=new Float32Array(24000).fill(.18)
+ const context={decodeAudioData:async bytes=>{assert.equal(bytes.byteLength,4);return {numberOfChannels:2,duration:1,sampleRate:24000,getChannelData:i=>i?right:left}}}
+ const rms=await archivedCoachReferenceRms(context,'max','ru',async()=>new Response(new ReadableStream({start(c){c.enqueue(new Uint8Array([1,2]));c.enqueue(new Uint8Array([3,4]));c.close()}}),{headers:{'content-type':'audio/mpeg'}}))
+ assert.ok(Math.abs(rms-.18)<.001)
+ const oversized=await archivedCoachReferenceRms(context,'max','en',async()=>new Response(new ReadableStream({start(c){c.enqueue(new Uint8Array(1024*1024+1));c.close()}}),{headers:{'content-type':'audio/mpeg'}}))
+ assert.equal(oversized,null)
+})

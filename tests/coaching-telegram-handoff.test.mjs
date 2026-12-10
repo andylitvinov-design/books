@@ -70,8 +70,8 @@ test('signed Telegram continuation retains consented website attribution and dur
   assert.ok(store.includes("replyConsent:'telegram_v3_service_request_v1'"))
   assert.doesNotMatch(store,/if\(contact\|\|linkedTelegram\)\{/)
   assert.match(store,/notification_public_enquiry_intents/)
-  assert.match(inbox,/validId\(selected\.item\.telegramThreadId\)/)
-  assert.match(inbox,/initialThreadId=\{selected\.item\.telegramThreadId\}/)
+  assert.match(inbox,/validId\(selected\.item\.whatsappThreadId\|\|selected\.item\.telegramThreadId\)/)
+  assert.match(inbox,/initialThreadId=\{selected\.item\.whatsappThreadId\|\|selected\.item\.telegramThreadId\}/)
 })
 
 test('verified offering and attribution keep consistent one-use Telegram SQL parameters',()=>{

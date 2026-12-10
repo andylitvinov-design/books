@@ -347,7 +347,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
   assert.match(gate,/data-coach-greeting-replay/)
   assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+if\(!greetingFrame&&!expanded\)captureGreetingFrame\(\)\s+clearTimeout\(shortGreetingReveal.current\)/)
    assert.match(gate,/seconds>=GREETING_ACTION_DELAY_SECONDS\)setGreetingStarted\(true\)/)
-   assert.match(gate,/if\(entryPending\|\|!greetingStarted\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
+   assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
   assert.match(gate,/setPhase\('complete'\)/)
   assert.match(gate,/data-coach-greeting-thematic/)
@@ -483,13 +483,23 @@ test('duplex refresh makes a distinct guarded route transition on iOS WebKit',as
  for(const device of [
    {...ipad,maxTouchPoints:0},
    {...standalone,userAgent:'Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/144.0'},
-   {...standalone,userAgent:standalone.userAgent+' CriOS/144.0'},
+   {...standalone,userAgent:standalone.userAgent+' CriOS/144.0',audioSession:undefined},
    {...standalone,userAgent:standalone.userAgent+' FxiOS/145.0'},
    {...standalone,userAgent:'iPhone Gecko/145 Firefox/145'},
    {...standalone,audioSession:undefined},
    {...standalone,get audioSession(){throw Error('unavailable')}},
  ])assert.equal(refreshCoachLiveDuplex(device,current),false)
  assert.deepEqual(writes,[])
+ const chrome={...standalone,userAgent:standalone.userAgent+' CriOS/144.0'}
+ category='auto'
+ assert.equal(refreshCoachLiveDuplex(chrome,current,false),true)
+ assert.deepEqual(writes,['play-and-record'],'supported Chrome iOS is not excluded from route recovery')
+ writes.length=0
+ assert.equal(restoreCoachIos27LiveDuplex(chrome),true)
+ assert.deepEqual(writes,['playback','auto'],'released Chrome iOS microphone retires the duplex category')
+ writes.length=0
+ assert.equal(refreshCoachLiveDuplex(chrome,current),true)
+ assert.deepEqual(writes,['play-and-record'],'trusted Chrome iOS resume restores the live category')
 })
 
 test('greeting swipe follows public rail in both directions, ignores vertical, short and invalid gestures',()=>{
@@ -547,7 +557,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/data-coach-greeting-course-previous/)
  assert.match(gate,/data-coach-greeting-course-next/)
  assert.match(gate,/next.searchParams.set\('greetingProgram',program\)/)
- assert.match(gate,/if\(entryPending\|\|!greetingStarted\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
+ assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
  for(const marker of ['data-coach-greeting-tiles','data-coach-greeting-player','data-coach-greeting-replay','data-coach-greeting-courses'])assert.ok(gate.indexOf(marker)>gate.indexOf('data-coach-greeting-course={program}'))
  assert.match(css,/\.cinemaMedia,\.cinemaShade\{position:absolute;inset:0/)

@@ -1,3 +1,7 @@
+import './ordinary-session-intelligence.test.mjs'
+import './express-analysis-intake.test.mjs'
+import './express-analysis-voice.test.mjs'
+import './express-analysis-messenger.test.mjs'
 import './protocol-coverage.test.mjs'
 import './coach-draft-clock.test.mjs'
 import './coach-profile-intake.test.mjs'
@@ -859,11 +863,11 @@ test('thematic gate handoff is restricted to enabled consented authenticated cor
  const native=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  assert.match(ui,/if\(courseGateRequired\|\|courseGateRef.current/)
  assert.match(native,/const decision=propsRef.current.onInputFinal\?\.\(value,\{source:'speech',[\s\S]*?reviewAvailable:Boolean\(audioParts\)&&propsRef.current.speechReviewConsent===true\}\)/)
-  assert.match(native,/if\(decision===true\)\{stop\(\);return true\}/)
+  assert.match(native,/if\(decision===true&&!boundaryOnly\)\{stop\(\);return true\}/)
  // Speech handoff must now occur only after a completed caption boundary,
  // not on the first partial coach output. Playback regressions exercise
  // the actual callbacks; this contract also guards the two call sites.
- assert.match(native,/function commitInput\(r,atBoundary=false\)\{\s*if\(!atBoundary\)return false/)
+ assert.match(native,/function commitInput\(r,atBoundary=false,\{boundaryOnly=false\}=\{\}\)\{\s*if\(!atBoundary\)return false/)
  assert.doesNotMatch(native,/if\(r.inputText&&commitInput\(r,frame.turnComplete\)\)return/)
  assert.equal((native.match(/commitInput\(r,true\)/g)||[]).length,2)
  assert.match(native,/if\(frame\.turnComplete\)\{[\s\S]{0,600}commitInput\(r,true\)/)
@@ -1548,6 +1552,8 @@ test('canonical page accepts only the exact reserved verified journal projection
 
 // Verify the immutable source archive and separately pinned compatible runtime.
 import './coach-scenario-source-releases.test.mjs'
+import './my-coach-draft-durability.test.mjs'
+import './profile-draft-outbox.test.mjs'
 
 // Keep the new local Dreams archive contract inside the existing mandatory specialist suite.
 import './dreams-safe-place.test.mjs'

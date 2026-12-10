@@ -66,7 +66,7 @@ test('WhatsApp unknown messages clarify; consented diagnostic and STOP keep prec
  assert.match(media.text,/attachment/i);
  assert.match(read('lib/crm/whatsapp-secretary-service.js'),/event\.photoFileId\?\{kind:'media'/);
  assert.equal(whatsappSecretaryQuery('Хочу бесплатную диагностику','ru'),null);
- assert.match(read('lib/crm/whatsapp-secretary-service.js'),/if\(session\?\.stage&&session.stage!=='done'\)return 'intake'/);
+ assert.match(read('lib/crm/whatsapp-secretary-service.js'),/if\(session\?\.stage&&\(session.stage!=='done'\|\|analysisAllowed&&session.consent_at&&event.photoFileId&&analysisDrawingReference\(event.rawText\)\)\)return 'intake'/);
  assert.match(route,/if\(waCaptureSuppressed\)continue/);
  assert.match(route,/whatsappHumanTakeoverActive\(event,config\)/);
  assert.match(route,/recordWhatsAppInboundReceipt\(event,config\)/);

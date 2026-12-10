@@ -22,16 +22,35 @@ async function tapFocusAndVerify(page, enquiry, focus) {
   // Real touch users scroll before selecting: settle the viewport-aware target
   // once, without repeating any tap or changing consent on their behalf.
   await card.evaluate(node => node.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
-  await card.scrollIntoViewIfNeeded({timeout:15000});
-  const targetHit = await card.evaluate(node => {
-    const rect = node.getBoundingClientRect();
-    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
-    const top = document.elementFromPoint(x,y);
-    return {
-      hittable: !!top && (top === node || node.contains(top)),
-      rect: {top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right},
-      obstruction: top?.closest("nav")?.getAttribute("aria-label") || top?.tagName || null,
-    };
+  // A pending disclosure/hash scroll or late layout shift can briefly expose
+  // the card and move it again. Require an uninterrupted stable hit for
+  // 250ms before the single native tap; retain the actual hit-test evidence.
+  const targetHit = await card.evaluate(async node => {
+    const deadline = performance.now() + 10000;
+    let stableSince = null, previous = null, sample = null;
+    while (performance.now() < deadline) {
+      const rect = node.getBoundingClientRect();
+      const menu = document.querySelector('[data-hh-unified-dock], nav.mobile-bottom-navigation');
+      const bar = menu?.getBoundingClientRect();
+      const bottom = bar && bar.height > 0 && bar.top > 0 && bar.top < innerHeight ? bar.top : innerHeight;
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+      const hit = document.elementFromPoint(x,y);
+      const hittable = !!hit && y >= 12 && y <= bottom - 12 && (hit === node || node.contains(hit));
+      const bounds = [rect.top,rect.bottom,rect.left,rect.right,bottom];
+      sample = {hittable,rect:{top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right},
+        obstruction:hit?.closest("nav")?.getAttribute("aria-label") || hit?.tagName || null};
+      if (hittable) {
+        const unchanged = previous && bounds.every((value,i) => Math.abs(value-previous[i]) < 1);
+        if (!unchanged || stableSince === null) stableSince = performance.now();
+        if (performance.now()-stableSince >= 250) return sample;
+      } else {
+        stableSince = null;
+        if (y < 12 || y > bottom - 12) window.scrollBy({top:y-bottom/2,behavior:"instant"});
+      }
+      previous = bounds;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    return {...sample,hittable:false};
   });
   assert.ok(targetHit.hittable, "One-tap focus card remains behind navigation after scroll: " + JSON.stringify(targetHit));
   await card.tap();

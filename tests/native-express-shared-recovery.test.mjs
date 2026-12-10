@@ -20,7 +20,7 @@ test('natural explicit Continue/Restart replies work without inferring a choice 
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {getCoachPersona,localCoachText} from '../lib/coaching/persona-registry-public.mjs'
-import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture,nativeRequiredProtocolFields} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
 import {nativeElapsedTag} from '../lib/coaching/native-attempt-clock.mjs'
 import {geminiOwnerPracticeWindow,geminiLiveNativeResumeMessage} from '../lib/coaching/gemini-live-transport.mjs'
@@ -141,7 +141,7 @@ test('Restart creates a separate selected-coach attempt without old answers, cov
  assert.equal(readNativeGenericTags(note.tags).coachId,'alex')
  const progress=nativeProgressSnapshot(selected,saved.rows,saved.cursor)
  assert.deepEqual(progress.completedFieldIds,[]);assert.deepEqual(progress.skippedFieldIds,[])
- assert.equal(progress.remainingFieldIds.length,selected.fields.length)
+ assert.equal(progress.remainingFieldIds.length,nativeRequiredProtocolFields(selected).length,'restart has all required questions open without forcing optional points')
 })
 
 test('legacy records retain original coach attribution and can be continued without reassigning scope',async()=>{
@@ -314,7 +314,7 @@ test('the live Express UI opens the restored protocol on Continue and retains th
  const surface=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const panel=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  assert.ok(surface.includes('sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor&&nativeSharedClarityRecovery(captureSpec)?{protocolOpen:true}:{})'))
- assert.ok(surface.includes('return nativeReviewedPresentation(snapshot,r.reviewedSave?.status().saved||[])'))
+ assert.ok(surface.includes('return nativeReviewedPresentation(nativeDraftPresentation(snapshot,r.draftRecorder?.state().recheck,{eventCount:r.draftRecorder?.state().eventCount}),r.reviewedSave?.status().saved||[])'))
  assert.match(surface,/if\(sample\)\{\s*(?:if\(r\.autoSaveProtocol\)saveNeutralProtocol\(r,sample\)\s*)?publish\(r,\{sampleProtocol:reviewedPresentation\(r,sample\)\}\)\s*\}/,
   'new samples must still project saved and fresh rows regardless of autosave consent')
  assert.ok(surface.includes('snapshot={sampleProtocol} accountId={accountId}'))

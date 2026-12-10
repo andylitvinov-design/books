@@ -337,6 +337,9 @@ test('park and resume the same bounded microphone session after the view is unmo
  const {createNativeAttemptClock}=await import('../lib/coaching/native-attempt-clock.mjs')
  const {createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId}=await import('../lib/coaching/native-practice-resume.mjs')
  const helpers=panel.slice(panel.indexOf('let nativeWindow=null'),panel.indexOf('export function nativeVoiceStartNotice'))
+ const finalizer=panel.slice(panel.indexOf(' function preserveFinalNativeInput(r)'),panel.indexOf(' async function retryDraftSave()'))
+ assert.ok(finalizer.includes('publishCaptions(r,boundary)'))
+ const rawCapture=panel.slice(panel.indexOf(' function captureNativeDraftInput('),panel.indexOf(' function publishCaptions('))
  const lifecycle=panel.slice(panel.indexOf(" function stop(r,next='ended'"),panel.indexOf(' function toggleMic()'))
  assert.ok(helpers.includes('function attachView'))
  assert.ok(lifecycle.includes('async function resumeParked'))
@@ -349,7 +352,7 @@ test('park and resume the same bounded microphone session after the view is unmo
   stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
  r.attemptClock.start(10000)
  const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,setTimeout:(callback,delay)=>{assert.equal(typeof callback,'function');assert.equal(delay,600000);events.push('pause timeout scheduled');return 78},clearTimeout:id=>{if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true})}
- const api=vm.runInNewContext(helpers+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
+ const api=vm.runInNewContext(helpers+'\n'+rawCapture+'\n'+finalizer+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
  const originalSocket=r.socket,originalToken=r.token
  const oldView=r.view
  oldView.active.current=r
@@ -405,7 +408,7 @@ test('native Russian dialogue keeps the same single language in token, initial a
   const setup=JSON.parse(options.body).bidiGenerateContentSetup
   assert.deepEqual(setup.inputAudioTranscription,{languageCodes:['ru-RU']})
   assert.match(setup.systemInstruction.parts[0].text,/SESSION LANGUAGE LOCK: Russian \(ru-RU\)/)
-  assert.match(setup.systemInstruction.parts[0].text,/Preserve ordinary code-switching, names, acronyms and product names/)
+  assert.match(setup.systemInstruction.parts[0].text,/Preserve names and borrowed words within clear speech/)
   assert.match(setup.systemInstruction.parts[0].text,/never translate or guess an ambiguous phrase/i)
   assert.match(setup.systemInstruction.parts[0].text,/do not advance the scenario/i)
   return {ok:true,json:async()=>({name:credential})}
@@ -449,7 +452,7 @@ test('native evidence filter marks rejected language only when explicitly reques
 
 test('mixed speech and names survive the Native transcript and protocol script gates',async()=>{
  const {nativeCaptionScriptCompatible}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
- for(const [locale,text] of [['ru','Я устал от работы в IT'],['ru','Меня тревожит deadline'],['ru','Мне тяжело говорить с John'],['ru','Встреча в Zoom'],['ru','John'],['en','I work with Иван'],['es','Hablo con Иван']]){
+ for(const [locale,text] of [['ru','Я устал от работы в IT'],['ru','Меня тревожит deadline'],['ru','Мне тяжело говорить с John'],['ru','Встреча в Zoom'],['en','I work with Иван'],['es','Hablo con Иван']]){
   const inputTranscription={text,finished:true}
   assert.deepEqual(filterGeminiSessionInput({inputTranscription},locale,{markRejected:true}),{inputTranscription})
   if(locale!=='es')assert.equal(nativeCaptionScriptCompatible(text,locale),true)
@@ -457,7 +460,7 @@ test('mixed speech and names survive the Native transcript and protocol script g
  assert.equal(nativeCaptionScriptCompatible('hello there','ru'),false)
  assert.equal(nativeCaptionScriptCompatible('你好','ru'),false)
  assert.equal(nativeCaptionScriptCompatible('Добрый день','en'),false)
- assert.equal(nativeCaptionScriptCompatible('Иван Иванов','en'),true,'name compatibility is not confirmed field evidence')
+ assert.equal(nativeCaptionScriptCompatible('Иван Иванов','en'),false,'standalone foreign-script speech requires clarification')
  const tagged={inputTranscription:{text:'Моя работа в IT',languageCode:'en-US'}}
  assert.deepEqual(filterGeminiSessionInput(tagged,'ru',{markRejected:true}),tagged)
 })
@@ -742,3 +745,21 @@ test('every owner-native format reserves setup/recovery margin without increasin
  assert.match(server,/ownerNativeMintDeadline\(grant,transportSeconds,mintNow\)/)
  assert.match(panel,/r\.attemptClock\.exhausted\(performance\.now\(\)\)/)
 })
+
+ test('session language rejects short capitalized ASR errors without inventing consent; corrected interim remains usable',async()=>{
+  const {suspectSpokenLanguage}=await import('../lib/coaching/coach-speech-evidence.mjs')
+  const {coachLiveSessionLanguageInstruction}=await import('../lib/coaching/coach-live-prompt.mjs')
+  for(const [locale,wrong,right] of [['ru','No.','Нет.'],['ru','Now.','Ну.'],['ru','Yes.','Да.'],['ru','John','Джон'],['en','Да.','Yes.'],['en','Hola.','Hello.'],['es','Yes.','Sí.'],['es','Now.','Ahora.']]){
+   assert.equal(suspectSpokenLanguage(wrong,locale),true)
+   assert.equal(suspectSpokenLanguage(right,locale),false)
+   assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:wrong,finished:true}},locale,{markRejected:true}),{inputRejected:true})
+   assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:wrong,finished:false}},locale,{markRejected:true}),{})
+   assert.equal(readGeminiLiveServerMessage(JSON.stringify({serverContent:{inputTranscription:{text:wrong,finished:true}}}),locale).inputRejected,true)
+   assert.equal(readGeminiLiveServerMessage(JSON.stringify({serverContent:{inputTranscription:{text:right,finished:true}}}),locale).input,right)
+   assert.match(coachLiveSessionLanguageInstruction(locale),/Only a new explicitly selected session changes it/)
+  }
+  for(const locale of ['en','es'])assert.equal(suspectSpokenLanguage('No.',locale),false)
+  assert.equal(suspectSpokenLanguage('No.','ru','ru-RU'),true)
+  assert.equal(suspectSpokenLanguage('Yes.','es','en-US'),true)
+  assert.equal(suspectSpokenLanguage('7','ru'),false)
+ })

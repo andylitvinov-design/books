@@ -1,18 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft,nativeRequiredProtocolFields,nativeVisibleProtocolFields,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft,nativeRequiredProtocolFields,nativeVisibleProtocolFields,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {recoverNativeJournalOutbox,createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
-import {createNativeReviewedAutosave,nativeReviewedSaveSession,flushNativeReviewedScope,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol,nativeProtocolReviewState,nativeProtocolNavigationBlock,nativeRecoveryProtocolPreview,findNativeSessionCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,flushNativeReviewedScope,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeProtocolNavigationBlock,nativeRecoveryProtocolPreview,readNativeCheckpoint,nativeReviewedPresentation} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
+import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
+import {nativeVerifiedInformationalField} from '../lib/coaching/native-verified-promotion.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
 import './native-resume-voice-choice.test.mjs'
 import './native-protocol-client-review.test.mjs'
 import './native-coach-input-gate.test.mjs'
+import './native-draft-journal.test.mjs'
+import './native-informational-dialogue-binding.test.mjs'
+import './native-consent-caption.test.mjs'
 const id='11111111-1111-4111-8111-111111111111',other='33333333-3333-4333-8333-333333333333'
 const owner='deletion-fixture-owner',opts={timezone:'UTC',localDay:'2026-12-08'}
 const failure=(code,status)=>Object.assign(Error(code),{code,status})
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}}
-function fixture(locale='en'){
- const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira',compactExpress:true})
+function fixture(locale='en',personaId='mira'){
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
  const scope=JSON.stringify([owner,spec.program,spec.courseSessionId,spec.coachId,spec.locale,spec.version,spec.releaseId??null])
  const snapshot=createNativeRehearsalCapture(id,spec).snapshot()
  const draft=(entryId=id,revision=0)=>({...nativeRehearsalJournalDraft({...snapshot,id:entryId,resumeCursor:'start_permission'},opts),revision})
@@ -25,6 +33,233 @@ function fixture(locale='en'){
  }
  return {spec,scope,snapshot,draft,outbox,records}
 }
+function manualTimers(){
+ let sequence=0
+ const tasks=new Map()
+ return {schedule(fn,delay){const id=++sequence;tasks.set(id,{fn,delay});return id},cancel(id){tasks.delete(id)},
+  delays:()=>[...tasks.values()].map(task=>task.delay),
+  run(delay){const entry=[...tasks].find(([,task])=>task.delay===delay);assert.ok(entry,'expected timer '+delay);tasks.delete(entry[0]);entry[1].fn()},
+ }
+}
+const settle=()=>new Promise(resolve=>setImmediate(resolve))
+
+test('lost native write and readback responses time out and retry the same exact staged operation',async()=>{
+ for(const locale of ['ru','en'])for(const stalledMethod of ['POST','GET']){
+  const f=fixture(locale),clock=manualTimers(),lost=deferred(),draft=f.draft(),writes=[]
+  let remote=null,stalled=false,stalledSignal=null,reads=0
+  const fetcher=async(_path,body,method,options)=>{
+   assert.equal(options.accountId,owner)
+   if(method!=='GET'){
+    writes.push(body.operationId)
+    if(!remote){remote={...body,revision:body.revision+1};delete remote.operationId}
+   }else reads++
+   if(!stalled&&method===stalledMethod){stalled=true;stalledSignal=options.signal;return lost.promise}
+   return method==='GET'?{entry:remote}:{saved:true,entry:remote}
+  }
+  const saver=createNativeJournalSaver(fetcher,owner,f.spec,{outbox:f.outbox,timeoutMs:25,...clock})
+  const operation=await saver.stage(draft),attempt=saver.save(draft,operation)
+  await settle();assert.deepEqual(clock.delays(),[25]);clock.run(25)
+  await assert.rejects(attempt,error=>error.code==='NATIVE_JOURNAL_TIMEOUT'&&error.status===408)
+  assert.equal(stalledSignal.aborted,true);assert.equal(f.records.size,1);assert.deepEqual(clock.delays(),[])
+  const previousReads=reads
+  lost.resolve(stalledMethod==='GET'?{entry:remote}:{saved:true,entry:remote});await settle()
+  assert.equal(reads,previousReads,'a late write ACK cannot start a readback after the timeout')
+  assert.equal(f.records.size,1,'a late reply cannot remove the retry operation')
+  const saved=await saver.save(draft,operation)
+  assert.equal(saved.revision,1);assert.equal(f.records.size,0);assert.equal(writes.length,2)
+  assert.equal(new Set(writes).size,1);assert.equal(writes[0],operation.operationId);assert.deepEqual(clock.delays(),[])
+ }
+})
+
+test('native autosave retries transient failures automatically with a bounded budget for all coaches and RU/EN',async()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+  const f=fixture(locale,personaId),clock=manualTimers(),writes=[]
+  let online=false,remote=null
+  const fetcher=async(_path,body,method)=>{
+   if(method==='GET')return {entry:remote}
+   writes.push(body.operationId)
+   if(!online)throw failure('SERVICE_UNAVAILABLE',503)
+   remote={...body,revision:body.revision+1};delete remote.operationId
+   return {saved:true,entry:remote}
+  }
+  const transport=createNativeJournalSaver(fetcher,owner,f.spec,{outbox:f.outbox})
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+  assert.equal(controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'}),true)
+  assert.equal(await controller.flush(),false);assert.equal(f.records.size,1)
+  for(const delay of [1000,3000,10000]){
+   assert.deepEqual(clock.delays(),[delay]);clock.run(delay);await settle()
+   assert.equal(controller.status().state,'error');assert.equal(f.records.size,1)
+  }
+  assert.deepEqual(clock.delays(),[]);assert.equal(writes.length,4,'three retries after the first failure')
+  assert.equal(new Set(writes).size,1,'each retry keeps the immutable durable operation ID')
+  online=true;assert.equal(await controller.flush(),true,'manual/online recovery remains possible after the bounded budget')
+  assert.equal(controller.status().revision,1);assert.equal(controller.status().state,'saved')
+  assert.equal(f.records.size,0);assert.deepEqual(clock.delays(),[])
+  controller.close()
+ }
+})
+
+test('native reviewed answers survive a full journal rate window while newer progress stages without early retries',async()=>{
+ for(const locale of ['ru','en']){
+  const f=fixture(locale),clock=manualTimers(),writes=[]
+  let now=0,remote=null,limited=false
+  const transport=createNativeJournalSaver(async(_path,body,method)=>{
+   if(method==='GET')return {entry:remote}
+   writes.push({at:now,id:body.operationId,revision:body.revision})
+   if(limited&&now<60000)throw failure('RATE_LIMITED',429)
+   assert.equal(body.revision,remote?.revision??0)
+   const {operationId,...draft}=body
+   assert.ok(operationId)
+   remote={...draft,revision:draft.revision+1}
+   return {saved:true,entry:remote}
+  },owner,f.spec,{outbox:f.outbox})
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+  controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+  assert.equal(await controller.flush(),true)
+  const field=f.spec.fields.find(row=>row.id==='opening_preference')
+  const row={fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}
+  const raw=acknowledgedRaw(f.spec,[{coach:field.question},{client:row.value,inputFinal:true},{client:row.value}])
+  limited=true
+  assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[row]},controller,true,raw,new Map()),true)
+  assert.equal(await controller.flush(),false)
+  assert.deepEqual(clock.delays(),[60000])
+  assert.equal(controller.status().saved.length,0,'a pending write must not appear saved')
+  assert.equal(writes.length,2)
+  assert.equal(f.records.size,1)
+  now=20000
+  assert.equal(controller.setElapsed(f.snapshot,20),true)
+  assert.equal(await controller.flush(),false)
+  await settle()
+  assert.equal(writes.length,2,'new progress and explicit flush cannot defeat the rate window')
+  assert.equal(f.records.size,2,'both immutable revisions stage while HTTP is deferred')
+  assert.deepEqual(clock.delays(),[60000])
+  now=60000;clock.run(60000);await settle()
+  assert.equal(controller.status().state,'saved')
+  assert.deepEqual(controller.status().saved,[row])
+  assert.equal(controller.status().savedElapsed,20)
+  assert.equal(controller.status().revision,3)
+  assert.deepEqual(writes.map(write=>[write.at,write.revision]),[[0,0],[0,1],[60000,1],[60000,2]])
+  assert.equal(writes[1].id,writes[2].id,'a rate-limit retry preserves the original idempotency key')
+  assert.equal(f.records.size,0)
+  assert.deepEqual(readNativeCheckpoint(remote,f.spec).rows,[row])
+  assert.deepEqual(clock.delays(),[])
+  controller.close()
+ }
+})
+
+test('native rate-limit retries remain bounded and closing the account cancels the cooldown',async()=>{
+ for(const close of [false,true]){
+  const f=fixture(),clock=manualTimers();let calls=0,online=false,remote=null
+  const transport=createNativeJournalSaver(async(_path,body,method)=>{
+   if(method==='GET')return {entry:remote}
+   calls++
+   if(!online)throw failure('RATE_LIMITED',429)
+   const {operationId,...draft}=body;assert.ok(operationId);remote={...draft,revision:draft.revision+1}
+   return {saved:true,entry:remote}
+  },owner,f.spec,{outbox:f.outbox})
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+  controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+  assert.equal(await controller.flush(),false)
+  if(close){
+   controller.close()
+   assert.deepEqual(clock.delays(),[])
+   assert.equal(await controller.flush(),false)
+   assert.equal(calls,1)
+   assert.equal(f.records.size,1,'close retains the encrypted original operation for scoped recovery')
+   continue
+  }
+  for(let retry=0;retry<3;retry++){
+   assert.deepEqual(clock.delays(),[60000]);clock.run(60000);await settle()
+  }
+  assert.equal(calls,4)
+  assert.equal(await controller.flush(),false,'the last 429 still enforces its own cooldown')
+  assert.equal(calls,4)
+  clock.run(60000);await settle()
+  assert.equal(calls,4,'the final cooldown expiry cannot send a fourth automatic retry')
+  assert.deepEqual(clock.delays(),[])
+  assert.equal(f.records.size,1)
+  online=true
+  assert.equal(await controller.flush(),true)
+  assert.equal(controller.status().revision,1)
+  assert.equal(f.records.size,0)
+  controller.close()
+ }
+})
+
+test('a transient native staging failure retries without losing the reviewed snapshot',async()=>{
+ const f=fixture(),clock=manualTimers(),stage=f.outbox.stage
+ let staged=0,remote=null
+ f.outbox.stage=async(...args)=>{if(++staged===1)throw failure('NATIVE_OUTBOX_STORAGE');return stage(...args)}
+ const transport=createNativeJournalSaver(async(_path,body,method)=>{
+  if(method==='GET')return {entry:remote}
+  remote={...body,revision:body.revision+1};delete remote.operationId
+  return {saved:true,entry:remote}
+ },owner,f.spec,{outbox:f.outbox})
+ const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+ controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+ assert.equal(await controller.flush(),false);assert.deepEqual(clock.delays(),[1000])
+ clock.run(1000);await settle()
+ assert.equal(controller.status().state,'saved');assert.equal(controller.status().revision,1)
+ assert.equal(remote.id,id);assert.equal(f.records.size,0);assert.deepEqual(clock.delays(),[])
+ controller.close()
+})
+
+test('native retry stops on authoritative access failures, conflicts and tombstones',async()=>{
+ for(const [code,status] of [['ACCOUNT_CHANGED',409],['UNAUTHORIZED',401],['FORBIDDEN',403],['CONSENT_REQUIRED',403],['JOURNAL_REVISION_CONFLICT',409],['JOURNAL_ENTRY_DELETED',410]]){
+  const f=fixture(),clock=manualTimers()
+  let requests=0
+  const transport=createNativeJournalSaver(async()=>{requests++;throw failure(code,status)},owner,f.spec,{outbox:f.outbox})
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+  controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+  assert.equal(await controller.flush(),false);assert.equal(requests,1);assert.deepEqual(clock.delays(),[],code)
+  assert.equal(f.records.size,code==='JOURNAL_ENTRY_DELETED'?0:1)
+  assert.equal(controller.status().state,code==='JOURNAL_ENTRY_DELETED'?'deleted':'error')
+  controller.close()
+ }
+})
+
+test('closing or clearing an account cancels scheduled native retries',async()=>{
+ for(const accountChange of [false,true]){
+  const f=fixture(),clock=manualTimers()
+  let requests=0
+  const transport=createNativeJournalSaver(async()=>{requests++;throw new TypeError('Synthetic network failure')},owner,f.spec,{outbox:f.outbox})
+  clearNativeReviewedSaveSessions(owner)
+  const controller=nativeReviewedSaveSession({accountId:owner,sessionId:id,spec:f.spec,create:()=>createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})})
+  controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+  assert.equal(await controller.flush(),false);assert.deepEqual(clock.delays(),[1000])
+  if(accountChange)clearNativeReviewedSaveSessions(owner);else controller.close()
+  assert.deepEqual(clock.delays(),[]);assert.equal(await controller.flush(),false);assert.equal(requests,1)
+  assert.equal(f.records.size,1,'the exact encrypted operation remains recoverable for its original account')
+  clearNativeReviewedSaveSessions(owner)
+ }
+})
+
+test('closing a native writer aborts a hung request without acknowledging or retrying its operation',async()=>{
+ const f=fixture(),clock=manualTimers(),lost=deferred()
+ let signal=null,requests=0
+ const transport=createNativeJournalSaver(async(_path,_body,_method,options)=>{requests++;signal=options.signal;return lost.promise},owner,f.spec,{outbox:f.outbox,...clock})
+ const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,stage:transport.stage,save:transport.save})
+ controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+ const writing=controller.flush();await settle();assert.equal(signal.aborted,false)
+ controller.close();assert.equal(await writing,false);assert.equal(signal.aborted,true)
+ assert.deepEqual(clock.delays(),[]);assert.equal(requests,1);assert.equal(controller.status().revision,0);assert.equal(f.records.size,1)
+ lost.resolve({saved:true,entry:{id,revision:1}});await settle()
+ assert.equal(controller.status().revision,0);assert.equal(f.records.size,1)
+})
+
+test('native outbox recovery bounds hung requests and honors cancellation during a request',async()=>{
+ for(const action of ['timeout','abort']){
+  const f=fixture(),clock=manualTimers(),abort=new AbortController()
+  await f.outbox.stage(f.scope,f.draft())
+  let signal=null
+  const recovering=recoverNativeJournalOutbox({accountId:owner,spec:f.spec,outbox:f.outbox,signal:abort.signal,timeoutMs:25,...clock,
+   fetcher:async(_path,_body,_method,options)=>{signal=options.signal;return new Promise(()=>{})}})
+  await settle()
+  if(action==='timeout')clock.run(25);else abort.abort()
+  await assert.rejects(recovering,error=>error.code===(action==='timeout'?'NATIVE_JOURNAL_TIMEOUT':'NATIVE_OUTBOX_CANCELLED'))
+  assert.equal(signal.aborted,true);assert.equal(f.records.size,1);assert.deepEqual(clock.delays(),[])
+ }
+})
 test('reload retires only confirmed deleted-note operations and drains unrelated valid writes',async()=>{
  for(const locale of ['ru','en']){
   const f=fixture(locale),remote=new Map(),calls=[]
@@ -162,7 +397,7 @@ test('current Express coverage counts executable questions and preserves optiona
 test('deleted protocol permits leaving without claiming that cancelled answers were saved',()=>{
  const snapshot={id,rows:[{fieldId:'start_permission',label:'Readiness',status:'candidate',value:'Yes'}]}
  const state=nativeProtocolReviewState(snapshot,{state:'deleted',deleted:true,reviewed:snapshot.rows,saved:[],pendingOperations:2})
- assert.deepEqual(state,{sessionId:id,pending:0,unsaved:0,writePending:false})
+ assert.deepEqual(state,{sessionId:id,pending:0,unresolved:0,unsaved:0,writePending:false})
  assert.equal(nativeProtocolNavigationBlock(snapshot,owner,{...state,accountId:owner},{requireSaved:true}),null)
  assert.equal(nativeProtocolNavigationBlock(snapshot,'other',{...state,accountId:owner},{requireSaved:true}),'review')
 })
@@ -176,7 +411,7 @@ test('restored protocol view keeps the runtime writer, pinned edition and origin
  const clarity=await import('../lib/coaching/native-attuned-clarity.mjs')
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
 const expression=source.slice(source.indexOf(' const waitLabel='),source.indexOf(' // Only a genuinely ended canonical seven-lesson'))+'\nspec'
-const presentation=(runtime,snapshot,personaId)=>vm.runInNewContext(expression,{...protocol,...saved,...clarity,ru:runtime.locale==='ru',t:{},ids:[runtime.courseSessionId],topic:runtime.courseSessionId,program:runtime.program,locale:runtime.locale,personaId,mini:runtime.mode==='relax-preferences',sampleProtocol:snapshot,useMemo:f=>f()})
+const presentation=(runtime,snapshot,personaId,closedDraftReview=null)=>vm.runInNewContext(expression,{...protocol,...saved,...clarity,ru:runtime.locale==='ru',t:{},ids:[runtime.courseSessionId],topic:runtime.courseSessionId,program:runtime.program,locale:runtime.locale,personaId,mini:runtime.mode==='relax-preferences',sampleProtocol:snapshot,closedDraftReview,accountId:owner,useMemo:f=>f()})
 for(const coachId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en'])for(const edition of [editions.ACTIVE_EXPRESS_SCENARIO_RELEASE,editions.PREVIOUS_EXPRESS_SCENARIO_RELEASE,undefined]){
  const owner=coachId+locale+String(edition)
  const options={personaId:coachId,compactExpress:true,relaxPreferences:true}
@@ -202,6 +437,289 @@ for(const locale of ['ru','en'])for(const performer of ['mira','max'])for(const 
  assert.equal(ui.releaseId,runtime.releaseId)
  assert.equal(ui.resumeCoachId,'mira')
  assert.equal(ui.activeCoachId,performer)
+ const review={accountId:owner,personaId:performer,spec:runtime}
+ assert.equal(presentation(runtime,snapshot,performer,review),runtime,'closed review retains its exact pinned specification')
+ assert.notEqual(presentation(runtime,snapshot,performer,{...review,accountId:'another-owner'}),runtime,'another account cannot supply the review specification')
 }
 
+})
+
+
+test('verified informational promotion requires exact saved raw evidence and never approves consent or replaces a manual correction',async()=>{
+ for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max','caesar'])for(const locale of ['ru','en']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const field=spec.fields.find(f=>f.id==='opening_preference'),permission=spec.fields.find(f=>f.id==='start_permission')
+  const row={fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}
+  const gate={fieldId:permission.id,label:permission.label,status:'candidate',value:permission.options[0].value}
+  const base=createNativeRehearsalCapture(id,spec).snapshot(),snapshot={...base,rows:[row,gate]}
+  let note=null
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...opts,save:async draft=>(note={...draft,revision:draft.revision+1})})
+  assert.equal(controller.setEntryCheck(base,{action:'new',source:'automatic'}),true)
+  assert.equal(await controller.flush(),true)
+  const applied=new Map(),raw={state:'saved',fullyRetained:true,eventCount:4,recheck:{events:4,rows:[row,gate],fieldEvidence:{[row.fieldId]:{sequence:3},[gate.fieldId]:{sequence:1}},attempts:[{fieldId:row.fieldId,sequence:3,state:'candidate',settled:true},{fieldId:gate.fieldId,sequence:1,state:'candidate',settled:true}]}}
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,true,{...raw,state:'pending'},applied),true)
+  assert.equal(controller.status().reviewed.length,0)
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,false,raw,applied),true)
+  assert.equal(controller.status().reviewed.length,0)
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,true,raw,applied),true)
+  assert.equal(await controller.flush(),true)
+  assert.deepEqual(controller.status().saved,[row])
+  const corrected={...row,value:field.options[1].value},next={...base,rows:[corrected]}
+  const later={...raw,eventCount:6,recheck:{events:6,rows:[corrected],fieldEvidence:{[row.fieldId]:{sequence:5}},attempts:[{fieldId:row.fieldId,sequence:5,state:'candidate',settled:true}]}}
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,next,controller,true,later,applied),true)
+  assert.equal(await controller.flush(),true)
+  assert.deepEqual(controller.status().saved,[corrected])
+  assert.equal(controller.approve(snapshot,row.fieldId,row.value,row.status),true)
+  assert.equal(await controller.flush(),true)
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,next,controller,true,later,applied),true)
+  assert.equal(await controller.flush(),true)
+  assert.deepEqual(controller.status().saved,[row])
+  assert.ok(note)
+  controller.close()
+ }
+})
+
+function acknowledgedRaw(spec,events){
+ const meta=normalizeNativeDraft({schema:'HH_NATIVE_DRAFT_V1',sessionId:id,program:spec.program,courseSessionId:spec.courseSessionId,
+  coachId:spec.activeCoachId??spec.coachId??spec.resumeCoachId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId??null,chunkIndex:0,
+  events:events.map((event,index)=>({sequence:index+1,atMs:Date.parse('2026-12-08T12:00:00Z')+index,...event}))})
+ const entry={id:other,revision:1,kind:'note',goalId:null,locale:spec.locale,...opts,tags:['native-draft-v1',id],nativeDraft:meta,text:renderNativeDraft(meta)}
+ return {state:'saved',fullyRetained:true,eventCount:events.length,recheck:recheckNativeDraftHistory(id,spec,[entry])}
+}
+
+test('all native coaches save the same reviewed wording from live capture through acknowledged raw to the canonical protocol',async()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const program of ['clarity','anti-stress']){
+  const spec=program==='clarity'
+   ?nativeRehearsalProtocolSpec(program,'clarity_day_1',locale,{personaId,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION})
+   :nativeRuntimeScenarioSpec(program,'anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const field=spec.fields.find(value=>value.id===(program==='clarity'?'situation':'opening_preference'))
+  const question=program==='clarity'?(locale==='ru'?'Какую часть этой темы можно рассмотреть подробнее?':'What part of this topic could we explore in more detail?'):
+   (locale==='ru'?'Как вы себя сейчас чувствуете?':'How are you feeling right now?')
+  const answer=program==='clarity'?(locale==='ru'?'Распределение времени в нейтральном примере':'Time management in a neutral example'):field.options[0].value
+  const cursor=program==='clarity'?'f'+spec.fields.indexOf(field):field.id
+  const capture=createNativeRehearsalCapture(id,spec,{resumeCursor:cursor,navigationConfirmed:true}),base=capture.snapshot()
+  capture.observe({outputTranscription:{text:question},turnComplete:true},1)
+  capture.observe({inputTranscription:{text:answer,finished:true},turnComplete:true},2)
+  const live=capture.snapshot(),row=live.rows.find(value=>value.fieldId===field.id)
+  assert.equal(row?.value,answer,personaId+' '+locale+' '+program)
+  let note=null
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...opts,save:async draft=>(note={...draft,revision:draft.revision+1})})
+  assert.equal(controller.setEntryCheck(base,{action:'new',source:'automatic'}),true)
+  assert.equal(await controller.flush(),true)
+  const before=controller.status(),events=[{coach:question},{client:answer,inputFinal:true}],provisional=acknowledgedRaw(spec,events)
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,live,controller,true,provisional,new Map()),true)
+  assert.deepEqual(controller.status().saved,[],'a final caption alone is not a completed reply')
+  const complete=acknowledgedRaw(spec,[...events,{client:answer}])
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,live,controller,true,{...complete,state:'pending'},new Map()),true)
+  assert.deepEqual(controller.status().saved,[],'raw storage must acknowledge before canonical storage')
+  assert.equal(nativeAutoSaveVerifiedProtocol(spec,live,controller,true,complete,new Map()),true)
+  assert.equal(await controller.flush(),true)
+  assert.deepEqual(controller.status().saved,[row])
+  assert.deepEqual(readNativeCheckpoint(note,spec).rows,[row],'a reload sees the same canonical field and literal value')
+  assert.equal(controller.status().savedCursor,before.savedCursor,'saving a response cannot fabricate session progression')
+  assert.equal(controller.status().savedEntryCheck,before.savedEntryCheck)
+  assert.ok(controller.status().saved.every(value=>nativeVerifiedInformationalField(spec,spec.fields.find(field=>field.id===value.fieldId))))
+  controller.close()
+ }
+})
+
+async function automaticFixture(){
+ const f=fixture(),writes=[],applied=new Map();let note=null,hold=null
+ const saver=createNativeJournalSaver(async(_path,body,method,scope)=>{
+  assert.equal(scope.accountId,owner)
+  if(method==='GET')return {entry:note}
+  if(hold){const wait=hold;hold=null;await wait.promise}
+  assert.equal(body.revision,note?.revision??0,'automatic updates and retractions retain the existing CAS sequence')
+  const {operationId,...value}=body;assert.ok(operationId)
+  note={...value,revision:body.revision+1};writes.push(structuredClone(note))
+  return {saved:true,entry:note}
+ },owner,f.spec,{outbox:f.outbox})
+ const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,stage:saver.stage,save:saver.save})
+ assert.equal(controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'}),true)
+ assert.equal(await controller.flush(),true)
+ const field=f.spec.fields.find(field=>field.id==='opening_preference')
+ const row=index=>({fieldId:field.id,label:field.label,status:'candidate',value:field.options[index].value})
+ const turn=index=>[{coach:field.question},{client:field.options[index].value,inputFinal:true},{client:field.options[index].value}]
+ const promote=(events,rows=[row(0)],rawPatch={})=>nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows},controller,true,{...acknowledgedRaw(f.spec,events),...rawPatch},applied)
+ return {...f,controller,applied,row,turn,promote,writes,note:()=>note,holdNext:()=>{hold=deferred();return hold}}
+}
+
+test('acknowledged raw invalidation retracts only automatic information through the existing durable CAS queue',async()=>{
+ const f=await automaticFixture(),{controller}=f
+ const gateField=f.spec.fields.find(field=>field.id==='start_permission'),gate={fieldId:gateField.id,label:gateField.label,status:'candidate',value:gateField.options[0].value}
+ assert.equal(controller.approve({...f.snapshot,rows:[gate]},gate.fieldId,gate.value,gate.status),true)
+ assert.equal(controller.setTension(f.snapshot,'before',6,'general'),true)
+ assert.equal(controller.setCoachRating(f.snapshot,4),true)
+ assert.equal(controller.setCursor(f.snapshot,'opening_preference',12),true)
+ await controller.flush()
+ const initial=f.turn(0),invalid=[...initial,{inputRejected:true}]
+ assert.equal(f.promote(initial),true);await controller.flush()
+ const before=controller.status(),count=f.writes.length
+ for(const patch of [{state:'pending'},{fullyRetained:false},{eventCount:invalid.length+1}]){
+  assert.equal(f.promote(invalid,[],patch),true);await controller.flush()
+  assert.ok(controller.status().saved.some(row=>row.fieldId===f.row(0).fieldId))
+ }
+ assert.equal(f.writes.length,count,'no mutation from incomplete or stale recheck evidence')
+ assert.equal(f.promote(invalid,[]),true);assert.equal(await controller.flush(),true)
+ const status=controller.status(),checkpoint=readNativeCheckpoint(f.note(),f.spec)
+ assert.deepEqual(status.saved,[gate]);assert.deepEqual(checkpoint.rows,[gate]);assert.deepEqual(status.excluded,[])
+ assert.deepEqual(status.savedTension,before.savedTension);assert.equal(status.savedCoachRating,before.savedCoachRating)
+ assert.equal(status.savedCursor,before.savedCursor);assert.equal(status.savedElapsed,before.savedElapsed)
+ assert.equal(status.savedEntryCheck,before.savedEntryCheck)
+ assert.equal(status.automatic[0].revoked,true);assert.equal(f.applied.size,0)
+ assert.equal(f.records.size,0,'all acknowledged canonical operations retire exactly')
+ assert.equal(f.promote(initial),true);await controller.flush()
+ assert.deepEqual(controller.status().saved,[gate],'an old raw acknowledgement cannot restore the revoked source')
+ controller.close()
+})
+
+test('manual same-value approval and restored history cannot be replaced or revoked by automatic provenance',async()=>{
+ const f=await automaticFixture(),{controller}=f,initial=f.turn(0),later=[...initial,...f.turn(1)]
+ assert.equal(f.promote(initial),true);await controller.flush()
+ const automatic=controller.status().automatic[0]
+ assert.equal(controller.approve({...f.snapshot,rows:[f.row(0)]},f.row(0).fieldId,f.row(0).value,'candidate'),true)
+ assert.equal(controller.status().automatic.length,0,'even unchanged manual approval takes ownership')
+ assert.ok(controller.status().manualFields.includes(f.row(0).fieldId))
+ f.applied.set(f.row(0).fieldId,automatic)
+ assert.equal(f.promote(later,[f.row(1)]),true);await controller.flush()
+ assert.deepEqual(controller.status().saved,[f.row(0)])
+ assert.equal(f.promote([...later,{inputRejected:true}],[]),true);await controller.flush()
+ assert.deepEqual(controller.status().saved,[f.row(0)])
+ const saved=f.note();controller.close()
+ let written=0
+ const restored=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,restored:saved,save:async draft=>{written++;return {...draft,revision:draft.revision+1}}})
+ const forged=new Map([[f.row(0).fieldId,automatic]])
+ assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[f.row(1)]},restored,true,acknowledgedRaw(f.spec,later),forged),true)
+ assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[]},restored,true,acknowledgedRaw(f.spec,[...later,{inputRejected:true}]),forged),true)
+ await restored.flush();assert.equal(written,0);assert.deepEqual(restored.status().saved,[f.row(0)])
+ restored.close()
+})
+
+test('a newer wording variant revokes stale automatic evidence while manual and historical ownership survives',async()=>{
+ const f=await automaticFixture(),initial=f.turn(0),question='How are you feeling right now?'
+ const later=[...initial,{coach:question},{client:f.row(1).value,inputFinal:true},{client:f.row(1).value}]
+ assert.equal(f.promote(initial),true);await f.controller.flush()
+ assert.equal(f.promote(later,[f.row(0)]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[],'an older live value cannot keep obsolete automatic verification')
+ assert.equal(f.controller.status().automatic[0].revoked,true)
+ assert.equal(f.promote(later,[f.row(1)]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[f.row(1)],'the live agreed, settled wording variant becomes the corrected canonical answer')
+ assert.equal(f.controller.approve({...f.snapshot,rows:[f.row(1)]},f.row(1).fieldId,f.row(1).value,'candidate'),true)
+ await f.controller.flush()
+ const invalid=[...later,{coach:question},{client:'Not sure'}]
+ assert.equal(f.promote(invalid,[]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[f.row(1)],'an unresolved automated correction cannot delete a manual decision')
+ const historical=f.note();f.controller.close()
+ let writes=0
+ const restored=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,restored:historical,save:async draft=>{writes++;return {...draft,revision:draft.revision+1}}})
+ assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[]},restored,true,acknowledgedRaw(f.spec,invalid),new Map()),true)
+ await restored.flush()
+ assert.deepEqual(restored.status().saved,[f.row(1)])
+ assert.equal(writes,0,'historical approval has no current-runtime automatic provenance')
+ restored.close()
+})
+
+test('cancelled review restores the displayed answer without silently re-promoting revoked automatic provenance',async()=>{
+ const f=await automaticFixture(),initial=f.turn(0)
+ assert.equal(f.promote(initial),true);await f.controller.flush()
+ const original=f.row(0),fieldIndex=f.spec.fields.findIndex(field=>field.id===original.fieldId)
+ const reviewing=[...initial,{client:'Please return to field '+(fieldIndex+1)}]
+ assert.equal(f.promote(reviewing,[]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[])
+ const cancelled=[...reviewing,{client:'Never mind'}],raw=acknowledgedRaw(f.spec,cancelled)
+ assert.deepEqual(raw.recheck.rows,[original])
+ assert.deepEqual(raw.recheck.invalidatedFieldIds,[])
+ assert.equal(f.promote(cancelled,[original]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[],'cancellation is not new verified evidence for an already revoked automatic source')
+ assert.equal(f.controller.status().automatic[0].revoked,true)
+ assert.equal(f.controller.approve({...f.snapshot,rows:[original]},original.fieldId,original.value,original.status),true)
+ await f.controller.flush()
+ const saved=f.note()
+ assert.equal(f.promote(reviewing,[]),true);await f.controller.flush()
+ assert.equal(f.promote(cancelled,[original]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[original],'the explicit manual decision remains owned by the user')
+ assert.deepEqual(nativeReviewedPresentation({...f.snapshot,rows:[],invalidatedFieldIds:[]},f.controller.status().saved).rows,[original])
+ f.controller.close()
+ const restored=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,restored:saved,save:async()=>assert.fail('review cancellation must not rewrite a historical approved answer')})
+ assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[]},restored,true,acknowledgedRaw(f.spec,reviewing),new Map()),true)
+ assert.equal(nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows:[original]},restored,true,raw,new Map()),true)
+ await restored.flush()
+ assert.deepEqual(nativeReviewedPresentation({...f.snapshot,rows:[],invalidatedFieldIds:[]},restored.status().saved).rows,[original])
+ restored.close()
+})
+
+test('unresolved fields remain visible for clarification without trapping exit when no candidate can be acted on',()=>{
+ const f=fixture(),field=f.spec.fields.find(row=>row.id==='opening_preference')
+ const row={fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}
+ const status={state:'saved',reviewed:[row],saved:[row],excluded:[],pendingOperations:0}
+ const empty={...f.snapshot,rows:[],invalidatedFieldIds:[field.id,field.id]}
+ const invalid=nativeProtocolReviewState(empty,status)
+ assert.equal(invalid.pending,0)
+ assert.equal(invalid.unresolved,1)
+ assert.equal(invalid.unsaved,0)
+ assert.equal(nativeProtocolNavigationBlock(empty,owner,{...invalid,accountId:owner}),null,'no displayed answer means no confirm/skip action is possible')
+ assert.equal(nativeProtocolNavigationBlock(empty,owner,null),null,'unresolved-only state cannot trap exit before the review panel mounts')
+ assert.equal(nativeProtocolNavigationBlock(empty,owner,{...invalid,accountId:owner,writePending:true},{requireSaved:true}),'save','a real write still needs acknowledgement even without an actionable answer')
+ const withPrevious=nativeReviewedPresentation(empty,[row])
+ assert.deepEqual(withPrevious.rows,[row],'the prior saved value remains available separately from the current unresolved answer')
+ const priorReview=nativeProtocolReviewState(withPrevious,status)
+ assert.equal(priorReview.unresolved,1)
+ assert.equal(priorReview.pending,0)
+ assert.equal(nativeProtocolNavigationBlock(withPrevious,owner,{...priorReview,accountId:owner}),null)
+ assert.equal(nativeProtocolNavigationBlock(withPrevious,owner,{...priorReview,accountId:owner,writePending:true},{requireSaved:true}),'save','ordinary durable-write gates remain active')
+ const fresh={...row,value:field.options[1].value},corrected={...f.snapshot,rows:[fresh],invalidatedFieldIds:[]}
+ const pending=nativeProtocolReviewState(corrected,status)
+ assert.equal(pending.pending,1)
+ assert.equal(pending.unresolved,0)
+ assert.equal(nativeProtocolNavigationBlock(corrected,owner,{...pending,accountId:owner}),'review','a real new candidate still needs confirmation or explicit exclusion')
+ const resolved={...f.snapshot,rows:[row],invalidatedFieldIds:[]},review=nativeProtocolReviewState(resolved,status)
+ assert.equal(review.pending,0)
+ assert.equal(review.unresolved,0)
+ assert.equal(nativeProtocolNavigationBlock(resolved,owner,{...review,accountId:owner}),null)
+ assert.equal(nativeProtocolReviewState(empty,{...status,deleted:true}).unresolved,0)
+})
+
+test('disputed automatic correction stays pending after retraction until live capture independently agrees',async()=>{
+ const f=await automaticFixture(),initial=f.turn(0),later=[...initial,...f.turn(1)]
+ f.promote(initial);await f.controller.flush()
+ assert.equal(f.promote(later,[f.row(0)]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[])
+ assert.equal(f.promote(later,[f.row(0)]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[],'a repeated ACK cannot bypass the correction agreement gate')
+ assert.equal(f.promote(later,[f.row(1)]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[f.row(1)])
+ assert.equal(f.promote([...initial,{inputRejected:true}],[]),true);await f.controller.flush()
+ assert.deepEqual(f.controller.status().saved,[f.row(1)],'older invalidation cannot retract a newer settled source')
+ f.controller.close()
+})
+
+test('retraction while automatic storage is in flight remains ordered and cannot erase a later manual takeover',async()=>{
+ const f=await automaticFixture(),initial=f.turn(0),pending=f.holdNext()
+ f.promote(initial);await settle()
+ assert.equal(f.controller.status().state,'saving')
+ f.promote([...initial,{inputRejected:true}],[])
+ const manual=f.row(1)
+ assert.equal(f.controller.approve({...f.snapshot,rows:[manual]},manual.fieldId,manual.value,manual.status),true)
+ pending.resolve();assert.equal(await f.controller.flush(),true)
+ assert.deepEqual(readNativeCheckpoint(f.note(),f.spec).rows,[manual])
+ assert.deepEqual(f.controller.status().saved,[manual]);assert.equal(f.controller.status().automatic.length,0)
+ assert.equal(f.records.size,0)
+ f.controller.close()
+})
+
+test('automatic information excludes Deep Rest finish consent and every protected field across editions',()=>{
+ for(const mode of [undefined,'relax-preferences'])for(const id of ['start_permission','practice_permission','resume_readiness','completion_readiness',
+  'practice_followup','practice_credit','reviewed_summary','comfort_rating','safety_risk','tension_score'])
+  assert.equal(nativeVerifiedInformationalField({mode},{id,kind:'text',options:['Yes','No']}),false,id+' '+mode)
+ assert.equal(nativeVerifiedInformationalField({}, {id:'situation',kind:'text'}),true)
+ assert.equal(nativeVerifiedInformationalField({mode:'relax-preferences'},{id:'opening_preference',options:['Calm']}),true)
+})
+
+test('Deep Rest readiness to finish is not an automatically approved informational answer',async()=>{
+ const {nativeVerifiedInformationalField}=await import('../lib/coaching/native-verified-promotion.mjs')
+ for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const field=spec.fields.find(f=>f.id==='practice_followup')
+  assert.ok(field);assert.equal(nativeVerifiedInformationalField(spec,field),false)
+ }
 })

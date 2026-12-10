@@ -296,3 +296,36 @@ test('enabled coach CDN crosses only the approved document policy boundary',()=>
  assert.equal(coach.click('/en/about').defaultPrevented,true);
  assert.deepEqual(coach.assignments,['https://example.test/en/about']);
 });
+
+test('two rapid foreign history traversals preserve the original owned URL and read gate', () => {
+  const origin = 'https://example.test';
+  const alchemy = origin + '/en/services/alchemy-of-soul';
+  const about = origin + '/en/about';
+  const tantra = origin + '/en/academy/reiki/tantra-reiki';
+  const f = fixture({ key: 'alchemy', path: '/en/services/alchemy-of-soul' });
+  // Browser evidence 16299132651: the Alchemy document begins a hard
+  // replacement to About, receives a late pageshow, then traverses to Tantra.
+  f.navigate('traverse', { sameDocument: true, url: about });
+  assert.equal(f.pop('foreign-about', '/en/about').stopped, true);
+  f.navigate('replace', { sameDocument: false, url: about });
+  f.emit('pageshow', { persisted: false });
+  assert.equal(f.window.__hhOptionalReadsDeparting, true);
+  assert.equal(f.ownsCurrentEntry(), false);
+  f.navigate('traverse', { sameDocument: true, url: tantra });
+  assert.equal(f.pop('foreign-tantra', '/en/academy/reiki/tantra-reiki').stopped, true);
+  f.navigate('replace', { sameDocument: false, url: tantra });
+  const stale = { sameDocument: true, url: alchemy };
+  assert.equal(f.navigate('replace', stale).defaultPrevented, true);
+  assert.equal(f.navigate('replace', stale, { userInitiated: true }).defaultPrevented, true);
+  assert.equal(f.navigate('replace', { sameDocument: true, url: tantra }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', { sameDocument: true, url: origin + '/en/services' }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', stale, { sourceElement: {} }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', stale, { cancelable: false }).defaultPrevented, false);
+  assert.deepEqual(f.replacements, [about, tantra]);
+  assert.equal(f.ownsCurrentEntry(), false);
+  f.changeEntry('alchemy', '/en/services/alchemy-of-soul', 'traverse');
+  f.emit('pageshow', { persisted: true });
+  assert.equal(f.ownsCurrentEntry(), true);
+  assert.equal(f.window.__hhOptionalReadsDeparting, false);
+  f.assertNextUnchanged();
+});

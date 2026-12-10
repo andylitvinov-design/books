@@ -108,7 +108,10 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toHaveAttribute('href',/\/my-coach\/programs\/advanced-anti-stress(?:\?|$)/)
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toHaveAttribute('href',/\/my-coach\/programs\/dreams-coaching(?:\?|$)/)
-  await expect(quick.locator('[data-coach-quick-goal]')).toHaveAttribute('href','/en/coaching/sessions?coach=merlin&clarityDay=1')
+  const quickCoaching=quick.locator('button[data-coach-quick-goal]')
+  await expect(quickCoaching).toHaveCount(1)
+  await expect(quickCoaching).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
+  assert.equal(await quickCoaching.getAttribute('href'),null)
   await expect(gate.locator('[data-coach-greeting-play]')).toBeEnabled()
   await gate.locator('[data-coach-greeting-play]').click()
   await expect(quick).toHaveAttribute('data-greeting-actions-visible','true',{timeout:30000})
@@ -136,13 +139,69 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
   await quickRelax.click()
-  const quickNative=coachPage.locator('[data-coach-native-entry-panel] [data-coach-native-rehearsal="anti-stress"]')
+  const quickNativePanel=coachPage.locator('[data-coach-native-entry-panel]')
+  const quickNative=quickNativePanel.locator('[data-coach-native-rehearsal="anti-stress"]')
   await expect(quickNative).toBeVisible({timeout:15000})
   await expect(quickNative.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
   await expect(quickNative.locator('[data-coach-microphone-icon]')).toBeDisabled()
   await expectPendingProtocolChecks(quickNative)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
+  await quickNativePanel.getByRole('button',{name:'Back to session selection',exact:true}).click()
+  await expect(quickNativePanel).toHaveCount(0)
+  await expect(coachPage.locator('[data-my-coach-live-dialogue] > header')).toBeVisible()
+  await expect(quickCoaching).toBeEnabled()
+  await expect(quickCoaching).toHaveAttribute('aria-describedby','hh-quick-native-voice')
+  const quickUrl=coachPage.url(),quickDocument=await coachPage.evaluate(()=>performance.timeOrigin)
+  const quickGreetingRequests=greetingRequests
+  // A real Express Coaching tap enters day 1 directly in the same document.
+  // The real disabled-provider response must still prevent microphone and writes.
+  await quickCoaching.click()
+  const quickClarity=quickNativePanel.locator('[data-coach-native-rehearsal="clarity"]')
+  await expect(quickClarity).toBeVisible({timeout:15000})
+  await expect(quickClarity.locator('select')).toHaveValue('clarity_day_1')
+
+  // Owner-approved full-bleed native dialogue. No provider success, client
+  // microphone or writes are needed to exercise the real signed-in layout.
+  const nativeHero=quickClarity.locator('[data-native-hero-expanded]')
+  const nativeHeader=coachPage.locator('[data-my-coach-live-dialogue] > header')
+  await expect(nativeHeader).toBeHidden()
+  await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
+  const originalViewport=coachPage.viewportSize()
+  if(originalViewport){
+   for(const width of [320,354,390,430]){
+    await coachPage.setViewportSize({width,height:844})
+    await expect.poll(async()=>nativeHero.evaluate(hero=>{
+     const b=hero.getBoundingClientRect(),dock=hero.querySelector('[data-coach-call-dock]').getBoundingClientRect()
+     const shell=hero.closest('[data-my-coach-live-dialogue]').getBoundingClientRect()
+     const picker=hero.parentElement.querySelector('select').getBoundingClientRect()
+     const view=window.visualViewport?.height||window.innerHeight
+     return Math.abs(b.left-shell.left)<=2&&Math.abs(b.width-shell.width)<=2&&
+       b.height>=view-8&&dock.bottom<=b.bottom-5&&dock.top>=b.top&&
+       dock.left>=b.left&&dock.right<=b.right&&picker.top>=b.bottom&&
+       [...hero.querySelectorAll('button')].every(button=>{
+        const rect=button.getBoundingClientRect()
+        return rect.width>=43&&rect.height>=43&&rect.left>=b.left&&rect.right<=b.right
+       })
+    }),{timeout:5000,message:'native dialogue fills viewport, controls fit and picker follows portrait at '+width}).toBe(true)
+   }
+   await coachPage.setViewportSize(originalViewport)
+  }
+  const nativeExpand=quickClarity.locator('[data-native-hero-expand]')
+  await nativeExpand.click()
+  await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','false')
+  await nativeExpand.click()
+  await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
+  await expect(quickClarity.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
+  await expect(quickClarity.locator('[data-coach-microphone-icon]')).toBeDisabled()
+  await expectPendingProtocolChecks(quickClarity)
+  await expect(coachPage.locator('[data-coach-greeting-cinema], [data-coach-greeting-main-actions], [data-coach-greeting-tiles]')).toHaveCount(0)
+  assert.equal(coachPage.url(),quickUrl)
+  assert.equal(await coachPage.evaluate(()=>performance.timeOrigin),quickDocument)
+  assert.equal(greetingRequests,quickGreetingRequests,'Direct entry must not replay a second greeting')
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  assert.deepEqual(unexpectedVoice,[])
+  assert.equal((await db.query('select 1 from app_private.clarity_course_runs where account_id=$1',[ownerId])).rowCount,0)
   // The legacy contract remains applicable to an explicitly selected course.
   await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
   const slot=gate.locator('[data-coach-greeting-cta-slot]')
