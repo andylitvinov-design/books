@@ -851,7 +851,18 @@ test('Gemini Live is the default and Basic/Pro returns to a two-way Free stream 
  assert.match(ui,/Google может использовать данные|Google.*may use them to improve models/)
  assert.match(ui,/Google может использовать данные|Google.*may use Free data/)
  assert.doesNotMatch(ui,/data-coach-experience-consent|experienceTextConsent|experienceTtsConsent/)
- assert.match(ui,/coachEngine==='gemini_paid'&&<label/)
+ // Both written Gemini modes require explicit provider consent, in the
+ // composer or (outside the new chat entry) the advanced engine settings.
+ assert.match(ui,/const selectedGeminiEngine=coachEngine==='gemini_free'\|\|coachEngine==='gemini_paid'/)
+ assert.match(ui,/const geminiEngineReady=selectedGeminiEngine&&geminiCapabilities\[coachEngine\]===true&&geminiConsent/)
+ const chatEntry=ui.slice(ui.indexOf('data-coach-gemini-chat-entry'),ui.indexOf('</section>',ui.indexOf('data-coach-gemini-chat-entry')))
+ assert.match(chatEntry,/\['gemini_free','gemini_paid'\]\.map/)
+ assert.match(chatEntry,/\{selectedGeminiEngine&&<label>/)
+ assert.match(chatEntry,/checked=\{geminiConsent\}/)
+ assert.match(chatEntry,/setGeminiConsent\(event\.target\.checked\)/)
+ assert.match(chatEntry,/geminiTextPrivacyDetails\[lang\]\[coachEngine==='gemini_free'\?'free':'paid'\]/)
+ assert.match(ui,/selectedGeminiEngine&&!geminiChatEntryVisible&&<label[^>]+data-gemini-text-consent/)
+ assert.match(ui,/selectedGeminiEngine&&!geminiEngineReady&&!liveVoiceSelected/)
  assert.match(ui,/geminiVoiceTier==='gemini_tts_paid'&&<label/)
 })
 test('iOS 27 output routing yields the receiver to the speaker, restores mic, and leaves other browsers untouched',async()=>{
