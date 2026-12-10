@@ -22,7 +22,7 @@ async function assertCoachFirstFold(page,label) {
  const fold=await page.evaluate(()=>{
   const rail=document.querySelector('[data-my-coach-rail]')
   const dock=document.querySelector('[data-hh-unified-dock]')
-  const ai=dock?.querySelector('[data-unified-dock-item="tests"] svg')
+  const ai=dock?.querySelector('[data-unified-dock-item="chats"] svg')
   const r=rail.getBoundingClientRect()
   const vv=window.visualViewport
   const bottom=Math.min((vv?.offsetTop??0)+(vv?.height??innerHeight),dock?.getBoundingClientRect().top??innerHeight,ai?.getBoundingClientRect().top??innerHeight)
@@ -43,7 +43,7 @@ async function assertCourseFirstFold(page,label){
  await page.waitForFunction(()=>parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height'))>0)
  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))})
  const fold=await page.evaluate(()=>{
-  const hero=document.querySelector('[data-course-landing-hero]'),action=hero?.querySelector('[data-compact-hero-action]'),dock=document.querySelector('[data-hh-unified-dock]'),testIcon=dock?.querySelector('[data-unified-dock-item="tests"] svg')
+  const hero=document.querySelector('[data-course-landing-hero]'),action=hero?.querySelector('[data-compact-hero-action]'),dock=document.querySelector('[data-hh-unified-dock]'),testIcon=dock?.querySelector('[data-unified-dock-item="chats"] svg')
   if(!hero||!action||!dock)return null
   const r=action.getBoundingClientRect(),vv=visualViewport
   const bottom=Math.min((vv?.offsetTop??0)+(vv?.height??innerHeight),dock.getBoundingClientRect().top,testIcon?.getBoundingClientRect().top??innerHeight)

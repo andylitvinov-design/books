@@ -142,12 +142,12 @@ body:has([data-hh-unified-dock]) [data-video-director-chat-details]{scroll-margi
  body:has(main[data-shamanica-audience="self"]) [data-hh-unified-dock] [data-unified-dock-item="practice"][aria-current="page"]{
   color:#fffadf;background:#456b26af;border-radius:17px;
  }
- body:has(main[data-shamanica-audience="self"]) [data-hh-unified-dock] [data-unified-dock-item="tests"] svg{
+ body:has(main[data-shamanica-audience="self"]) [data-hh-unified-dock] [data-unified-dock-item="chats"] svg{
   border:2px solid #ffe5a2;
   background:radial-gradient(circle at 35% 18%,#18d08c 0,#07945e 52%,#055735 100%);
   box-shadow:0 0 0 3px #e9b95a75,0 0 18px 5px #f5c65a70;
  }
- body:has(main[data-shamanica-audience="self"]) [data-hh-unified-dock] [data-unified-dock-item="tests"] span{
+ body:has(main[data-shamanica-audience="self"]) [data-hh-unified-dock] [data-unified-dock-item="chats"] span{
   color:#fff9da;background:#066a45;
  }
 }
@@ -169,19 +169,19 @@ body:has([data-hh-unified-dock]) [data-video-director-chat-details]{scroll-margi
  body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item]{
   color:#fff0ce;white-space:normal
  }
- body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="tests"]),
- body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="tests"]){
+ body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="chats"]),
+ body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="chats"]){
   color:#fff2cd;background:linear-gradient(#276a42,#0c462e);
   box-shadow:inset 0 1px 0 #b9df8844
  }
- body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item="tests"] svg,
- body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item="tests"] svg{
+ body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item="chats"] svg,
+ body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item="chats"] svg{
   border-color:#f9cf83;background:linear-gradient(160deg,#14b87b,#02674d);
   box-shadow:inset 0 1px 6px #c2f8c444,0 4px 15px #051f17,
     0 0 0 3px #d3aa6fa8
  }
- body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item="tests"] span,
- body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item="tests"] span{
+ body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item="chats"] span,
+ body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item="chats"] span{
   background:linear-gradient(#087d57,#044e3b);color:#fff0d4
  }
  body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item] span,
@@ -223,12 +223,12 @@ body:has([data-hh-unified-dock]) [data-video-director-chat-details]{scroll-margi
  body:has(main[data-shamanica-mobile]) [data-hh-unified-dock] [data-unified-dock-item="practice"][aria-current="page"]{
   background:#426523a6;color:#fff5d9;border-radius:13px;
  }
- body:has(main[data-shamanica-mobile]) [data-hh-unified-dock] [data-unified-dock-item="tests"] svg{
+ body:has(main[data-shamanica-mobile]) [data-hh-unified-dock] [data-unified-dock-item="chats"] svg{
   border:2px solid #ffe6a3;
   background:radial-gradient(circle at 35% 18%,#18c988 0,#078b5b 55%,#054b30 100%);
   box-shadow:0 0 0 3px #dab6657a,0 0 15px 3px #f0c76a6b;
  }
- body:has(main[data-shamanica-mobile]) [data-hh-unified-dock] [data-unified-dock-item="tests"] span{
+ body:has(main[data-shamanica-mobile]) [data-hh-unified-dock] [data-unified-dock-item="chats"] span{
   color:#fff6d6;background:#076745;
  }
 }
@@ -240,9 +240,9 @@ body:has([data-reiki-practitioner-landing]) [data-hh-unified-dock],body:has([dat
   box-shadow:0 -5px 24px #070704c9,inset 0 1px #f5d58b59;
 }
 body:has([data-reiki-practitioner-landing]) [data-unified-dock-item],body:has([data-my-reiki-module-landing]) [data-unified-dock-item]{color:#fff1d6;}
-body:has([data-reiki-practitioner-landing]) [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="tests"]),body:has([data-my-reiki-module-landing]) [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="tests"]){color:#fff8dc;background:#347c3b85;}
-body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="tests"] svg,body:has([data-my-reiki-module-landing]) [data-unified-dock-item="tests"] svg{border:2px solid #f9db94;background:radial-gradient(circle at 35% 14%,#13c88d,#00754d 60%,#004532);box-shadow:0 0 0 4px #e8ba6482,0 1px 20px 5px #e7bf6766;}
-body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="tests"] span,body:has([data-my-reiki-module-landing]) [data-unified-dock-item="tests"] span{color:#fff7de;background:linear-gradient(#087953,#03482e);}
+body:has([data-reiki-practitioner-landing]) [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="chats"]),body:has([data-my-reiki-module-landing]) [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="chats"]){color:#fff8dc;background:#347c3b85;}
+body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="chats"] svg,body:has([data-my-reiki-module-landing]) [data-unified-dock-item="chats"] svg{border:2px solid #f9db94;background:radial-gradient(circle at 35% 14%,#13c88d,#00754d 60%,#004532);box-shadow:0 0 0 4px #e8ba6482,0 1px 20px 5px #e7bf6766;}
+body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="chats"] span,body:has([data-my-reiki-module-landing]) [data-unified-dock-item="chats"] span{color:#fff7de;background:linear-gradient(#087953,#03482e);}
 @media(max-width:430px){body:has([data-reiki-practitioner-landing]) [data-hh-unified-dock],body:has([data-my-reiki-module-landing]) [data-hh-unified-dock]{min-height:90px;padding-top:12px;}body:has([data-reiki-practitioner-landing]) [data-unified-dock-item] span,body:has([data-my-reiki-module-landing]) [data-unified-dock-item] span{font-size:clamp(9.5px,2.65vw,11.5px);white-space:normal;overflow-wrap:anywhere;}body:has([data-reiki-practitioner-landing]) [data-hh-ihelp-trigger],body:has([data-my-reiki-module-landing]) [data-hh-ihelp-trigger]{top:auto!important;bottom:calc(var(--hh-unified-nav-height,94px) + 8px)!important;}}
 
 @media(max-width:759px){main[data-business-landing] > .house-header--services{display:none!important}}
@@ -258,11 +258,11 @@ body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="tests"] spa
     the link retains its full localized accessible name and DOM text on every route. */
  body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item] [data-dock-compact-label]{display:block;font-size:0;line-height:0;white-space:nowrap;overflow-wrap:normal;letter-spacing:0;max-width:none;width:auto}
  body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item] [data-dock-compact-label]::after{content:attr(data-dock-compact-label);display:block;font-size:clamp(8.5px,2.42vw,11px);line-height:1.15;letter-spacing:-.3px;color:inherit}
- body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item]:not([data-unified-dock-item="tests"]) svg{width:20px;height:20px}
- body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="tests"] svg{width:44px;height:44px;padding:9px;top:-17px}
- body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="tests"]::before{top:-28px;width:66px;height:66px}
- body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="tests"]::after{top:-7px;font-size:10px}
- body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="tests"] [data-dock-compact-label]{top:30px;padding:2px 3px}
+ body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item]:not([data-unified-dock-item="chats"]) svg{width:20px;height:20px}
+ body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="chats"] svg{width:44px;height:44px;padding:9px;top:-17px}
+ body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="chats"]::before{top:-28px;width:66px;height:66px}
+ body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="chats"]::after{top:-7px;font-size:10px}
+ body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="chats"] [data-dock-compact-label]{top:30px;padding:2px 3px}
 }
 
 
@@ -295,22 +295,22 @@ body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="tests"] spa
   content:attr(data-dock-compact-label);display:block;
   font-size:clamp(10px,2.8vw,11.5px);line-height:1.15;letter-spacing:-.42px;color:inherit;
  }
- body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item]:not([data-unified-dock-item="tests"]) svg{
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item]:not([data-unified-dock-item="chats"]) svg{
   width:20px!important;height:20px!important;
  }
- body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="tests"] svg{
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="chats"] svg{
   width:44px!important;height:44px!important;padding:9px!important;top:-17px!important;
   border:1.5px solid #b9f4de!important;
   background:radial-gradient(circle at 35% 18%,#58d4b9 0%,#189f84 43%,#0a735e 100%)!important;
   box-shadow:inset 0 2px 5px #ffffff40,0 5px 15px #148b6d38,0 0 0 4px #e0fceeb8!important;
  }
- body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="tests"]::before{
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="chats"]::before{
   top:-28px!important;width:66px!important;height:66px!important;
  }
- body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="tests"]::after{
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="chats"]::after{
   top:-7px!important;font-size:10px!important;
  }
- body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="tests"] [data-dock-compact-label]{
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="chats"] [data-dock-compact-label]{
   top:30px!important;padding:2px 0!important;color:#fff8e8!important;
   background:transparent!important;box-shadow:none!important;
  }
