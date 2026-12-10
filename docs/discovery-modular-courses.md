@@ -14,7 +14,7 @@ Assessment methods must use exact canonical definition pins (ID, locale, version
 
 Four modules, 16 lessons, 48 activities: 32 proposed assessments and 16 authored activities. 27 assessment positions have English canonical pins and 24 have Russian candidate pins. Five held methods lack approved source pins in this release. Candidate pin presence is not publication. The UI identifies unavailable editions; unavailable activities cannot count as complete. No employee-ranking, hiring or clinical inference. Results remain individual and private.
 
-The current programme is a code-defined immutable release; no admin publication UI or generic historical multi-revision registry is introduced in this first increment. Future revisions must retain prior release manifests and assignment resolution before enabling a new revision. The common editor is a pure function, not an administrative publication API. Four module-level psychometric passports are not implemented; progress and verified individual result links are.
+The code-defined source-pinned release is immutable. The owner editor at /admin/discovery-courses (protected by existing admin and verified owner authority) supports append-only placement revisions within a release. It cannot publish new test definitions or new source releases. Existing assignments store the exact curriculum revision in encrypted state v2; v1 assignments resolve the original default revision. New enrolments use the latest published revision under the same course-specific advisory lock. A release change requires retaining prior manifests and an explicit compatibility plan. Four module-level psychometric passports are not implemented; progress and verified individual result links are.
 
 ## Storage / authorization
 
@@ -22,8 +22,8 @@ The authenticated API uses the existing account-scoped transaction and encrypted
 
 ## Release gate
 
-The overview is previewable after deployment. Enrolment and writes fail closed unless HH_DISCOVERY_COURSE_RELEASES contains the exact release ID hh-business-efficiency-20261210-r1. Russian candidate definitions additionally require the existing V16 approval and published canonical edition checks. Do not enable until the relevant definition approvals, exact database publication, full CI, and authenticated mobile smoke tests pass. No production flag change or DB migration in this PR.
+The overview is previewable after deployment. Enrolment and writes fail closed unless HH_DISCOVERY_COURSE_RELEASES contains the exact release ID hh-business-efficiency-20261210-r1. Russian candidate definitions additionally require the existing V16 approval and published canonical edition checks. Do not enable until the relevant definition approvals, exact database publication, full CI, and authenticated mobile smoke tests pass. No production flag change or live DB migration in this PR. The candidate schema docs/assessments/discovery-course-revisions-schema-candidate.sql must be installed through the reviewed migration process before release. A missing table fails closed. Test read/insert privileges and owner publication in isolated DB before rollout.
 
 Targeted checks:
-node --test tests/discovery-course-engine.test.mjs tests/discovery-course-state.test.mjs
+node --test tests/discovery-course-engine.test.mjs tests/discovery-course-state.test.mjs tests/discovery-course-revisions.test.mjs
 Existing V16, canonical runner, journal access, assessment API, and app build checks must also pass.
