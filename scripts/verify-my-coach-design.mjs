@@ -134,6 +134,7 @@ try {
           await verifyCompactPortrait(page, root, id)
           console.log(id + ' compact portrait geometry PASS')
           await verifyEditorialShortcuts(root)
+          if(!capture)await verifyNewsFeed(page,root,locale)
           continue
         }
         const style = await root.evaluate(node => {
@@ -174,6 +175,7 @@ try {
           }
         }
         if (!capture) await verifyEditorialShortcuts(root)
+        if (!capture && mobile) await verifyNewsFeed(page,root,locale)
         console.log(id + ' PASS')
       } catch (error) {
         recordFailure(locale + '-' + viewport.width + 'x' + viewport.height, error)
@@ -354,4 +356,39 @@ async function verifyEditorialShortcuts(root) {
   assert.equal(await selected.innerText(),previous,'Introduction must not switch the active session persona')
   assert.equal(await card.locator('[data-my-coach-start], [data-my-coach-hero-start]').count(),0)
  }
+}
+
+async function verifyNewsFeed(page,root,locale){
+ await root.locator('[data-my-coach-landing-mode="all"]').click()
+ await root.locator('[data-my-coach-open-feed]').click()
+ const feed=root.locator('[data-my-coach-news-feed]')
+ await feed.waitFor({state:'visible',timeout:30000})
+ assert.equal(await root.locator('[data-my-coach-view="feed"]').getAttribute('aria-pressed'),'true')
+ assert.equal(await feed.locator('video').count(),0,'No feed MP4 before explicit play')
+ assert.ok(await feed.locator('[data-my-coach-feed-post]').count()>=4)
+ await feed.locator('[data-my-coach-feed-coach]').selectOption('mira')
+ await feed.locator('[data-my-coach-feed-filter]').click()
+ await feed.locator('[data-my-coach-feed-kind]').selectOption('parable')
+ const story=feed.locator('[data-my-coach-feed-script="mira:parable-01"]')
+ await story.waitFor({state:'visible'})
+ assert.equal(await feed.locator('[data-my-coach-feed-post]').count(),1)
+ const href=await feed.locator('[data-my-coach-feed-post] a').getAttribute('href')
+ const u=new URL(href,'https://example.invalid');assert.equal(u.pathname,'/'+locale+'/coaching/sessions');assert.equal(u.searchParams.get('coach'),'mira');assert.equal(u.hash,'#coach-feed')
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'News feed must fit the phone')
+ // One actual presentation roundtrip per locale; the compact-width checks stay unchanged.
+ if(page.viewportSize()?.width===390&&page.viewportSize()?.height===844){
+   await feed.locator('[data-my-coach-feed-post] a').click()
+   await page.locator('[data-coach-profile-v2="true"]').waitFor({state:'visible',timeout:30000})
+   const back=page.locator('[data-coach-feed-back="true"]')
+   await back.waitFor({state:'visible',timeout:30000})
+   assert.equal(await back.getAttribute('href'),'/'+locale+'/my-coach#all-coaches')
+   await back.click()
+   await page.waitForURL(url=>url.pathname==='/'+locale+'/my-coach'&&url.hash==='#all-coaches',{timeout:30000})
+   await feed.waitFor({state:'visible',timeout:30000})
+   assert.equal(await root.locator('[data-my-coach-view="feed"]').getAttribute('aria-pressed'),'true')
+ }
+ await root.locator('[data-my-coach-view="list"]').click()
+ await root.locator('[data-my-coach-card="mira"]').waitFor({state:'visible'})
+ assert.equal(await feed.count(),0)
+ assert.equal(await root.locator('[data-my-coach-view="list"]').getAttribute('aria-pressed'),'true')
 }

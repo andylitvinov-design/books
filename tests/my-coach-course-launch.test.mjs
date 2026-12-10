@@ -768,3 +768,20 @@ test('profile touch gestures navigate both ways and reject vertical, short, mult
  assert.match(source,/es:\{about:'Sobre mí',topicsLabel:/)
  assert.match(read('components/my-coach-greeting-gate.module.css'),/\.cinema\[data-coach-profile-swipe='true'\]\{touch-action:pan-y pinch-zoom\}/)
 })
+
+import {coachFeedProfileHref,isCoachFeedOrigin,coachFeedBackHref} from '../lib/coaching/coach-feed-navigation.mjs'
+test('News Feed presentation returns to the feed without changing bound or active session navigation',()=>{
+ for(const locale of ['ru','en','es']){
+  const path='/'+locale+'/coaching/sessions?coach=mira&warmth=3&pace=balanced';const marked=coachFeedProfileHref(path);const fallback='/'+locale+'/my-coach?clarityDay=1';
+  assert.equal(marked,path+'#coach-feed');assert.equal(coachFeedProfileHref(marked),marked);assert.equal(isCoachFeedOrigin(marked),true);assert.equal(isCoachFeedOrigin(path),false)
+  assert.equal(coachFeedBackHref(locale,fallback,true,true),'/'+locale+'/my-coach#all-coaches')
+  for(const [origin,unbound] of [[true,false],[false,true],[false,false]])assert.equal(coachFeedBackHref(locale,fallback,origin,unbound),fallback)
+  const intro=path+'&greetingProgram=clarity&greetingTopic=introductory';assert.equal(coachFeedProfileHref(intro),intro+'#coach-feed')
+  for(const bound of [path+'&clarityDay=1',path+'&courseRunId=private',path+'&entry=written-chat',path+'&greetingTopic=clarity_day_1',path+'&coach=max',path+'&%63oach=max',path+'&pace=%ZZ',path+'#other','https://example.invalid'+path]){
+   assert.equal(coachFeedProfileHref(bound),bound);assert.equal(isCoachFeedOrigin(bound+'#coach-feed'),false)
+  }
+ }
+ const dialogue=read('components/my-coach-live-dialogue.jsx');assert.match(dialogue,/data-coach-feed-back=/);assert.match(dialogue,/showCoachProfile&&!entryRecoveryVisible&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId/);assert.match(dialogue,/onClick=\{navigateBackToCoaches\}/)
+ assert.match(read('components/my-coach-news-feed.jsx'),/coachFeedProfileHref\(coachSessionHref\(locale,item.coachId\)\)/)
+ assert.match(read('components/my-coach-greeting-gate.jsx'),/router\.push\(isCoachFeedOrigin\(/)
+})
