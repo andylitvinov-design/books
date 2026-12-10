@@ -917,6 +917,12 @@ test('a new Free transport resumes with a public cue even when legacy props cont
   h.propsRef.current.liveContextAccess='signed-synthetic-grant'
   h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
   assert.deepEqual(h.sent,[geminiLiveContinueMessage()])
+  const instruction=h.sent[0].clientContent.turns[0].parts[0].text
+  assert.match(instruction,/PHASE_ZERO_CLOSED=1/)
+  assert.match(instruction,/without a question/)
+  // A duplicate provider setup event must not regenerate the continuation.
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  assert.deepEqual(h.sent,[geminiLiveContinueMessage()])
 })
 
 test('socket rollover drains a completed reply and resumes the original credential and handle',()=>{

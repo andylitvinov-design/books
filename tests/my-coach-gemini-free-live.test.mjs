@@ -528,6 +528,15 @@ test('Play emits one marked app cue but never fabricated visitor consent',()=>{
  const staleNote='CLIENT-APPROVED REFERENCE DATA (synthetic)'
  assert.deepEqual(geminiLiveStartMessage(staleNote),cue)
  assert.deepEqual(geminiLiveContinueMessage(staleNote),geminiLiveContinueMessage())
+ const continuation=geminiLiveContinueMessage().clientContent.turns[0].parts[0].text
+ assert.match(continuation,/TRANSPORT_CONTINUATION_CONFIRMED=1/)
+ assert.match(continuation,/PHASE_ZERO_CLOSED=1/)
+ assert.match(continuation,/never ask whether to continue or start over, ask for readiness to resume/)
+ assert.match(continuation,/without a question/)
+ assert.match(continuation,/not a substantive answer, a private data grant or practice consent/)
+ assert.match(continuation,/independent, still-required work or practice permission remains required/)
+ assert.doesNotMatch(continuation,/invite them to continue|CLIENT-APPROVED/)
+ assert.doesNotMatch(speech,/TRANSPORT_CONTINUATION_CONFIRMED|PHASE_ZERO_CLOSED/)
  const client=load('components/my-coach-gemini-live.jsx')
  assert.match(client,/if\(!r\.introSent\)/)
  assert.match(client,/if\(!sendSocket\(r,cue\)\)/)
