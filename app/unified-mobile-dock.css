@@ -264,3 +264,59 @@ body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="tests"] spa
  body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="tests"]::after{top:-7px;font-size:10px}
  body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="tests"] [data-dock-compact-label]{top:30px;padding:2px 3px}
 }
+
+
+/* Owner reference 2026-12-08: Personality Assessment V13 compact emerald dock.
+   One mobile visual contract for the existing root dock on ALL its destinations.
+   Legacy page palettes may still style their content; their dock-specific rules
+   must not override this reference. Do not change visibility, routes, focus,
+   visualViewport correction or immersive/keyboard exclusions. */
+@media(max-width:759px){
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock]{
+  min-height:66px!important;
+  padding:8px max(3px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(3px,env(safe-area-inset-left))!important;
+  border:1px solid #d4b16a!important;border-bottom:0!important;border-radius:23px 23px 0 0!important;
+  background:linear-gradient(145deg,#0b6246,#03372a)!important;
+  box-shadow:0 -7px 23px #1f42321c,inset 0 1px 0 #ffffff24!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item]{
+  min-height:48px!important;gap:3px!important;padding:3px 0!important;border-radius:15px!important;
+  color:#fff8e8!important;background:transparent!important;box-shadow:none!important;
+ }
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item][aria-current="page"]{
+  color:#fff8e8!important;background:#2a7753!important;font-weight:780;
+ }
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item] [data-dock-compact-label]{
+  display:block;font-size:0!important;line-height:0!important;white-space:nowrap!important;
+  overflow-wrap:normal!important;max-width:100%;width:auto;letter-spacing:0!important;
+ }
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item] [data-dock-compact-label]::after{
+  content:attr(data-dock-compact-label);display:block;
+  font-size:clamp(10px,2.8vw,11.5px);line-height:1.15;letter-spacing:-.42px;color:inherit;
+ }
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item]:not([data-unified-dock-item="tests"]) svg{
+  width:20px!important;height:20px!important;
+ }
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="tests"] svg{
+  width:44px!important;height:44px!important;padding:9px!important;top:-17px!important;
+  border:1.5px solid #b9f4de!important;
+  background:radial-gradient(circle at 35% 18%,#58d4b9 0%,#189f84 43%,#0a735e 100%)!important;
+  box-shadow:inset 0 2px 5px #ffffff40,0 5px 15px #148b6d38,0 0 0 4px #e0fceeb8!important;
+ }
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="tests"]::before{
+  top:-28px!important;width:66px!important;height:66px!important;
+ }
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="tests"]::after{
+  top:-7px!important;font-size:10px!important;
+ }
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item="tests"] [data-dock-compact-label]{
+  top:30px!important;padding:2px 0!important;color:#fff8e8!important;
+  background:transparent!important;box-shadow:none!important;
+ }
+}
+
+/* Keep the longest localized labels clear of their neighbors on narrow phones. */
+@media(max-width:354px){
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item] [data-dock-compact-label]::after{letter-spacing:-.58px}
+}
