@@ -35,3 +35,14 @@
 .dialog[data-express-relax-modal=true] .actions .exit{border-width:1px}
 .dialog[data-express-relax-modal=true] .error,.dialog[data-express-relax-modal=true]>p[role=status]{font-size:12px;margin:4px 0}
 @media(max-width:340px){.dialog[data-express-relax-modal=true]{padding:8px}.dialog[data-express-relax-modal=true] h2{font-size:20px}}
+
+/* Express-only completion hierarchy: next coach is the main action; secondary destinations remain available. */
+.dialog[data-express-relax-modal=true]{padding:10px;border-radius:25px;background:linear-gradient(155deg,#fff9ec,#f7ecda);border-color:#e4c88e;text-align:left}
+.dialog[data-express-relax-modal=true] .close{z-index:3;right:13px;top:13px;background:#fff9eb;border-color:#e5d5b6;border-radius:14px}
+.handoffSwitch{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:52px;box-sizing:border-box;padding:9px 13px;margin:8px 0 0;border:1px solid #879991;border-radius:999px;background:#fff9ee;color:#123f42;font-family:inherit;font-size:16px;font-weight:700;line-height:1.25;cursor:pointer;text-align:center}
+.handoffSwitch svg{flex-shrink:0}
+.handoffSwitch:disabled{opacity:.55;cursor:default}
+.handoffMore{margin-top:7px;border-top:1px solid #e7d8bc;color:#4f635c}
+.handoffMore>summary{min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;text-align:center;list-style:none}
+.handoffMore>summary:after{content:'⌄';margin-left:6px}
+.handoffSwitch:focus-visible,.handoffMore>summary:focus-visible{outline:3px solid #a37729;outline-offset:2px}
