@@ -238,3 +238,26 @@ test('V13 sign-in preserves exact public lesson, phase and audio; rejects privat
   assert.equal(safePageAuthReturnPath(root+'?version=13','self-discovery-daybook',locale),false)
  }
 })
+
+
+test('quick goal entry preserves its exact authored topic through one-shot authentication and rejects mixed scopes',async()=>{
+ const {quickGoalCoachingHref,isQuickGoalCoachingQuery}=await import('../lib/coaching/coach-quick-goal-entry.mjs')
+ for(const locale of ['ru','en','es'])for(const coach of PUBLIC_COACH_PERSONA_IDS){
+  const path=quickGoalCoachingHref(locale,coach),input={continuation:'my-coach-action',locale,kind:'coach-topic'},action={id:'goal_result',locale}
+  const b=browser(path),query=new URL(path,'https://holistichouse.vercel.app').searchParams
+  assert.equal(isQuickGoalCoachingQuery(query),true)
+  assert.equal(isQuickGoalCoachingQuery(Object.fromEntries(query)),true)
+  assert.equal(safePageAuthReturnPath(path,input.continuation,locale),true)
+  assert.equal(rememberPageAuthAction({...input,action},b,now),path)
+  for(const wrong of [path.replace('goal_result','goal_v2_1'),path.replace('goal_result','clarity_day_1'),path+'&clarityDay=1',path+'&courseRunId=12345678-1234-4234-8234-123456789abc',path+'&greetingTopic=introductory',path+'&businessCourse=business_daybook_1',path+'&entry=goal-coaching',path+'&coach='+coach,path.replace('coach='+coach,'coach=unknown'),path+'&extra=one',path.replace('/coaching/sessions','/my-coach')]){
+   assert.equal(safePageAuthReturnPath(wrong,input.continuation,locale),false,wrong)
+   assert.equal(pageAuthReturnPath(wrong,input.continuation,locale),null,wrong)
+  }
+  b.location=new URL(pageAuthSuccessPath(path,input.continuation,locale),b.location)
+  assert.deepEqual(takePageAuthAction(input,b,now+1),action)
+  assert.equal(b.location.pathname+b.location.search,path)
+  assert.equal(takePageAuthAction(input,b,now+2),null)
+ }
+ assert.equal(quickGoalCoachingHref('invalid','mira'),null)
+ assert.equal(quickGoalCoachingHref('ru','unknown'),null)
+})
