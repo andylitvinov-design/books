@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useDocumentPathname } from "./document-pathname";
 import { useEffect, useRef, useState } from "react";
 import { BriefcaseBusiness, Clapperboard, HandHeart, Leaf, ClipboardCheck, UserRound } from "lucide-react";
 import { isPublicInstallPath, type PublicLocale } from "@/lib/public-locales";
@@ -28,7 +29,7 @@ const compactLabels = {
 /** Exactly one screenshot-1 inspired fixed dock on app journeys, for guests and accounts.
  * Every destination is a REAL existing public/protected workflow. */
 export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: PublicLocale }) {
-  const pathname = usePathname() || "";
+  const pathname = useDocumentPathname() || "";
   const router = useRouter();
   const localeMatch = pathname.match(/^\/(ru|en|es)(?:\/|$)/);
   const locale = (localeMatch?.[1] || initialLocale) as PublicLocale;

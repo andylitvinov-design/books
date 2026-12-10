@@ -46,8 +46,8 @@ const dependencies={react:React,'react/jsx-runtime':jsx,
  '@/lib/coaching/native-session-continuity.mjs':continuity,
  './native-rehearsal-protocol.module.css':{__esModule:true,default:{}}}
 runInNewContext(compiled.outputText,{exports,require:name=>{assert.ok(Object.hasOwn(dependencies,name),name);return dependencies[name]}},{timeout:2000})
-const render=(actual,shot,{full=true}={})=>renderToStaticMarkup(React.createElement(full?exports.default:exports.NativeDraftProtocolHistory,
- {spec:actual,snapshot:shot,accountId:'synthetic-draft-owner',running:true}))
+const render=(actual,shot,{full=true,...props}={})=>renderToStaticMarkup(React.createElement(full?exports.default:exports.NativeDraftProtocolHistory,
+ {spec:actual,snapshot:shot,accountId:'synthetic-draft-owner',running:true,...props}))
 
 test('unbound and uncertain original replies remain visible without creating clean answers',()=>{
  const raw=history([{coach:'Please describe a completely unrelated fictional scene.'},{client:'An unmatched original reply'},
@@ -225,4 +225,77 @@ test('an attempts-only closed review preserves canonical rows and renders unboun
   assert.doesNotMatch(html,/<button|<input|data-native-save-check/)
   assert.deepEqual(entry,original)
  }
+})
+
+test('reviewed and draft protocols are separate accessible tab panels, with reviewed initially selected',()=>{
+ for(const locale of ['ru','en']){
+  const actual=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'mira'})
+  const original=locale==='ru'?'Неопределённая исходная реплика':'An unbound original reply'
+  const shot=nativeDraftPresentation(snapshot(actual),recheckNativeDraftHistory(id,actual,history([{client:original}],actual)))
+  const html=render(actual,shot)
+  assert.match(html,/<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*data-native-protocol-tab="final"/)
+  assert.match(html,/<button[^>]*role="tab"[^>]*aria-selected="false"[^>]*data-native-protocol-tab="draft"/)
+  assert.match(html,/<div[^>]*role="tabpanel"[^>]*hidden=""[^>]*data-native-protocol-tab-panel="draft"/)
+  const final=html.match(/<div[^>]*role="tabpanel"[^>]*data-native-protocol-tab-panel="final"[^>]*>/)?.[0]
+  assert.ok(final);assert.doesNotMatch(final,/\bhidden=/)
+  const draftIndex=html.indexOf('data-native-protocol-tab-panel="draft"'),finalIndex=html.indexOf('data-native-protocol-tab-panel="final"')
+  assert.ok(html.indexOf(original)>draftIndex&&html.indexOf(original)<finalIndex)
+  assert.ok(html.indexOf('data-native-protocol-field=')>finalIndex)
+  assert.match(render(actual,snapshot(actual)),/data-native-protocol-tab="draft"/,'draft tab remains available before first answer')
+ }
+})
+
+test('a previous session snapshot cannot render its history under another protocol',()=>{
+ const actual=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_1','en',{personaId:'mira'})
+ const other=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_3','en',{personaId:'mira'})
+ const shot=nativeDraftPresentation(snapshot(actual),recheckNativeDraftHistory(id,actual,history([{client:'Earlier unrelated sample reply'}],actual)))
+ assert.match(render(actual,shot),/Earlier unrelated sample reply/)
+ const html=render(other,shot)
+ assert.doesNotMatch(html,/Earlier unrelated sample reply/)
+ assert.match(html,/data-native-protocol-tab="final"/)
+ assert.match(html,/data-native-field-status="pending"/)
+})
+
+
+test('all three protocol tabs stay available during recovery; old answers cannot fill the current panels',()=>{
+ const actual=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_1','ru',{personaId:'mira'})
+ const old='Synthetic previous protocol value',live='Synthetic current draft value'
+ const preview={fields:[{id:actual.fields[0].id,label:actual.fields[0].label}],rows:[{fieldId:actual.fields[0].id,status:'candidate',value:old}],elapsed:419,remaining:781}
+ const shot=nativeDraftPresentation(snapshot(actual),recheckNativeDraftHistory(id,actual,history([{client:live}],actual)))
+ const pending=render(actual,shot,{previousProtocol:preview,awaitingChoice:true})
+ for(const tab of ['final','draft','previous'])assert.match(pending,new RegExp('data-native-protocol-tab="'+tab+'"'))
+ assert.doesNotMatch(pending,new RegExp(live))
+ assert.doesNotMatch(pending,/data-native-protocol-field=/)
+ assert.ok(pending.indexOf(old)>pending.indexOf('data-native-protocol-tab-panel="previous"'))
+ assert.match(pending,/6:59/)
+ assert.match(pending,/13:01/)
+ const active=render(actual,shot,{previousProtocol:preview})
+ assert.ok(active.indexOf(live)>active.indexOf('data-native-protocol-tab-panel="draft"'))
+ assert.ok(active.indexOf(live)<active.indexOf('data-native-protocol-tab-panel="final"'))
+ assert.ok(active.indexOf(old)>active.indexOf('data-native-protocol-tab-panel="previous"'))
+ assert.equal(active.split(old).length,2)
+ assert.match(render(actual,snapshot(actual)),/Нет загруженного предыдущего протокола/)
+})
+
+test('native call keeps the shared three-tab component present instead of replacing it during recovery',()=>{
+ const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(host,/previousProtocol=\{previousPreview\} awaitingChoice=\{Boolean\(choice\)\}/)
+ assert.doesNotMatch(host,/recoveryPreview\?<section data-native-recovery-protocol-preview/)
+ assert.match(host,/previousProtocol\?\.accountId===accountId&&previousProtocol\.personaId===personaId&&previousProtocol\.locale===locale&&previousProtocol\.program===program&&previousProtocol\.courseSessionId===topic/)
+})
+
+
+test('archive slots retain original versions and raw details in their own localized tabs',()=>{
+ const actual=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_1','en',{personaId:'mira'})
+ const shot=nativeDraftPresentation(snapshot(actual),recheckNativeDraftHistory(id,actual,history([{client:'Archive original reply'}],actual)))
+ const html=renderToStaticMarkup(React.createElement(exports.NativeProtocolTabs,{spec:actual,snapshot:shot,tabLocale:'es',
+  previousContent:React.createElement('p',null,'Immutable baseline value'),
+  draftExtra:React.createElement('p',null,'Unconfirmed archive candidate')},React.createElement('p',null,'Saved reviewed value')))
+ const draft=html.indexOf('data-native-protocol-tab-panel="draft"'),final=html.indexOf('data-native-protocol-tab-panel="final"'),previous=html.indexOf('data-native-protocol-tab-panel="previous"')
+ assert.ok(draft>=0&&draft<final&&final<previous)
+ assert.ok(html.indexOf('Archive original reply')>draft&&html.indexOf('Archive original reply')<final)
+ assert.ok(html.indexOf('Unconfirmed archive candidate')>draft&&html.indexOf('Unconfirmed archive candidate')<final)
+ assert.ok(html.indexOf('Saved reviewed value')>final&&html.indexOf('Saved reviewed value')<previous)
+ assert.ok(html.indexOf('Immutable baseline value')>previous)
+ assert.match(html,/>Borrador<\/button>/);assert.match(html,/>Revisado<\/button>/);assert.match(html,/>Anterior<\/button>/)
 })

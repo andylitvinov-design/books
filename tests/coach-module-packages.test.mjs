@@ -1,3 +1,6 @@
+import './coach-module-dion.test.mjs'
+import './coach-module-readiness.test.mjs'
+import {inspectCoachModuleReadiness} from '../scripts/check-coach-module-readiness.mjs'
 import {defaultCoachSpeechStyle,resolveCoachSpeechStyle} from '../lib/coaching/coach-speech-style.mjs'
 import {spawnSync} from 'node:child_process'
 import test from 'node:test'
@@ -97,7 +100,12 @@ test('fixed greeting adapter accepts only registered version, locale and exact a
   for(const change of [{text:'arbitrary text'},{voiceName:'WrongVoice'},{provider:'gemini_tts_paid'},{preview:true}])assert.equal(isCoachModuleEditorialGreeting({...input,...change}),false)
   assert.equal(coachModuleGreetingIdentity(id,locale,'v2'),null)
  }
- assert.equal(coachGreetingObjectKey('mira','ru','v17'),null)
+ for(const id of ['mira','max','sofia','alex','merlin','harry','genie']){
+  for(const locale of ['ru','en'])assert.equal(coachGreetingObjectKey(id,locale,'v17'),'specialist-v17/'+locale+'/'+id+'.mp3')
+  assert.equal(coachGreetingObjectKey(id,'es','v17'),null)
+  assert.equal(coachGreetingObjectKey(id,'ru','v18'),null)
+ }
+ assert.equal(coachGreetingObjectKey('caesar','ru','v17'),null)
 })
 test('a new data package can be registered with a generic audio adapter and immutable projections',()=>{
  const id='test-coach',version='v17',base=getCoachModulePackage('carmen'),voices={ru:'Despina',en:null,es:null}
@@ -129,4 +137,21 @@ test('future module uses the real shared runtime, all three approved locales and
  const result=spawnSync(process.execPath,['--import',loader.href,contract.pathname],{encoding:'utf8',timeout:30000})
  assert.equal(result.status,0,[result.error?.message,result.stdout,result.stderr].filter(Boolean).join('\n'))
  assert.match(result.stdout,/FUTURE_MODULE_RUNTIME_OK/)
+})
+
+test('readiness diagnostic agrees with the actual generated source registry without promoting held characters',async()=>{
+ const rows=await inspectCoachModuleReadiness()
+ assert.deepEqual(rows.map(row=>row.id),COACH_MODULE_PACKAGES.all.map(p=>p.id))
+ for(const row of rows){
+  const p=getCoachModulePackage(row.id),entry=COACH_MODULE_REGISTRY.get(row.id)
+  assert.equal(row.sourceReady,true)
+  assert.equal(row.admission,p.kind==='established'?'established':entry.admitted?'admitted':'held')
+  assert.deepEqual(row.blockedBy,entry?[...entry.blockedBy]:[])
+  assert.deepEqual(row.gates,entry?{...entry.gates}:null)
+  for(const locale of ['ru','en','es']){
+   const v=p.voiceProfiles.find(profile=>profile.locale===locale)
+   assert.equal(row.locales[locale].voice,v?.voiceName??null)
+   assert.equal(row.locales[locale].admission,!v?'not-configured':!entry?'established':COACH_MODULE_REGISTRY.voiceAllowed(row.id,locale,v.voiceName)?'approved-live':'editorial-only')
+  }
+ }
 })

@@ -917,10 +917,16 @@ test('a new Free transport resumes with a public cue even when legacy props cont
   h.propsRef.current.liveContextAccess='signed-synthetic-grant'
   h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
   assert.deepEqual(h.sent,[geminiLiveContinueMessage()])
+  const instruction=h.sent[0].clientContent.turns[0].parts[0].text
+  assert.match(instruction,/PHASE_ZERO_CLOSED=1/)
+  assert.match(instruction,/without a question/)
+  // A duplicate provider setup event must not regenerate the continuation.
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  assert.deepEqual(h.sent,[geminiLiveContinueMessage()])
 })
 
 test('socket rollover drains a completed reply and resumes the original credential and handle',()=>{
-  const timers=new Map(),sockets=[],sent=[],final=[],drafts=[]
+  const timers=new Map(),sockets=[],sent=[],final=[],drafts=[],voiceSnapshots=[]
   let timerId=0,stops=0
   class MockSocket{
     constructor(url){this.url=url;this.readyState=1;sockets.push(this)}
@@ -928,10 +934,10 @@ test('socket rollover drains a completed reply and resumes the original credenti
   }
   const token={token:'auth_tokens/synthetic-resume',model:'gemini-3.1-flash-live-preview',voiceName:'Orus',
     audioProfile:{version:'hh-coach-audio-identity-v1',personaId:'alex',locale:'en',courseSessionId:'life_direction',voiceName:'Orus',mode:'coaching',silenceDurationMs:900},
-    expiresAt:new Date(Date.now()+20*60000).toISOString()}
+    expiresAt:new Date(Date.now()+20*60000).toISOString(),voicePreferences:{volume:8}}
   const r={voiceName:'Orus',personaId:'alex',locale:'en',courseSessionId:'life_direction',ready:true,ended:false,reconnects:0,resumeHandle:'prior-handle',
     lastAssistantTurnFinished:false,modelTurnComplete:true,hadAudio:true,outputText:'Full reply',
-    player:{playing:true,setVolume(){}},stream:{active:true},
+    player:{playing:true,setVolume(){},setVoicePreferences(prefs){voiceSnapshots.push(prefs)}},stream:{active:true},
     pendingAudio:[],inputText:'incomplete fragment',bargeDetector:{userActive:false},
     audioGate:new GeminiLiveBargeGate(),duplexCapture:new NativeDuplexCapture()}
   r.duplexCapture.admitted=true
@@ -952,6 +958,7 @@ test('socket rollover drains a completed reply and resumes the original credenti
     clearTimeout(id){timers.delete(id)},Date,
   })
   methods.connect(r,token)
+  assert.deepEqual(voiceSnapshots,[token.voicePreferences],'initial transport applies authenticated voice snapshot')
   r.ready=true
   sockets[0].close(1011)
   assert.equal(r.resumeAfterDrain,true)
@@ -970,6 +977,7 @@ test('socket rollover drains a completed reply and resumes the original credenti
   assert.equal(sockets.length,2)
   sockets[1].onopen()
   assert.equal(sockets[1].url,sockets[0].url)
+  assert.deepEqual(voiceSnapshots,[token.voicePreferences],'resumption does not reapply or reset voice settings')
   assert.equal(sent.at(-1).setup.sessionResumption.handle,'prior-handle')
   assert.equal(sent.at(-1).setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Orus')
   assert.equal(sent.at(-1).setup.realtimeInputConfig.automaticActivityDetection.silenceDurationMs,900)

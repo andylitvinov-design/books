@@ -1008,10 +1008,22 @@
   }
   .landing .heroStage[data-my-coach-hero] .heroPortrait{
     inset:0 0 49px auto!important;
-    background-position:right 35%!important;
+    background-size:contain!important;
+    background-position:right center!important;
+    background-color:#20392e;
+  }
+  /* Mobile poster and motion share a full-source fit; spare space belongs
+     on the text side, never in a blank strip at the right edge. */
+  .landing .heroStage[data-my-coach-hero] .heroPortrait :global([data-coach-motion-context="hero"]){
+    background:#20392e;
   }
   .landing .heroStage[data-my-coach-hero] .heroPortrait :global([data-coach-motion-context="hero"]) :is(img,video){
-    object-position:right 35%;
+    inset:0 0 0 auto;
+    width:auto;max-width:100%;height:100%;
+    object-fit:contain;
+    object-position:right center;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%);
+    mask-image:linear-gradient(90deg,transparent,#000 10%);
   }
   .landing .programPanel{margin:4px 0 0!important}
   .landing .compactCourseCard{min-height:44px;padding-block:3px}
@@ -1025,7 +1037,7 @@
 @media(max-width:540px) and (min-resolution:3dppx){
   .landing .heroStage[data-my-coach-hero='harry'] .heroPortrait[data-persona='harry']{
     inset:0 0 49px auto!important;
-    -webkit-mask-image:linear-gradient(90deg,transparent,#000 17%)!important;
-    mask-image:linear-gradient(90deg,transparent,#000 17%)!important;
+    -webkit-mask-image:none!important;
+    mask-image:none!important;
   }
 }

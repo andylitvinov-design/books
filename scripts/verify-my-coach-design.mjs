@@ -132,9 +132,11 @@ try {
         }
         if (compact) {
           await verifyCompactPortrait(page, root, id)
-          await verifyRightAlignedRetinaPortrait(page, root, id)
+          await verifyRightAlignedPortraits(page, root, id, persona =>
+            screenshot(resolve(output, id + '-' + persona + '-portrait.png')))
           console.log(id + ' compact portrait geometry PASS')
           await verifyEditorialShortcuts(root)
+          if(!capture)await verifyNewsFeed(page,root,locale)
           continue
         }
         const style = await root.evaluate(node => {
@@ -175,6 +177,7 @@ try {
           }
         }
         if (!capture) await verifyEditorialShortcuts(root)
+        if (!capture && mobile) await verifyNewsFeed(page,root,locale)
         console.log(id + ' PASS')
       } catch (error) {
         recordFailure(locale + '-' + viewport.width + 'x' + viewport.height, error)
@@ -320,8 +323,8 @@ async function verifyCompactPortrait(page, root, id) {
     id + ' portrait, course selector and coach rail stay in order')
   const face=await root.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]').boundingBox()
   assert.ok(face && face.y+face.height <= actual.action.y+2,id+' CTA must not overlap the portrait media')
-  assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'cover'),
-    id + ' portrait media retains natural aspect ratio')
+  assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'contain'),
+    id + ' mobile poster and video must fit without cropping')
   // The superseded fixed tall portrait must fail first-fold visibility.
   const previous = await page.addStyleTag({ content: `
     #my-coach-top > [data-my-coach-hero] { min-height: calc(105vw - 20px) !important; aspect-ratio: 20 / 21 !important; }
@@ -338,45 +341,64 @@ async function verifyCompactPortrait(page, root, id) {
   }
 }
 
-// The 3x Harry native-width panel previously inherited left:0 from the
-// shared strip rule. Measure the actual rendered panel, not just its CSS.
-async function verifyRightAlignedRetinaPortrait(page, root, id) {
+// Actual Retina portrait geometry and individual coach review artifacts.
+async function verifyRightAlignedPortraits(page, root, id, screenshot) {
   const rail = root.locator('[data-my-coach-rail]')
   const previous = await rail.locator('button[aria-pressed="true"] [data-persona]').getAttribute('data-persona')
+  const available = await rail.locator('button [data-persona]').evaluateAll(nodes =>
+    [...new Set(nodes.map(node => node.dataset.persona).filter(Boolean))])
+  assert.ok(available.includes('harry'), id + ' Harry remains selectable')
+  const personas = id === 'en-390x680' ? available : [...new Set([previous, 'harry'].filter(Boolean))]
   const choose = persona => rail.locator('button:has([data-persona="' + persona + '"])')
-  assert.equal(await choose('harry').count(), 1, id + ' Harry remains selectable')
   try {
-    await choose('harry').click()
-    const hero = root.locator('[data-my-coach-hero="harry"]')
-    await hero.waitFor({ state: 'visible' })
-    await page.evaluate(async () => {
-      window.scrollTo({ top: 0, behavior: 'instant' })
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    })
-    const measured = await hero.evaluate(node => {
-      const media = node.querySelector('[data-coach-motion-context="hero"]')
-      const cta = node.querySelector('[data-my-coach-hero-start]')
-      const rail = document.querySelector('[data-my-coach-rail]')
-      const dock = document.querySelector('[data-hh-unified-dock]')
-      const raised = dock?.querySelector('[data-unified-dock-item="tests"] svg')
-      const h = node.getBoundingClientRect(), m = media.getBoundingClientRect(), a = cta.getBoundingClientRect()
-      return {
-        gap: h.right - m.right, width: m.width, dpr: devicePixelRatio,
-        mediaBottom: m.bottom, actionTop: a.top,
-        railBottom: rail.getBoundingClientRect().bottom,
-        usableBottom: Math.min(dock?.getBoundingClientRect().top ?? innerHeight, raised?.getBoundingClientRect().top ?? innerHeight),
-        overflow: document.documentElement.scrollWidth - innerWidth,
-        positions: [...media.querySelectorAll('img,video')].map(el => getComputedStyle(el).objectPosition)
-      }
-    })
-    assert.ok(measured.dpr >= 3, id + ' Retina regression must run at 3x DPR')
-    assert.ok(measured.gap >= -1 && measured.gap <= 3, id + ' right-aligned Harry media: ' + JSON.stringify(measured))
-    assert.ok(measured.width <= 256.5 && measured.width > 0, id + ' preserve Harry native-width budget')
-    assert.ok(measured.mediaBottom <= measured.actionTop + 2, id + ' separate gold CTA strip')
-    assert.ok(measured.railBottom <= measured.usableBottom + 2 && measured.overflow <= 1, id + ' compact first fold after selecting Harry')
-    assert.ok(measured.positions.length > 0 && measured.positions.every(p => /^(right|100%)(\s|$)/.test(p)), id + ' poster/video right crop alignment')
+    for (const persona of personas) {
+      assert.equal(await choose(persona).count(), 1, id + ' unique coach ' + persona)
+      if ((await choose(persona).getAttribute('aria-pressed')) !== 'true') await choose(persona).click()
+      const hero = root.locator('[data-my-coach-hero="' + persona + '"]')
+      await hero.waitFor({ state: 'visible' })
+      await hero.locator('[data-coach-motion-context="hero"] img').first().evaluate(img => img.decode())
+      await page.evaluate(async () => {
+        window.scrollTo({ top: 0, behavior: 'instant' })
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      })
+      const m = await hero.evaluate(node => {
+        const media = node.querySelector('[data-coach-motion-context="hero"]')
+        const cta = node.querySelector('[data-my-coach-hero-start]')
+        const rail = document.querySelector('[data-my-coach-rail]')
+        const dock = document.querySelector('[data-hh-unified-dock]')
+        const raised = dock?.querySelector('[data-unified-dock-item="tests"] svg')
+        const h = node.getBoundingClientRect(), r = media.getBoundingClientRect(), a = cta.getBoundingClientRect()
+        return {
+          gap: h.right - r.right, width: r.width, dpr: devicePixelRatio,
+          mediaBottom: r.bottom, actionTop: a.top, actionHeight: a.height,
+          railBottom: rail.getBoundingClientRect().bottom,
+          usableBottom: Math.min(dock?.getBoundingClientRect().top ?? innerHeight, raised?.getBoundingClientRect().top ?? innerHeight),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          sources: [...media.querySelectorAll('img,video')].map(el => {
+            const css = getComputedStyle(el), b = el.getBoundingClientRect()
+            return { tag: el.tagName, fit: css.objectFit, position: css.objectPosition,
+              rightGap: r.right - b.right, width: b.width, height: b.height,
+              intrinsicWidth: el.naturalWidth || el.videoWidth || 0,
+              intrinsicHeight: el.naturalHeight || el.videoHeight || 0 }
+          })
+        }
+      })
+      const label = id + ' ' + persona + ': ' + JSON.stringify(m)
+      assert.ok(m.dpr >= 3, label + ' Retina DPR')
+      assert.ok(m.gap >= -1 && m.gap <= 3, label + ' media panel anchored right')
+      if (persona === 'harry') assert.ok(m.width > 0 && m.width <= 256.5, label + ' Harry native-width budget')
+      assert.ok(m.mediaBottom <= m.actionTop + 2 && m.actionHeight >= 44, label + ' separate tappable CTA')
+      assert.ok(m.railBottom <= m.usableBottom + 2 && m.overflow <= 1, label + ' first fold / no overflow')
+      assert.ok(m.sources.length > 0 && m.sources.every(s => s.fit === 'contain' && ['right', '100%'].includes(s.position.split(' ')[0])), label + ' whole poster/video fits right')
+      const decoded = m.sources.filter(s => s.tag === 'IMG')
+      assert.ok(decoded.length > 0 && decoded.every(s =>
+        s.intrinsicWidth > 0 && s.intrinsicHeight > 0 && s.width > 0 && s.height > 0 &&
+        s.rightGap >= -1 && s.rightGap <= 2), label + ' decoded full source anchored right')
+      await screenshot(persona)
+    }
   } finally {
-    if (previous && previous !== 'harry') await choose(previous).click()
+    if (previous && (await choose(previous).getAttribute('aria-pressed')) !== 'true') await choose(previous).click()
+    await rail.evaluate(el => { el.scrollLeft = 0 })
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   }
 }
@@ -398,4 +420,27 @@ async function verifyEditorialShortcuts(root) {
   assert.equal(await selected.innerText(),previous,'Introduction must not switch the active session persona')
   assert.equal(await card.locator('[data-my-coach-start], [data-my-coach-hero-start]').count(),0)
  }
+}
+
+async function verifyNewsFeed(page,root,locale){
+ await root.locator('[data-my-coach-landing-mode="all"]').click()
+ await root.locator('[data-my-coach-open-feed]').click()
+ const feed=root.locator('[data-my-coach-news-feed]')
+ await feed.waitFor({state:'visible',timeout:30000})
+ assert.equal(await root.locator('[data-my-coach-view="feed"]').getAttribute('aria-pressed'),'true')
+ assert.equal(await feed.locator('video').count(),0,'No feed MP4 before explicit play')
+ assert.ok(await feed.locator('[data-my-coach-feed-post]').count()>=4)
+ await feed.locator('[data-my-coach-feed-coach]').selectOption('mira')
+ await feed.locator('[data-my-coach-feed-filter]').click()
+ await feed.locator('[data-my-coach-feed-kind]').selectOption('parable')
+ const story=feed.locator('[data-my-coach-feed-script="mira:parable-01"]')
+ await story.waitFor({state:'visible'})
+ assert.equal(await feed.locator('[data-my-coach-feed-post]').count(),1)
+ const href=await feed.locator('[data-my-coach-feed-post] a').getAttribute('href')
+ const u=new URL(href,'https://example.invalid');assert.equal(u.pathname,'/'+locale+'/coaching/sessions');assert.equal(u.searchParams.get('coach'),'mira')
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'News feed must fit the phone')
+ await root.locator('[data-my-coach-view="list"]').click()
+ await root.locator('[data-my-coach-card="mira"]').waitFor({state:'visible'})
+ assert.equal(await feed.count(),0)
+ assert.equal(await root.locator('[data-my-coach-view="list"]').getAttribute('aria-pressed'),'true')
 }

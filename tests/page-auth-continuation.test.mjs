@@ -238,3 +238,20 @@ test('V13 sign-in preserves exact public lesson, phase and audio; rejects privat
   assert.equal(safePageAuthReturnPath(root+'?version=13','self-discovery-daybook',locale),false)
  }
 })
+
+
+test('Express Analysis continuation is bound to the exact locale, seven supported coaches and optional opaque attempt',()=>{
+ const continuation='my-coach-action',id='12345678-1234-4234-8234-123456789abc'
+ for(const locale of ['en','ru','es']){
+  const root='/'+locale+'/coaching/intake'
+  for(const coach of ['mira','max','sofia','alex','merlin','harry','genie'])for(const attempt of ['', '&attempt='+id]){
+   const path=root+'?express=1&coach='+coach+attempt
+   assert.equal(safePageAuthReturnPath(path,continuation,locale),true)
+   assert.equal(pageAuthReturnPath(path,continuation,locale),path)
+   assert.equal(pageAuthSuccessPath(path,continuation,locale),path+'&hh_resume='+continuation)
+  }
+  for(const query of ['', '?express=0&coach=mira','?express=1&coach=caesar','?express=1&coach=mira&attempt=invalid','?express=1&coach=mira&coach=max','?express=1&coach=mira&attempt='+id+'&attempt='+id,'?express=1&express=1&coach=mira','?express=1&coach=mira&token=private'])assert.equal(safePageAuthReturnPath(root+query,continuation,locale),false,query)
+  assert.equal(pageAuthReturnPath(root+'?express=1&coach=mira&coach=max',continuation,locale),null)
+  assert.equal(safePageAuthReturnPath(root+'?express=1&coach=mira',continuation,locale==='ru'?'en':'ru'),false)
+ }
+})

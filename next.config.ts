@@ -158,6 +158,12 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
       })),
+      // Explicit Express Analysis document only, never the ordinary intake or API.
+      ...["/en/coaching/intake", "/ru/coaching/intake", "/es/coaching/intake"].map((source) => ({
+        source,
+        has: [{ type: "query" as const, key: "express", value: "1" }],
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      })),
       ...liveAudioHostSources.map((source) => ({
         source,
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],

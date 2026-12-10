@@ -528,6 +528,15 @@ test('Play emits one marked app cue but never fabricated visitor consent',()=>{
  const staleNote='CLIENT-APPROVED REFERENCE DATA (synthetic)'
  assert.deepEqual(geminiLiveStartMessage(staleNote),cue)
  assert.deepEqual(geminiLiveContinueMessage(staleNote),geminiLiveContinueMessage())
+ const continuation=geminiLiveContinueMessage().clientContent.turns[0].parts[0].text
+ assert.match(continuation,/TRANSPORT_CONTINUATION_CONFIRMED=1/)
+ assert.match(continuation,/PHASE_ZERO_CLOSED=1/)
+ assert.match(continuation,/never ask whether to continue or start over, ask for readiness to resume/)
+ assert.match(continuation,/without a question/)
+ assert.match(continuation,/not a substantive answer, a private data grant or practice consent/)
+ assert.match(continuation,/independent, still-required work or practice permission remains required/)
+ assert.doesNotMatch(continuation,/invite them to continue|CLIENT-APPROVED/)
+ assert.doesNotMatch(speech,/TRANSPORT_CONTINUATION_CONFIRMED|PHASE_ZERO_CLOSED/)
  const client=load('components/my-coach-gemini-live.jsx')
  assert.match(client,/if\(!r\.introSent\)/)
  assert.match(client,/if\(!sendSocket\(r,cue\)\)/)
@@ -1011,7 +1020,7 @@ test('Merlin, Caesar and Russian Mira receive distinct sustained Live styles, wi
  const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,personaId:'merlin',locale:'en',voiceName:'Gacrux'}))
  assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Algenib')
  assert.ok(setup.systemInstruction.parts[0].text.includes(MERLIN_EN_LIVE_DELIVERY))
- assert.match(load('lib/coaching/anti-stress-free-native.mjs'),/coachLiveVocalDelivery\(personaId,locale,voice,mode,selection\.voiceDeliveryProfile\)/)
+ assert.match(load('lib/coaching/anti-stress-free-native.mjs'),/coachLiveVocalDelivery\(personaId,locale,voice,mode,selection\.voiceDeliveryProfile,\{voicePreferences:selection\.voicePreferences\}\)/)
  for(const path of ['components/anti-stress-native-rehearsal.jsx','components/my-coach-gemini-live.jsx'])assert.match(load(path),/new GeminiLivePcmPlayer\([^,]+,\{\s*personaId:r\.personaId,locale:r\.locale,/)
  assert.match(load('lib/coaching/gemini-coach-tts.mjs'),/style:coachVocalDelivery\(/)
 })
@@ -1344,4 +1353,69 @@ test('native Coaching does not promote an uncertain late answer or overwrite a r
  const before=capture.snapshot().rows.find(row=>row.fieldId==='point_a').value
  ask(0);answer('A different example would be useful.')
  assert.equal(capture.snapshot().rows.find(row=>row.fieldId==='point_a').value,before);assert.equal(capture.checkpointCursor(),'f1')
+})
+
+
+test('saved Voice Studio snapshot reaches locked Gemini direct token and scheduled audio',async()=>{
+ const input=normalizeGeminiFreeLiveStart(start),voicePreferences={warmth:9,energy:2,pace:10,expression:8,volume:10}
+ const selected={...input,policy:{...input.policy,voicePreferences}}
+ const standard=geminiFreeLiveSetup(input),adjusted=geminiFreeLiveSetup(selected)
+ assert.deepEqual(adjusted.speechConfig,standard.speechConfig)
+ assert.match(adjusted.systemInstruction.parts[0].text,/ACCOUNT VOICE DELIVERY.*warmly supportive.*calmer grounded.*varied natural/)
+ const token=await issueGeminiFreeLiveToken(geminiFreeLiveConfig(free),selected,{
+  now:1795100000000,fetcher:async(_url,options)=>{
+   const setup=JSON.parse(options.body).bidiGenerateContentSetup
+   assert.match(setup.systemInstruction.parts[0].text,/ACCOUNT VOICE DELIVERY/)
+   assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Erinome')
+   return {ok:true,status:200,json:async()=>({name:'auth_tokens/synthetic-voice-studio'})}
+  }
+ })
+ assert.deepEqual(token.voicePreferences,voicePreferences)
+ const baseline=coachLiveVocalDelivery('mira','ru','Erinome','coaching')
+ const tuned=coachLiveVocalDelivery('mira','ru','Erinome','coaching',null,{voicePreferences})
+ const pace=text=>text.match(/Aim for (\d+)–(\d+) words per minute/).slice(1).map(Number)
+ assert.deepEqual(pace(tuned),pace(baseline).map(n=>Math.round(n*1.2)))
+ assert.match(load('components/my-coach-gemini-live.jsx'),/if\(!resume\)r\.player\?\.setVoicePreferences\(token\.voicePreferences\)/)
+ assert.match(load('components/anti-stress-native-rehearsal.jsx'),/r\.player\?\.setVoicePreferences\(token\.voicePreferences\)/)
+ assert.throws(()=>normalizeGeminiFreeLiveStart({...start,voicePreferences}),/REQUEST_INVALID/)
+ const pcm=new Uint8Array(960),view=new DataView(pcm.buffer)
+ for(let i=0;i<480;i++)view.setInt16(i*2,i%4===0?0:i%2===0?-3277:3277,true)
+ const encoded=bytesToBase64(pcm)
+ const run=volume=>{
+  let buffer,mirror,echo
+  const ctx={state:'running',currentTime:0,destination:{},
+   createGain:()=>({gain:{value:1},connect(){}}),
+   createBuffer:(_ch,n,hz)=>{assert.equal(hz,24000);buffer=new Float32Array(n);return {duration:n/hz,getChannelData:()=>buffer}},
+   createBufferSource:()=>({connect(){},disconnect(){},start(){},stop(){}})}
+  const player=new GeminiLivePcmPlayer(ctx,{onScheduledPcm:s=>{mirror=s.slice()}})
+  player.reference.schedule=s=>{echo=s.slice()}
+  player.setVoicePreferences({volume})
+  assert.equal(player.append(encoded),true)
+  assert.deepEqual(buffer,mirror);assert.deepEqual(buffer,echo)
+  assert.equal(buffer.length,480);assert.equal(buffer[0],0)
+  return buffer
+ }
+ const quiet=run(0),neutral=run(5),loud=run(10)
+ assert.ok(Math.abs(quiet[1])<Math.abs(neutral[1])&&Math.abs(neutral[1])<Math.abs(loud[1]))
+ assert.ok(Math.abs(loud[1]/neutral[1]-10**(6/20))<1e-5)
+})
+
+test('registered attuned course uses only its authored closing and does not repeat resolved reflection',async()=>{
+ const {attunedCoachingScenario,ATTUNED_COACHING_IDS}=await import('../lib/coaching/coach-attuned-session-20261205.mjs')
+ for(const personaId of ATTUNED_COACHING_IDS) for(const locale of ['ru','en','es']){
+  const publicScenario=attunedCoachingScenario(personaId,locale,'nonpersonal')
+  const registered=roadmapAttunedInstruction(personaId,locale,'nonpersonal',{registeredCourse:true})
+  const ordinary=roadmapAttunedInstruction(personaId,locale,'nonpersonal')
+  const personal=roadmapAttunedInstruction(personaId,locale,'authorized-personal')
+  assert.ok(!registered.includes(publicScenario.closing),personaId+' '+locale+' has no extra reflection')
+  assert.match(registered,/REGISTERED COURSE CLOSING:/)
+  assert.match(registered,/at most once after a substantive answer or explicit skip/)
+  assert.match(registered,/next unresolved authored question, including any eligible post-session measurement/)
+  assert.match(registered,/Do not invent an unasked measure, baseline, score/)
+  assert.match(registered,/NONPERSONAL ONLY:/)
+  assert.ok(ordinary.includes(publicScenario.closing))
+  assert.match(ordinary,/Ask once;/)
+  assert.match(personal,/AUTHORIZED PERSONAL ONLY:/)
+  assert.match(personal,/Ask once;/)
+ }
 })

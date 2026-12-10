@@ -1,6 +1,8 @@
 // Native MP4s and their matching posters are committed under versioned names.
 // Keep older clients' public URLs playable without fetching or encoding video.
-import {copyFile,writeFile,rename} from 'node:fs/promises'
+import {copyFile,writeFile,rename,readFile} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
+import {publishPixelExactWebp} from './public-webp-content-address.mjs'
 import {CARMEN_REVIEW_MEDIA} from '../lib/coaching/carmen-release-evidence.mjs'
 import {coachNaturalFilename, NATURAL_MOTION_VARIANTS} from '../lib/coaching/coach-natural-motion.mjs'
 
@@ -22,6 +24,26 @@ if (production) {
 }
 
 await import('./prepare-samir-motion-mp4.mjs')
+
+// Reuse the immutable static-card-media CDN path. Keep the original public
+// files for old builds and never replace the approved first-screen pixels.
+const publicArtworkRoot=new URL('../public/images/holistic-house/',import.meta.url)
+const immutableArtworkRoot=fileURLToPath(new URL('static-card-media/',publicArtworkRoot))
+const artworkInputs={
+ genie256:'my-coach-motion/genie-natural-opening-v2-rail-w256.webp',
+ genie512:'my-coach-motion/genie-natural-opening-v2-rail-w512.webp',
+ reikiWeek:'reiki-week-sunrise-approved.webp',
+}
+const artwork={}
+for(const [key,path] of Object.entries(artworkInputs)){
+ const result=await publishPixelExactWebp(await readFile(new URL(path,publicArtworkRoot)),immutableArtworkRoot)
+ artwork[key]=result.url
+ console.log('HH_PIXEL_EXACT_ARTWORK '+JSON.stringify({key,...result}))
+}
+const artworkManifest=new URL('../lib/coaching/my-coach-static-artwork.mjs',import.meta.url)
+const artworkManifestTemp=new URL('../lib/coaching/my-coach-static-artwork.mjs.staging',import.meta.url)
+await writeFile(artworkManifestTemp,'// Generated from verified public WebP bytes.\nexport const MY_COACH_STATIC_ARTWORK=Object.freeze('+JSON.stringify(artwork,null,2)+')\n')
+await rename(artworkManifestTemp,artworkManifest)
 
 // Optional verified static reactions; no new generation or FFmpeg.
 const {prepareCoachV8}=await import('./prepare-coach-reaction-v8.mjs')

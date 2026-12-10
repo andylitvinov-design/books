@@ -10,7 +10,8 @@ import { authoredProtocolTemplates, seedProtocolTemplates, verifyProtocolTemplat
 import {bindClarityRunTemplates,resolveClarityDayTemplate} from '../lib/app/clarity-protocol-templates.js'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
 import { validateProtocolTemplate } from '../lib/coaching/protocol-template-contract.mjs'
-import { readProtocolStudio, resolveProtocolTemplate, writeProtocolStudio } from '../lib/app/protocol-template-registry.js'
+import { readProtocolStudio, resolveProtocolTemplate, writeProtocolStudio,resolveExpressAnalysisPrompt } from '../lib/app/protocol-template-registry.js'
+import {authoredExpressAnalysisTemplate} from '../lib/coaching/express-analysis-session-template.mjs'
 
 const connectionString=process.env.HH_PROTOCOL_REGISTRY_TEST_URL
 const actor='00000000-0000-4000-8000-000000000001'
@@ -54,6 +55,23 @@ test('isolated registry migration, exact reads, immutable pins, seed, publicatio
       assert.throws(()=>validateProtocolTemplate(draft),{code:'INVALID_PROTOCOL_TEMPLATE'})
     }
     await seedProtocolTemplates(db)
+    const analysisKey={sessionId:'express_analysis_v1',releaseId:'express-coaching-v2'}
+    const initialPrompt=await tx(false,c=>resolveExpressAnalysisPrompt(c))
+    assert.deepEqual(initialPrompt.template,authoredExpressAnalysisTemplate())
+    const promptEdit={...analysisKey,action:'save',expectedHeadRevision:1,expectedDraftRevision:0,
+      edits:[{collection:'sessionPrompt',id:'sessionPrompt',property:'body',locale:'ru',text:initialPrompt.template.sessionPrompt.body.ru+' Уточнение.'}]}
+    await assert.rejects(tx(false,c=>writeProtocolStudio(c,actor,promptEdit)))
+    await tx(true,c=>writeProtocolStudio(c,actor,promptEdit))
+    const draftPrompt=await tx(true,c=>writeProtocolStudio(c,actor,{...analysisKey,action:'preview',expectedHeadRevision:1,expectedDraftRevision:1,edits:[]}))
+    assert.notEqual(draftPrompt.preview.sessionPrompt.sha256,initialPrompt.pin.promptSha256)
+    await tx(true,c=>writeProtocolStudio(c,actor,{...analysisKey,action:'publish',expectedHeadRevision:1,expectedDraftRevision:1}))
+    const newPrompt=await tx(false,c=>resolveExpressAnalysisPrompt(c))
+    assert.notEqual(newPrompt.pin.templateVersion,initialPrompt.pin.templateVersion)
+    assert.deepEqual(await tx(false,c=>resolveExpressAnalysisPrompt(c,initialPrompt.pin)),initialPrompt)
+    await assert.rejects(tx(false,c=>resolveExpressAnalysisPrompt(c,{...initialPrompt.pin,templateSha256:'0'.repeat(64)})))
+    await tx(true,c=>writeProtocolStudio(c,actor,{...analysisKey,action:'rollback',expectedHeadRevision:2,expectedDraftRevision:0,version:initialPrompt.pin.templateVersion}))
+    assert.deepEqual(await tx(false,c=>resolveExpressAnalysisPrompt(c)),initialPrompt)
+    assert.deepEqual(await tx(false,c=>resolveExpressAnalysisPrompt(c,newPrompt.pin)),newPrompt)
     const intelligenceKey={sessionId:'hh_coach_intelligence',releaseId:'catalog-v1'}
     await assert.rejects(tx(false,c=>resolveProtocolTemplate(c,intelligenceKey)),{code:'PROTOCOL_TEMPLATE_MISSING'})
     const intelligenceSeed=await tx(false,c=>resolveProtocolTemplate(c,{...intelligenceKey,allowIntelligence:true}))

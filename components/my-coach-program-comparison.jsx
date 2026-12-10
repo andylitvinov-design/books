@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import SexCoachingCard from './my-coach-sex-coaching-card'
 import {ArrowLeft,ArrowRight,CalendarDays,ChevronDown} from 'lucide-react'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {COACH_COMPARISON_LOCALES,getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
@@ -60,6 +61,7 @@ export default function CoachProgramComparison({locale='en',coach=null}){
    </div>
    <section className={styles.cards} aria-label={copy.title}>
     {programs.map(p=><ComparisonCard key={p.id} program={p} lang={lang} coach={coach}/>)}
+    <SexCoachingCard key={lang} lang={lang}/>
    </section>
   </div>
  </main>
