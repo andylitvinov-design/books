@@ -59,3 +59,20 @@ test('v3 release isolates its 460 exact identities while preserving both histori
  }
  assert.throws(()=>validateInterpretationRelease({...release,interpretationVersion:versions[2]},combined,{seedExists:true}),'v3 must not reuse v1 seed path')
 })
+
+// One scoped export uses this existing isolated workflow; do not repeat it
+// on unrelated PRs, do not add a workflow or use production credentials.
+test('V16 exact protected-source canonical export, 59 production digest pins', {skip:process.env.CI!=='true'||process.env.GITHUB_HEAD_REF!=='codex/sd-v16-canonical-export-20261210',timeout:390000},async()=>{
+ const {execFileSync}=await import('node:child_process')
+ const fs=await import('node:fs/promises')
+ const os=await import('node:os')
+ const path=await import('node:path')
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'sd-v16-export-ci-'))
+ try{
+  execFileSync(process.execPath,['scripts/prepare-sd-v16-verified-export.mjs','docs/assessments/sd-v16-technical-db-digests-20261210.json',dir,'--ci-transport'],{stdio:'inherit',timeout:380000})
+  const receipt=JSON.parse(await fs.readFile(path.join(dir,'receipt.json'),'utf8'))
+  assert.equal(receipt.recordCount,118)
+  assert.equal(receipt.sourceCommit,'3733a6aa7ebec06e890cc51eaecf51365a17637f')
+  assert.ok(receipt.parityChecks>0)
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+})
