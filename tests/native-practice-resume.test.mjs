@@ -172,3 +172,44 @@ test('all retry paths reuse their original token and avoid counting offline time
  assert.doesNotMatch(helper,/getToken\(|fetch\(|getUserMedia/)
  assert.match(ordinary,/else if\(resume\)retryDirectHandshake\(r,socket\)/)
 })
+
+
+test('trusted native pause continuation emits exactly one coach turn, even after setup reconnect',()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const from=source.indexOf(' function continueConnection(r){'),to=source.indexOf(' function stopForNativeDraftLimit(',from)
+ assert.ok(from>=0&&to>from)
+ const calls=[],cue={clientContent:{turns:[{role:'user',parts:[{text:'APPLICATION CONTINUATION EVENT'}]}],turnComplete:true}}
+ const run=new Function('greet','nativePendingChoiceAction','navigationChoiceNotice','geminiLiveContinueMessage','publish','interruptTransport',source.slice(from,to)+'\nreturn continueConnection').call(null,()=>calls.push('greet'),()=> 'wait',()=>calls.push('choice'),()=>cue,(_r,value)=>calls.push(value.phase),()=>calls.push('error'))
+ const make=patch=>({started:true,entryReady:true,ready:true,parked:false,pauseGeneration:3,pendingParkedContinuation:3,inputGate:{beginCoachTurn:()=>calls.push('coach-turn')},socket:{readyState:1,send:raw=>calls.push(JSON.parse(raw))},...patch})
+ const r=make({ready:false,socket:null})
+ run(r);assert.deepEqual(calls,[]);assert.equal(r.pendingParkedContinuation,3)
+ r.ready=true;r.socket=make().socket;run(r);run(r)
+ assert.deepEqual(calls,['coach-turn',cue,'thinking']);assert.equal(r.pendingParkedContinuation,null)
+ for(const patch of [{parked:true},{closed:true},{earlyCompleted:true},{pendingParkedContinuation:null},{pauseGeneration:4},{pendingParkedContinuation:undefined,pauseGeneration:undefined},{pendingRecovery:{}}]){
+  calls.length=0;run(make(patch));assert.deepEqual(calls,[])
+ }
+ const resume=source.slice(source.indexOf(' async function resumeParked('),source.indexOf(' function toggleReview('))
+ assert.match(resume,/if\(trusted!==true/)
+ assert.match(resume,/if\(!restoredPractice&&r\.entryReady&&!r\.pendingRecovery\)r\.pendingParkedContinuation=generation/)
+ assert.ok(resume.indexOf('await audioReady')<resume.indexOf('r.pendingParkedContinuation=generation'))
+ assert.match(source,/r\.pauseGeneration=\(r\.pauseGeneration\|\|0\)\+1;r\.pendingParkedContinuation=null/)
+})
+
+test('ordinary paused Live sends the existing continuation cue once and never talks over a real turn',()=>{
+ const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const from=source.indexOf('  function sendParkedWelcome(r){'),to=source.indexOf('  function interrupt(){',from)
+ assert.ok(from>=0&&to>from)
+ const calls=[],cue={clientContent:{turns:[{role:'user',parts:[{text:'APPLICATION CONTINUATION EVENT'}]}],turnComplete:true}}
+ const run=new Function('sendSocket','geminiLiveContinueMessage','failPausedResume','phaseChange',source.slice(from,to)+'\nreturn sendParkedWelcome').call(null,(_r,p)=>{calls.push(p);return true},()=>cue,()=>calls.push('error'),phase=>calls.push(phase))
+ const make=patch=>({parkedWelcomePending:true,ready:true,introSent:true,paused:false,socket:{readyState:1},replyWatch:{touch:()=>calls.push('watch')},...patch})
+ const r=make({ready:false,socket:null})
+ assert.equal(run(r),false);assert.equal(r.parkedWelcomePending,true)
+ r.ready=true;r.socket={readyState:1};assert.equal(run(r),true);assert.equal(run(r),false)
+ assert.deepEqual(calls,[cue,'thinking','watch']);assert.equal(r.lastAssistantTurnFinished,false)
+ for(const patch of [{paused:true},{ended:true},{introSent:false},{resumePending:true},{resumeAfterDrain:true},{reconnectTimer:1},{parkedWelcomePending:false},{humanTurnPending:true},{speaking:true},{player:{playing:true}},{pendingAudio:['pcm']},{awaitingBargeReply:true}]){
+  calls.length=0;assert.equal(run(make(patch)),false);assert.deepEqual(calls,[])
+ }
+ assert.match(source,/r\.parkedWelcomePending=r\.introSent===true&&!r\.humanTurnPending/)
+ assert.match(source,/if\(r\.parkedWelcomePending\)sendParkedWelcome\(r\)/)
+ assert.match(source,/r\.pauseEpoch=\(r\.pauseEpoch\|\|0\)\+1\s*r\.parkedWelcomePending=false/)
+})
