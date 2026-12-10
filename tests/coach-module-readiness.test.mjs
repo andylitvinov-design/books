@@ -41,3 +41,16 @@ test('readiness command reports held packages normally and fails closed only whe
  assert.match(err.at(-1),/INDEX_STALE/)
  assert.equal(await runCoachModuleReadiness(['--help'],io),0)
 })
+
+test('locale-specific admission refuses missing or editorial voices even on a structurally ready package',async()=>{
+ const out=[],err=[]
+ const io={inspect:async id=>summarizeCoachModuleReadiness(context,id),write:v=>out.push(v),error:v=>err.push(v)}
+ const args=id=>['--coach='+id,'--require-admitted']
+ assert.equal(await runCoachModuleReadiness([...args('ready'),'--locale=ru'],io),0)
+ assert.equal(JSON.parse(out.at(-1)).requiredLocale,'ru')
+ for(const locale of ['en','es'])assert.equal(await runCoachModuleReadiness([...args('ready'),'--locale='+locale],io),1)
+ assert.equal(await runCoachModuleReadiness([...args('held'),'--locale=ru'],io),1)
+ assert.equal(await runCoachModuleReadiness([...args('legacy'),'--locale=ru'],io),0)
+ assert.equal(await runCoachModuleReadiness([...args('legacy'),'--locale=es'],io),1)
+ for(const invalid of [['--locale=ru'],['--coach=ready','--locale=ru'],[...args('ready'),'--locale=de'],[...args('ready'),'--locale=ru','--locale=en']])assert.equal(await runCoachModuleReadiness(invalid,io),2)
+})

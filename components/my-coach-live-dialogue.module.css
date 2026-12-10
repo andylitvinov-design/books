@@ -2251,6 +2251,46 @@
   display:none!important;
 }
 
+/* Direct written channel must not inherit the cinematic introduction's hidden siblings. */
+.root[data-coach-greeting-stage="introduction"] > [data-coach-open-written-chat]{
+ display:flex!important;align-items:center;justify-content:center;gap:8px;min-height:44px;flex:0 0 auto;
+ width:min(calc(100% - 24px),850px);margin:8px auto;padding:10px 16px;box-sizing:border-box;
+ color:#fff;background:#08644f;border-radius:18px;border:1px solid #0b5b48;font-weight:650;text-decoration:none;
+}
+.root[data-coach-greeting-stage="introduction"] > [data-coach-channel-entry]{
+ display:grid!important;flex:0 0 auto;gap:12px;min-width:0;width:min(calc(100% - 24px),650px);margin:12px auto 24px;
+ padding:16px;box-sizing:border-box;border:1px solid #d1dfd2;border-radius:20px;background:#fffcf5;color:#154e41;overflow-wrap:anywhere;
+}
+.root[data-coach-greeting-stage="introduction"] > [data-coach-channel-entry] h2{margin:0;font:650 23px/1.2 Georgia,serif}
+.root[data-coach-greeting-stage="introduction"] > [data-coach-channel-entry] button:disabled{opacity:.55;cursor:not-allowed}
+.root[data-coach-written-chat="true"][data-my-coach-immersive-session]{
+ height:auto!important;max-height:none!important;min-height:var(--hh-coach-visible-height,100dvh);overflow-x:hidden;overflow-y:auto;
+}
+.root[data-coach-written-chat="true"][data-session-visual-v5][data-coach-greeting-stage='session'] .sessionHero{
+ height:clamp(110px,22dvh,180px)!important;min-height:110px!important;max-height:180px!important;
+}
+.root[data-coach-written-chat="true"][data-session-visual-v5][data-coach-greeting-stage='session'] .sessionPortrait ~ .sessionHeroCopy h1{
+ font-size:clamp(23px,6vw,36px)!important;bottom:12px!important;
+}
+.root[data-coach-written-chat="true"] :is([data-coach-dock-video],[data-coach-dock-speaker],[data-coach-live-wave],[data-coach-view-toggle],.heroSubtitle,[data-coach-voice-consent-one-play],[data-coach-pro-same-tap-disclosure]){display:none!important}
+.root[data-coach-written-chat="true"][data-coach-dock-v6][data-session-visual-v5][data-coach-greeting-stage='session'] .voiceWorkspace{
+ flex:0 0 auto;min-height:0;max-height:none;overflow:visible;padding-bottom:calc(12px + env(safe-area-inset-bottom));
+}
+.root[data-coach-written-chat="true"][data-coach-dock-v6][data-session-visual-v5][data-coach-greeting-stage='session'] .conversationPanel{
+ flex:0 0 auto;min-height:180px;max-height:none;overflow:visible;
+}
+.root[data-coach-written-chat="true"][data-coach-dock-v6][data-session-visual-v5][data-coach-greeting-stage='session'] .conversationPanel .liveTranscript{
+ flex:0 0 auto;max-height:none;overflow:visible;
+}
+.root[data-coach-written-chat="true"][data-coach-dock-v6][data-session-visual-v5][data-coach-greeting-stage='session'] .transcriptFeed{
+ min-height:90px;max-height:min(46dvh,450px);overflow-y:auto;
+}
+.root[data-coach-written-chat="true"][data-coach-dock-v6][data-session-visual-v5][data-coach-greeting-stage='session'] .voiceControls[data-coach-inline-voice]{
+ display:flex!important;flex:0 0 auto!important;justify-content:space-between;align-items:center;height:auto!important;min-height:52px!important;max-height:none!important;padding:5px 10px!important;
+}
+.root[data-coach-written-chat="true"] .voiceControls .voiceCenter{max-width:none!important;width:auto!important;height:auto!important;flex:1;justify-content:flex-start}
+.root[data-coach-written-chat="true"] [data-coach-written-channel]{font-size:14px;font-weight:650;white-space:normal}
+
 /* 10 Dec: existing brand / locale / Back become a light overlay only on
    the unbound public profile. Native voice and private recovery retain their own chrome. */
 @media(max-width:699px){

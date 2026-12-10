@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {geminiSpeechReviewEnabled,geminiSpeechReviewPayload,geminiSpeechReviewText} from '../lib/coaching/gemini-speech-review-provider.mjs'
 import {speechReviewWav} from '../lib/coaching/coach-speech-review.mjs'
+import {geminiCoachTextConfigForBrain} from '../lib/coaching/gemini-coach-text.mjs'
 const wav=Buffer.from(speechReviewWav([new Uint8Array(3200)]))
 test('private runtime stays disabled even with every flag; payload helpers remain testable',()=>{
  const env={HH_MY_COACH_SPEECH_REVIEW_ENABLED:'true',HH_MY_COACH_GEMINI_TRANSCRIBE_ENABLED:'true',HH_MY_COACH_GEMINI_TRANSCRIBE_FREE_CONFIRMED:'true',HH_MY_COACH_GEMINI_TRANSCRIBE_PRIVACY_APPROVED:'true',HH_MY_COACH_GEMINI_TRANSCRIBE_API_KEY:'mock'}
@@ -62,7 +63,7 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
   const moduleSource=route.replace(/^import[^\n]*\n/gm,'').replace(/^export const /gm,'const ')
    .replace(/^export \{handle as GET,handle as HEAD,handle as POST\}\s*$/m,'return {GET:handle}')
   const factory=new Function('NextResponse','getAppConfig','requireSameOrigin','requestOrigin','createRequestAuth',
-   'consumeRate','PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfig','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','process','fetch',moduleSource)
+   'consumeRate','PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfigForBrain','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','process','fetch',moduleSource)
   const exported=factory(
    {json:(body,{status=200,headers}={})=>({body,status,headers})},
    ()=>config,
@@ -77,7 +78,7 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
     if(options.rateLimited)throw new ErrorResponse('RATE_LIMITED',429)},
    privateHeaders,error=>({code:error.code||'INTERNAL_ERROR',status:error.status||500}),ErrorResponse,
    (actual,tier)=>{calls.push('text:'+tier);assert.equal(actual,env)
-    return actual[tier==='gemini_free'?'HH_GEMINI_FREE_API_KEY':'HH_GEMINI_PAID_API_KEY']?{}:null},
+    return geminiCoachTextConfigForBrain(actual,tier)},
    ()=>{calls.push('clarity');return null},
    (request,actualConfig,actualActor)=>{calls.push('training');assert.equal(actualConfig,config);assert.equal(actualActor,actor)
     assert.equal(request.method,'GET');return options.training||{available:false,model:null,reason:'feature_disabled'}},
@@ -97,7 +98,15 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
   HH_GEMINI_FREE_LIVE_ENABLED:'true',HH_GEMINI_FREE_API_KEY:'synthetic-free-key',
   HH_GEMINI_PAID_API_KEY:'synthetic-paid-key',
  }
- for(const env of [{},stale]){
+ const approved={
+  HH_COACHING_BRAIN_ENABLED:'true',
+  HH_GEMINI_FREE_API_KEY:'AIza'+'x'.repeat(32),
+  HH_GEMINI_PAID_API_KEY:'AIza'+'y'.repeat(32),
+  HH_MY_COACH_GEMINI_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',
+  HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_GEMINI_PAID_ENABLED:'true',
+  HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED:'true',HH_MY_COACH_GEMINI_SPEND_APPROVED:'true',
+ }
+ for(const env of [{},stale,approved,{...approved,HH_COACHING_BRAIN_ENABLED:'false'},{...approved,HH_MY_COACH_GEMINI_SPEND_APPROVED:'false'}]){
   const {response,calls}=await probe(env)
   assert.equal(response.status,200);assert.equal(response.applied,true)
   assert.equal(response.body.schema,'HH_MY_COACH_ENGINES_V1')
@@ -107,8 +116,9 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
   assert.equal(response.body.native_free_owner,false)
   assert.deepEqual(response.body.gemini_live_free_training,{available:false,model:null,reason:'feature_disabled'})
   assert.doesNotMatch(JSON.stringify(response.body),/synthetic-free-key|synthetic-paid-key|synthetic-transcription-key/)
-  assert.equal(response.body.gemini_free,env===stale)
-  assert.equal(response.body.gemini_paid,env===stale)
+  assert.equal(response.body.gemini_free,env.HH_COACHING_BRAIN_ENABLED==='true')
+  assert.equal(response.body.gemini_paid,env.HH_COACHING_BRAIN_ENABLED==='true'&&env.HH_MY_COACH_GEMINI_SPEND_APPROVED==='true')
+  for(const key of [approved.HH_GEMINI_FREE_API_KEY,approved.HH_GEMINI_PAID_API_KEY])assert.ok(!JSON.stringify(response.body).includes(key))
   assert.deepEqual(calls,['origin','auth','verified','rate','text:gemini_free','text:gemini_paid','training','clarity'])
  }
  const training={available:true,model:'gemini-3.1-flash-live-preview',reason:'configured_pending_server_proof'}
