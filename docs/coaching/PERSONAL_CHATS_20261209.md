@@ -11,3 +11,7 @@ Direct channel handoff (depends on #6543): the coach row exposes Message and Cal
 
 ## Follow-up — continuation is distinct from a new conversation (10 Dec)
 Select the newest exact server-projected resumable ordinary draft independently of the newest record in the coach's history. A later completed/structured course must not strand a prior written conversation. Keep the exact Continue chat / Call actions, display the actual resume date when it differs from the latest history date, and provide a separate explicit New chat link without a draft ID. Show the canonical professional role. No transcript content, implicit consent, additional memory store, or new transport. Deploy #6543 (written channel) first and require current-base CI before this dependent directory becomes LIVE.
+
+
+## Voice-only history integration (10 Dec)
+The account-bound chats GET scans up to five pages of existing Daybook records and uses the identical protocol-card projection from #6570. A canonical saved voice/structured protocol can create a coach row without an ordinary chat draft. Shared native participants are resolved from matching raw chunks only when a canonical protocol exists; raw chunks alone never make a protocol card. Archive ID precedence matches the existing protocol-page reader. Never expose transcript text, grant a new chat resume, or assert course completion. Truncated/failed journal scans mark history partial. No schema, provider or transport changes.

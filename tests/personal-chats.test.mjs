@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {projectCoachChats,emptyChatOffer,selectPersonalCoachChatDraft} from '../lib/app/personal-chats.mjs'
+import {projectCoachChats,projectJournalCoachChats,emptyChatOffer,selectPersonalCoachChatDraft} from '../lib/app/personal-chats.mjs'
 const id='b671cbe1-c42c-4cc8-99bf-933c8a3f56de',id2='017609da-954d-4f40-99e2-8ba2d334b7cc',at='2026-12-09T21:00:00Z',later='2026-12-09T22:00:00Z'
 test('real saved and started conversations grouped by coach, with handoff and no transcript',()=>{
  const result=projectCoachChats([{id,personaId:'max',provenance:'client_reviewed_dialogue',savedAt:at,turns:[{role:'assistant',authorPersonaId:'mira',content:'private text'}]}],[{id,personaId:'max',updatedAt:later,turnCount:5},{id:id2,personaId:'max',updatedAt:later,turnCount:1}],['max','mira'])
@@ -36,4 +36,31 @@ test('continue the most recent eligible ordinary draft even after a newer saved 
  assert.equal(selectPersonalCoachChatDraft([latest,{...first,canResumeChat:false}]),null)
  const original=[first,second];selectPersonalCoachChatDraft(original);assert.deepEqual(original,[first,second])
  assert.equal(selectPersonalCoachChatDraft(null),null)
+})
+
+
+test('native-only coach history uses canonical journal identity, not raw text or a resumable draft',()=>{
+ const entries=[{id,updatedAt:new Date(later),native:{coachId:'mira',closed:true},text:'private voice words'},{id:id2,updatedAt:at,native:{coachId:'max',closed:false}},{id:'b671cbe1-c42c-4cc8-99bf-933c8a3f56df',nativeDraft:{sessionId:id,coachId:'max',events:[{}]}},{id:'b671cbe1-c42c-4cc8-99bf-933c8a3f56aa',nativeDraft:{sessionId:'b671cbe1-c42c-4cc8-99bf-933c8a3f56ab',coachId:'mira',events:[{}]}}]
+ let reads=0
+ const native=projectJournalCoachChats(entries,['mira','max'],{readNative:e=>{reads++;return e.native||null}})
+ assert.equal(reads,entries.length)
+ const rows=projectCoachChats([],[],['mira','max'],native.groups)
+ assert.deepEqual(rows.find(r=>r.coachId==='mira').sessions,[{id,at:new Date(later).toISOString(),state:'protocol'}])
+ assert.deepEqual(rows.find(r=>r.coachId==='max').sessions.map(r=>r.state),['protocol','protocolPartial'])
+ assert.equal(selectPersonalCoachChatDraft(rows.find(r=>r.coachId==='max').sessions),null)
+ assert.ok(!JSON.stringify(rows).includes('private voice words'))
+ const duplicate=projectCoachChats([{id,personaId:'mira',provenance:'client_reviewed_dialogue',savedAt:at,turns:[{}]}],[],['mira','max'],native.groups)
+ assert.equal(duplicate.find(r=>r.coachId==='mira').sessions.length,1)
+ assert.equal(duplicate.find(r=>r.coachId==='mira').sessions[0].state,'saved')
+ assert.equal(duplicate.find(r=>r.coachId==='max').sessions.length,1)
+ assert.equal(native.partial,false)
+})
+test('bounded journal projection preserves partial flags and reviewed structured protocols',()=>{
+ const entries=Array.from({length:26},(_,i)=>({id:'b671cbe1-c42c-4cc8-99bf-'+String(i).padStart(12,'0'),updatedAt:at,native:{coachId:'mira',closed:true}}))
+ entries.push({id:id2,updatedAt:later,format:{coachId:'max',status:'reviewed'}})
+ const native=projectJournalCoachChats(entries,['mira','max'],{readNative:e=>e.native||null,readFormat:e=>e.format||null})
+ assert.equal(native.partial,true)
+ assert.equal(native.groups[0].cards.length,25)
+ assert.equal(native.groups[1].cards[0].state,'reviewed')
+ assert.equal(emptyChatOffer({ready:true,partial:native.partial,count:0}),false)
 })
