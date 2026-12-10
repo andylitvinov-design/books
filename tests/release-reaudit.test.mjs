@@ -545,6 +545,8 @@ test('public route stages distinguish a stalled lifecycle read from completed se
     origin: 'http://127.0.0.1:3123', engine: 'webkit', width: 1365, label: 'local', evidence: '/tmp/evidence',
     results: [{ errorName: 'TimeoutError', error: 'locator.waitFor: Timeout 30000ms exceeded.', path: '/es/books' }],
     publicRouteFailureSummary, captureHostResources() {}, writeFileSync() {},
+    boundedBestEffort: operation => operation(), readPublicDocumentDiagnostics() {},
+    publicPageState: { pendingPublicRequests: new Set() },
     publicDiagnostics: { lifecycle: [], checkpoints: [], browserEvents: [], hostResources: [] },
     page: { evaluate() { lifecycleReads += 1; return new Promise(() => {}); } },
     async settlePublicDocument() { context.publicStage = 'before-next-navigation:request-settlement'; },
@@ -571,7 +573,7 @@ test('public route stages distinguish a stalled lifecycle read from completed se
   await Promise.resolve();
   assert.equal(context.failure, undefined);
   assert.equal(lifecycleReads, 2);
-  assert.equal(context.publicStage, 'failed-route-retirement');
+  assert.equal(context.publicStage, 'failed-route-retirement:diagnostics');
   assert.equal(context.publicDiagnostics.checkpoints.length, 1);
   assert.equal(context.publicDiagnostics.checkpoints[0].type, 'route-failure');
   assert.equal(context.publicDiagnostics.checkpoints[0].stage, 'main-visible', 'Cleanup cannot erase the original failure stage');
@@ -589,7 +591,7 @@ test('the real first failed public check is written before a hung cleanup and su
   }
   visit(ast);
   assert.ok(check && failureBlock && watchdog, 'Execute the actual check, retirement and fatal callback');
-  for (const writeFails of [false, true]) {
+  for (const writeFails of [false, true]) for (const projectionFails of [false, true]) {
     const secret = 'private-first-error-payload';
     const order = [], writes = [], logs = [], exits = [];
     const actualError = new Error('locator.waitFor: Timeout 30000ms exceeded. URL http://user:password@127.0.0.1:3123/ru/books?token=' + secret + '#' + secret + '\nCall log:\n - locator resolved to hidden <main>' + secret + '</main>');
@@ -600,12 +602,13 @@ test('the real first failed public check is written before a hung cleanup and su
       URL, origin: 'http://127.0.0.1:3123', path: '/ru/books', engine: 'webkit', width: 1365,
       label: 'local', evidence: '/tmp/evidence', results: [], actualError,
       publicPhase: '/ru/books', publicStage: 'main-visible', publicRouteFailureSummary,
+      boundedBestEffort: operation => operation(), readPublicDocumentDiagnostics() {},
       publicDiagnostics: { requests: [], responses: [], failedRequests: [], pageErrors: [], lifecycle: [], checkpoints: [], browserEvents: [], hostResources: [] },
       publicPageState: { pendingPublicRequests: new Set(), lastPublicRequestActivity: Date.now() },
       captureHostResources(reason) { order.push(reason); },
       page: { evaluate() { order.push('evaluate'); return new Promise(() => {}); } },
       writeFileSync(file, content) { order.push('write'); if (writeFails) throw Error(secret); writes.push({ file, data: JSON.parse(content) }); },
-      console: { error: message => logs.push(message) },
+      console: { error: message => { logs.push(message); if (projectionFails && message.includes('PUBLIC_ROUTE_FAILURE')) throw Error(secret); } },
       setTimeout(fn, timeout) { assert.equal(timeout, 90000); callback = fn; return 1; },
       process: { exit(code) { exits.push(code); throw fatal; } },
     };
@@ -615,12 +618,15 @@ test('the real first failed public check is written before a hung cleanup and su
     assert.equal(context.unexpected, undefined);
     assert.deepEqual(order, ['first-failed-check', 'write', 'evaluate'], 'No cleanup browser call precedes the synchronous failure write');
     const first = context.publicDiagnostics.firstFailure;
+    const projection = logs.find(line => line.includes('PUBLIC_ROUTE_FAILURE '));
+    assert.ok(projection && projection.length < 2048);
+    assert.deepEqual(JSON.parse(projection.split('PUBLIC_ROUTE_FAILURE ')[1]).firstFailure, first);
     assert.equal(first.stage, 'main-visible');
     assert.equal(first.error.name, 'TimeoutError');
     assert.match(first.error.message, /locator\.waitFor: Timeout 30000ms exceeded/);
     assert.equal(first.error.hiddenElementReported, true);
     assert.equal(first.error.locatorResolutionCount, 1);
-    assert.equal(context.publicStage, 'failed-route-retirement');
+    assert.equal(context.publicStage, 'failed-route-retirement:diagnostics');
     runInNewContext(watchdog.getText(ast), context);
     assert.throws(callback, error => error === fatal);
     assert.deepEqual(exits, [1]);
@@ -1089,4 +1095,193 @@ test('About and core service links never prefetch speculative RSC on history res
  assert.match(source,/\['rapid-history', 'loaded-history'\]/);
  assert.ok(source.includes('No unexplained JavaScript diagnostics during CSP navigation'));
  assert.ok(source.includes('No uncaught browser errors during CSP navigation'));
+});
+
+
+// Execute the actual retirement/finally blocks and the existing deadline helper.
+// Fake host timers avoid slowing CI or cancelling any tested browser assertion.
+function boundedPublicCleanupFixture() {
+  const source = read('scripts/verify-release-reaudit.mjs');
+  const ast = ts.createSourceFile('verify-release-reaudit.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  let retirement, outer, diagnosticRead;
+  function visit(node) {
+    if (ts.isIfStatement(node) && node.expression.getText(ast) === '!routePassed') retirement = node.thenStatement;
+    if (ts.isTryStatement(node) && node.finallyBlock?.getText(ast).includes('publicDiagnostics.teardown = teardown')) outer = node;
+    if (ts.isFunctionDeclaration(node) && node.name?.text === 'readPublicDocumentDiagnostics') diagnosticRead = node;
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert.ok(retirement && outer?.catchClause && diagnosticRead);
+  const helperSource = read('scripts/helpers/browser-failure-evidence.mjs');
+  const helperAst = ts.createSourceFile('browser-failure-evidence.mjs', helperSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const helper = helperAst.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'boundedBestEffort');
+  assert.ok(helper);
+  const timers = new Map(), order = [], logs = [], writes = [];
+  let timerId = 0;
+  const boundedBestEffort = runInNewContext(helper.getText(helperAst).replace(/^export\s+/, '') + '\nboundedBestEffort;', {
+    setTimeout(fn, ms) { assert.equal(ms, 5000); const id = ++timerId; timers.set(id, fn); return id; },
+    clearTimeout(id) { timers.delete(id); },
+  });
+  const freshPage = { close: async () => order.push('late-close') };
+  const freshState = { page: freshPage, errors: [], pendingPublicRequests: new Set() };
+  const page = {
+    evaluate: async () => { order.push('evaluate'); return { lifecycle: ['current'], statsFetch: ['stats'] }; },
+    close: async () => order.push('page-close'),
+  };
+  const context = {
+    origin: 'http://127.0.0.1:3123', engine: 'webkit', width: 1365,
+    path: '/es/books', label: 'local', evidence: '/tmp/evidence',
+    publicStage: 'main-visible', publicLaneFailed: false,
+    results: [{ name: 'public-page', ok: false, path: '/es/books', errorName: 'TimeoutError', error: 'locator.waitFor: Timeout 30000ms exceeded.' }],
+    publicDiagnostics: { lifecycle: ['last-read'], statsFetch: ['last-stats'], checkpoints: [], browserEvents: [], hostResources: [] },
+    publicPageState: { page, errors: [], pendingPublicRequests: new Set() }, page, errors: [],
+    publicRouteFailureSummary, boundedBestEffort,
+    readPublicDocumentDiagnostics: runInNewContext(diagnosticRead.getText(ast) + '\nreadPublicDocumentDiagnostics;'),
+    createPublicPage: async () => { order.push('create'); return freshState; },
+    captureHostResources: () => order.push('host'),
+    writeFileSync(file, content) { order.push('write'); writes.push({ file, value: JSON.parse(content) }); },
+    console: { error: message => { order.push('log'); logs.push(message); } },
+    context: { close: async () => order.push('context-close') },
+    browser: { close: async () => order.push('browser-close') },
+  };
+  const track = promise => { promise.catch(() => {}); return promise; };
+  return {
+    context, freshState, page, order, logs, writes, timers,
+    async flush() { for (let i = 0; i < 20; i++) await Promise.resolve(); },
+    expire() { const pending = [...timers]; assert.ok(pending.length); for (const [id, fn] of pending) { timers.delete(id); fn(); } },
+    retirement() { return track(runInNewContext('(async () => ' + retirement.getText(ast) + ')()', context)); },
+    finish(...failures) {
+      context.hasOriginalError = failures.length > 0;
+      context.originalError = failures[0];
+      return track(runInNewContext('(async () => { try { if (hasOriginalError) throw originalError; } ' +
+        outer.catchClause.getText(ast) + ' finally ' + outer.finallyBlock.getText(ast) + ' })()', context));
+    },
+    readDiagnostics(storage) { return runInNewContext(diagnosticRead.getText(ast) + '\nreadPublicDocumentDiagnostics();', { sessionStorage: { getItem: key => storage[key] ?? null } }); },
+  };
+}
+
+test('public cleanup reads preserve the valid diagnostic when the other storage key is malformed', () => {
+  const fixture = boundedPublicCleanupFixture();
+  for (const broken of ['__publicAuditLifecycle', '__catalogStatsDiagnostic']) {
+    const storage = { __publicAuditLifecycle: '[{"type":"pagehide"}]', __catalogStatsDiagnostic: '[{"state":"done"}]', [broken]: '{bad-json' };
+    const value = JSON.parse(JSON.stringify(fixture.readDiagnostics(storage)));
+    assert.deepEqual(value, broken === '__publicAuditLifecycle'
+      ? { lifecycle: null, statsFetch: [{ state: 'done' }] }
+      : { lifecycle: [{ type: 'pagehide' }], statsFetch: null });
+  }
+});
+
+test('failed public retirement bounds stalled evidence and adopts only a completed isolated replacement', async () => {
+  const fixture = boundedPublicCleanupFixture(), { context, order } = fixture;
+  context.page.evaluate = () => { order.push('evaluate'); return new Promise(() => {}); };
+  const pending = fixture.retirement();
+  await fixture.flush();
+  assert.equal(context.publicStage, 'failed-route-retirement:diagnostics');
+  assert.ok(order.indexOf('log') < order.indexOf('write'));
+  assert.ok(order.indexOf('write') < order.indexOf('evaluate'));
+  fixture.expire();
+  await pending;
+  assert.deepEqual({ ...context.publicDiagnostics.retiredDocuments[0].outcomes },
+    { diagnostics: 'timed_out', close: 'completed', replacement: 'completed' });
+  assert.equal(context.publicDiagnostics.retiredDocuments[0].lifecycle, null);
+  assert.equal(context.page, fixture.freshState.page);
+  assert.equal(context.publicPageState, fixture.freshState);
+  assert.equal(context.errors, fixture.freshState.errors);
+  assert.equal(context.results[0].ok, false);
+  assert.equal(context.publicDiagnostics.firstFailure.error.name, 'TimeoutError');
+  assert.equal(fixture.timers.size, 0);
+});
+
+test('failed public retirement remains fatal on close failure and never adopts a late replacement', async () => {
+  for (const failure of ['close-reject', 'close-timeout', 'replacement-reject', 'replacement-timeout', 'replacement-deadline-race']) {
+    const fixture = boundedPublicCleanupFixture(), { context, order, page } = fixture;
+    let resolveLate;
+    if (failure === 'close-reject') page.close = async () => { order.push('page-close'); throw Error('private cleanup detail'); };
+    if (failure === 'close-timeout') page.close = () => { order.push('page-close'); return new Promise(() => {}); };
+    if (failure === 'replacement-reject') context.createPublicPage = async () => { order.push('create'); throw Error('private replacement detail'); };
+    if (['replacement-timeout', 'replacement-deadline-race'].includes(failure)) context.createPublicPage = () => { order.push('create'); return new Promise(resolve => { resolveLate = resolve; }); };
+    const pending = fixture.retirement();
+    await fixture.flush();
+    if (failure.endsWith('timeout') || failure === 'replacement-deadline-race') fixture.expire();
+    if (failure === 'replacement-deadline-race') resolveLate(fixture.freshState);
+    await assert.rejects(pending, error => error.name === 'TimeoutError' && error.message === context.results[0].error);
+    const first = context.publicDiagnostics.firstFailure;
+    assert.equal(context.page, page);
+    assert.equal(context.results[0].ok, false);
+    if (failure.startsWith('close-')) assert.equal(order.includes('create'), false);
+    if (resolveLate) {
+      if (failure !== 'replacement-deadline-race') resolveLate(fixture.freshState);
+      await fixture.flush();
+      assert.equal(order.filter(item => item === 'late-close').length, 1);
+      assert.equal(context.page, page);
+      assert.notEqual(context.publicPageState, fixture.freshState);
+      assert.equal(context.publicDiagnostics.firstFailure, first);
+    }
+    assert.equal(fixture.timers.size, 0);
+  }
+});
+
+test('public finally persists host evidence, bounds both resource closes and preserves primary failure precedence', async () => {
+  const fixture = boundedPublicCleanupFixture(), { context, order } = fixture;
+  const original = new Error('original public route failure');
+  let finishLateRead;
+  context.page.evaluate = () => { order.push('evaluate'); return new Promise(resolve => { finishLateRead = resolve; }); };
+  context.writeFileSync = () => { order.push('write'); throw Error('evidence write failure'); };
+  context.context.close = () => { order.push('context-close'); return new Promise(() => {}); };
+  context.browser.close = async () => { order.push('browser-close'); throw Error('browser close failure'); };
+  const pending = fixture.finish(original);
+  await fixture.flush();
+  assert.deepEqual(order, ['write', 'evaluate']);
+  fixture.expire(); await fixture.flush();
+  assert.ok(order.includes('context-close'));
+  fixture.expire();
+  await assert.rejects(pending, error => error === original);
+  assert.ok(order.indexOf('browser-close') > order.indexOf('context-close'));
+  assert.equal(order.filter(item => item === 'write').length, 2);
+  assert.deepEqual({ ...context.publicDiagnostics.teardown },
+    { diagnostics: 'timed_out', contextClose: 'timed_out', browserClose: 'rejected' });
+  assert.equal(context.publicDiagnostics.lifecycle[0], 'last-read');
+  finishLateRead({ lifecycle: ['late'], statsFetch: ['late-stats'] });
+  await fixture.flush();
+  assert.equal(context.publicDiagnostics.lifecycle[0], 'last-read');
+  assert.equal(context.publicDiagnostics.statsFetch[0], 'last-stats');
+  assert.equal(context.publicLaneFailed, true);
+  assert.equal(fixture.timers.size, 0);
+
+
+  for (const original of [null, undefined, false, 0, '']) {
+    const falsy = boundedPublicCleanupFixture();
+    falsy.context.writeFileSync = () => { throw Error('secondary evidence error'); };
+    falsy.context.context.close = async () => { throw Error('secondary context error'); };
+    let rejected = false, observed;
+    try { await falsy.finish(original); } catch (error) { rejected = true; observed = error; }
+    assert.equal(rejected, true);
+    assert.equal(observed, original);
+    assert.equal(falsy.context.publicLaneFailed, true);
+    assert.ok(falsy.order.includes('browser-close'));
+  }
+
+
+  for (const firstWriteError of [null, undefined, false, 0, '']) {
+    const falsyWrite = boundedPublicCleanupFixture();
+    falsyWrite.context.results = [];
+    let writes = 0;
+    falsyWrite.context.writeFileSync = () => { throw writes++ === 0 ? firstWriteError : new Error('later evidence error'); };
+    let rejected = false, observed;
+    try { await falsyWrite.finish(); } catch (error) { rejected = true; observed = error; }
+    assert.equal(rejected, true);
+    assert.equal(observed, firstWriteError);
+    assert.equal(writes, 2);
+    assert.ok(falsyWrite.order.includes('context-close'));
+    assert.ok(falsyWrite.order.includes('browser-close'));
+  }
+
+  for (const failure of ['context', 'browser', 'write']) {
+    const successPath = boundedPublicCleanupFixture();
+    successPath.context.results = [];
+    if (failure === 'write') successPath.context.writeFileSync = () => { throw Error('evidence write failure'); };
+    else successPath.context[failure].close = async () => { throw Error('cleanup failure'); };
+    await assert.rejects(successPath.finish(), /cleanup did not complete|evidence write failure/);
+    assert.ok(successPath.order.includes(failure === 'browser' ? 'context-close' : 'browser-close'));
+  }
 });

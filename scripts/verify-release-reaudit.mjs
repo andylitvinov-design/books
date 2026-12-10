@@ -10,6 +10,7 @@ import { chromium, webkit, expect } from '@playwright/test';
 import { classifyCspNavigationCancellation, traverseCspHistory } from './csp-navigation-diagnostics.mjs';
 import { verifyAboutPlayerHydration } from './about-player-hydration-probe.mjs';
 import { publicRouteFailureSummary, publicAuditHostResources, publicCspFailureSummary } from './public-route-failure-evidence.mjs';
+import { boundedBestEffort } from './helpers/browser-failure-evidence.mjs';
 
 const origin = process.env.REAUDIT_ORIGIN || 'http://127.0.0.1:3123';
 const url = new URL(origin);
@@ -48,6 +49,13 @@ const scopedCabinetRule = '.cabinet-landing-shell .hh-test-mode-grid';
 async function check(name, detail, fn) {
   try { const extra = await fn(); results.push({ name, ...detail, ok: true, ...extra }); return true; }
   catch (error) { results.push({ name, ...detail, ok: false, errorName: error.name, error: String(error.message).slice(0, 1800) }); return false; }
+}
+function readPublicDocumentDiagnostics() {
+  const read = key => {
+    try { return JSON.parse(sessionStorage.getItem(key) || '[]'); }
+    catch { return null; }
+  };
+  return { lifecycle: read('__publicAuditLifecycle'), statsFetch: read('__catalogStatsDiagnostic') };
 }
 async function assertCspPublicHome(page) {
   await verifyMyCoachHome(page, 'en');
@@ -322,6 +330,7 @@ async function exercise(engine, browserType, width) {
     }
     publicDiagnostics.checkpoints.push({ type: 'settled', stage, path: publicPhase, time: Date.now(), pendingRequests: publicPageState.pendingPublicRequests.size, lastRequestActivity: publicPageState.lastPublicRequestActivity });
   };
+  let publicLaneFailed = false;
   try {
     for (const [path, locale] of routes) {
       publicStage = 'route-setup';
@@ -505,27 +514,64 @@ async function exercise(engine, browserType, width) {
         return { ...state, posterWarnings };
       });
       if (!routePassed) {
-        // Retain the fatal route result and its evidence, then isolate later
-        // routes from requests belonging to the failed, departed document.
+        // Keep the original failed check authoritative before any browser cleanup.
         publicDiagnostics.firstFailure ??= publicRouteFailureSummary(results.at(-1), { origin, stage: publicStage });
         publicDiagnostics.checkpoints.push({ type: 'route-failure', stage: publicStage, path, time: Date.now() });
-        // This synchronous host write must precede every cleanup browser RPC:
-        // a timed-out renderer can also hang evaluate/close until the watchdog.
+        try {
+          console.error('[release-reaudit] PUBLIC_ROUTE_FAILURE ' + JSON.stringify({
+            schema: 'HH_PUBLIC_ROUTE_FAILURE_V1', engine, width,
+            firstFailure: publicDiagnostics.firstFailure,
+          }));
+        } catch { /* Console diagnostics cannot replace the original failed check. */ }
+        // Preserve host evidence synchronously even if the renderer never replies.
         try {
           captureHostResources('first-failed-check');
-          writeFileSync(`${evidence}/${label}-${engine}-${width}-first-failure.json`, JSON.stringify({
+          writeFileSync(evidence + '/' + label + '-' + engine + '-' + width + '-first-failure.json', JSON.stringify({
             schema: 'HH_PUBLIC_ROUTE_FAILURE_V1', engine, width,
             firstFailure: publicDiagnostics.firstFailure,
             browserEvents: publicDiagnostics.browserEvents.slice(-16),
             hostResources: publicDiagnostics.hostResources.slice(-4),
           }, null, 2));
-        } catch { console.error('[release-reaudit] FIRST_FAILURE_EVIDENCE_WRITE_FAILED'); }
-        publicStage = 'failed-route-retirement';
-        const lifecycle = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__publicAuditLifecycle') || '[]')).catch(() => []);
+        } catch {
+          try { console.error('[release-reaudit] FIRST_FAILURE_EVIDENCE_WRITE_FAILED'); } catch {}
+        }
+        const failedPage = page;
+        const retired = { path, lifecycle: null, statsFetch: null,
+          pendingRequests: publicPageState.pendingPublicRequests.size, outcomes: {} };
         publicDiagnostics.retiredDocuments ??= [];
-        publicDiagnostics.retiredDocuments.push({ path, lifecycle, statsFetch: await page.evaluate(() => JSON.parse(sessionStorage.getItem('__catalogStatsDiagnostic') || '[]')).catch(() => []), pendingRequests: publicPageState.pendingPublicRequests.size });
-        await page.close();
-        publicPageState = await createPublicPage();
+        publicDiagnostics.retiredDocuments.push(retired);
+        publicStage = 'failed-route-retirement:diagnostics';
+        let observed = null;
+        retired.outcomes.diagnostics = await boundedBestEffort(async () => {
+          observed = await failedPage.evaluate(readPublicDocumentDiagnostics);
+        });
+        if (retired.outcomes.diagnostics === 'completed') {
+          retired.lifecycle = observed.lifecycle;
+          retired.statsFetch = observed.statsFetch;
+        }
+        publicStage = 'failed-route-retirement:close';
+        retired.outcomes.close = await boundedBestEffort(() => failedPage.close());
+        if (retired.outcomes.close !== 'completed') {
+          throw Object.assign(new Error(publicDiagnostics.firstFailure.error.message),
+            { name: publicDiagnostics.firstFailure.error.name });
+        }
+        publicStage = 'failed-route-retirement:replacement';
+        let replacement = null, acceptReplacement = true;
+        retired.outcomes.replacement = await boundedBestEffort(async () => {
+          const next = await createPublicPage();
+          if (acceptReplacement) replacement = next;
+          else await boundedBestEffort(() => next.page.close());
+        });
+        acceptReplacement = false;
+        if (retired.outcomes.replacement !== 'completed' || !replacement) {
+          // A deadline may win just before the result becomes locally available.
+          if (replacement) await boundedBestEffort(() => replacement.page.close());
+          throw Object.assign(new Error(publicDiagnostics.firstFailure.error.message),
+            { name: publicDiagnostics.firstFailure.error.name });
+        }
+        // Only this completed operation may adopt a new document. Late promises
+        // may retire their own page, never overwrite the active page or errors.
+        publicPageState = replacement;
         page = publicPageState.page;
         errors = publicPageState.errors;
       }
@@ -1229,11 +1275,43 @@ async function exercise(engine, browserType, width) {
         }
       }
     }
+  } catch (error) {
+    publicLaneFailed = true;
+    throw error;
   } finally {
-    publicDiagnostics.lifecycle = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__publicAuditLifecycle') || '[]')).catch(() => publicDiagnostics.lifecycle);
-    publicDiagnostics.statsFetch = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__catalogStatsDiagnostic') || '[]')).catch(() => publicDiagnostics.statsFetch);
-    writeFileSync(`${evidence}/${label}-public-${engine}-${width}-diagnostics.json`, JSON.stringify(publicDiagnostics, null, 2));
-    await context.close(); await browser.close();
+    const finalPage = page, teardown = {};
+    publicDiagnostics.teardown = teardown;
+    let evidenceError, evidenceWriteFailed = false;
+    const persistDiagnostics = () => {
+      try {
+        writeFileSync(evidence + '/' + label + '-public-' + engine + '-' + width + '-diagnostics.json',
+          JSON.stringify(publicDiagnostics, null, 2));
+      } catch (error) {
+        if (!evidenceWriteFailed) evidenceError = error;
+        evidenceWriteFailed = true;
+      }
+    };
+    // A failed diagnostics read must not withhold the last host-side snapshot.
+    persistDiagnostics();
+    let observed = null;
+    teardown.diagnostics = await boundedBestEffort(async () => {
+      observed = await finalPage.evaluate(readPublicDocumentDiagnostics);
+    });
+    if (teardown.diagnostics === 'completed') {
+      if (observed.lifecycle !== null) publicDiagnostics.lifecycle = observed.lifecycle;
+      if (observed.statsFetch !== null) publicDiagnostics.statsFetch = observed.statsFetch;
+    }
+    teardown.contextClose = await boundedBestEffort(() => context.close());
+    teardown.browserClose = await boundedBestEffort(() => browser.close());
+    persistDiagnostics();
+    if (!publicLaneFailed && (evidenceWriteFailed || teardown.contextClose !== 'completed' || teardown.browserClose !== 'completed')) {
+      if (publicDiagnostics.firstFailure) {
+        throw Object.assign(new Error(publicDiagnostics.firstFailure.error.message),
+          { name: publicDiagnostics.firstFailure.error.name });
+      }
+      if (evidenceWriteFailed) throw evidenceError;
+      throw new Error('Release re-audit public browser cleanup did not complete');
+    }
   }
 }
 if (label === 'local' && ['127.0.0.1', 'localhost'].includes(url.hostname)) {
