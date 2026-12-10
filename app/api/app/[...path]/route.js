@@ -39,7 +39,7 @@ import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTu
 import {readPublishedCoachGraph,withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
 import {withCoachLifeCheckpoint} from '@/lib/app/coach-life-registry'
 import {withSessionEmotion} from '@/lib/app/coach-emotion-studio'
-import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
+import {geminiCoachTextConfigForBrain} from '@/lib/coaching/gemini-coach-text.mjs'
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
 import {directCoachRecoveryScope,prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
@@ -1479,8 +1479,8 @@ async function handle(request, { params }) {
     if (joined === 'my-coach/engines') {
       if (method !== 'GET') throw new AppError('NOT_FOUND',404)
       return json({schema:'HH_MY_COACH_ENGINES_V1',
-        gemini_free:Boolean(geminiCoachTextConfig(process.env,'gemini_free')),
-        gemini_paid:Boolean(geminiCoachTextConfig(process.env,'gemini_paid')),
+        gemini_free:Boolean(geminiCoachTextConfigForBrain(process.env,'gemini_free')),
+        gemini_paid:Boolean(geminiCoachTextConfigForBrain(process.env,'gemini_paid')),
         gemini_tts_free:false,
         gemini_tts_paid:false,
         gemini_live_free:false,
@@ -1531,6 +1531,8 @@ async function handle(request, { params }) {
       const body=await readBody(request,16384)
       if(clarityCourseDay(body?.courseSessionId))throw new AppError('CLARITY_COURSE_AUDIO_ONLY',409)
       const geminiMode=['gemini_free','gemini_paid'].includes(body?.engine)?body.engine:null
+      // The private draft recovery grant is not a Free provider disclosure grant.
+      if(geminiMode==='gemini_free'&&request.headers.get('x-hh-coach-draft-id'))throw new AppError('COACH_RECOVERY_REQUIRED',409)
       // Per-user + global limits are consumed BEFORE a model request. No
       // chargeable second provider call or automatic upgrade on error.
       const reserveGeminiCall=async()=>{
