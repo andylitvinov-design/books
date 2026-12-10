@@ -46,7 +46,7 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   const localizedDimensions = localized.reduce((sum, def) => sum + (def.scoring?.dimensions?.length ?? def.factors?.length ?? def.questions.length), 0)
   assert.equal(localizedDimensions, 69)
   const v16=runnable.filter(def=>V16_RU_CANONICAL_IDS.includes(def.id))
-  assert.equal(v16.length,22)
+  assert.equal(v16.length,21)
   const v16Dimensions=v16.reduce((sum,def)=>sum+(def.scoring?.dimensions?.length??def.factors?.length??def.questions.length),0)
   assert.equal(v16Dimensions,32)
   assert.equal(checked - (localizedDimensions+v16Dimensions) * 2 * 3, 2574 + (4 + 4 + 8 + 8 + 6 + 2) * 2 * 3)

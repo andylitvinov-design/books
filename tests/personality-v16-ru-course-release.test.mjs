@@ -6,10 +6,10 @@ import {canonicalJSON} from '../lib/assessments/contracts.js'
 import {compileV16RuCourseRelease,prepareV16RuCourseRegistration,readV16CourseSeedGroups,v16DefinitionDigest} from '../scripts/compile-v16-ru-course-release.mjs'
 const expected=V16_RU_EDITIONS.filter(e=>e.stage==='dependency'||e.stage==='review-candidate')
 const approval={release:'hh-self-discovery-v16-ru-20261209-r1',approved:true,definitionIds:expected.map(e=>e.pin.id)}
-test('all and only 43 staged RU methods, 329 original item positions, exact runtime hashes and no held editions',async()=>{
+test('all and only 42 staged RU methods, 319 original item positions, exact runtime hashes and no held editions',async()=>{
  const result=await compileV16RuCourseRelease(approval)
- assert.equal(result.definitions.length,43)
- assert.equal(result.definitions.reduce((n,d)=>n+d.questionCount,0),329)
+ assert.equal(result.definitions.length,42)
+ assert.equal(result.definitions.reduce((n,d)=>n+d.questionCount,0),319)
  assert.deepEqual(result.definitions.map(d=>d.id),approval.definitionIds)
  for(const e of V16_RU_EDITIONS.filter(e=>e.stage==='source-review-hold'))assert.ok(!result.sql.includes(e.pin.id))
  assert.match(result.sql,/Conflicting Russian ID/)
