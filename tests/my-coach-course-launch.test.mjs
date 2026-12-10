@@ -687,8 +687,12 @@ test('Express action selects the current authorized Clarity scenario without a g
 test('signed-out direct Express entry requests authentication without starting a session or voice',()=>{
  const greeting=read('components/my-coach-greeting-gate.jsx')
  const start=greeting.indexOf(' function authorizeDirectCoaching(')
- const source=greeting.slice(start,greeting.indexOf(' return <div',start))
- assert.ok(start>0&&source.includes('gate.begin'))
+ // Restrict execution to the actual admission function; JSX declarations
+ // between the handler and render must never be evaluated as plain JavaScript.
+ const end=greeting.indexOf('\n }',start)
+ assert.ok(start>0&&end>start,'Expected complete authorization handler')
+ const source=greeting.slice(start,end+3)
+ assert.ok(source.includes('gate.begin'))
  const run=Function('scope','with(scope){'+source+';authorizeDirectCoaching()}')
  for(const lang of ['ru','en','es']){
   const calls=[]
