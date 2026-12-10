@@ -226,3 +226,21 @@ test('an attempts-only closed review preserves canonical rows and renders unboun
   assert.deepEqual(entry,original)
  }
 })
+
+test('reviewed and draft protocols are separate accessible tab panels, with reviewed initially selected',()=>{
+ for(const locale of ['ru','en']){
+  const actual=protocol.nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId:'mira'})
+  const original=locale==='ru'?'Неопределённая исходная реплика':'An unbound original reply'
+  const shot=nativeDraftPresentation(snapshot(actual),recheckNativeDraftHistory(id,actual,history([{client:original}],actual)))
+  const html=render(actual,shot)
+  assert.match(html,/<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*data-native-protocol-tab="final"/)
+  assert.match(html,/<button[^>]*role="tab"[^>]*aria-selected="false"[^>]*data-native-protocol-tab="draft"/)
+  assert.match(html,/<div[^>]*role="tabpanel"[^>]*hidden=""[^>]*data-native-protocol-tab-panel="draft"/)
+  const final=html.match(/<div[^>]*role="tabpanel"[^>]*data-native-protocol-tab-panel="final"[^>]*>/)?.[0]
+  assert.ok(final);assert.doesNotMatch(final,/\bhidden=/)
+  const draftIndex=html.indexOf('data-native-protocol-tab-panel="draft"'),finalIndex=html.indexOf('data-native-protocol-tab-panel="final"')
+  assert.ok(html.indexOf(original)>draftIndex&&html.indexOf(original)<finalIndex)
+  assert.ok(html.indexOf('data-native-protocol-field=')>finalIndex)
+  assert.match(render(actual,snapshot(actual)),/data-native-protocol-tab="draft"/,'draft tab remains available before first answer')
+ }
+})

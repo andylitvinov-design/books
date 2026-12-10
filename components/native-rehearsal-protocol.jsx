@@ -1,5 +1,5 @@
 'use client'
-import {useCallback,useEffect,useImperativeHandle,useRef,useState} from 'react'
+import {useCallback,useEffect,useImperativeHandle,useId,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver} from '@/lib/coaching/native-journal-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
@@ -33,6 +33,35 @@ export function NativeDraftProtocolHistory({spec,snapshot}){
    <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{attempt.text}</p>
   </li>)}</ol>
  </section>
+}
+// The history and field checklist remain mounted under the same session controller.
+const protocolTabsCopy={
+ ru:{label:'Протокол сессии',final:'Чистовой',draft:'Черновой',empty:'Исходные ответы появятся здесь по ходу разговора.'},
+ en:{label:'Session protocol',final:'Reviewed',draft:'Draft',empty:'Original replies will appear here during the conversation.'},
+ es:{label:'Protocolo de sesión',final:'Revisado',draft:'Borrador',empty:'Las respuestas originales aparecerán aquí durante la conversación.'}
+}
+export function NativeProtocolTabs({spec,snapshot,children}){
+ const t=protocolTabsCopy[spec.locale]||protocolTabsCopy.en,id=useId()
+ const [tab,setTab]=useState('final')
+ const select=(value)=>setTab(value)
+ function onKeyDown(event){
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return
+  event.preventDefault()
+  const next=event.key==='Home'?'final':event.key==='End'?'draft':tab==='final'?'draft':'final'
+  select(next)
+  event.currentTarget.querySelector('[data-native-protocol-tab="'+next+'"]')?.focus()
+ }
+ return <>
+  <div className={styles.protocolTabs} role="tablist" aria-label={t.label} onKeyDown={onKeyDown}>
+   {['final','draft'].map(value=><button key={value} type="button" role="tab" id={id+'-'+value+'-tab'} aria-controls={id+'-'+value+'-panel'} aria-selected={tab===value} tabIndex={tab===value?0:-1} data-native-protocol-tab={value} onClick={()=>select(value)}>{t[value]}</button>)}
+  </div>
+  <div className={styles.protocolTabPanel} role="tabpanel" id={id+'-draft-panel'} aria-labelledby={id+'-draft-tab'} tabIndex={0} hidden={tab!=='draft'} data-native-protocol-tab-panel="draft">
+   {snapshot?.draftAttempts?.length?<NativeDraftProtocolHistory spec={spec} snapshot={snapshot}/>:<p>{t.empty}</p>}
+  </div>
+  <div className={styles.protocolTabPanel} role="tabpanel" id={id+'-final-panel'} aria-labelledby={id+'-final-tab'} tabIndex={0} hidden={tab!=='final'} data-native-protocol-tab-panel="final">
+   {children}
+  </div>
+ </>
 }
 export function ProtocolFieldChecks({ru,row,checked,persisted}){
  const recorded=Boolean(row)
@@ -110,7 +139,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
   <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{visibleFields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}{invalidated.size>0&&<> · {ru?'Требуют уточнения: ':'Need clarification: '}{invalidated.size}</>}</p>
   {!rows.length&&<p>{running?(ru?'Ответы появятся в полях по ходу разговора.':'Answers will appear in these fields during the conversation.'):(ru?'Шаблон занятия загружен. Ответы появятся после начала диалога.':'Session template loaded. Answers will appear once the conversation begins.')}</p>}
   {entrySection||<p className={styles.compactSummary} data-native-entry-check-pending>{ru?'Фаза 0 · Проверка сессии: ожидает подтверждения сохранения.':'Phase 0 · Session entry: awaiting confirmed storage.'}</p>}
-  <NativeDraftProtocolHistory spec={spec} snapshot={snapshot}/>
+  <NativeProtocolTabs key={sessionId||"pending"} spec={spec} snapshot={snapshot}>
   {compactGroups.map(group=>{
    // Render the exact selected lesson template independently of speech capture.
    const fields=visibleFields.filter(field=>group.fields.includes(field.id))
@@ -134,13 +163,14 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
   {status.state==='saving'&&<p role="status">{t.saving}</p>}
   {status.state==='saved'&&storedCount>0&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook?program=express-relax#express-protocol-'+spec.coachId}>{t.archive}</a></p>}
   {status.state==='error'&&<><p role="alert">{t.error}</p><button className={styles.save} type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
+  </NativeProtocolTabs>
  </section>
  return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={lesson?spec.version:undefined} aria-label={t.title}>
   {lesson&&<h3>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>}
   <p>{t.notice}</p>
   <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{visibleFields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}{invalidated.size>0&&<> · {ru?'Требуют уточнения: ':'Need clarification: '}{invalidated.size}</>}</p>
   {entrySection||<p className={styles.compactSummary} data-native-entry-check-pending>{ru?'Фаза 0 · Проверка сессии: ожидает подтверждения сохранения.':'Phase 0 · Session entry: awaiting confirmed storage.'}</p>}
-  <NativeDraftProtocolHistory spec={spec} snapshot={snapshot}/>
+  <NativeProtocolTabs key={sessionId||"pending"} spec={spec} snapshot={snapshot}>
   {spec.stages.filter(stage=>!lesson||visibleFields.some(field=>field.stage===stage.id)).map(stage=>{
    const fields=visibleFields.filter(field=>field.stage===stage.id)
    return <section key={stage.id} className={styles.stage} data-native-protocol-stage={stage.id}>
@@ -162,6 +192,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
   {status.state==='saving'&&<p role="status">{t.saving}</p>}
   {status.state==='saved'&&storedCount>0&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook'+(lesson?'?program=express-relax#express-protocol-'+spec.coachId:'')}>{t.archive}</a></p>}
   {status.state==='error'&&<><p role="alert">{t.error}</p><button className={styles.save} type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
+  </NativeProtocolTabs>
 
  </section>
 }
