@@ -1258,6 +1258,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.lastInputEnd=null
     r.ready=false
     r.liveToken=token
+    if(!resume)r.player?.setVoicePreferences(token.voicePreferences)
     phaseChange('loading')
     const setupTimer=setTimeout(()=>{
       if(!r.ready&&!r.ended&&r.socket===socket){

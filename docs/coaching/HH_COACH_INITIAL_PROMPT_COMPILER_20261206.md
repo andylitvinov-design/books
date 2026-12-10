@@ -37,3 +37,8 @@ The private trusted Anti-Stress relay uses the same existing editorial read in p
 
 CI follow-up: the text-mediated voice path renders a compact projection of the same profile (maximum 300 characters in the current catalogue), within the prior Groq envelope and without relaxing any client/server message limits. Streaming preserves this projection instead of adding a competing universal sentence/word quota. The duplex contract tests assert configurable soft targets and Director preservation, and the exhaustive registered persona/course test verifies stream preservation.
 \n
+## Phase 0 single audible reply — 2026-12-09
+
+After an independently verified final human restart/continue choice, reuse the PCM already delivered by the corresponding Gemini Live turn, independent of literal coach wording or optional semantic tool presence. The application acknowledgement cue is a fallback only for undelivered native audio or an explicit on-screen choice. Provider completion, playback drain, unchanged checkpoint and persisted entry remain mandatory. A verified restart uses the explicit START marker `NAVIGATION_RESTART_CONFIRMED=1`, begins the registered scenario at its first required step, and never repeats the navigation acknowledgement, greeting or introduction. Independent work/practice permissions remain required; navigation does not supply them. Existing fresh starts and pinned editions remain unchanged.
+
+Reconciled with production #6533: its direct tool-free fast path for explicit choices is retained for latency; the optional semantic tool remains for indirect choices. Both use the same delivered PCM retirement rule, so a natural or extended acknowledgement does not trigger an extra generation. The older exact-caption helper is diagnostic only.

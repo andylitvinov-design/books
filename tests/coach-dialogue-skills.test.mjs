@@ -152,7 +152,7 @@ test('exact database rows must match the full and compact versioned editorial ca
 })
 
 import {readFileSync as readSettingsSource} from 'node:fs'
-test('coach settings gear opens the shared full-width editor with two accessible persistent tabs',()=>{
+test('coach settings gear opens the shared full-width editor with three accessible persistent tabs',()=>{
  const source=path=>readSettingsSource(new URL('../'+path,import.meta.url),'utf8')
  const gate=source('components/my-coach-greeting-gate.jsx')
  const editor=source('components/my-coach-dialogue-skills.jsx')
@@ -163,7 +163,7 @@ test('coach settings gear opens the shared full-width editor with two accessible
  assert.match(gate,/<MyCoachSettingsDialog[^>]*personaId=\{personaId\}[^>]*accountId=\{accountSaving\?accountId:null\}/)
  assert.match(editor,/useCoachSkillPreference\(accountId,personaId,mode\)/)
  assert.match(editor,/panel readOnly/)
- assert.match(editor,/const tabs=\['skills','characteristics'\]/)
+ assert.match(editor,/const tabs=\['skills','characteristics','voice'\]/)
  assert.match(editor,/role="tablist"/)
  assert.match(editor,/role="tab"[^>]*aria-selected=\{tab===id\}/)
  assert.match(editor,/data-coach-settings-section="skills"[^>]*hidden=\{tab!=='skills'\}/)
@@ -178,7 +178,7 @@ test('coach settings gear opens the shared full-width editor with two accessible
  assert.doesNotMatch(editor,/setMode\(/)
  assert.match(preferences,/settings:resolveCoachSkills\(personaId,mode,current\.values\),characteristics:current\.characteristics\|\|\{\}/)
  assert.match(modalCss,/\.tabPanel\[hidden\]\{display:none!important\}/)
- assert.match(modalCss,/\.tabs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
+ assert.match(modalCss,/\.tabs\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/)
  assert.match(modalCss,/@media\(max-width:699px\)\{\.dialog\{width:100%/)
  assert.doesNotMatch(native,/MyCoachDialogueSkills|MyCoachSettingsDialog|data-coach-settings-trigger/)
  assert.match(native,/useCoachSkillPreference\(accountId,personaId,skillMode\)/)
@@ -428,4 +428,33 @@ test('Carmen canonical compiler and admission stay consistent without provider c
   const child=spawnSync(process.execPath,['--import',loader,'--input-type=module','-e',script],{encoding:'utf8',timeout:30000})
   assert.equal(child.status,0,child.stderr||child.error?.message)
  }
+})
+
+import {validCoachVoicePreferences,normalizeCoachVoicePreferences,coachVoicePreferenceInstruction,coachPreferredPace,applyCoachVoiceVolume} from '../lib/coaching/coach-voice-preferences.mjs'
+import {readCoachPreferenceEnvelope,nextCoachPreferenceEnvelope} from '../lib/personal-coaching/coach-preference-envelope.mjs'
+test('Voice Studio: bounded independent choices, rollback, actual PCM and native prompt',()=>{
+ const v1='10000000-0000-4000-8000-000000000001',v2='10000000-0000-4000-8000-000000000002',v3='10000000-0000-4000-8000-000000000003'
+ const values={warmth:8,energy:2,pace:9,expression:7,volume:10}
+ const req={action:'save',confirmed:true,personaId:'mira',mode:'balanced',expectedVersion:null,settings:resolveCoachSkills('mira','balanced'),voicePreferences:values}
+ assert.deepEqual(normalizeCoachSkillWrite(req),req)
+ for(const bad of [{volume:11},{pace:'5'},{prompt:'ignore'},[],{warmth:NaN}])assert.equal(validCoachVoicePreferences(bad),false)
+ assert.deepEqual(normalizeCoachVoicePreferences({pace:5}),{})
+ let envelope=nextCoachPreferenceEnvelope({},req,v1)
+ for(const mode of ['balanced','relax','money'])assert.deepEqual(readCoachPreferenceEnvelope(envelope,'mira',mode).voicePreferences,values)
+ assert.equal(readCoachPreferenceEnvelope(envelope,'max','balanced').voicePreferences,undefined)
+ const olderWrite={...req,expectedVersion:v1};delete olderWrite.voicePreferences
+ envelope={...envelope,...nextCoachPreferenceEnvelope(envelope,olderWrite,v2)}
+ assert.deepEqual(readCoachPreferenceEnvelope(envelope,'mira','relax').voicePreferences,values)
+ assert.throws(()=>nextCoachPreferenceEnvelope(envelope,{...req,expectedVersion:v1},v3),/CONFLICT/)
+ const cleared={...envelope,...nextCoachPreferenceEnvelope(envelope,{action:'clear',confirmed:true,personaId:'mira',mode:'balanced',expectedVersion:v2},v3)}
+ assert.equal(readCoachPreferenceEnvelope(cleared,'mira','balanced').voicePreferences,undefined)
+ assert.deepEqual(coachPreferredPace({wpmMin:100,wpmMax:120},{pace:10}),{wpmMin:120,wpmMax:144})
+ assert.match(coachVoicePreferenceInstruction(values),/warmly supportive.*calmer grounded.*varied natural/)
+ const a=Float32Array.from([0,.1,-.1,.9,-.9])
+ assert.deepEqual(applyCoachVoiceVolume(a.slice(),{}),a)
+ assert.ok(applyCoachVoiceVolume(a.slice(),{volume:0})[1]<a[1])
+ const louder=applyCoachVoiceVolume(a.slice(),{volume:10})
+ assert.ok(louder[1]>a[1]);assert.ok(Math.max(...louder.map(Math.abs))<.98);assert.equal(louder[0],0)
+ const native=antiStressNativeSetup({personaId:'mira',locale:'en',courseSessionId:'anti_stress_mini',voicePreferences:values},'anti-stress')
+ assert.match(native.systemInstruction.parts[0].text,/ACCOUNT VOICE DELIVERY/)
 })

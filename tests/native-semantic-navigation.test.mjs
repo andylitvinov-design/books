@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_TOOL,nativeNavigationDeclaration,nativeSemanticNavigationEnabled,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeExplicitNavigationFallback,nativeNavigationResponse,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement,takeNativeNavigationRepair} from '../lib/coaching/native-semantic-navigation.mjs'
-import {geminiOwnerPracticeSetup} from '../lib/coaching/gemini-live-transport.mjs'
+import {NATIVE_SEMANTIC_NAVIGATION,NATIVE_NAVIGATION_TOOL,nativeNavigationDeclaration,nativeSemanticNavigationEnabled,readNativeNavigationCall,proposeNativeNavigation,completeNativeNavigation,nativeExplicitNavigationFallback,nativeDirectNavigationFastCue,nativeNavigationAckMatches,nativeNavigationResponse,nativeSemanticNavigationCue,nativeSemanticNavigationAcknowledgement,takeNativeNavigationRepair} from '../lib/coaching/native-semantic-navigation.mjs'
+import {geminiOwnerPracticeSetup,geminiLiveStartMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
 import {readFileSync} from 'node:fs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
-import {directResumeAcknowledgementText,directResumeAcknowledgementMatches,resumeLiveNavigationCue,resumeChoiceInstruction} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {directResumeAcknowledgementText,directResumeAcknowledgementMatches,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,resumeLiveNavigationCue,resumeChoiceInstruction} from '../lib/coaching/native-resume-voice-choice.mjs'
 
 const socket={}
 const ctx={pending:true,humanSpeech:true,allowContinue:true,ready:true,socket,generation:1}
@@ -47,7 +47,7 @@ test('the initial cue has no fixed confirmation phrase; the acknowledgement asks
  const recovery={kind:'resume',entry:{id:'private-id',revision:2},cursor:'f0'}
  const preview={id:'private-id',revision:2,fields:[{id:'a'}],rows:[{fieldId:'a',status:'candidate',value:'PRIVATE'}]}
  const cue=nativeSemanticNavigationCue('ru','merlin',true,false,null,recovery,preview).clientContent.turns[0].parts[0].text
- assert.match(cue,/no prescribed words or repeated confirmation/)
+ assert.match(cue,/No prescribed words or repeated confirmation for the initial question/)
  assert.doesNotMatch(cue,/PRIVATE|private-id|Хотите продолжить/)
  assert.match(nativeSemanticNavigationAcknowledgement('ru','restart').clientContent.turns[0].parts[0].text,/Do not ask a question/)
 })
@@ -95,7 +95,7 @@ test('missing optional navigation tool cannot strand a clear final voice choice'
 test('pending recovery exposes explicit choice and archived fields separately from active review',()=>{
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(host,/nativeExplicitNavigationFallback\(row,r.locale,navigationContext\)/)
- assert.match(host,/action&&nativeAckMatches&&navigation\?\.delivered&&r.semanticNavigationAck/)
+ assert.match(host,/reuseNativeNavigationAcknowledgement\(action,navigation,r.semanticNavigationAck\)/)
  assert.match(host,/data-native-resume-choice open>/)
  assert.match(host,/data-native-entry-awaiting-choice/)
  assert.match(host,/data-native-recovery-protocol-preview/)
@@ -123,7 +123,7 @@ test('direct Phase 0 plays first native PCM before final ASR without authorizing
  const legacy=new NativeCoachInputGate();legacy.userSpeech=true
  assert.deepEqual(legacy.filterNavigationReply({interimInputTranscription:{text:'continue'}},['pcm'],0,()=>null).audio,[])
 })
-test('same-turn direct acknowledgement replaces redundant generation only for matching final words',()=>{
+test('legacy exact caption matching is diagnostic, not the navigation playback gate',()=>{
  for(const locale of ['ru','en'])for(const action of ['continue','restart']){
   const phrase=directResumeAcknowledgementText(locale,action)
   assert.equal(directResumeAcknowledgementMatches({role:'coach',text:phrase},locale,action),true)
@@ -132,5 +132,73 @@ test('same-turn direct acknowledgement replaces redundant generation only for ma
   assert.equal(directResumeAcknowledgementMatches({role:'coach',text:directResumeAcknowledgementText(locale,action==='continue'?'restart':'continue')},locale,action),false)
   assert.match(resumeLiveNavigationCue(locale,'merlin',true,false,null,null,null).clientContent.turns[0].parts[0].text,/immediately in this same native audio reply/)
  }
- assert.match(resumeChoiceInstruction(),/speak the supplied short acknowledgement immediately/)
+ assert.match(resumeChoiceInstruction(),/speak a short natural acknowledgement immediately/)
+})
+
+test('Phase 0 common choices bypass blocking tool and reuse the already spoken acknowledgement',()=>{
+ for(const [locale,phrase,action] of [['ru','Давай заново.','restart'],['ru','Давайте продолжим.','continue'],['en','Start over.','restart'],['en','Continue please.','continue']]){
+  const accepted=nativeExplicitNavigationFallback(row(phrase),locale,ctx)
+  const coach={role:'coach',text:directResumeAcknowledgementText(locale,action)}
+  assert.equal(accepted,action)
+  assert.equal(nativeNavigationAckMatches(accepted,coach,locale),true)
+  assert.equal(nativeNavigationAckMatches(null,coach,locale),false)
+  assert.equal(nativeNavigationAckMatches(accepted,{...coach,rejected:true},locale),false)
+  assert.equal(nativeNavigationAckMatches(accepted,{role:'client',text:coach.text},locale),false)
+  assert.equal(nativeNavigationAckMatches(accepted,{...coach,text:directResumeAcknowledgementText(locale,action==='restart'?'continue':'restart')},locale),false)
+  assert.equal(nativeNavigationAckMatches(accepted,{role:'coach',text:'A natural acknowledgement.'},locale,{semanticCandidate:true}),true)
+  const prompt=nativeDirectNavigationFastCue(locale,true)
+  assert.match(prompt,/without calling any tool/)
+  assert.ok(prompt.includes(JSON.stringify(coach.text)))
+  assert.match(nativeDirectNavigationFastCue(locale,false),/Continue is unavailable/)
+  assert.ok(!nativeDirectNavigationFastCue(locale,false).includes(JSON.stringify(directResumeAcknowledgementText(locale,'continue'))))
+ }
+ const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(host,/if\(!r.semanticNavigationAck\)\{r.semanticNavigationAck=createResumeAcknowledgement\(\{startOnComplete:true\}\);r.recoveryAck=r.semanticNavigationAck\}/)
+ assert.doesNotMatch(host,/if\(!semantic\|\|r.semanticNavigation\)\{\s*if\(!r.semanticNavigationAck\)/)
+ assert.match(host,/reuseNativeNavigationAcknowledgement\(action,navigation,r.semanticNavigationAck\)/)
+ assert.match(host,/acknowledgement.complete\(r.player.playing\)\s*void r.resolveRecovery\(action,'voice',acknowledgement\)/)
+})
+
+test('Merlin restart: reuse the delivered natural native turn, not a second generation',async()=>{
+ for(const [locale,phrase,reply,action] of [
+  ['ru','Давай заново.','Хорошо, давайте начнём заново. Рад, что наши пути сегодня встретились.','restart'],
+  ['ru','Продолжим.','Конечно, продолжим с того места, где остановились.','continue'],
+  ['en','Start over.','Absolutely, a fresh start.','restart'],
+  ['en','Continue please.','Sure, let us pick up there.','continue']
+ ]){
+  const gate=new NativeCoachInputGate();gate.userSpeech=true
+  const choose=()=>null
+  const first=gate.filterNavigationReply({inputTranscription:{text:phrase,finished:true},outputTranscription:{text:reply}},['pcm'],0,choose,{streamDirect:true})
+  const end=gate.filterNavigationReply({turnComplete:true},[],10,choose,{streamDirect:true})
+  const explicit=nativeExplicitNavigationFallback(row(phrase),locale,ctx)
+  assert.equal(explicit,action)
+  assert.equal(first.delivered,true)
+  assert.equal(end.delivered,true)
+  assert.equal(directResumeAcknowledgementMatches({role:'coach',text:reply},locale,action),false)
+  let timerCount=0
+  const ack=createResumeAcknowledgement({startOnComplete:true,schedule:()=>{timerCount++;return 1},cancel:()=>{}})
+  ack.noteAudio()
+  assert.equal(timerCount,0)
+  assert.equal(reuseNativeNavigationAcknowledgement(explicit,end,ack),true)
+  ack.complete(true)
+  assert.equal(timerCount,1)
+  ack.playbackEnd()
+  assert.equal(await ack.promise,true)
+  for(const bad of [{delivered:false},{delivered:true,rejected:true}])assert.equal(reuseNativeNavigationAcknowledgement(explicit,bad,ack),false)
+  assert.equal(reuseNativeNavigationAcknowledgement(null,end,ack),false)
+  assert.equal(reuseNativeNavigationAcknowledgement(explicit,end,null),false)
+ }
+})
+test('verified restart enters the registered scenario without a second confirmation',()=>{
+ const text=geminiLiveStartMessage({restartConfirmed:true}).clientContent.turns[0].parts[0].text
+ assert.match(text,/NAVIGATION_RESTART_CONFIRMED=1/)
+ assert.match(text,/Do not acknowledge the restart again/)
+ assert.match(text,/first required step/)
+ assert.match(text,/registered invitation directly/)
+ assert.match(text,/navigation is not consent/)
+ assert.doesNotMatch(geminiLiveStartMessage().clientContent.turns[0].parts[0].text,/NAVIGATION_RESTART_CONFIRMED/)
+ const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(host,/geminiLiveStartMessage\(\{restartConfirmed:r\.entryData\?\.action==='restart'&&r\.recoveryAcknowledged===true\}\)/)
+ assert.doesNotMatch(host,/directResumeAcknowledgementMatches/)
+ assert.match(host,/createResumeAcknowledgement\(\{startOnComplete:true\}\)/)
 })

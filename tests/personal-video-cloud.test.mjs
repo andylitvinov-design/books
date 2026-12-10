@@ -7,6 +7,7 @@ import {NextRequest,NextResponse} from 'next/server.js'
 import * as publicHtmlSnapshotPolicy from '../lib/public-html-snapshot-policy.mjs'
 import {personalVideoStorageCsp} from '../lib/app/personal-video-storage-csp.mjs'
 import {coachVideoPilotPath,configuredCoachVideoOrigin} from '../lib/coaching/coach-video-sources.mjs'
+import { ownerCaesarDialogueCsp } from '../lib/coaching/owner-caesar-video-csp.mjs'
 import {inspectPersonalVideoFile,personalVideoDuration,validPersonalVideoDuration} from '../lib/app/personal-video-file-contract.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 const server=read('lib/app/personal-videos.js')
@@ -64,6 +65,7 @@ function mediaMiddleware(env){
     './lib/app/admin-auth-refresh':{refreshAdminAuth:async()=>[]},
     './lib/app/personal-video-storage-csp.mjs':{personalVideoStorageCsp},
     './lib/coaching/coach-video-sources.mjs':{coachVideoPilotPath,configuredCoachVideoOrigin:()=>configuredCoachVideoOrigin(env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED||'',env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN||'')},
+    './lib/coaching/owner-caesar-video-csp.mjs': { ownerCaesarDialogueCsp },
     './lib/instant-home-policy.mjs':{instantHomeLocale:()=>null},
   }
   const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env:{HH_PUBLIC_HTML_STATIC_PILOT:'true',...env}},
@@ -94,6 +96,27 @@ test('actual cabinet and Studio policies allow private images and signed uploads
       assert.ok(!csp['connect-src'].includes('*'))
     }
   }
+})
+test('actual native Caesar document CSP admits only the approved transport scope',async()=>{
+  const env={NODE_ENV:'production',VERCEL_ENV:'production',HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',
+    NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',
+    HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true'}
+  const origins=['wss://api.simli.ai','https://api.simli.ai','wss://*.livekit.cloud','https://*.livekit.cloud']
+  const enabled=mediaMiddleware(env)
+  for(const locale of ['en','ru']){
+    const policy=await browserPolicy(enabled,'/'+locale+'/coaching/sessions')
+    for(const origin of origins)assert.ok(policy['connect-src'].includes(origin),origin)
+    assert.ok(policy['media-src'].includes('blob:'))
+    assert.deepEqual(policy['frame-ancestors'],["'none'"])
+    assert.deepEqual(policy['object-src'],["'none'"])
+  }
+  for(const path of ['/es/coaching/sessions','/en/my-coach','/ru/app/messages','/admin/videos']){
+    const policy=await browserPolicy(enabled,path)
+    for(const origin of origins)assert.ok(!policy['connect-src'].includes(origin),path+' '+origin)
+  }
+  const disabled=mediaMiddleware({...env,HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'false'})
+  const policy=await browserPolicy(disabled,'/en/coaching/sessions')
+  for(const origin of origins)assert.ok(!policy['connect-src'].includes(origin),origin)
 })
 test('private media CSP retains exact-route and configured-project boundaries',async()=>{
   const api='https://abcdefghijklmnopqrst.supabase.co'

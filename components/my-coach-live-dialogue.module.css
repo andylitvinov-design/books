@@ -2243,3 +2243,10 @@
 .sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-dialogue-stage=past]{background:#68b99b;outline:none}
 .sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-dialogue-stage=current]{background:#078365;outline:1px solid #078365;outline-offset:2px}
 .sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-dialogue-stage=next]{background:#dfdfd9;outline:none}
+
+/* A native session has its own Back action inside the portrait. The beige
+   brand/language bar belongs to the presentation and returns on Back.
+   Only hide it when that real replacement control is present. */
+.root[data-my-coach-immersive-session]:has(> [data-my-coach-greeting-gate] [data-coach-native-entry-panel] [data-native-hero-back])>.sessionTopbar{
+  display:none!important;
+}

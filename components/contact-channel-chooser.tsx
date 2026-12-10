@@ -15,6 +15,7 @@ import { telegramEnquiryUrlFromWhatsApp } from "@/lib/whatsapp-enquiry";
 import { readOrganicEventReferral, withOrganicEventReferral } from "@/lib/organic-event-referrals";
 import { readPaidAdReferral, withPaidAdReferral } from "@/lib/paid-ad-referrals";
 import { RECEIPT_SESSION_KEY } from "@/lib/practitioners/enquiry-receipt.mjs";
+import { startBookingStatusRequest } from "@/lib/browser/optional-document-json-get.js";
 import styles from "./contact-channel-chooser.module.css";
 import {MandatoryMessengerActions} from "@/components/mandatory-messenger-actions";
 import {websiteMessengerOnlyUi} from "@/lib/crm/website-messenger-only.mjs";
@@ -286,58 +287,18 @@ export function ContactChannelChooser({
   // to unlock the cart. Only the original signed HttpOnly cookie + RLS can read
   // the practitioner's confirmed booking status.
   useEffect(() => {
-    const expectedPath = "/" + locale + "/services/alchemy-of-soul";
-    if (!bookingSku || pathname !== expectedPath) return;
-    let active = true;
-    let frame = 0;
-    let request: AbortController | null = null;
-    const current = () => active && window.location.pathname === expectedPath &&
-      document.visibilityState === "visible";
-    const cancel = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      request?.abort();
-      request = null;
-    };
-    const refresh = () => {
-      cancel();
-      if (!current()) return;
-      // React may mount an outgoing tree during a rapid history restore.
-      // Wait for the committed visible frame; never start a stale fetch.
-      frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => {
-          if (!current()) return;
-          const controller = new AbortController();
-          request = controller;
-          void fetch("/api/service-enquiries/booking-status", {
-            credentials: "same-origin", cache: "no-store", signal: controller.signal,
-          }).then(response => response.ok ? response.json() : null)
-            .then(status => {
-              if (!current() || controller.signal.aborted || request !== controller ||
-                  !status || status.bookingSku !== bookingSku ||
-                  !/^HH-[A-F0-9]{12}$/.test(status.referenceCode || "")) return;
-              setSaved({ saved: true, referenceCode: status.referenceCode });
-              setBookingConfirmed(status.booked === true);
-              setBookingStartsAt(status.booked === true && typeof status.startsAt === "string" ? status.startsAt : null);
-            }).catch(() => { /* No signed proof, navigation cancellation or offline: never unlock payment. */ });
-        });
-      });
-    };
-    const hide = () => { cancel(); };
-    const visibility = () => { if (current()) refresh(); else cancel(); };
-    const restore = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", restore);
-    document.addEventListener("visibilitychange", visibility);
-    refresh();
-    return () => {
-      active = false;
-      cancel();
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", restore);
-      document.removeEventListener("visibilitychange", visibility);
-    };
-  }, [bookingSku, enquiryResetKey, pathname, locale]);
+    if (!bookingSku) return;
+    const request = startBookingStatusRequest((status: {
+      bookingSku?: string; referenceCode?: string; booked?: boolean; startsAt?: unknown;
+    }) => {
+      if (!status || status.bookingSku !== bookingSku ||
+          typeof status.referenceCode !== "string" || !/^HH-[A-F0-9]{12}$/.test(status.referenceCode)) return;
+      setSaved({ saved: true, referenceCode: status.referenceCode });
+      setBookingConfirmed(status.booked === true);
+      setBookingStartsAt(status.booked === true && typeof status.startsAt === "string" ? status.startsAt : null);
+    });
+    return () => request.cancel();
+  }, [bookingSku, enquiryResetKey]);
 
   async function checkBookingStatus() {
     if (!bookingSku) return;

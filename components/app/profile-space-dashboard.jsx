@@ -11,6 +11,7 @@ import { RESOURCE_TABS, ALCHEMY_TABS, DEFAULT_RESOURCE_TAB, DEFAULT_ALCHEMY_TRAC
 import { PotentialProgram, potentialProgramCopy } from '@/components/potential-program'
 import { personalServiceCopy, personalServiceImages, servicePageShared } from '@/data/personal-service-pages'
 import dynamic from 'next/dynamic'
+import {settleTherapyCatalogue} from '@/lib/browser/settle-therapy-catalogue.mjs'
 import { BUSINESS_SYLLABUS, businessReportPdf, businessSessionScreenshot } from '@/lib/app/business-daybook.mjs'
 import { BUSINESS_CONSULTING_SESSIONS, BUSINESS_CONSULTING_LABELS, BUSINESS_SLIDE_PHOTOS, BUSINESS_SLIDE_LABELS, BUSINESS_SLIDE_COPY } from '@/lib/app/business-consulting-overview.mjs'
 import {
@@ -27,7 +28,7 @@ import { ReikiProfileCourseCard, reikiLandingPath } from '@/components/reiki-pra
 // The optional therapy catalogue is loaded by the trusted client runtime only
 // after its disclosure is opened. Do not emit lazy SSR script tags for a
 // collapsed panel in the per-request nonce document.
-const AlchemyHomeopathySlides = dynamic(() => import('@/components/alchemy-soul-landing').then(mod => mod.AlchemyHomeopathySlides), {ssr:false})
+const loadAlchemyHomeopathySlides = () => import('@/components/alchemy-soul-landing').then(mod => mod.AlchemyHomeopathySlides)
 const ResourcesTalismanCatalog = dynamic(() => import('@/components/taoist-talisman-catalog').then(mod => mod.TaoistTalismanCatalog), {ssr:false})
 const resourceIcons = {pro:Sparkles,advanced:FlaskConical,talisman:Gem}
 const alchemyIcons = {'wu-xing':HeartPulse,personality:Flower2,goal:Target}
@@ -313,6 +314,12 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   const [templeTradition,setTempleTradition] = useState('overview')
   const [serviceScrollRequest,setServiceScrollRequest] = useState(null)
   const [therapyCatalogueRequested,setTherapyCatalogueRequested] = useState(false)
+  const [therapyCatalogue,setTherapyCatalogue] = useState(null)
+  const AlchemyHomeopathySlides=therapyCatalogue?.Component
+  useEffect(()=>{
+    if(!therapyCatalogueRequested)return
+    return settleTherapyCatalogue(loadAlchemyHomeopathySlides,setTherapyCatalogue)
+  },[therapyCatalogueRequested])
   function openGoalFormatDetails(id) {
     setGoalFormat(id)
     if (id==='pro') setTempleTradition('overview')
@@ -550,13 +557,17 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       </>:goalFormat==='advanced'?<>
         <PotentialProgram locale={selected} track={alchemyActive?alchemyTrack:undefined}/>
         {(!alchemyActive || alchemyTrack!=='goal') && <details key={alchemyActive?alchemyTrack:'all'} data-support-individual-therapy className={styles.expressOverview}
-          onToggle={event=>{if(event.currentTarget.open)setTherapyCatalogueRequested(true)}}>
+          data-therapy-catalogue-state={therapyCatalogue?(AlchemyHomeopathySlides?'ready':'unavailable'):therapyCatalogueRequested?'loading':'idle'}
+          onToggle={event=>{if(event.currentTarget.open&&(!alchemyActive||alchemyTrack==='wu-xing'))setTherapyCatalogueRequested(true)}}>
           <summary className={styles.expressLink}>{alchemyActive?(alchemyTrack==='wu-xing'?{en:'Individual homeopathy services',ru:'Индивидуальные услуги гомеопатии',es:'Servicios individuales de homeopatía'}:{en:'Guided imagery psychotherapy',ru:'Образная психотерапия',es:'Psicoterapia con imágenes guiadas'})[selected]:potentialProgramCopy[selected].extra}</summary>
-          {(!alchemyActive || alchemyTrack==='wu-xing') && <>
-            {therapyCatalogueRequested && <AlchemyHomeopathySlides locale={selected}/>}
+          {(!alchemyActive || alchemyTrack==='wu-xing') && (therapyCatalogue?<>
+            {AlchemyHomeopathySlides && <AlchemyHomeopathySlides locale={selected}/>}
             <ExpressProgramOverview locale={selected} copy={c} onlyPart="homeopathy"/>
             <Link className={styles.profileInsight} href={'/'+selected+'/services/psychohomeopathy'} prefetch={false}><Leaf size={23} aria-hidden="true"/>{{en:'Explore psycho-homeopathy consultation',ru:'Консультация по психогомеопатии',es:'Consulta de psico-homeopatía'}[selected]}<ArrowRight size={19} aria-hidden="true"/></Link>
-          </>}
+          </>:<>
+            <p role="status">{{en:'Loading the service catalogue…',ru:'Загружаем каталог услуг…',es:'Cargando el catálogo de servicios…'}[selected]}</p>
+            <noscript><a href={'/'+selected+'/services/alchemy-of-soul'}>{{en:'Explore Soul Alchemy',ru:'Подробнее об Алхимии души',es:'Explorar Alquimia del alma'}[selected]}</a></noscript>
+          </>)}
           {(!alchemyActive || alchemyTrack==='personality') && <ImageryTherapySlides locale={selected}/>}
         </details>}
       </>:<>

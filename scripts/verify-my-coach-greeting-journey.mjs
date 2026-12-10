@@ -384,9 +384,27 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await settingsDialog.waitFor()
     const dialogBox=await settingsDialog.boundingBox()
     assert.ok(dialogBox&&Math.abs(dialogBox.width-390)<=1.5,'Settings dialog spans the mobile screen')
-    assert.equal(await settingsDialog.getByRole('tab').count(),2)
+    const settingsTabs=['skills','characteristics','voice']
+    assert.deepEqual(await settingsDialog.getByRole('tab').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-settings-tab'))),settingsTabs)
+    const assertSettingsTab=async selected=>{
+      assert.equal(await settingsDialog.getByRole('tab',{selected:true}).count(),1)
+      for(const id of settingsTabs){
+        const tab=settingsDialog.locator('[data-coach-settings-tab="'+id+'"]')
+        const panel=settingsDialog.locator('[data-coach-settings-section="'+id+'"]')
+        const tabId=await tab.getAttribute('id'),panelId=await panel.getAttribute('id')
+        assert.ok(tabId&&panelId,'Each settings tab and panel has an ARIA identity')
+        assert.equal(await tab.getAttribute('aria-controls'),panelId)
+        assert.equal(await panel.getAttribute('aria-labelledby'),tabId)
+        assert.equal(await panel.getAttribute('role'),'tabpanel')
+        assert.equal(await tab.getAttribute('aria-selected'),String(id===selected))
+        assert.equal(await tab.getAttribute('tabindex'),id===selected?'0':'-1')
+        assert.equal(await panel.isVisible(),id===selected)
+      }
+    }
+    await assertSettingsTab('skills')
     assert.equal(await settingsDialog.locator('[data-coach-settings-section="skills"]').isVisible(),true)
     await settingsDialog.locator('[data-coach-settings-tab="characteristics"]').click()
+    await assertSettingsTab('characteristics')
     assert.equal(await settingsDialog.locator('[data-coach-settings-section="skills"]').isVisible(),false)
     assert.equal(await settingsDialog.locator('[data-coach-settings-section="characteristics"]').isVisible(),true)
     const characterFields=['archetype','style','workStyle','mission','emotionalTone','signatureQuestion','philosophy','values','relationshipRole','expression']
@@ -395,6 +413,26 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const select=settingsDialog.locator('[data-coach-character-field="'+field+'"]')
       assert.equal(await select.isVisible(),true,'Missing V4 field '+field)
       assert.ok(await select.locator('option').count()>=8,'Missing reviewed character options '+field)
+    }
+    await settingsDialog.locator('[data-coach-settings-tab="voice"]').click()
+    await assertSettingsTab('voice')
+    const voicePanel=settingsDialog.locator('[data-coach-settings-section="voice"]')
+    const voiceFields=['warmth','energy','pace','expression','volume']
+    assert.equal(await voicePanel.getByRole('slider').count(),5)
+    const voiceControls=await voicePanel.locator('[data-coach-voice-field]').evaluateAll(nodes=>nodes.map(input=>({
+      field:input.getAttribute('data-coach-voice-field'),type:input.type,min:input.min,max:input.max,step:input.step,
+      value:input.value,disabled:input.disabled,labelled:!!input.getAttribute('aria-label')?.trim(),
+    })))
+    // This signed-in fixture leaves settings GET unavailable (503). Defaults
+    // may be inspected, but neither sliders nor reset may edit an unloaded profile.
+    assert.deepEqual(voiceControls,voiceFields.map(field=>({field,type:'range',min:'0',max:'10',step:'1',value:'5',disabled:true,labelled:true})))
+    const voiceReset=voicePanel.locator('[data-coach-voice-settings] > button')
+    assert.equal(await voiceReset.count(),1)
+    assert.equal(await voiceReset.isDisabled(),true)
+    for(const [key,next] of [['Home','skills'],['ArrowRight','characteristics'],['ArrowRight','voice'],['ArrowRight','skills'],['ArrowLeft','voice'],['End','voice']]){
+      await settingsDialog.getByRole('tab',{selected:true}).press(key)
+      await assertSettingsTab(next)
+      assert.equal(await settingsDialog.locator('[data-coach-settings-tab="'+next+'"]').evaluate(node=>node===document.activeElement),true,'Settings keyboard navigation moves focus')
     }
     await settingsDialog.locator('header button').click()
     await settingsDialog.waitFor({state:'hidden'})

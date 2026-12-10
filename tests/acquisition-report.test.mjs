@@ -151,12 +151,13 @@ test('admin report remains discoverable, responsive and isolated from public/pri
 
 test('actual middleware gives the new private route no-store, noindex and isolated CSP', async () => {
   const source = read('middleware.ts')
-    .replace("from './lib/public-html-snapshot-policy.mjs'", `from ${JSON.stringify(sourceUrl('lib/public-html-snapshot-policy.mjs'))}`)
-    .replace("from './lib/coaching/coach-video-sources.mjs'", `from ${JSON.stringify(sourceUrl('lib/coaching/coach-video-sources.mjs'))}`)
     .replace("from 'next/server'", `from ${JSON.stringify(moduleUrl('next/server.js'))}`)
     .replace("from './lib/app/admin-auth-refresh'", `from ${JSON.stringify(sourceUrl('lib/app/admin-auth-refresh.js'))}`)
     .replace("from './lib/canonical-redirect'", `from ${JSON.stringify(sourceUrl('lib/canonical-redirect.js'))}`)
     .replace("from './lib/app/personal-video-storage-csp.mjs'", `from ${JSON.stringify(sourceUrl('lib/app/personal-video-storage-csp.mjs'))}`)
+    .replace("from './lib/public-html-snapshot-policy.mjs'", `from ${JSON.stringify(sourceUrl('lib/public-html-snapshot-policy.mjs'))}`)
+    .replace("from './lib/coaching/coach-video-sources.mjs'", `from ${JSON.stringify(sourceUrl('lib/coaching/coach-video-sources.mjs'))}`)
+    .replace("from './lib/coaching/owner-caesar-video-csp.mjs'", `from ${JSON.stringify(sourceUrl('lib/coaching/owner-caesar-video-csp.mjs'))}`)
     .replace("from './lib/instant-home-policy.mjs'", `from ${JSON.stringify(sourceUrl('lib/instant-home-policy.mjs'))}`)
   const { middleware } = await import(compiledModule(source))
   const { NextRequest } = await import('next/server.js')

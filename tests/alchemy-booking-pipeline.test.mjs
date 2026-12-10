@@ -71,24 +71,50 @@ test('server checks practitioner/RLS, prevents double booking and separates paym
 })
 
 
-test('automatic booking status read is scoped to the visible Alchemy route and cancels stale history reads',()=>{
+test('automatic booking status reuses the shared bounded read and retains signed booking and lifecycle guards',()=>{
   const chooser=read('components/contact-channel-chooser.tsx')
-  const start=chooser.indexOf('const expectedPath = "/" + locale + "/services/alchemy-of-soul"')
+  const helper=read('lib/browser/optional-document-json-get.js')
+  const start=chooser.indexOf('const request = startBookingStatusRequest')
   const end=chooser.indexOf('async function checkBookingStatus()',start)
-  const effect=chooser.slice(start,end)
   assert.ok(start>0&&end>start)
-  assert.match(effect,/pathname !== expectedPath/)
-  assert.match(effect,/window\.location\.pathname === expectedPath/)
-  assert.match(effect,/document\.visibilityState === "visible"/)
-  assert.match(effect,/request\?\.abort\(\)/)
-  assert.match(effect,/signal: controller\.signal/)
-  assert.match(effect,/controller\.signal\.aborted \|\| request !== controller/)
-  for(const event of ['pagehide','pageshow','visibilitychange']){
-    assert.ok(effect.includes('addEventListener("'+event+'"'))
-    assert.ok(effect.includes('removeEventListener("'+event+'"'))
-  }
-  assert.match(effect,/credentials: "same-origin", cache: "no-store"/)
+  const effect=chooser.slice(start,end)
+  assert.match(chooser,/if \(!bookingSku\) return;/)
   assert.match(effect,/status\.bookingSku !== bookingSku/)
+  assert.match(effect,/typeof status\.referenceCode !== "string"/)
   assert.match(effect,/setBookingConfirmed\(status\.booked === true\)/)
+  assert.match(effect,/return \(\) => request\.cancel\(\)/)
+  assert.match(helper,/lifecycleTarget\.__hhOptionalReadsDeparting !== true/)
+  assert.match(helper,/lifecycleTarget\.__hhOwnsHistoryEntry\?\.\(\) !== false/)
+  assert.match(helper,/addEventListener\?\.\('pagehide', onPageHide/)
+  assert.match(helper,/credentials: 'same-origin', signal: controller\.signal/)
+  assert.match(helper,/privateRead \? \{ cache: 'no-store' \}/)
   assert.match(chooser.slice(end),/async function checkBookingStatus\(\)[\s\S]*?fetch\("\/api\/service-enquiries\/booking-status"/)
+})
+
+test('shared booking read cancels a response that completes after document departure',async()=>{
+  const {startBookingStatusRequest}=await import('../lib/browser/optional-document-json-get.js')
+  const events=new Map(), seen=[]
+  const lifecycleTarget={
+    addEventListener(name,fn){events.set(name,fn)},
+    removeEventListener(name,fn){if(events.get(name)===fn)events.delete(name)}
+  }
+  let finish,signal,calls=0
+  const request=startBookingStatusRequest(v=>seen.push(v),{
+    lifecycleTarget,setTimer:()=>7,clearTimer(){},
+    fetchImpl(path,options){
+      assert.equal(path,'/api/service-enquiries/booking-status')
+      assert.equal(options.credentials,'same-origin')
+      assert.equal(options.cache,'no-store')
+      signal=options.signal;calls++
+      return new Promise(resolve=>{finish=resolve})
+    }
+  })
+  await Promise.resolve()
+  assert.equal(calls,1)
+  events.get('pagehide')()
+  assert.equal(signal.aborted,true)
+  finish({ok:true,json:async()=>({bookingSku:'personal-session-60',booked:true})})
+  await request.done
+  assert.deepEqual(seen,[])
+  assert.equal(events.size,0)
 })
