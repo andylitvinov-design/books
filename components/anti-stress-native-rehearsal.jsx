@@ -981,6 +981,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       if(!r.semanticNavigationAck){r.semanticNavigationAck=createResumeAcknowledgement({startOnComplete:true});r.recoveryAck=r.semanticNavigationAck}
       r.semanticNavigationAck.noteAudio()
       if(!r.player.append(data))throw Error()
+      r.inputGate.notePhaseZeroProgress(performance.now())
      }
      if(packet.turnComplete){
       r.turnDirector?.complete();r.inputGate.finishCoachTurn()
@@ -1308,7 +1309,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!preview)throw Error('NATIVE_PARKED_ENTRY_PREVIEW')
      r.pendingRecovery=recovery;r.started=false;r.entryReady=false;r.entrySaved=false
      r.pendingBackgroundAccent=null
-     r.recoveryAcknowledged=false;r.recoveryAction=null;r.recoverySource=null;r.resumeClarificationSent=false;clearSemanticNavigation(r)
+     r.recoveryAcknowledged=false;r.recoveryAction=null;r.recoverySource=null;r.resumeClarificationSent=false;r.phaseZeroStallRecovered=false;clearSemanticNavigation(r)
      r.inputGate.reset(performance.now());r.captionCapture.reset();r.draftInputCapture?.reset()
      if(r.configureDirector)r.turnDirector=createFreeTurnDirector({capture:{planHumanReply:()=>({instruction:'Wait silently for the separate application navigation decision. Do not speak or begin practice.',holdAudio:true}),verifiedContinuation:()=>null}})
      publish(r,{recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,releaseId:recovery.releaseId,scenarioReleaseId:recovery.scenarioReleaseId,originalCoachId:recovery.originalCoachId,previousCoachId:recovery.previousCoachId,requiresEditionChoice:false,preview},reviewAvailable:false,reviewEnabled:false})
@@ -1402,7 +1403,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(canSend())view.ownerSimliPilot.current?.schedule(samples,startAt,context,canSend)
     },
     onPlaybackClear:()=>r.view?.ownerSimliPilot.current?.clear(),
-    onStart:()=>{if(current()&&!r.parked){if(!r.inputGate.playing){r.duplex.reset();r.player.setVolume(1)}r.inputGate.playbackStart();r.practicePacer?.playbackStart(Date.now());publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(true);return}r.inputGate.playbackEnd(performance.now());r.recoveryAck?.playbackEnd();if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:r.resolvingRecovery||!r.entryReady&&!r.pendingRecovery?'thinking':'listening'})}}},onError:()=>{if(r.parkedAudioDrain){r.parkedAudioDrain.finish(false);return}if(!r.parked)stop(r,'error','playback')}
+    onStart:()=>{if(current()&&!r.parked){if(!r.inputGate.playing){r.duplex.reset();r.player.setVolume(1)}r.inputGate.playbackStart();r.practicePacer?.playbackStart(Date.now());publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(true);return}r.inputGate.playbackEnd(performance.now());if(r.pendingRecovery)r.inputGate.notePhaseZeroProgress(performance.now());r.recoveryAck?.playbackEnd();if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:r.resolvingRecovery||!r.entryReady&&!r.pendingRecovery?'thinking':'listening'})}}},onError:()=>{if(r.parkedAudioDrain){r.parkedAudioDrain.finish(false);return}if(!r.parked)stop(r,'error','playback')}
    })
    r.player.setMuted(r.outputMuted)
    const capture=chunk=>{
@@ -1442,7 +1443,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      r.view?.waveRef.current?.style.setProperty('--coach-mic-level',String(Math.min(1,level*5)))
      for(const frame of result.frames){
       const pcm=resampler.push(frame.samples)
-      if(pcm.length){const alreadyVoiced=r.inputGate.userSpeech;r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(frame.level,frame.ms);r.reviewCapture?.append(pcm,frame.level>=r.inputGate.speechThreshold);if(!alreadyVoiced&&r.inputGate.userSpeech){r.pendingBackgroundAccent=null;if(r.presentation.captionIssue)publish(r,{captionIssue:false});r.turnDirector?.humanTurn()}}
+      if(pcm.length){const alreadyVoiced=r.inputGate.userSpeech;r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(frame.level,frame.ms);if(r.pendingRecovery&&frame.level>=r.inputGate.speechThreshold)r.inputGate.notePhaseZeroProgress(performance.now());r.reviewCapture?.append(pcm,frame.level>=r.inputGate.speechThreshold);if(!alreadyVoiced&&r.inputGate.userSpeech){r.pendingBackgroundAccent=null;if(r.presentation.captionIssue)publish(r,{captionIssue:false});r.turnDirector?.humanTurn()}}
      }
     }catch{stop(r,'error','buffer')}
    }
@@ -1498,6 +1499,18 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     r.player?.setVoicePreferences(token.voicePreferences);r.token=Object.freeze(token);r.expiresAtMs=token.expiresAtMs;r.expiryMonotonic=performance.now()+Math.max(0,token.expiresAtMs-now)
    
    const tick=()=>{if(current()&&!r.earlyCompleted){
+    // A healthy socket can stop producing Phase 0 events while the local
+    // microphone turn remains open. Do not strand the on-screen choice.
+    // Never replay an unverified choice or an already audible acknowledgement.
+    if(r.pendingRecovery&&r.ready&&!r.parked&&!r.resolvingRecovery&&r.socket?.readyState===1&&!r.player?.playing&&r.inputGate.phaseZeroReplyStalled(performance.now())){
+     if(!r.inputGate.navigationAudioSent&&!r.phaseZeroStallRecovered&&r.checkpointCurrent===true&&canResumeNativePractice(r)){
+      r.phaseZeroStallRecovered=true
+      publish(r,{notice:r.locale==='ru'?'Gemini задерживает ответ. Восстанавливаем связь; выбор ещё не подтверждён.':'Gemini is taking too long to reply. Reconnecting; your choice is not yet confirmed.'})
+      reconnect(r);return
+     }
+     interruptTransport(r,'provider',r.locale==='ru'?'Gemini не завершил голосовой ответ. Выбор не подтверждён; сохранённая сессия не изменена. Выберите действие на экране или повторите подключение.':'Gemini did not complete the voice reply. Your choice is unconfirmed; the saved session is unchanged. Choose on screen or reconnect.')
+     return
+    }
     const pendingAccent=r.pendingBackgroundAccent
     // A delayed one-shot correction belongs only to the same unanswered
     // point. Its local evidence never enters the provider checkpoint.
