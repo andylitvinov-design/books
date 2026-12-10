@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit, expect } from '@playwright/test';
 import { classifyCspNavigationCancellation, traverseCspHistory } from './csp-navigation-diagnostics.mjs';
 import { verifyAboutPlayerHydration } from './about-player-hydration-probe.mjs';
+import { publicRouteFailureSummary, publicAuditHostResources } from './public-route-failure-evidence.mjs';
 
 const origin = process.env.REAUDIT_ORIGIN || 'http://127.0.0.1:3123';
 const url = new URL(origin);
@@ -27,7 +28,7 @@ const routes = [
 const volumes = ['maya-egregor-gods', 'maya-calendar', 'maya-exorcism', 'maya-mysteries'];
 async function check(name, detail, fn) {
   try { const extra = await fn(); results.push({ name, ...detail, ok: true, ...extra }); return true; }
-  catch (error) { results.push({ name, ...detail, ok: false, error: String(error.message).slice(0, 1800) }); return false; }
+  catch (error) { results.push({ name, ...detail, ok: false, errorName: error.name, error: String(error.message).slice(0, 1800) }); return false; }
 }
 async function assertCspPublicHome(page) {
   await verifyMyCoachHome(page, 'en');
@@ -174,9 +175,18 @@ async function exercise(engine, browserType, width) {
       body: JSON.stringify({ error: 'PRACTITIONERS_UNAVAILABLE' }),
     });
   });
-  const publicDiagnostics = { pageErrors: [], requests: [], responses: [], failedRequests: [], checkpoints: [], lifecycle: [], statsResponses: [], statsFetch: [] };
+  const publicDiagnostics = { pageErrors: [], requests: [], responses: [], failedRequests: [], checkpoints: [], lifecycle: [], statsResponses: [], statsFetch: [], browserEvents: [], hostResources: [] };
   let publicPhase = 'initial';
   let publicStage = 'initial';
+  const recordBrowserEvent = type => {
+    publicDiagnostics.browserEvents.push({ type, time: Date.now(), stage: publicStage });
+    if (publicDiagnostics.browserEvents.length > 16) publicDiagnostics.browserEvents.shift();
+  };
+  const captureHostResources = reason => {
+    publicDiagnostics.hostResources.push({ reason, time: Date.now(), stage: publicStage, ...publicAuditHostResources() });
+    if (publicDiagnostics.hostResources.length > 4) publicDiagnostics.hostResources.shift();
+  };
+  browser.on('disconnected', () => recordBrowserEvent('browser-disconnected'));
   await context.addInitScript({ content: catalogStatsDiagnosticSource() });
   await context.addInitScript(() => {
     if (window.top !== window) return;
@@ -202,6 +212,8 @@ async function exercise(engine, browserType, width) {
   const createPublicPage = async () => {
   const errors = [];
   const page = await context.newPage();
+  page.on('crash', () => recordBrowserEvent('page-crash'));
+  page.on('close', () => recordBrowserEvent('page-close'));
   attachCatalogStatsResponseDiagnostic(page, origin, publicDiagnostics.statsResponses);
   page.on('pageerror', error => {
     errors.push(String(error.message).slice(0, 300));
@@ -237,6 +249,7 @@ async function exercise(engine, browserType, width) {
   let publicPageState = await createPublicPage();
   let page = publicPageState.page;
   let errors = publicPageState.errors;
+  captureHostResources('public-lane-start');
   const settlePublicDocument = async stage => {
     // A previously reached Playwright networkidle state can precede hydration's
     // queued Next prefetches. Observe their actual completion after hydration,
@@ -299,6 +312,7 @@ async function exercise(engine, browserType, width) {
         console.error('[release-reaudit] ROUTE_STALLED ' + engine + '/' + width +
           ' after 90s; stage=' + publicStage);
         try {
+          captureHostResources('route-watchdog');
           // A stalled renderer cannot answer another evaluate or screenshot.
           // Preserve only bounded host-side observations before the fatal exit.
           const safeUrl = value => {
@@ -319,6 +333,9 @@ async function exercise(engine, browserType, width) {
           });
           const snapshot = {
             schema: 'HH_PUBLIC_ROUTE_STALL_V1', engine, width, route: safeUrl(path), stage: publicStage, timeoutMs: 90000,
+            firstFailure: publicDiagnostics.firstFailure || null,
+            browserEvents: publicDiagnostics.browserEvents.slice(-16),
+            hostResources: publicDiagnostics.hostResources.slice(-4),
             pendingRequests: publicPageState.pendingPublicRequests.size, pending,
             quietForMs: Date.now() - publicPageState.lastPublicRequestActivity,
             pageErrorCount: publicDiagnostics.pageErrors.length,
@@ -461,7 +478,19 @@ async function exercise(engine, browserType, width) {
       if (!routePassed) {
         // Retain the fatal route result and its evidence, then isolate later
         // routes from requests belonging to the failed, departed document.
+        publicDiagnostics.firstFailure ??= publicRouteFailureSummary(results.at(-1), { origin, stage: publicStage });
         publicDiagnostics.checkpoints.push({ type: 'route-failure', stage: publicStage, path, time: Date.now() });
+        // This synchronous host write must precede every cleanup browser RPC:
+        // a timed-out renderer can also hang evaluate/close until the watchdog.
+        try {
+          captureHostResources('first-failed-check');
+          writeFileSync(`${evidence}/${label}-${engine}-${width}-first-failure.json`, JSON.stringify({
+            schema: 'HH_PUBLIC_ROUTE_FAILURE_V1', engine, width,
+            firstFailure: publicDiagnostics.firstFailure,
+            browserEvents: publicDiagnostics.browserEvents.slice(-16),
+            hostResources: publicDiagnostics.hostResources.slice(-4),
+          }, null, 2));
+        } catch { console.error('[release-reaudit] FIRST_FAILURE_EVIDENCE_WRITE_FAILED'); }
         publicStage = 'failed-route-retirement';
         const lifecycle = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__publicAuditLifecycle') || '[]')).catch(() => []);
         publicDiagnostics.retiredDocuments ??= [];
