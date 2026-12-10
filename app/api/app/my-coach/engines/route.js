@@ -9,7 +9,7 @@ import {createRequestAuth} from '@/lib/app/session'
 import {consumeRate} from '@/lib/app/database'
 import {PRIVATE_HEADERS,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
-import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
+import {geminiCoachTextConfigForBrain} from '@/lib/coaching/gemini-coach-text.mjs'
 import {clarityLiveRelayConfig} from '@/lib/app/clarity-live-availability.js'
 
 export const runtime='nodejs'
@@ -30,8 +30,8 @@ async function handle(request){
     await consumeRate(config,{op:'app',actor:actor.id},180,60)
     if(request.method!=='GET')throw new AppError('NOT_FOUND',404)
     return auth.apply(NextResponse.json({schema:'HH_MY_COACH_ENGINES_V1',
-        gemini_free:Boolean(geminiCoachTextConfig(process.env,'gemini_free')),
-        gemini_paid:Boolean(geminiCoachTextConfig(process.env,'gemini_paid')),
+        gemini_free:Boolean(geminiCoachTextConfigForBrain(process.env,'gemini_free')),
+        gemini_paid:Boolean(geminiCoachTextConfigForBrain(process.env,'gemini_paid')),
         gemini_tts_free:false,
         gemini_tts_paid:false,
         gemini_live_free:false,
