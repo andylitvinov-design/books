@@ -79,7 +79,7 @@ test('token negotiation locks identical tool declaration on token and socket; de
 })
 
 test('missing optional navigation tool cannot strand a clear final voice choice',()=>{
- for(const [locale,phrase,action] of [['ru','Начнём заново','restart'],['ru','Ну давайте продолжим','continue'],['en','Start over','restart'],['en','Continue please','continue']]){
+ for(const [locale,phrase,action] of [['ru','Новая сессия','restart'],['ru','Продолжить сессию','continue'],['en','New session','restart'],['en','Continue the session','continue'],['ru','Начнём заново','restart'],['ru','Ну давайте продолжим','continue'],['en','Start over','restart'],['en','Continue please','continue']]){
   assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,ctx),action)
   for(const patch of [{pending:false},{humanSpeech:false},{socket:null},{generation:null}])assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,{...ctx,...patch}),null)
   assert.equal(nativeExplicitNavigationFallback({...row(phrase),rejected:true},locale,ctx),null)
@@ -262,7 +262,7 @@ test('one Phase 0 invitation and one verified acknowledgement, never replayed',a
  const {resumeChoiceText,chooseResume}=await import('../lib/coaching/native-resume-voice-choice.mjs')
  for(const locale of ['ru','en'])for(const coach of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
   const invitation=resumeChoiceText(locale,coach,true,false,null)
-  const phrase=locale==='ru'?'Да, давай заново.':'Yes, let’s start over.'
+  const phrase=locale==='ru'?'Новая сессия':'New session'
   const ack=directResumeAcknowledgementText(locale,'restart')
   const gate=createNativePhaseZeroSpeechGate()
   const send=(content,audio,opts={})=>gate.filter({content,audio},{locale,invitation,select:row=>chooseResume(row.text,locale,{humanSpeech:true}),now:1,...opts})
@@ -293,6 +293,21 @@ test('one Phase 0 invitation and one verified acknowledgement, never replayed',a
  assert.match(host,/const action=verified\.action/)
 })
 
+
+test('short Phase 0 invitation names both routes, with an unambiguous single-option continuation question',async()=>{
+ const {resumeChoiceText,resumeContinueQuestion,chooseResume}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ for(const locale of ['ru','en']){
+  const invite=resumeChoiceText(locale,'merlin',true,false,null)
+  const restart=locale==='ru'?'новая сессия':'new session'
+  assert.ok(invite.toLowerCase().includes(restart))
+  assert.ok(invite.split(/\s+/u).length<=16)
+  assert.equal(resumeContinueQuestion(invite,locale),true)
+  assert.equal(chooseResume(restart,locale,{humanSpeech:true,allowContinue:true}),'restart')
+  assert.ok(nativeDirectNavigationFastCue(locale,true).includes(restart))
+  assert.ok(directResumeAcknowledgementText(locale,'restart').split(/\s+/u).length<=4)
+  assert.ok(directResumeAcknowledgementText(locale,'continue').split(/\s+/u).length<=4)
+ }
+})
 
 test('stalled Phase 0 retains only explicit final microphone navigation, not draft or tool guesses',async()=>{
  const {createNativePhaseZeroSpeechGate}=await import('../lib/coaching/native-phase-zero-speech.mjs')
