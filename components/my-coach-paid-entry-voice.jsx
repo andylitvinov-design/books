@@ -72,10 +72,10 @@ export default function MyCoachPaidEntryVoice({accountId,programId,variant,coach
     r.processing=false;r.inputGate.beginCoachTurn()
     r.socket.send(JSON.stringify(paidEntryVoiceControlMessage('restart')));return
    }
-   if(['accept','continue'].includes(action)&&next.stage==='blocked'&&!next.error&&!next.guest){
-    r.noticeOnly=true;r.gate.close();r.gate=createPaidEntryVoiceGate(r.descriptor,{noticeOnly:true})
+   if(['accept','continue'].includes(action)&&['blocked','payment'].includes(next.stage)&&!next.error&&!next.guest){
+    r.noticeOnly=true;r.gate.close();r.gate=createPaidEntryVoiceGate(r.descriptor,{noticeOnly:next.stage==='payment'?'payment':true})
     r.inputGate.reset(performance.now());r.inputGate.beginCoachTurn()
-    r.socket.send(JSON.stringify(paidEntryVoiceControlMessage('blocked')));return
+    r.socket.send(JSON.stringify(paidEntryVoiceControlMessage(next.stage)));return
    }
    stop(r)
   }catch{stop(r,t.unavailable)}

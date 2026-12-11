@@ -39,6 +39,7 @@ test('explicit multilingual choices reject ambiguity',()=>{
 test('client view rejects fabricated payment, account change and missing proof',()=>{
  const v={accountId:'a',attemptId:'123e4567-e89b-42d3-a456-426614174000',stage:'presentation',history:'new',proof:'opaque'}
  assert.equal(readPaidCourseEntryView(v,'a').stage,'presentation')
- for(const x of [{...v,accountId:'b'},{...v,stage:'payment'},{...v,proof:null},{...v,stage:'blocked'}])assert.throws(()=>readPaidCourseEntryView(x,'a'))
- assert.equal(readPaidCourseEntryView({...v,stage:'blocked',proof:null},'a').stage,'blocked')
+ for(const x of [{...v,accountId:'b'},{...v,stage:'payment'},{...v,proof:null},{...v,stage:'blocked',proof:null}])assert.throws(()=>readPaidCourseEntryView(x,'a'))
+ assert.equal(readPaidCourseEntryView({...v,stage:'blocked'},'a').stage,'blocked')
+ assert.throws(()=>readPaidCourseEntryView({...v,stage:'blocked',proof:null},'a'))
 })

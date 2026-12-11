@@ -32,3 +32,5 @@
 .reply input{box-sizing:border-box;min-width:0;flex:1;border:1px solid #b5c6b5;border-radius:16px;padding:12px;background:white;color:#163c30;font-size:16px}
 .reply button{border:0;border-radius:16px;background:#14583f;color:white;padding:10px 14px;font-weight:700;min-height:44px;cursor:pointer}
 .reply button:disabled{opacity:.55}
+
+.entryPage{width:min(100% - 28px,480px);margin:24px auto;display:grid;gap:16px;color:#113c30}.entryPage h1{font-size:clamp(25px,7vw,34px);margin:0}.entryPage p{margin:0;line-height:1.45}.entrySelector{display:grid;gap:8px;font-weight:600}.entrySelector select,.fundingReceipt input{width:100%;box-sizing:border-box;padding:12px;border-radius:14px;border:1px solid #b5c6b5;background:white;color:#113c30;font-size:16px;min-height:48px}.fundingFacts{display:grid;gap:8px;margin:10px 0;padding:14px;border-radius:16px;background:#eaeedc}.fundingFacts div{display:flex;justify-content:space-between;gap:12px;align-items:center}.fundingFacts dt{font-size:15px;color:#34483e}.fundingFacts dd{margin:0;font-weight:700;white-space:nowrap}.fundingReceipt{display:grid;gap:8px}.details:disabled{opacity:.55;cursor:not-allowed}

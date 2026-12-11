@@ -10,6 +10,9 @@ import { getPublicCoachingCatalog } from '@/lib/coaching/public-coaching-catalog
 import {sexGuidedEntry} from '@/lib/coaching/sex-coaching-guided-catalog.mjs'
 import {sexGuidedRequested} from '@/lib/coaching/sex-coaching-guided-flow.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
+import {readPaidCourseEntryRoute} from '@/lib/coaching/scenario-modules/paid-course-entry-route.mjs'
+import MyCoachPaidEntryPage from '@/components/my-coach-paid-entry-page'
+import {renderRegisteredPaidCoachRun} from '@/lib/app/paid-coach-course-credit-access.js'
 import { resolveCoachSelection } from '@/lib/coaching/persona-registry.mjs'
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import { goalTopicById } from '@/lib/coaching/coach-program-topics.mjs'
@@ -32,7 +35,9 @@ const locales=['en','ru','es']
 export function generateStaticParams(){return locales.map(locale=>({locale}))}
 export async function generateMetadata({params,searchParams}){
  const {locale}=await params
- if((await searchParams)?.audition!==undefined)return {title:'Coach voice audition',robots:{index:false,follow:false}}
+ const query=await searchParams
+ if(query?.paidRun!==undefined||query?.paidCourse!==undefined)return {title:'My Coach · course entry',robots:{index:false,follow:false}}
+ if(query?.audition!==undefined)return {title:'Coach voice audition',robots:{index:false,follow:false}}
  if(!locales.includes(locale))return {title:'Not found',robots:{index:false}}
  return {metadataBase:metadataBaseFor(),...metadata[locale],
   alternates:{canonical:'/'+locale+'/coaching/sessions',languages:{
@@ -42,6 +47,16 @@ export default async function PublicCoachingPage({params,searchParams}){
  const {locale}=await params
  if(!locales.includes(locale))notFound()
  const query=await searchParams
+ if(query?.paidRun!==undefined){
+  const runtime=await renderRegisteredPaidCoachRun(locale,query)
+  if(!runtime)notFound()
+  return runtime
+ }
+ if(query?.paidCourse!==undefined){
+  const entry=readPaidCourseEntryRoute(locale,query)
+  if(!entry)notFound()
+  return <div className={styles.fullWidth} lang={locale} data-coaching-full-width><MyCoachPaidEntryPage selection={entry}/></div>
+ }
  if(query?.audition!==undefined){
   if(query.audition!=='1'||!['ru','en'].includes(locale)||Object.keys(query).length!==1)notFound()
   return <div className={styles.fullWidth} lang={locale} data-coaching-full-width><StagedCoachAudition locale={locale}/></div>

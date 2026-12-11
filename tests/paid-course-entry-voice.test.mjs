@@ -47,7 +47,10 @@ test('restart opens the next module on the same receipt and access notice cannot
  assert.deepEqual(notice.observe({outputTranscription:{text:next.accessUnavailable},turnComplete:true},['pcm'],{now:4}).audio,['pcm'])
  notice.invitationDrained();assert.equal(notice.phase(),'closed')
  assert.equal(notice.observe({inputTranscription:{text:'Да',finished:true},turnComplete:true},[],{humanSpeech:true,now:5}).action,null)
- for(const kind of ['start','restart','blocked'])assert.equal(JSON.stringify(paidEntryVoiceControlMessage(kind)).includes('NOT HUMAN SPEECH OR CONSENT'),true)
+ const funding=createPaidEntryVoiceGate(next,{noticeOnly:'payment'})
+ assert.deepEqual(funding.observe({outputTranscription:{text:next.paymentInvitation},turnComplete:true},['pcm'],{now:6}).audio,['pcm'])
+ funding.invitationDrained();assert.equal(funding.phase(),'closed')
+ for(const kind of ['start','restart','blocked','payment'])assert.equal(JSON.stringify(paidEntryVoiceControlMessage(kind)).includes('NOT HUMAN SPEECH OR CONSENT'),true)
 })
 test('locked voice prompt preserves identity, behavior, voice and privacy while replacing unrelated scenario',()=>{
  const original=compileCoachLivePrompt(Object.fromEntries(COACH_LIVE_PROMPT_SECTIONS.map(s=>[s.key,['ORIGINAL_'+s.key]])))

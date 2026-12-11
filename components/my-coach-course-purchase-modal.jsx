@@ -14,6 +14,8 @@ import {appFetch,getCabinetBootstrap} from '@/lib/app/client-fetch'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-public.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import MyCoachPaidEntryVoice from './my-coach-paid-entry-voice'
+import {paidCourseEntryHref} from '@/lib/coaching/scenario-modules/paid-course-entry-route.mjs'
+import MyCoachCourseFunding from './my-coach-course-funding'
 
 const copy={
  en:{paid:'Paid course',planned:'Planned course price',price:'Course price',pay:'Pay for course',details:'Course details',closed:'Payment is not open yet.',close:'Close',course:'Course'},
@@ -33,8 +35,8 @@ const entryCopy={
  es:{intro:'Presentación gratuita del curso',ask:'¿Quieres continuar?',yes:'Sí, continuar',no:'Ahora no',start:'Conocer el curso gratis',history:'Aún no se puede verificar el progreso guardado de este programa de pago.',unavailable:'La comprobación de créditos y acceso aún no está disponible. No se ha cobrado nada.'}
 }
 export function MyCoachPaidCourseIntroButton({course,lang='en',personaId,variant='standard',className}){
- const [open,setOpen]=useState(false),t=entryCopy[lang]||entryCopy.en
- return <><button type="button" className={className||styles.details} aria-haspopup="dialog" data-paid-course-intro={course.id} onClick={()=>setOpen(true)}>{t.start}</button>{open&&<MyCoachCoursePurchaseModal key={course.id+':'+variant+':'+lang+':'+(personaId||'')} course={course} lang={lang} personaId={personaId} variant={variant} onClose={()=>setOpen(false)}/>}</>
+ const t=entryCopy[lang]||entryCopy.en,href=paidCourseEntryHref(lang,course.id,variant,personaId||'unassigned')
+ return href?<Link href={href} prefetch={false} className={className||styles.details} data-paid-course-intro={course.id}>{t.start}</Link>:null
 }
 const dialogueCopy={
  en:{checking:'Checking course history…',fresh:'No saved attempt in this format.',active:'I found your saved session. Resume it or start again?',previous:'I found earlier records, but a resumable session in this format is not verified. Start a new introduction?',resume:'Resume saved session',restart:'Start again',author:'AI coach · authored text, not live voice',guest:'Free introduction · sign in to check your history',signin:'Sign in to check your course access.',login:'Open My House',access:'Checking access…',reply:'Your reply',send:'Send',clarify:'Choose one of the actions shown.',retry:'Check again',changed:'Your saved history changed. Review the current choice.',thanks:'Thank you. Before we start, I need to verify your access.'},
@@ -49,13 +51,13 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
  const title=tradition?.title||course.title,description=tradition?.description||course.description
  const [entry,setEntry]=useState({stage:'loading',history:'unavailable'})
  const [accountId,setAccountId]=useState(null),[busy,setBusy]=useState(false),[draft,setDraft]=useState(''),[feedback,setFeedback]=useState(''),[lastChoice,setLastChoice]=useState('')
- const [retry,setRetry]=useState(0),run=useRef(null),locked=useRef(false),stopPaidVoice=useRef(null)
- const presenting=['presentation','history-choice'].includes(entry.stage),paid=entry.stage==='blocked'
+ const [retry,setRetry]=useState(0),run=useRef(null),locked=useRef(false),stopPaidVoice=useRef(null),fundingContinuity=useRef(null),navigated=useRef(null)
+ const presenting=['presentation','history-choice'].includes(entry.stage),paid=['blocked','payment'].includes(entry.stage)
  const baseDetails=coachCourseLaunchHref(lang,course.id,personaId)
  const details=baseDetails&&selection!=='standard'?baseDetails+(baseDetails.includes('?')?'&':'?')+(course.id==='bright-mind-coaching'?'tradition':'variant')+'='+encodeURIComponent(selection):baseDetails
  useEffect(()=>{const dialog=ref.current;if(dialog&&!dialog.open)dialog.showModal()},[])
  useEffect(()=>{
-  const controller=new AbortController();run.current=controller;locked.current=false
+  const controller=new AbortController();run.current=controller;locked.current=false;fundingContinuity.current=null;navigated.current=null
   setEntry({stage:'loading',history:'unavailable'});setAccountId(null);setBusy(false);setDraft('');setFeedback('');setLastChoice('')
   void (async()=>{
    try{
@@ -63,7 +65,7 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
     if(controller.signal.aborted)return
     const id=boot.account.id
     const value=await appFetch('my-coach/paid-course-entry',{action:'prepare',programId:course.id,variant:selection,coachId,locale:lang},'POST',{accountId:id,signal:controller.signal})
-    if(!controller.signal.aborted){setAccountId(id);setEntry(readPaidCourseEntryView(value,id))}
+    if(!controller.signal.aborted){setAccountId(id);setEntry(readPaidCourseEntryView(value,id,lang))}
    }catch(error){
     if(!controller.signal.aborted){setAccountId(null);setEntry({stage:'presentation',history:'unavailable',guest:error?.status===401,error:error?.status!==401})}
    }
@@ -80,14 +82,30 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
   try{
    const value=await appFetch('my-coach/paid-course-entry',{action:'choice',attemptId:entry.attemptId,proof:entry.proof,choice},'POST',{accountId,signal:controller.signal})
    if(controller.signal.aborted)return
-   const next=readPaidCourseEntryView(value,accountId);setEntry(next)
+   const next=readPaidCourseEntryView(value,accountId,lang);setEntry(next)
    if(next.reason==='HISTORY_CHANGED'){setFeedback(d.changed);setLastChoice('')}
    else if(choice==='restart')setLastChoice('')
    return next
   }catch{
-   if(!controller.signal.aborted)setEntry({stage:'blocked',history:'unavailable',error:true})
+   if(!controller.signal.aborted)setEntry({...entry,stage:'blocked',error:true,retryChoice:choice})
   }finally{if(!controller.signal.aborted){locked.current=false;setBusy(false)}}
  }
+ async function recheckAccess(){
+  if(locked.current||!accountId||!entry.proof||!['payment','blocked'].includes(entry.stage))return
+  locked.current=true;setBusy(true);setFeedback('')
+  const controller=run.current
+  try{
+   const value=await appFetch('my-coach/paid-course-entry',{action:entry.retryChoice?'choice':'recheck',attemptId:entry.attemptId,proof:entry.proof,...(entry.retryChoice?{choice:entry.retryChoice}:{})},'POST',{accountId,signal:controller.signal})
+   if(controller.signal.aborted)return
+   const next=readPaidCourseEntryView(value,accountId,lang);setEntry(next)
+   if(next.reason==='HISTORY_CHANGED'){setFeedback(d.changed);setLastChoice('')}
+  }catch{if(!controller.signal.aborted)setFeedback(e.unavailable)}
+  finally{if(!controller.signal.aborted){locked.current=false;setBusy(false)}}
+ }
+ useEffect(()=>{
+  if(entry.stage!=='ready'||!entry.launchHref||navigated.current===entry.attemptId)return
+  navigated.current=entry.attemptId;stopPaidVoice.current?.();window.location.assign(entry.launchHref)
+ },[entry.stage,entry.launchHref,entry.attemptId])
  function submit(event){
   event.preventDefault()
   if(!presenting||busy)return
@@ -111,14 +129,15 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
    </div>}
    {feedback&&<p role="status" className={styles.notice}>{feedback}</p>}
   </section>:paid?<><div className={styles.conversation}><div className={styles.clientBubble}>{lastChoice==='continue'?d.resume:e.yes}</div><div className={styles.coachBubble}>{d.thanks}</div></div>
+   {entry.stage==='payment'?<MyCoachCourseFunding accountId={accountId} locale={lang} attemptId={entry.attemptId} quote={entry.walletQuote} busy={busy} onRecheck={recheckAccess} continuity={fundingContinuity}/>:<>
    <div className={styles.price}><span>{t.planned}</span><strong>{course.price}</strong></div>
    <div className={styles.actions}>
     <button type="button" className={styles.pay} disabled aria-describedby={noticeId}><ShoppingCart size={23}/>{t.pay}</button>
     <p role="status" className={styles.notice} id={noticeId}>{entry.guest?d.signin:e.unavailable}</p>
     {entry.guest&&<Link className={styles.details} href={'/'+lang+'/app'} prefetch={false} target="_blank" rel="noopener noreferrer">{d.login}<ArrowRight size={22}/></Link>}
-    {(entry.error||entry.guest)&&<button type="button" className={styles.details} onClick={()=>setRetry(v=>v+1)}>{d.retry}</button>}
+    {entry.proof?<button type="button" className={styles.details} disabled={busy} onClick={()=>void recheckAccess()}>{busy?d.access:d.retry}</button>:(entry.error||entry.guest)&&<button type="button" className={styles.details} onClick={()=>setRetry(v=>v+1)}>{d.retry}</button>}
     {details&&<Link className={styles.details} href={details} prefetch={false} onClick={()=>ref.current?.close()}><BookOpen size={23}/>{t.details}</Link>}
-   </div></>:null}
+   </div></>}{feedback&&<p role="status" className={styles.notice}>{feedback}</p>}</>:entry.stage==='ready'?<Link href={entry.launchHref} prefetch={false} className={styles.pay} onClick={()=>stopPaidVoice.current?.()}>{e.yes}<ArrowRight size={22}/></Link>:null}
   <MyCoachPaidEntryVoice accountId={accountId} programId={course.id} variant={selection} coachId={coachId} locale={lang} entry={entry} disabled={busy} onChoice={choice=>choose(choice,{source:'voice'})} stopRef={stopPaidVoice}/>
  </dialog>
 }
