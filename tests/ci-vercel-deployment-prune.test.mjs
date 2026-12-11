@@ -99,15 +99,15 @@ test('v6 uid and v13 id are recognized; mismatched identity and LIVE remain fail
  assert.equal(collected.recentDeployments.length,0);
 });
 
-// Scheduled daily storage prune must never trigger the production publisher.
+// Scheduled six-hour storage prune must never trigger the production publisher.
 
-test('daily scheduled storage prune is isolated from hourly deployment and preserves manual off/dry-run', async () => {
+test('six-hour scheduled storage prune is isolated from hourly deployment and preserves manual off/dry-run', async () => {
  const { readFileSync } = await import('node:fs');
  const workflow=readFileSync(new URL('../.github/workflows/hh-hourly-vercel-production.yml',import.meta.url),'utf8');
  assert.match(workflow,/cron: '13,43 \* \* \* \*'/);
- assert.match(workflow,/cron: '11 05 \* \* \*'/);
+ assert.match(workflow,/cron: '11 5,11,17,23 \* \* \*'/);
  assert.match(workflow,/github\.event\.schedule == '13,43 \* \* \* \*'/);
- assert.match(workflow,/github\.event\.schedule == '11 05 \* \* \*'/);
+ assert.match(workflow,/github\.event\.schedule == '11 5,11,17,23 \* \* \*'/);
  assert.match(workflow,/CLEANUP_MODE: \$\{\{ github\.event_name == 'schedule' && 'apply' \|\| inputs\.cleanup_mode \}\}/);
  assert.match(workflow,/inputs\.emergency == true && inputs\.cleanup_mode == 'off'/);
  assert.match(workflow,/jobs:\s+publish:\s+[\s\S]*?github\.event\.schedule == '13,43 \* \* \* \*'/);
@@ -115,7 +115,7 @@ test('daily scheduled storage prune is isolated from hourly deployment and prese
 });
 
 
-test('daily cleanup works with exactly six READY versions and no older pagination page',()=>{
+test('scheduled cleanup works with exactly six READY versions and no older pagination page',()=>{
  assert.equal(RETAIN_READY,6);
  const collected={recentDeployments:[],recentSeen:new Set(),readyCount:0};
  const page=appendRollbackEvidencePage({deployments:history.slice(0,RETAIN_READY),pagination:{}},collected,now);
@@ -127,4 +127,19 @@ test('daily cleanup works with exactly six READY versions and no older paginatio
  assert.equal(eligibleForDelete(history[6],opts),true,'an older unaliased release can be pruned');
  assert.equal(eligibleForDelete(history[0],opts),false,'LIVE stays protected');
  assert.throws(()=>protectedDeploymentIds(history.slice(0,RETAIN_READY-1)),/INSUFFICIENT_ROLLBACK_EVIDENCE/);
+});
+
+
+test('six-hour cleanup ticks are disjoint from every production wakeup', async () => {
+ const { readFileSync } = await import('node:fs');
+ const workflow=readFileSync(new URL('../.github/workflows/hh-hourly-vercel-production.yml',import.meta.url),'utf8');
+ const publish=workflow.slice(workflow.indexOf('  publish:'),workflow.indexOf('  cleanup:'));
+ const cleanup=workflow.slice(workflow.indexOf('  cleanup:'));
+ assert.ok(publish.includes("github.event.schedule == '13,43 * * * *'"));
+ assert.ok(!publish.includes("11 5,11,17,23 * * *"));
+ assert.ok(cleanup.includes("github.event.schedule == '11 5,11,17,23 * * *'"));
+ assert.ok(!cleanup.includes("13,43 * * * *"));
+ assert.doesNotMatch(cleanup,/vercel deploy|vercel promote|vercel build|curl[^\n]*-X POST/);
+ assert.equal(RETAIN_DAYS,1);
+ assert.equal(RETAIN_READY,6);
 });
