@@ -7,6 +7,11 @@ import {coachCourseLaunchHref,getCoachCourseLaunch} from "../lib/coach-course-la
 import {deepAntiStressCopy} from "../lib/coaching/deep-anti-stress-product.mjs";
 import {EXPRESS_RELAX_LESSONS} from "../lib/coaching/express-relax.mjs";
 import {expressRelaxSessionHref} from "../lib/coaching/express-relax-completion.mjs";
+// Independent browser expectation for owner-approved 2026-12-10 varied-rest course.
+const VARIED_REST_METHODS=Object.freeze({
+ mira:"supported-grounding",max:"gentle-muscle-release",harry:"playful-attention-shift",
+ genie:"sensory-savoring",alex:"cognitive-defusion",sofia:"regal-centering",merlin:"open-awareness"
+});
 const homeProgramIds=[...COACH_COURSE_IDS,"psychosomatics","reiki"];
 const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseLaunchHref(locale,id);
 import { createRequire } from "node:module";
@@ -184,7 +189,8 @@ for(const engine of [chromium,webkit]){
         assert.deepEqual(await lessons.evaluateAll(rows=>rows.map(row=>row.dataset.expressRelaxCoach)),EXPRESS_RELAX_LESSONS.map(row=>row.coachId),name+": coach order");
         for(const row of EXPRESS_RELAX_LESSONS){
          const lesson=overview.locator('[data-express-relax-coach="'+row.coachId+'"]');
-         assert.equal(await lesson.getAttribute("data-express-relax-method"),row.methodId,name+": Express method");
+         assert.ok(Object.hasOwn(VARIED_REST_METHODS,row.coachId),name+": known varied-rest coach");
+         assert.equal(await lesson.getAttribute("data-express-relax-method"),VARIED_REST_METHODS[row.coachId],name+": Express method");
          assert.equal(await lesson.getByRole("link").getAttribute("href"),expressRelaxSessionHref(locale,row.coachId),name+": Express activity");
         }
        }else if(id==="self-discovery"){
