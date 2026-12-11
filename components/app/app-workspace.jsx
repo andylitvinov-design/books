@@ -13,7 +13,7 @@ import AssessmentVoice from './assessment-voice'
 import useDiscoveryVoiceMode from './use-discovery-voice-mode'
 import {v13LessonForDefinition} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {v13LessonRail} from '@/lib/app/personality-v13-lesson-rail.mjs'
-import {v16InlineRunMatches} from '@/lib/app/personality-v16-inline-runner.mjs'
+import {v16InlineRunMatches,discoveryInlineRunMatches} from '@/lib/app/personality-v16-inline-runner.mjs'
 import {assessmentAudioItem} from '@/lib/assessments/assessment-audio.mjs'
 import discoveryGoldenStyles from './discovery-golden-frame.module.css'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -1796,11 +1796,14 @@ export function V16InlineRunner({owner,context,onReturn}){
     <Runner key={context.runId} id={context.runId} locale="ru" initialMode="guided" discoveryExercise={{lesson:context.navigation.lessonNumber,locale:'ru',lessonProgress:context.lessonProgress}} embeddedOwner={owner} embeddedDefinition={context.edition.definitionId} v16Context={context} onExit={onReturn} onComplete={onReturn}/>
   </SubscriptionProvider>
 }
+export function DiscoveryInlineRunner({owner,locale,context,onReturn}){
+ return <SubscriptionProvider key={owner} accountId={owner} locale={locale}><Runner key={context.runId} id={context.runId} locale={locale} initialMode="guided" discoveryExercise={{lesson:context.navigation.lessonNumber,locale,lessonProgress:context.lessonProgress}} embeddedOwner={owner} embeddedDefinition={context.edition.definitionId} v16Context={context} onExit={onReturn} onComplete={onReturn}/></SubscriptionProvider>
+}
 function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null, embeddedOwner = null, embeddedDefinition = null, lessonCompletedSlots = [], v16Context = null }) {
   const { offerAfterCompletion } = useSubscription()
   const sourceParams=useSearchParams()
   const discoveryAutoAdvance=Boolean(discoveryExercise||sourceParams.get('from')==='self-discovery')
-  const voiceScope=v16Context?'sd16:'+v16Context.navigation.lessonId:discoveryExercise?.session||(discoveryExercise?.lesson?'v13.1-l'+String(discoveryExercise.lesson).padStart(2,'0'):discoveryExercise?.exercise===3?discoveryExercise.theme:null)
+  const voiceScope=v16Context?(v16Context.courseId||'sd16')+':'+v16Context.navigation.lessonId:discoveryExercise?.session||(discoveryExercise?.lesson?'v13.1-l'+String(discoveryExercise.lesson).padStart(2,'0'):discoveryExercise?.exercise===3?discoveryExercise.theme:null)
   const [voiceMode,setVoiceMode]=useDiscoveryVoiceMode(voiceScope,discoveryExercise?.audio?'audio':'text')
   const c = locale==='es'?{...COPY.en,loading:'Abriendo tu espacio…',retry:'Reintentar',back:'Atrás',next:'Siguiente',saveExit:'Guardar y salir',saving:'Guardando…',saved:'Guardado de forma segura',unsaved:'Sin guardar',saveError:'No se ha guardado. Reintenta.',conflict:'El registro ha cambiado. Vuelve a cargar la versión guardada.',reload:'Volver a cargar',result:'Resultado',history:'Historial',tests:'Pruebas',optional:'Contexto opcional',skip:'Puedes omitirlo',nonDiagnostic:'Esta autoevaluación no es un diagnóstico.',decline:'Descartar',delete:'Eliminar',cancel:'Cancelar',error:'No se pudo completar la operación.',notFound:'No encontrado',reauth:'Vuelve a iniciar sesión.'}:COPY[locale],
     [run, setRun] = useState(null),
@@ -1856,7 +1859,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     setError(null)
     try {
       const value = await appFetch('runs/' + id,undefined,'GET',{accountId:embeddedOwner})
-      if(v16Context&&!v16InlineRunMatches(value,v16Context,embeddedOwner))throw Error('V16_RUN_UNVERIFIED')
+      if(v16Context&&!(v16Context.courseId?discoveryInlineRunMatches(value,v16Context,embeddedOwner):v16InlineRunMatches(value,v16Context,embeddedOwner)))throw Error('V16_RUN_UNVERIFIED')
       if(!v16Context&&embeddedOwner&&(value.accountId!==embeddedOwner||value.definitionId!==embeddedDefinition||!v13LessonForDefinition(getDefinitionById(value.definitionId),discoveryExercise.lesson)))throw Error('V13_RUN_UNVERIFIED')
       operation.current = null
       completion.current = null
@@ -2271,7 +2274,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       {!golden&&runnerDetails}
     </section>
   )
-  return golden?<DiscoveryGoldenFrame locale={discoveryExercise.locale} title={v16Context?v16Context.title:v13Row?v13Row.number+'/16 · '+v13Row.lesson.title[discoveryExercise.locale]:discoveryRow.title[discoveryExercise.locale]} stage={lessonRail?.stage??3} completed={lessonRail?.completed||[]} stageLabels={lessonRail?.labels||null} namedSteps={Boolean(lessonRail)} stepKey={question?.id||'context'} runner compactCourse={compactV13} onExit={compactV13?exit:undefined} exitLabel={c.saveExit} exitDisabled={busy||Boolean(operation.current)||Boolean(completion.current)} footer={compactV13?runnerActions:undefined}>{markup}</DiscoveryGoldenFrame>:markup
+  return golden?<DiscoveryGoldenFrame locale={discoveryExercise.locale} courseTitle={v16Context?.courseTitle} title={v16Context?v16Context.title:v13Row?v13Row.number+'/16 · '+v13Row.lesson.title[discoveryExercise.locale]:discoveryRow.title[discoveryExercise.locale]} stage={lessonRail?.stage??3} completed={lessonRail?.completed||[]} stageLabels={lessonRail?.labels||null} namedSteps={Boolean(lessonRail)} stepKey={question?.id||'context'} runner compactCourse={compactV13} onExit={compactV13?exit:undefined} exitLabel={c.saveExit} exitDisabled={busy||Boolean(operation.current)||Boolean(completion.current)} footer={compactV13?runnerActions:undefined}>{markup}</DiscoveryGoldenFrame>:markup
 }
 
 function profileNumber(value) {

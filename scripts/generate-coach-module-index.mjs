@@ -1,3 +1,5 @@
+import {syncCoachManifest} from './compile-coach-module-manifest.mjs'
+import {syncStandardScenarioModules} from './sync-standard-scenario-modules.mjs'
 // Deterministic static imports keep filesystem access out of the browser/runtime.
 import {readdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
@@ -21,6 +23,7 @@ export function discoverCoachModuleIds(directory=root){
  return ids
 }
 export function syncCoachModuleIndexes({check=false,directory=root}={}){
+ for(const entry of readdirSync(directory,{withFileTypes:true}))if(entry.isDirectory())syncCoachManifest(join(directory,entry.name),entry.name,{check})
  const files=generateCoachModuleIndexes(discoverCoachModuleIds(directory))
  for(const [name,content] of Object.entries(files)){
   const path=join(directory,name)
@@ -29,4 +32,8 @@ export function syncCoachModuleIndexes({check=false,directory=root}={}){
  }
  return Object.keys(files)
 }
-if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1])syncCoachModuleIndexes({check:process.argv.includes('--check')})
+if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1]){
+ const check=process.argv.includes('--check')
+ syncCoachModuleIndexes({check})
+ syncStandardScenarioModules({check})
+}
