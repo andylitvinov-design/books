@@ -476,14 +476,16 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  const duration=greeting.slice(greeting.indexOf(' const sessionSeconds='),greeting.indexOf(' const publicExpressCoach='))
  assert.ok(duration.startsWith(' const sessionSeconds=')&&duration.includes('const durationLabel='))
  const project=Function('businessLesson','businessDaybookCoachBlueprint','freshIntroduction','sessionProgram',
-  'CLARITY_COURSE_SECONDS','ANTI_STRESS_SESSION_SECONDS','mainEntry','selectedTopic','clarityCourseDay','actions','clockText','primaryLabel','lang',
+  'CLARITY_COURSE_SECONDS','ANTI_STRESS_SESSION_SECONDS','mainEntry','selectedTopic','clarityCourseDay','actions','clockText','primaryLabel','lang','modularScenario','STANDARD_SCENARIO_SECONDS',
   duration+'\nreturn {sessionSeconds,remainingSeconds}')
  const run=(overrides={})=>project(overrides.businessLesson??null,()=>({durationSeconds:1200}),
   overrides.freshIntroduction??false,overrides.program??'clarity',CLARITY_COURSE_SECONDS,ANTI_STRESS_SESSION_SECONDS,
-  overrides.entry??{kind:'new'},'clarity_day_1',id=>id==='clarity_day_1'?1:0,{minutes:String,remaining:String},String,'selected session','en')
+  overrides.entry??{kind:'new'},'clarity_day_1',id=>id==='clarity_day_1'?1:0,{minutes:String,remaining:String},String,'selected session','en',overrides.modularScenario??null,1200)
  assert.deepEqual(run(),{sessionSeconds:1200,remainingSeconds:null})
  assert.equal(run({program:'anti-stress'}).sessionSeconds,900)
  assert.equal(run({program:'goal'}).sessionSeconds,null)
+ assert.deepEqual(run({program:'goal',modularScenario:{id:'fixture-standard'}}),{sessionSeconds:1200,remainingSeconds:null})
+ assert.equal(run({program:'goal',freshIntroduction:true,modularScenario:{id:'fixture-standard'}}).sessionSeconds,1200)
  assert.equal(run({businessLesson:{id:'business_step_1'}}).sessionSeconds,1200)
  assert.equal(run({freshIntroduction:true}).sessionSeconds,null)
  const entry={kind:'resume',item:{courseSessionId:'clarity_day_1',courseRunId:'bound-run',
