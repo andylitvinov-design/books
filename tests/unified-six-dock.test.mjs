@@ -8,15 +8,15 @@ import {requiresRealMediaWebKit} from "../lib/ci/merge-check-light.mjs";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("one seven-button dock includes Services and My Coach on existing destinations",()=>{
- assert.deepEqual(UNIFIED_DOCK_IDS,["business","services","coach","tests","practice","mytube","profile"]);
+ assert.deepEqual(UNIFIED_DOCK_IDS,["business","services","coach","chats","practice","tests","profile"]);
  for(const locale of ["en","ru","es"]){
   assert.deepEqual(UNIFIED_DOCK_IDS.map(id=>unifiedMobileDockHref(locale,id)),[
    "/"+locale+"/business",
    "/"+locale+"/services",
    "/"+locale+"/my-coach",
-   "/"+locale+"/my-coach/programs/personality-assessment",
+   "/"+locale+"/app/messages?section=chats",
    "/"+locale+"/shamanica",
-   "/"+locale+"/mytube",
+   "/"+locale+"/my-coach/programs/personality-assessment",
    "/"+locale+"/my-page"
   ]);
   for(const id of UNIFIED_DOCK_IDS)assert.ok(unifiedMobileDockHref(locale,id));
@@ -27,9 +27,9 @@ test("one seven-button dock includes Services and My Coach on existing destinati
 test("shared seven-tab dock has the approved labels in every language",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
  const expected={
-  en:{mytube:"MyTube",business:"Consulting",coach:"AI Coach",tests:"My Tests",services:"Resources",practice:"Academy",profile:"Profile"},
-  ru:{mytube:"MyTube",business:"Консалтинг",coach:"ИИ-коуч",tests:"Мои тесты",services:"Ресурсы",practice:"Академия",profile:"Профиль"},
-  es:{mytube:"MyTube",business:"Consultoría",coach:"Coach IA",tests:"Mis tests",services:"Recursos",practice:"Academia",profile:"Perfil"}
+  en:{chats:"Chats",business:"Consulting",coach:"AI Coach",tests:"My Tests",services:"Resources",practice:"Academy",profile:"Profile"},
+  ru:{chats:"Чаты",business:"Консалтинг",coach:"ИИ-коуч",tests:"Мои тесты",services:"Ресурсы",practice:"Академия",profile:"Профиль"},
+  es:{chats:"Chats",business:"Consultoría",coach:"Coach IA",tests:"Mis tests",services:"Recursos",practice:"Academia",profile:"Perfil"}
  };
  for(const [locale,names] of Object.entries(expected)){
   const row=dock.split("\n").find(line=>line.trimStart().startsWith(locale+": {"));
@@ -43,12 +43,14 @@ test("shared seven-tab dock has the approved labels in every language",()=>{
 
 test("standalone public tabs bypass native link handoff but not private CSP",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
- assert.ok(dock.includes('["mytube", "business", "practice", "coach", "services"].includes(id)'));
+ assert.ok(dock.includes('["business", "practice", "coach", "services"].includes(id)'));
  assert.ok(dock.includes('window.matchMedia?.("(display-mode: standalone)")'));
  assert.ok(dock.includes('(window.navigator as Navigator & {standalone?: boolean}).standalone'));
  assert.ok(dock.includes("event.preventDefault();"));
  assert.ok(dock.includes("router.push(href);"));
  assert.ok(!dock.includes('"tests", "profile"].includes(id)'));
+ assert.ok(dock.includes("chats: MessagesSquare"));
+ assert.ok(!dock.includes('["chats", "business"'));
  assert.ok(!dock.includes("window.open("));
  const csp=read("components/csp-navigation-boundary.tsx");
  assert.ok(csp.includes("window.location.assign(url.href)"));
@@ -88,7 +90,7 @@ test("route-aware single dock, guest/signed-in consistency and private pages exc
    "app/messages","app/portrait","app/practice","temple-insights","masters","my-coach","services","services/free-situation-review"]){
    assert.ok(isUnifiedMobileDockPath("/"+locale+"/"+path),path);
   }
-  assert.equal(unifiedMobileDockActive("/"+locale+"/mytube"),"mytube");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/mytube"),null);
   assert.equal(unifiedMobileDockActive("/"+locale+"/holistic-support/mandala"),"profile");
   assert.equal(isUnifiedMobileDockAppPath("/"+locale+"/academy/principles-of-energywork"),true,"My Reiki keeps the app dock");
   assert.equal(isUnifiedMobileDockAppPath("/"+locale+"/academy/principles-of-energywork/learn"),false,"classic learner retains immersive handling");
@@ -105,7 +107,7 @@ test("route-aware single dock, guest/signed-in consistency and private pages exc
   // Public Work is the second Profile mode; only the protected editor is Study.
   assert.equal(unifiedMobileDockActive("/"+locale+"/practice"),"profile");
   assert.equal(unifiedMobileDockActive("/"+locale+"/app/practice"),"practice");
-  assert.equal(unifiedMobileDockActive("/"+locale+"/app/messages"),null);
+  assert.equal(unifiedMobileDockActive("/"+locale+"/app/messages"),"chats");
   assert.equal(unifiedMobileDockActive("/"+locale+"/app/portrait"),"profile");
   assert.equal(unifiedMobileDockActive("/"+locale+"/my-page"),"profile");
   assert.equal(isUnifiedMobileDockPath("/"+locale+"/my-page"),true);
@@ -113,6 +115,7 @@ test("route-aware single dock, guest/signed-in consistency and private pages exc
   assert.equal(unifiedMobileDockActive("/"+locale+"/my-coach"),"coach");
   for(const suffix of ["/tests","/client/tests","/app/tests"])assert.equal(unifiedMobileDockActive("/"+locale+suffix),"tests");
   assert.equal(unifiedMobileDockHref(locale,"ai"),null);
+  assert.equal(unifiedMobileDockHref(locale,"mytube"),null,"MyTube is not a dock tab; direct public route is preserved");
    assert.equal(unifiedMobileDockActive("/"+locale+"/masters"),null);
   assert.equal(unifiedMobileDockActive("/"+locale+"/services"),"services");
   assert.equal(unifiedMobileDockActive("/"+locale+"/services/free-situation-review"),"services");
@@ -431,7 +434,7 @@ test("Consulting has two goal destinations and reuses the original My Goal progr
    assert.equal(unifiedMobileDockActive(path),"tests");
   }
   assert.equal(unifiedMobileDockActive("/"+locale+"/my-coach"),"coach");
-  assert.equal(unifiedMobileDockActive("/"+locale+"/app/messages"),null);
+  assert.equal(unifiedMobileDockActive("/"+locale+"/app/messages"),"chats");
  }
  const page=read("app/[locale]/my-coach/programs/[program]/page.jsx");
  assert.ok(page.includes("if(program==='personality-assessment')return <SelfDiscoveryCourse"));
