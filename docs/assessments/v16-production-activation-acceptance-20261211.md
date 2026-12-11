@@ -1,0 +1,5 @@
+# V16 activation acceptance — 11 Dec 2026
+
+#6579 registration, #6597 range content and #6578 resume are merged. Production registry: 43/48 exact RU definitions (326/398 questions), five rights-held forms, 48 EN originals, revision schema installed. The 21 extra approved candidate IDs are configured on production Vercel. Release flag is not set. Protected alias may lag Git; fast-lane completion receipt is not proof of actual browser execution.
+
+The new test uses the existing isolated PostgreSQL suite and actual canonical registry, real assessment repository and scorer, encrypted assignment, consent, resume and retake, PHQ-9 safety entry and owner isolation. No production writes or test accounts. It is not a replacement for signed-in device acceptance. Before the flag is enabled: exact protected CI, real isolated test, signed-in device acceptance, confirm latest production alias and use only the existing publisher. Never fabricate results or independent translation validation; never fall back to EN for held RU tests. No new CI workflow, provider or direct deployment.
