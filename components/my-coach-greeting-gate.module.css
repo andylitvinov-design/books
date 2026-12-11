@@ -343,3 +343,74 @@
 @keyframes quickReveal{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.cinema[data-approved-quick-layout=true] .approvedQuickActions{animation:none}}
 @media(max-width:355px){.cinema[data-approved-quick-layout=true] .approvedQuickActions{width:100%}.approvedQuickButton small{padding-inline:4px}}
+
+/* Explicit dim meditation surface, not an OS brightness override. The dialog
+   uses the native modal top layer, retains real Pause/End, and never masks the
+   session recovery popup after the practice becomes inactive. */
+.nativeRehearsal .nativeMeditationEntry{display:flex;justify-content:center;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid #b9d3c7;border-radius:14px;background:#f5f9f5;color:#174e42;font:650 14px/1.3 system-ui}
+.nativeMeditationDialog{position:fixed;inset:0;box-sizing:border-box;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));border:0;background:#080d0c;color:#b6c4bc;overflow:auto}
+.nativeMeditationDialog[open]{display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+.nativeMeditationDialog::backdrop{background:#080d0c}
+.nativeMeditationCenter{display:flex;flex:1;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px}
+.nativeMeditationCenter strong{font:600 20px/1.35 system-ui}.nativeMeditationCenter time{font:500 24px/1.4 system-ui;font-variant-numeric:tabular-nums}.nativeMeditationCenter small{max-width:270px;font:400 13px/1.5 system-ui;color:#a2b2a8}
+.nativeMeditationActions{display:grid;gap:10px;max-width:420px;width:100%;margin:0 auto}
+.nativeMeditationActions button{min-height:44px;padding:10px;border:1px solid #4b6256;border-radius:12px;background:#13211a;color:#d1e0d6;font:600 14px/1.3 system-ui}
+
+.nativeMeditationSwitch{display:flex;align-items:center;justify-content:center;gap:10px;max-width:320px;min-height:44px;padding:10px 13px;border:1px solid #4b6256;border-radius:12px;background:#13211a;color:#d1e0d6;font:600 14px/1.3 system-ui;text-align:left;cursor:pointer}
+.nativeMeditationSwitch span{flex:none;display:block;position:relative;width:38px;height:22px;border-radius:999px;background:#52615a;border:1px solid #74847a}
+.nativeMeditationSwitch span::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#e0e8e3}
+.nativeMeditationSwitch[aria-checked="true"] span{background:#4f8e71;border-color:#77a990}
+.nativeMeditationSwitch[aria-checked="true"] span::after{left:19px}
+.nativeMeditationSwitch:focus-visible{outline:2px solid #9ac7b0;outline-offset:3px}
+
+/* Owner-approved native dialogue, 09 Dec 2026: the session opens edge-to-edge.
+   Keep the controls in a grid over the existing media, so wrapped status
+   messages cannot overlap the coach name, time or session label. The protocol
+   and picker remain in document flow after the portrait. */
+@media(max-width:699px){
+  .screen > [data-coach-native-entry-panel]:has([data-native-hero-back]){
+    width:100%;padding:0 0 max(18px,env(safe-area-inset-bottom));
+  }
+  .screen > [data-coach-native-entry-panel]:has([data-native-hero-back]) .nativeRehearsal[data-native-immersive-call]{
+    padding-inline:12px;min-width:0;
+  }
+  .screen > [data-coach-native-entry-panel]:has([data-native-hero-back]) .nativeRehearsal[data-native-immersive-call] .nativePracticePortrait{
+    box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto minmax(12px,1fr) auto auto auto;
+    column-gap:8px;row-gap:10px;align-content:stretch;
+    margin-inline:-12px;border-radius:0;height:auto;
+    min-height:clamp(360px,65dvh,540px);
+    padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  }
+  .screen > [data-coach-native-entry-panel]:has([data-native-hero-back]) .nativeRehearsal[data-native-immersive-call] .nativePracticePortrait[data-native-hero-expanded='true']{
+    height:auto;min-height:max(340px,var(--hh-coach-visible-height,100dvh));
+  }
+  .screen > [data-coach-native-entry-panel] .nativePortraitOff{position:absolute;inset:0}
+  .screen > [data-coach-native-entry-panel] .nativeHeroShade{
+    background:linear-gradient(180deg,#05291e59,transparent 24%,transparent 49%,#05291e8c 100%);
+  }
+  .screen > [data-coach-native-entry-panel] .nativeHeroTop{
+    position:relative;inset:auto;grid-column:1/-1;grid-row:1;align-self:start;
+  }
+  .screen > [data-coach-native-entry-panel] .nativeHeroCopy{
+    position:relative;inset:auto;width:auto;grid-column:1/-1;grid-row:3;align-self:end;
+  }
+  .screen > [data-coach-native-entry-panel] .nativeHeroCopy h1{
+    font-size:clamp(34px,9vw,48px);margin:0;
+  }
+  .screen > [data-coach-native-entry-panel] .nativeHeroProgram{
+    position:relative;inset:auto;max-width:none;grid-column:1;grid-row:4;align-self:center;
+    font-size:clamp(12px,3.5vw,16px);
+  }
+  .screen > [data-coach-native-entry-panel] .nativeRehearsal[data-native-immersive-call] .nativePortraitStatus{
+    position:relative;inset:auto;grid-column:2;grid-row:4;align-self:center;justify-self:end;
+    white-space:nowrap;
+  }
+  .screen > [data-coach-native-entry-panel] .nativeRehearsal[data-native-immersive-call] .nativeCallDock{
+    position:relative;inset:auto;grid-column:1/-1;grid-row:5;align-self:end;
+    background:linear-gradient(180deg,#123d3366,#0b372d99);
+  }
+  .screen > [data-coach-native-entry-panel] .nativeRehearsal[data-native-immersive-call] .nativeCallStatus{
+    font-size:clamp(12px,3.4vw,15px);
+  }
+}

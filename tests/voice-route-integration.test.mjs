@@ -1,3 +1,8 @@
+import {parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
+import {getCoachModulePackage} from '../lib/coaching/coach-modules/public-index.mjs'
+import {coachModuleGreetingIdentity,isModuleGreetingVersion} from '../lib/coaching/coach-modules/recorded-greeting.mjs'
+import {SPECIALIST_COPY,specialistAudioPath} from '../lib/coaching/express-analysis-specialist.mjs'
+import {coachSpokenText} from '../lib/coaching/coach-spoken-text.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
@@ -5,7 +10,7 @@ import {readFileSync} from 'node:fs'
 import {myCoachFishVoice,myCoachFishProsody,normalizeMyCoachFishRequest} from '../lib/coaching/my-coach-fish-voice.mjs'
 import {normalizeGoogleChirpInput} from '../lib/coaching/my-coach-google-chirp.mjs'
 import {normalizeGeminiCoachTtsInput} from '../lib/coaching/gemini-coach-tts.mjs'
-import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {approvedGeminiVoice,lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {normalizeFishTtsInput} from '../lib/personal-coaching/fish-tts-contract.mjs'
 import {prepareDirectCoachRecovery,confirmDirectCoachRecovery,directCoachRecoveryScope,requireDirectCoachRecovery,
  issuePersonalCoachRecovery,requirePersonalCoachRecovery} from '../lib/coaching/coach-session-recovery.mjs'
@@ -198,7 +203,7 @@ test('public intro uses fixed authored text and applies Sofia prosody',async()=>
  const calls=[]
  class AppError extends Error{constructor(code,status){super(code);this.code=code;this.status=status}}
  class NextResponse{constructor(body,options){this.body=body;this.status=options.status}static json(body,options){return {body,status:options.status}}}
- const context={URL,AbortSignal,AppError,NextResponse,safeError:e=>({code:e.code,status:e.status}),getCoachPresentation:()=>({text:'fixed editorial introduction'}),coachOpeningIntro:()=> 'fixed opening protocol',getAppConfig:()=>({}),googleChirpConfig:()=>null,myCoachFishVoice,myCoachFishProsody,myCoachFishConfig:()=>({key:'test',model:'synthetic'}),consumeRate:async()=>{},fetch:async(_url,options)=>{calls.push(JSON.parse(options.body));return {ok:true,body:'synthetic',headers:{get:()=> 'audio/mpeg'}}}}
+ const context={parseEditorialCoachArchivePath,getCoachModulePackage,coachModuleGreetingIdentity,isModuleGreetingVersion,URL,AbortSignal,AppError,NextResponse,safeError:e=>({code:e.code,status:e.status}),getCoachPresentation:()=>({text:'fixed editorial introduction'}),coachOpeningIntro:()=> 'fixed opening protocol',getAppConfig:()=>({}),googleChirpConfig:()=>null,myCoachFishVoice,myCoachFishProsody,myCoachFishConfig:()=>({key:'test',model:'synthetic'}),consumeRate:async()=>{},fetch:async(_url,options)=>{calls.push(JSON.parse(options.body));return {ok:true,body:'synthetic',headers:{get:()=> 'audio/mpeg'}}}}
  const get=vm.runInNewContext(`${route}; GET`,context)
  const request=url=>({url,headers:{get:()=> 'same-origin'},signal:new AbortController().signal})
  assert.equal((await get(request('https://example.test/api/coaching/intro/en/sofia'))).status,200)
@@ -214,7 +219,7 @@ test('a recorded public intro remains an archive-only read without S00 or provid
  let reads=0
  class AppError extends Error{constructor(code,status){super(code);this.code=code;this.status=status}}
  class NextResponse{constructor(body,options){this.body=body;this.status=options.status}static json(body,options){return {body,status:options.status}}}
- const context={URL,AppError,NextResponse,getCoachPresentation:()=>({text:'fixed editorial introduction'}),getAppConfig:()=>({}),
+ const context={parseEditorialCoachArchivePath,getCoachModulePackage,coachModuleGreetingIdentity,isModuleGreetingVersion,SPECIALIST_COPY,specialistAudioPath,URL,AppError,NextResponse,getCoachPresentation:()=>({text:'fixed editorial introduction'}),getAppConfig:()=>({}),
   safeError:e=>({code:e.code,status:e.status}),fetch:()=>{throw Error('NO_PROVIDER_EXPECTED')},
   readSavedCoachGreeting:async()=>{reads++;return {status:200,body:'existing-mp3',headers:new Headers()}}}
  const get=vm.runInNewContext(route+';GET',context)
@@ -222,4 +227,54 @@ test('a recorded public intro remains an archive-only read without S00 or provid
  assert.equal(response.status,200)
  assert.equal(response.body,'existing-mp3')
  assert.equal(reads,1)
+ for(const path of ['en/sofia?v=18&archive=1','en/sofia?archive=1&v=9999','en/missing-coach?v=17&archive=1','ru/caesar?v=17&archive=1','es/sofia?v=17&archive=1']){
+  const rejected=await get({url:'https://example.test/api/coaching/intro/'+path,headers:new Headers()})
+  assert.equal(rejected.status,400,path)
+ }
+ assert.equal(reads,1,'unknown module/version cannot reach archive storage or a provider')
+ const specialist=await get({url:'https://example.test/api/coaching/intro/en/sofia?v=17&archive=1',headers:new Headers()})
+ assert.equal(specialist.status,200)
+ assert.equal(specialist.body,'existing-mp3')
+ assert.equal(reads,2,'registered specialist archive reuses immutable audio without provider access')
+})
+
+test('specialist recording keeps fixed editorial text and current locked voice without a fallback',async()=>{
+ const source=readFileSync(new URL('../app/api/coaching/intro/[locale]/[coach]/route.js',import.meta.url),'utf8')
+ const route=source.slice(source.indexOf('const LEGACY_EN_GREETING_VOICES=')).replace('export async function GET(', 'async function GET(')
+ class AppError extends Error{constructor(code,status){super(code);this.code=code;this.status=status}}
+ class NextResponse{constructor(body,options){this.body=body;this.status=options.status}static json(body,options){return {body,status:options.status}}}
+ const syntheses=[],writes=[],rates=[]
+ let enabled=true,eligible=true,cached=false
+ const context={parseEditorialCoachArchivePath,getCoachModulePackage,coachModuleGreetingIdentity,isModuleGreetingVersion,SPECIALIST_COPY,specialistAudioPath,
+  URL,AbortSignal,AppError,NextResponse,approvedGeminiVoice,coachSpokenText,normalizeGeminiCoachTtsInput,
+  process:{env:{VERCEL:'1'}},geolocation:()=>({country:'CA'}),mayRenderPublicGeminiAudio:()=>eligible,
+  getCoachPresentation:()=>({text:'never used for specialist receipt'}),getAppConfig:()=>({}),safeError:e=>({code:e.code,status:e.status}),
+  fetch:()=>{throw Error('NO_NETWORK_EXPECTED')},googleChirpConfig:()=>{throw Error('NO_FALLBACK_EXPECTED')},myCoachFishConfig:()=>{throw Error('NO_FALLBACK_EXPECTED')},
+  readSavedCoachGreeting:async()=>cached?{status:200,body:'saved-specialist-mp3',headers:new Headers()}:null,
+  geminiCoachTtsConfig:(_env,provider)=>{assert.equal(provider,'gemini_tts_free');return enabled?{provider}:null},
+  consumeRate:async(_config,bucket,limit,seconds)=>rates.push({op:bucket.op,limit,seconds}),
+  synthesizeGeminiCoachTts:async({input})=>{syntheses.push(input);return Buffer.from('synthetic-wav')},
+  encodeCoachGreetingMp3:async()=>Buffer.from('synthetic-mp3'),isMp3Bytes:()=>true,
+  saveCoachGreetingOnce:async(_config,personaId,locale,_audio,_fetch,version)=>{writes.push({personaId,locale,version});return {created:true}}}
+ const get=vm.runInNewContext(route+';GET',context)
+ const request=path=>({url:'https://example.test/api/coaching/intro/'+path,headers:new Headers(),signal:new AbortController().signal})
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie']){
+  assert.equal((await get(request(locale+'/'+personaId+'?v=17'))).status,200)
+  assert.equal(syntheses.at(-1).text,coachSpokenText(SPECIALIST_COPY[locale].intro).text)
+  assert.equal(syntheses.at(-1).voiceName,lockedCoachSessionVoice(personaId,locale))
+  assert.deepEqual(writes.at(-1),{personaId,locale,version:'v17'})
+ }
+ assert.equal(syntheses.length,14)
+ assert.equal(rates.length,28)
+ assert.ok(rates.every((rate,i)=>rate.op===(i%2?'my-coach-gemini_tts_free-global-day':'my-coach-gemini-public-intro-minute')&&rate.limit===(i%2?24:3)&&rate.seconds===(i%2?86400:60)))
+ enabled=false
+ assert.equal((await get(request('ru/merlin?v=17'))).status,503)
+ eligible=false
+ assert.equal((await get(request('en/mira?v=17'))).status,503)
+ cached=true
+ assert.equal((await get(request('en/mira?v=17&archive=1'))).body,'saved-specialist-mp3')
+ assert.equal((await get(request('en/mira?v=17&text=private'))).status,400)
+ assert.equal(syntheses.length,14)
+ assert.equal(writes.length,14)
+ assert.equal(rates.length,28)
 })

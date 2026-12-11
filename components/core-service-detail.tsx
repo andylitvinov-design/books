@@ -59,7 +59,7 @@ export function CoreServiceDetail({ locale, kind }: { locale: PublicLocale; kind
   return (
     <main className={styles.main} lang={locale} data-core-service-detail={kind} data-core-service-visual="one-screen">
       <div className={styles.breadcrumb}>
-        <Link href={"/" + locale + "/services"}><ArrowLeft size={17} aria-hidden="true" />
+        <Link prefetch={false} href={"/" + locale + "/services"}><ArrowLeft size={17} aria-hidden="true" />
           {locale === "ru" ? "Все услуги" : locale === "es" ? "Todos los servicios" : "All services"}
         </Link>
       </div>
@@ -124,7 +124,7 @@ export function CoreServiceDetail({ locale, kind }: { locale: PublicLocale; kind
           <p className={styles.eyebrow}>{screen.guide}</p>
           <h2 id="core-safety-heading"><ShieldCheck size={24} aria-hidden="true" />{screen.caution}</h2>
           <p>{t.safety}</p>
-          <Link href={t.secondaryHref} className={styles.related}>{t.secondary}<ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <Link prefetch={false} href={t.secondaryHref} className={styles.related}>{t.secondary}<ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
       </section>
       <section className={styles.captureScene} data-core-visual-screen="final-capture" id="core-final-capture" aria-labelledby="core-capture-heading">
@@ -148,7 +148,7 @@ export function CoreServiceDetail({ locale, kind }: { locale: PublicLocale; kind
               id={kind === "dao" ? "request-free-wu-xing" : undefined}
               event="service_request_start" attributes={{ "data-service-request": kind }} />
           </details>
-          <Link href={"/" + locale + "/services/free-situation-review"} className={styles.related}>
+          <Link prefetch={false} href={"/" + locale + "/services/free-situation-review"} className={styles.related}>
             {locale === "ru" ? "Начать с бесплатного письменного разбора" : locale === "es" ? "Empezar con una revisión gratuita por escrito" : "Start with a free written review"}
             <ArrowUpRight size={16} aria-hidden="true" />
           </Link>

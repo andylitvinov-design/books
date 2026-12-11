@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {draftTranscriptPrefix} from '../lib/personal-coaching/protocol-draft.mjs'
-import {coachProfileDraftRequestV3,coachProfileDraftTransitionV3,coachProfileDraftViewV3,coachProfileDraftActiveV3,coachProfileDraftRestartEligibleV3,restartCoachProfileDraftV3} from '../lib/coaching/coach-profile-draft-v3.mjs'
+import {coachProfileDraftRequestV3,coachProfileDraftTransitionV3,coachProfileDraftReplayV3,appendCoachProfileDraftReceiptV3,coachProfileDraftViewV3,coachProfileDraftActiveV3,coachProfileDraftRestartEligibleV3,restartCoachProfileDraftV3} from '../lib/coaching/coach-profile-draft-v3.mjs'
 import {createCoachProfileSessionV3,replayCoachProfileSessionV3} from '../lib/coaching/coach-profile-session-v3.mjs'
 import {coachOpeningProgress,coachOpeningProtocolSnapshot} from '../lib/coaching/coach-opening-protocol.mjs'
 import {buildCoachProfileArchiveV3,validateCoachProfileArchiveV3} from '../lib/coaching/coach-profile-archive-v3.mjs'
@@ -72,6 +72,35 @@ test('inner course uses a separate track; no consent or legacy overwrite',()=>{
  const block=buildCoachProfileArchiveV3(draft.serverLedger)
  assert.equal(block.snapshot.ratings[0].current.value,3)
  assert.equal(block.snapshot.ratings[0].desired.value,8)
+})
+test('exact typed profile receipts survive later actions and explicit Restart without duplicating answers',()=>{
+ const requestId=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ const apply=(value,input)=>{
+  const change=coachProfileDraftTransitionV3(value,input,time)
+  return {...value,...change,revision:value.revision+1,profileDraftReceipts:appendCoachProfileDraftReceiptV3(value,input)}
+ }
+ let state=fixture()
+ const start={...action(state,'profile-start'),requestId:requestId(1)}
+ assert.equal(coachProfileDraftReplayV3(state,start),null)
+ state=apply(state,start)
+ const prompt=coachProfileDraftViewV3(state).pending
+ const answer={...action(state,'profile-answer',{questionId:prompt.id,questionTurnId:prompt.turnId,content:'0'}),requestId:requestId(2)}
+ state=withArchive(apply(state,answer))
+ const before=structuredClone(state)
+ assert.equal(coachProfileDraftReplayV3(state,start).resultRevision,2)
+ assert.equal(coachProfileDraftReplayV3(state,answer).resultRevision,3)
+ assert.deepEqual(state,before,'receipt checking must not re-run the Director')
+ for(const delta of [{content:'9'},{revision:state.revision},{questionTurnId:'another-prompt'},{id:'44444444-4444-4444-8444-444444444444'}])
+  assert.throws(()=>coachProfileDraftReplayV3(state,{...answer,...delta}),/COACH_PROFILE_DRAFT_INVALID/)
+ assert.equal(coachProfileDraftReplayV3(state,{...answer,requestId:requestId(3)}),null,'an unknown operation is still subject to the server CAS')
+ assert.throws(()=>appendCoachProfileDraftReceiptV3(state,answer),/COACH_PROFILE_DRAFT_INVALID/)
+ const restarted={...restartCoachProfileDraftV3(state,restartDecision),revision:state.revision+1}
+ assert.equal(coachProfileDraftReplayV3(restarted,answer).resultRevision,3)
+ assert.equal(restarted.profileDirectorV3,undefined)
+ assert.deepEqual(restarted.profileDraftReceipts,state.profileDraftReceipts)
+ assert.equal(normalizeMyCoachDraft({...fixture(),profileDraftReceipts:state.profileDraftReceipts}).profileDraftReceipts,undefined)
+ assert.equal(coachProfileDraftReplayV3(state,action(state,'profile-close')),null,'legacy clients remain CAS-only')
+ for(const invalid of [undefined,'wrong',12])assert.throws(()=>coachProfileDraftRequestV3({...start,requestId:invalid}),/COACH_PROFILE_DRAFT_INVALID/)
 })
 test('explicit profile Restart retains exact signed history and clock; fresh answers alone form the new traversal',()=>{
  for(const courseSessionId of ['introductory','meaning_axes_inner_growth'])for(const locale of ['en','ru','es']){
@@ -184,26 +213,27 @@ test('route preserves owner authentication, origin, rate, CAS and hides private 
  const route=readFileSync(new URL('../app/api/app/my-coach/draft/route.js',import.meta.url),'utf8')
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  for(const marker of ['auth.verified()','requireSameOrigin(request,config)','x-hh-account-id','HH_MY_COACH_PROFILE_V3_ENABLED','my-coach-profile-step','stepCoachProfileDraft(config,actor,input,{headers:request.headers})'])assert.ok(route.includes(marker),marker)
- for(const marker of ['pg_advisory_xact_lock','row.revision!==input.revision','state=\'active\' and revision=$5','coachProfileDraftActiveV3(old))throw conflict()','issueCoachProfileArchiveProof(config,actor,step.serverLedger)','const {profileDirectorV3,courseGate,draftCourseReview,recoveryDecision,entryRecoverySessionId,traversalHistory,sessionClock,lastSubstantiveEventAt,...visible}=value','publicDraft(item,false,template)'])assert.ok(store.includes(marker),marker)
+ for(const marker of ['pg_advisory_xact_lock','row.revision!==input.revision','state=\'active\' and revision=$5','coachProfileDraftActiveV3(old))throw conflict()','issueCoachProfileArchiveProof(config,actor,step.serverLedger)','const {profileDirectorV3,profileDraftReceipts,courseGate,draftCourseReview,draftReviewProcessing,recoveryDecision,entryRecoverySessionId,traversalHistory,sessionClock,lastSubstantiveEventAt,...visible}=value','publicDraft(item,false,template)'])assert.ok(store.includes(marker),marker)
 })
 
 
 test('public draft projection strips both private Director ledgers and exposes only explicit step projections',()=>{
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  const projection=store.slice(store.indexOf('function publicDraft('),store.indexOf('export async function saveCoachDraft'))
- assert.match(projection,/const \{profileDirectorV3,courseGate,draftCourseReview,recoveryDecision,entryRecoverySessionId,traversalHistory,sessionClock,lastSubstantiveEventAt,\.\.\.visible\}=value/)
+ assert.match(projection,/const \{profileDirectorV3,profileDraftReceipts,courseGate,draftCourseReview,draftReviewProcessing,recoveryDecision,entryRecoverySessionId,traversalHistory,sessionClock,lastSubstantiveEventAt,\.\.\.visible\}=value/)
  assert.match(projection,/includeProfile&&profileDirectorV3\?\{profileStep:coachProfileDraftViewV3\(value\)\}/)
  assert.match(projection,/includeProfile&&courseGate\?\{courseGateStep:coachCourseGateView\(value,template\)\}/)
- assert.match(projection,/const savedReview=courseGate\?null:draftCourseReview\|\|deriveCoachDraftReview\(value\.protocol,value\.courseSessionId,template,value\.traversal\)/)
+ assert.match(projection,/value=processCoachDraftReview\(value,template\)/)
+ assert.match(projection,/const savedReview=courseGate\|\|draftReviewProcessing\?\.state==='pending'\?null:draftCourseReview/)
  assert.match(projection,/courseGateArchive:\{review:courseGate\.review\|\|null,scenarioVersion:courseGate\.scenarioVersion\|\|null\}/)
- assert.doesNotMatch(projection,/\.\.\.(?:profileDirectorV3|courseGate|draftCourseReview|value)\b/)
+ assert.doesNotMatch(projection,/\.\.\.(?:profileDirectorV3|profileDraftReceipts|courseGate|draftCourseReview|value)\b/)
 })
 
 test('private resume UI keeps typed profile actions and normal checkpoints mutually exclusive',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const route=readFileSync(new URL('../app/api/app/my-coach/draft/route.js',import.meta.url),'utf8')
- for(const marker of ['data-coach-private-profile-v3','setProfileV3Enabled(result.profileV3Enabled===true)','profileV3Ref.current=structured','profileV3FaultRef.current=true','if(structured&&!structured.step.closed)draftRevision=structured.revision','if(restoredDraft)forceLocal=true','profileV3Ref.current&&!profileV3Ref.current.step.closed','questionTurnId:q.turnId','restoredProfileProof.current=coachProfileArchiveEnvelope(p)'])assert.ok(ui.includes(marker),marker)
- const profile=ui.slice(ui.indexOf('  async function runProfileV3('),ui.indexOf('  async function runCourseGate('))
+ for(const marker of ['data-coach-private-profile-v3','setProfileV3Enabled(result.profileV3Enabled===true)','profileV3Ref.current=structured','profileV3FaultRef.current=true','if(structured&&!structured.step.closed)draftRevision=structured.revision','if(restoredDraft&&!restoredGeminiChatAuthorized)forceLocal=true',"const restoredGeminiChatAuthorized=writtenChatEntry&&restoredWrittenChat&&restoredDraft&&coachEngine==='gemini_paid'&&geminiEngineReady&&!freshPrivateProfile&&!courseGate&&!profileV3","setRestoredWrittenChat(Boolean(writtenChatEntry&&ordinaryVoice&&item.id===exactChannelDraftId&&recovered.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId))",'profileV3Ref.current&&!profileV3Ref.current.step.closed','questionTurnId:q.turnId','restoredProfileProof.current=coachProfileArchiveEnvelope(p)'])assert.ok(ui.includes(marker),marker)
+ const profile=ui.slice(ui.indexOf('  function applyPrivateProfileReceipt('),ui.indexOf('  async function runCourseGate('))
  assert.match(profile,/p\.personaId!==\(protocolOriginPersonaRef\.current\|\|personaId\)/)
  assert.match(profile,/\(item\.privateCoachId\|\|p\.personaId\)!==personaId/)
  assert.ok(route.includes("profileV3Enabled:process.env.HH_MY_COACH_PROFILE_V3_ENABLED==='true'"))

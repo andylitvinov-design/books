@@ -26,15 +26,30 @@ test('responsive portrait preserves Next layout, alt, sizes, priority and lazy l
 });
 
 test('approved live Home uses real static portraits without restoring oversized Services hero',()=>{
- const files=['components/holistic-house-home.tsx','app/es/page.tsx'];let count=0;
+ const files=['components/holistic-house-home.tsx','app/es/page.tsx','components/my-coach-catalog.jsx'];let count=0;
  for(const f of files){const s=readFileSync(f,'utf8');count+=(s.match(/<StaticPortrait\b/g)||[]).length;assert.ok(s.includes('/images/holistic-house/andy-about.png'));}
  assert.equal(count,3);
  const services=readFileSync("app/es/services/page.tsx","utf8");
- assert.ok(services.includes("className={offerStyles.photo}"));
- assert.ok(services.includes("data-es-services-photo-cards"));
+ const programs=services.match(/<main data-support-luxe="true" data-support-programs-only[\s\S]*?<\/main>/)?.[0];
+ assert.ok(programs,'Spanish Support keeps its current default program screen');
+ assert.ok(programs.includes('<ServicesSupportPrograms locale="es" />'));
+ assert.doesNotMatch(programs,/ServicesConversionHero|offerStyles\.photo/);
 });
 
 test('only new public artwork folders are excluded from function tracing',()=>{
  const s=readFileSync('next.config.ts','utf8');assert.ok(s.includes('"/*": ["./public/images/reiki-originals/**/*", "./public/images/holistic-house/portrait-static/**/*", "./public/images/holistic-house/static-card-media/**/*"]'));
  assert.ok(s.includes('source: "/images/holistic-house/static-card-media/:path*"'));assert.ok(!s.includes('"./public/**/*"'));
+});
+
+test('My Coach human card uses the verified static portrait and preserves its layout',()=>{
+ const catalog=readFileSync('components/my-coach-catalog.jsx','utf8');
+ assert.match(catalog,/import \{ StaticPortrait \} from '\.\/static-portrait'/);
+ assert.match(catalog,/<StaticPortrait src="\/images\/holistic-house\/andy-about\.png" width=\{320\} height=\{380\}\s+alt=\{h\.name\} sizes="\(max-width: 540px\) 100px, 136px"/);
+ assert.doesNotMatch(catalog,/<Image src="\/images\/holistic-house\/andy-about\.png"/);
+ const image=StaticPortrait({src:manifest.source,width:320,height:380,alt:'Andrey',sizes:'(max-width: 540px) 100px, 136px'});
+ assert.equal(image.props.width,320);assert.equal(image.props.height,380);
+ assert.equal(image.props.alt,'Andrey');assert.equal(image.props.loading,'lazy');
+ assert.equal(image.props.sizes,'(max-width: 540px) 100px, 136px');
+ for(const variant of manifest.variants) assert.ok(image.props.srcSet.includes(variant.path+' '+variant.width+'w'));
+ assert.ok(!image.props.src.includes('/_next/image'));
 });

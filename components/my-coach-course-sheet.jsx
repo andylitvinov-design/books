@@ -7,6 +7,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {coachCourseLaunchHref,courseLaunchPresentation} from '@/lib/coach-course-launch.mjs'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
+import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_SECONDS,expressAnalysisHref} from '@/lib/coaching/express-analysis-intake.mjs'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 import {clarityMyPageRunHref} from '@/lib/coaching/clarity-resume-scope.mjs'
@@ -110,6 +111,7 @@ export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,a
     const rect=event.currentTarget.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)ref.current.close()
   }}><header className={styles.header}><h2 id={'coach-sheet-'+mode}>{sessions?t.sessions:t.courses}</h2><button type="button" aria-label={t.close} onClick={()=>ref.current.close()}><X size={22}/></button></header>
     <CoachingDailyAllowance value={allowance}/>
+    {!sessions&&['mira','max','sofia','alex','merlin','harry','genie'].includes(personaId)&&<a className={styles.topics} data-coach-course-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)}><span>{EXPRESS_ANALYSIS_COPY[lang].title} · {EXPRESS_ANALYSIS_COPY[lang].duration}</span><ChevronRight size={16}/></a>}
     {sessions&&nativeVoiceNotice&&<p id="hh-sheet-native-voice">{nativeVoiceNotice}</p>}
     {sessions?<div className={styles.coach}><img src={'/images/holistic-house/my-coach-motion/'+portrait} width="60" height="68" alt=""/><div><strong>{name}</strong><button type="button" disabled={!canMeet} aria-describedby={nativeVoiceNotice?'hh-sheet-native-voice':undefined} onClick={onMeet}>{coachCourseTitle('acquaintance',lang)}<ChevronRight size={16}/></button></div></div>:<CourseCatalog programs={programs} lang={lang} personaId={personaId} onPurchase={setPurchaseCourse}/>}
     <RunHistory key={accountId||'guest'} accountId={accountId} course={programs.find(course=>course.id==='clarity')} completed={!sessions} lang={lang} personaId={personaId}/>

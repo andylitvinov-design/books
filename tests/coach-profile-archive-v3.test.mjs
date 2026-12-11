@@ -95,7 +95,9 @@ test('private resume retains the same signed track envelope in checkpoints and f
   assert.ok(source.includes('restoredProfileProof.current?.value.block.locale||conversationLang'))
  }
  assert.ok(checkpoint.includes('if(profile&&!restoredProfileProof.current)'))
- assert.ok(ui.includes('if(restoredDraft)forceLocal=true'))
+ assert.ok(ui.includes('if(restoredDraft&&!restoredGeminiChatAuthorized)forceLocal=true'))
+ assert.ok(ui.includes("const restoredGeminiChatAuthorized=writtenChatEntry&&restoredWrittenChat&&restoredDraft&&coachEngine==='gemini_paid'&&geminiEngineReady&&!freshPrivateProfile&&!courseGate&&!profileV3"))
+ assert.ok(ui.includes("setRestoredWrittenChat(Boolean(writtenChatEntry&&ordinaryVoice&&item.id===exactChannelDraftId&&recovered.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId))"))
  assert.ok(ui.includes('restoredProfileProof.current=null\n        protocolIdRef.current=crypto.randomUUID()'))
  const b=buildCoachProfileArchiveV3(ledger)
  const p={...protocol,lifeBalanceCheckin:{block:b,receipt:'a'.repeat(64)}}

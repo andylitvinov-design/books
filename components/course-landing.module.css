@@ -57,7 +57,7 @@
 .v13Programme .subtitle{font-size:18px;line-height:1.45}
 .v13Module{margin:16px 0;border:1px solid #e2d0a9;border-radius:22px;background:#fffaf0;overflow:hidden}
 .v13ModuleHead,.v13LessonHead{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:64px}
-.v13ModuleHead::-webkit-details-marker,.v13LessonHead::-webkit-details-marker{display:none}
+.v13ModuleHead::-webkit-details-marker{display:none}
 .v13ModuleHead{padding:14px;background:#083e30;color:#fff9e8}
 .v13ModuleHead img{width:84px;height:100px;object-fit:cover;border-radius:13px;flex:none}
 .v13ModuleHead>span,.v13LessonHead>span{display:grid;gap:6px;flex:1;min-width:0}
@@ -65,7 +65,7 @@
 .v13ModuleHead strong{font:700 25px/1.12 Georgia,serif;overflow-wrap:anywhere}
 .v13ModuleHead>span>span{font-size:17px;line-height:1.35}
 .v13ModuleHead>svg,.v13LessonHead>svg{flex:none}
-.v13Module[open]>.v13ModuleHead>svg,.v13Lesson[open]>.v13LessonHead>svg{transform:rotate(180deg)}
+.v13Module[open]>.v13ModuleHead>svg{transform:rotate(180deg)}
 .v13Lessons{list-style:none;margin:0;padding:12px;display:grid;gap:10px}
 .v13Lesson{border:1px solid #e2d0a9;border-radius:16px;padding:12px;background:#fffdf6}
 .v13LessonHead small{color:#476a58;font-size:16px;font-weight:700}
@@ -121,7 +121,7 @@
 @media(max-width:355px){.v13ModuleHead{grid-template-columns:72px minmax(0,1fr) 24px;gap:8px;padding:10px}.v13ModuleHead img{height:116px}.v13ModuleHead strong{font-size:23px}.v13ModuleHead>span>span{font-size:16px}.v13Benefits>div{font-size:15px}}
 
 /* Explicitly hide nested content of closed native accordions; preserve the summary and its keyboard interaction. */
-.v13Module:not([open]) > :not(summary),.v13Lesson:not([open]) > :not(summary){display:none}
+.v13Module:not([open]) > :not(summary){display:none}
 
 /* Express editorial v2: owner reference 2026-12-05. Scoped to the canonical
    Express page; other course landings and all launch contracts stay unchanged. */
@@ -202,7 +202,7 @@
 .v13Module[open]>.v13ModuleHead small{color:#ffe09a}
 .v13Lessons{padding:6px;gap:6px}
 .v13Lesson{padding:9px;border-radius:12px}
-.v13LessonHead{min-height:44px;gap:7px}
+.v13LessonHead{min-height:44px;gap:7px;cursor:default}
 .v13LessonHead small{font-size:11px}
 .v13LessonHead strong{font-size:clamp(17px,4.6vw,22px);line-height:1.15}
 .v13Time{font-size:12px;gap:3px;flex-wrap:nowrap}
@@ -232,15 +232,44 @@
 .page:has(.v13Programme) .finalCta{margin:12px 16px 4px}
 .page:has(.v13Programme) .archive{font-size:13px;padding:8px 12px}
 @media(max-width:759px){
- :global(body):has(.v13Programme) :global([data-hh-unified-dock]){min-height:66px;padding-top:8px;padding-bottom:calc(6px + env(safe-area-inset-bottom));border-radius:23px 23px 0 0}
- :global(body):has(.v13Programme) :global([data-unified-dock-item]){min-height:48px;gap:3px;padding:3px 0}
- :global(body):has(.v13Programme) :global([data-unified-dock-item] [data-dock-compact-label]){display:block;font-size:0;line-height:0;white-space:nowrap;overflow-wrap:normal;max-width:none;width:auto;letter-spacing:0}
- :global(body):has(.v13Programme) :global([data-unified-dock-item] [data-dock-compact-label])::after{content:attr(data-dock-compact-label);display:block;font-size:clamp(8px,2.4vw,11px);line-height:1.15;letter-spacing:-.3px}
- :global(body):has(.v13Programme) :global([data-unified-dock-item]:not([data-unified-dock-item="tests"]) svg){width:20px;height:20px}
- :global(body):has(.v13Programme) :global([data-unified-dock-item="tests"] svg){width:44px;height:44px;padding:9px;top:-17px}
- :global(body):has(.v13Programme) :global([data-unified-dock-item="tests"])::before{top:-28px;width:66px;height:66px}
- :global(body):has(.v13Programme) :global([data-unified-dock-item="tests"])::after{top:-7px;font-size:10px}
- :global(body):has(.v13Programme) :global([data-unified-dock-item="tests"] [data-dock-compact-label]){top:30px;padding:2px 3px}
- :global(body):has(.v13Programme) :global([data-hh-ihelp-trigger]){top:auto!important;bottom:calc(var(--hh-unified-nav-height,94px) + 8px)!important}
+ :global(body):has(:is(.v13Programme,.compactLanding)) :global([data-hh-unified-dock]){min-height:66px;padding-top:8px;padding-bottom:calc(6px + env(safe-area-inset-bottom));border-radius:23px 23px 0 0}
+ :global(body):has(:is(.v13Programme,.compactLanding)) :global([data-unified-dock-item]){min-height:48px;gap:3px;padding:3px 0}
+ :global(body):has(:is(.v13Programme,.compactLanding)) :global([data-unified-dock-item] [data-dock-compact-label]){display:block;font-size:0;line-height:0;white-space:nowrap;overflow-wrap:normal;max-width:none;width:auto;letter-spacing:0}
+ :global(body):has(:is(.v13Programme,.compactLanding)) :global([data-unified-dock-item] [data-dock-compact-label])::after{content:attr(data-dock-compact-label);display:block;font-size:clamp(8px,2.4vw,11px);line-height:1.15;letter-spacing:-.3px}
+ :global(body):has(:is(.v13Programme,.compactLanding)) :global([data-unified-dock-item]:not([data-unified-dock-item="tests"]) svg){width:20px;height:20px}
+ :global(body):has(:is(.v13Programme,.compactLanding)) :global([data-unified-dock-item="tests"] svg){width:44px;height:44px;padding:9px;top:-17px}
+ :global(body):has(:is(.v13Programme,.compactLanding)) :global([data-unified-dock-item="tests"])::before{top:-28px;width:66px;height:66px}
+ :global(body):has(:is(.v13Programme,.compactLanding)) :global([data-unified-dock-item="tests"])::after{top:-7px;font-size:10px}
+ :global(body):has(:is(.v13Programme,.compactLanding)) :global([data-unified-dock-item="tests"] [data-dock-compact-label]){top:30px;padding:2px 3px}
+ :global(body):has(:is(.v13Programme,.compactLanding)) :global([data-hh-ihelp-trigger]){top:auto!important;bottom:calc(var(--hh-unified-nav-height,94px) + 8px)!important}
 }
 @media(min-width:700px){.hero[data-art="personality-v13"]{padding:20px 28px 24px}.v13Programme{padding:22px}.v13ModuleHead img{height:78px}.v13Test p{font-size:14px}}
+
+/* V13.1 first-fold spacing, restricted to the requested public programme landings. */
+@media(max-width:759px){
+ .compactLanding .hero{padding:12px 16px 18px;border-radius:0 0 20px 20px;min-height:0}
+ .compactLanding .hero::before{height:100%}
+ .compactLanding .hero .back{margin:0 0 5px;min-height:44px;font-size:13px}
+ .compactLanding .hero .badge{padding:0;background:none;color:#ffdf83;font-size:11px;letter-spacing:.12em;margin:0 0 6px}
+ .compactLanding .hero .badge::after{display:none}
+ .compactLanding .hero h1{font-size:clamp(28px,7.3vw,44px);line-height:1.04;max-width:19ch;margin:0 0 8px;text-align:left;text-wrap:initial}
+ .compactLanding .hero .tagline{font-size:clamp(18px,5.1vw,24px);line-height:1.15;max-width:none;margin:0 0 8px}
+ .compactLanding .hero .description{font-size:15px;line-height:1.3;max-width:36ch;margin:0 0 12px}
+ .compactLanding .hero .facts,.compactLanding .expressBenefits{margin:8px 0 12px;padding:4px 0;border:0}
+ .compactLanding .hero .facts>div,.compactLanding .expressBenefits>div{gap:3px;padding:0 4px;font-size:13px;line-height:1.2}
+ .compactLanding .hero .facts svg,.compactLanding .expressBenefits svg{width:24px;height:24px;color:#ffe09a}
+ .compactLanding .hero .facts strong{font-size:20px;color:#ffe09a}
+ .compactLanding .hero .facts span{font-size:12px;line-height:1.15}
+ .compactLanding .hero .cta{min-height:48px;font-size:17px;padding:10px 12px}
+ .compactLanding .hero .availability{font-size:13px;line-height:1.3;margin:0 0 8px}
+ .compactLanding .program{padding:16px 12px 20px}
+ .compactLanding .program h2{text-align:left;font-size:clamp(26px,7vw,36px);margin:0 0 6px}
+ .compactLanding .subtitle{text-align:left;font-size:15px;margin:0 0 12px}
+ .compactLanding .lessons{margin-top:10px;gap:9px}
+ .compactLanding .lesson{padding:10px;gap:10px}
+ .compactLanding .lesson h3{font-size:20px;margin:4px 0}
+ .compactLanding .lesson p{font-size:15px;line-height:1.3}
+ .compactLanding .expressAbout{margin:12px;padding:16px 12px 0}
+ .compactLanding .expressAbout h2{font-size:26px}
+ .compactLanding .expressAbout>p{font-size:15px;line-height:1.4;margin-bottom:12px}
+}

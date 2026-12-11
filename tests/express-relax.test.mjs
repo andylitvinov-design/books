@@ -1,3 +1,6 @@
+import {variedRestCourseCard} from '../lib/coaching/express-relax-varied-practices.mjs'
+import {DEEP_REST_RELEASE} from '../lib/coaching/express-deep-rest.mjs'
+import {TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
@@ -29,7 +32,7 @@ test('one course, every existing non-Caesar coach once, seven methods and 35 min
 })
 test('native Relax Chat receives its assigned practice and keeps its nonpersonal boundary',()=>{
  for(const locale of ['en','ru'])for(const row of EXPRESS_RELAX_LESSONS){
-  const instruction=antiStressNativeSetup({personaId:row.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
+  const instruction=antiStressNativeSetup({personaId:row.coachId,locale,courseSessionId:'anti_stress_mini',scenarioReleaseId:DEEP_REST_RELEASE},'anti-stress').systemInstruction.parts[0].text
   assert.ok(instruction.includes(row.methodId))
   assert.ok(instruction.includes('Nonpersonal rehearsal only'))
   assert.ok(instruction.includes('Wait for a real affirmative reply'))
@@ -40,7 +43,7 @@ test('native Relax Chat receives its assigned practice and keeps its nonpersonal
 })
 
 import {expressRelaxPrivateTemplates,expressRelaxPrivateResult} from '../lib/coaching/express-relax-private-template.mjs'
-import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 test('approved v2 order, coach assignment, seven private templates and unique rehearsal versions',()=>{
  const order=['mira','max','harry','genie','alex','sofia','merlin']
@@ -141,7 +144,7 @@ test('Living Personality: seven distinct stage-linked original dialogue banks re
    assert.ok(guide.includes(LIVING_RELAX_VERSION));assert.match(guide,/at most ONE aphorism or metaphor/);assert.match(guide,/Skip all wisdom if distressed/)
    assert.ok(expressRelaxGuidance(lesson.coachId,locale).includes(guide))
    if(locale!=='es'){
-    const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
+    const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini',scenarioReleaseId:DEEP_REST_RELEASE},'anti-stress').systemInstruction.parts[0].text
     assert.ok(prompt.includes(guide));assert.match(prompt,/Consent questions remain exact and separate/)
     for(const other of EXPRESS_RELAX_LESSONS.filter(x=>x.coachId!==lesson.coachId))assert.ok(!prompt.includes(livingRelaxMaterial(other.coachId,locale)[0].text))
    }
@@ -184,7 +187,7 @@ test('Living dialogue: approved natural questions and full neutral replies captu
 test('Express Relax reflection policy reaches seven live prompts without authorizing personal disclosure',()=>{
  for(const locale of ['ru','en','es'])for(const lesson of EXPRESS_RELAX_LESSONS){
   const privateGuide=expressRelaxGuidance(lesson.coachId,locale),freeGuide=expressRelaxGuidance(lesson.coachId,locale,{nonpersonal:true});assert.match(privateGuide,/AUTHORIZED PERSONAL MODE ONLY/);assert.match(freeGuide,/NONPERSONAL MODE/);assert.match(freeGuide,/A reflection is not a new fact/)
-  if(locale!=='es'){const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text;assert.match(prompt,/EMOTIONAL REFLECTION/);assert.match(prompt,/NONPERSONAL MODE/);assert.match(prompt,/current protocol field/)}
+  if(locale!=='es'){const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini',scenarioReleaseId:DEEP_REST_RELEASE},'anti-stress').systemInstruction.parts[0].text;assert.match(prompt,/EMOTIONAL REFLECTION/);assert.match(prompt,/NONPERSONAL MODE/);assert.match(prompt,/current protocol field/)}
  }
 })
 
@@ -360,14 +363,14 @@ test('Seven Arts sequence, live cue and updated distinct Max/Harry anchors',()=>
   assert.deepEqual(values('max'),max);assert.deepEqual(values('harry'),harry)
  }
  for(const locale of ['ru','en','es']){
-  assert.deepEqual(getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows.map(row=>row.title),EXPRESS_RELAX_LESSONS.map(row=>row.title[locale]))
+  assert.deepEqual(getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows.map(row=>row.title),EXPRESS_RELAX_LESSONS.map(row=>variedRestCourseCard(row.coachId,locale).title))
   assert.ok(expressRelaxGuidance('merlin',locale,{nonpersonal:true}).includes('stage 7 of 7'))
  }
 })
 
 test('new trust-first and historical attuned live paths follow verified state and hypothesis before separate practice permission',()=>{
  for(const historical of [false,true])for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
-  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true,...(historical?{scenarioReleaseId:PREVIOUS_EXPRESS_SCENARIO_RELEASE}:{})})
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true,scenarioReleaseId:historical?PREVIOUS_EXPRESS_SCENARIO_RELEASE:TRUST_FIRST_EXPRESS_SCENARIO_RELEASE})
   const c=createNativeRehearsalCapture('compact-fixture',spec);let t=1
   const field=id=>spec.fields.find(f=>f.id===id)
   const ask=id=>c.observe({outputTranscription:{text:field(id).question},turnComplete:true},t++)
@@ -579,7 +582,7 @@ test('canonical private protocol page opens exact native checkpoints, not arbitr
   const rows=spec.fields.slice(0,1).map(f=>({fieldId:f.id,label:f.label,status:'candidate',value:f.options[0].value}))
   const entry={...nativeRehearsalJournalDraft({id,program:spec.program,courseSessionId:spec.courseSessionId,version:spec.version,mode:spec.mode,locale,coachId:lesson.coachId,rows,resumeCursor:closed?'complete':'start_permission'},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
   const view=readNativeProtocolPageJournal(entry)
-  assert.ok(view);assert.equal(view.coachId,lesson.coachId);assert.equal(view.sessionId,lesson.id);assert.equal(view.closed,closed);assert.equal(view.courseCompletionVerified,false)
+  assert.ok(view);assert.equal(view.coachId,lesson.coachId);assert.equal(view.sessionId,lesson.id);assert.equal(view.closed,compactExpress?false:closed);assert.equal(view.courseCompletionVerified,false)
   assert.equal(select(entry)?.entry,entry);assert.equal(select(entry,other),null)
   assert.equal(protocolPageSelection(wrap(entry),id),null)
   assert.equal(select({...entry,text:entry.text+'\n\nUnverified extra content'}),null)
@@ -594,16 +597,14 @@ test('canonical private protocol page opens exact native checkpoints, not arbitr
   const spec=nativeRehearsalProtocolSpec(program,sessionId,locale,{personaId:'mira'})
   const snapshot={id,program,courseSessionId:sessionId,locale,version:spec.version,releaseId:spec.releaseId,resumeCoachId:'mira',resumeCursor:closed?'complete':'intro',rows:[]}
   const entry={...nativeRehearsalJournalDraft(snapshot,{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
-  const expected={variant:'generic',program,sessionId,coachId:'mira',locale,version:spec.version,closed:program==='clarity'?false:closed,courseCompletionVerified:false}
+  const expected={variant:'generic',program,sessionId,coachId:'mira',locale,version:spec.version,closed:false,courseCompletionVerified:false}
   assert.deepEqual(readNativeProtocolPageJournal(entry),expected)
-  if(program==='clarity'){
-   // Reaching the last question cannot stand in for saving its answers.
-   // Only a complete cursor plus every saved or explicitly skipped field closes.
-   const rows=spec.fields.map((field,index)=>({fieldId:field.id,label:field.label,status:index%3===0?'skipped':'candidate',value:index%3===0?'':field.kind==='rating'?'4':'Reviewed neutral example'}))
-   const filled={...nativeRehearsalJournalDraft({...snapshot,rows},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
-   assert.deepEqual(readNativeProtocolPageJournal(filled),{...expected,closed})
-   assert.equal(select(filled)?.entry,filled)
-  }
+  // Reaching the last question cannot stand in for saving its answers, for
+  // any native program. Every saved or explicitly skipped field is required.
+  const rows=spec.fields.map((field,index)=>({fieldId:field.id,label:field.label,status:index%3===0?'skipped':'candidate',value:index%3===0?'':field.kind==='rating'?'4':'Reviewed neutral example'}))
+  const filled={...nativeRehearsalJournalDraft({...snapshot,rows},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
+  assert.deepEqual(readNativeProtocolPageJournal(filled),{...expected,closed})
+  assert.equal(select(filled)?.entry,filled)
   assert.equal(select(entry)?.entry,entry)
   assert.equal(select({...entry,tags:[...entry.tags,'native-coach-max']}),null)
   assert.equal(select({...entry,tags:entry.tags.filter(t=>!t.startsWith('native-coach-'))}),null)
@@ -613,21 +614,24 @@ test('canonical private protocol page opens exact native checkpoints, not arbitr
  assert.equal(select({id,kind:'note',locale:'ru',revision:1,tags:['note'],text:'Ordinary private note',goalId:null}),null)
 })
 
-test('Express protocol renders its full selected schema even with no captured answers',async()=>{
+test('Express protocol renders every executable field even with no captured answers',async()=>{
  const {readFileSync}=await import('node:fs')
  const component=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  const compact=component.slice(component.indexOf('if(lesson)return'),component.indexOf('\n return <section',component.indexOf('if(lesson)return')))
  assert.ok(compact.length>0)
- assert.match(compact,/const fields=spec\.fields\.filter\(field=>group\.fields\.includes\(field\.id\)\)/)
+ assert.match(compact,/const fields=visibleFields\.filter\(field=>group\.fields\.includes\(field\.id\)\)/)
  assert.doesNotMatch(compact,/group\.fields\.includes\(field\.id\)\s*&&/)
  assert.match(compact,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed':row\?\.status\|\|'pending'\}/)
  assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
  assert.match(compact,/\{row&&!checked&&<><button type="button" disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
- assert.match(compact,/onClick=\{\(\)=>setExcluded\(previous=>\[\.\.\.previous,\{fieldId:row\.fieldId,value:row\.value\}\]\)\}/)
- assert.match(compact,/data-native-capture-check="true"/)
- assert.match(compact,/data-native-review-check=\{checked\?'true':'false'\}/)
- assert.match(compact,/data-native-save-check=\{persisted\?'true':'false'\}/)
- assert.match(compact,/\{row&&<p data-native-field-checks>/)
+ assert.match(compact,/onClick=\{\(\)=>exclude\(row\)\}/)
+ assert.match(compact,/<dt className=\{styles\.fieldHeading\}><span>\{field\.label\}<\/span><ProtocolFieldChecks ru=\{ru\} row=\{row\} checked=\{checked\} persisted=\{persisted\}\/>/)
+ const checks=component.slice(component.indexOf('function ProtocolFieldChecks('),component.indexOf('export default function'))
+ assert.match(checks,/const recorded=Boolean\(row\)/)
+ assert.match(checks,/type="checkbox" checked=\{recorded\} readOnly disabled/)
+ assert.match(checks,/type="checkbox" checked=\{recorded&&checked\} readOnly disabled/)
+ assert.match(checks,/data-native-save-check=\{persisted\?'true':'false'\}/)
+ assert.doesNotMatch(compact,/row&&<ProtocolFieldChecks/)
  assert.match(compact,/\{row&&!checked&&<><button[^>]*disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
  assert.match(compact,/\{row&&!checked&&<>[\s\S]*?aria-label=\{t\.remove\+': '\+row\.label\}/)
  assert.match(compact,/entrySection\|\|<p[^>]*data-native-entry-check-pending>/)
@@ -762,7 +766,7 @@ test('Compact Express exact non-consent question suffix survives missing ASR pun
 })
 
 test('trust-first Harry does not demand agreement with philosophy, waits for verified state and honors a passive rest choice',()=>{
- const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true})
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true,scenarioReleaseId:DEEP_REST_RELEASE})
  const c=createNativeRehearsalCapture('harry-trust-first',spec);let at=1
  const f=id=>spec.fields.find(field=>field.id===id)
  const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)
@@ -787,7 +791,7 @@ test('trust-first Harry does not demand agreement with philosophy, waits for ver
 
 test('fresh Express starts with method invitation, never accepts state before readiness, then reflects the state',()=>{
  for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
-  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true,scenarioReleaseId:DEEP_REST_RELEASE})
   const f=id=>spec.fields.find(field=>field.id===id)
   const opening=f('start_permission'),state=f('opening_preference')
   const guide=expressRelaxGuidance(lesson.coachId,locale,{nonpersonal:true})
@@ -836,4 +840,48 @@ test('five-minute Relax verified continuation requires a standalone empathic sta
   assert.match(answer('neutral_anchor'),/REQUIRED EMPATHIC STEP/)
   assert.ok(!c.canPractice())
  }
+})
+
+
+test('Compact Express protocol rail cannot pass uncaptured checkpoints or another release',()=>{
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const c=createNativeRehearsalCapture('protocol-rail-fixture',spec);let at=1
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const ask=f=>c.observe({outputTranscription:{text:f.question},turnComplete:true},at++)
+  const reply=t=>c.observe({inputTranscription:{text:t},turnComplete:true},at++)
+  const empty=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
+  assert.equal(empty.position,1);assert.equal(empty.recorded,0);assert.equal(empty.blockedByProtocol,true);assert.equal(empty.observedPosition,2)
+  ask(field('start_permission'));reply(field('start_permission').options[0].value)
+  // Caesar is a separate three-minute Mini protocol. Unlike Seven Arts,
+  // it still requires the response to his perspective in the contact stage.
+  if(personaId==='caesar'){
+   const contactGap=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
+   assert.equal(contactGap.position,1);assert.equal(contactGap.recorded,1);assert.equal(contactGap.blockedByProtocol,true)
+   ask(field('coach_reflection'));reply(field('coach_reflection').options[0].value)
+  }
+  const ready=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
+  assert.equal(ready.position,2,personaId+' '+locale);assert.equal(ready.recorded,personaId==='caesar'?2:1);assert.ok(!ready.blockedByProtocol)
+  const drift=nativeRehearsalStageRail(spec,c.snapshot(),'integration',93)
+  assert.equal(drift.position,2);assert.equal(drift.blockedByProtocol,true)
+  const wrong=nativeRehearsalStageRail(spec,{...c.snapshot(),releaseId:'different-release'},'state',93)
+  assert.equal(wrong.position,1);assert.equal(wrong.recorded,0)
+ }
+})
+test('Harry owner-device wording binds feedback only; short duration is not consent or a comfort classification',()=>{
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true,scenarioReleaseId:DEEP_REST_RELEASE})
+ const c=createNativeRehearsalCapture('harry-duration-feedback',spec);let at=1
+ const field=id=>spec.fields.find(f=>f.id===id)
+ const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)
+ const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+ for(const id of ['start_permission','opening_preference','neutral_anchor','practice_permission']){const f=field(id);ask(f.question);reply(f.options[0].value)}
+ assert.equal(c.canPractice(),true)
+ const feedback='Как вам была эта короткая практика?'
+ assert.equal(matchNativeRehearsalQuestion(spec,feedback)?.id,'practice_feedback')
+ assert.equal(matchNativeRehearsalQuestion(spec,'Удобно. '+feedback)?.id,'practice_feedback')
+ ask(feedback);reply('короткая')
+ assert.ok(!c.snapshot().rows.some(r=>r.fieldId==='practice_feedback'))
+ assert.equal(c.checkpointCursor(),'practice_feedback')
+ ask(feedback);reply(field('practice_feedback').options[0].value)
+ assert.equal(c.snapshot().rows.find(r=>r.fieldId==='practice_feedback')?.value,field('practice_feedback').options[0].value)
 })

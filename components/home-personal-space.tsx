@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useDocumentPathname } from "./document-pathname";
 import { ArrowRight, BookOpen, BriefcaseBusiness, ChevronDown, ClipboardList, FileText, GraduationCap, Heart, LockKeyhole, MessageCircle, Sparkles, Target, UserRound, Users, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { appFetch } from "@/lib/app/client-fetch";
@@ -116,7 +116,7 @@ function nextHref(summary: HomeSpaceSummary, locale: PublicLocale) {
 export function HomePersonalSpaceProvider({ locale, children }: { locale: PublicLocale; children: ReactNode }) {
   // The Next.js root layout persists across client-side navigation. Select the
   // live route locale rather than keeping the language of the original page.
-  const pathname = usePathname();
+  const pathname = useDocumentPathname();
   const activeLocale: PublicLocale = pathname === "/" || /^\/en(?:\/|$)/.test(pathname) ? "en"
     : /^\/ru(?:\/|$)/.test(pathname) ? "ru"
     : /^\/es(?:\/|$)/.test(pathname) ? "es" : locale;

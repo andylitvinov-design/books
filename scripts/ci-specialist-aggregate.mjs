@@ -458,14 +458,15 @@ export function classifyPrState(pr, ctx, requireCurrentBase = false) {
 
 // A protected target advance can temporarily make GitHub mergeability null.
 // This helper is read-only, bounded, and never accepts an unproven target.
-export async function awaitPositiveMergeability(api, ctx, target, sleep = delay) {
+export async function awaitPositiveMergeability(api, ctx, target, sleep = delay, staleMerge = null) {
   for (const wait of [1000, 2000, 4000]) {
     await sleep(wait);
     const fresh = await api.pr(ctx.number);
     assertSame(fresh, ctx, false);
     if (await api.target() !== target) return null;
     if (fresh.mergeable === true) {
-      if (fresh.base.sha === target) return fresh;
+      if (staleMerge && fresh.merge_commit_sha === staleMerge) continue;
+      if (!staleMerge && fresh.base.sha === target) return fresh;
       // GitHub's PR base snapshot may lag even its own freshly computed
       // merge commit. Accept the exact two-parent merge proof, not a guess
       // from a stale snapshot. The final gate still checks full base impact.
@@ -489,6 +490,62 @@ export async function awaitPositiveMergeability(api, ctx, target, sleep = delay)
     if (fresh.mergeable !== null && fresh.mergeable !== true) return null;
   }
   return null;
+}
+
+
+// A complete protected diff can justify refreshing GitHub mergeability.
+// Approval still requires identical trees and both exact merge parents.
+function canCompareProtectedMergeTrees(ctx,target,compare,changedRows,testedMerge) {
+  const sha=x=>typeof x==='string'&&/^[0-9a-f]{40}$/.test(x);
+  if(![ctx?.head,ctx?.base,target,testedMerge].every(sha)||target===ctx.base||
+     compare?.status!=='ahead'||compare.base_commit?.sha!==ctx.base||
+     compare.merge_base_commit?.sha!==ctx.base||compare.behind_by!==0||
+     !Number.isSafeInteger(compare.ahead_by)||compare.ahead_by<1||compare.ahead_by>99||
+     compare.total_commits!==compare.ahead_by||!Array.isArray(compare.commits)||
+     compare.commits.length!==compare.ahead_by||!compare.commits.every(c=>sha(c?.sha))||
+     compare.commits.at(-1)?.sha!==target||!Array.isArray(compare.files)||
+     !compare.files.length||compare.files.length>=300||
+     !Array.isArray(changedRows)||!changedRows.length||changedRows.length>=3000)return false;
+  const validPath=p=>typeof p==='string'&&p.length>0&&p.length<=512&&
+     !/[\x00-\x1f\x7f\\]/.test(p)&&!p.split('/').some(s=>!s||s==='.'||s==='..');
+  const candidate=new Map();
+  for(const row of changedRows){
+    if(!validPath(row?.filename)||candidate.has(row.filename)||row.previous_filename)return false;
+    candidate.set(row.filename,row.status);
+  }
+  const seen=new Set();
+  for(const row of compare.files){
+    const p=row?.filename;
+    if(!validPath(p)||seen.has(p)||row.previous_filename||
+       !['added','modified'].includes(row.status)||
+       !['A','M','added','modified'].includes(candidate.get(p))||
+       !/^(?:app|components|lib|tests|public|content|data|docs)\//.test(p)||
+       /^(?:lib\/(?:ci|auth|billing|db|security|supabase)\/|tests\/(?:ci-|pr-fast-lane|required-gate-|workflow-)|docs\/(?:operations|security|billing|payments)\/)/i.test(p)||
+       /(?:^|[\/._-])(?:auth|authorization|billing|checkout|consent|credential|database|identity|invoice|medical|migration|password|payment|patient|permission|private|privacy|rls|secret|security|storage|supabase|token|wallet)(?:$|[\/._-])/i.test(p)||
+       /(?:^|\/)(?:AGENTS\.md|package(?:-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|(?:next|eslint|tsconfig|middleware|vercel|layout|template|globals|global-error)(?:\.[^/]+)+)$/i.test(p))
+      return false;
+    seen.add(p);
+  }
+  return true;
+}
+
+// Preserve the original successful Core and Specialist jobs. Only the live
+// checkout identity is revalidated, within the final protected-base bracket.
+export async function verifiedEquivalentProtectedMergeTree(api,ctx,live,target,compare,changedRows,testedMerge) {
+  const sha=x=>typeof x==='string'&&/^[0-9a-f]{40}$/.test(x);
+  if(!sha(live?.merge_commit_sha)||live.merge_commit_sha===testedMerge||
+     live.mergeable!==true||live.mergeable_state==='dirty'||live.state!=='open'||live.draft||
+     live.number!==ctx?.number||live.head?.sha!==ctx.head||
+     live.head?.repo?.full_name!==ctx.repo||live.base?.repo?.full_name!==ctx.repo||
+     live.base?.ref!=='codex/public-book-library'||typeof api?.commit!=='function'||
+     !canCompareProtectedMergeTrees(ctx,target,compare,changedRows,testedMerge))return false;
+  try {
+    const [oldMerge,newMerge]=await Promise.all([api.commit(testedMerge),api.commit(live.merge_commit_sha)]);
+    const match=(c,id,b)=>c?.sha===id&&sha(c.tree?.sha)&&Array.isArray(c.parents)&&
+      c.parents.length===2&&c.parents[0]?.sha===b&&c.parents[1]?.sha===ctx.head;
+    return match(oldMerge,testedMerge,ctx.base)&&match(newMerge,live.merge_commit_sha,target)&&
+      oldMerge.tree.sha===newMerge.tree.sha;
+  } catch {return false;}
 }
 
 // A final gate reads the protected target before and after the impact proof.
@@ -1053,6 +1110,16 @@ export async function verify(api,ctx,files,options={}) {
       // Only a complete, ancestry-proven, documentation-only target advance
       // may pass. Security, runtime, CI, unknown and incomplete diffs stay blocked.
       const originalDiff = await api.compare(ctx.base, liveBaseSha);
+      // Before up to twelve individual blob checks, try the stronger complete
+      // two-parent tree identity proof. This is especially useful after
+      // independently protected overlapping batches land while CI is running.
+      if (await verifiedEquivalentProtectedMergeTree(api,ctx,live,liveBaseSha,
+          originalDiff,changedRows,files.testedMergeSha)) {
+        approvedBaseChanges.add(liveBaseSha);
+        approvedDisjointBases.add(liveBaseSha);
+        console.log('CI_BASE_ADVANCE_REUSED: exact proposed merge trees identical; retain completed Core and Specialist evidence');
+        return;
+      }
       const localEntry = options.readTestedEntry ?? (files.testedMergeSha &&
         /^[0-9a-f]{40}$/.test(files.testedMergeSha) ? path => {
           const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:65536,stdio:['ignore','pipe','pipe']});
@@ -1177,18 +1244,26 @@ export async function verify(api,ctx,files,options={}) {
         // Retry only a positive-only compatibility proof or independently
         // verified identical regular blobs. Differing overlaps and unproven
         // comparisons stay blocked. Null never authorizes reuse.
-        const positiveOnlyProof = allowMergeabilityRetry && live.mergeable === null &&
+        // GitHub can also report true while still serving the old synthetic
+        // merge commit. Refresh only when the complete protected diff is
+        // eligible for exact tree comparison, and require new merge parents.
+        const exactTreeCandidate = typeof api.commit === 'function' &&
+          canCompareProtectedMergeTrees(ctx,liveBaseSha,originalDiff,changedRows,files.testedMergeSha);
+        const staleMerge = exactTreeCandidate && live.mergeable === true &&
+          live.merge_commit_sha === files.testedMergeSha ? files.testedMergeSha : null;
+        const positiveOnlyProof = allowMergeabilityRetry &&
           typeof api.target === 'function' && maxWait > 0 &&
-          (overlapProof.identical.length>0 ||
+          (staleMerge || (live.mergeable === null && (overlapProof.identical.length>0 ||
+           exactTreeCandidate ||
            safeComposedIndependentAdvance(diff, ctx.base, liveBaseSha, changed) ||
            safeDetachedCiSourceAdvance(diff, ctx.base, liveBaseSha, changed) ||
            safeNonOverlappingProductAdvance(diff, ctx.base, liveBaseSha, changed, files) ||
            safeIsolatedFeatureAdvance(diff, ctx.base, liveBaseSha, changed, true) ||
            (changedRows.every(row => !row.previous_filename &&
              ['M','A','modified','added'].includes(row.status)) &&
-            safeUnrelatedPublicLeafAdvance(diff, ctx.base, liveBaseSha, changed)));
+            safeUnrelatedPublicLeafAdvance(diff, ctx.base, liveBaseSha, changed)))));
         if (positiveOnlyProof) {
-          const fresh = await awaitPositiveMergeability(api, ctx, liveBaseSha, sleep);
+          const fresh = await awaitPositiveMergeability(api, ctx, liveBaseSha, sleep, staleMerge);
           if (fresh) {
             console.log('CI_BASE_ADVANCE_MERGEABILITY_REFRESH: recovered positive GitHub mergeability without a new CI wave');
             return verifyCurrentBase(fresh, false);

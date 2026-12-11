@@ -155,7 +155,7 @@ jobs:
               # Cross-cutting fast-lane and Specialist policy suites still
               # run for ANY CI workflow change (ci_touched).
               case "$f" in
-                scripts/ci-source-preflight.mjs|tests/ci-source-preflight.test.mjs|scripts/vercel-scenario-music-cache.mjs|tests/ci-vercel-scenario-music-cache.test.mjs|scripts/generate-soft-ocean-melody.mjs|scripts/generate-scenario-melodies.mjs|.github/workflows/hh-pr-core-release.yml)
+                scripts/ci-source-preflight.mjs|tests/ci-source-preflight.test.mjs|scripts/vercel-scenario-music-cache.mjs|tests/ci-vercel-scenario-music-cache.test.mjs|scripts/generate-soft-ocean-melody.mjs|scripts/generate-scenario-melodies.mjs|scripts/vercel-static-media-cache.mjs|scripts/generate-mandala-melodies.mjs|tests/static-media-cache.test.mjs|.github/workflows/hh-pr-core-release.yml)
                   preflight_touched=true ;;
               esac
               case "$f" in
@@ -284,6 +284,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+        id: ci_static_node
       # Confirmed upstream incident #3599: ffmpeg-static postinstall downloaded
       # ffmpeg-linux-x64.gz/README with HTTP 504 on two exact-head attempts.
       # For strictly CI-only PRs we run policy/test contracts, not the product
@@ -405,7 +406,7 @@ jobs:
           key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
       - name: Verify Source Preflight unit contracts
         if: ${{ github.event_name != 'pull_request' || (steps.diff.outputs.preflight_touched == 'true' && steps.diff.outputs.docs_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT') }}
-        run: node --test tests/ci-source-preflight.test.mjs tests/ci-vercel-scenario-music-cache.test.mjs
+        run: node --test tests/ci-source-preflight.test.mjs tests/ci-vercel-scenario-music-cache.test.mjs tests/static-media-cache.test.mjs
       - name: Source Preflight — syntax and TypeScript before costly Next build
         if: ${{ github.event_name != 'pull_request' || (steps.diff.outputs.docs_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT') }}
         id: source_preflight
@@ -647,6 +648,12 @@ jobs:
         with:
           path: public/audio/mandala/scenarios
           key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'scripts/vercel-static-media-cache.mjs', '.github/actions/ci-ffmpeg-static/action.yml') }}
+      - name: Restore protected public WAV and WebP cache (read-only)
+        if: ${{ (github.event_name != 'pull_request' || (steps.diff.outputs.docs_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT' && steps.fast.outputs.route != 'DOCK')) && (steps.diff.outputs.ci_only != 'true') && steps.reuse_build.outputs.reused != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/hh-static-media
+          key: hh-core-static-media-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.ci_static_node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'scripts/vercel-static-media-cache.mjs', 'scripts/generate-mandala-melodies.mjs', 'scripts/generate-soft-ocean-melody.mjs', 'scripts/build-public-card-artwork.mjs', 'data/public-card-artwork.json') }}
       - name: Exact proposed release production build and TypeScript check
         if: ${{ (github.event_name != 'pull_request' || (steps.diff.outputs.docs_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT' && steps.fast.outputs.route != 'DOCK')) && (steps.diff.outputs.ci_only != 'true') && steps.reuse_build.outputs.reused != 'true' }}
         # CI-only changes still run Core lint and guard-unit; a full app build
@@ -656,6 +663,8 @@ jobs:
         # repository-wide lint inside Next for ordinary source PRs. npm prebuild
         # regressions, full Next production build and TypeScript still run.
         run: npm run build -- --no-lint
+        env:
+          HH_CI_STATIC_MEDIA_CACHE: '1'
       - name: My Coach Design Guard
         if: steps.coach_design.outputs.applies == 'true'
         env:

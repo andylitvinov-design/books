@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
 import {deferredTag,rebaseCssUrls,restoreScript,optimizePublicHomeCss,extractCriticalSheet,CRITICAL_CSS_MAX_BYTES} from '../lib/public-home-css-delivery.mjs';
 
 function loc(tag,offset=0) {
@@ -122,7 +123,7 @@ test('critical CSS keeps its strict 100 KiB aggregate byte budget',async()=>{
  assert.deepEqual(sizes,[102401]);
 });
 
-test('closed known menus alone are narrowed; visible, findable and streamed nodes stay',async()=>{
+test('closed known controls alone are narrowed; visible, findable and streamed nodes stay',async()=>{
  const make=(tagName,attrs={},children=[])=>{
   const n={tagName,attrs:Object.entries(attrs).map(([name,value])=>({name,value})),childNodes:children};
   for(const child of children)child.parentNode=n;
@@ -130,19 +131,130 @@ test('closed known menus alone are narrowed; visible, findable and streamed node
  };
  const closed=make('div',{id:'my-coach-course-options',hidden:''},[make('ul')]);
  const human=make('div',{'data-my-coach-human-message-menu':'true',hidden:''},[make('button')]);
+ const filter=make('div',{id:'my-coach-filter-panel',hidden:''},[make('label')]);
+ const openFilter=make('div',{id:'my-coach-filter-panel'},[make('label')]);
+ const findableFilter=make('div',{id:'my-coach-filter-panel',hidden:'until-found'},[make('label')]);
+ const resourceFilter=make('div',{id:'my-coach-filter-panel',hidden:''},[make('link',{rel:'preload',as:'font',href:'/filter-font.woff2'})]);
  const opened=make('div',{id:'my-coach-course-options'},[make('ul')]);
  const findable=make('div',{id:'my-coach-course-options',hidden:'until-found'},[make('ul')]);
  const stream=make('div',{id:'S:0',hidden:''},[make('section')]);
  const resource=make('div',{id:'my-coach-course-options',hidden:''},[make('link',{rel:'preload',as:'font',href:'/font.woff2'})]);
- const original=make('html',{},[make('head',{},[make('link',{rel:'stylesheet',href:'/_next/static/css/a.css'})]),make('body',{},[closed,human,opened,findable,stream,resource])]);
+ const original=make('html',{},[make('head',{},[make('link',{rel:'stylesheet',href:'/_next/static/css/a.css'})]),make('body',{},[closed,human,filter,openFilter,findableFilter,resourceFilter,opened,findable,stream,resource])]);
  let seen=false;
  class FakeBeasties {async process(value){seen=true;return value;}}
  const source='<html>unchanged original HTML</html>';
  const result=await extractCriticalSheet({html:source,href:'/_next/static/css/a.css',staticDir:'/tmp/.next/static',
   parse:value=>value===source?original:make('html',{},[make('style',{},[{value:'.hero{color:red}'}])]),
-  serialize:doc=>{assert.equal(doc,original);assert.equal(closed.childNodes.length,0);assert.equal(human.childNodes.length,0);
-   for(const n of [opened,findable,stream,resource])assert.equal(n.childNodes.length,1);
-   assert.equal(closed.attrs.find(a=>a.name==='hidden').value,'');return 'extraction-only';},
+  serialize:doc=>{assert.equal(doc,original);assert.equal(closed.childNodes.length,0);assert.equal(human.childNodes.length,0);assert.equal(filter.childNodes.length,0);
+   for(const n of [opened,findable,stream,resource,openFilter,findableFilter,resourceFilter])assert.equal(n.childNodes.length,1);
+   assert.equal(closed.attrs.find(a=>a.name==='hidden').value,'');assert.equal(filter.attrs.find(a=>a.name==='hidden').value,'');return 'extraction-only';},
   Beasties:FakeBeasties});
  assert.equal(result,'.hero{color:red}');assert.equal(seen,true);
+});
+
+test('deferred directories and known closed controls retain their roots, visible summary and resource guards',async()=>{
+ const make=(tagName,attrs={},children=[])=>{
+  const n={tagName,attrs:Object.entries(attrs).map(([name,value])=>({name,value})),childNodes:children};
+  for(const child of children)child.parentNode=n;
+  return n;
+ };
+ const content=()=>make('p',{},[make('span')]);
+ const sheet=()=>make('style',{},[{value:'.protected{color:red}'}]);
+ const credits=(open,known=true,resource=false)=>{
+  const summary=make('summary',{},[make('svg'),make('span',{},[make('strong')])]);
+  const copy=content(),popover=make('div',{'data-hh-credit-details':''},resource?[copy,sheet()]:[copy]);
+  const details=make('details',open===undefined?{}:{open},[summary,popover]);
+  const widget=make('div',known?{'data-hh-credit-profile':''}:{},[details]);
+  return {widget,details,summary,popover,copy};
+ };
+ const closed=make('dialog',{id:'home-personal-space-dialog'},[content()]);
+ const openEmpty=make('dialog',{id:'home-personal-space-dialog',open:''},[content()]);
+ const openFalse=make('dialog',{id:'home-personal-space-dialog',open:'false'},[content()]);
+ const unknown=make('dialog',{id:'another-dialog'},[content()]);
+ const protectedCopy=content(),protectedDialog=make('dialog',{id:'home-personal-space-dialog'},[protectedCopy,sheet()]);
+ const closedCredits=credits(undefined),openCredits=credits(''),falseCredits=credits('false');
+ const unknownCredits=credits(undefined,false),protectedCredits=credits(undefined,true,true);
+ const detachedPopover=make('div',{'data-hh-credit-details':''},[content()]);
+ const media=make('div',{'data-coach-motion-context':'card'},[content()]);
+ const portrait=make('div',{class:'portrait','data-persona':'mira'},[media]);
+ const article=make('article',{class:'card'},[portrait,content()]);
+ const grid=make('div',{class:'grid'},[article]);
+ const directories=[make('section',{'data-my-coach-deferred':'','data-directory':'ai'},[grid,content()]),make('section',{'data-my-coach-deferred':'','data-directory':'human'},[content()])];
+ const protectedDirectoryCopy=content(),protectedDirectory=make('section',{'data-my-coach-deferred':''},[protectedDirectoryCopy,sheet()]);
+ const markedMediaRoot=make('div',{'data-my-coach-deferred':'','data-coach-motion-context':'card'},[content()]);
+ const hero=make('section',{'data-my-coach-hero':'mira'},[content()]);
+ const navigation=make('nav',{},[make('button')]);
+ const controls=[closedCredits,openCredits,falseCredits,unknownCredits,protectedCredits];
+ const body=make('body',{'data-persona':'outside-deferred-scope'},[hero,navigation,...directories,protectedDirectory,markedMediaRoot,closed,openEmpty,openFalse,unknown,protectedDialog,...controls.map(x=>x.widget),detachedPopover]);
+ const original=make('html',{},[make('head',{},[make('link',{rel:'stylesheet',href:'/_next/static/css/a.css'})]),body]);
+ const source='<html>original controls and directories</html>';
+ class FakeBeasties {async process(value){return value;}}
+ const result=await extractCriticalSheet({html:source,href:'/_next/static/css/a.css',staticDir:'/tmp/.next/static',
+  parse:value=>value===source?original:make('html',{},[make('style',{},[{value:'.hero{color:red}'}])]),
+  serialize:doc=>{
+   assert.equal(doc,original);
+   for(const n of [directories[1],closed,closedCredits.popover,media])assert.equal(n.childNodes.length,0);
+   assert.deepEqual(directories[0].childNodes,[grid]);
+   assert.deepEqual(grid.childNodes,[article]);
+   assert.deepEqual(article.childNodes,[portrait]);
+   assert.deepEqual(portrait.childNodes,[media]);
+   assert.equal(portrait.parentNode,article);
+   assert.equal(media.parentNode,portrait);
+   assert.equal(portrait.attrs.find(a=>a.name==='class').value,'portrait');
+   assert.ok(!portrait.attrs.some(a=>a.name==='data-persona'));
+   for(const n of [hero,navigation,openEmpty,openFalse,unknown,detachedPopover,openCredits.popover,falseCredits.popover,unknownCredits.popover])assert.equal(n.childNodes.length,1);
+   assert.deepEqual(protectedDialog.childNodes,[protectedCopy]);
+   assert.deepEqual(protectedDirectory.childNodes,[protectedDirectoryCopy]);
+   assert.deepEqual(protectedCredits.popover.childNodes,[protectedCredits.copy]);
+   assert.equal(markedMediaRoot.childNodes.length,0);
+   assert.equal(body.attrs.find(a=>a.name==='data-persona').value,'outside-deferred-scope');
+   for(const control of controls){
+    assert.deepEqual(control.details.childNodes,[control.summary,control.popover]);
+    assert.deepEqual(control.summary.childNodes.map(n=>n.tagName),['svg','span']);
+    assert.equal(control.summary.childNodes[1].childNodes[0].tagName,'strong');
+   }
+   for(const directory of directories){assert.ok(body.childNodes.includes(directory));assert.ok(directory.attrs.some(a=>a.name==='data-my-coach-deferred'));}
+   assert.ok(body.childNodes.includes(closed));
+   assert.equal(closed.attrs.find(a=>a.name==='id').value,'home-personal-space-dialog');
+   return 'extraction-only';
+  },Beasties:FakeBeasties});
+ assert.equal(result,'.hero{color:red}');
+});
+
+// This contract runs before npm install. Inspect the actual flat, literal
+// artwork rules, including selector lists and rules inside media blocks.
+// Reject unsupported nested declarations rather than silently skipping them.
+function assertCardIdentityArtwork(css){
+ const source=css.replace(/\/\*[\s\S]*?\*\//g,'');
+ let inspected=0;
+ for(const rule of source.matchAll(/([^{}]+)\{/g)){
+  // Descendant avatar decorations are omitted with their nodes. This contract
+  // protects the retained portrait container's size and containing block.
+  if(!rule[1].split(',').some(selector=>/^\.cardPortrait\[data-persona=[^\]]+\]$/.test(selector.trim())))continue;
+  inspected++;
+  const start=rule.index+rule[0].length,end=source.indexOf('}',start);
+  assert.notEqual(end,-1,'unterminated card identity rule');
+  const body=source.slice(start,end);
+  assert.doesNotMatch(body,/[{\\]/,'card identity contract requires flat literal declarations');
+  for(const raw of body.split(';').map(value=>value.trim()).filter(Boolean)){
+   const declaration=raw.match(/^([a-z-]+)\s*:\s*(.+)$/s);
+   assert.ok(declaration,'unsupported card identity declaration: '+raw);
+   const [,property,value]=declaration;
+   if(property==='font-size'&&value.replace(/\s*!important\s*$/,'').trim()==='0')continue;
+   assert.match(property,/^background(?:-(?:image|size|position|repeat))?$/,rule[1].trim()+' must keep its containing block independent of card identity');
+  }
+ }
+ assert.ok(inspected>0,'expected the actual directory artwork selectors');
+}
+test('deferred card identity only selects artwork and suppresses fallback glyphs',()=>{
+ assertCardIdentityArtwork(readFileSync(new URL('../components/my-coach-catalog.module.css',import.meta.url),'utf8'));
+});
+test('card identity guard rejects geometry mutations in grouped and media rules',()=>{
+ const css=readFileSync(new URL('../components/my-coach-catalog.module.css',import.meta.url),'utf8');
+ const selectors='.avatarLarge[data-persona=mira],.cardPortrait[data-persona=mira]';
+ assertCardIdentityArtwork(css+'@media(min-width:1px){'+selectors+'{background-image:url("/portrait.webp");font-size:0!important}}');
+ for(const declaration of ['position:absolute','inset:0','width:100vw','height:100vh','transform:translateY(-100vh)','font-size:12px']){
+  assert.throws(()=>assertCardIdentityArtwork(css+'@media(min-width:1px){'+selectors+'{'+declaration+'}}'),/containing block independent/);
+ }
+ assert.throws(()=>assertCardIdentityArtwork(css+selectors+'{background:none;& .child{position:absolute}}'),/flat literal declarations/);
 });

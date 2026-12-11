@@ -83,11 +83,28 @@ import './caesar-webrtc-capture.test.mjs'
 import './caesar-capture-ui.test.mjs'
 import './caesar-capture-archive.test.mjs'
 
-import {syntheticNativeCaesarAllowed} from '../lib/coaching/simli-speech-relay.mjs'
+import {syntheticNativeCaesarAllowed,syntheticNativeCaesarPreconnectAllowed,ownerSimliPhaseAllowsVideo,ownerSimliPhaseAllowsConnection,createSimliSpeechRelay} from '../lib/coaching/simli-speech-relay.mjs'
+test('native Caesar stays mounted across thinking and preserves shutdown boundaries',()=>{
+ for(const phase of ['listening','thinking','speaking','thinking','listening'])assert.equal(ownerSimliPhaseAllowsVideo(phase),true)
+ for(const phase of ['idle','paused','connecting','reconnecting','ended','error',null])assert.equal(ownerSimliPhaseAllowsVideo(phase),false)
+ const native=read('components/anti-stress-native-rehearsal.jsx'),pilot=read('components/simli-dialogue-pilot.jsx')
+ assert.match(native,/visible:portraitVisible&&!outputMuted&&ownerSimliPhaseAllowsConnection\(phase\)/)
+ assert.match(pilot,/automatic&&available&&!blocked&&ownerSimliPhaseAllowsConnection\(phase\)/)
+ assert.match(native,/data-caesar-video-status="voice-only"/)
+ assert.match(pilot,/data-caesar-video-status=\{videoStatus\}/)
+ assert.match(pilot,/element\.play\(\)/)
+ assert.match(pilot,/await current\.videoEvidence\.ready/)
+})
 test('closed native Caesar test is confined to a fresh exact synthetic owner run',()=>{
  const now=1000,scope={enabled:true,mini:true,visible:true,accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini'}
  const run={accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini',started:true,entryReady:true,ready:true,pauseGeneration:0,reconnects:0,entryData:{action:'new',source:'automatic',checkpoint:null},token:{schema:'HH_OWNER_NATIVE_DIRECT_V1',courseSessionId:'anti_stress_mini',voiceName:'Algenib',expiresAtMs:2000}}
  assert.equal(syntheticNativeCaesarAllowed(scope,run,now),true)
+ assert.equal(ownerSimliPhaseAllowsConnection('connecting'),true)
+ for(const phase of ['idle','paused','reconnecting','ended','error'])assert.equal(ownerSimliPhaseAllowsConnection(phase),false)
+ const connecting={...run,started:false,entryReady:false,ready:false}
+ assert.equal(syntheticNativeCaesarPreconnectAllowed(scope,connecting,now),true)
+ assert.equal(syntheticNativeCaesarAllowed(scope,connecting,now),false)
+ for(const change of [{pendingRecovery:{}},{resumeCursor:{}},{reviewCapture:{}},{turnDirector:{}},{entryData:{action:'continue',source:'manual',checkpoint:{}}},{token:null}])assert.equal(syntheticNativeCaesarPreconnectAllowed(scope,{...connecting,...change},now),false)
  assert.equal(syntheticNativeCaesarAllowed({...scope,locale:'en'},{...run,locale:'en',token:{...run.token,voiceName:'Alnilam'}},now),true)
  for(const change of [{enabled:false},{mini:false},{visible:false},{accountId:'foreign'},{personaId:'mira'},{locale:'es'},{program:'clarity'},{courseSessionId:'other'}])assert.equal(syntheticNativeCaesarAllowed({...scope,...change},run,now),false)
  for(const change of [{accountId:'foreign'},{ready:false},{entryReady:false},{started:false},{closed:true},{parked:true},{earlyCompleted:true},{outputMuted:true},{pauseGeneration:1},{reconnects:1},{resumeCursor:{}},{pendingRecovery:{}},{resolvingRecovery:true},{turnDirector:{}},{livePracticeGate:{}},{reviewCapture:{}},{entryData:{action:'continue',source:'manual',checkpoint:{}}},{token:{...run.token,voiceName:'Puck'}},{token:{...run.token,expiresAtMs:1000}},{token:{...run.token,turnDirector:'other'}},{token:null}])assert.equal(syntheticNativeCaesarAllowed(scope,{...run,...change},now),false)
@@ -102,18 +119,18 @@ test('closed native Caesar test is confined to a fresh exact synthetic owner run
  assert.match(pilot,/current\.tokenRequested&&!current\.renderer\)current\.cleanupUnconfirmed=true/)
 })
 
-import {ownerSimliDialogueReady,ownerSimliStartBudget,OWNER_SIMLI_REUSE_HOLD_SECONDS} from '../lib/coaching/live-avatar-pilot.mjs'
+import {ownerSimliDialogueReady,ownerSimliStartBudget,OWNER_SIMLI_REUSE_HOLD_SECONDS,OWNER_NATIVE_CAESAR_VIDEO_SECONDS,ownerNativeCaesarSimliTokenBody,simliTokenBody,SIMLI_ROLE_PRESETS} from '../lib/coaching/live-avatar-pilot.mjs'
 test('Caesar-only owner permission never enables Ali; all owner paths share the reusable-token hold',()=>{
  const configured={NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
  assert.equal(ownerSimliDialogueReady(configured,'coach'),true)
  for(const role of ['chatbot','unknown',null])assert.equal(ownerSimliDialogueReady(configured,role),false)
  for(const key of ['NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT','HH_SIMLI_DIALOGUE_PRIVACY_APPROVED','HH_SIMLI_FREE_ACCOUNT_VERIFIED','SIMLI_API_KEY'])assert.equal(ownerSimliDialogueReady({...configured,[key]:''},'coach'),false)
  assert.equal(ownerSimliDialogueReady({...configured,HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-non-sensitive-only'},'chatbot'),true)
- assert.equal(OWNER_SIMLI_REUSE_HOLD_SECONDS,420)
+ assert.equal(OWNER_SIMLI_REUSE_HOLD_SECONDS,540)
  for(const mode of [true,false]){
   const budgets=ownerSimliStartBudget(mode)
   assert.equal(budgets.length,3)
-  assert.deepEqual(budgets[0],{bucket:{op:'owner-simli-reusable-token-hold'},limit:1,seconds:420})
+  assert.deepEqual(budgets[0],{bucket:{op:'owner-simli-reusable-token-hold'},limit:1,seconds:540})
   assert.deepEqual(budgets[1],{bucket:{op:'owner-simli-start-day'},limit:2,seconds:86400})
   assert.equal(budgets[2].bucket.op,mode?'owner-caesar-static-video-day':'owner-simli-start-minute')
  }
@@ -157,4 +174,157 @@ test('native Caesar uses verified My Coach owner admission, without opening an a
  assert.match(route,/consumeRateBatch\(config,entries\)/)
  assert.match(pilot,/portraitTarget\?nativeOwnerEndpoint:adminEndpoint/)
  assert.match(pilot,/post\(endpoint,\{action:'status'\},controller.signal\)/)
+})
+
+import {startOwnerNativeCaesarDialogue} from '../lib/coaching/live-avatar-pilot-server.mjs'
+test('native owner Caesar covers full Mini without changing generic pilots or minting for other roles',async()=>{
+ const env={VERCEL_ENV:'production',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
+ const body={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
+ assert.equal(OWNER_NATIVE_CAESAR_VIDEO_SECONDS,180)
+ assert.deepEqual(ownerNativeCaesarSimliTokenBody(),{faceId:SIMLI_ROLE_PRESETS.coach.faceId,maxSessionLength:180,maxIdleTime:180,streaming_width:768,streaming_height:1366})
+ assert.equal(simliTokenBody(SIMLI_ROLE_PRESETS.chatbot.faceId).maxSessionLength,60)
+ let calls=0
+ const fetcher=async(url,options)=>{calls++;assert.equal(url,'https://api.simli.ai/compose/token');assert.deepEqual(JSON.parse(options.body),ownerNativeCaesarSimliTokenBody());return {ok:true,json:async()=>({session_token:'test-token'})}}
+ assert.deepEqual(await startOwnerNativeCaesarDialogue(body,{env,fetcher}),{provider:'simli',target:'coach',sessionToken:'test-token'})
+ for(const rejected of [{...body,target:'chatbot'},{...body,freeOnly:false},{...body,seconds:600}])await assert.rejects(startOwnerNativeCaesarDialogue(rejected,{env,fetcher}))
+ await assert.rejects(startOwnerNativeCaesarDialogue(body,{env:{...env,VERCEL_ENV:'preview'},fetcher}))
+ assert.equal(calls,1)
+ assert.match(read('app/api/app/my-coach/owner-caesar-video/route.js'),/mint:body=>startOwnerNativeCaesarDialogue\(body\)/)
+ assert.match(read('components/simli-dialogue-pilot.jsx'),/automatic\?OWNER_NATIVE_CAESAR_VIDEO_SECONDS\*1000:55000/)
+})
+test('Simli mirror accepts a normal burst of 20ms Gemini packets',()=>{
+ let id=0,failures=0;const timers=new Map(),sent=[]
+ const renderer={sendPcm16:bytes=>sent.push(bytes),interrupt(){}}
+ const relay=createSimliSpeechRelay(renderer,{scheduleTimer:fn=>{timers.set(++id,fn);return id},cancelTimer:id=>timers.delete(id),onFailure:()=>failures++})
+ const ctx={state:'running',currentTime:0};const samples=new Float32Array(480)
+ for(let i=0;i<120;i++)relay.schedule(samples,.035+i*.02,ctx)
+ assert.equal(failures,0);assert.ok(timers.size>32)
+ relay.clear();assert.equal(timers.size,0);assert.equal(sent.length,0)
+})
+
+import {ownerCaesarDialogueCsp} from '../lib/coaching/owner-caesar-video-csp.mjs'
+test('native Caesar owner Simli CSP matches the exact deployed scope without opening other documents',()=>{
+ const env={VERCEL_ENV:'production',HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true'}
+ for(const path of ['/en/coaching/sessions','/ru/coaching/sessions','/ru/coaching/sessions/'])assert.equal(ownerCaesarDialogueCsp(path,env),true)
+ for(const path of ['/es/coaching/sessions','/en/my-coach','/ru/app/messages','/en/coaching/sessions/other','/admin/coach-live-avatar','/api/app/my-coach/owner-caesar-video','/ru/app/daybook','/en','/'])assert.equal(ownerCaesarDialogueCsp(path,env),false)
+ for(const key of Object.keys(env))assert.equal(ownerCaesarDialogueCsp('/en/coaching/sessions',{...env,[key]:''}),false,key)
+ assert.equal(ownerCaesarDialogueCsp('/en/coaching/sessions',{...env,VERCEL_ENV:'preview'}),false)
+ assert.equal(ownerCaesarDialogueCsp('/en/coaching/sessions',{...env,HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-non-sensitive-only'}),false)
+ const middleware=read('middleware.ts')
+ assert.match(middleware,/const ownerCaesarDialoguePage = ownerCaesarDialogueCsp\(pathname, process\.env\)/)
+ assert.match(middleware,/const ownerSimliDialogueOrigin = \(ownerSimliDialoguePage\|\|ownerCaesarDialoguePage\|\|ownerLukasVideoCheckPage\) \? ' wss:\/\/api\.simli\.ai https:\/\/api\.simli\.ai wss:\/\/\*\.livekit\.cloud https:\/\/\*\.livekit\.cloud' : ''/)
+ assert.match(middleware,/media-src[^\n]*\|\|ownerCaesarDialoguePage\|\|ownerLukasVideoCheckPage\) \? ' blob:'/)
+ assert.match(middleware,/"connect-src 'self'"[^\n]*\+ ownerSimliDialogueOrigin/)
+ assert.match(middleware,/process\.env\.HH_SIMLI_OWNER_DIALOGUE_PILOT==='owner-non-sensitive-only'/)
+})
+
+import {connectSimliAvatar} from '../lib/coaching/live-avatar-renderers.mjs'
+import {watchLukasVideo} from '../lib/coaching/lukas-video-evidence.mjs'
+
+test('Simli mirror prevents LiveKit attach and reattach from unmuting either element',async()=>{
+ class Media{
+  #muted=false
+  get muted(){return this.#muted}
+  set muted(value){this.#muted=Boolean(value)}
+ }
+ const video=new Media(),audio=new Media(),ordinary=new Media()
+ class Sdk{
+  constructor(token,v,a){this.video=v;this.audio=a;assert.equal(v.muted,true);assert.equal(a.muted,true)}
+  on(){}
+  async start(){this.video.muted=false;this.audio.muted=false}
+  async stop(){this.audio.muted=false}
+ }
+ const renderer=await connectSimliAvatar({sdk:{SimliClient:Sdk,LogLevel:{ERROR:1}},sessionToken:'synthetic',video,audio,silentOutput:true})
+ assert.equal(video.muted,true);assert.equal(audio.muted,true)
+ audio.muted=false;video.muted=false
+ assert.equal(audio.muted,true);assert.equal(video.muted,true);assert.equal(ordinary.muted,false)
+ // The override is scoped to these elements; release only after SDK stop.
+ await renderer.stop()
+ for(const media of [audio,video]){
+  assert.equal(media.muted,true)
+  assert.equal(Object.hasOwn(media,'muted'),false)
+  media.muted=false
+  assert.equal(media.muted,false)
+ }
+ const audibleVideo=new Media(),audibleAudio=new Media()
+ class AudibleSdk{on(){} async start(){audibleAudio.muted=false} async stop(){}}
+ const audible=await connectSimliAvatar({sdk:{SimliClient:AudibleSdk,LogLevel:{ERROR:1}},sessionToken:'synthetic',video:audibleVideo,audio:audibleAudio})
+ assert.equal(audibleAudio.muted,false);await audible.stop()
+})
+
+test('failed Simli shutdown retains the mute lock on old media',async()=>{
+ class Media{#muted=false;get muted(){return this.#muted}set muted(value){this.#muted=value}}
+ const video=new Media(),audio=new Media()
+ class Sdk{on(){} async start(){} async stop(){throw Error('uncertain')}}
+ const renderer=await connectSimliAvatar({sdk:{SimliClient:Sdk,LogLevel:{ERROR:1}},sessionToken:'synthetic',video,audio,silentOutput:true})
+ await assert.rejects(renderer.stop())
+ audio.muted=false;video.muted=false
+ assert.equal(audio.muted,true);assert.equal(video.muted,true)
+})
+
+test('native Caesar drops overdue PCM without replay, preserves connection and rechecks scope',()=>{
+ let id=0,interrupts=0,allowed=true;const timers=new Map(),sent=[],failures=[]
+ const ctx={state:'running',currentTime:0},samples=new Float32Array(480)
+ const relay=createSimliSpeechRelay({sendPcm16:bytes=>sent.push(bytes),interrupt:()=>interrupts++},{
+  recoverLatePackets:true,scheduleTimer:fn=>{timers.set(++id,fn);return id},cancelTimer:key=>timers.delete(key),onFailure:reason=>failures.push(reason)})
+ const flush=()=>{for(const [key,fn] of [...timers]){timers.delete(key);fn()}}
+ relay.schedule(samples,.05,ctx,()=>allowed);relay.schedule(samples,.07,ctx,()=>allowed)
+ ctx.currentTime=.5;flush()
+ assert.equal(sent.length,0);assert.equal(interrupts,1);assert.deepEqual(failures,[])
+ relay.schedule(samples,.54,ctx,()=>allowed);ctx.currentTime=.54;flush()
+ assert.equal(sent.length,1);assert.deepEqual(failures,[])
+ relay.schedule(samples,.58,ctx,()=>allowed);allowed=false;ctx.currentTime=1;flush()
+ assert.deepEqual(failures,['SIMLI_PCM_SCOPE_LOST']);assert.equal(sent.length,1)
+ relay.schedule(samples,1.04,ctx,()=>true);assert.equal(timers.size,0)
+})
+
+test('native frame recovery requires fresh frames and expires without another provider connection',async()=>{
+ let t=0,callback,failed=0;const changes=[]
+ const track={readyState:'live',muted:false}
+ const video={srcObject:{getVideoTracks:()=>[track]},videoWidth:768,videoHeight:1366,readyState:2,paused:false,ended:false,
+  requestVideoFrameCallback(fn){callback=fn;return 1},cancelVideoFrameCallback(){callback=null}}
+ const watch=watchLukasVideo(video,{now:()=>t,recoveryMs:4000,onRecovery:state=>changes.push(state),onFailure:()=>failed++})
+ const frame=ms=>{t+=ms;callback?.()}
+ try{
+  frame(50);frame(50);await watch.ready;assert.equal(watch.isLive(),true)
+  track.muted=true;frame(100)
+  assert.equal(watch.isLive(),false);assert.deepEqual(changes,[true]);assert.equal(failed,0)
+  track.muted=false;frame(100);assert.equal(watch.isLive(),false)
+  frame(100);assert.equal(watch.isLive(),false)
+  frame(100);assert.equal(watch.isLive(),true);assert.deepEqual(changes,[true,false])
+  track.muted=true;frame(100);frame(4000)
+  assert.equal(watch.isLive(),false);assert.equal(failed,1);assert.deepEqual(changes,[true,false,true])
+ }finally{watch.stop()}
+})
+
+test('Caesar uses mute lock and bounded same-stream recovery, not a new token',()=>{
+ const pilot=read('components/simli-dialogue-pilot.jsx')
+ assert.ok(pilot.includes("silentOutput:target==='coach'"))
+ assert.ok(pilot.includes('recoverLatePackets:automatic'))
+ assert.ok(pilot.includes('recoveryMs:automatic?4000:0'))
+ assert.ok(pilot.includes("state==='recovering'?'recovering'"))
+ assert.ok(pilot.includes('data-caesar-video-failure='))
+ assert.equal((pilot.match(/action:'start-dialogue'/g)||[]).length,1)
+})
+
+test('fresh native Caesar bypasses only the redundant status preflight, not the one-shot server admission',()=>{
+ const pilot=read('components/simli-dialogue-pilot.jsx')
+ const direct=pilot.slice(pilot.indexOf('  const directOwnerStart='),pilot.indexOf('  const [available,'))
+ assert.match(direct,/automatic&&personaId==='caesar'&&\['ru','en'\]\.includes\(locale\)&&typeof onAutoAttempt==='function'/)
+ const effect=pilot.slice(pilot.indexOf('    // Automatic native Caesar already has'),pilot.indexOf('    const hide='))
+ assert.match(effect,/if\(directOwnerStart\)\{\s*setAvailable\(true\);setChecked\(false\)\s*\}else\{/)
+ assert.equal((effect.match(/action:'status'/g)||[]).length,1)
+ assert.equal(effect.includes("action:'start-dialogue'"),false)
+ const start=pilot.slice(pilot.indexOf('  async function start('),pilot.indexOf('  const videoStatus='))
+ assert.ok(start.indexOf("onAutoAttempt?.()!==true")>=0)
+ assert.ok(start.indexOf("onAutoAttempt?.()!==true")<start.indexOf("current.tokenRequested=true"))
+ assert.ok(start.indexOf("const sdk=await import('simli-client')")<start.indexOf("action:'start-dialogue'"))
+ assert.equal((start.match(/action:'start-dialogue'/g)||[]).length,1)
+ assert.ok(start.includes('current.cleanupUnconfirmed=true'))
+ assert.ok(start.includes("silentOutput:target==='coach'"))
+ for(const stage of ['sdk','token','transport','frame']){
+  assert.ok(start.includes("stamp('"+stage+"')"))
+  assert.ok(pilot.includes('data-caesar-'+stage+'-ms={startupTiming?.'+stage+'}'))
+ }
+ assert.ok(start.indexOf("await current.videoEvidence.ready")<start.indexOf("stamp('frame')"))
 })

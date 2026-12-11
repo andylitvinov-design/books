@@ -1,12 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {nativeProgressSnapshot,normalizeNativeProgressSnapshot,nativeContinuationCue,nativeContinuationInstruction} from '../lib/coaching/native-session-continuity.mjs'
-import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
-import {geminiLiveNativeResumeMessage} from '../lib/coaching/gemini-live-transport.mjs'
+import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail,nativeRequiredProtocolFields,nativeVisibleProtocolFields,nativeRehearsalJournalDraft,nativeRehearsalCaptureInstruction,NATIVE_CLARITY_REHEARSAL_RELEASE} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {geminiLiveNativeResumeMessage,geminiOwnerPracticeWindow} from '../lib/coaching/gemini-live-transport.mjs'
 import {expressRelaxResumeReadiness} from '../lib/coaching/express-relax-resume.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
-import {attunedCoachingScenario} from '../lib/coaching/coach-attuned-session-20261205.mjs'
+import {attunedCoachingScenario,attunedOpeningStatement} from '../lib/coaching/coach-attuned-session-20261205.mjs'
+import {clarityReleaseScenario} from '../lib/coaching/clarity-scenario-releases-content.mjs'
+import {nativeCheckpointClosed,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeElapsedTag} from '../lib/coaching/native-attempt-clock.mjs'
 
 const id='00000000-0000-4000-8000-000000000001'
 const secret='PRIVATE_PRIOR_ANSWER_DO_NOT_SEND'
@@ -160,23 +163,71 @@ test('rejected or interrupted input does not advance the restored queue',()=>{
  assert.equal(cap.checkpointCursor(),'f1')
 })
 
-test('unfinished attuned opening uses the performing coach and retains original record identity',()=>{
+test('resumed mismatched answer repairs the actual pending field while earlier stage stays open',()=>{
+ const cap=createNativeRehearsalCapture(id,fixture,{resumeCursor:'f3',progress:nativeProgressSnapshot(fixture,saved,'f3')}),d=driver(cap)
+ d.coach(expressRelaxResumeReadiness('en'));d.human('Yes')
+ d.coach(fixture.fields[3].question);d.human('My goal: to achieve a concrete outcome')
+ assert.deepEqual(cap.snapshot().rows,[])
+ assert.equal(cap.checkpointCursor(),'f3')
+ const repair=cap.nextCorrection().realtimeInput.text
+ assert.match(repair,/Field: support/);assert.match(repair,/mismatch/)
+ const rail=nativeRehearsalStageRail(fixture,{...cap.snapshot(),rows:[...saved,...cap.snapshot().rows]},cap.stageId())
+ assert.equal(rail.position,2);assert.equal(rail.blockedByProtocol,true)
+ d.coach(fixture.fields[3].question);d.human('A neutral chair could offer support')
+ assert.equal(cap.snapshot().rows[0].fieldId,'support')
+ assert.equal(cap.checkpointCursor(),'f1');assert.equal(cap.stageId(),'situation')
+ d.coach('That is a concrete and useful point of support.')
+ assert.equal(cap.nextCorrection(),null)
+ d.coach(fixture.fields[4].question)
+ assert.match(cap.nextCorrection().realtimeInput.text,/Field: gap/)
+ assert.doesNotMatch(JSON.stringify(cap.snapshot()),/PRIVATE_PRIOR_ANSWER_DO_NOT_SEND/)
+})
+
+test('protocol rail preserves invalidated saved history without counting it or passing its reopened stage',()=>{
+ for(const status of ['candidate','skipped']){
+  const rows=fixture.fields.map(field=>({fieldId:field.id,label:field.label,status:'candidate',value:'A reviewed neutral example'}))
+  rows[0]={...rows[0],status,value:status==='skipped'?'':'A previously saved neutral topic'}
+  const snapshot={...createNativeRehearsalCapture(id,fixture).snapshot(),rows}
+  const complete=nativeRehearsalStageRail(fixture,snapshot,'support')
+  assert.equal(complete.position,3)
+  assert.equal(complete.blockedByProtocol,undefined)
+  const unresolved={...snapshot,invalidatedFieldIds:['topic','topic']},before=structuredClone(unresolved)
+  const rail=nativeRehearsalStageRail(fixture,unresolved,'support')
+  assert.equal(rail.position,2,'the unanswered current point keeps its earlier stage open')
+  assert.equal(rail.blockedByProtocol,true)
+  assert.equal(rail.observedPosition,3,'observed dialogue progress is retained separately')
+  assert.equal(rail.recorded,fixture.fields.length-1,'only current answers count as captured')
+  assert.equal(rail.rows.find(stage=>stage.id==='situation').skipped,0,'invalidation cannot become an artificial skip')
+  assert.equal(rail.total,complete.total,'the published fields remain present')
+  assert.ok(rail.rows.every(stage=>stage.confirmed===0),'the rail never grants verification')
+  assert.deepEqual(unresolved,before,'the previous saved value remains available as history')
+  assert.deepEqual(nativeRehearsalStageRail(fixture,{...unresolved,invalidatedFieldIds:[]},'support'),complete,
+   'clearing the unresolved state restores ordinary coverage')
+ }
+})
+
+test('unfinished attuned opening uses the performing coach, one work invitation and original record identity',()=>{
  const spec={...nativeRehearsalProtocolSpec('clarity','clarity_day_1','ru',{personaId:'mira',dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION}),activeCoachId:'caesar'}
  const progress=nativeProgressSnapshot(spec,[],'intro')
- const cap=createNativeRehearsalCapture(id,spec,{resumeCursor:'intro',progress}),d=driver(cap)
  const active=attunedCoachingScenario('caesar','ru','nonpersonal'),origin=attunedCoachingScenario('mira','ru','nonpersonal')
- assert.ok(nativeContinuationInstruction(spec).includes(active.perspective))
- assert.ok(!nativeContinuationInstruction(spec).includes(origin.perspective))
- d.coach(expressRelaxResumeReadiness('ru'));d.human('Да')
- d.coach(spec.fields[0].question);d.human('Общие способы поддержки в такой ситуации')
- assert.deepEqual(cap.snapshot().rows,[])
- d.coach(active.perspective);d.human('Такой взгляд понятен')
- d.coach(active.permission);d.human('Да')
- d.coach(spec.fields[0].question);d.human('Общие способы поддержки в такой ситуации')
- assert.equal(cap.snapshot().rows.length,1)
- assert.equal(cap.snapshot().resumeCoachId,'mira')
- assert.equal(cap.snapshot().activeCoachId,'caesar')
- assert.equal(cap.checkpointCursor(),'f1')
+ const instruction=nativeContinuationInstruction(spec)
+ assert.ok(instruction.includes(attunedOpeningStatement(active.perspective)))
+ assert.ok(!instruction.includes(attunedOpeningStatement(origin.perspective)))
+ assert.ok(!instruction.includes(active.perspective),'no separate worldview question')
+ for(const navigationConfirmed of [false,true]){
+  const cap=createNativeRehearsalCapture(id,spec,{resumeCursor:'intro',progress,navigationConfirmed}),d=driver(cap)
+  if(!navigationConfirmed){d.coach(expressRelaxResumeReadiness('ru'));d.human('Да')}
+  d.coach(spec.fields[0].question);d.human('Общие способы поддержки в такой ситуации')
+  assert.deepEqual(cap.snapshot().rows,[],'navigation is not work consent')
+  d.coach(active.permission);d.human('Да')
+  d.coach(spec.fields[0].question);d.human('Общие способы поддержки в такой ситуации')
+  assert.equal(cap.snapshot().rows.length,1,'one actual work permission is sufficient')
+  assert.equal(cap.snapshot().resumeCoachId,'mira')
+  assert.equal(cap.snapshot().activeCoachId,'caesar')
+  const authored=clarityReleaseScenario('clarity_day_1',NATIVE_CLARITY_REHEARSAL_RELEASE,'ru')
+  const nextRequired=spec.fields.findIndex((field,index)=>index>0&&!['P2','optional'].includes(authored.fields.find(item=>item.id===field.id)?.priority))
+  assert.equal(cap.checkpointCursor(),'f'+nextRequired,'the authored optional feelings question does not become a compulsory next checkpoint')
+ }
 })
 
 test('legacy callers retain cursor-only packets and capture without new progress metadata',()=>{
@@ -187,4 +238,195 @@ test('legacy callers retain cursor-only packets and capture without new progress
  d.coach(fixture.fields[3].question);d.human('A neutral chair could offer support')
  assert.equal(cap.checkpointCursor(),'f4')
  assert.equal(cap.snapshot().rows.length,1)
+})
+
+
+test('client correction and listening preserve the resumed pending field without importing earlier answers',()=>{
+ const cap=createNativeRehearsalCapture(id,fixture,{resumeCursor:'f3',progress:nativeProgressSnapshot(fixture,saved,'f3')}),d=driver(cap)
+ d.coach(expressRelaxResumeReadiness('en'));d.human('Yes')
+ d.coach(fixture.fields[3].question)
+ for(const boundary of ['Just listen to me.',"That's not what I meant."]){
+  assert.equal(d.human(boundary),null)
+  assert.deepEqual(cap.snapshot().rows,[])
+  assert.equal(cap.checkpointCursor(),'f3');assert.equal(cap.canPractice(),false)
+  assert.equal(cap.nextCorrection(),null)
+ }
+ assert.ok(d.human('A neutral chair could offer support'))
+ assert.equal(cap.checkpointCursor(),'f1')
+ assert.deepEqual(cap.snapshot().rows.map(row=>row.fieldId),['support'])
+ assert.doesNotMatch(JSON.stringify(cap.snapshot()),/PRIVATE_PRIOR_ANSWER_DO_NOT_SEND/)
+})
+
+function* optionalClarityCases(){
+ for(const locale of ['ru','en'])for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3'])for(const dialogueEdition of [null,NATIVE_ATTUNED_CLARITY_EDITION]){
+  const authored=clarityReleaseScenario(courseSessionId,NATIVE_CLARITY_REHEARSAL_RELEASE,locale)
+  const priorities=new Map(authored.fields.map(field=>[field.id,field.priority]))
+  const spec=nativeRehearsalProtocolSpec('clarity',courseSessionId,locale,{personaId:'max',dialogueEdition})
+  const optional=spec.fields.filter(field=>['P2','optional'].includes(priorities.get(field.id)))
+  const required=spec.fields.filter(field=>!['P2','optional'].includes(priorities.get(field.id)))
+  const rows=required.map(field=>({fieldId:field.id,label:field.label,status:'candidate',value:field.kind==='rating'?'4':locale==='ru'?'Нейтральный учебный пример':'A neutral learning example'}))
+  yield {spec,priorities,optional,required,rows,label:[locale,courseSessionId,dialogueEdition||'standard'].join(' / ')}
+ }
+}
+
+test('native Clarity retains authored priority and excludes only declared optional fields from required coverage',()=>{
+ for(const {spec,priorities,optional,required,label} of optionalClarityCases()){
+  assert.ok(optional.length>0,label)
+  for(const field of spec.fields)assert.equal(field.priority,priorities.get(field.id),label+' / '+field.id)
+  assert.deepEqual(nativeRequiredProtocolFields(spec).map(field=>field.id),required.map(field=>field.id),label)
+ }
+ const spec={...fixture,fields:fixture.fields.map((field,index)=>({...field,priority:index===0?'P2':index===1?'P0':index===2?'P1':index===3?'future-priority':undefined}))}
+ assert.deepEqual(nativeRequiredProtocolFields(spec).map(field=>field.id),fixture.fields.slice(1).map(field=>field.id),'unknown and missing priority remain required')
+ const relax={...spec,program:'anti-stress'}
+ assert.equal(nativeRequiredProtocolFields(relax).length,relax.fields.length,'Clarity priority does not change Relax practice gates')
+})
+
+test('authored optional Clarity fields do not hold the rail in an earlier stage while required gaps still do',()=>{
+ for(const {spec,required,rows,label} of optionalClarityCases()){
+  const last=spec.stages.at(-1)
+  const rail=nativeRehearsalStageRail(spec,{...spec,rows},last.id)
+  assert.equal(rail.blockedByProtocol,undefined,label)
+  assert.equal(rail.position,spec.stages.length,label)
+  assert.equal(rail.rows.reduce((total,stage)=>total+stage.confirmed,0),0,'sample candidates are never verified results')
+  const missing=required.find(field=>field.stage!==last.id)
+  const blocked=nativeRehearsalStageRail(spec,{...spec,rows:rows.filter(row=>row.fieldId!==missing.id)},last.id)
+  assert.equal(blocked.blockedByProtocol,true,label)
+  assert.equal(blocked.position,spec.stages.findIndex(stage=>stage.id===missing.stage)+1,label)
+ }
+})
+
+test('unanswered optional Clarity points stay visible for review without becoming required or answered',()=>{
+ for(const {spec,required,rows,label} of optionalClarityCases()){
+  assert.deepEqual(nativeVisibleProtocolFields(spec).map(field=>field.id),spec.fields.map(field=>field.id),label+' / empty protocol')
+  assert.deepEqual(nativeVisibleProtocolFields(spec,rows).map(field=>field.id),spec.fields.map(field=>field.id),label+' / required points recorded')
+  assert.equal(nativeRequiredProtocolFields(spec).length,required.length,label)
+  if(spec.courseSessionId==='clarity_day_1'){assert.equal(spec.fields.length,17);assert.equal(required.length,12)}
+  const rail=nativeRehearsalStageRail(spec,{...spec,rows},spec.stages.at(-1).id)
+  assert.equal(rail.total,spec.fields.length,label)
+  assert.equal(rail.recorded,required.length,label+' / optional points have no invented answers')
+  assert.equal(rail.blockedByProtocol,undefined,label)
+ }
+})
+
+test('Clarity recovery omits unasked optional fields without inventing skips or discarding reviewed optional answers',()=>{
+ for(const {spec,optional,rows,label} of optionalClarityCases()){
+  const progress=nativeProgressSnapshot(spec,rows,'complete')
+  assert.deepEqual(progress.remainingFieldIds,[],label)
+  assert.equal(progress.pendingFieldId,null,label)
+  assert.equal(progress.stageId,null,label)
+  assert.deepEqual(progress.skippedFieldIds,[],label+' has no fabricated skips')
+  assert.deepEqual(normalizeNativeProgressSnapshot(spec,'complete',progress),progress,label)
+  const optionalCursor='f'+spec.fields.indexOf(optional[0])
+  assert.equal(nativeProgressSnapshot(spec,rows,optionalCursor).pendingFieldId,null,'an old optional cursor is not a mandatory gap')
+  const reviewed=[...rows,{fieldId:optional[0].id,status:'candidate',value:secret},{fieldId:optional.at(-1).id,status:'skipped',value:''}]
+  const withOptional=nativeProgressSnapshot(spec,reviewed,'complete')
+  assert.ok(withOptional.completedFieldIds.includes(optional[0].id),label)
+  assert.deepEqual(withOptional.skippedFieldIds,[optional.at(-1).id],label)
+  assert.deepEqual(withOptional.remainingFieldIds,[],label)
+  assert.equal(withOptional.pendingFieldId,null,label)
+  assert.doesNotMatch(JSON.stringify(withOptional),/PRIVATE_PRIOR_ANSWER_DO_NOT_SEND/)
+  assert.ok(nativeVisibleProtocolFields(spec,reviewed).some(field=>field.id===optional[0].id),label)
+  assert.ok(nativeVisibleProtocolFields(spec,reviewed).some(field=>field.id===optional.at(-1).id),label)
+ }
+})
+
+test('canonical Clarity checkpoints close with required evidence only and retain the exact stored rows',()=>{
+ for(const {spec,rows,label} of optionalClarityCases()){
+  const snapshot={...createNativeRehearsalCapture(id,spec).snapshot(),rows,resumeCursor:'complete'}
+  const draft=nativeRehearsalJournalDraft(snapshot,{timezone:'America/Toronto',localDay:'2026-12-09'})
+  const entry={...draft,revision:1,tags:[...draft.tags,nativeElapsedTag(30,geminiOwnerPracticeWindow(spec.program,spec.courseSessionId,spec.coachId))]}
+  const checkpoint=readNativeCheckpoint(entry,spec)
+  assert.ok(checkpoint,label)
+  assert.deepEqual(checkpoint.rows,rows,label)
+  assert.equal(nativeCheckpointClosed(entry,spec),true,label)
+ }
+})
+
+const optionalCaptureFixture={...fixture,version:'optional-progress-test-v1',activeCoachId:undefined,
+ stages:[{id:'contact'},{id:'explore'},{id:'integrate'}],fields:[
+  {id:'point_a',stage:'explore',label:'Required example',kind:'text',priority:'P0',question:'What general example could be considered?'},
+  {id:'point_optional',stage:'explore',label:'Optional detail',kind:'text',priority:'P2',question:'What optional detail could be useful?'},
+  {id:'point_b',stage:'integrate',label:'Required reflection',kind:'text',priority:'P1',question:'What general reflection might follow?'},
+  {id:'point_extra',stage:'integrate',label:'Optional conclusion',kind:'text',priority:'P2',question:'What optional conclusion could be added?'}]}
+const optionalFirstAnswer='A neutral example could be considered.'
+function optionalCapture(resumed){
+ const spec=optionalCaptureFixture
+ const rows=[{fieldId:spec.fields[0].id,status:'candidate',value:secret}]
+ const cap=createNativeRehearsalCapture(id,spec,resumed?{resumeCursor:'f2',progress:nativeProgressSnapshot(spec,rows,'f2'),navigationConfirmed:true}:{})
+ const d=driver(cap)
+ if(!resumed){d.coach(spec.fields[0].question);d.human(optionalFirstAnswer)}
+ return {cap,d,spec}
+}
+
+test('fresh native capture advances over unasked optional points without fabricating protocol rows',()=>{
+ const {cap,d,spec}=optionalCapture(false)
+ assert.equal(cap.checkpointCursor(),'f2')
+ d.coach(spec.fields[2].question);d.human('A general reflection could be useful.')
+ assert.equal(cap.checkpointCursor(),'complete')
+ assert.deepEqual(cap.snapshot().rows.map(row=>row.fieldId),['point_a','point_b'])
+ assert.equal(cap.nextCorrection(),null)
+})
+
+test('fresh and resumed capture retain a deliberately answered or skipped optional point without an order lock',()=>{
+ for(const resumed of [false,true])for(const skipped of [false,true]){
+  const {cap,d,spec}=optionalCapture(resumed)
+  d.coach(spec.fields[1].question);d.human(skipped?'Skip this question':'An optional neutral detail could be useful.')
+  const optional=cap.snapshot().rows.find(row=>row.fieldId==='point_optional')
+  assert.ok(optional,'optional evidence retained; resumed='+resumed+' skipped='+skipped)
+  assert.equal(optional.status,skipped?'skipped':'candidate')
+  assert.equal(cap.checkpointCursor(),'f2')
+  assert.equal(cap.nextCorrection(),null)
+  d.coach(spec.fields[2].question);d.human('A general reflection could be useful.')
+  assert.equal(cap.checkpointCursor(),'complete')
+  assert.equal(cap.snapshot().rows.some(row=>row.fieldId==='point_extra'),false)
+  assert.doesNotMatch(JSON.stringify(cap.snapshot()),/PRIVATE_PRIOR_ANSWER_DO_NOT_SEND/)
+ }
+})
+
+test('an unclear optional answer cannot trap fresh or resumed capture before the next required point',()=>{
+ for(const resumed of [false,true]){
+  const {cap,d,spec}=optionalCapture(resumed)
+  d.coach(spec.fields[1].question);d.human('Maybe')
+  assert.equal(cap.snapshot().rows.some(row=>row.fieldId==='point_optional'),false,'uncertainty is not evidence or a skip')
+  d.coach(spec.fields[2].question);d.human('A general reflection could be useful.')
+  assert.equal(cap.snapshot().rows.find(row=>row.fieldId==='point_b')?.status,'candidate','required answer retained; resumed='+resumed)
+  assert.equal(cap.checkpointCursor(),'complete')
+  assert.equal(cap.nextCorrection(),null)
+  assert.equal(cap.snapshot().rows.some(row=>row.fieldId==='point_optional'||row.fieldId==='point_extra'),false)
+ }
+})
+
+test('an explicit client request to revise an optional point keeps clarification in that point',()=>{
+ for(const resumed of [false,true]){
+  const {cap,d,spec}=optionalCapture(resumed)
+  d.human('Go back to field Optional detail')
+  assert.match(cap.nextCorrection().realtimeInput.text,/Field: point_optional/)
+  d.coach(spec.fields[1].question);d.human('Maybe')
+  assert.equal(cap.snapshot().rows.some(row=>row.fieldId==='point_optional'),false)
+  const clarification=cap.nextCorrection().realtimeInput.text
+  assert.match(clarification,/Field: point_optional/)
+  assert.match(clarification,/client explicitly requested this point/)
+  d.coach(spec.fields[1].question);d.human('A revised neutral detail could be useful.')
+  assert.equal(cap.snapshot().rows.find(row=>row.fieldId==='point_optional')?.status,'candidate')
+  assert.equal(cap.checkpointCursor(),'f2')
+  d.coach(spec.fields[2].question);d.human('A general reflection could be useful.')
+  assert.equal(cap.checkpointCursor(),'complete')
+ }
+})
+
+
+test('optional Clarity prompt and resume cues preserve authored closing without compulsory optional questions',()=>{
+ for(const {spec,optional,rows,label} of optionalClarityCases()){
+  const captureInstruction=nativeRehearsalCaptureInstruction(spec)
+  assert.match(captureInstruction,/Optional informational fields:/,label)
+  for(const field of optional)assert.ok(captureInstruction.includes(field.id),label+' / '+field.id)
+  assert.match(captureInstruction,/an unasked or unclear optional point does not block required coverage or require a skip/,label)
+  assert.match(captureInstruction,/closing, practice, consent and safety gates still apply/,label)
+  const progress=nativeProgressSnapshot(spec,rows,'complete')
+  const cue=nativeContinuationCue(spec,'complete',progress,{navigationConfirmed:true})
+  assert.match(cue,/CONTINUE_AT=none/,label)
+  assert.match(cue,/Optional authored points may be discussed when welcomed/,label)
+  assert.match(cue,/continue the authored closing and safety gates/,label)
+  assert.match(cue,/do not establish present consent, performed practice, results or completed course/,label)
+ }
 })

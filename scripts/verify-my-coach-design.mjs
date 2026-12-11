@@ -50,7 +50,8 @@ try {
   }
   for (const locale of ['en', 'ru', 'es']) {
     const viewports = [{ width: 390, height: 844 }, { width: 1440, height: 1000 }]
-    if (!capture) viewports.push({ width: 390, height: 680 }, { width: 430, height: 740 })
+    if (!capture) viewports.push({ width: 320, height: 568 }, { width: 354, height: 655 },
+      { width: 390, height: 680 }, { width: 430, height: 740 })
     for (const viewport of viewports) {
       const compact = viewport.height < 781
       const mobile = viewport.width <= 540
@@ -79,6 +80,21 @@ try {
         const rail = root.locator('[data-my-coach-rail]')
         const modes = root.locator('[data-my-coach-landing-kind-switch]')
         await page.evaluate(() => document.fonts.ready)
+        if (mobile) {
+          await page.waitForFunction(() => parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height')) > 0)
+          const profile = root.locator('header [data-hh-credit-profile]')
+          const trigger = profile.locator('summary')
+          const box = await trigger.boundingBox()
+          assert.ok(box && box.width >= 44 && box.height >= 44, 'Mobile account control remains visible and tappable')
+          assert.equal(await profile.locator('details').getAttribute('open'), null, 'Profile menu starts closed')
+          await trigger.click()
+          assert.ok(await profile.locator('[data-hh-credit-details]').isVisible(), 'Credit balance stays available from the compact profile')
+          assert.match(await profile.locator('[data-hh-credit-details] a').getAttribute('href'), /^\/(?:en|ru)\/app\/portrait$/)
+          await page.keyboard.press('Escape')
+          assert.equal(await profile.locator('details').getAttribute('open'), null, 'Profile menu closes with Escape')
+          await trigger.blur()
+        }
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
         const portraits = rail.locator('img:not([src$="/genie-natural-opening-v2.webp"])')
         await portraits.evaluateAll(async images => {
           // Decode the static portraits without scrolling the rail or the page.
@@ -97,7 +113,7 @@ try {
             'Primary control must support visible keyboard focus')
           await control.blur()
         }
-        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
 
         const id = locale + '-' + viewport.width + (compact ? 'x' + viewport.height : '')
         const actual = resolve(output, id + '.png')
@@ -117,6 +133,8 @@ try {
         if (compact) {
           await verifyCompactPortrait(page, root, id)
           console.log(id + ' compact portrait geometry PASS')
+          await verifyEditorialShortcuts(root)
+          if(!capture)await verifyNewsFeed(page,root,locale)
           continue
         }
         const style = await root.evaluate(node => {
@@ -156,6 +174,8 @@ try {
             await assert.rejects(compare(page, reference, regression, id), /visual difference/)
           }
         }
+        if (!capture) await verifyEditorialShortcuts(root)
+        if (!capture && mobile) await verifyNewsFeed(page,root,locale)
         console.log(id + ' PASS')
       } catch (error) {
         recordFailure(locale + '-' + viewport.width + 'x' + viewport.height, error)
@@ -172,27 +192,42 @@ assert.equal(failures.length, 0, 'My Coach Design Guard: ' + failures.join(' | '
 async function verifyCourseDirections(page, root, locale, screenshot) {
   const hero = root.locator('[data-my-coach-hero]')
   const links = root.locator('[data-my-coach-course-link]')
+  const all = root.locator('[data-my-coach-landing-mode="all"]')
   const relax = root.locator('[data-my-coach-landing-mode="relax"]')
-  const money = root.locator('[data-my-coach-landing-mode="money"]')
+  const business = root.locator('[data-my-coach-landing-mode="business"]')
+  const pro = root.locator('[data-my-coach-landing-mode="pro"]')
   const before = await hero.boundingBox()
   assert.ok(before, 'Visible portrait')
-  for (const [button, ids] of [[relax,['express-relax','advanced-anti-stress']],[money,['basic-coaching','dreams-coaching']]]) {
+  for (const [button, ids] of [[all,['express-relax','basic-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[pro,['bright-mind-coaching','personality-assessment']]]) {
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'),'true')
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachCourseLink)),ids)
     for (const id of ids) {
       const link = root.locator('[data-my-coach-course-link="'+id+'"]')
-      assert.equal(await link.getAttribute('href'),'/'+locale+'/my-coach/programs/'+id)
+      assert.equal(new URL(await link.getAttribute('href'),'https://example.invalid').pathname,'/'+locale+'/my-coach/programs/'+id)
       const box = await link.boundingBox()
-      assert.ok(box && box.height>=44 && box.y+box.height<=before.y+12, 'Compact accessible course link above portrait')
+      const currentHero = await hero.boundingBox()
+      assert.ok(box && currentHero && box.height>=44 && box.y>=currentHero.y+currentHero.height-2, 'Compact accessible course link below portrait')
     }
-    if (button === money) await screenshot()
+    if (button === business) await screenshot()
   }
-  await relax.click()
-  await relax.blur()
-  await page.evaluate(()=>window.scrollTo(0,0))
+  await all.click()
+  await all.blur()
+  const mira=root.locator('[data-my-coach-rail] button:has([data-persona="mira"])')
+  if(await mira.count())await mira.click()
+  const railStart = await root.locator('[data-my-coach-rail]').evaluate(node => ({
+    scroll: node.scrollLeft,
+    padding: parseFloat(getComputedStyle(node).paddingLeft) || 0,
+    left: node.getBoundingClientRect().left,
+    first: node.querySelector('button').getBoundingClientRect().left,
+  }))
+  // A natural snap can consume the rail's 1px mobile / 3px desktop padding.
+  // Reject an actual clipped portrait, while preserving that valid snap point.
+  assert.ok(Math.abs(railStart.scroll) <= railStart.padding + 1 && railStart.first >= railStart.left - 1,
+    'Returning to All restores the beginning of the coach rail without a clipped first portrait')
+  await page.evaluate(()=>window.scrollTo({ top: 0, behavior: 'instant' }))
   const after = await hero.boundingBox()
-  assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to Relax restores portrait geometry')
+  assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to All restores portrait geometry')
 }
 
 async function compare(page, reference, candidate, id) {
@@ -245,11 +280,11 @@ async function verifyCompactPortrait(page, root, id) {
     const action = hero.querySelector('[data-my-coach-hero-start]')
     const program = node.querySelector('[data-my-coach-program-panel]')
     const dock = document.querySelector('[data-hh-unified-dock]')
-    const ai = dock?.querySelector('[data-unified-dock-item="ai"] svg')
+    const tests = dock?.querySelector('[data-unified-dock-item="tests"] svg')
     const vv = window.visualViewport
     const bottom = Math.min((vv?.offsetTop ?? 0) + (vv?.height ?? innerHeight),
       dock?.getBoundingClientRect().top ?? innerHeight,
-      ai?.getBoundingClientRect().top ?? innerHeight)
+      tests?.getBoundingClientRect().top ?? innerHeight)
     const firstSix = [...rail.querySelectorAll('button')].slice(0, 6)
     const rect = element => {
       const r = element.getBoundingClientRect()
@@ -282,8 +317,10 @@ async function verifyCompactPortrait(page, root, id) {
   assert.ok(fits(actual), id + ' six full, tappable portraits and names before scroll, above the dock: ' + JSON.stringify(actual))
   assert.ok(actual.action.y >= actual.hero.y && actual.action.bottom <= actual.hero.bottom + 1,
     id + ' conversation CTA must fit within the portrait')
-  assert.ok(actual.program.bottom <= actual.hero.y + 1 && actual.rail.y >= actual.hero.bottom - 1,
-    id + ' course selector, portrait and coach rail stay in order')
+  assert.ok(actual.program.y >= actual.hero.bottom - 1 && actual.rail.y >= actual.program.bottom - 1,
+    id + ' portrait, course selector and coach rail stay in order')
+  const face=await root.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]').boundingBox()
+  assert.ok(face && face.y+face.height <= actual.action.y+2,id+' CTA must not overlap the portrait media')
   assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'cover'),
     id + ' portrait media retains natural aspect ratio')
   // The superseded fixed tall portrait must fail first-fold visibility.
@@ -300,4 +337,46 @@ async function verifyCompactPortrait(page, root, id) {
   } finally {
     await previous.evaluate(node => node.remove())
   }
+}
+
+// Test the new navigation after the existing unmodified visual and geometry gates.
+async function verifyEditorialShortcuts(root) {
+ const rail=root.locator('[data-my-coach-rail]')
+ const selected=rail.locator('button[aria-pressed=true]')
+ const previous=await selected.innerText()
+ for (const id of ['carmen','cleopatra']) {
+  const card=root.locator('[data-my-coach-editorial-card="'+id+'"]')
+  if (await card.count()===0) continue // canonical admission removes the editorial duplicate
+  const link=rail.locator('[data-my-coach-editorial-shortcut="'+id+'"]')
+  assert.equal(await link.count(),1,id+' introduction in chooser')
+  await link.click()
+  const toggle=card.locator('#my-coach-editorial-'+id+'-toggle')
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true')
+  assert.ok(await card.locator('#my-coach-editorial-'+id+'-profile').isVisible())
+  assert.equal(await selected.innerText(),previous,'Introduction must not switch the active session persona')
+  assert.equal(await card.locator('[data-my-coach-start], [data-my-coach-hero-start]').count(),0)
+ }
+}
+
+async function verifyNewsFeed(page,root,locale){
+ await root.locator('[data-my-coach-landing-mode="all"]').click()
+ await root.locator('[data-my-coach-open-feed]').click()
+ const feed=root.locator('[data-my-coach-news-feed]')
+ await feed.waitFor({state:'visible',timeout:30000})
+ assert.equal(await root.locator('[data-my-coach-view="feed"]').getAttribute('aria-pressed'),'true')
+ assert.equal(await feed.locator('video').count(),0,'No feed MP4 before explicit play')
+ assert.ok(await feed.locator('[data-my-coach-feed-post]').count()>=4)
+ await feed.locator('[data-my-coach-feed-coach]').selectOption('mira')
+ await feed.locator('[data-my-coach-feed-filter]').click()
+ await feed.locator('[data-my-coach-feed-kind]').selectOption('parable')
+ const story=feed.locator('[data-my-coach-feed-script="mira:parable-01"]')
+ await story.waitFor({state:'visible'})
+ assert.equal(await feed.locator('[data-my-coach-feed-post]').count(),1)
+ const href=await feed.locator('[data-my-coach-feed-post] a').getAttribute('href')
+ const u=new URL(href,'https://example.invalid');assert.equal(u.pathname,'/'+locale+'/coaching/sessions');assert.equal(u.searchParams.get('coach'),'mira')
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'News feed must fit the phone')
+ await root.locator('[data-my-coach-view="list"]').click()
+ await root.locator('[data-my-coach-card="mira"]').waitFor({state:'visible'})
+ assert.equal(await feed.count(),0)
+ assert.equal(await root.locator('[data-my-coach-view="list"]').getAttribute('aria-pressed'),'true')
 }

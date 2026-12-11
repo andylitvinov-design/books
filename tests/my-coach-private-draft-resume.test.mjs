@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createCoachDraftQueue} from '../lib/personal-coaching/protocol-draft-queue.mjs'
 import {coachDraftReceiptMatches} from '../lib/personal-coaching/protocol-draft.mjs'
+// Keep raw-source authorization regressions in the existing required suite.
+import './coach-uncertain-source-review.test.mjs'
 
 test('resume binds the inner protocol ID, course, author and exact private handoff revision before hydration',()=>{
  const id='abcd1234-abcd-4321-8123-abcdef123456'
@@ -39,11 +41,13 @@ test('owner and revision guards preserve the first-party restored session',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const server=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  assert.match(ui,/initialDraftRevision.current=result.draft.revision/)
- // Both restored and fresh private sessions must bypass the provider path.
+ // Restored sessions default to first-party; only a consented, exact ordinary written Paid handoff is eligible for external chat.
  assert.match(ui,/const privateTextOnly=\(restoredDraft&&!restoredRelay\)\|\|freshPrivateProfile/)
  assert.match(ui,/if\(privateTextOnly&&!privateResumeVoice\)return await sendMessage\(draft.trim\(\),\{forceLocal:true\}\)/)
  assert.match(ui,/if\(privateTextOnly&&voiceTurn&&!privateResumeVoice\)return null/)
- assert.match(ui,/if\(restoredDraft\)forceLocal=true/)
+ assert.ok(ui.includes('if(restoredDraft&&!restoredGeminiChatAuthorized)forceLocal=true'))
+ assert.ok(ui.includes("const restoredGeminiChatAuthorized=writtenChatEntry&&restoredWrittenChat&&restoredDraft&&coachEngine==='gemini_paid'&&geminiEngineReady&&!freshPrivateProfile&&!courseGate&&!profileV3"))
+ assert.ok(ui.includes("setRestoredWrittenChat(Boolean(writtenChatEntry&&ordinaryVoice&&item.id===exactChannelDraftId&&recovered.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId))"))
  assert.match(ui,/if\(freshPrivateProfile\)forceLocal=true/)
  assert.match(server,/row.state!=='active'\|\|row.revision!==input.revision/)
 })
@@ -283,7 +287,7 @@ test('a bound but unstarted course cannot inherit the legacy clock',()=>{
 })
 
 
-import {deriveCoachDraftReview,carryAcknowledgedCoachReview,coachDraftReviewExtends} from '../lib/personal-coaching/protocol-draft.mjs'
+import {deriveCoachDraftReview,processCoachDraftReview,currentCoachDraftReview,carryAcknowledgedCoachReview,coachDraftReviewExtends} from '../lib/personal-coaching/protocol-draft.mjs'
 import {coachCourseProtocolSchema} from '../lib/coaching/coach-course-protocol-schema.mjs'
 import {checkpointConfirmation} from '../lib/coaching/coach-course-question-binding.mjs'
 test('unfinished thematic draft recovers verified answers without erasing them on a later interrupted question',()=>{
@@ -366,8 +370,12 @@ test('a verified ordinary draft retains text history without an automatic non-Fr
  assert.match(ui,/data-coach-free-live-unavailable role="status"/)
  assert.match(ui,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
  assert.match(ui,/if\(privateTextOnly&&voiceTurn&&!privateResumeVoice\)return null/)
- assert.match(ui,/if\(restoredDraft\)forceLocal=true/)
- assert.match(ui,/if\(restoredDraft\)forceLocal=true/)
+ assert.ok(ui.includes('if(restoredDraft&&!restoredGeminiChatAuthorized)forceLocal=true'))
+ assert.ok(ui.includes("const restoredGeminiChatAuthorized=writtenChatEntry&&restoredWrittenChat&&restoredDraft&&coachEngine==='gemini_paid'&&geminiEngineReady&&!freshPrivateProfile&&!courseGate&&!profileV3"))
+ assert.ok(ui.includes("setRestoredWrittenChat(Boolean(writtenChatEntry&&ordinaryVoice&&item.id===exactChannelDraftId&&recovered.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId))"))
+ assert.ok(ui.includes('if(restoredDraft&&!restoredGeminiChatAuthorized)forceLocal=true'))
+ assert.ok(ui.includes("const restoredGeminiChatAuthorized=writtenChatEntry&&restoredWrittenChat&&restoredDraft&&coachEngine==='gemini_paid'&&geminiEngineReady&&!freshPrivateProfile&&!courseGate&&!profileV3"))
+ assert.ok(ui.includes("setRestoredWrittenChat(Boolean(writtenChatEntry&&ordinaryVoice&&item.id===exactChannelDraftId&&recovered.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId))"))
  assert.match(voice,/function beginVoiceBargeMonitor\(generation\)\{[^]*?if\(privateResume\)return/)
  assert.match(voice,/if\(privateResume\)return startPrivateResume\(\)/)
  assert.match(voice,/if\(privateResume\)\{startPrivateResume\(\);return\}/)
@@ -543,4 +551,90 @@ test('ordinary checkpoints cannot drop or rewrite acknowledged protocol evidence
  assert.equal(coachDraftReviewExtends(prior,{...prior,events:[...prior.events,{fieldId:'wishes',quote:'New answer',revision:2}]}),true)
  for(const changed of [null,{...prior,events:[]},{...prior,version:'other'},{...prior,courseSessionId:'other'},
   {...prior,events:[{...prior.events[0],quote:'Changed'}]}])assert.equal(coachDraftReviewExtends(prior,changed),false)
+})
+
+function reviewProcessingFixture(){
+ const courseSessionId='life_direction',locale='en',personaId='mira'
+ const messages=['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes']
+ const opening=coachOpeningProtocolSnapshot(coachOpeningProgress({locale,personaId,turns:messages}))
+ const schema=coachCourseProtocolSchema(courseSessionId,locale)
+ const confirmed=(id,answer)=>{
+  const question=schema.checkpoints.find(field=>field.id===id).question
+  return [{role:'assistant',content:question},{role:'user',content:answer},
+   {role:'assistant',content:checkpointConfirmation(question,answer,locale)},
+   {role:'user',content:'Yes'},{role:'assistant',content:'Next'}]
+ }
+ const protocol={id:'abcd1234-abcd-4321-8123-abcdef123456',locale,personaId,courseSessionId,
+  startedAt:'2026-12-09T12:00:00.000Z',completedAt:'2026-12-09T12:01:00.000Z',turnLayout:'chronological',opening,
+  turns:[...messages.flatMap(content=>[{role:'user',content},{role:'assistant',content:'Next'}]),
+   ...confirmed('situation','I am looking for stable income')]}
+ return {value:{courseSessionId,protocol},confirmed}
+}
+
+test('raw draft survives a secondary review regression and is reprocessed on the next valid snapshot',()=>{
+ const {value,confirmed}=reviewProcessingFixture()
+ const first=processCoachDraftReview(value,undefined,{revision:1})
+ assert.equal(first.draftCourseReview.events.length,1)
+ assert.equal(first.draftReviewProcessing.state,'checked')
+ const {opening,...withoutOpening}=value.protocol
+ const raw={courseSessionId:value.courseSessionId,protocol:{...withoutOpening,
+  turns:[...withoutOpening.turns,...confirmed('wishes','I want a flexible schedule')]}}
+ const pending=processCoachDraftReview(raw,undefined,{previous:first,revision:2})
+ assert.equal(pending.protocol,raw.protocol)
+ assert.deepEqual(pending.protocol.turns,raw.protocol.turns)
+ assert.equal(pending.draftCourseReview,first.draftCourseReview)
+ assert.deepEqual(pending.draftReviewProcessing,{version:'hh-coach-draft-review-processing-v1',state:'pending',sourceRevision:2,
+  sourceTurnCount:raw.protocol.turns.length,processedTurnCount:value.protocol.turns.length,reason:'acknowledged_review_changed'})
+ assert.equal(currentCoachDraftReview(pending),null)
+ assert.throws(()=>carryAcknowledgedCoachReview(raw.protocol,{draft:pending}),/MY_COACH_DRAFT_CONFLICT/)
+ const repaired=processCoachDraftReview({...raw,protocol:{...raw.protocol,opening}},undefined,{previous:pending,revision:3})
+ assert.equal(repaired.draftReviewProcessing.state,'checked')
+ assert.equal(repaired.draftReviewProcessing.sourceRevision,3)
+ assert.equal(repaired.draftReviewProcessing.processedTurnCount,raw.protocol.turns.length)
+ assert.equal(repaired.draftCourseReview.events.length,2)
+ assert.deepEqual(repaired.draftCourseReview.events[0],first.draftCourseReview.events[0])
+ assert.deepEqual(currentCoachDraftReview(repaired),repaired.draftCourseReview)
+})
+
+test('review exceptions remain pending without changing the raw capture or certifying older evidence',()=>{
+ const {value}=reviewProcessingFixture()
+ const first=processCoachDraftReview(value,undefined,{revision:1})
+ const template=new Proxy({}, {get(){throw Error('synthetic template parser unavailable')}})
+ const pending=processCoachDraftReview({...value,revision:2},template,{previous:first})
+ assert.equal(pending.protocol,value.protocol)
+ assert.equal(pending.draftReviewProcessing.state,'pending')
+ assert.equal(pending.draftReviewProcessing.reason,'review_unavailable')
+ assert.equal(currentCoachDraftReview(pending,template),null)
+ const retried=processCoachDraftReview(pending)
+ assert.equal(retried.draftReviewProcessing.state,'checked')
+ assert.equal(retried.draftReviewProcessing.sourceRevision,2)
+ assert.deepEqual(retried.draftCourseReview,first.draftCourseReview)
+})
+
+test('read recovery re-derives a truthy older review instead of skipping later captured confirmations',()=>{
+ const {value,confirmed}=reviewProcessingFixture()
+ const first=processCoachDraftReview(value,undefined,{revision:1})
+ const extended={...first,revision:2,protocol:{...value.protocol,turns:[...value.protocol.turns,
+  ...confirmed('wishes','I want a flexible schedule')]}}
+ assert.equal(extended.draftCourseReview.events.length,1)
+ assert.equal(currentCoachDraftReview(extended).events.length,2)
+ assert.equal(extended.draftCourseReview.events.length,1,'read projection must not mutate the stored source')
+ const normalized=normalizeMyCoachDraft({...value,draftReviewProcessing:{state:'checked'},draftCourseReview:first.draftCourseReview})
+ assert.equal(normalized.draftReviewProcessing,undefined)
+ assert.equal(normalized.draftCourseReview,undefined,'posted processing metadata cannot become server evidence')
+ for(const serverOwned of [{courseGate:{}},{profileDirectorV3:{}},{privateProfileV3Requested:true}]){
+  const scope={...value,...serverOwned}
+  assert.equal(processCoachDraftReview(scope),scope)
+ }
+})
+
+test('uncertain recognized words remain raw and cannot become a confirmation after the assistant replies',()=>{
+ const {value}=reviewProcessingFixture()
+ for(const index of [13,15]){
+  const protocol={...value.protocol,turns:value.protocol.turns.map((turn,i)=>i===index?{...turn,recognitionUncertain:true,unanswered:false}:turn)}
+  const processed=processCoachDraftReview({...value,protocol},undefined,{revision:1})
+  assert.equal(processed.protocol,protocol)
+  assert.equal(processed.protocol.turns[index].unanswered,false,'raw capture is not rewritten')
+  assert.equal(processed.draftCourseReview?.events?.length||0,0)
+ }
 })

@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {clarityDay,clarityCoachHref} from '../lib/coaching/clarity-entry-link.mjs';
-import {observeDirectoryMedia,DIRECTORY_MEDIA_MARGIN_PX,publicHeroLayerRequested} from '../lib/public-coach-directory-media.mjs';
+import {observeDirectoryMedia,DIRECTORY_MEDIA_MARGIN_PX,publicHeroLayerRequested,publicHeroPoster} from '../lib/public-coach-directory-media.mjs';
+import {COACH_ORIGINAL_OPENINGS,protectedCoachPresence} from '../lib/coaching/coach-reaction-v4-registry.mjs';
+import {REACTION_V4_RELEASED} from '../lib/coaching/coach-reaction-v4-release.mjs';
 function directoryObserverFixture(){
  const element={},other={};let notify,observed,options,disconnects=0,requests=0;
  class Observer{
@@ -47,6 +50,68 @@ test('initial public hero loads only the active original, not hidden HD roles',(
  assert.equal(publicHeroLayerRequested({role:'invalid',videoRole:'invalid',visibleRole:null}),false);
 });
 
+test('public hero retains its exact opening poster through normal rendered opening, return and presence',()=>{
+ for(const [personaId,opening] of Object.entries(COACH_ORIGINAL_OPENINGS)){
+  const presence=protectedCoachPresence(personaId,REACTION_V4_RELEASED);
+  assert.ok(presence?.poster,personaId+' released contact frame');
+  assert.notEqual(opening.poster,presence.poster);
+  const state={context:'hero',deferHiddenHeroMedia:true,motionAllowed:true,openingPoster:opening.poster};
+  assert.equal(publicHeroPoster({...state,videoReady:false,currentPoster:opening.poster}),opening.poster,personaId+' before first frame');
+  for(const [role,currentPoster] of [['opening',opening.poster],['return',presence.poster],['presence',presence.poster]]){
+   assert.equal(publicHeroPoster({...state,videoReady:true,currentPoster}),opening.poster,personaId+' '+role+' must not request hidden HD poster');
+  }
+ }
+});
+
+test('public hero errors and reduced motion retain the stage-specific approved fallback',()=>{
+ for(const [personaId,opening] of Object.entries(COACH_ORIGINAL_OPENINGS)){
+  const hd=protectedCoachPresence(personaId,REACTION_V4_RELEASED).poster;
+  const state={context:'hero',deferHiddenHeroMedia:true,motionAllowed:true,openingPoster:opening.poster,currentPoster:hd};
+  const fallback=personaId==='mira'?'/images/holistic-house/portrait-static/mira-contact-768-ead394491a96.webp':hd;
+  for(const phase of ['opening-error','return-unavailable','visible-presence-error']){
+   assert.equal(publicHeroPoster({...state,videoReady:false}),fallback,personaId+' '+phase);
+  }
+  // The outgoing decoded frame remains visible when only its hidden successor
+  // fails. No fallback image needs replacing while that frame still covers it.
+  assert.equal(publicHeroPoster({...state,videoReady:true}),opening.poster,personaId+' retained outgoing frame');
+  for(const videoReady of [false,true]){
+   assert.equal(publicHeroPoster({...state,motionAllowed:false,videoReady}),fallback,personaId+' reduced motion after opening');
+  }
+  assert.equal(publicHeroPoster({...state,motionAllowed:false,videoReady:false,currentPoster:opening.poster}),opening.poster,personaId+' reduced motion from initial load');
+ }
+});
+
+test('poster optimization cannot alter non-public contexts, camera choice or a changed persona',()=>{
+ const mira=COACH_ORIGINAL_OPENINGS.mira,harry=COACH_ORIGINAL_OPENINGS.harry;
+ const state={context:'hero',deferHiddenHeroMedia:true,motionAllowed:true,videoReady:true,openingPoster:mira.poster,currentPoster:protectedCoachPresence('mira',REACTION_V4_RELEASED).poster};
+ for(const context of ['session','greeting','avatar','card']){
+  assert.equal(publicHeroPoster({...state,context}),state.currentPoster,context+' original camera policy');
+ }
+ assert.equal(publicHeroPoster({...state,deferHiddenHeroMedia:false}),state.currentPoster,'unoptimized hero');
+ for(const openingPoster of [null,undefined,''])assert.equal(publicHeroPoster({...state,openingPoster}),'/images/holistic-house/portrait-static/mira-contact-768-ead394491a96.webp','light public fallback without an opening');
+ assert.equal(publicHeroPoster(state),mira.poster);
+ assert.equal(publicHeroPoster({...state,openingPoster:harry.poster,currentPoster:protectedCoachPresence('harry',REACTION_V4_RELEASED).poster}),harry.poster,'no prior-persona poster cache');
+ const source=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8');
+ assert.match(source,/const preferredPoster=publicHeroPoster\(\{context,deferHiddenHeroMedia,motionAllowed,videoReady,openingPoster:opening\?\.poster,currentPoster\}\)/);
+ assert.match(source,/const currentPoster=presentationActive\?\(openingActive\?opening\?\.poster\|\|presentation\?\.poster\|\|pinnedPresentation\?\.poster:presentation\?\.poster\|\|pinnedPresentation\?\.poster\|\|opening\?\.poster\):sessionContext\?\(released\?\.poster\|\|sessionPoster\):framePoster/);
+ assert.match(source,/preferredPoster!==missingPoster\?preferredPoster:largeHarryFallback/);
+});
+
+test('Mira public fallback is a hashed WebP under 100 KiB while the original contact anchor stays intact',()=>{
+ const opening=COACH_ORIGINAL_OPENINGS.mira.poster;
+ const anchor=protectedCoachPresence('mira',REACTION_V4_RELEASED).poster;
+ const poster=publicHeroPoster({context:'hero',deferHiddenHeroMedia:true,motionAllowed:false,videoReady:false,openingPoster:opening,currentPoster:anchor});
+ const asset=readFileSync(new URL('../public'+poster,import.meta.url));
+ const original=readFileSync(new URL('../public'+anchor,import.meta.url));
+ assert.equal(asset.toString('ascii',8,12),'WEBP');
+ assert.ok(asset.length<100*1024);
+ const hash=createHash('sha256').update(asset).digest('hex').slice(0,12);
+ assert.match(poster,new RegExp('-'+hash+'\\.webp$'));
+ assert.equal(createHash('sha256').update(original).digest('hex'),'45dcb4ab91aa699355366d7204fb7d6b1c1c88d269e4117c2c3c6bf18e015e89');
+ const config=readFileSync(new URL('../next.config.ts',import.meta.url),'utf8');
+ assert.match(config,/portrait-static\/:path\*[\s\S]{0,180}max-age=31536000, immutable/);
+});
+
 test('public Clarity entry keeps the exact resume route without importing private protocol construction',()=>{
  const id='12345678-1234-1234-1234-123456789abc';
  for(const day of [1,2,3,'1','2','3']) assert.equal(clarityDay(day),Number(day));
@@ -87,7 +152,9 @@ test('Genie chooser uses responsive derivatives of the approved frame in both mo
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
  const catalog=read('components/my-coach-catalog.jsx');
  const rail=catalog.slice(catalog.indexOf('const stillImage ='),catalog.indexOf('data-my-coach-rail role=')>catalog.indexOf('const stillImage =')?catalog.indexOf('data-my-coach-rail role='):catalog.indexOf('className={heroStyles.benefitTiles}'));
- assert.match(rail,/genie-natural-opening-v2-rail-w256\.webp/);
+ assert.match(rail,/const stillImage = moduleMotion\?\.poster \|\|/);
+ assert.match(rail,/id === 'genie' \? MY_COACH_STATIC_ARTWORK\.genie256/);
+ assert.match(rail,/const railSrcSet=id==='genie'&&!moduleMotion\?\.poster\?stillImage\+' 256w, '\+MY_COACH_STATIC_ARTWORK\.genie512\+' 512w':undefined/);
  assert.match(rail,/srcSet=\{railSrcSet\|\|stillImage\} sizes=\{railSizes\}/);
  assert.match(rail,/srcSet=\{railSrcSet\}\s+sizes=\{railSizes\}/);
  assert.doesNotMatch(rail,/genie-natural-opening-v2\.webp/);
@@ -150,8 +217,11 @@ test('public coach registry preserves canonical metadata, links and all settings
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
  assert.deepEqual(Object.keys(full).sort(),[...Object.keys(publicRegistry),'buildCoachBehaviorPolicy'].sort());
  for(const key of Object.keys(publicRegistry))assert.equal(full[key],publicRegistry[key]);
- assert.deepEqual([...read('lib/coaching/persona-registry-public.mjs').matchAll(/^import .* from ['"]([^'"]+)['"]/gm)].map(m=>m[1]),['./public-persona-ids.mjs']);
- assert.doesNotMatch(read('lib/coaching/coach-style-passports-public.mjs'),/^import /m);
+ // Registered public-only persona projections are part of the production
+ // roster. Keep the exact import boundary without admitting prompt engines.
+ assert.deepEqual([...read('lib/coaching/persona-registry-public.mjs').matchAll(/^import .* from ['"]([^'"]+)['"]/gm)].map(m=>m[1]),['./coach-module-public-content.mjs','./public-persona-ids.mjs']);
+ assert.deepEqual([...read('lib/coaching/coach-style-passports-public.mjs').matchAll(/^import .* from ['"]([^'"]+)['"]/gm)].map(m=>m[1]),['./coach-module-public-content.mjs']);
+ assert.match(read('lib/coaching/coach-module-public-content.mjs'),/createCoachContentProjection\([^\n]+\['persona','passport','characterV4','compact'\]\)/);
  assert.doesNotMatch(read('lib/coaching/persona-registry-public.mjs'),/buildCoachBehaviorPolicy|coachPersonalityBaseInstruction|buildCoachBiographyInstruction/);
  assert.equal(publicPassports.COACH_STYLE_PASSPORTS_VERSION,fullPassports.COACH_STYLE_PASSPORTS_VERSION);
  assert.deepEqual(Object.keys(publicPassports.PUBLIC_COACH_STYLE_PASSPORTS),Object.keys(fullPassports.COACH_STYLE_PASSPORTS));

@@ -1,6 +1,7 @@
 import test from 'node:test'
 // Keep profile contract tests inside the already-tested coaching/navigation suite.
 import './my-coach-compact-profile.test.mjs'
+import './my-coach-news-feed.test.mjs'
 import './my-coach-three-programs.test.mjs'
 import './coach-practice-review.test.mjs'
 import assert from 'node:assert/strict'
@@ -63,7 +64,7 @@ test('About coach expands inline and Start Session opens the selected persona, n
   const aboutHandler = catalog.match(/const choose = \(id\) => \{[\s\S]*?\n  \}/)?.[0]
   assert.ok(aboutHandler, 'inline About handler remains present')
   assert.doesNotMatch(aboutHandler, /scrollIntoView|router\.push|window\.location/)
-  const ribbon = read('components/sitewide-antistress-banner.tsx')
+  const ribbon = read('components/sitewide-review-ribbon.tsx')
   assert.match(ribbon, /my-coach/)
   assert.match(catalogCss, /\.cardSelected \.profile\{/)
   assert.match(runner, /\{!session\?selectedPersona\?<section/)

@@ -128,6 +128,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   const compactLanding = showLanding && showGoalCourse && supportContext==='consulting'
   const guided=compactLanding?getPersonalGoalLanding(lang,goalTradition):null
   const compact=guided?{...COMPACT_LANDING[lang],...guided.compact}:COMPACT_LANDING[lang]
+  const fullTraditionLanding=Boolean(guided&&guided.tradition!=='about')
   return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)} data-goal-compact={compactLanding || undefined} data-goal-tradition={compactLanding?guided.tradition:undefined}>
     {showLanding && <header className={css.programHero} id={supportFormat==='pro'?'temple-mysteries-request':undefined} data-goal-program-landing data-profile-space-scenic>
       <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{supportLabel?((supportContext==='consulting'?{en:'CONSULTING',ru:'КОНСАЛТИНГ',es:'CONSULTORÍA'}:{en:'SUPPORT',ru:'ПОДДЕРЖКА',es:'APOYO'})[lang]+' · '+supportLabel):landing.label}</p>
@@ -184,7 +185,8 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
       <h2>{compact.details}</h2><p>{guided.methodIntro}</p>
       <ol className={css.guidedMethodList}>{guided.methodology.map(([title,detail])=><li key={title}><strong>{title}</strong><p>{detail}</p></li>)}</ol>
     </section>}
-    {showGoalCourse && <div id="goal-program-stages" className={css.programStages}>
+    {fullTraditionLanding && <GoalLandingSections locale={lang} tradition={guided.tradition}/>}
+    {showGoalCourse && !fullTraditionLanding && <div id="goal-program-stages" className={css.programStages}>
     <h2 className={css.stepsTitle}>{guided?.heading||t.plan}</h2>
     <p className={css.programSubtitle}>{guided?.subtitle||landing.subtitle}</p>
     <div className={css.steps}>

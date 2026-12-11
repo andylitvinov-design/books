@@ -18,13 +18,14 @@ test('silence and unsolicited provider output cannot become a second coach turn'
  assert.equal(g.mayRepairQuestion(),false)
  assert.equal(g.canSend(2000),true)
  assert.equal(g.nextQuestionReminder(15999),null)
- assert.match(g.nextQuestionReminder(16000).realtimeInput.text,/last unanswered question/)
+ assert.equal(g.nextQuestionReminder(16000),null)
  assert.equal(g.nextQuestionReminder(50000),null)
 })
 
-test('wait 15 seconds after playback, repeat at most once, and unlock on actual answer',()=>{
+test('a failed answer permits one repair after playback; silence alone never repeats',()=>{
  const g=gate()
  question(g)
+ g.noteCompletedRows([{role:'client',text:'',rejected:true}],2000)
  g.playbackStart()
  assert.equal(g.nextQuestionReminder(30000),null)
  g.playbackEnd(5000)
@@ -35,7 +36,10 @@ test('wait 15 seconds after playback, repeat at most once, and unlock on actual 
  g.noteCompletedRows([{role:'client',text:'Мне близка эта мысль.'}],50001)
  assert.equal(g.waitingForAnswer(),false)
  question(g,50002)
- assert.ok(g.nextQuestionReminder(65002))
+ assert.equal(g.nextQuestionReminder(65002),null)
+ g.noteCompletedRows([{role:'client',text:'Повторите, пожалуйста.'}],65002)
+ assert.equal(g.nextQuestionReminder(80001),null)
+ assert.ok(g.nextQuestionReminder(80002))
 })
 
 test('VAD noise and unfinished ASR do not unlock any output or protocol answer',()=>{
@@ -120,8 +124,10 @@ test('delivery review observes microphone-evidenced pairs and preserves reminder
  assert.deepEqual(g.deliveryFeedback().flags,[])
  voiced(g);g.noteCompletedRows(rows,2000);g.finishCoachTurn()
  assert.deepEqual(g.deliveryFeedback().flags,['multiple_questions'])
- assert.equal(g.nextQuestionReminder(16999),null)
- assert.match(g.nextQuestionReminder(17000).realtimeInput.text,/Repeat only one short authorized question/)
+ assert.equal(g.nextQuestionReminder(17000),null)
+ g.noteCompletedRows([{role:'client',text:'',rejected:true}],2001)
+ assert.equal(g.nextQuestionReminder(17000),null)
+ assert.match(g.nextQuestionReminder(17001).realtimeInput.text,/Repeat only one short authorized question/)
  g.reset(18000)
  assert.deepEqual(g.deliveryFeedback().flags,[])
 })
