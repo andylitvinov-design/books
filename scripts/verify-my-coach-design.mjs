@@ -280,11 +280,11 @@ async function verifyCompactPortrait(page, root, id) {
     const action = hero.querySelector('[data-my-coach-hero-start]')
     const program = node.querySelector('[data-my-coach-program-panel]')
     const dock = document.querySelector('[data-hh-unified-dock]')
-    const tests = dock?.querySelector('[data-unified-dock-item="tests"] svg')
+    const raisedChat = dock?.querySelector('[data-unified-dock-item="chats"] svg')
     const vv = window.visualViewport
     const bottom = Math.min((vv?.offsetTop ?? 0) + (vv?.height ?? innerHeight),
       dock?.getBoundingClientRect().top ?? innerHeight,
-      tests?.getBoundingClientRect().top ?? innerHeight)
+      raisedChat?.getBoundingClientRect().top ?? innerHeight)
     const firstSix = [...rail.querySelectorAll('button')].slice(0, 6)
     const rect = element => {
       const r = element.getBoundingClientRect()
