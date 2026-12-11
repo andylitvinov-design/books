@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,readFile,rename} from 'node:fs/promises';
+import {resolve} from 'node:path';
 import {request as httpRequest} from 'node:http';
 import {request as httpsRequest} from 'node:https';
 import {gunzipSync,brotliDecompressSync} from 'node:zlib';
-import {PUBLIC_DOCUMENTS} from '../lib/public-html-snapshot-policy.mjs';
+import {PUBLIC_DOCUMENTS,SNAPSHOT_SOURCE,snapshotFileName} from '../lib/public-html-snapshot-policy.mjs';
 import {DIRECTORY_MEDIA_MARGIN_PX} from '../lib/public-coach-directory-media.mjs';
 import {MY_COACH_STATIC_ARTWORK} from '../lib/coaching/my-coach-static-artwork.mjs';
 const base=process.env.HH_SNAPSHOT_SMOKE_URL || 'http://127.0.0.1:3399';
@@ -221,13 +222,65 @@ async function visibleStyleSignature(page){
   });
  });
 }
+async function makeLegacyCssComparison(item){
+ // This is an isolated local CI experiment, not a production delivery switch.
+ // Recreate the retired CSS transform on the same renderer and signed assets,
+ // without a second Next build, a public route, or intercepted browser requests.
+ const origin=new URL(base);
+ assert.equal(origin.protocol,'http:');
+ assert.equal(origin.hostname,'127.0.0.1','never replace any remote snapshot');
+ assert.equal(process.env.HH_PUBLIC_HTML_STATIC_PILOT,'true');
+ const file=resolve('assets/public-html-snapshots',snapshotFileName(item));
+ const original=await readFile(file);
+ const current=JSON.parse(original.toString('utf8'));
+ assert.equal(current.path,item.path);
+ assert.ok(!/data-hh-(?:critical|full)-css/.test(current.html));
+ const response=await get(item.path,{[SNAPSHOT_SOURCE]:'1'});
+ assert.equal(response.status,200);
+ assert.equal(response.headers.has('set-cookie'),false);
+ assert.notEqual(response.headers.get('x-hh-public-html'),'build-static-v1');
+ const csp=response.headers.get('content-security-policy')||'';
+ const html=await response.text();
+ const [{parse,serialize},{default:Beasties},{optimizePublicHomeCss,preservePublicMyCoachRendererCss},{securePublicSnapshot},{encodePublicSnapshot}]=await Promise.all([
+  import('parse5'),import('beasties'),import('../lib/public-home-css-delivery.mjs'),
+  import('../lib/public-html-snapshot-build.mjs'),import('../lib/public-html-snapshot-encoding.mjs')
+ ]);
+ const staticDir=resolve('.next/static');
+ let budgetMiss=null;
+ const legacyHtml=await optimizePublicHomeCss({html,csp,item,staticDir,parse,serialize,
+  extract:async args=>(await import('../lib/public-home-css-delivery.mjs')).extractCriticalSheet({...args,Beasties}),
+  onBudgetFallback:bytes=>{budgetMiss=bytes}
+ });
+ if(budgetMiss!==null){
+  console.log(JSON.stringify({check:'legacy-css-comparison-unavailable',budgetMiss,reason:'retired compiler falls back to original renderer'}));
+  return null;
+ }
+ assert.match(legacyHtml,/<style data-hh-critical-css/);
+ const candidateHtml=preservePublicMyCoachRendererCss({html,item,parse});
+ const [legacy,candidate]=await Promise.all([legacyHtml,candidateHtml].map(async source=>
+  encodePublicSnapshot(await securePublicSnapshot({html:source,csp,item,staticDir}))
+ ));
+ assert.ok(!/data-hh-(?:critical|full)-css/.test(candidate.html));
+ // Swap only this generated local fixture, atomically. Both arms keep the
+ // exact same renderer input and real hashed CSP and compressed artifact.
+ const install=async bytes=>{const tmp=file+'.comparison.tmp';await writeFile(tmp,bytes);await rename(tmp,file);};
+ return {legacy,candidate,install,original};
+}
+
 async function measureColdPair(browser){
  // Diagnostic local performance only, never called LIVE PageSpeed/iPhone.
  // Use the same build and same HTTP transport, two fresh contexts per stage,
  // no additional production builds, external services, or paid previews.
  const records=[];
+ const item=PUBLIC_DOCUMENTS.find(x=>x.path==='/en/my-coach');
+ assert.ok(item);
+ const comparison=await makeLegacyCssComparison(item);
+ const stages=comparison?['before','legacy-inline','after']:['before','after'];
+ try{
  for(let pass=1;pass<=2;pass++){
-  for(const stage of (pass===1?['before','after']:['after','before'])){
+  for(const stage of (pass===1?stages:[...stages].reverse())){
+   const fixture=comparison&&stage!=='before'?(stage==='legacy-inline'?comparison.legacy:comparison.candidate):null;
+   if(fixture)await comparison.install(JSON.stringify(fixture));
    const context=await browser.newContext({...mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'});
    try{
     const page=await context.newPage(),cdp=await context.newCDPSession(page);
@@ -246,8 +299,13 @@ async function measureColdPair(browser){
     });
     const response=await page.goto(base+'/en/my-coach'+(stage==='before'?'?__hh_dynamic=1':''),{waitUntil:'domcontentloaded',timeout:60000});
     assert.equal(response?.status(),200);
-    assert.equal(response?.headers()['x-hh-public-html']==='build-static-v1',stage==='after');
-    const documentBytes=Buffer.byteLength(await response.text());
+    assert.equal(response?.headers()['x-hh-public-html']==='build-static-v1',stage!=='before');
+    const actualHtml=await response.text();
+    if(fixture){
+     assert.equal(actualHtml,fixture.html,'the browser must receive the actual selected signed local fixture');
+     assert.equal(response.headers()['content-security-policy'],fixture.csp);
+    }
+    const documentBytes=Buffer.byteLength(actualHtml);
     await page.waitForFunction(()=>performance.now()>=10000,undefined,{timeout:60000});
     const m=await page.evaluate(()=>{
      const nav=performance.getEntriesByType('navigation')[0],lcp=window.__hhCold.lcp.at(-1);
@@ -264,13 +322,22 @@ async function measureColdPair(browser){
     assert.ok(Number.isFinite(m.lcpMs)&&Number.isFinite(m.fcpMs),'missing actual browser paint timings');
     const jsEncodedBytes=m.jsResources.reduce((sum,e)=>sum+e.encodedBodySize,0),jsDecodedBytes=m.jsResources.reduce((sum,e)=>sum+e.decodedBodySize,0);
     assert.ok(m.jsResources.length>0&&jsDecodedBytes>0,'missing first-load JS resource evidence');
+    await page.screenshot({path:'artifacts/my-coach-css/cold-'+pass+'-'+stage+'.png',animations:'disabled'});
     records.push({pass,stage,documentBytes,jsEncodedBytes,jsDecodedBytes,...m});
     console.log(JSON.stringify({check:'local-applied-slow4g',pass,stage,lcpMs:m.lcpMs,fcpMs:m.fcpMs,lcpRenderDelayMs:m.lcpRenderDelayMs,cls:m.cls,documentBytes,jsEncodedBytes,jsDecodedBytes,jsRequests:m.jsResources.length}));
    }finally{await context.close();}
   }
  }
+ }finally{if(comparison)await comparison.install(comparison.original);}
+ const mean=stage=>{
+  const values=records.filter(r=>r.stage===stage).map(r=>r.lcpMs);
+  return values.length===2?values.reduce((a,b)=>a+b,0)/values.length:null;
+ };
+ const beforeLcp=mean('legacy-inline'),afterLcp=mean('after');
+ console.log(JSON.stringify({check:'local-cached-css-matched-comparison',legacyAvailable:!!comparison,beforeLcp,afterLcp,observedImprovementPct:beforeLcp&&afterLcp!==null?100*(1-afterLcp/beforeLcp):null}));
  await writeFile('artifacts/my-coach-css/local-cold-pairs.json',JSON.stringify({
-  method:'LOCAL DIAGNOSTIC ONLY: same production build, dynamic renderer reference vs compiled guest snapshot retaining renderer CSS, HTTP loopback, actual CDP 150 ms / 1.6 Mbit/s / 4x CPU, reduced motion; no PSI score or real iPhone',
+  method:'LOCAL DIAGNOSTIC ONLY: same renderer input and build; dynamic reference, old signed critical-inline snapshot and new signed renderer-CSS snapshot, actual HTTP loopback without request interception, CDP 150 ms / 1.6 Mbit/s / 4x CPU, reduced motion; not official PSI or a real iPhone',
+  legacyAvailable:!!comparison,legacyMeanLcpMs:beforeLcp,candidateMeanLcpMs:afterLcp,
   records,localTargets:records.filter(r=>r.stage==='after').map(r=>({pass:r.pass,lcpUnder2500:r.lcpMs<2500,renderDelayUnder500:r.lcpRenderDelayMs!==null&&r.lcpRenderDelayMs<500,clsUnder01:r.cls<0.1}))
  },null,2));
 }
