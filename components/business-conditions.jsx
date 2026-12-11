@@ -4,6 +4,7 @@ import Link from 'next/link'
 import {ORG,COPY,roles,safeAggregate,orgDelta,orgReport,validDate,safeOrgSnapshot,validateOrgSnapshot,orgQuestionnaireText} from '@/lib/app/professional-discovery.mjs'
 import {downloadText} from '@/lib/app/professional-discovery-backup.mjs'
 import styles from './professional-discovery.module.css'
+import {BusinessEffectivenessInstruments,BusinessEffectivenessHse} from './business-effectiveness-instruments'
 const card='hh-design-card '+styles.card
 function Aggregate({label,prefix,r,t,change}){
  const n=r[prefix+'n']??'',p=r[prefix+'p']??'',a=safeAggregate(n,p)
@@ -46,6 +47,8 @@ export default function BusinessConditions({locale}){
      <div className={styles.grid}><label className={styles.field}>{t.kpiBase}<input type="number" min="0" max="1000000" step="any" value={r.kb??''} onChange={e=>change('kb',e.target.value)}/></label><label className={styles.field}>{t.kpiLatest}<input type="number" min="0" max="1000000" step="any" value={r.kl??''} onChange={e=>change('kl',e.target.value)}/></label></div>
     </details>
    })}
+   <BusinessEffectivenessHse locale={locale}/>
+   <BusinessEffectivenessInstruments locale={locale} scope="organization"/>
    <p className={styles.notice}>{t.quality}</p>
    <button className="hh-design-primary-action" type="button" onClick={()=>{try{downloadText(orgReport(rows,locale,{baseDate,latestDate,confirmed}),'hh-work-conditions.txt');setMessage(t.orgFileOk)}catch{setMessage(t.orgFileError)}}}>{t.report}</button>
    <section className={card}><p>{t.orgFileInfo}</p><button type="button" className={styles.secondary} disabled={busy} onClick={()=>{try{downloadText(JSON.stringify(safeOrgSnapshot(rows,baseDate,latestDate),null,2),'hh-work-conditions-v2.json','application/json');setMessage(t.orgFileOk)}catch{setMessage(t.orgFileError)}}}>{t.orgSave}</button><label className={styles.field}>{t.orgOpen}<input type="file" ref={fileRef} disabled={busy} accept=".json,application/json" onChange={e=>void restoreFile(e.target.files?.[0])}/></label></section>

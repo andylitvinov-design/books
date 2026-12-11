@@ -4,6 +4,7 @@ import Link from 'next/link'
 import {METRICS,MODULES,COPY,BARRIERS,ACTIONS,CHECKINS,blankState,localDate,addWave,updateWave,recordStep,recordCheckin,toggleFocus,setGoal,steps,moduleProgress,frequency,compareFrequency,compareCheckin,planFor,personalReport,selectedActions} from '@/lib/app/professional-discovery.mjs'
 import {encryptBackup,decryptBackup,downloadText} from '@/lib/app/professional-discovery-backup.mjs'
 import styles from './professional-discovery.module.css'
+import {BusinessEffectivenessInstruments} from './business-effectiveness-instruments'
 const metricById=Object.fromEntries(METRICS.map(m=>[m.id,m]))
 const nums=(n)=>Array.from({length:n+1},(_,i)=>i)
 const primary='hh-design-primary-action'
@@ -135,7 +136,7 @@ export default function ProfessionalDiscovery({locale,initialState=null,account=
     <button className={styles.secondary} type="button" disabled={busy||!state.waves.length} onClick={()=>{if(window.confirm(t.resetConfirm)){setState(blankState());chooseDate('');clearSecrets()}}}>{t.reset}</button>
     {message&&<p role="status">{message}</p>}
    </section>
-   <p className={styles.notice}>{t.noLicense}</p>
+   <BusinessEffectivenessInstruments locale={locale} scope="employee"/>
   </div>
  </main>
 }
