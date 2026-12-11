@@ -1,3 +1,6 @@
+import {parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
+import {getCoachModulePackage} from '../lib/coaching/coach-modules/public-index.mjs'
+import {coachModuleGreetingIdentity,isModuleGreetingVersion} from '../lib/coaching/coach-modules/recorded-greeting.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {generateKeyPairSync,verify} from 'node:crypto'
@@ -78,7 +81,7 @@ test('uses only Google token + Chirp REST endpoints and validates returned MP3 b
  assert.equal(calls[1].options.cache,'no-store')
  assert.equal(calls[1].options.redirect,'error')
 })
-test('hard-bounded first-party cost policy and single Play voice introduction',()=>{
+test('legacy Chirp keeps its hard cost boundary while My Coach mounts only admitted Live',()=>{
  assert.ok(GOOGLE_TTS_MONTHLY_UPPER_BOUND<1000000)
  const api=read('app/api/app/my-coach/voice/synthesize/route.js')
  const speech=read('components/my-coach-speech-loop.jsx')
@@ -87,10 +90,13 @@ test('hard-bounded first-party cost policy and single Play voice introduction',(
    'GOOGLE_TTS_GLOBAL_DAILY_LIMIT,86400','raw.provider!==provider',
    'normalizeGoogleChirpInput','synthesizeGoogleChirp','PRIVATE_HEADERS'])
    assert.ok(api.includes(needle),needle)
- for(const needle of ['cloudProvider={cloudProvider}','cloudAgreed',
-   'introduction={introduction}','onSessionStart={()=>setCloudAgreed(true)}',
-   'startCoachingMp3Playback','voiceProviderDetails','Google Chirp'])
-   assert.ok(ui.includes(needle),needle)
+ for(const needle of ['liveVoiceSelected&&liveVoiceReady?<MyCoachGeminiLive',
+   'enabled={liveVoiceReady}','onPrivateGreeting={capturePrivateLiveSalutation}',
+   'privateGreetingText={!acquaintanceEntry&&!turns.length?privateSalutation:\'\'}',
+   'data-coach-free-live-unavailable','voiceProviderDetails'])
+    assert.ok(ui.includes(needle),needle)
+ assert.equal((ui.match(/<MyCoachGeminiLive\b/g)||[]).length,1)
+ assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b|import MyCoachSpeechLoop|authorizeSpeech=\{sessionSpeechAuthorization\}/)
  for(const needle of ['cloudControllerRef.current?.abort()','cloudPlayerRef.current?.cancel()',
    "voiceProvider==='google_chirp3_hd'","silence();changePhase('idle')",
    'sessionStartRef.current?.()'])
@@ -98,24 +104,29 @@ test('hard-bounded first-party cost policy and single Play voice introduction',(
  assert.ok(!ui.includes('checked={cloudAgreed}'))
  assert.ok(!ui.includes('<dialog'))
  assert.ok(ui.includes("document.addEventListener('visibilitychange',onHidden)"))
- assert.ok(ui.includes("window.addEventListener('pagehide',stopReplay)"))
+ assert.ok(ui.includes("window.addEventListener('pagehide',onPageHide)"))
+ assert.match(ui,/const onPageHide=event=>\{stopReplay\(\);pauseActionRef\.current\?\.\(\{disconnect:event\?\.persisted!==true\}\)\}/)
  assert.ok(speech.includes('(!cloudAgreed||!cloudAvailable)&&(cloudControllerRef.current||cloudPlayerRef.current)'))
  assert.doesNotMatch(ui,/service_account|HH_GOOGLE_TTS_SERVICE_ACCOUNT_JSON/)
  assert.doesNotMatch(speech,/texttospeech\.googleapis\.com|oauth2\.googleapis\.com/)
  assert.ok(speech.includes('iosCueSatisfiedRef.current=false'))
  assert.ok(speech.includes('introPlayerRef.current=startDirectCoachIntroAudio'))
- assert.ok(speech.includes('coachIntroAudioPath(personaId,lang)'))
+ assert.ok(speech.includes('coachSessionOpeningAudioPath(personaId,lang,openingScope)'))
  assert.ok(!speech.includes('speakOnDevice()'))
 })
-test('one explicit Play gesture authorizes the configured natural voice, not a checkbox',()=>{
+test('the explicit Live Play keeps visible consent and static greeting accessibility without mounting legacy TTS',()=>{
  const ui=read('components/my-coach-live-dialogue.jsx')
  const voice=read('components/my-coach-speech-loop.jsx')
  assert.ok(ui.includes('const [cloudAgreed,setCloudAgreed]=useState(false)'))
- assert.ok(ui.includes('introduction={introduction}'))
- assert.ok(ui.includes('onSessionStart={()=>setCloudAgreed(true)}'))
+ const native=read('components/my-coach-gemini-live.jsx')
+ assert.ok(ui.includes('data-gemini-live-free-consent data-consent-on-play'))
+ assert.ok(ui.includes("data-live-consented={geminiLiveConsent?'true':'false'}"))
+ assert.match(ui,/onSessionStart=\{\(\)=>\{[\s\S]*?setGeminiLiveConsent\(true\);setSessionClockStarted\(true\);setIntroComplete\(true\)/)
+ assert.match(native,/if\(frame.setupComplete\)\{[\s\S]*?if\(!r.sessionStarted\)\{[\s\S]*?onSessionStart\?\./)
+ assert.ok(native.indexOf('if(!p.enabled||!p.canStart)')<native.indexOf('microphone=navigator.mediaDevices.getUserMedia'))
+ assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b|authorizeSpeech=\{sessionSpeechAuthorization\}/)
  assert.ok(ui.includes('voiceProviderDetails'))
- assert.ok(ui.includes('Fish may use the text to train models'))
- assert.ok(ui.includes('Fish может использовать текст для обучения моделей'))
+ assert.ok(ui.includes('data-coach-free-live-unavailable'))
  assert.ok(!ui.includes('checked={cloudAgreed}'))
  assert.ok(!ui.includes('voiceModalNatural'))
  assert.ok(!ui.includes('naturalVoiceRow'))
@@ -127,8 +138,8 @@ test('one explicit Play gesture authorizes the configured natural voice, not a c
  assert.ok(voice.includes('voiceConsent:true,cloudVoiceConsent:true'))
  assert.ok(voice.includes('trainingUseConsent:true'))
  assert.ok(ui.includes('const result=await sendMessage(draft.trim())'))
- assert.ok(ui.includes('replayCoachReply(result.reply)'))
- assert.ok(ui.includes('className={styles.replayControl} onClick={()=>replayCoachReply()}'))
+ assert.ok(ui.includes('onInputInterim={setSpeechPreview}'))
+ assert.ok(ui.includes("onClick={()=>replayCoachReply(coachSessionOpeningLine(personaId,conversationLang,'',openingScope),{freshOpening:true,archiveOnly:true})}"))
  assert.doesNotMatch(ui,/new MediaRecorder|localStorage|sessionStorage/)
 })
 test('free Fish spoken turns have one bounded vendor call and no paid model fallback',()=>{
@@ -145,7 +156,7 @@ test('free Fish spoken turns have one bounded vendor call and no paid model fall
 test('fixed public Play greeting chooses cost-gated Google when configured; never pays twice',async()=>{
  const route=read('app/api/coaching/intro/[locale]/[coach]/route.js')
  assert.ok(route.includes('const chirp=googleChirpConfig()'))
- assert.ok(route.includes('coachSpokenText(intro.text).text'))
+ assert.ok(route.includes('coachSpokenText(introduction).text'))
  assert.ok(route.includes("{op:'my-coach-google-global'},GOOGLE_TTS_GLOBAL_DAILY_LIMIT,86400"),
    'public editorial greeting shares the existing private 40/day hard budget')
  assert.ok(route.includes("const vendor=myCoachFishConfig()"))
@@ -156,20 +167,24 @@ test('fixed public Play greeting chooses cost-gated Google when configured; neve
  const request={url:'https://holistichouse.vercel.app/api/coaching/intro/ru/mira',
   headers:{get:()=> 'same-origin'},signal:new AbortController().signal}
  const recorded=[]
- let googleEnabled=true,fishCalls=0,googleFails=false
+ let googleEnabled=true,fishCalls=0,googleCalls=0,googleFails=false
+ const editorialGreeting='Здравствуйте! Я Мира. '+('Расскажите, что для вас важно сегодня. '.repeat(18))
+ assert.ok(editorialGreeting.length>500&&editorialGreeting.length<=900,'a valid long authored introduction exercises the existing spoken excerpt cap')
  class ResponseStub{
   constructor(body,{status=200,headers={}}={}){this.body=body;this.status=status;this.headers=headers}
   static json(value,options){return new ResponseStub(value,options)}
  }
  class FakeError extends Error{constructor(code,status){super(code);this.status=status}}
  const sandbox={
-  NextResponse:ResponseStub,getAppConfig:()=>({}),
+  parseEditorialCoachArchivePath,getCoachModulePackage,coachModuleGreetingIdentity,isModuleGreetingVersion,NextResponse:ResponseStub,getAppConfig:()=>({}),
   consumeRate:async(_config,actor,limit,interval)=>{recorded.push({actor,limit,interval})},
   safeError:error=>({code:error.message,status:error.status||500}),AppError:FakeError,
-  getCoachPresentation:()=>({text:'Здравствуйте! Я Мира. '+('Расскажите, что для вас важно сегодня. '.repeat(22))}),
+  getCoachPresentation:()=>({text:editorialGreeting}),
   myCoachFishVoice:()=>'approved-reference-id',myCoachFishConfig:()=>({key:'placeholder',model:'free'}),
+  myCoachFishProsody:()=>null,
   googleChirpConfig:()=>googleEnabled?{projectId:'isolated-test-project'}:null,
   normalizeGoogleChirpInput,synthesizeGoogleChirp:async({config,input})=>{
+   googleCalls++
    assert.equal(config.projectId,'isolated-test-project')
    assert.equal(input.locale,'ru');assert.equal(input.personaId,'mira')
    assert.ok(input.text.length<=500)
@@ -203,4 +218,6 @@ test('fixed public Play greeting chooses cost-gated Google when configured; neve
  assert.equal(fishCalls,1)
  const invalid=await GET({...request,url:request.url+'?text=secret'})
  assert.equal(invalid.status,400,'arbitrary text in query never becomes public TTS')
+ assert.equal(googleCalls,2,'only the initial Google request and explicit failure probe synthesize')
+ assert.equal(fishCalls,1,'invalid public text cannot reach the fallback provider')
 })

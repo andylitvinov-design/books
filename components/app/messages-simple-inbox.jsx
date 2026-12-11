@@ -461,11 +461,11 @@ export default function MessagesSimpleInbox({
               locale={locale} accountId={accountId} requestId={selected.id}
               initialMessage="" createdAt={selected.item.createdAt} onSaved={onReload} onViewed={onReload}/>:
             <div>
-              {selected.item.requestKind==='public'&&(crmEnabled&&validId(selected.item.telegramThreadId)
-                ?<CrmMessengerPanel key={accountId+':linked:'+selected.item.telegramThreadId}
+              {selected.item.requestKind==='public'&&(crmEnabled&&validId(selected.item.whatsappThreadId||selected.item.telegramThreadId)
+                ?<CrmMessengerPanel key={accountId+':linked:'+(selected.item.whatsappThreadId||selected.item.telegramThreadId)}
                   accountId={accountId} locale={locale} conversationOnly
                   onThreadsLoaded={onCrmThreads} onPortraitFound={onPortraitFound}
-                  initialThreadId={selected.item.telegramThreadId}/>
+                  initialThreadId={selected.item.whatsappThreadId||selected.item.telegramThreadId}/>
                 :<PublicEnquiryReply key={selected.id} request={selected.item} locale={locale}
                   operatorMode={crmEnabled} accountId={accountId}/>)}
               <div className={styles.requestActions}>

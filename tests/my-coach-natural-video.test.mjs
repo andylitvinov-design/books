@@ -1,4 +1,8 @@
 import test from 'node:test'
+// Keep the Carmen mirror regressions in the existing release test entrypoint.
+import './carmen-review-media.test.mjs'
+// Startup integrity must be checked by the existing dependency-installed prebuild.
+import './public-webpack-bootstrap-integrity.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -98,12 +102,38 @@ test('production prepares legacy URLs from versioned files without recompressing
  const poster = await sharp(readFileSync(new URL('../public/images/holistic-house/my-coach-motion/genie-natural-opening-v2.webp',import.meta.url))).metadata()
  assert.equal(poster.format, 'webp')
  assert.ok(poster.width > 0 && poster.height > 0)
+ const original=readFileSync(new URL('../public/images/holistic-house/my-coach-motion/genie-natural-opening-v2.webp',import.meta.url))
+ for(const width of [256,512]){
+  const rail=readFileSync(new URL('../public/images/holistic-house/my-coach-motion/genie-natural-opening-v2-rail-w'+width+'.webp',import.meta.url))
+  const image=await sharp(rail).metadata()
+  assert.equal(image.format,'webp')
+  assert.equal(image.width,width)
+  assert.equal(image.height,Math.round(poster.height*width/poster.width))
+  assert.ok(rail.length<original.length*(width===256?.5:1),'rail derivative must save bytes')
+ }
+ const {MY_COACH_STATIC_ARTWORK}=await import('../lib/coaching/my-coach-static-artwork.mjs')
+ for(const [key,legacy] of Object.entries({
+  genie256:'my-coach-motion/genie-natural-opening-v2-rail-w256.webp',
+  genie512:'my-coach-motion/genie-natural-opening-v2-rail-w512.webp',
+  reikiWeek:'reiki-week-sunrise-approved.webp',
+ })){
+  const url=MY_COACH_STATIC_ARTWORK[key]
+  assert.match(url,/^\/images\/holistic-house\/static-card-media\/pixel-exact-[a-f0-9]{64}\.webp$/)
+  const before=readFileSync(new URL('../public/images/holistic-house/'+legacy,import.meta.url))
+  const after=readFileSync(new URL('../public'+url,import.meta.url))
+  assert.equal(url.split('/').at(-1),'pixel-exact-'+createHash('sha256').update(after).digest('hex')+'.webp')
+  assert.ok(after.length<=before.length,key+' must not grow')
+  const decode=async bytes=>sharp(bytes).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+  const a=await decode(before),b=await decode(after)
+  assert.deepEqual([b.info.width,b.info.height,b.info.channels],[a.info.width,a.info.height,a.info.channels],key)
+  assert.ok(a.data.equals(b.data),key+' must retain every decoded pixel')
+ }
 })
 
 test('coach video can expand to the full hero width while typed replies restore without resetting the live session',()=>{
  const dialogue=source('components/my-coach-live-dialogue.jsx')
  const portraitCss=source('components/my-coach-live-dialogue.module.css')
- assert.match(dialogue,/const \[viewExpanded,setViewExpanded\]=useState\(false\)/)
+ assert.match(dialogue,/const \[viewExpanded,setViewExpanded\]=useState\(true\)/)
  assert.match(dialogue,/data-coach-view-expanded=\{viewExpanded\?'true':'false'\}/)
  assert.match(dialogue,/data-coach-view-toggle/)
  assert.match(dialogue,/aria-pressed=\{viewExpanded\}/)
@@ -139,4 +169,84 @@ test('Samir uses three first-party MP4 reactions without lip-sync or inference',
  assert.equal(approved.toString('ascii',4,8),'ftyp')
  assert.ok(approved.includes(Buffer.from('avc1')))
  assert.equal(approved.includes(Buffer.from('soun')),false)
+})
+
+test('Carmen has recorded Despina, immutable silent video evidence and all 49 canonical scores without public admission',async()=>{
+ const {CARMEN_PILOT}=await import('../lib/coaching/pilots/carmen.mjs')
+ const {CARMEN_RECORDED_GREETINGS,CARMEN_REVIEW_MEDIA,CARMEN_RELEASE_QA,carmenReviewSource}=await import('../lib/coaching/carmen-release-evidence.mjs')
+ const {COACH_SKILL_KEYS,coachSkillMeaning}=await import('../lib/coaching/coach-skill-catalog.mjs')
+ const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
+ assert.deepEqual(Object.keys(CARMEN_PILOT.skillScores),COACH_SKILL_KEYS)
+ assert.equal(COACH_SKILL_KEYS.length,49)
+ for(const key of COACH_SKILL_KEYS)assert.ok(coachSkillMeaning(key,CARMEN_PILOT.skillScores[key])?.instruction,key)
+ assert.equal(CARMEN_PILOT.skillScores.session_flexibility,9)
+ assert.equal(CARMEN_PILOT.skillScores.sexuality,8)
+ for(const locale of ['ru','en']){
+  const row=CARMEN_RECORDED_GREETINGS[locale]
+  assert.equal(row.voice,'Despina');assert.equal(row.version,'v15');assert.equal(row.objectKey,'v15/'+locale+'/carmen.mp3')
+  assert.ok(row.bytes>200000);assert.match(row.sha256,/^[a-f0-9]{64}$/)
+ }
+ assert.deepEqual(CARMEN_REVIEW_MEDIA.map(row=>row.id),['anchor','listening','greeting'])
+ for(const row of CARMEN_REVIEW_MEDIA){
+  assert.match(row.sha256,/^[a-f0-9]{64}$/);assert.ok(row.width>=1080&&row.height>=1080)
+  const url=new URL(carmenReviewSource(row));assert.equal(url.search,'');assert.equal(url.protocol,'https:')
+  if(row.kind==='video'){assert.equal(row.audioStreams,0);assert.equal(row.fps,24);assert.ok(row.endpointMeanAbsoluteDifference<2)}
+ }
+ assert.equal(carmenReviewSource({...CARMEN_REVIEW_MEDIA[0]}),null)
+ assert.equal(CARMEN_RELEASE_QA.fullSpeedVisualAndDeviceAcceptance,false)
+ assert.equal(CARMEN_RELEASE_QA.publicPersonaAdmission,false)
+ assert.equal(CARMEN_PILOT.presentation.approvedMedia,null)
+ assert.equal(PUBLIC_COACH_PERSONA_IDS.includes('carmen'),false)
+})
+test('Carmen review mirror is nonproduction-off and refuses partial or wrong bytes',async()=>{
+ const {stageCarmenReviewMedia,validCarmenReviewBytes}=await import('../scripts/prepare-carmen-review-media.mjs')
+ const {CARMEN_REVIEW_MEDIA}=await import('../lib/coaching/carmen-release-evidence.mjs')
+ const {mkdtemp,stat,rm,readdir,mkdir,writeFile}=await import('node:fs/promises')
+ const {tmpdir}=await import('node:os');const {join}=await import('node:path')
+ const root=await mkdtemp(join(tmpdir(),'hh-carmen-review-'));const directory=join(root,'review')
+ const log={log(){},warn(){}}
+ let fetches=0
+ const fake=async()=>{fetches++;return new Response(new Uint8Array([137,80,78,71,13,10,26,10]),{headers:{'content-type':'image/png'}})}
+ try{
+  assert.equal(await stageCarmenReviewMedia({directory,production:false,fetchImpl:fake,log}),false);assert.equal(fetches,0)
+  assert.deepEqual(await readdir(root),[])
+  assert.equal(await stageCarmenReviewMedia({directory,production:true,fetchImpl:fake,log}),false);assert.equal(fetches,1)
+  await assert.rejects(stat(directory),error=>error.code==='ENOENT')
+  assert.deepEqual(await readdir(root),[],'no partial files')
+  assert.equal(validCarmenReviewBytes(Buffer.alloc(CARMEN_REVIEW_MEDIA[0].size),CARMEN_REVIEW_MEDIA[0]),false)
+  const png=Buffer.from([137,80,78,71,13,10,26,10]);const fixture={kind:'image',size:png.length,sha256:createHash('sha256').update(png).digest('hex')}
+  assert.equal(validCarmenReviewBytes(png,fixture),true)
+  assert.equal(validCarmenReviewBytes(png,{...fixture,kind:'video'}),false)
+  await mkdir(directory);await writeFile(join(directory,CARMEN_REVIEW_MEDIA[0].file),png)
+  await assert.rejects(stageCarmenReviewMedia({directory,production:true,fetchImpl:fake,log}),/Existing Carmen review set is invalid/)
+  assert.equal(fetches,1,'existing invalid set cannot trigger replacement')
+ }finally{await rm(root,{recursive:true,force:true})}
+})
+
+
+test('immutable Genie rail retains coach-module poster priority and original responsive sizing',()=>{
+ const catalog=source('components/my-coach-catalog.jsx')
+ assert.match(catalog,/const moduleMotion=coachModuleMotionMedia\(id\)/)
+ assert.match(catalog,/const stillImage = moduleMotion\?\.poster \|\|/)
+ assert.match(catalog,/id==='genie'&&!moduleMotion\?\.poster\?stillImage\+' 256w, '\+MY_COACH_STATIC_ARTWORK\.genie512\+' 512w'/)
+ assert.match(catalog,/const railSizes=railSrcSet\?'\(max-width: 540px\) 80px, 140px':undefined/)
+ assert.match(catalog,/type=\{moduleMotion\?\.posterType\|\|/)
+})
+
+test('versioned public coach MP4s have a bounded two-day browser cache, not private or mutable media',async()=>{
+ const config=source('next.config.ts')
+ const list=config.match(/const coachPublicVideoSources = \[([\s\S]*?)\] as const;/)
+ assert.ok(list,'explicit scoped public video cache list')
+ const routes=[...list[1].matchAll(/"([^"]+)"/g)].map(m=>m[1])
+ assert.equal(routes.length,2)
+ const {createRequire}=await import('node:module')
+ const {pathToRegexp}=createRequire(import.meta.url)('next/dist/compiled/path-to-regexp')
+ const matches=path=>routes.some(route=>pathToRegexp(route).test(path))
+ const {REACTION_V5_ALL_BLOCKS,REACTION_V4_ROOT,reactionV4File,COACH_ORIGINAL_OPENINGS}=await import('../lib/coaching/coach-reaction-v4-registry.mjs')
+ for(const id of Object.keys(REACTION_V5_ALL_BLOCKS))assert.ok(matches(REACTION_V4_ROOT+reactionV4File(id)),id)
+ for(const clip of Object.values(COACH_ORIGINAL_OPENINGS))assert.ok(matches(clip.src),clip.src)
+ for(const path of ["/api/coaching/intro/ru/mira","/api/app/my-coach/video/file.mp4","/ru/app/messages","/images/holistic-house/my-coach-motion/mira-original-contact-anchor-v3.png","/images/holistic-house/my-coach-motion/mira-natural-calm.mp4","/images/holistic-house/my-coach-motion/private/clip-v2.mp4","/images/holistic-house/my-coach-motion/carmen-review-v1/carmen-greeting-silent.mp4","/videos/clients/clip-v2.mp4","/images/holistic-house/my-coach-motion/reaction-v4/mir-01-reaction-v4.mp4/extra"])assert.equal(matches(path),false,path)
+ const rule=config.match(/\.\.\.coachPublicVideoSources\.map\(\(source\) => \(\{\s*source,\s*headers: \[\{ key: "Cache-Control", value: "([^"]+)" \}\],\s*\}\)\)/)
+ assert.equal(rule?.[1],'public, max-age=172800, s-maxage=86400')
+ assert.ok(config.indexOf('...homepagePublicImageSources.map')<config.indexOf('...coachPublicVideoSources.map'),'specific video policy must override generic image policy')
 })

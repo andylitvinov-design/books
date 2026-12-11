@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import ts from 'typescript'
+import * as coachCourseCatalog from '../../lib/coaching/course-catalog.mjs'
 import * as coursePrograms from '../../lib/inner-growth/course-programs.js'
 import * as momentTrends from '../../lib/inner-growth/course-moment-trends.js'
 import * as adaptation from '../../lib/inner-growth/course-adaptation.js'
@@ -66,6 +67,8 @@ export function mount(name, { props, search = '', fetcher, enterCourse = false, 
   const renderedChildren = new Set()
   const jsx = (type, props, key) => renderedChildren.has(type) ? type(props) : ({ type, props, key })
   const modules = {
+    '../../lib/coaching/course-catalog.mjs': coachCourseCatalog,
+    '@/lib/coaching/course-catalog.mjs': coachCourseCatalog,
     react: hooks, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     'next/link': moduleFor('Link'), 'next/image': moduleFor('Image'), 'lucide-react': new Proxy({}, { get: (_, key) => stub(String(key)) }),
     '@/lib/inner-growth/anti-stress-blueprint': antiStressBlueprint,

@@ -191,3 +191,33 @@ test('v4 creates immutable keys for seven English and two Russian coaches',()=>{
   }
   for(const id of ['lea','noah','iris','ray','meditations'])assert.equal(coachGreetingObjectKey(id,'en','v4'),null)
 })
+
+
+test('Harry v6 preserves historical keys and is exclusive to Harry',()=>{
+ for(const locale of ['en','ru','es']){
+  assert.equal(coachGreetingObjectKey('harry',locale,'v6'),'v6/'+locale+'/harry.mp3')
+  assert.equal(coachGreetingObjectKey('mira',locale,'v6'),null)
+  assert.equal(coachGreetingObjectKey('harry',locale),'v2/'+locale+'/harry.mp3')
+ }
+})
+
+
+test('v7 short session openings have independent immutable keys; Harry v6 remains exclusive',()=>{
+  for(const locale of locales)for(const coach of [...coaches,'caesar']){
+    assert.equal(coachGreetingObjectKey(coach,locale,'v7'),'v7/'+locale+'/'+coach+'.mp3')
+    assert.equal(coachGreetingObjectKey(coach,locale,'v6'),coach==='harry'?'v6/'+locale+'/harry.mp3':null)
+    assert.equal(coachGreetingObjectKey(coach,locale),'v2/'+locale+'/'+coach+'.mp3')
+  }
+  assert.equal(coachGreetingObjectKey('../x','ru','v7'),null)
+  assert.equal(coachGreetingObjectKey('harry','../x','v7'),null)
+})
+
+
+test('Merlin v10-v13 are exclusively Russian and have independent immutable keys',()=>{
+ for(const version of ['v10','v11','v12','v13']){
+  assert.equal(coachGreetingObjectKey('merlin','ru',version),version+'/ru/merlin.mp3')
+  assert.equal(coachGreetingObjectKey('merlin','en',version),null)
+  assert.equal(coachGreetingObjectKey('mira','ru',version),null)
+ }
+ assert.equal(coachGreetingObjectKey('merlin','ru','v2'),'v2/ru/merlin.mp3')
+})

@@ -1,5 +1,6 @@
 'use client'
 
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -16,6 +17,7 @@ import { INSIGHTS_TEST_CATEGORIES } from '@/lib/assessments/insights-categories'
 import { PENDING_TEST_SELECTION_KEY, readTestSelectionIntent, validTestKeys } from '@/lib/app/test-selection-intent'
 import { courseTestKeys, coursePendingKeys, groupCourseTestRows, isCourseTest, startOrResumeCourseTest } from '@/lib/app/course-test-flow'
 import styles from './account-test-battery.module.css'
+import {discoveryNavigation} from '@/lib/app/self-discovery-themes.mjs'
 
 const COPY = {
   en: {
@@ -132,6 +134,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
   const portraitAxis = rayParam && rayParam !== 'personality' && TEST_EXPLORER_AXES.includes(rayParam) ? rayParam : null
   const openFromInsights = searchParams.get('explore') === '1' || Boolean(portraitAxis)
   const fromCourse = searchParams.get('course') === '1'
+  const discovery = fromCourse ? null : discoveryNavigation(searchParams,locale)
   const requestedCourseId = searchParams.get('courseId') || null
   const accountId = data.account?.id
   const scopeKey = JSON.stringify([accountId, requestedCourseId])
@@ -204,7 +207,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
   const [conflict, setConflict] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const entries = useMemo(() => buildExplorerEntries({ locale, audience: 'account' }), [locale])
+  const entries = useMemo(() => buildExplorerEntries({ locale, audience: 'account', localizedAssessmentIds:data.localizedAssessmentIds }), [locale,data.localizedAssessmentIds])
   // A cancelled plan is historical data, not a selection to render as active.
   const currentPlan = plan === null
     ? (data.activeTestPlan || (data.latestTestPlan?.status === 'cancelled' ? null : data.latestTestPlan) || null)
@@ -230,7 +233,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
     const selected = new Set(regular.map(row => row.key))
     // A course is a named subset in My Tests even if another account plan
     // was opened later. It must not change or replace the saved battery.
-    const catalogue = buildExplorerEntries({ locale, audience: 'account' })
+    const catalogue = buildExplorerEntries({ locale, audience: 'account', localizedAssessmentIds:data.localizedAssessmentIds })
     const missingIds = courseTestKeys(courseState).filter(key => !selected.has(key))
       .map(key => catalogue.find(entry => entry.key === key && entry.selectable)?.definition?.id)
       .filter(Boolean)
@@ -325,7 +328,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
       setNotice(c.added)
       setExploring(false)
       setShowList(true)
-      router.replace(fromCourse ? courseHref({}, returnCourseId) : root + '/tests?plan=' + encodeURIComponent(created.id))
+      router.replace(fromCourse ? courseHref({}, returnCourseId) : root + '/tests?plan=' + encodeURIComponent(created.id) + (discovery?'&'+discovery.source:''))
     } catch (cause) {
       if (!isCurrent()) return
       if (cause.code === 'TEST_PLAN_CAPACITY') setError(c.capacity)
@@ -427,7 +430,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
         // receive /advance from the runner unless the plan is active.
         : savedPlan.status === 'active' ? '&plan=' + encodeURIComponent(savedPlan.id) : ''
       setPlan(savedPlan)
-      router.push(root + '/runs/' + encodeURIComponent(run.id) + '?mode=quick' + query)
+      router.push(root + '/runs/' + encodeURIComponent(run.id) + '?mode=quick' + query + (!courseId&&discovery?'&'+discovery.source:''))
     } catch (cause) {
       if (!isCurrent()) return
       if (savedPlan) setPlan(savedPlan)
@@ -585,7 +588,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
         currentPlan.definitionIds.includes(row.definition.id)
       if (!isCurrent()) return
       router.push(root + '/runs/' + encodeURIComponent(run.id) +
-        '?mode=quick' + (isPlanStep ? '&plan=' + encodeURIComponent(currentPlan.id) : ''))
+        '?mode=quick' + (isPlanStep ? '&plan=' + encodeURIComponent(currentPlan.id) : '') + (discovery?'&'+discovery.source:''))
     } catch (cause) {
       if (!isCurrent()) return
       setError(c.error + ' (' + (cause.code || 'SERVICE_UNAVAILABLE') + ')')
@@ -608,17 +611,18 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
           </div>
         </aside>}
         <TestExplorer key={[data.account?.id || 'anonymous', currentPlan?.id || 'new', openFromInsights ? insightsCategory || 'all' : 'saved', portraitAxis || '', fromCourse ? 'course' : 'account', requestedCourseId || '', recommendedKey || '', explorerRevision].join(':')} locale={locale}
-          audience="account" onStart={choose} onStartSingle={!fromCourse ? chooseAndStart : null} explicitSelectionOnly={fromCourse} initialPreferences={explorerPreferences}
+          audience="account" localizedAssessmentIds={data.localizedAssessmentIds} onStart={choose} onStartSingle={!fromCourse ? chooseAndStart : null} explicitSelectionOnly={fromCourse} initialPreferences={explorerPreferences}
           simpleMode={!fromCourse && !recommendedKey && !openFromInsights} initialBrowseFull={openFromInsights} preserveScaleFilters authenticated
           openFiltersInitially={openFromInsights} initialFilterGroup={initialFilterGroup} initialAxis={portraitAxis}
           pastResults={data.results} draftRuns={data.runs} profileSnapshot={data.snapshot}
           recommendedKey={recommendedKey}
-          onResumeRun={(run)=>router.push(root+'/runs/'+encodeURIComponent(run.id))}/>
+          onResumeRun={(run)=>router.push(root+'/runs/'+encodeURIComponent(run.id)+(discovery?'?'+discovery.source:''))}/>
         </>}
       </section>
   )
 
   return <>
+    {discovery&&<div className="hh-actions"><Link href={discovery.href} prefetch={false}>← {coachCourseTitle('self-discovery',locale)}</Link></div>}
     {profileCompletion && <section className={styles.profileCompletion}
       aria-labelledby="hh-profile-missing-tests-title" data-testid="profile-missing-tests">
       <header className={styles.profileCompletionHeading}>

@@ -167,7 +167,7 @@ const GUEST_START_NOTICE = {
   es: 'Al iniciar una prueba, confirmas que tienes 18 años o más y aceptas el tratamiento privado y temporal de tus respuestas y resultados. No necesitas registrarte.',
 }
 
-export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onStartSingle = null, onStartCourse = null, activePlan = null, onResume, embedded = false, pastResults = [], draftRuns = [], profileSnapshot = null, onResumeRun, recommendedKey = null, initialPreferences = null, initialMode = 'tests', initialBrowseFull = false, simpleMode = false, authenticated = false, preserveScaleFilters = false, openFiltersInitially = false, initialFilterGroup = null, initialAxis = null, explicitSelectionOnly = false }) {
+export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onStartSingle = null, onStartCourse = null, activePlan = null, onResume, embedded = false, pastResults = [], draftRuns = [], profileSnapshot = null, onResumeRun, recommendedKey = null, initialPreferences = null, initialMode = 'tests', initialBrowseFull = false, simpleMode = false, authenticated = false, preserveScaleFilters = false, openFiltersInitially = false, initialFilterGroup = null, initialAxis = null, explicitSelectionOnly = false, localizedAssessmentIds = null }) {
   const c = COPY[locale] || COPY.en
   const socialCopy = SOCIAL_COPY[locale] || SOCIAL_COPY.en
   const guestStartNotice = GUEST_START_NOTICE[locale] || GUEST_START_NOTICE.en
@@ -261,7 +261,7 @@ export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onSta
   const [browseFull, setBrowseFull] = useState(Boolean(initialBrowseFull))
   const [simpleSelectionChanged, setSimpleSelectionChanged] = useState(false)
   // Keep the Spanish UI metadata; English remains the safe fallback for source questionnaires.
-  const entries = useMemo(() => buildExplorerEntries({ locale, audience }), [locale, audience])
+  const entries = useMemo(() => buildExplorerEntries({ locale, audience, localizedAssessmentIds }), [locale, audience, localizedAssessmentIds])
   const pdfResourceCount = entries.filter((entry) => entry.pdfResource && !entry.selectable).length
   // Direct History -> Test selection must also work when the URL changes without remounting.
   useEffect(() => {
@@ -276,7 +276,7 @@ export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onSta
     setSelectedKeys([entry.key])
     setSimpleSelectionChanged(true)
     setAvailability('available')
-    setFocus([entry.topics.includes('sexuality') ? 'sexuality' : entry.topics.includes('tantra') ? 'tantra' : 'intimacy'])
+    setFocus(new URLSearchParams(window.location.search).get('from') === 'self-discovery' ? [] : [entry.topics.includes('sexuality') ? 'sexuality' : entry.topics.includes('tantra') ? 'tantra' : 'intimacy'])
   }, [entries])
   // Reports → Test it: offer the exact rights-cleared questionnaire whose
   // scored dimension feeds this portrait axis. Preselect only; never start,

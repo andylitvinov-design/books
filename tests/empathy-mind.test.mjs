@@ -133,3 +133,23 @@ test('everyday English and Spanish exhaustion are also understood',()=>{
   assert.equal((p?.reply.match(/[?？]/gu)||[]).length,1);
  }
 });
+
+
+import {coachEmotionalReflectionInstruction} from '../lib/holistic-support/empathy-mind.mjs'
+test('actual Coach reflection distinguishes explicit mixed feelings, rejects inferred and uncertain reports',()=>{
+ for(const [locale,message,expected] of [
+  ['ru','Я устал, и я злюсь',['fatigue','anger']],['ru','Мне тревожно, но мне стало легче',['anxiety','relief']],['ru','Я чувствую усталость',['fatigue']],
+  ['en',"I'm tired, but I feel relieved",['fatigue','relief']],['en',"I feel anxious and I am sad",['anxiety','sad']],['es','Tengo miedo, pero me siento mejor',['fear','relief']]
+ ]){
+  const a=planEmpathyTurn({message,locale,role:'coach',personaId:'mira',safety:SAFE});assert.deepEqual(a?.emotionKinds,expected,message);assert.equal(a?.noPersistence,true);assert.ok(a?.reflection);assert.ok((a?.reply.match(/[?？¿]/gu)||[]).length<=2)
+ }
+ for(const [locale,message] of [['ru','Мне не страшно'],['ru','Мне тревожно?'],['ru','Я думаю, что ему страшно'],['ru','Я устал вчера'],['ru','Может быть, мне страшно'],['ru','Мне сказали: я злюсь'],['ru','Мне тревожно, нет, я не тревожусь'],['ru','Мне страшно не было'],['ru','Мне страшно и не могу дышать'],['en',"I am not afraid"],['en',"I am afraid?"],['en',"I thought I was afraid"],['en',"I'm afraid yesterday"],['es','No tengo miedo'],['es','Tal vez tengo miedo'],['es','Tengo miedo y no puedo respirar']])assert.equal(planEmpathyTurn({message,locale,role:'coach',personaId:'mira',safety:SAFE}),null,message)
+ for(const locale of ['ru','en','es']){
+  const message={ru:'Мне тревожно',en:'I feel anxious',es:'Me preocupa algo'}[locale];const reflections=new Set()
+  for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
+   const a=planEmpathyTurn({message,locale,role:'coach',personaId,safety:SAFE});assert.ok(a?.reflection,personaId);reflections.add(a.reflection)
+   const guide=coachEmotionalReflectionInstruction(personaId,locale,{nonpersonal:true});assert.match(guide,/NONPERSONAL MODE/);assert.match(guide,/A reflection is not a new fact/)
+   assert.match(coachEmotionalReflectionInstruction(personaId,locale),/AUTHORIZED PERSONAL MODE ONLY/)
+  }assert.equal(reflections.size,8)
+ }
+})

@@ -1,12 +1,12 @@
 # Holistic House · Individual assessment guides
 
-This collection has **150 separate bilingual guides**, one for every currently runnable instrument in `MONITORING_CATALOG`. Every guide is linked to a stable test key and scored scale names, offers practical observation and optional skills, and distinguishes source-backed screening from original HH self-observation and traditional Bach themes.
+This collection has **160 separate bilingual guides**, one for every currently runnable instrument in `MONITORING_CATALOG`. Every guide is linked to a stable test key and scored scale names, offers practical observation and optional skills, and distinguishes source-backed screening from original HH self-observation and traditional Bach themes.
 
 The application derives the current score-specific values and bounds from immutable versioned definitions and `lib/assessments/interpretation-registry.js`. If any catalog entry or scale changes, update this collection and its automated coverage test before merging. These documents do **not** authorize reproduction of licensed research-only instruments.
 
 ## Guide index (selected entries)
 
-The directory contains the complete set of 150 individually keyed source guides; this index highlights representative forms and recent additions.
+The directory contains the complete set of 160 individually keyed source guides; this index highlights representative forms and recent additions.
 
 - [Эмоциональный профиль по Баху / Bach Flower Emotional Profile](./hh-bach-flower-profile.md) — 38 scales
 - [Состояние сейчас / Current State Check](./hh-current-state.md) — 5 scales
@@ -97,3 +97,17 @@ The directory contains the complete set of 150 individually keyed source guides;
 - For symptom measures, related skills may be chosen voluntarily; the score itself is not a prescribed improvement goal.
 - Bach themes are traditional, exploratory reflections, not evidence of essence efficacy.
 - No automatic practitioner access or publication of a client's answers.
+
+## IPIP-NEO-120 descriptive facets (original English)
+
+- [IPIP-NEO-120 — Trust](./ipip-neo120-a1-trust-4.md) — four items, 4–20, account-only opt-in; no standalone validation claim.
+- [IPIP-NEO-120 — Dutifulness](./ipip-neo120-c3-dutifulness-4.md) — four items, 4–20, account-only opt-in; no standalone validation claim.
+- [IPIP-NEO-120 — Achievement striving](./ipip-neo120-c4-achievement-striving-4.md) — four items, 4–20, account-only opt-in; no standalone validation claim.
+- [IPIP-NEO-120 — Self-discipline](./ipip-neo120-c5-self-discipline-4.md) — four items, 4–20, account-only opt-in; no standalone validation claim.
+- [IPIP-NEO-120 — Cautiousness](./ipip-neo120-c6-cautiousness-4.md) — four items, 4–20, account-only opt-in; no standalone validation claim.
+- [IPIP-NEO-120 — Assertiveness](./ipip-neo120-e3-assertiveness-4.md) — four items, 4–20, account-only opt-in; no standalone validation claim.
+
+## GSE and BFAS source forms
+
+- [GSE — original English 1995 form](./gse-10.md), sum 10–40.
+- [BFAS Assertiveness — ten original items](./ipip-aspect-assertiveness-10.md), mean 1–5; not independently validated as a standalone form.

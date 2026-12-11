@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import test from "node:test";
+const panel=readFileSync("components/artifacts-panel.tsx","utf8");
+const css=readFileSync("components/artifacts-panel.module.css","utf8");
+test("Artifacts uses approved four directions in order and the actual service route",()=>{
+ assert.deepEqual([...panel.matchAll(/\{ id: "([^"]+)"/g)].map(m=>m[1]),["power-places","god-channels","sefirotic-mandalas","daoist-scrolls"]);
+ assert.match(readFileSync("components/reiki-service-sections.tsx","utf8"),/if \(section === "artifacts"\) return <ArtifactsPanel locale=\{locale\}/);
+ assert.match(panel,/data-artifact-detail=\{id\}/);
+ assert.match(panel,/href=\{"#artifact-"\+id\}/);
+ assert.match(panel,/id=\{"artifact-"\+id\}/);
+ for(const locale of ["en","ru","es"]) assert.equal([...panel.matchAll(new RegExp(locale+": \\[","g"))].length,4);
+ for(const image of panel.matchAll(/art\+"([^"]+)"/g)) assert.ok(existsSync("public/images/holistic-house/"+image[1]),image[1]);
+ assert.match(panel,/MessengerDictationButton/);
+ assert.match(panel,/getShamanicServiceHint\("rituals",locale,question.trim\(\)\)/);
+ assert.doesNotMatch(panel,/localStorage|sessionStorage|fetch\(/);
+ for(const route of ["/services/remote-energy-support","/holistic-support#talismans","/holistic-support/mandala","/academy/mysteries/egypt/high-wisdom","/holistic-support#dao-guidance"])assert.ok(panel.includes(route),route);
+ assert.match(css,/repeat\(4,minmax\(0,1fr\)\)/);
+ assert.match(css,/focus-visible/);
+});

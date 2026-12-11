@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {detectedSpeechLocale,chooseDictationLanguage,coachSpokenTurnLocale,readDictationResults,ios27NeedsSpeechRecovery,hasCoachSpokenAnswer} from '../lib/personal-coaching/my-coach-dictation.mjs'
+import {detectedSpeechLocale,chooseDictationLanguage,coachSpokenTurnLocale,readDictationResults,finishCoachDictation,ios27NeedsSpeechRecovery,hasCoachSpokenAnswer} from '../lib/personal-coaching/my-coach-dictation.mjs'
 import {appendSpokenAnswer} from '../lib/personal-coaching/speech-text.js'
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('Fresh speech prioritizes page RU over an English iPhone; manual choice and prior transcript still win',()=>{
@@ -14,7 +14,7 @@ test('Fresh speech prioritizes page RU over an English iPhone; manual choice and
  assert.equal(chooseDictationLanguage({locale:'ru',selection:'en',browserLanguages:['ru-RU']}),'en-GB')
  assert.equal(chooseDictationLanguage({locale:'es'}),'es-ES')
 })
-test('explicit spoken locale beats wrong-script ASR and live RU/EN switch does not require Play again',()=>{
+test('explicit spoken locale beats wrong-script ASR and the live session keeps its pinned locale',()=>{
  assert.equal(coachSpokenTurnLocale({selection:'en',recognizedLanguage:'en-GB',transcript:'Мать селфи'}),'en')
  assert.equal(coachSpokenTurnLocale({selection:'ru',recognizedLanguage:'ru-RU',transcript:'Mother selfie'}),'ru')
  assert.equal(coachSpokenTurnLocale({selection:'auto',recognizedLanguage:'en-GB',transcript:'I want to talk'}),'en')
@@ -28,9 +28,13 @@ test('explicit spoken locale beats wrong-script ASR and live RU/EN switch does n
    'restartSilentRecognition(recognition)',
    'turnRef.current?.(text,{locale:utteranceLocale,'])assert.ok(loop.includes(token),token)
  assert.ok(loop.includes('onApprovedPhrase:(phrase,locale)=>offerEarlyPhrase'))
- assert.ok(ui.includes('utteranceLocale:spoken?.locale'))
- assert.ok(ui.includes("voiceTurn&&['en','ru','es'].includes(utteranceLocale)"))
- assert.ok(!ui.includes("disabled={voiceState.phase!=='idle'}>"),'the live language selector must never be disabled')
+ assert.ok(ui.includes('locale={conversationLang} personaId={personaId}'))
+ assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b|onTurn=\{/)
+ const native=source('components/my-coach-gemini-live.jsx')
+ assert.ok(native.includes('r.locale!==lang'),'changing the locale invalidates the old native session')
+ assert.ok(native.includes('suspectSpokenLanguage(preview,r.locale,frame.inputLanguage)'))
+ assert.ok(ui.includes("voiceTurn&&utteranceLocale&&utteranceLocale!==conversationLang"))
+ assert.ok(ui.includes('disabled={greetingAccepted||sessionHasStarted}'))
 })
 
 test('One shared coaching Brain gets text detected as Russian or English',()=>{
@@ -48,21 +52,38 @@ test('Safari partial and final speech is visible and appendable in editable draf
  assert.equal(readDictationResults([{isFinal:true,0:{transcript:'  Hi  '}}]).final,'Hi')
 })
 
+test('only a fully final Web Speech result can reach the coach or protocol',()=>{
+ const sent=[],drafts=[]
+ const result=(text,isFinal)=>({0:{transcript:text},isFinal})
+ const finish=rows=>finishCoachDictation(readDictationResults(rows),v=>sent.push(v),v=>drafts.push(v))
+ assert.equal(finish([]),false)
+ assert.equal(finish([result('No rush.',false)]),true)
+ finish([result('Yes,',true),result('I am ready',false)])
+ assert.deepEqual(sent,[])
+ assert.deepEqual(drafts,['No rush.','Yes, I am ready'])
+ finish([result('Yes, I am ready',true)])
+ finish([result('No rush.',true)])
+ assert.deepEqual(sent,['Yes, I am ready','No rush.'])
+})
+
 test('the live microphone displays interim words in transcript only',()=>{
   const loop=source('components/my-coach-speech-loop.jsx')
   const ui=source('components/my-coach-live-dialogue.jsx')
   for(const marker of [
-    'readDictationResults(event.results,1200)',
+    'readDictationResults(event.results,MY_COACH_PROTOCOL_MAX_TURN_CHARS)',
     "changePhase('starting')",
     "recognition.onresult=event=>{",
     "recognition.interimResults=true",
     'transcriptRef.current?.(visible)',
-    'lastHeardRef.current=finished',
+    'dictation=readDictationResults(',
+    'lastHeardRef.current=coachSpeechLanguageMemory(lastHeardRef.current,spoken)',
     "event.error==='network'",
   ])assert.ok(loop.includes(marker),marker)
-  assert.ok(ui.includes('onTranscript={setSpeechPreview}'))
-  assert.ok(ui.includes('initialDraft={draft}'))
-  assert.ok(ui.includes('speechLocale={speechLocale}'))
+  assert.ok(ui.includes('onInputInterim={setSpeechPreview}'))
+  assert.ok(ui.includes('onUnconfirmedInput={acquaintanceEntry?undefined:text=>setDraft(previous=>previous.trim()?previous:text)}'))
+  assert.ok(ui.includes('locale={conversationLang} personaId={personaId}'))
+  assert.ok(ui.includes('onInputFinal={(text,details)=>{'))
+  assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b|onTranscript=\{setSpeechPreview\}/)
   assert.ok(ui.includes('locale:responseLocale,consent:true,message'))
   assert.ok(!loop.includes('MediaRecorder'))
   assert.ok(!loop.includes('audio-storyboard'))
@@ -81,7 +102,7 @@ test('iOS 27 recognizer recovery retains locale detection and re-primes after re
     'hasRecognizedRef.current','cue.onend=finishCue',
     'cue.onerror=failCue','recognition.continuous=false',
     'restartSilentRecognition(recognition)','settleTimerRef.current=setTimeout',
-    'void deliver(appendSpokenAnswer(draftAtStartRef.current,heard,1200))',
+    'void deliver(appendSpokenAnswer(draftAtStartRef.current,final,MY_COACH_PROTOCOL_MAX_TURN_CHARS))',
     'iosResultTimerRef.current=setTimeout',
     'armSilentWatchdog(14000)','armSilentWatchdog(9000)',
     'cue.volume=0.2','cue.onend=finishCue','cue.onerror=failCue'])
@@ -120,7 +141,9 @@ test('recorded-audio uploads and extra consent gates are removed only from My Co
   assert.ok(!ui.includes('recordingModeHint'))
   assert.ok(!ui.includes('checked={cloudAgreed}'))
   assert.ok(!ui.includes('<dialog'))
-  assert.ok(ui.includes('onSessionStart={()=>setCloudAgreed(true)}'))
+  assert.match(ui,/onSessionStart=\{\(\)=>\{[\s\S]*?setGeminiLiveConsent\(true\);setSessionClockStarted\(true\);setIntroComplete\(true\)/)
+  assert.match(ui,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
+  assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b|authorizeSpeech=\{sessionSpeechAuthorization\}/)
   assert.ok(ui.includes('voiceProviderDetails'))
   assert.ok(route.includes('normalizeMyCoachFishRequest'))
   assert.ok(route.includes('normalizeGoogleChirpInput'))
@@ -133,8 +156,11 @@ test('Safari fragment watchdog and silence settle commit once automatically',()=
   assert.ok(handler.includes('iosResultTimerRef.current=setTimeout'))
   assert.ok(handler.includes('settleTimerRef.current=setTimeout'))
   assert.ok(handler.includes('recognition.onend=null'))
-  assert.ok(handler.includes('lastHeardRef.current=heard'))
-  assert.ok(handler.includes('void deliver(appendSpokenAnswer'))
+  assert.ok(!handler.includes('lastHeardRef.current='),'uncertain ASR must not change the language hint before delivery')
+  const delivery=loop.slice(loop.indexOf('async function deliver(text)'),loop.indexOf('async function speakCoachReply'))
+  assert.ok(delivery.includes('lastHeardRef.current=coachSpeechLanguageMemory(lastHeardRef.current,spoken)'))
+  assert.ok(delivery.indexOf('coachSpeechNeedsLanguageReview(spoken,languageContext)')<delivery.indexOf('lastHeardRef.current=coachSpeechLanguageMemory'))
+  assert.ok(handler.includes('finishRecognition()'))
   assert.ok(!handler.includes('changePhase(\'stalled\')'))
 })
 
@@ -143,7 +169,7 @@ test('iOS 27 keeps recognized Safari voice sessions alive until natural onend',(
  const loop=source('components/my-coach-speech-loop.jsx')
  const onresult=loop.slice(loop.indexOf('recognition.onresult=event=>{'),loop.indexOf('recognition.onerror=event=>{'))
  const iosFallback=onresult.slice(onresult.indexOf('if(ios27&&visible){'),onresult.indexOf('// Dictation is shown'))
- assert.match(iosFallback,/draftRef\.current\?\.\(appendSpokenAnswer\(draftAtStartRef\.current,heard,1200\)\)/)
+ assert.match(iosFallback,/draftRef\.current\?\.\(appendSpokenAnswer\(draftAtStartRef\.current,heard,MY_COACH_PROTOCOL_MAX_TURN_CHARS\)\)/)
  assert.match(iosFallback,/transcriptRef\.current\?\.\(''\)/)
  assert.match(iosFallback,/setNotice\(t\.iosAwaitEnd\)/)
  assert.doesNotMatch(iosFallback,/recognition\.abort\(\)|void deliver\(/,'never cut recognized iOS voice or auto-send before natural end')
@@ -151,7 +177,7 @@ test('iOS 27 keeps recognized Safari voice sessions alive until natural onend',(
  assert.match(settle,/if\(!ios27\)\{[\s\S]*?settleTimerRef\.current=setTimeout\(/)
  assert.match(loop,/recognition\.continuous=false/)
  const naturalEnd=loop.slice(loop.indexOf('recognition.onend=()=>{'),loop.indexOf('const startRecognition=()=>{'))
- assert.match(naturalEnd,/void deliver\(appendSpokenAnswer\(draftAtStartRef\.current,recovered,1200\)\)/)
+ assert.ok(naturalEnd.includes('if(!finishRecognition())'))
  assert.ok(loop.includes('cue.onend=finishCue'),'every subsequent Safari session still waits for the short recovery cue')
  for(const marker of ['iosAwaitEnd:',"setNotice(t.iosAwaitEnd)"])assert.ok(loop.includes(marker))
 });
@@ -169,7 +195,9 @@ test('hands-free voice uses live consent and never ends on a natural TTS outage'
   assert.ok(fallback.includes("if(result.mode==='safety'||result.mode==='boundary')"),
     'safety and boundary stops retain their original guard')
   assert.ok(fallback.includes('afterSpeech()'))
-  assert.ok(fallback.includes('startListening()'))
+  assert.ok(fallback.includes('afterSpeech()'))
+  const handoff=liveLoopForFallback(loop)
+  assert.ok(handoff.includes('continueAfterCoach?.()')&&handoff.includes('startListening()'))
   assert.ok(fallback.includes('setNotice(t.fallback)'))
   assert.doesNotMatch(fallback,/silence\(\)|changePhase\('idle'\)|introStartedRef\.current=false/)
   assert.ok(live.includes('afterSpeech()'),'a successful spoken reply must also auto-listen')
@@ -211,7 +239,9 @@ test('provider status changes during a natural voice reply preserve the active m
   const fallback=speech.slice(speech.indexOf('function showTextOnly(){'),
     speech.indexOf('// Never synthesize'))
   assert.ok(fallback.includes('providerUnavailableRef.current=null'))
-  assert.ok(fallback.includes('startListening()'))
+  assert.ok(fallback.includes('afterSpeech()'))
+  const handoff=liveLoopForFallback(loop)
+  assert.ok(handoff.includes('continueAfterCoach?.()')&&handoff.includes('startListening()'))
   assert.ok(speech.includes('providerUnavailableRef.current=null\n            cloudControllerRef.current=null'))
   for(const marker of ["if(result.mode==='safety'||result.mode==='boundary')",
     'recognition.continuous=false','cue.onend=finishCue'])
@@ -244,8 +274,7 @@ test('short yes/no/number answers are complete coaching turns, not missing speec
  const sourceText=source('components/my-coach-speech-loop.jsx')
  const onend=sourceText.slice(sourceText.indexOf('recognition.onend=()=>{'),
   sourceText.indexOf('const startRecognition=()=>{'))
- assert.ok(onend.includes('if(hasCoachSpokenAnswer(finished))'))
- assert.ok(onend.includes('if(hasCoachSpokenAnswer(recovered))'))
+ assert.ok(onend.includes('if(!finishRecognition())'))
  const iosWatchdog=sourceText.slice(sourceText.indexOf('if(ios27&&visible){'),
   sourceText.indexOf('// Dictation is shown'))
  assert.ok(iosWatchdog.includes('hasCoachSpokenAnswer(heard)'))
@@ -276,22 +305,25 @@ test('toolbar language setting controls transcription, response, persona intro a
  const css=source('components/my-coach-live-dialogue.module.css')
  assert.ok(ui.includes('data-coach-language-control'))
  assert.ok(ui.includes('<Languages size={16}'))
- assert.ok(ui.includes('value={speechLocale}'))
+ assert.ok(ui.includes('value={conversationLang}'))
  assert.ok(ui.includes('onChange={event=>setSpeechLocale(event.target.value)}'))
  // The route language wins on entry; changing the toolbar is an explicit override.
  for(const language of ['en','ru','es'])
    assert.ok(ui.includes('<option value="'+language+'">'+language.toUpperCase()+'</option>'))
  assert.ok(ui.includes('const [speechLocale,setSpeechLocale]=useState(lang)'))
  assert.ok(ui.includes('useEffect(()=>{setSpeechLocale(lang)},[lang])'))
- assert.ok(ui.includes("const conversationLang=['en','ru','es'].includes(speechLocale)?speechLocale:lang"))
+ assert.ok(ui.includes("const conversationLang=sessionPin?.locale||(['en','ru','es'].includes(speechLocale)?speechLocale:lang)"))
  assert.ok(!ui.includes('setDeviceSpeechLocale('))
  assert.ok(!ui.includes('<option value="auto">'))
- assert.ok(ui.includes('locale={conversationLang} speechLocale={speechLocale}'))
- assert.ok(ui.includes('coachOpeningIntro(personaId,conversationLang)'))
- assert.ok(ui.includes('coachIntroAudioPath(personaId,conversationLang)'))
- assert.ok(ui.includes("?utteranceLocale:['en','ru','es'].includes(speechLocale)"))
+ assert.ok(ui.includes('locale={conversationLang} personaId={personaId}'))
+ assert.ok(ui.includes("const privateSalutation=[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')"))
+  assert.ok(ui.includes("const introduction=[privateSalutation,coachSessionOpeningLine(personaId,conversationLang,'',openingScope)].filter(Boolean).join(' ')"))
+ assert.ok(ui.includes('coachSessionOpeningAudioPath(personaId,conversationLang,openingScope)'))
+ assert.ok(ui.includes("const responseLocale=conversationLang"))
  assert.ok(ui.includes("role:'assistant',content:answer,locale:responseLocale"))
- assert.ok(ui.includes('locale:latestCoachTurn?.locale||detectedSpeechLocale(spoken,conversationLang)'))
+ assert.ok(ui.includes('locale={conversationLang} personaId={personaId}'))
+ assert.doesNotMatch(ui,/fetch\('\/api\/app\/my-coach\/voice\/synthesize'/,
+   'matching the selected locale cannot reopen a removed TTS fallback')
  assert.ok(!ui.includes('className={styles.transcriptLanguage}'))
  assert.ok(css.includes('.languageControl select'))
  assert.ok(css.includes('.captionMore'))
@@ -308,17 +340,17 @@ test('My Coach entry inherits the site locale, with a visible manual RU/EN/ES ov
   const css=source('components/my-coach-live-dialogue.module.css')
   assert.match(ui,/const \[speechLocale,setSpeechLocale\]=useState\(lang\)/)
   assert.match(ui,/useEffect\(\(\)=>\{setSpeechLocale\(lang\)\},\[lang\]\)/)
-  assert.match(ui,/const conversationLang=\['en','ru','es'\]\.includes\(speechLocale\)\?speechLocale:lang/)
+  assert.match(ui,/const conversationLang=sessionPin\?\.locale\|\|\(\['en','ru','es'\]\.includes\(speechLocale\)\?speechLocale:lang\)/)
   assert.doesNotMatch(ui,/deviceSpeechLocale|setDeviceSpeechLocale|<option value="auto"/)
   assert.match(ui,/data-coach-language-control/)
   for(const language of ['en','ru','es'])
     assert.ok(ui.includes('<option value="'+language+'">'+language.toUpperCase()+'</option>'))
-  assert.ok(ui.includes('locale={conversationLang} speechLocale={speechLocale}'))
-  assert.ok(ui.includes('value={speechLocale}'))
+  assert.ok(ui.includes('locale={conversationLang} personaId={personaId}'))
+  assert.ok(ui.includes('value={conversationLang}'))
   assert.ok(css.includes('font:800 12px/1.2 system-ui'))
   assert.ok(loop.includes('selection:speechLocaleRef.current'),
     'the explicit locale is forwarded to speech recognition')
-  assert.ok(loop.includes('coachIntroAudioPath(personaId,lang)'),
+  assert.ok(loop.includes('coachSessionOpeningAudioPath(personaId,lang,openingScope)'),
     'the introduction MP3 path follows the selected locale')
   assert.ok(loop.includes('locale:replyLocale,personaId'),
     'TTS receives the same locale as the coach reply')
@@ -328,21 +360,25 @@ test('My Coach entry inherits the site locale, with a visible manual RU/EN/ES ov
       'the route/manual selection wins over device language and old text')
 })
 
-test('approved one-row mobile voice: manual language in header, real volume, Text and End only',()=>{
+test('approved call dock: header language, real microphone, video, speaker and end',()=>{
  const ui=source('components/my-coach-live-dialogue.jsx')
  const css=source('components/my-coach-live-dialogue.module.css')
  const speech=source('components/my-coach-speech-loop.jsx')
  const recorded=source('lib/personal-coaching/coach-recorded-turn.mjs')
  const header=ui.slice(ui.indexOf('<header className={styles.sessionTopbar}>'),ui.indexOf('</header>'))
- const row=ui.slice(ui.indexOf('<div className={styles.voiceControls} data-coach-inline-voice>'),
+ const row=ui.slice(ui.indexOf('data-coach-inline-voice data-coach-call-dock'),
    ui.indexOf('<p className={styles.voicePlayNotice}',ui.indexOf('data-coach-inline-voice')))
  assert.match(header,/data-coach-language-control/)
- assert.match(header,/value=\{speechLocale\}/)
+ assert.match(header,/value=\{conversationLang\} disabled=\{greetingAccepted\|\|sessionHasStarted\}/)
  assert.doesNotMatch(header,/<option value="auto">/)
  assert.match(row,/data-coach-live-wave/)
  assert.match(row,/onMicLevel=\{level=>\{/)
- assert.match(row,/className=\{styles.keyboardControl\}/)
- assert.match(row,/className=\{styles.endControl\}/)
+ assert.match(row,/data-coach-dock-video/)
+ assert.match(row,/data-coach-dock-speaker/)
+ assert.match(row,/<PhoneOff size=\{24\}/)
+ assert.match(row,/onClick=\{openHangupMenu\}/)
+ assert.match(row,/\['left','right'\]\.map/)
+ assert.doesNotMatch(row,/data-coach-basic-pro-toggle/)
  assert.doesNotMatch(row,/replayControl|data-coach-language-control/)
  assert.match(css,/grid-template-columns:62px minmax\(0,1fr\) 50px 50px/)
  assert.match(css,/\.voicePlayNotice\{display:none\}/)
@@ -352,22 +388,22 @@ test('approved one-row mobile voice: manual language in header, real volume, Tex
  assert.match(recorded,/onLevel\(Math.min\(1,Math.max\(0,\(rms-0.012\)\*7\)\)\)/)
 })
 
-test('Gemini Free retry preserves Basic audio until readiness and prefers duplex Live over separate text TTS',()=>{
+test('Gemini retry waits for actual eligibility and prefers admitted Live while retaining text access',()=>{
   const ui=source('components/my-coach-live-dialogue.jsx')
-  const toggle=ui.slice(ui.indexOf('data-coach-basic-pro-toggle'),
-    ui.indexOf('data-coach-pro-same-tap-disclosure'))
+  const toggleStart=ui.indexOf('data-coach-basic-pro-toggle')
+  const toggle=ui.slice(toggleStart,ui.indexOf('</button>',toggleStart))
   assert.match(ui,/async function readGeminiEngineStatus\(signal\)/)
   assert.match(ui,/if\(response\.status===401\)return \{kind:'login'\}/)
   assert.match(toggle,/onClick=\{async \(\)=>\{/)
   assert.ok(toggle.indexOf('if(selectedGeminiEngine){')<
     toggle.indexOf('if(geminiAvailabilityInFlightRef.current)return'))
   const fromProbe=toggle.indexOf('await readGeminiEngineStatus(checkController.signal)')
-  const checked=toggle.indexOf('if(!status.capabilities.gemini_live_free&&!status.capabilities.gemini_free)')
+  const checked=toggle.indexOf('if(!status.capabilities.gemini_live_free&&(!status.capabilities.gemini_free||!freeWrittenChatAllowed))')
   const selected=toggle.indexOf("setCoachEngine(chooseLive?'gemini_live_free':'gemini_free')")
   assert.ok(fromProbe>0&&checked>fromProbe&&selected>checked)
   const preflight=toggle.slice(toggle.indexOf('if(geminiAvailabilityInFlightRef.current)return'),checked)
   assert.doesNotMatch(preflight,/speechRef\.current\?\.stop\?\.\(\)|cancelPendingCoachTurn\(\)/,
-    'failed metadata check must not stop Basic')
+    'failed metadata check must not disrupt the current admitted session or pending text')
   const enabled=toggle.slice(checked)
   assert.match(enabled,/pauseForTypedTurn\?\.\(\)/)
   assert.match(enabled,/cancelPendingCoachTurn\(\)/)
@@ -376,6 +412,8 @@ test('Gemini Free retry preserves Basic audio until readiness and prefers duplex
   assert.match(enabled,/setGeminiVoiceConsent\(freeTtsReady\)/)
   assert.match(enabled,/resumeAfterTypedFailure\?\.\(\)/)
   assert.doesNotMatch(ui,/data-coach-experience-consent|experienceTextConsent|experienceTtsConsent/)
+  assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b/)
+  assert.match(ui,/data-coach-free-live-unavailable/)
 })
 test('iPhone 27 STT outage uses bounded recorded-mic recovery, never silent Web Speech',()=>{
  const loop=source('components/my-coach-speech-loop.jsx')
@@ -388,3 +426,5 @@ test('iPhone 27 STT outage uses bounded recorded-mic recovery, never silent Web 
  assert.match(recovery,/phaseRef\.current==='starting'\)startListening\(\)/)
  assert.doesNotMatch(loop,/recordedSttUnavailableRef/)
 })
+
+function liveLoopForFallback(loop){return loop.slice(loop.indexOf('const afterSpeech=()=>{'),loop.indexOf('function playDeviceFallback(){'))}

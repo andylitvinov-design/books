@@ -58,10 +58,23 @@ test("MyTube segmented format filters keep unknown-duration videos visible",()=>
  // Reject guessed-duration UI, not the legitimate reviewed-practice explanation.
  assert.doesNotMatch(view,/durationUnknown|10 min or longer/);
  assert.match(read("lib/video-discovery/mytube-shelves.mjs"),/seconds<=MYTUBE_PRACTICE_MAX_SECONDS/);
- assert.match(css,/\.mytube \.mytubeFormatTabs\{[^}]*grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+ assert.match(css,/\.mytube \.mytubeFormatTabs\{[^}]*grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
  assert.match(css,/\.mytube \.mytubeCategoryRail\{[^}]*grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
  assert.doesNotMatch(css.slice(css.indexOf("/* MyTube-only compact five-choice editorial taxonomy.")),/overflow-x:auto/);
  assert.match(hub,/mytubeFormat:classifyMyTubeFormat\(video\)/);
  assert.match(feed,/item\.mytubeFormat === "study"/);
  assert.match(view,/variant!=="mytube"&&<>/);
+});
+
+test("MyTube header language and full-width frame contract",()=>{
+ const view=read("components/video-discovery.tsx");
+ const css=read("components/library-feed.module.css");
+ assert.match(view,/useState<string>\(variant==="mytube"\?locale:"all"\)/);
+ assert.match(view,/language!=="all"&&item.audioLanguage!==language/);
+ assert.match(view,/\["all","practices","courses","videos","masters"\]/);
+ assert.match(view,/data-mytube-header/);
+ assert.match(view,/data-mytube-search-toggle/);
+ assert.match(view,/hidden=\{!searchOpen\}/);
+ assert.match(css,/width:100%;height:auto;min-height:0;max-height:none;aspect-ratio:16\/9/);
+ assert.match(css,/\.mytubeFeed \.list\{grid-template-columns:minmax\(0,1fr\)/);
 });

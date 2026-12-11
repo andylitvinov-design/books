@@ -4,10 +4,11 @@ import { metadataBaseFor } from "@/data/site-metadata";
 import { PwaRegistration } from "@/components/pwa-registration";
 import { MobileBottomNavigation } from "@/components/mobile-bottom-navigation";
 import { UnifiedMobileDock } from "@/components/unified-mobile-dock";
+import { DocumentPathProvider } from "@/components/document-pathname";
 import { SitewideIHelp } from "@/components/sitewide-ihelp";
 import { HomePersonalSpaceProvider } from "@/components/home-personal-space";
 import { SitewideLeadCaptureDeferred } from "@/components/sitewide-lead-capture-deferred";
-import { SitewideAntistressBanner } from "@/components/sitewide-antistress-banner";
+import { SitewideAntistressBanner } from "@/components/sitewide-review-ribbon";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { PublicPageTraffic } from "@/components/public-page-traffic";
 import { Ga4Analytics } from "@/components/ga4-analytics";
@@ -20,7 +21,7 @@ import "./holistic-light-tokens.css";
 import "./holistic-house-home.css";
 import "./site-videos.css";
 import "./unified-mobile-dock.css";
-import "./reader-responsive.css";
+import "./reader-shared.css";
 import "./ia-v2.css";
 import "./sitewide-capture.css";
 import "./public-wide-layout.css";
@@ -41,9 +42,11 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Set by middleware from the URL, not from an untrusted incoming header.
+  const initialPathname = (await headers()).get("x-hh-document-pathname") || "/";
   const pageLocale = (await headers()).get("x-public-page-locale");
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const cspClass = (await headers()).get("x-csp-class") ?? "restricted";
+  const privateAnalysis = (await headers()).get("x-hh-express-analysis") === "1";
   const standaloneCommander = (await headers()).get("x-standalone-commander") === "1";
   const lang = pageLocale === "es" || pageLocale === "en" ? pageLocale : "ru";
   const publicOrigin = metadataBaseFor().toString().replace(/\/$/, "");
@@ -79,7 +82,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             preserving script.nonce. Keep the CSP nonce and JSON-LD unchanged. */}
         <script nonce={nonce} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }} />
       </head>
-      <body className="font-sans" data-csp-class={cspClass}>{standaloneCommander ? children : <><PwaRegistration /><NativeLinkHandler /><NativeExternalLinks /><CspNavigationBoundary /><Ga4Analytics nonce={nonce} /><SitewideAntistressBanner initialLocale={lang} /><HomePersonalSpaceProvider locale={lang}>{children}</HomePersonalSpaceProvider><SitewideLeadCaptureDeferred /><AnalyticsConsent /><PublicPageTraffic /><MobileBottomNavigation initialLocale={lang} /><UnifiedMobileDock initialLocale={lang} /><SitewideIHelp /></>}</body>
+      <body className="font-sans" data-csp-class={cspClass}>{standaloneCommander ? children : <DocumentPathProvider pathname={initialPathname}><PwaRegistration /><NativeLinkHandler /><NativeExternalLinks /><CspNavigationBoundary />{!privateAnalysis && <Ga4Analytics nonce={nonce} />}<SitewideAntistressBanner initialLocale={lang} /><HomePersonalSpaceProvider locale={lang}>{children}</HomePersonalSpaceProvider>{!privateAnalysis && <><SitewideLeadCaptureDeferred /><AnalyticsConsent /><PublicPageTraffic /></>}<MobileBottomNavigation initialLocale={lang} /><UnifiedMobileDock initialLocale={lang} /><SitewideIHelp /></DocumentPathProvider>}</body>
     </html>
   );
 }

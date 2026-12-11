@@ -4,10 +4,12 @@
 -- NOT APPLIED TO PRODUCTION. Create an official migration filename using
 -- `supabase migration new ...`, reconcile against current protected HEAD,
 -- run a two-account RLS fixture and Supabase advisors before any application.
+-- The owner-only coaching profile may already have installed settings and audit.
+-- Preserve their rows and replace only the named policies inside this transaction.
 -- No clinical records, secrets or actual client data are required.
 BEGIN;
 
-CREATE TABLE app_private.client_ai_memory_settings (
+CREATE TABLE IF NOT EXISTS app_private.client_ai_memory_settings (
   account_id uuid PRIMARY KEY REFERENCES app.accounts(id) ON DELETE CASCADE,
   memory_enabled boolean NOT NULL DEFAULT false,
   sensitive_enabled boolean NOT NULL DEFAULT false,
@@ -134,7 +136,7 @@ CREATE TABLE app_private.client_care_task_events (
 CREATE INDEX client_care_task_events_idx
   ON app_private.client_care_task_events(client_account_id,task_id,occurred_at);
 
-CREATE TABLE app_private.client_ai_memory_audit (
+CREATE TABLE IF NOT EXISTS app_private.client_ai_memory_audit (
   id uuid PRIMARY KEY,
   account_id uuid NOT NULL REFERENCES app.accounts(id) ON DELETE CASCADE,
   actor_account_id uuid NOT NULL REFERENCES app.accounts(id) ON DELETE CASCADE,
@@ -148,7 +150,7 @@ CREATE TABLE app_private.client_ai_memory_audit (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(account_id,operation_id)
 );
-CREATE INDEX client_ai_memory_audit_owner_idx
+CREATE INDEX IF NOT EXISTS client_ai_memory_audit_owner_idx
   ON app_private.client_ai_memory_audit(account_id,created_at);
 
 -- SQL invoker binding helper: no elevated privileges; caller explicitly checks actor identity.
@@ -208,13 +210,17 @@ DO $roles$ DECLARE t text; BEGIN
 END $roles$;
 
 GRANT SELECT,INSERT,UPDATE,DELETE ON app_private.client_ai_memory_settings TO hh_app_backend;
+DROP POLICY IF EXISTS client_ai_settings_select ON app_private.client_ai_memory_settings;
 CREATE POLICY client_ai_settings_select ON app_private.client_ai_memory_settings
  FOR SELECT TO hh_app_backend USING(account_id=(SELECT auth.uid()) AND (SELECT app_private.account_active()));
+DROP POLICY IF EXISTS client_ai_settings_insert ON app_private.client_ai_memory_settings;
 CREATE POLICY client_ai_settings_insert ON app_private.client_ai_memory_settings
  FOR INSERT TO hh_app_backend WITH CHECK(account_id=(SELECT auth.uid()) AND (SELECT app_private.account_active()));
+DROP POLICY IF EXISTS client_ai_settings_update ON app_private.client_ai_memory_settings;
 CREATE POLICY client_ai_settings_update ON app_private.client_ai_memory_settings
  FOR UPDATE TO hh_app_backend USING(account_id=(SELECT auth.uid()) AND (SELECT app_private.account_active()))
  WITH CHECK(account_id=(SELECT auth.uid()) AND (SELECT app_private.account_active()));
+DROP POLICY IF EXISTS client_ai_settings_delete ON app_private.client_ai_memory_settings;
 CREATE POLICY client_ai_settings_delete ON app_private.client_ai_memory_settings
  FOR DELETE TO hh_app_backend USING(account_id=(SELECT auth.uid()) AND (SELECT app_private.account_active()));
 
@@ -334,8 +340,10 @@ CREATE POLICY client_care_events_insert ON app_private.client_care_task_events
  );
 
 GRANT SELECT,INSERT ON app_private.client_ai_memory_audit TO hh_app_backend;
+DROP POLICY IF EXISTS client_ai_audit_select ON app_private.client_ai_memory_audit;
 CREATE POLICY client_ai_audit_select ON app_private.client_ai_memory_audit
  FOR SELECT TO hh_app_backend USING(account_id=(SELECT auth.uid()) AND (SELECT app_private.account_active()));
+DROP POLICY IF EXISTS client_ai_audit_insert ON app_private.client_ai_memory_audit;
 CREATE POLICY client_ai_audit_insert ON app_private.client_ai_memory_audit
  FOR INSERT TO hh_app_backend WITH CHECK(actor_account_id=(SELECT auth.uid()) AND
    account_id=(SELECT auth.uid()) AND (SELECT app_private.account_active()));

@@ -2,6 +2,7 @@ name: HH Owner Telegram Photo Audio Video
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [codex/public-book-library]
     paths:
       - ".github/workflows/hh-owner-telegram-video.yml"
@@ -69,6 +70,7 @@ concurrency:
 
 jobs:
   owner-video:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     # Ubuntu-latest migrated to Ubuntu 26.04 (Nov 2026): the FFprobe apt
     # prerequisite hung through the entire 25-minute job limit on #3606.
     # Keep the standard, free GitHub-hosted 24.04 runner and ALL real media QA.
@@ -88,10 +90,27 @@ jobs:
         with:
           stage: materialize
       - name: Install FFmpeg and FFprobe on the existing runner for real media acceptance
+        shell: bash
+        timeout-minutes: 5
         run: |
+          set -euo pipefail
           if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq ffmpeg
+            # The hosted image includes unrelated Microsoft/Azure package feeds.
+            # A failure there must not break installation of Ubuntu's media tools.
+            # Scope both APT calls to signed official Noble archives without
+            # changing system repository files or disabling signature verification.
+            source_list="$(mktemp --suffix=.list)"
+            trap 'rm -f "$source_list"' EXIT
+            keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+            test -r "$keyring"
+            printf '%s\n' \
+              "deb [signed-by=$keyring] https://archive.ubuntu.com/ubuntu noble main restricted universe multiverse" \
+              "deb [signed-by=$keyring] https://archive.ubuntu.com/ubuntu noble-updates main restricted universe multiverse" \
+              "deb [signed-by=$keyring] https://security.ubuntu.com/ubuntu noble-security main restricted universe multiverse" > "$source_list"
+            chmod 644 "$source_list"
+            apt_options=(-o "Dir::Etc::sourcelist=$source_list" -o 'Dir::Etc::sourceparts=-' -o 'APT::Update::Error-Mode=any' -o 'Acquire::Retries=1')
+            sudo apt-get "${apt_options[@]}" update -qq
+            sudo apt-get "${apt_options[@]}" install -y -qq ffmpeg
           fi
           ffmpeg -version >/dev/null
           ffprobe -version >/dev/null
@@ -104,7 +123,31 @@ jobs:
       - name: TypeScript
         if: ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}
         run: npx tsc --noEmit --incremental false
+      # Keep real environment-specific build and smoke/trace. Only reuse
+      # compiler/media caches; a cache miss still executes the original build.
+      - name: Restore production-owned scenario MP3 cache (read-only)
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: public/audio/mandala/scenarios
+          key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'package-lock.json') }}
+      - name: Restore production-owned Next compiler cache (read-only)
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .next/cache
+            tsconfig.tsbuildinfo
+          key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
       - name: Next production build
-        run: npm run build
+        # Required Core already checks lint on protected production PRs.
+        # Keep full prebuild, actual Next compilation, typing and runtime evidence.
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "${GITHUB_BASE_REF:-}" == codex/public-book-library ]]; then
+            npm run build -- --no-lint
+          else
+            npm run build
+          fi
       - name: Verify shipped FFmpeg in owner Dot webhook function trace
         run: node scripts/ensure-owner-video-renderer.mjs --verify-trace

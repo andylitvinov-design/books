@@ -4,7 +4,7 @@ import {COACH_METHOD_QUESTION_VARIANTS,methodQuestionVariants}
  from '../lib/coaching/coach-method-question-variants.mjs'
 import {COACH_PERSONA_SPEECH_VARIANTS,personaSpeechCue}
  from '../lib/coaching/coach-persona-speech-variants.mjs'
-import {selectCoachDialogueVariant,coachDialogueBankGuidance}
+import {selectCoachDialogueVariant,coachDialogueBankGuidance,coachSemanticQuestionCandidates}
  from '../lib/coaching/coach-dialogue-selector.mjs'
 import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
 import {coachSessionDirective} from '../lib/coaching/coach-session-director.mjs'
@@ -18,7 +18,7 @@ const methods={
  solution_focused:['preferred_future','exceptions','strengths','experiment','review'],
  appreciative_inquiry:['discover','dream','design','deliver','review']
 }
-const personaIds=['mira','max','sofia','alex','merlin','harry','genie','lea','noah','iris','ray']
+const personaIds=['mira','max','sofia','alex','merlin','harry','genie','caesar','lea','noah','iris','ray']
 const directive=(methodId='grow',step='goal',extra={})=>({
  locale:'ru',personaId:'mira',methodId,methodStepId:methodId+':'+step,
  stage:step==='review'?'review':'goal',interventionId:'clarify_goal',
@@ -55,7 +55,7 @@ test('all six existing method shapes have three unique original questions per st
  }
  assert.equal(uniqueIds.size,93)
 })
-test('all eleven persona styles have eight distinct speech acts per locale, no imposed scripted questions',()=>{
+test('all twelve persona styles have eight distinct speech acts per locale, no imposed scripted questions',()=>{
  assert.deepEqual(Object.keys(COACH_PERSONA_SPEECH_VARIANTS).sort(),[...personaIds].sort())
  const acts=['contact','reflect','clarify','repair','transition','pause','review','action']
  for(const id of personaIds){
@@ -141,4 +141,29 @@ test('existing My Coach generated-turn prompt actually includes stage questions 
  assert.match(messages[1].content,/method-step=grow:/)
  assert.match(messages[1].content,/DO NOT copy verbatim/)
  assert.ok(messages.every(m=>m.role!=='system'||!m.content.includes(client.message)))
+})
+
+// Protect every authored persona cue, not just the public coach roster.
+test('all persona speech acts and locales contain no unsolicited session-exit cues',()=>{
+ const exit=/we can stop here|close the lamp for today|ideas can wait|можем остановиться|закрыть лампу на сегодня|идеи могут подождать|podemos parar|cerrar la lámpara por hoy|ideas pueden esperar|would you prefer to pause|сделать паузу|hacer una pausa/iu
+ for(const id of personaIds)for(const lang of ['en','ru','es'])for(const act of ['contact','reflect','clarify','repair','transition','pause','review','action']){
+  const cue=personaSpeechCue(id,act,lang)
+  assert.ok(cue,id+'/'+lang+'/'+act)
+  assert.doesNotMatch(cue,exit,id+'/'+lang+'/'+act)
+ }
+})
+
+test('a covered topic cannot return as a fallback when its companion topic is still open',()=>{
+ const step=directive('grow','reality',{stage:'reality',locale:'en',readiness:{missing:['constraintsReviewed']}})
+ const available=methodQuestionVariants('grow','reality','en')
+ const constraintQuestions=available.filter(row=>row.target==='constraintsReviewed')
+ assert.ok(constraintQuestions.length>0)
+ assert.ok(available.some(row=>row.target==='keyFactsCaptured'))
+ const current={locale:'en',message:'That is what happened at work yesterday.',turns:[]}
+ const fresh=coachSemanticQuestionCandidates(current,step,policy())
+ assert.ok(fresh.questions.length>0)
+ assert.ok(fresh.questions.every(row=>row.target==='constraintsReviewed'))
+ const repeated={...current,turns:constraintQuestions.map(row=>({role:'assistant',content:row.text}))}
+ assert.equal(selectCoachDialogueVariant(repeated,step,policy()).question,null)
+ assert.deepEqual(coachSemanticQuestionCandidates(repeated,step,policy()).questions,[])
 })

@@ -1,10 +1,14 @@
 import {NextResponse} from 'next/server'
+import {geolocation} from '@vercel/functions'
+import {mayRenderPublicGeminiAudio} from '@/lib/coaching/gemini-public-audio-regions.mjs'
 import {getAppConfig} from '@/lib/app/config'
 import {consumeRate} from '@/lib/app/database'
 import {safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {getCoachPresentation} from '@/lib/coaching/persona-presentations.mjs'
-import {coachOpeningIntro} from '@/lib/coaching/coach-opening-protocol.mjs'
+import {SPECIALIST_COPY,specialistAudioPath} from '@/lib/coaching/express-analysis-specialist.mjs'
+import {coachOpeningRecordingLine} from '@/lib/coaching/coach-opening-revisions.mjs'
+import {coachOpeningIntro,coachSessionOpeningLine} from '@/lib/coaching/coach-opening-protocol.mjs'
 import {myCoachFishConfig,myCoachFishVoice,myCoachFishProsody} from '@/lib/coaching/my-coach-fish-voice.mjs'
 import {GOOGLE_PROVIDER,GOOGLE_TTS_GLOBAL_DAILY_LIMIT,googleChirpConfig,
   normalizeGoogleChirpInput,synthesizeGoogleChirp} from '@/lib/coaching/my-coach-google-chirp.mjs'
@@ -12,6 +16,9 @@ import {coachSpokenText} from '@/lib/coaching/coach-spoken-text.mjs'
 import {readSavedCoachGreeting,saveCoachGreetingOnce,isMp3Bytes} from '@/lib/coaching/coach-greeting-mp3-store.mjs'
 import {geminiCoachTtsConfig,normalizeGeminiCoachTtsInput,synthesizeGeminiCoachTts} from '@/lib/coaching/gemini-coach-tts.mjs'
 import {approvedGeminiVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
+import {parseEditorialCoachArchivePath} from '@/lib/coaching/editorial-coach-archive.mjs'
+import {getCoachModulePackage} from '@/lib/coaching/coach-modules/public-index.mjs'
+import {coachModuleGreetingIdentity,isModuleGreetingVersion} from '@/lib/coaching/coach-modules/recorded-greeting.mjs'
 import {encodeCoachGreetingMp3} from '@/lib/coaching/coach-greeting-mp3.mjs'
 
 export const runtime='nodejs'
@@ -73,19 +80,47 @@ export async function GET(request){
     if(request.headers.get('sec-fetch-site')==='cross-site')
       throw new AppError('MY_COACH_INTRO_CROSS_SITE',403)
     const url=new URL(request.url)
-    const match=/^\/api\/coaching\/intro\/(en|ru|es)\/(mira|max|sofia|alex|merlin|harry|genie|lea|noah|iris|ray)\/?$/.exec(url.pathname)
-    if(!match||!['','?v=2','?v=3','?v=4'].includes(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
+    // Immutable path alias works even when a proxy strips or appends query parameters.
+    // No synthesis, rate grant or storage write is reachable through this branch.
+    const editorialArchive=parseEditorialCoachArchivePath(url.pathname)
+    if(editorialArchive){
+      const {personaId,locale,version}=editorialArchive
+      let saved
+      try{saved=await readSavedCoachGreeting(getAppConfig(),personaId,locale,fetch,request.headers.get('range'),version)}
+      catch{throw new AppError('MY_COACH_INTRO_STORAGE_UNAVAILABLE',503)}
+      if(!saved)throw new AppError('MY_COACH_INTRO_RECORDING_UNAVAILABLE',404)
+      return storedAudioResponse(saved)
+    }
+    const archiveOnly=url.searchParams.get('archive')==='1'
+    // The explicit archive-only query is read-only: no rate grant, provider call or storage write on miss.
+    if(archiveOnly){
+      if(!/^\?(?:v=(?:[2-9]|[1-9][0-9]{1,3})&archive=1|archive=1&v=(?:[2-9]|[1-9][0-9]{1,3}))$/.test(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
+      url.searchParams.delete('archive')
+    }
+    const match=/^\/api\/coaching\/intro\/(en|ru|es)\/([a-z][a-z0-9-]{1,63})\/?$/.exec(url.pathname)
+    if(!match||url.search!==''&&!/^\?v=(?:[2-9]|[1-9][0-9]{1,3})$/.test(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
     const [,locale,personaId]=match
-    const version=url.search==='?v=4'?'v4':url.search==='?v=3'?'v3':'v2'
+    const version=url.search?'v'+url.search.slice(3):'v2'
+    const coachPackage=getCoachModulePackage(personaId)
+    const legacy=/^(?:mira|max|sofia|alex|merlin|harry|genie|caesar|lea|noah|iris|ray)$/.test(personaId)
+    if(!legacy&&coachPackage?.kind!=='new')throw new AppError('MY_COACH_INTRO_INVALID',400)
+    const specialistRecording=version==='v17'&&Boolean(specialistAudioPath(personaId,locale))
+    const moduleRecording=coachModuleGreetingIdentity(personaId,locale,version)
+    if((coachPackage?.kind==='new'||isModuleGreetingVersion(version))&&!moduleRecording&&!specialistRecording)throw new AppError('MY_COACH_INTRO_INVALID',400)
+    const merlinRevision=['v10','v11','v12','v13'].includes(version)
+    if(merlinRevision&&(personaId!=='merlin'||locale!=='ru'))throw new AppError('MY_COACH_INTRO_INVALID',400)
     if(version==='v3'&&(personaId!=='genie'||locale==='es'))throw new AppError('MY_COACH_INTRO_INVALID',400)
     if(version==='v4'&&!((locale==='en'&&/^(?:mira|max|sofia|alex|merlin|harry|genie)$/.test(personaId))||(locale==='ru'&&/^(?:alex|max)$/.test(personaId))))throw new AppError('MY_COACH_INTRO_INVALID',400)
+    if(version==='v5'&&(personaId!=='caesar'||locale==='es'))throw new AppError('MY_COACH_INTRO_INVALID',400)
+    if(version==='v6'&&personaId!=='harry')throw new AppError('MY_COACH_INTRO_INVALID',400)
     const intro=getCoachPresentation(personaId,locale)
     // Record the same authored greeting shown on the coach's introduction card.
-    const introduction=intro?.text||coachOpeningIntro(personaId,locale)
+    const openingRecording=['v8','v9','v12','v13','v14'].includes(version)
+    const introduction=specialistRecording?SPECIALIST_COPY[locale].intro:version==='v14'?coachSessionOpeningLine(personaId,locale,'',{courseSessionId:'clarity_day_1',dialogueRelease:'clarity-20261205-measured-goal',openingPolicy:'contact-first'}):openingRecording?coachOpeningRecordingLine(personaId,locale,['v8','v12'].includes(version)?'contact-first':'topic-first'):['v7','v11'].includes(version)?coachSessionOpeningLine(personaId,locale):(intro?.text||coachOpeningIntro(personaId,locale))
     if(!introduction||introduction.length>900)
       throw new AppError('MY_COACH_INTRO_INVALID',400)
     const config=getAppConfig()
-    const useRecordedGreeting=url.search==='?v=2'||url.search==='?v=3'||url.search==='?v=4'
+    const useRecordedGreeting=specialistRecording||moduleRecording||merlinRevision||openingRecording||url.search==='?v=2'||url.search==='?v=3'||url.search==='?v=4'||url.search==='?v=5'||url.search==='?v=6'||url.search==='?v=7'
     if(useRecordedGreeting){
       // Storage failure must not be interpreted as a cache miss: that would
       // trigger paid TTS again on every transient outage.
@@ -94,21 +129,30 @@ export async function GET(request){
         request.headers.get('range'),version)}
       catch{throw new AppError('MY_COACH_INTRO_STORAGE_UNAVAILABLE',503)}
       if(saved)return storedAudioResponse(saved)
+      if(archiveOnly)throw new AppError('MY_COACH_INTRO_RECORDING_UNAVAILABLE',404)
     }
 
+    // Cached public MP3s are playable everywhere. Creating an uncached Clarity
+    // opening uses the free provider only in its eligible ingress region.
+    if((openingRecording||moduleRecording||specialistRecording)&&(process.env.VERCEL!=='1'||!mayRenderPublicGeminiAudio(geolocation(request).country)))
+      throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)
+
+    // Never record a new voice into Caesar's obsolete v2 cache key.
+    if(personaId==='caesar'&&!['v5','v7','v8','v9','v14'].includes(version))throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)
     // Freeze each selected public RU/EN Gemini voice into a real MP3. Only the
     // fixed editorial greeting leaves the server, never a visitor's words.
     // Reuse the existing Free-tier approval/key and shared 24/day TTS budget;
     // no Paid fallback, voice substitution, or repeated synthesis on cache hits.
-    const voiceName=useRecordedGreeting?(locale==='en'&&version!=='v4'&&Object.hasOwn(LEGACY_EN_GREETING_VOICES,personaId)?LEGACY_EN_GREETING_VOICES[personaId]:locale==='ru'&&version==='v2'&&personaId==='alex'?'Alnilam':locale==='ru'&&version==='v2'&&personaId==='max'?'Orus':approvedGeminiVoice(personaId,locale)):null
+    const voiceName=specialistRecording?approvedGeminiVoice(personaId,locale):moduleRecording?intro?.approvedVoice:useRecordedGreeting?(personaId==='merlin'&&locale==='ru'&&!merlinRevision&&version!=='v14'?'Sadaltager':locale==='en'&&!['v4','v6','v7','v8','v9','v14'].includes(version)&&Object.hasOwn(LEGACY_EN_GREETING_VOICES,personaId)?LEGACY_EN_GREETING_VOICES[personaId]:locale==='ru'&&version==='v2'&&personaId==='alex'?'Alnilam':locale==='ru'&&version==='v2'&&personaId==='max'?'Orus':approvedGeminiVoice(personaId,locale)):null
     const gemini=voiceName?geminiCoachTtsConfig(process.env,'gemini_tts_free'):null
     if(gemini){
       let input
       try{
         input=normalizeGeminiCoachTtsInput({provider:'gemini_tts_free',locale,personaId,
           voiceName,text:coachSpokenText(introduction).text,
-          voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true})
+          voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true},{preserveRecordedVoice:true})
       }catch{throw new AppError('MY_COACH_INTRO_INVALID',400)}
+      if(moduleRecording)await consumeRate(config,{op:'my-coach-'+personaId+'-'+version+'-'+locale},1,86400)
       await consumeRate(config,{op:'my-coach-gemini-public-intro-minute'},3,60)
       await consumeRate(config,{op:'my-coach-gemini_tts_free-global-day'},24,86400)
       let audio
@@ -120,7 +164,7 @@ export async function GET(request){
       return await persistGreeting(config,personaId,locale,audio,version)
     }
     // New approved versioned greetings must be Gemini, never a substituted voice.
-    if(version==='v3'||version==='v4')throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)
+    if(specialistRecording||moduleRecording||openingRecording||voiceName||(personaId==='caesar'&&version!=='v7')||version==='v3'||version==='v4'||version==='v5'||version==='v6')throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)
 
     // Google is the owner-approved long-term voice ONLY when every existing
     // GCP project, billing, consent and service-account flag is configured.
@@ -144,7 +188,7 @@ export async function GET(request){
         audio=await synthesizeGoogleChirp({config:chirp,input,
           signal:AbortSignal.any([request.signal,AbortSignal.timeout(19000)])})
       }catch{throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)}
-      if(useRecordedGreeting)return await persistGreeting(config,personaId,locale,audio)
+      if(useRecordedGreeting)return await persistGreeting(config,personaId,locale,audio,version)
       return new NextResponse(audio,{status:200,headers:{
         ...CACHE_HEADERS,'Content-Length':String(audio.length)}})
     }
@@ -178,7 +222,7 @@ export async function GET(request){
       let audio
       try{audio=Buffer.from(await upstream.arrayBuffer())}
       catch{throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)}
-      return await persistGreeting(config,personaId,locale,audio)
+      return await persistGreeting(config,personaId,locale,audio,version)
     }
     // Keep existing legacy v=1 streaming untouched.
     return new NextResponse(upstream.body,{status:200,headers:CACHE_HEADERS})

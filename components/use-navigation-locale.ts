@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { useDocumentPathname } from './document-pathname';
 import { routeLocale } from '@/lib/site-navigation-model';
 import type { PublicLocale } from '@/lib/public-locales';
 
 export function useNavigationLocale(initialLocale: PublicLocale = 'en') {
-  const pathname = usePathname();
+  const pathname = useDocumentPathname();
   const [preference, setPreference] = useState<PublicLocale>(initialLocale);
   useEffect(() => {
     function sync(event?: Event) {

@@ -541,7 +541,7 @@ test('Vercel installs pinned FFmpeg and ships its binary with the private Dot we
  assert.equal(pkg.allowScripts?.['ffmpeg-static@5.3.0'],true)
  assert.match(pkg.scripts.prebuild,/node scripts\/ensure-owner-video-renderer\.mjs/)
  const nextConfig=readFileSync(new URL('../next.config.ts',import.meta.url),'utf8')
- assert.match(nextConfig,/serverExternalPackages:\s*\[["']ffmpeg-static["']\]/)
+ assert.match(nextConfig.match(/serverExternalPackages:\s*\[([^\]]+)\]/)?.[1] || '', /["']ffmpeg-static["']/)
  assert.match(nextConfig,/notification-channels\/telegram\/webhook/)
  const workflow=readFileSync(new URL('../.github/workflows/hh-owner-telegram-video.yml',import.meta.url),'utf8')
  assert.match(workflow,/ensure-owner-video-renderer\.mjs --verify-trace/)
@@ -947,14 +947,27 @@ test('Dot story command and private deep link select story workflow without repl
 
 test('owner-video pinned runner still performs real ffmpeg ffprobe and media acceptance',()=>{
   const workflow=readFileSync(new URL('../.github/workflows/hh-owner-telegram-video.yml',import.meta.url),'utf8')
-  assert.match(workflow,/owner-video:\s*\n(?:\s*#[^\n]*\n)*\s*runs-on: ubuntu-24\.04\s*\n\s*timeout-minutes: 25/,
-    'Do not inherit the changing ubuntu-latest image or increase the job cap')
-  assert.match(workflow,/if ! command -v ffmpeg[^\n]*\|\| ! command -v ffprobe[^\n]*;/,
+  assert.match(workflow,/^  owner-video:\n    if: \$\{\{ github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false \}\}\n(?:    #[^\n]*\n)*    runs-on: ubuntu-24\.04\n    timeout-minutes: 25$/m,
+    'Ready/manual media QA must run on the pinned Ubuntu image without increasing the job cap')
+  const install=workflow.split('- name: Install FFmpeg and FFprobe on the existing runner for real media acceptance')[1]?.split('\n      - name:')[0]
+  assert.ok(install,'Real FFmpeg/FFprobe setup step is mandatory')
+  assert.match(install,/if ! command -v ffmpeg[^\n]*\|\| ! command -v ffprobe[^\n]*;/,
     'Real ffmpeg AND ffprobe must be present before native media QA')
-  assert.match(workflow,/sudo apt-get update -qq/)
-  assert.match(workflow,/sudo apt-get install -y -qq ffmpeg/)
-  assert.match(workflow,/ffmpeg -version >\/dev\/null/)
-  assert.match(workflow,/ffprobe -version >\/dev\/null/)
+  assert.match(install,/timeout-minutes: 5/)
+  assert.match(install,/set -euo pipefail/)
+  assert.match(install,/keyring=\/usr\/share\/keyrings\/ubuntu-archive-keyring\.gpg/)
+  assert.match(install,/test -r "\$keyring"/)
+  assert.match(install,/deb \[signed-by=\$keyring\] https:\/\/archive\.ubuntu\.com\/ubuntu noble main/)
+  assert.match(install,/deb \[signed-by=\$keyring\] https:\/\/archive\.ubuntu\.com\/ubuntu noble-updates main/)
+  assert.match(install,/deb \[signed-by=\$keyring\] https:\/\/security\.ubuntu\.com\/ubuntu noble-security main/)
+  assert.match(install,/Dir::Etc::sourcelist=\$source_list/)
+  assert.match(install,/Dir::Etc::sourceparts=-/)
+  assert.match(install,/APT::Update::Error-Mode=any/)
+  assert.match(install,/sudo apt-get "\$\{apt_options\[@\]\}" update -qq/)
+  assert.match(install,/sudo apt-get "\$\{apt_options\[@\]\}" install -y -qq ffmpeg/)
+  assert.doesNotMatch(install,/trusted=yes|--allow-unauthenticated|AllowInsecureRepositories|packages\.microsoft\.com/)
+  assert.match(install,/ffmpeg -version >\/dev\/null/)
+  assert.match(install,/ffprobe -version >\/dev\/null/)
   assert.match(workflow,/node --test tests\/owner-telegram-youtube-visibility\.test\.mjs/)
   assert.match(workflow,/node scripts\/verify-telegram-owner-video-media\.mjs/)
   assert.match(workflow,/node scripts\/ensure-owner-video-renderer\.mjs --verify-trace/)

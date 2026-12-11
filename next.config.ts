@@ -29,6 +29,13 @@ const homepagePublicImageSources = [
   "/images/holistic-house/andy-about.png",
 ] as const;
 
+// Public versioned coach MP4s only. Keep a bounded browser TTL (not immutable):
+// an approved replacement or rollback may still reuse a versioned path.
+const coachPublicVideoSources = [
+  "/images/holistic-house/my-coach-motion/:clip([a-z0-9-]+-v[0-9]+).mp4",
+  "/images/holistic-house/my-coach-motion/reaction-v4/:clip([a-z0-9-]+-reaction-v[0-9]+).mp4",
+] as const;
+
 // Only approved pages with an explicit Record button may ask for microphone.
 // The public Messenger needs the same narrowly scoped permission as Studio;
 // microphone remains denied across the rest of the site.
@@ -53,9 +60,28 @@ const liveAudioHostSources = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Reduce peak Webpack compilation memory after the Vercel SIGKILL/OOM.
+  // Keep normal typechecking, build workers and release gates intact.
+  experimental: {
+    webpackMemoryOptimizations: true,
+    // Explicitly keep the worker when using the custom Webpack callback.
+    webpackBuildWorker: true,
+  },
+  webpack(config, { dev }) {
+    if (!dev) {
+      // The standard 2-core/8 GiB Vercel build was killed twice during
+      // Webpack compilation, including with memory optimizations enabled.
+      // Bound in-flight modules on all production builds; on Vercel also
+      // avoid restoring or accumulating a large Webpack cache in memory.
+      config.parallelism = 8;
+      if (process.env.VERCEL === "1") config.cache = false;
+    }
+    return config;
+  },
   // ffmpeg-static uses __dirname to locate its downloaded native executable.
   // Keep the package external to Next webpack so its binary path remains valid.
-  serverExternalPackages: ["ffmpeg-static"],
+  // The private Gemini Live socket uses Node resolution for its optional native masking addon.
+  serverExternalPackages: ["ffmpeg-static", "ws"],
   // The idle Next badge covers fixed mobile navigation in isolated browser CI.
   // This supported option preserves compile/runtime error badges and overlays.
   devIndicators: process.env.CI === "true" &&
@@ -108,6 +134,12 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=120" }],
       })),
+      // This follows the broader public imagery rule: preserve its edge TTL,
+      // but reuse large versioned MP4s on return visits for two days.
+      ...coachPublicVideoSources.map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=172800, s-maxage=86400" }],
+      })),
       // Versioned public video artwork is safe to cache; never apply this policy
       // to HTML, sessions, consultations, prescriptions, API or RSC payloads.
       ...["/images/holistic-house/video-posters/:path*", "/images/holistic-house/testimonial-posters/:path*", "/images/reiki-originals/:path*"].map((source) => ({
@@ -139,6 +171,12 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
       })),
+      // Explicit Express Analysis document only, never the ordinary intake or API.
+      ...["/en/coaching/intake", "/ru/coaching/intake", "/es/coaching/intake"].map((source) => ({
+        source,
+        has: [{ type: "query" as const, key: "express", value: "1" }],
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      })),
       ...liveAudioHostSources.map((source) => ({
         source,
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
@@ -156,8 +194,16 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // English has one canonical root. Russian is served at its own /ru URL.
-      { source: "/en", destination: "/", permanent: true },
+      // Owner-approved entry: reuse the existing localized My Coach page.
+      // Redirect before rendering the retired Home (including legacy full=1).
+      { source: "/", has: [{ type: "query", key: "lang", value: "ru" }], destination: "/ru/my-coach", permanent: false },
+      { source: "/", has: [{ type: "query", key: "lang", value: "es" }], destination: "/es/my-coach", permanent: false },
+      { source: "/", destination: "/en/my-coach", permanent: false },
+      { source: "/en", has: [{ type: "query", key: "lang", value: "ru" }], destination: "/ru/my-coach", permanent: false },
+      { source: "/en", has: [{ type: "query", key: "lang", value: "es" }], destination: "/es/my-coach", permanent: false },
+      { source: "/en", destination: "/en/my-coach", permanent: false },
+      { source: "/ru", destination: "/ru/my-coach", permanent: false },
+      { source: "/es", destination: "/es/my-coach", permanent: false },
       // Old campaign/CTA links should always reach the public tool or cabinet.
       { source: "/:locale(en|ru|es)/cabinet", destination: "/:locale/client", permanent: true },
       { source: "/:locale(en|ru|es)/review", destination: "/:locale/services/free-situation-review", permanent: true },
@@ -181,6 +227,8 @@ const nextConfig: NextConfig = {
     ],
   },
   outputFileTracingIncludes: {
+    // Only the internal public document reader traces build-generated HTML.
+    "/internal-public-html/*/*": ["./assets/public-html-snapshots/*.json"],
     // Reuse the pinned encoder only when recording a missing public greeting.
     "/api/coaching/intro/*/*": ["./node_modules/ffmpeg-static/ffmpeg"],
     // The /sitemap.xml metadata route reads remedy files through fs at runtime.

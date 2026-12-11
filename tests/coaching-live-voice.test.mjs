@@ -8,6 +8,87 @@ import {
 } from '../lib/personal-coaching/live-voice-contract.mjs'
 
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+
+const currentHostPath='components/my-coach-live-dialogue.jsx'
+
+// Execute complete current host functions with explicit media/network spies.
+// These tests do not mount React or claim real browser/provider admission.
+function actualHostFunction(start,end,name,bindings){
+  const ui=source(currentHostPath)
+  const from=ui.indexOf(start),to=ui.indexOf(end,from+start.length)
+  assert.ok(from>=0&&to>from,'current host function exists: '+name)
+  return Function(...Object.keys(bindings),ui.slice(from,to)+'\nreturn '+name)(...Object.values(bindings))
+}
+function currentLiveReadiness(overrides={}){
+  const ui=source(currentHostPath)
+  const selected=ui.match(/^\s*const liveVoiceSelected=.*$/m)?.[0]
+  const from=ui.indexOf('const liveVoiceReady='),to=ui.indexOf('\n  const courseVoiceUnavailable=',from)
+  assert.ok(selected&&from>=0&&to>from,'evaluate the actual admission expression')
+  const bindings={
+    acquaintanceEntry:null,coachEngine:'gemini_live_free',selectedCourseId:'free',
+    clarityCourseDay:id=>id==='clarity-day-1'?1:null,
+    geminiCapabilities:{gemini_live_free:true,clarity_live_ready:false},
+    acquaintancePlayback:false,archivedGreeting:null,pilotView:null,
+    protocolOwnerReady:true,protocolOwnerRef:{current:'owner-a'},
+    acquaintanceResult:null,acquaintanceLoading:false,acquaintanceTextBusy:false,
+    acquaintanceSnapshot:null,acquaintanceRemaining:180,acquaintanceTextChoice:false,...overrides,
+  }
+  return Function(...Object.keys(bindings),selected+'\n'+ui.slice(from,to)+'\nreturn Boolean(liveVoiceReady)')(...Object.values(bindings))
+}
+function currentSessionStart(reviewVoiceStart){
+  const ui=source(currentHostPath),marker='onSessionStart={'
+  const from=ui.indexOf(marker),to=ui.indexOf('\n            onVoiceStateChange=',from)
+  assert.ok(from>=0&&to>from,'inspect the actual native session-start callback')
+  const expression=ui.slice(from+marker.length,to).trim().slice(0,-1)
+  const calls=[],bindings={reviewVoiceStart}
+  for(const name of ['setResumePending','setPaused','setLastSpeechReviewModel',
+    'setGeminiLiveConsent','setSessionClockStarted','setIntroComplete','setCloudAgreed'])
+    bindings[name]=value=>calls.push([name,value])
+  Function(...Object.keys(bindings),'return ('+expression+')')(...Object.values(bindings))()
+  return calls
+}
+function replayFixture(overrides={}){
+  const state={archive:[],phases:[],notices:[],blocked:[],cancelled:0,resumed:0,
+    forbiddenRequests:0,unlocks:0,replaying:[],introComplete:[]}
+  const opening='Approved public greeting.'
+  const player={cancel(){state.cancelled++},resume(){state.resumed++}}
+  const bindings={
+    privateTextOnly:false,outputMutedRef:{current:false},voicePauseRef:{current:false},paused:false,
+    latestCoachText:opening,speechRef:{current:null},replayBlocked:false,replaying:false,
+    replayPlayerRef:{current:null},replayControllerRef:{current:null},
+    turnsRef:{current:[]},personaId:'mira',conversationLang:'en',lang:'en',openingScope:'coaching',
+    courseVoiceOffline:'Live voice is unavailable; use text.',voiceGate:{naturalUnavailable:'Recording unavailable.'},
+    setReplayBlocked:value=>state.blocked.push(value),setReplaying:value=>state.replaying.push(value),
+    setPlaybackNotice:value=>state.notices.push(value),setVoiceState:value=>state.phases.push(value),
+    setIntroComplete:value=>state.introComplete.push(value),ensureReplayAudioOutput:()=>state.unlocks++,
+    coachSessionOpeningLine:()=>opening,coachSessionOpeningAudioPath:()=>'/api/coaching/intro/en/mira?archive=1',
+    startDirectCoachIntroAudio:(url,options)=>{state.archive.push({url,options});return player},
+    setCoachIos27AudioSession:()=>true,window:{navigator:{}},AbortController,
+    fetch:()=>{state.forbiddenRequests++;throw Error('No dynamic synthesis permitted')},
+    startCoachingMp3Playback:()=>{state.forbiddenRequests++;throw Error('No dynamic MP3 permitted')},
+    ...overrides,
+  }
+  const replay=actualHostFunction('async function replayCoachReply(','\n  useLayoutEffect(()=>{','replayCoachReply',bindings)
+  return {state,bindings,opening,replay}
+}
+function transcriptFixture(overrides={}){
+  const state={saved:[],turns:[],errors:[],stopped:0,clock:[],intro:[],speech:[],stream:[]}
+  const bindings={
+    courseGateRef:{current:false},courseGateAttemptRef:{current:false},courseGateBusyRef:{current:false},
+    clarityCourseDay:id=>id==='clarity-day-1'?1:null,selectedCourseId:'free',
+    relayClockRef:{current:null},personaId:'mira',conversationLang:'ru',acquaintanceEntry:null,
+    turnsRef:{current:[]},coachProtocolCanAppend:()=>true,lang:'ru',protocolCopy:{ru:{limit:'limit'}},
+    MY_COACH_PROTOCOL_MAX_TURNS:100,MY_COACH_PROTOCOL_MAX_CHARS:100000,MY_COACH_PROTOCOL_MAX_TURN_CHARS:4000,
+    speechRef:{current:{stop(){state.stopped++}}},queueMicrotask:callback=>callback(),
+    setError:value=>state.errors.push(value),setTurns:value=>state.turns.push(value),
+    queuePrivateDraft:value=>state.saved.push(value),setSessionClockStarted:value=>state.clock.push(value),
+    setIntroComplete:value=>state.intro.push(value),setSpeechPreview:value=>state.speech.push(value),
+    setStreamingPreview:value=>state.stream.push(value),...overrides,
+  }
+  const append=actualHostFunction('function appendLiveTranscript(','\n  function markCoachSpeechInterrupted(','appendLiveTranscript',bindings)
+  return {state,bindings,append}
+}
+
 const sessionId='123e4567-e89b-42d3-a456-426614174000'
 const request={sessionId,locale:'ru',message:'Хочу уточнить свою цель',voiceConsent:true,history:[]}
 const enabled={HH_COACHING_LIVE_VOICE_ENABLED:'true',HH_COACHING_LIVE_VOICE_APPROVED:'true',
@@ -110,7 +191,7 @@ test('private voice route is account-bound and reuses the pre-existing Brain zer
   assert.doesNotMatch(api,/OPENROUTER_API_KEY|HH_COACHING_LIVE_VOICE_MODEL|savePersonalCoaching|MediaRecorder|sendBeacon/)
 })
 
-test('mic permission is only for signed-in coaching routes and voice conversation remounts between sessions',()=>{
+test('mic permission is only for signed-in coaching routes and voice conversation remounts on session change or Restart',()=>{
   const config=source('next.config.ts')
   const page=source('components/app/personal-coaching.jsx')
   assert.match(config,/const privateCoachingVoiceSources = \["\/en\/app\/coaching", "\/ru\/app\/coaching", "\/es\/app\/coaching"\]/)
@@ -118,7 +199,8 @@ test('mic permission is only for signed-in coaching routes and voice conversatio
   assert.match(config,/microphone=\(\)/)
   assert.match(config,/microphone=\(self\)/)
   assert.match(page,/<CoachingBrainPanel/)
-  assert.match(page,/CoachingLiveVoice key=\{session\?\.id\}/)
+  assert.ok(page.includes("const traversalKey=session?.id?session.id+'/'+(session.traversalRevision??1):null"))
+  assert.match(page,/<CoachingLiveVoice key=\{traversalKey\}[^>]*sessionId=\{session\?\.id\}[^>]*recoveryProof=\{recoveryProof\}/)
   assert.match(page,/NEXT_PUBLIC_HH_COACHING_LIVE_VOICE_UI/)
 })
 
@@ -154,17 +236,23 @@ test('voice JSX and server route parse as ES2022 without introducing a duplicate
   assert.doesNotMatch(api,/LIVEKIT_API_SECRET|createRoom\(|savePersonalCoaching|INSERT INTO/)
 })
 
-test('My Coach persona dialogue speaks and listens on exactly the consented sessions route',async()=>{
+test('My Coach persona dialogue keeps consented Free Live, text, owner and model-readiness boundaries',()=>{
   const ui=source('components/my-coach-live-dialogue.jsx')
   const loop=source('components/my-coach-speech-loop.jsx')
   const conf=source('next.config.ts')
   const css=source('components/my-coach-speech-loop.module.css')
-  assert.match(ui,/MyCoachSpeechLoop/)
+  assert.doesNotMatch(ui,/import MyCoachSpeechLoop|<MyCoachSpeechLoop|fallbackLoop/)
+  assert.match(ui,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
   assert.match(ui,/const result=await sendMessage\(draft.trim\(\)\)/)
-  assert.ok(ui.includes("if(!spokeInSession&&!['safety','boundary'].includes(result.mode))"),
-    'typed turns use the live audio path first; unconsented safety responses never go to the vendor')
-  assert.match(ui,/onTurn=\{\(text,spoken\)=>sendMessage\(text,\{voiceTurn:true,utteranceLocale:spoken\?\.locale,onApprovedPhrase:spoken\?\.onApprovedPhrase\}\)\}/)
-  assert.match(ui,/enabled=\{true\}/)
+  assert.ok(ui.includes("if(!privateResumeVoice&&!spokeInSession&&!['safety','boundary','identity'].includes(result.mode))"),
+    'typed turns use live audio first; safety and private identity responses never go to the vendor')
+  assert.match(loop,/if\(result\.mode==='identity'\)\{\s*if\(!playDeviceFallback\(true\)\)/)
+  assert.match(loop,/if\(localOnly&&!localVoice\)return false/)
+  assert.match(ui,/onInputInterim=\{setSpeechPreview\}/)
+  assert.match(ui,/onOutputFinal=\{\(text,details\)=>appendLiveTranscript\('assistant',text,/)
+  assert.match(ui,/enabled=\{liveVoiceReady\}/)
+  assert.match(ui,/data-coach-free-live-unavailable role="status"/)
+  assert.match(ui,/const activeSpeechReviewConsent=false/)
   assert.match(ui,/Local-only authored fallback/)
   assert.match(ui,/coachingBrainSafety\(input\)\|\|coachingBrainBoundary\(input\)/)
   assert.match(ui,/if\(mode==='safety'\|\|\(mode==='boundary'/)
@@ -195,7 +283,7 @@ test('My Coach persona dialogue speaks and listens on exactly the consented sess
   assert.match(ui,/Браузер может отправлять звук поставщику распознавания речи/)
   for(const phrase of ['window.SpeechRecognition||window.webkitSpeechRecognition',
     'recognition.interimResults=true','recognition.lang=chooseDictationLanguage',
-    'void deliver(appendSpokenAnswer(draftAtStartRef.current,finished,1200))','turnRef.current?.(text,{locale:utteranceLocale,','window.SpeechSynthesisUtterance',
+    'void deliver(appendSpokenAnswer(draftAtStartRef.current,final,MY_COACH_PROTOCOL_MAX_TURN_CHARS))','turnRef.current?.(text,{locale:utteranceLocale,','window.SpeechSynthesisUtterance',
     'activeRef.current=false','document.visibilityState===\'hidden\'',
     'recognition.abort()','onCancelTurn','aria-pressed={active&&!ready}'])
     assert.ok(loop.includes(phrase),phrase)
@@ -205,6 +293,9 @@ test('My Coach persona dialogue speaks and listens on exactly the consented sess
   assert.match(conf,/microphone=\(self\)/)
   assert.doesNotMatch(loop,/\/api\/app\/coaching\/voice\/synthesize|api\.fish\.audio|HH_COACHING_FISH_API_KEY|reference_id/)
   assert.match(css,/\.button\[aria-pressed="true"\]/)
+})
+
+test('My Coach host, legacy speech component and microphone configuration parse as ES2022',async()=>{
   const ts=(await import('typescript')).default
   for(const file of ['components/my-coach-live-dialogue.jsx','components/my-coach-speech-loop.jsx','next.config.ts']){
     const parsed=ts.createSourceFile(file,source(file),ts.ScriptTarget.ES2022,true,
@@ -224,8 +315,8 @@ test('selected persona opens immersive My Coach session with real avatar, stages
   assert.ok(page.includes('{!personaSelection&&<div className={styles.header}'))
   for(const token of ['data-my-coach-immersive-session','sessionHero','sessionPortrait','sessionAvatar',
     'CoachingAvatar locale={lang}','sessionProgressSegments','conversationPanel','quickGoalCard',
-    'sessionBottomNav','goalRow','onVoiceStateChange={setVoiceState}']) assert.ok(ui.includes(token),token)
-  for(const token of ['data-coach-stage-index={visibleProgressStep}','replayCoachReply(result.reply)',
+    'sessionBottomNav','goalRow','onVoiceStateChange={handleVoiceStateChange}']) assert.ok(ui.includes(token),token)
+  for(const token of ['data-coach-stage-index={acquaintanceProgress?acquaintanceStageIndex:visibleProgressStep}','replayCoachReply(result.reply)',
     'onClick={()=>chooseTopic(id)}','composerRef.current?.focus()',
     'progressValid?lastRecordedProgress.index:provisionalIndex',
     'coachingBrainSafety(input)||coachingBrainBoundary(input)']) assert.ok(ui.includes(token),token)
@@ -237,7 +328,22 @@ test('selected persona opens immersive My Coach session with real avatar, stages
     'body:has([data-my-coach-immersive-session]) .launcher']) assert.ok(globalCss.includes(token),token)
   assert.ok(discoveryCss.includes('personaWelcome:has([data-my-coach-immersive-session])'))
   assert.ok(pageCss.includes('fullWidth:has([data-my-coach-immersive-session])'))
-  assert.ok(ui.includes("readiness.status==='checking'"))
+  assert.match(ui,/data-coach-free-live-unavailable role="status"/)
+  assert.equal(currentLiveReadiness(),true,'eligible Free transport remains selectable')
+  for(const coachEngine of ['gemini_free','gemini_paid','private','groq'])
+    assert.equal(currentLiveReadiness({coachEngine}),false,coachEngine+' cannot become a voice fallback')
+  assert.equal(currentLiveReadiness({geminiCapabilities:{gemini_live_free:false}}),false)
+  assert.equal(currentLiveReadiness({geminiCapabilities:{}}),false)
+  assert.equal(currentLiveReadiness({selectedCourseId:'clarity-day-1'}),false,'course readiness is independent')
+  assert.equal(currentLiveReadiness({selectedCourseId:'clarity-day-1',
+    geminiCapabilities:{gemini_live_free:true,clarity_live_ready:true}}),true)
+  const acquaintance={acquaintanceEntry:{accountId:'owner-a'},acquaintancePlayback:true,
+    archivedGreeting:{id:'approved'},protocolOwnerReady:true}
+  assert.equal(currentLiveReadiness(acquaintance),true)
+  for(const change of [{protocolOwnerReady:false},{protocolOwnerRef:{current:'owner-b'}},
+    {archivedGreeting:null},{pilotView:{busy:true}},{acquaintanceTextBusy:true},{acquaintanceLoading:true},
+    {acquaintanceResult:{}},{acquaintanceSnapshot:{},acquaintanceRemaining:35}])
+    assert.equal(currentLiveReadiness({...acquaintance,...change}),false,'owner, archive or active-run guard')
   assert.ok(!ui.includes("className={styles.replayControl}"),"no Replay button in the approved mobile toolbar")
 })
 
@@ -246,13 +352,12 @@ test('My Coach displays live voice in the transcript without recording/uploading
   const loop=source('components/my-coach-speech-loop.jsx')
   const css=source('components/my-coach-live-dialogue.module.css')
   for(const marker of ['data-coach-live-transcript','role="log" aria-live="polite"','speechPreview&&',
-    'onTranscript={setSpeechPreview}',"onDraft={text=>{setDraft(text);setError('')}}",
+    'onInputInterim={setSpeechPreview}',"onUnconfirmedInput={acquaintanceEntry?undefined:text=>setDraft(previous=>previous.trim()?previous:text)}",
     'className={styles.textComposer} open','voiceProviderDetails']){
     assert.ok(ui.includes(marker),marker)
   }
-  for(const marker of ['heardRef.current=visible','finished=visible',
-    'transcriptRef.current?.(visible)','const recovered=heardRef.current.trim()',
-    'void deliver(appendSpokenAnswer(draftAtStartRef.current,recovered,1200))']){
+  for(const marker of ['heardRef.current=visible','transcriptRef.current?.(visible)',
+    'const finishRecognition=()=>finishCoachDictation(dictation','if(!finishRecognition())']) {
     assert.ok(loop.includes(marker),marker)
   }
   assert.match(css,/\.liveTranscript/)
@@ -262,15 +367,47 @@ test('My Coach displays live voice in the transcript without recording/uploading
   assert.ok(!loop.includes('audio-storyboard'))
   assert.ok(!loop.includes('new File('))
   assert.doesNotMatch(loop,/localStorage|sessionStorage|sendBeacon/)
+  const full='Полная реплика с отражением и вопросом. '.repeat(30)
+  const f=transcriptFixture()
+  assert.equal(f.append('assistant',full,{interrupted:true,requestedSavedContext:true}),true)
+  const row=f.bindings.turnsRef.current[0]
+  assert.equal(row.content,full.trim(),'the visible and saved protocol retains the full reply')
+  assert.equal(row.locale,'ru');assert.equal(row.coachId,'mira')
+  assert.equal(row.inference.provider,'gemini_live_free')
+  assert.equal(row.interrupted,true);assert.equal(row.requestedSavedContext,true)
+  assert.deepEqual(f.state.saved,[f.bindings.turnsRef.current])
+  assert.deepEqual(f.state.clock,[true]);assert.deepEqual(f.state.intro,[true])
+  assert.equal(f.append('user','Мой ответ'),true)
+  assert.deepEqual(f.state.speech,[''])
+  for(const guard of ['courseGateRef','courseGateAttemptRef','courseGateBusyRef']){
+    const denied=transcriptFixture({[guard]:{current:true}})
+    denied.append('user','not admitted')
+    assert.equal(denied.bindings.turnsRef.current.length,0);assert.equal(denied.state.saved.length,0)
+  }
+  const empty=transcriptFixture();empty.append('user','   ')
+  assert.equal(empty.state.clock.length,0)
+  const limit=transcriptFixture({coachProtocolCanAppend:()=>false})
+  limit.append('user','do not truncate into a fake saved answer')
+  assert.equal(limit.state.saved.length,0);assert.equal(limit.state.stopped,1)
+  for(const relay of [null,{visitId:'visit-a',coachId:'other'}]){
+    const denied=transcriptFixture({selectedCourseId:'clarity-day-1',relayClockRef:{current:relay}})
+    assert.equal(denied.append('assistant','wrong visit'),false)
+    assert.equal(denied.state.saved.length,0)
+  }
+  const bound=transcriptFixture({selectedCourseId:'clarity-day-1',
+    relayClockRef:{current:{visitId:'visit-a',coachId:'mira'}}})
+  assert.equal(bound.append('assistant','same pinned visit'),true)
+  assert.equal(bound.bindings.turnsRef.current[0].visitId,'visit-a')
+  assert.equal(bound.bindings.turnsRef.current[0].authorPersonaId,'mira')
 })
 test('approved live-session visual hierarchy keeps a real voice pipeline, readable transcript and functional mobile controls',()=>{
   const ui=source('components/my-coach-live-dialogue.jsx')
   const css=source('components/my-coach-live-dialogue.module.css')
   for(const token of ['data-session-visual-v2','data-session-visual-v3','className={styles.heroSubtitle}',
     'showCaptions&&','className={styles.captionMore}','data-coach-language-control','onChange={event=>setSpeechLocale(event.target.value)}','setShowCaptions(value=>!value)',
-    'className={styles.endControl}','className={styles.liveTranscript}','className={styles.voiceControls}',
+    'data-coach-finish-with-protocol','className={styles.liveTranscript}','data-coach-inline-voice data-coach-call-dock',
     'className={styles.textComposer} open','<details className={styles.quickGoals}>',
-    'onTurn={(text,spoken)=>sendMessage(text,{voiceTurn:true,utteranceLocale:spoken?.locale,onApprovedPhrase:spoken?.onApprovedPhrase})}','onTranscript={setSpeechPreview}']) assert.ok(ui.includes(token),token)
+    'onInputInterim={setSpeechPreview}',"onOutputFinal={(text,details)=>appendLiveTranscript('assistant',text,",'data-coach-free-live-unavailable']) assert.ok(ui.includes(token),token)
   for(const token of ['.heroSubtitle','.transcriptFeed','.sessionBottomNav{display:none}',
     '.voiceCenter :global([data-my-coach-voice] button)','@media(max-width:350px)',
     '@media(max-width:699px) and (max-height:680px)']) assert.ok(css.includes(token),token)
@@ -279,7 +416,7 @@ test('approved live-session visual hierarchy keeps a real voice pipeline, readab
   assert.doesNotMatch(ui,/new MediaRecorder|localStorage\.setItem|sessionStorage\.setItem/)
 })
 
-test('My Coach Fish TTS remains limited to approved free vendor routes and Play gesture',async()=>{
+test('standalone Fish expiry and consent remain enforced while My Coach dynamic speech is disabled',async()=>{
   const route=source('app/api/app/my-coach/voice/synthesize/route.js')
   const page=source('components/my-coach-live-dialogue.jsx')
   const speech=source('components/my-coach-speech-loop.jsx')
@@ -302,7 +439,14 @@ test('My Coach Fish TTS remains limited to approved free vendor routes and Play 
     "['fish_free','gemini_tts_free'].includes(voiceProvider)?{trainingUseConsent:true}:{}"])
     assert.ok(speech.includes(marker),marker)
   assert.ok(page.includes('voiceProviderDetails'))
-  assert.ok(page.includes('onSessionStart={()=>setCloudAgreed(true)}'))
+  assert.match(route,/const myCoachDynamicSpeechEnabled=\(\)=>false/)
+  const post=route.slice(route.indexOf('export async function POST('))
+  assert.ok(post.indexOf('requireSameOrigin(')<post.indexOf('auth.verified()'))
+  assert.ok(post.indexOf('auth.verified()')<post.indexOf('if(!myCoachDynamicSpeechEnabled())'))
+  assert.ok(post.indexOf('if(!myCoachDynamicSpeechEnabled())')<post.indexOf('await readBody('))
+  assert.ok(post.includes('MY_COACH_TTS_DISABLED'))
+  assert.doesNotMatch(page,/chosenCloudProvider|chosenCloudAvailable|\/api\/app\/my-coach\/voice\/synthesize/)
+  assert.match(page,/const geminiVoiceReady=false/)
   assert.ok(page.includes('const [cloudAgreed,setCloudAgreed]=useState(false)'))
   assert.ok(!page.includes('checked={cloudAgreed}'))
   assert.ok(page.includes('Fish may use the text to train models'))
@@ -379,7 +523,7 @@ test('Gemini WAV never enters WebCodecs MP3 on iPhone, even when fast voice is e
   player.cancel()
 })
 
-test('My Coach has private default TTS, no stale transcription, and tap-to-recover',()=>{
+test('My Coach uses archive-only greeting replay while standalone speech keeps clean transcription and tap recovery',()=>{
   const loop=source('components/my-coach-speech-loop.jsx')
   const ui=source('components/my-coach-live-dialogue.jsx')
   const media=source('lib/personal-coaching/streamed-mp3-playback.mjs')
@@ -391,27 +535,29 @@ test('My Coach has private default TTS, no stale transcription, and tap-to-recov
     assert.ok(loop.includes(token),token)
   for(const token of ['replayBlocked','void replayPlayerRef.current.resume()',
     'onBlocked:fail','replayingIntro','voiceGate.naturalUnavailable',
-    'audioContext:replayAudioContextRef.current'])
+    'startDirectCoachIntroAudio(introUrl,{','archiveOnly:true'])
     assert.ok(ui.includes(token),token)
   assert.doesNotMatch(loop,/function speakOnDevice|new Utterance\(reply\)/)
   assert.doesNotMatch(ui,/replayCoachReplyOnDevice|new Utterance\(spokenText/)
 
   assert.ok(media.includes('onBlocked'))
-  assert.ok(media.includes('return {cancel,resume,run,audio,setVolume}'))
+  assert.ok(media.includes('return {cancel,resume,run,audio,setVolume,setMuted,setProbeMuted}'))
+  assert.match(media,/const setMuted=value=>\{userMuted=Boolean\(value\);setVolume\(requestedVolume\)\}/)
  assert.ok(media.includes('const setVolume=volume=>'),'voice interruption must mute speaker only')
-  assert.ok(ui.includes('trainingUseConsent:true'))
+  assert.match(ui,/const geminiVoiceReady=false/)
+  assert.doesNotMatch(ui,/chosenCloudAgreed|chosenCloudProvider/)
   assert.doesNotMatch(loop,/api\.fish\.audio|texttospeech\.googleapis\.com/)
 })
 
-test('iOS Safari naturally ending with interim-only speech commits another user turn exactly once',()=>{
+test('iOS Safari settles final speech once and keeps interim-only speech editable',()=>{
   const loop=source('components/my-coach-speech-loop.jsx')
   const onend=loop.slice(loop.indexOf('    recognition.onend=()=>{'),loop.indexOf('    const startRecognition='))
-  assert.ok(onend.includes("if(hasCoachSpokenAnswer(finished))void deliver(appendSpokenAnswer(draftAtStartRef.current,finished,1200))"))
-  assert.ok(onend.includes("if(hasCoachSpokenAnswer(recovered)){"))
-  assert.ok(onend.includes("void deliver(appendSpokenAnswer(draftAtStartRef.current,recovered,1200))"))
-  assert.ok(!onend.includes("draftRef.current?.(appendSpokenAnswer(draftAtStartRef.current,recovered,1200))"))
-  const stopped=loop.slice(loop.indexOf('  function stopVoice(){'),loop.indexOf('  stopRef.current=stopVoice'))
-  assert.ok(stopped.includes("draftRef.current?.(appendSpokenAnswer(draftAtStartRef.current,heardRef.current.trim(),1200))"))
+  assert.ok(onend.includes('recognitionRef.current=null'))
+  assert.ok(onend.includes('if(!finishRecognition())'))
+  assert.doesNotMatch(onend,/void deliver\(/)
+  const stopped=loop.slice(loop.indexOf('  function stopVoice({pause=false}={}){'),loop.indexOf('  function pauseSession(){'))
+  assert.ok(stopped.length>0,'inspect actual stop controller')
+  assert.ok(stopped.includes("draftRef.current?.(appendSpokenAnswer(draftAtStartRef.current,heardRef.current.trim(),MY_COACH_PROTOCOL_MAX_TURN_CHARS))"))
   assert.ok(!stopped.includes('void deliver('), 'explicit Stop keeps the words editable but does not send')
 })
 
@@ -423,7 +569,14 @@ test('a silent iPhone recognizer retries automatically without stopping to recor
     'setTimeout(()=>','settleTimerRef.current=setTimeout',
     'void deliver(appendSpokenAnswer'])
     assert.ok(loop.includes(marker),marker)
-  assert.ok(ui.includes('onSessionStart={()=>setCloudAgreed(true)}'))
+  assert.deepEqual(currentSessionStart(false),[
+    ['setLastSpeechReviewModel',''],['setGeminiLiveConsent',true],
+    ['setSessionClockStarted',true],['setIntroComplete',true],
+  ],'setup completion marks the admitted native session, without granting secondary TTS consent')
+  assert.deepEqual(currentSessionStart(true),[
+    ['setResumePending',false],['setPaused',false],['setLastSpeechReviewModel',''],
+    ['setGeminiLiveConsent',true],['setSessionClockStarted',true],['setIntroComplete',true],
+  ],'deliberate review continuation restores the existing clock')
   assert.ok(!ui.includes('<dialog'))
   assert.ok(!ui.includes('checked={cloudAgreed}'))
   assert.ok(!loop.includes('stopRecordedTurn'))
@@ -432,28 +585,46 @@ test('a silent iPhone recognizer retries automatically without stopping to recor
   assert.ok(loop.includes('cloudControllerRef.current?.abort()'))
   assert.ok(loop.includes('cloudPlayerRef.current?.cancel()'))
 })
-test('My Coach Replay animates large portrait only on actual device or cloud audio playback',()=>{
-  const page=source('components/my-coach-live-dialogue.jsx')
-  const replay=page.split('function replayCoachReply(overrideText){')[1]?.split('  useEffect(()=>{')[0]
-  assert.ok(replay,'Replay handler exists in existing voice session')
-  const cloud=replay.split('replayPlayerRef.current=startCoachingMp3Playback(response,{')[1]?.split('\n        })')[0]
-  assert.ok(cloud,'existing consented MP3 player reused')
-  const started=cloud.split('onStart:()=>{')[1]?.split('onBlocked:')[0]||''
-  assert.match(started,/replayControllerRef\.current===controller/)
-  assert.match(started,/setVoiceState\(\{phase:'speaking',beat:0\}\)/)
-  assert.ok(cloud.includes('onBlocked:fail'))
-  const ended=cloud.split('onEnd:')[1]?.split('onError:')[0]||''
-  assert.match(ended,/setVoiceState\(\{phase:'idle',beat:0\}\)/,'ended cloud voice resets idle')
-  assert.ok(cloud.includes('onError:fail'))
-  assert.match(replay,/setVoiceState\(\{phase:'speaking',beat:0\}\)/)
-  assert.match(replay,/setPlaybackNotice\(voiceGate\.naturalUnavailable\)/)
+test('My Coach archive replay animates only after actual playback and cannot synthesize a private reply',async()=>{
+  const page=source(currentHostPath)
+  const f=replayFixture()
+  await f.replay(f.opening,{freshOpening:true,archiveOnly:false})
+  assert.equal(f.state.archive.length,1)
+  const archive=f.state.archive[0]
+  assert.equal(archive.options.archiveOnly,true,'callers cannot authorize dynamic synthesis')
+  assert.equal(archive.options.fallbackText,f.opening)
+  assert.deepEqual(f.state.phases,[],'creating a player is not audible playback')
+  assert.deepEqual(f.state.introComplete,[])
+  archive.options.onStart('archive')
+  assert.deepEqual(f.state.phases,[{phase:'speaking',beat:0}])
+  assert.deepEqual(f.state.introComplete,[true])
+  archive.options.onEnd()
+  assert.deepEqual(f.state.phases.at(-1),{phase:'idle',beat:0})
+  assert.equal(f.bindings.replayControllerRef.current,null)
+  assert.equal(f.state.forbiddenRequests,0)
+  for(const callback of ['onBlocked','onError']){
+    const blocked=replayFixture();await blocked.replay(blocked.opening)
+    blocked.state.archive[0].options[callback]()
+    assert.equal(blocked.state.cancelled,1)
+    assert.deepEqual(blocked.state.phases.at(-1),{phase:'idle',beat:0})
+    assert.equal(blocked.state.notices.at(-1),'Recording unavailable.')
+    assert.equal(blocked.bindings.replayControllerRef.current,null)
+    assert.equal(blocked.state.forbiddenRequests,0)
+  }
+  for(const stale of ['aborted','replaced']){
+    const old=replayFixture();await old.replay(old.opening)
+    if(stale==='aborted')old.bindings.replayControllerRef.current.abort()
+    else old.bindings.replayControllerRef.current={}
+    old.state.archive[0].options.onStart('archive')
+    old.state.archive[0].options.onError()
+    assert.deepEqual(old.state.phases,[],'stale callbacks cannot animate or clear a newer player')
+  }
   const hidden=page.split('const onHidden=()=>{')[1]?.split("document.addEventListener('visibilitychange',onHidden)")[0]||''
   assert.match(hidden,/if\(!document\.hidden\)return/)
   assert.match(hidden,/stopReplay\(\)/)
-  assert.match(hidden,/if\(!speechRef\.current\?\.hasLiveSession\?\.\(\)\)setVoiceState\(\{phase:'idle',beat:0\}\)/,'stop replay without overwriting a parked Gemini phase')
-  assert.match(replay,/\.catch\(fail\)/)
-  assert.ok(replay.includes('audioContext:replayAudioContextRef.current'))
-  assert.doesNotMatch(replay,/getUserMedia|MediaRecorder|OPENROUTER_API_KEY|HH_GOOGLE_TTS_SERVICE_ACCOUNT_JSON/)
+  assert.match(hidden,/if\(!speechRef\.current\?\.hasLiveSession\?\.\(\)\)setVoiceState\(\{phase:'idle',beat:0\}\)/,'replay cleanup preserves a parked Gemini phase')
+  const replay=page.slice(page.indexOf('async function replayCoachReply('),page.indexOf('\n  useLayoutEffect(()=>{',page.indexOf('async function replayCoachReply(')))
+  assert.doesNotMatch(replay,/getUserMedia|MediaRecorder|fetch\(|startCoachingMp3Playback|OPENROUTER_API_KEY|HH_GOOGLE_TTS_SERVICE_ACCOUNT_JSON/)
 })
 
 test('quality-first coach never offers the old robotic wizard/device voice',()=>{
@@ -466,30 +637,45 @@ test('quality-first coach never offers the old robotic wizard/device voice',()=>
  assert.ok(!loop.includes('speakOnDevice()'))
  assert.ok(!loop.includes('new Utterance(reply)'))
  assert.ok(loop.includes('cue.volume=0'),'silent Safari recognition cue is not spoken to visitor')
- assert.ok(loop.includes('coachIntroAudioPath(personaId,lang)'))
+ assert.ok(loop.includes('coachSessionOpeningAudioPath(personaId,lang,openingScope)'))
  assert.ok(loop.includes("mode:'intro'"))
  assert.ok(loop.includes('startCoachingMp3Playback'))
 })
 
-test('spoken My Coach reply retains the reflection and start introduction',()=>{
+test('My Coach preserves complete text replies and replays only its exact authored opening',async()=>{
  const loop=source('components/my-coach-speech-loop.jsx')
  const ui=source('components/my-coach-live-dialogue.jsx')
  assert.match(loop,/const speakable=coachSpokenText\(reply\)\.text/)
  assert.doesNotMatch(loop,/new Utterance\(reply\)/)
  assert.ok(loop.includes('introPlayerRef.current=startDirectCoachIntroAudio'))
  assert.doesNotMatch(loop,/questions\.slice\(\)\.reverse\(\)\.find/)
- assert.ok(ui.includes('coachSpokenText(spokenText).text'))
- assert.ok(ui.includes('coachOpeningIntro(personaId,conversationLang)'))
- assert.ok(ui.includes('introduction={introduction}'))
- assert.ok(ui.includes('onSessionStart={()=>setCloudAgreed(true)}'))
+ assert.match(ui,/fallbackText:spokenText,locale:conversationLang,muted:outputMutedRef.current,archiveOnly:true/)
+ assert.ok(ui.includes("coachSessionOpeningLine(personaId,conversationLang,'',openingScope)"))
+ assert.match(ui,/\{!turns\.length&&\(!writtenChatEntry\|\|!restoredDraft&&!exactChannelDraftId\)&&<div className=\{styles\.transcriptCoach\}>/)
+ assert.match(ui,/<strong>\{name\}<\/strong>\{writtenChatEntry&&!restoredDraft&&!exactChannelDraftId\?<CoachWrittenChatWelcome personaId=\{personaId\} locale=\{conversationLang\}\/>:<p>\{introduction\}<\/p>\}/)
+ assert.match(ui,/privateGreetingText=\{!acquaintanceEntry&&!turns\.length\?privateSalutation:''\}/)
+ assert.match(ui,/const geminiVoiceReady=false/)
  assert.ok(loop.includes('(naturalVoice||voiceAgreed)&&voiceAvailable'))
  assert.ok(loop.includes("if(!introStartedRef.current){"))
- assert.ok(ui.includes("const dynamicAllowed=chosenCloudAgreed&&chosenCloudAvailable&&"))
- assert.ok(ui.includes("const usingExistingVoice=geminiVoiceTier==='existing'"))
- assert.ok(ui.includes('const chosenCloudAgreed=usingExistingVoice?cloudAgreed:geminiVoiceReady'))
- assert.ok(ui.includes('const chosenCloudProvider=usingExistingVoice?cloudProvider:'))
- assert.ok(ui.includes('geminiVoiceReady?geminiVoiceTier:null'))
- assert.ok(ui.includes('const chosenCloudAvailable=usingExistingVoice?cloudAvailable:geminiVoiceReady'))
+ assert.doesNotMatch(ui,/chosenCloudAgreed|chosenCloudAvailable|chosenCloudProvider|dynamicAllowed/)
+ for(const [reply,turns] of [
+   ['Private name correction',[]],
+   ['Personal opening',[{role:'assistant',content:'Personal opening',stage:'opening'}]],
+   ['A complete generated reflection and question',[{role:'assistant',content:'A complete generated reflection and question',stage:'options'}]],
+ ]){
+   const f=replayFixture({turnsRef:{current:turns}})
+   await f.replay(reply)
+   assert.equal(f.state.archive.length,0,'non-public reply cannot use a generic archive')
+   assert.equal(f.state.forbiddenRequests,0,'no cloud/device dynamic synthesis')
+   assert.deepEqual(f.state.phases,[])
+   assert.deepEqual(f.bindings.turnsRef.current,turns,'text remains available without a voice rewrite')
+   assert.ok(f.state.notices.at(-1),'voice unavailability is disclosed')
+ }
+ for(const guard of [{privateTextOnly:true},{paused:true},{outputMutedRef:{current:true}},
+   {voicePauseRef:{current:true}}]){
+   const f=replayFixture(guard);await f.replay(f.opening)
+   assert.equal(f.state.archive.length,0);assert.equal(f.state.unlocks,0)
+ }
  assert.ok(ui.includes("const [cloudAgreed,setCloudAgreed]=useState(false)"))
  assert.ok(!ui.includes('naturalVoiceRow'))
  assert.ok(!ui.includes('checked={cloudAgreed}'))
@@ -639,9 +825,15 @@ test('Gemini Live is the default and Basic/Pro returns to a two-way Free stream 
  const ui=source('components/my-coach-live-dialogue.jsx')
  const start=ui.indexOf('data-coach-basic-pro-toggle')
  assert.ok(start>0)
- const toggle=ui.slice(start,ui.indexOf('data-coach-pro-same-tap-disclosure',start))
- assert.match(toggle,/disabled=\{restoredDraft\|\|replaying\|\|paused\|\|protocolOpen\}/)
- assert.match(ui,/if\(restoredDraft\)forceLocal=true/)
+ const toggle=ui.slice(start,ui.indexOf('</button>',start))
+ assert.ok(ui.indexOf('data-coach-pro-same-tap-disclosure')<start,'provider disclosure must precede engine switch')
+ assert.match(toggle,/aria-describedby=\{[^\n]*'hh-coach-pro-disclosure'/)
+ assert.match(ui,/const privateTextOnly=\(restoredDraft&&!restoredRelay\)\|\|freshPrivateProfile/)
+ assert.match(toggle,/disabled=\{privateTextOnly\|\|replaying\|\|paused\|\|voicePaused\|\|protocolOpen\|\|clarityCourseActive\|\|writtenChatEntry\}/)
+ assert.match(ui,/if\(freshPrivateProfile\)forceLocal=true/)
+ assert.match(ui,/if\(privateTextOnly&&voiceTurn&&!privateResumeVoice\)return null/)
+ assert.match(ui,/if\(restoredDraft&&!restoredGeminiChatAuthorized\)forceLocal=true/)
+ assert.match(ui,/const restoredGeminiChatAuthorized=writtenChatEntry&&restoredWrittenChat&&restoredDraft&&coachEngine==='gemini_paid'&&geminiEngineReady/)
  assert.match(toggle,/speechRef\.current\?\.stop\?\.\(\)/)
  assert.match(toggle,/cancelPendingCoachTurn\(\)/)
  assert.match(ui,/\[coachEngine,setCoachEngine\]=useState\('gemini_live_free'\)/)
@@ -652,12 +844,27 @@ test('Gemini Live is the default and Basic/Pro returns to a two-way Free stream 
  assert.match(toggle,/setGeminiVoiceConsent\(freeTtsReady\)/)
  assert.match(ui,/data-coach-pro-same-tap-disclosure/)
  assert.match(ui,/data-consent-on-play/)
- assert.match(ui,/onSessionStart=\{\(\)=>\{setGeminiLiveConsent\(true\)/)
- assert.match(ui,/onOutputFinal=\{\(text,details\)=>appendLiveTranscript\('assistant',text,\{interrupted:details\?\.interrupted===true\}\)\}/)
+ assert.match(ui,/onSessionStart=\{\(\)=>\{\s*if\(reviewVoiceStart\)\{setResumePending\(false\);setPaused\(false\)\}\s*setLastSpeechReviewModel\(''\);setGeminiLiveConsent\(true\)/)
+ assert.match(ui,/onOutputFinal=\{\(text,details\)=>appendLiveTranscript\('assistant',text,\{interrupted:details\?\.interrupted===true,requestedSavedContext:details\?\.requestedSavedContext===true\}\)\}/)
+ const finalTranscript=ui.slice(ui.indexOf('function appendLiveTranscript('),ui.indexOf('function markCoachSpeechInterrupted('))
+ assert.match(finalTranscript,/\.\.\.\(interrupted\?\{interrupted:true\}:\{\}\)/)
+ assert.match(finalTranscript,/\.\.\.\(requestedSavedContext\?\{requestedSavedContext:true\}:\{\}\)/)
+ assert.match(finalTranscript,/queuePrivateDraft\(next\)/)
  assert.match(ui,/Google может использовать данные|Google.*may use them to improve models/)
  assert.match(ui,/Google может использовать данные|Google.*may use Free data/)
  assert.doesNotMatch(ui,/data-coach-experience-consent|experienceTextConsent|experienceTtsConsent/)
- assert.match(ui,/coachEngine==='gemini_paid'&&<label/)
+ // Both written Gemini modes require explicit provider consent, in the
+ // composer or (outside the new chat entry) the advanced engine settings.
+ assert.match(ui,/const selectedGeminiEngine=coachEngine==='gemini_free'\|\|coachEngine==='gemini_paid'/)
+ assert.match(ui,/const geminiEngineReady=selectedGeminiEngine&&geminiCapabilities\[coachEngine\]===true&&geminiConsent/)
+ const chatEntry=ui.slice(ui.indexOf('data-coach-gemini-chat-entry'),ui.indexOf('</section>',ui.indexOf('data-coach-gemini-chat-entry')))
+ assert.match(chatEntry,/\['gemini_free','gemini_paid'\]\.map/)
+ assert.match(chatEntry,/\{selectedGeminiEngine&&<label>/)
+ assert.match(chatEntry,/checked=\{geminiConsent\}/)
+ assert.match(chatEntry,/setGeminiConsent\(event\.target\.checked\)/)
+ assert.match(chatEntry,/geminiTextPrivacyDetails\[lang\]\[coachEngine==='gemini_free'\?'free':'paid'\]/)
+ assert.match(ui,/selectedGeminiEngine&&!geminiChatEntryVisible&&<label[^>]+data-gemini-text-consent/)
+ assert.match(ui,/selectedGeminiEngine&&!geminiEngineReady&&!liveVoiceSelected/)
  assert.match(ui,/geminiVoiceTier==='gemini_tts_paid'&&<label/)
 })
 test('iOS 27 output routing yields the receiver to the speaker, restores mic, and leaves other browsers untouched',async()=>{
@@ -672,13 +879,15 @@ test('iOS 27 output routing yields the receiver to the speaker, restores mic, an
  assert.equal(desktop.audioSession.type,'auto')
  assert.equal(setCoachIos27AudioSession(ios,'invalid'),false)
  const loop=source('components/my-coach-speech-loop.jsx')
- assert.match(loop,/ios27NeedsSpeechRecovery\(window\.navigator\)\|\|/)
+ assert.match(loop,/if\(!setCoachIos27DuplexRoute\(window\.navigator\)\)/)
+ assert.match(loop,/result\?\.mode!=='intro'&&!recordedTurnRef\.current/)
  assert.match(loop,/if\(!ios27NeedsSpeechRecovery\(window\.navigator\)\)primeMicrophonePermission\(\)/)
  assert.match(loop,/setCoachIos27AudioSession\(window\.navigator,'playback'\)/)
  assert.match(loop,/setCoachIos27AudioSession\(window\.navigator,'auto'\)/)
  assert.match(loop,/voiceProvider\.startsWith\('gemini_tts_'\)\?\(speakable\|\|reply\)\.slice\(0,500\)/)
  const page=source('components/my-coach-live-dialogue.jsx')
- assert.match(page,/coachSpokenText\(spokenText\)\.text\.slice\(0,500\)/)
+ assert.match(page,/fallbackText:spokenText,locale:conversationLang,muted:outputMutedRef.current,archiveOnly:true/)
+ assert.doesNotMatch(page,/coachSpokenText\(spokenText\)\.text\.slice\(0,500\)/)
 })
 test('Safari iOS 27 silent output recovers by asynchronous ambient to playback cycle without cloud retries',async()=>{
  const {refreshCoachIos27PlaybackRoute,setCoachIos27AudioSession}=
@@ -721,4 +930,28 @@ test('AI coach never claims to run on unverified OpenAI GPT-4',async()=>{
  for(const safe of ["I'm Max, your AI coach.", "The next small step is your choice."]){
   assert.equal(coachClaimsUnverifiedModelIdentity(safe),false,safe)
  }
+})
+
+
+test('channel links carry validated navigation intent, not a provider grant',async()=>{
+ const {coachChannelEntry,coachChannelHref}=await import('../lib/coaching/goal-entry-link.mjs')
+ const id='b671cbe1-c42c-4cc8-99bf-933c8a3f56de'
+ for(const locale of ['ru','en','es']){
+  const path='/'+locale+'/coaching/sessions?coach=mira'
+  assert.equal(coachChannelHref(path,'written-chat'),path+'&entry=written-chat')
+  for(const kind of ['written-chat','resume-call']){
+   const href=coachChannelHref(path,kind,id)
+   assert.deepEqual(coachChannelEntry(Object.fromEntries(new URL(href,'https://local.invalid').searchParams)),{kind,draftId:id})
+  }
+  assert.equal(coachChannelHref(path+'&clarityDay=1','written-chat'),null)
+ }
+ assert.deepEqual(coachChannelEntry({entry:'resume-call'}),{invalid:true})
+ assert.deepEqual(coachChannelEntry({entry:'written-chat',chatDraft:['a']}),{invalid:true})
+ assert.deepEqual(coachChannelEntry({chatDraft:id}),{invalid:true})
+ assert.equal(coachChannelHref('https://external.invalid/ru/coaching/sessions?coach=mira','written-chat'),null)
+ const ui=source('components/my-coach-live-dialogue.jsx'),route=source('app/api/app/[...path]/route.js')
+ assert.match(ui,/new URLSearchParams\(\{view:'summary',draftId:exactChannelDraftId\}\)/)
+ assert.match(ui,/row.id===exactChannelDraftId&&row.courseSessionId===INTRODUCTORY_COACH_SESSION_ID/)
+ assert.match(ui,/writtenChatEntry&&!writtenChannelReady/)
+ assert.match(route,/geminiMode==='gemini_free'&&request.headers.get\('x-hh-coach-draft-id'\)/)
 })

@@ -6,7 +6,7 @@ import {createCoachBargeGate,isCoachBargeEcho} from '../lib/personal-coaching/co
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 
 function fakeAudioEnvironment({userAgent='Desktop Chromium',muteFirstCapture=false,recordedBytes=2000,transcribedText='Я хочу уточнить вашу мысль'}={}){
- let clock=0,energy=0,tick=null,stopped=0,uploads=0,captures=0;
+ let clock=0,energy=0,tick=null,cadence=100,stopped=0,uploads=0,captures=0;
  class Recorder{
   static isTypeSupported(m){return m==='audio/mp4'}
   state='inactive';mimeType='audio/mp4'
@@ -38,13 +38,14 @@ function fakeAudioEnvironment({userAgent='Desktop Chromium',muteFirstCapture=fal
    assert.equal(init.method,'POST')
    assert.equal(init.body.get('locale'),'ru')
    uploads++
-   return {ok:true,json:async()=>({transcript:{text:transcribedText}})}
+   assert.equal(init.body.get('output'),'text','My Coach uses one text-only STT request')
+   return {ok:true,json:async()=>({text:transcribedText})}
   },
-  setInterval(fn){tick=fn;return 1},
+  setInterval(fn,ms){tick=fn;cadence=ms;return 1},
   clearInterval(){tick=null},
   performance:{now:()=>clock},
  }
- return {environment,pulse(rms,ms=100){clock+=ms;energy=rms;tick?.()},get uploading(){return uploads},
+ return {environment,pulse(rms,ms=100){energy=rms;for(let remaining=ms;remaining>0;){const step=Math.min(cadence,remaining);clock+=step;remaining-=step;tick?.()}},get uploading(){return uploads},
   get stopped(){return stopped},get ticker(){return tick},
   get captureRequests(){return captures}}
 }
@@ -118,10 +119,14 @@ test('voice loop truly cancels one outgoing stream but preserves the captured cl
  assert.match(recorder,/continueAfterCoach\(\)/)
  assert.match(recorder,/onSpeechDetected\(\)/)
  assert.match(player,/setVolume=volume=>/)
+ assert.match(player,/const silent=userMuted\|\|probeMuted/)
+ assert.match(ui,/onCandidate:\(\)=>setCoachBargeProbe\(monitorGeneration,true\)/)
+ assert.match(ui,/onCandidateExpired:\(\)=>setCoachBargeProbe\(monitorGeneration,false\)/)
+ assert.doesNotMatch(ui,/duckCoachVolume|setVolume\?\.\(0\.08\)/)
  assert.match(codec,/destination\|\|audioContext.destination/)
  assert.doesNotMatch(ui,/new WebSocket|MediaRecorder\(|sendBeacon/)
 })
-test('voice reasoning adapts to complexity while Director guard remains authoritative',()=>{
+test('voice reasoning adapts to complexity while Director guard remains authoritative',async()=>{
  const form=source('lib/coaching/generative-persona.mjs')
  const server=source('lib/app/coaching-brain.js')
  const groq=source('lib/coaching/groq-coach-provider.mjs')
@@ -132,7 +137,17 @@ test('voice reasoning adapts to complexity while Director guard remains authorit
  assert.match(server,/enforceCoachSessionDirective\(parsed,directive\)/)
  assert.match(groq,/if\(voiceMode\)\{/)
  assert.match(groq,/return substantive\|\|\(asksToCompare&&\!declinesComparison\)\?'medium':'low'/)
- assert.match(groq,/response_format:COACH_RESPONSE_FORMAT/)
+ const {verifiedGroqCoachingReply,GROQ_COACH_MODEL}=await import('../lib/coaching/groq-coach-provider.mjs')
+ const provider={provider:'groq',preferredModel:GROQ_COACH_MODEL,apiKey:'gsk_'+'a'.repeat(24)}
+ let sent
+ await verifiedGroqCoachingReply(provider,{voiceMode:true,messages:[{role:'user',content:'One question, please.'}]},async(_url,options)=>{
+  sent=JSON.parse(options.body)
+  return Response.json({model:GROQ_COACH_MODEL,choices:[{finish_reason:'stop',message:{content:'Ready.'}}]})
+ })
+ assert.equal(sent.response_format.json_schema.name,'hh_coach_turn_v3')
+ assert.equal(sent.response_format.json_schema.strict,true)
+ assert.deepEqual(sent.response_format.json_schema.schema.required,['message','planSuggestion','evidenceQuote','clientEvidence'])
+ assert.equal(sent.stream,false)
  assert.doesNotMatch(groq,/stream:true/)
 })
 test('iPhone defaults to already-guarded WebCodecs while 0 disables it',async()=>{
@@ -156,12 +171,19 @@ test('iOS Safari reset cue failure preserves the live coach and offers microphon
  assert.match(ui,/recognition\.onstart=null;recognition\.onresult=null/)
  assert.match(ui,/changePhase\('ready'\);setNotice\(t\.iosCueFailed\)/)
  assert.doesNotMatch(ui,/silence\(\);changePhase\('idle'\);setNotice\(t\.iosCueFailed\)/)
- assert.match(ui,/final\?500:1900/)
+ assert.match(ui,/interim\?1900:500/)
 })
-test('live voice conversational policy favors direct brief responses without dropping the Director',()=>{
+test('live voice conversational policy favors adjustable direct responses without dropping the Director',async()=>{
  const prompt=source('lib/coaching/conversational-persona.mjs')
  const brain=source('lib/app/coaching-brain.js')
- assert.match(prompt,/LIVE VOICE: reply with one or two brief spoken sentences/)
+ const {compactCoachSpeechStyleInstruction}=await import('../lib/coaching/coach-speech-style.mjs')
+ assert.match(prompt,/compactCoachSpeechStyleInstruction\(persona\.personaId,input\.locale,/)
+ assert.doesNotMatch(prompt,/LIVE VOICE: reply with one or two brief spoken sentences/)
+ const mira=compactCoachSpeechStyleInstruction('mira','ru'),caesar=compactCoachSpeechStyleInstruction('caesar','ru')
+ assert.notEqual(mira,caesar)
+ assert.match(mira,/12–28 spoken words as soft targets/)
+ assert.match(caesar,/10–22 spoken words as soft targets/)
+ assert.match(mira,/direct requests, exact checkpoints, consent, safety and practice override length/)
  assert.match(prompt,/input\.voiceTurn===true/)
  assert.match(brain,/enforceCoachSessionDirective\(parsed,directive\)/)
 })

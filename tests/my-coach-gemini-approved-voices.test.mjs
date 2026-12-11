@@ -6,6 +6,9 @@ import {
   approvedGeminiVoice,
   allowedGeminiCoachVoice,
   coachGeminiVoiceOptions,
+  coachVocalDelivery,
+  coachLiveVocalDelivery,
+  CAESAR_LIVE_VOCAL_CONTINUITY,
 } from '../lib/coaching/gemini-voice-catalog.mjs'
 
 const expected = {
@@ -13,13 +16,14 @@ const expected = {
   max: ['Alnilam','Charon'],
   sofia: ['Vindemiatrix','Gacrux'],
   alex: ['Enceladus','Orus'],
-  merlin: ['Sadaltager','Algenib'],
+  merlin: ['Algieba','Algenib'],
   harry: ['Achird','Orus'],
   genie: ['Puck','Achird'],
+  caesar: ['Algenib','Alnilam'],
   meditations: ['Algieba','Algieba'],
 }
 
-test('all eight owner-approved Gemini voice profiles have exact RU/EN identities',()=>{
+test('all nine owner-approved Gemini voice profiles have exact RU/EN identities',()=>{
   assert.deepEqual(Object.keys(APPROVED_GEMINI_VOICES).sort(),Object.keys(expected).sort())
   for(const [id,[ru,en]] of Object.entries(expected)){
     assert.equal(approvedGeminiVoice(id,'ru'),ru)
@@ -45,9 +49,44 @@ test('unapproved personas and locales never receive a made-up fallback voice',()
 
 test('the running My Coach session defaults to approved voices with persona-scoped overrides',()=>{
   const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
-  assert.match(source,/approvedGeminiVoice\(personaId,conversationLang\)/)
+  assert.match(source,/selectGeminiCoachVoice\(personaId,conversationLang,geminiVoiceByLocale\[voiceSelectionKey\]\)/)
   assert.match(source,/voiceSelectionKey=personaId\+':'\+conversationLang/)
   assert.match(source,/geminiVoiceByLocale\[voiceSelectionKey\]/)
   assert.match(source,/\[voiceSelectionKey\]:event\.target\.value/)
   assert.doesNotMatch(source,/\[conversationLang\]:event\.target\.value/)
+})
+
+test('Caesar preserves his presentation voice across live coaching and relaxation without changing recorded TTS',()=>{
+  for(const [locale,voice] of [['ru','Algenib'],['en','Alnilam']]){
+    for(const mode of ['coaching','therapy']){
+      const baseline=coachVocalDelivery('caesar',locale,voice,mode)
+      const live=coachLiveVocalDelivery('caesar',locale,voice,mode)
+      assert.doesNotMatch(live,/Aim for roughly \d+ words per minute/);assert.ok(live.includes(CAESAR_LIVE_VOCAL_CONTINUITY));assert.match(live,/PRESENTATION VOICE CONTINUITY/)
+      assert.ok(!baseline.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+      assert.match(live,/low-register resonant baritone/)
+      assert.match(live,/after reconnecting/)
+      assert.match(live,/not a lighter or higher voice/)
+      assert.match(live,/Safety, consent, interruption, listening and the session deadline/)
+      assert.ok(!coachLiveVocalDelivery('caesar',locale,locale==='ru'?'Alnilam':'Algenib',mode).includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+    }
+  }
+  assert.ok(!coachLiveVocalDelivery('caesar','es','Alnilam').includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+  for(const [id,[ru,en]] of Object.entries(expected)){
+    if(id==='caesar')continue
+    assert.ok(!coachLiveVocalDelivery(id,'ru',ru).includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+    assert.ok(!coachLiveVocalDelivery(id,'en',en).includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+  }
+})
+
+
+test('every approved public coach keeps the localized presentation identity in every Live mode',()=>{
+ for(const [id,[ru,en]] of Object.entries(expected)){
+  if(id==='meditations')continue
+  for(const [locale,voice] of [['ru',ru],['en',en]])for(const mode of ['coaching','therapy']){
+   const live=coachLiveVocalDelivery(id,locale,voice,mode),recorded=coachVocalDelivery(id,locale,voice,mode)
+   assert.match(live,/VOICE DELIVERY PROFILE/);assert.doesNotMatch(live,/Aim for roughly \d+ words per minute/);assert.match(live,/PRESENTATION VOICE CONTINUITY/)
+   assert.ok(live.includes('Keep the approved '+voice+' voice'));assert.ok(!recorded.includes('PRESENTATION VOICE CONTINUITY'))
+   assert.ok(!coachLiveVocalDelivery(id,locale,'InvalidVoice',mode).includes('PRESENTATION VOICE CONTINUITY'))
+  }
+ }
 })

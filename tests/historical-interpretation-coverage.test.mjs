@@ -1,3 +1,6 @@
+import {CATALOG_RU_IDS} from '../data/assessments/catalog-ru-20261210.mjs'
+import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
+import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ASSESSMENT_DEFINITIONS } from '../lib/assessments/definitions.js'
@@ -21,11 +24,24 @@ test('every immutable prior interpretation release keeps exactly 230 approved or
  }
 })
 
-test('the five newly registered source questionnaires cannot borrow older C3 receipt rows',()=>{
+test('newly registered source questionnaires cannot borrow older C3 receipt rows',()=>{
  const result=historicalInterpretationCoverage(ASSESSMENT_DEFINITIONS,digestRows('2026-10-17.v3'),'2026-10-17.v3')
- assert.deepEqual(result.newer.map(row=>row.key).sort(),[
+ assert.equal(result.newer.filter(row=>V14_LOCALIZED_IDS.includes(row.id)).length,V14_LOCALIZED_IDS.length)
+ assert.equal(result.newer.filter(row=>V16_RU_CANONICAL_IDS.includes(row.id)).length,21)
+ assert.equal(result.newer.filter(row=>CATALOG_RU_IDS.includes(row.id)).length,20)
+ assert.deepEqual(result.newer.filter(row=>!V14_LOCALIZED_IDS.includes(row.id)&&!V16_RU_CANONICAL_IDS.includes(row.id)&&!CATALOG_RU_IDS.includes(row.id)).map(row=>row.key).sort(),[
+   'brief-maia-2',
+   'gse-10',
+   'ipip-aspect-assertiveness-10',
+   'ipip-ipc-32',
    'ipip-emotion-decision-making-9',
    'ipip-empathic-concern-10',
+   'ipip-neo120-a1-trust-4',
+   'ipip-neo120-c3-dutifulness-4',
+   'ipip-neo120-c4-achievement-striving-4',
+   'ipip-neo120-c5-self-discipline-4',
+   'ipip-neo120-c6-cautiousness-4',
+   'ipip-neo120-e3-assertiveness-4',
    'ipip-responsive-distress-10',
    'ipip-responsive-joy-10',
    'ons-personal-wellbeing-4',

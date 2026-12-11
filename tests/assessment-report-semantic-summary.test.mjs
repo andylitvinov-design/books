@@ -1,3 +1,6 @@
+import {CATALOG_RU_IDS} from '../data/assessments/catalog-ru-20261210.mjs'
+import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
+import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ASSESSMENT_DEFINITIONS, getAssessmentDefinition } from '../lib/assessments/definitions.js'
@@ -37,8 +40,49 @@ test('all runnable compact reports provide semantic summaries rather than numeri
     }
   }
   // Four new one-scale IPIP forms and a four-scale ONS form extend the old
-  // 2574 source/language/response-case checks by 8×2×3 without changing them.
-  assert.equal(checked, 2574 + (4 + 4) * 2 * 3)
+  // 2574 source/language/response-case checks; the six NEО facets add 36 further checks.
+  // Preserve the old source baseline and explicitly count each appended edition.
+  const localized = runnable.filter(def => V14_LOCALIZED_IDS.includes(def.id))
+  assert.equal(localized.length, 47)
+  const localizedDimensions = localized.reduce((sum, def) => sum + (def.scoring?.dimensions?.length ?? def.factors?.length ?? def.questions.length), 0)
+  assert.equal(localizedDimensions, 69)
+  const v16=runnable.filter(def=>V16_RU_CANONICAL_IDS.includes(def.id))
+  assert.equal(v16.length,21)
+  // RU ERQ has two dimensions, both held pending commercial/translation rights.
+  // Check the exact remaining per-instrument dimensions, not just a smaller aggregate.
+  const expectedV16Dimensions = {
+    'brcs': 1,
+    'cbi-personal': 1,
+    'cdc-healthy-days-symptoms': 5,
+    'cdc-hrqol-4': 6,
+    'gse-10': 1,
+    'ipip-aspect-assertiveness-10': 1,
+    'ipip-aspect-openness-10': 1,
+    'ipip-aspect-withdrawal-10': 1,
+    'ipip-emotion-decision-making-9': 1,
+    'ipip-locus-of-control-powerful-others-10': 1,
+    'ipip-negative-expressivity-10': 1,
+    'ipip-positive-expressivity-9': 1,
+    'ipip-via-r-bravery-4': 1,
+    'ipip-via-r-capacity-for-love-4': 1,
+    'ipip-via-r-fairness-4': 1,
+    'ipip-via-r-forgiveness-4': 1,
+    'ipip-via-r-honesty-4': 1,
+    'ipip-via-r-perspective-4': 1,
+    'ipip-via-r-self-regulation-4': 1,
+    'ipip-via-r-social-intelligence-4': 1,
+    'phq-15': 1,
+  }
+  assert.deepEqual(Object.fromEntries(v16.map(def=>[def.key,def.scoring?.dimensions?.length??def.factors?.length??def.questions.length])),expectedV16Dimensions)
+  assert.ok(!v16.some(def=>def.key==='erq'))
+  const v16Dimensions=v16.reduce((sum,def)=>sum+(def.scoring?.dimensions?.length??def.factors?.length??def.questions.length),0)
+  assert.equal(v16Dimensions,30)
+  const catalogRu=runnable.filter(def=>CATALOG_RU_IDS.includes(def.id))
+  const catalogRuDimensions=catalogRu.reduce((sum,def)=>sum+def.scoring.dimensions.length,0)
+  assert.equal(catalogRu.length,20)
+  assert.equal(catalogRuDimensions,47)
+  assert.equal(checked - (localizedDimensions+v16Dimensions+catalogRuDimensions) * 2 * 3, 2574 + (4 + 4 + 8 + 8 + 6 + 2) * 2 * 3)
+  assert.equal(checked, 3180+30*6+47*6)
 })
 
 test('semantic descriptions preserve independent construct detail for decimal means', () => {

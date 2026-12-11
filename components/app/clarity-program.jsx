@@ -1,98 +1,218 @@
 'use client'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
+import {clarityDay,clarityHomeworkNotes,clarityHomeworkTags,clarityHomeworkEntryId,validClarityHomeworkAnswer} from '@/lib/coaching/clarity-course.mjs'
+import ClarityRunCatalog from './clarity-run-catalog'
+import {clarityDaybookRunSelection} from '@/lib/coaching/clarity-resume-scope.mjs'
+import {clarityRunNotes,clarityRunScopeTag} from '@/lib/coaching/clarity-course-runs.mjs'
+import {ClarityCourseResults,ClarityCourseStatus,useClarityResults} from './clarity-course-results'
+import {clarityResultProjection} from '@/lib/coaching/clarity-course-results.mjs'
+import {clarityRatingDefinition,clarityRatingAnswer} from '@/lib/coaching/clarity-session-fields.mjs'
+import ClarityCourseProtocol from './clarity-course-protocol'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
-import {ArrowRight,BookOpen,CheckCircle2,Compass,LockKeyhole} from 'lucide-react'
+import {useSearchParams} from 'next/navigation'
+import {reportDaybookWeek} from '@/lib/consultations/report-program.mjs'
+import DaybookWeekReports from './daybook-week-reports'
+import CoachingCourseDashboard from './coaching-course-dashboard'
+import NativeCourseCheckpointArchive from './native-course-checkpoint-archive'
+import DaybookGames from './daybook-games'
+import {gameProgress} from '@/lib/app/daybook-games.mjs'
+import {clarityPracticeNotes} from '@/lib/app/clarity-practice.mjs'
+import {ArrowRight,CheckCircle2,ChevronDown,Compass,NotebookPen} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
-import {isNativeHolisticHouse} from '@/lib/native/client'
+import {useGooglePageAction} from '../use-google-page-action'
+import {ReikiJoinDialog} from '../reiki-join-dialog'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {CLARITY_SYLLABUS,CLARITY_FREE_REFLECTION_TAG,clarityLocale,clarityDaybookPath,clarityOnboardingPath,savedClarityReflection} from '@/lib/app/clarity-program.mjs'
+import {CLARITY_SYLLABUS,CLARITY_TASKS,CLARITY_DAY_COUNT,clarityDayTag,clarityDayNotes,clarityRecordedDays,clarityLegacyNotes,clarityLocale,clarityDaybookPath} from '@/lib/app/clarity-program.mjs'
 import {programContinuation,programDaybookPath,programOnboardingPath} from '@/lib/app/program-daybook-entry.mjs'
+import {pageAuthReturnPath} from '@/lib/app/page-auth-continuation.mjs'
+import {stageCoachCourseChoice} from '@/lib/app/coach-course-choice.mjs'
 import css from './clarity-program.module.css'
 const COPY={
- en:{title:'Find Clarity & Support',details:'Program details',start:'Start Free Program',week:'Week',free:'Free',paid:'Paid session',intro:'Four sessions to understand yourself, find support and choose a clear direction.',terms:'The first session is free. Later sessions require completion of the previous session and confirmed payment for that week.',progress:'Saved sessions',locked:'Locked · payment required',notYet:'Complete the first session before continuing.',payment:'Payment for this session is not configured yet. No payment is taken and access remains locked.',steps:'Your instructions',tasks:[['Life Balance Wheel','Rate each area now and as you would like it to be. Notice the largest gap.'],['My wishes & meaning','Explore the meaning axes and choose one area you want to understand better. You do not need to choose a goal yet.'],['Personal reflection','Write what you noticed, why it matters and one thing you want to observe this week.']],reflection:'My private reflection',placeholder:'What did I notice? What matters most now? What will I observe this week?',save:'Save and finish session',saved:'Your free-session reflection is saved.',edit:'Update reflection',retry:'Retry saving',error:'Could not confirm the save. Your draft is retained; retry before editing.',authError:'Could not open Google sign-in. Try again.',working:'Opening…',load:'Load saved progress',loadError:'Could not read all saved progress. Retry.',privacy:'Your reflections are private. These practices are not medical diagnosis or treatment.',back:'Back to Profile',goals:'My Goal'},
- ru:{title:'Ясность и поддержка',details:'Программа курса',start:'Начать бесплатно',week:'Неделя',free:'Бесплатно',paid:'Платная сессия',intro:'Четыре сессии, чтобы лучше понять себя, найти опору и выбрать направление.',terms:'Первая сессия бесплатна. Следующие требуют завершения предыдущей сессии и подтверждённой оплаты соответствующей недели.',progress:'Сохранённые сессии',locked:'Закрыто · нужна оплата',notYet:'Завершите первую сессию, чтобы продолжить.',payment:'Оплата этой сессии ещё не настроена. Деньги не списываются, доступ закрыт.',steps:'Что нужно сделать',tasks:[['Колесо баланса','Оцените каждую сферу сейчас и в желаемом состоянии. Заметьте наибольшую разницу.'],['Мои желания и смыслы','Исследуйте смысловые оси и выберите область, которую хотите лучше понять. Не обязательно уже выбирать цель.'],['Личная рефлексия','Запишите, что заметили, почему это важно и за чем хотите понаблюдать на этой неделе.']],reflection:'Моя личная рефлексия',placeholder:'Что я заметил? Что для меня важно сейчас? За чем я буду наблюдать на этой неделе?',save:'Сохранить и завершить сессию',saved:'Рефлексия первой сессии сохранена.',edit:'Обновить рефлексию',retry:'Повторить сохранение',error:'Сохранение не подтверждено. Черновик сохранён на экране; повторите попытку перед редактированием.',authError:'Не удалось открыть вход через Google. Повторите попытку.',working:'Открываем…',load:'Загрузить сохранённый прогресс',loadError:'Не удалось прочитать весь прогресс. Повторите попытку.',privacy:'Ваши записи конфиденциальны. Эти практики не заменяют медицинскую диагностику и лечение.',back:'В профиль',goals:'Моя цель'},
- es:{title:'Claridad y apoyo',details:'Detalles del programa',start:'Empezar gratis',week:'Semana',free:'Gratis',paid:'Sesión de pago',intro:'Cuatro sesiones para conocerte, encontrar apoyo y elegir tu rumbo.',terms:'La primera sesión es gratis. Las siguientes requieren finalizar la sesión anterior y confirmar el pago de esa semana.',progress:'Sesiones guardadas',locked:'Bloqueada · requiere pago',notYet:'Completa la primera sesión antes de continuar.',payment:'El pago de esta sesión aún no está configurado. No se cobra nada y el acceso sigue bloqueado.',steps:'Tus instrucciones',tasks:[['Rueda de equilibrio','Valora cada área ahora y como te gustaría que fuera. Observa la mayor diferencia.'],['Mis deseos y sentido','Explora los ejes de significado y elige un área que quieras comprender mejor. No necesitas elegir una meta todavía.'],['Reflexión personal','Escribe qué observaste, por qué importa y qué quieres observar esta semana.']],reflection:'Mi reflexión privada',placeholder:'¿Qué observé? ¿Qué importa ahora? ¿Qué observaré esta semana?',save:'Guardar y terminar sesión',saved:'Tu reflexión de la sesión gratuita está guardada.',edit:'Actualizar reflexión',retry:'Reintentar guardado',error:'No se confirmó el guardado. Conservamos el borrador en pantalla; reintenta antes de editar.',authError:'No se pudo abrir el acceso de Google. Reintenta.',working:'Abriendo…',load:'Cargar progreso guardado',loadError:'No se pudo leer todo el progreso. Reintenta.',privacy:'Tus reflexiones son privadas. Estas prácticas no sustituyen el diagnóstico ni el tratamiento médico.',back:'Volver al perfil',goals:'Mi meta'}
+ "en": {
+  "title": coachCourseTitle('clarity','en'),
+  "details": "Program details",
+  "start": "Start Free Program",
+  "day": "Day",
+  "free": "Free",
+  "intro": "Three free days to understand yourself, find support and choose a goal.",
+  "terms": "All three workbook days are free. The planned coaching format is 20 minutes per day; AI session access and availability are handled separately in My Coach.",
+  "progress": "Days with saved reflections",
+  "steps": "Your practices",
+  "reflection": "My private reflection and next action",
+  "placeholder": "What did I notice? What will I do next?",
+  "save": "Save reflection",
+  "saved": "Your reflection is saved.",
+  "edit": "Update reflection",
+  "retry": "Retry saving",
+  "error": "Could not confirm the save. Retry the same draft before editing.",
+  "authError": "Could not open Google sign-in. Try again.",
+  "working": "Working…",
+  "load": "Load all saved entries before editing",
+  "loadError": "Could not read all saved progress. Retry.",
+  "privacy": "Your reflections are private and do not mark an AI session complete. These practices are not medical diagnosis or treatment.",
+  "back": "Back to Profile",
+  "backToCourses": "Back to courses",
+  "goals": "My Goal",
+  "coach": "Choose an AI coach",
+  "coachHint": "Planned session: 20 min. This opens the existing coach selection; it does not reserve a free session.",
+  "homework": "Independent practice",
+  "homeworkHint": "Use the exercises above for independent work. Coach-assigned homework is separate and is not generated by this workbook.",
+  "duplicate": "Several saved notes exist for this day. Review them in your journal; nothing is overwritten here.",
+  "journal": "Open private journal",
+  "legacy": "Earlier course notes (archive)",
+  "open": "Open tool"
+ },
+ "ru": {
+  "title": coachCourseTitle('clarity','ru'),
+  "details": "Программа курса",
+  "start": "Начать бесплатно",
+  "day": "День",
+  "free": "Бесплатно",
+  "intro": "Три бесплатных дня, чтобы понять себя, найти опору и определить цель.",
+  "terms": "Все три дня дневника бесплатны. Плановый формат коучинга — 20 минут в день; доступность ИИ-сессий определяется отдельно в My Coach.",
+  "progress": "Дней с сохранённой рефлексией",
+  "steps": "Практики дня",
+  "reflection": "Моя личная рефлексия и следующий шаг",
+  "placeholder": "Что я заметил? Что сделаю дальше?",
+  "save": "Сохранить рефлексию",
+  "saved": "Рефлексия сохранена.",
+  "edit": "Обновить рефлексию",
+  "retry": "Повторить сохранение",
+  "error": "Сохранение не подтверждено. Повторите сохранение того же черновика перед редактированием.",
+  "authError": "Не удалось открыть вход через Google. Повторите попытку.",
+  "working": "Выполняем…",
+  "load": "Загрузить все записи перед редактированием",
+  "loadError": "Не удалось прочитать весь прогресс. Повторите попытку.",
+  "privacy": "Записи приватны и не означают завершения ИИ-сессии. Практики не заменяют медицинскую диагностику и лечение.",
+  "back": "В профиль",
+  "backToCourses": "К списку курсов",
+  "goals": "Моя цель",
+  "coach": "Выбрать ИИ-коуча",
+  "coachHint": "Плановая сессия: 20 мин. Открывается существующий выбор коуча; бесплатная сессия не резервируется.",
+  "homework": "Самостоятельная практика",
+  "homeworkHint": "Выполните упражнения выше самостоятельно. Домашнее задание от коуча — отдельный результат сессии; дневник не назначает его сам.",
+  "duplicate": "За этот день есть несколько записей. Просмотрите их в дневнике; здесь ничего не перезаписывается.",
+  "journal": "Открыть личный дневник",
+  "legacy": "Предыдущие записи курса (архив)",
+  "open": "Открыть инструмент"
+ },
+ "es": {
+  "title": coachCourseTitle('clarity','es'),
+  "details": "Detalles del programa",
+  "start": "Empezar gratis",
+  "day": "Día",
+  "free": "Gratis",
+  "intro": "Tres días gratuitos para conocerte, encontrar apoyo y definir una meta.",
+  "terms": "Los tres días del diario son gratuitos. El formato previsto de coaching es de 20 minutos al día; el acceso a las sesiones de IA se gestiona por separado en My Coach.",
+  "progress": "Días con reflexiones guardadas",
+  "steps": "Prácticas del día",
+  "reflection": "Mi reflexión privada y próximo paso",
+  "placeholder": "¿Qué observé? ¿Qué haré después?",
+  "save": "Guardar reflexión",
+  "saved": "Tu reflexión está guardada.",
+  "edit": "Actualizar reflexión",
+  "retry": "Reintentar",
+  "error": "No se confirmó el guardado. Reintenta el mismo borrador antes de editar.",
+  "authError": "No se pudo abrir el acceso de Google. Reintenta.",
+  "working": "Procesando…",
+  "load": "Cargar todas las notas antes de editar",
+  "loadError": "No se pudo leer todo el progreso. Reintenta.",
+  "privacy": "Las notas son privadas y no completan una sesión de IA. Las prácticas no sustituyen el diagnóstico ni el tratamiento médico.",
+  "back": "Volver al perfil",
+  "backToCourses": "Volver a los cursos",
+  "goals": "Mi meta",
+  "coach": "Elegir un coach de IA",
+  "coachHint": "Sesión prevista: 20 min. Abre la selección de coach; no reserva una sesión gratuita.",
+  "homework": "Práctica autónoma",
+  "homeworkHint": "Realiza los ejercicios de arriba por tu cuenta. Las tareas asignadas por el coach son un resultado separado de la sesión.",
+  "duplicate": "Hay varias notas para este día. Revísalas en tu diario; aquí no se sobrescribe nada.",
+  "journal": "Abrir diario privado",
+  "legacy": "Notas anteriores del curso (archivo)",
+  "open": "Abrir herramienta"
+ }
+}
+const GOLDEN={
+ en:{overview:'Course overview',duration:'3 days · Free workbook',about:'About the day',notes:'Reflection',resources:'Course resources',help:'Open iHelp',progress:'Saved reflections',recorded:'Saved',notRecorded:'Not saved',availability:'Session availability in My Coach'},
+ ru:{overview:'Описание курса',duration:'3 дня · Бесплатный дневник',about:'О занятии',notes:'Личная рефлексия',resources:'Материалы курса',help:'Открыть iHelp',progress:'Сохранённые записи',recorded:'Сохранено',notRecorded:'Нет записи',availability:'Доступность сессии — в My Coach'},
+ es:{overview:'Descripción del curso',duration:'3 días · Diario gratuito',about:'Sobre el día',notes:'Reflexión personal',resources:'Recursos del curso',help:'Abrir iHelp',progress:'Notas guardadas',recorded:'Guardado',notRecorded:'Sin nota',availability:'Disponibilidad en My Coach'}
 }
 function useProgramStart(locale,program){
  const lang=clarityLocale(locale),t=COPY[lang]
- const [busy,setBusy]=useState(false),[error,setError]=useState(false)
- const live=useRef(true),pending=useRef(false)
- useEffect(()=>{live.current=true;return()=>{live.current=false}},[])
- async function begin(){
-  if(pending.current)return
-  pending.current=true;setBusy(true);setError(false)
-  try{
-   try{
-    const boot=await appFetch('bootstrap?view=portrait')
-    if(!live.current)return
-    window.location.assign(boot.account.onboardingState==='active'?programDaybookPath(lang,program):programOnboardingPath(lang,program))
-    return
-   }catch(e){if(e.status!==401)throw e}
-   if(!live.current)return
-   const native=isNativeHolisticHouse()
-   const result=await appFetch('auth/start',{locale:lang,continueTo:programContinuation(program),...(native?{native:true}:{})})
-   if(!live.current)return
-   if(native){const {Browser}=await import('@capacitor/browser');await Browser.open({url:result.redirectUrl})}
-   else window.location.assign(result.redirectUrl)
-  }catch{if(live.current)setError(true)}
-  finally{pending.current=false;if(live.current)setBusy(false)}
- }
- return {lang,t,busy,error,begin}
+ const gate=useGooglePageAction({locale:lang,continuation:programContinuation(program),kind:'program',check:'bootstrap?view=portrait',
+  onAuthorized:({coachId},boot)=>{
+   if(program==='clarity'&&coachId)stageCoachCourseChoice(program,coachId,boot.account.id)
+   const destination=program==='self-discovery-v13'?pageAuthReturnPath(window.location.href,programContinuation(program),lang)||programDaybookPath(lang,program):programDaybookPath(lang,program)
+   window.location.assign(boot.account.onboardingState==='active'?destination:programOnboardingPath(lang,program))
+  }})
+ return {lang,t,busy:gate.busy,error:gate.error&&!gate.open,begin:(coachId=null)=>gate.begin({coachId}),
+  join:gate.open?<ReikiJoinDialog mode="coach" locale={lang} busy={gate.busy} error={gate.error?t.authError:''} onGoogle={()=>void gate.signIn()} onDismiss={gate.dismiss}/>:null}
 }
 export function ClarityStartButton({locale='en',children}){
- const {t,busy,error,begin}=useProgramStart(locale,'clarity')
- return <><button type="button" data-clarity-start className={css.primary} onClick={()=>void begin()} disabled={busy}><Compass size={20} aria-hidden="true"/>{busy?t.working:children||t.start}</button>{error&&<p role="alert" className={css.notice}>{t.authError}</p>}</>
+ const {t,busy,error,begin,join}=useProgramStart(locale,'clarity')
+ return <><button type="button" data-clarity-start className={css.primary} onClick={()=>void begin()} disabled={busy}><Compass size={20} aria-hidden="true"/>{busy?t.working:children||t.start}</button>{error&&<p role="alert" className={css.notice}>{t.authError}</p>}{join}</>
 }
 // Keep the approved guidance card's link layout while using the same Google
 // continuation as the hero. Modified clicks still open the protected Daybook.
-export function ClarityStartLink({locale='en',className,children}){
- const {lang,t,busy,error,begin}=useProgramStart(locale,'clarity')
+export function ClarityStartLink({locale='en',className,children,coachId=null}){
+ const {lang,t,busy,error,begin,join}=useProgramStart(locale,'clarity')
  return <><Link href={clarityDaybookPath(lang)} className={className} prefetch={false}
-  data-clarity-start data-clarity-personal aria-busy={busy}
+  data-clarity-start data-clarity-personal data-course-selected-coach={coachId||undefined} aria-busy={busy}
   onClick={event=>{
    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
    event.preventDefault()
-   if(!busy)void begin()
-  }}>{children}</Link>{busy&&<p role="status" className={css.notice}>{t.working}</p>}{error&&<p role="alert" className={css.notice}>{t.authError}</p>}</>
+   if(!busy)void begin(coachId)
+  }}>{children}</Link>{busy&&<p role="status" className={css.notice}>{t.working}</p>}{error&&<p role="alert" className={css.notice}>{t.authError}</p>}{join}</>
 }
 // All public program starts use fixed first-party destinations, never a supplied URL.
 export function ProgramStartLink({locale='en',program,className,children}){
- const {lang,t,busy,error,begin}=useProgramStart(locale,program)
+ const {lang,t,busy,error,begin,join}=useProgramStart(locale,program)
  return <><Link href={programDaybookPath(lang,program)} className={className} prefetch={false}
   data-program-start={program} aria-busy={busy}
   onClick={event=>{
    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
    event.preventDefault()
    if(!busy)void begin()
-  }}>{children}</Link>{busy&&<p role="status" className={css.notice}>{t.working}</p>}{error&&<p role="alert" className={css.notice}>{t.authError}</p>}</>
+  }}>{children}</Link>{busy&&<p role="status" className={css.notice}>{t.working}</p>}{error&&<p role="alert" className={css.notice}>{t.authError}</p>}{join}</>
 }
 export function ClarityDetails({locale='en'}){
  const lang=clarityLocale(locale),t=COPY[lang]
  return <main className={css.shell} data-clarity-program-details>
-  <Link href={'/'+lang+'/app/portrait'} className={css.back}>{t.back}</Link>
+  <Link href={'/'+lang+'/my-coach/programs'} className={css.back}>{t.backToCourses}</Link>
   <header className={css.hero}><span>{t.details}</span><h1>{t.title}</h1><p>{t.intro}</p><ClarityStartButton locale={lang}/></header>
   <p className={css.terms}>{t.terms}</p>
-  {CLARITY_SYLLABUS[lang].map(([title,description],index)=><article className={css.card} key={title}><span className={css.eyebrow}>{t.week} {index+1} · {index===0?t.free:t.paid}</span><h2>{title}</h2><p>{description}</p></article>)}
+  {CLARITY_SYLLABUS[lang].map(([title,description],index)=><article className={css.card} key={title}><span className={css.eyebrow}>{t.day} {index+1} · {t.free}</span><h2>{title}</h2><p>{description}</p></article>)}
   <p className={css.notice}>{t.privacy}</p>
  </main>
 }
-function FreeReflection({accountId,locale,entry,onSaved,onSessionLost}){
+function FreeReflection({accountId,locale,day,entry,onSaved,onSessionLost,homework,courseRunId=null}){
  const t=COPY[locale]
  const [text,setText]=useState(entry?.text||''),[busy,setBusy]=useState(false),[failed,setFailed]=useState(false)
+ const rating=homework&&clarityRatingDefinition(homework.row.id)
+ const previousRating=rating?clarityRatingAnswer(homework.row.id,entry?.text):null
+ // Preserve a previously saved pair on edit; do not require a new desired rating on Day 1.
+ const ratingMode=homework?.row.ratingMode
+ const needsDesired=ratingMode!=='current'&&(rating?.track==='inner'||previousRating?.desired!=null)
+ const [current,setCurrent]=useState(()=>String(previousRating?.current??''))
+ const [desired,setDesired]=useState(()=>String(previousRating?.desired??''))
+ const answer=rating?(current!==''&&(!needsDesired||desired!=='')?(needsDesired?current+'/'+desired:current):''):text.trim()
+ const valid=homework?validClarityHomeworkAnswer(homework.row.id,answer,{ratingMode}):Boolean(answer)
+ const labels=({ru:{current:'Сейчас',desired:'Желаемое',select:'Выберите 0–10',invalid:'Уточните ответ на этот вопрос.'},en:{current:'Current',desired:'Desired',select:'Choose 0–10',invalid:'Please clarify your answer to this question.'},es:{current:'Actual',desired:'Deseado',select:'Elige 0–10',invalid:'Aclara tu respuesta a esta pregunta.'}})[locale]
  const saver=useRef(null),draft=useRef(null),alive=useRef(true),inFlight=useRef(false)
  useEffect(()=>{alive.current=true;saver.current=createJournalSaver(appFetch,accountId);return()=>{alive.current=false;saver.current?.discard()}},[accountId])
  async function save(){
-  if(inFlight.current||!saver.current||!text.trim())return
+  if(inFlight.current||!saver.current||!valid)return
   inFlight.current=true;setBusy(true)
-  if(!draft.current){
-   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
-   draft.current={id:entry?.id||crypto.randomUUID(),revision:entry?.revision||0,text:text.trim(),tags:[CLARITY_FREE_REFLECTION_TAG],kind:'note',locale,timezone,localDay:localJournalDay(new Date().toISOString(),timezone),goalId:null}
-  }
   try{
+   if(!draft.current){
+    const timezone=entry?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
+    draft.current={id:entry?.id||(homework?await clarityHomeworkEntryId(accountId,homework.reportId,homework.row.id):crypto.randomUUID()),revision:entry?.revision||0,text:answer,tags:entry?.tags||(homework?clarityHomeworkTags(homework.reportId,homework.row.id):[clarityDayTag(day)]),kind:'note',locale:entry?.locale||locale,timezone,localDay:entry?.localDay||localJournalDay(new Date().toISOString(),timezone),goalId:null}
+    if(courseRunId)draft.current.tags=[...draft.current.tags.filter(tag=>!tag.startsWith('cr:')),clarityRunScopeTag(courseRunId)]
+   }
    const saved=await saver.current.save(draft.current)
    if(!alive.current)return
-   draft.current=null;setFailed(false);onSaved(saved)
+   draft.current=null;setText(saved.text);setFailed(false);onSaved(saved)
   }catch(error){
    if(!alive.current)return
    if(error.status===401||error.status===403||error.code==='ACCOUNT_CHANGED')onSessionLost()
@@ -100,28 +220,85 @@ function FreeReflection({accountId,locale,entry,onSaved,onSessionLost}){
   }finally{inFlight.current=false;if(alive.current)setBusy(false)}
  }
  return <div className={css.reflection}>
-  <label>{t.reflection}<textarea rows={6} maxLength={20000} value={text} placeholder={t.placeholder} onChange={e=>setText(e.target.value)} disabled={busy||failed}/></label>
-  {entry&&<p role="status" className={css.saved}><CheckCircle2 size={18}/>{t.saved}</p>}
+  {rating?<fieldset disabled={busy||failed} style={{border:0,padding:0,margin:0}}><legend>{homework.row.question}</legend><div style={{display:'grid',gridTemplateColumns:needsDesired?'1fr 1fr':'1fr',gap:12}}>{[[labels.current,current,setCurrent],...(needsDesired?[[labels.desired,desired,setDesired]]:[])].map(([label,value,change])=><label key={label}>{label}<select value={value} onChange={e=>change(e.target.value)} style={{width:'100%',minHeight:44}}><option value="">{labels.select}</option>{Array.from({length:11},(_,i)=><option key={i} value={i}>{i}</option>)}</select></label>)}</div></fieldset>:<label>{homework?homework.row.question:t.reflection}<textarea rows={3} maxLength={homework?1200:20000} value={text} placeholder={t.placeholder} onChange={e=>setText(e.target.value)} disabled={busy||failed}/></label>}
+  {entry&&(!homework||validClarityHomeworkAnswer(homework.row.id,entry.text,{ratingMode}))&&<p role="status" className={css.saved}><CheckCircle2 size={18}/>{t.saved}</p>}
+  {homework&&answer&&!valid&&<p role="status">{labels.invalid}</p>}
   {failed&&<p role="alert">{t.error}</p>}
-  <button type="button" className={css.primary} onClick={()=>void save()} disabled={busy||!text.trim()}>{busy?t.working:failed?t.retry:entry?t.edit:t.save}<ArrowRight size={18}/></button>
+  <button type="button" className={css.primary} onClick={()=>void save()} disabled={busy||!valid||(!failed&&entry?.text===answer)}>{busy?t.working:failed?t.retry:entry?t.edit:t.save}<ArrowRight size={18}/></button>
  </div>
 }
-export function ClarityDaybook({locale='en',accountId,entries,hasMore,loadingAll,onLoadAll,loadError,onSaved,onSessionLost}){
- const lang=clarityLocale(locale),t=COPY[lang],weeks=CLARITY_SYLLABUS[lang]
- const entry=savedClarityReflection(entries)
- const [selected,setSelected]=useState(null),week=selected??(entry?2:1)
+export function ClarityDaybook({locale='en',accountId,entries:allEntries,hasMore,loadingAll,onLoadAll,loadError,onSaved,onSessionLost,children,initialDay}){
+ const entries=clarityRunNotes(allEntries)
+ const lang=clarityLocale(locale),t=COPY[lang],g=GOLDEN[lang],days=CLARITY_SYLLABUS[lang]
+ const recorded=clarityRecordedDays(entries),legacy=clarityLegacyNotes(entries),oldPractice=Array.from({length:7},(_,i)=>clarityPracticeNotes(entries,i+1)).flat()
+ const searchParams=useSearchParams()
+ const runSelection=clarityDaybookRunSelection(searchParams)
+ const requestedWeek=searchParams?.getAll('week')
+ const routeWeek=reportDaybookWeek('clarity',requestedWeek?.length===1?requestedWeek[0]:null)
+ const [selected,setSelected]=useState(()=>clarityDay(initialDay))
+ const [showLegacy,setShowLegacy]=useState(false)
+ const resultState=useClarityResults(accountId,lang,onSessionLost)
+ const day=selected??(routeWeek&&routeWeek<=CLARITY_DAY_COUNT?routeWeek:null)??(Array.from({length:CLARITY_DAY_COUNT},(_,i)=>i+1).find(n=>!gameProgress(entries,n).complete)||CLARITY_DAY_COUNT)
  const root='/'+lang
- return <section className={css.shell} data-clarity-daybook>
-  <header className={css.hero}><span>CLARITY · DAYBOOK</span><h1>{t.title}</h1><p>{t.intro}</p></header>
-  <div className={css.progress}><span>{t.progress}</span><strong>{entry?1:0} / 4</strong><progress max={4} value={entry?1:0} aria-label={t.progress}/></div>
-  <nav className={css.weeks} aria-label={t.details}>{weeks.map(([title],i)=><button key={title} type="button" aria-pressed={week===i+1} onClick={()=>setSelected(i+1)}>{i===0?(entry?<CheckCircle2 size={18}/>:<BookOpen size={18}/>):<LockKeyhole size={17}/>}<span>{t.week} {i+1}</span></button>)}</nav>
-  <article className={css.card}><span className={css.eyebrow}>{t.week} {week} · {week===1?t.free:t.locked}</span><h2>{weeks[week-1][0]}</h2><p>{weeks[week-1][1]}</p>
-  {week===1?<><h3>{t.steps}</h3><ol className={css.tasks}>{t.tasks.map(([title,body],index)=><li key={title}><strong>{title}</strong><p>{body}</p>{index<2&&<Link href={root+'/development-vectors'} prefetch={false}>{title}<ArrowRight size={16}/></Link>}</li>)}</ol>
-  {hasMore&&!entry?<><button type="button" onClick={onLoadAll} disabled={loadingAll}>{loadingAll?t.working:t.load}</button>{loadError&&<p role="alert">{t.loadError}</p>}</>:<FreeReflection key={entry?entry.id+':'+entry.revision:'new'} accountId={accountId} locale={lang} entry={entry} onSaved={onSaved} onSessionLost={onSessionLost}/>}</>:
-  <div className={css.locked}><LockKeyhole size={22}/><p>{!entry?t.notYet:t.payment}</p><p>{t.terms}</p></div>}
-  </article>
-  <p className={css.notice}>{t.privacy}</p>
-  <Link href={root+'/coaching/clarity'} prefetch={false} className={css.back}>{t.details}</Link>
-  <Link href={root+'/app/portrait'} prefetch={false} className={css.back}>{t.back}</Link>
+ const toolPaths={vectors:root+'/development-vectors',profile:root+'/app/portrait',practice:root+'/practice',goal:root+'/app/daybook?start=vector'}
+ const sheet=useRef(null)
+ function chooseDay(number){setSelected(number);if(sheet.current)sheet.current.scrollTop=0}
+ const counts=days.map((_,i)=>gameProgress(entries,i+1))
+ const assigned=resultState.phase==='ready'?resultState.data.results.filter(r=>r.day===day&&r.homework.length).map(report=>({...report,projection:clarityResultProjection(report,entries,{journalComplete:!hasMore})})):[]
+ const homeworkTotal=assigned.reduce((n,r)=>n+r.projection.homeworkTotal,0)
+ const homeworkDone=assigned.reduce((n,r)=>n+r.projection.homeworkDone,0)
+ if(runSelection.requested&&!showLegacy&&(runSelection.invalid||resultState.phase!=='ready'||!resultState.data.runCatalog))return <section className={css.practiceBody} data-clarity-exact-run-unavailable><p role="status">{resultState.phase==='loading'&&!runSelection.invalid?t.working:({en:'This course is unavailable. No other course was opened.',ru:'Этот курс недоступен. Другой курс не открыт.',es:'Este curso no está disponible. No se abrió otro curso.'})[lang]}</p><button type="button" onClick={resultState.reload}>{t.retry}</button><Link href={clarityDaybookPath(lang)}>{({en:'All courses',ru:'Все курсы',es:'Todos los cursos'})[lang]}</Link></section>
+ if(resultState.phase==='ready'&&(resultState.data.runCatalog?.runs?.length||runSelection.id&&resultState.data.runCatalog)&&!showLegacy)return <ClarityRunCatalog key={accountId+':'+(runSelection.id||'catalog')+':'+(runSelection.day||'all')} initialRunId={runSelection.id} initialDay={runSelection.day} initialCatalog={resultState.data.runCatalog} accountId={accountId} locale={lang} entries={allEntries} hasMore={hasMore} loadingAll={loadingAll} loadError={loadError} onLoadAll={onLoadAll} onSaved={onSaved} onSessionLost={onSessionLost} onLegacy={()=>setShowLegacy(true)} renderReflection={props=><FreeReflection {...props} accountId={accountId} locale={lang} onSaved={onSaved} onSessionLost={onSessionLost}/>}/>
+ return <section data-clarity-daybook data-clarity-design="golden-one-screen-v3">
+  <CoachingCourseDashboard key={accountId} accountId={accountId} locale={lang} program="clarity" title={t.title} sessions={days} selected={day} onSelect={chooseDay} practiceCounts={counts} loaded={!hasMore} 
+   practiceFlow={onClose=><DaybookGames day={day} accountId={accountId} locale={lang} entries={entries} hasMore={hasMore} loadingAll={loadingAll} loadError={loadError} onLoadAll={onLoadAll} onSaved={entry=>{setSelected(day);onSaved(entry)}} onSessionLost={onSessionLost} onClose={onClose} onNextDay={()=>{chooseDay(Math.min(day+1,3));onClose()}}/>}
+   results={<><ClarityCourseResults state={resultState} day={day} locale={lang} entries={entries} hasMore={hasMore} loadingAll={loadingAll} onLoadAll={onLoadAll} loadError={loadError}/><DaybookWeekReports key={accountId+':clarity'} locale={lang} accountId={accountId} program="clarity" week={day} showEmpty/></>}
+   protocol={<><ClarityCourseProtocol key={day} state={resultState} day={day} locale={lang} accountId={accountId} onSessionLost={onSessionLost}/><NativeCourseCheckpointArchive accountId={accountId} program="clarity" sessionId={'clarity_day_'+day} locale={lang} entries={allEntries} hasMore={hasMore} busy={loadingAll} onMore={onLoadAll} error={loadError}/></>}
+   sessionAvailable={false}
+   sessionStatus={<ClarityCourseStatus state={resultState} day={day} locale={lang}/>}
+   homeworkStatus={resultState.phase==='ready'&&!hasMore&&homeworkTotal>0?{label:homeworkDone+'/'+homeworkTotal,complete:homeworkDone===homeworkTotal}:null}
+   homework={<section data-clarity-personal-homework>
+    {resultState.phase==='loading'?<p>{t.working}</p>:resultState.phase!=='ready'?<button type="button" onClick={resultState.reload}>{t.retry}</button>:
+     hasMore?<><button type="button" onClick={onLoadAll} disabled={loadingAll}>{loadingAll?t.working:t.load}</button>{loadError&&<p role="alert">{t.loadError}</p>}</>:
+     !assigned.length?<p>{({en:'No agreed homework yet.',ru:'Пока нет согласованного домашнего задания.',es:'Todavía no hay una tarea acordada.'})[lang]}</p>:
+     assigned.map(report=><section key={report.id} data-clarity-homework-practice>
+      <p>{({en:'Personal coach',ru:'Личный коуч',es:'Coach personal'})[lang]}: {report.personaId} · {new Date(report.savedAt).toLocaleDateString(lang)}</p>
+      <p>{({en:'Your saved answers update the session result as independent reflections, not coach confirmations.',ru:'Сохранённые ответы дополняют итоги сессии как самостоятельная работа, а не как подтверждение коучем.',es:'Tus respuestas guardadas actualizan el resultado como reflexiones autónomas, no como confirmaciones del coach.'})[lang]}</p>
+      <p role="status">{report.projection.homeworkDone}/{report.projection.homeworkTotal}</p>
+      {report.projection.assigned.map(row=>{const answers=clarityHomeworkNotes(entries,report.id,row.id);const form=row.homeworkState==='conflict'?<p role="alert">{t.duplicate}</p>:<FreeReflection key={answers[0]?.id||report.id+':'+row.id} accountId={accountId} locale={lang} day={day} entry={answers[0]} homework={{reportId:report.id,row}} onSaved={onSaved} onSessionLost={onSessionLost}/>;return row.homeworkState==='done'?<details key={row.id} data-clarity-homework-done><summary>✓ {row.label}</summary>{form}</details>:<div key={row.id} data-clarity-homework-field={row.id}><strong>{row.label}</strong>{form}</div>})}
+     </section>)}
+   </section>}
+   initialPanel={routeWeek===4?'resources':null}
+   resources={<>
+    {resultState.phase==='ready'&&resultState.data.runCatalog?.runs?.length>0&&<button type="button" onClick={()=>setShowLegacy(false)}>{({en:'My coaching courses',ru:'Мои курсы коучинга',es:'Mis cursos de coaching'})[lang]}</button>}
+    <p>{t.intro}</p><p>{t.terms}</p><p>{t.coachHint}</p><strong>{t.homework}</strong><p>{t.homeworkHint}</p>
+    {oldPractice.length>0&&<details className={css.resources}><summary>{t.legacy} · 1</summary>{oldPractice.map(e=><p key={e.id}>{e.text}</p>)}<Link href={root+'/app/daybook?tab=journal'}>{t.journal}</Link></details>}
+    {legacy.length>0&&<details className={css.resources}><summary>{t.legacy}</summary>{legacy.map(e=><p key={e.id}>{e.text}</p>)}<Link href={root+'/app/daybook?tab=journal'}>{t.journal}</Link></details>}
+    <details className={css.resources} open={routeWeek===4?true:undefined}><summary>{({en:'Earlier report placement · week 4 (archive)',ru:'Прежние отчёты · неделя 4 (архив)',es:'Informes anteriores · semana 4 (archivo)'})[lang]}</summary><DaybookWeekReports key={accountId+':clarity:legacy'} locale={lang} accountId={accountId} program="clarity" week={4}/></details>
+    {children}<p className={css.notice}>{t.privacy}</p><Link href={root+'/app/portrait'} prefetch={false} className={css.back}>{t.back}</Link>
+   </>}>
+  <div ref={sheet} data-clarity-sheet>
+   {days.map(([title,description],i)=>{
+    const number=i+1,notes=clarityDayNotes(entries,number)
+    return <article className={css.dayCard} key={number} id={'clarity-day-'+number} hidden={day!==number} data-clarity-day={number}>
+     <div className={css.about}><h3>{g.about}</h3><p>{description}</p></div>
+     <div className={css.practiceHeading}>{t.steps}<span>{CLARITY_TASKS[lang][i].length}</span></div>
+     <div className={css.practiceList}>
+      {CLARITY_TASKS[lang][i].map(([name,body,tool],index)=><details className={css.practice} key={name} data-clarity-practice>
+       <summary><span className={css.stepNum}>{index+1}</span><strong>{name}</strong><ChevronDown size={17} aria-hidden="true"/></summary>
+       <div className={css.practiceBody}><p>{body}</p>{tool&&<Link href={toolPaths[tool]} prefetch={false}>{t.open}<ArrowRight size={16} aria-hidden="true"/></Link>}</div>
+      </details>)}
+      <details className={css.practice} data-clarity-reflection>
+       <summary><NotebookPen size={19} aria-hidden="true"/><strong>{g.notes}</strong>{recorded.includes(number)&&<CheckCircle2 size={17} aria-label={g.recorded}/>}<ChevronDown size={17} aria-hidden="true"/></summary>
+       <div className={css.practiceBody}>
+        {hasMore?<><button type="button" onClick={onLoadAll} disabled={loadingAll}>{loadingAll?t.working:t.load}</button>{loadError&&<p role="alert">{t.loadError}</p>}</>:notes.length>1?<><p role="status">{t.duplicate}</p><Link href={root+'/app/daybook?tab=journal'}>{t.journal}</Link></>:<FreeReflection key={notes[0]?.id||'new'} accountId={accountId} locale={lang} day={number} entry={notes[0]} onSaved={entry=>{setSelected(current=>current??number);onSaved(entry)}} onSessionLost={onSessionLost}/>}
+        {number===CLARITY_DAY_COUNT&&<Link href={toolPaths.goal} className={css.back}>{t.goals}<ArrowRight size={16}/></Link>}
+       </div>
+      </details>
+     </div>
+    </article>
+   })}
+  </div>
+  </CoachingCourseDashboard>
  </section>
 }

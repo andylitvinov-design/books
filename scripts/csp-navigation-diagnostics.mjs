@@ -177,3 +177,35 @@ export function classifyCspNavigationCancellation(error, { engine, readiness, or
   }
   return null;
 }
+
+// Playwright's native history waiter may be cancelled by the application's
+// required hard replacement of a foreign history document. Never issue a
+// second traversal or suppress real JS/CSP errors. The caller must independently
+// prove that the one native action reached the exact destination and real DOM.
+export async function traverseCspHistory({page,direction,engine,readiness,sourceUrl,verifyArrival,onCancellation}) {
+  if (!['back','forward'].includes(direction)) throw new Error('Invalid native history direction');
+  const method = direction === 'back' ? 'goBack' : 'goForward';
+  try {
+    await page[method]({ waitUntil: 'domcontentloaded' });
+  } catch (error) {
+    const firstLine = String(error?.message || '').split('\n')[0];
+    // Playwright asks CDP for the history list before issuing the traversal.
+    // A renderer handoff can detach that CDP session at the read-only step.
+    // Issue the one real traversal in the document, only from the original URL.
+    if (engine === 'chromium' && readiness === 'rapid-history' && !page.isClosed()
+        && firstLine === 'page.' + method + ': Protocol error (Page.getNavigationHistory): Not attached to an active page') {
+      await page.evaluate(({ direction, sourceUrl }) => {
+        if (location.href !== sourceUrl) throw new Error('History source changed during renderer handoff');
+        window.history[direction]();
+      }, { direction, sourceUrl });
+      await verifyArrival();
+      onCancellation({ kind: 'native-history-read-detached-before-traversal', method, message: firstLine });
+      return;
+    }
+    const expected = engine === 'webkit' ? 'Load request cancelled' : engine === 'chromium' ? 'net::ERR_ABORTED' : null;
+    if (readiness !== 'rapid-history' || !expected || page.isClosed() ||
+        firstLine !== 'page.' + method + ': ' + expected + '; maybe frame was detached?') throw error;
+    await verifyArrival(); // Fatal on wrong URL, CSP, landmark or missing navigation evidence.
+    onCancellation({ kind: 'native-history-waiter-cancelled-after-proven-arrival', method, message: firstLine });
+  }
+}

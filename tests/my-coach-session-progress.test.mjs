@@ -54,18 +54,28 @@ test('Six-step opening progress is visible before the existing methodology check
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
  const server=readFileSync(new URL('../lib/app/coaching-brain.js',import.meta.url),'utf8')
- assert.match(ui,/data-coach-stage-index=\{visibleProgressStep\}/)
- assert.match(ui,/data-coach-stage-source=\{openingActive\?/)
- assert.match(ui,/aria-valuenow=\{visibleProgressStep\}/)
+ assert.match(ui,/data-coach-stage-index=\{acquaintanceProgress\?acquaintanceStageIndex:visibleProgressStep\}/)
+ assert.match(ui,/data-coach-stage-source=\{acquaintanceProgress\?'acquaintance-protocol':selectedCourseProtocol\?\(courseGate\?'saved-course-gate':'course-review-provisional'\):progressMode==='opening'\?/)
+ assert.match(ui,/position=\{acquaintanceProgress\?acquaintanceStageIndex:visibleProgressStep\}/)
+ const renderer=readFileSync(new URL('../components/session-progress-rail.jsx',import.meta.url),'utf8')
+ assert.match(renderer,/aria-valuenow=\{position\}/)
  assert.match(ui,/sessionProgress:result\.sessionProgress/)
- assert.ok(ui.indexOf('data-coach-stage-index')>ui.indexOf('className={styles.voiceControls}'))
+ assert.ok(ui.indexOf('data-coach-stage-index')>ui.indexOf('data-coach-inline-voice'))
  assert.ok(ui.indexOf('data-coach-stage-index')<ui.indexOf('className={styles.voicePrivacyDetails}'))
  assert.ok(css.includes('.root[data-session-visual-v4] .voiceWorkspace>.sessionProgress[data-coach-progress-accordion]'))
  assert.ok(ui.includes('<details className={styles.sessionProgress} data-coach-progress-accordion'))
  assert.ok(ui.includes('<summary className={styles.sessionProgressSummary}>'))
- assert.ok(ui.indexOf('<MyCoachSessionStateCard')>ui.indexOf('<summary className={styles.sessionProgressSummary}>'))
- assert.ok(ui.indexOf('<MyCoachSessionStateCard')<ui.indexOf('className={styles.voicePrivacyDetails}'))
- assert.equal(ui.match(/<MyCoachSessionStateCard/g)?.length,1)
+ const workspace=ui.slice(ui.indexOf('data-coach-inline-voice'))
+ assert.ok(workspace.indexOf('<MyCoachSessionStateCard')>workspace.indexOf('<summary className={styles.sessionProgressSummary}>'))
+ assert.ok(workspace.indexOf('<MyCoachSessionStateCard')<workspace.indexOf('className={styles.voicePrivacyDetails}'))
+ assert.equal(workspace.match(/<MyCoachSessionStateCard/g)?.length,1)
+ const training=ui.split("freshRecovery.status==='training'&&freshRecovery.native")[1]?.split("freshRecovery.status==='ready'&&freshRecovery.native")[0]
+ assert.ok(training,'isolated training branch must exist')
+ assert.equal(training.match(/<MyCoachSessionStateCard/g)?.length,1)
+ assert.match(training,/turns=\{trainingView.turns\|\|\[\]\}/)
+ assert.match(training,/showLocalDraftNote=\{true\}/)
+ assert.doesNotMatch(training,/getUserMedia|setTurns|setAcquaintanceSnapshot/)
+ assert.equal(ui.match(/<MyCoachSessionStateCard/g)?.length,2)
  assert.match(server,/const sessionProgress=directive\?coachSessionProgress\(directive\):null/)
  assert.match(server,/\.\.\.directedCoachOfflineReply\(input,directive,reason\),sessionProgress/)
 })
@@ -95,15 +105,46 @@ test('Alternative methods keep their authentic steps; non-prefix method evidence
  assert.equal(coachSessionProgress(directive('grow','options',['goal'])),null)
  assert.equal(coachSessionProgress(directive('woop','review',['goal','reality'])),null)
 })
-test('Mobile progress uses five meaning stages and is still server-evidence-driven',()=>{
+test('Mobile progress shares one active stage projection and is still server-evidence-driven',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const director=readFileSync(new URL('../lib/coaching/coach-session-director.mjs',import.meta.url),'utf8')
  assert.match(ui,/meaningProgress.total===5/)
- assert.match(ui,/aria-valuemax=\{visibleProgressTotal\}/)
- assert.match(ui,/const visibleProgressTotal=openingActive\?6:profileActive\?profileProgress\.total:visibleStageTotal/)
- assert.match(ui,/const profileActive=Boolean\(profileSelected\)/)
- assert.match(ui,/profileReviewProgress\.ratings\[index\]\?\.kind==='rated'/)
- assert.match(ui,/Array.from\(\{length:visibleStageTotal\}/)
+ const rail=readFileSync(new URL('../components/session-progress-rail.jsx',import.meta.url),'utf8')
+ assert.match(rail,/aria-valuemax=\{position==null\?undefined:stages\.length\}/)
+ assert.match(ui,/const visibleProgressTotal=stagePosition\.total/)
+ assert.match(ui,/const visibleProgressStep=stagePosition\.step/)
+ const stageExpression=ui.match(/^\s*const stagePosition=(.+)$/m)?.[1]
+ assert.ok(stageExpression,'the host must derive one stage position')
+ const selectStage=new Function('acquaintanceProgress','approvedClarity','groupedSessionPosition',
+  'openingPosition','detailPosition','coreMode','selectedCourseId','conversationLang',
+  'sessionContract','openingActive','openingProgress','return '+stageExpression)
+ const acquaintance={step:2,total:6,rows:[{id:'S02',active:true}]}
+ const clarity={step:3,total:6,rows:[{id:'clarity',active:true}]}
+ const generic={step:1,total:5,rows:[{id:'contact',active:true}]}
+ const opening={rows:[]},details={rows:[{id:'pending',status:'pending'}]}
+ const stages=[{id:'S01',title:'Authored contact',fields:['topic']}]
+ const args=[opening,details,'course','clarity-1','ru',{stages},true,{declined:false}]
+ const forbidGeneric=()=>assert.fail('authored Acquaintance or Clarity must not evaluate the generic stage adapter')
+ assert.equal(selectStage({position:acquaintance},{position:clarity},forbidGeneric,...args),acquaintance)
+ assert.equal(selectStage({position:acquaintance},null,forbidGeneric,...args),acquaintance)
+ assert.equal(selectStage(null,{position:clarity},forbidGeneric,...args),clarity)
+ let genericCalls=0
+ const fallback=(actualOpening,actualDetails,options)=>{
+  genericCalls++
+  assert.equal(actualOpening,opening)
+  assert.equal(actualDetails,details)
+  assert.deepEqual(options,{mode:'course',courseId:'clarity-1',locale:'ru',courseStages:stages,openingActive:true})
+  return generic
+ }
+ assert.equal(selectStage(null,null,fallback,...args),generic)
+ assert.equal(selectStage({},null,fallback,...args),generic)
+ assert.equal(genericCalls,2)
+ assert.match(ui,/const profileActive=Boolean\(profileSelected&&profileProgress&&!profileV3&&!restoredProfileProof\.current\)/)
+ assert.match(ui,/const profileV3Active=Boolean\(profileV3&&!profileV3\.step\.closed\)/)
+ const projection=readFileSync(new URL('../lib/coaching/coach-session-stage-view.mjs',import.meta.url),'utf8')
+ assert.match(projection,/rating\?\.kind==='rated'\?'done':rating\?\.kind==='skipped'\?'skipped'/)
+ assert.match(ui,/stages=\{acquaintanceProgress\?\.position\.rows\?\?stagePosition\.rows\}/)
+ assert.match(ui,/stagePosition:detailPosition,\s*progressMode,stageGroups:stagePosition\.rows/)
  assert.match(ui,/\['invitation','identity','focus','confirmation'\]/)
  const checklist=readFileSync(new URL('../components/my-coach-session-state-card.jsx',import.meta.url),'utf8')
  assert.ok(checklist.includes('data-coach-opening-checklist'))
@@ -121,7 +162,8 @@ test('provisional step header matches the actual method checklist (not GROW for 
  assert.equal(titles[0],'discover')
  assert.equal(harry[0],'outcome')
  assert.ok(ui.indexOf('const stageChecklistTitles=')<ui.indexOf('const stageDescription='))
- assert.match(ui,/:stageChecklistTitles\[visibleStageIndex\]\|\|ui\.stages\[visibleStageIndex\]/)
+ assert.match(ui,/const methodPosition=methodStagePosition\(stageIds,stageChecklistTitles,/)
+ assert.match(ui,/const stageDescription=methodPosition\.rows\[methodPosition\.index\]\?\.label/)
  assert.ok(!ui.includes("['contact','goal','reality','options','integration'][visibleStageIndex]"))
 })
 
@@ -138,11 +180,48 @@ test('one expanded checklist uses method-authentic stages and no false checkmark
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const card=readFileSync(new URL('../components/my-coach-session-state-card.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
- assert.ok(ui.includes('data-complete={progressValid&&index<visibleStageIndex'))
+ const rail=readFileSync(new URL('../components/session-progress-rail.jsx',import.meta.url),'utf8')
+ assert.match(ui,/<SessionProgressRail/)
+ assert.ok(rail.includes("data-complete={row.tone==='green'?"))
+ assert.match(rail,/data-stage-tone=\{tone\}/)
+ assert.match(css,/data-stage-tone=yellow\]\{background:#dcb877\}/)
+ assert.match(css,/data-stage-tone=green\]\{background:#32846b\}/)
+ assert.match(rail,/data-current=\{row\.active\?/)
  assert.match(card,/data-coach-stage-checklist/)
- assert.match(card,/const verified=stageProgressVerified&&card.stageVerifiedByDirector/)
+ assert.match(card,/stagePosition\.rows\.map\(\(\{id,label,status,active,recorded,value\},index\)/)
+ assert.match(card,/const done=status==='done'/)
+ const projection=readFileSync(new URL('../lib/coaching/coach-session-stage-view.mjs',import.meta.url),'utf8')
+ assert.match(projection,/status:verified&&\(i<index\|\|completed===true&&i===index\)\?'done':'pending'/)
  assert.ok(card.includes("data-client-evidence={mentioned?'mentioned':'missing'}"))
  assert.ok(card.includes('ReadOnlyCheckbox checked={done}'))
  assert.ok(css.includes('.root[data-session-visual-v4]:has([data-coach-progress-accordion][open])'))
  assert.ok(!card.includes('return <details'))
+})
+
+test('compact 20-minute ruler follows the existing active clock, not the stage index',async()=>{
+ const {coachMinuteRuler}=await import('../lib/coaching/session-timebox.mjs')
+ for(const [seconds,completed] of [[null,0],[0,0],[59,0],[60,1],[239,3],[240,4],[1199,19],[1200,20],[7200,20]]){
+  assert.deepEqual(coachMinuteRuler(seconds),{total:20,completed})
+ }
+ assert.deepEqual(coachMinuteRuler(420,600),{total:10,completed:7})
+ assert.deepEqual(coachMinuteRuler(720,600),{total:10,completed:10})
+ const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
+ assert.match(ui,/coachMinuteRuler\(sessionTimebox\.elapsedSeconds,logicalTime\?\.budgetSeconds\)/)
+ assert.match(ui,/sessionClockStarted&&openingProgress\.completed&&!openingProgress\.declined&&!resumePending&&document\.visibilityState/)
+ assert.ok(ui.indexOf('data-coach-progress-ruler')<ui.indexOf('data-coach-minute-ruler'))
+ assert.ok(ui.indexOf('data-coach-minute-ruler')<ui.indexOf('<ChevronDown className={styles.sessionProgressChevron}'))
+ assert.doesNotMatch(ui,/data-coach-panel=/)
+ assert.match(css,/\.sessionProgressRuler \.sessionProgressSegments\{\s*display:flex;flex:none;width:100%/)
+ assert.match(css,/\.sessionMinuteDots\{\s*display:flex;justify-content:space-between;align-items:center;\s*width:100%/)
+})
+
+test('course rail follows arbitrary published stage IDs and their authored order',async()=>{
+ const {groupedSessionPosition}=await import('../lib/coaching/coach-session-stage-view.mjs')
+ const stages=[{id:'synthesis',label:'Synthesis',fields:['witness']},{id:'observe',label:'Observe',fields:['observation']}]
+ const core={rows:[{id:'observation',status:'pending'},{id:'witness',status:'pending'}]}
+ const result=groupedSessionPosition({rows:[]},core,{mode:'course',courseId:'goal_result',courseStages:stages})
+ assert.deepEqual(result.rows.map(g=>[g.id,g.label,g.children.map(f=>f.id)]),[
+  ['synthesis','Synthesis',['witness']],['observe','Observe',['observation']]
+ ])
 })

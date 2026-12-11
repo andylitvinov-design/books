@@ -4,7 +4,10 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import ts from 'typescript'
 import {NextRequest,NextResponse} from 'next/server.js'
+import * as publicHtmlSnapshotPolicy from '../lib/public-html-snapshot-policy.mjs'
 import {personalVideoStorageCsp} from '../lib/app/personal-video-storage-csp.mjs'
+import {coachVideoPilotPath,configuredCoachVideoOrigin} from '../lib/coaching/coach-video-sources.mjs'
+import { ownerCaesarDialogueCsp } from '../lib/coaching/owner-caesar-video-csp.mjs'
 import {inspectPersonalVideoFile,personalVideoDuration,validPersonalVideoDuration} from '../lib/app/personal-video-file-contract.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 const server=read('lib/app/personal-videos.js')
@@ -57,12 +60,15 @@ test('iPhone MP4 with an omitted MIME still needs the extension and actual MP4 s
 function mediaMiddleware(env){
   const modules={
     'next/server':{NextResponse},
+    './lib/public-html-snapshot-policy.mjs':publicHtmlSnapshotPolicy,
     './lib/canonical-redirect':{canonicalRedirectTarget:()=>null,privateMigrationBridge:()=>null},
     './lib/app/admin-auth-refresh':{refreshAdminAuth:async()=>[]},
     './lib/app/personal-video-storage-csp.mjs':{personalVideoStorageCsp},
+    './lib/coaching/coach-video-sources.mjs':{coachVideoPilotPath,configuredCoachVideoOrigin:()=>configuredCoachVideoOrigin(env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED||'',env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN||'')},
+    './lib/coaching/owner-caesar-video-csp.mjs': { ownerCaesarDialogueCsp },
     './lib/instant-home-policy.mjs':{instantHomeLocale:()=>null},
   }
-  const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env},
+  const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env:{HH_PUBLIC_HTML_STATIC_PILOT:'true',...env}},
     require(name){assert.ok(Object.hasOwn(modules,name),name);return modules[name]}}
   runInNewContext(ts.transpileModule(read('middleware.ts'),{compilerOptions:{
     module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,
@@ -90,6 +96,27 @@ test('actual cabinet and Studio policies allow private images and signed uploads
       assert.ok(!csp['connect-src'].includes('*'))
     }
   }
+})
+test('actual native Caesar document CSP admits only the approved transport scope',async()=>{
+  const env={NODE_ENV:'production',VERCEL_ENV:'production',HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',
+    NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',
+    HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true'}
+  const origins=['wss://api.simli.ai','https://api.simli.ai','wss://*.livekit.cloud','https://*.livekit.cloud']
+  const enabled=mediaMiddleware(env)
+  for(const locale of ['en','ru']){
+    const policy=await browserPolicy(enabled,'/'+locale+'/coaching/sessions')
+    for(const origin of origins)assert.ok(policy['connect-src'].includes(origin),origin)
+    assert.ok(policy['media-src'].includes('blob:'))
+    assert.deepEqual(policy['frame-ancestors'],["'none'"])
+    assert.deepEqual(policy['object-src'],["'none'"])
+  }
+  for(const path of ['/es/coaching/sessions','/en/my-coach','/ru/app/messages','/admin/videos']){
+    const policy=await browserPolicy(enabled,path)
+    for(const origin of origins)assert.ok(!policy['connect-src'].includes(origin),path+' '+origin)
+  }
+  const disabled=mediaMiddleware({...env,HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'false'})
+  const policy=await browserPolicy(disabled,'/en/coaching/sessions')
+  for(const origin of origins)assert.ok(!policy['connect-src'].includes(origin),origin)
 })
 test('private media CSP retains exact-route and configured-project boundaries',async()=>{
   const api='https://abcdefghijklmnopqrst.supabase.co'
@@ -249,4 +276,19 @@ test('Supabase private save is host-independent but capped and consented',async(
   assert.match(server,/input\.consent!==true/)
   assert.match(list,/const actor=await auth\.verified\(\)/)
   assert.match(item,/const actor=await auth\.verified\(\)/)
+})
+
+
+test('enabled public coach CDN is media-only and cannot widen private document policy',async()=>{
+ const origin='https://media.example.com'
+ const middleware=mediaMiddleware({NODE_ENV:'production',NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED:'true',NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN:origin})
+ for(const path of ['/en/my-coach','/ru/my-coach/programs/anti-stress','/es/coaching/sessions']){
+  const csp=await browserPolicy(middleware,path)
+  assert.ok(csp['media-src'].includes(origin),path)
+  for(const directive of ['connect-src','img-src','frame-src','script-src'])assert.ok(!csp[directive].includes(origin),path+' '+directive)
+ }
+ for(const path of ['/en/app/videos','/ru/client','/admin/videos','/es/my-coach/real/someone','/en/about']){
+  const csp=await browserPolicy(middleware,path)
+  assert.ok(!Object.values(csp).flat().includes(origin),path)
+ }
 })
