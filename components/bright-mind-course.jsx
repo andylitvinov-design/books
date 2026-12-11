@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import CourseLanding from './course-landing'
+import {MyCoachPaidCourseIntroButton} from './my-coach-course-purchase-modal'
 import {brightMindModules,brightMindCurriculum,BRIGHT_MIND_PROFILE} from '@/lib/coaching/bright-mind-coaching.mjs'
 import styles from './bright-mind-course.module.css'
 
@@ -144,5 +145,5 @@ export default function BrightMindCourse({locale='en',tradition,course}){
   <p>{t.safety}</p>
   <section className={styles.final}><h2>{e.final}</h2><p>{t.preview}</p>{choose}</section>
  </div>
- return <CourseLanding lang={lang} id="bright-mind-coaching" title={course.title} tagline={t.tagline} description={e.subtitle} badge="HOLISTIC HOUSE · MY COACH" price={course.price} priceLabel={t.perModule} count={course.count} minutes={course.durationMinutes} art="bright-mind-coaching" heroExtras={<div className={styles.heroExtra}><p>{e.intro}</p>{choose}</div>} beforeProgram={modulePicker} footer={footer} preview unavailableLabel={t.preview}/>
+ return <CourseLanding lang={lang} id="bright-mind-coaching" title={course.title} tagline={t.tagline} description={e.subtitle} badge="HOLISTIC HOUSE · MY COACH" price={course.price} priceLabel={t.perModule} count={course.count} minutes={course.durationMinutes} art="bright-mind-coaching" heroExtras={<div className={styles.heroExtra}><p>{e.intro}</p>{choose}<MyCoachPaidCourseIntroButton key={selected.id} course={{...course,title:selected.title,description:selected.description}} lang={lang} variant={selected.id}/></div>} beforeProgram={modulePicker} footer={footer} preview unavailableLabel={t.preview}/>
 }

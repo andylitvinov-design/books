@@ -38,3 +38,12 @@ test('profile and course sheet use one accessible modal without replacing bound 
  assert.match(css,/max-height:calc\(100dvh - 28px\)/)
  assert.match(css,/min-height:56px/)
 })
+
+test('paid entry mounts the introduction before the unavailable payment form',()=>{
+ const modal=read('components/my-coach-course-purchase-modal.jsx')
+ assert.match(modal,/createPaidCoursePreview\(course.id,variant,lang,personaId/)
+ assert.match(modal,/presenting\?undefined:course.id/)
+ assert.match(modal,/setEntry\(confirmPaidCoursePreview\(entry\)\)/)
+ assert.match(modal,/entry.stage==='payment'\?coachCourseOffer/)
+ for(const file of ['public-coach-program-landing','dreams-coaching-landing','bright-mind-course','psychosomatics-course-preview','my-coach-course-launch'])assert.match(read('components/'+file+'.jsx'),/<MyCoachPaidCourseIntroButton/)
+})

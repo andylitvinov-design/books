@@ -4,6 +4,7 @@ import {DREAMS_LANDING_COPY} from '@/lib/coaching/dreams-landing-copy.mjs'
 import {safePlaceScenario,safePlaceHref} from '@/lib/coaching/dreams-safe-place.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {landingPortrait} from './course-landing'
+import {MyCoachPaidCourseIntroButton} from './my-coach-course-purchase-modal'
 import shared from './course-landing.module.css'
 import s from './dreams-coaching-landing.module.css'
 const root='/images/holistic-house/'
@@ -28,6 +29,7 @@ export default function DreamsCoachingLanding({locale='en',course,coach}){
     <h2>{t.tagline}</h2><p className={s.intro}>{t.intro}</p>
     <div className={s.heroFacts}><div><BookOpen aria-hidden="true"/><strong data-course-count={course.count}>{course.count}</strong><span>{({en:'Sessions',ru:'Сессий',es:'Sesiones'})[lang]}</span></div><div><Compass aria-hidden="true"/><strong data-course-minutes={course.durationMinutes}>{course.durationMinutes}</strong><span>{({en:'Min each',ru:'Мин каждая',es:'Min por sesión'})[lang]}</span></div><div data-course-price><Target aria-hidden="true"/><strong>{course.price}</strong><span>{t.course}</span></div></div>
     <p className={s.availability} role="status">{t.preview}</p>
+    <MyCoachPaidCourseIntroButton course={course} lang={lang} personaId={coach} className={s.cta}/>
     <a className={s.cta} href="#dreams-programme" data-compact-hero-action>{t.cta}<ArrowRight aria-hidden="true"/></a>
    </header>
    <section className={s.light} data-dreams-independent-session="dreams-safe-place"><span>Dreams Sessions · 30 {lang==='ru'?'мин':'min'}</span><h2>{safePlaceScenario(lang).title}</h2><p>{safePlaceScenario(lang).description}</p><p>{({ru:'Самостоятельная практика, без живого диалога с ИИ.',en:'Self-guided practice, without live AI dialogue.',es:'Práctica autónoma, sin diálogo de IA en vivo.'})[lang]}</p><Link href={safePlaceHref(lang)+(coach?'?coach='+encodeURIComponent(coach):'')} prefetch={false} className={s.cta}>{({ru:'Открыть практику',en:'Open practice',es:'Abrir práctica'})[lang]}<ArrowRight aria-hidden="true"/></Link></section>

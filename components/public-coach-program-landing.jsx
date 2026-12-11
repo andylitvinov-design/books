@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import DreamsCoachingLanding from './dreams-coaching-landing'
 import CourseLanding from './course-landing'
+import {MyCoachPaidCourseIntroButton} from './my-coach-course-purchase-modal'
 import {coachFormatCurriculum} from '@/lib/coaching/coach-format-curriculum.mjs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '@/lib/coaching/clarity-scenario-releases.mjs'
 import {BASIC_GOAL_MEASURED_RELEASE} from '@/lib/coaching/basic-coaching-measurements.mjs'
@@ -51,5 +52,5 @@ export default function PublicCoachProgramLanding({locale='en',course,coach,vari
  const before=<>{href&&!activeBasic&&<p className={styles.note}>{t.legacyNote}</p>}{modePicker}<section className={styles.section}><h2>{t.result}</h2><p>{plan.result}</p></section></>
  const phases=course.id==='basic-coaching'?basicPhases(lang):curriculum.phases
  const footer=<>{phases&&<section className={styles.timing}><h2>{t.timing} · {minutes} {t.minutes}</h2><ol data-public-coach-timing>{phases.map(p=><li key={p.id}><strong>{time(p.from)}–{time(p.to)}</strong><span>{p.title}</span></li>)}</ol></section>}{isAssessment&&<p>{t.selfPaced} · 2 + 5 + 3 {t.minutes}</p>}</>
- return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={plan.tagline} description={course.description} price={price} priceLabel={t.coursePrice} count={course.count} countLabel={isAssessment?t.lessons:undefined} minutes={minutes} rows={rows} groupByModule={isAssessment} programSubtitle={isAssessment?t.selfPaced:undefined} startHref={href} startLabel={activeBasic?({en:'Start free goal session',ru:'Начать бесплатную сессию к цели',es:'Iniciar sesión gratuita de meta'})[lang]:isAssessment?t.legacyAssessment:t.legacyCoach} preview={!href} unavailableLabel={!href?t.preview:undefined} art={isAssessment?'body':course.id} beforeProgram={before} steps={plan.steps.map(([title,description])=>({title,description}))} footer={footer}/>
+ return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={plan.tagline} description={course.description} price={price} priceLabel={t.coursePrice} count={course.count} countLabel={isAssessment?t.lessons:undefined} minutes={minutes} rows={rows} groupByModule={isAssessment} programSubtitle={isAssessment?t.selfPaced:undefined} startHref={href} startLabel={activeBasic?({en:'Start free goal session',ru:'Начать бесплатную сессию к цели',es:'Iniciar sesión gratuita de meta'})[lang]:isAssessment?t.legacyAssessment:t.legacyCoach} preview={!href} unavailableLabel={!href?t.preview:undefined} art={isAssessment?'body':course.id} heroExtras={isAdvanced?<MyCoachPaidCourseIntroButton course={{...course,price,durationMinutes:minutes}} lang={lang} personaId={coach} variant={selectedVariant?.id||'standard'}/>:undefined} beforeProgram={before} steps={plan.steps.map(([title,description])=>({title,description}))} footer={footer}/>
 }
