@@ -50,3 +50,7 @@ The application owns one initial invitation per entry. Reconnect/unclear ASR lea
 ## Shared continuation contract — ordinary Gemini Free Live
 
 A verified return to the same conversation on a new transport is not a new Phase 0. The shared continuation cue marks transport continuation only, closes navigation, allows one declarative welcome back without a question, and retains independently required permissions. A normal reconnect on the existing transport does not send another opening cue. The common Live prompt and nonpersonal anti-stress opening instructions explicitly obey this distinction. New saved-session entry still uses the single Phase 0 choice; neither transport metadata nor navigation authorizes practice or private-data disclosure.
+
+### Phase 0 acknowledgement delivery deadline
+
+Provider generation and the drain of the validated short acknowledgement use distinct bounded waits. A completed provider turn with admitted PCM may replace the generation deadline exactly once; repeated frames cannot extend it. The original absolute provider reservation and practice clock remain unchanged. Preserve a synchronously confirmed playback receipt on the same retained explicit continue/restart decision before retiring a socket or parking. An incomplete, cancelled, unrelated or empty acknowledgement supplies no receipt and cannot authorize entry; the existing exact checkpoint, privacy and permission fences remain mandatory. No new question, voice identity, provider, or token is introduced.

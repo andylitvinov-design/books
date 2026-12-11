@@ -499,6 +499,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  // Old constrained sockets keep the previously admitted navigation contract.
  // New sockets already have the direct-navigation prompt and no turn Director.
  function clearSemanticNavigation(r){
+  // A completed, drained acknowledgement belongs to the retained explicit
+  // choice, not to the old socket. Capture the synchronous proof before a
+  // pause/reconnect aborts the old waiter (its Promise callback may not have
+  // run yet). Do not preserve an unconfirmed or unrelated navigation reply.
+  if(r.pendingRecovery&&['continue','restart'].includes(r.recoveryAction)&&r.recoveryAck?.confirmed?.()===true)r.recoveryAcknowledged=true
   r.phaseZeroSpeech?.retireInvitation()
   r.semanticNavigation=null
   if(r.semanticNavigationAck){r.semanticNavigationAck.abort();if(r.recoveryAck===r.semanticNavigationAck)r.recoveryAck=null;r.semanticNavigationAck=null}

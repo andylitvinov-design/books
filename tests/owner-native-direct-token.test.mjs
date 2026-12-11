@@ -898,3 +898,61 @@ test('staged audition route uses verified owner, exact mode and existing reserva
  assert.match(server,/stagedAudition\?null:issueExpressReviewGrant/)
  assert.match(server,/await reserve\(config,actor,project,program,transportSeconds\)/)
 })
+
+
+test('Phase 0 acknowledgement preserves drained evidence across a transport race and bounds late PCM',async()=>{
+ const {createResumeAcknowledgement}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ let now=0,serial=0
+ const pending=new Map(),callbacks=new Map()
+ const schedule=(fn,ms)=>{const id=++serial;pending.set(id,{fn,at:now+ms});callbacks.set(id,fn);return id}
+ const cancel=id=>pending.delete(id)
+ const advance=target=>{for(;;){const next=[...pending].filter(([,v])=>v.at<=target).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;now=next[1].at;pending.delete(next[0]);next[1].fn()}now=target}
+ const make=opts=>createResumeAcknowledgement({timeoutMs:8000,schedule,cancel,...opts})
+ const late=make(),generationTimer=serial
+ advance(7900);late.noteAudio();late.complete(true)
+ assert.equal(late.confirmed(),false)
+ assert.equal(pending.size,1)
+ assert.equal([...pending.values()][0].at,15900)
+ const drainTimer=serial
+ late.complete(true);late.noteAudio()
+ assert.equal(serial,drainTimer,'duplicate provider frames must not extend the drain budget')
+ callbacks.get(generationTimer)()
+ advance(8001)
+ assert.equal(late.confirmed(),false)
+ late.playbackEnd()
+ assert.equal(late.confirmed(),true)
+ late.abort()
+ assert.equal(await late.promise,true)
+ assert.equal(pending.size,0)
+ const noAudio=make();noAudio.complete(false);advance(now+8000)
+ assert.equal(await noAudio.promise,false)
+ assert.equal(noAudio.confirmed(),false)
+ const undrained=make();undrained.noteAudio();undrained.complete(true);advance(now+8000);undrained.playbackEnd()
+ assert.equal(await undrained.promise,false);assert.equal(undrained.confirmed(),false)
+ const cancelled=make();cancelled.noteAudio();cancelled.complete(true);cancelled.abort();cancelled.playbackEnd()
+ assert.equal(await cancelled.promise,false);assert.equal(cancelled.confirmed(),false)
+ const native=make({startOnComplete:true});native.noteAudio();native.complete(true);native.playbackEnd()
+ assert.equal(await native.promise,true);assert.equal(native.confirmed(),true)
+
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const start=source.indexOf(' function clearSemanticNavigation(r){'),end=source.indexOf(' function navigationChoiceNotice(r){',start)
+ assert.ok(start>=0&&end>start)
+ const retire=new Function(source.slice(start,end)+'\nreturn clearSemanticNavigation')()
+ for(const action of ['continue','restart']){
+  const completedAck=make()
+  completedAck.noteAudio();completedAck.complete(true);completedAck.playbackEnd()
+  // Retire the transport synchronously, before the Promise continuation runs.
+  const r={pendingRecovery:{remaining:100},recoveryAction:action,recoveryAcknowledged:false,recoveryAck:completedAck,semanticNavigationAck:completedAck,phaseZeroSpeech:{retireInvitation(){}}}
+  retire(r)
+  assert.equal(r.recoveryAcknowledged,true)
+  assert.equal(r.recoveryAck,null)
+  assert.equal(await completedAck.promise,true)
+ }
+ for(const patch of [{recoveryAction:null},{recoveryAction:'unknown'},{pendingRecovery:null},{recoveryAck:undrained},{recoveryAck:cancelled}]){
+  const r={pendingRecovery:{remaining:100},recoveryAction:'restart',recoveryAcknowledged:false,recoveryAck:late,...patch}
+  retire(r)
+  assert.equal(r.recoveryAcknowledged,false,'no unconfirmed or unrelated acknowledgement may unlock navigation')
+ }
+ assert.match(source,/clearSemanticNavigation\(r\);r\.recoveryAck\?\.abort\(\)/)
+ assert.match(source,/if\(!r\.recoveryAcknowledged\)/)
+})
