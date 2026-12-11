@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {createNativePracticeMusic,createNativePracticeFallback,NATIVE_PRACTICE_MUSIC_URL} from '../lib/coaching/native-practice-music.mjs'
 import {nativeConsentCaptionSpec} from '../lib/coaching/native-consent-caption.mjs'
 import {createAntiStressGuidedVoicePacer} from '../lib/coaching/anti-stress-guided-voice.mjs'
@@ -105,4 +106,19 @@ test('a stalled decoder cannot prevent fallback or replace the selected buffer l
  p.sync(false,true);await flush();assert.equal(typeof resolveDecode,'function');assert.equal(stats.created,0)
  p.sync(true,true);assert.equal(stats.starts,1);assert.equal(stats.created,1);const chosen=stats.buffers[0];assert.notEqual(chosen,original)
  resolveDecode(original);await flush();p.sync(false,true);p.sync(true,true);assert.equal(stats.buffers[1],chosen);assert.equal(stats.created,1);p.dispose()
+})
+
+test('native host only starts music and countdown in admitted quiet practice, never Phase 0 or recovery',()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const body=source.slice(source.indexOf('function publish(r,patch){'),source.indexOf('// Local presentation only:'))
+ const publish=new Function('isDeepRestSpec','elapsedVoice','coachScreenNeedsWake','performance',body+String.fromCharCode(10)+'return publish')(()=>false,()=>40,()=>false,{now:()=>0})
+ const cases=[['admitted',{},true],['unadmitted',{entryReady:false},false],['pending recovery',{pendingRecovery:{}},false],['resolving recovery',{resolvingRecovery:true},false],['not connected',{ready:false},false],['parked',{parked:true},false],['muted',{outputMuted:true},false],['coach speaking',{player:{playing:true}},false],['human speech',{inputGate:{userSpeech:true}},false],['ordinary answer',{inputGate:{waitingForAnswer:()=>true}},false]]
+ for(const [label,override,quiet] of cases){
+  const calls=[]
+  const r={ready:true,entryReady:true,presentation:{practiceQuiet:true,practicePauseSeconds:9,guidedPracticeActive:true},attemptClock:{remaining:()=>60},expiresAtMs:Date.now()+60000,practicePacer:{isActive:()=>true,isQuiet:()=>true,quietRemainingMs:()=>16000},practiceMusic:{sync:(...v)=>calls.push(v)},...override}
+  publish(r,{})
+  assert.equal(calls.length,1,label);assert.equal(calls[0][0],quiet,label)
+  assert.equal(r.presentation.practiceQuiet,quiet,label);assert.equal(r.presentation.practicePauseSeconds,quiet?16:null,label)
+  if(['unadmitted','pending recovery','resolving recovery','not connected','parked','muted'].includes(label))assert.equal(calls[0][1],false,label)
+ }
 })
