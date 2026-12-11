@@ -14,9 +14,12 @@ test('fresh scoped permission activates timing; actual PCM drain starts quiet ti
  assert.equal(p.isQuiet(),false)
  p.playbackEnd(5000)
  assert.equal(p.isQuiet(),true)
+ assert.equal(p.quietRemainingMs(5000,100,200),35000)
+ assert.equal(p.quietRemainingMs(39999,134,166),1)
  assert.equal(p.nextCue(39999,134,166),null)
  assert.match(p.nextCue(40000,135,165).realtimeInput.text,/APPLICATION PRACTICE PACING/)
  assert.equal(p.isQuiet(),false)
+ assert.equal(p.quietRemainingMs(40000,135,165),null)
  p.reset();assert.equal(p.isActive(),false)
 })
 test('unverified yes, rejected speech and silence cannot authorize practice',()=>{

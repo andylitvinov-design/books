@@ -396,7 +396,10 @@ test('native practice pacing requires exact permission, real completed output an
  p.cancelActive();assert.equal(p.nextCue(65000,604),null)
  p.reset();offer();accept();p.playbackEnd(5000)
  p.observe({interrupted:true},6000,545);assert.equal(p.nextCue(35000,574),null)
- p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(35000,780),null)
+ p.reset();offer();accept();p.playbackEnd(5000);
+ // A missed practice deadline must return gently while the admitted session still has time.
+ const lateReturn=p.nextCue(242000,780);assert.match(lateReturn.realtimeInput.text,/return-to-the-room cue/);assert.equal(p.nextCue(243000,781),null)
+ p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(355000,895),null)
  p.reset();offer();p.observe({inputTranscription:{text:'Yes'},turnComplete:true},2000,541);assert.equal(p.nextCue(50000,588),null)
 })
 
@@ -411,7 +414,8 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
   const current=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'merlin',compactExpress:true})
   const question=id=>current.fields.find(f=>f.id===id).question
   const greeting=question('opening_preference'),focus=question('neutral_anchor')
-  for(const wording of [question('start_permission'),greeting,focus,question('practice_permission')])assert.ok(instruction.includes(wording))
+  for(const wording of [question('start_permission'),greeting,current.fields.find(f=>f.id==='practice_permission').singlePracticeInvitation])assert.ok(instruction.includes(wording))
+  assert.ok(!instruction.includes(focus));assert.ok(!instruction.includes(question('practice_permission')))
   assert.match(instruction,/Wait for every actual reply/);assert.match(instruction,/clarify once/i)
   assert.match(instruction,/Do not start a sample unless explicitly requested/)
   assert.match(instruction,/Never solicit real personal details/)
