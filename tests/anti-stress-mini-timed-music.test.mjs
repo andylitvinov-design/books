@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createNativePracticeMusic,NATIVE_PRACTICE_MUSIC_URL} from '../lib/coaching/native-practice-music.mjs'
+import {createNativePracticeMusic,createNativePracticeFallback,NATIVE_PRACTICE_MUSIC_URL} from '../lib/coaching/native-practice-music.mjs'
 import {nativeConsentCaptionSpec} from '../lib/coaching/native-consent-caption.mjs'
 import {createAntiStressGuidedVoicePacer} from '../lib/coaching/anti-stress-guided-voice.mjs'
 const turn=(role,text)=>({[role+'Transcription']:{text,finished:true},turnComplete:true})
@@ -59,4 +59,15 @@ test('asset failure does not retry or block guidance',async()=>{
  const p=createNativePracticeMusic({state:'running'},{fetcher:async()=>{fetches++;throw Error('offline')}})
  p.sync(true,true);await new Promise(resolve=>setImmediate(resolve));p.sync(true,true)
  assert.equal(fetches,1);assert.equal(p.isPlaying(),false);p.dispose()
+})
+
+test('missing score falls back to original bounded ambient audio without waiting on a second request',async()=>{
+ let starts=0,stops=0,fetches=0,created=0
+ const context={state:'running',currentTime:0,destination:{},createBuffer(channels,length,rate){created++;assert.equal(channels,1);assert.equal(length,24*22050);assert.equal(rate,22050);const samples=new Float32Array(length);return {duration:length/rate,getChannelData:()=>samples}},createGain:()=>({gain:{value:1},connect(){},disconnect(){}}),createBufferSource:()=>({connect(){},disconnect(){},start(){starts++},stop(){stops++}})}
+ const p=createNativePracticeMusic(context,{fetcher:async()=>{fetches++;throw Error('missing asset')}})
+ p.sync(true,true);await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(fetches,1);assert.equal(created,1);assert.equal(starts,1);assert.equal(p.isPlaying(),true)
+ p.sync(false,true);assert.equal(stops,1);p.sync(true,true);assert.equal(starts,2);assert.equal(created,1);p.dispose();assert.equal(stops,2)
+ const fallback=createNativePracticeFallback(context),samples=fallback.getChannelData(0)
+ assert.ok(samples.some(x=>Math.abs(x)>.02));assert.ok(samples.every(x=>Number.isFinite(x)&&Math.abs(x)<.25));assert.ok(Math.abs(samples[0]-samples.at(-1))<.03)
 })
