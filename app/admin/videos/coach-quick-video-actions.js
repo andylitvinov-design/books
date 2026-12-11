@@ -13,10 +13,15 @@ export async function runOwnerQuickVideoAction(input){
  if(!(plan.request.model==='kling-turbo'?ready.klingEnabled:ready.wanEnabled))return {ok:false,error:'disabled',mayHaveSubmitted:false}
  if(input.estimateCents!==plan.estimateCents)return {ok:false,error:'quote_changed',mayHaveSubmitted:false}
  try{await verifyQuickVideoSources(plan.request)}catch{return {ok:false,error:'source_unavailable',mayHaveSubmitted:false}}
+ let claimed=false,preflightError='source_unavailable'
  try{
-  if(!await claimOwnerQuickVideo(getPrescriptionStore(),input.requestId))return {ok:false,error:'limit_or_duplicate',mayHaveSubmitted:false}
- }catch{return {ok:false,error:'limit_unavailable',mayHaveSubmitted:false}}
- try{return {ok:true,result:await submitQuickVideo(plan.request)}}catch{return {ok:false,error:'provider_uncertain',mayHaveSubmitted:true}}
+  const result=await submitQuickVideo(plan.request,{beforeSubmit:async()=>{
+   preflightError='limit_unavailable'
+   if(!await claimOwnerQuickVideo(getPrescriptionStore(),input.requestId)){preflightError='limit_or_duplicate';throw Error(preflightError)}
+   claimed=true
+  }})
+  return {ok:true,result}
+ }catch{return {ok:false,error:claimed?'provider_uncertain':preflightError,mayHaveSubmitted:claimed}}
 }
 export async function readOwnerQuickVideoAction(input){
  if(!await requireAdminActor())return {ok:false,error:'unauthorized'}

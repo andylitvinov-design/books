@@ -207,7 +207,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
   const [conflict, setConflict] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const entries = useMemo(() => buildExplorerEntries({ locale, audience: 'account' }), [locale])
+  const entries = useMemo(() => buildExplorerEntries({ locale, audience: 'account', localizedAssessmentIds:data.localizedAssessmentIds }), [locale,data.localizedAssessmentIds])
   // A cancelled plan is historical data, not a selection to render as active.
   const currentPlan = plan === null
     ? (data.activeTestPlan || (data.latestTestPlan?.status === 'cancelled' ? null : data.latestTestPlan) || null)
@@ -233,7 +233,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
     const selected = new Set(regular.map(row => row.key))
     // A course is a named subset in My Tests even if another account plan
     // was opened later. It must not change or replace the saved battery.
-    const catalogue = buildExplorerEntries({ locale, audience: 'account' })
+    const catalogue = buildExplorerEntries({ locale, audience: 'account', localizedAssessmentIds:data.localizedAssessmentIds })
     const missingIds = courseTestKeys(courseState).filter(key => !selected.has(key))
       .map(key => catalogue.find(entry => entry.key === key && entry.selectable)?.definition?.id)
       .filter(Boolean)
@@ -611,7 +611,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
           </div>
         </aside>}
         <TestExplorer key={[data.account?.id || 'anonymous', currentPlan?.id || 'new', openFromInsights ? insightsCategory || 'all' : 'saved', portraitAxis || '', fromCourse ? 'course' : 'account', requestedCourseId || '', recommendedKey || '', explorerRevision].join(':')} locale={locale}
-          audience="account" onStart={choose} onStartSingle={!fromCourse ? chooseAndStart : null} explicitSelectionOnly={fromCourse} initialPreferences={explorerPreferences}
+          audience="account" localizedAssessmentIds={data.localizedAssessmentIds} onStart={choose} onStartSingle={!fromCourse ? chooseAndStart : null} explicitSelectionOnly={fromCourse} initialPreferences={explorerPreferences}
           simpleMode={!fromCourse && !recommendedKey && !openFromInsights} initialBrowseFull={openFromInsights} preserveScaleFilters authenticated
           openFiltersInitially={openFromInsights} initialFilterGroup={initialFilterGroup} initialAxis={portraitAxis}
           pastResults={data.results} draftRuns={data.runs} profileSnapshot={data.snapshot}
