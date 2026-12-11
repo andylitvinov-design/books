@@ -72,6 +72,46 @@ test('only confirmed course tests can start, and a missing draft creates just on
   assert.match(calls[1][1].operationId, /^[a-f0-9-]{36}$/)
 })
 
+
+test('new ordinary-course attempt prefers exact available RU/EN rather than the saved plan language', async () => {
+  const key = 'hh-weekly-pulse'
+  const en = getAssessmentDefinition(key,'v1','en')
+  const ru = getAssessmentDefinition(key,'v1','ru')
+  for (const [locale,old,expected] of [['ru',en,ru],['en',ru,en]]) {
+    const calls=[]
+    const run=await startOrResumeCourseTest({courseState:selection,key,locale,
+      request:async(path,body)=>{
+        calls.push([path,body])
+        if(path==='bootstrap')return {activeTestPlan:{definitionIds:[old.id]},runs:[]}
+        if(path==='runs')return {id:'new'}
+        throw Error('unexpected mutation')
+      }})
+    assert.equal(run.id,'new')
+    assert.deepEqual(calls.map(x=>x[0]),['bootstrap','runs'])
+    assert.equal(calls[1][1].instrumentLocale,expected.instrumentLocale)
+    assert.equal(calls[1][1].definitionVersion,expected.version)
+  }
+})
+
+test('RU source-pinned course edition requires actual registered evidence; never switches an active draft', async () => {
+  const key='mini-ipip-20'
+  const en=getAssessmentDefinition(key,'v1','en')
+  const ru=getAssessmentDefinition(key,'v1','ru')
+  const courseState={course:{stage:2,testKeys:[key]}}
+  for(const [registered,runs,expectedLocale] of [[[],[],'en'],[[ru.id],[],'ru'],[[ru.id],[{id:'english-draft',definitionId:en.id,status:'in_progress'}],null]]) {
+    const calls=[]
+    const run=await startOrResumeCourseTest({courseState,key,locale:'ru',
+      request:async(path,body)=>{
+        calls.push([path,body])
+        if(path==='bootstrap')return {activeTestPlan:{definitionIds:[en.id]},localizedAssessmentIds:registered,runs}
+        if(path==='runs')return {id:'new'}
+        throw Error('unexpected mutation')
+      }})
+    if(expectedLocale===null){assert.equal(run.id,'english-draft');assert.deepEqual(calls.map(x=>x[0]),['bootstrap'])}
+    else{assert.equal(run.id,'new');assert.equal(calls[1][1].instrumentLocale,expectedLocale)}
+  }
+})
+
 test('course finish overrides ordinary report buttons and ordinary account battery navigation', () => {
   const runner = readFileSync(new URL('../components/app/app-workspace.jsx', import.meta.url), 'utf8')
   const finish = readFileSync(new URL('../components/app/test-finish-actions.jsx', import.meta.url), 'utf8')
