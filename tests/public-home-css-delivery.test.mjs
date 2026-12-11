@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {deferredTag,rebaseCssUrls,restoreScript,optimizePublicHomeCss,extractCriticalSheet,CRITICAL_CSS_MAX_BYTES} from '../lib/public-home-css-delivery.mjs';
+import {deferredTag,rebaseCssUrls,restoreScript,optimizePublicHomeCss,extractCriticalSheet,CRITICAL_CSS_MAX_BYTES,preservePublicMyCoachRendererCss} from '../lib/public-home-css-delivery.mjs';
 
 function loc(tag,offset=0) {
   const attrs={};
@@ -257,4 +257,60 @@ test('card identity guard rejects geometry mutations in grouped and media rules'
   assert.throws(()=>assertCardIdentityArtwork(css+'@media(min-width:1px){'+selectors+'{'+declaration+'}}'),/containing block independent/);
  }
  assert.throws(()=>assertCardIdentityArtwork(css+selectors+'{background:none;& .child{position:absolute}}'),/flat literal declarations/);
+});
+
+
+function rendererDeliveryFixture(){
+ const a='<link rel="stylesheet" href="/_next/static/css/a.css" data-precedence="next"/>';
+ const b='<link rel="stylesheet" href="/_next/static/css/b.css" media="screen"/>';
+ const hero='<img src="/hero.webp" loading="eager" fetchpriority="high"/>';
+ const preload='<link rel="preload" as="image" href="/hero.webp" fetchpriority="high"/>';
+ const body='<main data-my-coach-catalog=""><div data-coach-motion-context="hero">'+hero+'</div><h1 id="my-coach-heading">My Coach</h1></main>';
+ const html='<!DOCTYPE html><html lang="en"><head>'+preload+a+b+'</head><body>'+body+'</body></html>';
+ const parse=source=>{
+  const node=(tagName,tag,offset=source.indexOf(tag))=>({tagName,attrs:[...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>({name:m[1].toLowerCase(),value:m[2]})),sourceCodeLocation:{startOffset:offset,endOffset:offset+tag.length},childNodes:[]});
+  const head=node('head','<head>');head.sourceCodeLocation.endTag={startOffset:source.indexOf('</head>')};
+  const headText=source.slice(source.indexOf('<head>'),source.indexOf('</head>'));
+  for(const m of headText.matchAll(/<link\b[^>]*>/g))head.childNodes.push(node('link',m[0],source.indexOf('<head>')+m.index));
+  const parent=node('div','<div data-coach-motion-context="hero">');
+  const imgTag=source.match(/<img\b[^>]*>/)?.[0];
+  if(imgTag){const image=node('img',imgTag);image.parentNode=parent;parent.childNodes.push(image)}
+  return {childNodes:[head,parent]};
+ };
+ return {a,b,hero,preload,html,args:{html,item:{page:'my-coach'},parse}};
+}
+test('renderer CSS candidate retains HTML and stylesheet attributes byte for byte',()=>{
+ const {html,args}=rendererDeliveryFixture();assert.equal(preservePublicMyCoachRendererCss(args),html);
+});
+test('renderer CSS candidate inserts only the real missing hero preload',()=>{
+ const {html,args,preload}=rendererDeliveryFixture();assert.equal(preservePublicMyCoachRendererCss({...args,html:html.replace(preload,'')}),html);
+});
+test('renderer CSS candidate leaves other public pages unchanged',()=>{
+ const {html,args}=rendererDeliveryFixture();assert.equal(preservePublicMyCoachRendererCss({...args,item:{page:'services'}}),html);
+});
+test('renderer CSS candidate rejects duplicate or unsafe stylesheets',()=>{
+ const {a,html,args}=rendererDeliveryFixture();
+ assert.throws(()=>preservePublicMyCoachRendererCss({...args,html:html.replace(a,a+a)}),/duplicate stylesheet/);
+ assert.throws(()=>preservePublicMyCoachRendererCss({...args,html:html.replace('/_next/static/css/a.css','https://evil.invalid/a.css')}),/untrusted CSS/);
+});
+test('renderer CSS candidate rejects transformed or absent active styles',()=>{
+ const {a,b,html,args}=rendererDeliveryFixture();
+ assert.throws(()=>preservePublicMyCoachRendererCss({...args,html:html.replace(a,a.replace('rel=','data-hh-full-css="" rel='))}),/unexpected transformed/);
+ assert.throws(()=>preservePublicMyCoachRendererCss({...args,html:html.replace(a,'').replace(b,'')}),/stylesheet/);
+});
+test('renderer CSS candidate rejects absent, unsafe or lazy hero',()=>{
+ const {hero,html,args}=rendererDeliveryFixture();
+ assert.throws(()=>preservePublicMyCoachRendererCss({...args,html:html.replace(hero,'')}),/exactly one eager hero/);
+ assert.throws(()=>preservePublicMyCoachRendererCss({...args,html:html.replace(hero,hero.replace('/hero.webp','//evil.invalid/hero.webp'))}),/unexpected hero/);
+ assert.throws(()=>preservePublicMyCoachRendererCss({...args,html:html.replace(hero,hero.replace('loading="eager"','loading="lazy"'))}),/unexpected hero/);
+});
+test('renderer CSS candidate rejects duplicate hero preload',()=>{
+ const {preload,html,args}=rendererDeliveryFixture();assert.throws(()=>preservePublicMyCoachRendererCss({...args,html:html.replace(preload,preload+preload)}),/duplicate hero preload/);
+});
+test('snapshot builder preserves first frame, renderer CSS and existing CSP/SRI signing',()=>{
+ const build=readFileSync(new URL('../scripts/build-public-html-snapshots.mjs',import.meta.url),'utf8');
+ assert.match(build,/assertPublicMyCoachFirstFrame\(html,parse\)/);
+ assert.match(build,/html=preservePublicMyCoachRendererCss\(\{html,item,parse\}\)/);
+ assert.match(build,/encodePublicSnapshot\(await securePublicSnapshot\(\{html,csp,item,staticDir\}\)\)/);
+ assert.doesNotMatch(build,/await optimizePublicHomeCss\(/);
 });

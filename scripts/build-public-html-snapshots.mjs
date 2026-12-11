@@ -8,7 +8,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {PUBLIC_DOCUMENTS,snapshotFileName,SNAPSHOT_SOURCE} from '../lib/public-html-snapshot-policy.mjs';
 import {securePublicSnapshot} from '../lib/public-html-snapshot-build.mjs';
 import {encodePublicSnapshot} from '../lib/public-html-snapshot-encoding.mjs';
-import {assertPublicMyCoachFirstFrame,optimizePublicHomeCss,extractCriticalSheet} from '../lib/public-home-css-delivery.mjs';
+import {assertPublicMyCoachFirstFrame,preservePublicMyCoachRendererCss} from '../lib/public-home-css-delivery.mjs';
 
 const dir=resolve('assets/public-html-snapshots');
 if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
@@ -47,13 +47,12 @@ if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
         const staticDir=resolve('.next/static');
         let html=await response.text();
         if(item.page==='my-coach') {
-          const [{parse,serialize},{default:Beasties}]=await Promise.all([
-            import('parse5'),import('beasties')
-          ]);
+          const {parse}=await import('parse5');
           assertPublicMyCoachFirstFrame(html,parse);
-          html=await optimizePublicHomeCss({html,csp,item,staticDir,parse,serialize,
-            extract:args=>extractCriticalSheet({...args,Beasties}),
-            onBudgetFallback:bytes=>console.warn('Critical CSS budget miss; keeping original stylesheets:',item.path,bytes)});
+          // Preserve the renderer scheduling that won the matched live
+          // browser experiment; keep anonymous caching and signed scripts.
+          html=preservePublicMyCoachRendererCss({html,item,parse});
+          console.log('Public My Coach renderer CSS retained:',item.path);
         }
         const snapshot=encodePublicSnapshot(await securePublicSnapshot({html,csp,item,staticDir}));
         snapshots.push([resolve(dir,snapshotFileName(item)),snapshot]);

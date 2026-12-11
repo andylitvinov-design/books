@@ -41,8 +41,8 @@ async function probe(path,accept){
      const styles=[...head.matchAll(/<link\b[^>]*\brel=["']stylesheet["'][^>]*>/gi)].map(m=>m[0]);
      const blocking=styles.filter(tag=>!(/\bmedia=["']print["']/i.test(tag))).length;
      const inlineCss=(head.match(/<style\b[^>]*\bdata-hh-critical-css(?:[\s=>])/gi)||[]).length;
-     const deliveryOk=!path.endsWith('/my-coach')||(gzip&&styles.length>0&&blocking===0&&inlineCss>0);
-     const valid=res.statusCode===200&&/^text\/html\b/i.test(h['content-type']||'')&&!/\b(?:private|no-store)\b/i.test(policy)
+     const deliveryOk=!path.endsWith('/my-coach')||(gzip&&styles.length>0&&blocking>0&&inlineCss===0&&!/data-hh-full-css/.test(head));
+     const valid=res.statusCode===200&&h['x-hh-public-html']==='build-static-v1'&&/^text\/html\b/i.test(h['content-type']||'')&&!/\b(?:private|no-store)\b/i.test(policy)
        &&!('set-cookie' in h)&&!/(?:^|,)\s*(?:cookie|authorization|\*)\s*(?:,|$)/i.test(vary)
        &&Boolean(scripts)&&!/'(?:nonce-[^']+|unsafe-inline|unsafe-eval)'/i.test(scripts)&&deliveryOk;
      let runtimeError=null;
