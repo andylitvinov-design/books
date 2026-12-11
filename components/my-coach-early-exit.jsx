@@ -39,7 +39,7 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nextLes
    <h2 id="coach-exit-title">{nativeInterrupted?p.interrupted:nativePaused?p.title:d.title}</h2><p id="coach-exit-description" className={styles.subtitle}>{canContinue?p.subtitle:d.subtitle}</p>
    <div className={styles.time}><Clock3 size={28} aria-hidden="true"/><div><strong>{d.time}: {formatNativeTime(spent)} / {formatNativeTime(total)}</strong><progress max={total} value={spent} aria-label={d.time}/></div></div>
    <p className={styles.note}>{nativeInterrupted?p.recovery:nativePaused?p.note:d.note}</p></>}
-   {nativeInterrupted&&voiceNotice&&<p role="status" className={styles.note} data-native-interruption-detail>{voiceNotice}</p>}
+   {canContinue&&voiceNotice&&<p role="status" className={styles.note} data-native-interruption-detail>{voiceNotice}</p>}
    {nativeInterrupted&&voiceWaitSeconds>0&&<p className={styles.note} data-native-recovery-wait>{({ru:'Проверка резерва через',en:'Reservation recheck in',es:'Comprobación de reserva en'})[locale]||'Reservation recheck in'} {formatNativeTime(voiceWaitSeconds)}</p>}
    {error&&<p role="alert" className={styles.error}>{d.error}</p>}{saving&&<p role="status">{d.saving}</p>}
    {expressModal&&(expressFeedback||<ExpressRelaxNextLesson coachId={nextLessonCoachId} locale={locale} busy={saving} compact onContinue={()=>onChoice('next-lesson')}/>)}
