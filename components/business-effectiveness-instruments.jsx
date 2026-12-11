@@ -21,7 +21,7 @@ export function BusinessEffectivenessInstruments({locale,scope}){
    {additional.map(x=>{const href=employeeTestHref(x.key,locale);return <article key={x.key} className={styles.result} data-be-method={x.key} data-be-method-mode={x.mode}>
     <h3>{x.title}</h3>{x.items&&<p>{x.items} {t.items}</p>}
     {x.key==='cbi-client'&&<p>{t.client}</p>}
-    {href?<a className="hh-design-primary-action" href={href}>{t.available}</a>:<p>{x.sourceReviewedWording?t.sourceES:t.held}</p>}
+    {href?<a className="hh-design-primary-action" href={href} target="_blank" rel="noopener noreferrer">{t.available} ↗</a>:<p>{x.sourceReviewedWording?t.sourceES:t.held}</p>}
     <a className={styles.secondary} href={x.source} target="_blank" rel="noopener noreferrer">{t.source}</a>
     {href&&<small>{CBI_ATTRIBUTION}</small>}
    </article>})}
@@ -33,7 +33,7 @@ export function BusinessEffectivenessHse({locale}){
  const [rows,setRows]=useState({}),[confirmed,setConfirmed]=useState(false)
  if(!source||!t)return null
  function update(id,key,value){setConfirmed(false);setRows(old=>({...old,[id]:{...old[id],[key]:value}}))}
- return <section className={card} data-be-hse>
+ return <section className={card} id="be-hse-methods" data-be-hse>
   <h2>HSE · {t.summary}</h2><p>{t.how}</p>
   <div className={styles.actions}><a className={styles.secondary} href={source.source} target="_blank" rel="noopener noreferrer">{t.sourceForm}</a><a className={styles.secondary} href={HSE_TOOL_URL} target="_blank" rel="noopener noreferrer">{t.analysis}</a></div>
   <small>{HSE_ATTRIBUTION}</small>

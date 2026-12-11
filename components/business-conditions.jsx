@@ -5,6 +5,7 @@ import {ORG,COPY,roles,safeAggregate,orgDelta,orgReport,validDate,safeOrgSnapsho
 import {downloadText} from '@/lib/app/professional-discovery-backup.mjs'
 import styles from './professional-discovery.module.css'
 import {BusinessEffectivenessInstruments,BusinessEffectivenessHse} from './business-effectiveness-instruments'
+import {OrganizationMethodContext} from './business-effectiveness-module-tests'
 const card='hh-design-card '+styles.card
 function Aggregate({label,prefix,r,t,change}){
  const n=r[prefix+'n']??'',p=r[prefix+'p']??'',a=safeAggregate(n,p)
@@ -43,6 +44,7 @@ export default function BusinessConditions({locale}){
      <label className={styles.field}>{t.owner}<select value={r.owner??m.role} onChange={e=>change('owner',e.target.value)}>{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v[locale]}</option>)}</select></label>
      <label className={styles.field}>{t.due}<input type="date" value={r.due??''} onChange={e=>change('due',e.target.value)}/></label>
      <label className={styles.field}>{t.status}<select value={r.status??'planned'} onChange={e=>change('status',e.target.value)}>{Object.entries(t.statuses).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+     <OrganizationMethodContext locale={locale} orgId={m.id}/>
      <p><strong>{t.kpi}:</strong> {m.kpi[locale]} {m.kpiDirection==='lower'?'↓':'↑'}</p>
      <div className={styles.grid}><label className={styles.field}>{t.kpiBase}<input type="number" min="0" max="1000000" step="any" value={r.kb??''} onChange={e=>change('kb',e.target.value)}/></label><label className={styles.field}>{t.kpiLatest}<input type="number" min="0" max="1000000" step="any" value={r.kl??''} onChange={e=>change('kl',e.target.value)}/></label></div>
     </details>
