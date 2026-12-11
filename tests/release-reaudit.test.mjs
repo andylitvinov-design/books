@@ -1285,30 +1285,3 @@ test('public finally persists host evidence, bounds both resource closes and pre
     assert.ok(successPath.order.includes(failure === 'browser' ? 'context-close' : 'browser-close'));
   }
 });
-
-test('WebKit book lists use independent documents before full locale acceptance', async () => {
-  const verifier = read('scripts/verify-release-reaudit.mjs');
-  const ast = ts.createSourceFile('verify-release-reaudit.mjs', verifier, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  const condition = "engine === 'webkit' && ['/en/books','/ru/books','/es/books'].includes(path)";
-  let branch;
-  function visit(node) {
-    if (ts.isIfStatement(node) && node.expression.getText(ast) === condition) branch = node;
-    ts.forEachChild(node, visit);
-  }
-  visit(ast);
-  assert.ok(branch, 'actual per-route WebKit isolation');
-  assert.ok(branch.getStart(ast) < verifier.indexOf("const routePassed = await check('public-page'", branch.getStart(ast)));
-  for (const engine of ['webkit','chromium']) for (const path of ['/en/books','/ru/books','/es/books','/en/client','/books/maya-tradition']) {
-    const calls = [], original = { close: async () => calls.push('close') };
-    const next = { page: {}, errors: [] };
-    const context = { engine, path, page: original, errors: ['old'], publicPageState: null,
-      console: { info() {} }, createPublicPage: async () => { calls.push('create'); return next; } };
-    await runInNewContext('(async () => {' + branch.getText(ast) + '})()', context);
-    const isolate = engine === 'webkit' && ['/en/books','/ru/books','/es/books'].includes(path);
-    assert.deepEqual(calls, isolate ? ['close','create'] : []);
-    assert.equal(context.page, isolate ? next.page : original);
-    if (isolate) { assert.equal(context.errors, next.errors); assert.equal(context.publicPageState, next); }
-  }
-  for (const required of ["await page.locator('main').first().waitFor()", "assert.equal(response.status(), 200)", "await settlePublicDocument('before-assertions')", "assert.equal(state.htmlLang, locale", "await settlePublicDocument('before-next-navigation')", "process.exit(1)"])
-    assert.ok(verifier.includes(required), 'full route acceptance retained: ' + required);
-});

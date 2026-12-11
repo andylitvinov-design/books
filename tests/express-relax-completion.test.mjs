@@ -1,3 +1,4 @@
+import {variedRestCourseCard} from '../lib/coaching/express-relax-varied-practices.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
@@ -77,7 +78,7 @@ test('continuation has the next canonical coach, a real portrait, and a final re
   if(!next){assert.deepEqual(target,{kind:'results',href:'/'+locale+'/app/daybook?program=express-relax'});continue}
   assert.equal(target.kind,'next')
   assert.equal(target.coachId,next.coachId);assert.equal(target.position,i+2);assert.equal(target.total,7)
-  assert.equal(target.minutes,next.durationSeconds/60);assert.equal(target.title,next.title[locale]);assert.equal(target.description,next.description[locale]);assert.ok(target.name)
+  assert.equal(target.minutes,next.durationSeconds/60);assert.equal(target.title,variedRestCourseCard(next.coachId,locale).title);assert.equal(target.description,variedRestCourseCard(next.coachId,locale).description);assert.ok(target.name)
   assert.equal(target.href,expressRelaxSessionHref(locale,next.coachId))
   assert.ok(existsSync(new URL('../public'+target.portrait,import.meta.url)),target.portrait)
   if(next.coachId==='genie')assert.ok(target.portrait.endsWith('/genie-calm-loop-poster.webp'))
@@ -93,6 +94,22 @@ test('next lesson stays inside feedback and is reused only on terminal Express p
  const feedback=ui.slice(ui.indexOf('export default function ExpressRelaxCompletion'))
  assert.ok(feedback.indexOf('className={styles.rating}')>=0)
  assert.ok(feedback.indexOf('<ExpressRelaxNextLesson coachId={current.coachId}')>feedback.indexOf('className={styles.rating}'))
+ assert.ok(feedback.includes('compact?<>{continuation}'))
+ assert.ok(feedback.includes('!compact&&continuation'))
  assert.ok(privateLive.includes("completionCoachId={terminal&&searchParams?.get('expressRelax')===personaId?personaId:undefined}"))
  assert.ok(result.includes("busy={status==='busy'||status==='error'}"))
+})
+
+test('native handoff keeps course position, next portrait, named continuation and real save-gated switch',()=>{
+ const ui=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
+ const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
+ const compact=ui.slice(ui.indexOf(' if(compact){'),ui.indexOf(" if(target.kind==='results')return onContinue?"))
+ assert.ok(compact.includes('model.position')&&compact.includes('model.total'))
+ assert.ok(compact.includes('target.position')&&compact.includes('target.total'))
+ assert.equal((compact.match(/src=\{target\.portrait\}/g)||[]).length,2)
+ assert.ok(compact.includes('h.continue(')&&compact.includes('disabled={busy}'))
+ assert.ok(compact.includes('data-express-relax-results-link'))
+ assert.ok(modal.includes('expressModal?<><button')&&modal.includes("onClick={()=>onChoice('switch')} data-native-end-switch"))
+ assert.ok(modal.includes('!expressModal&&<><div className={styles.art}'))
+ assert.ok(modal.includes('expressModal=!canContinue&&Boolean(nextLessonCoachId)'))
 })
