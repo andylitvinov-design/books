@@ -549,3 +549,39 @@ test('live therapy validation retains authored choices but rejects questionable 
   assert.equal(antiStressLiveReviewDecision(yes+'?').status,'repair')
  }
 })
+
+test('private Mini score cues preserve question, answer review and confirmed before/after evidence',async()=>{
+ const {miniLiveTensionCue}=await import('../lib/coaching/anti-stress-mini-live.mjs')
+ const f=miniServiceFixture(),entry=await f.start(),selection={...entry,connectionId:miniId(40)}
+ await f.activate(entry,selection)
+ const scenario=miniLiveTemplate(miniTemplate,'en')
+ const before=scenario.fields.find(field=>field.id==='stress_before'),after=scenario.fields.find(field=>field.id==='stress_after')
+ f.advance(scenario.stages.find(stage=>stage.id===before.stage).from*1000+1000)
+ const initial=f.rows.get(entry.protocolId),directive={stage:before.stage,action:'listen-and-reflect'}
+ assert.ok(miniLiveTensionCue(initial,scenario,directive).includes(before.question))
+ assert.equal(miniLiveTensionCue(initial,scenario,{stage:after.stage,action:'gentle-integration'}),null)
+ await f.service.recordTurn(selection,{operationId:miniId(160),input:'',output:before.question})
+ const questionAsked=f.rows.get(entry.protocolId)
+ assert.match(miniLiveTensionCue(questionAsked,scenario,directive),/already been asked/)
+ await f.service.recordTurn(selection,{operationId:miniId(161),input:'seven',output:antiStressReviewEcho('seven')})
+ assert.match(miniLiveTensionCue(f.rows.get(entry.protocolId),scenario,directive),/Wait for the actual confirmation/)
+ await f.service.recordTurn(selection,{operationId:miniId(162),input:'Yes',output:''})
+ const rated=f.rows.get(entry.protocolId)
+ assert.equal(rated.reviewedFields.find(row=>row.fieldId==='stress_before').value,7)
+ assert.equal(miniLiveTensionCue(rated,scenario,directive),null)
+ const tried={...rated,reviewedFields:[...rated.reviewedFields,{fieldId:'practice_status',status:'confirmed',value:'attempted'}]}
+ assert.ok(miniLiveTensionCue(tried,scenario,{stage:after.stage,action:'gentle-integration'}).includes(after.question))
+ const elapsed=f.now()-rated.startedAt,target=scenario.stages.find(stage=>stage.id===after.stage).from*1000+1000
+ f.advance(Math.max(0,target-elapsed))
+ await f.service.recordTurn(selection,{operationId:miniId(163),input:'',output:after.question+' Are you ready to finish?'})
+ await f.service.recordTurn(selection,{operationId:miniId(164),input:'three',output:antiStressReviewEcho('three')})
+ await f.service.recordTurn(selection,{operationId:miniId(165),input:'Yes',output:''})
+ assert.equal(f.rows.get(entry.protocolId).reviewedFields.some(row=>row.fieldId==='stress_after'),false)
+ await f.service.recordTurn(selection,{operationId:miniId(166),input:'',output:after.question})
+ await f.service.recordTurn(selection,{operationId:miniId(167),input:'three',output:antiStressReviewEcho('three')})
+ await f.service.recordTurn(selection,{operationId:miniId(168),input:'Yes',output:''})
+ const ended=await f.service.finish(selection)
+ assert.equal(ended.view.daybook.result.stress.before,7)
+ assert.equal(ended.view.daybook.result.stress.after,3)
+ assert.equal(ended.view.daybook.binding.protocolId,entry.protocolId)
+})
