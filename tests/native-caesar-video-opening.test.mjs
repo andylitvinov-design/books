@@ -34,14 +34,14 @@ test('already ready image starts greeting without an extra timer',async()=>{
  const x=simulated({status:'live'})
  assert.equal(await x.promise,'ready');assert.equal(x.timers.size,0)
 })
-test('first voice cue waits for real video, then releases once',async()=>{
+test('background monitor resolves when real video becomes available',async()=>{
  const x=simulated()
  let settled=false;void x.promise.then(()=>{settled=true})
  x.advance(3000);await Promise.resolve();assert.equal(settled,false)
  x.setStatus('live');x.advance(80)
  assert.equal(await x.promise,'ready');assert.equal(x.timers.size,0)
 })
-test('unavailable video and deadline release voice with no late retry',async()=>{
+test('unavailable video and deadline end monitoring with no late retry',async()=>{
  assert.equal(CAESAR_VIDEO_OPENING_BUDGET_MS,12000)
  for(const status of ['failed','unavailable','unconfirmed','rate','window','ended','voice-only']){
   const x=simulated({status});assert.equal(await x.promise,'voice-only');assert.equal(x.timers.size,0)
@@ -54,7 +54,7 @@ test('hangup, detached run or account change cannot release an obsolete greeting
  const a=simulated();a.abort();assert.equal(await a.promise,'cancelled');assert.equal(a.timers.size,0)
  const b=simulated();b.lose();b.setStatus('live');b.advance(80);assert.equal(await b.promise,'cancelled');assert.equal(b.timers.size,0)
 })
-test('native host warms SDK on trusted start and gates only the fresh entry cue',()=>{
+test('native host warms SDK on trusted start and monitors only a fresh entry',()=>{
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const greet=host.slice(host.indexOf(' function greet(r){'),host.indexOf(' function continueConnection(r){'))
  assert.ok(greet.indexOf('if(r.pendingRecovery)')<greet.indexOf('waitForNativeCaesarVideoOpening('))
@@ -69,4 +69,26 @@ test('native host warms SDK on trusted start and gates only the fresh entry cue'
  assert.ok(host.includes('r.ownerSimliOpeningDeadline=Math.min('))
  assert.ok(host.includes('r.ownerSimliOpeningDisabled||r.ownerSimliAttempted'))
  assert.ok(host.includes('data-caesar-opening-result='))
+})
+
+test('real host sends the fresh greeting once even while the optional portrait is still connecting',async()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const greetSource=source.slice(source.indexOf(' function greet(r){'),source.indexOf(' function continueConnection(r){'))
+ for(const result of ['ready','timeout','voice-only','cancelled']){
+  let finish,stops=0
+  const sent=[],view={active:{},ownerSimliPreconnectAllowed:()=>true,stopOwnerSimli:()=>{stops++}}
+  const r={view,ready:true,entrySaved:true,abort:new AbortController(),inputGate:{beginCoachTurn(){}},
+   socket:{readyState:1,send:msg=>sent.push(msg)},ownerSimliOpeningStartedAt:0}
+  view.active.current=r
+  const greet=new Function('nativeWindow','document','waitForNativeCaesarVideoOpening','publish','startDialogueClock','geminiLiveStartMessage','interruptTransport','CAESAR_VIDEO_OPENING_BUDGET_MS',greetSource+';return greet')(
+   r,{visibilityState:'visible'},()=>new Promise(resolve=>{finish=resolve}),()=>{},()=>{},()=>({start:true}),()=>assert.fail('transport interrupted'),12000)
+  greet(r)
+  assert.deepEqual(sent,['{"start":true}'])
+  assert.equal(r.entryReady,true)
+  if(result==='cancelled')r.parked=true
+  finish(result);await Promise.resolve();greet(r)
+  assert.equal(sent.length,1)
+  assert.equal(stops,result==='timeout'||result==='voice-only'?1:0)
+  assert.equal(r.ownerSimliOpeningResult,result==='cancelled'?undefined:result)
+ }
 })
