@@ -5,7 +5,9 @@ import {PRIVATE_HEADERS,safeError,readBody} from '@/lib/app/http'
 import {consumeRate} from '@/lib/app/database'
 import {AppError} from '@/lib/assessments/contracts'
 import {listMyCoachProtocols,readMyCoachChatReceipts,writeMyCoachChatReceipt} from '@/lib/app/personal-coaching.js'
-import {listCoachDrafts} from '@/lib/app/my-coach-protocol-drafts.js'
+import {listCoachInboxDrafts} from '@/lib/app/my-coach-protocol-drafts.js'
+import {issueCoachRecoveryProof,verifyCoachRecoveryProof} from '@/lib/coaching/coach-session-recovery.mjs'
+import {isMyCoachProtocolId} from '@/lib/personal-coaching/protocol-archive.mjs'
 import {readMyPageCourses} from '@/lib/app/my-page-courses-server.js'
 import {listClarityRuns} from '@/lib/app/clarity-course-runs.js'
 import {summarizeClarityRuns} from '@/lib/app/my-page-courses.mjs'
@@ -51,7 +53,7 @@ export async function GET(request){
   const journalRepo=createDaybookJournalRepository(config)
   const [saved,drafts,course,clarity,journal,receipt]=await Promise.allSettled([
    scan(cursor=>listMyCoachProtocols(config,actor,cursor),'protocols'),
-   scan(cursor=>listCoachDrafts(config,actor,{...cursor,view:'summary',includeInboxTurns:true}),'drafts'),
+   scan(cursor=>listCoachInboxDrafts(config,actor,cursor),'drafts'),
    coachId?null:readMyPageCourses(config,actor,{enrollmentsOnly:true}),
    coachId?null:listClarityRuns(config,actor,{optionalSchema:true}),
    scan(before=>journalRepo.list(actor,{limit:50,before}),'entries',true),
@@ -63,7 +65,13 @@ export async function GET(request){
   const groups=projectCoachChats(s?.rows,d?.rows,PUBLIC_COACH_PERSONA_IDS,native.groups)
   const partial=!!(!s||!d||!j||s.partial||d.partial||j.partial||native.partial)
   const inbox=projectCoachChatInbox(groups,s?.rows,d?.rows,value(receipt),coachId)
-  if(coachId)return auth.apply(NextResponse.json({accountId:actor.id,coachId,thread:inbox[0]||null,partial},{headers:PRIVATE_HEADERS}))
+  if(coachId){
+   const thread=inbox[0]||null
+   const key=thread?.latestIncomingKey
+   const readProof=key&&thread.messages.some(m=>m.key===key)&&actor.claims?.session_id
+    ?issueCoachRecoveryProof(config.encryptionKey,['coach-inbox-read',actor.id,actor.claims.session_id,coachId,key],Date.now()):null
+   return auth.apply(NextResponse.json({accountId:actor.id,coachId,thread,partial,readProof},{headers:PRIVATE_HEADERS}))
+  }
   return auth.apply(NextResponse.json({
    accountId:actor.id,coaches:inbox,
    coachesPartial:partial,
@@ -84,8 +92,19 @@ export async function POST(request){
   if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
   if(new URL(request.url).searchParams.size)throw new AppError('INVALID_QUERY',400)
   const input=await readBody(request,1024)
-  if(Object.keys(input).length!==2||!PUBLIC_COACH_PERSONA_IDS.includes(input.coachId)||typeof input.key!=='string'||!/^[a-f0-9]{64}$/.test(input.key))throw new AppError('INVALID_CHAT_RECEIPT',400)
+  if(Object.keys(input).length!==3||!PUBLIC_COACH_PERSONA_IDS.includes(input.coachId)||typeof input.key!=='string'||!/^[a-f0-9]{64}$/.test(input.key)||!actor.claims?.session_id)throw new AppError('INVALID_CHAT_RECEIPT',400)
   await consumeRate(config,{op:'personal-chat-receipt',actor:actor.id},120,3600)
-  return auth.apply(NextResponse.json(await writeMyCoachChatReceipt(config,actor,input.coachId,input.key),{headers:PRIVATE_HEADERS}))
+  const {coachId,key}=input
+  if(typeof input.proof==='string'){
+   if(!verifyCoachRecoveryProof(config.encryptionKey,['coach-inbox-read',actor.id,actor.claims.session_id,coachId,key],input.proof,Date.now(),15*60_000))throw new AppError('INVALID_CHAT_RECEIPT',400)
+  }else if(isMyCoachProtocolId(input.draftId)){
+   // Live receipt is accepted only after an exact owner-verified saved turn,
+   // not on streaming text, a speculative save ACK or a different coach.
+   const {drafts}=await listCoachInboxDrafts(config,actor,{draftId:input.draftId})
+   const groups=projectCoachChats([],drafts,PUBLIC_COACH_PERSONA_IDS)
+   const thread=projectCoachChatInbox(groups,[],drafts,null,coachId)[0]
+   if(thread?.latestIncomingKey!==key)throw new AppError('INVALID_CHAT_RECEIPT',409)
+  }else throw new AppError('INVALID_CHAT_RECEIPT',400)
+  return auth.apply(NextResponse.json(await writeMyCoachChatReceipt(config,actor,coachId,key),{headers:PRIVATE_HEADERS}))
  }catch(error){const e=safeError(error),response=NextResponse.json({error:e.code},{status:e.status,headers:PRIVATE_HEADERS});return auth?auth.apply(response):response}
 }

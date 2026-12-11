@@ -22,30 +22,30 @@ export default function CoachChatHistory({coachId,accountId,locale='en',excludeI
  },[accountId,coachId,retry])
  const current=state?.accountId===accountId&&state?.coachId===coachId?state:null,thread=current?.value?.thread
  const messages=(thread?.messages||[]).filter(m=>m.sessionId!==excludeId)
- const key=thread?.latestIncomingKey
+ const key=thread?.latestIncomingKey,proof=current?.value?.readProof
  useEffect(()=>{if(feed.current&&!compact)feed.current.scrollTop=feed.current.scrollHeight},[thread,compact])
  useEffect(()=>{
-  if(!key||!incoming.current||thread?.readStatus==='read'||typeof IntersectionObserver==='undefined')return
+  if(!key||!proof||!incoming.current||thread?.readStatus==='read'||typeof IntersectionObserver==='undefined')return
   const controller=new AbortController();let sent=false
   const observer=new IntersectionObserver(entries=>{
    if(sent||document.visibilityState!=='visible'||!entries.some(e=>e.isIntersecting))return
    sent=true
-   appFetch('my-coach/chats',{coachId,key},'POST',{accountId,signal:controller.signal}).catch(()=>{})
+   appFetch('my-coach/chats',{coachId,key,proof},'POST',{accountId,signal:controller.signal}).catch(()=>{})
   },{threshold:0.1})
   observer.observe(incoming.current)
   return()=>{observer.disconnect();controller.abort()}
- },[key,thread,accountId,coachId,excludeId])
+ },[key,proof,thread,accountId,coachId,excludeId])
  if(!accountId)return null
  const name=localCoachText(getCoachPersona(coachId)?.name,lang)
  const records=(thread?.sessions||[]).filter(s=>s.id!==excludeId)
  const missing=records.filter(s=>!messages.some(m=>m.sessionId===s.id))
- return <section className={styles.chatThread} aria-label={t.history+' · '+name} data-coach-chat-history>
+ return <section className={styles.chatThread} aria-label={t.history+' · '+name} data-coach-chat-history data-chat-compact={compact?'true':undefined}>
   {!compact&&<><Link className={styles.threadBack} href={'/'+lang+'/app/messages?section=chats'} prefetch={false}>‹ {t.back}</Link><header className={styles.threadHeader}><CoachChatPortrait key={coachId} coachId={coachId}/><strong>{name}</strong></header></>}
   {!current&&<p role="status" className={styles.threadNote}>{t.loading}</p>}
   {current?.error&&<p role="alert" className={styles.threadNote}>{t.error} <button type="button" onClick={()=>{setState(null);setRetry(n=>n+1)}}>{t.retry}</button></p>}
   {current?.value&&<><div ref={feed} className={styles.threadFeed}>
-   {messages.map(m=><div key={m.key} ref={m.key===key?incoming:null} className={styles.bubble} data-role={m.role}>{m.text}<time dateTime={m.at}>{new Date(m.at).toLocaleDateString(lang)}</time></div>)}
-   {!messages.length&&!missing.length&&!compact&&<p className={styles.threadEmpty}>{t.empty}</p>}
+   {messages.map(m=><div key={m.key} ref={m.key===key?incoming:null} className={styles.bubble} data-role={m.role}>{m.text}<time dateTime={m.at}>{m.timeKnown?new Date(m.at).toLocaleString(lang,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):new Date(m.at).toLocaleDateString(lang)}</time></div>)}
+   {!messages.length&&!missing.length&&!compact&&!current.value.partial&&<p className={styles.threadEmpty}>{t.empty}</p>}
   </div>
   {missing.map(s=>{const href=protocolPageHref(lang,s.id);return href?<Link key={s.id} className={styles.threadArchive} href={href} prefetch={false}>{t.archive} · {new Date(s.at).toLocaleDateString(lang)}</Link>:null})}
   {(current.value.partial||thread?.truncated)&&<p className={styles.threadNote}>{t.partial} <Link href={'/'+lang+'/app/my-coaching-plan?tab=reports'} prefetch={false}>{t.all}</Link></p>}</>}

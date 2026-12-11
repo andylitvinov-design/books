@@ -63,7 +63,7 @@ export default function PersonalChats({locale='en',accountId,authStatus,onAuthRe
       <CoachChatPortrait key={coachId} coachId={coachId}/>
       <span className={styles.chatMain}><span className={styles.chatTop}><strong>{name}</strong><time dateTime={message?.at||latest.at}>{date(message?.at||latest.at)}</time></span>
        <span className={styles.chatBottom}><span className={styles.chatPreview}>{message?(message.role==='user'?label.you:'')+message.text:t[latest.state]}</span>
-        {readStatus==='unread'?<span className={styles.unreadDot} role="img" aria-label={label.unread} title={label.unread}/>:readStatus==='read'?<CheckCheck className={styles.readMark} size={17} role="img" aria-label={label.read}/>:null}
+        {readStatus==='unread'?<span className={styles.unreadDot} role="img" aria-label={label.unread} title={label.unread}/>:readStatus==='read'&&message?.role==='assistant'?<CheckCheck className={styles.readMark} size={17} role="img" aria-label={label.read}/>:null}
        </span>
       </span>
      </Link>

@@ -2290,3 +2290,11 @@
 }
 .root[data-coach-written-chat="true"] .voiceControls .voiceCenter{max-width:none!important;width:auto!important;height:auto!important;flex:1;justify-content:flex-start}
 .root[data-coach-written-chat="true"] [data-coach-written-channel]{font-size:14px;font-weight:650;white-space:normal}
+
+/* The voice introduction hides siblings globally. Keep the actual private
+   thread and explicit recovery visible only in the written channel. */
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"] > [data-coach-chat-history],
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"] > [data-coach-entry-recovery-panel]{
+ display:grid!important;flex:0 0 auto;min-width:0;width:min(calc(100% - 24px),650px);margin:8px auto;box-sizing:border-box
+}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"] .headerProfileControl{display:flex!important}
