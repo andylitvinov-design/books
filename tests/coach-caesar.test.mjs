@@ -328,3 +328,61 @@ test('fresh native Caesar bypasses only the redundant status preflight, not the 
  }
  assert.ok(start.indexOf("await current.videoEvidence.ready")<start.indexOf("stamp('frame')"))
 })
+
+import {createNativeCaesarMediaReceipt} from '../lib/coaching/native-caesar-media-receipt.mjs'
+
+test('Caesar media receipt records only bounded first timings and stops after local end',()=>{
+ let time=1000;const shots=[]
+ const r=createNativeCaesarMediaReceipt({now:()=>time,onChange:s=>shots.push(s)})
+ assert.deepEqual(shots[0],{status:'connecting'})
+ time=1010;r.mark('sdk')
+ time=1200;r.mark('token')
+ time=1400;r.mark('transport')
+ time=1500;r.mark('frame')
+ r.mark('token');r.mark('sessionToken');r.mark('transcript')
+ assert.equal(shots.at(-1).token,200);assert.equal(shots.at(-1).frame,500)
+ assert.equal(shots.at(-1).status,'live')
+ assert.equal(Object.hasOwn(shots.at(-1),'sessionToken'),false)
+ assert.equal(Object.hasOwn(shots.at(-1),'transcript'),false)
+ time=1600;r.scheduled(.2,{currentTime:.1,state:'running'})
+ r.mark('simliSpeaking');assert.equal(Object.hasOwn(shots.at(-1),'simliSpeaking'),false)
+ time=1680;r.mark('simliSent')
+ time=1950;r.mark('simliSpeaking')
+ assert.equal(shots.at(-1).geminiScheduled,700)
+ assert.equal(shots.at(-1).simliSent,680)
+ assert.equal(shots.at(-1).simliSpeaking,950)
+ r.finish('ended');const last=shots.at(-1),count=shots.length
+ assert.equal(last.status,'stopped');assert.equal(Object.isFrozen(last),true)
+ r.mark('frame');r.finish('failed','secret');assert.equal(shots.length,count)
+})
+
+test('media receipt does not correlate a later speech event after interruption and redacts errors',()=>{
+ let time=0;const shots=[]
+ const r=createNativeCaesarMediaReceipt({now:()=>time,onChange:s=>shots.push(s)})
+ r.scheduled(1,{currentTime:0,state:'suspended'})
+ assert.equal(Object.hasOwn(shots.at(-1),'geminiScheduled'),false)
+ r.scheduled(.1,{currentTime:0,state:'running'})
+ time=100;r.mark('simliSent');r.clear()
+ time=200;r.mark('simliSpeaking');assert.equal(Object.hasOwn(shots.at(-1),'simliSpeaking'),false)
+ r.finish('failed','private provider payload')
+ assert.deepEqual(shots.at(-1),{geminiScheduled:100,simliSent:100,status:'failed',reason:'AVATAR_UNAVAILABLE'})
+ const t=createNativeCaesarMediaReceipt({now:()=>time,onChange:s=>shots.push(s)})
+ t.mark('sdk',Infinity);t.mark('token',99999999)
+ assert.deepEqual(shots.at(-1),{status:'connecting'})
+ t.finish('failed','VIDEO_FRAME_UNAVAILABLE')
+ assert.equal(shots.at(-1).reason,'VIDEO_FRAME_UNAVAILABLE')
+})
+
+test('native Caesar keeps owner receipt after portrait shutdown without uploading private information',()=>{
+ const pilot=read('components/simli-dialogue-pilot.jsx'),host=read('components/anti-stress-native-rehearsal.jsx')
+ assert.ok(pilot.includes('current.receipt?.finish(status,reason)'))
+ assert.ok(pilot.includes("onSpeaking:()=>current.receipt?.mark('simliSpeaking')"))
+ assert.ok(pilot.includes("renderer.sendPcm16(bytes);stamp('simliSent')"))
+ assert.ok(pilot.includes('current.receipt?.scheduled(start,ctx)'))
+ assert.ok(pilot.includes('run.current?.receipt?.clear()'))
+ assert.ok(host.includes('const ownerSimliReceiptRun=ownerSimliEligible?active.current:null'))
+ assert.ok(host.includes('r.view!==viewRef.current||!r.ownerSimliAttempted||active.current&&active.current!==r'))
+ assert.ok(host.includes('setOwnerSimliReceipt(null);nativeWindow=r;attachView'))
+ assert.ok(host.includes('data-caesar-media-receipt'))
+ assert.ok(host.includes('Simli speech signal is not a measurement of lip movement.'))
+})
