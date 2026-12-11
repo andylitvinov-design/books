@@ -314,7 +314,9 @@ test('live coach logo returns to localized Holistic House home; Back keeps coach
   assert.ok(brand.includes('{...browseProps}'))
   assert.ok(!brand.includes('/coaching/sessions'))
   const back=ui.split('<Link className={styles.chooseCoach} ')[1]?.split('>')[0]
-  assert.ok(back?.includes("href={goalCoachHref(clarityCoachHref('/'+lang+'/my-coach',clarityDay||clarityCourseDay(selectedCourseId),activeCourseRunId),selectedCourseId)}"))
+  assert.ok(back?.includes("href={coachFeedBackHref(lang,goalCoachHref(clarityCoachHref('/'+lang+'/my-coach',clarityDay||clarityCourseDay(selectedCourseId),activeCourseRunId),selectedCourseId),feedOrigin,Boolean("))
+  assert.ok(back?.includes('showCoachProfile&&!entryRecoveryVisible&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!goalTopic&&!continueAcquaintance&&!restoredDraft'))
+  assert.ok(back?.includes('data-coach-feed-back='))
   assert.ok(ui.includes('const activeCourseRunId=restoredCourseRunId||courseRunId'))
   assert.ok(back?.includes('onClick={navigateBackToCoaches}'))
   assert.match(ui,/if\(!protocolSaved&&\(turnsRef\.current\.length>0\|\|speechRef\.current\?\.hasLiveSession\?\.\(\)\)\)\{event\.preventDefault\(\);endWithProtocol\(\)\}/)
