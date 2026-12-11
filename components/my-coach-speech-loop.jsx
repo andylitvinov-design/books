@@ -102,6 +102,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     earlySpeechRef.current=null
   }
   const bargeRecoveryRef=useRef({generation:-1,retries:0})
+  const bargeProbeGenerationRef=useRef(null)
   const captureRetryRef=useRef({generation:-1,retries:0})
   const sttRecoveryRef=useRef({generation:-1,retries:0})
   const earlySpeechRef=useRef(null) // one authorized early sentence, no second model call
@@ -185,6 +186,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
   }
   function silence(){
     generationRef.current+=1;outputEpochRef.current+=1;activeRef.current=false
+    bargeProbeGenerationRef.current=null
     clearEarlySpeech();endpointPolicyRef.current.reset()
     if(speechTimerRef.current)clearTimeout(speechTimerRef.current)
     speechTimerRef.current=null;blockedResumeRef.current=null;utteranceRef.current=null
@@ -267,18 +269,21 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
   stopRef.current=stopVoice
   pauseRef.current=pauseSession
 
-  function restoreCoachVolume(){
-    try{cloudPlayerRef.current?.setVolume?.(1)}catch{}
-    try{if(introPlayerRef.current?.audio)introPlayerRef.current.audio.volume=1}catch{}
-    try{if(!outputMutedRef.current&&speakingRef.current&&window.speechSynthesis?.paused)window.speechSynthesis.resume()}catch{}
-  }
-  function duckCoachVolume(){
-    try{cloudPlayerRef.current?.setVolume?.(0.08)}catch{}
-    try{if(introPlayerRef.current?.audio)introPlayerRef.current.audio.volume=0.08}catch{}
-    try{if(speakingRef.current&&utteranceRef.current)window.speechSynthesis?.pause?.()}catch{}
+  function setCoachBargeProbe(generation,muted){
+    if(!activeRef.current||generationRef.current!==generation)return
+    bargeProbeGenerationRef.current=muted?generation:null
+    // MediaElement.muted also works on iOS routes which ignore volume writes.
+    // This probe never changes the user's explicit speaker-mute preference.
+    try{cloudPlayerRef.current?.setProbeMuted?.(muted)}catch{}
+    try{introPlayerRef.current?.setProbeMuted?.(muted)}catch{}
+    try{if(speakingRef.current&&utteranceRef.current){
+      if(muted)window.speechSynthesis?.pause?.()
+      else if(!outputMutedRef.current&&window.speechSynthesis?.paused)window.speechSynthesis.resume()
+    }}catch{}
   }
   function cancelOutgoingCoachSpeech(){
     outputEpochRef.current+=1
+    bargeProbeGenerationRef.current=null
     if(earlySpeechRef.current?.timer!=null)window.clearTimeout(earlySpeechRef.current.timer)
     // Cancel ONLY the outgoing player and vendor fetch: never release the
     // already-capturing client microphone or the original Play audio context.
@@ -319,8 +324,8 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     // The existing Mic control can interrupt playback before listening.
     if(privateResume)return
     // One captured track with browser echoCancellation=true is sampled only
-    // locally while the coach speaks. A short duck confirms user voice rather
-    // than the loudspeaker echo. Unsupported Safari stays on the manual Mic.
+    // locally while the coach speaks. A silent probe distinguishes sustained
+    // client speech from speaker echo. Unsupported Safari keeps manual Mic.
     if(bargeRecoveryRef.current.generation!==generation)
       bargeRecoveryRef.current={generation,retries:0}
     if(!activeRef.current||generationRef.current!==generation||
@@ -352,8 +357,8 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
           else if(state==='hearing'){clientCapture=true;setNotice(t.audioHearing)}
           else if(state==='recovering'){setNotice(t.captureRetry)}
         },
-        onCandidate:()=>{if(phaseRef.current==='speaking')duckCoachVolume()},
-        onCandidateExpired:()=>{if(phaseRef.current==='speaking')restoreCoachVolume()},
+        onCandidate:()=>setCoachBargeProbe(monitorGeneration,true),
+        onCandidateExpired:()=>setCoachBargeProbe(monitorGeneration,false),
         onSpeechDetected:()=>{
           if(!activeRef.current||generationRef.current!==monitorGeneration)return
           interrupted=true
@@ -362,13 +367,14 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
           questionPending=/[?？]/u.test(lastSpokenCoachRef.current)
           // Transfer this live mic capture to the new request epoch, including
           // interruptions while early voice and model tokens overlap.
-          if(['loading','speaking'].includes(interruptedPhase))
-            interruptedRef.current?.(lastSpokenCoachRef.current)
           monitorGeneration=generationRef.current+1
           generationRef.current=monitorGeneration
-          clearEarlySpeech()
-          cancelRef.current?.()
+          // Stop the old output before Director/UI callbacks; keep this recorder.
           cancelOutgoingCoachSpeech()
+          clearEarlySpeech()
+          if(['loading','speaking'].includes(interruptedPhase))
+            interruptedRef.current?.(lastSpokenCoachRef.current)
+          cancelRef.current?.()
           changePhase('listening')
           setNotice(t.audioHearing)
         },
@@ -397,7 +403,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
           // Playback continues while the monitor recovers. A dead automatic
           // monitor must be visible and the green mic still interrupts by tap.
           if(!interrupted&&!clientCapture&&phaseRef.current!=='listening'){
-            restoreCoachVolume()
+            setCoachBargeProbe(monitorGeneration,false)
             const recovery=bargeRecoveryRef.current
             if(['MIC_CAPTURE','MIC_NO_SIGNAL'].includes(code)&&
                recovery.generation===monitorGeneration&&recovery.retries<1&&
@@ -1170,6 +1176,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
       voice.onstart=()=>{
         if(utteranceRef.current!==voice||!live())return
         if(speechTimerRef.current)clearTimeout(speechTimerRef.current)
+        if(bargeProbeGenerationRef.current===generation)try{synth.pause?.()}catch{}
         setNotice(t.deviceFallback);changePhase('speaking')
         speechTimerRef.current=setTimeout(()=>{
           if(utteranceRef.current!==voice)return
@@ -1262,7 +1269,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
         // Safari streams audio progressively instead of waiting for a
         // complete MP3 Blob and WebAudio decode.
         introPlayerRef.current=startDirectCoachIntroAudio(url,{
-          muted:outputMutedRef.current,
+          muted:outputMutedRef.current,probeMuted:bargeProbeGenerationRef.current===generation,
           onStart:()=>{
             if(live()&&!controller.signal.aborted){audioStarted=true;setNotice('');changePhase('speaking')}
           },
@@ -1319,7 +1326,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
           try{performance.measure?.('hh-coach-tts-headers',{start:synthesisStartedAt,end:performance.now()})}
           catch{/* Unsupported Performance API: keep audio playing. */}
         cloudPlayerRef.current=startCoachingMp3Playback(response,{
-          muted:outputMutedRef.current,
+          muted:outputMutedRef.current,probeMuted:bargeProbeGenerationRef.current===generation,
           audioElement:primedAudioRef.current,
           audioContext:audioContextRef.current,
           onLevel:level=>{if(live())levelRef.current?.(level)},
