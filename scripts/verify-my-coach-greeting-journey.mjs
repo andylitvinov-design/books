@@ -434,6 +434,16 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await settingsDialog.waitFor()
     const dialogBox=await settingsDialog.boundingBox()
     assert.ok(dialogBox&&Math.abs(dialogBox.width-390)<=1.5,'Settings dialog spans the mobile screen')
+    const quickSettings=settingsDialog.locator('[data-coach-settings-quick]')
+    assert.equal(await quickSettings.isVisible(),true,'Key settings open directly without a tab')
+    assert.deepEqual(await quickSettings.locator('[data-coach-quick-skill]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-coach-quick-skill'))),['emotion','sexuality','empathy','humor','structure'])
+    assert.deepEqual(await quickSettings.locator('[data-coach-quick-score]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-coach-quick-score'))),['depth','action','imagery','reply_length','voice-pace','voice-warmth'])
+    for(const control of await quickSettings.locator('input,select').all()){
+      const box=await control.boundingBox();assert.ok(box&&box.height>=44,'Quick control has a mobile touch target');assert.equal(await control.isDisabled(),true,'Unavailable account settings cannot be edited')
+    }
+    assert.equal(await settingsDialog.locator('[data-coach-settings-tab="skills"]').isVisible(),false)
+    await settingsDialog.locator('[data-coach-settings-advanced]').click()
+    assert.equal(await quickSettings.count(),0)
     const settingsTabs=['skills','characteristics','voice']
     assert.deepEqual(await settingsDialog.getByRole('tab').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-settings-tab'))),settingsTabs)
     const assertSettingsTab=async selected=>{
@@ -487,6 +497,45 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await settingsDialog.locator('header button').click()
     await settingsDialog.waitFor({state:'hidden'})
     assert.equal(await settingsTrigger.getAttribute('aria-expanded'),'false')
+    // Separate synthetic ready-account visit: no production writes or provider calls.
+    let settingsRecord=null
+    await page.route('**/api/app/my-coach/dialogue-skills?*',async route=>{
+      const request=route.request(),url=new URL(request.url()),mode=url.searchParams.get('mode')
+      assert.equal(request.headers()['x-hh-account-id'],account)
+      const identity={accountId:account,personaId:url.searchParams.get('personaId'),mode}
+      if(request.method()==='POST'){
+        const body=request.postDataJSON()
+        assert.equal(body.action,'save');assert.equal(body.expectedVersion,null)
+        assert.equal(body.settings.depth,9);assert.equal(body.voicePreferences.pace,7)
+        settingsRecord={version:'11111111-1111-4111-8111-111111111111',settings:body.settings,characteristics:body.characteristics,voicePreferences:body.voicePreferences}
+        return route.fulfill({json:{...identity,...settingsRecord,saved:true}})
+      }
+      return route.fulfill({json:{...identity,...(settingsRecord||{version:null,settings:null,characteristics:{},voicePreferences:{}})}})
+    })
+    await settingsTrigger.click()
+    await settingsDialog.locator('[data-coach-skill-save]:enabled').waitFor()
+    // Normal account view at an iPhone-like browser viewport; small screens
+    // retain scrolling rather than reducing touch targets.
+    const geometry=await settingsDialog.evaluate(el=>{
+      const q=el.querySelector('[data-coach-settings-quick]').getBoundingClientRect(),a=el.querySelector('[data-coach-settings-actions]').getBoundingClientRect(),d=el.getBoundingClientRect()
+      return {quickBottom:q.bottom,actionsTop:a.top,actionsBottom:a.bottom,dialogBottom:d.bottom,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}
+    })
+    assert.ok(geometry.quickBottom<=geometry.actionsTop+1&&geometry.actionsBottom<=geometry.dialogBottom+1,'Normal quick editor fits the initial viewport: '+JSON.stringify(geometry))
+    assert.ok(geometry.scrollWidth<=geometry.clientWidth+1,'No horizontal settings overflow')
+    await settingsDialog.locator('[data-coach-quick-score="depth"]').selectOption('9')
+    await settingsDialog.locator('[data-coach-quick-score="voice-pace"]').selectOption('7')
+    await settingsDialog.locator('[data-coach-skill-save]').click()
+    await settingsDialog.locator('[data-coach-skill-save]:enabled').waitFor()
+    assert.ok(settingsRecord,'Quick controls save through existing account route')
+    await settingsDialog.locator('header button').click()
+    await settingsDialog.waitFor({state:'hidden'})
+    await settingsTrigger.click()
+    await settingsDialog.locator('[data-coach-skill-save]:enabled').waitFor()
+    assert.equal(await settingsDialog.locator('[data-coach-quick-score="depth"]').inputValue(),'9')
+    assert.equal(await settingsDialog.locator('[data-coach-quick-score="voice-pace"]').inputValue(),'7')
+    await settingsDialog.locator('header button').click()
+    await settingsDialog.waitFor({state:'hidden'})
+    await page.unroute('**/api/app/my-coach/dialogue-skills?*')
     const assertStableGreetingGeometry=async()=>{
       const actual=await greetingGeometry()
       for(let i=0;i<actual.length;i++)for(let j=0;j<4;j++){

@@ -1,3 +1,4 @@
+import './coach-manifest-and-standard-scenario.test.mjs'
 import './coach-module-dion.test.mjs'
 import './coach-module-readiness.test.mjs'
 import {inspectCoachModuleReadiness} from '../scripts/check-coach-module-readiness.mjs'

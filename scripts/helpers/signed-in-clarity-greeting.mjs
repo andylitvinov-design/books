@@ -270,6 +270,31 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await toggle.click()
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
+   // The current draft opens first; reviewed fields are intentionally hidden
+   // until their tab is selected. Exercise the three independent views.
+   const protocolTabs=protocol.getByRole('tablist')
+   await expect(protocolTabs.getByRole('tab')).toHaveCount(3)
+   const draftTab=protocolTabs.locator('[data-native-protocol-tab="draft"]')
+   const finalTab=protocolTabs.locator('[data-native-protocol-tab="final"]')
+   const previousTab=protocolTabs.locator('[data-native-protocol-tab="previous"]')
+   const draftPanel=protocol.locator('[data-native-protocol-tab-panel="draft"]')
+   const finalPanel=protocol.locator('[data-native-protocol-tab-panel="final"]')
+   const previousPanel=protocol.locator('[data-native-protocol-tab-panel="previous"]')
+   await expect(draftTab).toHaveAttribute('aria-selected','true')
+   await expect(draftPanel).toBeVisible()
+   await expect(finalPanel).toBeHidden()
+   await expect(previousPanel).toBeHidden()
+   await expect(draftPanel.locator('[data-native-draft-answer]')).toHaveCount(0)
+   await previousTab.click()
+   await expect(previousTab).toHaveAttribute('aria-selected','true')
+   await expect(previousPanel).toBeVisible()
+   await expect(draftPanel).toBeHidden()
+   await expect(finalPanel).toBeHidden()
+   await finalTab.click()
+   await expect(finalTab).toHaveAttribute('aria-selected','true')
+   await expect(finalPanel).toBeVisible()
+   await expect(draftPanel).toBeHidden()
+   await expect(previousPanel).toBeHidden()
    if(program==='anti-stress'){
     // The fresh Deep Rest release omits legacy reflection but adds a separate
     // readiness-to-finish field. Admission denial must leave every visible value empty,

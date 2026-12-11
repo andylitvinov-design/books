@@ -26,7 +26,12 @@ const testConsent={freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
 const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',locale='en',personaId='alex',text='',revision='',phase='',blocked=false,portraitTarget=null,autoStart=false,onAutoAttempt},ref){
   const t=copy[locale]||copy.en
   const endpoint=portraitTarget?nativeOwnerEndpoint:adminEndpoint
+  const automatic=autoStart===true&&Boolean(portraitTarget)&&target==='coach'
+  // Only the native fresh Caesar host supplies this one-shot admission callback.
+  // The POST start route itself rechecks identity, window, provider and quota.
+  const directOwnerStart=automatic&&personaId==='caesar'&&['ru','en'].includes(locale)&&typeof onAutoAttempt==='function'
   const [available,setAvailable]=useState(false),[checked,setChecked]=useState(false),[consent,setConsent]=useState(false),[state,setState]=useState('idle'),[failure,setFailure]=useState('')
+  const [startupTiming,setStartupTiming]=useState(null)
   const video=useRef(null),audio=useRef(null),run=useRef(null),mounted=useRef(false)
   function report(value){if(mounted.current)setState(value)}
   function stop(current=run.current,status='ended'){
@@ -61,17 +66,24 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   useEffect(()=>{
     mounted.current=true
     const controller=new AbortController()
-    // Readiness only; no token, synthesis or provider request.
-    const readiness=endpoint===nativeOwnerEndpoint?post(endpoint,{action:'status'},controller.signal):fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal})
-    readiness.then(r=>r.ok?r.json():null).then(data=>{if(!controller.signal.aborted){setAvailable(data?.[target]===true);setChecked(true)}}).catch(error=>{if(!controller.signal.aborted){setFailure(error?.message||'AVATAR_UNAVAILABLE');setChecked(true)}})
+    // Automatic native Caesar already has the exact fresh voice run.
+    // Arm local media without a second authentication/window round trip.
+    // This is NOT provider admission: start(true) still requires onAutoAttempt
+    // and the same authoritative POST start. Manual/other pilots keep preflight.
+    if(directOwnerStart){
+      setAvailable(true);setChecked(false)
+    }else{
+      setAvailable(false);setChecked(false)
+      const readiness=endpoint===nativeOwnerEndpoint?post(endpoint,{action:'status'},controller.signal):fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal})
+      readiness.then(r=>r.ok?r.json():null).then(data=>{if(!controller.signal.aborted){setAvailable(data?.[target]===true);setChecked(true)}}).catch(error=>{if(!controller.signal.aborted){setFailure(error?.message||'AVATAR_UNAVAILABLE');setChecked(true)}})
+    }
     const hide=()=>{if(document.hidden)stop()}
     const leave=()=>stop()
     document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',leave)
     return()=>{mounted.current=false;controller.abort();stop();document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',leave)}
-  },[target,endpoint])
+  },[target,endpoint,directOwnerStart])
   useEffect(()=>{stop();setConsent(false)},[revision,text,personaId,locale])
   useEffect(()=>{if(blocked||phase==='paused'||phase==='idle')stop()},[blocked,phase])
-  const automatic=autoStart===true&&Boolean(portraitTarget)&&target==='coach'
   useEffect(()=>{
     if(automatic&&available&&!blocked&&ownerSimliPhaseAllowsConnection(phase)&&state==='idle')void start(true)
   },[automatic,available,blocked,phase,state])
@@ -82,6 +94,16 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     let settleStart
     const current={controller:new AbortController(),stopped:false,startSettled:new Promise(resolve=>{settleStart=resolve})}
     run.current=current;setFailure('');report('connecting')
+    // Local diagnostic only, cumulative milliseconds from this one start.
+    // No identifiers, speech, tokens, provider requests or telemetry upload.
+    const startTime=directOwnerStart?performance.now():null
+    const timing={}
+    if(directOwnerStart)setStartupTiming(null)
+    const stamp=stage=>{
+      if(startTime===null||current.stopped||run.current!==current||!mounted.current)return
+      timing[stage]=Math.max(0,Math.min(180000,Math.round(performance.now()-startTime)))
+      setStartupTiming({...timing})
+    }
     // Count startup time against the browser budget, not only playback.
     current.timer=setTimeout(()=>stop(current),automatic?OWNER_NATIVE_CAESAR_VIDEO_SECONDS*1000:55000)
     try{
@@ -98,14 +120,17 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       }
       const sdk=await import('simli-client')
       if(current.stopped)return
+      stamp('sdk')
       current.tokenRequested=true
       const response=await post(endpoint,{action:'start-dialogue',provider:'simli',target,...testConsent},signal)
       const session=await response.json()
       if(session.target!==target||typeof session.sessionToken!=='string')throw Error('AVATAR_ROLE_MISMATCH')
       if(current.stopped)return
+      stamp('token')
       const renderer=await connectSimliAvatar({sdk,sessionToken:session.sessionToken,video:video.current,audio:audio.current,signal,silentOutput:target==='coach',onDisconnect:()=>{if(mounted.current)setFailure('SIMLI_TRANSPORT_CLOSED');stop(current,'failed')}})
       current.renderer=renderer
       if(current.stopped)return
+      stamp('transport')
       if(target==='coach'){
         // A token and SDK connection are not evidence of moving video frames.
         current.relay=createSimliSpeechRelay(renderer,{recoverLatePackets:automatic,onFailure:reason=>{if(mounted.current)setFailure(reason);stop(current,'failed')}})
@@ -124,6 +149,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
         void Promise.resolve().then(()=>element.play()).catch(()=>{})
         await current.videoEvidence.ready
         if(current.stopped||run.current!==current)return
+        stamp('frame')
         report('playing')
       }else{
         report('playing')
@@ -153,7 +179,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   }
   const videoStatus=state==='playing'?'live':state==='recovering'?'recovering':state==='ended'?'ended':failure==='RATE_LIMITED'?'rate':state==='unconfirmed'?'unconfirmed':failure==='OWNER_VOICE_WINDOW_REQUIRED'?'window':failure==='ACCESS_DENIED'||failure==='FREE_PILOT_DISABLED'?'unavailable':failure||state==='failed'||checked&&!available?'failed':'connecting'
   const statusCopy={ru:{live:'Живое видео · Simli',recovering:'Восстанавливаем видео · голос продолжается',ended:'Видеотест завершён · голос продолжается',unconfirmed:'Видео остановлено · повтор пока недоступен',rate:'Лимит видеотеста · продолжаем голосом',window:'Видеотесту требуется новая допустимая сессия',unavailable:'Видеотест недоступен для этого аккаунта',failed:'Не удалось подключить видео · только голос',connecting:'Подключаем живое видео…'},en:{live:'Live video · Simli',recovering:'Recovering video · voice continues',ended:'Video test ended · voice continues',unconfirmed:'Video stopped · retry unavailable',rate:'Video test limit · voice continues',window:'Video requires a new eligible session',unavailable:'Video test unavailable for this account',failed:'Could not connect video · voice only',connecting:'Connecting live video…'},es:{live:'Vídeo en directo · Simli',recovering:'Recuperando vídeo · continúa la voz',ended:'Prueba finalizada · continúa la voz',unconfirmed:'Vídeo detenido · reintento no disponible',rate:'Límite de prueba · continúa la voz',window:'El vídeo requiere una sesión nueva elegible',unavailable:'Prueba no disponible para esta cuenta',failed:'No se pudo conectar el vídeo · solo voz',connecting:'Conectando vídeo en directo…'}}
-  const statusElement=automatic?createPortal(<small role="status" data-owner-simli-dialogue="coach" data-caesar-video-status={videoStatus} data-caesar-video-failure={['SIMLI_MUTE_LOCK_UNAVAILABLE','SIMLI_TRANSPORT_CLOSED','SIMLI_PCM_CLOCK','SIMLI_PCM_SCOPE_LOST','SIMLI_PCM_QUEUE','SIMLI_PCM_SEND_FAILED','VIDEO_FRAME_UNAVAILABLE','RATE_LIMITED','OWNER_VOICE_WINDOW_REQUIRED','ACCESS_DENIED','FREE_PILOT_DISABLED','AVATAR_UNAVAILABLE'].includes(failure)?failure:undefined} style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{(statusCopy[locale]||statusCopy.en)[videoStatus]}</small>,portraitTarget):null
+  const statusElement=automatic?createPortal(<small role="status" data-owner-simli-dialogue="coach" data-caesar-video-status={videoStatus} data-caesar-sdk-ms={startupTiming?.sdk} data-caesar-token-ms={startupTiming?.token} data-caesar-transport-ms={startupTiming?.transport} data-caesar-frame-ms={startupTiming?.frame} data-caesar-video-failure={['SIMLI_MUTE_LOCK_UNAVAILABLE','SIMLI_TRANSPORT_CLOSED','SIMLI_PCM_CLOCK','SIMLI_PCM_SCOPE_LOST','SIMLI_PCM_QUEUE','SIMLI_PCM_SEND_FAILED','VIDEO_FRAME_UNAVAILABLE','RATE_LIMITED','OWNER_VOICE_WINDOW_REQUIRED','ACCESS_DENIED','FREE_PILOT_DISABLED','AVATAR_UNAVAILABLE'].includes(failure)?failure:undefined} style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{(statusCopy[locale]||statusCopy.en)[videoStatus]}</small>,portraitTarget):null
   if(!available)return statusElement
   const busy=['connecting','playing','recovering','stopping','unconfirmed'].includes(state)
   const visibleMedia=state==='connecting'||state==='playing'||state==='recovering'

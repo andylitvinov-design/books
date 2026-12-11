@@ -478,14 +478,16 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  const duration=greeting.slice(greeting.indexOf(' const sessionSeconds='),greeting.indexOf(' const publicExpressCoach='))
  assert.ok(duration.startsWith(' const sessionSeconds=')&&duration.includes('const durationLabel='))
  const project=Function('businessLesson','businessDaybookCoachBlueprint','freshIntroduction','sessionProgram',
-  'CLARITY_COURSE_SECONDS','ANTI_STRESS_SESSION_SECONDS','mainEntry','selectedTopic','clarityCourseDay','actions','clockText','primaryLabel','lang',
+  'CLARITY_COURSE_SECONDS','ANTI_STRESS_SESSION_SECONDS','mainEntry','selectedTopic','clarityCourseDay','actions','clockText','primaryLabel','lang','modularScenario','STANDARD_SCENARIO_SECONDS',
   duration+'\nreturn {sessionSeconds,remainingSeconds}')
  const run=(overrides={})=>project(overrides.businessLesson??null,()=>({durationSeconds:1200}),
   overrides.freshIntroduction??false,overrides.program??'clarity',CLARITY_COURSE_SECONDS,ANTI_STRESS_SESSION_SECONDS,
-  overrides.entry??{kind:'new'},'clarity_day_1',id=>id==='clarity_day_1'?1:0,{minutes:String,remaining:String},String,'selected session','en')
+  overrides.entry??{kind:'new'},'clarity_day_1',id=>id==='clarity_day_1'?1:0,{minutes:String,remaining:String},String,'selected session','en',overrides.modularScenario??null,1200)
  assert.deepEqual(run(),{sessionSeconds:1200,remainingSeconds:null})
  assert.equal(run({program:'anti-stress'}).sessionSeconds,900)
  assert.equal(run({program:'goal'}).sessionSeconds,null)
+ assert.deepEqual(run({program:'goal',modularScenario:{id:'fixture-standard'}}),{sessionSeconds:1200,remainingSeconds:null})
+ assert.equal(run({program:'goal',freshIntroduction:true,modularScenario:{id:'fixture-standard'}}).sessionSeconds,1200)
  assert.equal(run({businessLesson:{id:'business_step_1'}}).sessionSeconds,1200)
  assert.equal(run({freshIntroduction:true}).sessionSeconds,null)
  const entry={kind:'resume',item:{courseSessionId:'clarity_day_1',courseRunId:'bound-run',
@@ -516,7 +518,8 @@ test('switching coach portraits preserves public presentation and explicit cours
   clarityDay:null,courseRunId:null,goalTopic:null,businessLesson:null,businessRunId:null,
   touchOrigin:ref(null),shortGreetingReveal:ref(null),clearTimeout:()=>{},audioRun:ref(0),
   detachAudio:ref(()=>{}),player:ref(null),setGreetingStarted:()=>{},setPhase:()=>{},setError:()=>{},setAudioActive:()=>{},
-  goalCoachHref:(href,id)=>href+'&goalCourse='+id,window:{location:{origin:'https://example.test'}},
+  goalCoachHref:(href,id)=>href+'&goalCourse='+id,coachFeedProfileHref,isCoachFeedOrigin,
+  window:{location:{origin:'https://example.test',pathname:'/ru/coaching/sessions',search:'?coach=merlin',hash:''}},
   program:'clarity',restoredTopic:null,INTRODUCTORY_COACH_SESSION_ID:'introductory',clarityCourseDay:topic=>topic==='clarity_day_2'?2:null,
  }
  const scenarios=[
@@ -529,13 +532,15 @@ test('switching coach portraits preserves public presentation and explicit cours
   [{quickLanding:false,catalogIntroEntry:false,goalTopic:{id:'goal_v2_1'}},{goalCourse:'goal_v2_1'}],
   [{quickLanding:false,catalogIntroEntry:false,businessLesson:{id:'business_1'},businessRunId:'business-run'},{businessCourse:'business_1',businessRunId:'business-run'}],
  ]
- for(const lang of ['ru','en','es'])for(const direction of [-1,1])for(const [overrides,expected] of scenarios){
+ for(const lang of ['ru','en','es'])for(const direction of [-1,1])for(const fromFeed of [false,true])for(const [overrides,expected] of scenarios){
   const pushes=[]
-  run({...base,lang,switching:ref(false),...overrides,router:{push:href=>pushes.push(href)}},direction)
+  const location={origin:'https://example.test',pathname:'/'+lang+'/coaching/sessions',search:'?coach=merlin',hash:fromFeed?'#coach-feed':''}
+  run({...base,lang,window:{location},switching:ref(false),...overrides,router:{push:href=>pushes.push(href)}},direction)
   assert.equal(pushes.length,1)
   const url=new URL(pushes[0],'https://example.test')
   assert.equal(url.pathname,'/'+lang+'/coaching/sessions')
   assert.deepEqual(Object.fromEntries(url.searchParams),{coach:direction===1?'mira':'alex',...expected})
+  assert.equal(url.hash,fromFeed&&overrides.quickLanding?'#coach-feed':'','Feed origin survives only unbound presentation switching')
  }
 })
 

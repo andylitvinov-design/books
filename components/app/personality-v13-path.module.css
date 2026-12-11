@@ -90,3 +90,8 @@
 .resultLink{display:flex;align-items:center;gap:6px;min-height:44px;color:#075238;font-size:14px;font-weight:700}
 .report .resultDisclosure{min-width:0;border-top:1px solid #d9b77b60}
 .report .resultDisclosure>summary{font-size:14px;line-height:1.4}
+
+/* The expanded lesson owns its action in normal document flow; never cover the test list. */
+.page .primary.lessonAction{margin-top:10px;min-height:50px;padding-inline:12px;font-size:15px;white-space:normal}
+.page .primary.lessonAction svg{flex:none}
+.page .primary:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}

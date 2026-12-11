@@ -20,3 +20,7 @@
 .panel .protocolTabPanel[hidden]{display:none!important}
 .protocolTabPanel{min-width:0}
 .protocolTabPanel:focus-visible{outline:2px solid #176E6E;outline-offset:2px}
+
+/* Keep all three labels on a single line on narrow phones. */
+.panel .protocolTabs button{font-size:clamp(10px,2.85vw,13px);padding-inline:3px;white-space:nowrap;overflow-wrap:normal}
+.draftTransfer{border-left:2px solid var(--hh-light-border,#E9DFD1);padding:4px 8px;margin:4px 0 10px;font-size:.87em}.draftTransfer small{color:#17634c;font-weight:600}.draftTransfer[data-native-draft-transfer='pending'] small{color:#62786f}.draftOriginal{overflow-wrap:anywhere;font-size:.9em}
