@@ -6,6 +6,7 @@ import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
 import {createSimliSpeechRelay,ownerSimliPhaseAllowsConnection} from '@/lib/coaching/simli-speech-relay.mjs'
 import {GeminiLivePcmResampler} from '@/lib/coaching/gemini-live-transport.mjs'
 import {OWNER_NATIVE_CAESAR_VIDEO_SECONDS} from '@/lib/coaching/live-avatar-pilot.mjs'
+import {createNativeCaesarMediaReceipt} from '@/lib/coaching/native-caesar-media-receipt.mjs'
 const adminEndpoint='/api/admin/coach-live-avatar'
 const nativeOwnerEndpoint='/api/app/my-coach/owner-caesar-video'
 const copy={
@@ -23,7 +24,7 @@ async function post(endpoint,body,signal){
   return response
 }
 const testConsent={freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
-const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',locale='en',personaId='alex',text='',revision='',phase='',blocked=false,portraitTarget=null,autoStart=false,onAutoAttempt},ref){
+const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',locale='en',personaId='alex',text='',revision='',phase='',blocked=false,portraitTarget=null,autoStart=false,onAutoAttempt,onDiagnostics},ref){
   const t=copy[locale]||copy.en
   const endpoint=portraitTarget?nativeOwnerEndpoint:adminEndpoint
   const automatic=autoStart===true&&Boolean(portraitTarget)&&target==='coach'
@@ -34,9 +35,10 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   const [startupTiming,setStartupTiming]=useState(null)
   const video=useRef(null),audio=useRef(null),run=useRef(null),mounted=useRef(false)
   function report(value){if(mounted.current)setState(value)}
-  function stop(current=run.current,status='ended'){
+  function stop(current=run.current,status='ended',reason=null){
     if(!current||current.stopped)return
     current.stopped=true
+    current.receipt?.finish(status,reason)
     clearTimeout(current.timer);clearInterval(current.pacer)
     current.relay?.close()
     current.videoEvidence?.stop()
@@ -58,9 +60,13 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   }
   useImperativeHandle(ref,()=>({
     schedule:(samples,start,ctx,canSend)=>{
-      if(typeof canSend==='function')run.current?.relay?.schedule(samples,start,ctx,canSend)
+      const current=run.current
+      if(typeof canSend==='function'&&current?.relay&&!current.stopped){
+        current.receipt?.scheduled(start,ctx)
+        current.relay.schedule(samples,start,ctx,canSend)
+      }
     },
-    clear:()=>run.current?.relay?.clear(),
+    clear:()=>{run.current?.receipt?.clear();run.current?.relay?.clear()},
     stop:()=>stop(),
   }),[])
   useEffect(()=>{
@@ -94,16 +100,14 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     let settleStart
     const current={controller:new AbortController(),stopped:false,startSettled:new Promise(resolve=>{settleStart=resolve})}
     run.current=current;setFailure('');report('connecting')
-    // Local diagnostic only, cumulative milliseconds from this one start.
-    // No identifiers, speech, tokens, provider requests or telemetry upload.
-    const startTime=directOwnerStart?performance.now():null
-    const timing={}
-    if(directOwnerStart)setStartupTiming(null)
-    const stamp=stage=>{
-      if(startTime===null||current.stopped||run.current!==current||!mounted.current)return
-      timing[stage]=Math.max(0,Math.min(180000,Math.round(performance.now()-startTime)))
-      setStartupTiming({...timing})
-    }
+    // Keep the existing DOM timing attributes and pass a bounded receipt
+    // to the exact native host so a failed/unmounted portrait is diagnosable.
+    current.receipt=directOwnerStart?createNativeCaesarMediaReceipt({onChange:receipt=>{
+      if(run.current!==current)return
+      if(mounted.current)setStartupTiming(receipt)
+      try{onDiagnostics?.(receipt)}catch{}
+    }}):null
+    const stamp=stage=>{if(!current.stopped&&run.current===current)current.receipt?.mark(stage)}
     // Count startup time against the browser budget, not only playback.
     current.timer=setTimeout(()=>stop(current),automatic?OWNER_NATIVE_CAESAR_VIDEO_SECONDS*1000:55000)
     try{
@@ -127,13 +131,14 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       if(session.target!==target||typeof session.sessionToken!=='string')throw Error('AVATAR_ROLE_MISMATCH')
       if(current.stopped)return
       stamp('token')
-      const renderer=await connectSimliAvatar({sdk,sessionToken:session.sessionToken,video:video.current,audio:audio.current,signal,silentOutput:target==='coach',onDisconnect:()=>{if(mounted.current)setFailure('SIMLI_TRANSPORT_CLOSED');stop(current,'failed')}})
+      const renderer=await connectSimliAvatar({sdk,sessionToken:session.sessionToken,video:video.current,audio:audio.current,signal,silentOutput:target==='coach',onSpeaking:()=>current.receipt?.mark('simliSpeaking'),onDisconnect:()=>{if(mounted.current)setFailure('SIMLI_TRANSPORT_CLOSED');stop(current,'failed','SIMLI_TRANSPORT_CLOSED')}})
       current.renderer=renderer
       if(current.stopped)return
       stamp('transport')
       if(target==='coach'){
         // A token and SDK connection are not evidence of moving video frames.
-        current.relay=createSimliSpeechRelay(renderer,{recoverLatePackets:automatic,onFailure:reason=>{if(mounted.current)setFailure(reason);stop(current,'failed')}})
+        const relayRenderer=current.receipt?{sendPcm16(bytes){renderer.sendPcm16(bytes);stamp('simliSent')},interrupt:()=>renderer.interrupt()}:renderer
+        current.relay=createSimliSpeechRelay(relayRenderer,{recoverLatePackets:automatic,onFailure:reason=>{if(mounted.current)setFailure(reason);stop(current,'failed',reason)}})
         // Safari may suspend a completely transparent inline video. Keep the
         // pending layer on screen and explicitly request muted playback.
         const element=video.current
@@ -143,7 +148,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
           // Safari may temporarily pause an attached track. One local play
           // request per recovery, never another provider token or SDK start.
           if(recovering&&element.paused)void Promise.resolve().then(()=>element.play()).catch(()=>{})
-        },onFailure:()=>{if(mounted.current)setFailure('VIDEO_FRAME_UNAVAILABLE');stop(current,'failed')}})
+        },onFailure:()=>{if(mounted.current)setFailure('VIDEO_FRAME_UNAVAILABLE');stop(current,'failed','VIDEO_FRAME_UNAVAILABLE')}})
         // LiveKit may also be calling play(); AbortError from competing
         // requests is not a dead stream. Let the frame watchdog decide.
         void Promise.resolve().then(()=>element.play()).catch(()=>{})
@@ -171,7 +176,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       // If token allocation or SDK startup failed, provider cleanup cannot
       // be proven by the UI. Do not offer an automatic/new attempt in this tab.
       if(current.tokenRequested&&!current.renderer)current.cleanupUnconfirmed=true
-      stop(current,'failed')
+      stop(current,'failed',error?.message)
     }finally{
       if(current.tokenRequested&&!current.renderer)current.cleanupUnconfirmed=true
       settleStart()
