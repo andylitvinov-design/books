@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {Heart,Play,SlidersHorizontal,ArrowRight} from 'lucide-react'
 import {coachSessionHref,localCoachText,PUBLIC_COACH_TOPICS} from '@/lib/coaching/persona-registry-public.mjs'
 import {coachFeedLibrary,interleaveCoachFeed,filterCoachFeed} from '@/lib/coaching/coach-feed-library.mjs'
+import {coachFeedProfileHref} from '@/lib/coaching/coach-feed-navigation.mjs'
 import styles from './my-coach-news-feed.module.css'
 
 const copy={
@@ -21,7 +22,7 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
   observer.observe(node.current)
   return()=>observer.disconnect()
  },[playing,item.id,onStop])
- const profile=person.staged?null:coachSessionHref(locale,item.coachId)
+ const profile=person.staged?null:coachFeedProfileHref(coachSessionHref(locale,item.coachId))
  const script=item.texts?.[locale]||item.texts?.en||null
  return <article ref={node} className={styles.post} data-my-coach-feed-post={item.id}>
   <div className={styles.postHeader}>
