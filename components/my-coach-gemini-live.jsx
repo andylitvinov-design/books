@@ -1,4 +1,5 @@
 'use client'
+import {primeCoachCapture} from '@/lib/coaching/coach-capture-worklet.mjs'
 import {readCoachBackgroundAccent} from '@/lib/coaching/coach-background-director.mjs'
 import {suspectSpokenLanguage} from '@/lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
@@ -1225,7 +1226,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }
     if(ctx.audioWorklet?.addModule&&typeof window.AudioWorkletNode==='function'){
       try{
-        await ctx.audioWorklet.addModule('/audio/my-coach-gemini-live-worklet.js')
+        if(r.workletReady){
+          if(!await r.workletReady)throw Error('AUDIO_WORKLET_UNAVAILABLE')
+        }else await ctx.audioWorklet.addModule('/audio/my-coach-gemini-live-worklet.js')
         if(stale())return false
         processor=new window.AudioWorkletNode(ctx,'holistic-gemini-live-capture')
         processor.port.onmessage=event=>deliver(event.data)
@@ -1665,7 +1668,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       notify(t.permission);return false
     }
     const recovery=geminiLiveLocalRecovery(p.localRecoveryTurns)
-    const r={context,stream:null,source:null,processor:null,sink:null,
+    const r={context,workletReady:primeCoachCapture(context),stream:null,source:null,processor:null,sink:null,
       speechEncounterId:crypto.randomUUID(),speechEpoch:0,speechSequence:0,
       socket:null,ready:false,ended:false,history:recovery.history,openingHistory:recovery.openingHistory,characterSeenIds:new Set(coachCharacterObservedIds(p.localRecoveryTurns)),
       continuing:p.restoredConversation||recovery.continuing,pilotHasRecovery:p.restoredConversation||recovery.continuing,inputText:'',interimInput:'',inputEvidence:null,pendingInputCaption:null,inputExplicitFinal:false,inputUnfinished:false,outputText:'',

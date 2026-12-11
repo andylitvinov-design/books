@@ -210,11 +210,11 @@ test('actual closed-review startup gate stays before microphone and only a fresh
  const start=source.indexOf("    if(recovery.kind==='closed'){"),end=source.indexOf("     if(recovery.kind==='version-unavailable')",start)
  assert.ok(start>=0&&end>start&&end<source.indexOf("    step='mic'",end))
  const body=source.slice(start,end)
- const invoke=new Function('env',`return (async()=>{const {previousSpec,olderSpecs,preferredSpec,legacyExpressSpec,nativeRecoverySpec,readNativeDraftHistory,appFetch,accountId,r,current,nativeClosedDraftReview,stop,ru,setClosedDraftReview,setSampleProtocol,setProtocolOpen,setElapsed,setRemaining,setNavigationElapsed,setRecoveryChoice,setDraftSaveStatus,closedRestart,personaId}=env;let recovery=env.recovery,decision=env.decision;${body};return {recovery,decision}})()`)
+ const invoke=new Function('env',`return (async()=>{const {previousSpec,olderSpecs,preferredSpec,legacyExpressSpec,nativeRecoverySpec,readNativeDraftHistory,entryRead,accountId,r,current,nativeClosedDraftReview,stop,ru,setClosedDraftReview,setSampleProtocol,setProtocolOpen,setElapsed,setRemaining,setNavigationElapsed,setRecoveryChoice,setDraftSaveStatus,closedRestart,personaId}=env;let recovery=env.recovery,decision=env.decision;${body};return {recovery,decision}})()`)
  const spec=specFor(),entry=note(spec),closed=await discover(spec,entry),{history}=changedHistory(spec),review=nativeClosedDraftReview(closed,spec,history)
  async function run(decision,entries=history){
   const effects=[],env={previousSpec:null,olderSpecs:[],preferredSpec:spec,legacyExpressSpec:null,nativeRecoverySpec,readNativeDraftHistory:async()=>entries,
-   appFetch:()=>assert.fail('this branch may only recheck the first-party draft'),accountId:owner,r:{abort:new AbortController()},current:()=>true,
+   entryRead:{history:()=>assert.fail('this branch may only recheck the first-party draft')},accountId:owner,r:{abort:new AbortController()},current:()=>true,
    nativeClosedDraftReview,stop:(_r,phase)=>effects.push(['stop',phase]),ru:false,closedRestart:Boolean(decision),personaId:'mira',recovery:closed,decision}
   for(const key of ['setClosedDraftReview','setSampleProtocol','setProtocolOpen','setElapsed','setRemaining','setNavigationElapsed','setRecoveryChoice','setDraftSaveStatus'])env[key]=value=>effects.push([key,value])
   return {result:await invoke(env),effects}
@@ -313,4 +313,32 @@ test('historical review bounds every source, canonical and paged read and ignore
   complete(blockedCall===3?{entries:history,nextCursor:null}:{entry:blockedCall===1?source:entry})
   await assert.rejects(request,/NATIVE_DRAFT_TIMEOUT/);assert.equal(calls,blockedCall,'late data cannot resume review or create a candidate')
  }
+})
+
+test('one journal pass per verification, fresh reads after a choice, private owner and abort fences',async()=>{
+ const {createNativeEntryRead}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {readNativeDraftHistory}=await import('../lib/coaching/native-draft-journal.mjs')
+ const spec=specFor(),{history}=changedHistory(spec)
+ const abort=new AbortController(),signal=abort.signal
+ let calls=0,revision=3
+ const fetcher=async(path,_body,method,scope)=>{
+  calls++;assert.equal(method,'GET');assert.equal(scope.accountId,owner)
+  if(path==='daybook-journal?limit=50')return {entries:history,nextCursor:rawId}
+  assert.equal(path,'daybook-journal?limit=50&before='+rawId)
+  return {entries:[{...note(spec),revision}],nextCursor:null}
+ }
+ for(const visit of [1,2]){
+  const read=createNativeEntryRead(fetcher,owner,signal)
+  const checkpoint=await findNativeSessionCheckpoint({accountId:owner,spec,fetcher:read.checkpoint,signal,includeClosed:true})
+  assert.equal(checkpoint.entry.revision,revision++)
+  assert.throws(()=>read.history('daybook-journal?limit=50',undefined,'GET',{accountId:'other'}),/SCOPE/)
+  assert.throws(()=>read.history('daybook-journal?limit=50',undefined,'POST',{accountId:owner}),/SCOPE/)
+  const entries=await readNativeDraftHistory({accountId:owner,spec,sessionId:id,signal,fetcher:read.history})
+  assert.deepEqual(entries,history)
+  assert.equal(calls,2*visit)
+ }
+ const read=createNativeEntryRead(fetcher,owner,signal)
+ await read.checkpoint('daybook-journal?limit=50',undefined,'GET',{accountId:owner,signal})
+ abort.abort()
+ assert.throws(()=>read.history('daybook-journal?limit=50',undefined,'GET',{accountId:owner}),/CANCELLED/)
 })
