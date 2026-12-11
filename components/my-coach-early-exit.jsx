@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useRef} from 'react'
-import {BookOpen,Check,Clock3,FileCheck,Hourglass,Layers,LogOut,Pause,Play,PhoneOff,Sprout,UsersRound,X} from 'lucide-react'
+import {BookOpen,Check,Clock3,FileCheck,Hourglass,Layers,LogOut,MessageCircle,Pause,Play,PhoneOff,Sprout,UsersRound,X} from 'lucide-react'
 import styles from './my-coach-early-exit.module.css'
 import {ExpressRelaxNextLesson} from './express-relax-completion'
 const copy={
@@ -24,9 +24,10 @@ const nativePauseCopy={
  es:{title:'Sesión en pausa',interrupted:'Conexión interrumpida',subtitle:'Puedes continuar donde te quedaste.',resume:'Continuar sesión',end:'Finalizar conversación',change:'Cambiar a otro coach',note:'El micrófono está apagado. El tiempo en pausa no cuenta como tiempo de conversación.',recovery:'Tu sesión no ha terminado. Continúa cuando el canal de voz esté disponible.'}
 }
 const formatNativeTime=value=>Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0')
-export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nextLessonCoachId=null,expressFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,voiceNotice='',voiceWaitSeconds=0,checkingVoice=false,onCheckVoice,onResume,onFinish,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
+export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAvailable=false,nextLessonCoachId=null,expressFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,voiceNotice='',voiceWaitSeconds=0,checkingVoice=false,onCheckVoice,onResume,onFinish,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
  const t=copy[locale]||copy.en,c=completionCopy[locale]||completionCopy.en,dialog=useRef(null)
  useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();return()=>{if(el?.open)el.close()}},[])
+ const chatLabel=({ru:'Открыть чат с коучем',en:'Open coach chat',es:'Abrir chat con el coach'})[locale]||'Open coach chat'
  const elapsed=Math.max(0,Number.isFinite(seconds)?seconds:0),value=Math.min(1200,elapsed)
  if(nativeEnd){
   const d=nativeCopy[locale]||nativeCopy.en,total=Number.isFinite(sessionSeconds)&&sessionSeconds>0?sessionSeconds:1200,spent=Math.min(elapsed,total)
@@ -46,6 +47,7 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nextLes
    {expressModal?<><button type="button" className={styles.handoffSwitch} disabled={saving} onClick={()=>onChoice('switch')} data-native-end-switch><UsersRound size={23}/>{d.switch}</button>
    <details className={styles.handoffMore}><summary>{({ru:'Протокол, дневник и другие действия',en:'Protocol, Daybook and more',es:'Protocolo, diario y más'})[locale]||'Protocol, Daybook and more'}</summary><div className={styles.actions}>
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('results')} data-native-end-results aria-label={d.results}><FileCheck size={21}/>{short.results}</button>
+    {chatAvailable&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('chat')} data-native-end-chat><MessageCircle size={21}/>{chatLabel}</button>}
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('daybook')} data-native-end-daybook aria-label={d.daybook}><BookOpen size={21}/>{short.daybook}</button>
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exercises')} data-native-end-exercises><Sprout size={21}/>{short.exercises}</button>
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('cabinet')} data-native-end-cabinet><Layers size={21}/>{short.cabinet}</button>
@@ -56,6 +58,7 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nextLes
     {nativePaused&&<button type="button" className={styles.exit} disabled={saving} onClick={onFinish} data-native-finish-paused><PhoneOff size={26}/>{p.end}</button>}
     {nativePaused&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('switch')} data-native-pause-switch><UsersRound size={26}/>{p.change}</button>}</>:<>
     <button type="button" className={styles.switch} disabled={saving} onClick={()=>onChoice('results')} data-native-end-results aria-label={d.results}><FileCheck size={26}/>{expressModal?short.results:d.results}</button>
+    {chatAvailable&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('chat')} data-native-end-chat><MessageCircle size={26}/>{chatLabel}</button>}
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('switch')} data-native-end-switch aria-label={d.switch}><UsersRound size={26}/>{expressModal?short.switch:d.switch}</button>
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('daybook')} data-native-end-daybook aria-label={d.daybook}><BookOpen size={26}/>{expressModal?short.daybook:d.daybook}</button>
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exit')} data-native-end-home aria-label={d.exit}><LogOut size={26}/>{expressModal?short.exit:d.exit}</button>
@@ -83,6 +86,7 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nextLes
   {saving&&<p role="status">{t.saving}</p>}
   <div className={styles.actions}>
    {completion?<><button type="button" className={styles.switch} onClick={()=>onChoice('results')} disabled={saving} data-coach-completion-results><FileCheck size={26}/>{c.open}</button>
+   {chatAvailable&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('chat')} data-coach-completion-chat><MessageCircle size={26}/>{chatLabel}</button>}
    <button type="button" className={styles.exit} onClick={()=>onChoice('daybook')} disabled={saving} data-coach-completion-daybook><BookOpen size={26}/>{c.daybook}</button>
    <button type="button" className={styles.exit} onClick={()=>onChoice('exit')} disabled={saving} data-coach-completion-exit><LogOut size={26}/>{t.exit}</button></>:<><button type="button" className={styles.exit} onClick={()=>onChoice('exit')} disabled={saving}><LogOut size={26}/>{t.exit}</button>
    <button type="button" className={styles.switch} onClick={()=>onChoice('switch')} disabled={saving}><UsersRound size={27}/>{t.change}</button></>}

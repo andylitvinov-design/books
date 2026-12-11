@@ -1832,7 +1832,8 @@ try{
  const expectedPrograms=getVisibleCoachPrograms('ru').programs;
  // The catalogue is independently source-reviewed; exercise every currently
  // approved offer instead of freezing the retired four-programme snapshot.
- const expectedProgramIds=expectedPrograms.map(program=>program.id);
+ // The comparison also includes the separate, approved employee/employer course (not a coach offer).
+ const expectedProgramIds=[...expectedPrograms.map(program=>program.id),'professional-discovery'];
  assert.ok(expectedProgramIds.length>0,'public course catalogue must not be empty');
  assert.equal(new Set(expectedProgramIds).size,expectedProgramIds.length,'public course IDs must be unique');
  await expect(courseCards).toHaveCount(expectedProgramIds.length);
@@ -1842,6 +1843,14 @@ try{
   await expect(card).toContainText(program.title);
   await expect(card.locator('[data-coach-comparison-launch="'+program.id+'"]')).toHaveAttribute("href",coachCourseLaunchHref('ru',program.id));
  }
+ const businessCard=courseCatalog.locator('[data-coach-comparison-program="professional-discovery"]');
+ await expect(businessCard).toContainText("Бизнес-эффективность");
+ const employeeEntry=businessCard.locator('[data-professional-discovery-entry]');
+ const employerEntry=businessCard.locator('[data-business-conditions-entry]');
+ await expect(employeeEntry).toBeVisible();
+ await expect(employeeEntry).toHaveAttribute("href","/ru/my-coach/programs/professional-discovery");
+ await expect(employerEntry).toBeVisible();
+ await expect(employerEntry).toHaveAttribute("href","/ru/my-coach/programs/professional-discovery/organization");
  await page.goBack({waitUntil:"domcontentloaded",timeout:45000});
  await expect(page).toHaveURL(origin+"/ru/my-page");
  await expect(page.locator('[data-my-page-public-fallback="guest"]')).toBeVisible({timeout:45000});
