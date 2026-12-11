@@ -21,3 +21,14 @@
 .notice{text-align:center;margin:-4px 0 0;font-size:14px;color:#536257}
 .close:focus-visible,.pay:focus-visible,.details:focus-visible{outline:3px solid #29785e;outline-offset:3px}
 @media(max-width:360px){.modal{padding:14px}.hero{padding:12px 8px}.hero p{font-size:16px}.pay,.details{font-size:17px}}
+
+.conversation{display:grid;gap:12px;margin-top:14px}
+.conversation small{font-size:13px;line-height:1.4;color:#596c60}
+.coachBubble,.clientBubble{font-size:17px;line-height:1.42;border-radius:18px;padding:12px 15px;max-width:100%;overflow-wrap:anywhere}
+.coachBubble{background:#eaeedc;color:#163c30;border-bottom-left-radius:4px}
+.coachBubble p{margin:6px 0}
+.clientBubble{justify-self:end;background:#f8e4ac;color:#173829;border-bottom-right-radius:4px}
+.reply{display:flex;align-items:stretch;gap:8px}
+.reply input{box-sizing:border-box;min-width:0;flex:1;border:1px solid #b5c6b5;border-radius:16px;padding:12px;background:white;color:#163c30;font-size:16px}
+.reply button{border:0;border-radius:16px;background:#14583f;color:white;padding:10px 14px;font-weight:700;min-height:44px;cursor:pointer}
+.reply button:disabled{opacity:.55}
