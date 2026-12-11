@@ -51,6 +51,7 @@ import { ProfileAssessmentOverview } from '@/components/app/profile-assessment-o
 import { TestExplorerVisual } from '@/components/app/test-explorer-visual'
 import { PortraitTestQuickActions, PortraitTestList } from '@/components/app/portrait-test-quick-actions'
 import { buildExplorerEntries, coverageForFocus } from '@/lib/assessments/test-explorer'
+import {resolveCatalogDefinition,localizeCatalogCard} from '@/lib/assessments/catalog-locale.mjs'
 import { HOME_TEST_TOPICS, INSIGHTS_TEST_CATEGORIES, buildInsightsCategorySections } from '@/lib/assessments/insights-categories'
 import { buildInsightsSummary } from '@/lib/assessments/insights-summary'
 import { buildPsychPortrait } from '@/lib/assessments/psych-portrait'
@@ -1451,14 +1452,10 @@ function TestCatalog({ data, locale, onStarted }) {
   const [testLengths, setTestLengths] = useState(() => TEST_LENGTH_FILTERS.map((item) => item.key))
   const [personalized, setPersonalized] = useState(null)
   const ru = locale === 'ru'
-  const entries = MONITORING_CATALOG.filter((item) => item.startable).map((item) => ({
-    item,
-    def: getAssessmentDefinition(
-      item.key,
-      item.version,
-      item.instrumentLocale === 'dynamic' ? locale : item.instrumentLocale,
-    ),
-  }))
+  const entries = MONITORING_CATALOG.filter((item) => item.startable).map((item) => {
+    const def=resolveCatalogDefinition(item,locale,{audience:'account',localizedAssessmentIds:data.localizedAssessmentIds})
+    return {item:localizeCatalogCard(item,def,locale),def}
+  }).filter(entry=>entry.def)
   const definitions = entries.map(({ def }) => def)
   const monitoringIntro = ru
     ? 'Начните с одного полезного замера. Более глубокие тесты проходите только когда они действительно нужны.'
@@ -1902,11 +1899,17 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           : def?.timeframe === 'right-now'
             ? (locale === 'ru' ? 'Как вы чувствуете себя сейчас' : 'How you feel right now')
             : (locale === 'ru' ? 'В целом, не только сегодня' : 'In general, not only today')
+  const completionLocale=discoveryExercise?.locale||locale
+  const completionTitle=def&&(monitoringCatalogItem(def.key)?.title?.[completionLocale]||monitoringCatalogItem(def.key)?.title?.en||def.title)
   const compactV13=Boolean(v16Context)||Boolean(discoveryExercise?.lesson&&v13LessonForDefinition(def,discoveryExercise.lesson))
   const autoAdvance=Boolean(def)&&discoveryAutoAdvance&&mode==='guided'&&!hasTraumaAdministration(def)
   // The compact course uses buttons even for numeric ranges; a repeated value
   // is an intentional answer. Only legacy guided selects need manual Next.
   const manualGuidedNext=!autoAdvance||Boolean(!compactV13&&question&&['scale-select','day-count'].includes(question.inputType)&&Object.prototype.hasOwnProperty.call(run?.answers||{},question.id))
+  // Use the same celebration once all persisted answers are present. The last
+  // answer alone does not imply a scored/saved result; finish still submits it.
+  const completionReady=Boolean(def&&allAnswered&&(isContext||mode==='quick'||(mode==='guided'&&!autoAdvance&&index===def.questions.length-1&&!def.optionalContext.length)))
+  const completionOnly=completionReady&&mode==='guided'&&isContext
   async function save(answers = {}, progress = index) {
     if (inflight.current || completion.current) return null
     inflight.current = true
@@ -1975,9 +1978,10 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       pending.result = result
       // The offer is queued only after server persistence. Course sequencing stays nonblocking.
       if (result?.id&&!discoveryExercise?.session&&!discoveryExercise?.lesson) offerAfterCompletion(`test:${result.id}`)
-      if (embeddedOwner && discoveryExercise?.lesson) {
-        if (!result?.id) throw Error('V13_RESULT_UNVERIFIED')
-        setCompletionScreen({result, destination: pending.destination, startedAt:run.startedAt, finishedAt:Date.now(), questionCount:def.questions.length})
+      if (embeddedOwner && discoveryExercise?.lesson && !result?.id) throw Error('V13_RESULT_UNVERIFIED')
+      if (!completionReady) {
+        if (!result?.id) throw Error('RESULT_UNVERIFIED')
+        setCompletionScreen({result, destination: pending.destination, questionCount:def.questions.length})
       } else await onComplete(result, pending.destination)
     } catch (e) {
       setError(e)
@@ -1995,7 +1999,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     catch(e) { setError(e) }
     finally { finishing.current = false; setBusy(false) }
   }
-  if (completionScreen) return <TestCompletionCelebration locale={discoveryExercise.locale} questionCount={completionScreen.questionCount} startedAt={completionScreen.startedAt} finishedAt={completionScreen.finishedAt} lessonProgress={discoveryExercise.lessonProgress} busy={busy} error={Boolean(error)} onContinue={continueAfterCelebration}/>
+  if (completionScreen) return <TestCompletionCelebration locale={completionLocale} testTitle={completionTitle} questionCount={completionScreen.questionCount} lessonProgress={discoveryExercise?.lessonProgress} lesson={Boolean(discoveryExercise?.lesson)} course={courseMode||Boolean(discoveryExercise?.session)} busy={busy} error={Boolean(error)} onContinue={continueAfterCelebration}/>
 
   async function exit() {
     if (await save()) {try{await onExit()}catch(e){setError(e)}}
@@ -2079,6 +2083,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
   const lessonRail=v16Context?.navigation||(v13Row?v13LessonRail(v13Row.lesson,discoveryExercise.locale,{welcomed:true,activeSlotId:v13Slot?.slotId,completedSlotIds:lessonCompletedSlots}):null)
   const golden=Boolean(v16Context)||Boolean(v13Row)||Boolean(discoveryRow&&(discoveryExercise.session?(discoveryRow.primary?.key===def.key&&discoveryRow.primary?.version===def.version&&discoveryRow.primary?.count===def.questions.length):discoveryLessonTestKeys(discoveryRow).includes(def.key)))
   const Body=golden?'div':Fragment
+  const completionPreview=completionReady?<TestCompletionCelebration locale={completionLocale} testTitle={completionTitle} questionCount={def.questions.length} lessonProgress={discoveryExercise?.lessonProgress} lesson={Boolean(discoveryExercise?.lesson)} course={courseMode||Boolean(discoveryExercise?.session)} saved={false} inline focusOnMount={completionOnly}/>:null
   // Keep audio in the owned, already-admitted self-discovery runner only.
   const voiceCatalog=monitoringCatalogItem(def.key)
   const voiceAllowed=!v16Context&&Boolean((discoveryExercise||sourceParams.get('from')==='self-discovery')&&voiceCatalog?.rightsStatus==='cleared'&&!voiceCatalog.explicitOptIn&&!hasTraumaAdministration(def)&&!run.safetySignal)
@@ -2114,7 +2119,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             disabled={busy || index === 0 || Boolean(operation.current) || Boolean(completion.current)}
             onClick={() => save({}, index - 1)}
           >
-            {c.back}
+            {compactV13?(completionLocale==='ru'?'Назад':completionLocale==='es'?'Atrás':'Back'):c.back}
           </button>
         )}
         {!isContext && mode === 'guided' && manualGuidedNext &&
@@ -2128,12 +2133,12 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           </button>
         )}
         <button className={compactV13?discoveryGoldenStyles.secondary:undefined} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} onClick={exit}>
-          {c.saveExit}
+          {compactV13?(completionLocale==='ru'?'Сохранить и выйти':completionLocale==='es'?'Guardar y salir':'Save and exit'):c.saveExit}
         </button>
       </div>)
   const markup=(
     <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13&&!v16Context?'true':undefined} data-discovery-v16-question={v16Context?'true':undefined}>
-      <header className="hh-runner-head">
+      {!completionOnly&&<header className="hh-runner-head">
         <div className="hh-runner-topline">
           <p className="hh-kicker">
             {monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title} ·{' '}
@@ -2167,12 +2172,12 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             : `${modeCopy.question} ${Math.min(index + 1, def.questions.length)} / ${def.questions.length}`}</span>
           <span role="status" aria-live="polite" className="hh-runner-save-state">{status}</span>
         </div>
-      </header>
+      </header>}
 
       <Body key={compactV13?question?.id||'context':undefined} {...(golden?{className:discoveryGoldenStyles.runnerBody}:{})}>
-      <p className="hh-runner-instructions">{hasTraumaAdministration(def) ? (def.key === 'itq-adult' ? 'Follow the instructions for each section below.' : 'During the past month') : timeframe}</p>
+      {completionOnly?completionPreview:<p className="hh-runner-instructions">{hasTraumaAdministration(def) ? (def.key === 'itq-adult' ? 'Follow the instructions for each section below.' : 'During the past month') : timeframe}</p>}
       {hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}
-      {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>}{def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
+      {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>}{!completionOnly&&def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
       <Asrs6SourceNotice definition={def} startedAt={run.startedAt} locale={locale} />
       {!compactV13&&voiceAllowed&&question&&<AssessmentVoice locale={locale} mode={voiceMode} onModeChange={next=>{setVoiceMode(next);if(next==='audio')setMode('guided')}} item={assessmentAudioItem(def,question)} enabled={mode==='guided'}/>}
 
@@ -2210,12 +2215,13 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             selected={pendingChoice?.questionId===question.id?pendingChoice.value:run.answers[question.id]} onChoose={value => chooseAnswer(value)}
             oneTap={compactV13&&autoAdvance} locale={locale} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} />
         </fieldset>
-      ) : (
+      ) : completionOnly ? <p className="hh-fine">{completionLocale==='ru'?'Самонаблюдение, а не медицинский диагноз. Ответы не отслеживаются в экстренных ситуациях.':completionLocale==='es'?'Autoevaluación, no diagnóstico médico. Las respuestas no se supervisan en emergencias.':'Self-observation, not medical diagnosis. This space is not monitored for emergencies.'}</p> : (
         <div className="hh-runner-complete">
           <h1>{def.optionalContext.length ? c.optional : c.result}</h1>
           <p>{def.optionalContext.length ? c.skip : c.nonDiagnostic}</p>
         </div>
       )}
+      {!completionOnly&&completionPreview}
 
       {(mode === 'quick' ? allAnswered : isContext) && def.optionalContext.length > 0 && (
         <details className="hh-secondary hh-runner-context">
@@ -2687,8 +2693,8 @@ function PortfolioPage({ data, locale }) {
   const summary = buildInsightsSummary(allGroups)
   const [selectedCategories, setSelectedCategories] = useState([])
   const entriesByKey = useMemo(() => new Map(
-    buildExplorerEntries({ locale, audience: 'account' }).map((entry) => [entry.key, entry]),
-  ), [locale])
+    buildExplorerEntries({ locale, audience: 'account',localizedAssessmentIds:data.localizedAssessmentIds }).map((entry) => [entry.key, entry]),
+  ), [locale,data.localizedAssessmentIds])
   const groups = allGroups.map(group => {
     const history = group.history
     const { current, previous } = periodComparison(history)

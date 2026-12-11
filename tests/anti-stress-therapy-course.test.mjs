@@ -411,7 +411,8 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
   const current=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'merlin',compactExpress:true})
   const question=id=>current.fields.find(f=>f.id===id).question
   const greeting=question('opening_preference'),focus=question('neutral_anchor')
-  for(const wording of [question('start_permission'),greeting,focus,question('practice_permission')])assert.ok(instruction.includes(wording))
+  for(const wording of [question('start_permission'),greeting,current.fields.find(f=>f.id==='practice_permission').singlePracticeInvitation])assert.ok(instruction.includes(wording))
+  assert.ok(!instruction.includes(focus));assert.ok(!instruction.includes(question('practice_permission')))
   assert.match(instruction,/Wait for every actual reply/);assert.match(instruction,/clarify once/i)
   assert.match(instruction,/Do not start a sample unless explicitly requested/)
   assert.match(instruction,/Never solicit real personal details/)
