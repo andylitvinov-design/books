@@ -74,5 +74,32 @@ test('V16 exact protected-source canonical export, 59 production digest pins', {
   assert.equal(receipt.recordCount,118)
   assert.equal(receipt.sourceCommit,'3733a6aa7ebec06e890cc51eaecf51365a17637f')
   assert.ok(receipt.parityChecks>0)
+  const {decodeSdV16Transport}=await import('../scripts/sd-v16-export-transport.mjs')
+  const archive='sd-v16-verified-export.json.gz',metadata='sd-v16-verified-export.meta.json'
+  const bytes=await fs.readFile(path.join(dir,archive))
+  const meta=JSON.parse(await fs.readFile(path.join(dir,metadata),'utf8'))
+  const envelope=decodeSdV16Transport(bytes,meta)
+  const manifest=JSON.parse(await fs.readFile(path.join(dir,'export','manifest.json'),'utf8'))
+  const records=JSON.parse(await fs.readFile(path.join(dir,'export','records.json'),'utf8'))
+  assert.deepEqual(envelope,{receipt,manifest,records:records.map(({payload_canonical,...row})=>row)})
+  assert.equal(envelope.records.length,118)
+  const artifactDir=path.resolve('artifacts')
+  await fs.mkdir(artifactDir,{recursive:true})
+  await fs.copyFile(path.join(dir,archive),path.join(artifactDir,archive))
+  await fs.copyFile(path.join(dir,metadata),path.join(artifactDir,metadata))
  }finally{await fs.rm(dir,{recursive:true,force:true})}
+})
+
+test('V16 lossless bounded artifact round-trips a large nonpersonal payload and rejects tampering',async()=>{
+ const {randomBytes}=await import('node:crypto')
+ const {encodeSdV16Transport,decodeSdV16Transport,MAX_GZIP_BYTES,MAX_RAW_BYTES}=await import('../scripts/sd-v16-export-transport.mjs')
+ const envelope={receipt:{recordCount:118},manifest:{sourceTreeVerified:true},records:Array.from({length:118},(_,i)=>({id:i,payload:randomBytes(6500).toString('base64')}))}
+ const {bytes,meta}=encodeSdV16Transport(envelope)
+ assert.ok(bytes.length>540000,'fixture exceeds former log limit')
+ assert.ok(bytes.length<MAX_GZIP_BYTES)
+ assert.deepEqual(decodeSdV16Transport(bytes,meta),envelope)
+ const corrupt=Buffer.from(bytes);corrupt[10]^=1
+ assert.throws(()=>decodeSdV16Transport(corrupt,meta),/INVALID/)
+ assert.throws(()=>decodeSdV16Transport(bytes,{...meta,rawSha256:'bad'}),/RAW_MISMATCH/)
+ assert.throws(()=>decodeSdV16Transport(bytes,{...meta,rawBytes:MAX_RAW_BYTES+1}),/INVALID/)
 })

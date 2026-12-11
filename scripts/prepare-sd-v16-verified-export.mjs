@@ -7,7 +7,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath,pathToFileURL} from 'node:url'
-import {gzipSync} from 'node:zlib'
+import {encodeSdV16Transport} from './sd-v16-export-transport.mjs'
 const repo=path.resolve(fileURLToPath(new URL('../',import.meta.url)))
 const [snapshotFile,outputDir,mode]=process.argv.slice(2)
 if(!snapshotFile||!outputDir||!['--local','--ci-transport'].includes(mode))throw Error('Usage: prepare-sd-v16-verified-export <snapshot> <output> --local|--ci-transport')
@@ -57,14 +57,12 @@ try{
  await fs.writeFile(path.join(output,'receipt.json'),JSON.stringify(receipt,null,2)+'\n')
  console.log('SD_V16_EXPORT_RECEIPT '+JSON.stringify(receipt))
  if(mode==='--ci-transport'){
-  // Exact canonical nonpersonal report payloads only. Never emit questions,
-  // source DB rows, answers, user IDs or credentials. Chunk gzip for bounded
-  // CI transport; reconstruct and verify every record hash before DB INSERT.
+  // Exact canonical nonpersonal report payloads only. Keep the bounded
+  // compressed bytes out of logs; the existing CI artifact carries them.
   const envelope={receipt,manifest,records:records.map(({payload_canonical,...row})=>row)}
-  const encoded=gzipSync(Buffer.from(JSON.stringify(envelope)),{level:9}).toString('base64')
-  const chunks=encoded.match(/.{1,6000}/g)||[]
-  if(chunks.length>120)throw Error('SD_V16_TRANSPORT_TOO_LARGE')
-  console.log('SD_V16_TRANSPORT_META '+JSON.stringify({chunks:chunks.length,base64Sha256:sha(encoded)}))
-  chunks.forEach((chunk,index)=>console.log('SD_V16_TRANSPORT '+String(index+1).padStart(3,'0')+'/'+String(chunks.length).padStart(3,'0')+' '+chunk))
+  const {bytes,meta}=encodeSdV16Transport(envelope)
+  await fs.writeFile(path.join(output,'sd-v16-verified-export.json.gz'),bytes)
+  await fs.writeFile(path.join(output,'sd-v16-verified-export.meta.json'),JSON.stringify(meta,null,2)+'\n')
+  console.log('SD_V16_TRANSPORT_META '+JSON.stringify(meta))
  }
 }finally{await fs.rm(root,{recursive:true,force:true})}
