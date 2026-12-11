@@ -910,6 +910,16 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   clearPracticeHold(r)
   r.completionGate?.reset();r.completionTurnAudio=false
   if(!canResumeNativePractice(r)){interruptTransport(r);return}
+  // Retain a finalized explicit navigation command before retiring the old
+  // transport. The existing journal fence still owns the actual transition.
+  // Reuse the original token/handle; never replay PCM or mint a second lease.
+  if(r.pendingRecovery&&!r.resolvingRecovery&&!r.recoveryAction){
+   const choice=r.phaseZeroSpeech?.stalledChoice(r.locale,{humanSpeech:r.inputGate.userSpeech,allowContinue:r.pendingRecovery.remaining!==0})
+   if(choice){
+    r.recoveryAction=choice.action;r.recoverySource='voice'
+    publish(r,{turns:[...r.presentation.turns,{role:'user',text:choice.text}].slice(-40)})
+   }
+  }
   r.pendingBackgroundAccent=null
   clearSemanticNavigation(r);r.recoveryAck?.abort();const preserveQuestion=r.inputGate.resetTransport(performance.now())
   r.view?.stopOwnerSimli?.();pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
@@ -1371,7 +1381,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       }
       const [latest,acknowledged]=await Promise.all([findNativeSessionCheckpoint({accountId,spec:preferredSpec,previousSpec,olderSpecs,fetcher:appFetch,signal:r.abort.signal}),acknowledgement])
       if(!sameConnection())return
-      if(!acknowledged){interruptTransport(r,'protocol-recovery');return}
+      if(!acknowledged){
+       // A confirmed human selection survives an incomplete generated ack.
+       // Retry only via the existing admitted handle, never a new reservation.
+       if(!r.phaseZeroAckRecovered&&canResumeNativePractice(r)){r.phaseZeroAckRecovered=true;reconnect(r);return}
+       interruptTransport(r,'protocol-recovery');return
+      }
       r.recoveryAcknowledged=true;r.recoveryAck=null
       if(!sameResume(r.pendingRecovery,latest)||!matchesRecoveryFence(latest)){interruptTransport(r,'protocol-recovery');return}
       await bindSession(latest,action,r.recoverySource);if(!sameConnection()||stopForNativeDraftLimit(r))return;r.pendingRecovery=null;r.navigationClock=null;r.recoveryAction=null;r.recoverySource=null;publish(r,{...nativeClockView(r),recoveryChoice:null,protocolOpen:true})
@@ -1405,7 +1420,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      r.pendingRecovery=recovery;r.started=false;r.entryReady=false;r.entrySaved=false
      r.navigationClock=createNativeAttemptClock(geminiOwnerPracticeWindow(program,selectedTopic,r.personaId))
      r.pendingBackgroundAccent=null
-     r.recoveryAcknowledged=false;r.recoveryAction=null;r.recoverySource=null;r.resumeClarificationSent=false;r.phaseZeroStallRecovered=false;clearSemanticNavigation(r);r.phaseZeroSpeech=null
+     r.recoveryAcknowledged=false;r.recoveryAction=null;r.recoverySource=null;r.resumeClarificationSent=false;r.phaseZeroStallRecovered=false;clearSemanticNavigation(r);r.phaseZeroStallNotified=false;r.phaseZeroAckRecovered=false;r.phaseZeroSpeech=null
      r.inputGate.reset(performance.now());r.captionCapture.reset();r.draftInputCapture?.reset()
      if(r.configureDirector)r.turnDirector=createFreeTurnDirector({capture:{planHumanReply:()=>({instruction:'Wait silently for the separate application navigation decision. Do not speak or begin practice.',holdAudio:true}),verifiedContinuation:()=>null}})
      publish(r,{...nativeClockView(r),recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,releaseId:recovery.releaseId,scenarioReleaseId:recovery.scenarioReleaseId,originalCoachId:recovery.originalCoachId,previousCoachId:recovery.previousCoachId,requiresEditionChoice:false,preview},reviewAvailable:false,reviewEnabled:false})
@@ -1615,13 +1630,18 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     // microphone turn remains open. Do not strand the on-screen choice.
     // Never replay an unverified choice or an already audible acknowledgement.
     if(r.pendingRecovery&&r.ready&&!r.parked&&!r.resolvingRecovery&&r.socket?.readyState===1&&!r.player?.playing&&r.inputGate.phaseZeroReplyStalled(performance.now())){
-     if(!r.inputGate.navigationAudioSent&&!r.phaseZeroStallRecovered&&r.checkpointCurrent===true&&canResumeNativePractice(r)){
+     if(!r.inputGate.navigationAudioSent&&!r.phaseZeroStallRecovered&&canResumeNativePractice(r)){
       r.phaseZeroStallRecovered=true
       publish(r,{notice:r.locale==='ru'?'Gemini задерживает ответ. Восстанавливаем связь; выбор ещё не подтверждён.':'Gemini is taking too long to reply. Reconnecting; your choice is not yet confirmed.'})
       reconnect(r);return
      }
-     interruptTransport(r,'provider',r.locale==='ru'?'Gemini не завершил голосовой ответ. Выбор не подтверждён; сохранённая сессия не изменена. Выберите действие на экране или повторите подключение.':'Gemini did not complete the voice reply. Your choice is unconfirmed; the saved session is unchanged. Choose on screen or reconnect.')
-     return
+     // A slow model reply is not a WebSocket failure. Without a usable
+     // handle, retain this admitted socket and accept its late final event.
+     // Do not strand the original reservation by closing a healthy channel.
+     if(!r.phaseZeroStallNotified){
+      r.phaseZeroStallNotified=true
+      publish(r,{notice:r.locale==='ru'?'Gemini задерживает ответ. Связь и сохранённая сессия остаются открытыми.':'Gemini is taking longer to reply. Your connection and saved session remain open.'})
+     }
     }
     const pendingAccent=r.pendingBackgroundAccent
     // A delayed one-shot correction belongs only to the same unanswered
