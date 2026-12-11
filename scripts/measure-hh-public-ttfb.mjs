@@ -6,7 +6,8 @@ import { performance } from 'node:perf_hooks';
 import { analyzePublicHtmlPayload } from './hh-public-html-metrics.mjs';
 
 // One explicit read-only diagnostic mode; standard public TTFB path unchanged.
-if (['--live-first-load','--live-first-load-ui','--live-first-load-order'].includes(process.argv[2])) {
+if (['--live-first-load','--live-first-load-ui','--live-first-load-order','--live-first-load-pair'].includes(process.argv[2])) {
+  const pairMode=process.argv[2]==='--live-first-load-pair';
   const uiMode=process.argv[2]==='--live-first-load-ui';
   const orderMode=process.argv[2]==='--live-first-load-order';
   const {spawnSync} = await import('node:child_process');
@@ -90,6 +91,7 @@ if (['--live-first-load','--live-first-load-ui','--live-first-load-order'].inclu
         let detail=null;
         try{detail=JSON.parse(fs.readFileSync(req.bodyPath,'utf8'))?.error?.message}catch{}
         results.psi.push({run:i,status:req.info.status,error:detail||req.info.error||'No valid Lighthouse result'});
+        if(req.info.status===429)break;
         continue;
       }
       // Public Google lab report only; never upload raw response headers or cookies.
@@ -106,6 +108,12 @@ if (['--live-first-load','--live-first-load-ui','--live-first-load-order'].inclu
       results.psi.push(metrics);
       const {networkRequests,lcpDetails,lcpDiscovery,...short}=metrics;
       console.log('HH_LIVE_PSI',JSON.stringify(short));
+    }
+    if(pairMode){
+      try{
+        const {measureLiveDocumentPair}=await import('./measure-hh-public-psi-ui.mjs');
+        results.liveDocumentPair=await measureLiveDocumentPair(output);
+      }catch(e){results.liveDocumentPair={error:String(e?.message||e).slice(0,1200)}}
     }
     results.releaseAfter=release('release-after');
     const first=results.releaseBefore,last=results.releaseAfter;

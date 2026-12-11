@@ -93,7 +93,7 @@ jobs:
           [[ "$(git diff --name-only HEAD^1 HEAD | LC_ALL=C sort)" == "$expected" ]] || { echo 'Audit-only scope mismatch'; exit 1; }
           command -v google-chrome
           npm install --prefix "$RUNNER_TEMP/hh-psi-ui" --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.63.0
-          HH_PSI_PLAYWRIGHT="$RUNNER_TEMP/hh-psi-ui/node_modules/playwright/index.mjs" node scripts/measure-hh-public-ttfb.mjs --live-first-load-order
+          HH_PSI_PLAYWRIGHT="$RUNNER_TEMP/hh-psi-ui/node_modules/playwright/index.mjs" node scripts/measure-hh-public-ttfb.mjs --live-first-load-pair
       - name: Check first-screen CSS isolation and hero preloads
         run: node --test tests/home-css-isolation.test.mjs tests/home-mobile-compare.test.mjs
       - name: Validate targeted safety and booking contracts
@@ -521,5 +521,7 @@ jobs:
             artifacts/hh-live-first-load/order-*.json
             artifacts/hh-live-first-load/order-*.png
             artifacts/hh-live-first-load/resource-order-summary.json
+            artifacts/hh-live-first-load/document-pair-*.json
+            artifacts/hh-live-first-load/document-pair-*.png
           if-no-files-found: ignore
           retention-days: 7

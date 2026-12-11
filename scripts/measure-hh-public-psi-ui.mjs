@@ -260,3 +260,96 @@ export async function measureLiveResourceOrder(output){
     return summary;
   }finally{await browser.close()}
 }
+
+
+// Correct the previous routing diagnostic: Playwright route disables the
+// HTTP cache and can change document admission. Observe real network requests,
+// with NO interception, NO manual cache-bypass headers, NO changed bytes.
+// Only the existing explicit public query selects the dynamic reference.
+export async function measureLiveDocumentPair(output){
+  if(!process.env.HH_PSI_PLAYWRIGHT)throw Error('Explicit pinned Playwright module is required');
+  const {chromium}=await import(pathToFileURL(process.env.HH_PSI_PLAYWRIGHT).href);
+  const browser=await chromium.launch({headless:true,channel:'chrome'});
+  const runs=[];
+  try{
+    for(const [i,mode] of ['snapshot','dynamic','dynamic','snapshot'].entries()){
+      const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'block',locale:'en-US'});
+      try{
+        const page=await context.newPage();
+        const cdp=await context.newCDPSession(page);
+        const requests=new Map();
+        let pageErrors=0;
+        page.on('pageerror',()=>{pageErrors++});
+        await cdp.send('Network.enable');
+        await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:93750});
+        cdp.on('Network.requestWillBeSent',e=>{
+          if(requests.size>=350)return;
+          requests.set(e.requestId,{url:safeUrl(e.request.url),type:e.type||null,priority:e.request.initialPriority||null,start:e.timestamp});
+        });
+        cdp.on('Network.responseReceived',e=>{const x=requests.get(e.requestId);if(x){x.status=e.response.status;x.mimeType=e.response.mimeType;x.fromDiskCache=e.response.fromDiskCache}});
+        cdp.on('Network.loadingFinished',e=>{const x=requests.get(e.requestId);if(x){x.end=e.timestamp;x.encodedDataLength=e.encodedDataLength}});
+        await page.addInitScript(()=>{
+          window.__hhPair={lcp:[],cls:0,poster:null};
+          try{
+            new PerformanceObserver(list=>{for(const e of list.getEntries())window.__hhPair.lcp.push({ms:e.startTime,renderTime:e.renderTime,loadTime:e.loadTime,size:e.size,url:e.url,tag:e.element?.tagName||null,criticalPresent:!!document.querySelector('style[data-hh-critical-css]')})}).observe({type:'largest-contentful-paint',buffered:true});
+            new PerformanceObserver(list=>{for(const e of list.getEntries())if(!e.hadRecentInput)window.__hhPair.cls+=e.value}).observe({type:'layout-shift',buffered:true});
+          }catch{}
+          let watched=false;
+          function observe(){
+            const img=document.querySelector('[data-coach-motion-context="hero"] img');
+            if(!img||watched)return;
+            watched=true;
+            const done=()=>{
+              if(!img.complete||!img.naturalWidth)return;
+              const loadedAt=performance.now();
+              requestAnimationFrame(()=>requestAnimationFrame(()=>{
+                const r=img.getBoundingClientRect(),s=getComputedStyle(img);
+                window.__hhPair.poster={loadedAt,paintOpportunityAt:performance.now(),src:img.currentSrc||img.src,width:r.width,height:r.height,visible:r.width>0&&r.height>0&&s.visibility==='visible'&&s.display!=='none'&&Number(s.opacity)>0};
+              }));
+            };
+            if(img.complete)done();else img.addEventListener('load',done,{once:true});
+          }
+          new MutationObserver(observe).observe(document,{childList:true,subtree:true});
+          document.addEventListener('DOMContentLoaded',observe,{once:true});
+        });
+        const url=TARGET+(mode==='dynamic'?'?__hh_dynamic=1':'');
+        const response=await page.goto(url,{waitUntil:'commit',timeout:45000});
+        const headers=response?.headers()||{};
+        const requestHeaders=response?.request().headers()||{};
+        const isSnapshot=headers['x-hh-public-html']==='build-static-v1';
+        const pathVerified=response?.status()===200&&isSnapshot===(mode==='snapshot');
+        // Document source markers, not secrets, prove which delivery was used.
+        const html=await response.text();
+        const documentMarkers={criticalInline:(html.match(/<style\b[^>]*\bdata-hh-critical-css(?:[\s=>])/g)||[]).length,fullCss:(html.match(/<link\b[^>]*\bdata-hh-full-css(?:[\s=>])/g)||[]).length};
+        await page.waitForFunction(()=>performance.now()>=10000,undefined,{timeout:60000});
+        const m=await page.evaluate(()=>({
+          ...window.__hhPair,
+          paint:performance.getEntriesByType('paint').map(e=>({name:e.name,startTime:e.startTime})),
+          navigation:performance.getEntriesByType('navigation').map(e=>({responseStart:e.responseStart,domContentLoadedEventEnd:e.domContentLoadedEventEnd,loadEventEnd:e.loadEventEnd,encodedBodySize:e.encodedBodySize,decodedBodySize:e.decodedBodySize})),
+          resources:performance.getEntriesByType('resource').slice(0,400).map(e=>({name:e.name,initiatorType:e.initiatorType,startTime:e.startTime,responseEnd:e.responseEnd,transferSize:e.transferSize})),
+          heading:!!document.querySelector('#my-coach-heading'),cta:!!document.querySelector('[data-my-coach-hero-start]'),
+          hero:!!document.querySelector('[data-coach-motion-context="hero"] img'),
+          remainingCritical:document.querySelectorAll('style[data-hh-critical-css]').length,
+          activeFullCss:[...document.querySelectorAll('link[data-hh-full-css]')].filter(l=>l.media!=='print').length
+        }));
+        for(const r of m.resources)r.name=safeUrl(r.name);
+        for(const r of m.lcp)if(r.url)r.url=safeUrl(r.url);
+        if(m.poster?.src)m.poster.src=safeUrl(m.poster.src);
+        const record={run:i+1,mode,status:response.status(),pathVerified,isSnapshot,documentMarkers,
+          cache:headers['x-vercel-cache']||null,requestCacheControl:requestHeaders['cache-control']||null,
+          requestCookiePresent:Object.hasOwn(requestHeaders,'cookie'),requestDocumentAccept:/text\/html/i.test(requestHeaders.accept||''),
+          pageErrors,...m,network:[...requests.values()]};
+        writeFileSync(join(output,'document-pair-'+(i+1)+'.json'),JSON.stringify(record,null,2));
+        await page.screenshot({path:join(output,'document-pair-'+(i+1)+'.png'),timeout:8000}).catch(()=>{});
+        const summary={run:record.run,mode,status:record.status,pathVerified,isSnapshot,documentMarkers,cache:record.cache,requestCacheControl:record.requestCacheControl,requestCookiePresent:record.requestCookiePresent,requestDocumentAccept:record.requestDocumentAccept,pageErrors,heading:m.heading,cta:m.cta,hero:m.hero,lcp:m.lcp,paint:m.paint,poster:m.poster,cls:m.cls,activeFullCss:m.activeFullCss,remainingCritical:m.remainingCritical,navigation:m.navigation};
+        runs.push(summary);
+        console.log('HH_LIVE_DOCUMENT_PAIR',JSON.stringify(summary));
+      }catch(e){
+        const record={run:i+1,mode,pathVerified:false,error:String(e?.message||e).slice(0,1200)};runs.push(record);console.log('HH_LIVE_DOCUMENT_PAIR',JSON.stringify(record));
+      }finally{await context.close()}
+    }
+    const summary={source:'actual-live-browser-comparison-not-official-PSI',matched:runs.length===4&&runs.every(r=>r.pathVerified&&r.status===200&&r.pageErrors===0&&r.heading&&r.cta&&r.hero),runs};
+    writeFileSync(join(output,'document-pair-summary.json'),JSON.stringify(summary,null,2));
+    console.log('HH_LIVE_DOCUMENT_PAIR_SUMMARY',JSON.stringify(summary));return summary;
+  }finally{await browser.close()}
+}
