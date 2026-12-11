@@ -1,3 +1,4 @@
+import './coach-gemini-v1-benchmark.test.mjs'
 import './coach-speech-live-compare.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'

@@ -59,7 +59,20 @@ test('parking opens a distinct pause dialog and a new attempt clears it',()=>{
  assert.match(park,/phase:'paused',endActionsOpen:true/)
  assert.match(park,/r\.pauseTimer=setTimeout\(/)
  assert.match(native,/r\.parked=false;clearTimeout\(r\.pauseTimer\)/)
- assert.match(native,/onResume=\{e=>void start\(e\.nativeEvent\.isTrusted\)\}/)
+ const resume=native.match(/onResume=\{(e=>void start\(e\.nativeEvent\.isTrusted,topic,null,false,true\))\}/)
+ assert.ok(resume,'resume must explicitly continue the interrupted topic')
+ for(const trusted of [true,false]){
+  const calls=[]
+  const handler=new Function('start','topic','return '+resume[1])((...args)=>calls.push(args),'existing-topic')
+  handler({nativeEvent:{isTrusted:trusted}})
+  assert.deepEqual(calls,[[trusted,'existing-topic',null,false,true]])
+ }
+ const start=native.slice(native.indexOf(' async function start(trusted'),native.indexOf('function chooseRecoveryManually'))
+ assert.match(start,/if\(trusted!==true\|\|!accountId\|\|!ids\?\.includes\(selectedTopic\)\|\|document\.visibilityState==='hidden'\)return/)
+ const continued=start.slice(start.indexOf('    if(continueInterrupted){'),start.indexOf("    if(recovery.kind==='closed')"))
+ assert.match(continued,/decision=nativeInterruptedContinueDecision\(recovery,expectedIds\)/)
+ assert.match(continued,/if\(!decision\|\|!matchesRecoveryFence\(recovery\)\)\{\s*stop\(r,'error','protocol-recovery',[^\n]+true\);return/)
+ assert.match(continued,/r\.interruptedContinue=true/)
  assert.match(modal,/data-native-resume-session/)
  assert.match(modal,/data-native-finish-paused/)
  assert.match(native,/r\.presentation\.endActionsOpen=false/)
