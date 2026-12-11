@@ -1,12 +1,12 @@
 'use client'
 import {useEffect,useState} from 'react'
 import Link from 'next/link'
-import {ArrowRight,BookOpen,MessageCircle,Phone,Flower2} from 'lucide-react'
+import {ArrowRight,BookOpen,MessageCircle,Phone,Flower2,CheckCheck} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {getCoachPersona,localCoachText,coachSessionHref,normalizeCoachSettings} from '@/lib/coaching/persona-registry-public.mjs'
-import {introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
+import {introductoryCoachHref,coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
-import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
+import CoachChatPortrait from './coach-chat-portrait'
 import {emptyChatOffer,selectPersonalCoachChatDraft} from '@/lib/app/personal-chats.mjs'
 import {courseView,COURSE_COPY} from './my-page-course-view'
 import CoachCompanion from './coach-companion'
@@ -51,26 +51,23 @@ export default function PersonalChats({locale='en',accountId,authStatus,onAuthRe
   {partial&&<p role="status" className={styles.note}>{t.partial} <button type="button" onClick={()=>setRefresh(n=>n+1)}>{t.retry}</button></p>}
   <section id="personal-chats-panel-coaches" role="tabpanel" aria-labelledby="personal-chats-tab-coaches" hidden={tab!=='coaches'}>
    {coachOffer&&<Offer t={t} Icon={MessageCircle} href={root+'/my-coach'} title={t.coachOffer} detail={t.coachDetail}/>}
-   {coaches.map(({coachId,sessions})=>{
+   {coaches.map(({coachId,sessions,latest:message,readStatus})=>{
     const p=getCoachPersona(coachId),name=localCoachText(p?.name,lang)
     if(!p||!name||!sessions.length)return null
     const latest=sessions[0],base=coachSessionHref(lang,coachId,normalizeCoachSettings(coachId))
     const resume=selectPersonalCoachChatDraft(sessions),exact=resume?.id||null
-    const channel=(entry,id=null)=>base+'&entry='+entry+(id?'&chatDraft='+encodeURIComponent(id):'')
-    const chat=channel('written-chat',exact),call=exact?channel('resume-call',exact):introductoryCoachHref(base)
-    return <article className={styles.item} key={coachId} data-personal-coach={coachId}>
-     <span className={styles.avatar} aria-hidden="true">{p.symbol}</span>
-     <div className={styles.body}><strong>{name}</strong><small>{localCoachText(p.role,lang)}</small><small>{date(latest.at)} · {t[latest.state]}</small>
-      {resume&&resume.id!==latest.id&&<small data-personal-chat-resume-date>{t.resumeDate} {date(resume.at)}</small>}
-      <details><summary>{t.history} · {sessions.length}</summary>
-       {sessions.map(s=>{const href=protocolPageHref(lang,s.id);return href?<div key={s.id}><Link className={styles.history} href={href} prefetch={false}>{date(s.at)} · {t[s.state]} <span>{s.state==='protocol'||s.state==='protocolPartial'?t.editProtocol:t.open}</span></Link>{s.canResumeChat===true&&s.state==='draft'&&<Link className={styles.more} href={channel('written-chat',s.id)} prefetch={false}>{t.continueChat}</Link>}</div>:null})}
-      </details>
-     </div>
-     <div className={styles.actions}>
-      <Link className={styles.action} href={chat} prefetch={false} data-personal-chat-write><MessageCircle size={16} aria-hidden="true"/>{exact?t.continueChat:t.write}</Link>
-      {exact&&<Link className={styles.action} href={channel('written-chat')} prefetch={false} data-personal-chat-new>{t.newChat}</Link>}
-      <Link className={styles.action} href={call} prefetch={false} data-personal-chat-call><Phone size={16} aria-hidden="true"/>{t.call}</Link>
-     </div>
+    const chat=coachChannelHref(base,'written-chat',exact),call=exact?coachChannelHref(base,'resume-call',exact):introductoryCoachHref(base)
+    const label=({ru:{you:'Вы: ',unread:'Непрочитано',read:'Прочитано'},en:{you:'You: ',unread:'Unread',read:'Read'},es:{you:'Tú: ',unread:'Sin leer',read:'Leído'}})[lang]
+    return <article className={styles.chatRow} key={coachId} data-personal-coach={coachId}>
+     <Link className={styles.chatLink} href={chat} prefetch={false} aria-label={name+' · '+t.continueChat} data-personal-chat-write>
+      <CoachChatPortrait key={coachId} coachId={coachId}/>
+      <span className={styles.chatMain}><span className={styles.chatTop}><strong>{name}</strong><time dateTime={message?.at||latest.at}>{date(message?.at||latest.at)}</time></span>
+       <span className={styles.chatBottom}><span className={styles.chatPreview}>{message?(message.role==='user'?label.you:'')+message.text:t[latest.state]}</span>
+        {readStatus==='unread'?<span className={styles.unreadDot} role="img" aria-label={label.unread} title={label.unread}/>:readStatus==='read'?<CheckCheck className={styles.readMark} size={17} role="img" aria-label={label.read}/>:null}
+       </span>
+      </span>
+     </Link>
+     <Link className={styles.chatCall} href={call} prefetch={false} aria-label={t.call+' · '+name} data-personal-chat-call><Phone size={19} aria-hidden="true"/></Link>
     </article>
    })}
    {value&&coaches.length>0&&<Link className={styles.more} href={root+'/my-coach'} prefetch={false}>{t.moreCoaches} <ArrowRight size={16}/></Link>}

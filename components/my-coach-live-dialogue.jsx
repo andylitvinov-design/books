@@ -7,6 +7,7 @@ import {appFetch,getCabinetBootstrap} from '@/lib/app/client-fetch'
 import {claritySessionTemplate,createClarityGreetingPreflight} from '@/lib/coaching/clarity-protocol-template.mjs'
 import {miniLiveRecoveryMatches} from '@/lib/coaching/anti-stress-mini-live-view.mjs'
 import MyCoachCourseBatchReview from './my-coach-course-batch-review'
+import CoachChatHistory from './app/coach-chat-history'
 import {pendingCourseBatchRows,courseBatchFacts,courseBatchPrompt,courseBatchCopy,courseBatchDecisions,courseBatchDecisionText,clarityCourseBatchPending,clarityCourseBatchReceipt} from '@/lib/coaching/course-batch-review.mjs'
 import {validBoundClarityStart} from '@/lib/coach-course-session-progress.mjs'
 import {coachPrivateMemoryRecipient} from '@/lib/coaching/coach-staged-memory.mjs'
@@ -615,7 +616,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [editablePlan,setEditablePlan]=useState('')
   const [selectedGoal,setSelectedGoal]=useState('')
   const goalTopic=clarityDay||courseRunId||businessRunId?null:goalTopicById(initialGoalCourseId)
-  const [selectedCourseId,setSelectedCourseId]=useState(()=>clarityCourseId(clarityDay)||businessDaybookCoachSession(initialBusinessCourseId)?.id||goalTopic?.id||DEFAULT_COACH_COURSE_SESSION_ID)
+  const [selectedCourseId,setSelectedCourseId]=useState(()=>channelEntry?INTRODUCTORY_COACH_SESSION_ID:clarityCourseId(clarityDay)||businessDaybookCoachSession(initialBusinessCourseId)?.id||goalTopic?.id||DEFAULT_COACH_COURSE_SESSION_ID)
   const [acquaintanceEntry,setAcquaintanceEntry]=useState(null)
   const [miniEntry,setMiniEntry]=useState(null),miniPreparation=useRef(null)
   useEffect(()=>{
@@ -3289,6 +3290,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     finally{courseGateBusyRef.current=false;if(draftMountedRef.current)setCourseGateBusy(false)}
   }
   function canResumeWithSelectedCoach(item){
+    if(channelEntry)return item.id===exactChannelDraftId&&item.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId&&item.privateHandoff===true
     if(businessRunId&&(resumeList?.owner!==protocolOwnerRef.current||item.id!==resumeList?.businessBinding?.protocolId||item.courseSessionId!==initialBusinessCourseId))return false
     if(goalTopic&&item.courseSessionId!==goalTopic.id)return false
     if(clarityDay)return item.courseSessionId===clarityCourseId(clarityDay)&&
@@ -3441,6 +3443,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(restoredProfileCheckin.current)setProfileReviewStart({from:p.turns.filter(row=>row.role==='user'&&row.unanswered!==true).length,token:null,provider:null})
         setActiveSessionSeconds(activeClockRef.current.restore(timeKnown?restoredTime.elapsedSeconds:restoredLogicalTime?.historyKnown?restoredLogicalTime.elapsedSeconds:p.durationSeconds||0));setSessionClockStarted(true)
         setGreetingAccepted(true);setIntroComplete(true)
+        if(writtenChatEntry)setViewExpanded(false)
         if(timedEnd){
           clarityTimeLimit.current=true
           setResumePending(false);setPaused(true)
@@ -3573,6 +3576,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     }finally{if(freshRecoveryAttempt.current===prepared)freshRecoveryAttempt.current=null}
   }
   async function acceptRelaxIntent(intent){
+    if(channelEntry)return false
     if(!draftMountedRef.current||greetingEntered.current||resumeInFlight.current||!protocolOwnerReady||
       intent?.accountId!==protocolOwnerRef.current||intent.personaId!==personaId||intent.locale!==conversationLang||
       intent.kind!=='anti-stress-mini'||intent.courseSessionId!==ANTI_STRESS_MINI_SESSION_ID||
@@ -3600,6 +3604,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     }
   }
   function acceptGreetingIntent(intent){
+    if(channelEntry)return false
     const accountId=protocolOwnerRef.current
     if(!draftMountedRef.current||greetingEntered.current||resumeInFlight.current||!accountId||!protocolOwnerReady||
       intent?.accountId!==accountId||intent.personaId!==personaId||intent.courseRunId!==(courseRunId||null))return false
@@ -3799,7 +3804,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   </>
   // S00 stays a private, revision-bound admission gate. Show it beside the
   // existing session portrait instead of below discovery and unrelated drafts.
-  const miniRecoveryVisible=Boolean(miniEntry?.initialRecovery&&miniEntry.accountId===protocolOwnerRef.current&&
+  const miniRecoveryVisible=Boolean(!channelEntry&&miniEntry?.initialRecovery&&miniEntry.accountId===protocolOwnerRef.current&&
     miniEntry.personaId===personaId&&miniEntry.locale===conversationLang)
   const entryRecoveryVisible=Boolean(!greetingAccepted&&!expressOpen&&protocolOwnerReady&&protocolOwnerRef.current&&
     (freshRecovery?.owner===protocolOwnerRef.current||draftRecovery?.owner===protocolOwnerRef.current||miniRecoveryVisible))
@@ -3897,6 +3902,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     {!greetingAccepted&&businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted&&<Link href={'/'+lang+'/app/daybook/business?businessRunId='+encodeURIComponent(businessRunId)+'&week='+resumeList.businessBinding.lesson} prefetch={false}>{{en:'Open this lesson in your Business daybook',ru:'Открыть этот урок в бизнес-дневнике',es:'Abrir esta lección en tu diario de negocios'}[lang]}</Link>}
     {expressOpen&&<CoachExpressPanel key={personaId+'-'+conversationLang} personaId={personaId} locale={conversationLang} name={name} voiceName={selectedGeminiVoice} settings={settings} onClose={()=>setExpressOpen(false)}/>}
     {!greetingAccepted&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId&&!goalTopic&&<Link className={styles.chooseCoach} href={channelHref('written-chat')} prefetch={false} data-coach-open-written-chat><MessageCircle size={18} aria-hidden="true"/>{({ru:'Чат с коучем',en:'Chat with coach',es:'Chat con el coach'})[lang]}</Link>}
+    {writtenChatEntry&&!greetingAccepted&&protocolOwnerReady&&<CoachChatHistory key={protocolOwnerRef.current+'/'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang}/>}
+    {writtenChatEntry&&entryRecoveryPanel}
     {!greetingAccepted&&channelEntry&&!entryRecoveryVisible&&<section className={styles.entryRecoveryPanel} data-coach-channel-entry={channelEntry.kind}>
       <h2>{name} · {writtenChatEntry?({ru:'Чат',en:'Chat',es:'Chat'})[lang]:({ru:'Звонок',en:'Call',es:'Llamada'})[lang]}</h2>
       {writtenChatEntry&&!exactChannelDraftId&&<CoachWrittenChatWelcome personaId={personaId} locale={conversationLang}/>}
@@ -3988,7 +3995,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         controls until the cinematic greeting is explicitly accepted. */}
     <div className={greetingAccepted?styles.sessionScroll:styles.sessionScrollAwaitingGreeting}
       data-coaching-session-scroll={greetingAccepted?'true':undefined} data-coach-entry-preview={entryRecoveryVisible?'true':undefined}
-      style={!greetingAccepted&&!entryRecoveryVisible?{display:'none'}:undefined}
+      style={!greetingAccepted&&(!entryRecoveryVisible||writtenChatEntry)?{display:'none'}:undefined}
       inert={!greetingAccepted} aria-hidden={!greetingAccepted}>
     <section className={styles.sessionHero} aria-label={name} data-voice-phase={trainingEntry?motionPhase:voiceState.phase}>
       <div className={styles.sessionPortrait} data-persona={personaId}
@@ -4030,7 +4037,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       </div>}
     </section>
     </div>
-    {entryRecoveryPanel}
+    {!writtenChatEntry&&entryRecoveryPanel}
     <section className={`${styles.voiceWorkspace} ${callStyles.workspace}`} aria-label={ui.voice}>
       {!acquaintanceEntry&&sessionClockStarted&&sessionTimebox.offerWrapUp&&turns.length>0&&
         <div className={styles.sessionTimeboxNotice} role="status" data-coach-timebox-phase={sessionTimebox.phase}>
@@ -4380,6 +4387,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         <div className={`${styles.transcriptFeed} ${callStyles.feed}`} ref={transcriptRef} role="log" aria-live="polite" aria-relevant="additions">
           {!turns.length&&(!writtenChatEntry||!restoredDraft&&!exactChannelDraftId)&&<div className={styles.transcriptCoach}><strong>{name}</strong>{writtenChatEntry&&!restoredDraft&&!exactChannelDraftId?<CoachWrittenChatWelcome personaId={personaId} locale={conversationLang}/>:<p>{introduction}</p>}</div>}
           {greetingAccepted&&!writtenChatEntry&&privateEntry&&!entryRecall&&turns.length<=1&&<p data-coach-private-entry-context>{privateEntry}</p>}
+          {writtenChatEntry&&greetingAccepted&&protocolOwnerReady&&<CoachChatHistory key={protocolOwnerRef.current+'/'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} excludeId={protocolIdRef.current} compact/>}
           {turns.map((turn,index)=><div key={index}
             className={turn.role==='user'?styles.transcriptUser:styles.transcriptCoach}>
             <strong>{turn.role==='user'?t.user:turnCoachName(turn)}
