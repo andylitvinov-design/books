@@ -248,6 +248,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [micMuted,setMicMuted]=useState(false),[outputMuted,setOutputMuted]=useState(false),[portraitVisible,setPortraitVisible]=useState(true)
  const ownerSimliPilot=useRef(null),ownerSimliScope=useRef(null)
  const [ownerSimliPortrait,setOwnerSimliPortrait]=useState(null)
+ const [ownerSimliReceipt,setOwnerSimliReceipt]=useState(null)
  const ownerSimliPortraitNode=useRef(null)
  ownerSimliPortraitNode.current=ownerSimliPortrait
  const [captionIssue,setCaptionIssue]=useState(false),[micReady,setMicReady]=useState(false)
@@ -289,6 +290,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  // Preconnect during the admitted native voice setup; never relay PCM until entryReady.
  ownerSimliScope.current={enabled:process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true',mini,visible:portraitVisible&&!outputMuted&&ownerSimliPhaseAllowsConnection(phase),accountId,personaId,locale,program,courseSessionId:topic}
  const ownerSimliEligible=Boolean(!active.current?.ownerSimliOpeningDisabled&&active.current?.view===viewRef.current&&syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,active.current))
+ const ownerSimliReceiptRun=ownerSimliEligible?active.current:null
   const ownerSimliUnavailable=personaId==='caesar'&&mini&&portraitVisible&&ownerSimliPhaseAllowsVideo(phase)&&!ownerSimliEligible
  const listeningLabel=phase==='thinking'?(ru?'Готовлю продолжение диалога…':'Preparing the conversation…'):phase==='listening'&&!micReady&&!micMuted?(ru?'Микрофон готовится…':'Microphone getting ready…'):t?.[phase]
  const continueLabel=ru?'Продолжить разговор':'Continue conversation'
@@ -735,7 +737,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   switchRef.current=null;waitRef.current=null;setSwitchOpen(false);setWaitDeadline(null);setWaitSeconds(0);setCheckingWindow(false)
   setEndActionsOpen(false);setEndSaving(false);setEndError(false);setReviewPrompt('');endBusyRef.current=false;pendingCoachSwitchRef.current=false
   setAutoSaveProtocol(false);setDraftSaveStatus(null);setClosedDraftReview(null);draftRecorderRef.current=null;setRecoveryChoice(null);setPreviousProtocol(null);setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setRemaining(null);setNavigationElapsed(null);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true);setCaptionIssue(false);setMicReady(false);setReviewAvailable(false);setReviewEnabled(false);setReviewStatus(null)
-  setExpanded(true);setGuidedPracticeActive(false);setDarkPractice(false);setMeditationLockAllowed(false)
+  setExpanded(true);setGuidedPracticeActive(false);setDarkPractice(false);setMeditationLockAllowed(false);setOwnerSimliReceipt(null)
   interruptedAttempts.setAccount(accountId)
   if(nativeWindow&&nativeWindow.accountId!==accountId)nativeWindow.stop()
   for(const task of pendingDraftWriters)if(task.accountId!==accountId)retirePendingDraftWriter(task)
@@ -1230,7 +1232,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.presentation.sampleProtocol=null;r.presentation.previousProtocol=null;r.presentation.endActionsOpen=false;setEndError(false)
   r.stop=()=>stop(r);r.park=options=>park(r,options);r.resume=(trusted,explicitEntry=false)=>resumeParked(r,trusted,explicitEntry);r.expire=()=>finishProviderWindow(r)
   r.screenWakeLock=createCoachScreenWakeLock({navigatorLike:navigator,documentLike:document})
-  nativeWindow=r;attachView(r,viewRef.current)
+  setOwnerSimliReceipt(null);nativeWindow=r;attachView(r,viewRef.current)
   const current=()=>nativeWindow===r&&!r.closed
   r.visibilityHandler=event=>{if(event.type==='pagehide'||document.visibilityState==='hidden')r.park({keepPractice:event.type!=='pagehide'||event.persisted===true,drainPractice:event.type==='visibilitychange'})}
   document.addEventListener('visibilitychange',r.visibilityHandler)
@@ -1775,6 +1777,16 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <p className={styles.nativeCallStatus} role="status">{!ongoing&&!switchOpen&&waitSeconds>0?waitLabel+' '+clock(waitSeconds):notice||(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended)}</p>
   </div>
   </div>
+  {ownerSimliReceipt&&personaId==='caesar'&&mini&&<details className={styles.nativeSessionProgress} data-caesar-media-receipt>
+   <summary>{ru?'Диагностика видео · Simli':'Video diagnostics · Simli'}</summary>
+   <div className={styles.nativeProgressDetails}>
+    <small>{ru?'Локальные замеры от начала подключения. Сигнал речи Simli — не измерение движения губ.':'Local timings from connection start. Simli speech signal is not a measurement of lip movement.'}</small>
+    <div><strong>{ru?'Состояние':'State'}</strong><span>{({connecting:ru?'Подключение':'Connecting',live:ru?'Кадры получены':'Frames received',stopped:ru?'Остановлено локально':'Stopped locally',failed:ru?'Ошибка':'Failed'})[ownerSimliReceipt.status]}</span></div>
+    {[[ 'sdk','SDK'],['token',ru?'Токен':'Token'],['transport','WebRTC'],['frame',ru?'Живые кадры':'Live frames'],['geminiScheduled',ru?'Звук Gemini запланирован':'Gemini audio scheduled'],['simliSent',ru?'Первый PCM отправлен':'First PCM sent'],['simliSpeaking',ru?'Сигнал речи Simli':'Simli speech signal']].map(([key,label])=><div key={key}><span>{label}</span><span>{Number.isFinite(ownerSimliReceipt[key])?ownerSimliReceipt[key]+' ms':'—'}</span></div>)}
+    {Number.isFinite(ownerSimliReceipt.simliSpeaking)&&Number.isFinite(ownerSimliReceipt.geminiScheduled)&&<div><span>{ru?'Сигнал относительно плана звука':'Signal relative to audio schedule'}</span><span>{ownerSimliReceipt.simliSpeaking-ownerSimliReceipt.geminiScheduled} ms</span></div>}
+    {ownerSimliReceipt.reason&&<small>{ownerSimliReceipt.reason}</small>}
+   </div>
+  </details>}
   {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
   {ids.length>1&&<select value={topic} disabled={ongoing} onChange={e=>{const next=e.target.value;if(e.nativeEvent.isTrusted){void start(true,next)}}} aria-label={title}>
    {ids.map((id,i)=><option key={id} value={id}>{program==='anti-stress'?(i+1)+'. ':''}{t.topics[program][i]} · {geminiOwnerPracticeWindow(program,id,personaId)/60} {unit}</option>)}
@@ -1794,7 +1806,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <button type="button" onClick={()=>{setDarkPractice(false);if(active.current)stop(active.current)}}>{meditationCopy.end}</button>
    </div>
   </dialog>
-  {ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot ref={ownerSimliPilot} target="coach" personaId="caesar" locale={locale} phase={phase} revision={accountId+'|'+personaId+'|'+locale+'|'+topic} portraitTarget={ownerSimliPortrait} autoStart onAutoAttempt={()=>{const r=active.current;if(!r||r.ownerSimliOpeningDisabled||r.ownerSimliAttempted||r.view!==viewRef.current||!syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,r))return false;r.ownerSimliAttempted=true;return true}}/>}
+  {ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot ref={ownerSimliPilot} target="coach" personaId="caesar" locale={locale} phase={phase} revision={accountId+'|'+personaId+'|'+locale+'|'+topic} portraitTarget={ownerSimliPortrait} autoStart onDiagnostics={receipt=>{
+   const r=ownerSimliReceiptRun
+   if(!r?.view||r.view!==viewRef.current||!r.ownerSimliAttempted||active.current&&active.current!==r)return
+   setOwnerSimliReceipt(receipt)
+  }} onAutoAttempt={()=>{const r=active.current;if(!r||r.ownerSimliOpeningDisabled||r.ownerSimliAttempted||r.view!==viewRef.current||!syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,r))return false;r.ownerSimliAttempted=true;return true}}/>}
   {!ongoing&&!switchOpen&&skillPreference.status==='error'&&<div role="alert" data-coach-preference-load-error><p>{({ru:'Не удалось подготовить разговор.',en:'Could not prepare the conversation.',es:'No se pudo preparar la conversación.'})[locale]||'Could not prepare the conversation.'}</p><button type="button" onClick={skillPreference.reload}>{({ru:'Повторить',en:'Retry',es:'Reintentar'})[locale]||'Retry'}</button></div>}
   {(phase==='ended'||phase==='error'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
   {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} nativePaused={paused} nativeInterrupted={phase==='error'} voiceNotice={phase==='error'||paused?notice:''} voiceWaitSeconds={waitSeconds} checkingVoice={checkingWindow} onCheckVoice={refreshWindow} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted,topic,null,false,true)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
