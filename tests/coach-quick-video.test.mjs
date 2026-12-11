@@ -117,3 +117,6 @@ test('VID-001 paid quick adapter blocks wrong engine and unverified or changed i
  assert.equal(posts,0)
  assert.throws(()=>planOwnerQuickVideo(ownerInput,{catalog:{...catalog,portraits:[{...catalog.portraits[0],identitySha256:null}]},env:{}}),/QUICK_IDENTITY_UNVERIFIED/)
 })
+
+// Include VID-001 regressions in the existing protected coaching release suite.
+import './influencer-production.test.mjs'
