@@ -246,3 +246,41 @@ test('Deep Rest closure uses its exact separate question and preserves an unfini
   assert.equal(nativeCompletionCheckpoint(spec,snapshot,'complete',false),'practice_followup');assert.equal(nativeCompletionCheckpoint(spec,snapshot,'complete',true),'complete');
  }
 })
+
+test('paused switch is localized, closes the exact parked call once and waits for fresh protocol review',async()=>{
+ const pause=modal.slice(modal.indexOf('const nativePauseCopy='),modal.indexOf('const formatNativeTime='))
+ for(const label of ['Перейти к другому коучу','Switch to another coach','Cambiar a otro coach'])assert.ok(pause.includes(label))
+ const switchButton=modal.match(/\{nativePaused&&<button[^\n]+data-native-pause-switch[^\n]+/);
+ assert.ok(switchButton)
+ assert.match(switchButton[0],/disabled=\{saving\} onClick=\{\(\)=>onChoice\('switch'\)\}/)
+ assert.ok(modal.indexOf('data-native-finish-paused')<modal.indexOf('data-native-pause-switch'))
+ const source=native.slice(native.indexOf(' async function chooseEndAction('),native.indexOf(' useImperativeHandle(ref,'))
+ assert.match(native,/nativeCompletionCheckpoint\([^\n]+!switchingCoach\)/)
+ for(const mode of ['ok','review','save-error','draft-error','outbox-error','wrong-window']){
+  const events=[],r={parked:true,closed:false},active={current:r},pendingCoachSwitchRef={current:false}
+  const currentView={},viewRef={current:currentView},effects=[]
+  const make=new Function('phase','active','nativeWindow','pendingCoachSwitchRef','endBusyRef','stop','locale','nextLessonCoachId','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect',source+';return {chooseEndAction,setPhase:p=>{phase=p}}')
+  const runtime=make('paused',active,mode==='wrong-window'?{}:r,pendingCoachSwitchRef,{current:false},
+   (...args)=>{assert.deepEqual(args,[r,'ended',null,null,false,true]);events.push('stop');active.current=null},
+   'ru',null,()=>{events.push('review');return mode==='review'},()=>{},()=>{},value=>{if(value)events.push('error')},viewRef,
+   async()=>{events.push('reviewed-save');return mode!=='save-error'},'owner',{},new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},
+   async()=>{events.push('draft-save');return mode!=='draft-error'},
+   async()=>{events.push('draft-outbox');return {blocked:mode==='outbox-error'?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}},
+   fn=>effects.push(fn))
+  await runtime.chooseEndAction('results')
+  await runtime.chooseEndAction('switch')
+  await runtime.chooseEndAction('switch')
+  if(mode==='wrong-window'){assert.deepEqual(events,[]);continue}
+  assert.deepEqual(events,['stop'])
+  effects[0]();assert.deepEqual(events,['stop'])
+  runtime.setPhase('ended')
+  effects[0]();effects[0]()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(events.filter(event=>event==='stop').length,1)
+  assert.equal(events.filter(event=>event==='review').length,1)
+  assert.equal(events.includes('/ru/my-coach'),mode==='ok',mode+': '+events.join(','))
+  if(mode==='ok')assert.deepEqual(events,['stop','review','reviewed-save','draft-save','draft-outbox','/ru/my-coach'])
+  if(mode==='review')assert.deepEqual(events,['stop','review'])
+  if(mode.endsWith('-error'))assert.ok(events.includes('error'))
+ }
+})
