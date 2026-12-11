@@ -244,8 +244,13 @@ test('Phase 0 inactivity bound starts only after voiced PCM, follows real speech
  assert.equal(gate.phaseZeroReplyStalled(200000),false)
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(host,/r\.pendingRecovery&&r\.ready&&!r\.parked&&!r\.resolvingRecovery&&r\.socket\?\.readyState===1&&!r\.player\?\.playing&&r\.inputGate\.phaseZeroReplyStalled/)
- assert.match(host,/!r\.inputGate\.navigationAudioSent&&!r\.phaseZeroStallRecovered&&r\.checkpointCurrent===true&&canResumeNativePractice\(r\)/)
- assert.match(host,/r\.phaseZeroStallRecovered=true[\s\S]*?reconnect\(r\);return[\s\S]*?interruptTransport\(r,'provider'/)
+ assert.match(host,/!r\.inputGate\.navigationAudioSent&&!r\.phaseZeroStallRecovered&&canResumeNativePractice\(r\)/)
+ const stall=host.slice(host.indexOf('if(r.pendingRecovery&&r.ready&&!r.parked&&!r.resolvingRecovery&&r.socket?.readyState===1&&!r.player?.playing&&r.inputGate.phaseZeroReplyStalled'),host.indexOf('const pendingAccent=r.pendingBackgroundAccent',host.indexOf('if(r.pendingRecovery&&r.ready&&!r.parked&&!r.resolvingRecovery&&r.socket?.readyState===1&&!r.player?.playing&&r.inputGate.phaseZeroReplyStalled')))
+ assert.match(stall,/r\.phaseZeroStallRecovered=true[\s\S]*?reconnect\(r\);return/)
+ assert.match(stall,/r\.phaseZeroStallNotified=true/)
+ assert.doesNotMatch(stall,/interruptTransport|checkpointCurrent===true/)
+ assert.match(host,/stalledChoice\(r\.locale,[\s\S]*?r\.recoveryAction=choice\.action;r\.recoverySource='voice'[\s\S]*?clearSemanticNavigation\(r\)/)
+ assert.match(host,/if\(!r\.phaseZeroAckRecovered&&canResumeNativePractice\(r\)\)\{r\.phaseZeroAckRecovered=true;reconnect\(r\);return\}/)
  assert.match(host,/r\.pendingRecovery&&frame\.level>=r\.inputGate\.speechThreshold\)r\.inputGate\.notePhaseZeroProgress/)
  assert.match(host,/if\(!r\.player\.append\(data\)\)throw Error\(\)\s*r\.inputGate\.notePhaseZeroProgress/)
  assert.match(host,/if\(r\.pendingRecovery\)r\.inputGate\.notePhaseZeroProgress\(performance\.now\(\)\);r\.recoveryAck\?\.playbackEnd/)
@@ -286,4 +291,29 @@ test('one Phase 0 invitation and one verified acknowledgement, never replayed',a
  assert.doesNotMatch(host,/recoveryQuestion\(r,true\)|resumeNavigationReplyCue\(r\./)
  assert.match(host,/r\.phaseZeroSpeech\.filter/)
  assert.match(host,/const action=verified\.action/)
+})
+
+
+test('stalled Phase 0 retains only explicit final microphone navigation, not draft or tool guesses',async()=>{
+ const {createNativePhaseZeroSpeechGate}=await import('../lib/coaching/native-phase-zero-speech.mjs')
+ for(const [locale,phrase,action] of [['ru','Начать заново.','restart'],['ru','Давайте продолжим.','continue'],['en','Start over.','restart'],['en','Continue.','continue']]){
+  const gate=createNativePhaseZeroSpeechGate()
+  const opts={mode:'reply',locale,now:1}
+  gate.filter({content:{inputTranscription:{text:phrase,finished:false}},audio:[]},opts)
+  assert.equal(gate.stalledChoice(locale,{humanSpeech:true,allowContinue:true}),null)
+  gate.filter({content:{inputTranscription:{finished:true}},audio:[]},opts)
+  assert.equal(gate.stalledChoice(locale,{humanSpeech:false,allowContinue:true}),null)
+  assert.deepEqual(gate.stalledChoice(locale,{humanSpeech:true,allowContinue:true}),{action,text:phrase})
+  assert.equal(gate.stalledChoice(locale,{humanSpeech:true,allowContinue:false})?.action??null,action==='continue'?null:'restart')
+  gate.retireInvitation()
+  assert.equal(gate.stalledChoice(locale,{humanSpeech:true,allowContinue:true}),null)
+ }
+ for(const content of [{inputTranscription:{text:'Да',finished:true}},{inputTranscription:{text:'Начать заново? ',finished:true}},{interimInputTranscription:{text:'Начать заново'}},{inputTranscription:{text:'Начать заново'}}]){
+  const gate=createNativePhaseZeroSpeechGate()
+  gate.filter({content,audio:[]},{mode:'reply',locale:'ru',now:1})
+  assert.equal(gate.stalledChoice('ru',{humanSpeech:true,allowContinue:true}),null)
+ }
+ const gate=createNativePhaseZeroSpeechGate()
+ gate.filter({content:{inputTranscription:{text:'Начать заново',finished:true}},audio:[]},{mode:'reply',locale:'ru',blocked:true,now:1})
+ assert.equal(gate.stalledChoice('ru',{humanSpeech:true,allowContinue:true}),null)
 })

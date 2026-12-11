@@ -2,6 +2,7 @@ import './ordinary-session-intelligence.test.mjs'
 import './express-analysis-intake.test.mjs'
 import './express-analysis-voice.test.mjs'
 import './express-analysis-messenger.test.mjs'
+import './coach-chat-protocol-cards.test.mjs'
 import './protocol-coverage.test.mjs'
 import './coach-draft-clock.test.mjs'
 import './coach-profile-intake.test.mjs'
@@ -150,7 +151,9 @@ test('the main voice session opens a closing menu and retains explicit review wi
   const leave=ui.slice(ui.indexOf('  async function leaveEarlySession'),ui.indexOf('  function endWithProtocol'))
   assert.doesNotMatch(leave,/saveProtocol\(/)
   assert.match(leave,/if\(!retainPendingClient\(\)\)throw Error\('PENDING_CLIENT'\)/)
-  assert.match(leave,/if\(earlyExit\.completion\?!\['daybook','exit'\]\.includes\(choice\):!\['switch','exit'\]\.includes\(choice\)\)throw Error\('INVALID_DESTINATION'\)/)
+  assert.match(leave,/if\(earlyExit\.completion\?!\['daybook','exit','chat'\]\.includes\(choice\):!\['switch','exit'\]\.includes\(choice\)\)throw Error\('INVALID_DESTINATION'\)/)
+  assert.match(leave,/if\(choice==='chat'&&!protocolOwnerReady\)throw Error\('CHAT_ACCOUNT_REQUIRED'\)/)
+  assert.match(leave,/window\.location\.assign\(choice==='chat'\?channelHref\('written-chat'\):/)
   assert.ok(leave.indexOf("if(!revision)throw Error('DRAFT_NOT_SYNCED')")<leave.indexOf('window.location.assign('))
   assert.match(leave,/autoSaveRef.current&&!protocolSaved&&turnsRef.current.length/)
   assert.match(leave,/await autoSaveQueueRef.current\?\.flush\(\)/)

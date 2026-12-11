@@ -16,6 +16,7 @@ import AcquaintanceFreePilot from '@/components/app/my-coach-acquaintance-free-p
 import AcquaintanceQuestionVoice,{AcquaintanceDraftDictation,acquaintanceVoiceCopy} from './my-coach-acquaintance-question-voice'
 import MyPageAcquaintanceReview from '@/components/app/my-page-acquaintance-review'
 import Link from 'next/link'
+import CoachChatProtocolCards from './coach-chat-protocol-cards'
 import dynamic from 'next/dynamic'
 const AntiStressMiniLive=dynamic(()=>import('./anti-stress-mini-live'),{ssr:false})
 import {ArrowLeft,ChevronDown,ArrowRight,Heart,Home,Keyboard,Leaf,Languages,LockKeyhole,MessageCircle,Pencil,Send,ShieldCheck,Sparkles,Target,UserRound,Video,Volume2,Play,LoaderCircle,Zap,Download,Printer,FileText,Maximize2,Minimize2,Pause,PhoneOff,VolumeX,Plus} from 'lucide-react'
@@ -2769,7 +2770,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       if(earlyExit.completion&&choice==='results'){
         setProtocolOpen(true);setEarlyExit(null);return
       }
-      if(earlyExit.completion?!['daybook','exit'].includes(choice):!['switch','exit'].includes(choice))throw Error('INVALID_DESTINATION')
+      if(choice==='chat'&&!protocolOwnerReady)throw Error('CHAT_ACCOUNT_REQUIRED')
+      if(earlyExit.completion?!['daybook','exit','chat'].includes(choice):!['switch','exit'].includes(choice))throw Error('INVALID_DESTINATION')
       // Leaving is not a review. Retain only the consented, acknowledged draft;
       // a reviewed report requires the explicit Results/Save action.
       if(autoSaveRef.current&&!protocolSaved&&turnsRef.current.length){
@@ -2779,7 +2781,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(!revision)throw Error('DRAFT_NOT_SYNCED')
       }
       const currentDay=clarityCourseDay(selectedCourseId)
-      window.location.assign(earlyExit.completion?(choice==='daybook'&&currentDay&&activeCourseRunId?clarityReturnHref(lang,currentDay,activeCourseRunId):coachCompletionDestination(lang,choice)):choice==='switch'&&currentDay?clarityCoachHref('/'+lang+'/my-coach',currentDay,activeCourseRunId):coachEarlyExitDestination(lang,selectedCourseId,choice))
+      window.location.assign(choice==='chat'?channelHref('written-chat'):earlyExit.completion?(choice==='daybook'&&currentDay&&activeCourseRunId?clarityReturnHref(lang,currentDay,activeCourseRunId):coachCompletionDestination(lang,choice)):choice==='switch'&&currentDay?clarityCoachHref('/'+lang+'/my-coach',currentDay,activeCourseRunId):coachEarlyExitDestination(lang,selectedCourseId,choice))
     }catch{setEarlyExitError(true)}finally{earlyExitBusyRef.current=false;setEarlyExitBusy(false)}
   }
   function endWithProtocol(){
@@ -3908,6 +3910,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     {!greetingAccepted&&channelEntry&&!entryRecoveryVisible&&<section className={styles.entryRecoveryPanel} data-coach-channel-entry={channelEntry.kind}>
       <h2>{name} · {writtenChatEntry?({ru:'Чат',en:'Chat',es:'Chat'})[lang]:({ru:'Звонок',en:'Call',es:'Llamada'})[lang]}</h2>
       {writtenChatEntry&&!exactChannelDraftId&&<CoachWrittenChatWelcome personaId={personaId} locale={conversationLang}/>}
+      {writtenChatEntry&&protocolOwnerReady&&<CoachChatProtocolCards key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} currentDraftId={exactChannelDraftId}/>}
       <p>{({ru:'Открытие страницы не отправляет историю внешнему AI и не запускает звонок.',en:'Opening this page does not send history to external AI or start a call.',es:'Abrir esta página no envía el historial a la IA externa ni inicia una llamada.'})[lang]}</p>
       {!protocolOwnerReady?<><Link href={'/'+lang+'/my-page'} prefetch={false}>{({ru:'Войти в личный кабинет',en:'Sign in to your account',es:'Iniciar sesión'})[lang]}</Link><button type="button" onClick={retryGreetingIdentity}>{({ru:'Проверить вход',en:'Check sign-in',es:'Comprobar sesión'})[lang]}</button></>:exactChannelDraftId?<>
         {resumeBusy||resumeList?.owner!==protocolOwnerRef.current?<p role="status">{({ru:'Проверяем выбранную сессию…',en:'Checking selected session…',es:'Comprobando sesión…'})[lang]}</p>:resumeList.items.length===1?<button type="button" disabled={resumeBusy||greetingIdentity.status==='loading'} onClick={()=>void restorePrivateDraft(resumeList.items[0])}>{({ru:'Открыть сохранённую сессию',en:'Open saved session',es:'Abrir sesión guardada'})[lang]}</button>:<p role="status">{({ru:'Эта сессия недоступна для продолжения.',en:'This session is not available to continue.',es:'Esta sesión no está disponible para continuar.'})[lang]}</p>}
@@ -4403,6 +4406,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             </strong><p>{turn.content}</p>
             {turn.recognitionUncertain===true&&<small data-coach-speech-needs-review>{({ru:'Черновая расшифровка · требуется проверка',en:'Draft transcription · review required',es:'Transcripción provisional · requiere revisión'})[lang]}</small>}
           </div>)}
+          {writtenChatEntry&&greetingAccepted&&protocolOwnerReady&&<CoachChatProtocolCards key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} revisionKey={protocolSaved?(protocolIdRef.current||'saved'):''} currentDraftId={!protocolSaved?protocolIdRef.current:null}/>}
           {streamingPreview&&<div className={styles.transcriptCoach} data-coach-stream-preview aria-live="off">
             <strong>{name} · {{ru:'Черновик ответа',en:'Draft reply',es:'Borrador de respuesta'}[lang]}</strong>
             <p>{streamingPreview}</p>
@@ -4863,7 +4867,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           </button>)}
         </div>
       </details>}
-    {earlyExit&&<MyCoachEarlyExit locale={lang} seconds={earlyExit.seconds} completion={earlyExit.completion} reviewComplete={earlyExit.reviewComplete} claritySession={clarityCourseActive} verifiedTime={earlyExit.verifiedTime===true} crossCoach={courseGate?.step.crossCoach===true&&!courseGate.step.paused} saving={earlyExitBusy||protocolSaving} error={earlyExitError} privateSave={autoSaveEnabled&&protocolOwnerReady&&turns.length>0} saved={protocolSaved} locked={protocolSaveLocked&&!protocolSaved} onDismiss={dismissHangupMenu} onChoice={leaveEarlySession}/>}
+    {earlyExit&&<MyCoachEarlyExit locale={lang} chatAvailable={protocolOwnerReady&&Boolean(protocolSaved||autoSaveEnabled&&turns.length>0)} seconds={earlyExit.seconds} completion={earlyExit.completion} reviewComplete={earlyExit.reviewComplete} claritySession={clarityCourseActive} verifiedTime={earlyExit.verifiedTime===true} crossCoach={courseGate?.step.crossCoach===true&&!courseGate.step.paused} saving={earlyExitBusy||protocolSaving} error={earlyExitError} privateSave={autoSaveEnabled&&protocolOwnerReady&&turns.length>0} saved={protocolSaved} locked={protocolSaveLocked&&!protocolSaved} onDismiss={dismissHangupMenu} onChoice={leaveEarlySession}/>}
     {protocolOpen&&<section className={styles.protocolOverlay} role="dialog" aria-modal="true" aria-label={keyInfoUi.finish} data-my-coach-protocol>
       <div className={styles.protocolCard}>
         <div className={styles.protocolHeading}><FileText size={22}/><div><h2>{({en:'Session Insight',ru:'Инсайт сессии',es:'Insight de sesión'})[lang]}</h2><p>{({en:'Session checkpoints and client statements',ru:'Контрольные точки и слова клиента',es:'Puntos de la sesión y palabras del cliente'})[lang]}</p></div></div>
@@ -4915,6 +4919,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           <button type="button" data-coach-edit-result disabled={protocolSaved||protocolSaving||protocolSaveLocked} onClick={()=>setProtocolEditing(value=>!value)}>{protocolEditing?({en:'Done',ru:'Готово',es:'Listo'})[lang]:({en:'Edit',ru:'Редактировать',es:'Editar'})[lang]}</button>
           <button type="button" data-coach-close-protocol disabled={protocolSaving||(protocolSaveLocked&&!protocolSaved)} onClick={closeProtocolToRating}>{protocolSaved?protocolUi.close:clarityTimeLimit.current?({en:'Daybook',ru:'В дневник',es:'Al diario'})[lang]:({en:'Cancel',ru:'Отменить',es:'Cancelar'})[lang]}</button>
         </div>
+        {protocolSaved&&protocolOwnerReady&&<Link data-coach-saved-protocol-chat href={channelHref('written-chat')} prefetch={false}>{({ru:'Открыть протокол в чате с коучем',en:'Open protocol in coach chat',es:'Abrir protocolo en el chat con el coach'})[lang]}</Link>}
         {protocolSaved&&clarityCourseDay(selectedCourseId)&&<Link href={clarityReturnHref(lang,clarityCourseDay(selectedCourseId),activeCourseRunId)} data-clarity-return>{({en:'Return to course day',ru:'Вернуться в день курса',es:'Volver al día del curso'})[lang]}</Link>}
         {selectedCourseId==='clarity_day_1'&&dialogueRelease===BASIC_GOAL_MEASURED_RELEASE&&courseScenarioVersion===BASIC_GOAL_MEASURED_VERSION&&clarityTimeLimit.current===true&&protocolOwnerReady&&!courseReviewInvalid&&!gateConflict&&insightRows.some(row=>row.status==='confirmed'&&['client_reviewed_quote','server_verified'].includes(row.source))&&
           <BasicGoalTelegramCompletion key={protocolIdRef.current} locale={conversationLang} accountId={protocolOwnerRef.current} saved={protocolSaved} saving={protocolSaving} onSave={saveProtocol} readSavedId={()=>protocolSaveSnapshotRef.current?.id||protocolIdRef.current}/>}
@@ -4981,6 +4986,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         <div className={styles.ratingActions}>
           {!ratingSaved&&<button type="button" disabled={!rating.stars||ratingSaving}
             onClick={submitSessionRating}>{ratingSaving?ratingUi.sending:ratingUi.send}</button>}
+          {protocolSaved&&protocolOwnerReady&&<Link data-coach-rating-chat href={channelHref('written-chat')} prefetch={false}>{({ru:'Открыть чат с протоколом',en:'Open chat with protocol',es:'Abrir chat con el protocolo'})[lang]}</Link>}
           <Link data-coach-rating-skip href={'/'+lang+'/my-coach'}>
             {ratingSaved?ratingUi.done:ratingUi.skip}
           </Link>
