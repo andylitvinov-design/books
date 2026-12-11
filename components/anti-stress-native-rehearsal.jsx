@@ -28,6 +28,7 @@ import {createNativeAttemptClock} from '@/lib/coaching/native-attempt-clock.mjs'
 import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,nativeScenarioReleaseId,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClarityNewEdition} from '@/lib/coaching/native-attuned-clarity.mjs'
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
+import {createNativePracticeMusic} from '@/lib/coaching/native-practice-music.mjs'
 import {isDeepRestSpec} from '@/lib/coaching/express-deep-rest.mjs'
 import {nativeMiniFarewell} from '@/lib/coaching/native-mini-farewell.mjs'
 import {createNativeCompletionGate,nativeCompletionCheckpoint} from '@/lib/coaching/native-completion-consent.mjs'
@@ -182,7 +183,10 @@ function finishDraftWriter(r){
 const interruptedAttempts=createNativeRecoveryFence()
 const matchesWindow=(r,accountId,personaId,locale,program,topic)=>r&&!r.closed&&r.accountId===accountId&&r.personaId===personaId&&r.locale===locale&&r.program===program&&(!topic||r.courseSessionId===topic)
 function publish(r,patch){
- const guidedPracticeActive=Boolean(r.ready&&!r.parked&&!r.closed&&!r.earlyCompleted&&!r.micMuted&&!r.outputMuted&&r.practicePacer?.isActive())
+ const guidedPracticeActive=Boolean(r.ready&&!r.parked&&!r.closed&&!r.earlyCompleted&&!r.micMuted&&!r.outputMuted&&r.practicePacer?.isActive()&&(!r.turnDirector||r.turnDirector.allowPacing()))
+  const practiceQuiet=Boolean(guidedPracticeActive&&r.practicePacer?.isQuiet()&&!r.player?.playing&&!r.inputGate?.coachPending&&!r.inputGate?.userSpeech)
+  r.practiceMusic?.sync(practiceQuiet,guidedPracticeActive)
+  if(practiceQuiet!==Boolean(r.presentation.practiceQuiet))patch={...patch,practiceQuiet}
  if(guidedPracticeActive!==Boolean(r.presentation.guidedPracticeActive))patch={...patch,guidedPracticeActive}
  if(!guidedPracticeActive&&!r.parked)r.allowMeditationLock=false
  const meditationLockAllowed=Boolean(r.allowMeditationLock)
@@ -258,6 +262,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [closedDraftReview,setClosedDraftReview]=useState(null)
  const draftRecorderRef=useRef(null)
  const [guidedPracticeActive,setGuidedPracticeActive]=useState(false),[darkPractice,setDarkPractice]=useState(false)
+ const [practiceQuiet,setPracticeQuiet]=useState(false)
  const [meditationLockAllowed,setMeditationLockAllowed]=useState(false)
  const darkPracticeRef=useRef(null)
  const protocolReviewRef=useRef(null)
@@ -290,7 +295,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  ownerSimliScope.current={enabled:process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true',mini,visible:portraitVisible&&!outputMuted&&ownerSimliPhaseAllowsConnection(phase),accountId,personaId,locale,program,courseSessionId:topic}
  const ownerSimliEligible=Boolean(!active.current?.ownerSimliOpeningDisabled&&active.current?.view===viewRef.current&&syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,active.current))
   const ownerSimliUnavailable=personaId==='caesar'&&mini&&portraitVisible&&ownerSimliPhaseAllowsVideo(phase)&&!ownerSimliEligible
- const listeningLabel=phase==='thinking'?(ru?'Готовлю продолжение диалога…':'Preparing the conversation…'):phase==='listening'&&!micReady&&!micMuted?(ru?'Микрофон готовится…':'Microphone getting ready…'):t?.[phase]
+ const listeningLabel=practiceQuiet?(({ru:'Медитация · тихая пауза',en:'Meditation · quiet pause',es:'Meditación · pausa tranquila'})[locale]||'Meditation · quiet pause'):phase==='thinking'?(ru?'Готовлю продолжение диалога…':'Preparing the conversation…'):phase==='listening'&&!micReady&&!micMuted?(ru?'Микрофон готовится…':'Microphone getting ready…'):t?.[phase]
  const continueLabel=ru?'Продолжить разговор':'Continue conversation'
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
  const busyLabel=ru?'У вас есть незавершённый разговор.':'You have an unfinished conversation.'
@@ -332,6 +337,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.pendingBackgroundAccent=null
   r.view?.stopOwnerSimli?.();r.closed=true;r.ready=false
   r.screenWakeLock?.release();r.parkedAudioDrain?.finish(false);r.parkedAudioDrain=null;r.practiceHoldSocket=null;r.allowMeditationLock=false
+  r.practiceMusic?.dispose();r.practiceMusic=null
   try{r.abort.abort()}catch{}
   clearTimeout(r.timer);clearTimeout(r.completionFarewellTimer);clearTimeout(r.pauseTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
@@ -735,12 +741,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   switchRef.current=null;waitRef.current=null;setSwitchOpen(false);setWaitDeadline(null);setWaitSeconds(0);setCheckingWindow(false)
   setEndActionsOpen(false);setEndSaving(false);setEndError(false);setReviewPrompt('');endBusyRef.current=false
   setAutoSaveProtocol(false);setDraftSaveStatus(null);setClosedDraftReview(null);draftRecorderRef.current=null;setRecoveryChoice(null);setPreviousProtocol(null);setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setRemaining(null);setNavigationElapsed(null);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true);setCaptionIssue(false);setMicReady(false);setReviewAvailable(false);setReviewEnabled(false);setReviewStatus(null)
-  setExpanded(true);setGuidedPracticeActive(false);setDarkPractice(false);setMeditationLockAllowed(false)
+  setExpanded(true);setGuidedPracticeActive(false);setPracticeQuiet(false);setDarkPractice(false);setMeditationLockAllowed(false)
   interruptedAttempts.setAccount(accountId)
   if(nativeWindow&&nativeWindow.accountId!==accountId)nativeWindow.stop()
   for(const task of pendingDraftWriters)if(task.accountId!==accountId)retirePendingDraftWriter(task)
   if(!accountId||!t||!ids?.length)return
-  const view={active,waveRef,setTopic,refreshWindow,ownerSimliPilot,ownerSimliPortrait:()=>ownerSimliPortraitNode.current,ownerSimliPreconnectAllowed:r=>!r.ownerSimliOpeningDisabled&&syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,r),ownerSimliAllowed:r=>!r.ownerSimliOpeningDisabled&&syntheticNativeCaesarAllowed(ownerSimliScope.current,r),stopOwnerSimli:()=>ownerSimliPilot.current?.stop(),setters:{meditationLockAllowed:setMeditationLockAllowed,guidedPracticeActive:setGuidedPracticeActive,autoSaveProtocol:setAutoSaveProtocol,draftSaveStatus:setDraftSaveStatus,phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,navigationElapsed:setNavigationElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus,recoveryChoice:setRecoveryChoice,previousProtocol:setPreviousProtocol}}
+  const view={active,waveRef,setTopic,refreshWindow,ownerSimliPilot,ownerSimliPortrait:()=>ownerSimliPortraitNode.current,ownerSimliPreconnectAllowed:r=>!r.ownerSimliOpeningDisabled&&syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,r),ownerSimliAllowed:r=>!r.ownerSimliOpeningDisabled&&syntheticNativeCaesarAllowed(ownerSimliScope.current,r),stopOwnerSimli:()=>ownerSimliPilot.current?.stop(),setters:{meditationLockAllowed:setMeditationLockAllowed,guidedPracticeActive:setGuidedPracticeActive,practiceQuiet:setPracticeQuiet,autoSaveProtocol:setAutoSaveProtocol,draftSaveStatus:setDraftSaveStatus,phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,navigationElapsed:setNavigationElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus,recoveryChoice:setRecoveryChoice,previousProtocol:setPreviousProtocol}}
   viewRef.current=view
   if(nativeWindow)retireExpiredPrevious(nativeWindow)
   if(matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic)&&ids.includes(nativeWindow.courseSessionId)&&(!nativeWindow.view||nativeWindow.parked))attachView(nativeWindow,view)
@@ -1107,8 +1113,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     r.turnDirector?.observeInput(observed)
     if(observed?.interrupted===true)preserveFinalNativeInput(r)
     const captionRows=publishCaptions(r,observed,true)
-    const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
-    if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r),Math.min(r.attemptClock.remaining(performance.now()),(r.expiresAtMs-Date.now())/1000))
+    const beforePractice=r.captureSpec?.mode==='relax-preferences'&&r.protocolCapture?.canPractice?.()===true
+     const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
+     const verifiedPracticeConsent=r.inputGate.userSpeech&&r.captureSpec?.mode==='relax-preferences'&&!beforePractice&&Boolean(sample)&&r.protocolCapture?.canPractice?.()===true
+    if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r),Math.min(r.attemptClock.remaining(performance.now()),(r.expiresAtMs-Date.now())/1000),verifiedPracticeConsent)
     if(sample){
      if(r.autoSaveProtocol)saveNeutralProtocol(r,sample)
      publish(r,{sampleProtocol:reviewedPresentation(r,sample)})
@@ -1241,6 +1249,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    if(!Audio||!navigator.mediaDevices?.getUserMedia){stop(r,'error','mic');return}
    prepareCoachIos27LiveDuplex(navigator)
    r.context=new Audio({latencyHint:'interactive'})
+    if(program==='anti-stress')r.practiceMusic=createNativePracticeMusic(r.context)
    const resumed=r.context.resume();void resumed.catch(()=>{})
    // Warm only the local SDK chunk while the existing consented start prepares
    // Gemini, microphone and entry persistence. This cannot mint a Simli token.
@@ -1548,11 +1557,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      }
      captureHeld=false
      if(!r.presentation.micReady)publish(r,{micReady:true})
-     if(level>0.012)r.practicePacer?.cancelActive()
+     // A raw amplitude spike is not a confirmed human interruption.
      r.view?.waveRef.current?.style.setProperty('--coach-mic-level',String(Math.min(1,level*5)))
      for(const frame of result.frames){
       const pcm=resampler.push(frame.samples)
-      if(pcm.length){const alreadyVoiced=r.inputGate.userSpeech;r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(frame.level,frame.ms);if(r.pendingRecovery&&frame.level>=r.inputGate.speechThreshold)r.inputGate.notePhaseZeroProgress(performance.now());r.reviewCapture?.append(pcm,frame.level>=r.inputGate.speechThreshold);if(!alreadyVoiced&&r.inputGate.userSpeech){r.pendingBackgroundAccent=null;if(r.presentation.captionIssue)publish(r,{captionIssue:false});r.turnDirector?.humanTurn()}}
+      if(pcm.length){const alreadyVoiced=r.inputGate.userSpeech;r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(frame.level,frame.ms);if(r.pendingRecovery&&frame.level>=r.inputGate.speechThreshold)r.inputGate.notePhaseZeroProgress(performance.now());r.reviewCapture?.append(pcm,frame.level>=r.inputGate.speechThreshold);if(!alreadyVoiced&&r.inputGate.userSpeech){r.practiceMusic?.sync(false,Boolean(r.practicePacer?.isActive()));if(r.presentation.practiceQuiet)publish(r,{practiceQuiet:false});r.pendingBackgroundAccent=null;if(r.presentation.captionIssue)publish(r,{captionIssue:false});r.turnDirector?.humanTurn()}}
      }
     }catch{stop(r,'error','buffer')}
    }
