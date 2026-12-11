@@ -400,8 +400,13 @@ async function inspect(browserType,locale,width){
       ["services",prefix+"/services","services"],
       ["services-review",prefix+"/services/free-situation-review","services"],
     ];
+    const sessionRoute="**/api/app/session";
+    const signedOutSession=route=>route.fulfill({status:401,json:{error:"SIGN_IN_REQUIRED"}});
     for(const [caseName,path,active] of routeCases){
       const marker=id+":"+caseName;
+      // Library QA runs without private app services. Give the guest Chats
+      // journey its signed-out response while keeping every real panel and link.
+      if(caseName==="chats")await page.route(sessionRoute,signedOutSession);
       await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:75000});
       if(caseName==="ai"){
         // The untouched AI landing intentionally hides the dock. Verify the
@@ -448,6 +453,7 @@ async function inspect(browserType,locale,width){
           await expect(personal.locator("#personal-chats-panel-coaches")).toBeHidden();
           await personal.locator("#personal-chats-tab-coaches").click();
           await expect(personal.locator("#personal-chats-panel-coaches")).toBeVisible();
+          await page.unroute(sessionRoute,signedOutSession);
         }
         if(caseName==="development-vectors"){
           const root=page.locator("main[data-daybook-vectors]");
