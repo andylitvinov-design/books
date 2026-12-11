@@ -66,6 +66,10 @@ export async function setup(){const db=await adminClient();try{
  for(const filename of [
   '20261023183000_hh_coaching_model_catalog_schema.sql',
   '20261023183100_hh_coaching_model_catalog_seed.sql',
+  // Keep the real coaching catalog schema in parity with production for the IA signed-in Clarity journey.
+  '20261023203500_hh_coaching_model_fit_comments.sql',
+  '20261023203600_hh_coaching_request_signals.sql',
+  '20261023203700_hh_coaching_topic_fit_weights.sql',
   '20261109182406_coaching_session_data_model_r1_20261109.sql',
   '20261109182608_coaching_fix_nullable_provenance_fks_and_indexes_20261109.sql',
   '20261109182815_coaching_voice_profile_catalog_20261109.sql',
