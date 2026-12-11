@@ -26,9 +26,10 @@ export async function POST(request){
  try{
   const search=new URL(request.url).search
   const stagedAudition=search==='?mode=coach-audition'
-  const program=search==='?mode=anti-stress-native'?'anti-stress':search==='?mode=clarity-native'?'clarity':search==='?mode=acquaintance-native'||stagedAudition?'acquaintance':null
+  const paidEntryVoice=search==='?mode=paid-course-entry-native'
+  const program=search==='?mode=anti-stress-native'?'anti-stress':search==='?mode=clarity-native'?'clarity':search==='?mode=acquaintance-native'||stagedAudition||paidEntryVoice?'acquaintance':null
   if(!program)throw new AppError('NATIVE_TOKEN_UNAVAILABLE',404)
-  const {auth,token}=await prepareOwnerNativeDirectToken(request,getAppConfig(),program,{stagedAudition})
+  const {auth,token}=await prepareOwnerNativeDirectToken(request,getAppConfig(),program,{stagedAudition,paidEntryVoice})
   return auth.apply(NextResponse.json(token,{headers:PRIVATE_HEADERS}))
  }catch(error){
   const safe=safeError(error)

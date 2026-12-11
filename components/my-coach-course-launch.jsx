@@ -19,7 +19,7 @@ import MyCoachCourseDirectory,{courseCoachPortrait} from './my-coach-course-dire
 import {appFetch} from '@/lib/app/client-fetch'
 import {projectCourseSession} from '@/lib/coach-course-session-progress.mjs'
 import {programDaybookPath} from '@/lib/app/program-daybook-entry.mjs'
-import {CourseCartButton} from './commerce/course-cart-button'
+import {MyCoachPaidCourseIntroButton,isPaidCoursePreview} from './my-coach-course-purchase-modal'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
 import CourseLanding from './course-landing'
 import {deepAntiStressCopy} from '@/lib/coaching/deep-anti-stress-product.mjs'
@@ -102,7 +102,8 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
  const goalMinutes=goalDurations.length&&goalDurations.every(n=>Number.isFinite(n)&&n>0&&n===goalDurations[0])?goalDurations[0]:null
  const minutes=course.id==='clarity'?CLARITY_COURSE_SECONDS/60:course.id==='goal'?goalMinutes:course.id==='acquaintance'?COACH_ACQUAINTANCE_TARGET_SECONDS/60:null
  const showCoach=!selfGuided
- const canOpen=Boolean(startHref||paidOffer)
+ const softEntry=isPaidCoursePreview(course,lang)
+ const canOpen=Boolean(startHref||paidOffer||softEntry)
  const navigation=(
    <div className={styles.courseNav} data-course-nav>
     <Link href={'/'+lang+'/my-coach'} className={styles.back} prefetch={false}><ArrowLeft size={19} aria-hidden="true"/>{copy.back}</Link>
@@ -127,8 +128,8 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
      <div className={heroStyles.stageGreeting}><h2>{name}</h2><p>{selected.id==='mira'?copy.mira:localCoachText(selected.role,lang)}</p></div>
      <div className={[heroStyles.stageActions,styles.action].join(' ')}>
       {startHref&&<Link href={startHref} data-course-greeting-start data-course-selected-coach={selected.id} prefetch={false} className={[heroStyles.talkButton,styles.start].join(' ')}><PlayCircle size={22} aria-hidden="true"/><span>{actionLabel}</span><ArrowRight size={19} aria-hidden="true"/></Link>}
-      {paidOffer&&<CourseCartButton sku={paidOffer.id} locale={lang} className={[heroStyles.talkButton,styles.start].join(' ')}/>}
-      {!startHref&&!paidOffer&&<p className={styles.unavailable} role="status">{copy.unavailable}</p>}
+      {softEntry&&<MyCoachPaidCourseIntroButton key={selected.id} course={course} lang={lang} personaId={selected.id} className={[heroStyles.talkButton,styles.start].join(' ')}/>}
+      {!startHref&&!paidOffer&&!softEntry&&<p className={styles.unavailable} role="status">{copy.unavailable}</p>}
      </div>
     </div>
     <div className={heroStyles.coachRailHeading}>

@@ -17,7 +17,7 @@ test('purchase modal uses catalog data and never enables planned prices as sales
   }
  }
  assert.match(modal,/course\.price!==getCoachProgramComparison\(lang\)\.copy\.free/)
- assert.match(modal,/offer\?<Link[^>]*href=\{courseCartPath\(lang,\[offer\.id\]\)\}/)
+ assert.doesNotMatch(modal,/href=\{courseCartPath/)
  assert.match(modal,/disabled aria-describedby=\{noticeId\}/)
  assert.match(modal,/coachCourseSessionSummary\(lang,course\)/)
  assert.match(modal,/coachCourseLaunchHref\(lang,course\.id,personaId\)/)
@@ -37,4 +37,20 @@ test('profile and course sheet use one accessible modal without replacing bound 
  assert.match(modal,/aria-labelledby=\{titleId\}/)
  assert.match(css,/max-height:calc\(100dvh - 28px\)/)
  assert.match(css,/min-height:56px/)
+})
+
+test('paid entry mounts the introduction before the unavailable payment form',()=>{
+ const modal=read('components/my-coach-course-purchase-modal.jsx')
+ assert.match(modal,/action:'prepare',programId:course.id/)
+ assert.match(modal,/paid\?course.id:undefined/)
+ assert.match(modal,/action:'choice',attemptId:entry.attemptId/)
+ assert.match(modal,/paidCourseTextChoice\(draft,lang/)
+ for(const file of ['public-coach-program-landing','dreams-coaching-landing','bright-mind-course','psychosomatics-course-preview','my-coach-course-launch'])assert.match(read('components/'+file+'.jsx'),/<MyCoachPaidCourseIntroButton/)
+})
+
+test('paid entry voice shares the choice handler; never auto-opens a paid session',()=>{
+ const modal=read('components/my-coach-course-purchase-modal.jsx')
+ assert.match(modal,/MyCoachPaidEntryVoice/)
+ assert.match(modal,/choose\(choice,\{source:'voice'\}\)/)
+ assert.match(modal,/source==='manual'\)stopPaidVoice\.current/)
 })
