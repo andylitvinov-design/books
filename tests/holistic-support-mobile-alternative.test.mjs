@@ -124,12 +124,12 @@ test("support mobile dock opens the EXISTING Messages conversations in EN/RU/ES"
   // Legacy ?tab=chats still opens protected client conversations, while
   // new direct Messenger visits intentionally open the owner-approved AI tab.
   assert.ok(orders.includes("requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':"));
-  // The account-scoped Messenger gained a fourth News folder, while Orders,
+  // The account-scoped Messenger has News and personal Chats folders, while Orders,
   // protected Clients and legacy ?tab=chats must retain their precedence.
   // Both initial hydration and URL-change handling should preserve the route.
   for (const expression of [
-    "requested==='orders'||searchParams.has('order')?'orders':requested==='news'?'news':'ai'",
-    "requested==='orders'||q.has('order')?'orders':requested==='news'?'news':'ai'",
+    "requested==='orders'||searchParams.has('order')?'orders':requested==='news'?'news':requested==='chats'?'chats':'ai'",
+    "requested==='orders'||q.has('order')?'orders':requested==='news'?'news':requested==='chats'?'chats':'ai'",
     "requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':",
     "onClick={()=>chooseSection('orders')}",
     "onClick={()=>chooseSection('clients')}",
