@@ -71,3 +71,38 @@ test('missing score falls back to original bounded ambient audio without waiting
  const fallback=createNativePracticeFallback(context),samples=fallback.getChannelData(0)
  assert.ok(samples.some(x=>Math.abs(x)>.02));assert.ok(samples.every(x=>Number.isFinite(x)&&Math.abs(x)<.25));assert.ok(Math.abs(samples[0]-samples.at(-1))<.03)
 })
+
+function audioFixture(){
+ const stats={starts:0,stops:0,created:0,decoded:0,buffers:[]}
+ const original={duration:96}
+ const context={state:'running',currentTime:0,destination:{},
+  createBuffer(channels,length,rate){stats.created++;const samples=new Float32Array(length);return {duration:length/rate,getChannelData:()=>samples}},
+  createGain:()=>({gain:{value:1},connect(){},disconnect(){}}),
+  createBufferSource:()=>({connect(){},disconnect(){},start(){stats.starts++;stats.buffers.push(this.buffer)},stop(){stats.stops++}}),
+  decodeAudioData:async()=>{stats.decoded++;return original}}
+ return {context,stats,original}
+}
+const flush=()=>new Promise(resolve=>setImmediate(resolve))
+test('a pending recording starts local fallback at quiet boundary, aborts fetch and ignores its late result',async()=>{
+ const {context,stats}=audioFixture();let resolveLoad,signal,fetches=0
+ const p=createNativePracticeMusic(context,{fetcher:async(_,options)=>{fetches++;signal=options.signal;return new Promise(resolve=>{resolveLoad=resolve})}})
+ p.sync(false,true);await flush();assert.equal(stats.created,0);assert.equal(stats.starts,0)
+ p.sync(true,true);p.sync(true,true);assert.equal(p.isPlaying(),true);assert.equal(stats.created,1);assert.equal(stats.starts,1);assert.equal(signal.aborted,true)
+ resolveLoad({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)});await flush();assert.equal(stats.decoded,0);assert.equal(stats.starts,1)
+ p.sync(false,true);p.sync(true,true);assert.equal(stats.starts,2);assert.equal(stats.buffers[1],stats.buffers[0]);assert.equal(fetches,1)
+ p.dispose();assert.equal(stats.stops,2);assert.equal(p.isPlaying(),false)
+})
+test('the preferred preloaded recording remains selected when decoded before quiet',async()=>{
+ const {context,stats,original}=audioFixture()
+ const p=createNativePracticeMusic(context,{fetcher:async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)})})
+ p.sync(false,true);await flush();assert.equal(stats.decoded,1);assert.equal(stats.starts,0);assert.equal(stats.created,0)
+ p.sync(true,true);assert.equal(stats.starts,1);assert.equal(stats.buffers[0],original);assert.equal(stats.created,0);p.dispose()
+})
+test('a stalled decoder cannot prevent fallback or replace the selected buffer later',async()=>{
+ const {context,stats,original}=audioFixture();let resolveDecode
+ context.decodeAudioData=()=>new Promise(resolve=>{resolveDecode=resolve})
+ const p=createNativePracticeMusic(context,{fetcher:async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)})})
+ p.sync(false,true);await flush();assert.equal(typeof resolveDecode,'function');assert.equal(stats.created,0)
+ p.sync(true,true);assert.equal(stats.starts,1);assert.equal(stats.created,1);const chosen=stats.buffers[0];assert.notEqual(chosen,original)
+ resolveDecode(original);await flush();p.sync(false,true);p.sync(true,true);assert.equal(stats.buffers[1],chosen);assert.equal(stats.created,1);p.dispose()
+})
