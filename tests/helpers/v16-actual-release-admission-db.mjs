@@ -1,14 +1,37 @@
 // Real canonical registry, encrypted assignment and RLS on isolated loopback PostgreSQL only.
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {randomUUID,createHash} from 'node:crypto'
 import {actor,adminClient,rawAs,assertIsolated} from './app-db-setup.mjs'
 import {createV16CourseRepository} from '../../lib/app/personality-v16-course-repository.js'
 import {v16AssignmentId} from '../../lib/app/personality-v16-assignment-id.js'
-import {V16_RU_EDITIONS,V16_RU_EDITION_RELEASE} from '../../lib/app/personality-v16-russian-release.mjs'
+import {V16_RU_EDITIONS,V16_RU_EDITION_RELEASE,exactV16RussianDefinition,buildV16RussianRegistryEntries} from '../../lib/app/personality-v16-russian-release.mjs'
 import {getDefinitionById} from '../../lib/assessments/definitions.js'
+import {canonicalJSON} from '../../lib/assessments/contracts.js'
+import {buildExplorerEntries} from '../../lib/assessments/test-explorer.js'
 import {createDaybookJournalRepository} from '../../lib/app/daybook-journal.js'
 import {scoreAssessment} from '../../lib/assessments/scoring.js'
 import {v16ResumeSelection} from '../../lib/app/personality-v16-resume.mjs'
+// The existing registered Russian GAD-7 predates the V14/V16 candidate seeds.
+ // Restore exact registered editions only in the disposable DB, never a production write.
+async function seedRegisteredV16Fixture(db){
+ assertIsolated()
+ const editions=V16_RU_EDITIONS.filter(e=>e.stage==='registered')
+ assert.deepEqual(editions.map(e=>e.key),['gad-7'])
+ for(const edition of editions){
+  const d=getDefinitionById(edition.pin.id)
+  assert.ok(exactV16RussianDefinition(edition,d),edition.key)
+  const {contentHash,...payload}=d
+  assert.equal('sha256:'+createHash('sha256').update(canonicalJSON(payload)).digest('hex'),contentHash)
+  const existing=(await db.query('select id from app.assessment_versions where id=$1 or (definition_key=$2 and definition_version=$3 and instrument_locale=$4)',[d.id,d.key,d.version,d.instrumentLocale])).rows
+  assert.ok(existing.length===0||existing.length===1&&existing[0].id===d.id,'Conflicting registered fixture '+edition.key)
+  if(!existing.length)await db.query('insert into app.assessment_versions(id,definition_key,definition_version,instrument_locale,translation_version,definition,questions,answer_schema,scoring_key,scoring_version,result_schema,timeframe,source_metadata,content_hash,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)',[d.id,d.key,d.version,d.instrumentLocale,d.translationVersion,d,JSON.stringify(d.questions),{type:'integer',minimum:d.answerScale.min,maximum:d.answerScale.max},d.scoringKey,d.scoringVersion,{version:d.resultVersion},d.timeframe,d.source,d.contentHash,'published'])
+  const row=(await db.query('select definition,questions,content_hash,status from app.assessment_versions where id=$1',[d.id])).rows[0]
+  assert.equal(row?.status,'published',edition.key)
+  assert.equal(row.content_hash,contentHash,edition.key)
+  assert.deepEqual(row.definition,d,edition.key)
+  assert.deepEqual(row.questions,d.questions,edition.key)
+ }
+}
 const testsOf=view=>view.battery.modules.flatMap(m=>m.lessons.flatMap(l=>l.tests))
 export async function verifyV16ActualReleaseAdmission(config,repo){
  assertIsolated()
@@ -17,10 +40,20 @@ export async function verifyV16ActualReleaseAdmission(config,repo){
  const held=V16_RU_EDITIONS.filter(e=>e.stage==='source-review-hold')
  const ready=V16_RU_EDITIONS.filter(e=>e.stage!=='source-review-hold')
  assert.equal(candidates.length,21);assert.equal(ready.length,43);assert.equal(held.length,5)
+ const entries=buildExplorerEntries({locale:'en',audience:'account'})
+ const registered=buildV16RussianRegistryEntries(entries,getDefinitionById,ready.map(e=>e.pin.id))
+ assert.deepEqual(registered.map(e=>e.key).sort(),ready.map(e=>e.key).sort(),'Exact reviewed account-catalog admission')
+ for(const key of ['brcs','phq-15']){
+  const entry=entries.find(e=>e.key===key)
+  assert.equal(entry?.free,true,key)
+  assert.equal(entry?.guestEligible,false,key)
+  assert.equal(entry?.starterEligible,false,key)
+ }
  const environment={HH_SELF_DISCOVERY_V16_RU_RELEASED:'true',HH_SELF_DISCOVERY_V16_RU_APPROVED_DEFINITIONS:candidates.map(e=>e.pin.id).join(',')}
  const course=createV16CourseRepository(config,{environment})
  const db=await adminClient()
  try{
+  await seedRegisteredV16Fixture(db)
   for(const who of [learner,outsider]){
    await db.query('insert into auth.users(id,email) values($1,$2)',[who.id,who.id+'@example.invalid'])
    await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[who.claims.session_id,who.id])
@@ -32,7 +65,7 @@ export async function verifyV16ActualReleaseAdmission(config,repo){
   const view=await course.read(learner)
   assert.equal(view.enrolled,false)
   assert.equal(view.assignment.catalogRelease,V16_RU_EDITION_RELEASE)
-  assert.deepEqual(view.enrollmentReadiness,{configured:48,required:43,available:43,held:5,unknown:0,ready:true})
+  assert.deepEqual(view.enrollmentReadiness,{configured:48,required:43,available:43,held:5,unknown:0,ready:true},JSON.stringify(testsOf(view).filter(t=>!t.available).map(t=>({key:t.definitionKey,editions:t.editions.map(e=>({id:e.definitionId,status:e.status}))}))))
   assert.equal(view.battery.totals.questions,398)
   assert.equal(view.battery.modules.length,4)
   const lessons=view.battery.modules.flatMap(m=>m.lessons),tests=testsOf(view)

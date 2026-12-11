@@ -61,8 +61,14 @@ function Editor({accountId,protocolId,locale}){
   </>}
  </div>
 }
-export default function ProtocolClientCorrection({accountId,protocolId,locale='en'}){
- const [open,setOpen]=useState(false),t=words[locale]||words.en
+export default function ProtocolClientCorrection({accountId,protocolId,locale='en',openFromLink=false}){
+ const [open,setOpen]=useState(false),t=words[locale]||words.en,anchor=useRef(null)
+ useEffect(()=>{
+  if(!openFromLink||window.location.hash!=='#protocol-correction')return
+  setOpen(true)
+  const frame=requestAnimationFrame(()=>anchor.current?.scrollIntoView({block:'start'}))
+  return()=>cancelAnimationFrame(frame)
+ },[openFromLink,accountId,protocolId])
  if(!accountId||!uuid.test(protocolId||''))return null
- return <section><button type="button" className={styles.primaryButton} data-protocol-correction-open aria-expanded={open} onClick={()=>setOpen(true)}>{t.open}</button>{open&&<Editor key={accountId+':'+protocolId} accountId={accountId} protocolId={protocolId} locale={locale}/>}</section>
+ return <section ref={anchor} id={openFromLink?'protocol-correction':undefined}><button type="button" className={styles.primaryButton} data-protocol-correction-open aria-expanded={open} onClick={()=>setOpen(true)}>{t.open}</button>{open&&<Editor key={accountId+':'+protocolId} accountId={accountId} protocolId={protocolId} locale={locale}/>}</section>
 }
