@@ -136,7 +136,24 @@ export async function verifyV16ActualReleaseAdmission(config,repo){
   const stored=(await db.query('select payload_ciphertext from app_private.daybook_entries where account_id=$1 and id=$2',[learner.id,assignmentId])).rows[0]
   assert.ok(stored);assert.ok(!stored.payload_ciphertext.includes(source.key));assert.ok(!stored.payload_ciphertext.includes('answers'))
   assert.equal((await rawAs(outsider,'hh_app_backend',d=>d.query('select id from app_private.daybook_entries where id=$1',[assignmentId]))).rowCount,0)
-  await assert.rejects(createDaybookJournalRepository(config).read(learner,assignmentId))
+  const journal=createDaybookJournalRepository(config)
+  // Both owner and other accounts must use the course repository, not the generic Daybook.
+  await assert.rejects(journal.read(learner,assignmentId),{code:'NOT_FOUND'})
+  await assert.rejects(journal.read(outsider,assignmentId),{code:'NOT_FOUND'})
+  await assert.rejects(journal.list(learner,{before:assignmentId}),{code:'JOURNAL_CURSOR_UNAVAILABLE'})
+  await assert.rejects(journal.analysisVoiceClock(learner,{id:assignmentId,personaId:'mira',locale:'ru',leaseId:randomUUID()},'claim'),{code:'DISCOVERY_ASSIGNMENT_READ_ONLY'})
+  const ordinaryId=randomUUID(),ordinary={id:ordinaryId,operationId:randomUUID(),revision:0,text:'Synthetic ordinary note',tags:[],kind:'note',locale:'ru',timezone:'UTC',localDay:new Date().toISOString().slice(0,10),goalId:null}
+  assert.equal((await journal.save(learner,ordinary)).entry.id,ordinaryId)
+  assert.equal((await journal.read(learner,ordinaryId)).entry.text,ordinary.text)
+  const visible=await journal.list(learner,{limit:50})
+  assert.ok(visible.entries.some(e=>e.id===ordinaryId))
+  assert.ok(!visible.entries.some(e=>e.id===assignmentId))
+  assert.notEqual(visible.nextCursor,assignmentId)
+  assert.ok(!(await journal.list(learner,{before:ordinaryId})).entries.some(e=>e.id===assignmentId))
+  await assert.rejects(journal.save(learner,{...ordinary,id:assignmentId,operationId:randomUUID(),revision:1}),{code:'V16_ASSIGNMENT_READ_ONLY'})
+  await assert.rejects(journal.remove(learner,{id:assignmentId,revision:1,operationId:randomUUID()}),{code:'V16_ASSIGNMENT_READ_ONLY'})
+  assert.equal((await course.read(learner)).progress.find(p=>p.placementId===slot.placementId).currentRunId,retake.runId)
+  assert.equal((await db.query('select payload_ciphertext from app_private.daybook_entries where account_id=$1 and id=$2',[learner.id,assignmentId])).rows[0].payload_ciphertext,stored.payload_ciphertext)
  }finally{
   try{await db.query('delete from app.accounts where id=any($1::uuid[])',[[learner.id,outsider.id]]);await db.query('delete from auth.sessions where user_id=any($1::uuid[])',[[learner.id,outsider.id]]);await db.query('delete from auth.users where id=any($1::uuid[])',[[learner.id,outsider.id]])}finally{await db.end()}
  }

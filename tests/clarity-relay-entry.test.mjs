@@ -676,7 +676,8 @@ test('owner greeting actions enter the actual native microphone panel before any
   "const ANTI_STRESS_MINI_SESSION_ID='anti_stress_mini',ANTI_STRESS_MINI_VERSION='fixture',ANTI_STRESS_MINI_SECONDS=180;",
   section('function openNativeVoice(','function chooseSession('),
   section('function choosePrimarySession(','function showTopics('),
-  section('async function openRelax(',' return <div className={styles.screen}'),
+  // Execute the real admission handlers, not the later JSX render declarations.
+  section('async function openRelax(',' function authorizeDirectCoaching('),
   "return {calls,starts,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
  ].join('\n'))
  for(const [owner,pending] of [[true,false],[false,true],[false,false]]){
