@@ -895,6 +895,33 @@ test('staged audition route uses verified owner, exact mode and existing reserva
  assert.match(route,/search==='\?mode=coach-audition'/)
  assert.ok(server.indexOf('if(!verifiedCoachingQuotaOwner(actor))')<server.indexOf('readStagedCoachAuditionEntry(JSON.stringify(body)'))
  assert.match(server,/if\(!stagedAudition\)\{/)
- assert.match(server,/stagedAudition\?null:issueExpressReviewGrant/)
+ assert.match(server,/stagedAudition\|\|paidEntryVoice\?null:issueExpressReviewGrant/)
  assert.match(server,/await reserve\(config,actor,project,program,transportSeconds\)/)
+})
+
+
+test('paid entry locks the public script into the existing owner native token without private history',async()=>{
+ const {paidEntryVoiceDescriptor}=await import('../lib/coaching/scenario-modules/paid-course-entry-voice.mjs')
+ const {lockedCoachSessionVoice}=await import('../lib/coaching/gemini-voice-catalog.mjs')
+ const scope={accountId:'PRIVATE_ACCOUNT',attemptId:'fixture-attempt',programId:'pro-relax',variant:'standard',coachId:'merlin',locale:'en',releaseId:'PRIVATE_RELEASE'}
+ const descriptor=paidEntryVoiceDescriptor({scope,stage:'history-choice',history:'active',courseTitle:'Pro Relax',description:'A general introduction.',coachName:'Merlin',approach:'A calm approach.'})
+ const selection={...readAntiStressNativeEntry(JSON.stringify({type:'hh_anti_stress_native_enter',accountId:'owner',personaId:'merlin',locale:'en',courseSessionId:'acquaintance_public',adult:true,nonpersonalOnly:true,voiceConsent:true}),'owner','acquaintance'),paidEntryVoice:descriptor}
+ const now=Date.now();let calls=0
+ const token=await issueOwnerNativeDirectToken(project,selection,'acquaintance',now+180000,{now,fetcher:async(url,options)=>{
+  calls++
+  const body=JSON.parse(options.body),setup=body.bidiGenerateContentSetup,script=setup.systemInstruction.parts[0].text
+  assert.equal(body.uses,1)
+  assert.deepEqual(setup.tools,[])
+  assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,lockedCoachSessionVoice('merlin','en'))
+  for(const privateValue of ['PRIVATE_ACCOUNT','PRIVATE_RELEASE','fixture-attempt'])assert.ok(!JSON.stringify(body).includes(privateValue))
+  for(const line of [descriptor.opening,descriptor.presentationOpening,descriptor.accessUnavailable])assert.ok(script.includes(line))
+  return {ok:true,json:async()=>({name:credential})}
+ }})
+ assert.equal(calls,1);assert.deepEqual(token.paidEntryVoice,descriptor);assert.equal(token.sessionSeconds,180)
+ for(const patch of [{personaId:'mira'},{locale:'ru'}])await assert.rejects(issueOwnerNativeDirectToken(project,{...selection,...patch},'acquaintance',now+180000,{now,fetcher:async()=>{calls++;throw Error('unexpected provider')}}))
+ assert.equal(calls,1)
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ assert.ok(server.indexOf('if(!verifiedCoachingQuotaOwner(actor))')<server.indexOf('await preparePaidEntryVoice('))
+ assert.ok(server.indexOf('const project=authorizeNativeOwnerDirectFreeProject(')<server.indexOf('await preparePaidEntryVoice('))
+ assert.ok(server.indexOf('await preparePaidEntryVoice(')<server.indexOf('const grant=await reserve('))
 })

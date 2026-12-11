@@ -13,6 +13,7 @@ import {readPaidCourseEntryView} from '@/lib/coaching/scenario-modules/paid-cour
 import {appFetch,getCabinetBootstrap} from '@/lib/app/client-fetch'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-public.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
+import MyCoachPaidEntryVoice from './my-coach-paid-entry-voice'
 
 const copy={
  en:{paid:'Paid course',planned:'Planned course price',price:'Course price',pay:'Pay for course',details:'Course details',closed:'Payment is not open yet.',close:'Close',course:'Course'},
@@ -48,7 +49,7 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
  const title=tradition?.title||course.title,description=tradition?.description||course.description
  const [entry,setEntry]=useState({stage:'loading',history:'unavailable'})
  const [accountId,setAccountId]=useState(null),[busy,setBusy]=useState(false),[draft,setDraft]=useState(''),[feedback,setFeedback]=useState(''),[lastChoice,setLastChoice]=useState('')
- const [retry,setRetry]=useState(0),run=useRef(null),locked=useRef(false)
+ const [retry,setRetry]=useState(0),run=useRef(null),locked=useRef(false),stopPaidVoice=useRef(null)
  const presenting=['presentation','history-choice'].includes(entry.stage),paid=entry.stage==='blocked'
  const baseDetails=coachCourseLaunchHref(lang,course.id,personaId)
  const details=baseDetails&&selection!=='standard'?baseDetails+(baseDetails.includes('?')?'&':'?')+(course.id==='bright-mind-coaching'?'tradition':'variant')+'='+encodeURIComponent(selection):baseDetails
@@ -69,8 +70,9 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
   })()
   return()=>{controller.abort();locked.current=false}
  },[course.id,selection,coachId,lang,retry])
- async function choose(choice){
+ async function choose(choice,{source='manual'}={}){
   if(!presenting||locked.current)return
+  if(source==='manual')stopPaidVoice.current?.()
   if(choice==='decline'){ref.current?.close();return}
   locked.current=true;setDraft('');setFeedback('');setLastChoice(choice)
   if(!accountId||!entry.proof){setEntry({stage:'blocked',history:'unavailable',guest:entry.guest,error:entry.error});locked.current=false;return}
@@ -81,6 +83,7 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
    const next=readPaidCourseEntryView(value,accountId);setEntry(next)
    if(next.reason==='HISTORY_CHANGED'){setFeedback(d.changed);setLastChoice('')}
    else if(choice==='restart')setLastChoice('')
+   return next
   }catch{
    if(!controller.signal.aborted)setEntry({stage:'blocked',history:'unavailable',error:true})
   }finally{if(!controller.signal.aborted){locked.current=false;setBusy(false)}}
@@ -116,5 +119,6 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
     {(entry.error||entry.guest)&&<button type="button" className={styles.details} onClick={()=>setRetry(v=>v+1)}>{d.retry}</button>}
     {details&&<Link className={styles.details} href={details} prefetch={false} onClick={()=>ref.current?.close()}><BookOpen size={23}/>{t.details}</Link>}
    </div></>:null}
+  <MyCoachPaidEntryVoice accountId={accountId} programId={course.id} variant={selection} coachId={coachId} locale={lang} entry={entry} disabled={busy} onChoice={choice=>choose(choice,{source:'voice'})} stopRef={stopPaidVoice}/>
  </dialog>
 }

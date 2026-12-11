@@ -47,3 +47,10 @@ test('paid entry mounts the introduction before the unavailable payment form',()
  assert.match(modal,/paidCourseTextChoice\(draft,lang/)
  for(const file of ['public-coach-program-landing','dreams-coaching-landing','bright-mind-course','psychosomatics-course-preview','my-coach-course-launch'])assert.match(read('components/'+file+'.jsx'),/<MyCoachPaidCourseIntroButton/)
 })
+
+test('paid entry voice shares the choice handler; never auto-opens a paid session',()=>{
+ const modal=read('components/my-coach-course-purchase-modal.jsx')
+ assert.match(modal,/MyCoachPaidEntryVoice/)
+ assert.match(modal,/choose\(choice,\{source:'voice'\}\)/)
+ assert.match(modal,/source==='manual'\)stopPaidVoice\.current/)
+})
