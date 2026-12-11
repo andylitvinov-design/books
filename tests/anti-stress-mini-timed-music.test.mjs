@@ -1,0 +1,59 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createNativePracticeMusic,NATIVE_PRACTICE_MUSIC_URL} from '../lib/coaching/native-practice-music.mjs'
+import {nativeConsentCaptionSpec} from '../lib/coaching/native-consent-caption.mjs'
+import {createAntiStressGuidedVoicePacer} from '../lib/coaching/anti-stress-guided-voice.mjs'
+const turn=(role,text)=>({[role+'Transcription']:{text,finished:true},turnComplete:true})
+test('fresh scoped permission activates timing; actual PCM drain starts quiet time',()=>{
+ const p=createAntiStressGuidedVoicePacer('anti_stress_mini','ru',{coachId:'mira',qualityRuntime:true,canStart:()=>true})
+ p.observe(turn('input','Ну давай.'),1000,95,205,true)
+ assert.equal(p.isActive(),true)
+ assert.equal(p.isQuiet(),false)
+ p.noteAudio();p.playbackStart(2000)
+ p.observe({turnComplete:true},3000,97,203)
+ assert.equal(p.isQuiet(),false)
+ p.playbackEnd(5000)
+ assert.equal(p.isQuiet(),true)
+ assert.equal(p.nextCue(39999,134,166),null)
+ assert.match(p.nextCue(40000,135,165).realtimeInput.text,/APPLICATION PRACTICE PACING/)
+ assert.equal(p.isQuiet(),false)
+ p.reset();assert.equal(p.isActive(),false)
+})
+test('unverified yes, rejected speech and silence cannot authorize practice',()=>{
+ const p=createAntiStressGuidedVoicePacer('anti_stress_mini','ru',{coachId:'mira',canStart:()=>true})
+ p.observe(turn('input','Ну давай.'),1000,95,205)
+ p.observe({inputRejected:true,turnComplete:true},1100,95,205,true)
+ p.observe({turnComplete:true},1200,95,205,true)
+ assert.equal(p.isActive(),false)
+})
+test('separate practice permission accepts direct proceed, not opening-only words',()=>{
+ const spec={locale:'ru',mode:'relax-preferences',compactExpress:true,fields:[{id:'practice_permission',options:[{answers:['да'],value:'yes'},{answers:['нет'],value:'no'}]}]}
+ const result=nativeConsentCaptionSpec(spec).fields[0]
+ assert.ok(result.options[0].answers.includes('ну давай'))
+ assert.ok(!result.options[0].answers.includes('ну окей'))
+ assert.deepEqual(result.options[1],spec.fields[0].options[1])
+ assert.deepEqual(spec.fields[0].options[0].answers,['да'])
+})
+test('one local music source only in timed quiet; no late start, duplicate or teardown leak',async()=>{
+ let resolveLoad,fetches=0,starts=0,stops=0
+ const offsets=[]
+ const context={state:'running',currentTime:0,destination:{},createGain:()=>({gain:{value:1},connect(){},disconnect(){}}),
+  createBufferSource:()=>({connect(){},disconnect(){},start(_,offset){starts++;offsets.push(offset)},stop(){stops++}}),
+  decodeAudioData:async()=>({duration:96})}
+ const p=createNativePracticeMusic(context,{fetcher:async(url)=>{assert.equal(url,NATIVE_PRACTICE_MUSIC_URL);fetches++;return new Promise(resolve=>{resolveLoad=resolve})}})
+ p.sync(true,false);assert.equal(fetches,0)
+ p.sync(false,true);p.sync(true,true);p.sync(true,true)
+ assert.equal(fetches,1)
+ p.sync(false,true);resolveLoad({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)})
+ await new Promise(resolve=>setImmediate(resolve));assert.equal(starts,0)
+ p.sync(true,true);p.sync(true,true);assert.equal(starts,1)
+ context.currentTime=12;p.sync(false,true);assert.equal(stops,1)
+ p.sync(true,true);assert.deepEqual(offsets,[0,12])
+ p.dispose();p.sync(true,true);assert.equal(stops,2);assert.equal(p.isPlaying(),false)
+})
+test('asset failure does not retry or block guidance',async()=>{
+ let fetches=0
+ const p=createNativePracticeMusic({state:'running'},{fetcher:async()=>{fetches++;throw Error('offline')}})
+ p.sync(true,true);await new Promise(resolve=>setImmediate(resolve));p.sync(true,true)
+ assert.equal(fetches,1);assert.equal(p.isPlaying(),false);p.dispose()
+})
