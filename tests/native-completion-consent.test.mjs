@@ -84,3 +84,86 @@ test('feedback is not a closed saved attempt without explicit finish',()=>{
  assert.equal(nativeCompletionCheckpoint(spec,declined,'complete',false),'complete')
  assert.equal(nativeCompletionCheckpoint(spec,permitted,'neutral_anchor',false),'neutral_anchor')
 })
+
+test('owner reproduction: repeated final readiness is one confirmation even with a redundant coach question',()=>{
+ const gate=createNativeCompletionGate('ru',{coaching:true})
+ gate.observe([client('Хочу закончить сессию'),coach('Спасибо. Готовы ли вы завершить сессию? ')],{turnComplete:true})
+ assert.equal(gate.confirmed(),false)
+ assert.equal(gate.awaitingConfirmation(),true)
+ gate.observe([client('Готов. Так готов.'),coach('Спасибо за разговор. Всего доброго. Готовы ли вы завершить сессию?')],{turnComplete:true})
+ assert.equal(gate.confirmed(),true)
+ assert.equal(gate.awaitingConfirmation(),false)
+})
+for(const [locale,question,repeat,negative,request,hardStop] of [
+ ['ru','Вы готовы завершить сессию?','Да, да, готов','Да, но хочу продолжить','Хочу закончить сессию','Стоп'],
+ ['en','Are you ready to end the session?','Yes, yes, ready','Yes, but continue','I want to end the session','Stop'],
+ ['es','¿Estás lista para terminar la sesión?','Sí, sí, estoy lista','Sí, pero quiero continuar','Quiero terminar la sesión','Pare']
+]){
+ test(locale+' coaching close: one audible question, explicit answer, urgent stop',()=>{
+  const gate=createNativeCompletionGate(locale,{coaching:true})
+  gate.observe([client(request)])
+  assert.equal(gate.confirmed(),false)
+  gate.observe([coach(question)],{turnComplete:true,coachAudio:false})
+  assert.equal(gate.awaitingConfirmation(),false)
+  gate.observe([client(repeat)])
+  assert.equal(gate.confirmed(),false)
+  gate.observe([coach(question)],{turnComplete:true})
+  assert.equal(gate.awaitingConfirmation(),true)
+  gate.observe([client(negative)])
+  assert.equal(gate.confirmed(),false)
+  gate.observe([coach(question)],{turnComplete:true})
+  gate.observe([client(repeat,true),coach(question)],{turnComplete:true})
+  assert.equal(gate.confirmed(),false)
+  assert.equal(gate.awaitingConfirmation(),true)
+  gate.observe([client(repeat),coach(question)],{turnComplete:true})
+  assert.equal(gate.confirmed(),true)
+  assert.equal(gate.awaitingConfirmation(),false)
+  gate.reset()
+  gate.observe([client(hardStop)])
+  assert.equal(gate.confirmed(),true)
+  assert.match(nativeCompletionInstruction(locale,{coaching:true}),/do not ask for confirmation again/)
+ })
+}
+
+for(const [locale,question,answer,thanks,repeated,decline] of [
+ ['ru','Готовы ли вы завершить сессию?','Готов. Так готов.','Спасибо за разговор. До встречи!','Спасибо. Готовы ли вы завершить сессию?','Нет'],
+ ['en','Are you ready to finish the session?','Yes','Thank you. Take care!','Thank you. Are you ready to finish the session','No'],
+ ['es','¿Está listo para terminar la sesión?','Sí','Gracias por la conversación. Hasta pronto.','Gracias. ¿Está listo para terminar la sesión?','No']
+]){
+ test(locale+' closure buffers only the final reply and withholds duplicate confirmation before playback',()=>{
+  const gate=createNativeCompletionGate(locale,{coaching:true})
+  const ordinary={content:{outputTranscription:{text:'ordinary'}},audio:['abc']}
+  assert.equal(gate.filterClosingReply(ordinary,{humanSpeech:true}),ordinary)
+  for(const [spoken,valid] of [[thanks,true],[repeated,false]]){
+   gate.reset()
+   gate.observe([coach(question)],{turnComplete:true})
+   const first=gate.filterClosingReply({content:{inputTranscription:{text:answer,finished:true},outputTranscription:{text:spoken}},audio:['first']},{humanSpeech:true})
+   assert.deepEqual(first.audio,[])
+   assert.equal(first.content.outputTranscription,undefined)
+   const last=gate.filterClosingReply({content:{turnComplete:true},audio:['last']},{humanSpeech:true})
+   assert.deepEqual(last.audio,valid?['first','last']:[])
+   assert.equal(last.content.outputTranscription?.text,valid?spoken:undefined)
+   gate.observe([client(answer),...(valid?[coach(spoken)]:[])],{turnComplete:true,coachAudio:valid})
+   assert.equal(gate.confirmed(),true)
+   if(!valid){
+    const retry=gate.filterClosingReply({content:{outputTranscription:{text:thanks},turnComplete:true},audio:['retry']},{retry:true})
+    assert.deepEqual(retry.audio,['retry'])
+    assert.equal(retry.content.outputTranscription.text,thanks)
+   }
+  }
+  gate.reset();gate.observe([coach(question)],{turnComplete:true})
+  const negative=gate.filterClosingReply({content:{inputTranscription:{text:decline,finished:true},outputTranscription:{text:question},turnComplete:true},audio:['normal']},{humanSpeech:true})
+  assert.deepEqual(negative.audio,['normal'])
+  gate.observe([client(decline)],{turnComplete:true})
+  assert.equal(gate.confirmed(),false)
+ })
+}
+test('interim or rejected closure speech is not completion and a reset discards buffered PCM',()=>{
+ const gate=createNativeCompletionGate('ru',{coaching:true})
+ gate.observe([coach('Готовы ли вы завершить сессию?')],{turnComplete:true})
+ gate.filterClosingReply({content:{inputTranscription:{text:'Готов',finished:false},outputTranscription:{text:'Спасибо'},},audio:['old']},{humanSpeech:true})
+ gate.reset()
+ const ordinary={content:{outputTranscription:{text:'Продолжаем'}},audio:['new']}
+ assert.equal(gate.filterClosingReply(ordinary,{humanSpeech:true}),ordinary)
+ assert.equal(gate.confirmed(),false)
+})

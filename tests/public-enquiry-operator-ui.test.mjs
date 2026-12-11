@@ -54,7 +54,12 @@ test('exact guest operator CI still requires private RLS audit and real browser 
  assert.match(ia,/files\.every\(file=>operatorExpected\.has\(file\)\)/)
  assert.match(ia,/fields\[i-1\]===status/)
  assert.match(ia,/operator_only='\+operatorOnly/)
- assert.match(ia,/fetch-depth: 120/)
+ // Exact-parent checkout uses two commits; advanced/manual BASE retains the 120-depth fallback.
+ assert.match(ia,/fetch-depth: \$\{\{ \(needs\.browser_preflight\.outputs\.source_only == 'true' \|\| needs\.browser_preflight\.outputs\.exact_base == 'true'\) && 2 \|\| 120 \}\}/)
+ assert.match(ia,/test "\$\(git rev-parse HEAD\)" = "\$GITHUB_SHA"/)
+ assert.match(ia,/test "\$\(git rev-parse HEAD\^2\)" = "\$HH_EVENT_HEAD_SHA"/)
+ assert.match(ia,/tested_base="\$\(git rev-parse HEAD\^1\)"/)
+ assert.match(ia,/if \[\[ "\$tested_base" != "\$HH_EVENT_BASE_SHA" \]\]; then[\s\S]*?echo 'exact_base=false'[\s\S]*?else[\s\S]*?echo 'exact_base=true'/)
  assert.match(ia,/git\('merge-base','--is-ancestor',process\.env\.HH_EXPECTED_BASE,base\)/)
  assert.match(ia,/messengerOnly=baseValid &&/)
  assert.match(ia,/head===process\.env\.HH_EXPECTED_HEAD/)

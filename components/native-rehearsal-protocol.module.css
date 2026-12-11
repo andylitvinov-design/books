@@ -12,3 +12,15 @@
 .compactTitle{margin:0;font-size:16px;line-height:1.3}.panel .compactSummary{font-size:13px;color:#62786f;margin:6px 0}.stage [data-native-field-status='reviewed'] dd small,.stage [data-native-field-status='saved'] dd small{color:#17634c;font-weight:650}
 
 .fieldHeading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.fieldHeading>span:first-child{min-width:0;flex:1}.fieldChecks{display:inline-flex;flex:0 0 auto;gap:9px;align-items:flex-start}.checkItem{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:49px}.checkItem input{width:18px;height:18px;margin:0;accent-color:#067A67;opacity:1}.checkItem small{font-size:10px;line-height:1.15;color:#62786f;font-weight:500}.checkItem input:checked+small{color:#17634c;font-weight:650}@media(max-width:360px){.fieldChecks{gap:5px}.checkItem{min-width:42px}.checkItem small{font-size:9px}}
+
+/* Separate mobile protocol views; the inactive panel stays mounted but hidden. */
+.protocolTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:12px 0 8px;border:1px solid var(--hh-light-border,#E9DFD1);border-radius:14px}
+.panel .protocolTabs button{min-width:0;min-height:44px;padding:8px 6px;border:0;border-radius:10px;font-size:clamp(11px,3.3vw,14px);font-weight:650;overflow-wrap:anywhere}
+.panel .protocolTabs button[aria-selected='true']{background:var(--hh-light-cta,#067A67);color:white}
+.panel .protocolTabPanel[hidden]{display:none!important}
+.protocolTabPanel{min-width:0}
+.protocolTabPanel:focus-visible{outline:2px solid #176E6E;outline-offset:2px}
+
+/* Keep all three labels on a single line on narrow phones. */
+.panel .protocolTabs button{font-size:clamp(10px,2.85vw,13px);padding-inline:3px;white-space:nowrap;overflow-wrap:normal}
+.draftTransfer{border-left:2px solid var(--hh-light-border,#E9DFD1);padding:4px 8px;margin:4px 0 10px;font-size:.87em}.draftTransfer small{color:#17634c;font-weight:600}.draftTransfer[data-native-draft-transfer='pending'] small{color:#62786f}.draftOriginal{overflow-wrap:anywhere;font-size:.9em}

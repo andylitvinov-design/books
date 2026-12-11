@@ -1,3 +1,4 @@
+import './coach-speech-style.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {COACH_PERSONAS} from '../lib/coaching/persona-registry.mjs'
@@ -86,7 +87,7 @@ test('exact outgoing provider JSON and browser socket agree for each approved RU
   if(mode==='coaching')assert.ok(!setup.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,'therapy')));
  }
  const ui=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes('geminiLiveSetupForToken(token,r)'));assert.ok(ui.includes('[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,nativeSelected]'));assert.ok(ui.includes('data-coach-audio-profile-mode={runtime.current?.ready?'))
+ assert.ok(ui.includes('geminiLiveSetupForToken(token,r)'));assert.ok(ui.includes('[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,analysisSelection?.sessionId,nativeSelected]'));assert.ok(ui.includes('r.analysisSelection?.sessionId!==analysisSelection?.sessionId'));assert.ok(ui.includes('data-coach-audio-profile-mode={runtime.current?.ready?'))
 })
 
 

@@ -1,3 +1,5 @@
+// Registered coaching release suite: include the written-channel scenario contract.
+import './my-coach-written-chat-scenarios.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -32,7 +34,7 @@ test('shared call dock keeps microphone, speaker and explicit end actions separa
   assert.match(view,/data-coach-basic-pro-toggle/)
   assert.match(view,/data-coach-pause-control/)
   assert.ok(view.indexOf('data-coach-pro-same-tap-disclosure')<view.indexOf('data-coach-basic-pro-toggle'))
-  assert.match(view,/disabled=\{privateTextOnly\|\|replaying\|\|paused\|\|voicePaused\|\|protocolOpen\|\|clarityCourseActive\}/)
+  assert.match(view,/disabled=\{privateTextOnly\|\|replaying\|\|paused\|\|voicePaused\|\|protocolOpen\|\|clarityCourseActive\|\|writtenChatEntry\}/)
   assert.match(view,/const clarityCourseActive=Boolean\(clarityCourseDay\(selectedCourseId\)\)/)
   assert.ok(view.indexOf('data-coach-basic-pro-toggle')>view.indexOf('id="hh-coach-more-options"'))
   const css=read('components/my-coach-call-dock.module.css')
@@ -101,13 +103,15 @@ test('hangup freezes the clock and only leaves after the existing private save a
  assert.ok(leave.includes('setProtocolOpen(true);setEarlyExit(null);return'))
  assert.doesNotMatch(leave,/saveProtocol\(/)
  assert.ok(leave.includes("Leaving is not a review"))
- const flush=leave.indexOf('await autoSaveQueueRef.current?.flush()'),navigate=leave.indexOf('window.location.assign(earlyExit.completion?')
+ const flush=leave.indexOf('await autoSaveQueueRef.current?.flush()'),navigate=leave.indexOf("window.location.assign(choice==='chat'?channelHref('written-chat'):earlyExit.completion?")
  assert.ok(flush>=0&&navigate>flush)
  assert.ok(leave.indexOf("if(!revision)throw Error('DRAFT_NOT_SYNCED')")>flush&&leave.indexOf("if(!revision)throw Error('DRAFT_NOT_SYNCED')")<navigate)
  assert.match(leave,/choice==='daybook'&&currentDay&&activeCourseRunId\?clarityReturnHref\(lang,currentDay,activeCourseRunId\)/)
  assert.ok(leave.includes('coachEarlyExitDestination(lang,selectedCourseId,choice)'))
  assert.ok(leave.includes("if(!revision)throw Error('DRAFT_NOT_SYNCED')"))
- for(const choice of ['results','daybook','exit'])assert.ok(modal.includes("onChoice('"+choice+"')"))
+ assert.match(leave,/if\(choice==='chat'&&!protocolOwnerReady\)throw Error\('CHAT_ACCOUNT_REQUIRED'\)/)
+ assert.match(leave,/if\(earlyExit\.completion\?!\['daybook','exit','chat'\]\.includes\(choice\):!\['switch','exit'\]\.includes\(choice\)\)/)
+ for(const choice of ['results','daybook','exit','chat'])assert.ok(modal.includes("onChoice('"+choice+"')"))
  assert.ok(modal.includes('const completeTitle=reviewComplete===true'))
  assert.ok(modal.includes("change:'Choose another coach'"))
 })

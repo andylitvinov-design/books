@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,BarChart3,BookOpen,Check,ChevronDown,ChevronRight,Flower2,Layers,Lock,MessageCircle,Play} from 'lucide-react'
-import {journeyCards,journeyCurrent,journeyMeasurementSummary} from '@/lib/app/personality-v13-course-path.mjs'
+import {journeyCards,journeyCurrent,journeyMeasurementSummary,journeyLessonAction} from '@/lib/app/personality-v13-course-path.mjs'
 import pathStyles from './personality-v13-path.module.css'
 import PersonalityV13LessonPlayer from './personality-v13-lesson-player'
 import V13WhoResult from './v13-who-result'
@@ -15,6 +15,7 @@ import {v13Progress,launchV13Measurement} from '@/lib/app/personality-v13-progre
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import {buildExplorerEntries} from '@/lib/assessments/test-explorer'
+import {v14LocalizedEntries} from '@/lib/app/personality-v14-localized-entry.mjs'
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
 import {V14_COURSE_MODULES as modules,V14_COURSE_X,v14ReuseHistory} from '@/lib/app/personality-v14-course.mjs'
 import {v13LibraryHref,v13OwnedHistory,v13RetakeHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
@@ -31,9 +32,9 @@ const copy={
 const progressCopy={ru:{label:'Подтверждённые тесты программы',measured:'Измерено',started:'Начато · можно продолжить',unknown:'Связь с результатом не подтверждена',loading:'Проверяем сохранённые прохождения…',error:'Не удалось подтвердить сохранение. Повторите тот же тест.',retry:'Перепроверить прохождения',privacy:'Связь с тестированием сохраняется в личном Daybook. Баллы и ответы остаются в единой базе тестов.',unavailable:'Не измерено: требуется регистрация или допуск',retake:'Повторить тест',reviewed:'Все методики занятия измерены',partial:'Измерено в этом занятии'},en:{label:'Verified programme measurements',measured:'Measured',started:'Started · resume available',unknown:'Result link not confirmed',loading:'Checking saved measurements…',error:'Could not confirm saving. Retry the same test.',retry:'Check saved measurements again',privacy:'The private Daybook stores the run link only. Answers and scores remain in the canonical test database.',unavailable:'Not measured: registration or admission required',retake:'Retake test',reviewed:'All lesson instruments measured',partial:'Measured in this lesson'},es:{label:'Mediciones verificadas del programa',measured:'Medido',started:'Iniciado · puedes continuar',unknown:'No se confirmó el vínculo al resultado',loading:'Comprobando las mediciones guardadas…',error:'No se confirmó el guardado. Reintenta la misma prueba.',retry:'Volver a comprobar las mediciones',privacy:'El Daybook privado guarda solo el vínculo. Las respuestas y puntuaciones permanecen en la base única.',unavailable:'Sin medir: falta registro o aprobación',retake:'Repetir prueba',reviewed:'Todas las pruebas de la lección medidas',partial:'Medido en esta lección'}}
 
 const pathCopy={
- ru:{back:'К курсам',subtitle:'4 модуля · 16 занятий · Бесплатно',dialog:'Диалог',description:'Описание',feed:'Лента сессий',results:'Результаты',module:'Модуль',current:'Текущее',done:'Завершено',locked:'Пока недоступно',available:'Доступно',next:'Продолжить занятие',openLesson:'Открыть занятие',choose:'Выберите занятие',practice:'Открыть практическое занятие',partial:'Часть методик ещё готовится',measured:'Измерено',progress:'Завершено занятий',pending:'Прогресс пока не подтверждён',allDone:'Все занятия завершены',about:'О методиках и версиях',sub:['Восстановление ресурсов, стресс и баланс','Близость, доверие и общение','Характер, ценности, внутренние опоры','Дело, деньги, ресурсы и качество жизни'],history:'Личная история тестов',program:'Подтверждённые прохождения курса',nativeNote:'Отдельная практика: её отчёт не заменяет результаты канонических тестов.'},
- en:{back:'My courses',subtitle:'4 modules · 16 lessons · Free',dialog:'Chat',description:'Description',feed:'Session path',results:'Results',module:'Module',current:'Current',done:'Completed',locked:'Not yet available',available:'Available',next:'Continue lesson',openLesson:'Open lesson',choose:'Choose a lesson',practice:'Open practical lesson',partial:'Some instruments are still being prepared',measured:'Measured',progress:'Lessons completed',pending:'Progress not confirmed yet',allDone:'All lessons completed',about:'About instruments and versions',sub:['Resources, stress and balance','Closeness, trust and connection','Character, values and inner support','Work, money, resources and quality of life'],history:'Personal test history',program:'Verified course attempts',nativeNote:'Separate practice: its report does not replace canonical test results.'},
- es:{back:'Mis cursos',subtitle:'4 módulos · 16 lecciones · Gratis',dialog:'Diálogo',description:'Descripción',feed:'Sesiones',results:'Resultados',module:'Módulo',current:'Actual',done:'Completada',locked:'Aún no disponible',available:'Disponible',next:'Continuar lección',openLesson:'Abrir lección',choose:'Elige una lección',practice:'Abrir práctica',partial:'Algunas pruebas aún se preparan',measured:'Medido',progress:'Lecciones completadas',pending:'Progreso aún sin confirmar',allDone:'Todas las lecciones completadas',about:'Sobre pruebas y versiones',sub:['Recursos, estrés y equilibrio','Cercanía, confianza y comunicación','Carácter, valores y apoyo interior','Trabajo, dinero, recursos y calidad de vida'],history:'Historial personal',program:'Intentos verificados del curso',nativeNote:'Práctica independiente: su informe no sustituye resultados de pruebas canónicas.'}
+ ru:{back:'К курсам',subtitle:'4 модуля · 16 занятий · Бесплатно',dialog:'Диалог',description:'Описание',feed:'Лента сессий',results:'Результаты',module:'Модуль',current:'Текущее',done:'Завершено',locked:'Пока недоступно',available:'Доступно',next:'Продолжить занятие',startLesson:'Пройти занятие',openLesson:'Открыть занятие',choose:'Выберите занятие',practice:'Открыть практическое занятие',partial:'Часть методик ещё готовится',measured:'Измерено',progress:'Завершено занятий',pending:'Прогресс пока не подтверждён',allDone:'Все занятия завершены',about:'О методиках и версиях',sub:['Восстановление ресурсов, стресс и баланс','Близость, доверие и общение','Характер, ценности, внутренние опоры','Дело, деньги, ресурсы и качество жизни'],history:'Личная история тестов',program:'Подтверждённые прохождения курса',nativeNote:'Отдельная практика: её отчёт не заменяет результаты канонических тестов.'},
+ en:{back:'My courses',subtitle:'4 modules · 16 lessons · Free',dialog:'Chat',description:'Description',feed:'Session path',results:'Results',module:'Module',current:'Current',done:'Completed',locked:'Not yet available',available:'Available',next:'Continue lesson',startLesson:'Start lesson',openLesson:'Open lesson',choose:'Choose a lesson',practice:'Open practical lesson',partial:'Some instruments are still being prepared',measured:'Measured',progress:'Lessons completed',pending:'Progress not confirmed yet',allDone:'All lessons completed',about:'About instruments and versions',sub:['Resources, stress and balance','Closeness, trust and connection','Character, values and inner support','Work, money, resources and quality of life'],history:'Personal test history',program:'Verified course attempts',nativeNote:'Separate practice: its report does not replace canonical test results.'},
+ es:{back:'Mis cursos',subtitle:'4 módulos · 16 lecciones · Gratis',dialog:'Diálogo',description:'Descripción',feed:'Sesiones',results:'Resultados',module:'Módulo',current:'Actual',done:'Completada',locked:'Aún no disponible',available:'Disponible',next:'Continuar lección',startLesson:'Iniciar lección',openLesson:'Abrir lección',choose:'Elige una lección',practice:'Abrir práctica',partial:'Algunas pruebas aún se preparan',measured:'Medido',progress:'Lecciones completadas',pending:'Progreso aún sin confirmar',allDone:'Todas las lecciones completadas',about:'Sobre pruebas y versiones',sub:['Recursos, estrés y equilibrio','Cercanía, confianza y comunicación','Carácter, valores y apoyo interior','Trabajo, dinero, recursos y calidad de vida'],history:'Historial personal',program:'Intentos verificados del curso',nativeNote:'Práctica independiente: su informe no sustituye resultados de pruebas canónicas.'}
 }
 const art=['my-page-course-stones.webp','reiki-week-sunrise-approved.webp','my-page-mountain-sunrise.webp','reiki-week-world-tree-approved.webp']
 const hero='/images/holistic-house/reiki-approved-sunrise-v3.webp'
@@ -41,7 +42,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  const [snapshot,setSnapshot]=useState(null),[inlineRun,setInlineRun]=useState(null),[practiceLesson,setPracticeLesson]=useState(null)
  const state=snapshot?.id===initialState.id&&initialState.phase==='ready'?snapshot:initialState
  const t=copy[locale]||copy.en, ready=state.phase==='ready'&&Boolean(state.id)
- const entries=useMemo(()=>ready?{en:buildExplorerEntries({locale:'en',audience:'account'}),ru:buildExplorerEntries({locale:'ru',audience:'account'})}:{},[ready])
+ const entries=useMemo(()=>{if(!ready)return {};const en=buildExplorerEntries({locale:'en',audience:'account'});return {en,ru:v14LocalizedEntries(en,buildExplorerEntries({locale:'ru',audience:'account'}),'ru',state.localizedAssessmentIds),es:v14LocalizedEntries(en,buildExplorerEntries({locale:'es',audience:'account'}),'es',state.localizedAssessmentIds)}},[ready,state.localizedAssessmentIds])
  const x=progressCopy[locale]||progressCopy.en
  const [journal,setJournal]=useState({phase:'loading',entries:[]}),[retry,setRetry]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false)
  const active=useRef(null),pending=useRef(null),inFlight=useRef(false)
@@ -61,7 +62,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  const cards=journeyCards(modules,progress,confirmed,(slot)=>Boolean(slot.pins.some(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[]))),false,null,slot=>hasExternalForm(slot)?{recorded:externalRecorded(journal.entries,slot)}:null)
  const current=journeyCurrent(cards)
  const selectedLesson=cards.flatMap(c=>c.lessons).find(l=>l.number===opened)
- const footerLesson=selectedLesson||current
+ const footerLesson=current
  const measurementSummary=confirmed?journeyMeasurementSummary(cards):null
  const measurementCopy=({ru:{available:'Измерено из доступных методик',unavailable:'Пока недоступны'},en:{available:'Measured among available instruments',unavailable:'Not yet available'},es:{available:'Medidas entre las pruebas disponibles',unavailable:'Aún no disponibles'}})[locale]||{available:'Measured among available instruments',unavailable:'Not yet available'}
  const completed=cards.flatMap(c=>c.lessons).filter(l=>l.done).length
@@ -76,16 +77,19 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  function selectLesson(number){
   interacted.current=true;setTab('feed');setOpened(old=>old===number?null:number)
  }
- function continueLesson(){
-  if(!confirmed||!footerLesson)return
-  interacted.current=true;setTab('feed');setLessonNumber(footerLesson.number);setOpened(null)
+ function openLesson(target){
+  const action=journeyLessonAction(target,confirmed)
+  if(action==='locked'||busy)return
+  interacted.current=true;setTab('feed')
+  setPracticeLesson(action==='next'||action==='openLesson'?target.number:null)
+  setLessonNumber(target.number);setOpened(null)
  }
  async function returnToPractice(token=active.current){
   const owner=state.id
   const [boot,saved]=await Promise.all([appFetch('bootstrap',undefined,'GET',{accountId:owner}),collectJournalExport(appFetch,owner,()=>active.current===token)])
   if(active.current!==token)return
   if(boot.account.id!==owner||boot.account.onboardingState!=='active'||boot.results.some(r=>r?.accountId&&r.accountId!==owner))throw Object.assign(Error('ACCOUNT_CHANGED'),{code:'ACCOUNT_CHANGED'})
-  setSnapshot({...state,results:boot.results,runs:boot.runs})
+  setSnapshot({...state,results:boot.results,runs:boot.runs,localizedAssessmentIds:boot.localizedAssessmentIds||[]})
   setJournal({phase:'ready',accountId:owner,entries:saved.entries})
   setInlineRun(null)
  }
@@ -93,11 +97,12 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
   try{await returnToPractice()}catch(e){if(e?.status===401||e?.status===403||e?.code==='ACCOUNT_CHANGED'){onSessionLost?.();return}throw e}
  }
  async function launch(s,p,lessonFlow=false,audio=false){
-  if(!confirmed||inFlight.current)return
+  const selectedLesson=lessonFlow?v13Lesson(s.lesson):null
+  if(!confirmed||inFlight.current||lessonFlow&&!selectedLesson)return
   const token=active.current;inFlight.current=true;setBusy(true);setError(false)
-  try{const target=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,lessonFlow,audio,inline:lessonFlow,isCurrent:()=>active.current===token});if(active.current===token){if(lessonFlow){setPracticeLesson(activeLesson.number);if(target.completed)await returnToPractice(token);else setInlineRun({...target,owner:state.id,lesson:activeLesson.number,locale:p.locale,audio,lessonProgress:celebrationLessonProgress(activeLesson.lesson.tests,progress,s.slotId)})}else window.location.assign(target)}}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
+  try{const target=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,lessonFlow,audio,inline:lessonFlow,isCurrent:()=>active.current===token});if(active.current===token){if(lessonFlow){setTab('feed');setLessonNumber(selectedLesson.number);setPracticeLesson(selectedLesson.number);if(target.completed)await returnToPractice(token);else setInlineRun({...target,owner:state.id,lesson:selectedLesson.number,locale:p.locale,audio,lessonProgress:celebrationLessonProgress(selectedLesson.lesson.tests,progress,s.slotId)})}else window.location.assign(target)}}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
  }
- const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p);return}}}
+ const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p,true);return}}}
 
  if(ready&&confirmed&&inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number)return <V13InlineRunner key={state.id+':'+inlineRun.runId} id={inlineRun.runId} owner={state.id} definitionId={inlineRun.definitionId} locale={inlineRun.locale} displayLocale={locale} lesson={inlineRun.lesson} audio={inlineRun.audio} completedSlots={completedV13RailSlots(activeLesson.lesson,progress,confirmed,slot=>externalRecorded(journal.entries,slot))} onReturn={closeInline} lessonProgress={inlineRun.lessonProgress}/>
  if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} row={activeLesson} locale={locale} initialPractice={practiceLesson===activeLesson.number||initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} owner={state.id} journalEntries={journal.entries} onWhoSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{setPracticeLesson(null);if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
@@ -146,7 +151,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
       const available=confirmed&&s.pins.some(p=>v13LibraryHref(s,p,locale,entries[p.locale]||[]))
       const status=measured?x.measured:confirmed&&externalRecorded(journal.entries,s)?externalSummary.scores:record?.unverified?x.unknown:record?.started?.length?x.started:confirmed&&!available?v.locked:null
       return <li key={s.slotId}><span><strong>{s.name}</strong> <small>{s.tier==='A'?'Basic A':'Advanced B'}</small><small>{s.scales[locale]}</small></span>{status&&<small data-v13-measured={measured?'true':undefined} className={pathStyles.testStatus}>{measured&&<Check size={14} aria-hidden="true"/>}{status}</small>}</li>
-     })}</ul></section>})()}
+     })}</ul><button type="button" className={pathStyles.primary+' '+pathStyles.lessonAction} data-v13-lesson-action={selected.number} disabled={busy||journeyLessonAction(selected,confirmed)==='locked'} onClick={()=>openLesson(selected)}><Flower2 size={22} aria-hidden="true"/>{v[journeyLessonAction(selected,confirmed)]}<ArrowRight size={21} aria-hidden="true"/></button></section>})()}
    </section>
   })}
   </div>}
@@ -181,7 +186,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
           <small className={pathStyles.resultConstruct}>{slot.scales[locale]}</small>
           {latest.map(r=><div className={pathStyles.resultAttempt} key={r.id}><small>{course.some(c=>c.id===r.id)?scoreCopy.course:scoreCopy.history} · {r.instrumentLocale.toUpperCase()} · {new Date(r.measurementAt).toLocaleDateString(locale)}</small>
            {(r.dimensions||[]).filter(d=>Number.isFinite(d.value)&&Number.isFinite(d.min)&&Number.isFinite(d.max)&&d.min<d.max&&d.value>=d.min&&d.value<=d.max).map(d=><div className={pathStyles.resultScale} key={d.key}><div><span>{d.sourceConstruct||d.label||slot.scales[locale]}</span><b>{format(d.value)}</b></div><meter min={d.min} max={d.max} value={d.value} aria-label={d.sourceConstruct||d.key}/><small>{scoreCopy.range} {format(d.min)}–{format(d.max)}</small></div>)}
-           <Link className={pathStyles.resultLink} href={'/'+r.instrumentLocale+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(locale)} prefetch={false}>{scoreCopy.open} <ArrowRight size={15}/></Link>
+           <Link className={pathStyles.resultLink} href={'/'+(r.instrumentLocale==='es'?'en':r.instrumentLocale)+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(locale)} prefetch={false}>{scoreCopy.open} <ArrowRight size={15}/></Link>
           </div>)}
           {external.slice(0,slot.definitionKey==='ecr-rs'?external.length:1).map(r=><div className={pathStyles.resultAttempt} key={r.id}><small>{scoreCopy.external}{r.target?' · '+r.target:''}</small>{(slot.definitionKey==='who-5'?[{key:'who-5',label:{en:'Well-being',ru:'Благополучие',es:'Bienestar'},value:r.score,min:0,max:100}]:displayedExternalValues(r)).map(d=><div className={pathStyles.resultScale} key={d.key}><div><span>{d.label[locale]}</span><b>{format(d.value)}</b></div><meter min={d.min} max={d.max} value={d.value} aria-label={d.label[locale]}/><small>{scoreCopy.range} {format(d.min)}–{format(d.max)}</small></div>)}</div>)}
           {confirmed&&hasExternalForm(slot)&&<details className={pathStyles.resultDisclosure}><summary>{external.length?scoreCopy.externalEdit:scoreCopy.externalForm}<ChevronDown size={15}/></summary><Result slot={slot} locale={locale} owner={state.id} entries={journal.entries} onSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)}/></details>}
@@ -201,6 +206,6 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
    {ready&&<Link className={pathStyles.primary} href={'/'+(locale==='es'?'en':locale)+'/app/history'} prefetch={false}>{t.all} <ArrowRight size={19}/></Link>}
   </div>}
   <details className={pathStyles.about}><summary>{v.about}<ChevronDown size={18}/></summary><p>{t.intro}</p><p>{t.note}</p><p>{x.privacy}</p>{tab==='results'&&<div data-v14-shared-x><h3>BESSI-96 · X</h3><p>{({ru:'Единый дополнительный профиль навыков: 96 вопросов, семь лучей звезды. Пока методика не допущена; повторное прохождение по занятиям не требуется.',en:'One shared skills profile: 96 questions, seven star rays. Admission pending; no repeated lesson attempts.',es:'Un perfil de habilidades compartido: 96 preguntas, siete ejes. Pendiente de aprobación; sin repetir por lección.'})[locale]} · {V14_COURSE_X.axisIds.length}</p></div>}<Link href={'/'+locale+'/app/daybook/self-discovery'} prefetch={false}>{t.legacy} →</Link></details>
-  {tab==='feed'&&ready&&confirmed&&<footer className={pathStyles.footer}>{footerLesson?<button type="button" className={pathStyles.primary} onClick={continueLesson}><Flower2 size={24} aria-hidden="true"/>{v.next} {footerLesson.number}<ArrowRight size={22}/></button>:<button type="button" className={pathStyles.primary} onClick={()=>setTab('results')}>{completed===16?v.allDone:v.results}<ArrowRight size={22}/></button>}</footer>}
+  {tab==='feed'&&ready&&confirmed&&!selectedLesson&&<footer className={pathStyles.footer}>{footerLesson?<button type="button" className={pathStyles.primary} onClick={()=>openLesson(footerLesson)} disabled={busy||journeyLessonAction(footerLesson,confirmed)==='locked'}><Flower2 size={24} aria-hidden="true"/>{v[journeyLessonAction(footerLesson,confirmed)]} {footerLesson.number}<ArrowRight size={22}/></button>:<button type="button" className={pathStyles.primary} onClick={()=>setTab('results')}>{completed===16?v.allDone:v.results}<ArrowRight size={22}/></button>}</footer>}
  </main>
 }

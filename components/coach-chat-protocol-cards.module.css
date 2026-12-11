@@ -1,0 +1,10 @@
+.root{display:grid;gap:.6rem;padding:.5rem 0;min-width:0;width:100%;font-size:14px;color:inherit}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.heading button{display:grid;place-items:center;min-height:44px;min-width:44px;background:transparent;border:1px solid currentColor;border-radius:12px;color:inherit;cursor:pointer}
+.card{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #bbb5aa;border-radius:16px;background:#fffdf9;color:#332e28;min-width:0;overflow-wrap:anywhere}
+.card>svg{flex-shrink:0;margin-top:3px;color:#6d675b}
+.card>div{min-width:0;flex:1;display:grid;gap:5px}
+.card time,.card small{font-size:12px;color:#625c53}
+.card a{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid #8a8174;border-radius:12px;padding:6px 10px;color:#29231c;font-weight:600;text-decoration:none;margin-top:3px}
+.root>p,.root>small{margin:0;overflow-wrap:anywhere}
+.root a:focus-visible,.root button:focus-visible{outline:2px solid currentColor;outline-offset:3px}

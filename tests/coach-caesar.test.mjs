@@ -201,3 +201,188 @@ test('Simli mirror accepts a normal burst of 20ms Gemini packets',()=>{
  assert.equal(failures,0);assert.ok(timers.size>32)
  relay.clear();assert.equal(timers.size,0);assert.equal(sent.length,0)
 })
+
+import {ownerCaesarDialogueCsp} from '../lib/coaching/owner-caesar-video-csp.mjs'
+test('native Caesar owner Simli CSP matches the exact deployed scope without opening other documents',()=>{
+ const env={VERCEL_ENV:'production',HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true'}
+ for(const path of ['/en/coaching/sessions','/ru/coaching/sessions','/ru/coaching/sessions/'])assert.equal(ownerCaesarDialogueCsp(path,env),true)
+ for(const path of ['/es/coaching/sessions','/en/my-coach','/ru/app/messages','/en/coaching/sessions/other','/admin/coach-live-avatar','/api/app/my-coach/owner-caesar-video','/ru/app/daybook','/en','/'])assert.equal(ownerCaesarDialogueCsp(path,env),false)
+ for(const key of Object.keys(env))assert.equal(ownerCaesarDialogueCsp('/en/coaching/sessions',{...env,[key]:''}),false,key)
+ assert.equal(ownerCaesarDialogueCsp('/en/coaching/sessions',{...env,VERCEL_ENV:'preview'}),false)
+ assert.equal(ownerCaesarDialogueCsp('/en/coaching/sessions',{...env,HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-non-sensitive-only'}),false)
+ const middleware=read('middleware.ts')
+ assert.match(middleware,/const ownerCaesarDialoguePage = ownerCaesarDialogueCsp\(pathname, process\.env\)/)
+ assert.match(middleware,/const ownerSimliDialogueOrigin = \(ownerSimliDialoguePage\|\|ownerCaesarDialoguePage\|\|ownerLukasVideoCheckPage\) \? ' wss:\/\/api\.simli\.ai https:\/\/api\.simli\.ai wss:\/\/\*\.livekit\.cloud https:\/\/\*\.livekit\.cloud' : ''/)
+ assert.match(middleware,/media-src[^\n]*\|\|ownerCaesarDialoguePage\|\|ownerLukasVideoCheckPage\) \? ' blob:'/)
+ assert.match(middleware,/"connect-src 'self'"[^\n]*\+ ownerSimliDialogueOrigin/)
+ assert.match(middleware,/process\.env\.HH_SIMLI_OWNER_DIALOGUE_PILOT==='owner-non-sensitive-only'/)
+})
+
+import {connectSimliAvatar} from '../lib/coaching/live-avatar-renderers.mjs'
+import {watchLukasVideo} from '../lib/coaching/lukas-video-evidence.mjs'
+
+test('Simli mirror prevents LiveKit attach and reattach from unmuting either element',async()=>{
+ class Media{
+  #muted=false
+  get muted(){return this.#muted}
+  set muted(value){this.#muted=Boolean(value)}
+ }
+ const video=new Media(),audio=new Media(),ordinary=new Media()
+ class Sdk{
+  constructor(token,v,a){this.video=v;this.audio=a;assert.equal(v.muted,true);assert.equal(a.muted,true)}
+  on(){}
+  async start(){this.video.muted=false;this.audio.muted=false}
+  async stop(){this.audio.muted=false}
+ }
+ const renderer=await connectSimliAvatar({sdk:{SimliClient:Sdk,LogLevel:{ERROR:1}},sessionToken:'synthetic',video,audio,silentOutput:true})
+ assert.equal(video.muted,true);assert.equal(audio.muted,true)
+ audio.muted=false;video.muted=false
+ assert.equal(audio.muted,true);assert.equal(video.muted,true);assert.equal(ordinary.muted,false)
+ // The override is scoped to these elements; release only after SDK stop.
+ await renderer.stop()
+ for(const media of [audio,video]){
+  assert.equal(media.muted,true)
+  assert.equal(Object.hasOwn(media,'muted'),false)
+  media.muted=false
+  assert.equal(media.muted,false)
+ }
+ const audibleVideo=new Media(),audibleAudio=new Media()
+ class AudibleSdk{on(){} async start(){audibleAudio.muted=false} async stop(){}}
+ const audible=await connectSimliAvatar({sdk:{SimliClient:AudibleSdk,LogLevel:{ERROR:1}},sessionToken:'synthetic',video:audibleVideo,audio:audibleAudio})
+ assert.equal(audibleAudio.muted,false);await audible.stop()
+})
+
+test('failed Simli shutdown retains the mute lock on old media',async()=>{
+ class Media{#muted=false;get muted(){return this.#muted}set muted(value){this.#muted=value}}
+ const video=new Media(),audio=new Media()
+ class Sdk{on(){} async start(){} async stop(){throw Error('uncertain')}}
+ const renderer=await connectSimliAvatar({sdk:{SimliClient:Sdk,LogLevel:{ERROR:1}},sessionToken:'synthetic',video,audio,silentOutput:true})
+ await assert.rejects(renderer.stop())
+ audio.muted=false;video.muted=false
+ assert.equal(audio.muted,true);assert.equal(video.muted,true)
+})
+
+test('native Caesar drops overdue PCM without replay, preserves connection and rechecks scope',()=>{
+ let id=0,interrupts=0,allowed=true;const timers=new Map(),sent=[],failures=[]
+ const ctx={state:'running',currentTime:0},samples=new Float32Array(480)
+ const relay=createSimliSpeechRelay({sendPcm16:bytes=>sent.push(bytes),interrupt:()=>interrupts++},{
+  recoverLatePackets:true,scheduleTimer:fn=>{timers.set(++id,fn);return id},cancelTimer:key=>timers.delete(key),onFailure:reason=>failures.push(reason)})
+ const flush=()=>{for(const [key,fn] of [...timers]){timers.delete(key);fn()}}
+ relay.schedule(samples,.05,ctx,()=>allowed);relay.schedule(samples,.07,ctx,()=>allowed)
+ ctx.currentTime=.5;flush()
+ assert.equal(sent.length,0);assert.equal(interrupts,1);assert.deepEqual(failures,[])
+ relay.schedule(samples,.54,ctx,()=>allowed);ctx.currentTime=.54;flush()
+ assert.equal(sent.length,1);assert.deepEqual(failures,[])
+ relay.schedule(samples,.58,ctx,()=>allowed);allowed=false;ctx.currentTime=1;flush()
+ assert.deepEqual(failures,['SIMLI_PCM_SCOPE_LOST']);assert.equal(sent.length,1)
+ relay.schedule(samples,1.04,ctx,()=>true);assert.equal(timers.size,0)
+})
+
+test('native frame recovery requires fresh frames and expires without another provider connection',async()=>{
+ let t=0,callback,failed=0;const changes=[]
+ const track={readyState:'live',muted:false}
+ const video={srcObject:{getVideoTracks:()=>[track]},videoWidth:768,videoHeight:1366,readyState:2,paused:false,ended:false,
+  requestVideoFrameCallback(fn){callback=fn;return 1},cancelVideoFrameCallback(){callback=null}}
+ const watch=watchLukasVideo(video,{now:()=>t,recoveryMs:4000,onRecovery:state=>changes.push(state),onFailure:()=>failed++})
+ const frame=ms=>{t+=ms;callback?.()}
+ try{
+  frame(50);frame(50);await watch.ready;assert.equal(watch.isLive(),true)
+  track.muted=true;frame(100)
+  assert.equal(watch.isLive(),false);assert.deepEqual(changes,[true]);assert.equal(failed,0)
+  track.muted=false;frame(100);assert.equal(watch.isLive(),false)
+  frame(100);assert.equal(watch.isLive(),false)
+  frame(100);assert.equal(watch.isLive(),true);assert.deepEqual(changes,[true,false])
+  track.muted=true;frame(100);frame(4000)
+  assert.equal(watch.isLive(),false);assert.equal(failed,1);assert.deepEqual(changes,[true,false,true])
+ }finally{watch.stop()}
+})
+
+test('Caesar uses mute lock and bounded same-stream recovery, not a new token',()=>{
+ const pilot=read('components/simli-dialogue-pilot.jsx')
+ assert.ok(pilot.includes("silentOutput:target==='coach'"))
+ assert.ok(pilot.includes('recoverLatePackets:automatic'))
+ assert.ok(pilot.includes('recoveryMs:automatic?4000:0'))
+ assert.ok(pilot.includes("state==='recovering'?'recovering'"))
+ assert.ok(pilot.includes('data-caesar-video-failure='))
+ assert.equal((pilot.match(/action:'start-dialogue'/g)||[]).length,1)
+})
+
+test('fresh native Caesar bypasses only the redundant status preflight, not the one-shot server admission',()=>{
+ const pilot=read('components/simli-dialogue-pilot.jsx')
+ const direct=pilot.slice(pilot.indexOf('  const directOwnerStart='),pilot.indexOf('  const [available,'))
+ assert.match(direct,/automatic&&personaId==='caesar'&&\['ru','en'\]\.includes\(locale\)&&typeof onAutoAttempt==='function'/)
+ const effect=pilot.slice(pilot.indexOf('    // Automatic native Caesar already has'),pilot.indexOf('    const hide='))
+ assert.match(effect,/if\(directOwnerStart\)\{\s*setAvailable\(true\);setChecked\(false\)\s*\}else\{/)
+ assert.equal((effect.match(/action:'status'/g)||[]).length,1)
+ assert.equal(effect.includes("action:'start-dialogue'"),false)
+ const start=pilot.slice(pilot.indexOf('  async function start('),pilot.indexOf('  const videoStatus='))
+ assert.ok(start.indexOf("onAutoAttempt?.()!==true")>=0)
+ assert.ok(start.indexOf("onAutoAttempt?.()!==true")<start.indexOf("current.tokenRequested=true"))
+ assert.ok(start.indexOf("const sdk=await import('simli-client')")<start.indexOf("action:'start-dialogue'"))
+ assert.equal((start.match(/action:'start-dialogue'/g)||[]).length,1)
+ assert.ok(start.includes('current.cleanupUnconfirmed=true'))
+ assert.ok(start.includes("silentOutput:target==='coach'"))
+ for(const stage of ['sdk','token','transport','frame']){
+  assert.ok(start.includes("stamp('"+stage+"')"))
+  assert.ok(pilot.includes('data-caesar-'+stage+'-ms={startupTiming?.'+stage+'}'))
+ }
+ assert.ok(start.indexOf("await current.videoEvidence.ready")<start.indexOf("stamp('frame')"))
+})
+
+import {createNativeCaesarMediaReceipt} from '../lib/coaching/native-caesar-media-receipt.mjs'
+
+test('Caesar media receipt records only bounded first timings and stops after local end',()=>{
+ let time=1000;const shots=[]
+ const r=createNativeCaesarMediaReceipt({now:()=>time,onChange:s=>shots.push(s)})
+ assert.deepEqual(shots[0],{status:'connecting'})
+ time=1010;r.mark('sdk')
+ time=1200;r.mark('token')
+ time=1400;r.mark('transport')
+ time=1500;r.mark('frame')
+ r.mark('token');r.mark('sessionToken');r.mark('transcript')
+ assert.equal(shots.at(-1).token,200);assert.equal(shots.at(-1).frame,500)
+ assert.equal(shots.at(-1).status,'live')
+ assert.equal(Object.hasOwn(shots.at(-1),'sessionToken'),false)
+ assert.equal(Object.hasOwn(shots.at(-1),'transcript'),false)
+ time=1600;r.scheduled(.2,{currentTime:.1,state:'running'})
+ r.mark('simliSpeaking');assert.equal(Object.hasOwn(shots.at(-1),'simliSpeaking'),false)
+ time=1680;r.mark('simliSent')
+ time=1950;r.mark('simliSpeaking')
+ assert.equal(shots.at(-1).geminiScheduled,700)
+ assert.equal(shots.at(-1).simliSent,680)
+ assert.equal(shots.at(-1).simliSpeaking,950)
+ r.finish('ended');const last=shots.at(-1),count=shots.length
+ assert.equal(last.status,'stopped');assert.equal(Object.isFrozen(last),true)
+ r.mark('frame');r.finish('failed','secret');assert.equal(shots.length,count)
+})
+
+test('media receipt does not correlate a later speech event after interruption and redacts errors',()=>{
+ let time=0;const shots=[]
+ const r=createNativeCaesarMediaReceipt({now:()=>time,onChange:s=>shots.push(s)})
+ r.scheduled(1,{currentTime:0,state:'suspended'})
+ assert.equal(Object.hasOwn(shots.at(-1),'geminiScheduled'),false)
+ r.scheduled(.1,{currentTime:0,state:'running'})
+ time=100;r.mark('simliSent');r.clear()
+ time=200;r.mark('simliSpeaking');assert.equal(Object.hasOwn(shots.at(-1),'simliSpeaking'),false)
+ r.finish('failed','private provider payload')
+ assert.deepEqual(shots.at(-1),{geminiScheduled:100,simliSent:100,status:'failed',reason:'AVATAR_UNAVAILABLE'})
+ const t=createNativeCaesarMediaReceipt({now:()=>time,onChange:s=>shots.push(s)})
+ t.mark('sdk',Infinity);t.mark('token',99999999)
+ assert.deepEqual(shots.at(-1),{status:'connecting'})
+ t.finish('failed','VIDEO_FRAME_UNAVAILABLE')
+ assert.equal(shots.at(-1).reason,'VIDEO_FRAME_UNAVAILABLE')
+})
+
+test('native Caesar keeps owner receipt after portrait shutdown without uploading private information',()=>{
+ const pilot=read('components/simli-dialogue-pilot.jsx'),host=read('components/anti-stress-native-rehearsal.jsx')
+ assert.ok(pilot.includes('current.receipt?.finish(status,reason)'))
+ assert.ok(pilot.includes("onSpeaking:()=>current.receipt?.mark('simliSpeaking')"))
+ assert.ok(pilot.includes("renderer.sendPcm16(bytes);stamp('simliSent')"))
+ assert.ok(pilot.includes('current.receipt?.scheduled(start,ctx)'))
+ assert.ok(pilot.includes('run.current?.receipt?.clear()'))
+ assert.ok(host.includes('const ownerSimliReceiptRun=ownerSimliEligible?active.current:null'))
+ assert.ok(host.includes('r.view!==viewRef.current||!r.ownerSimliAttempted||active.current&&active.current!==r'))
+ assert.ok(host.includes('setOwnerSimliReceipt(null);nativeWindow=r;attachView'))
+ assert.ok(host.includes('data-caesar-media-receipt'))
+ assert.ok(host.includes('Simli speech signal is not a measurement of lip movement.'))
+})

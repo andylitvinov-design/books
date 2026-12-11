@@ -1,3 +1,8 @@
+import './ordinary-session-intelligence.test.mjs'
+import './express-analysis-intake.test.mjs'
+import './express-analysis-voice.test.mjs'
+import './express-analysis-messenger.test.mjs'
+import './coach-chat-protocol-cards.test.mjs'
 import './protocol-coverage.test.mjs'
 import './coach-draft-clock.test.mjs'
 import './coach-profile-intake.test.mjs'
@@ -146,7 +151,9 @@ test('the main voice session opens a closing menu and retains explicit review wi
   const leave=ui.slice(ui.indexOf('  async function leaveEarlySession'),ui.indexOf('  function endWithProtocol'))
   assert.doesNotMatch(leave,/saveProtocol\(/)
   assert.match(leave,/if\(!retainPendingClient\(\)\)throw Error\('PENDING_CLIENT'\)/)
-  assert.match(leave,/if\(earlyExit\.completion\?!\['daybook','exit'\]\.includes\(choice\):!\['switch','exit'\]\.includes\(choice\)\)throw Error\('INVALID_DESTINATION'\)/)
+  assert.match(leave,/if\(earlyExit\.completion\?!\['daybook','exit','chat'\]\.includes\(choice\):!\['switch','exit'\]\.includes\(choice\)\)throw Error\('INVALID_DESTINATION'\)/)
+  assert.match(leave,/if\(choice==='chat'&&!protocolOwnerReady\)throw Error\('CHAT_ACCOUNT_REQUIRED'\)/)
+  assert.match(leave,/window\.location\.assign\(choice==='chat'\?channelHref\('written-chat'\):/)
   assert.ok(leave.indexOf("if(!revision)throw Error('DRAFT_NOT_SYNCED')")<leave.indexOf('window.location.assign('))
   assert.match(leave,/autoSaveRef.current&&!protocolSaved&&turnsRef.current.length/)
   assert.match(leave,/await autoSaveQueueRef.current\?\.flush\(\)/)
@@ -307,7 +314,9 @@ test('live coach logo returns to localized Holistic House home; Back keeps coach
   assert.ok(brand.includes('{...browseProps}'))
   assert.ok(!brand.includes('/coaching/sessions'))
   const back=ui.split('<Link className={styles.chooseCoach} ')[1]?.split('>')[0]
-  assert.ok(back?.includes("href={goalCoachHref(clarityCoachHref('/'+lang+'/my-coach',clarityDay||clarityCourseDay(selectedCourseId),activeCourseRunId),selectedCourseId)}"))
+  assert.ok(back?.includes("href={coachFeedBackHref(lang,goalCoachHref(clarityCoachHref('/'+lang+'/my-coach',clarityDay||clarityCourseDay(selectedCourseId),activeCourseRunId),selectedCourseId),feedOrigin,Boolean("))
+  assert.ok(back?.includes('showCoachProfile&&!entryRecoveryVisible&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!goalTopic&&!continueAcquaintance&&!restoredDraft'))
+  assert.ok(back?.includes('data-coach-feed-back='))
   assert.ok(ui.includes('const activeCourseRunId=restoredCourseRunId||courseRunId'))
   assert.ok(back?.includes('onClick={navigateBackToCoaches}'))
   assert.match(ui,/if\(!protocolSaved&&\(turnsRef\.current\.length>0\|\|speechRef\.current\?\.hasLiveSession\?\.\(\)\)\)\{event\.preventDefault\(\);endWithProtocol\(\)\}/)
@@ -859,11 +868,11 @@ test('thematic gate handoff is restricted to enabled consented authenticated cor
  const native=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  assert.match(ui,/if\(courseGateRequired\|\|courseGateRef.current/)
  assert.match(native,/const decision=propsRef.current.onInputFinal\?\.\(value,\{source:'speech',[\s\S]*?reviewAvailable:Boolean\(audioParts\)&&propsRef.current.speechReviewConsent===true\}\)/)
-  assert.match(native,/if\(decision===true\)\{stop\(\);return true\}/)
+  assert.match(native,/if\(decision===true&&!boundaryOnly\)\{stop\(\);return true\}/)
  // Speech handoff must now occur only after a completed caption boundary,
  // not on the first partial coach output. Playback regressions exercise
  // the actual callbacks; this contract also guards the two call sites.
- assert.match(native,/function commitInput\(r,atBoundary=false\)\{\s*if\(!atBoundary\)return false/)
+ assert.match(native,/function commitInput\(r,atBoundary=false,\{boundaryOnly=false\}=\{\}\)\{\s*if\(!atBoundary\)return false/)
  assert.doesNotMatch(native,/if\(r.inputText&&commitInput\(r,frame.turnComplete\)\)return/)
  assert.equal((native.match(/commitInput\(r,true\)/g)||[]).length,2)
  assert.match(native,/if\(frame\.turnComplete\)\{[\s\S]{0,600}commitInput\(r,true\)/)
@@ -1548,6 +1557,8 @@ test('canonical page accepts only the exact reserved verified journal projection
 
 // Verify the immutable source archive and separately pinned compatible runtime.
 import './coach-scenario-source-releases.test.mjs'
+import './my-coach-draft-durability.test.mjs'
+import './profile-draft-outbox.test.mjs'
 
 // Keep the new local Dreams archive contract inside the existing mandatory specialist suite.
 import './dreams-safe-place.test.mjs'

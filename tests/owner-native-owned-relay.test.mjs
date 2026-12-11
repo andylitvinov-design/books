@@ -21,8 +21,8 @@ test('owned relay allows existing PCM and application cues, not arbitrary setup 
  for(const v of [pcm,cue,{realtimeInput:{audioStreamEnd:true}},{clientContent:{turns:[{role:'user',parts:[{text:'[APPLICATION START EVENT — NOT HUMAN SPEECH OR CONSENT] cue'}]}],turnComplete:true}}])assert.equal(nativeOwnedRelayInput(v),true)
  for(const v of [{setup:{model:'other'}},{realtimeInput:{text:'plain text'}},{toolResponse:{}},{realtimeInput:{audioStreamEnd:false}},null])assert.equal(nativeOwnedRelayInput(v),false)
 })
-test('owned relay never returns provider credential and releases exact grant only after observed intentional close',async()=>{
- for(const mode of ['explicit','disconnect','upstream-error','abnormal','timeout','unused','unsolicited-close','invalid-input','failed-settlement']){
+test('owned relay never returns provider credential and releases exact grant only after observed normal upstream close',async()=>{
+ for(const mode of ['explicit','disconnect','disconnect-abnormal','upstream-error','abnormal','timeout','unused','unsolicited-close','invalid-input','failed-settlement']){
   let now=100000,next=0,unused=0,opened=0
   const timers=new Map(),client=new Socket(),provider=new Socket(),closeCalls=[]
   const controller=attachOwnedNativeRelay(client,{program:'anti-stress',deadlineAt:500000,now:()=>now,
@@ -48,7 +48,7 @@ test('owned relay never returns provider credential and releases exact grant onl
   client.receive(pcm);assert.deepEqual(provider.sent.at(-1),pcm)
   client.receive(cue);assert.deepEqual(provider.sent.at(-1),cue)
   now+=500
-  if(mode==='disconnect')client.emit('close')
+  if(mode==='disconnect'||mode==='disconnect-abnormal'){client.readyState=3;client.emit('close')}
   else if(mode==='upstream-error')provider.emit('error')
   else if(mode==='unsolicited-close')provider.emit('close',1000)
   else if(mode==='invalid-input')client.receive({setup:{}})
@@ -57,14 +57,15 @@ test('owned relay never returns provider credential and releases exact grant onl
    assert.equal(closeCalls.length,0)
    client.receive(stop)
    if(mode==='timeout')for(const fn of [...timers.values()])fn()
-   else provider.emit('close',mode==='abnormal'?1006:1000)
+   else provider.emit('close',['abnormal','disconnect-abnormal'].includes(mode)?1006:1000)
   }
   await flush()
-  const intended=mode==='explicit'||mode==='failed-settlement'
-  assert.deepEqual(closeCalls,intended?[[100000,100500]]:[],mode)
-  assert.equal(client.sent.at(-1).released,mode==='explicit',mode)
+  const verifiedClose=!['abnormal','disconnect-abnormal','timeout'].includes(mode)
+  assert.deepEqual(closeCalls,verifiedClose?[[100000,100500]]:[],mode)
+  if(mode==='disconnect'||mode==='disconnect-abnormal')assert.equal(client.sent.some(v=>v.type==='hh_native_relay_end'),false)
+  else assert.equal(client.sent.at(-1).released,verifiedClose&&mode!=='failed-settlement',mode)
   provider.emit('close',1000);await flush()
-  assert.equal(closeCalls.length,intended?1:0)
+  assert.equal(closeCalls.length,verifiedClose?1:0)
  }
 })
 
@@ -85,7 +86,7 @@ test('invalid server grant metadata retires only the exact unused token without 
 test('relay admission excludes semantic navigation tools while direct token route keeps negotiation',()=>{
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
- assert.match(server,/navigationMode:!serverOwned&&process\.env\.HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'/)
+ assert.match(server,/navigationMode:!serverOwned&&!stagedAudition&&process\.env\.HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'/)
  assert.match(panel,/\[NATIVE_NAVIGATION_HEADER\]:NATIVE_SEMANTIC_NAVIGATION/)
- assert.match(panel,/r\.ownedRelay\?\{type:'hh_native_relay_begin'\}:geminiOwnerPracticeSetup\([^\n]+r\.token\.navigationMode\?\?null\)/)
+ assert.match(panel,/r\.ownedRelay\?\{type:'hh_native_relay_begin'\}:geminiOwnerPracticeSetup\([^\n]+r\.token\.navigationMode\?\?null,r\.token\.transcriptionVocabularyProfile\?\?null\)/)
 })

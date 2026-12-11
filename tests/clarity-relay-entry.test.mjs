@@ -459,11 +459,12 @@ test('exact paused restored course can continue by voice only with fresh Play an
  const page=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const voice=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  assert.match(page,/relayClockRef\.current=relay;setRestoredRelay\(Boolean\(relay\)\)/)
- assert.match(page,/setCoachEngine\(relay\|\|\(ordinaryVoice&&geminiCapabilities\.gemini_live_free===true\)\?'gemini_live_free':'groq_stream'\)/)
+ assert.match(page,/setCoachEngine\(!writtenChatEntry&&\(relay\|\|\(ordinaryVoice&&geminiCapabilities\.gemini_live_free===true\)\)\?'gemini_live_free':'groq_stream'\)/)
  assert.match(page,/const ordinaryVoice=Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity/)
  assert.match(page,/if\(!restoredRelay\)toggleComposer\(\)/)
  assert.match(page,/restoredDraft&&!restoredRelay/)
- assert.match(page,/if\(restoredDraft\)forceLocal=true/)
+ assert.match(page,/if\(restoredDraft&&!restoredGeminiChatAuthorized\)forceLocal=true/)
+ assert.match(page,/const restoredGeminiChatAuthorized=writtenChatEntry&&restoredWrittenChat&&restoredDraft&&coachEngine==='gemini_paid'&&geminiEngineReady&&!freshPrivateProfile&&!courseGate&&!profileV3/)
  assert.match(voice,/if\(!verified\)relayStopUnverified\.current=true/)
  assert.match(voice,/relayClosing\.current\|\|relayStopUnverified\.current/)
 })
@@ -675,7 +676,8 @@ test('owner greeting actions enter the actual native microphone panel before any
   "const ANTI_STRESS_MINI_SESSION_ID='anti_stress_mini',ANTI_STRESS_MINI_VERSION='fixture',ANTI_STRESS_MINI_SECONDS=180;",
   section('function openNativeVoice(','function chooseSession('),
   section('function choosePrimarySession(','function showTopics('),
-  section('async function openRelax(',' return <div className={styles.screen}'),
+  // Execute the real admission handlers, not the later JSX render declarations.
+  section('async function openRelax(',' function authorizeDirectCoaching('),
   "return {calls,starts,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
  ].join('\n'))
  for(const [owner,pending] of [[true,false],[false,true],[false,false]]){
@@ -690,15 +692,20 @@ test('owner greeting actions enter the actual native microphone panel before any
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(panel,/setAgree\(|!agree/)
  assert.equal((panel.match(/type="checkbox"/g)||[]).length,1)
- assert.match(panel,/mini&&spec\?\.compactExpress===true&&ongoing&&!choice&&sampleProtocol\?\.id&&<label[^>]+data-native-neutral-autosave>[\s\S]*?<input type="checkbox" checked=\{autoSaveProtocol\} onChange=\{toggleAutoSaveProtocol\} disabled=\{!active\.current\?\.entryReady\|\|!active\.current\?\.reviewedSave\}/)
+ assert.match(panel,/ongoing&&!choice&&sampleProtocol\?\.id&&active\.current\?\.draftRecorder&&<label[^>]+data-native-neutral-autosave>[\s\S]*?<input type="checkbox" checked=\{autoSaveProtocol\} onChange=\{toggleAutoSaveProtocol\} disabled=\{!active\.current\?\.entryReady\|\|!active\.current\?\.reviewedSave\}/)
  const optIn=panel.slice(panel.indexOf('function toggleAutoSaveProtocol('),panel.indexOf('r.autoSaveProtocol=e.target.checked===true'))
+ assert.match(panel,/r\.entryReady=true;r\.autoSaveProtocol=Boolean\(r\.draftRecorder&&r\.reviewedSave\)/)
+ assert.match(panel,/nativeAutoSaveVerifiedProtocol\(r\.captureSpec,snapshot,r\.reviewedSave,true,r\.draftRecorder\?\.state\(\),r\.autoSaveApplied\)/)
+ assert.match(panel,/data-native-protocol-storage-notice/)
  assert.match(optIn,/!e\.nativeEvent\.isTrusted/)
  assert.match(optIn,/!r\.entryReady/)
+ assert.match(optIn,/!r\.draftRecorder/,'automatic saving requires the same active raw writer')
  assert.match(panel,/r\.autoSaveProtocol=false;r\.presentation\.autoSaveProtocol=false/)
  assert.match(panel,/trusted!==true/)
  assert.match(panel,/data-native-session-progress/)
  assert.match(panel,/SessionProgressRail className=\{dialogue.sessionProgressSegments\}/)
- assert.match(panel,/coachMinuteRuler\(elapsed,seconds\)/)
+ assert.match(panel,/const displayElapsed=selecting\?navigationElapsed:elapsed/)
+ assert.match(panel,/coachMinuteRuler\(displayElapsed,seconds\)/)
  assert.ok(panel.indexOf('data-coach-progress-ruler')<panel.indexOf('data-coach-minute-ruler'))
  assert.ok(panel.indexOf('data-coach-minute-ruler')<panel.indexOf('<ChevronDown className={dialogue.sessionProgressChevron}'))
  assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))

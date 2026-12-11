@@ -28,7 +28,7 @@ test('application-owned localized cue',()=>{
   assert.equal(packet.clientContent.turnComplete,true)
   assert.match(packet.clientContent.turns[0].parts[0].text,/NOT HUMAN SPEECH OR CONSENT/)
  }
- assert.match(cue('ru','mira').clientContent.turns[0].parts[0].text,/Рада вас видеть/)
+ assert.match(cue('ru','mira').clientContent.turns[0].parts[0].text,/Для нового начала скажите «новая сессия»\. Хотите продолжить с того места, где остановились\?/)
 })
 test('Phase 0 answers contextual questions without exposing previous answers or implying a choice',()=>{
  const recovery={kind:'resume',entry:{id:'private-note',revision:4,text:'PRIVATE_HISTORY'},cursor:'practice_feedback',remaining:95}
@@ -83,8 +83,8 @@ test('Phase 0 is canonical first-party navigation metadata, not a client answer'
  assert.throws(()=>entry({sessionId:id,action:'restart',source:'voice',checkpoint}))
  assert.throws(()=>entry({sessionId:id,action:'new',source:'voice'}))
  assert.throws(()=>entry({sessionId:old,action:'continue',source:'voice',checkpoint}))
- assert.match(cue('ru','mira',false).clientContent.turns[0].parts[0].text,/скажите «начать заново»/)
- assert.match(cue('en','mira',false).clientContent.turns[0].parts[0].text,/please say “start again”/)
+ assert.match(cue('ru','mira',false).clientContent.turns[0].parts[0].text,/Скажите «новая сессия», чтобы начать заново\./)
+ assert.match(cue('en','mira',false).clientContent.turns[0].parts[0].text,/Say “new session” to start again\./)
 })
 
 test('entry check is persisted with the exact native checkpoint before later capture',async()=>{
@@ -207,7 +207,8 @@ test('legacy Harry title and anchor remain readable without relabelling or fresh
  const {readExpressScenarioReleaseMarker}=await import('../lib/coaching/express-scenario-releases.mjs')
  const opts={personaId:'harry',relaxPreferences:true,compactExpress:true}
  for(const locale of ['ru','en']){
-  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,opts)
+  const {DEEP_REST_RELEASE}=await import('../lib/coaching/express-deep-rest.mjs')
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...opts,scenarioReleaseId:DEEP_REST_RELEASE})
   const legacy=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,opts)
   const field=spec.fields.find(f=>f.id==='neutral_anchor')
   const value=field.historicalValues[0]
@@ -286,7 +287,9 @@ test('native review guards retain captured and confirmed answers until review an
  assert.equal(panel.split('data-native-confirm-all').length-1,2)
  assert.equal(panel.split('data-native-save-check=').length-1,1)
  assert.equal(panel.split('<ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted}/>').length-1,2)
- assert.match(host,/if\(reviewBeforeLeave\(true\)\)return/)
+ assert.match(host,/const closedRestart=Boolean\(decision\?\.closedDraftKey&&closedReview\?\.key===decision.closedDraftKey&&closedReview.spec.courseSessionId===selectedTopic\)/)
+ assert.match(host,/if\(decision\?\.closedDraftKey&&!closedRestart\)return/)
+ assert.match(host,/if\(!closedRestart&&reviewBeforeLeave\(true\)\)return/)
  assert.match(host,/if\(!href\|\|reviewBeforeLeave\(\)\)return/)
  assert.match(host,/if\(!active.current&&reviewBeforeLeave\(true\)\)return/)
  assert.ok(host.includes('if(!await flushNativeReviewedScope(accountId,spec))'))
@@ -306,7 +309,7 @@ test('all native Mini authored answers pass microphone evidence, canonical captu
   const capture=createNativeRehearsalCapture(id,spec),gate=new NativeCoachInputGate()
   if(personaId!=='caesar')assert.equal(spec.releaseId,historical?PREVIOUS_EXPRESS_SCENARIO_RELEASE:ACTIVE_EXPRESS_SCENARIO_RELEASE)
   const requiresReflection=personaId==='caesar'||(historical&&personaId!=='genie')
-  const expected=['start_permission',...(requiresReflection?['coach_reflection']:[]),'opening_preference','neutral_anchor','practice_permission','practice_feedback']
+  const expected=['start_permission',...(requiresReflection?['coach_reflection']:[]),'opening_preference','neutral_anchor','practice_permission','practice_feedback',...(!historical&&personaId!=='caesar'?['practice_followup']:[])]
   let at=1,stored=null,corruptNext=false
   const receipts=new Map(),staged=new Map()
   const outbox={
@@ -440,7 +443,7 @@ test('restart and continue have a separate spoken navigation acknowledgement',()
   assert.match(text,/Do not ask a question, greet again, begin the scenario/)
   assert.match(text,/Wait for the separate authoritative application START or RESUME/)
  }
- assert.match(ackCue('ru','restart').clientContent.turns[0].parts[0].text,/Хорошо, давайте начнём заново/)
+ assert.match(ackCue('ru','restart').clientContent.turns[0].parts[0].text,/Хорошо, начнём заново\./)
  assert.throws(()=>ackCue('ru','unknown'))
 })
 test('navigation acknowledgement waits for provider completion and audio drain, or fails closed',async()=>{
@@ -531,7 +534,7 @@ test('direct navigation supplies only verified checkpoint metadata before microp
 
 test('English initial recovery uses the same unambiguous single continuation question',()=>{
  const message=cue('en','sofia').clientContent.turns[0].parts[0].text
- assert.match(message,/If you prefer to start again, just say so\. Would you like to continue where you left off\?/)
+ assert.match(message,/For a fresh start, say “new session”\. Would you like to continue where you left off\?/)
  assert.doesNotMatch(message,/or start again\?/)
  const fallback=navigationReply('en','sofia',true,null,null,null,{liveNavigation:true})
  assert.match(fallback.clientContent.turns[0].parts[0].text,/remain in LIVE NAVIGATION MODE/)

@@ -1,6 +1,8 @@
 import test from 'node:test'
 // Keep the Carmen mirror regressions in the existing release test entrypoint.
 import './carmen-review-media.test.mjs'
+// Startup integrity must be checked by the existing dependency-installed prebuild.
+import './public-webpack-bootstrap-integrity.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -109,6 +111,23 @@ test('production prepares legacy URLs from versioned files without recompressing
   assert.equal(image.height,Math.round(poster.height*width/poster.width))
   assert.ok(rail.length<original.length*(width===256?.5:1),'rail derivative must save bytes')
  }
+ const {MY_COACH_STATIC_ARTWORK}=await import('../lib/coaching/my-coach-static-artwork.mjs')
+ for(const [key,legacy] of Object.entries({
+  genie256:'my-coach-motion/genie-natural-opening-v2-rail-w256.webp',
+  genie512:'my-coach-motion/genie-natural-opening-v2-rail-w512.webp',
+  reikiWeek:'reiki-week-sunrise-approved.webp',
+ })){
+  const url=MY_COACH_STATIC_ARTWORK[key]
+  assert.match(url,/^\/images\/holistic-house\/static-card-media\/pixel-exact-[a-f0-9]{64}\.webp$/)
+  const before=readFileSync(new URL('../public/images/holistic-house/'+legacy,import.meta.url))
+  const after=readFileSync(new URL('../public'+url,import.meta.url))
+  assert.equal(url.split('/').at(-1),'pixel-exact-'+createHash('sha256').update(after).digest('hex')+'.webp')
+  assert.ok(after.length<=before.length,key+' must not grow')
+  const decode=async bytes=>sharp(bytes).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+  const a=await decode(before),b=await decode(after)
+  assert.deepEqual([b.info.width,b.info.height,b.info.channels],[a.info.width,a.info.height,a.info.channels],key)
+  assert.ok(a.data.equals(b.data),key+' must retain every decoded pixel')
+ }
 })
 
 test('coach video can expand to the full hero width while typed replies restore without resetting the live session',()=>{
@@ -202,4 +221,14 @@ test('Carmen review mirror is nonproduction-off and refuses partial or wrong byt
   await assert.rejects(stageCarmenReviewMedia({directory,production:true,fetchImpl:fake,log}),/Existing Carmen review set is invalid/)
   assert.equal(fetches,1,'existing invalid set cannot trigger replacement')
  }finally{await rm(root,{recursive:true,force:true})}
+})
+
+
+test('immutable Genie rail retains coach-module poster priority and original responsive sizing',()=>{
+ const catalog=source('components/my-coach-catalog.jsx')
+ assert.match(catalog,/const moduleMotion=coachModuleMotionMedia\(id\)/)
+ assert.match(catalog,/const stillImage = moduleMotion\?\.poster \|\|/)
+ assert.match(catalog,/id==='genie'&&!moduleMotion\?\.poster\?stillImage\+' 256w, '\+MY_COACH_STATIC_ARTWORK\.genie512\+' 512w'/)
+ assert.match(catalog,/const railSizes=railSrcSet\?'\(max-width: 540px\) 80px, 140px':undefined/)
+ assert.match(catalog,/type=\{moduleMotion\?\.posterType\|\|/)
 })

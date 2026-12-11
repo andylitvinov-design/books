@@ -1,3 +1,6 @@
+import {ACTIVE_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
+import './express-deep-rest.test.mjs'
+import {DEEP_REST_RELEASE} from '../lib/coaching/express-deep-rest.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import './native-completion-consent.test.mjs'
@@ -249,7 +252,7 @@ test('public native voice uses the selected course protocol roadmap without priv
 })
 
 test('all eight Free rehearsal formats capture only exact completed fictional example answers',async()=>{
- const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalCaptureInstruction,nativeRehearsalJournalDraft,nativeRehearsalStageRail}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,createNativeRehearsalCapture,nativeRehearsalCaptureInstruction,nativeRehearsalJournalDraft,nativeRehearsalStageRail}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
  const id='00000000-0000-4000-8000-000000000101'
  for(const locale of ['ru','en'])for(const [program,courseSessionId] of [['acquaintance','acquaintance_public'],['anti-stress','anti_stress_mini'],...ANTI_STRESS_SESSION_IDS.map(x=>['anti-stress',x]),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x])]){
@@ -262,7 +265,7 @@ test('all eight Free rehearsal formats capture only exact completed fictional ex
   const field=spec.fields[0],answer=field.kind==='rating'?'4':locale==='ru'?'Тихий сад':'A quiet garden'
   const capture=createNativeRehearsalCapture(id,spec)
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},program).systemInstruction.parts[0].text
-  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true,personaId:'merlin',compactExpress:true}):spec)))
+  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRuntimeScenarioSpec(program,courseSessionId,locale,{relaxPreferences:true,personaId:'merlin',compactExpress:true}):spec)))
   assert.ok(spec.fields.every(f=>!f.id.includes('consent')&&f.id!=='name'))
   assert.equal(capture.observe({outputTranscription:{text:field.question},turnComplete:true},1),null)
   assert.equal(capture.stageId(),field.stage)
@@ -364,10 +367,10 @@ test('guided native voice uses four independent runtime windows without rewritin
   assert.equal(rail.rows[rail.position-1].id,practice.id)
   assert.ok(rail.rows.every(r=>r.confirmed===0&&r.tone==='gray'))
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId:sessionId},'anti-stress').systemInstruction.parts[0].text
-  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale,'merlin')))
+  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale,'merlin',{deepRest:sessionId==='anti_stress_mini',...(sessionId==='anti_stress_mini'?{releaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE}:{})})))
   if(sessionId==='anti_stress_mini'){
    assert.notEqual(antiStressGuidedVoiceInstruction(scenario,locale,'merlin'),antiStressGuidedVoiceInstruction(scenario,locale,'mira'))
-   assert.match(prompt,/quiet-observation/)
+   assert.match(prompt,/open-awareness/)
    assert.match(prompt,/MANDATORY RELAX CHAT TURN ORDER/)
   }else assert.equal(antiStressGuidedVoiceInstruction(scenario,locale,'merlin'),antiStressGuidedVoiceInstruction(scenario,locale))
   assert.match(prompt,/not a description/);assert.match(prompt,/no practice on silence or refusal/)
@@ -404,9 +407,12 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
  for(const locale of ['ru','en']){
   const selection={personaId:'merlin',locale,courseSessionId:'anti_stress_mini'}
   const instruction=antiStressNativeSetup(selection,'anti-stress').systemInstruction.parts[0].text
-  const {expressAttunementText,expressAttunementInvitation}=await import('../lib/coaching/express-relax-attunement.mjs')
-  const greeting=expressAttunementText('merlin',locale,'state'),focus=expressAttunementText('merlin',locale,'desired')
-  for(const wording of [expressAttunementText('merlin',locale,'welcome'),greeting,focus,expressAttunementInvitation('merlin',locale)])assert.ok(instruction.includes(wording))
+  const {nativeRuntimeScenarioSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+  const current=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'merlin',compactExpress:true})
+  const question=id=>current.fields.find(f=>f.id===id).question
+  const greeting=question('opening_preference'),focus=question('neutral_anchor')
+  for(const wording of [question('start_permission'),greeting,current.fields.find(f=>f.id==='practice_permission').singlePracticeInvitation])assert.ok(instruction.includes(wording))
+  assert.ok(!instruction.includes(focus));assert.ok(!instruction.includes(question('practice_permission')))
   assert.match(instruction,/Wait for every actual reply/);assert.match(instruction,/clarify once/i)
   assert.match(instruction,/Do not start a sample unless explicitly requested/)
   assert.match(instruction,/Never solicit real personal details/)
@@ -511,7 +517,7 @@ test('Express Relax uses seven coach-specific closed protocols and persists only
    const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId})
    assert.equal(spec.coachId,lesson.coachId);assert.equal(spec.fields.length,8)
    questions.add(spec.fields.find(f=>f.id==='neutral_anchor').question)
-   assert.ok(antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text.includes(spec.fields[0].question))
+   assert.ok(antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini',scenarioReleaseId:DEEP_REST_RELEASE},'anti-stress').systemInstruction.parts[0].text.includes(spec.fields[0].question))
    const capture=createNativeRehearsalCapture('fixture-'+lesson.coachId,spec);let at=100
    for(const field of spec.fields){capture.observe({outputTranscription:{text:field.question},turnComplete:true},at++);assert.ok(capture.observe({inputTranscription:{text:field.options[0].value},turnComplete:true},at++))}
    const snapshot=capture.snapshot();assert.equal(snapshot.coachId,lesson.coachId)
@@ -534,7 +540,8 @@ test('explicit local tension ratings normalize words and share one verified Rela
  const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const {createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
  assert.equal(parseTensionRating('семь из десяти','ru'),7);assert.equal(parseTensionRating('seven out of ten','en'),7);assert.equal(parseTensionRating('cero','es'),0)
- for(const x of ['сильное напряжение','7 или 8','11','-1','7.5','не знаю'])assert.equal(parseTensionRating(x,'ru'),null)
+ for(const [locale,value,expected] of [['ru','ну, семь баллов из десяти',7],['en','well, seven points out of ten',7],['es','pues, siete puntos de diez',7],['ru','ноль',0],['en','ten',10]])assert.equal(parseTensionRating(value,locale),expected)
+ for(const x of ['сильное напряжение','7 или 8','11','-1','7.5','не знаю','7?','«семь»'])assert.equal(parseTensionRating(x,'ru'),null)
  assert.equal(suggestTensionRating('сильное напряжение','ru'),8);assert.equal(tensionChange(7,3),-4);assert.equal(tensionChange(null,0),null)
  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'merlin'}),id='rating-fixture'
  const snapshot=createNativeRehearsalCapture(id,spec).snapshot(),writes=[]
@@ -693,8 +700,8 @@ test('Express continuation carries only a stage, persists stage-only drafts, and
 
 test('durable stage-only continuation across all nonpersonal native course formats and coaches',async()=>{
  const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalStageRail}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
- const {createNativeReviewedAutosave,findNativeSessionCheckpoint,readNativeGenericCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
- const {nativeContinuationCue,nativeCheckpointStage,nativeInitialCursor}=await import('../lib/coaching/native-session-continuity.mjs')
+ const {createNativeReviewedAutosave,findNativeSessionCheckpoint,readNativeGenericCheckpoint,nativeRecoveryCursor,nativeSharedClarityRecovery}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {nativeContinuationCue,nativeCheckpointStage,nativeInitialCursor,nativeProgressSnapshot}=await import('../lib/coaching/native-session-continuity.mjs')
  const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
  const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
  const id='11111111-1111-4111-8111-111111111111'
@@ -715,18 +722,46 @@ test('durable stage-only continuation across all nonpersonal native course forma
   queue.close()
   const rec=await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[partial],nextCursor:null})})
   assert.equal(rec.kind,'resume');assert.equal(rec.entry.id,id)
-  const cue=nativeContinuationCue(spec,rec.cursor)
-  assert.ok(cue.includes('CONTINUE_AT='+rec.continueAt));assert.ok(!cue.includes(answer)&&!cue.includes(id)&&!cue.includes('owner'))
+  const checkpoint=readNativeGenericCheckpoint(rec.entry,spec)
+  assert.ok(checkpoint)
+  // Match the actual host's verified recovery cursor and reviewed progress.
+  // An old cursor may name an unasked optional point; current progress picks
+  // the next required question without inventing an answer or a skip.
+  // A legacy cursor alone must neither infer those states nor manufacture skips.
+  const resumeCursor=nativeRecoveryCursor(rec,spec)
+  const progress=nativeSharedClarityRecovery(spec)?nativeProgressSnapshot(spec,checkpoint.rows,resumeCursor):null
+  const legacyCue=nativeContinuationCue(spec,rec.cursor)
+  assert.ok(legacyCue.includes('CONTINUE_AT='+rec.cursor))
+  assert.ok(!legacyCue.includes('INFORMATION_PROGRESS='))
+  const cue=nativeContinuationCue(spec,resumeCursor,progress)
+  if(progress){
+   const pending=spec.fields.find((candidate,index)=>index>0&&!['P2','optional'].includes(candidate.priority))
+   assert.ok(pending)
+   assert.equal(rec.continueAt,'f'+spec.fields.indexOf(pending))
+   assert.equal(progress.pendingFieldId,pending.id)
+   assert.deepEqual(progress.completedFieldIds,[field.id])
+   assert.deepEqual(progress.skippedFieldIds,[])
+   assert.ok(!spec.fields.some(candidate=>['P2','optional'].includes(candidate.priority)&&progress.remainingFieldIds.includes(candidate.id)))
+  }else assert.equal(cue,legacyCue)
+  assert.ok(cue.includes('CONTINUE_AT='+rec.continueAt))
+  for(const message of [cue,legacyCue])assert.ok(!message.includes(answer)&&!message.includes(id)&&!message.includes('owner'))
   assert.ok(antiStressNativeSetup({personaId,locale,courseSessionId},program).systemInstruction.parts[0].text.includes('NATIVE RESUME EXCEPTION'))
-  const resumed=createNativeRehearsalCapture(id,spec,{resumeCursor:rec.cursor})
+  const resumed=createNativeRehearsalCapture(id,spec,{resumeCursor,progress})
   assert.equal(resumed.canPractice(),false);assert.equal(resumed.snapshot().rows.length,0)
   assert.equal(nativeCheckpointStage(spec,rec.cursor),spec.fields[Number(rec.cursor.slice(1))].stage)
   send(resumed,'coach',locale==='ru'?'Готовы продолжить?':'Are you ready to continue?')
   send(resumed,'client',locale==='ru'?'Да':'Yes')
   assert.equal(resumed.canPractice(),false)
+  assert.equal(resumed.checkpointCursor(),rec.continueAt)
   const next=spec.fields[Number(rec.continueAt.slice(1))],response=next.kind==='rating'?'3':locale==='ru'?'Обычный предмет':'An ordinary object'
   send(resumed,'coach',next.question);assert.ok(send(resumed,'client',response)?.rows.length)
-  assert.equal(resumed.canPractice(),true)
+  if(progress){
+   assert.ok(progress.remainingFieldIds.length>1)
+   const remaining=progress.remainingFieldIds.filter(fieldId=>fieldId!==next.id)
+   assert.ok(remaining.length>0)
+   assert.equal(resumed.canPractice(),false,'fresh readiness and one answer cannot bypass remaining required fields')
+   assert.equal(resumed.checkpointCursor(),'f'+spec.fields.findIndex(candidate=>candidate.id===remaining[0]))
+  }else assert.equal(resumed.canPractice(),true)
   const restored=createNativeReviewedAutosave({...opts,restored:rec.entry})
   assert.equal(restored.status().saved[0].value,answer)
   assert.equal(restored.status().revision,partial.revision)

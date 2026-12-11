@@ -4,6 +4,17 @@ import {chooseResume} from '../lib/coaching/native-resume-voice-choice.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 
 const choices=[
+ ['ru','Новая сессия','restart'],
+ ['ru','Новую сессию!','restart'],
+ ['ru','Начать новую сессию','restart'],
+ ['ru','Ну, давай новую сессию.','restart'],
+ ['ru','Я же уже сказал, новая сессия.','restart'],
+ ['ru','Продолжить сессию','continue'],
+ ['ru','Продолжение сессии','continue'],
+ ['en','New session','restart'],
+ ['en','Start a new session','restart'],
+ ['en','Continue the session','continue'],
+ ['en','Resume the session','continue'],
  [
   "ru",
   "Я же уже сказал, давай заново.",
@@ -71,6 +82,13 @@ const choices=[
  ]
 ]
 const ambiguous=[
+ ['ru','Новая сессия?'],
+ ['ru','Не хочу новую сессию'],
+ ['ru','Новая сессия или продолжение'],
+ ['ru','«новая сессия»'],
+ ['en','New session?'],
+ ['en','Do not start a new session'],
+ ['en','New session or continue'],
  [
   "ru",
   "Я же уже сказал, не давай заново"

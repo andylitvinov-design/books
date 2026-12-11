@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import * as analysisIntake from '../lib/coaching/express-analysis-intake.mjs'
+import * as analysisIdentity from '../lib/coaching/express-analysis-journal-identity.mjs'
 import test from 'node:test'
 import vm from 'node:vm'
 import * as React from 'react'
@@ -47,6 +49,10 @@ const fixtureModules = {
   // This fixture tests surrounding routing and privacy, not form submission.
   './express-google-parity-form': {__esModule:true, default: () => React.createElement('section',
     {'data-synthetic-google-express-parity':true}, 'Synthetic consented form')},
+  '@/lib/coaching/express-analysis-intake.mjs': analysisIntake,
+  '@/lib/coaching/express-analysis-journal-identity.mjs': analysisIdentity,
+  './express-analysis-voice-panel': {__esModule:true,default:forbidden},
+  './express-analysis-submission-panel': {__esModule:true,default:forbidden},
   './coaching-intake-form.module.css': styles, '../coaching-page.module.css': styles,
 }
 function compileActual(source, fileName) {

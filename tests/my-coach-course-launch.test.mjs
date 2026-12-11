@@ -7,6 +7,8 @@ import {getCoachCourseLaunch,coachCourseLaunchHref,normalizeLaunchCoach,courseLa
 import {coachGreetingIntent,projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry,projectPrimarySessionProgress} from '../lib/coach-course-session-progress.mjs'
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
+import {greetingSwipeDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
+import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry-public.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('legacy program links remain available and business resolves to the eight-session goal course',()=>{
  for(const lang of ['en','ru','es'])for(const [program,count] of [['clarity',3],['business',8],['love',8],['health',8]]){
@@ -44,12 +46,14 @@ test('course entry, selector, details below rail and private Daybook handoff are
  const view=read('components/my-coach-course-launch.jsx')
  const start=read('components/app/clarity-program.jsx')
  const dashboard=read('components/app/coaching-course-dashboard.jsx')
- // Owner-approved compact top navigation links directly to existing course landings.
+ // The approved full mobile reference puts two real course links below the
+ // portrait and above the coach rail; the top row only selects a direction.
  assert.match(landing,/data-my-coach-landing-mode=\{mode\} aria-pressed=\{courseDirection === mode\}/)
  assert.match(landing,/landingCourseGroups\[courseDirection\]\.map/)
  assert.match(landing,/data-my-coach-course-link=\{id\}/)
  assert.match(landing,/href=\{catalogCourseHref\(p,selected\.id==='mira'\?null:selected\.id\)\}/)
- assert.ok(landing.indexOf('data-my-coach-course-link')<landing.indexOf('data-my-coach-hero='))
+ const hero=landing.indexOf('data-my-coach-hero='), links=landing.indexOf('data-my-coach-course-link'), rail=landing.indexOf('data-my-coach-rail role=')
+ assert.ok(hero>=0&&hero<links&&links<rail,'Course cards remain below the portrait and before the coach rail')
  assert.doesNotMatch(landing,/data-my-coach-free-course/)
  assert.match(comparison,/coachCourseLaunchHref\(lang,p\.id,coach\)/)
  assert.match(page,/normalizeLaunchCoach\(query\?\.coach\)/)
@@ -106,15 +110,15 @@ test('compact course hero and accessible full coach directory do not start or re
  assert.doesNotMatch(directory,/getUserMedia|startSession\(|sessionStorage|localStorage/)
 })
 
-test('archive-only query accepts the exact version and archive flag in either order',()=>{
+test('archive-only query accepts bounded module versions; identity is independently required by the route',()=>{
  const route=read('app/api/coaching/intro/[locale]/[coach]/route.js')
  const match=route.match(/if\s*\(\s*archiveOnly\s*\)\s*\{\s*if\s*\(\s*!\s*\/(.+?)\/\s*\.test\s*\(\s*url\.search\s*\)/)
  assert.ok(match,'The archive-only branch validates the complete raw query')
  const re=new RegExp(match[1])
- for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]){
+ for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,99,100,9999]){
   for(const query of ['?v='+v+'&archive=1','?archive=1&v='+v])assert.equal(re.test(query),true,query)
  }
- for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=17','?v=4&archive=2',
+ for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=10000','?archive=1&v=01','?v=4&archive=2',
   '?v=4&archive=1&archive=1','?archive=1&v=4&v=4','?v=4&archive=1&text=hello','?v=4',
   '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34','?v=15&archive=1&text=hello','?v=15&archive=1&archive=1','?v=16&archive=1&text=hello','?archive=1&v=16&v=16','?v=16&archive=1&archive=1'])assert.equal(re.test(bad),false,bad)
 })
@@ -149,7 +153,7 @@ test('greeting course metadata is real and course selection wraps without changi
 })
 
 test('old personal review ribbon is excluded from program launch and greeting routes in all locales',()=>{
- const source=read('components/sitewide-antistress-banner.tsx')
+ const source=read('components/sitewide-review-ribbon.tsx')
  const policy=source.split('const isDistractionSensitivePage = (pathname: string) =>')[1].split('export function SitewideAntistressBanner')[0]
  const rules=[...policy.matchAll(/(\/\^.*?\/)\.test\(pathname\)/g)].map(m=>new RegExp(m[1].slice(1,-1)))
  for(const lang of ['en','ru','es']){
@@ -437,7 +441,13 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  assert.match(approved,/Pro: Dreams Coaching<\/strong><small>6 sessions/)
  assert.match(greeting,/\{!quickLanding&&<><div className=\{styles.tiles\}/)
  assert.doesNotMatch(approved,/expressAnalysisHref|\/coaching\/intake/)
- assert.match(approved,/href=\{coachCourseEntryHref\(lang,'clarity',personaId\)\}/)
+ assert.doesNotMatch(approved,/href=\{coachCourseEntryHref\(lang,'clarity',personaId\)\}/)
+ assert.match(approved,/<button type="button"[^>]*data-coach-quick-goal[^>]*onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/)
+ assert.match(greeting,/restoredTopic:quickLanding\?null:restoredTopic/)
+ assert.match(greeting,/router.push\(quickLanding\?href\+'&entry=express-coaching':href\)/)
+ assert.match(greeting,/\{directCoaching\?<section data-coach-direct-coaching>/)
+ assert.match(greeting,/\(!greetingStarted&&!directCoaching\)/)
+ assert.match(approved,/id="hh-quick-course-voice">\{liveNotice\}/)
  assert.match(approved,/aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
  assert.match(greeting,/const catalogIntroEntry=query\?\.get\('greetingProgram'\)==='clarity'&&query\?\.get\('greetingTopic'\)===INTRODUCTORY_COACH_SESSION_ID/)
  assert.match(greeting,/const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&\(!query\?\.has\('greetingProgram'\)\|\|catalogIntroEntry\)/)
@@ -468,14 +478,16 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  const duration=greeting.slice(greeting.indexOf(' const sessionSeconds='),greeting.indexOf(' const publicExpressCoach='))
  assert.ok(duration.startsWith(' const sessionSeconds=')&&duration.includes('const durationLabel='))
  const project=Function('businessLesson','businessDaybookCoachBlueprint','freshIntroduction','sessionProgram',
-  'CLARITY_COURSE_SECONDS','ANTI_STRESS_SESSION_SECONDS','mainEntry','selectedTopic','clarityCourseDay','actions','clockText','primaryLabel','lang',
+  'CLARITY_COURSE_SECONDS','ANTI_STRESS_SESSION_SECONDS','mainEntry','selectedTopic','clarityCourseDay','actions','clockText','primaryLabel','lang','modularScenario','STANDARD_SCENARIO_SECONDS',
   duration+'\nreturn {sessionSeconds,remainingSeconds}')
  const run=(overrides={})=>project(overrides.businessLesson??null,()=>({durationSeconds:1200}),
   overrides.freshIntroduction??false,overrides.program??'clarity',CLARITY_COURSE_SECONDS,ANTI_STRESS_SESSION_SECONDS,
-  overrides.entry??{kind:'new'},'clarity_day_1',id=>id==='clarity_day_1'?1:0,{minutes:String,remaining:String},String,'selected session','en')
+  overrides.entry??{kind:'new'},'clarity_day_1',id=>id==='clarity_day_1'?1:0,{minutes:String,remaining:String},String,'selected session','en',overrides.modularScenario??null,1200)
  assert.deepEqual(run(),{sessionSeconds:1200,remainingSeconds:null})
  assert.equal(run({program:'anti-stress'}).sessionSeconds,900)
  assert.equal(run({program:'goal'}).sessionSeconds,null)
+ assert.deepEqual(run({program:'goal',modularScenario:{id:'fixture-standard'}}),{sessionSeconds:1200,remainingSeconds:null})
+ assert.equal(run({program:'goal',freshIntroduction:true,modularScenario:{id:'fixture-standard'}}).sessionSeconds,1200)
  assert.equal(run({businessLesson:{id:'business_step_1'}}).sessionSeconds,1200)
  assert.equal(run({freshIntroduction:true}).sessionSeconds,null)
  const entry={kind:'resume',item:{courseSessionId:'clarity_day_1',courseRunId:'bound-run',
@@ -488,6 +500,47 @@ test('approved compact quick landing and legacy bound-session actions preserve d
   {...entry.item,clarityTime:{elapsedSeconds:-1,remainingSeconds:1201}},
  ]){
   assert.equal(run({entry:{kind:'resume',item}}).remainingSeconds,null)
+ }
+})
+
+
+test('switching coach portraits preserves public presentation and explicit course scope',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const source=greeting.slice(greeting.indexOf(' function switchCoach('),greeting.indexOf(' function beginSwipe('))
+ assert.ok(source.startsWith(' function switchCoach('))
+ const run=Function('scope','direction','with(scope){'+source+';switchCoach(direction)}')
+ const ref=current=>({current})
+ const base={
+  URL,canSwitch:true,chosen:ref(false),switching:ref(false),gate:{busy:false},PUBLIC_COACH_RAIL_IDS:['merlin','mira'],
+  personaId:'merlin',lang:'ru',greetingCoachNeighbor:(_ids,_id,direction)=>direction===1?'mira':'alex',
+  coachSessionHref:(lang,id)=>'/'+lang+'/coaching/sessions?coach='+id,
+  clarityCoachHref:(href,day,run)=>href+(day?'&clarityDay='+day:'')+(run?'&courseRunId='+run:''),
+  clarityDay:null,courseRunId:null,goalTopic:null,businessLesson:null,businessRunId:null,
+  touchOrigin:ref(null),shortGreetingReveal:ref(null),clearTimeout:()=>{},audioRun:ref(0),
+  detachAudio:ref(()=>{}),player:ref(null),setGreetingStarted:()=>{},setPhase:()=>{},setError:()=>{},setAudioActive:()=>{},
+  goalCoachHref:(href,id)=>href+'&goalCourse='+id,coachFeedProfileHref,isCoachFeedOrigin,
+  window:{location:{origin:'https://example.test',pathname:'/ru/coaching/sessions',search:'?coach=merlin',hash:''}},
+  program:'clarity',restoredTopic:null,INTRODUCTORY_COACH_SESSION_ID:'introductory',clarityCourseDay:topic=>topic==='clarity_day_2'?2:null,
+ }
+ const scenarios=[
+  [{quickLanding:true,catalogIntroEntry:false},{}],
+  [{quickLanding:true,catalogIntroEntry:true,restoredTopic:'introductory'},{greetingProgram:'clarity',greetingTopic:'introductory'}],
+  [{quickLanding:false,catalogIntroEntry:false},{greetingProgram:'clarity'}],
+  [{quickLanding:false,catalogIntroEntry:false,restoredTopic:'clarity_day_2'},{greetingProgram:'clarity',greetingTopic:'clarity_day_2'}],
+  [{quickLanding:false,catalogIntroEntry:false,program:'anti-stress'},{greetingProgram:'anti-stress'}],
+  [{quickLanding:false,catalogIntroEntry:false,clarityDay:2,courseRunId:'saved-run'},{clarityDay:'2',courseRunId:'saved-run',greetingProgram:'clarity'}],
+  [{quickLanding:false,catalogIntroEntry:false,goalTopic:{id:'goal_v2_1'}},{goalCourse:'goal_v2_1'}],
+  [{quickLanding:false,catalogIntroEntry:false,businessLesson:{id:'business_1'},businessRunId:'business-run'},{businessCourse:'business_1',businessRunId:'business-run'}],
+ ]
+ for(const lang of ['ru','en','es'])for(const direction of [-1,1])for(const fromFeed of [false,true])for(const [overrides,expected] of scenarios){
+  const pushes=[]
+  const location={origin:'https://example.test',pathname:'/'+lang+'/coaching/sessions',search:'?coach=merlin',hash:fromFeed?'#coach-feed':''}
+  run({...base,lang,window:{location},switching:ref(false),...overrides,router:{push:href=>pushes.push(href)}},direction)
+  assert.equal(pushes.length,1)
+  const url=new URL(pushes[0],'https://example.test')
+  assert.equal(url.pathname,'/'+lang+'/coaching/sessions')
+  assert.deepEqual(Object.fromEntries(url.searchParams),{coach:direction===1?'mira':'alex',...expected})
+  assert.equal(url.hash,fromFeed&&overrides.quickLanding?'#coach-feed':'','Feed origin survives only unbound presentation switching')
  }
 })
 
@@ -597,4 +650,160 @@ test('native one-tap entry keeps trusted playback unlock while awaiting saved co
  assert.ok(start.indexOf('await navigator.mediaDevices.getUserMedia')<start.indexOf("fetch('/api/app/my-coach/native-live-token'"))
  assert.match(hook,/pending\?\.scope===scope\?pending.request:appFetch/)
  assert.match(hook,/signal\?\.aborted\|\|!check\(v\)/)
+})
+
+test('greeting browser draft reads follow only the current and explicit adjacent portrait',()=>{
+ const browser=read('scripts/verify-my-coach-greeting-journey.mjs')
+ const source=browser.slice(browser.indexOf('function greetingDraftReadScope('),browser.indexOf('export async function verifyMyCoachGreetingJourney('))
+ assert.ok(source.startsWith('function greetingDraftReadScope('))
+ const readScope=new Function(source+';return greetingDraftReadScope')()
+ for(const [active,pending] of [['merlin',null],['merlin','harry'],['harry',null],['harry','merlin'],['merlin','genie']]){
+  for(const lesson of ['clarity_day_1','clarity_day_2','introductory',null])
+   for(const requested of ['merlin','harry','genie','alex',null]){
+    const expected=lesson==='clarity_day_1'&&(requested===active||
+      (requested===pending&&pending!==null&&((active==='merlin'&&pending==='harry')||(active==='harry'&&pending==='merlin'))))
+    assert.equal(readScope(lesson,requested,active,pending),expected)
+   }
+ }
+ assert.ok(browser.includes("assert.equal(body.personaId,'merlin')"))
+ assert.ok(browser.includes("assert.deepEqual(acquaintancePreviews,['prepare-text'])"))
+ assert.ok(browser.includes("assert.deepEqual(acquaintancePreviews,[])"))
+ assert.ok(browser.includes("pendingDraftCoach=destination"))
+ assert.ok(browser.includes("activeDraftCoach=destination"))
+ assert.ok(browser.includes("url.pathname==='/'+routeLocale+'/coaching/sessions'&&url.searchParams.get('coach')===destination"))
+})
+
+
+test('Express action selects the current authorized Clarity scenario without a greeting-route bounce',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const source=greeting.slice(greeting.indexOf(' function choosePrimarySession('),greeting.indexOf('  function showTopics('))
+ assert.ok(source.startsWith(' function choosePrimarySession('))
+ const run=Function('scope','trusted','with(scope){'+source+';choosePrimarySession(trusted)}')
+ for(const lang of ['ru','en','es'])for(const quickLanding of [true,false])for(const nativeClarityEntry of [true,false]){
+  const calls=[]
+  const scope={greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
+  run(scope,true)
+  assert.deepEqual(calls,nativeClarityEntry?[['native','clarity','clarity_day_1',true]]:[['session','clarity_day_1',{startVoice:true},scope.mainEntry]])
+  calls.length=0;run({...scope,primaryDisabled:true},true);assert.deepEqual(calls,[])
+  run({...scope,greetingStarted:false,directCoaching:false},true);assert.deepEqual(calls,[])
+ }
+})
+
+test('signed-out direct Express entry requests authentication without starting a session or voice',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const start=greeting.indexOf(' function authorizeDirectCoaching(')
+ // Restrict execution to the actual admission function; JSX declarations
+ // between the handler and render must never be evaluated as plain JavaScript.
+ const end=greeting.indexOf('\n }',start)
+ assert.ok(start>0&&end>start,'Expected complete authorization handler')
+ const source=greeting.slice(start,end+3)
+ assert.ok(source.includes('gate.begin'))
+ const run=Function('scope','with(scope){'+source+';authorizeDirectCoaching()}')
+ for(const lang of ['ru','en','es']){
+  const calls=[]
+  const scope={directCoaching:true,accountSaving:false,launchIntent:{kind:'authorize',action:'clarity_day_2'},entryPending:false,
+   gate:{busy:false,begin:action=>calls.push(action)},chosen:{current:false},switching:{current:false},lang,
+   onStart:()=>assert.fail('Authentication must not start a session'),openNativeVoice:()=>assert.fail('Authentication must not start voice')}
+  run(scope)
+  assert.deepEqual(calls,[{id:'clarity_day_2',locale:lang}])
+  for(const blocked of [{directCoaching:false},{accountSaving:true},{launchIntent:{kind:'session'}},{entryPending:true},
+   {gate:{...scope.gate,busy:true}},{chosen:{current:true}},{switching:{current:true}}]){
+   calls.length=0;run({...scope,...blocked});assert.deepEqual(calls,[])
+  }
+ }
+ // The guest's authentication action cannot inherit the account-only start lock.
+ assert.match(greeting,/data-coach-direct-coaching-sign-in disabled=\{entryPending\|\|gate\.busy\} onClick=\{authorizeDirectCoaching\}/)
+ assert.match(greeting,/Boolean\(courseRunId&&!accountSaving\)/)
+})
+
+test('immersive quick profile preserves the archived greeting and independent consent-gated conversation',()=>{
+ const gate=read('components/my-coach-greeting-gate.jsx')
+ const css=read('components/my-coach-greeting-gate.module.css')
+ assert.match(gate,/data-coach-profile-v2=\{profilePresentation\?'true':undefined\}/)
+ assert.match(gate,/profilePresentation\?greetingPlay:/)
+ assert.match(gate,/data-coach-profile-chat[^>]*onClick=\{\(\)=>openAcquaintance\(false\)\}/)
+ assert.match(gate,/const PROFILE_FAVORITES_KEY='hh-my-coach-favorites-v1'/)
+ const sharing=gate.slice(gate.indexOf(' async function shareProfile()'),gate.indexOf(' const settingsLabel='))
+ assert.match(sharing,/coachSessionHref\(pageLocale,personaId\)/)
+ assert.doesNotMatch(sharing,/new URL\(window\.location\.href/)
+ assert.match(gate,/data-coach-profile-rail/)
+ assert.match(gate,/aria-pressed=\{favoriteIds.includes\(personaId\)\}/)
+ assert.match(css,/\.profileTalk\{border:1px solid #f7e1a0;background:#f7df9b/)
+ assert.match(css,/\.profileRail button\{[^}]*width:44px;height:44px/)
+})
+
+test('profile touch gestures navigate both ways and reject vertical, short, multi-touch and control gestures',()=>{
+ const source=read('components/my-coach-greeting-gate.jsx')
+ const handlers=source.slice(source.indexOf(' function beginSwipe('),source.indexOf(' // Preserve the actual preview proportions'))
+ assert.ok(handlers.includes('function endSwipe('))
+ const make=Function('scope','with(scope){'+handlers+';return {begin:beginSwipe,end:endSwipe}}')
+ const scenarios=[
+   {dx:-120,dy:8,expected:1},{dx:120,dy:8,expected:-1},
+   {dx:8,dy:120,expected:0},{dx:80,dy:75,expected:0},
+   {dx:55,dy:0,expected:0},{dx:120,dy:0,expected:0,control:true},
+   {dx:-120,dy:0,expected:0,multi:true},{dx:-120,dy:0,expected:0,wrongId:true},
+   {dx:-120,dy:0,expected:0,cancel:true},{dx:-120,dy:0,expected:0,chosen:true},
+   {dx:120,dy:0,expected:0,switching:true},{dx:-120,dy:0,expected:0,disabled:true},
+   {dx:-120,dy:0,expected:0,stillTouching:true},
+ ]
+ for(const c of scenarios){
+   const calls=[],touchOrigin={current:null},scope={
+     touchOrigin,canSwitch:!c.disabled,chosen:{current:Boolean(c.chosen)},switching:{current:Boolean(c.switching)},
+     greetingSwipeDirection,switchCoach:direction=>calls.push(direction),
+   }
+   const h=make(scope),start={identifier:5,clientX:200,clientY:200}
+   h.begin({target:{closest:()=>c.control?{}:null},touches:c.multi?[start,start]:[start]})
+   if(c.cancel)touchOrigin.current=null
+   h.end({touches:c.stillTouching?[start]:[],changedTouches:[{identifier:c.wrongId?6:5,clientX:200+c.dx,clientY:200+c.dy}]})
+   assert.deepEqual(calls,c.expected?[c.expected]:[])
+   assert.equal(touchOrigin.current,null)
+ }
+ for(let i=0;i<PUBLIC_COACH_RAIL_IDS.length;i++){
+   const id=PUBLIC_COACH_RAIL_IDS[i],n=PUBLIC_COACH_RAIL_IDS.length
+   assert.equal(greetingCoachNeighbor(PUBLIC_COACH_RAIL_IDS,id,1),PUBLIC_COACH_RAIL_IDS[(i+1)%n])
+   assert.equal(greetingCoachNeighbor(PUBLIC_COACH_RAIL_IDS,id,-1),PUBLIC_COACH_RAIL_IDS[(i+n-1)%n])
+ }
+ assert.match(source,/data-coach-profile-swipe=\{profilePresentation&&canSwitch\?'true':undefined\}/)
+ assert.match(source,/\{\.\.\.\(profilePresentation\?swipeHandlers:\{\}\)\}/)
+ assert.match(source,/\{\.\.\.\(!profilePresentation\?swipeHandlers:\{\}\)\}/)
+ assert.match(source,/onTouchMove:event=>\{if\(event\.touches\.length!==1\)touchOrigin\.current=null\}/)
+ assert.match(source,/onTouchCancel:\(\)=>\{touchOrigin\.current=null\}/)
+ assert.match(source,/ru:\{about:'О себе',topicsLabel:/)
+ assert.match(source,/en:\{about:'About me',topicsLabel:/)
+ assert.match(source,/es:\{about:'Sobre mí',topicsLabel:/)
+ assert.match(read('components/my-coach-greeting-gate.module.css'),/\.cinema\[data-coach-profile-swipe='true'\]\{touch-action:pan-y pinch-zoom\}/)
+})
+
+import {coachFeedProfileHref,isCoachFeedOrigin,coachFeedBackHref} from '../lib/coaching/coach-feed-navigation.mjs'
+test('News Feed presentation returns to the feed without changing bound or active session navigation',()=>{
+ for(const locale of ['ru','en','es']){
+  const path='/'+locale+'/coaching/sessions?coach=mira&warmth=3&pace=balanced';const marked=coachFeedProfileHref(path);const fallback='/'+locale+'/my-coach?clarityDay=1';
+  assert.equal(marked,path+'#coach-feed');assert.equal(coachFeedProfileHref(marked),marked);assert.equal(isCoachFeedOrigin(marked),true);assert.equal(isCoachFeedOrigin(path),false)
+  assert.equal(coachFeedBackHref(locale,fallback,true,true),'/'+locale+'/my-coach#all-coaches')
+  for(const [origin,unbound] of [[true,false],[false,true],[false,false]])assert.equal(coachFeedBackHref(locale,fallback,origin,unbound),fallback)
+  const intro=path+'&greetingProgram=clarity&greetingTopic=introductory';assert.equal(coachFeedProfileHref(intro),intro+'#coach-feed')
+  for(const bound of [path+'&clarityDay=1',path+'&courseRunId=private',path+'&entry=written-chat',path+'&greetingTopic=clarity_day_1',path+'&coach=max',path+'&%63oach=max',path+'&pace=%ZZ',path+'#other','https://example.invalid'+path]){
+   assert.equal(coachFeedProfileHref(bound),bound);assert.equal(isCoachFeedOrigin(bound+'#coach-feed'),false)
+  }
+ }
+ const dialogue=read('components/my-coach-live-dialogue.jsx');assert.match(dialogue,/data-coach-feed-back=/);assert.match(dialogue,/showCoachProfile&&!entryRecoveryVisible&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId/);assert.match(dialogue,/onClick=\{navigateBackToCoaches\}/)
+ assert.match(read('components/my-coach-news-feed.jsx'),/coachFeedProfileHref\(coachSessionHref\(locale,item.coachId\)\)/)
+ assert.match(read('components/my-coach-greeting-gate.jsx'),/router\.push\(isCoachFeedOrigin\(/)
+})
+
+
+test('public course landing reuses immersive presentation without losing exact session intent',()=>{
+ const gate=read('components/my-coach-greeting-gate.jsx')
+ const line=gate.match(/const profilePresentation=([^\n]+)/)?.[1]
+ assert.ok(line)
+ const show=Function('quickLanding','courseRunId','businessRunId','initialBusinessCourseId','requestedNativeResume','return '+line)
+ for(const locale of ['ru','en','es'])for(const selected of ['clarityDay=1','goalCourse=goal_v2_1','greetingProgram=acquaintance','expressRelax=mira']){
+   assert.equal(show(false,null,null,null,null),true,locale+' '+selected)
+ }
+ assert.equal(show(true,null,null,null,null),true)
+ for(const scope of [['private-run',null,null,null],[null,'business-run','business_1',null],[null,null,'business_1',null],[null,null,null,'clarity_day_1']])assert.equal(show(false,...scope),false)
+ assert.match(gate,/data-coach-profile-context=\{profilePresentation\?\(quickLanding\?'general':'course'\):undefined\}/)
+ assert.match(gate,/restoredTopic:quickLanding\?null:restoredTopic/)
+ assert.match(gate,/data-coach-greeting-live-start data-coach-greeting-session-id=\{selectedTopic\|\|undefined\}/)
+ assert.match(gate,/\{!profilePresentation&&\(phase==='preview'\|\|phase==='paused'\)&&greetingPlay\}/)
 })

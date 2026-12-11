@@ -1,3 +1,6 @@
+// Registered App suite: keep both written-chat contracts in the existing runner.
+import './my-coach-chat-personalization.test.mjs'
+import './my-coach-written-chat-scenarios.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {coachSessionOpeningLine,COACH_OPENING_PUBLIC_IDS,coachExplicitNameCorrection,coachNameCorrectionDecision,coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
