@@ -812,12 +812,12 @@ test('Phase 0 only delivers a single verified invitation and acknowledgement, pr
 })
 
 // Staged audition is an independent owner-only test; never public admission.
-test('held Carmen and Cleopatra use exact source-owned voices only in staged audition',async()=>{
- const {readStagedCoachAuditionEntry,stagedCoachAuditionDescriptor,stagedCoachAuditionSetup}=await import('../lib/coaching/staged-coach-audition.mjs')
+test('held Carmen, Cleopatra and Dion use exact source-owned voices only in staged audition',async()=>{
+ const {readStagedCoachAuditionEntry,stagedCoachAuditionDescriptor,stagedCoachAuditionSetup,stagedCoachAuditionChoices}=await import('../lib/coaching/staged-coach-audition.mjs')
  const {COACH_MODULE_REGISTRY}=await import('../lib/coaching/coach-module-admission.mjs')
  const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
  const {lockedCoachSessionVoice}=await import('../lib/coaching/gemini-voice-catalog.mjs')
- for(const [personaId,voiceName,presentationVersion,identity] of [['carmen','Despina','v15','vitality'],['cleopatra','Callirrhoe','v16','sovereignty']]){
+ for(const [personaId,voiceName,presentationVersion,identity] of [['carmen','Despina','v15','vitality'],['cleopatra','Callirrhoe','v16','sovereignty'],['dion','Rasalgethi','v18','everyday vitality']]){
   if(COACH_MODULE_REGISTRY.isAdmitted(personaId))continue // already released: no staged audition
   assert.ok(!PUBLIC_COACH_PERSONA_IDS.includes(personaId))
   for(const locale of ['ru','en']){
@@ -825,7 +825,7 @@ test('held Carmen and Cleopatra use exact source-owned voices only in staged aud
    assert.equal(lockedCoachSessionVoice(personaId,locale),null)
    assert.equal(stagedCoachAuditionDescriptor(personaId,locale).voiceName,voiceName)
    const selection=readStagedCoachAuditionEntry(JSON.stringify(entry),'owner')
-   for(const patch of [{voiceConsent:false},{adult:false},{nonpersonalOnly:false},{locale:'es'},{accountId:'other'},{personaId:'dion'},{voiceName:'Kore'}])assert.throws(()=>readStagedCoachAuditionEntry(JSON.stringify({...entry,...patch}),'owner'))
+   for(const patch of [{voiceConsent:false},{adult:false},{nonpersonalOnly:false},{locale:'es'},{accountId:'other'},{personaId:'caesar'},{personaId:'__proto__'},{personaId:'not-a-coach'},{voiceName:'Kore'}])assert.throws(()=>readStagedCoachAuditionEntry(JSON.stringify({...entry,...patch}),'owner'))
    assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,type:'hh_anti_stress_native_enter',courseSessionId:'acquaintance_public'}),'owner','acquaintance'))
    assert.throws(()=>stagedCoachAuditionSetup({...selection,voiceName:'Kore'}))
    const now=Date.now();let calls=0
@@ -849,6 +849,20 @@ test('held Carmen and Cleopatra use exact source-owned voices only in staged aud
  }
  assert.equal(stagedCoachAuditionDescriptor('mira','ru'),null)
  assert.equal(stagedCoachAuditionDescriptor('carmen','es'),null)
+ assert.equal(stagedCoachAuditionDescriptor('dion','es'),null)
+ assert.equal(stagedCoachAuditionDescriptor('caesar','ru'),null)
+ assert.equal(stagedCoachAuditionDescriptor('__proto__','ru'),null)
+ const {COACH_MODULE_PACKAGES}=await import('../lib/coaching/coach-modules/public-index.mjs')
+ const {createCoachPackageIndex}=await import('../lib/coaching/coach-modules/package-contract.mjs')
+ for(const locale of ['ru','en']){
+  const expected=COACH_MODULE_PACKAGES.staged.filter(p=>p.ownerAudition===true&&!COACH_MODULE_REGISTRY.isAdmitted(p.id)&&p.admission.voices[locale]).map(p=>p.id)
+  assert.deepEqual(stagedCoachAuditionChoices(locale).map(row=>row.personaId),expected)
+ }
+ assert.deepEqual(stagedCoachAuditionChoices('es'),[])
+ const dion=COACH_MODULE_PACKAGES.get('dion')
+ assert.throws(()=>createCoachPackageIndex(COACH_MODULE_PACKAGES.all.map(p=>p===dion?{...p,ownerAudition:'true'}:p)),/OWNER_AUDITION_INVALID/)
+ assert.throws(()=>createCoachPackageIndex(COACH_MODULE_PACKAGES.all.map(p=>p.id==='caesar'?{...p,ownerAudition:true}:p)),/OWNER_AUDITION_INVALID/)
+ assert.ok(Object.values(dion.admission.gates).every(v=>v===false))
 })
 test('staged audition route uses verified owner, exact mode and existing reservation',()=>{
  const route=readFileSync(new URL('../app/api/app/my-coach/native-live-token/route.js',import.meta.url),'utf8')
