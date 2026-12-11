@@ -176,7 +176,28 @@ test('goal entry stays lightweight, preserves all canonical IDs and exact public
  assert.equal(entry.introductoryCoachHref,legacy.introductoryCoachHref);
  assert.equal(entry.INTRODUCTORY_COACH_SESSION_ID,legacy.INTRODUCTORY_COACH_SESSION_ID);
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
- assert.doesNotMatch(read('lib/coaching/goal-entry-link.mjs'),/^import /m);
+ // The modular scenario release now permits one public-only registry.
+ // Retain an exact transitive static dependency boundary rather than
+ // admitting the full curriculum, private scenario bodies or prompt engine.
+ const importPaths=source=>[...source.matchAll(/^import .* from ['"]([^'"]+)['"]/gm)].map(m=>m[1]);
+ const goalSource=read('lib/coaching/goal-entry-link.mjs');
+ const standardSource=read('lib/coaching/standard-scenario-public.mjs');
+ const indexSource=read('lib/coaching/scenario-modules/public-index.mjs');
+ assert.deepEqual(importPaths(goalSource),['./standard-scenario-public.mjs']);
+ assert.deepEqual(importPaths(standardSource),['./scenario-modules/public-index.mjs']);
+ assert.deepEqual(importPaths(indexSource),[]);
+ for(const source of [goalSource,standardSource,indexSource]){
+  assert.doesNotMatch(source,/\bimport\s*\(|\brequire\s*\(|\bexport\s+(?:\*|\{[^}]*\})\s+from\b/);
+  assert.doesNotMatch(source,/from ['"][^'"]*(?:coach-program-topics|coach-initial-prompt|session-director|server-only|scenario-modules\/private-index)[^'"]*['"]/);
+ }
+ const {STANDARD_SCENARIO_TOPICS}=await import('../lib/coaching/standard-scenario-public.mjs');
+ for(const topic of STANDARD_SCENARIO_TOPICS){
+  assert.equal(legacy.goalTopicById(topic.id)?.id,topic.id);
+  for(const locale of ['en','ru','es']){
+   const route='/'+locale+'/coaching/sessions?coach=mira';
+   assert.equal(entry.goalCoachHref(route,topic.id),route+'&goalCourse='+topic.id);
+  }
+ }
  for(const file of ['components/my-coach-catalog.jsx','components/my-coach-express-start.jsx']){
   const source=read(file);
   assert.match(source,/from ['"][^'"]*goal-entry-link\.mjs['"]/);
