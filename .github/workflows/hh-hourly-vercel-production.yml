@@ -2,7 +2,7 @@ name: HH hourly Vercel production batch
 on:
   schedule:
     - cron: '13,43 * * * *' # off-peak wakeups only; Toronto release window and rolling 90m cap
-    - cron: '11 05 * * *' # one daily safe storage prune; NEVER run a production build
+    - cron: '11 5,11,17,23 * * *' # safe storage prune every six hours; NEVER run a production build
   # GitHub can drop schedule ticks under load. The former cleanup-only
   # callback never started jobs for production close events. Reuse the
   # existing trusted native merge controller as a wakeup, NOT as release
@@ -383,12 +383,12 @@ jobs:
           echo "::error::Production LIVE not verified within observation window; no duplicate deployment requested."
           exit 1
   cleanup:
-    # Daily bounded cleanup uses the already validated owner cleanup code.
-    # Dedicated daily cron NEVER activates the publish job or a paid Vercel build.
+    # Six-hour bounded cleanup uses the already validated owner cleanup code.
+    # Dedicated six-hour cron NEVER activates the publish job or a paid Vercel build.
     # Preserve LIVE, active aliases, six newest READY versions (LIVE + five rollbacks), and six newest deployments.
     if: >-
       github.ref == 'refs/heads/codex/bootstrap-books' && ((github.event_name == 'workflow_dispatch' && inputs.cleanup_mode != 'off' && inputs.prebuilt_test != true && inputs.emergency != true) ||
-      (github.event_name == 'schedule' && github.event.schedule == '11 05 * * *'))
+      (github.event_name == 'schedule' && github.event.schedule == '11 5,11,17,23 * * *'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

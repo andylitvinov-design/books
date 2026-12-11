@@ -1,4 +1,4 @@
-// Owner-authorized cost-control cleanup runs from the trusted daily job or manual dispatch.
+// Owner-authorized cost-control cleanup runs from the trusted six-hour job or manual dispatch.
 // Retention is 1 day; protect current LIVE, newest 6 READY (LIVE + 5 rollbacks) and newest 6 deployments.
 // Fail closed if any project, current aliases or rollback evidence is unclear.
 const TEAM = 'team_OSf690d0nxRHWVMXCElA8i95';
