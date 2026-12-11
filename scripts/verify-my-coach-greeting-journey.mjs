@@ -364,6 +364,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
     const gate = page.locator('[data-my-coach-greeting-gate="'+personaId+'"]')
     await gate.locator('[data-coach-greeting-play]:enabled').waitFor()
+    assert.equal(await gate.locator('[data-coach-profile-v2="true"]').getAttribute('data-coach-profile-context'),'course')
     assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'clarity')
     const language = page.locator('[data-coach-language-control] select')
     if (routeLocale!==locale) await language.selectOption(locale)
@@ -412,7 +413,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     // available screen below the mobile navigation, independent of CTA content.
     const expectedPortraitHeight=await gate.locator('[data-coach-greeting-cinema]').evaluate(card=>{
       const probe=document.createElement('div')
-      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:calc(var(--hh-coach-visible-height,100dvh) - 56px)'
+      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:max(620px,var(--hh-coach-visible-height,100dvh))'
       card.append(probe)
       const height=probe.getBoundingClientRect().height
       probe.remove()
@@ -428,7 +429,9 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     const settingsTrigger=gate.locator('[data-coach-settings-trigger]')
     const [frameBox,settingsBox]=await Promise.all([gate.locator('[data-coach-greeting-media-frame]').boundingBox(),settingsTrigger.boundingBox()])
     assert.ok(frameBox&&settingsBox&&settingsBox.width>=44&&settingsBox.height>=44,'Settings has a usable touch target')
-    assert.ok(settingsBox.x>=frameBox.x+frameBox.width/2&&settingsBox.y>=frameBox.y&&settingsBox.y+settingsBox.height<=frameBox.y+100,'Settings is in the upper right of the portrait')
+    const playBox=await gate.locator('[data-coach-greeting-play]').boundingBox()
+    assert.ok(playBox&&playBox.height>=44&&playBox.x+playBox.width<=frameBox.x+frameBox.width+2&&playBox.y<settingsBox.y,'Single presentation control above side rail')
+    assert.ok(settingsBox.x>=frameBox.x+frameBox.width/2&&settingsBox.y>=frameBox.y&&settingsBox.x+settingsBox.width<=frameBox.x+frameBox.width+2,'Settings is on the right portrait rail')
     await settingsTrigger.click()
     const settingsDialog=gate.locator('[data-coach-settings-dialog]')
     await settingsDialog.waitFor()
@@ -713,7 +716,19 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.deepEqual(starts,[])
       // An unavailable private voice offer keeps the same coach and exposes
       // the explicit working text path; it cannot silently change providers.
-      await page.goto(origin+'/'+locale+'/coaching/sessions?coach='+personaId+'&clarityDay=1',{waitUntil:'domcontentloaded',timeout:90000})
+      // Use the real Basic Coaching landing CTA instead of navigating directly to a constructed profile URL.
+      await page.goto(origin+'/'+locale+'/my-coach/programs/basic-coaching?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      const landingStart=page.locator('[data-course-landing="basic-coaching"] [data-course-landing-start]').first()
+      await landingStart.waitFor({state:'visible'})
+      const intended=new URL(await landingStart.getAttribute('href'),origin)
+      assert.equal(intended.searchParams.get('coach'),personaId)
+      assert.equal(intended.searchParams.get('clarityDay'),'1')
+      await landingStart.click()
+      await gate.locator('[data-coach-profile-v2="true"][data-coach-profile-context="course"]').waitFor({state:'visible'})
+      assert.equal(new URL(page.url()).searchParams.get('clarityDay'),'1')
+      assert.equal(await gate.locator('[data-coach-greeting-play]').count(),1)
+      assert.equal(await gate.locator('[data-coach-greeting-live-start]').isVisible(),false)
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       await gate.locator('[data-coach-greeting-play]').click()
       await meet.click()
       const setup=page.locator('[data-coach-fresh-s00]')

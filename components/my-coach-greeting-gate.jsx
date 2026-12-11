@@ -263,6 +263,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  // The four-action portrait selects the Express course, not the legacy free introduction.
  const catalogIntroEntry=query?.get('greetingProgram')==='clarity'&&query?.get('greetingTopic')===INTRODUCTORY_COACH_SESSION_ID
  const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&(!query?.has('greetingProgram')||catalogIntroEntry)
+ // Presentation appearance is independent of session scope. A public course landing may preselect a day, topic or programme without a private run.
+ const profilePresentation=quickLanding||(!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!requestedNativeResume)
  // Only an explicit bound course can use this presentation-free admission view; normal authorization still applies.
  const directCoaching=Boolean(clarityDay&&courseRunId&&!goalTopic&&!businessRunId&&!initialBusinessCourseId&&query?.get('entry')==='express-coaching')
  const launchIntent=coachGreetingIntent({program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic:quickLanding?null:restoredTopic,accountSaving,lookup:courseLookup})
@@ -638,10 +640,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    onTouchCancel:()=>{touchOrigin.current=null},
    onClickCapture:event=>{if(switching.current){event.preventDefault();event.stopPropagation()}},
  }
- const greetingPlay=<button type="button" className={quickLanding?styles.profilePlay:styles.centerPlay} data-coach-greeting-play
-   disabled={!playerReady||phase==='playing'&&!audioActive} aria-label={!playerReady?t.loading:phase==='playing'?ui.pause:quickLanding?profileUi.about+' — '+(phase==='complete'?ui.replay:t.play):phase==='complete'?ui.replay:t.play} onClick={toggleGreeting}>
-   {playerReady?(phase==='playing'?<Pause size={quickLanding?20:35} fill="currentColor" aria-hidden="true"/>:<Play size={quickLanding?20:35} fill="currentColor" aria-hidden="true"/>):!quickLanding?<span>{t.loading}</span>:<Play size={20} aria-hidden="true"/>}
-   {quickLanding&&<><span>{phase==='playing'?profileUi.pause:profileUi.about}</span>{duration!==null&&<span className={styles.profilePlayTime}>{clockText(duration)}</span>}</>}
+ const greetingPlay=<button type="button" className={profilePresentation?styles.profilePlay:styles.centerPlay} data-coach-greeting-play
+   disabled={!playerReady||phase==='playing'&&!audioActive} aria-label={!playerReady?t.loading:phase==='playing'?ui.pause:profilePresentation?profileUi.about+' — '+(phase==='complete'?ui.replay:t.play):phase==='complete'?ui.replay:t.play} onClick={toggleGreeting}>
+   {playerReady?(phase==='playing'?<Pause size={profilePresentation?20:35} fill="currentColor" aria-hidden="true"/>:<Play size={profilePresentation?20:35} fill="currentColor" aria-hidden="true"/>):!profilePresentation?<span>{t.loading}</span>:<Play size={20} aria-hidden="true"/>}
+   {profilePresentation&&<><span>{phase==='playing'?profileUi.pause:profileUi.about}</span>{duration!==null&&<span className={styles.profilePlayTime}>{clockText(duration)}</span>}</>}
  </button>
  const quickCourseChooser=<button type="button" className={styles.videoLabel} data-coach-greeting-course-badge aria-haspopup="dialog" onClick={event=>{sheetTrigger.current=event.currentTarget;setDialogMode('courses');setSheetOpen(true)}}><GraduationCap size={19} aria-hidden="true"/><span>{quickTitle}</span><ChevronDown size={16} aria-hidden="true"/></button>
  return <div className={styles.screen} data-my-coach-greeting-gate={personaId}
@@ -659,38 +661,38 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        {primaryNotice&&<p role="status">{primaryNotice}</p>}
        {speechReviewControl}
      </section>:<div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}
-       data-coach-greeting-frame-locked={greetingFrame?'true':undefined} data-approved-quick-layout={quickLanding?'true':undefined} data-coach-profile-v2={quickLanding?'true':undefined} data-coach-profile-swipe={quickLanding&&canSwitch?'true':undefined}
-       {...(quickLanding?swipeHandlers:{})}
+       data-coach-greeting-frame-locked={greetingFrame?'true':undefined} data-approved-quick-layout={quickLanding?'true':undefined} data-coach-profile-v2={profilePresentation?'true':undefined} data-coach-profile-context={profilePresentation?(quickLanding?'general':'course'):undefined} data-coach-profile-swipe={profilePresentation&&canSwitch?'true':undefined}
+       {...(profilePresentation?swipeHandlers:{})}
        style={greetingFrame?{'--hh-greeting-media-ratio':greetingFrame.media,'--hh-greeting-portrait-ratio':greetingFrame.portrait}:undefined}>
        <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true"><MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/></div>
        <div className={styles.cinemaShade} aria-hidden="true"/>
        <div className={styles.cinemaTop}>
          {!quickLanding&&<span className={styles.videoLabel} data-coach-greeting-course-badge><GraduationCap size={19} aria-hidden="true"/><span>{presentation.title}</span></span>}
          {accountSaving&&resumeControl&&(savedSessions.length>0||resumeCursor||resumeError)&&<button type="button" className={styles.resumeTrigger} data-coach-resume-trigger aria-haspopup="dialog" aria-label={ui.resume} onClick={()=>setResumePickerOpen(true)}><RotateCcw size={18} aria-hidden="true"/></button>}
-         {quickLanding?greetingPlay:<button type="button" className={styles.settingsTrigger} data-coach-settings-trigger aria-haspopup="dialog" aria-expanded={settingsOpen} aria-label={settingsLabel} onClick={()=>setSettingsOpen(true)}><Settings size={23} aria-hidden="true"/></button>}
+         {profilePresentation?greetingPlay:<button type="button" className={styles.settingsTrigger} data-coach-settings-trigger aria-haspopup="dialog" aria-expanded={settingsOpen} aria-label={settingsLabel} onClick={()=>setSettingsOpen(true)}><Settings size={23} aria-hidden="true"/></button>}
        </div>
        <div ref={portraitSpaceRef} className={styles.portraitSpace} data-coach-greeting-portrait-space data-coach-greeting-swipe={canSwitch?'true':undefined}
-         {...(!quickLanding?swipeHandlers:{})}>
+         {...(!profilePresentation?swipeHandlers:{})}>
          {canSwitch&&<><button type="button" className={styles.coachArrow} data-coach-greeting-previous onClick={()=>switchCoach(-1)} aria-label={t.previous}><ChevronLeft size={25} aria-hidden="true"/></button>
          <button type="button" className={styles.coachArrow} data-coach-greeting-next onClick={()=>switchCoach(1)} aria-label={t.next}><ChevronRight size={25} aria-hidden="true"/></button></>}
-         {!quickLanding&&(phase==='preview'||phase==='paused')&&greetingPlay}
-         {quickLanding&&<div className={styles.profileRail} data-coach-profile-rail>
+         {!profilePresentation&&(phase==='preview'||phase==='paused')&&greetingPlay}
+         {profilePresentation&&<div className={styles.profileRail} data-coach-profile-rail>
            {profileFavoriteAvailable&&<button type="button" data-coach-profile-favorite aria-label={profileUi.favorite} aria-pressed={favoriteIds.includes(personaId)} onClick={toggleProfileFavorite}><Heart size={23} fill={favoriteIds.includes(personaId)?'currentColor':'none'} aria-hidden="true"/></button>}
            <button type="button" data-coach-profile-share aria-label={profileUi.share} onClick={()=>void shareProfile()}><Share2 size={23} aria-hidden="true"/></button>
            <button type="button" data-coach-settings-trigger aria-haspopup="dialog" aria-expanded={settingsOpen} aria-label={settingsLabel} onClick={()=>setSettingsOpen(true)}><SlidersHorizontal size={23} aria-hidden="true"/></button>
          </div>}
        </div>
        <fieldset className={styles.overlay} disabled={!playerReady} aria-label={label}>
-         <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p>{quickLanding&&<p className={styles.profileDescription}>{localCoachText(persona?.description,lang)}</p>}</div>
+         <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p>{profilePresentation&&<p className={styles.profileDescription}>{localCoachText(persona?.description,lang)}</p>}</div>
+         {profilePresentation&&<div className={styles.profileTopics} aria-label={profileUi.topicsLabel}>{profileTopics.map(id=><span key={id}>{profileUi.topics[id]}</span>)}</div>}
          {quickLanding&&<>
-           <div className={styles.profileTopics} aria-label={profileUi.topicsLabel}>{profileTopics.map(id=><span key={id}>{profileUi.topics[id]}</span>)}</div>
            <div className={styles.profileBottom} data-coach-profile-bottom>
              <div className={styles.courseHeading}>{quickCourseChooser}</div>
              <button type="button" className={styles.profileTalk} data-coach-profile-chat disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={()=>openAcquaintance(false)}><MessageCircle size={23} aria-hidden="true"/><span>{profileUi.talk}</span></button>
            </div>
-           {canSwitch&&<div className={styles.profilePager} aria-hidden="true">{PUBLIC_COACH_RAIL_IDS.map(id=><span key={id} data-current={id===personaId?'true':undefined}/>)}</div>}
-           {shareStatus&&<p className={styles.profileShareStatus} role="status">{shareStatus}</p>}
          </>}
+         {profilePresentation&&canSwitch&&<div className={styles.profilePager} aria-hidden="true">{PUBLIC_COACH_RAIL_IDS.map(id=><span key={id} data-current={id===personaId?'true':undefined}/>)}</div>}
+         {profilePresentation&&shareStatus&&<p className={styles.profileShareStatus} role="status">{shareStatus}</p>}
          <div className={styles.ctaArea} data-coach-greeting-cta-slot>
            {expressIntent&&<div className={styles.entryChoices} data-express-relax-entry><button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{actions.minutes(relaxMinutes)}</small></span><ChevronRight size={23} aria-hidden="true"/></button></div>}
            {quickLanding&&<div className={styles.approvedQuickActions} data-coach-approved-quick-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
@@ -751,7 +753,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
            <button type="button" className={styles.tile} data-coach-greeting-replay onClick={playGreeting}><RotateCcw size={25} aria-hidden="true"/><span>{ui.replay}</span></button>
          </div>
          <div className={styles.player} data-coach-greeting-player>
-           <button type="button" onClick={toggleGreeting} disabled={phase==='playing'&&!audioActive} aria-label={phase==='playing'?ui.pause:ui.play}>{phase==='playing'?<Pause size={20} fill="currentColor"/>:<Play size={20} fill="currentColor"/>}</button>
+           {!profilePresentation&&<button type="button" onClick={toggleGreeting} disabled={phase==='playing'&&!audioActive} aria-label={phase==='playing'?ui.pause:ui.play}>{phase==='playing'?<Pause size={20} fill="currentColor"/>:<Play size={20} fill="currentColor"/>}</button>}
            <span className={styles.time}>{clockText(time)} / {clockText(duration)}</span>
            <input type="range" aria-label={ui.seek} min="0" max={duration||1} step="0.1" value={duration?Math.min(time,duration):0} disabled={!duration||!player.current} onChange={e=>seek(e.target.value)}/>
            <button type="button" aria-label={muted?ui.unmute:ui.mute} onClick={toggleMute}>{muted?<VolumeX size={20}/>:<Volume2 size={20}/>}</button>

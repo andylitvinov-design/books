@@ -4,6 +4,8 @@ import Link from 'next/link'
 import {METRICS,MODULES,COPY,BARRIERS,ACTIONS,CHECKINS,blankState,localDate,addWave,updateWave,recordStep,recordCheckin,toggleFocus,setGoal,steps,moduleProgress,frequency,compareFrequency,compareCheckin,planFor,personalReport,selectedActions} from '@/lib/app/professional-discovery.mjs'
 import {encryptBackup,decryptBackup,downloadText} from '@/lib/app/professional-discovery-backup.mjs'
 import styles from './professional-discovery.module.css'
+import {BusinessEffectivenessInstruments} from './business-effectiveness-instruments'
+import {ModulePracticeTests} from './business-effectiveness-module-tests'
 const metricById=Object.fromEntries(METRICS.map(m=>[m.id,m]))
 const nums=(n)=>Array.from({length:n+1},(_,i)=>i)
 const primary='hh-design-primary-action'
@@ -95,6 +97,7 @@ export default function ProfessionalDiscovery({locale,initialState=null,account=
        <ul className={styles.topics}>{m.metricIds.map(id=><li key={id}>{metricById[id].title[locale]}</li>)}</ul>
        <progress max={p.total} value={p.reviewed} aria-label={t.progress}/>
        <button type="button" className={primary} onClick={()=>open(m)}>{p.first===-1?t.passport:p.reviewed?t.resume:t.open}</button>
+       <ModulePracticeTests locale={locale} metricIds={m.metricIds}/>
       </article>})}</div></section>
       <section className={card}><h2>{t.checkin}</h2><p>{t.checkinTime}</p>{CHECKINS.map(c=><label key={c.id} className={styles.field}>{c.title[locale]}<small>{c.anchor[locale]}</small><select value={wave.checkins[c.id]??''} onChange={e=>{const v=e.target.value;setState(s=>updateWave(s,date,w=>recordCheckin(w,c.id,v==='skip'?'skip':Number(v))))}}><option value="" disabled>{t.choose}</option><option value="skip">{t.skip}</option>{nums(10).map(n=><option key={n} value={n}>{n}</option>)}</select></label>)}</section>
     </>:<section className={card} data-pd-active={active}>
@@ -109,10 +112,12 @@ export default function ProfessionalDiscovery({locale,initialState=null,account=
        <p>{t.action}</p><div className={styles.result}><strong>{t.employee}</strong><p>{metric.employee[locale]}</p></div><div className={styles.result}><strong>{t.employer}</strong><p>{metric.organization[locale]}</p></div>
        {Object.entries(ACTIONS).map(([k,v])=><button key={k} type="button" className={'hh-design-option '+styles.option} onClick={()=>save(k)} aria-pressed={wave.entries[metric.id]?.action===k}>{v[locale]}</button>)}
       </>}
+      {current.key==='action'&&<ModulePracticeTests locale={locale} metricIds={[metric.id]}/>}
       {step>0&&<button type="button" className={styles.secondary} onClick={()=>setStep(i=>i-1)}>{t.backStep}</button>}
      </>:passport&&<>
       <h2 ref={heading} tabIndex={-1}>{module.passport[locale]}</h2><p>{t.focusLimit}</p>
       {module.metricIds.map(id=><Entry key={id} metric={metricById[id]} w={wave} t={t} lang={locale} older={older} confirmed={confirmed} focus={wave.focus.includes(id)} onFocus={()=>focus(id)}/>)}
+      <ModulePracticeTests locale={locale} metricIds={module.metricIds} includeHeld/>
       {moduleProgress(module,wave).first!==-1&&<button className={primary} type="button" onClick={()=>setStep(moduleProgress(module,wave).first)}>{t.resume}</button>}
       <button className={styles.secondary} type="button" onClick={()=>setStep(11)}>{t.backStep}</button>
      </>}
@@ -123,6 +128,7 @@ export default function ProfessionalDiscovery({locale,initialState=null,account=
     </section>
     {active===null&&<section className={card}><h2>{t.overview}</h2><p>{t.focusLimit}</p>{METRICS.map(m=><Entry key={m.id} metric={m} w={wave} t={t} lang={locale} older={older} confirmed={confirmed} focus={wave.focus.includes(m.id)} onFocus={()=>focus(m.id)}/>)}</section>}
     <section className={card}><h2>{t.plan}</h2>{wave.focus.length===0&&<p>{t.focusLimit}</p>}{wave.focus.map(id=>{const p=planFor(wave,id,locale);return p&&<article className={styles.result} key={id}><h3>{p.title}</h3>{p.actions.map(a=><p key={a}>{a}</p>)}{p.baseline&&p.baseline.eligible>=3&&<label className={styles.field}>{t.goal} ({t[metricById[id].direction==='negative'?'lower':'higher']})<select value={p.target?.count??''} onChange={e=>{const val=e.target.value;setState(s=>updateWave(s,date,w=>setGoal(w,id,val===''?null:Number(val))))}}><option value=''>{t.goalNone}</option>{nums(p.baseline.eligible).map(n=><option key={n} value={n}>{n}/{p.baseline.eligible}</option>)}</select></label>}<p>{t.repeat}: {p.reviewDate}</p><ol>{p.days.map((d,i)=><li key={i}>{d}</li>)}</ol></article>})}
+     {wave.focus.length>0&&<ModulePracticeTests locale={locale} metricIds={wave.focus}/>}
      <button className={styles.secondary} type="button" onClick={()=>{try{downloadText(personalReport(wave,locale).replace(t.privacy,account?t.accountPrivacy:t.privacy),'hh-work-plan-'+date+'.txt')}catch{setMessage(t.backupError)}}}>{t.download}</button>
     </section>
    </>}
@@ -135,7 +141,7 @@ export default function ProfessionalDiscovery({locale,initialState=null,account=
     <button className={styles.secondary} type="button" disabled={busy||!state.waves.length} onClick={()=>{if(window.confirm(t.resetConfirm)){setState(blankState());chooseDate('');clearSecrets()}}}>{t.reset}</button>
     {message&&<p role="status">{message}</p>}
    </section>
-   <p className={styles.notice}>{t.noLicense}</p>
+   <BusinessEffectivenessInstruments locale={locale} scope="employee"/>
   </div>
  </main>
 }

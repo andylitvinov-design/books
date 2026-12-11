@@ -719,8 +719,8 @@ test('signed-out direct Express entry requests authentication without starting a
 test('immersive quick profile preserves the archived greeting and independent consent-gated conversation',()=>{
  const gate=read('components/my-coach-greeting-gate.jsx')
  const css=read('components/my-coach-greeting-gate.module.css')
- assert.match(gate,/data-coach-profile-v2=\{quickLanding\?'true':undefined\}/)
- assert.match(gate,/quickLanding\?greetingPlay:/)
+ assert.match(gate,/data-coach-profile-v2=\{profilePresentation\?'true':undefined\}/)
+ assert.match(gate,/profilePresentation\?greetingPlay:/)
  assert.match(gate,/data-coach-profile-chat[^>]*onClick=\{\(\)=>openAcquaintance\(false\)\}/)
  assert.match(gate,/const PROFILE_FAVORITES_KEY='hh-my-coach-favorites-v1'/)
  const sharing=gate.slice(gate.indexOf(' async function shareProfile()'),gate.indexOf(' const settingsLabel='))
@@ -763,9 +763,9 @@ test('profile touch gestures navigate both ways and reject vertical, short, mult
    assert.equal(greetingCoachNeighbor(PUBLIC_COACH_RAIL_IDS,id,1),PUBLIC_COACH_RAIL_IDS[(i+1)%n])
    assert.equal(greetingCoachNeighbor(PUBLIC_COACH_RAIL_IDS,id,-1),PUBLIC_COACH_RAIL_IDS[(i+n-1)%n])
  }
- assert.match(source,/data-coach-profile-swipe=\{quickLanding&&canSwitch\?'true':undefined\}/)
- assert.match(source,/\{\.\.\.\(quickLanding\?swipeHandlers:\{\}\)\}/)
- assert.match(source,/\{\.\.\.\(!quickLanding\?swipeHandlers:\{\}\)\}/)
+ assert.match(source,/data-coach-profile-swipe=\{profilePresentation&&canSwitch\?'true':undefined\}/)
+ assert.match(source,/\{\.\.\.\(profilePresentation\?swipeHandlers:\{\}\)\}/)
+ assert.match(source,/\{\.\.\.\(!profilePresentation\?swipeHandlers:\{\}\)\}/)
  assert.match(source,/onTouchMove:event=>\{if\(event\.touches\.length!==1\)touchOrigin\.current=null\}/)
  assert.match(source,/onTouchCancel:\(\)=>\{touchOrigin\.current=null\}/)
  assert.match(source,/ru:\{about:'О себе',topicsLabel:/)
@@ -789,4 +789,21 @@ test('News Feed presentation returns to the feed without changing bound or activ
  const dialogue=read('components/my-coach-live-dialogue.jsx');assert.match(dialogue,/data-coach-feed-back=/);assert.match(dialogue,/showCoachProfile&&!entryRecoveryVisible&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId/);assert.match(dialogue,/onClick=\{navigateBackToCoaches\}/)
  assert.match(read('components/my-coach-news-feed.jsx'),/coachFeedProfileHref\(coachSessionHref\(locale,item.coachId\)\)/)
  assert.match(read('components/my-coach-greeting-gate.jsx'),/router\.push\(isCoachFeedOrigin\(/)
+})
+
+
+test('public course landing reuses immersive presentation without losing exact session intent',()=>{
+ const gate=read('components/my-coach-greeting-gate.jsx')
+ const line=gate.match(/const profilePresentation=([^\n]+)/)?.[1]
+ assert.ok(line)
+ const show=Function('quickLanding','courseRunId','businessRunId','initialBusinessCourseId','requestedNativeResume','return '+line)
+ for(const locale of ['ru','en','es'])for(const selected of ['clarityDay=1','goalCourse=goal_v2_1','greetingProgram=acquaintance','expressRelax=mira']){
+   assert.equal(show(false,null,null,null,null),true,locale+' '+selected)
+ }
+ assert.equal(show(true,null,null,null,null),true)
+ for(const scope of [['private-run',null,null,null],[null,'business-run','business_1',null],[null,null,'business_1',null],[null,null,null,'clarity_day_1']])assert.equal(show(false,...scope),false)
+ assert.match(gate,/data-coach-profile-context=\{profilePresentation\?\(quickLanding\?'general':'course'\):undefined\}/)
+ assert.match(gate,/restoredTopic:quickLanding\?null:restoredTopic/)
+ assert.match(gate,/data-coach-greeting-live-start data-coach-greeting-session-id=\{selectedTopic\|\|undefined\}/)
+ assert.match(gate,/\{!profilePresentation&&\(phase==='preview'\|\|phase==='paused'\)&&greetingPlay\}/)
 })

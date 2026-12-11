@@ -415,8 +415,8 @@
   }
 }
 
-/* 10 Dec owner-approved immersive profile. Only unbound presentation is changed;
-   the existing eight-second reveal, bound courses, direct admission and native calls remain untouched. */
+/* Owner-approved immersive profile: all public pre-session presentations, including scoped landing entry.
+   The existing eight-second reveal, private runs, direct admission and native calls remain untouched. */
 .cinema[data-coach-profile-v2='true'][data-expanded='false']{
   --hh-coach-profile-height:max(620px,var(--hh-coach-visible-height,100dvh));
   min-height:var(--hh-coach-profile-height);padding:12px 16px 16px;
@@ -488,3 +488,11 @@
 
 /* Full unbound portrait swipe, without taking over vertical scrolling or pinch zoom. */
 .cinema[data-coach-profile-swipe='true']{touch-action:pan-y pinch-zoom}
+
+/* Scoped landing entry keeps its programme badge and existing session actions.
+   The upper-right control is the only Play/Pause; seek, sound and expansion remain below. */
+.cinema[data-coach-profile-context='course'] .cinemaTop{justify-content:space-between}
+.cinema[data-coach-profile-context='course'] .cinemaTop .videoLabel{flex:1 1 auto;min-width:0;max-width:100%;background:#1e2b22a6;border-color:#ffffff61}
+.cinema[data-coach-profile-context='course'] .profilePlay{flex:0 0 auto;max-width:58%;min-width:0;padding-inline:9px}
+.cinema[data-coach-profile-context='course'] .profilePlay span{min-width:0;overflow-wrap:anywhere}
+.cinema[data-coach-profile-context='course'] .player{grid-template-columns:auto minmax(30px,1fr) 44px 44px}
