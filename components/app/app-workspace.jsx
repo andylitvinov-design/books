@@ -51,6 +51,7 @@ import { ProfileAssessmentOverview } from '@/components/app/profile-assessment-o
 import { TestExplorerVisual } from '@/components/app/test-explorer-visual'
 import { PortraitTestQuickActions, PortraitTestList } from '@/components/app/portrait-test-quick-actions'
 import { buildExplorerEntries, coverageForFocus } from '@/lib/assessments/test-explorer'
+import {resolveCatalogDefinition,localizeCatalogCard} from '@/lib/assessments/catalog-locale.mjs'
 import { HOME_TEST_TOPICS, INSIGHTS_TEST_CATEGORIES, buildInsightsCategorySections } from '@/lib/assessments/insights-categories'
 import { buildInsightsSummary } from '@/lib/assessments/insights-summary'
 import { buildPsychPortrait } from '@/lib/assessments/psych-portrait'
@@ -1451,14 +1452,10 @@ function TestCatalog({ data, locale, onStarted }) {
   const [testLengths, setTestLengths] = useState(() => TEST_LENGTH_FILTERS.map((item) => item.key))
   const [personalized, setPersonalized] = useState(null)
   const ru = locale === 'ru'
-  const entries = MONITORING_CATALOG.filter((item) => item.startable).map((item) => ({
-    item,
-    def: getAssessmentDefinition(
-      item.key,
-      item.version,
-      item.instrumentLocale === 'dynamic' ? locale : item.instrumentLocale,
-    ),
-  }))
+  const entries = MONITORING_CATALOG.filter((item) => item.startable).map((item) => {
+    const def=resolveCatalogDefinition(item,locale,{audience:'account',localizedAssessmentIds:data.localizedAssessmentIds})
+    return {item:localizeCatalogCard(item,def,locale),def}
+  }).filter(entry=>entry.def)
   const definitions = entries.map(({ def }) => def)
   const monitoringIntro = ru
     ? 'Начните с одного полезного замера. Более глубокие тесты проходите только когда они действительно нужны.'
@@ -2696,8 +2693,8 @@ function PortfolioPage({ data, locale }) {
   const summary = buildInsightsSummary(allGroups)
   const [selectedCategories, setSelectedCategories] = useState([])
   const entriesByKey = useMemo(() => new Map(
-    buildExplorerEntries({ locale, audience: 'account' }).map((entry) => [entry.key, entry]),
-  ), [locale])
+    buildExplorerEntries({ locale, audience: 'account',localizedAssessmentIds:data.localizedAssessmentIds }).map((entry) => [entry.key, entry]),
+  ), [locale,data.localizedAssessmentIds])
   const groups = allGroups.map(group => {
     const history = group.history
     const { current, previous } = periodComparison(history)
