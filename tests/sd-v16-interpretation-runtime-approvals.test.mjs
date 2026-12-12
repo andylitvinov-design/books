@@ -2,14 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {combineInterpretationApprovals,RUNTIME_APPROVED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-runtime-approvals.js'
 import {APPROVED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-approved-digests.js'
-import {CATALOG_RU_INTERPRETATION_DIGESTS,LEADERSHIP_INTERPRETATION_DIGESTS,SCOPED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-approved-digests-extension.js'
+import {CATALOG_RU_INTERPRETATION_DIGESTS,CFPB_RU_INTERPRETATION_DIGESTS,LEADERSHIP_INTERPRETATION_DIGESTS,SCOPED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-approved-digests-extension.js'
 import {CATALOG_RU_DEFINITIONS} from '../data/assessments/catalog-ru-20261210.mjs'
+import {CFPB_FINANCIAL_WELLBEING_RU} from '../data/assessments/cfpb-financial-wellbeing-ru-v1.mjs'
 import {interpretationRecordApprovalKey} from '../lib/assessments/interpretation-record-integrity.js'
 test('SD V16 runtime approval extends without replacing any sealed historical receipt',()=>{
  assert.equal(Object.keys(SCOPED_INTERPRETATION_DIGESTS).length,118)
  assert.equal(Object.keys(APPROVED_INTERPRETATION_DIGESTS).length,1380)
  assert.equal(Object.keys(LEADERSHIP_INTERPRETATION_DIGESTS).length,2)
- assert.equal(Object.keys(RUNTIME_APPROVED_INTERPRETATION_DIGESTS).length,1538)
+ assert.equal(Object.keys(RUNTIME_APPROVED_INTERPRETATION_DIGESTS).length,1540)
  for(const [k,d] of Object.entries(LEADERSHIP_INTERPRETATION_DIGESTS))assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[k],d)
  for(const [k,d] of Object.entries(APPROVED_INTERPRETATION_DIGESTS))assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[k],d)
  for(const [k,d] of Object.entries(SCOPED_INTERPRETATION_DIGESTS))assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[k],d)
@@ -17,6 +18,15 @@ test('SD V16 runtime approval extends without replacing any sealed historical re
  assert.throws(()=>combineInterpretationApprovals({[key]:digest},{[key]:digest}),/COLLISION/)
  assert.throws(()=>combineInterpretationApprovals({}, {[key]:'bad'}),/INVALID/)
  assert.throws(()=>combineInterpretationApprovals({}, {'[]':digest}),/INVALID/)
+})
+
+test('the Russian CFPB short form has one approved report for each language',()=>{
+ const definition=CFPB_FINANCIAL_WELLBEING_RU
+ const expected=['en','ru'].map(reportLocale=>interpretationRecordApprovalKey({
+  definitionId:definition.id,contentHash:definition.contentHash,interpretationVersion:'2026-10-17.v3',reportLocale,
+ }))
+ assert.deepEqual(Object.keys(CFPB_RU_INTERPRETATION_DIGESTS).sort(),expected.sort())
+ for(const key of expected)assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[key],CFPB_RU_INTERPRETATION_DIGESTS[key])
 })
 
 test('published RU IPIP catalog definitions have two exact report approvals',()=>{
