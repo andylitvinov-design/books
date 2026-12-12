@@ -288,6 +288,22 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         presentationPlay.boundingBox(),sideRail.boundingBox(),chat.boundingBox(),
       ])
       assert.ok(frame&&playBox&&railBox&&chatBox,'Profile controls have rendered geometry')
+      const card=await profile.boundingBox()
+      const motionFrame=await profile.locator('[data-coach-motion-context="greeting"]').boundingBox()
+      const viewportFrameHeight=await profile.evaluate(el=>{
+        const probe=document.createElement('div')
+        probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:max(620px,var(--hh-coach-visible-height,100dvh))'
+        el.append(probe)
+        const height=probe.getBoundingClientRect().height
+        probe.remove()
+        return height
+      })
+      assert.ok(card&&Math.abs(frame.y-card.y)<=2&&Math.abs(frame.x-card.x)<=2&&Math.abs(frame.width-card.width)<=2,'The media begins at the top of the full-width profile')
+      assert.ok(viewportFrameHeight>=600&&Math.abs(frame.height-viewportFrameHeight)<=2,'Media fills the visible profile and does not grow with hidden course actions')
+      assert.ok(motionFrame&&Math.abs(motionFrame.height-frame.height)<=2&&Math.abs(motionFrame.width-frame.width)<=2,'Actual motion fills the stable viewport frame')
+      const poster=profile.locator('[data-coach-motion-context="greeting"] > img').first()
+      assert.equal(await poster.getAttribute('fetchpriority'),'high')
+      assert.equal(await poster.getAttribute('loading'),'eager')
       assert.ok(playBox.height>=44&&playBox.x+playBox.width<=frame.x+frame.width+2&&playBox.y<railBox.y,'One presentation control above the side rail')
       assert.ok(chatBox.height>=44&&chatBox.x+chatBox.width<=frame.x+frame.width+2,'Talk touch target fits inside profile')
       const favorite=sideRail.locator('[data-coach-profile-favorite]')
