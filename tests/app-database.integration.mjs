@@ -154,11 +154,12 @@ test('new profile saves once, reloads settings and rejects a stale consent chang
     const [first, concurrent] = await Promise.all([repo.ensureAccount(user), repo.ensureAccount(user)])
     assert.equal(first.onboardingState, 'new')
     assert.deepEqual(first, concurrent)
-    const initial = { adult: true, necessary: true, marketing: false, displayName: 'Новый профиль', uiLocale: 'ru', timezone: 'America/Toronto', goal: 'resource' }
+    const initial = { adult: true, necessary: true, marketing: false, displayName: 'Nuevo perfil', uiLocale: 'es', timezone: 'America/Toronto', goal: 'resource' }
     await assert.rejects(repo.onboarding(user, { ...initial, necessary: false }), { code: 'CONSENT_REQUIRED' })
     assert.equal((await repo.bootstrap(user)).account.onboardingState, 'new')
     const active = await repo.onboarding(user, initial)
     assert.equal(active.onboardingState, 'active')
+    assert.equal(active.uiLocale, 'es')
     assert.deepEqual(await repo.onboarding(user, { ...initial, marketing: true }), active)
     const firstView = await repo.bootstrap(user)
     assert.equal(firstView.consents.filter(e => e.purpose === 'marketing').length, 1)
@@ -173,9 +174,10 @@ test('new profile saves once, reloads settings and rejects a stale consent chang
     assert.equal(secondView.account.displayName, 'Second name')
     for (const field of ['uiLocale', 'timezone', 'goal']) assert.equal(secondView.account[field], edits[field])
     const current = { ...edits, expectedRevision: saved.preferencesRevision }
-    await repo.preferences(user, { ...current, marketing: false })
+    await repo.preferences(user, { ...current, uiLocale: 'es', marketing: false })
     await assert.rejects(repo.preferences(user, current), { code: 'REVISION_CONFLICT' })
     const reloaded = await repo.bootstrap(user)
+    assert.equal(reloaded.account.uiLocale, 'es')
     assert.deepEqual(reloaded.consents.filter(e => e.purpose === 'marketing').map(e => e.accepted), [false, true, false])
     assert.equal((await repo.bootstrap(b)).account.displayName, 'Synthetic')
   } finally {
