@@ -9,7 +9,7 @@ import {combineMyPageCourses} from '@/lib/app/my-page-courses.mjs'
 import {CoursePurchaseHistory} from '../commerce/course-purchase-history'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {guideGoalV2Progress} from '@/lib/app/daybook-guide.mjs'
-import {courseView,ASSESSMENTS,COURSE_COPY as COPY} from './my-page-course-view'
+import {courseView,COURSE_COPY as COPY} from './my-page-course-view'
 import ProfileGoalConsole,{goalList} from './profile-goal-console'
 import {daybookCourseChoices,daybookGoalSessions} from '@/lib/app/my-page-daybook.mjs'
 import {expressRelaxJournalProgress} from '@/lib/coaching/express-relax.mjs'
@@ -98,7 +98,7 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
  },[accountId,rows,current,goalSnapshot,goalRows,onSummary,lang,t,expressJournal])
  const [showAvailable,setShowAvailable]=useState(false)
  const canExplore=Boolean(current&&goalSnapshot)
- const assessment=ASSESSMENTS[lang]
+ const assessment=t.assessments
  const entryAction={
   'anti-stress':{en:'Open practices',ru:'Открыть практики',es:'Abrir prácticas'},
   'anti-stress-skills':{en:'Open course',ru:'Открыть курс',es:'Abrir curso'}
