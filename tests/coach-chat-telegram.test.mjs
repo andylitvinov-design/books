@@ -74,3 +74,33 @@ test('entry overrides the cinematic hide rule, history cannot push new replies o
  assert.match(send,/request\.headers\.get\('x-hh-account-id'\)!==actor.id/)
  assert.match(send,/headers:PRIVATE_HEADERS/)
 })
+
+test('Google sign-in from Telegram returns to the exact coach or inbox, without private navigation state',async()=>{
+ const {safePageAuthReturnPath,pageAuthReturnPath,pageAuthSuccessPath}=await import('../lib/app/page-auth-continuation.mjs')
+ const {classifyHolisticHouseNativeAuth}=await import('../lib/native/deep-link-policy.js')
+ const action='my-coach-action'
+ for(const locale of ['ru','en','es']){
+  for(const coachId of [null,...PUBLIC_COACH_PERSONA_IDS]){
+   const url=new URL(coachTelegramNotice({locale,coachId}).url)
+   const path=url.pathname+url.search
+   assert.equal(pageAuthReturnPath(url.href,action,locale),path)
+   assert.equal(safePageAuthReturnPath(path,action,locale),true)
+   const success=pageAuthSuccessPath(path,action,locale)
+   assert.equal(success,path+'&hh_resume='+action)
+   assert.equal(pageAuthReturnPath(success,action,locale),path)
+   const callback=new URL('holistichouse://auth/callback')
+   callback.search=new URLSearchParams({locale,continue:action,returnPath:path,code:'synthetic'})
+   assert.equal(classifyHolisticHouseNativeAuth(callback.href).kind,'hh-auth')
+   for(const extra of ['&chatDraft='+id,'&recipient=someone','&entry=written-chat','&coach=max','&next=https://example.org','&section=orders','&goalCourse=goal_result','&token=abc']){
+    assert.equal(safePageAuthReturnPath(path+extra,action,locale),false)
+    assert.equal(pageAuthReturnPath(path+extra,action,locale),null)
+   }
+   assert.equal(safePageAuthReturnPath(path,action,locale==='ru'?'en':'ru'),false)
+   assert.equal(safePageAuthReturnPath(path,'goal-daybook',locale),false)
+   assert.equal(pageAuthReturnPath('https://elsewhere.invalid'+path,action,locale),null)
+  }
+  for(const suffix of ['?coach=unknown&entry=written-chat','?coach=mira&entry=resume-call','?entry=written-chat']){
+   assert.equal(safePageAuthReturnPath('/'+locale+'/coaching/sessions'+suffix,action,locale),false)
+  }
+ }
+})

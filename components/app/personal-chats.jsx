@@ -10,6 +10,7 @@ import CoachChatPortrait from './coach-chat-portrait'
 import {emptyChatOffer,selectPersonalCoachChatDraft} from '@/lib/app/personal-chats.mjs'
 import {courseView,COURSE_COPY} from './my-page-course-view'
 import CoachCompanion from './coach-companion'
+import CoachChatSignIn from './coach-chat-sign-in'
 import CoachChatTelegram from '../coach-chat-telegram'
 import styles from './personal-chats.module.css'
 
@@ -36,7 +37,7 @@ export default function PersonalChats({locale='en',accountId,authStatus,onAuthRe
   <div className={styles.tabs} role="tablist" aria-label={lang==='ru'?'Чаты':lang==='es'?'Chats':'Chats'}>
    {['coaches','courses'].map(id=><button type="button" key={id} id={'personal-chats-tab-'+id} role="tab" aria-selected={tab===id} aria-controls={'personal-chats-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)} onKeyDown={e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?'coaches':e.key==='End'?'courses':id==='coaches'?'courses':'coaches';setTab(next);document.getElementById('personal-chats-tab-'+next)?.focus()}}>{t[id]}</button>)}
   </div>
-  {guest&&<p className={styles.note}>{t.guest}</p>}
+  {guest&&<><p className={styles.note}>{t.guest}</p><CoachChatSignIn locale={lang}/></>}
   {!guest&&!current&&authStatus!=='unavailable'&&<p role="status" className={styles.note}>{t.loading}</p>}
   {(current?.error||authStatus==='unavailable')&&<p role="alert" className={styles.note}>{t.error} <button type="button" onClick={()=>authStatus==='unavailable'?onAuthRetry?.():setRefresh(n=>n+1)}>{t.retry}</button></p>}
   {partial&&<p role="status" className={styles.note}>{t.partial} <button type="button" onClick={()=>setRefresh(n=>n+1)}>{t.retry}</button></p>}
