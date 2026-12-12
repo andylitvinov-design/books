@@ -1,3 +1,4 @@
+import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -127,11 +128,11 @@ test('coach course sheet has exactly the six owner-approved compact offers and f
   const {programs}=getVisibleCoachPrograms(lang)
   for(const coach of ['mira','max','sofia','alex','merlin','harry','genie']){
    const rows=coachCourseMenuEntries(lang,coach,programs)
-   assert.deepEqual(rows.map(r=>r.id),expected)
+   assert.deepEqual(rows.map(r=>r.id),[...expected,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
    assert.ok(rows.every(r=>r.title&&r.description&&r.art))
    assert.match(rows[0].duration,/^20 /)
    assert.match(rows[1].duration,/^5 /)
-   assert.deepEqual(rows.map(r=>r.count),[1,7,1,1,6,8])
+   assert.deepEqual(rows.map(r=>r.count),[1,7,1,1,6,8,...STANDARD_SCENARIO_GROUP.sessions.map(()=>1),...STANDARD_PROGRAM_GROUPS.map(g=>g.sessions.length)])
    assert.ok(rows.every(r=>r.summary.split(' · ').length===3))
    assert.match(rows[2].duration,/^10–15 /)
    assert.equal(rows[2].price,null)
