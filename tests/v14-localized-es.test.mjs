@@ -14,7 +14,7 @@ import {v14LocalizedEntries} from '../lib/app/personality-v14-localized-entry.mj
 import {v13LibraryHref} from '../lib/app/personality-v13-journey.mjs'
 import {buildExplorerEntries} from '../lib/assessments/test-explorer.js'
 test('23 Spanish versions preserve numeric keys, exact source and server registration gate',()=>{
- assert.equal(defs.length,23);assert.equal(V14_LOCALIZED_IDS.length,48)
+ assert.equal(defs.length,23);assert.equal(V14_LOCALIZED_IDS.length,50)
  const en=buildExplorerEntries({locale:'en',audience:'account'}),es=buildExplorerEntries({locale:'es',audience:'account'})
  const exact=defs.map(d=>({id:d.id,definition:d,content_hash:d.contentHash,status:'published'}))
  const ids=registeredV14LocalizedIds(exact)
