@@ -1,0 +1,50 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {getVisibleCoachPrograms} from '../lib/coach-program-comparison.mjs'
+import {coachCourseLaunchHref,getCoachCourseLaunch} from '../lib/coach-course-launch.mjs'
+import {coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
+import {sexGuidedHref,sexGuidedEntry,sexGuidedSchemeKey} from '../lib/coaching/sex-coaching-guided-catalog.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
+import {isSexCoachingReservedSession} from '../lib/coaching/sex-coaching-protocol-drafts.mjs'
+test('first-class localized listing and eight direct guest exercises preserve held paid and AI admission',()=>{
+ for(const lang of ['en','ru','es']){
+  const programs=getVisibleCoachPrograms(lang).programs
+  const p=programs.find(p=>p.id==='erotic-fantasies')
+  assert.equal(p.count,8);assert.equal(p.durationMinutes,25);assert.equal(p.amount,40);assert.equal(p.currency,'USD');assert.equal(p.available,false)
+  assert.equal(getCoachCourseLaunch(lang,p.id).course.title,p.title)
+  assert.equal(coachCourseOffer(p.id,lang),null)
+  for(const coach of PUBLIC_COACH_PERSONA_IDS){
+   const menu=coachCourseMenuEntries(lang,coach,programs).find(r=>r.id===p.id)
+   assert.equal(menu.href,coachCourseLaunchHref(lang,p.id,coach))
+   assert.ok(menu.href.endsWith('?coach='+encodeURIComponent(coach)))
+   assert.equal(menu.title,({en:'Love Coaching · 18+',ru:'Коучинг любви · 18+',es:'Coaching de amor · 18+'})[lang])
+   assert.equal(menu.count,8);assert.match(menu.summary,/25/);assert.match(menu.summary,/40/)
+  }
+  for(const row of p.rows){
+   const key=sexGuidedSchemeKey(row.id)
+   assert.equal(sexGuidedHref(lang,row.id),'/'+lang+'/coaching/sessions?start='+key)
+   assert.equal(sexGuidedEntry({start:key}).scheme.minutes,25)
+   assert.equal(sexGuidedEntry({start:key,coach:'mira'}),null)
+   assert.ok(isSexCoachingReservedSession(row.id))
+  }
+ }
+ const page=readFileSync(new URL('../app/[locale]/my-coach/programs/[program]/page.jsx',import.meta.url),'utf8')
+ assert.match(page,/if\(program==='erotic-fantasies'\)return <EroticFantasiesLanding/)
+})
+
+test('Love replaces Pro, keeps all coaches and links the portrait CTA to the same program as the compact card',()=>{
+ const catalog=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ const groups=new Function('return ('+catalog.match(/const landingCourseGroups = (\{[\s\S]*?\n\})/)[1]+')')()
+ const topics=new Function('return ('+catalog.match(/const landingTopics=(\{[^\n]+\})/)[1]+')')()
+ assert.deepEqual(groups.love,['express-relax','erotic-fantasies'])
+ assert.equal(groups.pro,undefined);assert.equal(topics.love,undefined)
+ assert.ok(catalog.includes('data-my-coach-love-landing'))
+ assert.ok(catalog.includes('href={catalogCourseHref(loveCourse,selected.id)}'))
+ assert.ok(catalog.includes('love:Heart'))
+ const landing=readFileSync(new URL('../components/erotic-fantasies-landing.jsx',import.meta.url),'utf8')
+ assert.ok(landing.includes("title:'Love Coaching'"))
+ assert.ok(landing.includes('title={t.title}'))
+ assert.ok(landing.includes('AI voice dialogue and paid enrollment are not open'))
+})

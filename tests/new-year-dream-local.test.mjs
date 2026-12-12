@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_RELEASE} from '../lib/coaching/new-year-dream-session.mjs'
 import {newYearDreamBlueprint} from '../lib/coaching/new-year-dream-protocol.mjs'
 import {dreamLocalSteps,dreamLocalNextIndex,dreamLocalAnswerValid,dreamYes,dreamNo,dreamSkip,dreamSkipAck,dreamReturnText,dreamFinishQuestion,dreamFinishText,dreamLocalProtocol,deriveNewYearDreamReview,normalizeNewYearDreamReview,newYearDreamExplicitFinish} from '../lib/coaching/new-year-dream-local.mjs'
@@ -51,4 +52,11 @@ test('local archive reconstructs exact client reviews, not model claims or uncon
  assert.equal(rows.find(r=>r.id==='wish').quote,'Создать творческий проект')
  assert.equal(rows.find(r=>r.id==='practice_consent').methodDecision,'accepted')
  assert.equal(rows.find(r=>r.id==='future_scene').status,'not_explored')
+})
+
+test('the soundtrack never blocks the explicit no-music route',()=>{
+ const source=readFileSync(new URL('../components/new-year-dream-practice.jsx',import.meta.url),'utf8')
+ assert.ok(source.includes("musicAdmission==='available'&&<button"))
+ assert.ok(source.includes("className={musicAdmission==='available'?styles.secondary:styles.primary} data-dream-consent-without-music onClick={()=>chooseConsent(dreamYes(lang),false)}"))
+ assert.ok(source.includes("musicPreference.current=yes&&withMusic===true&&musicAdmission==='available'"))
 })

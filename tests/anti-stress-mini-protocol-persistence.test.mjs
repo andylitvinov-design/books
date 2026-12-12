@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft,nativeRequiredProtocolFields,nativeVisibleProtocolFields,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {recoverNativeJournalOutbox,createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,flushNativeReviewedScope,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeProtocolNavigationBlock,nativeRecoveryProtocolPreview,readNativeCheckpoint,nativeReviewedPresentation} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
-import {recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
+import {createNativeDraftRecorder,recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {nativeVerifiedInformationalField} from '../lib/coaching/native-verified-promotion.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
@@ -456,7 +456,7 @@ test('verified informational promotion requires exact saved raw evidence and nev
   const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...opts,save:async draft=>(note={...draft,revision:draft.revision+1})})
   assert.equal(controller.setEntryCheck(base,{action:'new',source:'automatic'}),true)
   assert.equal(await controller.flush(),true)
-  const applied=new Map(),raw={state:'saved',fullyRetained:true,eventCount:4,recheck:{events:4,rows:[row,gate],fieldEvidence:{[row.fieldId]:{sequence:3},[gate.fieldId]:{sequence:1}},attempts:[{fieldId:row.fieldId,sequence:3,state:'candidate',settled:true},{fieldId:gate.fieldId,sequence:1,state:'candidate',settled:true}]}}
+  const applied=new Map(),raw={state:'saved',fullyRetained:true,eventCount:4,recheck:{scope:recheckNativeDraftHistory(id,spec,[]).scope,events:4,rows:[row,gate],fieldEvidence:{[row.fieldId]:{sequence:3},[gate.fieldId]:{sequence:1}},attempts:[{fieldId:row.fieldId,sequence:3,state:'candidate',settled:true},{fieldId:gate.fieldId,sequence:1,state:'candidate',settled:true}]}}
   assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,true,{...raw,state:'pending'},applied),true)
   assert.equal(controller.status().reviewed.length,0)
   assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,false,raw,applied),true)
@@ -465,7 +465,7 @@ test('verified informational promotion requires exact saved raw evidence and nev
   assert.equal(await controller.flush(),true)
   assert.deepEqual(controller.status().saved,[row])
   const corrected={...row,value:field.options[1].value},next={...base,rows:[corrected]}
-  const later={...raw,eventCount:6,recheck:{events:6,rows:[corrected],fieldEvidence:{[row.fieldId]:{sequence:5}},attempts:[{fieldId:row.fieldId,sequence:5,state:'candidate',settled:true}]}}
+  const later={...raw,eventCount:6,recheck:{scope:raw.recheck.scope,events:6,rows:[corrected],fieldEvidence:{[row.fieldId]:{sequence:5}},attempts:[{fieldId:row.fieldId,sequence:5,state:'candidate',settled:true}]}}
   assert.equal(nativeAutoSaveVerifiedProtocol(spec,next,controller,true,later,applied),true)
   assert.equal(await controller.flush(),true)
   assert.deepEqual(controller.status().saved,[corrected])
@@ -479,11 +479,12 @@ test('verified informational promotion requires exact saved raw evidence and nev
  }
 })
 
-function acknowledgedRaw(spec,events){
+function acknowledgedRaw(spec,events,history=null){
  const meta=normalizeNativeDraft({schema:'HH_NATIVE_DRAFT_V1',sessionId:id,program:spec.program,courseSessionId:spec.courseSessionId,
   coachId:spec.activeCoachId??spec.coachId??spec.resumeCoachId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId??null,chunkIndex:0,
   events:events.map((event,index)=>({sequence:index+1,atMs:Date.parse('2026-12-08T12:00:00Z')+index,...event}))})
  const entry={id:other,revision:1,kind:'note',goalId:null,locale:spec.locale,...opts,tags:['native-draft-v1',id],nativeDraft:meta,text:renderNativeDraft(meta)}
+ history?.push(entry)
  return {state:'saved',fullyRetained:true,eventCount:events.length,recheck:recheckNativeDraftHistory(id,spec,[entry])}
 }
 
@@ -543,6 +544,53 @@ async function automaticFixture(){
  const promote=(events,rows=[row(0)],rawPatch={})=>nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows},controller,true,{...acknowledgedRaw(f.spec,events),...rawPatch},applied)
  return {...f,controller,applied,row,turn,promote,writes,note:()=>note,holdNext:()=>{hold=deferred();return hold}}
 }
+
+test('resuming preserves a declined candidate in the draft without automatically approving it',async()=>{
+ const f=await automaticFixture(),history=[],initial=f.turn(0)
+ const raw=acknowledgedRaw(f.spec,initial,history),row=f.row(0)
+ assert.equal(f.controller.exclude({...f.snapshot,rows:[row]},row.fieldId,row.value,row.status),true)
+ assert.equal(f.promote(initial),true)
+ assert.equal(await f.controller.flush(),true)
+ const restored=f.note()
+ f.controller.close()
+ const recorder=createNativeDraftRecorder({accountId:owner,sessionId:id,spec:f.spec,history,...opts})
+ const controller=createNativeReviewedAutosave({accountId:owner,sessionId:id,spec:f.spec,restored,...opts,
+  save:async draft=>({...draft,revision:draft.revision+1})})
+ assert.deepEqual(recorder.state().recheck.rows,raw.recheck.rows)
+ assert.equal(recorder.state().historicalEventCount,initial.length)
+ assert.ok(controller.status().savedEntryCheck)
+ const save=(state,rows)=>nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows},controller,true,state,new Map())
+ assert.equal(save(recorder.state(),[row]),true)
+ assert.equal(await controller.flush(),true)
+ assert.deepEqual(controller.status().saved,[])
+ const next=acknowledgedRaw(f.spec,[...initial,...f.turn(1)])
+ assert.equal(save({...next,historicalEventCount:recorder.state().historicalEventCount},[f.row(1)]),true)
+ assert.equal(await controller.flush(),true)
+ assert.deepEqual(controller.status().saved,[f.row(1)])
+ controller.close()
+})
+
+test('a late recheck cannot insert or retract an answer in a different session or scenario',async()=>{
+ const f=await automaticFixture(),{controller}=f
+ const first=acknowledgedRaw(f.spec,f.turn(0))
+ const later=acknowledgedRaw(f.spec,[...f.turn(0),{inputRejected:true}])
+ const send=(source,scope)=>nativeAutoSaveVerifiedProtocol(f.spec,f.snapshot,controller,true,
+  {...source,recheck:{...source.recheck,scope}},f.applied)
+ const exact=first.recheck.scope
+ for(const scope of [undefined,...Object.keys(exact).map(k=>({...exact,[k]:k==='sessionId'?other:'mismatched'}))]){
+  assert.equal(send(first,scope),false)
+  assert.equal(send(later,scope),false)
+ }
+ assert.deepEqual(controller.status().reviewed,[])
+ assert.equal(f.promote(f.turn(0)),true)
+ assert.equal(await controller.flush(),true)
+ const writes=f.writes.length
+ assert.equal(send(later,{...exact,sessionId:other}),false)
+ assert.equal(await controller.flush(),true)
+ assert.equal(f.writes.length,writes)
+ assert.deepEqual(controller.status().saved,[f.row(0)])
+ controller.close()
+})
 
 test('acknowledged raw invalidation retracts only automatic information through the existing durable CAS queue',async()=>{
  const f=await automaticFixture(),{controller}=f

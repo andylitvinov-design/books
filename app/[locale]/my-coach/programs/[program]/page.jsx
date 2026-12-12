@@ -1,3 +1,4 @@
+import EroticFantasiesLanding from '@/components/erotic-fantasies-landing'
 import {resolveScenarioModuleRenderer} from '@/components/scenario-module-renderers'
 import {getScenarioModule,scenarioModuleIds} from '@/lib/coaching/scenario-module-catalog.mjs'
 import BrightMindCourse from '@/components/bright-mind-course'
@@ -38,10 +39,11 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
  const query=await searchParams
  if(program==='bright-mind-coaching')return <BrightMindCourse locale={locale} tradition={query?.tradition} course={launch.course}/>
  if(program==='personality-assessment')return <SelfDiscoveryCourse locale={locale} publicId="personality-assessment"/>
+ if(program==='erotic-fantasies')return <EroticFantasiesLanding locale={locale} course={launch.course}/>
  if(NEW_COACH_OFFER_IDS.includes(program))return <PublicCoachProgramLanding locale={locale} course={launch.course} coach={normalizeLaunchCoach(query?.coach)} variant={query?.variant}/>
  if(program==='inner-power')return <InnerPowerCourse locale={locale}/>
  if(launch.course.previewOnly)return <PsychosomaticsCoursePreview locale={locale}/>
- if(program==='express-relax')return <ExpressRelaxCourse locale={locale}/>
+ if(program==='express-relax')return <ExpressRelaxCourse locale={locale} coach={normalizeLaunchCoach(query?.coach)}/>
  if(program==='self-discovery')return <SelfDiscoveryCourse locale={locale}/>
  if(launch.course.id!==program)permanentRedirect(coachCourseLaunchHref(locale,launch.course.id,query?.coach))
  return <MyCoachCourseLaunch key={locale+':'+program+':'+normalizeLaunchCoach(query?.coach)} launch={launch} initialCoach={normalizeLaunchCoach(query?.coach)}/>
