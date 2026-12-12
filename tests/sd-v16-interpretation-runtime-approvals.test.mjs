@@ -2,17 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {combineInterpretationApprovals,RUNTIME_APPROVED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-runtime-approvals.js'
 import {APPROVED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-approved-digests.js'
-import {CATALOG_RU_INTERPRETATION_DIGESTS,CBI_RU_INTERPRETATION_DIGESTS,CFPB_RU_INTERPRETATION_DIGESTS,GAD_PHQ_SHORT_RU_INTERPRETATION_DIGESTS,LEADERSHIP_INTERPRETATION_DIGESTS,SCOPED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-approved-digests-extension.js'
+import {CATALOG_RU_INTERPRETATION_DIGESTS,CBI_RU_INTERPRETATION_DIGESTS,CESD_CATALOG_INTERPRETATION_DIGESTS,CFPB_RU_INTERPRETATION_DIGESTS,GAD_PHQ_SHORT_RU_INTERPRETATION_DIGESTS,LEADERSHIP_INTERPRETATION_DIGESTS,SCOPED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-approved-digests-extension.js'
 import {CATALOG_RU_DEFINITIONS} from '../data/assessments/catalog-ru-20261210.mjs'
 import {CFPB_FINANCIAL_WELLBEING_RU} from '../data/assessments/cfpb-financial-wellbeing-ru-v1.mjs'
 import {GAD_PHQ_SHORT_RU_DEFINITIONS} from '../data/assessments/gad-phq-short-ru-v1.mjs'
 import {CBI_WORK_CLIENT_RU_DEFINITIONS} from '../data/assessments/cbi-work-client-ru-v1.mjs'
+import {CESD_FULL_RU_V1,CESD_SHORT_EN_V1,CESD_SHORT_RU_V1} from '../data/assessments/cesd-localized-editions-v1.mjs'
 import {interpretationRecordApprovalKey} from '../lib/assessments/interpretation-record-integrity.js'
 test('SD V16 runtime approval extends without replacing any sealed historical receipt',()=>{
  assert.equal(Object.keys(SCOPED_INTERPRETATION_DIGESTS).length,118)
  assert.equal(Object.keys(APPROVED_INTERPRETATION_DIGESTS).length,1380)
  assert.equal(Object.keys(LEADERSHIP_INTERPRETATION_DIGESTS).length,2)
- assert.equal(Object.keys(RUNTIME_APPROVED_INTERPRETATION_DIGESTS).length,1552)
+ assert.equal(Object.keys(RUNTIME_APPROVED_INTERPRETATION_DIGESTS).length,1558)
  for(const [k,d] of Object.entries(LEADERSHIP_INTERPRETATION_DIGESTS))assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[k],d)
  for(const [k,d] of Object.entries(APPROVED_INTERPRETATION_DIGESTS))assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[k],d)
  for(const [k,d] of Object.entries(SCOPED_INTERPRETATION_DIGESTS))assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[k],d)
@@ -57,4 +58,12 @@ test('published RU IPIP catalog definitions have two exact report approvals',()=
  })))
  assert.deepEqual(Object.keys(CATALOG_RU_INTERPRETATION_DIGESTS).sort(),expected.sort())
  for(const key of expected)assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[key],CATALOG_RU_INTERPRETATION_DIGESTS[key])
+})
+
+test('all three CES-D editions have both exact report approvals',()=>{
+ const expected=[CESD_FULL_RU_V1,CESD_SHORT_EN_V1,CESD_SHORT_RU_V1].flatMap(definition=>['en','ru'].map(reportLocale=>interpretationRecordApprovalKey({
+  definitionId:definition.id,contentHash:definition.contentHash,interpretationVersion:'2026-10-17.v3',reportLocale,
+ })))
+ assert.deepEqual(Object.keys(CESD_CATALOG_INTERPRETATION_DIGESTS).sort(),expected.sort())
+ for(const key of expected)assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[key],CESD_CATALOG_INTERPRETATION_DIGESTS[key])
 })
