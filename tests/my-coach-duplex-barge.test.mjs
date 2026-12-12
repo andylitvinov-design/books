@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
 import {startCoachRecordedTurn} from '../lib/personal-coaching/coach-recorded-turn.mjs'
 import {createCoachBargeGate,isCoachBargeEcho} from '../lib/personal-coaching/coach-barge-in.mjs'
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
@@ -125,6 +126,32 @@ test('voice loop truly cancels one outgoing stream but preserves the captured cl
  assert.doesNotMatch(ui,/duckCoachVolume|setVolume\?\.\(0\.08\)/)
  assert.match(codec,/destination\|\|audioContext.destination/)
  assert.doesNotMatch(ui,/new WebSocket|MediaRecorder\(|sendBeacon/)
+})
+test('Basic device fallback clears its own probe after cancelling speech and leaves unrelated pauses alone',()=>{
+ const ui=source('components/my-coach-speech-loop.jsx')
+ const callbacks=ui.slice(ui.indexOf('  function setDeviceBargeProbe('),ui.indexOf('  function interruptCoachToListen('))
+ for(const prePaused of [false,true]){
+  const events=[]
+  const speechSynthesis={
+   paused:prePaused,queue:['old'],
+   pause(){events.push('pause');this.paused=true},
+   cancel(){events.push('cancel');this.queue=[]},
+   resume(){assert.deepEqual(this.queue,[],'interrupted speech must be gone before resume');events.push('resume');this.paused=false},
+   speak(text){if(!this.paused)events.push(text)}
+  }
+  const refs=Object.fromEntries([...callbacks.matchAll(/(\w+Ref)\.current/g)].map(m=>[m[1],{current:null}]))
+  refs.activeRef.current=true;refs.generationRef.current=1;refs.speakingRef.current=true
+  refs.utteranceRef.current={};refs.outputMutedRef.current=false
+  const {probe,cancel}=runInNewContext(callbacks+';({probe:setCoachBargeProbe,cancel:cancelOutgoingCoachSpeech})',{window:{speechSynthesis},...refs})
+  probe(1,true)
+  assert.equal(speechSynthesis.paused,true)
+  refs.generationRef.current=2
+  cancel()
+  probe(1,false)
+  speechSynthesis.speak('fresh')
+  assert.deepEqual(events,prePaused?['cancel']:['pause','cancel','resume','fresh'])
+  assert.equal(refs.outputMutedRef.current,false)
+ }
 })
 test('voice reasoning adapts to complexity while Director guard remains authoritative',async()=>{
  const form=source('lib/coaching/generative-persona.mjs')
