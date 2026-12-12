@@ -21,3 +21,23 @@
 .notice{text-align:center;margin:-4px 0 0;font-size:14px;color:#536257}
 .close:focus-visible,.pay:focus-visible,.details:focus-visible{outline:3px solid #29785e;outline-offset:3px}
 @media(max-width:360px){.modal{padding:14px}.hero{padding:12px 8px}.hero p{font-size:16px}.pay,.details{font-size:17px}}
+
+/* The current production course preview uses the approved shared payment card.
+   Scope the dark surface to this explicit preview; future course intro stays unchanged. */
+.modal[data-coach-payment-preview]{background:#0e1612;color:#fff5df;border-color:#36584a;padding:14px}
+.modal[data-coach-payment-preview] .header{margin-bottom:10px}
+.modal[data-coach-payment-preview] .brand svg{color:#e2c17a;flex:none}
+.modal[data-coach-payment-preview] .close{background:#20372d;color:#fff5df;border-color:#547664}
+.modal[data-coach-payment-preview] h2{font-size:clamp(22px,6vw,29px);line-height:1.15;margin:0;overflow-wrap:anywhere}
+.modal[data-coach-payment-preview] .badge{background:#294738;color:#f6e6ba;padding:5px 10px;font-size:13px}
+.modal[data-coach-payment-preview] .summary{background:#20392e;color:#fff5df;margin:0;padding:10px;font-size:15px;overflow-wrap:anywhere}
+.modal[data-coach-payment-preview] .price{padding:0;gap:4px}
+.modal[data-coach-payment-preview] .price span{color:#e9ddc4}
+.modal[data-coach-payment-preview] .price strong{color:#ffe999;font-size:clamp(28px,8vw,38px);max-width:100%;overflow-wrap:anywhere;text-align:center}
+.modal[data-coach-payment-preview] .actions{gap:8px}
+.modal[data-coach-payment-preview] .pay{background:linear-gradient(120deg,#ffe999,#ffba25);color:#281d0b;border-radius:16px;border-color:#e2c17a;font-size:16px}
+.modal[data-coach-payment-preview] .details{background:transparent;color:#fff5df;border:1px solid #719382;border-radius:14px;font-size:14px;min-height:44px}
+.modal[data-coach-payment-preview] :is(.pay,.details) svg{flex:none}
+.modal[data-coach-payment-preview] .notice{color:#e9ddc4;margin:0;line-height:1.4}
+.modal[data-coach-payment-preview] :is(.close,.pay,.details):focus-visible{outline-color:#ffe999}
+@media(max-width:360px){.modal[data-coach-payment-preview]{padding:10px}.modal[data-coach-payment-preview] .brand{font-size:18px;gap:7px}}

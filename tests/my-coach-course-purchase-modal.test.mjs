@@ -38,3 +38,18 @@ test('profile and course sheet use one accessible modal without replacing bound 
  assert.match(css,/max-height:calc\(100dvh - 28px\)/)
  assert.match(css,/min-height:56px/)
 })
+
+test('current course preview uses the approved shared payment-card skin, without enabling sales',()=>{
+ const modal=read('components/my-coach-course-purchase-modal.jsx')
+ const css=read('components/my-coach-course-purchase-modal.module.css')
+ const payment=read('components/my-coach-payment-card.module.css')
+ assert.match(modal,/data-coach-payment-preview/)
+ assert.match(modal,/className=\{payment.paymentCard\} data-coach-payment-card/)
+ assert.match(modal,/<LockKeyhole size=\{28\}/)
+ assert.match(modal,/offer\?<Link[^>]*href=\{courseCartPath\(lang,\[offer\.id\]\)\}/)
+ assert.match(modal,/disabled aria-describedby=\{noticeId\}/)
+ assert.match(modal,/href=\{details\}/)
+ assert.match(css,/\.modal\[data-coach-payment-preview\]/)
+ assert.match(payment,/\.paymentCard \.primary\{[^}]*min-height:56px/)
+ assert.match(payment,/\.paymentCard \.secondary\{[^}]*min-height:44px/)
+})
