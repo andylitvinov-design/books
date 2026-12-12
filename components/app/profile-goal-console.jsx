@@ -7,6 +7,7 @@ import { CheckCircle2, PlayCircle, CalendarDays, ChevronDown, ChevronRight, Clip
 import { appFetch } from '@/lib/app/client-fetch'
 import css from './profile-goal-console.module.css'
 import ProfileProgramRequest from './profile-program-request'
+import AuthorApproachIntro from './author-approach-intro'
 import GoalLandingSections, { GoalLandingSessionDetail } from '@/components/goal-landing-sections'
 import {getPersonalGoalLanding} from '@/lib/goal-landing.mjs'
 import { GOAL_V2_GROUP } from '@/lib/coaching/my-goal-v2.mjs'
@@ -80,7 +81,7 @@ function getStatus(step, value, t) {
   if (value === 100) return t.done
   return t.ready
 }
-export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null, supportFormat = null, formatCards = null, supportSlides = null, supportIntro = null, supportLabel = null, supportTitle = null, supportRequest = undefined, supportContext = "support", goalTradition = "about" }) {
+export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null, supportFormat = null, formatCards = null, supportSlides = null, supportIntro = null, supportLabel = null, supportTitle = null, supportRequest = undefined, supportContext = "support", goalTradition = "about", approachHero = null, presentation = null }) {
   const lang = Object.hasOwn(COPY, locale) ? locale : 'en'
   const t = COPY[lang]
   const landing = LANDING[lang]
@@ -129,12 +130,16 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   const guided=compactLanding?getPersonalGoalLanding(lang,goalTradition):null
   const compact=guided?{...COMPACT_LANDING[lang],...guided.compact}:COMPACT_LANDING[lang]
   const fullTraditionLanding=Boolean(guided&&guided.tradition!=='about')
+  const personalAbout=compactLanding&&guided?.tradition==='about'
+  const approachTitle={en:'Temple Archetypal Coaching',ru:'Храмовый архетипический коучинг',es:'Coaching arquetípico de templo'}[lang]
+  const approachTagline={en:'Achieve your goal',ru:'Достигните своей цели',es:'Alcanza tu meta'}[lang]
   return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)} data-goal-compact={compactLanding || undefined} data-goal-tradition={compactLanding?guided.tradition:undefined}>
-    {showLanding && <header className={css.programHero} id={supportFormat==='pro'?'temple-mysteries-request':undefined} data-goal-program-landing data-profile-space-scenic>
+    {showLanding && <header className={css.programHero} id={supportFormat==='pro'?'temple-mysteries-request':undefined} data-goal-program-landing data-profile-space-scenic data-approach-hero={compactLanding&&guided?.tradition!=='talisman'?'goal':approachHero||undefined}>
       <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{supportLabel?((supportContext==='consulting'?{en:'CONSULTING',ru:'КОНСАЛТИНГ',es:'CONSULTORÍA'}:{en:'SUPPORT',ru:'ПОДДЕРЖКА',es:'APOYO'})[lang]+' · '+supportLabel):landing.label}</p>
-      <h1>{compactLanding?compact.title:supportTitle||coachCourseTitle('goal',lang)}</h1>{compactLanding && <p className={css.heroTagline}>{compact.tagline}</p>}<p className={css.programIntro}>{guided?.compact.intro||supportIntro||landing.intro}</p>
+      <h1>{personalAbout?approachTitle:compactLanding?compact.title:supportTitle||coachCourseTitle('goal',lang)}</h1>{compactLanding && <p className={css.heroTagline}>{personalAbout?approachTagline:compact.tagline}</p>}<p className={css.programIntro}>{guided?.compact.intro||supportIntro||landing.intro}</p>
       <ProfileProgramRequest locale={lang} program="goal" detailsOnly={compactLanding} request={guided?.request||supportRequest} option={guided?guided.compact.tagline:supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
     </header>}
+    {showLanding && (personalAbout||presentation) && <AuthorApproachIntro approach={personalAbout?'goal':presentation} locale={lang}/>}
     {showLanding && supportFormat && !compactLanding && formatCards}
     {!selectedGoalId && goals.length > 1 && <div className={css.goalStrip} aria-label={t.goals}>
       <h2 className={css.stripTitle}><Target size={18} aria-hidden="true" />{t.goals} ({goals.length})</h2>
@@ -231,6 +236,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
       {guided.package.length>0 && <><h2>{guided.packageTitle}</h2>
       <div className={css.guidedPackageGrid}>{guided.package.map(([count,label])=><div key={label}><strong>{count}</strong><span>{label}</span></div>)}</div></>}
       <p className={css.guidedNotice}>{guided.notice}</p>
+      {['greek','egyptian'].includes(guided.tradition)&&<Link className={css.guidedSecondary} href={'/'+lang+'/services?resource=talismans'} prefetch={false} data-personal-goal-talisman-resource><Gem size={18} aria-hidden="true"/>{{en:'Personal talismans',ru:'Персональные талисманы',es:'Talismanes personales'}[lang]}</Link>}
     </section>}
     {showLanding && supportFormat && supportSlides && !compactLanding && <div id={supportFormat!=='basic'?'support-service-details-'+supportFormat:undefined} data-goal-format-slides={supportFormat}>{supportSlides}</div>}
   </section>
