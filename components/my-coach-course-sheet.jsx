@@ -4,11 +4,10 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {BookOpen,ChevronRight,X} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
-import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
-import {coachCourseLaunchHref,courseLaunchPresentation} from '@/lib/coach-course-launch.mjs'
+import {getVisibleCoachPrograms,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
+import {coachCourseMenuEntries} from '@/lib/coaching/my-coach-course-menu.mjs'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
-import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_SECONDS,expressAnalysisHref} from '@/lib/coaching/express-analysis-intake.mjs'
-import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
+import {EXPRESS_ANALYSIS_SECONDS,expressAnalysisHref} from '@/lib/coaching/express-analysis-intake.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 import {clarityMyPageRunHref} from '@/lib/coaching/clarity-resume-scope.mjs'
 import {COURSE_COPY,courseView} from './app/my-page-course-view'
@@ -90,18 +89,26 @@ function RunCard({card,course,personaId,lang}){
       <Link href={daybook} prefetch={false}><BookOpen size={16}/>{card.complete?t.results:t.daybook}</Link></div>
   </article>
 }
-function CourseCatalog({programs,lang,personaId,onPurchase}){
+function CourseCatalog({programs,lang,personaId,onPurchase,newYearEntry}){
   const t=words[lang]
-  const start=({ru:'Пройти курс',en:'Start course',es:'Empezar curso'})[lang]
-  return <section className={styles.section}><h3>{t.explore}</h3>{programs.map(course=>{
-    const offer=coachCourseOffer(course.id,lang),price=offer?new Intl.NumberFormat(lang,{style:'currency',currency:offer.currency}).format(offer.amountMinor/100):course.price
-    return <article className={styles.card} key={course.id}><div className={styles.cardHead}><span className={covers.art} data-art={course.id} aria-hidden="true"/><div><h4>{course.title}</h4>{courseLaunchPresentation(lang,course).duration&&<small>{courseLaunchPresentation(lang,course).duration}</small>}</div></div>
-      <p>{course.description}</p><div className={styles.actions}>{price&&<strong>{offer||course.available?price:t.planned+' · '+price}</strong>}
-      {isPaidCoursePreview(course,lang)&&<button type="button" className={styles.primary} aria-haspopup="dialog" data-coach-course-purchase-trigger={course.id} onClick={()=>onPurchase(course)}>{start}<ChevronRight size={16}/></button>}<Link href={coachCourseLaunchHref(lang,course.id,personaId)} prefetch={false}>{t.details}<ChevronRight size={16}/></Link></div></article>
+  const entries=coachCourseMenuEntries(lang,personaId,programs,newYearEntry)
+  return <section className={styles.catalog} aria-label={t.explore} data-coach-current-course-menu>{entries.map(entry=>{
+    const course=entry.program
+    const paidPreview=entry.href&&['dreams-coaching','advanced-anti-stress'].includes(entry.id)&&isPaidCoursePreview(course,lang)
+    const label=t.details+' · '+entry.title
+    return <article className={styles.catalogRow} key={entry.id} data-coach-course-menu-item={entry.id}>
+      <span className={covers.art} data-art={entry.art} aria-hidden="true"/>
+      <div className={styles.catalogText}><h4>{entry.title}</h4><p>{entry.description}</p><small>{[entry.duration,entry.status].filter(Boolean).join(' · ')}</small></div>
+      {entry.href?(entry.id==='express-coaching'?
+        <a className={styles.topics} data-coach-course-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)} aria-label={label}><ChevronRight size={18} aria-hidden="true"/></a>:
+        paidPreview?<button type="button" className={styles.catalogAction} aria-label={label} aria-haspopup="dialog" data-coach-course-purchase-trigger={course.id} onClick={()=>onPurchase({...course,title:entry.title,description:entry.description})}><ChevronRight size={18} aria-hidden="true"/></button>:
+        <Link className={styles.catalogAction} href={entry.href} prefetch={false} aria-label={label}><ChevronRight size={18} aria-hidden="true"/></Link>):null}
+    </article>
   })}</section>
 }
-export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,allowance,onClose,canMeet,onMeet,onTopics,nativeVoiceNotice}){
+export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,allowance,onClose,canMeet,onMeet,onTopics,nativeVoiceNotice,newYearEntry=null}){
   const ref=useRef(null),t=words[lang],{programs}=getVisibleCoachPrograms(lang),sessions=mode==='sessions'
+  const historyCourse=accountId?getCoachProgramComparison(lang).programs.find(course=>course.id==='clarity'):null
   const [purchaseCourse,setPurchaseCourse]=useState(null)
   useEffect(()=>{ref.current?.showModal()},[])
   const portrait={harry:'harry-soft-still.webp',genie:'genie-calm-loop-poster.webp',caesar:'caesar-emblem.svg'}[personaId]||personaId+'-still.webp'
@@ -111,10 +118,9 @@ export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,a
     const rect=event.currentTarget.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)ref.current.close()
   }}><header className={styles.header}><h2 id={'coach-sheet-'+mode}>{sessions?t.sessions:t.courses}</h2><button type="button" aria-label={t.close} onClick={()=>ref.current.close()}><X size={22}/></button></header>
     <CoachingDailyAllowance value={allowance}/>
-    {!sessions&&['mira','max','sofia','alex','merlin','harry','genie'].includes(personaId)&&<a className={styles.topics} data-coach-course-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)}><span>{EXPRESS_ANALYSIS_COPY[lang].title} · {EXPRESS_ANALYSIS_COPY[lang].duration}</span><ChevronRight size={16}/></a>}
     {sessions&&nativeVoiceNotice&&<p id="hh-sheet-native-voice">{nativeVoiceNotice}</p>}
-    {sessions?<div className={styles.coach}><img src={'/images/holistic-house/my-coach-motion/'+portrait} width="60" height="68" alt=""/><div><strong>{name}</strong><button type="button" disabled={!canMeet} aria-describedby={nativeVoiceNotice?'hh-sheet-native-voice':undefined} onClick={onMeet}>{coachCourseTitle('acquaintance',lang)}<ChevronRight size={16}/></button></div></div>:<CourseCatalog programs={programs} lang={lang} personaId={personaId} onPurchase={setPurchaseCourse}/>}
-    <RunHistory key={accountId||'guest'} accountId={accountId} course={programs.find(course=>course.id==='clarity')} completed={!sessions} lang={lang} personaId={personaId}/>
+    {sessions?<div className={styles.coach}><img src={'/images/holistic-house/my-coach-motion/'+portrait} width="60" height="68" alt=""/><div><strong>{name}</strong><button type="button" disabled={!canMeet} aria-describedby={nativeVoiceNotice?'hh-sheet-native-voice':undefined} onClick={onMeet}>{coachCourseTitle('acquaintance',lang)}<ChevronRight size={16}/></button></div></div>:<CourseCatalog programs={programs} lang={lang} personaId={personaId} onPurchase={setPurchaseCourse} newYearEntry={newYearEntry}/>}
+    <RunHistory key={accountId||'guest'} accountId={accountId} course={historyCourse} completed={!sessions} lang={lang} personaId={personaId}/>
     {sessions&&onTopics&&<button type="button" className={styles.topics} onClick={onTopics}>{t.topics}<ChevronRight size={16}/></button>}
   </dialog>{purchaseCourse&&<MyCoachCoursePurchaseModal key={purchaseCourse.id+':'+lang} course={purchaseCourse} lang={lang} personaId={personaId} onClose={()=>setPurchaseCourse(null)}/>}</>
 }

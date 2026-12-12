@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {v13JournalEditionAllowed} from '../lib/app/personality-v13-journal-admission.mjs'
+import {buildExplorerEntries} from '../lib/assessments/test-explorer.js'
+import {v13LibraryHref} from '../lib/app/personality-v13-journey.mjs'
 import {V14_COURSE_SLOTS as currentSlots} from '../lib/app/personality-v14-course.mjs'
 import {PERSONALITY_ASSESSMENT_V13_SLOTS as slots} from '../lib/app/personality-assessment-v13.mjs'
 import {getDefinitionById,provenance} from '../lib/assessments/definitions.js'
@@ -82,4 +85,28 @@ test('mobile introduction leads with the localized construct, uses scoped art an
  assert.match(player,/instrumentLanguage\[pin.locale\]/)
  assert.match(player,/next.slot.definitionKey==='ipip-via-r-zest-4'\?intro.zest/)
  assert.match(player,/next.slot.definitionKey==='phq-9'/)
+})
+
+test('Zest receipt admission matches the published exact RU and ES editions, not the English fallback',async()=>{
+ const zest=currentSlots.find(s=>s.definitionKey==='ipip-via-r-zest-4')
+ for(const locale of ['ru','es']){
+  const p=zest.pins.find(p=>p.locale===locale),d=getDefinitionById(p.id)
+  const published={id:p.id,status:'published',content_hash:d.contentHash,definition:d}
+  assert.equal(v13LibraryHref(zest,p,locale,buildExplorerEntries({locale,audience:'account'})),null)
+  const db={query:async(sql,params)=>{
+   assert.match(sql,/from app\.assessment_versions where id=\$1/)
+   assert.deepEqual(params,[p.id])
+   return {rows:[published]}
+  }}
+  assert.equal(await v13JournalEditionAllowed(db,zest,p),true,locale)
+  for(const rows of [[],[{...published,status:'draft'}],[{...published,content_hash:'wrong'}],[{...published,definition:{...d,title:'wrong'}}]]){
+   assert.equal(await v13JournalEditionAllowed({query:async()=>({rows})},zest,p),false,locale)
+  }
+ }
+ const en=zest.pins.find(p=>p.locale==='en')
+ assert.equal(await v13JournalEditionAllowed({query:async()=>{throw Error('unexpected query')}},zest,en),true)
+ assert.equal(await v13JournalEditionAllowed({},zest,undefined),false)
+ const guard=readFileSync(new URL('../lib/app/personality-v13-journal-guard.js',import.meta.url),'utf8')
+ assert.match(guard,/await v13JournalEditionAllowed\(db,slot,pin\)/)
+ assert.match(guard,/v13ReceiptMatchesRun\(data,row,actor.id\)/)
 })

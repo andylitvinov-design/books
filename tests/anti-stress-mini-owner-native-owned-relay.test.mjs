@@ -143,15 +143,21 @@ test('red hangup keeps ended status and waits for the owned receipt before leavi
  const r={accountId:'owner'},task=finish(r,socket)
  assert.equal(finish(r,socket),task)
  assert.deepEqual(sent,[{type:'hh_native_relay_stop'}])
- const navigate=new Function('currentView','viewRef','active','window','href','return (async()=>{'+panel.slice(panel.indexOf('   if(currentView?.relayClosing)'),panel.indexOf('  }catch{if(viewRef.current===currentView)setEndError'))+'})()')
+ const navigate=new Function('currentView','viewRef','active','window','href','action','setSessionSwitchRetry','return (async()=>{'+panel.slice(panel.indexOf('   if(currentView?.relayClosing)'),panel.indexOf('  }catch{if(viewRef.current===currentView)setEndError'))+'})()')
  const events=[]
- const leaving=navigate(r,{current:r},{current:null},{location:{assign:path=>events.push(path)}},'/en/my-coach')
+ const leaving=navigate(r,{current:r},{current:null},{location:{assign:path=>events.push(path)}},'/en/my-coach','switch',()=>assert.fail('unrelated retry reset'))
  await Promise.resolve()
  assert.deepEqual(events,[])
  socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'hh_native_relay_end',released:true})}))
  assert.equal(await task,true)
  await leaving
  assert.deepEqual(events,['/en/my-coach'])
+ const sessionEvents=[]
+ const win={location:{assign:path=>sessionEvents.push(path)}}
+ await navigate(r,{current:r},{current:null},win,'/en/coaching/sessions','session-type',value=>sessionEvents.push(value))
+ assert.deepEqual(sessionEvents,[null,'/en/coaching/sessions'])
+ await navigate(r,{current:r},{current:{}},win,'/en/coaching/sessions','session-type',()=>assert.fail('stale navigation'))
+ assert.deepEqual(sessionEvents,[null,'/en/coaching/sessions'])
 })
 
 
