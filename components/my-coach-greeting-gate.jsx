@@ -202,7 +202,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const entryInput=id=>({accountSaving,ready:resumeLookupReady,busy:resumeBusy,error:resumeError,cursor:resumeCursor,items:savedSessions,topic:id,personaId,courseRunId,boundStart,canResume})
  const [expanded,setExpanded]=useState(false)
  const [settingsOpen,setSettingsOpen]=useState(false)
- const [favoriteIds,setFavoriteIds]=useState([])
+ // Keep the SSR favorite visible but non-interactive until storage is restored.
+ const [favoriteIds,setFavoriteIds]=useState(null)
  const [shareStatus,setShareStatus]=useState('')
  const profileUi=profileWords[lang]
  useEffect(()=>{
@@ -213,10 +214,12 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  },[])
  useEffect(()=>setShareStatus(''),[personaId,lang])
  const profileFavoriteAvailable=PUBLIC_COACH_PERSONA_IDS.includes(personaId)
+ const profileFavoriteReady=playerReady&&favoriteIds!==null
+ const profileFavoriteSelected=favoriteIds?.includes(personaId)??false
  const profileTopics=[...new Set([persona?.topic,...(persona?.related||[])])].filter(id=>profileUi.topics[id]).slice(0,3)
  function toggleProfileFavorite(){
-   if(!profileFavoriteAvailable)return
-   const next=favoriteIds.includes(personaId)?favoriteIds.filter(id=>id!==personaId):[...favoriteIds,personaId].slice(-8)
+   if(!profileFavoriteAvailable||!profileFavoriteReady)return
+   const next=profileFavoriteSelected?favoriteIds.filter(id=>id!==personaId):[...favoriteIds,personaId].slice(-8)
    setFavoriteIds(next)
    try{window.localStorage.setItem(PROFILE_FAVORITES_KEY,JSON.stringify(next))}catch{/* Keep the in-memory choice when storage is unavailable. */}
  }
@@ -677,9 +680,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          <button type="button" className={styles.coachArrow} data-coach-greeting-next onClick={()=>switchCoach(1)} aria-label={t.next}><ChevronRight size={25} aria-hidden="true"/></button></>}
          {!profilePresentation&&(phase==='preview'||phase==='paused')&&greetingPlay}
          {profilePresentation&&<div className={styles.profileRail} data-coach-profile-rail>
-           {profileFavoriteAvailable&&<button type="button" data-coach-profile-favorite aria-label={profileUi.favorite} aria-pressed={favoriteIds.includes(personaId)} onClick={toggleProfileFavorite}><Heart size={23} fill={favoriteIds.includes(personaId)?'currentColor':'none'} aria-hidden="true"/></button>}
-           <button type="button" data-coach-profile-share aria-label={profileUi.share} onClick={()=>void shareProfile()}><Share2 size={23} aria-hidden="true"/></button>
-           <button type="button" data-coach-settings-trigger aria-haspopup="dialog" aria-expanded={settingsOpen} aria-label={settingsLabel} onClick={()=>setSettingsOpen(true)}><SlidersHorizontal size={23} aria-hidden="true"/></button>
+           {profileFavoriteAvailable&&<button type="button" data-coach-profile-favorite disabled={!profileFavoriteReady} aria-label={profileUi.favorite} aria-pressed={profileFavoriteSelected} onClick={toggleProfileFavorite}><Heart size={23} fill={profileFavoriteSelected?'currentColor':'none'} aria-hidden="true"/></button>}
+           <button type="button" data-coach-profile-share disabled={!playerReady} aria-label={profileUi.share} onClick={()=>void shareProfile()}><Share2 size={23} aria-hidden="true"/></button>
+           <button type="button" data-coach-settings-trigger disabled={!playerReady} aria-haspopup="dialog" aria-expanded={settingsOpen} aria-label={settingsLabel} onClick={()=>setSettingsOpen(true)}><SlidersHorizontal size={23} aria-hidden="true"/></button>
          </div>}
        </div>
        <fieldset className={styles.overlay} disabled={!playerReady} aria-label={label}>

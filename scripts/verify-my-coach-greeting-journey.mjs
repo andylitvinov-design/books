@@ -292,11 +292,16 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.ok(chatBox.height>=44&&chatBox.x+chatBox.width<=frame.x+frame.width+2,'Talk touch target fits inside profile')
       const favorite=sideRail.locator('[data-coach-profile-favorite]')
       if(await favorite.count()){
+        // A server-visible button must wait for the real client handler and
+        // restored storage; the first enabled tap must persist without a retry.
+        await sideRail.locator('[data-coach-profile-favorite]:enabled').waitFor({state:'visible'})
         const was=await favorite.getAttribute('aria-pressed')
-        await favorite.click()
-        assert.equal(await favorite.getAttribute('aria-pressed'),was==='true'?'false':'true')
-        await favorite.click()
-        assert.equal(await favorite.getAttribute('aria-pressed'),was)
+        for(const expected of [was==='true'?'false':'true',was]){
+          await favorite.click()
+          await sideRail.locator('[data-coach-profile-favorite][aria-pressed="'+expected+'"]').waitFor({state:'attached',timeout:5000})
+          assert.equal(await favorite.getAttribute('aria-pressed'),expected)
+          assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem('hh-my-coach-favorites-v1')||'[]').includes(id),personaId),expected==='true')
+        }
       }
       // Check both arrow controls and React touch-event wiring in Chromium/WebKit.
       // These are synthetic DOM touch sequences, not a physical iPhone gesture.
