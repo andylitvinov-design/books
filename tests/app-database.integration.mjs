@@ -145,6 +145,45 @@ before(async () => {
   }
 })
 after(closeDatabase)
+test('new profile saves once, reloads settings and rejects a stale consent change from another tab', async () => {
+  const id = randomUUID(), session = randomUUID(), user = actor(id, session)
+  const db = await adminClient()
+  try {
+    await db.query('insert into auth.users(id,email) values($1,$2)', [id, 'new-profile@example.invalid'])
+    await db.query('insert into auth.sessions(id,user_id) values($1,$2)', [session, id])
+    const [first, concurrent] = await Promise.all([repo.ensureAccount(user), repo.ensureAccount(user)])
+    assert.equal(first.onboardingState, 'new')
+    assert.deepEqual(first, concurrent)
+    const initial = { adult: true, necessary: true, marketing: false, displayName: 'Новый профиль', uiLocale: 'ru', timezone: 'America/Toronto', goal: 'resource' }
+    await assert.rejects(repo.onboarding(user, { ...initial, necessary: false }), { code: 'CONSENT_REQUIRED' })
+    assert.equal((await repo.bootstrap(user)).account.onboardingState, 'new')
+    const active = await repo.onboarding(user, initial)
+    assert.equal(active.onboardingState, 'active')
+    assert.deepEqual(await repo.onboarding(user, { ...initial, marketing: true }), active)
+    const firstView = await repo.bootstrap(user)
+    assert.equal(firstView.consents.filter(e => e.purpose === 'marketing').length, 1)
+    assert.equal(firstView.consents.find(e => e.purpose === 'marketing').accepted, false)
+    const edits = { displayName: ' Second name ', uiLocale: 'en', timezone: 'Europe/Madrid', goal: 'business',
+      marketing: true, expectedRevision: firstView.account.preferencesRevision }
+    const saved = await repo.preferences(user, edits)
+    assert.equal(saved.accountId, id)
+    assert.notEqual(saved.preferencesRevision, edits.expectedRevision)
+    const secondView = await repo.bootstrap(user)
+    assert.equal(secondView.account.preferencesRevision, saved.preferencesRevision)
+    assert.equal(secondView.account.displayName, 'Second name')
+    for (const field of ['uiLocale', 'timezone', 'goal']) assert.equal(secondView.account[field], edits[field])
+    const current = { ...edits, expectedRevision: saved.preferencesRevision }
+    await repo.preferences(user, { ...current, marketing: false })
+    await assert.rejects(repo.preferences(user, current), { code: 'REVISION_CONFLICT' })
+    const reloaded = await repo.bootstrap(user)
+    assert.deepEqual(reloaded.consents.filter(e => e.purpose === 'marketing').map(e => e.accepted), [false, true, false])
+    assert.equal((await repo.bootstrap(b)).account.displayName, 'Synthetic')
+  } finally {
+    await db.query('delete from auth.users where id=$1', [id])
+    await db.end()
+  }
+})
+
 test('authenticated Clarity greeting reads the migrated owner catalog while writes are disabled',t=>verifyClarityGreetingReads(t,config,a,b))
 test('coaching report storage enforces owner RLS, immutable versions and deletion tombstones',async()=>{
   const db=await adminClient()
