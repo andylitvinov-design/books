@@ -9,9 +9,9 @@ import {createCoachProtocolGate,coachProtocolGateNext,transitionCoachProtocolGat
 import {coachFormatSourceInventory,stageCoachFormatSources} from '../lib/coaching/coach-format-source-stage.mjs'
 import {coverage} from '../lib/coaching/protocol-coverage.mjs'
 const templates=sexCoachingProtocolDraftTemplates()
-test('all 35 candidates preserve source identity, localized questions, and held choice/rating-only admission',()=>{
+test('all 43 candidates preserve source identity, localized questions, and held choice/rating-only admission',()=>{
  assert.deepEqual(templates.map(t=>t.sessionId),SEX_GUIDED_IDS)
- assert.equal(new Set(templates.map(t=>t.sessionId)).size,35)
+ assert.equal(new Set(templates.map(t=>t.sessionId)).size,43)
  for(const t of templates){
   assert.equal(validateProtocolTemplate(t),t)
   assert.ok(isSexCoachingReservedSession(t.sessionId))
@@ -90,10 +90,10 @@ test('explicit source staging is immutable, idempotent and does not change heads
  assert.deepEqual(coachFormatSourceInventory(options),templates)
  assert.throws(()=>coachFormatSourceInventory({family:'unknown'}),/MODE_INVALID/)
  await assert.rejects(stageCoachFormatSources(f.db,{...options,verifyOnly:true}),/CONTENT_MISMATCH/)
- assert.deepEqual(await stageCoachFormatSources(f.db,options),{mode:'stage',sources:35,inserted:35,admitted:0,headsChanged:0})
- assert.deepEqual(await stageCoachFormatSources(f.db,options),{mode:'stage',sources:35,inserted:0,admitted:0,headsChanged:0})
+ assert.deepEqual(await stageCoachFormatSources(f.db,options),{mode:'stage',sources:43,inserted:43,admitted:0,headsChanged:0})
+ assert.deepEqual(await stageCoachFormatSources(f.db,options),{mode:'stage',sources:43,inserted:0,admitted:0,headsChanged:0})
  const offset=f.calls.length
- assert.deepEqual(await stageCoachFormatSources(f.db,{...options,verifyOnly:true}),{mode:'verify',sources:35,inserted:0,admitted:0,headsChanged:0})
+ assert.deepEqual(await stageCoachFormatSources(f.db,{...options,verifyOnly:true}),{mode:'verify',sources:43,inserted:0,admitted:0,headsChanged:0})
  assert.ok(f.calls.slice(offset).every(sql=>sql.startsWith('select ')))
  assert.ok(!f.calls.some(sql=>/^(insert into|update|delete from) app_private.protocol_template_heads/.test(sql)))
  const t=templates[0],key=JSON.stringify([t.sessionId,t.releaseId,t.templateVersion])
@@ -105,7 +105,7 @@ test('explicit source staging is immutable, idempotent and does not change heads
 })
 test('coverage includes editorial drafts and runtime lookup fails closed before database access',()=>{
  const report=coverage({authored:[],drafts:templates,heads:[],validate:validateProtocolTemplate})
- assert.equal(report.summary['draft-not-admitted'],35)
+ assert.equal(report.summary['draft-not-admitted'],43)
  const t=templates[0]
  const changed=coverage({authored:[],drafts:templates,heads:[{session_id:t.sessionId,release_id:t.releaseId,version:t.templateVersion,payload:t}],validate:validateProtocolTemplate})
  assert.equal(changed.summary['unexpected-draft-head'],1)

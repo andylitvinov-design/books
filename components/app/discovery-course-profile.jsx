@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
 import Link from 'next/link'
+import {businessResultHref} from '@/lib/app/business-course-navigation.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import styles from './discovery-course-profile.module.css'
 const COPY={
@@ -38,7 +39,7 @@ export default function DiscoveryCourseProfile({locale,courseId,release,revision
    {profile&&<><div className={styles.metrics}><p><strong>{profile.coverage.measured}/{profile.coverage.tests}</strong><small>{t.tests}</small></p><p><strong>{profile.coverage.confirmedPractices}/{profile.coverage.practices}</strong><small>{t.practices}</small></p></div>{profile.coverage.measured===0&&<p>{t.noData}</p>}</>}
   </section>
   {profile?.modules.map(m=><section className={styles.panel} key={m.id}><h2>{m.title}</h2><p>{t.tests}: {m.coverage.measured}/{m.coverage.tests} · {t.practices}: {m.coverage.confirmedPractices}/{m.coverage.practices}</p>
-   {m.lessons.map(l=><details key={l.id} className={styles.lesson}><summary>{l.number}. {l.title} · {l.coverage.measured}/{l.coverage.tests}</summary>{l.activities.map(a=><article className={styles.activity} key={a.placementId}><h3>{a.title}</h3>{a.kind!=='assessment'?<p>{a.completed?t.done:t.pending}</p>:a.completed?<>{a.scales.map((s,index)=><Scale key={s.key} scale={s} locale={locale} t={t} index={index} total={a.scales.length} title={a.title}/>)}<Link href={'/'+locale+'/app/results/'+encodeURIComponent(a.result.id)} prefetch={false}>{t.open}</Link></>:<p>{a.available?t.notMeasured:t.unavailable}</p>}{a.retakeInProgress&&<p>{t.retake}</p>}</article>)}</details>)}
+   {m.lessons.map(l=><details key={l.id} className={styles.lesson}><summary>{l.number}. {l.title} · {l.coverage.measured}/{l.coverage.tests}</summary>{l.activities.map(a=><article className={styles.activity} key={a.placementId}><h3>{a.title}</h3>{a.kind!=='assessment'?<p>{a.completed?t.done:t.pending}</p>:a.completed?<>{a.scales.map((s,index)=><Scale key={s.key} scale={s} locale={locale} t={t} index={index} total={a.scales.length} title={a.title}/>)}<Link href={businessResultHref(locale,a.result.id,l.number)} prefetch={false}>{t.open}</Link></>:<p>{a.available?t.notMeasured:t.unavailable}</p>}{a.retakeInProgress&&<p>{t.retake}</p>}</article>)}</details>)}
   </section>)}
  </main>
 }

@@ -1,3 +1,4 @@
+import {canAutoEnterStandardScenario} from '../lib/coaching/standard-scenario-public.mjs'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -127,7 +128,7 @@ test('ordinary My Coach starts a new encounter despite saved drafts and waits fo
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',calls=[],trainingResets=[],dismissals=[]
  const prior={id:'old-protocol',courseSessionId:'introductory',personaId:'mira'}
- const context={businessRunId:null,courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,clarityDay:null,draftMountedRef:{current:true},
+ const context={canAutoEnterStandardScenario,businessRunId:null,courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,clarityDay:null,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:{owner,item:prior},resumeList:{owner,items:[prior]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
   canResumeWithSelectedCoach:()=>true,restorePrivateDraft:()=>assert.fail('explicit new conversation must not restore an archived draft'),
   setDraftRecovery:value=>{context.draftRecovery=value;dismissals.push(value)},
@@ -184,7 +185,7 @@ test('fresh paid Business S00 uses the server lesson identity and refuses a stal
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',id='business_daybook_3',protocolId='123e4567-e89b-42d3-a456-426614174333',scopes=[],trainingResets=[]
  const businessBinding={runId:'paid-repeat',courseSessionId:id,protocolId,courseScenarioVersion:'sold-version'}
- const context={clarityCourseId:()=>null,clarityDay:null,goalTopic:null,courseRunId:null,businessRunId:businessBinding.runId,initialBusinessCourseId:id,entryKindFor:()=>'course',
+ const context={canAutoEnterStandardScenario,clarityCourseId:()=>null,clarityDay:null,goalTopic:null,courseRunId:null,businessRunId:businessBinding.runId,initialBusinessCourseId:id,entryKindFor:()=>'course',
   protocolOwnerRef:{current:owner},personaId:'mira',clarityCourseDay:()=>false,
   resumeBusy:false,resumeError:false,resumeList:{owner,items:[],businessCompleted:false,businessBinding},
   isMyCoachProtocolId:value=>value===protocolId,freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},

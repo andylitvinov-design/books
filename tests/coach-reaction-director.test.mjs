@@ -338,7 +338,7 @@ test('presentation contexts use a stable source independent of greeting audio an
  const layers=read('components/coach-presentation-layers.jsx')
  const css=read('components/my-coach-motion-media.module.css')
  assert.ok(motion.includes('presentationActive?<CoachPresentationLayers key={personaId}'))
- assert.ok(layers.includes("loop={videoRole==='presence'} playsInline preload={!src?'none':videoRole==='opening'?'auto':'metadata'}"))
+ assert.ok(layers.includes("loop={videoRole==='presence'} playsInline preload={!src?'none':(videoRole==='opening'||publicGreeting&&videoRole===role)?'auto':'metadata'}"))
  assert.ok(layers.includes('onLoadedMetadata={event=>metadata(event.currentTarget,clip,videoRole)}'))
  assert.ok(layers.includes("layer(opening,'opening',openingRef)"))
  assert.ok(layers.includes("layer(presence,'presence',presenceRef)"))

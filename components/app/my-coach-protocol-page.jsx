@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,useCallback} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
+import {readOwnerProtocol} from '@/lib/app/owner-protocol-reader.mjs'
 import {protocolPageHref,protocolPageSelection,sameProtocolPageRevision} from '@/lib/app/my-coach-protocol-page.mjs'
 import {readNativeProtocolPageJournal} from '@/lib/coaching/native-protocol-page.mjs'
 import {createJournalSessionGuard} from '@/lib/app/daybook-session-guard.mjs'
@@ -17,16 +18,7 @@ const copy={
  ru:{title:'Протокол сессии',back:'К моим сессиям',loading:'Проверяем доступ к протоколу…',login:'Войти через Google',private:'Войдите в аккаунт, в котором сохранена сессия.',unavailable:'Протокол недоступен. Проверьте аккаунт или обновите страницу.',retry:'Обновить',saved:'Утверждённый протокол',draft:'Проверьте сохранённую часть диалога. Утверждение отчёта не означает завершение всего курса.',active:'Сессия ещё активна. Завершите её перед утверждением.',goal:'Моя цель',summary:'Мой итог',step:'Мой следующий шаг',you:'Вы',coach:'Коуч',error:'Не удалось подтвердить сохранение. Проверьте актуальное состояние протокола.',ok:'Протокол сохранён и проверен.',empty:'Не указано',changed:'Протокол изменился или доступ не подтверждён. Обновите страницу.'},
  en:{title:'Session protocol',back:'My sessions',loading:'Verifying protocol access…',login:'Sign in with Google',private:'Sign into the account where your session was saved.',unavailable:'Protocol unavailable. Check your account or refresh.',retry:'Refresh',saved:'Approved protocol',draft:'Review the saved part of the conversation. Approving the report does not complete the entire course.',active:'The session is still active. Finish it before approval.',goal:'My goal',summary:'My takeaway',step:'My next step',you:'You',coach:'Coach',error:'Could not verify the save. Check the current protocol state.',ok:'Protocol saved and verified.',empty:'Not specified',changed:'The protocol changed or access was not verified. Refresh the page.'},
  es:{title:'Protocolo de sesión',back:'Mis sesiones',loading:'Verificando acceso…',login:'Entrar con Google',private:'Entra en la cuenta donde guardaste la sesión.',unavailable:'Protocolo no disponible. Comprueba tu cuenta o actualiza.',retry:'Actualizar',saved:'Protocolo aprobado',draft:'Revisa la parte guardada de la conversación. Aprobar el informe no completa todo el curso.',active:'La sesión sigue activa. Termínala antes de aprobar.',goal:'Mi objetivo',summary:'Mi conclusión',step:'Mi próximo paso',you:'Tú',coach:'Coach',error:'No se pudo verificar el guardado. Comprueba el estado actual.',ok:'Protocolo guardado y verificado.',empty:'Sin especificar',changed:'El protocolo cambió o no se verificó el acceso. Actualiza.'}}
-async function read(id,accountId,signal){
- try{return await appFetch('my-coach/protocol?view=page&id='+id,undefined,'GET',{accountId,signal})}
- catch(error){
-  if(error?.status!==404||error?.code!=='MY_COACH_PROTOCOL_NOT_FOUND')throw error
-  // Only an exact authenticated archive miss may fall back to a canonical
-  // journal protocol. Ordinary notes are excluded by the strict selection.
-  const result=await appFetch('daybook-journal?id='+id,undefined,'GET',{accountId,signal})
-  return {kind:'journal',entry:result.entry}
- }
-}
+const read=(id,accountId,signal)=>readOwnerProtocol(appFetch,id,accountId,signal)
 const nativeCopy={
  ru:{title:'Сохранённая голосовая практика',closed:'Диалог закрыт',unfinished:'Незавершённая запись',notice:'Это учебная запись и личная самооценка, если она была сохранена. Не утверждённый персональный терапевтический протокол и не подтверждение прохождения курса.'},
  en:{title:'Saved voice practice',closed:'Dialogue closed',unfinished:'Unfinished record',notice:'This is a practice record and optional private self-rating. It is not an approved personal therapy protocol or proof of course completion.'},
