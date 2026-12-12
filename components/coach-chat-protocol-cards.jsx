@@ -7,6 +7,7 @@ import {FileText,RefreshCw} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
 import {CHAT_PROTOCOL_LIMIT,validCoachProtocolCard} from '@/lib/app/coach-chat-protocol-cards.mjs'
+import CoachChatTelegram from './coach-chat-telegram'
 import styles from './coach-chat-protocol-cards.module.css'
 
 const CoachProtocolPreview=lazy(()=>import('./coach-protocol-preview'))
@@ -86,8 +87,8 @@ export default function CoachChatProtocolCards({accountId,coachId,locale='en',re
  const cards=current.cards.filter(row=>row.id!==currentDraftId||!inSession&&row.state!=='draft')
  if(inSession&&current.phase==='locked')return <p role="alert">{h.locked}</p>
  if(current.phase==='locked'||!inSession&&current.phase==='ready'&&!cards.length&&!current.partial)return null
- return <section className={styles.root} data-coach-chat-protocol-cards aria-label={t.heading}>
-  <div className={styles.heading}><strong>{t.heading}</strong><button type="button" aria-label={t.refresh} title={t.refresh} disabled={current.phase==='loading'} onClick={()=>setRetry(n=>n+1)}><RefreshCw size={17} aria-hidden="true"/></button></div>
+ const content=<>
+  <div className={styles.heading}><span>{t.refresh}</span><button type="button" aria-label={t.refresh} title={t.refresh} disabled={current.phase==='loading'} onClick={()=>setRetry(n=>n+1)}><RefreshCw size={17} aria-hidden="true"/></button></div>
   {current.phase==='loading'&&<p role="status">{t.loading}</p>}
   {current.phase==='error'&&<p role="alert">{t.error} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.refresh}</button></p>}
   {inSession&&current.phase==='ready'&&!cards.length&&!current.partial&&<p role="status">{h.empty}</p>}
@@ -98,9 +99,16 @@ export default function CoachChatProtocolCards({accountId,coachId,locale='en',re
      <CoachProtocolPreview key={scope+':'+row.id+':'+currentDraftId} accountId={accountId} card={row} currentId={currentDraftId} locale={lang}/>
     </Suspense>}
     {(!inSession||selected===row.id)&&<Link target="_blank" rel="noopener noreferrer" href={protocolPageHref(lang,row.id)+(row.state==='draft'?'':'#protocol-correction')} prefetch={false}>{t.open} ({h.newTab})</Link>}
+    {!inSession&&<CoachChatTelegram accountId={accountId} locale={lang} protocolId={row.id}/>}
    </div>
   </article>)}
   {current.partial&&<p role="status">{t.partialHistory} <Link target="_blank" rel="noopener noreferrer" href={'/'+lang+'/app/my-coaching-plan?tab=reports'} prefetch={false}>{t.archive} ({h.newTab})</Link></p>}
   {cards.length>0&&<small>{t.note}</small>}
+ </>
+ return <section className={styles.root} data-coach-chat-protocol-cards aria-label={t.heading}>
+  {inSession?<><strong>{t.heading}</strong>{content}</>:<details className={styles.archive}>
+   <summary>{t.heading}{cards.length?' · '+cards.length:''}</summary>
+   {content}
+  </details>}
  </section>
 }

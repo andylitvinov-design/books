@@ -21,3 +21,8 @@
 .preview p,.preview dd{margin:4px 0 12px;white-space:pre-wrap}
 .preview dt{font-weight:650}
 .preview summary{min-height:44px;align-content:center;cursor:pointer}
+
+.archive{color:#143d3a;background:#fffcf7;border-radius:14px;max-height:45dvh;overflow:auto;min-width:0;padding:0 10px}
+.archive>summary{cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px 2px;line-height:1.4;font-weight:650;overflow-wrap:anywhere}
+.archive>summary:focus-visible{outline:2px solid #176e6e;outline-offset:-2px}
+.archive>.card{margin:8px 0}
