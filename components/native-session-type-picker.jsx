@@ -1,0 +1,67 @@
+'use client'
+import {useEffect,useId,useRef,useState} from 'react'
+import {ChevronDown,Check} from 'lucide-react'
+import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
+import {coachCourseMenuEntries} from '@/lib/coaching/my-coach-course-menu.mjs'
+import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
+import styles from './native-session-type-picker.module.css'
+
+const copy={
+ en:{choose:'Choose session type',confirm:'Switch session?',question:'Switch to',note:'Your current conversation will stop. Saved answers and history are retained. The selected session opens through its usual entry.',cancel:'Stay in this session',yes:'Switch',current:'Current session'},
+ ru:{choose:'Выбрать тип сессии',confirm:'Переключить сессию?',question:'Перейти к',note:'Текущий разговор остановится. Сохранённые ответы и история останутся. Выбранная сессия откроется через обычный вход.',cancel:'Остаться в сессии',yes:'Переключиться',current:'Текущая сессия'},
+ es:{choose:'Elegir tipo de sesión',confirm:'¿Cambiar de sesión?',question:'Cambiar a',note:'La conversación actual se detendrá. Las respuestas guardadas y el historial se conservan. La sesión elegida se abrirá por su entrada habitual.',cancel:'Seguir en esta sesión',yes:'Cambiar',current:'Sesión actual'}
+}
+export default function NativeSessionTypePicker({locale,personaId,currentName,currentId,live,badgeClass,disabled,onConfirm}){
+ const t=copy[locale]||copy.en
+ const [open,setOpen]=useState(false),[target,setTarget]=useState(null)
+ const root=useRef(null),trigger=useRef(null),dialog=useRef(null),cancel=useRef(null)
+ const menuId=useId(),confirmId=useId()
+ // Reuse the six current offers, including unavailable/closed states.
+ // A published, coach-specific Express Relax entry is preferred to its course landing.
+ const entries=coachCourseMenuEntries(locale,personaId,getVisibleCoachPrograms(locale).programs).map(row=>row.id==='express-relax'?{...row,href:expressRelaxSessionHref(locale,personaId)||row.href}:row)
+ const current=entries.find(row=>row.id===currentId)?.title||currentName
+ useEffect(()=>{
+  if(!open)return
+  function outside(event){if(!root.current?.contains(event.target))setOpen(false)}
+  function key(event){if(event.key==='Escape'){event.preventDefault();setOpen(false);trigger.current?.focus()}}
+  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',key)
+  return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key)}
+ },[open])
+ useEffect(()=>{
+  if(!target)return
+  const modal=dialog.current
+  if(!modal)return
+  try{if(!modal.open)modal.showModal();cancel.current?.focus()}
+  catch{setTarget(null);trigger.current?.focus()}
+ },[target])
+ function dismiss(){
+  if(dialog.current?.open)dialog.current.close()
+  setTarget(null);trigger.current?.focus()
+ }
+ function select(row){
+  if(disabled||!row.href||row.id===currentId)return
+  setOpen(false);setTarget(row)
+ }
+ function confirm(){
+  if(disabled||!target)return
+  const selected=target
+  // Close confirmation before transport teardown; cancel never invokes the callback.
+  dismiss()
+  onConfirm(selected)
+ }
+ return <div ref={root} className={styles.picker} data-native-session-type-picker>
+  <button ref={trigger} type="button" className={badgeClass+' '+styles.trigger} data-native-session-type-trigger disabled={disabled} aria-expanded={open} aria-controls={menuId} aria-label={t.choose+' · '+current} onClick={()=>setOpen(value=>!value)}>
+   <span>{current}</span><i data-live={live?'true':'false'} aria-hidden="true"/><ChevronDown size={17} aria-hidden="true" className={open?styles.up:undefined}/>
+  </button>
+  {open&&<div id={menuId} className={styles.menu} role="group" aria-label={t.choose}>
+   {entries.map(row=><button key={row.id} type="button" data-native-session-type-option={row.id} className={styles.option} disabled={disabled||!row.href||row.id===currentId} onClick={()=>select(row)}>
+    <span><strong>{row.title}</strong><small>{row.id===currentId?t.current:[row.duration,row.status].filter(Boolean).join(' · ')}</small></span>
+    {row.id===currentId&&<Check size={16} aria-hidden="true"/>}
+   </button>)}
+  </div>}
+  <dialog ref={dialog} className={styles.dialog} data-native-session-type-confirm aria-labelledby={confirmId} onCancel={event=>{event.preventDefault();dismiss()}} onClose={()=>setTarget(null)}>
+   {target&&<><h2 id={confirmId}>{t.confirm}</h2><p><strong>{t.question} {target.title}?</strong></p><p>{t.note}</p>{target.status&&<p>{target.status}</p>}
+    <div className={styles.actions}><button type="button" ref={cancel} onClick={dismiss}>{t.cancel}</button><button type="button" data-native-session-type-confirm-yes disabled={disabled} onClick={confirm}>{t.yes}</button></div></>}
+  </dialog>
+ </div>
+}
