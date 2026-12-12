@@ -525,7 +525,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.semanticNavigationAck){r.semanticNavigationAck.abort();if(r.recoveryAck===r.semanticNavigationAck)r.recoveryAck=null;r.semanticNavigationAck=null}
  }
  function navigationChoiceNotice(r){
-  publish(r,{notice:r.locale==='ru'?'Можно выбрать продолжение или новую сессию на экране.':'You can choose to continue or start a new session on screen.'})
+  publish(r,{notice:r.pendingRecovery?.remaining===0?(r.locale==='ru'?'Скажите, что хотите начать заново.':'Tell me you want to start again.'):(r.locale==='ru'?'Я слушаю. Можно сказать своими словами: продолжить или начать заново.':'I’m listening. Tell me in your own words: continue or start again.')})
  }
  function recoveryQuestion(r,clarify){
   const args=[r.locale,r.personaId,r.pendingRecovery.remaining!==0,clarify,r.pendingRecovery.previousCoachId??null]
@@ -1021,7 +1021,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      r.reviewCapture?.freeze();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(response));return
     }
     if(value.toolCallCancellation){if(r.semanticNavigation&&Array.isArray(value.toolCallCancellation.ids)&&value.toolCallCancellation.ids.includes(r.semanticNavigation.id))clearSemanticNavigation(r);r.turnDirector?.cancel(value.toolCallCancellation.ids);r.reviewCapture?.reset();return}
-    if(value.serverContent)value.serverContent=filterGeminiSessionInput(value.serverContent,r.locale,{markRejected:true})
+    if(value.serverContent)value.serverContent=filterGeminiSessionInput(value.serverContent,r.locale,{markRejected:true,allowNavigationChoice:Boolean(r.pendingRecovery&&r.inputGate.userSpeech&&!r.parked&&!r.resolvingRecovery)})
     let packet=readGeminiLiveServerMessage(JSON.stringify(value))
     const filtered=r.bargeFence.filter(value.serverContent,packet)
     if(filtered!==value.serverContent){value.serverContent=filtered;packet=readGeminiLiveServerMessage(JSON.stringify(value))}
