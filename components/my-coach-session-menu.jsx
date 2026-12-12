@@ -35,7 +35,7 @@ export default function MyCoachSessionMenu({lang,personaId,title,className,trigg
           const {id,href,duration,status,description}=entry
           const Icon=icons[id]||GraduationCap,isExpanded=expanded===id,detailsId=panelId+'-'+id
           return <div className={styles.item} key={id} data-coach-session-option={id}>
-            <button type="button" className={styles.option} data-selected={index===0?'true':undefined} aria-expanded={isExpanded} aria-controls={isExpanded?detailsId:undefined} onClick={()=>setExpanded(isExpanded?null:id)}><Icon size={18} aria-hidden="true"/><strong>{entry.title}</strong><span className={styles.meta}>{duration||status}</span><ChevronDown className={styles.chevron} size={15} aria-hidden="true"/></button>
+            <button type="button" className={styles.option} data-selected={index===0?'true':undefined} aria-expanded={isExpanded} aria-controls={isExpanded?detailsId:undefined} onClick={()=>setExpanded(isExpanded?null:id)}><Icon size={18} aria-hidden="true"/><strong>{entry.title}</strong><span className={styles.meta}>{[duration,entry.priceLabel].filter(Boolean).join(' · ')||status}</span><ChevronDown className={styles.chevron} size={15} aria-hidden="true"/></button>
             {isExpanded&&<div id={detailsId} className={styles.details} data-coach-session-details><p>{description}</p>{status&&<small>{status}</small>}{href&&<Link href={href} prefetch={false} onClick={()=>close()}>{t.view}</Link>}</div>}
           </div>
         })}
