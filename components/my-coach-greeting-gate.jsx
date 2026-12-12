@@ -4,7 +4,7 @@ import {standardScenarioTopic,STANDARD_SCENARIO_SECONDS,isStandardScenarioGroup}
 import {expressTimingForCoach} from '@/lib/coaching/express-dialogue-timing.mjs'
 import {clarityCourseId,clarityCourseDay,clarityCoachHref,CLARITY_COURSE_GROUP,CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
 
-import {useEffect,useRef,useState,useSyncExternalStore} from 'react'
+import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import dynamic from 'next/dynamic'
 import {flushSync} from 'react-dom'
 import {COACH_ACQUAINTANCE_ID,COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
@@ -280,7 +280,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
 
  const [quickChoice,setQuickChoice]=useState(null)
  const quickScope=personaId+':'+lang
- const quickEntries=quickLanding?coachCourseMenuEntries(lang,personaId,getVisibleCoachPrograms(lang).programs):[]
+ const quickEntries=useMemo(()=>quickLanding?coachCourseMenuEntries(lang,personaId,getVisibleCoachPrograms(lang).programs):[],[quickLanding,lang,personaId])
  const explicitChoice=quickChoice?.scope===quickScope?quickChoice:null
  const quickEntry=explicitChoice?quickEntries.find(entry=>entry.id===explicitChoice.id):quickEntries.find(entry=>entry.id==='express-coaching'&&entry.href)||quickEntries.find(entry=>entry.href&&!entry.sessions?.length)
  const quickSession=quickEntry?.sessions?.find(session=>session.id===explicitChoice?.sessionId)||(quickEntry?.sessions?.length===1?quickEntry.sessions[0]:null)
