@@ -79,6 +79,9 @@ test('My Page keeps public navigation available during private API errors withou
  assert.match(profile, /<Link href=\{'\/'\+language\+'\/holistic-support\/mandala'\}[^>]*data-my-page-my-video>/)
 })
 
+import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
+import {programDaybookPath} from '../lib/app/program-daybook-entry.mjs'
+import {safePageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
 import {summarizeDiscoveryCoverage} from '../lib/app/my-page-courses.mjs'
 test('Self Discovery catalogue coverage is ongoing, private and based on actual measurements',()=>{
  assert.equal(summarizeDiscoveryCoverage({done:0,total:100,axes:0,attempts:0}),null)
@@ -96,10 +99,36 @@ test('Self Discovery is an independent expandable cabinet course and shows measu
  assert.ok(source.includes("COACH_COURSE_IDS.map(id=>"))
  assert.ok(source.includes("coachCourseEntryHref(lang,id)"))
  assert.ok(source.includes('Test catalogue coverage'))
- assert.ok(view.includes("href:root+'/app/daybook/self-discovery?theme=all&view=results'"))
+ assert.ok(view.includes("historyHref:root+'/app/daybook/self-discovery?theme=all&view=results'"))
  assert.ok(source.includes('return expand(c.key,view,c.percent,status,label,content,c.kind)'))
 })
 
+
+test('My Courses offers both assessments during goal errors and keeps course results separate from full history',()=>{
+ const ui=readFileSync(new URL('../components/app/my-page-courses.jsx',import.meta.url),'utf8')
+ assert.ok(ui.includes('const canExplore=Boolean(current&&goalSnapshot)'))
+ assert.ok(ui.includes('canExplore&&!current.partial&&!goalSnapshot.error&&<p'))
+ const source=readFileSync(new URL('../components/app/my-page-course-view.js',import.meta.url),'utf8')
+ const courseView=Function('coachCourseEntryHref','BookOpen',source.replace(/^import .*$/gm,'').replace(/^export /gm,'')+'\nreturn courseView')(coachCourseEntryHref,()=>null)
+ assert.ok(ui.includes('const action=<Link href={view.href}'))
+ assert.ok(ui.includes("href={view.href+'&tab=results'} prefetch={false}>{assessment.results}"))
+ assert.ok(ui.includes("href={view.historyHref} prefetch={false}>{assessment.history}"))
+ assert.ok(ui.includes("key:'new:business-efficiency',art:'business',title:assessment.business,detail:assessment.detail,href:programDaybookPath(lang,'business-efficiency')"))
+ for(const locale of ['ru','en','es']){
+  const discovery=coachCourseEntryHref(locale,'self-discovery')
+  const business=programDaybookPath(locale,'business-efficiency')
+  const card=courseView(summarizeDiscoveryCoverage({done:3,total:130,axes:2,attempts:4}),locale)
+  assert.equal(card.href,discovery)
+  assert.ok(card.detail.includes('3/130'))
+  assert.equal(card.historyHref,'/'+locale+'/app/daybook/self-discovery?theme=all&view=results')
+  assert.equal(discovery,programDaybookPath(locale,'self-discovery-v13'))
+  assert.equal(discovery,'/'+locale+'/app/daybook/self-discovery?version=13')
+  assert.equal(business,'/'+locale+'/app/daybook/courses/business-efficiency')
+  assert.equal(safePageAuthReturnPath(discovery+'&tab=results','self-discovery-v13-daybook',locale),true)
+  assert.equal(safePageAuthReturnPath(business,'business-efficiency-daybook',locale),true)
+  assert.notEqual(business,programDaybookPath(locale,'business'))
+ }
+})
 
 test('Spanish public program discovery stays localized without changing private cabinet bookmarks',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')

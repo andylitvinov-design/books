@@ -2,13 +2,14 @@
 import {useEffect,useMemo,useState} from 'react'
 import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseTitle,coachCourseDetailsHref,coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import Link from 'next/link'
-import {ArrowRight,BookOpen,ChevronRight,Flower2,MessageCircle,Target} from 'lucide-react'
+import {ArrowRight,BookOpen,Briefcase,ChevronRight,Flower2,MessageCircle,Target} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
+import {programDaybookPath} from '@/lib/app/program-daybook-entry.mjs'
 import {combineMyPageCourses} from '@/lib/app/my-page-courses.mjs'
 import {CoursePurchaseHistory} from '../commerce/course-purchase-history'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {guideGoalV2Progress} from '@/lib/app/daybook-guide.mjs'
-import {courseView,COURSE_COPY as COPY} from './my-page-course-view'
+import {courseView,ASSESSMENTS,COURSE_COPY as COPY} from './my-page-course-view'
 import ProfileGoalConsole,{goalList} from './profile-goal-console'
 import {daybookCourseChoices,daybookGoalSessions} from '@/lib/app/my-page-daybook.mjs'
 import {expressRelaxJournalProgress} from '@/lib/coaching/express-relax.mjs'
@@ -96,25 +97,27 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
   onSummary({owner:accountId,plan:goalSnapshot?.plan||null,planFailed:!!goalSnapshot?.error,focus:goalRows[0]?.title||null,goalCount:goalSnapshot&&!goalSnapshot.error?goalRows.length:null,done,total:eligible.length,ready:Boolean(current&&goalSnapshot),partial:Boolean(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError),active:complete?eligible.filter(c=>c.state==='active').length:null,goals:goalRows.map(g=>({id:g.id,title:g.title})),expressJournal,choices:daybookCourseChoices(rows,c=>courseView(c,lang,t),{locale:lang,goalCourseTitle:coachCourseTitle('goal',lang),goalSessionsFor:c=>daybookGoalSessions(c.id,lang,goalSnapshot?.entries)}),percent:complete&&eligible.length?Math.round(100*done/eligible.length):null})
  },[accountId,rows,current,goalSnapshot,goalRows,onSummary,lang,t,expressJournal])
  const [showAvailable,setShowAvailable]=useState(false)
- const canExplore=Boolean(current&&goalSnapshot&&!goalSnapshot.error)
+ const canExplore=Boolean(current&&goalSnapshot)
+ const assessment=ASSESSMENTS[lang]
  const entryAction={
   'anti-stress':{en:'Open practices',ru:'Открыть практики',es:'Abrir prácticas'},
-  'anti-stress-skills':{en:'Open course',ru:'Открыть курс',es:'Abrir curso'},
-  'self-discovery':{en:'Open my map',ru:'Открыть мою карту',es:'Abrir mi mapa'}
+  'anti-stress-skills':{en:'Open course',ru:'Открыть курс',es:'Abrir curso'}
  }
  const sessionUnit={ru:'сессии',en:'sessions',es:'sesiones'}[lang]
  const sessionDescription=count=>count?count+' '+(lang==='ru'&&count===8?'сессий':sessionUnit):''
  const available=[
   ...COACH_COURSE_IDS.map(id=>({
-   key:'new:'+id,title:coachCourseTitle(id,lang),detail:sessionDescription(coachCourseDefinition(id).sessionCount),href:coachCourseEntryHref(lang,id),
-   action:entryAction[id]?.[lang]||labels.start,details:coachCourseDetailsHref(lang,id),Icon:id==='goal'?Target:id==='clarity'||id==='acquaintance'?MessageCircle:BookOpen
+   key:'new:'+id,title:id==='self-discovery'?assessment.self:coachCourseTitle(id,lang),
+   detail:id==='self-discovery'?assessment.lessons:sessionDescription(coachCourseDefinition(id).sessionCount),href:coachCourseEntryHref(lang,id),
+   action:id==='self-discovery'?labels.manage:entryAction[id]?.[lang]||labels.start,details:coachCourseDetailsHref(lang,id),Icon:id==='goal'?Target:id==='clarity'||id==='acquaintance'?MessageCircle:BookOpen
   })),
+  {key:'new:business-efficiency',art:'business',title:assessment.business,detail:assessment.detail,href:programDaybookPath(lang,'business-efficiency'),action:labels.manage,Icon:Briefcase},
   ...(!rows.some(c=>c.kind==='reiki')?[{key:'new:reiki',title:t.reiki,href:localRoot+'/academy/principles-of-energywork',Icon:Flower2}]:[])
  ]
  function toggle(key){setOpened(previous=>previous===key?null:key)}
  const expand=(key,view,percent,status,ringLabel,content,kind)=>{
   const {Icon}=view,expanded=opened===key,region='my-course-'+encodeURIComponent(key)
-  const art=kind==='available'?key.replace('new:',''):view.art||kind
+  const art=view.art||(kind==='available'?key.replace('new:',''):kind)
   return <article key={key} className={styles.item} data-my-page-course={kind} data-my-page-course-key={key}>
    <button type="button" className={styles.row} aria-expanded={expanded} aria-controls={region} onClick={()=>toggle(key)}>
     <span className={styles.icon} data-course-art={art} aria-hidden="true"><Icon size={22}/></span>
@@ -135,9 +138,13 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
     const action=<Link href={view.href} prefetch={false} className={styles.resume} data-my-course-resume>{c.state==='completed'||c.state==='saved'||c.state==='closed'?labels.manage:status}<ArrowRight size={18} aria-hidden="true"/></Link>
     let content=action
     if(c.kind==='goal')content=<ProfileGoalConsole key={c.id} locale={lang} root={localRoot+'/app'} accountId={accountId} selectedGoalId={c.id} cabinetSnapshot={snapshot}/>
+    else if(c.kind==='self-discovery')content=<>{action}
+     <Link className={styles.secondary} href={view.href+'&tab=results'} prefetch={false}>{assessment.results}<ArrowRight size={16}/></Link>
+     <Link className={styles.secondary} href={view.historyHref} prefetch={false}>{assessment.history}<ArrowRight size={16}/></Link>
+    </>
     else if(c.kind==='clarity'||c.kind==='legacy'&&c.group==='clarity')content=<>{action}<Link className={styles.secondary} href={coachCourseDetailsHref(lang,'clarity')} prefetch={false}>{labels.details}<ArrowRight size={16}/></Link></>
     return expand(c.key,view,c.percent,status,label,content,c.kind)
-  })}</div>:canExplore&&!current.partial&&<p className={profileStyles.empty}>{t.empty}</p>}
+  })}</div>:canExplore&&!current.partial&&!goalSnapshot.error&&<p className={profileStyles.empty}>{t.empty}</p>}
   {current?.coursePurchases?.length>0&&<CoursePurchaseHistory locale={lang} orders={current.coursePurchases}/>}
   {(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError)&&<div className={styles.notice} role="status">{t.partial} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></div>}
   {canExplore&&<div id="my-course-discovery" className={styles.discovery} hidden={rows.length>0&&!showAvailable}>

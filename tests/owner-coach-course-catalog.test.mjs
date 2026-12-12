@@ -29,7 +29,7 @@ test('all localized details and launch destinations preserve course and selected
     const entry = root + '/coaching/sessions?coach=sofia'
     assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseEntryHref(lang,id,'sofia')), [
       entry+'&greetingProgram=acquaintance',entry+'&clarityDay=1',entry+'&goalCourse=goal_v2_1',
-      root+'/app/daybook?program=anti-stress',root+'/courses/antistress',root+'/app/daybook/self-discovery',root+'/my-coach/programs/express-relax'
+      root+'/app/daybook?program=anti-stress',root+'/courses/antistress',root+'/app/daybook/self-discovery?version=13',root+'/my-coach/programs/express-relax'
     ])
     for (const id of COACH_COURSE_IDS) {
       assert.ok(coachCourseTitle(id,lang))
@@ -41,7 +41,9 @@ test('all localized details and launch destinations preserve course and selected
     assert.notEqual(coachCourseTitle('goal',lang),coachCourseTitle('clarity',lang))
     for (const id of ['acquaintance','clarity','goal'])
       assert.equal(safePageAuthReturnPath(coachCourseEntryHref(lang,id,'sofia'),'my-coach-action',lang),true)
-    assert.equal(safePageAuthReturnPath(coachCourseEntryHref(lang,'self-discovery'),'self-discovery-daybook',lang),true)
+    assert.equal(safePageAuthReturnPath(coachCourseEntryHref(lang,'self-discovery'),'self-discovery-v13-daybook',lang),true)
+    assert.equal(safePageAuthReturnPath(coachCourseEntryHref(lang,'self-discovery'),'self-discovery-daybook',lang),false)
+    assert.equal(safePageAuthReturnPath(root+'/app/daybook/self-discovery','self-discovery-daybook',lang),true)
     assert.equal(safePageAuthReturnPath(coachCourseEntryHref(lang,'self-discovery'),'my-coach-action',lang),false)
     assert.equal(safePageAuthReturnPath(coachCourseEntryHref(lang,'anti-stress'),'anti-stress-daybook',lang),true)
     assert.equal(safePageAuthReturnPath(root+'/coaching/clarity','clarity-daybook',lang),true)
