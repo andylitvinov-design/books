@@ -6,7 +6,7 @@ import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,nativeRehearsalJou
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {nativeElapsedTag} from '../lib/coaching/native-attempt-clock.mjs'
 import {geminiOwnerPracticeWindow} from '../lib/coaching/gemini-live-transport.mjs'
-import {findNativeSessionCheckpoint,nativeClosedDraftReview,nativeRecoverySpec,nativeRecoveryCursor,nativeRecoveryProtocolPreview,nativeCheckpointClosed,readNativeCheckpoint,createNativeReviewedAutosave,nativeReviewedSaveSession,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {findNativeSessionCheckpoint,nativeClosedDraftReview,nativeClosedProtocolPreview,nativeRecoverySpec,nativeRecoveryCursor,nativeRecoveryProtocolPreview,nativeCheckpointClosed,readNativeCheckpoint,createNativeReviewedAutosave,nativeReviewedSaveSession,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeDraftReviewSpec,readNativeDraftReview} from '../lib/coaching/native-draft-review.mjs'
 import './native-session-intelligence.test.mjs'
 
@@ -45,6 +45,10 @@ test('closed generic protocols expose late candidates for every coach and RU/EN 
   assert.equal(closed.kind,'closed');assert.equal(closed.reviewOnly,true);assert.equal(closed.remaining,0)
   assert.equal(closed.cursor,'complete');assert.equal(closed.elapsed,30);assert.equal(closed.entry,entry)
   assert.equal(nativeRecoveryCursor(closed,spec),null);assert.equal(nativeRecoveryProtocolPreview(closed,spec),null)
+  const previous=nativeClosedProtocolPreview(closed,spec)
+  assert.deepEqual(Object.keys(previous).sort(),['elapsed','fields','id','revision','rows'])
+  assert.deepEqual(previous.rows,readNativeCheckpoint(entry,spec).rows)
+  assert.ok(previous.rows.every(row=>previous.fields.some(f=>f.id===row.fieldId)))
   assert.equal(Object.hasOwn(closed,'continueAt'),false)
   const {history,field}=changedHistory(spec),review=nativeClosedDraftReview(closed,spec,history)
   assert.ok(review,personaId+' / '+locale+' / '+session)
@@ -66,6 +70,7 @@ test('Mini late corrections remain explicit candidates for every coach and RU/EN
   const history=[raw(spec,[...prior.flatMap(item=>[{coach:item.question},{client:valueFor(spec,item)}]),{coach:field.question},{client:valueFor(spec,field,true)}])]
   const review=nativeClosedDraftReview(closed,spec,history)
   assert.ok(review,personaId+' / '+locale);assert.deepEqual(review.changedRows.map(row=>row.fieldId),[field.id],personaId+' / '+locale)
+  assert.deepEqual(nativeClosedProtocolPreview(closed,spec).rows,readNativeCheckpoint(entry,spec).rows)
   let stored=null,writes=0
   const writer=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...options,restored:entry,reviewOnly:true,
    save:async draft=>{writes++;stored={...draft,revision:draft.revision+1};return stored}})
@@ -159,6 +164,16 @@ test('closed review validates canonical/raw identity and its bypass key changes 
  const active=specFor('max'),shared=await discover(active,entry),bound=nativeRecoverySpec(shared,active)
  assert.equal(shared.kind,'closed');assert.equal(bound.resumeCoachId,'mira');assert.equal(bound.activeCoachId,'max')
  assert.equal(nativeClosedDraftReview(shared,active,history).spec.resumeCoachId,'mira')
+ assert.deepEqual(nativeClosedProtocolPreview(shared,active),nativeClosedProtocolPreview(closed,spec))
+})
+
+test('the closed history preview rejects wrong lessons, invalid checkpoints and incomplete attempts',async()=>{
+ const spec=specFor(),entry=note(spec),closed=await discover(spec,entry)
+ for(const patch of [{kind:'resume'},{remaining:1},{reviewOnly:false},{cursor:'f0'},{elapsed:31},
+  {entry:note(spec,{rows:[]})},{entry:{...entry,text:'changed '+entry.text}}])
+  assert.equal(nativeClosedProtocolPreview({...closed,...patch},spec),null)
+ assert.equal(nativeClosedProtocolPreview(closed,specFor('mira','ru')),null)
+ assert.equal(nativeClosedProtocolPreview(closed,specFor('mira','en','clarity','clarity_day_2')),null)
 })
 
 test('closed review-only writer accepts explicit field confirmation while preserving technical completion',async()=>{
@@ -210,11 +225,12 @@ test('actual closed-review startup gate stays before microphone and only a fresh
  const start=source.indexOf("    if(recovery.kind==='closed'){"),end=source.indexOf("     if(recovery.kind==='version-unavailable')",start)
  assert.ok(start>=0&&end>start&&end<source.indexOf("    step='mic'",end))
  const body=source.slice(start,end)
- const invoke=new Function('env',`return (async()=>{const {previousSpec,olderSpecs,preferredSpec,legacyExpressSpec,nativeRecoverySpec,readNativeDraftHistory,entryRead,accountId,r,current,nativeClosedDraftReview,stop,ru,setClosedDraftReview,setSampleProtocol,setProtocolOpen,setElapsed,setRemaining,setNavigationElapsed,setRecoveryChoice,setDraftSaveStatus,closedRestart,personaId}=env;let recovery=env.recovery,decision=env.decision;${body};return {recovery,decision}})()`)
+ const invoke=new Function('env',`return (async()=>{const {previousSpec,olderSpecs,preferredSpec,legacyExpressSpec,nativeRecoverySpec,readNativeDraftHistory,entryRead,accountId,r,current,nativeClosedDraftReview,nativeClosedProtocolPreview,rememberPrevious,stop,ru,setClosedDraftReview,setSampleProtocol,setProtocolOpen,setElapsed,setRemaining,setNavigationElapsed,setRecoveryChoice,setDraftSaveStatus,closedRestart,personaId}=env;let recovery=env.recovery,decision=env.decision;${body};return {recovery,decision}})()`)
  const spec=specFor(),entry=note(spec),closed=await discover(spec,entry),{history}=changedHistory(spec),review=nativeClosedDraftReview(closed,spec,history)
  async function run(decision,entries=history){
   const effects=[],env={previousSpec:null,olderSpecs:[],preferredSpec:spec,legacyExpressSpec:null,nativeRecoverySpec,readNativeDraftHistory:async()=>entries,
    entryRead:{history:()=>assert.fail('this branch may only recheck the first-party draft')},accountId:owner,r:{abort:new AbortController()},current:()=>true,
+   nativeClosedProtocolPreview,rememberPrevious:(preview,remaining)=>effects.push(['history',preview,remaining]),
    nativeClosedDraftReview,stop:(_r,phase)=>effects.push(['stop',phase]),ru:false,closedRestart:Boolean(decision),personaId:'mira',recovery:closed,decision}
   for(const key of ['setClosedDraftReview','setSampleProtocol','setProtocolOpen','setElapsed','setRemaining','setNavigationElapsed','setRecoveryChoice','setDraftSaveStatus'])env[key]=value=>effects.push([key,value])
   return {result:await invoke(env),effects}
@@ -223,8 +239,13 @@ test('actual closed-review startup gate stays before microphone and only a fresh
  assert.equal(pending.result,undefined);assert.deepEqual(pending.effects[0],['stop','idle'])
  assert.equal(pending.effects.find(([key])=>key==='setRemaining')[1],0)
  assert.deepEqual(pending.effects.find(([key])=>key==='setNavigationElapsed'),['setNavigationElapsed',null])
+ assert.ok(!pending.effects.some(([key])=>key==='history'))
+ const fresh=await run(null,[])
+ assert.deepEqual(fresh.result,{recovery:{kind:'new'},decision:null})
+ assert.deepEqual(fresh.effects,[['history',nativeClosedProtocolPreview(closed,spec),0],['setClosedDraftReview',null]])
  const authorized=await run({closedDraftKey:review.key})
  assert.deepEqual(authorized.result,{recovery:{kind:'new'},decision:null});assert.ok(!authorized.effects.some(([key])=>key==='stop'))
+ assert.deepEqual(authorized.effects,fresh.effects,'unconfirmed words cannot replace the reviewed snapshot')
  const changed=await run({closedDraftKey:review.key},[{...history[0],revision:history[0].revision+1}])
  assert.equal(changed.result,undefined);assert.deepEqual(changed.effects[0],['stop','idle'])
  const forged=await run({closedDraftKey:'unverified'})
