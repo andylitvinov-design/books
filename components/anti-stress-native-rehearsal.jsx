@@ -41,7 +41,7 @@ import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {createNativeVoiceSafetyGuard} from '@/lib/coaching/native-voice-safety.mjs'
 import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
 import {canResumeNativePractice,nativeGoAwayReady,updateNativeResumeCheckpoint,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedContinueDecision,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
-import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds} from '@/lib/coaching/native-voice-window.mjs'
+import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds,readNativeVoiceReadiness} from '@/lib/coaching/native-voice-window.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftCaptureLimitReached} from '@/lib/coaching/native-draft-journal.mjs'
@@ -689,9 +689,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const check=new AbortController();windowCheckRef.current=check
   setCheckingWindow(true)
   const current=()=>viewRef.current===view&&!check.signal.aborted
-  readinessRef.current=fetch(path,{credentials:'same-origin',cache:'no-store',signal:check.signal})
-   .then(r=>r.ok?r.json():{available:false,reason:'connection_check_failed'})
-   .catch(()=>({available:false,reason:'connection_check_failed'}))
+  readinessRef.current=readNativeVoiceReadiness(path,check.signal)
    .then(v=>{
     if(v?.available===true&&v.voiceWindow?.busy!==false&&nativeVoiceWaitDeadline(v.voiceWindow,performance.now())===null)
      return {available:false,reason:'connection_check_failed'}
@@ -761,9 +759,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   else if(nativeWindow&&nativeWindow.accountId===accountId&&!matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic))offerPrevious(nativeWindow)
   if(active.current?.draftRecorder)draftRecorderRef.current=active.current.draftRecorder
   const abort=new AbortController()
-  readinessRef.current=fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
-   .then(r=>r.ok?r.json():{available:false,reason:'connection_check_failed'})
-   .catch(()=>({available:false,reason:'connection_check_failed'}))
+  readinessRef.current=readNativeVoiceReadiness(path,abort.signal)
    .then(v=>{if(!abort.signal.aborted&&!windowCheckRef.current){setCapability(v);applyVoiceWindow(v);if(!active.current&&!ids.includes(initialTopic)&&ids.includes(v?.clarityProgress?.activeSessionId))setTopic(v.clarityProgress.activeSessionId)}return v})
   return ()=>{abort.abort();windowCheckRef.current?.abort();windowCheckRef.current=null;readinessRef.current=null;if(viewRef.current===view)viewRef.current=null;const r=active.current;active.current=null;if(r?.view===view){r.view=null;r.park()}}
  },[accountId,personaId,locale,program,t,path,ids,attempt,initialTopic])

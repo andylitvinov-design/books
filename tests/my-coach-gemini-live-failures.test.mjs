@@ -637,7 +637,7 @@ test('continued method registration waits for the same S00 authorization used by
 test('Free Live capability discovery waits for owner and recovers a transient failure without switching an active session',async()=>{
  const source=load('components/my-coach-live-dialogue.jsx')
  const block=source.slice(source.indexOf('  // Read capabilities only after account bootstrap.'),source.indexOf('  useEffect(()=>{if(transcriptRef.current)'))
- assert.match(block,/\},\[protocolOwnerReady,greetingIdentityAttempt\]\)/)
+ assert.match(block,/\},\[protocolOwnerReady,greetingIdentityAttempt,engineAttempt\]\)/)
  async function run({ready=true,results=[],manual=false,started=false,turns=[],ownerChanged=false}={}){
   let calls=0,selected=[],capabilities=[],auth=[],notices=[],nativeOwner=[]
   let owner={current:'owner'}
@@ -645,9 +645,9 @@ test('Free Live capability discovery waits for owner and recovers a transient fa
   const done=new Promise(resolve=>{resolveDone=resolve})
   class Controller{constructor(){this.signal={aborted:false}}abort(){this.signal.aborted=true}}
   const effect=block.replace('void check()','void check().finally(resolveDone)')
-  const invoke=new Function('useEffect','protocolOwnerReady','greetingIdentityAttempt','protocolOwnerRef','engineManuallySelectedRef','protocolStartedRef','turnsRef','readGeminiEngineStatus','setGeminiCapabilities','setNativeOwnerStatus','setAuthRequired','setCoachEngine','setPlaybackNotice','clarityDay','lang','AbortController','setTimeout','clearTimeout','resolveDone',effect)
+  const invoke=new Function('useEffect','protocolOwnerReady','greetingIdentityAttempt','engineAttempt','protocolOwnerRef','engineManuallySelectedRef','protocolStartedRef','turnsRef','readGeminiEngineStatus','setGeminiCapabilities','setNativeOwnerStatus','setAuthRequired','setCoachEngine','setPlaybackNotice','clarityDay','lang','AbortController','setTimeout','clearTimeout','resolveDone',effect)
   let cleanup
-  invoke(fn=>{cleanup=fn();if(!cleanup)resolveDone()},ready,0,owner,{current:manual},{current:started?'started':null},{current:turns},async()=>{
+  invoke(fn=>{cleanup=fn();if(!cleanup)resolveDone()},ready,0,0,owner,{current:manual},{current:started?'started':null},{current:turns},async()=>{
    calls++
    if(ownerChanged)owner.current='other'
    return results.shift()||{kind:'unavailable'}
@@ -665,7 +665,13 @@ test('Free Live capability discovery waits for owner and recovers a transient fa
   const result=await run({...options,results:[live]});assert.deepEqual(result.selected,[])
  }
  const unavailable=await run();assert.equal(unavailable.calls,2);assert.deepEqual(unavailable.selected,['groq_stream']);assert.match(unavailable.notices[0],/Gemini Live/)
+ assert.deepEqual(unavailable.nativeOwner,[{accountId:'owner',allowed:null,failure:'unavailable'}])
  const login=await run({results:[{kind:'login'}]});assert.deepEqual(login.auth,[true]);assert.deepEqual(login.selected,[])
+ assert.equal(login.calls,1)
+ assert.deepEqual(login.nativeOwner,[{accountId:'owner',allowed:null,failure:'login'}])
+ const ordinary=await run({results:[{kind:'ok',capabilities:{native_free_owner:false}}]})
+ assert.deepEqual(ordinary.nativeOwner,[{accountId:'owner',allowed:false}])
+ assert.deepEqual((await run({ownerChanged:true,results:[{kind:'login'}]})).nativeOwner,[])
 })
 
 test('daily allowance explicitly refers to Gemini Live Free in every supported locale',async()=>{
@@ -708,7 +714,7 @@ test('native Chat offers verified Free training or explicit text before any priv
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const begin=source.indexOf('  function offerFreshSession('),end=source.indexOf('  async function confirmFreshSession(',begin)
  assert.ok(begin>=0&&end>begin)
- async function run({training=false,text=false,continuing=false}={}){
+ async function run({training=false,text=false,continuing=false,storageDenied=false}={}){
   const owner='owner',calls=[],updates=[]
   const context={clarityCourseId:()=>null,clarityDay:null,initialBusinessCourseId:null,goalTopic:null,
    protocolOwnerRef:{current:owner},personaId:'mira',courseRunId:null,businessRunId:null,
@@ -719,13 +725,19 @@ test('native Chat offers verified Free training or explicit text before any priv
    prepareTrainingPilot:async()=>{calls.push('verified-pilot');return training},
    prepareAcquaintanceRecovery:async(actualOwner,textOnly)=>{
     assert.equal(actualOwner,owner);assert.equal(textOnly,true)
-    calls.push('text-prepare');return {text:true,modes:['start','continue'],remainingSeconds:90}
+    calls.push('text-prepare')
+    if(storageDenied)throw Object.assign(Error('DENIED'),{code:'MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'})
+    return {text:true,modes:['start','continue'],remainingSeconds:90}
    }}
   const open=Function(...Object.keys(context),source.slice(begin,end)+'\nreturn offerFreshSession')(...Object.values(context))
   assert.equal(open('acquaintance',{textOnly:text,requireContinue:continuing}),false)
   await new Promise(resolve=>setImmediate(resolve))
   return {calls,updates}
  }
+ const consent=await run({text:true,storageDenied:true})
+ assert.deepEqual(consent.calls,['text-prepare'])
+ assert.equal(consent.updates.at(-1).textConsentRequired,true)
+ assert.equal(consent.updates.at(-1).voiceError,null)
  const denied=await run()
  assert.deepEqual(denied.calls,['verified-pilot'])
  assert.equal(denied.updates.at(-1).status,'error')
@@ -787,4 +799,92 @@ test('My Coach dynamic speech is unavailable before body, quota or any provider 
  authenticated=true;sameOrigin=false
  assert.equal((await api.POST(request)).status,403)
  assert.deepEqual({reads,rates,providers},{reads:0,rates:0,providers:0})
+})
+
+test('entry capability accepts only an explicit role on the same account and distinguishes login from outage',async()=>{
+ const source=load('components/my-coach-live-dialogue.jsx')
+ const probe=source.slice(source.indexOf('async function readGeminiEngineStatus('),source.indexOf('const assistantText='))
+ const signal=new AbortController().signal
+ for(const [status,role,kind] of [[200,true,'ok'],[200,false,'ok'],[200,null,'unavailable'],[200,'false','unavailable'],[401,null,'login'],[409,null,'login'],[503,null,'unavailable']]){
+  const read=runInNewContext(probe+'\nreadGeminiEngineStatus',{fetch:async(url,options)=>{
+   assert.equal(url,'/api/app/my-coach/engines')
+   assert.equal(options.headers['X-HH-Account-ID'],'account')
+   assert.equal(options.signal,signal)
+   assert.equal(options.cache,'no-store')
+   return {status,ok:status===200,json:async()=>({schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:role})}
+  }})
+  const result=await read(signal,'account')
+  assert.equal(result.kind,kind)
+  if(kind==='ok')assert.equal(result.capabilities.native_free_owner,role)
+ }
+})
+
+test('retry only rechecks metadata after an outage, but clears the old account before re-authentication',()=>{
+ const source=load('components/my-coach-live-dialogue.jsx')
+ const body=source.slice(source.indexOf('  function retryEntryAccess('),source.indexOf('  const [privateRecall,'))
+ for(const failure of ['unavailable','login']){
+  const calls=[],owner={current:'account'},turnsRef={current:[]}
+  const retry=runInNewContext(body+'\nretryEntryAccess',{
+   greetingAccepted:false,protocolStartedRef:{current:null},turnsRef,entryAccess:{failure},protocolOwnerRef:owner,
+   setProtocolOwnerReady:ready=>calls.push(ready),setGeminiCapabilities:c=>calls.push(Object.keys(c).length),
+   setNativeOwnerStatus:s=>calls.push(s),setEngineAttempt:fn=>calls.push('probe'+fn(0)),
+   setGreetingIdentity:v=>calls.push(v.status),setGreetingIdentityAttempt:fn=>calls.push('identity'+fn(0)),
+  })
+  turnsRef.current.push({});retry();assert.deepEqual(calls,[])
+  turnsRef.current=[];retry()
+  assert.equal(owner.current,failure==='login'?null:'account')
+  assert.deepEqual(calls,failure==='login'?[false,null,0,'loading','identity1']:[null,'probe1'])
+ }
+})
+
+test('only a deliberate verified text choice skips the unavailable staff pilot and preserves recovery',()=>{
+ const host=load('components/my-coach-live-dialogue.jsx'),gate=load('components/my-coach-greeting-gate.jsx')
+ const handler=host.slice(host.indexOf('  function acceptGreetingIntent('),host.indexOf('  function enterCoachingFromGreeting('))
+ const intent={kind:'acquaintance',courseSessionId:'acquaintance',accountId:'owner',personaId:'mira',courseRunId:null,startVoice:false,textOnly:true}
+ for(const [allowed,accountId,startVoice,expected] of [[false,'owner',false,1],[false,'other',false,0],[false,'owner',true,0],[null,'owner',false,0],[true,'owner',false,0]]){
+  const calls=[]
+  const accept=runInNewContext(handler+'\nacceptGreetingIntent',{
+   protocolOwnerRef:{current:'owner'},draftMountedRef:{current:true},greetingEntered:{current:false},resumeInFlight:{current:false},
+   protocolOwnerReady:true,personaId:'mira',courseRunId:null,COACH_ACQUAINTANCE_ID:'acquaintance',clarityCourseId:()=>null,
+   clarityDay:null,initialBusinessCourseId:null,goalTopic:null,entryAccess:{accountId,allowed},
+   offerFreshSession:(id,options)=>calls.push({id,options}),
+  })
+  accept({...intent,startVoice})
+  assert.equal(calls.length,expected)
+  if(expected){assert.equal(calls[0].id,'acquaintance');assert.equal(calls[0].options.textOnly,true)}
+ }
+ assert.match(gate,/const writeOnly=accountSaving&&accountId&&nativeFreeOwner===false[\s\S]*?data-coach-profile-chat data-coach-profile-write[^\n]+launchAcquaintance\(false,true\)/)
+ assert.match(gate,/data-coach-profile-chat[^\n]+openAcquaintance\(event.nativeEvent.isTrusted\)/)
+ assert.match(gate,/data-coach-access-retry onClick=\{onRetryAccess\}/)
+ assert.match(gate,/nativeOwnerPending&&!accessError&&<p role="status">/)
+})
+
+test('initial and manual voice checks time out even on a stalled body and do not admit late success',async()=>{
+ const windowSource=load('lib/coaching/native-voice-window.mjs').replace(/^export /gm,'')
+ const panel=load('components/anti-stress-native-rehearsal.jsx')
+ assert.equal(panel.match(/readinessRef.current=readNativeVoiceReadiness\(path,/g)?.length,2)
+ for(const mode of ['timeout','stalled body','retired','success','invalid']){
+  const view=new AbortController()
+  let fire,finish,signal,cleared=false
+  const pending=new Promise(resolve=>{finish=resolve})
+  const read=runInNewContext(windowSource+'\nreadNativeVoiceReadiness',{
+   AbortController,fetch:async(_,options)=>{
+    signal=options.signal
+    if(mode==='timeout')return pending
+    return {ok:true,json:async()=>mode==='invalid'?{}:mode==='success'?{available:true}:pending}
+   },
+   setTimeout:(fn,ms)=>{assert.equal(ms,8000);fire=fn;return 7},clearTimeout:id=>{assert.equal(id,7);cleared=true},
+  })
+  const checking=read('/voice',view.signal)
+  await new Promise(resolve=>setImmediate(resolve))
+  if(mode==='timeout'||mode==='stalled body')fire()
+  if(mode==='retired')view.abort()
+  const value=await checking
+  assert.equal(value.available,mode==='success')
+  if(!value.available)assert.equal(value.reason,'connection_check_failed')
+  assert.equal(view.signal.aborted,mode==='retired')
+  assert.equal(signal.aborted,['retired','timeout','stalled body'].includes(mode))
+  assert.equal(cleared,true)
+  finish({available:true})
+ }
 })

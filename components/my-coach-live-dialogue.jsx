@@ -272,15 +272,16 @@ const reasons={
   response_unverified:'failed',model_unavailable:'retry',
 }
 // Metadata-only read: never send a session transcript or microphone audio.
-async function readGeminiEngineStatus(signal){
+async function readGeminiEngineStatus(signal,accountId){
   try{
     const response=await fetch('/api/app/my-coach/engines',{
       credentials:'same-origin',cache:'no-store',signal,
+      headers:accountId?{'X-HH-Account-ID':accountId}:{},
     })
-    if(response.status===401)return {kind:'login'}
+    if(response.status===401||response.status===409)return {kind:'login'}
     if(!response.ok)return {kind:'unavailable'}
     const data=await response.json().catch(()=>null)
-    if(data?.schema!=='HH_MY_COACH_ENGINES_V1')return {kind:'unavailable'}
+    if(data?.schema!=='HH_MY_COACH_ENGINES_V1'||typeof data.native_free_owner!=='boolean')return {kind:'unavailable'}
     return {kind:'ok',capabilities:{
       gemini_free:data.gemini_free===true,gemini_paid:data.gemini_paid===true,
       gemini_tts_free:data.gemini_tts_free===true,
@@ -663,7 +664,21 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const pending=useRef(null),composerRef=useRef(null),transcriptRef=useRef(null)
   const [greetingIdentity,setGreetingIdentity]=useState({status:'loading',name:''})
   const [greetingIdentityAttempt,setGreetingIdentityAttempt]=useState(0)
+  const [engineAttempt,setEngineAttempt]=useState(0)
+  const entryAccess=protocolOwnerReady&&nativeOwnerStatus?.accountId===protocolOwnerRef.current?nativeOwnerStatus:null
+  function retryEntryAccess(){
+    if(greetingAccepted||protocolStartedRef.current||turnsRef.current.length||!entryAccess?.failure)return
+    if(entryAccess.failure==='login'){retryGreetingIdentity();return}
+    // A network retry only checks metadata. Keep the account and its history.
+    setNativeOwnerStatus(null)
+    setEngineAttempt(attempt=>attempt+1)
+  }
   function retryGreetingIdentity(){
+    if(greetingAccepted||protocolStartedRef.current||turnsRef.current.length)return
+    protocolOwnerRef.current=null
+    setProtocolOwnerReady(false)
+    setNativeOwnerStatus(null)
+    setGeminiCapabilities({})
     setGreetingIdentity({status:'loading',name:''})
     setGreetingIdentityAttempt(attempt=>attempt+1)
   }
@@ -882,7 +897,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       for(let attempt=0;attempt<2&&current();attempt++){
         request=new AbortController()
         deadline=setTimeout(()=>request?.abort(),8000)
-        try{status=await readGeminiEngineStatus(request.signal)}
+        try{status=await readGeminiEngineStatus(request.signal,owner)}
         finally{clearTimeout(deadline);deadline=null}
         if(status.kind!=='unavailable')break
       }
@@ -894,16 +909,19 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           setAuthRequired(false)
           setCoachEngine(clarityDay?'gemini_live_free':status.capabilities.gemini_live_free?'gemini_live_free':'groq_stream')
         }
-      }else if(status.kind==='login'){
-        setAuthRequired(true)
-      }else if(canChoose()&&!clarityDay){
+      }else{
+        // Unknown is distinct from a verified non-owner. Never start a
+        // different voice path on failed discovery or a changed account.
+        setNativeOwnerStatus({accountId:owner,allowed:null,failure:status.kind})
+        if(status.kind==='login'){setAuthRequired(true);return}
+        if(!canChoose()||clarityDay)return
         setCoachEngine('groq_stream')
         setPlaybackNotice(({ru:'Не удалось проверить Gemini Live. Нажмите Pro для повторной проверки.',en:'Could not verify Gemini Live. Tap Pro to retry.',es:'No se pudo verificar Gemini Live. Pulsa Pro para reintentar.'})[lang])
       }
     }
     void check()
     return ()=>{active=false;clearTimeout(deadline);request?.abort()}
-  },[protocolOwnerReady,greetingIdentityAttempt])
+  },[protocolOwnerReady,greetingIdentityAttempt,engineAttempt])
   useEffect(()=>{if(transcriptRef.current)transcriptRef.current.scrollTop=transcriptRef.current.scrollHeight},[turns,speechPreview,streamingPreview,speechReviewActivity,speechAmendments.length])
   useEffect(()=>{
     if(['idle','paused','ready'].includes(voiceState.phase)){
@@ -3534,7 +3552,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       setFreshRecovery({...attempt,status:preview?.training===true&&native?'training':'ready',preview:preview??{kind:'unavailable'}})
     }).catch(error=>{
       if(freshRecoveryAttempt.current===attempt&&protocolOwnerRef.current===owner&&draftMountedRef.current)
-        setFreshRecovery({...attempt,status:'error',voiceError:native&&!options.textOnly?error?.code||'RECOVERY_UNAVAILABLE':null})
+        setFreshRecovery({...attempt,status:'error',
+          textConsentRequired:native&&options.textOnly===true&&error?.code==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED',
+          voiceError:native&&!options.textOnly?error?.code||'RECOVERY_UNAVAILABLE':null})
     }).finally(()=>{if(freshRecoveryAttempt.current===attempt)freshRecoveryAttempt.current=null})
     return false
   }
@@ -3619,6 +3639,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(typeof id!=='string'||!id||kind!==expected||(boundCourse&&id!==boundCourse)||
       (kind==='acquaintance'&&courseRunId))return false
     if(privateProfile&&(!profileV3Enabled||!coachProfileTrackForCourse(id)))return false
+    if(kind==='acquaintance'&&intent.textOnly===true){
+      if(intent.startVoice!==false||entryAccess?.allowed!==false||entryAccess.accountId!==accountId)return false
+      offerFreshSession(id,{intent,privateProfile:false,textOnly:true})
+      return 'pending'
+    }
     const entered=offerFreshSession(id,{intent,privateProfile})
     return entered||'pending'
   }
@@ -3850,7 +3875,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>
           </>}
           {freshRecovery.status==='error'&&<div role="alert">
-            <p>{freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
+            <p>{freshRecovery.textConsentRequired?<>{({ru:'Для знакомства в чате нужно разрешить сохранение разговора в личном кабинете.',en:'This introduction requires permission to save the chat in your private account.',es:'Para esta presentación necesitas permitir que se guarde el chat en tu cuenta privada.'})[lang]} <Link href={'/'+lang+'/app/profile'}>{ui.profile}</Link></>:freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
               freshRecovery.voiceError?acquaintanceUnavailable:({ru:'Контекст изменился или недоступен.',en:'The context changed or is unavailable.',es:'El contexto cambió o no está disponible.'})[lang]}</p>
             <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,freshRecovery.options)}>{({ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>
             {freshRecovery.native&&freshRecovery.voiceError&&<button type="button" onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
@@ -3918,13 +3943,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       </>:<>
         {['gemini_free','gemini_paid'].map(engine=><button type="button" key={engine} data-coach-new-chat-engine={engine} disabled={greetingIdentity.status==='loading'||resumeBusy||!geminiCapabilities[engine]} onClick={()=>offerFreshSession(INTRODUCTORY_COACH_SESSION_ID,{writtenChatEngine:engine})}>{engine==='gemini_free'?({ru:'Новый чат · Gemini Free',en:'New chat · Gemini Free',es:'Nuevo chat · Gemini gratuito'})[lang]:({ru:'Новый приватный чат · Gemini Paid',en:'New private chat · Gemini Paid',es:'Nuevo chat privado · Gemini de pago'})[lang]}</button>)}
         <p>{geminiTextPrivacyDetails[lang].free} {({ru:'Для Free используйте только неперсональные примеры.',en:'Use nonpersonal examples only with Free.',es:'Usa solo ejemplos no personales con Free.'})[lang]}</p>
+        {entryAccess?.failure&&<button type="button" onClick={retryEntryAccess}>{entryAccess.failure==='login'?({ru:'Проверить вход',en:'Check sign-in',es:'Comprobar sesión'})[lang]:({ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>}
         {!geminiCapabilities.gemini_free&&!geminiCapabilities.gemini_paid&&<p role="status">{({ru:'Gemini пока недоступен.',en:'Gemini is not available yet.',es:'Gemini no está disponible todavía.'})[lang]}</p>}
       </>}
       <Link href={'/'+lang+'/app/messages?section=chats'} prefetch={false}>{({ru:'К чатам',en:'Back to Chats',es:'Volver a Chats'})[lang]}</Link>
     </section>}
     {!greetingAccepted&&!expressOpen&&!channelEntry&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic}
       clarityLiveReady={geminiCapabilities.clarity_live_ready}
-      nativeFreeOwner={protocolOwnerReady&&nativeOwnerStatus?.accountId===protocolOwnerRef.current?nativeOwnerStatus.allowed:null}
+      nativeFreeOwner={entryAccess?.allowed??null} accessFailure={entryAccess?.failure} onRetryAccess={retryEntryAccess}
       clarityPreparation={preparedGreetingClarity} onPrepareClaritySession={(id,options)=>{void greetingClarityReader.current.prepare(id,options)}}
       personaId={personaId} locale={conversationLang} pageLocale={lang} onRestoreLocale={setSpeechLocale} name={name}
       onRetryGreetingIdentity={retryGreetingIdentity}
@@ -4641,7 +4667,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             const checkController=new AbortController()
             const deadline=setTimeout(()=>checkController.abort(),8000)
             let status
-            try{status=await readGeminiEngineStatus(checkController.signal)}
+            try{status=await readGeminiEngineStatus(checkController.signal,protocolOwnerRef.current)}
             catch{status={kind:'unavailable'}}
             finally{
               clearTimeout(deadline)
