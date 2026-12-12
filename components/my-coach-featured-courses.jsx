@@ -27,7 +27,7 @@ const copy={
   descriptions:{'express-relax':'Prácticas breves para aliviar el estrés cotidiano.','anti-stress':'Explora la calma y tus recursos.',clarity:'Encuentra claridad y tu próximo paso.',psychosomatics:'Explora la conexión mente-cuerpo.'}}
 }
 
-export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,coachId,onJoin}){
+export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,coachId,onJoin,preferencesBusy=false}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
  const featured=courses
  if(!featured.length)return null
@@ -57,7 +57,7 @@ export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,co
        {p.previewOnly&&<span className={styles.qualifier}>{t.soon}</span>}
       </div>
       <div className={styles.actions}>
-       <button type="button" className={styles.join} aria-label={t.join+' · '+title} aria-pressed={choice===p.id} data-my-coach-featured-join={p.id} onClick={()=>onJoin(p.id)}>{t.join}</button>
+       <button type="button" className={styles.join} aria-label={t.join+' · '+title} aria-pressed={choice===p.id} data-my-coach-featured-join={p.id} disabled={preferencesBusy} onClick={()=>onJoin(p.id)}>{t.join}</button>
        <Link className={styles.details} aria-label={t.details+' · '+title} href={href} prefetch={false} data-my-coach-featured-details={p.id}>{t.details}</Link>
       </div>
      </div>

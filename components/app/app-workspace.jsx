@@ -1,6 +1,7 @@
 'use client'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {coachOnboardingReturn} from '@/lib/app/page-auth-continuation.mjs'
+import {SPANISH_COACH_ONBOARDING} from '@/lib/app/spanish-coach-onboarding.mjs'
 import {createJournalSessionGuard} from '@/lib/app/daybook-session-guard.mjs'
 import { TraumaFrontMatter, TraumaSectionInstructions } from './trauma-administration'
 import { hasTraumaAdministration, traumaContextReady } from '@/lib/assessments/trauma-administration'
@@ -887,7 +888,7 @@ export default function AppWorkspace({ locale, path = [] }) {
         </nav>
       )}
       {data.account.onboardingState !== 'active' ? (
-        <Preferences key={data.account.id} data={data} locale={locale} onboarding onDone={async()=>{
+        <Preferences key={data.account.id} data={data} locale={locale} onboarding presentationLocale={locale==='en'&&page==='portrait'&&searchParams.get('coachLocale')==='es'&&coachOnboardingReturn(searchParams)?'es':locale} onDone={async()=>{
           // Only a successful server-authenticated bootstrap after consent
           // completion can offer installation. Never show it on failed login,
           // unfinished onboarding, or a stale/different account.
@@ -1345,8 +1346,8 @@ function SaveContinuation({ data, locale, reload, onComplete }) {
   )
 }
 
-function Preferences({ data, locale, onboarding = false, onDone }) {
-  const c = COPY[locale],
+function Preferences({ data, locale, onboarding = false, presentationLocale=locale, onDone }) {
+  const c = onboarding&&presentationLocale==='es'?SPANISH_COACH_ONBOARDING:COPY[locale],
     [values, setValues] = useState({
       displayName: data.account.displayName,
       uiLocale: onboarding ? locale : data.account.uiLocale,
@@ -1420,7 +1421,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
     }
   }
   return (
-    <section className="hh-panel">
+    <section className="hh-panel" lang={presentationLocale}>
       <h1>{onboarding ? c.continue : c.settings}</h1>
       <p>{c.privacy}</p>
       <form className="hh-form" onSubmit={submit}>
@@ -1517,9 +1518,9 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
         </button>
         {saved && <p role="status">{c.saved}</p>}
         {error && <p role="alert">{error.code === 'ACCOUNT_CHANGED'
-          ? (locale === 'ru' ? 'Аккаунт изменился. Обновите страницу.' : 'Your account changed. Reload this page.')
+          ? (presentationLocale==='es'?c.accountChanged:locale === 'ru' ? 'Аккаунт изменился. Обновите страницу.' : 'Your account changed. Reload this page.')
           : error.code === 'INVALID_TIMEZONE'
-            ? (locale === 'ru' ? 'Проверьте часовой пояс. Например, America/Toronto.' : 'Check your time zone, for example America/Toronto.')
+            ? (presentationLocale==='es'?c.invalidTimezone:locale === 'ru' ? 'Проверьте часовой пояс. Например, America/Toronto.' : 'Check your time zone, for example America/Toronto.')
             : message(error, c)}</p>}
         {['REVISION_CONFLICT', 'ACCOUNT_CHANGED'].includes(error?.code) &&
           <button type="button" onClick={() => window.location.reload()}>{c.reload}</button>}

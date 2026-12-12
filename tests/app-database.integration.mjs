@@ -178,6 +178,24 @@ test('new profile saves once, reloads settings and rejects a stale consent chang
     const reloaded = await repo.bootstrap(user)
     assert.deepEqual(reloaded.consents.filter(e => e.purpose === 'marketing').map(e => e.accepted), [false, true, false])
     assert.equal((await repo.bootstrap(b)).account.displayName, 'Synthetic')
+    const {readMyCoachCatalogPreferences,writeMyCoachCatalogPreferences}=await import('../lib/app/personal-coaching.js')
+    const otherChoices=await readMyCoachCatalogPreferences(config,b)
+    assert.deepEqual(await readMyCoachCatalogPreferences(config,user),{accountId:id,version:null,favorites:[],courseId:null})
+    const favorite={action:'set-favorite',personaId:'mira',selected:true,expectedVersion:null}
+    const [one,two]=await Promise.allSettled([
+      writeMyCoachCatalogPreferences(config,user,favorite),
+      writeMyCoachCatalogPreferences(config,user,{...favorite,personaId:'max'})
+    ])
+    const winner=[one,two].find(x=>x.status==='fulfilled').value
+    const loser=[one,two].find(x=>x.status==='rejected').reason
+    assert.equal(loser.code,'MY_COACH_CATALOG_CONFLICT')
+    assert.equal(winner.favorites.length,1)
+    const selected=await writeMyCoachCatalogPreferences(config,user,{action:'select-course',courseId:'dreams-coaching',expectedVersion:winner.version})
+    assert.equal(selected.courseId,'dreams-coaching')
+    assert.deepEqual(selected.favorites,winner.favorites)
+    assert.deepEqual(await readMyCoachCatalogPreferences(config,user),{accountId:id,version:selected.version,favorites:selected.favorites,courseId:'dreams-coaching'})
+    await assert.rejects(writeMyCoachCatalogPreferences(config,user,{action:'select-course',courseId:'fake-course',expectedVersion:selected.version}),{code:'MY_COACH_CATALOG_INVALID'})
+    assert.deepEqual(await readMyCoachCatalogPreferences(config,b),otherChoices)
   } finally {
     await db.query('delete from auth.users where id=$1', [id])
     await db.end()

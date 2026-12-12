@@ -14,7 +14,7 @@ const copy={
 }
 const editorialLabels={ru:{parable:'Притча',reflection:'Мысль дня',reading:'Текст',narrated:'С озвучкой'},en:{parable:'Parable',reflection:'Thought of the day',reading:'Text',narrated:'Narrated'},es:{parable:'Parábola',reflection:'Reflexión del día',reading:'Texto',narrated:'Narrado'}}
 const PAGE=4
-function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorite,onFavorite,onEditorial}){
+function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorite,onFavorite,onEditorial,preferencesBusy}){
  const node=useRef(null)
  const [failed,setFailed]=useState(false)
  useEffect(()=>{
@@ -28,7 +28,7 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
  return <article ref={node} className={styles.post} data-my-coach-feed-post={item.id}>
   <div className={styles.postHeader}>
    <div><strong>{person.name}</strong><p>{person.role}</p></div>
-   {!person.staged&&<button className={styles.iconButton} type="button" aria-pressed={favorite} aria-label={(favorite?c.unfavorite:c.favorite)+': '+person.name} onClick={()=>onFavorite(item.coachId)}><Heart size={22} fill={favorite?'currentColor':'none'} aria-hidden="true"/></button>}
+   {!person.staged&&<button className={styles.iconButton} type="button" aria-pressed={favorite} aria-label={(favorite?c.unfavorite:c.favorite)+': '+person.name} disabled={preferencesBusy} onClick={()=>onFavorite(item.coachId)}><Heart size={22} fill={favorite?'currentColor':'none'} aria-hidden="true"/></button>}
   </div>
   {(!script||item.src)&&<div className={styles.media} data-my-coach-feed-media>
    {item.poster&&<img className={styles.poster} src={item.poster} alt="" width={480} height={672} loading="lazy" decoding="async" fetchPriority="low"/>}
@@ -49,7 +49,7 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
   </div>
  </article>
 }
-export default function MyCoachNewsFeed({locale,coaches,previews,categories,topic,onTopic,search,onSearch,pace,onPace,favorites,onlyFavorites,onOnlyFavorites,onFavorite,direction,onDirection,onEditorial,onList}){
+export default function MyCoachNewsFeed({locale,coaches,previews,categories,topic,onTopic,search,onSearch,pace,onPace,favorites,onlyFavorites,onOnlyFavorites,onFavorite,direction,onDirection,onEditorial,onList,preferencesBusy=false}){
  const c={...(copy[locale]||copy.en),...(editorialLabels[locale]||editorialLabels.en)}
  const [advanced,setAdvanced]=useState(false)
  const [coachId,setCoachId]=useState('all')
@@ -99,7 +99,7 @@ export default function MyCoachNewsFeed({locale,coaches,previews,categories,topi
    </div>}
   </div>
   {items.slice(0,limit).map(item=><FeedPost key={item.id} item={item} person={peopleById.get(item.coachId)} c={c} locale={locale} categories={categories}
-   playing={active===item.id} onPlay={setActive} onStop={stop} favorite={favorites.includes(item.coachId)} onFavorite={onFavorite} onEditorial={onEditorial}/>)}
+   playing={active===item.id} onPlay={setActive} onStop={stop} favorite={favorites.includes(item.coachId)} onFavorite={onFavorite} onEditorial={onEditorial} preferencesBusy={preferencesBusy}/>)}
   {!items.length&&<p role="status" className={styles.note}>{c.empty}</p>}
   {limit<items.length?<div ref={sentinel}><button className={styles.more} type="button" onClick={()=>setLimit(n=>Math.min(n+PAGE,items.length))}>{c.more}</button></div>:items.length>0?<p className={styles.note}>{c.end}</p>:null}
   <button type="button" className={styles.more} onClick={onList}>{c.real}</button>
