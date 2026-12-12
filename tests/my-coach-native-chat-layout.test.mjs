@@ -68,3 +68,25 @@ test('opening chat focuses and scrolls to the current session without restarting
  const missing=new Function('chatScreenRef',line+';return openNativeChat')({current:null})
  assert.doesNotThrow(missing)
 })
+
+test('native dark chat bubbles cannot inherit the old light transcript palette',()=>{
+ const turn=source.slice(source.indexOf('const renderChatTurn='),source.indexOf(' return <section className={styles.nativeRehearsal}',source.indexOf('const renderChatTurn=')))
+ assert.match(turn,/<div data-native-chat-bubble>/)
+ assert.doesNotMatch(turn,/dialogue\.transcript(?:Coach|User|Interim)\b/)
+ assert.match(turn,/data-native-chat-role=\{role\}/)
+ assert.match(turn,/data-native-chat-pending=\{pending\?'true':undefined\}/)
+ const ink=css.match(/--native-chat-ink:(#[\da-f]{6})/i)?.[1]
+ const coach=css.match(/\.nativeChatScreen \[data-native-chat-bubble\]\{[^}]*background:linear-gradient\([^,]+,(#[\da-f]{6}),(#[\da-f]{6})\)/i)
+ const user=css.match(/\.nativeChatScreen \[data-native-chat-role=user\] \[data-native-chat-bubble\]\{[^}]*background:linear-gradient\([^,]+,(#[\da-f]{6}),(#[\da-f]{6})\)/i)
+ assert.ok(ink&&coach&&user,'both dedicated dark palettes must be defined')
+ assert.match(css,/\.nativeChatScreen \[data-native-chat-bubble\] p,[^{}]+\{[^}]*color:var\(--native-chat-ink\)/)
+ assert.match(css,/\.nativeChatScreen \[data-native-chat-pending=true\] \[data-native-chat-bubble\]\{border-style:dashed\}/)
+ const luminance=hex=>[.2126,.7152,.0722].reduce((sum,weight,i)=>{
+  const s=parseInt(hex.slice(1+i*2,3+i*2),16)/255
+  return sum+weight*(s<=.04045?s/12.92:((s+.055)/1.055)**2.4)
+ },0)
+ for(const bg of [...coach.slice(1),...user.slice(1)]){
+  const l=[luminance(ink),luminance(bg)].sort((a,b)=>b-a)
+  assert.ok((l[0]+.05)/(l[1]+.05)>=4.5,`native chat text contrast: ${ink} / ${bg}`)
+ }
+})
