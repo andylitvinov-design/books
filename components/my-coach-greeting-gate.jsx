@@ -207,7 +207,6 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const [identityProfileOpen,setIdentityProfileOpen]=useState(false)
  const identityProfileTrigger=useRef(null)
  const profileAvatar=coachModuleMotionMedia(personaId)?.poster||'/images/holistic-house/my-coach-motion/'+(personaId==='genie'?'genie-natural-opening-v2.webp':personaId==='harry'?'harry-soft-still.webp':personaId==='caesar'?'caesar-emblem.svg':personaId+'-still.webp')
- const identityProfileLabel=({en:'Open coach profile',ru:'Открыть профиль коуча',es:'Abrir perfil del coach'})[lang]+': '+label
  const [favoriteIds,setFavoriteIds]=useState([])
  const [shareStatus,setShareStatus]=useState('')
  const profileUi=profileWords[lang]
@@ -577,6 +576,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    requestAnimationFrame(()=>{if(topicDialog.current&&!topicDialog.current.open)topicDialog.current.showModal()})
  }
  const label=name||localCoachText(persona?.name,lang)||''
+ const identityProfileLabel=({en:'Open coach profile',ru:'Открыть профиль коуча',es:'Abrir perfil del coach'})[lang]+': '+label
  function launchAcquaintance(startVoice=false){
    if(chosen.current||switching.current)return
    chosen.current=true
