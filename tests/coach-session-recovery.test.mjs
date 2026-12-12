@@ -389,3 +389,14 @@ test('native introduction S00 waits for current owner context and keeps rejected
  assert.equal(updates[1],null)
  assert.match(source,/disabled=\{!nativeRecoveryReady\(\)\} onClick=\{event=>void confirmFreshSession\(id,event\.nativeEvent\?\.isTrusted===true\)\}/)
 })
+
+test('native session keeps historical Daybook records without announcing a separate protocol in the live controls',()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const start=source.indexOf('r.draftRecorder=writer;draftRecorderRef.current=writer')
+ const end=source.indexOf('r.attemptClock=createNativeAttemptClock',start)
+ assert.ok(start>=0&&end>start)
+ const binding=source.slice(start,end)
+ assert.doesNotMatch(binding,/if\s*\(\s*recovery\?\.kind\s*===\s*['"]history['"]\s*\)\s*publish\s*\(r,\s*\{\s*notice:/)
+ assert.ok(binding.includes('publish(r,{draftSaveStatus:writer.state()})'))
+ assert.ok(binding.includes('if(restored)publish(r,{notice:'))
+})

@@ -1365,7 +1365,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      }})
     r.draftRecorder=writer;draftRecorderRef.current=writer;r.draftFinalCaption=null;r.draftInputCapture=null;r.draftInputWriter=null;r.draftInputRejected=false;r.draftOverflowCaption=null
     publish(r,{draftSaveStatus:writer.state()})
-    if(recovery?.kind==='history')publish(r,{notice:ru?'Прежняя запись сохранена в Daybook; начат отдельный протокол.':'Your earlier entry remains in Daybook; starting a separate protocol.'})
     if(restored)publish(r,{notice:ru?'Протокол восстановлен. Продолжаем с сохранённой точки.':'Protocol restored. Continuing from the saved checkpoint.'})
    }
    
