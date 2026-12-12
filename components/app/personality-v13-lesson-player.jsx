@@ -11,6 +11,7 @@ import {completedV13RailSlots,v13LessonRail} from '@/lib/app/personality-v13-les
 import {v13LibraryHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
 import DiscoveryWelcome from './discovery-welcome'
+import useDiscoveryVoiceMode from './use-discovery-voice-mode'
 import {v13DiscoveryCoach,v13DiscoveryWelcome} from '@/lib/app/discovery-coach-profile.mjs'
 import styles from './discovery-golden-frame.module.css'
 import V13WhoResult from './v13-who-result'
@@ -41,7 +42,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const [welcomed,setWelcomed]=useState(initialPractice)
  const [selectedSlotId,setSelectedSlotId]=useState(null)
  const [skipped,setSkipped]=useState([])
- const [voiceMode,setVoiceMode]=useState('audio')
+ const [voiceMode,setVoiceMode]=useDiscoveryVoiceMode(lesson.id,'audio')
  const languageCopy=({ru:{missing:'Русская версия пока недоступна. Этот вариант содержит вопросы на английском языке.',retry:'Нужно завершить ранее выбранное открытие теста на английском. Ваши сохранённые ответы не изменятся.',open:'Открыть на английском',skip:'Пропустить пока'},en:{missing:'This questionnaire is not available in the selected language.',retry:'Finish opening the edition you previously selected.',open:'Open in English',skip:'Skip for now'},es:{missing:'La versión en español aún no está disponible. Esta prueba está en inglés.',retry:'Termina de abrir la versión en inglés que elegiste antes. Tus respuestas guardadas no cambian.',open:'Abrir en inglés',skip:'Omitir por ahora'}})[locale]||{missing:'This questionnaire is not available in the selected language.',retry:'Finish opening the edition you previously selected.',open:'Open in English',skip:'Skip for now'}
  const coachId=v13DiscoveryCoach(lesson.id),title=lesson.title[locale],automaticNext=nextV13Practice(lesson,progress,confirmed,locale,entries,skipped)
  const core=lesson.basicTests||lesson.tests
@@ -59,15 +60,17 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const skipExternal=()=>{setSkipped(old=>[...old,external.slotId]);setSelectedSlotId(null)}
  const savedExternal=entry=>{onWhoSaved(entry);setSelectedSlotId(null)}
  const renderExternal=(slot,onSkip)=><div key={slot.slotId}>{slot.definitionKey==='who-5'?<><V13WhoResult locale={locale} owner={owner} entries={journalEntries} onSaved={onSkip?savedExternal:onWhoSaved}/>{onSkip&&<button type="button" className={styles.secondary} onClick={onSkip}>{externalCopy.skip}</button>}</>:<V13ExternalResult slot={slot} locale={locale} owner={owner} entries={journalEntries} onSaved={onSkip?savedExternal:onWhoSaved} onSkip={onSkip}/>}</div>
- const pin=next?v13LaunchPin(next.pins,locale,next.slot.slotId,pending):null
+ const pin=next?v13LaunchPin(next.pins,locale,next.slot.slotId,pending,next.record):null
+ const resuming=Boolean(pin&&next.record?.startedDefinitionIds?.includes(pin.id))
+ const canDefer=Boolean(resuming&&(next.slot.tier==='B'||next.record.measured?.length||next.record.history?.length))
  const foreign=v13ForeignPin(pin,locale)
  const languageNotice=(candidate,pins)=>v13ForeignPin(candidate,locale)?(pins.some(p=>p.locale===locale)?languageCopy.retry:languageCopy.missing):null
- const skipForeign=()=>{if(foreign&&!busy&&!pending){setSkipped(old=>[...new Set([...old,next.slot.slotId])]);setSelectedSlotId(null)}}
+ const skipForeign=()=>{if((foreign||canDefer)&&!busy&&!pending){setSkipped(old=>[...new Set([...old,next.slot.slotId])]);setSelectedSlotId(null)}}
  const action=pin=>onLaunch(next.slot,pin,false)
  const available=pin=>!busy&&(!pending||pending.slotId===next.slot.slotId&&pending.definitionId===pin.id)
  const continueWelcome=()=>{setSelectedSlotId(null);setWelcomed(true)}
  const planCopy=({ru:{all:'Все тесты занятия',ready:'Доступен',measured:'Измерено',pending:'Требуется допуск методики или языковой версии',external:'Официальный бланк (вне курса)',externalNote:'Внешний результат не считается подтверждённым результатом курса.'},en:{all:'All lesson instruments',ready:'Available',measured:'Measured',pending:'Instrument or language version pending admission',external:'Official form (outside course)',externalNote:'External scores are not verified course results.'},es:{all:'Todas las pruebas de la lección',ready:'Disponible',measured:'Medida',pending:'Pendiente de aprobación de la prueba o del idioma',external:'Formulario oficial (fuera del curso)',externalNote:'Los resultados externos no se consideran resultados verificados del curso.'}})[locale]||{all:'All lesson instruments',ready:'Available',measured:'Measured',pending:'Instrument or language version pending admission',external:'Official form (outside course)',externalNote:'External scores are not verified course results.'}
- const plan=lesson.tests.map(slot=>{const pins=v13LanguagePins(slot.pins.filter(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[])),locale);return {slot,results:confirmed?Array.from(new Map([...(progress.get(slot.slotId)?.measured||[]),...(progress.get(slot.slotId)?.history||[])].map(r=>[r.id,r])).values()):[],pins,launchPin:v13LaunchPin(pins,locale,slot.slotId,pending)}})
+ const plan=lesson.tests.map(slot=>{const pins=v13LanguagePins(slot.pins.filter(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[])),locale);return {slot,results:confirmed?Array.from(new Map([...(progress.get(slot.slotId)?.measured||[]),...(progress.get(slot.slotId)?.history||[])].map(r=>[r.id,r])).values()):[],pins,launchPin:v13LaunchPin(pins,locale,slot.slotId,pending,progress.get(slot.slotId))}})
  const rc=RESULT_COPY[locale]||RESULT_COPY.en
  const resultHref=result=>'/'+(result.instrumentLocale==='es'?'en':result.instrumentLocale)+'/app/results/'+encodeURIComponent(result.id)+'?'+v13SourceQuery(locale,row.number)+'&details=1'
  const cardRows=plan.map(item=>({...item,result:lessonCardResult(item.results,owner,locale)}))
@@ -92,6 +95,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
    const dimension=numeric[0]||externalDimension
    const isExternal=!result&&Boolean(savedExternal)
    const canLaunch=Boolean(launchPin)
+   const resume=Boolean(launchPin&&progress.get(slot.slotId)?.startedDefinitionIds?.includes(launchPin.id))
    const status=result?rc.measured:isExternal?rc.external:pins.length||externalForm?rc.unmeasured:rc.notAvailable
    const previous=results.filter(r=>r.id!==result?.id&&r.accountId===owner)
    return <article className={styles.lessonResultCard} key={slot.slotId} data-v13-planned-slot={slot.slotId} data-v13-result-state={result?'measured':isExternal?'external':'missing'}>
@@ -111,7 +115,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
     {isExternal&&<small>{rc.externalNote}</small>}
     <div className={styles.lessonResultActions}>
      {result&&<Link className={styles.lessonResultDetails} href={resultHref(result)} prefetch={false}>{rc.details} <ArrowRight size={16} aria-hidden="true"/></Link>}
-     {canLaunch&&<button type="button" className={styles.lessonResultAction} disabled={busy||Boolean(pending&&(pending.slotId!==slot.slotId||pending.definitionId!==launchPin.id))} onClick={()=>void onLaunch(slot,launchPin,false)}>{result&&<RotateCcw size={15} aria-hidden="true"/>}{v13ForeignPin(launchPin,locale)?languageCopy.open:result?rc.retake:t.start}</button>}
+     {canLaunch&&<button type="button" className={styles.lessonResultAction} disabled={busy||Boolean(pending&&(pending.slotId!==slot.slotId||pending.definitionId!==launchPin.id))} onClick={()=>void onLaunch(slot,launchPin,false)}>{result&&!resume&&<RotateCcw size={15} aria-hidden="true"/>}{resume?t.resume+' · '+launchPin.locale.toUpperCase():v13ForeignPin(launchPin,locale)?languageCopy.open:result?rc.retake:t.start}</button>}
     </div>
     {previous.length>0&&<details className={styles.lessonResultDisclosure}><summary>{rc.history} · {previous.length}</summary>{previous.map(r=><Link key={r.id} className={styles.lessonResultHistoryLink} href={resultHref(r)} prefetch={false}>{rc.details} · {r.instrumentLocale.toUpperCase()} · {new Date(r.measurementAt).toLocaleDateString(locale)}</Link>)}</details>}
     {externalForm&&<details className={styles.lessonResultDisclosure}><summary>{savedExternal?rc.details:externalCopy.form}</summary>{renderExternal(slot)}</details>}
@@ -128,7 +132,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
   if(index===1){setSelectedSlotId(null);setWelcomed(false);return}
   setSelectedSlotId(index===rail.labels.length?null:lesson.tests[index-2].slotId)
  }
- const footer=<><progress className={styles.progress} max={core.length||1} value={covered} aria-label={t.results}/>{stage===1?<button type="button" className={styles.primary} disabled={!confirmed||busy} onClick={continueWelcome}>{t.next} →</button>:stage===2&&pin?<button type="button" className={styles.primary} disabled={!available(pin)} onClick={()=>void action(pin)}>{busy?t.wait:foreign?languageCopy.open:next.record?.started?.length?t.resume:t.start} →</button>:stage===3?<button type="button" className={styles.primary} onClick={onExit}>{t.back} →</button>:null}</>
+ const footer=<><progress className={styles.progress} max={core.length||1} value={covered} aria-label={t.results}/>{stage===1?<button type="button" className={styles.primary} disabled={!confirmed||busy} onClick={continueWelcome}>{t.next} →</button>:stage===2&&pin?<button type="button" className={styles.primary} disabled={!available(pin)} onClick={()=>void action(pin)}>{busy?t.wait:resuming?t.resume+' · '+pin.locale.toUpperCase():foreign?languageCopy.open:t.start} →</button>:stage===3?<button type="button" className={styles.primary} onClick={onExit}>{t.back} →</button>:null}</>
  return <DiscoveryGoldenFrame locale={locale} title={row.number+'/16 · '+title} stage={rail.stage} stageLabels={rail.labels} completed={rail.completed} namedSteps onStageSelect={selectStage} selectableStages={selectableStages} stepKey={stage+':'+(next?.slot.slotId||external?.slotId||'')} footer={footer} compactCourse onExit={onExit} exitLabel={t.back} exitDisabled={busy}>
   {!welcomed?<DiscoveryWelcome coachId={coachId} locale={locale} itemId={lesson.id+':welcome'} text={v13DiscoveryWelcome(lesson,locale)} mode={voiceMode} onModeChange={setVoiceMode} portraitOverlay/>:next?<section className={styles.testIntro} data-v14-test-intro>
    <div className={styles.testIntroArt} aria-hidden="true" style={{backgroundImage:'linear-gradient(180deg,#102f2010,#102f2070),url(/images/holistic-house/'+TEST_INTRO_ART[row.moduleIndex]+')'}}><span>{next.slot.tier==='B'?intro.advanced:intro.basic} · {rail.stage-1}/{lesson.tests.length}</span></div>
@@ -136,7 +140,8 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
    <p className={styles.testIntroMethod}>{next.slot.name}</p>
    <p className={styles.testIntroDescription}>{next.slot.definitionKey==='ipip-via-r-zest-4'?intro.zest:intro.intro}</p>
    <div className={styles.testIntroMeta}><span><ListChecks size={17} aria-hidden="true"/>{next.slot.expectedQuestionCount} {t.questions}</span><span><Clock3 size={17} aria-hidden="true"/>{next.slot.min}–{next.slot.max} {t.min}</span>{pin&&<span><Globe2 size={17} aria-hidden="true"/>{intro.language}: {instrumentLanguage[pin.locale]||pin.locale.toUpperCase()}</span>}</div>
-   {foreign&&<><p data-v13-language-fallback role="status">{languageNotice(pin,next.pins)}</p>{!pending&&<button type="button" className={styles.secondary} disabled={busy} onClick={skipForeign}>{languageCopy.skip}</button>}</>}
+   {foreign&&<p data-v13-language-fallback role="status">{languageNotice(pin,next.pins)}</p>}
+   {(foreign||canDefer)&&!pending&&<button type="button" className={styles.secondary} disabled={busy} onClick={skipForeign}>{languageCopy.skip}</button>}
    {pin?.translationVersion.includes('unvalidated')&&<small>{intro.unvalidated}</small>}{next.slot.definitionKey==='phq-9'&&<p>{({ru:'Самопроверка настроения, не диагноз. Включает вопрос о безопасности; ответы не отслеживаются специалистом в реальном времени. Можно остановиться.',en:'Mood self-check, not a diagnosis. Includes a safety question; responses are not monitored in real time. You may stop.',es:'Autoevaluación, no diagnóstico. Incluye una pregunta de seguridad; las respuestas no se supervisan en tiempo real. Puedes detenerte.'})[locale]}</p>}<details className={styles.testIntroDetails}><summary><span>{planCopy.all} · {lesson.tests.length}</span><ChevronDown size={18} aria-hidden="true"/></summary>{planList()}</details></section>:external?<><p className={styles.kicker}>{externalCopy.form}</p><h1>{external.name}</h1><p>{external.scales[locale]}</p>{renderExternal(external,skipExternal)}</>:confirmed?resultsList():<><h1>{t.results}</h1><p>{t.notConfirmed}</p></>}
   {error&&<p role="alert">{t.error}</p>}
  </DiscoveryGoldenFrame>

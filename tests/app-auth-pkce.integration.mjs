@@ -197,6 +197,27 @@ async function routeCallback(flow, cookies, options={}) {
   const req = new NextRequest(url, {headers:{cookie:cookies.map(c=>`${c.name}=${encodeURIComponent(c.value)}`).join('; ')}})
   return route.GET(req,{params:Promise.resolve({path:['auth','callback']})})
 }
+for(const locale of ['en','ru','es'])for(const [continuation,source,setupHint] of [
+  ['business-efficiency-daybook','courses/business-efficiency?lesson=14','programLesson=14'],
+  ['self-discovery-v13-daybook','self-discovery?version=13&tab=results','programTab=results'],
+])for(const state of ['active','pending']){
+  test('course OAuth preserves '+continuation+' in '+locale+' for '+state+' accounts',async t=>{
+    const returnPath='/'+locale+'/app/daybook/'+source
+    route.setSyntheticOnboardingState(state)
+    try{
+      const flow=await routeStart([],null,continuation,{locale,returnPath})
+      assert.equal(flow.callback.searchParams.get('continue'),continuation)
+      assert.equal(flow.callback.searchParams.get('returnPath'),returnPath)
+      provider(t,flow.challenge)
+      const response=await routeCallback(flow,flow.cookies)
+      assert.equal(response.status,303)
+      const expected=state==='active'?returnPath+'&hh_resume='+continuation
+        : '/'+(locale==='es'?'en':locale)+'/app/portrait?afterSignIn='+continuation+'&programLocale='+locale+'&'+setupHint
+      assert.equal(response.headers.get('location'),origin+expected)
+    }finally{route.setSyntheticOnboardingState('active')}
+  })
+}
+
 test('real Google OAuth returns to the exact master chat after a mobile sign-in',async t=>{
   const flow=await routeStart([],null,'direct-messages',{locale:'ru',recipientSlug:'master-anna'})
   assert.equal(flow.callback.searchParams.get('continue'),'direct-messages')

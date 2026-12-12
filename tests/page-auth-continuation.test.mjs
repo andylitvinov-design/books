@@ -222,7 +222,7 @@ test('V13 sign-in preserves exact public lesson, phase and audio; rejects privat
  const continuation='self-discovery-v13-daybook'
  for(const locale of ['en','ru','es']){
   const root='/'+locale+'/app/daybook/self-discovery'
-  for(const query of ['?version=13','?version=13&lesson=1','?version=13&lesson=16&phase=practice&audio=1']){
+  for(const query of ['?version=13','?version=13&tab=results','?version=13&lesson=1','?version=13&lesson=16&phase=practice&audio=1']){
    const path=root+query,b=browser(path),action={coachId:null},input={continuation,locale,kind:'program'}
    assert.equal(rememberPageAuthAction({...input,action},b,now),path)
    assert.equal(safePageAuthReturnPath(path,continuation,locale),true)
@@ -231,7 +231,7 @@ test('V13 sign-in preserves exact public lesson, phase and audio; rejects privat
    assert.equal(b.location.pathname+b.location.search,path)
    assert.equal(takePageAuthAction(input,b,now+2),null)
   }
-  for(const suffix of ['', '?version=8','?version=13&version=13','?version=13&lesson=0','?version=13&lesson=17','?version=13&lesson=01','?version=13&lesson=1&lesson=2','?version=13&phase=practice','?version=13&audio=1','?version=13&lesson=1&audio=0','?version=13&lesson=1&phase=unknown','?version=13&token=private','?version=13&next=evil'])assert.equal(safePageAuthReturnPath(root+suffix,continuation,locale),false,suffix)
+  for(const suffix of ['', '?version=8','?version=13&tab=bad','?version=13&tab=results&tab=results','?version=13&tab=results&lesson=1','?version=13&tab=results&phase=practice','?version=13&tab=results&audio=1','?version=13&version=13','?version=13&lesson=0','?version=13&lesson=17','?version=13&lesson=01','?version=13&lesson=1&lesson=2','?version=13&phase=practice','?version=13&audio=1','?version=13&lesson=1&audio=0','?version=13&lesson=1&phase=unknown','?version=13&token=private','?version=13&next=evil'])assert.equal(safePageAuthReturnPath(root+suffix,continuation,locale),false,suffix)
   assert.equal(pageAuthReturnPath(root+'?version=13&lesson=1&lesson=2',continuation,locale),null)
   assert.equal(safePageAuthReturnPath('/'+locale+'/my-coach?version=13',continuation,locale),false)
   assert.equal(safePageAuthReturnPath(root+'?version=13',continuation,locale==='ru'?'en':'ru'),false)
@@ -253,5 +253,26 @@ test('Express Analysis continuation is bound to the exact locale, seven supporte
   for(const query of ['', '?express=0&coach=mira','?express=1&coach=caesar','?express=1&coach=mira&attempt=invalid','?express=1&coach=mira&coach=max','?express=1&coach=mira&attempt='+id+'&attempt='+id,'?express=1&express=1&coach=mira','?express=1&coach=mira&token=private'])assert.equal(safePageAuthReturnPath(root+query,continuation,locale),false,query)
   assert.equal(pageAuthReturnPath(root+'?express=1&coach=mira&coach=max',continuation,locale),null)
   assert.equal(safePageAuthReturnPath(root+'?express=1&coach=mira',continuation,locale==='ru'?'en':'ru'),false)
+ }
+})
+
+test('business testing opens the same course once with its own strict locale and optional public lesson',()=>{
+ const continuation='business-efficiency-daybook'
+ for(const locale of ['en','es','ru']){
+  const root='/'+locale+'/app/daybook/courses/business-efficiency'
+  for(const query of ['', '?lesson=1','?lesson=16']){
+   const path=root+query,b=browser(path),action={coachId:null},input={continuation,locale,kind:'program'}
+   assert.equal(rememberPageAuthAction({...input,action},b,now),path)
+   assert.equal(safePageAuthReturnPath(path,'business-daybook',locale),false)
+   assert.equal(safePageAuthReturnPath(path,continuation,locale==='en'?'es':'en'),false)
+   b.location=new URL(pageAuthSuccessPath(path,continuation,locale),b.location)
+   assert.deepEqual(takePageAuthAction(input,b,now+1),action)
+   assert.equal(b.location.pathname+b.location.search,path)
+   assert.equal(takePageAuthAction(input,b,now+2),null)
+  }
+  for(const suffix of ['/?lesson=3','?lesson=0','?lesson=01','?lesson=17','?lesson=2&lesson=3','?lesson=1&tab=results','?resultId=private','?next=other'])assert.equal(safePageAuthReturnPath(root+suffix,continuation,locale),false,suffix)
+  assert.equal(pageAuthReturnPath(root+'?lesson=1&lesson=2',continuation,locale),null)
+  assert.equal(safePageAuthReturnPath('/'+locale+'/app/daybook/business',continuation,locale),false)
+  assert.equal(safePageAuthReturnPath('/'+locale+'/my-coach/programs/professional-discovery',continuation,locale),false)
  }
 })
