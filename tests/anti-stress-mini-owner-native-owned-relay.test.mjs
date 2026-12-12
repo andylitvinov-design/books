@@ -153,3 +153,44 @@ test('red hangup keeps ended status and waits for the owned receipt before leavi
  await leaving
  assert.deepEqual(events,['/en/my-coach'])
 })
+
+
+test('browser loss during mint retains the runtime until late unused grant cleanup',async()=>{
+ const client=new Socket();let resolveAdmission,resolveUnused,retired=0,finished=false,opened=0
+ const statuses=[]
+ const controller=attachOwnedNativeRelay(client,{program:'acquaintance',deadlineAt:500000,now:()=>100000,schedule:()=>1,cancel:()=>{},onSettlement:s=>statuses.push(s),
+  admit:()=>new Promise(resolve=>{resolveAdmission=resolve}),openProvider:()=>{opened++;throw Error('unexpected')}})
+ client.receive({type:'entry'});client.readyState=3;client.emit('close')
+ const completed=controller.completed().then(()=>{finished=true})
+ await flush();assert.equal(finished,false)
+ resolveAdmission({finalizeUnusedServerToken:()=>{retired++;return new Promise(resolve=>{resolveUnused=resolve})}})
+ await flush();assert.equal(retired,1);assert.equal(finished,false);assert.equal(opened,0)
+ resolveUnused(true);await completed;assert.equal(finished,true)
+ assert.deepEqual(statuses,['no-grant','late-unused-released'])
+})
+
+test('server lifetime includes provider closure and transaction; never release a close before open',async()=>{
+ for(const actuallyOpened of [true,false]){
+  const client=new Socket(),provider=new Socket();let resolveSettlement,finished=false,closed=0,unused=0
+  const controller=attachOwnedNativeRelay(client,{program:'acquaintance',deadlineAt:500000,now:()=>100000,schedule:()=>1,cancel:()=>{},
+   admit:async()=>({locale:'en',personaId:'harry',token:{token:'fixture-server-token',model:'gemini-3.1-flash-live-preview',voiceName:'Puck',courseSessionId:'acquaintance_public',sessionSeconds:180,expiresAtMs:370000,connectUntilMs:130000},
+    finalizeServerClose:()=>{closed++;return new Promise(resolve=>{resolveSettlement=resolve})},finalizeUnusedServerToken:async()=>{unused++;return true}}),openProvider:()=>provider})
+  client.receive({type:'entry'});await controller.settled();client.receive(begin)
+  if(actuallyOpened)provider.emit('open')
+  const completed=controller.completed().then(()=>{finished=true})
+  client.receive(stop);await flush();assert.equal(finished,false)
+  provider.emit('close',1000);await flush()
+  if(actuallyOpened){assert.equal(closed,1);assert.equal(finished,false);resolveSettlement(true)}else{assert.equal(closed,0)}
+  await completed;assert.equal(unused,0);assert.equal(client.sent.at(-1).released,actuallyOpened)
+ }
+})
+
+test('short relay uses approved ASR negotiation and holds runtime through settlement',()=>{
+ const route=readFileSync(new URL('../app/api/app/my-coach/native-live-relay/route.js',import.meta.url),'utf8')
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ const relay=readFileSync(new URL('../lib/coaching/owner-native-owned-relay.mjs',import.meta.url),'utf8')
+ assert.ok(route.includes('waitUntil(controller.completed())'))
+ assert.ok(route.includes('headers.set(NATIVE_ASR_VOCABULARY_HEADER,NATIVE_ASR_VOCABULARY_V1)'))
+ assert.ok(server.includes('transcriptionVocabularyProfile:stagedAudition?null:selectNativeAsrVocabulary'))
+ assert.ok(relay.includes('grant.personaId,null,t.transcriptionVocabularyProfile??null'))
+})

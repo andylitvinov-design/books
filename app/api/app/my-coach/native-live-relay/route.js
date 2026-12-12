@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server'
-import {experimental_upgradeWebSocket,getDeadline} from '@vercel/functions'
+import {experimental_upgradeWebSocket,getDeadline,waitUntil} from '@vercel/functions'
 import WebSocket from 'ws'
 import {getAppConfig,requireSameOrigin} from '@/lib/app/config'
 import {createRequestAuth} from '@/lib/app/session.js'
@@ -8,6 +8,7 @@ import {PRIVATE_HEADERS} from '@/lib/app/http'
 import {prepareOwnerNativeDirectToken} from '@/lib/app/owner-native-direct-token.js'
 import {attachOwnedNativeRelay} from '@/lib/coaching/owner-native-owned-relay.mjs'
 import {geminiLiveSocketUrl} from '@/lib/coaching/gemini-live-transport.mjs'
+import {NATIVE_ASR_VOCABULARY_HEADER,NATIVE_ASR_VOCABULARY_V1} from '@/lib/coaching/coach-speech-review-glossary.mjs'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -31,17 +32,24 @@ export async function GET(request){
   const deadlineAt=Math.min(Date.now()+maxDuration*1000,getDeadline()?.getTime()??Infinity)-30000
   if(!Number.isSafeInteger(deadlineAt)||deadlineAt-Date.now()<400000)return denied(503)
   return await experimental_upgradeWebSocket(client=>{
-   try{attachOwnedNativeRelay(client,{program,deadlineAt,
+   try{const controller=attachOwnedNativeRelay(client,{program,deadlineAt,
+    onSettlement:status=>console.info('HH_OWNER_NATIVE_RELAY_SETTLEMENT',status),
     admit:async(entry,signal)=>{
      if(entry?.accountId!==actor.id||entry?.courseSessionId!==(program==='anti-stress'?'anti_stress_mini':'acquaintance_public'))throw Error('entry')
      const headers=new Headers(request.headers)
      headers.delete('upgrade');headers.delete('connection');headers.delete('content-length');headers.set('content-type','application/json')
+     // Bind the same source-owned ASR version as the direct browser request.
+     headers.set(NATIVE_ASR_VOCABULARY_HEADER,NATIVE_ASR_VOCABULARY_V1)
      const internal=new Request(request.url,{method:'POST',headers,body:JSON.stringify(entry),signal})
      const result=await prepareOwnerNativeDirectToken(internal,config,program,{serverOwned:true})
      return {...result,personaId:entry.personaId,locale:entry.locale}
     },
     openProvider:credential=>new WebSocket(geminiLiveSocketUrl(credential),{handshakeTimeout:12000,maxPayload:600000,perMessageDeflate:false,followRedirects:false})
-   })}catch{try{client.close(1008,'entry rejected')}catch{}}
+   })
+   // Retain the invocation through provider close and exact DB settlement,
+   // including browser loss during asynchronous admission.
+   try{waitUntil(controller.completed())}catch{controller.close();throw Error('relay lifecycle')}
+   }catch{try{client.close(1008,'entry rejected')}catch{}}
   })
  }catch{return denied(503)}
 }
