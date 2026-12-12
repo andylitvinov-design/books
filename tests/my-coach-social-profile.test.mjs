@@ -36,3 +36,25 @@ test('gallery starts only one explicit video, and uses existing local favorite s
  assert.match(ui,/setPlaying\(null\);setTab\(id\)/)
  assert.match(ui,/p.admitted\?/)
 })
+
+import {profileMeditation,profileMeditations} from '../lib/coaching/coach-profile-meditations.mjs'
+import {approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {coachGreetingObjectKey} from '../lib/coaching/coach-greeting-mp3-store.mjs'
+test('authored localized profile meditations use approved voices only and separate immutable MP3 namespace',()=>{
+ for(const locale of ['ru','en','es'])for(const id of [...PUBLIC_COACH_PERSONA_IDS,...editorialCoachPreviews(locale).map(p=>p.id)]){
+  const tracks=profileMeditations(locale,id)
+  assert.equal(tracks.length,1,id)
+  const track=tracks[0]
+  assert.ok(track.title&&track.body.length<=500&&Buffer.byteLength(track.body)<=1600)
+  const allowed=PUBLIC_COACH_PERSONA_IDS.includes(id)&&locale!=='es'&&!!approvedGeminiVoice(id,locale)
+  assert.equal(Boolean(track.audioHref),allowed,id)
+  if(allowed)assert.match(track.audioHref,/\/api\/coaching\/profile-meditation\//)
+ }
+ assert.equal(profileMeditation('ru','missing'),null)
+ assert.equal(profileMeditation('fr','mira'),null)
+ assert.equal(profileMeditation('ru','mira','arbitrary'),null)
+ const version='profile-meditation-v1-'+'a'.repeat(64)
+ assert.equal(coachGreetingObjectKey('mira','ru',version),'profile-meditations/'+version+'/ru/mira.mp3')
+ assert.equal(coachGreetingObjectKey('mira','es',version),null)
+ assert.equal(coachGreetingObjectKey('missing','ru',version),null)
+})
