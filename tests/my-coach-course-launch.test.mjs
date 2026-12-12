@@ -355,6 +355,17 @@ test('Mini action cannot bypass Play, pending entry, another action or a coach s
   assert.equal(fixture.preview.open,false)
  }
 })
+test('guest Relax uses the same sign-in and onboarding gate without offering voice consent',async()=>{
+ for(const lang of ['ru','en','es'])for(const direct of [false,true]){
+  const actions=[]
+  const fixture=greetingRelaxFixture({lang,accountId:null,expressIntent:direct?{}:null,greetingStarted:!direct,
+   gate:{busy:false,begin:action=>actions.push(action)},openNativeVoice:()=>assert.fail('voice before sign-in')})
+  await fixture.open(true)
+  assert.deepEqual(fixture.calls,[])
+  assert.deepEqual(fixture.events,[])
+  assert.deepEqual(actions,[{id:ANTI_STRESS_MINI_SESSION_ID,locale:lang}])
+ }
+})
 test('Mini waits for owner status and prefers the native voice panel without contacting the private host',async()=>{
  const pending=greetingRelaxFixture({nativeOwnerPending:true})
  await pending.open(true)
@@ -687,7 +698,7 @@ test('Express action selects the current authorized Clarity scenario without a g
  const run=Function('scope','trusted','with(scope){'+source+';choosePrimarySession(trusted)}')
  for(const lang of ['ru','en','es'])for(const quickLanding of [true,false])for(const nativeClarityEntry of [true,false]){
   const calls=[]
-  const scope={greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
+  const scope={modularScenario:null,greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
   run(scope,true)
   assert.deepEqual(calls,nativeClarityEntry?[['native','clarity','clarity_day_1',true]]:[['session','clarity_day_1',{startVoice:true},scope.mainEntry]])
   calls.length=0;run({...scope,primaryDisabled:true},true);assert.deepEqual(calls,[])
