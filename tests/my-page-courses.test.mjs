@@ -17,6 +17,30 @@ test('independent coaching runs use total server time and do not show ready unst
 
 import {getCourseProgram} from '../lib/inner-growth/course-programs.js'
 import {readFileSync} from 'node:fs'
+test('My Page requires onboarding for reads and writes, then uses the chosen profile name',async()=>{
+ const source=readFileSync(new URL('../lib/app/my-page.js',import.meta.url),'utf8')
+ const actor={id:'owner',displayName:'OAuth name'}
+ const run=async(state,action=null)=>{
+  let calls=0
+  const query=async(sql,args)=>{
+   assert.equal(args[0],actor.id)
+   if(++calls===1){
+    assert.match(sql,/select onboarding_state,display_name from app.accounts where id=\$1 and status='active' for share/)
+    return {rows:state?[{onboarding_state:state,display_name:'Chosen name'}]:[]}
+   }
+   assert.equal(state,'active')
+   return {rows:sql.includes('count(*)')?[{n:0}]:[]}
+  }
+  const repo=Function('transaction','randomBytes','AppError',source.replace(/^import .*$/gm,'').replace(/^export /gm,'')+'\nreturn {getMyPage,changeMyPage}')(
+    async(_,user,read)=>{assert.equal(user,actor);return read({query})},()=>Buffer.alloc(4),Error)
+  return action?repo.changeMyPage({},actor,{action}):repo.getMyPage({},actor)
+ }
+ for(const action of [null,'addPost']){
+  await assert.rejects(run('new',action),/CONSENT_REQUIRED/)
+  await assert.rejects(run(null,action),/ACCOUNT_UNAVAILABLE/)
+ }
+ assert.equal((await run('active')).suggested.name,'Chosen name')
+})
 test('My Page is the private course hub; real goal selection and saved lesson routing survive',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const courses=read('components/app/my-page-courses.jsx'),goal=read('components/app/profile-goal-console.jsx'),dashboard=read('components/app/profile-space-dashboard.jsx'),dock=read('lib/unified-mobile-dock.mjs')
