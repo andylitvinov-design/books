@@ -22,11 +22,13 @@ function harness(overrides = {}) {
     async count() {
       if (selector === homeSelector) return state.count;
       if (selector === '[data-my-coach-page]') return 1;
+      if (selector === homeSelector + ' [data-my-coach-landing-mode]') return state.modes ?? 4;
+      if (selector === homeSelector + ' [data-my-coach-course-link]') return state.courseLinks ?? 2;
       return 0;
     },
     async getAttribute(name) {
       if (selector === homeSelector && name === 'lang') return 'en';
-      if (selector.endsWith(' [data-my-coach-program-details]') && name === 'href') return '/en/my-coach/programs';
+      if (selector === homeSelector + ' [data-my-coach-landing-mode="all"]' && name === 'aria-pressed') return state.allMode ?? 'true';
       return null;
     },
     async innerText() { return 'My Coach'; },
@@ -64,6 +66,9 @@ for (const [name, state] of [
   ['stale About DOM despite root URL and public CSP class', { count: 0 }],
   ['hidden home marker', { visible: false }],
   ['ambiguous duplicate home markers', { count: 2 }],
+  ['incomplete landing modes', { modes: 3 }],
+  ['missing course links', { courseLinks: 0 }],
+  ['inactive All filter on initial arrival', { allMode: 'false' }],
   ['wrong route', { url: origin + '/en/about' }],
   ['wrong CSP class', { cspClass: 'private' }],
 ]) {

@@ -18,7 +18,7 @@ import AcquaintanceFreePilot from '@/components/app/my-coach-acquaintance-free-p
 import AcquaintanceQuestionVoice,{AcquaintanceDraftDictation,acquaintanceVoiceCopy} from './my-coach-acquaintance-question-voice'
 import MyPageAcquaintanceReview from '@/components/app/my-page-acquaintance-review'
 import Link from 'next/link'
-import CoachChatProtocolCards from './coach-chat-protocol-cards'
+import CoachChatProtocolCards,{SessionProtocolHistory} from './coach-chat-protocol-cards'
 import CoachChatTelegram from './coach-chat-telegram'
 import MyCoachExpressStart from './my-coach-express-start'
 import dynamic from 'next/dynamic'
@@ -277,15 +277,16 @@ const reasons={
   response_unverified:'failed',model_unavailable:'retry',
 }
 // Metadata-only read: never send a session transcript or microphone audio.
-async function readGeminiEngineStatus(signal){
+async function readGeminiEngineStatus(signal,accountId){
   try{
     const response=await fetch('/api/app/my-coach/engines',{
       credentials:'same-origin',cache:'no-store',signal,
+      headers:accountId?{'X-HH-Account-ID':accountId}:{},
     })
-    if(response.status===401)return {kind:'login'}
+    if(response.status===401||response.status===409)return {kind:'login'}
     if(!response.ok)return {kind:'unavailable'}
     const data=await response.json().catch(()=>null)
-    if(data?.schema!=='HH_MY_COACH_ENGINES_V1')return {kind:'unavailable'}
+    if(data?.schema!=='HH_MY_COACH_ENGINES_V1'||typeof data.native_free_owner!=='boolean')return {kind:'unavailable'}
     return {kind:'ok',capabilities:{
       gemini_free:data.gemini_free===true,gemini_paid:data.gemini_paid===true,
       gemini_tts_free:data.gemini_tts_free===true,
@@ -568,7 +569,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [resumePending,setResumePending]=useState(false)
   const [restoredQuestion,setRestoredQuestion]=useState(null)
   const resumeLoadedFor=useRef(null)
-  const checkpointNowRef=useRef(null)
+  const checkpointNowRef=useRef(null),manualDraftSaveRef=useRef(false)
   const [resumeBusy,setResumeBusy]=useState(false)
   const [resumeError,setResumeError]=useState(false)
   const [autoSaveStatus,setAutoSaveStatus]=useState('idle')
@@ -669,7 +670,21 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const pending=useRef(null),composerRef=useRef(null),transcriptRef=useRef(null)
   const [greetingIdentity,setGreetingIdentity]=useState({status:'loading',name:''})
   const [greetingIdentityAttempt,setGreetingIdentityAttempt]=useState(0)
+  const [engineAttempt,setEngineAttempt]=useState(0)
+  const entryAccess=protocolOwnerReady&&nativeOwnerStatus?.accountId===protocolOwnerRef.current?nativeOwnerStatus:null
+  function retryEntryAccess(){
+    if(greetingAccepted||protocolStartedRef.current||turnsRef.current.length||!entryAccess?.failure)return
+    if(entryAccess.failure==='login'){retryGreetingIdentity();return}
+    // A network retry only checks metadata. Keep the account and its history.
+    setNativeOwnerStatus(null)
+    setEngineAttempt(attempt=>attempt+1)
+  }
   function retryGreetingIdentity(){
+    if(greetingAccepted||protocolStartedRef.current||turnsRef.current.length)return
+    protocolOwnerRef.current=null
+    setProtocolOwnerReady(false)
+    setNativeOwnerStatus(null)
+    setGeminiCapabilities({})
     setGreetingIdentity({status:'loading',name:''})
     setGreetingIdentityAttempt(attempt=>attempt+1)
   }
@@ -698,7 +713,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
          typeof result.stageToken!=='string'||!result.stageToken||result.stageToken.length>140)throw Error('INVALID_STAGE')
       const reviewed=result.prior?.previous?.[0]
       const topic=reviewed?.topic||result.prior?.foundation?.topic
-      const reviewedEntry=reviewed?.provenance==='client_reviewed_dialogue'?{provenance:reviewed.provenance,date:reviewed.date,topic:String(reviewed.topic||'').slice(0,120),clientNextStep:String(reviewed.clientNextStep||'').slice(0,160)}:null
+      const reviewedEntry=reviewed?.provenance==='client_reviewed_dialogue'?{provenance:reviewed.provenance,date:reviewed.date,topic:String(reviewed.topic||'').slice(0,120),clientConclusions:String(reviewed.clientConclusions||'').slice(0,160),clientNextStep:String(reviewed.clientNextStep||'').slice(0,160)}:null
       setEntryMemoryGrant({owner,provider,status:'ready',token:result.stageToken,scope,topic:typeof topic==='string'?topic.slice(0,140):'',reviewedEntry})
       setContextPaused(false)
     }catch{
@@ -896,7 +911,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       for(let attempt=0;attempt<2&&current();attempt++){
         request=new AbortController()
         deadline=setTimeout(()=>request?.abort(),8000)
-        try{status=await readGeminiEngineStatus(request.signal)}
+        try{status=await readGeminiEngineStatus(request.signal,owner)}
         finally{clearTimeout(deadline);deadline=null}
         if(status.kind!=='unavailable')break
       }
@@ -908,16 +923,19 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           setAuthRequired(false)
           setCoachEngine(clarityDay?'gemini_live_free':status.capabilities.gemini_live_free?'gemini_live_free':'groq_stream')
         }
-      }else if(status.kind==='login'){
-        setAuthRequired(true)
-      }else if(canChoose()&&!clarityDay){
+      }else{
+        // Unknown is distinct from a verified non-owner. Never start a
+        // different voice path on failed discovery or a changed account.
+        setNativeOwnerStatus({accountId:owner,allowed:null,failure:status.kind})
+        if(status.kind==='login'){setAuthRequired(true);return}
+        if(!canChoose()||clarityDay)return
         setCoachEngine('groq_stream')
         setPlaybackNotice(({ru:'Не удалось проверить Gemini Live. Нажмите Pro для повторной проверки.',en:'Could not verify Gemini Live. Tap Pro to retry.',es:'No se pudo verificar Gemini Live. Pulsa Pro para reintentar.'})[lang])
       }
     }
     void check()
     return ()=>{active=false;clearTimeout(deadline);request?.abort()}
-  },[protocolOwnerReady,greetingIdentityAttempt])
+  },[protocolOwnerReady,greetingIdentityAttempt,engineAttempt])
   useEffect(()=>{if(transcriptRef.current)transcriptRef.current.scrollTop=transcriptRef.current.scrollHeight},[turns,speechPreview,streamingPreview,speechReviewActivity,speechAmendments.length])
   useEffect(()=>{
     if(['idle','paused','ready'].includes(voiceState.phase)){
@@ -2125,10 +2143,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         profileProgress&&profileReviewStart===null?coachProfileProtocolSnapshot(profileProgress):null)
       if(profile&&!restoredProfileProof.current){try{value=normalizeMyCoachDraft({...value,protocol:{...value.protocol,profileCheckin:profile}})}catch{/* retain the transcript */}}
     }catch{setAutoSaveStatus('error');return false}
-    if(!autoSaveQueueRef.current)autoSaveQueueRef.current=createCoachDraftQueue(
-      (revision,snapshot,options)=>sendPrivateDraftCheckpoint(owner,revision,snapshot,options),
-      state=>{if(draftMountedRef.current&&autoSaveRef.current)setAutoSaveStatus(state)},initialDraftRevision.current,
-      {ownerId:owner,outbox:privateDraftOutbox()})
+    if(!autoSaveQueueRef.current){
+      const id=protocolIdRef.current
+      const queue=createCoachDraftQueue(
+        (revision,snapshot,options)=>sendPrivateDraftCheckpoint(owner,revision,snapshot,options),
+        state=>{
+          if(draftMountedRef.current&&autoSaveRef.current&&autoSaveQueueRef.current===queue&&
+             protocolOwnerRef.current===owner&&protocolIdRef.current===id)setAutoSaveStatus(state)
+        },initialDraftRevision.current,{ownerId:owner,outbox:privateDraftOutbox()})
+      autoSaveQueueRef.current=queue
+    }
     try{return autoSaveQueueRef.current.offer(value)!==false}
     catch{setAutoSaveStatus('error');return false}
   }
@@ -2202,7 +2226,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // Time-only checkpoints must reach the same encrypted draft/CAS row.
   // Do not send a heartbeat each second; 30s cadence plus exact pause/exit.
   // The latest closure is used rather than stale opening/provider state.
-  checkpointNowRef.current=({freeze=false,closing=false}={})=>{
+  checkpointNowRef.current=({freeze=false,closing=false,manual=false}={})=>{
     if(!autoSaveRef.current||protocolSaved||resumePending)return
     if(freeze)freezeActiveClock()
     if(closing){
@@ -2213,8 +2237,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       retainPendingClient()
     }
     const waiting=inFlightClientRef.current
-    queuePrivateDraft(waiting?[...turnsRef.current,{role:'user',content:waiting.message,...waiting.capture,unanswered:true}]:turnsRef.current)
-    void autoSaveQueueRef.current?.flush()
+    const offered=queuePrivateDraft(waiting?[...turnsRef.current,{role:'user',content:waiting.message,...waiting.capture,unanswered:true}]:turnsRef.current)
+    // A receipt for an older draft cannot confirm a rejected current offer.
+    if(manual&&!offered)return
+    return autoSaveQueueRef.current?.flush()
   }
   useEffect(()=>{
     if(!autoSaveEnabled)return
@@ -3488,6 +3514,27 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // Fresh Clarity drafts cannot enter the save queue until the server binds this visit.
   const draftDisplayStatus=autoSaveEnabled&&autoSaveStatus==='idle'&&clarityCourseActive&&!restoredDraft&&
     (!relayClockRef.current||relayClockRef.current.accountId!==protocolOwnerRef.current)?'awaiting_course':autoSaveStatus
+  const manualDraftOwner=protocolOwnerReady?protocolOwnerRef.current:null,manualDraftId=protocolIdRef.current
+  const showDraftSave=Boolean(autoSaveEnabled&&manualDraftOwner&&manualDraftId&&protocolDisplayTurns.length&&
+    !protocolOpen&&!protocolSaved&&!protocolSaving&&!protocolSaveLocked&&!resumePending&&!earlyExit&&
+    !courseGate&&!courseGateBusy&&!courseGateAttemptRef.current&&!profileV3Active&&!profileV3Busy&&!profileV3Fault&&
+    draftDisplayStatus!=='awaiting_course'&&!autoSaveQueueRef.current?.isStopped())
+  async function savePrivateDraftNow(){
+    const current=()=>draftMountedRef.current&&autoSaveRef.current&&protocolOwnerRef.current===manualDraftOwner&&
+      protocolIdRef.current===manualDraftId&&!protocolSaveInFlightRef.current&&!protocolSaveSnapshotRef.current
+    if(!showDraftSave||draftDisplayStatus==='pending'||manualDraftSaveRef.current||!current())return
+    const queue=autoSaveQueueRef.current
+    if(queue?.isStopped())return
+    manualDraftSaveRef.current=true
+    try{
+      // Retry an unacknowledged revision unchanged. Otherwise sample the latest
+      // dialogue, including the unanswered client turn, without stopping voice.
+      const revision=await (queue?.pending()?queue.flush():checkpointNowRef.current({manual:true}))
+      if(!revision)throw Error('DRAFT_NOT_SYNCED')
+    }catch{
+      if(current()&&(!queue||queue===autoSaveQueueRef.current))setAutoSaveStatus('error')
+    }finally{manualDraftSaveRef.current=false}
+  }
   const keepCoachTab=(liveVoiceSelected||voiceState.phase!=='idle')&&sessionHasStarted&&!earlyExit&&!protocolOpen&&!ratingOpen&&!protocolSaved
   const browseTitle=keepCoachTab?({ru:'Открыть в новой вкладке, сохранив разговор',en:'Open in a new tab and keep your conversation',es:'Abrir en otra pestaña y conservar la conversación'})[lang]:undefined
   const browseProps=keepCoachTab?{target:'_blank',rel:'noopener noreferrer',title:browseTitle,onClick:pauseForNavigation}:{onClick:interceptSessionExit}
@@ -3559,7 +3606,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       setFreshRecovery({...attempt,status:preview?.training===true&&native?'training':'ready',preview:preview??{kind:'unavailable'}})
     }).catch(error=>{
       if(freshRecoveryAttempt.current===attempt&&protocolOwnerRef.current===owner&&draftMountedRef.current)
-        setFreshRecovery({...attempt,status:'error',voiceError:native&&!options.textOnly?error?.code||'RECOVERY_UNAVAILABLE':null})
+        setFreshRecovery({...attempt,status:'error',
+          textConsentRequired:native&&options.textOnly===true&&error?.code==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED',
+          voiceError:native&&!options.textOnly?error?.code||'RECOVERY_UNAVAILABLE':null})
     }).finally(()=>{if(freshRecoveryAttempt.current===attempt)freshRecoveryAttempt.current=null})
     return false
   }
@@ -3646,6 +3695,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(typeof id!=='string'||!id||kind!==expected||(boundCourse&&id!==boundCourse)||
       (kind==='acquaintance'&&courseRunId))return false
     if(privateProfile&&(!profileV3Enabled||!coachProfileTrackForCourse(id)))return false
+    if(kind==='acquaintance'&&intent.textOnly===true){
+      if(intent.startVoice!==false||entryAccess?.allowed!==false||entryAccess.accountId!==accountId)return false
+      offerFreshSession(id,{intent,privateProfile:false,textOnly:true})
+      return 'pending'
+    }
     const entered=offerFreshSession(id,{intent,privateProfile})
     return entered||'pending'
   }
@@ -3877,7 +3931,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>
           </>}
           {freshRecovery.status==='error'&&<div role="alert">
-            <p>{freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
+            <p>{freshRecovery.textConsentRequired?<>{({ru:'Для знакомства в чате нужно разрешить сохранение разговора в личном кабинете.',en:'This introduction requires permission to save the chat in your private account.',es:'Para esta presentación necesitas permitir que se guarde el chat en tu cuenta privada.'})[lang]} <Link href={'/'+lang+'/app/profile'}>{ui.profile}</Link></>:freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
               freshRecovery.voiceError?acquaintanceUnavailable:({ru:'Контекст изменился или недоступен.',en:'The context changed or is unavailable.',es:'El contexto cambió o no está disponible.'})[lang]}</p>
             <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,freshRecovery.options)}>{({ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>
             {freshRecovery.native&&freshRecovery.voiceError&&<button type="button" onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
@@ -3948,15 +4002,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       </>:<>
         {['gemini_free','gemini_paid'].map(engine=><button type="button" key={engine} data-coach-new-chat-engine={engine} disabled={greetingIdentity.status==='loading'||resumeBusy||!geminiCapabilities[engine]} onClick={()=>offerFreshSession(INTRODUCTORY_COACH_SESSION_ID,{writtenChatEngine:engine})}>{engine==='gemini_free'?({ru:'Новый чат · Gemini Free',en:'New chat · Gemini Free',es:'Nuevo chat · Gemini gratuito'})[lang]:({ru:'Новый приватный чат · Gemini Paid',en:'New private chat · Gemini Paid',es:'Nuevo chat privado · Gemini de pago'})[lang]}</button>)}
         <p>{geminiTextPrivacyDetails[lang].free} {({ru:'Для Free используйте только неперсональные примеры.',en:'Use nonpersonal examples only with Free.',es:'Usa solo ejemplos no personales con Free.'})[lang]}</p>
+        {entryAccess?.failure&&<button type="button" onClick={retryEntryAccess}>{entryAccess.failure==='login'?({ru:'Проверить вход',en:'Check sign-in',es:'Comprobar sesión'})[lang]:({ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>}
         {!geminiCapabilities.gemini_free&&!geminiCapabilities.gemini_paid&&<p role="status">{({ru:'Gemini пока недоступен.',en:'Gemini is not available yet.',es:'Gemini no está disponible todavía.'})[lang]}</p>}
       </>}
       {writtenChatEntry&&protocolOwnerReady&&<CoachChatTelegram key={protocolOwnerRef.current+'/'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang}/>}
       {writtenChatEntry&&protocolOwnerReady&&<CoachChatProtocolCards key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} currentDraftId={exactChannelDraftId}/>}
       <Link href={'/'+lang+'/app/messages?section=chats'} prefetch={false}>{({ru:'К чатам',en:'Back to Chats',es:'Volver a Chats'})[lang]}</Link>
     </section>}
-    {!greetingAccepted&&!expressOpen&&!channelEntry&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic}
+    {!greetingAccepted&&!expressOpen&&!channelEntry&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic} entryRecoveryVisible={entryRecoveryVisible}
       clarityLiveReady={geminiCapabilities.clarity_live_ready}
-      nativeFreeOwner={protocolOwnerReady&&nativeOwnerStatus?.accountId===protocolOwnerRef.current?nativeOwnerStatus.allowed:null}
+      nativeFreeOwner={entryAccess?.allowed??null} accessFailure={entryAccess?.failure} onRetryAccess={retryEntryAccess}
       clarityPreparation={preparedGreetingClarity} onPrepareClaritySession={(id,options)=>{void greetingClarityReader.current.prepare(id,options)}}
       personaId={personaId} locale={conversationLang} pageLocale={lang} onRestoreLocale={setSpeechLocale} name={name}
       onRetryGreetingIdentity={retryGreetingIdentity}
@@ -4314,6 +4369,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         {({ru:{awaiting_course:'Пока черновик только в этой вкладке.',idle:'Автосохранение включено',pending:'Сохраняем черновик…',saved:'Черновик сохранён в профиле',error:'Не всё синхронизировано. Оставьте страницу открытой для повтора.',discard_error:'Не удалось удалить черновик.'},
           en:{awaiting_course:'Your draft is currently only in this tab.',idle:'Private autosave enabled',pending:'Saving draft…',saved:'Draft saved in your profile',error:'Not fully synced. Keep this page open to retry.',discard_error:'Could not discard the draft.'},
           es:{awaiting_course:'Por ahora, tu borrador está solo en esta pestaña.',idle:'Guardado privado activo',pending:'Guardando borrador…',saved:'Borrador guardado en tu perfil',error:'Sincronización incompleta. Mantén la página abierta.',discard_error:'No se pudo eliminar el borrador.'}})[lang][draftDisplayStatus]}
+        {showDraftSave&&<> <button type="button" data-coach-save-draft disabled={draftDisplayStatus==='pending'} onClick={savePrivateDraftNow}
+          style={{minHeight:44,padding:'6px 10px',border:0,borderRadius:12,background:'#076853',color:'#fff',fontSize:13,fontWeight:600}}>
+          {(draftDisplayStatus==='error'?{ru:'Повторить сохранение',en:'Retry saving',es:'Reintentar guardado'}:
+            {ru:'Сохранить черновик',en:'Save draft',es:'Guardar borrador'})[lang]}
+        </button></>}
         {' '}<button type="button" onClick={discardPrivateDraft}>{({ru:'Отключить и удалить',en:'Stop and discard',es:'Detener y eliminar'})[lang]}</button>
       </p>}
       {restoredDraft&&restoredQuestion&&!turns.slice(restoredQuestion.from).some(row=>row.role==='user')&&!courseGate&&!profileV3&&<p className={styles.voicePlayNotice} data-coach-recovery-question>{restoredQuestion.text}</p>}
@@ -4369,6 +4429,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           </div>
           <ChevronDown className={styles.sessionProgressChevron} size={20} aria-hidden="true"/>
         </summary>
+        {protocolOwnerReady&&<SessionProtocolHistory key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} currentId={protocolIdRef.current} collapsed/>}
         <MyCoachSessionStateCard locale={conversationLang} contractKind={sessionContract.kind} showLocalDraftNote={!autoSaveEnabled&&!protocolSaved&&autoSaveStatus!=='discard_error'} {...(acquaintanceProgress?{
           turns:displayedAcquaintance?.turns||[],stageLabel:sessionContract.title,stagePosition:acquaintanceProgress.position,
           scenarioFields:acquaintanceProgress.fields,
@@ -4675,7 +4736,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             const checkController=new AbortController()
             const deadline=setTimeout(()=>checkController.abort(),8000)
             let status
-            try{status=await readGeminiEngineStatus(checkController.signal)}
+            try{status=await readGeminiEngineStatus(checkController.signal,protocolOwnerRef.current)}
             catch{status={kind:'unavailable'}}
             finally{
               clearTimeout(deadline)
@@ -4905,6 +4966,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     {protocolOpen&&<section className={styles.protocolOverlay} role="dialog" aria-modal="true" aria-label={keyInfoUi.finish} data-my-coach-protocol>
       <div className={styles.protocolCard}>
         <div className={styles.protocolHeading}><FileText size={22}/><div><h2>{({en:'Session Insight',ru:'Инсайт сессии',es:'Insight de sesión'})[lang]}</h2><p>{({en:'Session checkpoints and client statements',ru:'Контрольные точки и слова клиента',es:'Puntos de la sesión y palabras del cliente'})[lang]}</p></div></div>
+        {protocolOwnerReady&&<SessionProtocolHistory key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} currentId={protocolIdRef.current} collapsed/>}
         <p className={styles.protocolCount}>{protocolUi.turns}: {turns.length} · {sessionTimeUnknown?timeUnverifiedText:Math.floor(activeSessionSeconds/60)+' min'}</p>
         {insightResult&&<MyCoachResultPreview locale={conversationLang} courseSessionId={insightResult.courseSessionId} title={coachCourseFocusLabel(selectedCourseId,conversationLang)} rows={insightRows} profile={insightProfile} summary={insightResult.clientSummary} nextStep={insightResult.clientNextStep}/>}
         {insightResult&&clarityHomeworkCandidates(insightResult,insightRows).length>0&&<details open data-clarity-homework-preview><summary>{({en:'Homework from your personal coach',ru:'Домашнее задание от личного коуча',es:'Tarea de tu coach personal'})[lang]}</summary><p>{({en:'Would you like to explore these remaining topics at your own pace in Daybook?',ru:'Хотите исследовать оставшиеся темы самостоятельно в своём Daybook?',es:'¿Quieres explorar estos temas pendientes a tu ritmo en Daybook?'})[lang]}</p><ul>{clarityHomeworkCandidates(insightResult,insightRows).map(row=><li key={row.id}>{row.question}</li>)}</ul><label><input type="checkbox" checked={clarityHomeworkAccepted} onChange={event=>setClarityHomeworkAccepted(event.target.checked)} disabled={protocolSaved||protocolSaving||protocolSaveLocked}/>{({en:'Add these remaining questions to this day',ru:'Добавить оставшиеся вопросы в этот день',es:'Añadir las preguntas pendientes a este día'})[lang]}</label></details>}
@@ -4928,7 +4990,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             </article>)}
           </div></details>}
         {speechAmendments.length>0&&<details data-coach-speech-amendments><summary>{({ru:'Уточнения расшифровки',en:'Transcription corrections',es:'Correcciones de transcripción'})[lang]} · {speechAmendments.length}</summary>{speechAmendments.map(row=><article key={row.id}><small>{({ru:'После реплики',en:'After turn',es:'Tras el turno'})[lang]} {row.afterTurnCount}: {row.raw}</small><p>{row.text}</p></article>)}</details>}
-        {protocolEditing&&<><label className={styles.protocolTextLabel}>{{ru:'Мой итог сессии (необязательно)',en:'My takeaway (optional)',es:'Mi conclusión (opcional)'}[lang]}
+        {protocolEditing&&<><p className={styles.protocolPrivacy}>{({ru:'Итог и следующий шаг сохранятся, когда вы сохраните итоговый протокол. В черновик диалога они не входят.',en:'Save the final protocol to keep your takeaway and next step. The conversation draft does not include them.',es:'Guarda el protocolo final para conservar tu conclusión y tu próximo paso. El borrador de la conversación no los incluye.'})[lang]}</p>
+        <label className={styles.protocolTextLabel}>{{ru:'Мой итог сессии (необязательно)',en:'My takeaway (optional)',es:'Mi conclusión (opcional)'}[lang]}
           <textarea rows={2} maxLength={1000} value={protocolSummary} disabled={protocolSaved||protocolSaving||protocolSaveLocked} onChange={e=>setProtocolSummary(e.target.value)} placeholder={{ru:'Что стало яснее?',en:'What is clearer now?',es:'¿Qué quedó más claro?'}[lang]}/>
         </label>
         <label className={styles.protocolTextLabel}>{{ru:'Мой следующий шаг (необязательно)',en:'My next step (optional)',es:'Mi siguiente paso (opcional)'}[lang]}

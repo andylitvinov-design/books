@@ -9,6 +9,12 @@ import { seedProtocolTemplates } from '../lib/coaching/protocol-template-seed.mj
 import { writeProtocolStudio } from '../lib/app/protocol-template-registry.js'
 import { saveCoachDraft, listCoachDrafts, resumeCoachDraft, discardCoachDraft, readDirectCoachDraftDecision, stepCoachCourseGate, stepCoachDraftClock } from '../lib/app/my-coach-protocol-drafts.js'
 import { saveMyCoachProtocol, listMyCoachProtocols, readMyCoachProtocol, readMyCoachProtocolPage, deleteMyCoachProtocol } from '../lib/app/personal-coaching.js'
+import {readMyCoachAcquaintanceChats} from '../lib/app/my-coach-acquaintance.js'
+import {ACQUAINTANCE_TEXT_POLICY_VERSION} from '../lib/coaching/coach-acquaintance.mjs'
+import {withMyCoachAcquaintance} from '../lib/app/personal-coaching.js'
+import {projectCoachChatJournal} from '../lib/app/coach-chat-journal.mjs'
+import {projectCoachChats,coachChatSessionHref} from '../lib/app/personal-chats.mjs'
+import {projectCoachChatInbox} from '../lib/app/coach-chat-inbox.mjs'
 import { openSealed,seal } from '../lib/app/crypto.js'
 import { prepareDirectCoachRecovery, confirmDirectCoachRecovery } from '../lib/coaching/coach-session-recovery.mjs'
 import { coachOpeningProgress, coachOpeningProtocolSnapshot } from '../lib/coaching/coach-opening-protocol.mjs'
@@ -77,6 +83,13 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   const results=await Promise.all([saveMyCoachProtocol(config,owner,reviewed),saveMyCoachProtocol(config,owner,reviewed)])
   assert.deepEqual(results.map(item=>item.alreadySaved).sort(),[false,true])
   const form=await readMyCoachProtocol(config,owner,id),cabinet=(await listMyCoachProtocols(config,owner)).protocols[0]
+  const page=await readMyCoachProtocolPage(config,owner,id)
+  assert.deepEqual(page.protocol,form)
+  assert.equal(page.sourceDraft.revision,2)
+  assert.equal(page.sourceDraft.protocol.provenance,'client_autosaved_unreviewed_draft')
+  assert.deepEqual(page.sourceDraft.protocol.turns,form.turns)
+  assert.equal(form.sourceDraft,undefined)
+  await assert.rejects(readMyCoachProtocolPage(config,other,id),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
   assert.deepEqual(form,cabinet)
   assert.deepEqual(cabinet.template,first)
   assert.equal(form.templateVersion,first.templateVersion)
@@ -90,6 +103,7 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   assert.deepEqual((await db.query('select state,payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,id])).rows,[{state:'finalized',payload_ciphertext:null}])
   await assert.rejects(readMyCoachProtocol(config,other,id),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
   await deleteMyCoachProtocol(config,owner,{id,confirmed:true})
+  await assert.rejects(readMyCoachProtocolPage(config,owner,id),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
   await assert.rejects(saveMyCoachProtocol(config,owner,reviewed),{code:'MY_COACH_DRAFT_CONFLICT'})
   await assert.rejects(save(owner,3,second),{code:'MY_COACH_DRAFT_CONFLICT',status:409})
   const discardedId=randomUUID(),discardedProtocol={...protocol,id:discardedId}
@@ -173,6 +187,12 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
    assert.deepEqual(result.map(x=>x.alreadySaved).sort(),[false,true])
    const record=await readMyCoachProtocol(config,owner,voiceId)
    assert.deepEqual(record.courseFieldReview,before.draftCourseReview)
+   const both=await readMyCoachProtocolPage(config,owner,voiceId)
+   assert.deepEqual(both.sourceDraft.protocol,before.protocol)
+   assert.equal(both.sourceDraft.revision,4)
+   assert.equal(both.sourceDraft.protocol.courseFieldReview,undefined)
+   assert.deepEqual(both.protocol,record)
+   assert.equal(both.sourceDraft.courseGate,undefined)
    const cabinet=(await listMyCoachProtocols(config,owner)).protocols.find(item=>item.id===voiceId)
    assert.deepEqual(cabinet,record)
    const rows=coachCourseProtocolRows(voiceCourse,record.turns,record.courseFieldReview,'en',{scenarioVersion:record.courseScenarioVersion,template:record.template})
@@ -314,6 +334,28 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   const withoutGate=randomUUID()
   await transaction(config,batchOwner,c=>bindCourseProtocolTemplate(c,batchOwner,{protocolId:withoutGate,courseSessionId:course,create:true}))
   await assert.rejects(saveMyCoachProtocol(config,batchOwner,{consent:true,protocol:{...final,id:withoutGate}}),{code:'MY_COACH_DRAFT_CONFLICT'})
+
+  // Private introductions use the original archive and consent revision.
+  await db.query(`alter table app.accounts add column display_name text;
+   create table app_private.client_ai_memory_settings(account_id uuid primary key,memory_enabled boolean,sensitive_enabled boolean,third_party_inference_enabled boolean,revision int);
+   grant select,update on app_private.client_ai_memory_settings,app.accounts to hh_app_backend;
+   grant insert,update on app_private.personal_coaching_sessions to hh_app_backend`)
+  const encounter={id:randomUUID(),personaId:'max',startedAt:Date.now(),consentRevision:0,
+   policyVersion:ACQUAINTANCE_TEXT_POLICY_VERSION,consentScope:'individual_introduction',
+   turns:[{role:'assistant',coachId:'mira',content:'Previous coach'},{role:'user',content:'New question',audioDigest:'hidden'},
+    {role:'assistant',coachId:'max',content:'Reply'},{role:'user',correctsAnswerId:'edited',content:'Private profile correction'}]}
+  await withMyCoachAcquaintance(config,owner,()=>({record:{schema:'hh-acquaintance-store-v1',encounter,sessions:[]}}),{write:true})
+  const introductions=await readMyCoachAcquaintanceChats(config,owner)
+  assert.doesNotMatch(JSON.stringify(introductions),/correction|hidden/)
+  const journal=projectCoachChatJournal([],null,introductions)
+  const groups=projectCoachChats([],[],['max','mira'],journal.groups)
+  const thread=projectCoachChatInbox(groups,[],[],{},'max',journal.records)[0]
+  assert.deepEqual(thread.messages.map(m=>m.text),['New question','Reply'])
+  assert.equal(thread.sessions[0].canResumeChat,undefined)
+  assert.equal(coachChatSessionHref('ru','max',thread.sessions[0]),'/ru/my-page#my-profile')
+  assert.deepEqual(await readMyCoachAcquaintanceChats(config,other),[])
+  await db.query('insert into app_private.client_ai_memory_settings values($1,false,false,false,1)',[ownerId])
+  assert.deepEqual(await readMyCoachAcquaintanceChats(config,owner),[])
 
  }finally{
   if(previousFlag===undefined)delete process.env.HH_PROTOCOL_REGISTRY_ENABLED
