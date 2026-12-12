@@ -125,6 +125,43 @@ test('existing site owner Kling studio consumes art packet and performs one expl
   assert.match(action,/requireAdminRequest\(\)/);
   assert.match(action,/input\?\.paidApproved !== true/);
   assert.match(action,/!enabled/);
-  assert.match(action,/submitKlingScene\(scene/);
+  assert.match(action,/submitKlingScene\(\{\s*\.\.\.scene,\s*publicImageApproved:\s*scene\.mode === 'image' && request\.publicImageApproved === true\s*\},\s*\{ apiKey \}\)/);
   assert.doesNotMatch(publicUi,/generateKlingSceneAction\(/);
+});
+
+test('Kling server action keeps the explicit paid request and image approval gates when submitting a normalized scene',async()=>{
+  const source=read('app/admin/videos/kling-actions.js').replace(/^import .*;$/gm,'').replace(/^export async function /gm,'async function ');
+  const scene={mode:'text',prompt:'Synthetic artwork',duration:3,aspectRatio:'portrait',resolution:'720p'};
+  const env={KLING_API_KEY:'synthetic-test-key',HH_KLING_PAID_GENERATION_ENABLED:'true'};
+  const cases=[
+    {name:'unauthorized',admin:false,error:'unauthorized'},
+    {name:'no paid approval',input:{paidApproved:false},error:'approval'},
+    {name:'disabled',env:{HH_KLING_PAID_GENERATION_ENABLED:'false'},error:'disabled'},
+    {name:'unconfigured',env:{KLING_API_KEY:''},error:'not_configured'},
+    {name:'changed imported prompt',input:{cinematicPacket:{},prompt:'altered'},error:'validation'},
+    {name:'hidden imported image',input:{cinematicPacket:{},imageUrl:'https://example.invalid/photo.png'},error:'validation'},
+    {name:'imported image approval',input:{cinematicPacket:{},publicImageApproved:true},error:'validation'},
+    {name:'premium disabled',input:{duration:5},error:'low_cost_only'},
+    {name:'verified imported text',input:{cinematicPacket:{}},approved:false},
+    {name:'text cannot authorize an image',input:{publicImageApproved:true},approved:false},
+    {name:'image without approval',input:{mode:'image',duration:5},approved:false},
+    {name:'explicit image approval',input:{mode:'image',duration:5,publicImageApproved:true},approved:true},
+  ];
+  for(const item of cases){
+    const calls=[];
+    const normalize=input=>({mode:input.mode,prompt:input.prompt,duration:input.duration,aspectRatio:input.aspectRatio,resolution:input.resolution});
+    // Execute actual server action with synthetic dependencies only. The
+    // provider stub records its argument and never performs any network I/O.
+    const generate=new Function('requireAdminRequest','KlingInputError','normalizeKlingScene','queryKlingScene','submitKlingScene','buildKlingPromptFromHandoff','process',source+'\nreturn generateKlingSceneAction')(
+      async()=>item.admin!==false,Error,normalize,async()=>{throw Error('unexpected status read')},
+      async(request,options)=>{calls.push({request,options});return {taskId:'synthetic'}},
+      ()=>scene,{env:{...env,...item.env}},
+    );
+    const result=await generate({...scene,paidApproved:true,...item.input});
+    if(item.error){assert.deepEqual(result,{ok:false,error:item.error},item.name);assert.equal(calls.length,0,item.name)}
+    else{
+      assert.equal(result.ok,true,item.name);assert.equal(calls.length,1,item.name);
+      assert.deepEqual(calls[0],{request:{...normalize({...scene,...item.input}),publicImageApproved:item.approved},options:{apiKey:env.KLING_API_KEY}},item.name);
+    }
+  }
 });
