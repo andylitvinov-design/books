@@ -28,6 +28,14 @@ test('native call retains its portrait and opens the separate chat from the left
  assert.match(parentCss,/\[data-native-hero-back\]\) > \[data-coach-open-written-chat\]\{\s*display:none!important;/)
 })
 
+test('only the call dock announces voice status while the chat retains a readable label',()=>{
+ assert.match(source,/<p className=\{styles\.nativeCallStatus\} role="status">/)
+ const mirror=source.match(/<span className=\{styles\.nativeChatStatus\}[^>]*>/)?.[0]
+ assert.ok(mirror)
+ assert.doesNotMatch(mirror,/\b(?:role|aria-live|aria-hidden)=/)
+ assert.match(source,/<span className=\{styles\.nativeChatStatus\}[^>]*>\{micMuted\?controls\.muted:listeningLabel\}<\/span>/)
+})
+
 test('the live chat presents actual turns and pending captions with a single real protocol disclosure',()=>{
  const chat=source.slice(source.indexOf('data-native-chat-screen'))
  const stage=chat.indexOf('data-native-session-progress')
