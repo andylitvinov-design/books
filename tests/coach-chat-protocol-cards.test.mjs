@@ -54,3 +54,48 @@ test('chat is a private first-party projection with exact edit link and account 
  assert.match(editor,/anchor\.current\?\.scrollIntoView/)
  assert.match(editor,/protocolCorrectionId\(protocolId\)/)
 })
+
+test('inline review only reads the exact private record and never falls back on authorization or network errors',async()=>{
+ const {readSessionProtocol}=await import('../lib/coaching/session-protocol-history.mjs')
+ const accountId='synthetic-owner',card={id:id(7),at,state:'reviewed'},currentId=id(8)
+ const value={kind:'saved',protocol:{...reviewed(7),savedAt:at,locale:'es'}}
+ const calls=[]
+ const read=(result,options={})=>readSessionProtocol({accountId,currentId,card,fetcher:async(path,body,method,scope)=>{
+  calls.push(path)
+  assert.equal(scope.accountId,accountId);assert.equal(method,'GET');assert.equal(body,undefined)
+  if(result instanceof Error)throw result
+  return result
+ },...options})
+ await assert.rejects(read(value,{currentId:card.id}))
+ await assert.rejects(read(value,{accountId:null}))
+ await assert.rejects(read(value,{signal:AbortSignal.abort()}))
+ assert.equal(calls.length,0)
+ assert.deepEqual(await read(value),value)
+ await assert.rejects(read({...value,protocol:{...value.protocol,id:currentId}}))
+ for(const [status,code] of [[403,'DENIED'],[409,'ACCOUNT_CHANGED'],[404,'OTHER'],[500,'ERROR']]){
+  const error=Object.assign(Error(code),{code,status})
+  await assert.rejects(read(error),error)
+ }
+ assert.deepEqual(calls,Array(6).fill('my-coach/protocol?view=page&id='+card.id))
+ const draft={kind:'draft',draft:{id:card.id,revision:2,protocol:{...value.protocol,provenance:'client_autosaved_unreviewed_draft'}}}
+ const settings={card:{...card,state:'draft'}}
+ await assert.rejects(read(draft))
+ assert.deepEqual(await read(draft,settings),{kind:'draft',protocol:draft.draft.protocol})
+ await assert.rejects(read({...draft,draft:{...draft.draft,logicalTime:{status:'active'}}},settings))
+})
+
+test('protocol history mounts on demand and the in-session view cannot write or change the active coach',()=>{
+ const preview=source('components/coach-protocol-preview.jsx'),cards=source('components/coach-chat-protocol-cards.jsx')
+ const panel=source('components/native-rehearsal-protocol.jsx'),host=source('components/anti-stress-native-rehearsal.jsx')
+ const privateUI=source('components/my-coach-live-dialogue.jsx')
+ assert.match(panel,/tab==='previous'&&history/)
+ assert.match(host,/history=\{accountId&&protocolOpen\?<SessionProtocolHistory/)
+ assert.match(privateUI,/data-coach-progress-accordion[\s\S]+<SessionProtocolHistory[\s\S]+<MyCoachSessionStateCard/)
+ assert.ok(cards.includes("key={accountId+':'+filter}"))
+ assert.match(cards,/row.id!==currentDraftId\|\|!inSession/)
+ assert.match(preview,/return \(\)=>controller.abort\(\)/)
+ assert.doesNotMatch(preview,/localStorage|sessionStorage|setPersona|createNativeReviewedAutosave|window.location|sendMessage/)
+ assert.match(panel,/data-native-retry-reviewed onClick=\{\(\)=>void currentController\(\)\?\.flush\(\)\}/)
+ assert.match(panel,/!awaitingChoice&&saveFeedback/)
+ assert.match(panel,/status.state==='error'\?failed:transferCopy.reviewed/)
+})

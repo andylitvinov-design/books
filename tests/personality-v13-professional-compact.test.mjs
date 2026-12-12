@@ -26,7 +26,8 @@ test('professional V13 shows introduction before launch and one compact one-tap 
 
 test('V13 cover uses automatic narration and inline portrait playback, without duplicated header/footer rows',()=>{
  const player=read('components/app/personality-v13-lesson-player.jsx'),frame=read('components/app/discovery-golden-frame.jsx'),welcome=read('components/app/discovery-welcome.jsx'),voice=read('components/app/assessment-voice.jsx'),css=read('components/app/discovery-golden-frame.module.css')
- assert.match(player,/useState\('audio'\)/)
+ assert.match(player,/useDiscoveryVoiceMode\(lesson\.id,'audio'\)/)
+ assert.match(voice.slice(voice.indexOf("if(variant==='portraitOverlay')"),voice.indexOf("if(variant==='portrait')")),/stop\(\);setStatus\('ready'\);onModeChange\('text'\)/)
  assert.match(player,/portraitOverlay\/>/)
  assert.match(player,/compactCourse onExit=/)
  assert.doesNotMatch(player,/styles\.footerRow/)

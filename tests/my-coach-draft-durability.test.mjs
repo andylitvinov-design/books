@@ -535,3 +535,48 @@ test('an exact finalized archive omission retry carries its acknowledged review 
   assert.throws(()=>carryAcknowledgedCoachReview(changed,{existing:archive}),/CONFLICT|INVALID/)
  }
 })
+
+test('in-session Save draft captures the pending reply and retries its original revision without closing the call',async()=>{
+ const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const checkpoint=ui.slice(ui.indexOf('  checkpointNowRef.current=({'),ui.indexOf('  useEffect(()=>{',ui.indexOf('  checkpointNowRef.current=({')))
+ const button=ui.slice(ui.indexOf('  const manualDraftOwner='),ui.indexOf('  const keepCoachTab='))
+ assert.match(ui,/data-coach-save-draft disabled=\{draftDisplayStatus==='pending'\} onClick=\{savePrivateDraftNow\}/)
+ const ref=current=>({current}),events=[],requests=[],base=snapshot(1),outbox=fixtureOutbox()
+ let offers=0
+ const queue=createCoachDraftQueue(async(revision,value)=>{
+   requests.push({revision,value})
+   if(requests.length===1)throw new TypeError('offline')
+   return {id,revision,saved:true}
+ },state=>events.push(state),0,{ownerId:owner,outbox,...noRetry})
+ const context={
+  protocolOwnerReady:true,protocolOwnerRef:ref(owner),protocolIdRef:ref(id),protocolDisplayTurns:base.protocol.turns,
+  autoSaveEnabled:true,autoSaveRef:ref(true),draftMountedRef:ref(true),autoSaveQueueRef:ref(queue),
+  draftDisplayStatus:'idle',manualDraftSaveRef:ref(false),protocolOpen:false,protocolSaved:false,protocolSaving:false,
+  protocolSaveInFlightRef:ref(false),protocolSaveSnapshotRef:ref(null),protocolSaveLocked:false,resumePending:false,
+  earlyExit:false,courseGate:null,courseGateBusy:false,courseGateAttemptRef:ref(null),profileV3Active:false,profileV3Busy:false,profileV3Fault:false,
+  checkpointNowRef:ref(null),turnsRef:ref(base.protocol.turns),inFlightClientRef:ref({message:'Pending reply'}),
+  queuePrivateDraft:turns=>{offers++;return queue.offer({...base,protocol:{...base.protocol,turns}})},setAutoSaveStatus:state=>events.push(state)
+ }
+ const render=()=>vm.runInNewContext(checkpoint+'\n'+button+'\nsavePrivateDraftNow',{...context})
+ const save=render()
+ await Promise.all([save(),save()])
+ assert.equal(requests.length,1)
+ assert.equal(events.at(-1),'error')
+ assert.equal(outbox.rows.size,1)
+ assert.deepEqual(requests[0].value.protocol.turns.at(-1),{role:'user',content:'Pending reply',unanswered:true})
+ context.draftDisplayStatus='error'
+ const retry=render()
+ for(const [key,other] of [['protocolOwnerRef','another-owner'],['protocolIdRef','another-session'],['autoSaveRef',false],['protocolSaveInFlightRef',true]]){
+   const original=context[key].current;context[key].current=other;await retry();context[key].current=original
+ }
+ for(const override of [{resumePending:true},{courseGateBusy:true},{profileV3Active:true},{draftDisplayStatus:'pending'}]){
+   await vm.runInNewContext(button+'\nsavePrivateDraftNow()', {...context,...override})
+ }
+ assert.equal(requests.length,1)
+ await retry()
+ assert.equal(requests.length,2)
+ assert.deepEqual(requests[1],requests[0])
+ assert.equal(offers,1)
+ assert.equal(outbox.rows.size,0)
+ assert.equal(events.at(-1),'saved')
+})

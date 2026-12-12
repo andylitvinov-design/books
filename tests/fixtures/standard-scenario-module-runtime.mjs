@@ -18,6 +18,9 @@ for(const locale of ['ru','en','es']){
  const contract=resolveSessionContract({entryKind:'course',courseSessionId:id,locale})
  assert.equal(contract.kind,'course-ready')
  assert.equal(contract.scenarioVersion,THEMATIC_EXPANDED_VERSION)
+ assert.equal(resolveSessionContract({entryKind:'course',courseSessionId:id,locale,scenarioVersion:null}).scenarioVersion,THEMATIC_EXPANDED_VERSION)
+ assert.equal(coachCourseSessionBrief(id,locale).scenarioVersion,THEMATIC_EXPANDED_VERSION)
+ assert.equal(coachCourseSessionBrief(id,locale,null).scenarioVersion,null)
  assert.equal(contract.schema.checkpoints.length,5)
  assert.equal(contract.stages.length,6)
  assert.equal(sessionBlueprint(id,locale).durationSeconds,1200)
@@ -26,6 +29,8 @@ for(const locale of ['ru','en','es']){
  assert.equal(schema.checkpoints.length,5)
  assert.equal(coachCourseProtocolRows(id,[],null,locale).every(row=>row.status==='not_explored'),true)
  assert.ok(coachCourseLiveInstruction(id,locale,THEMATIC_EXPANDED_VERSION).includes(schema.checkpoints[0].question))
+ assert.ok(coachCourseLiveInstruction(id,locale).includes(schema.checkpoints[0].question))
+ assert.ok(!coachCourseLiveInstruction(id,locale,null).includes(schema.checkpoints[0].question))
 }
 assert.equal(resolveSessionContract({entryKind:'course',courseSessionId:id,resume:true,scenarioVersion:null}).kind,'course-unavailable')
 assert.equal(resolveSessionContract({entryKind:'course',courseSessionId:id,resume:true,scenarioVersion:'wrong'}).kind,'course-unavailable')
@@ -33,4 +38,16 @@ assert.equal(resolveSessionContract({entryKind:'course',courseSessionId:draft}).
 const templates=authoredProtocolTemplates().filter(({template})=>[old,id,draft].includes(template.sessionId))
 assert.equal(templates.length,2)
 assert.ok(templates.every(({current,template})=>current&&template.fields.length===5&&template.durationSeconds===1200&&template.schemaVersion===THEMATIC_EXPANDED_VERSION))
+// Exercise the actual authored template projection, not only a bare schema.
+for(const {template} of templates)for(const locale of ['ru','en','es']){
+ const courseSessionId=template.sessionId
+ const fresh=resolveSessionContract({entryKind:'course',courseSessionId,locale,scenarioVersion:null,template})
+ assert.equal(fresh.kind,'course-ready')
+ assert.equal(fresh.scenarioVersion,THEMATIC_EXPANDED_VERSION)
+ const resumed=resolveSessionContract({entryKind:'course',courseSessionId,locale,resume:true,scenarioVersion:fresh.scenarioVersion,template})
+ assert.equal(resumed.kind,'course-ready')
+ assert.deepEqual(resumed.schema.checkpoints,fresh.schema.checkpoints)
+ for(const scenarioVersion of [undefined,null,'wrong'])assert.equal(resolveSessionContract({entryKind:'course',courseSessionId,locale,resume:true,scenarioVersion,template}).kind,'course-unavailable')
+ assert.ok(coachCourseLiveInstruction(courseSessionId,locale,undefined,undefined,template).includes(fresh.schema.checkpoints[0].question))
+}
 console.log('STANDARD_SCENARIO_RUNTIME_OK')

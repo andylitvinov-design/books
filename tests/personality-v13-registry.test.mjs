@@ -18,9 +18,14 @@ test('V13.1 preserves 4 modules, 16 lessons and 31 distinct slots',()=>{
   assert.ok(modules.every(m=>m.lessons.length===4))
   assert.equal(slots.length,31)
   assert.equal(new Set(slots.map(s=>s.slotId)).size,31)
-  assert.equal(slots.filter(s=>s.pins.length).length,19)
-  assert.equal(slots.flatMap(s=>s.pins).length,20)
-  assert.equal(slots.flatMap(s=>s.pins).reduce((n,p)=>n+p.questionCount,0),226)
+  // Preserve the original registry and the subsequently pinned GSE edition separately.
+  const original=slots.filter(s=>s.definitionKey!=='gse-10')
+  assert.equal(original.filter(s=>s.pins.length).length,19)
+  assert.equal(original.flatMap(s=>s.pins).length,20)
+  assert.equal(original.flatMap(s=>s.pins).reduce((n,p)=>n+p.questionCount,0),226)
+  assert.deepEqual(slots.filter(s=>s.definitionKey==='gse-10').flatMap(s=>s.pins.map(p=>[s.slotId,p.id,p.locale,p.questionCount])),[
+    ['v13.1-l13:gse','6b3e1ac6-397d-48a9-bfcd-29afec6f0410','en',10],
+  ])
   assert.ok(slots.every(s=>s.admission==='review-required'))
 })
 test('all pinned source forms have exact registered questions and valid response ranges',()=>{

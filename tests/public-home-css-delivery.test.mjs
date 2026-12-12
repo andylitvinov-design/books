@@ -47,6 +47,8 @@ test('pending sheet is not render blocking; interaction restores it immediately'
 test('failure and timeout retain critical fallback',async()=>{
  const x=loader({failed:true});await flush();assert.equal(x.node.media,undefined);assert.equal(x.style.removed,false);
  const y=loader();y.timeout();assert.equal(y.node.media,undefined);assert.equal(y.style.removed,false);
+ y.node.events.load();await flush();assert.equal(y.style.removed,true,'late success must release the inline copy');
+ const z=loader();z.timeout();z.node.events.error();await flush();assert.equal(z.style.removed,false,'keep fallback on real error');
 });
 // Fixture parser only models these known literal tags; real parse5/Beasties
 // and the actual Next markup must be tested in full build before merge.

@@ -343,6 +343,45 @@ function greetingRelaxFixture(overrides={}){
  const open=Function(...Object.keys(scope),actual+'\nreturn openRelax')(...Object.values(scope))
  return {open,scope,preview,events,calls}
 }
+test('portrait Talk starts the selected Express Relax coach without Play or a landing redirect',async()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const start=greeting.indexOf(' function startQuickFormat(')
+ const end=greeting.indexOf(' const quickCourseChooser=',start)
+ assert.ok(start>0&&end>start)
+ const actual=greeting.slice(start,end)
+ for(const lang of ['ru','en','es'])for(const personaId of ['mira','max','harry','alex','sofia','merlin','genie']){
+  const requests=[]
+  const fixture=greetingRelaxFixture({lang,personaId,greetingStarted:false,
+   openNativeVoice:(...args)=>{requests.push(args);return true}})
+  const scope={quickEntry:{id:'express-relax'},quickSession:null,
+   quickHref:'/'+lang+'/my-coach/programs/express-relax?coach='+personaId,
+   entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+   openRelax:fixture.open,selectModule:()=>assert.fail('wrong scenario'),router:{push:()=>assert.fail('Talk must not navigate to a landing')}}
+  const run=(overrides={},trusted=true)=>{
+   const state={...scope,...overrides}
+   return Function(...Object.keys(state),actual+'\nreturn startQuickFormat')(...Object.values(state))(trusted)
+  }
+  run()
+  assert.deepEqual(requests,[['anti-stress',ANTI_STRESS_MINI_SESSION_ID,true]])
+  requests.length=0
+  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])run(blocked)
+  run({},false)
+  assert.deepEqual(requests,[])
+  const auth=[]
+  const guest=greetingRelaxFixture({lang,personaId,accountId:null,greetingStarted:false,
+   gate:{busy:false,begin:action=>auth.push(action)},openNativeVoice:()=>assert.fail('voice before sign-in')})
+  await guest.open(true,true)
+  assert.deepEqual(auth,[{id:ANTI_STRESS_MINI_SESSION_ID,locale:lang}])
+  const fallback=greetingRelaxFixture({lang,personaId,greetingStarted:false})
+  await fallback.open(true,true)
+  assert.equal(fallback.calls.length,1)
+  assert.equal(fallback.calls[0].personaId,personaId)
+  assert.equal(fallback.calls[0].locale,lang)
+  assert.equal(fallback.calls[0].startVoice,true)
+ }
+ assert.match(greeting,/const quickActionLabel=quickEntry\?\.id==='express-relax'\|\|quickSession\?profileUi\.talk:/)
+ assert.match(greeting,/<span>\{quickActionLabel\}<\/span>/)
+})
 test('Mini action cannot bypass Play, pending entry, another action or a coach switch',async()=>{
  for(const blocked of [
   {greetingStarted:false},{entryPending:true},{gate:{busy:true}},
@@ -353,6 +392,17 @@ test('Mini action cannot bypass Play, pending entry, another action or a coach s
   assert.deepEqual(fixture.calls,[])
   assert.deepEqual(fixture.events,[])
   assert.equal(fixture.preview.open,false)
+ }
+})
+test('guest Relax uses the same sign-in and onboarding gate without offering voice consent',async()=>{
+ for(const lang of ['ru','en','es'])for(const direct of [false,true]){
+  const actions=[]
+  const fixture=greetingRelaxFixture({lang,accountId:null,expressIntent:direct?{}:null,greetingStarted:!direct,
+   gate:{busy:false,begin:action=>actions.push(action)},openNativeVoice:()=>assert.fail('voice before sign-in')})
+  await fixture.open(true)
+  assert.deepEqual(fixture.calls,[])
+  assert.deepEqual(fixture.events,[])
+  assert.deepEqual(actions,[{id:ANTI_STRESS_MINI_SESSION_ID,locale:lang}])
  }
 })
 test('Mini waits for owner status and prefers the native voice panel without contacting the private host',async()=>{
@@ -557,6 +607,8 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  const allowance=greeting.indexOf('data-coach-greeting-allowance-below',fieldsetEnd)
  assert.ok(name>=0&&quick>name&&legacy>quick&&stack>legacy&&main>stack&&nativeNotice>main&&privateNotice>nativeNotice&&fieldsetEnd>privateNotice&&allowance>fieldsetEnd)
  assert.doesNotMatch(greeting.slice(name,quick),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
+ assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(greeting.slice(quick,legacy),/id="hh-profile-live-voice-notice"[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  const approved=greeting.slice(quick,legacy)
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
@@ -644,9 +696,13 @@ test('native one-tap entry keeps trusted playback unlock while awaiting saved co
  assert.match(start,/if\(trusted!==true/)
  assert.doesNotMatch(start,/if\(skillPreference.status==='loading'/)
  assert.ok(start.indexOf('r.context.resume()')<start.indexOf('await readiness'))
- assert.ok(start.indexOf('await readiness')<start.indexOf('await skillPreference.readForStart(r.abort.signal)'))
- assert.ok(start.indexOf('await skillPreference.readForStart(r.abort.signal)')<start.indexOf('r.dialogueSkills=resolveCoachSkills(personaId,skillMode,values)'))
- assert.ok(start.indexOf('r.dialogueSkills=resolveCoachSkills(personaId,skillMode,values)')<start.indexOf('await navigator.mediaDevices.getUserMedia'))
+ const preferenceRead=start.indexOf('const skillsRead=skillPreference.readForStart(r.abort.signal)')
+ const recovery=start.indexOf('const pendingRaw=await Promise.all')
+ const preferenceJoin=start.indexOf('const skills=await skillsRead')
+ const resolve=start.indexOf('r.dialogueSkills=resolveCoachSkills(personaId,skillMode,skills.values)')
+ assert.ok(preferenceRead>start.indexOf('await readiness')&&recovery>preferenceRead&&preferenceJoin>recovery&&resolve>preferenceJoin)
+ assert.ok(resolve<start.indexOf('await navigator.mediaDevices.getUserMedia'))
+ assert.match(start,/if\(!skills\)throw Error\('COACH_PREFERENCES_UNAVAILABLE'\)/)
  assert.ok(start.indexOf('await navigator.mediaDevices.getUserMedia')<start.indexOf("fetch('/api/app/my-coach/native-live-token'"))
  assert.match(hook,/pending\?\.scope===scope\?pending.request:appFetch/)
  assert.match(hook,/signal\?\.aborted\|\|!check\(v\)/)
@@ -681,7 +737,7 @@ test('Express action selects the current authorized Clarity scenario without a g
  const run=Function('scope','trusted','with(scope){'+source+';choosePrimarySession(trusted)}')
  for(const lang of ['ru','en','es'])for(const quickLanding of [true,false])for(const nativeClarityEntry of [true,false]){
   const calls=[]
-  const scope={greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
+  const scope={modularScenario:null,greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
   run(scope,true)
   assert.deepEqual(calls,nativeClarityEntry?[['native','clarity','clarity_day_1',true]]:[['session','clarity_day_1',{startVoice:true},scope.mainEntry]])
   calls.length=0;run({...scope,primaryDisabled:true},true);assert.deepEqual(calls,[])
@@ -721,13 +777,31 @@ test('immersive quick profile preserves the archived greeting and independent co
  const css=read('components/my-coach-greeting-gate.module.css')
  assert.match(gate,/data-coach-profile-v2=\{profilePresentation\?'true':undefined\}/)
  assert.match(gate,/profilePresentation\?greetingPlay:/)
- assert.match(gate,/data-coach-profile-chat[^>]*onClick=\{\(\)=>openAcquaintance\(false\)\}/)
+ assert.match(gate,/data-coach-profile-chat[^>]*onClick=\{event=>startQuickFormat\(event.nativeEvent.isTrusted\)\}/)
+ assert.match(gate,/selectedId=\{quickEntry\?\.id\} selectedSessionId=\{quickSession\?\.id\} onChoose=\{chooseQuickFormat\}/)
+ assert.match(gate,/router\.push\(quickHref\)/)
+ const menu=read('components/my-coach-session-menu.jsx')
+ assert.match(menu,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
+ assert.match(menu,/onChoose\(id,session\.id\);close\(true\)/)
+ assert.doesNotMatch(menu,/index===0/)
  assert.match(gate,/const PROFILE_FAVORITES_KEY='hh-my-coach-favorites-v1'/)
  const sharing=gate.slice(gate.indexOf(' async function shareProfile()'),gate.indexOf(' const settingsLabel='))
  assert.match(sharing,/coachSessionHref\(pageLocale,personaId\)/)
  assert.doesNotMatch(sharing,/new URL\(window\.location\.href/)
  assert.match(gate,/data-coach-profile-rail/)
- assert.match(gate,/aria-pressed=\{favoriteIds.includes\(personaId\)\}/)
+ // Server-rendered controls must not consume the first tap before hydration or storage restore.
+ assert.match(gate,/const \[favoriteIds,setFavoriteIds\]=useState\(null\)/)
+ assert.match(gate,/setFavoriteIds\(readProfileFavorites\(\)\)/)
+ assert.match(gate,/const profileFavoriteReady=playerReady&&favoriteIds!==null/)
+ assert.match(gate,/const profileFavoriteSelected=favoriteIds\?\.includes\(personaId\)\?\?false/)
+ assert.match(gate,/data-coach-profile-favorite disabled=\{!profileFavoriteReady\}[^>]*aria-pressed=\{profileFavoriteSelected\} onClick=\{toggleProfileFavorite\}/)
+ assert.match(gate,/if\(!profileFavoriteAvailable\|\|!profileFavoriteReady\)return/)
+ assert.match(gate,/window\.localStorage\.setItem\(PROFILE_FAVORITES_KEY,JSON\.stringify\(next\)\)/)
+ assert.match(gate,/data-coach-profile-share disabled=\{!playerReady\}/)
+ assert.match(gate,/data-coach-settings-trigger disabled=\{!playerReady\}[^>]*onClick=\{\(\)=>setSettingsOpen\(true\)\}/)
+ const journey=read('scripts/verify-my-coach-greeting-journey.mjs')
+ assert.match(journey,/data-coach-profile-favorite\]:enabled/)
+ assert.match(journey,/localStorage\.getItem\('hh-my-coach-favorites-v1'\)/)
  assert.match(css,/\.profileTalk\{border:1px solid #f7e1a0;background:#f7df9b/)
  assert.match(css,/\.profileRail button\{[^}]*width:44px;height:44px/)
 })

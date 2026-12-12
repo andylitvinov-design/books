@@ -195,10 +195,13 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
   const all = root.locator('[data-my-coach-landing-mode="all"]')
   const relax = root.locator('[data-my-coach-landing-mode="relax"]')
   const business = root.locator('[data-my-coach-landing-mode="business"]')
-  const pro = root.locator('[data-my-coach-landing-mode="pro"]')
+  const love = root.locator('[data-my-coach-landing-mode="love"]')
+  const railIds=()=>root.locator('[data-my-coach-rail] button [data-persona]').evaluateAll(nodes=>nodes.map(n=>n.dataset.persona))
+  const allCoachIds=await railIds()
+  assert.equal(await love.innerText(),({en:'Love',ru:'Любовь',es:'Amor'})[locale])
   const before = await hero.boundingBox()
   assert.ok(before, 'Visible portrait')
-  for (const [button, ids] of [[all,['express-relax','basic-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[pro,['bright-mind-coaching','personality-assessment']]]) {
+  for (const [button, ids] of [[all,['express-relax','basic-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[love,['express-relax','erotic-fantasies']]]) {
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'),'true')
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachCourseLink)),ids)
@@ -210,6 +213,14 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
       assert.ok(box && currentHero && box.height>=44 && box.y>=currentHero.y+currentHero.height-2, 'Compact accessible course link below portrait')
     }
     if (button === business) await screenshot()
+    if (button === love) {
+      assert.deepEqual(await railIds(),allCoachIds,'Love must not filter out any public coach')
+      const cta=hero.locator('[data-my-coach-love-landing]')
+      const href=new URL(await cta.getAttribute('href'),'https://example.invalid')
+      assert.equal(href.pathname,'/'+locale+'/my-coach/programs/erotic-fantasies')
+      assert.equal(href.searchParams.get('coach'),await hero.getAttribute('data-my-coach-hero'))
+      assert.ok(await cta.isVisible())
+    }
   }
   await all.click()
   await all.blur()
@@ -280,11 +291,11 @@ async function verifyCompactPortrait(page, root, id) {
     const action = hero.querySelector('[data-my-coach-hero-start]')
     const program = node.querySelector('[data-my-coach-program-panel]')
     const dock = document.querySelector('[data-hh-unified-dock]')
-    const tests = dock?.querySelector('[data-unified-dock-item="tests"] svg')
+    const raisedChat = dock?.querySelector('[data-unified-dock-item="chats"] svg')
     const vv = window.visualViewport
     const bottom = Math.min((vv?.offsetTop ?? 0) + (vv?.height ?? innerHeight),
       dock?.getBoundingClientRect().top ?? innerHeight,
-      tests?.getBoundingClientRect().top ?? innerHeight)
+      raisedChat?.getBoundingClientRect().top ?? innerHeight)
     const firstSix = [...rail.querySelectorAll('button')].slice(0, 6)
     const rect = element => {
       const r = element.getBoundingClientRect()
@@ -372,12 +383,14 @@ async function verifyNewsFeed(page,root,locale){
  const story=feed.locator('[data-my-coach-feed-script="mira:parable-01"]')
  await story.waitFor({state:'visible'})
  assert.equal(await feed.locator('[data-my-coach-feed-post]').count(),1)
- const href=await feed.locator('[data-my-coach-feed-post] a').getAttribute('href')
+ const post=feed.locator('[data-my-coach-feed-post]')
+ const presentation=post.locator(`a[href^="/${locale}/coaching/sessions?"]`)
+ const href=await presentation.getAttribute('href')
  const u=new URL(href,'https://example.invalid');assert.equal(u.pathname,'/'+locale+'/coaching/sessions');assert.equal(u.searchParams.get('coach'),'mira');assert.equal(u.hash,'#coach-feed')
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'News feed must fit the phone')
  // One actual presentation roundtrip per locale; the compact-width checks stay unchanged.
  if(page.viewportSize()?.width===390&&page.viewportSize()?.height===844){
-   await feed.locator('[data-my-coach-feed-post] a').click()
+   await presentation.click()
    await page.locator('[data-coach-profile-v2="true"]').waitFor({state:'visible',timeout:30000})
    const back=page.locator('[data-coach-feed-back="true"]')
    await back.waitFor({state:'visible',timeout:30000})

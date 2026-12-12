@@ -71,6 +71,14 @@ for(const item of PUBLIC_DOCUMENTS){
   const hero=nodes.find(n=>n.tagName==='img'&&attrs(n).fetchpriority==='high'&&attrs(n.parentNode||{})['data-coach-motion-context']==='hero');
   assert.ok(hero,item.path+' eager hero missing');
   const src=attrs(hero).src;
+  const hints=(first.headers.get('link')||'').split(', ');
+  assert.equal(hints[0],'<'+src+'>; rel=preload; as="image"; fetchpriority="high"',item.path+' preload header');
+  assert.deepEqual(hints.slice(1),['</images/holistic-house/my-coach-motion/mira-still.webp>; rel=preload; as="image"; fetchpriority="high"; media="(max-width: 540px)"'],item.path+' mobile backdrop');
+  // The root 404 boundary used to import the unrelated locale home entry
+  // even on successful catalog responses. Keep that dependency out.
+  assert.ok(!nodes.some(n=>n.tagName==='script'&&decodeURIComponent(attrs(n).src||'').includes('/chunks/app/[locale]/page-')),item.path+' unrelated homepage entry');
+  const human=nodes.find(n=>n.tagName==='img'&&attrs(n).src?.includes('/portrait-static/andy-'));
+  assert.ok(human&&attrs(human).loading==='lazy'&&attrs(human).src.includes('/andy-640-'),item.path+' human card fallback');
   assert.ok(nodes.some(n=>n.tagName==='link'&&attrs(n).rel==='preload'&&attrs(n).as==='image'&&attrs(n).href===src),item.path+' original hero preload missing');
   const fallbackNodes=[...walk(parse(body,{scriptingEnabled:false}))];
   const deferredCards=fallbackNodes.filter(n=>attrs(n)['data-coach-directory-poster']==='deferred');

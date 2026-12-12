@@ -103,7 +103,7 @@ test('hangup freezes the clock and only leaves after the existing private save a
  assert.ok(leave.includes('setProtocolOpen(true);setEarlyExit(null);return'))
  assert.doesNotMatch(leave,/saveProtocol\(/)
  assert.ok(leave.includes("Leaving is not a review"))
- const flush=leave.indexOf('await autoSaveQueueRef.current?.flush()'),navigate=leave.indexOf("window.location.assign(choice==='chat'?channelHref('written-chat'):earlyExit.completion?")
+ const flush=leave.indexOf('await autoSaveQueueRef.current?.flush()'),navigate=leave.indexOf("window.location.assign(choice==='chat'?channelHref('written-chat',switchChannelId):earlyExit.completion?")
  assert.ok(flush>=0&&navigate>flush)
  assert.ok(leave.indexOf("if(!revision)throw Error('DRAFT_NOT_SYNCED')")>flush&&leave.indexOf("if(!revision)throw Error('DRAFT_NOT_SYNCED')")<navigate)
  assert.match(leave,/choice==='daybook'&&currentDay&&activeCourseRunId\?clarityReturnHref\(lang,currentDay,activeCourseRunId\)/)

@@ -16,7 +16,6 @@ import {
   monitoringPlan,
   recommendMonitoring,
 } from '@/lib/assessments/monitoring'
-import { monitoringCatalogItem } from '@/data/assessments/catalog'
 
 const UI = {
   en: {
@@ -338,11 +337,12 @@ function MonitoringItem({ entry, locale, c, onStarted, compact = false }) {
 export default function PsiMonitoring({ data, locale, instrumentKey, onStarted }) {
   const c = UI[locale] || UI.en
   if (instrumentKey) {
-    const item = monitoringCatalogItem(instrumentKey)
-    if (item?.startable)
+    const entry = monitoringPlan({ results: data.results, runs: data.runs, locale, localizedAssessmentIds: data.localizedAssessmentIds })
+      .find((candidate) => candidate.item.key === instrumentKey)
+    if (entry?.item.startable)
       return (
         <InstrumentTrend
-          item={item}
+          entry={entry}
           data={data}
           locale={locale}
           c={c}
@@ -397,9 +397,10 @@ function MonitoringDashboard({ data, locale, c, onStarted }) {
   const [moodSignal, setMoodSignal] = useState(data.moodCheckins?.[0] || null)
   const [moodError, setMoodError] = useState('')
   const m = MOBILE_COPY[locale] || MOBILE_COPY.en
+  const { localizedAssessmentIds } = data
   const plan = useMemo(
-    () => monitoringPlan({ results: data.results, runs: data.runs, locale }),
-    [data.results, data.runs, locale],
+    () => monitoringPlan({ results: data.results, runs: data.runs, locale, localizedAssessmentIds }),
+    [data.results, data.runs, locale, localizedAssessmentIds],
   )
   const recommendation = useMemo(
     () =>
@@ -407,18 +408,19 @@ function MonitoringDashboard({ data, locale, c, onStarted }) {
         results: data.results,
         runs: data.runs,
         locale,
+        localizedAssessmentIds,
         mood: moodSignal?.mood || null,
         category: moodSignal?.category || null,
       }),
-    [data.results, data.runs, locale, moodSignal],
+    [data.results, data.runs, locale, localizedAssessmentIds, moodSignal],
   )
   const axes = useMemo(
-    () => axisOverview({ results: data.results, runs: data.runs, locale }),
-    [data.results, data.runs, locale],
+    () => axisOverview({ results: data.results, runs: data.runs, locale, localizedAssessmentIds }),
+    [data.results, data.runs, locale, localizedAssessmentIds],
   )
   const patterns = useMemo(
-    () => deterministicPatterns({ results: data.results, locale }),
-    [data.results, locale],
+    () => deterministicPatterns({ results: data.results, locale, localizedAssessmentIds }),
+    [data.results, locale, localizedAssessmentIds],
   )
   const moodDays = useMemo(
     () => dailyMoodSeries(data.moodCheckins || [], 14),
@@ -729,10 +731,8 @@ function MonitoringDashboard({ data, locale, c, onStarted }) {
   )
 }
 
-function InstrumentTrend({ item, data, locale, c, onStarted }) {
-  const entry = monitoringPlan({ results: data.results, runs: data.runs, locale }).find(
-    (candidate) => candidate.item.key === item.key,
-  )
+function InstrumentTrend({ entry, data, locale, c, onStarted }) {
+  const { item } = entry
   const series = compatibleSeries(item, data.results, locale)
   const latest = series.at(-1) || null
   const [range, setRange] = useState('90')

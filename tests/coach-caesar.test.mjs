@@ -189,7 +189,7 @@ test('native owner Caesar covers full Mini without changing generic pilots or mi
  for(const rejected of [{...body,target:'chatbot'},{...body,freeOnly:false},{...body,seconds:600}])await assert.rejects(startOwnerNativeCaesarDialogue(rejected,{env,fetcher}))
  await assert.rejects(startOwnerNativeCaesarDialogue(body,{env:{...env,VERCEL_ENV:'preview'},fetcher}))
  assert.equal(calls,1)
- assert.match(read('app/api/app/my-coach/owner-caesar-video/route.js'),/mint:body=>startOwnerNativeCaesarDialogue\(body\)/)
+ assert.match(read('app/api/app/my-coach/owner-caesar-video/route.js'),/mint:\(body,signal\)=>startOwnerNativeCaesarDialogue\(body,\{signal\}\)/)
  assert.match(read('components/simli-dialogue-pilot.jsx'),/automatic\?OWNER_NATIVE_CAESAR_VIDEO_SECONDS\*1000:55000/)
 })
 test('Simli mirror accepts a normal burst of 20ms Gemini packets',()=>{
@@ -385,4 +385,70 @@ test('native Caesar keeps owner receipt after portrait shutdown without uploadin
  assert.ok(host.includes('setOwnerSimliReceipt(null);nativeWindow=r;attachView'))
  assert.ok(host.includes('data-caesar-media-receipt'))
  assert.ok(host.includes('Simli speech signal is not a measurement of lip movement.'))
+})
+
+import {readSimliChannel} from '../lib/coaching/lukas-simli-readiness.mjs'
+
+test('cancelled owner Caesar admission never starts a later operation or releases a reserved hold',async()=>{
+ const env={VERCEL_ENV:'production',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
+ const body={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
+ const window={possible_expires_at_ms:'181000',now_ms:'1000'},order=['auth','window1','reserve','channel','window2','mint']
+ for(const cancelledAfter of ['before',...order,null]){
+  const controller=new AbortController(),calls=[]
+  const step=(name,value)=>{
+   calls.push(name)
+   if(name===cancelledAfter)controller.abort()
+   return value
+  }
+  let windows=0
+  if(cancelledAfter==='before')controller.abort()
+  const result=await handleOwnerCaesarVideo(body,{
+   env,signal:controller.signal,
+   verifyOwner:async()=>step('auth',true),
+   readWindow:async()=>step('window'+(++windows),window),
+   reserve:async entries=>{assert.deepEqual(entries,ownerSimliStartBudget());step('reserve')},
+   readChannel:async signal=>{assert.equal(signal,controller.signal);return step('channel',{activeCount:0})},
+   mint:async (request,signal)=>{assert.equal(signal,controller.signal);assert.deepEqual(request,body);return step('mint',{provider:'simli',target:'coach',sessionToken:'synthetic'})}
+  })
+  const expected=cancelledAfter==='before'?[]:cancelledAfter===null?order:order.slice(0,order.indexOf(cancelledAfter)+1)
+  assert.deepEqual(calls,expected)
+  assert.deepEqual(result,cancelledAfter===null?{status:200,data:{provider:'simli',target:'coach',sessionToken:'synthetic'}}:{status:503,data:{error:'AVATAR_UNAVAILABLE'}})
+ }
+})
+
+test('owner Caesar provider mint and channel read respect cancellation before fetch and after late responses',async()=>{
+ const env={VERCEL_ENV:'production',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
+ const body={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
+ for(const kind of ['channel','mint']){
+  const invoke=(signal,fetcher)=>kind==='channel'?readSimliChannel({apiKey:'synthetic',signal,fetcher}):startOwnerNativeCaesarDialogue(body,{env,signal,fetcher})
+  const payload=kind==='channel'?{currentUsage:0}:{session_token:'synthetic'}
+  for(const cancelledAfter of ['before','fetch','json',null]){
+   const controller=new AbortController()
+   let calls=0,decoded=0
+   if(cancelledAfter==='before')controller.abort()
+   const pending=invoke(controller.signal,async(url,options)=>{
+    calls++
+    assert.equal(options.method,kind==='channel'?'GET':'POST')
+    assert.equal(options.signal.aborted,false)
+    if(cancelledAfter==='fetch'){
+     controller.abort();assert.equal(options.signal.aborted,true)
+    }
+    return {ok:true,json:async()=>{
+     decoded++
+     if(cancelledAfter==='json'){controller.abort();assert.equal(options.signal.aborted,true)}
+     return payload
+    }}
+   })
+   if(cancelledAfter===null){
+    const result=await pending
+    assert.deepEqual(result,kind==='channel'?{activeCount:0,busy:false}:{provider:'simli',target:'coach',sessionToken:'synthetic'})
+   }else await assert.rejects(pending)
+   assert.equal(calls,cancelledAfter==='before'?0:1)
+   assert.equal(decoded,cancelledAfter==='before'||cancelledAfter==='fetch'?0:1)
+  }
+ }
+ const route=read('app/api/app/my-coach/owner-caesar-video/route.js')
+ assert.match(route,/signal:request\.signal/)
+ assert.match(route,/readChannel:signal=>readSimliChannel\(\{apiKey:process\.env\.SIMLI_API_KEY,signal\}\)/)
+ assert.match(route,/mint:\(body,signal\)=>startOwnerNativeCaesarDialogue\(body,\{signal\}\)/)
 })

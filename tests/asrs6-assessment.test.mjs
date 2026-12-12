@@ -1,3 +1,4 @@
+import {CESD_SHORT_EN_V1} from '../data/assessments/cesd-localized-editions-v1.mjs'
 import {CATALOG_RU_IDS} from '../data/assessments/catalog-ru-20261210.mjs'
 import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
 import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
@@ -106,7 +107,7 @@ test('all six valid answers required, including zero; missing/null never become 
 
 test('one separate ASRS6 catalog entry supports EN/RU filters, persistent selection and run definition without activating 18Q',()=>{
   assert.equal(MONITORING_CATALOG.filter(c=>c.key==='asrs-6').length,1)
-  assert.equal(MONITORING_CATALOG.filter(c=>c.startable).length,160)
+  assert.equal(MONITORING_CATALOG.filter(c=>c.startable).length,161)
   for(const locale of ['en','ru'])for(const audience of ['guest','account']){
     const entries=buildExplorerEntries({locale,audience})
     const matches=entries.filter(e=>e.key==='asrs-6')
@@ -225,7 +226,7 @@ test('source-backed runner and report wiring preserve adult guard, accessible sh
   const bachV2Ids=new Set(['181604ad-23ed-4c9b-952b-299519edcacf','25fe2fac-ccaf-4483-b213-cf78db40af0e'])
   assert.equal(ASSESSMENT_DEFINITIONS.filter(d=>bachV2Ids.has(d.id)&&d.version==='v2').length,2)
   const newerIDs=new Set([...ADDITIONAL_PROFESSIONAL_DEFINITIONS,...V13_ADDITIONAL_DEFINITIONS,...IPIP_NEO_FACET_DEFINITIONS,...V14_COMPLETION_DEFINITIONS].map(d=>d.id))
-  for(const id of [...V14_LOCALIZED_IDS,...V16_RU_CANONICAL_IDS,...CATALOG_RU_IDS]) newerIDs.add(id)
+  for(const id of [...V14_LOCALIZED_IDS,...V16_RU_CANONICAL_IDS,...CATALOG_RU_IDS,CESD_SHORT_EN_V1.id]) newerIDs.add(id)
   const historicalDefinitions=ASSESSMENT_DEFINITIONS.filter(d=>!TANTRIC_REFLECTION_KEYS.includes(d.key) && !newerIDs.has(d.id))
   const beforeSplit=historicalDefinitions.filter(d=>!splitV2Ids.has(d.id)&&!bachV2Ids.has(d.id))
   assert.equal(beforeSplit.length,210)

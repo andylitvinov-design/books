@@ -158,3 +158,29 @@ test('audio-free completion of a pending application cue preserves the admitted 
  assert.equal(p.isQuiet(),true)
  p.cancelActive();assert.equal(p.isActive(),false)
 })
+
+test('planned quiet music fades once near deadline and stops immediately on interruption',async()=>{
+ const {context,stats}=audioFixture(),events=[]
+ context.createGain=()=>({gain:{value:1,setValueAtTime:(...v)=>events.push(['set',...v]),linearRampToValueAtTime:(...v)=>events.push(['ramp',...v]),cancelScheduledValues:(...v)=>events.push(['cancel',...v]),setTargetAtTime:(...v)=>events.push(['target',...v])},connect(){},disconnect(){}})
+ const music=createNativePracticeMusic(context,{fetcher:async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)})})
+ music.sync(false,true);await flush()
+ music.sync(true,true,15000)
+ assert.equal(stats.starts,1);assert.deepEqual(events.slice(0,2),[['set',0,0],['ramp',0.16,0.35]])
+ context.currentTime=14;music.sync(true,true,1000);music.sync(true,true,100)
+ assert.equal(events.filter(x=>x[0]==='target').length,1)
+ music.sync(false,true);assert.equal(stats.stops,1);assert.equal(music.isPlaying(),false)
+ music.sync(true,false,500);assert.equal(stats.starts,1)
+ music.dispose()
+})
+test('sound preference is local to the admitted practice and never disables the silent pacer',()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const body=source.slice(source.indexOf('function publish(r,patch){'),source.indexOf('// Local presentation only:'))
+ const publish=new Function('isDeepRestSpec','elapsedVoice','coachScreenNeedsWake','performance',body+'\nreturn publish')(()=>false,()=>40,()=>false,{now:()=>0})
+ const calls=[]
+ const r={ready:true,entryReady:true,practiceSilent:true,presentation:{},attemptClock:{remaining:()=>60},expiresAtMs:Date.now()+60000,practicePacer:{isActive:()=>true,isQuiet:()=>true,quietRemainingMs:()=>16000},practiceMusic:{sync:(...v)=>calls.push(v)}}
+ publish(r,{})
+ assert.deepEqual(calls[0],[false,false,16000])
+ assert.equal(r.presentation.practiceQuiet,true);assert.equal(r.presentation.guidedPracticeActive,true);assert.equal(r.presentation.practicePauseSeconds,16)
+ r.practiceSilent=false;publish(r,{})
+ assert.deepEqual(calls[1],[true,true,16000]);assert.equal(r.presentation.practiceSilent,false)
+})

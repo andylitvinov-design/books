@@ -85,13 +85,26 @@ function simulateGreetingReads(){
 const ownerId='10000000-0000-4000-8000-000000000001'
 const nextRead=()=>new Promise(resolve=>setImmediate(resolve))
 
+test('an incomplete Cabinet registration never starts account memory or advertises saving',async()=>{
+  for(const onboardingState of ['new','deletion_requested',undefined]){
+    const state=simulateGreetingReads()
+    state.pending[0].resolve({account:{id:ownerId,onboardingState}})
+    await nextRead()
+    assert.equal(state.pending.length,1)
+    assert.equal(state.owner.current,null)
+    assert.deepEqual(state.ready,[false])
+    assert.equal(state.states.at(-1).status,'ready')
+    assert.equal(state.timers.size,0)
+  }
+})
+
 test('slow account verification and memory loading each get their own bounded timeout and retry',async()=>{
   const state=simulateGreetingReads()
   ;[...state.timers][0]()
   await nextRead()
   assert.equal(state.pending.length,2)
   assert.equal(state.pending[0].signal.aborted,true)
-  state.pending[1].resolve({account:{id:ownerId}})
+  state.pending[1].resolve({account:{id:ownerId,onboardingState:'active'}})
   await nextRead()
   assert.equal(state.pending[2].accountId,ownerId)
   assert.equal(state.emotionReleaseRef.current,null)
@@ -109,7 +122,7 @@ test('slow account verification and memory loading each get their own bounded ti
 
 test('greeting memory stops on account mismatch or unmount',async()=>{
   const changed=simulateGreetingReads()
-  changed.pending[0].resolve({account:{id:ownerId}})
+  changed.pending[0].resolve({account:{id:ownerId,onboardingState:'active'}})
   await nextRead()
   changed.pending[1].reject(Object.assign(Error('ACCOUNT_CHANGED'),{status:409}))
   await nextRead()
@@ -173,4 +186,25 @@ test('corrected memory shows a private notice without exposing old or corrected 
     notices.push(notice)
   }
   assert.equal(new Set(notices).size,3)
+})
+
+test('a reviewed conclusion alone is a private anchor and requires matching permission to speak',()=>{
+ const owner='synthetic',provider='gemini_paid'
+ const entryContext=recall.projectCoachEntryContext({...reviewed,goal:'',clientNextStep:''},false)
+ assert.deepEqual(entryContext,{kind:'summary',value:reviewed.clientSummary})
+ const identity={status:'ready',owner,entryMemoryEnabled:true,entryContext}
+ const reviewedEntry={provenance:reviewed.provenance,date:reviewed.completedAt,clientConclusions:reviewed.clientSummary}
+ const grant={owner,status:'ready',provider,reviewedEntry}
+ for(const locale of ['ru','en','es']){
+  const text=recall.privateCoachEntryText(entryContext,locale)
+  assert.ok(text.includes(reviewed.clientSummary))
+  assert.ok(!text.includes('Synthetic raw transcript'))
+  const spoken=recall.coachReturningEntryRecall({owner,identity,grant,provider},locale)
+  assert.ok(spoken.includes(reviewed.clientSummary))
+  assert.doesNotMatch(spoken,/\?/)
+  for(const change of [{grant:null},{owner:'other'},{provider:'gemini_free'},{paused:true},
+    {grant:{...grant,reviewedEntry:{...reviewedEntry,clientConclusions:'other'}}}]){
+   assert.equal(recall.coachReturningEntryRecall({owner,identity,grant,provider,...change},locale),'')
+  }
+ }
 })
