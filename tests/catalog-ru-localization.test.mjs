@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {CATALOG_RU_IDS,CATALOG_RU_DEFINITIONS} from '../data/assessments/catalog-ru-20261210.mjs'
+import {GAD_PHQ_SHORT_RU_DEFINITIONS} from '../data/assessments/gad-phq-short-ru-v1.mjs'
 import {getAssessmentDefinition,getDefinitionById} from '../lib/assessments/definitions.js'
 import {canonicalJSON} from '../lib/assessments/contracts.js'
 import {scoreAssessment} from '../lib/assessments/scoring.js'
+import {buildAssessmentResultReport} from '../lib/assessments/result-report.js'
 import {monitoringCatalogItem} from '../data/assessments/catalog.js'
 import {resolveCatalogDefinition} from '../lib/assessments/catalog-locale.mjs'
 import {registeredAccountLocalizedIds} from '../lib/app/personality-v14-registration.mjs'
@@ -13,8 +15,9 @@ import {buildExplorerEntries} from '../lib/assessments/test-explorer.js'
 const numericQuestion=({text,...q})=>q
 const dbRow=d=>({id:d.id,definition:d,content_hash:d.contentHash,status:'published'})
 test('20 distinct RU source-pinned editions; 260 positions; unchanged English scoring and canonical seed',()=>{
- assert.equal(CATALOG_RU_IDS.length,20)
- assert.equal(new Set(CATALOG_RU_IDS).size,20)
+ assert.equal(CATALOG_RU_DEFINITIONS.length,20)
+ assert.deepEqual(CATALOG_RU_IDS,[...CATALOG_RU_DEFINITIONS,...GAD_PHQ_SHORT_RU_DEFINITIONS].map(definition=>definition.id))
+ assert.equal(new Set(CATALOG_RU_IDS).size,24)
  assert.equal(CATALOG_RU_DEFINITIONS.reduce((n,d)=>n+d.questions.length,0),260)
  assert.equal(CATALOG_RU_DEFINITIONS.reduce((n,d)=>n+d.scoring.dimensions.length,0),47)
  const seed=readFileSync(new URL('../supabase/seeds/catalog-ru-20261210.sql',import.meta.url),'utf8').split('$hh_catalog_ru_20261210$')[1]
@@ -52,4 +55,48 @@ test('prefer exact registered RU in account catalog; no guest promotion or false
  assert.equal(entry.validity.grade,null)
  assert.equal(entry.guestEligible,false)
  assert.equal(entry.bilingual,true)
+})
+
+test('Russian GAD and PHQ short forms preserve scoring and account-only exact registration',()=>{
+ const registration=readFileSync(new URL('../docs/assessments/gad-phq-short-ru-registration-20261212.sql',import.meta.url),'utf8')
+ assert.deepEqual(JSON.parse(registration.split('$hh_gad_phq_short_ru$')[1]),GAD_PHQ_SHORT_RU_DEFINITIONS)
+ assert.deepEqual(GAD_PHQ_SHORT_RU_DEFINITIONS.map(d=>[d.key,d.questions.length]),[
+  ['gad-2',2],['phq-2',2],['phq-4',4],['phq-8',8],
+ ])
+ const gad=getAssessmentDefinition('gad-7','v1','ru')
+ const phq=getAssessmentDefinition('phq-9','v1','ru')
+ assert.equal(phq.questions.at(-1).safety.type,'self_harm')
+ for(const ru of GAD_PHQ_SHORT_RU_DEFINITIONS){
+  const en=getAssessmentDefinition(ru.key,'v1','en'), item=monitoringCatalogItem(ru.key)
+  const {contentHash,...payload}=ru
+  assert.equal(contentHash,'sha256:'+createHash('sha256').update(canonicalJSON(payload)).digest('hex'))
+  assert.equal(ru.source.translationSourceDefinitionId,en.id)
+  assert.equal(ru.source.translationSourceContentHash,en.contentHash)
+  assert.equal(ru.source.translationStatus,'hh-forward-translation-unvalidated')
+  assert.deepEqual(ru.source.russianWordingSources.map(source=>source.contentHash),
+   (ru.key==='gad-2'?[gad]:ru.key==='phq-4'?[phq,gad]:[phq]).map(source=>source.contentHash))
+  assert.equal(ru.timeframe,'past-2-weeks')
+  assert.deepEqual(ru.questions.map(numericQuestion),en.questions.map(numericQuestion))
+  assert.ok(ru.questions.every(q=>!q.safety))
+  assert.deepEqual(ru.scoring,en.scoring)
+  assert.deepEqual(ru.answerScale,{min:0,max:3})
+  assert.deepEqual(ru.responseAnchors,gad.responseAnchors)
+  assert.equal(item.access,'account')
+  assert.deepEqual(registeredAccountLocalizedIds([dbRow(ru),{...dbRow(ru),status:'draft'}]),[ru.id])
+  assert.equal(resolveCatalogDefinition(item,'ru',{audience:'account'}),en)
+  assert.equal(resolveCatalogDefinition(item,'ru',{audience:'account',localizedAssessmentIds:[ru.id]}),ru)
+  assert.equal(resolveCatalogDefinition(item,'ru',{audience:'guest',localizedAssessmentIds:[ru.id]}),en)
+  for(const value of [0,1,2,3]){
+   const answers=Object.fromEntries(ru.questions.map((q,i)=>[q.id,(value+i)%4]))
+   const result=scoreAssessment(ru,answers)
+   assert.deepEqual(result.dimensions,scoreAssessment(en,answers).dimensions)
+   for(const locale of ['en','ru']){
+    const report=buildAssessmentResultReport(result,locale)
+    assert.equal(report.sections.length,ru.scoring.dimensions.length)
+    assert.ok(report.sections.every(section=>section.bandBasis==='descriptive'))
+    assert.ok(report.sections.every(section=>section.limitations.some(note=>locale==='ru'
+     ? /валидация этой версии не подтверждена/.test(note) : /without established independent psychometric validation/.test(note))))
+   }
+  }
+ }
 })
