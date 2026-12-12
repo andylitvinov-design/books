@@ -1840,7 +1840,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const returnToPortrait=()=>{waveRef.current?.closest('[data-coach-video-visible]')?.scrollIntoView({block:'start'});waveRef.current?.querySelector('[data-coach-dock-chat]')?.focus({preventScroll:true})}
  const renderChatTurn=(role,text,key,pending=false)=><div key={key} className={styles.nativeChatRow} data-native-chat-role={role} data-native-chat-pending={pending?'true':undefined}>
   {role==='assistant'&&<span className={styles.nativeChatAvatar}><CoachChatPortrait key={personaId} coachId={personaId}/></span>}
-  <div className={role==='user'?(pending?dialogue.transcriptInterim:dialogue.transcriptUser):dialogue.transcriptCoach} data-native-chat-bubble><strong>{role==='user'?t.you:name}</strong><p>{text}</p></div>
+  <div data-native-chat-bubble><strong>{role==='user'?t.you:name}</strong><p>{text}</p></div>
  </div>
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call data-caesar-opening-result={active.current?.ownerSimliOpeningResult} data-caesar-opening-ms={active.current?.ownerSimliOpeningMs}>
   <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>
