@@ -17,6 +17,9 @@ for(const lang of ['ru','en','es']){
  const entries=coachCourseMenuEntries(lang,'mira',[])
  const row=entries.find(e=>e.id===group.id)
  assert.equal(row.sessions.length,2)
+ assert.equal(row.count,2)
+ assert.deepEqual(row.variants,[])
+ assert.deepEqual(row.summary.split(' · '),({ru:['2 сессии','по 20 мин','Бесплатно'],en:['2 sessions','20 min each','Free'],es:['2 sesiones','20 min por sesión','Gratis']})[lang])
  assert.equal(entries.filter(e=>e.id.startsWith('module-program-fixture_program')).length,1)
  for(const [i,session] of row.sessions.entries()){
   const topic=standardScenarioTopic(session.id)
@@ -30,10 +33,11 @@ for(const lang of ['ru','en','es']){
   assert.equal(c.kind,'course-ready')
   assert.equal(c.schema.checkpoints[0].question,template.fields[0].question[lang])
   const intent={kind:'course',courseSessionId:session.id,autoEnterModule:true}
-  assert.equal(canAutoEnterStandardScenario(session.id,intent,{kind:'none'}),true)
+  assert.equal(canAutoEnterStandardScenario(session.id,intent,{kind:'none',hasPreviousProtocol:false}),true)
+  for(const preview of [{kind:'none'},{kind:'none',hasPreviousProtocol:true},null])assert.equal(canAutoEnterStandardScenario(session.id,intent,preview),false)
   for(const kind of ['unfinished','topic','next_step','disabled','unavailable','correction_pending'])assert.equal(canAutoEnterStandardScenario(session.id,intent,{kind}),false)
-  assert.equal(canAutoEnterStandardScenario(session.id,{...intent,courseSessionId:'other'},{kind:'none'}),false)
-  assert.equal(canAutoEnterStandardScenario(session.id,{...intent,autoEnterModule:false},{kind:'none'}),false)
+  assert.equal(canAutoEnterStandardScenario(session.id,{...intent,courseSessionId:'other'},{kind:'none',hasPreviousProtocol:false}),false)
+  assert.equal(canAutoEnterStandardScenario(session.id,{...intent,autoEnterModule:false},{kind:'none',hasPreviousProtocol:false}),false)
  }
 }
 console.log('STANDARD_PROGRAM_RUNTIME_OK')
