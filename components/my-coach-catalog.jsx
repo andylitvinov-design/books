@@ -3,6 +3,7 @@ import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-entry-li
 import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
 import { useEffect, useMemo, useState } from 'react'
+import useCoachCatalogPreferences from './use-coach-catalog-preferences'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
 import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
@@ -53,7 +54,7 @@ const words = {
     viewProfile: 'Explore coach', favorite: 'Add to favorites', unfavorite: 'Remove from favorites',
     chosen: 'Selected', available: '7 characters', change: 'Change your coach anytime',
     sessionNote: 'After sign-in and your explicit consent, a generative text dialogue is offered when a verified free privacy-preserving model is configured. Reviewed guided questions remain available as a fallback; two-way AI voice is not enabled.',
-    back: 'Coaching Lounge', human: 'Human specialists', privacy: 'Search and choices stay in this browser; favorites save only persona IDs on this device.',
+    back: 'Coaching Lounge', human: 'Human specialists', privacy: 'Search stays in this browser. Signed-in favorites and course choices sync with your account; guest choices stay on this device.',
     safety: 'One question at a time · No diagnoses · Your decisions remain yours',
   },
   ru: {
@@ -74,7 +75,7 @@ const words = {
     viewProfile: 'Открыть профиль', favorite: 'В избранное', unfavorite: 'Убрать из избранного',
     chosen: 'Выбран', available: '7 персонажей', change: 'Коуча можно сменить в любой момент',
     sessionNote: 'После входа и вашего согласия доступен генеративный текстовый диалог, если настроена проверенная бесплатная модель с защитой данных. Программа с проверенными вопросами остаётся запасным вариантом. Двусторонний AI-голос не подключён.',
-    back: 'Гостиная коучинга', human: 'Реальные специалисты', privacy: 'Поиск остаётся в браузере; в избранном на устройстве сохраняются только ID персонажей.',
+    back: 'Гостиная коучинга', human: 'Реальные специалисты', privacy: 'Поиск остаётся в браузере. Избранное и выбранный курс синхронизируются с аккаунтом после входа; гостевой выбор остаётся на устройстве.',
     safety: 'Один вопрос за раз · Без диагнозов · Решение остаётся за вами',
   },
   es: {
@@ -95,7 +96,7 @@ const words = {
     viewProfile: 'Ver perfil', favorite: 'Añadir favorito', unfavorite: 'Quitar favorito',
     chosen: 'Seleccionado', available: '7 personajes', change: 'Cambia de coach cuando quieras',
     sessionNote: 'Tras iniciar sesión y dar consentimiento, se ofrece diálogo de texto generativo si hay un modelo gratuito con privacidad verificada. Las preguntas guiadas siguen disponibles. La voz bidireccional no está activada.',
-    back: 'Sala de coaching', human: 'Profesionales reales', privacy: 'La búsqueda queda en este navegador; solo se guardan los ID de favoritos en el dispositivo.',
+    back: 'Sala de coaching', human: 'Profesionales reales', privacy: 'La búsqueda queda en este navegador. Los favoritos y el curso elegido se sincronizan con tu cuenta al iniciar sesión; la selección de invitado queda en el dispositivo.',
     safety: 'Una pregunta por turno · Sin diagnósticos · Tú decides',
   },
 }
@@ -305,13 +306,11 @@ const visualTopics = [
   { id: 'habits', image: 'habits' },
 ]
 
-const FAVORITES_KEY = 'hh-my-coach-favorites-v1'
 const courseSelectorCopy = {
   en: {all:'All courses',current:'My course',join:'Join',chosen:'Selected',begin:'Start course',soon:'Coming soon',unknown:'Price pending',planned:'Planned price',details:'Details'},
   ru: {all:'Все курсы',current:'Мой курс',join:'Начать',chosen:'Выбран',begin:'Начать курс',soon:'Скоро',unknown:'Цена уточняется',planned:'Плановая цена',details:'Подробнее'},
   es: {all:'Todos los cursos',current:'Mi curso',join:'Unirse',chosen:'Elegido',begin:'Empezar curso',soon:'Próximamente',unknown:'Precio pendiente',planned:'Precio previsto',details:'Detalles'},
 }
-const COURSE_PREFERENCE_KEY = 'hh-my-coach-course-choice-v1'
 
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
@@ -324,22 +323,17 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const programs = programLandingCopy[lang]
   const courseCopy = courseSelectorCopy[lang]
   const {courseOptions,legacyOptions,editorialPreviews=[]} = catalogData
-  const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : 'express-relax')
+  const preferences=useCoachCatalogPreferences()
   const [courseDirection, setCourseDirection] = useState('all')
-  const [courseJoined,setCourseJoined]=useState(false)
-  useEffect(() => {
-    if (goalCourseId || clarityDay) return
-    try {
-      const saved = window.sessionStorage.getItem(COURSE_PREFERENCE_KEY)
-      if (courseOptions.some(p => p.id === saved)) { setCourseChoice(saved);setCourseJoined(true) }
-    } catch { /* Browser preference only, never enrollment. */ }
-  }, [goalCourseId, clarityDay, courseOptions])
+  const savedCourse=courseOptions.some(p=>p.id===preferences.courseId)?preferences.courseId:null
+  const boundChoice=goalCourseId?'goal':clarityDay?'clarity':null
+  const courseChoice=boundChoice||savedCourse||'express-relax'
+  const courseJoined=Boolean(savedCourse&&!boundChoice)
   const selectedCourse = courseOptions.find(p => p.id === courseChoice) ?? legacyOptions.find(p => p.id === courseChoice) ?? null
+  const preferencesBusy=!['ready','guest'].includes(preferences.status)
   const chooseCourse = id => {
     if (!courseOptions.some(p => p.id === id)) return
-    setCourseChoice(id)
-    setCourseJoined(true)
-    try { window.sessionStorage.setItem(COURSE_PREFERENCE_KEY, id) } catch { /* Choice remains in memory. */ }
+    void preferences.write({action:'select-course',courseId:id})
   }
   const h = humanCopy[lang]
   const extra = discoveryExtras[lang]
@@ -350,8 +344,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const [showMenu, setShowMenu] = useState(false)
   const [sortBy, setSortBy] = useState('suggested')
   const [paceFilter, setPaceFilter] = useState('any')
-  const [favorites, setFavorites] = useState([])
-  const [favoritesReady, setFavoritesReady] = useState(false)
+  const favorites=preferences.favorites
   const [selectedId, setSelectedId] = useState('mira')
   const [activatedCoach,setActivatedCoach]=useState(null)
   const [selectedMethod,setSelectedMethod]=useState('')
@@ -372,18 +365,6 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const [humanExpanded, setHumanExpanded] = useState(false)
   const [humanContactOpen, setHumanContactOpen] = useState(false)
   const [settings, setSettings] = useState(() => normalizeCoachSettings('mira'))
-  useEffect(() => {
-    try {
-      const ids = JSON.parse(window.localStorage.getItem(FAVORITES_KEY) || '[]')
-      if (Array.isArray(ids)) setFavorites(ids.filter(id => typeof id === 'string' && PUBLIC_COACH_PERSONA_IDS.includes(id)).slice(0, 8))
-    } catch { /* Private browsing may disable localStorage: favorites remain in memory. */ }
-    setFavoritesReady(true)
-  }, [])
-  useEffect(() => {
-    if (!favoritesReady) return
-    try { window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)) }
-    catch { /* Local choice stays usable even when storage is unavailable. */ }
-  }, [favorites, favoritesReady])
   const list = useMemo(() => PUBLIC_COACH_PERSONAS.filter(persona => {
     if (!coachInDirection(persona,courseDirection)) return false
     if (topic !== 'all' && persona.topic !== topic && !persona.related.includes(topic)) return false
@@ -460,8 +441,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     }
   }
   const directionCourses=courseDirection==='all'?courseOptions:courseOptions.filter(course=>landingCourseGroups[courseDirection].includes(course.id))
-  const toggleFavorite = id => setFavorites(current =>
-    current.includes(id) ? current.filter(value => value !== id) : [...current, id].slice(-8))
+  const toggleFavorite=id=>void preferences.write({action:'set-favorite',personaId:id,selected:!favorites.includes(id)})
+  const preferenceCopy=({en:{loading:'Checking saved choices…',saving:'Saving choices…',error:'Could not confirm your saved choices.',retry:'Retry',conflict:'Choices changed in another tab or device.'},ru:{loading:'Проверяем сохранённый выбор…',saving:'Сохраняем выбор…',error:'Не удалось подтвердить сохранение выбора.',retry:'Повторить',conflict:'Выбор изменился в другой вкладке или на другом устройстве.'},es:{loading:'Comprobando tus preferencias…',saving:'Guardando tus preferencias…',error:'No se pudo confirmar tu selección.',retry:'Reintentar',conflict:'La selección cambió en otra pestaña o dispositivo.'}})[lang]
   return <main className={[styles.root,heroStyles.catalogRoot].join(' ')} data-my-coach-catalog lang={lang}>
     <div className={styles.frame}>
       <header className={[styles.brandHeader, heroStyles.stickyHeader].join(' ')}>
@@ -592,9 +573,13 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         </div>
         </>}
       </section>
+      {preferencesBusy&&<p className={styles.privacy} role="status" data-my-coach-catalog-preferences={preferences.status}>
+        {preferenceCopy[preferences.status]||preferenceCopy.error}
+        {['error','conflict'].includes(preferences.status)&&<button type="button" onClick={()=>void preferences.reload()}>{preferenceCopy.retry}</button>}
+      </p>}
       {directoryMode !== 'human' && <MyCoachFeaturedCourses
         locale={lang} courses={directionCourses} choice={courseChoice}
-        coachId={selected.id==='mira'?null:selected.id} onJoin={chooseCourse}/>}
+        coachId={selected.id==='mira'?null:selected.id} onJoin={chooseCourse} preferencesBusy={preferencesBusy}/>} 
       {directoryMode !== 'human' && (
         <div className={heroStyles.benefitTiles}>
           <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
@@ -613,7 +598,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
 
       {directoryView==='feed'&&<MyCoachNewsFeed locale={lang} coaches={displayedCoaches} previews={visibleEditorialPreviews} categories={categories}
         topic={topic} onTopic={setTopic} search={search} onSearch={setSearch} pace={paceFilter} onPace={setPaceFilter}
-        favorites={favorites} onlyFavorites={onlyFavorites} onOnlyFavorites={setOnlyFavorites} onFavorite={toggleFavorite}
+        favorites={favorites} onlyFavorites={onlyFavorites} onOnlyFavorites={setOnlyFavorites} onFavorite={toggleFavorite} preferencesBusy={preferencesBusy}
         direction={courseDirection} onDirection={selectDirection} onEditorial={openEditorial} onList={()=>switchDirectoryView('list')}/>} 
       {directoryView==='list'&&<>
       {(directoryMode === 'all' || directoryMode === 'ai') && (
@@ -752,7 +737,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                 </div>
               </div>
               <button type="button" className={styles.heart}
-                onClick={() => toggleFavorite(persona.id)}
+                disabled={preferencesBusy} onClick={() => toggleFavorite(persona.id)}
                 aria-label={(isFavorite ? t.unfavorite : t.favorite) + ': ' + localCoachText(persona.name, lang)}
                 aria-pressed={isFavorite}>
                 <Heart size={21} fill={isFavorite ? 'currentColor' : 'none'} aria-hidden="true" />

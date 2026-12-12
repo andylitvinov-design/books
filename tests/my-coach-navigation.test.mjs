@@ -5,6 +5,7 @@ import './my-coach-news-feed.test.mjs'
 import './my-coach-social-profile.test.mjs'
 import './my-coach-three-programs.test.mjs'
 import './coach-practice-review.test.mjs'
+import './coach-catalog-preferences.test.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { isUnifiedMobileDockPath, unifiedMobileDockActive, unifiedMobileDockHref } from '../lib/unified-mobile-dock.mjs'
@@ -28,7 +29,14 @@ test('My Coach opens fictional AI personas while /masters remains the human dire
   assert.ok(catalog.includes("href={'/' + lang + '/masters'}"))
   assert.ok(catalog.includes('data-my-coach-catalog'))
   assert.ok(catalog.includes('data-my-coach-start={selected.id}'))
-  assert.ok(catalog.includes('localStorage'))
+  const preferenceHook=read('components/use-coach-catalog-preferences.js')
+  const preferenceSession=read('lib/personal-coaching/coach-catalog-preference-session.mjs')
+  assert.ok(catalog.includes('useCoachCatalogPreferences()'))
+  assert.doesNotMatch(catalog,/localStorage|sessionStorage/)
+  assert.match(preferenceHook,/window\.localStorage\.getItem\(favoritesKey\)/)
+  assert.match(preferenceHook,/window\.localStorage\.setItem\(favoritesKey/)
+  assert.match(preferenceSession,/previous\.status==='guest'[\s\S]*?writeGuest\(intended\)/)
+  assert.match(preferenceSession,/request\(raw,previous\.accountId,controller\.signal\)/)
   assert.ok(catalog.includes('COACH_PERSONAS'))
   assert.match(page, /generateMetadata/)
 })

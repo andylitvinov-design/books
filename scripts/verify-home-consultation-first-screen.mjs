@@ -163,6 +163,12 @@ for(const engine of [chromium,webkit]){
      const response=await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:60000});
      assert.equal(response?.status(),200,name);
      await verifyMyCoachHome(page,locale,{checkPortraits:true});
+     if(width===320){
+      const guest=await page.evaluate(async()=>{const res=await fetch('/api/app/my-coach/catalog-preferences',{cache:'no-store',credentials:'same-origin'});return {status:res.status,cache:res.headers.get('cache-control'),body:await res.json()}});
+      assert.equal(guest.status,200,name+': public catalog preferences available even without private app config');
+      assert.match(guest.cache,/private.*no-store/);
+      assert.deepEqual(guest.body,{guest:true},name+': guest marker contains no account data');
+     }
      const dock=page.locator("[data-hh-unified-dock]");
      await dock.waitFor({state:"visible",timeout:30000});
      assert.deepEqual(await dock.locator("[data-unified-dock-item]").evaluateAll(xs=>xs.map(x=>x.getAttribute("data-unified-dock-item"))),
