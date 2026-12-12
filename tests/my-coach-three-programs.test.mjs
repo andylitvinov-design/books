@@ -7,6 +7,7 @@ import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.
 import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
 import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
+import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
 
 // Execute the actual catalog definitions and filtering expression with public
 // course data. These checks protect discoverability and entitlement independently
@@ -117,4 +118,41 @@ test('self-discovery remains in the existing full course catalog and localized V
  const landing=readFileSync(new URL('../components/self-discovery-course.jsx',import.meta.url),'utf8')
  assert.match(landing,/data-assessment-v13-lesson/)
  assert.match(landing,/startHref=\{.*self-discovery\?version=13/)
+})
+
+test('coach course sheet has exactly the six owner-approved compact offers and fail-closed routes',()=>{
+ const expected=['express-coaching','express-relax','new-year-dream-session','life-coaching','dreams-coaching','advanced-anti-stress']
+ assert.deepEqual(COACH_MENU_IDS,expected)
+ for(const lang of ['en','ru','es']) {
+  const {programs}=getVisibleCoachPrograms(lang)
+  for(const coach of ['mira','max','sofia','alex','merlin','harry','genie']){
+   const rows=coachCourseMenuEntries(lang,coach,programs)
+   assert.deepEqual(rows.map(r=>r.id),expected)
+   assert.ok(rows.every(r=>r.title&&r.description&&r.art))
+   assert.match(rows[0].duration,/^20 /)
+   assert.match(rows[1].duration,/^5 /)
+   assert.equal(rows[0].href,'/'+lang+'/coaching/intake?express=1&coach='+coach)
+   assert.equal(rows[1].href,coachCourseLaunchHref(lang,'express-relax',coach))
+   assert.equal(rows[2].href,null)
+   assert.ok(rows[2].status)
+   assert.match(rows[3].duration,/^20 /)
+   assert.equal(rows[3].href,coachCourseLaunchHref(lang,'basic-coaching',coach))
+   for(const [index,id] of [[4,'dreams-coaching'],[5,'advanced-anti-stress']]){
+    assert.equal(rows[index].href,coachCourseLaunchHref(lang,id,coach))
+    assert.equal(rows[index].program.available,false)
+    assert.ok(rows[index].status)
+   }
+   assert.equal(coachCourseMenuEntries(lang,coach,programs,{id:'new-year-dream-session',href:'https://example.com'})[2].href,null)
+   const released='/'+lang+'/my-coach/programs/new-year-dream-session?coach='+coach
+   assert.equal(coachCourseMenuEntries(lang,coach,programs,{id:'new-year-dream-session',href:released})[2].href,released)
+  }
+  assert.equal(coachCourseMenuEntries(lang,'caesar',programs)[0].href,null)
+ }
+ const sheet=readFileSync(new URL('../components/my-coach-course-sheet.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-course-sheet.module.css',import.meta.url),'utf8')
+ assert.match(sheet,/coachCourseMenuEntries\(lang,personaId,programs,newYearEntry\)/)
+ assert.equal((sheet.match(/data-coach-course-express-analysis/g)||[]).length,1)
+ assert.match(sheet,/getCoachProgramComparison\(lang\)\.programs\.find/)
+ assert.match(sheet,/isPaidCoursePreview\(course,lang\)/)
+ assert.match(css,/\.catalogRow \.catalogAction,\.catalogRow \.topics\{[^}]*min-height:44px/)
 })

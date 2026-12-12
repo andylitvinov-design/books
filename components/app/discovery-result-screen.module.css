@@ -40,3 +40,9 @@
 .continuation small{font:500 .73rem/1.25 system-ui,sans-serif;color:#e4eee4}
 .screen a:focus-visible,.screen summary:focus-visible,.screen button:focus-visible{outline:3px solid #a16b37;outline-offset:2px}
 @media(max-width:375px){.screen{gap:9px;padding:10px;border-radius:18px}.top h1{font-size:1.04rem}.session{padding:7px;font-size:.66rem}.pager{gap:1px;font-size:.64rem}.pager a,.pager button{min-width:29px}.measure{gap:8px}.measure .reading{padding-left:8px}.reading h3{font-size:1rem}.psychologist,.continuation,.details>summary{padding:9px 10px;font-size:.85rem}}
+
+/* Course result detail: same warm natural visual language as the lesson cards. */
+.detailHero{height:clamp(72px,15dvh,128px);background-position:center 55%;background-size:cover;border:1px solid #d8b67e;border-radius:15px}
+.scoreCard{background:linear-gradient(135deg,#fffdf7,#fff0d5)}
+.details[open]>summary{background:#e7efdf;border-color:#a7bea0;color:#154c39}
+.expanded{border-radius:16px}

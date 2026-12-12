@@ -37,6 +37,29 @@ test('unsupported observer fails open to the original visible media',()=>{
  assert.throws(()=>observeDirectoryMedia(null,()=>{},null),/target required/);
 });
 
+test('featured artwork waits for the viewport while the directory retains its own lead distance',()=>{
+ const slot={};let trigger,options,requests=0,disconnects=0;
+ class Observer{
+  constructor(callback,config){trigger=callback;options=config}
+  observe(element){assert.equal(element,slot)}
+  disconnect(){disconnects++}
+ }
+ const stop=observeDirectoryMedia(slot,()=>requests++,Observer,0);
+ assert.equal(options.rootMargin,'0px 0px');
+ const entry={target:slot,boundingClientRect:{width:98,height:162}};
+ trigger([{...entry,isIntersecting:false}]);
+ assert.equal(requests,0);
+ trigger([{...entry,isIntersecting:true}]);
+ stop();
+ trigger([{...entry,isIntersecting:true}]);
+ assert.equal(disconnects,1);
+ assert.equal(requests,1);
+ const source=readFileSync(new URL('../components/my-coach-featured-courses.jsx',import.meta.url),'utf8');
+ assert.ok(source.includes('observeDirectoryMedia(slot.current,()=>setVisible(true),undefined,0)'));
+ assert.ok(source.includes('visible?image:<noscript>{image}</noscript>'));
+ assert.ok(source.includes('<CourseArtwork source={source} srcSet={srcSet}/>'));
+});
+
 test('initial public hero loads only the active original, not hidden HD roles',()=>{
  const requested=(role,visibleRole,hasReturn=true)=>['opening','return','presence'].filter(videoRole=>publicHeroLayerRequested({role,videoRole,visibleRole,hasReturn}));
  assert.deepEqual(requested('opening',null),['opening']);

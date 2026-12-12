@@ -3594,7 +3594,7 @@ function ResultPage({ id, locale, data }) {
   if (courseResult) return <DiscoveryResultScreen result={result} report={sourceReport} title={title}
     questionCount={repeatDefinition?.questions?.length} date={dateLabel(result.measurementAt,locale)}
     locale={locale} discovery={discovery} history={data.results} runs={data.runs}
-    focusScaleKey={focusScaleKey} initiallyOpen={searchParams?.get('discuss') === '1'}>{detailedReport}</DiscoveryResultScreen>
+    focusScaleKey={focusScaleKey} initiallyOpen={searchParams?.get('discuss') === '1'||searchParams?.get('details') === '1'}>{detailedReport}</DiscoveryResultScreen>
   return detailedReport
 }
 function SavedReportPage({ id, locale, reload }) {

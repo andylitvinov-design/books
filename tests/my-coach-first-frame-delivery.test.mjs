@@ -76,4 +76,15 @@ test('public directory cards defer per-card observers and the presentation looku
  assert.match(source,/if\(!requestPoster\)return\s+const preference=window\.matchMedia/);
  assert.match(source,/if\(!requestPoster\)return\s+const onVisibility=/);
  assert.match(source,/if\(!requestPoster\)return\s+const node=containerRef\.current/);
+ assert.ok(source.includes('[personaId,supported,sessionContext,context,requestPoster]'));
+ assert.ok(source.includes("if(sessionContext||context==='greeting'){const rect=node.getBoundingClientRect()"));
+});
+
+test('dynamic and cached mobile entry use the same Mira background preload',async()=>{
+ const [catalog,route]=await Promise.all(['components/my-coach-catalog.jsx','app/internal-public-html/[locale]/[page]/route.js'].map(path=>readFile(new URL('../'+path,import.meta.url),'utf8')));
+ const poster='/images/holistic-house/my-coach-motion/mira-still.webp';
+ assert.ok(catalog.includes(`const sharedBackdrop=selected.id==='mira'&&stillImage==='${poster}'`));
+ assert.ok(catalog.includes("loading={sharedBackdrop?'eager':'lazy'}"));
+ assert.ok(catalog.includes(`selected.id==='mira' && <link rel="preload" as="image" href="${poster}" media="(max-width: 540px)" fetchPriority="high"`));
+ assert.ok(route.includes(`<${poster}>; rel=preload; as="image"; fetchpriority="high"; media="(max-width: 540px)"`));
 });

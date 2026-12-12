@@ -17,8 +17,8 @@ test('Four portrait actions preserve direct coaching and the course sheet retain
  assert.ok(!stack.includes('expressAnalysisHref'));
  assert.ok(!stack.includes("coachCourseEntryHref(lang,'clarity',personaId)"));
  assert.ok(sheet.includes('<a className={styles.topics} data-coach-course-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)}'));
- assert.ok(sheet.includes('EXPRESS_ANALYSIS_COPY[lang].duration'));
- assert.ok(sheet.includes("!sessions&&['mira','max','sofia','alex','merlin','harry','genie'].includes(personaId)"));
+ assert.match(sheet,/entry\.href\?\(entry\.id==='express-coaching'\?\s*<a[^>]*data-coach-course-express-analysis/);
+ assert.match(sheet,/sessions\?<div className=\{styles\.coach\}.*:<CourseCatalog /);
  for(const lang of ['ru','en','es'])for(const coach of ['mira','max','sofia','alex','merlin','harry','genie'])assert.equal(expressAnalysisHref(lang,coach),'/'+lang+'/coaching/intake?express=1&coach='+coach);
 });
 
