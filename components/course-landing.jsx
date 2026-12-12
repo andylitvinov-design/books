@@ -26,7 +26,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
  const coaches=rows.filter((row,index)=>row.coachId&&rows.findIndex(item=>item.coachId===row.coachId)===index)
  const StepIcons=[ClipboardCheck,Flower2,ChartNoAxesColumn]
  const editorial=id==='express-relax'
- const compact=['express-relax','basic-coaching','advanced-anti-stress'].includes(id)
+ const compact=['express-relax','basic-coaching','advanced-anti-stress','erotic-fantasies'].includes(id)
  // Express Live needs the destination document's route-scoped WebSocket CSP.
  // Keep ordinary course navigation client-side; never widen cabinet CSP.
  const SessionLink=editorial?'a':Link
