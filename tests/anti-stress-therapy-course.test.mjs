@@ -232,18 +232,22 @@ test('public native voice uses the selected course protocol roadmap without priv
    assert.ok(instruction.includes(release.id))
    assert.ok(instruction.includes(scenario.version))
    assert.ok(instruction.includes(nativeRehearsalProtocolRoadmap(scenario)))
-   assert.match(instruction,/fictional examples only/)
+   assert.match(instruction,/neutral nonpersonal conversation/)
    assert.match(instruction,/Never.*personal/)
+   assert.match(instruction,/Never ask for names, identity, personal circumstances, symptoms, health history, trauma or confidential material/)
    assert.match(instruction,/claim a protocol has been saved/)
   }
   for(const courseSessionId of ['anti_stress_mini',...ANTI_STRESS_SESSION_IDS]){
    const scenario=courseSessionId==='anti_stress_mini'?antiStressMiniScenario(locale):antiStressScenario(courseSessionId,locale,{version:courseSessionId===ANTI_STRESS_SESSION_IDS[0]?MY_GROUND_TEMPLATE_VERSION:undefined})
    const instruction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},'anti-stress').systemInstruction.parts[0].text
    assert.ok(instruction.includes(nativeRehearsalProtocolRoadmap(scenario)))
-   assert.match(instruction,/fictional examples only/)
+   assert.match(instruction,/neutral nonpersonal conversation/)
+   assert.match(instruction,/Never ask for names, identity, personal circumstances, symptoms, health history, trauma or confidential material/)
   }
   const introduction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId:'acquaintance_public'},'acquaintance').systemInstruction.parts[0].text
   assert.match(introduction,/No personal profile questions or saved result/)
+  assert.doesNotMatch(introduction,/What approach could help an imaginary participant|Какой подход мог бы помочь вымышленному участнику/iu)
+  assert.ok(introduction.includes(locale==='ru'?'Что вам хотелось бы узнать о моём подходе к коучингу?':'What would you like to know about my coaching approach?'))
  }
  const dayOne=clarityReleaseScenario('clarity_day_1',resolveClarityDialogueRelease('clarity_day_1').id,'ru')
  assert.match(nativeRehearsalProtocolRoadmap(dayOne),/balance: [^|]*balance_review/)
@@ -259,6 +263,7 @@ test('all eight Free rehearsal formats capture only exact completed fictional ex
   const spec=nativeRehearsalProtocolSpec(program,courseSessionId,locale)
   assert.ok(spec.stages.length>0);assert.ok(spec.fields.every(f=>spec.stages.some(s=>s.id===f.stage)))
   assert.ok(spec.fields.every(f=>!/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
+  if(program==='acquaintance'||program==='clarity')for(const field of spec.fields)assert.doesNotMatch(field.question,/participant|участник|вымышленн|imaginary|fictional/iu)
   if(program==='clarity')assert.equal(spec.stages.length,6)
   const initialRail=nativeRehearsalStageRail(spec,null)
   assert.equal(initialRail.position,1);assert.equal(initialRail.recorded,0);assert.ok(initialRail.rows.every(row=>row.tone==='gray'&&row.confirmed===0))
@@ -1291,4 +1296,15 @@ test('native protocol and shared live captions use identical bounded segment ass
  const e={}
  assert.equal(assembleObservedInputCaption(e,'',{input:'x'.repeat(8001)}),'')
  assert.equal(e.captionRejected,true)
+})
+
+
+test('profile Talk starts the existing native voice path with the trusted click and no second Play',async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const source=await readFile(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const button=source.split('data-coach-profile-chat')[1]?.split('</button>')[0]
+ assert.ok(button)
+ assert.match(button,/onClick=\{event=>openAcquaintance\(event.nativeEvent.isTrusted\)\}/)
+ assert.match(button,/aria-describedby=\{nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(source,/flushSync\(\(\)=>setNativeRequest\(request\)\);nativeStartRef.current\?\.start\(true\)/)
 })
