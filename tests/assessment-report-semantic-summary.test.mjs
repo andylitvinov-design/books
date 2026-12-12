@@ -43,9 +43,9 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   // 2574 source/language/response-case checks; the six NEО facets add 36 further checks.
   // Preserve the old source baseline and explicitly count each appended edition.
   const localized = runnable.filter(def => V14_LOCALIZED_IDS.includes(def.id))
-  assert.equal(localized.length, 47)
+  assert.equal(localized.length, 48)
   const localizedDimensions = localized.reduce((sum, def) => sum + (def.scoring?.dimensions?.length ?? def.factors?.length ?? def.questions.length), 0)
-  assert.equal(localizedDimensions, 69)
+  assert.equal(localizedDimensions, 70)
   const v16=runnable.filter(def=>V16_RU_CANONICAL_IDS.includes(def.id))
   assert.equal(v16.length,21)
   // RU ERQ has two dimensions, both held pending commercial/translation rights.
@@ -82,7 +82,7 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   assert.equal(catalogRu.length,20)
   assert.equal(catalogRuDimensions,47)
   assert.equal(checked - (localizedDimensions+v16Dimensions+catalogRuDimensions) * 2 * 3, 2574 + (4 + 4 + 8 + 8 + 6 + 2) * 2 * 3)
-  assert.equal(checked, 3180+30*6+47*6)
+  assert.equal(checked, 3180+(1+30+47)*6)
 })
 
 test('semantic descriptions preserve independent construct detail for decimal means', () => {
