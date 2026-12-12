@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NativeDuplexCapture,NativeBargeFence} from '../lib/coaching/native-duplex-capture.mjs'
+import {GeminiLiveEchoReference} from '../lib/coaching/gemini-live-echo.mjs'
 const chunk=(n,extras={})=>({samples:new Float32Array([n]),level:n,frameMs:40,blocked:true,audible:true,echoRecent:true,...extras})
 test('normal listening forwards the first frame immediately',()=>{const d=new NativeDuplexCapture();const s=chunk(.008,{blocked:false});assert.equal(d.sample(s).frames[0].samples,s.samples)})
 test('dominant speaker echo is never admitted and does not duck',()=>{const d=new NativeDuplexCapture();for(let i=0;i<20;i++)assert.deepEqual(d.sample(chunk(.06,{residual:.003})),{action:null,frames:[]})})
@@ -18,7 +19,143 @@ test('separate fresh input permits its genuine silent completion, not an empty o
 
 test('quiet gap in cancelled acoustic tail does not interrupt again',()=>{const d=new NativeDuplexCapture();for(let i=0;i<6;i++)d.sample(chunk(.03,{residual:.028}));for(let i=0;i<6;i++)assert.equal(d.sample(chunk(.002,{residual:.002})).action,null);for(let i=0;i<6;i++)assert.equal(d.sample(chunk(.03,{residual:.028})).action,null);assert.equal(d.sample(chunk(.03,{blocked:false})).frames.length,1)})
 
-test('a quiet caller cuts only with sustained measured evidence and no contaminated onset reaches PCM',()=>{const d=new NativeDuplexCapture();for(let i=0;i<5;i++)assert.equal(d.sample(chunk(.05,{residual:.018})).action,null);assert.deepEqual(d.sample(chunk(.05,{residual:.018})),{action:'interrupt',frames:[]});assert.deepEqual(d.sample(chunk(.05)),{action:null,frames:[]});const r=d.sample(chunk(.025,{residual:.024,audible:false}));assert.equal(r.action,'onset');assert.equal(r.frames.length,1)})
+test('persistent contaminated residual cannot cut without clean human evidence',()=>{const d=new NativeDuplexCapture();for(let i=0;i<30;i++)assert.deepEqual(d.sample(chunk(.05,{residual:.018})),{action:null,frames:[]});assert.deepEqual(d.sample(chunk(.05)),{action:null,frames:[]});d.reset();for(let i=0;i<3;i++)assert.equal(d.sample(chunk(.025,{residual:.024,audible:false})).action,null);const r=d.sample(chunk(.025,{residual:.024,audible:false}));assert.equal(r.action,'interrupt');assert.equal(r.frames.length,4)})
 
-test('moderate clean voice cuts within 160 ms, weak overlap retains 240 ms guard',()=>{const clean=new NativeDuplexCapture();for(let i=0;i<3;i++)assert.equal(clean.sample(chunk(.04,{residual:.028})).action,null);assert.equal(clean.sample(chunk(.04,{residual:.028})).action,'interrupt');const weak=new NativeDuplexCapture();for(let i=0;i<5;i++)assert.equal(weak.sample(chunk(.05,{residual:.018})).action,null);assert.equal(weak.sample(chunk(.05,{residual:.018})).action,'interrupt')})
+test('moderate clean voice cuts within 160 ms, weak overlap never cuts by elapsed time alone',()=>{const clean=new NativeDuplexCapture();for(let i=0;i<3;i++)assert.equal(clean.sample(chunk(.04,{residual:.028})).action,null);assert.equal(clean.sample(chunk(.04,{residual:.028})).action,'interrupt');const weak=new NativeDuplexCapture();for(let i=0;i<20;i++)assert.equal(weak.sample(chunk(.05,{residual:.018})).action,null)})
 test('short loud noise cannot use fast path across an echo-only gap',()=>{const d=new NativeDuplexCapture();for(let i=0;i<3;i++){assert.equal(d.sample(chunk(.05,{residual:.045})).action,null);for(let j=0;j<2;j++)assert.equal(d.sample(chunk(.05,{residual:.002})).action,null)}assert.equal(d.admitted,false)})
+
+// Deterministic wideband PCM: delayed speaker audio, not real microphone data.
+function syntheticPcm(length,seed){let s=seed;return Float32Array.from({length},()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return (s/4294967296-.5)*.2})}
+test('late mobile speaker feedback remains protected and correlated through the acoustic tail',()=>{
+ const ref=new GeminiLiveEchoReference(),speaker=syntheticPcm(3000,19)
+ ref.schedule(speaker,0,3000)
+ const mic=Float32Array.from(speaker.subarray(1704,1800),x=>x*.8)
+ assert.ok(ref.residualLevel(mic,3000,1)<.003)
+ assert.equal(ref.recent(1.4),true)
+ assert.equal(ref.recent(1.66),false)
+})
+test('a loud pre-playback capture cannot grant trust to unrelated sound once speaker starts',()=>{
+ const ref=new GeminiLiveEchoReference(),speaker=syntheticPcm(3000,71),mic=syntheticPcm(96,8)
+ ref.schedule(speaker,.2,3000)
+ assert.ok(ref.residualLevel(mic,3000,.05)>.012)
+ assert.equal(ref.residualLevel(mic,3000,.4),null)
+})
+test('contaminated tail cannot cut even if a few frames appear clean',()=>{
+ const d=new NativeDuplexCapture()
+ for(let i=0;i<12;i++){
+  assert.equal(d.sample(chunk(.05,{audible:false,residual:.018})).action,null)
+  assert.equal(d.sample(chunk(.05,{audible:false,residual:.04})).action,null)
+ }
+})
+
+test('calibrated coherent weak residual can cut without uploading contaminated onset',()=>{
+ const d=new NativeDuplexCapture()
+ for(let i=0;i<5;i++)assert.equal(d.sample(chunk(.05,{residual:.018,weakSpeech:true})).action,null)
+ assert.deepEqual(d.sample(chunk(.05,{residual:.018,weakSpeech:true})),{action:'interrupt',frames:[]})
+ assert.deepEqual(d.sample(chunk(.05,{residual:.002})),{action:null,frames:[]})
+ assert.equal(d.sample(chunk(.025,{residual:.024,audible:false})).action,'onset')
+})
+
+// Deterministic scheduled PCM at 24 kHz and 32 ms capture blocks at 48 kHz.
+// The acoustic paths match the separate real-component playback fixtures.
+function scheduledVoice(t){
+ if(t<.035||t>=2.035)return 0
+ t-=.035
+ const p=2*Math.PI*(171*t+13*t*t)
+ return (.65+.25*Math.sin(2*Math.PI*4*t))*(.22*Math.sin(p)+.09*Math.sin(3*p)+.04*Math.sin(5*p))
+}
+function waveformCase(scenario){
+ const ref=new GeminiLiveEchoReference(),duplex=new NativeDuplexCapture()
+ const speaker=Float32Array.from({length:48000},(_,i)=>scheduledVoice(i/24000+.035))
+ ref.schedule(speaker,.035,24000)
+ let cut=null,voiced=[]
+ for(let i=0;i<75;i++){
+  const time=i*.032
+  const paths=scenario==='noecho'?[]:scenario==='room'||scenario==='roomonly'?[[.07,.48],[.079,.155],[.093,.085]]:scenario==='late'?[[.43,.48]]:[[.07,.48]]
+  const human=scenario==='noecho'&&i<9?[.1,320]:i>=18&&i<42&&['quiet','room'].includes(scenario)?[.025,i===18?1125:scenario==='room'?625:375]:scenario==='sneeze'&&i>=12&&i<18?[.28,750+(i-12)*50]:[0,0]
+  const samples=Float32Array.from({length:1536},(_,j)=>paths.reduce((sum,[delay,gain])=>sum+gain*(cut!==null&&time+j/48000-delay>=cut*.032?0:scheduledVoice(time+j/48000-delay)),0)+human[0]*Math.sin(2*Math.PI*human[1]*j/48000))
+  const end=time+.032,residual=ref.residualLevel(samples,48000,end),level=Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/samples.length)
+  const result=duplex.sample({samples,level,residual,frameMs:32,blocked:cut===null||ref.recent(end),audible:cut===null,echoRecent:ref.recent(end),weakSpeech:ref.weakSpeech})
+  if(result.action==='interrupt'&&cut===null){cut=i+1;ref.confirmHumanCut(end);ref.stop(end)}
+  if(result.frames.some(x=>x.level>.012))voiced.push(i)
+ }
+ return {cut,voiced}
+}
+for(const scenario of ['echo','roomonly','late','sneeze'])test('speaker-only or brief noise never cuts: '+scenario,()=>{
+ const result=waveformCase(scenario)
+ assert.equal(result.cut,null);assert.deepEqual(result.voiced,[])
+})
+for(const scenario of ['quiet','room'])test('quiet independent waveform interrupts and continues after the actual echo tail: '+scenario,()=>{
+ const result=waveformCase(scenario)
+ assert.ok(result.cut!==null&&result.cut>=19&&result.cut<=30)
+ assert.ok(result.voiced.length>0&&result.voiced[0]>=result.cut&&result.voiced[0]<42)
+})
+test('the same independent waveform continues through the speaker lead-in',()=>{
+ const result=waveformCase('noecho')
+ assert.ok(result.cut!==null&&result.cut<=5);assert.ok(result.voiced.length>0)
+})
+
+// Reproduce the actual player time tags and PCM16 quantization across TWO
+// replies. The second turn's mixed residual can be near, but not identical
+// to the subsequent clean caller's shape after the room tail decays.
+function repeatedRoomCase(rate,mode){
+ const ref=new GeminiLiveEchoReference(),duplex=new NativeDuplexCapture()
+ const paths=[[.07,.48],[.079,.155],[.093,.085]]
+ const pcm=Float32Array.from({length:48000},(_,i)=>Math.round(32767*scheduledVoice(i/24000+.035))/32768)
+ const replies=[];let now=0,cut=null,accepted=[],cuts=0
+ function schedule(){
+  const start=now+.035
+  for(let i=0;i<4;i++)ref.schedule(pcm.subarray(i*12000,(i+1)*12000),start+i*.5,24000)
+  replies.push({start,end:start+2,cut:null})
+ }
+ function block(amp=0,frequency=0){
+  const audio=Float32Array.from({length:Math.round(rate*.032/128)*128},(_,i)=>{
+   let value=amp*Math.sin(2*Math.PI*frequency*i/rate)
+   for(const [delay,gain] of paths){
+    const t=now+i/rate-delay
+    const reply=replies.find(p=>t>=p.start&&t<Math.min(p.end,p.cut??Infinity))
+    if(reply)value+=gain*pcm[Math.min(47999,Math.floor((t-reply.start)*24000))]
+   }
+   return value
+  })
+  now+=audio.length/rate
+  const audible=replies.some(p=>now<p.end&&p.cut===null),recent=ref.recent(now)
+  const level=Math.sqrt(audio.reduce((sum,x)=>sum+x*x,0)/audio.length)
+  const residual=recent?ref.residualLevel(audio,rate,now):null
+  const result=duplex.sample({samples:audio,level,residual,frameMs:audio.length/rate*1000,blocked:audible||recent,audible,echoRecent:recent,weakSpeech:ref.weakSpeech})
+  if(result.action==='interrupt'&&audible){
+   cuts++;cut=now;ref.confirmHumanCut(now);ref.stop(now);replies.at(-1).cut=now
+  }
+  for(const frame of result.frames.filter(f=>f.level>.012)){
+   let sine=0,cosine=0
+   for(let i=0;i<frame.samples.length;i++){
+    const phase=2*Math.PI*625*i/rate
+    sine+=frame.samples[i]*Math.sin(phase);cosine+=frame.samples[i]*Math.cos(phase)
+   }
+   accepted.push({at:now,amplitude:2*Math.hypot(sine,cosine)/frame.samples.length})
+  }
+ }
+ schedule();for(let i=0;i<75;i++)block()
+ assert.equal(cuts,0);assert.equal(accepted.length,0)
+ schedule();for(let i=0;i<18;i++)block()
+ for(let i=0;i<24;i++){
+  const amp=mode==='speaker-only'||mode==='silent-after-cut'&&cut!==null?0:.025
+  const frequency=mode==='different-after-cut'&&cut!==null?950:i===0?1125:625
+  block(amp,frequency)
+ }
+ return {cut,cuts,accepted}
+}
+for(const rate of [48000,96000]){
+ test('second quiet caller through multiple reflections is admitted at '+rate+' Hz',()=>{
+  const r=repeatedRoomCase(rate,'human')
+  assert.equal(r.cuts,1)
+  assert.ok(r.accepted.length>0)
+  assert.ok(r.accepted.every(f=>f.at-r.cut>=.128&&f.amplitude>.012))
+  assert.ok(r.accepted[0].at-r.cut<.256)
+ })
+ for(const mode of ['speaker-only','silent-after-cut','different-after-cut'])test('second room reply never forwards an unproven waveform '+mode+' '+rate+' Hz',()=>{
+  const r=repeatedRoomCase(rate,mode)
+  assert.equal(r.cuts,mode==='speaker-only'?0:1)
+  assert.equal(r.accepted.length,0)
+ })
+}

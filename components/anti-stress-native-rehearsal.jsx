@@ -1581,8 +1581,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      const echoRecent=r.player.reference.recent(r.context.currentTime)
      const blocked=!r.inputGate.canSend(performance.now())||r.player.playing||echoRecent
      const residual=blocked&&echoRecent?r.player.reference.residualLevel(samples,r.context.sampleRate,r.context.currentTime):null
-     const result=(r.entryReady||r.pendingRecovery)?r.duplex.sample({samples,level,residual,frameMs,blocked,audible:r.player.playing&&!r.outputMuted,echoRecent}):{action:null,frames:blocked?[]:[{samples,level,ms:frameMs}]}
+     const result=(r.entryReady||r.pendingRecovery)?r.duplex.sample({samples,level,residual,frameMs,blocked,audible:r.player.playing&&!r.outputMuted,echoRecent,weakSpeech:residual!==null&&r.player.reference.weakSpeech}):{action:null,frames:blocked?[]:[{samples,level,ms:frameMs}]}
      if(result.action==='interrupt'){
+      r.player.reference.confirmHumanCut(r.context.currentTime)
       const prior=r.captionCapture.snapshot()
       const coachText=prior.assistant||[...r.presentation.turns].reverse().find(turn=>turn.role==='assistant')?.text||''
       // Cut all scheduled PCM and avatar speech before journal/UI/Director work.

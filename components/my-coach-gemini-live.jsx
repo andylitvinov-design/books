@@ -1153,10 +1153,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const frameMs=1000*audio.length/r.context.sampleRate
     const admission=speakerSafe?{action:null,frames:[{samples:audio,level:micLevel,ms:frameMs}]}:
       r.duplexCapture.sample({samples:audio,level,residual,frameMs,blocked:protectedPlayback,
-        audible:r.player.playing&&!r.player.userMuted,echoRecent})
+        audible:r.player.playing&&!r.player.userMuted,echoRecent,weakSpeech:residual!==null&&r.player.reference.weakSpeech})
     // The candidate is entirely silent to the output graph. A confirmed
     // quieter caller may stop local playback before any clean mic frame is
     // available; do not manufacture provider or ASR evidence for that cut.
+    if(admission.action==='interrupt')r.player.reference.confirmHumanCut(r.context.currentTime)
     if(admission.action==='interrupt'&&!admission.frames.length)interrupt()
     for(let i=0;i<admission.frames.length;i++){
       if(!captureAdmittedFrame(r,admission.frames[i],protectedPlayback,
