@@ -2,6 +2,7 @@
 
 import {useEffect,useState} from 'react'
 import {Sparkles} from 'lucide-react'
+import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 
@@ -61,11 +62,11 @@ export default function MyCoachEditorialCard({preview,locale,categories,open=fal
     style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}}/>}
   </div>
   <div className={styles.cardBody}>
-   <h2>{preview.name}</h2><p className={styles.role}>{preview.role}</p>
+   <h2><a href={coachProfileHref(locale,preview.id)} style={{color:'inherit'}}>{preview.name}</a></h2><p className={styles.role}>{preview.role}</p>
    <div className={styles.cardTags}>{[preview.topic,...preview.related.slice(0,2)].map(topic=><span key={topic}>{categories[topic]}</span>)}</div>
    <p className={styles.cardMeta}><Sparkles size={13} aria-hidden="true"/>{c.intro}</p>
    <div className={styles.cardFooter}><button type="button" className={styles.cardButton} id={id+'-toggle'} aria-expanded={open} aria-controls={id+'-profile'} onClick={onToggle}>{open?c.close:c.show}</button></div>
-   <p className={styles.cardMeta} style={{marginTop:8}}>{c.status}</p>
+   <p className={styles.cardMeta} style={{marginTop:8}}><a href={coachProfileHref(locale,preview.id)} style={{color:'inherit'}}>{({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[locale]}</a> · {c.status}</p>
   </div>
   {open&&<section className={styles.profile} id={id+'-profile'} aria-label={preview.name}>
    <EditorialMotion key={preview.id} preview={preview}/>
