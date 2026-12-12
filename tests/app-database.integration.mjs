@@ -2892,6 +2892,48 @@ test('V13 course links use real owned canonical runs and immutable encrypted Day
  }finally{await db.end()}
 })
 
+test('Self Discovery V14 launches reused Russian forms only from their exact lesson slots',async()=>{
+ const {V14_REUSED_RU_EDITIONS}=await import('../data/assessments/v14-reused-russian-editions.mjs')
+ const {V14_COURSE_SLOTS}=await import('../lib/app/personality-v14-course.mjs')
+ const {createDaybookJournalRepository}=await import('../lib/app/daybook-journal.js')
+ const {v13ReceiptDraft,readV13Receipt}=await import('../lib/app/personality-v13-progress.mjs')
+ const {scoreAssessment}=await import('../lib/assessments/scoring.js')
+ const learner=actor(randomUUID(),randomUUID()),outsider=actor(randomUUID(),randomUUID())
+ const db=await adminClient(),journal=createDaybookJournalRepository(config)
+ try{
+  for(const who of [learner,outsider]){
+   await db.query('insert into auth.users(id,email) values($1,$2)',[who.id,who.id+'@example.invalid'])
+   await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[who.claims.session_id,who.id])
+   await repo.ensureAccount(who)
+  }
+  await repo.onboarding(learner,{adult:true,necessary:true,marketing:false,displayName:'Synthetic V14',uiLocale:'ru',timezone:'UTC',goal:'explore'})
+  const snapshot=await repo.bootstrap(learner)
+  for(const {key,pin,sourcePin} of Object.values(V14_REUSED_RU_EDITIONS)){
+   const slot=V14_COURSE_SLOTS.find(s=>s.definitionKey===key)
+   const input={definitionKey:key,definitionVersion:pin.version,instrumentLocale:'ru',operationId:randomUUID()}
+   assert.ok(snapshot.localizedAssessmentIds.includes(pin.id),key)
+   await assert.rejects(repo.startRun(learner,input),{code:'TEST_UNAVAILABLE'})
+   await assert.rejects(repo.startRun(learner,{...input,v14CourseSlotId:'v13.1-l01:gad-7'}),{code:'V13_TEST_UNAVAILABLE'})
+   await assert.rejects(repo.startRun(learner,{...input,instrumentLocale:'en',v14CourseSlotId:slot.slotId}),{code:'V13_TEST_UNAVAILABLE'})
+   const scoped={...input,v14CourseSlotId:slot.slotId}
+   await assert.rejects(repo.startRun(outsider,scoped),{code:'CONSENT_REQUIRED'})
+   const run=await repo.startRun(learner,scoped)
+   assert.equal(run.definitionId,pin.id)
+   assert.equal((await repo.startRun(learner,{...scoped,operationId:randomUUID()})).id,run.id)
+   const receipt=await journal.save(learner,{...v13ReceiptDraft(slot,pin,run,learner.id),operationId:randomUUID()})
+   assert.equal(readV13Receipt(receipt.entry).definitionId,pin.id)
+   const original=getAssessmentDefinition(key,sourcePin.version,'en')
+   const answers=Object.fromEntries(original.questions.map(q=>[q.id,q.min??original.answerScale.min]))
+   const saved=await repo.saveRun(learner,run.id,{answers,context:{},progress:original.questions.length,expectedRevision:run.revision,operationId:randomUUID()})
+   const result=await repo.submitRun(learner,run.id,{expectedRevision:saved.revision})
+   assert.equal(result.definitionId,pin.id)
+   assert.deepEqual(result.dimensions,scoreAssessment(original,answers).dimensions)
+   assert.equal((await rawAs(outsider,'hh_app_backend',d=>d.query('select id from app.assessment_results where id=$1',[result.id]))).rowCount,0)
+  }
+  await assert.rejects(repo.startRun(learner,{definitionKey:'cbi-personal',definitionVersion:'v1',instrumentLocale:'ru',operationId:randomUUID(),v14CourseSlotId:'v13.1-l02:cbi-personal'}),{code:'V13_TEST_UNAVAILABLE'})
+ }finally{await db.end()}
+})
+
 test('Business course uses real private assignment, immutable revision and linked canonical result/profile',async()=>{
  const {createDiscoveryCourseRepository}=await import('../lib/app/discovery-course-repository.js')
  const {createDiscoveryRevisionRepository}=await import('../lib/app/discovery-course-revision-store.js')
