@@ -363,6 +363,17 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    }
    // Restore only the selected topic; OAuth is never proof that audio ended.
    if(!accountId&&!entryPending)onRetryGreetingIdentity?.()
+   if(action.id===ANTI_STRESS_MINI_SESSION_ID){
+     // Only restore the chosen relaxation screen. Voice still requires a fresh tap.
+     if(!businessRunId&&!courseRunId&&!goalTopic&&!clarityDay&&expressRelaxCompletion(personaId)){
+       const params=new URLSearchParams()
+       params.set('coach',personaId)
+       for(const key of ['method','warmth','directness','pace','depth'])if(query?.get(key))params.set(key,query.get(key))
+       params.set('expressRelax',personaId)
+       router.replace('/'+(action.locale||lang)+'/coaching/sessions?'+params)
+     }
+     return
+   }
    if(businessRunId||courseRunId||goalTopic||clarityDay||sessionProgram!=='clarity')return
    if(action.id==='clarity')setReadyTopic(null)
    else if(action.id===INTRODUCTORY_COACH_SESSION_ID)setReadyTopic(action.id)
@@ -609,6 +620,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  }
  async function openRelax(startVoice=false){
    if((!greetingStarted&&!expressIntent)||entryPending||gate.busy||chosen.current||switching.current)return
+   if(!accountId){void gate.begin({id:ANTI_STRESS_MINI_SESSION_ID,locale:lang});return}
    if(nativeOwnerPending){setPrimaryNotice(({ru:'Проверяем доступ к голосовому каналу.',en:'Checking access to live voice.',es:'Comprobando acceso a la voz.'})[lang]);return}
    if(openNativeVoice('anti-stress',ANTI_STRESS_MINI_SESSION_ID,startVoice))return
    const request={accountId,personaId,locale:lang}

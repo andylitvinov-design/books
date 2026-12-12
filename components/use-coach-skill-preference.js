@@ -37,32 +37,48 @@ export default function useCoachSkillPreference(accountId,personaId,mode){
   if(signal?.aborted||!check(v))throw Error('COACH_PREFERENCES_UNAVAILABLE')
   return v.settings||{}
  }
+ function edit(fields){
+  if(current.status!=='ready'||current.busy)return
+  setState({...current,...fields,message:current.message==='conflict'?'conflict':'unsaved'})
+ }
  function change(values){
-  if(!validCoachSkillOverrides(values)||current.status!=='ready'||current.busy)return
-  setState({...current,values})
+  if(validCoachSkillOverrides(values))edit({values})
  }
  function changeCharacteristics(characteristics){
-  if(!validCoachCharacterChoices(characteristics)||current.status!=='ready'||current.busy)return
-  setState({...current,characteristics})
+  if(validCoachCharacterChoices(characteristics))edit({characteristics})
  }
  function changeVoicePreferences(voicePreferences){
-  if(!validCoachVoicePreferences(voicePreferences)||current.status!=='ready'||current.busy)return
-  setState({...current,voicePreferences})
+  if(validCoachVoicePreferences(voicePreferences))edit({voicePreferences})
  }
- function reset(){if(current.status==='ready'&&!current.busy)setState({...current,values:{},characteristics:{},voicePreferences:{}})}
+ function reset(){edit({values:{},characteristics:{},voicePreferences:{}})}
  async function write(action){
   if(current.status!=='ready'||current.busy||op.current)return
   const controller=new AbortController();op.current=controller
   setState({...current,busy:true,message:null})
   const live=()=>op.current===controller&&!controller.signal.aborted
+  // Keep the dialog available if the network never acknowledges the write.
+  const timeout=setTimeout(()=>{
+   if(!live())return
+   op.current=null
+   controller.abort()
+   setState({...current,busy:false,message:'unconfirmed'})
+  },15000)
   try{
    const payload={action,confirmed:true,personaId,mode,expectedVersion:current.version,...(action==='save'?{settings:resolveCoachSkills(personaId,mode,current.values),characteristics:current.characteristics||{},voicePreferences:current.voicePreferences||{}}:{})}
    const v=await appFetch(endpoint,payload,'POST',{accountId,signal:controller.signal})
    if(!live())return
-   if(!check(v)||v.saved!==true)throw Error('ACCOUNT_CHANGED')
+   if(v?.accountId&&v.accountId!==accountId)throw Error('ACCOUNT_CHANGED')
+   if(!check(v)||v.saved!==true||!v.version||v.version===current.version||
+      (action==='clear' ? v.settings!==null : !v.settings))throw Error('UNCONFIRMED_WRITE')
    setState({scope,status:'ready',version:v.version,settings:v.settings,values:v.settings||{},characteristics:v.characteristics||{},voicePreferences:v.voicePreferences||{},busy:false,message:action==='save'?'saved':'cleared'})
-  }catch(e){if(live())setState({...current,busy:false,message:e?.status===409?'conflict':'error'})}
-  finally{if(live())op.current=null}
+  }catch(e){
+   if(!live())return
+   // A changed or revoked session must not leave the prior account's draft on screen.
+   if([401,403].includes(e?.status)||e?.code==='ACCOUNT_CHANGED'||e?.message==='ACCOUNT_CHANGED'){
+    setState({scope,status:'error',version:null,settings:null,values:{},characteristics:{},voicePreferences:{},busy:false})
+   }else setState({...current,busy:false,message:e?.status===409?'conflict':'unconfirmed'})
+  }
+  finally{clearTimeout(timeout);if(live())op.current=null}
  }
  return {...current,readForStart,change,changeCharacteristics,changeVoicePreferences,reset,save:()=>write('save'),clear:()=>write('clear'),reload:()=>setRetry(n=>n+1),useDefaults:()=>setState({...current,status:'fallback',values:{},settings:null,characteristics:{},voicePreferences:{},busy:false})}
 }
