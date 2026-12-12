@@ -284,3 +284,38 @@ test('paused switch is localized, closes the exact parked call once and waits fo
   if(mode.endsWith('-error'))assert.ok(events.includes('error'))
  }
 })
+
+test('Harry red hangup closes media even when cleanup fails and never shows next-call wait as call status',()=>{
+ const body=native.slice(native.indexOf(' function clean(r)'),native.indexOf(' // A failed voice connection'))
+ const capture=native.slice(native.indexOf(' function captureNativeDraftInput('),native.indexOf(' function publishCaptions('))
+ const status=native.match(/<p className=\{styles.nativeCallStatus\} role="status">\{(.+)\}<\/p>/)[1]
+ const dock=new Function('notice','phase','t','waitSeconds','ongoing','switchOpen','nextVoiceLabel','return '+status)
+ const copy={ended:'Conversation ended'}
+ for(const mode of ['active','paused','entry','draft-error','safety']){
+  const events=[]
+  const fail=()=>{throw Error('optional cleanup failed')}
+  const r={accountId:'owner',personaId:'harry',tokenRequestStarted:true,parked:mode==='paused',
+   presentation:{notice:'Reconnecting',recoveryChoice:mode==='entry'?{id:'prior'}:null},
+   socket:{close:code=>events.push(code)},stream:{getTracks:()=>[{stop:()=>events.push('mic')}]},
+   player:{stop:()=>events.push('player')},context:{close:async()=>events.push('context')},
+   abort:new AbortController(),token:{},resumeHandle:'old',screenWakeLock:{release:fail},
+   view:{active:{},waveRef:{current:null},stopOwnerSimli:fail,refreshWindow:()=>events.push('read')}}
+  r.view.active.current=r
+  const stop=new Function('nativeWindow','finishDraftWriter','pauseAttempt','publish','safeError','t',capture+body+';return stop')(
+   r,mode==='draft-error'?fail:()=>{},()=>{},(runtime,patch)=>Object.assign(runtime.presentation,patch),()=> 'Check save',copy)
+  stop(r,'ended',null,mode==='safety'?'Safety notice':null)
+  stop(r)
+  assert.deepEqual(events,[1000,'mic','player','context','read'])
+  assert.equal(r.closed,true)
+  assert.equal(r.token,null)
+  assert.equal(r.resumeHandle,null)
+  assert.equal(r.presentation.endActionsOpen,true)
+  assert.equal(r.presentation.recoveryChoice,null)
+  for(const seconds of [228,0]){
+   assert.equal(dock(r.presentation.notice,r.presentation.phase,copy,seconds,false,false,'Next voice call'),
+    mode==='draft-error'?'Check save':mode==='safety'?'Safety notice':'Conversation ended')
+  }
+ }
+ assert.match(native,/phase!=='ended'&&<time className=\{styles.nativePortraitStatus\}/)
+ assert.doesNotMatch(native,/The voice window is still reserved/)
+})

@@ -1,6 +1,6 @@
 .dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,450px);max-height:calc(100dvh - 28px);overflow:auto;border:1px solid #f4e0ab;border-radius:30px;padding:23px 20px 25px;background:linear-gradient(152deg,#fff9ec 12%,#f8edd7 100%);color:#123f37;box-shadow:0 24px 80px #172b2a70,inset 0 0 0 2px #fff8;text-align:center;font-family:inherit;z-index:1000}
 .dialog::backdrop{background:#122823a6;backdrop-filter:blur(4px)}
-.close{position:absolute;right:12px;top:12px;display:grid;place-items:center;width:42px;height:42px;background:#fff9ed;border:1px solid #dccca8;border-radius:50%;color:#123f37}
+.close{position:absolute;z-index:1;right:12px;top:12px;display:grid;place-items:center;width:42px;height:42px;background:#fff9ed;border:1px solid #dccca8;border-radius:50%;color:#123f37}
 .art{height:105px;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse,#ffe2a0a0,transparent 70%);margin-bottom:8px}
 .art span{width:86px;height:86px;border-radius:50%;display:grid;place-items:center;color:#af7a26;background:radial-gradient(circle,#fffdf3,#f7dfaa);border:2px solid #fff8e7;box-shadow:0 0 22px #f6c96880}
 .art i{position:absolute;color:#ba8c3c;font-size:25px;font-style:normal;left:22%;top:20%}.art i:last-child{left:auto;right:23%;top:56%;font-size:18px}
