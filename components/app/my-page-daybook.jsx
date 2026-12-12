@@ -16,6 +16,7 @@ import ProtocolClientCorrection from './protocol-client-correction'
 import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
 import {readNativeProtocolPageJournal} from '@/lib/coaching/native-protocol-page.mjs'
 import DaybookCourseJourney,{JOURNEY_COPY} from './daybook-course-journey'
+import CoursePracticum from './course-practicum'
 import styles from './my-page-daybook.module.css'
 const COPY={
  en:{current:'Current course',none:'No course selected',select:'Switch active course',start:'Start New Session',practiceStart:'Start Practice',open:'Open Course',saved:'Saved Sessions',choose:'Choose New Course',goal:'Selected goal',chooseGoal:'Choose a goal',plan:'Today’s Practice',exercise:'Exercise',exercises:'exercises',loading:'Loading your practice…',unavailable:'Your practice could not be loaded.',empty:'No pending course practice for today.',courseTasks:'Course activities',resources:'Resources',dao:'Daoist Divination',video:'Video Meditations',energy:'Order Energy Support',min:'min',homework:'Homework from session',action:'Today’s action',journal:'My Journal',journalGoal:'Add goal to journal',extra:'My other actions',all:'All courses',session:'Session',of:'of',sessionStart:'Start Session',previous:'Previous session',next:'Next session',jump:'Choose session',sessionPractices:'Session Practices',practiceProgress:'Practices completed',complete:'Completed practice',incomplete:'Practice not completed',chooseCompact:'Choose Course',protocol:'Protocol',viewEdit:'View & Edit',noPrevious:'No previous session'},
@@ -51,6 +52,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const choices=daybookPickerChoices(summary?.choices,lang,expressSnapshot?.progress,expressSnapshot?.independentCoaches)
  const course=daybookCurrentCourse(choices,selection?.owner===owner?selection?.key:null)
  const express=course?.kind==='express-relax'
+ const hasCoursePracticums=['advanced-anti-stress','dreams-coaching'].includes(course?.id)
  const manualSession=sessionChoice?.owner===owner&&sessionChoice?.key===course?.key
  const sessions=course?.sessions||[]
  const journey=express?daybookJourneyProgress(sessions,Boolean(expressSnapshot?.progress?.complete)):null
@@ -194,7 +196,8 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
     <Link className={styles.more} href={protocolHref} prefetch={false}>{extra.archive}<ChevronRight size={16}/></Link>
    </section>}
   </>}
-  {!express&&<section className={styles.panel} aria-label={practiceTitle} data-daybook-practice>
+  {hasCoursePracticums&&<CoursePracticum key={course.id} programId={course.id} accountId={owner} locale={lang} active={active}/>}
+  {!express&&!hasCoursePracticums&&<section className={styles.panel} aria-label={practiceTitle} data-daybook-practice>
    <div className={styles.planHeading}><h2><Leaf size={23} aria-hidden="true"/>{practiceTitle}</h2>{session?<span className={styles.count} data-daybook-practice-progress aria-label={t.practiceProgress}>{practiceCount}/{express?1:session.total}</span>:!waiting&&visible.length>0&&minutes?<span className={styles.count}>{minutes} {t.min}</span>:null}</div>
    {waiting?<p role="status">{t.loading}</p>:failed?<p role="status">{t.unavailable} {express&&<button type="button" onClick={()=>setExpressRetry(n=>n+1)}>{extra.retry}</button>}</p>:!visible.length?<p>{t.empty}</p>:null}
    {visible.map(p=><Link key={p.key} data-daybook-task="exercise" data-goal-practice={session?p.number:undefined} data-practice-complete={session?String(p.completed):undefined} className={styles.practiceCard} href={p.href} prefetch={false}>
