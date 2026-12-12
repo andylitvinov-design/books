@@ -4,6 +4,9 @@ import {readFileSync} from 'node:fs'
 import {compileV16RussianCourse,V16_RU_EDITIONS} from '../lib/app/personality-v16-russian-release.mjs'
 import {createV16Assignment,validateV16Assignment,readV16AssignmentEntry,v16AssignmentText,isV16AssignmentEntry,V16_ASSIGNMENT_TAG,linkV16Run,projectV16Progress,v16ApprovedIds,v16CanonicalGate} from '../lib/app/personality-v16-course-state.mjs'
 import {v16SourceQuery,v16SourceNavigation} from '../lib/app/personality-v16-source-route.mjs'
+import {daybookCoachExcerpt} from '../lib/app/daybook-coach-excerpt.mjs'
+import {V16_ASSIGNMENT_MARKER} from '../lib/app/personality-v16-assignment-marker.mjs'
+import {DISCOVERY_ASSIGNMENT_TAG,DISCOVERY_ASSIGNMENT_MARKER} from '../lib/app/discovery-course-assignment-marker.mjs'
 const owner='10000000-0000-4000-8000-000000000001',other='20000000-0000-4000-8000-000000000002',r1='30000000-0000-4000-8000-000000000003',r2='40000000-0000-4000-8000-000000000004',rid='50000000-0000-4000-8000-000000000005'
 const init=createV16Assignment(owner),slot=compileV16RussianCourse(init).active[0],pin=slot.method.pins[0]
 const result={id:rid,runId:r1,measurementAt:'2026-12-09T00:00:00.000Z',accountId:owner,sourceVersionId:pin.id,definitionId:pin.id,definitionKey:slot.key,definitionVersion:pin.version,instrumentLocale:'ru',translationVersion:pin.translationVersion,scoringVersion:pin.scoringVersion,contentHash:pin.contentHash,runStatus:'completed'}
@@ -58,6 +61,14 @@ test('protected persisted launch route, no generic journal mutation or coach-sha
  assert.match(src('lib/app/personality-v16-course-repository.js'),/return fn\(db\)/)
  assert.match(src('lib/app/personality-v16-course-repository.js'),/saveAssigned\(db,config,actor,row,stored,next\)/)
  assert.match(src('lib/app/daybook-journal.js'),/V16_ASSIGNMENT_READ_ONLY/)
- assert.match(src('lib/app/daybook-coach-excerpt.mjs'),/if\(isV16AssignmentEntry\(entry\)\)bad\(\)/)
+ const ordinary={revision:1,kind:'note',text:'Hello',tags:[]}
+ const range={revision:1,topicKey:'personal_growth',start:0,end:5}
+ assert.equal(daybookCoachExcerpt(ordinary,range).text,'Hello')
+ // A single surviving marker must prevent disclosure for both course families.
+ for(const [tag,marker] of [[V16_ASSIGNMENT_TAG,V16_ASSIGNMENT_MARKER],[DISCOVERY_ASSIGNMENT_TAG,DISCOVERY_ASSIGNMENT_MARKER]]){
+  for(const patch of [{tags:[tag]},{text:marker+'\n{}'}]){
+   assert.throws(()=>daybookCoachExcerpt({...ordinary,...patch},range),/DAYBOOK_COACH_EXCERPT_INVALID/)
+  }
+ }
  assert.match(src('app/[locale]/app/daybook/self-discovery/page.jsx'),/PersonalityV16RussianHub/)
 })
