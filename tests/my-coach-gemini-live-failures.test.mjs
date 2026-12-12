@@ -857,7 +857,9 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
   if(expected){assert.equal(calls[0].id,'acquaintance');assert.equal(calls[0].options.textOnly,true)}
  }
  assert.match(gate,/const writeOnly=accountSaving&&accountId&&nativeFreeOwner===false[\s\S]*?data-coach-profile-chat data-coach-profile-write[^\n]+launchAcquaintance\(false,true\)/)
- assert.match(gate,/data-coach-profile-chat[^\n]+openAcquaintance\(event.nativeEvent.isTrusted\)/)
+ assert.match(gate,/writeOnly&&!explicitChoice\?[\s\S]*?data-coach-profile-write/)
+ assert.match(gate,/data-coach-profile-chat data-coach-selected-format[^\n]+startQuickFormat\(event.nativeEvent.isTrusted\)/)
+ assert.match(gate,/data-coach-greeting-acquaintance[^\n]+openAcquaintance\(event.nativeEvent.isTrusted\)/)
  assert.match(gate,/data-coach-access-retry onClick=\{onRetryAccess\}/)
  assert.match(gate,/nativeOwnerPending&&!accessError&&<p role="status">/)
 })
