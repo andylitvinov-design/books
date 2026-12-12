@@ -8,7 +8,7 @@ import Link from 'next/link'
 import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
 import dynamic from 'next/dynamic'
 import { StaticPortrait } from '@/components/static-portrait'
-import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, Layers, BarChart3, Star } from 'lucide-react'
+import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, Layers, BarChart3 } from 'lucide-react'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
@@ -178,26 +178,26 @@ const miraCopy = {
 
 // Directions group the existing public offers; they do not change enrollment or entitlement.
 const landingCoachKinds = {
-  en:{all:'All',relax:'Relax',business:'Business',pro:'Pro'},
-  ru:{all:'Все',relax:'Релакс',business:'Бизнес',pro:'Про'},
-  es:{all:'Todos',relax:'Relax',business:'Negocio',pro:'Pro'},
+  en:{all:'All',relax:'Relax',business:'Business',love:'Love'},
+  ru:{all:'Все',relax:'Релакс',business:'Бизнес',love:'Любовь'},
+  es:{all:'Todos',relax:'Relax',business:'Negocio',love:'Amor'},
 }
 const landingCourseGroups = {
   all:['express-relax','basic-coaching'],
   relax:['express-relax','advanced-anti-stress'],
   business:['basic-coaching','dreams-coaching'],
-  pro:['bright-mind-coaching','personality-assessment'],
+  love:['express-relax','erotic-fantasies'],
 }
 const landingCourseNames = {
-  en:{'basic-coaching':'Express Coaching','advanced-anti-stress':'Advanced Relax'},
-  ru:{'basic-coaching':'Экспресс-коучинг','advanced-anti-stress':'Глубокий релакс'},
-  es:{'basic-coaching':'Coaching exprés','advanced-anti-stress':'Relax avanzado'},
+  en:{'basic-coaching':'Express Coaching','advanced-anti-stress':'Advanced Relax','erotic-fantasies':'Love Coaching'},
+  ru:{'basic-coaching':'Экспресс-коучинг','advanced-anti-stress':'Глубокий релакс','erotic-fantasies':'Коучинг любви'},
+  es:{'basic-coaching':'Coaching exprés','advanced-anti-stress':'Relax avanzado','erotic-fantasies':'Coaching de amor'},
 }
 const landingCourseArt = {
   'express-relax':'lotus','basic-coaching':'stones','advanced-anti-stress':'stones',
-  'dreams-coaching':'mountain','bright-mind-coaching':'mountain','personality-assessment':'lotus',
+  'dreams-coaching':'mountain','bright-mind-coaching':'mountain','personality-assessment':'lotus','erotic-fantasies':'lotus',
 }
-const landingKindIcons={all:Layers,relax:Flower2,business:BarChart3,pro:Star}
+const landingKindIcons={all:Layers,relax:Flower2,business:BarChart3,love:Heart}
 const landingTopics={relax:['resilience','relationships','habits'],business:['career','decisions']}
 function coachInDirection(persona,direction){
   const topics=landingTopics[direction]
@@ -459,6 +459,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       if(next){setSelectedId(next.id);setSelectedMethod('');setSettings(normalizeCoachSettings(next.id))}
     }
   }
+  const loveCourse=courseOptions.find(course=>course.id==='erotic-fantasies')
   const directionCourses=courseDirection==='all'?courseOptions:courseOptions.filter(course=>landingCourseGroups[courseDirection].includes(course.id))
   const toggleFavorite = id => setFavorites(current =>
     current.includes(id) ? current.filter(value => value !== id) : [...current, id].slice(-8))
@@ -518,7 +519,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
           {/* Session anchors load a new document for its microphone and Gemini CSP. */}
           <div className={heroStyles.stageActions}>
-            {selectedCourse?.publicFormat && (courseJoined||selectedCourse.id!=='express-relax') && !goalCourseId && !clarityDay
+            {courseDirection==='love'&&loveCourse&&!goalCourseId&&!clarityDay
+              ? <Link href={catalogCourseHref(loveCourse,selected.id)} prefetch={false} className={heroStyles.talkButton} data-my-coach-hero-start={selected.id} data-my-coach-love-landing><Heart size={19} aria-hidden="true"/> {landingCourseNames[lang]['erotic-fantasies']} <ArrowRight size={17} aria-hidden="true"/></Link>
+              : selectedCourse?.publicFormat && (courseJoined||selectedCourse.id!=='express-relax') && !goalCourseId && !clarityDay
               ? <Link href={catalogCourseHref(selectedCourse,selected.id)} prefetch={false} className={heroStyles.talkButton} data-my-coach-hero-start={selected.id}>{selectedCourse.available?courseCopy.begin:courseCopy.details} · {selectedCourse.title}<ArrowRight size={17} aria-hidden="true"/></Link>
               : selected.id === 'mira' && !safeMethod
               ? <MyCoachExpressStart locale={lang} href={startHref} embedded data-my-coach-hero-start={selected.id} />
