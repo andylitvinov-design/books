@@ -32,7 +32,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  // Normal OAuth return retains the greeting; the explicit bound direct entry
  // skips presentation only, retaining account, course and fresh voice-consent gates.
  const choose=greeting.slice(greeting.indexOf(' function chooseSession('),greeting.indexOf(' function showTopics('))
- assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
+ assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(choose,/if\(courseRunId&&!accountSaving\)return/)
  assert.match(choose,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
  assert.match(choose,/const entry=selectedEntry\|\|[\s\S]*?resolvePrimaryCoachEntry\([\s\S]*?if\(entry.kind==='resume'&&onResumeSession\)[\s\S]*?if\(courseRunId&&!entry.boundStart\)return[\s\S]*?onStart\?\.\(\{kind,courseSessionId:id/)
@@ -63,7 +63,7 @@ test('direct Express entry skips only presentation and preserves account, course
  const predicate=greeting.match(/const directCoaching=(Boolean\([^\n]+\))/)?.[1]
  assert.ok(predicate,'read the actual bound-entry predicate')
  const direct=Function('scope','with(scope){return '+predicate+'}')
- const route={clarityDay:1,courseRunId:'run-1',goalTopic:null,businessRunId:null,initialBusinessCourseId:null,query:new URLSearchParams('entry=express-coaching')}
+ const route={modularScenario:null,clarityDay:1,courseRunId:'run-1',goalTopic:null,businessRunId:null,initialBusinessCourseId:null,query:new URLSearchParams('entry=express-coaching')}
  assert.equal(direct(route),true)
  for(const blocked of [{clarityDay:null},{courseRunId:null},{goalTopic:{id:'topic'}},{businessRunId:'business-1'},{initialBusinessCourseId:'business_day_1'},{query:new URLSearchParams()}]){
   assert.equal(direct({...route,...blocked}),false)
@@ -88,6 +88,19 @@ test('direct Express entry skips only presentation and preserves account, course
   }
   assert.deepEqual(attempt({}, {}, {kind:'new',boundStart:false}),[])
   assert.deepEqual(attempt({}, {}, {kind:'new',boundStart:true},'clarity_day_2'),[])
+  const moduleId='module_fixture_program_first_v2'
+  const moduleScope={clarityDay:null,courseRunId:null,selectedTopic:moduleId,directCoaching:false,standardScenarioTopic:id=>id===moduleId?{id}:null}
+  const select=(extra={},options={autoEnterModule:true})=>attempt({...moduleScope,...extra},options,{kind:'new'},moduleId)
+  assert.deepEqual(select({},{}),[])
+  assert.deepEqual(select({standardScenarioTopic:()=>null}),[])
+  assert.deepEqual(select({entryPending:true}),[])
+  assert.deepEqual(select({accountSaving:false}),['authorize'])
+  assert.deepEqual(select({courseRunId:'other'}),[])
+  const moduleStart=select()[0]
+  assert.equal(moduleStart.courseSessionId,moduleId)
+  assert.equal(moduleStart.autoEnterModule,true)
+  assert.equal(moduleStart.startVoice,false)
+  assert.equal(moduleStart.liveConsent,false)
   const quiet=attempt()[0]
   assert.equal(quiet.accountId,'owner-1');assert.equal(quiet.courseRunId,'run-1')
   assert.equal(quiet.startVoice,false);assert.equal(quiet.liveConsent,false)
