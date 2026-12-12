@@ -30,7 +30,7 @@ const nativePauseCopy={
  es:{title:'Sesión en pausa',interrupted:'Conexión interrumpida',subtitle:'Puedes continuar donde te quedaste.',resume:'Continuar sesión',end:'Finalizar conversación',change:'Cambiar a otro coach',note:'El micrófono está apagado. El tiempo en pausa no cuenta como tiempo de conversación.',recovery:'Tu sesión no ha terminado. Continúa cuando el canal de voz esté disponible.'}
 }
 const formatNativeTime=value=>Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0')
-export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAvailable=false,nextLessonCoachId=null,expressFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,voiceNotice='',voiceWaitSeconds=0,checkingVoice=false,onCheckVoice,onResume,onFinish,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
+export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAvailable=false,nextLessonCoachId=null,expressFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,voiceNotice='',voiceWaitSeconds=0,checkingVoice=false,onCheckVoice,onResume,onFinish,onReviewProtocol,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
  const t=copy[locale]||copy.en,c=completionCopy[locale]||completionCopy.en,dialog=useRef(null)
  useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();return()=>{if(el?.open)el.close()}},[])
  const chatLabel=({ru:'Открыть чат с коучем',en:'Open coach chat',es:'Abrir chat con el coach'})[locale]||'Open coach chat'
@@ -62,6 +62,7 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAva
    </div></details></>:<div className={styles.actions}>
     {canContinue?<><button type="button" className={styles.switch} disabled={saving||resumeDisabled} onClick={onResume} data-native-resume-session><Play size={26}/>{p.resume}</button>
     {nativeInterrupted&&onCheckVoice&&<button type="button" className={styles.exit} disabled={saving||checkingVoice} onClick={onCheckVoice} data-native-recovery-recheck>{checkingVoice?({ru:'Проверяем…',en:'Checking…',es:'Comprobando…'})[locale]||'Checking…':({ru:'Проверить доступность',en:'Check availability',es:'Comprobar disponibilidad'})[locale]||'Check availability'}</button>}
+    {onReviewProtocol&&<button type="button" className={styles.exit} disabled={saving} onClick={onReviewProtocol} data-native-paused-protocol><FileCheck size={24}/>{short.results}</button>}
     {nativePaused&&<button type="button" className={styles.exit} disabled={saving} onClick={onFinish} data-native-finish-paused><PhoneOff size={26}/>{p.end}</button>}
     {nativePaused&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('switch')} data-native-pause-switch><UsersRound size={26}/>{p.change}</button>}</>:<>
     <button type="button" className={styles.switch} disabled={saving} onClick={()=>onChoice('results')} data-native-end-results aria-label={d.results}><FileCheck size={26}/>{expressModal?short.results:d.results}</button>
