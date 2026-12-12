@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BE_REFLECTION_PINS as pins} from '../data/assessments/business-effectiveness-reflection-pins-v2.mjs'
-import {practiceTests,modulePracticeTests,reflectionHref,organizationHseFactors} from '../lib/app/business-effectiveness-module-tests.mjs'
+import {practiceTests,modulePracticeTests,reflectionHref,businessCourseReflection,organizationHseFactors} from '../lib/app/business-effectiveness-module-tests.mjs'
+import {discoveryCourseOutline} from '../lib/app/discovery-course-registry.mjs'
 import {METRICS,MODULES,ORG} from '../lib/app/professional-discovery.mjs'
 import {getAssessmentDefinition,getDefinitionById} from '../lib/assessments/definitions.js'
 import {monitoringCatalogItem} from '../data/assessments/catalog.js'
@@ -52,4 +53,26 @@ test('organizational context only: HSE reference factors are not substituted for
   assert.deepEqual(organizationHseFactors('be.energy',locale),[])
   for(const org of ORG)assert.ok(organizationHseFactors(org.id,locale).every(f=>f.itemIds.length>0&&!f.href))
  }
+})
+
+test('V1 lessons reference separate exact-language reflections for four unavailable assessments',()=>{
+ const expected=new Map([
+  ['cbi-work','hh-sustainable-pace'],['cbi-client','hh-work-boundaries'],
+  ['uwes-9','hh-meaning-compass'],['mwms','hh-motivation-spark']
+ ])
+ for(const locale of ['ru','en','es']){
+  const outline=discoveryCourseOutline('business-efficiency',locale)
+  assert.equal(outline.totals.tests,32)
+  const activities=outline.modules.flatMap(m=>m.lessons.flatMap(l=>l.activities))
+  const linked=activities.filter(a=>a.reflection)
+  assert.equal(linked.length,locale==='es'?0:expected.size)
+  for(const a of linked){
+   const key=expected.get(a.key)
+   const pin=pins.find(p=>p.key===key&&p.locale===locale)
+   assert.equal(a.kind,'assessment')
+   assert.deepEqual(a.reflection,{title:pin.title,href:reflectionHref(key,locale)})
+   assert.equal(a.held,['uwes-9','mwms'].includes(a.key))
+  }
+ }
+ assert.equal(businessCourseReflection('nonexistent','ru'),null)
 })

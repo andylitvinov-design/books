@@ -202,6 +202,27 @@ async function routeCallback(flow, cookies, options={}) {
   const req = new NextRequest(url, {headers:{cookie:cookies.map(c=>`${c.name}=${encodeURIComponent(c.value)}`).join('; ')}})
   return route.GET(req,{params:Promise.resolve({path:['auth','callback']})})
 }
+for(const locale of ['en','ru','es'])for(const [continuation,source,setupHint] of [
+  ['business-efficiency-daybook','courses/business-efficiency?lesson=14','programLesson=14'],
+  ['self-discovery-v13-daybook','self-discovery?version=13&tab=results','programTab=results'],
+])for(const state of ['active','new','pending']){
+  test('course OAuth preserves '+continuation+' in '+locale+' for '+state+' accounts',async t=>{
+    const returnPath='/'+locale+'/app/daybook/'+source
+    route.setSyntheticOnboardingState(state)
+    try{
+      const flow=await routeStart([],null,continuation,{locale,returnPath})
+      assert.equal(flow.callback.searchParams.get('continue'),continuation)
+      assert.equal(flow.callback.searchParams.get('returnPath'),returnPath)
+      provider(t,flow.challenge)
+      const response=await routeCallback(flow,flow.cookies)
+      assert.equal(response.status,303)
+      const expected=state==='active'?returnPath+'&hh_resume='+continuation
+        : '/'+(locale==='es'?'en':locale)+'/app/portrait?afterSignIn='+continuation+'&programLocale='+locale+'&'+setupHint
+      assert.equal(response.headers.get('location'),origin+expected)
+    }finally{route.setSyntheticOnboardingState('active')}
+  })
+}
+
 for(const locale of ['ru','en','es'])test('new My Coach OAuth account returns to the original action after Cabinet setup in '+locale,async t=>{
   const returnPath='/'+locale+'/coaching/sessions?coach=harry&greetingProgram=clarity&greetingTopic=introductory'
   route.setSyntheticOnboardingState('new')

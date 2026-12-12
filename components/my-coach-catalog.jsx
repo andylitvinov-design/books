@@ -506,6 +506,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
         </div>
         {directoryMode !== 'human' && <>
+        {/* Dynamic responses (including returning visitors) bypass the snapshot Link header. */}
+        {selected.id==='mira' && <link rel="preload" as="image" href="/images/holistic-house/my-coach-motion/mira-still.webp" media="(max-width: 540px)" fetchPriority="high" />}
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
           <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true">
             <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia />
@@ -560,6 +562,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               : `/images/holistic-house/my-coach-motion/${id}-still.webp`)
             const railSrcSet=id==='genie'&&!moduleMotion?.poster?stillImage+' 256w, '+MY_COACH_STATIC_ARTWORK.genie512+' 512w':undefined
             const railSizes=railSrcSet?'(max-width: 540px) 80px, 140px':undefined
+            // WebKit can re-request the preloaded backdrop for a lazy rail img.
+            // Only the exact shared asset should join the original request.
+            const sharedBackdrop=selected.id==='mira'&&stillImage==='/images/holistic-house/my-coach-motion/mira-still.webp'
             return <button type="button" key={id} className={heroStyles.railCard}
               aria-pressed={selected.id === id}
               onClick={() => { setActivatedCoach(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
@@ -575,7 +580,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                     alt=""
                     width={288}
                     height={320}
-                    loading="lazy"
+                    loading={sharedBackdrop?'eager':'lazy'}
                     decoding="async"
                     fetchPriority="low"
                   />
@@ -871,7 +876,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <article className={styles.cardSelected} data-my-coach-human-card="andrey-litvinov">
             <div className={styles.humanPortrait}>
               <StaticPortrait src="/images/holistic-house/andy-about.png" width={320} height={380}
-                alt={h.name} sizes="(max-width: 540px) 100px, 136px" loading="lazy" />
+                alt={h.name} sizes="(max-width: 540px) 100px, 136px" loading="lazy" maxVariantWidth={640} />
             </div>
             <div className={styles.cardBody}>
               <h2>{h.name}</h2>

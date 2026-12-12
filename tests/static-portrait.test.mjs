@@ -43,13 +43,30 @@ test('only new public artwork folders are excluded from function tracing',()=>{
 
 test('My Coach human card uses the verified static portrait and preserves its layout',()=>{
  const catalog=readFileSync('components/my-coach-catalog.jsx','utf8');
- assert.match(catalog,/import \{ StaticPortrait \} from '\.\/static-portrait'/);
+ assert.match(catalog,/import \{ StaticPortrait \} from '@\/components\/static-portrait'/);
  assert.match(catalog,/<StaticPortrait src="\/images\/holistic-house\/andy-about\.png" width=\{320\} height=\{380\}\s+alt=\{h\.name\} sizes="\(max-width: 540px\) 100px, 136px"/);
  assert.doesNotMatch(catalog,/<Image src="\/images\/holistic-house\/andy-about\.png"/);
- const image=StaticPortrait({src:manifest.source,width:320,height:380,alt:'Andrey',sizes:'(max-width: 540px) 100px, 136px'});
+ const image=StaticPortrait({src:manifest.source,width:320,height:380,alt:'Andrey',maxVariantWidth:640,sizes:'(max-width: 540px) 100px, 136px'});
  assert.equal(image.props.width,320);assert.equal(image.props.height,380);
  assert.equal(image.props.alt,'Andrey');assert.equal(image.props.loading,'lazy');
  assert.equal(image.props.sizes,'(max-width: 540px) 100px, 136px');
- for(const variant of manifest.variants) assert.ok(image.props.srcSet.includes(variant.path+' '+variant.width+'w'));
+ const cardVariants=manifest.variants.filter(v=>v.width<=640);
+ assert.equal(image.props.src,cardVariants.at(-1).path);
+ assert.equal(image.props.srcSet,cardVariants.map(v=>v.path+' '+v.width+'w').join(', '));
+ assert.ok(cardVariants.every(v=>v.bytes<200*1024));
+ assert.equal(image.props.maxVariantWidth,undefined);
+ assert.ok(!image.props.src.includes('/_next/image'));
+});
+
+test('Business hero reuses the prebuilt portrait with the original crop and priority',()=>{
+ const landing=readFileSync('components/business-consulting-landing.tsx','utf8');
+ const hero=landing.match(/<StaticPortrait\b[^>]*alt="Andrey Litvinov"[^>]*\/>/)?.[0];
+ assert.ok(hero);
+ assert.ok(hero.includes('src="'+manifest.source+'"')&&hero.includes('className={styles.heroImage}'));
+ assert.match(hero,/\bfill\s+priority\s+sizes="\(max-width: 767px\) 100vw, 43vw"/);
+ const image=StaticPortrait({src:manifest.source,alt:'Andrey Litvinov',fill:true,priority:true,sizes:'(max-width: 767px) 100vw, 43vw'});
+ assert.equal(image.props.fetchPriority,'high');
+ assert.equal(image.props.style.position,'absolute');
+ assert.equal(image.props.srcSet,manifest.variants.map(v=>v.path+' '+v.width+'w').join(', '));
  assert.ok(!image.props.src.includes('/_next/image'));
 });
