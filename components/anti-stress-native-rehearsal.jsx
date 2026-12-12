@@ -1,6 +1,6 @@
 'use client'
 import {EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS} from '@/lib/coaching/express-scenario-releases.mjs'
-import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {forwardRef,useCallback,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2,Moon} from 'lucide-react'
 import {nativeBackgroundAccent} from '@/lib/coaching/coach-background-director.mjs'
 import {geminiLiveDirectorMessage,GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,geminiLiveNativeResumeMessage,geminiLiveContinueMessage,readGeminiLiveServerMessage,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
@@ -18,6 +18,8 @@ import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {getCoachPersona,localCoachText,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
 import {coachSkillsModeForNative,resolveCoachSkills} from '@/lib/coaching/coach-dialogue-skills.mjs'
 import useCoachSkillPreference from './use-coach-skill-preference'
+import {SessionProtocolHistory} from './coach-chat-protocol-cards'
+import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
 import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import MyCoachEarlyExit from './my-coach-early-exit'
 import NativeSessionTypePicker from './native-session-type-picker'
@@ -256,6 +258,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [captionIssue,setCaptionIssue]=useState(false),[micReady,setMicReady]=useState(false)
  const [reviewAvailable,setReviewAvailable]=useState(false),[reviewEnabled,setReviewEnabled]=useState(false),[reviewStatus,setReviewStatus]=useState(null)
  const [expanded,setExpanded]=useState(true),[protocolOpen,setProtocolOpen]=useState(false)
+ const revealSaveError=useCallback(()=>setProtocolOpen(true),[])
+ function reviewPausedProtocol(){
+  if(endBusyRef.current)return
+  setEndActionsOpen(false);setProtocolOpen(true)
+  requestAnimationFrame(()=>document.getElementById('native-live-protocol')?.scrollIntoView({block:'start'}))
+ }
  const [autoSaveProtocol,setAutoSaveProtocol]=useState(false)
  const [draftSaveStatus,setDraftSaveStatus]=useState(null)
  const [closedDraftReview,setClosedDraftReview]=useState(null)
@@ -1880,7 +1888,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }}/>}
   {!ongoing&&!switchOpen&&skillPreference.status==='error'&&<div role="alert" data-coach-preference-load-error><p>{({ru:'Не удалось подготовить разговор.',en:'Could not prepare the conversation.',es:'No se pudo preparar la conversación.'})[locale]||'Could not prepare the conversation.'}</p><button type="button" onClick={skillPreference.reload}>{({ru:'Повторить',en:'Retry',es:'Reintentar'})[locale]||'Retry'}</button></div>}
   {(phase==='ended'||phase==='error'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
-  {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} chatAvailable={Boolean(accountId&&sampleProtocol?.id)} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} nativePaused={paused} nativeInterrupted={phase==='error'} voiceNotice={phase==='error'||paused?notice:''} voiceWaitSeconds={waitSeconds} checkingVoice={checkingWindow} onCheckVoice={refreshWindow} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted,topic,null,false,true)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
+  {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} chatAvailable={Boolean(accountId&&sampleProtocol?.id)} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} onReviewProtocol={reviewPausedProtocol} nativePaused={paused} nativeInterrupted={phase==='error'} voiceNotice={phase==='error'||paused?notice:''} voiceWaitSeconds={waitSeconds} checkingVoice={checkingWindow} onCheckVoice={refreshWindow} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted,topic,null,false,true)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
   {switchOpen&&!ongoing&&<section className={styles.nativeSessionProgress} data-native-session-switch aria-label={ru?'Переход к другой сессии':'Switch conversation'}>
    <div className={styles.nativeProgressDetails}>
     <div><strong>{ru?'Перейти к новой беседе?':'Switch to a new conversation?'}</strong></div>
@@ -1911,10 +1919,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </label>}
    {draftSaveStatus&&<section className={styles.nativeSessionProgress} data-native-draft-status={draftSaveStatus.state} aria-label={ru?'Черновой протокол':'Draft protocol'}>
     <strong>{ru?'Черновой протокол':'Draft protocol'}</strong>
-    <p role={draftSaveStatus.state==='error'?'alert':'status'}>{draftSaveStatus.state==='saved'?(ru?'Исходная расшифровка сохранена. Проверка ответов — отдельно.':'The original transcript is saved. Answer verification is separate.'):draftSaveStatus.state==='error'?(ru?'Запись черновика ещё не подтверждена. Повторите сохранение; не очищайте данные сайта до подтверждения.':'Draft storage is not yet confirmed. Retry saving; do not clear site data before confirmation.'):draftSaveStatus.state==='deleted'?(ru?'Черновик удалён из Daybook.':'The draft was deleted from Daybook.'):(ru?'Сохраняем черновую расшифровку…':'Saving the draft transcript…')}</p>
+    <p role={draftSaveStatus.state==='error'?'alert':'status'}>{draftSaveStatus.state==='saved'?(ru?'Исходная расшифровка сохранена. Проверка ответов — отдельно.':'The original transcript is saved. Answer verification is separate.'):draftSaveStatus.state==='error'?(ru?'Запись черновика ещё не подтверждена. Повторите сохранение; не очищайте данные сайта до подтверждения.':'Draft storage is not yet confirmed. Retry saving; do not clear site data before confirmation.'):draftSaveStatus.state==='idle'?(ru?'Ожидаем первую реплику.':'Waiting for the first turn.'):draftSaveStatus.state==='deleted'?(ru?'Черновик удалён из Daybook.':'The draft was deleted from Daybook.'):(ru?'Сохраняем черновую расшифровку…':'Saving the draft transcript…')}</p>
     {draftSaveStatus.recheck?.rows.length>0&&<p>{ru?'Найдено ответов для проверки: ':'Answers available for review: '}{draftSaveStatus.recheck.rows.length}</p>}
     {draftSaveStatus.state==='error'&&<button type="button" onClick={()=>void retryDraftSave()}>{ru?'Повторить запись и проверку':'Retry saving and rechecking'}</button>}
-    {draftSaveStatus.state==='saved'&&<a href={'/'+locale+'/app/daybook'}>{ru?'Открыть расшифровку в Daybook':'Open the transcript in Daybook'}</a>}
+    {draftSaveStatus.state==='saved'&&<a target="_blank" rel="noopener noreferrer" href={'/'+locale+'/app/daybook'}>{ru?'Открыть Daybook в новой вкладке':'Open Daybook in a new tab'}</a>}
    </section>}
    {closedReview&&<section className={styles.nativeSessionProgress} data-native-closed-draft-review>
     <strong>{ru?'Проверка завершённой сессии':'Review the completed session'}</strong>
@@ -1947,7 +1955,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      <small>{ru?'Зелёная шкала показывает ход диалога, а не подтверждение ответов. Статус проверки данных указан отдельно в протоколе. Таймер не заполняет протокол.':'The green rail shows dialogue progress, not answer verification. Review status remains separate in the protocol. The timer does not fill the protocol.'}</small>
     {reviewPrompt&&<p role="status" data-native-review-before-leave>{reviewPrompt}</p>}
     {!recoveryPreview&&sampleProtocol?.id&&elapsed>0&&phase==='ended'&&sampleProtocol.rows.length===0&&<p role="alert" data-native-empty-protocol>{ru?'Разговор завершён, но ответы ещё не сопоставлены с полями протокола. Откройте черновую расшифровку и проверьте нужные пункты.':'The conversation ended, but answers have not yet been matched to protocol fields. Open the draft transcript and review the relevant points.'}</p>}
-    <NativeRehearsalProtocol key={accountId+'|'+personaId+'|'+locale+'|'+program+'|'+topic+'|'+(sampleProtocol?.id||'pending')} spec={spec} snapshot={sampleProtocol} previousProtocol={previousPreview} awaitingChoice={Boolean(choice)} accountId={accountId} running={ongoing} reviewStateRef={protocolReviewRef} reviewOnlyEntry={closedReview?.entry??null}/>
+    <NativeRehearsalProtocol key={accountId+'|'+personaId+'|'+locale+'|'+program+'|'+topic+'|'+(sampleProtocol?.id||'pending')} spec={spec} snapshot={sampleProtocol} previousProtocol={previousPreview} awaitingChoice={Boolean(choice)} accountId={accountId} running={ongoing} reviewStateRef={protocolReviewRef} reviewOnlyEntry={closedReview?.entry??null}
+     onSaveError={revealSaveError} savedHref={protocolPageHref(locale,sampleProtocol?.id)}
+     history={accountId&&protocolOpen?<SessionProtocolHistory key={accountId+':'+personaId} accountId={accountId} coachId={personaId} locale={locale} currentId={sampleProtocol?.id} collapsed={Boolean(previousPreview)}/>:null}/>
    </div>
   </section>
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
