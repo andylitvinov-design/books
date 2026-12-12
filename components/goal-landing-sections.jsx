@@ -1,9 +1,21 @@
 import Link from 'next/link'
 import {Target,Flame,ClipboardList,Leaf,ShieldCheck,Compass,Rocket,Gem} from 'lucide-react'
 import {getGoalLanding,getPersonalGoalLanding} from '@/lib/goal-landing.mjs'
+import {getGoalChannelPhotos,goalChannelPhotoPath,goalChannelPhotoSource,goalChannelPhotoLicense} from '@/lib/goal-channel-photos.mjs'
 import styles from './goal-landing-sections.module.css'
 
 const icons=[Target,Leaf,ShieldCheck,ClipboardList,Flame,Compass,Gem,Rocket]
+function GoalChannelPhotos({photos,locale}){
+ const resized={ru:'размер и формат изменены',en:'resized and reformatted',es:'tamaño y formato modificados'}[locale]||'resized and reformatted'
+ return <div className={styles.channelPhotos} data-goal-channel-gallery data-photo-count={photos.length}>
+  {photos.map(photo=><figure key={photo.id} className={styles.channelFigure}>
+   {/* Local, pre-optimized WebP; no on-demand image transformation or third-party requests. */}
+   {/* eslint-disable-next-line @next/next/no-img-element */}
+   <img src={goalChannelPhotoPath(photo)} alt={photo.names[locale]||photo.names.en} loading="lazy" decoding="async" data-goal-channel-photo={photo.id}/>
+   <figcaption><strong>{photo.names[locale]||photo.names.en}</strong><small><a href={goalChannelPhotoSource(photo)} target="_blank" rel="noopener noreferrer">{photo.author} / Wikimedia Commons</a> · <a href={goalChannelPhotoLicense(photo)} target="_blank" rel="noopener noreferrer">{photo.license}</a> · {resized}</small></figcaption>
+  </figure>)}
+ </div>
+}
 export function GoalLandingBenefits({locale='en'}){
  const t=getGoalLanding(locale)
  return <section className={styles.benefits} data-goal-landing-benefits aria-label={t.benefits}>
@@ -21,8 +33,9 @@ export default function GoalLandingSections({locale='en',showHeading=true,stageS
   {showHeading&&<header className={styles.sectionHeading}><h2>{t.heading}</h2><p>{t.subtitle}</p></header>}
   {t.lessons.map((lesson,index)=>{
    const Icon=icons[index]
+   const channelPhotos=getGoalChannelPhotos(tradition,lesson.number)
    return <article key={lesson.id} id={stageStartHref ? 'goal-stage-description-' + lesson.sessionId : guided ? 'goal-tradition-session-'+lesson.number : undefined} className={styles.screen} data-goal-landing-screen={lesson.id} data-program-session={index+1} aria-label={t.week+' '+lesson.number+': '+(guided?(lesson.channel||lesson.supportTitle):lesson.title)}>
-    <div className={styles.artwork} data-goal-art={lesson.id} aria-hidden="true"/>
+    {channelPhotos.length ? <GoalChannelPhotos photos={channelPhotos} locale={locale}/> : <div className={styles.artwork} data-goal-art={lesson.id} aria-hidden="true"/>}
     <div className={styles.content}>
      <div className={styles.eyebrow}><span>{lesson.number}</span>{t.week} {lesson.number} / 8</div>
      <div className={styles.stageRail} aria-hidden="true">{t.lessons.map((item,i)=><span key={item.id} data-current={i===index}/>)}</div>
