@@ -18,7 +18,7 @@ import AcquaintanceFreePilot from '@/components/app/my-coach-acquaintance-free-p
 import AcquaintanceQuestionVoice,{AcquaintanceDraftDictation,acquaintanceVoiceCopy} from './my-coach-acquaintance-question-voice'
 import MyPageAcquaintanceReview from '@/components/app/my-page-acquaintance-review'
 import Link from 'next/link'
-import CoachChatProtocolCards from './coach-chat-protocol-cards'
+import CoachChatProtocolCards,{SessionProtocolHistory} from './coach-chat-protocol-cards'
 import CoachChatTelegram from './coach-chat-telegram'
 import MyCoachExpressStart from './my-coach-express-start'
 import dynamic from 'next/dynamic'
@@ -568,7 +568,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [resumePending,setResumePending]=useState(false)
   const [restoredQuestion,setRestoredQuestion]=useState(null)
   const resumeLoadedFor=useRef(null)
-  const checkpointNowRef=useRef(null)
+  const checkpointNowRef=useRef(null),manualDraftSaveRef=useRef(false)
   const [resumeBusy,setResumeBusy]=useState(false)
   const [resumeError,setResumeError]=useState(false)
   const [autoSaveStatus,setAutoSaveStatus]=useState('idle')
@@ -2125,10 +2125,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         profileProgress&&profileReviewStart===null?coachProfileProtocolSnapshot(profileProgress):null)
       if(profile&&!restoredProfileProof.current){try{value=normalizeMyCoachDraft({...value,protocol:{...value.protocol,profileCheckin:profile}})}catch{/* retain the transcript */}}
     }catch{setAutoSaveStatus('error');return false}
-    if(!autoSaveQueueRef.current)autoSaveQueueRef.current=createCoachDraftQueue(
-      (revision,snapshot,options)=>sendPrivateDraftCheckpoint(owner,revision,snapshot,options),
-      state=>{if(draftMountedRef.current&&autoSaveRef.current)setAutoSaveStatus(state)},initialDraftRevision.current,
-      {ownerId:owner,outbox:privateDraftOutbox()})
+    if(!autoSaveQueueRef.current){
+      const id=protocolIdRef.current
+      const queue=createCoachDraftQueue(
+        (revision,snapshot,options)=>sendPrivateDraftCheckpoint(owner,revision,snapshot,options),
+        state=>{
+          if(draftMountedRef.current&&autoSaveRef.current&&autoSaveQueueRef.current===queue&&
+             protocolOwnerRef.current===owner&&protocolIdRef.current===id)setAutoSaveStatus(state)
+        },initialDraftRevision.current,{ownerId:owner,outbox:privateDraftOutbox()})
+      autoSaveQueueRef.current=queue
+    }
     try{return autoSaveQueueRef.current.offer(value)!==false}
     catch{setAutoSaveStatus('error');return false}
   }
@@ -2202,7 +2208,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // Time-only checkpoints must reach the same encrypted draft/CAS row.
   // Do not send a heartbeat each second; 30s cadence plus exact pause/exit.
   // The latest closure is used rather than stale opening/provider state.
-  checkpointNowRef.current=({freeze=false,closing=false}={})=>{
+  checkpointNowRef.current=({freeze=false,closing=false,manual=false}={})=>{
     if(!autoSaveRef.current||protocolSaved||resumePending)return
     if(freeze)freezeActiveClock()
     if(closing){
@@ -2213,8 +2219,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       retainPendingClient()
     }
     const waiting=inFlightClientRef.current
-    queuePrivateDraft(waiting?[...turnsRef.current,{role:'user',content:waiting.message,...waiting.capture,unanswered:true}]:turnsRef.current)
-    void autoSaveQueueRef.current?.flush()
+    const offered=queuePrivateDraft(waiting?[...turnsRef.current,{role:'user',content:waiting.message,...waiting.capture,unanswered:true}]:turnsRef.current)
+    // A receipt for an older draft cannot confirm a rejected current offer.
+    if(manual&&!offered)return
+    return autoSaveQueueRef.current?.flush()
   }
   useEffect(()=>{
     if(!autoSaveEnabled)return
@@ -3488,6 +3496,27 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // Fresh Clarity drafts cannot enter the save queue until the server binds this visit.
   const draftDisplayStatus=autoSaveEnabled&&autoSaveStatus==='idle'&&clarityCourseActive&&!restoredDraft&&
     (!relayClockRef.current||relayClockRef.current.accountId!==protocolOwnerRef.current)?'awaiting_course':autoSaveStatus
+  const manualDraftOwner=protocolOwnerReady?protocolOwnerRef.current:null,manualDraftId=protocolIdRef.current
+  const showDraftSave=Boolean(autoSaveEnabled&&manualDraftOwner&&manualDraftId&&protocolDisplayTurns.length&&
+    !protocolOpen&&!protocolSaved&&!protocolSaving&&!protocolSaveLocked&&!resumePending&&!earlyExit&&
+    !courseGate&&!courseGateBusy&&!courseGateAttemptRef.current&&!profileV3Active&&!profileV3Busy&&!profileV3Fault&&
+    draftDisplayStatus!=='awaiting_course'&&!autoSaveQueueRef.current?.isStopped())
+  async function savePrivateDraftNow(){
+    const current=()=>draftMountedRef.current&&autoSaveRef.current&&protocolOwnerRef.current===manualDraftOwner&&
+      protocolIdRef.current===manualDraftId&&!protocolSaveInFlightRef.current&&!protocolSaveSnapshotRef.current
+    if(!showDraftSave||draftDisplayStatus==='pending'||manualDraftSaveRef.current||!current())return
+    const queue=autoSaveQueueRef.current
+    if(queue?.isStopped())return
+    manualDraftSaveRef.current=true
+    try{
+      // Retry an unacknowledged revision unchanged. Otherwise sample the latest
+      // dialogue, including the unanswered client turn, without stopping voice.
+      const revision=await (queue?.pending()?queue.flush():checkpointNowRef.current({manual:true}))
+      if(!revision)throw Error('DRAFT_NOT_SYNCED')
+    }catch{
+      if(current()&&(!queue||queue===autoSaveQueueRef.current))setAutoSaveStatus('error')
+    }finally{manualDraftSaveRef.current=false}
+  }
   const keepCoachTab=(liveVoiceSelected||voiceState.phase!=='idle')&&sessionHasStarted&&!earlyExit&&!protocolOpen&&!ratingOpen&&!protocolSaved
   const browseTitle=keepCoachTab?({ru:'Открыть в новой вкладке, сохранив разговор',en:'Open in a new tab and keep your conversation',es:'Abrir en otra pestaña y conservar la conversación'})[lang]:undefined
   const browseProps=keepCoachTab?{target:'_blank',rel:'noopener noreferrer',title:browseTitle,onClick:pauseForNavigation}:{onClick:interceptSessionExit}
@@ -4314,6 +4343,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         {({ru:{awaiting_course:'Пока черновик только в этой вкладке.',idle:'Автосохранение включено',pending:'Сохраняем черновик…',saved:'Черновик сохранён в профиле',error:'Не всё синхронизировано. Оставьте страницу открытой для повтора.',discard_error:'Не удалось удалить черновик.'},
           en:{awaiting_course:'Your draft is currently only in this tab.',idle:'Private autosave enabled',pending:'Saving draft…',saved:'Draft saved in your profile',error:'Not fully synced. Keep this page open to retry.',discard_error:'Could not discard the draft.'},
           es:{awaiting_course:'Por ahora, tu borrador está solo en esta pestaña.',idle:'Guardado privado activo',pending:'Guardando borrador…',saved:'Borrador guardado en tu perfil',error:'Sincronización incompleta. Mantén la página abierta.',discard_error:'No se pudo eliminar el borrador.'}})[lang][draftDisplayStatus]}
+        {showDraftSave&&<> <button type="button" data-coach-save-draft disabled={draftDisplayStatus==='pending'} onClick={savePrivateDraftNow}
+          style={{minHeight:44,padding:'6px 10px',border:0,borderRadius:12,background:'#076853',color:'#fff',fontSize:13,fontWeight:600}}>
+          {(draftDisplayStatus==='error'?{ru:'Повторить сохранение',en:'Retry saving',es:'Reintentar guardado'}:
+            {ru:'Сохранить черновик',en:'Save draft',es:'Guardar borrador'})[lang]}
+        </button></>}
         {' '}<button type="button" onClick={discardPrivateDraft}>{({ru:'Отключить и удалить',en:'Stop and discard',es:'Detener y eliminar'})[lang]}</button>
       </p>}
       {restoredDraft&&restoredQuestion&&!turns.slice(restoredQuestion.from).some(row=>row.role==='user')&&!courseGate&&!profileV3&&<p className={styles.voicePlayNotice} data-coach-recovery-question>{restoredQuestion.text}</p>}
@@ -4369,6 +4403,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           </div>
           <ChevronDown className={styles.sessionProgressChevron} size={20} aria-hidden="true"/>
         </summary>
+        {protocolOwnerReady&&<SessionProtocolHistory key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} currentId={protocolIdRef.current} collapsed/>}
         <MyCoachSessionStateCard locale={conversationLang} contractKind={sessionContract.kind} showLocalDraftNote={!autoSaveEnabled&&!protocolSaved&&autoSaveStatus!=='discard_error'} {...(acquaintanceProgress?{
           turns:displayedAcquaintance?.turns||[],stageLabel:sessionContract.title,stagePosition:acquaintanceProgress.position,
           scenarioFields:acquaintanceProgress.fields,
@@ -4905,6 +4940,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     {protocolOpen&&<section className={styles.protocolOverlay} role="dialog" aria-modal="true" aria-label={keyInfoUi.finish} data-my-coach-protocol>
       <div className={styles.protocolCard}>
         <div className={styles.protocolHeading}><FileText size={22}/><div><h2>{({en:'Session Insight',ru:'Инсайт сессии',es:'Insight de sesión'})[lang]}</h2><p>{({en:'Session checkpoints and client statements',ru:'Контрольные точки и слова клиента',es:'Puntos de la sesión y palabras del cliente'})[lang]}</p></div></div>
+        {protocolOwnerReady&&<SessionProtocolHistory key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} currentId={protocolIdRef.current} collapsed/>}
         <p className={styles.protocolCount}>{protocolUi.turns}: {turns.length} · {sessionTimeUnknown?timeUnverifiedText:Math.floor(activeSessionSeconds/60)+' min'}</p>
         {insightResult&&<MyCoachResultPreview locale={conversationLang} courseSessionId={insightResult.courseSessionId} title={coachCourseFocusLabel(selectedCourseId,conversationLang)} rows={insightRows} profile={insightProfile} summary={insightResult.clientSummary} nextStep={insightResult.clientNextStep}/>}
         {insightResult&&clarityHomeworkCandidates(insightResult,insightRows).length>0&&<details open data-clarity-homework-preview><summary>{({en:'Homework from your personal coach',ru:'Домашнее задание от личного коуча',es:'Tarea de tu coach personal'})[lang]}</summary><p>{({en:'Would you like to explore these remaining topics at your own pace in Daybook?',ru:'Хотите исследовать оставшиеся темы самостоятельно в своём Daybook?',es:'¿Quieres explorar estos temas pendientes a tu ritmo en Daybook?'})[lang]}</p><ul>{clarityHomeworkCandidates(insightResult,insightRows).map(row=><li key={row.id}>{row.question}</li>)}</ul><label><input type="checkbox" checked={clarityHomeworkAccepted} onChange={event=>setClarityHomeworkAccepted(event.target.checked)} disabled={protocolSaved||protocolSaving||protocolSaveLocked}/>{({en:'Add these remaining questions to this day',ru:'Добавить оставшиеся вопросы в этот день',es:'Añadir las preguntas pendientes a este día'})[lang]}</label></details>}
@@ -4928,7 +4964,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             </article>)}
           </div></details>}
         {speechAmendments.length>0&&<details data-coach-speech-amendments><summary>{({ru:'Уточнения расшифровки',en:'Transcription corrections',es:'Correcciones de transcripción'})[lang]} · {speechAmendments.length}</summary>{speechAmendments.map(row=><article key={row.id}><small>{({ru:'После реплики',en:'After turn',es:'Tras el turno'})[lang]} {row.afterTurnCount}: {row.raw}</small><p>{row.text}</p></article>)}</details>}
-        {protocolEditing&&<><label className={styles.protocolTextLabel}>{{ru:'Мой итог сессии (необязательно)',en:'My takeaway (optional)',es:'Mi conclusión (opcional)'}[lang]}
+        {protocolEditing&&<><p className={styles.protocolPrivacy}>{({ru:'Итог и следующий шаг сохранятся, когда вы сохраните итоговый протокол. В черновик диалога они не входят.',en:'Save the final protocol to keep your takeaway and next step. The conversation draft does not include them.',es:'Guarda el protocolo final para conservar tu conclusión y tu próximo paso. El borrador de la conversación no los incluye.'})[lang]}</p>
+        <label className={styles.protocolTextLabel}>{{ru:'Мой итог сессии (необязательно)',en:'My takeaway (optional)',es:'Mi conclusión (opcional)'}[lang]}
           <textarea rows={2} maxLength={1000} value={protocolSummary} disabled={protocolSaved||protocolSaving||protocolSaveLocked} onChange={e=>setProtocolSummary(e.target.value)} placeholder={{ru:'Что стало яснее?',en:'What is clearer now?',es:'¿Qué quedó más claro?'}[lang]}/>
         </label>
         <label className={styles.protocolTextLabel}>{{ru:'Мой следующий шаг (необязательно)',en:'My next step (optional)',es:'Mi siguiente paso (opcional)'}[lang]}
