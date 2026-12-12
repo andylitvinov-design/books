@@ -1949,7 +1949,11 @@ async function handle(request, { params }) {
     if (joined === 'onboarding') return json(await repo.onboarding(actor, body))
     if (joined === 'preferences') return json(await repo.preferences(actor, body))
     if (joined === 'mood') return json(await repo.moodCheckin(actor, body), 201)
-    if (joined === 'runs') return json(await repo.startRun(actor, body), 201)
+    if (joined === 'runs') {
+      if (body?.v14CourseSlotId !== undefined && expectedAccount !== actor.id)
+        throw new AppError('ACCOUNT_CHANGED', 409)
+      return json(await repo.startRun(actor, body), 201)
+    }
     if (path[0] === 'runs' && path.length === 3) {
       if (path[2] === 'save') return json(await repo.saveRun(actor, path[1], body))
       if (path[2] === 'submit') return json(await repo.submitRun(actor, path[1], body))
