@@ -8,6 +8,11 @@ import {resolveSessionContract,coachCourseProtocolRows} from '../lib/coaching/co
 import {authoredProtocolTemplates,authoredStandardScenarioTemplates,seedProtocolTemplates,verifyProtocolTemplateParity} from '../lib/coaching/protocol-template-seed.mjs'
 import {sessionBlueprint,THEMATIC_EXPANDED_VERSION} from '../lib/coaching/session-blueprint.mjs'
 import {TAROT_SESSION_ID,TAROT_SELECTION_FIELD_ID} from '../lib/coaching/coach-tarot-session-id.mjs'
+import {getVisibleCoachPrograms,getDiscoverableCoachPrograms} from '../lib/coach-program-comparison.mjs'
+import {coachCourseLaunchHref} from '../lib/coach-course-launch.mjs'
+import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
+import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
+import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 const source=JSON.parse(readFileSync(new URL('../lib/coaching/scenario-modules/tarot_session-v1.json',import.meta.url),'utf8'))
 const template=JSON.parse(readFileSync(new URL('../docs/coaching/tarot-session-v1.template.json',import.meta.url),'utf8'))
 test('Tarot is an exact published standard module using the existing 20-minute protocol',()=>{
@@ -62,4 +67,32 @@ test('scoped release seeding is idempotent and rejects any mismatched authored s
  versions.get(key(entry.sessionId,entry.releaseId,entry.templateVersion)).payload={...entry,durationSeconds:999}
  await assert.rejects(()=>verifyProtocolTemplateParity(db,options),/PROTOCOL_SEED_CONTENT_MISMATCH/)
  await assert.rejects(()=>seedProtocolTemplates(db,options),/PROTOCOL_SEED_CONTENT_MISMATCH/)
+})
+
+test('Current Tarot scenario appears once in both public course rosters and launches the exact existing session, without checkout',()=>{
+ for(const lang of ['ru','en','es']){
+  const legacy=getVisibleCoachPrograms(lang).programs
+  const discovery=getDiscoverableCoachPrograms(lang).programs
+  assert.deepEqual(discovery.slice(0,legacy.length),legacy)
+  const rows=discovery.filter(p=>p.id===TAROT_SESSION_ID)
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].title,standardScenarioTopic(TAROT_SESSION_ID).title[lang])
+  assert.equal(rows[0].count,1);assert.equal(rows[0].durationMinutes,20)
+  assert.equal(rows[0].available,true);assert.equal(rows[0].publicFormat,true)
+  assert.equal(coachCourseOffer(TAROT_SESSION_ID,lang),null)
+  const chooser='/'+lang+'/my-coach?goalCourse='+TAROT_SESSION_ID
+  const entry='/'+lang+'/coaching/sessions?coach=alex&goalCourse='+TAROT_SESSION_ID
+  assert.equal(coachCourseLaunchHref(lang,TAROT_SESSION_ID,null),chooser)
+  assert.equal(coachCourseLaunchHref(lang,TAROT_SESSION_ID,'alex'),entry)
+  assert.equal(coachCourseLaunchHref(lang,TAROT_SESSION_ID,'not-a-persona'),chooser)
+  assert.equal(coachCourseLaunchHref(lang,'module_tarot_session_v999','alex'),null)
+  const catalog=getMyCoachCatalogData(lang).courseOptions.filter(c=>c.id===TAROT_SESSION_ID)
+  assert.equal(catalog.length,1)
+  assert.equal(catalogCourseHref(catalog[0],null),chooser)
+  assert.equal(catalogCourseHref(catalog[0],'alex'),entry)
+  assert.match(catalog[0].sessionSummary,/20/)
+ }
+ const ui=readFileSync(new URL('../components/my-coach-program-comparison.jsx',import.meta.url),'utf8')
+ assert.match(ui,/getDiscoverableCoachPrograms\(locale\)/)
+ assert.match(ui,/coachCourseLaunchHref\(lang,p.id,coach\)/)
 })
