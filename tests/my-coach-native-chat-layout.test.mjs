@@ -39,3 +39,11 @@ test('the live chat presents actual turns and pending captions with a single rea
  assert.match(css,/\.nativeChatScreen[\s\S]*\[data-native-chat-role=user\] \[data-native-chat-bubble\]/)
  assert.match(css,/\.nativeChatScreen[\s\S]*\[data-coach-live-transcript\]/)
 })
+
+test('only the call dock announces voice status while the chat retains a readable label',()=>{
+ assert.match(source,/<p className=\{styles\.nativeCallStatus\} role="status">/)
+ const mirror=source.match(/<span className=\{styles\.nativeChatStatus\}[^>]*>/)?.[0]
+ assert.ok(mirror)
+ assert.doesNotMatch(mirror,/\b(?:role|aria-live|aria-hidden)=/)
+ assert.match(source,/<span className=\{styles\.nativeChatStatus\}[^>]*>\{micMuted\?controls\.muted:listeningLabel\}<\/span>/)
+})

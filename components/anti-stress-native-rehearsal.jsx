@@ -1869,7 +1869,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <button type="button" className={styles.nativeChatBack} onClick={returnToPortrait} aria-label={chatCopy.voice}><ArrowLeft size={22} aria-hidden="true"/></button>
     <span className={styles.nativeChatAvatar}><CoachChatPortrait key={personaId} coachId={personaId}/></span>
     <div><h2>{name}</h2><p>{chatCopy.myCoach}</p></div>
-    {running&&<span className={styles.nativeChatStatus} role="status">{micMuted?controls.muted:listeningLabel}</span>}
+    {running&&<span className={styles.nativeChatStatus}>{micMuted?controls.muted:listeningLabel}</span>}
    </header>
   {sessionSwitchRetry&&!ongoing&&!switchOpen&&<section className={styles.nativeSessionProgress} data-native-session-type-switch-pending aria-live="polite">
    <strong>{sessionSwitchRetry.title}</strong>
