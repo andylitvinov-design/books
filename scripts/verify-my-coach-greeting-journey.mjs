@@ -127,10 +127,11 @@ export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
       const box=el.getBoundingClientRect()
       return box.height>=44&&box.width>=44&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
     }),'Chat owns its actual mobile hit target')
-    const navigation=page.waitForNavigation({waitUntil:'domcontentloaded',timeout:20000})
-    await shortcut.tap()
-    await navigation
-    assert.equal(page.url(),href.href)
+    await Promise.all([
+      page.waitForRequest(request=>request.isNavigationRequest()&&request.url()===href.href,{timeout:20000}),
+      page.waitForURL(href.href,{waitUntil:'domcontentloaded',timeout:20000}),
+      shortcut.tap(),
+    ])
     await page.locator('[data-my-coach-live-dialogue="genie"][data-coach-written-chat="true"] [data-coach-channel-entry="written-chat"]').waitFor({state:'visible',timeout:20000})
     assert.equal(await page.locator('[data-my-coach-greeting-gate]').count(),0)
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
