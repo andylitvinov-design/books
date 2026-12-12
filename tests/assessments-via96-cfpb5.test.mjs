@@ -150,7 +150,7 @@ test('both measures have immutable SHA256 and appear as optional selectable card
     assert.ok(interpretationPlan(def.key,'v1'))
   }
   const coverage=interpretationRegistryCoverage(MONITORING_CATALOG)
-  assert.deepEqual(coverage,{total:160,registered:160,uncovered:[],obsolete:[]})
+  assert.deepEqual(coverage,{total:161,registered:161,uncovered:[],obsolete:[]})
   for(const locale of ['en','ru'])for(const audience of ['guest','account']){
     const entries=buildExplorerEntries({locale,audience})
     for(const key of [via.key,cfpb.key]){

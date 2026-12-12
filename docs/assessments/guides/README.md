@@ -81,7 +81,8 @@ The directory contains the complete set of 160 individually keyed source guides;
 - [CDC Healthy Days — здоровье и повседневность · EN / CDC Healthy Days — Health & Function](./cdc-hrqol-4.md) — 6 scales
 - [CDC Healthy Days — симптомы и энергия · EN / CDC Healthy Days — Symptoms](./cdc-healthy-days-symptoms.md) — 5 scales
 - [Шкала самооценки Розенберга (EN) / Rosenberg Self-Esteem Scale](./rses-10.md) — 1 scale
-- [CES-D 20 — настроение и симптомы (EN) / CES-D 20 — Mood & Symptoms](./ces-d-20.md) — 1 scale
+- [CES-D-10 — настроение и симптомы / CES-D-10 — Mood and Symptoms](./ces-d-10.md) — 1 scale
+- [CES-D 20 — настроение и симптомы / CES-D 20 — Mood & Symptoms](./ces-d-20.md) — 1 scale
 - [Большая пятёрка — IPIP 50 · EN / Big Five Personality — IPIP 50](./ipip-big-five-50.md) — 5 scales
 - [Решения с опорой на эмоции / Emotion-based decision-making](./ipip-emotion-decision-making-9.md) — 1 descriptive IPIP dimension
 - [Отклик на радость других / Responsive joy](./ipip-responsive-joy-10.md) — 1 descriptive IPIP dimension
