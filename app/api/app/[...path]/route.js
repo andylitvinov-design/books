@@ -14,7 +14,7 @@ import {
   createIdentityLinkProof, verifyIdentityLinkProof,
 } from '@/lib/app/telegram-oauth.mjs'
 import { safeEnquiryReturnPath } from '@/lib/app/enquiry-auth-redirect'
-import {isPageAuthContinuation,safePageAuthReturnPath,pageAuthSuccessPath} from '@/lib/app/page-auth-continuation.mjs'
+import {isPageAuthContinuation,safePageAuthReturnPath,pageAuthSuccessPath,coachOnboardingPath} from '@/lib/app/page-auth-continuation.mjs'
 import { clarityDaybookPath, clarityOnboardingPath } from '@/lib/app/clarity-program.mjs'
 import {programFromContinuation,programDaybookPath,programOnboardingPath} from '@/lib/app/program-daybook-entry.mjs'
 import {directMessengerRecipient,directMessengerReturnPath,directMessengerSetupPath} from '@/lib/app/direct-messenger-handoff.mjs'
@@ -311,7 +311,18 @@ async function handle(request, { params }) {
     if (joined === 'auth/providers' && method === 'GET')
       return json({ google: true, telegram: telegramLoginEnabled() })
     if (joined === 'auth/status' && method === 'GET') {
-      await auth.verified()
+      const actor=await auth.verified()
+      if(new URL(request.url).searchParams.get('view')==='my-coach'){
+        const owner=request.headers.get('x-hh-account-id')
+        if(owner!==null&&owner!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+        // A valid OAuth session does not imply completed Cabinet consent.
+        // Read a single state without fetching results, reports, or messages.
+        const state=await transaction(config,actor,async db=>(await db.query(
+          "select onboarding_state from app.accounts where id=$1 and status='active'",[actor.id],
+        )).rows[0]?.onboarding_state)
+        if(!['new','active'].includes(state))throw new AppError('ACCOUNT_UNAVAILABLE',403)
+        return json({authenticated:true,onboardingState:state})
+      }
       return json({ authenticated: true })
     }
     if (joined === 'auth/start' && method === 'POST') {
@@ -638,7 +649,9 @@ async function handle(request, { params }) {
       // On first Google sign-in, the client must finish explicit account
       // consent before a private thread is created. Keep the chosen master's
       // public slug through this existing Cabinet onboarding, never in storage.
-      const verifiedDestination=linkedAccount ? (url.searchParams.get('quick')==='1' ? destination : origin+'/'+locale+'/app/settings?identity=linked') : pageReturn&&['business-efficiency-daybook','self-discovery-v13-daybook'].includes(continueTo)&&account.onboardingState!=='active'
+      const coachSetup=continueTo==='my-coach-action'&&account.onboardingState!=='active'
+        ?coachOnboardingPath(returnPath,locale,true):null
+      const verifiedDestination=linkedAccount ? (url.searchParams.get('quick')==='1' ? destination : origin+'/'+locale+'/app/settings?identity=linked') : coachSetup ? origin+coachSetup : pageReturn&&['business-efficiency-daybook','self-discovery-v13-daybook'].includes(continueTo)&&account.onboardingState!=='active'
         ? origin+programOnboardingPath(locale,programFromContinuation(continueTo),returnPath)
         : pageReturn ? destination : continueTo==='direct-messages'&&account.onboardingState!=='active'
         ? origin+directMessengerSetupPath(locale,recipientSlug) : continueTo==='clarity-daybook'&&account.onboardingState!=='active'
@@ -1931,6 +1944,8 @@ async function handle(request, { params }) {
       await consumeRate(config,{op:'practitioner-alias-save',account:actor.id},5,3600)
       return json(await practiceRepo.savePublicAlias(actor,body))
     }
+    if ((joined === 'onboarding' || joined === 'preferences') && expectedAccount !== actor.id)
+      throw new AppError('ACCOUNT_CHANGED', 409)
     if (joined === 'onboarding') return json(await repo.onboarding(actor, body))
     if (joined === 'preferences') return json(await repo.preferences(actor, body))
     if (joined === 'mood') return json(await repo.moodCheckin(actor, body), 201)
