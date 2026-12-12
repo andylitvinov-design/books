@@ -297,7 +297,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const continueLabel=ru?'Продолжить разговор':'Continue conversation'
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
  const busyLabel=ru?'У вас есть незавершённый разговор.':'You have an unfinished conversation.'
- const waitLabel=ru?'Голосовой канал ещё зарезервирован. Новая беседа будет доступна после освобождения.':'The voice window is still reserved. You can start a new conversation after it is released.'
+ const nextVoiceLabel=({ru:'Следующий звонок',en:'Next voice call',es:'Próxima llamada'})[locale]||'Next voice call'
+ const waitLabel=({ru:'Проверим доступность автоматически через',en:'Checking availability again in',es:'Volveremos a comprobar la disponibilidad en'})[locale]||'Checking availability again in'
  const activeExpressRelease=sampleProtocol?.id&&sampleProtocol?.program===program&&sampleProtocol?.coachId===personaId&&sampleProtocol?.courseSessionId===topic&&sampleProtocol?.locale===locale&&sampleProtocol?.protocolCourseId==='express-relax'?sampleProtocol.releaseId:undefined
  const activeDialogueRelease=sampleProtocol?.courseSessionId===topic&&sampleProtocol?.locale===locale&&(sampleProtocol?.activeCoachId??sampleProtocol?.resumeCoachId)===personaId?sampleProtocol.releaseId:null
  const preferredDialogueEdition=nativeAttunedClarityNewEdition(program,topic,personaId,locale)
@@ -330,11 +331,15 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function clean(r){
   if(!r)return
-  finishDraftWriter(r)
+  let draftReady=true
+  try{finishDraftWriter(r)}catch{draftReady=false}
   r.autoSaveProtocol=false
   r.pendingBackgroundAccent=null
-  r.view?.stopOwnerSimli?.();r.closed=true;r.ready=false
-  r.screenWakeLock?.release();r.parkedAudioDrain?.finish(false);r.parkedAudioDrain=null;r.practiceHoldSocket=null;r.allowMeditationLock=false
+  r.closed=true;r.ready=false
+  try{r.view?.stopOwnerSimli?.()}catch{}
+  try{r.screenWakeLock?.release()}catch{}
+  try{r.parkedAudioDrain?.finish(false)}catch{}
+  r.parkedAudioDrain=null;r.practiceHoldSocket=null;r.allowMeditationLock=false
   try{r.abort.abort()}catch{}
   clearTimeout(r.timer);clearTimeout(r.completionFarewellTimer);clearTimeout(r.pauseTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
@@ -350,6 +355,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   // Optional cleanup must never prevent microphone/socket shutdown.
   for(const reset of [()=>r.protocolCapture?.resetBoundary(),()=>r.practicePacer?.reset(),()=>r.turnDirector?.reset(),()=>r.captionCapture?.reset(),()=>r.draftInputCapture?.reset(),()=>r.safetyGuard?.reset(),()=>r.reviewCapture?.reset()])try{reset()}catch{}
   r.reviewCapture=null
+  return draftReady
  }
  function stop(r,next='ended',code=null,localNotice=null,recoverable=false,switchingCoach=false){
   if(!r||nativeWindow!==r)return
@@ -383,8 +389,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }catch{saveIssue=true}
   finally{
    try{void Promise.resolve(r.reviewedSave?.flush()).catch(()=>{})}catch{saveIssue=true}
-   clean(r)
+   if(clean(r)===false)saveIssue=true
   }
+  // Retire the old entry prompt and any transient reconnect notice. The final
+  // safety or save notice, when present, is published below.
+  if(next==='ended'&&(r.presentation?.notice||r.presentation?.recoveryChoice))publish(r,{notice:'',recoveryChoice:null,navigationElapsed:null})
   if(saveIssue&&!localNotice&&!code)localNotice=safeError(t,'protocol-recovery')
   r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
   publish(r,{phase:next,endActionsOpen:next==='ended'||(recoverable&&!needsReview),autoSaveProtocol:false,remaining:r.pendingRecovery?r.pendingRecovery.remaining??null:r.started?r.attemptClock?.remaining(performance.now())??null:null,elapsed:r.entryReady&&r.attemptClock?elapsedVoice(r):r.presentation?.elapsed??0,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
@@ -420,7 +429,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(nativeWindow!==r||r.closed||r.earlyCompleted)return
   r.pendingBackgroundAccent=null
   clearTimeout(r.completionFarewellTimer);r.completionFarewellPending=false
-  r.view?.stopOwnerSimli?.();r.earlyCompleted=true;r.ready=false;r.resumeHandle=null
+  try{r.view?.stopOwnerSimli?.()}catch{}
+  r.earlyCompleted=true;r.ready=false;r.resumeHandle=null
   clearInterval(r.interval);clearTimeout(r.reconnectTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer)
   r.reconnectTimer=null
   const socket=r.socket;r.socket=null
@@ -680,13 +690,15 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   readinessRef.current=fetch(path,{credentials:'same-origin',cache:'no-store',signal:check.signal})
    .then(r=>r.ok?r.json():{available:false,reason:'connection_check_failed'})
    .catch(()=>({available:false,reason:'connection_check_failed'}))
+   .then(v=>{
+    if(v?.available===true&&v.voiceWindow?.busy!==false&&nativeVoiceWaitDeadline(v.voiceWindow,performance.now())===null)
+     return {available:false,reason:'connection_check_failed'}
+    return v
+   })
    .then(v=>{if(current()){
     setCapability(v);applyVoiceWindow(v);setCheckingWindow(false)
-    // A deliberate readiness recheck must show the current admission reason,
-    // not a fabricated busy state or the previous configuration failure.
-    if(v?.available!==true)setNotice('')
-    else if(v?.voiceWindow?.busy===false)setNotice('')
-    else if(v?.voiceWindow?.busy!==true)setNotice(old=>old||safeError(t,'NATIVE_TOKEN_BUSY'))
+    // Availability belongs to the next call. Keep safety, save and interruption notices.
+    setNotice(old=>old===safeError(t,'NATIVE_TOKEN_BUSY')||old===safeError(t,'COACHING_FREE_DAILY_BUSY')?'':old)
    }return v})
  }
  function retireExpiredPrevious(previous){
@@ -759,6 +771,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    if(document.visibilityState==='hidden')return
    const r=active.current
    if(r?.accountId===accountId){r.draftRecorder?.recheck();void r.draftRecorder?.flush();void r.reviewedSave?.flush()}
+   else if(!r&&waitRef.current!==null)viewRef.current?.refreshWindow()
    for(const task of pendingDraftWriters)if(task.accountId===accountId){task.writer.recheck();void flushPendingDraftWriter(task)}
   }
   window.addEventListener('online',retry);document.addEventListener('visibilitychange',retry)
@@ -1787,7 +1800,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </div>
    <div className={styles.nativeHeroCopy}><h1>{name}</h1></div>
    <div className={styles.nativeHeroProgram}>{sessionName} · {seconds/60} {unit}</div>
-   <time className={styles.nativePortraitStatus} role="timer" data-coach-clock-mode={selecting?'entry':'practice'}>{timerText}</time>
+   {phase!=='ended'&&<time className={styles.nativePortraitStatus} role="timer" data-coach-clock-mode={selecting?'entry':'practice'}>{timerText}</time>}
   <div className={styles.nativeCallDock} ref={waveRef} data-coach-call-dock>
    <button type="button" className={styles.nativeCallSide} aria-label={portraitVisible?controls.hideVideo:controls.video} aria-pressed={portraitVisible} onClick={()=>setPortraitVisible(v=>!v)} data-coach-dock-video>{portraitVisible?<Video size={20}/>:<VideoOff size={20}/>}</button>
    <div className={styles.nativeWave} data-coach-live-wave aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{'--wave-gain':.45+(i%4)*.18}}/>)}</div>
@@ -1795,7 +1808,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <div className={styles.nativeWave} data-coach-wave-side="right" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{'--wave-gain':.45+(i%4)*.18}}/>)}</div>
    <button type="button" className={styles.nativeCallSide} disabled={!running} aria-label={outputMuted?controls.speakerOn:controls.speaker} aria-pressed={!outputMuted} onClick={toggleSpeaker} data-coach-dock-speaker>{outputMuted?<VolumeX size={20}/>:<Volume2 size={20}/>}</button>
    <button type="button" className={styles.nativeCallEnd} disabled={!ongoing&&!switchOpen} onClick={()=>{if(active.current)stop(active.current);else if(switchOpen)endPrevious()}} aria-label={switchOpen&&!ongoing?(ru?'Завершить предыдущий разговор':'End previous conversation'):t.stop} data-coach-native-hangup><PhoneOff size={20}/></button>
-   <p className={styles.nativeCallStatus} role="status">{!ongoing&&!switchOpen&&waitSeconds>0?waitLabel+' '+clock(waitSeconds):notice||(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended)}</p>
+   <p className={styles.nativeCallStatus} role="status">{notice||(phase==='ended'?t.ended:!ongoing&&!switchOpen&&waitSeconds>0?nextVoiceLabel:(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended))}</p>
   </div>
   </div>
   {ownerSimliReceipt&&personaId==='caesar'&&mini&&<details className={styles.nativeSessionProgress} data-caesar-media-receipt>
@@ -1843,11 +1856,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     {onBack&&<button type="button" onClick={backFromNative}>{ru?'Вернуться к выбору сессий':'Return to session selection'}</button>}
    </div>
   </section>}
-  {!ongoing&&!switchOpen&&(unavailable||checkingWindow||waitSeconds>0||notice===safeError(t,'NATIVE_TOKEN_BUSY'))&&<section className={styles.nativeSessionProgress} data-native-voice-window aria-label={ru?'Голосовой канал':'Voice window'}>
+  {!ongoing&&!switchOpen&&(unavailable||checkingWindow||waitSeconds>0||notice===safeError(t,'NATIVE_TOKEN_BUSY'))&&<section className={styles.nativeSessionProgress} data-native-voice-window aria-label={nextVoiceLabel}>
    <div className={styles.nativeProgressDetails}>
-    <div><strong>{checkingWindow?(ru?'Проверяем голосовой канал…':'Checking the voice window…'):(ru?'Голосовой канал':'Voice window')}</strong>{waitSeconds>0&&<time>{clock(waitSeconds)}</time>}</div>
-    {waitSeconds>0&&<p>{waitLabel}</p>}
-    {!checkingWindow&&waitSeconds===0&&<p>{ru?'Проверьте доступность и нажмите Play.':'Check availability and press Play.'}</p>}
+    <div><strong>{nextVoiceLabel}</strong></div>
+    {checkingWindow?<p>{ru?'Проверяем доступность…':'Checking availability…'}</p>:waitSeconds>0?<p>{waitLabel} <time>{clock(waitSeconds)}</time></p>:unavailable?<p>{safeError(t,capability.reason)}</p>:null}
     <button type="button" disabled={checkingWindow} data-native-voice-window-check onClick={refreshWindow}>{ru?'Проверить доступность':'Check availability'}</button>
    </div>
   </section>}

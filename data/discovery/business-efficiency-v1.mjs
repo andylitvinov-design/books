@@ -1307,6 +1307,15 @@ export const BUSINESS_EFFICIENCY_CATALOG=freeze({
           "scoringVersion": "v1",
           "contentHash": "sha256:0e35d422e46f0067da10b8cfd2be5e799f89c772b923887e304976118df54171",
           "questionCount": 4
+        },
+        {
+          "id": "2300d5a1-e54c-8c4f-8fc6-fa8aeb37e05a",
+          "locale": "ru",
+          "version": "v1",
+          "translationVersion": "hh-ru-catalog-20261210-v1-unvalidated",
+          "scoringVersion": "v1",
+          "contentHash": "sha256:c27d90e892992b2c7bd64e79f3f972a65069e35813caab4018e0909ae963234c",
+          "questionCount": 4
         }
       ],
       "kind": "assessment",
