@@ -134,6 +134,16 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=120" }],
       })),
+      // Versioned WebP posters used by the initial coach screen. Public
+      // unversioned stills and versioned MP4s retain their own policies.
+      ...[
+        "/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp",
+        "/images/holistic-house/my-coach-motion/carmen-directory-456-v1.webp",
+        "/images/holistic-house/my-coach-motion/dion/dion-directory-456-v2.webp",
+      ].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, s-maxage=2592000" }],
+      })),
       // This follows the broader public imagery rule: preserve its edge TTL,
       // but reuse large versioned MP4s on return visits for two days.
       ...coachPublicVideoSources.map((source) => ({
