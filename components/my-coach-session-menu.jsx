@@ -1,8 +1,9 @@
 'use client'
 
 import {useEffect,useId,useRef,useState} from 'react'
-import {ChevronDown,Flower2,GraduationCap,MessageCircle,Sparkles,Target,Compass} from 'lucide-react'
+import {ChevronDown,ChevronRight,Flower2,GraduationCap,MessageCircle,Sparkles,Target,Compass} from 'lucide-react'
 import styles from './my-coach-session-menu.module.css'
+import {compactCoachMenuDisplay,compactCoachMenuPriceNote} from '@/lib/coaching/my-coach-compact-menu-display.mjs'
 
 const icons={'express-coaching':MessageCircle,'express-relax':Flower2,'new-year-dream-session':Sparkles,'life-coaching':Compass,'dreams-coaching':Target,'advanced-anti-stress':Flower2}
 const copy={
@@ -32,18 +33,26 @@ export default function MyCoachSessionMenu({lang,title,className,triggerClassNam
           const {id,href,status,description}=entry
           const Icon=icons[id]||GraduationCap,isExpanded=expanded===id,detailsId=panelId+'-'+id
           const selected=selectedId===id,grouped=entry.sessions?.length>1
+          const display=compactCoachMenuDisplay(lang,entry)
           const choose=()=>{if(!href)return;if(grouped){setExpanded(id);return}onChoose(id,entry.sessions?.[0]?.id||null);close(true)}
           return <div className={styles.item} key={id} data-coach-session-option={id} data-selected={selected?'true':undefined}>
-            <div className={styles.option}><Icon size={18} aria-hidden="true"/><strong>{entry.title}</strong><span className={styles.meta}>{entry.summary||status}</span></div>
-            <div className={styles.actions}>
-              <button type="button" className={styles.disclosure} data-coach-session-option-details aria-label={t.details+' · '+entry.title} aria-expanded={isExpanded} aria-controls={detailsId} onClick={()=>setExpanded(isExpanded?null:id)}>{t.details}<ChevronDown className={styles.chevron} size={15} aria-hidden="true"/></button>
-              <button type="button" className={styles.choose} data-coach-session-option-choose aria-label={t.choose+' · '+entry.title} aria-pressed={selected} disabled={!href} onClick={choose}>{selected?t.selected:t.choose}</button>
+            <div className={styles.option}>
+              <button type="button" className={styles.disclosure} data-coach-session-option-details aria-label={t.details+' · '+entry.title} aria-expanded={isExpanded} aria-controls={detailsId} onClick={()=>setExpanded(isExpanded?null:id)}>
+                <Icon size={18} aria-hidden="true"/><span className={styles.caption}><strong>{entry.title}</strong><small className={styles.meta} data-coach-session-option-summary>{display.duration}</small></span>
+              </button>
+              <div className={styles.actions}>
+                <button type="button" className={styles.choose} data-coach-session-option-choose aria-label={t.choose+' · '+entry.title+' · '+display.price+' · '+display.priceNote} aria-pressed={selected} disabled={!href} onClick={choose}>
+                  <span className={styles.price} data-coach-session-option-price title={display.priceNote}>{display.price}</span>
+                  <span className={styles.choosePill}>{t.choose}<ChevronRight size={13} aria-hidden="true"/></span>
+                </button>
+              </div>
             </div>
             <div id={detailsId} hidden={!isExpanded} className={isExpanded?styles.details:undefined} data-coach-session-details={isExpanded?'true':undefined}>
               {isExpanded&&<><p>{description}</p>{status&&<small>{status}</small>}{entry.variants.map(variant=><small key={variant.id}>{variant.title} · {variant.summary}</small>)}{grouped&&<><strong>{t.lesson}</strong>{entry.sessions.map((session,i)=><button type="button" key={session.id} data-coach-module-select={session.id} aria-pressed={selected&&selectedSessionId===session.id} onClick={()=>{onChoose(id,session.id);close(true)}}>{(i+1)+'. '}{session.title} · {t.choose}</button>)}</>}</>}
             </div>
           </div>
         })}
+        {entries.some(entry=>compactCoachMenuDisplay(lang,entry).estimated)&&<small className={styles.priceNote}>{compactCoachMenuPriceNote(lang)}</small>}
         <button type="button" className={styles.all} data-coach-session-all-courses onClick={()=>{close();onAllCourses(trigger.current)}}>{t.all}</button>
       </div>
     </div>}
