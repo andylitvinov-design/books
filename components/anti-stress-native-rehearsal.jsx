@@ -244,7 +244,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const skillPreference=useCoachSkillPreference(accountId,personaId,skillMode)
  const skillOverrides=skillPreference.values
  const [attempt,setAttempt]=useState(0),[recoveryChoice,setRecoveryChoice]=useState(null),[previousProtocol,setPreviousProtocol]=useState(null)
- const [switchOpen,setSwitchOpen]=useState(false),[waitDeadline,setWaitDeadline]=useState(null),[waitSeconds,setWaitSeconds]=useState(0),[checkingWindow,setCheckingWindow]=useState(false)
+ const [switchTarget,setSwitchTarget]=useState(null),[waitDeadline,setWaitDeadline]=useState(null),[waitSeconds,setWaitSeconds]=useState(0),[checkingWindow,setCheckingWindow]=useState(false)
+ const switchOpen=Boolean(switchTarget)
  const switchRef=useRef(null),windowCheckRef=useRef(null),waitRef=useRef(null)
  const [capability,setCapability]=useState(null),[topic,setTopic]=useState(ids?.includes(initialTopic)?initialTopic:ids?.[0]),[phase,setPhase]=useState('idle')
  const [notice,setNotice]=useState(''),[turns,setTurns]=useState([]),[drafts,setDrafts]=useState({user:'',assistant:''}),[remaining,setRemaining]=useState(null)
@@ -410,6 +411,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   publish(r,{phase:next,endActionsOpen:next==='ended'||(recoverable&&!needsReview),autoSaveProtocol:false,remaining:r.pendingRecovery?r.pendingRecovery.remaining??null:r.started?r.attemptClock?.remaining(performance.now())??null:null,elapsed:r.entryReady&&r.attemptClock?elapsedVoice(r):r.presentation?.elapsed??0,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
   if(r.tokenRequestStarted)r.view?.refreshWindow?.()
   r.view=null
+  // Notify other mounted views only after this exact local transport has closed.
+  // The server reservation remains authoritative; observers merely re-read it.
+  for(const reconcile of r.switchObservers||[])try{reconcile()}catch{}
+  r.switchObservers?.clear()
  }
  // A failed voice connection is not successful completion of the session.
  // Preserve the exact journal identity before resource cleanup; the next
@@ -716,12 +721,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   return nativeWindow!==previous
  }
  function offerPrevious(r){
-  if(!r||r.accountId!==accountId||r.closed)return
-  switchRef.current=r;setSwitchOpen(true);setNotice(busyLabel)
+  if(!canEndPreviousNativeWindow(r,nativeWindow,accountId))return
+  switchRef.current=r;setSwitchTarget(r);setNotice(busyLabel)
  }
  function endPrevious(){
   const previous=switchRef.current
-  switchRef.current=null;setSwitchOpen(false);setNotice('')
+  switchRef.current=null;setSwitchTarget(null);setNotice(old=>old===busyLabel?'':old)
   if(canEndPreviousNativeWindow(previous,nativeWindow,accountId))previous.stop()
   refreshWindow()
  }
@@ -735,25 +740,29 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  },[waitDeadline])
  // A suspended Safari tab can miss the prior runtime's timeout. Recheck the
  // exact detached window on foreground or expiry; never mint from this effect.
+ // Also observe actual closure, not only expiry or a later visibility change.
  useEffect(()=>{
-  if(!switchOpen)return
-  const previous=switchRef.current
-  if(!previous)return
+  const previous=switchTarget
+  if(!previous||switchRef.current!==previous)return
   const reconcile=()=>{
    if(switchRef.current!==previous)return
-   const retired=retireExpiredPrevious(previous)
-   if(retired||previous.closed&&nativeWindow===null){
-    switchRef.current=null;setSwitchOpen(false);setNotice('');refreshWindow()
+   if(canEndPreviousNativeWindow(previous,nativeWindow,accountId)){
+    if(!retireExpiredPrevious(previous))return
+    // Expiry can synchronously notify this observer from stop().
+    if(switchRef.current!==previous)return
    }
+   switchRef.current=null;setSwitchTarget(null);setNotice(old=>old===busyLabel?'':old);refreshWindow()
   }
+  const observers=previous.switchObservers??=new Set()
+  observers.add(reconcile)
   const deadline=previous.expiryMonotonic
   const timer=Number.isFinite(deadline)?setTimeout(reconcile,Math.max(0,deadline-performance.now())+100):null
   document.addEventListener('visibilitychange',reconcile)
   reconcile()
-  return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',reconcile)}
- },[switchOpen,accountId])
+  return ()=>{observers.delete(reconcile);clearTimeout(timer);document.removeEventListener('visibilitychange',reconcile)}
+ },[switchTarget,accountId])
  useLayoutEffect(()=>{
-  switchRef.current=null;waitRef.current=null;setSwitchOpen(false);setWaitDeadline(null);setWaitSeconds(0);setCheckingWindow(false)
+  switchRef.current=null;waitRef.current=null;setSwitchTarget(null);setWaitDeadline(null);setWaitSeconds(0);setCheckingWindow(false)
   setEndActionsOpen(false);setEndSaving(false);setEndError(false);setReviewPrompt('');endBusyRef.current=false;pendingCoachSwitchRef.current=false;pendingSessionSwitchRef.current=null;setSessionSwitchRetry(null)
   setAutoSaveProtocol(false);setDraftSaveStatus(null);setClosedDraftReview(null);draftRecorderRef.current=null;setRecoveryChoice(null);setPreviousProtocol(null);setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setRemaining(null);setNavigationElapsed(null);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true);setCaptionIssue(false);setMicReady(false);setReviewAvailable(false);setReviewEnabled(false);setReviewStatus(null)
   setExpanded(true);setGuidedPracticeActive(false);setDarkPractice(false);setMeditationLockAllowed(false);setOwnerSimliReceipt(null)
@@ -1226,8 +1235,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(trusted!==true||!accountId||!ids?.includes(selectedTopic)||document.visibilityState==='hidden')return
   // Only a deliberate Start may acquire a new microphone. Retiring an already
   // expired detached runtime does not authorize a new credential.
+  const beforeRetirementRead=readinessRef.current
   const retired=Boolean(nativeWindow&&retireExpiredPrevious(nativeWindow))
-  if(retired){switchRef.current=null;setSwitchOpen(false);setNotice('');refreshWindow()}
+  if(retired){switchRef.current=null;setSwitchTarget(null);setNotice(old=>old===busyLabel?'':old);if(readinessRef.current===beforeRetirementRead)refreshWindow()}
   if(explicitEntry&&active.current?.parked&&matchesWindow(active.current,accountId,personaId,locale,program,selectedTopic)){void active.current.resume(trusted,true);return}
   if(active.current){if(active.current.parked)void active.current.resume(trusted);return}
   if(nativeWindow){
@@ -1355,7 +1365,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      }})
     r.draftRecorder=writer;draftRecorderRef.current=writer;r.draftFinalCaption=null;r.draftInputCapture=null;r.draftInputWriter=null;r.draftInputRejected=false;r.draftOverflowCaption=null
     publish(r,{draftSaveStatus:writer.state()})
-    if(recovery?.kind==='history')publish(r,{notice:ru?'Прежняя запись сохранена в Daybook; начат отдельный протокол.':'Your earlier entry remains in Daybook; starting a separate protocol.'})
     if(restored)publish(r,{notice:ru?'Протокол восстановлен. Продолжаем с сохранённой точки.':'Protocol restored. Continuing from the saved checkpoint.'})
    }
    
