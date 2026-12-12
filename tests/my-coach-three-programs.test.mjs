@@ -83,12 +83,12 @@ test('relaxation and psychosomatics courses reuse one mobile landing without cha
 test('compact course direction cards preserve canonical landing links and access',()=>{
  const {jsx,groups,names,select}=catalogDirections()
  const css=readFileSync(new URL('../components/my-coach-mira-landing.module.css',import.meta.url),'utf8')
- assert.deepEqual(groups,{all:['express-relax','basic-coaching'],relax:['express-relax','advanced-anti-stress'],business:['basic-coaching','dreams-coaching'],pro:['bright-mind-coaching','personality-assessment','erotic-fantasies']})
+ assert.deepEqual(groups,{all:['express-relax','basic-coaching'],relax:['express-relax','advanced-anti-stress'],business:['basic-coaching','dreams-coaching'],love:['express-relax','erotic-fantasies']})
  for(const [locale,title] of [['en','Express Coaching'],['ru','Экспресс-коучинг'],['es','Coaching exprés']]){
   assert.equal(names[locale]['basic-coaching'],title)
   const {courseOptions}=getMyCoachCatalogData(locale), before=JSON.stringify(courseOptions)
   assert.equal(select(courseOptions,'all'),courseOptions,'All retains every public course')
-  for(const mode of ['relax','business','pro']){
+  for(const mode of ['relax','business','love']){
    const visible=select(courseOptions,mode)
    assert.deepEqual(visible.map(p=>p.id),courseOptions.filter(p=>groups[mode].includes(p.id)).map(p=>p.id))
    for(const p of visible){
@@ -111,7 +111,7 @@ test('self-discovery remains in the existing full course catalog and localized V
  assert.ok(jsx.includes('courses={directionCourses}'))
  for(const lang of ['en','ru','es']){
   const {courseOptions}=getMyCoachCatalogData(lang)
-  for(const direction of ['all','pro'])assert.ok(select(courseOptions,direction).some(p=>p.id==='personality-assessment'),lang+' '+direction+' retains self-discovery')
+  for(const direction of ['all'])assert.ok(select(courseOptions,direction).some(p=>p.id==='personality-assessment'),lang+' '+direction+' retains self-discovery')
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment'),'/'+lang+'/my-coach/programs/personality-assessment')
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment','harry'),'/'+lang+'/my-coach/programs/personality-assessment?coach=harry')
  }
