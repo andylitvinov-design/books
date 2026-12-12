@@ -305,7 +305,7 @@ function GoalFormatCards({locale,format,onChange,formats=GOAL_FORMATS}) {
   </section>
 }
 
-export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, initialResource = null, personalGoalStandalone = false, goalTradition = 'about', businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null, businessView = null }) {
+export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, initialResource = /** @type {'talismans' | null} */ (null), personalGoalStandalone = false, goalTradition = 'about', businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null, businessView = null }) {
   const selected = Object.hasOwn(TEXT, locale) ? locale : 'en'
   const t = TEXT[selected]
   const videoHint = {en:'Create videos for yourself, loved ones and work.',ru:'Создавайте видео для себя, близких и работы.',es:'Crea vídeos para ti, tus seres queridos y el trabajo.'}[selected]

@@ -24,7 +24,7 @@ import {prepareAnswerConfirmation} from '@/lib/app/answer-confirmation.mjs'
 import Image from 'next/image'
 import consultationStyles from './consultation-offers.module.css'
 import dynamic from 'next/dynamic'
-import { Activity, BarChart3, BookOpen, Brain, ClipboardList, Compass, ChevronDown, FileText, Heart, House, Leaf, Moon, Smile, SlidersHorizontal, Sparkles, ShieldCheck, Sun, Target, Users, UserRound, Zap, MessageCircle } from 'lucide-react'
+import { Activity, ArrowRight, BarChart3, BookOpen, Brain, ClipboardList, Compass, ChevronDown, FileText, Heart, House, Leaf, Moon, Smile, SlidersHorizontal, Sparkles, ShieldCheck, Sun, Target, Users, UserRound, Zap, MessageCircle } from 'lucide-react'
 import Link from 'next/link'
 import InstantCabinetLink from './instant-cabinet-link'
 import PracticeRequestConversation from './practice-request-conversation'
@@ -39,6 +39,7 @@ import { AssessmentReading } from '@/components/assessment-reading'
 import { MoodCheckIn } from '@/components/app/mood-checkin'
 import { ClientReportActions } from '@/components/app/client-report-actions'
 import { PersonalResultReport } from '@/components/app/personal-result-report'
+import {businessLessonReturn} from '@/lib/app/business-course-navigation.mjs'
 import DiscoveryResultScreen from '@/components/app/discovery-result-screen'
 import { TestResultDiscussion } from '@/components/app/test-result-discussion'
 import { TEST_DISCUSSION_INTENT_KEY } from '@/lib/assessments/test-result-discussion.mjs'
@@ -906,7 +907,7 @@ export default function AppWorkspace({ locale, path = [] }) {
             }
             const daybookProgram=programFromContinuation(searchParams.get('afterSignIn'))
             if(page==='portrait'&&daybookProgram){
-              router.replace(programDaybookPath(searchParams.get('programLocale')||locale,daybookProgram))
+              router.replace(programDaybookPath(searchParams.get('programLocale')||locale,daybookProgram,searchParams))
               return
             }
             if(page==='portrait'&&searchParams.get('afterSignIn')==='messages'){
@@ -1466,6 +1467,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
               <select disabled={busy} value={values.uiLocale} onChange={(e) => change('uiLocale', e.target.value)}>
                 <option value="en">English</option>
                 <option value="ru">Русский</option>
+                <option value="es">Español</option>
               </select>
             </label>
             <label>
@@ -3544,11 +3546,15 @@ function ResultPage({ id, locale, data }) {
       setRetaking(false)
     }
   }
-  const courseResult = Boolean(discovery?.lesson)
+  const businessReturn = businessLessonReturn(searchParams,locale)
+  const courseResult = Boolean(discovery?.lesson) || Boolean(businessReturn)
+  const lessonReturn = businessReturn || (courseResult || discovery?.discoveryVersion===16 ? discovery : null)
+  const returnLabel = ({ru:'Вернуться к занятию',en:'Back to lesson',es:'Volver a la lección'})[lessonReturn?.locale || locale]
   const detailedReport = (
     <article className="hh-result-page">
+      {businessReturn&&<Link className="hh-primary" href={businessReturn.href} prefetch={false}>{returnLabel} {businessReturn.lesson}</Link>}
       {!courseResult&&discovery&&<div className="hh-actions"><Link href={discovery.href} prefetch={false}>{coachCourseTitle('self-discovery',locale)}</Link></div>}
-      {!courseResult&&<header className="hh-result-hero">
+      {(!courseResult||businessReturn)&&<header className="hh-result-hero">
         <div>
           <p className="hh-kicker">{c.result}</p>
           <h1>{title}</h1>
@@ -3565,7 +3571,9 @@ function ResultPage({ id, locale, data }) {
       <PersonalResultReport result={result} locale={locale} previous={previous} focusScaleKey={focusScaleKey} inDiscoveryCourse={courseResult} />
       <TestRatingCard locale={locale} definitionKey={result.definitionKey} />
       <div className="hh-result-repeat">
-        {canRepeat
+        {lessonReturn
+          ? <Link href={lessonReturn.href} prefetch={false}>{returnLabel}</Link>
+          : canRepeat
           ? <button type="button" onClick={repeatTest} disabled={retaking}>
               {retaking ? (locale === 'ru' ? 'Открываем тест…' : 'Opening test…')
                 : (locale === 'ru' ? '↻ Пройти тест ещё раз' : '↻ Retake this test')}
@@ -3679,9 +3687,9 @@ function ResultPage({ id, locale, data }) {
       </footer>
     </article>
   )
-  if (courseResult) return <DiscoveryResultScreen result={result} report={sourceReport} title={title}
+  if (courseResult && !businessReturn) return <DiscoveryResultScreen result={result} report={sourceReport} title={title}
     questionCount={repeatDefinition?.questions?.length} date={dateLabel(result.measurementAt,locale)}
-    locale={locale} discovery={discovery} history={data.results} runs={data.runs}
+    locale={locale} discovery={discovery} history={data.results} runs={data.runs} localizedAssessmentIds={data.localizedAssessmentIds}
     focusScaleKey={focusScaleKey} initiallyOpen={searchParams?.get('discuss') === '1'||searchParams?.get('details') === '1'}>{detailedReport}</DiscoveryResultScreen>
   return detailedReport
 }

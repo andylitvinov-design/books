@@ -1299,12 +1299,14 @@ test('native protocol and shared live captions use identical bounded segment ass
 })
 
 
-test('profile Talk starts the existing native voice path with the trusted click and no second Play',async()=>{
+test('the acquaintance action starts native voice with the trusted click and no second Play',async()=>{
  const {readFile}=await import('node:fs/promises')
  const source=await readFile(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
- const button=source.split('data-coach-profile-chat')[1]?.split('</button>')[0]
+ const button=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
  assert.ok(button)
  assert.match(button,/onClick=\{event=>openAcquaintance\(event.nativeEvent.isTrusted\)\}/)
- assert.match(button,/aria-describedby=\{nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(button,/aria-describedby=\{nativeOwner\?'hh-greeting-native-voice'/)
+ assert.match(source,/id="hh-greeting-native-voice"/)
+ assert.match(source,/openNativeVoice\('acquaintance','acquaintance_public',startVoice\)/)
  assert.match(source,/flushSync\(\(\)=>setNativeRequest\(request\)\);nativeStartRef.current\?\.start\(true\)/)
 })

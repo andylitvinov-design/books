@@ -1,6 +1,6 @@
 'use client'
 import {EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS} from '@/lib/coaching/express-scenario-releases.mjs'
-import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {forwardRef,useCallback,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2,Moon} from 'lucide-react'
 import {nativeBackgroundAccent} from '@/lib/coaching/coach-background-director.mjs'
 import {geminiLiveDirectorMessage,GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,geminiLiveNativeResumeMessage,geminiLiveContinueMessage,readGeminiLiveServerMessage,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
@@ -10,6 +10,7 @@ import {startParkedMeditationDrain} from '@/lib/coaching/coach-parked-meditation
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
+import CoachChatPortrait from './app/coach-chat-portrait'
 import SimliDialoguePilot from './simli-dialogue-pilot'
 import {syntheticNativeCaesarAllowed,syntheticNativeCaesarPreconnectAllowed,ownerSimliPhaseAllowsVideo,ownerSimliPhaseAllowsConnection} from '@/lib/coaching/simli-speech-relay.mjs'
 import {CAESAR_VIDEO_OPENING_BUDGET_MS,nativeCaesarVideoOpeningStatus,waitForNativeCaesarVideoOpening} from '@/lib/coaching/native-caesar-video-opening.mjs'
@@ -18,6 +19,8 @@ import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {getCoachPersona,localCoachText,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
 import {coachSkillsModeForNative,resolveCoachSkills} from '@/lib/coaching/coach-dialogue-skills.mjs'
 import useCoachSkillPreference from './use-coach-skill-preference'
+import {SessionProtocolHistory} from './coach-chat-protocol-cards'
+import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
 import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import MyCoachEarlyExit from './my-coach-early-exit'
 import NativeSessionTypePicker from './native-session-type-picker'
@@ -41,7 +44,7 @@ import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {createNativeVoiceSafetyGuard} from '@/lib/coaching/native-voice-safety.mjs'
 import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
 import {canResumeNativePractice,nativeGoAwayReady,updateNativeResumeCheckpoint,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedContinueDecision,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
-import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds} from '@/lib/coaching/native-voice-window.mjs'
+import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds,readNativeVoiceReadiness} from '@/lib/coaching/native-voice-window.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftCaptureLimitReached} from '@/lib/coaching/native-draft-journal.mjs'
@@ -256,6 +259,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [captionIssue,setCaptionIssue]=useState(false),[micReady,setMicReady]=useState(false)
  const [reviewAvailable,setReviewAvailable]=useState(false),[reviewEnabled,setReviewEnabled]=useState(false),[reviewStatus,setReviewStatus]=useState(null)
  const [expanded,setExpanded]=useState(true),[protocolOpen,setProtocolOpen]=useState(false)
+ const revealSaveError=useCallback(()=>setProtocolOpen(true),[])
+ function reviewPausedProtocol(){
+  if(endBusyRef.current)return
+  setEndActionsOpen(false);setProtocolOpen(true)
+  requestAnimationFrame(()=>document.getElementById('native-live-protocol')?.scrollIntoView({block:'start'}))
+ }
  const [autoSaveProtocol,setAutoSaveProtocol]=useState(false)
  const [draftSaveStatus,setDraftSaveStatus]=useState(null)
  const [closedDraftReview,setClosedDraftReview]=useState(null)
@@ -689,9 +698,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const check=new AbortController();windowCheckRef.current=check
   setCheckingWindow(true)
   const current=()=>viewRef.current===view&&!check.signal.aborted
-  readinessRef.current=fetch(path,{credentials:'same-origin',cache:'no-store',signal:check.signal})
-   .then(r=>r.ok?r.json():{available:false,reason:'connection_check_failed'})
-   .catch(()=>({available:false,reason:'connection_check_failed'}))
+  readinessRef.current=readNativeVoiceReadiness(path,check.signal)
    .then(v=>{
     if(v?.available===true&&v.voiceWindow?.busy!==false&&nativeVoiceWaitDeadline(v.voiceWindow,performance.now())===null)
      return {available:false,reason:'connection_check_failed'}
@@ -761,9 +768,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   else if(nativeWindow&&nativeWindow.accountId===accountId&&!matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic))offerPrevious(nativeWindow)
   if(active.current?.draftRecorder)draftRecorderRef.current=active.current.draftRecorder
   const abort=new AbortController()
-  readinessRef.current=fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
-   .then(r=>r.ok?r.json():{available:false,reason:'connection_check_failed'})
-   .catch(()=>({available:false,reason:'connection_check_failed'}))
+  readinessRef.current=readNativeVoiceReadiness(path,abort.signal)
    .then(v=>{if(!abort.signal.aborted&&!windowCheckRef.current){setCapability(v);applyVoiceWindow(v);if(!active.current&&!ids.includes(initialTopic)&&ids.includes(v?.clarityProgress?.activeSessionId))setTopic(v.clarityProgress.activeSessionId)}return v})
   return ()=>{abort.abort();windowCheckRef.current?.abort();windowCheckRef.current=null;readinessRef.current=null;if(viewRef.current===view)viewRef.current=null;const r=active.current;active.current=null;if(r?.view===view){r.view=null;r.park()}}
  },[accountId,personaId,locale,program,t,path,ids,attempt,initialTopic])
@@ -912,7 +917,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
   const client=rows.find(row=>row.role==='client')
   if(client||observed?.interrupted===true)r.pendingBackgroundAccent=null
-  publish(r,{...(client?{captionIssue:client.rejected===true}:{}),...(completed.length?{turns:[...r.presentation.turns,...completed].slice(-40)}:{}),drafts:r.captionCapture.snapshot()})
+  // PCM-only frames still run every evidence and safety reducer. Avoid a
+  // new React transcript render while both visible captions are unchanged.
+  const drafts=r.captionCapture.snapshot(),shown=r.presentation.drafts
+  if(client||completed.length||drafts.user!==shown?.user||drafts.assistant!==shown?.assistant)
+   publish(r,{...(client?{captionIssue:client.rejected===true}:{}),...(completed.length?{turns:[...r.presentation.turns,...completed].slice(-40)}:{}),drafts})
   return rows
  }
  function reconnect(r){
@@ -1293,15 +1302,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    const rawRecovery=await recoverNativeDraftOutbox({fetcher:appFetch,accountId,signal:r.abort.signal,selection:preferredSpec})
    if(!current())return
    if(rawRecovery.blocked.length)throw Error('NATIVE_DRAFT_RECOVERY_PENDING')
-   try{
-    const skills=await skillsRead
-    if(!current())return
-    if(!skills)throw Error('COACH_PREFERENCES_UNAVAILABLE')
-    r.dialogueSkills=resolveCoachSkills(personaId,skillMode,skills.values)
-   }catch{
-    if(current())stop(r,'error',null,ru?'Не удалось загрузить настройки коуча. Повторите подключение.':'Could not load coach settings. Retry the connection.')
-    return
-   }
    let sessionId=crypto.randomUUID()
     // The authorized checkpoint is an independent read-only presentation snapshot.
     const rememberPrevious=(preview,remaining)=>{if(preview)publish(r,{previousProtocol:{accountId,personaId,locale,program,courseSessionId:selectedTopic,preview:{...preview,remaining}}})}
@@ -1445,7 +1445,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      publish(r,{...nativeClockView(r),recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,releaseId:recovery.releaseId,scenarioReleaseId:recovery.scenarioReleaseId,originalCoachId:recovery.originalCoachId,previousCoachId:recovery.previousCoachId,requiresEditionChoice:false,preview},reviewAvailable:false,reviewEnabled:false})
      return true
     }
-    if(nativeContinuitySupported(captureSpec)){
+    const continuity=nativeContinuitySupported(captureSpec)
+    let entryRead,recovery
+    if(continuity){
     step='protocol-recovery'
     if(!await flushNativeReviewedScope(accountId,captureSpec)||!current()){
      if(current())stop(r,'error',step)
@@ -1470,9 +1472,23 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       if(!current())return
      }
     }
-    const entryRead=createNativeEntryRead(appFetch,accountId,r.abort.signal)
-    let recovery=await findNativeSessionCheckpoint({accountId,spec:preferredSpec,previousSpec,olderSpecs,fetcher:entryRead.checkpoint,signal:r.abort.signal,includeClosed:true})
+    entryRead=createNativeEntryRead(appFetch,accountId,r.abort.signal)
+    recovery=await findNativeSessionCheckpoint({accountId,spec:preferredSpec,previousSpec,olderSpecs,fetcher:entryRead.checkpoint,signal:r.abort.signal,includeClosed:true})
     if(!current())return
+    }
+    // The journal read needs owner admission and flushed outboxes, but
+    // never the voice preferences. Join them before exposing a recovery,
+    // binding a session, capturing audio or requesting a provider token.
+    try{
+     const skills=await skillsRead
+     if(!current())return
+     if(!skills)throw Error('COACH_PREFERENCES_UNAVAILABLE')
+     r.dialogueSkills=resolveCoachSkills(personaId,skillMode,skills.values)
+    }catch{
+     if(current())stop(r,'error',null,ru?'Не удалось загрузить настройки коуча. Повторите подключение.':'Could not load coach settings. Retry the connection.')
+     return
+    }
+    if(continuity){
     if(continueInterrupted){
      const expectedIds=[preferredSpec,previousSpec,legacyExpressSpec,...olderSpecs].filter(Boolean).map(edition=>interruptedAttempts.expected({...r,captureSpec:edition})).filter(Boolean)
      decision=nativeInterruptedContinueDecision(recovery,expectedIds)
@@ -1815,6 +1831,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const reactionIntent=coachReactionIntent({phase,paused,opening:phase==='speaking'&&!turns.length,
   micActive:phase==='listening'&&!micMuted&&Boolean(drafts.user),clientText,coachText,
   coachScene:phase==='speaking'?(active.current?.turnDirector?.activeScene()||selectCoachVisualScene({phase,text:coachText})):selectCoachVisualScene({phase,text:coachText}),turnKey:turns.filter(turn=>turn.role==='user').length})
+ const chatCopy=({ru:{myCoach:'Мой коуч',voice:'К голосовому управлению',written:'Продолжить в чате',saveError:'Не удалось сохранить. Откройте протокол.'},en:{myCoach:'My Coach',voice:'Back to voice controls',written:'Continue in written chat',saveError:'Save not confirmed. Open the protocol.'},es:{myCoach:'Mi coach',voice:'Volver a los controles de voz',written:'Continuar en el chat escrito',saveError:'Guardado sin confirmar. Abre el protocolo.'}})[locale]||{myCoach:'My Coach',voice:'Back to voice controls',written:'Continue in written chat',saveError:'Save not confirmed. Open the protocol.'}
+ const returnToPortrait=()=>waveRef.current?.closest('[data-coach-video-visible]')?.scrollIntoView({block:'start'})
+ const renderChatTurn=(role,text,key,pending=false)=><div key={key} className={styles.nativeChatRow} data-native-chat-role={role} data-native-chat-pending={pending?'true':undefined}>
+  {role==='assistant'&&<span className={styles.nativeChatAvatar}><CoachChatPortrait key={personaId} coachId={personaId}/></span>}
+  <div className={role==='user'?(pending?dialogue.transcriptInterim:dialogue.transcriptUser):dialogue.transcriptCoach} data-native-chat-bubble><strong>{role==='user'?t.you:name}</strong><p>{text}</p></div>
+ </div>
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call data-caesar-opening-result={active.current?.ownerSimliOpeningResult} data-caesar-opening-ms={active.current?.ownerSimliOpeningMs}>
   <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>
    {portraitVisible?<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'||phase==='thinking'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
@@ -1839,6 +1861,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <p className={styles.nativeCallStatus} role="status">{notice||(phase==='ended'?t.ended:!ongoing&&!switchOpen&&waitSeconds>0?nextVoiceLabel:(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended))}</p>
   </div>
   </div>
+  <section className={styles.nativeChatScreen} data-native-chat-screen aria-label={t.transcript}>
+   <header className={styles.nativeChatHeader}>
+    <button type="button" className={styles.nativeChatBack} onClick={returnToPortrait} aria-label={chatCopy.voice}><ArrowLeft size={22} aria-hidden="true"/></button>
+    <span className={styles.nativeChatAvatar}><CoachChatPortrait key={personaId} coachId={personaId}/></span>
+    <div><h2>{name}</h2><p>{chatCopy.myCoach}</p></div>
+    {running&&<span className={styles.nativeChatStatus} role="status">{micMuted?controls.muted:listeningLabel}</span>}
+   </header>
   {sessionSwitchRetry&&!ongoing&&!switchOpen&&<section className={styles.nativeSessionProgress} data-native-session-type-switch-pending aria-live="polite">
    <strong>{sessionSwitchRetry.title}</strong>
    <p>{endSaving?({ru:'Сохраняем текущую сессию…',en:'Saving the current session…',es:'Guardando la sesión actual…'})[locale]:({ru:'Подтвердите или сохраните ответы текущей сессии, затем повторите переход.',en:'Review or save the current answers, then retry switching.',es:'Revisa o guarda las respuestas actuales y vuelve a intentar el cambio.'})[locale]}</p>
@@ -1858,7 +1887,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   {ids.length>1&&<select value={topic} disabled={ongoing} onChange={e=>{const next=e.target.value;if(e.nativeEvent.isTrusted){void start(true,next)}}} aria-label={title}>
    {ids.map((id,i)=><option key={id} value={id}>{program==='anti-stress'?(i+1)+'. ':''}{t.topics[program][i]} · {geminiOwnerPracticeWindow(program,id,personaId)/60} {unit}</option>)}
   </select>}
-  {!ongoing&&!switchOpen&&<p className={styles.nativeLocalNotice} data-native-protocol-storage-notice>{ru?'Речь сохраняется в защищённом Daybook. После записи черновика проверенные обычные ответы автоматически переходят в чистовой протокол; автосохранение можно отключить. Согласия и оценки подтверждаются отдельно.':'Speech is stored in your protected Daybook. After the draft is saved, verified informational answers are added automatically to the reviewed protocol; you can turn this off. Consent and ratings require separate confirmation.'}</p>}
   {guidedPracticeActive&&running&&<button type="button" className={styles.nativeMeditationEntry} data-native-meditation-dim onClick={()=>setDarkPractice(true)}><Moon size={18} aria-hidden="true"/>{meditationCopy.dark}</button>}
   <dialog ref={darkPracticeRef} className={styles.nativeMeditationDialog} data-native-meditation-dark aria-label={meditationCopy.active} onClose={()=>setDarkPractice(false)}>
    <div className={styles.nativeMeditationCenter}>
@@ -1880,7 +1908,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }}/>}
   {!ongoing&&!switchOpen&&skillPreference.status==='error'&&<div role="alert" data-coach-preference-load-error><p>{({ru:'Не удалось подготовить разговор.',en:'Could not prepare the conversation.',es:'No se pudo preparar la conversación.'})[locale]||'Could not prepare the conversation.'}</p><button type="button" onClick={skillPreference.reload}>{({ru:'Повторить',en:'Retry',es:'Reintentar'})[locale]||'Retry'}</button></div>}
   {(phase==='ended'||phase==='error'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
-  {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} chatAvailable={Boolean(accountId&&sampleProtocol?.id)} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} nativePaused={paused} nativeInterrupted={phase==='error'} voiceNotice={phase==='error'||paused?notice:''} voiceWaitSeconds={waitSeconds} checkingVoice={checkingWindow} onCheckVoice={refreshWindow} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted,topic,null,false,true)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
+  {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} chatAvailable={Boolean(accountId&&sampleProtocol?.id)} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} onReviewProtocol={reviewPausedProtocol} nativePaused={paused} nativeInterrupted={phase==='error'} voiceNotice={phase==='error'||paused?notice:''} voiceWaitSeconds={waitSeconds} checkingVoice={checkingWindow} onCheckVoice={refreshWindow} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted,topic,null,false,true)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
   {switchOpen&&!ongoing&&<section className={styles.nativeSessionProgress} data-native-session-switch aria-label={ru?'Переход к другой сессии':'Switch conversation'}>
    <div className={styles.nativeProgressDetails}>
     <div><strong>{ru?'Перейти к новой беседе?':'Switch to a new conversation?'}</strong></div>
@@ -1905,17 +1933,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      <button type="button" data-express-resume-restart disabled={ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'restart')}>{ru?'Начать заново':'Start again'}</button>
     </div>
    </details>}
-   {ongoing&&!choice&&sampleProtocol?.id&&active.current?.draftRecorder&&<label className={styles.nativeLocalNotice} data-native-neutral-autosave>
-    <input type="checkbox" checked={autoSaveProtocol} onChange={toggleAutoSaveProtocol} disabled={!active.current?.entryReady||!active.current?.reviewedSave}/>
-    {ru?'Автоматически сохранять проверенные обычные ответы после записи черновика (можно отключить). Согласия, оценки и спорные исправления проверяются отдельно.':'Automatically save verified informational answers after draft storage (you can turn this off). Consent, ratings and disputed corrections are reviewed separately.'}
-   </label>}
-   {draftSaveStatus&&<section className={styles.nativeSessionProgress} data-native-draft-status={draftSaveStatus.state} aria-label={ru?'Черновой протокол':'Draft protocol'}>
-    <strong>{ru?'Черновой протокол':'Draft protocol'}</strong>
-    <p role={draftSaveStatus.state==='error'?'alert':'status'}>{draftSaveStatus.state==='saved'?(ru?'Исходная расшифровка сохранена. Проверка ответов — отдельно.':'The original transcript is saved. Answer verification is separate.'):draftSaveStatus.state==='error'?(ru?'Запись черновика ещё не подтверждена. Повторите сохранение; не очищайте данные сайта до подтверждения.':'Draft storage is not yet confirmed. Retry saving; do not clear site data before confirmation.'):draftSaveStatus.state==='deleted'?(ru?'Черновик удалён из Daybook.':'The draft was deleted from Daybook.'):(ru?'Сохраняем черновую расшифровку…':'Saving the draft transcript…')}</p>
-    {draftSaveStatus.recheck?.rows.length>0&&<p>{ru?'Найдено ответов для проверки: ':'Answers available for review: '}{draftSaveStatus.recheck.rows.length}</p>}
-    {draftSaveStatus.state==='error'&&<button type="button" onClick={()=>void retryDraftSave()}>{ru?'Повторить запись и проверку':'Retry saving and rechecking'}</button>}
-    {draftSaveStatus.state==='saved'&&<a href={'/'+locale+'/app/daybook'}>{ru?'Открыть расшифровку в Daybook':'Open the transcript in Daybook'}</a>}
-   </section>}
    {closedReview&&<section className={styles.nativeSessionProgress} data-native-closed-draft-review>
     <strong>{ru?'Проверка завершённой сессии':'Review the completed session'}</strong>
     <p>{ru?'Черновик сохранён. Проверьте поздние уточнения в протоколе ниже; исходные слова доступны в Daybook.':'The draft is saved. Review later clarifications in the protocol below; the original words are available in Daybook.'}</p>
@@ -1928,6 +1945,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <div className={dialogue.sessionProgressText}>
      <strong>{stageTitle}</strong>
      <span>{stageRail.description} · {protocolLabel}</span>
+     {draftSaveStatus?.state==='error'&&<span data-native-chat-draft-alert role="alert">{chatCopy.saveError}</span>}
      {!recoveryPreview&&stageRail.blockedByProtocol&&<span data-native-protocol-gap role="status">{ru?'Диалог опережает протокол: есть незаполненный пункт.':'Dialogue is ahead of the protocol: a checkpoint is missing.'}</span>}
     </div>
     <div className={dialogue.sessionProgressRuler} data-coach-progress-ruler>
@@ -1945,30 +1963,48 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <div id="native-live-protocol" className={styles.nativeProgressDetails} hidden={!protocolOpen}>
     <div><strong>{protocolLabel}</strong><span>{selecting?entryClockLabel+' · '+clock(displayElapsed):clock(displayElapsed)+' / '+clock(seconds)}</span></div>
      <small>{ru?'Зелёная шкала показывает ход диалога, а не подтверждение ответов. Статус проверки данных указан отдельно в протоколе. Таймер не заполняет протокол.':'The green rail shows dialogue progress, not answer verification. Review status remains separate in the protocol. The timer does not fill the protocol.'}</small>
-    {reviewPrompt&&<p role="status" data-native-review-before-leave>{reviewPrompt}</p>}
-    {!recoveryPreview&&sampleProtocol?.id&&elapsed>0&&phase==='ended'&&sampleProtocol.rows.length===0&&<p role="alert" data-native-empty-protocol>{ru?'Разговор завершён, но ответы ещё не сопоставлены с полями протокола. Откройте черновую расшифровку и проверьте нужные пункты.':'The conversation ended, but answers have not yet been matched to protocol fields. Open the draft transcript and review the relevant points.'}</p>}
-    <NativeRehearsalProtocol key={accountId+'|'+personaId+'|'+locale+'|'+program+'|'+topic+'|'+(sampleProtocol?.id||'pending')} spec={spec} snapshot={sampleProtocol} previousProtocol={previousPreview} awaitingChoice={Boolean(choice)} accountId={accountId} running={ongoing} reviewStateRef={protocolReviewRef} reviewOnlyEntry={closedReview?.entry??null}/>
-   </div>
-  </section>
-  <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
-   <div className={dialogue.transcriptHeading}><MessageCircle size={16}/><strong>{t.transcript}</strong>{running&&<span>{micMuted?controls.muted:listeningLabel}</span>}</div>
-   <div ref={transcriptRef} className={`${dialogue.transcriptFeed} ${styles.nativePracticeFeed}`} role="log" aria-live="polite" aria-relevant="additions text">
-    {turns.map((turn,i)=><div key={i} className={turn.role==='user'?dialogue.transcriptUser:dialogue.transcriptCoach}><strong>{turn.role==='user'?t.you:name}</strong><p>{turn.text}</p></div>)}
-    {drafts.user&&<div className={dialogue.transcriptInterim}><strong>{t.you}</strong><p>{drafts.user}</p></div>}
-    {drafts.assistant&&<div className={dialogue.transcriptCoach}><strong>{name}</strong><p>{drafts.assistant}</p></div>}
-    {!turns.length&&!drafts.user&&!drafts.assistant&&<p>{t.empty}</p>}
-   </div>
-   {captionIssue&&ongoing&&<small className={styles.nativeLocalNotice} role="status" data-native-caption-repair>{ru?'Последняя фраза не распознана надёжно. Если коуч уточнит, повторите её.':'The last phrase was not reliably recognized. Repeat it if the coach asks.'}</small>}
+  {!ongoing&&!switchOpen&&<p className={styles.nativeLocalNotice} data-native-protocol-storage-notice>{ru?'Речь сохраняется в защищённом Daybook. После записи черновика проверенные обычные ответы автоматически переходят в чистовой протокол; автосохранение можно отключить. Согласия и оценки подтверждаются отдельно.':'Speech is stored in your protected Daybook. After the draft is saved, verified informational answers are added automatically to the reviewed protocol; you can turn this off. Consent and ratings require separate confirmation.'}</p>}
+   {ongoing&&!choice&&sampleProtocol?.id&&active.current?.draftRecorder&&<label className={styles.nativeLocalNotice} data-native-neutral-autosave>
+    <input type="checkbox" checked={autoSaveProtocol} onChange={toggleAutoSaveProtocol} disabled={!active.current?.entryReady||!active.current?.reviewedSave}/>
+    {ru?'Автоматически сохранять проверенные обычные ответы после записи черновика (можно отключить). Согласия, оценки и спорные исправления проверяются отдельно.':'Automatically save verified informational answers after draft storage (you can turn this off). Consent, ratings and disputed corrections are reviewed separately.'}
+   </label>}
+   {draftSaveStatus&&<section className={styles.nativeSessionProgress} data-native-draft-status={draftSaveStatus.state} aria-label={ru?'Черновой протокол':'Draft protocol'}>
+    <strong>{ru?'Черновой протокол':'Draft protocol'}</strong>
+    <p role={draftSaveStatus.state==='error'?'alert':'status'}>{draftSaveStatus.state==='saved'?(ru?'Исходная расшифровка сохранена. Проверка ответов — отдельно.':'The original transcript is saved. Answer verification is separate.'):draftSaveStatus.state==='error'?(ru?'Запись черновика ещё не подтверждена. Повторите сохранение; не очищайте данные сайта до подтверждения.':'Draft storage is not yet confirmed. Retry saving; do not clear site data before confirmation.'):draftSaveStatus.state==='idle'?(ru?'Ожидаем первую реплику.':'Waiting for the first turn.'):draftSaveStatus.state==='deleted'?(ru?'Черновик удалён из Daybook.':'The draft was deleted from Daybook.'):(ru?'Сохраняем черновую расшифровку…':'Saving the draft transcript…')}</p>
+    {draftSaveStatus.recheck?.rows.length>0&&<p>{ru?'Найдено ответов для проверки: ':'Answers available for review: '}{draftSaveStatus.recheck.rows.length}</p>}
+    {draftSaveStatus.state==='error'&&<button type="button" onClick={()=>void retryDraftSave()}>{ru?'Повторить запись и проверку':'Retry saving and rechecking'}</button>}
+    {draftSaveStatus.state==='saved'&&<a target="_blank" rel="noopener noreferrer" href={'/'+locale+'/app/daybook'}>{ru?'Открыть Daybook в новой вкладке':'Open Daybook in a new tab'}</a>}
+   </section>}
    {reviewAvailable&&running&&<div data-express-independent-review>
     <button type="button" aria-pressed={reviewEnabled} onClick={toggleReview}>{ru?(reviewEnabled?'Отключить проверку речи':'Включить проверку речи'):(reviewEnabled?'Disable speech review':'Enable speech review')}</button>
     <small className={styles.nativeLocalNotice}>{ru?'Whisper через Groq: только нейтральные тренировочные фразы до 12 секунд, без личных данных. Проверка не сохраняется в протоколе.':'Whisper via Groq: neutral rehearsal phrases up to 12 seconds only, no personal details. Review is not saved to the protocol.'}</small>
     {reviewStatus&&<small role="status" className={styles.nativeLocalNotice}>{reviewStatus.kind==='checking'?(ru?'Проверяем фразу…':'Checking phrase…'):reviewStatus.kind==='match'?(ru?'Две расшифровки совпали.':'Both captions agree.'):reviewStatus.kind==='different'||reviewStatus.kind==='candidate'?(ru?'Возможная расшифровка (не подтверждена): ':'Possible transcription (not confirmed): ')+reviewStatus.text:(ru?'Независимая проверка недоступна.':'Independent review unavailable.')}</small>}
    </div>}
-   <small className={styles.nativeLocalNotice}>{t.local}</small>
+    <small className={styles.nativeLocalNotice}>{t.local}</small>
+    {reviewPrompt&&<p role="status" data-native-review-before-leave>{reviewPrompt}</p>}
+    {!recoveryPreview&&sampleProtocol?.id&&elapsed>0&&phase==='ended'&&sampleProtocol.rows.length===0&&<p role="alert" data-native-empty-protocol>{ru?'Разговор завершён, но ответы ещё не сопоставлены с полями протокола. Откройте черновую расшифровку и проверьте нужные пункты.':'The conversation ended, but answers have not yet been matched to protocol fields. Open the draft transcript and review the relevant points.'}</p>}
+    <NativeRehearsalProtocol key={accountId+'|'+personaId+'|'+locale+'|'+program+'|'+topic+'|'+(sampleProtocol?.id||'pending')} spec={spec} snapshot={sampleProtocol} previousProtocol={previousPreview} awaitingChoice={Boolean(choice)} accountId={accountId} running={ongoing} reviewStateRef={protocolReviewRef} reviewOnlyEntry={closedReview?.entry??null}
+     onSaveError={revealSaveError} savedHref={protocolPageHref(locale,sampleProtocol?.id)}
+     history={accountId&&protocolOpen?<SessionProtocolHistory key={accountId+':'+personaId} accountId={accountId} coachId={personaId} locale={locale} currentId={sampleProtocol?.id} collapsed={Boolean(previousPreview)}/>:null}/>
+   </div>
+  </section>
+  <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
+   <div ref={transcriptRef} className={`${dialogue.transcriptFeed} ${styles.nativePracticeFeed}`} role="log" aria-live="polite" aria-relevant="additions text">
+    {turns.map((turn,i)=>renderChatTurn(turn.role,turn.text,i))}
+    {drafts.user&&renderChatTurn('user',drafts.user,'draft-user',true)}
+    {drafts.assistant&&renderChatTurn('assistant',drafts.assistant,'draft-coach',true)}
+    {!turns.length&&!drafts.user&&!drafts.assistant&&<p>{t.empty}</p>}
+   </div>
+   {captionIssue&&ongoing&&<small className={styles.nativeLocalNotice} role="status" data-native-caption-repair>{ru?'Последняя фраза не распознана надёжно. Если коуч уточнит, повторите её.':'The last phrase was not reliably recognized. Repeat it if the coach asks.'}</small>}
   </section>
   {mini&&isDeepRestSpec(spec)&&sampleProtocol&&running&&['state','need','resource','integration'].includes(matchedStageId)&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id+'-live'} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={matchedStageId!=='integration'} afterOpen={matchedStageId==='integration'} finished={false}/>}
   {mini&&!nextLessonCoachId&&spec.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished/>}
   {unavailable&&<button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button>}
   {previous&&<details><summary>{t.prior}</summary>{progress.sessions.map((session,i)=><p key={session.id}>{t.topics.clarity[i]} · {clock(session.elapsedSeconds)} / 20:00</p>)}</details>}
+   <div className={styles.nativeChatFooter}>
+    {phase==='ended'&&accountId&&sampleProtocol?.id?<button type="button" disabled={endSaving} data-native-chat-continue-written onClick={()=>void chooseEndAction('chat')}><MessageCircle size={21} aria-hidden="true"/><span>{chatCopy.written}</span></button>:<button type="button" onClick={returnToPortrait}><Mic size={21} aria-hidden="true"/><span>{chatCopy.voice}</span></button>}
+    {endError&&<p role="alert">{chatCopy.saveError}</p>}
+   </div>
+  </section>
  </section>
 })

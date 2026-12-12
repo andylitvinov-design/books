@@ -518,14 +518,25 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const previous=Array.isArray(preceding)?preceding:r.history.slice(-10)
     // A typed or ASR turn is sent to the SAME bounded server Director.
     // This does NOT request another text/audio model or persist a transcript.
-    const body=JSON.stringify({personaId:p.personaId,locale:p.locale,settings:p.settings,courseSessionId:r.courseSessionId,...(clarityCourseDay(r.courseSessionId)?{dialogueRelease:r.dialogueRelease}:{}),...(r.courseScenarioVersion?{courseScenarioVersion:r.courseScenarioVersion}:{}),
+    const payload={personaId:p.personaId,locale:p.locale,settings:p.settings,courseSessionId:r.courseSessionId,...(clarityCourseDay(r.courseSessionId)?{dialogueRelease:r.dialogueRelease}:{}),...(r.courseScenarioVersion?{courseScenarioVersion:r.courseScenarioVersion}:{}),
           ...(r.methodSession?{methodId:r.methodSession.methodId,methodSessionId:r.methodSession.methodSessionId}:{}),
           message:text,turns:previous.map(turn=>({...turn,content:turn.content.slice(0,300)})),
           characterSeenIds:[...new Set([...coachCharacterObservedIds(p.localRecoveryTurns),...coachCharacterObservedIds(previous),...r.characterSeenIds])],
           elapsedSeconds:Math.min(7200,Math.max(0,Math.floor(p.elapsedSeconds||0))),
           contactElapsedSeconds:Math.min(7200,Math.max(0,Math.floor(p.contactElapsedSeconds||0))),
           openingHistory:r.openingHistory.slice(0,-1).slice(0,20).map(text=>text.slice(0,120)),
-          consent:true,voiceConsent:true,trainingUseConsent:true})
+          consent:true,voiceConsent:true,trainingUseConsent:true}
+    // The route caps UTF-8 bytes, not characters. Drop only whole advisory
+    // history entries from this request. Keep the latest exchange, opening
+    // gates, full current answer and all session metadata intact.
+    const encoder=new TextEncoder()
+    let body=JSON.stringify(payload)
+    while(encoder.encode(body).byteLength>8192){
+      if(payload.turns.length>2)payload.turns.splice(0,Math.min(2,payload.turns.length-2))
+      else if(payload.openingHistory.length>6)payload.openingHistory.pop()
+      else break
+      body=JSON.stringify(payload)
+    }
     const deliver=async()=>{
       if(r.ended)return
       try{

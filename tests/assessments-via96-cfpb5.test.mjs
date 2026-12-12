@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { IPIP_VIA_R_PROFILE_96_DEFINITIONS, IPIP_VIA_R_PROFILE_96_CATALOG } from '../data/assessments/ipip-via-r-profile-96.js'
 import { CFPB_FINANCIAL_WELLBEING_SHORT_DEFINITIONS, CFPB_FINANCIAL_WELLBEING_SHORT_CATALOG } from '../data/assessments/cfpb-financial-wellbeing-short-v1.js'
+import { CFPB_FINANCIAL_WELLBEING_RU } from '../data/assessments/cfpb-financial-wellbeing-ru-v1.mjs'
 import { IPIP_VIA_R_COMPLETION_DEFINITIONS } from '../data/assessments/ipip-via-r-completion-2026.js'
 import { OPEN_PROFESSIONAL_2026_DEFINITIONS } from '../data/assessments/open-professional-2026.js'
 import { getAssessmentDefinition, validateAnswers } from '../lib/assessments/definitions.js'
@@ -15,6 +16,9 @@ import { buildExplorerEntries, buildStarterBattery } from '../lib/assessments/te
 import { interpretationPlan, interpretationRegistryCoverage } from '../lib/assessments/interpretation-registry.js'
 import { getTestScaleGuide } from '../lib/assessments/scale-guides.js'
 import { buildAssessmentResultReport } from '../lib/assessments/result-report.js'
+import { V14_COURSE_SLOTS } from '../lib/app/personality-v14-course.mjs'
+import { v14RussianEntries } from '../lib/app/personality-v14-localized-entry.mjs'
+import { v13LibraryHref } from '../lib/app/personality-v13-journey.mjs'
 
 const via = IPIP_VIA_R_PROFILE_96_DEFINITIONS[0]
 const cfpb = CFPB_FINANCIAL_WELLBEING_SHORT_DEFINITIONS[0]
@@ -98,6 +102,45 @@ test('CFPB lookup exactly matches official table and applies positive item rever
   assert.throws(()=>validateAnswers(cfpb,{...moderate,'cfpb5.06':2}))
   assert.throws(()=>validateAnswers(cfpb,{...moderate,'cfpb5.07':-1}))
   assert.throws(()=>scoreAssessment(cfpb,{...moderate,'cfpb5.01':undefined}))
+})
+
+test('Russian CFPB preserves the exact short-form key and becomes available only after publication', async () => {
+  const ru = CFPB_FINANCIAL_WELLBEING_RU
+  const {contentHash,...payload} = ru
+  assert.equal(contentHash, 'sha256:'+createHash('sha256').update(canonicalJSON(payload)).digest('hex'))
+  assert.equal(getAssessmentDefinition(cfpb.key,'v1','ru'),ru)
+  assert.equal(ru.source.translationSourceDefinitionId,cfpb.id)
+  assert.equal(ru.source.translationSourceContentHash,cfpb.contentHash)
+  assert.deepEqual(ru.questions.map(({id,min,max,required,responseAnchors})=>[id,min,max,required,responseAnchors.length]),
+    cfpb.questions.map(({id,min,max,required,responseAnchors})=>[id,min,max,required,responseAnchors.length]))
+  assert.deepEqual(ru.scoring,cfpb.scoring)
+  const enEntries=buildExplorerEntries({locale:'en',audience:'account'})
+  const ruEntries=buildExplorerEntries({locale:'ru',audience:'account'})
+  const slot=V14_COURSE_SLOTS.find(row=>row.definitionKey===ru.key)
+  const pin=slot.pins.find(p=>p.id===ru.id)
+  assert.equal(slot.lesson,15)
+  assert.equal(v13LibraryHref(slot,pin,'ru',v14RussianEntries(enEntries,ruEntries,[])),null)
+  assert.ok(v13LibraryHref(slot,pin,'ru',v14RussianEntries(enEntries,ruEntries,[ru.id])))
+  assert.equal(buildExplorerEntries({locale:'ru',audience:'guest',localizedAssessmentIds:[ru.id]}).find(row=>row.key===ru.key).definition.id,cfpb.id)
+  const sql=await readFile(new URL('../docs/assessments/cfpb-ru-registration-20261212.sql',import.meta.url),'utf8')
+  assert.deepEqual(JSON.parse(sql.split('$hh_cfpb_ru$')[1]),ru)
+  for(let vector=0;vector<3125;vector++){
+    const values=Array.from({length:5},(_,i)=>Math.floor(vector/(5**i))%5)
+    const total=values[0]+values[1]+values[2]+(4-values[3])+values[4]
+    for(const age of [0,1])for(const mode of [0,1]){
+      const input=Object.fromEntries(ru.questions.map((q,i)=>[q.id,[...values,age,mode][i]]))
+      const result=scoreAssessment(ru,input)
+      const expected=CFPB_SHORT_2017_LOOKUP[total][mode*2+age]
+      assert.equal(result.dimensions[0].value,expected)
+      assert.equal(scoreAssessment(cfpb,input).dimensions[0].value,expected)
+    }
+  }
+  const result=scoreAssessment(ru,Object.fromEntries(ru.questions.map(q=>[q.id,q.min])))
+  for(const locale of ['ru','en']){
+    const report=buildAssessmentResultReport(result,locale)
+    assert.equal(report.verified,true)
+    assert.match(report.sections[0].limitations.join(' '),locale==='ru'?/независимая психометрическая валидация/i:/independent psychometric validation/i)
+  }
 })
 
 test('both measures have immutable SHA256 and appear as optional selectable cards, with no default 96-question battery',()=>{

@@ -1,3 +1,7 @@
+import './coach-live-checkpoint-size.test.mjs'
+import './coach-live-reflection.test.mjs'
+import './coach-reflected-checkpoint.test.mjs'
+import './native-verified-reply-playback.test.mjs'
 import './coach-speech-style.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'

@@ -55,3 +55,16 @@ test('separate localized editorial sections, not registration heroes',()=>{
   assert.ok(!profile.slice(start,end).includes('<AuthorApproachIntro'));
   assert.ok(read('components/app/author-approach-intro.jsx').includes('data-author-approach={approach}'));
 })
+
+test('the legacy talisman deep link reaches the optional Resources panel without changing the default',()=>{
+ const route=read('app/[locale]/services/page.tsx')
+ const bridge=read('components/services-assist-quiz.tsx')
+ const dashboard=read('components/app/profile-space-dashboard.jsx')
+ assert.ok(route.includes("initialResource={query?.resource === 'talismans' ? 'talismans' : undefined}"))
+ assert.ok(bridge.includes("initialResource?: 'talismans'"))
+ assert.ok(bridge.includes('supportLanding={true} initialResource={initialResource}'))
+ assert.ok(dashboard.includes("initialResource = /** @type {'talismans' | null} */ (null)"))
+ assert.ok(dashboard.includes("initialResource==='talismans'?'pro':DEFAULT_RESOURCE_TAB"))
+ assert.ok(dashboard.includes("initialResource==='talismans'?'talismans':'initiations'"))
+ assert.equal(DEFAULT_RESOURCE_TAB,'advanced')
+})
