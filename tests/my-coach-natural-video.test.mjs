@@ -250,3 +250,23 @@ test('versioned public coach MP4s have a bounded four-day browser cache, not pri
  assert.equal(rule?.[1],'public, max-age=345600, s-maxage=86400')
  assert.ok(config.indexOf('...homepagePublicImageSources.map')<config.indexOf('...coachPublicVideoSources.map'),'specific video policy must override generic image policy')
 })
+
+// Regression: the public immersive presentation is not a directory thumbnail.
+test('immersive coach starts selected silent motion before staging successor layers',()=>{
+ const player=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
+ const layers=readFileSync(new URL('../components/coach-presentation-layers.jsx',import.meta.url),'utf8')
+ const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ assert.ok(player.includes("if(sessionContext||context==='greeting'){const rect=node.getBoundingClientRect()"))
+ assert.ok(player.includes("publicHero={context==='hero'&&deferHiddenHeroMedia||context==='greeting'} publicGreeting={context==='greeting'}"))
+ assert.ok(player.includes("fetchPriority={context==='hero'||context==='greeting'?'high'"))
+ assert.ok(layers.includes("publicHeroLayerRequested({role,videoRole,visibleRole,hasReturn:Boolean(returnClip)})"))
+ assert.ok(layers.includes("if(!coachPresentationMetadataMatches(active,target)){fail(active,target,role);return}"))
+ assert.ok(layers.includes("const attempt=target.play()"))
+ assert.ok(layers.includes("window.addEventListener('pointerdown',retryOnGesture,{passive:true})"))
+ assert.ok(layers.includes("publicGreeting&&videoRole===role)?'auto':'metadata'"))
+ assert.ok(layers.includes("publicGreeting&&failedRole==='return'&&activeRoleRef.current==='return'"))
+ assert.ok(gate.includes('<MyCoachMotionMedia personaId={personaId} key={personaId} phase="greeting" context="greeting"/>'))
+ assert.ok(css.includes("inset:0 0 auto;width:100%;height:var(--hh-coach-profile-height);aspect-ratio:auto;"))
+ assert.ok(css.includes(".cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia{z-index:0}"))
+})

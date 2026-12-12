@@ -466,3 +466,59 @@ test('Voice Studio: bounded independent choices, rollback, actual PCM and native
  const native=antiStressNativeSetup({personaId:'mira',locale:'en',courseSessionId:'anti_stress_mini',voicePreferences:values},'anti-stress')
  assert.match(native.systemInstruction.parts[0].text,/ACCOUNT VOICE DELIVERY/)
 })
+
+test('settings writes wait for a fresh acknowledgement and never mark later edits as saved',async()=>{
+ const {validCoachCharacterChoices}=await import('../lib/coaching/coach-character-preferences.mjs')
+ const {validCoachVoicePreferences}=await import('../lib/coaching/coach-voice-preferences.mjs')
+ const hook=readSettingsSource(new URL('../components/use-coach-skill-preference.js',import.meta.url),'utf8')
+ const editor=readSettingsSource(new URL('../components/my-coach-dialogue-skills.jsx',import.meta.url),'utf8')
+ const identity={accountId:'test-account',personaId:'mira',mode:'balanced'}
+ const initial={...identity,version:null,settings:null}
+ const slots=[]
+ let i,initialized=false,cleanup,reply,expire
+ const deps={validCoachCharacterChoices,validCoachVoicePreferences,resolveCoachSkills,validCoachSkillOverrides,
+  useState(initial){const index=i++;if(!(index in slots))slots[index]=initial;return [slots[index],value=>{slots[index]=value}]},
+  useRef(value){return slots[i++]??={current:value}},
+  useEffect(effect){if(!initialized){initialized=true;cleanup=effect()}},
+  setTimeout(callback){expire=callback;return 1},clearTimeout(){expire=null},
+  appFetch(path,body,method,{accountId,signal}){
+   assert.equal(accountId,identity.accountId)
+   if(method==='GET')return Promise.resolve(initial)
+   return new Promise((resolve,reject)=>{
+    reply=v=>resolve({...identity,...body,saved:true,...v})
+    signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true})
+   })
+  }}
+ const invokePreferences=new Function(...Object.keys(deps),hook.slice(hook.indexOf('export default function')).replace('export default ','')+';return useCoachSkillPreference')(...Object.values(deps))
+ const render=()=>{i=0;return invokePreferences(identity.accountId,identity.personaId,identity.mode)}
+ render()
+ await new Promise(resolve=>setImmediate(resolve))
+ render().change({empathy:3})
+ const write=render().save()
+ assert.equal(render().busy,true)
+ reply({version:'11111111-1111-4111-8111-111111111111'})
+ await write
+ assert.equal(render().message,'saved')
+ render().changeVoicePreferences({pace:9})
+ assert.equal(render().message,'unsaved')
+ const stale=render().save()
+ reply({version:'11111111-1111-4111-8111-111111111111'})
+ await stale
+ assert.equal(render().message,'unconfirmed')
+ const pending=render().save()
+ expire()
+ await pending
+ assert.equal(render().busy,false)
+ assert.equal(render().voicePreferences.pace,9)
+ assert.equal(render().message,'unconfirmed')
+ const switched=render().save()
+ reply({accountId:'another-owner',version:'22222222-2222-4222-8222-222222222222'})
+ await switched
+ assert.equal(render().status,'error')
+ assert.deepEqual(render().values,{})
+ assert.deepEqual(render().voicePreferences,{})
+ assert.equal(render().settings,null)
+ cleanup()
+ assert.match(editor,/onCancel=\{event=>\{event.preventDefault\(\);if\(!preference.busy\)onClose\(\)/)
+ assert.match(editor,/ref=\{closeRef\}[^>]*disabled=\{preference.busy\}/)
+})

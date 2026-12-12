@@ -8,3 +8,21 @@
 .card a{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid #8a8174;border-radius:12px;padding:6px 10px;color:#29231c;font-weight:600;text-decoration:none;margin-top:3px}
 .root>p,.root>small{margin:0;overflow-wrap:anywhere}
 .root a:focus-visible,.root button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.history{display:grid;gap:8px;min-width:0;width:100%;padding-block:8px;overflow-wrap:anywhere}
+.history label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:600}
+.history select,.history button,.root .read,.preview button{box-sizing:border-box;min-height:44px;max-width:100%;font:inherit;padding:8px 12px;border:1px solid #b5c9be;border-radius:12px;background:#fffcf7;color:#143d3a;cursor:pointer}
+.history select{min-width:0;flex:1 1 100px}
+.history select:focus-visible,.history button:focus-visible{outline:3px solid #176e6e;outline-offset:2px}
+.root .read{font-weight:650;background:#e6f6f1;color:#145344}
+.history small{font-size:13px;line-height:1.4;color:#52635e}
+.history .card{padding:10px}
+.history .card>svg{display:none}
+.preview{min-width:0;max-height:min(56svh,520px);overflow:auto;padding:4px;line-height:1.5;overflow-wrap:anywhere}
+.preview p,.preview dd{margin:4px 0 12px;white-space:pre-wrap}
+.preview dt{font-weight:650}
+.preview summary{min-height:44px;align-content:center;cursor:pointer}
+
+.archive{color:#143d3a;background:#fffcf7;border-radius:14px;max-height:45dvh;overflow:auto;min-width:0;padding:0 10px}
+.archive>summary{cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px 2px;line-height:1.4;font-weight:650;overflow-wrap:anywhere}
+.archive>summary:focus-visible{outline:2px solid #176e6e;outline-offset:-2px}
+.archive>.card{margin:8px 0}

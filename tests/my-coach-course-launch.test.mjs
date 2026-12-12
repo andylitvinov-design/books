@@ -355,6 +355,17 @@ test('Mini action cannot bypass Play, pending entry, another action or a coach s
   assert.equal(fixture.preview.open,false)
  }
 })
+test('guest Relax uses the same sign-in and onboarding gate without offering voice consent',async()=>{
+ for(const lang of ['ru','en','es'])for(const direct of [false,true]){
+  const actions=[]
+  const fixture=greetingRelaxFixture({lang,accountId:null,expressIntent:direct?{}:null,greetingStarted:!direct,
+   gate:{busy:false,begin:action=>actions.push(action)},openNativeVoice:()=>assert.fail('voice before sign-in')})
+  await fixture.open(true)
+  assert.deepEqual(fixture.calls,[])
+  assert.deepEqual(fixture.events,[])
+  assert.deepEqual(actions,[{id:ANTI_STRESS_MINI_SESSION_ID,locale:lang}])
+ }
+})
 test('Mini waits for owner status and prefers the native voice panel without contacting the private host',async()=>{
  const pending=greetingRelaxFixture({nativeOwnerPending:true})
  await pending.open(true)
@@ -687,7 +698,7 @@ test('Express action selects the current authorized Clarity scenario without a g
  const run=Function('scope','trusted','with(scope){'+source+';choosePrimarySession(trusted)}')
  for(const lang of ['ru','en','es'])for(const quickLanding of [true,false])for(const nativeClarityEntry of [true,false]){
   const calls=[]
-  const scope={greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
+  const scope={modularScenario:null,greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
   run(scope,true)
   assert.deepEqual(calls,nativeClarityEntry?[['native','clarity','clarity_day_1',true]]:[['session','clarity_day_1',{startVoice:true},scope.mainEntry]])
   calls.length=0;run({...scope,primaryDisabled:true},true);assert.deepEqual(calls,[])
@@ -733,7 +744,19 @@ test('immersive quick profile preserves the archived greeting and independent co
  assert.match(sharing,/coachSessionHref\(pageLocale,personaId\)/)
  assert.doesNotMatch(sharing,/new URL\(window\.location\.href/)
  assert.match(gate,/data-coach-profile-rail/)
- assert.match(gate,/aria-pressed=\{favoriteIds.includes\(personaId\)\}/)
+ // Server-rendered controls must not consume the first tap before hydration or storage restore.
+ assert.match(gate,/const \[favoriteIds,setFavoriteIds\]=useState\(null\)/)
+ assert.match(gate,/setFavoriteIds\(readProfileFavorites\(\)\)/)
+ assert.match(gate,/const profileFavoriteReady=playerReady&&favoriteIds!==null/)
+ assert.match(gate,/const profileFavoriteSelected=favoriteIds\?\.includes\(personaId\)\?\?false/)
+ assert.match(gate,/data-coach-profile-favorite disabled=\{!profileFavoriteReady\}[^>]*aria-pressed=\{profileFavoriteSelected\} onClick=\{toggleProfileFavorite\}/)
+ assert.match(gate,/if\(!profileFavoriteAvailable\|\|!profileFavoriteReady\)return/)
+ assert.match(gate,/window\.localStorage\.setItem\(PROFILE_FAVORITES_KEY,JSON\.stringify\(next\)\)/)
+ assert.match(gate,/data-coach-profile-share disabled=\{!playerReady\}/)
+ assert.match(gate,/data-coach-settings-trigger disabled=\{!playerReady\}[^>]*onClick=\{\(\)=>setSettingsOpen\(true\)\}/)
+ const journey=read('scripts/verify-my-coach-greeting-journey.mjs')
+ assert.match(journey,/data-coach-profile-favorite\]:enabled/)
+ assert.match(journey,/localStorage\.getItem\('hh-my-coach-favorites-v1'\)/)
  assert.match(css,/\.profileTalk\{border:1px solid #f7e1a0;background:#f7df9b/)
  assert.match(css,/\.profileRail button\{[^}]*width:44px;height:44px/)
 })

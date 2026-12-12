@@ -1,3 +1,4 @@
+import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -38,6 +39,7 @@ test('six public products show owner-approved formats, preserve historical route
   assert.equal(programs[0].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
   assert.equal(programs[1].price,programs[0].price)
   assert.equal(programs[5].price,programs[0].price)
+  assert.equal(programs[5].title,({ru:'Самопознание',en:'Self-discovery',es:'Autoconocimiento'})[lang])
   assert.match(programs[2].price,/10/)
   assert.match(programs[3].price,/50/)
   assert.match(programs[4].price,/20/)
@@ -103,7 +105,7 @@ test('compact course direction cards preserve canonical landing links and access
  assert.match(css,/\.compactCourseCard\{[^}]*min-height:44px/)
 })
 
-test('self-discovery remains in the existing full course catalog and localized V13.1 landing',()=>{
+test('self-discovery remains in the existing full course catalog and localized V14.1 landing',()=>{
  const {jsx,select}=catalogDirections()
  assert.ok(jsx.includes("const [courseDirection, setCourseDirection] = useState('all')"))
  assert.ok(jsx.includes('courses={directionCourses}'))
@@ -127,10 +129,21 @@ test('coach course sheet has exactly the six owner-approved compact offers and f
   const {programs}=getVisibleCoachPrograms(lang)
   for(const coach of ['mira','max','sofia','alex','merlin','harry','genie']){
    const rows=coachCourseMenuEntries(lang,coach,programs)
-   assert.deepEqual(rows.map(r=>r.id),expected)
+   assert.deepEqual(rows.map(r=>r.id),[...expected,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
    assert.ok(rows.every(r=>r.title&&r.description&&r.art))
    assert.match(rows[0].duration,/^20 /)
    assert.match(rows[1].duration,/^5 /)
+   assert.deepEqual(rows.map(r=>r.count),[1,7,1,1,6,8,...STANDARD_SCENARIO_GROUP.sessions.map(()=>1),...STANDARD_PROGRAM_GROUPS.map(g=>g.sessions.length)])
+   assert.ok(rows.every(r=>r.summary.split(' · ').length===3))
+   assert.match(rows[2].duration,/^10–15 /)
+   assert.equal(rows[2].price,null)
+   assert.match(rows[4].duration,/^20 /)
+   assert.match(rows[5].duration,/^20 /)
+   assert.equal(rows[4].price,programs.find(p=>p.id==='dreams-coaching').price)
+   assert.equal(rows[5].price,programs.find(p=>p.id==='advanced-anti-stress').price)
+   assert.equal(rows[5].variants[0].count,8)
+   assert.equal(rows[5].variants[0].durationMinutes,30)
+   assert.match(rows[5].variants[0].summary,/30/)
    assert.equal(rows[0].href,'/'+lang+'/coaching/intake?express=1&coach='+coach)
    assert.equal(rows[1].href,coachCourseLaunchHref(lang,'express-relax',coach))
    assert.equal(rows[2].href,null)
@@ -154,5 +167,11 @@ test('coach course sheet has exactly the six owner-approved compact offers and f
  assert.equal((sheet.match(/data-coach-course-express-analysis/g)||[]).length,1)
  assert.match(sheet,/getCoachProgramComparison\(lang\)\.programs\.find/)
  assert.match(sheet,/isPaidCoursePreview\(course,lang\)/)
+ assert.match(sheet,/data-coach-course-menu-details aria-label/)
+ assert.match(sheet,/data-coach-course-menu-choose disabled/)
+ assert.match(sheet,/data-coach-course-menu-summary/)
+ assert.match(sheet,/data-coach-course-menu-variant/)
+ assert.match(sheet,/aria-expanded=\{isExpanded\}/)
+ assert.match(css,/\.catalogRow \.catalogChoose,\.catalogRow \.topics\{[^}]*min-height:44px/)
  assert.match(css,/\.catalogRow \.catalogAction,\.catalogRow \.topics\{[^}]*min-height:44px/)
 })

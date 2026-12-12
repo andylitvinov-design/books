@@ -1,0 +1,15 @@
+.root{box-sizing:border-box;color:#143d3a;background:#f3f8f4;border:1px solid #bdd7cf;border-radius:14px;min-width:0;width:100%;max-width:650px;justify-self:center;align-self:center;margin:5px auto;font:14px/1.42 system-ui,sans-serif;overflow-wrap:anywhere}
+.root>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;box-sizing:border-box;font-weight:650;cursor:pointer;color:#125c50}
+.root>summary::-webkit-details-marker{display:none}
+.root>summary:after{content:"";margin-inline-start:auto;width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);flex-shrink:0}
+.root[open]>summary:after{transform:rotate(225deg)}
+.content{display:grid;gap:8px;padding:0 12px 12px;min-width:0}
+.content>p{margin:0;font-size:14px;line-height:1.42}
+.content>p:first-child{font-weight:650}
+.content>small{font-size:13px;color:#3d5952}
+.root .content :is(button,a){margin:0;min-height:44px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:8px 10px;white-space:normal;overflow-wrap:anywhere;text-align:center;border:1px solid #347264;border-radius:12px;color:#145549;background:#fff;font:650 14px/1.32 system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.root .content>button{background:#09634f;color:#fff}
+.root .content button:disabled{opacity:.75;cursor:wait}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.root .actions :is(button,a){flex:1 1 auto;border:none;background:transparent;text-decoration:underline;font-size:13px}
+.root :is(button,a,summary):focus-visible{outline:3px solid #176e6e;outline-offset:2px;border-radius:10px}
