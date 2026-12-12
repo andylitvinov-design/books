@@ -111,7 +111,8 @@ function CourseCatalog({programs,lang,personaId,onPurchase,newYearEntry}){
       </div>
       <div className={styles.catalogActions}>
         <button type="button" className={styles.catalogAction} data-coach-course-menu-details aria-label={labels.details+' · '+entry.title} aria-expanded={isExpanded} aria-controls={regionId} onClick={()=>setExpanded(isExpanded?null:entry.id)}>{labels.details}</button>
-        {entry.href?(entry.id==='express-coaching'?
+        {entry.sessions?.length>1?<button type="button" className={styles.catalogChoose} aria-label={label} data-coach-course-menu-choose aria-expanded={isExpanded} aria-controls={regionId} onClick={()=>setExpanded(entry.id)}>{labels.choose}</button>:
+        entry.href?(entry.id==='express-coaching'?
           <a className={styles.topics} data-coach-course-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)} aria-label={label} data-coach-course-menu-choose>{labels.choose}</a>:
           paidPreview?<button type="button" className={styles.catalogChoose} aria-label={label} aria-haspopup="dialog" data-coach-course-menu-choose data-coach-course-purchase-trigger={course.id} onClick={()=>onPurchase({...course,title:entry.title,description:entry.description})}>{labels.choose}</button>:
           <Link className={styles.catalogChoose} href={entry.href} prefetch={false} aria-label={label} data-coach-course-menu-choose>{labels.choose}</Link>):
@@ -121,7 +122,7 @@ function CourseCatalog({programs,lang,personaId,onPurchase,newYearEntry}){
         {isExpanded&&<>
           <p>{entry.id==='express-coaching'?labels.intake:entry.id==='new-year-dream-session'?labels.newYear:course?.description||entry.description}</p>
           {course?.rows?.length>0&&<><strong>{labels.plan}</strong><ol>{course.rows.map((row,index)=><li key={row.id||index}>{row.title}</li>)}</ol></>}
-          {entry.href&&entry.id!=='express-coaching'&&<Link href={entry.href} prefetch={false}>{labels.full}<ChevronRight size={16} aria-hidden="true"/></Link>}
+          {entry.sessions?.length?<ol>{entry.sessions.map(session=><li key={session.id}><Link href={session.href} prefetch={false}>{session.title}</Link></li>)}</ol>:entry.href&&entry.id!=='express-coaching'&&<Link href={entry.href} prefetch={false}>{labels.full}<ChevronRight size={16} aria-hidden="true"/></Link>}
         </>}
       </div>
     </article>

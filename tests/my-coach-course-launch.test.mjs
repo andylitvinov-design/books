@@ -687,7 +687,7 @@ test('Express action selects the current authorized Clarity scenario without a g
  const run=Function('scope','trusted','with(scope){'+source+';choosePrimarySession(trusted)}')
  for(const lang of ['ru','en','es'])for(const quickLanding of [true,false])for(const nativeClarityEntry of [true,false]){
   const calls=[]
-  const scope={greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
+  const scope={modularScenario:null,greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
   run(scope,true)
   assert.deepEqual(calls,nativeClarityEntry?[['native','clarity','clarity_day_1',true]]:[['session','clarity_day_1',{startVoice:true},scope.mainEntry]])
   calls.length=0;run({...scope,primaryDisabled:true},true);assert.deepEqual(calls,[])
