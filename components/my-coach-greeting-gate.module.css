@@ -431,6 +431,8 @@
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaShade{z-index:1}
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] :is(.cinemaTop,.overlay){position:relative;z-index:2}
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] .portraitSpace{z-index:3}
+/* An open upward session menu must sit above the portrait/swipe hit area. */
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .overlay:has([data-coach-session-menu]){z-index:4}
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia :global([data-coach-motion-context=greeting]) :is(img,video){
   object-position:center 27%!important;
 }
