@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NativeDuplexCapture,NativeBargeFence} from '../lib/coaching/native-duplex-capture.mjs'
+import {GeminiLiveEchoReference} from '../lib/coaching/gemini-live-echo.mjs'
 const chunk=(n,extras={})=>({samples:new Float32Array([n]),level:n,frameMs:40,blocked:true,audible:true,echoRecent:true,...extras})
 test('normal listening forwards the first frame immediately',()=>{const d=new NativeDuplexCapture();const s=chunk(.008,{blocked:false});assert.equal(d.sample(s).frames[0].samples,s.samples)})
 test('dominant speaker echo is never admitted and does not duck',()=>{const d=new NativeDuplexCapture();for(let i=0;i<20;i++)assert.deepEqual(d.sample(chunk(.06,{residual:.003})),{action:null,frames:[]})})
@@ -18,7 +19,31 @@ test('separate fresh input permits its genuine silent completion, not an empty o
 
 test('quiet gap in cancelled acoustic tail does not interrupt again',()=>{const d=new NativeDuplexCapture();for(let i=0;i<6;i++)d.sample(chunk(.03,{residual:.028}));for(let i=0;i<6;i++)assert.equal(d.sample(chunk(.002,{residual:.002})).action,null);for(let i=0;i<6;i++)assert.equal(d.sample(chunk(.03,{residual:.028})).action,null);assert.equal(d.sample(chunk(.03,{blocked:false})).frames.length,1)})
 
-test('a quiet caller cuts only with sustained measured evidence and no contaminated onset reaches PCM',()=>{const d=new NativeDuplexCapture();for(let i=0;i<5;i++)assert.equal(d.sample(chunk(.05,{residual:.018})).action,null);assert.deepEqual(d.sample(chunk(.05,{residual:.018})),{action:'interrupt',frames:[]});assert.deepEqual(d.sample(chunk(.05)),{action:null,frames:[]});const r=d.sample(chunk(.025,{residual:.024,audible:false}));assert.equal(r.action,'onset');assert.equal(r.frames.length,1)})
+test('persistent contaminated residual cannot cut without clean human evidence',()=>{const d=new NativeDuplexCapture();for(let i=0;i<30;i++)assert.deepEqual(d.sample(chunk(.05,{residual:.018})),{action:null,frames:[]});assert.deepEqual(d.sample(chunk(.05)),{action:null,frames:[]});d.reset();for(let i=0;i<3;i++)assert.equal(d.sample(chunk(.025,{residual:.024,audible:false})).action,null);const r=d.sample(chunk(.025,{residual:.024,audible:false}));assert.equal(r.action,'interrupt');assert.equal(r.frames.length,4)})
 
-test('moderate clean voice cuts within 160 ms, weak overlap retains 240 ms guard',()=>{const clean=new NativeDuplexCapture();for(let i=0;i<3;i++)assert.equal(clean.sample(chunk(.04,{residual:.028})).action,null);assert.equal(clean.sample(chunk(.04,{residual:.028})).action,'interrupt');const weak=new NativeDuplexCapture();for(let i=0;i<5;i++)assert.equal(weak.sample(chunk(.05,{residual:.018})).action,null);assert.equal(weak.sample(chunk(.05,{residual:.018})).action,'interrupt')})
+test('moderate clean voice cuts within 160 ms, weak overlap never cuts by elapsed time alone',()=>{const clean=new NativeDuplexCapture();for(let i=0;i<3;i++)assert.equal(clean.sample(chunk(.04,{residual:.028})).action,null);assert.equal(clean.sample(chunk(.04,{residual:.028})).action,'interrupt');const weak=new NativeDuplexCapture();for(let i=0;i<20;i++)assert.equal(weak.sample(chunk(.05,{residual:.018})).action,null)})
 test('short loud noise cannot use fast path across an echo-only gap',()=>{const d=new NativeDuplexCapture();for(let i=0;i<3;i++){assert.equal(d.sample(chunk(.05,{residual:.045})).action,null);for(let j=0;j<2;j++)assert.equal(d.sample(chunk(.05,{residual:.002})).action,null)}assert.equal(d.admitted,false)})
+
+// Deterministic wideband PCM: delayed speaker audio, not real microphone data.
+function syntheticPcm(length,seed){let s=seed;return Float32Array.from({length},()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return (s/4294967296-.5)*.2})}
+test('late mobile speaker feedback remains protected and correlated through the acoustic tail',()=>{
+ const ref=new GeminiLiveEchoReference(),speaker=syntheticPcm(3000,19)
+ ref.schedule(speaker,0,3000)
+ const mic=Float32Array.from(speaker.subarray(1704,1800),x=>x*.8)
+ assert.ok(ref.residualLevel(mic,3000,1)<.003)
+ assert.equal(ref.recent(1.4),true)
+ assert.equal(ref.recent(1.66),false)
+})
+test('a loud pre-playback capture cannot grant trust to unrelated sound once speaker starts',()=>{
+ const ref=new GeminiLiveEchoReference(),speaker=syntheticPcm(3000,71),mic=syntheticPcm(96,8)
+ ref.schedule(speaker,.2,3000)
+ assert.ok(ref.residualLevel(mic,3000,.05)>.012)
+ assert.equal(ref.residualLevel(mic,3000,.4),null)
+})
+test('contaminated tail cannot cut even if a few frames appear clean',()=>{
+ const d=new NativeDuplexCapture()
+ for(let i=0;i<12;i++){
+  assert.equal(d.sample(chunk(.05,{audible:false,residual:.018})).action,null)
+  assert.equal(d.sample(chunk(.05,{audible:false,residual:.04})).action,null)
+ }
+})
