@@ -5,10 +5,19 @@ import {v16EnrollmentReadiness} from '../lib/app/personality-v16-course-state.mj
 import {v16InlineRunMatches} from '../lib/app/personality-v16-inline-runner.mjs'
 const fixture=V16_RU_EDITIONS.map(e=>({definitionKey:e.key,requestedLanguageAvailable:e.stage!=='source-review-hold',editions:[{definitionId:e.pin.id,locale:'ru',status:e.stage==='source-review-hold'?'definition-unavailable':'available'}]}))
 const battery=tests=>({modules:[{lessons:[{tests}]}]})
-test('44 reviewed tests required for available-part enrollment; four holds explicitly remain unmeasured',()=>{
- assert.deepEqual(v16EnrollmentReadiness(battery(fixture)),{configured:48,required:44,available:44,held:4,unknown:0,ready:true})
- const missing=fixture.map(t=>t.definitionKey==='erq'?{...t,requestedLanguageAvailable:false}:t)
- assert.equal(v16EnrollmentReadiness(battery(missing)).ready,false)
+test('all 43 reviewed RU tests are required for enrollment; the five holds including ERQ never count',()=>{
+ const held=V16_RU_EDITIONS.filter(e=>e.stage==='source-review-hold').map(e=>e.key).sort()
+ assert.deepEqual(held,['brief-maia-2','erq','mhc-sf','mspss','scs-sf'])
+ const expected={configured:48,required:43,available:43,held:5,unknown:0,ready:true}
+ assert.deepEqual(v16EnrollmentReadiness(battery(fixture)),expected)
+ const incorrectlyAvailable=fixture.map(t=>({...t,requestedLanguageAvailable:true,editions:t.editions.map(e=>({...e,status:'available'}))}))
+ assert.deepEqual(v16EnrollmentReadiness(battery(incorrectlyAvailable)),expected)
+ for(const test of fixture.filter(t=>!held.includes(t.definitionKey))){
+  for(const change of [{requestedLanguageAvailable:false},{editions:[{...test.editions[0],locale:'en'}]},{editions:[{...test.editions[0],definitionId:'other'}]}]){
+   const missing=fixture.map(t=>t===test?{...t,...change}:t)
+   assert.deepEqual(v16EnrollmentReadiness(battery(missing)),{...expected,available:42,ready:false},test.definitionKey)
+  }
+ }
  assert.equal(v16EnrollmentReadiness(battery([...fixture,{definitionKey:'unknown',editions:[]}])).ready,false)
 })
 test('inline runner accepts only the exact owner, placement, version, language and hash',()=>{

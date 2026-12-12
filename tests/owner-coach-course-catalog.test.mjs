@@ -34,7 +34,7 @@ test('all localized details and launch destinations preserve course and selected
     for (const id of COACH_COURSE_IDS) {
       assert.ok(coachCourseTitle(id,lang))
       assert.equal(isUnifiedMobileDockAppPath(coachCourseDetailsHref(lang,id)),true)
-      assert.equal(unifiedMobileDockActive(coachCourseDetailsHref(lang,id)),'coach')
+      assert.equal(unifiedMobileDockActive(coachCourseDetailsHref(lang,id)),id==='self-discovery'?'tests':'coach')
       assert.equal(coachCourseDetailsHref(lang,id,'sofia'),root+'/my-coach/programs/'+id+'?coach=sofia')
     }
     assert.equal(coachCourseDetailsHref(lang,'business'),coachCourseDetailsHref(lang,'goal'))
