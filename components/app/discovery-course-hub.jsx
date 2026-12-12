@@ -12,6 +12,11 @@ import styles from './self-discovery.module.css'
 const InlineRunner=dynamic(()=>import('./app-workspace').then(m=>m.DiscoveryInlineRunner))
 const CourseProfile=dynamic(()=>import('./discovery-course-profile'))
 const PROFILE_LABEL={ru:'Мой профиль и результаты',en:'My profile and results',es:'Mi perfil y resultados'}
+const OPTIONAL_REFLECTION={
+ ru:{label:'Отдельная практика HH',newTab:'откроется в новой вкладке'},
+ en:{label:'Separate HH reflection',newTab:'opens in a new tab'},
+ es:{label:'Práctica independiente de HH',newTab:'se abre en una pestaña nueva'}
+}
 const ACCESS={
  ru:{available:'Доступно тестов',exercises:'Заданий без тестов',partial:'Доступная часть пройдена',draft:'Тест начат',retaking:'Повторное прохождение начато',language:'Вы начали курс на другом языке. Чтобы сохранить связь с вашими результатами, откройте исходный язык курса.',onboarding:'Завершите настройку кабинета, чтобы начать курс.',offline:'Открыть самостоятельный замер без записи на курс',practiceOnly:'Сейчас на этом языке доступны только задания без тестов. Язык курса закрепляется при записи.'},
  en:{available:'Tests available',exercises:'Non-test activities',partial:'Available activities completed',draft:'Test in progress',retaking:'Retake in progress',language:'You started this course in another language. Open it in its original language to continue with your saved results.',onboarding:'Finish setting up your account to start the course.',offline:'Open a standalone check-in without enrolling',practiceOnly:'Only non-test activities are available in this language. The course language is fixed at enrollment.'},
@@ -137,7 +142,14 @@ export default function DiscoveryCourseHub({locale,outline:previewOutline,releas
   const footer=nav.stage===1?<button className={frameStyles.primary} type="button" onClick={()=>setWelcomed(true)}>{t.next}</button>:selected?<button type="button" className={frameStyles.primary} disabled={busy||!available(selected)} onClick={()=>selected.kind==='assessment'?launch(selected):void command({action:'complete-activity',lessonId:lesson.id,placementId:selected.id,confirmed:true})}>{selected.kind==='assessment'?progress.get(selected.id)?.currentRunId?t.resumeTest:completed(selected)?t.retake:t.startTest:completed(selected)?t.next:t.finish}</button>:<button className={frameStyles.primary} type="button" onClick={()=>{choose(nextLesson);if(!nextLesson)setProfileOpen(true)}}>{nextLesson?t.nextLesson:PROFILE_LABEL[locale]}</button>
   return <DiscoveryGoldenFrame locale={locale} courseTitle={outline.title} title={title} stage={nav.stage} stageLabels={nav.labels} completed={nav.completed} compactCourse namedSteps stepKey={lesson.id+':'+nav.stage} onExit={()=>choose(null)} exitLabel={t.back} exitDisabled={busy} footer={footer} selectableStages={busy?[]:nav.selectableStages} onStageSelect={stage=>{const step=nav.steps[stage-1];if(!step)return;setWelcomed(stage!==1);setActive(step.placementId||null)}}>
    <h1>{nav.stage===1?t.welcome:selected?selected.title:t.results}</h1>
-   {nav.stage===1?<><p>{lesson.title}</p>{lesson.activities.map(a=><p key={a.id}>{a.title} · {t[a.kind]}{!available(a)?' · '+t.unavailable:''}</p>)}</>:selected?<><p>{t[selected.kind]}{selected.tier==='B'?' · '+t.tierB:''}</p>{selected.kind==='assessment'?<><p>{t.questions}: {selected.questionCount}</p><p>{t.privacy}</p></>:<p>{selected.instructions}</p>}</>:<><p>{statusText(nav.coverage)} · {nav.coverage.covered}/{nav.coverage.configured}</p><p>{t.note}</p>{lesson.activities.map(a=><div key={a.id}><strong>{a.title}</strong><p>{activityStatus(a)}</p>{progress.get(a.id)?.linkedResult&&<Link className={styles.refresh} href={businessResultHref(locale,progress.get(a.id).linkedResult.id,lesson.number)} prefetch={false}>{t.result}</Link>}</div>)}</>}
+   {nav.stage===1?<><p>{lesson.title}</p>{lesson.activities.map(a=><div key={a.id}>
+     <p>{a.title} · {t[a.kind]}{!available(a)?' · '+t.unavailable:''}</p>
+     {!available(a)&&a.reflection&&<>
+      <p>{OPTIONAL_REFLECTION[locale].label}</p>
+      <Link className={styles.refresh} href={a.reflection.href} prefetch={false} target="_blank" rel="noopener noreferrer"
+       aria-label={a.reflection.title+' ('+OPTIONAL_REFLECTION[locale].newTab+')'}>{a.reflection.title}</Link>
+     </>}
+    </div>)}</>:selected?<><p>{t[selected.kind]}{selected.tier==='B'?' · '+t.tierB:''}</p>{selected.kind==='assessment'?<><p>{t.questions}: {selected.questionCount}</p><p>{t.privacy}</p></>:<p>{selected.instructions}</p>}</>:<><p>{statusText(nav.coverage)} · {nav.coverage.covered}/{nav.coverage.configured}</p><p>{t.note}</p>{lesson.activities.map(a=><div key={a.id}><strong>{a.title}</strong><p>{activityStatus(a)}</p>{progress.get(a.id)?.linkedResult&&<Link className={styles.refresh} href={businessResultHref(locale,progress.get(a.id).linkedResult.id,lesson.number)} prefetch={false}>{t.result}</Link>}</div>)}</>}
    {alert}
   </DiscoveryGoldenFrame>
  }
