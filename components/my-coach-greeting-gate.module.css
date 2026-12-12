@@ -423,8 +423,16 @@
   background:#17221a;isolation:isolate;
 }
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] :is(.cinemaMedia,.cinemaShade){
-  height:var(--hh-coach-profile-height);
+  /* Cover the visible profile from its top edge. Keep the video frame stable
+     when the course actions expand below it; never stretch it with the card. */
+  inset:0 0 auto;width:100%;height:var(--hh-coach-profile-height);aspect-ratio:auto;
 }
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia{z-index:0}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaShade{z-index:1}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] :is(.cinemaTop,.overlay){position:relative;z-index:2}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .portraitSpace{z-index:3}
+/* An open upward session menu must sit above the portrait/swipe hit area. */
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .overlay:has([data-coach-session-menu]){z-index:4}
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia :global([data-coach-motion-context=greeting]) :is(img,video){
   object-position:center 27%!important;
 }
@@ -494,14 +502,16 @@
 .cinema[data-coach-profile-context='course'] .cinemaTop .videoLabel{flex:1 1 auto;min-width:0;max-width:100%;background:#1e2b22a6;border-color:#ffffff61}
 .cinema[data-coach-profile-context='course'] .player{grid-template-columns:auto minmax(30px,1fr) 44px 44px}
 
-/* 11 Dec owner-approved: portrait profile avatar, centered icon-only Play and independent Replay. */
+/* Owner 11 Dec: identity row and centered icon-only greeting, without changing the media frame. */
 .cinema[data-coach-profile-v2='true'] .coachName{padding-right:0}
 .cinema[data-coach-profile-v2='true'] .coachName>p{padding-right:54px}
-.profileIdentityRow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;width:100%;min-width:0;position:relative;z-index:2}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .portraitSpace{height:max(195px,calc(var(--hh-coach-profile-height) - 394px))}
+.profileIdentityRow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;width:100%;min-width:0;position:relative}
 .profileIdentity{display:flex;align-items:center;gap:7px;min-width:0}
 .cinema[data-coach-profile-v2='true'] .profileIdentityRow .profileIdentity h2{min-width:0;font-size:clamp(23px,6.8vw,43px);overflow-wrap:anywhere;line-height:1.03}
-.profileAvatar{box-sizing:border-box;position:relative;display:grid;place-items:center;flex:0 0 auto;width:clamp(44px,12vw,54px);aspect-ratio:1;border-radius:50%;border:2px solid #f7df9b;background:#263329;color:#fff9e8;padding:0;overflow:hidden;cursor:pointer;font:700 20px/1 Georgia,serif}
+.profileAvatar{box-sizing:border-box;position:relative;display:grid;place-items:center;flex:0 0 auto;width:clamp(44px,12vw,54px);aspect-ratio:1;border-radius:50%;border:2px solid #f7df9b;background:#263329;color:#fff9e8;padding:0;overflow:hidden;cursor:pointer;font:700 20px/1 Georgia,serif;text-decoration:none}
 .profileAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;border-radius:50%}
+.profileAvatar img[hidden]{display:none}
 .cinema[data-coach-profile-v2='true'] .profilePlay{grid-column:2;box-sizing:border-box;width:clamp(64px,21vw,88px);height:clamp(64px,21vw,88px);max-width:none;border:2px solid #f7df9b;padding:0;background:rgba(23,30,22,.76);box-shadow:0 0 14px #f7df9b45;justify-self:center}
 .cinema[data-coach-profile-v2='true'] .profilePlay svg{width:46%;height:46%}
 .cinema[data-coach-profile-v2='true'] .profileReplay{box-sizing:border-box;display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:1px solid #f7df9baa;border-radius:50%;background:rgba(23,30,22,.64);color:#fff9e8;cursor:pointer;backdrop-filter:blur(4px)}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {compileCourseRevision,editCourseRevision,courseActivityCoverage,courseStepNavigation} from '../lib/app/discovery-course-engine.mjs'
+import {compileCourseRevision,editCourseRevision,courseActivityCoverage,courseStepNavigation,discoveryCourseProgress} from '../lib/app/discovery-course-engine.mjs'
 import {compileV16Course,editV16Revision,V16_CATALOG} from '../lib/app/personality-v16-modular.mjs'
 import {compileDiscoveryCourse,discoveryCourseCatalog,discoveryCourseOutline,discoveryCourseReleased} from '../lib/app/discovery-course-registry.mjs'
 
@@ -72,4 +72,67 @@ test('localized outline discloses only metadata; release gate is explicit',()=>{
   assert.equal(leadership.questionCount,4)
  }
  assert.throws(()=>compileDiscoveryCourse('forged'),/UNKNOWN_COURSE/)
+})
+
+
+function businessView(locale,{enrolled=false,completed=[],drafts=[],editionLocale=locale}={}){
+ const outline=discoveryCourseOutline('business-efficiency',locale)
+ const activities=outline.modules.flatMap(m=>m.lessons.flatMap(l=>l.activities))
+ const tests=activities.filter(a=>a.kind==='assessment').map(a=>({
+  placementId:a.id,preferredEditionId:a.hasLocalePin?a.key:null,requestedLanguageAvailable:a.hasLocalePin,
+  editions:[{definitionId:a.key,status:'available',locale:editionLocale}]
+ }))
+ const progress=activities.map(a=>({placementId:a.id,completed:completed.includes(a.id),currentRunId:drafts.includes(a.id)?'ongoing':null}))
+ return discoveryCourseProgress({locale,enrolled,outline,progress,battery:{modules:[{lessons:[{tests}]}]}})
+}
+test('pre-enrollment counts use the admitted exact edition, including a practice-only language',()=>{
+ for(const [locale,count] of [['ru',25],['en',27],['es',0]]){
+  const view=businessView(locale)
+  assert.equal(view.availableTests,count)
+  assert.equal(view.coverage.outstanding,count+16)
+  assert.equal(view.coverage.unavailable,32-count)
+  assert.equal(view.coverage.covered,0)
+  assert.equal(view.next,null)
+ }
+ const mismatched=businessView('ru',{editionLocale:'en'})
+ assert.equal(mismatched.availableTests,0)
+ assert.equal(mismatched.coverage.outstanding,16)
+})
+test('finished available work goes to review, never credits an unavailable test or loops back to it',()=>{
+ const lesson=discoveryCourseOutline('business-efficiency','ru').modules[0].lessons[0]
+ const [held,admitted,practice]=lesson.activities.map(a=>a.id)
+ const started=businessView('ru',{enrolled:true,completed:[admitted]})
+ assert.equal(started.next.lesson.id,lesson.id)
+ assert.equal(started.next.action,'resume')
+ const view=businessView('ru',{enrolled:true,completed:[admitted,practice],drafts:[held]})
+ const row=view.lessons.get(lesson.id)
+ assert.deepEqual(row.drafts,[])
+ assert.equal(row.action,'review')
+ assert.equal(row.coverage.covered,2)
+ assert.equal(row.coverage.complete,false)
+ assert.equal(row.coverage.canAdvance,true)
+ assert.equal(view.next.lesson.number,2)
+})
+test('a draft retake takes priority over an earlier unfinished lesson while the previous result remains counted',()=>{
+ const lessons=discoveryCourseOutline('business-efficiency','ru').modules[0].lessons
+ const target=lessons[2],completed=target.activities.map(a=>a.id)
+ const placement=target.activities.find(a=>a.kind==='assessment'&&a.hasLocalePin).id
+ const prior=lessons[0].activities.find(a=>a.kind==='assessment'&&a.hasLocalePin).id
+ const view=businessView('ru',{enrolled:true,completed:[prior,...completed],drafts:[placement]})
+ assert.equal(view.next.lesson.id,target.id)
+ assert.equal(view.next.action,'resume')
+ assert.deepEqual(view.next.drafts,[placement])
+ assert.equal(view.next.coverage.covered,3)
+ const fresh=businessView('ru',{enrolled:true,completed:[prior,...completed]})
+ assert.equal(fresh.lessons.get(target.id).action,'review')
+ assert.equal(fresh.next.lesson.id,lessons[0].id)
+})
+test('finishing every admitted exercise offers results without marking pending translations as measured',()=>{
+ const completed=discoveryCourseOutline('business-efficiency','es').modules.flatMap(m=>m.lessons.flatMap(l=>l.activities.filter(a=>a.kind!=='assessment').map(a=>a.id)))
+ const view=businessView('es',{enrolled:true,completed})
+ assert.equal(view.next,null)
+ assert.equal(view.coverage.covered,16)
+ assert.equal(view.coverage.unavailable,32)
+ assert.equal(view.coverage.canAdvance,true)
+ assert.equal(view.coverage.complete,false)
 })

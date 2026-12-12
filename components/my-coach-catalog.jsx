@@ -5,6 +5,7 @@ import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
+import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
 import dynamic from 'next/dynamic'
 import { StaticPortrait } from '@/components/static-portrait'
 import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, Layers, BarChart3, Star } from 'lucide-react'
@@ -505,12 +506,14 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
         </div>
         {directoryMode !== 'human' && <>
+        {/* Dynamic responses (including returning visitors) bypass the snapshot Link header. */}
+        {selected.id==='mira' && <link rel="preload" as="image" href="/images/holistic-house/my-coach-motion/mira-still.webp" media="(max-width: 540px)" fetchPriority="high" />}
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
           <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true">
             <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia />
           </div>
           <div className={heroStyles.stageGreeting}>
-            <h2>{selectedName}</h2>
+            <h2><Link href={coachProfileHref(lang,selected.id)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+selectedName}>{selectedName}</Link></h2>
             <p>{selected.id === 'mira' ? programs.mira : localCoachText(selected.role, lang)}</p>
           </div>
           {/* Session anchors load a new document for its microphone and Gemini CSP. */}
@@ -558,6 +561,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               : `/images/holistic-house/my-coach-motion/${id}-still.webp`)
             const railSrcSet=id==='genie'&&!moduleMotion?.poster?stillImage+' 256w, '+MY_COACH_STATIC_ARTWORK.genie512+' 512w':undefined
             const railSizes=railSrcSet?'(max-width: 540px) 80px, 140px':undefined
+            // WebKit can re-request the preloaded backdrop for a lazy rail img.
+            // Only the exact shared asset should join the original request.
+            const sharedBackdrop=selected.id==='mira'&&stillImage==='/images/holistic-house/my-coach-motion/mira-still.webp'
             return <button type="button" key={id} className={heroStyles.railCard}
               aria-pressed={selected.id === id}
               onClick={() => { setActivatedCoach(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
@@ -573,7 +579,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                     alt=""
                     width={288}
                     height={320}
-                    loading="lazy"
+                    loading={sharedBackdrop?'eager':'lazy'}
                     decoding="async"
                     fetchPriority="low"
                   />
@@ -730,13 +736,13 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                 <span className={styles.avatarSymbol} data-palette={persona.palette}>{persona.symbol}</span>
               </div>
               <div className={styles.cardBody}>
-                <h2>{localCoachText(persona.name, lang)}</h2>
+                <h2><Link href={coachProfileHref(lang,persona.id)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+localCoachText(persona.name,lang)}>{localCoachText(persona.name, lang)}</Link></h2>
                 <p className={styles.role}>{localCoachText(persona.role, lang)}</p>
                 <div className={styles.cardTags}>
                   <span>{categories[persona.topic]}</span>
                   {persona.related.slice(0, 2).map(tag => <span key={tag}>{categories[tag]}</span>)}
                 </div>
-                <p className={styles.cardMeta}><Sparkles size={13} aria-hidden="true" /> {d.aiPersona} <span aria-hidden="true">·</span> {d.language}</p>
+                <p className={styles.cardMeta}><Sparkles size={13} aria-hidden="true" /> {d.aiPersona} <span aria-hidden="true">·</span> {d.language} · <Link href={coachProfileHref(lang,persona.id)} prefetch={false} style={{color:'inherit'}}>{t.profile}</Link></p>
                 <div className={styles.cardFooter}>
                   <button type="button" className={styles.viewProfile} onClick={() => choose(persona.id)}
                     aria-expanded={isExpanded} aria-controls={'my-coach-profile-' + persona.id}>{d.showProfile}</button>
@@ -869,7 +875,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <article className={styles.cardSelected} data-my-coach-human-card="andrey-litvinov">
             <div className={styles.humanPortrait}>
               <StaticPortrait src="/images/holistic-house/andy-about.png" width={320} height={380}
-                alt={h.name} sizes="(max-width: 540px) 100px, 136px" loading="lazy" />
+                alt={h.name} sizes="(max-width: 540px) 100px, 136px" loading="lazy" maxVariantWidth={640} />
             </div>
             <div className={styles.cardBody}>
               <h2>{h.name}</h2>

@@ -2,8 +2,10 @@
 
 import {useEffect,useState} from 'react'
 import {Sparkles} from 'lucide-react'
+import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
+import {stagedAuditionHref,selectStagedAuditionPersona} from '@/lib/coaching/staged-audition-navigation.mjs'
 
 const copy={
  ru:{intro:'Знакомство',show:'О коуче',close:'Свернуть',status:'Живые сессии пока недоступны',archetype:'Архетип',style:'Стиль',work:'Подход',listen:'Аудиоприветствие',unavailable:'Запись пока недоступна. Текст приветствия — ниже.',textOnly:'На этом языке пока доступен только текст.'},
@@ -49,6 +51,26 @@ function EditorialMotion({preview}){
   aria-hidden="true" style={{width:'100%',maxHeight:320,aspectRatio:'1 / 1',objectFit:'cover',borderRadius:12,display:'block',marginBottom:12}}/>
 }
 
+// Only query the existing verified-owner discovery endpoint when an editorial
+// profile is expanded. Never infer authorization from the URL or show a
+// public-session CTA for a held character. No mint or mic on card open.
+function OwnerAuditionLink({locale,personaId}){
+ const href=stagedAuditionHref(locale,personaId)
+ const [allowed,setAllowed]=useState(false)
+ useEffect(()=>{
+  if(!href)return
+  const controller=new AbortController()
+  setAllowed(false)
+  fetch('/api/app/my-coach/native-live-token?mode=coach-audition',{credentials:'same-origin',cache:'no-store',signal:controller.signal})
+   .then(async response=>response.ok?response.json():null)
+   .then(data=>{if(!controller.signal.aborted&&data?.accountId&&selectStagedAuditionPersona(data.choices?.[locale],personaId)===personaId)setAllowed(true)})
+   .catch(()=>{})
+  return()=>controller.abort()
+ },[href,locale,personaId])
+ if(!href||!allowed)return null
+ return <p><a className={styles.cardButton} href={href} data-my-coach-owner-audition={personaId}>{locale==='ru'?'Пробный живой диалог (владелец)':'Live voice test (owner)'}</a></p>
+}
+
 export default function MyCoachEditorialCard({preview,locale,categories,open=false,onToggle}){
  const c=copy[locale]||copy.en
  const {portrait,onError}=useDirectoryPortrait(preview)
@@ -61,11 +83,11 @@ export default function MyCoachEditorialCard({preview,locale,categories,open=fal
     style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}}/>}
   </div>
   <div className={styles.cardBody}>
-   <h2>{preview.name}</h2><p className={styles.role}>{preview.role}</p>
+   <h2><a href={coachProfileHref(locale,preview.id)} style={{color:'inherit'}}>{preview.name}</a></h2><p className={styles.role}>{preview.role}</p>
    <div className={styles.cardTags}>{[preview.topic,...preview.related.slice(0,2)].map(topic=><span key={topic}>{categories[topic]}</span>)}</div>
    <p className={styles.cardMeta}><Sparkles size={13} aria-hidden="true"/>{c.intro}</p>
    <div className={styles.cardFooter}><button type="button" className={styles.cardButton} id={id+'-toggle'} aria-expanded={open} aria-controls={id+'-profile'} onClick={onToggle}>{open?c.close:c.show}</button></div>
-   <p className={styles.cardMeta} style={{marginTop:8}}>{c.status}</p>
+   <p className={styles.cardMeta} style={{marginTop:8}}><a href={coachProfileHref(locale,preview.id)} style={{color:'inherit'}}>{({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[locale]}</a> · {c.status}</p>
   </div>
   {open&&<section className={styles.profile} id={id+'-profile'} aria-label={preview.name}>
    <EditorialMotion key={preview.id} preview={preview}/>
@@ -80,6 +102,7 @@ export default function MyCoachEditorialCard({preview,locale,categories,open=fal
     {preview.audio&&!audioFailed?<audio controls preload="none" src={preview.audio} onError={()=>setAudioFailed(true)} aria-label={c.listen} style={{width:'100%',maxWidth:'100%',marginTop:8}}/>:<p>{audioFailed?c.unavailable:c.textOnly}</p>}
     <p>{preview.greeting}</p>
    </div>
+   <OwnerAuditionLink key={locale+':'+preview.id} locale={locale} personaId={preview.id}/>
    <p className={styles.sessionNote}>{c.status}</p>
   </section>}
  </article>

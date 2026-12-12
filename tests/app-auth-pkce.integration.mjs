@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { NextRequest, NextResponse } from 'next/server.js'
 import { createRequestAuth } from '../lib/app/session.js'
 import { getAppConfig } from '../lib/app/config.js'
+import {coachOnboardingReturn} from '../lib/app/page-auth-continuation.mjs'
 
 const origin = 'https://app.example.invalid'
 const config = { supabaseUrl: 'https://provider.example.invalid', publishableKey: 'synthetic-key', test: false }
@@ -99,7 +100,11 @@ routeSource = routeSource
   .replace(/import \{ createAppRepository \} from '@\/lib\/app\/repository'/,
     'export const accountWrites = []; export let syntheticOnboardingState = "active"; export const setSyntheticOnboardingState = value => { syntheticOnboardingState = value }; const createAppRepository = () => ({ensureAccount: async actor => { accountWrites.push(actor.id); return { onboardingState: syntheticOnboardingState } }})')
   .replace(/import \{ consumeRate,\s*consumeRateBatch,\s*transaction \} from '@\/lib\/app\/database'/,
-    'const consumeRate = async () => {}; const consumeRateBatch = async () => { throw new Error("UNEXPECTED_RATE_BATCH") }; const transaction = async () => { throw new Error("UNEXPECTED_TRANSACTION") }')
+    `const consumeRate = async () => {}; const consumeRateBatch = async () => { throw new Error("UNEXPECTED_RATE_BATCH") }
+    const transaction = async (config,actor,run) => run({query:async (sql,args) => {
+      if(sql!=="select onboarding_state from app.accounts where id=$1 and status='active'"||args.length!==1||args[0]!==actor.id)throw new Error("UNEXPECTED_TRANSACTION")
+      return {rows:[{onboarding_state:syntheticOnboardingState}]}
+    }})`)
   .replace(/import \{ operationHash \} from '@\/lib\/app\/crypto'/, 'const operationHash = () => { throw new Error("UNEXPECTED_OPERATION_HASH") }')
   .replace("await import('@/lib/holistic-support/intelligence-plan.mjs')", `await import('${new URL('../lib/holistic-support/intelligence-plan.mjs', import.meta.url)}')`)
   .replace("const { loadMeditationDiscovery } = await import('@/lib/holistic-support/meditation-discovery-server')", `const loadMeditationDiscovery = async () => ({ videos: ${JSON.stringify(meditationFixture)}, publishedSourceIds: ['HqfixazXqRY'] })`)
@@ -197,6 +202,89 @@ async function routeCallback(flow, cookies, options={}) {
   const req = new NextRequest(url, {headers:{cookie:cookies.map(c=>`${c.name}=${encodeURIComponent(c.value)}`).join('; ')}})
   return route.GET(req,{params:Promise.resolve({path:['auth','callback']})})
 }
+for(const locale of ['en','ru','es'])for(const [continuation,source,setupHint] of [
+  ['business-efficiency-daybook','courses/business-efficiency?lesson=14','programLesson=14'],
+  ['self-discovery-v13-daybook','self-discovery?version=13&tab=results','programTab=results'],
+])for(const state of ['active','new','pending']){
+  test('course OAuth preserves '+continuation+' in '+locale+' for '+state+' accounts',async t=>{
+    const returnPath='/'+locale+'/app/daybook/'+source
+    route.setSyntheticOnboardingState(state)
+    try{
+      const flow=await routeStart([],null,continuation,{locale,returnPath})
+      assert.equal(flow.callback.searchParams.get('continue'),continuation)
+      assert.equal(flow.callback.searchParams.get('returnPath'),returnPath)
+      provider(t,flow.challenge)
+      const response=await routeCallback(flow,flow.cookies)
+      assert.equal(response.status,303)
+      const expected=state==='active'?returnPath+'&hh_resume='+continuation
+        : '/'+(locale==='es'?'en':locale)+'/app/portrait?afterSignIn='+continuation+'&programLocale='+locale+'&'+setupHint
+      assert.equal(response.headers.get('location'),origin+expected)
+    }finally{route.setSyntheticOnboardingState('active')}
+  })
+}
+
+for(const locale of ['ru','en','es'])test('new My Coach OAuth account returns to the original action after Cabinet setup in '+locale,async t=>{
+  const returnPath='/'+locale+'/coaching/sessions?coach=harry&greetingProgram=clarity&greetingTopic=introductory'
+  route.setSyntheticOnboardingState('new')
+  try{
+    const flow=await routeStart([],null,'my-coach-action',{locale,returnPath})
+    provider(t,flow.challenge)
+    const response=await routeCallback(flow,flow.cookies)
+    assert.equal(response.status,303)
+    const setup=new URL(response.headers.get('location'))
+    assert.equal(setup.origin,origin)
+    assert.equal(setup.pathname,'/'+(locale==='es'?'en':locale)+'/app/portrait')
+    assert.equal(setup.searchParams.get('afterSignIn'),'my-coach')
+    assert.equal(coachOnboardingReturn(setup.searchParams),returnPath+'&hh_resume=my-coach-action')
+    const cookie=response.cookies.getAll().filter(c=>c.value).map(c=>c.name+'='+encodeURIComponent(c.value)).join('; ')
+    const status=async()=>route.GET(new NextRequest(origin+'/api/app/auth/status?view=my-coach',{headers:{cookie}}),{params:Promise.resolve({path:['auth','status']})})
+    const changed=await route.GET(new NextRequest(origin+'/api/app/auth/status?view=my-coach',{headers:{cookie,'X-HH-Account-ID':'10000000-0000-4000-8000-000000000002'}}),{params:Promise.resolve({path:['auth','status']})})
+    assert.equal(changed.status,409)
+    assert.deepEqual(await changed.json(),{error:'ACCOUNT_CHANGED'})
+    for(const state of ['new','active']){
+      route.setSyntheticOnboardingState(state)
+      const checked=await status()
+      assert.equal(checked.status,200)
+      assert.match(checked.headers.get('cache-control'),/no-store/)
+      assert.deepEqual(await checked.json(),{authenticated:true,onboardingState:state})
+    }
+    route.setSyntheticOnboardingState('deletion_requested')
+    assert.equal((await status()).status,403)
+  }finally{route.setSyntheticOnboardingState('active')}
+})
+
+test('My Page returns the owner to the selected Spanish settings panel after Google',async t=>{
+  const flow=await routeStart([],null,'my-coach-action',{locale:'es',returnPath:'/es/my-page?tab=my-settings'})
+  provider(t,flow.challenge)
+  const response=await routeCallback(flow,flow.cookies)
+  assert.equal(response.headers.get('location'),origin+'/es/my-page#my-settings')
+})
+
+test('Cabinet onboarding and settings cannot submit a form from a different or missing account', async t=>{
+  const flow=await routeStart([],null,'my-coach-action',{locale:'ru',returnPath:'/ru/my-coach'})
+  provider(t,flow.challenge)
+  const response=await routeCallback(flow,flow.cookies)
+  const cookie=response.cookies.getAll().filter(c=>c.value).map(c=>c.name+'='+encodeURIComponent(c.value)).join('; ')
+  for(const endpoint of ['onboarding','preferences']){
+    for(const extra of [{},{'x-hh-account-id':'10000000-0000-4000-8000-000000000002'}]){
+      const req=new NextRequest(origin+'/api/app/'+endpoint,{method:'POST',
+        headers:{origin,cookie,'content-type':'application/json',...extra},body:JSON.stringify({adult:true,necessary:true})})
+      const denied=await route.POST(req,{params:Promise.resolve({path:[endpoint]})})
+      assert.equal(denied.status,409)
+      assert.equal((await denied.json()).error,'ACCOUNT_CHANGED')
+    }
+  }
+})
+
+test('active My Coach OAuth account skips setup and cancellation never resumes',async t=>{
+  const flow=await routeStart([],null,'my-coach-action',{locale:'ru',returnPath:'/ru/my-coach'})
+  provider(t,flow.challenge)
+  const response=await routeCallback(flow,flow.cookies)
+  assert.equal(response.headers.get('location'),origin+'/ru/my-coach?hh_resume=my-coach-action')
+  const cancelled=await routeCallback(flow,flow.cookies,{cancelled:true})
+  assert.equal(cancelled.headers.get('location'),origin+'/ru/my-coach?auth=cancelled')
+})
+
 test('real Google OAuth returns to the exact master chat after a mobile sign-in',async t=>{
   const flow=await routeStart([],null,'direct-messages',{locale:'ru',recipientSlug:'master-anna'})
   assert.equal(flow.callback.searchParams.get('continue'),'direct-messages')

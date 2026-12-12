@@ -17,6 +17,30 @@ test('independent coaching runs use total server time and do not show ready unst
 
 import {getCourseProgram} from '../lib/inner-growth/course-programs.js'
 import {readFileSync} from 'node:fs'
+test('My Page requires onboarding for reads and writes, then uses the chosen profile name',async()=>{
+ const source=readFileSync(new URL('../lib/app/my-page.js',import.meta.url),'utf8')
+ const actor={id:'owner',displayName:'OAuth name'}
+ const run=async(state,action=null)=>{
+  let calls=0
+  const query=async(sql,args)=>{
+   assert.equal(args[0],actor.id)
+   if(++calls===1){
+    assert.match(sql,/select onboarding_state,display_name from app.accounts where id=\$1 and status='active' for share/)
+    return {rows:state?[{onboarding_state:state,display_name:'Chosen name'}]:[]}
+   }
+   assert.equal(state,'active')
+   return {rows:sql.includes('count(*)')?[{n:0}]:[]}
+  }
+  const repo=Function('transaction','randomBytes','AppError',source.replace(/^import .*$/gm,'').replace(/^export /gm,'')+'\nreturn {getMyPage,changeMyPage}')(
+    async(_,user,read)=>{assert.equal(user,actor);return read({query})},()=>Buffer.alloc(4),Error)
+  return action?repo.changeMyPage({},actor,{action}):repo.getMyPage({},actor)
+ }
+ for(const action of [null,'addPost']){
+  await assert.rejects(run('new',action),/CONSENT_REQUIRED/)
+  await assert.rejects(run(null,action),/ACCOUNT_UNAVAILABLE/)
+ }
+ assert.equal((await run('active')).suggested.name,'Chosen name')
+})
 test('My Page is the private course hub; real goal selection and saved lesson routing survive',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const courses=read('components/app/my-page-courses.jsx'),goal=read('components/app/profile-goal-console.jsx'),dashboard=read('components/app/profile-space-dashboard.jsx'),dock=read('lib/unified-mobile-dock.mjs')
@@ -55,6 +79,9 @@ test('My Page keeps public navigation available during private API errors withou
  assert.match(profile, /<Link href=\{'\/'\+language\+'\/holistic-support\/mandala'\}[^>]*data-my-page-my-video>/)
 })
 
+import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
+import {programDaybookPath} from '../lib/app/program-daybook-entry.mjs'
+import {safePageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
 import {summarizeDiscoveryCoverage} from '../lib/app/my-page-courses.mjs'
 test('Self Discovery catalogue coverage is ongoing, private and based on actual measurements',()=>{
  assert.equal(summarizeDiscoveryCoverage({done:0,total:100,axes:0,attempts:0}),null)
@@ -72,10 +99,36 @@ test('Self Discovery is an independent expandable cabinet course and shows measu
  assert.ok(source.includes("COACH_COURSE_IDS.map(id=>"))
  assert.ok(source.includes("coachCourseEntryHref(lang,id)"))
  assert.ok(source.includes('Test catalogue coverage'))
- assert.ok(view.includes("href:root+'/app/daybook/self-discovery?theme=all&view=results'"))
+ assert.ok(view.includes("historyHref:root+'/app/daybook/self-discovery?theme=all&view=results'"))
  assert.ok(source.includes('return expand(c.key,view,c.percent,status,label,content,c.kind)'))
 })
 
+
+test('My Courses offers both assessments during goal errors and keeps course results separate from full history',()=>{
+ const ui=readFileSync(new URL('../components/app/my-page-courses.jsx',import.meta.url),'utf8')
+ assert.ok(ui.includes('const canExplore=Boolean(current&&goalSnapshot)'))
+ assert.ok(ui.includes('canExplore&&!current.partial&&!goalSnapshot.error&&<p'))
+ const source=readFileSync(new URL('../components/app/my-page-course-view.js',import.meta.url),'utf8')
+ const courseView=Function('coachCourseEntryHref','BookOpen',source.replace(/^import .*$/gm,'').replace(/^export /gm,'')+'\nreturn courseView')(coachCourseEntryHref,()=>null)
+ assert.ok(ui.includes('const action=<Link href={view.href}'))
+ assert.ok(ui.includes("href={view.href+'&tab=results'} prefetch={false}>{assessment.results}"))
+ assert.ok(ui.includes("href={view.historyHref} prefetch={false}>{assessment.history}"))
+ assert.ok(ui.includes("key:'new:business-efficiency',art:'business',title:assessment.business,detail:assessment.detail,href:programDaybookPath(lang,'business-efficiency')"))
+ for(const locale of ['ru','en','es']){
+  const discovery=coachCourseEntryHref(locale,'self-discovery')
+  const business=programDaybookPath(locale,'business-efficiency')
+  const card=courseView(summarizeDiscoveryCoverage({done:3,total:130,axes:2,attempts:4}),locale)
+  assert.equal(card.href,discovery)
+  assert.ok(card.detail.includes('3/130'))
+  assert.equal(card.historyHref,'/'+locale+'/app/daybook/self-discovery?theme=all&view=results')
+  assert.equal(discovery,programDaybookPath(locale,'self-discovery-v13'))
+  assert.equal(discovery,'/'+locale+'/app/daybook/self-discovery?version=13')
+  assert.equal(business,'/'+locale+'/app/daybook/courses/business-efficiency')
+  assert.equal(safePageAuthReturnPath(discovery+'&tab=results','self-discovery-v13-daybook',locale),true)
+  assert.equal(safePageAuthReturnPath(business,'business-efficiency-daybook',locale),true)
+  assert.notEqual(business,programDaybookPath(locale,'business'))
+ }
+})
 
 test('Spanish public program discovery stays localized without changing private cabinet bookmarks',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
