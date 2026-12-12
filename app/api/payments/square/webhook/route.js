@@ -7,6 +7,7 @@ import {
   squareWebhookValid, paymentIdFromSquareEvent,
 } from '@/lib/commerce/square-gateway'
 import { squareCartService } from '@/lib/commerce/square-cart-service'
+import { coachPackWebhook } from '@/lib/app/coach-video-commerce-store'
 
 export const runtime = 'nodejs'
 export const preferredRegion = 'yul1'
@@ -46,8 +47,10 @@ export async function POST(request) {
     catch { throw new AppError('SQUARE_WEBHOOK_INVALID', 400) }
     const paymentId = paymentIdFromSquareEvent(event, square)
     if (!paymentId) return NextResponse.json({ received: true, handled: false }, { headers: PRIVATE_HEADERS })
-    const result = await squareCartService(getAppConfig(), square).verifiedWebhookEvent(event, paymentId)
-    return NextResponse.json({ received: true, handled: result.handled }, { headers: PRIVATE_HEADERS })
+    const config = getAppConfig()
+    const result = await squareCartService(config, square).verifiedWebhookEvent(event, paymentId)
+    const handled = result.handled || await coachPackWebhook(config, square, paymentId)
+    return NextResponse.json({ received: true, handled }, { headers: PRIVATE_HEADERS })
   } catch (error) {
     const safe = safeError(error)
     return NextResponse.json({ error: safe.code }, { status: safe.status, headers: PRIVATE_HEADERS })
