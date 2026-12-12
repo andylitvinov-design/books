@@ -96,6 +96,13 @@ test('direct Express entry skips only presentation and preserves account, course
   assert.deepEqual(select({entryPending:true}),[])
   assert.deepEqual(select({accountSaving:false}),['authorize'])
   assert.deepEqual(select({courseRunId:'other'}),[])
+  const opened=[]
+  const withOtherDraft={savedSessions:[{courseSessionId:'introductory'}],resumeControl:true,
+   setResumePickerOpen:value=>opened.push(value),setAudioActive:()=>{},setPhase:()=>{},onStart:()=> 'pending'}
+  select(withOtherDraft)
+  assert.deepEqual(opened,[],'pending confirmation owns input even if another lesson was saved')
+  attempt({...moduleScope,...withOtherDraft},{autoEnterModule:true},{kind:'choose'},moduleId)
+  assert.deepEqual(opened,[true],'an explicit draft chooser remains available')
   const moduleStart=select()[0]
   assert.equal(moduleStart.courseSessionId,moduleId)
   assert.equal(moduleStart.autoEnterModule,true)
@@ -108,6 +115,18 @@ test('direct Express entry skips only presentation and preserves account, course
   assert.equal(attempt({readyForLive:false}, {startVoice:true})[0].liveConsent,false)
   assert.equal(attempt({selectedTopic:'clarity_day_2'}, {startVoice:true})[0].liveConsent,false)
  }
+})
+
+test('a saved-session dialog cannot keep the recovery panel inert',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx'),live=read('components/my-coach-live-dialogue.jsx')
+ assert.match(live,/<MyCoachGreetingGate [^>]*entryRecoveryVisible=\{entryRecoveryVisible\}/)
+ const condition=greeting.match(/\{(resumePickerOpen[^{}]+)&&<dialog ref=\{resumePanel\}/)?.[1]
+ assert.ok(condition)
+ const mounted=Function('resumePickerOpen','entryRecoveryVisible','resumeControl','return '+condition)
+ assert.equal(mounted(true,false,true),true)
+ assert.equal(mounted(true,true,true),false)
+ assert.equal(mounted(true,false,false),false)
+ assert.ok(greeting.includes('if(entryRecoveryVisible){setResumePickerOpen(false);return}'))
 })
 
 test('coach auth reuses verified status and Google PKCE, and returns to the exact first-party source',()=>{
