@@ -888,7 +888,7 @@ export default function AppWorkspace({ locale, path = [] }) {
         </nav>
       )}
       {data.account.onboardingState !== 'active' ? (
-        <Preferences key={data.account.id} data={data} locale={locale} onboarding presentationLocale={locale==='en'&&page==='portrait'&&searchParams.get('coachLocale')==='es'&&coachOnboardingReturn(searchParams)?'es':locale} onDone={async()=>{
+        <Preferences key={data.account.id} data={data} locale={locale} presentationLocale={locale==='en'&&page==='portrait'&&searchParams.get('coachLocale')==='es'&&coachOnboardingReturn(searchParams)?'es':locale} onboarding onDone={async()=>{
           // Only a successful server-authenticated bootstrap after consent
           // completion can offer installation. Never show it on failed login,
           // unfinished onboarding, or a stale/different account.
