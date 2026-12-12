@@ -1,0 +1,5 @@
+# Erotic Fantasies discovery and owner access contract
+
+The existing 8 x 25-minute adult educational curriculum is discoverable as a first-class product and opens its actual guest exercises. Planned USD 40 is not a checkout SKU. Private educational content uses existing separate topic/practice/storage consent, no provider or intimate free-text path.
+
+Owner requested all paid programs free for verified administrator. The existing #6305 native owner Free entitlement is independent of purchases; paid course checkout and fulfillment registry are empty and the course adapters remain held. For each future released paid program, its server-owned admission adapter must distinguish verified account-bound site administrator from a normal purchaser, waive only the course payment, never create a fake receipt, preserve adult and scope consent, course release, provider and privacy gates, and keep unbilled provider routing. This change does not grant or claim paid AI admission or alter any entitlement. Do not use client role claims or generic 20-minute text-recording modules to bypass the reserved adult program gates.

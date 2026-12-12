@@ -186,7 +186,7 @@ const landingCourseGroups = {
   all:['express-relax','basic-coaching'],
   relax:['express-relax','advanced-anti-stress'],
   business:['basic-coaching','dreams-coaching'],
-  pro:['bright-mind-coaching','personality-assessment'],
+  pro:['bright-mind-coaching','personality-assessment','erotic-fantasies'],
 }
 const landingCourseNames = {
   en:{'express-relax':'Express Relax','basic-coaching':'Express Coaching','advanced-anti-stress':'Advanced Relax'},
@@ -195,7 +195,7 @@ const landingCourseNames = {
 }
 const landingCourseArt = {
   'express-relax':'lotus','basic-coaching':'stones','advanced-anti-stress':'stones',
-  'dreams-coaching':'mountain','bright-mind-coaching':'mountain','personality-assessment':'lotus',
+  'dreams-coaching':'mountain','bright-mind-coaching':'mountain','personality-assessment':'lotus','erotic-fantasies':'lotus',
 }
 const landingKindIcons={all:Layers,relax:Flower2,business:BarChart3,pro:Star}
 const landingTopics={relax:['resilience','relationships','habits'],business:['career','decisions']}

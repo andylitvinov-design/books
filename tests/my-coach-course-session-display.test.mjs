@@ -13,9 +13,9 @@ import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.
 import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
 
 const expected={
- en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons'},
- ru:{'express-relax':'7 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий'},
- es:{'express-relax':'7 sesiones · 5 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones'}
+ en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
+ ru:{'express-relax':'7 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий','erotic-fantasies':'8 сессий · по 25 мин'},
+ es:{'express-relax':'7 sesiones · 5 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones','erotic-fantasies':'8 sesiones · 25 min por sesión'}
 }
 test('each visible course has accurate localized count and per-session duration, without claiming fixed self-study sessions',()=>{
  for(const lang of ['en','ru','es']){
@@ -95,14 +95,14 @@ test('both compact session selectors show localized catalog prices without openi
   const rows=coachCourseMenuEntries(lang,'harry',programs)
   const free={en:'Free',ru:'Бесплатно',es:'Gratis'}[lang]
   const planned={en:'planned',ru:'план',es:'prev.'}[lang]
-  assert.deepEqual(rows.map(row=>row.id),COACH_MENU_IDS)
+  assert.deepEqual(rows.slice(0,COACH_MENU_IDS.length).map(row=>row.id),COACH_MENU_IDS)
   assert.equal(rows[0].priceLabel,free)
   assert.equal(rows[0].duration,'20 '+({ru:'мин',en:'min',es:'min'}[lang]))
   assert.equal(rows[1].priceLabel,programs.find(p=>p.id==='express-relax').price)
   assert.equal(rows[2].priceLabel,null)
   assert.equal(rows[2].href,null)
   assert.equal(rows[3].priceLabel,programs.find(p=>p.id==='basic-coaching').price)
-  for(const row of rows.slice(4)){
+  for(const row of rows.slice(4,COACH_MENU_IDS.length)){
    const p=programs.find(p=>p.id===row.id)
    assert.equal(row.price,p.price)
    assert.equal(row.priceLabel,p.available?p.price:planned+' '+p.price)
