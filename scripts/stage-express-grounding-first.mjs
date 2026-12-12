@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync,spawnSync} from 'node:child_process';
+throw Error('STAGING HOLD: owner five-stage opening and body-assessment Director/pacer integration must be reconciled with #6612 before staging. Do not bypass.');
 const args=process.argv.slice(2),root=resolve(args[0]??'.'),source=args[1],here=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 if(!/^[0-9a-f]{40}$/.test(source??''))throw Error('usage: node stage-express-grounding-first.mjs <worktree> <local-content-commit-sha> [--write]');
 const git=(...a)=>execFileSync('git',a,{cwd:root,encoding:'utf8'}).trim();
