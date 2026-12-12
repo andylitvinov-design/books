@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {assertPublicMyCoachFirstFrame} from '../lib/public-home-css-delivery.mjs';
 
-function frame({eager=true, overlay=false, heading=true}={}) {
+function frame({eager=true, overlay=false, heading=true,src="/images/mira.webp"}={}) {
  const node=(tag,attrs={},children=[])=>{
   const out={tagName:tag,attrs:Object.entries(attrs).map(([name,value])=>({name,value})),childNodes:children};
   for(const child of children)child.parentNode=out;
   return out;
  };
- const portrait=node('img',{src:'/images/mira.webp',loading:eager?'eager':'lazy',fetchpriority:'high'});
+ const portrait=node('img',{src,loading:eager?'eager':'lazy',fetchpriority:'high'});
  return node('body',{},[
   ...(overlay?[node('main',{class:'holistic-house-loading-scene_scene__cf8'})]:[]),
   node('main',{'data-my-coach-catalog':''},[
@@ -20,7 +20,7 @@ function frame({eager=true, overlay=false, heading=true}={}) {
 }
 test('snapshot can show the original first frame without route JavaScript',()=>{
  for(const lang of ['en','ru','es']) {
-  assert.doesNotThrow(()=>assertPublicMyCoachFirstFrame(lang,()=>frame()));
+  assert.equal(assertPublicMyCoachFirstFrame(lang,()=>frame()),"/images/mira.webp");
  }
  for(const [,args] of Object.entries({overlay:{overlay:true},lazy:{eager:false},placeholder:{heading:false}}))
   assert.throws(()=>assertPublicMyCoachFirstFrame('',()=>frame(args)),/snapshot/);
@@ -30,12 +30,12 @@ test('large directory portrait is an independent static derivative with original
  const read=path=>readFile(new URL('../'+path,import.meta.url));
  const [img,registry,card]=await Promise.all([
   read('public/images/holistic-house/my-coach-motion/carmen-directory-456-v1.webp'),
-  read('lib/coaching/editorial-coach-previews.mjs'),
+  read('lib/coaching/coach-modules/carmen/public.mjs'),
   read('components/my-coach-editorial-card.jsx')
  ]);
  assert.equal(img.toString('ascii',8,12),'WEBP');
  assert.ok(img.length<50_000);
- assert.match(registry.toString(),/CARMEN_REVIEW_MEDIA[\s\S]*carmen-directory-456-v1\.webp/);
+ assert.match(registry.toString(),/CARMEN_MEDIA_STAGED[\s\S]*directoryPortrait:[^,]*carmen-directory-456-v1\.webp/);
  assert.match(card.toString(),/compactPortrait\|\|preview\.portrait/);
  assert.match(card.toString(),/width=\{136\} height=\{152\} loading="lazy"/);
 });
@@ -55,4 +55,25 @@ test('contact links are loaded only after opening the existing people-card contr
  assert.match(catalog,/dynamic\(\s*\(\) => import\('\.\/mandatory-messenger-actions'\)\.then\(module => module\.MandatoryMessengerActions\),\s*\{ ssr: false \}/);
  assert.match(catalog,/aria-expanded=\{humanContactOpen\}\s+aria-controls="my-coach-human-andrey-channels"/);
  assert.match(catalog,/hidden=\{!humanContactOpen\}[\s\S]*\{humanContactOpen && <MyCoachMessengerActions locale=\{lang\} whatsappUrl=\{humanMessageUrl\}\s*telegramUrl=\{telegramEnquiryUrlFromWhatsApp\(humanMessageUrl\)\}\s*label=\{h.contactLabel\} compact \/>\}/);
+});
+
+test('only local public, optimized first-frame paths can become HTTP preload links',()=>{
+ for(const src of ['//external.test/test.webp','/images/../bad.webp','/images/a.webp>','/images/a.webp?x=1','/images/original.png','/images/a.webp\r\nLink: bad']){
+  assert.throws(()=>assertPublicMyCoachFirstFrame('',()=>frame({src})),/snapshot/);
+ }
+});
+
+test('shared 404 recovery links need no client navigation bundle',async()=>{
+ const page=await readFile(new URL('../app/not-found.tsx',import.meta.url),'utf8');
+ assert.doesNotMatch(page,/from ['"]next\/link['"]|<Link\b/);
+ assert.match(page,/<a href=\{homePath\}>/);
+ assert.match(page,/href=\{href\} lang=\{lang\}/);
+});
+
+test('public directory cards defer per-card observers and the presentation lookup',async()=>{
+ const source=await readFile(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8');
+ assert.match(source,/presentationActive\?stagedV8Presentation/);
+ assert.match(source,/if\(!requestPoster\)return\s+const preference=window\.matchMedia/);
+ assert.match(source,/if\(!requestPoster\)return\s+const onVisibility=/);
+ assert.match(source,/if\(!requestPoster\)return\s+const node=containerRef\.current/);
 });

@@ -869,7 +869,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <article className={styles.cardSelected} data-my-coach-human-card="andrey-litvinov">
             <div className={styles.humanPortrait}>
               <StaticPortrait src="/images/holistic-house/andy-about.png" width={320} height={380}
-                alt={h.name} sizes="(max-width: 540px) 100px, 136px" loading="lazy" />
+                alt={h.name} sizes="(max-width: 540px) 100px, 136px" loading="lazy" maxVariantWidth={640} />
             </div>
             <div className={styles.cardBody}>
               <h2>{h.name}</h2>

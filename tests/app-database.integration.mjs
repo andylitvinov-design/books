@@ -2921,3 +2921,9 @@ test('Business course uses real private assignment, immutable revision and linke
   assert.deepEqual(permissions,{direct_insert:false,backend_update:false,backend_delete:false})
  }finally{await db.end()}
 })
+
+// Actual V16 release admission and real isolated DB persistence.
+test('V16 Russian release: exact registered forms, held forms, enrollment, scoring and retake',async()=>{
+ const {verifyV16ActualReleaseAdmission}=await import('./helpers/v16-actual-release-admission-db.mjs')
+ await verifyV16ActualReleaseAdmission(config,repo)
+})

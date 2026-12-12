@@ -60,7 +60,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   useEffect(()=>{if(sessionContext||context==='greeting')void loadReactionDirector().catch(()=>{})},[sessionContext,context])
   const presentationActive=isCoachPresentationContext(context,presentationLoop)
   const pinnedPresentation=useMemo(()=>presentationActive?protectedCoachPresence(personaId,REACTION_V4_RELEASED):null,[presentationActive,personaId])
-  const presentation=useMemo(()=>stagedV8Presentation(personaId,REACTION_V4_RELEASED,qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,pinnedPresentation)),[pinnedPresentation,personaId])
+  const presentation=useMemo(()=>presentationActive?stagedV8Presentation(personaId,REACTION_V4_RELEASED,qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,pinnedPresentation)):null,[presentationActive,pinnedPresentation,personaId])
   // Owner 2026-11-28: original acting is additive, never replaced by HD.
   // Play the exact approved opening once, then the current screened HD loop.
   // Native resolution is not an eligibility criterion for a pinned original.
@@ -151,6 +151,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const mediaIdentity=isModuleMotion?src:presentationActive?personaId+'-presentation':released?.anchorHash||src
 
   useLayoutEffect(()=>{
+    if(!requestPoster)return
     const preference=window.matchMedia?.('(prefers-reduced-motion: reduce)')
     const sync=()=>setMotionAllowed(!preference?.matches)
     sync()
@@ -160,14 +161,16 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
       if(preference?.removeEventListener)preference.removeEventListener('change',sync)
       else preference?.removeListener?.(sync)
     }
-  },[])
+  },[requestPoster])
   useEffect(()=>{
+    if(!requestPoster)return
     const onVisibility=()=>setPageVisible(document.visibilityState!=='hidden')
     onVisibility()
     document.addEventListener('visibilitychange',onVisibility)
     return()=>document.removeEventListener('visibilitychange',onVisibility)
-  },[])
+  },[requestPoster])
   useLayoutEffect(()=>{
+    if(!requestPoster)return
     const node=containerRef.current
     if(!node)return
     // Avoid waiting for the first asynchronous IntersectionObserver callback
@@ -182,7 +185,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     },{rootMargin:'60px',threshold:0.05})
     observer.observe(node)
     return()=>observer.disconnect()
-  },[personaId,supported,sessionContext])
+  },[personaId,supported,sessionContext,requestPoster])
   useEffect(()=>{setVideoReady(false)},[mediaIdentity,personaId])
   useEffect(()=>{setOpeningDone(null);setReturnDone(null);setUnavailableCamera(null)},[personaId,presentationActive])
   const reserveActive=sessionContext&&!protectedHold&&Boolean(sessionReserve)&&(!released||unavailableCamera===personaId+':'+cameraGroup)

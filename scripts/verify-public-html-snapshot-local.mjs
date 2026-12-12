@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict';
-import {mkdir,writeFile,readFile,rename} from 'node:fs/promises';
-import {resolve} from 'node:path';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {request as httpRequest} from 'node:http';
 import {request as httpsRequest} from 'node:https';
 import {gunzipSync,brotliDecompressSync} from 'node:zlib';
-import {PUBLIC_DOCUMENTS,SNAPSHOT_SOURCE,snapshotFileName} from '../lib/public-html-snapshot-policy.mjs';
+import {PUBLIC_DOCUMENTS} from '../lib/public-html-snapshot-policy.mjs';
 import {DIRECTORY_MEDIA_MARGIN_PX} from '../lib/public-coach-directory-media.mjs';
 import {MY_COACH_STATIC_ARTWORK} from '../lib/coaching/my-coach-static-artwork.mjs';
 const base=process.env.HH_SNAPSHOT_SMOKE_URL || 'http://127.0.0.1:3399';
-// The legacy CI flag enables the full CSS/media/visual audit, including
-// the original-renderer CSS delivery candidate. Do not skip any browser gates.
 const critical=process.env.HH_VERIFY_CRITICAL_CSS==='true';
 const get=(path,headers={})=>fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(20000),headers:{accept:'text/html',...headers}});
 // Fetch transparently decompresses responses. Inspect actual wire bytes with
@@ -68,21 +65,20 @@ for(const item of PUBLIC_DOCUMENTS){
   const attrs=n=>Object.fromEntries((n.attrs||[]).map(a=>[a.name,a.value]));
   const css=nodes.filter(n=>n.tagName==='link'&&attrs(n).rel==='stylesheet');
   const inline=nodes.filter(n=>n.tagName==='style'&&'data-hh-critical-css' in attrs(n));
-  assert.ok(css.length>0&&inline.length===0,item.path+' expected original renderer CSS without duplicate critical rules');
-  assert.ok(!nodes.some(n=>'data-hh-full-css' in attrs(n)),item.path+' unexpected deferred CSS');
-  const reference=await get(item.path+'?__hh_dynamic=1');
-  assert.equal(reference.status,200,item.path+' renderer reference');
-  assert.notEqual(reference.headers.get('x-hh-public-html'),'build-static-v1');
-  const referenceBody=await reference.text();
-  const cssSignature=source=>[...walk(parse(source))]
-    .filter(n=>n.tagName==='link'&&attrs(n).rel==='stylesheet')
-    .map(n=>{const a=attrs(n);delete a.nonce;return a;});
-  assert.deepEqual(cssSignature(body),cssSignature(referenceBody),item.path+' original renderer stylesheet order changed');
-  const blocking=css.filter(n=>!attrs(n).media||['screen','all'].includes(attrs(n).media)).length;
-  assert.ok(blocking>0,item.path+' missing active renderer stylesheets');
+  assert.ok(css.length>0&&inline.length>0,item.path+' critical CSS absent');
+  for(const n of css){const a=attrs(n);assert.equal(a.media,'print');assert.equal(a.fetchpriority,'low');assert.ok('data-hh-full-css' in a);}
+  assert.ok(!nodes.some(n=>n.tagName==='link'&&attrs(n).rel==='preload'&&attrs(n).as==='style'&&css.some(s=>attrs(s).href===attrs(n).href)),item.path+' deferred stylesheet eagerly preloaded');
   const hero=nodes.find(n=>n.tagName==='img'&&attrs(n).fetchpriority==='high'&&attrs(n.parentNode||{})['data-coach-motion-context']==='hero');
   assert.ok(hero,item.path+' eager hero missing');
   const src=attrs(hero).src;
+  const hints=(first.headers.get('link')||'').split(', ');
+  assert.equal(hints[0],'<'+src+'>; rel=preload; as="image"; fetchpriority="high"',item.path+' preload header');
+  assert.deepEqual(hints.slice(1),['</images/holistic-house/my-coach-motion/mira-still.webp>; rel=preload; as="image"; fetchpriority="high"; media="(max-width: 540px)"'],item.path+' mobile backdrop');
+  // The root 404 boundary used to import the unrelated locale home entry
+  // even on successful catalog responses. Keep that dependency out.
+  assert.ok(!nodes.some(n=>n.tagName==='script'&&decodeURIComponent(attrs(n).src||'').includes('/chunks/app/[locale]/page-')),item.path+' unrelated homepage entry');
+  const human=nodes.find(n=>n.tagName==='img'&&attrs(n).src?.includes('/portrait-static/andy-'));
+  assert.ok(human&&attrs(human).loading==='lazy'&&attrs(human).src.includes('/andy-640-'),item.path+' human card fallback');
   assert.ok(nodes.some(n=>n.tagName==='link'&&attrs(n).rel==='preload'&&attrs(n).as==='image'&&attrs(n).href===src),item.path+' original hero preload missing');
   const fallbackNodes=[...walk(parse(body,{scriptingEnabled:false}))];
   const deferredCards=fallbackNodes.filter(n=>attrs(n)['data-coach-directory-poster']==='deferred');
@@ -94,7 +90,7 @@ for(const item of PUBLIC_DOCUMENTS){
    assert.ok(!(card.childNodes||[]).some(n=>n.tagName==='img'||n.tagName==='video'),item.path+' eager directory media');
   }
   assert.match(first.headers.get('cache-control')||'',/public/);
-  console.log(JSON.stringify({path:item.path,delivery:'renderer-original',fullCss:css.length,blockingCss:blocking,inlineCssBytes:inline.reduce((sum,n)=>sum+Buffer.byteLength((n.childNodes||[]).map(c=>c.value||'').join('')),0),hero:src}));
+  console.log(JSON.stringify({path:item.path,fullCss:css.length,blockingCss:0,inlineCssBytes:inline.reduce((sum,n)=>sum+Buffer.byteLength((n.childNodes||[]).map(c=>c.value||'').join('')),0),hero:src}));
  }
  const second=await get(item.path);
  assert.equal(await second.text(),body,'static bytes changed');
@@ -138,10 +134,7 @@ async function settledImage(page,selector){
  });
 }
 async function restored(page){
- await page.waitForFunction(()=>{
-  const sheets=[...document.querySelectorAll('link[rel="stylesheet"]')].filter(l=>!l.disabled&&(!l.media||matchMedia(l.media).matches));
-  return sheets.length>0&&sheets.every(l=>!!l.sheet)&&!document.querySelector('style[data-hh-critical-css],link[data-hh-full-css]');
- },{},{timeout:15000});
+ await page.waitForFunction(()=>document.querySelectorAll('link[data-hh-full-css]').length>0&&!document.querySelector('style[data-hh-critical-css]'),{},{timeout:15000});
 }
 async function openVisualReference(context,item){
  const page=await context.newPage();
@@ -222,65 +215,13 @@ async function visibleStyleSignature(page){
   });
  });
 }
-async function makeLegacyCssComparison(item){
- // This is an isolated local CI experiment, not a production delivery switch.
- // Recreate the retired CSS transform on the same renderer and signed assets,
- // without a second Next build, a public route, or intercepted browser requests.
- const origin=new URL(base);
- assert.equal(origin.protocol,'http:');
- assert.equal(origin.hostname,'127.0.0.1','never replace any remote snapshot');
- assert.equal(process.env.HH_PUBLIC_HTML_STATIC_PILOT,'true');
- const file=resolve('assets/public-html-snapshots',snapshotFileName(item));
- const original=await readFile(file);
- const current=JSON.parse(original.toString('utf8'));
- assert.equal(current.path,item.path);
- assert.ok(!/data-hh-(?:critical|full)-css/.test(current.html));
- const response=await get(item.path,{[SNAPSHOT_SOURCE]:'1'});
- assert.equal(response.status,200);
- assert.equal(response.headers.has('set-cookie'),false);
- assert.notEqual(response.headers.get('x-hh-public-html'),'build-static-v1');
- const csp=response.headers.get('content-security-policy')||'';
- const html=await response.text();
- const [{parse,serialize},{default:Beasties},{optimizePublicHomeCss,preservePublicMyCoachRendererCss},{securePublicSnapshot},{encodePublicSnapshot}]=await Promise.all([
-  import('parse5'),import('beasties'),import('../lib/public-home-css-delivery.mjs'),
-  import('../lib/public-html-snapshot-build.mjs'),import('../lib/public-html-snapshot-encoding.mjs')
- ]);
- const staticDir=resolve('.next/static');
- let budgetMiss=null;
- const legacyHtml=await optimizePublicHomeCss({html,csp,item,staticDir,parse,serialize,
-  extract:async args=>(await import('../lib/public-home-css-delivery.mjs')).extractCriticalSheet({...args,Beasties}),
-  onBudgetFallback:bytes=>{budgetMiss=bytes}
- });
- if(budgetMiss!==null){
-  console.log(JSON.stringify({check:'legacy-css-comparison-unavailable',budgetMiss,reason:'retired compiler falls back to original renderer'}));
-  return null;
- }
- assert.match(legacyHtml,/<style data-hh-critical-css/);
- const candidateHtml=preservePublicMyCoachRendererCss({html,item,parse});
- const [legacy,candidate]=await Promise.all([legacyHtml,candidateHtml].map(async source=>
-  encodePublicSnapshot(await securePublicSnapshot({html:source,csp,item,staticDir}))
- ));
- assert.ok(!/data-hh-(?:critical|full)-css/.test(candidate.html));
- // Swap only this generated local fixture, atomically. Both arms keep the
- // exact same renderer input and real hashed CSP and compressed artifact.
- const install=async bytes=>{const tmp=file+'.comparison.tmp';await writeFile(tmp,bytes);await rename(tmp,file);};
- return {legacy,candidate,install,original};
-}
-
 async function measureColdPair(browser){
  // Diagnostic local performance only, never called LIVE PageSpeed/iPhone.
  // Use the same build and same HTTP transport, two fresh contexts per stage,
  // no additional production builds, external services, or paid previews.
  const records=[];
- const item=PUBLIC_DOCUMENTS.find(x=>x.path==='/en/my-coach');
- assert.ok(item);
- const comparison=await makeLegacyCssComparison(item);
- const stages=comparison?['before','legacy-inline','after']:['before','after'];
- try{
  for(let pass=1;pass<=2;pass++){
-  for(const stage of (pass===1?stages:[...stages].reverse())){
-   const fixture=comparison&&stage!=='before'?(stage==='legacy-inline'?comparison.legacy:comparison.candidate):null;
-   if(fixture)await comparison.install(JSON.stringify(fixture));
+  for(const stage of (pass===1?['before','after']:['after','before'])){
    const context=await browser.newContext({...mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'});
    try{
     const page=await context.newPage(),cdp=await context.newCDPSession(page);
@@ -299,13 +240,8 @@ async function measureColdPair(browser){
     });
     const response=await page.goto(base+'/en/my-coach'+(stage==='before'?'?__hh_dynamic=1':''),{waitUntil:'domcontentloaded',timeout:60000});
     assert.equal(response?.status(),200);
-    assert.equal(response?.headers()['x-hh-public-html']==='build-static-v1',stage!=='before');
-    const actualHtml=await response.text();
-    if(fixture){
-     assert.equal(actualHtml,fixture.html,'the browser must receive the actual selected signed local fixture');
-     assert.equal(response.headers()['content-security-policy'],fixture.csp);
-    }
-    const documentBytes=Buffer.byteLength(actualHtml);
+    assert.equal(response?.headers()['x-hh-public-html']==='build-static-v1',stage==='after');
+    const documentBytes=Buffer.byteLength(await response.text());
     await page.waitForFunction(()=>performance.now()>=10000,undefined,{timeout:60000});
     const m=await page.evaluate(()=>{
      const nav=performance.getEntriesByType('navigation')[0],lcp=window.__hhCold.lcp.at(-1);
@@ -322,22 +258,13 @@ async function measureColdPair(browser){
     assert.ok(Number.isFinite(m.lcpMs)&&Number.isFinite(m.fcpMs),'missing actual browser paint timings');
     const jsEncodedBytes=m.jsResources.reduce((sum,e)=>sum+e.encodedBodySize,0),jsDecodedBytes=m.jsResources.reduce((sum,e)=>sum+e.decodedBodySize,0);
     assert.ok(m.jsResources.length>0&&jsDecodedBytes>0,'missing first-load JS resource evidence');
-    await page.screenshot({path:'artifacts/my-coach-css/cold-'+pass+'-'+stage+'.png',animations:'disabled'});
     records.push({pass,stage,documentBytes,jsEncodedBytes,jsDecodedBytes,...m});
     console.log(JSON.stringify({check:'local-applied-slow4g',pass,stage,lcpMs:m.lcpMs,fcpMs:m.fcpMs,lcpRenderDelayMs:m.lcpRenderDelayMs,cls:m.cls,documentBytes,jsEncodedBytes,jsDecodedBytes,jsRequests:m.jsResources.length}));
    }finally{await context.close();}
   }
  }
- }finally{if(comparison)await comparison.install(comparison.original);}
- const mean=stage=>{
-  const values=records.filter(r=>r.stage===stage).map(r=>r.lcpMs);
-  return values.length===2?values.reduce((a,b)=>a+b,0)/values.length:null;
- };
- const beforeLcp=mean('legacy-inline'),afterLcp=mean('after');
- console.log(JSON.stringify({check:'local-cached-css-matched-comparison',legacyAvailable:!!comparison,beforeLcp,afterLcp,observedImprovementPct:beforeLcp&&afterLcp!==null?100*(1-afterLcp/beforeLcp):null}));
  await writeFile('artifacts/my-coach-css/local-cold-pairs.json',JSON.stringify({
-  method:'LOCAL DIAGNOSTIC ONLY: same renderer input and build; dynamic reference, old signed critical-inline snapshot and new signed renderer-CSS snapshot, actual HTTP loopback without request interception, CDP 150 ms / 1.6 Mbit/s / 4x CPU, reduced motion; not official PSI or a real iPhone',
-  legacyAvailable:!!comparison,legacyMeanLcpMs:beforeLcp,candidateMeanLcpMs:afterLcp,
+  method:'LOCAL DIAGNOSTIC ONLY: same production build, dynamic unoptimized reference vs compiled guest snapshot, HTTP loopback, actual CDP 150 ms / 1.6 Mbit/s / 4x CPU, reduced motion; no PSI score or real iPhone',
   records,localTargets:records.filter(r=>r.stage==='after').map(r=>({pass:r.pass,lcpUnder2500:r.lcpMs<2500,renderDelayUnder500:r.lcpRenderDelayMs!==null&&r.lcpRenderDelayMs<500,clsUnder01:r.cls<0.1}))
  },null,2));
 }
