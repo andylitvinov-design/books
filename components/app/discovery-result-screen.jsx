@@ -6,7 +6,8 @@ import {ScoreGauge} from './assessment-gauge'
 import {assessmentResultOverview} from '@/lib/assessments/result-overview'
 import {assessmentEvidenceStatus} from '@/lib/assessments/assessment-evidence-status'
 import {gaugeModel} from '@/lib/assessments/dashboard-gauges'
-import {v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
+import {v14LocalizedEntries} from '@/lib/app/personality-v14-localized-entry.mjs'
+import {v14Lesson as v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {v13Progress} from '@/lib/app/personality-v13-progress.mjs'
 import {v13SourceQuery,v13LibraryHref} from '@/lib/app/personality-v13-journey.mjs'
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
@@ -25,9 +26,10 @@ const latest=rows=>rows.slice().sort((a,b)=>Date.parse(b.measurementAt)-Date.par
 
 // Use only the owner-scoped, canonical course receipts; never infer completion
 // or a test's session membership from a matching name or a query parameter.
-export default function DiscoveryResultScreen({result,report,title,questionCount,date,locale,discovery,history,runs,focusScaleKey,initiallyOpen=false,children}){
+export default function DiscoveryResultScreen({result,report,title,questionCount,date,locale,discovery,history,runs,localizedAssessmentIds,focusScaleKey,initiallyOpen=false,children}){
  const lang=discovery.locale||locale,t=COPY[lang]||COPY.en
- const row=v13Lesson(discovery.lesson),slots=row?.lesson.tests||[]
+ const row=useMemo(()=>v13Lesson(discovery.lesson),[discovery.lesson])
+ const slots=useMemo(()=>row?.lesson.tests||[],[row])
  const owner=result.accountId
  const candidates=useMemo(()=>[result,...(history||[]).filter(r=>r.id!==result.id)]
   .filter(r=>owner&&r.accountId===owner&&r.runId&&slots.some(slot=>slot.pins.some(pin=>pin.id===r.definitionId))&&verifiedHistoryResult(r)),[result,history,slots,owner])
@@ -61,14 +63,16 @@ export default function DiscoveryResultScreen({result,report,title,questionCount
  const next=linked?latest(measured.slice(index+1).find(rows=>rows.length)||[]):null
  const eligible=useMemo(()=>{
   if(!row)return []
-  const entries={en:buildExplorerEntries({locale:'en',audience:'account'}),ru:buildExplorerEntries({locale:'ru',audience:'account'})}
-  return row.lesson.tests.map((slot,i)=>slot.pins.some(pin=>v13LibraryHref(slot,pin,lang,entries[pin.locale]||[]))?i:-1).filter(i=>i>=0)
- },[row?.number,lang])
- const complete=linked&&eligible.length>0&&eligible.every(i=>measured[i]?.length>0)
+  const en=buildExplorerEntries({locale:'en',audience:'account'})
+  const entries={en}
+  if(lang!=='en')entries[lang]=v14LocalizedEntries(en,buildExplorerEntries({locale:lang,audience:'account'}),lang,localizedAssessmentIds)
+  return row.lesson.tests.map((slot,i)=>slot.tier==='A'&&slot.pins.some(pin=>v13LibraryHref(slot,pin,lang,entries[pin.locale]||[]))?i:-1).filter(i=>i>=0)
+ },[row,lang,localizedAssessmentIds])
+ const complete=linked&&!row.lesson.provisional&&eligible.length===row.lesson.basicTests.length&&eligible.length>0&&eligible.every(i=>measured[i]?.length>0)
  const nextRow=complete?v13Lesson(row.number+1):null
  const finish=complete&&!nextRow
  const continuation=nextRow?courseHref(lang,nextRow.number):finish?courseHref(lang):linked&&!complete?discovery.href:courseHref(lang,row?.number)
- const resultHref=r=>'/'+r.instrumentLocale+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(lang,row.number,discovery.audio)
+ const resultHref=r=>'/'+(r.instrumentLocale==='es'?'en':r.instrumentLocale)+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(lang,row.number,discovery.audio)
  const sections=report.sections||[]
  const overview=assessmentResultOverview(report,result,locale)
  const chosen=sections.findIndex(s=>s.key===focusScaleKey)
