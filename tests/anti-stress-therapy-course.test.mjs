@@ -1299,12 +1299,32 @@ test('native protocol and shared live captions use identical bounded segment ass
 })
 
 
-test('profile Talk starts the existing native voice path with the trusted click and no second Play',async()=>{
+test('profile Talk dispatches the selected format, while Meet keeps the trusted native voice path without a second Play',async()=>{
  const {readFile}=await import('node:fs/promises')
+ const {runInNewContext}=await import('node:vm')
  const source=await readFile(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  const button=source.split('data-coach-profile-chat')[1]?.split('</button>')[0]
  assert.ok(button)
- assert.match(button,/onClick=\{event=>openAcquaintance\(event.nativeEvent.isTrusted\)\}/)
+ assert.match(button,/onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
  assert.match(button,/aria-describedby=\{nativeOwner\?'hh-profile-live-voice-notice'/)
- assert.match(source,/flushSync\(\(\)=>setNativeRequest\(request\)\);nativeStartRef.current\?\.start\(true\)/)
+ const dispatcher=source.split(' function startQuickFormat(trusted){')[1]?.split(' const quickCourseChooser=')[0]
+ assert.ok(dispatcher)
+ const calls=[]
+ const session={id:'goal_result'}
+ const launch=(trusted,quickSession,quickHref='/chosen')=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
+  trusted,quickSession,quickHref,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  selectModule:(row,click)=>calls.push([row.id,click]),router:{push:href=>calls.push([href])}
+ })
+ launch(false,session)
+ launch(false,null)
+ launch(true,null,null)
+ assert.deepEqual(calls,[])
+ launch(true,session)
+ launch(true,null)
+ assert.deepEqual(calls,[[session.id,true],['/chosen']])
+ const meet=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
+ assert.ok(meet)
+ assert.match(meet,/onClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)
+ assert.match(source,/openNativeVoice\('acquaintance','acquaintance_public',startVoice\)/)
+ assert.match(source,/if\(trusted===true\)\{flushSync\(\(\)=>setNativeRequest\(request\)\);nativeStartRef.current\?\.start\(true\)/)
 })
