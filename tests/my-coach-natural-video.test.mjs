@@ -267,6 +267,6 @@ test('immersive coach starts selected silent motion before staging successor lay
  assert.ok(layers.includes("publicGreeting&&videoRole===role)?'auto':'metadata'"))
  assert.ok(layers.includes("publicGreeting&&failedRole==='return'&&activeRoleRef.current==='return'"))
  assert.ok(gate.includes('<MyCoachMotionMedia personaId={personaId} key={personaId} phase="greeting" context="greeting"/>'))
- assert.ok(css.includes("inset:0;width:100%;height:100%;aspect-ratio:auto;"))
+ assert.ok(css.includes("inset:0 0 auto;width:100%;height:var(--hh-coach-profile-height);aspect-ratio:auto;"))
  assert.ok(css.includes(".cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia{z-index:0}"))
 })
