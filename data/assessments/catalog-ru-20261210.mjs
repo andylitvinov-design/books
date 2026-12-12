@@ -2,6 +2,7 @@
 // No independent validation claim; launch requires exact published registration.
 import {deepFreeze} from '../../lib/assessments/contracts.js'
 import {GAD_PHQ_SHORT_RU_DEFINITIONS} from './gad-phq-short-ru-v1.mjs'
+import {CESD_FULL_RU_V1,CESD_SHORT_RU_V1} from './cesd-localized-editions-v1.mjs'
 export const CATALOG_RU_DEFINITIONS=deepFreeze([
   {
     "id": "5257ea77-80fd-88c6-83fe-1015f5d162cb",
@@ -3267,4 +3268,6 @@ export const CATALOG_RU_DEFINITIONS=deepFreeze([
 export const CATALOG_RU_IDS=Object.freeze([
   ...CATALOG_RU_DEFINITIONS,
   ...GAD_PHQ_SHORT_RU_DEFINITIONS,
+  CESD_FULL_RU_V1,
+  CESD_SHORT_RU_V1,
 ].map(definition=>definition.id))
