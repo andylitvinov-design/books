@@ -1,6 +1,7 @@
 import './coach-module-packages.test.mjs'
-import './coach-card-engine.test.mjs'
+import './coach-tarot-catalog.test.mjs'
 import './coach-card-editorial.test.mjs'
+import './coach-card-engine.test.mjs'
 // Keep modular admission and content checks in the existing mandatory coaching specialist entrypoint.
 import './coach-module-registry.test.mjs'
 import './coach-module-admission.test.mjs'

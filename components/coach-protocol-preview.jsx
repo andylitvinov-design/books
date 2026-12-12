@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {readSessionProtocol,readSessionTranscript} from '@/lib/coaching/session-protocol-history.mjs'
-import CoachArchiveTranscript from './app/coach-archive-transcript'
+import CoachArchiveTranscript,{ArchivedDraft} from './app/coach-archive-transcript'
 import CoachFormatJournalCard from './app/coach-format-journal-card'
 import styles from './coach-chat-protocol-cards.module.css'
 
@@ -28,21 +28,29 @@ function PrivateRecord({accountId,card,currentId,entry,t,children}){
  return children(result.value)
 }
 
-export default function CoachProtocolPreview({accountId,card,currentId,locale}){
+export function NativeDraftTranscript({accountId,entry,locale}){
  const t=copy[locale]||copy.en
  const [raw,setRaw]=useState(false)
+ return <>
+  <button type="button" aria-expanded={raw} onClick={()=>setRaw(v=>!v)} data-history-transcript>{raw?t.hide:t.raw}</button>
+  {raw&&<PrivateRecord accountId={accountId} entry={entry} t={t}>{parts=>parts.length?parts.map((text,index)=><p key={index} style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{text}</p>):<p>{t.noDraft}</p>}</PrivateRecord>}
+ </>
+}
+
+export default function CoachProtocolPreview({accountId,card,currentId,locale}){
+ const t=copy[locale]||copy.en
  return <div className={styles.preview} data-coach-protocol-preview>
   <PrivateRecord accountId={accountId} card={card} currentId={currentId} t={t}>{value=>{
    if(value.kind==='journal')return <CoachFormatJournalCard entry={value.entry} locale={locale} standalone/>
    if(value.kind==='native')return <>
     {value.rows.length?<dl>{value.rows.map(row=><div key={row.fieldId}><dt>{row.label}</dt><dd>{row.status==='skipped'?t.skipped:row.value}</dd></div>)}</dl>:<p>{t.empty}</p>}
     <details><summary>{t.record}</summary><p>{value.entry.text}</p></details>
-    <button type="button" aria-expanded={raw} onClick={()=>setRaw(v=>!v)} data-history-transcript>{raw?t.hide:t.raw}</button>
-    {raw&&<PrivateRecord accountId={accountId} entry={value.entry} t={t}>{parts=>parts.length?parts.map((text,index)=><p key={index}>{text}</p>):<p>{t.noDraft}</p>}</PrivateRecord>}
+    <NativeDraftTranscript accountId={accountId} entry={value.entry} locale={locale}/>
    </>
    const p=value.protocol
    return <>
     {[[t.goal,p.goal],[t.summary,p.clientSummary],[t.next,p.clientNextStep]].map(([label,text])=>typeof text==='string'&&text.trim()?<div key={label}><strong>{label}</strong><p>{text}</p></div>:null)}
+    <ArchivedDraft draft={value.sourceDraft} locale={locale} you={t.you} coach={t.coach}/>
     <CoachArchiveTranscript protocol={p} locale={locale} you={t.you} coach={t.coach} saved={value.kind==='saved'}/>
    </>
   }}</PrivateRecord>

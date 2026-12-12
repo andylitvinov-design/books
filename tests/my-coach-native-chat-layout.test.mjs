@@ -6,16 +6,34 @@ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.js
 const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
 const parentCss=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
 
-test('native call retains its portrait/dock before the separate chat screen',()=>{
+test('native call retains its portrait and opens the separate chat from the left control',()=>{
  const portrait=source.indexOf('className={styles.nativePracticePortrait}')
  const dock=source.indexOf('data-coach-call-dock>',portrait)
  const chat=source.indexOf('data-native-chat-screen',dock)
  assert.ok(portrait>=0&&dock>portrait&&chat>dock)
- for(const marker of ['data-native-hero-back','data-native-hero-expand','data-coach-dock-video','data-coach-microphone-icon','data-coach-dock-speaker','data-coach-native-hangup']){
+ for(const marker of ['data-native-hero-back','data-native-hero-expand','data-coach-dock-chat','data-coach-dock-video','data-coach-microphone-icon','data-coach-native-hangup']){
   const i=source.indexOf(marker,portrait)
   assert.ok(i>portrait&&i<chat,marker)
  }
+ const controls=source.slice(dock,chat)
+ const markers=['data-coach-dock-chat','data-coach-microphone-icon','data-coach-dock-video','data-coach-native-hangup']
+ assert.deepEqual(markers.map(marker=>controls.indexOf(marker)).sort((a,b)=>a-b),markers.map(marker=>controls.indexOf(marker)))
+ assert.doesNotMatch(controls,/data-coach-dock-speaker|onClick=\{toggleSpeaker\}/)
+ assert.match(controls,/onClick=\{openNativeChat\} data-coach-dock-chat><MessageCircle/)
+ assert.match(controls,/onClick=\{\(\)=>setPortraitVisible\(v=>!v\)\} data-coach-dock-video>/)
+ assert.match(source,/ref=\{chatScreenRef\} tabIndex=\{-1\} className=\{styles.nativeChatScreen\}/)
+ assert.match(source.slice(chat),/onClick=\{toggleSpeaker\} data-native-chat-speaker data-coach-dock-speaker/)
+ assert.match(css,/nativeCallLabel\[data-coach-dock-label=chat\]\{grid-column:1\}/)
+ assert.match(css,/nativeCallLabel\[data-coach-dock-label=video\]\{grid-column:5\}/)
  assert.match(parentCss,/\[data-native-hero-back\]\) > \[data-coach-open-written-chat\]\{\s*display:none!important;/)
+})
+
+test('only the call dock announces voice status while the chat retains a readable label',()=>{
+ assert.match(source,/<p className=\{styles\.nativeCallStatus\} role="status">/)
+ const mirror=source.match(/<span className=\{styles\.nativeChatStatus\}[^>]*>/)?.[0]
+ assert.ok(mirror)
+ assert.doesNotMatch(mirror,/\b(?:role|aria-live|aria-hidden)=/)
+ assert.match(source,/<span className=\{styles\.nativeChatStatus\}[^>]*>\{micMuted\?controls\.muted:listeningLabel\}<\/span>/)
 })
 
 test('the live chat presents actual turns and pending captions with a single real protocol disclosure',()=>{
@@ -38,4 +56,15 @@ test('the live chat presents actual turns and pending captions with a single rea
  assert.match(source,/scrollIntoView\(\{block:'start'\}\)/)
  assert.match(css,/\.nativeChatScreen[\s\S]*\[data-native-chat-role=user\] \[data-native-chat-bubble\]/)
  assert.match(css,/\.nativeChatScreen[\s\S]*\[data-coach-live-transcript\]/)
+})
+
+test('opening chat focuses and scrolls to the current session without restarting or stopping the voice run',()=>{
+ const line=source.split('\n').find(line=>line.trim().startsWith('const openNativeChat='))
+ assert.ok(line)
+ const actions=[]
+ const open=new Function('chatScreenRef',line+';return openNativeChat')({current:{focus:options=>actions.push(['focus',options]),scrollIntoView:options=>actions.push(['scroll',options])}})
+ open()
+ assert.deepEqual(actions,[['focus',{preventScroll:true}],['scroll',{block:'start'}]])
+ const missing=new Function('chatScreenRef',line+';return openNativeChat')({current:null})
+ assert.doesNotThrow(missing)
 })

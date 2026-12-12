@@ -187,3 +187,24 @@ test('corrected memory shows a private notice without exposing old or corrected 
   }
   assert.equal(new Set(notices).size,3)
 })
+
+test('a reviewed conclusion alone is a private anchor and requires matching permission to speak',()=>{
+ const owner='synthetic',provider='gemini_paid'
+ const entryContext=recall.projectCoachEntryContext({...reviewed,goal:'',clientNextStep:''},false)
+ assert.deepEqual(entryContext,{kind:'summary',value:reviewed.clientSummary})
+ const identity={status:'ready',owner,entryMemoryEnabled:true,entryContext}
+ const reviewedEntry={provenance:reviewed.provenance,date:reviewed.completedAt,clientConclusions:reviewed.clientSummary}
+ const grant={owner,status:'ready',provider,reviewedEntry}
+ for(const locale of ['ru','en','es']){
+  const text=recall.privateCoachEntryText(entryContext,locale)
+  assert.ok(text.includes(reviewed.clientSummary))
+  assert.ok(!text.includes('Synthetic raw transcript'))
+  const spoken=recall.coachReturningEntryRecall({owner,identity,grant,provider},locale)
+  assert.ok(spoken.includes(reviewed.clientSummary))
+  assert.doesNotMatch(spoken,/\?/)
+  for(const change of [{grant:null},{owner:'other'},{provider:'gemini_free'},{paused:true},
+    {grant:{...grant,reviewedEntry:{...reviewedEntry,clientConclusions:'other'}}}]){
+   assert.equal(recall.coachReturningEntryRecall({owner,identity,grant,provider,...change},locale),'')
+  }
+ }
+})
