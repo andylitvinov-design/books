@@ -452,7 +452,7 @@ async function inspect(browserType,locale,width){
           await expect(personal.locator('a[href="'+prefix+'/my-coach"]')).toBeVisible({timeout:30000});
           await personal.locator("#personal-chats-tab-courses").click();
           await expect(personal.locator("#personal-chats-panel-courses")).toBeVisible();
-          await expect(personal.locator('a[href="'+prefix+'/app/daybook/self-discovery"]')).toBeVisible({timeout:30000});
+          await expect(personal.locator('a[href="'+prefix+'/app/daybook/self-discovery?version=13"]')).toBeVisible({timeout:30000});
           await expect(personal.locator('a[href="'+prefix+'/academy/reiki/free-practitioner-course"]')).toBeVisible();
           await expect(personal.locator("#personal-chats-panel-coaches")).toBeHidden();
           await personal.locator("#personal-chats-tab-coaches").click();
