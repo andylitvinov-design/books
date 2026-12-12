@@ -21,7 +21,7 @@ import {readCoachPreferenceEnvelope,nextCoachPreferenceEnvelope} from '../../lib
 import {coachModulePreferenceKey} from '../../lib/personal-coaching/coach-module-preference-keys.mjs'
 import {normalizeMyCoachProtocol} from '../../lib/personal-coaching/session-protocol.mjs'
 import {normalizeMyCoachDraft,coachDraftMatchesResume} from '../../lib/personal-coaching/protocol-draft.mjs'
-assert.deepEqual(registry.admittedIds,['carmen','cleopatra']);assert.equal(PUBLIC_COACH_PERSONA_IDS.length,10)
+assert.deepEqual(registry.motionAdmittedIds,['carmen','cleopatra']);assert.deepEqual(registry.admittedIds,['carmen','cleopatra','dion']);assert.equal(PUBLIC_COACH_PERSONA_IDS.length,11)
 for(const [id,voice,method] of [['carmen','Despina','appreciative_inquiry'],['cleopatra','Callirrhoe','grow']]){
  const source=COACH_MODULE_DIALOGUE_CONTENT.get(id).dialogue,runtime=coachPersonalityProfile(id)
  assert.ok(Object.isFrozen(source)&&Object.isFrozen(runtime));assert.notEqual(runtime,source);assert.ok(!Object.hasOwn(source,'signatureSpeech')&&!Object.hasOwn(source,'characterSignature'))

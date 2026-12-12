@@ -1,5 +1,5 @@
 'use client'
-import {coachModuleMotionMedia} from '@/lib/coaching/coach-module-media.mjs'
+import {coachModuleMotionMedia,coachModuleStaticMedia} from '@/lib/coaching/coach-module-media.mjs'
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {coachVisualClip,normalizeCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
@@ -51,6 +51,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const supported=PUBLIC_COACH_PERSONA_IDS.includes(personaId)
   const isGenie=personaId==='genie'
   const moduleMotion=coachModuleMotionMedia(personaId)
+  const moduleStatic=coachModuleStaticMedia(personaId)
   const isModuleMotion=Boolean(moduleMotion)
   const hasVideo=VIDEO_PERSONAS.has(personaId)||isModuleMotion
   const sessionContext=context==='session'
@@ -122,7 +123,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const neutralOnly=directorActive&&reactionIntent.kind==='empathy'
   const clip=personaId==='harry'?coachVisualClip(state,visualScene):coachNaturalTake(state,visualScene)
   const samirTake=isGenie?(neutralOnly?'idle':samirMotionTake(state,visualScene)):null
-  const fallbackPoster=isModuleMotion?moduleMotion.poster:supported?(personaId==='harry'?MEDIA_ROOT+'harry-soft-still.webp':isGenie?MEDIA_ROOT+'genie-natural-opening-v2.webp':personaId==='caesar'?MEDIA_ROOT+'caesar-emblem.svg':MEDIA_ROOT+personaId+'-still.webp'):null
+  const fallbackPoster=isModuleMotion?moduleMotion.poster:moduleStatic?(context==='card'?moduleStatic.directoryPortrait:moduleStatic.poster):supported?(personaId==='harry'?MEDIA_ROOT+'harry-soft-still.webp':isGenie?MEDIA_ROOT+'genie-natural-opening-v2.webp':personaId==='caesar'?MEDIA_ROOT+'caesar-emblem.svg':MEDIA_ROOT+personaId+'-still.webp'):null
   const harryClip=state==='listening'?'attentive':'calm'
   const greetingSrc=state==='greeting'&&(personaId==='merlin'||personaId==='harry')
     ?MEDIA_ROOT+personaId+'-greeting-real-v2.mp4':null
@@ -224,9 +225,10 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     data-coach-natural-performance={presentationActive?(openingActive?'protected-original':returnActive?'matched-return':presentation?'reaction-v4-presentation':'still'):released?'reaction-v4':isGenie?'samir-three-state-v1':hasVideo&&(personaId!=='harry'||Boolean(greetingSrc))?'v1':'still'}
     data-coach-motion-scene={visualScene} data-coach-motion-ready={videoReady?'true':'false'}
     aria-hidden="true">
-    {requestPoster&&<img src={poster} className={styles.poster} alt="" draggable={false} loading={context==='hero'||context==='greeting'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||context==='greeting'?'high':deferPoster?'low':undefined}
+    {requestPoster&&poster&&<img src={poster} className={styles.poster} alt="" draggable={false} loading={context==='hero'||context==='greeting'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||context==='greeting'?'high':deferPoster?'low':undefined}
       onError={poster===preferredPoster?()=>setMissingPoster(preferredPoster):undefined} />}
-    {deferPoster&&<noscript><img src={poster} className={styles.poster} alt="" draggable={false} loading="lazy" decoding="async" fetchPriority="low"/></noscript>}
+    {requestPoster&&!poster&&moduleStatic&&<span style={{position:'absolute',inset:0,display:'grid',placeItems:'center',fontSize:'clamp(32px,8vw,84px)'}}>{moduleStatic.symbol}</span>}
+    {deferPoster&&poster&&<noscript><img src={poster} className={styles.poster} alt="" draggable={false} loading="lazy" decoding="async" fetchPriority="low"/></noscript>}
     {isModuleMotion?shouldPlay&&<video key={src} ref={videoRef} className={styles.video} src={src} poster={poster} muted loop={src===moduleMotion.listening} playsInline autoPlay preload={context==='greeting'?'auto':'metadata'} controls={false} disablePictureInPicture onPlaying={()=>setVideoReady(true)} onEnded={()=>{if(src===moduleMotion.opening)finishPresentationOpening()}} onError={()=>{setVideoReady(false);if(src)setFailedLegacy(prev=>prev.includes(src)?prev:[...prev,src]);if(src===moduleMotion.opening)finishPresentationOpening()}} />:presentationActive?<CoachPresentationLayers key={personaId} opening={opening} returnClip={returnClip} presence={presentation}
         openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} pilotActivated={pilotActivated} publicHero={context==='hero'&&deferHiddenHeroMedia||context==='greeting'} publicGreeting={context==='greeting'} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:reserveActive?<CoachPresentationLayers key={personaId+':reserve:'+sessionReserve.id} opening={null} returnClip={null} presence={sessionReserve} openingActive={false} returnActive={false} enabled={shouldPlay} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie
       ? <SamirMotionVideos take={samirTake} cycle={!neutralOnly&&(state==='idle'||state==='greeting')} onReady={setVideoReady} />

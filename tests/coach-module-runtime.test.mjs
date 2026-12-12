@@ -45,3 +45,31 @@ test('both staged personas exercise the shared canonical runtime with test-only 
  assert.equal(child.status,0,[child.error?.message,child.stdout,child.stderr].filter(Boolean).join('\n'))
  assert.match(child.stdout,/MODULE_DUAL_ADMISSION_CONTRACT_OK/)
 })
+
+test('owner-released audio-only personas use the ordinary Live path and normal persisted protocol, never the audition',async()=>{
+ const {normalizeGeminiFreeLiveStart,geminiFreeLiveSetup}=await import('../lib/coaching/gemini-live-free.mjs')
+ const {readAntiStressNativeEntry,antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const {stagedCoachAuditionDescriptor}=await import('../lib/coaching/staged-coach-audition.mjs')
+ const {coachModuleMotionMedia,coachModuleStaticMedia}=await import('../lib/coaching/coach-module-media.mjs')
+ const {normalizeMyCoachProtocol}=await import('../lib/personal-coaching/session-protocol.mjs')
+ for(const [id,voice] of [['carmen','Despina'],['cleopatra','Callirrhoe'],['dion','Rasalgethi']]){
+  assert.equal(registry.isAdmitted(id),true)
+  assert.equal(registry.get(id).motionAdmitted,false)
+  assert.equal(coachModuleMotionMedia(id),null)
+  assert.ok(coachModuleStaticMedia(id)?.symbol)
+  for(const locale of ['ru','en']){
+   const input={personaId:id,locale,voiceName:voice,settings:{},consent:true,voiceConsent:true,trainingUseConsent:true}
+   const live=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart(input))
+   assert.equal(live.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice)
+   const entry={type:'hh_anti_stress_native_enter',accountId:'owner',personaId:id,locale,courseSessionId:'acquaintance_public',adult:true,nonpersonalOnly:true,voiceConsent:true}
+   const native=antiStressNativeSetup(readAntiStressNativeEntry(JSON.stringify(entry),'owner','acquaintance'),'acquaintance')
+   assert.equal(native.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice)
+   assert.equal(stagedCoachAuditionDescriptor(id,locale),null)
+   assert.throws(()=>normalizeGeminiFreeLiveStart({...input,voiceName:'Kore'}))
+   assert.throws(()=>normalizeGeminiFreeLiveStart({...input,locale:'es'}))
+   assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,voiceConsent:false}),'owner','acquaintance'))
+   const protocol=normalizeMyCoachProtocol({id:'8afbf841-49a0-46e1-b5c1-124a116efa28',personaId:id,locale,startedAt:'2026-12-12T05:00:00.000Z',completedAt:'2026-12-12T05:20:00.000Z',durationSeconds:1200,goal:'',clientSummary:'',clientNextStep:'',turns:[{role:'user',content:locale==='ru'?'Хочу разобраться в цели.':'I want to clarify my goal.'},{role:'assistant',content:locale==='ru'?'Что для вас сейчас важно?':'What matters most to you?'}]})
+   assert.equal(protocol.personaId,id);assert.equal(protocol.locale,locale)
+  }
+ }
+})

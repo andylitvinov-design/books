@@ -1,3 +1,5 @@
+import {EXPECTED_PERSONA_IDS,LEGACY_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
+import {getCoachModulePackage} from '../lib/coaching/coach-modules/public-index.mjs'
 import './coach-personality-matrix.test.mjs';
 import './coach-personality-reference.test.mjs';
 import './coach-dialogue-gold.test.mjs';
@@ -23,9 +25,8 @@ import {
   coachSessionHref, coachStagePrompt, buildCoachBehaviorPolicy, personaMethodFit,
 } from '../lib/coaching/persona-registry.mjs'
 
-test('twelve distinct fictional AI coaches have complete EN/RU/ES profiles and stage examples', () => {
-  assert.equal(COACH_PERSONAS.length, 12)
-  assert.equal(new Set(COACH_PERSONAS.map(persona => persona.id)).size, 12)
+test('registered distinct fictional AI coaches have complete EN/RU/ES profiles and stage examples', () => {
+  assert.deepEqual(COACH_PERSONAS.map(persona=>persona.id).sort(),[...EXPECTED_PERSONA_IDS].sort())
   assert.equal(new Set(COACH_PERSONAS.map(persona => persona.topic)).size, 8)
   for (const persona of COACH_PERSONAS) {
     assert.ok(COACH_TOPICS.includes(persona.topic), persona.id)
@@ -273,11 +274,11 @@ test('the single admitted Live Play preserves persona and local greeting without
   assert.ok(!voice.includes('audio-storyboard'))
 })
 
-test('each of twelve AI personae introduces its own approach and unique speech style in EN/RU/ES',()=>{
-  assert.deepEqual(Object.keys(COACH_PRESENTATIONS).sort(),COACH_PERSONAS.map(p=>p.id).sort())
+test('each AI persona with its supported voice locale introduces its own approach and unique speech style in EN/RU/ES',()=>{
+  assert.deepEqual(Object.keys(COACH_PRESENTATIONS).sort(),[...LEGACY_PERSONA_IDS].sort())
   for(const locale of COACH_LOCALES){
     const voices=new Set(),introductions=new Set(),styles=new Set()
-    for(const persona of COACH_PERSONAS){
+    for(const persona of COACH_PERSONAS.filter(p=>LEGACY_PERSONA_IDS.includes(p.id))){
       const intro=getCoachPresentation(persona.id,locale)
       assert.ok(intro&&intro.text.length>=130&&intro.text.length<=500,persona.id+'/'+locale)
       assert.ok(intro.text.includes(localCoachText(persona.name,locale)),persona.id+'/'+locale+' introduces own name')
@@ -294,6 +295,19 @@ test('each of twelve AI personae introduces its own approach and unique speech s
     assert.equal(styles.size,12)
     assert.equal(voices.size,12)
   }
+  for(const id of EXPECTED_PERSONA_IDS.filter(id=>!LEGACY_PERSONA_IDS.includes(id))){
+    const p=getCoachModulePackage(id)
+    for(const locale of COACH_LOCALES){
+      const intro=getCoachPresentation(id,locale),expected=p.admission.voices[locale]
+      assert.equal(coachPresentationVoice(id,locale,[]),null,'new modules never substitute a device voice')
+      if(!expected){assert.equal(intro,null);continue}
+      assert.deepEqual(intro,p.presentation(locale))
+      assert.equal(intro.approvedVoice,expected)
+      assert.equal(intro.text,p.preview.greeting[locale])
+      assert.ok(intro.text.length>=20&&intro.text.length<=500&&intro.style.length>15)
+      assert.ok(buildCoachBehaviorPolicy(id,{},locale).systemInstructions.includes(intro.style))
+    }
+  }
   assert.equal(getCoachPresentation('__proto__'),null)
   assert.equal(getCoachPresentation('unknown'),null)
   assert.equal(coachPresentationVoice('__proto__','ru',[]),null)
@@ -307,6 +321,10 @@ test('legacy persona speech profiles remain pure and do not trigger device playb
     {name:'English voice',lang:'en-GB',localService:true}
   ]
   for(const persona of COACH_PERSONAS){
+    if(!LEGACY_PERSONA_IDS.includes(persona.id)){
+      for(const locale of COACH_LOCALES)assert.equal(coachPresentationVoice(persona.id,locale,voices),null)
+      continue
+    }
     const profile=coachPresentationVoice(persona.id,'ru',voices)
     assert.equal(profile.lang,'ru-RU')
     assert.ok(profile.voice.localService)
@@ -317,7 +335,7 @@ test('legacy persona speech profiles remain pure and do not trigger device playb
   }
 })
 
-test('the twelve registered presentations flow directly into the same live dialogue',()=>{
+test('the registered presentations flow directly into the same live dialogue',()=>{
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const voice=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
   const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
