@@ -95,7 +95,7 @@ export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
       if(url.pathname==='/api/app/bootstrap')return signedIn?
         route.fulfill({json:{account:{id:account,onboardingState:'active'},results:[],runs:[],requests:[],consents:[],services:[]}}):
         route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}})
-      if(url.pathname==='/api/app/auth/status')return signedIn?route.fulfill({json:{authenticated:true}}):route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}})
+      if(url.pathname==='/api/app/auth/status')return signedIn?route.fulfill({json:url.searchParams.get('view')==='my-coach'?{authenticated:true,onboardingState:'active'}:{authenticated:true}}):route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}})
       if(url.pathname==='/api/app/auth/start'){
         assert.equal(request.method(),'POST')
         const body=request.postDataJSON()

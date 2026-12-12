@@ -1,8 +1,11 @@
 'use client'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
-import {useCallback,useEffect,useState} from 'react'
+import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
+import {createJournalSessionGuard} from '@/lib/app/daybook-session-guard.mjs'
+import {coachOnboardingPath,myPageAuthPath} from '@/lib/app/page-auth-continuation.mjs'
+import {isNativeHolisticHouse,openExternalNativeUrl} from '@/lib/native/client'
 import css from './my-page.module.css'
 import CoachingDailyAllowance,{useCoachingDailyAllowance} from '../coaching-daily-allowance'
 import ProfilePersonalSummary from './profile-personal-summary'
@@ -20,6 +23,8 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const cabinetLocale=locale==='es'?'en':locale
  const [status,setStatus]=useState('loading')
  const [data,setData]=useState(null)
+ const [locked,setLocked]=useState(false)
+ const epoch=useRef(0),guard=useRef(null)
   const [profile,setProfile]=useState({handle:'',displayName:'',bio:''})
  const [entry,setEntry]=useState('')
  const [postNotice,setPostNotice]=useState('')
@@ -48,39 +53,94 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
   })
   return ()=>cancelAnimationFrame(frame)
  },[status,section,editingProfile])
- const load=useCallback(async()=>{
+ const clear=useCallback((phase='loading')=>{
+   epoch.current++;guard.current?.dispose();guard.current=null
+   setData(null);setProfile({handle:'',displayName:'',bio:''});setEditing(null);setEntry('')
+   setBusy(false);setPosting(false);setNotice('');setPostNotice('');setLocked(false);setStatus(phase)
+ },[])
+ const load=useCallback(async(accountId=null)=>{
+   const token=epoch.current
    try{
-     const next=await appFetch('my-page')
+     const next=await appFetch('my-page',undefined,'GET',{accountId})
+     if(token!==epoch.current)return false
+     if(!next?.accountId||(accountId&&accountId!==next.accountId))throw Error('ACCOUNT_CHANGED')
+     if(!guard.current){
+       const owner=next.accountId
+       guard.current=createJournalSessionGuard(async()=>{
+         const session=await appFetch('auth/status?view=my-coach',undefined,'GET',{accountId:owner})
+         if(session.onboardingState!=='active')throw Object.assign(Error('ACCOUNT_UNAVAILABLE'),{status:403})
+       },owner,{lock:()=>setLocked(true),ready:()=>setLocked(false),invalid:()=>clear('guest'),unavailable:()=>setLocked('retry')})
+       if(document.visibilityState==='hidden')guard.current.suspend()
+     }
      setData(next)
      setProfile(next.page?{handle:next.page.handle,displayName:next.page.display_name,bio:next.page.bio}:{handle:next.suggested?.handle||'',displayName:next.suggested?.name||'',bio:''})
      setStatus('ready')
-   }catch(err){setStatus(err?.code==='SIGN_IN_REQUIRED'?'guest':'error')}
- },[])
- useEffect(()=>{void load()},[load])
+     return true
+   }catch(err){
+     if(token!==epoch.current)return false
+     if(err?.code==='CONSENT_REQUIRED'){
+       clear()
+       window.location.replace(coachOnboardingPath(myPageAuthPath(locale,window.location.hash.slice(1)),locale,true))
+     }else clear(err?.code==='SIGN_IN_REQUIRED'?'guest':'error')
+     return false
+   }
+ },[locale,clear])
+ useEffect(()=>{
+   void load()
+   const visibility=()=>{if(document.visibilityState==='hidden')guard.current?.suspend();else void guard.current?.verify()}
+   const hide=()=>clear(),restore=e=>{if(e.persisted)void load()}
+   let channel
+   try{channel=new BroadcastChannel('hh-app-session');channel.onmessage=e=>{if(e.data==='signed-out')clear('guest')}}catch{}
+   document.addEventListener('visibilitychange',visibility)
+   window.addEventListener('pagehide',hide);window.addEventListener('pageshow',restore)
+   return()=>{
+     epoch.current++;guard.current?.dispose();guard.current=null;channel?.close()
+     document.removeEventListener('visibilitychange',visibility)
+     window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',restore)
+   }
+ },[clear,load])
  async function perform(payload,{onSuccess}={}){
-  if(busy)return
+  if(busy||locked||!data?.accountId)return
+  const token=epoch.current
   setBusy(true);setNotice('')
-  try{await appFetch('my-page',payload,'POST',{accountId:data?.accountId});await load();onSuccess?.();setNotice(t.saved)}
-  catch(err){setNotice((err?.code==='PUBLIC_HANDLE_TAKEN'?'PUBLIC_HANDLE_TAKEN · ':err?.code==='INVALID_PUBLIC_HANDLE'?'INVALID_PUBLIC_HANDLE · ':err?.code==='PAGE_ITEM_LIMIT'?'PAGE_ITEM_LIMIT · ':'')+t.error)}
-  finally{setBusy(false)}
+  try{
+   const result=await appFetch('my-page',payload,'POST',{accountId:data.accountId})
+   if(result?.ok!==true)throw Error('UNAVAILABLE')
+   if(token!==epoch.current||!await load(data.accountId)||token!==epoch.current)return
+   onSuccess?.();setNotice(t.saved)
+  }catch(err){
+   if(token!==epoch.current)return
+   if(err?.code==='ACCOUNT_CHANGED'||err?.status===401){clear('guest');return}
+   setNotice((err?.code==='PUBLIC_HANDLE_TAKEN'?'PUBLIC_HANDLE_TAKEN · ':err?.code==='INVALID_PUBLIC_HANDLE'?'INVALID_PUBLIC_HANDLE · ':err?.code==='PAGE_ITEM_LIMIT'?'PAGE_ITEM_LIMIT · ':'')+t.error)
+  }finally{if(token===epoch.current)setBusy(false)}
  }
  async function publishEntry(){
-  if(busy||posting||!entry.trim()||!data?.accountId)return
-  const body=entry.trim()
+  if(busy||locked||posting||!entry.trim()||!data?.accountId)return
+  const body=entry.trim(),token=epoch.current
   setBusy(true);setPosting(true);setPostNotice('')
   try{
    const result=await appFetch('my-page',{action:'addPost',body},'POST',{accountId:data.accountId})
+   if(token!==epoch.current)return
    if(!result?.ok||!result.item?.id||result.item.kind!=='post'||result.item.visibility!=='private')throw Error('UNAVAILABLE')
    setData(current=>current?{...current,page:current.page||result.page||null,items:[result.item,...(current.items||[]).filter(item=>item.id!==result.item.id)]}:current)
    if(!data.page&&result.page)setProfile({handle:result.page.handle,displayName:result.page.display_name,bio:result.page.bio})
    setEntry('');setPostNotice(t.posted)
-  }catch{setPostNotice(t.error)}
-  finally{setPosting(false);setBusy(false)}
+  }catch(error){
+    if(token!==epoch.current)return
+    if(error?.code==='ACCOUNT_CHANGED'||error?.status===401){clear('guest');return}
+    setPostNotice(t.error)
+  }finally{if(token===epoch.current){setPosting(false);setBusy(false)}}
  }
  async function google(){
   if(busy)return
   setBusy(true);setNotice(t.signingIn)
-  try{const result=await appFetch('auth/start',{locale:cabinetLocale},'POST');if(!result?.redirectUrl)throw Error('UNAVAILABLE');window.location.assign(result.redirectUrl)}
+  try{
+   const native=isNativeHolisticHouse(),returnPath=myPageAuthPath(locale,window.location.hash.slice(1))
+   const result=await appFetch('auth/start',{locale,continueTo:'my-coach-action',returnPath,...(native?{native:true}:{})},'POST')
+   if(!result?.redirectUrl||new URL(result.redirectUrl).protocol!=='https:')throw Error('UNAVAILABLE')
+   if(native){await openExternalNativeUrl(result.redirectUrl);setBusy(false);setNotice('')}
+   else window.location.assign(result.redirectUrl)
+  }
   catch{setNotice(t.error);setBusy(false)}
  }
  const page=data?.page
@@ -111,7 +171,8 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
          onClick={()=>void perform({action:'deleteItem',itemId:item.id})}>{t.remove}</button>
        </div>
       </article>
- return <main className={css.page} data-universal-my-page data-cabinet-theme="daybook" data-my-page-view={daybookMode?'daybook':'profile'}>
+ return <>{locked&&<p role="status">{locked==='retry'?<><span>{t.error}</span><button type="button" className={css.secondary} onClick={()=>void guard.current?.verify()}>{t.retry}</button></>:t.loading}</p>}
+ <main className={css.page} data-universal-my-page data-cabinet-theme="daybook" data-my-page-view={daybookMode?'daybook':'profile'} style={locked?{display:'none'}:undefined}>
   <header className={css.myPageBrand}><Link href={'/'+locale} prefetch={false}><span aria-hidden="true">✦</span>Holistic House</Link><button type="button" data-my-page-inline-help onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))} aria-label="iHelp"><span aria-hidden="true">?</span> iHelp</button></header>
   <nav className={css.socialModes} data-profile-mode-switch data-profile-mode-active={daybookMode?'daybook':'live'} aria-label={locale==='ru'?'Страницы профиля':locale==='es'?'Páginas del perfil':'Profile pages'}>
     <a href="#daybook" data-profile-mode="daybook" aria-current={daybookMode?'page':undefined}>{({en:'Daybook',ru:'Дневник',es:'Agenda'})[locale]}</a>
@@ -182,5 +243,5 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
     <h2>{t.otherFeed}</h2><div className={css.feed}>{otherItems.map(renderItem)}</div>
    </section>:null}
   </>:null}
- </main>
+ </main></>
 }

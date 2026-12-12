@@ -57,3 +57,16 @@ test('My Coach human card uses the verified static portrait and preserves its la
  assert.equal(image.props.maxVariantWidth,undefined);
  assert.ok(!image.props.src.includes('/_next/image'));
 });
+
+test('Business hero reuses the prebuilt portrait with the original crop and priority',()=>{
+ const landing=readFileSync('components/business-consulting-landing.tsx','utf8');
+ const hero=landing.match(/<StaticPortrait\b[^>]*alt="Andrey Litvinov"[^>]*\/>/)?.[0];
+ assert.ok(hero);
+ assert.ok(hero.includes('src="'+manifest.source+'"')&&hero.includes('className={styles.heroImage}'));
+ assert.match(hero,/\bfill\s+priority\s+sizes="\(max-width: 767px\) 100vw, 43vw"/);
+ const image=StaticPortrait({src:manifest.source,alt:'Andrey Litvinov',fill:true,priority:true,sizes:'(max-width: 767px) 100vw, 43vw'});
+ assert.equal(image.props.fetchPriority,'high');
+ assert.equal(image.props.style.position,'absolute');
+ assert.equal(image.props.srcSet,manifest.variants.map(v=>v.path+' '+v.width+'w').join(', '));
+ assert.ok(!image.props.src.includes('/_next/image'));
+});

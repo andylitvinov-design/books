@@ -355,6 +355,17 @@ test('Mini action cannot bypass Play, pending entry, another action or a coach s
   assert.equal(fixture.preview.open,false)
  }
 })
+test('guest Relax uses the same sign-in and onboarding gate without offering voice consent',async()=>{
+ for(const lang of ['ru','en','es'])for(const direct of [false,true]){
+  const actions=[]
+  const fixture=greetingRelaxFixture({lang,accountId:null,expressIntent:direct?{}:null,greetingStarted:!direct,
+   gate:{busy:false,begin:action=>actions.push(action)},openNativeVoice:()=>assert.fail('voice before sign-in')})
+  await fixture.open(true)
+  assert.deepEqual(fixture.calls,[])
+  assert.deepEqual(fixture.events,[])
+  assert.deepEqual(actions,[{id:ANTI_STRESS_MINI_SESSION_ID,locale:lang}])
+ }
+})
 test('Mini waits for owner status and prefers the native voice panel without contacting the private host',async()=>{
  const pending=greetingRelaxFixture({nativeOwnerPending:true})
  await pending.open(true)
