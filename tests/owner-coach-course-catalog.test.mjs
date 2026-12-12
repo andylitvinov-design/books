@@ -11,7 +11,7 @@ import {safePageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
 test('owner catalog keeps seven distinct course identities in order, with the authored session counts', () => {
   assert.deepEqual(COACH_COURSE_IDS, ['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery','express-relax'])
   assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseTitle(id,'ru')), [
-    'Знакомство','Экспресс-коучинг','Моя цель — от видения к самореализации','Антистресс: опора','Антистресс: ключевые навыки','Диагностика параметров личности','Базовый антистресс'
+    'Знакомство','Экспресс-коучинг','Моя цель — от видения к самореализации','Антистресс: опора','Антистресс: ключевые навыки','Диагностика параметров личности','Экспресс-релакс'
   ])
   assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseDefinition(id).sessionCount), [null,3,8,3,null,16,7])
   assert.deepEqual(CLARITY_COURSE_GROUP.title, coachCourseDefinition('clarity').title)

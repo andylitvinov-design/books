@@ -425,18 +425,22 @@ test('voice-first Phase 0 accepts natural and explicit bilingual navigation with
  const {createNativePhaseZeroSpeechGate}=await import('../lib/coaching/native-phase-zero-speech.mjs')
  const cases=[["ru","Давай продолжим нашу сессию","continue"],["ru","Давай продолжим с того момента, где остановились","continue"],["ru","Начать с нуля","restart"],["ru","Давайте начнём с чистого листа","restart"],["ru","Нет, лучше начнём с самого начала","restart"],["ru","Давай начнём новую","restart"],["en","Let’s pick up where we left off","continue"],["en","I’d rather start from scratch","restart"],["en","Please carry on","continue"],["en","Let’s start fresh","restart"],["en","Давай начнем заново","restart"],["ru","Let’s continue our conversation","continue"]]
  for(const [locale,phrase,action] of cases){
-  assert.equal(chooseResume(phrase,locale,{humanSpeech:true}),action,phrase)
-  assert.equal(chooseResume(phrase,locale,{humanSpeech:false}),null,phrase)
-  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,rejected:true}),null,phrase)
-  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,allowContinue:false}),action==='continue'?null:action,phrase)
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,allowBilingual:true}),action,phrase)
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:false,allowBilingual:true}),null,phrase)
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,rejected:true,allowBilingual:true}),null,phrase)
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,allowContinue:false,allowBilingual:true}),action==='continue'?null:action,phrase)
  }
- for(const [locale,phrase] of [["ru","Давай продолжим или начнем заново"],["ru","Не хочу начинать заново"],["ru","Давай начнем с нуля?"],["ru","Я не уверен, что хочу начать заново"],["en","Do you want to start over?"],["en","I don't want to start from scratch"],["en","continue or start from scratch"],["en","Да"],["ru","Yes"],["en","«Начать с нуля»"]])assert.equal(chooseResume(phrase,locale,{humanSpeech:true}),null,phrase)
+ for(const [locale,phrase] of [["ru","Давай продолжим или начнем заново"],["ru","Не хочу начинать заново"],["ru","Давай начнем с нуля?"],["ru","Я не уверен, что хочу начать заново"],["en","Do you want to start over?"],["en","I don't want to start from scratch"],["en","continue or start from scratch"],["en","Да"],["ru","Yes"],["en","«Начать с нуля»"]])assert.equal(chooseResume(phrase,locale,{humanSpeech:true,allowBilingual:true}),null,phrase)
+ assert.equal(chooseResume('Ну давайте лучше начнём сначала','en',{humanSpeech:true}),null)
+ assert.equal(chooseResume('Start over','ru',{humanSpeech:true}),null)
+ assert.equal(chooseResume('Ну давайте лучше начнём сначала','en',{humanSpeech:true,allowBilingual:true}),'restart')
+ assert.equal(chooseResume('Yes','ru',{humanSpeech:true,allowBilingual:true,continueOffered:true}),null)
  const bilingual={inputTranscription:{text:'Давайте начнём с нуля',finished:true,languageCode:'ru-RU'}}
  assert.equal(filterGeminiSessionInput(bilingual,'en',{markRejected:true}).inputRejected,true)
  assert.deepEqual(filterGeminiSessionInput(bilingual,'en',{markRejected:true,allowNavigationChoice:true}),bilingual)
  assert.equal(filterGeminiSessionInput({inputTranscription:{text:'Сегодня прекрасный день',finished:true}},'en',{markRejected:true,allowNavigationChoice:true}).inputRejected,true)
  for(const [locale,phrase,action,ack] of [['en','Давай начнем заново','restart','Sure, let’s start fresh.'],['ru','Давай продолжим нашу сессию','continue','Конечно, тогда продолжим нашу беседу.']]){
-  const gate=createNativePhaseZeroSpeechGate(),opts={mode:'reply',locale,select:row=>chooseResume(row.text,locale,{humanSpeech:true})}
+  const gate=createNativePhaseZeroSpeechGate(),opts={mode:'reply',locale,select:row=>chooseResume(row.text,locale,{humanSpeech:true,allowBilingual:true})}
   const early=gate.filter({content:{inputTranscription:{text:phrase,finished:true},outputTranscription:{text:ack},generationComplete:true},audio:['pcm']},opts)
   assert.deepEqual(early.audio,['pcm']);assert.equal(early.action,null)
   const final=gate.filter({content:{turnComplete:true},audio:[]},opts)
