@@ -1,6 +1,6 @@
 'use client'
 
-import {useCallback,useEffect,useRef,useState} from 'react'
+import {useCallback,useEffect,useId,useRef,useState} from 'react'
 import Link from 'next/link'
 import {BookOpen,ChevronRight,X} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
@@ -22,6 +22,11 @@ const words={
   en:{sessions:'Sessions',courses:'Courses',meet:'Get to know me',active:'Active courses',explore:'Explore new programs',completed:'Completed courses',topics:'Choose a session topic',close:'Close',resume:'Continue session',daybook:'Open my Daybook',results:'View results in my Daybook',empty:'No active courses yet.',none:'No completed courses yet.',guest:'Sign in to see your course history.',loading:'Loading your courses…',error:'Course history is unavailable.',retry:'Try again',more:'Load more courses',planned:'Planned price',details:'View course',preview:'Preview',kind:'Coaching course',minute:'min',run:'Enrollment',time:'Course time',status:{not_started:'Upcoming',active:'In progress',paused:'Paused',time_limit:'Complete'}},
   ru:{sessions:'Сессии',courses:'Курсы',meet:'Познакомиться со мной',active:'Активные курсы',explore:'Откройте новые программы',completed:'Завершённые курсы',topics:'Выбрать тему сессии',close:'Закрыть',resume:'Продолжить сессию',daybook:'Открыть мой дневник',results:'Посмотреть результаты в дневнике',empty:'Пока нет активных курсов.',none:'Пока нет завершённых курсов.',guest:'Войдите, чтобы увидеть историю курсов.',loading:'Загружаем ваши курсы…',error:'История курсов сейчас недоступна.',retry:'Попробовать снова',more:'Загрузить ещё курсы',planned:'Плановая цена',details:'О курсе',preview:'Предпросмотр',kind:'Коучинг-курс',minute:'мин',run:'Прохождение',time:'Время курса',status:{not_started:'Предстоит',active:'В процессе',paused:'На паузе',time_limit:'Завершена'}},
   es:{sessions:'Sesiones',courses:'Cursos',meet:'Conóceme',active:'Cursos activos',explore:'Explora nuevos programas',completed:'Cursos completados',topics:'Elige el tema de tu sesión',close:'Cerrar',resume:'Continuar sesión',daybook:'Abrir mi diario',results:'Ver resultados en mi diario',empty:'Todavía no hay cursos activos.',none:'Todavía no hay cursos completados.',guest:'Inicia sesión para ver tu historial de cursos.',loading:'Cargando tus cursos…',error:'El historial de cursos no está disponible.',retry:'Reintentar',more:'Cargar más cursos',planned:'Precio previsto',details:'Ver curso',preview:'Vista previa',kind:'Curso de coaching',minute:'min',run:'Inscripción',time:'Tiempo del curso',status:{not_started:'Pendiente',active:'En curso',paused:'En pausa',time_limit:'Completada'}}
+}
+const catalogWords={
+  en:{details:'Details',choose:'Choose',full:'Full program',plan:'Session plan',preview:'Program preview',format:'Format',intake:'Clarify your situation, identify the main difficulty and define the outcome of this session.',newYear:'Planned guided practice: clarify a wish, find an inner resource and choose a realistic next step. Price is not confirmed.'},
+  ru:{details:'Детали',choose:'Выбрать',full:'Вся программа',plan:'План сессий',preview:'Предпросмотр программы',format:'Формат',intake:'Проясните ситуацию, определите основную трудность и желаемый результат сессии.',newYear:'Плановая практика: проясните желание, найдите внутренний ресурс и выберите реалистичный следующий шаг. Цена уточняется.'},
+  es:{details:'Detalles',choose:'Elegir',full:'Programa completo',plan:'Plan de sesiones',preview:'Vista del programa',format:'Formato',intake:'Aclara tu situación, identifica la dificultad principal y define el resultado de la sesión.',newYear:'Práctica prevista: aclara un deseo, encuentra un recurso interior y elige un próximo paso realista. Precio por confirmar.'}
 }
 const blank={cards:[],owned:[],nextCursor:null,therapyCursor:null,phase:'loading',incomplete:false}
 
@@ -90,19 +95,35 @@ function RunCard({card,course,personaId,lang}){
   </article>
 }
 function CourseCatalog({programs,lang,personaId,onPurchase,newYearEntry}){
-  const t=words[lang]
+  const t=words[lang],labels=catalogWords[lang]||catalogWords.en
+  const [expanded,setExpanded]=useState(null),detailsId=useId()
   const entries=coachCourseMenuEntries(lang,personaId,programs,newYearEntry)
   return <section className={styles.catalog} aria-label={t.explore} data-coach-current-course-menu>{entries.map(entry=>{
     const course=entry.program
     const paidPreview=entry.href&&['dreams-coaching','advanced-anti-stress'].includes(entry.id)&&isPaidCoursePreview(course,lang)
-    const label=t.details+' · '+entry.title
+    const label=labels.choose+' · '+entry.title
+    const isExpanded=expanded===entry.id,regionId=detailsId+'-'+entry.id
     return <article className={styles.catalogRow} key={entry.id} data-coach-course-menu-item={entry.id}>
       <span className={covers.art} data-art={entry.art} aria-hidden="true"/>
-      <div className={styles.catalogText}><h4>{entry.title}</h4><p>{entry.description}</p><small>{[entry.duration,entry.priceLabel,entry.status].filter(Boolean).join(' · ')}</small></div>
-      {entry.href?(entry.id==='express-coaching'?
-        <a className={styles.topics} data-coach-course-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)} aria-label={label}><ChevronRight size={18} aria-hidden="true"/></a>:
-        paidPreview?<button type="button" className={styles.catalogAction} aria-label={label} aria-haspopup="dialog" data-coach-course-purchase-trigger={course.id} onClick={()=>onPurchase({...course,title:entry.title,description:entry.description})}><ChevronRight size={18} aria-hidden="true"/></button>:
-        <Link className={styles.catalogAction} href={entry.href} prefetch={false} aria-label={label}><ChevronRight size={18} aria-hidden="true"/></Link>):null}
+      <div className={styles.catalogText}><h4>{entry.title}</h4><p>{entry.description}</p><small data-coach-course-menu-summary>{entry.summary}</small>
+        {entry.variants.map(variant=><small key={variant.id} data-coach-course-menu-variant={variant.id}>{variant.title} · {variant.summary}</small>)}
+        {entry.status&&<small data-coach-course-menu-status>{entry.status}</small>}
+      </div>
+      <div className={styles.catalogActions}>
+        <button type="button" className={styles.catalogAction} data-coach-course-menu-details aria-label={labels.details+' · '+entry.title} aria-expanded={isExpanded} aria-controls={regionId} onClick={()=>setExpanded(isExpanded?null:entry.id)}>{labels.details}</button>
+        {entry.href?(entry.id==='express-coaching'?
+          <a className={styles.topics} data-coach-course-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)} aria-label={label} data-coach-course-menu-choose>{labels.choose}</a>:
+          paidPreview?<button type="button" className={styles.catalogChoose} aria-label={label} aria-haspopup="dialog" data-coach-course-menu-choose data-coach-course-purchase-trigger={course.id} onClick={()=>onPurchase({...course,title:entry.title,description:entry.description})}>{labels.choose}</button>:
+          <Link className={styles.catalogChoose} href={entry.href} prefetch={false} aria-label={label} data-coach-course-menu-choose>{labels.choose}</Link>):
+          <button type="button" className={styles.catalogChoose} aria-label={label} data-coach-course-menu-choose disabled>{labels.choose}</button>}
+      </div>
+      <div id={regionId} className={styles.catalogDetails} hidden={!isExpanded}>
+        {isExpanded&&<>
+          <p>{entry.id==='express-coaching'?labels.intake:entry.id==='new-year-dream-session'?labels.newYear:course?.description||entry.description}</p>
+          {course?.rows?.length>0&&<><strong>{labels.plan}</strong><ol>{course.rows.map((row,index)=><li key={row.id||index}>{row.title}</li>)}</ol></>}
+          {entry.href&&entry.id!=='express-coaching'&&<Link href={entry.href} prefetch={false}>{labels.full}<ChevronRight size={16} aria-hidden="true"/></Link>}
+        </>}
+      </div>
     </article>
   })}</section>
 }
