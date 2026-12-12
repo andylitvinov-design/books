@@ -26,8 +26,8 @@ const COPY={
     "preview": "Individual self-guided lessons are available now; AI dialogue and joint partner sessions are not enabled.",
     "resources": "8 written resource practices · no recorded audio",
     "safety": "For pain, violence, coercion or significant distress, seek qualified professional support. Stop any exercise at any time.",
-    "daily": "Daily self-guided education · about 10 min per lesson. Progress is not saved.",
-    "planned": "No AI dialogue, microphone or account progress in these lessons. You may review or download the optional local result.",
+    "daily": "Daily self-guided education · about 10 min per lesson. Optional reviewed progress can be saved in your private journal.",
+    "planned": "No AI dialogue or microphone. Review or download the local result, or explicitly save the completion and optional paired ratings in your encrypted personal journal.",
     "min": "min",
     "individual": "Individual reflection only; partner participation and answer sharing are not required.",
     "launch": "Open individual self-guided lesson",
@@ -52,8 +52,8 @@ const COPY={
     "preview": "Самостоятельные индивидуальные занятия доступны; AI-диалог и совместные сессии с партнёром пока не подключены.",
     "resources": "8 текстовых ресурсных практик · без аудиозаписи",
     "safety": "При боли, насилии, принуждении или выраженном дистрессе обратитесь к квалифицированному специалисту. Любое упражнение можно остановить.",
-    "daily": "Ежедневные самостоятельные практики · около 10 мин. Прогресс не сохраняется.",
-    "planned": "Без AI-диалога, микрофона и сохранения прогресса в аккаунте. Можно просмотреть или скачать добровольный локальный итог.",
+    "daily": "Ежедневные самостоятельные практики · около 10 мин. Самоотчёт о прохождении можно сохранить в личном дневнике.",
+    "planned": "Без AI-диалога и микрофона. Можно просмотреть или скачать локальный итог либо отдельно сохранить факт прохождения и добровольные парные оценки в личном дневнике.",
     "min": "мин",
     "individual": "Только индивидуальная рефлексия; участие партнёра и передача ответов не требуются.",
     "launch": "Начать самостоятельное занятие",
@@ -78,8 +78,8 @@ const COPY={
     "preview": "Hay prácticas individuales autoguiadas; el diálogo con IA y las sesiones conjuntas aún no están habilitados.",
     "resources": "8 prácticas de recursos escritas · sin audio grabado",
     "safety": "Ante dolor, violencia, coerción o angustia importante, busca apoyo profesional cualificado. Puedes detener cualquier ejercicio.",
-    "daily": "Prácticas diarias autoguiadas · unos 10 min. No se guarda el progreso.",
-    "planned": "Sin diálogo con IA, micrófono ni progreso en cuenta. Puedes revisar o descargar el resultado local opcional.",
+    "daily": "Prácticas diarias autoguiadas · unos 10 min. Puedes guardar un autoinforme en tu diario privado.",
+    "planned": "Sin diálogo con IA ni micrófono. Puedes revisar o descargar el resultado local, o guardar expresamente la finalización y las valoraciones pareadas en tu diario privado.",
     "min": "min",
     "individual": "Solo reflexión individual; no se requiere participación de pareja ni compartir respuestas.",
     "launch": "Abrir práctica individual autoguiada",
@@ -122,7 +122,8 @@ export default function SexCoachingCard({lang='en'}){
      {pairs.some(p=>p.id===axis.id)&&<span>{t.comparison}: {pairs.find(p=>p.id===axis.id).delta}</span>}
     </div></li>)}</ul>
     {SEX_COACHING_TRACKS.map(track=><details key={track.id} data-sex-coaching-track={track.id}>
-     <summary><strong>{track.title[locale]} · {track.minutes} {t.min}</strong></summary>
+     <summary><strong>{track.title[locale]} · {track.id==='erotic_fantasies'&&<>{track.sessions.length} × </>}{track.minutes} {t.min}{track.id==='erotic_fantasies'&&<> · {locale==='ru'?'планируемая цена':locale==='es'?'precio previsto':'planned price'} US${track.plannedPriceUsd}</>}</strong></summary>
+     {track.id==='erotic_fantasies'&&<p>{locale==='ru'?'Восемь образных игр от мягкого знакомства с удовольствием до личных ценностей и границ. Самостоятельные образовательные упражнения доступны без оплаты; платный курс и AI-диалог пока не открыты.':locale==='es'?'Ocho juegos imaginativos, desde el disfrute cotidiano hasta los valores y límites personales. Las prácticas educativas autoguiadas están disponibles sin pago; el curso de pago y el diálogo con IA aún no están abiertos.':'Eight imaginative games, from everyday enjoyment to personal values and boundaries. Self-guided educational practices are available without payment; paid enrollment and AI dialogue are not open.'}</p>}
      <p>{track.mode==='self_guided_education'?t.daily:t.preview}</p>
      {track.id==='sex_couples'&&<p>{t.individual}</p>}
      <ul className={styles.sessions}>{track.sessions.map((s,i)=><ScenarioDetails key={s.id} scenario={s} lang={locale} t={t} number={i+1}/>)}</ul>

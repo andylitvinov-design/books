@@ -13,7 +13,7 @@ test('all editorial introductions are localized and do not expand session admiss
    for(const key of ['name','role','description','archetype','style','workStyle','greeting'])assert.ok(row[key]?.length>0,key)
    assert.deepEqual(Object.keys(row).sort(),['id','name','role','description','symbol','topic','related','archetype','style','workStyle','greeting','portrait','directoryPortrait','audio','motion'].sort())
    if(locale==='es')assert.equal(row.audio,null)
-   else assert.equal(row.audio,'/api/coaching/intro/'+locale+'/'+row.id+'-v'+({carmen:15,cleopatra:16,dion:17}[row.id]))
+   else assert.equal(row.audio,'/api/coaching/intro/'+locale+'/'+row.id+'-v'+({carmen:15,cleopatra:16,dion:18}[row.id]))
    assert.equal(editorialCoachPreviews(locale).some(item=>item.id===row.id),!PUBLIC_COACH_PERSONA_IDS.includes(row.id))
   }
   assert.equal(rows[1].portrait,null)
@@ -68,7 +68,7 @@ test('first-screen editorial shortcuts open the matching presentation, never a l
 
 test('editorial path aliases are exact and read-only, never choose a new recording',()=>{
  for(const locale of ['ru','en']){
-  for(const [id,version] of [['carmen','v15'],['cleopatra','v16']]){
+  for(const [id,version] of [['carmen','v15'],['cleopatra','v16'],['dion','v18']]){
    const path=editorialCoachArchivePath(id,locale)
    assert.deepEqual(parseEditorialCoachArchivePath(path),{locale,personaId:id,version})
    assert.deepEqual(parseEditorialCoachArchivePath(path+'/'),{locale,personaId:id,version})

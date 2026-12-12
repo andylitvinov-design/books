@@ -1,3 +1,4 @@
+import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 // Exercise the shipped route, React event handlers and pre-answer rail with an
 // isolated account fixture. No customer record, microphone or provider is used.
 import assert from 'node:assert/strict'
@@ -94,7 +95,7 @@ export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
       if(url.pathname==='/api/app/bootstrap')return signedIn?
         route.fulfill({json:{account:{id:account,onboardingState:'active'},results:[],runs:[],requests:[],consents:[],services:[]}}):
         route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}})
-      if(url.pathname==='/api/app/auth/status')return signedIn?route.fulfill({json:{authenticated:true}}):route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}})
+      if(url.pathname==='/api/app/auth/status')return signedIn?route.fulfill({json:url.searchParams.get('view')==='my-coach'?{authenticated:true,onboardingState:'active'}:{authenticated:true}}):route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}})
       if(url.pathname==='/api/app/auth/start'){
         assert.equal(request.method(),'POST')
         const body=request.postDataJSON()
@@ -269,13 +270,84 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),null)
       assert.equal(await quick.getAttribute('aria-hidden'),'true')
       assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')
-      // Check the actual portrait arrows, not only the direct entry URLs.
+      // Owner 10 Dec: one Play above the side rail, a working independent
+      // conversation entry and the original hidden course offers.
+      const profile=page.locator('[data-coach-profile-v2="true"]')
+      await profile.waitFor({state:'visible'})
+      const presentationPlay=profile.locator('[data-coach-greeting-play]')
+      const sideRail=profile.locator('[data-coach-profile-rail]')
+      const chat=profile.locator('[data-coach-profile-chat]')
+      assert.equal(await presentationPlay.count(),1)
+      const profileLanguage=await page.locator('[data-coach-language-control] select').inputValue()
+      assert.equal(await presentationPlay.locator('span').first().innerText(),{ru:'О себе',en:'About me',es:'Sobre mí'}[profileLanguage])
+      assert.equal(await profile.getAttribute('data-coach-profile-swipe'),'true')
+      assert.equal(await profile.locator('[data-coach-settings-trigger]').count(),1)
+      assert.equal(await sideRail.locator('[data-coach-profile-share]').count(),1)
+      assert.equal(await chat.isVisible(),true)
+      const [frame,playBox,railBox,chatBox]=await Promise.all([
+        profile.locator('[data-coach-greeting-media-frame]').boundingBox(),
+        presentationPlay.boundingBox(),sideRail.boundingBox(),chat.boundingBox(),
+      ])
+      assert.ok(frame&&playBox&&railBox&&chatBox,'Profile controls have rendered geometry')
+      const card=await profile.boundingBox()
+      const motionFrame=await profile.locator('[data-coach-motion-context="greeting"]').boundingBox()
+      const viewportFrameHeight=await profile.evaluate(el=>{
+        const probe=document.createElement('div')
+        probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:max(620px,var(--hh-coach-visible-height,100dvh))'
+        el.append(probe)
+        const height=probe.getBoundingClientRect().height
+        probe.remove()
+        return height
+      })
+      assert.ok(card&&Math.abs(frame.y-card.y)<=2&&Math.abs(frame.x-card.x)<=2&&Math.abs(frame.width-card.width)<=2,'The media begins at the top of the full-width profile')
+      assert.ok(viewportFrameHeight>=600&&Math.abs(frame.height-viewportFrameHeight)<=2,'Media fills the visible profile and does not grow with hidden course actions')
+      assert.ok(motionFrame&&Math.abs(motionFrame.height-frame.height)<=2&&Math.abs(motionFrame.width-frame.width)<=2,'Actual motion fills the stable viewport frame')
+      const poster=profile.locator('[data-coach-motion-context="greeting"] > img').first()
+      assert.equal(await poster.getAttribute('fetchpriority'),'high')
+      assert.equal(await poster.getAttribute('loading'),'eager')
+      assert.ok(playBox.height>=44&&playBox.x+playBox.width<=frame.x+frame.width+2&&playBox.y<railBox.y,'One presentation control above the side rail')
+      assert.ok(chatBox.height>=44&&chatBox.x+chatBox.width<=frame.x+frame.width+2,'Talk touch target fits inside profile')
+      const favorite=sideRail.locator('[data-coach-profile-favorite]')
+      if(await favorite.count()){
+        // A server-visible button must wait for the real client handler and
+        // restored storage; the first enabled tap must persist without a retry.
+        await sideRail.locator('[data-coach-profile-favorite]:enabled').waitFor({state:'visible'})
+        const was=await favorite.getAttribute('aria-pressed')
+        for(const expected of [was==='true'?'false':'true',was]){
+          await favorite.click()
+          await sideRail.locator('[data-coach-profile-favorite][aria-pressed="'+expected+'"]').waitFor({state:'attached',timeout:5000})
+          assert.equal(await favorite.getAttribute('aria-pressed'),expected)
+          assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem('hh-my-coach-favorites-v1')||'[]').includes(id),personaId),expected==='true')
+        }
+      }
+      // Check both arrow controls and React touch-event wiring in Chromium/WebKit.
+      // These are synthetic DOM touch sequences, not a physical iPhone gesture.
+      const dispatchSwipe=async(surface,dx,dy)=>{
+        await surface.evaluate((target,{dx,dy})=>{
+          const box=target.getBoundingClientRect()
+          const x=box.left+box.width/2-dx/2,y=box.top+box.height/2
+          const point=(clientX,clientY)=>({identifier:7,target,clientX,clientY})
+          const start=point(x,y),end=point(x+dx,y+dy)
+          const send=(type,touches,changedTouches)=>{
+            const event=new Event(type,{bubbles:true,cancelable:true})
+            Object.defineProperties(event,{touches:{value:touches},changedTouches:{value:changedTouches}})
+            target.dispatchEvent(event)
+          }
+          send('touchstart',[start],[start])
+          send('touchmove',[end],[end])
+          send('touchend',[],[end])
+        },{dx,dy})
+      }
+      const beforeVertical=page.url()
+      await dispatchSwipe(profile.locator('[data-coach-greeting-portrait-space]'),8,110)
+      assert.equal(page.url(),beforeVertical,'Vertical touch must not navigate')
       let activeCoach=personaId
-      for(const [direction,destination] of [['next','harry'],['previous',personaId]]){
+      for(const [mode,direction,destination] of [['arrow','next','harry'],['arrow','previous',personaId],['swipe','next','harry'],['swipe','previous',personaId]]){
         const portrait=page.locator('[data-my-coach-greeting-gate="'+activeCoach+'"]')
         await portrait.locator('[data-coach-greeting-play]:enabled').waitFor()
         pendingDraftCoach=destination
-        await portrait.locator('[data-coach-greeting-'+direction+']').click()
+        if(mode==='arrow')await portrait.locator('[data-coach-greeting-'+direction+']').click()
+        else await dispatchSwipe(portrait.locator(direction==='next'?'[data-coach-greeting-portrait-space]':'[data-coach-profile-v2] h2'),direction==='next'?-120:120,8)
         await page.waitForURL(url=>url.pathname==='/'+routeLocale+'/coaching/sessions'&&url.searchParams.get('coach')===destination)
         const url=new URL(page.url())
         assert.equal(url.searchParams.get('coach'),destination)
@@ -301,9 +373,64 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.deepEqual(starts,[])
       assert.deepEqual(acquaintancePreviews,[])
       await page.locator('[data-my-coach-greeting-gate="'+personaId+'"] [data-coach-greeting-play]:enabled').waitFor()
-      await page.locator('[data-my-coach-greeting-gate="'+personaId+'"] button[data-coach-greeting-course-badge]').click()
+      const menuGate=page.locator('[data-my-coach-greeting-gate="'+personaId+'"]')
+      const menuTrigger=menuGate.locator('button[data-coach-greeting-course-badge]')
+      const menu=menuGate.locator('[data-coach-session-menu]')
+      const talk=menuGate.locator('[data-coach-profile-chat]')
+      assert.equal(await menu.count(),0,'Session options must not mount automatically')
+      const talkBefore=await talk.boundingBox()
+      await menuTrigger.click()
+      await menu.waitFor({state:'visible'})
+      assert.equal(await menuTrigger.getAttribute('aria-expanded'),'true')
+      const expectedMenuIds=['express-coaching','express-relax','new-year-dream-session','life-coaching','dreams-coaching','advanced-anti-stress',...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)]
+      assert.deepEqual(await menu.locator('[data-coach-session-option]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-session-option'))),expectedMenuIds)
+      assert.equal(await menu.locator('[data-coach-session-details]').count(),0)
+      assert.equal(await menu.locator('button[aria-expanded=false]').count(),expectedMenuIds.length)
+      const panelBefore=await menu.boundingBox(),buttonBefore=await menuTrigger.boundingBox()
+      assert.ok(panelBefore.y+panelBefore.height<=buttonBefore.y+1,'Popover must open above the original CTA')
+      assert.ok(panelBefore.width<await menuGate.locator('[data-coach-greeting-cinema]').evaluate(el=>el.clientWidth)*.9,'Popover must not span the full portrait')
+      assert.ok(Math.abs((await talk.boundingBox()).y-talkBefore.y)<=1,'Talk must not move on open')
+      const firstOption=menu.locator('[data-coach-session-option="express-coaching"] button')
+      await firstOption.click()
+      assert.equal(await firstOption.getAttribute('aria-expanded'),'true')
+      assert.equal(await menu.locator('[data-coach-session-details]').count(),1)
+      assert.equal(await menu.locator('[data-coach-session-details] a').getAttribute('href'),'/'+routeLocale+'/coaching/intake?express=1&coach='+personaId)
+      assert.ok(Math.abs((await menuTrigger.boundingBox()).y-buttonBefore.y)<=1,'Course CTA must remain fixed during disclosure')
+      assert.ok(Math.abs((await talk.boundingBox()).y-talkBefore.y)<=1,'Talk must remain fixed during disclosure')
+      await menu.locator('[data-coach-session-option="new-year-dream-session"] button').click()
+      assert.equal(await menu.locator('[data-coach-session-details] a').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/new-year-dream-session?coach='+personaId)
+      await menu.locator('[data-coach-session-option="life-coaching"] button').click()
+      assert.equal(await menu.locator('[data-coach-session-details] a').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/basic-coaching?coach='+personaId)
+      await menu.locator('[data-coach-session-option="dreams-coaching"] button').click()
+      assert.equal(await firstOption.getAttribute('aria-expanded'),'false')
+      assert.equal(await menu.locator('[data-coach-session-details]').count(),1)
+      await page.keyboard.press('Escape')
+      await menu.waitFor({state:'hidden'})
+      await menuTrigger.click()
+      assert.equal(await menu.locator('[data-coach-session-details]').count(),0)
+      await menu.locator('[data-coach-session-all-courses]').click()
       const programs=page.locator('[data-coach-course-sheet="courses"]')
       await programs.waitFor({state:'visible'})
+      const rows=programs.locator('[data-coach-course-menu-item]')
+      assert.equal(await rows.count(),expectedMenuIds.length)
+      assert.deepEqual(await rows.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-course-menu-item'))),expectedMenuIds)
+      for(const row of await rows.all()){
+        assert.equal(await row.locator('[data-coach-course-menu-details]').count(),1)
+        assert.equal(await row.locator('[data-coach-course-menu-choose]').count(),1)
+        assert.equal((await row.locator('[data-coach-course-menu-summary]').innerText()).split(' · ').length,3)
+        assert.ok(await row.locator('[data-coach-course-menu-details]').evaluate(node=>node.getBoundingClientRect().height>=44))
+      }
+      const meditation=programs.locator('[data-coach-course-menu-item="new-year-dream-session"]')
+      assert.equal(await meditation.locator('[data-coach-course-menu-choose]').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/new-year-dream-session?coach='+personaId)
+      const beforeDetails=page.url()
+      await meditation.locator('[data-coach-course-menu-details]').click()
+      assert.equal(await meditation.locator('[data-coach-course-menu-details]').getAttribute('aria-expanded'),'true')
+      const first=programs.locator('[data-coach-course-menu-item="express-coaching"]')
+      await first.locator('[data-coach-course-menu-details]').click()
+      assert.equal(await meditation.locator('[data-coach-course-menu-details]').getAttribute('aria-expanded'),'false')
+      assert.equal(await first.locator('[data-coach-course-menu-details]').getAttribute('aria-expanded'),'true')
+      assert.equal(page.url(),beforeDetails,'Details must not navigate or start a session')
+      assert.equal(await programs.locator('[data-coach-course-menu-variant="relaxed-style"]').count(),1)
       const analysis=programs.locator('a[data-coach-course-express-analysis]')
       assert.equal(await analysis.getAttribute('href'),'/'+routeLocale+'/coaching/intake?express=1&coach='+personaId)
       assert.equal(await analysis.getAttribute('data-coach-greeting-action-seconds'),'340')
@@ -314,6 +441,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
     const gate = page.locator('[data-my-coach-greeting-gate="'+personaId+'"]')
     await gate.locator('[data-coach-greeting-play]:enabled').waitFor()
+    assert.equal(await gate.locator('[data-coach-profile-v2="true"]').getAttribute('data-coach-profile-context'),'course')
     assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'clarity')
     const language = page.locator('[data-coach-language-control] select')
     if (routeLocale!==locale) await language.selectOption(locale)
@@ -362,7 +490,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     // available screen below the mobile navigation, independent of CTA content.
     const expectedPortraitHeight=await gate.locator('[data-coach-greeting-cinema]').evaluate(card=>{
       const probe=document.createElement('div')
-      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:calc(var(--hh-coach-visible-height,100dvh) - 56px)'
+      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:max(620px,var(--hh-coach-visible-height,100dvh))'
       card.append(probe)
       const height=probe.getBoundingClientRect().height
       probe.remove()
@@ -378,12 +506,24 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     const settingsTrigger=gate.locator('[data-coach-settings-trigger]')
     const [frameBox,settingsBox]=await Promise.all([gate.locator('[data-coach-greeting-media-frame]').boundingBox(),settingsTrigger.boundingBox()])
     assert.ok(frameBox&&settingsBox&&settingsBox.width>=44&&settingsBox.height>=44,'Settings has a usable touch target')
-    assert.ok(settingsBox.x>=frameBox.x+frameBox.width/2&&settingsBox.y>=frameBox.y&&settingsBox.y+settingsBox.height<=frameBox.y+100,'Settings is in the upper right of the portrait')
+    const playBox=await gate.locator('[data-coach-greeting-play]').boundingBox()
+    assert.ok(playBox&&playBox.height>=44&&playBox.x+playBox.width<=frameBox.x+frameBox.width+2&&playBox.y<settingsBox.y,'Single presentation control above side rail')
+    assert.ok(settingsBox.x>=frameBox.x+frameBox.width/2&&settingsBox.y>=frameBox.y&&settingsBox.x+settingsBox.width<=frameBox.x+frameBox.width+2,'Settings is on the right portrait rail')
     await settingsTrigger.click()
     const settingsDialog=gate.locator('[data-coach-settings-dialog]')
     await settingsDialog.waitFor()
     const dialogBox=await settingsDialog.boundingBox()
     assert.ok(dialogBox&&Math.abs(dialogBox.width-390)<=1.5,'Settings dialog spans the mobile screen')
+    const quickSettings=settingsDialog.locator('[data-coach-settings-quick]')
+    assert.equal(await quickSettings.isVisible(),true,'Key settings open directly without a tab')
+    assert.deepEqual(await quickSettings.locator('[data-coach-quick-skill]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-coach-quick-skill'))),['emotion','sexuality','empathy','humor','structure'])
+    assert.deepEqual(await quickSettings.locator('[data-coach-quick-score]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-coach-quick-score'))),['depth','action','imagery','reply_length','voice-pace','voice-warmth'])
+    for(const control of await quickSettings.locator('input,select').all()){
+      const box=await control.boundingBox();assert.ok(box&&box.height>=44,'Quick control has a mobile touch target');assert.equal(await control.isDisabled(),true,'Unavailable account settings cannot be edited')
+    }
+    assert.equal(await settingsDialog.locator('[data-coach-settings-tab="skills"]').isVisible(),false)
+    await settingsDialog.locator('[data-coach-settings-advanced]').click()
+    assert.equal(await quickSettings.count(),0)
     const settingsTabs=['skills','characteristics','voice']
     assert.deepEqual(await settingsDialog.getByRole('tab').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-settings-tab'))),settingsTabs)
     const assertSettingsTab=async selected=>{
@@ -437,6 +577,45 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await settingsDialog.locator('header button').click()
     await settingsDialog.waitFor({state:'hidden'})
     assert.equal(await settingsTrigger.getAttribute('aria-expanded'),'false')
+    // Separate synthetic ready-account visit: no production writes or provider calls.
+    let settingsRecord=null
+    await page.route('**/api/app/my-coach/dialogue-skills?*',async route=>{
+      const request=route.request(),url=new URL(request.url()),mode=url.searchParams.get('mode')
+      assert.equal(request.headers()['x-hh-account-id'],account)
+      const identity={accountId:account,personaId:url.searchParams.get('personaId'),mode}
+      if(request.method()==='POST'){
+        const body=request.postDataJSON()
+        assert.equal(body.action,'save');assert.equal(body.expectedVersion,null)
+        assert.equal(body.settings.depth,9);assert.equal(body.voicePreferences.pace,7)
+        settingsRecord={version:'11111111-1111-4111-8111-111111111111',settings:body.settings,characteristics:body.characteristics,voicePreferences:body.voicePreferences}
+        return route.fulfill({json:{...identity,...settingsRecord,saved:true}})
+      }
+      return route.fulfill({json:{...identity,...(settingsRecord||{version:null,settings:null,characteristics:{},voicePreferences:{}})}})
+    })
+    await settingsTrigger.click()
+    await settingsDialog.locator('[data-coach-skill-save]:enabled').waitFor()
+    // Normal account view at an iPhone-like browser viewport; small screens
+    // retain scrolling rather than reducing touch targets.
+    const geometry=await settingsDialog.evaluate(el=>{
+      const q=el.querySelector('[data-coach-settings-quick]').getBoundingClientRect(),a=el.querySelector('[data-coach-settings-actions]').getBoundingClientRect(),d=el.getBoundingClientRect()
+      return {quickBottom:q.bottom,actionsTop:a.top,actionsBottom:a.bottom,dialogBottom:d.bottom,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}
+    })
+    assert.ok(geometry.quickBottom<=geometry.actionsTop+1&&geometry.actionsBottom<=geometry.dialogBottom+1,'Normal quick editor fits the initial viewport: '+JSON.stringify(geometry))
+    assert.ok(geometry.scrollWidth<=geometry.clientWidth+1,'No horizontal settings overflow')
+    await settingsDialog.locator('[data-coach-quick-score="depth"]').selectOption('9')
+    await settingsDialog.locator('[data-coach-quick-score="voice-pace"]').selectOption('7')
+    await settingsDialog.locator('[data-coach-skill-save]').click()
+    await settingsDialog.locator('[data-coach-skill-save]:enabled').waitFor()
+    assert.ok(settingsRecord,'Quick controls save through existing account route')
+    await settingsDialog.locator('header button').click()
+    await settingsDialog.waitFor({state:'hidden'})
+    await settingsTrigger.click()
+    await settingsDialog.locator('[data-coach-skill-save]:enabled').waitFor()
+    assert.equal(await settingsDialog.locator('[data-coach-quick-score="depth"]').inputValue(),'9')
+    assert.equal(await settingsDialog.locator('[data-coach-quick-score="voice-pace"]').inputValue(),'7')
+    await settingsDialog.locator('header button').click()
+    await settingsDialog.waitFor({state:'hidden'})
+    await page.unroute('**/api/app/my-coach/dialogue-skills?*')
     const assertStableGreetingGeometry=async()=>{
       const actual=await greetingGeometry()
       for(let i=0;i<actual.length;i++)for(let j=0;j<4;j++){
@@ -614,7 +793,19 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.deepEqual(starts,[])
       // An unavailable private voice offer keeps the same coach and exposes
       // the explicit working text path; it cannot silently change providers.
-      await page.goto(origin+'/'+locale+'/coaching/sessions?coach='+personaId+'&clarityDay=1',{waitUntil:'domcontentloaded',timeout:90000})
+      // Use the real Basic Coaching landing CTA instead of navigating directly to a constructed profile URL.
+      await page.goto(origin+'/'+locale+'/my-coach/programs/basic-coaching?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      const landingStart=page.locator('[data-course-landing="basic-coaching"] [data-course-landing-start]').first()
+      await landingStart.waitFor({state:'visible'})
+      const intended=new URL(await landingStart.getAttribute('href'),origin)
+      assert.equal(intended.searchParams.get('coach'),personaId)
+      assert.equal(intended.searchParams.get('clarityDay'),'1')
+      await landingStart.click()
+      await gate.locator('[data-coach-profile-v2="true"][data-coach-profile-context="course"]').waitFor({state:'visible'})
+      assert.equal(new URL(page.url()).searchParams.get('clarityDay'),'1')
+      assert.equal(await gate.locator('[data-coach-greeting-play]').count(),1)
+      assert.equal(await gate.locator('[data-coach-greeting-live-start]').isVisible(),false)
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       await gate.locator('[data-coach-greeting-play]').click()
       await meet.click()
       const setup=page.locator('[data-coach-fresh-s00]')

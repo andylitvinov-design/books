@@ -1,0 +1,114 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiLiveStartMessage,readGeminiLiveServerMessage} from '@/lib/coaching/gemini-live-transport.mjs'
+
+import {selectStagedAuditionPersona} from '@/lib/coaching/staged-audition-navigation.mjs'
+
+const endpoint='/api/app/my-coach/native-live-token?mode=coach-audition'
+const words={
+ ru:{title:'Проверка живого голоса',intro:'Только для владельца. Тест Gemini Live: 18+, только вымышленные примеры. Google может использовать аудио для улучшения моделей. Не сообщайте личные, медицинские или конфиденциальные данные. Сайт не сохраняет разговор. Это ещё не допуск коуча.',consent:'Согласен на неперсональный голосовой тест',choose:'Выберите коуча',start:'Начать проверку',talk:'Говорить / перебить',release:'Закончить фразу',stop:'Завершить тест',loading:'Проверка доступа…',denied:'Требуется вход владельца или режим недоступен.',connecting:'Подключение к Gemini…',ready:'Можно говорить',speaking:'Коуч говорит',ended:'Проверка завершена',failed:'Не удалось провести проверку. Платный режим не запущен.',archive:'Записанное приветствие для сравнения',back:'Вернуться к коучам'},
+ en:{title:'Live voice audition',intro:'Owner only. Gemini Live test: 18+, fictional examples only. Google may use audio to improve models. Do not share personal, health or confidential information. The site does not save the conversation. This is not coach admission.',consent:'I consent to a nonpersonal voice test',choose:'Select a coach',start:'Start audition',talk:'Speak / interrupt',release:'Finish speaking',stop:'End test',loading:'Checking access…',denied:'Owner sign-in is required or the mode is unavailable.',connecting:'Connecting to Gemini…',ready:'Ready to speak',speaking:'Coach speaking',ended:'Audition ended',failed:'The audition failed. No paid fallback was started.',archive:'Recorded greeting for comparison',back:'Back to coaches'}
+}
+function clean(r){
+ if(!r)return
+ r.closed=true;r.abort.abort();clearTimeout(r.timer)
+ if(r.socket){r.socket.onmessage=null;r.socket.onclose=null;r.socket.onerror=null;r.socket.onopen=null;try{r.socket.close()}catch{}}
+ try{r.player?.stop()}catch{}
+ try{r.processor?.disconnect()}catch{}
+ try{r.input?.disconnect()}catch{}
+ try{r.sink?.disconnect()}catch{}
+ r.stream?.getTracks().forEach(t=>t.stop())
+ if(r.context)void r.context.close().catch(()=>{})
+}
+export default function StagedCoachAudition({locale,initialPersonaId=null}){
+ const t=words[locale]||words.en,active=useRef(null)
+ const [access,setAccess]=useState(null),[choice,setChoice]=useState(''),[consent,setConsent]=useState(false)
+ const [phase,setPhase]=useState('loading'),[mic,setMic]=useState(false),[error,setError]=useState('')
+ useEffect(()=>{
+  const controller=new AbortController()
+  fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async response=>{
+   if(!response.ok)throw Error()
+   const data=await response.json(),choices=data.choices?.[locale]
+   const selectedId=selectStagedAuditionPersona(choices,initialPersonaId)
+   if(!data.accountId||!selectedId)throw Error()
+   if(!controller.signal.aborted){setAccess({accountId:data.accountId,choices});setChoice(selectedId);setPhase('idle')}
+  }).catch(()=>{if(!controller.signal.aborted)setPhase('denied')})
+  return()=>{controller.abort();clean(active.current);active.current=null}
+ },[locale,initialPersonaId])
+ const selected=access?.choices.find(c=>c.personaId===choice)
+ const busy=['connecting','ready','speaking'].includes(phase)
+ function finish(r,next='ended',code=''){
+  if(active.current!==r)return
+  clean(r);active.current=null;setMic(false);setPhase(next);setError(code)
+ }
+ async function start(){
+  if(!consent||!selected||active.current)return
+  const r={abort:new AbortController(),closed:false,ready:false,mic:false,blockOutput:false,after:0}
+  active.current=r;setError('');setPhase('connecting')
+  try{
+   const Context=window.AudioContext||window.webkitAudioContext
+   if(!Context||!navigator.mediaDevices?.getUserMedia)throw Error('AUDIO_UNAVAILABLE')
+   r.context=new Context()
+   await r.context.resume()
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})
+   if(r.closed){stream.getTracks().forEach(track=>track.stop());return}
+   r.stream=stream
+   const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'hh_staged_coach_audition_enter',accountId:access.accountId,personaId:selected.personaId,locale,adult:true,nonpersonalOnly:true,voiceConsent:true})})
+   const token=await response.json()
+   if(!response.ok)throw Error(typeof token.error==='string'&&/^NATIVE_TOKEN_[A-Z_]+$/.test(token.error)?token.error:'TOKEN_UNAVAILABLE')
+   if(r.closed)return
+   if(token.audition?.personaId!==selected.personaId||token.audition?.locale!==locale||token.audition?.voiceName!==selected.voiceName||token.audition?.presentationVersion!==selected.presentationVersion||token.voiceName!==selected.voiceName||!Number.isFinite(token.expiresAtMs)||token.sessionSeconds!==180||Date.now()>=token.connectUntilMs)throw Error('IDENTITY_MISMATCH')
+   r.player=new GeminiLivePcmPlayer(r.context,{onStart:()=>{if(active.current===r&&!r.mic)setPhase('speaking')},onEnd:()=>{if(active.current===r&&r.ready)setPhase('ready')},onError:()=>finish(r,'failed','PLAYBACK')})
+   const resampler=new GeminiLivePcmResampler(r.context.sampleRate)
+   r.input=r.context.createMediaStreamSource(stream)
+   r.processor=r.context.createScriptProcessor(2048,1,1);r.sink=r.context.createGain();r.sink.gain.value=0
+   r.input.connect(r.processor);r.processor.connect(r.sink);r.sink.connect(r.context.destination)
+   r.processor.onaudioprocess=e=>{
+    if(!r.ready||!r.mic||r.closed||Date.now()<r.after||r.player.playing||r.socket?.readyState!==WebSocket.OPEN)return
+    if(r.socket.bufferedAmount>128000){finish(r,'failed','BUFFER');return}
+    try{const pcm=resampler.push(e.inputBuffer.getChannelData(0));if(pcm.length)r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)))}catch{finish(r,'failed','MIC')}
+   }
+   r.socket=new WebSocket(geminiLiveSocketUrl(token.token));r.socket.binaryType='arraybuffer'
+   r.timer=setTimeout(()=>finish(r,'failed','SETUP_TIMEOUT'),Math.min(15000,Math.max(1,token.expiresAtMs-Date.now())))
+   r.socket.onopen=()=>{try{r.socket.send(JSON.stringify(geminiOwnerPracticeSetup(token.model,token.voiceName,locale,'acquaintance','acquaintance_public',null,null,selected.personaId)))}catch{finish(r,'failed','SETUP')}}
+   r.socket.onmessage=e=>{
+    if(r.closed)return
+    try{
+     const frame=readGeminiLiveServerMessage(e.data,locale)
+     if(frame.setupComplete&&!r.ready){
+      r.ready=true;clearTimeout(r.timer)
+      r.timer=setTimeout(()=>finish(r),Math.max(1,Math.min(180000,token.expiresAtMs-Date.now())))
+      r.socket.send(JSON.stringify(geminiLiveStartMessage()));setPhase('ready')
+     }
+     if(frame.interrupted){r.player.stop();r.blockOutput=false}
+     if(r.ready&&!r.mic&&!r.blockOutput)frame.audio.forEach(chunk=>r.player.append(chunk))
+     if(frame.turnComplete)r.blockOutput=false
+     if(frame.goAway)finish(r,'failed','PROVIDER_WINDOW')
+    }catch{finish(r,'failed','FRAME')}
+   }
+   r.socket.onerror=()=>finish(r,'failed','SOCKET');r.socket.onclose=()=>finish(r,'failed','CONNECTION_CLOSED')
+  }catch(e){if(!r.closed)finish(r,'failed',typeof e?.message==='string'&&/^[A-Z_]{1,48}$/.test(e.message)?e.message:'AUDIO_OR_TOKEN')}
+ }
+ function toggleTalk(){
+  const r=active.current
+  if(!r?.ready||r.closed||r.socket?.readyState!==WebSocket.OPEN)return
+  if(r.mic){
+   r.mic=false;setMic(false)
+   try{r.socket.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))}catch{finish(r,'failed','SOCKET')}
+  }else{
+   if(r.player.playing){r.blockOutput=true;r.player.stop();r.after=Date.now()+350}
+   r.mic=true;setMic(true);setPhase('ready')
+  }
+ }
+ return <main style={{maxWidth:560,margin:'24px auto',padding:20,display:'grid',gap:16}}>
+  <h1>{t.title}</h1><p>{t.intro}</p>
+  {access&&<><label>{t.choose}<select disabled={busy} value={choice} onChange={e=>setChoice(e.target.value)} style={{display:'block',width:'100%',padding:12}}>{access.choices.map(c=><option key={c.personaId} value={c.personaId}>{c.name} · {c.voiceName} {c.presentationVersion}</option>)}</select></label>
+  {selected&&!busy&&<label>{t.archive}<audio key={choice} controls preload="none" src={'/api/coaching/intro/'+locale+'/'+choice+'-'+selected.presentationVersion} style={{display:'block',width:'100%'}}/></label>}
+  <label><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/> {t.consent}</label>
+  {!busy?<button type="button" disabled={!consent||!selected} onClick={start} style={{padding:14}}>{t.start}</button>:<>
+  <button type="button" disabled={phase==='connecting'} onClick={toggleTalk} aria-pressed={mic} style={{padding:14}}>{mic?t.release:t.talk}</button>
+  <button type="button" onClick={()=>finish(active.current)} style={{padding:14}}>{t.stop}</button></>}</>}
+  <p role="status">{t[phase]||''}{error?' ('+error+')':''}</p>
+  <a href={'/'+locale+'/my-coach'}>{t.back}</a>
+ </main>
+}

@@ -29,6 +29,13 @@ const homepagePublicImageSources = [
   "/images/holistic-house/andy-about.png",
 ] as const;
 
+// Public versioned coach MP4s only. Keep a bounded browser TTL (not immutable):
+// an approved replacement or rollback may still reuse a versioned path.
+const coachPublicVideoSources = [
+  "/images/holistic-house/my-coach-motion/:clip([a-z0-9-]+-v[0-9]+).mp4",
+  "/images/holistic-house/my-coach-motion/reaction-v4/:clip([a-z0-9-]+-reaction-v[0-9]+).mp4",
+] as const;
+
 // Only approved pages with an explicit Record button may ask for microphone.
 // The public Messenger needs the same narrowly scoped permission as Studio;
 // microphone remains denied across the rest of the site.
@@ -126,6 +133,22 @@ const nextConfig: NextConfig = {
       ...homepagePublicImageSources.map((source) => ({
         source,
         headers: [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=120" }],
+      })),
+      // Versioned WebP posters used by the initial coach screen. Public
+      // unversioned stills and versioned MP4s retain their own policies.
+      ...[
+        "/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp",
+        "/images/holistic-house/my-coach-motion/carmen-directory-456-v1.webp",
+        "/images/holistic-house/my-coach-motion/dion/dion-directory-456-v2.webp",
+      ].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, s-maxage=2592000" }],
+      })),
+      // This follows the broader public imagery rule: preserve its edge TTL,
+      // but reuse large versioned MP4s on return visits for two days.
+      ...coachPublicVideoSources.map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=172800, s-maxage=86400" }],
       })),
       // Versioned public video artwork is safe to cache; never apply this policy
       // to HTML, sessions, consultations, prescriptions, API or RSC payloads.

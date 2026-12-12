@@ -28,7 +28,7 @@ test('application-owned localized cue',()=>{
   assert.equal(packet.clientContent.turnComplete,true)
   assert.match(packet.clientContent.turns[0].parts[0].text,/NOT HUMAN SPEECH OR CONSENT/)
  }
- assert.match(cue('ru','mira').clientContent.turns[0].parts[0].text,/Рада вас видеть/)
+ assert.match(cue('ru','mira').clientContent.turns[0].parts[0].text,/Для нового начала скажите «новая сессия»\. Хотите продолжить с того места, где остановились\?/)
 })
 test('Phase 0 answers contextual questions without exposing previous answers or implying a choice',()=>{
  const recovery={kind:'resume',entry:{id:'private-note',revision:4,text:'PRIVATE_HISTORY'},cursor:'practice_feedback',remaining:95}
@@ -83,8 +83,8 @@ test('Phase 0 is canonical first-party navigation metadata, not a client answer'
  assert.throws(()=>entry({sessionId:id,action:'restart',source:'voice',checkpoint}))
  assert.throws(()=>entry({sessionId:id,action:'new',source:'voice'}))
  assert.throws(()=>entry({sessionId:old,action:'continue',source:'voice',checkpoint}))
- assert.match(cue('ru','mira',false).clientContent.turns[0].parts[0].text,/скажите «начать заново»/)
- assert.match(cue('en','mira',false).clientContent.turns[0].parts[0].text,/please say “start again”/)
+ assert.match(cue('ru','mira',false).clientContent.turns[0].parts[0].text,/Скажите «новая сессия», чтобы начать заново\./)
+ assert.match(cue('en','mira',false).clientContent.turns[0].parts[0].text,/Say “new session” to start again\./)
 })
 
 test('entry check is persisted with the exact native checkpoint before later capture',async()=>{
@@ -443,7 +443,7 @@ test('restart and continue have a separate spoken navigation acknowledgement',()
   assert.match(text,/Do not ask a question, greet again, begin the scenario/)
   assert.match(text,/Wait for the separate authoritative application START or RESUME/)
  }
- assert.match(ackCue('ru','restart').clientContent.turns[0].parts[0].text,/Хорошо, давайте начнём заново/)
+ assert.match(ackCue('ru','restart').clientContent.turns[0].parts[0].text,/Хорошо, начнём заново\./)
  assert.throws(()=>ackCue('ru','unknown'))
 })
 test('navigation acknowledgement waits for provider completion and audio drain, or fails closed',async()=>{
@@ -534,7 +534,7 @@ test('direct navigation supplies only verified checkpoint metadata before microp
 
 test('English initial recovery uses the same unambiguous single continuation question',()=>{
  const message=cue('en','sofia').clientContent.turns[0].parts[0].text
- assert.match(message,/If you prefer to start again, just say so\. Would you like to continue where you left off\?/)
+ assert.match(message,/For a fresh start, say “new session”\. Would you like to continue where you left off\?/)
  assert.doesNotMatch(message,/or start again\?/)
  const fallback=navigationReply('en','sofia',true,null,null,null,{liveNavigation:true})
  assert.match(fallback.clientContent.turns[0].parts[0].text,/remain in LIVE NAVIGATION MODE/)

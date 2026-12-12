@@ -1,6 +1,6 @@
 .dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,450px);max-height:calc(100dvh - 28px);overflow:auto;border:1px solid #f4e0ab;border-radius:30px;padding:23px 20px 25px;background:linear-gradient(152deg,#fff9ec 12%,#f8edd7 100%);color:#123f37;box-shadow:0 24px 80px #172b2a70,inset 0 0 0 2px #fff8;text-align:center;font-family:inherit;z-index:1000}
 .dialog::backdrop{background:#122823a6;backdrop-filter:blur(4px)}
-.close{position:absolute;right:12px;top:12px;display:grid;place-items:center;width:42px;height:42px;background:#fff9ed;border:1px solid #dccca8;border-radius:50%;color:#123f37}
+.close{position:absolute;z-index:1;right:12px;top:12px;display:grid;place-items:center;width:42px;height:42px;background:#fff9ed;border:1px solid #dccca8;border-radius:50%;color:#123f37}
 .art{height:105px;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse,#ffe2a0a0,transparent 70%);margin-bottom:8px}
 .art span{width:86px;height:86px;border-radius:50%;display:grid;place-items:center;color:#af7a26;background:radial-gradient(circle,#fffdf3,#f7dfaa);border:2px solid #fff8e7;box-shadow:0 0 22px #f6c96880}
 .art i{position:absolute;color:#ba8c3c;font-size:25px;font-style:normal;left:22%;top:20%}.art i:last-child{left:auto;right:23%;top:56%;font-size:18px}
@@ -35,3 +35,30 @@
 .dialog[data-express-relax-modal=true] .actions .exit{border-width:1px}
 .dialog[data-express-relax-modal=true] .error,.dialog[data-express-relax-modal=true]>p[role=status]{font-size:12px;margin:4px 0}
 @media(max-width:340px){.dialog[data-express-relax-modal=true]{padding:8px}.dialog[data-express-relax-modal=true] h2{font-size:20px}}
+
+/* Express-only completion hierarchy: next coach is the main action; secondary destinations remain available. */
+.dialog[data-express-relax-modal=true]{padding:10px;border-radius:25px;background:linear-gradient(155deg,#fff9ec,#f7ecda);border-color:#e4c88e;text-align:left}
+.dialog[data-express-relax-modal=true] .close{z-index:3;right:13px;top:13px;background:#fff9eb;border-color:#e5d5b6;border-radius:14px}
+.handoffSwitch{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:52px;box-sizing:border-box;padding:9px 13px;margin:8px 0 0;border:1px solid #879991;border-radius:999px;background:#fff9ee;color:#123f42;font-family:inherit;font-size:16px;font-weight:700;line-height:1.25;cursor:pointer;text-align:center}
+.handoffSwitch svg{flex-shrink:0}
+.handoffSwitch:disabled{opacity:.55;cursor:default}
+.handoffMore{margin-top:7px;border-top:1px solid #e7d8bc;color:#4f635c}
+.handoffMore>summary{min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;text-align:center;list-style:none}
+.handoffMore>summary:after{content:'⌄';margin-left:6px}
+.handoffSwitch:focus-visible,.handoffMore>summary:focus-visible{outline:3px solid #a37729;outline-offset:2px}
+
+/* Owner-approved standard native completion: cream/gold card, neutral actions and explicit red exit.
+   Express next-lesson, interrupted and paused variants retain their own layouts. */
+.dialog[data-coach-native-end-actions][data-completion=true]:not([data-express-relax-modal]) .actions button{
+ min-height:50px;border-radius:11px;padding:10px 12px;gap:11px;font-size:clamp(14px,3.65vw,17px);font-weight:650;line-height:1.2;overflow-wrap:anywhere
+}
+.dialog[data-coach-native-end-actions][data-completion=true]:not([data-express-relax-modal]) .actions button:not([data-native-end-home]){
+ background:#fff;color:#123f37;border:1px solid #b5cec3;box-shadow:none
+}
+.dialog[data-coach-native-end-actions][data-completion=true]:not([data-express-relax-modal]) .actions button[data-native-end-results]{
+ box-shadow:0 5px 14px #005e4730,0 0 10px #e6c45d55
+}
+.closeChat{
+ color:#fff;background:linear-gradient(160deg,#d7192b,#b51020);border:1px solid #a30c1b;box-shadow:0 3px 8px #9d142225;font-family:inherit
+}
+.closeChat:hover:not(:disabled){background:#b51020}

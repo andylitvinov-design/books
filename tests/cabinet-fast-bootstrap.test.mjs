@@ -39,10 +39,12 @@ test('Profile-only repository projection skips expensive non-profile reads, pres
   assert.match(block, /const portraitOnly = view === 'portrait'/)
   assert.match(block, /const account = await accountLock\(db, actor, \{ ready: false \}\)/)
   assert.match(block, /results: portraitOnly \? results : await withResultInterpretations\(db, results\)/)
-  for (const name of ['runs', 'snapshot', 'requests', 'events', 'moodCheckins', 'consents', 'services',
+  for (const name of ['runs', 'snapshot', 'requestRows', 'events', 'moodCheckins', 'consents', 'services',
     'activeTestPlan', 'latestTestPlan']) {
     assert.match(block, new RegExp('const ' + name + ' = portraitOnly \\?'), name + ' should not block Profile')
   }
+  assert.match(block, /const unseenRows = requestRows\.length \?/)
+  assert.match(block, /const requests = requestRows\.map/)
   for (const name of ['savedReports', 'savedDocuments', 'savedSessions', 'practiceRow']) {
     assert.match(block, new RegExp('const ' + name + ' ='), name + ' must remain available to Profile')
   }
@@ -51,7 +53,7 @@ test('Profile-only repository projection skips expensive non-profile reads, pres
   const initial = route.indexOf("if (joined === 'bootstrap' && method === 'GET')", verified)
   assert.ok(verified >= 0 && limiter > verified && initial > limiter,
     'minimal bootstrap must run after the existing verified login and private rate limit')
-  assert.match(route.slice(initial, initial + 360), /repo.bootstrap\(actor, \{ view \}\)/)
+  assert.match(route.slice(initial, route.indexOf('const response=json(data)', initial)), /repo.bootstrap\(actor, \{ view \}\)/)
 })
 
 test('full tabs keep the complete bootstrap; route transition cannot reuse reduced Profile data', () => {

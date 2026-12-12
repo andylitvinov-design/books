@@ -20,8 +20,8 @@ async function handle(request){
   else requestOrigin(request,config)
   auth=createRequestAuth(request,config)
   const query=new URL(request.url).searchParams
-  const actor=await auth.verified({includeProfilePhoto:request.method==='GET'&&!query.has('view')})
-  if(request.headers.has('x-hh-account-id')&&request.headers.get('x-hh-account-id')!==actor.id)
+  const actor=request.method==='GET'&&!query.has('view')?await auth.verified({includeProfilePhoto:true}):await auth.verified()
+  if((request.method==='POST'||request.headers.has('x-hh-account-id'))&&request.headers.get('x-hh-account-id')!==actor.id)
     throw new AppError('ACCOUNT_CHANGED',403)
   await consumeRate(config,{op:'my-page-'+request.method,accountId:actor.id},request.method==='POST'?15:60,60)
   if(request.method==='GET'&&query.has('view')){

@@ -210,11 +210,11 @@ test('actual closed-review startup gate stays before microphone and only a fresh
  const start=source.indexOf("    if(recovery.kind==='closed'){"),end=source.indexOf("     if(recovery.kind==='version-unavailable')",start)
  assert.ok(start>=0&&end>start&&end<source.indexOf("    step='mic'",end))
  const body=source.slice(start,end)
- const invoke=new Function('env',`return (async()=>{const {previousSpec,olderSpecs,preferredSpec,legacyExpressSpec,nativeRecoverySpec,readNativeDraftHistory,appFetch,accountId,r,current,nativeClosedDraftReview,stop,ru,setClosedDraftReview,setSampleProtocol,setProtocolOpen,setElapsed,setRemaining,setNavigationElapsed,setRecoveryChoice,setDraftSaveStatus,closedRestart,personaId}=env;let recovery=env.recovery,decision=env.decision;${body};return {recovery,decision}})()`)
+ const invoke=new Function('env',`return (async()=>{const {previousSpec,olderSpecs,preferredSpec,legacyExpressSpec,nativeRecoverySpec,readNativeDraftHistory,entryRead,accountId,r,current,nativeClosedDraftReview,stop,ru,setClosedDraftReview,setSampleProtocol,setProtocolOpen,setElapsed,setRemaining,setNavigationElapsed,setRecoveryChoice,setDraftSaveStatus,closedRestart,personaId}=env;let recovery=env.recovery,decision=env.decision;${body};return {recovery,decision}})()`)
  const spec=specFor(),entry=note(spec),closed=await discover(spec,entry),{history}=changedHistory(spec),review=nativeClosedDraftReview(closed,spec,history)
  async function run(decision,entries=history){
   const effects=[],env={previousSpec:null,olderSpecs:[],preferredSpec:spec,legacyExpressSpec:null,nativeRecoverySpec,readNativeDraftHistory:async()=>entries,
-   appFetch:()=>assert.fail('this branch may only recheck the first-party draft'),accountId:owner,r:{abort:new AbortController()},current:()=>true,
+   entryRead:{history:()=>assert.fail('this branch may only recheck the first-party draft')},accountId:owner,r:{abort:new AbortController()},current:()=>true,
    nativeClosedDraftReview,stop:(_r,phase)=>effects.push(['stop',phase]),ru:false,closedRestart:Boolean(decision),personaId:'mira',recovery:closed,decision}
   for(const key of ['setClosedDraftReview','setSampleProtocol','setProtocolOpen','setElapsed','setRemaining','setNavigationElapsed','setRecoveryChoice','setDraftSaveStatus'])env[key]=value=>effects.push([key,value])
   return {result:await invoke(env),effects}
@@ -246,6 +246,7 @@ test('Daybook explicitly rechecks an older raw attempt even when a newer canonic
   assert.equal(result.spec.resumeCoachId,personaId);assert.equal(result.spec.locale,locale)
   assert.equal(result.snapshot.rows.find(row=>row.fieldId===field.id).value,valueFor(spec,field,true))
   assert.equal(result.savedRecap.find(row=>row.fieldId===field.id)?.value,valueFor(spec,field,false),'recap uses stored answer, not the new candidate')
+  assert.equal(result.savedRows.find(row=>row.fieldId===field.id)?.value,valueFor(spec,field,false),'read-only final view must use canonical saved rows, not candidates')
   assert.ok(result.cleanTranscript.some(row=>row.role==='client'&&row.text===valueFor(spec,field,true)))
   assert.equal(result.review?.reviewOnly,closed?true:undefined)
   assert.equal(calls.filter(path=>path==='daybook-journal?id='+id).length,2,'canonical revision is rechecked after full history')
@@ -290,6 +291,11 @@ test('Daybook raw recheck fails visibly on abort, changed identity, missing sour
  assert.ok(surface.includes('sourceId:entry.id,fetcher:appFetch,signal:abort.signal'))
  assert.ok(surface.includes('result.closed&&result.review?<NativeRehearsalProtocol'))
  assert.ok(surface.includes('running={false} reviewOnlyEntry={result.entry}'))
+ assert.match(surface,/data-native-archive-readonly/)
+ assert.match(surface,/data-native-archive-baseline/)
+ assert.match(surface,/data-native-archive-unconfirmed/)
+ assert.match(surface,/savedRows\.map\(row=>/)
+ assert.match(surface,/tabLocale=\{locale\} draftExtra=\{draftExtra\} previousContent=\{previousContent\}/)
  assert.ok(surface.includes("status==='error'&&<p role=\"alert\""))
  assert.doesNotMatch(surface,/getUserMedia|WebSocket|live-relay|new Audio|startSession|createNativeDraftRecorder/)
 })
@@ -306,5 +312,140 @@ test('historical review bounds every source, canonical and paged read and ignore
   await assert.rejects(request,/NATIVE_DRAFT_TIMEOUT/);assert.equal(calls,blockedCall);assert.equal(transport.aborted,true)
   complete(blockedCall===3?{entries:history,nextCursor:null}:{entry:blockedCall===1?source:entry})
   await assert.rejects(request,/NATIVE_DRAFT_TIMEOUT/);assert.equal(calls,blockedCall,'late data cannot resume review or create a candidate')
+ }
+})
+
+test('one journal pass per verification, fresh reads after a choice, private owner and abort fences',async()=>{
+ const {createNativeEntryRead}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {readNativeDraftHistory}=await import('../lib/coaching/native-draft-journal.mjs')
+ const spec=specFor(),{history}=changedHistory(spec)
+ const abort=new AbortController(),signal=abort.signal
+ let calls=0,revision=3
+ const fetcher=async(path,_body,method,scope)=>{
+  calls++;assert.equal(method,'GET');assert.equal(scope.accountId,owner)
+  if(path==='daybook-journal?limit=50')return {entries:history,nextCursor:rawId}
+  assert.equal(path,'daybook-journal?limit=50&before='+rawId)
+  return {entries:[{...note(spec),revision}],nextCursor:null}
+ }
+ for(const visit of [1,2]){
+  const read=createNativeEntryRead(fetcher,owner,signal)
+  const checkpoint=await findNativeSessionCheckpoint({accountId:owner,spec,fetcher:read.checkpoint,signal,includeClosed:true})
+  assert.equal(checkpoint.entry.revision,revision++)
+  assert.throws(()=>read.history('daybook-journal?limit=50',undefined,'GET',{accountId:'other'}),/SCOPE/)
+  assert.throws(()=>read.history('daybook-journal?limit=50',undefined,'POST',{accountId:owner}),/SCOPE/)
+  const entries=await readNativeDraftHistory({accountId:owner,spec,sessionId:id,signal,fetcher:read.history})
+  assert.deepEqual(entries,history)
+  assert.equal(calls,2*visit)
+ }
+ const read=createNativeEntryRead(fetcher,owner,signal)
+ await read.checkpoint('daybook-journal?limit=50',undefined,'GET',{accountId:owner,signal})
+ abort.abort()
+ assert.throws(()=>read.history('daybook-journal?limit=50',undefined,'GET',{accountId:owner}),/CANCELLED/)
+})
+
+test('Phase 0 reaches an older shared checkpoint and transcript in one pass beyond 1,000 unrelated entries',async()=>{
+ const {createNativeEntryRead}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {readNativeDraftHistory}=await import('../lib/coaching/native-draft-journal.mjs')
+ const source=specFor('mira'),spec=specFor('alex')
+ const canonical=note(source,{rows:[],cursor:'f0'}),{history}=changedHistory(source)
+ const pages=Array.from({length:21},(_,page)=>Array.from({length:50},(_,index)=>({
+  id:'33333333-3333-4333-8333-'+String(page*50+index).padStart(12,'0'),tags:[],text:'Unrelated note'
+ })))
+ pages[0][3]=history[0]
+ pages.push([canonical])
+ let calls=0
+ const read=createNativeEntryRead(async(path,body,method,scope)=>{
+  assert.equal(scope.accountId,owner);assert.equal(method,'GET');assert.equal(body,undefined)
+  assert.equal(path,'daybook-journal?limit=50'+(calls?'&before='+pages[calls-1].at(-1).id:''))
+  const entries=pages[calls++]
+  return {entries,nextCursor:entries.at(-1).id}
+ },owner)
+ const found=await findNativeSessionCheckpoint({accountId:owner,spec,fetcher:read.checkpoint})
+ assert.equal(found.kind,'resume');assert.equal(found.entry.id,id);assert.equal(found.originalCoachId,'mira')
+ const chunks=await readNativeDraftHistory({accountId:owner,sessionId:id,spec:nativeRecoverySpec(found,spec),fetcher:read.history})
+ assert.deepEqual(chunks,history);assert.equal(calls,pages.length)
+})
+
+test('Phase 0 retries only the limited page and aborts failed or stalled reads without starting over',async()=>{
+ const spec=specFor(),entry=note(spec,{rows:[],cursor:'f0'}),paths=[],delays=[]
+ const request={accountId:owner,spec,wait:async ms=>{delays.push(ms)}}
+ const found=await findNativeSessionCheckpoint({...request,fetcher:async path=>{
+  paths.push(path)
+  if(paths.length===1)return {entries:[{id:rawId,tags:[]}],nextCursor:rawId}
+  if(paths.length===2)throw Object.assign(Error('RATE_LIMITED'),{status:429})
+  return {entries:[entry],nextCursor:null}
+ }})
+ assert.equal(found.kind,'resume');assert.equal(paths.length,3);assert.equal(paths[1],paths[2])
+ assert.deepEqual(delays,[15000])
+ let calls=0,transport
+ await assert.rejects(findNativeSessionCheckpoint({...request,fetcher:async()=>{calls++;throw Object.assign(Error('DENIED'),{status:403})}}),/DENIED/)
+ assert.equal(calls,1)
+ await assert.rejects(findNativeSessionCheckpoint({...request,timeoutMs:10,fetcher:(_path,_body,_method,scope)=>{
+  transport=scope.signal;return new Promise(()=>{})
+ }}),/NATIVE_DRAFT_TIMEOUT/)
+ assert.equal(transport.aborted,true)
+})
+
+test('Phase 0 rejects a broken page before accepting a match and never resumes behind a newer incompatible attempt',async()=>{
+ const spec=specFor(),entry=note(spec,{rows:[],cursor:'f0'}),request={accountId:owner,spec}
+ for(const page of [{entries:[entry],nextCursor:rawId},{entries:[null,entry],nextCursor:null},{entries:[{id:'bad'},entry],nextCursor:null}]){
+  await assert.rejects(findNativeSessionCheckpoint({...request,fetcher:async()=>page}),/RELAX_RESUME_(READ|CURSOR)/)
+ }
+ let calls=0
+ await assert.rejects(findNativeSessionCheckpoint({...request,fetcher:async()=>{
+  calls++;return {entries:[{id:rawId,tags:[]}],nextCursor:rawId}
+ }}),/RELAX_RESUME_CURSOR/)
+ assert.equal(calls,2)
+ const newer={...entry,id:rawId,locale:'ru'}
+ assert.deepEqual(await findNativeSessionCheckpoint({...request,fetcher:async()=>({entries:[newer,entry],nextCursor:null})}),{kind:'history'})
+ await assert.rejects(findNativeSessionCheckpoint({...request,fetcher:async()=>({entries:[{...entry,id:rawId,text:entry.text+' edited'},entry],nextCursor:null})}),/NATIVE_ENTRY_CHECK_UNVERIFIED/)
+})
+
+test('Phase 0 keeps unrelated note bodies out of replay and falls back to a full reread on cache overflow',async()=>{
+ const {createNativeEntryRead}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const first='daybook-journal?limit=50',scope={accountId:owner},ordinary={id:rawId,tags:[],text:'Private diary note'}
+ const read=createNativeEntryRead(async()=>({entries:[ordinary],nextCursor:null}),owner)
+ await read.checkpoint(first,undefined,'GET',scope)
+ assert.equal((await read.history(first,undefined,'GET',scope)).entries[0].text,undefined)
+ const spec=specFor(),entry=note(spec,{rows:[],cursor:'f0'}),initial=raw(spec,[{client:'First pass'}])
+ const fresh=raw(spec,[{client:'Fresh reread'}],{revision:3})
+ const pages=[initial,...Array.from({length:64},(_,i)=>raw(spec,[{client:'Unrelated raw chunk'}],{
+  entryId:'44444444-4444-4444-8444-'+String(i).padStart(12,'0')
+ }))]
+ let calls=0
+ const oversized=createNativeEntryRead(async path=>{
+  calls++
+  if(calls>2)return {entries:[fresh,entry],nextCursor:null}
+  return path===first?{entries:pages.slice(0,50),nextCursor:pages[49].id}:{entries:[...pages.slice(50),entry],nextCursor:null}
+ },owner)
+ const result=await findNativeSessionCheckpoint({accountId:owner,spec,fetcher:oversized.checkpoint})
+ assert.equal(result.kind,'resume')
+ assert.deepEqual((await oversized.history(first,undefined,'GET',scope)).entries,[fresh,entry])
+ assert.equal(calls,3)
+})
+
+test('history opens saved and unfinished canonical records, fetches the original transcript only on request and rejects changes',async()=>{
+ const {readSessionProtocol,readSessionTranscript}=await import('../lib/coaching/session-protocol-history.mjs')
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const closed of [true,false]){
+  const spec=specFor(personaId,locale),entry=note(spec,closed?{}:{rows:[],cursor:'f0'})
+  const history=changedHistory(spec).history,paths=[]
+  let changed=false
+  const fetcher=async(path,body,method,scope)=>{
+   assert.equal(method,'GET');assert.equal(body,undefined);assert.equal(scope.accountId,owner)
+   paths.push(path)
+   if(path==='my-coach/protocol?view=page&id='+id)throw Object.assign(Error('Missing'),{status:404,code:'MY_COACH_PROTOCOL_NOT_FOUND'})
+   if(path==='daybook-journal?id='+id)return {entry:changed?{...entry,revision:entry.revision+1}:entry}
+   assert.equal(path,'daybook-journal?limit=50')
+   return {entries:[...history,entry],nextCursor:null}
+  }
+  const card={id,at:savedAt,state:closed?'closed':'partial'}
+  const result=await readSessionProtocol({card,accountId:owner,fetcher})
+  assert.equal(result.kind,'native')
+  assert.equal(paths.length,2)
+  assert.deepEqual(result.rows,readNativeCheckpoint(entry,spec).rows)
+  const read=()=>readSessionTranscript({accountId:owner,entry:result.entry,fetcher})
+  assert.deepEqual(await read(),history.map(item=>item.text))
+  changed=true
+  await assert.rejects(read(),/PROTOCOL_HISTORY_UNAVAILABLE/)
  }
 })

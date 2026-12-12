@@ -2,7 +2,7 @@ import {variedRestCourseCard} from '../lib/coaching/express-relax-varied-practic
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {expressRelaxCompletion,expressRelaxSessionHref,expressRelaxExercisesHref,expressRelaxCompletionTarget,validCoachRating} from '../lib/coaching/express-relax-completion.mjs'
+import {expressRelaxCompletion,expressRelaxSessionHref,expressRelaxExercisesHref,expressRelaxCompletionTarget,expressRelaxRussianCoachName,validCoachRating} from '../lib/coaching/express-relax-completion.mjs'
 import {EXPRESS_RELAX_LESSONS} from '../lib/coaching/express-relax.mjs'
 import {nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {createNativeReviewedAutosave} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
@@ -94,6 +94,56 @@ test('next lesson stays inside feedback and is reused only on terminal Express p
  const feedback=ui.slice(ui.indexOf('export default function ExpressRelaxCompletion'))
  assert.ok(feedback.indexOf('className={styles.rating}')>=0)
  assert.ok(feedback.indexOf('<ExpressRelaxNextLesson coachId={current.coachId}')>feedback.indexOf('className={styles.rating}'))
+ assert.ok(feedback.includes('compact?<>{continuation}'))
+ assert.ok(feedback.includes('!compact&&continuation'))
  assert.ok(privateLive.includes("completionCoachId={terminal&&searchParams?.get('expressRelax')===personaId?personaId:undefined}"))
  assert.ok(result.includes("busy={status==='busy'||status==='error'}"))
+})
+
+test('native handoff keeps course position, next portrait, named continuation and real save-gated switch',()=>{
+ const ui=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
+ const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
+ const compact=ui.slice(ui.indexOf(' if(compact){'),ui.indexOf(" if(target.kind==='results')return onContinue?"))
+ assert.ok(compact.includes('model.position')&&compact.includes('model.total'))
+ assert.ok(compact.includes('target.position')&&compact.includes('target.total'))
+ assert.equal((compact.match(/src=\{target\.portrait\}/g)||[]).length,2)
+ assert.ok(compact.includes('h.continue(')&&compact.includes('disabled={busy}'))
+ assert.ok(compact.includes('data-express-relax-results-link'))
+ assert.ok(modal.includes('expressModal?<><button')&&modal.includes("onClick={()=>onChoice('switch')} data-native-end-switch"))
+ assert.ok(modal.includes('!expressModal&&<><div className={styles.art}'))
+ assert.ok(modal.includes('expressModal=!canContinue&&Boolean(nextLessonCoachId)'))
+})
+
+test('Russian continuation uses the current full Samir identity in the instrumental case',()=>{
+ const expected={max:'Максом',harry:'Гарри',genie:'Джинном Самиром',alex:'Алексом',sofia:'Софией',merlin:'Мерлином'}
+ for(const lesson of EXPRESS_RELAX_LESSONS){
+  const target=expressRelaxCompletionTarget('ru',lesson.coachId)
+  if(target.kind==='next')assert.equal(expressRelaxRussianCoachName(target.coachId,target.name),expected[target.coachId])
+ }
+ assert.equal(expressRelaxRussianCoachName('mira','Мира'),'Мирой')
+ assert.equal(expressRelaxRussianCoachName('genie','Джинн'),'Джинном')
+ assert.equal(expressRelaxRussianCoachName('genie','Джин'),'Джином')
+ assert.equal(expressRelaxRussianCoachName('genie','Самир'),'Самир')
+ assert.equal(expressRelaxRussianCoachName('unknown','Другой'),'Другой')
+})
+test('short narrow handoff keeps the compact geometry scoped to this card',()=>{
+ const css=readFileSync(new URL('../components/express-relax-completion.module.css',import.meta.url),'utf8')
+ assert.ok(css.includes('@media(max-width:340px) and (max-height:650px){.handoff{gap:8px}.handoffHero[data-has-next=true]{min-height:230px}.handoffText{gap:5px;padding-top:10px;padding-bottom:10px}}'))
+})
+
+test('standard native end actions match approved labels in every locale, with red exit and existing handlers',()=>{
+ const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-early-exit.module.css',import.meta.url),'utf8')
+ const words=modal.slice(modal.indexOf('const nativeFinalActions='),modal.indexOf('const nativePauseCopy='))
+ for(const label of ['Continue with another coach','Check my practical exercise','Close chat, go to homepage','Продолжить с другим коучем','Посмотреть моё практическое упражнение','Закрыть чат и перейти на главную','Continuar con otro coach','Consultar mi ejercicio práctico','Cerrar el chat e ir al inicio'])assert.ok(words.includes(label),label)
+ for(const [action,selector] of [['switch','switch'],['daybook','daybook'],['exit','home']]){
+  const line=modal.split('\n').find(line=>line.includes('data-native-end-'+selector+' aria-label={finalActions.'+action+'}'))
+  assert.ok(line,action)
+  assert.ok(line.includes("onClick={()=>onChoice('"+action+"')}")&&line.includes('disabled={saving}')&&line.includes('{finalActions.'+action+'}'))
+  if(action==='exit')assert.ok(line.includes('className={styles.closeChat}'))
+ }
+ assert.ok(css.includes('.closeChat{')&&css.includes('color:#fff;background:linear-gradient(160deg,#d7192b,#b51020)'))
+ assert.ok(css.includes('[data-coach-native-end-actions][data-completion=true]:not([data-express-relax-modal])'))
+ assert.ok(modal.includes("onClick={()=>onChoice('switch')} data-native-end-switch><UsersRound size={23}/>{d.switch}"))
+ assert.ok(modal.includes("onClick={()=>onChoice('exit')} data-native-end-home aria-label={d.exit}><LogOut size={21}/>{short.exit}"))
 })

@@ -2,6 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {execFileSync} from 'node:child_process'
+import {protectedCoachPresence} from '../lib/coaching/coach-reaction-v4-registry.mjs'
+import {REACTION_V4_RELEASED} from '../lib/coaching/coach-reaction-v4-release.mjs'
+import {qualityScreenedPublicPresence} from '../lib/coaching/coach-reaction-quality.mjs'
+import {stagedV8Presentation} from '../lib/coaching/coach-reaction-v8.mjs'
 import {DISCOVERY_COACH_IDS,v13DiscoveryCoach,discoveryAudioParts,discoveryCoachAudioHref} from '../lib/app/discovery-coach-profile.mjs'
 import {discoveryCoachCue,discoveryCoachCueIds} from '../lib/app/discovery-coach-audio-cues.mjs'
 import {SELF_DISCOVERY_V4} from '../lib/app/self-discovery-v4.mjs'
@@ -35,8 +40,24 @@ test('all seven verified local motion assets and free-only source wiring',()=>{
  const root=new URL('../',import.meta.url)
  const read=p=>readFileSync(new URL(p,root),'utf8')
  const welcome=read('components/app/discovery-welcome.jsx')
- for(const m of welcome.matchAll(/\['([^']+\.mp4)','([^']+\.webp)'\]/g))for(const file of [m[1],m[2]])assert.ok(existsSync(new URL('public/images/holistic-house/my-coach-motion/'+file,root)),file)
- assert.equal([...welcome.matchAll(/\['([^']+\.mp4)','([^']+\.webp)'\]/g)].length,7)
+ assert.match(welcome,/stagedV8Presentation\(coachId,REACTION_V4_RELEASED,qualityScreenedPublicPresence\(coachId,REACTION_V4_RELEASED,pinned\)\)/)
+ assert.match(welcome,/src=\{presence\.src\} poster=\{poster\}/)
+ const files=new Set()
+ for(const coach of DISCOVERY_COACH_IDS){
+  const pinned=protectedCoachPresence(coach,REACTION_V4_RELEASED)
+  const clip=stagedV8Presentation(coach,REACTION_V4_RELEASED,qualityScreenedPublicPresence(coach,REACTION_V4_RELEASED,pinned))
+  assert.ok(clip&&Math.min(clip.width,clip.height)>=1080,coach)
+  assert.match(clip.src,/^\/images\/holistic-house\/my-coach-motion\/reaction-v[48]\/[a-z0-9-]+\.mp4$/i)
+  assert.match(clip.poster,/^\/images\/holistic-house\/my-coach-motion\/reaction-v4\/[a-z0-9-]+\.(png|webp)$/i)
+  for(const path of [clip.src,clip.poster]){
+   const file='public'+path
+   files.add(file)
+   // Sparse worktrees can omit binaries. Only an exact skip-worktree
+   // index entry counts in that case. A normal missing file still fails.
+   if(!existsSync(new URL(file,root)))assert.equal(execFileSync('git',['ls-files','-t','--',file],{cwd:root,encoding:'utf8'}).trim(),'S '+file,file)
+  }
+ }
+ assert.equal(files.size,14)
  assert.match(welcome,/muted autoPlay loop playsInline/)
  const route=read('app/api/coaching/discovery-audio/route.js')
  assert.match(route,/cue\.coachId!==coach/);assert.match(route,/sha\(cue\.text\)!==hash/);assert.match(route,/geminiCoachTtsConfig\(process\.env,'gemini_tts_free'\)/);assert.match(route,/my-coach-gemini_tts_free-global-day/);assert.doesNotMatch(route,/request\.json\(|geminiCoachTtsConfig\(process\.env,'gemini_tts_paid'\)/)
@@ -46,6 +67,8 @@ test('lesson mode uses non-sensitive per-tab state across the canonical runner',
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  for(const file of ['self-discovery-v4-practice.jsx','self-discovery-golden-practice.jsx','personality-v13-lesson-player.jsx','app-workspace.jsx'])assert.match(read('components/app/'+file),/useDiscoveryVoiceMode\(/)
  const hook=read('components/app/use-discovery-voice-mode.js')
+ assert.match(hook,/sessionStorage\.getItem\(key\)/)
+ assert.match(hook,/selection\?\.key===key\?selection\.mode:'text'/)
  assert.match(hook,/sessionStorage\.setItem\(key,next\)/)
  assert.doesNotMatch(hook,/localStorage|fetch\(/)
 })

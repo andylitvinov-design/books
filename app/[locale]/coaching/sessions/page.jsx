@@ -6,6 +6,8 @@ import {clarityDay} from '@/lib/coaching/clarity-course.mjs'
 import { notFound,redirect } from 'next/navigation'
 import { PublicSiteHeader } from '@/components/public-site-header'
 import PublicCoachingDiscovery from '@/components/public-coaching-discovery'
+import StagedCoachAudition from '@/components/staged-coach-audition'
+import {readStagedAuditionQuery} from '@/lib/coaching/staged-audition-navigation.mjs'
 import { getPublicCoachingCatalog } from '@/lib/coaching/public-coaching-catalog'
 import {sexGuidedEntry} from '@/lib/coaching/sex-coaching-guided-catalog.mjs'
 import {sexGuidedRequested} from '@/lib/coaching/sex-coaching-guided-flow.mjs'
@@ -30,8 +32,9 @@ const metadata={
 }
 const locales=['en','ru','es']
 export function generateStaticParams(){return locales.map(locale=>({locale}))}
-export async function generateMetadata({params}){
+export async function generateMetadata({params,searchParams}){
  const {locale}=await params
+ if((await searchParams)?.audition!==undefined)return {title:'Coach voice audition',robots:{index:false,follow:false}}
  if(!locales.includes(locale))return {title:'Not found',robots:{index:false}}
  return {metadataBase:metadataBaseFor(),...metadata[locale],
   alternates:{canonical:'/'+locale+'/coaching/sessions',languages:{
@@ -41,6 +44,15 @@ export default async function PublicCoachingPage({params,searchParams}){
  const {locale}=await params
  if(!locales.includes(locale))notFound()
  const query=await searchParams
+ if(query?.audition!==undefined){
+  const audition=readStagedAuditionQuery(query,locale)
+  if(!audition)notFound()
+  if(audition.personaId){
+   const {stagedCoachAuditionDescriptor}=await import('@/lib/coaching/staged-coach-audition.mjs')
+   if(!stagedCoachAuditionDescriptor(audition.personaId,locale))notFound()
+  }
+  return <div className={styles.fullWidth} lang={locale} data-coaching-full-width><StagedCoachAudition key={locale+':'+(audition.personaId||'all')} locale={locale} initialPersonaId={audition.personaId}/></div>
+ }
  if(sexGuidedRequested(query)){
    const entry=sexGuidedEntry(query)
    if(!entry)notFound()

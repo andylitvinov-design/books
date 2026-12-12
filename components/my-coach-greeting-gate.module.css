@@ -414,3 +414,93 @@
     font-size:clamp(12px,3.4vw,15px);
   }
 }
+
+/* Owner-approved immersive profile: all public pre-session presentations, including scoped landing entry.
+   The existing eight-second reveal, private runs, direct admission and native calls remain untouched. */
+.cinema[data-coach-profile-v2='true'][data-expanded='false']{
+  --hh-coach-profile-height:max(620px,var(--hh-coach-visible-height,100dvh));
+  min-height:var(--hh-coach-profile-height);padding:12px 16px 16px;
+  background:#17221a;isolation:isolate;
+}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] :is(.cinemaMedia,.cinemaShade){
+  /* Cover the visible profile from its top edge. Keep the video frame stable
+     when the course actions expand below it; never stretch it with the card. */
+  inset:0 0 auto;width:100%;height:var(--hh-coach-profile-height);aspect-ratio:auto;
+}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia{z-index:0}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaShade{z-index:1}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] :is(.cinemaTop,.overlay){position:relative;z-index:2}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .portraitSpace{z-index:3}
+/* An open upward session menu must sit above the portrait/swipe hit area. */
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .overlay:has([data-coach-session-menu]){z-index:4}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia :global([data-coach-motion-context=greeting]) :is(img,video){
+  object-position:center 27%!important;
+}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaShade{
+  background:linear-gradient(180deg,rgba(15,20,15,.48),transparent 18%,transparent 44%,rgba(16,24,17,.32) 62%,rgba(14,23,17,.92) 100%);
+}
+/* Do not dim the actual recorded presentation; maintain a local text contrast layer. */
+.screen[data-greeting-phase='playing'] .cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaShade{background:none}
+.cinema[data-coach-profile-v2='true'] .cinemaTop{justify-content:flex-end;align-items:center;gap:8px;min-height:44px}
+.cinema[data-coach-profile-v2='true'] :is(.profilePlay,.profileRail button,.coachArrow,.resumeTrigger){
+  box-sizing:border-box;border:1px solid rgba(255,255,255,.38);background:rgba(23,30,22,.58);
+  color:#fff9e8;box-shadow:none;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+}
+.profilePlay{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;max-width:100%;border-radius:999px;padding:0 12px;font:650 14px/1.2 system-ui;cursor:pointer}
+.profilePlay svg{flex:none}.profilePlay:disabled{opacity:.65;cursor:wait}
+.profilePlayTime{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cinema[data-coach-profile-v2='true'] .resumeTrigger{margin:0;width:44px;height:44px}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .portraitSpace{
+  height:max(230px,calc(var(--hh-coach-profile-height) - 354px));min-height:0;position:relative;
+}
+.cinema[data-coach-profile-v2='true'] .coachArrow{
+  position:absolute;top:26%;transform:translateY(-50%);width:44px;height:44px;z-index:2;
+}
+.cinema[data-coach-profile-v2='true'] .coachArrow[data-coach-greeting-previous]{left:0}
+.cinema[data-coach-profile-v2='true'] .coachArrow[data-coach-greeting-next]{right:0}
+.profileRail{position:absolute;right:0;bottom:-64px;z-index:3;display:grid;gap:9px}
+.profileRail button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;padding:0;cursor:pointer}
+.profileRail button[aria-pressed='true']{color:#f7d98f}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .overlay{gap:9px;padding:8px 0 0}
+.cinema[data-coach-profile-v2='true'] .coachName{padding-right:54px;text-shadow:0 2px 9px #101811}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .coachName h2{font-size:clamp(36px,9vw,52px);line-height:1.02}
+.cinema[data-coach-profile-v2='true'] .coachName>p{font-size:clamp(17px,4.5vw,21px);font-weight:650;color:#f6dfab}
+.cinema[data-coach-profile-v2='true'] .coachName>.profileDescription{
+  margin-top:7px;color:#fff9ed;font:500 clamp(15px,4vw,18px)/1.36 system-ui;overflow-wrap:anywhere;
+}
+.profileTopics{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.profileTopics span{border:1px solid #ffffff52;background:#17221a80;border-radius:999px;padding:5px 10px;font:550 13px/1.3 system-ui;color:#fff9e8;white-space:normal}
+.profileBottom{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:9px;align-items:stretch;min-width:0}
+.profileBottom .courseHeading{min-width:0;align-self:stretch;display:flex;align-items:stretch}
+.profileBottom .videoLabel,.profileTalk{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:6px 9px;border-radius:999px;font:650 clamp(14px,3.65vw,17px)/1.18 system-ui;cursor:pointer;text-align:center;box-sizing:border-box}
+.profileBottom .videoLabel{color:#fff9e8;border:1px solid #ffffff61;background:#1e2b22a6;box-shadow:none}
+.profileBottom .videoLabel span,.profileTalk span{min-width:0;overflow-wrap:anywhere}
+.profileBottom .videoLabel svg,.profileTalk svg{flex:none}
+.profileTalk{border:1px solid #f7e1a0;background:#f7df9b;color:#142d23;box-shadow:none}
+.profileTalk:disabled{opacity:.65;cursor:wait}
+.profilePager{display:flex;align-items:center;justify-content:center;gap:5px;min-height:9px;margin:4px auto 0;max-width:85%}
+.profilePager span{height:3px;flex:0 1 19px;min-width:4px;border-radius:4px;background:#ffffff49}
+.profilePager span[data-current='true']{background:#f7df9b}
+.profileShareStatus{margin:0;font:500 13px/1.4 system-ui;color:#fff8e5;overflow-wrap:anywhere}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .ctaArea{position:relative;margin-top:8px;background:#17221a;border-radius:15px}
+.cinema[data-coach-profile-v2='true'] .ctaArea:has([data-greeting-actions-visible='true']){padding:10px 0}
+@media(max-width:699px){
+ .cinema[data-coach-profile-v2='true'][data-expanded='false']{padding:62px 12px max(16px,env(safe-area-inset-bottom));border-radius:0}
+}
+@media(max-width:355px){
+ .cinema[data-coach-profile-v2='true'][data-expanded='false']{padding-inline:10px}
+ .profileBottom{gap:6px}.profileBottom .videoLabel,.profileTalk{padding-inline:6px;gap:4px}
+ .profileBottom .videoLabel svg:first-child{width:17px}.profileTalk svg{width:20px}
+ .profileTopics span{padding-inline:8px}
+}
+
+/* Full unbound portrait swipe, without taking over vertical scrolling or pinch zoom. */
+.cinema[data-coach-profile-swipe='true']{touch-action:pan-y pinch-zoom}
+
+/* Scoped landing entry keeps its programme badge and existing session actions.
+   The upper-right control is the only Play/Pause; seek, sound and expansion remain below. */
+.cinema[data-coach-profile-context='course'] .cinemaTop{justify-content:space-between}
+.cinema[data-coach-profile-context='course'] .cinemaTop .videoLabel{flex:1 1 auto;min-width:0;max-width:100%;background:#1e2b22a6;border-color:#ffffff61}
+.cinema[data-coach-profile-context='course'] .profilePlay{flex:0 0 auto;max-width:58%;min-width:0;padding-inline:9px}
+.cinema[data-coach-profile-context='course'] .profilePlay span{min-width:0;overflow-wrap:anywhere}
+.cinema[data-coach-profile-context='course'] .player{grid-template-columns:auto minmax(30px,1fr) 44px 44px}

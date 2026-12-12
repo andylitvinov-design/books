@@ -1,3 +1,4 @@
+import {CATALOG_RU_IDS} from '../data/assessments/catalog-ru-20261210.mjs'
 import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
 import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import test from 'node:test'
@@ -26,8 +27,9 @@ test('every immutable prior interpretation release keeps exactly 230 approved or
 test('newly registered source questionnaires cannot borrow older C3 receipt rows',()=>{
  const result=historicalInterpretationCoverage(ASSESSMENT_DEFINITIONS,digestRows('2026-10-17.v3'),'2026-10-17.v3')
  assert.equal(result.newer.filter(row=>V14_LOCALIZED_IDS.includes(row.id)).length,V14_LOCALIZED_IDS.length)
- assert.equal(result.newer.filter(row=>V16_RU_CANONICAL_IDS.includes(row.id)).length,22)
- assert.deepEqual(result.newer.filter(row=>!V14_LOCALIZED_IDS.includes(row.id)&&!V16_RU_CANONICAL_IDS.includes(row.id)).map(row=>row.key).sort(),[
+ assert.equal(result.newer.filter(row=>V16_RU_CANONICAL_IDS.includes(row.id)).length,21)
+ assert.equal(result.newer.filter(row=>CATALOG_RU_IDS.includes(row.id)).length,20)
+ assert.deepEqual(result.newer.filter(row=>!V14_LOCALIZED_IDS.includes(row.id)&&!V16_RU_CANONICAL_IDS.includes(row.id)&&!CATALOG_RU_IDS.includes(row.id)).map(row=>row.key).sort(),[
    'brief-maia-2',
    'gse-10',
    'ipip-aspect-assertiveness-10',

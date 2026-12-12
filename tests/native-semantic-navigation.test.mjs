@@ -72,6 +72,11 @@ test('token negotiation locks identical tool declaration on token and socket; de
   assert.deepEqual(body.bidiGenerateContentSetup.tools,setup.tools??[])
   assert.equal(body.fieldMask.split(',').includes('tools'),true)
   assert.equal(token.navigationMode,navigationMode??undefined)
+  const policy=body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+  for(const action of ['restart','continue'])assert.ok(policy.includes(JSON.stringify(directResumeAcknowledgementText(locale,action))))
+  assert.ok(policy.includes('Never wait for one'))
+  const cue=(navigationMode?nativeSemanticNavigationCue:resumeLiveNavigationCue)(locale,'merlin',true,false,null,null,null)
+  assert.doesNotMatch(cue.clientContent.turns[0].parts[0].text,/FAST NATIVE ACK|select_session_navigation|Хорошо, начнём заново|Okay, let’s continue/)
   assert.equal(body.bidiGenerateContentSetup.systemInstruction.parts[0].text.includes('SEMANTIC NAVIGATION V1:'),navigationMode!==null)
  }
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
@@ -79,7 +84,7 @@ test('token negotiation locks identical tool declaration on token and socket; de
 })
 
 test('missing optional navigation tool cannot strand a clear final voice choice',()=>{
- for(const [locale,phrase,action] of [['ru','Начнём заново','restart'],['ru','Ну давайте продолжим','continue'],['en','Start over','restart'],['en','Continue please','continue']]){
+ for(const [locale,phrase,action] of [['ru','Новая сессия','restart'],['ru','Продолжить сессию','continue'],['en','New session','restart'],['en','Continue the session','continue'],['ru','Начнём заново','restart'],['ru','Ну давайте продолжим','continue'],['en','Start over','restart'],['en','Continue please','continue']]){
   assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,ctx),action)
   for(const patch of [{pending:false},{humanSpeech:false},{socket:null},{generation:null}])assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,{...ctx,...patch}),null)
   assert.equal(nativeExplicitNavigationFallback({...row(phrase),rejected:true},locale,ctx),null)
@@ -244,8 +249,13 @@ test('Phase 0 inactivity bound starts only after voiced PCM, follows real speech
  assert.equal(gate.phaseZeroReplyStalled(200000),false)
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(host,/r\.pendingRecovery&&r\.ready&&!r\.parked&&!r\.resolvingRecovery&&r\.socket\?\.readyState===1&&!r\.player\?\.playing&&r\.inputGate\.phaseZeroReplyStalled/)
- assert.match(host,/!r\.inputGate\.navigationAudioSent&&!r\.phaseZeroStallRecovered&&r\.checkpointCurrent===true&&canResumeNativePractice\(r\)/)
- assert.match(host,/r\.phaseZeroStallRecovered=true[\s\S]*?reconnect\(r\);return[\s\S]*?interruptTransport\(r,'provider'/)
+ assert.match(host,/!r\.inputGate\.navigationAudioSent&&!r\.phaseZeroStallRecovered&&canResumeNativePractice\(r\)/)
+ const stall=host.slice(host.indexOf('if(r.pendingRecovery&&r.ready&&!r.parked&&!r.resolvingRecovery&&r.socket?.readyState===1&&!r.player?.playing&&r.inputGate.phaseZeroReplyStalled'),host.indexOf('const pendingAccent=r.pendingBackgroundAccent',host.indexOf('if(r.pendingRecovery&&r.ready&&!r.parked&&!r.resolvingRecovery&&r.socket?.readyState===1&&!r.player?.playing&&r.inputGate.phaseZeroReplyStalled')))
+ assert.match(stall,/r\.phaseZeroStallRecovered=true[\s\S]*?reconnect\(r\);return/)
+ assert.match(stall,/r\.phaseZeroStallNotified=true/)
+ assert.doesNotMatch(stall,/interruptTransport|checkpointCurrent===true/)
+ assert.match(host,/stalledChoice\(r\.locale,[\s\S]*?r\.recoveryAction=choice\.action;r\.recoverySource='voice'[\s\S]*?clearSemanticNavigation\(r\)/)
+ assert.match(host,/if\(!r\.phaseZeroAckRecovered&&canResumeNativePractice\(r\)\)\{r\.phaseZeroAckRecovered=true;reconnect\(r\);return\}/)
  assert.match(host,/r\.pendingRecovery&&frame\.level>=r\.inputGate\.speechThreshold\)r\.inputGate\.notePhaseZeroProgress/)
  assert.match(host,/if\(!r\.player\.append\(data\)\)throw Error\(\)\s*r\.inputGate\.notePhaseZeroProgress/)
  assert.match(host,/if\(r\.pendingRecovery\)r\.inputGate\.notePhaseZeroProgress\(performance\.now\(\)\);r\.recoveryAck\?\.playbackEnd/)
@@ -257,7 +267,7 @@ test('one Phase 0 invitation and one verified acknowledgement, never replayed',a
  const {resumeChoiceText,chooseResume}=await import('../lib/coaching/native-resume-voice-choice.mjs')
  for(const locale of ['ru','en'])for(const coach of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
   const invitation=resumeChoiceText(locale,coach,true,false,null)
-  const phrase=locale==='ru'?'Да, давай заново.':'Yes, let’s start over.'
+  const phrase=locale==='ru'?'Новая сессия':'New session'
   const ack=directResumeAcknowledgementText(locale,'restart')
   const gate=createNativePhaseZeroSpeechGate()
   const send=(content,audio,opts={})=>gate.filter({content,audio},{locale,invitation,select:row=>chooseResume(row.text,locale,{humanSpeech:true}),now:1,...opts})
@@ -286,4 +296,124 @@ test('one Phase 0 invitation and one verified acknowledgement, never replayed',a
  assert.doesNotMatch(host,/recoveryQuestion\(r,true\)|resumeNavigationReplyCue\(r\./)
  assert.match(host,/r\.phaseZeroSpeech\.filter/)
  assert.match(host,/const action=verified\.action/)
+})
+
+
+test('short Phase 0 invitation names both routes, with an unambiguous single-option continuation question',async()=>{
+ const {resumeChoiceText,resumeContinueQuestion,chooseResume}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ for(const locale of ['ru','en']){
+  const invite=resumeChoiceText(locale,'merlin',true,false,null)
+  const restart=locale==='ru'?'новая сессия':'new session'
+  assert.ok(invite.toLowerCase().includes(restart))
+  assert.ok(invite.split(/\s+/u).length<=16)
+  assert.equal(resumeContinueQuestion(invite,locale),true)
+  assert.equal(chooseResume(restart,locale,{humanSpeech:true,allowContinue:true}),'restart')
+  assert.ok(nativeDirectNavigationFastCue(locale,true).includes(restart))
+  assert.ok(directResumeAcknowledgementText(locale,'restart').split(/\s+/u).length<=4)
+  assert.ok(directResumeAcknowledgementText(locale,'continue').split(/\s+/u).length<=4)
+ }
+})
+
+test('stalled Phase 0 retains only explicit final microphone navigation, not draft or tool guesses',async()=>{
+ const {createNativePhaseZeroSpeechGate}=await import('../lib/coaching/native-phase-zero-speech.mjs')
+ for(const [locale,phrase,action] of [['ru','Начать заново.','restart'],['ru','Давайте продолжим.','continue'],['en','Start over.','restart'],['en','Continue.','continue']]){
+  const gate=createNativePhaseZeroSpeechGate()
+  const opts={mode:'reply',locale,now:1}
+  gate.filter({content:{inputTranscription:{text:phrase,finished:false}},audio:[]},opts)
+  assert.equal(gate.stalledChoice(locale,{humanSpeech:true,allowContinue:true}),null)
+  gate.filter({content:{inputTranscription:{finished:true}},audio:[]},opts)
+  assert.equal(gate.stalledChoice(locale,{humanSpeech:false,allowContinue:true}),null)
+  assert.deepEqual(gate.stalledChoice(locale,{humanSpeech:true,allowContinue:true}),{action,text:phrase})
+  assert.equal(gate.stalledChoice(locale,{humanSpeech:true,allowContinue:false})?.action??null,action==='continue'?null:'restart')
+  gate.retireInvitation()
+  assert.equal(gate.stalledChoice(locale,{humanSpeech:true,allowContinue:true}),null)
+ }
+ for(const content of [{inputTranscription:{text:'Да',finished:true}},{inputTranscription:{text:'Начать заново? ',finished:true}},{interimInputTranscription:{text:'Начать заново'}},{inputTranscription:{text:'Начать заново'}}]){
+  const gate=createNativePhaseZeroSpeechGate()
+  gate.filter({content,audio:[]},{mode:'reply',locale:'ru',now:1})
+  assert.equal(gate.stalledChoice('ru',{humanSpeech:true,allowContinue:true}),null)
+ }
+ const gate=createNativePhaseZeroSpeechGate()
+ gate.filter({content:{inputTranscription:{text:'Начать заново',finished:true}},audio:[]},{mode:'reply',locale:'ru',blocked:true,now:1})
+ assert.equal(gate.stalledChoice('ru',{humanSpeech:true,allowContinue:true}),null)
+})
+
+test('verified generation is audible early, never an early action, including late human ASR and manual selection',async()=>{
+ const {createNativePhaseZeroSpeechGate}=await import('../lib/coaching/native-phase-zero-speech.mjs')
+ const {chooseResume}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ for(const locale of ['ru','en']){
+  const opts={mode:'reply',locale,select:v=>chooseResume(v.text,locale,{humanSpeech:true})}
+  const ack=directResumeAcknowledgementText(locale,'restart')
+  const text=locale==='ru'?'Начать заново':'Start over'
+  const interim={inputTranscription:{text,finished:false}}
+  const final={inputTranscription:{text,finished:true}}
+  const start=()=>{const gate=createNativePhaseZeroSpeechGate();return (content,audio=[],extra={})=>gate.filter({content,audio},{...opts,...extra})}
+  const f=start()
+  assert.deepEqual(f({...interim,outputTranscription:{text:ack},generationComplete:true},['pcm']).audio,[])
+  const early=f(final)
+  assert.equal(early.action,null);assert.deepEqual(early.audio,['pcm'])
+  assert.equal(f({},[]).delivered,true)
+  const end=f({turnComplete:true})
+  assert.equal(end.action,'restart');assert.deepEqual(end.audio,[]);assert.equal(end.delivered,true)
+  const implicit=start()
+  const heard=implicit({inputTranscription:{text},outputTranscription:{text:ack},generationComplete:true},['direct'])
+  assert.deepEqual(heard.audio,['direct']);assert.equal(heard.action,null)
+  assert.equal(implicit({turnComplete:true}).action,'restart')
+  const provisional=start()
+  assert.deepEqual(provisional({interimInputTranscription:{text},outputTranscription:{text:ack},generationComplete:true},['unsafe']).audio,[])
+  assert.equal(provisional({turnComplete:true}).action,null)
+  const manual=start(),options={mode:'ack',expectedAction:'restart'}
+  assert.deepEqual(manual({outputTranscription:{text:ack},generationComplete:true},['manual'],options).audio,['manual'])
+  assert.deepEqual(manual({turnComplete:true},[],options).audio,[])
+  assert.deepEqual(manual({outputTranscription:{text:ack},turnComplete:true},['duplicate'],options).audio,[])
+  const reject=start()
+  assert.deepEqual(reject({...final,outputTranscription:{text:ack},generationComplete:true},['voice']).audio,['voice'])
+  const cancelled=reject({inputRejected:true,turnComplete:true})
+  assert.equal(cancelled.delivered,false);assert.equal(cancelled.cancelled,true);assert.equal(cancelled.action,null)
+  const duplicate=start()
+  duplicate({...final,outputTranscription:{text:ack}},['one'])
+  assert.deepEqual(duplicate({outputTranscription:{text:ack+' '+ack},generationComplete:true},['two']).audio,[])
+  const question=start()
+  const q=locale==='ru'?'Где мы остановились?':'Where did we stop?'
+  const answer=locale==='ru'?'Мы на первом этапе.':'We are at the first stage.'
+  const response=question({inputTranscription:{text:q,finished:true},outputTranscription:{text:answer},generationComplete:true},['answer'])
+  assert.deepEqual(response.audio,['answer']);assert.equal(response.action,null)
+  assert.equal(question({turnComplete:true}).action,null)
+ }
+})
+
+test('a retired generation cannot swallow the next acknowledgement and punctuation cannot replay it',async()=>{
+ const {NativeBargeFence}=await import('../lib/coaching/native-duplex-capture.mjs')
+ const {createNativePhaseZeroSpeechGate}=await import('../lib/coaching/native-phase-zero-speech.mjs')
+ const gate=createNativePhaseZeroSpeechGate(),fence=new NativeBargeFence()
+ const send=(content,audio=[])=>gate.filter({content:fence.filter(content,{...content,audio,output:content.outputTranscription?.text}),audio},{mode:'reply',locale:'ru',select:row=>nativeExplicitNavigationFallback(row,'ru',ctx)})
+ fence.interrupt(true)
+ assert.deepEqual(fence.filter({generationComplete:true},{audio:[]}),{})
+ send({interrupted:true})
+ send({generationComplete:true})
+ send({inputTranscription:{text:'Начать заново',finished:true}})
+ send({outputTranscription:{text:'Хорошо, начнём заново'}},['ack'])
+ assert.deepEqual(send({generationComplete:true}).audio,['ack'])
+ const done=send({turnComplete:true,outputTranscription:{text:'.'}})
+ assert.equal(done.delivered,true);assert.equal(done.cancelled,false)
+ assert.deepEqual(done.audio,[]);assert.equal(done.action,'restart')
+})
+
+test('worklet warmup is local, bounded with fallback and safe on rejection',async()=>{
+ const {primeCoachCapture}=await import('../lib/coaching/coach-capture-worklet.mjs')
+ const old=globalThis.window
+ try{
+  globalThis.window={AudioWorkletNode:class{}}
+  for(const mode of ['ready','error','stalled']){
+   const calls=[]
+   const ready=primeCoachCapture({audioWorklet:{addModule:path=>{
+    calls.push(path)
+    if(mode==='error')return Promise.reject(Error('worklet unavailable'))
+    if(mode==='stalled')return new Promise(()=>{})
+    return Promise.resolve()
+   }},createScriptProcessor:()=>assert.fail('no audio graph during preload')},{timeoutMs:5})
+   assert.deepEqual(calls,['/audio/my-coach-gemini-live-worklet.js'])
+   assert.equal(await ready,mode==='ready')
+  }
+ }finally{if(old===undefined)delete globalThis.window;else globalThis.window=old}
 })

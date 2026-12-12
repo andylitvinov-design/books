@@ -145,6 +145,45 @@ before(async () => {
   }
 })
 after(closeDatabase)
+test('new profile saves once, reloads settings and rejects a stale consent change from another tab', async () => {
+  const id = randomUUID(), session = randomUUID(), user = actor(id, session)
+  const db = await adminClient()
+  try {
+    await db.query('insert into auth.users(id,email) values($1,$2)', [id, 'new-profile@example.invalid'])
+    await db.query('insert into auth.sessions(id,user_id) values($1,$2)', [session, id])
+    const [first, concurrent] = await Promise.all([repo.ensureAccount(user), repo.ensureAccount(user)])
+    assert.equal(first.onboardingState, 'new')
+    assert.deepEqual(first, concurrent)
+    const initial = { adult: true, necessary: true, marketing: false, displayName: 'Новый профиль', uiLocale: 'ru', timezone: 'America/Toronto', goal: 'resource' }
+    await assert.rejects(repo.onboarding(user, { ...initial, necessary: false }), { code: 'CONSENT_REQUIRED' })
+    assert.equal((await repo.bootstrap(user)).account.onboardingState, 'new')
+    const active = await repo.onboarding(user, initial)
+    assert.equal(active.onboardingState, 'active')
+    assert.deepEqual(await repo.onboarding(user, { ...initial, marketing: true }), active)
+    const firstView = await repo.bootstrap(user)
+    assert.equal(firstView.consents.filter(e => e.purpose === 'marketing').length, 1)
+    assert.equal(firstView.consents.find(e => e.purpose === 'marketing').accepted, false)
+    const edits = { displayName: ' Second name ', uiLocale: 'en', timezone: 'Europe/Madrid', goal: 'business',
+      marketing: true, expectedRevision: firstView.account.preferencesRevision }
+    const saved = await repo.preferences(user, edits)
+    assert.equal(saved.accountId, id)
+    assert.notEqual(saved.preferencesRevision, edits.expectedRevision)
+    const secondView = await repo.bootstrap(user)
+    assert.equal(secondView.account.preferencesRevision, saved.preferencesRevision)
+    assert.equal(secondView.account.displayName, 'Second name')
+    for (const field of ['uiLocale', 'timezone', 'goal']) assert.equal(secondView.account[field], edits[field])
+    const current = { ...edits, expectedRevision: saved.preferencesRevision }
+    await repo.preferences(user, { ...current, marketing: false })
+    await assert.rejects(repo.preferences(user, current), { code: 'REVISION_CONFLICT' })
+    const reloaded = await repo.bootstrap(user)
+    assert.deepEqual(reloaded.consents.filter(e => e.purpose === 'marketing').map(e => e.accepted), [false, true, false])
+    assert.equal((await repo.bootstrap(b)).account.displayName, 'Synthetic')
+  } finally {
+    await db.query('delete from auth.users where id=$1', [id])
+    await db.end()
+  }
+})
+
 test('authenticated Clarity greeting reads the migrated owner catalog while writes are disabled',t=>verifyClarityGreetingReads(t,config,a,b))
 test('coaching report storage enforces owner RLS, immutable versions and deletion tombstones',async()=>{
   const db=await adminClient()
@@ -2851,4 +2890,79 @@ test('V13 course links use real owned canonical runs and immutable encrypted Day
   assert.equal((await db.query('select id from app_private.daybook_entries where account_id=$1',[owner.id])).rowCount,0)
   assert.equal((await db.query('select id from app.assessment_runs where account_id=$1',[owner.id])).rowCount,0)
  }finally{await db.end()}
+})
+
+test('Business course uses real private assignment, immutable revision and linked canonical result/profile',async()=>{
+ const {createDiscoveryCourseRepository}=await import('../lib/app/discovery-course-repository.js')
+ const {createDiscoveryRevisionRepository}=await import('../lib/app/discovery-course-revision-store.js')
+ const {discoveryCourseCatalog}=await import('../lib/app/discovery-course-registry.mjs')
+ const {discoveryAssignmentId}=await import('../lib/app/discovery-course-assignment-id.js')
+ const {createDaybookJournalRepository}=await import('../lib/app/daybook-journal.js')
+ const owner=actor(randomUUID(),randomUUID()),learner=actor(randomUUID(),randomUUID()),outsider=actor(randomUUID(),randomUUID())
+ const courseId='business-efficiency',catalog=discoveryCourseCatalog(courseId),release=catalog.release
+ const candidate=createDiscoveryCourseRepository(config,courseId,'en',{environment:{HH_DISCOVERY_COURSE_RELEASES:release}})
+ const ownerEditor=createDiscoveryRevisionRepository(config,courseId,{isOwner:a=>a.id===owner.id})
+ const db=await adminClient()
+ try{
+  for(const who of [owner,learner,outsider]){
+   await db.query('insert into auth.users(id,email) values($1,$2)',[who.id,who.id+'@example.invalid'])
+   await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[who.claims.session_id,who.id])
+   await repo.ensureAccount(who)
+   await repo.onboarding(who,{adult:true,necessary:true,marketing:false,displayName:'Synthetic Course',uiLocale:'en',timezone:'UTC',goal:'explore'})
+  }
+  await assert.rejects(createDiscoveryCourseRepository(config,courseId,'en',{environment:{}}).read(learner),{code:'DISCOVERY_NOT_RELEASED'})
+  await assert.rejects(candidate.profile(learner),{code:'DISCOVERY_ASSIGNMENT_REQUIRED'})
+  await assert.rejects(ownerEditor.read(learner),{code:'ACCESS_DENIED'})
+  const initial=await candidate.read(learner)
+  assert.equal(initial.enrolled,false);assert.equal(initial.revision,1)
+  await assert.rejects(candidate.command(learner,{action:'enroll',release,expectedRevision:1,consent:false,acceptUnavailable:true}),{code:'COURSE_CONSENT_REQUIRED'})
+  const enrolled=await candidate.command(learner,{action:'enroll',release,expectedRevision:1,consent:true,acceptUnavailable:true})
+  assert.equal(enrolled.enrolled,true)
+  const lessons=enrolled.outline.modules.flatMap(m=>m.lessons)
+  const lesson=lessons.find(l=>l.activities.some(a=>a.kind==='practice'))
+  const practice=lesson.activities.find(a=>a.kind==='practice')
+  await candidate.command(learner,{action:'complete-activity',release,expectedRevision:1,lessonId:lesson.id,placementId:practice.id,confirmed:true})
+  const initialProfile=await candidate.profile(learner)
+  assert.equal(initialProfile.coverage.measured,0);assert.equal(initialProfile.coverage.confirmedPractices,1)
+  const options=enrolled.battery.modules.flatMap(m=>m.lessons).flatMap(l=>l.tests.filter(t=>t.requestedLanguageAvailable&&t.preferredEditionId&&!t.editions.some(e=>e.definitionId===t.preferredEditionId&&e.managedSafety)).map(t=>({lesson:l,test:t})))
+  assert.ok(options.length,'at least one exact canonical English course test must be admitted in isolated DB')
+  const {lesson:assessmentLesson,test:slot}=options.find(o=>o.test.definitionKey==='gse-10')||options[0]
+  const edition=slot.editions.find(e=>e.definitionId===slot.preferredEditionId)
+  const launched=await candidate.command(learner,{action:'launch',release,expectedRevision:1,lessonId:assessmentLesson.id,placementId:slot.placementId,definitionId:edition.definitionId,operationId:randomUUID(),consent:true})
+  assert.equal(launched.completed,false)
+  const current=await repo.getRun(learner,launched.runId)
+  const definition=getAssessmentDefinition(slot.definitionKey,edition.definitionVersion,'en')
+  const answers=Object.fromEntries(definition.questions.map(q=>[q.id,q.min??definition.answerScale.min]))
+  const saved=await repo.saveRun(learner,launched.runId,{answers,context:{},progress:definition.questions.length,expectedRevision:current.revision,operationId:randomUUID()})
+  const result=await repo.submitRun(learner,launched.runId,{expectedRevision:saved.revision})
+  const measured=await candidate.profile(learner)
+  assert.equal(measured.accountId,learner.id);assert.equal(measured.coverage.measured,1)
+  const measuredSlot=measured.modules.flatMap(m=>m.lessons).flatMap(l=>l.activities).find(p=>p.placementId===slot.placementId)
+  assert.equal(measuredSlot.result.id,result.id)
+  assert.deepEqual(measuredSlot.scales.map(d=>[d.key,d.value]),result.dimensions.map(d=>[d.key,d.value]))
+  assert.equal((await candidate.read(outsider)).enrolled,false)
+  await assert.rejects(candidate.profile(outsider),{code:'DISCOVERY_ASSIGNMENT_REQUIRED'})
+  const assignedId=discoveryAssignmentId(learner.id,courseId)
+  const own=(await db.query('select payload_ciphertext from app_private.daybook_entries where account_id=$1 and id=$2',[learner.id,assignedId])).rows[0]
+  assert.ok(own);assert.ok(!own.payload_ciphertext.includes(courseId))
+  assert.equal((await rawAs(outsider,'hh_app_backend',d=>d.query('select id from app_private.daybook_entries where id=$1',[assignedId]))).rowCount,0)
+  const journal=createDaybookJournalRepository(config)
+  await assert.rejects(journal.read(learner,assignedId))
+  const revision=await ownerEditor.publish(owner,{release,expectedRevision:1,changes:[{id:practice.id,enabled:false}],confirm:true})
+  assert.equal(revision.revision.number,2)
+  await assert.rejects(ownerEditor.publish(owner,{release,expectedRevision:1,changes:[{id:practice.id,enabled:false}],confirm:true}),{code:'DISCOVERY_STALE_REVISION'})
+  assert.equal((await candidate.read(learner)).revision,1)
+  assert.equal((await candidate.profile(learner)).coverage.measured,1)
+  await assert.rejects(candidate.command(outsider,{action:'enroll',release,expectedRevision:1,consent:true,acceptUnavailable:true}),{code:'DISCOVERY_STALE_REVISION'})
+  const later=await candidate.command(outsider,{action:'enroll',release,expectedRevision:2,consent:true,acceptUnavailable:true})
+  assert.equal(later.revision,2);assert.equal(later.outline.totals.activities,47)
+  const permissions=(await db.query("select has_table_privilege('authenticated','app_private.discovery_course_revisions','INSERT') as direct_insert,has_table_privilege('hh_app_backend','app_private.discovery_course_revisions','UPDATE') as backend_update,has_table_privilege('hh_app_backend','app_private.discovery_course_revisions','DELETE') as backend_delete")).rows[0]
+  assert.deepEqual(permissions,{direct_insert:false,backend_update:false,backend_delete:false})
+ }finally{await db.end()}
+})
+
+// Actual V16 release admission and real isolated DB persistence.
+test('V16 Russian release: exact registered forms, held forms, enrollment, scoring and retake',async()=>{
+ const {verifyV16ActualReleaseAdmission}=await import('./helpers/v16-actual-release-admission-db.mjs')
+ await verifyV16ActualReleaseAdmission(config,repo)
 })
