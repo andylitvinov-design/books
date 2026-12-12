@@ -233,7 +233,7 @@ test('immutable Genie rail retains coach-module poster priority and original res
  assert.match(catalog,/type=\{moduleMotion\?\.posterType\|\|/)
 })
 
-test('versioned public coach MP4s have a bounded two-day browser cache, not private or mutable media',async()=>{
+test('versioned public coach MP4s have a bounded four-day browser cache, not private or mutable media',async()=>{
  const config=source('next.config.ts')
  const list=config.match(/const coachPublicVideoSources = \[([\s\S]*?)\] as const;/)
  assert.ok(list,'explicit scoped public video cache list')
@@ -247,7 +247,7 @@ test('versioned public coach MP4s have a bounded two-day browser cache, not priv
  for(const clip of Object.values(COACH_ORIGINAL_OPENINGS))assert.ok(matches(clip.src),clip.src)
  for(const path of ["/api/coaching/intro/ru/mira","/api/app/my-coach/video/file.mp4","/ru/app/messages","/images/holistic-house/my-coach-motion/mira-original-contact-anchor-v3.png","/images/holistic-house/my-coach-motion/mira-natural-calm.mp4","/images/holistic-house/my-coach-motion/private/clip-v2.mp4","/images/holistic-house/my-coach-motion/carmen-review-v1/carmen-greeting-silent.mp4","/videos/clients/clip-v2.mp4","/images/holistic-house/my-coach-motion/reaction-v4/mir-01-reaction-v4.mp4/extra"])assert.equal(matches(path),false,path)
  const rule=config.match(/\.\.\.coachPublicVideoSources\.map\(\(source\) => \(\{\s*source,\s*headers: \[\{ key: "Cache-Control", value: "([^"]+)" \}\],\s*\}\)\)/)
- assert.equal(rule?.[1],'public, max-age=172800, s-maxage=86400')
+ assert.equal(rule?.[1],'public, max-age=345600, s-maxage=86400')
  assert.ok(config.indexOf('...homepagePublicImageSources.map')<config.indexOf('...coachPublicVideoSources.map'),'specific video policy must override generic image policy')
 })
 
