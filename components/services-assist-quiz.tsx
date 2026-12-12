@@ -1015,18 +1015,18 @@ export function SupportBrandBar({ locale, destination = "services", extraSupport
   );
 }
 
-function SupportProgramScreen({ locale }: { locale: PublicLocale }) {
+function SupportProgramScreen({ locale, initialResource }: { locale: PublicLocale; initialResource?: 'talismans' }) {
   return (
     <section id="support-programs" className={styles.programScreen} data-support-program-screen
       aria-label={locale==="ru"?"Программы поддержки":locale==="es"?"Programas de apoyo":"Support programs"}>
-      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} />
+      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} initialResource={initialResource} />
     </section>
   );
 }
 
-export function ServicesSupportPrograms({ locale }: { locale: PublicLocale }) {
+export function ServicesSupportPrograms({ locale, initialResource }: { locale: PublicLocale; initialResource?: 'talismans' }) {
   return <div className={styles.root + " " + styles.programRoot} data-support-programs lang={locale}>
     <SupportBrandBar locale={locale} />
-    <SupportProgramScreen locale={locale} />
+    <SupportProgramScreen locale={locale} initialResource={initialResource} />
   </div>;
 }

@@ -775,7 +775,7 @@ try{
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
  const resources=page.locator("[data-resources-menu]");
  const resourceTabs=resources.locator("[data-goal-format-tabs]");
- await expect(resourceTabs.locator("button strong")).toHaveText(["Инициации","Алхимия","Талисманы"]);
+ await expect(resourceTabs.locator("button strong")).toHaveText(["Алхимия","Сновидения","Храм"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
  await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), {timeout:30000}).toBe(true);
  const alchemy=resourceTabs.locator('[data-goal-format-tab="advanced"]');
@@ -784,7 +784,7 @@ try{
  await expect(resources.locator("[data-potential-program]")).toHaveCount(1);
  await expect(resources.locator("[data-business-pro-part]")).toHaveCount(0);
  const tracks=resources.locator("[data-alchemy-track-tabs]");
- await expect(tracks.locator("button strong")).toHaveText(["Здоровье","Душа","Цели"]);
+ await expect(tracks.locator("button strong")).toHaveText(["О методе","Здоровье","Душа","Цели"]);
  for(const [track,sessions] of [["wu-xing",[1,2]],["personality",[3,4]],["goal",[5,6,7,8]]]){
    const tab=tracks.locator('[data-alchemy-track-tab="'+track+'"]');
    await tab.click();
@@ -795,12 +795,17 @@ try{
    for(const session of sessions) await expect(resources.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
    await expect(resources.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
  }
- const talismans=resourceTabs.locator('[data-goal-format-tab="talisman"]');
+ const dreams=resourceTabs.locator('[data-goal-format-tab="dreams"]');
+ await dreams.click();
+ await expect(resources.locator('[data-author-approach="dreams"]')).toBeVisible();
+ await expect(resources.locator("[data-support-psychotherapy] [data-therapy-slide]")).toHaveCount(2);
+ const initiations=resourceTabs.locator('[data-goal-format-tab="pro"]');
+ await initiations.click();
+ const talismans=resources.locator('[data-temple-panel-tab="talismans"]');
  await talismans.click();
  await expect(talismans).toHaveAttribute("aria-pressed","true");
  await expect(resources.locator("[data-resources-talisman-panel] [data-tao-talisman-order]").first()).toBeVisible();
- const initiations=resourceTabs.locator('[data-goal-format-tab="pro"]');
- await initiations.click();
+ await resources.locator('[data-temple-panel-tab="initiations"]').click();
  await expect(initiations).toHaveAttribute("aria-pressed","true");
  await expect(resources.locator("[data-potential-program]")).toHaveCount(0);
  const temple=page.locator("[data-temple-mysteries]");

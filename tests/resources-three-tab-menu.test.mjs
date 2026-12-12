@@ -1,18 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {RESOURCE_TABS,ALCHEMY_TABS,DEFAULT_RESOURCE_TAB,DEFAULT_ALCHEMY_TRACK,TALISMAN_COPY} from '../lib/app/resources-menu.mjs'
+import {RESOURCE_TABS,ALCHEMY_TABS,DEFAULT_RESOURCE_TAB,DEFAULT_ALCHEMY_TRACK,TALISMAN_COPY,TEMPLE_PANELS} from '../lib/app/resources-menu.mjs'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
-test('Resources have exactly three ordered tabs and three localized Alchemy tracks',()=>{
-  assert.deepEqual(RESOURCE_TABS.map(t=>t.id),['pro','advanced','talisman'])
-  assert.deepEqual(RESOURCE_TABS.map(t=>t.title.ru),['Инициации','Алхимия','Талисманы'])
-  assert.deepEqual(ALCHEMY_TABS.map(t=>t.id),['wu-xing','personality','goal'])
-  assert.deepEqual(ALCHEMY_TABS.map(t=>t.title.ru),['Здоровье','Душа','Цели'])
+test('Resources have exactly three ordered tabs, four localized Alchemy tracks and three temple panels',()=>{
+  assert.deepEqual(RESOURCE_TABS.map(t=>t.id),['advanced','dreams','pro'])
+  assert.deepEqual(RESOURCE_TABS.map(t=>t.title.ru),['Алхимия','Сновидения','Храм'])
+  assert.deepEqual(ALCHEMY_TABS.map(t=>t.id),['about','wu-xing','personality','goal'])
+  assert.deepEqual(ALCHEMY_TABS.map(t=>t.title.ru),['О методе','Здоровье','Душа','Цели'])
+  assert.deepEqual(TEMPLE_PANELS.map(t=>t.id),['initiations','love','talismans'])
+  assert.equal(DEFAULT_ALCHEMY_TRACK,'about')
   assert.ok(RESOURCE_TABS.some(t=>t.id===DEFAULT_RESOURCE_TAB))
   assert.ok(ALCHEMY_TABS.some(t=>t.id===DEFAULT_ALCHEMY_TRACK))
   for(const lang of ['ru','en','es']){
-    for(const item of RESOURCE_TABS)assert.ok(item.title[lang].trim())
+    for(const item of [...RESOURCE_TABS,...TEMPLE_PANELS])assert.ok(item.title[lang].trim())
     for(const item of ALCHEMY_TABS)for(const key of ['title','heading','intro'])assert.ok(item[key][lang].trim())
     assert.ok(TALISMAN_COPY[lang].title.trim()&&TALISMAN_COPY[lang].intro.trim())
   }
@@ -25,12 +27,44 @@ test('public Resources reuses temple, filtered original program and the real tal
   assert.ok(dashboard.includes('RESOURCE_TABS.map'))
   assert.ok(dashboard.includes('data-alchemy-track-tabs'))
   assert.ok(dashboard.includes('data-temple-tradition-tabs'))
-  assert.ok(dashboard.includes('track={alchemyActive?alchemyTrack:undefined}'))
+  assert.ok(dashboard.includes("<PotentialProgram locale={selected} track={alchemyActive&&alchemyTrack!=='about'?alchemyTrack:undefined}/>"))
   assert.ok(dashboard.includes('<ResourcesTalismanCatalog locale={selected}/>'))
-  assert.ok(dashboard.includes("goalFormat==='talisman' ?"))
+  assert.ok(dashboard.includes("templePanel==='talismans'"))
+  assert.ok(dashboard.includes('data-temple-panel-tabs'))
+  assert.ok(dashboard.includes('dreamsActive?<ImageryTherapySlides'))
+  assert.ok(dashboard.includes('data-love-constellations-method'))
   assert.ok(potential.includes('!track||proTracks[index]===track'))
   assert.ok(potential.includes('visibleSlides.map(({slide,index})'))
   assert.ok(potential.includes('visibleSlides.map(({slide:[title,description,outcome],index})'))
   assert.ok(css.includes('.dashboard[data-resources-menu] .profileTabs[data-goal-format-tabs]{grid-template-columns:repeat(3,minmax(0,1fr))}'))
-  assert.ok(css.includes('.alchemyTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'))
+  assert.ok(css.includes('.alchemyTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))'))
+})
+
+import {AUTHOR_APPROACHES,authorApproach} from '../lib/app/author-approaches.mjs'
+test('separate localized editorial sections, not registration heroes',()=>{
+  for(const key of ['alchemy','goal','dreams','love','temple','talisman'])for(const locale of ['en','ru','es']){
+    const copy=authorApproach(key,locale);assert.equal(copy.length,3);assert.ok(copy.every(x=>x.trim()));
+    assert.equal(copy,AUTHOR_APPROACHES[key][locale]);
+  }
+  const profile=read('components/app/profile-goal-console.jsx');
+  const start=profile.indexOf('data-goal-program-landing data-profile-space-scenic');
+  const end=profile.indexOf('</header>}',start);
+  const intro=profile.indexOf('<AuthorApproachIntro approach=',end);
+  assert.ok(start>=0&&end>start&&intro>end);
+  assert.ok(profile.slice(start,end).includes('<ProfileProgramRequest'));
+  assert.ok(!profile.slice(start,end).includes('<AuthorApproachIntro'));
+  assert.ok(read('components/app/author-approach-intro.jsx').includes('data-author-approach={approach}'));
+})
+
+test('the legacy talisman deep link reaches the optional Resources panel without changing the default',()=>{
+ const route=read('app/[locale]/services/page.tsx')
+ const bridge=read('components/services-assist-quiz.tsx')
+ const dashboard=read('components/app/profile-space-dashboard.jsx')
+ assert.ok(route.includes("initialResource={query?.resource === 'talismans' ? 'talismans' : undefined}"))
+ assert.ok(bridge.includes("initialResource?: 'talismans'"))
+ assert.ok(bridge.includes('supportLanding={true} initialResource={initialResource}'))
+ assert.ok(dashboard.includes("initialResource = /** @type {'talismans' | null} */ (null)"))
+ assert.ok(dashboard.includes("initialResource==='talismans'?'pro':DEFAULT_RESOURCE_TAB"))
+ assert.ok(dashboard.includes("initialResource==='talismans'?'talismans':'initiations'"))
+ assert.equal(DEFAULT_RESOURCE_TAB,'advanced')
 })

@@ -47,9 +47,9 @@ const localesFor = (locales, offset = 0) => shard === "all"
   ? locales : locales.filter((_, index) => (index + offset) % 2 === Number(shard));
 const includesShard = id => shard === "all" || shard === id;
 const resourcesTabsCopy = {
-  en: {primary:["Initiations", "Alchemy", "Talismans"], alchemy:["Health", "Soul", "Goals"]},
-  ru: {primary:["Инициации", "Алхимия", "Талисманы"], alchemy:["Здоровье", "Душа", "Цели"]},
-  es: {primary:["Iniciaciones", "Alquimia", "Talismanes"], alchemy:["Salud", "Alma", "Metas"]},
+  en: {primary:["Alchemy", "Dreams", "Temple"], alchemy:["About", "Health", "Soul", "Goals"]},
+  ru: {primary:["Алхимия", "Сновидения", "Храм"], alchemy:["О методе", "Здоровье", "Душа", "Цели"]},
+  es: {primary:["Alquimia", "Sueños", "Templo"], alchemy:["Acerca de", "Salud", "Alma", "Metas"]},
 };
 
 // Passive evidence for the existing native Shamanica journey. This observer
@@ -684,9 +684,13 @@ try {
       await expect(formatTabs.locator("button strong")).toHaveText(resourcesTabsCopy[locale].primary);
       await expect(formatTabs.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","advanced");
-      await expect(dashboard).toHaveAttribute("data-alchemy-track","personality");
+      await expect(dashboard).toHaveAttribute("data-alchemy-track","about");
       await expect(trackTabs.locator("button strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
-      await expect(trackTabs.locator('[data-alchemy-track-tab="personality"]')).toHaveAttribute("aria-pressed","true");
+      await expect(trackTabs.locator('[data-alchemy-track-tab="about"]')).toHaveAttribute("aria-pressed","true");
+      await expect(programs.locator('[data-author-approach="alchemy"]')).toBeVisible();
+      await expect(programs.locator("[data-goal-program-landing] [data-author-approach]")).toHaveCount(0);
+      assert.ok(await programs.locator('[data-author-approach="alchemy"]').evaluate(el=>el.previousElementSibling?.hasAttribute("data-goal-program-landing")));
+      await expect(programs.locator("[data-business-pro-slide]")).toHaveCount(8);
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(programs.locator("[data-goal-format-card]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
@@ -713,6 +717,8 @@ try {
       };
       await expect(programs.locator("[data-potential-program]")).toHaveCount(1);
       await expect(programs.locator("[data-business-pro-part]")).toHaveCount(0);
+      await selectAlchemyTrack("personality");
+      await expect(programs.locator("[data-author-approach]")).toHaveCount(0);
       await assertAlchemySessions("personality", [3,4]);
       const therapy=programs.locator("[data-support-individual-therapy]");
       await expect(therapy).not.toHaveAttribute("open","");
@@ -739,13 +745,28 @@ try {
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
       await assertScenicGutter(page, programs, width, locale + "/support-goal-advanced");
 
-      await selectResourceTab("talisman");
+      await selectResourceTab("dreams");
+      await expect(programs.locator('[data-author-approach="dreams"]')).toBeVisible();
+      await expect(programs.locator("[data-goal-program-landing] [data-author-approach]")).toHaveCount(0);
+      await expect(programs.locator("[data-support-psychotherapy] [data-therapy-slide]")).toHaveCount(2);
+      await assertViewport(page,locale+"/resources-dreams/"+width);
+      await selectResourceTab("pro");
+      const templePanels=programs.locator("[data-temple-panel-tabs]");
+      await expect(templePanels.locator("button")).toHaveCount(3);
+      await templePanels.locator('[data-temple-panel-tab="love"]').click();
+      await expect(programs.locator('[data-author-approach="love"]')).toBeVisible();
+      await expect(programs.locator("[data-love-constellations-method]")).toHaveAttribute("href","/"+locale+"/services/systemic-constellations");
+      await expect(programs.locator("[data-temple-tradition-tabs]")).toHaveCount(0);
+      await assertViewport(page,locale+"/resources-love/"+width);
+      await templePanels.locator('[data-temple-panel-tab="talismans"]').click();
+      await expect(programs.locator('[data-author-approach="talisman"]')).toBeVisible();
       const talismans=programs.locator("[data-resources-talisman-panel] [data-taoist-talisman-catalog]");
       await expect(talismans).toBeVisible();
       await expect(talismans.locator("[data-tao-talisman-order]").first()).toBeVisible();
       await expect(trackTabs).toHaveCount(0);
       await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
-      await selectResourceTab("pro");
+      await templePanels.locator('[data-temple-panel-tab="initiations"]').click();
+      await expect(programs.locator('[data-author-approach="temple"]')).toBeVisible();
       await expect(formatTabs.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","pro");
       const temple=programs.locator("[data-temple-mysteries]");
@@ -932,7 +953,9 @@ try {
       await expect(business.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(business.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(business.locator("[data-goal-step]")).toHaveCount(8);
-      await expect(business.locator("[data-personal-goal-tradition-tabs] a")).toHaveCount(4);
+      await expect(business.locator("[data-personal-goal-tradition-tabs] a")).toHaveCount(3);
+      await expect(business.locator('[data-author-approach="goal"]')).toBeVisible();
+      assert.ok(await business.locator('[data-author-approach="goal"]').evaluate(el=>el.previousElementSibling?.hasAttribute("data-goal-program-landing")));
       await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
       const goalRequest=business.locator("[data-goal-program-landing] [data-program-request-trigger]");
       await expect(goalRequest).toHaveCount(1);
@@ -947,8 +970,13 @@ try {
       if(width<=430)await expect(businessBrand.locator('a[lang="ru"]')).toHaveAttribute("href","/ru/business?tab=personal-goal");
       await assertViewport(page,locale+"/consulting-personal-goal/"+width);
       for(const tradition of ["greek","egyptian","talisman"]){
-        await business.locator('[data-personal-goal-tradition="'+tradition+'"]').click();
-        await expect(business.locator('[data-personal-goal-tradition="'+tradition+'"]')).toHaveAttribute("aria-current","page");
+        if(tradition==="talisman"){
+          await expect(business.locator("[data-personal-goal-talisman-resource]")).toHaveAttribute("href","/"+locale+"/services?resource=talismans");
+          await page.goto(origin+"/"+locale+"/business?tab=personal-goal&tradition=talisman",{waitUntil:"domcontentloaded"});
+        }else{
+          await business.locator('[data-personal-goal-tradition="'+tradition+'"]').click();
+          await expect(business.locator('[data-personal-goal-tradition="'+tradition+'"]')).toHaveAttribute("aria-current","page");
+        }
         const overview=business.locator('[data-goal-landing-tradition="'+tradition+'"]');
         await expect(overview).toBeVisible();
         const screens=overview.locator("[data-goal-landing-screen]");
