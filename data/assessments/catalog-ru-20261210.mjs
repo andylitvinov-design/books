@@ -1,6 +1,7 @@
 // Source-pinned Russian editorial editions of public-domain IPIP questionnaires.
 // No independent validation claim; launch requires exact published registration.
 import {deepFreeze} from '../../lib/assessments/contracts.js'
+import {GAD_PHQ_SHORT_RU_DEFINITIONS} from './gad-phq-short-ru-v1.mjs'
 export const CATALOG_RU_DEFINITIONS=deepFreeze([
   {
     "id": "5257ea77-80fd-88c6-83fe-1015f5d162cb",
@@ -3263,4 +3264,7 @@ export const CATALOG_RU_DEFINITIONS=deepFreeze([
     "suggestedRepeatDays": null
   }
 ])
-export const CATALOG_RU_IDS=Object.freeze(CATALOG_RU_DEFINITIONS.map(d=>d.id))
+export const CATALOG_RU_IDS=Object.freeze([
+  ...CATALOG_RU_DEFINITIONS,
+  ...GAD_PHQ_SHORT_RU_DEFINITIONS,
+].map(definition=>definition.id))

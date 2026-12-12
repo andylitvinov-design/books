@@ -94,3 +94,68 @@ test('the same independent waveform continues through the speaker lead-in',()=>{
  const result=waveformCase('noecho')
  assert.ok(result.cut!==null&&result.cut<=5);assert.ok(result.voiced.length>0)
 })
+
+// Reproduce the actual player time tags and PCM16 quantization across TWO
+// replies. The second turn's mixed residual can be near, but not identical
+// to the subsequent clean caller's shape after the room tail decays.
+function repeatedRoomCase(rate,mode){
+ const ref=new GeminiLiveEchoReference(),duplex=new NativeDuplexCapture()
+ const paths=[[.07,.48],[.079,.155],[.093,.085]]
+ const pcm=Float32Array.from({length:48000},(_,i)=>Math.round(32767*scheduledVoice(i/24000+.035))/32768)
+ const replies=[];let now=0,cut=null,accepted=[],cuts=0
+ function schedule(){
+  const start=now+.035
+  for(let i=0;i<4;i++)ref.schedule(pcm.subarray(i*12000,(i+1)*12000),start+i*.5,24000)
+  replies.push({start,end:start+2,cut:null})
+ }
+ function block(amp=0,frequency=0){
+  const audio=Float32Array.from({length:Math.round(rate*.032/128)*128},(_,i)=>{
+   let value=amp*Math.sin(2*Math.PI*frequency*i/rate)
+   for(const [delay,gain] of paths){
+    const t=now+i/rate-delay
+    const reply=replies.find(p=>t>=p.start&&t<Math.min(p.end,p.cut??Infinity))
+    if(reply)value+=gain*pcm[Math.min(47999,Math.floor((t-reply.start)*24000))]
+   }
+   return value
+  })
+  now+=audio.length/rate
+  const audible=replies.some(p=>now<p.end&&p.cut===null),recent=ref.recent(now)
+  const level=Math.sqrt(audio.reduce((sum,x)=>sum+x*x,0)/audio.length)
+  const residual=recent?ref.residualLevel(audio,rate,now):null
+  const result=duplex.sample({samples:audio,level,residual,frameMs:audio.length/rate*1000,blocked:audible||recent,audible,echoRecent:recent,weakSpeech:ref.weakSpeech})
+  if(result.action==='interrupt'&&audible){
+   cuts++;cut=now;ref.confirmHumanCut(now);ref.stop(now);replies.at(-1).cut=now
+  }
+  for(const frame of result.frames.filter(f=>f.level>.012)){
+   let sine=0,cosine=0
+   for(let i=0;i<frame.samples.length;i++){
+    const phase=2*Math.PI*625*i/rate
+    sine+=frame.samples[i]*Math.sin(phase);cosine+=frame.samples[i]*Math.cos(phase)
+   }
+   accepted.push({at:now,amplitude:2*Math.hypot(sine,cosine)/frame.samples.length})
+  }
+ }
+ schedule();for(let i=0;i<75;i++)block()
+ assert.equal(cuts,0);assert.equal(accepted.length,0)
+ schedule();for(let i=0;i<18;i++)block()
+ for(let i=0;i<24;i++){
+  const amp=mode==='speaker-only'||mode==='silent-after-cut'&&cut!==null?0:.025
+  const frequency=mode==='different-after-cut'&&cut!==null?950:i===0?1125:625
+  block(amp,frequency)
+ }
+ return {cut,cuts,accepted}
+}
+for(const rate of [48000,96000]){
+ test('second quiet caller through multiple reflections is admitted at '+rate+' Hz',()=>{
+  const r=repeatedRoomCase(rate,'human')
+  assert.equal(r.cuts,1)
+  assert.ok(r.accepted.length>0)
+  assert.ok(r.accepted.every(f=>f.at-r.cut>=.128&&f.amplitude>.012))
+  assert.ok(r.accepted[0].at-r.cut<.256)
+ })
+ for(const mode of ['speaker-only','silent-after-cut','different-after-cut'])test('second room reply never forwards an unproven waveform '+mode+' '+rate+' Hz',()=>{
+  const r=repeatedRoomCase(rate,mode)
+  assert.equal(r.cuts,mode==='speaker-only'?0:1)
+  assert.equal(r.accepted.length,0)
+ })
+}
