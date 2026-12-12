@@ -94,8 +94,9 @@ test('every score dimension in each runnable test has a localized report at vali
 
 test('synthetic scores across instrument ranges have an unambiguous supported or unavailable interpretation', () => {
   let checked = 0
-  let cfpbValid = 0, cfpbInvalid = 0
+  const cfpbCoverage = {}
   for (const def of runnable) {
+    let cfpbValid = 0, cfpbInvalid = 0
     const scored = scoreAssessment(def, answersFor(def, 'min'), syntheticTraumaContext(def))
     for (const d of scored.dimensions) {
       const min = d.min, max = d.max
@@ -150,10 +151,15 @@ test('synthetic scores across instrument ranges have an unambiguous supported or
         assert.ok(dimensionPlan.label.en.length && dimensionPlan.label.ru.length)
       }
     }
+    if (def.scoringKey === 'cfpb-short-2017') {
+      cfpbCoverage[def.instrumentLocale] = { valid: cfpbValid, invalid: cfpbInvalid }
+    }
   }
   assert.ok(checked > 1200, 'Coverage must exercise a broad set of score/locale combinations')
-  assert.equal(cfpbValid, 56 * 2, 'Every valid CFPB lookup value is interpreted in EN/RU')
-  assert.equal(cfpbInvalid, 45 * 2, 'Every off-table CFPB integer remains unavailable in EN/RU')
+  assert.deepEqual(cfpbCoverage, {
+    en: { valid: 56 * 2, invalid: 45 * 2 },
+    ru: { valid: 56 * 2, invalid: 45 * 2 },
+  }, 'Both forms exercise all attainable and off-table scores in each report language')
 })
 
 test('Bach weighted profiles keep 38 separately authored themes instead of converting weighted matches into clinical thresholds', () => {

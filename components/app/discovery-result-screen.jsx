@@ -65,7 +65,7 @@ export default function DiscoveryResultScreen({result,report,title,questionCount
   if(!row)return []
   const en=buildExplorerEntries({locale:'en',audience:'account'})
   const entries={en}
-  if(lang!=='en')entries[lang]=v14LocalizedEntries(en,buildExplorerEntries({locale:lang,audience:'account'}),lang,localizedAssessmentIds)
+  if(lang!=='en')entries[lang]=v14LocalizedEntries(en,buildExplorerEntries({locale:lang,audience:'account'}),lang,localizedAssessmentIds,{selfDiscovery:true})
   return row.lesson.tests.map((slot,i)=>slot.tier==='A'&&slot.pins.some(pin=>v13LibraryHref(slot,pin,lang,entries[pin.locale]||[]))?i:-1).filter(i=>i>=0)
  },[row,lang,localizedAssessmentIds])
  const complete=linked&&!row.lesson.provisional&&eligible.length===row.lesson.basicTests.length&&eligible.length>0&&eligible.every(i=>measured[i]?.length>0)

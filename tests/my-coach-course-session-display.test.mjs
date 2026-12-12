@@ -11,11 +11,12 @@ import {ANTI_STRESS_MINI_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
+import {compactCoachMenuDisplay} from '../lib/coaching/my-coach-compact-menu-display.mjs'
 
 const expected={
- en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons'},
- ru:{'express-relax':'7 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий'},
- es:{'express-relax':'7 sesiones · 5 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones'}
+ en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
+ ru:{'express-relax':'7 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий','erotic-fantasies':'8 сессий · по 25 мин'},
+ es:{'express-relax':'7 sesiones · 5 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones','erotic-fantasies':'8 sesiones · 25 min por sesión'}
 }
 test('each visible course has accurate localized count and per-session duration, without claiming fixed self-study sessions',()=>{
  for(const lang of ['en','ru','es']){
@@ -29,12 +30,11 @@ test('unconfigured future courses never inherit a generic coach timer',()=>{
  assert.equal(coachCourseSessionSummary('ru',{id:'new',count:2}),'2 сессии · длительность уточняется')
  assert.equal(coachCourseSessionSummary('en',{id:'new',count:null}),'Session count pending · duration pending')
 })
-test('course selector displays session metadata between title and price for each course',()=>{
+test('catalog card displays the canonical session metadata under its localized title',()=>{
  const source=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
- const menu=source.slice(source.indexOf('{courseOptions.map(p =>'),source.indexOf('data-my-coach-course-choose={p.id}'))
- assert.match(menu,/data-my-coach-course-session-summary>\{p\.sessionSummary\}/)
- assert.ok(menu.indexOf('>{p.title}</strong>')<menu.indexOf('data-my-coach-course-session-summary'))
- assert.ok(menu.indexOf('data-my-coach-course-session-summary')<menu.indexOf('{p.price ?'))
+ const menu=source.slice(source.indexOf('data-my-coach-program-panel'),source.indexOf('data-my-coach-open-feed'))
+ assert.match(menu,/<strong>\{label\}<\/strong><small>\{p\.sessionSummary\}<\/small>/)
+ assert.match(menu,/aria-label=\{label\+' · '\+p\.sessionSummary\}/)
 })
 
 test('localized server projection preserves every visible and validated legacy card, price and exact launch route',()=>{
@@ -95,14 +95,14 @@ test('both compact session selectors show localized catalog prices without openi
   const rows=coachCourseMenuEntries(lang,'harry',programs)
   const free={en:'Free',ru:'Бесплатно',es:'Gratis'}[lang]
   const planned={en:'planned',ru:'план',es:'prev.'}[lang]
-  assert.deepEqual(rows.map(row=>row.id),COACH_MENU_IDS)
+  assert.deepEqual(rows.slice(0,COACH_MENU_IDS.length).map(row=>row.id),COACH_MENU_IDS)
   assert.equal(rows[0].priceLabel,free)
   assert.equal(rows[0].duration,'20 '+({ru:'мин',en:'min',es:'min'}[lang]))
   assert.equal(rows[1].priceLabel,programs.find(p=>p.id==='express-relax').price)
   assert.equal(rows[2].priceLabel,null)
   assert.equal(rows[2].href,null)
   assert.equal(rows[3].priceLabel,programs.find(p=>p.id==='basic-coaching').price)
-  for(const row of rows.slice(4)){
+  for(const row of rows.slice(4,COACH_MENU_IDS.length)){
    const p=programs.find(p=>p.id===row.id)
    assert.equal(row.price,p.price)
    assert.equal(row.priceLabel,p.available?p.price:planned+' '+p.price)
@@ -113,6 +113,39 @@ test('both compact session selectors show localized catalog prices without openi
  }
  const picker=readFileSync(new URL('../components/my-coach-session-menu.jsx',import.meta.url),'utf8')
  const sheet=readFileSync(new URL('../components/my-coach-course-sheet.jsx',import.meta.url),'utf8')
- assert.ok(picker.includes('[duration,entry.priceLabel].filter(Boolean)'))
- assert.ok(sheet.includes('[entry.duration,entry.priceLabel,entry.status].filter(Boolean)'))
+ assert.match(picker,/data-coach-session-option-summary>\{display\.duration\}/)
+ assert.match(picker,/data-coach-session-option-price[^>]*>\{display\.price\}/)
+ assert.ok(picker.indexOf('data-coach-session-option-summary')<picker.indexOf('data-coach-session-option-price'))
+ assert.ok(picker.indexOf('data-coach-session-option-price')<picker.indexOf('styles.choosePill'))
+ assert.match(sheet,/data-coach-course-menu-summary>\{entry\.summary\}/)
+ assert.match(picker,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
+})
+
+test('portrait picker separates session duration from free, estimated per-session and pending prices in three locales',()=>{
+ for(const lang of ['en','ru','es']){
+  const rows=coachCourseMenuEntries(lang,'harry',getVisibleCoachPrograms(lang).programs)
+  const displays=rows.map(row=>compactCoachMenuDisplay(lang,row))
+  for(const i of [0,1,3]){
+   assert.equal(displays[i].estimated,false)
+   assert.match(displays[i].price,/^0 .*€0$/)
+   assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
+  }
+  assert.equal(displays[2].estimated,false)
+  assert.doesNotMatch(displays[2].price,/€|\d/)
+  assert.equal(rows[2].href,null)
+  for(const [i,amount] of [[4,1.67],[5,2.5]]){
+   const money=new Intl.NumberFormat(lang==='en'?'en-IE':lang,{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(amount)
+   assert.equal(displays[i].estimated,true)
+   assert.ok(displays[i].price.includes('≈'+money))
+   assert.ok(displays[i].price.startsWith('—'))
+   assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
+  }
+  assert.equal(compactCoachMenuDisplay(lang,{id:'unknown',count:1,program:{amount:15},priceLabel:'€15'}).estimated,false)
+  assert.doesNotMatch(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,/€0/)
+ }
+ const css=readFileSync(new URL('../components/my-coach-session-menu.module.css',import.meta.url),'utf8')
+ assert.match(css,/\.panel\{[^}]*bottom:calc\(100% \+ 10px\);left:0;width:min\(360px,174%,calc\(100vw - 40px\)\)/)
+ assert.match(css,/\.option\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(94px,34%\)/)
+ assert.match(css,/\.choose\{[^}]*min-height:44px/)
+ assert.match(css,/\.scroll\{[^}]*max-height:min\(54dvh,365px\);overflow:auto/)
 })

@@ -13,6 +13,14 @@ const intelligenceCopy={
  en:{recap:'Reviewed answer recap',empty:'No confirmed answers with an exact source turn.',source:'Turn',recognition_uncertain:'Recognition unverified',unanswered:'Answer unconfirmed',provisional:'Provisional fragment'},
  es:{recap:'Resumen de respuestas revisadas',empty:'No hay respuestas confirmadas con un fragmento original exacto.',source:'Turno',recognition_uncertain:'Reconocimiento sin verificar',unanswered:'Respuesta sin confirmar',provisional:'Fragmento provisional'}
 }
+export function ArchivedDraft({draft,locale,you,coach}){
+ if(!draft)return null
+ const title={ru:'Черновой протокол до утверждения',en:'Draft protocol before approval',es:'Borrador del protocolo antes de la aprobación'}
+ return <details data-coach-archived-draft>
+  <summary>{title[locale]||title.en}</summary>
+  <CoachArchiveTranscript protocol={draft.protocol} locale={locale} you={you} coach={coach}/>
+ </details>
+}
 export default function CoachArchiveTranscript({protocol,locale='en',you,coach,saved=false}){
  const t=copy[locale]||copy.en,i=intelligenceCopy[locale]||intelligenceCopy.en
  const {rows,correctionsUnavailable}=speechTranscriptDisplayRows(protocol)
