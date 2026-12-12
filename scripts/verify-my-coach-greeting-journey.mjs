@@ -475,10 +475,10 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await page.waitForURL(url=>url.pathname==='/'+routeLocale+'/my-coach'&&url.hash==='#all-coaches')
       const feed=page.locator('[data-my-coach-news-feed]')
       await feed.waitFor({state:'visible'})
-      const profile=feed.locator('a[href^="/'+routeLocale+'/my-coach/profile/"]').first()
-      await profile.waitFor({state:'visible'})
-      const profileHref=await profile.getAttribute('href')
-      await profile.click()
+      const feedProfile=feed.locator('a[href^="/'+routeLocale+'/my-coach/profile/"]').first()
+      await feedProfile.waitFor({state:'visible'})
+      const profileHref=await feedProfile.getAttribute('href')
+      await feedProfile.click()
       await page.waitForURL(url=>url.pathname===profileHref)
 
     }
