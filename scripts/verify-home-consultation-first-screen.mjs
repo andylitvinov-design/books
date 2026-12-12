@@ -163,6 +163,12 @@ for(const engine of [chromium,webkit]){
      const response=await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:60000});
      assert.equal(response?.status(),200,name);
      await verifyMyCoachHome(page,locale,{checkPortraits:true});
+     if(width===320){
+      const guest=await page.evaluate(async()=>{const res=await fetch('/api/app/my-coach/catalog-preferences',{cache:'no-store',credentials:'same-origin'});return {status:res.status,cache:res.headers.get('cache-control'),body:await res.json()}});
+      assert.equal(guest.status,200,name+': public catalog preferences available even without private app config');
+      assert.match(guest.cache,/private.*no-store/);
+      assert.deepEqual(guest.body,{guest:true},name+': guest marker contains no account data');
+     }
      const dock=page.locator("[data-hh-unified-dock]");
      await dock.waitFor({state:"visible",timeout:30000});
      assert.deepEqual(await dock.locator("[data-unified-dock-item]").evaluateAll(xs=>xs.map(x=>x.getAttribute("data-unified-dock-item"))),
@@ -194,8 +200,7 @@ for(const engine of [chromium,webkit]){
          assert.equal(await lesson.getByRole("link").getAttribute("href"),expressRelaxSessionHref(locale,row.coachId),name+": Express activity");
         }
        }else if(id==="self-discovery"){
-        // The legacy public route now presents the same V13.1 preview as the
-        // canonical Personality Assessment route and its rights-gated V13.1 hub.
+        // The V14.1 curriculum retains the existing version=13 course URLs.
         const overview=page.locator('[data-coach-course-launch="personality-assessment"]');
         await overview.waitFor({state:"visible"});
         assert.equal(await overview.locator("[data-course-module]").count(),4,name+": four modules");
@@ -221,7 +226,14 @@ for(const engine of [chromium,webkit]){
         const headerStart=overview.locator("[data-course-landing-start]");
         assert.equal(await headerStart.count(),1,name+": marked header action");
         const startLabel=(await headerStart.innerText()).trim();
-        assert.equal((await overview.locator("h1").innerText()).trim(),"Personality Assessment V13.1",name+": accurate course version");
+        assert.equal((await overview.locator("h1").innerText()).trim(),{en:"Self-discovery",ru:"Самопознание",es:"Autoconocimiento"}[locale],name+": localized course name");
+        const facts=overview.locator("[data-assessment-v13-about]");
+        assert.equal(await facts.getAttribute("data-assessment-version"),"personality-assessment-v14.1",name+": accurate course version");
+        assert.deepEqual(await facts.locator("strong").allTextContents(),["4","16","56"],name+": planned modules, lessons and methods");
+        const hub="/"+locale+"/app/daybook/self-discovery?version=13";
+        const lessonLinks=await programme.locator("[data-assessment-v13-lesson] a").evaluateAll(links=>links.map(a=>a.getAttribute("href")));
+        assert.deepEqual(lessonLinks,Array.from({length:16},(_,i)=>hub+"&lesson="+(i+1)),name+": preserve all lesson destinations");
+        assert.equal(await overview.locator('a[href*="tab=results"]').getAttribute("href"),hub+"&tab=results",name+": results for this curriculum");
         assert.equal(startLabel,{en:"Start free",ru:"Начать бесплатно",es:"Empezar gratis"}[locale],name+": approved localized enrollment action");
         const starts=overview.getByRole("link",{name:startLabel,exact:true});
         assert.equal(await starts.count(),2,name+": two primary actions");

@@ -39,6 +39,7 @@ test('six public products show owner-approved formats, preserve historical route
   assert.equal(programs[0].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
   assert.equal(programs[1].price,programs[0].price)
   assert.equal(programs[5].price,programs[0].price)
+  assert.equal(programs[5].title,({ru:'Самопознание',en:'Self-discovery',es:'Autoconocimiento'})[lang])
   assert.match(programs[2].price,/10/)
   assert.match(programs[3].price,/50/)
   assert.match(programs[4].price,/20/)
@@ -104,7 +105,7 @@ test('compact course direction cards preserve canonical landing links and access
  assert.match(css,/\.compactCourseCard\{[^}]*min-height:44px/)
 })
 
-test('self-discovery remains in the existing full course catalog and localized V13.1 landing',()=>{
+test('self-discovery remains in the existing full course catalog and localized V14.1 landing',()=>{
  const {jsx,select}=catalogDirections()
  assert.ok(jsx.includes("const [courseDirection, setCourseDirection] = useState('all')"))
  assert.ok(jsx.includes('courses={directionCourses}'))

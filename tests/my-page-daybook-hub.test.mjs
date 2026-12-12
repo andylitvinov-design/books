@@ -196,7 +196,9 @@ test('Express Daybook uses a single scroll journey with two real links per sessi
  const ui=read('components/app/my-page-daybook.jsx'),journey=read('components/app/daybook-course-journey.jsx'),css=read('components/app/my-page-daybook.module.css')
  assert.ok(ui.includes('data-express-journey')&&ui.includes('sessions.map(s=>')&&ui.includes('scrollIntoView'))
  assert.ok(ui.includes('express?<DaybookCourseJourney')&&ui.includes('data-daybook-course-picker'))
- assert.ok(ui.includes('!express&&<section className={styles.panel} aria-label={practiceTitle}'))
+ assert.ok(ui.includes("const hasCoursePracticums=['advanced-anti-stress','dreams-coaching'].includes(course?.id)"))
+ assert.ok(ui.includes('hasCoursePracticums&&<CoursePracticum key={course.id} programId={course.id} accountId={owner}'))
+ assert.ok(ui.includes('!express&&!hasCoursePracticums&&<section className={styles.panel} aria-label={practiceTitle} data-daybook-practice>'))
  assert.ok(journey.includes('data-journey-step="live"')&&journey.includes('href={s.sessionHref}'))
  assert.ok(journey.includes('data-journey-step="practice"')&&journey.includes('href={exercise.href}'))
  assert.ok(journey.indexOf('data-journey-step="live"')<journey.indexOf('data-journey-step="practice"'))
@@ -220,4 +222,53 @@ test('Express Daybook and landing use a real document entry for route-scoped Gem
  assert.ok(landing.includes('<SessionLink href={row.href} {...sessionLinkProps}'))
  assert.equal(landing.split('<SessionLink href={startHref}').length-1,3)
  assert.ok(middleware.includes("geminiCoachLiveSocket ? ' wss://generativelanguage.googleapis.com' : ''"))
+})
+
+import {createHash} from 'node:crypto'
+import {COURSE_PRACTICUMS,coursePracticumList} from '../lib/coaching/course-practicums.mjs'
+import {PRO_RELAX_RESOURCE_LESSONS} from '../lib/coaching/pro-relax-resource-v3.mjs'
+import {DREAMS_COACHING_LESSONS} from '../lib/coaching/coach-format-curriculum.mjs'
+import {newCoursePracticum,advanceCoursePracticum,coursePracticumId,coursePracticumDraft,readCoursePracticum,MAX_PRACTICUM_ATTEMPTS} from '../lib/app/course-practicum-journal.mjs'
+
+test('Relax Pro and Dreams have a localized practice for every authored lesson',()=>{
+ assert.equal(COURSE_PRACTICUMS.length,14)
+ assert.deepEqual(coursePracticumList('advanced-anti-stress').map(p=>p.sessionId),PRO_RELAX_RESOURCE_LESSONS.map(l=>l.id))
+ assert.deepEqual(coursePracticumList('dreams-coaching').map(p=>p.sessionId),DREAMS_COACHING_LESSONS.map(l=>l.id))
+ for(const p of COURSE_PRACTICUMS){
+  assert.equal(p.steps.length,3);assert.equal(p.steps.reduce((n,s)=>n+s.minutes,0),7)
+  assert.equal(new Set(p.steps.map(s=>s.id)).size,3)
+  for(const lang of ['en','ru','es'])assert.ok(p.title[lang]&&p.steps.every(s=>s.instruction[lang]))
+ }
+ assert.deepEqual(coursePracticumList('clarity'),[])
+})
+test('Practice progress is account- and lesson-scoped, resumable and not course credit',async()=>{
+ const owner='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002'
+ const digest=input=>createHash('sha256').update(input).digest()
+ const ids=new Set()
+ for(const p of COURSE_PRACTICUMS){
+  const {programId,sessionId}=p,id=await coursePracticumId(owner,programId,sessionId,digest)
+  ids.add(id)
+  assert.equal(id,await coursePracticumId(owner,programId,sessionId,digest))
+  assert.notEqual(id,await coursePracticumId(other,programId,sessionId,digest))
+  let record=newCoursePracticum(programId,sessionId)
+  assert.equal(advanceCoursePracticum(record,'done'),null)
+  for(const action of ['start','done','pause'])record=advanceCoursePracticum(record,action)
+  assert.equal(record.attempts[0].status,'paused')
+  assert.equal(advanceCoursePracticum(record,'done'),null)
+  for(const action of ['resume','skip','done'])record=advanceCoursePracticum(record,action)
+  assert.deepEqual(record.attempts[0],{status:'finished',answers:['done','skipped','done']})
+  const draft=coursePracticumDraft({id,revision:0,record,locale:'ru',timezone:'America/Toronto',localDay:'2026-12-12'})
+  const entry={...draft,revision:1}
+  assert.deepEqual(readCoursePracticum(entry,id,programId,sessionId),record)
+  assert.equal(readCoursePracticum({...entry,id:other},id,programId,sessionId),null)
+  assert.equal(readCoursePracticum({...entry,tags:[]},id,programId,sessionId),null)
+  assert.equal(readCoursePracticum({...entry,revision:0},id,programId,sessionId),null)
+  record=advanceCoursePracticum(record,'start')
+  assert.equal(record.attempts.length,2)
+  assert.equal(record.attempts[0].status,'finished')
+  record=advanceCoursePracticum(record,'stop')
+  for(let n=2;n<MAX_PRACTICUM_ATTEMPTS;n++)record=advanceCoursePracticum(advanceCoursePracticum(record,'start'),'stop')
+  assert.equal(advanceCoursePracticum(record,'start'),null)
+ }
+ assert.equal(ids.size,14)
 })

@@ -27,12 +27,16 @@ test('signed-in choices never access guest storage; suspended account cannot res
 })
 test('guest choices stay local; only verified signed-out response enables guest mode',async()=>{
  let view,written
- const c=createCatalogPreferenceSession({publish:v=>{view=v},request:async()=>{throw Object.assign(Error('SIGN_IN_REQUIRED'),{status:401,code:'SIGN_IN_REQUIRED'})},readGuest:()=>guestCatalogPreferences(['mira'],null),writeGuest:v=>{written=v}})
+ const c=createCatalogPreferenceSession({publish:v=>{view=v},request:async()=>({guest:true}),readGuest:()=>guestCatalogPreferences(['mira'],null),writeGuest:v=>{written=v}})
  await c.refresh();assert.equal(view.status,'guest')
  assert.equal(await c.write({action:'set-favorite',personaId:'max',selected:true}),true)
  assert.deepEqual(written.favorites,['mira','max']);c.dispose()
- const denied=createCatalogPreferenceSession({publish:v=>{view=v},request:async()=>{throw Object.assign(Error('ACCOUNT_REQUIRED'),{status:401,code:'ACCOUNT_REQUIRED'})},readGuest:()=>assert.fail('not a guest'),writeGuest:()=>assert.fail('no write')})
- await denied.refresh();assert.equal(view.status,'error');denied.dispose()
+ for(const [status,code] of [[401,'ACCOUNT_REQUIRED'],[401,'SIGN_IN_REQUIRED'],[503,'APP_UNAVAILABLE'],[403,'ORIGIN_DENIED']]){
+  const denied=createCatalogPreferenceSession({publish:v=>{view=v},request:async()=>{throw Object.assign(Error(code),{status,code})},readGuest:()=>assert.fail('not a guest'),writeGuest:()=>assert.fail('no write')})
+  await denied.refresh();assert.equal(view.status,'error');denied.dispose()
+ }
+ const malformed=createCatalogPreferenceSession({publish:v=>{view=v},request:async()=>({guest:true,accountId:'A'}),readGuest:()=>assert.fail('not a guest'),writeGuest:()=>assert.fail('no write')})
+ await malformed.refresh();assert.equal(view.status,'error');malformed.dispose()
 })
 test('account preference save rejects a wrong owner',async()=>{
  let view
@@ -51,4 +55,22 @@ test('endpoint is private, owner-bound and uses existing encrypted repository',(
  assert.match(repo,/envelope\.myCoachCatalogPreferences=nextCoachCatalogPreferences/)
  assert.match(repo,/PUBLIC_COACH_OFFER_IDS\.includes\(input\.courseId\)/)
  assert.match(repo,/lockActiveMiniAccount\(db,actor\)/)
+})
+
+test('catalog guest mode does not confer authority, and revalidation isolates a changed owner',async()=>{
+ let view,owner='A',reads=0
+ const c=createCatalogPreferenceSession({publish:v=>{view=v},request:async()=>owner==='guest'?{guest:true}:{accountId:owner,version:v1,favorites:owner==='A'?['mira']:['max'],courseId:null},readGuest:()=>{reads++;return guestCatalogPreferences(['sofia'],null)},writeGuest:()=>assert.fail()})
+ await c.refresh();assert.deepEqual(view.favorites,['mira'])
+ owner='B';await c.refresh();assert.equal(view.accountId,'B');assert.deepEqual(view.favorites,['max']);assert.equal(reads,0)
+ owner='guest';await c.refresh();assert.equal(view.status,'guest');assert.deepEqual(view.favorites,['sofia']);assert.equal(reads,1)
+ c.dispose()
+})
+test('guest fast path bypasses only missing session credentials; writes and owner claims fail closed',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+ const source=read('app/api/app/my-coach/catalog-preferences/route.js')
+ assert.match(source,/if\(!hasAppSessionCookie\(request\.cookies\.getAll\(\)\)\)/)
+ assert.match(source,/if\(write\|\|expected!==null\)throw new AppError\('SIGN_IN_REQUIRED',401\)/)
+ assert.match(source,/NextResponse\.json\(\{guest:true\},\{headers:PRIVATE_HEADERS\}\)/)
+ assert.ok(source.indexOf('if(!hasAppSessionCookie')<source.indexOf('const config=getAppConfig()'))
+ assert.ok(source.indexOf('const actor=await auth.verified()')<source.indexOf('writeMyCoachCatalogPreferences(config,actor,await readBody'))
 })

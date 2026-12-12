@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { NextRequest, NextResponse } from 'next/server.js'
-import { createRequestAuth } from '../lib/app/session.js'
+import { createRequestAuth, hasAppSessionCookie } from '../lib/app/session.js'
 import { getAppConfig } from '../lib/app/config.js'
 import {coachOnboardingReturn} from '../lib/app/page-auth-continuation.mjs'
 
@@ -202,6 +202,27 @@ async function routeCallback(flow, cookies, options={}) {
   const req = new NextRequest(url, {headers:{cookie:cookies.map(c=>`${c.name}=${encodeURIComponent(c.value)}`).join('; ')}})
   return route.GET(req,{params:Promise.resolve({path:['auth','callback']})})
 }
+for(const locale of ['en','ru','es'])for(const [continuation,source,setupHint] of [
+  ['business-efficiency-daybook','courses/business-efficiency?lesson=14','programLesson=14'],
+  ['self-discovery-v13-daybook','self-discovery?version=13&tab=results','programTab=results'],
+])for(const state of ['active','new','pending']){
+  test('course OAuth preserves '+continuation+' in '+locale+' for '+state+' accounts',async t=>{
+    const returnPath='/'+locale+'/app/daybook/'+source
+    route.setSyntheticOnboardingState(state)
+    try{
+      const flow=await routeStart([],null,continuation,{locale,returnPath})
+      assert.equal(flow.callback.searchParams.get('continue'),continuation)
+      assert.equal(flow.callback.searchParams.get('returnPath'),returnPath)
+      provider(t,flow.challenge)
+      const response=await routeCallback(flow,flow.cookies)
+      assert.equal(response.status,303)
+      const expected=state==='active'?returnPath+'&hh_resume='+continuation
+        : '/'+(locale==='es'?'en':locale)+'/app/portrait?afterSignIn='+continuation+'&programLocale='+locale+'&'+setupHint
+      assert.equal(response.headers.get('location'),origin+expected)
+    }finally{route.setSyntheticOnboardingState('active')}
+  })
+}
+
 for(const locale of ['ru','en','es'])test('new My Coach OAuth account returns to the original action after Cabinet setup in '+locale,async t=>{
   const returnPath='/'+locale+'/coaching/sessions?coach=harry&greetingProgram=clarity&greetingTopic=introductory'
   route.setSyntheticOnboardingState('new')
@@ -518,4 +539,12 @@ test('Tasks handoff reuses the verified Holistic House login and returns only to
   assert.equal(outage.button.textContent, 'Повторить проверку')
   const forged = await simulate('https://evil.example/project-management-public.html', 200, { authenticated: true })
   assert.equal(new URL(forged.redirects[0]).origin, 'https://holistic-house-pr-monitor.vercel.app')
+})
+
+test('catalog guest detection recognizes actual SDK session cookies, not OAuth verifiers',()=>{
+ assert.equal(hasAppSessionCookie([]),false)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth-code-verifier',value:'v'},{name:'hh-app-auth-flows-code-verifier',value:'v'},{name:'hh-app-auth-flow-abc-code-verifier',value:'v'}]),false)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth',value:'stale-or-valid'}]),true)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth.0',value:'chunk'},{name:'hh-app-auth.1',value:'chunk'}]),true)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth.fake',value:'v'},{name:'hh-app-authenticated',value:'v'}]),false)
 })
