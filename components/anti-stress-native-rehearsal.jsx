@@ -20,6 +20,7 @@ import {coachSkillsModeForNative,resolveCoachSkills} from '@/lib/coaching/coach-
 import useCoachSkillPreference from './use-coach-skill-preference'
 import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import MyCoachEarlyExit from './my-coach-early-exit'
+import NativeSessionTypePicker from './native-session-type-picker'
 import ExpressRelaxTension from './express-relax-tension'
 import {expressRelaxCompletionTarget,expressRelaxExercisesHref} from '@/lib/coaching/express-relax-completion.mjs'
 import SessionProgressRail from './session-progress-rail'
@@ -265,7 +266,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const protocolReviewRef=useRef(null)
  const [reviewPrompt,setReviewPrompt]=useState('')
  const [endActionsOpen,setEndActionsOpen]=useState(false),[endSaving,setEndSaving]=useState(false),[endError,setEndError]=useState(false)
- const endBusyRef=useRef(false),pendingCoachSwitchRef=useRef(false)
+ const endBusyRef=useRef(false),pendingCoachSwitchRef=useRef(false),pendingSessionSwitchRef=useRef(null)
+ const [sessionSwitchRetry,setSessionSwitchRetry]=useState(null)
  const ru=locale==='ru'
  const meditationCopy=({ru:{dark:'Тёмный экран медитации',active:'Медитация продолжается',back:'Вернуться к экрану',pause:'Пауза',end:'Завершить',note:'Экран остаётся активным. При блокировке телефона звук может остановиться.'},en:{dark:'Dim meditation screen',active:'Meditation continues',back:'Return to session',pause:'Pause',end:'End',note:'The screen stays awake. Locking the phone may interrupt audio.'},es:{dark:'Pantalla oscura de meditación',active:'La meditación continúa',back:'Volver a la sesión',pause:'Pausa',end:'Finalizar',note:'La pantalla permanece activa. Bloquear el teléfono puede interrumpir el audio.'}})[locale]||{dark:'Dim meditation screen',active:'Meditation continues',back:'Return to session',pause:'Pause',end:'End',note:'Locking the phone may interrupt audio.'}
  const meditationLockCopy=({ru:{label:'Разрешить выключение экрана',note:'При блокировке микрофон выключится. Если iPhone разрешит, текущая инструкция прозвучит до конца. Затем продолжите с того же места после разблокировки.',draining:'Коуч заканчивает текущую инструкцию. Микрофон выключен.'},en:{label:'Allow screen lock',note:'Locking turns off the microphone. If supported, the current instruction finishes playing. Unlock and continue from there.',draining:'The coach is finishing the current instruction. The microphone is off.'},es:{label:'Permitir bloquear la pantalla',note:'Al bloquear se apaga el micrófono. Si es compatible, termina la instrucción actual. Desbloquea y continúa desde allí.',draining:'El coach está terminando la instrucción actual. El micrófono está apagado.'}})[locale]
@@ -745,7 +747,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  },[switchOpen,accountId])
  useLayoutEffect(()=>{
   switchRef.current=null;waitRef.current=null;setSwitchOpen(false);setWaitDeadline(null);setWaitSeconds(0);setCheckingWindow(false)
-  setEndActionsOpen(false);setEndSaving(false);setEndError(false);setReviewPrompt('');endBusyRef.current=false;pendingCoachSwitchRef.current=false
+  setEndActionsOpen(false);setEndSaving(false);setEndError(false);setReviewPrompt('');endBusyRef.current=false;pendingCoachSwitchRef.current=false;pendingSessionSwitchRef.current=null;setSessionSwitchRetry(null)
   setAutoSaveProtocol(false);setDraftSaveStatus(null);setClosedDraftReview(null);draftRecorderRef.current=null;setRecoveryChoice(null);setPreviousProtocol(null);setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setRemaining(null);setNavigationElapsed(null);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true);setCaptionIssue(false);setMicReady(false);setReviewAvailable(false);setReviewEnabled(false);setReviewStatus(null)
   setExpanded(true);setGuidedPracticeActive(false);setDarkPractice(false);setMeditationLockAllowed(false);setOwnerSimliReceipt(null)
   interruptedAttempts.setAccount(accountId)
@@ -1723,7 +1725,21 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(!active.current&&reviewBeforeLeave(true))return
   onBack?.()
  }
- async function chooseEndAction(action){
+ function requestSessionTypeSwitch(target){
+  if(!target?.href||endBusyRef.current||switchOpen||pendingCoachSwitchRef.current||pendingSessionSwitchRef.current)return false
+  const r=active.current
+  if(r&&(r!==nativeWindow||r.closed||r.view!==viewRef.current))return false
+  if(!r&&ongoing)return false
+  setSessionSwitchRetry(target)
+  setEndActionsOpen(false)
+  if(r){
+   // Changing type is not completion consent. Stop the exact current window only after confirmation.
+   pendingSessionSwitchRef.current=target
+   stop(r,'ended',null,null,false,true)
+  }else void chooseEndAction('session-type',target.href)
+  return true
+ }
+ async function chooseEndAction(action,targetHref=null){
   if(endBusyRef.current)return
   if(action==='switch'&&phase==='paused'){
    const r=active.current
@@ -1734,13 +1750,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    stop(r,'ended',null,null,false,true)
    return
   }
-  if(phase!=='ended')return
+  if(phase!=='ended'&&action!=='session-type')return
+  if(action==='session-type'&&active.current)return
   if(action==='results'){
    setEndActionsOpen(false);setProtocolOpen(true)
    requestAnimationFrame(()=>document.getElementById('native-live-protocol')?.scrollIntoView({block:'start'}));return
   }
   const lang=['en','ru','es'].includes(locale)?locale:'en'
-  const href=action==='chat'?(accountId&&coachSessionHref(lang,personaId)&&sampleProtocol?.id?coachSessionHref(lang,personaId)+'&entry=written-chat':null):action==='next-lesson'?(nextLessonCoachId?expressRelaxCompletionTarget(lang,nextLessonCoachId)?.href:null):action==='exercises'?(nextLessonCoachId?expressRelaxExercisesHref(lang,nextLessonCoachId):null):action==='cabinet'?(nextLessonCoachId?'/'+lang+'/app/portrait':null):{switch:'/'+lang+'/my-coach',daybook:'/'+lang+'/app/daybook',exit:'/'+lang}[action]
+  const href=action==='session-type'?(typeof targetHref==='string'&&targetHref.startsWith('/'+lang+'/')?targetHref:null):action==='chat'?(accountId&&coachSessionHref(lang,personaId)&&sampleProtocol?.id?coachSessionHref(lang,personaId)+'&entry=written-chat':null):action==='next-lesson'?(nextLessonCoachId?expressRelaxCompletionTarget(lang,nextLessonCoachId)?.href:null):action==='exercises'?(nextLessonCoachId?expressRelaxExercisesHref(lang,nextLessonCoachId):null):action==='cabinet'?(nextLessonCoachId?'/'+lang+'/app/portrait':null):{switch:'/'+lang+'/my-coach',daybook:'/'+lang+'/app/daybook',exit:'/'+lang}[action]
   if(!href||reviewBeforeLeave())return
   setReviewPrompt('')
   endBusyRef.current=true;setEndSaving(true);setEndError(false)
@@ -1751,16 +1768,24 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    if(pendingRaw.some(saved=>!saved))throw Error('NATIVE_DRAFT_RECOVERY_PENDING')
    const raw=await recoverNativeDraftOutbox({fetcher:appFetch,accountId,selection:spec,sessionId:sampleProtocol?.id})
    if(raw.blocked.length)throw Error('NATIVE_DRAFT_RECOVERY_PENDING')
-   if(viewRef.current===currentView)window.location.assign(href)
+   if(viewRef.current===currentView){if(action==='session-type')setSessionSwitchRetry(null);window.location.assign(href)}
   }catch{if(viewRef.current===currentView)setEndError(true)}finally{if(viewRef.current===currentView){endBusyRef.current=false;setEndSaving(false)}}
  }
  // Stop publishes the final snapshot and clears active.current synchronously.
  // Only the committed render may use the existing review/save/navigation path.
  useEffect(()=>{
-  if(phase!=='ended'||!pendingCoachSwitchRef.current||active.current)return
+  if(phase!=='ended'||active.current)return
+  if(pendingSessionSwitchRef.current){
+   const target=pendingSessionSwitchRef.current;pendingSessionSwitchRef.current=null
+   setEndActionsOpen(false)
+   void chooseEndAction('session-type',target.href)
+   return
+  }
+  if(!pendingCoachSwitchRef.current)return
   pendingCoachSwitchRef.current=false
   void chooseEndAction('switch')
  })
+ useEffect(()=>{if(running)setSessionSwitchRetry(null)},[running])
  useImperativeHandle(ref,()=>({start:trusted=>void start(trusted,topic,null,true)}))
  if(!t||!ids||!spec)return null
  const unavailable=Boolean(capability&&!available&&!ongoing)
@@ -1795,7 +1820,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     {ownerSimliUnavailable&&<small role="status" data-caesar-video-status="voice-only" style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{active.current?.ownerSimliOpeningDisabled?({ru:'Видео не успело подключиться · продолжаем голосом',en:'Video did not become ready · continuing with voice',es:'El vídeo no está listo · seguimos con voz'})[locale]:({ru:'Только голос · живое видео недоступно для этого режима.',en:'Voice only · live video is unavailable for this session mode.',es:'Solo voz · vídeo en directo no disponible en este modo.'})[locale]||'Voice only · live video unavailable.'}</small>}
    <div className={styles.nativeHeroTop}>
     {onBack&&<button type="button" data-native-hero-back className={styles.nativeHeroIcon} onClick={backFromNative} aria-label={backLabel}><ArrowLeft size={20} aria-hidden="true"/></button>}
-    <span className={styles.nativeHeroBadge}>{ru?'AI-КОУЧ · ЖИВОЙ ДИАЛОГ':'AI COACH · LIVE DIALOGUE'}<i data-live={phase==='listening'||phase==='speaking'?'true':'false'}/></span>
+    <NativeSessionTypePicker key={accountId+'|'+personaId+'|'+locale+'|'+program+'|'+topic} locale={locale} personaId={personaId} currentName={sessionName} currentId={mini?'express-relax':null} live={phase==='listening'||phase==='speaking'} badgeClass={styles.nativeHeroBadge} disabled={endSaving||switchOpen||Boolean(pendingSessionSwitchRef.current)} onConfirm={requestSessionTypeSwitch}/>
     <button type="button" className={styles.nativeHeroIcon} data-native-hero-expand aria-label={expanded?(ru?'Свернуть видео':'Collapse video'):(ru?'Развернуть видео':'Expand video')} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={21}/>:<Maximize2 size={21}/>}</button>
    </div>
    <div className={styles.nativeHeroCopy}><h1>{name}</h1></div>
@@ -1811,6 +1836,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <p className={styles.nativeCallStatus} role="status">{notice||(phase==='ended'?t.ended:!ongoing&&!switchOpen&&waitSeconds>0?nextVoiceLabel:(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended))}</p>
   </div>
   </div>
+  {sessionSwitchRetry&&!ongoing&&!switchOpen&&<section className={styles.nativeSessionProgress} data-native-session-type-switch-pending aria-live="polite">
+   <strong>{sessionSwitchRetry.title}</strong>
+   <p>{endSaving?({ru:'Сохраняем текущую сессию…',en:'Saving the current session…',es:'Guardando la sesión actual…'})[locale]:({ru:'Подтвердите или сохраните ответы текущей сессии, затем повторите переход.',en:'Review or save the current answers, then retry switching.',es:'Revisa o guarda las respuestas actuales y vuelve a intentar el cambio.'})[locale]}</p>
+   {!endSaving&&<button type="button" onClick={()=>requestSessionTypeSwitch(sessionSwitchRetry)}>{({ru:'Повторить переход',en:'Retry switching',es:'Reintentar el cambio'})[locale]}</button>}
+  </section>}
   {ownerSimliReceipt&&personaId==='caesar'&&mini&&<details className={styles.nativeSessionProgress} data-caesar-media-receipt>
    <summary>{ru?'Диагностика видео · Simli':'Video diagnostics · Simli'}</summary>
    <div className={styles.nativeProgressDetails}>
