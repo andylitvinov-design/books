@@ -269,8 +269,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),null)
       assert.equal(await quick.getAttribute('aria-hidden'),'true')
       assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')
-      // Owner 10 Dec: one Play above the side rail, a working independent
-      // conversation entry and the original hidden course offers.
+      // Owner 11 Dec: one icon-only centered Play, avatar profile and upper Replay,
+      // independent conversation entry and original hidden course offers.
       const profile=page.locator('[data-coach-profile-v2="true"]')
       await profile.waitFor({state:'visible'})
       const presentationPlay=profile.locator('[data-coach-greeting-play]')
@@ -278,7 +278,17 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const chat=profile.locator('[data-coach-profile-chat]')
       assert.equal(await presentationPlay.count(),1)
       const profileLanguage=await page.locator('[data-coach-language-control] select').inputValue()
-      assert.equal(await presentationPlay.locator('span').first().innerText(),{ru:'О себе',en:'About me',es:'Sobre mí'}[profileLanguage])
+      assert.equal((await presentationPlay.innerText()).trim(),'','Play has no visible text')
+      assert.ok(await presentationPlay.getAttribute('aria-label'),'Icon-only Play has an accessible name')
+      const avatar=profile.locator('[data-coach-profile-avatar]')
+      const replay=profile.locator('[data-coach-greeting-replay]')
+      assert.equal(await avatar.count(),1)
+      assert.equal(await replay.count(),1)
+      await avatar.click()
+      const identityProfile=page.locator('[data-coach-profile-screen="'+personaId+'"]')
+      await identityProfile.waitFor({state:'visible'})
+      await identityProfile.getByRole('button',{name:{en:'Back',ru:'Назад',es:'Volver'}[profileLanguage],exact:true}).click()
+      await identityProfile.waitFor({state:'detached'})
       assert.equal(await profile.getAttribute('data-coach-profile-swipe'),'true')
       assert.equal(await profile.locator('[data-coach-settings-trigger]').count(),1)
       assert.equal(await sideRail.locator('[data-coach-profile-share]').count(),1)
@@ -288,7 +298,10 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         presentationPlay.boundingBox(),sideRail.boundingBox(),chat.boundingBox(),
       ])
       assert.ok(frame&&playBox&&railBox&&chatBox,'Profile controls have rendered geometry')
-      assert.ok(playBox.height>=44&&playBox.x+playBox.width<=frame.x+frame.width+2&&playBox.y<railBox.y,'One presentation control above the side rail')
+      const [nameBox,avatarBox,replayBox]=await Promise.all([profile.locator('[data-coach-profile-identity-row] h2').boundingBox(),avatar.boundingBox(),replay.boundingBox()])
+      assert.ok(nameBox&&avatarBox&&replayBox,'Identity and Replay have rendered geometry')
+      assert.ok(playBox.height>=64&&Math.abs(playBox.x+playBox.width/2-frame.x-frame.width/2)<=3&&Math.abs(playBox.y+playBox.height/2-nameBox.y-nameBox.height/2)<=3,'Play is centered at name height')
+      assert.ok(avatarBox.width>=44&&avatarBox.x+avatarBox.width<=nameBox.x+1&&replayBox.width>=44&&replayBox.x>frame.x+frame.width/2&&replayBox.y<railBox.y,'Avatar is left of name; Replay is above right rail')
       assert.ok(chatBox.height>=44&&chatBox.x+chatBox.width<=frame.x+frame.width+2,'Talk touch target fits inside profile')
       const favorite=sideRail.locator('[data-coach-profile-favorite]')
       if(await favorite.count()){
@@ -464,7 +477,10 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     const [frameBox,settingsBox]=await Promise.all([gate.locator('[data-coach-greeting-media-frame]').boundingBox(),settingsTrigger.boundingBox()])
     assert.ok(frameBox&&settingsBox&&settingsBox.width>=44&&settingsBox.height>=44,'Settings has a usable touch target')
     const playBox=await gate.locator('[data-coach-greeting-play]').boundingBox()
-    assert.ok(playBox&&playBox.height>=44&&playBox.x+playBox.width<=frameBox.x+frameBox.width+2&&playBox.y<settingsBox.y,'Single presentation control above side rail')
+    const identityNameBox=await gate.locator('[data-coach-profile-identity-row] h2').boundingBox()
+    const replayBox=await gate.locator('[data-coach-greeting-replay]').boundingBox()
+    assert.ok(playBox&&identityNameBox&&replayBox&&playBox.height>=64&&Math.abs(playBox.x+playBox.width/2-frameBox.x-frameBox.width/2)<=3&&Math.abs(playBox.y+playBox.height/2-identityNameBox.y-identityNameBox.height/2)<=3,'Centered presentation control at identity height')
+    assert.ok(replayBox.y<settingsBox.y&&replayBox.x>frameBox.x+frameBox.width/2,'Replay is upper right')
     assert.ok(settingsBox.x>=frameBox.x+frameBox.width/2&&settingsBox.y>=frameBox.y&&settingsBox.x+settingsBox.width<=frameBox.x+frameBox.width+2,'Settings is on the right portrait rail')
     await settingsTrigger.click()
     const settingsDialog=gate.locator('[data-coach-settings-dialog]')
