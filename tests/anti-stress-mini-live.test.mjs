@@ -401,13 +401,13 @@ test('known no-provider cleanup removes only a pristine Mini without touching Fr
  assert.equal(f.calls.some(call=>['reserve','settle','readFree'].includes(call[0])),false)
 })
 
-function miniHostPrepareFixture(){
+function miniHostPrepareFixture(channelEntry=null){
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const start=source.indexOf('async function acceptRelaxIntent(intent){')
  const end=source.indexOf('\n  function acceptGreetingIntent(',start)
  assert.ok(start>0&&end>start)
  const states=[],requests=[],pending=[]
- const scope={draftMountedRef:{current:true},greetingEntered:{current:false},resumeInFlight:{current:false},
+ const scope={channelEntry,draftMountedRef:{current:true},greetingEntered:{current:false},resumeInFlight:{current:false},
   protocolOwnerReady:true,protocolOwnerRef:{current:miniId(1)},personaId:'mira',conversationLang:'en',
   ANTI_STRESS_MINI_SESSION_ID:'anti_stress_mini',ANTI_STRESS_MINI_VERSION:'hh-anti-stress-mini-v1',ANTI_STRESS_MINI_SECONDS:180,
   miniEntry:null,miniPreparation:{current:null},freshRecovery:null,freshRecoveryAttempt:{current:null},speechRef:{current:null},
@@ -458,6 +458,16 @@ test('the actual Relax host retains the approved unavailable outline on denied o
  for(const changed of [{accountId:miniId(2)},{personaId:'caesar'},{locale:'ru'},{durationSeconds:900},{programType:'coaching'},{kind:'acquaintance'}])
   assert.equal(await f.invoke({...f.intent,...changed}),false)
  assert.equal(f.requests.length,0)
+})
+
+test('written chat and call entry never admit the Relax discovery action',async()=>{
+ for(const kind of ['written-chat','call']){
+  const f=miniHostPrepareFixture({kind})
+  assert.equal(await f.invoke(f.intent),false)
+  assert.equal(f.requests.length,0)
+  assert.equal(f.states.length,0)
+  assert.equal(f.scope.miniPreparation.current,null)
+ }
 })
 
 test('the private service never relabels an eligible Free provider to bypass its required daily accounting',async()=>{
