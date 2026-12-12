@@ -372,12 +372,14 @@ async function verifyNewsFeed(page,root,locale){
  const story=feed.locator('[data-my-coach-feed-script="mira:parable-01"]')
  await story.waitFor({state:'visible'})
  assert.equal(await feed.locator('[data-my-coach-feed-post]').count(),1)
- const href=await feed.locator('[data-my-coach-feed-post] a').getAttribute('href')
+ const post=feed.locator('[data-my-coach-feed-post]')
+ const presentation=post.locator(`a[href^="/${locale}/coaching/sessions?"]`)
+ const href=await presentation.getAttribute('href')
  const u=new URL(href,'https://example.invalid');assert.equal(u.pathname,'/'+locale+'/coaching/sessions');assert.equal(u.searchParams.get('coach'),'mira');assert.equal(u.hash,'#coach-feed')
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'News feed must fit the phone')
  // One actual presentation roundtrip per locale; the compact-width checks stay unchanged.
  if(page.viewportSize()?.width===390&&page.viewportSize()?.height===844){
-   await feed.locator('[data-my-coach-feed-post] a').click()
+   await presentation.click()
    await page.locator('[data-coach-profile-v2="true"]').waitFor({state:'visible',timeout:30000})
    const back=page.locator('[data-coach-feed-back="true"]')
    await back.waitFor({state:'visible',timeout:30000})
