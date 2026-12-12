@@ -67,11 +67,11 @@ async function screenshotEvidence(target, options) {
   return target.screenshot({ ...options, fullPage: !tooTall })
 }
 
-async function api(path,body,ctx=context){
+async function api(path,body,ctx=context,accountId){
  let error
  for(let attempt=0;attempt<3;attempt++){
   try{
-   const response=await ctx.request.fetch(origin+'/api/app/'+path,{method:body?'POST':'GET',headers:body?{Origin:origin,'Content-Type':'application/json'}:{},data:body})
+   const response=await ctx.request.fetch(origin+'/api/app/'+path,{method:body?'POST':'GET',headers:body?{Origin:origin,'Content-Type':'application/json',...(accountId?{'X-HH-Account-ID':accountId}:{})}:{},data:body})
    return{status:response.status(),data:await response.json(),headers:response.headers()}
   }catch(e){
    error=e
@@ -687,7 +687,8 @@ if(process.argv.includes('--clarity-greeting')){
   assert.equal(callback.origin,origin)
   const session=await context.request.get(callback.href,{maxRedirects:0})
   assert.ok([302,303,307].includes(session.status()))
-  assert.equal((await api('onboarding',{adult:true,necessary:true,marketing:false,uiLocale:'en',timezone:'UTC',goal:'explore',displayName:''})).status,200)
+  const accountId=(await api('bootstrap?view=portrait')).data.account.id
+  assert.equal((await api('onboarding',{adult:true,necessary:true,marketing:false,uiLocale:'en',timezone:'UTC',goal:'explore',displayName:''},context,accountId)).status,200)
   await checkSignedInClarityGreeting()
  }finally{await browser.close()}
 }else try {
