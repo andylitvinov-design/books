@@ -54,14 +54,14 @@ test('24 separate RU editions preserve the source order, anchors, exact scoring,
  assert.deepEqual(JSON.parse(sql.split('$hh_v14_ru$')[1].trim()),defs)
 })
 
-test('V14 offers four existing Russian editions only after exact registration and only inside Self Discovery',()=>{
+test('V14 offers five existing Russian editions only after exact registration and only inside Self Discovery',()=>{
  const en=buildExplorerEntries({locale:'en',audience:'account'})
  const ru=buildExplorerEntries({locale:'ru',audience:'account'})
  const editions=Object.values(V14_REUSED_RU_EDITIONS)
  const rows=editions.map(({pin})=>({id:pin.id,content_hash:pin.contentHash,status:'published',definition:getDefinitionById(pin.id)}))
  const ids=registeredAccountLocalizedIds(rows)
- assert.deepEqual(editions.map(e=>e.key),['brcs','cdc-healthy-days-symptoms','gse-10','cdc-hrqol-4'])
- assert.equal(ids.length,4)
+ assert.deepEqual(editions.map(e=>e.key),['brcs','cbi-personal','cdc-healthy-days-symptoms','gse-10','cdc-hrqol-4'])
+ assert.equal(ids.length,5)
  assert.deepEqual(registeredAccountLocalizedIds(rows.map(row=>({...row,status:'retired'}))),[])
  assert.deepEqual(registeredAccountLocalizedIds(rows.map(row=>({...row,definition:{...row.definition,title:'Changed'}}))),[])
  const entries=v14LocalizedEntries(en,ru,'ru',ids,{selfDiscovery:true})
@@ -84,7 +84,10 @@ test('V14 offers four existing Russian editions only after exact registration an
   assert.equal(v13LibraryHref(slot,pin,'ru',generic),null)
   assert.equal(v13LibraryHref(slot,pin,'ru',catalog),null)
  }
- assert.equal(slots.find(s=>s.definitionKey==='cbi-personal').pins.some(pin=>pin.locale==='ru'),false)
+ const personal=slots.find(s=>s.definitionKey==='cbi-personal')
+ assert.equal(personal.lesson,2)
+ assert.equal(personal.tier,'B')
+ assert.match(v13LibraryHref(personal,V14_REUSED_RU_EDITIONS['cbi-personal'].pin,'ru',entries),/lesson=2&phase=practice$/)
 })
 
 test('the two Russian CBI subscales stay separate in the optional lesson 15 practice',()=>{
