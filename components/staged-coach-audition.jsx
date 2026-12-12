@@ -2,6 +2,8 @@
 import {useEffect,useRef,useState} from 'react'
 import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiLiveStartMessage,readGeminiLiveServerMessage} from '@/lib/coaching/gemini-live-transport.mjs'
 
+import {selectStagedAuditionPersona} from '@/lib/coaching/staged-audition-navigation.mjs'
+
 const endpoint='/api/app/my-coach/native-live-token?mode=coach-audition'
 const words={
  ru:{title:'Проверка живого голоса',intro:'Только для владельца. Тест Gemini Live: 18+, только вымышленные примеры. Google может использовать аудио для улучшения моделей. Не сообщайте личные, медицинские или конфиденциальные данные. Сайт не сохраняет разговор. Это ещё не допуск коуча.',consent:'Согласен на неперсональный голосовой тест',choose:'Выберите коуча',start:'Начать проверку',talk:'Говорить / перебить',release:'Закончить фразу',stop:'Завершить тест',loading:'Проверка доступа…',denied:'Требуется вход владельца или режим недоступен.',connecting:'Подключение к Gemini…',ready:'Можно говорить',speaking:'Коуч говорит',ended:'Проверка завершена',failed:'Не удалось провести проверку. Платный режим не запущен.',archive:'Записанное приветствие для сравнения',back:'Вернуться к коучам'},
@@ -18,7 +20,7 @@ function clean(r){
  r.stream?.getTracks().forEach(t=>t.stop())
  if(r.context)void r.context.close().catch(()=>{})
 }
-export default function StagedCoachAudition({locale}){
+export default function StagedCoachAudition({locale,initialPersonaId=null}){
  const t=words[locale]||words.en,active=useRef(null)
  const [access,setAccess]=useState(null),[choice,setChoice]=useState(''),[consent,setConsent]=useState(false)
  const [phase,setPhase]=useState('loading'),[mic,setMic]=useState(false),[error,setError]=useState('')
@@ -27,11 +29,12 @@ export default function StagedCoachAudition({locale}){
   fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async response=>{
    if(!response.ok)throw Error()
    const data=await response.json(),choices=data.choices?.[locale]
-   if(!data.accountId||!Array.isArray(choices)||!choices.length)throw Error()
-   if(!controller.signal.aborted){setAccess({accountId:data.accountId,choices});setChoice(choices[0].personaId);setPhase('idle')}
+   const selectedId=selectStagedAuditionPersona(choices,initialPersonaId)
+   if(!data.accountId||!selectedId)throw Error()
+   if(!controller.signal.aborted){setAccess({accountId:data.accountId,choices});setChoice(selectedId);setPhase('idle')}
   }).catch(()=>{if(!controller.signal.aborted)setPhase('denied')})
   return()=>{controller.abort();clean(active.current);active.current=null}
- },[locale])
+ },[locale,initialPersonaId])
  const selected=access?.choices.find(c=>c.personaId===choice)
  const busy=['connecting','ready','speaking'].includes(phase)
  function finish(r,next='ended',code=''){
