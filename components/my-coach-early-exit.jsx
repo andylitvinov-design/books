@@ -18,6 +18,12 @@ const nativeCopy={
  en:{title:'Thank you for your practice!',subtitle:'Your conversation has ended. What would you like to do next?',time:'Conversation time',results:'Review protocol and results',daybook:'Go to My Daybook',switch:'Choose another coach',exit:'Go to homepage',close:'Close',note:'The microphone is off. Open the protocol to see what was saved.',error:'Could not confirm saving reviewed data. Retry or review the protocol.',saving:'Saving reviewed data…'},
  es:{title:'¡Gracias por tu práctica!',subtitle:'Tu conversación ha terminado. ¿Qué te gustaría hacer ahora?',time:'Tiempo de conversación',results:'Ver protocolo y resultados',daybook:'Ir a mi diario',switch:'Elegir otro coach',exit:'Ir al inicio',close:'Cerrar',note:'El micrófono está apagado. Abre el protocolo para ver qué se ha guardado.',error:'No se pudo confirmar el guardado de datos revisados. Reintenta o consulta el protocolo.',saving:'Guardando datos revisados…'}
 }
+// Approved terminal voice-session action labels; Express handoff and paused states keep their own copy.
+const nativeFinalActions={
+ en:{switch:'Continue with another coach',daybook:'Check my practical exercise',exit:'Close chat, go to homepage'},
+ ru:{switch:'Продолжить с другим коучем',daybook:'Посмотреть моё практическое упражнение',exit:'Закрыть чат и перейти на главную'},
+ es:{switch:'Continuar con otro coach',daybook:'Consultar mi ejercicio práctico',exit:'Cerrar el chat e ir al inicio'}
+}
 const nativePauseCopy={
  ru:{title:'Сессия на паузе',interrupted:'Связь прервалась',subtitle:'Вы можете продолжить с того места, где остановились.',resume:'Продолжить сессию',end:'Завершить разговор',change:'Перейти к другому коучу',note:'Микрофон выключен. Время на паузе не учитывается в продолжительности разговора.',recovery:'Сессия не завершена. Продолжение доступно после восстановления голосового канала.'},
  en:{title:'Session paused',interrupted:'Connection interrupted',subtitle:'You can continue where you left off.',resume:'Continue session',end:'End conversation',change:'Switch to another coach',note:'The microphone is off. Paused time is not counted as conversation time.',recovery:'Your session is unfinished. Continue when the voice channel is available.'},
@@ -33,6 +39,7 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAva
   const d=nativeCopy[locale]||nativeCopy.en,total=Number.isFinite(sessionSeconds)&&sessionSeconds>0?sessionSeconds:1200,spent=Math.min(elapsed,total)
   const p=nativePauseCopy[locale]||nativePauseCopy.en,canContinue=nativePaused||nativeInterrupted
   const expressModal=!canContinue&&Boolean(nextLessonCoachId)
+  const finalActions=nativeFinalActions[locale]||nativeFinalActions.en
   const short=({ru:{results:'Протокол',switch:'Другой коуч',daybook:'Дневник',exit:'Главная',exercises:'Упражнения',cabinet:'Кабинет'},en:{results:'Protocol',switch:'Other coach',daybook:'Daybook',exit:'Home',exercises:'Exercises',cabinet:'My cabinet'},es:{results:'Protocolo',switch:'Otro coach',daybook:'Diario',exit:'Inicio',exercises:'Ejercicios',cabinet:'Mi espacio'}})[locale]||{results:'Protocol',switch:'Other coach',daybook:'Daybook',exit:'Home',exercises:'Exercises',cabinet:'My cabinet'}
   return <dialog ref={dialog} className={styles.dialog} data-completion={canContinue?undefined:"true"} data-coach-native-end-actions data-express-relax-modal={expressModal?'true':undefined} data-coach-native-paused={nativePaused||undefined} data-coach-native-interrupted={nativeInterrupted||undefined} aria-labelledby="coach-exit-title" aria-describedby="coach-exit-description" onCancel={event=>{event.preventDefault();if(!saving)onDismiss()}}>
    <button type="button" className={styles.close} aria-label={d.close} onClick={onDismiss} disabled={saving}><X size={23}/></button>
@@ -59,9 +66,9 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAva
     {nativePaused&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('switch')} data-native-pause-switch><UsersRound size={26}/>{p.change}</button>}</>:<>
     <button type="button" className={styles.switch} disabled={saving} onClick={()=>onChoice('results')} data-native-end-results aria-label={d.results}><FileCheck size={26}/>{expressModal?short.results:d.results}</button>
     {chatAvailable&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('chat')} data-native-end-chat><MessageCircle size={26}/>{chatLabel}</button>}
-    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('switch')} data-native-end-switch aria-label={d.switch}><UsersRound size={26}/>{expressModal?short.switch:d.switch}</button>
-    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('daybook')} data-native-end-daybook aria-label={d.daybook}><BookOpen size={26}/>{expressModal?short.daybook:d.daybook}</button>
-    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exit')} data-native-end-home aria-label={d.exit}><LogOut size={26}/>{expressModal?short.exit:d.exit}</button>
+    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('switch')} data-native-end-switch aria-label={finalActions.switch}><UsersRound size={26}/>{finalActions.switch}</button>
+    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('daybook')} data-native-end-daybook aria-label={finalActions.daybook}><BookOpen size={26}/>{finalActions.daybook}</button>
+    <button type="button" className={styles.closeChat} disabled={saving} onClick={()=>onChoice('exit')} data-native-end-home aria-label={finalActions.exit}><LogOut size={26}/>{finalActions.exit}</button>
     </>}
    </div>}
   </dialog>

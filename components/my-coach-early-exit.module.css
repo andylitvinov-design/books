@@ -46,3 +46,19 @@
 .handoffMore>summary{min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;text-align:center;list-style:none}
 .handoffMore>summary:after{content:'⌄';margin-left:6px}
 .handoffSwitch:focus-visible,.handoffMore>summary:focus-visible{outline:3px solid #a37729;outline-offset:2px}
+
+/* Owner-approved standard native completion: cream/gold card, neutral actions and explicit red exit.
+   Express next-lesson, interrupted and paused variants retain their own layouts. */
+.dialog[data-coach-native-end-actions][data-completion=true]:not([data-express-relax-modal]) .actions button{
+ min-height:50px;border-radius:11px;padding:10px 12px;gap:11px;font-size:clamp(14px,3.65vw,17px);font-weight:650;line-height:1.2;overflow-wrap:anywhere
+}
+.dialog[data-coach-native-end-actions][data-completion=true]:not([data-express-relax-modal]) .actions button:not([data-native-end-home]){
+ background:#fff;color:#123f37;border:1px solid #b5cec3;box-shadow:none
+}
+.dialog[data-coach-native-end-actions][data-completion=true]:not([data-express-relax-modal]) .actions button[data-native-end-results]{
+ box-shadow:0 5px 14px #005e4730,0 0 10px #e6c45d55
+}
+.closeChat{
+ color:#fff;background:linear-gradient(160deg,#d7192b,#b51020);border:1px solid #a30c1b;box-shadow:0 3px 8px #9d142225;font-family:inherit
+}
+.closeChat:hover:not(:disabled){background:#b51020}
