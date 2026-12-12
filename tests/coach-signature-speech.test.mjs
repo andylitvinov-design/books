@@ -1,3 +1,4 @@
+import {EXPECTED_PUBLIC_COACH_IDS} from './fixtures/coach-roster-contract.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {COACH_SIGNATURE_SPEECH,COACH_SIGNATURE_CONTEXTS,getCoachSignatureSpeech,coachSignatureContext,selectCoachSignatureReply,coachSignatureReplyGuidance,hasCoachSignatureSpeech,coachSessionSignatureReply} from '../lib/coaching/coach-signature-speech.mjs'
@@ -5,11 +6,11 @@ import {coachPersonalityProfile,coachPersonalityTurn,coachPersonalityTurnGuidanc
 import {getCoachStylePassport} from '../lib/coaching/coach-style-passports.mjs'
 import {coachLivePersonalityGuidance,withCoachLivePersonality} from '../lib/coaching/coach-personality-live.mjs'
 
-const ids=['mira','max','sofia','alex','merlin','harry','genie','caesar']
+const ids=EXPECTED_PUBLIC_COACH_IDS
 const locales=['en','ru','es']
 const mood=emotion=>({emotion,evidence:'explicit_current_self_report',certainty:'explicit'})
-test('160 original statements and mini-parables, 480 localized variants, shared immutable passports',()=>{
- assert.deepEqual(Object.keys(COACH_SIGNATURE_SPEECH),ids)
+test('Twenty original statements and mini-parables per coach, three localized variants each, shared immutable passports',()=>{
+ assert.deepEqual(Object.keys(COACH_SIGNATURE_SPEECH).sort(),[...ids].sort())
  for(const locale of locales){
   const seen=new Set()
   for(const id of ids){
@@ -29,7 +30,7 @@ test('160 original statements and mini-parables, 480 localized variants, shared 
     }
    }
   }
-  assert.equal(seen.size,160)
+  assert.equal(seen.size,ids.length*COACH_SIGNATURE_CONTEXTS.length*2)
  }
  for(const id of ['__proto__','lea','noah','iris','ray','unknown'])assert.equal(getCoachSignatureSpeech(id),null)
 })

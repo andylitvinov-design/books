@@ -9,6 +9,8 @@ import {nextCoachCharacterChoicesWithExtensions} from '../../lib/coaching/coach-
 import assert from 'node:assert/strict'
 import {CARMEN_ADMITTED,CARMEN_PERSONA,CARMEN_PASSPORT,CARMEN_CHARACTER_V4,carmenVoiceLocaleAllowed} from '../../lib/coaching/carmen-catalog-profile.mjs'
 import {CARMEN_PILOT} from '../../lib/coaching/pilots/carmen.mjs'
+import {COACH_MODULE_REGISTRY} from '../../lib/coaching/coach-module-admission.mjs'
+import {coachModuleStylePreferenceKey} from '../../lib/personal-coaching/coach-module-preference-keys.mjs'
 import {PUBLIC_COACH_PERSONA_IDS,getCoachPersona,buildCoachBehaviorPolicy,resolveCoachMethodId} from '../../lib/coaching/persona-registry.mjs'
 import {buildCoachSkillPromptDocument,COACH_SKILL_KEYS,COACH_SKILL_BASE} from '../../lib/coaching/coach-dialogue-skills.mjs'
 import {approvedGeminiVoice,selectGeminiCoachVoice,lockedCoachSessionVoice} from '../../lib/coaching/gemini-voice-catalog.mjs'
@@ -86,9 +88,10 @@ export function verifyCarmenPreferenceRollback(){
   return 'closed'
  }
  const patch=nextCoachPreferenceEnvelope(envelope,mk('carmen',null,{style:'mira',philosophy:'max'}),v2)
- assert.deepEqual(Object.keys(patch),['myCoachCarmenPreferences'])
+ const isolatedKeys=['myCoachCarmenPreferences',...COACH_MODULE_REGISTRY.admittedIds.filter(id=>id!=='carmen').map(id=>coachModuleStylePreferenceKey('carmen',id,true))]
+ assert.deepEqual(Object.keys(patch).sort(),isolatedKeys.sort())
  Object.assign(envelope,patch)
- const {myCoachCarmenPreferences,...legacy}=envelope
+ const legacy=Object.fromEntries(Object.entries(envelope).filter(([key])=>!isolatedKeys.includes(key)))
  assert.equal(JSON.stringify(legacy),old,'Carmen write cannot alter legacy envelope')
  for(const mode of ['balanced','money','relax']){
   const view=readCoachPreferenceEnvelope(envelope,'carmen',mode)
