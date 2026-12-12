@@ -26,6 +26,7 @@ import { EXPANDED_BATTERY_V4_KEYS } from '../data/assessments/expanded-battery-v
 import { PROFESSIONAL_BATTERY_2026_CATALOG } from '../data/assessments/professional-battery-2026.js'
 import { PROFESSIONAL_BATTERY_2026_B_CATALOG } from '../data/assessments/professional-battery-2026-b.js'
 import { CDC_HEALTHY_DAYS_CATALOG } from '../data/assessments/cdc-healthy-days-2026.js'
+import { CESD_SHORT_EN_V1, CESD_SHORT_RU_V1 } from '../data/assessments/cesd-localized-editions-v1.mjs'
 import { IPIP_BIG_FIVE_50_CATALOG } from '../data/assessments/ipip-big-five-50-en-v1.js'
 import { PERSONALITY_TYPE_CATALOG } from '../data/assessments/personality-types-original-2026.js'
 import { OPEN_PROFESSIONAL_2026_CATALOG } from '../data/assessments/open-professional-2026.js'
@@ -54,6 +55,7 @@ test('monitoring catalog exposes the cleared active checks and keeps uncleared m
     'asrs-6',
     'ipip-via-r-strengths-96',
     'cfpb-financial-wellbeing-5',
+    'ces-d-10',
     'mhc-sf',
     'scs-sf',
     'compassion-scale',
@@ -125,6 +127,20 @@ test('monitoring catalog exposes the cleared active checks and keeps uncleared m
   ].sort())
   for (const key of ['functioning-review'])
     assert.equal(monitoringCatalogItem(key).startable, false)
+})
+
+test('the CES-D-10 trend uses only a registered language edition', () => {
+  const locale = 'ru'
+  const find = (options = {}) => monitoringPlan({ locale, ...options }).find(({item}) => item.key === CESD_SHORT_EN_V1.key)
+  assert.equal(find(), undefined)
+  assert.equal(find({ localizedAssessmentIds: [CESD_SHORT_RU_V1.id] }), undefined)
+  assert.equal(find({ localizedAssessmentIds: [CESD_SHORT_EN_V1.id] }).item.instrumentLocale, 'en')
+  const localizedAssessmentIds = [CESD_SHORT_EN_V1.id, CESD_SHORT_RU_V1.id]
+  const en = result(CESD_SHORT_EN_V1, 1, 1)
+  const ru = result(CESD_SHORT_RU_V1, 2, 2)
+  const latest = find({ localizedAssessmentIds, results: [en, ru] })
+  assert.equal(latest.item.title.ru, CESD_SHORT_RU_V1.title)
+  assert.equal(latest.latest.id, ru.id)
 })
 
 test('HH Weekly Pulse is original, versioned and keeps axes separate without a total score', () => {

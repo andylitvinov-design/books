@@ -275,8 +275,9 @@ test('all 73 author-owned EN/RU families have an item-level qualified-review que
   const review = buildAuthorAxisReview(report)
   // Six original-English IPIP-NEO-120 facets plus GSE and BFAS are account-only.
   // GSE replaces its research reference, BFAS adds one catalogue key.
+  // CES-D-10 adds a catalogue entry. Starting it requires registration evidence.
   // The public starter and author-owned independent-review counts stay unchanged.
-  assert.equal(report.counts.catalogue, 304)
+  assert.equal(report.counts.catalogue, 305)
   assert.equal(report.counts.scoredAccount, 157)
   assert.equal(report.counts.scoredGuest, 43)
   assert.equal(report.counts.authorMethodsAwaitingIndependentReview, 73)

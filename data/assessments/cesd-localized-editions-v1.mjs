@@ -464,6 +464,7 @@ export const CESD_SHORT_CATALOG_ITEM = deepFreeze({
   "rightsStatus": "cleared",
   "guestEligible": false,
   "starterEligible": false,
+  "explicitOptIn": true,
   "free": true,
   "publishedDefinitionId": "91a48786-dd32-4317-9dfe-f041e72a72b5",
   "analysisAxes": [
