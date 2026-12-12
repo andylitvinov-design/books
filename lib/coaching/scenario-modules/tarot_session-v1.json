@@ -193,5 +193,11 @@
         }
       ]
     }
+  ],
+  "interactions": [
+    {
+      "kind": "tarot-selection-v1",
+      "field": "cards"
+    }
   ]
 }

@@ -66,8 +66,8 @@ export default function CoachTarotLauncher({accountId,locale='en',disabled=false
 }
 // Only render exact reviewed client choices. Retain the recorded deck identity;
 // never substitute a newer edition or claim an unverified artwork is historical.
-export function CoachTarotConfirmedSelection({rows,locale='en'}){
- const row=Array.isArray(rows)?rows.find(r=>r.id==='module_tarot_session_v1_cards'&&r.status==='confirmed'):null
+export function CoachTarotConfirmedSelection({rows,fieldId,locale='en'}){
+ const row=typeof fieldId==='string'&&Array.isArray(rows)?rows.find(r=>r.id===fieldId&&r.status==='confirmed'):null
  const result=readTarotCheckpointAnswer(row?.quote,locale)
  if(!result)return null
  const deck=TAROT_DECKS.find(d=>d.id===result.deckId&&d.version===result.deckVersion)

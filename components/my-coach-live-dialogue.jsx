@@ -92,8 +92,7 @@ import {isMyCoachProtocolId} from '@/lib/personal-coaching/protocol-archive.mjs'
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCourseFocusLabel,COACH_PROGRAM_GROUPS} from '@/lib/coaching/coach-course-journey.mjs'
 import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
-import {canAutoEnterStandardScenario} from '@/lib/coaching/standard-scenario-public.mjs'
-import {TAROT_SESSION_ID,TAROT_SELECTION_FIELD_ID} from '@/lib/coaching/coach-tarot-session-id.mjs'
+import {canAutoEnterStandardScenario,standardScenarioInteraction} from '@/lib/coaching/standard-scenario-public.mjs'
 import {coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {chatPersonalizationPayload} from '@/lib/coaching/coach-chat-personalization.mjs'
 import MyCoachChatPersonalization,{useCoachChatPreferences} from './my-coach-chat-personalization'
@@ -3958,14 +3957,15 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           <button type="button" disabled={resumeBusy} onClick={()=>setDraftRecovery(null)}>{({ru:'К выбору сессий',en:'Back to sessions',es:'Volver a las sesiones'})[lang]}</button>
         </section>}
   </section>:null
-  const tarotAvailable=Boolean(protocolOwnerReady&&protocolOwnerRef.current&&greetingAccepted&&openingProgress.completed&&!openingProgress.declined&&(selectedCourseId===INTRODUCTORY_COACH_SESSION_ID||selectedCourseId===TAROT_SESSION_ID)&&!courseUnavailable&&!acquaintanceEntry&&!privateTextOnly&&!resumePending&&!entryRecoveryVisible&&!paused&&!voicePaused&&!protocolOpen&&!protocolSaved&&!protocolSaving&&!earlyExit&&!ratingOpen&&!courseGateRequired&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current&&!freshPrivateProfile&&!freshProfileAwaiting&&!profileV3Active&&!profileV3Busy&&!profileV3Fault&&!nameCorrectionRef.current&&(!writtenChatEntry||writtenChannelReady))
+  const tarotInteraction=standardScenarioInteraction(selectedCourseId,'tarot-selection-v1')
+  const tarotAvailable=Boolean(protocolOwnerReady&&protocolOwnerRef.current&&greetingAccepted&&openingProgress.completed&&!openingProgress.declined&&(selectedCourseId===INTRODUCTORY_COACH_SESSION_ID||Boolean(tarotInteraction))&&!courseUnavailable&&!acquaintanceEntry&&!privateTextOnly&&!resumePending&&!entryRecoveryVisible&&!paused&&!voicePaused&&!protocolOpen&&!protocolSaved&&!protocolSaving&&!earlyExit&&!ratingOpen&&!courseGateRequired&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current&&!freshPrivateProfile&&!freshProfileAwaiting&&!profileV3Active&&!profileV3Busy&&!profileV3Fault&&!nameCorrectionRef.current&&(!writtenChatEntry||writtenChannelReady))
   const tarotCanInsert=tarotAvailable&&!busy&&!authRequired&&!draft.trim()
   const insertTarotDraft=text=>{
     if(!tarotCanInsert||typeof text!=='string'||!text||text.length>1200)return false
     setDraft(previous=>previous.trim()?previous:text);setError('');toggleComposer();return true
   }
   const tarotGatePrompt=courseGate?.step.prompt
-  const tarotGateAvailable=Boolean(selectedCourseId===TAROT_SESSION_ID&&protocolOwnerReady&&protocolOwnerRef.current&&!courseUnavailable&&!gateConflict&&!paused&&!courseResumeRequired&&!courseGateBusy&&!courseGateError&&courseGateEnabled&&courseGate&&!courseGate.step.paused&&!courseGateAttemptRef.current&&tarotGatePrompt?.kind==='answer'&&tarotGatePrompt.fieldId===TAROT_SELECTION_FIELD_ID)
+  const tarotGateAvailable=Boolean(tarotInteraction&&protocolOwnerReady&&protocolOwnerRef.current&&!courseUnavailable&&!gateConflict&&!paused&&!courseResumeRequired&&!courseGateBusy&&!courseGateError&&courseGateEnabled&&courseGate&&!courseGate.step.paused&&!courseGateAttemptRef.current&&tarotGatePrompt?.kind==='answer'&&tarotGatePrompt.fieldId===tarotInteraction.fieldId)
   const insertTarotCheckpoint=text=>{
     if(!tarotGateAvailable||courseGateAnswer.trim()||typeof text!=='string'||!text||text.length>900||courseGateRef.current?.step.prompt?.id!==tarotGatePrompt.id)return false
     setCourseGateAnswer(previous=>previous.trim()?previous:text);return true
@@ -4987,7 +4987,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         {protocolOwnerReady&&<SessionProtocolHistory key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} currentId={protocolIdRef.current} collapsed/>}
         <p className={styles.protocolCount}>{protocolUi.turns}: {turns.length} · {sessionTimeUnknown?timeUnverifiedText:Math.floor(activeSessionSeconds/60)+' min'}</p>
         {insightResult&&<MyCoachResultPreview locale={conversationLang} courseSessionId={insightResult.courseSessionId} title={coachCourseFocusLabel(selectedCourseId,conversationLang)} rows={insightRows} profile={insightProfile} summary={insightResult.clientSummary} nextStep={insightResult.clientNextStep}/>}
-        {insightResult&&selectedCourseId===TAROT_SESSION_ID&&<CoachTarotConfirmedSelection rows={insightRows} locale={conversationLang}/>}
+        {insightResult&&tarotInteraction&&<CoachTarotConfirmedSelection fieldId={tarotInteraction.fieldId} rows={insightRows} locale={conversationLang}/>}
         {insightResult&&clarityHomeworkCandidates(insightResult,insightRows).length>0&&<details open data-clarity-homework-preview><summary>{({en:'Homework from your personal coach',ru:'Домашнее задание от личного коуча',es:'Tarea de tu coach personal'})[lang]}</summary><p>{({en:'Would you like to explore these remaining topics at your own pace in Daybook?',ru:'Хотите исследовать оставшиеся темы самостоятельно в своём Daybook?',es:'¿Quieres explorar estos temas pendientes a tu ritmo en Daybook?'})[lang]}</p><ul>{clarityHomeworkCandidates(insightResult,insightRows).map(row=><li key={row.id}>{row.question}</li>)}</ul><label><input type="checkbox" checked={clarityHomeworkAccepted} onChange={event=>setClarityHomeworkAccepted(event.target.checked)} disabled={protocolSaved||protocolSaving||protocolSaveLocked}/>{({en:'Add these remaining questions to this day',ru:'Добавить оставшиеся вопросы в этот день',es:'Añadir las preguntas pendientes a este día'})[lang]}</label></details>}
         {insightOverview?<details><summary>{({en:'Session protocol',ru:'Протокол сессии',es:'Protocolo de sesión'})[lang]}</summary><section className={styles.protocolReview} data-coach-insight-overview>
           <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',margin:0}}>{insightOverview}</p>

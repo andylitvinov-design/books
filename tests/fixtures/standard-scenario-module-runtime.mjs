@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {standardScenarioInteraction} from '../../lib/coaching/standard-scenario-public.mjs'
 import {goalTopicById,COACH_PROGRAM_SESSIONS,COACH_PROGRAM_GROUPS} from '../../lib/coaching/coach-program-topics.mjs'
 import {goalCoachHref} from '../../lib/coaching/goal-entry-link.mjs'
 import {coachCourseSessionBrief,normalizeCoachCourseSessionId,coachCourseLiveInstruction} from '../../lib/coaching/coach-course-journey.mjs'
@@ -7,6 +8,9 @@ import {sessionBlueprint,THEMATIC_EXPANDED_VERSION} from '../../lib/coaching/ses
 import {authoredProtocolTemplates} from '../../lib/coaching/protocol-template-seed.mjs'
 const old='module_fixture_topic_v1',id='module_fixture_topic_v2',draft='module_fixture_topic_v3'
 assert.equal(goalTopicById(id).id,id)
+assert.equal(standardScenarioInteraction(old,'tarot-selection-v1'),null)
+assert.equal(standardScenarioInteraction(draft,'tarot-selection-v1'),null)
+assert.deepEqual(standardScenarioInteraction(id,'tarot-selection-v1'),{kind:'tarot-selection-v1',fieldId:id+'_field_1'})
 assert.equal(goalTopicById(old).id,old)
 assert.equal(goalTopicById(draft),null)
 assert.equal(COACH_PROGRAM_GROUPS.find(g=>g.id==='standard-modules').sessions.length,1)
