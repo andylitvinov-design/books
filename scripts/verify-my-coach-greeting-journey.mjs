@@ -386,6 +386,14 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.deepEqual(await menu.locator('[data-coach-session-option]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-session-option'))),expectedMenuIds)
       assert.equal(await menu.locator('[data-coach-session-details]').count(),0)
       assert.equal(await menu.locator('button[aria-expanded=false]').count(),expectedMenuIds.length)
+      // Compact portrait picker: readable independent Details and Choose actions, price under the title.
+      const compactRows=await menu.locator('[data-coach-session-option]').evaluateAll(rows=>rows.map(row=>{
+        const details=row.querySelector('[data-coach-session-option-details]'),label=row.querySelector('[data-coach-session-details-label]'),choose=row.querySelector('[data-coach-session-option-choose]'),price=row.querySelector('[data-coach-session-option-price]')
+        if(!details||!label||!choose||!price)return null
+        const d=details.getBoundingClientRect(),c=choose.getBoundingClientRect(),l=label.getBoundingClientRect(),p=price.getBoundingClientRect()
+        return {label:label.textContent.trim(),price:price.textContent.trim(),independent:details.contains(price)&&!choose.contains(price)&&d.right<=c.left+1,touch:d.width>=44&&d.height>=44&&c.width>=44&&c.height>=44,contained:l.right<=d.right+1&&p.right<=d.right+1&&row.scrollWidth<=row.clientWidth+1}
+      }))
+      for(const row of compactRows){assert.ok(row&&row.label&&row.price&&row.independent&&row.touch&&row.contained,'Compact Details and Choose must fit independently without clipping or moving the price into Choose')}
       const panelBefore=await menu.boundingBox(),buttonBefore=await menuTrigger.boundingBox()
       assert.ok(panelBefore.y+panelBefore.height<=buttonBefore.y+1,'Popover must open above the original CTA')
       assert.ok(panelBefore.width<await menuGate.locator('[data-coach-greeting-cinema]').evaluate(el=>el.clientWidth)*.9,'Popover must not span the full portrait')

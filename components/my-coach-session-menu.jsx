@@ -38,11 +38,13 @@ export default function MyCoachSessionMenu({lang,title,className,triggerClassNam
           return <div className={styles.item} key={id} data-coach-session-option={id} data-selected={selected?'true':undefined}>
             <div className={styles.option}>
               <button type="button" className={styles.disclosure} data-coach-session-option-details aria-label={t.details+' · '+entry.title} aria-expanded={isExpanded} aria-controls={detailsId} onClick={()=>setExpanded(isExpanded?null:id)}>
-                <Icon size={18} aria-hidden="true"/><span className={styles.caption}><strong>{entry.title}</strong><small className={styles.meta} data-coach-session-option-summary>{display.duration}</small></span>
+                <Icon size={18} aria-hidden="true"/><span className={styles.caption}>
+                  <span className={styles.titleLine}><strong>{entry.title}</strong><span className={styles.detailsPill} data-coach-session-details-label>{t.details}<ChevronRight size={10} aria-hidden="true"/></span></span>
+                  <span className={styles.metaLine}><small className={styles.meta} data-coach-session-option-summary>{display.duration}</small><span className={styles.price} data-coach-session-option-price title={display.priceNote}>{display.price}</span></span>
+                </span>
               </button>
               <div className={styles.actions}>
                 <button type="button" className={styles.choose} data-coach-session-option-choose aria-label={t.choose+' · '+entry.title+' · '+display.price+' · '+display.priceNote} aria-pressed={selected} disabled={!href} onClick={choose}>
-                  <span className={styles.price} data-coach-session-option-price title={display.priceNote}>{display.price}</span>
                   <span className={styles.choosePill}>{t.choose}<ChevronRight size={13} aria-hidden="true"/></span>
                 </button>
               </div>
