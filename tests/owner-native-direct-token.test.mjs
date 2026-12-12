@@ -898,3 +898,31 @@ test('staged audition route uses verified owner, exact mode and existing reserva
  assert.match(server,/stagedAudition\?null:issueExpressReviewGrant/)
  assert.match(server,/await reserve\(config,actor,project,program,transportSeconds\)/)
 })
+
+
+test('direct staged audition route preserves exact selected coach and owner boundary',async()=>{
+ const {readStagedAuditionQuery,selectStagedAuditionPersona,stagedAuditionHref}=await import('../lib/coaching/staged-audition-navigation.mjs')
+ const choices=['carmen','cleopatra','dion'].map(personaId=>({personaId}))
+ for(const locale of ['ru','en']){
+  assert.deepEqual(readStagedAuditionQuery({audition:'1'},locale),{personaId:null})
+  for(const {personaId} of choices){
+   assert.deepEqual(readStagedAuditionQuery({audition:'1',coach:personaId},locale),{personaId})
+   assert.equal(selectStagedAuditionPersona(choices,personaId),personaId)
+   assert.equal(stagedAuditionHref(locale,personaId),'/'+locale+'/coaching/sessions?audition=1&coach='+personaId)
+  }
+ }
+ for(const query of [{audition:'0'},{audition:['1']},{audition:'1',coach:['dion']},{audition:'1',coach:'__proto__'},{audition:'1',coach:'constructor'},{audition:'1',coach:''},{audition:'1',coach:'dion',goalCourse:'x'}])assert.equal(readStagedAuditionQuery(query,'ru'),null)
+ assert.equal(readStagedAuditionQuery({audition:'1'},'es'),null)
+ assert.equal(selectStagedAuditionPersona(choices,'diana'),null)
+ assert.equal(selectStagedAuditionPersona(choices,null),'carmen')
+ assert.equal(selectStagedAuditionPersona([],'carmen'),null)
+ assert.equal(stagedAuditionHref('es','carmen'),null)
+ const page=readFileSync(new URL('../app/[locale]/coaching/sessions/page.jsx',import.meta.url),'utf8')
+ const card=readFileSync(new URL('../components/my-coach-editorial-card.jsx',import.meta.url),'utf8')
+ const audition=readFileSync(new URL('../components/staged-coach-audition.jsx',import.meta.url),'utf8')
+ assert.ok(page.includes('stagedCoachAuditionDescriptor(audition.personaId,locale)'))
+ assert.ok(page.includes('initialPersonaId={audition.personaId}'))
+ assert.ok(card.includes('data?.accountId&&selectStagedAuditionPersona'))
+ assert.ok(audition.includes('selectStagedAuditionPersona(choices,initialPersonaId)'))
+ assert.ok(audition.includes('if(!consent||!selected||active.current)return'))
+})
