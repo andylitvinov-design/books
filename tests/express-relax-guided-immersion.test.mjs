@@ -1,0 +1,37 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {GUIDED_IMMERSION_RELEASE,GUIDED_IMMERSION_EDITORIAL_IDS,GUIDED_IMMERSION_EXISTING_COURSE_IDS,GUIDED_IMMERSION_PACING,guidedImmersionPractice} from '../lib/coaching/express-relax-guided-immersion.mjs';
+test('12 arts, 36 localized source editions and 360 distinctively authored fragments',()=>{
+ assert.equal(GUIDED_IMMERSION_EDITORIAL_IDS.length,12);
+ assert.deepEqual(GUIDED_IMMERSION_EXISTING_COURSE_IDS,['mira','max','harry','genie','alex','sofia','merlin']);
+ for(const locale of ['ru','en','es']){
+  const ps=GUIDED_IMMERSION_EDITORIAL_IDS.map(id=>guidedImmersionPractice(id,locale));
+  assert.equal(new Set(ps.map(p=>p.method)).size,12);
+  assert.equal(new Set(ps.map(p=>p.beats.map(b=>b.text).join('|'))).size,12);
+  for(const p of ps){
+   assert.equal(p.releaseId,GUIDED_IMMERSION_RELEASE);
+   assert.equal(p.beats.length,10);
+   assert.ok(Object.isFrozen(p)&&Object.isFrozen(p.beats)&&p.beats.every(Object.isFrozen));
+   assert.ok(p.permission.endsWith('?')&&p.focusQuestion.endsWith('?'));
+   assert.ok(p.beats.every(b=>!b.text.includes('?')&&b.quietAfterMs>=2000&&b.maxQuietAfterMs<=8000));
+   assert.deepEqual(p.beats.map(b=>b.id),[1,2,3,4,5,6,7,8,9,10]);
+   assert.equal(p.requiresBodyAssessment,p.id==='dion');
+   assert.equal(p.beats.some(b=>b.text.includes('{')),p.id==='dion');
+  }
+ }
+ assert.equal(guidedImmersionPractice('unknown','ru'),null);
+ assert.equal(guidedImmersionPractice('mira','fr'),null);
+});
+test('method corrections and held scopes remain explicit',()=>{
+ assert.equal(guidedImmersionPractice('max','ru').method,'warrior-off-duty');
+ assert.equal(guidedImmersionPractice('harry','ru').method,'carefree-companionship');
+ assert.equal(guidedImmersionPractice('genie','ru').method,'sensory-oasis-immersion');
+ assert.equal(guidedImmersionPractice('alex','ru').method,'guided-mental-unloading');
+ for(const id of ['carmen','cleopatra','diana'])assert.equal(guidedImmersionPractice(id,'ru').status,'admission-held');
+ assert.equal(guidedImmersionPractice('dion','ru').status,'editorial-concept');
+ assert.equal(guidedImmersionPractice('caesar','ru').status,'standalone-candidate');
+ assert.deepEqual(guidedImmersionPractice('dion','ru').beats.filter(b=>b.text.startsWith('{')).map(b=>b.text),['{verifiedSupport}','{verifiedTarget}']);
+ assert.equal(GUIDED_IMMERSION_PACING.durationSeconds,300);
+ assert.equal(GUIDED_IMMERSION_PACING.minPracticeSeconds,120);
+ assert.equal(GUIDED_IMMERSION_PACING.closingReserveSeconds,35);
+});
