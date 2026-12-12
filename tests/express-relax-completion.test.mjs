@@ -130,3 +130,20 @@ test('short narrow handoff keeps the compact geometry scoped to this card',()=>{
  const css=readFileSync(new URL('../components/express-relax-completion.module.css',import.meta.url),'utf8')
  assert.ok(css.includes('@media(max-width:340px) and (max-height:650px){.handoff{gap:8px}.handoffHero[data-has-next=true]{min-height:230px}.handoffText{gap:5px;padding-top:10px;padding-bottom:10px}}'))
 })
+
+test('standard native end actions match approved labels in every locale, with red exit and existing handlers',()=>{
+ const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-early-exit.module.css',import.meta.url),'utf8')
+ const words=modal.slice(modal.indexOf('const nativeFinalActions='),modal.indexOf('const nativePauseCopy='))
+ for(const label of ['Continue with another coach','Check my practical exercise','Close chat, go to homepage','Продолжить с другим коучем','Посмотреть моё практическое упражнение','Закрыть чат и перейти на главную','Continuar con otro coach','Consultar mi ejercicio práctico','Cerrar el chat e ir al inicio'])assert.ok(words.includes(label),label)
+ for(const [action,selector] of [['switch','switch'],['daybook','daybook'],['exit','home']]){
+  const line=modal.split('\n').find(line=>line.includes('data-native-end-'+selector+' aria-label={finalActions.'+action+'}'))
+  assert.ok(line,action)
+  assert.ok(line.includes("onClick={()=>onChoice('"+action+"')}")&&line.includes('disabled={saving}')&&line.includes('{finalActions.'+action+'}'))
+  if(action==='exit')assert.ok(line.includes('className={styles.closeChat}'))
+ }
+ assert.ok(css.includes('.closeChat{')&&css.includes('color:#fff;background:linear-gradient(160deg,#d7192b,#b51020)'))
+ assert.ok(css.includes('[data-coach-native-end-actions][data-completion=true]:not([data-express-relax-modal])'))
+ assert.ok(modal.includes("onClick={()=>onChoice('switch')} data-native-end-switch><UsersRound size={23}/>{d.switch}"))
+ assert.ok(modal.includes("onClick={()=>onChoice('exit')} data-native-end-home aria-label={d.exit}><LogOut size={21}/>{short.exit}"))
+})
