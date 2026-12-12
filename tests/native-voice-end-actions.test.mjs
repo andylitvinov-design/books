@@ -259,14 +259,14 @@ test('paused switch is localized, closes the exact parked call once and waits fo
  for(const mode of ['ok','review','save-error','draft-error','outbox-error','wrong-window']){
   const events=[],r={parked:true,closed:false},active={current:r},pendingCoachSwitchRef={current:false}
   const currentView={},viewRef={current:currentView},effects=[]
-  const make=new Function('phase','active','nativeWindow','pendingCoachSwitchRef','endBusyRef','stop','locale','nextLessonCoachId','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect',source+';return {chooseEndAction,setPhase:p=>{phase=p}}')
+  const make=new Function('phase','active','nativeWindow','pendingCoachSwitchRef','endBusyRef','stop','locale','nextLessonCoachId','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect','pendingSessionSwitchRef','setEndActionsOpen','setSessionSwitchRetry',source+';return {chooseEndAction,setPhase:p=>{phase=p}}')
   const runtime=make('paused',active,mode==='wrong-window'?{}:r,pendingCoachSwitchRef,{current:false},
    (...args)=>{assert.deepEqual(args,[r,'ended',null,null,false,true]);events.push('stop');active.current=null},
    'ru',null,()=>{events.push('review');return mode==='review'},()=>{},()=>{},value=>{if(value)events.push('error')},viewRef,
    async()=>{events.push('reviewed-save');return mode!=='save-error'},'owner',{},new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},
    async()=>{events.push('draft-save');return mode!=='draft-error'},
    async()=>{events.push('draft-outbox');return {blocked:mode==='outbox-error'?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}},
-   fn=>effects.push(fn))
+   fn=>effects.push(fn),{current:null},()=>{},()=>{})
   await runtime.chooseEndAction('results')
   await runtime.chooseEndAction('switch')
   await runtime.chooseEndAction('switch')
@@ -283,4 +283,75 @@ test('paused switch is localized, closes the exact parked call once and waits fo
   if(mode==='review')assert.deepEqual(events,['stop','review'])
   if(mode.endsWith('-error'))assert.ok(events.includes('error'))
  }
+})
+
+test('confirmed session-type switching shares real end-save gates and cannot retire a different call',async()=>{
+ const source=native.slice(native.indexOf(' function requestSessionTypeSwitch('),native.indexOf(' useImperativeHandle(ref,'))
+ const destination={id:'express-relax',href:'/ru/coaching/sessions?coach=genie&expressRelax=genie',title:'Экспресс-релакс'}
+ for(const mode of ['active','paused','idle','review','save-error','draft-error','outbox-error','stale','wrong-view','busy','other-window']){
+  const events=[],effects=[],view={},r={closed:false,view,parked:mode==='paused'}
+  const active={current:mode==='idle'?null:r},pendingSessionSwitchRef={current:null},pendingCoachSwitchRef={current:false},endBusyRef={current:mode==='busy'}
+  const ongoing=mode!=='idle',switchOpen=mode==='other-window'
+  const make=new Function('phase','active','nativeWindow','viewRef','ongoing','switchOpen','pendingSessionSwitchRef','pendingCoachSwitchRef','endBusyRef','setSessionSwitchRetry','setEndActionsOpen','stop','locale','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect',source+';return {requestSessionTypeSwitch,setPhase:p=>{phase=p}}')
+  const runtime=make(mode==='idle'?'idle':mode==='paused'?'paused':'speaking',active,mode==='stale'?{}:r,{current:mode==='wrong-view'?{}:view},ongoing,switchOpen,pendingSessionSwitchRef,pendingCoachSwitchRef,endBusyRef,
+   value=>events.push(value?'target':'cleared'),()=>{},(...args)=>{assert.deepEqual(args,[r,'ended',null,null,false,true]);events.push('stop');active.current=null},
+   'ru',()=>{events.push('review');return mode==='review'},()=>{},()=>{},value=>{if(value)events.push('error')},
+   async()=>{events.push('reviewed-save');return mode!=='save-error'},'owner',{},new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},
+   async()=>{events.push('draft-save');return mode!=='draft-error'},async()=>{events.push('outbox');return {blocked:mode==='outbox-error'?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}},fn=>effects.push(fn))
+  assert.equal(runtime.requestSessionTypeSwitch({href:null}),false)
+  const accepted=runtime.requestSessionTypeSwitch(destination)
+  if(['stale','wrong-view','busy','other-window'].includes(mode)){assert.equal(accepted,false);assert.deepEqual(events,[]);continue}
+  assert.equal(accepted,true)
+  if(mode!=='idle'){
+   assert.deepEqual(events,['target','stop'])
+   assert.equal(runtime.requestSessionTypeSwitch(destination),false)
+   effects[0]();assert.deepEqual(events,['target','stop'])
+   runtime.setPhase('ended');effects[0]();effects[0]()
+  }
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(events.filter(x=>x==='stop').length,mode==='idle'?0:1)
+  assert.equal(events.filter(x=>x==='review').length,1)
+  if(['active','paused','idle'].includes(mode))assert.deepEqual(events,['target',...(mode==='idle'?[]:['stop']),'review','reviewed-save','draft-save','outbox','cleared',destination.href])
+  else {
+   assert.equal(events.includes(destination.href),false)
+   assert.equal(events.includes('cleared'),false)
+   if(mode==='review')assert.deepEqual(events,['target','stop','review'])
+   else assert.ok(events.includes('error'))
+  }
+ }
+})
+
+test('Harry red hangup closes media even when cleanup fails and never shows next-call wait as call status',()=>{
+ const body=native.slice(native.indexOf(' function clean(r)'),native.indexOf(' // A failed voice connection'))
+ const capture=native.slice(native.indexOf(' function captureNativeDraftInput('),native.indexOf(' function publishCaptions('))
+ const status=native.match(/<p className=\{styles.nativeCallStatus\} role="status">\{(.+)\}<\/p>/)[1]
+ const dock=new Function('notice','phase','t','waitSeconds','ongoing','switchOpen','nextVoiceLabel','return '+status)
+ const copy={ended:'Conversation ended'}
+ for(const mode of ['active','paused','entry','draft-error','safety']){
+  const events=[]
+  const fail=()=>{throw Error('optional cleanup failed')}
+  const r={accountId:'owner',personaId:'harry',tokenRequestStarted:true,parked:mode==='paused',
+   presentation:{notice:'Reconnecting',recoveryChoice:mode==='entry'?{id:'prior'}:null},
+   socket:{close:code=>events.push(code)},stream:{getTracks:()=>[{stop:()=>events.push('mic')}]},
+   player:{stop:()=>events.push('player')},context:{close:async()=>events.push('context')},
+   abort:new AbortController(),token:{},resumeHandle:'old',screenWakeLock:{release:fail},
+   view:{active:{},waveRef:{current:null},stopOwnerSimli:fail,refreshWindow:()=>events.push('read')}}
+  r.view.active.current=r
+  const stop=new Function('nativeWindow','finishDraftWriter','pauseAttempt','publish','safeError','t',capture+body+';return stop')(
+   r,mode==='draft-error'?fail:()=>{},()=>{},(runtime,patch)=>Object.assign(runtime.presentation,patch),()=> 'Check save',copy)
+  stop(r,'ended',null,mode==='safety'?'Safety notice':null)
+  stop(r)
+  assert.deepEqual(events,[1000,'mic','player','context','read'])
+  assert.equal(r.closed,true)
+  assert.equal(r.token,null)
+  assert.equal(r.resumeHandle,null)
+  assert.equal(r.presentation.endActionsOpen,true)
+  assert.equal(r.presentation.recoveryChoice,null)
+  for(const seconds of [228,0]){
+   assert.equal(dock(r.presentation.notice,r.presentation.phase,copy,seconds,false,false,'Next voice call'),
+    mode==='draft-error'?'Check save':mode==='safety'?'Safety notice':'Conversation ended')
+  }
+ }
+ assert.match(native,/phase!=='ended'&&<time className=\{styles.nativePortraitStatus\}/)
+ assert.doesNotMatch(native,/The voice window is still reserved/)
 })

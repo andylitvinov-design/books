@@ -22,7 +22,7 @@ async function assertCoachFirstFold(page,label) {
  const fold=await page.evaluate(()=>{
   const rail=document.querySelector('[data-my-coach-rail]')
   const dock=document.querySelector('[data-hh-unified-dock]')
-  const ai=dock?.querySelector('[data-unified-dock-item="tests"] svg')
+  const ai=dock?.querySelector('[data-unified-dock-item="chats"] svg')
   const r=rail.getBoundingClientRect()
   const vv=window.visualViewport
   const bottom=Math.min((vv?.offsetTop??0)+(vv?.height??innerHeight),dock?.getBoundingClientRect().top??innerHeight,ai?.getBoundingClientRect().top??innerHeight)
@@ -43,7 +43,7 @@ async function assertCourseFirstFold(page,label){
  await page.waitForFunction(()=>parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height'))>0)
  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))})
  const fold=await page.evaluate(()=>{
-  const hero=document.querySelector('[data-course-landing-hero]'),action=hero?.querySelector('[data-compact-hero-action]'),dock=document.querySelector('[data-hh-unified-dock]'),testIcon=dock?.querySelector('[data-unified-dock-item="tests"] svg')
+  const hero=document.querySelector('[data-course-landing-hero]'),action=hero?.querySelector('[data-compact-hero-action]'),dock=document.querySelector('[data-hh-unified-dock]'),testIcon=dock?.querySelector('[data-unified-dock-item="chats"] svg')
   if(!hero||!action||!dock)return null
   const r=action.getBoundingClientRect(),vv=visualViewport
   const bottom=Math.min((vv?.offsetTop??0)+(vv?.height??innerHeight),dock.getBoundingClientRect().top,testIcon?.getBoundingClientRect().top??innerHeight)
@@ -197,12 +197,21 @@ for(const engine of [chromium,webkit]){
     assert.equal(await programs.getAttribute('aria-expanded'),'false')
     await page.goto(origin+'/'+lang+'/my-coach/programs'+coachQuery,{waitUntil:'domcontentloaded'})
     const cards=page.locator('[data-coach-comparison-program]')
-    assert.deepEqual(await cards.evaluateAll(entries=>entries.map(entry=>entry.dataset.coachComparisonProgram)),courseIds)
+    // Professional Discovery is a standalone programme in the comparison, not a coach menu option.
+    assert.deepEqual(await cards.evaluateAll(entries=>entries.map(entry=>entry.dataset.coachComparisonProgram)),[...courseIds,'professional-discovery'])
     for(const id of courseIds){
      const link=cards.locator('[data-coach-comparison-launch="'+id+'"]')
      assert.equal(await link.getAttribute('href'),'/'+lang+'/my-coach/programs/'+id+coachQuery)
      assert.ok(await link.isVisible())
     }
+    const businessCard=page.locator('[data-coach-comparison-program="professional-discovery"]')
+    assert.equal(await businessCard.count(),1)
+    assert.ok((await businessCard.innerText()).includes(({ru:'Бизнес-эффективность',en:'Business Effectiveness',es:'Eficacia empresarial'})[lang]))
+    const employeeEntry=businessCard.locator('[data-professional-discovery-entry]'),employerEntry=businessCard.locator('[data-business-conditions-entry]')
+    assert.equal(await employeeEntry.getAttribute('href'),'/'+lang+'/my-coach/programs/professional-discovery')
+    assert.equal(await employerEntry.getAttribute('href'),'/'+lang+'/my-coach/programs/professional-discovery/organization')
+    assert.ok(await employeeEntry.isVisible())
+    assert.ok(await employerEntry.isVisible())
     assert.equal(await page.locator('[data-hh-unified-dock] [data-unified-dock-item="coach"]').getAttribute('aria-current'),'page')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await page.screenshot({path:out+'/'+engine.name()+'-'+lang+'-'+width+'.png',fullPage:true})

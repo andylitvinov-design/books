@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server'
-import {getAppConfig,requestOrigin} from '@/lib/app/config'
+import {getAppConfig,requestOrigin,requireSameOrigin} from '@/lib/app/config'
 import {createRequestAuth} from '@/lib/app/session'
 import {PRIVATE_HEADERS,safeError,readBody} from '@/lib/app/http'
 import {consumeRate} from '@/lib/app/database'
@@ -87,7 +87,7 @@ export async function GET(request){
 export async function POST(request){
  let auth
  try{
-  const config=getAppConfig();requestOrigin(request,config)
+  const config=getAppConfig();requireSameOrigin(request,config)
   auth=createRequestAuth(request,config);const actor=await auth.verified()
   if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
   if(new URL(request.url).searchParams.size)throw new AppError('INVALID_QUERY',400)

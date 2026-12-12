@@ -2252,12 +2252,13 @@
 }
 
 /* Direct written channel must not inherit the cinematic introduction's hidden siblings. */
-.root[data-coach-greeting-stage="introduction"] > [data-coach-open-written-chat]{
+.root[data-my-coach-immersive-session][data-coach-greeting-stage="introduction"] > [data-coach-open-written-chat]{
  display:flex!important;align-items:center;justify-content:center;gap:8px;min-height:44px;flex:0 0 auto;
+ max-width:100%;white-space:normal;text-align:center;
  width:min(calc(100% - 24px),850px);margin:8px auto;padding:10px 16px;box-sizing:border-box;
  color:#fff;background:#08644f;border-radius:18px;border:1px solid #0b5b48;font-weight:650;text-decoration:none;
 }
-.root[data-coach-greeting-stage="introduction"] > [data-coach-channel-entry]{
+.root[data-my-coach-immersive-session][data-coach-greeting-stage="introduction"] > [data-coach-channel-entry]{
  display:grid!important;flex:0 0 auto;gap:12px;min-width:0;width:min(calc(100% - 24px),650px);margin:12px auto 24px;
  padding:16px;box-sizing:border-box;border:1px solid #d1dfd2;border-radius:20px;background:#fffcf5;color:#154e41;overflow-wrap:anywhere;
 }
@@ -2330,3 +2331,15 @@
  display:grid!important;flex:0 0 auto;min-width:0;width:min(calc(100% - 24px),650px);margin:8px auto;box-sizing:border-box
 }
 .root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"] .headerProfileControl{display:flex!important}
+
+/* Keep the chat shortcut below the mobile profile's overlaid language bar.
+   The profile's own bottom actions stay within the same viewport. */
+.root [data-coach-open-written-chat] svg{transform:none!important;flex-shrink:0}
+@media(max-width:699px){
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:not([data-coach-entry-recovery="true"]):has(> [data-my-coach-greeting-gate] [data-coach-profile-v2="true"])>[data-coach-open-written-chat]{
+  position:absolute;inset:62px auto auto 10px;z-index:4;margin:0;width:auto;max-width:45%;min-width:44px;
+  padding:6px 12px;gap:6px;background:#102b24db;border:1px solid #ffffff80;border-radius:24px;
+  color:#fff;font:650 14px/1.25 system-ui;
+ }
+}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="session"]{--coach-dock-height:65px!important}

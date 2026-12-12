@@ -557,6 +557,8 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  const allowance=greeting.indexOf('data-coach-greeting-allowance-below',fieldsetEnd)
  assert.ok(name>=0&&quick>name&&legacy>quick&&stack>legacy&&main>stack&&nativeNotice>main&&privateNotice>nativeNotice&&fieldsetEnd>privateNotice&&allowance>fieldsetEnd)
  assert.doesNotMatch(greeting.slice(name,quick),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
+ assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(greeting.slice(quick,legacy),/id="hh-profile-live-voice-notice"[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  const approved=greeting.slice(quick,legacy)
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
@@ -644,9 +646,13 @@ test('native one-tap entry keeps trusted playback unlock while awaiting saved co
  assert.match(start,/if\(trusted!==true/)
  assert.doesNotMatch(start,/if\(skillPreference.status==='loading'/)
  assert.ok(start.indexOf('r.context.resume()')<start.indexOf('await readiness'))
- assert.ok(start.indexOf('await readiness')<start.indexOf('await skillPreference.readForStart(r.abort.signal)'))
- assert.ok(start.indexOf('await skillPreference.readForStart(r.abort.signal)')<start.indexOf('r.dialogueSkills=resolveCoachSkills(personaId,skillMode,values)'))
- assert.ok(start.indexOf('r.dialogueSkills=resolveCoachSkills(personaId,skillMode,values)')<start.indexOf('await navigator.mediaDevices.getUserMedia'))
+ const preferenceRead=start.indexOf('const skillsRead=skillPreference.readForStart(r.abort.signal)')
+ const recovery=start.indexOf('const pendingRaw=await Promise.all')
+ const preferenceJoin=start.indexOf('const skills=await skillsRead')
+ const resolve=start.indexOf('r.dialogueSkills=resolveCoachSkills(personaId,skillMode,skills.values)')
+ assert.ok(preferenceRead>start.indexOf('await readiness')&&recovery>preferenceRead&&preferenceJoin>recovery&&resolve>preferenceJoin)
+ assert.ok(resolve<start.indexOf('await navigator.mediaDevices.getUserMedia'))
+ assert.match(start,/if\(!skills\)throw Error\('COACH_PREFERENCES_UNAVAILABLE'\)/)
  assert.ok(start.indexOf('await navigator.mediaDevices.getUserMedia')<start.indexOf("fetch('/api/app/my-coach/native-live-token'"))
  assert.match(hook,/pending\?\.scope===scope\?pending.request:appFetch/)
  assert.match(hook,/signal\?\.aborted\|\|!check\(v\)/)
@@ -681,7 +687,7 @@ test('Express action selects the current authorized Clarity scenario without a g
  const run=Function('scope','trusted','with(scope){'+source+';choosePrimarySession(trusted)}')
  for(const lang of ['ru','en','es'])for(const quickLanding of [true,false])for(const nativeClarityEntry of [true,false]){
   const calls=[]
-  const scope={greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
+  const scope={modularScenario:null,greetingStarted:quickLanding,directCoaching:!quickLanding,quickLanding,chosen:{current:false},switching:{current:false},primaryDisabled:false,setPrimaryNotice:()=>{},nativeClarityEntry,selectedTopic:'clarity_day_1',openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},clarityPreparationFailed:false,launchIntent:{kind:'session'},mainEntry:{kind:'new'},chooseSession:(...args)=>calls.push(['session',...args]),lang}
   run(scope,true)
   assert.deepEqual(calls,nativeClarityEntry?[['native','clarity','clarity_day_1',true]]:[['session','clarity_day_1',{startVoice:true},scope.mainEntry]])
   calls.length=0;run({...scope,primaryDisabled:true},true);assert.deepEqual(calls,[])
@@ -721,7 +727,7 @@ test('immersive quick profile preserves the archived greeting and independent co
  const css=read('components/my-coach-greeting-gate.module.css')
  assert.match(gate,/data-coach-profile-v2=\{profilePresentation\?'true':undefined\}/)
  assert.match(gate,/profilePresentation\?greetingPlay:/)
- assert.match(gate,/data-coach-profile-chat[^>]*onClick=\{\(\)=>openAcquaintance\(false\)\}/)
+ assert.match(gate,/data-coach-profile-chat[^>]*onClick=\{event=>openAcquaintance\(event.nativeEvent.isTrusted\)\}/)
  assert.match(gate,/const PROFILE_FAVORITES_KEY='hh-my-coach-favorites-v1'/)
  const sharing=gate.slice(gate.indexOf(' async function shareProfile()'),gate.indexOf(' const settingsLabel='))
  assert.match(sharing,/coachSessionHref\(pageLocale,personaId\)/)

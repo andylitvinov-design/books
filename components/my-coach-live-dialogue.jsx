@@ -19,6 +19,7 @@ import AcquaintanceQuestionVoice,{AcquaintanceDraftDictation,acquaintanceVoiceCo
 import MyPageAcquaintanceReview from '@/components/app/my-page-acquaintance-review'
 import Link from 'next/link'
 import CoachChatProtocolCards from './coach-chat-protocol-cards'
+import CoachChatTelegram from './coach-chat-telegram'
 import dynamic from 'next/dynamic'
 const AntiStressMiniLive=dynamic(()=>import('./anti-stress-mini-live'),{ssr:false})
 import {ArrowLeft,ChevronDown,ArrowRight,Heart,Home,Keyboard,Leaf,Languages,LockKeyhole,MessageCircle,Pencil,Send,ShieldCheck,Sparkles,Target,UserRound,Video,Volume2,Play,LoaderCircle,Zap,Download,Printer,FileText,Maximize2,Minimize2,Pause,PhoneOff,VolumeX,Plus} from 'lucide-react'
@@ -88,6 +89,7 @@ import {isMyCoachProtocolId} from '@/lib/personal-coaching/protocol-archive.mjs'
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCourseFocusLabel,COACH_PROGRAM_GROUPS} from '@/lib/coaching/coach-course-journey.mjs'
 import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
+import {canAutoEnterStandardScenario} from '@/lib/coaching/standard-scenario-public.mjs'
 import {coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {chatPersonalizationPayload} from '@/lib/coaching/coach-chat-personalization.mjs'
 import MyCoachChatPersonalization,{useCoachChatPreferences} from './my-coach-chat-personalization'
@@ -2784,7 +2786,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(!revision)throw Error('DRAFT_NOT_SYNCED')
       }
       const currentDay=clarityCourseDay(selectedCourseId)
-      window.location.assign(choice==='chat'?channelHref('written-chat'):earlyExit.completion?(choice==='daybook'&&currentDay&&activeCourseRunId?clarityReturnHref(lang,currentDay,activeCourseRunId):coachCompletionDestination(lang,choice)):choice==='switch'&&currentDay?clarityCoachHref('/'+lang+'/my-coach',currentDay,activeCourseRunId):coachEarlyExitDestination(lang,selectedCourseId,choice))
+      window.location.assign(choice==='chat'?channelHref('written-chat',switchChannelId):earlyExit.completion?(choice==='daybook'&&currentDay&&activeCourseRunId?clarityReturnHref(lang,currentDay,activeCourseRunId):coachCompletionDestination(lang,choice)):choice==='switch'&&currentDay?clarityCoachHref('/'+lang+'/my-coach',currentDay,activeCourseRunId):coachEarlyExitDestination(lang,selectedCourseId,choice))
     }catch{setEarlyExitError(true)}finally{earlyExitBusyRef.current=false;setEarlyExitBusy(false)}
   }
   function endWithProtocol(){
@@ -3534,8 +3536,17 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       if(options.requireContinue&&!canResume(preview))throw Error('RECOVERY_UNAVAILABLE')
       return preview
     })():directRecovery.current.prepare(scope)
-    request.then(preview=>{
+    request.then(async preview=>{
       if(freshRecoveryAttempt.current!==attempt||protocolOwnerRef.current!==owner||!draftMountedRef.current)return
+      if(!native&&canAutoEnterStandardScenario(id,intent,preview)&&!options.privateProfile&&!businessRunId&&!courseRunId&&nativeRecoveryReady()){
+        setFreshRecovery({...attempt,status:'confirming',preview})
+        await directRecovery.current.confirm(scope)
+        if(freshRecoveryAttempt.current!==attempt||protocolOwnerRef.current!==owner||!draftMountedRef.current)return
+        const courseTemplate=directRecovery.current.template(scope)
+        if(!courseTemplate||courseTemplate.sessionId!==id||enterCoachingFromGreeting(intent,{...options,confirmedFresh:true,recoveryProtocolId:scope.protocolId,courseTemplate})!==true)throw Error('RECOVERY_ENTRY_CHANGED')
+        setFreshRecovery(null)
+        return
+      }
       setFreshRecovery({...attempt,status:preview?.training===true&&native?'training':'ready',preview:preview??{kind:'unavailable'}})
     }).catch(error=>{
       if(freshRecoveryAttempt.current===attempt&&protocolOwnerRef.current===owner&&draftMountedRef.current)
@@ -3913,16 +3924,15 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     </header>
     {!greetingAccepted&&businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted&&<Link href={'/'+lang+'/app/daybook/business?businessRunId='+encodeURIComponent(businessRunId)+'&week='+resumeList.businessBinding.lesson} prefetch={false}>{{en:'Open this lesson in your Business daybook',ru:'Открыть этот урок в бизнес-дневнике',es:'Abrir esta lección en tu diario de negocios'}[lang]}</Link>}
     {expressOpen&&<CoachExpressPanel key={personaId+'-'+conversationLang} personaId={personaId} locale={conversationLang} name={name} voiceName={selectedGeminiVoice} settings={settings} onClose={()=>setExpressOpen(false)}/>}
-    {!greetingAccepted&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId&&!goalTopic&&<Link className={styles.chooseCoach} href={channelHref('written-chat')} prefetch={false} data-coach-open-written-chat><MessageCircle size={18} aria-hidden="true"/>{({ru:'Чат с коучем',en:'Chat with coach',es:'Chat con el coach'})[lang]}</Link>}
-    {writtenChatEntry&&!greetingAccepted&&protocolOwnerReady&&<CoachChatHistory key={protocolOwnerRef.current+'/'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang}/>}
+    {!greetingAccepted&&!expressOpen&&!channelEntry&&!entryRecoveryVisible&&!clarityDay&&!courseRunId&&!businessRunId&&!goalTopic&&<Link className={styles.chooseCoach} href={channelHref('written-chat')} prefetch={false} data-coach-open-written-chat aria-label={({ru:'Чат с коучем',en:'Chat with coach',es:'Chat con el coach'})[lang]}><MessageCircle size={18} aria-hidden="true"/>{lang==='ru'?'Чат':'Chat'}</Link>}
+    {writtenChatEntry&&!greetingAccepted&&protocolOwnerReady&&<CoachChatHistory key={protocolOwnerRef.current+'/'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} offerContinue={!exactChannelDraftId&&!entryRecoveryVisible}/>}
     {writtenChatEntry&&entryRecoveryPanel}
     {!greetingAccepted&&channelEntry&&!entryRecoveryVisible&&<section className={styles.entryRecoveryPanel} data-coach-channel-entry={channelEntry.kind}>
       <h2>{name} · {writtenChatEntry?({ru:'Чат',en:'Chat',es:'Chat'})[lang]:({ru:'Звонок',en:'Call',es:'Llamada'})[lang]}</h2>
       {writtenChatEntry&&!exactChannelDraftId&&<CoachWrittenChatWelcome personaId={personaId} locale={conversationLang}/>}
-      {writtenChatEntry&&protocolOwnerReady&&<CoachChatProtocolCards key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} currentDraftId={exactChannelDraftId}/>}
       <p>{({ru:'Открытие страницы не отправляет историю внешнему AI и не запускает звонок.',en:'Opening this page does not send history to external AI or start a call.',es:'Abrir esta página no envía el historial a la IA externa ni inicia una llamada.'})[lang]}</p>
       {!protocolOwnerReady?<><Link href={'/'+lang+'/my-page'} prefetch={false}>{({ru:'Войти в личный кабинет',en:'Sign in to your account',es:'Iniciar sesión'})[lang]}</Link><button type="button" onClick={retryGreetingIdentity}>{({ru:'Проверить вход',en:'Check sign-in',es:'Comprobar sesión'})[lang]}</button></>:exactChannelDraftId?<>
-        {resumeBusy||resumeList?.owner!==protocolOwnerRef.current?<p role="status">{({ru:'Проверяем выбранную сессию…',en:'Checking selected session…',es:'Comprobando sesión…'})[lang]}</p>:resumeList.items.length===1?<button type="button" disabled={resumeBusy||greetingIdentity.status==='loading'} onClick={()=>void restorePrivateDraft(resumeList.items[0])}>{({ru:'Открыть сохранённую сессию',en:'Open saved session',es:'Abrir sesión guardada'})[lang]}</button>:<p role="status">{({ru:'Эта сессия недоступна для продолжения.',en:'This session is not available to continue.',es:'Esta sesión no está disponible para continuar.'})[lang]}</p>}
+        {resumeError?<p role="alert">{({ru:'Не удалось проверить сохранённый чат.',en:'Could not check the saved chat.',es:'No se pudo verificar el chat guardado.'})[lang]}</p>:resumeBusy||resumeList?.owner!==protocolOwnerRef.current?<p role="status">{({ru:'Проверяем выбранную сессию…',en:'Checking selected session…',es:'Comprobando sesión…'})[lang]}</p>:resumeList.items.length===1?<button type="button" disabled={resumeBusy||greetingIdentity.status==='loading'} onClick={()=>void restorePrivateDraft(resumeList.items[0])}>{({ru:'Открыть сохранённую сессию',en:'Open saved session',es:'Abrir sesión guardada'})[lang]}</button>:<p role="status">{({ru:'Эта сессия недоступна для продолжения.',en:'This session is not available to continue.',es:'Esta sesión no está disponible para continuar.'})[lang]}</p>}
         {resumeError&&<button type="button" onClick={()=>void loadPrivateResume()}>{({ru:'Повторить проверку',en:'Check again',es:'Comprobar de nuevo'})[lang]}</button>}
         {writtenChatEntry&&<Link href={channelHref('written-chat')} prefetch={false}>{({ru:'Начать новый чат',en:'Start a new chat',es:'Iniciar un chat nuevo'})[lang]}</Link>}
       </>:<>
@@ -3930,6 +3940,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         <p>{geminiTextPrivacyDetails[lang].free} {({ru:'Для Free используйте только неперсональные примеры.',en:'Use nonpersonal examples only with Free.',es:'Usa solo ejemplos no personales con Free.'})[lang]}</p>
         {!geminiCapabilities.gemini_free&&!geminiCapabilities.gemini_paid&&<p role="status">{({ru:'Gemini пока недоступен.',en:'Gemini is not available yet.',es:'Gemini no está disponible todavía.'})[lang]}</p>}
       </>}
+      {writtenChatEntry&&protocolOwnerReady&&<CoachChatTelegram key={protocolOwnerRef.current+'/'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang}/>}
+      {writtenChatEntry&&protocolOwnerReady&&<CoachChatProtocolCards key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} currentDraftId={exactChannelDraftId}/>}
       <Link href={'/'+lang+'/app/messages?section=chats'} prefetch={false}>{({ru:'К чатам',en:'Back to Chats',es:'Volver a Chats'})[lang]}</Link>
     </section>}
     {!greetingAccepted&&!expressOpen&&!channelEntry&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic}
@@ -4392,6 +4404,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         })[lang]:courseVoiceOffline}</p>
       </details>
       {playbackNotice&&<p className={styles.playbackNotice} role="status">{playbackNotice}</p>}
+      {writtenChatEntry&&greetingAccepted&&protocolOwnerReady&&<CoachChatTelegram key={protocolOwnerRef.current+'/'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang}/>}
+      {writtenChatEntry&&greetingAccepted&&protocolOwnerReady&&<CoachChatProtocolCards key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} revisionKey={protocolSaved?(protocolIdRef.current||'saved'):''} currentDraftId={!protocolSaved?protocolIdRef.current:null}/>}
       <div className={`${styles.conversationPanel} ${callStyles.conversation}`}>
       <section className={styles.liveTranscript} aria-label={captions.heading} data-coach-live-transcript>
         <div className={styles.transcriptHeading}><MessageCircle size={15} aria-hidden="true"/>
@@ -4417,7 +4431,6 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             </strong><p>{turn.content}</p>
             {turn.recognitionUncertain===true&&<small data-coach-speech-needs-review>{({ru:'Черновая расшифровка · требуется проверка',en:'Draft transcription · review required',es:'Transcripción provisional · requiere revisión'})[lang]}</small>}
           </div>)}
-          {writtenChatEntry&&greetingAccepted&&protocolOwnerReady&&<CoachChatProtocolCards key={protocolOwnerRef.current+':'+personaId} accountId={protocolOwnerRef.current} coachId={personaId} locale={lang} revisionKey={protocolSaved?(protocolIdRef.current||'saved'):''} currentDraftId={!protocolSaved?protocolIdRef.current:null}/>}
           {streamingPreview&&<div className={styles.transcriptCoach} data-coach-stream-preview aria-live="off">
             <strong>{name} · {{ru:'Черновик ответа',en:'Draft reply',es:'Borrador de respuesta'}[lang]}</strong>
             <p>{streamingPreview}</p>

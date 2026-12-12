@@ -10,6 +10,7 @@ import {EXPRESS_RELAX_LIVE_COACH_IDS,EXPRESS_RELAX_LIVE_TIMING,expressTimingForC
 import {ANTI_STRESS_MINI_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
+import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
 
 const expected={
  en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons'},
@@ -85,4 +86,33 @@ test('public Seven Arts duration comes from current live timing without changing
   assert.equal(coachCourseSessionSummary(locale,offer),expected[locale]['express-relax'])
   assert.equal(coachCourseSessionSummary(locale,{id:'express-relax',count:7}),expected[locale]['express-relax'])
  }
+})
+
+
+test('both compact session selectors show localized catalog prices without opening closed or unreleased programs',()=>{
+ for(const lang of ['en','ru','es']){
+  const programs=getVisibleCoachPrograms(lang).programs
+  const rows=coachCourseMenuEntries(lang,'harry',programs)
+  const free={en:'Free',ru:'Бесплатно',es:'Gratis'}[lang]
+  const planned={en:'planned',ru:'план',es:'prev.'}[lang]
+  assert.deepEqual(rows.map(row=>row.id),COACH_MENU_IDS)
+  assert.equal(rows[0].priceLabel,free)
+  assert.equal(rows[0].duration,'20 '+({ru:'мин',en:'min',es:'min'}[lang]))
+  assert.equal(rows[1].priceLabel,programs.find(p=>p.id==='express-relax').price)
+  assert.equal(rows[2].priceLabel,null)
+  assert.equal(rows[2].href,null)
+  assert.equal(rows[3].priceLabel,programs.find(p=>p.id==='basic-coaching').price)
+  for(const row of rows.slice(4)){
+   const p=programs.find(p=>p.id===row.id)
+   assert.equal(row.price,p.price)
+   assert.equal(row.priceLabel,p.available?p.price:planned+' '+p.price)
+   if(!p.available)assert.ok(row.status)
+  }
+  assert.equal(coachCourseMenuEntries(lang,'caesar',programs)[0].priceLabel,null)
+  assert.equal(coachCourseMenuEntries(lang,'harry',[])[4].priceLabel,null)
+ }
+ const picker=readFileSync(new URL('../components/my-coach-session-menu.jsx',import.meta.url),'utf8')
+ const sheet=readFileSync(new URL('../components/my-coach-course-sheet.jsx',import.meta.url),'utf8')
+ assert.ok(picker.includes('[duration,entry.priceLabel].filter(Boolean)'))
+ assert.ok(sheet.includes('[entry.duration,entry.priceLabel,entry.status].filter(Boolean)'))
 })

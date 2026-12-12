@@ -20,6 +20,7 @@ const COPY={
  es:{course:'Curso de autoconocimiento',results:'Resultados de evaluación',session:'Sesión',test:'Prueba',of:'de',previous:'Prueba anterior',next:'Prueba siguiente',details:'Más detalles',psychologist:'Hablar con un psicólogo',nextSession:'Siguiente sesión',continueSession:'Continuar sesión',back:'Volver a la sesión',all:'Volver al curso',scale:'Escala',range:'Intervalo',questions:'preguntas',pending:'Verificando la sesión…',notLinked:'No se pudo verificar el vínculo con la sesión.',noDiagnosis:'El resultado no es un diagnóstico.',descriptive:'Posición entre puntuaciones posibles, no una comparación con normas poblacionales.',translation:'No se ha confirmado la validación independiente de esta traducción.',review:'Consulta los síntomas con un profesional cualificado.',score:'Tu resultado',scaleCount:'Escalas'}
 }
 const courseHref=(locale,number)=>'/'+locale+'/app/daybook/self-discovery?version=13'+(number?'&lesson='+number:'')
+const RESULT_ART=['reiki-week-sunrise-approved.webp','my-page-course-stones.webp','reiki-week-world-tree-approved.webp','my-page-mountain-sunrise.webp']
 const latest=rows=>rows.slice().sort((a,b)=>Date.parse(b.measurementAt)-Date.parse(a.measurementAt))[0]||null
 
 // Use only the owner-scoped, canonical course receipts; never infer completion
@@ -87,6 +88,7 @@ export default function DiscoveryResultScreen({result,report,title,questionCount
    <div><p className={styles.eyebrow}>{t.course}</p><h1>{t.results}</h1></div>
    {row&&<Link className={styles.session} href={courseHref(lang,row.number)} prefetch={false}>{t.session} {row.number} {t.of} 16 <ChevronRight size={15} aria-hidden="true"/></Link>}
   </div>
+  {row&&<div className={styles.detailHero} aria-hidden="true" style={{backgroundImage:'linear-gradient(90deg,#163b2e55,#44321918),url(/images/holistic-house/'+RESULT_ART[row.moduleIndex]+')'}}/>}
   <div className={styles.testHead}>
    <div><h2>{shortTitle}</h2><p>{questionCount>0?questionCount+' '+t.questions+' · ':''}{date}</p></div>
    {linked&&<nav className={styles.pager} aria-label={t.test+' '+(index+1)+' '+t.of+' '+slots.length}>

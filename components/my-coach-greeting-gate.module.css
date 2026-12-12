@@ -423,8 +423,16 @@
   background:#17221a;isolation:isolate;
 }
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] :is(.cinemaMedia,.cinemaShade){
-  height:var(--hh-coach-profile-height);
+  /* Cover the visible profile from its top edge. Keep the video frame stable
+     when the course actions expand below it; never stretch it with the card. */
+  inset:0 0 auto;width:100%;height:var(--hh-coach-profile-height);aspect-ratio:auto;
 }
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia{z-index:0}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaShade{z-index:1}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] :is(.cinemaTop,.overlay){position:relative;z-index:2}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .portraitSpace{z-index:3}
+/* An open upward session menu must sit above the portrait/swipe hit area. */
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .overlay:has([data-coach-session-menu]){z-index:4}
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia :global([data-coach-motion-context=greeting]) :is(img,video){
   object-position:center 27%!important;
 }

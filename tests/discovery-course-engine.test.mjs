@@ -26,7 +26,7 @@ test('business effectiveness is a distinct 4-module, 16-lesson curriculum',()=>{
  assert.equal(c.totals.activities,48)
  assert.equal(c.totals.tests,32)
  assert.equal(c.active.filter(p=>p.method.kind==='assessment'&&p.method.pins.some(pin=>pin.locale==='en')).length,27)
- assert.equal(c.active.filter(p=>p.method.kind==='assessment'&&p.method.pins.some(pin=>pin.locale==='ru')).length,24)
+ assert.equal(c.active.filter(p=>p.method.kind==='assessment'&&p.method.pins.some(pin=>pin.locale==='ru')).length,25)
  assert.equal(c.active.filter(p=>p.method.sourceReview==='held').length,5)
  assert.ok(c.active.filter(p=>p.method.sourceReview==='held').every(p=>p.method.pins.length===0))
  assert.ok(c.modules.every(m=>m.lessons.every(l=>l.activities.length===3)))
@@ -67,6 +67,9 @@ test('localized outline discloses only metadata; release gate is explicit',()=>{
   const activities=outline.modules.flatMap(m=>m.lessons.flatMap(l=>l.activities))
   assert.ok(activities.every(a=>a.title&&!(Object.hasOwn(a,'pins'))))
   assert.ok(activities.filter(a=>a.kind!=='assessment').every(a=>a.instructions))
+  const leadership=activities.find(a=>a.key==='ipip-via-r-leadership-4')
+  assert.equal(leadership.hasLocalePin,locale!=='es')
+  assert.equal(leadership.questionCount,4)
  }
  assert.throws(()=>compileDiscoveryCourse('forged'),/UNKNOWN_COURSE/)
 })

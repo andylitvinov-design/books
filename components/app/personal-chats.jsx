@@ -1,8 +1,8 @@
 'use client'
-import {useEffect,useState} from 'react'
+import {useState} from 'react'
 import Link from 'next/link'
 import {ArrowRight,BookOpen,MessageCircle,Phone,Flower2,CheckCheck} from 'lucide-react'
-import {appFetch} from '@/lib/app/client-fetch'
+import {usePrivateCoachChats} from './use-private-coach-chats'
 import {getCoachPersona,localCoachText,coachSessionHref,normalizeCoachSettings} from '@/lib/coaching/persona-registry-public.mjs'
 import {introductoryCoachHref,coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
@@ -10,6 +10,7 @@ import CoachChatPortrait from './coach-chat-portrait'
 import {emptyChatOffer,selectPersonalCoachChatDraft} from '@/lib/app/personal-chats.mjs'
 import {courseView,COURSE_COPY} from './my-page-course-view'
 import CoachCompanion from './coach-companion'
+import CoachChatTelegram from '../coach-chat-telegram'
 import styles from './personal-chats.module.css'
 
 const COPY={
@@ -22,18 +23,8 @@ function Offer({href,title,detail,Icon,t}){
 }
 export default function PersonalChats({locale='en',accountId,authStatus,onAuthRetry}){
  const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang],root='/'+lang
- const [tab,setTab]=useState('coaches'),[refresh,setRefresh]=useState(0),[state,setState]=useState(null)
- useEffect(()=>{
-  if(authStatus!=='authenticated'||!accountId)return
-  const controller=new AbortController()
-  setState(null)
-  appFetch('my-coach/chats',undefined,'GET',{accountId,signal:controller.signal}).then(value=>{
-   if(value.accountId!==accountId||!Array.isArray(value.coaches)||!Array.isArray(value.courses))throw Error('INVALID_RESPONSE')
-   if(!controller.signal.aborted)setState({owner:accountId,refresh,value})
-  }).catch(()=>{if(!controller.signal.aborted)setState({owner:accountId,refresh,error:true})})
-  return()=>controller.abort()
- },[accountId,authStatus,refresh])
- const current=authStatus==='authenticated'&&state?.owner===accountId&&state.refresh===refresh?state:null
+ const [tab,setTab]=useState('coaches'),[refresh,setRefresh]=useState(0)
+ const current=usePrivateCoachChats(authStatus==='authenticated'?accountId:null,null,refresh)
  const value=current?.value,guest=authStatus==='guest',coaches=value?.coaches||[],courses=value?.courses||[]
  const coachOffer=emptyChatOffer({guest,ready:!!value,partial:value?.coachesPartial,count:coaches.length})
  const courseOffer=emptyChatOffer({guest,ready:!!value,partial:value?.coursesPartial,count:courses.length})
@@ -50,6 +41,7 @@ export default function PersonalChats({locale='en',accountId,authStatus,onAuthRe
   {(current?.error||authStatus==='unavailable')&&<p role="alert" className={styles.note}>{t.error} <button type="button" onClick={()=>authStatus==='unavailable'?onAuthRetry?.():setRefresh(n=>n+1)}>{t.retry}</button></p>}
   {partial&&<p role="status" className={styles.note}>{t.partial} <button type="button" onClick={()=>setRefresh(n=>n+1)}>{t.retry}</button></p>}
   <section id="personal-chats-panel-coaches" role="tabpanel" aria-labelledby="personal-chats-tab-coaches" hidden={tab!=='coaches'}>
+   {authStatus==='authenticated'&&accountId&&<CoachChatTelegram key={accountId} accountId={accountId} locale={lang}/>}
    {coachOffer&&<Offer t={t} Icon={MessageCircle} href={root+'/my-coach'} title={t.coachOffer} detail={t.coachDetail}/>}
    {coaches.map(({coachId,sessions,latest:message,readStatus})=>{
     const p=getCoachPersona(coachId),name=localCoachText(p?.name,lang)

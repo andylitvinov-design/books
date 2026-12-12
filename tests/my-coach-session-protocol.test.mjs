@@ -153,7 +153,7 @@ test('the main voice session opens a closing menu and retains explicit review wi
   assert.match(leave,/if\(!retainPendingClient\(\)\)throw Error\('PENDING_CLIENT'\)/)
   assert.match(leave,/if\(earlyExit\.completion\?!\['daybook','exit','chat'\]\.includes\(choice\):!\['switch','exit'\]\.includes\(choice\)\)throw Error\('INVALID_DESTINATION'\)/)
   assert.match(leave,/if\(choice==='chat'&&!protocolOwnerReady\)throw Error\('CHAT_ACCOUNT_REQUIRED'\)/)
-  assert.match(leave,/window\.location\.assign\(choice==='chat'\?channelHref\('written-chat'\):/)
+  assert.match(leave,/window\.location\.assign\(choice==='chat'\?channelHref\('written-chat',switchChannelId\):/)
   assert.ok(leave.indexOf("if(!revision)throw Error('DRAFT_NOT_SYNCED')")<leave.indexOf('window.location.assign('))
   assert.match(leave,/autoSaveRef.current&&!protocolSaved&&turnsRef.current.length/)
   assert.match(leave,/await autoSaveQueueRef.current\?\.flush\(\)/)

@@ -3,8 +3,8 @@ import {useEffect,useRef} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 export function useCoachChatLiveReceipt({enabled,accountId,coachId,draftId,turns}){
  const ref=useRef(null),last=useRef(null)
- const index=turns.findLastIndex(t=>t.role==='assistant'&&t.interrupted!==true&&t.privateGreetingPrefix!==true&&typeof t.content==='string'&&t.content.trim())
- const turn=turns[index],content=turn?.content?.trim()
+ const index=turns.findLastIndex(t=>t.role==='assistant'&&t.interrupted!==true&&t.interim!==true&&t.privateGreetingPrefix!==true&&typeof t.content==='string'&&t.content.trim())
+ const turn=turns[index],content=turn?.content
  useEffect(()=>{
   if(!enabled||!accountId||!draftId||!content||index<0||!ref.current||!globalThis.crypto?.subtle||typeof IntersectionObserver==='undefined')return
   const scope=JSON.stringify([coachId,draftId.toLowerCase(),index,'assistant',content])

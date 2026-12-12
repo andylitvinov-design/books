@@ -2,7 +2,7 @@
 import {VARIED_REST_RELEASE,variedRestCourseCard} from '@/lib/coaching/express-relax-varied-practices.mjs'
 import {Check,ArrowRight,BookOpen,Flower2,Star} from 'lucide-react'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
-import {expressRelaxCompletion,expressRelaxCompletionTarget,expressRelaxExercisesHref,validCoachRating} from '@/lib/coaching/express-relax-completion.mjs'
+import {expressRelaxCompletion,expressRelaxCompletionTarget,expressRelaxExercisesHref,expressRelaxRussianCoachName,validCoachRating} from '@/lib/coaching/express-relax-completion.mjs'
 import {validTensionRating,tensionChange,validTensionTopic,tensionTopicLabel} from '@/lib/coaching/relax-tension-rating.mjs'
 import styles from './express-relax-completion.module.css'
 const handoffCopy={
@@ -10,7 +10,6 @@ const handoffCopy={
  en:{title:'Express Diagnostics',course:'Express Relax course',ready:'Ready to continue?',done:'Your session has ended.',next:'Next coach',nextHint:'Your next step in the program',continue:name=>'Continue session with '+name,final:'Final session ended',finalHint:'Review your available program results.',feedback:'Session and tension ratings'},
  es:{title:'Diagnóstico exprés',course:'Curso Relax Exprés',ready:'¿Continuamos?',done:'Tu sesión ha terminado.',next:'Siguiente coach',nextHint:'Tu siguiente paso en el programa',continue:name=>'Continuar la sesión con '+name,final:'Última sesión finalizada',finalHint:'Consulta los resultados disponibles del programa.',feedback:'Valoración de sesión y tensión'}
 }
-const russianWithCoach=(id,name)=>({mira:'Мирой',max:'Максом',harry:'Гарри',alex:'Алексом',sofia:'Софией',merlin:'Мерлином',genie:name==='Джин'||name==='Джинн'?name+'ом':name}[id]||name)
 const copy={
  ru:{done:'Сессия завершена',course:'Экспресс-антистресс',session:'Сессия',of:'из',minutes:'мин',tension:'Уровень напряжения',before:'Было',after:'Стало',missing:'Не записано',lower:n=>'На '+n+' балл(а) ниже',higher:n=>'На '+n+' балл(а) выше',same:'Без изменений',noPair:'Добавьте оценку, если хотите сравнить',stars:'Как прошла сессия?',rate:n=>'Оценить сессию на '+n+' из 5',next:'Начать следующую сессию',nextHeading:'Следующее занятие',exercises:'Мои упражнения',cabinet:'В личный кабинет',results:'Итоги программы',save:'Сохраняем в Daybook…',saved:'Сохранено в Daybook',error:'Сохранение не подтверждено. Повторите перед переходом.',retry:'Повторить сохранение',skip:'Оценка по желанию',beforeMissing:'До практики не записано'},
  en:{done:'Session ended',course:'Express Anti-Stress',session:'Session',of:'of',minutes:'min',tension:'Tension level',before:'Before',after:'After',missing:'Not recorded',lower:n=>n+' points lower',higher:n=>n+' points higher',same:'No change',noPair:'Add a rating if you would like to compare',stars:'How was your session?',rate:n=>'Rate the session '+n+' out of 5',next:'Start next session',nextHeading:'Next lesson',exercises:'My exercises',cabinet:'Open my cabinet',results:'Program results',save:'Saving to Daybook…',saved:'Saved in Daybook',error:'Save not confirmed. Retry before continuing.',retry:'Retry save',skip:'Optional rating',beforeMissing:'No pre-practice rating'},
@@ -32,7 +31,7 @@ export function ExpressRelaxNextLesson({coachId,locale='en',busy=false,onContinu
  if(compact){
   const model=expressRelaxCompletion(coachId),h=handoffCopy[locale]
   if(!model||!h)return null
-  const next=target.kind==='next',label=next?h.continue(locale==='ru'?russianWithCoach(target.coachId,target.name):target.name):t.results
+  const next=target.kind==='next',label=next?h.continue(locale==='ru'?expressRelaxRussianCoachName(target.coachId,target.name):target.name):t.results
   const progressLabel=t.session+' '+model.position+' '+t.of+' '+model.total
   const marker=next?{'data-express-relax-next-link':true}:{'data-express-relax-results-link':true}
   return <section className={styles.handoff} data-express-relax-handoff data-express-relax-next={next?target.coachId:undefined} aria-label={h.course}>
