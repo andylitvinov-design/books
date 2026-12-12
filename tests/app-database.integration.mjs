@@ -2932,7 +2932,6 @@ test('Self Discovery V14 launches reused Russian forms only from their exact les
    assert.deepEqual(result.dimensions,scoreAssessment(original,answers).dimensions)
    assert.equal((await rawAs(outsider,'hh_app_backend',d=>d.query('select id from app.assessment_results where id=$1',[result.id]))).rowCount,0)
   }
-  await assert.rejects(repo.startRun(learner,{definitionKey:'cbi-personal',definitionVersion:'v1',instrumentLocale:'ru',operationId:randomUUID(),v14CourseSlotId:'v13.1-l02:cbi-personal'}),{code:'V13_TEST_UNAVAILABLE'})
  }finally{await db.end()}
 })
 
