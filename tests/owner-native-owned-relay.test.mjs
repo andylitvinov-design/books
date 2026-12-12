@@ -42,6 +42,7 @@ test('owned relay never returns provider credential and releases exact grant onl
   client.receive(begin);provider.emit('open')
   assert.equal(provider.sent[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Kore')
   provider.receive({setupComplete:{}})
+  provider.receive({sessionResumptionUpdate:{newHandle:'private-fixture',resumable:true}})
   assert.deepEqual(client.sent.at(-1),{setupComplete:{}})
   provider.receive({serverContent:{inputTranscription:{text:'sample'},outputTranscription:{text:'reply'}}})
   assert.equal(client.sent.at(-1).serverContent.inputTranscription.text,'sample')
@@ -89,4 +90,66 @@ test('relay admission excludes semantic navigation tools while direct token rout
  assert.match(server,/navigationMode:!serverOwned&&!stagedAudition&&process\.env\.HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'/)
  assert.match(panel,/\[NATIVE_NAVIGATION_HEADER\]:NATIVE_SEMANTIC_NAVIGATION/)
  assert.match(panel,/r\.ownedRelay\?\{type:'hh_native_relay_begin'\}:geminiOwnerPracticeSetup\([^\n]+r\.token\.navigationMode\?\?null,r\.token\.transcriptionVocabularyProfile\?\?null\)/)
+})
+
+test('Harry hangup settles the exact immediate lease once, with no delayed-grant argument',async()=>{
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ const quota=readFileSync(new URL('../lib/app/coaching-free-day-quota.js',import.meta.url),'utf8')
+ const settle=new Function('isMyCoachProtocolId','unavailable',
+  quota.slice(quota.indexOf('export async function settleTrustedFreeCoachingTime'),quota.indexOf('export async function hasTrustedFreeCoachingWindow')).replace('export ','')+';return settleTrustedFreeCoachingTime'
+ )(()=>true,()=>Error('unverified'))
+ const source=server.slice(server.indexOf('async function retireRejected('),server.indexOf('export async function prepareOwnerNativeDirectToken'))
+ const grant={expiresAtMs:370000,reservedSeconds:270,operationId:'operation',protocolId:'protocol'}
+ const actor={id:'owner'}
+ for(const mode of ['verified','replayed','expired','foreign','replaced','not-yet-ended','update-failed']){
+  const calls=[]
+  const db={async query(sql,params){
+   if(sql.startsWith('select possible_expires')){
+    assert.deepEqual(params,[actor.id])
+    return {rows:mode==='foreign'?[]:[{possible_expires_at_ms:mode==='replaced'?380000:370000}]}
+   }
+   if(sql.includes('settle_coaching_free_allowance')){
+    assert.deepEqual(params,['operation','protocol',28])
+    calls.push('settle')
+    return {rows:[{result:mode==='replayed'||mode==='expired'?mode:'settled'}]}
+   }
+   assert.match(sql,/^update app_private\.coaching_direct_live_windows/)
+   assert.deepEqual(params,['owner',142000,370000])
+   calls.push('update')
+   return {rows:mode==='update-failed'?[]:[{possible_expires_at_ms:142000}]}
+  }}
+  const retire=new Function('transaction','lockCourseOwner','clock','settleTrustedFreeCoachingTime','unavailable',source+';return retireServerOwned')(
+   (_config,owner,fn)=>{assert.equal(owner,actor);return fn(db)},()=>calls.push('lock'),()=>142000,settle,()=>Error('rollback'))
+  const done=retire({},actor,grant,114000,mode==='not-yet-ended'?142001:142000)
+  if(mode==='update-failed')await assert.rejects(done,/rollback/)
+  else assert.equal(await done,mode==='verified',mode)
+  assert.deepEqual(calls,['verified','update-failed'].includes(mode)?['lock','settle','update']:['expired','replayed'].includes(mode)?['lock','settle']:['lock'],mode)
+ }
+})
+
+test('red hangup keeps ended status and waits for the owned receipt before leaving',async()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const status=panel.match(/<p className=\{styles.nativeCallStatus\} role="status">\{(.+)\}<\/p>/)[1]
+ const dock=new Function('notice','phase','t','waitSeconds','ongoing','switchOpen','nextVoiceLabel','return '+status)
+ for(const wait of [228,0]){
+  assert.equal(dock('','ended',{ended:'Conversation ended'},wait,false,false,'Next voice call'),'Conversation ended')
+  assert.equal(dock('Save failed','ended',{ended:'Conversation ended'},wait,false,false,'Next voice call'),'Save failed')
+ }
+ assert.match(panel,/phase!=='ended'&&<time className=\{styles.nativePortraitStatus\}/)
+ assert.doesNotMatch(panel,/The voice window is still reserved/)
+ const {closeOwnedNativeRelay}=await import('../lib/coaching/owner-native-relay-client.mjs')
+ const finish=new Function('closeOwnedNativeRelay',panel.slice(panel.indexOf('let nativeRelayClosing='),panel.indexOf('const pendingDraftWriters='))+';return finishOwnedSocket')(closeOwnedNativeRelay)
+ const sent=[],socket=Object.assign(new EventTarget(),{readyState:1,send:s=>sent.push(JSON.parse(s)),close:()=>{socket.readyState=3}})
+ const r={accountId:'owner'},task=finish(r,socket)
+ assert.equal(finish(r,socket),task)
+ assert.deepEqual(sent,[{type:'hh_native_relay_stop'}])
+ const navigate=new Function('currentView','viewRef','active','window','href','return (async()=>{'+panel.slice(panel.indexOf('   if(currentView?.relayClosing)'),panel.indexOf('  }catch{if(viewRef.current===currentView)setEndError'))+'})()')
+ const events=[]
+ const leaving=navigate(r,{current:r},{current:null},{location:{assign:path=>events.push(path)}},'/en/my-coach')
+ await Promise.resolve()
+ assert.deepEqual(events,[])
+ socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'hh_native_relay_end',released:true})}))
+ assert.equal(await task,true)
+ await leaving
+ assert.deepEqual(events,['/en/my-coach'])
 })
