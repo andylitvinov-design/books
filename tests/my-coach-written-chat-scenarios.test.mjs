@@ -52,6 +52,7 @@ test('real channel entry and optional UI preserve send, recovery and purchase bo
  assert.doesNotMatch(ui,/fetch\(|sendMessage\(|localStorage|sessionStorage|charge\(/)
  assert.match(ui,/onClick=\{onNavigate\}/)
  assert.match(css,/data-coach-greeting-stage="introduction"\] > \[data-coach-open-written-chat\]/)
+ assert.match(css,/\.root\[data-my-coach-immersive-session\]:has\(> \[data-my-coach-greeting-gate\] \[data-coach-native-entry-panel\] \[data-native-hero-back\]\) > \[data-coach-open-written-chat\]\{\s*display:none!important;/)
  assert.match(css,/data-coach-greeting-stage="introduction"\] > \[data-coach-channel-entry\]/)
  assert.match(prompt,/geminiText\?\[coachWrittenChatInstruction\(persona.personaId,input.locale,input.courseSessionId\)\]/)
 })
