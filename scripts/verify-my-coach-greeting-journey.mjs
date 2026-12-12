@@ -1,3 +1,4 @@
+import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 // Exercise the shipped route, React event handlers and pre-answer rail with an
 // isolated account fixture. No customer record, microphone or provider is used.
 import assert from 'node:assert/strict'
@@ -376,9 +377,10 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await menuTrigger.click()
       await menu.waitFor({state:'visible'})
       assert.equal(await menuTrigger.getAttribute('aria-expanded'),'true')
-      assert.deepEqual(await menu.locator('[data-coach-session-option]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-session-option'))),['express-coaching','express-relax','new-year-dream-session','life-coaching','dreams-coaching','advanced-anti-stress'])
+      const expectedMenuIds=['express-coaching','express-relax','new-year-dream-session','life-coaching','dreams-coaching','advanced-anti-stress',...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)]
+      assert.deepEqual(await menu.locator('[data-coach-session-option]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-session-option'))),expectedMenuIds)
       assert.equal(await menu.locator('[data-coach-session-details]').count(),0)
-      assert.equal(await menu.locator('button[aria-expanded=false]').count(),6)
+      assert.equal(await menu.locator('button[aria-expanded=false]').count(),expectedMenuIds.length)
       const panelBefore=await menu.boundingBox(),buttonBefore=await menuTrigger.boundingBox()
       assert.ok(panelBefore.y+panelBefore.height<=buttonBefore.y+1,'Popover must open above the original CTA')
       assert.ok(panelBefore.width<await menuGate.locator('[data-coach-greeting-cinema]').evaluate(el=>el.clientWidth)*.9,'Popover must not span the full portrait')
@@ -405,7 +407,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const programs=page.locator('[data-coach-course-sheet="courses"]')
       await programs.waitFor({state:'visible'})
       const rows=programs.locator('[data-coach-course-menu-item]')
-      assert.equal(await rows.count(),6)
+      assert.equal(await rows.count(),expectedMenuIds.length)
+      assert.deepEqual(await rows.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-course-menu-item'))),expectedMenuIds)
       for(const row of await rows.all()){
         assert.equal(await row.locator('[data-coach-course-menu-details]').count(),1)
         assert.equal(await row.locator('[data-coach-course-menu-choose]').count(),1)
