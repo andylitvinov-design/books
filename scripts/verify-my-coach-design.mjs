@@ -56,7 +56,7 @@ try {
       const compact = viewport.height < 781
       const mobile = viewport.width <= 540
       const context = await browser.newContext({
-        viewport, deviceScaleFactor: 1, isMobile: mobile,
+        viewport, deviceScaleFactor: mobile && compact ? 3 : 1, isMobile: mobile,
         hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: 'block',
       })
       try {
@@ -132,6 +132,8 @@ try {
         }
         if (compact) {
           await verifyCompactPortrait(page, root, id)
+          await verifyRightAlignedPortraits(page, root, id, persona =>
+            screenshot(resolve(output, id + '-' + persona + '-portrait.png')))
           console.log(id + ' compact portrait geometry PASS')
           await verifyEditorialShortcuts(root)
           if(!capture)await verifyNewsFeed(page,root,locale)
@@ -321,8 +323,8 @@ async function verifyCompactPortrait(page, root, id) {
     id + ' portrait, course selector and coach rail stay in order')
   const face=await root.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]').boundingBox()
   assert.ok(face && face.y+face.height <= actual.action.y+2,id+' CTA must not overlap the portrait media')
-  assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'cover'),
-    id + ' portrait media retains natural aspect ratio')
+  assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'contain'),
+    id + ' mobile poster and video must fit without cropping')
   // The superseded fixed tall portrait must fail first-fold visibility.
   const previous = await page.addStyleTag({ content: `
     #my-coach-top > [data-my-coach-hero] { min-height: calc(105vw - 20px) !important; aspect-ratio: 20 / 21 !important; }
@@ -336,6 +338,76 @@ async function verifyCompactPortrait(page, root, id) {
     console.log(id + ' first-fold geometry: ' + before.hero.height + ' → ' + actual.hero.height + ' CSS px')
   } finally {
     await previous.evaluate(node => node.remove())
+  }
+}
+
+// Actual Retina portrait geometry and individual coach review artifacts.
+async function verifyRightAlignedPortraits(page, root, id, screenshot) {
+  const rail = root.locator('[data-my-coach-rail]')
+  const previous = await rail.locator('button[aria-pressed="true"] [data-persona]').getAttribute('data-persona')
+  const available = await rail.locator('button [data-persona]').evaluateAll(nodes =>
+    [...new Set(nodes.map(node => node.dataset.persona).filter(Boolean))])
+  assert.ok(available.includes('harry'), id + ' Harry remains selectable')
+  const personas = id === 'en-390x680' ? available : [...new Set([previous, 'harry'].filter(Boolean))]
+  const choose = persona => rail.locator('button:has([data-persona="' + persona + '"])')
+  try {
+    for (const persona of personas) {
+      assert.equal(await choose(persona).count(), 1, id + ' unique coach ' + persona)
+      if ((await choose(persona).getAttribute('aria-pressed')) !== 'true') await choose(persona).click()
+      const hero = root.locator('[data-my-coach-hero="' + persona + '"]')
+      await hero.waitFor({ state: 'visible' })
+      await hero.locator('[data-coach-motion-context="hero"] img').first().evaluate(img => img.decode())
+      await page.evaluate(async () => {
+        window.scrollTo({ top: 0, behavior: 'instant' })
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      })
+      const m = await hero.evaluate(node => {
+        const media = node.querySelector('[data-coach-motion-context="hero"]')
+        const cta = node.querySelector('[data-my-coach-hero-start]')
+        const rail = document.querySelector('[data-my-coach-rail]')
+        const dock = document.querySelector('[data-hh-unified-dock]')
+        const raised = dock?.querySelector('[data-unified-dock-item="tests"] svg')
+        const h = node.getBoundingClientRect(), r = media.getBoundingClientRect(), a = cta.getBoundingClientRect()
+        return {
+          gap: h.right - r.right, width: r.width, dpr: devicePixelRatio, viewportWidth: innerWidth,
+          mediaBottom: r.bottom, actionTop: a.top, actionHeight: a.height,
+          railBottom: rail.getBoundingClientRect().bottom,
+          usableBottom: Math.min(dock?.getBoundingClientRect().top ?? innerHeight, raised?.getBoundingClientRect().top ?? innerHeight),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          sources: [...media.querySelectorAll('img,video')].map(el => {
+            const css = getComputedStyle(el), b = el.getBoundingClientRect()
+            return { tag: el.tagName, fit: css.objectFit, position: css.objectPosition,
+              rightGap: r.right - b.right, width: b.width, height: b.height,
+              intrinsicWidth: el.naturalWidth || el.videoWidth || 0,
+              intrinsicHeight: el.naturalHeight || el.videoHeight || 0 }
+          })
+        }
+      })
+      const label = id + ' ' + persona + ': ' + JSON.stringify(m)
+      assert.ok(m.dpr >= 3, label + ' Retina DPR')
+      assert.ok(m.gap >= -1 && m.gap <= 3, label + ' media panel anchored right')
+      if (persona === 'harry') assert.ok(m.width > 0 && m.width <= 256.5, label + ' Harry native-width budget')
+      assert.ok(m.mediaBottom <= m.actionTop + 2 && m.actionHeight >= 44, label + ' separate tappable CTA')
+      assert.ok(m.railBottom <= m.usableBottom + 2 && m.overflow <= 1, label + ' first fold / no overflow')
+      const harry = persona === 'harry'
+      assert.ok(m.sources.length > 0 && m.sources.every(s => {
+        const [horizontal, vertical] = s.position.split(' ')
+        return ['right', '100%'].includes(horizontal) &&
+          (harry ? s.fit === 'cover' && ['top', '0%'].includes(vertical) : s.fit === 'contain')
+      }), label + ' right-aligned media; Harry uses a top-safe crop only when needed')
+      const decoded = m.sources.filter(s => s.tag === 'IMG')
+      assert.ok(decoded.length > 0 && decoded.every(s =>
+        s.intrinsicWidth > 0 && s.intrinsicHeight > 0 && s.width > 0 && s.height > 0 &&
+        s.rightGap >= -1 && s.rightGap <= 2), label + ' decoded full source anchored right')
+      if (harry) assert.ok(decoded.every(s => s.width >= Math.min(m.width, m.viewportWidth * .53) - 1 &&
+        s.width <= 256.5 && s.intrinsicWidth >= s.width * m.dpr - 2),
+        label + ' Harry must occupy the intended field without enlarging beyond native Retina width')
+      await screenshot(persona)
+    }
+  } finally {
+    if (previous && (await choose(previous).getAttribute('aria-pressed')) !== 'true') await choose(previous).click()
+    await rail.evaluate(el => { el.scrollLeft = 0 })
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   }
 }
 
