@@ -1,16 +1,20 @@
 // Only these exact localized versions can enter the authenticated V14 course.
 import {CFPB_FINANCIAL_WELLBEING_RU} from './cfpb-financial-wellbeing-ru-v1.mjs'
-const cfpb=CFPB_FINANCIAL_WELLBEING_RU
+import {CBI_WORK_CLIENT_RU_DEFINITIONS} from './cbi-work-client-ru-v1.mjs'
+const supplementalRuPins=Object.fromEntries([
+  CFPB_FINANCIAL_WELLBEING_RU,
+  ...CBI_WORK_CLIENT_RU_DEFINITIONS,
+].map(definition=>[definition.key,Object.freeze({
+  id: definition.id,
+  locale: definition.instrumentLocale,
+  version: definition.version,
+  translationVersion: definition.translationVersion,
+  scoringVersion: definition.scoringVersion,
+  contentHash: definition.contentHash,
+  questionCount: definition.questions.length,
+})]))
 export const V14_LOCALIZED_RU_PINS=Object.freeze({
-  [cfpb.key]: Object.freeze({
-    id: cfpb.id,
-    locale: cfpb.instrumentLocale,
-    version: cfpb.version,
-    translationVersion: cfpb.translationVersion,
-    scoringVersion: cfpb.scoringVersion,
-    contentHash: cfpb.contentHash,
-    questionCount: cfpb.questions.length,
-  }),
+  ...supplementalRuPins,
   "ipip-attending-to-emotions-10": {
     "id": "6b7d9034-3af3-5422-aae0-cfc7a8b47944",
     "locale": "ru",
