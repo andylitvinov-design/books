@@ -20,7 +20,7 @@ function ComparisonCard({program:p,lang,coach}){
   <span className={styles.art} data-art={p.artId||p.id} aria-hidden="true"/>
   <div className={styles.intro}>
    <Link href={coachCourseLaunchHref(lang,p.id,coach)} prefetch={false} className={styles.select} data-coach-comparison-launch={p.id}>
-    <span className={styles.name}>{p.id==='personality-assessment'?({ru:'Самопознание',en:'Self-discovery',es:'Autoconocimiento'})[lang]:isDeep?deep.title:p.title}</span>
+    <span className={styles.name}>{isDeep?deep.title:p.title}</span>
     <span className={styles.description}>{isDeep?deep.tagline:p.description}</span>
     <ArrowRight className={styles.chevron} size={19} aria-hidden="true"/>
    </Link>
