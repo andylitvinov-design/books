@@ -122,7 +122,8 @@ export default function SexCoachingCard({lang='en'}){
      {pairs.some(p=>p.id===axis.id)&&<span>{t.comparison}: {pairs.find(p=>p.id===axis.id).delta}</span>}
     </div></li>)}</ul>
     {SEX_COACHING_TRACKS.map(track=><details key={track.id} data-sex-coaching-track={track.id}>
-     <summary><strong>{track.title[locale]} · {track.minutes} {t.min}</strong></summary>
+     <summary><strong>{track.title[locale]} · {track.id==='erotic_fantasies'&&<>{track.sessions.length} × </>}{track.minutes} {t.min}{track.id==='erotic_fantasies'&&<> · {locale==='ru'?'планируемая цена':locale==='es'?'precio previsto':'planned price'} US${track.plannedPriceUsd}</>}</strong></summary>
+     {track.id==='erotic_fantasies'&&<p>{locale==='ru'?'Восемь образных игр от мягкого знакомства с удовольствием до личных ценностей и границ. Самостоятельные образовательные упражнения доступны без оплаты; платный курс и AI-диалог пока не открыты.':locale==='es'?'Ocho juegos imaginativos, desde el disfrute cotidiano hasta los valores y límites personales. Las prácticas educativas autoguiadas están disponibles sin pago; el curso de pago y el diálogo con IA aún no están abiertos.':'Eight imaginative games, from everyday enjoyment to personal values and boundaries. Self-guided educational practices are available without payment; paid enrollment and AI dialogue are not open.'}</p>}
      <p>{track.mode==='self_guided_education'?t.daily:t.preview}</p>
      {track.id==='sex_couples'&&<p>{t.individual}</p>}
      <ul className={styles.sessions}>{track.sessions.map((s,i)=><ScenarioDetails key={s.id} scenario={s} lang={locale} t={t} number={i+1}/>)}</ul>
