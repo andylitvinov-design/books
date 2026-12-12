@@ -5,6 +5,7 @@ import {FileText,RefreshCw} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
 import {CHAT_PROTOCOL_LIMIT,validCoachProtocolCard} from '@/lib/app/coach-chat-protocol-cards.mjs'
+import CoachChatTelegram from './coach-chat-telegram'
 import styles from './coach-chat-protocol-cards.module.css'
 
 const COPY={
@@ -58,15 +59,19 @@ export default function CoachChatProtocolCards({accountId,coachId,locale='en',re
  const cards=current.cards.filter(row=>row.state!=='draft'||row.id!==currentDraftId)
  if(current.phase==='locked'||current.phase==='ready'&&!cards.length&&!current.partial)return null
  return <section className={styles.root} data-coach-chat-protocol-cards aria-label={t.heading}>
-  <div className={styles.heading}><strong>{t.heading}</strong><button type="button" aria-label={t.refresh} title={t.refresh} disabled={current.phase==='loading'} onClick={()=>setRetry(n=>n+1)}><RefreshCw size={17} aria-hidden="true"/></button></div>
+  <details className={styles.archive}>
+  <summary>{t.heading}{cards.length?' · '+cards.length:''}</summary>
+  <div className={styles.heading}><span>{t.refresh}</span><button type="button" aria-label={t.refresh} title={t.refresh} disabled={current.phase==='loading'} onClick={()=>setRetry(n=>n+1)}><RefreshCw size={17} aria-hidden="true"/></button></div>
   {current.phase==='loading'&&<p role="status">{t.loading}</p>}
   {current.phase==='error'&&<p role="alert">{t.error} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.refresh}</button></p>}
   {cards.map(row=><article className={styles.card} key={row.id} data-coach-chat-protocol-card={row.state}>
    <FileText size={25} aria-hidden="true"/><div><strong>{t.title}</strong><time dateTime={row.at}>{new Intl.DateTimeFormat(lang,{dateStyle:'medium',timeStyle:'short'}).format(new Date(row.at))}</time><small>{t[row.state]}</small>
     <Link href={protocolPageHref(lang,row.id)+(row.state==='draft'?'':'#protocol-correction')} prefetch={false}>{t.open}</Link>
+    <CoachChatTelegram accountId={accountId} locale={lang} protocolId={row.id}/>
    </div>
   </article>)}
   {current.partial&&<p role="status">{t.partialHistory} <Link href={'/'+lang+'/app/my-coaching-plan?tab=reports'} prefetch={false}>{t.archive}</Link></p>}
   {cards.length>0&&<small>{t.note}</small>}
+  </details>
  </section>
 }

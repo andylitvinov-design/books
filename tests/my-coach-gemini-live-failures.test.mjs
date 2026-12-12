@@ -841,12 +841,15 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
  const host=load('components/my-coach-live-dialogue.jsx'),gate=load('components/my-coach-greeting-gate.jsx')
  const handler=host.slice(host.indexOf('  function acceptGreetingIntent('),host.indexOf('  function enterCoachingFromGreeting('))
  const intent={kind:'acquaintance',courseSessionId:'acquaintance',accountId:'owner',personaId:'mira',courseRunId:null,startVoice:false,textOnly:true}
- for(const [allowed,accountId,startVoice,expected] of [[false,'owner',false,1],[false,'other',false,0],[false,'owner',true,0],[null,'owner',false,0],[true,'owner',false,0]]){
+ for(const [allowed,accountId,startVoice,expected,channelEntry=null] of [
+  [false,'owner',false,1],[false,'other',false,0],[false,'owner',true,0],[null,'owner',false,0],[true,'owner',false,0],
+  [false,'owner',false,0,{kind:'written-chat'}],[false,'owner',false,0,{kind:'resume-call'}],
+ ]){
   const calls=[]
   const accept=runInNewContext(handler+'\nacceptGreetingIntent',{
    protocolOwnerRef:{current:'owner'},draftMountedRef:{current:true},greetingEntered:{current:false},resumeInFlight:{current:false},
    protocolOwnerReady:true,personaId:'mira',courseRunId:null,COACH_ACQUAINTANCE_ID:'acquaintance',clarityCourseId:()=>null,
-   clarityDay:null,initialBusinessCourseId:null,goalTopic:null,entryAccess:{accountId,allowed},
+   clarityDay:null,initialBusinessCourseId:null,goalTopic:null,channelEntry,entryAccess:{accountId,allowed},
    offerFreshSession:(id,options)=>calls.push({id,options}),
   })
   accept({...intent,startVoice})

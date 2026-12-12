@@ -7,7 +7,6 @@ import CourseLanding from './course-landing'
 
 const copy={
   "en": {
-    "title": "Basic Anti-Stress",
     "badge": "Free course",
     "tagline": "Seven Arts of Relaxation",
     "description": "Seven AI coaches guide seven different five-minute relaxation practices: physical support, muscle release, playful attention, sensory savoring, a cognitive pause, regal centering and contemplative stillness. Imagery is optional. There is nothing you have to achieve.",
@@ -32,7 +31,6 @@ const copy={
     ]
   },
   "ru": {
-    "title": "Базовый антистресс",
     "badge": "Бесплатный курс",
     "tagline": "Семь искусств расслабления",
     "description": "Семь ИИ-коучей проведут вас через семь разных пятиминутных практик: телесная опора, мышечное расслабление, игровое переключение внимания, наслаждение чувствами, когнитивная пауза, королевское центрирование и созерцательный покой. Образы необязательны. Здесь не нужно ничего достигать.",
@@ -57,7 +55,6 @@ const copy={
     ]
   },
   "es": {
-    "title": "Antiestrés básico",
     "badge": "Curso gratuito",
     "tagline": "Siete artes de la relajación",
     "description": "Siete prácticas diferentes de cinco minutos: apoyo corporal, relajación muscular, atención lúdica, disfrute sensorial, pausa cognitiva, centrado regio y quietud contemplativa. Las imágenes son opcionales. La voz en directo de esta edición está disponible en ruso e inglés; la versión española está preparada, pero aún no habilitada.",
@@ -82,12 +79,13 @@ const copy={
     ]
   }
 }
-export default function ExpressRelaxCourse({locale='en'}){
+export default function ExpressRelaxCourse({locale='en',coach}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
  const offer=getVisibleCoachPrograms(lang).programs.find(p=>p.id==='express-relax')
  const rows=EXPRESS_RELAX_LESSONS.map(row=>{
   const persona=getCoachPersona(row.coachId),card=variedRestCourseCard(row.coachId,lang)
   return {id:row.id,coachId:row.coachId,methodId:card?.methodId||row.methodId,coachName:localCoachText(persona.name,lang),title:card?.title||row.title[lang],description:card?.description||row.description[lang],href:expressRelaxSessionHref(lang,row.coachId),actionLabel:t.open}
  })
- return <CourseLanding lang={lang} id="express-relax" title={offer.title} badge={t.badge} tagline={t.tagline} description={t.description} price={offer.price} count={rows.length} minutes={EXPRESS_RELAX_LESSONS[0].durationSeconds/60} rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={rows[0].href} startLabel={t.start} steps={t.steps} showExample archiveHref={'/'+lang+'/app/daybook?program=express-relax'} archiveLabel={t.archive}/>
+ const start=rows.find(row=>row.coachId===coach)??rows[0]
+ return <CourseLanding lang={lang} id="express-relax" title={offer.title} badge={t.badge} tagline={t.tagline} description={t.description} price={offer.price} count={rows.length} minutes={EXPRESS_RELAX_LESSONS[0].durationSeconds/60} rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={start.href} startLabel={t.start+' · '+start.coachName} steps={t.steps} showExample archiveHref={'/'+lang+'/app/daybook?program=express-relax'} archiveLabel={t.archive}/>
 }

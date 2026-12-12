@@ -3,7 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getVisibleCoachPrograms,getCoachProgramComparison,COACH_VISIBLE_PROGRAM_IDS} from '../lib/coach-program-comparison.mjs'
-import {coachCourseLaunchHref,getCoachCourseLaunch} from '../lib/coach-course-launch.mjs'
+import {EXPRESS_RELAX_LESSONS} from '../lib/coaching/express-relax.mjs'
+import {expressRelaxSessionHref} from '../lib/coaching/express-relax-completion.mjs'
+import {coachCourseLaunchHref,getCoachCourseLaunch,normalizeLaunchCoach} from '../lib/coach-course-launch.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
@@ -35,7 +37,7 @@ test('six public products show owner-approved formats, preserve historical route
   assert.deepEqual(programs.map(p=>p.durationMinutes),[5,20,20,30,20,null])
   assert.deepEqual(programs.map(p=>p.amount),[0,0,10,50,20,0])
   assert.deepEqual(programs.map(p=>p.available),[true,true,false,false,false,true])
-  assert.equal(programs[0].title,({en:'Basic Anti-Stress',ru:'Базовый антистресс',es:'Antiestrés básico'})[lang])
+  assert.equal(programs[0].title,({en:'Express Relax',ru:'Экспресс-релакс',es:'Relax exprés'})[lang])
   assert.equal(programs[0].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
   assert.equal(programs[1].price,programs[0].price)
   assert.equal(programs[5].price,programs[0].price)
@@ -52,6 +54,35 @@ test('six public products show owner-approved formats, preserve historical route
   for(const id of ['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery','psychosomatics','inner-power','business','love','health'])assert.ok(getCoachCourseLaunch(lang,id))
  }
 })
+test('Express Relax preserves the chosen lesson through both start links without reordering the course',()=>{
+ const page=readFileSync(new URL('../app/[locale]/my-coach/programs/[program]/page.jsx',import.meta.url),'utf8')
+ const course=readFileSync(new URL('../components/express-relax-course.jsx',import.meta.url),'utf8')
+ const shared=readFileSync(new URL('../components/course-landing.jsx',import.meta.url),'utf8')
+ assert.ok(page.includes('<ExpressRelaxCourse locale={locale} coach={normalizeLaunchCoach(query?.coach)}/>'))
+ assert.match(shared,/<SessionLink href=\{startHref\}[^>]*data-course-landing-start/)
+ assert.ok(shared.includes('data-express-landing-finish><SessionLink href={startHref}'))
+ const expression=course.match(/ const start=([^\n]+)/)?.[1]
+ assert.ok(expression)
+ const select=Function('rows','coach','return '+expression)
+ for(const lang of ['ru','en','es']){
+  const {programs}=getVisibleCoachPrograms(lang)
+  const lessons=EXPRESS_RELAX_LESSONS.map(({coachId})=>({coachId,href:expressRelaxSessionHref(lang,coachId)}))
+  const order=lessons.map(row=>row.coachId)
+  for(const coach of order){
+   const item=coachCourseMenuEntries(lang,coach,programs).find(row=>row.id==='express-relax')
+   const query=new URL(item.href,'https://example.test').searchParams
+   const start=select(lessons,normalizeLaunchCoach(query.get('coach')))
+   const href=new URL(start.href,'https://example.test')
+   assert.equal(href.searchParams.get('coach'),coach)
+   assert.equal(href.searchParams.get('expressRelax'),coach)
+   assert.ok(href.pathname.startsWith('/'+lang+'/'))
+  }
+  for(const coach of [undefined,'caesar','not-a-coach',['harry','mira']])
+   assert.equal(select(lessons,normalizeLaunchCoach(coach)),lessons[0])
+  assert.deepEqual(lessons.map(row=>row.coachId),order)
+ }
+})
+
 test('every catalog card is a direct keyboard-accessible localized course link',()=>{
  const jsx=readFileSync(new URL('../components/my-coach-program-comparison.jsx',import.meta.url),'utf8')
  assert.match(jsx,/<Link href=\{coachCourseLaunchHref\(lang,p\.id,coach\)\}[^>]+data-coach-comparison-launch=\{p\.id\}/)
@@ -65,7 +96,8 @@ test('relaxation and psychosomatics courses reuse one mobile landing without cha
  for(const source of [express,deep,psycho,read('self-discovery-course.jsx'),read('inner-power-course.jsx')])assert.match(source,/<CourseLanding /)
  assert.ok(express.includes('EXPRESS_RELAX_LESSONS.map'))
  assert.ok(express.includes('expressRelaxSessionHref(lang,row.coachId)'))
- assert.ok(express.includes('startHref={rows[0].href}'))
+ assert.ok(express.includes('startHref={start.href}'))
+ assert.ok(express.includes("startLabel={t.start+' · '+start.coachName}"))
  assert.ok(deep.includes('if(deep)return <CourseLanding'))
  assert.ok(deep.includes('startHref={startHref}'))
  assert.match(psycho,/<CourseLanding[^>]+ preview /)
@@ -132,6 +164,7 @@ test('coach course sheet has exactly the six owner-approved compact offers and f
    assert.ok(rows.every(r=>r.title&&r.description&&r.art))
    assert.match(rows[0].duration,/^20 /)
    assert.match(rows[1].duration,/^5 /)
+   assert.equal(rows[1].title,programs.find(p=>p.id==='express-relax').title)
    assert.deepEqual(rows.map(r=>r.count),[1,7,1,1,6,8,...STANDARD_SCENARIO_GROUP.sessions.map(()=>1),...STANDARD_PROGRAM_GROUPS.map(g=>g.sessions.length)])
    assert.ok(rows.every(r=>r.summary.split(' · ').length===3))
    assert.match(rows[2].duration,/^10–15 /)

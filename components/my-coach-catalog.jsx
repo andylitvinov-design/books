@@ -189,9 +189,9 @@ const landingCourseGroups = {
   pro:['bright-mind-coaching','personality-assessment'],
 }
 const landingCourseNames = {
-  en:{'express-relax':'Express Relax','basic-coaching':'Express Coaching','advanced-anti-stress':'Advanced Relax'},
-  ru:{'express-relax':'Экспресс-релакс','basic-coaching':'Экспресс-коучинг','advanced-anti-stress':'Глубокий релакс'},
-  es:{'express-relax':'Relax exprés','basic-coaching':'Coaching exprés','advanced-anti-stress':'Relax avanzado'},
+  en:{'basic-coaching':'Express Coaching','advanced-anti-stress':'Advanced Relax'},
+  ru:{'basic-coaching':'Экспресс-коучинг','advanced-anti-stress':'Глубокий релакс'},
+  es:{'basic-coaching':'Coaching exprés','advanced-anti-stress':'Relax avanzado'},
 }
 const landingCourseArt = {
   'express-relax':'lotus','basic-coaching':'stones','advanced-anti-stress':'stones',

@@ -11,7 +11,7 @@ import {safePageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
 test('owner catalog keeps seven distinct course identities in order, with the authored session counts', () => {
   assert.deepEqual(COACH_COURSE_IDS, ['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery','express-relax'])
   assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseTitle(id,'ru')), [
-    'Знакомство','Экспресс-коучинг','Моя цель — от видения к самореализации','Антистресс: опора','Антистресс: ключевые навыки','Диагностика параметров личности','Базовый антистресс'
+    'Знакомство','Экспресс-коучинг','Моя цель — от видения к самореализации','Антистресс: опора','Антистресс: ключевые навыки','Диагностика параметров личности','Экспресс-релакс'
   ])
   assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseDefinition(id).sessionCount), [null,3,8,3,null,16,7])
   assert.deepEqual(CLARITY_COURSE_GROUP.title, coachCourseDefinition('clarity').title)
@@ -34,7 +34,7 @@ test('all localized details and launch destinations preserve course and selected
     for (const id of COACH_COURSE_IDS) {
       assert.ok(coachCourseTitle(id,lang))
       assert.equal(isUnifiedMobileDockAppPath(coachCourseDetailsHref(lang,id)),true)
-      assert.equal(unifiedMobileDockActive(coachCourseDetailsHref(lang,id)),'coach')
+      assert.equal(unifiedMobileDockActive(coachCourseDetailsHref(lang,id)),id==='self-discovery'?'tests':'coach')
       assert.equal(coachCourseDetailsHref(lang,id,'sofia'),root+'/my-coach/programs/'+id+'?coach=sofia')
     }
     assert.equal(coachCourseDetailsHref(lang,'business'),coachCourseDetailsHref(lang,'goal'))

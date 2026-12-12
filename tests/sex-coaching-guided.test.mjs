@@ -8,7 +8,7 @@ import {sexGuidedRequested,sexGuidedChoiceAllowed,sexGuidedMayVisit,sexGuidedRec
 test('every authored session and resource has one direct-only localized adult guest entry',()=>{
  const authored=SEX_COACHING_TRACKS.flatMap(t=>t.sessions.map(s=>s.id)).concat(SEX_COACHING_RESOURCE_OUTLINES.map(r=>r.id))
  assert.deepEqual(SEX_GUIDED_IDS,authored)
- assert.equal(new Set(authored).size,35)
+ assert.equal(new Set(authored).size,43)
  for(const id of authored){
   const key=sexGuidedSchemeKey(id),entry=sexGuidedEntry({start:key}),s=entry.scheme
   assert.equal(entry.catalog.schemes.length,1)

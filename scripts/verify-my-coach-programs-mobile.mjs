@@ -141,7 +141,7 @@ for(const engine of [chromium,webkit]){
     assert.ok(await page.locator('[data-my-coach-real-people]').isVisible())
     assert.equal(await page.locator('[data-my-coach-free-course]').count(),0)
     const programs=page.locator('[data-my-coach-program-details]')
-    assert.equal(await programs.innerText(),({en:'Basic Anti-Stress',ru:'Базовый антистресс',es:'Antiestrés básico'})[lang])
+    assert.equal(await programs.innerText(),({en:'Express Relax',ru:'Экспресс-релакс',es:'Relax exprés'})[lang])
     assert.equal(await page.locator('[data-my-coach-selected-course-details]').getAttribute('href'),'/'+lang+'/my-coach/programs/express-relax')
     assert.equal(await programs.getAttribute('aria-expanded'),'false')
     assert.ok(await page.locator('[data-my-coach-hero]').evaluate(hero=>{
@@ -249,10 +249,19 @@ for(const engine of [chromium,webkit]){
     await assertCourseFirstFold(page,'basic-coaching '+lang+' '+width+'x'+height)
     await page.screenshot({path:out+'/basic-coaching-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
     assert.match(await page.locator('[data-course-landing-start]').first().getAttribute('href'),/clarityDay=1/)
-    for(const [id,count,minutes,price] of [['express-relax',7,3,null],['dreams-coaching',6,20,10],['advanced-anti-stress',8,20,20],['personality-assessment',16,null,null]]){
+    for(const [id,count,minutes,price] of [['express-relax',7,5,null],['dreams-coaching',6,20,10],['advanced-anti-stress',8,20,20],['personality-assessment',16,null,null]]){
      await page.goto(origin+'/'+lang+'/my-coach/programs/'+id+coachQuery,{waitUntil:'domcontentloaded'})
      const view=page.locator('[data-coach-course-launch="'+id+'"]')
      await view.waitFor()
+     if(id==='express-relax'){
+      assert.equal(await view.locator('h1').innerText(),({en:'Express Relax',ru:'Экспресс-релакс',es:'Relax exprés'})[lang])
+      const expected=await view.locator('[data-express-relax-coach="'+selectedCoach+'"]').count()?selectedCoach:'mira'
+      for(const selector of ['[data-course-landing-start]','[data-express-landing-finish] a']){
+       const url=new URL(await view.locator(selector).getAttribute('href'),origin)
+       assert.equal(url.searchParams.get('coach'),expected)
+       assert.equal(url.searchParams.get('expressRelax'),expected)
+      }
+     }
      if(id!=='personality-assessment'){
       await assertCourseFirstFold(page,id+' '+lang+' '+width+'x'+height)
       await page.screenshot({path:out+'/'+id+'-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
