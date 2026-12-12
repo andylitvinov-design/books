@@ -48,7 +48,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftCaptureLimitReached} from '@/lib/coaching/native-draft-journal.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {createNativeEntryRead,createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeEntryRead,createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeClosedProtocolPreview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeVerifiedRawReady} from '@/lib/coaching/native-verified-promotion.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeContinueQuestion,resumeChoiceText,resumeChoiceCue,resumeLiveNavigationCue,resumeAcknowledgementCue,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
@@ -1516,6 +1516,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       setDraftSaveStatus({state:'saved',eventCount:review.recheck.events,reviewed:false,recheck:review.recheck,chunkIds:review.rawEntryIds})
       return
      }
+     // Keep the verified previous answers in History only. The new call
+     // starts with a fresh writer, no prior answers, clock or permissions.
+     rememberPrevious(nativeClosedProtocolPreview(recovery,exactSpec),0)
      recovery={kind:'new'};decision=null;setClosedDraftReview(null)
     }else if(closedRestart){stop(r,'idle');setClosedDraftReview(null);return}
     
