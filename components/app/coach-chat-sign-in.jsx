@@ -10,10 +10,10 @@ const COPY={
  en:['Continue with Google','Opening sign-in…','Could not open sign-in. Please try again.'],
  es:['Continuar con Google','Abriendo el acceso…','No se pudo iniciar sesión. Inténtalo de nuevo.']
 }
-export default function CoachChatSignIn({locale,coachId=null}){
+export default function CoachChatSignIn({locale}){
  const [phase,setPhase]=useState('idle')
  const pending=useRef(false)
- const returnPath=coachChatPath(locale,coachId)
+ const returnPath=coachChatPath(locale)
  if(!returnPath)return null
  const [label,loading,error]=COPY[locale]
  async function signIn(){

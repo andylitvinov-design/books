@@ -76,7 +76,7 @@ test('entry overrides the cinematic hide rule, history cannot push new replies o
 })
 
 test('Google sign-in from Telegram returns to the exact coach or inbox, without private navigation state',async()=>{
- const {safePageAuthReturnPath,pageAuthReturnPath,pageAuthSuccessPath}=await import('../lib/app/page-auth-continuation.mjs')
+ const {safePageAuthReturnPath,pageAuthReturnPath,pageAuthSuccessPath,coachOnboardingPath,coachOnboardingReturn}=await import('../lib/app/page-auth-continuation.mjs')
  const {classifyHolisticHouseNativeAuth}=await import('../lib/native/deep-link-policy.js')
  const action='my-coach-action'
  for(const locale of ['ru','en','es']){
@@ -88,12 +88,20 @@ test('Google sign-in from Telegram returns to the exact coach or inbox, without 
    const success=pageAuthSuccessPath(path,action,locale)
    assert.equal(success,path+'&hh_resume='+action)
    assert.equal(pageAuthReturnPath(success,action,locale),path)
+   const setup=new URL(coachOnboardingPath(path,locale,true),url)
+   assert.equal(coachOnboardingReturn(setup.searchParams),success)
+   assert.ok(!setup.href.includes(id))
    const callback=new URL('holistichouse://auth/callback')
    callback.search=new URLSearchParams({locale,continue:action,returnPath:path,code:'synthetic'})
    assert.equal(classifyHolisticHouseNativeAuth(callback.href).kind,'hh-auth')
    for(const extra of ['&chatDraft='+id,'&recipient=someone','&entry=written-chat','&coach=max','&next=https://example.org','&section=orders','&goalCourse=goal_result','&token=abc']){
     assert.equal(safePageAuthReturnPath(path+extra,action,locale),false)
-    assert.equal(pageAuthReturnPath(path+extra,action,locale),null)
+    // The local resume picker may carry a valid draft, but it must be
+    // stripped from every public callback, even before Cabinet onboarding.
+    const safe=pageAuthReturnPath(path+extra,action,locale)
+    assert.equal(safe,coachId&&extra==='&chatDraft='+id?path:null)
+    assert.ok(!safe?.includes(id))
+    assert.equal(coachOnboardingPath(path+extra,locale),null)
    }
    assert.equal(safePageAuthReturnPath(path,action,locale==='ru'?'en':'ru'),false)
    assert.equal(safePageAuthReturnPath(path,'goal-daybook',locale),false)

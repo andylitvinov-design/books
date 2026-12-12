@@ -19,8 +19,8 @@ import AcquaintanceQuestionVoice,{AcquaintanceDraftDictation,acquaintanceVoiceCo
 import MyPageAcquaintanceReview from '@/components/app/my-page-acquaintance-review'
 import Link from 'next/link'
 import CoachChatProtocolCards from './coach-chat-protocol-cards'
-import CoachChatSignIn from './app/coach-chat-sign-in'
 import CoachChatTelegram from './coach-chat-telegram'
+import MyCoachExpressStart from './my-coach-express-start'
 import dynamic from 'next/dynamic'
 const AntiStressMiniLive=dynamic(()=>import('./anti-stress-mini-live'),{ssr:false})
 import {ArrowLeft,ChevronDown,ArrowRight,Heart,Home,Keyboard,Leaf,Languages,LockKeyhole,MessageCircle,Pencil,Send,ShieldCheck,Sparkles,Target,UserRound,Video,Volume2,Play,LoaderCircle,Zap,Download,Printer,FileText,Maximize2,Minimize2,Pause,PhoneOff,VolumeX,Plus} from 'lucide-react'
@@ -798,6 +798,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         const bootstrap=await readEntry(signal=>appFetch('bootstrap?view=portrait',undefined,'GET',{signal}))
         if(!active||turnsRef.current.length||protocolStartedRef.current)return
         const id=bootstrap?.account?.id
+        if(bootstrap?.account?.onboardingState!=='active'){
+          // Do not start private reads that would turn an incomplete account
+          // into a misleading sign-in failure. The explicit CTA resumes setup.
+          protocolOwnerRef.current=null
+          setProtocolOwnerReady(false)
+          setGreetingIdentity({status:'ready',name:''})
+          return
+        }
         if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){
           setGreetingIdentity({status:'ready',name:''})
           return
@@ -3932,7 +3940,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       <h2>{name} · {writtenChatEntry?({ru:'Чат',en:'Chat',es:'Chat'})[lang]:({ru:'Звонок',en:'Call',es:'Llamada'})[lang]}</h2>
       {writtenChatEntry&&!exactChannelDraftId&&<CoachWrittenChatWelcome personaId={personaId} locale={conversationLang}/>}
       <p>{({ru:'Открытие страницы не отправляет историю внешнему AI и не запускает звонок.',en:'Opening this page does not send history to external AI or start a call.',es:'Abrir esta página no envía el historial a la IA externa ni inicia una llamada.'})[lang]}</p>
-      {!protocolOwnerReady?<>{writtenChatEntry?<CoachChatSignIn locale={lang} coachId={personaId}/>:<Link href={'/'+lang+'/my-page'} prefetch={false}>{({ru:'Войти в личный кабинет',en:'Sign in to your account',es:'Iniciar sesión'})[lang]}</Link>}<button type="button" onClick={retryGreetingIdentity}>{({ru:'Проверить вход',en:'Check sign-in',es:'Comprobar sesión'})[lang]}</button></>:exactChannelDraftId?<>
+      <div hidden={protocolOwnerReady}><MyCoachExpressStart locale={lang} className="" href={channelHref(channelEntry.kind,exactChannelDraftId)}>{({ru:'Войти в личный кабинет',en:'Sign in to your account',es:'Iniciar sesión'})[lang]}</MyCoachExpressStart></div>
+      {!protocolOwnerReady?<button type="button" onClick={retryGreetingIdentity}>{({ru:'Проверить вход',en:'Check sign-in',es:'Comprobar sesión'})[lang]}</button>:exactChannelDraftId?<>
         {resumeError?<p role="alert">{({ru:'Не удалось проверить сохранённый чат.',en:'Could not check the saved chat.',es:'No se pudo verificar el chat guardado.'})[lang]}</p>:resumeBusy||resumeList?.owner!==protocolOwnerRef.current?<p role="status">{({ru:'Проверяем выбранную сессию…',en:'Checking selected session…',es:'Comprobando sesión…'})[lang]}</p>:resumeList.items.length===1?<button type="button" disabled={resumeBusy||greetingIdentity.status==='loading'} onClick={()=>void restorePrivateDraft(resumeList.items[0])}>{({ru:'Открыть сохранённую сессию',en:'Open saved session',es:'Abrir sesión guardada'})[lang]}</button>:<p role="status">{({ru:'Эта сессия недоступна для продолжения.',en:'This session is not available to continue.',es:'Esta sesión no está disponible para continuar.'})[lang]}</p>}
         {resumeError&&<button type="button" onClick={()=>void loadPrivateResume()}>{({ru:'Повторить проверку',en:'Check again',es:'Comprobar de nuevo'})[lang]}</button>}
         {writtenChatEntry&&<Link href={channelHref('written-chat')} prefetch={false}>{({ru:'Начать новый чат',en:'Start a new chat',es:'Iniciar un chat nuevo'})[lang]}</Link>}
