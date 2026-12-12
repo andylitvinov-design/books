@@ -183,18 +183,18 @@ const landingCoachKinds = {
   es:{all:'Todos',relax:'Relax',business:'Negocio',love:'Amor'},
 }
 const landingCourseGroups = {
-  all:['express-relax','basic-coaching'],
+  all:['express-relax','express-coaching'],
   relax:['express-relax','advanced-anti-stress'],
   business:['basic-coaching','dreams-coaching'],
   love:['express-relax','erotic-fantasies'],
 }
 const landingCourseNames = {
-  en:{'basic-coaching':'Express Coaching','advanced-anti-stress':'Advanced Relax','erotic-fantasies':'Love Coaching'},
-  ru:{'basic-coaching':'Экспресс-коучинг','advanced-anti-stress':'Глубокий релакс','erotic-fantasies':'Коучинг любви'},
-  es:{'basic-coaching':'Coaching exprés','advanced-anti-stress':'Relax avanzado','erotic-fantasies':'Coaching de amor'},
+  en:{'erotic-fantasies':'Love Coaching'},
+  ru:{'erotic-fantasies':'Коучинг любви'},
+  es:{'erotic-fantasies':'Coaching de amor'},
 }
 const landingCourseArt = {
-  'express-relax':'lotus','basic-coaching':'stones','advanced-anti-stress':'stones',
+  'express-relax':'lotus','express-coaching':'stones','basic-coaching':'stones','advanced-anti-stress':'stones',
   'dreams-coaching':'mountain','bright-mind-coaching':'mountain','personality-assessment':'lotus','erotic-fantasies':'lotus',
 }
 const landingKindIcons={all:Layers,relax:Flower2,business:BarChart3,love:Heart}
@@ -323,7 +323,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const hw = miraCopy[lang]
   const programs = programLandingCopy[lang]
   const courseCopy = courseSelectorCopy[lang]
-  const {courseOptions,legacyOptions,editorialPreviews=[]} = catalogData
+  const {courseOptions,featuredOptions,legacyOptions,editorialPreviews=[]} = catalogData
   const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : 'express-relax')
   const [courseDirection, setCourseDirection] = useState('all')
   const [courseJoined,setCourseJoined]=useState(false)
@@ -460,7 +460,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     }
   }
   const loveCourse=courseOptions.find(course=>course.id==='erotic-fantasies')
-  const directionCourses=courseDirection==='all'?courseOptions:courseOptions.filter(course=>landingCourseGroups[courseDirection].includes(course.id))
+  const directionCourses=courseDirection==='all'?featuredOptions:featuredOptions.filter(course=>landingCourseGroups[courseDirection].includes(course.id))
   const toggleFavorite = id => setFavorites(current =>
     current.includes(id) ? current.filter(value => value !== id) : [...current, id].slice(-8))
   return <main className={[styles.root,heroStyles.catalogRoot].join(' ')} data-my-coach-catalog lang={lang}>
@@ -533,15 +533,17 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         <div className={heroStyles.programPanel} data-my-coach-program-panel>
           <div className={heroStyles.compactCourseRow} data-my-coach-course-direction={courseDirection}>
             {landingCourseGroups[courseDirection].map(id => {
-              const p = courseOptions.find(course => course.id === id)
+              const p = featuredOptions.find(course => course.id === id)
               if (!p) return null
               const label=landingCourseNames[lang][id]||p.title
+              const href=catalogCourseHref(p,selected.id)
+              const content=<><span className={heroStyles.compactCourseArt} data-art={landingCourseArt[id]} aria-hidden="true"/>
+                <span><strong>{label}</strong><small>{href?p.sessionSummary:p.coachStatuses?.[selected.id]||p.status||courseCopy.soon}</small></span></>
+              if(!href)return <span key={id} className={heroStyles.compactCourseCard} data-my-coach-course-unavailable={id} aria-disabled="true">{content}</span>
               return <Link key={id} className={heroStyles.compactCourseCard}
-                data-my-coach-course-link={id} href={catalogCourseHref(p,selected.id==='mira'?null:selected.id)}
+                data-my-coach-course-link={id} href={href}
                 prefetch={false} aria-label={label+' · '+p.sessionSummary}>
-                <span className={heroStyles.compactCourseArt} data-art={landingCourseArt[id]} aria-hidden="true"/>
-                <span><strong>{label}</strong><small>{p.sessionSummary}</small></span>
-                <ArrowRight size={15} aria-hidden="true"/>
+                {content}<ArrowRight size={15} aria-hidden="true"/>
               </Link>
             })}
           </div>

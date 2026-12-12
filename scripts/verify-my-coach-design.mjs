@@ -201,16 +201,29 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
   assert.equal(await love.innerText(),({en:'Love',ru:'Любовь',es:'Amor'})[locale])
   const before = await hero.boundingBox()
   assert.ok(before, 'Visible portrait')
-  for (const [button, ids] of [[all,['express-relax','basic-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[love,['express-relax','erotic-fantasies']]]) {
+  for (const [button, ids] of [[all,['express-relax','express-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[love,['express-relax','erotic-fantasies']]]) {
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'),'true')
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachCourseLink)),ids)
     for (const id of ids) {
       const link = root.locator('[data-my-coach-course-link="'+id+'"]')
-      assert.equal(new URL(await link.getAttribute('href'),'https://example.invalid').pathname,'/'+locale+'/my-coach/programs/'+id)
+      const courseHref=new URL(await link.getAttribute('href'),'https://example.invalid')
+      assert.equal(courseHref.pathname,id==='express-coaching'?'/'+locale+'/coaching/intake':'/'+locale+'/my-coach/programs/'+id)
+      if(id==='express-coaching'){
+        assert.equal(courseHref.searchParams.get('express'),'1')
+        assert.equal(courseHref.searchParams.get('coach'),await hero.getAttribute('data-my-coach-hero'))
+      }
       const box = await link.boundingBox()
       const currentHero = await hero.boundingBox()
       assert.ok(box && currentHero && box.height>=44 && box.y>=currentHero.y+currentHero.height-2, 'Compact accessible course link below portrait')
+    }
+    if(button===all){
+      const cards=root.locator('[data-my-coach-featured-course]')
+      assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.myCoachFeaturedCourse)),['express-coaching','express-relax','new-year-dream-session','basic-coaching','dreams-coaching','advanced-anti-stress','erotic-fantasies'])
+      const meditation=root.locator('[data-my-coach-featured-course="new-year-dream-session"]')
+      assert.equal(await meditation.locator('a').count(),0)
+      assert.ok(await meditation.locator('[data-my-coach-featured-unavailable]').isDisabled())
+      assert.ok(await root.locator('[data-my-coach-featured-direct="express-coaching"]').count())
     }
     if (button === business) await screenshot()
     if (button === love) {
