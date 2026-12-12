@@ -31,7 +31,7 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
  if(NEW_COACH_OFFER_IDS.includes(program))return <PublicCoachProgramLanding locale={locale} course={launch.course} coach={normalizeLaunchCoach(query?.coach)} variant={query?.variant}/>
  if(program==='inner-power')return <InnerPowerCourse locale={locale}/>
  if(launch.course.previewOnly)return <PsychosomaticsCoursePreview locale={locale}/>
- if(program==='express-relax')return <ExpressRelaxCourse locale={locale}/>
+ if(program==='express-relax')return <ExpressRelaxCourse locale={locale} coach={normalizeLaunchCoach(query?.coach)}/>
  if(program==='self-discovery')return <SelfDiscoveryCourse locale={locale}/>
  if(launch.course.id!==program)permanentRedirect(coachCourseLaunchHref(locale,launch.course.id,query?.coach))
  return <MyCoachCourseLaunch key={locale+':'+program+':'+normalizeLaunchCoach(query?.coach)} launch={launch} initialCoach={normalizeLaunchCoach(query?.coach)}/>

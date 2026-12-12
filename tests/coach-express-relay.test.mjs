@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import test from 'node:test'
+import {getCoachBiography} from '../lib/coaching/coach-biographies.mjs'
 import {readExpressEntry,bindExpressRelay} from '../lib/coaching/coach-express-relay.mjs'
-import {createExpressRelayClient} from '../lib/coaching/clarity-relay-client.mjs'
+import {createExpressRelayClient,connectClarityBrowserRelay} from '../lib/coaching/clarity-relay-client.mjs'
+import {ANALYSIS_VOICE_CONNECTION_MS} from '../lib/coaching/express-analysis-voice-clock.mjs'
 import {attachClarityRelayEntry} from '../lib/coaching/clarity-relay-entry.mjs'
 import {geminiLivePcmMessage} from '../lib/coaching/gemini-live-transport.mjs'
 
@@ -37,6 +39,7 @@ test('the first-party express relay forwards approved PCM, cues at 100s and forc
   assert.equal(provider.sent[0].setup.model,'models/fixture-audio')
   assert.equal(Object.hasOwn(provider.sent[0].setup,'sessionResumption'),false)
   assert.match(provider.sent[0].setup.systemInstruction.parts[0].text,/EXPRESS INTRO CHAT/)
+  assert.ok(provider.sent[0].setup.systemInstruction.parts[0].text.includes(getCoachBiography(selection.personaId).events[0][1]))
   assert.match(provider.sent[0].setup.systemInstruction.parts[0].text,/VOICE DELIVERY PROFILE[^\n]+mira-gemini-en/)
   assert.equal(provider.sent[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Sulafat')
   assert.deepEqual(provider.sent[0].setup.inputAudioTranscription,{languageCodes:['en-US']})
@@ -210,4 +213,48 @@ test('Express forwards reordered and corrected timed speech until the completed 
  assert.equal(f.client.sent.at(-1).serverContent.inputRejected,true)
  assert.equal(f.client.sent.at(-1).serverContent.inputTranscription,undefined)
  f.lane.close()
+})
+
+test('analysis browser watchdog follows the verified private connection deadline, not the old six-minute cutoff',()=>{
+ const start=1700000000000,accountId='00000000-0000-4000-8000-000000000009'
+ for(const [remaining,expected] of [[ANALYSIS_VOICE_CONNECTION_MS,ANALYSIS_VOICE_CONNECTION_MS+5000],[410000,415000],[1200,6200],[9999999,ANALYSIS_VOICE_CONNECTION_MS+5000],[0,null],[-1,null]]){
+  let clock=start,serial=0;const timers=new Map(),closed=[],receipts=[]
+  class BrowserSocket{
+   constructor(){BrowserSocket.instance=this;this.readyState=0;this.bufferedAmount=0;this.sent=[]}
+   send(raw){this.sent.push(JSON.parse(raw))}
+   close(){this.readyState=3;this.onclose?.()}
+   receive(message){this.onmessage({data:JSON.stringify(message)})}
+  }
+  const relay=connectClarityBrowserRelay({
+   selection:{mode:'analysis',sessionId,accountId,personaId:'mira',locale:'en',consent:true,voiceConsent:true,storageConsent:true},
+   explicitPlay:true,isForeground:()=>true,onClock:ack=>{receipts.push(ack);return true},onProvider:()=>{},onClosed:v=>closed.push(v),
+   origin:'https://holistichouse.vercel.app',WebSocketImpl:BrowserSocket,now:()=>clock,
+   schedule:(fn,ms)=>{const key=++serial;timers.set(key,{fn,at:clock+ms,ms});return key},cancel:key=>timers.delete(key),
+   documentTarget:null,windowTarget:null})
+  const socket=BrowserSocket.instance
+  const startup=timers.get(serial)
+  socket.readyState=1;socket.onopen()
+  const entry=timers.get(serial);assert.equal(entry.ms,35000)
+  socket.receive({type:'hh_express_active',sessionId,deadlineAt:start+remaining})
+  assert.equal(receipts.length,1)
+  if(expected===null){assert.equal(relay.snapshot().closed,true);assert.equal(closed[0].terminalVerified,false);continue}
+  assert.equal(timers.get(serial).ms,expected)
+  startup.fn();entry.fn()
+  assert.equal(relay.snapshot().canSendAudio,true)
+  if(remaining===ANALYSIS_VOICE_CONNECTION_MS){
+   clock=start+365000
+   for(const [key,timer] of [...timers])if(timer.at<=clock&&timers.delete(key))timer.fn()
+   assert.equal(relay.snapshot().canSendAudio,true,'still live after the former 365s cutoff')
+   clock=start+remaining
+   socket.receive({type:'hh_express_ended',sessionId})
+   assert.equal(relay.snapshot().closed,true)
+   assert.equal(closed[0].terminalVerified,true)
+   assert.equal(closed[0].status,'time_limit')
+  }else{
+   const timer=timers.get(serial);clock=timer.at;timer.fn()
+   assert.equal(relay.snapshot().closed,true);assert.equal(closed[0].reason,'observation_unverified')
+   assert.equal(closed[0].terminalVerified,false)
+  }
+  assert.equal(closed.length,1)
+ }
 })
