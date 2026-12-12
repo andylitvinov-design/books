@@ -295,6 +295,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const quickEntry=explicitChoice?quickEntries.find(entry=>entry.id===explicitChoice.id):quickEntries.find(entry=>entry.id==='express-coaching'&&entry.href)||quickEntries.find(entry=>entry.href&&!entry.sessions?.length)
  const quickSession=quickEntry?.sessions?.find(session=>session.id===explicitChoice?.sessionId)||(quickEntry?.sessions?.length===1?quickEntry.sessions[0]:null)
  const quickHref=quickSession?.href||(!quickEntry?.sessions?.length?quickEntry?.href:null)
+ // Keep discovery URLs separate from the live Talk action. Unreleased or
+ // unbound courses retain their existing information/analysis entry instead.
+ const quickActionLabel=quickEntry?.id==='express-relax'||quickSession?profileUi.talk:quickEntry?.id==='express-coaching'?({ru:'Начать анализ',en:'Start analysis',es:'Iniciar análisis'})[lang]:({ru:'Подробнее',en:'Details',es:'Detalles'})[lang]
  const quickTitle=quickSession?.title||quickEntry?.title||({ru:'Экспресс-коучинг',en:'Express Coaching',es:'Coaching exprés'})[lang]
  function chooseQuickFormat(id,sessionId){
    const entry=quickEntries.find(item=>item.id===id)
@@ -637,8 +640,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  function showMiniUnavailable(){
    setPrimaryNotice(actions.miniUnavailable)
  }
- async function openRelax(startVoice=false){
-   if((!greetingStarted&&!expressIntent)||entryPending||gate.busy||chosen.current||switching.current)return
+ async function openRelax(startVoice=false,portraitTalk=false){
+   // An explicit Talk click is independent of the archived About me recording.
+   if((!greetingStarted&&!expressIntent&&!portraitTalk)||entryPending||gate.busy||chosen.current||switching.current)return
    if(!accountId){void gate.begin({id:ANTI_STRESS_MINI_SESSION_ID,locale:lang});return}
    if(nativeOwnerPending){setPrimaryNotice(({ru:'Проверяем доступ к голосовому каналу.',en:'Checking access to live voice.',es:'Comprobando acceso a la voz.'})[lang]);return}
    if(openNativeVoice('anti-stress',ANTI_STRESS_MINI_SESSION_ID,startVoice))return
@@ -700,7 +704,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  }
  function startQuickFormat(trusted){
    if(!trusted||!quickHref||entryPending||gate.busy||chosen.current||switching.current)return
+   if(quickEntry?.id==='express-relax'){void openRelax(trusted,true);return}
    if(quickSession){selectModule(quickSession,trusted);return}
+   // These are explicitly labeled analysis/details actions, not Talk.
    // Format selection is not microphone consent, enrollment, or payment.
    // Reuse the verified destination's existing admission flow.
    router.push(quickHref)
@@ -753,7 +759,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
                <button type="button" className={styles.profileTalk} data-coach-access-retry onClick={onRetryAccess}>{accessRetryLabel}</button>
                :writeOnly&&!explicitChoice?
                <button type="button" className={styles.profileTalk} data-coach-profile-chat data-coach-profile-write disabled={entryPending||gate.busy||relaxBusy} onClick={()=>launchAcquaintance(false,true)}><MessageCircle size={23} aria-hidden="true"/><span>{({ru:'Написать',en:'Text chat',es:'Escribir'})[lang]}</span></button>
-               :<button type="button" className={styles.profileTalk} data-coach-profile-chat data-coach-selected-format={quickEntry?.id} disabled={!quickHref||entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-describedby={nativeOwner?'hh-profile-live-voice-notice':undefined} onClick={event=>startQuickFormat(event.nativeEvent.isTrusted)}><MessageCircle size={23} aria-hidden="true"/><span>{profileUi.talk}</span></button>}
+               :<button type="button" className={styles.profileTalk} data-coach-profile-chat data-coach-selected-format={quickEntry?.id} disabled={!quickHref||entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-describedby={nativeOwner?'hh-profile-live-voice-notice':undefined} onClick={event=>startQuickFormat(event.nativeEvent.isTrusted)}><MessageCircle size={23} aria-hidden="true"/><span>{quickActionLabel}</span></button>}
            </div>
          </>}
          {quickLanding&&accessError&&<p className={styles.profileShareStatus} role="alert" data-coach-access-error>{accessMessage}</p>}
