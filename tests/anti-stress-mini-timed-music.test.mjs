@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createNativePracticeMusic,createNativePracticeFallback,NATIVE_PRACTICE_MUSIC_URL} from '../lib/coaching/native-practice-music.mjs'
 import {nativeConsentCaptionSpec} from '../lib/coaching/native-consent-caption.mjs'
-import {createAntiStressGuidedVoicePacer} from '../lib/coaching/anti-stress-guided-voice.mjs'
+import {createAntiStressGuidedVoicePacer,createNativePracticeCueWatchdog} from '../lib/coaching/anti-stress-guided-voice.mjs'
 const turn=(role,text)=>({[role+'Transcription']:{text,finished:true},turnComplete:true})
 test('fresh scoped permission activates timing; actual PCM drain starts quiet time',()=>{
  const p=createAntiStressGuidedVoicePacer('anti_stress_mini','ru',{coachId:'mira',qualityRuntime:true,canStart:()=>true})
@@ -121,4 +121,40 @@ test('native host only starts music and countdown in admitted quiet practice, ne
   assert.equal(r.presentation.practiceQuiet,quiet,label);assert.equal(r.presentation.practicePauseSeconds,quiet?16:null,label)
   if(['unadmitted','pending recovery','resolving recovery','not connected','parked','muted'].includes(label))assert.equal(calls[0][1],false,label)
  }
+})
+
+test('practice cue waits for actual playback, not a silent or caption-only completion',()=>{
+ const w=createNativePracticeCueWatchdog(),cue={realtimeInput:{text:'same cue'}}
+ w.arm(cue,0);assert.equal(w.poll(799,true),null)
+ w.complete(100);assert.equal(w.poll(899,true),null)
+ assert.equal(w.poll(900,false),null)
+ assert.deepEqual(w.poll(901,true),{kind:'retry',cue})
+ w.complete(1000);assert.equal(w.poll(2000,true),null)
+ assert.deepEqual(w.poll(12901,true),{kind:'stalled'})
+ assert.equal(w.isPending(),false)
+})
+test('unresolved provider turn and queued but unplayed audio are never retried',()=>{
+ const w=createNativePracticeCueWatchdog(),cue={realtimeInput:{text:'same cue'}}
+ w.arm(cue,0);assert.equal(w.poll(11000,true),null)
+ assert.deepEqual(w.poll(12000,true),{kind:'stalled'})
+ w.arm(cue,13000);w.noteAudio();w.complete(14000)
+ assert.equal(w.poll(24000,true),null)
+ assert.deepEqual(w.poll(25000,true),{kind:'stalled'})
+})
+test('audible coach return or actual cancellation disarms the cue watchdog',()=>{
+ const w=createNativePracticeCueWatchdog(),cue={realtimeInput:{text:'same cue'}}
+ w.arm(cue,0);w.noteAudio();w.audible();assert.equal(w.poll(13000,true),null)
+ w.arm(cue,14000);w.cancel();assert.equal(w.poll(27000,true),null)
+ assert.equal(w.isPending(),false)
+})
+test('audio-free completion of a pending application cue preserves the admitted pacer for a single retry',()=>{
+ const p=createAntiStressGuidedVoicePacer('anti_stress_mini','ru',{coachId:'mira',qualityRuntime:true,canStart:()=>true})
+ p.observe(turn('input','Ну давай.'),1000,95,205,true)
+ p.noteAudio();p.playbackStart(2000);p.observe({turnComplete:true},3000,97,203);p.playbackEnd(5000)
+ assert.ok(p.nextCue(40000,135,165))
+ p.observe({turnComplete:true},41000,136,164,false,true)
+ assert.equal(p.isActive(),true);assert.equal(p.isQuiet(),false)
+ p.noteAudio();p.playbackStart(42000);p.observe({turnComplete:true},43000,138,162);p.playbackEnd(45000)
+ assert.equal(p.isQuiet(),true)
+ p.cancelActive();assert.equal(p.isActive(),false)
 })
