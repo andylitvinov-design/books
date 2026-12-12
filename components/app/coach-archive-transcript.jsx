@@ -1,7 +1,10 @@
 import {speechTranscriptDisplayRows} from '@/lib/personal-coaching/speech-amendments.mjs'
 import {ordinaryTranscriptFlags,ordinarySavedRecap} from '@/lib/personal-coaching/ordinary-session-intelligence.mjs'
 import {coachCourseProtocolRows,coachStoredScenarioVersion} from '@/lib/coaching/coach-course-protocol-schema.mjs'
+import dynamic from 'next/dynamic'
+import {TAROT_SESSION_ID,TAROT_SELECTION_FIELD_ID} from '@/lib/coaching/coach-tarot-session-id.mjs'
 import styles from './my-coaching-plan.module.css'
+const CoachTarotConfirmedSelection=dynamic(()=>import('../coach-tarot-picker').then(m=>m.CoachTarotConfirmedSelection),{ssr:false})
 
 const copy={
  ru:{correction:'Подтверждённое уточнение расшифровки',original:'Первоначальное распознавание',interrupted:'Ответ перебит (мог быть услышан не полностью)',unavailable:'Уточнения не удалось отобразить. Исходный диалог сохранён.'},
@@ -33,6 +36,8 @@ export default function CoachArchiveTranscript({protocol,locale='en',you,coach,s
   }),{saved:true})}catch{/* original transcript remains available */}
  }
  return <div data-coach-archive-transcript>
+  {saved===true&&protocol.courseSessionId===TAROT_SESSION_ID&&recap.some(row=>row.fieldId===TAROT_SELECTION_FIELD_ID)&&<CoachTarotConfirmedSelection rows={recap.filter(row=>row.fieldId===TAROT_SELECTION_FIELD_ID).map(row=>({id:row.fieldId,status:'confirmed',quote:row.value}))} locale={protocol.locale}/>}
+
   {saved===true&&<details data-coach-private-saved-recap><summary>{i.recap}</summary>
    {recap.length?<dl>{recap.map(row=><div key={row.fieldId}><dt>{row.label}</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.value}<small style={{display:'block'}}>{i.source} #{row.sequence}</small></dd></div>)}</dl>:<p>{i.empty}</p>}
   </details>}

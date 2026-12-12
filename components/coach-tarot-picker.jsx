@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useMemo,useState} from 'react'
-import {TAROT_CARDS,tarotDeckKey,validateTarotDeck,tarotSelection,tarotCardMatches,tarotPositions,tarotDiscussionDraft} from '@/lib/coaching/coach-tarot-catalog.mjs'
+import {TAROT_CARDS,tarotDeckKey,validateTarotDeck,tarotSelection,tarotCardMatches,tarotPositions,tarotDiscussionDraft,tarotCheckpointAnswer,readTarotCheckpointAnswer,TAROT_DECKS} from '@/lib/coaching/coach-tarot-catalog.mjs'
 import styles from './coach-tarot-picker.module.css'
 const copy={
  ru:{title:'Карты Таро',deck:'Колода',count:'Количество',search:'Найти карту',all:'Все',major:'Старшие',wands:'Жезлы',cups:'Кубки',swords:'Мечи',pentacles:'Пентакли',close:'Свернуть',insert:'Вставить в диалог',hint:'Выберите конкретные карты. Коуч разберёт их символику, не предсказывая будущее.',loading:'Загружаем колоды…',error:'Колоды недоступны.',retry:'Повторить',empty:'Нет доступных колод',clear:'Сбросить выбор',noResults:'Карты не найдены',selected:'Выбрано'},
@@ -27,7 +27,7 @@ function CardFace({card,deck}){
   <path d="M35 134h30" stroke={colors.ink}/>
  </svg>
 }
-function Picker({accountId,locale,disabled,onDraft,onClose,placement}){
+function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,visible}){
  const t=copy[locale]||copy.en
  const [catalog,setCatalog]=useState(null),[error,setError]=useState(false),[attempt,setAttempt]=useState(0),[key,setKey]=useState(''),[count,setCount]=useState(3),[selected,setSelected]=useState([]),[query,setQuery]=useState(''),[group,setGroup]=useState('all')
  useEffect(()=>{
@@ -42,8 +42,10 @@ function Picker({accountId,locale,disabled,onDraft,onClose,placement}){
  },[accountId,attempt])
  const deck=catalog?.decks.find(d=>tarotDeckKey(d)===key)
  const cards=useMemo(()=>TAROT_CARDS.filter(c=>(group==='all'||(group==='major'?c.arcana==='major':c.suit===group))&&tarotCardMatches(c,query,locale)),[group,query,locale])
- const message=deck?tarotDiscussionDraft({deck,selected,count,locale}):null
- return <section className={styles.panel} data-coach-tarot-picker data-placement={placement} aria-label={t.title}>
+ const message=deck?(purpose==='checkpoint'?tarotCheckpointAnswer:tarotDiscussionDraft)({deck,selected,count,locale}):null
+ const meaningLabel=({ru:'Традиционная символика',en:'Traditional symbolism',es:'Simbolismo tradicional'})[locale]
+ const insertLabel=purpose==='checkpoint'?({ru:'Использовать выбранные карты',en:'Use selected cards',es:'Usar cartas elegidas'})[locale]:t.insert
+ return <section className={styles.panel} data-coach-tarot-picker data-placement={placement} hidden={!visible} aria-label={t.title}>
   <header><strong>{t.title}</strong><button type="button" aria-label={t.close} onClick={onClose}>×</button></header>
   {error?<div role="status">{t.error} <button type="button" onClick={()=>{setError(false);setCatalog(null);setSelected([]);setAttempt(v=>v+1)}}>{t.retry}</button></div>:!catalog?<p role="status">{t.loading}</p>:!deck?<p>{t.empty}</p>:<>
    <div className={styles.controls}><label>{t.deck}<select value={key} disabled={disabled} onChange={e=>{setKey(e.target.value);setSelected([])}}>{catalog.decks.map(d=><option key={tarotDeckKey(d)} value={tarotDeckKey(d)}>{d.title[locale]}</option>)}</select></label><label>{t.count}<select value={count} disabled={disabled} onChange={e=>{setCount(Number(e.target.value));setSelected([])}}>{[1,3,5].map(n=><option key={n} value={n}>{n}</option>)}</select></label></div>
@@ -53,11 +55,21 @@ function Picker({accountId,locale,disabled,onDraft,onClose,placement}){
    <div className={styles.selected} aria-live="polite"><span>{t.selected} {selected.length}/{count}</span>{selected.length>0&&<button type="button" disabled={disabled} onClick={()=>setSelected([])}>{t.clear}</button>}</div>
    {selected.length>0&&<div className={styles.chosen}>{selected.map((id,i)=>{const c=TAROT_CARDS.find(x=>x.id===id);return <button key={id} type="button" disabled={disabled} onClick={()=>setSelected(old=>tarotSelection(old,id,count)||old)}><small>{tarotPositions(locale,count)[i]}</small><CardFace card={c} deck={deck}/><span>{c.title[locale]} ×</span></button>})}</div>}
    <div className={styles.grid}>{cards.map(c=>{const index=selected.indexOf(c.id);return <button type="button" key={c.id} disabled={disabled||index<0&&selected.length===count} aria-pressed={index>=0} aria-label={c.title[locale]} onClick={()=>setSelected(old=>tarotSelection(old,c.id,count)||old)}><CardFace card={c} deck={deck}/><span>{c.title[locale]}</span>{index>=0&&<b>{index+1}</b>}</button>})}{!cards.length&&<p>{t.noResults}</p>}</div>
-   <button className={styles.submit} type="button" disabled={disabled||!message} onClick={()=>{if(message&&onDraft(message)===true)onClose()}}>{t.insert}</button>
+   {selected.length===count&&<details className={styles.meanings}><summary>{meaningLabel}</summary>{selected.map((id,i)=>{const c=TAROT_CARDS.find(x=>x.id===id);return <p key={id}><strong>{tarotPositions(locale,count)[i]} · {c.title[locale]}</strong> — {c.meaning[locale]}</p>})}</details>}
+   <button className={styles.submit} type="button" disabled={disabled||!message} onClick={()=>{if(message&&onDraft(message)===true)onClose()}}>{insertLabel}</button>
   </>}
  </section>
 }
-export default function CoachTarotLauncher({accountId,locale='en',disabled=false,onDraft,placement='inline'}){
- const [open,setOpen]=useState(false),t=copy[locale]||copy.en
- return <><button type="button" className={styles.launcher} data-coach-tarot-entry disabled={disabled} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{t.title}</button>{open&&<Picker accountId={accountId} locale={locale} disabled={disabled} onDraft={onDraft} onClose={()=>setOpen(false)} placement={placement}/>}</>
+export default function CoachTarotLauncher({accountId,locale='en',disabled=false,onDraft,placement='inline',purpose='dialogue'}){
+ const [open,setOpen]=useState(false),[opened,setOpened]=useState(false),t=copy[locale]||copy.en
+ return <><button type="button" className={styles.launcher} data-coach-tarot-entry disabled={disabled} aria-expanded={open} onClick={()=>{setOpened(true);setOpen(v=>!v)}}>{t.title}</button>{opened&&<Picker accountId={accountId} locale={locale} disabled={disabled} onDraft={onDraft} onClose={()=>setOpen(false)} placement={placement} purpose={purpose} visible={open}/>}</>
+}
+// Only render exact reviewed client choices. Retain the recorded deck identity;
+// never substitute a newer edition or claim an unverified artwork is historical.
+export function CoachTarotConfirmedSelection({rows,locale='en'}){
+ const row=Array.isArray(rows)?rows.find(r=>r.id==='module_tarot_session_v1_cards'&&r.status==='confirmed'):null
+ const result=readTarotCheckpointAnswer(row?.quote,locale)
+ if(!result)return null
+ const deck=TAROT_DECKS.find(d=>d.id===result.deckId&&d.version===result.deckVersion)
+ return <section className={styles.confirmed} data-coach-tarot-confirmed><strong>{({ru:'Подтверждённый выбор карт',en:'Confirmed card choice',es:'Elección de cartas confirmada'})[locale]}</strong><small>{result.deckId}@{result.deckVersion}</small><div className={styles.confirmedGrid}>{result.cards.map(c=><figure key={c.id}>{deck&&<CardFace card={TAROT_CARDS.find(x=>x.id===c.id)} deck={deck}/>}<figcaption><small>{c.position}</small><br/>{c.title}</figcaption></figure>)}</div></section>
 }
