@@ -1,5 +1,7 @@
 'use client'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
+import {coachOnboardingReturn} from '@/lib/app/page-auth-continuation.mjs'
+import {createJournalSessionGuard} from '@/lib/app/daybook-session-guard.mjs'
 import { TraumaFrontMatter, TraumaSectionInstructions } from './trauma-administration'
 import { hasTraumaAdministration, traumaContextReady } from '@/lib/assessments/trauma-administration'
 import { canAutoContinueSave, savedResourcePath } from '@/lib/app/client-handoff'
@@ -320,6 +322,11 @@ export default function AppWorkspace({ locale, path = [] }) {
       channel = new BroadcastChannel('hh-app-session')
       channel.onmessage = (e) => {
         if (e.data === 'signed-out') {
+          loadEpoch.current += 1
+          setInstallOfferAccountId(null)
+          setSavedInstallContext(false)
+          pendingSaveInstallAccountId.current = null
+          savedExitDestination.current = null
           retestLifetime.current.epoch += 1
           clearCabinetBootstrapCache()
           setData(null)
@@ -338,6 +345,7 @@ export default function AppWorkspace({ locale, path = [] }) {
         }
       },
       hide = () => {
+        loadEpoch.current += 1
         retestLifetime.current.epoch += 1
         clearCabinetBootstrapCache()
         setData(null)
@@ -351,6 +359,41 @@ export default function AppWorkspace({ locale, path = [] }) {
       window.removeEventListener('pagehide', hide)
     }
   }, [load, router])
+  // A different tab can change the session without a sign-out broadcast.
+  // Keep the editor mounted, but hide private values until its owner is verified.
+  const formOwner = page === 'settings' || data?.account?.onboardingState === 'new'
+    ? data?.account?.id : null
+  const [formLocked, setFormLocked] = useState(false)
+  const formGuard = useRef(null)
+  useEffect(() => {
+    if (!formOwner) { setFormLocked(false); return }
+    const guard = createJournalSessionGuard(
+      () => appFetch('auth/status?view=my-coach', undefined, 'GET', { accountId: formOwner }),
+      formOwner, {
+        lock: () => setFormLocked(true),
+        ready: () => setFormLocked(false),
+        invalid: () => {
+          setData(null)
+          setState('loading')
+          void load()
+        },
+        unavailable: () => setFormLocked('retry'),
+      },
+    )
+    formGuard.current = guard
+    const verify = () => {
+      if (document.visibilityState === 'hidden') guard.suspend()
+      else void guard.verify()
+    }
+    if (document.visibilityState === 'hidden') guard.suspend()
+    else setFormLocked(false)
+    document.addEventListener('visibilitychange', verify)
+    return () => {
+      guard.dispose()
+      formGuard.current = null
+      document.removeEventListener('visibilitychange', verify)
+    }
+  }, [formOwner, load, setData, setState])
   function completeSaveContinuation(destination){
     // After onboarding from a report, wait for server-confirmed Save before
     // offering installation. Existing users continue directly to the result.
@@ -473,6 +516,8 @@ export default function AppWorkspace({ locale, path = [] }) {
     } catch (e) {
       setError(e)
     } finally {
+      loadEpoch.current += 1
+      retestLifetime.current.epoch += 1
       goSignedOut(setData)
       setInstallOfferAccountId(null)
       setSavedInstallContext(false)
@@ -796,7 +841,10 @@ export default function AppWorkspace({ locale, path = [] }) {
     <PostSignupInstallOffer key={'install:'+data.account.id} locale={locale}
       visible={data.account.onboardingState==='active' && installOfferAccountId===data.account.id}
       context={savedInstallContext ? 'saved' : 'signup'} onDismiss={dismissInstallOffer} />
-    <main className={documentReader ? 'hh-app hh-app--document-reader' : practiceInner ? 'hh-app hh-app--practice-inner' : page === 'portrait' ? 'hh-app hh-app--profile' : courseLanding ? 'hh-app hh-app--course-index' : 'hh-app'} data-cabinet-theme={documentReader ? undefined : cabinetTheme} data-profile-page-shell={page === 'portrait' ? 'life' : undefined}>
+    {formOwner && formLocked && <p role="status">{formLocked === 'retry'
+      ? <button type="button" onClick={() => void formGuard.current?.verify()}>{c.retry}</button>
+      : c.loading}</p>}
+    <main style={formOwner && formLocked ? { display: 'none' } : undefined} className={documentReader ? 'hh-app hh-app--document-reader' : practiceInner ? 'hh-app hh-app--practice-inner' : page === 'portrait' ? 'hh-app hh-app--profile' : courseLanding ? 'hh-app hh-app--course-index' : 'hh-app'} data-cabinet-theme={documentReader ? undefined : cabinetTheme} data-profile-page-shell={page === 'portrait' ? 'life' : undefined}>
       {!documentReader && !practiceInner && page !== 'portrait' && !courseLanding && <header className="hh-header">
         <Link href={root} prefetch={false} className="hh-brand">
           Holistic House<span>{nav.find(item => navIsActive(item.id))?.label || c.account}</span>
@@ -839,12 +887,17 @@ export default function AppWorkspace({ locale, path = [] }) {
         </nav>
       )}
       {data.account.onboardingState !== 'active' ? (
-        <Preferences data={data} locale={locale} onboarding onDone={async()=>{
+        <Preferences key={data.account.id} data={data} locale={locale} onboarding onDone={async()=>{
           // Only a successful server-authenticated bootstrap after consent
           // completion can offer installation. Never show it on failed login,
           // unfinished onboarding, or a stale/different account.
           const fresh=await load()
           if(fresh?.account?.onboardingState==='active'&&fresh.account.id===data.account.id){
+            const coachReturn=page==='portrait'&&coachOnboardingReturn(searchParams)
+            if(coachReturn){
+              window.location.replace(coachReturn)
+              return
+            }
             // First-time phone Messenger entry: return to the selected master
             // only AFTER the existing consent is saved by the verified user.
             if(page==='portrait'&&searchParams.get('afterSignIn')==='clarity'){
@@ -1018,7 +1071,7 @@ export default function AppWorkspace({ locale, path = [] }) {
               <ProfileSettingsDisclosure id="hh-settings-account"
                 title={locale === 'ru' ? 'Аккаунт и личные данные' : locale === 'es' ? 'Cuenta y datos' : 'Account & personal data'}
                 subtitle={locale === 'ru' ? 'Имя, язык, часовой пояс и вход' : 'Name, language, time zone and sign-in'}>
-                <Preferences data={data} locale={locale} onDone={load} />
+                <Preferences key={data.account.id} data={data} locale={locale} onDone={load} />
                 {!nativeApp && <AccountLoginMethods key={'oauth:'+data.account.id}
                   accountId={data.account.id} locale={locale}/>}
               </ProfileSettingsDisclosure>
@@ -1041,10 +1094,12 @@ export default function AppWorkspace({ locale, path = [] }) {
                 {nativeApp
                   ? <NativeMessageNotifications key={'native:'+data.account.id} accountId={data.account.id} locale={locale}/>
                   : <NotificationSettings key={"push:" + data.account.id} accountId={data.account.id} locale={locale} />}
-                <Privacy
+                <Privacy key={data.account.id} accountId={data.account.id}
                   locale={locale}
                   logout={logout}
                   onDeleted={() => {
+                    loadEpoch.current += 1
+                    retestLifetime.current.epoch += 1
                     goSignedOut(setData)
                     setDeleted(true)
                   }}
@@ -1306,12 +1361,24 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(null),
     [saved, setSaved] = useState(false)
+  const accountId = data.account.id
+  const revision = useRef(data.account.preferencesRevision)
+  const pending = useRef(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const change = (key, value) => {
     setSaved(false)
+    setError(null)
     setValues((v) => ({ ...v, [key]: value }))
   }
   async function submit(e) {
     e.preventDefault()
+    if (pending.current) return
+    pending.current = true
+    setSaved(false)
     setBusy(true)
     setError(null)
     try {
@@ -1325,16 +1392,31 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
             uiLocale: locale,
             timezone: localZone(),
           }
-        : Object.fromEntries(
-            Object.entries(values).filter(([k]) => !['adult', 'necessary'].includes(k)),
-          )
-      await appFetch(onboarding ? 'onboarding' : 'preferences', body)
+        : {
+            displayName: values.displayName.trim(),
+            timezone: values.timezone.trim(),
+            goal: values.goal,
+            uiLocale: values.uiLocale,
+            marketing: values.marketing,
+            expectedRevision: revision.current,
+          }
+      const result = await appFetch(onboarding ? 'onboarding' : 'preferences', body, 'POST', { accountId })
+      if (!mounted.current) return
+      if (onboarding ? result?.id !== accountId || result.onboardingState !== 'active'
+        : result?.saved !== true || result?.accountId !== accountId || !result?.preferencesRevision)
+        throw new Error('UNCONFIRMED_SAVE')
+      const fresh = await onDone()
+      if (onboarding || !mounted.current || !fresh) return
+      if (fresh.account.id !== accountId || fresh.account.preferencesRevision !== result.preferencesRevision)
+        throw Object.assign(new Error('REVISION_CONFLICT'), { code: 'REVISION_CONFLICT' })
+      revision.current = fresh.account.preferencesRevision
+      setValues(v => ({ ...v, displayName: fresh.account.displayName, timezone: fresh.account.timezone }))
       setSaved(true)
-      await onDone()
     } catch (e) {
-      setError(e)
+      if (mounted.current) setError(e)
     } finally {
-      setBusy(false)
+      pending.current = false
+      if (mounted.current) setBusy(false)
     }
   }
   return (
@@ -1346,12 +1428,12 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
           <>
             <label>
               {c.name}
-              <input value={values.displayName || ''} maxLength={120}
+              <input disabled={busy} value={values.displayName || ''} maxLength={120}
                 onChange={(e) => change('displayName', e.target.value)} autoComplete="name" />
             </label>
             <label>
               {c.goal}
-              <select value={values.goal} onChange={(e) => change('goal', e.target.value)}>
+              <select disabled={busy} value={values.goal} onChange={(e) => change('goal', e.target.value)}>
                 {['explore','body','relationships','resource','business'].map(key => (
                   <option value={key} key={key}>{c[key]}</option>
                 ))}
@@ -1363,7 +1445,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
           <>
             <label>
               {c.name}
-              <input
+              <input disabled={busy}
                 value={values.displayName}
                 maxLength={120}
                 onChange={(e) => change('displayName', e.target.value)}
@@ -1372,7 +1454,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
             </label>
             <label>
               {c.timezone}
-              <input
+              <input disabled={busy}
                 value={values.timezone}
                 required
                 maxLength={100}
@@ -1381,14 +1463,14 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
             </label>
             <label>
               Language / Язык
-              <select value={values.uiLocale} onChange={(e) => change('uiLocale', e.target.value)}>
+              <select disabled={busy} value={values.uiLocale} onChange={(e) => change('uiLocale', e.target.value)}>
                 <option value="en">English</option>
                 <option value="ru">Русский</option>
               </select>
             </label>
             <label>
               {c.goal}
-              <select value={values.goal} onChange={(e) => change('goal', e.target.value)}>
+              <select disabled={busy} value={values.goal} onChange={(e) => change('goal', e.target.value)}>
                 {['explore', 'body', 'relationships', 'resource', 'business'].map((key) => (
                   <option value={key} key={key}>
                     {c[key]}
@@ -1401,7 +1483,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
         {onboarding && (
           <>
             <label className="hh-check">
-              <input
+              <input disabled={busy}
                 type="checkbox"
                 checked={values.adult}
                 onChange={(e) => change('adult', e.target.checked)}
@@ -1410,7 +1492,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
               {c.adult}
             </label>
             <label className="hh-check">
-              <input
+              <input disabled={busy}
                 type="checkbox"
                 checked={values.necessary}
                 onChange={(e) => change('necessary', e.target.checked)}
@@ -1422,7 +1504,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
         )}
         {!onboarding && (
           <label className="hh-check">
-            <input
+            <input disabled={busy}
               type="checkbox"
               checked={values.marketing}
               onChange={(e) => change('marketing', e.target.checked)}
@@ -1434,7 +1516,13 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
           {busy ? c.saving : onboarding ? c.continue : c.save}
         </button>
         {saved && <p role="status">{c.saved}</p>}
-        {error && <p role="alert">{message(error, c)}</p>}
+        {error && <p role="alert">{error.code === 'ACCOUNT_CHANGED'
+          ? (locale === 'ru' ? 'Аккаунт изменился. Обновите страницу.' : 'Your account changed. Reload this page.')
+          : error.code === 'INVALID_TIMEZONE'
+            ? (locale === 'ru' ? 'Проверьте часовой пояс. Например, America/Toronto.' : 'Check your time zone, for example America/Toronto.')
+            : message(error, c)}</p>}
+        {['REVISION_CONFLICT', 'ACCOUNT_CHANGED'].includes(error?.code) &&
+          <button type="button" onClick={() => window.location.reload()}>{c.reload}</button>}
       </form>
     </section>
   )
@@ -4434,17 +4522,23 @@ function RequestForm({ service, locale, data, close, onDone }) {
     </section>
   )
 }
-function Privacy({ locale, logout, onDeleted }) {
+function Privacy({ accountId, locale, logout, onDeleted }) {
   const c = COPY[locale],
     [error, setError] = useState(null),
     [busy, setBusy] = useState(false),
     [confirm, setConfirm] = useState(''),
     [opened, setOpened] = useState(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   async function exportData() {
     setBusy(true)
     try {
-      const data = await appFetch('export'),
-        url = URL.createObjectURL(
+      const data = await appFetch('export', undefined, 'GET', { accountId })
+      if (!mounted.current || document.visibilityState === 'hidden') return
+      const url = URL.createObjectURL(
           new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
         ),
         a = document.createElement('a')
@@ -4462,8 +4556,8 @@ function Privacy({ locale, logout, onDeleted }) {
     e.preventDefault()
     setBusy(true)
     try {
-      await appFetch('deletion', { confirmation: confirm })
-      onDeleted()
+      await appFetch('deletion', { confirmation: confirm }, 'POST', { accountId })
+      if (mounted.current) onDeleted()
     } catch (e) {
       setError(e)
     } finally {
