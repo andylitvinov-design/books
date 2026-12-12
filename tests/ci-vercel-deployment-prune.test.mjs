@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {RETAIN_DAYS, RETAIN_READY, deploymentId, appendRollbackEvidencePage, eligibleForDelete, protectedDeploymentIds} from '../scripts/ci-vercel-deployment-prune.mjs';
+import {RETAIN_DAYS, RETAIN_READY_DAYS, RETAIN_READY, deploymentId, appendRollbackEvidencePage, eligibleForDelete, protectedDeploymentIds} from '../scripts/ci-vercel-deployment-prune.mjs';
 
 const now = 1794590000000;
 const project = 'prj_4jAwcx6lrKyUKZ3R9vgC5xwwyC0b';
@@ -26,15 +26,28 @@ test('keep six READY versions (LIVE plus five rollbacks) and six newest deployme
     /INSUFFICIENT_ROLLBACK_EVIDENCE/);
 });
 
+test('keep READY chunks for 48h even beyond six rollbacks and unsuccessful builds for 24h', () => {
+  const opts = {now, protectedIds: protectedDeploymentIds(history), liveId: history[0].id, assignedAliases: []};
+  assert.equal(RETAIN_DAYS, 1);
+  assert.equal(RETAIN_READY_DAYS, 2);
+  for (const [readyState, hours] of [['READY', 48], ['ERROR', 24], ['CANCELED', 24]]) {
+    const cutoff = now - hours * 3600000;
+    for (const [timestamp, expected] of [[cutoff + 1, false], [cutoff, true], [cutoff - 1, true]]) {
+      const detail = make(87, {readyState, createdAt: timestamp});
+      const listed = make(88, {readyState: undefined, state: readyState, created: timestamp});
+      assert.equal(eligibleForDelete(detail, opts), expected, readyState + ' createdAt');
+      assert.equal(eligibleForDelete(listed, opts), expected, readyState + ' created');
+    }
+  }
+  assert.equal(eligibleForDelete(make(89, {created: now - 86400000}), opts), false);
+  assert.equal(eligibleForDelete(make(90, {created: undefined}), opts), false);
+  assert.equal(eligibleForDelete(make(91), {...opts, now: NaN}), false);
+});
+
 test('delete only old, currently unaliased, exact-project production deployments', () => {
   const protectedIds = protectedDeploymentIds(history);
   const opts = {now, protectedIds, liveId: history[0].id, assignedAliases: []};
-  assert.equal(RETAIN_DAYS, 1, 'one-day retention with LIVE plus five READY rollbacks protected');
   assert.equal(eligibleForDelete(history[31], opts), true);
-  assert.equal(eligibleForDelete(make(87, {created: now - RETAIN_DAYS * 86400000 + 1}), opts), false,
-    'a deployment newer than one day is never deleted');
-  assert.equal(eligibleForDelete(make(88, {created: now - RETAIN_DAYS * 86400000}), opts), true,
-    'exactly one day old and unassigned is eligible only outside rollback set');
   assert.equal(eligibleForDelete(make(81, {alias: ['holistichouse.vercel.app']}), opts), true,
     'stale historical aliases are not current assignments');
   const cases = {

@@ -1,5 +1,6 @@
 // Owner-authorized cost-control cleanup runs from the trusted six-hour job or manual dispatch.
-// Retention is 1 day; protect current LIVE, newest 6 READY (LIVE + 5 rollbacks) and newest 6 deployments.
+// Keep READY deployments for at least 48h and unsuccessful ones for 24h.
+// Always protect LIVE, newest 6 READY (LIVE + 5 rollbacks) and newest 6 deployments.
 // Fail closed if any project, current aliases or rollback evidence is unclear.
 const TEAM = 'team_OSf690d0nxRHWVMXCElA8i95';
 const PROJECT = 'prj_4jAwcx6lrKyUKZ3R9vgC5xwwyC0b';
@@ -8,6 +9,7 @@ const LIVE_ALIAS = 'holistichouse.vercel.app';
 const ORIGIN = 'https://api.vercel.com';
 const DAY = 86400000;
 export const RETAIN_DAYS = 1;
+export const RETAIN_READY_DAYS = 2;
 export const RETAIN_READY = 6;
 const MAX_DELETE = 35;
 const MAX_PAGES = 5;
@@ -22,6 +24,14 @@ export function deploymentId(value) {
 const state = d => d.readyState || d.state || null;
 const projectId = d => d.projectId ?? d.project?.id;
 const stamp = d => Number(d.createdAt ?? d.created);
+// Deployment-pinned chunks still serve open pages after a new release. The
+// deployment API gives a creation time, not a reliable last-unaliased time.
+function pastRetention(d, now) {
+  const created = stamp(d);
+  const days = state(d) === 'READY' ? RETAIN_READY_DAYS : RETAIN_DAYS;
+  return Number.isSafeInteger(now) && Number.isSafeInteger(created)
+    && created > 0 && created <= now - days * DAY;
+}
 const isExpectedSource = d => d.meta?.githubOrg === 'andylitvinov-design'
   && d.meta?.githubRepo === 'books'
   && d.meta?.githubCommitRef === BRANCH
@@ -75,12 +85,9 @@ export function eligibleForDelete(d, {now, liveId, protectedIds, assignedAliases
     || projectId(d) !== PROJECT || d.target !== 'production'
     || !isExpectedSource(d) || !['READY','ERROR','CANCELED'].includes(state(d)))
     return false;
-  const created = stamp(d);
-  if (!Number.isSafeInteger(created) || created <= 0 || created > now - RETAIN_DAYS * DAY)
-    return false;
+  if (!pastRetention(d, now)) return false;
   // The detail.alias field is historical, not proof of a CURRENT assignment.
   // Fail closed unless the dedicated Vercel aliases endpoint confirms zero active aliases.
-  // One-day cleanup still retains six successful READY versions.
   // Vercel marks historic READY deployments as rollback candidates even after
   // they fall outside our retention window. Protect the six newest READY builds
   // in protectedDeploymentIds instead of preventing *all* old READY cleanup.
@@ -150,6 +157,7 @@ async function main() {
   const liveId = await verifiedLiveId(token);
   protectedIds.add(liveId);
 
+  // Keep scanning from 24h so ERROR and CANCELED eligibility is unchanged.
   let until = now - RETAIN_DAYS * DAY;
   let scanned = 0;
   let eligible = 0;
@@ -169,6 +177,9 @@ async function main() {
       seen.add(id);
       scanned++;
       if (protectedIds.has(id) || id === liveId) continue;
+      // This list shortcut can only skip a deployment. Eligibility still
+      // requires checked v13 detail and current aliases before deletion.
+      if (state(item) === 'READY' && !pastRetention(item, now)) continue;
       const detail = await request(token, '/v13/deployments/' + id);
       const aliases = await assignedAliases(token, id);
       if (!eligibleForDelete(detail, {now, liveId, protectedIds, assignedAliases: aliases})) continue;
@@ -191,7 +202,8 @@ async function main() {
   }
   console.log('HH_VERCEL_PRUNE mode=' + mode + ' scanned=' + scanned
     + ' eligible=' + eligible + ' deleted=' + deleted
-    + ' preserve_ready>=' + RETAIN_READY + ' age_days=' + RETAIN_DAYS);
+    + ' preserve_ready>=' + RETAIN_READY + ' age_days=' + RETAIN_DAYS
+    + ' ready_age_days=' + RETAIN_READY_DAYS);
   if (mode !== 'apply') console.log('Dry-run only. No deployment deleted.');
 }
 
