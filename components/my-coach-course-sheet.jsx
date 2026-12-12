@@ -98,7 +98,7 @@ function CourseCatalog({programs,lang,personaId,onPurchase,newYearEntry}){
     const label=t.details+' · '+entry.title
     return <article className={styles.catalogRow} key={entry.id} data-coach-course-menu-item={entry.id}>
       <span className={covers.art} data-art={entry.art} aria-hidden="true"/>
-      <div className={styles.catalogText}><h4>{entry.title}</h4><p>{entry.description}</p><small>{[entry.duration,entry.status].filter(Boolean).join(' · ')}</small></div>
+      <div className={styles.catalogText}><h4>{entry.title}</h4><p>{entry.description}</p><small>{[entry.duration,entry.priceLabel,entry.status].filter(Boolean).join(' · ')}</small></div>
       {entry.href?(entry.id==='express-coaching'?
         <a className={styles.topics} data-coach-course-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)} aria-label={label}><ChevronRight size={18} aria-hidden="true"/></a>:
         paidPreview?<button type="button" className={styles.catalogAction} aria-label={label} aria-haspopup="dialog" data-coach-course-purchase-trigger={course.id} onClick={()=>onPurchase({...course,title:entry.title,description:entry.description})}><ChevronRight size={18} aria-hidden="true"/></button>:
