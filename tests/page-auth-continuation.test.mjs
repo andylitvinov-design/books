@@ -5,12 +5,63 @@ import {coachSessionHref, PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/person
 import {introductoryCoachHref, goalCoachHref} from '../lib/coaching/coach-program-topics.mjs'
 import {clarityCoachHref} from '../lib/coaching/clarity-course.mjs'
 import {coachGreetingIntent} from '../lib/coach-course-session-progress.mjs'
+import {coachOnboardingPath,coachOnboardingReturn,myPageAuthPath} from '../lib/app/page-auth-continuation.mjs'
+import {coachChannelHref} from '../lib/coaching/goal-entry-link.mjs'
 const now=1234567890000
 function browser(path){
  const store=new Map()
  const b={location:new URL('https://holistichouse.vercel.app'+path),sessionStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)||null,removeItem:k=>store.delete(k)},history:{state:{},replaceState:(_,__,path)=>{b.location=new URL(path,b.location.origin)}}}
  return b
 }
+test('My Page returns to fixed Cabinet sections after sign-in or incomplete registration',()=>{
+ for(const locale of ['en','ru','es']){
+  const home='/'+locale+'/my-page'
+  for(const tab of ['','profile','my-profile','my-settings','my-journal','my-sessions','daybook','my-reports','my-page-entry','my-courses']){
+   const path=myPageAuthPath(locale,tab),expected=home+(tab?'#'+tab:'')
+   assert.equal(pageAuthSuccessPath(path,'my-coach-action',locale),expected)
+   const setup=new URL(coachOnboardingPath(path,locale,true),'https://example.invalid')
+   assert.equal(coachOnboardingReturn(setup.searchParams),expected)
+   assert.equal(pageAuthSuccessPath(path,'clarity-daybook',locale),null)
+  }
+  for(const value of ['//evil.test','private-note','my-settings&tab=profile','my-settings&auth=ok','../profile']){
+   assert.equal(myPageAuthPath(locale,value),home)
+   assert.equal(pageAuthSuccessPath(home+'?tab='+value,'my-coach-action',locale),null)
+  }
+ }
+})
+
+test('registration preserves each selected coach and exact channel once without passing a draft to OAuth',()=>{
+ const draft='12345678-1234-4234-8234-123456789abc'
+ for(const locale of ['en','ru','es'])for(const coach of PUBLIC_COACH_PERSONA_IDS){
+  const base=coachSessionHref(locale,coach)
+  for(const href of [introductoryCoachHref(base),coachChannelHref(base),coachChannelHref(base,'written-chat',draft),coachChannelHref(base,'resume-call',draft)]){
+   const input={continuation:'my-coach-action',locale,kind:'coach-link',action:{href}}
+   const b=browser(href.includes('entry=')?href:'/'+locale+'/my-coach')
+   const path=rememberPageAuthAction(input,b,now)
+   assert.ok(!path.includes(draft))
+   const setup=new URL(coachOnboardingPath(path,locale,true),b.location)
+   assert.equal(setup.pathname,'/'+(locale==='es'?'en':locale)+'/app/portrait')
+   assert.ok(!setup.href.includes(draft))
+   b.location=new URL(coachOnboardingReturn(setup.searchParams),b.location)
+   assert.deepEqual(takePageAuthAction(input,b,now+1),input.action)
+   assert.equal(takePageAuthAction(input,b,now+2),null)
+  }
+  const path='/'+locale+'/app/daybook?tab=journal'
+  const {searchParams}=new URL(coachOnboardingPath(path,locale),'https://example.invalid')
+  assert.equal(coachOnboardingReturn(searchParams),path)
+  for(const key of ['coachLocale','coachPage','afterSignIn']){
+   const bad=new URLSearchParams(searchParams)
+   bad.append(key,bad.get(key))
+   assert.equal(coachOnboardingReturn(bad),null)
+  }
+  for(const bad of ['//example.invalid','/api/app/auth/start',base+'&entry=resume-call',base+'&entry=written-chat&chatDraft='+draft,base+'&entry=written-chat&goalCourse=goal_result',base+'&entry=written-chat&entry=written-chat',base+'&entry=written-chat&name=private']){
+   searchParams.set('coachPage',bad)
+   assert.equal(coachOnboardingPath(bad,locale),null)
+   assert.equal(coachOnboardingReturn(searchParams),null)
+  }
+ }
+})
+
 test('only known first-party locale routes and public scalar selection are accepted',()=>{
  for(const lang of ['en','ru','es']){
   const p='/'+lang+'/coaching/sessions?coach=genie&method=grow&warmth=3'
@@ -253,5 +304,20 @@ test('Express Analysis continuation is bound to the exact locale, seven supporte
   for(const query of ['', '?express=0&coach=mira','?express=1&coach=caesar','?express=1&coach=mira&attempt=invalid','?express=1&coach=mira&coach=max','?express=1&coach=mira&attempt='+id+'&attempt='+id,'?express=1&express=1&coach=mira','?express=1&coach=mira&token=private'])assert.equal(safePageAuthReturnPath(root+query,continuation,locale),false,query)
   assert.equal(pageAuthReturnPath(root+'?express=1&coach=mira&coach=max',continuation,locale),null)
   assert.equal(safePageAuthReturnPath(root+'?express=1&coach=mira',continuation,locale==='ru'?'en':'ru'),false)
+ }
+})
+
+test('coach profile sign-in returns only to a registered profile in the original locale',async()=>{
+ const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
+ for(const locale of ['en','ru','es']){
+  const source='/'+locale+'/my-coach/profile/'
+  for(const id of PUBLIC_COACH_PERSONA_IDS){
+   const path=source+id
+   assert.equal(pageAuthReturnPath(path,'my-coach-action',locale),path)
+   assert.equal(pageAuthSuccessPath(path,'my-coach-action',locale),path+'?hh_resume=my-coach-action')
+   assert.equal(pageAuthSuccessPath(path,'clarity-daybook',locale),null)
+  }
+  for(const invalid of ['unknown','mira?next=other','mira/../max','mira#script'])
+   assert.equal(pageAuthSuccessPath(source+invalid,'my-coach-action',locale),null)
  }
 })

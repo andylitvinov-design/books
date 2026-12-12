@@ -14,9 +14,9 @@ import {coachSkillLocalizedInstruction} from '@/lib/coaching/coach-personality-v
 import {resolveCoachSkills} from '@/lib/coaching/coach-dialogue-skills.mjs'
 import {COACH_SKILL_CATALOG,COACH_SKILL_KEYS,COACH_SKILL_GROUPS,coachSkillMeaning} from '@/lib/coaching/coach-skill-catalog.mjs'
 const copy={
- en:{title:'Character & dialogue skills',note:'Adjust this character. Save once to apply the same settings in every future conversation with this character on your account. These are style preferences, not clinical scores.',base:'Character',mode:'Format',reset:'Reset changes',save:'Save for all conversations',clear:'Delete profile',loading:'Loading saved settings…',error:'Could not load saved settings.',retry:'Retry',fallback:'Use defaults for this conversation',saved:'Saved privately.',cleared:'Saved preset deleted.',conflict:'Settings changed elsewhere. Reload before saving.',active:'Saved preset active',groups:['Personal qualities · 16','Professional skills · 20','Methods · 10','Dialogue settings · 3']},
- ru:{title:'Личность и навыки диалога',note:'Настройте персонажа. Сохраните один раз, чтобы эти параметры применялись во всех следующих разговорах с этим персонажем в вашем аккаунте. Это предпочтения, а не клинические оценки.',base:'Персонаж',mode:'Формат',reset:'Сбросить изменения',save:'Сохранить для всех разговоров',clear:'Удалить профиль',loading:'Загружаем сохранённые настройки…',error:'Не удалось загрузить настройки.',retry:'Повторить',fallback:'Начать с базовыми настройками',saved:'Настройки сохранены приватно.',cleared:'Сохранённый профиль удалён.',conflict:'Настройки изменились в другом окне. Перезагрузите их.',active:'Сохранённый профиль активен',groups:['Личные качества · 16','Профессиональные качества · 20','Методы работы · 10','Настройки диалога · 3']},
- es:{title:'Personalidad y habilidades',note:'Ajusta este personaje. Guarda una vez para aplicar estos valores en todas las conversaciones futuras con este personaje en tu cuenta. Son preferencias, no puntuaciones clínicas.',base:'Personaje',mode:'Formato',reset:'Restaurar cambios',save:'Guardar para todas las conversaciones',clear:'Eliminar perfil',loading:'Cargando ajustes…',error:'No se pudieron cargar los ajustes.',retry:'Reintentar',fallback:'Usar valores predeterminados',saved:'Guardado de forma privada.',cleared:'Perfil eliminado.',conflict:'Los ajustes cambiaron. Recarga antes de guardar.',active:'Perfil guardado activo',groups:['Cualidades personales · 16','Competencias profesionales · 20','Métodos · 10','Ajustes del diálogo · 3']}
+ en:{title:'Character & dialogue skills',note:'Adjust this character. Save once to apply the same settings in every future conversation with this character on your account. These are style preferences, not clinical scores.',base:'Character',mode:'Format',reset:'Reset changes',save:'Save for all conversations',clear:'Delete profile',loading:'Loading saved settings…',error:'Could not load saved settings.',retry:'Retry',fallback:'Use defaults for this conversation',saved:'Saved privately.',unsaved:'Unsaved changes.',unconfirmed:'Save unconfirmed. Reload settings to check.',cleared:'Saved preset deleted.',conflict:'Settings changed elsewhere. Reload before saving.',active:'Saved preset active',groups:['Personal qualities · 16','Professional skills · 20','Methods · 10','Dialogue settings · 3']},
+ ru:{title:'Личность и навыки диалога',note:'Настройте персонажа. Сохраните один раз, чтобы эти параметры применялись во всех следующих разговорах с этим персонажем в вашем аккаунте. Это предпочтения, а не клинические оценки.',base:'Персонаж',mode:'Формат',reset:'Сбросить изменения',save:'Сохранить для всех разговоров',clear:'Удалить профиль',loading:'Загружаем сохранённые настройки…',error:'Не удалось загрузить настройки.',retry:'Повторить',fallback:'Начать с базовыми настройками',saved:'Настройки сохранены приватно.',unsaved:'Есть несохранённые изменения.',unconfirmed:'Сохранение не подтверждено. Загрузите настройки повторно для проверки.',cleared:'Сохранённый профиль удалён.',conflict:'Настройки изменились в другом окне. Перезагрузите их.',active:'Сохранённый профиль активен',groups:['Личные качества · 16','Профессиональные качества · 20','Методы работы · 10','Настройки диалога · 3']},
+ es:{title:'Personalidad y habilidades',note:'Ajusta este personaje. Guarda una vez para aplicar estos valores en todas las conversaciones futuras con este personaje en tu cuenta. Son preferencias, no puntuaciones clínicas.',base:'Personaje',mode:'Formato',reset:'Restaurar cambios',save:'Guardar para todas las conversaciones',clear:'Eliminar perfil',loading:'Cargando ajustes…',error:'No se pudieron cargar los ajustes.',retry:'Reintentar',fallback:'Usar valores predeterminados',saved:'Guardado de forma privada.',unsaved:'Cambios sin guardar.',unconfirmed:'No se pudo confirmar el guardado. Vuelve a cargar los ajustes para comprobarlo.',cleared:'Perfil eliminado.',conflict:'Los ajustes cambiaron. Recarga antes de guardar.',active:'Perfil guardado activo',groups:['Cualidades personales · 16','Competencias profesionales · 20','Métodos · 10','Ajustes del diálogo · 3']}
 }
 const tabCopy={
  en:{label:'Coach profile sections',skills:'Skills',characteristics:'Characteristics',voice:'Voice',save:'Apply & save',busy:'Saving…'},
@@ -83,7 +83,7 @@ export default function MyCoachDialogueSkills({locale='en',personaId,mode,overri
   {preference?.status==='loading'&&<p role="status">{t.loading}</p>}
   {preference?.status==='error'&&<p role="alert">{t.error} <button type="button" onClick={preference.reload}>{t.retry}</button></p>}
   {preference?.status==='fallback'&&<button type="button" onClick={preference.reload}>{t.retry}</button>}
-  {preference?.settings&&(!panel||advanced)&&<p>{t.active}</p>}
+  {preference?.settings&&(!preference.message||preference.message==='saved')&&(!panel||advanced)&&<p>{t.active}</p>}
   {panel&&!advanced&&<QuickSettings lang={lang} personaId={personaId} values={values} overrides={overrides} onChange={onChange} preference={preference} disabled={disabled} allowVoicePreview={allowVoicePreview} advancedToggle={advancedToggle}/>}
   {panel&&advanced&&advancedToggle}
   <div id={uid+'-advanced'} hidden={panel&&!advanced}>
@@ -111,7 +111,7 @@ export default function MyCoachDialogueSkills({locale='en',personaId,mode,overri
    {preference&&<button type="button" data-coach-skill-save disabled={disabled} onClick={preference.save}>{preference.busy?labels.busy:labels.save}</button>}
    <button type="button" disabled={disabled} onClick={preference?.reset||(()=>onChange({}))}>{t.reset}</button>
    {preference&&<><button type="button" disabled={disabled||!preference.settings} onClick={preference.clear}>{t.clear}</button>
-    {preference.message&&<p role="status">{t[preference.message]}</p>}{preference.message==='conflict'&&<button type="button" onClick={preference.reload}>{t.retry}</button>}</>}
+    {preference.message&&<p role="status">{t[preference.message]}</p>}{['conflict','unconfirmed'].includes(preference.message)&&<button type="button" onClick={preference.reload}>{t.retry}</button>}</>}
   </div>}
  </Container>
 }
@@ -121,24 +121,23 @@ const dialogCopy={
  ru:{title:'Настройки коуча',close:'Закрыть настройки',format:'Формат общения',balanced:'Общий',relax:'Релакс',money:'Цели и стратегия',guest:'Войдите в аккаунт, чтобы изменить и сохранить настройки. Ниже базовый профиль.'},
  es:{title:'Ajustes del coach',close:'Cerrar ajustes',format:'Formato de conversación',balanced:'General',relax:'Relajación',money:'Metas y estrategia',guest:'Inicia sesión para ajustar y guardar tus preferencias. Perfil predeterminado:'}
 }
-function AccountSkills({accountId,personaId,locale,mode,allowVoicePreview}){
- const preference=useCoachSkillPreference(accountId,personaId,mode)
- return <MyCoachDialogueSkills locale={locale} personaId={personaId} mode={mode} overrides={preference.values} onChange={preference.change} preference={preference} allowVoicePreview={allowVoicePreview} panel/>
-}
 export function MyCoachSettingsDialog({accountId,personaId,name,locale,initialMode,onClose,allowVoicePreview=false}){
  const lang=dialogCopy[locale]?locale:'en',t=dialogCopy[lang]
  const dialog=useRef(null),closeRef=useRef(null)
  const mode=['balanced','relax','money'].includes(initialMode)?initialMode:'balanced'
+ // Closing unmounts the hook and aborts outstanding requests. Both dismissal
+ // paths must wait for the write, while guest and read-only views stay closable.
+ const preference=useCoachSkillPreference(accountId,personaId,mode)
  useEffect(()=>{
   const node=dialog.current
   if(node&&!node.open)node.showModal()
   closeRef.current?.focus({preventScroll:true})
   return()=>{if(node?.open)node.close()}
  },[])
- return <dialog ref={dialog} className={styles.dialog} data-coach-settings-dialog aria-labelledby="hh-coach-settings-title" onCancel={event=>{event.preventDefault();onClose()}}>
-  <header className={styles.header}><img className={styles.portrait} src={coachSettingsPortrait(personaId)} alt="" width="68" height="68"/><div><h2 id="hh-coach-settings-title">{t.title}</h2><p>{name} <span className={styles.headerNote}>· {quickCopy[lang].note}</span></p></div><button ref={closeRef} type="button" className={styles.close} aria-label={t.close} onClick={onClose}><X size={24} aria-hidden="true"/></button></header>
+ return <dialog ref={dialog} className={styles.dialog} data-coach-settings-dialog aria-labelledby="hh-coach-settings-title" onCancel={event=>{event.preventDefault();if(!preference.busy)onClose()}}>
+  <header className={styles.header}><img className={styles.portrait} src={coachSettingsPortrait(personaId)} alt="" width="68" height="68"/><div><h2 id="hh-coach-settings-title">{t.title}</h2><p>{name} <span className={styles.headerNote}>· {quickCopy[lang].note}</span></p></div><button ref={closeRef} type="button" disabled={preference.busy} className={styles.close} aria-label={t.close} onClick={onClose}><X size={24} aria-hidden="true"/></button></header>
   <div className={styles.body}>
-   {accountId?<AccountSkills key={accountId+':'+personaId+':'+mode} accountId={accountId} personaId={personaId} locale={lang} mode={mode} allowVoicePreview={allowVoicePreview}/>:<><p role="note">{t.guest}</p><MyCoachDialogueSkills locale={lang} personaId={personaId} mode={mode} overrides={{}} onChange={()=>{}} allowVoicePreview={allowVoicePreview} panel readOnly/></>}
+   {accountId?<MyCoachDialogueSkills key={accountId+':'+personaId+':'+mode} personaId={personaId} locale={lang} mode={mode} overrides={preference.values} onChange={preference.change} preference={preference} allowVoicePreview={allowVoicePreview} panel/>:<><p role="note">{t.guest}</p><MyCoachDialogueSkills locale={lang} personaId={personaId} mode={mode} overrides={{}} onChange={()=>{}} allowVoicePreview={allowVoicePreview} panel readOnly/></>}
   </div>
  </dialog>
 }
