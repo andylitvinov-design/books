@@ -123,7 +123,7 @@ test('hosted allowance migration preserves owner identity without exposing auth 
 test('single native call view reuses the established transcript and live dock controls',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
- for(const marker of ['data-coach-call-dock','data-coach-dock-video','data-coach-dock-speaker','data-coach-native-hangup','dialogue.transcriptCoach','dialogue.transcriptUser','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok(panel.includes(marker),marker)
+ for(const marker of ['data-coach-call-dock','data-coach-dock-chat','data-coach-dock-video','data-native-chat-speaker','data-coach-native-hangup','dialogue.transcriptCoach','dialogue.transcriptUser','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok(panel.includes(marker),marker)
  assert.match(gate,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
  assert.match(gate,/\{!selectedNative&&<>/)
  assert.doesNotMatch(gate,/!selectedNative&&accountSaving&&accountId&&\['clarity','anti-stress'\]/)

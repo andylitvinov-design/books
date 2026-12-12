@@ -713,7 +713,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
          typeof result.stageToken!=='string'||!result.stageToken||result.stageToken.length>140)throw Error('INVALID_STAGE')
       const reviewed=result.prior?.previous?.[0]
       const topic=reviewed?.topic||result.prior?.foundation?.topic
-      const reviewedEntry=reviewed?.provenance==='client_reviewed_dialogue'?{provenance:reviewed.provenance,date:reviewed.date,topic:String(reviewed.topic||'').slice(0,120),clientNextStep:String(reviewed.clientNextStep||'').slice(0,160)}:null
+      const reviewedEntry=reviewed?.provenance==='client_reviewed_dialogue'?{provenance:reviewed.provenance,date:reviewed.date,topic:String(reviewed.topic||'').slice(0,120),clientConclusions:String(reviewed.clientConclusions||'').slice(0,160),clientNextStep:String(reviewed.clientNextStep||'').slice(0,160)}:null
       setEntryMemoryGrant({owner,provider,status:'ready',token:result.stageToken,scope,topic:typeof topic==='string'?topic.slice(0,140):'',reviewedEntry})
       setContextPaused(false)
     }catch{
