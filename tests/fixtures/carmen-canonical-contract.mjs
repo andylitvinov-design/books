@@ -45,7 +45,8 @@ export function verifyCarmenCanonicalContract(){
   if(selected){assert.equal(coachVoiceDeliveryReceipt('carmen',locale,'Despina','therapy').voiceName,'Despina');assert.match(coachMeditationVoiceDirection(selected,'therapy'),/MEDITATION/)}
  }
  assert.equal(resolveCoachLiveVoice('carmen','es','Despina'),null)
- assert.equal(resolveCoachLiveVoice('cleopatra','ru','Callirrhoe'),null)
+ assert.equal(Boolean(resolveCoachLiveVoice('cleopatra','ru','Callirrhoe')),PUBLIC_COACH_PERSONA_IDS.includes('cleopatra'))
+ assert.equal(resolveCoachLiveVoice('cleopatra','ru','Despina'),null)
  assert.equal(Boolean(getCoachPersonalityCore('carmen')),CARMEN_ADMITTED)
  assert.equal(Boolean(getCoachBiography('carmen')),CARMEN_ADMITTED)
  assert.equal(Boolean(getCoachPersonalityMemory('carmen')),CARMEN_ADMITTED)

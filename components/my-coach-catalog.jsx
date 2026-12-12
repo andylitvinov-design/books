@@ -14,7 +14,7 @@ import {
   localCoachText, normalizeCoachSettings,
 } from '@/lib/coaching/persona-registry-public.mjs'
 import {getPublicCoachStylePassport} from '@/lib/coaching/coach-style-passports-public.mjs'
-import {coachModuleMotionMedia} from '@/lib/coaching/coach-module-media.mjs'
+import {coachModuleMotionMedia,coachModuleStaticMedia} from '@/lib/coaching/coach-module-media.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import {MY_COACH_STATIC_ARTWORK} from '@/lib/coaching/my-coach-static-artwork.mjs'
@@ -552,7 +552,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             const persona = getCoachPersona(id)
             if (!coachInDirection(persona,courseDirection)) return null
             const moduleMotion=coachModuleMotionMedia(id)
-            const stillImage = moduleMotion?.poster || (id === 'harry'
+            const moduleStatic=coachModuleStaticMedia(id)
+            const stillImage = moduleMotion?.poster || (moduleStatic?moduleStatic.directoryPortrait:id === 'harry'
               ? '/images/holistic-house/my-coach-motion/harry-soft-still.webp'
               : id === 'genie' ? MY_COACH_STATIC_ARTWORK.genie256
               : id === 'caesar' ? '/images/holistic-house/my-coach-motion/caesar-emblem.svg'
@@ -563,8 +564,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               aria-pressed={selected.id === id}
               onClick={() => { setActivatedCoach(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
               <span className={heroStyles.railPortrait} data-persona={id} data-genie-roster-photo={id==='genie'?'webp':undefined} aria-hidden="true">
-                <picture>
-                  <source media="(prefers-reduced-motion: reduce)" type={moduleMotion?.posterType||(id==='caesar'?'image/svg+xml':'image/webp')}
+                {stillImage?<picture>
+                  <source media="(prefers-reduced-motion: reduce)" type={moduleMotion?.posterType||(stillImage.endsWith('.jpg')?'image/jpeg':id==='caesar'?'image/svg+xml':'image/webp')}
                     srcSet={railSrcSet||stillImage} sizes={railSizes} />
                   <img
                     className={heroStyles.railPhoto}
@@ -578,7 +579,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                     decoding="async"
                     fetchPriority="low"
                   />
-                </picture>
+                </picture>:<span style={{fontSize:32}}>{persona.symbol}</span>}
               </span>
               <strong>{localCoachText(persona.shortName ?? persona.name, lang)}</strong>
             </button>
