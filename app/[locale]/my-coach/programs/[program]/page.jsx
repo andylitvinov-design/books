@@ -1,3 +1,5 @@
+import {resolveScenarioModuleRenderer} from '@/components/scenario-module-renderers'
+import {getScenarioModule,scenarioModuleIds} from '@/lib/coaching/scenario-module-catalog.mjs'
 import BrightMindCourse from '@/components/bright-mind-course'
 import PublicCoachProgramLanding from '@/components/public-coach-program-landing'
 import {NEW_COACH_OFFER_IDS} from '@/lib/coaching/public-coach-offers.mjs'
@@ -11,9 +13,11 @@ import {COACH_LAUNCH_IDS,COACH_COMPARISON_LOCALES} from '@/lib/coach-program-com
 import {getCoachCourseLaunch,normalizeLaunchCoach,coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import MyCoachCourseLaunch from '@/components/my-coach-course-launch'
 
-export function generateStaticParams(){return COACH_COMPARISON_LOCALES.flatMap(locale=>COACH_LAUNCH_IDS.map(program=>({locale,program})))}
+export function generateStaticParams(){return COACH_COMPARISON_LOCALES.flatMap(locale=>[...new Set([...COACH_LAUNCH_IDS,...scenarioModuleIds])].map(program=>({locale,program})))}
 export async function generateMetadata({params}){
  const {locale,program}=await params
+ const scenario=getScenarioModule(program)
+ if(scenario&&COACH_COMPARISON_LOCALES.includes(locale)){const card=scenario.card(locale);return {title:card.cta+' | Holistic House',description:card.description,robots:{index:false}}}
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)return {title:'Not found',robots:{index:false}}
  return {metadataBase:metadataBaseFor(),title:launch.course.title+' | Holistic House',description:launch.intro,
@@ -21,6 +25,14 @@ export async function generateMetadata({params}){
 }
 export default async function CoachCourseLaunchPage({params,searchParams}){
  const {locale,program}=await params
+ const scenario=getScenarioModule(program)
+ if(scenario){
+  // Editorial registration is not provider admission. Only this existing local renderer is wired.
+  const Renderer=resolveScenarioModuleRenderer(scenario)
+  if(!Renderer||!COACH_COMPARISON_LOCALES.includes(locale))notFound()
+  const query=await searchParams,coach=normalizeLaunchCoach(query?.coach)
+  return <Renderer key={scenario.release+':'+locale+':'+coach} locale={locale} coachId={coach}/>
+ }
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)notFound()
  const query=await searchParams

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {coachCourseMenuEntries,COACH_MENU_IDS} from '../lib/coaching/my-coach-course-menu.mjs'
+import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 import {getVisibleCoachPrograms} from '../lib/coach-program-comparison.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 const picker=read('components/native-session-type-picker.jsx')
@@ -9,10 +10,10 @@ const native=read('components/anti-stress-native-rehearsal.jsx')
 test('native picker uses the exact six current courses in RU EN ES',()=>{
  for(const lang of ['ru','en','es']){
   const items=coachCourseMenuEntries(lang,'genie',getVisibleCoachPrograms(lang).programs)
-  assert.deepEqual(items.map(row=>row.id),COACH_MENU_IDS)
+  assert.deepEqual(items.map(row=>row.id),[...COACH_MENU_IDS,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
   assert.match(items[0].duration,/20/)
   assert.match(items[1].duration,/5/)
-  assert.equal(items[2].href,null)
+  assert.equal(items[2].href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach=genie')
  }
  assert.match(picker,/coachCourseMenuEntries\(locale,personaId,getVisibleCoachPrograms\(locale\)\.programs\)/)
  assert.match(picker,/expressRelaxSessionHref\(locale,personaId\)\|\|row.href/)

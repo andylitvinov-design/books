@@ -398,7 +398,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.ok(Math.abs((await menuTrigger.boundingBox()).y-buttonBefore.y)<=1,'Course CTA must remain fixed during disclosure')
       assert.ok(Math.abs((await talk.boundingBox()).y-talkBefore.y)<=1,'Talk must remain fixed during disclosure')
       await menu.locator('[data-coach-session-option="new-year-dream-session"] button').click()
-      assert.equal(await menu.locator('[data-coach-session-details] a').count(),0,'Unreleased meditation must never navigate')
+      assert.equal(await menu.locator('[data-coach-session-details] a').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/new-year-dream-session?coach='+personaId)
       await menu.locator('[data-coach-session-option="life-coaching"] button').click()
       assert.equal(await menu.locator('[data-coach-session-details] a').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/basic-coaching?coach='+personaId)
       await menu.locator('[data-coach-session-option="dreams-coaching"] button').click()
@@ -421,7 +421,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         assert.ok(await row.locator('[data-coach-course-menu-details]').evaluate(node=>node.getBoundingClientRect().height>=44))
       }
       const meditation=programs.locator('[data-coach-course-menu-item="new-year-dream-session"]')
-      assert.ok(await meditation.locator('[data-coach-course-menu-choose]').isDisabled())
+      assert.equal(await meditation.locator('[data-coach-course-menu-choose]').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/new-year-dream-session?coach='+personaId)
       const beforeDetails=page.url()
       await meditation.locator('[data-coach-course-menu-details]').click()
       assert.equal(await meditation.locator('[data-coach-course-menu-details]').getAttribute('aria-expanded'),'true')

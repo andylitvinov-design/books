@@ -146,7 +146,7 @@ test('coach course sheet has exactly the six owner-approved compact offers and f
    assert.match(rows[5].variants[0].summary,/30/)
    assert.equal(rows[0].href,'/'+lang+'/coaching/intake?express=1&coach='+coach)
    assert.equal(rows[1].href,coachCourseLaunchHref(lang,'express-relax',coach))
-   assert.equal(rows[2].href,null)
+   assert.equal(rows[2].href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach='+coach)
    assert.ok(rows[2].status)
    assert.match(rows[3].duration,/^20 /)
    assert.equal(rows[3].href,coachCourseLaunchHref(lang,'basic-coaching',coach))
@@ -156,6 +156,7 @@ test('coach course sheet has exactly the six owner-approved compact offers and f
     assert.ok(rows[index].status)
    }
    assert.equal(coachCourseMenuEntries(lang,coach,programs,{id:'new-year-dream-session',href:'https://example.com'})[2].href,null)
+   assert.equal(coachCourseMenuEntries(lang,coach,programs,{id:'other',href:rows[2].href})[2].href,null)
    const released='/'+lang+'/my-coach/programs/new-year-dream-session?coach='+coach
    assert.equal(coachCourseMenuEntries(lang,coach,programs,{id:'new-year-dream-session',href:released})[2].href,released)
   }
