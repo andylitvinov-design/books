@@ -355,3 +355,31 @@ test('Harry red hangup closes media even when cleanup fails and never shows next
  assert.match(native,/phase!=='ended'&&<time className=\{styles.nativePortraitStatus\}/)
  assert.doesNotMatch(native,/The voice window is still reserved/)
 })
+
+
+test('ending a previous coach clears the exact mounted switch prompt immediately, without minting or losing unrelated notices',async()=>{
+ const {canEndPreviousNativeWindow}=await import('../lib/coaching/native-voice-window.mjs')
+ const body=native.slice(native.indexOf(' useEffect(()=>{',native.indexOf('// A suspended Safari tab')),native.indexOf(' useLayoutEffect(()=>{\n  switchRef.current=null'))
+ const stopBody=native.slice(native.indexOf('  r.view=null\n  // Notify other mounted views'),native.indexOf(' // A failed voice connection'))
+ assert.ok(body.includes('observers.add(reconcile)'))
+ assert.ok(stopBody.includes('r.switchObservers?.clear()'))
+ assert.doesNotMatch(body,/\bstart\(|getUserMedia|native-live-token/)
+ for(const mode of ['ended','already-closed','replaced','active','expired','unmounted','different-account','unrelated-notice']){
+  const old={accountId:'owner',closed:mode==='already-closed',expiryMonotonic:5000},other={accountId:'owner',closed:false}
+  let current=mode==='replaced'?other:old,notice=mode==='unrelated-notice'?'Save warning':'Busy',target=old,reads=0,cleanup
+  const ref={current:old}
+  const notify=new Function('r',stopBody.slice(0,stopBody.lastIndexOf(' }')))
+  const retire=()=>{if(mode!=='expired')return false;current=null;old.closed=true;notify(old);return true}
+  const run=new Function('useEffect','switchTarget','switchRef','accountId','canEndPreviousNativeWindow','readCurrent','retireExpiredPrevious','setSwitchTarget','setNotice','busyLabel','refreshWindow','document','performance','setTimeout','clearTimeout',body.replace('previous,nativeWindow,accountId','previous,readCurrent(),accountId'))
+  run(fn=>{cleanup=fn()},old,ref,mode==='different-account'?'other':'owner',canEndPreviousNativeWindow,()=>current,retire,value=>{target=value},fn=>{notice=fn(notice)},'Busy',()=>{reads++},{addEventListener(){},removeEventListener(){}},{now:()=>0},()=>1,()=>{})
+  if(mode==='unmounted')cleanup()
+  if(['ended','unmounted','unrelated-notice'].includes(mode)){current=null;old.closed=true;notify(old)}
+  const stays=['active','unmounted'].includes(mode)
+  assert.equal(target,stays?old:null,mode)
+  assert.equal(reads,stays?0:1,mode)
+  assert.equal(notice,mode==='unrelated-notice'?'Save warning':stays?'Busy':'',mode)
+  assert.equal(other.closed,false)
+  cleanup()
+  assert.equal(old.switchObservers.size,0)
+ }
+})
