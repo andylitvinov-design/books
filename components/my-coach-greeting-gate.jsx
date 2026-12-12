@@ -689,8 +689,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          {quickLanding&&<>
            <div className={styles.profileBottom} data-coach-profile-bottom>
              {quickCourseChooser}
-             <button type="button" className={styles.profileTalk} data-coach-profile-chat disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={()=>openAcquaintance(false)}><MessageCircle size={23} aria-hidden="true"/><span>{profileUi.talk}</span></button>
+             <button type="button" className={styles.profileTalk} data-coach-profile-chat disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-describedby={nativeOwner?'hh-profile-live-voice-notice':undefined} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}><MessageCircle size={23} aria-hidden="true"/><span>{profileUi.talk}</span></button>
            </div>
+           {nativeOwner&&<details className={styles.entryVoiceNotice}><summary id="hh-profile-live-voice-notice">{lang==='ru'?'18+ · Голос в Google Gemini Free (возможно обучение), черновик в Daybook. Без личных данных.':'18+ · Voice to Google Gemini Free (may train models), draft in Daybook. No personal data.'}</summary><p>{nativeVoiceStartNotice(lang,personaId)}</p></details>}
          </>}
          {profilePresentation&&canSwitch&&<div className={styles.profilePager} aria-hidden="true">{PUBLIC_COACH_RAIL_IDS.map(id=><span key={id} data-current={id===personaId?'true':undefined}/>)}</div>}
          {profilePresentation&&shareStatus&&<p className={styles.profileShareStatus} role="status">{shareStatus}</p>}
