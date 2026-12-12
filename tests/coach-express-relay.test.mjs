@@ -216,9 +216,9 @@ test('Express forwards reordered and corrected timed speech until the completed 
 test('analysis browser watchdog follows the verified private connection deadline, not the old six-minute cutoff',()=>{
  const start=1700000000000,accountId='00000000-0000-4000-8000-000000000009'
  for(const [remaining,expected] of [[ANALYSIS_VOICE_CONNECTION_MS,ANALYSIS_VOICE_CONNECTION_MS+5000],[410000,415000],[1200,6200],[9999999,ANALYSIS_VOICE_CONNECTION_MS+5000],[0,null],[-1,null]]){
-  let socket,clock=start,serial=0;const timers=new Map(),closed=[],receipts=[]
+  let clock=start,serial=0;const timers=new Map(),closed=[],receipts=[]
   class BrowserSocket{
-   constructor(){socket=this;this.readyState=0;this.bufferedAmount=0;this.sent=[]}
+   constructor(){BrowserSocket.instance=this;this.readyState=0;this.bufferedAmount=0;this.sent=[]}
    send(raw){this.sent.push(JSON.parse(raw))}
    close(){this.readyState=3;this.onclose?.()}
    receive(message){this.onmessage({data:JSON.stringify(message)})}
@@ -229,6 +229,7 @@ test('analysis browser watchdog follows the verified private connection deadline
    origin:'https://holistichouse.vercel.app',WebSocketImpl:BrowserSocket,now:()=>clock,
    schedule:(fn,ms)=>{const key=++serial;timers.set(key,{fn,at:clock+ms,ms});return key},cancel:key=>timers.delete(key),
    documentTarget:null,windowTarget:null})
+  const socket=BrowserSocket.instance
   const startup=timers.get(serial)
   socket.readyState=1;socket.onopen()
   const entry=timers.get(serial);assert.equal(entry.ms,35000)
