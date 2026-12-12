@@ -423,8 +423,13 @@
   background:#17221a;isolation:isolate;
 }
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] :is(.cinemaMedia,.cinemaShade){
-  height:var(--hh-coach-profile-height);
+  /* Use the actual card, not a stale viewport estimate or a negative video layer. */
+  inset:0;width:100%;height:100%;aspect-ratio:auto;
 }
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia{z-index:0}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaShade{z-index:1}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] :is(.cinemaTop,.overlay){position:relative;z-index:2}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .portraitSpace{z-index:3}
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia :global([data-coach-motion-context=greeting]) :is(img,video){
   object-position:center 27%!important;
 }
