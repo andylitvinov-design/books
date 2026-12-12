@@ -170,7 +170,7 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     return <video key={videoRole+':'+(src||clip.src)} ref={ref} className={[styles.video,styles.presentationLayer].join(' ')}
       data-coach-presentation-video={visibleRole===videoRole?'true':undefined}
       data-presentation-layer={videoRole} data-presentation-visible={visibleRole===videoRole?'true':'false'}
-      crossOrigin={external?'anonymous':undefined} src={src||undefined} poster={publicHero?undefined:clip.poster} muted loop={videoRole==='presence'} playsInline autoPlay={publicGreeting&&enabled&&role===videoRole&&Boolean(src)&&videoRole!=='return'} preload={!src?'none':videoRole==='opening'||publicGreeting&&videoRole===role?'auto':'metadata'}
+      crossOrigin={external?'anonymous':undefined} src={src||undefined} poster={publicHero?undefined:clip.poster} muted loop={videoRole==='presence'} playsInline preload={!src?'none':(videoRole==='opening'||publicGreeting&&videoRole===role)?'auto':'metadata'}
       controls={false} disablePictureInPicture
       onLoadedMetadata={event=>metadata(event.currentTarget,clip,videoRole)}
       onPlaying={event=>playing(event.currentTarget,clip,videoRole)}

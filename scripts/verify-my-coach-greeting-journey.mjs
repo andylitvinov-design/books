@@ -288,6 +288,11 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         presentationPlay.boundingBox(),sideRail.boundingBox(),chat.boundingBox(),
       ])
       assert.ok(frame&&playBox&&railBox&&chatBox,'Profile controls have rendered geometry')
+      const card=await profile.boundingBox()
+      assert.ok(card&&Math.abs(frame.y-card.y)<=2&&Math.abs(frame.height-card.height)<=2,'Full-height media follows the actual card, not a stale viewport height')
+      const poster=profile.locator('[data-coach-motion-context="greeting"] > img').first()
+      assert.equal(await poster.getAttribute('fetchpriority'),'high')
+      assert.equal(await poster.getAttribute('loading'),'eager')
       assert.ok(playBox.height>=44&&playBox.x+playBox.width<=frame.x+frame.width+2&&playBox.y<railBox.y,'One presentation control above the side rail')
       assert.ok(chatBox.height>=44&&chatBox.x+chatBox.width<=frame.x+frame.width+2,'Talk touch target fits inside profile')
       const favorite=sideRail.locator('[data-coach-profile-favorite]')
