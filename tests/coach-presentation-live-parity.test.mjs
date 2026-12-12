@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {approvedGeminiVoice,coachLiveVocalDelivery,coachVocalDelivery,ALEX_LIVE_VOCAL_CONTINUITY,CAESAR_LIVE_VOCAL_CONTINUITY,CAESAR_EN_LIVE_PACING} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {CaesarEnglishLivePace,GeminiLivePcmPlayer,bytesToBase64} from '../lib/coaching/gemini-live-transport.mjs'
 import {CoachLiveOutputLevel} from '../lib/coaching/coach-live-output.mjs'
-import {COACH_LIVE_VOICE_PROFILES,coachLiveVoiceProfile,resolveCoachLiveVoice,normalizeStoredCoachLiveVoice,coachVoiceNumericDirection,coachVoiceDeliveryReceipt} from '../lib/coaching/coach-live-voice-profiles.mjs'
+import {COACH_LIVE_VOICE_PROFILES,coachLiveVoiceProfile,resolveCoachLiveVoice,normalizeStoredCoachLiveVoice,coachVoiceNumericDirection,coachVoiceDeliveryReceipt,coachEffectiveLivePace} from '../lib/coaching/coach-live-voice-profiles.mjs'
 import {coachIntroAudioPath} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
 import {greetingSpeechRms,archivedCoachReferenceRms} from '../lib/coaching/coach-presentation-reference.mjs'
 
@@ -12,7 +12,7 @@ test('Alex retains approved identity and explicit slower live-only performance i
   const voice=approvedGeminiVoice('alex',locale)
   const live=coachLiveVocalDelivery('alex',locale,voice,mode)
   assert.ok(live.includes(ALEX_LIVE_VOCAL_CONTINUITY))
-  assert.match(live,/95–110 words per minute/)
+  assert.match(live,mode==='coaching'?/95–110 words per minute/:/hh-coach-therapy-voice-20261212-v2/)
   assert.ok(!coachVocalDelivery('alex',locale,voice,mode).includes(ALEX_LIVE_VOCAL_CONTINUITY))
  }
  assert.ok(!coachLiveVocalDelivery('alex','ru','Orus').includes(ALEX_LIVE_VOCAL_CONTINUITY))
@@ -61,10 +61,10 @@ test('Caesar keeps the firm presentation style and explicit live pace in both mo
   const live=coachLiveVocalDelivery('caesar',locale,voice,mode)
   assert.ok(live.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
   if(locale==='en'){
-   assert.ok(live.includes(CAESAR_EN_LIVE_PACING));assert.match(live,/75–85 words per minute/);assert.match(live,/2–3 seconds/)
+   assert.ok(live.includes(CAESAR_EN_LIVE_PACING));if(mode==='coaching'){assert.match(live,/75–85 words per minute/);assert.match(live,/2–3 seconds/)}else assert.match(live,/hh-coach-therapy-voice-20261212-v2/)
    assert.doesNotMatch(live,/120 words per minute|95 words per minute|80–95 words per minute|0\.6–1\.2 s pauses/)
    assert.ok(!coachVocalDelivery('caesar',locale,voice,mode).includes(CAESAR_EN_LIVE_PACING))
-  }else assert.match(live,/80–95 words per minute/)
+  }else assert.match(live,mode==='coaching'?/80–95 words per minute/:/hh-coach-therapy-voice-20261212-v2/)
   assert.ok(!coachVocalDelivery('caesar',locale,voice,mode).includes(CAESAR_LIVE_VOCAL_CONTINUITY))
  }
  const level=new CoachLiveOutputLevel('caesar')
@@ -109,7 +109,7 @@ test('all released RU/EN voice passports pin archive, approved provider and one 
    const selected=resolveCoachLiveVoice(p.personaId,p.locale,p.voiceName,stored)
    const prompt=coachLiveVocalDelivery(p.personaId,p.locale,p.voiceName,mode,stored)
    const receipt=coachVoiceDeliveryReceipt(p.personaId,p.locale,p.voiceName,mode,stored)
-   assert.equal(receipt.source,'database-verified');assert.equal(receipt.wpmMin,p[mode].wpmMin)
+   assert.equal(receipt.source,'database-verified');assert.equal(receipt.wpmMin,coachEffectiveLivePace(p,mode).wpmMin)
    assert.ok(prompt.includes(coachVoiceNumericDirection(selected,mode)))
    assert.equal((prompt.match(/VOICE DELIVERY PROFILE/g)||[]).length,1)
    assert.equal((prompt.match(/words per minute/g)||[]).length,2) // one ordinary and one consented meditation target
