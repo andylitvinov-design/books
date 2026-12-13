@@ -1,12 +1,18 @@
 import test from 'node:test';
-import {smartStartHistory,createSmartStart,smartStartCopy,smartStartInstruction,smartStartOffers,smartStartTransition} from '../lib/coaching/scenario-modules/smart-start.mjs';
+import {SMART_START_DESCRIPTOR,smartStartHistory,createSmartStart,smartStartCopy,smartStartInstruction,smartStartOffers,smartStartTransition} from '../lib/coaching/scenario-modules/smart-start.mjs';
 function runCases(){
  const check=(v,label)=>{if(!v)throw Error("FAILED "+label);count++};let count=0;
+ check(SMART_START_DESCRIPTOR.credits===0&&SMART_START_DESCRIPTOR.targetSeconds===90&&SMART_START_DESCRIPTOR.advisoryMinSeconds===60&&SMART_START_DESCRIPTOR.advisoryMaxSeconds===120,"free 1–2 minute target");
  for(const locale of ["ru","en","es"]){
  const opts={attemptId:"a1",coachId:"mira",locale,history:{verified:true,status:"available",coachId:"max",scenarioId:"clarity",date:"2026-12-12",sessionStatus:"completed"}};
  const s=createSmartStart(opts);const ev=(type,more={})=>({type,attemptId:"a1",...more});const send=(x,type,more={},now=100)=>smartStartTransition(x,ev(type,more),now);
  check(s.history.coachId==="max","history");check(smartStartCopy(locale).intent.length>10,"localized");check(smartStartInstruction(locale).includes(smartStartCopy(locale).intent),"prompt");
  check(send(s,"contact-answered",{})===s,"interim");
+ check(smartStartInstruction(locale).includes("60–120 seconds"),"short prompt");
+ const fast=send(s,"contact-answered",{finalUserEvidence:true,intentVerified:true,intent:"goal"});check(fast.phase==="offer"&&fast.intent==="goal","verified combined answer");
+ check(send(s,"contact-answered",{finalUserEvidence:true,intent:"goal"}).phase==="intent","unverified intent");
+ check(send(s,"contact-answered",{intentVerified:true,intent:"goal"})===s,"no shortcut on partial evidence");
+ check(send(s,"contact-answered",{finalUserEvidence:true,intentVerified:true,intent:"both"}).phase==="intent","ambiguous intent");
  const i=send(s,"contact-answered",{finalUserEvidence:true});check(i.phase==="intent","contact");
  check(send(i,"intent",{intent:"both",finalUserEvidence:true})===i,"unclear");
  const f=send(i,"intent",{intent:"relax",finalUserEvidence:true});check(f.phase==="offer","intent");
@@ -36,4 +42,4 @@ function runCases(){
  check(smartStartHistory({verified:true,status:"available",coachId:"max",scenarioId:"clarity",date:"2026-02-31",sessionStatus:"completed"}).status==="unavailable","bad date");
  return count;
 }
-test('Smart Start localized Director state, offer and final-evidence gates',()=>{if(runCases()!==75)throw Error('assertion count changed')});
+test('Smart Start localized Director state, offer and final-evidence gates',()=>{if(runCases()!==91)throw Error('assertion count changed')});
