@@ -2,20 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { carmenFeedReel } from '../lib/coaching/carmen-feed-reel.mjs'
 
 const portrait = { coachId: 'carmen', portraitFeed: true, practiceMode: false, feedEmpty: false }
 
 test('Carmen’s reel matches the language of the public coach feed', () => {
   for (const [locale, title, file] of [
-    ['ru', 'На высоте', 'ru-ba3c10c9.mp4'],
-    ['en', 'Measure Up', 'en-0e417a60.mp4'],
+    ['ru', 'На высоте', 'ru-ba3c10c9-v1.mp4'],
+    ['en', 'Measure Up', 'en-0e417a60-v1.mp4'],
   ]) {
     const reel = carmenFeedReel({ ...portrait, locale })
     assert.deepEqual(reel, {
       locale,
       title,
-      src: '/images/holistic-house/my-coach-motion/carmen/na-vysote-' + file,
+      src: '/images/holistic-house/my-coach-motion/carmen-na-vysote-' + file,
     })
   }
 })
@@ -44,5 +45,17 @@ test('both paths resolve to the approved fast-start videos', () => {
     assert.equal(createHash('sha256').update(video).digest('hex'), sha256)
     const metadataOffset = video.indexOf('moov', 4)
     assert.ok(metadataOffset > 0 && video.indexOf('mdat', metadataOffset) > metadataOffset)
+  }
+})
+
+test('the existing bounded public video cache matches both reel paths', () => {
+  const config = readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8')
+  const publicRoutes = config.match(/const coachPublicVideoSources = \[([\s\S]*?)\] as const;/)
+  assert.ok(publicRoutes)
+  const { pathToRegexp } = createRequire(import.meta.url)('next/dist/compiled/path-to-regexp')
+  const matchers = [...publicRoutes[1].matchAll(/"([^"]+)"/g)].map(([, path]) => pathToRegexp(path))
+  for (const locale of ['ru','en']) {
+    const { src } = carmenFeedReel({ ...portrait, locale })
+    assert.ok(matchers.some(matcher => matcher.test(src)), src)
   }
 })

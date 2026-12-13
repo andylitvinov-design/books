@@ -34,8 +34,6 @@ const homepagePublicImageSources = [
 const coachPublicVideoSources = [
   "/images/holistic-house/my-coach-motion/:clip([a-z0-9-]+-v[0-9]+).mp4",
   "/images/holistic-house/my-coach-motion/reaction-v4/:clip([a-z0-9-]+-reaction-v[0-9]+).mp4",
-  "/images/holistic-house/my-coach-motion/carmen/na-vysote-ru-ba3c10c9.mp4",
-  "/images/holistic-house/my-coach-motion/carmen/na-vysote-en-0e417a60.mp4",
 ] as const;
 
 // Only approved pages with an explicit Record button may ask for microphone.
