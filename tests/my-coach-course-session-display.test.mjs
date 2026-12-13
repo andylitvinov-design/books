@@ -99,7 +99,7 @@ test('both compact session selectors use the registered guided route without inv
   assert.equal(rows[0].priceLabel,free)
   assert.equal(rows[0].duration,'20 '+({ru:'мин',en:'min',es:'min'}[lang]))
   assert.equal(rows[1].priceLabel,programs.find(p=>p.id==='express-relax').price)
-  assert.equal(rows[2].priceLabel,null)
+  assert.equal(rows[2].priceLabel,free)
   assert.equal(rows[2].href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach=harry')
   assert.equal(rows[3].priceLabel,programs.find(p=>p.id==='basic-coaching').price)
   for(const row of rows.slice(4,COACH_MENU_IDS.length)){
@@ -123,7 +123,7 @@ test('both compact session selectors use the registered guided route without inv
  assert.match(picker,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
 })
 
-test('portrait picker separates session duration from free, estimated per-session and pending prices in three locales',()=>{
+test('portrait picker separates session duration from free and estimated per-session prices in three locales',()=>{
  for(const lang of ['en','ru','es']){
   const rows=coachCourseMenuEntries(lang,'harry',getVisibleCoachPrograms(lang).programs)
   const displays=rows.map(row=>compactCoachMenuDisplay(lang,row))
@@ -133,7 +133,7 @@ test('portrait picker separates session duration from free, estimated per-sessio
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
   }
   assert.equal(displays[2].estimated,false)
-  assert.doesNotMatch(displays[2].price,/€|\d/)
+  assert.equal(displays[2].price,({en:'0 credits',ru:'0 кредитов',es:'0 créditos'})[lang])
   assert.equal(rows[2].href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach=harry')
   for(const [i,amount] of [[4,1.67],[5,2.5]]){
    const money=new Intl.NumberFormat(lang==='en'?'en-IE':lang,{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(amount)

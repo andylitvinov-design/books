@@ -189,7 +189,7 @@ export default function NewYearDreamPractice({locale='en',coachId='mira'}){
  const stage=scenario.stages.find(s=>s.id===step?.stage)
  const hasAnswers=reviewed.some(e=>e.status==='confirmed'&&e.fieldId!=='practice_consent')
  return <main className={styles.shell} data-new-year-dream-practice data-dream-release={NEW_YEAR_DREAM_RELEASE}>
-  <header className={styles.header}><span>MY COACH · {card.duration}</span><h1>{card.title}</h1><p>{name} · {t.mode}</p></header>
+  <header className={styles.header}><span>MY COACH · {card.duration} · {card.price}</span><h1>{card.title}</h1><p>{name} · {t.mode}</p></header>
   {index<0?<section className={styles.panel}><p>{card.description}</p><p>{t.notice}</p><p>{t.ground} {t.noGuarantee}</p>
    <button type="button" className={styles.primary} disabled={gate.busy} onClick={()=>void gate.begin({coachId})}>{t.start}</button>
    {gate.error&&!gate.open&&<p role="alert">{t.signError}</p>}

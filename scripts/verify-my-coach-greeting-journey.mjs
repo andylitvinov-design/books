@@ -442,6 +442,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.ok(Math.abs((await talk.boundingBox()).y-talkBefore.y)<=1,'Talk must remain fixed during disclosure')
       await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-details]').click()
       assert.ok(await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-choose]').isEnabled(),'Registered guided meditation can be selected')
+       assert.equal((await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-price]').textContent()).trim(),({en:'0 credits',ru:'0 кредитов',es:'0 créditos'})[routeLocale])
       await menu.locator('[data-coach-session-option="life-coaching"] [data-coach-session-option-details]').click()
       assert.equal(await menuGate.locator('[data-coach-profile-write]').count(),1,'Details preserves the default written entry for this verified non-owner')
       assert.equal(await talk.getAttribute('data-coach-selected-format'),null,'Details does not choose or start a format')

@@ -21,6 +21,8 @@ test('editorial module registers localized entry, selected coach, release and sc
   for(const coach of ['mira','caesar','carmen','cleopatra']){
    const [card]=scenarioModuleCards(locale,coach)
    assert.equal(card.cta,labels[locale])
+   assert.equal(card.credits,0)
+   assert.equal(card.price,({ru:'Бесплатно',en:'Free',es:'Gratis'})[locale])
    assert.equal(card.href,'/'+locale+'/my-coach/programs/'+NEW_YEAR_DREAM_ID+'?coach='+coach)
   }
   assert.equal(goalTopicById(NEW_YEAR_DREAM_ID),module.topic)
