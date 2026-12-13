@@ -38,3 +38,23 @@ test('only the passive public hero waits; poster, selected coach, greeting and l
  assert.match(source,/\{requestPoster&&(?:poster&&)?<img src=\{poster\}/,'the SSR poster must not wait for passive motion');
  assert.doesNotMatch(source,/\{[^}\n]*publicHeroPaintReady[^}\n]*<img\b/,'no image may be gated by passive video readiness');
 });
+
+test('symbol-only cards render in SSR without claiming a deferred image',async()=>{
+ const {hasDirectoryArtwork}=await import('../lib/public-coach-directory-media.mjs');
+ const {coachModuleStaticMedia,coachModuleMotionMedia}=await import('../lib/coaching/coach-module-media.mjs');
+ const symbol={symbol:'♛',directoryPortrait:null,poster:null};
+ assert.equal(hasDirectoryArtwork(symbol,null),false);
+ assert.equal(hasDirectoryArtwork(symbol,{poster:'/motion.webp'}),true);
+ assert.equal(hasDirectoryArtwork({...symbol,directoryPortrait:'/portrait.webp'},null),true);
+ assert.equal(hasDirectoryArtwork(null,null),true);
+ for(const id of ['cleopatra','dion','caesar','carmen']){
+  const media=coachModuleStaticMedia(id),motion=coachModuleMotionMedia(id);
+  if(media&&!motion&&!media.directoryPortrait){
+   assert.ok(media.symbol);
+   assert.equal(hasDirectoryArtwork(media,motion),false);
+  }
+ }
+ const source=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8');
+ assert.ok(source.includes("const deferPoster=context==='card'&&deferDirectoryPoster&&hasDirectoryArtwork(moduleStatic,moduleMotion)"));
+ assert.ok(source.includes('{requestPoster&&!poster&&moduleStatic&&<span'));
+});

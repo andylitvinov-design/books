@@ -18,6 +18,7 @@ import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {connectAntiStressBrowserRelay} from '@/lib/coaching/anti-stress-relay-client.mjs'
 
 import {connectSmartStartRelay} from '@/lib/coaching/smart-start-browser-relay.mjs'
+import {captureAfterCoachVoiceAdmission} from '@/lib/coaching/native-voice-window.mjs'
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {beginPrivateCoachSalutation} from '@/lib/coaching/coach-private-greeting.mjs'
 import {coachExplicitRecall} from '@/lib/coaching/coach-private-recall.mjs'
@@ -1589,7 +1590,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         onReady:ms=>{
           if(!current()||document.visibilityState==='hidden'){r.clarityRelay.finish();return}
           r.ready=true;r.introSent=true;r.sessionStarted=true
-          propsRef.current.onSessionStart?.(Date.now()+ms);phaseChange('thinking')
+          // The relay requests the opening. Bound silence without sending
+          // a second greeting or changing the selection or course clock.
+          propsRef.current.onSessionStart?.(Date.now()+ms);phaseChange('thinking');r.replyWatch?.touch()
         },
         onProvider:packet=>{if(current()&&r.ready)handleAudio(r,packet)},
         onChoice:key=>{if(current()&&r.ready)live.onChoice(key)},
@@ -1686,6 +1689,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       },Math.min(GEMINI_DIRECT_SESSION_MAX_MS,remainingMs))
     }catch(error){
       if(!r.ended){
+        if(r.nativeAcquaintance?.mode==='smart-start'&&error?.message==='COACH_VOICE_NOT_ADMITTED'){notify(r.nativeAcquaintance.unavailable);stop();return}
         if(r.nativeAcquaintance&&stage==='token'){
           if(r.nativeAcquaintance.mode==='smart-start'||r.abort.signal.aborted||error?.message==='CLARITY_RELAY_CLIENT_INVALID')notify(r.nativeAcquaintance.unavailable)
           stop();return
@@ -1720,8 +1724,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(starting.current||runtime.current&&!runtime.current.ended)return false
     const Ctx=window.AudioContext||window.webkitAudioContext
     if(typeof Ctx!=='function'||!navigator.mediaDevices?.getUserMedia){notify(t.mic);return false}
-    // Both calls begin in the user's Play gesture, before the first await.
-    let context,microphone
+    // Unlock playback in the user's gesture. An admitted selector waits for
+    // scoped readiness before capture; other modes retain their existing path.
+    const preflight=p.nativeAcquaintance?.mode==='smart-start'?p.nativeAcquaintance.prepareCapture:null
+    if(p.nativeAcquaintance?.mode==='smart-start'&&typeof preflight!=='function'){notify(t.requires);return false}
+    let context,microphone,capture
     try{
       prepareCoachIos27LiveDuplex(navigator)
       context=new Ctx({latencyHint:'interactive'})
@@ -1729,10 +1736,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       const silence=context.createBuffer(1,128,context.sampleRate)
       const s=context.createBufferSource()
       s.buffer=silence;s.connect(context.destination);s.start(0)
-      microphone=navigator.mediaDevices.getUserMedia({
+      capture=()=>navigator.mediaDevices.getUserMedia({
         video:false,audio:{channelCount:1,echoCancellation:true,
           noiseSuppression:true,autoGainControl:true},
       })
+      if(!preflight)microphone=capture()
     }catch{
       try{void context?.close?.()}catch{}
       restoreCoachIos27LiveDuplex(navigator)
@@ -1803,6 +1811,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         synthesis:window.speechSynthesis,Utterance:window.SpeechSynthesisUtterance,
         schedule:setTimeout,clear:clearTimeout})
     }
+    if(preflight)microphone=captureAfterCoachVoiceAdmission({prepare:preflight,signal:r.abort.signal,
+      isCurrent:()=>runtime.current===r&&!r.ended&&!r.paused&&document.visibilityState!=='hidden',capture})
     // Only verified setupComplete marks a session connected.
     void begin(r,microphone)
     return true

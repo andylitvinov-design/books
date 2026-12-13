@@ -1,10 +1,11 @@
+import {EXPECTED_PUBLIC_COACH_IDS} from './fixtures/coach-roster-contract.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
 import {COACH_PERSONALITY_REFERENCES,coachPersonalityReference,coachPersonalityReferenceGuidance} from '../lib/coaching/coach-personality-reference.mjs'
 import {coachPersonalityTurn,coachPersonalityTurnGuidance,coachPersonalityBaseInstruction} from '../lib/coaching/coach-personality-dialogue.mjs'
 
-test('80 independently authored fictional reply examples, each localized RU/EN/ES, without user history',()=>{
+test('Ten independently authored fictional reply examples per coach, localized RU/EN/ES, without user history',()=>{
  let n=0
  for(const id of PUBLIC_COACH_PERSONA_IDS){
   const profile=COACH_PERSONALITY_REFERENCES[id]
@@ -22,7 +23,8 @@ test('80 independently authored fictional reply examples, each localized RU/EN/E
    }
   }
  }
- assert.equal(n,240)
+ assert.deepEqual([...PUBLIC_COACH_PERSONA_IDS].sort(),[...EXPECTED_PUBLIC_COACH_IDS].sort())
+ assert.equal(n,EXPECTED_PUBLIC_COACH_IDS.length*10*3)
  assert.equal(coachPersonalityReference('genie','answer','goal','en'),null)
  assert.equal(coachPersonalityReference('__proto__','explore','goal','en'),null)
 })

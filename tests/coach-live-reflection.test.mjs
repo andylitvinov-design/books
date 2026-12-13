@@ -17,6 +17,10 @@ import {authoredExpressAnalysisTemplate} from '../lib/coaching/express-analysis-
 import {stagedCoachAuditionChoices,stagedCoachAuditionSetup} from '../lib/coaching/staged-coach-audition.mjs'
 import {COACH_RUNTIME_PACKAGES} from '../lib/coaching/coach-modules/runtime-index.mjs'
 import {miniTemplate} from './helpers/anti-stress-mini-live.mjs'
+import {ANTI_STRESS_MINI_SESSION_ID} from '../lib/coaching/anti-stress-course.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
+import {VARIED_REST_COURSE_IDS} from '../lib/coaching/express-relax-varied-practices.mjs'
+import {CAESAR_MINI_PROTOCOL} from '../lib/coaching/caesar-mini-relax.mjs'
 
 const locked=PUBLIC_COACH_PERSONA_IDS.flatMap(personaId=>['ru','en','es'].flatMap(locale=>{
  const voiceName=lockedCoachSessionVoice(personaId,locale)
@@ -37,12 +41,24 @@ test('character reactions belong to ordinary speech and cannot supply evidence o
 })
 test('native setups carry the selected character without another coach’s story or a new tool',t=>{
  const programs={'anti-stress':ANTI_STRESS_NATIVE_TOPICS,clarity:CLARITY_NATIVE_TOPICS,acquaintance:ACQUAINTANCE_NATIVE_TOPICS}
- let count=0
+ let count=0,denied=0
+ const authoredMiniIds=new Set([...VARIED_REST_COURSE_IDS,CAESAR_MINI_PROTOCOL.coachId])
  for(const {personaId,locale} of locked){
   if(locale==='es')continue // native token admission is RU/EN only
   const bio=getCoachBiography(personaId)
   for(const [program,topics] of Object.entries(programs))for(const courseSessionId of topics){
-   const setup=antiStressNativeSetup({personaId,locale,courseSessionId},program)
+   const selection={personaId,locale,courseSessionId}
+   if(program==='anti-stress'&&courseSessionId===ANTI_STRESS_MINI_SESSION_ID){
+    // A released voice is not a release of an individualized Mini practice.
+    // Assert both the independently authored inventory and runtime denial.
+    const supported=nativeMiniScenarioSupported(personaId,locale)
+    assert.equal(supported,authoredMiniIds.has(personaId),personaId+' '+locale+' Mini scope')
+    if(!supported){
+     assert.throws(()=>antiStressNativeSetup(selection,program),/NATIVE_REHEARSAL_PROTOCOL_INVALID/)
+     denied++;continue
+    }
+   }
+   const setup=antiStressNativeSetup(selection,program)
    const text=setup.systemInstruction.parts[0].text
    check(text,bio,courseSessionId)
    for(const other of PUBLIC_COACH_PERSONA_IDS)if(other!==personaId)assert.ok(!text.includes(getCoachBiography(other).events[0][1]))
@@ -51,7 +67,10 @@ test('native setups carry the selected character without another coach’s story
   }
  }
  assert.ok(count>0)
- t.diagnostic(count+' native configurations')
+ const pairs=locked.filter(v=>v.locale!=='es')
+ assert.equal(denied,pairs.filter(v=>!authoredMiniIds.has(v.personaId)).length)
+ assert.equal(count+denied,pairs.length*Object.values(programs).reduce((sum,topics)=>sum+topics.length,0))
+ t.diagnostic(count+' admitted native configurations, '+denied+' unsupported Mini configurations denied')
 })
 test('registered sessions retain their own stage policy and persona across approved voice pairs',t=>{
  const sessions=new Set([...COACH_COURSE_SESSIONS,...COACH_PROGRAM_SESSIONS,...GOAL_V2_GROUP.sessions].map(s=>s.id))

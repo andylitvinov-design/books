@@ -95,7 +95,12 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   },[automatic,available,blocked,phase,state])
   async function start(fromSession=false){
     if(!available||(!consent&&!(automatic&&fromSession===true))||blocked||run.current||document.hidden||!video.current||!audio.current)return
-    if(fromSession===true&&(!automatic||onAutoAttempt?.()!==true))return
+    if(fromSession===true){
+      if(!automatic)return
+      // Hiding the portrait can tear down the one authorized attempt.
+      // If it is shown again in that voice session, end the loading state.
+      if(onAutoAttempt?.()!==true){report('ended');return}
+    }
     if(target==='chatbot'&&(!text.trim()||text.length>500))return
     let settleStart
     const current={controller:new AbortController(),stopped:false,startSettled:new Promise(resolve=>{settleStart=resolve})}

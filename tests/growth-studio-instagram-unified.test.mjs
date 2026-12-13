@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {UNIFIED_CALLBACK,buildUnifiedAuthorizationUrl,exchangeUnifiedCode} from '../lib/growth-studio/meta-instagram-unified.mjs'
+import {META_ACCOUNT_TARGETS} from '../lib/growth-studio/meta-instagram.mjs'
+import {UNIFIED_ACCOUNT_TARGETS,UNIFIED_CALLBACK,buildUnifiedAuthorizationUrl,exchangeUnifiedCode} from '../lib/growth-studio/meta-instagram-unified.mjs'
 import {createUnifiedStore,unifiedReady} from '../lib/growth-studio/instagram-unified-store.mjs'
 const env={HH_GROWTH_INSTAGRAM_UNIFIED_ENABLED:'true',META_UNIFIED_APP_ID:'111111',
  META_UNIFIED_APP_SECRET:'a'.repeat(32),META_UNIFIED_CONFIG_ID:'222222',META_UNIFIED_BUSINESS_ID:'333333',
@@ -98,4 +99,48 @@ test('state binds owner session, can be used once, and only encrypted credential
  await assert.rejects(store.connect('andy_therapist',{...record,instagramAccountId:'999999'}),{code:'instagram_unified_identity_mismatch'})
  await store.disconnect('andy_therapist')
  assert.deepEqual(await store.status('andy_therapist'),{targetId:'andy_therapist',expiresAt:null})
+})
+
+test('Carmen is pinned to her exact Unified Login handle, never a legacy or personal destination',async()=>{
+ assert.equal(UNIFIED_ACCOUNT_TARGETS.carmen_freelife.handle,'carmen.freelife')
+ assert.equal(Object.hasOwn(META_ACCOUNT_TARGETS,'carmen_freelife'),false)
+ const attempt=(mock,expectedUsername,pin='444444')=>exchangeUnifiedCode({code:'example',targetId:'carmen_freelife',expectedUsername,env:{...env,META_UNIFIED_CARMEN_RU_ACCOUNT_ID:pin},fetchFn:mock.fetchFn,now:now()})
+ const uncalled=graph({name:'andy.therapist'})
+ await assert.rejects(attempt(uncalled,'andy.therapist'),{code:'instagram_unified_invalid_target'})
+ assert.equal(uncalled.calls.length,0)
+ await assert.rejects(attempt(graph({name:'carmen.freelife.alt'}),'carmen.freelife'),{code:'instagram_unified_identity_mismatch'})
+ await assert.rejects(attempt(graph({name:'carmen.freelife'}),'carmen.freelife','999999'),{code:'instagram_unified_identity_mismatch'})
+ const result=await attempt(graph({name:'carmen.freelife'}),'carmen.freelife')
+ assert.equal(result.username,'carmen.freelife')
+ assert.equal(result.targetId,'carmen_freelife')
+ assert.equal(result.instagramAccountId,'444444')
+})
+
+test('English destinations stay isolated and cannot start OAuth until their unique Meta IDs are configured',async()=>{
+ const actor={id:'owner',claims:{session_id:'session'}}
+ let attempts=0
+ const rc=async()=>{attempts++;return Response.json({result:'OK'})}
+ const wrong={...env,META_UNIFIED_CARMEN_EN_ACCOUNT_ID:'444444',META_UNIFIED_MYLIFE_EN_ACCOUNT_ID:'444444'}
+ for(const [targetId,expectedUsername,flag] of [
+  ['carmen_aicoach','carmen.aicoach','META_UNIFIED_CARMEN_EN_ACCOUNT_ID'],
+  ['mylife_aicoach','mylife.aicoach','META_UNIFIED_MYLIFE_EN_ACCOUNT_ID'],
+ ]){
+  assert.equal(UNIFIED_ACCOUNT_TARGETS[targetId].handle,expectedUsername)
+  assert.equal(Object.hasOwn(META_ACCOUNT_TARGETS,targetId),false)
+  for(const config of [env,wrong]){
+   const mocked=graph({name:expectedUsername})
+   await assert.rejects(createUnifiedStore({env:config,fetchFn:rc}).start(targetId,actor),{code:'instagram_unified_account_not_verified'})
+   await assert.rejects(exchangeUnifiedCode({code:'example',targetId,expectedUsername,env:config,fetchFn:mocked.fetchFn,now:now()}),{code:'instagram_unified_account_not_verified'})
+   assert.equal(mocked.calls.length,0)
+  }
+  const config={...env,[flag]:'444444'}
+  const other=targetId==='carmen_aicoach'?'mylife.aicoach':'carmen.aicoach'
+  await assert.rejects(exchangeUnifiedCode({code:'example',targetId,expectedUsername,env:config,fetchFn:graph({name:other}).fetchFn,now:now()}),{code:'instagram_unified_identity_mismatch'})
+  const grant=await exchangeUnifiedCode({code:'example',targetId,expectedUsername,env:config,fetchFn:graph({name:expectedUsername}).fetchFn,now:now()})
+  assert.equal(grant.username,expectedUsername)
+ }
+ assert.equal(attempts,0)
+ const ru=await createUnifiedStore({env,fetchFn:rc}).status('carmen_freelife')
+ assert.deepEqual(ru,{targetId:'carmen_freelife',expiresAt:null})
+ assert.equal(attempts,0)
 })
