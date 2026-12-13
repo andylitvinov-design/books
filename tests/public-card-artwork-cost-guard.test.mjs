@@ -201,7 +201,9 @@ test("only the two large My Coach course originals get additional responsive wid
   const verifier=read("scripts/verify-public-html-snapshot-local.mjs");
   assert.ok(verifier.includes("if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}"));
   assert.match(verifier,/for\(const dpr of \[1,2,3\]\)await verifyCourseArtworkDpr\(browser,browserType\.name\(\),dpr\);/);
-  assert.match(verifier,/deviceScaleFactor:dpr,javaScriptEnabled:false/);
+  assert.match(verifier,/for\(const direction of \['relax','business'\]\)/);
+  assert.match(verifier,/deviceScaleFactor:dpr,javaScriptEnabled:direction==='business'/);
+  assert.ok(verifier.includes(`page.locator('[data-my-coach-landing-mode="business"]').click()`));
   // The independent browser oracle must use the same reviewed source pins as the generator.
   for (const [key,item] of responsive) {
     const basename = key.split("/").at(-1);

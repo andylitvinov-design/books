@@ -124,16 +124,18 @@ try {
           animations: 'disabled', caret: 'hide', path, style: mask + extraStyle,
         })
         await screenshot(actual)
-        // Keep unnormalized screenshots of both real menu states for review.
-        try {
-          await verifyCourseDirections(page, root, locale, () => screenshot(resolve(output, id + '-money.png')))
-        } catch (error) {
-          recordFailure(id + ' course selector', error)
+        const verifyDirections = async () => {
+          try {
+            await verifyCourseDirections(page, root, locale, () => screenshot(resolve(output, id + '-money.png')))
+          } catch (error) {
+            recordFailure(id + ' course selector', error)
+          }
         }
         if (compact) {
           await verifyCompactPortrait(page, root, id)
           await verifyHarryFullWidth(page, root, id)
           console.log(id + ' compact portrait geometry PASS')
+          await verifyDirections()
           await verifyEditorialShortcuts(root)
           if(!capture)await verifyNewsFeed(page,root,locale)
           continue
@@ -175,6 +177,11 @@ try {
             await assert.rejects(compare(page, reference, regression, id), /visual difference/)
           }
         }
+        // Use a fresh page with the site fonts for the interactive screenshots.
+        await page.reload({waitUntil:'load', timeout:90000})
+        await verifyMyCoachHome(page, locale)
+        if (mobile) await page.waitForFunction(() => parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height')) > 0)
+        await verifyDirections()
         if (!capture) await verifyEditorialShortcuts(root)
         if (!capture && mobile) await verifyNewsFeed(page,root,locale)
         console.log(id + ' PASS')

@@ -560,13 +560,13 @@ async function verifyGenieRailArtwork(page,browserName,mode){
  assert.ok([genie256,genie512].includes(new URL(image.src).pathname),'Genie must select a verified content-addressed rail image');
  console.log(JSON.stringify({check:'public-genie-rail-responsive-artwork',browser:browserName,mode,...image}));
 }
-// Real no-JS selection in both Chromium and WebKit. Low density uses
-// smaller prebuilt artwork; high density keeps the exact original image.
-async function verifyFeaturedCourseArtwork(page,browserName,dpr){
- for(const [id,source,hash] of [
-  ['dreams-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
-  ['express-relax','reiki-approved-sunrise-v3.webp','9def1577e6b786de'],
+// Low density uses smaller prebuilt artwork; high density keeps the original.
+async function verifyFeaturedCourseArtwork(page,browserName,dpr,direction){
+ for(const [courseDirection,id,source,hash] of [
+  ['business','dreams-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
+  ['relax','express-relax','reiki-approved-sunrise-v3.webp','9def1577e6b786de'],
  ]){
+  if(courseDirection!==direction)continue;
   const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();
   await img.scrollIntoViewIfNeeded();
   await img.evaluate(el=>el.decode());
@@ -578,6 +578,7 @@ async function verifyFeaturedCourseArtwork(page,browserName,dpr){
   else assert.equal(info.chosen,info.src);
   console.log(JSON.stringify({check:'public-responsive-course-artwork',browser:browserName,id,...info}));
  }
+ if(direction!=='business')return;
  // Basic Coaching owns the approved Reiki Week image. Its exact-pixel output
  // has one immutable source at every DPR; Express Relax above keeps its own
  // independently pinned 384/640/original responsive artwork.
@@ -595,14 +596,21 @@ async function verifyFeaturedCourseArtwork(page,browserName,dpr){
  console.log(JSON.stringify({check:'public-pixel-exact-course-artwork',browser:browserName,id,...info}));
 }
 async function verifyCourseArtworkDpr(browser,browserName,dpr){
- const context=await browser.newContext({...mobile,deviceScaleFactor:dpr,javaScriptEnabled:false,reducedMotion:'reduce',serviceWorkers:'block'});
- try{
-  const page=await context.newPage();
-  const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
-  assert.equal(response?.status(),200);
-  assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
-  await verifyFeaturedCourseArtwork(page,browserName,dpr);
- }finally{await context.close();}
+ for(const direction of ['relax','business']){
+  const context=await browser.newContext({...mobile,deviceScaleFactor:dpr,javaScriptEnabled:direction==='business',reducedMotion:'reduce',serviceWorkers:'block'});
+  try{
+   const page=await context.newPage();
+   const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+   assert.equal(response?.status(),200);
+   assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
+   if(direction==='business'){
+    await page.waitForFunction(()=>parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height'))>0);
+    await page.locator('[data-my-coach-landing-mode="business"]').click();
+   }
+   await page.locator('[data-my-coach-course-direction="'+direction+'"]').waitFor();
+   await verifyFeaturedCourseArtwork(page,browserName,dpr,direction);
+  }finally{await context.close();}
+ }
 }
 async function verifyHeroWithoutHydration(browser,browserName){
  for(const mode of ['no-js','blocked-chunks']){
@@ -670,8 +678,7 @@ for(const browserType of [chromium,webkit]){
  const browser=await browserType.launch({headless:true});
  try{
   if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}
-  // Course artwork is a separate contract from critical CSS. Always run
-  // the no-JS responsive selection checks on the real snapshot builds.
+  // Test the initial Relax snapshot without JS and open Business with a real click.
   for(const dpr of [1,2,3])await verifyCourseArtworkDpr(browser,browserType.name(),dpr);
   for(const item of PUBLIC_DOCUMENTS){
    const context=await browser.newContext(mobile);
