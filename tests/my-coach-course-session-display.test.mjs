@@ -14,9 +14,9 @@ import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-co
 import {compactCoachMenuDisplay} from '../lib/coaching/my-coach-compact-menu-display.mjs'
 
 const expected={
- en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons'},
- ru:{'express-relax':'7 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий'},
- es:{'express-relax':'7 sesiones · 5 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones'}
+ en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
+ ru:{'express-relax':'7 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий','erotic-fantasies':'8 сессий · по 25 мин'},
+ es:{'express-relax':'7 sesiones · 5 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones','erotic-fantasies':'8 sesiones · 25 min por sesión'}
 }
 test('each visible course has accurate localized count and per-session duration, without claiming fixed self-study sessions',()=>{
  for(const lang of ['en','ru','es']){
@@ -116,7 +116,9 @@ test('both compact session selectors show localized catalog prices without openi
  assert.match(picker,/data-coach-session-option-summary>\{display\.duration\}/)
  assert.match(picker,/data-coach-session-option-price[^>]*>\{display\.price\}/)
  assert.ok(picker.indexOf('data-coach-session-option-summary')<picker.indexOf('data-coach-session-option-price'))
- assert.ok(picker.indexOf('data-coach-session-option-price')<picker.indexOf('styles.choosePill'))
+ assert.ok(picker.indexOf('data-coach-session-option-price')<picker.indexOf('data-coach-session-option-choose'))
+ assert.match(picker,/<strong>\{entry\.title\}<\/strong><span[^>]*data-coach-session-details-label>\{t\.details\}/)
+ assert.match(picker,/data-coach-session-option-choose[^>]*>\s*<span className=\{styles\.choosePill\}>\{t\.choose\}/)
  assert.match(sheet,/data-coach-course-menu-summary>\{entry\.summary\}/)
  assert.match(picker,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
 })
@@ -145,7 +147,7 @@ test('portrait picker separates session duration from free, estimated per-sessio
  }
  const css=readFileSync(new URL('../components/my-coach-session-menu.module.css',import.meta.url),'utf8')
  assert.match(css,/\.panel\{[^}]*bottom:calc\(100% \+ 10px\);left:0;width:min\(360px,174%,calc\(100vw - 40px\)\)/)
- assert.match(css,/\.option\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(94px,34%\)/)
+ assert.match(css,/\.option\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(72px,26%\)/)
  assert.match(css,/\.choose\{[^}]*min-height:44px/)
  assert.match(css,/\.scroll\{[^}]*max-height:min\(54dvh,365px\);overflow:auto/)
 })

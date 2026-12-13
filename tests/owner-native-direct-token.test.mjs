@@ -120,10 +120,10 @@ test('hosted allowance migration preserves owner identity without exposing auth 
  for(const body of original)assert.ok(repaired.includes(body.replace('create function','create or replace function').replaceAll('auth.uid()',identity)))
  assert.doesNotMatch(repaired.replace(/^\s*--.*$/gm,''),/auth\.uid\(\)|security\s+definer|grant\s|revoke\s|alter\s+table/i)
 })
-test('single native call view reuses the established transcript and live dock controls',()=>{
+test('single native call view preserves transcript roles and live dock controls',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
- for(const marker of ['data-coach-call-dock','data-coach-dock-video','data-coach-dock-speaker','data-coach-native-hangup','dialogue.transcriptCoach','dialogue.transcriptUser','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok(panel.includes(marker),marker)
+ for(const marker of ['data-coach-call-dock','data-coach-dock-chat','data-coach-dock-video','data-native-chat-speaker','data-coach-native-hangup','data-native-chat-bubble','data-native-chat-role={role}','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok(panel.includes(marker),marker)
  assert.match(gate,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
  assert.match(gate,/\{!selectedNative&&<>/)
  assert.doesNotMatch(gate,/!selectedNative&&accountSaving&&accountId&&\['clarity','anti-stress'\]/)
@@ -925,4 +925,179 @@ test('direct staged audition route preserves exact selected coach and owner boun
  assert.ok(card.includes('data?.accountId&&selectStagedAuditionPersona'))
  assert.ok(audition.includes('selectStagedAuditionPersona(choices,initialPersonaId)'))
  assert.ok(audition.includes('if(!consent||!selected||active.current)return'))
+})
+
+
+test('session language rejects untagged foreign Latin captions before UI and protocol (owner EN regression)',async()=>{
+ const {suspectSpokenLanguage}=await import('../lib/coaching/coach-speech-evidence.mjs')
+ const examples=[
+ [
+  "en",
+  "Natürlich. Nicht wirklich.",
+  true
+ ],
+ [
+  "en",
+  "Nicht wirklich.",
+  true
+ ],
+ [
+  "en",
+  "Natürlich.",
+  true
+ ],
+ [
+  "en",
+  "Ich bin müde.",
+  true
+ ],
+ [
+  "en",
+  "Je suis vraiment fatigué.",
+  true
+ ],
+ [
+  "en",
+  "No tengo ganas, estoy cansado.",
+  true
+ ],
+ [
+  "en",
+  "Non proprio.",
+  true
+ ],
+ [
+  "en",
+  "Não sei.",
+  true
+ ],
+ [
+  "en",
+  "Niet echt.",
+  true
+ ],
+ [
+  "es",
+  "Natürlich. Nicht wirklich.",
+  true
+ ],
+ [
+  "es",
+  "Not really.",
+  true
+ ],
+ [
+  "es",
+  "I feel really tired.",
+  true
+ ],
+ [
+  "es",
+  "Je suis vraiment fatigué.",
+  true
+ ],
+ [
+  "ru",
+  "Natürlich. Nicht wirklich.",
+  true
+ ],
+ [
+  "ru",
+  "No.",
+  true
+ ],
+ [
+  "en",
+  "Hello.",
+  false
+ ],
+ [
+  "en",
+  "Not really.",
+  false
+ ],
+ [
+  "en",
+  "Of course. Not really.",
+  false
+ ],
+ [
+  "en",
+  "No.",
+  false
+ ],
+ [
+  "en",
+  "I am thinking of my friend Wolfgang.",
+  false
+ ],
+ [
+  "en",
+  "I work with Иван",
+  false
+ ],
+ [
+  "en",
+  "I feel déjà vu.",
+  false
+ ],
+ [
+  "en",
+  "7",
+  false
+ ],
+ [
+  "es",
+  "No.",
+  false
+ ],
+ [
+  "es",
+  "No realmente.",
+  false
+ ],
+ [
+  "es",
+  "Estoy muy cansado.",
+  false
+ ],
+ [
+  "es",
+  "Hablo con Ivan.",
+  false
+ ],
+ [
+  "es",
+  "Gracias.",
+  false
+ ],
+ [
+  "ru",
+  "Мне тяжело говорить с John",
+  false
+ ],
+ [
+  "ru",
+  "Да, J’ai un",
+  false
+ ],
+ [
+  "ru",
+  "7",
+  false
+ ]
+]
+ for(const [locale,text,rejected] of examples){
+  assert.equal(suspectSpokenLanguage(text,locale),rejected,locale+': '+text)
+  const caption={text,finished:true}
+  const content={inputTranscription:caption}
+  assert.deepEqual(filterGeminiSessionInput(content,locale,{markRejected:true}),rejected?{inputRejected:true}:content)
+  const packet=readGeminiLiveServerMessage(JSON.stringify({serverContent:content}),locale)
+  assert.equal(packet.inputRejected,rejected)
+  assert.equal(packet.input,rejected?null:text)
+  assert.deepEqual(filterGeminiSessionInput({interimInputTranscription:{text}},locale,{markRejected:true}),rejected?{}:{interimInputTranscription:{text}})
+ }
+ assert.equal(suspectSpokenLanguage('I feel tired','en','de-DE'),true)
+ assert.equal(suspectSpokenLanguage('Natürlich. Nicht wirklich.','en','en-US'),true)
+ assert.equal(suspectSpokenLanguage('No.','es','en-US'),true)
 })

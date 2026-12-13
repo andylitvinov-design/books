@@ -195,10 +195,13 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
   const all = root.locator('[data-my-coach-landing-mode="all"]')
   const relax = root.locator('[data-my-coach-landing-mode="relax"]')
   const business = root.locator('[data-my-coach-landing-mode="business"]')
-  const pro = root.locator('[data-my-coach-landing-mode="pro"]')
+  const love = root.locator('[data-my-coach-landing-mode="love"]')
+  const railIds=()=>root.locator('[data-my-coach-rail] button [data-persona]').evaluateAll(nodes=>nodes.map(n=>n.dataset.persona))
+  const allCoachIds=await railIds()
+  assert.equal(await love.innerText(),({en:'Love',ru:'Любовь',es:'Amor'})[locale])
   const before = await hero.boundingBox()
   assert.ok(before, 'Visible portrait')
-  for (const [button, ids] of [[all,['express-relax','basic-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[pro,['bright-mind-coaching','personality-assessment']]]) {
+  for (const [button, ids] of [[all,['express-relax','basic-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[love,['express-relax','erotic-fantasies']]]) {
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'),'true')
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachCourseLink)),ids)
@@ -210,6 +213,14 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
       assert.ok(box && currentHero && box.height>=44 && box.y>=currentHero.y+currentHero.height-2, 'Compact accessible course link below portrait')
     }
     if (button === business) await screenshot()
+    if (button === love) {
+      assert.deepEqual(await railIds(),allCoachIds,'Love must not filter out any public coach')
+      const cta=hero.locator('[data-my-coach-love-landing]')
+      const href=new URL(await cta.getAttribute('href'),'https://example.invalid')
+      assert.equal(href.pathname,'/'+locale+'/my-coach/programs/erotic-fantasies')
+      assert.equal(href.searchParams.get('coach'),await hero.getAttribute('data-my-coach-hero'))
+      assert.ok(await cta.isVisible())
+    }
   }
   await all.click()
   await all.blur()
