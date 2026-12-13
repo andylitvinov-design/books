@@ -6,7 +6,7 @@ import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenari
 import {nativeProgressSnapshot} from '../lib/coaching/native-session-continuity.mjs'
 import {expressRelaxResumeReadiness} from '../lib/coaching/express-relax-resume.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
-import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClaritySupported,nativeAttunedClarityNewEdition} from '../lib/coaching/native-attuned-clarity.mjs'
 import {attunedCoachingScenario,attunedOpeningInvitation} from '../lib/coaching/coach-attuned-session-20261205.mjs'
 
 const id='00000000-0000-4000-8000-000000000001'
@@ -65,6 +65,13 @@ test('fresh generic capture recognizes revision without recording the navigation
 
 test('reviewed wording variants honor the attuned opening and explicit correction for every native Clarity coach',()=>{
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+  if(!attunedCoachingScenario(personaId,locale,'nonpersonal')){
+   assert.equal(nativeAttunedClaritySupported('clarity','clarity_day_1',personaId,locale,NATIVE_ATTUNED_CLARITY_EDITION),false)
+   assert.equal(nativeAttunedClarityNewEdition('clarity','clarity_day_1',personaId,locale),null)
+   assert.throws(()=>nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION}),/NATIVE_ATTUNED_CLARITY_INVALID/)
+   continue
+  }
+  assert.equal(nativeAttunedClaritySupported('clarity','clarity_day_1',personaId,locale,NATIVE_ATTUNED_CLARITY_EDITION),true)
   const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION})
   const question=locale==='ru'?'Какую часть этой темы можно рассмотреть подробнее?':'What part of this topic could we explore in more detail?'
   const first=locale==='ru'?'Распределение времени в нейтральном примере':'Time management in a neutral example'

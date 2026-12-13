@@ -16,6 +16,9 @@ export function summarizeCoachModuleReadiness({packages,registry,runtime},coachI
    admission:p.kind==='established'?'established':entry.admitted?'admitted':'held',
    gates:entry?{...entry.gates}:null,
    blockedBy:entry?[...entry.blockedBy]:[],
+   voiceRelease:entry?.voiceRelease??null,
+   motionAdmission:!entry?'established':entry.motionAdmitted?'admitted':'held',
+   motionBlockedBy:entry?[...(entry.motionBlockedBy??entry.blockedBy)]:[],
    locales:Object.fromEntries(LOCALES.map(locale=>{
     const v=p.voiceProfiles.find(profile=>profile.locale===locale)
     return [locale,{voice:v?.voiceName??null,presentationVersion:v?.presentationVersion??null,
