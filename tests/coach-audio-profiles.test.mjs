@@ -6,6 +6,7 @@ import './coach-speech-style.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {COACH_PERSONAS} from '../lib/coaching/persona-registry.mjs'
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
 import {COACH_AUDIO_PROFILES,coachAudioDirection,coachAudioModeForCourse} from '../lib/coaching/coach-audio-profiles.mjs'
 import {approvedGeminiVoice,coachVocalDelivery,coachLiveVocalDelivery,MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 test('all twelve registered personas have distinct coaching and therapy audio profiles',()=>{
@@ -16,7 +17,10 @@ test('all twelve registered personas have distinct coaching and therapy audio pr
    const coaching=coachAudioDirection(p.id,locale,'coaching');const therapy=coachAudioDirection(p.id,locale,'therapy');
    assert.ok(coaching.includes(profile.identity));assert.ok(therapy.includes(profile.identity));assert.notEqual(coaching,therapy)
    assert.match(therapy,/permission before exercises/);assert.match(therapy,/not a licensed therapist/)
-   assert.ok(coachVocalDelivery(p.id,locale,approvedGeminiVoice(p.id,locale),'therapy').includes(therapy))
+   const voice=approvedGeminiVoice(p.id,locale)
+   const delivery=coachVocalDelivery(p.id,locale,voice,'therapy')
+   if(COACH_MODULE_REGISTRY.get(p.id)&&!voice)assert.equal(delivery,'','unapproved module locale has no substitute speech')
+   else assert.ok(delivery.includes(therapy),p.id+' '+locale)
   }
  }
  assert.equal(coachAudioDirection('__proto__','ru','therapy'),'')
