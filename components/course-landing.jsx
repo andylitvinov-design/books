@@ -27,10 +27,11 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
  const StepIcons=[ClipboardCheck,Flower2,ChartNoAxesColumn]
  const editorial=id==='express-relax'
  const compact=['express-relax','basic-coaching','advanced-anti-stress','erotic-fantasies'].includes(id)
- // Express Live needs the destination document's route-scoped WebSocket CSP.
- // Keep ordinary course navigation client-side; never widen cabinet CSP.
- const SessionLink=editorial?'a':Link
- const sessionLinkProps=editorial?{'data-express-live-document-entry':true}:{prefetch:false}
+ // Express Live and the Love coach portrait feed need the destination document's
+ // route-scoped CSP. Keep other course navigation client-side; never widen cabinet CSP.
+ const portraitFeed=id==='erotic-fantasies'
+ const SessionLink=editorial||portraitFeed?'a':Link
+ const sessionLinkProps=editorial?{'data-express-live-document-entry':true}:portraitFeed?{}:{prefetch:false}
  const editorialCopy=expressEditorial[lang]||expressEditorial.en
  const Benefits=[Flower2,Zap,Heart]
  const facts= <div className={styles.facts}>
