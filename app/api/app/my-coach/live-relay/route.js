@@ -27,7 +27,7 @@ export async function GET(request){
   // authenticate before the one WebSocket upgrade.
   const search=typeof request.url==='string'?new URL(request.url).search:''
   const smartStart=search==='?mode=smart-start-native'
-  const nativeProgram=smartStart?'acquaintance':search==='?mode=anti-stress-native'?'anti-stress':search==='?mode=clarity-native'?'clarity':search==='?mode=acquaintance-native'?'acquaintance':null
+  const nativeProgram=smartStart?'acquaintance':search==='?mode=anti-stress-native'?'anti-stress':search==='?mode=clarity-native'?'clarity':search==='?mode=acquaintance-native'?'acquaintance':search==='?mode=standard-native'?'standard':null
   const upgrade=nativeProgram?request.headers.get('upgrade')?.toLowerCase()==='websocket':true
   const prepared=!nativeProgram?await prepareClarityLiveUpgrade(request,getAppConfig(),{
    segmentDeadlineMs,

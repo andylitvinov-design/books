@@ -294,6 +294,7 @@ async function readGeminiEngineStatus(signal,accountId){
       gemini_tts_free:data.gemini_tts_free===true,
       gemini_tts_paid:data.gemini_tts_paid===true,
       gemini_live_free:data.gemini_live_free===true,
+      standard_module_live:data.standard_module_live===true,
       native_free_owner:data.native_free_owner===true,
       clarity_live_ready:data.clarity_live_ready===true,
       speech_review_free:data.speech_review_free===true,
@@ -473,7 +474,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const engineManuallySelectedRef=useRef(false)
   const [geminiCapabilities,setGeminiCapabilities]=useState({
     gemini_free:false,gemini_paid:false,gemini_tts_free:false,gemini_tts_paid:false,
-    gemini_live_free:false,clarity_live_ready:false,speech_review_free:false,speech_review_gemini:false,speech_review_ordinary:false,
+    gemini_live_free:false,standard_module_live:false,clarity_live_ready:false,speech_review_free:false,speech_review_gemini:false,speech_review_ordinary:false,
   })
   const [nativeOwnerStatus,setNativeOwnerStatus]=useState(null)
   const geminiAvailabilityInFlightRef=useRef(false)
@@ -1034,13 +1035,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   useEffect(()=>{if(!activeSpeechReviewConsent||speechReviewProvider!=='groq')setLastSpeechReviewModel('')},[activeSpeechReviewConsent,speechReviewProvider])
   // Pressing Play affirmatively consents to live voice use, disclosed beside
   // the control. Availability alone never starts streaming or contacts Google.
+  const standardModule=standardScenarioTopic(selectedCourseId)
+  const standardModuleVoiceAdmitted=Boolean(standardModule&&geminiCapabilities.standard_module_live===true&&protocolOwnerReady&&
+    !restoredDraft&&sessionContract.template?.sessionId===selectedCourseId&&['ru','en'].includes(conversationLang)&&lockedCoachSessionVoice(personaId,conversationLang))
   const liveVoiceReady=acquaintanceEntry?acquaintancePlayback&&Boolean(archivedGreeting)&&!pilotView?.busy&&protocolOwnerReady&&protocolOwnerRef.current===acquaintanceEntry.accountId&&!acquaintanceResult&&!acquaintanceLoading&&!acquaintanceTextBusy&&
     (acquaintancePlayback?(!acquaintanceSnapshot||acquaintanceRemaining>35):!acquaintanceTextChoice):
-    liveVoiceSelected&&(clarityCourseDay(selectedCourseId)?geminiCapabilities.clarity_live_ready:geminiCapabilities.gemini_live_free)
-  const standardModule=standardScenarioTopic(selectedCourseId)
+    liveVoiceSelected&&(standardModule?standardModuleVoiceAdmitted:clarityCourseDay(selectedCourseId)?geminiCapabilities.clarity_live_ready:geminiCapabilities.gemini_live_free)
+  const courseVoiceUnavailable=Boolean(clarityCourseDay(selectedCourseId))&&liveVoiceSelected&&!liveVoiceReady&&!acquaintanceEntry
   const standardModuleVoiceUnavailable=Boolean(standardModule)&&!liveVoiceReady&&!acquaintanceEntry
   const moduleVoiceNotice=({ru:'Для этой сессии голосовой канал пока недоступен. Вы можете открыть протокол или продолжить текстом.',en:'Live audio is not available for this session yet. You can open the protocol or continue in text.',es:'El audio en directo aún no está disponible para esta sesión. Puedes abrir el protocolo o continuar por texto.'})[lang]
-  const courseVoiceUnavailable=Boolean(clarityCourseDay(selectedCourseId))&&liveVoiceSelected&&!liveVoiceReady&&!acquaintanceEntry
+  const standardModuleConsentNotice=({ru:'18+ · Play запускает неперсональную голосовую практику Gemini Free (возможное обучение моделей); не сообщайте личные или конфиденциальные сведения. Черновик сохраняется в личном кабинете, ответы проверяются отдельно.',en:'18+ · Play starts a nonpersonal Gemini Free voice practice (audio may be used for model training); do not share personal or confidential details. Drafts stay in your private account and answers are reviewed separately.',es:'18+ · Play inicia una práctica de voz no personal en Gemini Free (el audio puede usarse para entrenamiento); no compartas datos personales o confidenciales.'})[lang]
   const canReplayCourseOpening=courseVoiceUnavailable&&!restoredDraft&&!privateTextOnly&&!turns.length
   const hearOpening=({ru:'Прослушать приветствие',en:'Hear the session greeting',es:'Escuchar el saludo de la sesión'})[lang]
   const courseVoiceOffline=standardModuleVoiceUnavailable?moduleVoiceNotice:(nativeOwnerStatus?.accountId===protocolOwnerRef.current&&nativeOwnerStatus?.allowed?({ru:'Приватный голосовой канал недоступен. Для неперсональной практики Gemini Live вернитесь к выбору голосовой сессии.',en:'Private live voice is unavailable. Return to session selection for nonpersonal Gemini Live practice.',es:'La voz privada no está disponible. Vuelve a elegir sesión para la práctica de voz no personal con Gemini Live.'}):({ru:'Голосовая связь сейчас недоступна.',en:'Live voice is unavailable right now.',es:'La conexión de voz no está disponible ahora.'}))[lang]
@@ -3842,7 +3846,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     directRecoveryOrigin.current=allocatedProtocol?{protocolId:allocatedProtocol}:null
     autoSaveRef.current=saveToAccount
     flushSync(()=>{
-      if(clarityCourseDay(id)){engineManuallySelectedRef.current=true;setCoachEngine('gemini_live_free')}
+      if(clarityCourseDay(id)||standardScenarioTopic(id)){engineManuallySelectedRef.current=true;setCoachEngine('gemini_live_free')}
       setAutoSaveEnabled(saveToAccount)
       setFreshPrivateProfile(privateProfile)
       if(privateProfile){
@@ -4260,6 +4264,13 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               },onClose:receipt=>{
                 if(!receipt.terminalVerified&&receipt.reason!=='detached'&&protocolOwnerRef.current===acquaintanceEntry.accountId)setAcquaintanceError(acquaintanceUnavailable)
               }}:null}
+            standardModuleLive={standardModuleVoiceAdmitted?{mode:'standard',unavailable:moduleVoiceNotice,prepare:async signal=>{
+              const scope={personaId,courseSessionId:selectedCourseId,courseScenarioVersion:sessionContract.scenarioVersion,protocolId:protocolIdRef.current}
+              const owner=protocolOwnerRef.current,templateVersion=sessionContract.template?.templateVersion
+              const h=await directRecovery.current.authorizedHeaders(scope)
+              if(signal.aborted||!owner||protocolOwnerRef.current!==owner||protocolIdRef.current!==scope.protocolId||!templateVersion)throw Error('COACH_RECOVERY_REQUIRED')
+              return {type:'hh_standard_module_enter',accountId:owner,personaId,locale:conversationLang,courseSessionId:scope.courseSessionId,courseScenarioVersion:scope.courseScenarioVersion,templateVersion,protocolId:scope.protocolId,sessionId:h['X-HH-Coach-Session-ID'],recoveryProof:h['X-HH-Coach-Recovery'],adult:true,nonpersonalOnly:true,voiceConsent:true,trainingUseConsent:true}
+            },onClose:receipt=>{if(!receipt.terminalVerified)setPlaybackNotice(moduleVoiceNotice);void autoSaveQueueRef.current?.flush()}}:null}
             clarityRelaySelection={clarityCourseActive&&(selectedClarityTemplate||legacyClarityAllowed)&&protocolOwnerReady&&(!restoredDraft||restoredRelay)?{accountId:protocolOwnerRef.current,personaId,day:clarityCourseDay(selectedCourseId),runId:activeCourseRunId||null,protocolId:protocolIdRef.current,...(selectedClarityTemplate?{expectedTemplateVersion:selectedClarityTemplate.templateVersion}:{}),minimumElapsedMs:relayClockRef.current?.elapsedMs||0}:null}
             onClarityRelayClock={acceptClarityRelayClock}
             methodSession={methodSession} prepareMethodSession={ensureCoachMethodSession}
@@ -4267,8 +4278,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             voiceName={selectedGeminiVoice} elapsedSeconds={activeSessionSeconds} contactElapsedSeconds={contactElapsedSeconds}
             enabled={liveVoiceReady} canStart={acquaintanceEntry?liveVoiceReady:!courseUnavailable&&!gateConflict&&!visibleClarityBatch&&!nameCorrectionRef.current&&!courseGateRequired&&!busy&&!voiceStartHeld&&!coachProfileOpen&&!replaying&&liveVoiceReady}
             restoredConversation={restoredDraft&&(!traversal||activeTurns.length>0)}
-            localRecoveryTurns={restoredDraft?[]:coachProviderHistory(turns.filter(row=>!row.privateGreetingPrefix))}
-            privateGreetingText={!acquaintanceEntry&&!turns.length?privateSalutation:''}
+            localRecoveryTurns={restoredDraft||standardModule?[]:coachProviderHistory(turns.filter(row=>!row.privateGreetingPrefix))}
+            privateGreetingText={!standardModule&&!acquaintanceEntry&&!turns.length?privateSalutation:''}
             onPrivateGreeting={capturePrivateLiveSalutation}
             onPrivateRecallRequest={acquaintanceEntry?undefined:handlePrivateLiveRecall}
             onUnconfirmedInput={acquaintanceEntry?undefined:text=>setDraft(previous=>previous.trim()?previous:text)}
@@ -4420,7 +4431,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         en:'Play resumes this draft by voice. The browser’s speech provider or Groq Whisper may transcribe new microphone audio. Saved history stays in this private dialogue. Replies use a local device voice when available.',
         ru:'Play продолжает этот черновик голосом. Новые реплики может расшифровывать служба распознавания браузера или Groq Whisper. Сохранённая история остаётся в приватном диалоге. Для ответов используется локальный голос устройства, если он доступен.',
         es:'Play continúa este borrador por voz. El servicio de voz del navegador o Groq Whisper pueden transcribir el audio nuevo. El historial guardado permanece en este diálogo privado. Las respuestas usan una voz local si está disponible.',
-      })[lang]:freshPrivateProfile?({ru:'Приватная текстовая сессия. Ответы не передаются внешнему ИИ. После знакомства выберите исследование профиля.',en:'Private text session. Answers are not sent to an external AI. Choose personal profile during the introduction.',es:'Sesión privada de texto. Las respuestas no se envían a una IA externa. Elige el perfil personal durante la introducción.'})[lang]:restoredDraft&&!restoredRelay?({ru:'Восстановлен приватный черновик. Продолжайте текстом без передачи истории внешнему ИИ; неясные сведения уточняются.',en:'Private draft restored. Continue in text without sharing history with an external AI; clarify uncertain details.',es:'Borrador privado restaurado. Continúa en texto sin compartir el historial con IA externa.'})[lang]:liveVoiceSelected?({
+      })[lang]:freshPrivateProfile?({ru:'Приватная текстовая сессия. Ответы не передаются внешнему ИИ. После знакомства выберите исследование профиля.',en:'Private text session. Answers are not sent to an external AI. Choose personal profile during the introduction.',es:'Sesión privada de texto. Las respuestas no se envían a una IA externa. Elige el perfil personal durante la introducción.'})[lang]:restoredDraft&&!restoredRelay?({ru:'Восстановлен приватный черновик. Продолжайте текстом без передачи истории внешнему ИИ; неясные сведения уточняются.',en:'Private draft restored. Continue in text without sharing history with an external AI; clarify uncertain details.',es:'Borrador privado restaurado. Continúa en texto sin compartir el historial con IA externa.'})[lang]:standardModuleVoiceAdmitted?standardModuleConsentNotice:liveVoiceSelected?({
         ru:'Play отправляет голос и текст Google Gemini Free (возможно обучение моделей). Говорите в любой момент, чтобы перебить коуча.',
         en:'Play sends voice and transcripts to Google Gemini Free (may train models). Speak anytime to interrupt the coach.',
         es:'Play envía voz y texto a Google Gemini Free (puede entrenar modelos). Habla cuando quieras para interrumpir.',

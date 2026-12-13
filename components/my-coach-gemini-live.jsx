@@ -147,7 +147,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   canStart=true,elapsedSeconds=0,contactElapsedSeconds=0,outputMuted=false,onSessionStart,onVoiceStateChange,
   onMicLevel,onInputInterim,onInputFinal,onOutputInterim,onOutputFinal,
   onInterrupted,onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,
-  nativeAcquaintance=null,nativeMini=null,contextRevision=0,
+  nativeAcquaintance=null,nativeMini=null,standardModuleLive=null,contextRevision=0,
   restoredConversation=false,localRecoveryTurns=[],onUnconfirmedInput,
   privateGreetingText='',onPrivateGreeting,onPrivateRecallRequest,
   methodSession=null,prepareMethodSession,getRecoveryHeaders,clarityRelaySelection=null,onClarityRelayClock,therapyRelaySelection=null,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
@@ -165,7 +165,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   propsRef.current={locale:lang,personaId,settings,courseSessionId,courseScenarioVersion,dialogueRelease,voiceName,enabled,canStart,
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
-    onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,nativeAcquaintance:nativeMini||nativeAcquaintance,
+    onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,nativeAcquaintance:standardModuleLive||nativeMini||nativeAcquaintance,
     restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate,expressIntro,analysisSelection,onExpressDeadline,allowAcousticBargeIn}
 
   const notify=text=>{
@@ -1582,10 +1582,10 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   async function connectAcquaintanceRelay(r){
     const entry=await r.nativeAcquaintance.prepare(r.abort.signal)
     if(r.ended||runtime.current!==r)return
-    if(r.nativeAcquaintance.mode==='smart-start'){
+    if(['smart-start','standard'].includes(r.nativeAcquaintance.mode)){
       const live=r.nativeAcquaintance
       const current=()=>runtime.current===r&&!r.ended&&!r.paused
-      r.clarityRelay=connectSmartStartRelay({entry,
+      r.clarityRelay=connectSmartStartRelay({entry,mode:live.mode,
         onReady:ms=>{
           if(!current()||document.visibilityState==='hidden'){r.clarityRelay.finish();return}
           r.ready=true;r.introSent=true;r.sessionStarted=true
@@ -1594,11 +1594,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
           propsRef.current.onSessionStart?.(Date.now()+ms);phaseChange('thinking');r.replyWatch?.touch()
         },
         onProvider:packet=>{if(current()&&r.ready)handleAudio(r,packet)},
-        onChoice:key=>{if(current()&&r.ready)live.onChoice(key)},
-        onClosing:()=>{live.onClosing();if(current())finishCourseMedia(r,'idle')},
+        onChoice:key=>{if(current()&&r.ready)live.onChoice?.(key)},
+        onClosing:()=>{live.onClosing?.();if(current())finishCourseMedia(r,'idle')},
         onClosed:receipt=>{
           if(current())finishCourseMedia(r,'idle')
-          live.onClose(receipt)
+          live.onClose?.(receipt)
         }
       })
       return
@@ -1689,7 +1689,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }catch(error){
       if(!r.ended){
         if(r.nativeAcquaintance&&stage==='token'){
-          if(r.nativeAcquaintance.mode==='smart-start'||r.abort.signal.aborted||error?.message==='CLARITY_RELAY_CLIENT_INVALID')notify(r.nativeAcquaintance.unavailable)
+          if(['smart-start','standard'].includes(r.nativeAcquaintance.mode)||r.abort.signal.aborted||error?.message==='CLARITY_RELAY_CLIENT_INVALID')notify(r.nativeAcquaintance.unavailable)
           stop();return
         }
         // Only the finite stage is disclosed, never a provider URL, key,
@@ -1811,14 +1811,14 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
   function sendText(text){
     const r=runtime.current,body=String(text||'').trim()
-    if(!r||r.ended||r.paused||!r.ready||!r.introSent||!body||body.length>1200||r.claritySelection||r.nativeAcquaintance||r.expressIntro)return false
+    if(!r||r.ended||r.paused||!r.ready||!r.introSent||!body||body.length>1200||r.claritySelection||r.nativeAcquaintance&&r.nativeAcquaintance.mode!=='standard'||r.expressIntro)return false
     if(coachExplicitRecall(body)){
       // Owner-only archive lookup is a UI operation, never a voice turn.
       if(propsRef.current.onPrivateRecallRequest?.(body)===true)return true
     }
     retainFinalizedInput(r)
     interrupt()
-    if(!sendSocket(r,geminiLiveTextMessage(body)))return false
+    if(!(r.nativeAcquaintance?.mode==='standard'?r.clarityRelay?.sendText(body):sendSocket(r,geminiLiveTextMessage(body))))return false
     if(r.stalledAwaitInput){r.stalledAwaitInput=false;r.audioGate=new GeminiLiveBargeGate()}
     r.humanTurnPending=true
     if(r.postBarge)r.awaitingBargeReply=true
@@ -1868,7 +1868,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       stop()
     }
   },[])
-  const nativeSelected=Boolean(nativeMini||nativeAcquaintance)
+  const nativeSelected=Boolean(standardModuleLive||nativeMini||nativeAcquaintance)
   useEffect(()=>{
     // Changing persona, language, voice or consent must never silently keep
     // streaming captured audio under the previous server-locked token.
@@ -1892,7 +1892,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       aria-pressed={phase!=='idle'&&phase!=='paused'} aria-label={label} aria-describedby={playNoticeId}
       title={label}
       onClick={event=>{
-        if(nativeAcquaintance?.mode==='smart-start'&&!event.nativeEvent.isTrusted)return
+        if((standardModuleLive||nativeAcquaintance?.mode==='smart-start')&&!event.nativeEvent.isTrusted)return
         if(phase==='idle'||phase==='paused'){startSession();return}
         if(phase==='speaking'){interrupt();return}
         pauseSession()

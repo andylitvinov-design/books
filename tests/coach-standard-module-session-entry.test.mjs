@@ -28,3 +28,13 @@ test('standard module host uses compact shared session and the existing protocol
   assert.match(host,/data-coach-standard-text-fallback/)
   assert.match(host,/standardModuleVoiceUnavailable=Boolean\(standardModule\)&&!liveVoiceReady/)
 })
+
+test('published standard module has distinct owner relay admission and a trusted voice control',()=>{
+  const status=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')
+  const relay=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
+  assert.match(status,/standard_module_live:standardModuleLiveAvailable/)
+  assert.match(status,/gemini_live_free:false/)
+  assert.match(relay,/standard-native/)
+  assert.match(host,/standardModuleLive=\{standardModuleVoiceAdmitted/)
+  assert.match(host,/directRecovery\.current\.authorizedHeaders\(scope\)/)
+})
