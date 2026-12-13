@@ -23,12 +23,14 @@ function harness(overrides = {}) {
       if (selector === homeSelector) return state.count;
       if (selector === '[data-my-coach-page]') return 1;
       if (selector === homeSelector + ' [data-my-coach-landing-mode]') return state.modes ?? 4;
+      if (selector === homeSelector + ' [data-my-coach-landing-mode="all"]') return state.allModes ?? 0;
+      if (selector === homeSelector + ' [data-my-coach-landing-mode="magic"]') return state.magicModes ?? 1;
       if (selector === homeSelector + ' [data-my-coach-course-link]') return state.courseLinks ?? 2;
       return 0;
     },
     async getAttribute(name) {
       if (selector === homeSelector && name === 'lang') return 'en';
-      if (selector === homeSelector + ' [data-my-coach-landing-mode="all"]' && name === 'aria-pressed') return state.allMode ?? 'true';
+      if (selector === homeSelector + ' [data-my-coach-landing-mode="relax"]' && name === 'aria-pressed') return state.relaxMode ?? 'true';
       return null;
     },
     async innerText() { return 'My Coach'; },
@@ -68,7 +70,9 @@ for (const [name, state] of [
   ['ambiguous duplicate home markers', { count: 2 }],
   ['incomplete landing modes', { modes: 3 }],
   ['missing course links', { courseLinks: 0 }],
-  ['inactive All filter on initial arrival', { allMode: 'false' }],
+  ['inactive Relax filter on initial arrival', { relaxMode: 'false' }],
+  ['obsolete All direction', { allModes: 1 }],
+  ['missing Magic direction', { magicModes: 0 }],
   ['wrong route', { url: origin + '/en/about' }],
   ['wrong CSP class', { cspClass: 'private' }],
 ]) {
