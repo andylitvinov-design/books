@@ -57,18 +57,67 @@ test('historical Ani hymn has a separate immutable Russian-only master and no me
  assert.ok(isMp3Bytes(await encodeShortEditorialRecordingMp3(r)))
 })
 
-test('historical hymn synthesis requires owner POST, exact production origin and private responses; GET never renders it',async()=>{
+test('historical hymn uses a separate owner-only route; GET and archive replay do not synthesize',async()=>{
  const {readFile}=await import('node:fs/promises')
- const route=await readFile(new URL('../app/api/coaching/intro/[locale]/[coach]/route.js',import.meta.url),'utf8')
- const post=route.split('export async function POST')[1].split('export async function GET')[0]
- assert.match(post,/url\.pathname!==historicalPath/)
- assert.match(post,/requireAdminRequest\(\)/)
- assert.match(post,/get\('origin'\)!=='https:\/\/holistichouse\.vercel\.app'/)
- assert.match(post,/if\(saved\)return privateEditorialResponse/)
- const branch=route.split('if(url.pathname===historicalPath){')[1].split('// Immutable path alias')[0]
- assert.match(branch,/requireAdminRequest\(\)/)
- assert.match(branch,/readSavedCoachGreeting/)
- assert.match(branch,/privateEditorialResponse/)
- assert.doesNotMatch(branch,/renderEditorialRecording|consumeRate|synthesize/)
- assert.match(route,/response\.headers\.set\('Cache-Control','private, no-store'\)/)
+ let route=await readFile(new URL('../app/api/coaching/intro/ru/cleopatra-ra-hymn-ani-v1/route.js',import.meta.url),'utf8')
+ route=route.replace(/^import .*$/gm,'').replace(/^export /gm,'')
+ const events=[]
+ const id='cleopatra-ra-hymn-ani-v1'
+ const context={NextResponse:class extends Response{static json(value,options){return new Response(JSON.stringify(value),options)}},
+  AppError:class extends Error{constructor(code,status){super(code);this.status=status}},
+  safeError:e=>({code:e.message,status:e.status??503}),HISTORICAL_RA_RECORDING_ID:id,
+  process:{env:{VERCEL:'1'}},requireAdminRequest:async()=>context.owner,
+  geolocation:()=>({country:'CA'}),mayRenderPublicGeminiAudio:()=>true,owner:true,saved:false,
+  getAppConfig:()=>({}),coachEditorialRecording,
+  readSavedCoachGreeting:async()=>context.saved?new Response('archived audio'):null,
+  saveCoachGreetingOnce:async()=>({created:true}),
+  geminiCoachTtsConfig:()=>({apiKey:'synthetic'}),
+  consumeHistoricalRaRecordingRates:async()=>{events.push('reserve');if(context.deny)throw Object.assign(new Error('RATE_LIMITED'),{status:429})},
+  synthesizeGeminiCoachEditorialClip:async()=>{events.push('render');return fixture()},
+  composeShortEditorialRecording,encodeShortEditorialRecordingMp3:async()=>new Uint8Array([1,2,3]),
+ }
+ const keys=Object.keys(context)
+ const handlers=new Function(...keys,'context',route+'\nreturn {GET,POST}')( ...Object.values(context),context)
+ const request=(method='GET',origin='https://holistichouse.vercel.app',suffix='')=>new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/'+id+suffix,{method,headers:{origin}})
+ assert.equal((await handlers.GET(request())).status,404)
+ assert.equal((await handlers.GET(request('GET',undefined,'?record=1'))).status,404)
+ context.owner=false
+ assert.equal((await handlers.POST(request('POST'))).status,403)
+ context.owner=true
+ assert.equal((await handlers.POST(request('POST','https://wrong.example'))).status,403)
+ context.saved=true
+ const saved=await handlers.POST(request('POST'))
+ assert.equal(saved.status,200)
+ assert.equal(saved.headers.get('cache-control'),'private, no-store')
+ assert.deepEqual(events,[])
+ context.saved=false;context.deny=true
+ assert.equal((await handlers.POST(request('POST'))).status,429)
+ assert.deepEqual(events,['reserve'])
+ events.length=0;context.deny=false
+ assert.equal((await handlers.POST(request('POST'))).status,200)
+ assert.deepEqual(events,['reserve','render','render','render'])
+})
+
+test('one atomic historical reservation commits nothing when any shared quota rejects',async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const source=await readFile(new URL('../lib/app/database.js',import.meta.url),'utf8')
+ const code='async function consumeHistoricalRaRecordingRates'+source.split('export async function consumeHistoricalRaRecordingRates')[1].split('/**')[0]
+ const dbCode=source.split('async function transaction(')[1].split('export async function consumeRate(')[0]
+ assert.match(dbCode,/await client.query\('BEGIN'\)/)
+ assert.match(dbCode,/await client.query\('ROLLBACK'\)/)
+ const track='my-coach-editorial-cleopatra-ra-hymn-ani-v1-ru'
+ const minute='my-coach-gemini-public-intro-minute'
+ const day='my-coach-gemini_tts_free-global-day'
+ for(const [seed,pass] of [[{[minute]:1},false],[{[day]:22},false],[{[minute]:0,[day]:21},true]]){
+  let committed={...seed},txCount=0,calls=0
+  const transaction=async(_,actor,work)=>{
+   txCount++;const next={...committed}
+   await work({async query(sql,[key,limit]){calls++;next[key]=(next[key]??0)+1;return {rows:[{ok:next[key]<=limit}]}}})
+   committed=next
+  }
+  const f=new Function('transaction','operationHash','AppError',code+'\nreturn consumeHistoricalRaRecordingRates')(transaction,x=>x.op,Error)
+  if(pass){await f({});assert.equal(calls,7);assert.deepEqual(committed,{[track]:1,[minute]:3,[day]:24})}
+  else{await assert.rejects(f({}),/RATE_LIMITED/);assert.deepEqual(committed,seed)}
+  assert.equal(txCount,1)
+ }
 })
