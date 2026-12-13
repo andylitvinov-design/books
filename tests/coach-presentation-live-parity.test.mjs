@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {coachModuleVoiceProfiles} from '../lib/coaching/coach-modules/public-index.mjs'
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
 import assert from 'node:assert/strict'
 import {approvedGeminiVoice,coachLiveVocalDelivery,coachVocalDelivery,ALEX_LIVE_VOCAL_CONTINUITY,CAESAR_LIVE_VOCAL_CONTINUITY,CAESAR_EN_LIVE_PACING} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {CaesarEnglishLivePace,GeminiLivePcmPlayer,bytesToBase64} from '../lib/coaching/gemini-live-transport.mjs'
@@ -17,7 +19,7 @@ test('Alex retains approved identity and explicit slower live-only performance i
  }
  assert.ok(!coachLiveVocalDelivery('alex','ru','Orus').includes(ALEX_LIVE_VOCAL_CONTINUITY))
 })
-test('each public coach remains anchored to own recorded presentation',()=>{
+test('established coaches remain anchored to their own recorded presentation',()=>{
  for(const id of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])for(const locale of ['ru','en']){
   const voice=approvedGeminiVoice(id,locale)
   const live=coachLiveVocalDelivery(id,locale,voice)
@@ -94,13 +96,15 @@ test('Caesar EN PCM pacing is packet-independent, bounded, resettable and isolat
  }
 })
 
-test('all released RU/EN voice passports pin archive, approved provider and one numeric prompt block',()=>{
- const releasedCoaches=['alex','caesar','genie','harry','max','merlin','mira','sofia']
- const editorialCoaches=['carmen','cleopatra','dion']
+test('all registered voice passports pin archive, approved provider and one numeric prompt block',()=>{
+ // Seven pre-module voices retain the legacy contract; Caesar and future modules are source-owned.
+ const legacyCoaches=['alex','genie','harry','max','merlin','mira','sofia']
  const expectedPassports=[
-  ...releasedCoaches.flatMap(id=>['en','ru'].map(locale=>id+':'+locale+':approved-live')),
-  ...editorialCoaches.flatMap(id=>['en','ru'].map(locale=>id+':'+locale+':editorial-only'))
+  ...legacyCoaches.flatMap(id=>['en','ru'].map(locale=>id+':'+locale+':approved-live')),
+  ...coachModuleVoiceProfiles().map(p=>p.personaId+':'+p.locale+':'+(COACH_MODULE_REGISTRY.voiceAdmission(p)??p.admission))
  ].sort()
+ assert.equal(new Set(expectedPassports).size,expectedPassports.length)
+ assert.equal(new Set(COACH_LIVE_VOICE_PROFILES.map(p=>p.personaId+':'+p.locale)).size,COACH_LIVE_VOICE_PROFILES.length)
  assert.deepEqual(COACH_LIVE_VOICE_PROFILES.map(p=>p.personaId+':'+p.locale+':'+p.admission).sort(),expectedPassports)
  for(const p of COACH_LIVE_VOICE_PROFILES){
   assert.equal(coachIntroAudioPath(p.personaId,p.locale),'/api/coaching/intro/'+p.locale+'/'+p.personaId+'?v='+p.presentationVersion.slice(1))
