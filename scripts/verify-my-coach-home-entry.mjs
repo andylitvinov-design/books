@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { coachModuleMotionMedia, coachModuleStaticMedia } from '../lib/coaching/coach-module-media.mjs'
-import { PUBLIC_COACH_RAIL_IDS } from '../lib/coaching/persona-registry-public.mjs'
+import {coachModuleMotionMedia,coachModuleStaticMedia} from '../lib/coaching/coach-module-media.mjs'
+import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry-public.mjs'
 
 // The root aliases must resolve to the actual existing public catalog, not a
 // duplicate renderer. No account, microphone, provider or paid action is started.
@@ -28,22 +28,31 @@ export async function verifyMyCoachHome(page,locale,{checkPortraits=false}={}){
 
 async function verifyRailPortraits(page, rail) {
  const cards = rail.getByRole('button')
- assert.equal(await cards.count(), PUBLIC_COACH_RAIL_IDS.length, 'Coach rail must contain the full public roster')
+ const count = await cards.count()
+ assert.ok(count > 0, 'Coach rail must contain coach choices')
+ assert.equal(count, PUBLIC_COACH_RAIL_IDS.length, 'Coach rail must contain the full public roster')
  const position = await rail.evaluate(node => ({
    left: node.scrollLeft, top: node.scrollTop, x: window.scrollX, y: window.scrollY,
  }))
  try {
-   for (const id of PUBLIC_COACH_RAIL_IDS) {
-     const visual = rail.locator(`button [data-persona="${id}"]`)
-     assert.equal(await visual.count(), 1, 'Missing or duplicate coach visual for ' + id)
-     const photo = visual.locator('img')
-     const staticMedia = coachModuleStaticMedia(id)
-     if (staticMedia && !staticMedia.directoryPortrait && !coachModuleMotionMedia(id)?.poster) {
-       assert.equal(await photo.count(), 0, 'Unexpected image for symbol-only coach ' + id)
-       assert.equal((await visual.innerText()).trim(), staticMedia.symbol, 'Missing coach symbol for ' + id)
+   for (let index = 0; index < count; index++) {
+     const card = cards.nth(index)
+     const portrait = card.locator('[data-persona]')
+     assert.equal(await portrait.count(), 1, 'Coach choice must have exactly one portrait slot')
+     const id = await portrait.getAttribute('data-persona')
+     assert.ok(id, 'Coach choice must identify its persona')
+     assert.equal(id, PUBLIC_COACH_RAIL_IDS[index], 'Unexpected or duplicate coach at slot ' + index)
+     const still = coachModuleStaticMedia(id)
+     const photo = card.locator('img')
+     // An independently admitted voice may have only its authored persona symbol.
+     if (still && !still.directoryPortrait && !coachModuleMotionMedia(id)?.poster) {
+       const symbol = portrait.locator(':scope > span')
+       assert.equal(await photo.count(), 0, 'Unadmitted portrait for ' + id)
+       assert.ok(await symbol.isVisible(), 'Missing persona symbol for ' + id)
+       assert.equal((await symbol.innerText()).trim(), still.symbol, 'Wrong persona symbol for ' + id)
        continue
      }
-     assert.equal(await photo.count(), 1, 'Missing or duplicate coach portrait for ' + id)
+     assert.equal(await photo.count(), 1, 'Coach choice must have exactly one portrait for ' + id)
      const src = await photo.getAttribute('src')
      assert.ok(src, 'Coach portrait source missing for ' + id)
      try {

@@ -1335,7 +1335,6 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  launch(true,null,lifeHref,life,{entryRecoveryVisible:true})
  launch(true,null,lifeHref,life,{nativeOwnerPending:true})
  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])launch(true,session,'/chosen',relax,blocked)
- for(const blocked of [{entryRecoveryVisible:true},{nativeOwnerPending:true}])launch(true,null,lifeHref,life,blocked)
  launch(true,null)
  launch(true,null,'/en/my-coach/programs/basic-coaching',{id:'dreams-coaching'})
  assert.deepEqual(calls,[],'Untrusted clicks, unavailable formats and course-only entries cannot navigate')

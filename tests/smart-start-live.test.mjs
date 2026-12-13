@@ -52,7 +52,7 @@ test('every eligible coach receives the actual localized tree and only open card
    for(const section of program.sections)for(const lesson of section.lessons)assert.ok(prompt.includes(lesson.title))
   }
   const seasonal=choices.find(row=>row.id==='new-year-dream-session')
-  assert.equal(seasonal.tariff.credits,0)
+  assert.equal(seasonal.price.access,'free')
   assert.equal(smartStartSuggestion(choices,seasonal.id),null)
   const [tool]=setup.tools[0].functionDeclarations
   for(const choice of choices){
