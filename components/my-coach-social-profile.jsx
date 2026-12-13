@@ -58,7 +58,16 @@ export default function MyCoachSocialProfile({locale,profile:p}){
   if(!item.audioHref)return <p>{c.audioPending}</p>
   return <>{playing===item.id?<audio key={item.id} aria-label={item.title} className={styles.audio} src={item.audioHref} controls autoPlay preload="none" onEnded={()=>setPlaying(active=>active===item.id?null:active)} onError={()=>{setPlaying(active=>active===item.id?null:active);setAudioError(item.id)}}/>:<button type="button" className={styles.listen} onClick={()=>{setAudioError(null);setPlaying(item.id)}}><Play size={18}/>{audioError===item.id?c.retry:label}</button>}{audioError===item.id&&<p role="alert">{c.audioError}</p>}</>
  }
- function meditationLibrary(){return <div className={styles.reading}>{p.meditations.length?p.meditations.map(item=><article key={item.id} className={styles.textCard}><h3>{item.title}</h3>{audioPlayer(item,c.listen)}<details><summary>{c.read}</summary><p>{item.body}</p></details></article>):<p className={styles.empty}>{c.empty}</p>}</div>}
+ function meditationLibrary(){
+  if(!p.meditations.length)return <p className={styles.empty}>{c.empty}</p>
+  const duration=locale==='ru'?'2–3 мин':'2–3 min'
+  return <div className={styles.reading}>{p.meditations.map(item=><article key={item.id} className={styles.textCard}>
+   <h3>{item.title}</h3>
+   <small>{duration}</small>
+   {audioPlayer(item,c.listen)}
+   <details><summary>{c.read}</summary>{item.segments.map((part,i)=><p key={i}>{part}</p>)}</details>
+  </article>)}</div>
+ }
  return <main className={styles.root} lang={locale} data-coach-social-profile={p.id}>
   <div className={styles.shell}>
    <header className={styles.header}><a className={styles.back} href={'/'+locale+'/my-coach#all-coaches'} aria-label={c.back}><ArrowLeft size={22}/></a><a className={styles.brand} href={'/'+locale+'/my-coach'}><Leaf size={22}/>Holistic House</a><span className={styles.brandPill}>My Coach</span></header>
