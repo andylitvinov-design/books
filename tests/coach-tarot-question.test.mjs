@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {TAROT_SESSION_ID,TAROT_REQUEST_FIELD_ID,TAROT_SELECTION_FIELD_ID} from '../lib/coaching/coach-tarot-session-id.mjs'
 import {coachOpeningProgress,coachOpeningProtocolSnapshot} from '../lib/coaching/coach-opening-protocol.mjs'
 import {coachCourseGateTransition,coachCourseGateView} from '../lib/coaching/coach-course-gate-draft.mjs'
-import {coachCourseProtocolRows,coachExpandedGateReadbackMatches,exactCourseConfirmationQuestion} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {courseStageFocus,coachCourseProtocolRows,coachExpandedGateReadbackMatches,exactCourseConfirmationQuestion} from '../lib/coaching/coach-course-protocol-schema.mjs'
 import {protocolAnswerClass,validateCoachProtocolFieldAnswer} from '../lib/coaching/coach-protocol-validation-gate.mjs'
 import {coachProtocolEvidenceVeto} from '../lib/coaching/coach-protocol-relevance.mjs'
 import {checkpointConfirmation} from '../lib/coaching/coach-course-question-binding.mjs'
@@ -52,6 +52,15 @@ for(const [locale,[question,history]] of Object.entries(fixtures)){
    message:question,turns:[{role:'assistant',content:issued.text}]}
   assert.equal(exactCourseConfirmationQuestion(input,echo),issued.text)
   assert.equal(exactCourseConfirmationQuestion(input,echo.replace(question,'...')),null)
+  // A fresh confirmation can arrive before the server saves the review.
+  // Suppress a repeat while keeping the request stage open for the real save.
+  const delayed=(content,answer)=>courseStageFocus({...input,decidedFieldIds:[],message:answer,
+   turns:[...input.turns,{role:'user',content:question},{role:'assistant',content}]})
+  const fresh=delayed(echo,history.at(-1))
+  assert.equal(fresh?.fieldId,TAROT_REQUEST_FIELD_ID)
+  assert.equal(fresh?.recentReply,true)
+  assert.ok(!delayed(echo.replace(question,'...'),history.at(-1))?.recentReply)
+  assert.ok(!delayed(echo,question)?.recentReply)
   const live={personaId,locale,message:question,settings:{},consent:true,voiceConsent:true,trainingUseConsent:true,
    openingHistory:history,elapsedSeconds:135,courseSessionId,courseScenarioVersion,turns:[{role:'user',content:history.at(-1)},...input.turns]}
   const hint=decidedFieldIds=>geminiFreeLiveCheckpoint(live,{courseTemplate:template,decidedFieldIds}).guidance
