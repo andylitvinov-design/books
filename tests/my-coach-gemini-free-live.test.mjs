@@ -1,3 +1,5 @@
+import {EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
 import test from 'node:test'
 import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import {GeminiLiveSpeakerGuard} from '../lib/coaching/gemini-live-echo.mjs'
@@ -58,11 +60,15 @@ test('Clarity readiness matches the bound relay even when ordinary Live is avail
  assert.match(load('lib/app/clarity-live-upgrade.js'),/const clarityAvailable=Boolean\(clarityLiveRelayConfig\(\)\)/)
  assert.match(load('lib/app/clarity-live-relay.js'),/const vendor=clarityLiveRelayConfig\(\)/)
 })
-test('all twelve personas, locked voice candidates, RU/EN/ES and separate audio-training consent',()=>{
- assert.equal(Object.keys(GEMINI_COACH_VOICE_OPTIONS).length,12)
+test('all registered personas, locked voice candidates, admitted locales and separate audio-training consent',()=>{
+ assert.deepEqual(Object.keys(GEMINI_COACH_VOICE_OPTIONS).sort(),[...EXPECTED_PERSONA_IDS].sort())
  for(const personaId of Object.keys(GEMINI_COACH_VOICE_OPTIONS))
  for(const locale of ['ru','en','es'])
  for(const voiceName of GEMINI_COACH_VOICE_OPTIONS[personaId]){
+  if(COACH_MODULE_REGISTRY.get(personaId)&&!COACH_MODULE_REGISTRY.voiceAllowed(personaId,locale,voiceName)){
+   assert.throws(()=>normalizeGeminiFreeLiveStart({...start,personaId,locale,voiceName}),/GEMINI_LIVE_VOICE_INVALID/)
+   continue
+  }
   const input=normalizeGeminiFreeLiveStart({...start,personaId,locale,voiceName})
   const setup=geminiFreeLiveSetup(input)
   assert.equal(input.policy.personaId,personaId)

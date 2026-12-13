@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useId,useRef,useState} from 'react'
 import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recovery-client.mjs'
+import {coachRequestSignal} from '@/lib/coaching/coach-stream-client.mjs'
 import {SMART_START_DESCRIPTOR as scenario,smartStartCopy} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {smartStartSuggestion} from '@/lib/coaching/smart-start-guide.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
@@ -51,7 +52,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
    const headers=await recovery.headers(scope)
    if(task.signal.aborted)return
    const response=await fetch('/api/app/my-coach/smart-start',{method:'POST',cache:'no-store',credentials:'same-origin',
-    signal:AbortSignal.any([task.signal,AbortSignal.timeout(22000)]),
+    signal:coachRequestSignal(22000,task.signal),
     headers:{...headers,'Content-Type':'application/json','X-HH-Account-ID':accountId},
     body:JSON.stringify({personaId,locale:lang,adult:true,nonpersonalOnly:true,geminiConsent:true,
      geminiFreeDataConsent:true,message,turns,...restriction})})

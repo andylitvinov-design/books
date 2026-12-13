@@ -105,6 +105,13 @@ test('focus is a starting point, and short contextual replies are recognized in 
    assert.equal(coachOpeningFocusExchange([{role:'assistant',content:question,interrupted:true}],focus),'')
   }
  }
+ for(const id of Object.keys(COACH_OPENING_QUESTION_BANK))for(const [locale,reply] of [['ru','трудность'],['en','difficulty'],['es','dificultad']]){
+  for(const question of COACH_OPENING_QUESTION_BANK[id].focus[locale]){
+   assert.equal(coachOpeningFocusExchange([{role:'assistant',content:question}],reply),'challenge',id+' '+locale+' '+question)
+   assert.equal(coachOpeningFocusExchange([{role:'assistant',content:question,unanswered:true}],reply),'')
+   assert.equal(coachOpeningFocusExchange([{role:'user',content:question}],reply),'')
+  }
+ }
  const oldQuestion='Что вам сейчас было бы полезнее: цель, трудность или личный профиль?'
  assert.equal(coachOpeningFocusExchange([{role:'assistant',content:oldQuestion}],'трудность'),'challenge')
  assert.equal(coachOpeningFocusExchange([{role:'assistant',content:oldQuestion}],'да'),'')

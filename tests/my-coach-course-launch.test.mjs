@@ -1,5 +1,6 @@
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,ANTI_STRESS_SESSION_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
 import {CLARITY_COURSE_SECONDS} from '../lib/coaching/clarity-course.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -337,7 +338,7 @@ function greetingRelaxFixture(overrides={}){
   querySelector:selector=>selector==='summary'?{focus:()=>events.push('focus')}:null}
  const scope={
   greetingStarted:true,expressIntent:null,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
-  nativeOwnerPending:false,openNativeVoice:()=>false,
+  nativeOwner:false,nativeOwnerPending:false,nativeMiniScenarioSupported,openNativeVoice:()=>false,
   accountId:'owner-a',personaId:'samir',lang:'ru',relaxRequest:{current:null},miniPreview:{current:preview},
   actions:{miniUnavailable:'Mini voice is unavailable'},setRelaxBusy:value=>events.push(['busy',value]),
   setPrimaryNotice:value=>events.push(['notice',value]),audioRun:{current:0},
@@ -357,7 +358,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
  const actual=greeting.slice(start,end)
  for(const lang of ['ru','en','es'])for(const personaId of ['mira','max','harry','alex','sofia','merlin','genie']){
   const requests=[]
-  const fixture=greetingRelaxFixture({lang,personaId,greetingStarted:false,
+  const fixture=greetingRelaxFixture({lang,personaId,greetingStarted:false,nativeOwner:true,
    openNativeVoice:(...args)=>{requests.push(args);return true}})
   const scope={quickEntry:{id:'express-relax'},quickSession:null,
    quickHref:'/'+lang+'/coaching/sessions?coach='+personaId+'&expressRelax='+personaId,
@@ -368,7 +369,12 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
    return Function(...Object.keys(state),actual+'\nreturn startQuickFormat')(...Object.values(state))(trusted)
   }
   run()
-  assert.deepEqual(requests,[['anti-stress',ANTI_STRESS_MINI_SESSION_ID,true]])
+  if(nativeMiniScenarioSupported(personaId,lang))assert.deepEqual(requests,[['anti-stress',ANTI_STRESS_MINI_SESSION_ID,true]])
+  else{
+   assert.deepEqual(requests,[])
+   assert.ok(fixture.events.some(event=>event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
+  }
+  assert.deepEqual(fixture.calls,[])
   requests.length=0
   for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])run(blocked)
   run({},false)
@@ -420,10 +426,17 @@ test('Mini waits for owner status and prefers the native voice panel without con
  const pending=greetingRelaxFixture({nativeOwnerPending:true})
  await pending.open(true)
  assert.deepEqual(pending.calls,[]);assert.equal(pending.preview.open,false)
- const requests=[],native=greetingRelaxFixture({openNativeVoice:(program,topic)=>{requests.push({program,topic});return true}})
+ const requests=[],native=greetingRelaxFixture({nativeOwner:true,personaId:'mira',openNativeVoice:(program,topic)=>{requests.push({program,topic});return true}})
  await native.open(true)
  assert.deepEqual(requests,[{program:'anti-stress',topic:ANTI_STRESS_MINI_SESSION_ID}])
  assert.deepEqual(native.calls,[]);assert.equal(native.preview.open,false)
+ for(const [personaId,lang] of [['mira','es'],['unknown','ru']]){
+  const unavailable=greetingRelaxFixture({nativeOwner:true,personaId,lang,openNativeVoice:()=>assert.fail('unreleased Mini must not open')})
+  await unavailable.open(true)
+  assert.deepEqual(unavailable.calls,[])
+  assert.ok(unavailable.events.some(event=>event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
+  assert.equal(unavailable.scope.chosen.current,false)
+ }
 })
 test('Mini passes the authored 180-second Therapy scope and explains an unavailable private host',async()=>{
  const fixture=greetingRelaxFixture()
@@ -640,7 +653,7 @@ test('greeting portrait leaves identity and action row unobstructed without drop
 test('Express course entry bypasses only the greeting playback, not eligibility or action locks',async()=>{
  const intents=[]
  const expressIntent={position:1,current:{id:'express_relax_mira'}}
- const ready=greetingRelaxFixture({greetingStarted:false,expressIntent,openNativeVoice:(program,topic,start)=>{intents.push({program,topic,start});return true}})
+ const ready=greetingRelaxFixture({greetingStarted:false,expressIntent,nativeOwner:true,personaId:'mira',openNativeVoice:(program,topic,start)=>{intents.push({program,topic,start});return true}})
  await ready.open(true)
  assert.deepEqual(intents,[{program:'anti-stress',topic:ANTI_STRESS_MINI_SESSION_ID,start:true}]);assert.deepEqual(ready.calls,[])
  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}]){
@@ -797,7 +810,9 @@ test('immersive quick profile preserves the archived greeting and independent co
  assert.doesNotMatch(gate,/className=\{styles.profilePlayTime\}/)
  assert.match(gate,/data-coach-profile-chat[^>]*onClick=\{event=>startQuickFormat\(event.nativeEvent.isTrusted\)\}/)
  assert.match(gate,/selectedId=\{quickEntry\?\.id\} selectedSessionId=\{quickSession\?\.id\} onChoose=\{chooseQuickFormat\}/)
- assert.match(gate,/if\(\['express-coaching','life-coaching'\]\.includes\(quickEntry\?\.id\)\)router\.push\(quickHref\)/)
+ assert.match(gate,/if\(quickEntry\?\.id==='express-coaching'\)router\.push\(quickHref\)/)
+ assert.match(gate,/openNativeVoice\('clarity',selectedTopic,true\)/)
+ assert.match(gate,/chooseSession\(selectedTopic,\{portraitLife:true,startVoice:true\},mainEntry\)/)
  const menu=read('components/my-coach-session-menu.jsx')
  assert.match(menu,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
  assert.match(menu,/onChoose\(id,session\.id\);close\(true\)/)
@@ -1005,4 +1020,49 @@ test('portrait Chat only resolves registered conversation routes across current 
  assert.match(voice,/analysisSelection=\{selection\}/)
  assert.match(voice,/canStart=\{canVoice&&snapshot.saved===true\}/)
  assert.match(read('components/coaching-intake-form.tsx'),/if\(expressMode&&!expressVoiceFinished\)return <ExpressAnalysisVoicePanel/)
+})
+
+test('Life Coaching portrait Chat starts the exact admitted voice on its first trusted tap',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const actual=greeting.slice(greeting.indexOf(' function startQuickFormat('),greeting.indexOf(' const quickCourseChooser='))
+ for(const lang of ['ru','en','es'])for(const personaId of PUBLIC_COACH_RAIL_IDS){
+  const calls=[]
+  const mainEntry={kind:'new'}
+  const href='/'+lang+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity&start=life-coaching'
+  const scope={quickEntry:{id:'life-coaching'},quickHref:href,quickSession:null,
+   entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+   entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:true,accountId:'owner',
+   launchIntent:{kind:'session'},mainEntry,primaryDisabled:false,nativeClarityEntry:true,
+   selectedTopic:'clarity_day_1',clarityPreparationFailed:false,readyForLive:false,
+   checkingLabel:'checking',gateError:'error',setPrimaryNotice:v=>calls.push(['notice',v]),
+   courseLookup:{retry:()=>calls.push(['retry'])},prepareClarityRef:{current:(...args)=>calls.push(['prepare',...args])},
+   openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},
+   chooseSession:(...args)=>calls.push(['private',...args]),router:{push:v=>calls.push(['route',v])}}
+  const run=(overrides={},trusted=true)=>{
+   calls.length=0
+   const state={...scope,...overrides}
+   Function(...Object.keys(state),actual+'\nreturn startQuickFormat')(...Object.values(state))(trusted)
+   return calls.slice()
+  }
+  assert.deepEqual(run(),[['native','clarity','clarity_day_1',true]])
+  assert.deepEqual(run({selectedTopic:'clarity_day_2'}),[['native','clarity','clarity_day_2',true]])
+  assert.deepEqual(run({nativeClarityEntry:false,readyForLive:true}),[['private','clarity_day_1',{portraitLife:true,startVoice:true},mainEntry]])
+  assert.deepEqual(run({nativeClarityEntry:false,readyForLive:false}),[['route',href]])
+  assert.deepEqual(run({accountSaving:false,accountId:null}),[['route',href]])
+  assert.deepEqual(run({mainEntry:{kind:'resume'}}),[['route',href]])
+  assert.deepEqual(run({mainEntry:{kind:'route'}}),[['route',href]])
+  assert.deepEqual(run({launchIntent:{kind:'completed'},mainEntry:null}),[['route',href]])
+  assert.deepEqual(run({launchIntent:{kind:'lookup',status:'loading'},mainEntry:null}),[['notice','checking']])
+  assert.deepEqual(run({launchIntent:{kind:'lookup',status:'error'},mainEntry:null}),[['retry']])
+  assert.deepEqual(run({primaryDisabled:true}),[['notice','checking']])
+  assert.deepEqual(run({nativeClarityEntry:false,clarityPreparationFailed:true}),[['prepare','clarity_day_1',{retry:true}]])
+  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}},{entryRecoveryVisible:true},{nativeOwnerPending:true},{quickHref:null}])assert.deepEqual(run(blocked),[])
+  assert.deepEqual(run({},false),[])
+ }
+ // No private microphone request can be smuggled through a route or a
+ // different selected entry. The existing prepared-session gate remains.
+ assert.match(greeting,/const portraitLifeTap=options\?\.portraitLife===true&&options\.startVoice===true&&quickLanding&&accountSaving&&/)
+ assert.match(greeting,/readyForLive&&!primaryDisabled&&quickEntry\?\.id==='life-coaching'&&id===selectedTopic/)
+ assert.match(greeting,/selectedEntry===mainEntry&&mainEntry\?\.kind==='new'/)
+ assert.match(greeting,/data-coach-profile-private-live-voice-notice>\{liveNotice\}/)
 })
