@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {nativeVerifiedRawReady} from '../lib/coaching/native-verified-promotion.mjs'
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftSender,nativeDraftCaptureLimitReached} from '../lib/coaching/native-draft-journal.mjs'
 import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeDraftInformationalField,nativeDraftReviewCandidate,createNativeRehearsalCapture,nativeDraftQuestionBinding} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
@@ -374,6 +375,26 @@ test('a sequence gap breaks question binding while a later complete pair remains
  const gap=rawHistory(spec,[{client:'Must remain unbound'},{coach:spec.fields[0].question},{client:'An independently bound outcome'}],{chunkIndex:1,firstSequence:3})
  const review=recheckNativeDraftHistory(sessionId,spec,[...first,...gap])
  assert.equal(review.rows[0]?.value,'An independently bound outcome');assert.equal(review.fieldEvidence.goal.sequence,5)
+ assert.equal(review.events,4);assert.equal(review.lastSequence,5)
+ const {writer}=recorder({history:[...first,...gap]})
+ const shot=createNativeRehearsalCapture(sessionId,spec).snapshot()
+ const show=checked=>nativeDraftPresentation(shot,checked,{eventCount:writer.state().eventCount})
+ assert.equal(show(review).draftAttempts.length,2)
+ assert.equal(show(review).rows[0].value,'An independently bound outcome')
+ assert.equal(nativeVerifiedRawReady({savedEntryCheck:'ok',entryCheck:'ok'},writer.state()),false)
+ writer.append(coach(spec.fields[0].question,6));writer.append(client('A newer outcome',7))
+ assert.equal(show(review),shot,'older recheck must not replace live input')
+ const updated=show(writer.recheck())
+ assert.equal(updated.draftAttempts.length,3);assert.equal(updated.rows[0].value,'A newer outcome')
+ writer.close()
+})
+
+test('overlapping chunk sequence numbers cannot assign the same raw evidence twice',()=>{
+ const first=rawHistory(spec,[{coach:spec.fields[0].question},{client:'First answer'}])
+ for(const firstSequence of [1,2]){
+  const duplicate=rawHistory(spec,[{coach:spec.fields[0].question},{client:'Another answer'}],{chunkIndex:1,firstSequence})
+  assert.throws(()=>recheckNativeDraftHistory(sessionId,spec,[...duplicate,...first]),/NATIVE_DRAFT_SCOPE/)
+ }
 })
 
 test('older draft history remains reachable beyond twenty full diary pages and stops at its canonical attempt',async()=>{

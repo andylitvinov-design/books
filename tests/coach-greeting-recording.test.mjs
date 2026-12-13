@@ -1,3 +1,4 @@
+import './coach-editorial-recording.test.mjs'
 import {parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
 import {getCoachModulePackage} from '../lib/coaching/coach-modules/public-index.mjs'
 import {coachModuleGreetingIdentity,isModuleGreetingVersion} from '../lib/coaching/coach-modules/recorded-greeting.mjs'

@@ -1,4 +1,5 @@
 import './coach-tarot-session-contract.test.mjs'
+import './guided-scenario-module.test.mjs'
 import test from 'node:test'
 import {createCoachModuleRegistry} from '../lib/coaching/coach-module-registry.mjs'
 import {STANDARD_SCENARIO_RUNTIME_ROWS} from '../lib/coaching/scenario-modules/runtime-index.mjs'
@@ -43,7 +44,7 @@ test('one coach manifest produces the existing six-file package, defaulting to h
  }finally{rmSync(root,{recursive:true,force:true})}
 })
 test('standard scenario projections are deterministic, draft-free, and preserve immutable published editions',()=>{
- assert.equal(syncStandardScenarioModules({check:true}).length,2)
+ assert.deepEqual(syncStandardScenarioModules({check:true}).sort(),['guided-public-index.mjs','guided-runtime-index.mjs','public-index.mjs','runtime-index.mjs'])
  const f=fixtureStandardScenario,r=compileStandardScenario(f)
  assert.equal(r.id,'module_fixture_topic_v1');assert.equal(r.stages[0].fields.length,0)
  assert.equal(r.stages.at(-1).end,20)

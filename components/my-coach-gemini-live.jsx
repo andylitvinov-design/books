@@ -5,6 +5,8 @@ import {suspectSpokenLanguage} from '@/lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
 import {GeminiLiveSpeakerGuard} from '@/lib/coaching/gemini-live-echo.mjs'
 import {NativeDuplexCapture} from '@/lib/coaching/native-duplex-capture.mjs'
+import {isExplicitReflectionRequest} from '@/lib/coaching/coach-dialogue-clarification.mjs'
+import {advanceCoachConversationNeeds} from '@/lib/coaching/coach-conversation-needs.mjs'
 import {canRetryDirectResume} from '@/lib/coaching/native-practice-resume.mjs'
 import {createCoachScreenWakeLock,coachScreenNeedsWake} from '@/lib/coaching/coach-screen-wake-lock.mjs'
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
@@ -15,6 +17,7 @@ import {connectClarityBrowserRelay} from '@/lib/coaching/clarity-relay-client.mj
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {connectAntiStressBrowserRelay} from '@/lib/coaching/anti-stress-relay-client.mjs'
 
+import {connectSmartStartRelay} from '@/lib/coaching/smart-start-browser-relay.mjs'
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {beginPrivateCoachSalutation} from '@/lib/coaching/coach-private-greeting.mjs'
 import {coachExplicitRecall} from '@/lib/coaching/coach-private-recall.mjs'
@@ -467,6 +470,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.parkedWelcomePending=false
     if(r.humanTurnPending||r.speaking||r.player?.playing||r.pendingAudio?.length||r.awaitingBargeReply)return false
     if(!sendSocket(r,geminiLiveContinueMessage())){failPausedResume(r);return false}
+    if(r.stalledAwaitInput){r.stalledAwaitInput=false;r.audioGate=new GeminiLiveBargeGate()}
     r.lastAssistantTurnFinished=false
     phaseChange('thinking');r.replyWatch?.touch()
     return true
@@ -633,6 +637,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.pendingInputCaption=null;r.inputExplicitFinal=false;r.inputUnfinished=false
     propsRef.current.onInputInterim?.('')
     if(!value||r.ended)return
+    if(!r.hadAudio&&!r.outputText&&(isExplicitReflectionRequest(value)||advanceCoachConversationNeeds(null,value).listeningRequested)){
+      r.replyWatch?.clear()
+      r.humanTurnPending=false
+      r.postBarge=false;r.awaitingBargeReply=false
+    }
     const preceding=r.history.slice(-10)
     // Do not associate a still-speaking or stale segment with a completed caption.
     const audioClip=boundaryOnly||r.bargeDetector.userActive?(r.speechReviewBuffer?.invalidate(),null):r.speechReviewBuffer?.takeClip()
@@ -757,9 +766,13 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   // precede the missing utterance, so disclose that possible gap on resume.
   function recoverStalledReply(r,missingNotice=t.replyStalled){
     if(r.ended||r.paused||runtime.current!==r||!r.ready)return
-    if(r.claritySelection||r.nativeAcquaintance||r.expressIntro){notify(missingNotice);phaseChange('listening');return}
-    if(r.socket?.readyState!==1)return
-    if(geminiLiveCanResumeStalledReply(r)){
+    const relay=r.claritySelection||r.nativeAcquaintance||r.expressIntro
+    if(!relay&&r.socket?.readyState!==1)return
+    if(r.greetingTimer){clearTimeout(r.greetingTimer);r.greetingTimer=null}
+    // The model may honor a request for silence without a completion
+    // packet. Only the ordinary microphone/echo validator can accept it.
+    if(retireQuietRequest(r))return
+    if(!relay&&geminiLiveCanResumeStalledReply(r)){
       r.stallRecoveryUsed=true
       r.checkpointCurrent=false
       notify(t.reconnecting)
@@ -767,13 +780,30 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }
     // Keep a final microphone caption in the archive even if no model reply
     // arrives. Unfinished recognition remains an editable unconfirmed draft.
-    if(r.awaitingBargeReply){
-      r.awaitingBargeReply=false
-      retainFinalizedInput(r)
+    if(r.inputEvidence)retainFinalizedInput(r)
+    // A relay cannot be re-opened by the browser. Retire the old turn in
+    // place, including a lost cancellation ACK. A late piece of that turn
+    // cannot open the next reply without fresh human input.
+    if(r.humanTurnPending||r.awaitingBargeReply||r.audioGate?.blocked||r.outputText||r.hadAudio){
+      if(r.outputText){r.interrupted=true;commitOutput(r)}
+      r.stalledAwaitInput=true
+      r.speaking=false;r.hadAudio=false;r.outputWithoutAudio=false;r.modelTurnComplete=false
+      r.postBarge=false;r.awaitingBargeReply=false;r.humanTurnPending=false
+      r.lastAssistantTurnFinished=false
     }
     r.playbackNoticeShown=true
     notify(missingNotice)
     phaseChange('listening')
+  }
+  function retireQuietRequest(r){
+    if(!r.humanTurnPending||r.hadAudio||r.outputText||!r.inputEvidence||!r.inputExplicitFinal||
+       r.inputUnfinished||r.interimInput||r.inputEvidence.captionRejected||r.inputEvidence.replyPublished||
+       !(isExplicitReflectionRequest(r.inputText)||advanceCoachConversationNeeds(null,r.inputText).listeningRequested))return false
+    retainFinalizedInput(r)
+    if(r.humanTurnPending)return false
+    r.stalledAwaitInput=true
+    phaseChange('listening')
+    return true
   }
   // A local playback fault only retires the current reply. Preserve the live
   // microphone/socket, reject its late packets, and never call unheard text
@@ -1012,7 +1042,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         if(!r.awaitingBargeReply)r.replyWatch?.touch(5000)
         r.awaitingBargeReply=true
         r.lastAssistantTurnFinished=false
-      }else r.replyWatch?.touch()
+      }else if(!r.inputEvidence.afterBoundary&&r.replyWatch?.deadline==null)r.replyWatch?.touch()
       const preview=appendGeminiLiveTranscript(r.inputText,r.interimInput)
       propsRef.current.onInputInterim?.(r.inputEvidence.captionRejected||suspectSpokenLanguage(preview,r.locale,frame.inputLanguage)?'':preview)
       if((frame.input||frame.inputFinished===true)&&r.inputEvidence.afterBoundary&&r.inputEvidence.replyPublished){
@@ -1022,7 +1052,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       }
     }
     if(frame.goAway)r.reconnectSoon=true
+    if(r.stalledAwaitInput)return
     if(frame.interrupted){
+      // A closed provider turn can still have several seconds of scheduled
+      // speech. Real barge-in already cuts it locally before sending the mic.
+      if(r.modelTurnComplete&&(r.player?.playing||r.pendingAudio?.length)&&!r.postBarge&&!r.bargeDetector.userActive)return
       interrupt()
       r.postBarge=true
       r.lastAssistantTurnFinished=false
@@ -1089,6 +1123,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       }
     }
     if(frame.turnComplete){
+      if(r.nativeAcquaintance?.mode==='smart-start')r.inputEvidence=null
       if(r.awaitingBargeReply&&!r.hadAudio&&!r.outputText&&!r.outputWithoutAudio)return
       if(r.inputEvidence&&(r.inputEvidence.captionRejected||r.inputText&&!r.interimInput)&&commitInput(r,true))return
       // No final text (or an unfinished suffix) can follow a model boundary.
@@ -1108,7 +1143,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(r.ended||r.paused||!r.ready||!r.introSent||((r.claritySelection||r.nativeAcquaintance||r.expressIntro)?!r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState!==1))return
     const audio=chunk instanceof Float32Array?chunk:new Float32Array(chunk)
     if(!audio.length)return
-    if(r.inputEvidence&&Date.now()-r.inputEvidence.sentAt>MAX_INPUT_CAPTION_DELAY_MS){
+    if(r.nativeAcquaintance?.mode!=='smart-start'&&r.inputEvidence&&
+       Date.now()-r.inputEvidence.sentAt>MAX_INPUT_CAPTION_DELAY_MS&&!retireQuietRequest(r)){
       retainFinalizedInput(r)
       notify(t.clarifySpeech)
     }
@@ -1199,6 +1235,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       return false
     }
     if(event==='active'||event==='interrupt'){
+      // Never wait for a second ASR decision here. The next answer can
+      // begin with PCM before the caption arrives, including on a relay.
+      if(r.stalledAwaitInput){r.stalledAwaitInput=false;r.audioGate=new GeminiLiveBargeGate()}
       r.lastAssistantTurnFinished=false;r.humanTurnPending=true
       if(r.postBarge)r.awaitingBargeReply=true
       // Only successfully sent speech extends the reply deadline. Neither a
@@ -1362,6 +1401,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.modelTurnComplete=false;r.hadAudio=false;r.outputWithoutAudio=false
     r.lastAssistantTurnFinished=true
     r.postBarge=false;r.awaitingBargeReply=false
+    r.stalledAwaitInput=false
     notify(t.reconnecting)
     phaseChange('loading')
     r.reconnectTimer=setTimeout(()=>{
@@ -1526,7 +1566,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         if(r.ended||runtime.current!==r)return false
         if(ack.status==='time_limit'){propsRef.current.onExpressDeadline?.();return true}
         r.ready=true;r.introSent=true;r.sessionStarted=true;r.expressDeadline=ack.deadlineAt
-        propsRef.current.onSessionStart?.(ack.deadlineAt);phaseChange('thinking')
+        propsRef.current.onSessionStart?.(ack.deadlineAt);phaseChange('thinking');r.replyWatch?.touch()
         r.timer=setTimeout(()=>{if(!r.ended){r.ready=false;releasePausedCapture(r);silence(r)}},Math.max(0,ack.deadlineAt-Date.now()))
         return true
       },
@@ -1542,6 +1582,25 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   async function connectAcquaintanceRelay(r){
     const entry=await r.nativeAcquaintance.prepare(r.abort.signal)
     if(r.ended||runtime.current!==r)return
+    if(r.nativeAcquaintance.mode==='smart-start'){
+      const live=r.nativeAcquaintance
+      const current=()=>runtime.current===r&&!r.ended&&!r.paused
+      r.clarityRelay=connectSmartStartRelay({entry,
+        onReady:ms=>{
+          if(!current()||document.visibilityState==='hidden'){r.clarityRelay.finish();return}
+          r.ready=true;r.introSent=true;r.sessionStarted=true
+          propsRef.current.onSessionStart?.(Date.now()+ms);phaseChange('thinking')
+        },
+        onProvider:packet=>{if(current()&&r.ready)handleAudio(r,packet)},
+        onChoice:key=>{if(current()&&r.ready)live.onChoice(key)},
+        onClosing:()=>{live.onClosing();if(current())finishCourseMedia(r,'idle')},
+        onClosed:receipt=>{
+          if(current())finishCourseMedia(r,'idle')
+          live.onClose(receipt)
+        }
+      })
+      return
+    }
     r.clarityRelay=connectClarityBrowserRelay({selection:{...entry,mode:r.nativeAcquaintance.mode==='mini'?'mini':'acquaintance'},explicitPlay:true,
       isForeground:()=>!r.ended&&runtime.current===r&&document.visibilityState==='visible',
       onClock:ack=>{
@@ -1628,7 +1687,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }catch(error){
       if(!r.ended){
         if(r.nativeAcquaintance&&stage==='token'){
-          if(r.abort.signal.aborted||error?.message==='CLARITY_RELAY_CLIENT_INVALID')notify(r.nativeAcquaintance.unavailable)
+          if(r.nativeAcquaintance.mode==='smart-start'||r.abort.signal.aborted||error?.message==='CLARITY_RELAY_CLIENT_INVALID')notify(r.nativeAcquaintance.unavailable)
           stop();return
         }
         // Only the finite stage is disclosed, never a provider URL, key,
@@ -1703,6 +1762,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       audioGate:new GeminiLiveBargeGate(),claritySelection:selected,therapyMode,nativeAcquaintance:p.nativeAcquaintance}
     if(r.claritySelection)r.courseStopPromise=new Promise(resolve=>{r.resolveCourseStop=resolve})
     r.replyWatch=new GeminiLiveReplyWatchdog({
+      timeoutMs:8000,now:()=>performance.now(),
       canFire:()=>!r.ended&&!r.paused&&r.ready&&((r.claritySelection||r.nativeAcquaintance||r.expressIntro)?r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState===1)&&
         r.context.state==='running'&&!r.player?.playing&&!r.pendingAudio?.length&&
         !r.bargeDetector.userActive&&Date.now()-(r.lastHumanAudioAt||0)>900&&
@@ -1757,6 +1817,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     retainFinalizedInput(r)
     interrupt()
     if(!sendSocket(r,geminiLiveTextMessage(body)))return false
+    if(r.stalledAwaitInput){r.stalledAwaitInput=false;r.audioGate=new GeminiLiveBargeGate()}
     r.humanTurnPending=true
     if(r.postBarge)r.awaitingBargeReply=true
     r.replyWatch?.touch(r.awaitingBargeReply?5000:undefined)
@@ -1816,7 +1877,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   },[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,analysisSelection?.sessionId,nativeSelected])
   const label=phase==='paused'?t.continue:phase==='speaking'?t.interrupt:phase==='idle'?t.start:
     phase==='loading'?t.connecting:phase==='thinking'?t.thinking:({ru:'Пауза',en:'Pause',es:'Pausa'})[lang]
-  const privateVoice=Boolean(therapyRelaySelection||nativeMini||nativeAcquaintance||analysisSelection)
+  const privateVoice=Boolean(therapyRelaySelection||nativeMini||nativeAcquaintance&&nativeAcquaintance.mode!=='smart-start'||analysisSelection)
   return <div className={styles.root} data-my-coach-voice={phase}
     data-gemini-free-live-audio={privateVoice?undefined:"true"}
     data-gemini-private-live-audio={privateVoice?"true":undefined}
@@ -1828,7 +1889,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       disabled={(phase==='idle'||phase==='paused')&&!canStart}
       aria-pressed={phase!=='idle'&&phase!=='paused'} aria-label={label} aria-describedby={playNoticeId}
       title={label}
-      onClick={()=>{
+      onClick={event=>{
+        if(nativeAcquaintance?.mode==='smart-start'&&!event.nativeEvent.isTrusted)return
         if(phase==='idle'||phase==='paused'){startSession();return}
         if(phase==='speaking'){interrupt();return}
         pauseSession()

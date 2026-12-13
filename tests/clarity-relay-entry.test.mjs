@@ -697,7 +697,7 @@ test('owner greeting actions enter the actual native microphone panel before any
   const fixture=factory(true,false,personaId,locale)
   await fixture.mini(true)
   if(nativeMiniScenarioSupported(personaId,locale)){
-   assert.deepEqual(fixture.calls,[{program:'anti-stress',topic:'anti_stress_mini',accountId:'test-account',personaId,locale}])
+   assert.deepEqual(fixture.calls,[{program:'anti-stress',topic:'anti_stress_mini',accountId:'test-account',personaId,locale,handoff:null}])
    assert.deepEqual(fixture.starts,[true])
   }else{
    assert.deepEqual(fixture.calls,['unavailable'],personaId+' '+locale)

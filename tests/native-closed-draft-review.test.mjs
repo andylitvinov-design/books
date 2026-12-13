@@ -472,3 +472,40 @@ test('history opens saved and unfinished canonical records, fetches the original
   await assert.rejects(read(),/PROTOCOL_HISTORY_UNAVAILABLE/)
  }
 })
+
+test('late draft retry cannot replace a new call on the same mounted view, even on failure',async()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const section=source.slice(source.indexOf(' async function retryDraftSave()'),source.indexOf(' // Preserve recognized microphone words'))
+ const retry=new Function('env',`const {accountId,active,viewRef,draftRecorderRef,sampleProtocol,spec,pendingDraftWriters,flushPendingDraftWriter,appFetch,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,setDraftSaveStatus,setSampleProtocol}=env;${section};return retryDraftSave()`)
+ for(const failure of [true,false]){
+  const history=Promise.withResolvers(),reading=Promise.withResolvers(),updates=[]
+  const viewRef={current:{}},draftRecorderRef={current:{}},active={current:null}
+  const task=retry({accountId:owner,active,viewRef,draftRecorderRef,sampleProtocol:{id},spec:specFor(),pendingDraftWriters:new Set(),flushPendingDraftWriter:()=>assert.fail('unrelated writer'),
+   recoverNativeDraftOutbox:async()=>({blocked:[]}),readNativeDraftHistory:()=>{reading.resolve();return history.promise},
+   recheckNativeDraftHistory:()=>({events:1}),nativeDraftPresentation:shot=>shot,
+   setDraftSaveStatus:status=>updates.push(status),setSampleProtocol:shot=>updates.push(shot)})
+  await Promise.race([reading.promise,task.then(()=>assert.fail('history was not requested'))]);updates.length=0
+  active.current={draftRecorder:{}};draftRecorderRef.current=active.current.draftRecorder
+  if(failure)history.reject(Error('offline'));else history.resolve([{id:rawId}])
+  await task;assert.deepEqual(updates,[])
+ }
+})
+
+test('parked re-entry cannot read a stale checkpoint or start a second writer before the draft is acknowledged',async()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const body=source.slice(source.indexOf('    r.prepareReentry=async'),source.indexOf('    const continuity=nativeContinuitySupported'))
+ const r={token:{scenarioReleaseId:'v'},draftRecorder:{flush:async()=>false},protocolCapture:{snapshot:()=>assert.fail('unconfirmed history')}}
+ const prepare=new Function('r','captureSpec','preferredSpec','nativeScenarioReleaseId','nativeParkedEntryEligible',body+';return r.prepareReentry')
+ await assert.rejects(prepare(r,{},{},()=>'v',()=>true)(()=>true),/NATIVE_PARKED_DRAFT_SAVE/)
+})
+
+test('localized skip markers cannot enter the reviewed journal as literal answer candidates',()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor('mira',locale),field=spec.fields.find(f=>f.kind==='text')
+  const capture=createNativeRehearsalCapture(id,spec)
+  capture.observe({outputTranscription:{text:field.question},turnComplete:true},1)
+  capture.observe({inputTranscription:{text:locale==='ru'?'Пропущено':'Skipped',finished:true},turnComplete:true},2)
+  const row=capture.snapshot().rows.find(row=>row.fieldId===field.id)
+  assert.equal(row?.status,'skipped');assert.equal(row.value,'')
+ }
+})

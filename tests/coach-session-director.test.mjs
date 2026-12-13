@@ -7,6 +7,8 @@ import './coach-response-guard-regression.test.mjs'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {clarityDialogueScope} from '../lib/coaching/clarity-dialogue-scope.mjs'
+import {coachCourseScenarioFirst,COACH_PROGRAM_GROUPS} from '../lib/coaching/coach-course-journey.mjs'
+import {thematicScenarioVersion} from '../lib/coaching/session-blueprint.mjs'
 import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
 import {COACH_PERSONAS} from '../lib/coaching/persona-registry.mjs'
 import {conversationalCoachMessages} from '../lib/coaching/conversational-persona.mjs'
@@ -369,6 +371,28 @@ test('Model phrase freedom is bounded by the Director-owned question and safety 
     /COACHING_BRAIN_RESPONSE_INVALID/)
 })
 
+test('local course continuation keeps the selected scenario without a generic question or unverified stage',()=>{
+  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+  const begin=source.indexOf('let courseReply=null'),end=source.indexOf('if(!commitCompletedClientTurn',begin)
+  const branch=source.slice(begin,end)+'\n;({answer,offlinePrompt})'
+  const persona=COACH_PERSONAS.find(p=>p.id==='mira')
+  for(const {sessions} of COACH_PROGRAM_GROUPS){
+    const selectedCourseId=sessions[0].id,conversationalScenarioVersion=thematicScenarioVersion(selectedCourseId)
+    for(const [locale,message] of Object.entries({ru:'Хочу понять, что мешает выбрать направление.',en:'I want to understand why it is hard to choose a direction.',es:'Quiero comprender por qué me cuesta elegir un rumbo.'})){
+      const context={input:{turns:[],locale,message},persona,personaId:persona.id,settings:persona.defaults,clarityPinnedVersion:null,
+        selectedCourseProtocol:true,selectedCourseId,conversationalScenarioVersion,coachCourseScenarioFirst,coachSessionDirective,
+        directedCoachOfflineReply:(input,directive)=>{
+          assert.equal(directive.courseSessionId,selectedCourseId)
+          assert.equal(directive.courseStage,undefined)
+          return directedCoachOfflineReply(input,directive)
+        },responseLocale:locale,message,offlineOpening:null,interruption:null,
+        offlineCoachingBrainReply:()=>assert.fail('generic question'),coachStagePrompt:()=>assert.fail('generic method')}
+      const result=runInNewContext(branch,context)
+      assert.ok(result.answer.length>0)
+      assert.equal(result.offlinePrompt,'')
+    }
+  }
+})
 test('local text continuation of a pinned Clarity session respects the Director without inventing a pending checkpoint',()=>{
   const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const begin=source.indexOf('let courseReply=null'),end=source.indexOf('if(!commitCompletedClientTurn',begin)

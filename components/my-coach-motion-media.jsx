@@ -93,7 +93,8 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     cameraVisitRef.current=choice
     setSessionCamera(choice)
   },[sessionContext,personaId,preferredGroup])
-  const requestedGroup=sessionContext?(sessionCamera?.persona===personaId?sessionCamera.group:null):preferredGroup
+  // Card and hero renders use their own media, never the dialogue camera.
+  const requestedGroup=sessionContext&&sessionCamera?.persona===personaId?sessionCamera.group:null
   const cameraGroup=useMemo(()=>!requestedGroup?null:selectCoachReactionCameraGroup(personaId,REACTION_V4_RELEASED,requestedGroup),[personaId,requestedGroup])
   const released=useMemo(()=>{
     const original=sessionContext&&cameraGroup?withStagedV8Reactions(qualityScreenedReactionMedia(releasedReactionMedia(personaId,REACTION_V4_RELEASED,cameraGroup),{restoreApprovedOriginals:true})):null
