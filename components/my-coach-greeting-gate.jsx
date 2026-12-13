@@ -1,4 +1,5 @@
 'use client'
+import {coachGreetingPoster} from '@/lib/coaching/coach-greeting-loops.mjs'
 import {coachProfileHref,coachPresentationHref,coachPresentationFormat,resolveCoachPresentationFormat,DEFAULT_COACH_PRESENTATION_FORMAT} from '@/lib/coaching/coach-profile-navigation.mjs'
 import {standardScenarioTopic,STANDARD_SCENARIO_SECONDS,isStandardScenarioGroup,STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '@/lib/coaching/standard-scenario-public.mjs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '@/lib/coaching/clarity-scenario-releases/active.mjs'
@@ -766,7 +767,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    requestAnimationFrame(()=>{if(topicDialog.current&&!topicDialog.current.open)topicDialog.current.showModal()})
  }
  const label=name||localCoachText(persona?.name,lang)||''
- const profileAvatar=coachModuleMotionMedia(personaId)?.poster||'/images/holistic-house/my-coach-motion/'+(personaId==='genie'?'genie-natural-opening-v2-rail-w512.webp':personaId==='harry'?'harry-soft-still.webp':personaId==='caesar'?'caesar-emblem.svg':personaId+'-still.webp')
+ const profileAvatar=coachModuleMotionMedia(personaId)?.poster||coachGreetingPoster(personaId)||'/images/holistic-house/my-coach-motion/'+(personaId==='genie'?'genie-natural-opening-v2-rail-w512.webp':personaId==='harry'?'harry-soft-still.webp':personaId==='caesar'?'caesar-emblem.svg':personaId+'-still.webp')
  const identityProfileLabel=label+' · '+({ru:'Открыть профиль коуча',en:'Open coach profile',es:'Abrir perfil del coach'})[lang]
  function launchAcquaintance(startVoice=false,textOnly=false){
    if(chosen.current||switching.current)return
@@ -967,7 +968,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        {feedEmpty&&<div className={styles.feedEmpty} data-coach-feed-empty-state role="status"><p>{feedIds.length?categoryCopy.first:practiceMode?categoryCopy.empty:categoryCopy.noCoach}</p>{feedIds.length>0&&<button type="button" onClick={()=>switchCoach(1,feedIds[0])}>{categoryCopy.first}</button>}<button type="button" onClick={()=>chooseCategory(null)}>{categoryCopy.clear}</button></div>}
        <fieldset className={styles.overlay} disabled={!playerReady||feedEmpty} hidden={feedEmpty} aria-label={label}>
          <div className={styles.coachName}>{profilePresentation?<div className={styles.profileIdentityRow} data-coach-profile-identity-row>
-           <div className={styles.profileIdentity}>{profileFavoriteAvailable&&<a key={personaId} href={coachProfileHref(pageLocale,personaId,expressIntent?'express-relax':selectedPresentationFormat)} className={styles.profileAvatar} data-coach-profile-avatar aria-label={identityProfileLabel}><span aria-hidden="true">{label.slice(0,1)}</span><img src={profileAvatar} alt="" width={48} height={48} loading="lazy" decoding="async" fetchPriority="low" onError={event=>{event.currentTarget.hidden=true}}/></a>}<h2>{profilePresentation&&profileFavoriteAvailable?<a href={coachProfileHref(pageLocale,personaId,expressIntent?'express-relax':selectedPresentationFormat)} style={{color:'inherit'}} aria-label={label+' · '+({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[lang]}>{label}</a>:label}</h2></div>
+           <div className={styles.profileIdentity}>{profileFavoriteAvailable&&<a key={personaId} href={coachProfileHref(pageLocale,personaId,expressIntent?'express-relax':selectedPresentationFormat)} className={styles.profileAvatar} data-coach-profile-avatar aria-label={identityProfileLabel}><span aria-hidden="true">{label.slice(0,1)}</span><img src={profileAvatar} alt="" width={48} height={48} loading="lazy" decoding="async" fetchPriority="low" onError={event=>{event.currentTarget.hidden=true}}/></a>}<h2 data-long-name={label.length>7||undefined}>{profilePresentation&&profileFavoriteAvailable?<a href={coachProfileHref(pageLocale,personaId,expressIntent?'express-relax':selectedPresentationFormat)} style={{color:'inherit'}} aria-label={label+' · '+({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[lang]}>{label}</a>:label}</h2></div>
            {practiceMode?practicePlay:greetingPlay}
          </div>:<h2>{label}</h2>}<p>{practiceMode?feedText.title+(practice.track?.durationRangeSeconds?' · '+({ru:'2–3 мин',en:'2–3 min',es:'2–3 min'})[lang]:''):localCoachText(persona?.role,lang)}</p>{profilePresentation&&<p className={styles.profileDescription}>{practiceMode?(practice.track?.title||feedText.textOnly):localCoachText(persona?.description,lang)}</p>}</div>
          {profilePresentation&&!practiceMode&&<div className={styles.profileTopics} aria-label={profileUi.topicsLabel}>{profileTopics.map(id=><span key={id}>{profileUi.topics[id]}</span>)}</div>}

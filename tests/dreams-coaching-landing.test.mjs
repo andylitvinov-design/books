@@ -8,12 +8,8 @@ test('Dreams V2 preview has three modules, six lessons, and canonical full-cours
   const t=DREAMS_LANDING_COPY[lang],offer=publicCoachOffer(lang,'dreams-coaching')
   assert.equal(t.modules.length,3);assert.equal(t.lessons.length,6);assert.equal(t.scales.length,6)
   assert.equal(offer.amount,10);assert.equal(offer.count,6);assert.equal(offer.durationMinutes,20);assert.equal(offer.available,false)
-  const credits=({en:'credits',ru:'кредитов',es:'créditos'})[lang]
-  assert.equal(offer.price,'60 '+credits+' / $6')
-  assert.ok(t.compare.includes('10 '+credits+' / $1'))
-  assert.ok(t.compare.includes('70 '+credits+' (−86%)'))
-  assert.doesNotMatch(t.compare,/300|€/u)
-  assert.ok(t.compareNote);assert.ok(t.example)
+  assert.equal(offer.price,new Intl.NumberFormat(lang==='en'?'en-IE':lang,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(10))
+  assert.ok(t.example)
   assert.ok(t.lessons.every(l=>l.length===4&&l.every(Boolean)))
  }
  assert.deepEqual(DREAMS_LANDING_COPY.ru.lessons.map(l=>l[0]),['Моя мечта','Моё истинное желание','За пределами ограничений','Сокровищница возможностей','От мечты к плану','Семя будущего'])
