@@ -81,3 +81,37 @@ test('authored localized profile meditations use approved voices only and separa
  assert.equal(coachGreetingObjectKey('mira','es',version),null)
  assert.equal(coachGreetingObjectKey('missing','ru',version),null)
 })
+
+import {coachIntroAudioPath} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
+test('coach profile exposes the existing versioned introduction as archive-only in every locale',()=>{
+ for(const locale of ['ru','en','es'])for(const id of [...PUBLIC_COACH_PERSONA_IDS,...editorialCoachPreviews(locale).map(p=>p.id)]){
+  const p=getPublicCoachProfile(locale,id)
+  const path=coachIntroAudioPath(id,locale)
+  assert.equal(p.presentationAudioHref,path?path+'&archive=1':null)
+ }
+})
+test('profile home exposes presentation and meditations before the gallery, with one active player',()=>{
+ const ui=readFileSync(new URL('../components/my-coach-social-profile.jsx',import.meta.url),'utf8')
+ const presentation=ui.indexOf('data-coach-profile-home-presentation')
+ const meditations=ui.indexOf('data-coach-profile-home-meditations')
+ const tabs=ui.indexOf('<nav className={styles.tabs}')
+ assert.ok(presentation>0&&meditations>presentation&&tabs>meditations)
+ assert.ok(ui.includes("tab!=='meditations'&&<section"))
+ assert.ok(ui.includes("tab==='meditations'&&meditationLibrary()"))
+ assert.ok(ui.includes('item!==presentationVideo'))
+ assert.ok(ui.includes('audioHref:p.presentationAudioHref'))
+ assert.ok(ui.includes("id:'profile-intro'"))
+ assert.ok(ui.includes('audioError===item.id'))
+ assert.ok(ui.includes('preload="none"'))
+})
+test('only localized public coach profiles are added to the ribbon suppression scope',()=>{
+ const source=readFileSync(new URL('../components/sitewide-review-ribbon.tsx',import.meta.url),'utf8')
+ const line=source.split('\n').find(line=>line.includes('my-coach\\/profile'))
+ assert.ok(line)
+ const pattern=new RegExp(line.trim().split('.test(pathname)')[0].slice(1,-1))
+ for(const locale of ['ru','en','es'])for(const id of ['mira','carmen','new-coach']){
+  assert.ok(pattern.test('/'+locale+'/my-coach/profile/'+id))
+  assert.ok(pattern.test('/'+locale+'/my-coach/profile/'+id+'/'))
+ }
+ for(const path of ['/en/services/free-situation-review','/ru/my-coach/programs/clarity','/es/my-coach/profile','/fr/my-coach/profile/mira','/en/my-coach/profile/mira/other'])assert.equal(pattern.test(path),false)
+})
