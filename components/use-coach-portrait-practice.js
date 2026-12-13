@@ -1,13 +1,14 @@
 'use client'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {profileMeditations} from '@/lib/coaching/coach-profile-meditations.mjs'
-import {coachPortraitMode,coachPortraitModeHref,isCoachFeedOrigin} from '@/lib/coaching/coach-feed-navigation.mjs'
+import {coachPortraitMode,coachPortraitCategory,coachPortraitModeHref,isCoachFeedOrigin} from '@/lib/coaching/coach-feed-navigation.mjs'
+import {feedPracticeMatchesCategory} from '@/lib/coaching/coach-feed-categories.mjs'
 let pending=null
 const currentHref=()=>window.location.pathname+window.location.search+window.location.hash
 export function useCoachPortraitPractice(enabled,personaId,locale){
- const [mode,setMode]=useState('coach'),[status,setStatus]=useState('idle')
+ const [mode,setMode]=useState('coach'),[status,setStatus]=useState('idle'),[category,setCategory]=useState(null)
  const audio=useRef(null),run=useRef(0),source=useRef('')
- const track=enabled?profileMeditations(locale,personaId)[0]||null:null
+ const track=enabled?profileMeditations(locale,personaId).find(item=>feedPracticeMatchesCategory(item,category))||null:null
  const audioHref=track?.audioHref||null
  const active=enabled&&mode==='practice'
  const stop=useCallback(()=>{
@@ -29,8 +30,8 @@ export function useCoachPortraitPractice(enabled,personaId,locale){
   }catch{if(run.current===id)setStatus('unavailable')}
  },[audioHref])
  useEffect(()=>{
-  if(!enabled){setMode('coach');return}
-  const sync=()=>setMode(coachPortraitMode(currentHref()))
+  if(!enabled){setMode('coach');setCategory(null);return}
+  const sync=()=>{const href=currentHref();setMode(coachPortraitMode(href));setCategory(coachPortraitCategory(href))}
   sync();window.addEventListener('hashchange',sync)
   return()=>window.removeEventListener('hashchange',sync)
  },[enabled,personaId,locale])
@@ -51,13 +52,20 @@ export function useCoachPortraitPractice(enabled,personaId,locale){
   stop()
   pending=next==='practice'?{personaId,locale,expiresAt:Date.now()+15000}:null
   const href=currentHref()
-  window.history.replaceState(window.history.state,'',coachPortraitModeHref(href,next,isCoachFeedOrigin(href)))
+  window.history.replaceState(window.history.state,'',coachPortraitModeHref(href,next,isCoachFeedOrigin(href),category))
   setMode(next)
  }
- function nextHref(href,nextId){
+ function chooseCategory(next){
+  if(!enabled||next===category)return
+  stop();pending=null
+  const href=currentHref()
+  window.history.replaceState(window.history.state,'',coachPortraitModeHref(href,mode,isCoachFeedOrigin(href),next))
+  setCategory(next)
+ }
+ function nextHref(href,nextId,nextMode=mode,nextCategory=category){
   stop()
-  if(active)pending={personaId:nextId,locale,expiresAt:Date.now()+15000}
-  return coachPortraitModeHref(href,active?'practice':'coach',isCoachFeedOrigin(currentHref()))
+  pending=nextMode==='practice'?{personaId:nextId,locale,expiresAt:Date.now()+15000}:null
+  return coachPortraitModeHref(href,nextMode,isCoachFeedOrigin(currentHref()),nextCategory)
  }
  function toggle(){
   const el=audio.current
@@ -72,5 +80,5 @@ export function useCoachPortraitPractice(enabled,personaId,locale){
   play(false)
  }
  const events={onPlaying:()=>{if(source.current)setStatus('playing')},onEnded:()=>{if(source.current)setStatus('ended')},onError:()=>{if(source.current)setStatus('unavailable')}}
- return {active,mode,track,status,audio,events,choose,nextHref,toggle,stop}
+ return {active,mode,category,track,status,audio,events,choose,chooseCategory,nextHref,toggle,stop}
 }
