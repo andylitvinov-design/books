@@ -671,6 +671,11 @@
     font-size: clamp(11px, 3.1vw, 15px);
     line-height: 1.15;
     margin: 3px 0 2px;
+    /* Long names outside the first fold must not stretch the entire grid row. */
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .landing + .benefitTiles {
     margin-top: 36px;
