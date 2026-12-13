@@ -1,3 +1,4 @@
+import {carmenInstagramAsset,resolveCarmenReel} from '../lib/growth-studio/carmen-instagram-campaign.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {UNIFIED_CALLBACK} from '../lib/growth-studio/meta-instagram-unified.mjs'
@@ -124,4 +125,44 @@ test('a final local refusal after durable intent does not make a POST or claim p
  assert.equal(writeCount(m),0)
  assert.equal(row.state,'paused')
  assert.equal(row.publishBoundary,'proven_no_dispatch')
+})
+
+test('Carmen language, pinned native account, disclosure and immutable media fail closed before Graph',async()=>{
+ const cfg={...env,META_UNIFIED_CARMEN_RU_ACCOUNT_ID:'123456',META_UNIFIED_MEDIA_HOSTS:'carmen-diaries-media.pages.dev'}
+ const ru=carmenInstagramAsset('diaries-ep01-ru'),en=carmenInstagramAsset('diaries-ep01-en')
+ const credential={...record,targetId:'carmen_freelife',username:'carmen.freelife',instagramAccountId:'123456'}
+ const a={...approved,project:'carmen',target:'carmen_freelife',accountId:'123456',locale:'ru',assets:[ru]}
+ const build=(variant=a,rec=credential,options=cfg)=>createUnifiedQueueProvider({record:rec,approved:variant,
+   allowMedia:()=>true,authorizeWrite:()=>true,fetchFn:()=>assert.fail('No Graph traffic on denied media'),env:options,now:()=>t})
+ assert.equal(resolveCarmenReel(a,credential,cfg),ru)
+ assert.equal(carmenInstagramAsset('__proto__'),null)
+ assert.throws(()=>build({...a,locale:'en',assets:[en]}),{code:'instagram_unified_identity_mismatch'})
+ assert.throws(()=>build({...a,assets:[en]}),{code:'instagram_unified_identity_mismatch'})
+ assert.throws(()=>build({...a,ai:false}),{code:'instagram_unified_identity_mismatch'})
+ assert.throws(()=>build({...a,project:'fixture'}),{code:'instagram_unified_identity_mismatch'})
+ assert.throws(()=>build({...a,accountId:'999999'},{...credential,instagramAccountId:'999999'}),{code:'instagram_unified_identity_mismatch'})
+ assert.throws(()=>build(a,credential,{...cfg,META_UNIFIED_CARMEN_RU_ACCOUNT_ID:''}),{code:'instagram_unified_identity_mismatch'})
+ assert.throws(()=>build({...a,target:'andy_therapist',accountId:'444444'},record),{code:'instagram_unified_identity_mismatch'})
+ await assert.rejects(build().createContainer({format:'reel',asset:{...ru,url:en.url},caption:a.caption,ai:true,cover:null}),
+   {code:'instagram_unified_invalid_asset'})
+})
+
+test('Carmen EN uses only her exact approved English asset; MyLife cannot receive Carmen media',()=>{
+ const english=carmenInstagramAsset('diaries-ep01-en')
+ const englishAccount={...record,targetId:'carmen_aicoach',instagramAccountId:'555555',username:'carmen.aicoach'}
+ const pins={...env,META_UNIFIED_CARMEN_EN_ACCOUNT_ID:'555555',META_UNIFIED_MYLIFE_EN_ACCOUNT_ID:'777777'}
+ const enApproval={...approved,target:'carmen_aicoach',accountId:'555555',project:'carmen',assets:[english]}
+ assert.deepEqual(resolveCarmenReel(enApproval,englishAccount,pins),english)
+ assert.equal(resolveCarmenReel(enApproval,englishAccount,env),null)
+ for(const override of [{locale:'ru'},{assets:[carmenInstagramAsset('diaries-ep01-ru')]},{ai:false}]){
+  assert.equal(resolveCarmenReel({...enApproval,...override},englishAccount,pins),null)
+ }
+ const mylife={...record,targetId:'mylife_aicoach',username:'mylife.aicoach',instagramAccountId:'777777'}
+ const mockMeta=mock()
+ const wrong={...enApproval,target:mylife.targetId,accountId:mylife.instagramAccountId}
+ assert.throws(()=>provider(mockMeta,{record:mylife,approved:wrong,env:pins}),{code:'instagram_unified_identity_mismatch'})
+ assert.throws(()=>provider(mockMeta,{approved:{...approved,project:'mylife'},env:pins}),{code:'instagram_unified_identity_mismatch'})
+ assert.throws(()=>provider(mockMeta,{record:mylife,approved:{...wrong,project:'mylife',locale:'ru'},env:pins}),{code:'instagram_unified_identity_mismatch'})
+ assert.throws(()=>provider(mockMeta,{record:mylife,approved:{...wrong,project:'mylife'},env:pins}),{code:'instagram_unified_identity_mismatch'})
+ assert.equal(mockMeta.calls.length,0)
 })

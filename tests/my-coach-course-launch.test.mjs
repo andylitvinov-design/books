@@ -391,11 +391,11 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
   assert.equal(fallback.calls[0].locale,lang)
   assert.equal(fallback.calls[0].startVoice,true)
  }
- assert.match(greeting,/const quickActionLabel=smartStartSelected\?[^\n]+:\(\{ru:'Чат',en:'Chat',es:'Chat'\}\)\[lang\]/)
- assert.match(greeting,/<span>\{quickActionLabel\}<\/span>/)
- // The default is a local selection dialog, not a provider or service launch.
+ assert.match(greeting,/const quickActionLabel=\(\{ru:'Чат',en:'Chat',es:'Chat'\}\)\[lang\]/)
+ assert.match(greeting,/<span>\{guidedSelected\?guidedActionLabel:quickActionLabel\}<\/span>/)
+ // The default opens the Smart Start voice session screen; no other service is launched.
  let opened=0
- const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},openSmartStart:()=>opened++,openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
+ const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},openSmartStart:trusted=>{assert.equal(trusted,true);opened++},openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
  const run=Function(...Object.keys(scope),actual+'\nreturn startQuickFormat')(...Object.values(scope))
  run(false);assert.equal(opened,0);run(true);assert.equal(opened,1)
  const guided='/ru/my-coach/programs/new-year-dream-session?coach=mira',navigations=[]
@@ -642,6 +642,9 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{!smartStartSelected&&!guidedSelected&&nativeOwner\?'hh-profile-live-voice-notice'/)
  assert.match(greeting.slice(quick,legacy),/id="hh-profile-live-voice-notice"[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  const approved=greeting.slice(quick,legacy)
+ const smartConsent=approved.indexOf('data-smart-start-entry-consent')
+ assert.ok(smartConsent>approved.indexOf('data-coach-quick-goal'))
+ assert.match(approved,/id="hh-smart-start-entry-consent"[^>]*><input type="checkbox"/)
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)

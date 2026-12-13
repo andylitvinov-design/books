@@ -123,3 +123,17 @@ item may be replaced. The new approval must keep the exact delivery key,
 editorial item, locale and account, and set a new future time. A prior
 publish intent, pending receipt, or verified publication is never replaced;
 existing unused containers expire on their own.
+
+### Carmen language commissioning
+
+Use the server-only production configuration `META_UNIFIED_CARMEN_RU_ACCOUNT_ID` to pin the existing Holistic House portfolio's Russian professional Instagram asset. Store no numeric account identifiers or credentials in source. Both the OAuth exchange and encrypted readback must match the verified native ID as well as the exact current handle. Reels use exact versioned Cloudflare digest and AI disclosure; no browser-provided media URLs. English media is prepared but remains unassigned until a separate English professional account is verified. No fallback to personal or Russian profiles and no posting just from connecting an account.
+
+### Owner-confirmed routing
+
+| Destination | Project | Locale | Publication |
+| --- | --- | --- | --- |
+| @mylife.aicoach | `mylife` | EN | Only individually approved general coaching media |
+| @carmen.aicoach | `carmen` | EN | Only the approved English rendition from the Carmen media registry |
+| @carmen.freelife | `carmen` | RU | Only approved Russian renditions from the Carmen media registry |
+
+The owner reports both English accounts already exist. This is not an OAuth grant or proof of their numeric Meta IDs. Never create duplicate profiles, bind by handle alone, transfer an attached ad account, or cross-publish. Commission separately: verify each professional account in the approved Meta portfolio, pin each unique numeric ID in the server configuration, authorize each target through the existing owner-only flow, and read back the exact identity and expiry. Provider publication remains disabled until the existing editorial/worker path and exact asset authorization are verified; record the first real permalink and owning account after publish. Do not use any personal profile as a fallback.
