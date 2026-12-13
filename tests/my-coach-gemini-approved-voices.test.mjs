@@ -27,14 +27,14 @@ const expected = {
 test('legacy and source-admitted Gemini profiles retain exact approved locale identities',()=>{
   assert.deepEqual(Object.keys(APPROVED_GEMINI_VOICES).sort(),[...Object.keys(expected),...COACH_MODULE_REGISTRY.admittedIds].sort())
   for(const id of COACH_MODULE_REGISTRY.ids){
-    const module=COACH_MODULE_REGISTRY.get(id)
+    const moduleRow=COACH_MODULE_REGISTRY.get(id)
     for(const locale of ['ru','en','es']){
-      const voice=module.admitted?module.voices[locale]:null
+      const voice=moduleRow.admitted?moduleRow.voices[locale]:null
       assert.equal(approvedGeminiVoice(id,locale),voice,id+' '+locale)
       if(voice)assert.equal(allowedGeminiCoachVoice(id,voice),true)
       assert.equal(COACH_MODULE_REGISTRY.voiceAllowed(id,locale,'invalid-voice'),false)
     }
-    const expectedOptions=module.admitted?[...new Set(Object.values(module.voices).filter(Boolean))]:[]
+    const expectedOptions=moduleRow.admitted?[...new Set(Object.values(moduleRow.voices).filter(Boolean))]:[]
     assert.deepEqual([...coachGeminiVoiceOptions(id)].sort(),expectedOptions.sort())
   }
   for(const [id,[ru,en]] of Object.entries(expected)){
