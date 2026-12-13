@@ -1,3 +1,4 @@
+import {EXPECTED_PUBLIC_COACH_IDS,EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -11,10 +12,11 @@ import {coachGreetingObjectKey} from '../lib/coaching/coach-greeting-mp3-store.m
 import {normalizeMyCoachProtocol,myCoachProtocolPdfOptions} from '../lib/personal-coaching/session-protocol.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 
-test('Caesar is the eighth public persona, not a replacement or a hidden duplicate',()=>{
- assert.deepEqual(PUBLIC_COACH_PERSONA_IDS,['mira','max','sofia','alex','merlin','harry','genie','caesar'])
+test('Caesar retains his eighth legacy position without excluding admitted modules',()=>{
+ assert.deepEqual(PUBLIC_COACH_PERSONA_IDS,EXPECTED_PUBLIC_COACH_IDS)
  assert.deepEqual(COACH_OPENING_PUBLIC_IDS,PUBLIC_COACH_PERSONA_IDS)
- assert.equal(COACH_PERSONAS.length,12)
+ assert.equal(PUBLIC_COACH_PERSONA_IDS[7],'caesar')
+ assert.deepEqual(COACH_PERSONAS.map(p=>p.id).sort(),[...EXPECTED_PERSONA_IDS].sort())
  assert.equal(resolveCoachMethodId('caesar'),'grow')
  assert.equal(resolveCoachMethodId('caesar','tgrow'),'tgrow')
  assert.equal(resolveCoachMethodId('caesar','woop'),null)

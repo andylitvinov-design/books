@@ -8,6 +8,8 @@ import {telegramPublicStatus} from '@/lib/growth-studio/telegram.mjs'
 import {uiLocaleCookie} from '@/lib/ui-locale'
 import {META_ACCOUNT_TARGETS} from '@/lib/growth-studio/meta-instagram.mjs'
 import {createInstagramLoginStore,growthInstagramLoginStatus,IG_ROUTE} from '@/lib/growth-studio/instagram-login-store.mjs'
+import {UNIFIED_ACCOUNT_TARGETS,UNIFIED_ROUTE} from '@/lib/growth-studio/meta-instagram-unified.mjs'
+import {createUnifiedStore,unifiedReady} from '@/lib/growth-studio/instagram-unified-store.mjs'
 export const dynamic = 'force-dynamic'
 export const metadata = {title:'Growth Studio · Holistic House',robots:{index:false,follow:false}}
 
@@ -24,13 +26,22 @@ export default async function GrowthStudioPage({searchParams}) {
   const instagramConfig=growthInstagramLoginStatus()
   let instagramAccounts=[]
   let instagramStatusError=false
-  const notice=(await searchParams)?.instagram
+  const notices=await searchParams
+  const notice=notices?.instagram
   const ru=locale==='ru'
   if(instagramConfig.authorizationReady){
     try{
       const instagramStore=createInstagramLoginStore()
       instagramAccounts=await Promise.all(Object.keys(META_ACCOUNT_TARGETS).map(id=>instagramStore.status(id)))
     }catch{instagramStatusError=true}
+  }
+  const unified=unifiedReady()
+  let unifiedAccounts=[], unifiedStorageError=false
+  if(unified){
+    try{
+      const store=createUnifiedStore()
+      unifiedAccounts=await Promise.all(Object.keys(UNIFIED_ACCOUNT_TARGETS).map(id=>store.status(id)))
+    }catch{unifiedStorageError=true}
   }
   return <main className="prescription-admin-shell">
     <PrescriptionAdminHeader initialLocale={locale} compactMarketing
@@ -64,6 +75,28 @@ export default async function GrowthStudioPage({searchParams}) {
           </form>}
         </li>)}</ul>}
     </section>
+    {unified&&<section id="social-publisher-unified" aria-labelledby="instagram-unified-title">
+      <h2 id="instagram-unified-title">Social Publisher · Unified Login</h2>
+      <p>{ru?'Выбери ровно тот аккаунт Instagram, который указан ниже. Права на Direct обязательны для Meta, но Social Publisher не читает и не отправляет сообщения. Подключение ничего не публикует.':'Choose the matching Instagram account. Meta requires Direct permission, but Social Publisher never reads or sends messages. Connecting does not publish.'}</p>
+      {typeof notices?.instagram_unified==='string'&&notices.instagram_unified.startsWith('instagram_unified_')&&
+        <p role="status">{notices.instagram_unified==='instagram_unified_connected'?(ru?'Аккаунт подтверждён.':'Account verified.'):
+          notices.instagram_unified==='instagram_unified_disconnected'?(ru?'Локальное подключение удалено.':'Local connection removed.'):
+          (ru?'Не удалось подтвердить действие.':'The action could not be verified.')}</p>}
+      {unifiedStorageError?<p role="status">{ru?'Хранилище подключений недоступно.':'Connection storage unavailable.'}</p>:
+        <ul>{unifiedAccounts.map(account=><li key={account.targetId}>
+          <b>@{UNIFIED_ACCOUNT_TARGETS[account.targetId].handle}</b>{' '}
+          {account.expiresAt?<time dateTime={account.expiresAt}>{account.expiresAt.slice(0,10)}</time>:<span>{ru?'Не подключён':'Not connected'}</span>}
+          <form method="post" action={UNIFIED_ROUTE+'/connect'}>
+            <input name="account" type="hidden" value={account.targetId}/>
+            <button type="submit">{account.expiresAt?(ru?'Переподключить':'Reconnect'):(ru?'Подключить':'Connect')}</button>
+          </form>
+          {account.expiresAt&&<form method="post" action={UNIFIED_ROUTE+'/disconnect'}>
+            <input name="account" type="hidden" value={account.targetId}/>
+            <label><input type="checkbox" name="confirm" value="yes" required/>{ru?'Удалить локальное подключение. Доступ Meta можно отозвать в настройках Meta.':'Remove local connection. Revoke the app grant in Meta settings.'}</label>
+            <button type="submit">{ru?'Отключить':'Disconnect'}</button>
+          </form>}
+        </li>)}</ul>}
+    </section>}
     <GrowthStudio initialLocale={locale} initialRecords={initialRecords} storageReady={storageReady}
       telegram={telegramPublicStatus()}/>
   </main>

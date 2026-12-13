@@ -216,3 +216,21 @@ test('deep-rest deadline returns gently if the planned minimum or remaining bloc
  stillPlaying.noteAudio();stillPlaying.playbackStart(7000)
  assert.equal(stillPlaying.nextCue(10000,113,55),null)
 })
+
+test('practice-specific watchdog owns a pending authorized cue without duplicate ordinary recovery',()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const section=(s,b,e)=>{const x=s.indexOf(b),y=s.indexOf(e,x);assert.ok(x>=0&&y>x,b);return s.slice(x,y)}
+ const ordinary=section(source,'if(r.ready&&!r.parked&&!r.resolvingRecovery&&!r.completionFarewellPending&&!r.practiceCueWatchdog','if(r.entryReady){')
+ const practice=section(source,'const pacingTransportReady=','if(pacingTransportReady){')
+ const run=new Function('r','monotonicNow','remaining','now','retireStalledReply','interruptTransport','publish','isDeepRestSpec','performance','calls',ordinary+'\n'+practice+"\ncalls.push('continued')")
+ const cue={realtimeInput:{text:'authorized pause cue'}}
+ const cases=[['ordinary',['general-check','general-recover']],['practice-pending',[]],['practice-timeout',['practice-stalled']],['practice-retry',['begin',cue,'publish']],['practice-retry-fenced',[]],['audio-resumed',['general-check','general-recover']]]
+ for(const [type,expected] of cases){
+  const calls=[],w=createNativePracticeCueWatchdog()
+  if(type!=='ordinary'){w.arm(cue,0);if(type==='practice-retry'||type==='practice-retry-fenced')w.complete(0);if(type==='audio-resumed')w.audible()}
+  const now=type==='practice-timeout'?12000:type.startsWith('practice-retry')?1000:8000
+  const r={ready:true,entryReady:true,expiresAtMs:100000,socket:{readyState:1,bufferedAmount:0,send:v=>calls.push(JSON.parse(v))},practiceCueWatchdog:w,player:{playing:false},inputGate:{userSpeech:false,stalledAwaitInput:type==='practice-retry-fenced',stalledReply:()=>{calls.push('general-check');return 'recover'},canSend:()=>true,isReflecting:()=>false,waitingForAnswer:()=>false,beginCoachTurn:()=>calls.push('begin')},completionGate:{awaitingConfirmation:()=>false},locale:'en'}
+  run(r,now,60,now,()=>calls.push('general-recover'),()=>calls.push('practice-stalled'),()=>calls.push('publish'),()=>false,{now:()=>now},calls)
+  assert.deepEqual(calls,expected,type)
+ }
+})

@@ -6,11 +6,12 @@ import {consumeRate} from '@/lib/app/database'
 import {safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {mayRenderPublicGeminiAudio} from '@/lib/coaching/gemini-public-audio-regions.mjs'
-import {profileMeditation,PROFILE_MEDITATION_EDITION} from '@/lib/coaching/coach-profile-meditations.mjs'
+import {profileMeditation,profileMeditationVoiceDirection,PROFILE_MEDITATION_EDITION,PROFILE_MEDITATION_AUDIO_REVISION,PROFILE_MEDITATION_GAPS_SECONDS} from '@/lib/coaching/coach-profile-meditations.mjs'
+import {composeProfileMeditationWav} from '@/lib/coaching/coach-profile-meditation-audio.mjs'
 import {approvedGeminiVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {geminiCoachTtsConfig,normalizeGeminiCoachTtsInput,synthesizeGeminiCoachTts} from '@/lib/coaching/gemini-coach-tts.mjs'
 import {readSavedCoachGreeting,saveCoachGreetingOnce,isMp3Bytes} from '@/lib/coaching/coach-greeting-mp3-store.mjs'
-import {encodeCoachGreetingMp3} from '@/lib/coaching/coach-greeting-mp3.mjs'
+import {encodeCoachProfileMeditationMp3} from '@/lib/coaching/coach-greeting-mp3.mjs'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -34,18 +35,25 @@ export async function GET(request,{params}){
   if(!item||url.searchParams.size!==1||url.searchParams.get('edition')!==PROFILE_MEDITATION_EDITION)throw new AppError('PRACTICE_AUDIO_INVALID',400)
   const voiceName=item.audioHref?approvedGeminiVoice(coach,locale):null
   if(!voiceName)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
-  const version=PROFILE_MEDITATION_EDITION+'-'+createHash('sha256').update(JSON.stringify([PROFILE_MEDITATION_EDITION,locale,coach,track,voiceName,item.body])).digest('hex')
+  const style=profileMeditationVoiceDirection(coach,locale,voiceName)
+  if(!style)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
+  const version=PROFILE_MEDITATION_EDITION+'-'+createHash('sha256').update(JSON.stringify([PROFILE_MEDITATION_EDITION,PROFILE_MEDITATION_AUDIO_REVISION,locale,coach,track,voiceName,item.segments,style,PROFILE_MEDITATION_GAPS_SECONDS])).digest('hex')
   const config=getAppConfig()
   const cached=await readSavedCoachGreeting(config,coach,locale,fetch,request.headers.get('range'),version)
   if(cached)return storedResponse(cached)
   if(process.env.VERCEL!=='1'||!mayRenderPublicGeminiAudio(geolocation(request).country))throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',503)
   const vendor=geminiCoachTtsConfig(process.env,'gemini_tts_free')
   if(!vendor||['HH_GEMINI_PAID_API_KEY','HH_GEMINI_API_KEY_Paid','HH_GEMINI_PRIVATE_API_KEY'].some(k=>process.env[k]&&process.env[k]===vendor.apiKey))throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',503)
-  const input=normalizeGeminiCoachTtsInput({provider:'gemini_tts_free',locale,personaId:coach,voiceName,text:item.body,voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true},{preserveRecordedVoice:true})
-  await consumeRate(config,{op:'my-coach-gemini-public-intro-minute'},3,60)
-  await consumeRate(config,{op:'my-coach-gemini_tts_free-global-day'},24,86400)
-  const wav=await synthesizeGeminiCoachTts({config:vendor,input,signal:AbortSignal.any([request.signal,AbortSignal.timeout(30000)])})
-  const audio=await encodeCoachGreetingMp3(wav,{signal:request.signal})
+  const inputs=item.segments.map(text=>normalizeGeminiCoachTtsInput({provider:'gemini_tts_free',locale,personaId:coach,voiceName,text,voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true},{preserveRecordedVoice:true}))
+  // Reserve every actual call using the same shared rate limits before synthesis.
+  for(let i=0;i<inputs.length;i++){
+   await consumeRate(config,{op:'my-coach-gemini-public-intro-minute'},3,60)
+   await consumeRate(config,{op:'my-coach-gemini_tts_free-global-day'},24,86400)
+  }
+  const signal=AbortSignal.any([request.signal,AbortSignal.timeout(30000)])
+  // Existing trusted server settings are used; no client-supplied voice mode.
+  const clips=await Promise.all(inputs.map(input=>synthesizeGeminiCoachTts({config:vendor,input,signal,trustedProgramSettings:{type:'profile-meditation'}})))
+  const audio=await encodeCoachProfileMeditationMp3(composeProfileMeditationWav(clips,item.segments),{signal:request.signal})
   if(!isMp3Bytes(audio))throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',503)
   const saved=await saveCoachGreetingOnce(config,coach,locale,audio,fetch,version)
   if(!saved.created){const first=await readSavedCoachGreeting(config,coach,locale,fetch,request.headers.get('range'),version);if(first)return storedResponse(first);throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',503)}

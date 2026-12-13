@@ -4,6 +4,11 @@ import './my-coach-compact-profile.test.mjs'
 import './my-coach-news-feed.test.mjs'
 import './my-coach-social-profile.test.mjs'
 import './my-coach-three-programs.test.mjs'
+// Exercise the full selection-to-course journey in the existing release suite.
+import './smart-start-mini-entry.test.mjs'
+import './smart-start-live.test.mjs'
+import './smart-start-text.test.mjs'
+import './smart-start-handoff.test.mjs'
 import './coach-practice-review.test.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -148,8 +153,9 @@ test('My Coach prioritizes its first visible poster without eagerly loading the 
  assert.ok(media.includes("fetchPriority={context==='hero'||context==='greeting'?'high':deferPoster?'low':undefined}"))
  assert.ok(media.includes("const deferPoster=context==='card'&&deferDirectoryPoster"))
  assert.ok(media.includes("const requestPoster=!deferPoster||directoryRequested"))
- assert.ok(media.includes("{requestPoster&&<img src={poster}"))
- assert.ok(media.includes("{deferPoster&&<noscript><img src={poster}"))
+ assert.ok(media.includes("{requestPoster&&poster&&<img src={poster}"))
+ assert.ok(media.includes("{requestPoster&&!poster&&moduleStatic&&<span"))
+ assert.ok(media.includes("{deferPoster&&poster&&<noscript><img src={poster}"))
  assert.ok(media.includes('preload="metadata"'))
 })
 
