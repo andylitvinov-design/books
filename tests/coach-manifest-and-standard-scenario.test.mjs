@@ -1,4 +1,7 @@
+import './coach-tarot-session-contract.test.mjs'
 import test from 'node:test'
+import {createCoachModuleRegistry} from '../lib/coaching/coach-module-registry.mjs'
+import {STANDARD_SCENARIO_RUNTIME_ROWS} from '../lib/coaching/scenario-modules/runtime-index.mjs'
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
@@ -93,4 +96,28 @@ test('a future program edition reaches the compact menu, exact entry, compiler, 
  const result=spawnSync(process.execPath,['--import',loader.href,script.pathname],{encoding:'utf8',timeout:30000})
  assert.equal(result.status,0,[result.error?.message,result.stdout,result.stderr].filter(Boolean).join('\n'))
  assert.match(result.stdout,/STANDARD_PROGRAM_RUNTIME_OK/)
+})
+
+test('inventory grows without reapproving a count; held coaches and draft scenarios stay out',()=>{
+ const gates={mediaStaged:true,visualDeviceAccepted:true,acousticReviewed:true,runtimeWired:true,publicAdmission:true}
+ const coach=i=>({id:'fixture-growth-'+i,version:'fixture-v1',presentationVersion:'v1',voices:{ru:'Kore',en:'Kore',es:null},gates:{...gates}})
+ const history=STANDARD_SCENARIO_RUNTIME_ROWS.map(row=>({...row,published:true}))
+ const held={...coach(99),gates:{...gates,publicAdmission:false}}
+ const draft=compileStandardScenario({...fixtureStandardScenario,slug:'fixture_growth_draft',published:false})
+ for(const n of [0,1,3,17]){
+  const coaches=Array.from({length:n+1},(_,i)=>coach(i))
+  const registry=createCoachModuleRegistry([...coaches,held])
+  assert.deepEqual(registry.admittedIds,coaches.map(c=>c.id))
+  assert.equal(registry.isAdmitted(held.id),false)
+  assert.equal(registry.voiceAllowed(coaches[0].id,'es'),false)
+  assert.throws(()=>createCoachModuleRegistry([...coaches,coaches[0]]),/COACH_MODULE_ID_INVALID/)
+  const additions=Array.from({length:n},(_,i)=>compileStandardScenario({...fixtureStandardScenario,slug:'fixture_growth_'+i}))
+  const projected=projectStandardScenarios([...history,...additions,draft])
+  assert.equal(projected.runtime.length,history.length+n)
+  assert.equal(projected.publicRows.length,history.length+n)
+  assert.equal(projected.runtime.some(row=>row.id===draft.id),false)
+  for(const old of STANDARD_SCENARIO_RUNTIME_ROWS)assert.deepEqual(projected.runtime.find(row=>row.id===old.id),old)
+  for(const row of additions)assert.ok(projected.publicRows.some(publicRow=>publicRow.id===row.id))
+  assert.throws(()=>projectStandardScenarios([...history,...additions,draft,draft]),/DUPLICATE/)
+ }
 })

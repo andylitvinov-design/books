@@ -3,13 +3,20 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {coachCourseMenuEntries,COACH_MENU_IDS} from '../lib/coaching/my-coach-course-menu.mjs'
 import {getVisibleCoachPrograms} from '../lib/coach-program-comparison.mjs'
+import {TAROT_SESSION_ID} from '../lib/coaching/coach-tarot-session-id.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 const picker=read('components/native-session-type-picker.jsx')
 const native=read('components/anti-stress-native-rehearsal.jsx')
-test('native picker uses the exact six current courses in RU EN ES',()=>{
+test('native picker preserves current courses and the released Tarot entry in RU EN ES',()=>{
  for(const lang of ['ru','en','es']){
   const items=coachCourseMenuEntries(lang,'genie',getVisibleCoachPrograms(lang).programs)
-  assert.deepEqual(items.map(row=>row.id),COACH_MENU_IDS)
+  assert.deepEqual(items.map(row=>row.id),[...COACH_MENU_IDS,TAROT_SESSION_ID])
+  const tarot=items.at(-1)
+  assert.equal(tarot.title,({ru:'Таро-сессия',en:'Tarot Session',es:'Sesión de Tarot'})[lang])
+  assert.match(tarot.duration,/20/)
+  assert.equal(tarot.count,1)
+  assert.equal(tarot.href,'/'+lang+'/coaching/sessions?coach=genie&goalCourse='+TAROT_SESSION_ID)
+  assert.equal(tarot.sessions[0].id,TAROT_SESSION_ID)
   assert.match(items[0].duration,/20/)
   assert.match(items[1].duration,/5/)
   assert.equal(items[2].href,null)
