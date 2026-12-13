@@ -1016,7 +1016,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const entryRecall=coachReturningEntryRecall({identity:greetingIdentity,grant:entryMemoryGrant,owner:protocolOwnerRef.current,provider:memoryProvider,paused:contextPaused},conversationLang)
   const recoverySalutation=greetingIdentity.status==='ready'&&greetingIdentity.owner===protocolOwnerRef.current&&
     ['confirmed_preference','protocol'].includes(greetingIdentity.nameSource)?coachSessionNameSalutation(greetingIdentity.name,conversationLang):''
-  const privateSalutation=[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')
+  const standardModule=standardScenarioTopic(selectedCourseId)
+  const privateSalutation=standardModule?'':[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')
   const introduction=[privateSalutation,coachSessionOpeningLine(personaId,conversationLang,'',openingScope)].filter(Boolean).join(' ')
   const privateEntry=greetingIdentity.owner===protocolOwnerRef.current
     ?privateCoachEntryText(greetingIdentity.status==='unavailable'?{kind:'unavailable'}:greetingIdentity.entryContext,conversationLang)
@@ -1035,7 +1036,6 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   useEffect(()=>{if(!activeSpeechReviewConsent||speechReviewProvider!=='groq')setLastSpeechReviewModel('')},[activeSpeechReviewConsent,speechReviewProvider])
   // Pressing Play affirmatively consents to live voice use, disclosed beside
   // the control. Availability alone never starts streaming or contacts Google.
-  const standardModule=standardScenarioTopic(selectedCourseId)
   const standardModuleVoiceAdmitted=Boolean(standardModule&&geminiCapabilities.standard_module_live===true&&protocolOwnerReady&&
     !restoredDraft&&sessionContract.template?.sessionId===selectedCourseId&&['ru','en'].includes(conversationLang)&&lockedCoachSessionVoice(personaId,conversationLang))
   const liveVoiceReady=acquaintanceEntry?acquaintancePlayback&&Boolean(archivedGreeting)&&!pilotView?.busy&&protocolOwnerReady&&protocolOwnerRef.current===acquaintanceEntry.accountId&&!acquaintanceResult&&!acquaintanceLoading&&!acquaintanceTextBusy&&
@@ -4280,7 +4280,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             enabled={liveVoiceReady} canStart={acquaintanceEntry?liveVoiceReady:!courseUnavailable&&!gateConflict&&!visibleClarityBatch&&!nameCorrectionRef.current&&!courseGateRequired&&!busy&&!voiceStartHeld&&!coachProfileOpen&&!replaying&&liveVoiceReady}
             restoredConversation={restoredDraft&&(!traversal||activeTurns.length>0)}
             localRecoveryTurns={restoredDraft?[]:standardModule?[]:coachProviderHistory(turns.filter(row=>!row.privateGreetingPrefix))}
-            privateGreetingText={!acquaintanceEntry&&!turns.length?privateSalutation&&!standardModule?privateSalutation:'':''}
+            privateGreetingText={!acquaintanceEntry&&!turns.length?privateSalutation:''}
             onPrivateGreeting={capturePrivateLiveSalutation}
             onPrivateRecallRequest={acquaintanceEntry?undefined:handlePrivateLiveRecall}
             onUnconfirmedInput={acquaintanceEntry?undefined:text=>setDraft(previous=>previous.trim()?previous:text)}

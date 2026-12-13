@@ -37,4 +37,6 @@ test('published standard module has distinct owner relay admission and a trusted
   assert.match(relay,/standard-native/)
   assert.match(host,/standardModuleLive=\{standardModuleVoiceAdmitted/)
   assert.match(host,/directRecovery\.current\.authorizedHeaders\(scope\)/)
+  assert.match(host,/const privateSalutation=standardModule\?'':/)
+  assert.match(host,/localRecoveryTurns=\{restoredDraft\?\[\]:standardModule\?\[\]/)
 })
