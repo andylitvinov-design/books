@@ -1320,6 +1320,7 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  launch(false,session)
  launch(false,null)
  launch(false,session,'/chosen',relax)
+ launch(false,null,'/chosen',relax)
  launch(true,null,null)
  launch(true,null,null,relax)
  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])launch(true,session,'/chosen',relax,blocked)
