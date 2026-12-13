@@ -8,7 +8,7 @@ import {sexGuidedHref,sexGuidedEntry,sexGuidedSchemeKey} from '../lib/coaching/s
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 import {isSexCoachingReservedSession} from '../lib/coaching/sex-coaching-protocol-drafts.mjs'
-test('first-class localized listing and eight direct guest exercises preserve held paid and AI admission',()=>{
+test('first-class localized listing and eight legacy direct guest exercises preserve held paid and AI admission',()=>{
  for(const lang of ['en','ru','es']){
   const programs=getVisibleCoachPrograms(lang).programs
   const p=programs.find(p=>p.id==='erotic-fantasies')
@@ -47,4 +47,24 @@ test('Love replaces Pro, keeps all coaches and links the portrait CTA to the sam
  assert.ok(landing.includes("title:'Love Coaching'"))
  assert.ok(landing.includes('title={t.title}'))
  assert.ok(landing.includes('AI voice dialogue and paid enrollment are not open'))
+})
+
+test('Love landing only offers coach discovery, not guest exercises or unreleased AI/payment',()=>{
+ const landing=readFileSync(new URL('../components/erotic-fantasies-landing.jsx',import.meta.url),'utf8')
+ const shared=readFileSync(new URL('../components/course-landing.jsx',import.meta.url),'utf8')
+ const catalog=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/course-landing.module.css',import.meta.url),'utf8')
+ const copy=new Function('return ('+landing.match(/const COPY=([\s\S]*?)\nexport default/)[1]+')')()
+ assert.equal(copy.en.action,'Choose your coach')
+ assert.equal(copy.ru.action,'Выбери своего коуча')
+ assert.equal(copy.es.action,'Elige a tu coach')
+ assert.ok(landing.includes("const chooserHref='/'+lang+'/my-coach#all-coaches'"))
+ assert.ok(landing.includes('startHref={chooserHref}'))
+ assert.ok(landing.includes('art="love"'))
+ assert.ok(landing.includes('EROTIC_FANTASIES_TRACK.sessions.map'))
+ assert.ok(!/sexGuidedHref|\/coaching\/sessions|actionLabel:|href:/.test(landing))
+ assert.ok(catalog.includes('id="all-coaches"'))
+ assert.ok(catalog.includes("window.location.hash==='#all-coaches'"))
+ assert.ok(shared.includes("'advanced-anti-stress','erotic-fantasies'].includes(id)"))
+ assert.ok(css.includes('.hero[data-art="love"]'))
 })
