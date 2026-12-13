@@ -559,7 +559,11 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/next.searchParams.set\('greetingProgram',program\)/)
  assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
- for(const marker of ['data-coach-greeting-tiles','data-coach-greeting-player','data-coach-greeting-replay','data-coach-greeting-courses'])assert.ok(gate.indexOf(marker)>gate.indexOf('data-coach-greeting-course={program}'))
+ for(const marker of ['data-coach-greeting-tiles','data-coach-greeting-player','data-coach-greeting-courses'])assert.ok(gate.indexOf(marker)>gate.indexOf('data-coach-greeting-course={program}'))
+ // Public presentations move Replay above the name row; bound/private views retain their original replay tile.
+ assert.match(gate,/data-coach-profile-replay data-coach-greeting-replay disabled=\{!playerReady\} aria-label=\{ui.replay\} onClick=\{playGreeting\}/)
+ assert.match(gate,/\{!profilePresentation&&<button[^>]*data-coach-greeting-replay onClick=\{playGreeting\}/)
+ assert.ok(gate.indexOf('data-coach-profile-replay')<gate.indexOf('data-coach-profile-identity-row'))
  assert.match(css,/\.cinemaMedia,\.cinemaShade\{position:absolute;inset:0/)
  assert.match(css,/\.ctaArea\{min-height:68px\}/)
  assert.doesNotMatch(gate,/03:24|09:50|68%/)
@@ -867,7 +871,31 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
 test('initial and manual voice checks time out even on a stalled body and do not admit late success',async()=>{
  const windowSource=load('lib/coaching/native-voice-window.mjs').replace(/^export /gm,'')
  const panel=load('components/anti-stress-native-rehearsal.jsx')
- assert.equal(panel.match(/readinessRef.current=readNativeVoiceReadiness\(path,/g)?.length,2)
+ const assignments=[...panel.matchAll(/readinessRef\.current=(Promise\.resolve\(nativeRelayClosing\?\.accountId===accountId\?nativeRelayClosing\.task:null\)\.then\(\(\)=>readNativeVoiceReadiness\(path,(check|abort)\.signal\)\))/g)]
+ assert.equal(assignments.length,2)
+ assert.deepEqual(assignments.map(match=>match[2]).sort(),['abort','check'])
+ // Both readiness paths must wait only for the same account's bounded close,
+ // forwarding the original abort signal. Preserve the real timeout tests below.
+ for(const [,expression,signalName] of assignments){
+  for(const closingAccount of ['owner','other',null]){
+   const signal={aborted:false}
+   let release
+   const task=new Promise(resolve=>{release=resolve})
+   const seen=[]
+   const checking=runInNewContext(expression,{
+    nativeRelayClosing:closingAccount?{accountId:closingAccount,task}:null,
+    accountId:'owner',path:'/voice',[signalName]:{signal},
+    readNativeVoiceReadiness:(path,forwarded)=>{seen.push([path,forwarded===signal]);return {available:true}}
+   })
+   await Promise.resolve()
+   await Promise.resolve()
+   assert.deepEqual(seen,closingAccount==='owner'?[]:[['/voice',true]])
+   signal.aborted=true
+   release(false)
+   assert.equal((await checking).available,true)
+   assert.deepEqual(seen,[['/voice',true]])
+  }
+ }
  for(const mode of ['timeout','stalled body','retired','success','invalid']){
   const view=new AbortController()
   let fire,finish,signal,cleared=false

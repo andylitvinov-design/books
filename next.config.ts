@@ -145,10 +145,10 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, s-maxage=2592000" }],
       })),
       // This follows the broader public imagery rule: preserve its edge TTL,
-      // but reuse large versioned MP4s on return visits for two days.
+      // but reuse large versioned MP4s on return visits for four days.
       ...coachPublicVideoSources.map((source) => ({
         source,
-        headers: [{ key: "Cache-Control", value: "public, max-age=172800, s-maxage=86400" }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=345600, s-maxage=86400" }],
       })),
       // Versioned public video artwork is safe to cache; never apply this policy
       // to HTML, sessions, consultations, prescriptions, API or RSC payloads.
