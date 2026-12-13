@@ -1239,7 +1239,12 @@ test('expanded session gate pins its exact version through review, coach handoff
  // Historical gate coverage must not cap the published module roster.
  const courseIds=new Set(courses.map(item=>item.id))
  assert.equal(courseIds.size,courses.length)
- assert.ok(courses.filter(item=>!standardScenarioTopic(item.id)).length>=18)
+ // Preserve each historical scenario by identity rather than a count.
+ // Tarot and any future published manifest editions are checked below.
+ for(const id of ['business_strategy','business_design','business_transformation','business_execution',
+  'clarity_discover','clarity_understand','clarity_support','clarity_direction',
+  'life_direction','inner_compass','main_vector','strengths_resources','obstacles_patterns',
+  'new_possibilities','actions_steps','integration','goal_result'])assert.ok(courseIds.has(id),'missing historical gate coverage: '+id)
  for(const topic of STANDARD_SCENARIO_TOPICS)assert.ok(courseIds.has(topic.id),'missing gate coverage: '+topic.id)
  for(const item of courses)for(const [locale,f] of Object.entries(fixtures)){
   const course=item.id,version=thematicScenarioVersion(course),personaId='mira',opening=coachOpeningProgress({turns:f.history,locale,personaId})
