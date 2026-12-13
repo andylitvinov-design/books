@@ -54,7 +54,7 @@ test('Carmen profile has only the approved language version, audible after tappi
  assert.match(ui,/item.spoken&&\(item.kind==='episode'\|\|/)
 })
 
-import {profileMeditation,profileMeditations} from '../lib/coaching/coach-profile-meditations.mjs'
+import {profileMeditation,profileMeditations,profileMeditationVoiceDirection,PROFILE_MEDITATION_EDITION} from '../lib/coaching/coach-profile-meditations.mjs'
 import {approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {coachGreetingObjectKey} from '../lib/coaching/coach-greeting-mp3-store.mjs'
 test('authored localized profile meditations use approved voices only and separate immutable MP3 namespace',()=>{
@@ -62,15 +62,21 @@ test('authored localized profile meditations use approved voices only and separa
   const tracks=profileMeditations(locale,id)
   assert.equal(tracks.length,1,id)
   const track=tracks[0]
-  assert.ok(track.title&&track.body.length<=500&&Buffer.byteLength(track.body)<=1600)
+  assert.ok(track.title&&track.body.length>500)
+  assert.equal(track.segments.length,3)
+  assert.deepEqual(track.durationRangeSeconds,[120,180])
+  assert.equal(track.body,track.segments.join('\n\n'))
+  for(const part of track.segments){assert.ok(part.length<=500&&Buffer.byteLength(part)<=1600);const n=part.trim().split(/\s+/u).length;assert.ok(n>=30&&n<=60,id)}
   const allowed=PUBLIC_COACH_PERSONA_IDS.includes(id)&&locale!=='es'&&!!approvedGeminiVoice(id,locale)
   assert.equal(Boolean(track.audioHref),allowed,id)
-  if(allowed)assert.match(track.audioHref,/\/api\/coaching\/profile-meditation\//)
+  if(allowed){assert.match(track.audioHref,/\/api\/coaching\/profile-meditation\//);assert.ok(track.audioHref.endsWith('edition='+PROFILE_MEDITATION_EDITION));assert.match(profileMeditationVoiceDirection(id,locale,approvedGeminiVoice(id,locale)),/RECORDED MEDITATION/)}
+  else assert.equal(profileMeditationVoiceDirection(id,locale,approvedGeminiVoice(id,locale)),null)
  }
  assert.equal(profileMeditation('ru','missing'),null)
  assert.equal(profileMeditation('fr','mira'),null)
  assert.equal(profileMeditation('ru','mira','arbitrary'),null)
- const version='profile-meditation-v1-'+'a'.repeat(64)
+ const version='profile-meditation-v2-'+'a'.repeat(64)
+ assert.ok(coachGreetingObjectKey('mira','ru','profile-meditation-v1-'+'a'.repeat(64)))
  assert.equal(coachGreetingObjectKey('mira','ru',version),'profile-meditations/'+version+'/ru/mira.mp3')
  assert.equal(coachGreetingObjectKey('mira','es',version),null)
  assert.equal(coachGreetingObjectKey('missing','ru',version),null)
