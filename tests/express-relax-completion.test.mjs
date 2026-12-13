@@ -149,3 +149,34 @@ test('standard native end actions match approved labels in every locale, with re
  assert.ok(modal.includes("onClick={()=>onChoice('switch')} data-native-end-switch><UsersRound size={23}/>{d.switch}"))
  assert.ok(modal.includes("onClick={()=>onChoice('exit')} data-native-end-home aria-label={d.exit}><LogOut size={21}/>{short.exit}"))
 })
+
+import {expressPracticeItems} from '../lib/coaching/express-relax-independent-practices.mjs'
+import {expressRelaxPracticeCourseHref} from '../lib/coaching/express-relax-completion.mjs'
+import {progressEvent,expressPracticeProgressLabel} from '../lib/app/personal-progress-events.mjs'
+test('coach timeline has 28 individually addressable practices; history remains separate',()=>{
+ for(const locale of ['ru','en','es']){
+  const ids=new Set()
+  for(const lesson of EXPRESS_RELAX_LESSONS){
+   const coach=lesson.coachId,items=expressPracticeItems(coach,locale)
+   assert.equal(items.length,4)
+   for(let n=1;n<=4;n++){
+    const item=items[n-1],model=expressSessionPractice(locale,coach,n),url=new URL(expressRelaxPracticeCourseHref(locale,coach,n),'https://example.test')
+    assert.equal(model.slides.length,1);assert.equal(model.practiceId,item.id);assert.equal(url.searchParams.get('coachId'),coach);assert.equal(url.searchParams.get('start'),'practice-'+n);assert.ok(item.instruction&&item.title);ids.add(item.id)
+    const data={type:'practice',coachId:coach,practiceEdition:item.edition,practiceId:item.id,minutes:null,usefulness:null}
+    assert.equal(progressEvent(data).practiceId,item.id);assert.equal(expressPracticeProgressLabel(data,locale),item.title);assert.equal(progressEvent({...data,practiceId:'other'}),null)
+    if(n===4||locale==='es')assert.equal(item.recorded,false)
+   }
+   assert.equal(expressSessionPractice(locale,coach).slides.length,3);assert.equal(expressSessionPractice(locale,coach,5),null)
+   assert.equal(expressRelaxPracticeCourseHref(locale,coach,5),null)
+  }
+  assert.equal(ids.size,28)
+ }
+ assert.equal(expressRelaxPracticeCourseHref('ru','caesar',1),null)
+ assert.equal(expressRelaxPracticeCourseHref('xx','mira',1),null)
+})
+test('express practice handoff bypasses generic goal Daybook without granting session credit',()=>{
+ const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const hub=readFileSync(new URL('../components/app/express-relax-daybook.jsx',import.meta.url),'utf8')
+ assert.ok(native.includes("spec?.protocolCourseId==='express-relax'&&spec.coachId===personaId?expressRelaxPracticeCourseHref"))
+ assert.ok(native.includes("action==='exercises'?expressPracticeHref"));assert.ok(hub.includes('data-express-practice-node'));assert.ok(hub.includes('data-express-practice-start'));assert.ok(hub.includes('practiceNumber={number}'))
+})

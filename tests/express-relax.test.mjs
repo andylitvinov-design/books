@@ -1,14 +1,37 @@
 import {variedRestCourseCard} from '../lib/coaching/express-relax-varied-practices.mjs'
+import {GUIDED_IMMERSION_RELEASE,guidedImmersionPractice} from '../lib/coaching/express-relax-guided-immersion.mjs'
 import {DEEP_REST_RELEASE} from '../lib/coaching/express-deep-rest.mjs'
 import {TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {EXPRESS_RELAX_LESSONS,EXPRESS_RELAX_DURATION_SECONDS,expressRelaxLesson,expressRelaxGuidance} from '../lib/coaching/express-relax.mjs'
-import {getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
+import {expressRelaxCatalogCard,getCoachProgramComparison,getVisibleCoachPrograms} from '../lib/coach-program-comparison.mjs'
 import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
 import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
 import {expressRelaxScript} from '../lib/coaching/express-relax-scripts.mjs'
+test('the five-minute catalog uses only the admitted coach and language, without promoting editorial scripts',()=>{
+ const coachIds=EXPRESS_RELAX_LESSONS.map(row=>row.coachId)
+ const admitted={id:GUIDED_IMMERSION_RELEASE,coachIds,locales:['ru','en'],durationSeconds:300}
+ for(const locale of ['ru','en','es']){
+  const offer=getVisibleCoachPrograms(locale).programs.find(p=>p.id==='express-relax')
+  assert.equal(offer.durationMinutes,5)
+  assert.equal(offer.amount,0)
+  assert.deepEqual(offer.rows.map(row=>row.coachId),coachIds)
+  assert.deepEqual(offer.rows,getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows)
+  for(const coachId of coachIds){
+   const previous=variedRestCourseCard(coachId,locale),practice=guidedImmersionPractice(coachId,locale)
+   const expected={title:practice.title,description:practice.perspective,methodId:practice.method}
+   assert.deepEqual(expressRelaxCatalogCard(coachId,locale,admitted),locale==='es'?previous:expected)
+   for(const release of [null,{...admitted,id:'unrecognized'},{...admitted,durationSeconds:600},{...admitted,coachIds:[]},{...admitted,locales:[]}]){
+    assert.deepEqual(expressRelaxCatalogCard(coachId,locale,release),previous)
+   }
+  }
+ }
+ for(const coachId of ['caesar','dion','diana','cleopatra','carmen','unknown']){
+  assert.equal(expressRelaxCatalogCard(coachId,'ru',{...admitted,coachIds:[coachId]}),null)
+ }
+})
 test('one course, every existing non-Caesar coach once, seven methods and 35 minutes',()=>{
  assert.deepEqual([...EXPRESS_RELAX_LESSONS.map(x=>x.coachId)].sort(),PUBLIC_COACH_PERSONA_IDS.filter(x=>x!=='caesar').sort())
  assert.equal(EXPRESS_RELAX_LESSONS.length,7)

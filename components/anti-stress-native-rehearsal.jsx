@@ -1,4 +1,5 @@
 'use client'
+import {nextAttunedRelaxCue} from '@/lib/coaching/native-relax-attuned-pacing.mjs'
 import {isAttunedRelaxRatingRelease,liveRelaxRatingWindow} from '@/lib/coaching/express-relax-private-rating.mjs'
 import {EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS} from '@/lib/coaching/express-scenario-releases.mjs'
 import {forwardRef,useCallback,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
@@ -26,7 +27,7 @@ import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import MyCoachEarlyExit from './my-coach-early-exit'
 import NativeSessionTypePicker from './native-session-type-picker'
 import ExpressRelaxTension from './express-relax-tension'
-import {expressRelaxCompletionTarget,expressRelaxExercisesHref} from '@/lib/coaching/express-relax-completion.mjs'
+import {expressRelaxCompletionTarget,expressRelaxPracticeCourseHref} from '@/lib/coaching/express-relax-completion.mjs'
 import SessionProgressRail from './session-progress-rail'
 import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
 import {createNativeAttemptClock} from '@/lib/coaching/native-attempt-clock.mjs'
@@ -51,7 +52,7 @@ import {openOwnedNativeRelay,closeOwnedNativeRelay} from '@/lib/coaching/owner-n
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftCaptureLimitReached} from '@/lib/coaching/native-draft-journal.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {createNativeEntryRead,createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeClosedProtocolPreview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeAttunedResume,createNativeEntryRead,createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeClosedProtocolPreview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeVerifiedRawReady} from '@/lib/coaching/native-verified-promotion.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeContinueQuestion,resumeChoiceText,resumeChoiceCue,resumeLiveNavigationCue,resumeAcknowledgementCue,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
@@ -634,7 +635,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(Number.isSafeInteger(r.pendingParkedContinuation)&&r.pendingParkedContinuation===r.pauseGeneration&&!r.closed&&!r.earlyCompleted&&!r.parked&&r.ready&&r.entryReady&&!r.pendingRecovery&&r.socket?.readyState===1){
    r.pendingParkedContinuation=null
    try{
-    const cue=geminiLiveContinueMessage({sameConversation:r.checkpointCurrent!==false,repeatPendingQuestion:Boolean(r.inputGate.pendingQuestion&&!r.inputGate.isReflecting?.()&&!r.inputGate.questionsBlocked?.())})
+    const cue=r.attunedRelax?r.protocolCapture.resumeCue():geminiLiveContinueMessage({sameConversation:r.checkpointCurrent!==false,repeatPendingQuestion:Boolean(r.inputGate.pendingQuestion&&!r.inputGate.isReflecting?.()&&!r.inputGate.questionsBlocked?.())})
+    if(!cue)return
     r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))
     publish(r,{phase:'thinking',micReady:false})
    }catch{interruptTransport(r)}
@@ -1004,6 +1006,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   clearSemanticNavigation(r);r.recoveryAck?.abort();const preserveQuestion=r.inputGate.resetTransport(performance.now())
   r.view?.stopOwnerSimli?.();pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
   clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null
+  if(r.attunedRelax&&r.entryReady&&!r.pendingRecovery&&!r.parked){
+   r.pauseGeneration??=0;r.pendingParkedContinuation=r.pauseGeneration
+  }
   const old=r.socket;r.socket=null
   try{old?.close(1000,'resume')}catch{}
   clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.reconnectTimer);r.reconnectTimer=null
@@ -1436,10 +1441,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     r.attunedRelax=isAttunedRelaxRatingRelease(captureSpec.releaseId)
     // The trusted Start/Phase 0 authorizes contact only. A new attempt can
     // never inherit exercise permission, ratings, or a previous focus.
+    const attunedResume=r.attunedRelax&&action==='continue'?nativeAttunedResume(recovery,captureSpec):null
     const attunedScope=r.attunedRelax?{releaseId:captureSpec.releaseId,coachId:r.personaId,locale,
-     sessionId,attemptId:crypto.randomUUID(),revision:1,readinessVerified:trusted===true&&['new','restart'].includes(r.entryData.action)}:undefined
+     sessionId,attemptId:crypto.randomUUID(),revision:attunedResume?attunedResume.revision+1:1,
+     readinessVerified:trusted===true&&(['new','restart'].includes(r.entryData.action)||r.resumeNavigationConfirmed===true)}:undefined
     r.completionGate=createNativeCompletionGate(locale,{deepRest:r.attunedRelax||isDeepRestSpec(captureSpec),coaching:program==='clarity'||program==='acquaintance'})
-    r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{attunedScope,readHumanSpeech:()=>r.inputGate.userSpeech,resumeCursor:r.resumeCursor??null,progress:r.resumeProgress,navigationConfirmed:r.resumeNavigationConfirmed})
+    r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{attunedScope,attunedResume,readHumanSpeech:()=>r.inputGate.userSpeech,resumeCursor:r.resumeCursor??null,progress:r.resumeProgress,navigationConfirmed:r.resumeNavigationConfirmed})
     r.pendingBackgroundAccent=null;r.lastBackgroundAccent=null
    if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),qualityRuntime:true,deepRest:isDeepRestSpec(captureSpec),releaseId:captureSpec.releaseId,canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
    if(r.attunedRelax)r.practicePacer=r.protocolCapture.practicePacer
@@ -1787,10 +1794,15 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        if(r.attunedRelax&&!r.completionRepairPending){
         // Same socket, input gate, clock and player. A checkpoint is
         // consumed only when there is capacity to deliver the next cue.
-        if(r.socket.bufferedAmount>200000||r.inputGate.questionsBlocked())return
-        const cue=r.protocolCapture.takeContinuation()||r.protocolCapture.nextCorrection()||
-         r.practicePacer.nextCue(now,passed,Math.min(remaining,(r.expiresAtMs-now)/1000))
+        if(r.socket.bufferedAmount>200000)return
+        const boundary=r.protocolCapture.takeBoundaryCue()
+        if(!boundary&&r.inputGate.questionsBlocked())return
+        const timeLeft=Math.min(remaining,(r.expiresAtMs-now)/1000)
+        const cue=boundary||nextAttunedRelaxCue(r.protocolCapture,r.turnDirector,now,passed,timeLeft)
         if(cue)try{
+         if(r.protocolCapture.checkpointCursor()==='practice_feedback'&&r.reviewedSave&&r.reviewedSave.status().cursor!=='practice_feedback'){
+          if(!r.reviewedSave.setCursor(r.protocolCapture.snapshot(),'practice_feedback',passed)){interruptTransport(r,'protocol-recovery');return}
+         }
          r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))
          if(r.practicePacer.isActive())r.practiceCueWatchdog?.arm(cue,performance.now())
          publish(r,{matchedStageId:r.protocolCapture.dialogueStageId(),phase:'thinking',micReady:false})
@@ -1877,7 +1889,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    requestAnimationFrame(()=>document.getElementById('native-live-protocol')?.scrollIntoView({block:'start'}));return
   }
   const lang=['en','ru','es'].includes(locale)?locale:'en'
-  const href=action==='session-type'?(typeof targetHref==='string'&&targetHref.startsWith('/'+lang+'/')?targetHref:null):action==='chat'?(accountId&&coachSessionHref(lang,personaId)&&sampleProtocol?.id?coachSessionHref(lang,personaId)+'&entry=written-chat':null):action==='next-lesson'?(nextLessonCoachId?expressRelaxCompletionTarget(lang,nextLessonCoachId)?.href:null):action==='exercises'?(nextLessonCoachId?expressRelaxExercisesHref(lang,nextLessonCoachId):null):action==='cabinet'?(nextLessonCoachId?'/'+lang+'/app/portrait':null):{switch:'/'+lang+'/my-coach',daybook:'/'+lang+'/app/daybook',exit:'/'+lang}[action]
+  const expressPracticeHref=phase==='ended'&&mini&&spec?.protocolCourseId==='express-relax'&&spec.coachId===personaId?expressRelaxPracticeCourseHref(lang,personaId):null
+  const href=action==='session-type'?(typeof targetHref==='string'&&targetHref.startsWith('/'+lang+'/')?targetHref:null):action==='chat'?(accountId&&coachSessionHref(lang,personaId)&&sampleProtocol?.id?coachSessionHref(lang,personaId)+'&entry=written-chat':null):action==='next-lesson'?(nextLessonCoachId?expressRelaxCompletionTarget(lang,nextLessonCoachId)?.href:null):action==='exercises'?expressPracticeHref:action==='cabinet'?(nextLessonCoachId?'/'+lang+'/app/portrait':null):{switch:'/'+lang+'/my-coach',daybook:expressPracticeHref?(nextLessonCoachId?'/'+lang+'/app/daybook?program=express-relax&view=reports':expressPracticeHref):'/'+lang+'/app/daybook',exit:'/'+lang}[action]
   if(!href||reviewBeforeLeave())return
   setReviewPrompt('')
   endBusyRef.current=true;setEndSaving(true);setEndError(false)

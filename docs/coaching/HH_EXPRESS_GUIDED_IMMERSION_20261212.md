@@ -73,3 +73,11 @@ Seven course coaches have 26 authored paths per language, including simple rest.
 The held RU and EN path binds a fresh attempt to the existing native capture, player, private rating, journal and reviewed-save controller. Permission follows a heard invitation and a final microphone response. The optional on-screen rating is separate. An incomplete delivery can invite honest feedback but cannot earn a completed cursor or unlock next-lesson navigation. The independent private Mini keeps its 180-second window, confirmed support, consent and existing numeric review sequence. Its single guided cue has at most 30 seconds.
 
 Use node --test tests/anti-stress-mini-attuned-flow.test.mjs for deterministic dialogue, playback, clock and journal cases. These use simulated audio and storage acknowledgements. Keep admission on hold pending shared pause and recovery work in #6612, actual iPhone Safari playback and microphone checks in both admitted languages, and required CI. ES remains editorial. Historical release identifiers and durations are unchanged.
+
+### Streaming and recovery checks, 13 December
+
+A scheduled PCM source is a fragment of a reply. The first audible start opens the interval and the player drain closes it. A completed silent turn can retry the same immutable cue through the shared watchdog. Parking at a drained boundary preserves only the remaining quiet time. Interruption during speech leads to a gentle return with no completion credit.
+
+On Continue, a stored draft can navigate to the outstanding closing questions after verified delivery. It cannot grant practice permission, choose a focus or supply a new baseline. Listening requests get one short response and leave the question unanswered. Tests in `anti-stress-mini-attuned-recovery.test.mjs` cover restored and interrupted sessions, consent, private ratings and conversation boundaries.
+
+The local combined rehearsal with #6612 used synthetic PCM in Chromium and WebKit. Both played ten fragments through the real player, with no early return. This covers scheduling only. Physical iPhone Safari, live provider speech, the microphone, natural prosody and acoustic timing in RU and EN remain unverified. Keep the current public release pin until acceptance.

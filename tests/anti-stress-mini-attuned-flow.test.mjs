@@ -1,4 +1,7 @@
 import {test} from 'node:test'
+import {createFreeTurnDirector,FREE_TURN_DIRECTOR_TOOL} from '../lib/coaching/free-coach-turn-director.mjs'
+import {createExpressLivePracticeGate} from '../lib/coaching/express-live-practice-selection.mjs'
+import {nextAttunedRelaxCue} from '../lib/coaching/native-relax-attuned-pacing.mjs'
 import assert from 'node:assert/strict'
 import {GUIDED_IMMERSION_EXISTING_COURSE_IDS as coaches,GUIDED_IMMERSION_RELEASE as edition} from '../lib/coaching/express-relax-guided-immersion.mjs'
 import {attunedRestScenario,resolveAttunedRestPlan} from '../lib/coaching/express-relax-attuned-depth.mjs'
@@ -86,7 +89,7 @@ function attempt(coach='mira',locale='ru'){
   assert.equal(submitAttunedRating({spec,snapshot:cap.snapshot(),assessment,when:assessment.when,value,skip:value===null,controller,onDecision:r=>cap.submitAssessmentDecision(r)}),true)
  }
  const pace=(seconds=220)=>p.nextCue(now,300-seconds,seconds)
- return {s,spec,scope,cap,p,gate,step,speak,say,start,rate,pace,wait:ms=>{now+=ms}}
+ return {s,spec,scope,cap,p,gate,step,speak,say,start,rate,pace,now:()=>now,wait:ms=>{now+=ms}}
 }
 
 test('every admitted-language coach follows the actual selected branch and the complete feedback sequence',async()=>{
@@ -262,4 +265,89 @@ test('private Mini uses one short distinct cue within the original server window
   }
   assert.equal(cues.size,coaches.length)
  }
+})
+
+test('a verified tool-directed reply belongs to exactly one subsequent application turn',()=>{
+ const {s,cap,speak,say,now}=attempt()
+ const d=createFreeTurnDirector({capture:cap,coachId:s.id})
+ d.appTurn(cap.startCue());speak(line(s.opening[0]));d.complete()
+ d.humanTurn()
+ d.observeInput({inputTranscription:{text:'немного устал',finished:true}})
+ d.toolCall({functionCalls:[{id:'one',name:FREE_TURN_DIRECTOR_TOOL}]})
+ say('немного устал');d.complete()
+ assert.equal(cap.takeContinuation(),null)
+ const method=nextAttunedRelaxCue(cap,d,now(),10,290)
+ assert.ok(method.realtimeInput.text.includes(line(s.opening[1])))
+ d.appTurn(method);d.complete()
+ assert.equal(nextAttunedRelaxCue(cap,d,now(),11,289),null)
+})
+
+test('private live selection cannot be bypassed by a guided cue or copied retry',()=>{
+ for(const id of coaches)for(const locale of ['ru','en'])for(const mode of ['accepted','missing','discomfort','avoid']){
+  const {s,spec,cap,p,start,rate,now}=attempt(id,locale)
+  start();rate(null)
+  const memory=mode==='missing'?null:{complete:true,discomfortPracticeIds:mode==='discomfort'?[spec.protocolSessionId]:[],avoidRepeatPracticeIds:mode==='avoid'?[spec.protocolSessionId]:[]}
+  const gate=createExpressLivePracticeGate({spec,capture:cap,memory})
+  const d=createFreeTurnDirector({capture:cap,coachId:id,practiceGate:gate})
+  const cue=nextAttunedRelaxCue(cap,d,now(),90,210)
+  assert.ok(cue)
+  if(mode!=='accepted'){
+   assert.doesNotMatch(cue.realtimeInput.text,/VERIFIED GUIDED PRACTICE/)
+   assert.equal(cap.canPractice(),false)
+   assert.equal(cap.snapshot().incompletePractice,true)
+   assert.equal(d.allowPacing(),false)
+   continue
+  }
+  assert.ok(p.ownsCue(cue),s.id)
+  assert.equal(gate({guidedCue:cue,elapsedSeconds:90,remainingSeconds:1}),null)
+  assert.throws(()=>d.appTurn(structuredClone(cue)),/BOUNDARY/)
+  assert.throws(()=>createFreeTurnDirector({capture:cap,practiceGate:gate}).appTurn(cue),/BOUNDARY/)
+  d.appTurn(cue)
+  assert.equal(d.allowPacing(),true)
+  assert.doesNotMatch(JSON.stringify(cue),/discomfortPracticeIds|avoidRepeatPracticeIds|sessionId|remainingSeconds/u)
+ }
+})
+
+test('streaming PCM, one watchdog retry and parked silence preserve a single drained beat',()=>{
+ const {s,start,cap,p,rate,now}=attempt()
+ start();rate(null)
+ const d=createFreeTurnDirector({capture:cap,coachId:s.id})
+ const cue=nextAttunedRelaxCue(cap,d,now(),90,210),t=now()
+ const beat=projection(s,s.choices[0].id).beats[0]
+ d.appTurn(cue)
+ p.observe({turnComplete:true},t+100,90,210,false,true);d.complete()
+ assert.ok(p.ownsCue(cue))
+ assert.equal(p.nextCue(t+200,90,210),null)
+ d.appTurn(cue)
+ for(let i=0;i<40;i++){p.noteAudio();p.playbackStart(t+1000+i*20)}
+ assert.equal(p.ownsCue(cue),false)
+ p.observe({outputTranscription:{text:beat.text},turnComplete:true},t+1799)
+ assert.equal(p.pauseAtBoundary(t+1799),false)
+ p.playbackEnd(t+1800);d.complete()
+ assert.throws(()=>d.appTurn(cue),/BOUNDARY/)
+ assert.equal(p.quietRemainingMs(t+2300),beat.quietAfterMs-500)
+ assert.equal(p.pauseAtBoundary(t+2300),true)
+ assert.equal(p.nextCue(t+9000,99,201),null)
+ assert.equal(p.resumeAfterPause(t+32300),true)
+ assert.equal(p.quietRemainingMs(t+32300),beat.quietAfterMs-500)
+ const due=t+31800+beat.quietAfterMs
+ assert.equal(p.nextCue(due-1,100,200),null)
+ const second=nextAttunedRelaxCue(cap,d,due,100,200)
+ assert.ok(p.ownsCue(second))
+ d.appTurn(second)
+ assert.equal(cap.snapshot().incompletePractice,undefined)
+ p.reset();cap.resetBoundary()
+ assert.equal(cap.snapshot().incompletePractice,true)
+ assert.ok(cap.resumeCue());assert.equal(cap.resumeCue(),null)
+})
+
+test('a stale parked break never earns practice credit or a new beat',()=>{
+ const {s,start,cap,p,rate,pace,now,speak}=attempt()
+ start();rate(null);assert.ok(pace())
+ speak(projection(s,s.choices[0].id).beats[0].text)
+ assert.ok(p.pauseAtBoundary(now()))
+ assert.equal(p.resumeAfterPause(now()+600000),false)
+ assert.equal(pace(),null)
+ assert.equal(cap.snapshot().incompletePractice,true)
+ assert.equal(cap.checkpointCursor(),null)
 })
