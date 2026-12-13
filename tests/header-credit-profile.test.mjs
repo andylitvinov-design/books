@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { formatHeaderCredits, headerCreditPercentage } from "../lib/video-credits/header-display.mjs";
+import { formatHeaderCredits, headerCreditPercentage, watchHeaderCreditVisibility } from "../lib/video-credits/header-display.mjs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 test("credit indicator prints full numbers with the meter underneath", () => {
@@ -52,4 +52,44 @@ test("balance refresh follows only server-acknowledged credit changes", () => {
   assert.match(client, /hh:video-credits-changed/);
   assert.match(api, /auth\.verified\(\)/);
   assert.match(api, /PRIVATE_HEADERS/);
+});
+
+test("closed compact header waits for native open or wider layout, then invalidates on close", () => {
+  const media = Object.assign(new EventTarget(), { matches: true });
+  const details = Object.assign(new EventTarget(), { open: false });
+  const browser = Object.assign(new EventTarget(), {
+    document: { visibilityState: "visible" },
+    matchMedia(query) {
+      assert.equal(query, "(max-width: 540px)");
+      return media;
+    },
+  });
+  const events = [];
+  const watch = compact => watchHeaderCreditVisibility(browser, details, compact,
+    () => events.push("read"), () => events.push("clear"));
+  const fire = (target, name) => target.dispatchEvent(new Event(name));
+  const stop = watch(true);
+  fire(browser, "focus");
+  fire(browser, "hh:video-credits-changed");
+  assert.deepEqual(events, []);
+  details.open = true;
+  fire(details, "toggle");
+  fire(browser, "hh:video-credits-changed");
+  details.open = false;
+  fire(details, "toggle");
+  fire(browser, "focus");
+  assert.deepEqual(events, ["read", "read", "clear"]);
+  media.matches = false;
+  fire(media, "change");
+  fire(details, "toggle");
+  fire(browser, "focus");
+  stop();
+  media.matches = true;
+  fire(media, "change");
+  fire(browser, "hh:video-credits-changed");
+  assert.deepEqual(events.splice(0), ["read", "read", "clear", "read", "read"]);
+  watch(false)(); // Other headers always show the readout.
+  details.open = true;
+  watch(true)(); // Native opening before hydration.
+  assert.deepEqual(events, ["read", "read"]);
 });

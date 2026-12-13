@@ -13,9 +13,9 @@ const InlineRunner=dynamic(()=>import('./app-workspace').then(m=>m.DiscoveryInli
 const CourseProfile=dynamic(()=>import('./discovery-course-profile'))
 const PROFILE_LABEL={ru:'Мой профиль и результаты',en:'My profile and results',es:'Mi perfil y resultados'}
 const OPTIONAL_REFLECTION={
- ru:{label:'Отдельная практика HH',newTab:'откроется в новой вкладке'},
- en:{label:'Separate HH reflection',newTab:'opens in a new tab'},
- es:{label:'Práctica independiente de HH',newTab:'se abre en una pestaña nueva'}
+ ru:{label:'Отдельная практика HH',newTab:'откроется в новой вкладке',note:'Практика помогает обсудить близкую тему, но не заменяет эту методику и не засчитывается в её результат.'},
+ en:{label:'Separate HH reflection',newTab:'opens in a new tab',note:'This reflection explores a related topic. It does not replace this assessment or count toward its result.'},
+ es:{label:'Práctica independiente de HH',newTab:'se abre en una pestaña nueva',note:'Esta práctica explora un tema relacionado; no sustituye esta prueba ni cuenta para su resultado.'}
 }
 const ACCESS={
  ru:{available:'Доступно тестов',exercises:'Заданий без тестов',partial:'Доступная часть пройдена',draft:'Тест начат',retaking:'Повторное прохождение начато',language:'Вы начали курс на другом языке. Чтобы сохранить связь с вашими результатами, откройте исходный язык курса.',onboarding:'Завершите настройку кабинета, чтобы начать курс.',offline:'Открыть самостоятельный замер без записи на курс',practiceOnly:'Сейчас на этом языке доступны только задания без тестов. Язык курса закрепляется при записи.'},
@@ -145,7 +145,7 @@ export default function DiscoveryCourseHub({locale,outline:previewOutline,releas
    {nav.stage===1?<><p>{lesson.title}</p>{lesson.activities.map(a=><div key={a.id}>
      <p>{a.title} · {t[a.kind]}{!available(a)?' · '+t.unavailable:''}</p>
      {!available(a)&&a.reflection&&<>
-      <p>{OPTIONAL_REFLECTION[locale].label}</p>
+      <p>{OPTIONAL_REFLECTION[locale].label}</p><p>{OPTIONAL_REFLECTION[locale].note}</p>
       <Link className={styles.refresh} href={a.reflection.href} prefetch={false} target="_blank" rel="noopener noreferrer"
        aria-label={a.reflection.title+' ('+OPTIONAL_REFLECTION[locale].newTab+')'}>{a.reflection.title}</Link>
      </>}
