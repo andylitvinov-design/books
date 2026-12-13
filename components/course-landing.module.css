@@ -273,3 +273,16 @@
  .compactLanding .expressAbout h2{font-size:26px}
  .compactLanding .expressAbout>p{font-size:15px;line-height:1.4;margin-bottom:12px}
 }
+
+/* Love Coaching: scoped compact My Coach editorial treatment; no new shell. */
+.hero[data-art="love"]{isolation:isolate;background:#083e30}
+.hero[data-art="love"]::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#083e30f7 0%,#083e30da 48%,#083e3044 100%),linear-gradient(0deg,#083e30 0%,#083e30aa 30%,transparent 75%),url('/images/holistic-house/magic-mirror-lotus.webp') right center/cover no-repeat}
+.page[data-course-landing="erotic-fantasies"] .frame{max-width:600px}
+.page[data-course-landing="erotic-fantasies"] .hero .description{max-width:36ch}
+.page[data-course-landing="erotic-fantasies"] .hero .availability{margin:10px 0 0;color:#fff4db}
+.page[data-course-landing="erotic-fantasies"] .lessons{grid-template-columns:1fr}
+.page[data-course-landing="erotic-fantasies"] .lesson{background:#fffcf7;border-color:#e8d5bd;align-items:start;grid-template-columns:48px minmax(0,1fr);box-shadow:none}
+.page[data-course-landing="erotic-fantasies"] .lessonNumber{background:#fcecf2;color:#8a3656;min-height:48px}
+.page[data-course-landing="erotic-fantasies"] .lesson h3{color:#143d3a}
+.page[data-course-landing="erotic-fantasies"] .lesson .result{font-size:14px;font-weight:550;color:#65534b}
+@media(max-width:355px){.page[data-course-landing="erotic-fantasies"] .lesson{grid-template-columns:40px minmax(0,1fr)}.page[data-course-landing="erotic-fantasies"] .lessonNumber{min-height:40px}}
