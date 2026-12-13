@@ -25,7 +25,7 @@ import MyCoachCoursePurchaseModal,{isPaidCoursePreview} from './my-coach-course-
 import AntiStressNativeRehearsal,{nativeVoiceStartNotice} from './anti-stress-native-rehearsal'
 import Link from 'next/link'
 import {useRouter,useSearchParams} from 'next/navigation'
-import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,BookOpen,CalendarDays,Gift,GraduationCap,MessageCircle,Flower2,Search,Target,RotateCcw,Maximize,Minimize,Settings,Heart,Share2,SlidersHorizontal} from 'lucide-react'
+import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,BookOpen,CalendarDays,Gift,GraduationCap,MessageCircle,Flower2,Search,Target,RotateCcw,Maximize,Minimize,Settings,Heart,Share2,SlidersHorizontal,Grid2X2,UserRound} from 'lucide-react'
 import {getCoachPersona,localCoachText,PUBLIC_COACH_RAIL_IDS,PUBLIC_COACH_PERSONA_IDS,coachSessionHref,COACH_METHOD_CODES} from '@/lib/coaching/persona-registry.mjs'
 import {expressRelaxCompletion,expressRelaxExercisesHref,expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {nativeMiniScenarioSupported} from '@/lib/coaching/express-relax-protocol-identity.mjs'
@@ -937,10 +937,21 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true"><MyCoachMotionMedia personaId={personaId} key={personaId} phase="greeting" context="greeting"/></div>
        <div className={styles.cinemaShade} aria-hidden="true"/>
        <div className={styles.cinemaTop}>
-         {portraitFeed&&<button ref={categoryTrigger} type="button" className={styles.feedCategoryTrigger} data-coach-feed-category-trigger aria-haspopup="dialog" aria-expanded={categoryOpen} onClick={openCategories}><span>{practice.category?categoryCopy[practice.category]:categoryCopy.title}</span><ChevronDown size={16} aria-hidden="true"/></button>}
+         {portraitFeed&&<button ref={categoryTrigger} type="button" className={styles.feedCategoryTrigger} data-coach-feed-category-trigger aria-haspopup="dialog" aria-controls="coach-feed-categories" aria-expanded={categoryOpen} aria-label={practice.category?`${categoryCopy.title}: ${categoryCopy[practice.category]}`:categoryCopy.title} onClick={openCategories}>
+           <Grid2X2 size={18} aria-hidden="true"/>
+         </button>}
          {!quickLanding&&<span className={styles.videoLabel} data-coach-greeting-course-badge><GraduationCap size={19} aria-hidden="true"/><span>{presentation.title}</span></span>}
          {accountSaving&&resumeControl&&(savedSessions.length>0||resumeCursor||resumeError)&&!portraitFeed&&<button type="button" className={styles.resumeTrigger} data-coach-resume-trigger aria-haspopup="dialog" aria-label={ui.resume} onClick={()=>setResumePickerOpen(true)}>{profilePresentation?<BookOpen size={18} aria-hidden="true"/>:<RotateCcw size={18} aria-hidden="true"/>}</button>}
-         {portraitFeed?<div className={styles.portraitModeSwitch} role="group" aria-label={feedText.coach+' / '+feedText.practice} data-coach-portrait-mode-switch><button type="button" data-coach-portrait-view="coach" disabled={!playerReady} aria-pressed={!practiceMode} onClick={()=>choosePortraitMode('coach')}>{feedText.coach}</button><button type="button" data-coach-portrait-view="practice" disabled={!playerReady} aria-pressed={practiceMode} onClick={()=>choosePortraitMode('practice')}>{feedText.practice}</button></div>:profilePresentation?<button type="button" className={styles.profileReplay} data-coach-profile-replay data-coach-greeting-replay disabled={!playerReady} aria-label={ui.replay} onClick={playGreeting}><RotateCcw size={23} aria-hidden="true"/></button>:<button type="button" className={styles.settingsTrigger} data-coach-settings-trigger aria-haspopup="dialog" aria-expanded={settingsOpen} aria-label={settingsLabel} onClick={()=>setSettingsOpen(true)}><Settings size={23} aria-hidden="true"/></button>}
+         {portraitFeed?<div className={styles.portraitModeSwitch} role="group" aria-label={feedText.coach+' / '+feedText.practice} data-coach-portrait-mode-switch>
+           <button type="button" data-coach-portrait-view="coach" disabled={!playerReady} aria-label={feedText.coach} aria-pressed={!practiceMode} onClick={()=>choosePortraitMode('coach')}>
+             <UserRound size={20} aria-hidden="true"/>
+           </button>
+           <button type="button" data-coach-portrait-view="practice" disabled={!playerReady} aria-label={feedText.practice} aria-pressed={practiceMode} onClick={()=>choosePortraitMode('practice')}>
+             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+               <path d="M12 19c-3.2-1.5-4.8-3.7-4.8-6.4 0-3 2-5.7 4.8-8.1 2.8 2.4 4.8 5.1 4.8 8.1 0 2.7-1.6 4.9-4.8 6.4Zm0 0H9c-4.5 0-7-3.4-7-8.5 1.9 0 3.7.5 5.2 1.5M12 19h3c4.5 0 7-3.4 7-8.5-1.9 0-3.7.5-5.2 1.5"/>
+             </svg>
+           </button>
+         </div>:profilePresentation?<button type="button" className={styles.profileReplay} data-coach-profile-replay data-coach-greeting-replay disabled={!playerReady} aria-label={ui.replay} onClick={playGreeting}><RotateCcw size={23} aria-hidden="true"/></button>:<button type="button" className={styles.settingsTrigger} data-coach-settings-trigger aria-haspopup="dialog" aria-expanded={settingsOpen} aria-label={settingsLabel} onClick={()=>setSettingsOpen(true)}><Settings size={23} aria-hidden="true"/></button>}
        </div>
        <div ref={portraitSpaceRef} className={styles.portraitSpace} data-coach-greeting-portrait-space data-coach-greeting-swipe={canSwitch?'true':undefined}
          {...(!profilePresentation?swipeHandlers:{})}>
@@ -1050,7 +1061,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          {error&&<p className={styles.mediaError} role="status">{error}</p>}
        </fieldset>
      </div>}
-     {portraitFeed&&<dialog ref={categoryDialog} className={styles.feedCategorySheet} data-coach-feed-category-sheet aria-labelledby="coach-feed-category-title" onClose={()=>{setCategoryOpen(false);if(!switching.current)categoryTrigger.current?.focus()}} onClick={event=>{if(event.target===event.currentTarget){const bounds=event.currentTarget.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)event.currentTarget.close()}}}>
+     {portraitFeed&&<dialog ref={categoryDialog} id="coach-feed-categories" className={styles.feedCategorySheet} data-coach-feed-category-sheet aria-labelledby="coach-feed-category-title" onClose={()=>{setCategoryOpen(false);if(!switching.current)categoryTrigger.current?.focus()}} onClick={event=>{if(event.target===event.currentTarget){const bounds=event.currentTarget.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)event.currentTarget.close()}}}>
        <div className={styles.feedSheetHandle} aria-hidden="true"/>
        <div className={styles.feedSheetHeader}><h2 id="coach-feed-category-title">{categoryCopy.title}</h2><button type="button" aria-label={categoryCopy.close} onClick={()=>categoryDialog.current?.close()}><X size={22} aria-hidden="true"/></button></div>
        <div className={styles.feedCategoryGrid}>{COACH_FEED_CATEGORIES.map(id=><button type="button" key={id} data-coach-feed-category-choice={id} aria-pressed={practice.category===id} onClick={()=>chooseCategory(id)}><span>{categoryCopy[id]}</span>{practice.category===id&&<span className={styles.feedCategorySelected} aria-hidden="true">✓</span>}</button>)}</div>
