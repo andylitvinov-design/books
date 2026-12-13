@@ -11,7 +11,7 @@ import {ANTI_STRESS_MINI_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
-import {compactCoachMenuDisplay,compactCoachMenuPriceNote} from '../lib/coaching/my-coach-compact-menu-display.mjs'
+import {compactCoachMenuDisplay} from '../lib/coaching/my-coach-compact-menu-display.mjs'
 
 const expected={
  en:{'express-relax':'8 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
@@ -123,13 +123,13 @@ test('both compact session selectors show localized catalog prices without openi
  assert.match(picker,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
 })
 
-test('portrait picker uses the introductory credit tariff without enabling held programs in three locales',()=>{
+test('portrait picker shows localized whole-course pricing without enabling held programs in three locales',()=>{
  for(const lang of ['en','ru','es']){
   const rows=coachCourseMenuEntries(lang,'harry',getVisibleCoachPrograms(lang).programs)
   const displays=rows.map(row=>compactCoachMenuDisplay(lang,row))
   for(const i of [0,1,3,4]){
    assert.equal(displays[i].estimated,false)
-   assert.match(displays[i].price,/^0 (credits|кредитов|créditos)$/)
+   assert.equal(displays[i].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
   }
   assert.equal(displays[2].estimated,false)
@@ -138,16 +138,19 @@ test('portrait picker uses the introductory credit tariff without enabling held 
   assert.equal(rows[2].href,null)
   for(const i of [5]){
    assert.equal(displays[i].estimated,true)
-   assert.equal(displays[i].price,({en:'1 session — 10 credits',ru:'1 сессия — 10 кредитов',es:'1 sesión — 10 créditos'})[lang])
+   assert.equal(displays[i].price,rows[i].program.price)
+   const amount=20
+   assert.equal(displays[i].price,new Intl.NumberFormat(lang==='en'?'en-IE':lang,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(amount))
    assert.doesNotMatch(displays[i].priceNote,/[$€]/)
    assert.ok(rows[i].status)
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
   }
-  assert.equal(compactCoachMenuDisplay(lang,{id:'new-paid',count:1,program:{id:'new-paid',amount:15}}).estimated,true)
-  for(const display of displays)assert.doesNotMatch(display.price+' '+display.priceNote,/[$€]/)
-  assert.doesNotMatch(compactCoachMenuPriceNote(lang),/[$€]/)
+  const formattedVariant=new Intl.NumberFormat(lang==='en'?'en-IE':lang,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(30)
+  assert.ok(rows[5].variants[0].summary.includes(formattedVariant))
+  assert.equal(compactCoachMenuDisplay(lang,{id:'new-paid',count:1,program:{id:'new-paid',amount:15}}).estimated,false)
+  for(const display of displays)assert.doesNotMatch(display.price+' '+display.priceNote,/credits|кредит|créditos/i)
   assert.equal(compactCoachMenuDisplay(lang,{id:'unknown',count:1}).estimated,false)
-  assert.doesNotMatch(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,/^0 /)
+  assert.notEqual(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,displays[1].price)
  }
  const css=readFileSync(new URL('../components/my-coach-session-menu.module.css',import.meta.url),'utf8')
  assert.match(css,/\.panel\{[^}]*bottom:calc\(100% \+ 10px\);left:0;width:min\(360px,174%,calc\(100vw - 40px\)\)/)

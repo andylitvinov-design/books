@@ -471,9 +471,15 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         const d=details.getBoundingClientRect(),c=choose.getBoundingClientRect(),l=label.getBoundingClientRect(),p=price.getBoundingClientRect()
         const pill=choose.firstElementChild,range=document.createRange();range.selectNode(pill.firstChild)
         const textBox=range.getBoundingClientRect(),pillBox=pill.getBoundingClientRect()
-        return {label:label.textContent.trim(),price:price.textContent.trim(),independent:details.contains(price)&&!choose.contains(price)&&d.right<=c.left+1,touch:d.width>=44&&d.height>=44&&c.width>=44&&c.height>=44,contained:l.right<=d.right+1&&p.right<=d.right+1&&row.scrollWidth<=row.clientWidth+1,oneLine:range.getClientRects().length===1&&textBox.left>=pillBox.left-1&&textBox.right<=pillBox.right+1}
+        return {id:row.dataset.coachSessionOption,label:label.textContent.trim(),price:price.textContent.trim(),independent:details.contains(price)&&!choose.contains(price)&&d.right<=c.left+1,touch:d.width>=44&&d.height>=44&&c.width>=44&&c.height>=44,contained:l.right<=d.right+1&&p.right<=d.right+1&&row.scrollWidth<=row.clientWidth+1,oneLine:range.getClientRects().length===1&&textBox.left>=pillBox.left-1&&textBox.right<=pillBox.right+1}
       }))
-      for(const row of compactRows){assert.ok(row&&row.label&&row.price&&row.independent&&row.touch&&row.contained&&row.oneLine&&!/[$€]/.test(row.price),'Compact Details and Choose must fit independently with an unbroken Choose label and credits only')}
+      for(const row of compactRows){assert.ok(row&&row.label&&row.price&&row.independent&&row.touch&&row.contained&&row.oneLine,'Compact Details and Choose must fit independently with an unbroken Choose label')}
+      assert.equal(compactRows.find(row=>row.id==='dreams-coaching')?.price,({ru:'Бесплатно',en:'Free',es:'Gratis'})[profileLanguage])
+      for(const [id,amount] of [['advanced-anti-stress',20]]){
+        const expectedPrice=new Intl.NumberFormat(profileLanguage==='en'?'en-IE':profileLanguage,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(amount)
+        assert.equal(compactRows.find(row=>row.id===id)?.price,expectedPrice)
+      }
+      assert.equal(compactRows.find(row=>row.id==='erotic-fantasies')?.price,'US$40')
       const panelBefore=await menu.boundingBox(),buttonBefore=await menuTrigger.boundingBox()
       assert.ok(panelBefore.y+panelBefore.height<=buttonBefore.y+1,'Popover must open above the original CTA')
       assert.ok(panelBefore.width<await menuGate.locator('[data-coach-greeting-cinema]').evaluate(el=>el.clientWidth)*.9,'Popover must not span the full portrait')
