@@ -17,10 +17,10 @@ import {buildMiniLiveSetup,miniLiveDirector} from '../lib/coaching/anti-stress-m
 import {miniTemplate} from './helpers/anti-stress-mini-live.mjs'
 import {expressRelaxCompletionTarget} from '../lib/coaching/express-relax-completion.mjs'
 import {nativeRelaxDraftChoice} from '../lib/coaching/native-relax-capture-runtime.mjs'
-import {recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
+import {recheckNativeDraftHistory,nativeDraftPresentation} from '../lib/coaching/native-draft-journal.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {nativeVerifiedEvidence} from '../lib/coaching/native-verified-promotion.mjs'
-import {nativeRehearsalReviewedRow} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRehearsalReviewedRow,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
 
 const scopeFor=s=>({sessionId:crypto.randomUUID(),attemptId:crypto.randomUUID(),revision:1,locale:s.locale,coachId:s.id,releaseId:s.releaseId,readinessVerified:true})
 const line=q=>[q.lead,q.question].filter(Boolean).join(' ')
@@ -411,5 +411,27 @@ test('stress is the same current-state answer in raw replay and the reviewed pro
   const provisionalFresh=recheckNativeDraftHistory(a.scope.sessionId,a.spec,moodHistory(a.spec,a.scope.sessionId,q,answer,false))
   assert.equal(nativeVerifiedEvidence(a.spec,candidate,{recheck:provisionalFresh,eventCount:2},nativeRehearsalReviewedRow),null)
   assert.equal(a.cap.canPractice(),false)
+ }
+})
+
+test('transcript replay cannot erase live permission, grant consent or advance a restored draft',()=>{
+ for(const coach of coaches)for(const locale of ['ru','en']){
+  const a=attempt(coach,locale),{spec,cap,scope,s}=a
+  const replay=recheckNativeDraftHistory(scope.sessionId,spec,moodHistory(spec,scope.sessionId,line(s.opening[2]),locale==='ru'?'да':'yes'))
+  const present=shot=>nativeDraftPresentation(shot,replay)
+  const rail=()=>nativeRehearsalStageRail(spec,present(cap.snapshot()),cap.dialogueStageId())
+  assert.ok(!replay.rows.some(row=>row.fieldId==='practice_permission'))
+  assert.deepEqual(present(cap.snapshot()).rows,[])
+  a.start()
+  const shot=cap.snapshot(),row=shot.rows.find(r=>r.fieldId==='practice_permission')
+  assert.ok(row)
+  assert.equal(nativeVerifiedEvidence(spec,row,{recheck:replay,eventCount:3},nativeRehearsalReviewedRow),null)
+  assert.equal(rail().position,5,coach+'/'+locale)
+  assert.equal(rail().recorded,4)
+  assert.ok(!present(structuredClone(shot)).rows.some(r=>r.fieldId==='practice_permission'))
+  assert.equal(cap.canPractice(),false)
+  a.rate(null)
+  assert.equal(rail().position,6)
+  assert.ok(!rail().blockedByProtocol)
  }
 })
