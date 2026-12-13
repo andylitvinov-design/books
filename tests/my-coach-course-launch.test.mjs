@@ -7,7 +7,7 @@ import {getCoachCourseLaunch,coachCourseLaunchHref,normalizeLaunchCoach,courseLa
 import {coachGreetingIntent,projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry,projectPrimarySessionProgress} from '../lib/coach-course-session-progress.mjs'
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
-import {greetingSwipeDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
+import {greetingSwipeDirection,greetingFeedSwipeDirection,greetingFeedWheelDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
 import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry-public.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('legacy program links remain available and business resolves to the eight-session goal course',()=>{
@@ -570,7 +570,7 @@ test('switching coach portraits preserves public presentation and explicit cours
   detachAudio:ref(()=>{}),player:ref(null),setGreetingStarted:()=>{},setPhase:()=>{},setError:()=>{},setAudioActive:()=>{},
   goalCoachHref:(href,id)=>href+'&goalCourse='+id,coachFeedProfileHref,isCoachFeedOrigin,
   window:{location:{origin:'https://example.test',pathname:'/ru/coaching/sessions',search:'?coach=merlin',hash:''}},
-  program:'clarity',restoredTopic:null,INTRODUCTORY_COACH_SESSION_ID:'introductory',clarityCourseDay:topic=>topic==='clarity_day_2'?2:null,
+  portraitFeed:false,program:'clarity',restoredTopic:null,INTRODUCTORY_COACH_SESSION_ID:'introductory',clarityCourseDay:topic=>topic==='clarity_day_2'?2:null,
  }
  const scenarios=[
   [{quickLanding:true,catalogIntroEntry:false},{}],
@@ -776,7 +776,7 @@ test('immersive quick profile preserves the archived greeting and independent co
  const gate=read('components/my-coach-greeting-gate.jsx')
  const css=read('components/my-coach-greeting-gate.module.css')
  assert.match(gate,/data-coach-profile-v2=\{profilePresentation\?'true':undefined\}/)
- assert.match(gate,/data-coach-profile-identity-row[\s\S]*?\{greetingPlay\}/)
+ assert.match(gate,/data-coach-profile-identity-row[\s\S]*?\{practiceMode\?practicePlay:greetingPlay\}/)
  assert.match(gate,/<a key=\{personaId\} href=\{coachProfileHref\(pageLocale,personaId\)\}[^>]*data-coach-profile-avatar/)
  assert.match(gate,/data-coach-profile-replay data-coach-greeting-replay disabled=\{!playerReady\} aria-label=\{ui.replay\} onClick=\{playGreeting\}/)
  assert.match(css,/\.profileIdentityRow\{[^}]*grid-template-columns:minmax\(0,1fr\) auto minmax\(0,1fr\)/)
@@ -810,14 +810,14 @@ test('immersive quick profile preserves the archived greeting and independent co
  assert.match(css,/\.profileRail button\{[^}]*width:44px;height:44px/)
 })
 
-test('profile touch gestures navigate both ways and reject vertical, short, multi-touch and control gestures',()=>{
+test('portrait feed accepts vertical and horizontal gestures while course presentations stay horizontal',()=>{
  const source=read('components/my-coach-greeting-gate.jsx')
  const handlers=source.slice(source.indexOf(' function beginSwipe('),source.indexOf(' // Preserve the actual preview proportions'))
  assert.ok(handlers.includes('function endSwipe('))
  const make=Function('scope','with(scope){'+handlers+';return {begin:beginSwipe,end:endSwipe}}')
  const scenarios=[
    {dx:-120,dy:8,expected:1},{dx:120,dy:8,expected:-1},
-   {dx:8,dy:120,expected:0},{dx:80,dy:75,expected:0},
+   {dx:8,dy:120,expected:0},{dx:8,dy:-120,expected:1,feed:true},{dx:8,dy:120,expected:-1,feed:true},{dx:80,dy:75,expected:0,feed:true},{dx:0,dy:-35,expected:0,feed:true},{dx:0,dy:-120,expected:0,feed:true,control:true},
    {dx:55,dy:0,expected:0},{dx:120,dy:0,expected:0,control:true},
    {dx:-120,dy:0,expected:0,multi:true},{dx:-120,dy:0,expected:0,wrongId:true},
    {dx:-120,dy:0,expected:0,cancel:true},{dx:-120,dy:0,expected:0,chosen:true},
@@ -827,7 +827,7 @@ test('profile touch gestures navigate both ways and reject vertical, short, mult
  for(const c of scenarios){
    const calls=[],touchOrigin={current:null},scope={
      touchOrigin,canSwitch:!c.disabled,chosen:{current:Boolean(c.chosen)},switching:{current:Boolean(c.switching)},
-     greetingSwipeDirection,switchCoach:direction=>calls.push(direction),
+     greetingSwipeDirection,greetingFeedSwipeDirection,portraitFeed:Boolean(c.feed),switchCoach:direction=>calls.push(direction),
    }
    const h=make(scope),start={identifier:5,clientX:200,clientY:200}
    h.begin({target:{closest:()=>c.control?{}:null},touches:c.multi?[start,start]:[start]})
@@ -884,4 +884,22 @@ test('public course landing reuses immersive presentation without losing exact s
  assert.match(gate,/restoredTopic:quickLanding\?null:restoredTopic/)
  assert.match(gate,/data-coach-greeting-live-start data-coach-greeting-session-id=\{selectedTopic\|\|undefined\}/)
  assert.match(gate,/\{!profilePresentation&&\(phase==='preview'\|\|phase==='paused'\)&&greetingPlay\}/)
+})
+
+test('portrait practice uses the existing meditation library with cache-only automatic playback',()=>{
+ const gate=read('components/my-coach-greeting-gate.jsx')
+ const hook=read('components/use-coach-portrait-practice.js')
+ const route=read('app/api/coaching/profile-meditation/[locale]/[coach]/[track]/route.js')
+ assert.match(gate,/data-coach-portrait-mode-switch/)
+ assert.match(gate,/!directCoaching&&!portraitFeed&&<div className=\{styles.profileBelow\}/)
+ assert.match(hook,/profileMeditations\(locale,personaId\)/)
+ assert.match(hook,/if\(next.expiresAt>Date.now\(\)&&audioHref\)play\(true\)/)
+ assert.match(hook,/cachedOnly\?'&cached=1':''/)
+ assert.ok(route.indexOf('if(cachedOnly)throw')<route.indexOf('await consumeRate'))
+ assert.ok(route.indexOf('if(cachedOnly)throw')<route.indexOf('await synthesizeGeminiCoachTts'))
+ assert.equal(greetingFeedWheelDirection(0,100),1)
+ assert.equal(greetingFeedWheelDirection(0,-100),-1)
+ assert.equal(greetingFeedWheelDirection(2,4,1),1)
+ assert.equal(greetingFeedWheelDirection(90,100),0)
+ assert.equal(greetingFeedWheelDirection(0,15),0)
 })

@@ -116,22 +116,16 @@ export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
     // target, not the lower course's Express Analysis intake or a stale RSC view.
     await page.goto(origin+'/'+locale+'/coaching/sessions?coach=genie&greetingProgram=clarity&greetingTopic=introductory',{waitUntil:'domcontentloaded',timeout:90000})
     const shortcut=page.locator('a[data-coach-open-written-chat]')
-    await shortcut.waitFor({state:'visible',timeout:20000})
+    await shortcut.waitFor({state:'attached',timeout:20000})
+    await page.locator('[data-coach-portrait-mode-switch]').waitFor({state:'visible'})
+    assert.equal(await shortcut.isVisible(),false,'No upper Chat on general portrait')
     const href=new URL(await shortcut.getAttribute('href'),origin)
     assert.equal(href.pathname,'/'+locale+'/coaching/sessions')
     assert.equal(href.searchParams.get('coach'),'genie')
     assert.equal(href.searchParams.get('entry'),'written-chat')
     assert.equal(href.searchParams.has('greetingTopic'),false)
     assert.equal(href.searchParams.has('express'),false)
-    assert.ok(await shortcut.evaluate(el=>{
-      const box=el.getBoundingClientRect()
-      return box.height>=44&&box.width>=44&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
-    }),'Chat owns its actual mobile hit target')
-    await Promise.all([
-      page.waitForRequest(request=>request.isNavigationRequest()&&request.url()===href.href,{timeout:20000}),
-      page.waitForURL(href.href,{waitUntil:'domcontentloaded',timeout:20000}),
-      shortcut.tap(),
-    ])
+    await page.goto(href.href,{waitUntil:'domcontentloaded',timeout:20000})
     await page.locator('[data-my-coach-live-dialogue="genie"][data-coach-written-chat="true"] [data-coach-channel-entry="written-chat"]').waitFor({state:'visible',timeout:20000})
     assert.equal(await page.locator('[data-my-coach-greeting-gate]').count(),0)
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
@@ -307,7 +301,10 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.ok(await presentationPlay.getAttribute('aria-label'),'Icon-only Play has an accessible name')
       const profileLanguage=await page.locator('[data-coach-language-control] select').inputValue()
       const avatar=profile.locator('[data-coach-profile-avatar]')
-      const replay=profile.locator('[data-coach-profile-replay]')
+      const replay=profile.locator('[data-coach-portrait-mode-switch]')
+      assert.equal(await profile.locator('[data-coach-profile-replay], [data-coach-resume-trigger]').count(),0)
+      assert.equal(await page.locator('[data-coach-open-written-chat]').isVisible(),false)
+      assert.equal(await page.locator('[data-coach-inline-profile]').count(),0)
       assert.equal(await avatar.count(),1)
       assert.equal(await avatar.getAttribute('href'),'/'+routeLocale+'/my-coach/profile/'+personaId)
       assert.equal(await replay.count(),1)
@@ -372,15 +369,19 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
           send('touchend',[],[end])
         },{dx,dy})
       }
-      const beforeVertical=page.url()
-      await dispatchSwipe(profile.locator('[data-coach-greeting-portrait-space]'),8,110)
-      assert.equal(page.url(),beforeVertical,'Vertical touch must not navigate')
+      await profile.locator('[data-coach-portrait-view="practice"]').click()
+      await profile.locator('[data-coach-practice-panel]').waitFor()
+      assert.equal(await profile.locator('[data-coach-portrait-view="practice"]').getAttribute('aria-pressed'),'true')
+      assert.equal(await profile.locator('[data-coach-profile-chat]').count(),0)
+      await profile.locator('[data-coach-portrait-view="coach"]').click()
+      await profile.locator('[data-coach-greeting-play]').waitFor()
       let activeCoach=personaId
-      for(const [mode,direction,destination] of [['arrow','next','harry'],['arrow','previous',personaId],['swipe','next','harry'],['swipe','previous',personaId]]){
+      for(const [mode,direction,destination] of [['arrow','next','harry'],['arrow','previous',personaId],['swipe','next','harry'],['swipe','previous',personaId],['vertical','next','harry'],['vertical','previous',personaId]]){
         const portrait=page.locator('[data-my-coach-greeting-gate="'+activeCoach+'"]')
         await portrait.locator('[data-coach-greeting-play]:enabled').waitFor()
         pendingDraftCoach=destination
         if(mode==='arrow')await portrait.locator('[data-coach-greeting-'+direction+']').click()
+        else if(mode==='vertical')await dispatchSwipe(portrait.locator('[data-coach-greeting-portrait-space]'),8,direction==='next'?-120:120)
         else await dispatchSwipe(portrait.locator(direction==='next'?'[data-coach-greeting-portrait-space]':'[data-coach-profile-v2] h2'),direction==='next'?-120:120,8)
         await page.waitForURL(url=>url.pathname==='/'+routeLocale+'/coaching/sessions'&&url.searchParams.get('coach')===destination)
         const url=new URL(page.url())
@@ -595,7 +596,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.ok(frameBox&&settingsBox&&settingsBox.width>=44&&settingsBox.height>=44,'Settings has a usable touch target')
     const playBox=await gate.locator('[data-coach-greeting-play]').boundingBox()
     const identityNameBox=await gate.locator('[data-coach-profile-identity-row] h2').boundingBox()
-    const replayBox=await gate.locator('[data-coach-profile-replay]').boundingBox()
+    const replayBox=await gate.locator('[data-coach-profile-replay], [data-coach-portrait-mode-switch]').boundingBox()
     assert.ok(playBox&&identityNameBox&&replayBox&&playBox.height>=64&&Math.abs(playBox.x+playBox.width/2-frameBox.x-frameBox.width/2)<=3&&Math.abs(playBox.y+playBox.height/2-identityNameBox.y-identityNameBox.height/2)<=3,'Centered presentation control at identity height')
     assert.ok(replayBox.y<settingsBox.y&&replayBox.x>frameBox.x+frameBox.width/2,'Replay is upper right')
     assert.ok(settingsBox.x>=frameBox.x+frameBox.width/2&&settingsBox.y>=frameBox.y&&settingsBox.x+settingsBox.width<=frameBox.x+frameBox.width+2,'Settings is on the right portrait rail')

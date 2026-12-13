@@ -7,12 +7,12 @@ import {compactCoachMenuDisplay,compactCoachMenuPriceNote} from '@/lib/coaching/
 
 const icons={'express-coaching':MessageCircle,'express-relax':Flower2,'new-year-dream-session':Sparkles,'life-coaching':Compass,'dreams-coaching':Target,'advanced-anti-stress':Flower2}
 const copy={
-  en:{menu:'Session options',details:'Details',choose:'Choose',selected:'Selected',lesson:'Choose a session',all:'All courses & history'},
-  ru:{menu:'Варианты сессий',details:'Детали',choose:'Выбрать',selected:'Выбрано',lesson:'Выберите сессию',all:'Все курсы и история'},
-  es:{menu:'Opciones de sesión',details:'Detalles',choose:'Elegir',selected:'Elegido',lesson:'Elige una sesión',all:'Todos los cursos e historial'},
+  en:{menu:'Session options',details:'Details',choose:'Choose',selected:'Selected',lesson:'Choose a session',all:'All courses & history',resume:'Saved sessions'},
+  ru:{menu:'Варианты сессий',details:'Детали',choose:'Выбрать',selected:'Выбрано',lesson:'Выберите сессию',all:'Все курсы и история',resume:'Сохранённые сессии'},
+  es:{menu:'Opciones de sesión',details:'Detalles',choose:'Elegir',selected:'Elegido',lesson:'Elige una sesión',all:'Todos los cursos e historial',resume:'Sesiones guardadas'},
 }
 
-export default function MyCoachSessionMenu({lang,title,className,triggerClassName,onAllCourses,entries,selectedId,selectedSessionId,onChoose}){
+export default function MyCoachSessionMenu({lang,title,className,triggerClassName,onAllCourses,entries,selectedId,selectedSessionId,onChoose,onResume}){
   const [open,setOpen]=useState(false),[expanded,setExpanded]=useState(null)
   const anchor=useRef(null),trigger=useRef(null),panelId=useId()
   const t=copy[lang]||copy.en
@@ -55,6 +55,7 @@ export default function MyCoachSessionMenu({lang,title,className,triggerClassNam
           </div>
         })}
         {entries.some(entry=>compactCoachMenuDisplay(lang,entry).estimated)&&<small className={styles.priceNote}>{compactCoachMenuPriceNote(lang)}</small>}
+        {onResume&&<button type="button" className={styles.all} data-coach-resume-trigger aria-haspopup="dialog" onClick={()=>{close();onResume()}}>{t.resume}</button>}
         <button type="button" className={styles.all} data-coach-session-all-courses onClick={()=>{close();onAllCourses(trigger.current)}}>{t.all}</button>
       </div>
     </div>}

@@ -1,0 +1,7 @@
+# Coach / Practice portrait feed — 13 December 2026
+
+Owner screenshots: general coach presentation keeps full portrait and lower course CTA. Swipe up next coach, swipe down previous coach; desktop wheel and existing accessible arrows/horizontal swipe remain. Use admitted public rail rather than duplicate roster. No inline biography; avatar/name leads to separate social profile. Upper Coach / Practice replaces Book / Replay. Central Play restarts greeting; saved sessions move into existing bottom session menu; chat remains on separate profile. Bound course, active session and recovery UI stay intact.
+
+Practice mode uses authored profile meditations, one active recording, cache-only autoplay on mode selection/swipe, stops on change/hidden page/settings. Missing recordings remain text-readable; explicit Play retains existing approved free-only path. iOS may require Play after navigation. No automatic TTS on cache miss, no paid generation, no new datastore. Mode fragment never authorizes a session.
+
+Reconcile #6709's v2 meditation route with the cache-only guard, and overlapping #6706 routing if necessary, merge-first/risk-based sync. Required full CI/mobile WebKit and Chromium 320/390/430, cache hit/miss, explicit play, vertical navigation in both modes, saved history/profile, consent and scoped course regressions. No manual deployment or optional live requests during #551 containment.
