@@ -5,7 +5,7 @@ import {geminiOwnerPracticeSetup,geminiLiveStartMessage} from '../lib/coaching/g
 import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
 import {readFileSync} from 'node:fs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
-import {directResumeAcknowledgementText,directResumeAcknowledgementMatches,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,resumeLiveNavigationCue,resumeChoiceInstruction} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume,directResumeAcknowledgementText,directResumeAcknowledgementMatches,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,resumeLiveNavigationCue,resumeChoiceInstruction} from '../lib/coaching/native-resume-voice-choice.mjs'
 
 const socket={}
 const ctx={pending:true,humanSpeech:true,allowContinue:true,ready:true,socket,generation:1}
