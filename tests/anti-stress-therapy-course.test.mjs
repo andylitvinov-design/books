@@ -1329,6 +1329,11 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  launch(true,null,'/chosen',relax)
  launch(true,session,'/chosen',relax)
  assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true]])
+ const tarot={id:'module_tarot_session_v1'}
+ launch(false,tarot,'/tarot',tarot)
+ assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true]])
+ launch(true,tarot,'/tarot',tarot)
+ assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true],[tarot.id,true]])
  const meet=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
  assert.ok(meet)
  assert.match(meet,/onClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)

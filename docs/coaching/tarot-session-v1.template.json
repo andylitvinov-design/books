@@ -1,0 +1,232 @@
+{
+  "sessionId": "module_tarot_session_v1",
+  "templateVersion": "hh-coach-thematic-v2-20261128",
+  "schemaVersion": "hh-coach-thematic-v2-20261128",
+  "releaseId": "",
+  "programType": "coaching",
+  "durationSeconds": 1200,
+  "stages": [
+    {
+      "id": "contact",
+      "label": {
+        "en": "Contact",
+        "ru": "Контакт",
+        "es": "Contacto"
+      },
+      "from": 0,
+      "to": 120
+    },
+    {
+      "id": "situation",
+      "label": {
+        "en": "Question and intention",
+        "ru": "Запрос и намерение",
+        "es": "Pregunta e intención"
+      },
+      "from": 120,
+      "to": 300
+    },
+    {
+      "id": "method",
+      "label": {
+        "en": "Deck and card choice",
+        "ru": "Колода и выбор карт",
+        "es": "Mazo y elección de cartas"
+      },
+      "from": 300,
+      "to": 540
+    },
+    {
+      "id": "insight",
+      "label": {
+        "en": "Interpretation and associations",
+        "ru": "Интерпретация и ассоциации",
+        "es": "Interpretación y asociaciones"
+      },
+      "from": 540,
+      "to": 780
+    },
+    {
+      "id": "support",
+      "label": {
+        "en": "Resources and options",
+        "ru": "Ресурсы и варианты",
+        "es": "Recursos y opciones"
+      },
+      "from": 780,
+      "to": 1020
+    },
+    {
+      "id": "integration",
+      "label": {
+        "en": "Review and integration",
+        "ru": "Итог и интеграция",
+        "es": "Revisión e integración"
+      },
+      "from": 1020,
+      "to": 1200
+    }
+  ],
+  "fields": [
+    {
+      "id": "module_tarot_session_v1_request",
+      "label": {
+        "en": "Client question",
+        "ru": "Вопрос клиента",
+        "es": "Pregunta del cliente"
+      },
+      "question": {
+        "en": "What would you like to understand or see differently through this symbolic reading?",
+        "ru": "Что вы хотели бы понять или увидеть иначе через этот символический расклад?",
+        "es": "¿Qué te gustaría comprender o ver de otra manera mediante esta lectura simbólica?"
+      },
+      "kind": "text",
+      "questionId": "module_tarot_session_v1_request",
+      "stageId": "situation"
+    },
+    {
+      "id": "module_tarot_session_v1_goal",
+      "label": {
+        "en": "Desired understanding",
+        "ru": "Желаемая ясность",
+        "es": "Comprensión deseada"
+      },
+      "question": {
+        "en": "What would make this conversation useful without treating the cards as predictions?",
+        "ru": "Что сделало бы этот разговор полезным для вас, если не считать карты предсказанием?",
+        "es": "¿Qué haría útil esta conversación sin tratar las cartas como predicciones?"
+      },
+      "kind": "text",
+      "questionId": "module_tarot_session_v1_goal",
+      "stageId": "situation"
+    },
+    {
+      "id": "module_tarot_session_v1_spread",
+      "label": {
+        "en": "Chosen spread",
+        "ru": "Выбранный расклад",
+        "es": "Tirada elegida"
+      },
+      "question": {
+        "en": "Would you prefer one guidance card, three cards for situation, obstacle and guidance, or five perspectives? You can also decline.",
+        "ru": "Вы предпочитаете одну карту-подсказку, три карты на ситуацию, препятствие и совет или пять перспектив? Можно также отказаться.",
+        "es": "¿Prefieres una carta de orientación, tres para situación, obstáculo y orientación, o cinco perspectivas? También puedes rechazarlo."
+      },
+      "kind": "text",
+      "questionId": "module_tarot_session_v1_spread",
+      "stageId": "method"
+    },
+    {
+      "id": "module_tarot_session_v1_cards",
+      "label": {
+        "en": "Selected cards and positions",
+        "ru": "Выбранные карты и позиции",
+        "es": "Cartas y posiciones elegidas"
+      },
+      "question": {
+        "en": "Which specific cards did you deliberately choose, in which positions and from which deck edition? You can use the Tarot picker, name cards or skip.",
+        "ru": "Какие конкретные карты вы осознанно выбрали, в каких позициях и из какой версии колоды? Можно открыть каталог Таро, назвать карты или пропустить.",
+        "es": "¿Qué cartas concretas elegiste, en qué posiciones y de qué edición del mazo? Puedes usar el catálogo, nombrar las cartas u omitirlo."
+      },
+      "kind": "text",
+      "questionId": "module_tarot_session_v1_cards",
+      "stageId": "method"
+    },
+    {
+      "id": "module_tarot_session_v1_card_reflections",
+      "label": {
+        "en": "Personal card reflections",
+        "ru": "Личные ассоциации по картам",
+        "es": "Reflexiones personales sobre las cartas"
+      },
+      "question": {
+        "en": "After exploring the traditional symbolism of the cards you actually chose, which meanings fit your situation, which do not, and which are unclear?",
+        "ru": "После разбора традиционной символики действительно выбранных карт какие значения откликаются вашей ситуации, какие нет, а какие пока неясны?",
+        "es": "Después de explorar el simbolismo de las cartas que elegiste, ¿qué significados encajan con tu situación, cuáles no y cuáles siguen sin estar claros?"
+      },
+      "kind": "text",
+      "questionId": "module_tarot_session_v1_card_reflections",
+      "stageId": "insight"
+    },
+    {
+      "id": "module_tarot_session_v1_synthesis",
+      "label": {
+        "en": "Client synthesis",
+        "ru": "Общий смысл расклада",
+        "es": "Síntesis del cliente"
+      },
+      "question": {
+        "en": "Looking at your chosen cards together, what possible shared theme or new perspective do you notice for yourself?",
+        "ru": "Если посмотреть на выбранные вами карты вместе, какую возможную общую тему или новую перспективу вы замечаете для себя?",
+        "es": "Al mirar juntas tus cartas elegidas, ¿qué posible tema común o nueva perspectiva notas para ti?"
+      },
+      "kind": "text",
+      "questionId": "module_tarot_session_v1_synthesis",
+      "stageId": "insight"
+    },
+    {
+      "id": "module_tarot_session_v1_resource",
+      "label": {
+        "en": "Available resource",
+        "ru": "Доступный ресурс",
+        "es": "Recurso disponible"
+      },
+      "question": {
+        "en": "Which image, personal strength or real source of support would you like to draw on, if any?",
+        "ru": "Какой образ, личную силу или реальный источник поддержки вы хотели бы использовать, если хотите?",
+        "es": "¿En qué imagen, fortaleza personal o fuente real de apoyo te gustaría apoyarte, si lo deseas?"
+      },
+      "kind": "text",
+      "questionId": "module_tarot_session_v1_resource",
+      "stageId": "support"
+    },
+    {
+      "id": "module_tarot_session_v1_uncertainty",
+      "label": {
+        "en": "What remains open",
+        "ru": "Что остаётся открытым",
+        "es": "Lo que queda abierto"
+      },
+      "question": {
+        "en": "What factual question or uncertainty still needs ordinary investigation rather than an answer from the cards?",
+        "ru": "Какой фактический вопрос или неопределённость ещё требуют обычного прояснения, а не ответа от карт?",
+        "es": "¿Qué pregunta de hecho o incertidumbre aún requiere una investigación normal, en lugar de una respuesta de las cartas?"
+      },
+      "kind": "text",
+      "questionId": "module_tarot_session_v1_uncertainty",
+      "stageId": "support"
+    },
+    {
+      "id": "module_tarot_session_v1_next_step",
+      "label": {
+        "en": "Voluntary next step",
+        "ru": "Добровольный следующий шаг",
+        "es": "Siguiente paso voluntario"
+      },
+      "question": {
+        "en": "What small realistic step, or no action for now, would you choose yourself after this reflection?",
+        "ru": "Какой небольшой реалистичный шаг или решение пока ничего не предпринимать вы выбираете сами после этого размышления?",
+        "es": "¿Qué pequeño paso realista, o no actuar por ahora, elegirías por ti mismo después de esta reflexión?"
+      },
+      "kind": "text",
+      "questionId": "module_tarot_session_v1_next_step",
+      "stageId": "integration"
+    },
+    {
+      "id": "module_tarot_session_v1_review",
+      "label": {
+        "en": "Confirmed takeaway",
+        "ru": "Подтверждённый личный итог",
+        "es": "Conclusión confirmada"
+      },
+      "question": {
+        "en": "What would you like to keep as your own takeaway, and what would you correct or leave open in our summary?",
+        "ru": "Что вы хотите оставить как свой личный итог и что исправить или оставить открытым в нашем резюме?",
+        "es": "¿Qué quieres conservar como conclusión propia y qué corregirías o dejarías abierto en nuestro resumen?"
+      },
+      "kind": "text",
+      "questionId": "module_tarot_session_v1_review",
+      "stageId": "integration"
+    }
+  ]
+}

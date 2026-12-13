@@ -2,12 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {archiveReviewPrograms,archiveReviewRows,archiveReviewOutput,COURSE_REVIEW_TAG} from '../lib/app/course-archive-review.mjs'
+import {TAROT_SESSION_ID} from '../lib/coaching/coach-tarot-session-id.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const record=(n,courseSessionId,extra={})=>({id:id(n),courseSessionId,provenance:'client_reviewed_dialogue',completedAt:'2026-11-26T15:00:00.000Z',personaId:'mira',goal:'Client focus',clientSummary:'Client takeaway',clientNextStep:'Client step',turns:[{content:'PRIVATE_TRANSCRIPT'}],...extra})
 test('programs keep exact canonical topic sets and no implicit selection',()=>{
  for(const locale of ['en','ru','es']){
   const programs=archiveReviewPrograms(locale)
-  assert.equal(programs.length,4)
+  assert.deepEqual(programs.map(p=>p.id),['journey','clarity','goal','business','standard-modules'])
+  const tarotRecords=[record(9,TAROT_SESSION_ID),record(10,'life_direction'),record(11,TAROT_SESSION_ID,{provenance:'draft'})]
+  const tarotRows=archiveReviewRows('standard-modules',tarotRecords,{},locale)
+  assert.deepEqual(tarotRows.map(r=>r.id),[TAROT_SESSION_ID])
+  assert.equal(tarotRows[0].title,({ru:'Таро-сессия',en:'Tarot Session',es:'Sesión de Tarot'})[locale])
+  assert.deepEqual(tarotRows[0].available.map(r=>r.id),[id(9)])
+  assert.equal(tarotRows[0].selected,null)
+  assert.equal(archiveReviewRows('standard-modules',tarotRecords,{[TAROT_SESSION_ID]:id(10)},locale)[0].selected,null)
+  assert.equal(archiveReviewRows('standard-modules',tarotRecords,{[TAROT_SESSION_ID]:id(9)},locale)[0].selected.id,id(9))
   const rows=archiveReviewRows('journey',[record(1,'life_direction'),record(2,'goal_result')],{},locale)
   assert.equal(rows.length,8);assert.equal(rows[0].available.length,1)
   assert.ok(rows.every(row=>row.selected===null&&row.title))
