@@ -19,3 +19,7 @@ Owner screenshots: EN mobile guest course landing and separate self-guided runne
 
 ## 13 December — approved editorial prologue and coach-led scenario edition
 The owner approved a planned free 10-minute prologue, The Art of Anticipation, followed by the existing eight 25-minute topics. See `docs/coaching/LOVE_STORIES_COACH_SCENARIOS_V1_20261213.md` and the localized authoring source `lib/coaching/love-stories-coach-scenarios.mjs`: three optional literary story branches, six stages in each meeting, 24 distinct optional educational practicums in the main course. Preserve the coach-first discovery route, original guest source IDs, prior releases, closed voice/payment admission and private-data safeguards. This is an authoring edition, not a released session, guest questionnaire or purchase flow. The exact trial ID is reserved and must not enter generic coaching admission. No new production deployment is requested by this authoring update.
+
+
+## 13 December — sample and held protocol contracts
+The separate, clearly labeled written story sample on the landing is not the canonical course entry and not a questionnaire or AI conversation. Keep the current unbound coach-feed CTA, no new route or provider. The nine coach-led protocol drafts remain unregistered and held. See the 13 December authoring edition for exact clocks and privacy requirements.
