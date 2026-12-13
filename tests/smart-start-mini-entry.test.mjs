@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {COACH_CREDIT_TARIFF,coachCreditTariff,coachCatalogCreditTariff,coachCreditMonthlyOffer,coachCreditLabel,coachCreditCourseLabel,applyCoachCreditCatalogPricing} from '../lib/coaching/coach-credit-tariff.mjs';
 import {smartStartFullEntries,smartStartProgramTree,smartStartTreeInstruction} from '../lib/coaching/scenario-modules/smart-start-program-tree.mjs';
-import {SMART_START_DESCRIPTOR,smartStartHistory,createSmartStart,smartStartCopy,smartStartInstruction,smartStartOffers,smartStartTransition,smartStartArchiveHistory,smartStartNavigationOptions} from '../lib/coaching/scenario-modules/smart-start.mjs';
+import {SMART_START_DESCRIPTOR,smartStartHistory,createSmartStart,smartStartCopy,smartStartInstruction,smartStartOffers,smartStartTransition,smartStartArchiveHistory,smartStartNavigationOptions,smartStartTextSelection} from '../lib/coaching/scenario-modules/smart-start.mjs';
 function runCases(){
  const check=(v,label)=>{if(!v)throw Error("FAILED "+label);count++};let count=0;
  check(SMART_START_DESCRIPTOR.credits===0&&SMART_START_DESCRIPTOR.targetSeconds===90&&SMART_START_DESCRIPTOR.advisoryMinSeconds===60&&SMART_START_DESCRIPTOR.typicalMaxSeconds===120&&SMART_START_DESCRIPTOR.advisoryMaxSeconds===180,"free 1–2 minute target with 3-minute flexibility");
@@ -138,3 +138,22 @@ function runTariffTreeCases(){
  return count;
 }
 test('Smart Start full registry tree, introductory credits and held payment boundary',()=>{if(runTariffTreeCases()!==44)throw Error('tariff/tree assertion count changed')});
+
+function runTextSelectionCases(){
+ let count=0;const check=(v,msg)=>{if(!v)throw Error("FAILED "+msg);count++};
+ for(const [locale,relax,goal,all,name,negative] of [["ru","хочу отдохнуть","приблизиться к цели","все программы","Таро-сессия","не хочу отдохнуть"],["en","i want to relax","move toward a goal","all programs","Tarot Session","do not relax"],["es","quiero descansar","acercarme a una meta","todos los programas","Sesión de Tarot","no quiero descansar"]]){
+  const options=[{id:"express-relax",title:"Express Relax",sessionId:null},{id:"module_tarot_session_v1",title:name,sessionId:"module_tarot_session_v1"},{id:"future-paid",title:"Future Pro",sessionId:null,href:null}];
+  check(smartStartTextSelection(relax,locale,options)?.direction==="relax","rest direction");
+  check(smartStartTextSelection(goal,locale,options)?.direction==="goal","goal direction");
+  check(smartStartTextSelection(all,locale,options)?.direction==="all","all direction");
+  check(smartStartTextSelection(name,locale,options)?.sessionId==="module_tarot_session_v1","localized exact service");
+  check(smartStartTextSelection("Future Pro",locale,options)?.id==="future-paid","future/held choice remains inspectable");
+  check(smartStartTextSelection("module_tarot_session_v1",locale,options)?.kind==="option","registry id");
+  check(smartStartTextSelection(negative,locale,options)===null,"do not infer negative direction");
+  check(smartStartTextSelection(name+"?",locale,options)===null,"question not a choice");
+  check(smartStartTextSelection("yes",locale,options)===null,"no consent inference");
+  check(smartStartTextSelection(name,locale,[...options,{id:"another",title:name,sessionId:null}])?.direction==="all","ambiguity asks choice");
+ }
+ return count;
+}
+test('Smart Start typed preference, no inference, consent or provider disclosure',()=>{if(runTextSelectionCases()!==30)throw Error('text selection assertion count changed')});

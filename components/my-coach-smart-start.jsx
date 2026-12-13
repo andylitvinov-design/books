@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useId,useRef,useState} from 'react'
 import {X,ChevronRight} from 'lucide-react'
-import {SMART_START_DESCRIPTOR,smartStartCopy,smartStartHistory} from '@/lib/coaching/scenario-modules/smart-start.mjs'
+import {SMART_START_DESCRIPTOR,smartStartCopy,smartStartHistory,smartStartTextSelection} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {coachCreditLabel,coachCreditDetail,coachCreditMonthlyOffer} from '@/lib/coaching/coach-credit-tariff.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-public.mjs'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
@@ -15,7 +15,7 @@ const words={
 }
 export default function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,onDismiss,onNavigate}){
  const w=words[lang]||words.en,c=smartStartCopy(lang),heading=useId(),dialog=useRef(null)
- const [direction,setDirection]=useState(null),[picked,setPicked]=useState(null),[failed,setFailed]=useState(false),[expandedProgram,setExpandedProgram]=useState(null)
+ const [direction,setDirection]=useState(null),[picked,setPicked]=useState(null),[failed,setFailed]=useState(false),[expandedProgram,setExpandedProgram]=useState(null),[typed,setTyped]=useState(''),[typeNotice,setTypeNotice]=useState(false)
  useEffect(()=>{if(dialog.current&&!dialog.current.open)dialog.current.showModal()},[])
  const record=smartStartHistory(history)
  const known=record.status==='available'?getCoachPersona(record.coachId):null
@@ -28,15 +28,26 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
  const chosen=picked?options.find(row=>row.id===picked.id&&row.sessionId===picked.sessionId):null
  const monthly=coachCreditMonthlyOffer(lang)
  const visibleGroups=programTree.map(group=>({...group,programs:group.programs.filter(program=>direction==='all'||group.id===direction||program.options.some(row=>row.direction===direction||row.direction==='both'))})).filter(group=>group.programs.length)
- const change=()=>{setPicked(null);setFailed(false)}
+ const typedCopy=({ru:{label:'Или напишите название сессии',send:'Выбрать',unknown:'Не удалось однозначно определить формат. Выберите его из списка.',preview:'Это переход к программе; отдельные условия доступа сохраняются.'},en:{label:'Or enter a session name',send:'Choose',unknown:'The format was not recognized unambiguously. Choose from the list.',preview:'This opens the program; its independent access conditions still apply.'},es:{label:'O escribe el nombre de una sesión',send:'Elegir',unknown:'No se ha reconocido el formato de forma inequívoca. Elígelo de la lista.',preview:'Esto abre el programa; se mantienen sus condiciones de acceso.'}})[lang]||{label:'Enter a session name',send:'Choose',unknown:'Choose from the list.',preview:'The program retains its access conditions.'}
+ const change=()=>{setPicked(null);setFailed(false);setTypeNotice(false);setTyped('')}
+ function submitSelection(event){
+  event.preventDefault()
+  const match=smartStartTextSelection(typed,lang,options)
+  setTyped('');setFailed(false);setTypeNotice(!match)
+  if(!match)return
+  setExpandedProgram(null)
+  if(match.kind==='direction'){setDirection(match.direction);setPicked(null)}
+  else{setDirection('all');setPicked({id:match.id,sessionId:match.sessionId})}
+ }
  return <dialog ref={dialog} className={styles.topicDialog} data-coach-smart-start-dialog aria-labelledby={heading} onClose={onDismiss} onCancel={event=>{event.preventDefault();onDismiss()}}>
    <div className={styles.topicHeader}><div><h2 id={heading}>Smart Start · {SMART_START_DESCRIPTOR.subtitle[lang]||SMART_START_DESCRIPTOR.subtitle.en}</h2><p>{w.free} · {w.text}</p></div><button type="button" className={styles.topicClose} aria-label={w.close} onClick={()=>dialog.current?.close()}><X size={23} aria-hidden="true"/></button></div>
    <div className={styles.topicGroups} data-smart-start-step={chosen?'confirm':direction?'choose':'intent'}>
     <div aria-live="polite" style={{display:'grid',gap:8,minWidth:0,overflowWrap:'anywhere'}}>
       {!direction&&!chosen&&<><strong>{name}</strong>{coachName&&<p style={{margin:0,fontSize:13}}>{w.last}: {record.date} · {coachName}{recordTitle?' · '+recordTitle:''}{record.sessionStatus==='unfinished'?' · '+w.unfinished:''}</p>}<p style={{margin:0}}>{c.welcome} {c.intent}</p></>}
       {direction&&!chosen&&<p style={{margin:0}}>{direction==='relax'?w.rest:direction==='goal'?w.aim:w.choose}</p>}
-      {chosen&&<><strong>{chosen.title}</strong><p style={{margin:0}}>{chosen.description}</p>{chosen.kind==='written-analysis'&&<p style={{margin:0}}>{w.analysis}</p>}<p style={{margin:0}}>{chosen.duration}{chosen.duration?' · ':''}{coachCreditDetail(chosen.tariff,lang)}</p><p style={{margin:0}}>{chosen.credits===0?c.confirm:chosen.status||w.pending}</p>{chosen.tariff?.access==='paid'&&<><strong>{monthly.label}</strong><small>{monthly.notice}</small></>}</>}
+      {chosen&&<><strong>{chosen.title}</strong><p style={{margin:0}}>{chosen.description}</p>{chosen.kind==='written-analysis'&&<p style={{margin:0}}>{w.analysis}</p>}{chosen.kind==='program-preview'&&<p style={{margin:0}}>{typedCopy.preview}</p>}<p style={{margin:0}}>{chosen.duration}{chosen.duration?' · ':''}{coachCreditDetail(chosen.tariff,lang)}</p><p style={{margin:0}}>{chosen.credits===0?c.confirm:chosen.status||w.pending}</p>{chosen.tariff?.access==='paid'&&<><strong>{monthly.label}</strong><small>{monthly.notice}</small></>}</>}
     </div>
+    {!chosen&&<form onSubmit={submitSelection} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:6}}><label style={{gridColumn:'1/-1'}} htmlFor={heading+'-selection'}>{typedCopy.label}</label><input id={heading+'-selection'} data-smart-start-text value={typed} onChange={event=>{setTyped(event.target.value);setTypeNotice(false)}} autoComplete="off" maxLength={160} style={{minWidth:0,minHeight:44,borderRadius:10,padding:'6px 9px',fontSize:16}}/><button type="submit" className={styles.topicChoice} data-smart-start-text-choose disabled={!typed.trim()}>{typedCopy.send}</button>{typeNotice&&<small role="status" style={{gridColumn:'1/-1'}}>{typedCopy.unknown}</small>}</form>}
     {!direction&&!chosen&&['relax','goal','all'].map(id=><button key={id} type="button" className={styles.topicChoice} data-smart-start-direction={id} onClick={()=>setDirection(id)}><span>{w[id]}</span><ChevronRight size={18} aria-hidden="true"/></button>)}
     {direction&&!chosen&&<>
       {visibleGroups.length===0&&<p>{w.empty}</p>}

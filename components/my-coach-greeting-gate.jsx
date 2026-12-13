@@ -332,8 +332,13 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    const choice=smartStartChoices.find(row=>row.id===id&&row.sessionId===sessionId)
    if(!choice||choice.credits!==0||!choice.href)return false
    setSmartStartScope(null)
-   // This is navigation only. The destination owns sign-in, resume/restart,
-   // provider/voice consent and actual session admission. Never start a mic here.
+   // On an unbound, verified account the existing thematic entry owns the
+   // actual start/recovery; selection alone never authorizes microphone access.
+   if(choice.sessionId&&standardScenarioTopic(choice.sessionId)&&quickLanding&&accountSaving&&accountId&&resumeLookupReady&&!resumeBusy&&!resumeError){
+     selectModule({id:choice.sessionId},true);return true
+   }
+   // Exact Express route retains its independent visible voice/consent action.
+   // Other program pages retain their real start controls and held states.
    router.push(choice.href);return true
  }
  // Keep discovery URLs separate from the live Talk action. Unreleased or
