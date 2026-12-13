@@ -31,11 +31,11 @@ test('Guest practice selection survives one Daybook return only',()=>{
   assert.equal(takeDreamsEntry(),'dreams_02')
  }finally{delete globalThis.window}
 })
-test('Six 20-minute Dreams scripts match lesson fields and do not grant free access through the draft',()=>{
+test('Six 20-minute Dreams scripts match lesson fields are published through the shared program registry',()=>{
  const manifest=JSON.parse(readFileSync(new URL('../lib/coaching/scenario-modules/program-dreams-v1.json',import.meta.url)))
  const rows=compileStandardProgram(manifest)
  assert.equal(rows.length,6)
- assert.deepEqual(projectStandardScenarios(rows).publicRows,[])
+ assert.equal(projectStandardScenarios(rows).publicRows.length,6)
  for(const [index,row] of rows.entries()){
   assert.equal(row.stages.at(-1).end,20)
   for(const lang of ['en','ru','es'])assert.equal(row.title[lang],DREAMS_LANDING_COPY[lang].lessons[index][0])
