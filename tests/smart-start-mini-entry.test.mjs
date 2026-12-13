@@ -109,7 +109,8 @@ test('Smart Start projects whole-course prices and variants from the catalogue w
   const options=smartStartNavigationOptions({locale,coachId:"mira",entries});
   const tree=smartStartProgramTree(locale,entries,options);
   const get=id=>tree.flatMap(group=>group.programs).find(row=>row.id===id);
-  const drafts=["advanced-anti-stress","dreams-coaching","bright-mind-coaching","erotic-fantasies"];
+  assert.equal(get("dreams-coaching").price.access,"free");
+  const drafts=["advanced-anti-stress","bright-mind-coaching","erotic-fantasies"];
   for(const id of drafts){
    const row=get(id);
    assert.equal(row.price.access,"paid",id);

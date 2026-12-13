@@ -1,4 +1,4 @@
-import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
+import {STANDARD_SCENARIO_GROUP,ADDITIONAL_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 // Exercise the shipped route, React event handlers and pre-answer rail with an
 // isolated account fixture. No customer record, microphone or provider is used.
 import assert from 'node:assert/strict'
@@ -492,7 +492,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await menuTrigger.click()
       await menu.waitFor({state:'visible'})
       assert.equal(await menuTrigger.getAttribute('aria-expanded'),'true')
-      const expectedMenuIds=['express-coaching','express-relax','new-year-dream-session','life-coaching','dreams-coaching','advanced-anti-stress','erotic-fantasies',...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)]
+      const expectedMenuIds=['express-coaching','express-relax','new-year-dream-session','life-coaching','dreams-coaching','advanced-anti-stress','erotic-fantasies',...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...ADDITIONAL_PROGRAM_GROUPS.map(g=>g.id)]
       assert.deepEqual(await menu.locator('[data-coach-session-option]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-session-option'))),['smart-start',...expectedMenuIds])
       assert.equal(await menu.locator('[data-coach-session-details]').count(),0)
       assert.equal(await menu.locator('button[aria-expanded=false]').count(),expectedMenuIds.length+1)
@@ -506,7 +506,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         return {id:row.dataset.coachSessionOption,label:label.textContent.trim(),price:price.textContent.trim(),independent:details.contains(price)&&!choose.contains(price)&&d.right<=c.left+1,touch:d.width>=44&&d.height>=44&&c.width>=44&&c.height>=44,contained:l.right<=d.right+1&&p.right<=d.right+1&&row.scrollWidth<=row.clientWidth+1,oneLine:range.getClientRects().length===1&&textBox.left>=pillBox.left-1&&textBox.right<=pillBox.right+1}
       }))
       for(const row of compactRows){assert.ok(row&&row.label&&row.price&&row.independent&&row.touch&&row.contained&&row.oneLine,'Compact Details and Choose must fit independently with an unbroken Choose label')}
-      for(const [id,amount] of [['dreams-coaching',10],['advanced-anti-stress',20]]){
+      assert.equal(compactRows.find(row=>row.id==='dreams-coaching')?.price,({ru:'Бесплатно',en:'Free',es:'Gratis'})[profileLanguage])
+      for(const [id,amount] of [['advanced-anti-stress',20]]){
         const expectedPrice=new Intl.NumberFormat(profileLanguage==='en'?'en-IE':profileLanguage,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(amount)
         assert.equal(compactRows.find(row=>row.id===id)?.price,expectedPrice)
       }
