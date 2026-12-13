@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { coachModuleMotionMedia, coachModuleStaticMedia } from '../lib/coaching/coach-module-media.mjs'
+import { PUBLIC_COACH_RAIL_IDS } from '../lib/coaching/persona-registry-public.mjs'
 
 // The root aliases must resolve to the actual existing public catalog, not a
 // duplicate renderer. No account, microphone, provider or paid action is started.
@@ -26,18 +28,24 @@ export async function verifyMyCoachHome(page,locale,{checkPortraits=false}={}){
 
 async function verifyRailPortraits(page, rail) {
  const cards = rail.getByRole('button')
- const images = rail.locator('button img')
- const count = await cards.count()
- assert.ok(count > 0, 'Coach rail must contain coach choices')
- assert.equal(await images.count(), count, 'Every coach choice must have its portrait')
+ assert.equal(await cards.count(), PUBLIC_COACH_RAIL_IDS.length, 'Coach rail must contain the full public roster')
  const position = await rail.evaluate(node => ({
    left: node.scrollLeft, top: node.scrollTop, x: window.scrollX, y: window.scrollY,
  }))
  try {
-   for (let index = 0; index < count; index++) {
-     const photo = images.nth(index)
+   for (const id of PUBLIC_COACH_RAIL_IDS) {
+     const visual = rail.locator(`button [data-persona="${id}"]`)
+     assert.equal(await visual.count(), 1, 'Missing or duplicate coach visual for ' + id)
+     const photo = visual.locator('img')
+     const staticMedia = coachModuleStaticMedia(id)
+     if (staticMedia && !staticMedia.directoryPortrait && !coachModuleMotionMedia(id)?.poster) {
+       assert.equal(await photo.count(), 0, 'Unexpected image for symbol-only coach ' + id)
+       assert.equal((await visual.innerText()).trim(), staticMedia.symbol, 'Missing coach symbol for ' + id)
+       continue
+     }
+     assert.equal(await photo.count(), 1, 'Missing or duplicate coach portrait for ' + id)
      const src = await photo.getAttribute('src')
-     assert.ok(src, 'Coach portrait source missing at index ' + index)
+     assert.ok(src, 'Coach portrait source missing for ' + id)
      try {
        await photo.scrollIntoViewIfNeeded({ timeout: 15000 })
        const handle = await photo.elementHandle()

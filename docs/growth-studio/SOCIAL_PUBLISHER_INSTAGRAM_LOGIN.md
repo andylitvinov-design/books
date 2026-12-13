@@ -123,3 +123,7 @@ item may be replaced. The new approval must keep the exact delivery key,
 editorial item, locale and account, and set a new future time. A prior
 publish intent, pending receipt, or verified publication is never replaced;
 existing unused containers expire on their own.
+
+### Carmen language commissioning
+
+Use the server-only production configuration `META_UNIFIED_CARMEN_RU_ACCOUNT_ID` to pin the existing Holistic House portfolio's Russian professional Instagram asset. Store no numeric account identifiers or credentials in source. Both the OAuth exchange and encrypted readback must match the verified native ID as well as the exact current handle. Reels use exact versioned Cloudflare digest and AI disclosure; no browser-provided media URLs. English media is prepared but remains unassigned until a separate English professional account is verified. No fallback to personal or Russian profiles and no posting just from connecting an account.

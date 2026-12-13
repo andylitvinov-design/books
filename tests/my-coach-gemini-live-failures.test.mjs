@@ -423,7 +423,7 @@ test('iPhone Safari 27 restores real-time mic+speaker audio after muted greeting
  const begin=live.slice(live.indexOf('async function begin(r,microphone)'),
    live.indexOf('function startSession()'))
  const b=start.indexOf('prepareCoachIos27LiveDuplex(navigator)')
- const mic=start.indexOf('microphone=navigator.mediaDevices.getUserMedia')
+ const mic=start.indexOf('capture=()=>navigator.mediaDevices.getUserMedia')
  const activate=begin.indexOf('activateCoachIos27LiveDuplex(navigator)')
  const token=begin.indexOf('const token=await getToken(r)')
  assert.ok(b>=0&&mic>b&&activate>=0&&token>activate)
