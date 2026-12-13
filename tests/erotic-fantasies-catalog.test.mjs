@@ -13,6 +13,7 @@ test('first-class localized listing and eight legacy direct guest exercises pres
   const programs=getVisibleCoachPrograms(lang).programs
   const p=programs.find(p=>p.id==='erotic-fantasies')
   assert.equal(p.count,8);assert.equal(p.durationMinutes,25);assert.equal(p.amount,40);assert.equal(p.currency,'USD');assert.equal(p.available,false)
+  assert.equal(p.price,({en:'80 credits / $8',ru:'80 кредитов / $8',es:'80 créditos / $8'})[lang])
   assert.equal(getCoachCourseLaunch(lang,p.id).course.title,p.title)
   assert.equal(coachCourseOffer(p.id,lang),null)
   for(const coach of PUBLIC_COACH_PERSONA_IDS){
@@ -20,7 +21,9 @@ test('first-class localized listing and eight legacy direct guest exercises pres
    assert.equal(menu.href,coachCourseLaunchHref(lang,p.id,coach))
    assert.ok(menu.href.endsWith('?coach='+encodeURIComponent(coach)))
    assert.equal(menu.title,({en:'Love Coaching · 18+',ru:'Коучинг любви · 18+',es:'Coaching de amor · 18+'})[lang])
-   assert.equal(menu.count,8);assert.match(menu.summary,/25/);assert.match(menu.summary,/40/)
+   assert.equal(menu.count,8);assert.match(menu.summary,/25/)
+   assert.equal(menu.price,p.price)
+   assert.equal(menu.summary.split(' · ').at(-1),({en:'planned ',ru:'план ',es:'prev. '})[lang]+p.price)
   }
   for(const row of p.rows){
    const key=sexGuidedSchemeKey(row.id)
@@ -46,7 +49,8 @@ test('Love replaces Pro, keeps all coaches and links the portrait CTA to the sam
  const landing=readFileSync(new URL('../components/erotic-fantasies-landing.jsx',import.meta.url),'utf8')
  assert.ok(landing.includes("title:'Love Coaching'"))
  assert.ok(landing.includes('title={t.title}'))
- assert.ok(landing.includes('AI voice dialogue and paid enrollment are not open'))
+ assert.ok(landing.includes('AI voice dialogue and paid enrollment for this course are not open yet. Adults only'))
+ assert.ok(landing.includes('unavailableLabel={t.notice}'))
 })
 
 test('Love landing only offers coach discovery, not guest exercises or unreleased AI/payment',()=>{

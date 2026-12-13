@@ -210,12 +210,18 @@ test('actual coach catalogue recommends an actionable matching format and preser
 
 test('actual confirmation dispatch requires a trusted tap, current account, exact free choice and no pending recovery',()=>{
  const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
- const code=gate.slice(gate.indexOf(' function navigateSmartStart('),gate.indexOf(' // Keep discovery URLs separate'))
- const invoke=Function('scope','id','sessionId','trusted','with(scope){'+code+';return navigateSmartStart(id,sessionId,trusted)}')
+ const code=gate.slice(gate.indexOf(' function dismissSmartStart('),gate.indexOf(' // Keep discovery URLs separate'))
+ const run=Function('scope','id','sessionId','trusted','with(scope){'+code+';return navigateSmartStart(id,sessionId,trusted)}')
+ const invoke=(params,...args)=>{
+  const visit={key:params.smartStartScope}
+  return run({...params,smartStartScope:visit,smartStartVisit:{current:visit},card:{runId:null},allowNewLife:true,clarityLiveReady:true,resumeLookupReady:true,
+    resumeError:false,ACTIVE_CLARITY_DIALOGUE_RELEASE:'measured',BASIC_GOAL_MEASURED_RELEASE:'measured',clarityCourseId:()=>params.selectedTopic,
+    ANTI_STRESS_MINI_SESSION_ID:'mini',openNativeVoice:(program,topic,voice,handoff)=>{calls.push([program,topic,voice,typeof handoff]);return true}},...args)
+ }
  const calls=[]
  const scope={smartStartAllowed:true,smartStartKey:'current',smartStartScope:'current',relaxBusy:false,resumeBusy:false,entryPending:false,
   entryRecoveryVisible:false,gate:{busy:false},chosen:{current:false},switching:{current:false},smartStartChoices:catalogue('ru','mira'),
-  accountSaving:true,accountId:'owner',nativeOwnerPending:false,nativeOwner:true,quickLanding:true,primaryDisabled:false,launchIntent:{kind:'session'},
+  accountSaving:true,accountId:'owner',nativeOwnerPending:false,nativeOwner:false,quickLanding:true,primaryDisabled:false,launchIntent:{kind:'session'},
   clarityCourseDay:()=>1,selectedTopic:'clarity_day_1',mainEntry:{kind:'new'},nativeClarityEntry:true,clarityPreparationFailed:false,
   setSmartStartScope:()=>{},openRelax:(...args)=>calls.push(args),chooseSession:(...args)=>calls.push(args),router:{push:href=>calls.push(href)}}
  for(const block of [{entryPending:true},{entryRecoveryVisible:true},{chosen:{current:true}},{smartStartScope:'other'},{gate:{busy:true}},{switching:{current:true}}]){
@@ -227,8 +233,8 @@ test('actual confirmation dispatch requires a trusted tap, current account, exac
  assert.deepEqual(calls,[])
  assert.ok(invoke(scope,'life-coaching',null,true))
  assert.deepEqual(calls.pop(),['clarity_day_1',{smartStart:true,startVoice:false},scope.mainEntry])
- assert.ok(invoke(scope,'express-relax',null,true))
- assert.deepEqual(calls.pop(),[false,true])
+ assert.ok(invoke({...scope,nativeOwner:true},'express-relax',null,true))
+ assert.deepEqual(calls.pop(),['anti-stress','mini',false,'symbol'])
  const guest={...scope,lang:'es',accountSaving:false,accountId:null,nativeOwner:false,smartStartChoices:catalogue('es','mira',true),
   gate:{busy:false,begin:request=>calls.push(request)},ANTI_STRESS_MINI_SESSION_ID:'mini'}
  assert.ok(invoke(guest,'express-relax',null,true))

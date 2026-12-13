@@ -213,7 +213,7 @@ test('coach course sheet has the seven owner-approved compact offers and fail-cl
    assert.deepEqual(rows.map(r=>r.count),[1,7,1,1,6,8,8,...STANDARD_SCENARIO_GROUP.sessions.map(()=>1),...STANDARD_PROGRAM_GROUPS.map(g=>g.sessions.length)])
    assert.ok(rows.every(r=>r.summary.split(' · ').length===3))
    assert.match(rows[2].duration,/^10–15 /)
-   assert.equal(rows[2].price,null)
+   assert.equal(rows[2].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
    assert.match(rows[4].duration,/^20 /)
    assert.match(rows[5].duration,/^20 /)
    assert.equal(rows[4].price,programs.find(p=>p.id==='dreams-coaching').price)

@@ -195,7 +195,9 @@ function finishDraftWriter(r){
  void flushPendingDraftWriter(task)
 }
 const interruptedAttempts=createNativeRecoveryFence()
-const matchesWindow=(r,accountId,personaId,locale,program,topic)=>r&&!r.closed&&r.accountId===accountId&&r.personaId===personaId&&r.locale===locale&&r.program===program&&(!topic||r.courseSessionId===topic)
+// A new Smart Start handoff cannot inherit a parked same-coach transport.
+// The in-memory marker never enters the provider, journal or course budget.
+const matchesWindow=(r,accountId,personaId,locale,program,topic,handoff=null)=>r&&(!handoff||r.handoff===handoff)&&!r.closed&&r.accountId===accountId&&r.personaId===personaId&&r.locale===locale&&r.program===program&&(!topic||r.courseSessionId===topic)
 function publish(r,patch){
  const guidedPracticeActive=Boolean(r.ready&&!r.parked&&!r.closed&&!r.earlyCompleted&&!r.micMuted&&!r.outputMuted&&r.practicePacer?.isActive())
  if(guidedPracticeActive!==Boolean(r.presentation.guidedPracticeActive))patch={...patch,guidedPracticeActive}
@@ -244,7 +246,7 @@ export function nativeVoiceStartNotice(locale,personaId){
   if(personaId!=='caesar'||process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT!=='true')return base
   return base+(locale==='ru'?' В разрешённом тесте Цезаря запуск сессии также означает согласие на передачу только неперсональной речи ИИ в Simli для видео (до 3 минут); микрофон и история в Simli не передаются.':' In the eligible Caesar test, starting the session also consents to sending only non-personal AI speech to Simli for video (up to 3 minutes); microphone and history are not sent to Simli.')
 }
-export default forwardRef(function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null,onBack},ref){
+export default forwardRef(function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null,handoff=null,onBack},ref){
  const mini=program==='anti-stress'&&initialTopic===ANTI_STRESS_MINI_SESSION_ID
  const t=words[locale],ids=mini?miniTopics:topics[program],active=useRef(null)
  const title=mini?(locale==='ru'?'Антистресс Мини':'Anti-Stress Mini'):t?.titles[program]
@@ -799,14 +801,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const view={active,waveRef,setTopic,refreshWindow,ownerSimliPilot,ownerSimliPortrait:()=>ownerSimliPortraitNode.current,ownerSimliPreconnectAllowed:r=>!r.ownerSimliOpeningDisabled&&syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,r),ownerSimliAllowed:r=>!r.ownerSimliOpeningDisabled&&syntheticNativeCaesarAllowed(ownerSimliScope.current,r),stopOwnerSimli:()=>ownerSimliPilot.current?.stop(),setters:{meditationLockAllowed:setMeditationLockAllowed,guidedPracticeActive:setGuidedPracticeActive,autoSaveProtocol:setAutoSaveProtocol,draftSaveStatus:setDraftSaveStatus,phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,navigationElapsed:setNavigationElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus,recoveryChoice:setRecoveryChoice,previousProtocol:setPreviousProtocol}}
   viewRef.current=view
   if(nativeWindow)retireExpiredPrevious(nativeWindow)
-  if(matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic)&&ids.includes(nativeWindow.courseSessionId)&&(!nativeWindow.view||nativeWindow.parked))attachView(nativeWindow,view)
-  else if(nativeWindow&&nativeWindow.accountId===accountId&&!matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic))offerPrevious(nativeWindow)
+  if(matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic,handoff)&&ids.includes(nativeWindow.courseSessionId)&&(!nativeWindow.view||nativeWindow.parked))attachView(nativeWindow,view)
+  else if(nativeWindow&&nativeWindow.accountId===accountId&&!matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic,handoff))offerPrevious(nativeWindow)
   if(active.current?.draftRecorder)draftRecorderRef.current=active.current.draftRecorder
   const abort=new AbortController()
   readinessRef.current=Promise.resolve(nativeRelayClosing?.accountId===accountId?nativeRelayClosing.task:null).then(()=>readNativeVoiceReadiness(path,abort.signal))
    .then(v=>{if(!abort.signal.aborted&&!windowCheckRef.current){setCapability(v);applyVoiceWindow(v);if(!active.current&&!ids.includes(initialTopic)&&ids.includes(v?.clarityProgress?.activeSessionId))setTopic(v.clarityProgress.activeSessionId)}return v})
   return ()=>{abort.abort();windowCheckRef.current?.abort();windowCheckRef.current=null;readinessRef.current=null;if(viewRef.current===view)viewRef.current=null;const r=active.current;active.current=null;if(r?.view===view){r.view=null;r.park()}}
- },[accountId,personaId,locale,program,t,path,ids,attempt,initialTopic])
+ },[accountId,personaId,locale,program,t,path,ids,attempt,initialTopic,handoff])
  useEffect(()=>{if(transcriptRef.current)transcriptRef.current.scrollTop=transcriptRef.current.scrollHeight},[turns,drafts])
  useEffect(()=>{
   const retry=()=>{
@@ -1268,10 +1270,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const beforeRetirementRead=readinessRef.current
   const retired=Boolean(nativeWindow&&retireExpiredPrevious(nativeWindow))
   if(retired){switchRef.current=null;setSwitchTarget(null);setNotice(old=>old===busyLabel?'':old);if(readinessRef.current===beforeRetirementRead)refreshWindow()}
-  if(explicitEntry&&active.current?.parked&&matchesWindow(active.current,accountId,personaId,locale,program,selectedTopic)){void active.current.resume(trusted,true);return}
+  if(explicitEntry&&active.current?.parked&&matchesWindow(active.current,accountId,personaId,locale,program,selectedTopic,handoff)){void active.current.resume(trusted,true);return}
   if(active.current){if(active.current.parked)void active.current.resume(trusted);return}
   if(nativeWindow){
-   if(matchesWindow(nativeWindow,accountId,personaId,locale,program,selectedTopic)&&viewRef.current&&(!nativeWindow.view||nativeWindow.parked)){
+   if(matchesWindow(nativeWindow,accountId,personaId,locale,program,selectedTopic,handoff)&&viewRef.current&&(!nativeWindow.view||nativeWindow.parked)){
     attachView(nativeWindow,viewRef.current);void nativeWindow.resume(trusted,explicitEntry)
    }else offerPrevious(nativeWindow)
    return
@@ -1287,6 +1289,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
   const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,earlyCompleted:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),completionGate:createNativeCompletionGate(locale,{coaching:program==='clarity'||program==='acquaintance'}),completionTurnAudio:false,safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,startupRetries:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate({streamOrdinaryAudio:program==='clarity'||program==='acquaintance'}),duplex:new NativeDuplexCapture(),bargeFence:new NativeBargeFence(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,navigationElapsed:null,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
+  r.handoff=handoff
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
   const selectedEdition=nativeAttunedClarityNewEdition(program,selectedTopic,personaId,locale)

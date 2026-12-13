@@ -99,7 +99,7 @@ test('both compact session selectors show localized catalog prices without openi
   assert.equal(rows[0].priceLabel,free)
   assert.equal(rows[0].duration,'20 '+({ru:'мин',en:'min',es:'min'}[lang]))
   assert.equal(rows[1].priceLabel,programs.find(p=>p.id==='express-relax').price)
-  assert.equal(rows[2].priceLabel,null)
+  assert.equal(rows[2].priceLabel,free)
   assert.equal(rows[2].href,null)
   assert.equal(rows[3].priceLabel,programs.find(p=>p.id==='basic-coaching').price)
   for(const row of rows.slice(4,COACH_MENU_IDS.length)){
@@ -133,7 +133,8 @@ test('portrait picker uses the introductory credit tariff without enabling held 
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
   }
   assert.equal(displays[2].estimated,false)
-  assert.doesNotMatch(displays[2].price,/€|\d/)
+  assert.equal(displays[2].price,displays[1].price)
+  assert.ok(rows[2].status)
   assert.equal(rows[2].href,null)
   for(const i of [4,5]){
    assert.equal(displays[i].estimated,true)
