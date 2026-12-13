@@ -21,6 +21,11 @@ on:
         type: choice
         options: [public_audit, express_transcribe]
         default: public_audit
+      # Missing/unknown audit mode is OFF; explicit manual full admission only.
+      confirm_public_audit_budget:
+        description: 'Owner-approved manual full public audit budget'
+        type: boolean
+        default: false
       confirm_free_project:
         description: 'Express: dedicated Google project, no billing, synthetic input only'
         type: boolean
@@ -41,7 +46,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   audit:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '15 7 * * 1,4' }}
+    # No scheduled full production traversal; keep the separate synthetic lane.
+    if: ${{ github.run_attempt == 1 && ((github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe') || (github.event_name == 'workflow_dispatch' && inputs.task == 'public_audit' && vars.HH_PUBLIC_AUDIT_MODE == 'FULL_APPROVED' && inputs.confirm_public_audit_budget == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -141,7 +147,8 @@ jobs:
 
   design-bible-public:
     # Daily performance evidence is independent of the optional design sweep.
-    if: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5' || github.event.schedule == '7 5 * * 0,1,3,4,6') && !(github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe') }}
+    # Optional production traffic fails closed; required release CI is separate.
+    if: ${{ github.run_attempt == 1 && !(github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe') && ((vars.HH_PUBLIC_AUDIT_MODE == 'HTTP_ONLY' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5' || github.event.schedule == '7 5 * * 0,1,3,4,6')) || (github.event_name == 'workflow_dispatch' && inputs.task == 'public_audit' && vars.HH_PUBLIC_AUDIT_MODE == 'FULL_APPROVED' && inputs.confirm_public_audit_budget == true)) }}
     permissions:
       contents: read
       issues: write
@@ -162,19 +169,19 @@ jobs:
         with:
           node-version: '22'
       - name: Install isolated Chromium/WebKit for PUBLIC design audit
-        if: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5') }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.task == 'public_audit' && vars.HH_PUBLIC_AUDIT_MODE == 'FULL_APPROVED' && inputs.confirm_public_audit_budget == true) }}
         run: |
           mkdir -p /tmp/hh-design-tools
           npm install --prefix /tmp/hh-design-tools --no-audit --no-fund playwright@1.63.0
           /tmp/hh-design-tools/node_modules/.bin/playwright install --with-deps chromium webkit
       - name: Read-only QA of approved Holistic Light mobile pages
         id: design_capture
-        if: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5') }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.task == 'public_audit' && vars.HH_PUBLIC_AUDIT_MODE == 'FULL_APPROVED' && inputs.confirm_public_audit_budget == true) }}
         run: |
           node scripts/holistic-light-design-qa.mjs --origin=https://holistichouse.vercel.app --out=artifacts/holistic-light-design-qa
       - name: Create or update one actionable Design QA issue
         id: handoff
-        if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5') && steps.source.outcome == 'success' }}
+        if: ${{ always() && (github.event_name == 'workflow_dispatch' && inputs.task == 'public_audit' && vars.HH_PUBLIC_AUDIT_MODE == 'FULL_APPROVED' && inputs.confirm_public_audit_budget == true) && steps.source.outcome == 'success' }}
         uses: actions/github-script@v7
         env:
           HH_AUDIT_SOURCE_SHA: ${{ steps.source.outputs.sha }}
@@ -206,7 +213,7 @@ jobs:
             ).write();
             if(outcome.criticalCases>0)core.setFailed('Unresolved critical Design QA finding: '+(outcome.url||'see audit artifacts'));
       - name: Summarize design defects without claiming full visual approval
-        if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5') }}
+        if: ${{ always() && (github.event_name == 'workflow_dispatch' && inputs.task == 'public_audit' && vars.HH_PUBLIC_AUDIT_MODE == 'FULL_APPROVED' && inputs.confirm_public_audit_budget == true) }}
         run: |
           node --input-type=module -e '
             import { readFileSync, existsSync, appendFileSync } from "node:fs";
@@ -221,7 +228,7 @@ jobs:
             appendFileSync(process.env.GITHUB_STEP_SUMMARY,out.join("\n")+"\n");
           '
       - name: Public-only screenshots and findings (3-day retention)
-        if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5') }}
+        if: ${{ always() && (github.event_name == 'workflow_dispatch' && inputs.task == 'public_audit' && vars.HH_PUBLIC_AUDIT_MODE == 'FULL_APPROVED' && inputs.confirm_public_audit_budget == true) }}
         uses: actions/upload-artifact@v4
         with:
           name: hh-design-bible-daily-${{ github.run_id }}
@@ -246,7 +253,7 @@ jobs:
         timeout-minutes: 8
         env:
           HH_AUDIT_SOURCE_SHA: ${{ steps.source.outputs.sha }}
-        run: node .hh-live-control/scripts/ci-public-live-evidence.mjs
+        run: node .hh-live-control/scripts/ci-public-live-evidence.mjs --http-only
       - name: Upload public LIVE measurement evidence
         if: always() && steps.live_script.outcome == 'success'
         continue-on-error: true
