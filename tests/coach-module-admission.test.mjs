@@ -10,9 +10,10 @@ import {CARMEN_RELEASE_QA as c} from '../lib/coaching/carmen-release-evidence.mj
 import {CLEOPATRA_RELEASE_QA as q} from '../lib/coaching/cleopatra-release-evidence.mjs'
 
 test('release-owned evidence is the only admission source for each staged character',()=>{
- assert.equal(registry.isAdmitted('carmen'),Boolean(CARMEN_MEDIA_STAGED&&c.fullSpeedVisualAndDeviceAcceptance&&c.acousticVoiceAndNativeDictionReviewed&&c.publicPersonaAdmission))
- assert.equal(registry.isAdmitted('cleopatra'),Object.values(q).every(v=>v===true))
- for(const [id,voice,version] of [['carmen','Despina','v15'],['cleopatra','Callirrhoe','v16']]){
+ assert.equal(registry.get('carmen').motionAdmitted,Boolean(CARMEN_MEDIA_STAGED&&c.fullSpeedVisualAndDeviceAcceptance&&c.acousticVoiceAndNativeDictionReviewed&&c.publicPersonaAdmission))
+ assert.equal(registry.get('cleopatra').motionAdmitted,Object.values(q).every(v=>v===true))
+ for(const id of ['carmen','cleopatra','dion']){assert.equal(registry.isAdmitted(id),true);assert.equal(registry.get(id).voiceRelease.approvedOn,'2026-12-12')}
+ for(const [id,voice,version] of [['carmen','Despina','v15'],['cleopatra','Callirrhoe','v16'],['dion','Rasalgethi','v18']]){
   assert.equal(registry.get(id).presentationVersion,version)
   assert.deepEqual(registry.get(id).voices,{ru:voice,en:voice,es:null})
   assert.equal(coachModuleVoiceLocaleAllowed(id,'ru'),registry.isAdmitted(id))

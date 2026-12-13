@@ -9,8 +9,9 @@ import {getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
 import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
 import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
 import {expressRelaxScript} from '../lib/coaching/express-relax-scripts.mjs'
-test('one course, every existing non-Caesar coach once, seven methods and 35 minutes',()=>{
- assert.deepEqual([...EXPRESS_RELAX_LESSONS.map(x=>x.coachId)].sort(),PUBLIC_COACH_PERSONA_IDS.filter(x=>x!=='caesar').sort())
+test('the approved seven-lesson Express Relax release keeps its original coach assignments and 35 minutes',()=>{
+ assert.deepEqual([...EXPRESS_RELAX_LESSONS.map(x=>x.coachId)].sort(),['alex','genie','harry','max','merlin','mira','sofia'])
+ assert.ok(EXPRESS_RELAX_LESSONS.every(x=>PUBLIC_COACH_PERSONA_IDS.includes(x.coachId)))
  assert.equal(EXPRESS_RELAX_LESSONS.length,7)
  assert.equal(new Set(EXPRESS_RELAX_LESSONS.map(x=>x.methodId)).size,7)
  assert.equal(EXPRESS_RELAX_DURATION_SECONDS,2100)

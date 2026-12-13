@@ -52,10 +52,14 @@ test('private checkpoints preserve step, locale and revision without claiming co
 
 import {innerPowerPrivateDraftTemplates,INNER_POWER_PERSONA_STYLE} from '../lib/coaching/inner-power-private-draft-templates.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
-test('private authored protocols cover all active personas, with consent and review gates',()=>{
- assert.deepEqual(Object.keys(INNER_POWER_PERSONA_STYLE).sort(),[...PUBLIC_COACH_PERSONA_IDS].sort())
+import {innerPowerSupportsCoach} from '../lib/coaching/inner-power-persona-style.mjs'
+import {LEGACY_PUBLIC_COACH_IDS} from './fixtures/coach-roster-contract.mjs'
+test('private authored protocols cover the approved course scope, with consent and review gates',()=>{
+ const authored=Object.keys(INNER_POWER_PERSONA_STYLE)
+ assert.ok(LEGACY_PUBLIC_COACH_IDS.every(id=>authored.includes(id)))
+ assert.ok(authored.every(id=>PUBLIC_COACH_PERSONA_IDS.includes(id)&&innerPowerSupportsCoach(id)))
  const versions=[]
- for(const coach of PUBLIC_COACH_PERSONA_IDS){
+ for(const coach of authored){
   const templates=innerPowerPrivateDraftTemplates(coach)
   assert.equal(templates.length,8)
   for(const p of templates){
@@ -71,7 +75,12 @@ test('private authored protocols cover all active personas, with consent and rev
    assert.ok(p.safety.privacy.includes('free model'))
   }
  }
- assert.equal(new Set(versions).size,64)
+ assert.equal(new Set(versions).size,authored.length*INNER_POWER_SESSIONS.length)
+ for(const coachId of PUBLIC_COACH_PERSONA_IDS.filter(id=>!authored.includes(id))){
+  assert.equal(innerPowerSupportsCoach(coachId),false)
+  assert.throws(()=>innerPowerPrivateDraftTemplates(coachId),/INNER_POWER_COACH_INVALID/)
+  assert.equal(innerPowerCourseBinding({courseId:'inner-power',version:INNER_POWER_COURSE_VERSION,runId:'11111111-1111-4111-8111-111111111111',coachId,locale:'ru'}),null)
+ }
  assert.throws(()=>innerPowerPrivateDraftTemplates('unknown'))
 })
 

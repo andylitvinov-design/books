@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useMemo,useState} from 'react'
-import {TAROT_CARDS,tarotDeckKey,validateTarotDeck,tarotSelection,tarotCardMatches,tarotPositions,tarotDiscussionDraft,tarotCheckpointAnswer,readTarotCheckpointAnswer,readTarotDiscussion,TAROT_DECKS} from '@/lib/coaching/coach-tarot-catalog.mjs'
+import {tarotPickerMessage,TAROT_CARDS,tarotDeckKey,validateTarotDeck,tarotSelection,tarotCardMatches,tarotPositions,tarotDiscussionDraft,tarotCheckpointAnswer,readTarotCheckpointAnswer,readTarotDiscussion,TAROT_DECKS} from '@/lib/coaching/coach-tarot-catalog.mjs'
 import illustratedDeck from '@/lib/coaching/coach-tarot-rws-1909.json'
 import styles from './coach-tarot-picker.module.css'
 const copy={
@@ -56,7 +56,9 @@ function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,vis
  const deck=catalog?.decks.find(d=>tarotDeckKey(d)===key)
  const cards=useMemo(()=>TAROT_CARDS.filter(c=>(group==='all'||(group==='major'?c.arcana==='major':c.suit===group))&&tarotCardMatches(c,query,locale)),[group,query,locale])
  const topicPresent=/[\p{L}\p{N}]/u.test(topic)
- const message=deck&&(!needsTopic||topicPresent)?(purpose==='checkpoint'?tarotCheckpointAnswer:tarotDiscussionDraft)({deck,selected,count,locale,question:topic}):null
+ const input={deck,selected,count,locale,question:topic}
+ const message=!deck||needsTopic&&!topicPresent?null:reading?tarotPickerMessage(input,purpose==='checkpoint'):
+  (purpose==='checkpoint'?tarotCheckpointAnswer:tarotDiscussionDraft)(input)
  const meaningLabel=({ru:'Традиционная символика',en:'Traditional symbolism',es:'Simbolismo tradicional'})[locale]
  const insertLabel=purpose==='checkpoint'?({ru:'Использовать выбранные карты',en:'Use selected cards',es:'Usar cartas elegidas'})[locale]:t.insert
  return <section className={styles.panel} data-coach-tarot-picker data-placement={placement} hidden={!visible} aria-label={t.title}>

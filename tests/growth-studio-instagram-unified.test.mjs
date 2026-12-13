@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {UNIFIED_CALLBACK,buildUnifiedAuthorizationUrl,exchangeUnifiedCode} from '../lib/growth-studio/meta-instagram-unified.mjs'
+import {META_ACCOUNT_TARGETS} from '../lib/growth-studio/meta-instagram.mjs'
+import {UNIFIED_ACCOUNT_TARGETS,UNIFIED_CALLBACK,buildUnifiedAuthorizationUrl,exchangeUnifiedCode} from '../lib/growth-studio/meta-instagram-unified.mjs'
 import {createUnifiedStore,unifiedReady} from '../lib/growth-studio/instagram-unified-store.mjs'
 const env={HH_GROWTH_INSTAGRAM_UNIFIED_ENABLED:'true',META_UNIFIED_APP_ID:'111111',
  META_UNIFIED_APP_SECRET:'a'.repeat(32),META_UNIFIED_CONFIG_ID:'222222',META_UNIFIED_BUSINESS_ID:'333333',
@@ -98,4 +99,19 @@ test('state binds owner session, can be used once, and only encrypted credential
  await assert.rejects(store.connect('andy_therapist',{...record,instagramAccountId:'999999'}),{code:'instagram_unified_identity_mismatch'})
  await store.disconnect('andy_therapist')
  assert.deepEqual(await store.status('andy_therapist'),{targetId:'andy_therapist',expiresAt:null})
+})
+
+test('Carmen is pinned to her exact Unified Login handle, never a legacy or personal destination',async()=>{
+ assert.equal(UNIFIED_ACCOUNT_TARGETS.carmen_freelife.handle,'carmen.freelife')
+ assert.equal(Object.hasOwn(META_ACCOUNT_TARGETS,'carmen_freelife'),false)
+ const attempt=(mock,expectedUsername,pin='444444')=>exchangeUnifiedCode({code:'example',targetId:'carmen_freelife',expectedUsername,env:{...env,META_UNIFIED_CARMEN_RU_ACCOUNT_ID:pin},fetchFn:mock.fetchFn,now:now()})
+ const uncalled=graph({name:'andy.therapist'})
+ await assert.rejects(attempt(uncalled,'andy.therapist'),{code:'instagram_unified_invalid_target'})
+ assert.equal(uncalled.calls.length,0)
+ await assert.rejects(attempt(graph({name:'carmen.freelife.alt'}),'carmen.freelife'),{code:'instagram_unified_identity_mismatch'})
+ await assert.rejects(attempt(graph({name:'carmen.freelife'}),'carmen.freelife','999999'),{code:'instagram_unified_identity_mismatch'})
+ const result=await attempt(graph({name:'carmen.freelife'}),'carmen.freelife')
+ assert.equal(result.username,'carmen.freelife')
+ assert.equal(result.targetId,'carmen_freelife')
+ assert.equal(result.instagramAccountId,'444444')
 })

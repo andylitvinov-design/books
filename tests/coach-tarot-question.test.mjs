@@ -12,7 +12,7 @@ import {checkpointConfirmation} from '../lib/coaching/coach-course-question-bind
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
 import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {tarotGateReading,tarotQuestionForPicker,tarotOfflineReply} from '../lib/coaching/coach-tarot-reading.mjs'
-import {TAROT_CARDS,tarotCheckpointAnswer,tarotDiscussionDraft,readTarotDiscussion,validateTarotDeck} from '../lib/coaching/coach-tarot-catalog.mjs'
+import {tarotPickerMessage,tarotPickerEcho,readTarotCheckpointAnswer,TAROT_DECKS,TAROT_CARDS,tarotCheckpointAnswer,tarotDiscussionDraft,readTarotDiscussion,validateTarotDeck} from '../lib/coaching/coach-tarot-catalog.mjs'
 import {geminiFreeLiveSetup,normalizeGeminiFreeLiveStart,geminiFreeLiveCheckpoint} from '../lib/coaching/gemini-live-free.mjs'
 import {deriveCoachDraftReview} from '../lib/personal-coaching/protocol-draft.mjs'
 
@@ -81,6 +81,7 @@ for(const [locale,[question,history]] of Object.entries(fixtures)){
   }
   check(next({ru:'Хочу понять свои приоритеты',en:'To understand my priorities',es:'Entender mis prioridades'}[locale]),'spread')
   check(next({ru:'Три карты',en:'Three cards',es:'Tres cartas'}[locale]),'cards')
+  const beforeCards=structuredClone(value)
   const quote=tarotCheckpointAnswer({deck,selected:ids.slice(0,3),locale,count:3})
   const view=next(quote)
   check(view,'card_reflections')
@@ -101,6 +102,39 @@ for(const [locale,[question,history]] of Object.entries(fixtures)){
   for(const index of [0,3])for(const status of ['skipped_by_client','needs_confirmation']){
    const partial=verified.map((r,i)=>i===index?{...r,status}:r)
    assert.equal(tarotGateReading(partial,view.prompt,locale).available,false)
+  }
+  // The same spread can come from a voice conversation or the review form.
+  // Exercise actual transitions and encrypted-draft replay in both cases.
+  for(const checkpoint of [false,true]){
+   value=structuredClone(beforeCards)
+   const raw=tarotPickerMessage({deck,selected:ids.slice(0,3),count:3,locale,question},checkpoint)
+   const confirm=step(raw).prompt
+   assert.equal(confirm.kind,'confirm')
+   assert.equal(confirm.text,tarotPickerEcho(raw,locale))
+   assert.doesNotMatch(confirm.text,/tarot\.|rws-1909|@1/)
+   const reflection=step(history.at(-1))
+   check(reflection,'card_reflections')
+   const rows=coachCourseProtocolRows(courseSessionId,value.protocol.turns,reflection.review,locale,{scenarioVersion:courseScenarioVersion,template})
+   assert.equal(rows[3].quote,raw)
+   assert.equal(tarotGateReading(rows,reflection.prompt,locale).text,guide.text)
+   const events=turns=>deriveCoachDraftReview({...value.protocol,turns},courseSessionId,template)?.events||[]
+   const turns=value.protocol.turns
+   assert.equal(events(turns).find(e=>e.fieldId===TAROT_SELECTION_FIELD_ID)?.quote,raw)
+   for(const changed of [turns.slice(0,-2),turns.map(t=>t.content===confirm.text?{...t,content:confirm.text.replace(TAROT_CARDS[18].title[locale],'...')}:t)]){
+    assert.ok(!events(changed).some(e=>e.fieldId===TAROT_SELECTION_FIELD_ID))
+   }
+   const initial={...input,message:raw,turns:[{role:'assistant',content:turns.at(-5).content}]}
+   assert.equal(exactCourseConfirmationQuestion(initial,confirm.text),initial.turns[0].content)
+   assert.equal(exactCourseConfirmationQuestion({...initial,turns:input.turns},confirm.text),null)
+   const h=geminiFreeLiveCheckpoint({...live,message:raw,turns:[live.turns[0],...initial.turns]},
+    {courseTemplate:template,decidedFieldIds:rows.slice(0,3).map(row=>row.id)}).guidance
+   assert.ok(h.includes(confirm.text)&&h.length<=620,h)
+  }
+  for(const typed of [tarotPickerMessage,tarotDiscussionDraft]){
+   const draft=topic=>typed({deck,selected:ids.slice(0,3),count:3,locale,question:topic},false)
+   const withTopic=topic=>verified.map(r=>r.id===TAROT_SELECTION_FIELD_ID?{...r,quote:draft(topic)}:r)
+   assert.equal(tarotGateReading(withTopic(question),view.prompt,locale).text,guide.text)
+   assert.equal(tarotGateReading(withTopic('Another question'),view.prompt,locale).available,false)
   }
   const replay=turns=>deriveCoachDraftReview({...protocol,turns},courseSessionId,template)?.events||[]
   assert.equal(replay(protocol.turns)[0]?.quote,question)
@@ -187,4 +221,26 @@ test('real Gemini Live setup carries question-first reading through every admitt
  }
  assert.ok(count>0)
  t.diagnostic(count+' approved Tarot coach/locale combinations')
+})
+
+test('picker answers use unique human-readable names for each edition and reject changed roles and duplicate cards',()=>{
+ for(const locale of Object.keys(fixtures))for(const edition of [deck,...TAROT_DECKS])for(const count of [1,3,5]){
+  for(let i=0;i<78;i++){
+   const selected=Array.from({length:count},(_,k)=>TAROT_CARDS[(i+k)%78].id)
+   const data={deck:edition,locale,selected,count,question:fixtures[locale][0]}
+   const normal=tarotPickerMessage(data,true),dialogue=tarotPickerMessage(data,false)
+   const read=readTarotDiscussion(dialogue,locale)
+   assert.deepEqual(read.selection,readTarotCheckpointAnswer(normal,locale))
+   assert.deepEqual(read.selection.cards.map(c=>c.id),selected)
+   assert.equal(read.selection.deckId,edition.id)
+   assert.equal(read.selection.deckVersion,edition.version)
+   assert.ok(tarotPickerEcho(dialogue,locale).length<=275)
+   assert.equal(tarotPickerEcho(dialogue+'!',locale),null)
+   assert.equal(tarotPickerEcho(dialogue.replace(read.selection.cards[0].position+' — ','...'),locale),null)
+   if(count>1){
+    const [first,second]=read.selection.cards
+    assert.equal(tarotPickerEcho(dialogue.replace(second.position+' — '+second.title,second.position+' — '+first.title),locale),null)
+   }
+  }
+ }
 })
