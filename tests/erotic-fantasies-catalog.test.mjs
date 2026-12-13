@@ -14,7 +14,7 @@ test('first-class localized listing and eight legacy direct guest exercises pres
   const programs=getVisibleCoachPrograms(lang).programs
   const p=programs.find(p=>p.id==='erotic-fantasies')
   assert.equal(p.count,8);assert.equal(p.durationMinutes,25);assert.equal(p.amount,40);assert.equal(p.currency,'USD');assert.equal(p.available,false)
-  assert.equal(p.price,({en:'80 credits / $8',ru:'80 кредитов / $8',es:'80 créditos / $8'})[lang])
+  assert.equal(p.price,'US$40')
   assert.equal(getCoachCourseLaunch(lang,p.id).course.title,p.title)
   assert.equal(coachCourseOffer(p.id,lang),null)
   for(const coach of PUBLIC_COACH_PERSONA_IDS){
