@@ -712,7 +712,7 @@ test('next-turn voice course guidance uses exact checkpoints only after opening 
    assert.equal(coachCourseCheckpointGuidance(course.id,lang,{...opening,answers:{focus:{kind}}},context),'')
   checked++
  }
- assert.equal(checked,75)
+ assert.equal(checked,3*(24+STANDARD_SCENARIO_TOPICS.length))
  assert.equal(coachCourseCheckpointGuidance('introductory','ru',opening,{}),'')
  assert.equal(coachCourseCheckpointGuidance('meaning_axes_inner_growth','ru',opening,{}),'')
 })
