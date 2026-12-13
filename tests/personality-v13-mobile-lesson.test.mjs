@@ -8,7 +8,7 @@ import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import {V14_COURSE_MODULES} from '../lib/app/personality-v14-course.mjs'
 import {v14LocalizedEntries} from '../lib/app/personality-v14-localized-entry.mjs'
 import {journeyCards,journeyCurrent,journeyLessonAction} from '../lib/app/personality-v13-course-path.mjs'
-import {v13ResumePin,v13LaunchPin,v13ContinuationPin} from '../lib/app/personality-v13-language.mjs'
+import {v13ResumePin,v13LaunchPin,v13AutomaticResumePin} from '../lib/app/personality-v13-language.mjs'
 import {v13Progress,v13ReceiptDraft} from '../lib/app/personality-v13-progress.mjs'
 import {v13LibraryHref} from '../lib/app/personality-v13-journey.mjs'
 import {discoveryNavigation} from '../lib/app/self-discovery-themes.mjs'
@@ -55,10 +55,10 @@ test('interrupted optional tests prefer admitted locale; completed local measure
   const result={...saved.run,runId:saved.run.id,id:crypto.randomUUID()}
   const progress=v13Progress([saved.receipt,active.receipt],[result],[active.run],owner,()=>true)
   const eligible=s=>s.pins.filter(p=>v13LibraryHref(s,p,locale,admitted[p.locale]))
-  const cards=journeyCards(V14_COURSE_MODULES,progress,true,s=>eligible(s).length>0,false,null,()=>null,(s,r)=>v13ContinuationPin(eligible(s),locale,r))
+  const cards=journeyCards(V14_COURSE_MODULES,progress,true,s=>eligible(s).length>0,false,null,()=>null,(s,r)=>v13AutomaticResumePin(eligible(s),locale,r))
   const local=eligible(slot).find(p=>p.locale===locale)
   const row=nextV13Practice(first,progress,true,locale,admitted)
-  if(slot===zest&&local&&locale!=='en'){
+  if(slot===zest){
    assert.equal(row,null)
    assert.equal(cards[0].lessons[0].started,false)
    assert.equal(journeyLessonAction(cards[0].lessons[0],true),'openLesson')
