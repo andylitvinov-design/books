@@ -554,7 +554,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [profileV3Pending,setProfileV3Pending]=useState(null),profileV3PendingRef=useRef(null),profileActionOutboxRef=useRef(null),profileRecoveryPendingRef=useRef(null),profileRetryBlockedRef=useRef(false),profileRetryBudgetRef=useRef(0)
   const [profileV3Error,setProfileV3Error]=useState(false)
   const [profileV3Answer,setProfileV3Answer]=useState(''),[profileV3Correction,setProfileV3Correction]=useState('')
-  const privateResumeVoice=restoredDraft&&restoredPrivateVoice&&!restoredRelay&&!freshPrivateProfile&&
+  const privateResumeVoice=restoredDraft&&(restoredPrivateVoice||restoredStandardVoice)&&!restoredRelay&&!freshPrivateProfile&&
     !profileV3&&!profileV3Busy&&!profileV3Fault&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current
   const resumeInFlight=useRef(false)
   const [resumeList,setResumeList]=useState(null)
@@ -3518,7 +3518,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       const standardVoice=Boolean(result.standardVoiceResume===true&&standardScenarioTopic(recovered.courseSessionId)&&
         !writtenChatEntry&&!isClarity&&!thematic&&!structured&&!recovered.privateProfileV3Requested&&geminiCapabilities.standard_module_live===true)
       setRestoredStandardVoice(standardVoice)
-      setRestoredPrivateVoice(ordinaryVoice||standardVoice)
+      setRestoredPrivateVoice(ordinaryVoice)
       setRestoredWrittenChat(Boolean(writtenChatEntry&&ordinaryVoice&&item.id===exactChannelDraftId&&recovered.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId))
       const relay=restoredClarityRelayBinding({owner,runId:result.courseRunId,protocol:p,courseSessionId:recovered.courseSessionId,time:restoredTime,personaId,handoff:result.relayHandoff===true,structured:Boolean(thematic||structured||recovered.privateProfileV3Requested)})
       relayClockRef.current=relay;setRestoredRelay(Boolean(relay))
