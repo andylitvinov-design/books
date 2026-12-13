@@ -1,5 +1,6 @@
 import { snapshotCandidate, SNAPSHOT_PREFIX, SNAPSHOT_REWRITE } from './lib/public-html-snapshot-policy.mjs'
 import { coachVideoPilotPath, configuredCoachVideoOrigin } from './lib/coaching/coach-video-sources.mjs'
+import { carmenDiariesProfilePath, CARMEN_DIARIES_MEDIA_CSP } from './lib/coaching/carmen-diaries-media.mjs'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { canonicalRedirectTarget, privateMigrationBridge } from './lib/canonical-redirect'
@@ -372,12 +373,14 @@ export async function middleware(request: NextRequest) {
     process.env.HH_SIMLI_FREE_ACCOUNT_VERIFIED==='true'
   const ownerSimliDialogueOrigin = (ownerSimliDialoguePage||ownerCaesarDialoguePage||ownerLukasVideoCheckPage) ? ' wss://api.simli.ai https://api.simli.ai wss://*.livekit.cloud https://*.livekit.cloud' : ''
   const coachVideoOrigin = coachVideoPilotPath(pathname) ? configuredCoachVideoOrigin() : ''
+  const carmenDiariesMedia = carmenDiariesProfilePath(pathname)
   const cspClass = ownerAvatarPilotPage ? 'owner-avatar-pilot' : liveAudioPage ? 'live-audio'
     : youtubePhoneUploader ? 'youtube-uploader'
     : youtubePracticeUploader ? 'practitioner-youtube'
     : videoManager ? 'video-manager'
     : privateDocument ? 'private'
       : tantraReikiPage ? 'tantra-media'
+        : carmenDiariesMedia ? 'carmen-diaries-media'
         : coachVideoOrigin ? 'public-coach-r2'
           : publicDocument ? 'public-video'
           : 'restricted'
@@ -385,7 +388,7 @@ export async function middleware(request: NextRequest) {
     "default-src 'self'", `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://www.googletagmanager.com${youtubeOAuthUploadAllowed ? ' https://accounts.google.com' : ''}${developmentEval}`, "style-src 'self' 'unsafe-inline'",
     (academyVideoPage ? "img-src 'self' data: https://i.ytimg.com https://psitrends.com https://www.psitrends.com https://www.google-analytics.com" : publicVideoDocument ? "img-src 'self' data: https://i.ytimg.com https://psitrends.com https://www.psitrends.com https://www.google-analytics.com" : "img-src 'self' data: https://www.google-analytics.com") + (ownerMessengerImages || publicMandalaLocalImages || supportMobilePublishedMedia || privateSupportPhotoCabinet ? ' blob:' : '') + listingImageOrigin + eventsPosterImageOrigin + daybookWeeklyImageOrigin + practitionerCourseMediaOrigin + reikiPhotoOrigin + directMessageStorageOrigin + privateSupportPhotoOrigin,
     youtubeOAuthUploadAllowed ? "frame-src https://accounts.google.com" : publicVideoDocument ? "frame-src https://www.youtube-nocookie.com https://app.heygen.com" + (practitionerCourseReader || humanSpecialistVideoPage ? ' https://player.vimeo.com' : '') : messengerIntroductionVideo ? "frame-src https://app.heygen.com" : sessionEducationEmbed ? "frame-src https://www.youtube-nocookie.com" : practitionerDraftPreview ? "frame-src blob:" : "frame-src 'none'",
-    (tantraReikiPage ? "media-src 'self' https://psitrends.com" : "media-src 'self'") + ((ownerRecorderPage||deliveryOrigin||reportNarrationReader||reikiIntroAudioManager||coachingOwnerAudioManager||practitionerCourseEditor||publicMandalaLocalImages||ownerMessengerImages||liveAudioPage||ownerAvatarPilotPage||ownerSimliDialoguePage||ownerCaesarDialoguePage||ownerLukasVideoCheckPage) ? ' blob:' : '') + deliveryOrigin + reikiIntroAudioOrigin + practitionerCourseMediaOrigin + (supportMobilePublishedMedia ? listingImageOrigin : '') + humanSpecialistPresentationOrigin + (coachVideoOrigin ? ' ' + coachVideoOrigin : '') + directMessageStorageOrigin + personalVideoStorage.media + studioMusicStorageOrigin + ((messengerIntroductionVideo||studioIntroductionVideo) ? ' https://resource2.heygen.ai' : ''),
+    (tantraReikiPage ? "media-src 'self' https://psitrends.com" : "media-src 'self'") + ((ownerRecorderPage||deliveryOrigin||reportNarrationReader||reikiIntroAudioManager||coachingOwnerAudioManager||practitionerCourseEditor||publicMandalaLocalImages||ownerMessengerImages||liveAudioPage||ownerAvatarPilotPage||ownerSimliDialoguePage||ownerCaesarDialoguePage||ownerLukasVideoCheckPage) ? ' blob:' : '') + deliveryOrigin + reikiIntroAudioOrigin + practitionerCourseMediaOrigin + (supportMobilePublishedMedia ? listingImageOrigin : '') + humanSpecialistPresentationOrigin + (coachVideoOrigin ? ' ' + coachVideoOrigin : '') + (carmenDiariesMedia ? ' ' + CARMEN_DIARIES_MEDIA_CSP : '') + directMessageStorageOrigin + personalVideoStorage.media + studioMusicStorageOrigin + ((messengerIntroductionVideo||studioIntroductionVideo) ? ' https://resource2.heygen.ai' : ''),
     "font-src 'self'", "connect-src 'self'" + liveAudioOrigin + geminiCoachLiveOrigin + ownerAvatarPilotOrigin + ownerSimliDialogueOrigin + (youtubeOAuthUploadAllowed ? " https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com" : "") + deliveryOrigin + directMessageStorageOrigin + personalVideoStorage.connect + studioMusicStorageOrigin + dreamMusicStorageOrigin + externalVideoUploadOrigin + practitionerCourseMediaOrigin + ((reikiIntroAudioManager||coachingOwnerAudioManager) ? reikiIntroAudioOrigin : '') + (privateDocument ? "" : " https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com"), "object-src 'none'", "base-uri 'none'", "form-action 'self'" + (youtubeOAuthUploadAllowed ? " https://accounts.google.com" : ""), "frame-ancestors 'none'",
   ].join('; ')
   requestHeaders.set('x-nonce', nonce)

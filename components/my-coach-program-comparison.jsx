@@ -4,7 +4,7 @@ import Link from 'next/link'
 import SexCoachingCard from './my-coach-sex-coaching-card'
 import {ArrowLeft,ArrowRight,CalendarDays,ChevronDown} from 'lucide-react'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
-import {COACH_COMPARISON_LOCALES,getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
+import {COACH_COMPARISON_LOCALES,getDiscoverableCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
 import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {CourseCartButton} from './commerce/course-cart-button'
@@ -36,7 +36,7 @@ function ComparisonCard({program:p,lang,coach}){
 }
 
 export default function CoachProgramComparison({locale='en',coach=null}){
- const {lang,copy,programs}=getVisibleCoachPrograms(locale)
+ const {lang,copy,programs}=getDiscoverableCoachPrograms(locale)
  return <main className={styles.page} data-my-coach-program-comparison lang={lang}>
   <div className={styles.frame}>
    <header className={styles.header}>

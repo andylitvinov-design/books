@@ -2338,7 +2338,7 @@
 .root [data-coach-open-written-chat] svg{transform:none!important;flex-shrink:0}
 @media(max-width:699px){
  .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:not([data-coach-entry-recovery="true"]):has(> [data-my-coach-greeting-gate] [data-coach-profile-v2="true"])>[data-coach-open-written-chat]{
-  position:absolute;inset:62px auto auto 10px;z-index:4;margin:0;width:auto;max-width:45%;min-width:44px;
+  position:absolute;inset:62px auto auto 10px;z-index:9;margin:0;width:auto;max-width:45%;min-width:44px;touch-action:manipulation;
   padding:6px 12px;gap:6px;background:#102b24db;border:1px solid #ffffff80;border-radius:24px;
   color:#fff;font:650 14px/1.25 system-ui;
  }

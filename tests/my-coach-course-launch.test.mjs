@@ -343,6 +343,45 @@ function greetingRelaxFixture(overrides={}){
  const open=Function(...Object.keys(scope),actual+'\nreturn openRelax')(...Object.values(scope))
  return {open,scope,preview,events,calls}
 }
+test('portrait Talk starts the selected Express Relax coach without Play or a landing redirect',async()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const start=greeting.indexOf(' function startQuickFormat(')
+ const end=greeting.indexOf(' const quickCourseChooser=',start)
+ assert.ok(start>0&&end>start)
+ const actual=greeting.slice(start,end)
+ for(const lang of ['ru','en','es'])for(const personaId of ['mira','max','harry','alex','sofia','merlin','genie']){
+  const requests=[]
+  const fixture=greetingRelaxFixture({lang,personaId,greetingStarted:false,
+   openNativeVoice:(...args)=>{requests.push(args);return true}})
+  const scope={quickEntry:{id:'express-relax'},quickSession:null,
+   quickHref:'/'+lang+'/my-coach/programs/express-relax?coach='+personaId,
+   entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+   openRelax:fixture.open,selectModule:()=>assert.fail('wrong scenario'),router:{push:()=>assert.fail('Talk must not navigate to a landing')}}
+  const run=(overrides={},trusted=true)=>{
+   const state={...scope,...overrides}
+   return Function(...Object.keys(state),actual+'\nreturn startQuickFormat')(...Object.values(state))(trusted)
+  }
+  run()
+  assert.deepEqual(requests,[['anti-stress',ANTI_STRESS_MINI_SESSION_ID,true]])
+  requests.length=0
+  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])run(blocked)
+  run({},false)
+  assert.deepEqual(requests,[])
+  const auth=[]
+  const guest=greetingRelaxFixture({lang,personaId,accountId:null,greetingStarted:false,
+   gate:{busy:false,begin:action=>auth.push(action)},openNativeVoice:()=>assert.fail('voice before sign-in')})
+  await guest.open(true,true)
+  assert.deepEqual(auth,[{id:ANTI_STRESS_MINI_SESSION_ID,locale:lang}])
+  const fallback=greetingRelaxFixture({lang,personaId,greetingStarted:false})
+  await fallback.open(true,true)
+  assert.equal(fallback.calls.length,1)
+  assert.equal(fallback.calls[0].personaId,personaId)
+  assert.equal(fallback.calls[0].locale,lang)
+  assert.equal(fallback.calls[0].startVoice,true)
+ }
+ assert.match(greeting,/const quickActionLabel=quickEntry\?\.id==='express-relax'\|\|quickSession\?profileUi\.talk:/)
+ assert.match(greeting,/<span>\{quickActionLabel\}<\/span>/)
+})
 test('Mini action cannot bypass Play, pending entry, another action or a coach switch',async()=>{
  for(const blocked of [
   {greetingStarted:false},{entryPending:true},{gate:{busy:true}},
@@ -737,7 +776,11 @@ test('immersive quick profile preserves the archived greeting and independent co
  const gate=read('components/my-coach-greeting-gate.jsx')
  const css=read('components/my-coach-greeting-gate.module.css')
  assert.match(gate,/data-coach-profile-v2=\{profilePresentation\?'true':undefined\}/)
- assert.match(gate,/profilePresentation\?greetingPlay:/)
+ assert.match(gate,/data-coach-profile-identity-row[\s\S]*?\{greetingPlay\}/)
+ assert.match(gate,/<a key=\{personaId\} href=\{coachProfileHref\(pageLocale,personaId\)\}[^>]*data-coach-profile-avatar/)
+ assert.match(gate,/data-coach-profile-replay data-coach-greeting-replay disabled=\{!playerReady\} aria-label=\{ui.replay\} onClick=\{playGreeting\}/)
+ assert.match(css,/\.profileIdentityRow\{[^}]*grid-template-columns:minmax\(0,1fr\) auto minmax\(0,1fr\)/)
+ assert.doesNotMatch(gate,/className=\{styles.profilePlayTime\}/)
  assert.match(gate,/data-coach-profile-chat[^>]*onClick=\{event=>startQuickFormat\(event.nativeEvent.isTrusted\)\}/)
  assert.match(gate,/selectedId=\{quickEntry\?\.id\} selectedSessionId=\{quickSession\?\.id\} onChoose=\{chooseQuickFormat\}/)
  assert.match(gate,/router\.push\(quickHref\)/)

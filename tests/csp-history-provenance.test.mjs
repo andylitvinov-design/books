@@ -5,6 +5,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import { CSP_PREHYDRATION_SCRIPT } from '../lib/csp-prehydration.js';
 import { coachVideoPilotPath, configuredCoachVideoOrigin } from '../lib/coaching/coach-video-sources.mjs';
+import { carmenDiariesProfilePath } from '../lib/coaching/carmen-diaries-media.mjs';
 
 const source = readFileSync(new URL('../components/csp-navigation-boundary.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { fileName: 'csp-navigation-boundary.tsx', compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -25,7 +26,7 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
   class Element { closest() { return this; } }
   runInNewContext(CSP_PREHYDRATION_SCRIPT, { window, document });
   const ownsCurrentEntry = window.__hhOwnsHistoryEntry;
-  const modules = { react: { useEffect(fn) { effects.push(fn); }, useRef(value) { return { current: value }; } }, 'next/navigation': { usePathname: () => path }, '@/lib/native/client': { isNativePsiAlchemy: () => false }, '@/lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin(pilotOrigin ? 'true' : '', pilotOrigin) } };
+  const modules = { react: { useEffect(fn) { effects.push(fn); }, useRef(value) { return { current: value }; } }, 'next/navigation': { usePathname: () => path }, '@/lib/native/client': { isNativePsiAlchemy: () => false }, '@/lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin(pilotOrigin ? 'true' : '', pilotOrigin) }, '@/lib/coaching/carmen-diaries-media.mjs': { carmenDiariesProfilePath } };
   const exports = {};
   runInNewContext(compiled, { exports, window, document, URL, Element, require(name) { assert.ok(Object.hasOwn(modules, name), name); return modules[name]; } });
   exports.CspNavigationBoundary();
