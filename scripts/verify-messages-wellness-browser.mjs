@@ -334,7 +334,61 @@ for(const browserType of [chromium,webkit]){
     if(width===390)await page.screenshot({path:dir+'/'+key+'-chat.png',fullPage:false})
     assert.equal(new URL(page.url()).pathname,'/'+locale+'/app/messages',
       key+' must remain on private Messenger route')
-    report.push({key,status:'pass',metrics,clientWidth,
+    // Owner-approved Chats list: synthetic owner-scoped previews only.
+    await page.route('**/api/app/session',route=>json(route,200,{accountId,authenticated:true}))
+    await page.route('**/api/app/my-coach/chats',route=>{
+      if(route.request().method()!=='GET')return json(route,403,{error:'SYNTHETIC_READ_ONLY'})
+      const at='2026-12-12T10:00:00Z'
+      return json(route,200,{accountId,coaches:['harry','max','genie','alex'].map((coachId,i)=>({
+       coachId,sessions:[{id:[orderId,requestId,crmThreadId,accountId][i],state:'saved',at}],
+       latest:{role:'assistant',text:['fixture-alpha','fixture-beta','fixture-gamma','fixture-delta'][i],at},
+       readStatus:i%2===0?'unread':'read'
+      })),courses:[],coachesPartial:false,coursesPartial:false})
+    })
+    await page.goto(origin+'/'+locale+'/app/messages?section=chats',{waitUntil:'domcontentloaded',timeout:90000})
+    const inbox=root.locator('[data-personal-chats]')
+    const rows=inbox.locator('[data-personal-coach]')
+    await page.waitForFunction(()=>document.querySelectorAll('[data-personal-chats] [data-personal-coach]').length===4,null,{timeout:30000})
+    const search=inbox.locator('[data-personal-chat-search]')
+    const unread=inbox.locator('[data-personal-chat-unread-filter]')
+    const help=root.locator('[data-hh-chats-inline-help]')
+    await help.waitFor({state:'visible'})
+    const chatsMetrics=await page.evaluate(()=>{
+      const hub=document.querySelector('[data-orders-clients-hub]')
+      const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}}
+      const controls=[...hub.querySelectorAll('[data-hh-ai-assistant-actions] button,[data-hh-messenger-language-switcher] label,[data-personal-chat-unread-filter],[data-personal-chat-call]')].filter(el=>el.getClientRects().length)
+      const dock=document.querySelector('[data-hh-unified-dock]')
+      const launcher=document.querySelector('[data-hh-ihelp-trigger]')
+      return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+       controls:controls.map(box),dockVisible:!!dock&&getComputedStyle(dock).display!=='none',
+       launcherVisible:!!launcher&&getComputedStyle(launcher).display!=='none'}
+    })
+    assert.ok(chatsMetrics.overflow<=3,key+' Chats overflow '+JSON.stringify(chatsMetrics))
+    assert.ok(chatsMetrics.controls.every(b=>b.width>=43.5&&b.height>=43.5&&b.left>=-2&&b.right<=width+2),key+' Chats touch targets '+JSON.stringify(chatsMetrics))
+    assert.equal(chatsMetrics.launcherVisible,false,key+' no floating iHelp overlap')
+    assert.equal(chatsMetrics.dockVisible,true,key+' original dock visible')
+    if(width===390)await page.screenshot({path:dir+'/'+key+'-personal-chats.png',fullPage:false})
+    await search.fill('fixture-alpha')
+    assert.equal(await rows.count(),1,key+' search matches preview')
+    assert.equal(await rows.first().getAttribute('data-personal-coach'),'harry')
+    await search.fill('')
+    await unread.click()
+    assert.equal(await unread.getAttribute('aria-pressed'),'true')
+    assert.equal(await rows.count(),2,key+' real unread filter')
+    await unread.click()
+    assert.equal(await rows.count(),4,key+' clear unread filter')
+    await search.fill('no-matching-fixture')
+    await inbox.locator('[data-personal-chat-no-matches]').waitFor({state:'visible'})
+    assert.equal(await rows.count(),0,key+' empty search result')
+    await search.fill('')
+    assert.equal(await rows.count(),4,key+' clear search')
+    await inbox.locator('#personal-chats-tab-courses').click()
+    assert.equal(await inbox.locator('#personal-chats-panel-courses').isVisible(),true,key+' courses tab')
+    await inbox.locator('#personal-chats-tab-coaches').click()
+    assert.equal(await rows.count(),4,key+' coaches tab')
+    await help.click()
+    await root.locator('[aria-controls="hh-ai-panel"][aria-selected="true"]').waitFor({state:'visible'})
+    report.push({key,status:'pass',metrics,clientWidth,chatsMetrics,
       incidentalPublicPracticePrefetchWarnings:incidentalPrefetch.length})
     if(errors.length)throw Error(key+' page errors: '+JSON.stringify(errors))
    }finally{await page.close()}
