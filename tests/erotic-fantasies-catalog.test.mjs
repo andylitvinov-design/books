@@ -72,3 +72,22 @@ test('Love landing only offers coach discovery, not guest exercises or unrelease
  assert.ok(shared.includes("'advanced-anti-stress','erotic-fantasies'].includes(id)"))
  assert.ok(css.includes('.hero[data-art="love"]'))
 })
+
+
+test('Love chapter photographs cover all eight stable lesson IDs and use existing local assets',()=>{
+ const landing=readFileSync(new URL('../components/erotic-fantasies-landing.jsx',import.meta.url),'utf8')
+ const shared=readFileSync(new URL('../components/course-landing.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/course-landing.module.css',import.meta.url),'utf8')
+ const photos=JSON.parse(landing.match(/const CHAPTER_PHOTOS=(\{[\s\S]*?\})\n/)[1])
+ const ids=getVisibleCoachPrograms('en').programs.find(p=>p.id==='erotic-fantasies').rows.map(row=>row.id)
+ assert.deepEqual(Object.keys(photos),ids)
+ assert.equal(new Set(Object.values(photos)).size,8)
+ for(const src of Object.values(photos)){
+  assert.match(src,/^\/images\/holistic-house\/[\w-]+\.webp$/)
+  assert.ok(readFileSync(new URL('../public'+src,import.meta.url)).length>0)
+ }
+ assert.ok(landing.includes('photo:CHAPTER_PHOTOS[s.id]'))
+ assert.ok(shared.includes('src={row.photo} alt="" width={160} height={216} loading="lazy" decoding="async"'))
+ assert.ok(shared.includes('styles.chapterNumber'))
+ assert.ok(css.includes('.page[data-course-landing="erotic-fantasies"] .lesson:has(.lessonArt)'))
+})
