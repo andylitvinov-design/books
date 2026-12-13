@@ -49,6 +49,49 @@ test('publisher shell fixtures isolate each YAML step without swallowing the nex
   assert.throws(()=>publisherBashStep('missing-step'))
 })
 
+test('published standard module delta is fail-closed and unchanged rosters do not seed',async()=>{
+  const {spawnSync}=await import('node:child_process')
+  const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  const delta=publisherBashStep('scenario_delta')
+  const expected='1'.repeat(40),live='2'.repeat(40),blob='3'.repeat(40)
+  const content=rows=>Buffer.from('// Generated fixture\nexport const STANDARD_SCENARIO_PUBLIC_ROWS='+JSON.stringify(rows,null,2)+'\n').toString('base64')
+  const head={sha:blob,content:content([{id:'module_test_v1'}])}
+  const mock=`
+    gh() {
+      case "$2" in
+        */branches/codex%2Fpublic-book-library) printf '%s\\n' "$PROTECTED";;
+        */contents/lib/coaching/scenario-modules/public-index.mjs?ref="$EXPECTED_SHA")
+          [[ -n "$HEAD_RECORD" ]] || return 22
+          printf '%s\\n' "$HEAD_RECORD";;
+        */contents/lib/coaching/scenario-modules/public-index.mjs?ref="$LIVE_SHA")
+          [[ -n "$LIVE_BLOB" ]] || return 22
+          printf '%s\\n' "$LIVE_BLOB";;
+        *) return 99;;
+      esac
+    }
+  `
+  const run=(inputs={})=>{
+    const dir=mkdtempSync(join(tmpdir(),'hh-scenario-delta-')),output=join(dir,'outputs')
+    try{
+      writeFileSync(output,'')
+      const result=spawnSync('bash',['-c',mock+delta],{encoding:'utf8',env:{...process.env,EXPECTED_SHA:expected,LIVE_SHA:live,PROTECTED:'true',HEAD_RECORD:JSON.stringify(head),LIVE_BLOB:blob,GITHUB_OUTPUT:output,...inputs}})
+      return {...result,outputs:readFileSync(output,'utf8')}
+    }finally{rmSync(dir,{recursive:true,force:true})}
+  }
+  for(const [inputs,seed] of [[{},false],[{HEAD_RECORD:JSON.stringify({...head,content:content([])})},false],[{LIVE_BLOB:'4'.repeat(40)},true],[{LIVE_BLOB:''},true],[{LIVE_SHA:''},true],[{LIVE_SHA:'invalid'},true]]){
+    const result=run(inputs)
+    assert.equal(result.status,0,result.stdout+result.stderr)
+    assert.deepEqual(result.outputs.trim().split('\n'),['seed='+seed])
+  }
+  for(const inputs of [{PROTECTED:'false'},{EXPECTED_SHA:'invalid'},{HEAD_RECORD:''},{HEAD_RECORD:JSON.stringify({...head,sha:'invalid'})},{HEAD_RECORD:JSON.stringify({...head,content:content({id:'wrong'})})},{HEAD_RECORD:JSON.stringify({...head,content:'invalid-base64'})}]){
+    const result=run(inputs)
+    assert.notEqual(result.status,0,result.stdout+result.stderr)
+    assert.equal(result.outputs,'')
+  }
+})
+
 async function publisherGateFixture(){
   const {spawnSync} = await import('node:child_process')
   const sha = '0123456789012345678901234567890123456789'
