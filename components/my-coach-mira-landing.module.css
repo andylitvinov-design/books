@@ -933,7 +933,7 @@
 .landing .compactCourseCard .compactCourseArt {display:block;width:44px;height:38px;flex:none;border-radius:7px;background:#f3dfbb center/cover no-repeat}
 .compactCourseArt[data-art=lotus] {background-image:url('/images/holistic-house/magic-mirror-lotus.webp')!important}
 .compactCourseArt[data-art=stones] {background-image:url('/images/holistic-house/messenger-zen-stones.svg')!important}
-.compactCourseArt[data-art=mountain] {background-image:url('/images/holistic-house/course-focus-mountain-boy.webp')!important}
+.compactCourseArt[data-art=mountain] {background-image:url('/images/holistic-house/static-card-media/e04bca8a7b75698d-w256.webp')!important}
 .landing .coachRailHeading h2 {color:#103e31}
 @media(max-width:540px){
   .catalogRoot[data-my-coach-catalog] {background:linear-gradient(#23170f 0 166px,#f8efdd 166px 100%)!important;padding-inline:10px}

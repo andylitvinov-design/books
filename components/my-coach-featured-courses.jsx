@@ -76,7 +76,7 @@ export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,co
       </div>
       <div className={styles.actions}>
        {!href?<button type="button" className={styles.details} disabled data-my-coach-featured-unavailable>{status||t.soon}</button>:
-        p.selectable===false?<Link className={styles.join} aria-label={t.join+' · '+title} href={href} prefetch={false} data-my-coach-featured-direct={p.id}>{t.join}</Link>:<>
+        p.selectable===false?<Link className={styles.join} aria-label={(p.practicePreview?t.details:t.join)+' · '+title} href={href} prefetch={false} data-my-coach-featured-direct={p.id}>{p.practicePreview?t.details:t.join}</Link>:<>
          <button type="button" className={styles.join} aria-label={t.join+' · '+title} aria-pressed={choice===p.id} data-my-coach-featured-join={p.id} disabled={preferencesBusy} onClick={()=>onJoin(p.id)}>{t.join}</button>
          <Link className={styles.details} aria-label={t.details+' · '+title} href={href} prefetch={false} data-my-coach-featured-details={p.id}>{t.details}</Link>
         </>}
