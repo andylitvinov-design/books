@@ -605,11 +605,13 @@ async function verifyCourseArtworkDpr(browser,browserName,dpr){
  }finally{await context.close();}
 }
 async function verifyHeroWithoutHydration(browser,browserName){
- for(const mode of ['no-js','blocked-chunks']){
+ for(const mode of ['no-js','blocked-chunks','dynamic-blocked-chunks']){
   const context=await browser.newContext({...mobile,reducedMotion:'reduce',serviceWorkers:'block',javaScriptEnabled:mode!=='no-js'});
   try{
    const page=await context.newPage();
    let blocked=0;
+   const dynamic=mode==='dynamic-blocked-chunks';
+   if(dynamic)await context.addCookies([{name:'hh-cache-fixture',value:'1',url:base}]);
    if(mode==='blocked-chunks'){
     // Playwright routing disables the browser HTTP cache. Chromium may add
     // Cache-Control: no-cache, which correctly bypasses the public snapshot.
@@ -629,6 +631,8 @@ async function verifyHeroWithoutHydration(browser,browserName){
       .map(([key,value])=>[key,Array.isArray(value)?value.join(', '):value]));
      await route.fulfill({status:raw.status,headers,body:raw.body});
     });
+   }
+   if(mode!=='no-js'){
     await page.route('**/_next/static/**',route=>{
      if(route.request().resourceType()==='script'||/\.js(?:\?|$)/.test(route.request().url())){
       blocked++;return route.abort();
@@ -638,7 +642,8 @@ async function verifyHeroWithoutHydration(browser,browserName){
    }
    const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
    assert.equal(response?.status(),200);
-   assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
+   if(dynamic)assert.notEqual(response?.headers()['x-hh-public-html'],'build-static-v1','cookie-bearing SSR must bypass guest snapshot');
+   else assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
    const hero=page.locator('[data-my-coach-hero="mira"]');
    const poster=hero.locator('[data-coach-motion-context="hero"] img[fetchpriority="high"]');
    await poster.waitFor({state:'visible',timeout:15000});
@@ -659,7 +664,7 @@ async function verifyHeroWithoutHydration(browser,browserName){
    });
    assert.match(visible.src||'',/mira-natural-calm-v2\.webp$/);
    assert.ok(visible.decoded&&visible.inViewport&&visible.ancestorsVisible&&visible.uncovered,JSON.stringify({mode,...visible}));
-   if(mode==='blocked-chunks')assert.ok(blocked>0,'the failure fixture must actually block JS');
+   if(mode!=='no-js')assert.ok(blocked>0,'the failure fixture must actually block JS');
    await verifyGenieRailArtwork(page,browserName,mode);
    await page.screenshot({path:'artifacts/my-coach-css/'+browserName+'-'+mode+'-first-screen.png',animations:'disabled'});
    console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,blocked,...visible}));
