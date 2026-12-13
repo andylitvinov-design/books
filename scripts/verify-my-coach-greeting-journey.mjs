@@ -902,7 +902,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await direct.click()
       await rail.waitFor({timeout:15000})
       assert.equal(await rail.getAttribute('data-coach-course-session-id'),'clarity_day_1')
-      assert.equal(page.url(),directUrl,'Express Coaching must enter the scenario without a second portrait')
+      assert.equal(page.url(),directUrl,'Life Coaching must enter the scenario without a second portrait')
       assert.equal(await page.evaluate(()=>performance.timeOrigin),directDocument)
       assert.equal(await page.locator('[data-coach-greeting-main-actions], [data-coach-greeting-player], [data-coach-greeting-tiles]').count(),0)
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)

@@ -85,7 +85,7 @@ function runNavigationCases(){
   const rows=smartStartNavigationOptions(opts),find=id=>rows.find(row=>row.id===id);
   check(rows.length===9,"dynamic flattened registry");
   check(find("express-relax").credits===0&&find("express-relax").href.endsWith("&expressRelax=mira"),"exact same coach relax route");
-  check(find("express-coaching").kind==="written-analysis"&&find("express-coaching").credits===0,"truthful intake");
+  check(find("express-coaching").kind===(locale==="es"?"written-analysis":"session")&&find("express-coaching").credits===0,"voice admission or explicit written option");
   check(find("paid").credits===null&&find("paid").href===null,"no invented tariff or payment");
   check(find("wrong-coach").href===null&&find("external").href===null&&find("unknown").href===null,"unsafe or unknown route blocked");
   check(!find("smart-start"),"no recursion");
@@ -208,7 +208,7 @@ test('actual coach catalogue recommends an actionable matching format and preser
    if(item.href)assert.doesNotMatch(item.href,/my-coach\/programs|smart-start/)
    if(item.sessionId&&item.href)assert.equal(item.href,'/'+lang+'/coaching/sessions?coach='+id+'&goalCourse='+item.sessionId)
   }
-  const analysis=all.find(row=>row.kind==='written-analysis'&&row.href)
+  const analysis=all.find(row=>row.id==='express-coaching'&&row.href)
   if(analysis)assert.equal(smartStartRankedOptions(all,'goal',analysis.id)[0],analysis)
  }
 })

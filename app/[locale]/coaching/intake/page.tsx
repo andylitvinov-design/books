@@ -74,10 +74,10 @@ export default async function CoachingPage({ params, searchParams }: Props) {
   const invalidAttempt = attempt !== undefined && (query?.express !== "1" || privateCopyMode || !validAnalysisAttemptId(attempt));
   const expressVoiceEntry = query?.express === "1" && !privateCopyMode && !invalidPrivateReturn && !invalidAttempt;
   return <div className={styles.page} lang={locale}>
-    <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
-    <main className={styles.shell}>
+    {!expressVoiceEntry && <PublicSiteHeader locale={locale} showAssessmentStrip={false} />}
+    <main className={styles.shell} data-my-coach-immersive-session={expressVoiceEntry ? "true" : undefined} data-express-analysis-live-entry={expressVoiceEntry ? "true" : undefined}>
       <nav className={styles.breadcrumb} aria-label={t.back}>
-        <Link href={"/" + locale + "/coaching"} prefetch={false}><ArrowLeft size={16} aria-hidden="true" />{t.back}</Link>
+        <Link href={"/" + locale + (expressVoiceEntry ? "/my-coach" : "/coaching")} prefetch={false}><ArrowLeft size={16} aria-hidden="true" />{t.back}</Link>
       </nav>
       {!expressVoiceEntry && <section className={styles.hero} aria-labelledby="coaching-page-title">
         <div className={styles.heroCopy}>
