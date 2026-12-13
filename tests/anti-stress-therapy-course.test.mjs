@@ -1324,6 +1324,7 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  launch(false,null)
  launch(true,null,null)
  launch(false,session,'/chosen',expressRelax)
+ launch(false,null,'/chosen',expressRelax)
  launch(true,null,null,expressRelax)
  launch(true,session,'/chosen',expressRelax,{entryPending:true})
  launch(true,session,'/chosen',expressRelax,{gate:{busy:true}})
