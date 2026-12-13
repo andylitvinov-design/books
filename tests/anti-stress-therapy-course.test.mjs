@@ -1311,26 +1311,29 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  assert.ok(dispatcher)
  const calls=[]
  const session={id:'goal_result'}
- const relax={id:'express-relax'}
- const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null)=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
-  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
-  openRelax:(click,startVoice)=>calls.push([relax.id,click,startVoice]),
+ const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null,blocked={})=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
+  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},...blocked,
+  openRelax:(click,direct)=>calls.push(['relax',click,direct]),
   selectModule:(row,click)=>calls.push([row.id,click]),router:{push:href=>calls.push([href])}
  })
+ const relax={id:'express-relax'}
  launch(false,session)
  launch(false,null)
- launch(false,null,'/chosen',relax)
+ launch(false,session,'/chosen',relax)
  launch(true,null,null)
+ launch(true,null,null,relax)
+ for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])launch(true,session,'/chosen',relax,blocked)
  assert.deepEqual(calls,[])
  launch(true,session)
  launch(true,null)
+ launch(true,null,'/chosen',relax)
  launch(true,session,'/chosen',relax)
- assert.deepEqual(calls,[[session.id,true],['/chosen'],[relax.id,true,true]])
+ assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true]])
  const tarot={id:'module_tarot_session_v1'}
  launch(false,tarot,'/tarot',tarot)
- assert.deepEqual(calls,[[session.id,true],['/chosen'],[relax.id,true,true]])
+ assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true]])
  launch(true,tarot,'/tarot',tarot)
- assert.deepEqual(calls,[[session.id,true],['/chosen'],[relax.id,true,true],[tarot.id,true]])
+ assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true],[tarot.id,true]])
  const meet=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
  assert.ok(meet)
  assert.match(meet,/onClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)
