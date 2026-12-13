@@ -65,11 +65,13 @@ export default function MyCoachSocialProfile({locale,profile:p}){
   const duration=locale==='ru'?'2–3 мин':'2–3 min'
   return <div className={styles.reading}>
    {templeTracks.length>0&&<TemplePractice locale={locale} items={templeTracks} playing={playing} select={setPlaying}/>}
-   {p.meditations.filter(item=>!item.temple).map(item=><article key={item.id} className={styles.textCard}>
+   {p.meditations.filter(item=>!templeTracks.includes(item)).map(item=><article key={item.id} className={styles.textCard}>
     <h3>{item.title}</h3>
-    <small>{duration}</small>
-    {audioPlayer(item,c.listen)}
-    <details><summary>{c.read}</summary>{item.segments.map((part,i)=><p key={i}>{part}</p>)}</details>
+    <small>{item.temple?.duration||duration}</small>
+    {item.temple&&<><p><strong>{item.temple.prepare}</strong></p><p>{item.temple.prelude}</p><small>{item.temple.notice}</small></>}
+    {audioPlayer(item,item.temple?.listen||c.listen)}
+    <details><summary>{c.read}</summary>{item.segments.map((part,i)=><p key={i}>{part}</p>)}{item.temple&&<p><a href={item.temple.sourceUrl} target="_blank" rel="noreferrer">{item.temple.source}: {item.temple.sourceLabel}</a></p>}</details>
+    {item.temple&&<details><summary>{item.temple.finish}</summary><p>{item.temple.closing}</p></details>}
    </article>)}
   </div>
  }

@@ -68,6 +68,8 @@ import {templeStep,templeTransition} from '../lib/coaching/egyptian-practice-pla
 import {EGYPTIAN_PRACTICE_IDS} from '../lib/coaching/egyptian-practices.mjs'
 import {normalizeGeminiCoachTtsInput} from '../lib/coaching/gemini-coach-tts.mjs'
 import {createHash} from 'node:crypto'
+import {guidedDirectorPlan,guidedScenarioByTrack} from '../lib/coaching/guided-scenario-runtime.mjs'
+import {templeRecording} from '../lib/coaching/egyptian-temple-recording.mjs'
 
 test('all 18 temple guides preserve the fixed v1 hymns and use only bounded, localized editorial speech',()=>{
  const corpus=[],unique=new Set()
@@ -76,6 +78,13 @@ test('all 18 temple guides preserve the fixed v1 hymns and use only bounded, loc
   const opening=profileMeditationPart(locale,'cleopatra',id,'opening')
   const closing=profileMeditationPart(locale,'cleopatra',id,'return')
   const guide=hymn.temple.recording
+  const row=guidedScenarioByTrack(id,locale,'cleopatra')
+  assert.equal(guide.scenarioId,row.id)
+  const plan=guidedDirectorPlan(row.id,locale,'cleopatra',hymn.audioHref)
+  assert.equal(plan.phases[3].href,hymn.audioHref)
+  for(const cue of plan.phases[1].cues)assert.ok(hymn.temple.prelude.includes(cue))
+  assert.equal(templeRecording(hymn,locale,{...plan,programId:'guided-program-forest-v1'}),null)
+  assert.equal(templeRecording(hymn,locale,{...plan,coachId:'mira'}),null)
   corpus.push([id,hymn.title,...hymn.segments])
   assert.deepEqual(opening.segments,guide.opening)
   assert.equal(opening.segments.length,3)

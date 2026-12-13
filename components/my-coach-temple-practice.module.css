@@ -76,3 +76,4 @@
  .journey {gap:8px}
  .row button {font-size:14px;padding-inline:7px}
 }
+.journey details p {white-space:pre-line}

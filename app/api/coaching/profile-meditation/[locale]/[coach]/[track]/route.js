@@ -36,10 +36,10 @@ export async function GET(request,{params}){
   if(!item||url.searchParams.size!==(part===null?1:2)||url.searchParams.get('edition')!==PROFILE_MEDITATION_EDITION)throw new AppError('PRACTICE_AUDIO_INVALID',400)
   const voiceName=item.audioHref?approvedGeminiVoice(coach,locale):null
   if(!voiceName)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
-  const temple=Boolean(item.temple)
+  const temple=Boolean(item.temple?.recording)
   const style=profileMeditationVoiceDirection(coach,locale,voiceName,temple)
   if(!style)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
-  const timing=temple?[item.temple.edition,item.temple.recording.edition,part??'hymn',part==='return'?[]:TEMPLE_GAPS_SECONDS]:PROFILE_MEDITATION_GAPS_SECONDS
+  const timing=temple?[item.temple.edition,item.temple.recording.edition,item.temple.recording.scenarioId,part??'hymn',part==='return'?[]:TEMPLE_GAPS_SECONDS]:PROFILE_MEDITATION_GAPS_SECONDS
   const version=PROFILE_MEDITATION_EDITION+'-'+createHash('sha256').update(JSON.stringify([PROFILE_MEDITATION_EDITION,PROFILE_MEDITATION_AUDIO_REVISION,locale,coach,track,voiceName,item.segments,style,timing])).digest('hex')
   const config=getAppConfig()
   const cached=await readSavedCoachGreeting(config,coach,locale,fetch,request.headers.get('range'),version)
