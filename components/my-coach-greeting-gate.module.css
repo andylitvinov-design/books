@@ -665,3 +665,38 @@
 .feedEmpty{position:absolute;z-index:2;inset:auto 16px 20px;display:grid;gap:10px;justify-items:center;text-align:center;background:#142820ef;border:1px solid #ffffff45;border-radius:20px;padding:18px;color:#fff3d9}
 .feedEmpty p{margin:0}
 @media(max-width:355px){.feedCategoryTrigger{padding-inline:8px;font-size:12px}.feedCategorySheet{padding-inline:12px}.feedCategoryGrid button{font-size:16px;min-height:100px}}
+
+/* Size the empty space from the actual copy, optional reel and action row.
+   Taller content can still scroll in the greeting screen. */
+.cinema[data-coach-portrait-mode='coach'][data-expanded='false']{
+  min-height:var(--hh-coach-visible-height,100dvh);
+  padding-bottom:max(12px,env(safe-area-inset-bottom));
+}
+.cinema[data-coach-portrait-mode='coach'][data-expanded='false'] .portraitSpace{
+  flex:1 0 154px;height:auto;min-height:0;
+}
+.cinema[data-coach-portrait-mode='coach'] .overlay{flex:none}
+.cinema[data-coach-portrait-mode='coach'] .portraitModeSwitch button{flex:1 0 auto}
+.cinema[data-coach-portrait-mode='coach'][data-expanded='false'][data-coach-greeting-frame-locked] .portraitSpace{
+  flex:none;aspect-ratio:var(--hh-greeting-portrait-ratio);
+}
+.cinema[data-coach-portrait-mode='coach'] .profileIdentityRow .profileIdentity h2{
+  font-size:clamp(17px,5.1vw,29px);
+}
+.cinema[data-coach-portrait-mode='coach'] .profileIdentityRow .profileIdentity h2[data-long-name]{
+  font-size:clamp(13px,3.8vw,22px);
+}
+@media(max-height:650px) and (max-width:540px){
+  .cinema[data-coach-portrait-mode='coach'][data-expanded='false'] .overlay{gap:5px}
+  .cinema[data-coach-portrait-mode='coach'] .coachName>.profileDescription{font-size:14px;line-height:1.25;margin-top:4px;padding-right:0}
+  .cinema[data-coach-portrait-mode='coach'] .profileTopics{order:1}
+}
+
+@media(max-width:355px){
+  .cinema[data-coach-portrait-mode='coach'] .profileIdentity:has([data-long-name]){
+    flex-direction:column;gap:2px;
+  }
+  .cinema[data-coach-portrait-mode='coach'] .profileIdentityRow .profileIdentity h2[data-long-name]{
+    font-size:18px;
+  }
+}
