@@ -1,0 +1,11 @@
+# Egyptian Practices — approved concept 2026-12-13
+Cleopatra / Egyptian Mysteries. Six practices, 5–7 minutes each: Ra (solar renewal), Isis (wings), Hathor (golden goddess), Osiris (renewal), Thoth (wisdom), Amun-Ra (hidden strength).
+
+## Full intended live scenario
+Warm greeting and meaning (30–45s), grounded natural breathing and optional temple imagery (60–90s), archetype introduction and practice consent (30–45s), immutable hymn in approved voice (2–3min), silence (30–45s), grounded return and optional reflection (30–45s). Advisory total 5–7min; no hard cutoff mid-stanza. Temple Meditation delivery target 65–85 words/min, meaningful 3–5s pauses, up to 8s between stanzas, optional quiet background only with verified licensed existing media. Explicit pause/stop; no pressure, forced imagery, breath holds, clinical promises or new data collection. Cleopatra is an AI persona, not historical Cleopatra. Each language has original modern adaptations with source attribution, not a literal translation or historical rite.
+
+## This increment
+Fixed RU/EN/ES scripts, 54 hymn passages, localized attunement/return, displayed in existing Cleopatra profile meditation library. Existing profile-meditation endpoint and content-addressed MP3 archive, free quota and approved voice admission retained; no new service, bucket, provider, generation on page load or new billing. No ES voice until separately admitted. Audio track duration is 2–3min; opening and closing are text-guided in this increment, NOT a complete live scenario. Existing audio composer controls actual pacing. No fake audio, no generated media receipt. No production warmup during #551 containment.
+
+## Remaining full live work
+Reconcile #6660 (Callirrhoe RU/EN) and existing shared scenario registry/Director; add six exact stable session IDs to the canonical course menu, Smart Start and practices feed, with a new session timer and existing admission/consent. Integrate provider-owned attunement and closing with application-owned fixed playback, silence, stop and completion; never improvise the hymn, overlap microphone feedback, substitute a voice or treat a transcript as verified consent. Use existing meditation audio delivery. Confirm real recording and duration, required CI, protected merge and canonical READY release evidence. Do not mark complete before all gates.
