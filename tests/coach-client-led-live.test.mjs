@@ -170,3 +170,184 @@ test('a specific reflection can precede a literal text checkpoint without invali
  input.turns[0].content='Начинаем? '+question
  assert.throws(()=>parse(echo),/RESPONSE_INVALID/)
 })
+
+import {courseStageFocus,courseQuestionOutOfOrder,coachCourseProtocolGuidance} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {THEMATIC_EXPANDED_VERSION} from '../lib/coaching/session-blueprint.mjs'
+const thematicTemplates=authoredProtocolTemplates().filter(e=>e.current&&e.template.schemaVersion===THEMATIC_EXPANDED_VERSION).map(e=>e.template)
+test('all linear thematic editions follow authored stages, independent of Studio row order and locale',t=>{
+ let checks=0
+ for(const template of thematicTemplates)for(const locale of ['ru','en','es']){
+  const courseTemplate={...template,fields:[...template.fields].reverse()}
+  const input={locale,courseSessionId:template.sessionId,courseScenarioVersion:template.schemaVersion,courseTemplate,decidedFieldIds:[]}
+  const ordered=template.stages.flatMap(s=>template.fields.filter(f=>f.stageId===s.id))
+  assert.ok(ordered.length)
+  const prompt=coachCourseProtocolGuidance(template.sessionId,locale,template.schemaVersion,undefined,courseTemplate)
+  let cursor=-1
+  for(const field of ordered){
+   const index=prompt.indexOf('['+field.stageId+' / '+field.id+'] '+field.question[locale])
+   assert.ok(index>cursor,template.sessionId+' '+field.id)
+   cursor=index
+   const courseStage=courseStageFocus(input)
+   assert.deepEqual(courseStage,{stageId:field.stageId,fieldId:field.id})
+   const d={...input,courseStage}
+   for(const option of ordered){
+    const decided=input.decidedFieldIds.includes(option.id)
+    assert.equal(courseQuestionOutOfOrder(d,option.question[locale]),decided||option.stageId!==field.stageId)
+    checks++
+   }
+   assert.equal(courseQuestionOutOfOrder(d,'What about that moment stood out to you?'),false)
+   input.decidedFieldIds.push(field.id)
+  }
+  assert.deepEqual(courseStageFocus(input),{allReviewed:true})
+  input.decidedFieldIds.splice(0,1)
+  assert.equal(courseStageFocus(input).fieldId,ordered[0].id)
+  assert.equal(courseStageFocus({...input,decidedFieldIds:undefined}),null)
+  assert.equal(courseStageFocus({...input,courseTemplate:{...template,sessionId:'different'}}),null)
+ }
+ assert.ok(checks>0)
+ t.diagnostic(thematicTemplates.length+' editions, '+checks+' localized question comparisons')
+})
+test('ordinary coaching and Tarot keep natural wording but never confirm a jumped stage, including a trailing card invitation',()=>{
+ for(const courseSessionId of ['life_direction','actions_steps','module_tarot_session_v1']){
+  const courseTemplate=thematicTemplates.find(t=>t.sessionId===courseSessionId)
+  const [first,second,,later]=courseTemplate.fields
+  const spoken=later.question.ru
+  const body=request('mira','ru','Я обычно начинаю с короткой прогулки.',{
+   courseSessionId,courseScenarioVersion:courseTemplate.schemaVersion,
+   openingHistory:['да','Анна','цель','спокойно','да'],elapsedSeconds:875,
+   turns:[{role:'user',content:'Я часто гуляю на свежем воздухе.'},{role:'assistant',content:spoken}]})
+  const pinned={courseTemplate,decidedFieldIds:[first.id]}
+  const live=geminiFreeLiveCheckpoint(body,pinned)
+  assert.ok(live.scenarioSignal.codes.includes('possible_off_stage_question'))
+  assert.ok(live.backgroundAccent.includes(second.id))
+  assert.ok(live.guidance.includes(second.id))
+  for(const text of [body.message,spoken,'Ask exactly this confirmation','Session phase:'])assert.ok(!live.guidance.includes(text))
+  const policy=buildCoachBehaviorPolicy('mira',{},'ru')
+  const input={...body,...pinned}
+  const d=coachSessionDirective(input,policy)
+  assert.equal(d.businessStage,undefined)
+  assert.equal(d.courseStage.fieldId,second.id)
+  const reflect='Вы начинаете с недолгой прогулки.'
+  const deliver=q=>enforceCoachSessionDirective({mode:'ai',message:reflect+' '+q},d).message
+  assert.equal(deliver(spoken),reflect)
+  assert.equal(deliver(first.question.ru),reflect)
+  const followUp='Что для вас особенно важно в этих минутах?'
+  assert.equal(deliver(followUp),reflect+' '+followUp)
+  const echo=checkpointConfirmation(spoken,body.message,'ru')
+  assert.throws(()=>enforceCoachSessionDirective(parseConversationalCoachReply(JSON.stringify({message:echo}),input,d.methodId,d.stage),d),/RESPONSE_INVALID/)
+  for(const change of [{message:'Просто выслушай меня.'},{message:'Что вы имеете в виду?'},{openingHistory:[]},{elapsedSeconds:1150}]){
+   assert.equal(coachSessionDirective({...input,...change},policy).courseStage,undefined)
+  }
+  assert.deepEqual(pinned.decidedFieldIds,[first.id])
+ }
+})
+
+test('a Tarot checkpoint without its trailing invitation still belongs to the authored stage in text and Live',()=>{
+ const courseSessionId='module_tarot_session_v1'
+ const courseTemplate=thematicTemplates.find(t=>t.sessionId===courseSessionId)
+ const [first,goal,spread,cards]=courseTemplate.fields
+ for(const [locale,openingHistory,prior,message,reflection] of [
+  ['ru',['да','Анна','цель','спокойно','да'],'Я хочу разобраться с работой.','Я хочу изменить отношение к работе.','Вы упомянули «работу».'],
+  ['en',['yes','Anna','goal','calm','yes'],'I would like to understand more about my work.','I want to change my attitude towards work.','Your work is important to you.'],
+  ['es',['sí','Ana','meta','tranquila','sí'],'Quiero entender mi trabajo.','Quiero cambiar mi actitud hacia el trabajo.','Quieres entender tu trabajo.']
+ ]){
+  const body=request('mira',locale,message,{courseSessionId,courseScenarioVersion:courseTemplate.schemaVersion,
+   openingHistory,elapsedSeconds:875,turns:[{role:'user',content:prior},{role:'assistant',content:first.question[locale]}]})
+  const pinned={courseTemplate,decidedFieldIds:[first.id]}
+  const input={...body,...pinned}
+  const d=coachSessionDirective(input,buildCoachBehaviorPolicy('mira',{},locale))
+  assert.equal(d.courseStage.fieldId,goal.id)
+  const deliver=message=>enforceCoachSessionDirective(parseConversationalCoachReply(JSON.stringify({message}),input,d.methodId,d.stage),d).message
+  const allowed=reflection+' '+goal.question[locale]
+  assert.equal(deliver(allowed),allowed)
+  for(const field of [spread,cards]){
+   const full=field.question[locale]
+   const question=full.slice(0,full.indexOf('?')+1)
+   assert.ok(question&&question!==full)
+   for(const spoken of [question,full]){
+    const content=reflection+' '+spoken
+    assert.equal(deliver(content),reflection)
+    const live=geminiFreeLiveCheckpoint({...body,turns:[body.turns[0],{role:'assistant',content}]},pinned)
+    assert.ok(live.scenarioSignal.codes.includes('possible_off_stage_question'))
+    assert.ok(live.backgroundAccent.includes(goal.id))
+   }
+  }
+  assert.deepEqual(pinned.decidedFieldIds,[first.id])
+ }
+})
+
+import {coachOpeningProgress,coachOpeningProtocolSnapshot} from '../lib/coaching/coach-opening-protocol.mjs'
+import {processCoachDraftReview,currentCoachDraftReview,normalizeMyCoachDraft} from '../lib/personal-coaching/protocol-draft.mjs'
+import {coachCourseProtocolRows,courseStageHint} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+// Run the real Director reader with only the database row and decryption
+// boundary stubbed. The review reducer, schema and projection are unchanged.
+const draftStore=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
+const readDecisions=runInNewContext('('+draftStore.slice(draftStore.indexOf('async function readDirectThematicDecisionIds'),draftStore.indexOf('export function lockedCoachDraftValue')).trim()+')',{
+ lockCoachDraft:async draft=>draft&&{state:'active',draft},unpack:row=>row.draft,
+ currentCoachDraftReview,coachCourseProtocolRows,conflict:()=>Error('DRAFT_CONFLICT')
+})
+test('missing draft or review never means zero decisions, including Business and direct Gemini setup',async()=>{
+ for(const courseSessionId of ['business_daybook_1','life_direction']){
+  const courseTemplate=thematicTemplates.find(t=>t.sessionId===courseSessionId)
+  const locale='ru',personaId='mira',courseScenarioVersion=courseTemplate.schemaVersion
+  const query=value=>readDecisions(value,null,null,courseSessionId,'synthetic',courseTemplate)
+  await assert.rejects(query({courseSessionId:'other'}),/DRAFT_CONFLICT/)
+  for(const value of [null,{courseSessionId,protocol:{turns:[]}}]){
+   const decidedFieldIds=await query(value)
+   assert.equal(decidedFieldIds,undefined)
+   const pinned={courseTemplate,decidedFieldIds}
+   const body={courseSessionId,courseScenarioVersion,personaId,locale,settings:{},consent:true,voiceConsent:true,trainingUseConsent:true}
+   const start=normalizeGeminiFreeLiveStart({...body,voiceName:lockedCoachSessionVoice(personaId,locale)},pinned)
+   const prompt=geminiFreeLiveSetup(start).systemInstruction.parts[0].text
+   assert.ok(prompt.includes(courseTemplate.fields[0].question[locale]))
+   const input={...body,openingHistory:['да','Анна','цель','спокойно','да'],message:'Я обычно начинаю с короткой прогулки.',turns:[]}
+   assert.equal(coachSessionDirective({...input,...pinned},buildCoachBehaviorPolicy(personaId,{},locale)).courseStage,undefined)
+   assert.equal(geminiFreeLiveCheckpoint(input,pinned).backgroundAccent,null)
+  }
+ }
+})
+test('a fresh assent suppresses repetition while the draft catches up and only a settled review unlocks the next stage',async()=>{
+ const courseSessionId='life_direction',courseTemplate=thematicTemplates.find(t=>t.sessionId===courseSessionId)
+ const [first,next]=courseTemplate.fields
+ const personaId='mira',courseScenarioVersion=courseTemplate.schemaVersion
+ for(const [locale,history,quote] of [
+  ['ru',['Да','Меня зовут Анна','Новая тема','Хочу поработать над целью','Спокойно','Да'],'Я хочу больше времени на прогулки.'],
+  ['en',['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes'],'I want more time for walks.'],
+  ['es',['Sí','Me llamo Ana','Un tema nuevo','Quiero trabajar en una meta','Tranquila','Sí'],'Quiero más tiempo para pasear.']
+ ]){
+  const canonical=first.question[locale],yes=history.at(-1)
+  const opening=coachOpeningProtocolSnapshot(coachOpeningProgress({turns:history,locale,personaId}))
+  const context={locale,courseSessionId,courseScenarioVersion,courseTemplate,openingHistory:history}
+  const exchange=[{role:'assistant',content:canonical},{role:'user',content:quote},
+   {role:'assistant',content:checkpointConfirmation(canonical,quote,locale)},{role:'user',content:yes},
+   {role:'assistant',content:next.question[locale]}]
+  let previous
+  for(let i=1;i<=exchange.length;i++){
+   const turns=[...history.map(content=>({role:'user',content})),...exchange.slice(0,i)]
+   if(turns.at(-1).role==='user')turns[turns.length-1]={...turns.at(-1),unanswered:true}
+   const protocol={id:'11111111-1111-4111-8111-111111111111',personaId,locale,courseSessionId,courseScenarioVersion,
+    startedAt:'2026-11-19T20:00:00.000Z',completedAt:'2026-11-19T20:03:00.000Z',durationSeconds:180,
+    goal:'',clientSummary:'',clientNextStep:'',turnLayout:'chronological',opening,turns}
+   const value=normalizeMyCoachDraft({courseSessionId,protocol},courseTemplate)
+   previous=processCoachDraftReview(value,courseTemplate,{previous,revision:i})
+   const decidedFieldIds=await readDecisions(previous,null,null,courseSessionId,protocol.id,courseTemplate)
+   assert.deepEqual(decidedFieldIds,i===5?[first.id]:[])
+   assert.equal(courseStageFocus({...context,decidedFieldIds}).fieldId,i===5?next.id:first.id)
+   if(i!==4)continue
+   const awaiting={...context,decidedFieldIds,message:yes,turns:exchange.slice(0,3)}
+   const d=coachSessionDirective(awaiting,buildCoachBehaviorPolicy(personaId,{},locale))
+   assert.equal(d.courseStage.fieldId,first.id)
+   assert.equal(d.courseStage.recentReply,true)
+   assert.match(courseStageHint(d),/Do not repeat the question/)
+   assert.equal(courseQuestionOutOfOrder(d,canonical),true)
+   assert.equal(courseQuestionOutOfOrder(d,next.question[locale]),true)
+   assert.equal(courseStageFocus({...awaiting,turns:exchange,message:quote}).recentReply,true)
+   for(const invalid of [{interrupted:true},{recognitionUncertain:true},{content:'Different echo'}]){
+    const modified=awaiting.turns.map((row,n)=>n===2?{...row,...invalid}:row)
+    assert.equal(courseStageFocus({...awaiting,turns:modified}).recentReply,undefined)
+   }
+  }
+ }
+})

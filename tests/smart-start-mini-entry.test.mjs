@@ -85,7 +85,7 @@ function runNavigationCases(){
   const rows=smartStartNavigationOptions(opts),find=id=>rows.find(row=>row.id===id);
   check(rows.length===9,"dynamic flattened registry");
   check(find("express-relax").credits===0&&find("express-relax").href.endsWith("&expressRelax=mira"),"exact same coach relax route");
-  check(find("express-coaching").kind==="written-analysis"&&find("express-coaching").credits===0,"truthful intake");
+  check(find("express-coaching").kind===(locale==="es"?"written-analysis":"session")&&find("express-coaching").credits===0,"voice admission or explicit written option");
   check(find("paid").credits===null&&find("paid").href===null,"no invented tariff or payment");
   check(find("wrong-coach").href===null&&find("external").href===null&&find("unknown").href===null,"unsafe or unknown route blocked");
   check(!find("smart-start"),"no recursion");
@@ -208,7 +208,7 @@ test('actual coach catalogue recommends an actionable matching format and preser
    if(item.href)assert.doesNotMatch(item.href,/my-coach\/programs|smart-start/)
    if(item.sessionId&&item.href)assert.equal(item.href,'/'+lang+'/coaching/sessions?coach='+id+'&goalCourse='+item.sessionId)
   }
-  const analysis=all.find(row=>row.kind==='written-analysis'&&row.href)
+  const analysis=all.find(row=>row.id==='express-coaching'&&row.href)
   if(analysis)assert.equal(smartStartRankedOptions(all,'goal',analysis.id)[0],analysis)
  }
 })
@@ -274,5 +274,40 @@ test('no ambiguous coach, fragment, wrong locale, wrong module or conflicting pr
   assert.equal(check(good,{...express,access:'paid'}).href,null)
   const lesson={id:'lesson',title:'Lesson',href:root+'?coach=mira&goalCourse=other'}
   assert.equal(check(null,{id:'course',title:'Test',priceLabel:'Free',sessions:[lesson]}).href,null)
+ }
+})
+
+import {portraitCoachChatHref} from '../lib/coaching/scenario-modules/smart-start.mjs'
+import {smartStartCatalog} from '../lib/coaching/smart-start-guide.mjs'
+
+test('Caesar and every current RU/EN coach use the common free five-minute portrait and Smart Start route',()=>{
+ for(const locale of ['ru','en','es'])for(const coachId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
+  const entry=coachCourseMenuEntries(locale,coachId,getVisibleCoachPrograms(locale).programs).find(e=>e.id==='express-relax')
+  const relaxHref=expressRelaxSessionHref(locale,coachId)
+  const args={locale,coachId,entry,relaxHref}
+  const row=smartStartCatalog(locale,coachId,null,{nativeOwner:true}).choices.find(c=>c.id==='express-relax')
+  if(locale!=='es'){
+   const url=new URL(relaxHref,'https://example.test')
+   assert.equal(url.pathname,'/'+locale+'/coaching/sessions')
+   assert.equal(url.searchParams.get('coach'),coachId)
+   assert.equal(url.searchParams.get('expressRelax'),coachId)
+   assert.equal(url.searchParams.has('coachFormat'),false)
+   assert.equal(row.href,relaxHref)
+   assert.equal(row.credits,0)
+   assert.equal(row.kind,'session')
+   assert.match(row.duration,/^5 /)
+  }else assert.equal(row.kind,'practice')
+  assert.equal(portraitCoachChatHref(args),relaxHref)
+  assert.equal(portraitCoachChatHref({...args,entry:{...entry,status:'Held'}}),null)
+  assert.equal(portraitCoachChatHref({...args,entry:{...entry,access:'paid'}}),null)
+  for(const wrong of ['/'+locale+'/coaching/sessions?coach='+coachId+'&coachFormat=express-relax',relaxHref+'&coach='+coachId,relaxHref+'&goalCourse=bad'])
+   assert.equal(portraitCoachChatHref({...args,relaxHref:wrong}),null)
+  const privateChoice=smartStartCatalog(locale,coachId,null,{nativeOwner:false}).choices.find(c=>c.id==='express-relax')
+  assert.equal(privateChoice.href,expressRelaxExercisesHref(locale,coachId))
+  if(coachId==='caesar')assert.equal(privateChoice.credits,null)
+ }
+ for(const [locale,coachId] of [['es','caesar'],['en','dion'],['ru','not-registered']]){
+  const entry={id:'express-relax',title:'Relax',program:{amount:0,available:true}}
+  assert.equal(portraitCoachChatHref({locale,coachId,entry,relaxHref:'/'+locale+'/coaching/sessions?coach='+coachId+'&expressRelax='+coachId}),null)
  }
 })

@@ -5,7 +5,6 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { verifyMyCoachGreetingJourney } from './verify-my-coach-greeting-journey.mjs'
 import { verifyMyCoachHome } from './verify-my-coach-home-entry.mjs'
-import { STANDARD_SCENARIO_GROUP, STANDARD_PROGRAM_GROUPS } from '../lib/coaching/standard-scenario-public.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.HH_PLAYWRIGHT_PACKAGE || 'playwright')
 const baselines = new URL('../docs/design/my-coach/', import.meta.url)
@@ -270,7 +269,7 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
     'Returning to Relax restores the beginning of the coach rail without a clipped first portrait')
   await page.evaluate(()=>window.scrollTo({ top: 0, behavior: 'instant' }))
   const after = await hero.boundingBox()
-  assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to All restores portrait geometry')
+  assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to Relax restores portrait geometry')
 }
 
 async function compare(page, reference, candidate, id) {
@@ -470,6 +469,7 @@ async function verifyNewsFeed(page,root,locale){
  const feed=root.locator('[data-my-coach-news-feed]')
  await feed.waitFor({state:'visible',timeout:30000})
  assert.equal(await root.locator('[data-my-coach-view="feed"]').getAttribute('aria-pressed'),'true')
+ assert.deepEqual(await feed.locator('[data-my-coach-feed-direction]').evaluateAll(nodes=>nodes.map(node=>node.dataset.myCoachFeedDirection)),['relax','business','love','magic'])
  assert.equal(await feed.locator('video').count(),0,'No feed MP4 before explicit play')
  assert.ok(await feed.locator('[data-my-coach-feed-post]').count()>=4)
  await feed.locator('[data-my-coach-feed-coach]').selectOption('mira')

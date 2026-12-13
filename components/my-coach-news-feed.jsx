@@ -87,7 +87,7 @@ export default function MyCoachNewsFeed({locale,coaches,previews,categories,topi
     <button type="button" className={styles.filterButton} aria-expanded={advanced} aria-controls="my-coach-feed-advanced" data-my-coach-feed-filter onClick={()=>setAdvanced(v=>!v)}><SlidersHorizontal size={19} aria-hidden="true"/>{c.filter}</button>
    </div>
    <div className={styles.chips} role="group" aria-label={c.direction}>
-    {['all','relax','business','love','magic'].map(id=><button type="button" key={id} aria-pressed={direction===id} onClick={()=>{setCoachId('all');onDirection(id)}}>{c[id]}</button>)}
+    {['relax','business','love','magic'].map(id=><button type="button" key={id} data-my-coach-feed-direction={id} aria-pressed={direction===id} onClick={()=>{setCoachId('all');onDirection(id)}}>{c[id]}</button>)}
    </div>
    {advanced&&<div id="my-coach-feed-advanced" className={styles.advanced}>
     <label>{c.search}<input type="search" value={search} maxLength={90} onChange={e=>{setCoachId('all');onSearch(e.target.value)}}/></label>

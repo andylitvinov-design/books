@@ -516,13 +516,14 @@ async function verifyDirectoryModeToggle(page,item,browserName){
  const mode=await page.locator('[data-my-coach-mode="ai"]').first().getAttribute('aria-pressed')==='true'?'all':'ai';
  const selector='[data-my-coach-mode="'+mode+'"]';
  const target=page.locator(selector).first();
- // Directory filters and the four approved V4 landing directions are independent.
+ // Directory filters and landing directions are independent.
  const directions=await page.locator('[data-my-coach-landing-mode]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-my-coach-landing-mode')));
- assert.deepEqual(directions,['all','relax','business','pro']);
+ assert.deepEqual(directions,['relax','business','love','magic']);
+ assert.equal(await page.locator('[data-my-coach-landing-mode="love"]').innerText(),({en:'Love',ru:'Любовь',es:'Amor'})[item.locale]);
  const activeDirection=page.locator('[data-my-coach-landing-mode][aria-pressed="true"]');
  assert.equal(await activeDirection.count(),1);
  const direction=await activeDirection.getAttribute('data-my-coach-landing-mode');
- assert.equal(direction,'all','fresh V4 landing must start with all directions');
+ assert.equal(direction,'relax','fresh My Coach landing must start with Relax');
  await target.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
  try{
   await page.waitForFunction(async selector=>{
@@ -563,7 +564,7 @@ async function verifyGenieRailArtwork(page,browserName,mode){
 // smaller prebuilt artwork; high density keeps the exact original image.
 async function verifyFeaturedCourseArtwork(page,browserName,dpr){
  for(const [id,source,hash] of [
-  ['bright-mind-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
+  ['dreams-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
   ['express-relax','reiki-approved-sunrise-v3.webp','9def1577e6b786de'],
  ]){
   const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();

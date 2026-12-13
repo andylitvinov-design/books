@@ -60,7 +60,7 @@ import {coachGreetingObjectKey} from '../lib/coaching/coach-greeting-mp3-store.m
 test('authored localized profile meditations use approved voices only and separate immutable MP3 namespace',()=>{
  for(const locale of ['ru','en','es'])for(const id of [...PUBLIC_COACH_PERSONA_IDS,...editorialCoachPreviews(locale).map(p=>p.id)]){
   const tracks=profileMeditations(locale,id)
-  assert.equal(tracks.length,1,id)
+  assert.equal(tracks.length,id==='cleopatra'?7:1,id)
   const track=tracks[0]
   assert.ok(track.title&&track.body.length>500)
   assert.equal(track.segments.length,3)
@@ -116,4 +116,25 @@ test('only localized public coach profiles are added to the ribbon suppression s
   assert.ok(pattern.test('/'+locale+'/my-coach/profile/'+id+'/'))
  }
  for(const path of ['/en/services/free-situation-review','/ru/my-coach/programs/clarity','/es/my-coach/profile','/fr/my-coach/profile/mira','/en/my-coach/profile/mira/other'])assert.equal(pattern.test(path),false)
+})
+
+test('Egyptian Practices: six distinct fixed hymns, provenance, localized stages and exact voice admission',()=>{
+ const ids=['temple-ra','temple-isis','temple-hathor','temple-osiris','temple-thoth','temple-amun-ra']
+ for(const locale of ['ru','en','es']){
+  assert.deepEqual(profileMeditations(locale,'cleopatra').slice(1).map(item=>item.id),ids)
+  const allowed=PUBLIC_COACH_PERSONA_IDS.includes('cleopatra')&&locale!=='es'&&!!approvedGeminiVoice('cleopatra',locale)
+  for(const id of ids){
+   const item=profileMeditation(locale,'cleopatra',id)
+   assert.equal(item.temple.edition,'egyptian-practices-v1')
+   assert.ok(item.temple.notice&&item.temple.prelude&&item.temple.closing&&item.temple.sourceUrl.startsWith('https://'))
+   assert.equal(item.segments.length,3)
+   assert.equal(Boolean(item.audioHref),allowed)
+   for(const part of item.segments){assert.ok(part.length<=500&&Buffer.byteLength(part)<=1600);const n=part.trim().split(/\s+/u).length;assert.ok(n>=30&&n<=60,id)}
+   assert.equal(profileMeditation(locale,'mira',id),null)
+  }
+ }
+ assert.equal(profileMeditation('fr','cleopatra','temple-ra'),null)
+ assert.equal(profileMeditation('en','cleopatra','temple-unknown'),null)
+ const ui=readFileSync(new URL('../components/my-coach-social-profile.jsx',import.meta.url),'utf8')
+ assert.ok(ui.includes('data-egyptian-practices')&&ui.includes('item.temple.prelude')&&ui.includes('item.temple.closing'))
 })

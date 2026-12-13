@@ -2344,3 +2344,6 @@
  }
 }
 .root[data-coach-written-chat="true"][data-coach-greeting-stage="session"]{--coach-dock-height:65px!important}
+
+/* Written chat remains accessible through the separate coach profile. */
+.root[data-coach-greeting-stage='introduction']:has([data-coach-portrait-feed='true'])>[data-coach-open-written-chat]{display:none!important}

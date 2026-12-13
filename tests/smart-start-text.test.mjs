@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {coachRequestSignal} from '../lib/coaching/coach-stream-client.mjs'
 import {smartStartTextTurn} from '../lib/coaching/smart-start-text.mjs'
 import {smartStartCatalog,smartStartSuggestion} from '../lib/coaching/smart-start-guide.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
@@ -117,4 +120,27 @@ test('A missing or existing Life run can only narrow a server-authorized choice'
  await assert.rejects(run(value,{options:{nativeOwner:true},input:{omitLife:true}}),/SMART_START_UNAVAILABLE/)
  await assert.rejects(run(value,{input:{omitLife:false}}),/SMART_START_INPUT_INVALID/)
  assert.deepEqual(await run(value,{options:{nativeOwner:true}}),value)
+})
+
+test('Smart Start keeps cancellation and a bounded text request on WebKit without AbortSignal.any',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-smart-guide.jsx',import.meta.url),'utf8')
+ const ask=source.slice(source.indexOf(' async function ask(event)'),source.indexOf(' const adapter='))
+ for(const reason of ['cancel','timeout']){
+  const request={current:null},deadline=new AbortController(),events=[]
+  const context={AbortController,AbortSignal:{timeout:ms=>{assert.equal(ms,22000);return deadline.signal}},
+   voice:false,consent:true,message:'Hello',turns:[],request,scope:{},accountId:'synthetic',personaId:'mira',lang:'en',
+   recovery:{headers:async()=>({})},restriction:{},alive:{current:true},w:{failed:'failed'},
+   setPending:value=>events.push(value),setProblem:value=>{if(value)events.push(value)},setSuggestion:()=>{},
+   fetch:async(_url,{signal})=>{
+    events.push('sent')
+    if(reason==='cancel')request.current.abort()
+    else deadline.abort()
+    events.push(signal.aborted)
+    throw Error('simulated abort')
+   }}
+  const submit=runInNewContext(coachRequestSignal.toString()+'\n'+ask+'\nask',context)
+  await submit({preventDefault(){},nativeEvent:{isTrusted:true}})
+  assert.deepEqual(events,[true,'sent',true,...(reason==='timeout'?['failed']:[]),false])
+  assert.equal(request.current,null)
+ }
 })
