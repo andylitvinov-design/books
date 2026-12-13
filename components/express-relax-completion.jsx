@@ -1,4 +1,5 @@
 'use client'
+import {isAttunedRelaxRatingRelease} from '@/lib/coaching/express-relax-private-rating.mjs'
 import {VARIED_REST_RELEASE,variedRestCourseCard} from '@/lib/coaching/express-relax-varied-practices.mjs'
 import {Check,ArrowRight,BookOpen,Flower2,Star} from 'lucide-react'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
@@ -79,13 +80,14 @@ export default function ExpressRelaxCompletion({spec,state,ready,onRate,onRetry,
   <section className={styles.result}><h3><Flower2 size={23} aria-hidden="true"/>{t.tension}</h3>{validTensionTopic(state.tensionTopic)&&<p className={styles.topic}>{tensionTopicLabel(state.tensionTopic,lang)}</p>}<div className={styles.meters}><Meter label={t.before} value={state.tension.before} missing={t.missing}/><ArrowRight size={23} aria-hidden="true"/><Meter label={t.after} value={state.tension.after} missing={t.missing}/></div><p className={styles.delta} data-direction={delta===null?'missing':delta<0?'lower':delta>0?'higher':'same'}>{deltaLabel}</p>{children}</section>
   <section className={styles.rating}><div><h3>{t.stars}</h3><small>{t.skip}</small></div><div className={styles.stars} role="group" aria-label={t.stars}>{[1,2,3,4,5].map(n=><button type="button" key={n} aria-label={t.rate(n)} aria-pressed={state.coachRating===n} disabled={!ready||navigationBusy} onClick={()=>onRate(n)}><Star size={28} fill={validCoachRating(state.coachRating)&&state.coachRating>=n?'currentColor':'none'} aria-hidden="true"/></button>)}</div></section>
  </>
+ const attuned=isAttunedRelaxRatingRelease(spec.releaseId)
  const continuation=<ExpressRelaxNextLesson coachId={current.coachId} locale={lang} busy={busy} compact={compact} onContinue={onContinue}/>
  return <section className={styles.root} data-express-relax-completion data-compact={compact?'true':undefined} aria-labelledby={compact?undefined:'express-relax-completion-title'} aria-label={compact?t.course:undefined}>
   {!compact&&<header className={styles.header}><div className={styles.brand}><Flower2 size={23} aria-hidden="true"/> HOLISTIC HOUSE</div><h2 id="express-relax-completion-title"><Check className={styles.check} size={32} aria-hidden="true"/>{t.done}</h2><p>{t.course} · {currentName} · {currentTitle}</p></header>}
   {!compact&&<div className={styles.position}><strong>{t.session} {position} {t.of} {total}</strong><div aria-hidden="true" className={styles.rail}>{Array.from({length:total},(_,i)=><i key={i} data-current={i===position-1?'true':undefined}/>)}</div></div>}
-  {compact?<>{continuation}<details className={styles.handoffFeedback}><summary>{handoffCopy[lang].feedback}</summary>{ratings}</details></>:ratings}
+  {compact&&!attuned?<>{continuation}<details className={styles.handoffFeedback}><summary>{handoffCopy[lang].feedback}</summary>{ratings}</details></>:ratings}
   {state.state==='saving'&&<p className={styles.status} role="status">{t.save}</p>}{state.state==='saved'&&<p className={styles.status} role="status">{t.saved}</p>}{state.state==='error'&&<div className={styles.status} role="alert">{t.error} <button type="button" disabled={navigationBusy} onClick={onRetry}>{t.retry}</button></div>}
-  {!compact&&continuation}
+  {(!compact||attuned)&&continuation}
   {!compact&&<><a className={styles.secondary} href={expressRelaxExercisesHref(lang,current.coachId)} {...linkProps}><BookOpen size={21} aria-hidden="true"/>{t.exercises}</a><a className={styles.cabinet} href={'/'+lang+'/app/portrait'} {...linkProps}>{t.cabinet}</a></>}
  </section>
 }
