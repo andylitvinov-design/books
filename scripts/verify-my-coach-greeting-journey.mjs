@@ -112,6 +112,31 @@ export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
     })
     const page=await context.newPage()
     page.on('pageerror',error=>errors.push(error.message))
+    // Owner regression: Samir's upper Chat must be a real, independent touch
+    // target, not the lower course's Express Analysis intake or a stale RSC view.
+    await page.goto(origin+'/'+locale+'/coaching/sessions?coach=genie&greetingProgram=clarity&greetingTopic=introductory',{waitUntil:'domcontentloaded',timeout:90000})
+    const shortcut=page.locator('a[data-coach-open-written-chat]')
+    await shortcut.waitFor({state:'visible',timeout:20000})
+    const href=new URL(await shortcut.getAttribute('href'),origin)
+    assert.equal(href.pathname,'/'+locale+'/coaching/sessions')
+    assert.equal(href.searchParams.get('coach'),'genie')
+    assert.equal(href.searchParams.get('entry'),'written-chat')
+    assert.equal(href.searchParams.has('greetingTopic'),false)
+    assert.equal(href.searchParams.has('express'),false)
+    assert.ok(await shortcut.evaluate(el=>{
+      const box=el.getBoundingClientRect()
+      return box.height>=44&&box.width>=44&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+    }),'Chat owns its actual mobile hit target')
+    await Promise.all([
+      page.waitForRequest(request=>request.isNavigationRequest()&&request.url()===href.href,{timeout:20000}),
+      page.waitForURL(href.href,{waitUntil:'domcontentloaded',timeout:20000}),
+      shortcut.tap(),
+    ])
+    await page.locator('[data-my-coach-live-dialogue="genie"][data-coach-written-chat="true"] [data-coach-channel-entry="written-chat"]').waitFor({state:'visible',timeout:20000})
+    assert.equal(await page.locator('[data-my-coach-greeting-gate]').count(),0)
+    assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+    assert.deepEqual(starts,[],'Opening written chat is not consent to start voice or a provider')
+    assert.deepEqual(authorizations,[])
     await page.goto(origin+path,{waitUntil:'domcontentloaded',timeout:90000})
     const signIn=page.locator('[data-coach-direct-coaching-sign-in]')
     await signIn.waitFor({timeout:20000})
@@ -378,6 +403,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const menu=menuGate.locator('[data-coach-session-menu]')
       const talk=menuGate.locator('[data-coach-profile-chat]')
       assert.equal(await menu.count(),0,'Session options must not mount automatically')
+      await menuTrigger.scrollIntoViewIfNeeded()
       const talkBefore=await talk.boundingBox()
       await menuTrigger.click()
       await menu.waitFor({state:'visible'})
@@ -386,6 +412,14 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.deepEqual(await menu.locator('[data-coach-session-option]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-session-option'))),expectedMenuIds)
       assert.equal(await menu.locator('[data-coach-session-details]').count(),0)
       assert.equal(await menu.locator('button[aria-expanded=false]').count(),expectedMenuIds.length)
+      // Compact portrait picker: readable independent Details and Choose actions, price under the title.
+      const compactRows=await menu.locator('[data-coach-session-option]').evaluateAll(rows=>rows.map(row=>{
+        const details=row.querySelector('[data-coach-session-option-details]'),label=row.querySelector('[data-coach-session-details-label]'),choose=row.querySelector('[data-coach-session-option-choose]'),price=row.querySelector('[data-coach-session-option-price]')
+        if(!details||!label||!choose||!price)return null
+        const d=details.getBoundingClientRect(),c=choose.getBoundingClientRect(),l=label.getBoundingClientRect(),p=price.getBoundingClientRect()
+        return {label:label.textContent.trim(),price:price.textContent.trim(),independent:details.contains(price)&&!choose.contains(price)&&d.right<=c.left+1,touch:d.width>=44&&d.height>=44&&c.width>=44&&c.height>=44,contained:l.right<=d.right+1&&p.right<=d.right+1&&row.scrollWidth<=row.clientWidth+1}
+      }))
+      for(const row of compactRows){assert.ok(row&&row.label&&row.price&&row.independent&&row.touch&&row.contained,'Compact Details and Choose must fit independently without clipping or moving the price into Choose')}
       const panelBefore=await menu.boundingBox(),buttonBefore=await menuTrigger.boundingBox()
       assert.ok(panelBefore.y+panelBefore.height<=buttonBefore.y+1,'Popover must open above the original CTA')
       assert.ok(panelBefore.width<await menuGate.locator('[data-coach-greeting-cinema]').evaluate(el=>el.clientWidth)*.9,'Popover must not span the full portrait')
