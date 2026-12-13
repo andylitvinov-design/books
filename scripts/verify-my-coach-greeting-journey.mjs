@@ -317,16 +317,19 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await chat.isVisible(),true)
       assert.equal(await chat.getAttribute('data-coach-selected-format'),'smart-start')
       await chat.click()
-      const smartDialog=page.locator('[data-coach-smart-start-dialog]')
+      const smartDialog=page.locator('[data-coach-smart-start-session]')
       await smartDialog.waitFor({state:'visible'})
+      assert.equal(await page.locator('[data-coach-smart-start-dialog]').count(),0)
       assert.equal(await smartDialog.locator('[data-smart-start-step]').getAttribute('data-smart-start-step'),'intent')
       const smartBefore=page.url()
+      // This public/unauthenticated journey has no approved voice; manual selection is explicit.
+      await smartDialog.locator('[data-smart-start-manual]').click()
       await smartDialog.locator('[data-smart-start-text]').fill('Express Relax')
       await smartDialog.locator('[data-smart-start-text-choose]').click()
       assert.equal(await smartDialog.locator('[data-smart-start-step]').getAttribute('data-smart-start-step'),'confirm')
       assert.ok(await smartDialog.locator('[data-smart-start-confirm]').isVisible())
       assert.equal(page.url(),smartBefore);assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
-      await page.keyboard.press('Escape');await smartDialog.waitFor({state:'hidden'})
+      await smartDialog.locator('[data-smart-start-back]').click();await smartDialog.waitFor({state:'hidden'})
       assert.equal(page.url(),smartBefore)
       const [frame,playBox,railBox,chatBox]=await Promise.all([
         profile.locator('[data-coach-greeting-media-frame]').boundingBox(),
