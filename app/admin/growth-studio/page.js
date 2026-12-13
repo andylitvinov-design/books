@@ -8,6 +8,7 @@ import {telegramPublicStatus} from '@/lib/growth-studio/telegram.mjs'
 import {uiLocaleCookie} from '@/lib/ui-locale'
 import {META_ACCOUNT_TARGETS} from '@/lib/growth-studio/meta-instagram.mjs'
 import {createInstagramLoginStore,growthInstagramLoginStatus,IG_ROUTE} from '@/lib/growth-studio/instagram-login-store.mjs'
+import {PINNED_INSTAGRAM_TARGETS,pinnedInstagramReady} from '@/lib/growth-studio/carmen-instagram-campaign.mjs'
 import {UNIFIED_ACCOUNT_TARGETS,UNIFIED_ROUTE} from '@/lib/growth-studio/meta-instagram-unified.mjs'
 import {createUnifiedStore,unifiedReady} from '@/lib/growth-studio/instagram-unified-store.mjs'
 export const dynamic = 'force-dynamic'
@@ -75,28 +76,30 @@ export default async function GrowthStudioPage({searchParams}) {
           </form>}
         </li>)}</ul>}
     </section>
-    {unified&&<section id="social-publisher-unified" aria-labelledby="instagram-unified-title">
+    <section id="social-publisher-unified" aria-labelledby="instagram-unified-title">
       <h2 id="instagram-unified-title">Social Publisher · Unified Login</h2>
       <p>{ru?'Выбери ровно тот аккаунт Instagram, который указан ниже. Права на Direct обязательны для Meta, но Social Publisher не читает и не отправляет сообщения. Подключение ничего не публикует.':'Choose the matching Instagram account. Meta requires Direct permission, but Social Publisher never reads or sends messages. Connecting does not publish.'}</p>
       {typeof notices?.instagram_unified==='string'&&notices.instagram_unified.startsWith('instagram_unified_')&&
         <p role="status">{notices.instagram_unified==='instagram_unified_connected'?(ru?'Аккаунт подтверждён.':'Account verified.'):
           notices.instagram_unified==='instagram_unified_disconnected'?(ru?'Локальное подключение удалено.':'Local connection removed.'):
           (ru?'Не удалось подтвердить действие.':'The action could not be verified.')}</p>}
-      {unifiedStorageError?<p role="status">{ru?'Хранилище подключений недоступно.':'Connection storage unavailable.'}</p>:
+      {!unified?<p>{ru?'Unified Login ещё не включён. Подготовленные аккаунты:':'Unified Login is not active. Planned accounts:'}{' '}
+        {Object.values(PINNED_INSTAGRAM_TARGETS).map(account=>'@'+account.handle).join(', ')}.</p>:
+      unifiedStorageError?<p role="status">{ru?'Хранилище подключений недоступно.':'Connection storage unavailable.'}</p>:
         <ul>{unifiedAccounts.map(account=><li key={account.targetId}>
           <b>@{UNIFIED_ACCOUNT_TARGETS[account.targetId].handle}</b>{' '}
           {account.expiresAt?<time dateTime={account.expiresAt}>{account.expiresAt.slice(0,10)}</time>:<span>{ru?'Не подключён':'Not connected'}</span>}
-          <form method="post" action={UNIFIED_ROUTE+'/connect'}>
+          {pinnedInstagramReady(account.targetId)?<form method="post" action={UNIFIED_ROUTE+'/connect'}>
             <input name="account" type="hidden" value={account.targetId}/>
             <button type="submit">{account.expiresAt?(ru?'Переподключить':'Reconnect'):(ru?'Подключить':'Connect')}</button>
-          </form>
+          </form>:<span>{' '}{ru?'Сначала подтвердите аккаунт в Meta.':'Verify this account in Meta first.'}</span>}
           {account.expiresAt&&<form method="post" action={UNIFIED_ROUTE+'/disconnect'}>
             <input name="account" type="hidden" value={account.targetId}/>
             <label><input type="checkbox" name="confirm" value="yes" required/>{ru?'Удалить локальное подключение. Доступ Meta можно отозвать в настройках Meta.':'Remove local connection. Revoke the app grant in Meta settings.'}</label>
             <button type="submit">{ru?'Отключить':'Disconnect'}</button>
           </form>}
         </li>)}</ul>}
-    </section>}
+    </section>
     <GrowthStudio initialLocale={locale} initialRecords={initialRecords} storageReady={storageReady}
       telegram={telegramPublicStatus()}/>
   </main>

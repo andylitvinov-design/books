@@ -1313,8 +1313,9 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  const calls=[]
  const session={id:'goal_result'}
  const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null,blocked={})=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
-  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},...blocked,
-  openSmartStart:()=>calls.push(['smart-start']),
+  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:false,accountId:null,...blocked,
+  openSmartStart:click=>calls.push(['smart-start',click]),
   openRelax:(click,direct)=>calls.push(['relax',click,direct]),
   selectModule:(row,click)=>calls.push([row.id,click]),router:{push:href=>calls.push([href])}
  })
@@ -1349,7 +1350,7 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  launch(false,null,'/chosen',smart)
  assert.deepEqual(calls,expected)
  launch(true,null,'/chosen',smart)
- assert.deepEqual(calls,[...expected,['smart-start']])
+ assert.deepEqual(calls,[...expected,['smart-start',true]])
  const meet=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
  assert.ok(meet)
  assert.match(meet,/onClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)
