@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {firstCoachEarlySentence,approveCoachEarlySentence} from '../lib/coaching/coach-early-speech.mjs'
-import {readCoachTurnStream} from '../lib/coaching/coach-stream-client.mjs'
+import {coachRequestSignal,readCoachTurnStream} from '../lib/coaching/coach-stream-client.mjs'
 const src=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('early Groq voice requires a complete short sentence',()=>{
   assert.equal(firstCoachEarlySentence('Мне понятно ваше желание'),'')
@@ -43,6 +43,56 @@ test('browser receives approved phrase before final reviewed result',async()=>{
   assert.deepEqual(phrases,[approved])
   assert.equal(result.approvedSpokenPrefix,approved)
   assert.equal(preview.at(-1),'')
+})
+test('a reviewed reply does not wait on a stalled stream close',async()=>{
+  let cancelled=0
+  const result={mode:'ai',message:'I hear you.'}
+  const response=new Response(new ReadableStream({
+    start(controller){controller.enqueue(new TextEncoder().encode('data: '+JSON.stringify({type:'result',result})+'\n\n'))},
+    cancel(){cancelled++;return new Promise(()=>{})}
+  }),{headers:{'Content-Type':'text/event-stream'}})
+  const reply=await Promise.race([readCoachTurnStream(response),new Promise(resolve=>setImmediate(()=>resolve(null)))])
+  assert.deepEqual(reply,result)
+  assert.equal(cancelled,1)
+  assert.equal(response.body.locked,false)
+})
+test('a deadline cancels a pending stream read and never promotes preview to an answer',async()=>{
+  const controller=new AbortController(),seen=[]
+  let cancelled=0
+  const response=new Response(new ReadableStream({
+    start(c){c.enqueue(new TextEncoder().encode('data: {"type":"delta","value":"preview"}\n\n'))},
+    cancel(){cancelled++;return new Promise(()=>{})}
+  }),{headers:{'Content-Type':'text/event-stream'}})
+  const reply=readCoachTurnStream(response,{signal:coachRequestSignal(22000,controller.signal),onPreview:x=>seen.push(x)})
+  await new Promise(resolve=>setImmediate(resolve))
+  controller.abort()
+  await assert.rejects(reply,/COACH_STREAM_ABORTED/)
+  assert.deepEqual(seen,['preview',''])
+  assert.equal(cancelled,1)
+  assert.equal(response.body.locked,false)
+})
+test('a slow model recheck releases the current turn once, then enables only future turns',async()=>{
+  const ui=src('components/my-coach-live-dialogue.jsx')
+  const body=ui.slice(ui.indexOf('  async function retryCoachModelAfterOutage()'),ui.indexOf('  // The first-party archive and provider consent'))
+  const modelProbeRef={current:{controller:null,lastAttempt:0}},calls=[],states=[]
+  let release,finish
+  const env={
+    prepareTextModel:true,authRequired:false,modelProbeRef,coachModelProbeRetryAllowed:()=>true,readiness:{status:'unavailable'},
+    setTimeout(fn,delay){assert.equal(delay,2000);release=fn},clearTimeout(){},coachRequestSignal,
+    fetch:(url,options)=>new Promise(resolve=>{calls.push([url,options.body]);finish=resolve}),
+    setReadiness:s=>states.push(s.status),setStreamingReady:s=>states.push(s)
+  }
+  const retry=new Function(...Object.keys(env),body+';return retryCoachModelAfterOutage')(...Object.values(env))
+  const turn=retry()
+  release()
+  assert.equal(await turn,false)
+  assert.equal(await retry(),false,'the same pending probe cannot run twice')
+  assert.deepEqual(states,[])
+  finish(Response.json({schema:'HH_COACHING_BRAIN_PROBE_V1',status:'verified',privacyRouting:'account_zdr_owner_confirmed'}))
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(states,['verified',true])
+  assert.equal(modelProbeRef.current.controller,null)
+  assert.deepEqual(calls,[['/api/app/my-coach/probe','{}']])
 })
 test('malformed or duplicate early events cannot start speech',async()=>{
   const phrase='Я слышу, насколько это важно для вас.'
