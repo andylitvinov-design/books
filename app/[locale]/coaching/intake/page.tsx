@@ -72,13 +72,14 @@ export default async function CoachingPage({ params, searchParams }: Props) {
   const invalidPrivateReturn = privateValue !== undefined && !privateCopyMode;
   const attempt = query?.attempt;
   const invalidAttempt = attempt !== undefined && (query?.express !== "1" || privateCopyMode || !validAnalysisAttemptId(attempt));
+  const expressVoiceEntry = query?.express === "1" && !privateCopyMode && !invalidPrivateReturn && !invalidAttempt;
   return <div className={styles.page} lang={locale}>
     <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
     <main className={styles.shell}>
       <nav className={styles.breadcrumb} aria-label={t.back}>
         <Link href={"/" + locale + "/coaching"} prefetch={false}><ArrowLeft size={16} aria-hidden="true" />{t.back}</Link>
       </nav>
-      <section className={styles.hero} aria-labelledby="coaching-page-title">
+      {!expressVoiceEntry && <section className={styles.hero} aria-labelledby="coaching-page-title">
         <div className={styles.heroCopy}>
           <p className={styles.kicker}>{t.intro}</p>
           <h1 id="coaching-page-title">{t.hero}</h1>
@@ -88,7 +89,7 @@ export default async function CoachingPage({ params, searchParams }: Props) {
         <div className={styles.heroImage}>
           <Image src="/images/holistic-house/course-start-heron.webp" alt={t.artAlt} fill priority sizes="(max-width: 680px) 100vw, 35vw" />
         </div>
-      </section>
+      </section>}
       {invalidPrivateReturn || invalidAttempt ? <p role="alert" data-coaching-invalid-private-return>{t.invalidPrivateReturn}</p>
         : <CoachingIntakeForm locale={locale} initialPrivateCopyMode={privateCopyMode} initialExpressMode={query?.express === "1" && !privateCopyMode} initialCoachId={typeof query?.coach === "string" ? query.coach : "mira"} initialAnalysisAttempt={typeof attempt === "string" ? attempt : null} />}
     </main>

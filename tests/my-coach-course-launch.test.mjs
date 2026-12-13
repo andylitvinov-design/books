@@ -360,7 +360,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
   const fixture=greetingRelaxFixture({lang,personaId,greetingStarted:false,
    openNativeVoice:(...args)=>{requests.push(args);return true}})
   const scope={quickEntry:{id:'express-relax'},quickSession:null,
-   quickHref:'/'+lang+'/my-coach/programs/express-relax?coach='+personaId,
+   quickHref:'/'+lang+'/coaching/sessions?coach='+personaId+'&expressRelax='+personaId,
    entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
    openRelax:fixture.open,selectModule:()=>assert.fail('wrong scenario'),router:{push:()=>assert.fail('Talk must not navigate to a landing')}}
   const run=(overrides={},trusted=true)=>{
@@ -385,7 +385,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
   assert.equal(fallback.calls[0].locale,lang)
   assert.equal(fallback.calls[0].startVoice,true)
  }
- assert.match(greeting,/const quickActionLabel=smartStartSelected\?[\s\S]*?quickEntry\?\.id==='express-relax'\|\|quickSession\?profileUi\.talk:/)
+ assert.match(greeting,/const quickActionLabel=smartStartSelected\?[^\n]+:\(\{ru:'Чат',en:'Chat',es:'Chat'\}\)\[lang\]/)
  assert.match(greeting,/<span>\{quickActionLabel\}<\/span>/)
  // The default is a local selection dialog, not a provider or service launch.
  let opened=0
@@ -797,7 +797,7 @@ test('immersive quick profile preserves the archived greeting and independent co
  assert.doesNotMatch(gate,/className=\{styles.profilePlayTime\}/)
  assert.match(gate,/data-coach-profile-chat[^>]*onClick=\{event=>startQuickFormat\(event.nativeEvent.isTrusted\)\}/)
  assert.match(gate,/selectedId=\{quickEntry\?\.id\} selectedSessionId=\{quickSession\?\.id\} onChoose=\{chooseQuickFormat\}/)
- assert.match(gate,/router\.push\(quickHref\)/)
+ assert.match(gate,/if\(\['express-coaching','life-coaching'\]\.includes\(quickEntry\?\.id\)\)router\.push\(quickHref\)/)
  const menu=read('components/my-coach-session-menu.jsx')
  assert.match(menu,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
  assert.match(menu,/onChoose\(id,session\.id\);close\(true\)/)
@@ -963,4 +963,40 @@ test('coach presentation defaults to free Smart Start and carries a validated so
  assert.match(catalog,/setSourceFormat\(id\)/)
  assert.match(catalog,/coachPresentationHref\(introductoryCoachHref\(selectedHref\),presentationFormat\)/)
  assert.match(read('lib/coaching/coach-profile-data.mjs'),/coachPresentationHref\(introductoryCoachHref\(href\),format\)/)
+})
+
+// All current catalogue entries and coaches share this conversation-only route.
+test('portrait Chat only resolves registered conversation routes across current formats',async()=>{
+ const {portraitCoachChatHref}=await import('../lib/coaching/scenario-modules/smart-start.mjs')
+ const {coachCourseMenuEntries}=await import('../lib/coaching/my-coach-course-menu.mjs')
+ const {getVisibleCoachPrograms}=await import('../lib/coach-program-comparison.mjs')
+ const {expressRelaxSessionHref}=await import('../lib/coaching/express-relax-completion.mjs')
+ const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
+ for(const locale of ['ru','en','es'])for(const coachId of PUBLIC_COACH_PERSONA_IDS){
+  const entries=coachCourseMenuEntries(locale,coachId,getVisibleCoachPrograms(locale).programs)
+  const root='/'+locale+'/coaching/sessions?coach='+coachId
+  for(const entry of entries){
+   const relaxHref=expressRelaxSessionHref(locale,coachId)
+   const resolve=(session=null,overrides={})=>portraitCoachChatHref({locale,coachId,entry,session,relaxHref,...overrides})
+   if(entry.sessions?.length){
+    assert.equal(resolve(),null)
+    for(const session of entry.sessions){
+     const href=resolve(session)
+     if(href)assert.equal(href,root+'&goalCourse='+session.id)
+     assert.equal(resolve({...session,id:'not-registered'}),null)
+    }
+   }else{
+    const href=resolve()
+    if(entry.id==='express-relax')assert.equal(href,relaxHref)
+    else if(entry.id==='express-coaching')assert.equal(href,locale!=='es'?entry.href:null)
+    else if(entry.id==='life-coaching'&&href)assert.equal(href,root+'&greetingProgram=clarity&start=life-coaching')
+    else assert.equal(href,null)
+    if(href)assert.ok(!href.includes('/my-coach/programs/'))
+   }
+   assert.equal(resolve(null,{entry:{...entry,href:'https://example.invalid/',sessions:undefined,status:'held'}}),null)
+  }
+ }
+ const page=read('app/[locale]/coaching/intake/page.tsx')
+ assert.match(page,/!expressVoiceEntry && <section className=\{styles.hero\}/)
+ assert.match(read('components/coaching-intake-form.tsx'),/if\(expressMode&&!expressVoiceFinished\)return <ExpressAnalysisVoicePanel/)
 })
