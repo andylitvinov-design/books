@@ -45,12 +45,14 @@ export default function MyCoachSocialProfile({locale,profile:p}){
   setFavorite(!favorite)
  }
  function selectTab(id,scroll=false){setPlaying(null);setTab(id);setAudioError(false);if(scroll)content.current?.scrollIntoView({block:'start',behavior:'instant'})}
- const narrated=p.videos.filter(item=>item.spoken&&p.stories.some(story=>story.id===item.id))
+ const narrated=p.videos.filter(item=>item.spoken&&(item.kind==='episode'||p.stories.some(story=>story.id===item.id)))
  const previews=p.videos.filter(item=>!narrated.includes(item))
  const counts={photos:p.photos.length,videos:narrated.length,stories:p.stories.length,meditations:p.meditations.length}
- function videoGallery(items){return <div className={styles.gallery}>{items.map(item=><article key={item.id} className={styles.tile}>
-     {playing===item.id&&!failed.includes(item.id)?<video src={item.src} poster={item.poster||undefined} controls autoPlay playsInline muted={!item.spoken} preload="none" aria-label={(p.stories.find(story=>story.id===item.id)?.title||c[item.kind])} onEnded={()=>setPlaying(null)} onError={()=>{setFailed(list=>[...list,item.id]);setPlaying(null)}}>{item.captions&&<track kind="captions" src={item.captions} srcLang={locale} label={locale.toUpperCase()} default/>}</video>:<><Poster src={item.poster} symbol={p.symbol}/>{!failed.includes(item.id)&&<button type="button" className={styles.play} onClick={()=>setPlaying(item.id)} aria-label={c.play+': '+(p.stories.find(story=>story.id===item.id)?.title||c[item.kind])}><Play size={24} fill="currentColor"/></button>}<span className={styles.tileLabel}>{(p.stories.find(story=>story.id===item.id)?.title||c[item.kind])}<small>{failed.includes(item.id)?c.error:item.spoken?c.narrated:c.silent}</small></span></>}
-    </article>)}</div>}
+ function videoGallery(items){return <div className={styles.gallery}>{items.map(item=>{
+  const title=item.title||p.stories.find(story=>story.id===item.id)?.title||c[item.kind]
+  return <article key={item.id} className={styles.tile}>
+     {playing===item.id&&!failed.includes(item.id)?<video src={item.src} poster={item.poster||undefined} controls autoPlay playsInline muted={!item.spoken} preload="none" aria-label={title} onEnded={()=>setPlaying(null)} onError={()=>{setFailed(list=>[...list,item.id]);setPlaying(null)}}>{item.captions&&<track kind="captions" src={item.captions} srcLang={locale} label={locale.toUpperCase()} default/>}</video>:<><Poster src={item.poster} symbol={p.symbol}/>{!failed.includes(item.id)&&<button type="button" className={styles.play} onClick={()=>setPlaying(item.id)} aria-label={c.play+': '+title}><Play size={24} fill="currentColor"/></button>}<span className={styles.tileLabel}>{title}<small>{failed.includes(item.id)?c.error:item.spoken?c.narrated:c.silent}</small></span></>}
+    </article>})}</div>}
  return <main className={styles.root} lang={locale} data-coach-social-profile={p.id}>
   <div className={styles.shell}>
    <header className={styles.header}><a className={styles.back} href={'/'+locale+'/my-coach#all-coaches'} aria-label={c.back}><ArrowLeft size={22}/></a><a className={styles.brand} href={'/'+locale+'/my-coach'}><Leaf size={22}/>Holistic House</a><span className={styles.brandPill}>My Coach</span></header>
