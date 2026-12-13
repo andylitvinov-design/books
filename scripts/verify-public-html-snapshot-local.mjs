@@ -560,6 +560,15 @@ async function verifyGenieRailArtwork(page,browserName,mode){
  assert.ok([genie256,genie512].includes(new URL(image.src).pathname),'Genie must select a verified content-addressed rail image');
  console.log(JSON.stringify({check:'public-genie-rail-responsive-artwork',browser:browserName,mode,...image}));
 }
+async function visibleFeaturedArtwork(page,id){
+ const card=page.locator('[data-my-coach-featured-course="'+id+'"]');
+ // In the hydrated catalogue the image mounts when the card enters the viewport.
+ await card.scrollIntoViewIfNeeded();
+ const image=card.locator('img').first();
+ await image.evaluate(element=>element.decode());
+ return image;
+}
+
 // Low density uses smaller prebuilt artwork; high density keeps the original.
 async function verifyFeaturedCourseArtwork(page,browserName,dpr,direction){
  for(const [courseDirection,id,source,hash] of [
@@ -567,9 +576,7 @@ async function verifyFeaturedCourseArtwork(page,browserName,dpr,direction){
   ['relax','express-relax','reiki-approved-sunrise-v3.webp','9def1577e6b786de'],
  ]){
   if(courseDirection!==direction)continue;
-  const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();
-  await img.scrollIntoViewIfNeeded();
-  await img.evaluate(el=>el.decode());
+  const img=await visibleFeaturedArtwork(page,id);
   const info=await img.evaluate(el=>({src:el.getAttribute('src'),chosen:new URL(el.currentSrc).pathname,decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,cssHeight:el.getBoundingClientRect().height,dpr:devicePixelRatio,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
   assert.equal(info.src,'/images/holistic-house/'+source);
   assert.equal(info.dpr,dpr);
@@ -584,9 +591,7 @@ async function verifyFeaturedCourseArtwork(page,browserName,dpr,direction){
  // independently pinned 384/640/original responsive artwork.
  const id='basic-coaching',source=MY_COACH_STATIC_ARTWORK.reikiWeek;
  assert.match(source,/^\/images\/holistic-house\/static-card-media\/pixel-exact-[a-f0-9]{64}\.webp$/);
- const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();
- await img.scrollIntoViewIfNeeded();
- await img.evaluate(el=>el.decode());
+ const img=await visibleFeaturedArtwork(page,id);
  const info=await img.evaluate(el=>({src:el.getAttribute('src'),srcSet:el.getAttribute('srcset'),chosen:new URL(el.currentSrc).pathname,decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,cssHeight:el.getBoundingClientRect().height,dpr:devicePixelRatio,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
  assert.equal(info.src,source);
  assert.equal(info.srcSet,null);
