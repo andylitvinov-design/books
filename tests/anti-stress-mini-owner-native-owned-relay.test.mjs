@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFileSync} from 'node:fs'
 import {attachOwnedNativeRelay,nativeOwnedRelayInput} from '../lib/coaching/owner-native-owned-relay.mjs'
+import {FRESH_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
+import {attachAntiStressNative} from '../lib/coaching/anti-stress-free-native.mjs'
+import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 
 class Socket extends EventEmitter{
  constructor(){super();this.readyState=1;this.bufferedAmount=0;this.sent=[];this.closes=0}
@@ -16,6 +19,39 @@ const cue={realtimeInput:{text:'[APPLICATION PRACTICE PACING — NOT HUMAN SPEEC
 const stop={type:'hh_native_relay_stop'}
 const begin={type:'hh_native_relay_begin'}
 const flush=async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve()}
+
+test('only the release-aware relay can carry the guided Express session',async()=>{
+ const client=new Socket(),provider=new Socket(),now=100000,owner='fixture-owner'
+ const entry={type:'hh_anti_stress_native_enter',accountId:owner,personaId:'caesar',locale:'ru',courseSessionId:'anti_stress_mini',adult:true,nonpersonalOnly:true,voiceConsent:true,scenarioReleaseId:FRESH_EXPRESS_SCENARIO_RELEASE}
+ const common={owner,program:'anti-stress',now:()=>now,schedule:()=>1,cancel:()=>{}}
+ let calls=0
+ const unexpected=()=>{calls++}
+ const legacy=attachAntiStressNative(client,{...common,deadlineAt:now+192000,uuid:()=>owner,verifyProject:unexpected,reserve:unexpected,settle:unexpected,attempt:unexpected,delivered:unexpected,openProvider:unexpected})
+ client.receive(entry)
+ await legacy.settled()
+ assert.equal(calls,0)
+ assert.deepEqual(client.sent,[{type:'hh_anti_stress_native_error'}])
+ const owned=new Socket()
+ const relay=attachOwnedNativeRelay(owned,{...common,deadlineAt:now+400000,
+  admit:async()=>({locale:entry.locale,personaId:entry.personaId,
+   token:{token:'fixture-server-token',model:'gemini-3.1-flash-live-preview',voiceName:lockedCoachSessionVoice(entry.personaId,entry.locale),courseSessionId:entry.courseSessionId,scenarioReleaseId:entry.scenarioReleaseId,sessionSeconds:300,transportSeconds:390,expiresAtMs:now+390000,connectUntilMs:now+30000},
+   finalizeServerClose:async()=>true,finalizeUnusedServerToken:async()=>true}),
+  openProvider:()=>provider})
+ owned.receive(entry)
+ await relay.settled()
+ assert.equal(owned.sent[0].session.scenarioReleaseId,FRESH_EXPRESS_SCENARIO_RELEASE)
+ assert.equal(owned.sent[0].session.sessionSeconds,300)
+ owned.receive(begin)
+ provider.emit('open')
+ assert.deepEqual(provider.sent[0].setup.contextWindowCompression,{slidingWindow:{}})
+ provider.receive({setupComplete:{}})
+ owned.receive(cue)
+ assert.deepEqual(provider.sent.at(-1),cue)
+ owned.receive(stop)
+ provider.emit('close',1000)
+ await flush()
+ assert.equal(owned.sent.at(-1).released,true)
+})
 
 test('owned relay allows existing PCM and application cues, not arbitrary setup or plain text',()=>{
  for(const v of [pcm,cue,{realtimeInput:{audioStreamEnd:true}},{clientContent:{turns:[{role:'user',parts:[{text:'[APPLICATION START EVENT — NOT HUMAN SPEECH OR CONSENT] cue'}]}],turnComplete:true}}])assert.equal(nativeOwnedRelayInput(v),true)
@@ -89,7 +125,7 @@ test('relay admission excludes semantic navigation tools while direct token rout
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(server,/navigationMode:!serverOwned&&!stagedAudition&&process\.env\.HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'/)
  assert.match(panel,/\[NATIVE_NAVIGATION_HEADER\]:NATIVE_SEMANTIC_NAVIGATION/)
- assert.match(panel,/r\.ownedRelay\?\{type:'hh_native_relay_begin'\}:geminiOwnerPracticeSetup\([^\n]+r\.token\.navigationMode\?\?null,r\.token\.transcriptionVocabularyProfile\?\?null\)/)
+ assert.match(panel,/r\.ownedRelay\?\{type:'hh_native_relay_begin'\}:geminiOwnerPracticeSetup\([^\n]+r\.token\.navigationMode\?\?null,r\.token\.transcriptionVocabularyProfile\?\?null,r\.token\.scenarioReleaseId\)/)
 })
 
 test('Harry hangup settles the exact immediate lease once, with no delayed-grant argument',async()=>{

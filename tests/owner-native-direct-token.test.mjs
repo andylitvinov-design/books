@@ -103,7 +103,8 @@ test('private ordinary mint stays closed; new owner direct route uses same-origi
  assert.match(panel,/mini\?miniTopics:topics\[program\]/)
  assert.match(panel,/ids.length>1&&<select/)
  assert.match(panel,/token.courseSessionId!==r.courseSessionId/)
- assert.match(source,/geminiOwnerPracticeWindow\(program,selection.courseSessionId,selection.personaId\)/)
+ assert.match(source,/geminiOwnerPracticeWindow\(program,selection.courseSessionId,selection.personaId,selection.scenarioReleaseId\)/)
+ assert.match(source,/geminiOwnerTransportWindow\(program,selection.courseSessionId,selection.personaId,selection.scenarioReleaseId\)/)
  assert.match(source,/reserveUnlimitedOwnerCoachingTime\(db,actor,operationId,protocolId,maxSeconds/)
  assert.doesNotMatch(source,/consumeRate|geminiLiveTokenQuota/)
  assert.match(panel,/if\(!current\(\)\|\|!r.ready/)
@@ -803,6 +804,87 @@ test('every owner-native format reserves setup/recovery margin without increasin
  assert.match(server,/reserve\(config,actor,project,program,transportSeconds\)/)
  assert.match(server,/ownerNativeMintDeadline\(grant,transportSeconds,mintNow\)/)
  assert.match(panel,/r\.attemptClock\.exhausted\(performance\.now\(\)\)/)
+})
+
+test('fresh Express locks the same five-minute clock, voice, prompt and socket for every admitted RU/EN coach',async()=>{
+ const {FRESH_EXPRESS_SCENARIO_RELEASE:scenarioReleaseId,resolveExpressScenarioRelease}=await import('../lib/coaching/express-scenario-releases.mjs')
+ const {GUIDED_IMMERSION_EXISTING_COURSE_IDS,GUIDED_IMMERSION_RELEASE}=await import('../lib/coaching/express-relax-guided-immersion.mjs')
+ const {lockedCoachSessionVoice}=await import('../lib/coaching/gemini-voice-catalog.mjs')
+ const {resolveNativeScenarioSelection}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const program='anti-stress',courseSessionId='anti_stress_mini',now=Date.now()
+ assert.equal(scenarioReleaseId,GUIDED_IMMERSION_RELEASE)
+ for(const locale of ['ru','en'])for(const personaId of GUIDED_IMMERSION_EXISTING_COURSE_IDS){
+  const selection=readAntiStressNativeEntry(JSON.stringify({type:'hh_anti_stress_native_enter',accountId:'owner',adult:true,nonpersonalOnly:true,voiceConsent:true,personaId,locale,courseSessionId,scenarioReleaseId}),'owner',program)
+  const release=resolveExpressScenarioRelease(personaId,locale,scenarioReleaseId)
+  const spec=resolveNativeScenarioSelection(selection,program)
+  assert.equal(spec.releaseId,scenarioReleaseId)
+  assert.equal(spec.version,release.protocolEdition+'-'+personaId)
+  assert.equal(spec.protocolSessionId,'express_relax_'+personaId)
+  assert.equal(spec.voicePlan.durationSeconds,300)
+  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,personaId,scenarioReleaseId),300)
+  const transportSeconds=geminiOwnerTransportWindow(program,courseSessionId,personaId,scenarioReleaseId)
+  assert.equal(transportSeconds,390)
+  const expiresAtMs=now+transportSeconds*1000
+  let calls=0,locked
+  const fetcher=async(_url,options)=>{
+   calls++
+   const body=JSON.parse(options.body)
+   assert.equal(Date.parse(body.expireTime),expiresAtMs)
+   locked=body.bidiGenerateContentSetup
+   return {ok:true,json:async()=>({name:credential})}
+  }
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,expiresAtMs+1,{now,fetcher,transportSeconds}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
+  assert.equal(calls,0)
+  const token=await issueOwnerNativeDirectToken(project,selection,program,expiresAtMs,{now,fetcher,transportSeconds})
+  assert.equal(calls,1)
+  assert.equal(token.voiceName,lockedCoachSessionVoice(personaId,locale))
+  assert.equal(token.scenarioReleaseId,scenarioReleaseId)
+  assert.equal(token.sessionSeconds,300)
+  assert.equal(token.transportSeconds,390)
+  assert.deepEqual(locked.tools,[])
+  assert.deepEqual(locked.contextWindowCompression,{slidingWindow:{}})
+  const prompt=locked.systemInstruction.parts[0].text
+  assert.match(prompt,/FIVE VERIFIED OPENING CHECKPOINTS/)
+  assert.match(prompt,/APPLICATION-TIMED RELAX/)
+  assert.doesNotMatch(prompt,/STANDALONE ANTI-STRESS MINI|RELAX CHAT DELIVERY|Never wait for a Director cue|without waiting for a Director, tool or new app cue/)
+  for(const handle of [null,'fixture-resume']){
+   const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,locale,program,courseSessionId,handle,null,personaId,null,null,token.scenarioReleaseId)
+   for(const key of ['generationConfig','realtimeInputConfig','inputAudioTranscription','outputAudioTranscription','contextWindowCompression'])assert.deepEqual(setup[key],locked[key])
+   assert.deepEqual(setup.sessionResumption,handle?{handle}:{})
+  }
+ }
+})
+
+test('guided release cannot expand other scopes, skip admission or change Caesar Mini history',async()=>{
+ const {FRESH_EXPRESS_SCENARIO_RELEASE:scenarioReleaseId,ACTIVE_EXPRESS_SCENARIO_RELEASE}=await import('../lib/coaching/express-scenario-releases.mjs')
+ const {CAESAR_MINI_PROTOCOL}=await import('../lib/coaching/caesar-mini-relax.mjs')
+ const {ATTUNED_DEPTH_RELEASE}=await import('../lib/coaching/express-relax-attuned-depth.mjs')
+ const program='anti-stress',courseSessionId='anti_stress_mini',now=Date.now()
+ const entry={type:'hh_anti_stress_native_enter',accountId:'owner',adult:true,nonpersonalOnly:true,voiceConsent:true,personaId:'caesar',locale:'ru',courseSessionId,scenarioReleaseId}
+ for(const patch of [{scenarioReleaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE},{scenarioReleaseId:ATTUNED_DEPTH_RELEASE},{locale:'es'},{voiceConsent:false},{nonpersonalOnly:false},{adult:false},{courseSessionId:'anti_stress_ground'},{accountId:'other'},{personaId:'dion'},{personaId:'cleopatra'},{personaId:'carmen'},{personaId:'diana'},{personaId:'unknown'}]){
+  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,...patch}),'owner',program))
+ }
+ for(const persona of ['dion','carmen','diana','cleopatra','unknown'])assert.throws(()=>geminiOwnerPracticeWindow(program,courseSessionId,persona,scenarioReleaseId))
+ assert.throws(()=>geminiOwnerPracticeWindow(program,'anti_stress_ground','caesar',scenarioReleaseId))
+ for(const legacy of [undefined,CAESAR_MINI_PROTOCOL.version]){
+  const selection=readAntiStressNativeEntry(JSON.stringify({...entry,scenarioReleaseId:legacy}),'owner',program)
+  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,'caesar',legacy),180)
+  assert.equal(geminiOwnerTransportWindow(program,courseSessionId,'caesar',legacy),270)
+  let calls=0
+  const fetcher=async(_url,options)=>{
+   calls++
+   const locked=JSON.parse(options.body).bidiGenerateContentSetup
+   assert.equal(locked.contextWindowCompression,undefined)
+   assert.doesNotMatch(locked.systemInstruction.parts[0].text,/FIVE VERIFIED OPENING CHECKPOINTS|APPLICATION-TIMED RELAX/)
+   return {ok:true,json:async()=>({name:credential})}
+  }
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,now+390000,{now,fetcher,transportSeconds:390}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
+  assert.equal(calls,0)
+  const token=await issueOwnerNativeDirectToken(project,selection,program,now+270000,{now,fetcher,transportSeconds:270})
+  assert.equal(calls,1)
+  assert.equal(token.scenarioReleaseId,legacy)
+  assert.equal(token.sessionSeconds,180)
+ }
 })
 
  test('session language rejects short capitalized ASR errors without inventing consent; corrected interim remains usable',async()=>{

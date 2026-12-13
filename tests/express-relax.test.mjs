@@ -11,13 +11,15 @@ import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
 import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
 import {expressRelaxScript} from '../lib/coaching/express-relax-scripts.mjs'
 test('the five-minute catalog uses only the admitted coach and language, without promoting editorial scripts',()=>{
- const coachIds=EXPRESS_RELAX_LESSONS.map(row=>row.coachId)
+ const archived=EXPRESS_RELAX_LESSONS.map(row=>row.coachId)
+ const coachIds=[...archived,'caesar']
  const admitted={id:GUIDED_IMMERSION_RELEASE,coachIds,locales:['ru','en'],durationSeconds:300}
  for(const locale of ['ru','en','es']){
   const offer=getVisibleCoachPrograms(locale).programs.find(p=>p.id==='express-relax')
   assert.equal(offer.durationMinutes,5)
   assert.equal(offer.amount,0)
-  assert.deepEqual(offer.rows.map(row=>row.coachId),coachIds)
+  assert.deepEqual(offer.rows.map(row=>row.coachId),locale==='es'?archived:coachIds)
+  assert.equal(offer.count,offer.rows.length)
   assert.deepEqual(offer.rows,getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows)
   for(const coachId of coachIds){
    const previous=variedRestCourseCard(coachId,locale),practice=guidedImmersionPractice(coachId,locale)
@@ -28,12 +30,13 @@ test('the five-minute catalog uses only the admitted coach and language, without
    }
   }
  }
- for(const coachId of ['caesar','dion','diana','cleopatra','carmen','unknown']){
+ for(const coachId of ['dion','diana','cleopatra','carmen','unknown']){
   assert.equal(expressRelaxCatalogCard(coachId,'ru',{...admitted,coachIds:[coachId]}),null)
  }
 })
-test('one course, every existing non-Caesar coach once, seven methods and 35 minutes',()=>{
- assert.deepEqual([...EXPRESS_RELAX_LESSONS.map(x=>x.coachId)].sort(),PUBLIC_COACH_PERSONA_IDS.filter(x=>x!=='caesar').sort())
+test('the approved seven-lesson Express Relax release keeps its original coach assignments and 35 minutes',()=>{
+ assert.deepEqual([...EXPRESS_RELAX_LESSONS.map(x=>x.coachId)].sort(),['alex','genie','harry','max','merlin','mira','sofia'])
+ assert.ok(EXPRESS_RELAX_LESSONS.every(x=>PUBLIC_COACH_PERSONA_IDS.includes(x.coachId)))
  assert.equal(EXPRESS_RELAX_LESSONS.length,7)
  assert.equal(new Set(EXPRESS_RELAX_LESSONS.map(x=>x.methodId)).size,7)
  assert.equal(EXPRESS_RELAX_DURATION_SECONDS,2100)
@@ -42,7 +45,7 @@ test('one course, every existing non-Caesar coach once, seven methods and 35 min
  assert.equal(expressRelaxLesson('samir'),null)
  for(const locale of ['en','ru','es']){
   const p=getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax')
-  assert.equal(p.count,7);assert.equal(p.rows.length,7)
+  assert.equal(p.count,locale==='es'?7:8);assert.equal(p.rows.length,p.count)
   assert.ok(p.rows.every(x=>x.title&&x.description))
   assert.equal(coachCourseEntryHref(locale,'express-relax','caesar'),'/'+locale+'/my-coach/programs/express-relax')
   for(const row of EXPRESS_RELAX_LESSONS){
@@ -386,7 +389,7 @@ test('Seven Arts sequence, live cue and updated distinct Max/Harry anchors',()=>
   assert.deepEqual(values('max'),max);assert.deepEqual(values('harry'),harry)
  }
  for(const locale of ['ru','en','es']){
-  assert.deepEqual(getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows.map(row=>row.title),EXPRESS_RELAX_LESSONS.map(row=>variedRestCourseCard(row.coachId,locale).title))
+  assert.deepEqual(getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows.map(row=>row.title),locale==='es'?EXPRESS_RELAX_LESSONS.map(row=>variedRestCourseCard(row.coachId,locale).title):[...order,'caesar'].map(id=>guidedImmersionPractice(id,locale).title))
   assert.ok(expressRelaxGuidance('merlin',locale,{nonpersonal:true}).includes('stage 7 of 7'))
  }
 })

@@ -19,7 +19,7 @@ import {v14LocalizedEntries} from '@/lib/app/personality-v14-localized-entry.mjs
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
 import {V14_COURSE_MODULES as modules,V14_COURSE_X,v14ReuseHistory} from '@/lib/app/personality-v14-course.mjs'
 import {v13LibraryHref,v13OwnedHistory,v13RetakeHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
-import {v13LanguagePins,v13ResumePin} from '@/lib/app/personality-v13-language.mjs'
+import {v13LanguagePins,v13AutomaticResumePin} from '@/lib/app/personality-v13-language.mjs'
 import {TestDynamics} from './test-dynamics'
 import {celebrationLessonProgress} from '@/lib/app/test-completion-celebration.mjs'
 import PersonalityStar from './personality-star'
@@ -61,7 +61,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  const activeLesson=v13Lesson(lessonNumber)
  const currentNode=useRef(null),hasScrolled=useRef(false),interacted=useRef(false)
  const availablePins=slot=>v13LanguagePins(slot.pins.filter(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[])),locale)
- const canResume=(slot,record)=>Boolean(v13ResumePin(availablePins(slot),locale,record))
+ const canResume=(slot,record)=>Boolean(v13AutomaticResumePin(availablePins(slot),locale,record))
  const cards=journeyCards(modules,progress,confirmed,slot=>availablePins(slot).length>0,false,null,slot=>hasExternalForm(slot)?{recorded:externalRecorded(journal.entries,slot)}:null,canResume)
  const current=journeyCurrent(cards)
  const selectedLesson=cards.flatMap(c=>c.lessons).find(l=>l.number===opened)
@@ -152,7 +152,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
       const record=confirmed?progress.get(s.slotId):null
       const measured=Boolean(record?.measured?.length||record?.history?.length)
       const available=confirmed&&availablePins(s).length>0
-      const status=confirmed&&canResume(s,record)?x.started:measured?x.measured:confirmed&&externalRecorded(journal.entries,s)?externalSummary.scores:record?.unverified?x.unknown:confirmed&&!available&&!hasExternalForm(s)?v.locked:null
+      const status=measured?x.measured:confirmed&&canResume(s,record)?x.started:confirmed&&externalRecorded(journal.entries,s)?externalSummary.scores:record?.unverified?x.unknown:confirmed&&!available&&!hasExternalForm(s)?v.locked:null
       return <li key={s.slotId}><span><strong>{s.name}</strong> <small>{s.tier==='A'?'Basic A':'Advanced B'}</small><small>{s.scales[locale]}</small></span>{status&&<small data-v13-measured={measured?'true':undefined} className={pathStyles.testStatus}>{measured&&<Check size={14} aria-hidden="true"/>}{status}</small>}</li>
      })}</ul><button type="button" className={pathStyles.primary+' '+pathStyles.lessonAction} data-v13-lesson-action={selected.number} disabled={busy||journeyLessonAction(selected,confirmed)==='locked'} onClick={()=>openLesson(selected)}><Flower2 size={22} aria-hidden="true"/>{v[journeyLessonAction(selected,confirmed)]}<ArrowRight size={21} aria-hidden="true"/></button></section>})()}
    </section>

@@ -20,3 +20,12 @@ test('cross-module choices stay out of the older source persona and Carmen overl
  assert.deepEqual(splitCoachModuleChoices(r,'mira',{style:'carmen',mission:'cleopatra'}),{base:{},overlays:{carmen:{style:'carmen'},cleopatra:{mission:'cleopatra'}}})
  assert.throws(()=>splitCoachModuleChoices(r,'mira',{style:'held-coach'}),/INVALID/)
 })
+
+test('voice-only approval cannot project an unapproved moving image',()=>{
+ const d=mk('voice-only',false)
+ const r=createCoachModuleRegistry([{...d,voiceRelease:{approvedBy:'owner',approvedOn:'2026-12-12',presentationVersion:d.presentationVersion,voices:d.voices}}])
+ assert.equal(r.isAdmitted(d.id),true)
+ assert.equal(r.get(d.id).motionAdmitted,false)
+ assert.deepEqual(projectCoachModuleMotion(r,{[d.id]:null}),{})
+ assert.deepEqual(projectCoachModuleMotion(r,{[d.id]:manifest()}),{})
+})

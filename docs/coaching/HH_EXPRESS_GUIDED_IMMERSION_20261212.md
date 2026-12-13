@@ -1,5 +1,15 @@
 # Twelve Arts of Relaxation — 2026-12-12 owner correction
-Status: source candidate for existing #6615; not registered or admitted. Follow #6612 and current protected production; do not run the obsolete staging helper.
+## Integrated five-minute runtime in #6615
+
+New RU and EN owner-native attempts explicitly select `FRESH_EXPRESS_SCENARIO_RELEASE`. The shared release lists eight coaches including Caesar. Chat, Smart Start, server admission, transport and journal use the selected identity. The private 180-second Mini and prior seven-lesson editions keep their original scope. The long-form edition stays unavailable for new calls. No new provider, credential, entitlement or database is required.
+
+The visible stages are the five opening questions, the practice and the return. The 300-second clock includes a 55-second closing reserve. Playback and quiet intervals determine actual practice progress. The 90-second transport allowance does not extend the on-screen practice. The native host incorporates the timed audio changes from #6612. It does not require the interim standalone routing exception from #6737.
+
+Run `node --test tests/anti-stress-mini-attuned-*.test.mjs tests/anti-stress-mini-timed-music.test.mjs tests/owner-native-direct-token.test.mjs tests/smart-start-mini-entry.test.mjs` to check the integrated path. Simulated audio and synthetic browser tests cannot verify a real device or provider. Check the protected build and served deployment separately.
+
+## Earlier design and staging notes
+
+The following historical entries describe earlier holds and timing estimates. The integrated runtime section above supersedes those entries. Do not activate the older three-block staging helper.
 
 `lib/coaching/express-relax-guided-immersion.mjs`: 12 character-specific methods, 36 localized RU/EN/ES editions, 10 connected spoken fragments per edition. No extra question or unannounced long quiet period during immersion. Mира — опора; Макс — отдых воина; Гарри — беззаботность, не переключение внимания; Самир — неторопливое сенсорное путешествие в одном пространстве; Алекс — ведомая разгрузка, не пустая пауза; София — достоинство; Мерлин — созерцание; Цезарь — отдых от контроля; Кармен — телесная свобода; Клеопатра — спокойный центр; Дион — пассивная релаксация; Диана — естественность/природа. Preserve the distinct established archetypes. Do not change voices or visual identity.
 

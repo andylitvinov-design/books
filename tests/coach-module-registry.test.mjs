@@ -14,3 +14,16 @@ test('no voices means no admission even with complete release evidence',()=>{con
 
 test('shared projections include only admitted modules and fail on missing content',()=>{const r=createCoachModuleRegistry([definition(),definition('held',{gates:{...definition().gates,runtimeWired:false}})]);assert.deepEqual(r.project(m=>m.version),{'new-coach':'test-v1'});assert.throws(()=>r.project(()=>undefined),/PROJECTION_MISSING/);assert.deepEqual(r.voiceOptions('new-coach'),['Despina']);assert.deepEqual(r.voiceOptions('held'),[])})
 test('numeric voice passport must match exact presentation version, locale and voice',()=>{const r=createCoachModuleRegistry([definition()]);const p={personaId:'new-coach',locale:'ru',voiceName:'Despina',presentationVersion:'v1'};assert.equal(r.voiceAdmission(p),'approved-live');for(const extra of [{locale:'es'},{voiceName:'Kore'},{voiceName:undefined},{presentationVersion:'v2'}])assert.equal(r.voiceAdmission({...p,...extra}),'editorial-only');assert.equal(r.voiceAdmission({...p,personaId:'mira'}),null)})
+
+test('owner voice-only release admits exact voices without inventing motion or device evidence',()=>{
+ const d=definition(),voiceRelease={approvedBy:'owner',approvedOn:'2026-12-12',presentationVersion:'v1',voices:{...d.voices}}
+ const held={...d,gates:Object.fromEntries(Object.keys(d.gates).map(k=>[k,false]))}
+ const r=createCoachModuleRegistry([{...held,voiceRelease}])
+ assert.deepEqual(r.admittedIds,[d.id]);assert.deepEqual(r.motionAdmittedIds,[])
+ assert.equal(r.get(d.id).motionAdmitted,false);assert.equal(r.get(d.id).gates.acousticReviewed,false)
+ assert.deepEqual(r.get(d.id).motionBlockedBy,Object.keys(d.gates))
+ assert.equal(r.voiceAllowed(d.id,'ru','Despina'),true);assert.equal(r.voiceAllowed(d.id,'es'),false)
+ assert.equal(r.voiceAllowed(d.id,'ru','Kore'),false)
+ assert.equal(createCoachModuleRegistry([held]).isAdmitted(d.id),false)
+ for(const invalid of [{...voiceRelease,presentationVersion:'v2'},{...voiceRelease,approvedBy:'client'},{...voiceRelease,voices:{...d.voices,es:'Kore'}},{...voiceRelease,voices:{...d.voices,ru:'Kore'}}])assert.throws(()=>createCoachModuleRegistry([{...held,voiceRelease:invalid}]),/VOICE_RELEASE_INVALID/)
+})

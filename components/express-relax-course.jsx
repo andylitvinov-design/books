@@ -1,4 +1,3 @@
-import {EXPRESS_RELAX_LESSONS} from '@/lib/coaching/express-relax.mjs'
 import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
@@ -7,10 +6,10 @@ import CourseLanding from './course-landing'
 const copy={
   "en": {
     "badge": "Free course",
-    "tagline": "Seven Arts of Relaxation",
-    "description": "Each of the seven AI coaches offers a different way to rest. A five-minute session begins with a brief conversation. The coach explains the practice and waits for your permission to begin. You can stop at any time.",
-    "program": "Seven Arts of Relaxation",
-    "subtitle": "Seven practical ways to rest, each with its own coach and technique.",
+    "tagline": "The Art of Relaxation",
+    "description": "Each AI coach offers a different way to rest. A five-minute session begins with a brief conversation. The coach explains the practice and waits for your permission to begin. You can stop at any time.",
+    "program": "The Art of Relaxation",
+    "subtitle": "Choose a coach and a way to rest.",
     "start": "Start free course",
     "open": "Open coach",
     "archive": "My relaxation notes & progress",
@@ -31,10 +30,10 @@ const copy={
   },
   "ru": {
     "badge": "Бесплатный курс",
-    "tagline": "Семь искусств расслабления",
-    "description": "У каждого из семи ИИ-коучей свой способ помочь вам отдохнуть. Пятиминутная сессия начинается с короткой беседы. Коуч объяснит практику и дождётся вашего согласия. Остановиться можно в любой момент.",
-    "program": "Семь искусств расслабления",
-    "subtitle": "Семь способов отдохнуть — у каждого свой коуч и своя техника.",
+    "tagline": "Искусство расслабления",
+    "description": "У каждого ИИ-коуча свой способ помочь вам отдохнуть. Пятиминутная сессия начинается с короткой беседы. Коуч объяснит практику и дождётся вашего согласия. Остановиться можно в любой момент.",
+    "program": "Искусство расслабления",
+    "subtitle": "Выберите коуча и подходящий способ отдохнуть.",
     "start": "Начать бесплатно",
     "open": "Открыть коуча",
     "archive": "Мои записи и прогресс релакса",
@@ -81,10 +80,10 @@ const copy={
 export default function ExpressRelaxCourse({locale='en',coach}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
  const offer=getVisibleCoachPrograms(lang).programs.find(p=>p.id==='express-relax')
- const rows=EXPRESS_RELAX_LESSONS.map(row=>{
-  const persona=getCoachPersona(row.coachId),card=offer.rows.find(item=>item.coachId===row.coachId)
-  return {id:row.id,coachId:row.coachId,methodId:card?.methodId||row.methodId,coachName:localCoachText(persona.name,lang),title:card?.title||row.title[lang],description:card?.description||row.description[lang],href:expressRelaxSessionHref(lang,row.coachId),actionLabel:t.open}
+ const rows=offer.rows.map(row=>{
+  const persona=getCoachPersona(row.coachId)
+  return {...row,id:'express_relax_'+row.coachId,coachName:localCoachText(persona.name,lang),href:expressRelaxSessionHref(lang,row.coachId),actionLabel:t.open}
  })
  const start=rows.find(row=>row.coachId===coach)??rows[0]
- return <CourseLanding lang={lang} id="express-relax" title={offer.title} badge={t.badge} tagline={t.tagline} description={t.description} price={offer.price} count={rows.length} minutes={EXPRESS_RELAX_LESSONS[0].durationSeconds/60} rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={start.href} startLabel={t.start+' · '+start.coachName} steps={t.steps} showExample archiveHref={'/'+lang+'/app/daybook?program=express-relax'} archiveLabel={t.archive}/>
+ return <CourseLanding lang={lang} id="express-relax" title={offer.title} badge={t.badge} tagline={t.tagline} description={t.description} price={offer.price} count={rows.length} minutes={offer.durationMinutes} rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={start.href} startLabel={t.start+' · '+start.coachName} steps={t.steps} showExample archiveHref={'/'+lang+'/app/daybook?program=express-relax'} archiveLabel={t.archive}/>
 }

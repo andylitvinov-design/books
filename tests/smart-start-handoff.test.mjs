@@ -1,0 +1,223 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {randomUUID} from 'node:crypto'
+import {smartStartCatalog} from '../lib/coaching/smart-start-guide.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry-public.mjs'
+import {canAutoEnterStandardScenario,standardScenarioTopic} from '../lib/coaching/standard-scenario-public.mjs'
+import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
+import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases/active.mjs'
+import {BASIC_GOAL_MEASURED_RELEASE} from '../lib/coaching/basic-coaching-measurements.mjs'
+import {clarityCourseId} from '../lib/coaching/clarity-course.mjs'
+import {ANTI_STRESS_MINI_SESSION_ID} from '../lib/coaching/anti-stress-course.mjs'
+import {createNativeAttemptClock} from '../lib/coaching/native-attempt-clock.mjs'
+import {geminiOwnerPracticeWindow} from '../lib/coaching/gemini-live-transport.mjs'
+import {FRESH_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
+import {createCoachActiveClock} from '../lib/coaching/coach-active-clock.mjs'
+import {isMyCoachProtocolId} from '../lib/personal-coaching/protocol-archive.mjs'
+
+const read=name=>readFileSync(new URL('../components/'+name+'.jsx',import.meta.url),'utf8')
+const gate=read('my-coach-greeting-gate'),live=read('my-coach-live-dialogue'),native=read('anti-stress-native-rehearsal')
+function part(source,start,stop){
+ const from=source.indexOf(start),to=source.indexOf(stop,from+start.length)
+ assert.ok(from>=0&&to>from,start)
+ return source.slice(from,to)
+}
+function visit(lang='ru',personaId='mira',extra={}){
+ const calls=[],accountId='owner',smartStartKey=personaId+':'+lang+':'+accountId,smartStartScope={key:smartStartKey}
+ const scope={nativeOwnerPending:false,primaryDisabled:true,clarityLiveReady:false,allowNewLife:true,mainEntry:{kind:"new"},lang,personaId,accountId,smartStartKey,smartStartScope,smartStartVisit:{current:smartStartScope},
+   smartStartChoices:smartStartCatalog(lang,personaId,null,{nativeOwner:lang!=='es'}).choices,smartStartAllowed:true,accountSaving:true,quickLanding:true,
+   resumeLookupReady:true,resumeBusy:false,resumeError:false,entryPending:false,entryRecoveryVisible:false,gate:{busy:false},
+   chosen:{current:false},switching:{current:false},relaxBusy:false,nativeOwner:lang!=='es',nativeClarityEntry:true,
+   selectedTopic:clarityCourseId(1),card:{runId:null},standardScenarioTopic,coachCourseEntryHref,clarityCourseId,
+   ACTIVE_CLARITY_DIALOGUE_RELEASE,BASIC_GOAL_MEASURED_RELEASE,ANTI_STRESS_MINI_SESSION_ID,
+   setSmartStartScope:()=>{},router:{push:href=>calls.push({href})},
+   onStart:intent=>{calls.push({...intent});return 'pending'},
+   setNativeRequest:request=>calls.push({...request}),nativeStartRef:{current:{start:trusted=>calls.push({trusted})}},
+   audioRun:{current:0},detachAudio:{current:()=>{}},player:{current:null},topicDialog:{current:null},
+   setAudioActive(){},setPhase(){},setPrimaryNotice(){},setSheetOpen(){},flushSync:fn=>fn(),...extra}
+ const launch=runInNewContext(part(gate,' function dismissSmartStart(',' // Keep discovery URLs')+
+   part(gate,' function openNativeVoice(',' function chooseSession(')+'\nnavigateSmartStart',scope)
+ return {launch:(id,sessionId,voice)=>launch(id,sessionId,true,voice),calls,choices:scope.smartStartChoices}
+}
+
+test('each eligible native handoff gets its own full budget and a separate explicit voice action',()=>{
+ const matches=runInNewContext(native.match(/^const matchesWindow=.*$/m)[0]+'\nmatchesWindow')
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const lang of ['ru','en']){
+   const {choices}=visit(lang,personaId)
+   for(const id of ['express-relax','life-coaching']){
+     const row=choices.find(choice=>choice.id===id)
+     if(!row?.href)continue
+     const silent=visit(lang,personaId),spoken=visit(lang,personaId)
+     assert.equal(silent.launch(id,null),true)
+     assert.equal(silent.calls.length,1)
+     assert.equal(spoken.launch(id,null,true),true)
+     assert.equal(spoken.launch(id,null,true),false)
+     const [request,activation]=spoken.calls
+     assert.equal(request.personaId,personaId)
+     assert.equal(request.topic,id==='express-relax'?ANTI_STRESS_MINI_SESSION_ID:clarityCourseId(1))
+     assert.deepEqual(activation,{trusted:true})
+     assert.notEqual(silent.calls[0].handoff,request.handoff)
+     const parked={...silent.calls[0],courseSessionId:request.topic,parked:true}
+     const args=['owner',personaId,lang,request.program,request.topic]
+     assert.equal(matches(parked,...args,request.handoff),false)
+     assert.equal(matches(parked,...args,parked.handoff),true)
+     assert.equal(matches(parked,...args),true,'ordinary explicit recovery remains possible')
+     const budget=geminiOwnerPracticeWindow(request.program,request.topic,personaId,id==='express-relax'?FRESH_EXPRESS_SCENARIO_RELEASE:undefined)
+     if(id==='express-relax')assert.equal(budget,300)
+     const navigator=createNativeAttemptClock(180),course=createNativeAttemptClock(budget)
+     navigator.start(0);navigator.pause(96000);course.start(96000)
+     assert.equal(navigator.elapsed(96000),96)
+     assert.equal(course.remaining(96000),budget)
+     assert.equal(course.elapsed(97000),1)
+   }
+ }
+ assert.match(native,/matchesWindow\(nativeWindow,accountId,personaId,locale,program,initialTopic,handoff\)/)
+ assert.match(native,/matchesWindow\(nativeWindow,accountId,personaId,locale,program,selectedTopic,handoff\)/)
+ assert.match(native,/if\(action==='restart'\)\{sessionId=crypto.randomUUID\(\)/)
+ assert.match(native,/r\.attemptClock=createNativeAttemptClock\(geminiOwnerPracticeWindow\(program,selectedTopic,r\.personaId,captureSpec\.releaseId\),r\.reviewedSave\?\.status\(\)\.elapsed\?\?0\)/)
+})
+
+test('held, stale and unconfirmed voice routes cannot open a microphone or start a course',()=>{
+ for(const lang of ['ru','en','es']){
+   const {launch,choices,calls}=visit(lang)
+   for(const row of choices.filter(row=>row.credits!==0||!row.href))assert.equal(launch(row.id,row.sessionId),false)
+   for(const args of [['smart-start',null],['express-relax','other'],['life-coaching',null,'true'],['express-coaching',null,true]])assert.equal(launch(...args),false)
+   assert.deepEqual(calls,[])
+   for(const overrides of [{entryRecoveryVisible:true},{entryPending:true},{smartStartAllowed:false},{smartStartVisit:{current:null}},{smartStartKey:'other'}]){
+     const blocked=visit(lang,'mira',overrides)
+     assert.equal(blocked.launch('express-relax',null,true),false)
+     assert.deepEqual(blocked.calls,[])
+   }
+   for(const overrides of [{card:{runId:'existing'},allowNewLife:false},{selectedTopic:clarityCourseId(2)},{nativeOwner:false},{mainEntry:{kind:'resume'}},{mainEntry:{kind:'choose'}}]){
+     const guarded=visit(lang,'mira',overrides)
+     assert.equal(guarded.launch('life-coaching',null,true),false)
+     assert.equal(guarded.launch('life-coaching',null),false)
+     assert.deepEqual(guarded.calls,[])
+   }
+   for(const id of ['express-coaching','personality-assessment']){
+     const entry=visit(lang)
+     const row=entry.choices.find(row=>row.id===id)
+     assert.equal(entry.launch(id,null),true)
+     assert.deepEqual(entry.calls,[{href:id==='express-coaching'?row.href:coachCourseEntryHref(lang,'self-discovery','mira')}])
+   }
+ }
+})
+
+test('only eligible new Life sessions are offered, never silent prior-run recovery',()=>{
+ for(const locale of ['ru','en','es'])for(const nativeOwner of [false,true])for(const allowNewLife of [false,true]){
+  const {choices}=smartStartCatalog(locale,'mira',null,{nativeOwner,allowNewLife})
+  const row=choices.find(row=>row.id==='life-coaching')
+  assert.equal(Boolean(row.href),nativeOwner&&locale!=='es'&&allowNewLife)
+  if(!row.href){assert.equal(row.credits,null);assert.ok(row.status)}
+ }
+ const gate=visit('en','mira',{quickLanding:false})
+ assert.ok(gate.launch('module_tarot_session_v1','module_tarot_session_v1'))
+ assert.equal(gate.calls[0].smartStartNew,true)
+})
+
+test('new thematic session uses fresh S00 and independent clocks even when an older matching draft exists',async()=>{
+ for(const lang of ['ru','en','es']){
+   const {choices,launch,calls}=visit(lang)
+   const row=choices.find(row=>row.href&&standardScenarioTopic(row.sessionId))
+   assert.ok(row)
+   const id=row.sessionId
+   assert.equal(launch(row.id,id,true),false)
+   assert.equal(launch(row.id,id),true)
+   assert.equal(calls.length,1)
+   const intent=calls[0]
+   assert.equal(intent.smartStartNew,true)
+   assert.equal(intent.liveConsent,false)
+   const old={id:randomUUID(),courseSessionId:id,elapsedSeconds:470},owner=intent.accountId,events=[]
+   const context={protocolOwnerRef:{current:owner},personaId:intent.personaId,clarityCourseId,clarityDay:null,initialBusinessCourseId:null,
+     businessRunId:null,courseRunId:null,goalTopic:null,clarityCourseDay:()=>false,crypto:{randomUUID},standardScenarioTopic,
+     canAutoEnterStandardScenario,freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,
+     resumeList:{owner,items:[old]},canResumeWithSelectedCoach:()=>true,restorePrivateDraft:()=>assert.fail('unexpected restore'),
+     COACH_ACQUAINTANCE_ID:'acquaintance',resolveEntry:()=>({scenarioVersion:'v1'}),draftMountedRef:{current:true},
+     setTrainingPreview(){},setFreshRecovery:value=>{context.freshRecovery=value},
+     directRecovery:{current:{prepare:async scope=>{events.push(['prepare',scope.protocolId]);return {kind:'topic',hasPreviousProtocol:true}},
+       confirm:async scope=>events.push(['confirm',scope.protocolId]),template:()=>({sessionId:id})}},
+     enterCoachingFromGreeting:(input,options)=>{
+       assert.equal(input,intent)
+       assert.equal(options.confirmedFresh,true)
+       events.push(['enter',options.recoveryProtocolId])
+       return true
+     }}
+   runInNewContext(part(live,'  function offerFreshSession(','  function enterCoachingFromGreeting('),context)
+   context.offerFreshSession(id,{intent})
+   await new Promise(resolve=>setImmediate(resolve))
+   assert.equal(context.freshRecovery.status,'ready')
+   const fresh=context.freshRecovery.scope.protocolId
+   assert.notEqual(fresh,old.id)
+   assert.deepEqual(events,[['prepare',fresh]])
+   await context.confirmFreshSession()
+   assert.deepEqual(events,[['prepare',fresh],['confirm',fresh],['enter',fresh]])
+   assert.equal(old.elapsedSeconds,470)
+   const activeClockRef={current:createCoachActiveClock()},contactClockRef={current:createCoachActiveClock()}
+   activeClockRef.current.restore(66);contactClockRef.current.restore(96)
+   const reset=part(live,'    if(intent.smartStartNew===true){','    greetingEntered.current=true')
+   const run=changes=>runInNewContext('(function(){'+reset+'return true})()',{
+     intent,id,confirmedFresh:true,recoveryProtocolId:fresh,isMyCoachProtocolId,standardScenarioTopic,courseTemplate:{sessionId:id},
+     activeCourseRunId:null,businessRunId:null,boundCourseId:null,protocolStartedRef:{current:null},sessionClockStarted:false,turnsRef:{current:[]},
+     activeClockRef,contactClockRef,setActiveSessionSeconds(){},setContactElapsedSeconds(){},...changes})
+   for(const change of [{confirmedFresh:false},{courseTemplate:null},{activeCourseRunId:'active'},{sessionClockStarted:true}]){
+     assert.equal(run(change),false)
+     assert.equal(activeClockRef.current.sample(0),66)
+   }
+   assert.equal(run({}),true)
+   assert.equal(activeClockRef.current.sample(0),0)
+   assert.equal(contactClockRef.current.sample(0),0)
+ }
+})
+
+
+test('Smart Start enters the ordinary audio-session screen directly; manual choice is explicit fallback',()=>{
+ const start=read('my-coach-smart-start'),guide=read('my-coach-smart-guide')
+ assert.match(gate,/if\(smartStartActive&&!selectedNative\)return <div/)
+ assert.match(gate,/if\(quickEntry\?\.id==='smart-start'\)\{openSmartStart\(trusted\);return\}/)
+ assert.match(start,/useState\(\(\)=>voiceAvailable\?'voice':null\)/)
+ assert.match(start,/data-coach-smart-start-session/)
+ assert.match(start,/<MyCoachMotionMedia[^>]*context="session"/)
+ assert.doesNotMatch(start,/<dialog|showModal|data-coach-smart-start-dialog/)
+ assert.match(start,/guide\?<MyCoachSmartGuide/)
+ assert.match(start,/!manualOpen&&!chosen\?/)
+ assert.match(start,/data-smart-start-manual/)
+ assert.match(guide,/<MyCoachGeminiLive/)
+ assert.match(guide,/enabled=\{consent\}/)
+ assert.match(guide,/async prepareCapture\(signal\)/)
+ assert.match(guide,/result\.available===true&&result\.model==='gemini-3\.1-flash-live-preview'&&result\.voiceWindow\?\.busy===false/)
+ assert.match(gate,/flushSync\(\(\)=>setSmartStartScope\(visit\)\)\s*smartStartRef\.current\?\.start\(true\)/)
+ assert.match(start,/guideRef\.current\?\.start\(true\)/)
+ assert.match(guide,/speech\.current\?\.startSession\(\)/)
+ assert.match(guide,/data-smart-start-clock/)
+ assert.match(guide,/if\(!receipt\.terminalVerified\)/)
+ assert.match(guide,/if\(selected\)onPick\(selected\)/)
+})
+
+
+test('Smart Start only starts immediately after explicit current-scope consent, and capture requires admission',async()=>{
+ const {captureAfterCoachVoiceAdmission}=await import('../lib/coaching/native-voice-window.mjs')
+ let captures=0,prepares=0
+ const c=new AbortController(),scope={signal:c.signal,isCurrent:()=>true,prepare:async()=>{prepares++;return true},capture:()=>++captures}
+ assert.equal(await captureAfterCoachVoiceAdmission(scope),1)
+ assert.equal(prepares,1);assert.equal(captures,1)
+ await assert.rejects(captureAfterCoachVoiceAdmission({...scope,prepare:async()=>false}),/COACH_VOICE_NOT_ADMITTED/)
+ await assert.rejects(captureAfterCoachVoiceAdmission({...scope,isCurrent:()=>false}),/COACH_VOICE_NOT_ADMITTED/)
+ let current=true
+ await assert.rejects(captureAfterCoachVoiceAdmission({...scope,isCurrent:()=>current,prepare:async()=>{current=false;return true}}),/COACH_VOICE_NOT_ADMITTED/)
+ await assert.rejects(captureAfterCoachVoiceAdmission({...scope,prepare:async()=>{c.abort();return true}}),/COACH_VOICE_NOT_ADMITTED/)
+ assert.equal(captures,1)
+ const entry=part(gate,' function openSmartStart(',' function dismissSmartStart(')
+ const actions=[],visit={current:null}
+ const make=(allowed,key)=>runInNewContext(entry+'\nopenSmartStart',{
+  smartStartAllowed:true,entryPending:false,entryRecoveryVisible:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  nativeOwnerPending:false,accessError:false,shortGreetingReveal:{current:null},clearTimeout:()=>{},audioRun:{current:0},detachAudio:{current:()=>{}},player:{current:null},
+  smartStartKey:'scope',smartStartVoiceAllowed:allowed,smartStartConsentKey:key,smartStartVisit:visit,setSmartStartConsentKey:()=>{},setAudioActive:()=>{},setPhase:()=>{},
+  flushSync:f=>f(),setSmartStartScope:s=>actions.push(['open',s.consented]),smartStartRef:{current:{start:trusted=>actions.push(['start',trusted])}}
+ })
+ make(true,'scope')(false);assert.deepEqual(actions,[])
+ make(true,'scope')(true);assert.deepEqual(actions,[['open',true],['start',true]])
+ make(true,'other')(true);assert.deepEqual(actions,[['open',true],['start',true],['open',false]])
+ make(false,'scope')(true);assert.deepEqual(actions,[['open',true],['start',true],['open',false],['open',false]])
+})

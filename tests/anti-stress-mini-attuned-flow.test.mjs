@@ -9,6 +9,7 @@ import {createNativeRehearsalCapture,nativeAttunedRelaxReviewSpec,nativeRuntimeS
 import {createNativeReviewedAutosave,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
 import {readNativeProtocolDetails} from '../lib/coaching/native-protocol-page.mjs'
+import {assertNativeJournalScenarioMarker,assertNativeJournalScopeUnchanged} from '../lib/coaching/native-journal-scope.mjs'
 import {resolveExpressScenarioRelease,EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS} from '../lib/coaching/express-scenario-releases.mjs'
 import {submitAttunedRating} from '../lib/coaching/express-relax-private-rating.mjs'
 import {createNativeCompletionGate,nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
@@ -57,7 +58,13 @@ test('every compact branch budgets entrance, actual words, pauses, replies and r
 
 function attempt(coach='mira',locale='ru'){
  const s=attunedRestScenario(coach,locale,'express'),scope=scopeFor(s)
- const spec=nativeAttunedRelaxReviewSpec(coach,locale,edition)
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{compactExpress:true,relaxPreferences:true,personaId:coach,scenarioReleaseId:edition})
+ assert.deepEqual(spec,nativeAttunedRelaxReviewSpec(coach,locale,edition))
+ assert.deepEqual(spec.stages.slice(0,5).map(x=>x.id),['contact','state','need','resource','baseline'])
+ assert.deepEqual(spec.stages.slice(0,5).map(x=>x.label),spec.fields.slice(0,5).map(x=>x.label))
+ assert.equal(spec.voicePlan.stages.at(-1).to,300)
+ assert.equal(spec.voicePlan.minPracticeSeconds,s.timing.minPracticeSeconds)
+ assert.equal(spec.voicePlan.targetPracticeSeconds,s.timing.targetPracticeSeconds)
  const cap=createNativeRehearsalCapture(scope.sessionId,spec,{attunedScope:scope})
  const gate=createNativeCompletionGate(locale,{deepRest:true}),p=cap.practicePacer
  let now=1000
@@ -155,10 +162,17 @@ test('every admitted-language coach follows the actual selected branch and the c
    assert.equal(readNativeProtocolDetails(entry).identity.scenarioReleaseId,edition)
    assert.equal(readNativeCheckpoint({...entry,text:entry.text+' extra'},spec),null)
    assert.throws(()=>nativeRehearsalJournalDraft({...shot,rows:[{...shot.rows[0],value:'unapproved'}]}))
-   assert.equal(resolveExpressScenarioRelease(id,locale,edition),null)
+   assert.equal(resolveExpressScenarioRelease(id,locale,edition).durationSeconds,300)
+   assert.equal(assertNativeJournalScenarioMarker(entry),entry)
+   assert.equal(assertNativeJournalScopeUnchanged(entries[0],entry),entry)
+   assert.ok(entry.tags.includes('express_relax_'+id))
+   assert.throws(()=>assertNativeJournalScenarioMarker({...entry,tags:[...entry.tags,'anti_stress_mini_caesar']}))
+   const pin=scenarioReleaseId=>nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{compactExpress:true,relaxPreferences:true,personaId:id,scenarioReleaseId})
+   assert.equal(readNativeCheckpoint(entry,pin(undefined)),null)
    for(const scenarioReleaseId of EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS){
-    const old=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{compactExpress:true,relaxPreferences:true,personaId:id,scenarioReleaseId})
-    assert.equal(readNativeCheckpoint(entry,old),null)
+    if(scenarioReleaseId===edition)continue
+    if(!resolveExpressScenarioRelease(id,locale,scenarioReleaseId))assert.throws(()=>pin(scenarioReleaseId))
+    else assert.equal(readNativeCheckpoint(entry,pin(scenarioReleaseId)),null)
    }
    controller.close()
   }

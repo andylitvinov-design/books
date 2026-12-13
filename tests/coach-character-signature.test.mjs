@@ -1,3 +1,4 @@
+import {EXPECTED_PUBLIC_COACH_IDS} from './fixtures/coach-roster-contract.mjs'
 import './coach-biographies.test.mjs';
 import './coach-personality-core.test.mjs'
 import './coach-personality-core-wiring.test.mjs'
@@ -7,10 +8,10 @@ import {COACH_CHARACTER_SIGNATURE,COACH_CHARACTER_SCENARIO,getCoachCharacterSign
 import {coachPersonalityTurn,coachPersonalityBaseInstruction} from '../lib/coaching/coach-personality-dialogue.mjs'
 import {withCoachLivePersonality} from '../lib/coaching/coach-personality-live.mjs'
 import {getCoachStylePassport} from '../lib/coaching/coach-style-passports.mjs'
-const ids=['mira','max','sofia','alex','merlin','harry','genie','caesar']
+const ids=EXPECTED_PUBLIC_COACH_IDS
 const langs=['ru','en','es']
-test('80 original character expressions and 240 localized variants are shared by passports and localized setup',()=>{
- assert.equal(Object.keys(COACH_CHARACTER_SIGNATURE).length,8)
+test('Ten original character expressions per coach and three localized variants each are shared by passports and localized setup',()=>{
+ assert.deepEqual(Object.keys(COACH_CHARACTER_SIGNATURE).sort(),[...ids].sort())
  for(const id of ids){
   const bank=getCoachCharacterSignature(id)
   assert.equal(bank.length,10);assert.equal(bank.filter(x=>x.early).length,4)

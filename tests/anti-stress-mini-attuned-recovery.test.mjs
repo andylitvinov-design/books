@@ -299,3 +299,28 @@ test('skipping both measurements in a resumed exercise leaves no stale number in
  assert.equal(nativeCheckpointClosed(final,n.spec),true)
  assert.doesNotMatch(final.text,/9\/10/u)
 })
+
+test('a fresh Caesar call finds a legacy Mini without changing its identity, cursor or clock',async()=>{
+ const {nativeEditionChoiceRequired}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ const {nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['en','ru']){
+  const resolve=scenarioReleaseId=>nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,
+    {personaId:'caesar',compactExpress:true,relaxPreferences:true,scenarioReleaseId})
+  const preferred=resolve(edition),legacy=resolve(undefined),id=crypto.randomUUID()
+  const cap=createNativeRehearsalCapture(id,legacy)
+  const entry={...nativeRehearsalJournalDraft({...cap.snapshot(),resumeCursor:'start_permission'},{timezone:'UTC',localDay:'2026-12-13'}),revision:1}
+  const read=previousSpec=>findNativeSessionCheckpoint({accountId:'test',spec:preferred,previousSpec,
+   fetcher:async()=>({entries:[entry],nextCursor:null})})
+  const r=await read(legacy)
+  assert.equal(r.kind,'resume')
+  assert.equal(r.scenarioReleaseId,undefined)
+  assert.equal(nativeEditionChoiceRequired(r,preferred,legacy),true)
+  assert.equal(readNativeCheckpoint(entry,preferred),null)
+  assert.ok(readNativeCheckpoint(entry,legacy))
+  assert.equal(legacy.voicePlan.durationSeconds,180)
+  assert.equal(preferred.voicePlan.durationSeconds,300)
+  assert.ok(entry.tags.includes('anti_stress_mini_caesar'))
+  assert.ok(!entry.tags.includes('express_relax_caesar'))
+  await assert.rejects(()=>read({...legacy,version:'unknown'}),/RELAX_RESUME_SCOPE/)
+ }
+})

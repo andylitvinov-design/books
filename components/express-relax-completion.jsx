@@ -31,7 +31,7 @@ export function ExpressRelaxNextLesson({coachId,locale='en',busy=false,onContinu
  // A real button has no independent href or automatic microphone start.
  const continueButton=(label,marker,ariaLabel)=> <button type="button" className={styles.primary} {...marker} aria-label={ariaLabel} disabled={busy} aria-disabled={busy||undefined} onClick={onContinue}>{label}<ArrowRight size={21} aria-hidden="true"/></button>
  if(compact){
-  const model=expressRelaxCompletion(coachId),h=handoffCopy[locale]
+  const model=expressRelaxCompletion(coachId,locale,releaseId),h=handoffCopy[locale]
   if(!model||!h)return null
   const next=target.kind==='next',label=next?h.continue(locale==='ru'?expressRelaxRussianCoachName(target.coachId,target.name):target.name):t.results
   const progressLabel=t.session+' '+model.position+' '+t.of+' '+model.total
@@ -64,9 +64,10 @@ export function ExpressRelaxNextLesson({coachId,locale='en',busy=false,onContinu
  </section>
 }
 export default function ExpressRelaxCompletion({spec,state,ready,onRate,onRetry,children,compact=false,navigationBusy=false,onContinue}){
- const model=expressRelaxCompletion(spec.coachId),lang=copy[spec.locale]?spec.locale:'en',t=copy[lang]
+ const model=expressRelaxCompletion(spec.coachId,spec.locale,spec.releaseId),lang=copy[spec.locale]?spec.locale:'en',t=copy[lang]
  if(!model)return null
  const {current,position,total}=model
+ const exercisesHref=expressRelaxExercisesHref(lang,current.coachId)
  const currentName=localCoachText(getCoachPersona(current.coachId)?.name,lang)
  const attuned=isAttunedRelaxRatingRelease(spec.releaseId)
  const currentTitle=attuned?guidedImmersionPractice(current.coachId,lang)?.title:spec.releaseId===VARIED_REST_RELEASE?variedRestCourseCard(current.coachId,lang)?.title||current.title[lang]:current.title[lang]
@@ -88,6 +89,6 @@ export default function ExpressRelaxCompletion({spec,state,ready,onRate,onRetry,
   {compact&&!attuned?<>{continuation}<details className={styles.handoffFeedback}><summary>{handoffCopy[lang].feedback}</summary>{ratings}</details></>:ratings}
   {state.state==='saving'&&<p className={styles.status} role="status">{t.save}</p>}{state.state==='saved'&&<p className={styles.status} role="status">{t.saved}</p>}{state.state==='error'&&<div className={styles.status} role="alert">{t.error} <button type="button" disabled={navigationBusy} onClick={onRetry}>{t.retry}</button></div>}
   {(!compact||attuned)&&continuation}
-  {!compact&&<><a className={styles.secondary} href={expressRelaxExercisesHref(lang,current.coachId)} {...linkProps}><BookOpen size={21} aria-hidden="true"/>{t.exercises}</a><a className={styles.cabinet} href={'/'+lang+'/app/portrait'} {...linkProps}>{t.cabinet}</a></>}
+  {!compact&&<>{exercisesHref&&<a className={styles.secondary} href={exercisesHref} {...linkProps}><BookOpen size={21} aria-hidden="true"/>{t.exercises}</a>}<a className={styles.cabinet} href={'/'+lang+'/app/portrait'} {...linkProps}>{t.cabinet}</a></>}
  </section>
 }

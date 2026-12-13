@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {getVisibleCoachPrograms,getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
+import {getVisibleCoachPrograms,getDiscoverableCoachPrograms,getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
 import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
 import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
 import {coachCourseLaunchHref} from '../lib/coach-course-launch.mjs'
@@ -11,11 +11,11 @@ import {ANTI_STRESS_MINI_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
-import {compactCoachMenuDisplay} from '../lib/coaching/my-coach-compact-menu-display.mjs'
+import {compactCoachMenuDisplay,compactCoachMenuPriceNote} from '../lib/coaching/my-coach-compact-menu-display.mjs'
 
 const expected={
- en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
- ru:{'express-relax':'7 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий','erotic-fantasies':'8 сессий · по 25 мин'},
+ en:{'express-relax':'8 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
+ ru:{'express-relax':'8 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий','erotic-fantasies':'8 сессий · по 25 мин'},
  es:{'express-relax':'7 sesiones · 5 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones','erotic-fantasies':'8 sesiones · 25 min por sesión'}
 }
 test('each visible course has accurate localized count and per-session duration, without claiming fixed self-study sessions',()=>{
@@ -23,7 +23,7 @@ test('each visible course has accurate localized count and per-session duration,
   const programs=getVisibleCoachPrograms(lang).programs
   for(const p of programs)assert.equal(coachCourseSessionSummary(lang,p),expected[lang][p.id],lang+': '+p.id)
   // Express Relax is staged separately; the dropdown must be ready once its registered course is visible.
-  assert.equal(coachCourseSessionSummary(lang,{id:'express-relax',count:7}),expected[lang]['express-relax'])
+  assert.equal(coachCourseSessionSummary(lang,{id:'express-relax',count:lang==='es'?7:8}),expected[lang]['express-relax'])
  }
 })
 test('unconfigured future courses never inherit a generic coach timer',()=>{
@@ -33,13 +33,13 @@ test('unconfigured future courses never inherit a generic coach timer',()=>{
 test('catalog card displays the canonical session metadata under its localized title',()=>{
  const source=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
  const menu=source.slice(source.indexOf('data-my-coach-program-panel'),source.indexOf('data-my-coach-open-feed'))
- assert.match(menu,/<strong>\{label\}<\/strong><small>\{p\.sessionSummary\}<\/small>/)
+ assert.match(menu,/<strong>\{label\}<\/strong><small>\{href\?p\.sessionSummary:p\.coachStatuses\?\.\[selected\.id\]\|\|p\.status\|\|courseCopy\.soon\}<\/small>/)
  assert.match(menu,/aria-label=\{label\+' · '\+p\.sessionSummary\}/)
 })
 
 test('localized server projection preserves every visible and validated legacy card, price and exact launch route',()=>{
  for(const lang of ['en','ru','es']){
-  const expected=getVisibleCoachPrograms(lang).programs.filter(p=>p.id!=='acquaintance')
+  const expected=getDiscoverableCoachPrograms(lang).programs.filter(p=>p.id!=='acquaintance')
   const plain=getMyCoachCatalogData(lang)
   assert.deepEqual(plain.legacyOptions,[])
   assert.deepEqual(plain.courseOptions.map(p=>p.id),expected.map(p=>p.id))
@@ -72,7 +72,7 @@ test('localized server projection preserves every visible and validated legacy c
  }
 })
 
-test('public Seven Arts duration comes from current live timing without changing legacy Mini or Caesar',()=>{
+test('fresh public course includes Caesar in RU/EN without changing legacy Mini timing',()=>{
  assert.equal(EXPRESS_RELAX_LIVE_COACH_IDS.length,7)
  assert.equal(EXPRESS_RELAX_LIVE_TIMING.durationSeconds,300)
  for(const id of EXPRESS_RELAX_LIVE_COACH_IDS)assert.equal(expressTimingForCoach(id).durationSeconds,300)
@@ -80,11 +80,11 @@ test('public Seven Arts duration comes from current live timing without changing
  assert.equal(ANTI_STRESS_MINI_SECONDS,180)
  for(const locale of ['en','ru','es']){
   const offer=publicCoachOffer(locale,'express-relax')
-  assert.equal(offer.count,EXPRESS_RELAX_LIVE_COACH_IDS.length)
+  assert.equal(offer.count,locale==='es'?7:8)
   assert.equal(offer.durationMinutes,EXPRESS_RELAX_LIVE_TIMING.durationSeconds/60)
-  assert.equal(offer.count*offer.durationMinutes,35)
+  assert.equal(offer.count*offer.durationMinutes,locale==='es'?35:40)
   assert.equal(coachCourseSessionSummary(locale,offer),expected[locale]['express-relax'])
-  assert.equal(coachCourseSessionSummary(locale,{id:'express-relax',count:7}),expected[locale]['express-relax'])
+  assert.equal(coachCourseSessionSummary(locale,{id:'express-relax',count:locale==='es'?7:8}),expected[locale]['express-relax'])
  }
 })
 
@@ -99,7 +99,7 @@ test('both compact session selectors show localized catalog prices without openi
   assert.equal(rows[0].priceLabel,free)
   assert.equal(rows[0].duration,'20 '+({ru:'мин',en:'min',es:'min'}[lang]))
   assert.equal(rows[1].priceLabel,programs.find(p=>p.id==='express-relax').price)
-  assert.equal(rows[2].priceLabel,null)
+  assert.equal(rows[2].priceLabel,free)
   assert.equal(rows[2].href,null)
   assert.equal(rows[3].priceLabel,programs.find(p=>p.id==='basic-coaching').price)
   for(const row of rows.slice(4,COACH_MENU_IDS.length)){
@@ -123,31 +123,37 @@ test('both compact session selectors show localized catalog prices without openi
  assert.match(picker,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
 })
 
-test('portrait picker separates session duration from free, estimated per-session and pending prices in three locales',()=>{
+test('portrait picker uses the introductory credit tariff without enabling held programs in three locales',()=>{
  for(const lang of ['en','ru','es']){
   const rows=coachCourseMenuEntries(lang,'harry',getVisibleCoachPrograms(lang).programs)
   const displays=rows.map(row=>compactCoachMenuDisplay(lang,row))
   for(const i of [0,1,3]){
    assert.equal(displays[i].estimated,false)
-   assert.match(displays[i].price,/^0 .*€0$/)
+   assert.match(displays[i].price,/^0 (credits|кредитов|créditos)$/)
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
   }
   assert.equal(displays[2].estimated,false)
-  assert.doesNotMatch(displays[2].price,/€|\d/)
+  assert.equal(displays[2].price,displays[1].price)
+  assert.ok(rows[2].status)
   assert.equal(rows[2].href,null)
-  for(const [i,amount] of [[4,1.67],[5,2.5]]){
-   const money=new Intl.NumberFormat(lang==='en'?'en-IE':lang,{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(amount)
+  for(const i of [4,5]){
    assert.equal(displays[i].estimated,true)
-   assert.ok(displays[i].price.includes('≈'+money))
-   assert.ok(displays[i].price.startsWith('—'))
+   assert.equal(displays[i].price,({en:'1 session — 10 credits',ru:'1 сессия — 10 кредитов',es:'1 sesión — 10 créditos'})[lang])
+   assert.doesNotMatch(displays[i].priceNote,/[$€]/)
+   assert.ok(rows[i].status)
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
   }
-  assert.equal(compactCoachMenuDisplay(lang,{id:'unknown',count:1,program:{amount:15},priceLabel:'€15'}).estimated,false)
-  assert.doesNotMatch(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,/€0/)
+  assert.equal(compactCoachMenuDisplay(lang,{id:'new-paid',count:1,program:{id:'new-paid',amount:15}}).estimated,true)
+  for(const display of displays)assert.doesNotMatch(display.price+' '+display.priceNote,/[$€]/)
+  assert.doesNotMatch(compactCoachMenuPriceNote(lang),/[$€]/)
+  assert.equal(compactCoachMenuDisplay(lang,{id:'unknown',count:1}).estimated,false)
+  assert.doesNotMatch(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,/^0 /)
  }
  const css=readFileSync(new URL('../components/my-coach-session-menu.module.css',import.meta.url),'utf8')
  assert.match(css,/\.panel\{[^}]*bottom:calc\(100% \+ 10px\);left:0;width:min\(360px,174%,calc\(100vw - 40px\)\)/)
- assert.match(css,/\.option\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(72px,26%\)/)
+ assert.match(css,/\.option\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(76px,26%\)/)
  assert.match(css,/\.choose\{[^}]*min-height:44px/)
+ assert.match(css,/\.choosePill\{[^}]*white-space:nowrap/)
+ assert.match(css,/\.panel\{[^}]*-webkit-text-size-adjust:100%;text-size-adjust:100%/)
  assert.match(css,/\.scroll\{[^}]*max-height:min\(54dvh,365px\);overflow:auto/)
 })
