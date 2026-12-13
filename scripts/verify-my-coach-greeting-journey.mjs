@@ -175,6 +175,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
   const requests = []
   const starts = []
   const sessionAudioRequests=[]
+  const practiceAudioRequests=[]
   const acquaintancePreviews=[]
   const voice = []
   const errors = []
@@ -215,6 +216,12 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         if (['7','8','9','11','12','13','14'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') sessionAudioRequests.push(url.pathname+url.search)
         await recordingReady
         return route.fulfill({contentType:'audio/wav',body:greetingWav(['7','8','9','11','12','13','14'].includes(url.searchParams.get('v'))?4:12)})
+      }
+      if(url.pathname.startsWith('/api/coaching/profile-meditation/')){
+        practiceAudioRequests.push(url.pathname+url.search)
+        assert.equal(url.searchParams.get('cached'),'1','Automatic practice navigation may only request stored audio')
+        assert.equal(url.searchParams.get('edition'),'profile-meditation-v2')
+        return route.fulfill({status:404,json:{error:'PRACTICE_AUDIO_UNAVAILABLE'}})
       }
       if (!url.pathname.startsWith('/api/')) return request.method()==='GET'?route.continue():route.abort()
       requests.push(url.pathname + url.search)
@@ -289,7 +296,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),null)
       assert.equal(await quick.getAttribute('aria-hidden'),'true')
       assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')
-      // Owner 11 Dec: centered icon-only Play, avatar profile and upper Replay,
+      // Owner 13 Dec: centered Play, avatar profile, Coach / Practice switch,
       // independent conversation entry and original hidden course offers.
       const profile=page.locator('[data-coach-profile-v2="true"]')
       await profile.waitFor({state:'visible'})
@@ -369,12 +376,31 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
           send('touchend',[],[end])
         },{dx,dy})
       }
-      await profile.locator('[data-coach-portrait-view="practice"]').click()
+      await profile.locator('[data-coach-portrait-view="practice"]:enabled').click()
       await profile.locator('[data-coach-practice-panel]').waitFor()
       assert.equal(await profile.locator('[data-coach-portrait-view="practice"]').getAttribute('aria-pressed'),'true')
       assert.equal(await profile.locator('[data-coach-profile-chat]').count(),0)
+      const practiceAudio=profile.locator('[data-coach-practice-panel] audio')
+      if(profileLanguage!=='es'){
+        await practiceAudio.waitFor({state:'attached'})
+        await page.waitForFunction(()=>document.querySelector('[data-coach-practice-panel] audio')?.getAttribute('src')?.includes('/merlin/rest-01?edition=profile-meditation-v2&cached=1'))
+      }else assert.equal(await profile.locator('[data-coach-practice-play]').isDisabled(),true)
+      for(const destination of ['harry',personaId]){
+        const current=page.locator('[data-coach-portrait-mode="practice"]')
+        pendingDraftCoach=destination
+        await dispatchSwipe(current.locator('[data-coach-greeting-portrait-space]'),8,destination==='harry'?-120:120)
+        await page.waitForURL(url=>url.searchParams.get('coach')===destination&&url.hash.includes('practice'))
+        const next=page.locator('[data-my-coach-greeting-gate="'+destination+'"] [data-coach-portrait-mode="practice"]')
+        await next.locator('[data-coach-practice-panel]').waitFor()
+        assert.equal(await next.locator('[data-coach-practice-panel] audio').count(),1)
+        if(profileLanguage!=='es')await page.waitForFunction(id=>document.querySelector('[data-coach-practice-panel] audio')?.getAttribute('src')?.includes('/'+id+'/rest-01?edition=profile-meditation-v2&cached=1'),destination)
+        else assert.equal(await next.locator('[data-coach-practice-play]').isDisabled(),true)
+        activeDraftCoach=destination;pendingDraftCoach=null
+      }
+      assert.ok(practiceAudioRequests.every(path=>path.includes('cached=1')))
       await profile.locator('[data-coach-portrait-view="coach"]').click()
       await profile.locator('[data-coach-greeting-play]').waitFor()
+      assert.equal(await profile.locator('[data-coach-practice-panel] audio').count(),0)
       let activeCoach=personaId
       for(const [mode,direction,destination] of [['arrow','next','harry'],['arrow','previous',personaId],['swipe','next','harry'],['swipe','previous',personaId],['vertical','next','harry'],['vertical','previous',personaId]]){
         const portrait=page.locator('[data-my-coach-greeting-gate="'+activeCoach+'"]')

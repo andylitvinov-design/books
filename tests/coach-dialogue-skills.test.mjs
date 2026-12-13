@@ -172,7 +172,7 @@ test('coach settings opens a shared quick editor and retains all three accessibl
  assert.match(editor,/data-coach-settings-advanced aria-expanded=\{advanced\}/)
  assert.match(editor,/hidden=\{panel&&!advanced\}/)
  assert.match(editor,/archiveOnly:true/)
- assert.match(gate,/allowVoicePreview=\{phase!==\x27playing\x27&&!audioActive\}/)
+ assert.match(gate,/allowVoicePreview=\{!practiceMode&&phase!==\x27playing\x27&&!audioActive\}/)
  assert.match(modalCss,/\.quickSlider input::-webkit-slider-thumb/)
  assert.match(modalCss,/background:linear-gradient\(105deg,#ffe292,#ffbf32\)/)
  assert.match(editor,/role="tablist"/)

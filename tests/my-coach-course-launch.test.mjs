@@ -866,7 +866,7 @@ test('News Feed presentation returns to the feed without changing bound or activ
  }
  const dialogue=read('components/my-coach-live-dialogue.jsx');assert.match(dialogue,/data-coach-feed-back=/);assert.match(dialogue,/showCoachProfile&&!entryRecoveryVisible&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId/);assert.match(dialogue,/onClick=\{navigateBackToCoaches\}/)
  assert.match(read('components/my-coach-news-feed.jsx'),/coachFeedProfileHref\(coachSessionHref\(locale,item.coachId\)\)/)
- assert.match(read('components/my-coach-greeting-gate.jsx'),/router\.push\(isCoachFeedOrigin\(/)
+ assert.match(read('components/my-coach-greeting-gate.jsx'),/router\.push\(portraitFeed\?practice\.nextHref\(destination,nextId\):isCoachFeedOrigin\(/)
 })
 
 
