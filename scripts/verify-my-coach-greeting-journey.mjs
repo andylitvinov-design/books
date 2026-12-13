@@ -403,6 +403,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const menu=menuGate.locator('[data-coach-session-menu]')
       const talk=menuGate.locator('[data-coach-profile-chat]')
       assert.equal(await menu.count(),0,'Session options must not mount automatically')
+      await menuTrigger.scrollIntoViewIfNeeded()
       const talkBefore=await talk.boundingBox()
       await menuTrigger.click()
       await menu.waitFor({state:'visible'})
