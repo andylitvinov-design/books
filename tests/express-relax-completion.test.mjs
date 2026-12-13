@@ -94,8 +94,10 @@ test('next lesson stays inside feedback and is reused only on terminal Express p
  const feedback=ui.slice(ui.indexOf('export default function ExpressRelaxCompletion'))
  assert.ok(feedback.indexOf('className={styles.rating}')>=0)
  assert.ok(feedback.indexOf('<ExpressRelaxNextLesson coachId={current.coachId}')>feedback.indexOf('className={styles.rating}'))
- assert.ok(feedback.includes('compact?<>{continuation}'))
- assert.ok(feedback.includes('!compact&&continuation'))
+ assert.ok(feedback.includes('compact&&!attuned?<>{continuation}'))
+ assert.ok(feedback.includes('releaseId={spec.releaseId}'))
+ assert.ok(feedback.includes('(!compact||attuned)&&continuation'))
+ assert.ok(feedback.indexOf('(!compact||attuned)&&continuation')>feedback.indexOf('className={styles.rating}'))
  assert.ok(privateLive.includes("completionCoachId={terminal&&searchParams?.get('expressRelax')===personaId?personaId:undefined}"))
  assert.ok(result.includes("busy={status==='busy'||status==='error'}"))
 })
@@ -177,4 +179,39 @@ test('express practice handoff bypasses generic goal Daybook without granting se
  const hub=readFileSync(new URL('../components/app/express-relax-daybook.jsx',import.meta.url),'utf8')
  assert.ok(native.includes("spec?.protocolCourseId==='express-relax'&&spec.coachId===personaId?expressRelaxPracticeCourseHref"))
  assert.ok(native.includes("action==='exercises'?expressPracticeHref"));assert.ok(hub.includes('data-express-practice-node'));assert.ok(hub.includes('data-express-practice-start'));assert.ok(hub.includes('practiceNumber={number}'))
+})
+
+import {FRESH_EXPRESS_SCENARIO_RELEASE as fresh} from '../lib/coaching/express-scenario-releases.mjs'
+import {guidedImmersionPractice} from '../lib/coaching/express-relax-guided-immersion.mjs'
+
+test('the current guided course follows the same coach from landing to the final handoff, independently of archived lessons',()=>{
+ const order=[...EXPRESS_RELAX_LESSONS.map(lesson=>lesson.coachId),'caesar']
+ for(const locale of ['ru','en'])for(const [i,coachId] of order.entries()){
+  const model=expressRelaxCompletion(coachId,locale,fresh)
+  assert.equal(model.position,i+1)
+  assert.equal(model.total,8)
+  assert.equal(model.current.title[locale],guidedImmersionPractice(coachId,locale).title)
+  assert.equal(model.current.durationSeconds,300)
+  const target=expressRelaxCompletionTarget(locale,coachId,fresh)
+  if(coachId==='caesar'){
+   assert.equal(model.current.id,'express_relax_caesar')
+   assert.equal(model.next,null)
+   assert.deepEqual(target,{kind:'results',href:'/'+locale+'/app/daybook?program=express-relax'})
+   assert.equal(expressRelaxExercisesHref(locale,coachId),null)
+   continue
+  }
+  const next=order[i+1]
+  assert.equal(target.coachId,next)
+  assert.equal(target.href,expressRelaxSessionHref(locale,next))
+  assert.equal(target.position,i+2)
+  assert.equal(target.total,8)
+  assert.equal(target.title,guidedImmersionPractice(next,locale).title)
+  assert.equal(target.minutes,5)
+  if(next==='caesar')assert.ok(target.portrait.endsWith('/caesar-emblem.svg'))
+ }
+ assert.equal(expressRelaxRussianCoachName('caesar','Цезарь'),'Цезарем')
+ assert.equal(expressRelaxSessionHref('es','caesar'),null)
+ assert.equal(expressRelaxCompletionTarget('es','caesar',fresh),null)
+ assert.equal(expressRelaxCompletionTarget('ru','merlin').kind,'results')
+ assert.equal(expressRelaxCompletionTarget('ru','caesar','unknown'),null)
 })

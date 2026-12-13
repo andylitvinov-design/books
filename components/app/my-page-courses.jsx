@@ -1,4 +1,5 @@
 'use client'
+import {expressRelaxCatalogIds} from '@/lib/coaching/express-relax-catalog.mjs'
 import {useEffect,useMemo,useState} from 'react'
 import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseTitle,coachCourseDetailsHref,coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import Link from 'next/link'
@@ -108,7 +109,7 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
  const available=[
   ...COACH_COURSE_IDS.map(id=>({
    key:'new:'+id,title:id==='self-discovery'?assessment.self:coachCourseTitle(id,lang),
-   detail:id==='self-discovery'?assessment.lessons:sessionDescription(coachCourseDefinition(id).sessionCount),href:coachCourseEntryHref(lang,id),
+   detail:id==='self-discovery'?assessment.lessons:sessionDescription(id==='express-relax'?expressRelaxCatalogIds(lang).length:coachCourseDefinition(id).sessionCount),href:coachCourseEntryHref(lang,id),
    action:id==='self-discovery'?labels.manage:entryAction[id]?.[lang]||labels.start,details:coachCourseDetailsHref(lang,id),Icon:id==='goal'?Target:id==='clarity'||id==='acquaintance'?MessageCircle:BookOpen
   })),
   {key:'new:business-efficiency',art:'business',title:assessment.business,detail:assessment.detail,href:programDaybookPath(lang,'business-efficiency'),action:labels.manage,Icon:Briefcase},

@@ -242,6 +242,40 @@ test('ordinary coaching and Tarot keep natural wording but never confirm a jumpe
  }
 })
 
+test('a Tarot checkpoint without its trailing invitation still belongs to the authored stage in text and Live',()=>{
+ const courseSessionId='module_tarot_session_v1'
+ const courseTemplate=thematicTemplates.find(t=>t.sessionId===courseSessionId)
+ const [first,goal,spread,cards]=courseTemplate.fields
+ for(const [locale,openingHistory,prior,message,reflection] of [
+  ['ru',['да','Анна','цель','спокойно','да'],'Я хочу разобраться с работой.','Я хочу изменить отношение к работе.','Вы упомянули «работу».'],
+  ['en',['yes','Anna','goal','calm','yes'],'I would like to understand more about my work.','I want to change my attitude towards work.','Your work is important to you.'],
+  ['es',['sí','Ana','meta','tranquila','sí'],'Quiero entender mi trabajo.','Quiero cambiar mi actitud hacia el trabajo.','Quieres entender tu trabajo.']
+ ]){
+  const body=request('mira',locale,message,{courseSessionId,courseScenarioVersion:courseTemplate.schemaVersion,
+   openingHistory,elapsedSeconds:875,turns:[{role:'user',content:prior},{role:'assistant',content:first.question[locale]}]})
+  const pinned={courseTemplate,decidedFieldIds:[first.id]}
+  const input={...body,...pinned}
+  const d=coachSessionDirective(input,buildCoachBehaviorPolicy('mira',{},locale))
+  assert.equal(d.courseStage.fieldId,goal.id)
+  const deliver=message=>enforceCoachSessionDirective(parseConversationalCoachReply(JSON.stringify({message}),input,d.methodId,d.stage),d).message
+  const allowed=reflection+' '+goal.question[locale]
+  assert.equal(deliver(allowed),allowed)
+  for(const field of [spread,cards]){
+   const full=field.question[locale]
+   const question=full.slice(0,full.indexOf('?')+1)
+   assert.ok(question&&question!==full)
+   for(const spoken of [question,full]){
+    const content=reflection+' '+spoken
+    assert.equal(deliver(content),reflection)
+    const live=geminiFreeLiveCheckpoint({...body,turns:[body.turns[0],{role:'assistant',content}]},pinned)
+    assert.ok(live.scenarioSignal.codes.includes('possible_off_stage_question'))
+    assert.ok(live.backgroundAccent.includes(goal.id))
+   }
+  }
+  assert.deepEqual(pinned.decidedFieldIds,[first.id])
+ }
+})
+
 import {coachOpeningProgress,coachOpeningProtocolSnapshot} from '../lib/coaching/coach-opening-protocol.mjs'
 import {processCoachDraftReview,currentCoachDraftReview,normalizeMyCoachDraft} from '../lib/personal-coaching/protocol-draft.mjs'
 import {coachCourseProtocolRows,courseStageHint} from '../lib/coaching/coach-course-protocol-schema.mjs'
