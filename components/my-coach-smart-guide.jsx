@@ -16,7 +16,7 @@ const labels={
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
-export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack}){
+export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase}){
  const w=smartGuideLabels(lang),notice=useId(),voice=mode==='voice'
  const [consent,setConsent]=useState(false),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
  const [pending,setPending]=useState(false),[problem,setProblem]=useState(''),[suggestion,setSuggestion]=useState(null)
@@ -80,7 +80,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
   onClosing:()=>{if(alive.current)setClosing(true)},
   onClose:receipt=>{
    if(!alive.current)return
-   setClosing(false);setSpeaking(false)
+   setClosing(false);setSpeaking(false);onVoicePhase?.('idle')
    const selected=review.current
    review.current=null
    if(!receipt.terminalVerified){setProblem(receipt.status==='not_started'?w.failed:w.unverified);setSuggestion(null);return}
@@ -95,7 +95,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
   }else onPick(row)
  }
  return <section className={styles.smartGuide} data-smart-guide={mode}>
-  <strong>{smartStartCopy(lang).intent}</strong>
+  {!voice&&<strong>{smartStartCopy(lang).intent}</strong>}
   {turns.map(({user,reply},i)=><div key={i}><small>{user}</small><p aria-live="polite">{reply}</p></div>)}
   <label id={notice}><input type="checkbox" checked={consent} disabled={pending||speaking||closing}
     onChange={e=>{setConsent(e.target.checked);setTurns([]);setSuggestion(null);setProblem('');recovery.reset()}}/>
@@ -104,6 +104,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
     voiceName={lockedCoachSessionVoice(personaId,lang)} nativeAcquaintance={adapter} playNoticeId={notice}
     enabled={consent&&voiceReady} canStart={consent&&voiceReady&&!closing} onVoiceStateChange={({phase})=>{
      if(!alive.current)return
+     onVoicePhase?.(phase)
      setSpeaking(!['paused','idle'].includes(phase))
      if(phase==='loading'){setProblem('');setSuggestion(null)}
     }}/>:
@@ -117,7 +118,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
   {closing?<p role="status">{w.closing}</p>:<>
    {row&&<button type="button" data-smart-review onClick={reviewChoice}>{w.review} · {row.title} {row.duration}</button>}
    {speaking?<button type="button" className={styles.topicChoice} onClick={()=>speech.current?.stop()}>{w.stop}</button>:
-    <button type="button" className={styles.topicChoice} onClick={onBack}>{w.back}</button>}
+    <button type="button" className={styles.topicChoice} onClick={onBack}>{voice?({ru:'Выбрать без голоса',en:'Choose without voice',es:'Elegir sin voz'})[lang]:w.back}</button>}
   </>}
  </section>
 }
