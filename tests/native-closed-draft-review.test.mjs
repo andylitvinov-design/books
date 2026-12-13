@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
 import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture,nativeRequiredProtocolFields} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {nativeElapsedTag} from '../lib/coaching/native-attempt-clock.mjs'
@@ -13,6 +14,7 @@ import './native-session-intelligence.test.mjs'
 const id='11111111-1111-4111-8111-111111111111',rawId='22222222-2222-4222-8222-222222222222',owner='closed-review-owner'
 const savedAt='2026-12-09T15:00:00.000Z',later='2026-12-09T15:00:01.000Z',earlier='2026-12-09T14:59:59.000Z'
 const options={timezone:'America/Toronto',localDay:'2026-12-09'}
+const nativeMiniCoachIds=PUBLIC_COACH_PERSONA_IDS.filter(id=>['ru','en'].every(locale=>nativeMiniScenarioSupported(id,locale)))
 const specFor=(personaId='mira',locale='en',program='clarity',session='clarity_day_1')=>nativeRehearsalProtocolSpec(program,session,locale,{personaId})
 const valueFor=(spec,field,changed=false)=>field.options?field.options[changed?1:0].value:field.kind==='rating'?(changed?'6':'4'):
  spec.locale==='ru'?(changed?'Новый нейтральный пример':'Прежний нейтральный пример'):(changed?'New neutral example':'Previous neutral example')
@@ -62,8 +64,8 @@ test('closed generic protocols expose late candidates for every coach and RU/EN 
  }
 })
 
-test('Mini late corrections remain explicit candidates for every coach and RU/EN',async()=>{
- for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+test('Mini late corrections remain explicit candidates for every authored coach and RU/EN',async()=>{
+ for(const personaId of nativeMiniCoachIds)for(const locale of ['ru','en']){
   const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
   const entry=note(spec),closed=await discover(spec,entry),readiness=spec.fields.find(field=>field.id==='start_permission'),field=spec.fields.find(field=>field.id==='opening_preference')
   const prior=[readiness,...(personaId==='caesar'?[spec.fields.find(field=>field.id==='coach_reflection')]:[])]
@@ -277,7 +279,7 @@ test('Daybook explicitly rechecks an older raw attempt even when a newer canonic
 
 test('Daybook resolver admits only the exact stored native edition, never a current-edition fallback',async()=>{
  const {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE}=await import('../lib/coaching/express-scenario-releases.mjs')
- for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[null]:[null,ACTIVE_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+ for(const personaId of nativeMiniCoachIds)for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[null]:[null,ACTIVE_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   const selection={personaId,relaxPreferences:true,compactExpress:true}
   const spec=release?nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...selection,scenarioReleaseId:release}):nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,selection)
   const entry=note(spec),source=raw(spec,[{client:locale==='ru'?'Поздняя реплика':'Later words'}])

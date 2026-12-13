@@ -1589,7 +1589,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         onReady:ms=>{
           if(!current()||document.visibilityState==='hidden'){r.clarityRelay.finish();return}
           r.ready=true;r.introSent=true;r.sessionStarted=true
-          propsRef.current.onSessionStart?.(Date.now()+ms);phaseChange('thinking')
+          // The relay requests the opening. Bound silence without sending
+          // a second greeting or changing the selection or course clock.
+          propsRef.current.onSessionStart?.(Date.now()+ms);phaseChange('thinking');r.replyWatch?.touch()
         },
         onProvider:packet=>{if(current()&&r.ready)handleAudio(r,packet)},
         onChoice:key=>{if(current()&&r.ready)live.onChoice(key)},

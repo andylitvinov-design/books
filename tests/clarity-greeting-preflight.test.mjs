@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createClarityGreetingPreflight,claritySessionTemplate} from '../lib/coaching/clarity-protocol-template.mjs'
 import {clarityPlaybackRelease} from '../lib/coaching/clarity-dialogue-scope.mjs'
+import {scenarioModuleRequiresDedicatedRuntime} from '../lib/coaching/scenario-module-catalog.mjs'
 
 const localized={en:'A question',ru:'Вопрос',es:'Una pregunta'}
 const templateFor=(sessionId='clarity_day_1')=>{
@@ -203,6 +204,7 @@ function entryFixture(overrides={}){
  const events=[],pins=[],resolutions=[]
  const template=templateFor(),owner='owner-a'
  const values={
+  scenarioModuleRequiresDedicatedRuntime,
   writtenChatEntry:false,geminiCapabilities:{gemini_free:true,gemini_paid:true},
   draftMountedRef:{current:true},greetingEntered:{current:false},resumeInFlight:{current:false},
   greetingIdentity:{status:'ready',hasPreviousProtocol:false},entryMemoryGrant:null,
@@ -294,4 +296,13 @@ test('written chat entry must not enter a prepared Clarity voice course',()=>{
  assert.equal(x.enter(x.intent,{confirmedFresh:true,writtenChatEngine:'gemini_paid'}),false)
  assert.deepEqual(x.pins,[])
  assert.deepEqual(x.events,[])
+})
+
+
+test('dedicated New Year module cannot enter the private voice path or allocate a protocol',()=>{
+ const x=entryFixture()
+ assert.equal(x.enter({...x.intent,courseSessionId:'new-year-dream-session'}),false)
+ assert.deepEqual(x.pins,[])
+ assert.equal(x.events.some(row=>row[0]==='voice'||row[0]==='entered'),false)
+ assert.equal(x.values.protocolIdRef.current,null)
 })

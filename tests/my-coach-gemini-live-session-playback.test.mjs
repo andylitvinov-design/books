@@ -1862,6 +1862,47 @@ test('Express server opening has the same bounded watchdog without sending a bro
  assert.match(component,/new GeminiLiveReplyWatchdog\(\{\s+timeoutMs:8000/)
 })
 
+test('Smart Start bounds a silent first reply after relay readiness and leaves the real course clock alone',async()=>{
+ for(const mode of ['silent','spoken','hidden']){
+  const h=session(),{r}=h,starts=[],phases=[]
+  let hooks,now=0,wake,finished=0
+  r.nativeAcquaintance={mode:'smart-start',prepare:async()=>({})}
+  r.abort=new AbortController()
+  r.ready=false
+  r.replyWatch=new GeminiLiveReplyWatchdog({
+   timeoutMs:8000,now:()=>now,schedule:fn=>{wake=fn;return 1},cancel:()=>{wake=null},
+   canFire:()=>r.ready&&!r.player.playing,onStall:()=>h.recoverStalledReply(r,'delayed'),
+  })
+  const connect=runInNewContext(section('  async function connectAcquaintanceRelay(','  async function begin(')+'\nconnectAcquaintanceRelay',{
+   runtime:{current:r},document:{visibilityState:mode==='hidden'?'hidden':'visible'},
+   propsRef:{current:{onSessionStart:deadline=>starts.push(deadline)}},Date:{now:()=>now},
+   phaseChange:p=>phases.push(p),connectSmartStartRelay:opts=>{hooks=opts;return {finish:()=>finished++}},
+  })
+  await connect(r)
+  assert.equal(r.replyWatch.deadline,null)
+  hooks.onReady(180000)
+  if(mode==='hidden'){
+   assert.equal(finished,1);assert.equal(r.replyWatch.deadline,null);assert.deepEqual(starts,[])
+   continue
+  }
+  assert.deepEqual(phases,['thinking'])
+  assert.equal(r.replyWatch.deadline,8000)
+  if(mode==='spoken'){
+   h.receive({audio:[pcm(.4)],turnComplete:true});h.clock.advanceTo(1)
+   assert.equal(wake,null)
+   assert.deepEqual(h.events.notices,[])
+  }else{
+   now=8000;wake()
+   assert.deepEqual(h.events.notices,['delayed'])
+   assert.equal(h.events.phases.at(-1),'listening')
+  }
+  assert.equal(r.replyWatch.deadline,null)
+  assert.deepEqual(starts,[180000])
+  assert.equal(finished,0)
+  assert.equal(r.ready,true)
+ }
+})
+
 test('an intentional quiet reply does not arm a delayed reconnect in RU, EN or ES',()=>{
  for(const [locale,text] of [['ru','Дайте мне подумать'],['en','Let me think'],['es','Solo escúchame']]){
   const h=session()

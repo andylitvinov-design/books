@@ -6,7 +6,7 @@ import {gaugeModel} from '@/lib/assessments/dashboard-gauges'
 import {lessonCardResult,lessonCardDimensions} from '@/lib/app/personality-v13-result-cards.mjs'
 import Link from 'next/link'
 import {nextV13Practice} from '@/lib/app/personality-v13-lesson-flow.mjs'
-import {v13LanguagePins,v13LaunchPin,v13ForeignPin,v13HasSavedMeasurement} from '@/lib/app/personality-v13-language.mjs'
+import {v13LanguagePins,v13LaunchPin,v13ForeignPin,v13CanLaunchPin,v13HasSavedMeasurement} from '@/lib/app/personality-v13-language.mjs'
 import {completedV13RailSlots,v13LessonRail} from '@/lib/app/personality-v13-lesson-rail.mjs'
 import {v13LibraryHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
@@ -68,7 +68,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const languageNotice=(candidate,pins)=>v13ForeignPin(candidate,locale)?(pins.some(p=>p.locale===locale)?languageCopy.retry:languageCopy.missing):null
  const skipForeign=()=>{if((foreign||canDefer)&&!busy&&!pending){setSkipped(old=>[...new Set([...old,next.slot.slotId])]);setSelectedSlotId(null)}}
  const action=pin=>onLaunch(next.slot,pin,false)
- const available=pin=>!busy&&(!pending||pending.slotId===next.slot.slotId&&pending.definitionId===pin.id)
+ const available=pin=>!busy&&v13CanLaunchPin(next.pins,locale,next.slot.slotId,pending,pin)
  const continueWelcome=()=>{setSelectedSlotId(null);setWelcomed(true)}
  const planCopy=({ru:{all:'Все тесты занятия',ready:'Доступен',measured:'Измерено',pending:'Требуется допуск методики или языковой версии',external:'Официальный бланк (вне курса)',externalNote:'Внешний результат не считается подтверждённым результатом курса.'},en:{all:'All lesson instruments',ready:'Available',measured:'Measured',pending:'Instrument or language version pending admission',external:'Official form (outside course)',externalNote:'External scores are not verified course results.'},es:{all:'Todas las pruebas de la lección',ready:'Disponible',measured:'Medida',pending:'Pendiente de aprobación de la prueba o del idioma',external:'Formulario oficial (fuera del curso)',externalNote:'Los resultados externos no se consideran resultados verificados del curso.'}})[locale]||{all:'All lesson instruments',ready:'Available',measured:'Measured',pending:'Instrument or language version pending admission',external:'Official form (outside course)',externalNote:'External scores are not verified course results.'}
  const plan=lesson.tests.map(slot=>{const pins=v13LanguagePins(slot.pins.filter(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[])),locale);return {slot,results:confirmed?Array.from(new Map([...(progress.get(slot.slotId)?.measured||[]),...(progress.get(slot.slotId)?.history||[])].map(r=>[r.id,r])).values()):[],pins,launchPin:v13LaunchPin(pins,locale,slot.slotId,pending,progress.get(slot.slotId))}})
@@ -116,7 +116,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
     {isExternal&&<small>{rc.externalNote}</small>}
     <div className={styles.lessonResultActions}>
      {result&&<Link className={styles.lessonResultDetails} href={resultHref(result)} prefetch={false}>{rc.details} <ArrowRight size={16} aria-hidden="true"/></Link>}
-     {canLaunch&&<button type="button" className={styles.lessonResultAction} disabled={busy||Boolean(pending&&(pending.slotId!==slot.slotId||pending.definitionId!==launchPin.id))} onClick={()=>void onLaunch(slot,launchPin,false)}>{result&&!resume&&<RotateCcw size={15} aria-hidden="true"/>}{resume?t.resume+' · '+launchPin.locale.toUpperCase():v13ForeignPin(launchPin,locale)?languageCopy.open:result?rc.retake:t.start}</button>}
+     {canLaunch&&<button type="button" className={styles.lessonResultAction} disabled={busy||!v13CanLaunchPin(pins,locale,slot.slotId,pending,launchPin)} onClick={()=>void onLaunch(slot,launchPin,false)}>{result&&!resume&&<RotateCcw size={15} aria-hidden="true"/>}{resume?t.resume+' · '+launchPin.locale.toUpperCase():v13ForeignPin(launchPin,locale)?languageCopy.open:result?rc.retake:t.start}</button>}
     </div>
     {previous.length>0&&<details className={styles.lessonResultDisclosure}><summary>{rc.history} · {previous.length}</summary>{previous.map(r=><Link key={r.id} className={styles.lessonResultHistoryLink} href={resultHref(r)} prefetch={false}>{rc.details} · {r.instrumentLocale.toUpperCase()} · {new Date(r.measurementAt).toLocaleDateString(locale)}</Link>)}</details>}
     {externalForm&&<details className={styles.lessonResultDisclosure}><summary>{savedExternal?rc.details:externalCopy.form}</summary>{renderExternal(slot)}</details>}
