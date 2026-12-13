@@ -320,6 +320,12 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await sideRail.locator('[data-coach-profile-share]').count(),1)
       assert.equal(await chat.isVisible(),true)
       assert.equal(await chat.getAttribute('data-coach-selected-format'),'smart-start')
+      // click() scrolls automatically and can hide an offscreen primary action.
+      assert.ok(await chat.evaluate(button=>{
+        const r=button.getBoundingClientRect()
+        return r.left>=innerWidth/2&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&
+          button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+      }),'Chat must be fully visible and tappable on the right before scrolling')
       await chat.click()
       const smartDialog=page.locator('[data-coach-smart-start-session]')
       await smartDialog.waitFor({state:'visible'})
