@@ -177,3 +177,38 @@ test('playback waits for choice and actual completion, with quiet, optional exit
  assert.equal(templeTransition('audio',3,'elapsed').index,4)
  assert.equal(templeTransition('stopped',0,'ended'),null)
 })
+
+test('feed cache reads cover each temple phase without synthesizing or conflating archive keys',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const library=await import('../lib/coaching/coach-profile-meditations.mjs')
+ const route=readFileSync(new URL('../app/api/coaching/profile-meditation/[locale]/[coach]/[track]/route.js',import.meta.url),'utf8')
+ const action=route.slice(route.indexOf('export async function GET')).replace('export ','')
+ const versions=[]
+ let hit=false
+ const get=runInNewContext('('+action+')',{
+  ...library,URL,createHash,approvedGeminiVoice,getAppConfig:()=>({}),
+  AppError:class extends Error{constructor(code,status){super(code);this.status=status}},
+  safeError:error=>{if(!error.status)throw error;return error},
+  NextResponse:{json:(_body,meta)=>meta},storedResponse:()=>({status:206}),
+  fetch:()=>assert.fail('No provider calls allowed'),
+  consumeRate:()=>assert.fail('No capacity reservation allowed'),
+  readSavedCoachGreeting:async(_config,_coach,_locale,_fetch,range,version)=>{
+   assert.equal(range,'bytes=0-1');versions.push(version);return hit
+  },
+ })
+ const call=extra=>get(new Request('https://example.org/audio?edition='+library.PROFILE_MEDITATION_EDITION+extra,
+  {headers:{range:'bytes=0-1'}}),{params:{coach:'cleopatra',locale:'ru',track:'temple-ra'}})
+ for(const suffix of ['','&part=opening','&part=return']){
+  hit=false
+  assert.equal((await call('&cached=1'+suffix)).status,404)
+  hit=true
+  assert.equal((await call(suffix+'&cached=1')).status,206)
+  assert.equal((await call(suffix)).status,206)
+  assert.equal(new Set(versions.slice(-3)).size,1)
+ }
+ assert.equal(new Set(versions).size,3)
+ for(const suffix of ['&cached=0','&cached=1&cached=1','&cached=1&part=other','&part=return&part=opening','&cached=1&voice=test']){
+  assert.equal((await call(suffix)).status,400)
+ }
+ assert.equal(versions.length,9)
+})
