@@ -168,3 +168,21 @@ test('new thematic session uses fresh S00 and independent clocks even when an ol
    assert.equal(contactClockRef.current.sample(0),0)
  }
 })
+
+
+test('Smart Start enters the ordinary audio-session screen directly; manual choice is explicit fallback',()=>{
+ const start=read('my-coach-smart-start'),guide=read('my-coach-smart-guide')
+ assert.match(gate,/if\(smartStartActive&&!selectedNative\)return <div/)
+ assert.match(gate,/if\(quickEntry\?\.id==='smart-start'\)\{openSmartStart\(\);return\}/)
+ assert.match(start,/useState\(\(\)=>voiceAvailable\?'voice':null\)/)
+ assert.match(start,/data-coach-smart-start-session/)
+ assert.match(start,/<MyCoachMotionMedia[^>]*context="session"/)
+ assert.doesNotMatch(start,/<dialog|showModal|data-coach-smart-start-dialog/)
+ assert.match(start,/guide\?<MyCoachSmartGuide/)
+ assert.match(start,/!manualOpen&&!chosen\?/)
+ assert.match(start,/data-smart-start-manual/)
+ assert.match(guide,/<MyCoachGeminiLive/)
+ assert.match(guide,/enabled=\{consent&&voiceReady\}/)
+ assert.match(guide,/if\(!receipt\.terminalVerified\)/)
+ assert.match(guide,/if\(selected\)onPick\(selected\)/)
+})
