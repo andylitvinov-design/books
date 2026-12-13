@@ -589,7 +589,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                   />
                 </picture>:<span style={{fontSize:32}}>{persona.symbol}</span>}
               </span>
-              <strong>{localCoachText(persona.shortName ?? persona.name, lang)}</strong>
+              <strong title={localCoachText(persona.shortName ?? persona.name, lang)}>{localCoachText(persona.shortName ?? persona.name, lang)}</strong>
             </button>
           })}
           {editorialOptions.filter(preview=>coachInDirection(preview,courseDirection)).map(preview=><MyCoachEditorialShortcut key={preview.id} preview={preview} locale={lang} onOpen={()=>openEditorial(preview.id)}/>)}
