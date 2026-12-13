@@ -1,3 +1,4 @@
+import {EXPECTED_PUBLIC_COACH_IDS,EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
@@ -6,10 +7,11 @@ import {getCoachStylePassport} from '../lib/coaching/coach-style-passports.mjs'
 import {resolveCoachSkills} from '../lib/coaching/coach-dialogue-skills.mjs'
 import {normalizeCoachSkillWrite,nextCoachSkillPreferences,readCoachSkillPreference} from '../lib/personal-coaching/coach-skill-preferences.mjs'
 import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
-test('eight character passports expose localized editorial fields and alternatives',()=>{
+test('every admitted character passport exposes localized editorial fields and alternatives',()=>{
  for(const id of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['en','ru','es'])for(const field of COACH_CHARACTER_FIELDS){
   const options=coachCharacterOptions(id,field,locale)
-  assert.equal(options.length,8)
+  assert.deepEqual(options.map(o=>o.id),[id,...EXPECTED_PUBLIC_COACH_IDS.filter(other=>other!==id)])
+  assert.equal(new Set(options.map(o=>o.id)).size,EXPECTED_PUBLIC_COACH_IDS.length)
   assert.equal(options[0].text,getCoachStylePassport(id)[field][locale])
   assert.equal(resolveCoachCharacter(id,{},locale)[field],options[0].text)
   for(const o of options)assert.equal(resolveCoachCharacter(id,{[field]:o.id},locale)[field],o.text)

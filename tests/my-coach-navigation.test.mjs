@@ -148,8 +148,9 @@ test('My Coach prioritizes its first visible poster without eagerly loading the 
  assert.ok(media.includes("fetchPriority={context==='hero'||context==='greeting'?'high':deferPoster?'low':undefined}"))
  assert.ok(media.includes("const deferPoster=context==='card'&&deferDirectoryPoster"))
  assert.ok(media.includes("const requestPoster=!deferPoster||directoryRequested"))
- assert.ok(media.includes("{requestPoster&&<img src={poster}"))
- assert.ok(media.includes("{deferPoster&&<noscript><img src={poster}"))
+ assert.ok(media.includes("{requestPoster&&poster&&<img src={poster}"))
+ assert.ok(media.includes("{requestPoster&&!poster&&moduleStatic&&<span"))
+ assert.ok(media.includes("{deferPoster&&poster&&<noscript><img src={poster}"))
  assert.ok(media.includes('preload="metadata"'))
 })
 

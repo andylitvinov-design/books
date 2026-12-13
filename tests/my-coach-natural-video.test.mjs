@@ -171,7 +171,7 @@ test('Samir uses three first-party MP4 reactions without lip-sync or inference',
  assert.equal(approved.includes(Buffer.from('soun')),false)
 })
 
-test('Carmen has recorded Despina, immutable silent video evidence and all 49 canonical scores without public admission',async()=>{
+test('Carmen has recorded Despina, immutable silent video evidence and all 49 canonical scores independent of voice admission',async()=>{
  const {CARMEN_PILOT}=await import('../lib/coaching/pilots/carmen.mjs')
  const {CARMEN_RECORDED_GREETINGS,CARMEN_REVIEW_MEDIA,CARMEN_RELEASE_QA,carmenReviewSource}=await import('../lib/coaching/carmen-release-evidence.mjs')
  const {COACH_SKILL_KEYS,coachSkillMeaning}=await import('../lib/coaching/coach-skill-catalog.mjs')
@@ -196,7 +196,15 @@ test('Carmen has recorded Despina, immutable silent video evidence and all 49 ca
  assert.equal(CARMEN_RELEASE_QA.fullSpeedVisualAndDeviceAcceptance,false)
  assert.equal(CARMEN_RELEASE_QA.publicPersonaAdmission,false)
  assert.equal(CARMEN_PILOT.presentation.approvedMedia,null)
- assert.equal(PUBLIC_COACH_PERSONA_IDS.includes('carmen'),false)
+ const {COACH_MODULE_REGISTRY}=await import('../lib/coaching/coach-module-admission.mjs')
+ const admission=COACH_MODULE_REGISTRY.get('carmen')
+ assert.ok(admission)
+ assert.equal(admission.motionAdmitted,false)
+ assert.equal(PUBLIC_COACH_PERSONA_IDS.includes('carmen'),admission.admitted)
+ if(admission.admitted){
+  assert.equal(admission.voiceRelease?.presentationVersion,'v15')
+  assert.deepEqual(admission.voices,{ru:'Despina',en:'Despina',es:null})
+ }
 })
 test('Carmen review mirror is nonproduction-off and refuses partial or wrong bytes',async()=>{
  const {stageCarmenReviewMedia,validCarmenReviewBytes}=await import('../scripts/prepare-carmen-review-media.mjs')

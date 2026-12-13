@@ -1,3 +1,5 @@
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
+import {EXPECTED_PUBLIC_COACH_IDS,EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -68,9 +70,16 @@ test('failed or overlong Gemini output fails closed without a retry',async()=>{
   await assert.rejects(verifiedGeminiCoachingReply(geminiCoachTextConfig(free,'gemini_free'),
     {messages},async()=>({status:429,ok:false})),{message:'GEMINI_COACH_RATE_LIMIT'})
 })
-test('twelve personas retain approved, distinct server-allowlisted RU/EN voice candidates',()=>{
+test('registered personas retain approved, distinct server-allowlisted voice candidates',()=>{
   const counts={mira:6,max:7,sofia:7,alex:6,merlin:6,harry:5,genie:5,caesar:2,lea:4,noah:4,iris:4,ray:4}
-  assert.deepEqual(Object.keys(GEMINI_COACH_VOICE_OPTIONS).sort(),Object.keys(counts).sort())
+  assert.deepEqual(Object.keys(GEMINI_COACH_VOICE_OPTIONS).sort(),[...EXPECTED_PERSONA_IDS].sort())
+  for(const id of COACH_MODULE_REGISTRY.admittedIds){
+   const row=COACH_MODULE_REGISTRY.get(id)
+   const expected=[...new Set(Object.values(row.voices).filter(Boolean))]
+   assert.deepEqual([...coachGeminiVoiceOptions(id)].sort(),expected.sort())
+   assert.ok(expected.every(name=>allowedGeminiCoachVoice(id,name)))
+   assert.equal(allowedGeminiCoachVoice(id,'malicious-id'),false)
+  }
   for(const [id,count] of Object.entries(counts)){
     const opts=coachGeminiVoiceOptions(id)
     assert.equal(opts.length,count)
