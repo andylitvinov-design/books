@@ -19,7 +19,7 @@ import {v14LocalizedEntries} from '@/lib/app/personality-v14-localized-entry.mjs
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
 import {V14_COURSE_MODULES as modules,V14_COURSE_X,v14ReuseHistory} from '@/lib/app/personality-v14-course.mjs'
 import {v13LibraryHref,v13OwnedHistory,v13RetakeHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
-import {v13LanguagePins,v13ResumePin} from '@/lib/app/personality-v13-language.mjs'
+import {v13LanguagePins,v13ContinuationPin} from '@/lib/app/personality-v13-language.mjs'
 import {TestDynamics} from './test-dynamics'
 import {celebrationLessonProgress} from '@/lib/app/test-completion-celebration.mjs'
 import PersonalityStar from './personality-star'
@@ -61,7 +61,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  const activeLesson=v13Lesson(lessonNumber)
  const currentNode=useRef(null),hasScrolled=useRef(false),interacted=useRef(false)
  const availablePins=slot=>v13LanguagePins(slot.pins.filter(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[])),locale)
- const canResume=(slot,record)=>Boolean(v13ResumePin(availablePins(slot),locale,record))
+ const canResume=(slot,record)=>Boolean(v13ContinuationPin(availablePins(slot),locale,record))
  const cards=journeyCards(modules,progress,confirmed,slot=>availablePins(slot).length>0,false,null,slot=>hasExternalForm(slot)?{recorded:externalRecorded(journal.entries,slot)}:null,canResume)
  const current=journeyCurrent(cards)
  const selectedLesson=cards.flatMap(c=>c.lessons).find(l=>l.number===opened)

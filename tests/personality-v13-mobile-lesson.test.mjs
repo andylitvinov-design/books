@@ -8,7 +8,7 @@ import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import {V14_COURSE_MODULES} from '../lib/app/personality-v14-course.mjs'
 import {v14LocalizedEntries} from '../lib/app/personality-v14-localized-entry.mjs'
 import {journeyCards,journeyCurrent,journeyLessonAction} from '../lib/app/personality-v13-course-path.mjs'
-import {v13ResumePin,v13LaunchPin} from '../lib/app/personality-v13-language.mjs'
+import {v13ResumePin,v13LaunchPin,v13ContinuationPin} from '../lib/app/personality-v13-language.mjs'
 import {v13Progress,v13ReceiptDraft} from '../lib/app/personality-v13-progress.mjs'
 import {v13LibraryHref} from '../lib/app/personality-v13-journey.mjs'
 import {discoveryNavigation} from '../lib/app/self-discovery-themes.mjs'
@@ -49,21 +49,28 @@ function attempt(slot,locale,status='in_progress'){
  const receipt={...v13ReceiptDraft(slot,pin,run,owner),revision:1}
  return {pin,run,receipt}
 }
-test('an interrupted optional test or retake remains reachable after the core was completed in RU/EN/ES',()=>{
+test('interrupted optional tests prefer admitted locale; completed local measurements do not reopen for foreign drafts',()=>{
  for(const locale of ['ru','en','es'])for(const slot of [gad,zest]){
   const saved=attempt(zest,locale,'completed'),active=attempt(slot,'en')
   const result={...saved.run,runId:saved.run.id,id:crypto.randomUUID()}
   const progress=v13Progress([saved.receipt,active.receipt],[result],[active.run],owner,()=>true)
   const eligible=s=>s.pins.filter(p=>v13LibraryHref(s,p,locale,admitted[p.locale]))
-  const cards=journeyCards(V14_COURSE_MODULES,progress,true,s=>eligible(s).length>0,false,null,()=>null,(s,r)=>v13ResumePin(eligible(s),locale,r))
-  const current=journeyCurrent(cards)
-  assert.equal(current.number,1)
-  assert.equal(current.done,true)
-  assert.equal(journeyLessonAction(current,true),'next')
+  const cards=journeyCards(V14_COURSE_MODULES,progress,true,s=>eligible(s).length>0,false,null,()=>null,(s,r)=>v13ContinuationPin(eligible(s),locale,r))
+  const local=eligible(slot).find(p=>p.locale===locale)
   const row=nextV13Practice(first,progress,true,locale,admitted)
-  assert.equal(row.slot.slotId,slot.slotId)
-  assert.equal(v13LaunchPin(row.pins,locale,slot.slotId,null,row.record).id,active.pin.id)
-  assert.equal(nextV13Practice(first,progress,true,locale,admitted,[slot.slotId]),null)
+  if(slot===zest&&local&&locale!=='en'){
+   assert.equal(row,null)
+   assert.equal(cards[0].lessons[0].started,false)
+   assert.equal(journeyLessonAction(cards[0].lessons[0],true),'openLesson')
+  }else{
+   const current=journeyCurrent(cards)
+   assert.equal(current.number,1)
+   assert.equal(current.done,true)
+   assert.equal(journeyLessonAction(current,true),'next')
+   assert.equal(row.slot.slotId,slot.slotId)
+   assert.equal(v13LaunchPin(row.pins,locale,slot.slotId,null,row.record).id,(local||active.pin).id)
+   assert.equal(nextV13Practice(first,progress,true,locale,admitted,[slot.slotId]),null)
+  }
   assert.equal(progress.get(zest.slotId).measured.length,1)
   assert.equal(progress.get(gad.slotId).measured.length,0)
  }
