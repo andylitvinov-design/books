@@ -1468,6 +1468,7 @@ function Preferences({ data, locale, onboarding = false, presentationLocale=loca
               <select disabled={busy} value={values.uiLocale} onChange={(e) => change('uiLocale', e.target.value)}>
                 <option value="en">English</option>
                 <option value="ru">Русский</option>
+                <option value="es">Español</option>
               </select>
             </label>
             <label>

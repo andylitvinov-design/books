@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {projectCatalogCourse,catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
 import {readCoachCatalogPreferences,nextCoachCatalogPreferences,guestCatalogPreferences} from '../lib/personal-coaching/coach-catalog-preferences.mjs'
 import {createCatalogPreferenceSession} from '../lib/personal-coaching/coach-catalog-preference-session.mjs'
 const v1='10000000-0000-4000-8000-000000000001',v2='10000000-0000-4000-8000-000000000002'
@@ -73,4 +74,16 @@ test('guest fast path bypasses only missing session credentials; writes and owne
  assert.match(source,/NextResponse\.json\(\{guest:true\},\{headers:PRIVATE_HEADERS\}\)/)
  assert.ok(source.indexOf('if(!hasAppSessionCookie')<source.indexOf('const config=getAppConfig()'))
  assert.ok(source.indexOf('const actor=await auth.verified()')<source.indexOf('writeMyCoachCatalogPreferences(config,actor,await readBody'))
+})
+
+test('standalone modular scenarios launch directly rather than attempting a product preference write',()=>{
+ const id='module_tarot_session_v1',input={id,title:'Tarot',standardSession:true,publicFormat:true,available:true}
+ const opts={sessionSummary:()=> '20 min',variantSummary:()=>'',launchHref:(id,coach)=>coach?'/ru/coaching/sessions?coach='+coach+'&goalCourse='+id:'/ru/my-coach?goalCourse='+id,coachIds:['alex']}
+ const row=projectCatalogCourse(input,opts)
+ assert.equal(row.selectable,false)
+ assert.equal(catalogCourseHref(row,'alex'),'/ru/coaching/sessions?coach=alex&goalCourse='+id)
+ assert.notEqual(projectCatalogCourse({...input,standardSession:false},opts).selectable,false)
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+ assert.match(read('components/my-coach-featured-courses.jsx'),/p\.selectable===false\?<Link/)
+ assert.match(read('components/my-coach-catalog.jsx'),/p\.id === id&&p\.selectable!==false/)
 })

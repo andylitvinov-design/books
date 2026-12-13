@@ -18,3 +18,5 @@
 .root :is(button,a):focus-visible{outline:2px solid #f2ca77;outline-offset:2px}
 @media(max-width:370px){.shell{padding-inline:11px}.brand{font-size:16px}.brandPill{padding:7px 9px}.avatar{width:66px;height:66px}.tabs button{font-size:11px;gap:3px}.tabs button svg{width:15px}.tabs button small{display:none}}
 @media(min-width:620px){.shell{padding-inline:24px}.hero{min-height:300px;padding:30px 8px 20px}.avatar{width:96px;height:96px}.description{font-size:19px}.tags span{font-size:13px}.actions{grid-template-columns:2fr 1fr 1fr}.primary{grid-column:auto}.tabs button{font-size:15px}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{aspect-ratio:16/9}.previewCards{grid-template-columns:1fr 1fr}.legendPreview>div{width:100px}}
+
+.listen{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border:1px solid #8c774b;border-radius:12px;background:#e9d6a0;color:#241b11;font:inherit;font-weight:700;cursor:pointer;margin:8px 0 12px}.audio{display:block;width:100%;margin:8px 0 12px}.tabs button{min-width:0}.tabs button span{overflow-wrap:anywhere}
