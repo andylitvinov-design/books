@@ -1,3 +1,5 @@
+import {DEEP_REST_RELEASE,isDeepRestRelease} from '../lib/coaching/express-deep-rest.mjs'
+import {TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,nativeRequiredProtocolFields,createNativeRehearsalCapture,nativeRehearsalJournalDraft} from '../lib/coaching/native-rehearsal-protocol.mjs'
@@ -12,7 +14,7 @@ import {readFileSync} from 'node:fs'
 const id='12345678-1234-4234-8234-123456789abc',accountId='recovery-fixture'
 function scopes(){
  const result=[]
- for(const locale of ['ru','en'])for(const coach of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const releaseId of coach==='caesar'?[undefined]:[undefined,ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+ for(const locale of ['ru','en'])for(const coach of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const releaseId of coach==='caesar'?[undefined]:[undefined,ACTIVE_EXPRESS_SCENARIO_RELEASE,DEEP_REST_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   const options={personaId:coach,relaxPreferences:true,compactExpress:true}
   result.push(releaseId?nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...options,scenarioReleaseId:releaseId}):nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,options))
  }
@@ -87,7 +89,7 @@ test('saved refusals and fully covered Mini attempts remain closed, including hi
    assert.equal(nativeCheckpointClosed(entry,spec),true)
    assert.equal((await find(spec,entry)).kind,'new')
   }
-  if(spec.releaseId===ACTIVE_EXPRESS_SCENARIO_RELEASE){
+  if(isDeepRestRelease(spec.releaseId)){
    const required=nativeRequiredProtocolFields(spec).map(field=>row(spec,field.id));const unfinished=required.filter(r=>r.fieldId!=='practice_followup');
    for(const rows of [unfinished,[...unfinished,row(spec,'practice_followup',1)],[...unfinished,row(spec,'practice_followup',0,'skipped')]]){
     const entry=note(spec,rows,'complete');assert.equal(nativeCheckpointClosed(entry,spec),false);assert.equal((await find(spec,entry)).kind,'resume')
@@ -133,7 +135,7 @@ test('fresh readiness does not hide a later missing field or restart already sav
   assert.equal(capture.canPractice(),false)
   const onlyReadiness=await find(spec,note(spec,[...rows,row(spec,'practice_feedback')],'complete'))
   assert.equal(nativeRecoveryCursor(onlyReadiness,spec),'complete')
-  assert.equal(onlyReadiness.continueAt,spec.releaseId===ACTIVE_EXPRESS_SCENARIO_RELEASE?'practice_followup':'practice_feedback')
+  assert.equal(onlyReadiness.continueAt,isDeepRestRelease(spec.releaseId)?'practice_followup':'practice_feedback')
  }
 })
 
@@ -190,5 +192,21 @@ test('every generic coach and RU/EN program reopens unsaved completed fields wit
   const budget=geminiOwnerPracticeWindow(spec.program,spec.courseSessionId,spec.coachId)
   const expired=await find(spec,note(spec,[],'complete',budget))
   assert.equal(expired.kind,'resume');assert.equal(expired.remaining,0,'repairing coverage never grants extra live time')
+ }
+})
+
+
+test('all historical Express releases recover with exact original anchors under the new default',async()=>{
+ for(const locale of ['ru','en'])for(const coach of ['harry','sofia']){
+  const opts={personaId:coach,relaxPreferences:true,compactExpress:true}
+  const current=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,opts)
+  const previous=[DEEP_REST_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE].map(scenarioReleaseId=>nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...opts,scenarioReleaseId}))
+  for(const old of previous){
+   const entry=note(old,[row(old,'start_permission'),row(old,'neutral_anchor')],'practice_permission')
+   const found=await findNativeSessionCheckpoint({accountId,spec:current,previousSpec:previous[0],olderSpecs:previous.slice(1),fetcher:async()=>({entries:[entry],nextCursor:null})})
+   assert.equal(found.kind,'resume');assert.equal(found.scenarioReleaseId,old.releaseId);assert.equal(found.releaseId,old.releaseId)
+   assert.equal(readNativeCheckpoint(entry,old).rows.find(r=>r.fieldId==='neutral_anchor').value,old.fields.find(f=>f.id==='neutral_anchor').options[0].value)
+   assert.equal(readNativeCheckpoint(entry,current),null)
+  }
  }
 })

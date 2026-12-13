@@ -14,6 +14,7 @@ import guestActions from './guest-result-actions.module.css'
 import reportStyles from './test-report-profile.module.css'
 import { Asrs6SourceNotice, Asrs6ChoiceMarker, asrs6ChoiceClass } from '@/components/app/asrs6-source-notice'
 import { TestFinishActions } from '@/components/app/test-finish-actions'
+import TestCompletionCelebration from './test-completion-celebration'
 import { TestRatingCard } from '@/components/app/test-rating-card'
 import { CURRENT_STATE_EN_V2, CURRENT_STATE_RU_V2 } from '@/data/assessments/current-state-v2'
 import { MINI_IPIP_20_EN_V1 } from '@/data/assessments/mini-ipip-20-en-v1'
@@ -346,6 +347,8 @@ export function CabinetLanding({ locale = 'en', appAvailable = false, legacySele
   const selected = question ? answers[question.id] : undefined
   const answeredCount = definition ? definition.questions.filter(item => Object.prototype.hasOwnProperty.call(answers, item.id)).length : 0
   const allAnswered = definition ? answeredCount === definition.questions.length : false
+  const persistedAnswersComplete = Boolean(run&&definition&&definition.questions.length&&definition.questions.every(item=>Object.prototype.hasOwnProperty.call(run.answers||{},item.id)))
+  const completionPreview = persistedAnswersComplete&&!busy?<TestCompletionCelebration locale={locale} testTitle={definitionTitle(definition,locale)} questionCount={definition.questions.length} saved={false} inline/>:null
   const quickMinutes = definition ? Math.max(1, Number(monitoringCatalogItem(definition.key)?.durationMinutes) || Math.ceil(definition.questions.length / 5)) : 1
   const guidedMinutes = Math.max(quickMinutes + 1, Math.ceil(quickMinutes * 1.4))
   const timeUnit = locale === 'ru' ? 'мин' : 'min'
@@ -1154,9 +1157,9 @@ export function CabinetLanding({ locale = 'en', appAvailable = false, legacySele
             </div>
             {((mode === 'guided' && index === definition.questions.length - 1 && allAnswered && !definition.optionalContext?.length) ||
               (mode === 'quick' && allAnswered)) && (
-              <TestFinishActions locale={locale} disabled={busy || recoveryPending} temporary guestScaleOnly
+              <>{completionPreview}<TestFinishActions locale={locale} disabled={busy || recoveryPending} temporary guestScaleOnly
                 onReport={() => definition.optionalContext?.length ? saveContextAndFinish('report') : submitResult(run, 'report')}
-                />
+                /></>
             )}
           </div>
         )}
@@ -1173,6 +1176,7 @@ export function CabinetLanding({ locale = 'en', appAvailable = false, legacySele
             <div className="cabinet-test-actions">
               <button type="button" disabled={busy || recoveryPending} onClick={() => setPhase('questions')}>{c.back}</button>
             </div>
+            {completionPreview}
             <TestFinishActions locale={locale} disabled={busy || recoveryPending} temporary guestScaleOnly
               onReport={() => saveContextAndFinish('report')}
               />

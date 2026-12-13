@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
-import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
+import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerTransportWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,geminiLiveContinueMessage,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 import {MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
@@ -120,10 +120,10 @@ test('hosted allowance migration preserves owner identity without exposing auth 
  for(const body of original)assert.ok(repaired.includes(body.replace('create function','create or replace function').replaceAll('auth.uid()',identity)))
  assert.doesNotMatch(repaired.replace(/^\s*--.*$/gm,''),/auth\.uid\(\)|security\s+definer|grant\s|revoke\s|alter\s+table/i)
 })
-test('single native call view reuses the established transcript and live dock controls',()=>{
+test('single native call view preserves transcript roles and live dock controls',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
- for(const marker of ['data-coach-call-dock','data-coach-dock-video','data-coach-dock-speaker','data-coach-native-hangup','dialogue.transcriptCoach','dialogue.transcriptUser','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok(panel.includes(marker),marker)
+ for(const marker of ['data-coach-call-dock','data-coach-dock-chat','data-coach-dock-video','data-native-chat-speaker','data-coach-native-hangup','data-native-chat-bubble','data-native-chat-role={role}','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok(panel.includes(marker),marker)
  assert.match(gate,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
  assert.match(gate,/\{!selectedNative&&<>/)
  assert.doesNotMatch(gate,/!selectedNative&&accountSaving&&accountId&&\['clarity','anti-stress'\]/)
@@ -321,11 +321,22 @@ test('native call does not duplicate the pre-entry disclosure or mint another to
  assert.match(panel,/if\(!packet\.interrupted&&!r\.parked&&!suppressed\)for\(const data of reply\.audio\)/)
  const navigation=panel.slice(panel.indexOf('// Preliminary speech never enters substantive capture'),panel.indexOf('const reply=r.turnDirector?'))
  assert.match(navigation,/if\(r\.pendingRecovery\)/)
- assert.match(navigation,/if\(!r\.parked&&!human&&!suppressed\)for\(const data of packet\.audio\)/)
- assert.match(navigation,/chooseResume\(row\?\.text,r\.locale,\{humanSpeech:human/)
+ // Only validated Phase 0 PCM can reach playback or delivered captions.
+ assert.match(navigation,/const rawAudio=!r\.parked&&!suppressed\?\(human\?rawNavigation\?\.audio\?\?\[\]:packet\.audio\):\[\]/)
+ assert.match(navigation,/r\.phaseZeroSpeech\.filter\(\{content:rawObserved,audio:rawAudio\}/)
+ assert.match(navigation,/blocked:r\.parked\|\|suppressed\|\|rawNavigation\?\.rejected===true/)
+ assert.match(navigation,/if\(!r\.parked&&!human&&!suppressed\)for\(const data of verified\.audio\)/)
+ assert.match(navigation,/const observed=verified\.content/)
+ assert.doesNotMatch(navigation,/for\(const data of packet\.audio\)/)
+ assert.match(navigation,/if\(!row\|\|row\.rejected===true\|\|!human\|\|r\.parked\|\|r\.resolvingRecovery\|\|rawNavigation\?\.rejected===true\)return null/)
+ assert.match(navigation,/chooseResume\(row\.text,r\.locale,\{humanSpeech:human/)
+ assert.match(navigation,/const action=verified\.action/)
+ assert.match(navigation,/if\(human&&!r\.parked&&!r\.resolvingRecovery\)/)
  assert.match(navigation,/void r\.resolveRecovery\(action,'voice'\)/)
  assert.match(navigation,/r\.inputGate\.filterNavigationReply\(/)
- assert.match(navigation,/else if\(navigation\?\.delivered&&row&&!row\.rejected\)/)
+ assert.match(navigation,/navigationChoiceNotice\(r\)/)
+ assert.doesNotMatch(panel,/recoveryQuestion\(r,true\)|resumeNavigationReplyCue\(r\./)
+ assert.match(panel,/if\(action==='clarify'\)navigationChoiceNotice\(r\)/)
  assert.doesNotMatch(panel.replace(navigation,''),/for\(const data of packet\.audio\).*r\.player\.append/)
  assert.equal((panel.match(/native-live-token/g)||[]).length,1)
  assert.match(panel,/running=\{ongoing\}/)
@@ -344,14 +355,14 @@ test('park and resume the same bounded microphone session after the view is unmo
  assert.ok(helpers.includes('function attachView'))
  assert.ok(lifecycle.includes('async function resumeParked'))
  const events=[],sent=[],history=[{role:'user',text:'fictional example'}],protocol={id:'same-protocol'}
- let now=30000,permission=true
+ let now=30000,permission=true,nextMic=null,deadlineCallback=null
  const track=()=>({enabled:true,stop(){events.push('track stopped')}})
  const stream=()=>{const mic=track();return {getTracks:()=>[mic],getAudioTracks:()=>[mic]}}
  const view=()=>({active:{current:null},waveRef:{current:null},setTopic:()=>{},setters:{phase:value=>events.push(value)}})
  const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,entryReady:true,entrySaved:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,attemptClock:createNativeAttemptClock(180),pauseGeneration:0,reconnectTimer:77,micMuted:false,inputGate:new NativeCoachInputGate(),presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
   stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
  r.attemptClock.start(10000)
- const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,setTimeout:(callback,delay)=>{assert.equal(typeof callback,'function');assert.equal(delay,600000);events.push('pause timeout scheduled');return 78},clearTimeout:id=>{if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true})}
+ const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,setTimeout:(callback,delay)=>{assert.equal(typeof callback,'function');if(delay===8000){deadlineCallback=callback;return 79}assert.equal(delay,600000);events.push('pause timeout scheduled');return 78},clearTimeout:id=>{if(id===79)deadlineCallback=null;if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return nextMic?nextMic():stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true}),geminiLiveContinueMessage}
  const api=vm.runInNewContext(helpers+'\n'+rawCapture+'\n'+finalizer+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
  const originalSocket=r.socket,originalToken=r.token
  const oldView=r.view
@@ -386,20 +397,44 @@ test('park and resume the same bounded microphone session after the view is unmo
  await api.resumeParked(r,true)
  assert.equal(r.parked,false)
  assert.ok(events.includes('cancel reconnect:78'),'trusted resume cancels the parked expiry timer')
- assert.equal(r.presentation.phase,'listening')
+ assert.equal(r.presentation.phase,'thinking')
  assert.equal(r.socket,originalSocket)
  assert.equal(r.token,originalToken)
  assert.equal(r.presentation.turns,history)
  assert.equal(r.presentation.sampleProtocol,protocol)
- assert.equal(sent.length,1,'no second greeting')
+ await api.resumeParked(r,true)
+ assert.deepEqual(sent,[{realtimeInput:{audioStreamEnd:true}},geminiLiveContinueMessage({sameConversation:true,repeatPendingQuestion:false})],'one continuation without a second greeting')
  assert.equal(events.filter(value=>value==='mic requested').length,1)
  assert.equal(events.filter(value=>value.startsWith('/api/')).length,1,'readiness only; no token request')
  assert.equal(api.elapsedVoice(r),20)
  api.park(r)
+ let releaseLate,signalMic
+ const lateMic=new Promise(resolve=>{releaseLate=resolve})
+ const micRequested=new Promise(resolve=>{signalMic=resolve})
+ nextMic=()=>{signalMic();return lateMic}
+ const delayed=api.resumeParked(r,true)
+ await micRequested
+ const priorSent=sent.filter(packet=>packet.clientContent).length
+ assert.equal(typeof deadlineCallback,'function')
+ deadlineCallback()
+ await delayed
+ assert.equal(r.closed,false,'timeout is retryable')
+ assert.equal(r.parked,true)
+ assert.equal(r.resuming,false)
+ assert.equal(r.presentation.sampleProtocol,protocol)
+ assert.equal(r.presentation.turns,history)
+ assert.match(r.presentation.notice,/Продолжить/)
+ assert.equal(sent.filter(packet=>packet.clientContent).length,priorSent,'no cue on failed resume')
+ let lateStopped=0
+ releaseLate({getTracks:()=>[{stop:()=>{lateStopped++}}]})
+ for(let i=0;i<8;i++)await Promise.resolve()
+ assert.equal(lateStopped,1,'retired permission stream is released')
+ assert.equal(r.stream,null)
+ nextMic=null
  permission=false
  await api.resumeParked(r,true)
  assert.equal(r.closed,true)
- assert.equal(events.filter(value=>value==='mic requested').length,1,'no microphone after owner access is revoked')
+ assert.equal(events.filter(value=>value==='mic requested').length,2,'no microphone after owner access is revoked')
 })
 
 test('native Russian dialogue keeps the same single language in token, initial and resumed socket',async()=>{
@@ -763,3 +798,306 @@ test('every owner-native format reserves setup/recovery margin without increasin
   assert.equal(suspectSpokenLanguage('Yes.','es','en-US'),true)
   assert.equal(suspectSpokenLanguage('7','ru'),false)
  })
+
+
+test('Phase 0 only delivers a single verified invitation and acknowledgement, preserving an explicit choice',async()=>{
+ const {createNativePhaseZeroSpeechGate}=await import('../lib/coaching/native-phase-zero-speech.mjs')
+ const {resumeChoiceText,chooseResume,directResumeAcknowledgementText}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ for(const locale of ['ru','en'])for(const coach of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
+  for(const action of ['continue','restart']){
+   const gate=createNativePhaseZeroSpeechGate()
+   const invitation=resumeChoiceText(locale,coach,true,false,null)
+   const ack=directResumeAcknowledgementText(locale,action)
+   const phrase=locale==='ru'?(action==='restart'?'Да, давай заново.':'Давайте продолжим.'):(action==='restart'?'Yes, let’s start over.':'Continue please.')
+   const send=(content,audio,opts={})=>gate.filter({content,audio},{locale,invitation,select:row=>chooseResume(row.text,locale,{humanSpeech:true}),now:1,...opts})
+   const first=send({outputTranscription:{text:invitation}},['first'])
+   assert.deepEqual(first.audio,[])
+   assert.equal(first.content.outputTranscription,undefined)
+   assert.deepEqual(send({turnComplete:true},['last']).audio,['first','last'])
+   assert.deepEqual(send({turnComplete:true,outputTranscription:{text:invitation}},['repeat']).audio,[])
+   const ambiguous=send({turnComplete:true,inputTranscription:{text:locale==='ru'?'Не знаю':'Not sure',finished:true},outputTranscription:{text:ack}},['false-ack'],{mode:'reply'})
+   assert.equal(ambiguous.action,null);assert.deepEqual(ambiguous.audio,[])
+   const duplicate=send({turnComplete:true,inputTranscription:{text:phrase,finished:true},outputTranscription:{text:ack+' '+invitation}},['duplicate'],{mode:'reply'})
+   assert.equal(duplicate.action,action);assert.deepEqual(duplicate.audio,[])
+   assert.equal(duplicate.content.outputTranscription,undefined)
+   gate.retireInvitation()
+   assert.deepEqual(send({turnComplete:true,outputTranscription:{text:invitation}},['late']).audio,[])
+   assert.deepEqual(send({outputTranscription:{text:ack}},['buffer'],{mode:'ack',expectedAction:action}).audio,[])
+   const blocked=send({turnComplete:true},['suppressed'],{mode:'ack',expectedAction:action,blocked:true})
+   assert.deepEqual(blocked.audio,[])
+   assert.equal(blocked.content.outputTranscription,undefined)
+   assert.deepEqual(send({turnComplete:true,outputTranscription:{text:ack}},['ack'],{mode:'ack',expectedAction:action}).audio,['ack'])
+   assert.deepEqual(send({turnComplete:true,outputTranscription:{text:ack}},['replay'],{mode:'ack',expectedAction:action}).audio,[])
+   const sameTurn=createNativePhaseZeroSpeechGate()
+   const native=sameTurn.filter({content:{turnComplete:true,inputTranscription:{text:phrase,finished:true},outputTranscription:{text:ack}},audio:['native']},{locale,mode:'reply',select:row=>chooseResume(row.text,locale,{humanSpeech:true}),now:1})
+   assert.equal(native.action,action);assert.deepEqual(native.audio,['native'])
+  }
+ }
+})
+
+// Staged audition is an independent owner-only test; never public admission.
+test('held Carmen, Cleopatra and Dion use exact source-owned voices only in staged audition',async()=>{
+ const {readStagedCoachAuditionEntry,stagedCoachAuditionDescriptor,stagedCoachAuditionSetup,stagedCoachAuditionChoices}=await import('../lib/coaching/staged-coach-audition.mjs')
+ const {COACH_MODULE_REGISTRY}=await import('../lib/coaching/coach-module-admission.mjs')
+ const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
+ const {lockedCoachSessionVoice}=await import('../lib/coaching/gemini-voice-catalog.mjs')
+ for(const [personaId,voiceName,presentationVersion,identity] of [['carmen','Despina','v15','vitality'],['cleopatra','Callirrhoe','v16','sovereignty'],['dion','Rasalgethi','v18','everyday vitality']]){
+  if(COACH_MODULE_REGISTRY.isAdmitted(personaId))continue // already released: no staged audition
+  assert.ok(!PUBLIC_COACH_PERSONA_IDS.includes(personaId))
+  for(const locale of ['ru','en']){
+   const entry={type:'hh_staged_coach_audition_enter',accountId:'owner',personaId,locale,adult:true,nonpersonalOnly:true,voiceConsent:true}
+   assert.equal(lockedCoachSessionVoice(personaId,locale),null)
+   assert.equal(stagedCoachAuditionDescriptor(personaId,locale).voiceName,voiceName)
+   const selection=readStagedCoachAuditionEntry(JSON.stringify(entry),'owner')
+   for(const patch of [{voiceConsent:false},{adult:false},{nonpersonalOnly:false},{locale:'es'},{accountId:'other'},{personaId:'caesar'},{personaId:'__proto__'},{personaId:'not-a-coach'},{voiceName:'Kore'}])assert.throws(()=>readStagedCoachAuditionEntry(JSON.stringify({...entry,...patch}),'owner'))
+   assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,type:'hh_anti_stress_native_enter',courseSessionId:'acquaintance_public'}),'owner','acquaintance'))
+   assert.throws(()=>stagedCoachAuditionSetup({...selection,voiceName:'Kore'}))
+   const now=Date.now();let calls=0
+   await assert.rejects(issueOwnerNativeDirectToken(project,selection,'acquaintance',now+180000,{now,fetcher:async()=>{throw Error('must not mint')}}))
+   await assert.rejects(issueOwnerNativeDirectToken(project,selection,'acquaintance',now+180000,{now,stagedAudition:true,transcriptionVocabularyProfile:'hh-native-asr-vocabulary-v1',fetcher:async()=>{calls++;throw Error('unexpected provider')}}),/NATIVE_TOKEN_LOCAL_SETUP/)
+   assert.equal(calls,0)
+   const token=await issueOwnerNativeDirectToken(project,selection,'acquaintance',now+180000,{now,stagedAudition:true,fetcher:async(url,options)=>{
+    calls++
+    const body=JSON.parse(options.body),setup=body.bidiGenerateContentSetup
+    assert.equal(body.uses,1);assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voiceName)
+    assert.deepEqual(setup.tools,[]);assert.match(setup.systemInstruction.parts[0].text,new RegExp(identity,'i'))
+    assert.match(setup.systemInstruction.parts[0].text,/49-skill profile/)
+    assert.match(setup.systemInstruction.parts[0].text,/fictional|imaginary/i)
+    assert.match(setup.systemInstruction.parts[0].text,/No personal protocol/)
+    return {ok:true,json:async()=>({name:credential})}
+   }})
+   assert.equal(calls,1);assert.equal(token.voiceName,voiceName);assert.equal(token.voiceDelivery,null)
+   assert.equal(token.audition.presentationVersion,presentationVersion);assert.equal(token.sessionSeconds,180)
+   assert.equal(token.expressReview,undefined);assert.equal(token.transcriptionVocabularyProfile,undefined);assert.ok(!COACH_MODULE_REGISTRY.isAdmitted(personaId))
+  }
+ }
+ assert.equal(stagedCoachAuditionDescriptor('mira','ru'),null)
+ assert.equal(stagedCoachAuditionDescriptor('carmen','es'),null)
+ assert.equal(stagedCoachAuditionDescriptor('dion','es'),null)
+ assert.equal(stagedCoachAuditionDescriptor('caesar','ru'),null)
+ assert.equal(stagedCoachAuditionDescriptor('__proto__','ru'),null)
+ const {COACH_MODULE_PACKAGES}=await import('../lib/coaching/coach-modules/public-index.mjs')
+ const {createCoachPackageIndex}=await import('../lib/coaching/coach-modules/package-contract.mjs')
+ for(const locale of ['ru','en']){
+  const expected=COACH_MODULE_PACKAGES.staged.filter(p=>p.ownerAudition===true&&!COACH_MODULE_REGISTRY.isAdmitted(p.id)&&p.admission.voices[locale]).map(p=>p.id)
+  assert.deepEqual(stagedCoachAuditionChoices(locale).map(row=>row.personaId),expected)
+ }
+ assert.deepEqual(stagedCoachAuditionChoices('es'),[])
+ const dion=COACH_MODULE_PACKAGES.get('dion')
+ assert.throws(()=>createCoachPackageIndex(COACH_MODULE_PACKAGES.all.map(p=>p===dion?{...p,ownerAudition:'true'}:p)),/OWNER_AUDITION_INVALID/)
+ assert.throws(()=>createCoachPackageIndex(COACH_MODULE_PACKAGES.all.map(p=>p.id==='caesar'?{...p,ownerAudition:true}:p)),/OWNER_AUDITION_INVALID/)
+ assert.ok(Object.values(dion.admission.gates).every(v=>v===false))
+})
+test('staged audition route uses verified owner, exact mode and existing reservation',()=>{
+ const route=readFileSync(new URL('../app/api/app/my-coach/native-live-token/route.js',import.meta.url),'utf8')
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ assert.match(route,/verifiedCoachingQuotaOwner\(actor\)/)
+ assert.match(route,/search==='\?mode=coach-audition'/)
+ assert.ok(server.indexOf('if(!verifiedCoachingQuotaOwner(actor))')<server.indexOf('readStagedCoachAuditionEntry(JSON.stringify(body)'))
+ assert.match(server,/if\(!stagedAudition\)\{/)
+ assert.match(server,/stagedAudition\?null:issueExpressReviewGrant/)
+ assert.match(server,/await reserve\(config,actor,project,program,transportSeconds\)/)
+})
+
+
+test('direct staged audition route preserves exact selected coach and owner boundary',async()=>{
+ const {readStagedAuditionQuery,selectStagedAuditionPersona,stagedAuditionHref}=await import('../lib/coaching/staged-audition-navigation.mjs')
+ const choices=['carmen','cleopatra','dion'].map(personaId=>({personaId}))
+ for(const locale of ['ru','en']){
+  assert.deepEqual(readStagedAuditionQuery({audition:'1'},locale),{personaId:null})
+  for(const {personaId} of choices){
+   assert.deepEqual(readStagedAuditionQuery({audition:'1',coach:personaId},locale),{personaId})
+   assert.equal(selectStagedAuditionPersona(choices,personaId),personaId)
+   assert.equal(stagedAuditionHref(locale,personaId),'/'+locale+'/coaching/sessions?audition=1&coach='+personaId)
+  }
+ }
+ for(const query of [{audition:'0'},{audition:['1']},{audition:'1',coach:['dion']},{audition:'1',coach:'__proto__'},{audition:'1',coach:'constructor'},{audition:'1',coach:''},{audition:'1',coach:'dion',goalCourse:'x'}])assert.equal(readStagedAuditionQuery(query,'ru'),null)
+ assert.equal(readStagedAuditionQuery({audition:'1'},'es'),null)
+ assert.equal(selectStagedAuditionPersona(choices,'diana'),null)
+ assert.equal(selectStagedAuditionPersona(choices,null),'carmen')
+ assert.equal(selectStagedAuditionPersona([],'carmen'),null)
+ assert.equal(stagedAuditionHref('es','carmen'),null)
+ const page=readFileSync(new URL('../app/[locale]/coaching/sessions/page.jsx',import.meta.url),'utf8')
+ const card=readFileSync(new URL('../components/my-coach-editorial-card.jsx',import.meta.url),'utf8')
+ const audition=readFileSync(new URL('../components/staged-coach-audition.jsx',import.meta.url),'utf8')
+ assert.ok(page.includes('stagedCoachAuditionDescriptor(audition.personaId,locale)'))
+ assert.ok(page.includes('initialPersonaId={audition.personaId}'))
+ assert.ok(card.includes('data?.accountId&&selectStagedAuditionPersona'))
+ assert.ok(audition.includes('selectStagedAuditionPersona(choices,initialPersonaId)'))
+ assert.ok(audition.includes('if(!consent||!selected||active.current)return'))
+})
+
+
+test('session language rejects untagged foreign Latin captions before UI and protocol (owner EN regression)',async()=>{
+ const {suspectSpokenLanguage}=await import('../lib/coaching/coach-speech-evidence.mjs')
+ const examples=[
+ [
+  "en",
+  "Natürlich. Nicht wirklich.",
+  true
+ ],
+ [
+  "en",
+  "Nicht wirklich.",
+  true
+ ],
+ [
+  "en",
+  "Natürlich.",
+  true
+ ],
+ [
+  "en",
+  "Ich bin müde.",
+  true
+ ],
+ [
+  "en",
+  "Je suis vraiment fatigué.",
+  true
+ ],
+ [
+  "en",
+  "No tengo ganas, estoy cansado.",
+  true
+ ],
+ [
+  "en",
+  "Non proprio.",
+  true
+ ],
+ [
+  "en",
+  "Não sei.",
+  true
+ ],
+ [
+  "en",
+  "Niet echt.",
+  true
+ ],
+ [
+  "es",
+  "Natürlich. Nicht wirklich.",
+  true
+ ],
+ [
+  "es",
+  "Not really.",
+  true
+ ],
+ [
+  "es",
+  "I feel really tired.",
+  true
+ ],
+ [
+  "es",
+  "Je suis vraiment fatigué.",
+  true
+ ],
+ [
+  "ru",
+  "Natürlich. Nicht wirklich.",
+  true
+ ],
+ [
+  "ru",
+  "No.",
+  true
+ ],
+ [
+  "en",
+  "Hello.",
+  false
+ ],
+ [
+  "en",
+  "Not really.",
+  false
+ ],
+ [
+  "en",
+  "Of course. Not really.",
+  false
+ ],
+ [
+  "en",
+  "No.",
+  false
+ ],
+ [
+  "en",
+  "I am thinking of my friend Wolfgang.",
+  false
+ ],
+ [
+  "en",
+  "I work with Иван",
+  false
+ ],
+ [
+  "en",
+  "I feel déjà vu.",
+  false
+ ],
+ [
+  "en",
+  "7",
+  false
+ ],
+ [
+  "es",
+  "No.",
+  false
+ ],
+ [
+  "es",
+  "No realmente.",
+  false
+ ],
+ [
+  "es",
+  "Estoy muy cansado.",
+  false
+ ],
+ [
+  "es",
+  "Hablo con Ivan.",
+  false
+ ],
+ [
+  "es",
+  "Gracias.",
+  false
+ ],
+ [
+  "ru",
+  "Мне тяжело говорить с John",
+  false
+ ],
+ [
+  "ru",
+  "Да, J’ai un",
+  false
+ ],
+ [
+  "ru",
+  "7",
+  false
+ ]
+]
+ for(const [locale,text,rejected] of examples){
+  assert.equal(suspectSpokenLanguage(text,locale),rejected,locale+': '+text)
+  const caption={text,finished:true}
+  const content={inputTranscription:caption}
+  assert.deepEqual(filterGeminiSessionInput(content,locale,{markRejected:true}),rejected?{inputRejected:true}:content)
+  const packet=readGeminiLiveServerMessage(JSON.stringify({serverContent:content}),locale)
+  assert.equal(packet.inputRejected,rejected)
+  assert.equal(packet.input,rejected?null:text)
+  assert.deepEqual(filterGeminiSessionInput({interimInputTranscription:{text}},locale,{markRejected:true}),rejected?{}:{interimInputTranscription:{text}})
+ }
+ assert.equal(suspectSpokenLanguage('I feel tired','en','de-DE'),true)
+ assert.equal(suspectSpokenLanguage('Natürlich. Nicht wirklich.','en','en-US'),true)
+ assert.equal(suspectSpokenLanguage('No.','es','en-US'),true)
+})

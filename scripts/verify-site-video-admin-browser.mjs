@@ -399,8 +399,29 @@ try{
         await target.locator('.site-video-admin-button--primary').click()
         await expect(target.locator('[aria-live="polite"]')).toContainText('Video published to the selected page.', { timeout: 30_000 })
       } else if (intent === 'draft') {
-        await target.getByRole('button', { name: 'Save draft', exact: true }).click()
-        await expect(target.locator('[aria-live="polite"]')).toContainText('Draft saved.')
+        // Observe the actual action for this draft, rather than racing a generic
+        // five-second UI timer against a verified owner + Redis server action.
+        const draftTitle = await target.locator('input[name="title"]').inputValue()
+        const action = target.waitForResponse(response => {
+          if (response.url() !== origin + '/admin/videos' || response.request().method() !== 'POST') return false
+          try {
+            const args = JSON.parse(response.request().postData() || '')
+            const input = Array.isArray(args) && args.length === 1 ? args[0] : null
+            return input?.intent === 'draft' && input.title === draftTitle &&
+              Number.isSafeInteger(input.expectedRevision)
+          } catch { return false }
+        }, {timeout: 30_000})
+        const [response] = await Promise.all([action, target.getByRole('button', { name: 'Save draft', exact: true }).click()])
+        assert.equal(response.status(), 200, 'real draft action must respond')
+        await expect(target.locator('.site-video-manager [aria-live="polite"]')).toContainText('Draft saved.', { timeout: 30_000 })
+        const [input] = JSON.parse(response.request().postData())
+        const key = [input.slot, input.locale, input.entityId].filter(Boolean).join(':')
+        const {stdout} = await exec('redis-cli',['-h','127.0.0.1','-p','6379','--raw','HGET',namespace,key])
+        const stored = JSON.parse(stdout)
+        assert.equal(stored.key, key)
+        assert.equal(stored.revision, input.expectedRevision + 1, 'one real draft revision must persist')
+        assert.equal(stored.draft.title, draftTitle)
+
       } else {
         await target.getByRole('button', { name: 'Hide from website', exact: true }).click()
         await expect(target.locator('[aria-live="polite"]')).toContainText('Video hidden from the website.', { timeout: 30_000 })
@@ -487,8 +508,15 @@ try{
     await editor.screenshot({ path: `${evidence}/editor-mobile.png`, fullPage: true })
     pass('Authenticated mobile editor has no overflow')
     await editor.setViewportSize({ width: 1365, height: 1000 })
+    const publishedSnapshot = async () => {
+      const {stdout} = await exec('redis-cli',['-h','127.0.0.1','-p','6379','--raw','HGET',namespace,'home-intro:en'])
+      return JSON.parse(stdout).published
+    }
+    const beforeDraft = await publishedSnapshot()
+    assert.ok(beforeDraft, 'published snapshot must exist before the private draft')
     await fill('QA newer draft preserves publication')
     await save('draft')
+    assert.deepEqual(await publishedSnapshot(), beforeDraft, 'private draft must preserve the entire public snapshot')
     await navigate('/?lang=en')
     await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
     assert.ok(!(await page.content()).includes('QA newer draft preserves publication'))

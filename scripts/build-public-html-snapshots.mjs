@@ -45,17 +45,18 @@ if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
            !/^text\/html\b/i.test(response.headers.get('content-type')||'')) throw Error('invalid public render: '+item.path);
         const csp=response.headers.get('content-security-policy')||'';
         const staticDir=resolve('.next/static');
-        let html=await response.text();
+        let html=await response.text(),heroSrc;
         if(item.page==='my-coach') {
           const [{parse,serialize},{default:Beasties}]=await Promise.all([
             import('parse5'),import('beasties')
           ]);
-          assertPublicMyCoachFirstFrame(html,parse);
+          heroSrc=assertPublicMyCoachFirstFrame(html,parse);
           html=await optimizePublicHomeCss({html,csp,item,staticDir,parse,serialize,
             extract:args=>extractCriticalSheet({...args,Beasties}),
             onBudgetFallback:bytes=>console.warn('Critical CSS budget miss; keeping original stylesheets:',item.path,bytes)});
         }
         const snapshot=encodePublicSnapshot(await securePublicSnapshot({html,csp,item,staticDir}));
+        if(heroSrc)snapshot.heroSrc=heroSrc;
         snapshots.push([resolve(dir,snapshotFileName(item)),snapshot]);
       }
       for(const [file,snapshot] of snapshots){

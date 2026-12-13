@@ -37,3 +37,36 @@ test('Dion static editorial resources are exact and do not unlock motion, voice 
  const other=COACH_MODULE_PACKAGES.all.filter(x=>x.id!=='dion')
  assert.throws(()=>createCoachPackageIndex([...other,{...p,preview:{...p.preview,staticMedia:{...p.preview.staticMedia,poster:{path:'https://example.com/a.webp',sha256:assets[0].sha256}}}}]),/STATIC_MEDIA_INVALID/)
 })
+
+import {coachModuleGreetingIdentity,coachModuleArchiveIdentity,isCoachModuleEditorialGreeting,moduleIntroPath,parseModuleArchivePath} from '../lib/coaching/coach-modules/recorded-greeting.mjs'
+import {coachGreetingObjectKey,saveCoachGreetingOnce} from '../lib/coaching/coach-greeting-mp3-store.mjs'
+test('Dion v18 uses the approved short copy and preserves v17 as read-only',async()=>{
+ const p=getCoachModulePackage('dion')
+ const expected={"en":"Hi! I'm Dion. So, what are you craving? Love? Freedom? Adventure? Or just a taste for life again?","ru":"Привет! Я Дион. Ну что, чего тебе хочется? Любви? Свободы? Приключений? Или просто снова почувствовать вкус к жизни?","es":"¡Hola! Soy Dion. Y bien, ¿qué te apetece? ¿Amor? ¿Libertad? ¿Aventuras? ¿O simplemente volver a saborear la vida?"}
+ assert.equal(p.admission.presentationVersion,'v18')
+ for(const locale of ['ru','en','es']){
+  assert.equal(editorialCoachPreviews(locale).find(row=>row.id==='dion').greeting,expected[locale])
+  assert.ok(expected[locale].length<=125)
+ }
+ for(const locale of ['ru','en']){
+  assert.equal(p.presentation(locale).text,expected[locale])
+  assert.equal(p.presentation(locale).approvedVoice,'Rasalgethi')
+  assert.equal(moduleIntroPath('dion',locale),'/api/coaching/intro/'+locale+'/dion?v=18')
+  assert.equal(coachModuleGreetingIdentity('dion',locale,'v17'),null)
+  assert.equal(coachModuleArchiveIdentity('dion',locale,'v17').voiceName,'Rasalgethi')
+  for(const version of ['v17','v18']){
+   assert.equal(coachGreetingObjectKey('dion',locale,version),version+'/'+locale+'/dion.mp3')
+   assert.deepEqual(parseModuleArchivePath('/api/coaching/intro/'+locale+'/dion-'+version),{personaId:'dion',locale,version})
+  }
+  const input={personaId:'dion',locale,voiceName:'Rasalgethi',provider:'gemini_tts_free',text:expected[locale]}
+  assert.equal(isCoachModuleEditorialGreeting(input),true)
+  assert.equal(isCoachModuleEditorialGreeting({...input,text:'Old greeting'}),false)
+  await assert.rejects(saveCoachGreetingOnce({},'dion',locale,new Uint8Array(2048),()=>{throw Error('unexpected storage write')},'v17'),/ARCHIVE_READ_ONLY/)
+ }
+ for(const version of ['v16','v19','v9999'])assert.equal(coachModuleArchiveIdentity('dion','ru',version),null)
+ for(const version of ['v17','v18'])assert.equal(coachGreetingObjectKey('dion','es',version),null)
+ assert.equal(coachModuleArchiveIdentity('carmen','ru','v17'),null)
+ const other=COACH_MODULE_PACKAGES.all.filter(x=>x.id!=='dion')
+ assert.throws(()=>createCoachPackageIndex([...other,{...p,archivedGreetingVoices:{v18:{ru:'Rasalgethi'}}}]),/ARCHIVE_IDENTITY_INVALID/)
+ assert.throws(()=>createCoachPackageIndex([...other,{...p,archivedGreetingVoices:{v17:{xx:'Rasalgethi'}}}]),/ARCHIVE_IDENTITY_INVALID/)
+})

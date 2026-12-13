@@ -12,16 +12,16 @@ if(!["localhost","127.0.0.1"].includes(url.hostname)||
 const folder="artifacts/unified-six-dock";
 mkdirSync(folder,{recursive:true});
 const results=[];
-const ids=["business","services","coach","tests","practice","mytube","profile"];
+const ids=["business","services","coach","chats","practice","tests","profile"];
 const labels={
-  en:["Consulting","Resources","AI Coach","My Tests","Academy","MyTube","Profile"],
-  ru:["Консалтинг","Ресурсы","ИИ-коуч","Мои тесты","Академия","MyTube","Профиль"],
-  es:["Consultoría","Recursos","Coach IA","Mis tests","Academia","MyTube","Perfil"],
+  en:["Consulting","Resources","AI Coach","Chats","Academy","My Tests","Profile"],
+  ru:["Консалтинг","Ресурсы","ИИ-коуч","Чаты","Академия","Мои тесты","Профиль"],
+  es:["Consultoría","Recursos","Coach IA","Chats","Academia","Mis tests","Perfil"],
 };
 const compactLabels={
-  ru:["Цели","Ресурсы","Коуч","Тесты","Академ.","MyTube","Профиль"],
-  en:["Goals","Resources","Coach","Tests","Academy","MyTube","Profile"],
-  es:["Metas","Recursos","Coach","Tests","Academia","MyTube","Perfil"],
+  ru:["Цели","Ресурсы","Коуч","Чаты","Академ.","Тесты","Профиль"],
+  en:["Goals","Resources","Coach","Chats","Academy","Tests","Profile"],
+  es:["Metas","Recursos","Coach","Chats","Academia","Tests","Perfil"],
 };
 
 // The fixed dock belongs to the ROOT shell, not to individual pages. Check
@@ -170,7 +170,7 @@ async function inspect(browserType,locale,width){
     return page && getComputedStyle(page).backgroundColor==="rgb(15, 15, 15)";
   },null,{timeout:20000});
   const dockPalette=await dock.evaluate(el=>{
-    const ai=el.querySelector('[data-unified-dock-item="tests"] svg');
+    const ai=el.querySelector('[data-unified-dock-item="chats"] svg');
     const current=getComputedStyle(el);
     return {background:current.backgroundImage,
       aiBackground:ai?getComputedStyle(ai).backgroundImage:""};
@@ -178,7 +178,7 @@ async function inspect(browserType,locale,width){
   assert.match(dockPalette.background,/linear-gradient\(145deg, rgb\(11, 98, 70\), rgb\(3, 55, 42\)\)/,
     id+" approved compact emerald dock");
   assert.match(dockPalette.aiBackground,/radial-gradient/,
-    id+" teal illuminated My Tests button visible above the dock");
+    id+" teal illuminated Chats button visible above the dock");
   const moreFilters=page.locator("[data-mytube-filter-toggle]");
   const rail=page.locator("[data-mytube-category-rail]");
   const refined=page.locator("#mytube-refine-controls");
@@ -390,6 +390,7 @@ async function inspect(browserType,locale,width){
       ["reiki-legacy",prefix+"/academy/principles-of-energywork","practice"],
       ["video-profile",prefix+"/holistic-support/mandala","profile"],
       ["ai",prefix+"/app/messages?section=ai",null],
+      ["chats",prefix+"/app/messages?section=chats","chats"],
       ["tests",prefix+"/my-coach/programs/personality-assessment","tests"],
       ["test-catalog",prefix+"/client/tests","tests"],
       ["coach",prefix+"/my-coach","coach"],
@@ -399,6 +400,15 @@ async function inspect(browserType,locale,width){
       ["services",prefix+"/services","services"],
       ["services-review",prefix+"/services/free-situation-review","services"],
     ];
+    // Give the guest Chats page its signed-out response before hydration.
+    // The isolated Library app has no private services configured.
+    await page.addInitScript(chatsPath=>{
+      if(location.pathname+location.search!==chatsPath)return;
+      const fetchSession=window.fetch.bind(window);
+      window.fetch=(input,options)=>input==="/api/app/session"
+        ?Promise.resolve(Response.json({error:"SIGN_IN_REQUIRED"},{status:401}))
+        :fetchSession(input,options);
+    },prefix+"/app/messages?section=chats");
     for(const [caseName,path,active] of routeCases){
       const marker=id+":"+caseName;
       await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:75000});
@@ -434,6 +444,20 @@ async function inspect(browserType,locale,width){
         results.push({id:marker,immersive:true,dockHidden:true,route:path,authenticated:false});
       }else{
         await assertPinnedSixDock(page,marker,active);
+        if(caseName==="chats"){
+          const personal=page.locator("[data-personal-chats]");
+          await expect(personal).toBeVisible();
+          await expect(page.locator("[data-orders-clients-hub]")).toHaveAttribute("data-section","chats");
+          await expect(personal.locator("#personal-chats-panel-coaches")).toBeVisible();
+          await expect(personal.locator('a[href="'+prefix+'/my-coach"]')).toBeVisible({timeout:30000});
+          await personal.locator("#personal-chats-tab-courses").click();
+          await expect(personal.locator("#personal-chats-panel-courses")).toBeVisible();
+          await expect(personal.locator('a[href="'+prefix+'/app/daybook/self-discovery?version=13"]')).toBeVisible({timeout:30000});
+          await expect(personal.locator('a[href="'+prefix+'/academy/reiki/free-practitioner-course"]')).toBeVisible();
+          await expect(personal.locator("#personal-chats-panel-coaches")).toBeHidden();
+          await personal.locator("#personal-chats-tab-coaches").click();
+          await expect(personal.locator("#personal-chats-panel-coaches")).toBeVisible();
+        }
         if(caseName==="development-vectors"){
           const root=page.locator("main[data-daybook-vectors]");
           await expect(root).toHaveAttribute("data-cabinet-theme","daybook");
@@ -687,7 +711,6 @@ async function inspect(browserType,locale,width){
     page.on("popup",()=>{popups++});
     for(const [tab,path] of [
       ["business","/ru/business"],
-      ["mytube","/ru/mytube"],
       ["coach","/ru/my-coach"],
       ["services","/ru/services"],
       ["practice","/ru/shamanica"],
@@ -698,7 +721,7 @@ async function inspect(browserType,locale,width){
         tab+" standalone public navigation must stay in the same document");
     }
     assert.equal(popups,0,"standalone public tabs must not open another page");
-    results.push({journey:"Simulated iOS standalone Practice → Business → MyTube → My Coach → Services → Practice",sameDocument:true});
+    results.push({journey:"Simulated iOS standalone Practice → Business → My Coach → Services → Practice",sameDocument:true});
   }
  }finally{
   // WebKit may dispose a context as part of a crash/teardown race after the
@@ -897,9 +920,15 @@ try{
  await expect(selfDiscovery.locator('[data-assessment-v13-lesson]')).toHaveCount(16);
  await expect(page.locator('[data-unified-dock-item="tests"]')).toHaveAttribute("aria-current","page");
  await assertPinnedSixDock(page,"reference:personality-assessment","tests");
- // The old AI dock entry is removed; exercise the existing Messenger route independently.
+ // The raised Chats entry opens the existing personal folder, not AI or Clients.
+  await page.locator('[data-unified-dock-item="chats"]').click();
+  await page.waitForURL(url=>url.pathname.replace(/\/$/, "")==="/ru/app/messages" && url.searchParams.get("section")==="chats",{timeout:30000});
+  await expect(page.locator('[data-orders-clients-hub]')).toHaveAttribute("data-section","chats");
+  await expect(page.locator('[data-unified-dock-item="chats"]')).toHaveAttribute("aria-current","page");
+  await expect(page.locator('[data-personal-chats]')).toBeVisible();
+  // Exercise the independent existing AI welcome route.
  await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
- // On the shared welcome the section bar exposes AI, Orders and Clients.
+ // On the shared welcome the section bar exposes AI, Chats, Orders and Clients.
  // The header disclosure adds News; the global dock stays hidden.
  const messengerTabs=page.locator("[data-chat-top-tabs]");
  const messengerMenu=page.locator("[data-hh-ai-chat-menu]");
@@ -913,7 +942,8 @@ try{
  for(const panel of ["ai","orders","clients"]){
    await expect(messengerTabs.locator('[aria-controls="hh-'+panel+'-panel"]')).toBeVisible();
  }
- const firstNewsTab=messengerTabs.locator('[aria-controls="hh-news-panel"]');
+ await expect(messengerTabs.locator('[aria-controls="hh-personal-chats-panel"]')).toBeVisible();
+  const firstNewsTab=messengerTabs.locator('[aria-controls="hh-news-panel"]');
  await expect(firstNewsTab).toBeHidden();
  await messengerMenu.click();
  await expect(messengerMenu).toHaveAttribute("aria-expanded","true");
@@ -930,8 +960,8 @@ try{
  await expect(page.locator('[data-orders-clients-hub][data-section="orders"]')).toBeVisible({timeout:30000});
  await expect(page.locator("#hh-orders-panel")).toBeVisible();
  await expect(messengerTabs).toBeVisible();
- assert.equal(await messengerTabs.locator("button").count(),4,
-   "Messenger retains AI, Orders, Clients and News");
+ assert.equal(await messengerTabs.locator("button").count(),5,
+   "Messenger retains AI, Chats, Orders, Clients and News");
  const news=page.locator('[data-chat-top-tabs] button[aria-controls="hh-news-panel"]');
  assert.equal(await news.count(),1,"News tab is visible and uniquely addressable");
  await news.click();
@@ -1802,7 +1832,8 @@ try{
  const expectedPrograms=getVisibleCoachPrograms('ru').programs;
  // The catalogue is independently source-reviewed; exercise every currently
  // approved offer instead of freezing the retired four-programme snapshot.
- const expectedProgramIds=expectedPrograms.map(program=>program.id);
+ // The comparison also includes the separate, approved employee/employer course (not a coach offer).
+ const expectedProgramIds=[...expectedPrograms.map(program=>program.id),'professional-discovery'];
  assert.ok(expectedProgramIds.length>0,'public course catalogue must not be empty');
  assert.equal(new Set(expectedProgramIds).size,expectedProgramIds.length,'public course IDs must be unique');
  await expect(courseCards).toHaveCount(expectedProgramIds.length);
@@ -1812,6 +1843,14 @@ try{
   await expect(card).toContainText(program.title);
   await expect(card.locator('[data-coach-comparison-launch="'+program.id+'"]')).toHaveAttribute("href",coachCourseLaunchHref('ru',program.id));
  }
+ const businessCard=courseCatalog.locator('[data-coach-comparison-program="professional-discovery"]');
+ await expect(businessCard).toContainText("Бизнес-эффективность");
+ const employeeEntry=businessCard.locator('[data-professional-discovery-entry]');
+ const employerEntry=businessCard.locator('[data-business-conditions-entry]');
+ await expect(employeeEntry).toBeVisible();
+ await expect(employeeEntry).toHaveAttribute("href","/ru/my-coach/programs/professional-discovery");
+ await expect(employerEntry).toBeVisible();
+ await expect(employerEntry).toHaveAttribute("href","/ru/my-coach/programs/professional-discovery/organization");
  await page.goBack({waitUntil:"domcontentloaded",timeout:45000});
  await expect(page).toHaveURL(origin+"/ru/my-page");
  await expect(page.locator('[data-my-page-public-fallback="guest"]')).toBeVisible({timeout:45000});

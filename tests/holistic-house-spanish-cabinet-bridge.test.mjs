@@ -44,7 +44,8 @@ test('ES saved-document link keeps the verified account and UUID authorization g
 test('Spanish messenger stays in Spanish; no duplicate install or private service worker cache', () => {
   const manifest=JSON.parse(read('public/holistic-house-app-es.webmanifest'))
   assert.equal(manifest.id,'/en/app')
-  assert.equal(manifest.start_url,'/es/app/messages')
+  assert.equal(manifest.start_url,'/es')
+  assert.ok(manifest.shortcuts.some(s=>s.url==='/es/app/messages'))
   assert.ok(manifest.shortcuts.some(s=>s.url==='/es/app/tests'))
   assert.ok(manifest.shortcuts.some(s=>s.url==='/es/app/course'))
   const messages=read('app/[locale]/app/messages/page.tsx')

@@ -746,3 +746,13 @@
  .root[data-section="ai"]:has(:global([data-hh-assistant-start]))[data-chat-editing="true"]>.sections{display:none!important}
  :global(body:has(.hh-messages-page [data-hh-assistant-start])) .root{background:#faf3e8!important}
 }
+
+/* Chats is a fifth folder; retain the existing menu and full-width composer. */
+.root .sections{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:760px){
+ .root .sections button,.root .sections .aiTab{flex-direction:column;gap:2px;padding:5px 2px;min-height:44px}
+ .root .sections button strong,.root .sections .aiTab strong{font-size:clamp(9px,2.5vw,11px);overflow-wrap:anywhere}
+ .root[data-section="ai"] .sections[data-chat-tabs-open="true"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .root[data-section="ai"]:has(:global([data-hh-assistant-start]))>.sections{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .root[data-section="ai"]:has(:global([data-hh-assistant-start]))>.sections[data-chat-tabs-open="true"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+}

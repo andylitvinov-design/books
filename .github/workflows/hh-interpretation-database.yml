@@ -85,5 +85,8 @@ jobs:
         if: always()
         with:
           name: interpretation-native-db-proof
-          path: artifacts/interpretation-db-proof.json
+          path: |
+            artifacts/interpretation-db-proof.json
+            artifacts/sd-v16-verified-export.json.gz
+            artifacts/sd-v16-verified-export.meta.json
           if-no-files-found: ignore

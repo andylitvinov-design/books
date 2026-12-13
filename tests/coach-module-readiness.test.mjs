@@ -1,3 +1,4 @@
+import './coach-module-media-readiness.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {summarizeCoachModuleReadiness,runCoachModuleReadiness} from '../scripts/check-coach-module-readiness.mjs'

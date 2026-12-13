@@ -236,17 +236,18 @@ test('the public default uses Native admission and does not upload a speculative
   h.receive({audio:[coachVoicePcm(2)],output:'Tell me what matters.'})
   for(let i=0;i<12;i++)captureBlock(h,{echo:true})
   const before=h.sent.length,deadlines=watch.length
-  for(let i=0;i<7;i++){
-    captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)})
+  let blocks=0
+  for(;blocks<8;){
+    captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)});blocks++
+    if(h.events.interruptions.length)break
     assert.equal(h.sent.length,before,'candidate PCM remains browser-local')
     assert.equal(h.r.player.requestedVolume,1,'unconfirmed overlap never changes coach gain')
     assert.equal(h.r.inputEvidence,undefined,'a probe cannot authorize provider captions')
     assert.equal(watch.length,deadlines,'a probe cannot create a reply deadline')
   }
-  assert.equal(h.r.player.requestedVolume,1,'candidate verification never mutes the speaker')
-  captureBlock(h,{echo:true,person:t=>.27*Math.sin(2*Math.PI*375*t)})
+  assert.ok(blocks>=4&&blocks<=8,'confidence-based confirmation stays bounded')
   assert.deepEqual(h.events.interruptions,['Tell me what matters.'])
-  assert.equal(h.sent.length-before,8,'confirmed onset is released once, in capture order')
+  assert.equal(h.sent.length-before,blocks,'confirmed onset is released once, in capture order')
   assert.equal(h.r.inputEvidence.playbackText,'Tell me what matters.')
   assert.equal(h.r.inputEvidence.playbackOverlap,true)
   assert.equal(h.r.humanTurnPending,true)
@@ -278,8 +279,11 @@ test('failed microphone sends cannot authorize ASR or a reply deadline after a c
   h.r.replyWatch={touch:ms=>watch.push(ms),clear(){}}
   h.receive({audio:[pcm(2)],output:'Old reply'})
   const deadlines=watch.length,send=h.r.socket.send
-  h.r.socket.send=()=>{throw Error('synthetic microphone send failure')}
-  for(let i=0;i<8;i++)captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*375*t)})
+  let failedSends=0
+  h.r.socket.send=()=>{failedSends++;throw Error('synthetic microphone send failure')}
+  // Check the failed confirmed onset itself, not a later fresh speculative probe.
+  for(let i=0;i<8&&!failedSends;i++)captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*375*t)})
+  assert.equal(failedSends,1,'a confirmed cut attempted exactly one microphone send')
   assert.equal(h.sent.length,0)
   assert.equal(h.r.inputEvidence,undefined)
   assert.equal(h.r.humanTurnPending,undefined)
@@ -915,6 +919,12 @@ test('a new Free transport resumes with a public cue even when legacy props cont
   h.r.introSent=false
   h.r.continuing=true
   h.propsRef.current.liveContextAccess='signed-synthetic-grant'
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  assert.deepEqual(h.sent,[geminiLiveContinueMessage()])
+  const instruction=h.sent[0].clientContent.turns[0].parts[0].text
+  assert.match(instruction,/PHASE_ZERO_CLOSED=1/)
+  assert.match(instruction,/without a question/)
+  // A duplicate provider setup event must not regenerate the continuation.
   h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
   assert.deepEqual(h.sent,[geminiLiveContinueMessage()])
 })

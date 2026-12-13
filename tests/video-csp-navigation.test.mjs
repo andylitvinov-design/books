@@ -79,13 +79,21 @@ test("client CSP classification exactly follows middleware including encoded and
   assert.equal(clientPrivate.trim(), serverPrivate.trim(), "Private-path rules must stay identical; never widen private CSP");
   const classifySource = boundary.slice(boundary.indexOf("function privatePath("), boundary.indexOf("/**")).replaceAll(": string", "");
   const { coachVideoPilotPath } = await import('../lib/coaching/coach-video-sources.mjs');
-  const makeClassify = new Function('coachVideoPilotPath', 'configuredCoachVideoOrigin', classifySource + "; return cspClassForPath;");
-  const classify = makeClassify(coachVideoPilotPath, () => '');
-  const enabled = makeClassify(coachVideoPilotPath, () => 'https://media.example.com');
+  const { carmenDiariesProfilePath } = await import('../lib/coaching/carmen-diaries-media.mjs');
+  const makeClassify = new Function('coachVideoPilotPath', 'configuredCoachVideoOrigin', 'carmenDiariesProfilePath', classifySource + "; return cspClassForPath;");
+  const classify = makeClassify(coachVideoPilotPath, () => '', carmenDiariesProfilePath);
+  const enabled = makeClassify(coachVideoPilotPath, () => 'https://media.example.com', carmenDiariesProfilePath);
   assert.equal(enabled('/en/my-coach'), 'public-coach-r2');
   assert.equal(enabled('/es/coaching/sessions'), 'public-coach-r2');
   assert.equal(enabled('/en/app/messages'), 'private');
   assert.equal(enabled('/ru/my-coach/real/someone'), 'public-video');
+  assert.equal(classify('/en/my-coach/profile/carmen'), 'carmen-diaries-media');
+  assert.equal(classify('/ru/my-coach/profile/carmen'), 'carmen-diaries-media');
+  assert.equal(classify('/es/my-coach/profile/carmen'), 'public-video');
+  assert.equal(classify('/en/my-coach/profile/mira'), 'public-video');
+  assert.match(middleware, /carmenDiariesMedia \? 'carmen-diaries-media'/);
+  assert.match(middleware, /carmenDiariesMedia \? ' ' \+ CARMEN_DIARIES_MEDIA_CSP/);
+
   assert.match(middleware, /coachVideoOrigin \? 'public-coach-r2'/);
   const policies = middleware.slice(middleware.indexOf('const csp = [')).split('\n');
   const mediaPolicy = policies.find(line => line.includes('"media-src'));

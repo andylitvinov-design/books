@@ -528,6 +528,15 @@ test('Play emits one marked app cue but never fabricated visitor consent',()=>{
  const staleNote='CLIENT-APPROVED REFERENCE DATA (synthetic)'
  assert.deepEqual(geminiLiveStartMessage(staleNote),cue)
  assert.deepEqual(geminiLiveContinueMessage(staleNote),geminiLiveContinueMessage())
+ const continuation=geminiLiveContinueMessage().clientContent.turns[0].parts[0].text
+ assert.match(continuation,/TRANSPORT_CONTINUATION_CONFIRMED=1/)
+ assert.match(continuation,/PHASE_ZERO_CLOSED=1/)
+ assert.match(continuation,/never ask whether to continue or start over, ask for readiness to resume/)
+ assert.match(continuation,/without a question/)
+ assert.match(continuation,/not a substantive answer, a private data grant or practice consent/)
+ assert.match(continuation,/independent, still-required work or practice permission remains required/)
+ assert.doesNotMatch(continuation,/invite them to continue|CLIENT-APPROVED/)
+ assert.doesNotMatch(speech,/TRANSPORT_CONTINUATION_CONFIRMED|PHASE_ZERO_CLOSED/)
  const client=load('components/my-coach-gemini-live.jsx')
  assert.match(client,/if\(!r\.introSent\)/)
  assert.match(client,/if\(!sendSocket\(r,cue\)\)/)
@@ -990,12 +999,12 @@ test('Merlin, Caesar and Russian Mira receive distinct sustained Live styles, wi
   const voice=approvedGeminiVoice(id,locale),tts=coachVocalDelivery(id,locale,voice,mode),delivery=coachLiveVocalDelivery(id,locale,voice,mode)
   assert.ok(!tts.includes(MERLIN_EN_LIVE_DELIVERY));assert.ok(!tts.includes(MERLIN_RU_LIVE_DELIVERY))
   if(id==='merlin'&&locale==='en'){
-   assert.ok(delivery.includes(MERLIN_EN_LIVE_DELIVERY));assert.match(delivery,/75–85 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
+   assert.ok(delivery.includes(MERLIN_EN_LIVE_DELIVERY));if(mode==='coaching'){assert.match(delivery,/75–85 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)}else assert.match(delivery,/hh-coach-therapy-voice-20261212-v2/)
   }else if(id==='merlin'&&locale==='ru'){
-   assert.ok(delivery.includes(MERLIN_RU_LIVE_DELIVERY));assert.match(delivery,/70–80 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
+   assert.ok(delivery.includes(MERLIN_RU_LIVE_DELIVERY));if(mode==='coaching'){assert.match(delivery,/70–80 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)}else assert.match(delivery,/hh-coach-therapy-voice-20261212-v2/)
   }else if(id==='caesar'){
    assert.ok(!tts.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
-   assert.match(delivery,locale==='ru'?/80–95 words per minute/:/75–85 words per minute/);assert.ok(delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+   assert.match(delivery,mode==='therapy'?/hh-coach-therapy-voice-20261212-v2/:locale==='ru'?/80–95 words per minute/:/75–85 words per minute/);assert.ok(delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
    assert.match(delivery,/low-register resonant baritone/);assert.match(delivery,/after reconnecting/)
   }else if(id==='mira'&&locale==='ru'){
    assert.match(delivery,/VOICE DELIVERY PROFILE/);assert.ok(delivery.includes(MIRA_RU_LIVE_DELIVERY))

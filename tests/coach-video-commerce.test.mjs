@@ -16,3 +16,17 @@ test('pack denominations, protected paid balance and launch gates',()=>{
  assert.equal(approvedPair({HH_COACH_VIDEO_APPROVED_PAIRS:'mira:i2v'},'mira','s2v'),false)
  assert.equal(approvedPair({HH_COACH_VIDEO_APPROVED_PAIRS:'mira:i2v'},'mira','i2v'),true)
 })
+
+import {readFileSync} from 'node:fs'
+test('credit-card selection does not purchase until explicit enabled checkout',()=>{
+ const view=readFileSync(new URL('../components/app/coach-video-orders.jsx',import.meta.url),'utf8')
+ assert.ok(view.includes('aria-pressed={packChoice===id}'))
+ assert.ok(view.includes('onClick={()=>setPackChoice(id)}'))
+ assert.ok(view.includes('data?.enabled===true&&data?.checkoutReady===true'))
+ assert.ok(view.includes('Object.hasOwn(packs,packChoice)'))
+ assert.ok(view.includes('{checkoutReady&&<div className={payment.packChoices}'))
+ assert.ok(view.includes("disabled={busy||!checkoutReady||!selectedPack}"))
+ assert.ok(view.includes("if(checkoutReady&&selectedPack)void send('buy',{pack:packChoice,locale:lang})"))
+ assert.equal(view.match(/send\('buy'/g)?.length,1)
+ assert.ok(view.includes('money(selectedPack.cadMinor)'))
+})

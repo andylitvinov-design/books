@@ -541,7 +541,7 @@ test('My Coach uses archive-only greeting replay while standalone speech keeps c
   assert.doesNotMatch(ui,/replayCoachReplyOnDevice|new Utterance\(spokenText/)
 
   assert.ok(media.includes('onBlocked'))
-  assert.ok(media.includes('return {cancel,resume,run,audio,setVolume,setMuted}'))
+  assert.ok(media.includes('return {cancel,resume,run,audio,setVolume,setMuted,setProbeMuted}'))
   assert.match(media,/const setMuted=value=>\{userMuted=Boolean\(value\);setVolume\(requestedVolume\)\}/)
  assert.ok(media.includes('const setVolume=volume=>'),'voice interruption must mute speaker only')
   assert.match(ui,/const geminiVoiceReady=false/)

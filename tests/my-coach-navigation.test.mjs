@@ -1,6 +1,8 @@
 import test from 'node:test'
 // Keep profile contract tests inside the already-tested coaching/navigation suite.
 import './my-coach-compact-profile.test.mjs'
+import './my-coach-news-feed.test.mjs'
+import './my-coach-social-profile.test.mjs'
 import './my-coach-three-programs.test.mjs'
 import './coach-practice-review.test.mjs'
 import assert from 'node:assert/strict'
@@ -141,9 +143,9 @@ test('My Coach prioritizes its first visible poster without eagerly loading the 
  const media=read('components/my-coach-motion-media.jsx')
  assert.match(catalog, /<MyCoachMotionMedia[^>]*context="hero"/)
  assert.ok(media.includes("loading={context==='hero'||context==='greeting'?'eager':'lazy'}"))
- // The hero and Samir greeting retain high priority; only opted-in directory
+ // The selected hero and every visible greeting receive high priority; only opted-in directory
  // cards get low priority and defer their actual request until proximity.
- assert.ok(media.includes("fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':deferPoster?'low':undefined}"))
+ assert.ok(media.includes("fetchPriority={context==='hero'||context==='greeting'?'high':deferPoster?'low':undefined}"))
  assert.ok(media.includes("const deferPoster=context==='card'&&deferDirectoryPoster"))
  assert.ok(media.includes("const requestPoster=!deferPoster||directoryRequested"))
  assert.ok(media.includes("{requestPoster&&<img src={poster}"))

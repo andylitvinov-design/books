@@ -1,3 +1,7 @@
+import './coach-live-checkpoint-size.test.mjs'
+import './coach-live-reflection.test.mjs'
+import './coach-reflected-checkpoint.test.mjs'
+import './native-verified-reply-playback.test.mjs'
 import './coach-speech-style.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -35,7 +39,7 @@ test('live tokens preserve each approved base voice and select exact mode only i
   assert.ok(therapy.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,'therapy')))
   assert.ok(!therapy.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,'coaching')))
   if(id==='caesar'&&locale==='en')for(const setup of [ordinary,therapy]){
-   assert.match(setup.systemInstruction.parts[0].text,/75–85 words per minute/)
+   assert.match(setup.systemInstruction.parts[0].text,setup===ordinary?/75–85 words per minute/:/hh-coach-therapy-voice-20261212-v2/)
    assert.doesNotMatch(setup.systemInstruction.parts[0].text,/120 words per minute|95 words per minute/)
   }
   assert.equal(therapy.realtimeInputConfig.automaticActivityDetection.silenceDurationMs,1400)
@@ -195,4 +199,36 @@ test('completed turn PCM uses exactly the released output rate, without changing
   assert.deepEqual(input,original)
  }
  assert.equal(paceAndLevelCoachLivePcm16(input,'caesar','es'),input)
+})
+
+import {coachVoiceModeForScenario} from '../lib/coaching/coach-program-mode.mjs'
+import {coachTherapeuticVoiceProfile,coachEffectiveLivePace,COACH_THERAPEUTIC_VOICE_VERSION} from '../lib/coaching/coach-live-voice-profiles.mjs'
+import {coachFormatCurriculum,coachFormatScenario} from '../lib/coaching/coach-format-curriculum.mjs'
+test('therapeutic courses select the shared slower delivery without changing coaching or admission',()=>{
+ for(const programId of ["anti-stress","anti-stress-three-session","express-relax","advanced-anti-stress","dreams-coaching","love-coaching","erotic-fantasies"])assert.equal(coachVoiceModeForScenario({programId}),'therapy')
+ for(const courseSessionId of ["anti_stress_mini","anti_stress_ground","anti_stress_calm","anti_stress_resource","dreams-safe-place","dreams_01","dreams_02","dreams_03","dreams_04","dreams_05","dreams_06","advanced_stress_01","advanced_stress_02","advanced_stress_03","advanced_stress_04","advanced_stress_05","advanced_stress_06","advanced_stress_07","advanced_stress_08","erotic_fantasies_01","erotic_fantasies_02","erotic_fantasies_03","erotic_fantasies_04","erotic_fantasies_05","erotic_fantasies_06","erotic_fantasies_07","erotic_fantasies_08"])assert.equal(coachVoiceModeForScenario({courseSessionId}),'therapy')
+ for(const programId of ['clarity','basic-coaching','business','life-coaching','standard-modules','acquaintance','unknown'])assert.equal(coachVoiceModeForScenario({programId}),'coaching')
+ assert.equal(coachVoiceModeForScenario({programId:'new-reviewed-program',scenarioType:'therapy'}),'therapy')
+ assert.equal(coachVoiceModeForScenario({programId:'dreams-coaching',scenarioType:'coaching'}),'therapy')
+ for(const locale of ['ru','en','es'])for(const programId of ['advanced-anti-stress','dreams-coaching','basic-coaching']){
+  const c=coachFormatCurriculum(programId,locale)
+  assert.equal(c.voiceMode,coachVoiceModeForScenario({programId}))
+  for(const lesson of c.lessons)assert.equal(coachFormatScenario(programId,lesson.id,locale).voiceMode,c.voiceMode)
+ }
+ for(const p of COACH_LIVE_VOICE_PROFILES.filter(p=>p.admission==='approved-live')){
+  const target=coachTherapeuticVoiceProfile(p),med=coachMeditationVoiceProfile({profile:p})
+  assert.ok(target.wpmMin<=p.therapy.wpmMin&&target.wpmMax<=p.therapy.wpmMax)
+  assert.ok(target.wpmMax<=80&&target.wpmMax>target.wpmMin)
+  assert.ok(target.pauseMinMs>=1800&&target.pauseMaxMs>=3200&&med.wpmMax<target.wpmMin)
+  assert.deepEqual(coachTherapeuticVoiceProfile(p,{pace:10}),target)
+  assert.ok(coachTherapeuticVoiceProfile(p,{pace:0}).wpmMin<=target.wpmMin)
+  assert.deepEqual(coachEffectiveLivePace(p,'coaching'),p.coaching)
+  const live=coachLiveVocalDelivery(p.personaId,p.locale,p.voiceName,'therapy'),receipt=coachVoiceDeliveryReceipt(p.personaId,p.locale,p.voiceName,'therapy')
+  assert.equal(receipt.therapyVoiceVersion,COACH_THERAPEUTIC_VOICE_VERSION)
+  assert.equal(receipt.wpmMin,target.wpmMin);assert.equal(receipt.wpmMax,target.wpmMax);assert.equal(receipt.voiceName,p.voiceName)
+  assert.equal((live.match(/VOICE DELIVERY PROFILE/g)||[]).length,1)
+  assert.ok(live.includes(target.wpmMin+'–'+target.wpmMax+' words per minute'))
+  assert.match(live,/from the very first greeting/);assert.match(live,/return to therapy BEFORE asking/)
+  assert.ok(!coachLiveVocalDelivery(p.personaId,p.locale,p.voiceName,'coaching').includes(COACH_THERAPEUTIC_VOICE_VERSION))
+ }
 })

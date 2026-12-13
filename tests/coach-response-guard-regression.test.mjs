@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
 import {coachSessionDirective,enforceCoachSessionDirective,finalizeCoachCharacterReply} from '../lib/coaching/coach-session-director.mjs'
-import {parseConversationalCoachReply} from '../lib/coaching/conversational-persona.mjs'
+import {conversationalCoachMessages,parseConversationalCoachReply} from '../lib/coaching/conversational-persona.mjs'
+import {resolveCoachDialogueCourseContract} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {checkpointConfirmation} from '../lib/coaching/coach-course-question-binding.mjs'
+import {coachStageDialogueInstruction} from '../lib/coaching/coach-dialogue-mode.mjs'
 import {coachQuestionOnlyDelivery} from '../lib/personal-coaching/coach-quality-rubric.mjs'
 
 const cases=[
@@ -80,5 +83,67 @@ test('the reflection guard leaves short fragments and direct questions on their 
   assert.equal(short.directive.requiresResponseBeforeQuestion,false,t.locale)
   const direct=prepare(t,t.adviceRequest)
   assert.equal(direct.directive.requiresResponseBeforeQuestion,false,t.locale)
+ }
+})
+
+const assistant=content=>({role:'assistant',content})
+test('responsive follow-ups can continue within a stage, while consecutive bare questions and listening requests still stop probing',()=>{
+ const history=[user('My work is piling up.'),assistant('You have many demands competing for time. Which one stands out?'),
+   user('The project review.'),assistant('The review has taken center stage. What happened at the last one?')]
+ const detail='You lost the afternoon to a string of interruptions. What would help me understand that afternoon?'
+ const t=cases.find(row=>row.locale==='en')
+ const ready=prepare(t,t.message,history)
+ assert.equal(ready.directive.allowQuestion,true)
+ assert.ok(deliver(ready,detail).message.includes(detail))
+ assert.throws(()=>deliver(ready,'What would help me understand that afternoon?'),/RESPONSE_INVALID/)
+ assert.throws(()=>deliver(ready,detail+' How often?'),/RESPONSE_INVALID/)
+ assert.equal(prepare(t,t.listen,history).directive.allowQuestion,false)
+ assert.equal(prepare(t,t.message,[assistant('What changed?'),user('Work.'),assistant('I see. What feels different?')]).directive.allowQuestion,false)
+})
+
+const opening={
+ en:['yes','call me Maya','challenge','I am a little tired','sure'],
+ ru:['да','меня зовут Анна','трудность','я немного устала','да'],
+ es:['sí','me llamo Ana','dificultad','estoy un poco cansada','sí']
+}
+test('Gemini written prompts carry one selected stage policy and no competing spoken quota',()=>{
+ for(const {locale,message} of cases)for(const courseSessionId of ['introductory','business_daybook_1','clarity_day_1']){
+  const {input,persona}=normalizeGenerativeCoachInput({personaId:'mira',locale,courseSessionId,consent:true,
+    openingHistory:opening[locale],contactElapsedSeconds:37,message,turns:[]})
+  const text=conversationalCoachMessages(input,persona,'grow','goal',null,{geminiText:true})
+    .filter(m=>m.role==='system').map(m=>m.content).join('\n')
+  assert.equal(text.split(coachStageDialogueInstruction(courseSessionId)).length,2)
+  assert.match(text,/TEXT STYLE/)
+  assert.doesNotMatch(text,/VOICE BREVITY/)
+  if(courseSessionId!=='introductory'){
+   assert.equal(text.split('COURSE SCENARIO FIRST:').length,2)
+   assert.doesNotMatch(text,/WAVE COACHING DIALOGUE BANK/)
+  }else assert.match(text,/WAVE COACHING DIALOGUE BANK/)
+  if(courseSessionId==='clarity_day_1'){
+   assert.equal(text.split('CLARITY CONTACT FIRST:').length,2)
+   assert.match(text,/Advisory contact elapsed: 37 seconds/)
+  }
+ }
+})
+test('only a literal, eligible, adjacent question-and-answer echo counts as one verification request in RU, EN and ES',()=>{
+ for(const {locale,message} of cases)for(const courseSessionId of ['goal_result','business_strategy','business_daybook_1','clarity_discover','clarity_day_1']){
+  const first=resolveCoachDialogueCourseContract(courseSessionId,locale).schema.checkpoints[0]
+  const question=first.question,echo=checkpointConfirmation(question,message,locale)
+  const {input,persona}=normalizeGenerativeCoachInput({personaId:'mira',locale,courseSessionId,consent:true,
+    openingHistory:opening[locale],message,turns:[assistant(question)]})
+  const directive=coachSessionDirective(input,persona)
+  const turn={input,directive}
+  const result=deliver(turn,echo)
+  assert.equal(result.message,echo)
+  assert.equal(result.planSuggestion,'')
+  assert.equal(result.semanticEvidence,null)
+  assert.throws(()=>deliver(turn,checkpointConfirmation(question,message+'!',locale)),/RESPONSE_INVALID/)
+  assert.throws(()=>deliver(turn,echo+' Another question?'),/RESPONSE_INVALID/)
+  assert.throws(()=>deliver({...turn,input:{...input,turns:[assistant(question),assistant('Other.')] }},echo),/RESPONSE_INVALID/)
+  assert.throws(()=>deliver({...turn,input:{...input,turns:[{...assistant(question),interrupted:true}]}},echo),/RESPONSE_INVALID/)
+  assert.throws(()=>deliver({...turn,directive:{...directive,allowQuestion:false}},echo),/RESPONSE_INVALID/)
+  assert.throws(()=>deliver({...turn,directive:{...directive,courseScenarioActive:false}},echo),/RESPONSE_INVALID/)
+  assert.throws(()=>deliver({...turn,directive:{...directive,decidedFieldIds:[first.id]}},echo),/RESPONSE_INVALID/)
+  assert.throws(()=>deliver({...turn,input:{...input,message:'yes'}},checkpointConfirmation(question,'yes',locale)),/RESPONSE_INVALID/)
  }
 })
