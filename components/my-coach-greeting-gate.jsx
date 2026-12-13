@@ -374,14 +374,16 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      if(started!==true&&started!=='pending')return false
      dismissSmartStart();return true
    }
-   if(accountSaving&&id==='life-coaching'&&(!clarityLiveReady||primaryDisabled||clarityPreparationFailed||!quickLanding))return false
+   // The course portrait exposes Smart Start after the greeting. It must
+   // admit the same verified first session as the general portrait.
+   if(accountSaving&&id==='life-coaching'&&(!clarityLiveReady||primaryDisabled||clarityPreparationFailed||(!quickLanding&&!greetingStarted)))return false
    dismissSmartStart()
    if(choice.kind==='practice'&&(!accountSaving||!accountId)){
      void gate.begin({id:ANTI_STRESS_MINI_SESSION_ID,locale:lang})
      return true
    }
    const ready=accountSaving&&accountId&&!nativeOwnerPending
-   if(ready&&id==='life-coaching'&&quickLanding&&!primaryDisabled&&launchIntent.kind==='session'&&
+   if(ready&&id==='life-coaching'&&(quickLanding||greetingStarted)&&!primaryDisabled&&launchIntent.kind==='session'&&
       clarityCourseDay(selectedTopic)&&mainEntry&&!['route','lookup'].includes(mainEntry.kind)&&
       mainEntry.kind==='new'&&!clarityPreparationFailed){
      chooseSession(selectedTopic,{smartStart:true,startVoice:false},mainEntry)

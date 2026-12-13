@@ -180,6 +180,11 @@ test('actual coach catalogue recommends an actionable matching format and preser
   const goal=smartStartRankedOptions(all,'goal')[0]
   assert.equal(goal.id,'life-coaching')
   assert.equal(goal.kind,'session')
+  const withoutLife=all.filter(row=>row.id!=='life-coaching')
+  const fallback=smartStartRankedOptions(withoutLife,'goal').find(row=>row.href)
+  assert.equal(fallback.id,withoutLife.some(row=>row.id==='express-coaching'&&row.href)?'express-coaching':'personality-assessment')
+  const tarot=withoutLife.find(row=>row.sessionId==='module_tarot_session_v1'&&row.href)
+  if(tarot)assert.equal(smartStartRankedOptions(withoutLife,'goal',tarot.sessionId)[0],tarot)
   assert.equal(pageAuthReturnPath(goal.href,'my-coach-action',lang),goal.href)
   const query=new URL(goal.href,'https://local.invalid').searchParams
   assert.ok(smartStartLifeEntry(query,id))
@@ -233,6 +238,13 @@ test('actual confirmation dispatch requires a trusted tap, current account, exac
  assert.deepEqual(calls,[])
  assert.ok(invoke(scope,'life-coaching',null,true))
  assert.deepEqual(calls.pop(),['clarity_day_1',{smartStart:true,startVoice:false},scope.mainEntry])
+ const course={...scope,quickLanding:false,greetingStarted:true}
+ for(const block of [{greetingStarted:false},{primaryDisabled:true},{clarityPreparationFailed:true},{mainEntry:{kind:'resume'}}]){
+  assert.equal(invoke({...course,...block},'life-coaching',null,true),false)
+ }
+ assert.deepEqual(calls,[])
+ assert.ok(invoke(course,'life-coaching',null,true))
+ assert.deepEqual(calls.pop(),['clarity_day_1',{smartStart:true,startVoice:false},course.mainEntry])
  assert.ok(invoke({...scope,nativeOwner:true},'express-relax',null,true))
  assert.deepEqual(calls.pop(),['anti-stress','mini',false,'symbol'])
  const guest={...scope,lang:'es',accountSaving:false,accountId:null,nativeOwner:false,smartStartChoices:catalogue('es','mira',true),
