@@ -571,7 +571,26 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
  // One stage-scoped private live rating and two mutually exclusive finished surfaces.
  const occurrences=panel.match(/<ExpressRelaxTension\b/g)||[]
  assert.equal(occurrences.length,3)
- assert.match(panel.slice(transcriptStart),/\{mini&&isDeepRestSpec\(spec\)&&sampleProtocol&&running&&\['state','need','resource','integration'\]\.includes\(matchedStageId\)&&<ExpressRelaxTension[^>]*beforeOpen=\{matchedStageId!=='integration'\} afterOpen=\{matchedStageId==='integration'\} finished=\{false\}/)
+ const {liveRelaxRatingWindow,isAttunedRelaxRatingRelease}=await import('../lib/coaching/express-relax-private-rating.mjs')
+ const {GUIDED_IMMERSION_RELEASE}=await import('../lib/coaching/express-relax-guided-immersion.mjs')
+ assert.ok(panel.includes('const liveRating=mini&&running?liveRelaxRatingWindow(spec,sampleProtocol,matchedStageId,assessment):null'))
+ assert.match(panel.slice(transcriptStart),/\{liveRating&&<ExpressRelaxTension[^>]*beforeOpen=\{liveRating==='before'\} afterOpen=\{liveRating==='after'\} finished=\{false\}/)
+ const deepSpec={releaseId:DEEP_REST_RELEASE,coachId:'mira'}
+ const guided={releaseId:GUIDED_IMMERSION_RELEASE,coachId:'mira',locale:'ru'}
+ const shot={...guided,id:'window'}
+ const scope={...guided,sessionId:shot.id,attemptId:'attempt',revision:1}
+ for(const stage of [null,'contact','state','need','resource','ground','integration']){
+  const legacy=stage==='integration'?'after':['state','need','resource'].includes(stage)?'before':null
+  assert.equal(liveRelaxRatingWindow(deepSpec,{},stage,null),legacy)
+  assert.equal(liveRelaxRatingWindow(deepSpec,null,stage,null),null)
+  assert.equal(liveRelaxRatingWindow(guided,shot,stage,null),null)
+  for(const when of ['before','after']){
+   const assessment={scope,sequence:when==='before'?5:7,when,target:'general',topic:'general'}
+   assert.equal(liveRelaxRatingWindow(guided,shot,stage,assessment),when)
+   assert.equal(liveRelaxRatingWindow(guided,{...shot,id:'another'},stage,assessment),null)
+   assert.equal(liveRelaxRatingWindow({...guided,coachId:'max'},shot,stage,assessment),null)
+  }
+ }
  const rating=readFileSync(new URL('../components/express-relax-tension.jsx',import.meta.url),'utf8')
  assert.ok(rating.includes('controller.current.setTension(snapshot,when,value,selectedTopic)'))
  assert.doesNotMatch(rating,/socket\.send|geminiLiveTextMessage/)
@@ -581,7 +600,7 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
  assert.match(modal,/expressModal&&\(expressFeedback\|\|<ExpressRelaxNextLesson/)
  const expression=panel.match(/const nextLessonCoachId=(.+)\n/)?.[1]
  assert.ok(expression)
- const nextId=new Function('phase','mini','spec','personaId','locale','expressRelaxCompletionTarget','isDeepRestSpec','sampleProtocol','ru','return '+expression)
+ const nextId=new Function('isAttunedRelaxRatingRelease','phase','mini','spec','personaId','locale','expressRelaxCompletionTarget','isDeepRestSpec','sampleProtocol','ru','return '+expression).bind(null,isAttunedRelaxRatingRelease)
  for(const phase of ['idle','connecting','listening','speaking','reconnecting','paused','error','ended']){
   for(const mini of [false,true])for(const course of ['express-relax','caesar-mini'])for(const compactExpress of [false,true])for(const valid of [false,true]){
    const personaId=course==='express-relax'?'mira':'caesar'
@@ -590,6 +609,11 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
    const expected=phase==='ended'&&mini&&course==='express-relax'&&compactExpress&&valid?personaId:null
    assert.equal(next,expected)
    if(course==='express-relax'){
+    const held={...spec,releaseId:GUIDED_IMMERSION_RELEASE}
+    for(const incompletePractice of [false,true])for(const finish of [false,true]){
+     const sample={incompletePractice,rows:finish?[{fieldId:'finish',status:'candidate'}]:[]}
+     assert.equal(nextId(phase,mini,held,personaId,'ru',()=>valid?{href:'/next'}:null,isDeepRestSpec,sample,true),finish&&!incompletePractice?expected:null)
+    }
     const deep={...spec,releaseId:DEEP_REST_RELEASE}
     for(const finish of [false,true])assert.equal(nextId(phase,mini,deep,personaId,'ru',()=>valid?{href:'/next'}:null,isDeepRestSpec,{rows:finish?[{fieldId:'practice_followup',status:'candidate',value:'Завершить'}]:[]},true),finish?expected:null)
    }

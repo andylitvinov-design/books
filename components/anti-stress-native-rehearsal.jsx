@@ -1,5 +1,5 @@
 'use client'
-import {isAttunedRelaxRatingRelease} from '@/lib/coaching/express-relax-private-rating.mjs'
+import {isAttunedRelaxRatingRelease,liveRelaxRatingWindow} from '@/lib/coaching/express-relax-private-rating.mjs'
 import {EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS} from '@/lib/coaching/express-scenario-releases.mjs'
 import {forwardRef,useCallback,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2,Moon} from 'lucide-react'
@@ -345,6 +345,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  // This is navigation, not completion credit; standalone Caesar and interruptions are excluded.
  const nextLessonCoachId=phase==='ended'&&mini&&spec?.compactExpress===true&&spec.protocolCourseId==='express-relax'&&spec.coachId===personaId&&expressRelaxCompletionTarget(locale,personaId)&&(!isDeepRestSpec(spec)||sampleProtocol?.rows?.some(row=>row.fieldId==='practice_followup'&&row.status==='candidate'&&row.value===(ru?'Завершить':'Finish')))&&(!isAttunedRelaxRatingRelease(spec?.releaseId)||sampleProtocol?.incompletePractice!==true&&sampleProtocol?.rows?.some(row=>row.fieldId==='finish'&&row.status==='candidate'))?personaId:null
  const choice=recoveryChoice?.accountId===accountId&&recoveryChoice.personaId===personaId&&recoveryChoice.locale===locale&&recoveryChoice.courseSessionId===topic?recoveryChoice:null
+ const liveRating=mini&&running?liveRelaxRatingWindow(spec,sampleProtocol,matchedStageId,assessment):null
+ function isAssessmentCurrent(){
+  const r=active.current,live=r?.protocolCapture?.assessmentCheckpoint?.()
+  return Boolean(assessment&&live&&r.entryReady&&r.ready&&!r.closed&&!r.parked&&
+   live.scope.attemptId===assessment.scope.attemptId&&live.sequence===assessment.sequence&&live.when===assessment.when)
+ }
  function recordPrivateAssessment(row){
   const r=active.current
   if(!r?.attunedRelax||!r.entryReady||r.closed||r.parked||!r.ready||!r.protocolCapture.submitAssessmentDecision(row))return false
@@ -2097,13 +2103,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </div>
    {captionIssue&&ongoing&&<small className={styles.nativeLocalNotice} role="status" data-native-caption-repair>{ru?'Последняя фраза не распознана надёжно. Если коуч уточнит, повторите её.':'The last phrase was not reliably recognized. Repeat it if the coach asks.'}</small>}
   </section>
-  {mini&&isAttunedRelaxRatingRelease(spec?.releaseId)&&assessment&&sampleProtocol&&running&&
-   <ExpressRelaxTension key={accountId+':'+sampleProtocol.id+'-'+assessment.sequence} spec={spec} snapshot={sampleProtocol} accountId={accountId}
-    assessment={assessment} beforeOpen={assessment.when==='before'} afterOpen={assessment.when==='after'} finished={false}
-    isAssessmentCurrent={()=>{const r=active.current,live=r?.protocolCapture?.assessmentCheckpoint?.()
-     return Boolean(r?.entryReady&&r.ready&&!r.closed&&!r.parked&&live?.scope.attemptId===assessment.scope.attemptId&&live?.sequence===assessment.sequence)}}
-    onAssessmentDecision={recordPrivateAssessment}/>}
-  {mini&&isDeepRestSpec(spec)&&sampleProtocol&&running&&['state','need','resource','integration'].includes(matchedStageId)&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id+'-live'} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={matchedStageId!=='integration'} afterOpen={matchedStageId==='integration'} finished={false}/>}
+  {liveRating&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id+'-live-'+(assessment?.sequence??0)}
+   spec={spec} snapshot={sampleProtocol} accountId={accountId}
+   beforeOpen={liveRating==='before'} afterOpen={liveRating==='after'} finished={false}
+   assessment={assessment} isAssessmentCurrent={isAssessmentCurrent} onAssessmentDecision={recordPrivateAssessment}/>}
   {mini&&!nextLessonCoachId&&spec.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished/>}
   {unavailable&&<button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button>}
   {previous&&<details><summary>{t.prior}</summary>{progress.sessions.map((session,i)=><p key={session.id}>{t.topics.clarity[i]} · {clock(session.elapsedSeconds)} / 20:00</p>)}</details>}
