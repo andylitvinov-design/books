@@ -55,10 +55,12 @@ test('organizational context only: HSE reference factors are not substituted for
  }
 })
 
-test('V1 lessons reference separate exact-language reflections for four unavailable assessments',()=>{
+test('V1 lessons reference separate exact-language reflections for all eight potentially unavailable assessments',()=>{
  const expected=new Map([
   ['cbi-work','hh-sustainable-pace'],['cbi-client','hh-work-boundaries'],
-  ['uwes-9','hh-meaning-compass'],['mwms','hh-motivation-spark']
+  ['uwes-9','hh-meaning-compass'],['mwms','hh-motivation-spark'],
+  ['erq','hh-emotion-clarity'],['edmondson-team-psychological-safety','hh-speaking-up'],
+  ['copsoq-iii','hh-workload-weather'],['riasec-interest-profile','hh-values-direction']
  ])
  for(const locale of ['ru','en','es']){
   const outline=discoveryCourseOutline('business-efficiency',locale)
@@ -71,7 +73,7 @@ test('V1 lessons reference separate exact-language reflections for four unavaila
    const pin=pins.find(p=>p.key===key&&p.locale===locale)
    assert.equal(a.kind,'assessment')
    assert.deepEqual(a.reflection,{title:pin.title,href:reflectionHref(key,locale)})
-   assert.equal(a.held,['uwes-9','mwms'].includes(a.key))
+   assert.equal(a.held,['uwes-9','mwms','edmondson-team-psychological-safety','copsoq-iii','riasec-interest-profile'].includes(a.key))
   }
  }
  assert.equal(businessCourseReflection('nonexistent','ru'),null)
