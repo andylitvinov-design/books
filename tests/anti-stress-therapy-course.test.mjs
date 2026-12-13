@@ -1313,7 +1313,8 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  const calls=[]
  const session={id:'goal_result'}
  const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null,blocked={})=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
-  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},...blocked,
+  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:false,accountId:null,...blocked,
   openSmartStart:()=>calls.push(['smart-start']),
   openRelax:(click,direct)=>calls.push(['relax',click,direct]),
   selectModule:(row,click)=>calls.push([row.id,click]),router:{push:href=>calls.push([href])}
@@ -1329,6 +1330,7 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  launch(true,null,null)
  launch(true,null,null,relax)
  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])launch(true,session,'/chosen',relax,blocked)
+ for(const blocked of [{entryRecoveryVisible:true},{nativeOwnerPending:true}])launch(true,null,lifeHref,life,blocked)
  launch(true,null)
  launch(true,null,'/en/my-coach/programs/basic-coaching',{id:'dreams-coaching'})
  assert.deepEqual(calls,[],'Untrusted clicks, unavailable formats and course-only entries cannot navigate')
