@@ -6,6 +6,7 @@ import {coachCourseLaunchHref,getCoachCourseLaunch} from '../lib/coach-course-la
 import {coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
 import {sexGuidedHref,sexGuidedEntry,sexGuidedSchemeKey} from '../lib/coaching/sex-coaching-guided-catalog.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {coachFeedProfileHref,isCoachFeedOrigin} from '../lib/coaching/coach-feed-navigation.mjs'
 import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 import {isSexCoachingReservedSession} from '../lib/coaching/sex-coaching-protocol-drafts.mjs'
 test('first-class localized listing and eight legacy direct guest exercises preserve held paid and AI admission',()=>{
@@ -52,19 +53,28 @@ test('Love replaces Pro, keeps all coaches and links the portrait CTA to the sam
 test('Love landing only offers coach discovery, not guest exercises or unreleased AI/payment',()=>{
  const landing=readFileSync(new URL('../components/erotic-fantasies-landing.jsx',import.meta.url),'utf8')
  const shared=readFileSync(new URL('../components/course-landing.jsx',import.meta.url),'utf8')
- const catalog=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ const page=readFileSync(new URL('../app/[locale]/my-coach/programs/[program]/page.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/course-landing.module.css',import.meta.url),'utf8')
  const copy=new Function('return ('+landing.match(/const COPY=([\s\S]*?)\nexport default/)[1]+')')()
  assert.equal(copy.en.action,'Choose your coach')
  assert.equal(copy.ru.action,'Выбери своего коуча')
  assert.equal(copy.es.action,'Elige a tu coach')
- assert.ok(landing.includes("const chooserHref='/'+lang+'/my-coach#all-coaches'"))
+ const chooser=new Function('lang','coach','coachFeedProfileHref','return '+landing.match(/const chooserHref=([^\n]+)/)[1])
+ for(const lang of ['en','ru','es'])for(const coach of PUBLIC_COACH_PERSONA_IDS){
+  const href=chooser(lang,coach,coachFeedProfileHref)
+  assert.equal(href,'/'+lang+'/coaching/sessions?coach='+encodeURIComponent(coach)+'#coach-feed')
+  assert.equal(isCoachFeedOrigin(href),true)
+  const url=new URL(href,'https://example.invalid')
+  assert.deepEqual([...url.searchParams.keys()],['coach'])
+ }
+ assert.ok(!landing.includes('#all-coaches'))
+ assert.ok(page.includes('coach={normalizeLaunchCoach(query?.coach)}'))
  assert.ok(landing.includes('startHref={chooserHref}'))
  assert.ok(landing.includes('art="love"'))
  assert.ok(landing.includes('EROTIC_FANTASIES_TRACK.sessions.map'))
- assert.ok(!/sexGuidedHref|\/coaching\/sessions|actionLabel:|href:/.test(landing))
- assert.ok(catalog.includes('id="all-coaches"'))
- assert.ok(catalog.includes("window.location.hash==='#all-coaches'"))
+ assert.ok(!/sexGuidedHref|actionLabel:|href:/.test(landing))
+ assert.ok(shared.includes("const SessionLink=editorial||portraitFeed?'a':Link"))
+ assert.ok(shared.includes("const portraitFeed=id==='erotic-fantasies'"))
  assert.ok(shared.includes("'advanced-anti-stress','erotic-fantasies'].includes(id)"))
  assert.ok(css.includes('.hero[data-art="love"]'))
 })
