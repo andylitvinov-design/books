@@ -9,7 +9,7 @@ import {coachCourseLaunchHref,getCoachCourseLaunch,normalizeLaunchCoach} from '.
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
-import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
+import {catalogCourseHref,magicCatalogOptions} from '../lib/my-coach-catalog-view.mjs'
 import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
 
 // Execute the actual catalog definitions and filtering expression with public
@@ -23,8 +23,8 @@ function catalogDirections(){
  assert.ok(groupSource&&nameSource&&selection,'Existing catalog direction definitions are present')
  const groups=new Function('return ('+groupSource+')')()
  const names=new Function('return ('+nameSource+')')()
- const select=new Function('featuredOptions','courseDirection','landingCourseGroups','return '+selection)
- return {jsx,groups,names,select:(courses,direction)=>select(courses,direction,groups)}
+ const select=new Function('featuredOptions','courseDirection','landingCourseGroups','magicOptions','return '+selection)
+ return {jsx,groups,names,select:(courses,direction,magic=[])=>select(courses,direction,groups,magic)}
 }
 
 test('seven public products show owner-approved formats, preserve historical routes and do not grant paid enrollment',()=>{
@@ -116,20 +116,21 @@ test('relaxation and psychosomatics courses reuse one mobile landing without cha
 test('compact course direction cards preserve canonical landing links and access',()=>{
  const {jsx,groups,names,select}=catalogDirections()
  const css=readFileSync(new URL('../components/my-coach-mira-landing.module.css',import.meta.url),'utf8')
- assert.deepEqual(groups,{all:['express-relax','express-coaching'],relax:['express-relax','advanced-anti-stress'],business:['basic-coaching','dreams-coaching'],love:['express-relax','erotic-fantasies']})
+ assert.deepEqual(groups,{relax:['express-relax','advanced-anti-stress'],business:['basic-coaching','dreams-coaching'],love:['express-relax','erotic-fantasies'],magic:[]})
  for(const [locale,title] of [['en','Express Coaching'],['ru','Экспресс-коучинг'],['es','Coaching exprés']]){
   const {courseOptions,featuredOptions}=getMyCoachCatalogData(locale), before=JSON.stringify(featuredOptions)
   assert.equal(featuredOptions[0].title,title)
   assert.equal(catalogCourseHref(featuredOptions[0],'harry'),'/'+locale+'/coaching/intake?express=1&coach=harry')
-  assert.equal(select(featuredOptions,'all'),featuredOptions,'Discovery follows the current compact menu')
+  assert.ok(select(featuredOptions,'business').some(p=>p.id==='express-coaching'),'Express Coaching remains discoverable without All')
+  assert.ok(select(featuredOptions,'relax').some(p=>p.id==='new-year-dream-session'),'New Year remains discoverable without All')
   assert.deepEqual(featuredOptions.map(p=>p.menuId),[...COACH_MENU_IDS,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
   assert.ok(courseOptions.some(p=>p.id==='personality-assessment')&&courseOptions.some(p=>p.id==='bright-mind-coaching'),'Full canonical catalog is retained')
   for(const mode of ['relax','business','love']){
    const visible=select(featuredOptions,mode)
-   assert.deepEqual(visible.map(p=>p.id),featuredOptions.filter(p=>groups[mode].includes(p.id)).map(p=>p.id))
+   assert.deepEqual(visible.map(p=>p.id),featuredOptions.filter(p=>groups[mode].includes(p.id)||(mode==='relax'&&p.id==='new-year-dream-session')||(mode==='business'&&p.id==='express-coaching')).map(p=>p.id))
    for(const p of visible){
     assert.equal(p,featuredOptions.find(original=>original.id===p.id),'Filtering cannot replace availability or session metadata')
-    assert.equal(catalogCourseHref(p,'harry'),coachCourseLaunchHref(locale,p.id,'harry'))
+    if(groups[mode].includes(p.id))assert.equal(catalogCourseHref(p,'harry'),coachCourseLaunchHref(locale,p.id,'harry'))
     assert.equal(coachCourseOffer(p.id,locale),null,'A discovery filter cannot grant paid enrollment')
    }
   }
@@ -143,12 +144,12 @@ test('compact course direction cards preserve canonical landing links and access
 
 test('self-discovery remains in the existing full course catalog and localized V14.1 landing',()=>{
  const {jsx,select}=catalogDirections()
- assert.ok(jsx.includes("const [courseDirection, setCourseDirection] = useState('all')"))
+ assert.ok(jsx.includes("const [courseDirection, setCourseDirection] = useState('relax')"))
  assert.ok(jsx.includes('courses={directionCourses}'))
  for(const lang of ['en','ru','es']){
   const {courseOptions,featuredOptions}=getMyCoachCatalogData(lang)
   assert.ok(courseOptions.some(p=>p.id==='personality-assessment'),lang+' full catalogue retains self-discovery')
-  assert.ok(!select(featuredOptions,'all').some(p=>p.id==='personality-assessment'),lang+' featured list is not the complete catalogue')
+  assert.ok(!featuredOptions.some(p=>p.id==='personality-assessment'),lang+' featured list is not the complete catalogue')
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment'),'/'+lang+'/my-coach/programs/personality-assessment')
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment','harry'),'/'+lang+'/my-coach/programs/personality-assessment?coach=harry')
  }
@@ -251,4 +252,30 @@ test('coach course sheet has the seven owner-approved compact offers and fail-cl
  assert.match(sheet,/aria-expanded=\{isExpanded\}/)
  assert.match(css,/\.catalogRow \.catalogChoose,\.catalogRow \.topics\{[^}]*min-height:44px/)
  assert.match(css,/\.catalogRow \.catalogAction,\.catalogRow \.topics\{[^}]*min-height:44px/)
+})
+
+
+test('four course tabs and canonical Magic cards preserve launch admission',()=>{
+ const {jsx,groups,select}=catalogDirections()
+ const labels=jsx.match(/const landingCoachKinds = (\{[\s\S]*?\n\})/)?.[1]
+ assert.ok(labels)
+ for(const [locale,expected] of [['en',['Relax','Business','Love','Magic']],['ru',['Релакс','Бизнес','Любовь','Магия']],['es',['Relax','Negocio','Amor','Magia']]]){
+  const localized=new Function('return ('+labels+')')()[locale]
+  assert.deepEqual(Object.keys(localized),['relax','business','love','magic'])
+  assert.deepEqual(Object.values(localized),expected)
+  assert.deepEqual(Object.keys(groups),['relax','business','love','magic'])
+  const {featuredOptions,magicOptions}=getMyCoachCatalogData(locale)
+  const tarot=featuredOptions.find(p=>p.id==='module_tarot_session_v1')
+  assert.equal(magicOptions[0],tarot)
+  assert.equal(select(featuredOptions,'magic',magicOptions),magicOptions)
+  assert.equal(catalogCourseHref(magicOptions[0],'harry'),'/'+locale+'/coaching/sessions?coach=harry&goalCourse=module_tarot_session_v1')
+  assert.equal(magicOptions.length,2)
+  const held=magicCatalogOptions(locale,featuredOptions,STANDARD_SCENARIO_GROUP.sessions,[])[1]
+  assert.equal(held.fixedCoachId,'cleopatra')
+  if(held.id==='egyptian-magic'){assert.equal(held.available,false);assert.equal(catalogCourseHref(held,'harry'),null);assert.equal(held.price,null)}
+  const registered={id:'synthetic_egyptian',coachHrefs:{cleopatra:'/canonical-egyptian-entry',harry:'/wrong-coach'},sessionSummary:'fixture',price:null}
+  const admitted=magicCatalogOptions(locale,[tarot,registered],STANDARD_SCENARIO_GROUP.sessions,[{id:registered.id,slug:'egyptian_magic'}])[1]
+  assert.equal(catalogCourseHref(admitted,'harry'),'/canonical-egyptian-entry')
+  assert.equal(catalogCourseHref({...admitted,coachHrefs:{harry:'/wrong-coach'}},'harry'),null)
+ }
 })

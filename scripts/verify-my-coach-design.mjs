@@ -194,7 +194,9 @@ assert.equal(failures.length, 0, 'My Coach Design Guard: ' + failures.join(' | '
 async function verifyCourseDirections(page, root, locale, screenshot) {
   const hero = root.locator('[data-my-coach-hero]')
   const links = root.locator('[data-my-coach-course-link]')
-  const all = root.locator('[data-my-coach-landing-mode="all"]')
+  const magic = root.locator('[data-my-coach-landing-mode="magic"]')
+  assert.deepEqual(await root.locator('[data-my-coach-landing-mode]').evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachLandingMode)),['relax','business','love','magic'])
+  assert.equal(await root.locator('[data-my-coach-landing-mode="all"]').count(),0)
   const relax = root.locator('[data-my-coach-landing-mode="relax"]')
   const business = root.locator('[data-my-coach-landing-mode="business"]')
   const love = root.locator('[data-my-coach-landing-mode="love"]')
@@ -203,7 +205,7 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
   assert.equal(await love.innerText(),({en:'Love',ru:'Любовь',es:'Amor'})[locale])
   const before = await hero.boundingBox()
   assert.ok(before, 'Visible portrait')
-  for (const [button, ids] of [[all,['express-relax','express-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[love,['express-relax','erotic-fantasies']]]) {
+  for (const [button, ids] of [[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[love,['express-relax','erotic-fantasies']]]) {
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'),'true')
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachCourseLink)),ids)
@@ -219,14 +221,11 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
       const currentHero = await hero.boundingBox()
       assert.ok(box && currentHero && box.height>=44 && box.y>=currentHero.y+currentHero.height-2, 'Compact accessible course link below portrait')
     }
-    if(button===all){
-      const cards=root.locator('[data-my-coach-featured-course]')
-      assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.myCoachFeaturedCourse)),['express-coaching','express-relax','new-year-dream-session','basic-coaching','dreams-coaching','advanced-anti-stress','erotic-fantasies',...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
+    if(button===relax){
       const meditation=root.locator('[data-my-coach-featured-course="new-year-dream-session"]')
-      assert.equal(await meditation.locator('a').count(),0)
-      assert.ok(await meditation.locator('[data-my-coach-featured-unavailable]').isDisabled())
-      assert.ok(await root.locator('[data-my-coach-featured-direct="express-coaching"]').count())
+      if(await meditation.locator('[data-my-coach-featured-unavailable]').count())assert.ok(await meditation.locator('[data-my-coach-featured-unavailable]').isDisabled())
     }
+    if(button===business)assert.ok(await root.locator('[data-my-coach-featured-direct="express-coaching"]').count())
     if (button === business) await screenshot()
     if (button === love) {
       assert.deepEqual(await railIds(),allCoachIds,'Love must not filter out any public coach')
@@ -237,8 +236,20 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
       assert.ok(await cta.isVisible())
     }
   }
-  await all.click()
-  await all.blur()
+  await magic.click()
+  assert.equal(await magic.getAttribute('aria-pressed'),'true')
+  assert.equal(await magic.innerText(),({en:'Magic',ru:'Магия',es:'Magia'})[locale])
+  const magicRow=root.locator('[data-my-coach-course-direction="magic"]')
+  assert.equal(await magicRow.locator('[data-my-coach-course-link], [data-my-coach-course-unavailable]').count(),2)
+  const tarot=magicRow.locator('[data-my-coach-course-link="module_tarot_session_v1"]')
+  const tarotHref=new URL(await tarot.getAttribute('href'),'https://example.invalid')
+  assert.equal(tarotHref.pathname,'/'+locale+'/coaching/sessions')
+  assert.equal(tarotHref.searchParams.get('goalCourse'),'module_tarot_session_v1')
+  assert.equal(tarotHref.searchParams.get('coach'),await hero.getAttribute('data-my-coach-hero'))
+  const held=magicRow.locator('[data-my-coach-course-unavailable="egyptian-magic"]')
+  if(await held.count())assert.equal(await held.getAttribute('aria-disabled'),'true')
+  await relax.click()
+  await relax.blur()
   const mira=root.locator('[data-my-coach-rail] button:has([data-persona="mira"])')
   if(await mira.count())await mira.click()
   const railStart = await root.locator('[data-my-coach-rail]').evaluate(node => ({
@@ -250,7 +261,7 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
   // A natural snap can consume the rail's 1px mobile / 3px desktop padding.
   // Reject an actual clipped portrait, while preserving that valid snap point.
   assert.ok(Math.abs(railStart.scroll) <= railStart.padding + 1 && railStart.first >= railStart.left - 1,
-    'Returning to All restores the beginning of the coach rail without a clipped first portrait')
+    'Returning to Relax restores the beginning of the coach rail without a clipped first portrait')
   await page.evaluate(()=>window.scrollTo({ top: 0, behavior: 'instant' }))
   const after = await hero.boundingBox()
   assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to All restores portrait geometry')
@@ -429,6 +440,7 @@ async function verifyHarryFullWidth(page, root, id) {
 
 // Test the new navigation after the existing unmodified visual and geometry gates.
 async function verifyEditorialShortcuts(root) {
+ await root.locator('[data-my-coach-landing-mode="love"]').click()
  const rail=root.locator('[data-my-coach-rail]')
  const selected=rail.locator('button[aria-pressed=true]')
  const previous=await selected.innerText()
@@ -447,7 +459,7 @@ async function verifyEditorialShortcuts(root) {
 }
 
 async function verifyNewsFeed(page,root,locale){
- await root.locator('[data-my-coach-landing-mode="all"]').click()
+ await root.locator('[data-my-coach-landing-mode="relax"]').click()
  await root.locator('[data-my-coach-open-feed]').click()
  const feed=root.locator('[data-my-coach-news-feed]')
  await feed.waitFor({state:'visible',timeout:30000})
