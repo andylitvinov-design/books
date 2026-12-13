@@ -210,7 +210,16 @@ export const BUSINESS_EFFICIENCY_CATALOG=freeze({
       },
       "questionCount": 7,
       "role": "state-context",
-      "dimensions": [],
+      "dimensions": [
+        {
+          "key": "symptoms.cbi_work.total",
+          "max": 100,
+          "min": 0,
+          "class": "symptoms",
+          "construct": "Copenhagen Burnout Inventory (CBI): Work-Related Burnout",
+          "direction": "lower-reported-difficulty"
+        }
+      ],
       "pins": [
         {
           "id": "8126f9c4-3930-5618-a7ad-4d07a14081ce",
@@ -219,6 +228,15 @@ export const BUSINESS_EFFICIENCY_CATALOG=freeze({
           "translationVersion": "official-en-v1",
           "scoringVersion": "v1",
           "contentHash": "sha256:a24afa8d64328d749f6402c59c29422f5149b0f757404e9f1dd8841cf89b897e",
+          "questionCount": 7
+        },
+        {
+          "id": "cf828fa2-2ff6-4399-8c33-47861eb26a08",
+          "locale": "ru",
+          "version": "v1",
+          "translationVersion": "hh-ru-20261212-v1-unvalidated",
+          "scoringVersion": "v1",
+          "contentHash": "sha256:0a24f97a00c53b61d733602a1dc216bed19fe44e85ae50964e2b48b9abd2a870",
           "questionCount": 7
         }
       ],
@@ -337,7 +355,16 @@ export const BUSINESS_EFFICIENCY_CATALOG=freeze({
       },
       "questionCount": 6,
       "role": "state-context",
-      "dimensions": [],
+      "dimensions": [
+        {
+          "key": "symptoms.cbi_client.total",
+          "max": 100,
+          "min": 0,
+          "class": "symptoms",
+          "construct": "Copenhagen Burnout Inventory (CBI): Client-Related Burnout",
+          "direction": "lower-reported-difficulty"
+        }
+      ],
       "pins": [
         {
           "id": "a5cf2148-cec2-5f6a-a91b-0e1427e7cb17",
@@ -346,6 +373,15 @@ export const BUSINESS_EFFICIENCY_CATALOG=freeze({
           "translationVersion": "official-en-v1",
           "scoringVersion": "v1",
           "contentHash": "sha256:0365a10d247c864ade245ed1b2a34f0ac545156eb514d13b5bad66566ce6e616",
+          "questionCount": 6
+        },
+        {
+          "id": "9d2130f7-638c-48a8-8eb9-b0baa07526b4",
+          "locale": "ru",
+          "version": "v1",
+          "translationVersion": "hh-ru-20261212-v1-unvalidated",
+          "scoringVersion": "v1",
+          "contentHash": "sha256:b9080d7076d1d42bdfc020cc890ffdb17808990df1749c7a44d0fdad7d9a58f3",
           "questionCount": 6
         }
       ],
