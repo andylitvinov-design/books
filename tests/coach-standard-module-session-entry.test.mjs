@@ -40,3 +40,12 @@ test('published standard module has distinct owner relay admission and a trusted
   assert.match(host,/const privateSalutation=standardModule\?'':/)
   assert.match(host,/localRecoveryTurns=\{restoredDraft\?\[\]:standardModule\?\[\]/)
 })
+
+test('admitted and actually started standard voice keeps the deterministic transcript review; prior structured gates retain authority',()=>{
+  assert.match(host,/standardLiveTranscriptReview=Boolean\(standardModuleVoiceAdmitted&&geminiLiveConsent&&sessionClockStarted&&!courseGate\)/)
+  assert.match(host,/const courseGateRequired=!standardLiveTranscriptReview/)
+  assert.match(host,/return !standardLiveTranscriptReview&&!clarityPinnedVersion/)
+  assert.match(host,/boundTranscriptReview\(\{/)
+  const server=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
+  assert.match(server,/coachConversationReviewMatches\(protocol,template,old.traversal\)/)
+})

@@ -1042,10 +1042,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     (acquaintancePlayback?(!acquaintanceSnapshot||acquaintanceRemaining>35):!acquaintanceTextChoice):
     liveVoiceSelected&&(standardModule?standardModuleVoiceAdmitted:clarityCourseDay(selectedCourseId)?geminiCapabilities.clarity_live_ready:geminiCapabilities.gemini_live_free)
   const courseVoiceUnavailable=Boolean(clarityCourseDay(selectedCourseId))&&liveVoiceSelected&&!liveVoiceReady&&!acquaintanceEntry
+  const canReplayCourseOpening=courseVoiceUnavailable&&!restoredDraft&&!privateTextOnly&&!turns.length
   const standardModuleVoiceUnavailable=Boolean(standardModule)&&!liveVoiceReady&&!acquaintanceEntry
   const moduleVoiceNotice=({ru:'Для этой сессии голосовой канал пока недоступен. Вы можете открыть протокол или продолжить текстом.',en:'Live audio is not available for this session yet. You can open the protocol or continue in text.',es:'El audio en directo aún no está disponible para esta sesión. Puedes abrir el protocolo o continuar por texto.'})[lang]
   const standardModuleConsentNotice=({ru:'18+ · Play запускает неперсональную голосовую практику Gemini Free (возможное обучение моделей); не сообщайте личные или конфиденциальные сведения. Черновик сохраняется в личном кабинете, ответы проверяются отдельно.',en:'18+ · Play starts a nonpersonal Gemini Free voice practice (audio may be used for model training); do not share personal or confidential details. Drafts stay in your private account and answers are reviewed separately.',es:'18+ · Play inicia una práctica de voz no personal en Gemini Free (el audio puede usarse para entrenamiento); no compartas datos personales o confidenciales.'})[lang]
-  const canReplayCourseOpening=courseVoiceUnavailable&&!restoredDraft&&!privateTextOnly&&!turns.length
   const hearOpening=({ru:'Прослушать приветствие',en:'Hear the session greeting',es:'Escuchar el saludo de la sesión'})[lang]
   const courseVoiceOffline=standardModuleVoiceUnavailable?moduleVoiceNotice:(nativeOwnerStatus?.accountId===protocolOwnerRef.current&&nativeOwnerStatus?.allowed?({ru:'Приватный голосовой канал недоступен. Для неперсональной практики Gemini Live вернитесь к выбору голосовой сессии.',en:'Private live voice is unavailable. Return to session selection for nonpersonal Gemini Live practice.',es:'La voz privada no está disponible. Vuelve a elegir sesión para la práctica de voz no personal con Gemini Live.'}):({ru:'Голосовая связь сейчас недоступна.',en:'Live voice is unavailable right now.',es:'La conexión de voz no está disponible ahora.'}))[lang]
   const selectedGeminiEngine=coachEngine==='gemini_free'||coachEngine==='gemini_paid'
@@ -1526,7 +1526,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const persistedScenarioVersion=sessionContract.scenarioVersion??null
   const clarityPinnedVersion=clarityCourseDay(selectedCourseId)&&persistedScenarioVersion===clarityMethod?.scenarioVersion?persistedScenarioVersion:null
   const conversationReviewAlreadyStarted=courseFieldReview?.version===THEMATIC_TRANSCRIPT_REVIEW_VERSION&&courseFieldReview.events?.length>0
-  const courseGateRequired=!clarityPinnedVersion&&!conversationReviewAlreadyStarted&&!freshPrivateProfile&&!profileV3&&coachCourseGateHandoffRequired({enabled:courseGateEnabled,autosave:autoSaveEnabled,courseSessionId:selectedCourseId,locale:conversationLang,opening:openingProgress})
+  // The admitted, successfully started standard voice lane verifies the same
+  // authored questions through the existing deterministic transcript review.
+  // A committed structured gate always retains authority.
+  const standardLiveTranscriptReview=Boolean(standardModuleVoiceAdmitted&&geminiLiveConsent&&sessionClockStarted&&!courseGate)
+  const courseGateRequired=!standardLiveTranscriptReview&&!clarityPinnedVersion&&!conversationReviewAlreadyStarted&&!freshPrivateProfile&&!profileV3&&coachCourseGateHandoffRequired({enabled:courseGateEnabled,autosave:autoSaveEnabled,courseSessionId:selectedCourseId,locale:conversationLang,opening:openingProgress})
   const courseGateCanStart=Boolean(courseGateRequired&&!courseGate&&!courseGateAttemptRef.current&&voiceState.phase==='idle'&&!busy&&!paused&&!protocolOpen)
   const geminiChatEntryVisible=!acquaintanceEntry&&(!privateTextOnly||writtenChatEntry&&restoredWrittenChat)&&!courseGateRequired&&!clarityCourseDay(selectedCourseId)&&!paused&&voiceState.phase==='idle'
   const chatPreferences=useCoachChatPreferences(protocolOwnerReady?protocolOwnerRef.current:null,coachEngine==='gemini_paid'&&geminiConsent&&geminiCapabilities.gemini_paid===true,selectedCourseId===INTRODUCTORY_COACH_SESSION_ID&&(writtenChatEntry||selectedGeminiEngine))
@@ -2422,7 +2426,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   function courseGateHandoffText(locale){return ({ru:'Вступление завершено. Продолжим в режиме проверяемого протокола: сначала ответ, затем проверка и сохранение. Вы можете начать или закончить сессию.',en:'The opening is complete. Continue in verified protocol mode: answer, verify, then save. You can start or finish the session.',es:'La introducción ha terminado. Continúa con el protocolo verificado: responder, verificar y guardar. Puedes empezar o terminar la sesión.'})[locale]}
   function courseGateOpeningAfter(rows,locale){
     const opening=coachOpeningProgress({turns:rows.slice(traversalStart),locale,personaId:openingEvidencePersonaId,...localOpeningScope})
-    return !clarityPinnedVersion&&!conversationReviewAlreadyStarted&&!freshPrivateProfile&&!profileV3&&coachCourseGateHandoffRequired({enabled:courseGateEnabled,autosave:autoSaveRef.current,courseSessionId:selectedCourseId,locale,opening})
+    return !standardLiveTranscriptReview&&!clarityPinnedVersion&&!conversationReviewAlreadyStarted&&!freshPrivateProfile&&!profileV3&&coachCourseGateHandoffRequired({enabled:courseGateEnabled,autosave:autoSaveRef.current,courseSessionId:selectedCourseId,locale,opening})
   }
   async function sendMessage(raw,{voiceTurn=false,utteranceLocale=null,onApprovedPhrase=null,forceLocal=false}={}){
     if(courseUnavailable||courseGateRequired||courseGateRef.current||courseGateAttemptRef.current||courseGateBusyRef.current)return null
@@ -4350,7 +4354,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               // A bound relay must not keep consuming time when the opening
               // was declined or the finalized transcript could not be retained.
               // Safety/boundary responses take precedence over this local guard.
-              if(clarityCourseDay(selectedCourseId)){
+              if(clarityCourseDay(selectedCourseId)||standardModuleVoiceAdmitted){
                 if(!captured)return true
                 const declined=coachOpeningProgress({turns:turnsRef.current.slice(traversalStart),locale:conversationLang,personaId:openingEvidencePersonaId,...localOpeningScope}).declined
                 if(declined&&!coachingBrainSafety(guard)&&!coachingBrainBoundary(guard)){
