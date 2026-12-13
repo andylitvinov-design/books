@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NativeDuplexCapture,NativeBargeFence} from '../lib/coaching/native-duplex-capture.mjs'
 import {GeminiLiveEchoReference} from '../lib/coaching/gemini-live-echo.mjs'
+import {CoachLivePcmPace} from '../lib/coaching/coach-live-output.mjs'
 const chunk=(n,extras={})=>({samples:new Float32Array([n]),level:n,frameMs:40,blocked:true,audible:true,echoRecent:true,...extras})
 test('normal listening forwards the first frame immediately',()=>{const d=new NativeDuplexCapture();const s=chunk(.008,{blocked:false});assert.equal(d.sample(s).frames[0].samples,s.samples)})
 test('dominant speaker echo is never admitted and does not duck',()=>{const d=new NativeDuplexCapture();for(let i=0;i<20;i++)assert.deepEqual(d.sample(chunk(.06,{residual:.003})),{action:null,frames:[]})})
@@ -264,18 +265,18 @@ for(const rate of [48000,96000]){
 // A short vowel crossing the coach's pitch can fit a different part of the
 // speaker history in every 32 ms worklet block. Test genuine double talk
 // alongside a similarly loud return on one path and a changing room gain.
-function shortVoicedOverlap({rate,room,mode,base=185,slope=24}){
+function shortVoicedOverlap({rate,room,mode,base=185,slope=24,stream}){
  const ref=new GeminiLiveEchoReference(),capture=new NativeDuplexCapture()
- const coach=Float32Array.from({length:48000},(_,i)=>scheduledVoice(i/24000))
- ref.schedule(coach,0,24000)
+ const voice=stream?stream(ref):scheduledVoice
+ if(!stream)ref.schedule(Float32Array.from({length:48000},(_,i)=>voice(i/24000)),0,24000)
  const size=rate*.032
  for(let i=0;i<48;i++){
   const input=Float32Array.from({length:size},(_,j)=>{
    const t=(i*size+j)/rate,u=t-1
    const p=2*Math.PI*(base*u+slope*u*u)
    const vowel=mode==='person'&&u>=0&&u<.22 ? .19*Math.sin(p)+.035*Math.sin(2*p) : 0
-   const echo=room ? .09*scheduledVoice(t-.07)+.03*scheduledVoice(t-.079)+.018*scheduledVoice(t-.093):0
-   if(mode==='late-speaker'&&u>=0)return .78*scheduledVoice(t-.248)
+   const echo=room ? .09*voice(t-.07)+.03*voice(t-.079)+.018*voice(t-.093):0
+   if(mode==='late-speaker'&&u>=0)return .78*voice(t-.248)
    if(mode==='louder-room'&&u>=0)return 6*echo
    if(mode==='brief'&&u>=0&&u<.09)return .25*Math.sin(p)+echo
    return vowel+echo
@@ -288,6 +289,46 @@ function shortVoicedOverlap({rate,room,mode,base=185,slope=24}){
  }
  return null
 }
+
+// At 24 kHz a packet can end partway through a 3 kHz reference sample.
+// Merlin's 92% pace produces such boundaries even with regular 20 ms input.
+function streamedVoice(packet,percent){
+ return ref=>{
+  const pace=percent===100?null:new CoachLivePcmPace(percent)
+  const raw=Float32Array.from({length:48000},(_,j)=>scheduledVoice(j/24000+.035))
+  const pcm=new Float32Array(pace?pace.maxOutputLength(raw.length):raw.length)
+  let start=.035,offset=0
+  for(let i=0;i<raw.length;i+=packet){
+   const input=raw.subarray(i,i+packet),chunk=pace?pace.push(input):input
+   ref.schedule(chunk,start,24000)
+   pcm.set(chunk,offset);offset+=chunk.length;start+=chunk.length/24000
+  }
+  return t=>pcm[Math.floor((t-.035)*24000)]||0
+ }
+}
+for(const [packet,percent,base,slope] of [[4801,100,185,24],[480,92,175,-20],[5760,92,175,-20]]){
+ test('fractional PCM boundaries preserve short interruptions and reject room echo at '+percent+'% with '+packet+' samples',()=>{
+  const options={rate:48000,room:true,base,slope,stream:streamedVoice(packet,percent)}
+  const cut=shortVoicedOverlap({...options,mode:'person'})
+  assert.ok(cut&&cut.ms>=120&&cut.ms<=220)
+  assert.ok(cut.frames.length>=4)
+  assert.equal(shortVoicedOverlap({...options,mode:'speaker'}),null)
+ })
+}
+test('fractional packets preserve a real playback gap and do not shift the scheduled tail',()=>{
+ const ref=new GeminiLiveEchoReference(),packet=new Float32Array(4801).fill(.08)
+ const start=.035,duration=packet.length/24000,gap=.04
+ for(let i=0;i<8;i++)ref.schedule(packet,start+i*duration+(i>=4?gap:0),24000)
+ const boundary=Math.round((start+4*duration)*3000)
+ const end=Math.round((start+8*duration+gap)*3000)
+ for(let i=Math.round(start*3000);i<end;i++){
+  const silence=i>=boundary&&i<boundary+gap*3000
+  assert.equal(ref.at[i],silence?-1:i)
+  assert.ok(Number.isFinite(ref.wave[i]))
+ }
+ assert.equal(ref.recent(end/3000+.649),true)
+ assert.equal(ref.recent(end/3000+.651),false)
+})
 for(const rate of [48000,96000]){
  test('a short independent vowel survives accidental one-block speaker matches at '+rate+' Hz',()=>{
   for(const room of [false,true])for(const [base,slope] of [[185,24],[196,-24]]){
