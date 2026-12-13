@@ -86,3 +86,26 @@ permission or subscribe to Direct webhooks in Social Publisher.**
   scheduler. Reuse the existing publisher and deployment window.
 - Official contract: [Meta Unified Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started)
   and [token handling](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication).
+
+### Unified publishing pilot and least privilege
+
+The Unified provider is fixed to Graph v27.0 and binds the exact approved
+destination and media digests. It is callable only behind the independent
+`HH_GROWTH_INSTAGRAM_UNIFIED_PUBLISH_ENABLED` flag and a trusted per-write
+authorization callback, never an HTTP action accepting a browser media URL.
+It requires exact HTTPS Cloudflare hostnames in `META_UNIFIED_MEDIA_HOSTS`
+and immutable digest-to-URL evidence from the editorial registry. No redirect
+is followed. It applies a conservative cap of 10 writes per 24h and pauses if
+provider quota cannot be verified. The draft tests images/Reels/carousels
+through the queue primitives; Stories remain uncommissioned until their live
+capability and receipts are proven. Do not infer owner identity, AI disclosure,
+or delivery from the intended values. When a write is ambiguous, reconcile
+rather than retry. Keep this path disabled until real test evidence and all
+protected checks exist; no separate schedule has been installed.
+
+Meta's [BISU token management](https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business#bisu-token-api)
+requires `business_management`, which was not approved or requested. The
+60-day pilot with narrow scopes must use deliberate reauthorization before
+expiry, not the old Instagram token refresh endpoint or a perpetual token.
+Surface expiring connection state, keep pending jobs blocked safely, and make
+no expansion to portfolio permissions without specific owner approval.
