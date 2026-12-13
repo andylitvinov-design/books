@@ -1,5 +1,6 @@
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,ANTI_STRESS_SESSION_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
 import {CLARITY_COURSE_SECONDS} from '../lib/coaching/clarity-course.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -331,7 +332,7 @@ function greetingRelaxFixture(overrides={}){
   querySelector:selector=>selector==='summary'?{focus:()=>events.push('focus')}:null}
  const scope={
   greetingStarted:true,expressIntent:null,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
-  nativeOwnerPending:false,openNativeVoice:()=>false,
+  nativeOwner:false,nativeOwnerPending:false,nativeMiniScenarioSupported,openNativeVoice:()=>false,
   accountId:'owner-a',personaId:'samir',lang:'ru',relaxRequest:{current:null},miniPreview:{current:preview},
   actions:{miniUnavailable:'Mini voice is unavailable'},setRelaxBusy:value=>events.push(['busy',value]),
   setPrimaryNotice:value=>events.push(['notice',value]),audioRun:{current:0},
@@ -351,7 +352,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
  const actual=greeting.slice(start,end)
  for(const lang of ['ru','en','es'])for(const personaId of ['mira','max','harry','alex','sofia','merlin','genie']){
   const requests=[]
-  const fixture=greetingRelaxFixture({lang,personaId,greetingStarted:false,
+  const fixture=greetingRelaxFixture({lang,personaId,greetingStarted:false,nativeOwner:true,
    openNativeVoice:(...args)=>{requests.push(args);return true}})
   const scope={quickEntry:{id:'express-relax'},quickSession:null,
    quickHref:'/'+lang+'/my-coach/programs/express-relax?coach='+personaId,
@@ -362,7 +363,12 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
    return Function(...Object.keys(state),actual+'\nreturn startQuickFormat')(...Object.values(state))(trusted)
   }
   run()
-  assert.deepEqual(requests,[['anti-stress',ANTI_STRESS_MINI_SESSION_ID,true]])
+  if(nativeMiniScenarioSupported(personaId,lang))assert.deepEqual(requests,[['anti-stress',ANTI_STRESS_MINI_SESSION_ID,true]])
+  else{
+   assert.deepEqual(requests,[])
+   assert.ok(fixture.events.some(event=>event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
+  }
+  assert.deepEqual(fixture.calls,[])
   requests.length=0
   for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])run(blocked)
   run({},false)
@@ -409,10 +415,17 @@ test('Mini waits for owner status and prefers the native voice panel without con
  const pending=greetingRelaxFixture({nativeOwnerPending:true})
  await pending.open(true)
  assert.deepEqual(pending.calls,[]);assert.equal(pending.preview.open,false)
- const requests=[],native=greetingRelaxFixture({openNativeVoice:(program,topic)=>{requests.push({program,topic});return true}})
+ const requests=[],native=greetingRelaxFixture({nativeOwner:true,personaId:'mira',openNativeVoice:(program,topic)=>{requests.push({program,topic});return true}})
  await native.open(true)
  assert.deepEqual(requests,[{program:'anti-stress',topic:ANTI_STRESS_MINI_SESSION_ID}])
  assert.deepEqual(native.calls,[]);assert.equal(native.preview.open,false)
+ for(const [personaId,lang] of [['mira','es'],['unknown','ru']]){
+  const unavailable=greetingRelaxFixture({nativeOwner:true,personaId,lang,openNativeVoice:()=>assert.fail('unreleased Mini must not open')})
+  await unavailable.open(true)
+  assert.deepEqual(unavailable.calls,[])
+  assert.ok(unavailable.events.some(event=>event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
+  assert.equal(unavailable.scope.chosen.current,false)
+ }
 })
 test('Mini passes the authored 180-second Therapy scope and explains an unavailable private host',async()=>{
  const fixture=greetingRelaxFixture()
@@ -626,7 +639,7 @@ test('greeting portrait leaves identity and action row unobstructed without drop
 test('Express course entry bypasses only the greeting playback, not eligibility or action locks',async()=>{
  const intents=[]
  const expressIntent={position:1,current:{id:'express_relax_mira'}}
- const ready=greetingRelaxFixture({greetingStarted:false,expressIntent,openNativeVoice:(program,topic,start)=>{intents.push({program,topic,start});return true}})
+ const ready=greetingRelaxFixture({greetingStarted:false,expressIntent,nativeOwner:true,personaId:'mira',openNativeVoice:(program,topic,start)=>{intents.push({program,topic,start});return true}})
  await ready.open(true)
  assert.deepEqual(intents,[{program:'anti-stress',topic:ANTI_STRESS_MINI_SESSION_ID,start:true}]);assert.deepEqual(ready.calls,[])
  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}]){
