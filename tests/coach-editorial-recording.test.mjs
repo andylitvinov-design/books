@@ -34,3 +34,41 @@ test('actual PCM gaps and short MP3 encoder',async()=>{
  assert.throws(()=>composeShortEditorialRecording([fixture(7),fixture(7),fixture(7)],id,locale),/INVALID/)
  assert.ok(isMp3Bytes(await encodeShortEditorialRecordingMp3(r)))
 })
+
+test('historical Ani hymn has a separate immutable Russian-only master and no meditation directions in speech',async()=>{
+ const historical='cleopatra-ra-hymn-ani-v1'
+ const record=coachEditorialRecording(historical,'ru')
+ assert.equal(record.voiceName,'Callirrhoe');assert.equal(record.voiceVersion,'v16')
+ assert.deepEqual(record.gaps,[3,3,2]);assert.match(record.source,/gutenberg/)
+ assert.equal(coachEditorialRecording(historical,'en'),null)
+ assert.equal(coachGreetingObjectKey('cleopatra','ru',record.version),'editorial-recordings/editorial-ra-hymn-ani-v1/ru/cleopatra.mp3')
+ assert.notEqual(record.version,item.version)
+ assert.match(record.segments[0],/Слава тебе, Солнечный Диск/)
+ assert.match(record.segments[1],/среди неустанных звёзд/)
+ assert.match(record.segments[2],/Разливом Нила/)
+ const calls=[]
+ for(let index=0;index<3;index++)await synthesizeGeminiCoachEditorialClip({config,id:historical,locale,index,
+  fetcher:async(_,req)=>{calls.push(JSON.parse(req.body));return Response.json({output_audio:{data:fixture(1).toString('base64')}})}})
+ assert.deepEqual(calls.map(body=>body.input[0].content[0].text),record.segments)
+ assert.ok(calls.every(body=>body.store===false&&body.generation_config.speech_config[0].voice==='Callirrhoe'))
+ const r=composeShortEditorialRecording([fixture(24),fixture(24),fixture(27)],historical,locale)
+ assert.ok(validShortEditorialRecordingWav(r.wav,r.tempo))
+ assert.ok(r.wav.subarray(44+24*48000,44+27*48000).every(v=>v===0))
+ assert.ok(isMp3Bytes(await encodeShortEditorialRecordingMp3(r)))
+})
+
+test('historical hymn synthesis requires owner POST, exact production origin and private responses; GET never renders it',async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const route=await readFile(new URL('../app/api/coaching/intro/[locale]/[coach]/route.js',import.meta.url),'utf8')
+ const post=route.split('export async function POST')[1].split('export async function GET')[0]
+ assert.match(post,/url\.pathname!==historicalPath/)
+ assert.match(post,/requireAdminRequest\(\)/)
+ assert.match(post,/get\('origin'\)!=='https:\/\/holistichouse\.vercel\.app'/)
+ assert.match(post,/if\(saved\)return privateEditorialResponse/)
+ const branch=route.split('if(url.pathname===historicalPath){')[1].split('// Immutable path alias')[0]
+ assert.match(branch,/requireAdminRequest\(\)/)
+ assert.match(branch,/readSavedCoachGreeting/)
+ assert.match(branch,/privateEditorialResponse/)
+ assert.doesNotMatch(branch,/renderEditorialRecording|consumeRate|synthesize/)
+ assert.match(route,/response\.headers\.set\('Cache-Control','private, no-store'\)/)
+})
