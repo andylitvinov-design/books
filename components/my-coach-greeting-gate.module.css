@@ -623,3 +623,45 @@
 .smartStartSession .topicChoice{justify-content:space-between;box-sizing:border-box;background:#fffcf7;border:1px solid #e9dfd1;border-radius:15px}
 .smartStartSession .smartStartPrimary{border:0;border-radius:13px;min-height:48px;background:#155647;color:#fffdf5;font:650 16px/1.3 system-ui;padding:12px;cursor:pointer;overflow-wrap:anywhere}
 .smartStartSession [data-my-coach-voice] button{min-height:52px}
+
+/* Only the general public portrait owns the vertical browsing gesture. */
+.cinema[data-coach-portrait-mode] :is(.portraitSpace,.profileIdentityRow,.coachName>p){touch-action:pinch-zoom}
+/* Keep the course menu and opened practice text scrollable on iOS. */
+.cinema[data-coach-portrait-mode] [data-coach-session-menu]{touch-action:pan-y pinch-zoom}
+.portraitModeSwitch{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid #ffffff61;border-radius:999px;background:#17221ac9;color:#fff9e8;max-width:100%;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.portraitModeSwitch button{min-height:44px;min-width:56px;flex:1;border:0;border-radius:999px;background:transparent;color:inherit;padding:5px 10px;font:650 14px/1.1 system-ui;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+.portraitModeSwitch button[aria-pressed='true']{background:#f7df9b;color:#142d23}
+.portraitModeSwitch button:focus-visible{outline:2px solid #fff9e8;outline-offset:2px}
+.cinema[data-coach-portrait-mode='practice'] .ctaArea{display:none}
+.practicePanel{display:grid;gap:5px;min-width:0;color:#fff9e8;font:500 13px/1.35 system-ui}
+.practicePanel p{margin:0}
+.practiceText{background:#17221ac9;border:1px solid #ffffff52;border-radius:13px;padding:7px 12px}
+.practiceText summary{cursor:pointer;min-height:30px;display:flex;align-items:center}
+.practiceText p{max-height:18dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;white-space:pre-wrap;line-height:1.5}
+@media(max-width:355px){.portraitModeSwitch button{padding-inline:7px;min-width:48px;font-size:12px}}
+
+/* Shared public portrait category filter. Existing approved images, loaded only while dialog is open. */
+.cinema[data-coach-portrait-mode] .cinemaTop{justify-content:space-between;gap:5px}
+.feedCategoryTrigger{min-height:44px;min-width:0;display:inline-flex;align-items:center;gap:5px;padding:8px 12px;border:1px solid #ffffff61;border-radius:999px;color:#fff9e8;background:#17221ac9;font:650 14px/1.15 system-ui;white-space:nowrap;cursor:pointer}
+.feedCategoryTrigger span{overflow:hidden;text-overflow:ellipsis}
+.feedCategorySheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,520px);max-width:100%;max-height:85dvh;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:14px 16px calc(16px + env(safe-area-inset-bottom));border:1px solid #72694b;border-radius:24px 24px 0 0;background:#142820;color:#fff3d9}
+.feedCategorySheet::backdrop{background:#090e0ccc}
+.feedSheetHandle{width:44px;height:4px;background:#b8b29d;border-radius:4px;margin:0 auto 12px;opacity:.6}
+.feedSheetHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+.feedSheetHeader h2{margin:0;font:700 21px/1.2 system-ui}
+.feedSheetHeader button,.feedCategoryReset,.feedEmpty button{min-height:44px;min-width:44px;background:#243d32;color:#fff3d9;border:1px solid #ffffff45;border-radius:999px;padding:8px 14px;cursor:pointer}
+.feedCategoryGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.feedCategoryGrid button{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:110px;aspect-ratio:1.45;overflow:hidden;padding:12px;border-radius:16px;border:2px solid #ffffff44;background:#30473a;color:#fff8e8;text-align:left;font:700 18px/1.15 system-ui;cursor:pointer;background-size:cover;background-position:center}
+.feedCategorySheet[open] [data-coach-feed-category-choice=relax]{background-image:linear-gradient(0deg,#0d2118e8,transparent 80%),url('/images/holistic-house/my-coach-motion/mira-still.webp')}
+.feedCategorySheet[open] [data-coach-feed-category-choice=business]{background-image:linear-gradient(0deg,#0d2118e8,transparent 80%),url('/images/holistic-house/my-coach-motion/alex-still.webp')}
+.feedCategorySheet[open] [data-coach-feed-category-choice=love]{background-image:linear-gradient(0deg,#0d2118e8,transparent 80%),url('/images/holistic-house/my-coach-motion/sofia-still.webp')}
+.feedCategorySheet[open] [data-coach-feed-category-choice=magic]{background-image:linear-gradient(0deg,#0d2118e8,transparent 80%),url('/images/holistic-house/my-coach-motion/merlin-still.webp')}
+.feedCategoryGrid button[aria-pressed=true]{border-color:#f7df9b}
+.feedCategorySelected{position:absolute;right:9px;top:9px;background:#f7df9b;color:#142820;border-radius:50%;width:25px;height:25px;display:grid;place-items:center}
+.feedCategoryReset{display:block;margin:12px auto 0}
+.feedCategorySheet button:focus-visible,.feedCategoryTrigger:focus-visible,.feedEmpty button:focus-visible{outline:2px solid #f7df9b;outline-offset:2px}
+.cinema[data-coach-feed-empty=true] .overlay{display:none!important}
+.cinema[data-coach-feed-empty=true] .profileRail{display:none}
+.feedEmpty{position:absolute;z-index:2;inset:auto 16px 20px;display:grid;gap:10px;justify-items:center;text-align:center;background:#142820ef;border:1px solid #ffffff45;border-radius:20px;padding:18px;color:#fff3d9}
+.feedEmpty p{margin:0}
+@media(max-width:355px){.feedCategoryTrigger{padding-inline:8px;font-size:12px}.feedCategorySheet{padding-inline:12px}.feedCategoryGrid button{font-size:16px;min-height:100px}}
