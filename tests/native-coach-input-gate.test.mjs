@@ -166,6 +166,32 @@ test('English greeting replay is suppressed, a distinct reply preserves held aud
  assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:'Glad to'}},['a']).audio,[])
  assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:'Glad to hear that.'}},['b']).audio,['a','b'])
 })
+test('Spanish greeting replay is suppressed across native transport recovery without withholding a distinct reply',()=>{
+ const openings=[
+  ['¡Hola! Soy Mira, tu coach de IA.','¡Hola! Soy','¡Hola! Soy Mira, tu coach de IA.'],
+  ['Me alegra mucho verte hoy. Soy Sofía.','Me alegra','Me alegra mucho verte hoy.'],
+  ['Soy César, tu coach de inteligencia artificial.','Soy César','Soy César, tu coach de inteligencia artificial.'],
+  ['Buenos días, me llamo Merlín.','Buenos días','Buenos días, me llamo Merlín.'],
+  ['Encantada de conocerte hoy.','Encantada de','Encantada de conocerte hoy.']
+ ]
+ for(const streamOrdinaryAudio of [true,false])for(const [opening,partial,full] of openings){
+  const gate=new NativeCoachInputGate({streamOrdinaryAudio})
+  gate.noteCompletedRows([{role:'coach',text:opening}],1000)
+  gate.finishCoachTurn()
+  assert.equal(gate.resetTransport(2000),true)
+  gate.beginCoachTurn(2000)
+  assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:partial}},['first']).audio,[],opening)
+  const replay=gate.filterOpeningReplay({outputTranscription:{text:full}},['second'])
+  assert.deepEqual(replay.audio,[],opening)
+  assert.equal(replay.content.outputTranscription,undefined)
+  assert.deepEqual(gate.filterOpeningReplay({turnComplete:true},['tail']).audio,[])
+  gate.finishCoachTurn()
+  gate.beginCoachTurn(3000)
+  assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:partial}},['a']).audio,[])
+  const fresh=gate.filterOpeningReplay({outputTranscription:{text:'Quiero comprender lo que sientes.'},turnComplete:true},['b'])
+  assert.deepEqual(fresh.audio,['a','b'])
+ }
+})
 test('question reminder is anchored to the unanswered question, not the opening',()=>{
  const gate=new NativeCoachInputGate()
  gate.noteCompletedRows([{role:'coach',text:'Рад нашей встрече. Я Алекс. Вам близка эта идея?'}],1000)
