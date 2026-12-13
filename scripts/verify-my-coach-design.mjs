@@ -5,7 +5,8 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { verifyMyCoachGreetingJourney } from './verify-my-coach-greeting-journey.mjs'
 import { verifyMyCoachHome } from './verify-my-coach-home-entry.mjs'
-import { STANDARD_SCENARIO_GROUP, STANDARD_PROGRAM_GROUPS } from '../lib/coaching/standard-scenario-public.mjs'
+import { getScenarioModule } from '../lib/coaching/scenario-module-catalog.mjs'
+import { STANDARD_SCENARIO_GROUP, ADDITIONAL_PROGRAM_GROUPS } from '../lib/coaching/standard-scenario-public.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.HH_PLAYWRIGHT_PACKAGE || 'playwright')
 const baselines = new URL('../docs/design/my-coach/', import.meta.url)
@@ -221,10 +222,15 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
     }
     if(button===all){
       const cards=root.locator('[data-my-coach-featured-course]')
-      assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.myCoachFeaturedCourse)),['express-coaching','express-relax','new-year-dream-session','basic-coaching','dreams-coaching','advanced-anti-stress','erotic-fantasies',...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
+      assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.myCoachFeaturedCourse)),['express-coaching','express-relax','new-year-dream-session','basic-coaching','dreams-coaching','advanced-anti-stress','erotic-fantasies',...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...ADDITIONAL_PROGRAM_GROUPS.map(g=>g.id)])
       const meditation=root.locator('[data-my-coach-featured-course="new-year-dream-session"]')
-      assert.equal(await meditation.locator('a').count(),0)
-      assert.ok(await meditation.locator('[data-my-coach-featured-unavailable]').isDisabled())
+      const guided=getScenarioModule('new-year-dream-session')
+      const selectedCoach=await hero.getAttribute('data-my-coach-hero')
+      assert.equal(guided?.access,'free','New Year remains free')
+      assert.equal(guided.execution,'local-authored-guidance','New Year opens the guided player')
+      assert.equal(await meditation.locator('[data-my-coach-featured-unavailable]').count(),0)
+      assert.equal(await meditation.locator('[data-my-coach-featured-direct="new-year-dream-session"]').getAttribute('href'),
+        guided.href(locale,selectedCoach),'New Year starts with the selected coach')
       assert.ok(await root.locator('[data-my-coach-featured-direct="express-coaching"]').count())
     }
     if (button === business) await screenshot()
