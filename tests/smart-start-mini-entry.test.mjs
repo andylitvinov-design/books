@@ -73,7 +73,7 @@ function runNavigationCases(){
   const entries=[
    {id:"express-relax",title:"Relax",art:"express-relax",href:route,program:{amount:0,available:true},duration:"5 min"},
    {id:"express-coaching",title:"Analysis",href:"/"+locale+"/coaching/intake?express=1&coach=mira",priceLabel:free},
-   {id:"life-coaching",title:"Life",href:route,program:{amount:0,available:true}},
+   {id:"life-coaching",title:"Life",href:"/"+locale+"/my-coach/programs/basic-coaching?coach=mira",program:{id:"basic-coaching",amount:0,available:true}},
    {id:"paid",title:"Pro",art:"anti-stress",href:route,program:{amount:20,available:false},status:"Held"},
    {id:"new-module",title:"New",priceLabel:free,sessions:[{id:"lesson-1",title:"One",href:route+"&goalCourse=lesson-1"},{id:"lesson-2",title:"Two",href:route+"&goalCourse=lesson-2"}]},
    {id:"wrong-coach",title:"Wrong",href:"/"+locale+"/coaching/sessions?coach=max",program:{amount:0,available:true}},
@@ -157,3 +157,104 @@ function runTextSelectionCases(){
  return count;
 }
 test('Smart Start typed preference, no inference, consent or provider disclosure',()=>{if(runTextSelectionCases()!==30)throw Error('text selection assertion count changed')});
+
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {getVisibleCoachPrograms} from '../lib/coach-program-comparison.mjs'
+import {coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
+import {coachCourseLaunchHref} from '../lib/coach-course-launch.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {expressRelaxSessionHref,expressRelaxExercisesHref} from '../lib/coaching/express-relax-completion.mjs'
+import {expressSessionPractice} from '../lib/coaching/express-relax-practice.mjs'
+import {pageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
+import {smartStartRankedOptions,smartStartLifeEntry} from '../lib/coaching/scenario-modules/smart-start.mjs'
+
+function catalogue(locale,coachId,practiceOnly=false){
+ const products=getVisibleCoachPrograms(locale).programs
+ const entries=smartStartFullEntries(locale,coachCourseMenuEntries(locale,coachId,products),products,id=>coachCourseLaunchHref(locale,id,coachId))
+ return smartStartNavigationOptions({locale,coachId,entries,relaxHref:expressRelaxSessionHref(locale,coachId),relaxDurationSeconds:practiceOnly?180:300,practiceOnly})
+}
+test('actual coach catalogue recommends an actionable matching format and preserves the selected coach through login',()=>{
+ for(const [lang,both] of [['ru','и то и другое'],['en','both'],['es','ambas cosas']])for(const id of PUBLIC_COACH_PERSONA_IDS){
+  const all=catalogue(lang,id)
+  const goal=smartStartRankedOptions(all,'goal')[0]
+  assert.equal(goal.id,'life-coaching')
+  assert.equal(goal.kind,'session')
+  assert.equal(pageAuthReturnPath(goal.href,'my-coach-action',lang),goal.href)
+  const query=new URL(goal.href,'https://local.invalid').searchParams
+  assert.ok(smartStartLifeEntry(query,id))
+  assert.ok(!query.has('clarityDay')&&!query.has('courseRunId'))
+  for(const bad of ['goalCourse=another','coach=other','start=life-coaching','greetingTopic=introductory','entry=written-chat','courseRunId=other']){
+   assert.equal(smartStartLifeEntry(new URLSearchParams(query+'&'+bad),id),false)
+  }
+  assert.equal(smartStartTextSelection(both,lang,all).direction,'both')
+  const rest=smartStartRankedOptions(all,'relax','module_tarot_session_v1').find(row=>row.href)
+  assert.equal(rest?.href??null,expressRelaxSessionHref(lang,id))
+  const practice=smartStartRankedOptions(catalogue(lang,id,true),'relax').find(row=>row.href)
+  assert.equal(practice?.href??null,expressRelaxExercisesHref(lang,id))
+  if(practice){
+   assert.equal(practice.kind,'practice')
+   assert.equal(expressSessionPractice(lang,id).durationSeconds,180)
+   assert.match(practice.duration,/^3 /)
+  }
+  assert.equal(all.find(r=>r.id==='personality-assessment').href,'/'+lang+'/app/daybook/self-discovery?version=13')
+  for(const item of all){
+   if(item.status||item.tariff.access!=='free')assert.equal(item.href,null)
+   if(item.href)assert.doesNotMatch(item.href,/my-coach\/programs|smart-start/)
+   if(item.sessionId&&item.href)assert.equal(item.href,'/'+lang+'/coaching/sessions?coach='+id+'&goalCourse='+item.sessionId)
+  }
+  const analysis=all.find(row=>row.kind==='written-analysis'&&row.href)
+  if(analysis)assert.equal(smartStartRankedOptions(all,'goal',analysis.id)[0],analysis)
+ }
+})
+
+test('actual confirmation dispatch requires a trusted tap, current account, exact free choice and no pending recovery',()=>{
+ const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const code=gate.slice(gate.indexOf(' function navigateSmartStart('),gate.indexOf(' // Keep discovery URLs separate'))
+ const invoke=Function('scope','id','sessionId','trusted','with(scope){'+code+';return navigateSmartStart(id,sessionId,trusted)}')
+ const calls=[]
+ const scope={smartStartAllowed:true,smartStartKey:'current',smartStartScope:'current',relaxBusy:false,resumeBusy:false,entryPending:false,
+  entryRecoveryVisible:false,gate:{busy:false},chosen:{current:false},switching:{current:false},smartStartChoices:catalogue('ru','mira'),
+  accountSaving:true,accountId:'owner',nativeOwnerPending:false,nativeOwner:true,quickLanding:true,primaryDisabled:false,launchIntent:{kind:'session'},
+  clarityCourseDay:()=>1,selectedTopic:'clarity_day_1',mainEntry:{kind:'new'},nativeClarityEntry:true,clarityPreparationFailed:false,
+  setSmartStartScope:()=>{},openRelax:(...args)=>calls.push(args),chooseSession:(...args)=>calls.push(args),router:{push:href=>calls.push(href)}}
+ for(const block of [{entryPending:true},{entryRecoveryVisible:true},{chosen:{current:true}},{smartStartScope:'other'},{gate:{busy:true}},{switching:{current:true}}]){
+  assert.equal(invoke({...scope,...block},'life-coaching',null,true),false)
+ }
+ assert.equal(invoke(scope,'advanced-anti-stress',null,true),false)
+ assert.equal(invoke(scope,'life-coaching','stale-id',true),false)
+ assert.equal(invoke(scope,'express-relax',null,false),false)
+ assert.deepEqual(calls,[])
+ assert.ok(invoke(scope,'life-coaching',null,true))
+ assert.deepEqual(calls.pop(),['clarity_day_1',{smartStart:true,startVoice:false},scope.mainEntry])
+ assert.ok(invoke(scope,'express-relax',null,true))
+ assert.deepEqual(calls.pop(),[false,true])
+ const guest={...scope,lang:'es',accountSaving:false,accountId:null,nativeOwner:false,smartStartChoices:catalogue('es','mira',true),
+  gate:{busy:false,begin:request=>calls.push(request)},ANTI_STRESS_MINI_SESSION_ID:'mini'}
+ assert.ok(invoke(guest,'express-relax',null,true))
+ assert.deepEqual(calls.pop(),{id:'mini',locale:'es'})
+ assert.ok(invoke({...guest,accountSaving:true,accountId:'owner'},'express-relax',null,true))
+ assert.equal(calls.pop(),expressRelaxExercisesHref('es','mira'))
+ assert.ok(invoke({...scope,accountSaving:false},'life-coaching',null,true))
+ assert.match(calls.pop(),/^\/ru\/coaching\/sessions\?coach=mira&greetingProgram=clarity&start=life-coaching$/)
+})
+
+test('no ambiguous coach, fragment, wrong locale, wrong module or conflicting price can open a session',()=>{
+ for(const locale of ['ru','en','es']){
+  const root='/'+locale+'/coaching/sessions'
+  const good=root+'?coach=mira&expressRelax=mira'
+  const express={id:'express-relax',title:'Relax',program:{amount:0,available:true}}
+  const check=(relaxHref,entry=express)=>smartStartNavigationOptions({locale,coachId:'mira',entries:[entry],relaxHref})[0]
+  assert.equal(check(good).href,good)
+  for(const href of [good+'&coach=max',root+'?coach=max&coach=mira&expressRelax=mira',good+'&coach=mira',good+'&%63oach=max',
+   root+'?expressRelax=mira#x&coach=mira',root+'?coach=mira%20&expressRelax=mira',good+'&goalCourse=another',good+'#coach=max',
+   '/'+locale+'/../en/coaching/sessions?coach=mira&expressRelax=mira','//other.invalid'+good,good.replace('expressRelax=mira','expressRelax=max'),
+   good.replace('/'+locale+'/',locale==='en'?'/ru/':'/en/'),good+'&expressRelax=mira']){
+    assert.equal(check(href).href,null)
+    assert.equal(check(href).credits,null)
+  }
+  assert.equal(check(good,{...express,access:'paid'}).href,null)
+  const lesson={id:'lesson',title:'Lesson',href:root+'?coach=mira&goalCourse=other'}
+  assert.equal(check(null,{id:'course',title:'Test',priceLabel:'Free',sessions:[lesson]}).href,null)
+ }
+})

@@ -32,7 +32,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  // Normal OAuth return retains the greeting; the explicit bound direct entry
  // skips presentation only, retaining account, course and fresh voice-consent gates.
  const choose=greeting.slice(greeting.indexOf(' function chooseSession('),greeting.indexOf(' function showTopics('))
- assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
+ assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(choose,/if\(courseRunId&&!accountSaving\)return/)
  assert.match(choose,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
  assert.match(choose,/const entry=selectedEntry\|\|[\s\S]*?resolvePrimaryCoachEntry\([\s\S]*?if\(entry.kind==='resume'&&onResumeSession\)[\s\S]*?if\(courseRunId&&!entry.boundStart\)return[\s\S]*?onStart\?\.\(\{kind,courseSessionId:id/)

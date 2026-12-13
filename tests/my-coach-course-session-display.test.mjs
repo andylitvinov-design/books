@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {getVisibleCoachPrograms,getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
+import {getVisibleCoachPrograms,getDiscoverableCoachPrograms,getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
 import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
 import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
 import {coachCourseLaunchHref} from '../lib/coach-course-launch.mjs'
@@ -33,13 +33,13 @@ test('unconfigured future courses never inherit a generic coach timer',()=>{
 test('catalog card displays the canonical session metadata under its localized title',()=>{
  const source=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
  const menu=source.slice(source.indexOf('data-my-coach-program-panel'),source.indexOf('data-my-coach-open-feed'))
- assert.match(menu,/<strong>\{label\}<\/strong><small>\{p\.sessionSummary\}<\/small>/)
+ assert.match(menu,/<strong>\{label\}<\/strong><small>\{href\?p\.sessionSummary:p\.coachStatuses\?\.\[selected\.id\]\|\|p\.status\|\|courseCopy\.soon\}<\/small>/)
  assert.match(menu,/aria-label=\{label\+' · '\+p\.sessionSummary\}/)
 })
 
 test('localized server projection preserves every visible and validated legacy card, price and exact launch route',()=>{
  for(const lang of ['en','ru','es']){
-  const expected=getVisibleCoachPrograms(lang).programs.filter(p=>p.id!=='acquaintance')
+  const expected=getDiscoverableCoachPrograms(lang).programs.filter(p=>p.id!=='acquaintance')
   const plain=getMyCoachCatalogData(lang)
   assert.deepEqual(plain.legacyOptions,[])
   assert.deepEqual(plain.courseOptions.map(p=>p.id),expected.map(p=>p.id))

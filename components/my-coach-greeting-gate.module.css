@@ -592,3 +592,14 @@
  .nativeChatRow{gap:6px}.nativeChatRow[data-native-chat-role=assistant]{padding-right:3%}
  .nativeChatRow[data-native-chat-role=user]{padding-left:8%}.nativeChatScreen [data-native-chat-bubble]{padding:9px 10px}
 }
+
+.topicDialog[data-coach-smart-start-dialog] .topicGroups{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.topicDialog[data-coach-smart-start-dialog] .topicChoice{justify-content:space-between;box-sizing:border-box;background:#fffcf7;border:1px solid #e9dfd1;border-radius:15px}
+.topicDialog[data-coach-smart-start-dialog] .topicChoice small{display:inline-block;margin-top:4px;font:500 14px/1.35 system-ui}
+.topicDialog[data-coach-smart-start-dialog] [data-smart-start-confirm]{background:#067a67;color:white}
+.topicDialog[data-coach-smart-start-dialog] [data-smart-start-recommendation]{background:#e6f6f1;border-color:#067a67}
+@media(max-height:650px) and (max-width:430px){
+ .topicDialog[data-coach-smart-start-dialog]{max-height:94dvh;padding-top:14px}
+ .topicDialog[data-coach-smart-start-dialog] .topicHeader h2{font-size:22px}
+ .cinema[data-coach-profile-v2='true'][data-expanded='false']:has([data-coach-smart-start]) .portraitSpace{min-height:140px;height:145px}
+}

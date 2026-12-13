@@ -625,7 +625,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       {directoryView==='feed'&&<MyCoachNewsFeed locale={lang} coaches={displayedCoaches} previews={visibleEditorialPreviews} categories={categories}
         topic={topic} onTopic={setTopic} search={search} onSearch={setSearch} pace={paceFilter} onPace={setPaceFilter}
         favorites={favorites} onlyFavorites={onlyFavorites} onOnlyFavorites={setOnlyFavorites} onFavorite={toggleFavorite}
-        direction={courseDirection} presentationFormat={presentationFormat} onDirection={selectDirection} onEditorial={openEditorial} onList={()=>switchDirectoryView('list')}/>} 
+        direction={courseDirection} presentationFormat={presentationFormat} onDirection={selectDirection} onEditorial={openEditorial} onList={()=>switchDirectoryView('list')}/>}
       {directoryView==='list'&&<>
       {(directoryMode === 'all' || directoryMode === 'ai') && (
         <div className={styles.controlTop}>

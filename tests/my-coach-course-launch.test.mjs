@@ -505,7 +505,7 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  assert.doesNotMatch(approved,/href=\{coachCourseEntryHref\(lang,'clarity',personaId\)\}/)
  assert.match(approved,/<button type="button"[^>]*data-coach-quick-goal[^>]*onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/)
  assert.match(greeting,/restoredTopic:quickLanding\?null:restoredTopic/)
- assert.match(greeting,/router.push\(quickLanding\?href\+'&entry=express-coaching':href\)/)
+ assert.match(greeting,/router.push\(lifeEntry\|\|quickLanding\?href\+'&entry=express-coaching':href\)/)
  assert.match(greeting,/\{directCoaching\?<section data-coach-direct-coaching>/)
  assert.match(greeting,/\(!greetingStarted&&!directCoaching\)/)
  assert.match(approved,/id="hh-quick-course-voice">\{liveNotice\}/)
