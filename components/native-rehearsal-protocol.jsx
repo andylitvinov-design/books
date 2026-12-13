@@ -5,7 +5,7 @@ import {createNativeJournalSaver} from '@/lib/coaching/native-journal-outbox.mjs
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,nativeProtocolReviewState} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import styles from './native-rehearsal-protocol.module.css'
-import {expressRelaxLesson} from '@/lib/coaching/express-relax.mjs'
+import {expressRelaxCompletion} from '@/lib/coaching/express-relax-completion.mjs'
 import {nativeEntryCheckLabel} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import {nativeVisibleProtocolFields,nativeProtocolSnapshotMatches} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
@@ -177,7 +177,7 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
   const accepted=Boolean(snapshot&&currentController()?.approveMany(snapshot,selection))
   setReviewRejected(!accepted)
  }
- const lesson=spec.compactExpress?expressRelaxLesson(spec.coachId):null
+ const lesson=spec.compactExpress?expressRelaxCompletion(spec.coachId,spec.locale,spec.releaseId)?.current:null
  const pendingRows=rows.filter(row=>!same(row,reviewed.get(row.fieldId)))
  const storedCount=visibleFields.filter(field=>!invalidated.has(field.id)&&same(byField.get(field.id)||reviewed.get(field.id),reviewed.get(field.id))&&same(reviewed.get(field.id),saved.get(field.id))).length
  const failed=({ru:'Сохранение чистового протокола не подтверждено',en:'Reviewed save not confirmed',es:'Guardado del protocolo revisado sin confirmar'})[tabLocale]
@@ -228,7 +228,7 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
    // Render the exact selected lesson template independently of speech capture.
    const fields=visibleFields.filter(field=>group.fields.includes(field.id))
    if(!fields.length)return null
-   return <section key={group.id} className={styles.stage} data-native-protocol-stage={group.id}>
+   return <section key={group.id} className={styles.stage} data-native-protocol-stage={group.stageId}>
     <h3>{group.label}</h3>
     <dl>{fields.map(field=>{
      const approved=reviewed.get(field.id),stored=saved.get(field.id),row=invalidated.has(field.id)?null:byField.get(field.id)||approved

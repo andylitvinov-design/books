@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {GUIDED_IMMERSION_EXISTING_COURSE_IDS as coaches,GUIDED_IMMERSION_RELEASE as edition} from '../lib/coaching/express-relax-guided-immersion.mjs'
 import {attunedRestScenario,resolveAttunedRestPlan} from '../lib/coaching/express-relax-attuned-depth.mjs'
 import {createNativeRehearsalCapture,nativeAttunedRelaxReviewSpec,nativeRuntimeScenarioSpec,nativeRehearsalJournalDraft,nativeDraftReviewCandidate} from '../lib/coaching/native-rehearsal-protocol.mjs'
-import {createNativeReviewedAutosave,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,readNativeCheckpoint,nativeAutoSaveVerifiedProtocol} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
 import {readNativeProtocolDetails} from '../lib/coaching/native-protocol-page.mjs'
 import {assertNativeJournalScenarioMarker,assertNativeJournalScopeUnchanged} from '../lib/coaching/native-journal-scope.mjs'
@@ -112,8 +112,9 @@ test('every admitted-language coach follows the actual selected branch and the c
    const plan=projection(s,choice.id),tag=[id,locale,choice.id].join('/')
    const entries=[]
    const saver=createNativeJournalSaver(null,'test',spec,{outbox:{async stage(scope,draft){return {scope,draft}}}})
-   const controller=createNativeReviewedAutosave({sessionId:scope.sessionId,accountId:'test',spec,timezone:'UTC',
-    localDay:'2026-12-13',stage:d=>saver.stage(d),save:async d=>{const entry={...d,revision:d.revision+1};entries.push(entry);return entry}})
+   const makeController=target=>createNativeReviewedAutosave({sessionId:scope.sessionId,accountId:'test',spec,timezone:'UTC',
+    localDay:'2026-12-13',stage:d=>saver.stage(d),save:async d=>{const entry={...d,revision:d.revision+1};target.push(entry);return entry}})
+   const controller=makeController(entries)
    assert.ok(controller.setEntryCheck(cap.snapshot(),{action:'new',source:'automatic'}))
    assert.ok(await controller.flush())
    start(choice.label)
@@ -153,6 +154,20 @@ test('every admitted-language coach follows the actual selected branch and the c
    assert.equal(nativeCompletionCheckpoint(spec,shot,cap.checkpointCursor(),false),null)
    assert.equal(nativeCompletionCheckpoint(spec,shot,cap.checkpointCursor(),gate.confirmed()),'complete')
    assert.doesNotMatch(JSON.stringify(shot),/ratingValue|feel worse|хуже/u)
+   // Verify automatic promotion against the actual branch question, before
+   // manual review can conceal a missing draft binding for simple rest.
+   const q=plan.closure.feedbackQuestion,answer=ru?'без изменений':'no change'
+   const recheck=recheckNativeDraftHistory(scope.sessionId,spec,moodHistory(spec,scope.sessionId,q,answer))
+   assert.deepEqual(recheck.rows.map(row=>row.fieldId),['change_observation'],tag)
+   assert.equal(nativeDraftReviewCandidate(spec,q+' '+s.closure.finishQuestion,answer),null)
+   assert.equal(nativeDraftReviewCandidate(spec,q,yes),null)
+   assert.equal(nativeDraftReviewCandidate(spec,'«'+q+'»',answer),null)
+   const autoEntries=[],auto=makeController(autoEntries)
+   assert.ok(auto.setEntryCheck(shot,{action:'new',source:'automatic'}))
+   assert.ok(await auto.flush())
+   assert.ok(nativeAutoSaveVerifiedProtocol(spec,shot,auto,true,{state:'saved',fullyRetained:true,eventCount:3,recheck}))
+   assert.ok(await auto.flush())
+   assert.deepEqual(readNativeCheckpoint(autoEntries.at(-1),spec).rows,recheck.rows,tag)
    assert.ok(controller.approveMany(shot,shot.rows))
    assert.ok(controller.setCursor(shot,'complete',275))
    assert.ok(await controller.flush())

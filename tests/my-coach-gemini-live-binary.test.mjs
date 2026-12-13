@@ -5,6 +5,7 @@ import * as transport from '../lib/coaching/gemini-live-transport.mjs'
 import {buildCoachAcquaintanceLiveSetup} from '../lib/coaching/coach-session-director.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
 import {coachGeminiVoiceOptions,lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
 
 const {readGeminiLiveServerMessage,bytesToBase64,geminiLiveSetupMessage}=transport
 
@@ -14,7 +15,16 @@ test('the native acquaintance scenario shares ordinary duplex audio framing and 
   for (const personaId of PUBLIC_COACH_PERSONA_IDS) {
     for (const [locale,language] of Object.entries({en:'English',ru:'Russian',es:'Spanish'})) {
       const model='gemini-3.1-flash-live-preview'
-      const voiceName=lockedCoachSessionVoice(personaId,locale)||coachGeminiVoiceOptions(personaId)[0]
+      const coachModule=COACH_MODULE_REGISTRY.get(personaId)
+      if(coachModule&&coachModule.voices[locale]===null){
+        assert.equal(lockedCoachSessionVoice(personaId,locale),null)
+        // A preview or another language's voice must never unlock this locale.
+        for(const voice of [undefined,...coachGeminiVoiceOptions(personaId)])
+          assert.throws(()=>buildCoachAcquaintanceLiveSetup({model,personaId,locale,voice}),/GEMINI_LIVE_SETUP_INVALID/)
+        continue
+      }
+      const voiceName=coachModule?coachModule.voices[locale]:lockedCoachSessionVoice(personaId,locale)||coachGeminiVoiceOptions(personaId)[0]
+      if(coachModule)assert.equal(lockedCoachSessionVoice(personaId,locale),voiceName)
       const {setup}=buildCoachAcquaintanceLiveSetup({model,personaId,locale})
       const {systemInstruction,tools,...audio}=setup
       assert.deepEqual(audio,geminiLiveSetupMessage(model,voiceName,locale).setup)
