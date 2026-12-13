@@ -10,23 +10,28 @@ const recover=(prepare,owner,options,canResume,training=async()=>false)=>recover
 const canResume=p=>p.modes.includes('continue')&&Number.isInteger(p.remainingSeconds)&&p.remainingSeconds>0
 const voice={proof:'proof',modes:['start'],remainingSeconds:0,text:false}
 
-test('acquaintance defaults to voice and preserves voice preparation proof',async()=>{
+test('voice intent requires an eligible pilot and never prepares an unauthorized private encounter',async()=>{
  const calls=[]
- const result=await recover(async(owner,text)=>{calls.push([owner,text]);return voice},'actor',{},canResume)
- assert.equal(result,voice)
- assert.deepEqual(calls,[['actor',false]])
+ const privatePrepare=async(owner,text)=>{calls.push([owner,text]);return voice}
+ await assert.rejects(recover(privatePrepare,'actor',{},canResume,async owner=>{calls.push(['pilot',owner]);return false}),
+   {code:'MY_COACH_ACQUAINTANCE_VOICE_UNAVAILABLE'})
+ assert.deepEqual(calls,[['pilot','actor']])
 })
 for(const code of ['MY_COACH_ACQUAINTANCE_VOICE_UNAVAILABLE','MY_COACH_ACQUAINTANCE_VOICE_REGION_UNAVAILABLE','MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED']){
  test('voice rejection never silently opens text: '+code,async()=>{
   const calls=[]
-  await assert.rejects(recover(async(owner,text)=>{calls.push(text);throw Object.assign(new Error(code),{code})},'actor',{},canResume),{code})
-  assert.deepEqual(calls,[false])
+  await assert.rejects(recover(async(owner,text)=>{calls.push(text);return voice},'actor',{},canResume,
+    async()=>{throw Object.assign(new Error(code),{code})}),{code})
+  assert.deepEqual(calls,[])
  })
 }
 test('missing resumable voice session never silently opens text',async()=>{
  const calls=[]
- await assert.rejects(recover(async(owner,text)=>{calls.push(text);return voice},'actor',{requireContinue:true},canResume),/RECOVERY_UNAVAILABLE/)
- assert.deepEqual(calls,[false])
+ const prepare=async(owner,text)=>{calls.push(text);return {...voice,text}}
+ await assert.rejects(recover(prepare,'actor',{requireContinue:true},canResume),/ACQUAINTANCE_VOICE_UNAVAILABLE/)
+ assert.deepEqual(calls,[])
+ await assert.rejects(recover(prepare,'actor',{textOnly:true,requireContinue:true},canResume),/RECOVERY_UNAVAILABLE/)
+ assert.deepEqual(calls,[true])
 })
 test('explicit text choice stays available without activating voice',async()=>{
  const calls=[]
@@ -38,7 +43,7 @@ test('native recovery choices do not expose questionnaire coverage or device voi
  const region=source.split("freshRecovery.status==='ready'&&freshRecovery.native")[1].split("freshRecovery.status==='ready'&&!freshRecovery.native")[0]
  assert.doesNotMatch(region,/CoachRecoveryActions|topicCoverage|device voice/)
  assert.match(region,/acquaintanceRecoveryChoices/)
- assert.match(region,/confirmFreshSession\(id\)/)
+ assert.match(region,/confirmFreshSession\(id,event.nativeEvent\?\.isTrusted===true\)/)
 })
 
 test('eligible training bypasses private acquaintance preparation',async()=>{
@@ -51,7 +56,9 @@ test('explicit private text and continuation never switch to training',async()=>
  let trainingCalls=0
  const training=async()=>{trainingCalls++;return true}
  await recover(async()=>({...voice,text:true}),'actor',{textOnly:true},canResume,training)
- await recover(async()=>({modes:['continue'],remainingSeconds:60}),'actor',{requireContinue:true},canResume,training)
+ const prior={text:true,modes:['continue'],remainingSeconds:60}
+ assert.equal(await recover(async()=>prior,'actor',{requireContinue:true,textOnly:true},canResume,training),prior)
+ await assert.rejects(recover(async()=>voice,'actor',{requireContinue:true},canResume,training),/ACQUAINTANCE_VOICE_UNAVAILABLE/)
  assert.equal(trainingCalls,0)
 })
 test('training uses isolated fixture playback and progress rather than private session start',()=>{
