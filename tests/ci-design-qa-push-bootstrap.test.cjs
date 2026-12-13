@@ -12,7 +12,8 @@ const seoCron = '15 7 * * 1,4';
 const full = '7 5 * * 2,5';
 const light = '7 5 * * 0,1,3,4,6';
 const manual = "github.event_name == 'workflow_dispatch'";
-const fullCondition = manual + " || github.event.schedule == '" + full + "'";
+const fullCondition = "github.event_name == 'workflow_dispatch' && inputs.task == 'public_audit' && vars.HH_PUBLIC_AUDIT_MODE == 'FULL_APPROVED' && inputs.confirm_public_audit_budget == true";
+const dailyCondition = "github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5' || github.event.schedule == '7 5 * * 0,1,3,4,6'";
 const step = name => {
   const marker = '      - name: ' + name + '\n';
   const chunks = design.split(marker);
@@ -20,7 +21,7 @@ const step = name => {
   return chunks[1].split('\n      - ')[0];
 };
 
-test('optional full crawls and mobile design sweeps run only twice weekly; daily performance cadence remains', () => {
+test('original cadence is retained but full production audits require explicit manual admission', () => {
   const crons = [...header.matchAll(/cron: '([^']+)'/g)].map(m => m[1]);
   assert.deepEqual(crons, [seoCron, full, light]);
   assert.equal((header.match(/timezone: 'America\/Toronto'/g) || []).length, 2);
@@ -28,8 +29,13 @@ test('optional full crawls and mobile design sweeps run only twice weekly; daily
   assert.equal(daySets(full).length, 2);
   assert.deepEqual([...daySets(full), ...daySets(light)].sort((a,b)=>a-b), [0,1,2,3,4,5,6]);
   assert.ok(!daySets(seoCron).some(day => daySets(full).includes(day)));
-  assert.ok(seo.includes(manual + " || github.event.schedule == '" + seoCron + "'"));
-  assert.ok(design.includes(fullCondition + " || github.event.schedule == '" + light + "'"));
+  assert.ok(seo.includes(fullCondition));
+  assert.ok(!seo.includes("github.event.schedule == '" + seoCron + "'"));
+  assert.ok(design.includes(dailyCondition));
+  assert.ok(seo.includes('github.run_attempt == 1'));
+  assert.ok(design.includes('github.run_attempt == 1'));
+  assert.match(header,/confirm_public_audit_budget:\s+description:[^\n]+\s+type: boolean\s+default: false/);
+  assert.ok(design.includes("vars.HH_PUBLIC_AUDIT_MODE == 'HTTP_ONLY'"));
 });
 test('the completed one-time workflow push bootstrap cannot wake another full audit', () => {
   assert.doesNotMatch(header, /^  push:/m);
@@ -63,7 +69,7 @@ test('daily public performance evidence does not depend on the heavy design lane
     assert.ok(!s.includes(fullCondition), name);
     assert.ok(!s.includes('steps.design_capture'), name);
   }
-  assert.ok(design.includes('node .hh-live-control/scripts/ci-public-live-evidence.mjs'));
+  assert.ok(design.includes('node .hh-live-control/scripts/ci-public-live-evidence.mjs --http-only'));
   assert.ok(design.includes('hh-public-live-evidence-'));
   assert.ok(seo.includes('node scripts/verify-live-sitemap.mjs'));
   assert.ok(seo.includes('node scripts/verify-public-assets.mjs'));

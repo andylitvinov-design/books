@@ -52,6 +52,7 @@ export function microProbe(run, route) {
     if (r.error || r.status !== 0) throw Error('CURL_FAILED_' + (Number.isInteger(r.status) ? r.status : 'TIMEOUT'));
     let j;
     try { j = JSON.parse(r.stdout); } catch { throw Error('INVALID_CURL_JSON'); }
+    if (j.http_code === 429) throw Error('PUBLIC_HTTP_429');
     if (j.url_effective !== url || j.ssl_verify_result !== 0 || j.num_redirects !== 0 ||
       ![j.time_namelookup, j.time_appconnect, j.time_starttransfer, j.time_total, j.size_download].every(x => Number.isFinite(x) && x >= 0) || j.time_appconnect <= 0 || j.time_starttransfer < j.time_appconnect || j.time_total < j.time_starttransfer)
       throw Error('INVALID_PUBLIC_METRICS');
@@ -89,7 +90,7 @@ export function main(out = 'artifacts/hh-public-live-evidence', { httpOnly = fal
   mkdirSync(out, { recursive: true });
   const started = Date.now(), deadline = started + (httpOnly ? 145000 : 390000);
   const evidence = { schema: 'HH_PUBLIC_LIVE_EVIDENCE_V1', startedAt: new Date(started).toISOString(), runId: process.env.GITHUB_RUN_ID ?? null, checkoutSourceSha: process.env.HH_AUDIT_SOURCE_SHA ?? null, servedIdentity: 'REQUIRES_AUTHENTICATED_ALIAS_HISTORY', entries: [] };
-  if (httpOnly) Object.assign(evidence, { scope: 'PUBLIC_HTTP_ONLY', source: 'http-only-worker-unverified', browser: 'NOT_REQUESTED', psi: 'NOT_REQUESTED', status: 'IN_PROGRESS' });
+  if (httpOnly) Object.assign(evidence, { scope: 'PUBLIC_HTTP_ONLY', source: 'http-only-worker-unverified', browser: 'NOT_REQUESTED', psi: 'NOT_REQUESTED', status: 'IN_PROGRESS', httpRequestsAttempted: 0, maxHttpRequests: 10, rateLimitStopped: false });
   const save = () => {
     const target = join(out, 'summary.json');
     const staging = target + '.tmp';
@@ -99,6 +100,10 @@ export function main(out = 'artifacts/hh-public-live-evidence', { httpOnly = fal
   const run = (cmd, args, ms) => {
     const budget = Math.min(ms, deadline - Date.now());
     if (budget < 1000) return { status: null, error: { code: 'BUDGET_EXHAUSTED' } };
+    if (httpOnly) {
+      if (cmd !== 'curl' || evidence.httpRequestsAttempted >= evidence.maxHttpRequests) throw Error('PUBLIC_HTTP_BUDGET_EXHAUSTED');
+      evidence.httpRequestsAttempted++;
+    }
     return spawn(cmd, args, { encoding: 'utf8', timeout: budget, maxBuffer: 1024 * 1024, env: process.env });
   };
   const record = (method, route, pass, fn) => {
@@ -111,10 +116,16 @@ export function main(out = 'artifacts/hh-public-live-evidence', { httpOnly = fal
   const tag = (method, route, pass) => `${method}-${route === '/' ? 'root' : route.split('/')[1]}-${pass}`;
   save();
   // Both cloud and micro mode share the same bounded HTTP transport.
-  for (const pass of [1, 2]) for (const route of ['/', ...routes]) record('curl', route, pass, () => microProbe(run, route));
+  httpObservations: for (const pass of [1, 2]) for (const route of ['/', ...routes]) {
+    record('curl', route, pass, () => microProbe(run, route));
+    if (httpOnly && evidence.entries.at(-1)?.reason === 'PUBLIC_HTTP_429') {
+      evidence.rateLimitStopped = true;
+      break httpObservations;
+    }
+  }
   if (httpOnly) {
     evidence.finishedAt = new Date().toISOString();
-    evidence.status = evidence.entries.every(e => e.status === 'MEASURED') ? 'HTTP_ONLY_MEASURED_PENDING_IDENTITY' : 'HTTP_ONLY_INCOMPLETE_PENDING_IDENTITY';
+    evidence.status = evidence.entries.length === 8 && evidence.entries.every(e => e.status === 'MEASURED') ? 'HTTP_ONLY_MEASURED_PENDING_IDENTITY' : 'HTTP_ONLY_INCOMPLETE_PENDING_IDENTITY';
     save();
     console.log(JSON.stringify({ status: evidence.status, measured: evidence.entries.filter(e => e.status === 'MEASURED').length, requested: evidence.entries.length }));
     return evidence;

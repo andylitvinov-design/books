@@ -67,6 +67,9 @@ test('micro mode writes eight public observations only; never npx or PSI or full
   try {
     const calls = [], result = main(out, { httpOnly: true, spawn: fakeCurl(calls) });
     assert.equal(calls.length, 10);
+    assert.equal(result.httpRequestsAttempted, 10);
+    assert.equal(result.maxHttpRequests, 10);
+    assert.equal(result.rateLimitStopped, false);
     assert.equal(result.entries.length, 8);
     assert.equal(result.status, 'HTTP_ONLY_MEASURED_PENDING_IDENTITY');
     assert.equal(result.psi, 'NOT_REQUESTED');
@@ -74,6 +77,21 @@ test('micro mode writes eight public observations only; never npx or PSI or full
     assert.deepEqual(JSON.parse(readFileSync(join(out, 'summary.json'))), result);
     assert.ok(calls.every(url => url.startsWith(origin + '/')));
   } finally { rmSync(out, { recursive: true, force: true }); }
+});
+test('HTTP-only audit stops at the first 429 including a root redirect target', () => {
+  for (const stopAt of [1, 2, 5, 10]) {
+    const out = mkdtempSync(join(tmpdir(), 'hh-micro-rate-test-'));
+    try {
+      const calls = [];
+      const result = main(out, { httpOnly: true, spawn: (cmd, args) => fakeCurl(calls, calls.length + 1 === stopAt ? { metrics: { http_code: 429 } } : {})(cmd, args) });
+      assert.equal(calls.length, stopAt);
+      assert.equal(result.httpRequestsAttempted, stopAt);
+      assert.equal(result.rateLimitStopped, true);
+      assert.equal(result.status, 'HTTP_ONLY_INCOMPLETE_PENDING_IDENTITY');
+      assert.equal(result.entries.at(-1).reason, 'PUBLIC_HTTP_429');
+      assert.deepEqual(JSON.parse(readFileSync(join(out, 'summary.json'))), result);
+    } finally { rmSync(out, { recursive: true, force: true }); }
+  }
 });
 test('micro failure preserves incomplete status and sanitized error', () => {
   const out = mkdtempSync(join(tmpdir(), 'hh-micro-fail-'));
