@@ -49,3 +49,19 @@ test('admitted and actually started standard voice keeps the deterministic trans
   const server=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
   assert.match(server,/coachConversationReviewMatches\(protocol,template,old.traversal\)/)
 })
+
+
+test('restored practice retains the same owner recovery and does not turn a private draft into a Free grant',()=>{
+ const server=readFileSync(new URL('../lib/app/standard-module-live.js',import.meta.url),'utf8')
+ const drafts=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
+ assert.match(server,/await standardModuleResumeDecision\(db,actor,draft,template/)
+ assert.match(server,/readStandardModuleEntry\(frame,\{actor,key:config.encryptionKey,decision\}\)/)
+ assert.match(drafts,/export async function standardModuleResumeEligible/)
+ assert.match(drafts,/!verifiedCoachingQuotaOwner\(actor\)/)
+ assert.match(drafts,/usage\.leases>0/)
+ assert.match(drafts,/return directDraftDecision\(db,draft,actor,scope\)/)
+ assert.match(host,/result\.standardVoiceResume===true&&standardScenarioTopic/)
+ assert.match(host,/restoredDraft\?await directRecovery\.current\.headers\(scope\):await directRecovery\.current\.authorizedHeaders\(scope\)/)
+ assert.match(host,/draftId:scope\.draftId,recoveryMode:scope\.mode/)
+ assert.match(host,/localRecoveryTurns=\{restoredDraft\?\[\]:standardModule\?\[\]/)
+})

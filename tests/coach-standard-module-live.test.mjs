@@ -91,3 +91,21 @@ test('same shared relay binds the published session, forwards PCM/captions and d
  assert.equal(receipts.length,1);assert.equal(receipts[0].elapsedMs,0)
  assert.equal(output.at(-1)?.type,'hh_anti_stress_native_end');assert.equal(output.at(-1)?.verified,true)
 })
+
+
+test('restored standard voice requires the exact stored decision and signed same-draft recovery scope',()=>{
+ const fresh=entry('mira','en','module_tarot_session_v1')
+ const decision='server-owned-recovery-decision'
+ for(const mode of ['continue','restart']){
+  const scope={personaId:fresh.personaId,courseSessionId:fresh.courseSessionId,courseScenarioVersion:fresh.courseScenarioVersion,protocolId,sessionId,draftId:protocolId,mode}
+  const {challenge}=prepareDirectCoachRecovery(scope,{actor,key,decision})
+  const recoveryProof=confirmDirectCoachRecovery(scope,challenge,{actor,key,decision,confirmed:true})
+  const restored={...fresh,draftId:protocolId,recoveryMode:mode,recoveryProof}
+  const read=(row,stored=decision)=>readStandardModuleEntry(JSON.stringify(row),{actor,key,decision:stored})
+  assert.equal(read(restored).recoveryMode,mode)
+  assert.throws(()=>read(restored,null));assert.throws(()=>read(restored,'different decision'))
+  for(const bad of [{recoveryProof:fresh.recoveryProof},{draftId:sessionId},{recoveryMode:mode==='continue'?'restart':'continue'},{history:['private']},{nonpersonalOnly:false},{sessionId:protocolId}])assert.throws(()=>read({...restored,...bad}))
+  const {draftId,recoveryMode,...downgrade}=restored
+  assert.throws(()=>readStandardModuleEntry(JSON.stringify(downgrade),{actor,key}))
+ }
+})
