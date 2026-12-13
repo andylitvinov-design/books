@@ -14,7 +14,9 @@ function fixture(input=material){
   async createChild(){notes.push('child');return String(200002+notes.length)},
   async containerStatus(){return 'FINISHED'},
   async publishContainer(){notes.push('publish');return '300001'},
-  async readMedia(id){return {id,accountId:input.accountId,permalink:'https://www.instagram.com/reel/verified/',isAiGenerated:true}}}
+  async readMedia(id){return {id,accountId:input.accountId,permalink:'https://www.instagram.com/'+(input.format==='reel'?'reel':'p')+'/verified/',
+   mediaType:{reel:'VIDEO',image:'IMAGE',carousel:'CAROUSEL_ALBUM',story:'VIDEO'}[input.format],
+   timestamp:new Date(input.scheduleAt).toISOString(),isAiGenerated:true}}}
  const tick=(ms=0,checkPolicy=async()=>true)=>advanceQueueItem({store,id:record.id,provider,resolveAsset:async()=>({verified:true}),checkPolicy,now:now+ms})
  return {notes,tick,store,provider,id:record.id,get record(){return record}}
 }
@@ -85,4 +87,43 @@ test('a later editorial pause cannot replace an unresolved send or erase a confi
  q.provider.containerStatus=async()=> 'PUBLISHED'
  assert.equal((await q.tick(120_000,async()=>false)).state,'reconcile')
  assert.deepEqual(q.notes,['create','publish'])
+})
+
+test('a ten-item carousel with a skipped five-minute tick prepares early but never sends early',async()=>{
+ const minute=60_000,t=fixture({...material,format:'carousel',scheduleAt:now+75*minute,
+  assets:Array.from({length:10},(_,i)=>({type:'image',sha256:i.toString(16).repeat(64)}))})
+ await t.tick(0);assert.deepEqual(t.notes,[])
+ for(let i=5;i<75;i+=5)if(i!==15)await t.tick(i*minute)
+ assert.deepEqual(t.notes,[...Array(10).fill('child'),'create'])
+ assert.equal(t.record.nextAt,now+75*minute)
+ await t.tick(75*minute)
+ assert.equal(t.notes.at(-1),'publish')
+ assert.equal((await t.tick(80*minute)).state,'published')
+})
+
+test('a mismatched receipt is never called a published Reel',async()=>{
+ const t=fixture()
+ await t.tick();await t.tick(60_000)
+ const old=t.provider.readMedia
+ t.provider.readMedia=async(id)=>({...await old(id),permalink:'https://www.instagram.com/p/feed/'})
+ assert.equal((await t.tick(120_000)).state,'receipt_pending')
+ t.provider.readMedia=async(id)=>({...await old(id),mediaType:'IMAGE'})
+ assert.equal((await t.tick(180_000)).state,'receipt_pending')
+ t.provider.readMedia=async(id)=>({...await old(id),timestamp:new Date(now-9000).toISOString()})
+ assert.equal((await t.tick(240_000)).state,'receipt_pending')
+ t.provider.readMedia=old
+ assert.equal((await t.tick(300_000)).state,'published')
+})
+
+test('Stories need independent membership; an excessively late intent does not send',async()=>{
+ const t=fixture({...material,format:'story',caption:''})
+ await t.tick();await t.tick(60_000)
+ const old=t.provider.readMedia
+ assert.equal((await t.tick(120_000)).state,'receipt_pending')
+ t.provider.readMedia=async(id)=>({...await old(id),storyMembershipVerified:true,permalink:null})
+ assert.equal((await t.tick(180_000)).state,'published')
+ const q=fixture()
+ await q.tick()
+ assert.equal((await q.tick(31*60_000)).state,'paused')
+ assert.deepEqual(q.notes,['create'])
 })
