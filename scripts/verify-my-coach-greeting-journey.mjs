@@ -309,6 +309,32 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const profileLanguage=await page.locator('[data-coach-language-control] select').inputValue()
       const avatar=profile.locator('[data-coach-profile-avatar]')
       const replay=profile.locator('[data-coach-portrait-mode-switch]')
+      const toolbarLabels={en:['Categories','Coach','Practice'],ru:['Категории','Коуч','Практика'],es:['Categorías','Coach','Práctica']}[profileLanguage]
+      const category=profile.locator('[data-coach-feed-category-trigger]')
+      const coachView=replay.locator('[data-coach-portrait-view="coach"]')
+      const practiceView=replay.locator('[data-coach-portrait-view="practice"]')
+      await coachView.and(replay.locator('button:enabled')).waitFor()
+      const toolbarControls=[category,coachView,practiceView]
+      for(const [index,control] of toolbarControls.entries()){
+        assert.equal(await control.getAttribute('aria-label'),toolbarLabels[index])
+        assert.equal((await control.innerText()).trim(),'','The portrait toolbar uses icons without visible text')
+        const target=await control.boundingBox()
+        assert.ok(target&&target.width>=44&&target.height>=44,'Each icon has a separate 44px touch target')
+      }
+      const visibleHeight=await replay.evaluate(node=>parseFloat(getComputedStyle(node,'::before').height))
+      assert.ok(visibleHeight>=36&&visibleHeight<=39,'The visible track is approximately 38px high')
+      await category.focus()
+      await category.press('Enter')
+      const categorySheet=page.getByRole('dialog',{name:toolbarLabels[0]})
+      await categorySheet.waitFor()
+      assert.equal(await category.getAttribute('aria-expanded'),'true')
+      assert.equal(await categorySheet.locator('[data-coach-feed-category-choice]').count(),4)
+      await page.keyboard.press('Escape')
+      await categorySheet.waitFor({state:'hidden'})
+      await page.waitForFunction(()=>{
+        const trigger=document.querySelector('[data-coach-feed-category-trigger]')
+        return document.activeElement===trigger&&trigger.getAttribute('aria-expanded')==='false'
+      })
       assert.equal(await profile.locator('[data-coach-profile-replay], [data-coach-resume-trigger]').count(),0)
       assert.equal(await page.locator('[data-coach-open-written-chat]').isVisible(),false)
       assert.equal(await page.locator('[data-coach-inline-profile]').count(),0)
@@ -320,6 +346,12 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await sideRail.locator('[data-coach-profile-share]').count(),1)
       assert.equal(await chat.isVisible(),true)
       assert.equal(await chat.getAttribute('data-coach-selected-format'),'smart-start')
+      // click() scrolls automatically and can hide an offscreen primary action.
+      assert.ok(await chat.evaluate(button=>{
+        const r=button.getBoundingClientRect()
+        return r.left>=innerWidth/2&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&
+          button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+      }),'Chat must be fully visible and tappable on the right before scrolling')
       await chat.click()
       const smartDialog=page.locator('[data-coach-smart-start-session]')
       await smartDialog.waitFor({state:'visible'})
