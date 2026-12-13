@@ -84,7 +84,9 @@ test('shared native modal has actionable controls and true duration',()=>{
  assert.match(modal,/formatNativeTime\(spent\).*formatNativeTime\(total\)/)
  assert.match(native,/sessionSeconds=\{seconds\}/)
  assert.match(native,/setProtocolOpen\(true\)/)
- assert.match(native,/switch:'\/'\+lang\+'\/my-coach',daybook:'\/'\+lang\+'\/app\/daybook',exit:'\/'\+lang/)
+ assert.match(native,/switch:'\/'\+lang\+'\/my-coach'/)
+ assert.match(native,/daybook:expressPracticeHref\?\(nextLessonCoachId\?'\/'\+lang\+'\/app\/daybook\?program=express-relax&view=reports':expressPracticeHref\):'\/'\+lang\+'\/app\/daybook'/)
+ assert.match(native,/exit:'\/'\+lang/)
  assert.ok(native.indexOf('await flushNativeReviewedScope(accountId,spec)',native.indexOf('async function chooseEndAction'))<native.indexOf('window.location.assign(href)',native.indexOf('async function chooseEndAction')))
 })
 
@@ -206,7 +208,9 @@ test('native Express feedback appears only in the compact popup with real rating
  assert.ok(card.includes('disabled={!ready||navigationBusy}'))
  assert.ok(card.includes('!compact&&<header'))
  assert.ok(card.includes('!compact&&<><a className={styles.secondary}'))
- for(const action of ['exercises','cabinet']){assert.ok(modal.includes('data-native-end-'+action));assert.ok(native.includes("action==='"+action+"'?(nextLessonCoachId?"))}
+ for(const action of ['exercises','cabinet'])assert.ok(modal.includes('data-native-end-'+action))
+ assert.ok(native.includes("action==='exercises'?expressPracticeHref"))
+ assert.ok(native.includes("action==='cabinet'?(nextLessonCoachId?"))
  assert.ok(css.includes('data-express-relax-modal=true] .actions{grid-template-columns:repeat(2,minmax(0,1fr))'))
  assert.ok(css.includes('data-express-relax-modal=true] .actions button{min-height:44px'))
  assert.ok(cardCss.includes('data-compact=true] .stars button{min-width:44px;min-height:44px'))
@@ -259,8 +263,8 @@ test('paused switch is localized, closes the exact parked call once and waits fo
  for(const mode of ['ok','review','save-error','draft-error','outbox-error','wrong-window']){
   const events=[],r={parked:true,closed:false},active={current:r},pendingCoachSwitchRef={current:false}
   const currentView={},viewRef={current:currentView},effects=[]
-  const make=new Function('phase','active','nativeWindow','pendingCoachSwitchRef','endBusyRef','stop','locale','nextLessonCoachId','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect','pendingSessionSwitchRef','setEndActionsOpen','setSessionSwitchRetry',source+';return {chooseEndAction,setPhase:p=>{phase=p}}')
-  const runtime=make('paused',active,mode==='wrong-window'?{}:r,pendingCoachSwitchRef,{current:false},
+  const make=new Function('mini','phase','active','nativeWindow','pendingCoachSwitchRef','endBusyRef','stop','locale','nextLessonCoachId','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect','pendingSessionSwitchRef','setEndActionsOpen','setSessionSwitchRetry',source+';return {chooseEndAction,setPhase:p=>{phase=p}}')
+  const runtime=make(false,'paused',active,mode==='wrong-window'?{}:r,pendingCoachSwitchRef,{current:false},
    (...args)=>{assert.deepEqual(args,[r,'ended',null,null,false,true]);events.push('stop');active.current=null},
    'ru',null,()=>{events.push('review');return mode==='review'},()=>{},()=>{},value=>{if(value)events.push('error')},viewRef,
    async()=>{events.push('reviewed-save');return mode!=='save-error'},'owner',{},new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},
@@ -292,8 +296,8 @@ test('confirmed session-type switching shares real end-save gates and cannot ret
   const events=[],effects=[],view={},r={closed:false,view,parked:mode==='paused'}
   const active={current:mode==='idle'?null:r},pendingSessionSwitchRef={current:null},pendingCoachSwitchRef={current:false},endBusyRef={current:mode==='busy'}
   const ongoing=mode!=='idle',switchOpen=mode==='other-window'
-  const make=new Function('phase','active','nativeWindow','viewRef','ongoing','switchOpen','pendingSessionSwitchRef','pendingCoachSwitchRef','endBusyRef','setSessionSwitchRetry','setEndActionsOpen','stop','locale','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect',source+';return {requestSessionTypeSwitch,setPhase:p=>{phase=p}}')
-  const runtime=make(mode==='idle'?'idle':mode==='paused'?'paused':'speaking',active,mode==='stale'?{}:r,{current:mode==='wrong-view'?{}:view},ongoing,switchOpen,pendingSessionSwitchRef,pendingCoachSwitchRef,endBusyRef,
+  const make=new Function('mini','phase','active','nativeWindow','viewRef','ongoing','switchOpen','pendingSessionSwitchRef','pendingCoachSwitchRef','endBusyRef','setSessionSwitchRetry','setEndActionsOpen','stop','locale','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect',source+';return {requestSessionTypeSwitch,setPhase:p=>{phase=p}}')
+  const runtime=make(false,mode==='idle'?'idle':mode==='paused'?'paused':'speaking',active,mode==='stale'?{}:r,{current:mode==='wrong-view'?{}:view},ongoing,switchOpen,pendingSessionSwitchRef,pendingCoachSwitchRef,endBusyRef,
    value=>events.push(value?'target':'cleared'),()=>{},(...args)=>{assert.deepEqual(args,[r,'ended',null,null,false,true]);events.push('stop');active.current=null},
    'ru',()=>{events.push('review');return mode==='review'},()=>{},()=>{},value=>{if(value)events.push('error')},
    async()=>{events.push('reviewed-save');return mode!=='save-error'},'owner',{},new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},
@@ -381,5 +385,34 @@ test('ending a previous coach clears the exact mounted switch prompt immediately
   assert.equal(other.closed,false)
   cleanup()
   assert.equal(old.switchObservers.size,0)
+ }
+})
+
+
+test('Express practice end action stays on the exact current coach and all navigation remains save gated',async()=>{
+ const {expressRelaxPracticeCourseHref}=await import('../lib/coaching/express-relax-completion.mjs')
+ const choose=native.slice(native.indexOf(' async function chooseEndAction('),native.indexOf(' // Stop publishes the final snapshot'))
+ const make=new Function('phase','mini','locale','spec','personaId','nextLessonCoachId','expressRelaxPracticeCourseHref','reviewBeforeLeave','endBusyRef','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window',choose+';return chooseEndAction')
+ for(const lang of ['ru','en','es']){
+  const practice='/'+lang+'/app/daybook?program=express-relax&coachId=genie'
+  const reports='/'+lang+'/app/daybook?program=express-relax&view=reports'
+  for(const row of [
+   {action:'exercises',mini:true,next:'genie',expected:practice},
+   {action:'exercises',mini:true,next:null,expected:practice},
+   {action:'daybook',mini:true,next:'genie',expected:reports},
+   {action:'daybook',mini:true,next:null,expected:practice},
+   {action:'daybook',mini:false,next:null,expected:'/'+lang+'/app/daybook'},
+   {action:'exercises',mini:false,next:null,expected:null},
+   {action:'exercises',mini:true,next:'genie',other:true,expected:null},
+   {action:'exercises',mini:true,next:'genie',review:true,expected:null},
+   {action:'exercises',mini:true,next:'genie',saveError:true,expected:null},
+   {action:'exercises',mini:true,next:'genie',rawError:true,expected:null}
+  ]){
+   const events=[],viewRef={current:{}},spec={protocolCourseId:'express-relax',coachId:row.other?'mira':'genie'}
+   const fn=make('ended',row.mini,lang,spec,'genie',row.next,expressRelaxPracticeCourseHref,()=>{events.push('review');return Boolean(row.review)},{current:false},()=>{},()=>{},v=>{if(v)events.push('error')},viewRef,async()=>{events.push('reviewed');return !row.saveError},'owner',new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},async()=>{events.push('draft');return true},async()=>{events.push('outbox');return {blocked:row.rawError?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}})
+   await fn(row.action)
+   if(row.expected)assert.deepEqual(events,['review','reviewed','draft','outbox',row.expected])
+   else {assert.ok(!events.some(event=>event.startsWith('/')));if(row.review)assert.deepEqual(events,['review']);if(row.saveError)assert.deepEqual(events,['review','reviewed','error']);if(row.rawError)assert.deepEqual(events,['review','reviewed','draft','outbox','error'])}
+  }
  }
 })

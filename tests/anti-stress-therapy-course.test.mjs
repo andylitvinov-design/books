@@ -1311,17 +1311,21 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  assert.ok(dispatcher)
  const calls=[]
  const session={id:'goal_result'}
- const launch=(trusted,quickSession,quickHref='/chosen')=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
-  trusted,quickSession,quickHref,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+ const relax={id:'express-relax'}
+ const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null)=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
+  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  openRelax:(click,startVoice)=>calls.push([relax.id,click,startVoice]),
   selectModule:(row,click)=>calls.push([row.id,click]),router:{push:href=>calls.push([href])}
  })
  launch(false,session)
  launch(false,null)
+ launch(false,null,'/chosen',relax)
  launch(true,null,null)
  assert.deepEqual(calls,[])
  launch(true,session)
  launch(true,null)
- assert.deepEqual(calls,[[session.id,true],['/chosen']])
+ launch(true,session,'/chosen',relax)
+ assert.deepEqual(calls,[[session.id,true],['/chosen'],[relax.id,true,true]])
  const meet=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
  assert.ok(meet)
  assert.match(meet,/onClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)
