@@ -103,6 +103,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
   }
   const bargeRecoveryRef=useRef({generation:-1,retries:0})
   const bargeProbeGenerationRef=useRef(null)
+  const probePausedDeviceRef=useRef(false)
   const captureRetryRef=useRef({generation:-1,retries:0})
   const sttRecoveryRef=useRef({generation:-1,retries:0})
   const earlySpeechRef=useRef(null) // one authorized early sentence, no second model call
@@ -134,7 +135,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     if(outputMuted&&utteranceRef.current){
       const voice=utteranceRef.current,finish=voice.onend
       voice.onend=null;voice.onerror=null
-      try{window.speechSynthesis?.cancel()}catch{}
+      cancelDeviceSpeech()
       finish?.()
     }
   },[outputMuted])
@@ -229,7 +230,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     }
     if(speakingRef.current){
       speakingRef.current=false
-      try{window.speechSynthesis?.cancel()}catch{}
+      cancelDeviceSpeech()
     }
   }
   function stopVoice({pause=false}={}){
@@ -269,6 +270,26 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
   stopRef.current=stopVoice
   pauseRef.current=pauseSession
 
+  function setDeviceBargeProbe(muted){
+    const synth=window.speechSynthesis
+    if(muted){
+      if(!synth?.paused&&synth?.pause){
+        synth.pause()
+        probePausedDeviceRef.current=true
+      }
+    }else if(probePausedDeviceRef.current){
+      probePausedDeviceRef.current=false
+      if(synth?.paused)synth.resume()
+    }
+  }
+  function cancelDeviceSpeech(){
+    // cancel() empties the queue but can leave it paused. Release only our
+    // own probe after cancellation, so the next reply starts without replay.
+    try{
+      window.speechSynthesis?.cancel()
+      setDeviceBargeProbe(false)
+    }catch{}
+  }
   function setCoachBargeProbe(generation,muted){
     if(!activeRef.current||generationRef.current!==generation)return
     bargeProbeGenerationRef.current=muted?generation:null
@@ -276,10 +297,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     // This probe never changes the user's explicit speaker-mute preference.
     try{cloudPlayerRef.current?.setProbeMuted?.(muted)}catch{}
     try{introPlayerRef.current?.setProbeMuted?.(muted)}catch{}
-    try{if(speakingRef.current&&utteranceRef.current){
-      if(muted)window.speechSynthesis?.pause?.()
-      else if(!outputMutedRef.current&&window.speechSynthesis?.paused)window.speechSynthesis.resume()
-    }}catch{}
+    try{if(speakingRef.current&&utteranceRef.current&&(muted||!outputMutedRef.current))setDeviceBargeProbe(muted)}catch{}
   }
   function cancelOutgoingCoachSpeech(){
     outputEpochRef.current+=1
@@ -303,7 +321,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     if(voice){voice.onstart=null;voice.onend=null;voice.onerror=null}
     if(speakingRef.current){
       speakingRef.current=false
-      try{window.speechSynthesis?.cancel()}catch{}
+      cancelDeviceSpeech()
     }
   }
   function interruptCoachToListen(){
@@ -560,7 +578,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
       }
       if(speakingRef.current){
         speakingRef.current=false
-        try{window.speechSynthesis?.cancel()}catch{}
+        cancelDeviceSpeech()
       }
       blockedResumeRef.current=null
       heardRef.current=''
@@ -1176,7 +1194,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
       voice.onstart=()=>{
         if(utteranceRef.current!==voice||!live())return
         if(speechTimerRef.current)clearTimeout(speechTimerRef.current)
-        if(bargeProbeGenerationRef.current===generation)try{synth.pause?.()}catch{}
+        if(bargeProbeGenerationRef.current===generation)try{setDeviceBargeProbe(true)}catch{}
         setNotice(t.deviceFallback);changePhase('speaking')
         speechTimerRef.current=setTimeout(()=>{
           if(utteranceRef.current!==voice)return

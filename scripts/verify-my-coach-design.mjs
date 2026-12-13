@@ -132,8 +132,7 @@ try {
         }
         if (compact) {
           await verifyCompactPortrait(page, root, id)
-          await verifyRightAlignedPortraits(page, root, id, persona =>
-            screenshot(resolve(output, id + '-' + persona + '-portrait.png')))
+          await verifyHarryFullWidth(page, root, id)
           console.log(id + ' compact portrait geometry PASS')
           await verifyEditorialShortcuts(root)
           if(!capture)await verifyNewsFeed(page,root,locale)
@@ -197,10 +196,13 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
   const all = root.locator('[data-my-coach-landing-mode="all"]')
   const relax = root.locator('[data-my-coach-landing-mode="relax"]')
   const business = root.locator('[data-my-coach-landing-mode="business"]')
-  const pro = root.locator('[data-my-coach-landing-mode="pro"]')
+  const love = root.locator('[data-my-coach-landing-mode="love"]')
+  const railIds=()=>root.locator('[data-my-coach-rail] button [data-persona]').evaluateAll(nodes=>nodes.map(n=>n.dataset.persona))
+  const allCoachIds=await railIds()
+  assert.equal(await love.innerText(),({en:'Love',ru:'Любовь',es:'Amor'})[locale])
   const before = await hero.boundingBox()
   assert.ok(before, 'Visible portrait')
-  for (const [button, ids] of [[all,['express-relax','basic-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[pro,['bright-mind-coaching','personality-assessment']]]) {
+  for (const [button, ids] of [[all,['express-relax','basic-coaching']],[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[love,['express-relax','erotic-fantasies']]]) {
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'),'true')
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachCourseLink)),ids)
@@ -212,6 +214,14 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
       assert.ok(box && currentHero && box.height>=44 && box.y>=currentHero.y+currentHero.height-2, 'Compact accessible course link below portrait')
     }
     if (button === business) await screenshot()
+    if (button === love) {
+      assert.deepEqual(await railIds(),allCoachIds,'Love must not filter out any public coach')
+      const cta=hero.locator('[data-my-coach-love-landing]')
+      const href=new URL(await cta.getAttribute('href'),'https://example.invalid')
+      assert.equal(href.pathname,'/'+locale+'/my-coach/programs/erotic-fantasies')
+      assert.equal(href.searchParams.get('coach'),await hero.getAttribute('data-my-coach-hero'))
+      assert.ok(await cta.isVisible())
+    }
   }
   await all.click()
   await all.blur()
@@ -282,11 +292,11 @@ async function verifyCompactPortrait(page, root, id) {
     const action = hero.querySelector('[data-my-coach-hero-start]')
     const program = node.querySelector('[data-my-coach-program-panel]')
     const dock = document.querySelector('[data-hh-unified-dock]')
-    const tests = dock?.querySelector('[data-unified-dock-item="tests"] svg')
+    const raisedChat = dock?.querySelector('[data-unified-dock-item="chats"] svg')
     const vv = window.visualViewport
     const bottom = Math.min((vv?.offsetTop ?? 0) + (vv?.height ?? innerHeight),
       dock?.getBoundingClientRect().top ?? innerHeight,
-      tests?.getBoundingClientRect().top ?? innerHeight)
+      raisedChat?.getBoundingClientRect().top ?? innerHeight)
     const firstSix = [...rail.querySelectorAll('button')].slice(0, 6)
     const rect = element => {
       const r = element.getBoundingClientRect()
@@ -323,8 +333,8 @@ async function verifyCompactPortrait(page, root, id) {
     id + ' portrait, course selector and coach rail stay in order')
   const face=await root.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]').boundingBox()
   assert.ok(face && face.y+face.height <= actual.action.y+2,id+' CTA must not overlap the portrait media')
-  assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'contain'),
-    id + ' mobile poster and video must fit without cropping')
+  assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'cover'),
+    id + ' portrait media retains natural aspect ratio')
   // The superseded fixed tall portrait must fail first-fold visibility.
   const previous = await page.addStyleTag({ content: `
     #my-coach-top > [data-my-coach-hero] { min-height: calc(105vw - 20px) !important; aspect-ratio: 20 / 21 !important; }
@@ -341,71 +351,63 @@ async function verifyCompactPortrait(page, root, id) {
   }
 }
 
-// Actual Retina portrait geometry and individual coach review artifacts.
-async function verifyRightAlignedPortraits(page, root, id, screenshot) {
+// Exercise actual coach selection on compact Retina screens without changing the approved default-Mira baseline.
+async function verifyHarryFullWidth(page, root, id) {
   const rail = root.locator('[data-my-coach-rail]')
   const previous = await rail.locator('button[aria-pressed="true"] [data-persona]').getAttribute('data-persona')
-  const available = await rail.locator('button [data-persona]').evaluateAll(nodes =>
-    [...new Set(nodes.map(node => node.dataset.persona).filter(Boolean))])
-  assert.ok(available.includes('harry'), id + ' Harry remains selectable')
-  const personas = id === 'en-390x680' ? available : [...new Set([previous, 'harry'].filter(Boolean))]
   const choose = persona => rail.locator('button:has([data-persona="' + persona + '"])')
   try {
-    for (const persona of personas) {
-      assert.equal(await choose(persona).count(), 1, id + ' unique coach ' + persona)
-      if ((await choose(persona).getAttribute('aria-pressed')) !== 'true') await choose(persona).click()
-      const hero = root.locator('[data-my-coach-hero="' + persona + '"]')
-      await hero.waitFor({ state: 'visible' })
-      await hero.locator('[data-coach-motion-context="hero"] img').first().evaluate(img => img.decode())
-      await page.evaluate(async () => {
-        window.scrollTo({ top: 0, behavior: 'instant' })
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      })
-      const m = await hero.evaluate(node => {
-        const media = node.querySelector('[data-coach-motion-context="hero"]')
-        const cta = node.querySelector('[data-my-coach-hero-start]')
-        const rail = document.querySelector('[data-my-coach-rail]')
-        const dock = document.querySelector('[data-hh-unified-dock]')
-        const raised = dock?.querySelector('[data-unified-dock-item="tests"] svg')
-        const h = node.getBoundingClientRect(), r = media.getBoundingClientRect(), a = cta.getBoundingClientRect()
-        return {
-          gap: h.right - r.right, width: r.width, dpr: devicePixelRatio, viewportWidth: innerWidth,
-          mediaBottom: r.bottom, actionTop: a.top, actionHeight: a.height,
-          railBottom: rail.getBoundingClientRect().bottom,
-          usableBottom: Math.min(dock?.getBoundingClientRect().top ?? innerHeight, raised?.getBoundingClientRect().top ?? innerHeight),
-          overflow: document.documentElement.scrollWidth - innerWidth,
-          sources: [...media.querySelectorAll('img,video')].map(el => {
-            const css = getComputedStyle(el), b = el.getBoundingClientRect()
-            return { tag: el.tagName, fit: css.objectFit, position: css.objectPosition,
-              rightGap: r.right - b.right, width: b.width, height: b.height,
-              intrinsicWidth: el.naturalWidth || el.videoWidth || 0,
-              intrinsicHeight: el.naturalHeight || el.videoHeight || 0 }
-          })
-        }
-      })
-      const label = id + ' ' + persona + ': ' + JSON.stringify(m)
-      assert.ok(m.dpr >= 3, label + ' Retina DPR')
-      assert.ok(m.gap >= -1 && m.gap <= 3, label + ' media panel anchored right')
-      if (persona === 'harry') assert.ok(m.width > 0 && m.width <= 256.5, label + ' Harry native-width budget')
-      assert.ok(m.mediaBottom <= m.actionTop + 2 && m.actionHeight >= 44, label + ' separate tappable CTA')
-      assert.ok(m.railBottom <= m.usableBottom + 2 && m.overflow <= 1, label + ' first fold / no overflow')
-      const harry = persona === 'harry'
-      assert.ok(m.sources.length > 0 && m.sources.every(s => {
-        const [horizontal, vertical] = s.position.split(' ')
-        return ['right', '100%'].includes(horizontal) &&
-          (harry ? s.fit === 'cover' && ['top', '0%'].includes(vertical) : s.fit === 'contain')
-      }), label + ' right-aligned media; Harry uses a top-safe crop only when needed')
-      const decoded = m.sources.filter(s => s.tag === 'IMG')
-      assert.ok(decoded.length > 0 && decoded.every(s =>
-        s.intrinsicWidth > 0 && s.intrinsicHeight > 0 && s.width > 0 && s.height > 0 &&
-        s.rightGap >= -1 && s.rightGap <= 2), label + ' decoded full source anchored right')
-      if (harry) assert.ok(decoded.every(s => s.width >= Math.min(m.width, m.viewportWidth * .53) - 1 &&
-        s.width <= 256.5 && s.intrinsicWidth >= s.width * m.dpr - 2),
-        label + ' Harry must occupy the intended field without enlarging beyond native Retina width')
-      await screenshot(persona)
+    await choose('harry').click()
+    const hero = root.locator('[data-my-coach-hero="harry"]')
+    await hero.waitFor({ state: 'visible' })
+    await hero.locator('[data-coach-motion-context="hero"] img').first().evaluate(img => img.decode())
+    await page.evaluate(async () => {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    const measure = () => hero.evaluate(node => {
+      const panel = node.querySelector('[data-persona="harry"]')
+      const media = panel.querySelector('[data-coach-motion-context="hero"]')
+      const action = node.querySelector('[data-my-coach-hero-start]')
+      const h = node.getBoundingClientRect(), p = panel.getBoundingClientRect(), m = media.getBoundingClientRect(), a = action.getBoundingClientRect()
+      return {
+        dpr: devicePixelRatio, width: h.width, left: p.left - h.left, right: h.right - p.right,
+        mediaLeft: m.left - p.left, mediaRight: p.right - m.right,
+        mediaBottom: m.bottom, actionTop: a.top, actionHeight: a.height,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        backgroundFit: getComputedStyle(panel).backgroundSize,
+        backgroundPosition: getComputedStyle(panel).backgroundPosition,
+        sources: [...media.querySelectorAll('img,video')].map(el => {
+          const b = el.getBoundingClientRect(), css = getComputedStyle(el)
+          return { tag: el.tagName, display: css.display, fit: css.objectFit, position: css.objectPosition,
+            left: b.left - m.left, right: m.right - b.right, width: b.width, height: b.height,
+            decoded: el.tagName !== 'IMG' || el.naturalWidth > 0 }
+        })
+      }
+    })
+    const fits = m => m.dpr >= 3 && m.left >= -1 && m.left <= 3 && m.right >= -1 && m.right <= 3 &&
+      Math.abs(m.mediaLeft) <= 1 && Math.abs(m.mediaRight) <= 1 && m.mediaBottom <= m.actionTop + 2 &&
+      m.actionHeight >= 44 && m.overflow <= 1 && m.backgroundFit === 'cover' &&
+      ['50% 12%', '50% 20%'].includes(m.backgroundPosition) &&
+      m.sources.some(s => s.tag === 'IMG' && s.decoded && s.width > 0 && s.height > 0) &&
+      m.sources.every(s => s.fit === 'cover' && s.position === m.backgroundPosition &&
+        (s.display === 'none' || (s.width > 0 && s.height > 0 && Math.abs(s.left) <= 1 && Math.abs(s.right) <= 1)))
+    const actual = await measure()
+    assert.ok(fits(actual), id + ' Harry photo/video fill both card edges with a centered, aspect-preserving crop: ' + JSON.stringify(actual))
+    const cap = await hero.locator('[data-persona="harry"]').evaluate(el => {
+      const saved = el.style.cssText
+      el.style.setProperty('width', 'min(100%,256px)', 'important')
+      el.style.setProperty('max-width', '256px', 'important')
+      return saved
+    })
+    try {
+      assert.ok(!fits(await measure()), id + ' old 256px cap must fail the Harry full-width contract')
+    } finally {
+      await hero.locator('[data-persona="harry"]').evaluate((el, saved) => { el.style.cssText = saved }, cap)
     }
+    console.log(id + ' Harry full-width Retina geometry PASS')
   } finally {
-    if (previous && (await choose(previous).getAttribute('aria-pressed')) !== 'true') await choose(previous).click()
+    if (previous && previous !== 'harry') await choose(previous).click()
     await rail.evaluate(el => { el.scrollLeft = 0 })
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   }
@@ -444,9 +446,23 @@ async function verifyNewsFeed(page,root,locale){
  const story=feed.locator('[data-my-coach-feed-script="mira:parable-01"]')
  await story.waitFor({state:'visible'})
  assert.equal(await feed.locator('[data-my-coach-feed-post]').count(),1)
- const href=await feed.locator('[data-my-coach-feed-post] a').getAttribute('href')
- const u=new URL(href,'https://example.invalid');assert.equal(u.pathname,'/'+locale+'/coaching/sessions');assert.equal(u.searchParams.get('coach'),'mira')
+ const post=feed.locator('[data-my-coach-feed-post]')
+ const presentation=post.locator(`a[href^="/${locale}/coaching/sessions?"]`)
+ const href=await presentation.getAttribute('href')
+ const u=new URL(href,'https://example.invalid');assert.equal(u.pathname,'/'+locale+'/coaching/sessions');assert.equal(u.searchParams.get('coach'),'mira');assert.equal(u.hash,'#coach-feed')
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'News feed must fit the phone')
+ // One actual presentation roundtrip per locale; the compact-width checks stay unchanged.
+ if(page.viewportSize()?.width===390&&page.viewportSize()?.height===844){
+   await presentation.click()
+   await page.locator('[data-coach-profile-v2="true"]').waitFor({state:'visible',timeout:30000})
+   const back=page.locator('[data-coach-feed-back="true"]')
+   await back.waitFor({state:'visible',timeout:30000})
+   assert.equal(await back.getAttribute('href'),'/'+locale+'/my-coach#all-coaches')
+   await back.click()
+   await page.waitForURL(url=>url.pathname==='/'+locale+'/my-coach'&&url.hash==='#all-coaches',{timeout:30000})
+   await feed.waitFor({state:'visible',timeout:30000})
+   assert.equal(await root.locator('[data-my-coach-view="feed"]').getAttribute('aria-pressed'),'true')
+ }
  await root.locator('[data-my-coach-view="list"]').click()
  await root.locator('[data-my-coach-card="mira"]').waitFor({state:'visible'})
  assert.equal(await feed.count(),0)

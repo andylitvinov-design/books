@@ -668,7 +668,7 @@ test('owner greeting actions enter the actual native microphone panel before any
  const source=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length))
  const factory=new Function('owner','pending',[
-  "const calls=[],nativeOwner=owner,nativeOwnerPending=pending,nativeClarityEntry=owner,greetingStarted=true,entryPending=false,primaryDisabled=pending;",
+  "const calls=[],nativeOwner=owner,nativeOwnerPending=pending,nativeClarityEntry=owner,modularScenario=null,greetingStarted=true,entryPending=false,primaryDisabled=pending;",
   "const accountSaving=true,accountId='test-account',personaId='mira',lang='ru',selectedTopic='clarity_day_1',launchIntent={kind:'session'},mainEntry={kind:'new'},clarityPreparationFailed=false;",
   "const chosen={current:false},switching={current:false},audioRun={current:0},detachAudio={current:()=>{}},player={current:null},topicDialog={current:null},relaxRequest={current:null},gate={busy:false,begin:()=>calls.push('login')};",
   "const starts=[],nativeStartRef={current:{start:trusted=>starts.push(trusted)}},flushSync=fn=>fn();const setAudioActive=()=>{},setPhase=()=>{},setPrimaryNotice=()=>{},setSheetOpen=()=>{},setRelaxBusy=()=>{},setNativeRequest=request=>calls.push(request),chooseSession=()=>calls.push('legacy-clarity');",
@@ -676,7 +676,8 @@ test('owner greeting actions enter the actual native microphone panel before any
   "const ANTI_STRESS_MINI_SESSION_ID='anti_stress_mini',ANTI_STRESS_MINI_VERSION='fixture',ANTI_STRESS_MINI_SECONDS=180;",
   section('function openNativeVoice(','function chooseSession('),
   section('function choosePrimarySession(','function showTopics('),
-  section('async function openRelax(',' return <div className={styles.screen}'),
+  // Execute the real admission handlers, not the later JSX render declarations.
+  section('async function openRelax(',' function authorizeDirectCoaching('),
   "return {calls,starts,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
  ].join('\n'))
  for(const [owner,pending] of [[true,false],[false,true],[false,false]]){

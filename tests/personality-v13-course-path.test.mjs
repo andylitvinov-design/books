@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {journeyCards,journeyCurrent,journeyMeasurementSummary} from '../lib/app/personality-v13-course-path.mjs'
+import {journeyCards,journeyCurrent,journeyMeasurementSummary,journeyLessonAction} from '../lib/app/personality-v13-course-path.mjs'
 import {PERSONALITY_ASSESSMENT_V13_MODULES as modules} from '../lib/app/personality-assessment-v13.mjs'
 const slots=modules.flatMap(m=>m.lessons.flatMap(l=>l.tests))
 const ready=new Map(slots.map(s=>[s.slotId,{measured:[],started:[]}]))
@@ -58,26 +58,49 @@ test('available measurements are distinct from full completion; PHQ-9 stays in t
  assert.match(player,/Includes a safety question/)
 })
 
-test('lesson preview is a compact non-launching list and footer opens selected lesson',()=>{
+test('expanded lesson owns one inline start or continue action; collapsed feed keeps a fallback',()=>{
  const hub=readFileSync(new URL('../components/app/personality-assessment-v13-hub.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/app/personality-v13-path.module.css',import.meta.url),'utf8')
  const preview=hub.slice(hub.indexOf('data-v13-lesson-preview'),hub.indexOf("  {tab==='results'"))
- assert.ok(preview.startsWith('data-v13-lesson-preview'))
- assert.doesNotMatch(preview,/<button|<Link|onClick=|void launch\(/)
  assert.match(preview,/l.tests.map/)
  assert.match(preview,/data-v13-measured/)
- assert.match(hub,/footerLesson=selectedLesson\|\|current/)
- assert.match(hub,/setLessonNumber\(footerLesson.number\)/)
- assert.match(hub,/\{v.next\} \{footerLesson.number\}/)
- assert.match(css,/\.tests li\{display:flex/)
+ assert.equal((preview.match(/<button\b/g)||[]).length,1)
+ assert.ok(preview.indexOf('</ul>')<preview.indexOf('data-v13-lesson-action'))
+ assert.match(preview,/data-v13-lesson-action=\{selected.number\}/)
+ assert.match(preview,/onClick=\{\(\)=>openLesson\(selected\)\}/)
+ assert.match(preview,/v\[journeyLessonAction\(selected,confirmed\)\]/)
+ assert.doesNotMatch(preview,/<Link|void launch\(/)
+ assert.match(hub,/setLessonNumber\(target.number\)/)
+ assert.match(hub,/setPracticeLesson\(action==='next'\|\|action==='openLesson'\?target.number:null\)/)
+ assert.match(hub,/confirmed&&!selectedLesson&&<footer/)
+ assert.match(css,/\.primary\.lessonAction\{margin-top:10px/)
  assert.match(hub,/onLaunch=\{\(s,p,audio\)=>launch\(s,p,true,audio\)\}/)
+})
+
+test('lesson action derives from confirmed selected progress, including resumed and reused results',()=>{
+ const first=modules[0].lessons[0].tests[0], second=modules[0].lessons[1].tests[0]
+ const empty=build()
+ assert.equal(journeyLessonAction(empty[0].lessons[0],true),'startLesson')
+ assert.equal(journeyLessonAction(empty[0].lessons[1],true),'startLesson')
+ const p=new Map(ready);p.set(first.slotId,{measured:[{}],started:[]});p.set(second.slotId,{measured:[],started:['run']})
+ const cards=build(p)
+ assert.equal(journeyLessonAction(cards[0].lessons[0],true),'next')
+ assert.equal(journeyLessonAction(cards[0].lessons[1],true),'next')
+ assert.equal(journeyLessonAction(cards[0].lessons[2],true),'startLesson')
+ const reused=new Map(ready);reused.set(first.slotId,{measured:[],started:[],history:[{}]})
+ assert.equal(journeyLessonAction(build(reused)[0].lessons[0],true),'next')
+ const all=new Map(slots.map(s=>[s.slotId,{measured:[{}],started:[]}]))
+ assert.equal(journeyLessonAction(build(all)[0].lessons[0],true),'openLesson')
+ assert.equal(journeyLessonAction(build(ready,false)[0].lessons[0],false),'locked')
+ assert.equal(journeyLessonAction(build(ready,true,()=>false)[0].lessons[0],true),'locked')
+ assert.equal(journeyLessonAction({available:true,done:true,started:true},true),'next')
 })
 
 
 test('V13 lesson keeps canonical assessment inline and refreshes exact owner data without leaving the course',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const hub=read('components/app/personality-assessment-v13-hub.jsx'),runner=read('components/app/app-workspace.jsx'),progress=read('lib/app/personality-v13-progress.mjs')
- for(const s of ['inline:lessonFlow','else window.location.assign(target)','inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number','setPracticeLesson(activeLesson.number)','practiceLesson===activeLesson.number','boot.account.id!==owner','collectJournalExport(appFetch,owner'])assert.ok(hub.includes(s),s)
+ for(const s of ['inline:lessonFlow','else window.location.assign(target)','inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number','setPracticeLesson(selectedLesson.number)','practiceLesson===activeLesson.number','boot.account.id!==owner','collectJournalExport(appFetch,owner'])assert.ok(hub.includes(s),s)
  assert.ok(progress.includes("if(inline&&lessonFlow)return {runId:run.id,definitionId:pin.id,completed:run.status==='completed'}"))
  for(const s of ['export function V13InlineRunner(','value.accountId!==embeddedOwner||value.definitionId!==embeddedDefinition','initialMode="guided" discoveryExercise={{lesson,locale:displayLocale,audio,lessonProgress}} embeddedOwner={owner}','onExit={onReturn} onComplete={onReturn}'])assert.ok(runner.includes(s),s)
 })

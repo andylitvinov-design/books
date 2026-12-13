@@ -635,7 +635,7 @@ test('Express protocol renders every executable field even with no captured answ
  assert.match(compact,/\{row&&!checked&&<><button[^>]*disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
  assert.match(compact,/\{row&&!checked&&<>[\s\S]*?aria-label=\{t\.remove\+': '\+row\.label\}/)
  assert.match(compact,/entrySection\|\|<p[^>]*data-native-entry-check-pending>/)
- assert.match(compact,/const checked=same\(row,approved\),persisted=same\(row,stored\)/)
+ assert.match(compact,/const checked=same\(row,approved\),persisted=checked&&same\(row,stored\)/)
  assert.match(compact,/pendingRows\.length>0&&/)
  const ids=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback']
  for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){

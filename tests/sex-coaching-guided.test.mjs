@@ -8,7 +8,7 @@ import {sexGuidedRequested,sexGuidedChoiceAllowed,sexGuidedMayVisit,sexGuidedRec
 test('every authored session and resource has one direct-only localized adult guest entry',()=>{
  const authored=SEX_COACHING_TRACKS.flatMap(t=>t.sessions.map(s=>s.id)).concat(SEX_COACHING_RESOURCE_OUTLINES.map(r=>r.id))
  assert.deepEqual(SEX_GUIDED_IDS,authored)
- assert.equal(new Set(authored).size,35)
+ assert.equal(new Set(authored).size,43)
  for(const id of authored){
   const key=sexGuidedSchemeKey(id),entry=sexGuidedEntry({start:key}),s=entry.scheme
   assert.equal(entry.catalog.schemes.length,1)
@@ -73,4 +73,23 @@ test('existing runner receives only the strict guest scope and does not mount th
  assert.match(ui,/current.guidedPractice&&sexGuidedMayVisit\(current,answers\)/)
  assert.match(card,/data-sex-guided-launch=\{scenario.id\}/)
  assert.match(card,/data-sex-guided-launch=\{r.id\}/)
+})
+
+import {EROTIC_FANTASIES_PRACTICUM_VERSION} from '../lib/coaching/erotic-fantasies-practicums.mjs'
+test('Eight Love Stories lessons have three localized consent-gated exercise stages',()=>{
+ const ids=SEX_GUIDED_IDS.filter(id=>id.startsWith('erotic_fantasies_'))
+ assert.equal(ids.length,8)
+ for(const id of SEX_GUIDED_IDS){
+  const questions=sexGuidedEntry({start:sexGuidedSchemeKey(id)}).scheme.questions
+  const i=questions.findIndex(q=>q.guidedKind==='consent'),p=questions[i+1]
+  if(!ids.includes(id)){assert.equal(p.practicumVersion,undefined);continue}
+  assert.equal(p.practicumVersion,EROTIC_FANTASIES_PRACTICUM_VERSION)
+  for(const l of ['en','ru','es'])assert.equal(p.guidedPractice[l].split('\n\n').filter(Boolean).length,3)
+  assert.equal(sexGuidedMayVisit(p,{}),false)
+  assert.equal(sexGuidedNext(questions,i,sexGuidedRecord(questions,i,{},'choice:decline')),i+2)
+  const allow=sexGuidedRecord(questions,i,{},'choice:allow')
+  assert.equal(sexGuidedNext(questions,i,allow),i+1)
+  const answered=sexGuidedRecord(questions,i+1,allow,'choice:comfortable')
+  assert.equal(sexGuidedRecord(questions,i,answered,'choice:decline')[p.id],undefined)
+ }
 })

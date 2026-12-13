@@ -5,7 +5,7 @@ import {mkdir,readFile,writeFile,rename,mkdtemp,rm} from 'node:fs/promises'
 import {homedir,tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setTimeout as sleep} from 'node:timers/promises'
-import {buildQuickVideo,quickVideoReadiness,submitQuickVideo,readQuickVideo,publicMedia,approvedDownloadUrl} from '../lib/coaching/coach-quick-video.mjs'
+import {buildQuickVideo,quickVideoReadiness,submitQuickVideo,readQuickVideo,publicMedia,approvedDownloadUrl,verifyQuickVideoIdentity} from '../lib/coaching/coach-quick-video.mjs'
 const root=join(homedir(),'hh-coach-quick-video')
 const hash=b=>createHash('sha256').update(b).digest('hex')
 const ff=(cmd,args)=>execFileSync(cmd,args,{stdio:['ignore','pipe','ignore'],timeout:30000,maxBuffer:1000000})
@@ -45,14 +45,16 @@ async function status(dir,receipt,wait){
  }
 }
 async function main(){
- const [action,run,model,imageUrl,detail,approve,...extra]=process.argv.slice(2)
+ const [action,run,model,imageUrl,detail,...options]=process.argv.slice(2)
+ const approve=options.includes('--approve'),intents=options.filter(x=>x.startsWith('--intent=')),digests=options.filter(x=>x.startsWith('--identity-sha256='))
+ const extra=options.filter(x=>x!=='--approve'&&!x.startsWith('--intent=')&&!x.startsWith('--identity-sha256='))
  if(action==='check'&&!run){console.log(JSON.stringify(quickVideoReadiness()));return}
  if(!/^[a-z0-9][a-z0-9-]{0,47}$/.test(run||'')||extra.length)throw Error('QUICK_USAGE')
  const dir=join(root,run),receipt=join(dir,'job.json')
  if(['status','wait'].includes(action)&&!model){await status(dir,receipt,action==='wait');return}
- if(!['plan','submit'].includes(action)||!imageUrl||!detail||(action==='submit'?approve!=='--approve':Boolean(approve)))throw Error('QUICK_USAGE')
+ if(!['plan','submit'].includes(action)||!imageUrl||!detail||(action==='submit'?!approve:approve)||intents.length!==1||digests.length!==1||options.length!==(action==='submit'?3:2))throw Error('QUICK_USAGE')
  const externalTaskId='hh_kling_'+hash(Buffer.from(run)).slice(0,32)
- const input={model,imageUrl,externalTaskId,duration:5}
+ const input={model,imageUrl,externalTaskId,duration:5,shotIntent:intents[0].slice(9),identitySha256:digests[0].slice(18)}
  if(model==='kling-turbo')input.prompt=detail
  else {
   if(!['wan-animate','wan-motion'].includes(model))throw Error('QUICK_MODEL')
@@ -62,14 +64,14 @@ async function main(){
  }
  const plan=buildQuickVideo(input)
  console.log(JSON.stringify({model,provider:plan.provider,duration:plan.duration,estimatedUsd:plan.estimatedUsd,requiresOwnerPriceCheck:true}))
- if(action==='plan')return
+ if(action==='plan'){await verifyQuickVideoIdentity(input);return}
  const ready=quickVideoReadiness()
  if(!ready.spendEnabled||!(plan.provider==='kling'?ready.kling:ready.dashscope))throw Error('QUICK_DISABLED')
  await mkdir(root,{recursive:true,mode:0o700});await mkdir(dir,{mode:0o700})
- const job={model,externalTaskId,state:'submitting',createdAt:new Date().toISOString(),reviewRequired:true}
+ const job={model,shotIntent:input.shotIntent,identitySha256:input.identitySha256,externalTaskId,state:'submitting',createdAt:new Date().toISOString(),reviewRequired:true}
  await save(receipt,job)
  const result=await submitQuickVideo(input)
  await save(receipt,{...job,id:result.id,state:result.state})
  console.log(JSON.stringify({run,state:result.state,next:'wait '+run}))
 }
-main().catch(error=>{console.error(/^QUICK_[A-Z0-9_]+$/.test(error?.message||'')?error.message:'QUICK_OPERATION_FAILED');process.exitCode=1})
+main().catch(error=>{console.error(/^(?:QUICK|VID_001)_[A-Z0-9_]+$/.test(error?.message||'')?error.message:'QUICK_OPERATION_FAILED');process.exitCode=1})
