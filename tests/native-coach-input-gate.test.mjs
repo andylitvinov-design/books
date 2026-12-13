@@ -496,3 +496,48 @@ test('interrupting an unfinished model turn still excludes its old audio and cap
  assert.equal(fence.filter(reply,{audio:['fresh']}),reply)
 })
 test('confirmed interruption bounds greeting replay inspection without dropping speech',()=>{const gate=new NativeCoachInputGate();gate.noteCompletedRows([{role:'coach',text:'Рад нашей встрече.'}],0);gate.beginCoachTurn();gate.playbackStart();gate.beginHumanInterruption(100,'Old reply');const a='a'.repeat(16000),b='b'.repeat(16000);assert.deepEqual(gate.filterOpeningReplay({modelTurn:{}},[a]).audio,[]);assert.deepEqual(gate.filterOpeningReplay({modelTurn:{}},[b]).audio,[a,b]);assert.equal(gate.openingReplayState,'allowed')})
+
+test('Director-approved audio with a settled microphone turn has the same half-second replay budget in RU, EN and ES',()=>{
+ // The Director path authorizes output before replay inspection. Unlike
+ // ordinary practice it does not run filterHumanReply a second time.
+ for(const [greeting,answer] of [
+  ['Рада нашей встрече. Я Мира.','У меня напряжены плечи.'],
+  ['Glad to meet you. I am Mira.','My shoulders feel tense.'],
+  ['¡Hola! Soy Mira, tu coach de IA.','Siento tensión en los hombros.']
+ ]){
+  const g=new NativeCoachInputGate()
+  g.noteCompletedRows([{role:'coach',text:greeting}],0)
+  assert.ok(g.openingPrefix)
+  g.finishCoachTurn()
+  const a='A'.repeat(16000),b='B'.repeat(16000)
+  const pcm={modelTurn:{}}
+  g.noteSentFrame(.04,64,10)
+  g.reconcileInputCompletion({inputTranscription:{text:answer,finished:true}},20)
+  g.beginCoachTurn(30)
+  assert.equal(g.filterOpeningReplay(pcm,[a]).audio.length,0)
+  assert.equal(g.filterOpeningReplay(pcm,[b]).audio.join('')===a+b,true,greeting)
+  assert.deepEqual(g.filterOpeningReplay({outputTranscription:{text:'…'}},['tail']).audio,['tail'])
+  g.finishCoachTurn()
+  for(const caption of [
+   {inputTranscription:{text:answer,finished:false}},
+   {interimInputTranscription:{text:answer}},
+   {inputRejected:true},
+   {inputTranscription:{text:'mmm',finished:true}}
+  ]){
+   g.noteSentFrame(.04,64,100)
+   g.reconcileInputCompletion(caption,110)
+   g.beginCoachTurn(120)
+   assert.equal(g.filterOpeningReplay(pcm,[a,b]).audio.length,0)
+   g.finishCoachTurn()
+  }
+  // Even a real turn must not shorten inspection of a possible welcome.
+  g.noteSentFrame(.04,64,200)
+  g.reconcileInputCompletion({inputTranscription:{text:answer,finished:true}},210)
+  g.beginCoachTurn(220)
+  assert.equal(g.filterOpeningReplay({outputTranscription:{text:greeting.split(' ')[0]}},[a,b]).audio.length,0)
+  assert.equal(g.filterOpeningReplay({outputTranscription:{text:greeting},turnComplete:true},['tail']).audio.length,0)
+  g.finishCoachTurn()
+  g.beginCoachTurn(300)
+  assert.equal(g.filterOpeningReplay(pcm,[a,b]).audio.length,0,'application cue has no new microphone evidence')
+ }
+})
