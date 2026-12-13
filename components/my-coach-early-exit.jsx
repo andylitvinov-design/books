@@ -2,6 +2,7 @@
 import {useEffect,useRef} from 'react'
 import {BookOpen,Check,Clock3,FileCheck,Hourglass,Layers,LogOut,MessageCircle,Pause,Play,PhoneOff,Sprout,UsersRound,X} from 'lucide-react'
 import styles from './my-coach-early-exit.module.css'
+import {expressRelaxPracticeCourseHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {ExpressRelaxNextLesson} from './express-relax-completion'
 const copy={
  en:{title:'Leave this session?',subtitle:'Your session is not completed yet.',time:'Session time',min:'min',exit:'Exit',change:'Choose another coach',close:'Back to session',saved:'Your private draft and elapsed time will be saved. You can choose another coach on the course page. Direct cross-coach resume is not yet available.',unsaved:'Private saving is off. Leaving will not retain this conversation.',error:'Could not confirm the latest private checkpoint. Please retry or return to your session.',saving:'Saving…'},
@@ -30,7 +31,7 @@ const nativePauseCopy={
  es:{title:'Sesión en pausa',interrupted:'Conexión interrumpida',subtitle:'Puedes continuar donde te quedaste.',resume:'Continuar sesión',end:'Finalizar conversación',change:'Cambiar a otro coach',note:'El micrófono está apagado. El tiempo en pausa no cuenta como tiempo de conversación.',recovery:'Tu sesión no ha terminado. Continúa cuando el canal de voz esté disponible.'}
 }
 const formatNativeTime=value=>Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0')
-export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAvailable=false,nextLessonCoachId=null,expressFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,voiceNotice='',voiceWaitSeconds=0,checkingVoice=false,onCheckVoice,onResume,onFinish,onReviewProtocol,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
+export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAvailable=false,nextLessonCoachId=null,releaseId,expressFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,voiceNotice='',voiceWaitSeconds=0,checkingVoice=false,onCheckVoice,onResume,onFinish,onReviewProtocol,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
  const t=copy[locale]||copy.en,c=completionCopy[locale]||completionCopy.en,dialog=useRef(null)
  useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();return()=>{if(el?.open)el.close()}},[])
  const chatLabel=({ru:'Открыть чат с коучем',en:'Open coach chat',es:'Abrir chat con el coach'})[locale]||'Open coach chat'
@@ -50,9 +51,9 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAva
    {canContinue&&voiceNotice&&<p role="status" className={styles.note} data-native-interruption-detail>{voiceNotice}</p>}
    {nativeInterrupted&&voiceWaitSeconds>0&&<p className={styles.note} data-native-recovery-wait>{({ru:'Проверка резерва через',en:'Reservation recheck in',es:'Comprobación de reserva en'})[locale]||'Reservation recheck in'} {formatNativeTime(voiceWaitSeconds)}</p>}
    {error&&<p role="alert" className={styles.error}>{d.error}</p>}{saving&&<p role="status">{d.saving}</p>}
-   {expressModal&&(expressFeedback||<ExpressRelaxNextLesson coachId={nextLessonCoachId} locale={locale} busy={saving} compact onContinue={()=>onChoice('next-lesson')}/>)}
+   {expressModal&&(expressFeedback||<ExpressRelaxNextLesson coachId={nextLessonCoachId} locale={locale} releaseId={releaseId} busy={saving} compact onContinue={()=>onChoice('next-lesson')}/>)}
    {expressModal?<><button type="button" className={styles.handoffSwitch} disabled={saving} onClick={()=>onChoice('switch')} data-native-end-switch><UsersRound size={23}/>{d.switch}</button>
-    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exercises')} data-native-end-exercises><Sprout size={21}/>{short.exercises}</button>
+    {expressRelaxPracticeCourseHref(locale,nextLessonCoachId)&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exercises')} data-native-end-exercises><Sprout size={21}/>{short.exercises}</button>}
    <details className={styles.handoffMore}><summary>{({ru:'Протокол, дневник и другие действия',en:'Protocol, Daybook and more',es:'Protocolo, diario y más'})[locale]||'Protocol, Daybook and more'}</summary><div className={styles.actions}>
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('results')} data-native-end-results aria-label={d.results}><FileCheck size={21}/>{short.results}</button>
     {chatAvailable&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('chat')} data-native-end-chat><MessageCircle size={21}/>{chatLabel}</button>}

@@ -13,6 +13,7 @@ import {clarityCourseId} from '../lib/coaching/clarity-course.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID} from '../lib/coaching/anti-stress-course.mjs'
 import {createNativeAttemptClock} from '../lib/coaching/native-attempt-clock.mjs'
 import {geminiOwnerPracticeWindow} from '../lib/coaching/gemini-live-transport.mjs'
+import {FRESH_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {createCoachActiveClock} from '../lib/coaching/coach-active-clock.mjs'
 import {isMyCoachProtocolId} from '../lib/personal-coaching/protocol-archive.mjs'
 
@@ -63,7 +64,8 @@ test('each eligible native handoff gets its own full budget and a separate expli
      assert.equal(matches(parked,...args,request.handoff),false)
      assert.equal(matches(parked,...args,parked.handoff),true)
      assert.equal(matches(parked,...args),true,'ordinary explicit recovery remains possible')
-     const budget=geminiOwnerPracticeWindow(request.program,request.topic,personaId)
+     const budget=geminiOwnerPracticeWindow(request.program,request.topic,personaId,id==='express-relax'?FRESH_EXPRESS_SCENARIO_RELEASE:undefined)
+     if(id==='express-relax')assert.equal(budget,300)
      const navigator=createNativeAttemptClock(180),course=createNativeAttemptClock(budget)
      navigator.start(0);navigator.pause(96000);course.start(96000)
      assert.equal(navigator.elapsed(96000),96)
@@ -74,7 +76,7 @@ test('each eligible native handoff gets its own full budget and a separate expli
  assert.match(native,/matchesWindow\(nativeWindow,accountId,personaId,locale,program,initialTopic,handoff\)/)
  assert.match(native,/matchesWindow\(nativeWindow,accountId,personaId,locale,program,selectedTopic,handoff\)/)
  assert.match(native,/if\(action==='restart'\)\{sessionId=crypto.randomUUID\(\)/)
- assert.match(native,/r\.attemptClock=createNativeAttemptClock\(geminiOwnerPracticeWindow\(program,selectedTopic,r\.personaId\),r\.reviewedSave\?\.status\(\)\.elapsed\?\?0\)/)
+ assert.match(native,/r\.attemptClock=createNativeAttemptClock\(geminiOwnerPracticeWindow\(program,selectedTopic,r\.personaId,captureSpec\.releaseId\),r\.reviewedSave\?\.status\(\)\.elapsed\?\?0\)/)
 })
 
 test('held, stale and unconfirmed voice routes cannot open a microphone or start a course',()=>{
