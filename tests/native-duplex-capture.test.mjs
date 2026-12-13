@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {NativeDuplexCapture,NativeBargeFence} from '../lib/coaching/native-duplex-capture.mjs'
 import {GeminiLiveEchoReference} from '../lib/coaching/gemini-live-echo.mjs'
+import {CoachLivePcmPace} from '../lib/coaching/coach-live-output.mjs'
 const chunk=(n,extras={})=>({samples:new Float32Array([n]),level:n,frameMs:40,blocked:true,audible:true,echoRecent:true,...extras})
 test('normal listening forwards the first frame immediately',()=>{const d=new NativeDuplexCapture();const s=chunk(.008,{blocked:false});assert.equal(d.sample(s).frames[0].samples,s.samples)})
 test('dominant speaker echo is never admitted and does not duck',()=>{const d=new NativeDuplexCapture();for(let i=0;i<20;i++)assert.deepEqual(d.sample(chunk(.06,{residual:.003})),{action:null,frames:[]})})
@@ -260,3 +261,177 @@ for(const rate of [48000,96000]){
   assert.equal(r.accepted.length,0)
  })
 }
+
+// A short vowel crossing the coach's pitch can fit a different part of the
+// speaker history in every 32 ms worklet block. Test genuine double talk
+// alongside a similarly loud return on one path and a changing room gain.
+function shortVoicedOverlap({rate,room,mode,base=185,slope=24,stream}){
+ const ref=new GeminiLiveEchoReference(),capture=new NativeDuplexCapture()
+ const voice=stream?stream(ref):scheduledVoice
+ if(!stream)ref.schedule(Float32Array.from({length:48000},(_,i)=>voice(i/24000)),0,24000)
+ const size=rate*.032
+ for(let i=0;i<48;i++){
+  const input=Float32Array.from({length:size},(_,j)=>{
+   const t=(i*size+j)/rate,u=t-1
+   const p=2*Math.PI*(base*u+slope*u*u)
+   const vowel=mode==='person'&&u>=0&&u<.22 ? .19*Math.sin(p)+.035*Math.sin(2*p) : 0
+   const echo=room ? .09*voice(t-.07)+.03*voice(t-.079)+.018*voice(t-.093):0
+   if(mode==='late-speaker'&&u>=0)return .78*voice(t-.248)
+   if(mode==='louder-room'&&u>=0)return 6*echo
+   if(mode==='brief'&&u>=0&&u<.09)return .25*Math.sin(p)+echo
+   return vowel+echo
+  })
+  const level=Math.sqrt(input.reduce((s,v)=>s+v*v,0)/size)
+  const residual=ref.residualLevel(input,rate,(i+1)*.032)
+  const result=capture.sample({samples:input,level,residual,frameMs:32,blocked:true,audible:true,echoRecent:true,weakSpeech:ref.weakSpeech})
+  if(result.action==='interrupt')return {ms:(i+1)*32-1000,frames:result.frames}
+  assert.equal(result.frames.length,0)
+ }
+ return null
+}
+
+// At 24 kHz a packet can end partway through a 3 kHz reference sample.
+// Merlin's 92% pace produces such boundaries even with regular 20 ms input.
+function streamedVoice(packet,percent){
+ return ref=>{
+  const pace=percent===100?null:new CoachLivePcmPace(percent)
+  const raw=Float32Array.from({length:48000},(_,j)=>scheduledVoice(j/24000+.035))
+  const pcm=new Float32Array(pace?pace.maxOutputLength(raw.length):raw.length)
+  let start=.035,offset=0
+  for(let i=0;i<raw.length;i+=packet){
+   const input=raw.subarray(i,i+packet),chunk=pace?pace.push(input):input
+   ref.schedule(chunk,start,24000)
+   pcm.set(chunk,offset);offset+=chunk.length;start+=chunk.length/24000
+  }
+  return t=>pcm[Math.floor((t-.035)*24000)]||0
+ }
+}
+for(const [packet,percent,base,slope] of [[4801,100,185,24],[480,92,175,-20],[5760,92,175,-20]]){
+ test('fractional PCM boundaries preserve short interruptions and reject room echo at '+percent+'% with '+packet+' samples',()=>{
+  const options={rate:48000,room:true,base,slope,stream:streamedVoice(packet,percent)}
+  const cut=shortVoicedOverlap({...options,mode:'person'})
+  assert.ok(cut&&cut.ms>=120&&cut.ms<=220)
+  assert.ok(cut.frames.length>=4)
+  assert.equal(shortVoicedOverlap({...options,mode:'speaker'}),null)
+ })
+}
+test('fractional packets preserve a real playback gap and do not shift the scheduled tail',()=>{
+ const ref=new GeminiLiveEchoReference(),packet=new Float32Array(4801).fill(.08)
+ const start=.035,duration=packet.length/24000,gap=.04
+ for(let i=0;i<8;i++)ref.schedule(packet,start+i*duration+(i>=4?gap:0),24000)
+ const boundary=Math.round((start+4*duration)*3000)
+ const end=Math.round((start+8*duration+gap)*3000)
+ for(let i=Math.round(start*3000);i<end;i++){
+  const silence=i>=boundary&&i<boundary+gap*3000
+  assert.equal(ref.at[i],silence?-1:i)
+  assert.ok(Number.isFinite(ref.wave[i]))
+ }
+ assert.equal(ref.recent(end/3000+.649),true)
+ assert.equal(ref.recent(end/3000+.651),false)
+})
+for(const rate of [48000,96000]){
+ test('a short independent vowel survives accidental one-block speaker matches at '+rate+' Hz',()=>{
+  for(const room of [false,true])for(const [base,slope] of [[185,24],[196,-24]]){
+   const cut=shortVoicedOverlap({rate,room,mode:'person',base,slope})
+   assert.ok(cut&&cut.ms>=120&&cut.ms<=220)
+   assert.ok(cut.frames.length>=4&&cut.frames.every(frame=>frame.level>.04))
+  }
+ })
+ test('volume jumps, a delayed speaker and brief noise alone cannot authorize interruption at '+rate+' Hz',()=>{
+  for(const mode of ['late-speaker','louder-room','brief','speaker'])for(const room of [false,true])
+   assert.equal(shortVoicedOverlap({rate,room,mode})?.ms,undefined,mode+' room='+room)
+ })
+}
+
+// The first audible output follows a very quiet, mixed-frequency preamble.
+// A caller starts before four speaker-only blocks can calibrate the route.
+function firstPhraseOverlap(rate,mode,delay){
+ const reference=new GeminiLiveEchoReference(),duplex=new NativeDuplexCapture()
+ const hz=24000,block=128*Math.round(rate*.032/128)
+ const speaker=Float32Array.from({length:hz},(_,i)=>{
+  const t=i/hz,x=2*Math.PI*t
+  if(t<.24)return .001*(Math.sin(96*x)+Math.sin(152*x)+Math.sin(194*x)+Math.sin(280*x))
+  const a=(215*t+11*t*t)*2*Math.PI
+  return .26*Math.sin(a)+.09*Math.sin(3*a)+.035*Math.sin(4*a)
+ })
+ reference.schedule(speaker,0,hz)
+ for(let i=0;i<24;i++){
+  const samples=Float32Array.from({length:block},(_,j)=>{
+   const t=(i*block+j)/rate,u=t-.356
+   const k=Math.round((t-delay)*hz)
+   const echo=.11*(speaker[k]||0)+.017*(speaker[k-216]||0)
+   const b=2*Math.PI*(143*u+12*u*u)
+   const person=.19*Math.sin(b)+.032*Math.sin(2*b)
+   if(mode==='noise'&&u>=0&&u<.064)return echo+person
+   if(mode==='caller'&&u>=0&&u<.224)return echo+person
+   if(mode==='loud'&&u>=0)return echo*6
+   return echo
+  })
+  const level=Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/block)
+  const at=(i+1)*block/rate
+  const residual=reference.residualLevel(samples,rate,at)
+  const r=duplex.sample({samples,level,residual,frameMs:block/rate*1000,blocked:true,audible:true,echoRecent:true,weakSpeech:reference.weakSpeech})
+  if(r.action==='interrupt'){
+   assert.ok(r.frames.length>=4)
+   return Math.round(1000*(at-.356))
+  }
+  assert.equal(r.frames.length,0)
+ }
+ return null
+}
+for(const rate of [44100,48000,96000]){
+ test('an early caller can interrupt during first-phrase calibration at '+rate+' Hz',()=>{
+  for(const delay of [.05,.26,.48]){
+   const cut=firstPhraseOverlap(rate,'caller',delay)
+   assert.ok(cut>=120&&cut<=220)
+   for(const mode of ['speaker','loud','noise'])assert.equal(firstPhraseOverlap(rate,mode,delay),null)
+  }
+ })
+}
+
+for(const path of ['clipped','distant'])test('changing speaker harmonics never accumulate as one quiet caller: '+path,()=>{
+ const ref=new GeminiLiveEchoReference(),capture=new NativeDuplexCapture()
+ // 32 ms frames. Vary pitch every two frames. A clipped speaker creates
+ // harmonics; a distant reflection carries a previous syllable across a gap.
+ const pcm=Float32Array.from({length:40*768},(_,i)=>{
+  const frame=Math.floor(i/768),alternate=Math.floor(frame/2)%2
+  const cycles=path==='clipped'?(frame<10?5:5+alternate):(frame<12?7+alternate:5)
+  const gain=path==='clipped'?(frame<10?.10:.54):(frame<9?.34:frame<12?0:.54)
+  return gain*Math.sin(2*Math.PI*cycles*(i%768)/768)
+ })
+ ref.schedule(pcm,0,24000)
+ for(let frame=0;frame<36;frame++){
+  const samples=Float32Array.from({length:1536},(_,i)=>{
+   const delayed=pcm[(frame-3)*768+Math.floor(i/2)]||0
+   if(path==='clipped')return .36*.34*Math.tanh(8*delayed)
+   return .36*(delayed+.55*(pcm[(frame-15)*768+Math.floor(i/2)]||0))
+  })
+  const level=Math.sqrt(samples.reduce((s,x)=>s+x*x,0)/samples.length)
+  const residual=ref.residualLevel(samples,48000,(frame+1)*.032)
+  const result=capture.sample({samples,level,residual,frameMs:32,blocked:true,audible:true,echoRecent:true,weakSpeech:ref.weakSpeech})
+  assert.equal(result.action,null,'frame '+frame)
+  assert.equal(result.frames.length,0)
+ }
+})
+
+test('a changing quiet caller remains interruptible when the residual is not echo-dominated',()=>{
+ const ref=new GeminiLiveEchoReference(),capture=new NativeDuplexCapture()
+ // Stable room path, then a separate voiced tone with changing pitch.
+ const pcm=Float32Array.from({length:40*768},(_,i)=>{
+  return .30*Math.sin(2*Math.PI*5*(i%768)/768)
+ })
+ ref.schedule(pcm,0,24000)
+ for(let frame=0;frame<36;frame++){
+  const samples=Float32Array.from({length:1536},(_,i)=>{
+   const delayed=pcm[(frame-3)*768+Math.floor(i/2)]||0
+   const voice=frame<15?0:.055*Math.sin(2*Math.PI*(7+Math.floor(frame/2)%2)*i/1536)
+   return .36*delayed+voice
+  })
+  const level=Math.sqrt(samples.reduce((s,x)=>s+x*x,0)/samples.length)
+  const residual=ref.residualLevel(samples,48000,(frame+1)*.032)
+  const result=capture.sample({samples,level,residual,frameMs:32,blocked:true,audible:true,echoRecent:true,weakSpeech:ref.weakSpeech})
+  if(result.action==='interrupt'){assert.ok(frame>=22&&frame<26);return}
+  assert.equal(result.frames.length,0)
+ }
+ assert.fail('lost changing caller')
+})

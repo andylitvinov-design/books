@@ -1416,7 +1416,7 @@ test('authenticated draft continuation remains accessible before greeting playba
  const greeting=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  const dialogue=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  assert.match(dialogue,/resumeControl=\{protocolOwnerReady&&/)
- assert.match(greeting,/\{accountSaving&&resumeControl&&\(savedSessions\.length>0\|\|resumeCursor\|\|resumeError\)&&<button[^>]*data-coach-resume-trigger[^>]*aria-haspopup="dialog"/)
+ assert.match(greeting,/\{accountSaving&&resumeControl&&\(savedSessions\.length>0\|\|resumeCursor\|\|resumeError\)&&!portraitFeed&&<button[^>]*data-coach-resume-trigger[^>]*aria-haspopup="dialog"/)
  assert.match(greeting,/\{resumePickerOpen&&!entryRecoveryVisible&&resumeControl&&<dialog[^>]*data-coach-resume-dialog/)
  assert.match(greeting,/<div className=\{styles\.resumeBelow\}>\{resumeControl\}/)
  assert.doesNotMatch(greeting,/\{resumeControl&&<div ref=\{resumePanel\}/)

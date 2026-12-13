@@ -24,6 +24,8 @@ import CoachChatTelegram from './coach-chat-telegram'
 import MyCoachExpressStart from './my-coach-express-start'
 import dynamic from 'next/dynamic'
 const AntiStressMiniLive=dynamic(()=>import('./anti-stress-mini-live'),{ssr:false})
+import {TAROT_SESSION_ID,TAROT_REQUEST_FIELD_ID,TAROT_SELECTION_FIELD_ID} from '@/lib/coaching/coach-tarot-session-id.mjs'
+import {tarotGateReading,tarotQuestionForPicker,tarotOfflineReply} from '@/lib/coaching/coach-tarot-reading.mjs'
 const CoachTarotLauncher=dynamic(()=>import('./coach-tarot-picker'),{ssr:false})
 const CoachTarotConfirmedSelection=dynamic(()=>import('./coach-tarot-picker').then(m=>m.CoachTarotConfirmedSelection),{ssr:false})
 import {ArrowLeft,ChevronDown,ArrowRight,Heart,Home,Keyboard,Leaf,Languages,LockKeyhole,MessageCircle,Pencil,Send,ShieldCheck,Sparkles,Target,UserRound,Video,Volume2,Play,LoaderCircle,Zap,Download,Printer,FileText,Maximize2,Minimize2,Pause,PhoneOff,VolumeX,Plus} from 'lucide-react'
@@ -45,9 +47,9 @@ import {coachSessionVisibleStageIds} from '@/lib/coaching/coach-session-progress
 import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recovery-client.mjs'
 import SessionProgressRail from './session-progress-rail'
 import {openingStagePosition,profileStagePosition,methodStagePosition,courseStagePosition,savedProfileStagePosition,openingCapturedAnswers,courseCapturedRows,groupedSessionPosition,boundTranscriptReview,clarityVersionedStageView} from '@/lib/coaching/coach-session-stage-view.mjs'
-import {checkpointQuestionMatches,checkpointConfirmationMatches} from '@/lib/coaching/coach-course-question-binding.mjs'
+import {checkpointQuestionMatches,checkpointConfirmationMatches,checkpointConfirmedTranscriptQuestion} from '@/lib/coaching/coach-course-question-binding.mjs'
 import {clarityReleaseGateFields} from '@/lib/coaching/clarity-scenario-releases-content.mjs'
-import {thematicScenarioVersion,THEMATIC_TRANSCRIPT_REVIEW_VERSION} from '@/lib/coaching/session-blueprint.mjs'
+import {thematicScenarioVersion,THEMATIC_EXPANDED_VERSION,THEMATIC_TRANSCRIPT_REVIEW_VERSION} from '@/lib/coaching/session-blueprint.mjs'
 import {projectClarityPanelClock,restoredClarityRelayBinding} from '@/lib/coaching/clarity-relay-client.mjs'
 import {protocolAnswerClass} from '@/lib/coaching/coach-protocol-validation-gate.mjs'
 import {COACH_PROFILE_AXES} from '@/lib/coaching/coach-profile-intake.mjs'
@@ -1614,7 +1616,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         const field=schema?.checkpoints.find(x=>x.id===row.id)
         return field&&test(field,locale)
       })
-      const matches=(row,text)=>typeof text==='string'&&across(row,(field,locale)=>checkpointQuestionMatches(field,locale,text.trim()))
+      // Match the same spoken Tarot question as the encrypted draft. The
+      // coach may acknowledge the client before asking the exact question.
+      const tarotTranscript=selectedCourseId===TAROT_SESSION_ID&&courseScenarioVersion===THEMATIC_EXPANDED_VERSION&&!courseGate&&!courseGateRequired
+      const transcriptQuestion=(field,locale,text)=>{
+        if(checkpointQuestionMatches(field,locale,text))return text
+        return tarotTranscript&&[TAROT_REQUEST_FIELD_ID,TAROT_SELECTION_FIELD_ID].includes(field.id)?checkpointConfirmedTranscriptQuestion(field,locale,text):null
+      }
+      const matches=(row,text)=>typeof text==='string'&&across(row,(field,locale)=>transcriptQuestion(field,locale,text.trim())!==null)
       if(!courseGate&&!courseGateRequired&&clarityPinnedVersion){
         effectiveCourseReview=deriveClarityRelayReview(selectedCourseId,turns,openingEnd,dialogueRelease,selectedClarityTemplate)
       }else if(!courseGate&&!courseGateRequired&&(!courseScenarioVersion||conversationalScenarioVersion===courseScenarioVersion)){
@@ -1624,8 +1633,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         effectiveCourseReview=boundTranscriptReview({courseId:selectedCourseId,turns,fields:courseSchema.checkpoints,
           existing:effectiveCourseReview||(conversationalScenarioVersion?{version:THEMATIC_TRANSCRIPT_REVIEW_VERSION,courseSessionId:selectedCourseId,events:[]}:null),afterIndex:openingEnd,matchQuestion:matches,
           ...(conversationalScenarioVersion?{reviewVersion:THEMATIC_TRANSCRIPT_REVIEW_VERSION}:{}),
-          matchEcho:(row,q,quote,echo)=>typeof echo==='string'&&across(row,(field,locale)=>
-            checkpointQuestionMatches(field,locale,q)&&checkpointConfirmationMatches(field,q,quote,locale,echo)),
+          matchEcho:(row,q,quote,echo)=>typeof echo==='string'&&across(row,(field,locale)=>{
+            const canonical=transcriptQuestion(field,locale,q)
+            return canonical!==null&&checkpointConfirmationMatches(field,canonical,quote,locale,echo)
+          }),
           answerClass:protocolAnswerClass,normalize:(value,id,history)=>normalizeCoachCourseFieldReview(value,id,history,sessionContract.template)})
       }
       courseRows=coachCourseProtocolRows(selectedCourseId,turns,effectiveCourseReview?.courseSessionId===selectedCourseId?effectiveCourseReview:null,conversationLang,{scenarioVersion:courseScenarioVersion,dialogueRelease,template:sessionContract.template||selectedClarityTemplate})
@@ -2619,6 +2630,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           {...input,courseSessionId:selectedCourseId,courseScenarioVersion:conversationalScenarioVersion}
         const directive=coachSessionDirective(courseInput,{personaId,allowedMethods:persona.methods,settings})
         courseReply=directedCoachOfflineReply(courseInput,directive)
+      }else if(!clarityPinnedVersion&&!interruption&&!offlineOpening&&selectedCourseId===TAROT_SESSION_ID&&openingProgress.completed&&!openingProgress.declined){
+        courseReply=tarotOfflineReply(message,responseLocale)
       }
       const offlineReply=interruption||offlineOpening||courseReply||
         offlineCoachingBrainReply(input,selectCoachingBrainMethod(input),semanticStage)
@@ -4014,7 +4027,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(!tarotCanInsert||typeof text!=='string'||!text||text.length>1200)return false
     setDraft(previous=>previous.trim()?previous:text);setError('');toggleComposer();return true
   }
+  const tarotReading=selectedCourseId===TAROT_SESSION_ID
+  const tarotQuestion=tarotReading&&!courseReviewInvalid?tarotQuestionForPicker(courseRows,turns,openingEnd):''
   const tarotGatePrompt=courseGate?.step.prompt
+  const tarotGuide=tarotReading&&!courseReviewInvalid&&!courseResumeRequired&&!paused&&!courseGate?.step.paused
+    ?tarotGateReading(courseRows,tarotGatePrompt,conversationLang):null
   const tarotGateAvailable=Boolean(tarotInteraction&&protocolOwnerReady&&protocolOwnerRef.current&&!courseUnavailable&&!gateConflict&&!paused&&!courseResumeRequired&&!courseGateBusy&&!courseGateError&&courseGateEnabled&&courseGate&&!courseGate.step.paused&&!courseGateAttemptRef.current&&tarotGatePrompt?.kind==='answer'&&tarotGatePrompt.fieldId===tarotInteraction.fieldId)
   const insertTarotCheckpoint=text=>{
     if(!tarotGateAvailable||courseGateAnswer.trim()||typeof text!=='string'||!text||text.length>900||courseGateRef.current?.step.prompt?.id!==tarotGatePrompt.id)return false
@@ -4213,7 +4230,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           }}>{({ru:'Подвести итог',en:'Reflect & close',es:'Resumir y cerrar'}[lang])}</button>
         </div>}
       {switchChannelId&&<Link href={channelHref(writtenChatEntry?'resume-call':'written-chat',switchChannelId)} prefetch={false} onClick={navigateBackToCoaches} data-coach-switch-channel>{writtenChatEntry?({ru:'Продолжить звонком',en:'Continue by call',es:'Continuar por llamada'})[lang]:({ru:'Продолжить в чате',en:'Continue in chat',es:'Continuar en chat'})[lang]}</Link>}
-      {tarotAvailable&&!writtenChatEntry&&<CoachTarotLauncher key={protocolOwnerRef.current+':'+personaId+':'+conversationLang+':'+(protocolIdRef.current||'new')} accountId={protocolOwnerRef.current} locale={conversationLang} disabled={!tarotCanInsert} placement="dock" onDraft={insertTarotDraft}/>}
+      {tarotAvailable&&!writtenChatEntry&&<CoachTarotLauncher key={protocolOwnerRef.current+':'+personaId+':'+conversationLang+':'+(protocolIdRef.current||'new')} accountId={protocolOwnerRef.current} locale={conversationLang} reading={tarotReading} question={tarotQuestion} disabled={!tarotCanInsert} placement="dock" onDraft={insertTarotDraft}/>}
       <div className={`${styles.voiceControls} ${callStyles.dock}`} data-coach-inline-voice data-coach-call-dock>
         <div className={`${styles.voiceCenter} ${callStyles.center}`} data-voice-active={voiceState.phase!=='idle'?'true':undefined}>
           {writtenChatEntry?<span data-coach-written-channel>{({ru:'Текстовый чат',en:'Written chat',es:'Chat escrito'})[lang]}</span>:acquaintancePlayback&&!acquaintanceResult?<AcquaintanceQuestionVoice key={acquaintanceEntry.operationId+':'+personaId+':'+conversationLang} ref={speechRef}
@@ -4655,8 +4672,12 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               onReview={(decision,choices)=>void runCourseGate('course-gate-batch',
                 {promptId:courseGate.step.prompt.id,decision,...(choices?{choices}:{})})}/>:courseGate.step.prompt&&!courseGate.step.paused?<form onSubmit={event=>{event.preventDefault();const q=courseGateRef.current?.step.prompt
               if(q&&courseGateAnswer.trim())void runCourseGate('course-gate-answer',{promptId:q.id,content:courseGateAnswer.trim()})}}>
+              {tarotGuide&&<div data-coach-tarot-reading role="status">
+                {tarotGuide.available&&<CoachTarotConfirmedSelection fieldId={tarotInteraction.fieldId} rows={courseRows} locale={conversationLang}/>}
+                <p style={{whiteSpace:'pre-line',overflowWrap:'anywhere'}}>{tarotGuide.text}</p>
+              </div>}
               <label><span>{courseGate.step.prompt.text}</span><textarea rows={2} maxLength={900} value={courseGateAnswer} disabled={courseGateBusy||!courseGateEnabled||paused} onChange={event=>setCourseGateAnswer(event.target.value)}/></label>
-              {tarotGateAvailable&&<CoachTarotLauncher key={protocolOwnerRef.current+':'+protocolIdRef.current+':'+tarotGatePrompt.id} accountId={protocolOwnerRef.current} locale={conversationLang} purpose="checkpoint" disabled={Boolean(courseGateAnswer.trim())} onDraft={insertTarotCheckpoint}/>}
+              {tarotGateAvailable&&<CoachTarotLauncher key={protocolOwnerRef.current+':'+protocolIdRef.current+':'+tarotGatePrompt.id} accountId={protocolOwnerRef.current} locale={conversationLang} purpose="checkpoint" reading={tarotReading} disabled={Boolean(courseGateAnswer.trim())} onDraft={insertTarotCheckpoint}/>}
               {courseGate.step.volunteeredAnswer&&<div data-coach-volunteered-answer>
                 <p>{({ru:'Вы уже сказали',en:'You already said',es:'Ya dijiste'})[lang]} · <q>{courseGate.step.volunteeredAnswer.quote}</q></p>
                 <button type="button" disabled={courseGateBusy||!courseGateEnabled||paused||Boolean(courseGateAnswer.trim())}
@@ -4668,7 +4689,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               </div>}
               <button type="submit" disabled={!courseGateAnswer.trim()||courseGateBusy||!courseGateEnabled||paused}>{t.send}</button>
               {courseGate.step.prompt.repairAction==='leave_open'&&<p role="status" data-coach-repair-open>{({ru:'Пока оставим этот пункт открытым. Можно уточнить ответ текстом или пропустить его.',en:'We can leave this point open for now. You can clarify in writing or skip it.',es:'Podemos dejar este punto abierto por ahora. Puedes aclararlo por escrito u omitirlo.'})[lang]}</p>}
-              <MyCoachCourseGateVoice prompt={courseGate.step.prompt} locale={conversationLang}
+              <MyCoachCourseGateVoice prompt={tarotGuide?{...courseGate.step.prompt,text:tarotGuide.text+' '+courseGate.step.prompt.text}:courseGate.step.prompt} locale={conversationLang}
                 waiting={courseGateBusy}
                 disabled={!courseGateEnabled||paused||courseGateError||Boolean(courseGateAnswer.trim())||courseGate.step.prompt.repairAction==='leave_open'}
                 onDraft={setCourseGateAnswer}
@@ -4724,7 +4745,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           blocked={paused||voicePaused||resumePending||entryRecoveryVisible||protocolOpen||protocolSaved||protocolSaving||courseGateRequired||Boolean(courseGate)||Boolean(courseGateAttemptRef.current)||courseGateBusy||freshProfileAwaiting||freshPrivateProfile||profileSelected||profileV3Active||profileV3Busy||profileV3Fault||Boolean(nameCorrectionRef.current)||Boolean(inFlightClientRef.current)}
           disabled={busy||authRequired||!writtenChannelReady} hasDraft={Boolean(draft.trim())} showOffers={writtenChannelReady&&!busy&&!authRequired} onNavigate={navigateBackToCoaches}
           onDraft={text=>{setDraft(previous=>previous.trim()?previous:text);setError('');toggleComposer()}}/>}
-        {tarotAvailable&&writtenChatEntry&&<CoachTarotLauncher key={protocolOwnerRef.current+':'+personaId+':'+conversationLang+':'+(protocolIdRef.current||'new')} accountId={protocolOwnerRef.current} locale={conversationLang} disabled={!tarotCanInsert} onDraft={insertTarotDraft}/>}
+        {tarotAvailable&&writtenChatEntry&&<CoachTarotLauncher key={protocolOwnerRef.current+':'+personaId+':'+conversationLang+':'+(protocolIdRef.current||'new')} accountId={protocolOwnerRef.current} locale={conversationLang} reading={tarotReading} question={tarotQuestion} disabled={!tarotCanInsert} onDraft={insertTarotDraft}/>}
         {((acquaintanceText&&!acquaintanceResult)||(!acquaintanceEntry&&!courseGateRequired&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current&&!paused&&!freshProfileAwaiting&&!profileV3Active&&!profileV3Busy&&!profileV3Fault))&&<form className={`${styles.composer} ${callStyles.composer}`} onSubmit={send}>
           <label htmlFor="hh-my-coach-live-input">{t.field}</label>
           <button type="button" className={callStyles.moreButton} aria-controls="hh-coach-more-options" aria-expanded={moreOptionsOpen} aria-label={({ru:'Дополнительные настройки',en:'More options',es:'Más opciones'})[lang]} onClick={()=>setMoreOptionsOpen(value=>!value)}><Plus size={23} aria-hidden="true"/></button>

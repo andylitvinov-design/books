@@ -1,0 +1,88 @@
+.trigger,
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 14px;
+  border: 1px solid #ffffff61;
+  border-radius: 999px;
+  background: #1e2b22d9;
+  color: #fff9e8;
+  font: 650 14px/1.25 system-ui;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.trigger {
+  justify-self: start;
+}
+
+.trigger svg,
+.close svg {
+  flex: none;
+}
+
+.trigger:focus-visible,
+.close:focus-visible {
+  outline: 2px solid #f7df9b;
+  outline-offset: 2px;
+}
+
+.dialog {
+  box-sizing: border-box;
+  width: min(calc(100% - 24px), 406px);
+  max-height: calc(100% - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid #ffffff61;
+  border-radius: 16px;
+  background: #142d23;
+  color: #fff9e8;
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  background: #090f0cdd;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.header h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 650 18px/1.2 system-ui;
+}
+
+.video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 155px);
+  max-height: calc(100dvh - 155px);
+  border-radius: 10px;
+  background: #090f0c;
+  object-fit: contain;
+}
+
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.error p {
+  margin: 0;
+}
