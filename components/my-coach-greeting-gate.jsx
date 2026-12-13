@@ -667,7 +667,12 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    const moduleTap=options?.autoEnterModule===true&&Boolean(standardScenarioTopic(id))&&!courseRunId&&!businessRunId&&!clarityDay
    const lifeTap=options?.smartStart===true&&options.startVoice===false&&smartStartAllowed&&smartStartScope?.key===smartStartKey&&
      quickLanding&&accountSaving&&!primaryDisabled&&id===selectedTopic&&Boolean(clarityCourseDay(id))&&selectedEntry===mainEntry&&mainEntry?.kind==='new'&&card?.runId===null
-   if(entryPending||(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap)||chosen.current||switching.current||gate.busy)return
+   // A trusted portrait Chat may start the exact prepared private Life session
+   // without playing the presentation; it cannot bypass lookup or recovery.
+   const portraitLifeTap=options?.portraitLife===true&&options.startVoice===true&&quickLanding&&accountSaving&&
+     readyForLive&&!primaryDisabled&&quickEntry?.id==='life-coaching'&&id===selectedTopic&&Boolean(clarityCourseDay(id))&&
+     selectedEntry===mainEntry&&mainEntry?.kind==='new'
+   if(entryPending||(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap)||chosen.current||switching.current||gate.busy)return
    if((businessRunId||businessDaybookCoachSession(id))&&(!businessRunId||id!==initialBusinessCourseId))return
    if(courseRunId&&!accountSaving)return
    if(goalTopic&&id!==goalTopic.id)return
@@ -822,9 +827,29 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    if(quickEntry?.execution==='local-authored-guidance'){router.push(quickHref);return}
    if(quickEntry?.id==='express-relax'){void openRelax(trusted,true);return}
    if(quickSession){selectModule(quickSession,trusted);return}
-   // Only the canonical voice-first analysis or Life session can navigate
-   // here; other product pages and unregistered scenarios fail closed.
-   if(['express-coaching','life-coaching'].includes(quickEntry?.id))router.push(quickHref)
+   // Preserve the original user activation: navigation would discard it and
+   // strand an already authorized Life Coaching user on a second Start screen.
+   if(quickEntry?.id==='life-coaching'){
+     if(entryRecoveryVisible||nativeOwnerPending)return
+     if(accountSaving&&accountId&&launchIntent.kind==='lookup'){
+       if(launchIntent.status==='loading')setPrimaryNotice(checkingLabel)
+       else courseLookup.retry()
+       return
+     }
+     if(accountSaving&&accountId&&mainEntry?.kind==='new'){
+       if(primaryDisabled){setPrimaryNotice(checkingLabel);return}
+       if(nativeClarityEntry){
+         if(!openNativeVoice('clarity',selectedTopic,true))setPrimaryNotice(gateError)
+         return
+       }
+       if(clarityPreparationFailed){void prepareClarityRef.current?.(selectedTopic,{retry:true});return}
+       if(readyForLive){chooseSession(selectedTopic,{portraitLife:true,startVoice:true},mainEntry);return}
+     }
+     // Guest sign-in, unavailable private voice, completed runs and saved
+     // recovery still use the canonical route. Never replay consent on mount.
+     router.push(quickHref);return
+   }
+   if(quickEntry?.id==='express-coaching')router.push(quickHref)
  }
  const quickCourseChooser=<MyCoachSessionMenu key={quickScope} lang={lang} title={quickTitle} entries={quickEntries} selectedId={quickEntry?.id} selectedSessionId={quickSession?.id} onChoose={chooseQuickFormat} className={styles.courseHeading} triggerClassName={styles.videoLabel} onAllCourses={trigger=>{sheetTrigger.current=trigger;setDialogMode('courses');setSheetOpen(true)}}/>
  return <div className={styles.screen} data-my-coach-greeting-gate={personaId}
@@ -896,6 +921,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
             {readyForLive&&!nativeOwner&&<p className={styles.entryVoiceNotice} id="hh-quick-course-voice">{liveNotice}</p>}
           </div>}
           {quickLanding&&nativeOwner&&!smartStartSelected&&!guidedSelected&&<details className={styles.entryVoiceNotice}><summary id="hh-profile-live-voice-notice">{lang==='ru'?'18+ · При запуске голоса используется Google Gemini Free (возможно обучение), черновик в Daybook. Без личных данных.':'18+ · Live voice uses Google Gemini Free (may train models), draft in Daybook. No personal data.'}</summary><p>{nativeVoiceStartNotice(lang,personaId)}</p></details>}
+           {quickLanding&&quickEntry?.id==='life-coaching'&&readyForLive&&!nativeOwner&&<p className={styles.entryVoiceNotice} data-coach-profile-private-live-voice-notice>{liveNotice}</p>}
           {!expressIntent&&!quickLanding&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
            <div className={styles.quickStack} data-coach-greeting-quick-stack>
            <button type="button" className={styles.meetAction} data-coach-greeting-acquaintance aria-describedby={nativeOwner?'hh-greeting-native-voice':undefined} data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>

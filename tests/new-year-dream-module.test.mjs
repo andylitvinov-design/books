@@ -5,7 +5,6 @@ import {createScenarioModuleRegistry} from '../lib/coaching/scenario-module-cont
 import {createScenarioModuleProjection} from '../lib/coaching/scenario-module-catalog.mjs'
 import {defineInteractiveGuidedScenario} from '../lib/coaching/interactive-guided-scenario.mjs'
 import {dreamYes,dreamNo,dreamFinishQuestion,dreamFinishText,dreamLocalNextIndex} from '../lib/coaching/new-year-dream-local.mjs'
-import {checkpointConfirmation} from '../lib/coaching/coach-course-question-binding.mjs'
 import {approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {syncStandardScenarioModules} from '../scripts/sync-standard-scenario-modules.mjs'
 import {mkdtempSync,writeFileSync,readFileSync,rmSync,unlinkSync} from 'node:fs'
