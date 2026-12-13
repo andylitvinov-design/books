@@ -39,16 +39,19 @@ test('existing professional follow-up notice is not buried in a long report or r
 })
 
 test('missing, malformed, outside-range scores and dates do not produce fabricated values', () => {
+  const invalid = [
+    section('bad', { value: null }),
+    section('outside', { value: 12 }),
+    section('non-numeric', { value: 'high' }),
+  ]
   const overview = assessmentResultOverview({
     intro: 'No interpretation until compatible data are present.',
-    sections: [
-      section('bad', { value: null }),
-      section('outside', { value: 12 }),
-      section('non-numeric', { value: 'high' }),
-      section('ok', { value: 0 }),
-    ],
+    sections: [...invalid, section('ok', { value: 0 })],
   }, { measurementAt: 'bad-date' })
-  assert.deepEqual(overview.preview.map(item => item.score), [null, null, null])
+  assert.deepEqual(assessmentResultOverview({ sections: invalid }).preview.map(item => item.score), [null, null, null])
+  assert.deepEqual(overview.preview.map(item => [item.key, item.score]), [
+    ['ok', '0 / 0–10'], ['bad', null], ['outside', null],
+  ])
   assert.equal(overview.additionalCount, 1)
   assert.equal(overview.measurementDateLabel, null)
   assert.match(overview.purpose, /compatible data/)

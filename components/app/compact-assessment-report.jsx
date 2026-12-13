@@ -87,7 +87,6 @@ export function CompactAssessmentReport({ result, previous = null, report, local
   const ru = locale === 'ru'
   const es = locale === 'es'
   const copy = ru ? { construct:'Что это за показатель?', interpretation:'Интерпретация результата', ranges:'Все диапазоны и их значения', context:'Что учитывать?', support:'Рекомендации для развития' } : es ? { construct:'¿Qué mide este indicador?', interpretation:'Interpretación del resultado', ranges:'Todos los intervalos y su significado', context:'¿Qué tener en cuenta?', support:'Recomendaciones para el desarrollo' } : { construct:'What does this measure?', interpretation:'Your result explained', ranges:'All score ranges and their meaning', context:'What to consider?', support:'Recommendations for development' }
-  const numeral = value => new Intl.NumberFormat(ru ? 'ru-RU' : es ? 'es-ES' : 'en-US', {maximumFractionDigits:2}).format(value)
   const sections = Array.isArray(report?.sections) ? report.sections : []
   const phq4 = result?.definitionKey === 'phq-4' && report?.verified !== false &&
     sections.length === 3 && ['symptoms.phq4.total', 'symptoms.phq4.depression', 'symptoms.phq4.anxiety']
@@ -223,7 +222,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
           {!rangeReading && scoreLevelGuide && <p className={styles.band} data-descriptive-score-current>{scoreLevelGuide.current.label}</p>}
           {!rangeReading && section.band && section.bandBasis !== 'descriptive' && <p className={styles.band + (section.recommendedReview ? ' ' + styles.bandNeedsReview : '')}>{section.band}</p>}
           {canShowScore && <p className={styles.scale}>{section.bandBasis === 'unavailable'
-            ? (ru ? 'Сохранённое значение' : 'Saved value') : (ru ? 'Баллы' : 'Score')}: {numeral(section.value)} · {section.bandBasis === 'unavailable'
+            ? (ru ? 'Сохранённое значение' : 'Saved value') : (ru ? 'Баллы' : 'Score')}: {section.value} · {section.bandBasis === 'unavailable'
               ? (ru ? 'непроверенный сохранённый диапазон' : 'unverified saved range') : (ru ? 'шкала' : 'range')} {section.min}–{section.max}</p>}
           {rawNote && <p className={styles.scale} data-scale-direction>{rawNote}</p>}
         </div>
