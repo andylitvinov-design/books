@@ -50,7 +50,7 @@ export default function MyCoachSessionMenu({lang,title,className,triggerClassNam
               </div>
             </div>
             <div id={detailsId} hidden={!isExpanded} className={isExpanded?styles.details:undefined} data-coach-session-details={isExpanded?'true':undefined}>
-              {isExpanded&&<><p>{description}</p>{status&&<small>{status}</small>}{entry.variants.map(variant=><small key={variant.id}>{variant.title} · {variant.summary}</small>)}{grouped&&<><strong>{t.lesson}</strong>{entry.sessions.map((session,i)=><button type="button" key={session.id} data-coach-module-select={session.id} aria-pressed={selected&&selectedSessionId===session.id} onClick={()=>{onChoose(id,session.id);close(true)}}>{(i+1)+'. '}{session.title} · {t.choose}</button>)}</>}</>}
+              {isExpanded&&<><p>{description}</p>{status&&<small>{status}</small>}{entry.variants.map(variant=><small key={variant.id}>{variant.title} · {variant.summary.split(' · ').slice(0,2).join(' · ')}</small>)}{grouped&&<><strong>{t.lesson}</strong>{entry.sessions.map((session,i)=><button type="button" key={session.id} data-coach-module-select={session.id} aria-pressed={selected&&selectedSessionId===session.id} onClick={()=>{onChoose(id,session.id);close(true)}}>{(i+1)+'. '}{session.title} · {t.choose}</button>)}</>}</>}
             </div>
           </div>
         })}
