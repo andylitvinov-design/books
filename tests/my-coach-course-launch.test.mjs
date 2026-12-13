@@ -1,3 +1,4 @@
+import {FRESH_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,ANTI_STRESS_SESSION_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
 import {CLARITY_COURSE_SECONDS} from '../lib/coaching/clarity-course.mjs'
 import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
@@ -338,7 +339,7 @@ function greetingRelaxFixture(overrides={}){
   querySelector:selector=>selector==='summary'?{focus:()=>events.push('focus')}:null}
  const scope={
   greetingStarted:true,expressIntent:null,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
-  nativeOwner:false,nativeOwnerPending:false,nativeMiniScenarioSupported,openNativeVoice:()=>false,
+  nativeOwner:false,nativeOwnerPending:false,nativeMiniScenarioSupported,FRESH_EXPRESS_SCENARIO_RELEASE,openNativeVoice:()=>false,
   accountId:'owner-a',personaId:'samir',lang:'ru',relaxRequest:{current:null},miniPreview:{current:preview},
   actions:{miniUnavailable:'Mini voice is unavailable'},setRelaxBusy:value=>events.push(['busy',value]),
   setPrimaryNotice:value=>events.push(['notice',value]),audioRun:{current:0},
@@ -356,7 +357,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
  const end=greeting.indexOf(' const quickCourseChooser=',start)
  assert.ok(start>0&&end>start)
  const actual=greeting.slice(start,end)
- for(const lang of ['ru','en','es'])for(const personaId of ['mira','max','harry','alex','sofia','merlin','genie']){
+ for(const lang of ['ru','en','es'])for(const personaId of ['mira','max','harry','alex','sofia','merlin','genie','caesar']){
   const requests=[]
   const fixture=greetingRelaxFixture({lang,personaId,greetingStarted:false,nativeOwner:true,
    openNativeVoice:(...args)=>{requests.push(args);return true}})
@@ -369,7 +370,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
    return Function(...Object.keys(state),actual+'\nreturn startQuickFormat')(...Object.values(state))(trusted)
   }
   run()
-  if(nativeMiniScenarioSupported(personaId,lang))assert.deepEqual(requests,[['anti-stress',ANTI_STRESS_MINI_SESSION_ID,true]])
+  if(nativeMiniScenarioSupported(personaId,lang,FRESH_EXPRESS_SCENARIO_RELEASE))assert.deepEqual(requests,[['anti-stress',ANTI_STRESS_MINI_SESSION_ID,true]])
   else{
    assert.deepEqual(requests,[])
    assert.ok(fixture.events.some(event=>event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
@@ -507,7 +508,7 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  const approved=greeting.slice(quick,visible)
  const miniPosition=approved.indexOf('data-coach-greeting-relax'),goal=approved.indexOf('data-coach-quick-goal'),proRelax=approved.indexOf('data-coach-quick-pro-relax'),dreams=approved.indexOf('data-coach-quick-pro-dreams')
  assert.ok(miniPosition>0&&goal>miniPosition&&proRelax>goal&&dreams>proRelax)
- assert.match(approved,/Express Relax<\/strong><small>7 × 5 min/)
+ assert.match(approved,/Express Relax<\/strong><small>\{expressRelaxCatalogIds\(lang\)\.length\} × 5 /)
  assert.match(approved,/Life Coaching<\/strong><small>20 min/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'advanced-anti-stress',personaId\)/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'dreams-coaching',personaId\)/)
@@ -593,7 +594,7 @@ test('switching coach portraits preserves public presentation and explicit cours
   touchOrigin:ref(null),shortGreetingReveal:ref(null),clearTimeout:()=>{},audioRun:ref(0),
   detachAudio:ref(()=>{}),player:ref(null),setGreetingStarted:()=>{},setPhase:()=>{},setError:()=>{},setAudioActive:()=>{},
   goalCoachHref:(href,id)=>href+'&goalCourse='+id,coachFeedProfileHref,isCoachFeedOrigin,coachPresentationHref,
-  expressIntent:null,expressRelaxCompletion:id=>id==='mira'?{current:{}}:null,selectedPresentationFormat:null,
+  expressIntent:null,FRESH_EXPRESS_SCENARIO_RELEASE,expressRelaxCompletion:id=>id==='mira'?{current:{}}:null,selectedPresentationFormat:null,
   window:{location:{origin:'https://example.test',pathname:'/ru/coaching/sessions',search:'?coach=merlin',hash:''}},
   portraitFeed:false,program:'clarity',restoredTopic:null,INTRODUCTORY_COACH_SESSION_ID:'introductory',clarityCourseDay:topic=>topic==='clarity_day_2'?2:null,
  }

@@ -1,0 +1,177 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {attunedRestScenario} from '../lib/coaching/express-relax-attuned-depth.mjs';
+import {nativeAttunedRelaxProtocolFields,nativeAttunedRelaxCaptureInstruction} from '../lib/coaching/native-relax-attuned-capture.mjs';
+import {createNativeRelaxRuntimeCapture} from '../lib/coaching/native-relax-capture-runtime.mjs';
+import {submitAttunedRating} from '../lib/coaching/express-relax-private-rating.mjs';
+import {createNativePracticeCueWatchdog} from '../lib/coaching/anti-stress-guided-voice.mjs';
+import {createExpressLivePracticeGate} from '../lib/coaching/express-live-practice-selection.mjs';
+import {nativeAttunedRelaxReviewSpec} from '../lib/coaching/native-rehearsal-protocol.mjs';
+const ids=['mira','max','harry','genie','alex','sofia','merlin','caesar'];
+const make=(coachId='mira',locale='ru',format='depth')=>{
+ const s=attunedRestScenario(coachId,locale,format),releaseId=s.releaseId;
+ const spec=nativeAttunedRelaxReviewSpec(coachId,locale,releaseId);
+ const scope={releaseId,sessionId:'s',attemptId:'a',coachId,locale,revision:1,readinessVerified:true};
+ const cap=createNativeRelaxRuntimeCapture('s',spec,()=>null,{attunedScope:scope});
+ let tick=0;
+ const deliver=(text,{audio=true,drain=true}={})=>{
+  if(audio){cap.noteAudio();cap.playbackStart();}
+  cap.observe({outputTranscription:{text,finished:true},turnComplete:true},++tick);
+  if(audio&&drain)cap.playbackEnd();
+ };
+ const say=(text,{mic=true,final=true}={})=>cap.observe({inputTranscription:{text,finished:final},turnComplete:true},++tick,{humanSpeech:mic});
+ const opening=i=>[s.opening[i].lead,s.opening[i].question].filter(Boolean).join(' ');
+ const rate=(value,skip=false)=>{
+  const assessment=cap.assessmentCheckpoint();
+  return submitAttunedRating({spec,snapshot:cap.snapshot(),assessment,when:assessment?.when,value,skip,controller:{setTension:()=>true},onDecision:row=>{assert.equal(cap.submitAssessmentDecision(row),true);}});
+ };
+ return {cap,s,spec,scope,deliver,say,opening,rate};
+};
+test('all eight common scenario candidates in RU/EN and both formats follow five observed opening checkpoints',()=>{
+ for(const id of ids)for(const locale of ['ru','en'])for(const format of ['express','depth']){
+  const {cap,s,spec,scope,deliver,say,opening,rate}=make(id,locale,format),tag=id+'/'+locale+'/'+format;
+  assert.ok(nativeAttunedRelaxCaptureInstruction(spec).includes(s.opening[1].question),tag+' instruction');
+  assert.equal(cap.currentCheckpoint(),'current_state',tag);assert.ok(cap.startCue().realtimeInput.text.includes(s.opening[0].question),tag+' start');
+  deliver(opening(2));say(locale==='ru'?'да':'yes');assert.equal(cap.snapshot().rows.length,0,tag+' out of order');
+  for(const [i,answer] of [locale==='ru'?'немного напряжён':'a little tense',locale==='ru'?'да':'yes',locale==='ru'?'ну давай':'yes please',s.choices[0].label].entries()){
+   deliver(opening(i));assert.ok(say(answer),tag+' answer '+i+' '+answer);assert.equal(cap.snapshot().rows.length,i+1,tag);
+   assert.equal(cap.canPractice(),false,tag);assert.equal(cap.practiceCue(1,{}),null,tag);assert.ok(cap.verifiedContinuation(s.opening[i].id),tag+' continuation '+i);
+  }
+  deliver(opening(4));assert.ok(cap.assessmentCheckpoint(),tag+' assessment');
+  say(locale==='ru'?'семь':'seven');assert.equal(cap.canPractice(),false,tag);
+  assert.equal(rate(7),true,tag);assert.equal(cap.canPractice(),true,tag);assert.ok(!JSON.stringify(cap.snapshot()).includes('ratingValue'),tag);
+  assert.equal(cap.verifiedContinuation('baseline_tension'),null,tag);
+  const p={...scope,authorized:true,connected:true,paused:false,stopped:false,interrupted:false,checkInPending:false,lastCompletedBeat:0,admittedDurationSeconds:s.timing.durationSeconds,remainingMs:s.timing.durationSeconds*1000};
+  assert.ok(cap.practiceCue(1,p),tag+' practice cue');assert.equal(cap.practiceCue(1,{...p,revision:2}),null,tag);
+ }
+});
+test('caption-only question, missing playback drain, interim input and stale score cannot advance',()=>{
+ const {cap,scope,deliver,say,opening,rate}=make();
+ deliver(opening(0),{audio:false});say('спокойно');assert.equal(cap.snapshot().rows.length,0);
+ deliver(opening(0),{drain:false});say('спокойно');assert.equal(cap.snapshot().rows.length,0);
+ cap.playbackEnd();say('спокойно',{mic:false});assert.equal(cap.snapshot().rows.length,0);
+ say('спокойно',{final:false});assert.equal(cap.snapshot().rows.length,0);
+ say('спокойно');assert.equal(cap.snapshot().rows.length,1);
+ deliver(opening(1));say('да');deliver(opening(2));say('да');deliver(opening(3));say('да');assert.equal(cap.currentCheckpoint(),'practice_focus');
+ say('стул');assert.equal(cap.currentCheckpoint(),'baseline_tension');deliver(opening(4));
+ const a=cap.assessmentCheckpoint();assert.ok(a);
+ assert.equal(cap.submitAssessmentDecision({...scope,fieldId:'baseline_tension',sequence:a.sequence,verified:true,source:'private-ui',finalInput:true,outcome:'rated',ratingValue:5,ratingTarget:'focus:floor'}),false);
+ assert.equal(cap.submitAssessmentDecision({...scope,attemptId:'old',fieldId:'baseline_tension',sequence:a.sequence,verified:true,source:'private-ui',finalInput:true,outcome:'skipped'}),false);
+ assert.equal(rate(null,true),true);assert.equal(cap.canPractice(),true);
+});
+test('verified return and same-focus private rating precede separate change, state, feedback and finish',()=>{
+ const {cap,s,scope,deliver,say,opening,rate}=make();
+ for(const [i,a] of ['устал','да','да','стул'].entries()){deliver(opening(i));assert.ok(say(a));}
+ deliver(opening(4));assert.equal(rate(8),true);
+ assert.equal(cap.recordPracticeDelivery({...scope,attemptId:'old',verified:true,incompleteAcknowledged:true}),false);
+ const d={...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,completedBeatIds:s.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:s.timing.minPracticeSeconds*1000,actualQuietMs:s.beats.reduce((a,b)=>a+b.quietAfterMs,0)};
+ assert.equal(cap.recordPracticeDelivery(d),true);assert.equal(cap.canPractice(),false);assert.equal(cap.currentCheckpoint(),'return');
+ deliver(s.closure.returnText);assert.equal(cap.currentCheckpoint(),'post_rating');
+ assert.ok(cap.takeContinuation().realtimeInput.text.includes(s.closure.ratingInvitation));
+ deliver(s.closure.ratingInvitation);assert.equal(rate(3),true);assert.deepEqual(cap.privateResult(),{before:8,after:3,delta:-5});
+ assert.equal(cap.currentCheckpoint(),'change_observation');deliver(s.closure.finalStateQuestion);say('спокойнее');assert.equal(cap.currentCheckpoint(),'change_observation');
+ deliver(s.closure.feedbackQuestion);say('стало легче');deliver(s.closure.finalStateQuestion);say('спокойно');deliver(s.closure.processFeedbackQuestion);say('приятный темп');
+ assert.equal(cap.currentCheckpoint(),'finish');deliver(s.closure.finishQuestion);say('да');assert.equal(cap.currentCheckpoint(),'closed');
+ assert.ok(!JSON.stringify(cap.snapshot()).includes('ratingValue'));assert.equal(cap.snapshot().rows.length,10);
+});
+test('missing scope, legacy resume and held admission are rejected',()=>{
+ const {spec,scope}=make();
+ assert.throws(()=>createNativeRelaxRuntimeCapture('s',spec,()=>null),/NATIVE_ATTUNED_RELAX_HELD/);
+ assert.throws(()=>createNativeRelaxRuntimeCapture('s',spec,()=>null,{attunedScope:scope,resumeCursor:'practice_permission'}),/NATIVE_ATTUNED_RELAX_HELD/);
+ assert.throws(()=>createNativeRelaxRuntimeCapture('s',{...spec,fields:spec.fields.slice(0,4)},()=>null,{attunedScope:scope}),/NATIVE_ATTUNED_RELAX_SPEC/);
+ const held={...spec,coachId:'carmen'};held.fields=nativeAttunedRelaxProtocolFields(held);
+ assert.throws(()=>createNativeRelaxRuntimeCapture('s',held,()=>null,{attunedScope:{...scope,coachId:'carmen'}}),/NATIVE_ATTUNED_RELAX_HELD/);
+ const es={...spec,locale:'es'};es.fields=nativeAttunedRelaxProtocolFields(es);
+ assert.throws(()=>createNativeRelaxRuntimeCapture('s',es,()=>null,{attunedScope:{...scope,locale:'es'}}),/NATIVE_ATTUNED_RELAX_HELD/);
+});
+
+test('Caesar accepts the actual voice choices he invites and a private scale read as digits',()=>{
+ for(const locale of ['ru','en']){
+  const ru=locale==='ru';
+  for(const [index,choice] of (ru?['наблюдение','решения','просто отдохнуть']:['monitoring','decisions','simply rest']).entries()){
+   const {s,cap,deliver,opening,say,rate}=make('caesar',locale,'express');
+   const warm=ru?'Понимаю вас. ':'I hear you. ';
+   deliver(opening(0));assert.ok(say(ru?'устал':'tired'));
+   deliver(warm+opening(1).replace(';',','));assert.ok(say(ru?'мне подходит':'sounds good'));
+   deliver(warm+opening(2));assert.ok(say(ru?'Давайте попробуем.':'Let’s try.'));
+   deliver(opening(3));assert.equal(say(ru?'решения или наблюдение':'monitoring or decisions'),null);
+   assert.equal(say(choice).rows.at(-1).value,s.choices[index].label);
+   deliver(opening(4).replace(ru?'нуля до десяти':'zero to ten',ru?'0 до 10':'0 to 10'));
+   assert.equal(cap.assessmentCheckpoint()?.target,index===2?'general':'focus:'+s.choices[index].id);
+   assert.equal(rate(6),true);assert.equal(cap.canPractice(),true);
+  }
+ }
+});
+
+test('only a sent, unverified application checkpoint may be repeated once after a silent turn',()=>{
+ for(const locale of ['ru','en']){
+  const {cap,opening,say,deliver}=make('caesar',locale,'express');
+  cap.startCue();cap.observe({turnComplete:true},1);
+  assert.equal(cap.currentCheckpoint(),'current_state');
+  assert.ok(cap.nextCorrection()?.realtimeInput.text.includes(opening(0)));
+  cap.observe({turnComplete:true},2);
+  assert.equal(cap.nextCorrection(),null);
+  assert.equal(say(locale==='ru'?'да':'yes'),null);
+  deliver(opening(0));assert.ok(say(locale==='ru'?'устал':'tired'));
+  assert.ok(cap.takeContinuation().realtimeInput.text.includes(opening(1)));
+  deliver(opening(1),{drain:false});
+  assert.equal(cap.nextCorrection(),null);
+  cap.playbackEnd();assert.ok(say(locale==='ru'?'да':'yes'));
+  assert.ok(cap.takeContinuation().realtimeInput.text.includes(opening(2)));
+  deliver(opening(2));assert.equal(say(locale==='ru'?'нет':'no'),null);
+  assert.match(cap.nextCorrection().realtimeInput.text,/accept the refusal/u);
+  assert.equal(cap.nextCorrection(),null);assert.equal(cap.canPractice(),false);
+ }
+});
+
+test('watchdog retries only a silent authorized beat and rechecks its actual remaining budget',()=>{
+ for(const mode of ['retry','late','cancelled','wrong']){
+  const {cap,s,deliver,opening,say,rate}=make('caesar','ru','express');
+  for(const [i,v] of ['устал','да','да','решения'].entries()){
+   deliver(opening(i));assert.ok(say(v));
+  }
+  deliver(opening(4));assert.ok(rate(null,true));cap.takeContinuation();
+  const p=cap.practicePacer,w=createNativePracticeCueWatchdog();
+  const cue=p.nextCue(1000,80,220);assert.ok(p.ownsCue(cue));
+  w.arm(cue,1000);assert.equal(p.retryAuthorized(cue,80,220),false);
+  p.observe({turnComplete:true,...(mode==='wrong'?{outputTranscription:{text:'Другая реплика'}}:{})},1200,80,220,false,true);
+  w.complete(1200);
+  const retry=w.poll(2100,true);
+  assert.equal(retry.cue,cue);
+  if(mode==='cancelled')p.reset();
+  assert.equal(p.retryAuthorized(structuredClone(cue),81,219),false);
+  assert.equal(p.retryAuthorized(cue,81,mode==='late'?60:219),mode==='retry');
+  assert.equal(p.retryAuthorized(cue,81,219),false);
+  if(mode==='retry'){
+   p.noteAudio();p.playbackStart(2500);
+   p.observe({outputTranscription:{text:s.beats[0].text},turnComplete:true},4100);
+   p.playbackEnd(7000);
+   assert.equal(p.quietRemainingMs(7000),s.beats[0].quietAfterMs);
+  }else{
+   assert.equal(cap.currentCheckpoint(),'return');
+   assert.equal(cap.snapshot().incompletePractice,true);
+  }
+ }
+});
+
+test('a guided live selection never falls back to the Daybook roster or grants a stale release',()=>{
+ const {cap,spec,deliver,opening,say,rate}=make('caesar','en','express');
+ for(const [i,v] of ['tired','yes','yes','decisions'].entries()){
+  deliver(opening(i));assert.ok(say(v));
+ }
+ deliver(opening(4));assert.ok(rate(null,true));cap.takeContinuation();
+ const guidedCue=cap.practicePacer.nextCue(1000,80,220);
+ const timing={guidedCue,elapsedSeconds:80,remainingSeconds:220};
+ const history={complete:true,discomfortPracticeIds:[]};
+ const gate=(patch={},memory=history)=>createExpressLivePracticeGate({spec:{...spec,...patch},capture:cap,memory});
+ assert.equal(gate()(timing),guidedCue);
+ for(const patch of [{releaseId:'legacy'},{version:'held'},{voicePlan:{durationSeconds:180}},{protocolSessionId:'anti_stress_mini_caesar'},{locale:'es'}]){
+  assert.equal(gate(patch)(timing),null);
+ }
+ for(const memory of [null,{...history,complete:false},{...history,discomfortPracticeIds:['express_relax_caesar']},
+  {...history,preferredPracticeIds:['unknown']},{...history,avoidRepeatPracticeIds:['express_relax_caesar']}]){
+  assert.equal(gate({},memory)(timing),null);
+ }
+ assert.equal(gate()({...timing,remainingSeconds:120}),null);
+ assert.equal(gate()({...timing,guidedCue:structuredClone(guidedCue)}),null);
+});
