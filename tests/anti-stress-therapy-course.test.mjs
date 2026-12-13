@@ -401,7 +401,10 @@ test('native practice pacing requires exact permission, real completed output an
  p.cancelActive();assert.equal(p.nextCue(65000,604),null)
  p.reset();offer();accept();p.playbackEnd(5000)
  p.observe({interrupted:true},6000,545);assert.equal(p.nextCue(35000,574),null)
- p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(35000,780),null)
+ p.reset();offer();accept();p.playbackEnd(5000);
+ // A missed practice deadline must return gently while the admitted session still has time.
+ const lateReturn=p.nextCue(242000,780);assert.match(lateReturn.realtimeInput.text,/return-to-the-room cue/);assert.equal(p.nextCue(243000,781),null)
+ p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(355000,895),null)
  p.reset();offer();p.observe({inputTranscription:{text:'Yes'},turnComplete:true},2000,541);assert.equal(p.nextCue(50000,588),null)
 })
 
@@ -1329,6 +1332,8 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  launch(false,null,'/chosen',relax)
  launch(true,null,null)
  launch(true,null,null,relax)
+ launch(true,null,lifeHref,life,{entryRecoveryVisible:true})
+ launch(true,null,lifeHref,life,{nativeOwnerPending:true})
  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])launch(true,session,'/chosen',relax,blocked)
  launch(true,null)
  launch(true,null,'/en/my-coach/programs/basic-coaching',{id:'dreams-coaching'})
