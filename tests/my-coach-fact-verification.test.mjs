@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {acquaintanceRecoveryChoices,beginPrivateCoachSalutation,privateCoachRecoveryText} from '../lib/coaching/coach-private-greeting.mjs'
+import {acquaintanceRecoveryChoices,beginPrivateCoachRecallSpeech,beginPrivateCoachSalutation,privateCoachRecoveryText} from '../lib/coaching/coach-private-greeting.mjs'
 import {coachOpeningProgress,coachSessionOpeningLine,coachSessionNameSalutation,COACH_OPENING_PUBLIC_IDS,coachExplicitNameCorrection,coachNameCorrectionDecision} from '../lib/coaching/coach-opening-protocol.mjs'
 import {coachSessionStateView} from '../lib/coaching/coach-session-state-view.mjs'
 import {coachConfirmedEvidence} from '../lib/coaching/director-evidence.mjs'
@@ -100,6 +100,47 @@ test('private Live salutation speaks only a matching local device voice, and can
  const muted=beginPrivateCoachSalutation({...options,muted:true})
  assert.equal(await muted.done,'text')
  assert.equal(sent.length,2)
+})
+
+test('a silent local greeting is cancelled before capture, but speech in progress keeps its full window',async()=>{
+ for(const entryRecall of [false,true]){
+  const timers=new Map(),events=[]
+  let utterance
+  const synthesis={getVoices:()=>[{localService:true,lang:'es-ES'}],
+   speak:u=>{utterance=u;events.push('queued')},cancel:()=>events.push('cancel')}
+  const options={text:'Hola.',locale:'es',entryRecall,synthesis,Utterance:class{},
+   schedule:(fn,ms)=>{timers.set(ms,fn);return ms},clear:ms=>timers.delete(ms)}
+  const stalled=beginPrivateCoachSalutation(options)
+  const limit=Math.min(...timers.keys())
+  assert.ok(limit>0&&limit<1000)
+  timers.get(limit)()
+  assert.equal(await stalled.done,'text')
+  stalled.cancel()
+  assert.deepEqual(events,['queued','cancel'])
+  assert.equal(timers.size,0)
+  assert.equal(utterance.onstart,null)
+  for(const state of ['speaking','pending','paused']){
+   const busy=beginPrivateCoachSalutation({...options,synthesis:{...synthesis,[state]:true}})
+   assert.equal(await busy.done,'text')
+   assert.deepEqual(events,['queued','cancel'])
+  }
+  for(const startEvent of [true,false]){
+   const active=beginPrivateCoachSalutation(options)
+   const late=timers.get(limit)
+   if(startEvent)utterance.onstart()
+   else synthesis.speaking=true
+   late()
+   assert.equal(events.filter(e=>e==='cancel').length,1)
+   assert.ok(timers.has(entryRecall?20000:6500))
+   utterance.onend()
+   assert.equal(await active.done,'spoken')
+   assert.equal(timers.size,0)
+   synthesis.speaking=false
+  }
+  const archive=beginPrivateCoachRecallSpeech(options)
+  assert.deepEqual([...timers.keys()],[120000])
+  archive.cancel()
+ }
 })
 
 import {coachProtocolSessionControlUtterance,coachProtocolEvidenceVeto} from '../lib/coaching/coach-protocol-relevance.mjs'

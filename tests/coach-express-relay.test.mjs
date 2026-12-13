@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import test from 'node:test'
+import {getCoachBiography} from '../lib/coaching/coach-biographies.mjs'
 import {readExpressEntry,bindExpressRelay} from '../lib/coaching/coach-express-relay.mjs'
 import {createExpressRelayClient,connectClarityBrowserRelay} from '../lib/coaching/clarity-relay-client.mjs'
 import {ANALYSIS_VOICE_CONNECTION_MS} from '../lib/coaching/express-analysis-voice-clock.mjs'
@@ -38,6 +39,7 @@ test('the first-party express relay forwards approved PCM, cues at 100s and forc
   assert.equal(provider.sent[0].setup.model,'models/fixture-audio')
   assert.equal(Object.hasOwn(provider.sent[0].setup,'sessionResumption'),false)
   assert.match(provider.sent[0].setup.systemInstruction.parts[0].text,/EXPRESS INTRO CHAT/)
+  assert.ok(provider.sent[0].setup.systemInstruction.parts[0].text.includes(getCoachBiography(selection.personaId).events[0][1]))
   assert.match(provider.sent[0].setup.systemInstruction.parts[0].text,/VOICE DELIVERY PROFILE[^\n]+mira-gemini-en/)
   assert.equal(provider.sent[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Sulafat')
   assert.deepEqual(provider.sent[0].setup.inputAudioTranscription,{languageCodes:['en-US']})
