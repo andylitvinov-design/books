@@ -564,7 +564,7 @@ async function verifyGenieRailArtwork(page,browserName,mode){
 // smaller prebuilt artwork; high density keeps the exact original image.
 async function verifyFeaturedCourseArtwork(page,browserName,dpr){
  for(const [id,source,hash] of [
-  ['bright-mind-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
+  ['dreams-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
   ['express-relax','reiki-approved-sunrise-v3.webp','9def1577e6b786de'],
  ]){
   const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();
