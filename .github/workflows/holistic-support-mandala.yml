@@ -691,8 +691,8 @@ jobs:
           ffprobe -hide_banner -version | head -n 1
       - name: Build exact voice release candidate
         run: |
-          # Same macOS runner; increase only the build worker's V8 heap, not the CI scope.
-          HH_FFMPEG_EXTERNAL_PATH="$(command -v ffmpeg)" NODE_OPTIONS=--max-old-space-size=3072 npm run build
+          # The full Next build exceeds the previous 3 GiB V8 heap on macOS.
+          HH_FFMPEG_EXTERNAL_PATH="$(command -v ffmpeg)" NODE_OPTIONS=--max-old-space-size=4096 npm run build
       # Reuse Playwright's version-pinned WebKit payload; encoded-media tests still execute.
       - name: Restore pinned Playwright WebKit browser
         uses: actions/cache@v4
