@@ -280,3 +280,38 @@ test('no ambiguous coach, fragment, wrong locale, wrong module or conflicting pr
   assert.equal(check(null,{id:'course',title:'Test',priceLabel:'Free',sessions:[lesson]}).href,null)
  }
 })
+
+import {portraitCoachChatHref} from '../lib/coaching/scenario-modules/smart-start.mjs'
+import {smartStartCatalog} from '../lib/coaching/smart-start-guide.mjs'
+
+test('Caesar and every current RU/EN coach use the common free five-minute portrait and Smart Start route',()=>{
+ for(const locale of ['ru','en','es'])for(const coachId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
+  const entry=coachCourseMenuEntries(locale,coachId,getVisibleCoachPrograms(locale).programs).find(e=>e.id==='express-relax')
+  const relaxHref=expressRelaxSessionHref(locale,coachId)
+  const args={locale,coachId,entry,relaxHref}
+  const row=smartStartCatalog(locale,coachId,null,{nativeOwner:true}).choices.find(c=>c.id==='express-relax')
+  if(locale!=='es'){
+   const url=new URL(relaxHref,'https://example.test')
+   assert.equal(url.pathname,'/'+locale+'/coaching/sessions')
+   assert.equal(url.searchParams.get('coach'),coachId)
+   assert.equal(url.searchParams.get('expressRelax'),coachId)
+   assert.equal(url.searchParams.has('coachFormat'),false)
+   assert.equal(row.href,relaxHref)
+   assert.equal(row.credits,0)
+   assert.equal(row.kind,'session')
+   assert.match(row.duration,/^5 /)
+  }else assert.equal(row.kind,'practice')
+  assert.equal(portraitCoachChatHref(args),relaxHref)
+  assert.equal(portraitCoachChatHref({...args,entry:{...entry,status:'Held'}}),null)
+  assert.equal(portraitCoachChatHref({...args,entry:{...entry,access:'paid'}}),null)
+  for(const wrong of ['/'+locale+'/coaching/sessions?coach='+coachId+'&coachFormat=express-relax',relaxHref+'&coach='+coachId,relaxHref+'&goalCourse=bad'])
+   assert.equal(portraitCoachChatHref({...args,relaxHref:wrong}),null)
+  const privateChoice=smartStartCatalog(locale,coachId,null,{nativeOwner:false}).choices.find(c=>c.id==='express-relax')
+  assert.equal(privateChoice.href,expressRelaxExercisesHref(locale,coachId))
+  if(coachId==='caesar')assert.equal(privateChoice.credits,null)
+ }
+ for(const [locale,coachId] of [['es','caesar'],['en','dion'],['ru','not-registered']]){
+  const entry={id:'express-relax',title:'Relax',program:{amount:0,available:true}}
+  assert.equal(portraitCoachChatHref({locale,coachId,entry,relaxHref:'/'+locale+'/coaching/sessions?coach='+coachId+'&expressRelax='+coachId}),null)
+ }
+})

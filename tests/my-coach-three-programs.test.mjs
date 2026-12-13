@@ -3,7 +3,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getVisibleCoachPrograms,getCoachProgramComparison,COACH_VISIBLE_PROGRAM_IDS} from '../lib/coach-program-comparison.mjs'
-import {EXPRESS_RELAX_LESSONS} from '../lib/coaching/express-relax.mjs'
 import {expressRelaxSessionHref} from '../lib/coaching/express-relax-completion.mjs'
 import {coachCourseLaunchHref,getCoachCourseLaunch,normalizeLaunchCoach} from '../lib/coach-course-launch.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
@@ -34,8 +33,8 @@ test('seven public products show owner-approved formats, preserve historical rou
  for(const lang of ['en','ru','es']){
   const {programs}=getVisibleCoachPrograms(lang)
   assert.deepEqual(programs.map(p=>p.id),COACH_VISIBLE_PROGRAM_IDS)
-  assert.deepEqual(programs.map(p=>p.count),[7,1,6,4,8,16,8])
-  assert.deepEqual(programs.map(p=>p.rows.length),[7,1,6,4,8,16,8])
+  assert.deepEqual(programs.map(p=>p.count),[lang==='es'?7:8,1,6,4,8,16,8])
+  assert.deepEqual(programs.map(p=>p.rows.length),[lang==='es'?7:8,1,6,4,8,16,8])
   assert.deepEqual(programs.map(p=>p.durationMinutes),[5,20,20,30,20,null,25])
   assert.deepEqual(programs.map(p=>p.amount),[0,0,10,50,20,0,40])
   assert.deepEqual(programs.map(p=>p.available),[true,true,false,false,false,true,false])
@@ -70,7 +69,7 @@ test('Express Relax preserves the chosen lesson through both start links without
  const select=Function('rows','coach','return '+expression)
  for(const lang of ['ru','en','es']){
   const {programs}=getVisibleCoachPrograms(lang)
-  const lessons=EXPRESS_RELAX_LESSONS.map(({coachId})=>({coachId,href:expressRelaxSessionHref(lang,coachId)}))
+  const lessons=programs.find(p=>p.id==='express-relax').rows.map(({coachId})=>({coachId,href:expressRelaxSessionHref(lang,coachId)}))
   const order=lessons.map(row=>row.coachId)
   for(const coach of order){
    const item=coachCourseMenuEntries(lang,coach,programs).find(row=>row.id==='express-relax')
@@ -81,7 +80,8 @@ test('Express Relax preserves the chosen lesson through both start links without
    assert.equal(href.searchParams.get('expressRelax'),coach)
    assert.ok(href.pathname.startsWith('/'+lang+'/'))
   }
-  for(const coach of [undefined,'caesar','not-a-coach',['harry','mira']])
+  assert.equal(order.includes('caesar'),lang!=='es')
+  for(const coach of [undefined,'not-a-coach',['harry','mira']])
    assert.equal(select(lessons,normalizeLaunchCoach(coach)),lessons[0])
   assert.deepEqual(lessons.map(row=>row.coachId),order)
  }
@@ -98,7 +98,7 @@ test('relaxation and psychosomatics courses reuse one mobile landing without cha
  const shared=read('course-landing.jsx'), css=read('course-landing.module.css')
  const express=read('express-relax-course.jsx'), deep=read('my-coach-course-launch.jsx'), psycho=read('psychosomatics-course-preview.jsx')
  for(const source of [express,deep,psycho,read('self-discovery-course.jsx'),read('inner-power-course.jsx')])assert.match(source,/<CourseLanding /)
- assert.ok(express.includes('EXPRESS_RELAX_LESSONS.map'))
+ assert.ok(express.includes('offer.rows.map'))
  assert.ok(express.includes('expressRelaxSessionHref(lang,row.coachId)'))
  assert.ok(express.includes('startHref={start.href}'))
  assert.ok(express.includes("startLabel={t.start+' · '+start.coachName}"))
@@ -212,7 +212,7 @@ test('coach course sheet has the seven owner-approved compact offers and fail-cl
    assert.match(rows[0].duration,/^20 /)
    assert.match(rows[1].duration,/^5 /)
    assert.equal(rows[1].title,programs.find(p=>p.id==='express-relax').title)
-   assert.deepEqual(rows.map(r=>r.count),[1,7,1,1,6,8,8,...additionalGuidedIds.map(()=>1),...STANDARD_SCENARIO_GROUP.sessions.map(()=>1),...STANDARD_PROGRAM_GROUPS.map(g=>g.sessions.length)])
+   assert.deepEqual(rows.map(r=>r.count),[1,lang==='es'?7:8,1,1,6,8,8,...additionalGuidedIds.map(()=>1),...STANDARD_SCENARIO_GROUP.sessions.map(()=>1),...STANDARD_PROGRAM_GROUPS.map(g=>g.sessions.length)])
    assert.ok(rows.every(r=>r.summary.split(' · ').length===3))
    assert.match(rows[2].duration,/^10–15 /)
    assert.equal(rows[2].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
