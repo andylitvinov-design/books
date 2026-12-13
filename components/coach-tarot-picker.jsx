@@ -1,11 +1,17 @@
 'use client'
 import {useEffect,useMemo,useState} from 'react'
-import {TAROT_CARDS,tarotDeckKey,validateTarotDeck,tarotSelection,tarotCardMatches,tarotPositions,tarotDiscussionDraft,tarotCheckpointAnswer,readTarotCheckpointAnswer,TAROT_DECKS} from '@/lib/coaching/coach-tarot-catalog.mjs'
+import {TAROT_CARDS,tarotDeckKey,validateTarotDeck,tarotSelection,tarotCardMatches,tarotPositions,tarotDiscussionDraft,tarotCheckpointAnswer,readTarotCheckpointAnswer,readTarotDiscussion,TAROT_DECKS} from '@/lib/coaching/coach-tarot-catalog.mjs'
+import illustratedDeck from '@/lib/coaching/coach-tarot-rws-1909.json'
 import styles from './coach-tarot-picker.module.css'
 const copy={
  ru:{title:'Карты Таро',deck:'Колода',count:'Количество',search:'Найти карту',all:'Все',major:'Старшие',wands:'Жезлы',cups:'Кубки',swords:'Мечи',pentacles:'Пентакли',close:'Свернуть',insert:'Вставить в диалог',hint:'Выберите конкретные карты. Коуч разберёт их символику, не предсказывая будущее.',loading:'Загружаем колоды…',error:'Колоды недоступны.',retry:'Повторить',empty:'Нет доступных колод',clear:'Сбросить выбор',noResults:'Карты не найдены',selected:'Выбрано'},
  en:{title:'Tarot cards',deck:'Deck',count:'Number of cards',search:'Find a card',all:'All',major:'Major',wands:'Wands',cups:'Cups',swords:'Swords',pentacles:'Pentacles',close:'Collapse',insert:'Add to conversation',hint:'Choose specific cards. Your coach will explore their symbolism, not predict the future.',loading:'Loading decks…',error:'Decks unavailable.',retry:'Try again',empty:'No available decks',clear:'Clear selection',noResults:'No matching cards',selected:'Selected'},
  es:{title:'Cartas del Tarot',deck:'Mazo',count:'Número de cartas',search:'Buscar carta',all:'Todas',major:'Mayores',wands:'Bastos',cups:'Copas',swords:'Espadas',pentacles:'Oros',close:'Minimizar',insert:'Añadir al diálogo',hint:'Elige cartas concretas. Tu coach explorará su simbolismo, sin predecir el futuro.',loading:'Cargando mazos…',error:'Mazos no disponibles.',retry:'Reintentar',empty:'No hay mazos disponibles',clear:'Borrar selección',noResults:'No se encontraron cartas',selected:'Elegidas'}
+}
+const topicCopy={
+ ru:{label:'Ваш вопрос',placeholder:'Что важно прояснить?',long:'Сократите вопрос, чтобы отправить расклад целиком.',missing:'Укажите вопрос, чтобы коуч связал с ним карты.',hint:'Нажмите на изображения в нужном порядке. Проверьте вопрос и отправьте расклад коучу.',zoom:'Рассмотреть',back:'К раскладу'},
+ en:{label:'Your question',placeholder:'What would you like to clarify?',long:'Shorten the question to send the whole spread.',missing:'Add a question for your coach to relate the cards to.',hint:'Tap the images in order. Check the question, then send the spread to your coach.',zoom:'Enlarge',back:'Back to spread'},
+ es:{label:'Tu pregunta',placeholder:'¿Qué quieres aclarar?',long:'Acorta la pregunta para enviar la tirada completa.',missing:'Añade una pregunta para que tu coach relacione las cartas con ella.',hint:'Toca las imágenes en orden. Revisa la pregunta y envía la tirada a tu coach.',zoom:'Ampliar',back:'Volver a la tirada'}
 }
 const groups=['all','major','wands','cups','swords','pentacles']
 const majors=['◈','✦','☽','❀','♜','✧','♡','◉','∞','☼','☸','⚖','◇','✿','◐','♢','▥','✶','☾','☀','♪','◎']
@@ -14,7 +20,8 @@ const ranks=['ace','two','three','four','five','six','seven','eight','nine','ten
 const roman=['0','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI']
 function CardFace({card,deck}){
  const image=deck.artwork?.[card.id]
- if(image)return <img className={styles.art} src={image.asset} alt="" loading="lazy" decoding="async"/>
+ const [failed,setFailed]=useState('')
+ if(image&&image.asset!==failed)return <img className={styles.art} src={image.asset} onError={()=>setFailed(image.asset)} alt="" loading="lazy" decoding="async"/>
  const night=deck.style==='night',major=card.arcana==='major',number=major?card.ordinal:ranks.indexOf(card.rank)+1
  const icon=major?majors[number]:suits[card.suit],label=major?roman[number]:number<=10?String(number):['P','N','Q','K'][number-11]
  const colors=night?{bg:'#143d3a',ink:'#e7d39e',inner:'#285956'}:{bg:'#fcf1d8',ink:'#27594b',inner:'#d7e1bf'}
@@ -27,7 +34,11 @@ function CardFace({card,deck}){
   <path d="M35 134h30" stroke={colors.ink}/>
  </svg>
 }
-function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,visible}){
+function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,visible,question,reading}){
+ const u=topicCopy[locale]||topicCopy.en
+ const [edit,setEdit]=useState(null),[zoom,setZoom]=useState(null)
+ const topic=edit?.source===question?edit.value:question
+ const needsTopic=reading&&purpose!=='checkpoint'
  const t=copy[locale]||copy.en
  const [catalog,setCatalog]=useState(null),[error,setError]=useState(false),[attempt,setAttempt]=useState(0),[key,setKey]=useState(''),[count,setCount]=useState(3),[selected,setSelected]=useState([]),[query,setQuery]=useState(''),[group,setGroup]=useState('all')
  useEffect(()=>{
@@ -36,40 +47,52 @@ function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,vis
    if(!res.ok)throw Error('catalog')
    const result=await res.json()
    if(!Array.isArray(result.decks)||result.decks.length>24||!result.decks.every(validateTarotDeck)||new Set(result.decks.map(d=>d.id)).size!==result.decks.length||result.decks.length&&!result.decks.some(d=>tarotDeckKey(d)===result.defaultKey))throw Error('catalog')
-   if(!ctrl.signal.aborted){setCatalog(result);setKey(result.defaultKey||'');setError(false)}
+   if(!ctrl.signal.aborted){setCatalog(result)
+    const preferred=reading&&result.decks.find(d=>d.style==='image'&&tarotDeckKey(d)===tarotDeckKey(illustratedDeck))
+    setKey(preferred?tarotDeckKey(preferred):result.defaultKey||'');setError(false)}
   }).catch(()=>{if(!ctrl.signal.aborted)setError(true)})
   return ()=>ctrl.abort()
- },[accountId,attempt])
+ },[accountId,attempt,reading])
  const deck=catalog?.decks.find(d=>tarotDeckKey(d)===key)
  const cards=useMemo(()=>TAROT_CARDS.filter(c=>(group==='all'||(group==='major'?c.arcana==='major':c.suit===group))&&tarotCardMatches(c,query,locale)),[group,query,locale])
- const message=deck?(purpose==='checkpoint'?tarotCheckpointAnswer:tarotDiscussionDraft)({deck,selected,count,locale}):null
+ const topicPresent=/[\p{L}\p{N}]/u.test(topic)
+ const message=deck&&(!needsTopic||topicPresent)?(purpose==='checkpoint'?tarotCheckpointAnswer:tarotDiscussionDraft)({deck,selected,count,locale,question:topic}):null
  const meaningLabel=({ru:'Традиционная символика',en:'Traditional symbolism',es:'Simbolismo tradicional'})[locale]
  const insertLabel=purpose==='checkpoint'?({ru:'Использовать выбранные карты',en:'Use selected cards',es:'Usar cartas elegidas'})[locale]:t.insert
  return <section className={styles.panel} data-coach-tarot-picker data-placement={placement} hidden={!visible} aria-label={t.title}>
   <header><strong>{t.title}</strong><button type="button" aria-label={t.close} onClick={onClose}>×</button></header>
   {error?<div role="status">{t.error} <button type="button" onClick={()=>{setError(false);setCatalog(null);setSelected([]);setAttempt(v=>v+1)}}>{t.retry}</button></div>:!catalog?<p role="status">{t.loading}</p>:!deck?<p>{t.empty}</p>:<>
-   <div className={styles.controls}><label>{t.deck}<select value={key} disabled={disabled} onChange={e=>{setKey(e.target.value);setSelected([])}}>{catalog.decks.map(d=><option key={tarotDeckKey(d)} value={tarotDeckKey(d)}>{d.title[locale]}</option>)}</select></label><label>{t.count}<select value={count} disabled={disabled} onChange={e=>{setCount(Number(e.target.value));setSelected([])}}>{[1,3,5].map(n=><option key={n} value={n}>{n}</option>)}</select></label></div>
-   <p className={styles.hint}>{t.hint}</p>
+   <div className={styles.controls}><label>{t.deck}<select value={key} disabled={disabled} onChange={e=>{setKey(e.target.value);setSelected([]);setZoom(null)}}>{catalog.decks.map(d=><option key={tarotDeckKey(d)} value={tarotDeckKey(d)}>{d.title[locale]}</option>)}</select></label><label>{t.count}<select value={count} disabled={disabled} onChange={e=>{setCount(Number(e.target.value));setSelected([]);setZoom(null)}}>{[1,3,5].map(n=><option key={n} value={n}>{n}</option>)}</select></label></div>
+   {needsTopic&&<label className={styles.topic}>{u.label}<input type="text" value={topic} maxLength={1200} disabled={disabled} placeholder={u.placeholder} onChange={e=>setEdit({source:question,value:e.target.value})}/></label>}
+   <p className={styles.hint}>{needsTopic?u.hint:t.hint}</p>
    <div className={styles.filters}>{groups.map(g=><button key={g} type="button" aria-pressed={g===group} onClick={()=>setGroup(g)}>{t[g]}</button>)}</div>
-   <input type="search" aria-label={t.search} placeholder={t.search} value={query} onChange={e=>setQuery(e.target.value)}/>
-   <div className={styles.selected} aria-live="polite"><span>{t.selected} {selected.length}/{count}</span>{selected.length>0&&<button type="button" disabled={disabled} onClick={()=>setSelected([])}>{t.clear}</button>}</div>
-   {selected.length>0&&<div className={styles.chosen}>{selected.map((id,i)=>{const c=TAROT_CARDS.find(x=>x.id===id);return <button key={id} type="button" disabled={disabled} onClick={()=>setSelected(old=>tarotSelection(old,id,count)||old)}><small>{tarotPositions(locale,count)[i]}</small><CardFace card={c} deck={deck}/><span>{c.title[locale]} ×</span></button>})}</div>}
-   <div className={styles.grid}>{cards.map(c=>{const index=selected.indexOf(c.id);return <button type="button" key={c.id} disabled={disabled||index<0&&selected.length===count} aria-pressed={index>=0} aria-label={c.title[locale]} onClick={()=>setSelected(old=>tarotSelection(old,c.id,count)||old)}><CardFace card={c} deck={deck}/><span>{c.title[locale]}</span>{index>=0&&<b>{index+1}</b>}</button>})}{!cards.length&&<p>{t.noResults}</p>}</div>
+   <input type="search" onKeyDown={e=>{if(e.key==='Enter')e.preventDefault()}} aria-label={t.search} placeholder={t.search} value={query} onChange={e=>setQuery(e.target.value)}/>
+   <div className={styles.selected} aria-live="polite"><span>{t.selected} {selected.length}/{count}</span>{selected.length>0&&<button type="button" disabled={disabled} onClick={()=>{setSelected([]);setZoom(null)}}>{t.clear}</button>}</div>
+   {selected.length>0&&<div className={styles.chosen}>{selected.map((id,i)=>{
+     const c=TAROT_CARDS.find(x=>x.id===id)
+     return <div key={id}>
+       <button type="button" aria-label={u.zoom+' · '+c.title[locale]} onClick={()=>setZoom(c)}><small>{tarotPositions(locale,count)[i]}</small><CardFace card={c} deck={deck}/></button>
+       <button type="button" disabled={disabled} onClick={()=>{setSelected(old=>tarotSelection(old,id,count)||old);setZoom(null)}}>{c.title[locale]} ×</button>
+     </div>
+   })}</div>}
+   {zoom&&<button type="button" className={styles.zoom} onClick={()=>setZoom(null)}>{zoom.title[locale]}<CardFace card={zoom} deck={deck}/>{u.back}</button>}
+   <div className={styles.grid}>{cards.map(c=>{const index=selected.indexOf(c.id);return <button type="button" key={c.id} disabled={disabled||index<0&&selected.length===count} aria-pressed={index>=0} aria-label={c.title[locale]} onClick={()=>{setSelected(old=>tarotSelection(old,c.id,count)||old);setZoom(null)}}><CardFace card={c} deck={deck}/><span>{c.title[locale]}</span>{index>=0&&<b>{index+1}</b>}</button>})}{!cards.length&&<p>{t.noResults}</p>}</div>
    {selected.length===count&&<details className={styles.meanings}><summary>{meaningLabel}</summary>{selected.map((id,i)=>{const c=TAROT_CARDS.find(x=>x.id===id);return <p key={id}><strong>{tarotPositions(locale,count)[i]} · {c.title[locale]}</strong> — {c.meaning[locale]}</p>})}</details>}
+   {needsTopic&&selected.length===count&&!message&&<p role="status">{topicPresent?u.long:u.missing}</p>}
    <button className={styles.submit} type="button" disabled={disabled||!message} onClick={()=>{if(message&&onDraft(message)===true)onClose()}}>{insertLabel}</button>
   </>}
  </section>
 }
-export default function CoachTarotLauncher({accountId,locale='en',disabled=false,onDraft,placement='inline',purpose='dialogue'}){
+export default function CoachTarotLauncher({accountId,locale='en',disabled=false,onDraft,placement='inline',purpose='dialogue',question='',reading=false}){
  const [open,setOpen]=useState(false),[opened,setOpened]=useState(false),t=copy[locale]||copy.en
- return <><button type="button" className={styles.launcher} data-coach-tarot-entry disabled={disabled} aria-expanded={open} onClick={()=>{setOpened(true);setOpen(v=>!v)}}>{t.title}</button>{opened&&<Picker accountId={accountId} locale={locale} disabled={disabled} onDraft={onDraft} onClose={()=>setOpen(false)} placement={placement} purpose={purpose} visible={open}/>}</>
+ return <><button type="button" className={styles.launcher} data-coach-tarot-entry data-placement={placement} data-reading={reading} disabled={disabled} aria-expanded={open} onClick={()=>{setOpened(true);setOpen(v=>!v)}}>{t.title}</button>{opened&&<Picker accountId={accountId} locale={locale} disabled={disabled} onDraft={onDraft} onClose={()=>setOpen(false)} question={question} reading={reading} placement={reading?'dock':placement} purpose={purpose} visible={open}/>}</>
 }
 // Only render exact reviewed client choices. Retain the recorded deck identity;
 // never substitute a newer edition or claim an unverified artwork is historical.
 export function CoachTarotConfirmedSelection({rows,fieldId,locale='en'}){
  const row=typeof fieldId==='string'&&Array.isArray(rows)?rows.find(r=>r.id===fieldId&&r.status==='confirmed'):null
- const result=readTarotCheckpointAnswer(row?.quote,locale)
+ const result=readTarotCheckpointAnswer(row?.quote,locale)||readTarotDiscussion(row?.quote,locale)?.selection
  if(!result)return null
- const deck=TAROT_DECKS.find(d=>d.id===result.deckId&&d.version===result.deckVersion)
+ const deck=[...TAROT_DECKS,illustratedDeck].find(d=>d.id===result.deckId&&d.version===result.deckVersion)
  return <section className={styles.confirmed} data-coach-tarot-confirmed><strong>{({ru:'Подтверждённый выбор карт',en:'Confirmed card choice',es:'Elección de cartas confirmada'})[locale]}</strong><small>{result.deckId}@{result.deckVersion}</small><div className={styles.confirmedGrid}>{result.cards.map(c=><figure key={c.id}>{deck&&<CardFace card={TAROT_CARDS.find(x=>x.id===c.id)} deck={deck}/>}<figcaption><small>{c.position}</small><br/>{c.title}</figcaption></figure>)}</div></section>
 }
