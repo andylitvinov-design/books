@@ -1,3 +1,4 @@
+import {profileMeditations} from '@/lib/coaching/coach-profile-meditations.mjs'
 import {notFound} from 'next/navigation'
 import MyCoachSocialProfile from '@/components/my-coach-social-profile'
 import {getPublicCoachProfile} from '@/lib/coaching/coach-profile-data.mjs'
@@ -14,5 +15,5 @@ export default async function CoachProfilePage({params}){
  const {locale,coachId}=await params
  const p=getPublicCoachProfile(locale,coachId)
  if(!p)notFound()
- return <MyCoachSocialProfile key={locale+':'+coachId} locale={locale} profile={p}/>
+ return <MyCoachSocialProfile key={locale+':'+coachId} locale={locale} profile={{...p,meditations:profileMeditations(locale,coachId)}}/>
 }
