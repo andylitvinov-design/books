@@ -35,6 +35,6 @@ test('only the passive public hero waits; poster, selected coach, greeting and l
  assert.ok(source.includes("const deferPassiveHero=context==='hero'&&deferHiddenHeroMedia&&!pilotActivated"));
  assert.ok(source.includes('(!deferPassiveHero||publicHeroPaintReady)&&'));
  assert.ok(source.includes('return schedulePublicHeroMotionAfterPaint(window,document,()=>setPublicHeroPaintReady(true))'));
- assert.ok(source.includes('{requestPoster&&<img src={poster}'));
- assert.ok(!source.includes('publicHeroPaintReady&&<img'));
+ assert.match(source,/\{requestPoster&&(?:poster&&)?<img src=\{poster\}/,'the SSR poster must not wait for passive motion');
+ assert.doesNotMatch(source,/\{[^}\n]*publicHeroPaintReady[^}\n]*<img\b/,'no image may be gated by passive video readiness');
 });
