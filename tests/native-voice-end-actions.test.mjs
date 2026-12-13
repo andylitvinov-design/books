@@ -392,7 +392,7 @@ test('ending a previous coach clears the exact mounted switch prompt immediately
 test('Express practice end action stays on the exact current coach and all navigation remains save gated',async()=>{
  const {expressRelaxPracticeCourseHref}=await import('../lib/coaching/express-relax-completion.mjs')
  const choose=native.slice(native.indexOf(' async function chooseEndAction('),native.indexOf(' // Stop publishes the final snapshot'))
- const make=new Function('phase','mini','locale','spec','personaId','nextLessonCoachId','expressRelaxPracticeCourseHref','reviewBeforeLeave','endBusyRef','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window',choose+';return chooseEndAction')
+ const make=new Function('active','phase','mini','locale','spec','personaId','nextLessonCoachId','expressRelaxPracticeCourseHref','reviewBeforeLeave','endBusyRef','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window',choose+';return chooseEndAction')
  for(const lang of ['ru','en','es']){
   const practice='/'+lang+'/app/daybook?program=express-relax&coachId=genie'
   const reports='/'+lang+'/app/daybook?program=express-relax&view=reports'
@@ -406,13 +406,27 @@ test('Express practice end action stays on the exact current coach and all navig
    {action:'exercises',mini:true,next:'genie',other:true,expected:null},
    {action:'exercises',mini:true,next:'genie',review:true,expected:null},
    {action:'exercises',mini:true,next:'genie',saveError:true,expected:null},
-   {action:'exercises',mini:true,next:'genie',rawError:true,expected:null}
+   {action:'exercises',mini:true,next:'genie',rawError:true,expected:null},
+   {action:'exercises',mini:true,next:'genie',active:true,expected:null},
+   {action:'exercises',mini:true,next:'genie',closing:true,expected:practice},
+   {action:'exercises',mini:true,next:'genie',closing:true,replaceView:true,expected:null},
+   {action:'exercises',mini:true,next:'genie',closing:true,activeAfterClose:true,expected:null}
   ]){
-   const events=[],viewRef={current:{}},spec={protocolCourseId:'express-relax',coachId:row.other?'mira':'genie'}
-   const fn=make('ended',row.mini,lang,spec,'genie',row.next,expressRelaxPracticeCourseHref,()=>{events.push('review');return Boolean(row.review)},{current:false},()=>{},()=>{},v=>{if(v)events.push('error')},viewRef,async()=>{events.push('reviewed');return !row.saveError},'owner',new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},async()=>{events.push('draft');return true},async()=>{events.push('outbox');return {blocked:row.rawError?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}})
-   await fn(row.action)
-   if(row.expected)assert.deepEqual(events,['review','reviewed','draft','outbox',row.expected])
-   else {assert.ok(!events.some(event=>event.startsWith('/')));if(row.review)assert.deepEqual(events,['review']);if(row.saveError)assert.deepEqual(events,['review','reviewed','error']);if(row.rawError)assert.deepEqual(events,['review','reviewed','draft','outbox','error'])}
+   const events=[],viewRef={current:{}},active={current:row.active?{}:null},spec={protocolCourseId:'express-relax',coachId:row.other?'mira':'genie'}
+   let settleClose
+   if(row.closing)viewRef.current.relayClosing=new Promise(resolve=>{settleClose=resolve})
+   const fn=make(active,'ended',row.mini,lang,spec,'genie',row.next,expressRelaxPracticeCourseHref,()=>{events.push('review');return Boolean(row.review)},{current:false},()=>{},()=>{},v=>{if(v)events.push('error')},viewRef,async()=>{events.push('reviewed');return !row.saveError},'owner',new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},async()=>{events.push('draft');return true},async()=>{events.push('outbox');return {blocked:row.rawError?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}})
+   const navigating=fn(row.action)
+   if(row.closing){
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.deepEqual(events,['review','reviewed','draft','outbox'])
+    if(row.replaceView)viewRef.current={}
+    if(row.activeAfterClose)active.current={}
+    events.push('relay-close');settleClose(true)
+   }
+   await navigating
+   if(row.expected)assert.deepEqual(events,['review','reviewed','draft','outbox',...(row.closing?['relay-close']:[]),row.expected])
+   else {assert.ok(!events.some(event=>event.startsWith('/')));if(row.review)assert.deepEqual(events,['review']);if(row.saveError)assert.deepEqual(events,['review','reviewed','error']);if(row.rawError)assert.deepEqual(events,['review','reviewed','draft','outbox','error']);if(row.active)assert.deepEqual(events,['review','reviewed','draft','outbox']);if(row.replaceView||row.activeAfterClose)assert.deepEqual(events,['review','reviewed','draft','outbox','relay-close'])}
   }
  }
 })
