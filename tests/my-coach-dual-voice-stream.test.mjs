@@ -1,3 +1,5 @@
+import {standardScenarioTopic} from '../lib/coaching/standard-scenario-public.mjs'
+import {thematicScenarioVersion} from '../lib/coaching/session-blueprint.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -94,6 +96,7 @@ test('registered coaches and course prompts fit the existing Groq text and strea
       for (const courseSessionId of sessions) {
         const { input, persona } = normalizeGenerativeCoachInput({
           personaId, locale, courseSessionId, consent: true, turns: [],
+          ...(standardScenarioTopic(courseSessionId)?{courseScenarioVersion:thematicScenarioVersion(courseSessionId)}:{}),
           message: clientTurns[locale], voiceTurn: true,
         })
         const directive = coachSessionDirective(input, persona)

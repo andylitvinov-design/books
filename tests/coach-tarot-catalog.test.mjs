@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {TAROT_CARDS,TAROT_DECKS,validateTarotDeck,normalizeTarotDeckRows,tarotDeckKey,bundledTarotDecks,tarotSelection,tarotCardMatches,tarotDiscussionDraft,tarotPositions} from '../lib/coaching/coach-tarot-catalog.mjs'
+import {TAROT_CARDS,TAROT_DECKS,validateTarotDeck,normalizeTarotDeckRows,tarotDeckKey,bundledTarotDecks,tarotSelection,tarotCardMatches,tarotDiscussionDraft,tarotPositions,tarotCheckpointAnswer,readTarotCheckpointAnswer} from '../lib/coaching/coach-tarot-catalog.mjs'
 test('78 canonical cards and two versioned graphic editions',()=>{
  assert.equal(TAROT_CARDS.length,78);assert.equal(new Set(TAROT_CARDS.map(c=>c.id)).size,78)
  assert.equal(TAROT_CARDS.filter(c=>c.arcana==='major').length,22)
@@ -29,4 +29,20 @@ test('direct choice, ordered localized positions and no duplicate or invented ca
  for(const locale of ['ru','en','es']){const text=tarotDiscussionDraft({deck:TAROT_DECKS[0],selected:ids,count:3,locale});assert.ok(text&&text.length<=1200);assert.ok(text.includes(tarotPositions(locale,3)[0]));assert.ok(text.indexOf(ids[0])<text.indexOf(ids[1]));assert.ok(text.indexOf(ids[1])<text.indexOf(ids[2]));assert.ok(text.includes('hh-symbolic-light@1'))}
  assert.equal(tarotDiscussionDraft({deck:TAROT_DECKS[0],selected:[ids[0],ids[0],ids[2]],count:3,locale:'ru'}),null)
  assert.ok(tarotCardMatches(TAROT_CARDS.find(c=>c.id==='tarot.moon'),'луна','ru'))
+})
+
+test('literal ordered checkpoint selection round trips without claiming card meanings as client evidence',()=>{
+ const cards=['tarot.moon','tarot.swords-two','tarot.star']
+ for(const locale of ['ru','en','es']){
+  const answer=tarotCheckpointAnswer({deck:TAROT_DECKS[1],selected:cards,count:3,locale})
+  assert.ok(answer&&answer.length<=900)
+  assert.ok(answer.includes('hh-symbolic-night@1'))
+  assert.ok(!answer.includes(TAROT_CARDS.find(c=>c.id===cards[0]).meaning[locale]))
+  const projection=readTarotCheckpointAnswer(answer,locale)
+  assert.deepEqual(projection.cards.map(c=>c.id),cards)
+  assert.equal(projection.deckVersion,1)
+  assert.equal(readTarotCheckpointAnswer(answer.replace('tarot.moon','tarot.sun'),locale),null)
+  assert.equal(readTarotCheckpointAnswer(answer+'; '+answer.split('; ')[1],locale),null)
+  assert.equal(tarotCheckpointAnswer({deck:TAROT_DECKS[1],selected:[cards[0],cards[0],cards[2]],count:3,locale}),null)
+ }
 })
