@@ -4,7 +4,6 @@ import MyCoachSmartGuide,{smartGuideLabels} from './my-coach-smart-guide'
 import {ArrowLeft,ChevronRight} from 'lucide-react'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {smartStartCopy,smartStartHistory,smartStartRankedOptions,smartStartTextSelection} from '@/lib/coaching/scenario-modules/smart-start.mjs'
-import {coachCreditLabel,coachCreditDetail} from '@/lib/coaching/coach-credit-tariff.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-public.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {expressRelaxSessionHref,expressRelaxExercisesHref} from '@/lib/coaching/express-relax-completion.mjs'
@@ -75,7 +74,7 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
  const visibleGroups=programTree.map(group=>({...group,programs:group.programs.filter(program=>
    direction==='all'||program.options.some(row=>rows.includes(row)&&row.href&&row!==suggestion)
  )})).filter(group=>group.programs.length)
- const summary=row=>[row.duration,row.kind==='written-analysis'?w.written:row.kind!=='session'?w.self:null,coachCreditLabel(row.tariff,lang),!row.href?row.status||w.unavailable:null].filter(Boolean).join(' · ')
+ const summary=row=>[row.duration,row.kind==='written-analysis'?w.written:row.kind!=='session'?w.self:null,row.price.detail,!row.href?row.status||w.unavailable:null].filter(Boolean).join(' · ')
  const voiceLaunch=chosen&&voiceStartNotice&&canStartVoice?.(chosen)
  const primary=chosen?.kind==='written-analysis'?w.analysis:chosen?.kind==='practice'?w.practice:chosen?.kind==='self-guided'?w.study:voiceLaunch?actions.other:chosen?.sessionId?actions.start:w.start
  const step=chosen?'confirm':direction==='both'?'clarify':direction?'choose':'intent'
@@ -120,7 +119,7 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
       {step==='choose'&&<p style={{margin:0}}>{direction==='all'?w.choose:!suggestion?w.empty:direction==='relax'?w.rest:w.aim}</p>}
       {chosen&&<><strong>{chosen.title}</strong><p style={{margin:0}}>{chosen.description}</p>
        {chosen.kind==='practice'&&<p style={{margin:0}}>{w.offline}</p>}
-       <p style={{margin:0}}>{chosen.duration}{chosen.duration?' · ':''}{coachCreditDetail(chosen.tariff,lang)}</p>
+       <p style={{margin:0}}>{[chosen.duration,chosen.price.detail].filter(Boolean).join(' · ')}</p>
        {chosen.href&&chosen.kind==='session'&&<p style={{margin:0}}>{actions.clock} {c.confirm}</p>}
        {!chosen.href&&<p role="status">{chosen.status||w.unavailable}</p>}</>}
     </div>
@@ -139,7 +138,7 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
       {visibleGroups.map(group=><section key={group.id} data-smart-start-category={group.id} style={{display:'grid',gap:5}}><strong>{group.title}</strong>{group.programs.map(program=>{
        const expanded=expandedProgram===program.id,hasPlan=program.sections.length>0||program.options.length>1
        return <div key={program.id} data-smart-start-program={program.id}>
-        <button type="button" className={styles.topicChoice} aria-expanded={hasPlan?expanded:undefined} onClick={()=>hasPlan?setExpandedProgram(expanded?null:program.id):setPicked(program.options[0])}><span style={{textAlign:'start',minWidth:0}}>{program.title}<br/><small>{program.options.length===1?summary(program.options[0]):coachCreditLabel(program.tariff,lang)}</small></span><ChevronRight size={18} aria-hidden="true"/></button>
+        <button type="button" className={styles.topicChoice} aria-expanded={hasPlan?expanded:undefined} onClick={()=>hasPlan?setExpandedProgram(expanded?null:program.id):setPicked(program.options[0])}><span style={{textAlign:'start',minWidth:0}}>{program.title}<br/><small>{program.options.length===1?summary(program.options[0]):program.price.detail}</small></span><ChevronRight size={18} aria-hidden="true"/></button>
         {expanded&&<div style={{display:'grid',gap:6,padding:'4px 12px 10px',fontSize:14,overflowWrap:'anywhere'}}>
          {program.options.map(row=><button key={row.id+':'+(row.sessionId||'')} type="button" className={styles.topicChoice} data-smart-start-option={row.sessionId||row.id} onClick={()=>setPicked(row)}><span>{program.options.length===1?w.chooseProgram:row.title}<br/><small>{summary(row)}</small></span></button>)}
          {program.sections.length>0&&<details><summary>{w.plan}</summary>{program.sections.map((section,i)=><div key={section.id+':'+i} style={{margin:'7px 0'}}><strong>{section.title||w.plan}{section.status==='planned'?' · '+w.planned:''}{section.durationMinutes?' · '+section.durationMinutes+' '+(lang==='ru'?'мин':'min'):''}</strong>{section.lessons.map((lesson,j)=><p key={(lesson.id||'lesson')+':'+j} style={{margin:'4px 0'}}>{j+1}. {lesson.title}</p>)}</div>)}</details>}
