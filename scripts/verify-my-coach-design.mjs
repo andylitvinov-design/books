@@ -57,7 +57,7 @@ try {
       const compact = viewport.height < 781
       const mobile = viewport.width <= 540
       const context = await browser.newContext({
-        viewport, deviceScaleFactor: 1, isMobile: mobile,
+        viewport, deviceScaleFactor: mobile && compact ? 3 : 1, isMobile: mobile,
         hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: 'block',
       })
       try {
@@ -133,6 +133,7 @@ try {
         }
         if (compact) {
           await verifyCompactPortrait(page, root, id)
+          await verifyHarryFullWidth(page, root, id)
           console.log(id + ' compact portrait geometry PASS')
           await verifyEditorialShortcuts(root)
           if(!capture)await verifyNewsFeed(page,root,locale)
@@ -361,6 +362,68 @@ async function verifyCompactPortrait(page, root, id) {
     console.log(id + ' first-fold geometry: ' + before.hero.height + ' → ' + actual.hero.height + ' CSS px')
   } finally {
     await previous.evaluate(node => node.remove())
+  }
+}
+
+// Exercise actual coach selection on compact Retina screens without changing the approved default-Mira baseline.
+async function verifyHarryFullWidth(page, root, id) {
+  const rail = root.locator('[data-my-coach-rail]')
+  const previous = await rail.locator('button[aria-pressed="true"] [data-persona]').getAttribute('data-persona')
+  const choose = persona => rail.locator('button:has([data-persona="' + persona + '"])')
+  try {
+    await choose('harry').click()
+    const hero = root.locator('[data-my-coach-hero="harry"]')
+    await hero.waitFor({ state: 'visible' })
+    await hero.locator('[data-coach-motion-context="hero"] img').first().evaluate(img => img.decode())
+    await page.evaluate(async () => {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    const measure = () => hero.evaluate(node => {
+      const panel = node.querySelector('[data-persona="harry"]')
+      const media = panel.querySelector('[data-coach-motion-context="hero"]')
+      const action = node.querySelector('[data-my-coach-hero-start]')
+      const h = node.getBoundingClientRect(), p = panel.getBoundingClientRect(), m = media.getBoundingClientRect(), a = action.getBoundingClientRect()
+      return {
+        dpr: devicePixelRatio, width: h.width, left: p.left - h.left, right: h.right - p.right,
+        mediaLeft: m.left - p.left, mediaRight: p.right - m.right,
+        mediaBottom: m.bottom, actionTop: a.top, actionHeight: a.height,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        backgroundFit: getComputedStyle(panel).backgroundSize,
+        backgroundPosition: getComputedStyle(panel).backgroundPosition,
+        sources: [...media.querySelectorAll('img,video')].map(el => {
+          const b = el.getBoundingClientRect(), css = getComputedStyle(el)
+          return { tag: el.tagName, display: css.display, fit: css.objectFit, position: css.objectPosition,
+            left: b.left - m.left, right: m.right - b.right, width: b.width, height: b.height,
+            decoded: el.tagName !== 'IMG' || el.naturalWidth > 0 }
+        })
+      }
+    })
+    const fits = m => m.dpr >= 3 && m.left >= -1 && m.left <= 3 && m.right >= -1 && m.right <= 3 &&
+      Math.abs(m.mediaLeft) <= 1 && Math.abs(m.mediaRight) <= 1 && m.mediaBottom <= m.actionTop + 2 &&
+      m.actionHeight >= 44 && m.overflow <= 1 && m.backgroundFit === 'cover' &&
+      ['50% 12%', '50% 20%'].includes(m.backgroundPosition) &&
+      m.sources.some(s => s.tag === 'IMG' && s.decoded && s.width > 0 && s.height > 0) &&
+      m.sources.every(s => s.fit === 'cover' && s.position === m.backgroundPosition &&
+        (s.display === 'none' || (s.width > 0 && s.height > 0 && Math.abs(s.left) <= 1 && Math.abs(s.right) <= 1)))
+    const actual = await measure()
+    assert.ok(fits(actual), id + ' Harry photo/video fill both card edges with a centered, aspect-preserving crop: ' + JSON.stringify(actual))
+    const cap = await hero.locator('[data-persona="harry"]').evaluate(el => {
+      const saved = el.style.cssText
+      el.style.setProperty('width', 'min(100%,256px)', 'important')
+      el.style.setProperty('max-width', '256px', 'important')
+      return saved
+    })
+    try {
+      assert.ok(!fits(await measure()), id + ' old 256px cap must fail the Harry full-width contract')
+    } finally {
+      await hero.locator('[data-persona="harry"]').evaluate((el, saved) => { el.style.cssText = saved }, cap)
+    }
+    console.log(id + ' Harry full-width Retina geometry PASS')
+  } finally {
+    if (previous && previous !== 'harry') await choose(previous).click()
+    await rail.evaluate(el => { el.scrollLeft = 0 })
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   }
 }
 
