@@ -121,7 +121,7 @@ test('compact course direction cards preserve canonical landing links and access
   assert.equal(featuredOptions[0].title,title)
   assert.equal(catalogCourseHref(featuredOptions[0],'harry'),'/'+locale+'/coaching/intake?express=1&coach=harry')
   assert.equal(select(featuredOptions,'all'),featuredOptions,'Discovery follows the current compact menu')
-  assert.deepEqual(featuredOptions.map(p=>p.menuId),COACH_MENU_IDS)
+  assert.deepEqual(featuredOptions.map(p=>p.menuId),[...COACH_MENU_IDS,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
   assert.ok(courseOptions.some(p=>p.id==='personality-assessment')&&courseOptions.some(p=>p.id==='bright-mind-coaching'),'Full canonical catalog is retained')
   for(const mode of ['relax','business','love']){
    const visible=select(featuredOptions,mode)
@@ -162,14 +162,15 @@ test('homepage discovery derives all seven current titles and exact coach links 
  for(const lang of ['en','ru','es']){
   const {featuredOptions}=getMyCoachCatalogData(lang)
   const {programs}=getVisibleCoachPrograms(lang)
-  assert.deepEqual(featuredOptions.map(p=>p.menuId),COACH_MENU_IDS)
+  assert.deepEqual(featuredOptions.map(p=>p.menuId),[...COACH_MENU_IDS,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
   for(const coach of ['mira','max','sofia','alex','merlin','harry','genie','caesar']){
    const rows=coachCourseMenuEntries(lang,coach,programs)
    for(const p of featuredOptions){
     const row=rows.find(item=>item.id===p.menuId)
     assert.ok(row)
     assert.equal(p.title,row.title)
-    assert.equal(p.price,row.price)
+    assert.equal(p.coachPrices[coach],row.price)
+    if(coach==='mira')assert.equal(p.price,row.price)
     assert.equal(p.sessionSummary,row.summary.split(' · ').slice(0,2).join(' · '))
     assert.equal(catalogCourseHref(p,coach),row.href)
     assert.equal(p.coachStatuses[coach],row.status)
@@ -178,6 +179,12 @@ test('homepage discovery derives all seven current titles and exact coach links 
   const [express,,meditation,life]=featuredOptions
   assert.equal(express.selectable,false)
   assert.equal(catalogCourseHref(express,'caesar'),null)
+  assert.equal(express.coachPrices.caesar,null)
+  const tarot=featuredOptions.find(p=>p.menuId==='module_tarot_session_v1')
+  assert.ok(tarot)
+  assert.equal(tarot.selectable,false)
+  assert.equal(catalogCourseHref(tarot,'alex'),'/'+lang+'/coaching/sessions?coach=alex&goalCourse=module_tarot_session_v1')
+  assert.equal(featuredOptions.filter(p=>p.id===tarot.id).length,1)
   assert.equal(meditation.href,null)
   assert.equal(meditation.selectable,false)
   assert.ok(meditation.status)
