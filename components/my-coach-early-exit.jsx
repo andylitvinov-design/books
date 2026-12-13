@@ -52,11 +52,11 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAva
    {error&&<p role="alert" className={styles.error}>{d.error}</p>}{saving&&<p role="status">{d.saving}</p>}
    {expressModal&&(expressFeedback||<ExpressRelaxNextLesson coachId={nextLessonCoachId} locale={locale} busy={saving} compact onContinue={()=>onChoice('next-lesson')}/>)}
    {expressModal?<><button type="button" className={styles.handoffSwitch} disabled={saving} onClick={()=>onChoice('switch')} data-native-end-switch><UsersRound size={23}/>{d.switch}</button>
+    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exercises')} data-native-end-exercises><Sprout size={21}/>{short.exercises}</button>
    <details className={styles.handoffMore}><summary>{({ru:'Протокол, дневник и другие действия',en:'Protocol, Daybook and more',es:'Protocolo, diario y más'})[locale]||'Protocol, Daybook and more'}</summary><div className={styles.actions}>
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('results')} data-native-end-results aria-label={d.results}><FileCheck size={21}/>{short.results}</button>
     {chatAvailable&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('chat')} data-native-end-chat><MessageCircle size={21}/>{chatLabel}</button>}
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('daybook')} data-native-end-daybook aria-label={d.daybook}><BookOpen size={21}/>{short.daybook}</button>
-    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exercises')} data-native-end-exercises><Sprout size={21}/>{short.exercises}</button>
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('cabinet')} data-native-end-cabinet><Layers size={21}/>{short.cabinet}</button>
     <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exit')} data-native-end-home aria-label={d.exit}><LogOut size={21}/>{short.exit}</button>
    </div></details></>:<div className={styles.actions}>
