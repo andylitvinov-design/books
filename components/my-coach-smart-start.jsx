@@ -6,7 +6,7 @@ import MyCoachMotionMedia from './my-coach-motion-media'
 import {smartStartCopy,smartStartHistory,smartStartRankedOptions,smartStartTextSelection} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-public.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
-import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
+import {expressRelaxSessionHref,expressRelaxExercisesHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID} from '@/lib/coaching/anti-stress-course.mjs'
 import {clarityCourseDay,CLARITY_COURSE_GROUP} from '@/lib/coaching/clarity-course.mjs'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
@@ -132,7 +132,7 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
       {suggestion&&<button type="button" className={styles.topicChoice} data-smart-start-recommendation onClick={()=>setPicked(suggestion)}>
        <span>{w.recommend} · {suggestion.title}<br/><small>{summary(suggestion)}</small></span><ChevronRight size={18} aria-hidden="true"/></button>}
       {direction==='relax'&&!suggestion&&<section><strong>{w.switchCoach}</strong>{PUBLIC_COACH_PERSONA_IDS.filter(id=>id!==personaId).map(id=>{
-        const href=expressRelaxSessionHref(lang,id)
+        const href=practiceOnly?expressRelaxExercisesHref(lang,id):expressRelaxSessionHref(lang,id)
         return href?<a key={id} className={styles.topicChoice} href={href} data-smart-start-other-coach={id}>{localCoachText(getCoachPersona(id).name,lang)} · {coachCourseTitle('express-relax',lang)}{practiceOnly?' · '+w.self:''}</a>:null
       })}</section>}
       {visibleGroups.map(group=><section key={group.id} data-smart-start-category={group.id} style={{display:'grid',gap:5}}><strong>{group.title}</strong>{group.programs.map(program=>{

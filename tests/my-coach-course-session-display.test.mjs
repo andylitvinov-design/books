@@ -14,8 +14,8 @@ import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-co
 import {compactCoachMenuDisplay} from '../lib/coaching/my-coach-compact-menu-display.mjs'
 
 const expected={
- en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
- ru:{'express-relax':'7 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий','erotic-fantasies':'8 сессий · по 25 мин'},
+ en:{'express-relax':'8 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
+ ru:{'express-relax':'8 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий','erotic-fantasies':'8 сессий · по 25 мин'},
  es:{'express-relax':'7 sesiones · 5 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones','erotic-fantasies':'8 sesiones · 25 min por sesión'}
 }
 test('each visible course has accurate localized count and per-session duration, without claiming fixed self-study sessions',()=>{
@@ -23,7 +23,7 @@ test('each visible course has accurate localized count and per-session duration,
   const programs=getVisibleCoachPrograms(lang).programs
   for(const p of programs)assert.equal(coachCourseSessionSummary(lang,p),expected[lang][p.id],lang+': '+p.id)
   // Express Relax is staged separately; the dropdown must be ready once its registered course is visible.
-  assert.equal(coachCourseSessionSummary(lang,{id:'express-relax',count:7}),expected[lang]['express-relax'])
+  assert.equal(coachCourseSessionSummary(lang,{id:'express-relax',count:lang==='es'?7:8}),expected[lang]['express-relax'])
  }
 })
 test('unconfigured future courses never inherit a generic coach timer',()=>{
@@ -72,7 +72,7 @@ test('localized server projection preserves every visible and validated legacy c
  }
 })
 
-test('public Seven Arts duration comes from current live timing without changing legacy Mini or Caesar',()=>{
+test('fresh public course includes Caesar in RU/EN without changing legacy Mini timing',()=>{
  assert.equal(EXPRESS_RELAX_LIVE_COACH_IDS.length,7)
  assert.equal(EXPRESS_RELAX_LIVE_TIMING.durationSeconds,300)
  for(const id of EXPRESS_RELAX_LIVE_COACH_IDS)assert.equal(expressTimingForCoach(id).durationSeconds,300)
@@ -80,11 +80,11 @@ test('public Seven Arts duration comes from current live timing without changing
  assert.equal(ANTI_STRESS_MINI_SECONDS,180)
  for(const locale of ['en','ru','es']){
   const offer=publicCoachOffer(locale,'express-relax')
-  assert.equal(offer.count,EXPRESS_RELAX_LIVE_COACH_IDS.length)
+  assert.equal(offer.count,locale==='es'?7:8)
   assert.equal(offer.durationMinutes,EXPRESS_RELAX_LIVE_TIMING.durationSeconds/60)
-  assert.equal(offer.count*offer.durationMinutes,35)
+  assert.equal(offer.count*offer.durationMinutes,locale==='es'?35:40)
   assert.equal(coachCourseSessionSummary(locale,offer),expected[locale]['express-relax'])
-  assert.equal(coachCourseSessionSummary(locale,{id:'express-relax',count:7}),expected[locale]['express-relax'])
+  assert.equal(coachCourseSessionSummary(locale,{id:'express-relax',count:locale==='es'?7:8}),expected[locale]['express-relax'])
  }
 })
 
