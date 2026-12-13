@@ -97,6 +97,8 @@ test('profile home exposes presentation and meditations before the gallery, with
  const tabs=ui.indexOf('<nav className={styles.tabs}')
  assert.ok(presentation>0&&meditations>presentation&&tabs>meditations)
  assert.ok(ui.includes("tab!=='meditations'&&<section"))
+ assert.ok(ui.includes('id="coach-profile-meditations"'))
+ assert.ok(ui.includes("id={tab==='meditations'?'coach-profile-meditations':undefined}"))
  assert.ok(ui.includes("tab==='meditations'&&meditationLibrary()"))
  assert.ok(ui.includes('item!==presentationVideo'))
  assert.ok(ui.includes('audioHref:p.presentationAudioHref'))

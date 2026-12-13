@@ -248,6 +248,12 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
   assert.equal(tarotHref.searchParams.get('coach'),await hero.getAttribute('data-my-coach-hero'))
   const held=magicRow.locator('[data-my-coach-course-unavailable="egyptian-magic"]')
   if(await held.count())assert.equal(await held.getAttribute('aria-disabled'),'true')
+  const practice=magicRow.locator('[data-my-coach-course-link="egyptian-magic"]')
+  if(await practice.count()){
+    const href=new URL(await practice.getAttribute('href'),'https://example.invalid')
+    assert.equal(href.pathname,'/'+locale+'/my-coach/profile/cleopatra')
+    assert.equal(href.hash,'#coach-profile-meditations')
+  }
   await relax.click()
   await relax.blur()
   const mira=root.locator('[data-my-coach-rail] button:has([data-persona="mira"])')

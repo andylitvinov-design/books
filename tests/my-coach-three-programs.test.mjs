@@ -9,7 +9,8 @@ import {coachCourseLaunchHref,getCoachCourseLaunch,normalizeLaunchCoach} from '.
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
-import {catalogCourseHref,magicCatalogOptions} from '../lib/my-coach-catalog-view.mjs'
+import {catalogCourseHref,magicCatalogOptions,egyptianMagicPracticePreview} from '../lib/my-coach-catalog-view.mjs'
+import {profileMeditations} from '../lib/coaching/coach-profile-meditations.mjs'
 import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
 
 // Execute the actual catalog definitions and filtering expression with public
@@ -277,5 +278,32 @@ test('four course tabs and canonical Magic cards preserve launch admission',()=>
   const admitted=magicCatalogOptions(locale,[tarot,registered],STANDARD_SCENARIO_GROUP.sessions,[{id:registered.id,slug:'egyptian_magic'}])[1]
   assert.equal(catalogCourseHref(admitted,'harry'),'/canonical-egyptian-entry')
   assert.equal(catalogCourseHref({...admitted,coachHrefs:{harry:'/wrong-coach'}},'harry'),null)
+ }
+})
+
+
+test('Egyptian Magic opens only a complete published Cleopatra practice library and never implies live admission',()=>{
+ const ids=['temple-ra','temple-isis','temple-hathor','temple-osiris','temple-thoth','temple-amun-ra']
+ for(const locale of ['en','ru','es']){
+  const path='/'+locale+'/my-coach/profile/cleopatra',target=path+'#coach-profile-meditations'
+  const tracks=ids.map(id=>({id,title:id,segments:['fixture'],temple:{edition:'egyptian-practices-v1'}}))
+  const preview=egyptianMagicPracticePreview(locale,path,tracks)
+  assert.deepEqual(preview,{href:target,count:6})
+  assert.equal(egyptianMagicPracticePreview(locale,path,tracks.slice(0,5)),null)
+  assert.equal(egyptianMagicPracticePreview(locale,path,[...tracks,tracks[0]]),null)
+  assert.equal(egyptianMagicPracticePreview(locale,path,tracks.map(row=>({...row,segments:[]}))),null)
+  assert.equal(egyptianMagicPracticePreview(locale,path.replace('cleopatra','harry'),tracks),null)
+  const {featuredOptions,magicOptions}=getMyCoachCatalogData(locale)
+  const projected=magicCatalogOptions(locale,featuredOptions,STANDARD_SCENARIO_GROUP.sessions,[],preview)[1]
+  assert.equal(catalogCourseHref(projected,'harry'),target)
+  assert.equal(catalogCourseHref(projected,null),target)
+  assert.equal(projected.available,false)
+  assert.equal(projected.practicePreview,true)
+  assert.equal(projected.price,null)
+  assert.equal(projected.selectable,false)
+  assert.equal(catalogCourseHref(magicCatalogOptions(locale,featuredOptions,STANDARD_SCENARIO_GROUP.sessions,[],{href:'https://example.com',count:6})[1],'harry'),null)
+  const actual=egyptianMagicPracticePreview(locale,path,profileMeditations(locale,'cleopatra'))
+  if(magicOptions[1].practicePreview){assert.ok(actual);assert.equal(catalogCourseHref(magicOptions[1],'mira'),actual.href)}
+  else if(!actual&&!magicOptions[1].available)assert.equal(catalogCourseHref(magicOptions[1],'mira'),null)
  }
 })
