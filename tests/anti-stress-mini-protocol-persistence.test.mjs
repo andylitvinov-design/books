@@ -417,8 +417,42 @@ test('restored protocol view keeps the runtime writer, pinned edition and origin
  const editions=await import('../lib/coaching/express-scenario-releases.mjs')
  const clarity=await import('../lib/coaching/native-attuned-clarity.mjs')
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
-const expression=source.slice(source.indexOf(' const waitLabel='),source.indexOf(' // Only a genuinely ended canonical seven-lesson'))+'\nspec'
-const presentation=(runtime,snapshot,personaId,closedDraftReview=null)=>vm.runInNewContext(expression,{...protocol,...saved,...clarity,ru:runtime.locale==='ru',t:{},ids:[runtime.courseSessionId],topic:runtime.courseSessionId,program:runtime.program,locale:runtime.locale,personaId,mini:runtime.mode==='relax-preferences',sampleProtocol:snapshot,closedDraftReview,accountId:owner,useMemo:f=>f()})
+const start=source.indexOf(' const activeExpressRelease='),end=source.indexOf(' const nextLessonCoachId=',start)
+assert.ok(start>=0&&end>start,'native protocol selection must precede completion navigation')
+const expression=source.slice(start,end)+'\nspec'
+const presentation=(runtime,snapshot,personaId,closedDraftReview=null)=>vm.runInNewContext(expression,{...protocol,...saved,...clarity,...editions,ru:runtime.locale==='ru',t:{},ids:[runtime.courseSessionId],topic:runtime.courseSessionId,program:runtime.program,locale:runtime.locale,personaId,mini:runtime.mode==='relax-preferences',sampleProtocol:snapshot,closedDraftReview,accountId:owner,useMemo:f=>f()})
+for(const locale of ['ru','en']){
+ const personaId='caesar'
+ const legacy=protocol.nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{personaId,compactExpress:true,relaxPreferences:true})
+ const runtime=presentation(legacy,null,personaId)
+ assert.equal(runtime.releaseId,editions.FRESH_EXPRESS_SCENARIO_RELEASE)
+ assert.equal(runtime.protocolSessionId,'express_relax_caesar')
+ assert.equal(runtime.voicePlan.durationSeconds,300)
+ const attunedScope={sessionId:id,attemptId:'caesar-fresh',revision:1,releaseId:runtime.releaseId,coachId:personaId,locale,readinessVerified:true}
+ const capture=protocol.createNativeRehearsalCapture(id,runtime,{attunedScope})
+ assert.ok(capture.startCue().realtimeInput.text.includes(runtime.fields[0].question))
+ capture.noteAudio();capture.playbackStart()
+ capture.observe({outputTranscription:{text:runtime.fields[0].question},turnComplete:true},100)
+ capture.playbackEnd()
+ const shot=capture.observe({inputTranscription:{text:locale==='ru'?'устал':'tired',finished:true},turnComplete:true},200,{humanSpeech:true})
+ const ui=presentation(runtime,shot,personaId)
+ assert.equal(ui.releaseId,runtime.releaseId)
+ assert.equal(protocol.nativeRehearsalStageRail(ui,shot).recorded,1)
+ const cfg={sessionId:id,accountId:owner,spec:runtime,...opts,save:async d=>({...d,revision:d.revision+1})}
+ try{
+  const writer=saved.nativeReviewedSaveSession({...cfg,create:()=>saved.createNativeReviewedAutosave(cfg)})
+  assert.ok(writer.setEntryCheck(shot,{action:'new',source:'automatic'}))
+  assert.ok(writer.approveMany(shot,shot.rows))
+  assert.ok(await writer.flush())
+  const panel=saved.nativeReviewedSaveSession({...cfg,spec:ui,create:()=>assert.fail('expected the existing Caesar protocol writer')})
+  assert.equal(panel,writer)
+  assert.deepEqual(panel.status().saved,shot.rows)
+ }finally{saved.clearNativeReviewedSaveSessions(owner)}
+ const historical=presentation(runtime,protocol.createNativeRehearsalCapture(id,legacy).snapshot(),personaId)
+ assert.equal(historical.protocolSessionId,'anti_stress_mini_caesar')
+ assert.equal(historical.voicePlan.durationSeconds,180)
+ assert.equal(historical.releaseId,undefined)
+}
 for(const coachId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en'])for(const edition of [editions.ACTIVE_EXPRESS_SCENARIO_RELEASE,editions.PREVIOUS_EXPRESS_SCENARIO_RELEASE,undefined]){
  const owner=coachId+locale+String(edition)
  const options={personaId:coachId,compactExpress:true,relaxPreferences:true}

@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {expect} from '@playwright/test'
 import {resolveClarityDialogueRelease} from '../../lib/coaching/clarity-scenario-releases.mjs'
 import {clarityReleaseScenario} from '../../lib/coaching/clarity-scenario-releases-content.mjs'
+import {expressRelaxCatalogIds} from '../../lib/coaching/express-relax-catalog.mjs'
 import {ACQUAINTANCE_TEXT_POLICY_VERSION} from '../../lib/coaching/coach-acquaintance.mjs'
 
 // Real HTMLAudioElement playback without a network archive dependency in isolated CI.
@@ -102,7 +103,10 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(quick.locator('[data-coach-greeting-relax]')).toHaveCount(1)
   await expect(quick.locator('[data-coach-express-analysis-pending]')).toHaveCount(0)
   await expect(quick.locator('[data-coach-greeting-relax]')).toContainText('Express Relax')
-  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText('7 × 5 min')
+  const relaxCoaches=expressRelaxCatalogIds('en')
+  assert.ok(relaxCoaches.includes('merlin')&&relaxCoaches.includes('caesar'))
+  assert.equal(new Set(relaxCoaches).size,relaxCoaches.length)
+  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText(relaxCoaches.length+' × 5 min')
   await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Life Coaching')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toContainText('Pro: Relax Program')
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
@@ -296,19 +300,19 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(draftPanel).toBeHidden()
    await expect(previousPanel).toBeHidden()
    if(program==='anti-stress'){
-    // The fresh Deep Rest release omits legacy reflection but adds a separate
-    // readiness-to-finish field. Admission denial must leave every visible value empty,
-    // every field pending, and every confirmation/write action unavailable.
+    // Five opening questions and five closing checkpoints. Provider denial
+    // must keep the entire template empty and every write disabled.
     await expect(protocol).toHaveAttribute('data-express-protocol-session','express_relax_merlin')
     await expect(protocol).toHaveAttribute('data-express-protocol-version','hh-express-relax-preferences-v4-merlin')
-    const expectedFields=['start_permission','opening_preference','neutral_anchor','practice_permission','practice_feedback','practice_followup']
+    const expectedFields=['current_state','method_resonance','practice_permission','practice_focus','baseline_tension',
+     'post_rating','change_observation','final_state','feedback','finish']
     await expect(protocol).toContainText('Captured: 0/'+expectedFields.length)
     await expect(protocol).toContainText('Saved: 0')
     const fields=protocol.locator('[data-native-protocol-field]')
     await expect(fields).toHaveCount(expectedFields.length)
     assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolField)),expectedFields)
-    const finishField=protocol.locator('[data-native-protocol-field="practice_followup"]')
-    await expect(finishField.locator('dt')).toContainText('Ready to finish')
+    const finishField=protocol.locator('[data-native-protocol-field="finish"]')
+    await expect(finishField.locator('dt')).toContainText('Finish')
     for(const attribute of ['data-native-capture-check','data-native-review-check']){
       const indicator=finishField.locator('input[type="checkbox"]['+attribute+']')
       await expect(indicator).toHaveAttribute(attribute,'false')
@@ -316,7 +320,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
       await expect(indicator).toBeDisabled()
     }
     assert.deepEqual(await protocol.locator('[data-native-protocol-stage]').evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolStage)),
-      ['contact-state','preference','practice','result'])
+      ['contact','state','need','resource','baseline','integration'])
     await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
     await expect(fields.locator('dd > p')).toHaveCount(0)
     for(const field of await fields.all()){
