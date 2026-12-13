@@ -95,7 +95,13 @@ test('Caesar EN PCM pacing is packet-independent, bounded, resettable and isolat
 })
 
 test('all released RU/EN voice passports pin archive, approved provider and one numeric prompt block',()=>{
- assert.equal(COACH_LIVE_VOICE_PROFILES.length,20)
+ const releasedCoaches=['alex','caesar','genie','harry','max','merlin','mira','sofia']
+ const editorialCoaches=['carmen','cleopatra','dion']
+ const expectedPassports=[
+  ...releasedCoaches.flatMap(id=>['en','ru'].map(locale=>id+':'+locale+':approved-live')),
+  ...editorialCoaches.flatMap(id=>['en','ru'].map(locale=>id+':'+locale+':editorial-only'))
+ ].sort()
+ assert.deepEqual(COACH_LIVE_VOICE_PROFILES.map(p=>p.personaId+':'+p.locale+':'+p.admission).sort(),expectedPassports)
  for(const p of COACH_LIVE_VOICE_PROFILES){
   assert.equal(coachIntroAudioPath(p.personaId,p.locale),'/api/coaching/intro/'+p.locale+'/'+p.personaId+'?v='+p.presentationVersion.slice(1))
   assert.ok(p.output.ratePercent>=84&&p.output.ratePercent<=100)
