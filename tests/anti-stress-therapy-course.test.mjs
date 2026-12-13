@@ -1306,34 +1306,50 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  const button=source.split('data-coach-selected-format=')[1]?.split('</button>')[0]
  assert.ok(button)
  assert.match(button,/onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
- assert.match(button,/aria-describedby=\{nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(button,/aria-describedby=\{!smartStartSelected&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
  const dispatcher=source.split(' function startQuickFormat(trusted){')[1]?.split(' const quickCourseChooser=')[0]
  assert.ok(dispatcher)
  const calls=[]
  const session={id:'goal_result'}
  const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null,blocked={})=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
   trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},...blocked,
+  openSmartStart:()=>calls.push(['smart-start']),
   openRelax:(click,direct)=>calls.push(['relax',click,direct]),
   selectModule:(row,click)=>calls.push([row.id,click]),router:{push:href=>calls.push([href])}
  })
  const relax={id:'express-relax'}
+ const life={id:'life-coaching'},express={id:'express-coaching'}
+ const lifeHref='/en/coaching/sessions?coach=mira&greetingProgram=clarity&start=life-coaching'
+ const expressHref='/en/coaching/intake?express=1&coach=mira'
  launch(false,session)
- launch(false,null)
- launch(false,session,'/chosen',relax)
+ launch(false,null,lifeHref,life)
+ launch(false,null,expressHref,express)
+ launch(false,null,'/chosen',relax)
  launch(true,null,null)
  launch(true,null,null,relax)
  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])launch(true,session,'/chosen',relax,blocked)
- assert.deepEqual(calls,[])
- launch(true,session)
  launch(true,null)
+ launch(true,null,'/en/my-coach/programs/basic-coaching',{id:'dreams-coaching'})
+ assert.deepEqual(calls,[],'Untrusted clicks, unavailable formats and course-only entries cannot navigate')
+ launch(true,session)
+ launch(true,null,lifeHref,life)
+ launch(true,null,expressHref,express)
  launch(true,null,'/chosen',relax)
  launch(true,session,'/chosen',relax)
- assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true]])
+ const expected=[[session.id,true],[lifeHref],[expressHref],['relax',true,true],['relax',true,true]]
+ assert.deepEqual(calls,expected)
  const tarot={id:'module_tarot_session_v1'}
  launch(false,tarot,'/tarot',tarot)
- assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true]])
+ assert.deepEqual(calls,expected)
  launch(true,tarot,'/tarot',tarot)
- assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true],[tarot.id,true]])
+ expected.push([tarot.id,true])
+ assert.deepEqual(calls,expected)
+ const smart={id:'smart-start'}
+ launch(false,null,'/chosen',smart)
+ assert.deepEqual(calls,expected)
+ launch(true,null,'/chosen',smart)
+ assert.deepEqual(calls,[...expected,['smart-start']])
  const meet=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
  assert.ok(meet)
  assert.match(meet,/onClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)

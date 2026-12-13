@@ -75,3 +75,7 @@ The owner requests the visible New Year Meditation choice to become usable. The 
 
 ## Owner tariff decision — 2026-12-13
 New Year Meditation is a free guided practice: 0 credits, no wallet debit, payment or top-up. Display the localized free label in the full menu and 0 credits in the compact selector, with no currency amount. A registered exact same-coach route is required for Choose; unsupported routes remain fail-closed. The guided practice may be completed without music, with personal answers local until separate reviewed-save consent. This decision is not approval of a soundtrack, private Gemini admission, or a waiver of protected CI and real authenticated-device acceptance. Coordinate with #6706 so Smart Start resolves the registered guided entry at zero credits; no duplicate tariff or runtime.
+
+
+## Staged guided release — owner 13 Dec 14:21 Toronto
+Owner requests activation of the free session after disclosure of independent guided mode. Release the separate zero-credit local practice after required checks, without depending on unapproved music or personal Gemini admission. Both gates stay closed until independently verified; no substitute music, privacy bypass, wallet debit or new service. Smart Start offers the same-coach route as guided meditation; portrait uses a separate Practice action, never false Chat. Authenticated device acceptance and protected CI remain required.

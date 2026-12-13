@@ -88,3 +88,12 @@ test('dynamic and cached mobile entry use the same Mira background preload',asyn
  assert.ok(catalog.includes(`selected.id==='mira' && <link rel="preload" as="image" href="${poster}" media="(max-width: 540px)" fetchPriority="high"`));
  assert.ok(route.includes(`<${poster}>; rel=preload; as="image"; fetchpriority="high"; media="(max-width: 540px)"`));
 });
+
+test('both editorial placements defer offscreen portraits and keep no-script images',async()=>{
+ const [card,media]=await Promise.all(['my-coach-editorial-card','my-coach-motion-media'].map(name=>
+  readFile(new URL('../components/'+name+'.jsx',import.meta.url),'utf8')));
+ assert.ok(card.includes('observeDirectoryMedia(slot.current,()=>setVisible(true))'));
+ assert.equal(card.split('const {slot,visible}=usePortraitSlot(portrait)').length-1,2);
+ assert.equal(card.split('visible?image:<noscript>{image}</noscript>').length-1,2);
+ assert.ok(media.includes('const requestedGroup=sessionContext&&sessionCamera?.persona===personaId?sessionCamera.group:null'));
+});

@@ -32,7 +32,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  // Normal OAuth return retains the greeting; the explicit bound direct entry
  // skips presentation only, retaining account, course and fresh voice-consent gates.
  const choose=greeting.slice(greeting.indexOf(' function chooseSession('),greeting.indexOf(' function showTopics('))
- assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
+ assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(choose,/if\(courseRunId&&!accountSaving\)return/)
  assert.match(choose,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
  assert.match(choose,/const entry=selectedEntry\|\|[\s\S]*?resolvePrimaryCoachEntry\([\s\S]*?if\(entry.kind==='resume'&&onResumeSession\)[\s\S]*?if\(courseRunId&&!entry.boundStart\)return[\s\S]*?onStart\?\.\(\{kind,courseSessionId:id/)
@@ -48,13 +48,13 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  assert.match(greeting,/window.history.replaceState\(window.history.state,'',url.pathname\+url.search\+url.hash\)/)
  assert.doesNotMatch(gate,/signInAnonymously|SUPABASE_SERVICE_ROLE_KEY|localStorage/)
 })
-test('generic Talk and card controls pin the ordinary session, and My Plan keeps its course destination', () => {
+test('generic Talk, card controls and My Plan preserve the public presentation format and exact bound course destination', () => {
  const catalog=read('components/my-coach-catalog.jsx'), gate=read('components/my-coach-express-start.jsx')
- assert.ok(catalog.includes('const startHref = introductoryCoachHref(selectedHref)'))
+ assert.ok(catalog.includes('const startHref = coachPresentationHref(introductoryCoachHref(selectedHref),presentationFormat)'))
  assert.match(catalog, /className=\{heroStyles.talkButton\} href=\{startHref\}/)
  assert.match(catalog, /className=\{styles.primary\} href=\{startHref\}/)
- assert.match(catalog, /className=\{styles.cardButton\}\s+href=\{introductoryCoachHref\(withCourse\(coachSessionHref\(lang, persona.id,/)
- assert.match(catalog, /href=\{selectedHref\}><Leaf[^\n]+hw.plan/)
+ assert.match(catalog, /className=\{styles.cardButton\}\s+href=\{coachPresentationHref\(introductoryCoachHref\(withCourse\(coachSessionHref\(lang, persona.id,/)
+ assert.match(catalog, /href=\{coachPresentationHref\(selectedHref,presentationFormat\)\}><Leaf[^\n]+hw.plan/)
  assert.ok(gate.includes("href||introductoryCoachHref(coachSessionHref(lang,'mira'))"))
 })
 

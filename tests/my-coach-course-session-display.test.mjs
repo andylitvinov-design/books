@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {getVisibleCoachPrograms,getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
+import {getVisibleCoachPrograms,getDiscoverableCoachPrograms,getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
 import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
 import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
 import {coachCourseLaunchHref} from '../lib/coach-course-launch.mjs'
@@ -11,7 +11,7 @@ import {ANTI_STRESS_MINI_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
-import {compactCoachMenuDisplay} from '../lib/coaching/my-coach-compact-menu-display.mjs'
+import {compactCoachMenuDisplay,compactCoachMenuPriceNote} from '../lib/coaching/my-coach-compact-menu-display.mjs'
 
 const expected={
  en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
@@ -33,13 +33,13 @@ test('unconfigured future courses never inherit a generic coach timer',()=>{
 test('catalog card displays the canonical session metadata under its localized title',()=>{
  const source=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
  const menu=source.slice(source.indexOf('data-my-coach-program-panel'),source.indexOf('data-my-coach-open-feed'))
- assert.match(menu,/<strong>\{label\}<\/strong><small>\{p\.sessionSummary\}<\/small>/)
+ assert.match(menu,/<strong>\{label\}<\/strong><small>\{href\?p\.sessionSummary:p\.coachStatuses\?\.\[selected\.id\]\|\|p\.status\|\|courseCopy\.soon\}<\/small>/)
  assert.match(menu,/aria-label=\{label\+' · '\+p\.sessionSummary\}/)
 })
 
 test('localized server projection preserves every visible and validated legacy card, price and exact launch route',()=>{
  for(const lang of ['en','ru','es']){
-  const expected=getVisibleCoachPrograms(lang).programs.filter(p=>p.id!=='acquaintance')
+  const expected=getDiscoverableCoachPrograms(lang).programs.filter(p=>p.id!=='acquaintance')
   const plain=getMyCoachCatalogData(lang)
   assert.deepEqual(plain.legacyOptions,[])
   assert.deepEqual(plain.courseOptions.map(p=>p.id),expected.map(p=>p.id))
@@ -89,7 +89,7 @@ test('public Seven Arts duration comes from current live timing without changing
 })
 
 
-test('both compact session selectors use the registered guided route without inventing a paid tariff',()=>{
+test('both compact session selectors show localized catalog prices without opening closed or unreleased programs',()=>{
  for(const lang of ['en','ru','es']){
   const programs=getVisibleCoachPrograms(lang).programs
   const rows=coachCourseMenuEntries(lang,'harry',programs)
@@ -123,31 +123,37 @@ test('both compact session selectors use the registered guided route without inv
  assert.match(picker,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
 })
 
-test('portrait picker separates session duration from free and estimated per-session prices in three locales',()=>{
+test('portrait picker uses the introductory credit tariff without enabling held programs in three locales',()=>{
  for(const lang of ['en','ru','es']){
   const rows=coachCourseMenuEntries(lang,'harry',getVisibleCoachPrograms(lang).programs)
   const displays=rows.map(row=>compactCoachMenuDisplay(lang,row))
   for(const i of [0,1,3]){
    assert.equal(displays[i].estimated,false)
-   assert.match(displays[i].price,/^0 .*€0$/)
+   assert.match(displays[i].price,/^0 (credits|кредитов|créditos)$/)
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
   }
   assert.equal(displays[2].estimated,false)
-  assert.equal(displays[2].price,({en:'0 credits',ru:'0 кредитов',es:'0 créditos'})[lang])
+  assert.equal(displays[2].price,displays[1].price)
+  assert.equal(rows[2].status,null)
   assert.equal(rows[2].href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach=harry')
-  for(const [i,amount] of [[4,1.67],[5,2.5]]){
-   const money=new Intl.NumberFormat(lang==='en'?'en-IE':lang,{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(amount)
+  for(const i of [4,5]){
    assert.equal(displays[i].estimated,true)
-   assert.ok(displays[i].price.includes('≈'+money))
-   assert.ok(displays[i].price.startsWith('—'))
+   assert.equal(displays[i].price,({en:'1 session — 10 credits',ru:'1 сессия — 10 кредитов',es:'1 sesión — 10 créditos'})[lang])
+   assert.doesNotMatch(displays[i].priceNote,/[$€]/)
+   assert.ok(rows[i].status)
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
   }
-  assert.equal(compactCoachMenuDisplay(lang,{id:'unknown',count:1,program:{amount:15},priceLabel:'€15'}).estimated,false)
-  assert.doesNotMatch(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,/€0/)
+  assert.equal(compactCoachMenuDisplay(lang,{id:'new-paid',count:1,program:{id:'new-paid',amount:15}}).estimated,true)
+  for(const display of displays)assert.doesNotMatch(display.price+' '+display.priceNote,/[$€]/)
+  assert.doesNotMatch(compactCoachMenuPriceNote(lang),/[$€]/)
+  assert.equal(compactCoachMenuDisplay(lang,{id:'unknown',count:1}).estimated,false)
+  assert.doesNotMatch(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,/^0 /)
  }
  const css=readFileSync(new URL('../components/my-coach-session-menu.module.css',import.meta.url),'utf8')
  assert.match(css,/\.panel\{[^}]*bottom:calc\(100% \+ 10px\);left:0;width:min\(360px,174%,calc\(100vw - 40px\)\)/)
- assert.match(css,/\.option\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(72px,26%\)/)
+ assert.match(css,/\.option\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(76px,26%\)/)
  assert.match(css,/\.choose\{[^}]*min-height:44px/)
+ assert.match(css,/\.choosePill\{[^}]*white-space:nowrap/)
+ assert.match(css,/\.panel\{[^}]*-webkit-text-size-adjust:100%;text-size-adjust:100%/)
  assert.match(css,/\.scroll\{[^}]*max-height:min\(54dvh,365px\);overflow:auto/)
 })

@@ -7,6 +7,8 @@ import {coachCapturedClientTurns,coachEvidenceMarks,openingCapturedAnswers} from
 import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import {GeminiLiveSpeakerGuard} from '../lib/coaching/gemini-live-echo.mjs'
 import {NativeDuplexCapture} from '../lib/coaching/native-duplex-capture.mjs'
+import {isExplicitReflectionRequest} from '../lib/coaching/coach-dialogue-clarification.mjs'
+import {advanceCoachConversationNeeds} from '../lib/coaching/coach-conversation-needs.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '../lib/personal-coaching/coach-barge-in.mjs'
 import {coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
 import * as duplex from '../lib/personal-coaching/coach-ios-live-duplex.mjs'
@@ -124,12 +126,12 @@ function session(sampleRate=48000,environment={}, {allowAcousticBargeIn=acoustic
     onInterrupted:text=>events.interruptions.push(text),
   }}
   const methods=runInNewContext(limits+'\n'+helpers+'\n'+playerFactory+
-    '\n({handleAudio,capture,sendText,preserveUnconfirmedInput,retainFinalizedInput,flushPendingAudio,discardAudioTurn,interrupt,makePlayer,handleAudioContextState,watch:()=>watchLiveAudioSession(runtime.current)})',{
+    '\n({handleAudio,capture,sendText,recoverStalledReply,preserveUnconfirmedInput,retainFinalizedInput,flushPendingAudio,discardAudioTurn,interrupt,makePlayer,handleAudioContextState,watch:()=>watchLiveAudioSession(runtime.current)})',{
     GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,NativeDuplexCapture,readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,suspectSpokenLanguage,...privateRecall,
     geminiLiveAudioRms,geminiLivePcmMessage,geminiLiveTextMessage,Float32Array,Uint8Array,coachCharacterObservedIds,
     Date:class extends Date{static now(){return 100000+clock.context.currentTime*1000}},
     performance:{now:()=>clock.context.currentTime*1000},
-    propsRef,runtime,
+    propsRef,runtime,isExplicitReflectionRequest,advanceCoachConversationNeeds,
     phaseChange:phase=>events.phases.push(phase),
     notify:notice=>events.notices.push(notice),
     setNotice:notice=>events.notices.push(notice),
@@ -744,6 +746,21 @@ test('Safari resumes existing scheduled speech and a held tail without dropping 
   assert.equal(h.clock.heardSamples,3*24000)
   assert.deepEqual(h.events.final,[{text:'The full Safari reply',interrupted:false}])
   assert.equal(h.events.gestures.at(-1),false)
+  h.assertLive()
+})
+
+test('a late server interruption cannot discard complete speech still queued for Safari',()=>{
+  const h=session()
+  h.clock.context.state='suspended'
+  h.receive({output:'Check this.',audio:[pcm(.5)],turnComplete:true})
+  assert.equal(h.r.player.playing,false)
+  assert.equal(h.r.pendingAudio.length,1)
+  h.receive({interrupted:true})
+  h.clock.context.state='running'
+  assert.equal(h.flushPendingAudio(h.r),true)
+  h.clock.advanceTo(1)
+  assert.equal(h.clock.heardSamples,12000)
+  assert.deepEqual(h.events.final,[{text:'Check this.',interrupted:false}])
   h.assertLive()
 })
 
@@ -1790,4 +1807,106 @@ test('unfinished or contradictory common Live captions are never confirmed proto
  overlap.receive({input:'Четыре',inputStart:'2s',inputEnd:'4s',turnComplete:true})
  assert.deepEqual(overlap.events.input,[])
  assert.ok(overlap.events.notices.includes('repeat phrase'))
+})
+
+test('a late provider interruption after turnComplete cannot silence locally scheduled audio',()=>{
+ const h=session()
+ h.receive({audio:[coachVoicePcm(2)],output:'A complete question?',turnComplete:true})
+ h.clock.advanceTo(.18)
+ h.receive({interrupted:true})
+ h.clock.advanceTo(3)
+ assert.deepEqual(h.events.interruptions,[])
+ assert.equal(h.clock.heardSamples,48000)
+ assert.deepEqual(h.events.final,[{text:'A complete question?',interrupted:false}])
+ h.assertLive()
+})
+
+test('missing barge acknowledgement cannot strand a relay or mix the next caption with the previous turn',()=>{
+ for(const kind of ['expressIntro','nativeAcquaintance','claritySelection','direct']){
+  const h=session(),{r}=h
+  if(kind!=='direct'){
+   r[kind]=true
+   r.clarityRelay={snapshot:()=>({canSendAudio:true}),sendAudio:()=>true}
+  }
+  h.receive({output:'Here is a longer answer',audio:[coachVoicePcm(2)]})
+  humanTurn(h)
+  h.receive({interim:'Please, wait'})
+  assert.equal(r.audioGate.blocked,true)
+  h.recoverStalledReply(r,'retry')
+  assert.deepEqual(h.events.drafts,['Please, wait'])
+  assert.equal(r.awaitingBargeReply,false)
+  assert.equal(r.inputEvidence,null)
+  h.receive({audio:[pcm(.4)],output:'lost tail'})
+  assert.equal(r.player.playing,false)
+  h.clock.advanceTo(6)
+  humanTurn(h)
+  h.receive({audio:[pcm(.1)]})
+  assert.equal(r.player.playing,true,'first syllable is scheduled before ASR')
+  h.receive({input:'I meant tomorrow.',inputFinished:true})
+  h.receive({output:'Tomorrow works.',audio:[pcm(.4)],turnComplete:true})
+  h.clock.advanceTo(8)
+  assert.deepEqual(h.events.input,['I meant tomorrow.'])
+  assert.deepEqual(h.events.final.at(-1),{text:'Tomorrow works.',interrupted:false})
+  h.assertLive()
+ }
+})
+
+test('Express server opening has the same bounded watchdog without sending a browser greeting',async()=>{
+ const r={analysisSelection:{sessionId:'synthetic'},replyWatch:{touch:()=>events.push('watch')}},events=[]
+ const connect=runInNewContext(section('  async function connectExpressRelay(','  async function connectAcquaintanceRelay(')+'\nconnectExpressRelay',{
+  runtime:{current:r},propsRef:{current:{}},phaseChange:p=>events.push(p),setTimeout:()=>1,
+  connectClarityBrowserRelay:opts=>{opts.onClock({status:'active',deadlineAt:Date.now()+120000});return {}},
+ })
+ await connect(r)
+ assert.deepEqual(events,['thinking','watch'])
+ assert.match(component,/new GeminiLiveReplyWatchdog\(\{\s+timeoutMs:8000/)
+})
+
+test('an intentional quiet reply does not arm a delayed reconnect in RU, EN or ES',()=>{
+ for(const [locale,text] of [['ru','Дайте мне подумать'],['en','Let me think'],['es','Solo escúchame']]){
+  const h=session()
+  h.r.locale=locale
+  let armed=false
+  h.r.replyWatch={touch:()=>{armed=true},clear:()=>{armed=false}}
+  humanTurn(h)
+  assert.equal(armed,true)
+  h.receive({input:text,inputFinished:true,turnComplete:true})
+  assert.equal(armed,false,text)
+  assert.equal(h.r.humanTurnPending,false)
+  assert.deepEqual(h.events.input,[text])
+  h.assertLive()
+ }
+})
+
+test('a verified request for reflection without a provider boundary neither reconnects nor shows an error',()=>{
+ for(const relay of [false,true]){
+  const h=session(),{r}=h
+  if(relay){r.expressIntro=true;r.clarityRelay={snapshot:()=>({canSendAudio:true}),sendAudio:()=>true}}
+  r.resumeHandle='valid'
+  r.reconnects=0;r.liveToken.expiresAt='2030-12-31T23:00:00Z'
+  humanTurn(h)
+  h.receive({input:'Let me think',inputFinished:true})
+  h.recoverStalledReply(r,'delayed')
+  assert.equal(r.humanTurnPending,false)
+  assert.deepEqual(h.events.input,['Let me think'])
+  assert.equal(h.events.inputDetails[0].boundaryOnly,true)
+  assert.equal(h.events.phases.at(-1),'listening')
+  assert.deepEqual(h.events.notices,[])
+  h.assertLive()
+ }
+})
+
+test('a deliberate parked continuation reopens the same stalled socket for one welcome',()=>{
+ const h=session(),{r}=h
+ r.stalledAwaitInput=true;r.parkedWelcomePending=true;r.audioGate.interrupt()
+ const welcome=runInNewContext(section('  function sendParkedWelcome(','  function interrupt(){')+'\nsendParkedWelcome',{
+   geminiLiveContinueMessage,GeminiLiveBargeGate,phaseChange:()=>{},sendSocket:()=>true
+ })
+ assert.equal(welcome(r),true)
+ assert.equal(welcome(r),false)
+ h.receive({audio:[pcm(.3)],output:'Welcome back.',turnComplete:true})
+ h.clock.advanceTo(1)
+ assert.equal(h.clock.heardSamples,7200)
+ assert.deepEqual(h.events.final,[{text:'Welcome back.',interrupted:false}])
+ h.assertLive()
 })
