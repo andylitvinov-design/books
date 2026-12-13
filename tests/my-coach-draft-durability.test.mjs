@@ -606,16 +606,24 @@ test('a transient local failure during a server cooldown does not strand the nex
 
 test('switching to typing before a coach reply preserves both user turns through draft and archive',()=>{
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const pending=source.slice(source.indexOf('    if(!coachProtocolRoomForExchange(turnsRef.current,message))',source.indexOf('  async function sendMessage(')),
+   source.indexOf('    if(message.length>1200){',source.indexOf('  async function sendMessage(')))
+ const completed=source.slice(source.indexOf('  function commitCompletedClientTurn('),source.indexOf('  async function discardPrivateDraft('))
  const body=source.slice(source.indexOf('  function appendLiveTranscript('),source.indexOf('  function markCoachSpeechInterrupted('))
- for(const locale of ['ru','en','es']){
+ for(const locale of ['ru','en','es'])for(const fallback of [false,true]){
   const empty={current:null},turnsRef={current:[{role:'assistant',content:'Synthetic opening'}]},snapshots=[]
   const base={id,personaId:'mira',locale,startedAt:'2026-01-01T00:00:00Z',completedAt:'2026-01-01T00:00:04Z',turnLayout:'chronological'}
-  const append=vm.runInNewContext(body+'\nappendLiveTranscript',{turnsRef,courseGateRef:empty,courseGateAttemptRef:empty,courseGateBusyRef:empty,
+  const {append,typed}=vm.runInNewContext(body+'\n'+completed+'\n({append:appendLiveTranscript,typed(message){'+pending+
+   '\nreturn commitCompletedClientTurn(requestId,message,{role:"assistant",content:"Synthetic reply"})}})',{
+   requestId:1,turnRequestRef:{current:1},responseLocale:locale,inFlightClientRef:{current:null},coachProtocolRoomForExchange:()=>true,
+   turnsRef,courseGateRef:empty,courseGateAttemptRef:empty,courseGateBusyRef:empty,
    acquaintanceEntry:null,selectedCourseId:'introductory',conversationLang:locale,personaId:'mira',traversalStart:0,selectedClarityTemplate:null,
    clarityCourseDay:()=>false,coachProtocolCanAppend:()=>true,setTurns(){},setSessionClockStarted(){},setIntroComplete(){},setSpeechPreview(){},setStreamingPreview(){},
    MY_COACH_PROTOCOL_MAX_TURNS:160,MY_COACH_PROTOCOL_MAX_CHARS:90000,MY_COACH_PROTOCOL_MAX_TURN_CHARS:4000,
    queuePrivateDraft:turns=>snapshots.push(normalizeMyCoachDraft({courseSessionId:'introductory',protocol:{...base,turns:structuredClone(turns)}}).protocol)})
-  append('user','Spoken before disconnect');append('user','Typed addition');append('assistant','Synthetic reply')
+  append('user','Spoken before disconnect')
+  if(fallback)assert.equal(typed('Typed addition'),true)
+  else{append('user','Typed addition');append('assistant','Synthetic reply')}
   const archive=normalizeMyCoachProtocol({...base,turns:structuredClone(turnsRef.current)})
   assert.equal(snapshots.length,3)
   assert.equal(draftTranscriptPrefix(snapshots[0],snapshots[1]),true)

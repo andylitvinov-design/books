@@ -2353,15 +2353,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       setError(protocolCopy[lang].limit)
       queueMicrotask(()=>speechRef.current?.stop?.());return
     }
+    if(role==='user')turnsRef.current=beforeClientTurn(turnsRef.current)
     const next=[...turnsRef.current,entry]
-    // A second client utterance can arrive before any coach response,
-    // especially when switching from speech to text. Preserve the first
-    // checkpoint's unanswered marker in both the draft and final report.
-    const prior=next.at(-2)
-    if(!acquaintanceEntry&&role==='user'&&prior?.role==='user'&&!prior.unanswered&&next.length-2>=traversalStart&&
-       !(selectedClarityTemplate&&clarityCourseBatchReceipt(selectedClarityTemplate,turnsRef.current,conversationLang,null,turnsRef.current.length-3))){
-      next[next.length-2]={...prior,unanswered:true}
-    }
     turnsRef.current=next
     setTurns(next)
     if(!acquaintanceEntry)queuePrivateDraft(next)
@@ -2376,6 +2369,15 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       queueMicrotask(()=>speechRef.current?.stop?.())
     }
     return true
+  }
+  // A live caption can be followed by another client turn on the same
+  // socket or in the text fallback after disconnect. Only a coach reply
+  // can clear the pending marker on a previously checkpointed caption.
+  function beforeClientTurn(rows){
+    const prior=rows.at(-1)
+    if(acquaintanceEntry||prior?.role!=='user'||prior.unanswered||rows.length-1<traversalStart||
+       (selectedClarityTemplate&&clarityCourseBatchReceipt(selectedClarityTemplate,rows,conversationLang,null,rows.length-3)))return rows
+    return [...rows.slice(0,-1),{...prior,unanswered:true}]
   }
   function markCoachSpeechInterrupted(spokenText){
     // The response remains in the report as visible text but is not reused as
@@ -2461,6 +2463,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     const goalEligible=!isNameCorrection&&!coachExplicitRecall(message)&&openingProgress.completed&&!profileSelected
     message=goalEligible?goalTurn.message:message
     if(!coachProtocolRoomForExchange(turnsRef.current,message)){setError(protocolCopy[lang].limit);return null}
+    const checkpointRows=beforeClientTurn(turnsRef.current)
+    if(checkpointRows!==turnsRef.current){turnsRef.current=checkpointRows;setTurns(checkpointRows)}
     inFlightClientRef.current={requestId,message,capture:{locale:responseLocale,capturedAt:new Date().toISOString()}}
     queuePrivateDraft([...turnsRef.current,{role:'user',content:message,...inFlightClientRef.current.capture,unanswered:true}])
     if(message.length>1200){
