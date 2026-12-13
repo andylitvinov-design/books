@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useId,useRef,useState} from 'react'
+import {forwardRef,useEffect,useId,useImperativeHandle,useRef,useState} from 'react'
 import MyCoachSmartGuide,{smartGuideLabels} from './my-coach-smart-guide'
 import {ArrowLeft,ChevronRight} from 'lucide-react'
 import MyCoachMotionMedia from './my-coach-motion-media'
@@ -46,10 +46,12 @@ const words={
   switchCoach:'Elegir otro coach para descansar',failed:'No se pudo abrir la sesión. Inténtalo de nuevo.'
  }
 }
-export default function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,onDismiss,onNavigate}){
+export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,initialConsent=false,canStartVoice,onDismiss,onNavigate},ref){
  const w=words[lang]||words.en,c=smartStartCopy(lang),heading=useId()
  const voiceAvailable=Boolean(accountId&&voiceStartNotice)
  const [guide,setGuide]=useState(()=>voiceAvailable?'voice':null)
+ const guideRef=useRef(null)
+ useImperativeHandle(ref,()=>({start:trusted=>trusted===true&&guideRef.current?.start(true)===true}))
  const [manualOpen,setManualOpen]=useState(false),[voicePhase,setVoicePhase]=useState('idle')
  const fallback=({ru:{unavailable:'Голосовая сессия сейчас недоступна.',manual:'Выбрать без голоса',back:'К коучу'},en:{unavailable:'The voice session is not available right now.',manual:'Choose without voice',back:'Back to coach'},es:{unavailable:'La sesión de voz no está disponible en este momento.',manual:'Elegir sin voz',back:'Volver al coach'}})[lang]
  const guideLabels=smartGuideLabels(lang)
@@ -108,7 +110,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
    </div>
    <div className={styles.topicHeader}><div><h2 ref={title} tabIndex={-1} id={heading}>Smart Start</h2><p>{w.free}</p></div></div>
    <div className={styles.topicGroups} data-smart-start-step={step}>
-    {guide?<MyCoachSmartGuide key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
+    {guide?<MyCoachSmartGuide ref={guideRef} key={guide} initialConsent={guide==='voice'&&initialConsent} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
      onBack={()=>{setVoicePhase('idle');setManualOpen(true);setGuide(null)}} onPick={row=>{setVoicePhase('idle');setGuide(null);setDirection('all');setPicked(row)}}/>:!manualOpen&&!chosen?<div className={styles.smartGuide}>
       <p role="status">{fallback.unavailable}</p><button type="button" className={styles.topicChoice} data-smart-start-manual onClick={()=>setManualOpen(true)}>{fallback.manual}</button>
     </div>:<>
@@ -158,4 +160,4 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
     </>}
    </div>
  </section>
-}
+})

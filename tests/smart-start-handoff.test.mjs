@@ -173,7 +173,7 @@ test('new thematic session uses fresh S00 and independent clocks even when an ol
 test('Smart Start enters the ordinary audio-session screen directly; manual choice is explicit fallback',()=>{
  const start=read('my-coach-smart-start'),guide=read('my-coach-smart-guide')
  assert.match(gate,/if\(smartStartActive&&!selectedNative\)return <div/)
- assert.match(gate,/if\(quickEntry\?\.id==='smart-start'\)\{openSmartStart\(\);return\}/)
+ assert.match(gate,/if\(quickEntry\?\.id==='smart-start'\)\{openSmartStart\(trusted\);return\}/)
  assert.match(start,/useState\(\(\)=>voiceAvailable\?'voice':null\)/)
  assert.match(start,/data-coach-smart-start-session/)
  assert.match(start,/<MyCoachMotionMedia[^>]*context="session"/)
@@ -182,7 +182,40 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
  assert.match(start,/!manualOpen&&!chosen\?/)
  assert.match(start,/data-smart-start-manual/)
  assert.match(guide,/<MyCoachGeminiLive/)
- assert.match(guide,/enabled=\{consent&&voiceReady\}/)
+ assert.match(guide,/enabled=\{consent\}/)
+ assert.match(guide,/async prepareCapture\(signal\)/)
+ assert.match(guide,/result\.available===true&&result\.model==='gemini-3\.1-flash-live-preview'&&result\.voiceWindow\?\.busy===false/)
+ assert.match(gate,/flushSync\(\(\)=>setSmartStartScope\(visit\)\)\s*smartStartRef\.current\?\.start\(true\)/)
+ assert.match(start,/guideRef\.current\?\.start\(true\)/)
+ assert.match(guide,/speech\.current\?\.startSession\(\)/)
+ assert.match(guide,/data-smart-start-clock/)
  assert.match(guide,/if\(!receipt\.terminalVerified\)/)
  assert.match(guide,/if\(selected\)onPick\(selected\)/)
+})
+
+
+test('Smart Start only starts immediately after explicit current-scope consent, and capture requires admission',async()=>{
+ const {captureAfterCoachVoiceAdmission}=await import('../lib/coaching/native-voice-window.mjs')
+ let captures=0,prepares=0
+ const c=new AbortController(),scope={signal:c.signal,isCurrent:()=>true,prepare:async()=>{prepares++;return true},capture:()=>++captures}
+ assert.equal(await captureAfterCoachVoiceAdmission(scope),1)
+ assert.equal(prepares,1);assert.equal(captures,1)
+ await assert.rejects(captureAfterCoachVoiceAdmission({...scope,prepare:async()=>false}),/COACH_VOICE_NOT_ADMITTED/)
+ await assert.rejects(captureAfterCoachVoiceAdmission({...scope,isCurrent:()=>false}),/COACH_VOICE_NOT_ADMITTED/)
+ let current=true
+ await assert.rejects(captureAfterCoachVoiceAdmission({...scope,isCurrent:()=>current,prepare:async()=>{current=false;return true}}),/COACH_VOICE_NOT_ADMITTED/)
+ await assert.rejects(captureAfterCoachVoiceAdmission({...scope,prepare:async()=>{c.abort();return true}}),/COACH_VOICE_NOT_ADMITTED/)
+ assert.equal(captures,1)
+ const entry=part(gate,' function openSmartStart(',' function dismissSmartStart(')
+ const actions=[],visit={current:null}
+ const make=(allowed,key)=>runInNewContext(entry+'\nopenSmartStart',{
+  smartStartAllowed:true,entryPending:false,entryRecoveryVisible:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  nativeOwnerPending:false,accessError:false,shortGreetingReveal:{current:null},clearTimeout:()=>{},audioRun:{current:0},detachAudio:{current:()=>{}},player:{current:null},
+  smartStartKey:'scope',smartStartVoiceAllowed:allowed,smartStartConsentKey:key,smartStartVisit:visit,setSmartStartConsentKey:()=>{},setAudioActive:()=>{},setPhase:()=>{},
+  flushSync:f=>f(),setSmartStartScope:s=>actions.push(['open',s.consented]),smartStartRef:{current:{start:trusted=>actions.push(['start',trusted])}}
+ })
+ make(true,'scope')(false);assert.deepEqual(actions,[])
+ make(true,'scope')(true);assert.deepEqual(actions,[['open',true],['start',true]])
+ make(true,'other')(true);assert.deepEqual(actions,[['open',true],['start',true],['open',false]])
+ make(false,'scope')(true);assert.deepEqual(actions,[['open',true],['start',true],['open',false],['open',false]])
 })

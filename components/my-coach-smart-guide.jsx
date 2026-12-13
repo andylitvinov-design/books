@@ -1,5 +1,6 @@
 'use client'
-import {useEffect,useId,useRef,useState} from 'react'
+import {forwardRef,useEffect,useId,useImperativeHandle,useLayoutEffect,useRef,useState} from 'react'
+import {flushSync} from 'react-dom'
 import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recovery-client.mjs'
 import {coachRequestSignal} from '@/lib/coaching/coach-stream-client.mjs'
 import {SMART_START_DESCRIPTOR as scenario,smartStartCopy} from '@/lib/coaching/scenario-modules/smart-start.mjs'
@@ -16,32 +17,31 @@ const labels={
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
-export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase}){
+export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,initialConsent=false},ref){
  const w=smartGuideLabels(lang),notice=useId(),voice=mode==='voice'
- const [consent,setConsent]=useState(false),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
+ const [consent,setConsent]=useState(()=>voice&&initialConsent===true),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
  const [pending,setPending]=useState(false),[problem,setProblem]=useState(''),[suggestion,setSuggestion]=useState(null)
  const [speaking,setSpeaking]=useState(false),[closing,setClosing]=useState(false)
- const [voiceReady,setVoiceReady]=useState(false)
+ const admission=useRef(false),closure=useRef(null)
+ const [deadlineAt,setDeadlineAt]=useState(null),[remaining,setRemaining]=useState(0)
  useEffect(()=>{
-  if(!voice)return
-  const controller=new AbortController()
-  void readNativeVoiceReadiness('/api/app/my-coach/live-relay?mode=smart-start-native',controller.signal).then(result=>{
-   if(controller.signal.aborted)return
-   if(result.available===true&&result.voiceWindow?.busy===false)setVoiceReady(true)
-   else setProblem(w.failed)
-  })
-  return ()=>controller.abort()
- },[voice,w])
+  if(!deadlineAt)return
+  const tick=()=>setRemaining(Math.max(0,Math.ceil((deadlineAt-Date.now())/1000)))
+  tick();const timer=setInterval(tick,250)
+  return ()=>clearInterval(timer)
+ },[deadlineAt])
  const speech=useRef(null),request=useRef(null),review=useRef(null),alive=useRef(false)
+ const start=trusted=>trusted===true&&voice&&consent&&speech.current?.startSession()===true
+ useImperativeHandle(ref,()=>({start}))
  const [recovery]=useState(()=>createCoachDirectRecoveryClient(()=>accountId))
  const scope={personaId,courseSessionId:scenario.id,courseScenarioVersion:scenario.release}
  // The UI may only narrow the public catalogue. No run identifiers,
  // history or reasons for an unavailable option are sent to the provider.
  const restriction=smartStartSuggestion(options,'life-coaching')?{}:{omitLife:true}
  const row=smartStartSuggestion(options,suggestion)
- useEffect(()=>{
+ useLayoutEffect(()=>{
   alive.current=true
-  return ()=>{alive.current=false;request.current?.abort();recovery.reset();review.current=null}
+  return ()=>{alive.current=false;admission.current=false;request.current?.abort();recovery.reset();review.current=null}
  },[recovery])
  async function ask(event){
   event.preventDefault()
@@ -67,8 +67,18 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  }
  const adapter={
   mode:'smart-start',unavailable:w.failed,
+  async prepareCapture(signal){
+   admission.current=false;closure.current=null
+   if(!consent||!voice||!accountId||!lockedCoachSessionVoice(personaId,lang)||signal.aborted||!alive.current)return false
+   const result=await readNativeVoiceReadiness('/api/app/my-coach/live-relay?mode=smart-start-native',signal)
+   if(signal.aborted||!alive.current)return false
+   const accepted=result.available===true&&result.model==='gemini-3.1-flash-live-preview'&&result.voiceWindow?.busy===false
+   admission.current=accepted
+   if(!accepted)setProblem(w.failed)
+   return accepted
+  },
   async prepare(signal){
-   if(!consent||!voice||!voiceReady||!alive.current)throw Error()
+   if(!consent||!voice||!admission.current||!alive.current)throw Error()
    recovery.reset()
    const headers=await recovery.headers(scope)
    if(signal.aborted||!alive.current)throw Error()
@@ -77,19 +87,22 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
     sessionId:headers['X-HH-Coach-Session-ID'],recoveryProof:headers['X-HH-Coach-Recovery']}
   },
   onChoice:key=>{if(alive.current)setSuggestion(key)},
-  onClosing:()=>{if(alive.current)setClosing(true)},
+  onClosing:()=>{closure.current='closing';if(alive.current)setClosing(true)},
   onClose:receipt=>{
    if(!alive.current)return
-   setClosing(false);setSpeaking(false);onVoicePhase?.('idle')
+   closure.current=receipt.terminalVerified?'closed':'unverified';admission.current=false
+   setClosing(false);setSpeaking(false);setDeadlineAt(null);onVoicePhase?.('idle')
    const selected=review.current
    review.current=null
    if(!receipt.terminalVerified){setProblem(receipt.status==='not_started'?w.failed:w.unverified);setSuggestion(null);return}
    if(selected)onPick(selected)
+   else setSuggestion(null)
   }
  }
  const reviewChoice=()=>{
-  if(!row||closing)return
-  if(voice&&speech.current?.hasLiveSession()){
+  if(!row||closing||closure.current==='closing'||closure.current==='unverified')return
+  if(voice){
+   if(!speech.current?.hasLiveSession())return
    review.current=row
    if(!speech.current.finishAcquaintance()){review.current=null;setProblem(w.failed)}
   }else onPick(row)
@@ -98,22 +111,30 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
   {!voice&&<strong>{smartStartCopy(lang).intent}</strong>}
   {turns.map(({user,reply},i)=><div key={i}><small>{user}</small><p aria-live="polite">{reply}</p></div>)}
   <label id={notice}><input type="checkbox" checked={consent} disabled={pending||speaking||closing}
-    onChange={e=>{setConsent(e.target.checked);setTurns([]);setSuggestion(null);setProblem('');recovery.reset()}}/>
+    onChange={e=>{
+     if(!e.nativeEvent.isTrusted)return
+     const checked=e.target.checked
+     flushSync(()=>{setConsent(checked);setTurns([]);setSuggestion(null);setProblem('')})
+     admission.current=false;recovery.reset()
+     // Checking consent is itself the deliberate start gesture, no second Play.
+     if(voice&&checked)speech.current?.startSession()
+    }}/>
    {w.notice} {voice?w.voiceInfo:w.textInfo}</label>
   {voice?<MyCoachGeminiLive ref={speech} locale={lang} personaId={personaId} courseSessionId={scenario.id}
     voiceName={lockedCoachSessionVoice(personaId,lang)} nativeAcquaintance={adapter} playNoticeId={notice}
-    enabled={consent&&voiceReady} canStart={consent&&voiceReady&&!closing} onVoiceStateChange={({phase})=>{
+    enabled={consent} canStart={consent&&!closing} onSessionStart={deadline=>{if(alive.current&&Number.isFinite(deadline)&&deadline>Date.now()){setRemaining(Math.ceil((deadline-Date.now())/1000));setDeadlineAt(deadline)}}} onVoiceStateChange={({phase})=>{
      if(!alive.current)return
      onVoicePhase?.(phase)
      setSpeaking(!['paused','idle'].includes(phase))
-     if(phase==='loading'){setProblem('');setSuggestion(null)}
+     if(phase==='loading'){setProblem('');setSuggestion(null);setDeadlineAt(null)}
+     if(phase==='idle'||phase==='paused')setDeadlineAt(null)
     }}/>:
    <form onSubmit={ask}>
     <input value={message} autoComplete="off" maxLength={320} disabled={pending} onChange={e=>{setMessage(e.target.value);setSuggestion(null)}}
      aria-label={w.message} placeholder={w.message} data-smart-question/>
     <button type="submit" disabled={!consent||pending||!message.trim()} data-smart-send>{pending?w.waiting:w.send}</button>
    </form>}
-  {voice&&!voiceReady&&!problem&&<p role="status">{{ru:'Проверяем голосовую связь…',en:'Checking voice availability…',es:'Comprobando la conexión de voz…'}[lang]}</p>}
+  {voice&&deadlineAt&&<time role="timer" data-smart-start-clock>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</time>}
   {problem&&<p role="alert">{problem}</p>}
   {closing?<p role="status">{w.closing}</p>:<>
    {row&&<button type="button" data-smart-review onClick={reviewChoice}>{w.review} · {row.title} {row.duration}</button>}
@@ -121,4 +142,4 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
     <button type="button" className={styles.topicChoice} onClick={onBack}>{voice?({ru:'Выбрать без голоса',en:'Choose without voice',es:'Elegir sin voz'})[lang]:w.back}</button>}
   </>}
  </section>
-}
+})
