@@ -28,6 +28,32 @@ function currentProtocolLabel(spec,field){
  const labels=spec.locale==='ru'?{opening_preference:'Текущее состояние',neutral_anchor:'Фокус практики',practice_permission:'Согласие на практику'}:{opening_preference:'Current state',neutral_anchor:'Practice focus',practice_permission:'Practice permission'}
  return labels[field.id]||field.label
 }
+// A protocol edition owns its field order and stages. Never hide new
+// checkpoints merely because a historical compact layout did not name them.
+function compactProtocolGroups(spec){
+ const ru=spec.locale==='ru',groups=[]
+ const legacy=spec.fields.some(field=>field.id==='opening_preference')
+ const old={
+  start_permission:['contact-state',ru?'Контакт и состояние':'Contact and state'],
+  coach_reflection:['contact-state',ru?'Контакт и состояние':'Contact and state'],
+  opening_preference:['contact-state',ru?'Контакт и состояние':'Contact and state'],
+  neutral_anchor:['preference',ru?'Потребность и опора':'Preferred support'],
+  practice_permission:['practice',ru?'Практика':'Practice'],
+  practice_feedback:['result',ru?'Результат':'Result'],
+  practice_followup:['result',ru?'Результат':'Result']
+ }
+ for(const field of spec.fields){
+  const stage=spec.stages.find(s=>s.id===field.stage)
+  const [id,label]=legacy&&Object.hasOwn(old,field.id)?old[field.id]:[field.stage,stage?.label||field.label]
+  let group=groups.at(-1)
+  if(!group||group.stageId!==id){
+   group={id:id+'-'+groups.length,stageId:id,label,fields:[]}
+   groups.push(group)
+  }
+  group.fields.push(field.id)
+ }
+ return groups
+}
 export function NativeDraftProtocolHistory({spec,snapshot,locale=spec.locale,renderReview=null}){
  const attempts=snapshot?.draftAttempts
  if(!Array.isArray(attempts)||!attempts.length)return null
@@ -187,12 +213,7 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
  const previousStage=previousCursor?nativeCheckpointStage(spec,previousCursor):null
  const previousLabel=spec.stages.find(stage=>stage.id===previousStage)?.label??spec.fields.find(field=>field.id===previousCursor)?.label??(previousCursor==='intro'?(ru?'Введение':'Introduction'):previousCursor)
  const entrySection=entryCheck?<section className={styles.stage} data-native-protocol-stage="session-entry"><h3>{ru?'Фаза 0 · Проверка сессии':'Phase 0 · Session entry'}</h3><p>{nativeEntryCheckLabel(entryCheck,spec.locale)}</p>{entryCheck.previousCursor&&<p><small>{ru?'Сохранённая точка: ':'Saved checkpoint: '}{previousLabel}</small></p>}</section>:null
- const compactGroups=[
-  {id:'contact-state',label:ru?'Контакт и состояние':'Contact and state',fields:['start_permission','coach_reflection','opening_preference']},
-  {id:'preference',label:ru?'Потребность и опора':'Preferred support',fields:['neutral_anchor']},
-  {id:'practice',label:ru?'Практика':'Practice',fields:['practice_permission']},
-  {id:'result',label:ru?'Результат':'Result',fields:['practice_feedback','practice_followup']}
- ]
+ const compactGroups=compactProtocolGroups(spec)
  if(status.deleted)return <section className={styles.panel} data-native-rehearsal-protocol data-native-protocol-deleted>
   <h3>{t.title}</h3>
   <p role="status">{ru?'Эта запись удалена из Daybook. Ответы текущего разговора больше не сохраняются в неё. Для нового протокола завершите разговор и начните новую сессию.':'This entry was deleted from Daybook. Answers from this conversation are no longer saved to it. End this conversation and start a new session for a new protocol.'}</p>

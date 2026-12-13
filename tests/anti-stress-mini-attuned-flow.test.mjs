@@ -359,10 +359,10 @@ test('a stale parked break never earns practice credit or a new beat',()=>{
 
 // Regression: owner EN iPhone 13 Dec, answered "stress" to the current-mood
 // question, but Draft said needs review and Reviewed stayed empty.
-function moodHistory(spec,sessionId,question,answer){
+function moodHistory(spec,sessionId,question,answer,settled=true){
  const at=Date.parse('2026-12-13T17:50:00Z')
  const meta=normalizeNativeDraft({schema:'HH_NATIVE_DRAFT_V1',sessionId,program:spec.program,courseSessionId:spec.courseSessionId,coachId:spec.coachId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId??null,chunkIndex:0,
-  events:[{sequence:1,atMs:at,coach:question},{sequence:2,atMs:at+1,client:answer,inputFinal:true}]})
+  events:[{sequence:1,atMs:at,coach:question},{sequence:2,atMs:at+1,client:answer,inputFinal:true},...(settled?[{sequence:3,atMs:at+2,client:answer}]:[])]})
  return [{id:crypto.randomUUID(),revision:1,kind:'note',goalId:null,locale:spec.locale,timezone:'UTC',localDay:'2026-12-13',tags:['native-draft-v1',sessionId],nativeDraft:meta,text:renderNativeDraft(meta)}]
 }
 test('stress is the same current-state answer in raw replay and the reviewed projection, never consent',()=>{
@@ -376,7 +376,9 @@ test('stress is the same current-state answer in raw replay and the reviewed pro
   const checked=recheckNativeDraftHistory(id,old,history)
   assert.deepEqual(checked.rows.find(r=>r.fieldId===field.id),reviewed)
   assert.equal(checked.attempts.find(a=>a.text===answer)?.fieldId,field.id)
-  assert.equal(nativeVerifiedEvidence(old,reviewed,{recheck:checked,eventCount:2},nativeRehearsalReviewedRow),2)
+  assert.equal(nativeVerifiedEvidence(old,reviewed,{recheck:checked,eventCount:3},nativeRehearsalReviewedRow),2)
+  const provisional=recheckNativeDraftHistory(id,old,moodHistory(old,id,field.question,answer,false))
+  assert.equal(nativeVerifiedEvidence(old,reviewed,{recheck:provisional,eventCount:2},nativeRehearsalReviewedRow),null)
   assert.deepEqual(history,before)
   assert.equal(nativeDraftReviewCandidate(old,permission.question,answer),null)
   assert.equal(nativeRelaxDraftChoice(permission,locale==='ru'?'не совсем':'not really',locale),null)
@@ -390,7 +392,10 @@ test('stress is the same current-state answer in raw replay and the reviewed pro
   const replay=recheckNativeDraftHistory(a.scope.sessionId,a.spec,freshHistory)
   assert.deepEqual(replay.rows.find(r=>r.fieldId==='current_state'),candidate)
   assert.equal(replay.attempts.find(x=>x.text===answer)?.fieldId,'current_state')
-  assert.equal(nativeVerifiedEvidence(a.spec,candidate,{recheck:replay,eventCount:2},nativeRehearsalReviewedRow),2)
+  assert.equal(candidate.value,tension)
+  assert.equal(nativeVerifiedEvidence(a.spec,candidate,{recheck:replay,eventCount:3},nativeRehearsalReviewedRow),2)
+  const provisionalFresh=recheckNativeDraftHistory(a.scope.sessionId,a.spec,moodHistory(a.spec,a.scope.sessionId,q,answer,false))
+  assert.equal(nativeVerifiedEvidence(a.spec,candidate,{recheck:provisionalFresh,eventCount:2},nativeRehearsalReviewedRow),null)
   assert.equal(a.cap.canPractice(),false)
  }
 })

@@ -662,6 +662,21 @@ test('Express protocol renders every executable field even with no captured answ
   assert.equal(currentLabel(spec,{id:'current_state',label:'Authored label'}),'Authored label')
  }
  assert.match(component,/spec\.fields\.map\(field=>\[field\.id,currentProtocolLabel\(spec,field\)\]\)/)
+ const groupSource=component.slice(component.indexOf('function compactProtocolGroups('),component.indexOf('export function NativeDraftProtocolHistory('))
+ const groupsFor=Function(groupSource+'; return compactProtocolGroups')()
+ for(const locale of ['ru','en']){
+  const stages=['contact','state','need','resource','ground','integration'].map(id=>({id,label:id}))
+  const legacy=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback','practice_followup'].map((id,i)=>({id,stage:stages[Math.min(i,5)].id,label:id}))
+  const attuned=['current_state','method_resonance','practice_permission','practice_focus','baseline_tension','post_rating','change_observation','final_state','feedback','finish'].map((id,i)=>({id,stage:stages[Math.min(i,5)].id,label:id}))
+  for(const fields of [legacy,attuned,[...attuned,{id:'future_checkpoint',stage:'future',label:'Future'}]]){
+   const spec={locale,fields,stages},groups=groupsFor(spec)
+   assert.deepEqual(groups.flatMap(group=>group.fields),fields.map(field=>field.id))
+   assert.equal(new Set(groups.map(group=>group.id)).size,groups.length)
+   assert.ok(groups.every(group=>group.fields.length&&group.label))
+  }
+ }
+ assert.match(compact,/compactGroups\.map\(group=>/)
+ assert.match(component,/const compactGroups=compactProtocolGroups\(spec\)/)
  const checks=component.slice(component.indexOf('function ProtocolFieldChecks('),component.indexOf('export default function'))
  assert.match(checks,/const recorded=Boolean\(row\)/)
  assert.match(checks,/type="checkbox" checked=\{recorded\} readOnly disabled/)
