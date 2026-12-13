@@ -1,4 +1,6 @@
 import test from 'node:test'
+import './coach-standard-module-live.test.mjs'
+import './coach-standard-module-session-entry.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {

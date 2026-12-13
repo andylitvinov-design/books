@@ -4279,8 +4279,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             voiceName={selectedGeminiVoice} elapsedSeconds={activeSessionSeconds} contactElapsedSeconds={contactElapsedSeconds}
             enabled={liveVoiceReady} canStart={acquaintanceEntry?liveVoiceReady:!courseUnavailable&&!gateConflict&&!visibleClarityBatch&&!nameCorrectionRef.current&&!courseGateRequired&&!busy&&!voiceStartHeld&&!coachProfileOpen&&!replaying&&liveVoiceReady}
             restoredConversation={restoredDraft&&(!traversal||activeTurns.length>0)}
-            localRecoveryTurns={restoredDraft||standardModule?[]:coachProviderHistory(turns.filter(row=>!row.privateGreetingPrefix))}
-            privateGreetingText={!standardModule&&!acquaintanceEntry&&!turns.length?privateSalutation:''}
+            localRecoveryTurns={restoredDraft?[]:standardModule?[]:coachProviderHistory(turns.filter(row=>!row.privateGreetingPrefix))}
+            privateGreetingText={!acquaintanceEntry&&!turns.length?privateSalutation&&!standardModule?privateSalutation:'':''}
             onPrivateGreeting={capturePrivateLiveSalutation}
             onPrivateRecallRequest={acquaintanceEntry?undefined:handlePrivateLiveRecall}
             onUnconfirmedInput={acquaintanceEntry?undefined:text=>setDraft(previous=>previous.trim()?previous:text)}
