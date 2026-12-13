@@ -295,3 +295,56 @@ test('prebuilt staging and promotion both recheck Toronto freeze and exact HEAD'
   assert.ok(stage.indexOf('cutoff_ms=')<upload)
   assert.ok(stage.lastIndexOf('Protected production advanced')<promotion)
 })
+
+
+test('scenario protocol publisher refuses missing credentials, stale HEAD and failed parity',async()=>{
+  const {spawnSync}=await import('node:child_process')
+  const {mkdtempSync,rmSync}=await import('node:fs')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  const from=workflow.indexOf('      - name: Publish and verify immutable standard module protocol templates')
+  const to=workflow.indexOf('      - name: Install pinned Vercel CLI',from)
+  assert.ok(from>=0&&to>from)
+  const block=workflow.slice(from,to)
+  assert.match(block,/if: steps\.scenario_delta\.outputs\.seed == 'true'/)
+  const runAt=block.indexOf('        run: |\n')
+  assert.ok(runAt>=0)
+  const script=block.slice(runAt+'        run: |\n'.length)
+  const sha='a'.repeat(40)
+  const mock=`
+    git() {
+      case "$*" in
+        'rev-parse HEAD') printf '%s\\n' "$CHECKOUT_SHA";;
+        'ls-remote '* ) printf '%s\\trefs/heads/codex/public-book-library\\n' "$REMOTE_SHA";;
+        'diff --quiet') return "$DIRTY";;
+        *) return 99;;
+      esac
+    }
+    node() {
+      case "$*" in
+        '--conditions=react-server scripts/seed-protocol-templates.mjs --standard-modules') printf 'seed\\n' >> "$TRACE"; return "$SEED_STATUS";;
+        '--conditions=react-server scripts/seed-protocol-templates.mjs --standard-modules --verify-only') printf 'verify\\n' >> "$TRACE"; return "$VERIFY_STATUS";;
+        *) return 99;;
+      esac
+    }
+  `
+  const dir=mkdtempSync(join(tmpdir(),'hh-scenario-gate-'))
+  try{
+    for(const [name,overrides,calls,success] of [
+      ['missing credential',{HH_PROTOCOL_SEED_DATABASE_URL:''},[],false],
+      ['wrong checkout',{CHECKOUT_SHA:'b'.repeat(40)},[],false],
+      ['advanced production',{REMOTE_SHA:'b'.repeat(40)},[],false],
+      ['dirty checkout',{DIRTY:'1'},[],false],
+      ['seed failure',{SEED_STATUS:'1'},['seed'],false],
+      ['parity failure',{VERIFY_STATUS:'1'},['seed','verify'],false],
+      ['success',{},['seed','verify'],true],
+    ]){
+      const trace=join(dir,name.replaceAll(' ','-'))
+      const r=spawnSync('bash',['-c',mock+script],{encoding:'utf8',env:{...process.env,EXPECTED_SHA:sha,CHECKOUT_SHA:sha,REMOTE_SHA:sha,DIRTY:'0',SEED_STATUS:'0',VERIFY_STATUS:'0',HH_PROTOCOL_SEED_DATABASE_URL:'synthetic-test-only',TRACE:trace,...overrides}})
+      let observed=[];try{observed=readFileSync(trace,'utf8').trim().split('\n')}catch(error){if(error.code!=='ENOENT')throw error}
+      assert.deepEqual(observed,calls,name);assert.equal(r.status===0,success,name+' '+r.stderr)
+      assert.equal(r.stdout.includes('Standard scenario protocol registry verified'),success,name)
+      assert.doesNotMatch(r.stdout+r.stderr,/synthetic-test-only/)
+    }
+  }finally{rmSync(dir,{recursive:true,force:true})}
+})
