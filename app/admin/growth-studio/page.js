@@ -8,7 +8,7 @@ import {telegramPublicStatus} from '@/lib/growth-studio/telegram.mjs'
 import {uiLocaleCookie} from '@/lib/ui-locale'
 import {META_ACCOUNT_TARGETS} from '@/lib/growth-studio/meta-instagram.mjs'
 import {createInstagramLoginStore,growthInstagramLoginStatus,IG_ROUTE} from '@/lib/growth-studio/instagram-login-store.mjs'
-import {UNIFIED_ROUTE} from '@/lib/growth-studio/meta-instagram-unified.mjs'
+import {UNIFIED_ACCOUNT_TARGETS,UNIFIED_ROUTE} from '@/lib/growth-studio/meta-instagram-unified.mjs'
 import {createUnifiedStore,unifiedReady} from '@/lib/growth-studio/instagram-unified-store.mjs'
 export const dynamic = 'force-dynamic'
 export const metadata = {title:'Growth Studio · Holistic House',robots:{index:false,follow:false}}
@@ -40,7 +40,7 @@ export default async function GrowthStudioPage({searchParams}) {
   if(unified){
     try{
       const store=createUnifiedStore()
-      unifiedAccounts=await Promise.all(Object.keys(META_ACCOUNT_TARGETS).map(id=>store.status(id)))
+      unifiedAccounts=await Promise.all(Object.keys(UNIFIED_ACCOUNT_TARGETS).map(id=>store.status(id)))
     }catch{unifiedStorageError=true}
   }
   return <main className="prescription-admin-shell">
@@ -84,7 +84,7 @@ export default async function GrowthStudioPage({searchParams}) {
           (ru?'Не удалось подтвердить действие.':'The action could not be verified.')}</p>}
       {unifiedStorageError?<p role="status">{ru?'Хранилище подключений недоступно.':'Connection storage unavailable.'}</p>:
         <ul>{unifiedAccounts.map(account=><li key={account.targetId}>
-          <b>@{META_ACCOUNT_TARGETS[account.targetId].handle}</b>{' '}
+          <b>@{UNIFIED_ACCOUNT_TARGETS[account.targetId].handle}</b>{' '}
           {account.expiresAt?<time dateTime={account.expiresAt}>{account.expiresAt.slice(0,10)}</time>:<span>{ru?'Не подключён':'Not connected'}</span>}
           <form method="post" action={UNIFIED_ROUTE+'/connect'}>
             <input name="account" type="hidden" value={account.targetId}/>
