@@ -838,7 +838,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(!active||protocolOwnerRef.current!==id||protocolStartedRef.current||turnsRef.current.length)return
         if(!value.entryContext)throw Error('GREETING_CONTEXT_UNAVAILABLE')
         namePreferenceVersion.current=value.preferenceVersion||null
-        setGreetingIdentity({status:'ready',owner:id,name:typeof value.preferredName==='string'?value.preferredName:'',nameSource:value.source,hasPreviousProtocol:value.hasPreviousProtocol===true,entryContext:value.entryContext,entryMemoryEnabled:value.entryMemoryEnabled===true})
+        setGreetingIdentity({status:'ready',owner:id,name:typeof value.preferredName==='string'?value.preferredName:'',nameSource:value.source,hasPreviousProtocol:value.hasPreviousProtocol===true,entryContext:value.entryContext,entryMemoryEnabled:value.entryMemoryEnabled===true,smartStartHistory:value.smartStartHistory})
       }catch(error){
         if(!active||protocolStartedRef.current||turnsRef.current.length||protocolOwnerRef.current!==owner)return
         if(error.status===401||error.status===409){
@@ -4048,6 +4048,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       privateProfileEnabled={protocolOwnerReady&&profileV3Enabled}
       draftCourses={resumeList?.owner===protocolOwnerRef.current?resumeList.items.map(item=>item.courseSessionId):[]}
       savedSessions={resumeList?.owner===protocolOwnerRef.current?resumeList.items:[]}
+      smartStartHistory={protocolOwnerReady&&greetingIdentity.status==='ready'&&greetingIdentity.owner===protocolOwnerRef.current&&greetingIdentity.entryMemoryEnabled===true?greetingIdentity.smartStartHistory:null}
       resumeLookupReady={Boolean(resumeList&&resumeList.owner===protocolOwnerRef.current)} resumeBusy={resumeBusy} resumeError={resumeError}
       boundStart={resumeList?.owner===protocolOwnerRef.current?resumeList.boundStart:null}
       resumeCursor={resumeList?.owner===protocolOwnerRef.current?resumeList.cursor:null} onResumeSession={restorePrivateDraft} onReloadSessions={cursor=>loadPrivateResume(cursor||null)} canResume={canResumeWithSelectedCoach}

@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {SMART_START_DESCRIPTOR,smartStartHistory,createSmartStart,smartStartCopy,smartStartInstruction,smartStartOffers,smartStartTransition} from '../lib/coaching/scenario-modules/smart-start.mjs';
+import {SMART_START_DESCRIPTOR,smartStartHistory,createSmartStart,smartStartCopy,smartStartInstruction,smartStartOffers,smartStartTransition,smartStartArchiveHistory,smartStartNavigationOptions} from '../lib/coaching/scenario-modules/smart-start.mjs';
 function runCases(){
  const check=(v,label)=>{if(!v)throw Error("FAILED "+label);count++};let count=0;
  check(SMART_START_DESCRIPTOR.credits===0&&SMART_START_DESCRIPTOR.targetSeconds===90&&SMART_START_DESCRIPTOR.advisoryMinSeconds===60&&SMART_START_DESCRIPTOR.typicalMaxSeconds===120&&SMART_START_DESCRIPTOR.advisoryMaxSeconds===180,"free 1–2 minute target with 3-minute flexibility");
@@ -57,3 +57,41 @@ function runCases(){
  return count;
 }
 test('Smart Start localized Director state, offer and final-evidence gates',()=>{if(runCases()!==127)throw Error('assertion count changed')});
+
+function runNavigationCases(){
+ let count=0;const check=(v,label)=>{if(!v)throw Error("FAILED "+label);count++};
+ const history=smartStartArchiveHistory({allowed:true,reviewed:{provenance:"client_reviewed_dialogue",personaId:"max",courseSessionId:"clarity_day_1",completedAt:"2026-12-12T12:00:00Z",goal:"never disclose"}});
+ check(history.verified&&history.coachId==="max"&&history.date==="2026-12-12"&&history.sessionStatus==="completed"&&!Object.hasOwn(history,"goal"),"minimal reviewed history");
+ check(smartStartArchiveHistory({allowed:false,reviewed:history}).status==="unavailable","disabled memory");
+ check(smartStartArchiveHistory({allowed:true,blocked:true,reviewed:history}).status==="unavailable","correction barrier");
+ check(smartStartArchiveHistory({allowed:true}).status==="empty","verified empty archive");
+ check(smartStartArchiveHistory({allowed:true,reviewed:history,draft:{personaId:"mira",courseSessionId:"anti_stress_mini",startedAt:"2026-12-13T12:00:00Z"},newerDraft:true}).sessionStatus==="unfinished","newer draft");
+ for(const locale of ["ru","en","es"]){
+  const route="/"+locale+"/coaching/sessions?coach=mira",free=({ru:"Бесплатно",en:"Free",es:"Gratis"})[locale];
+  const entries=[
+   {id:"express-relax",title:"Relax",art:"express-relax",href:route,program:{amount:0,available:true},duration:"5 min"},
+   {id:"express-coaching",title:"Analysis",href:"/"+locale+"/coaching/intake?express=1&coach=mira",priceLabel:free},
+   {id:"life-coaching",title:"Life",href:route,program:{amount:0,available:true}},
+   {id:"paid",title:"Pro",art:"anti-stress",href:route,program:{amount:20,available:false},status:"Held"},
+   {id:"new-module",title:"New",priceLabel:free,sessions:[{id:"lesson-1",title:"One",href:route+"&goalCourse=lesson-1"},{id:"lesson-2",title:"Two",href:route+"&goalCourse=lesson-2"}]},
+   {id:"wrong-coach",title:"Wrong",href:"/"+locale+"/coaching/sessions?coach=max",program:{amount:0,available:true}},
+   {id:"external",title:"External",href:"https://example.org/?coach=mira",program:{amount:0,available:true}},
+   {id:"unknown",title:"Unknown",href:route},
+   {id:"smart-start",title:"Loop",href:route,program:{amount:0,available:true}}
+  ];
+  const opts={locale,coachId:"mira",entries,relaxHref:route+"&expressRelax=mira",relaxDurationSeconds:300};
+  const rows=smartStartNavigationOptions(opts),find=id=>rows.find(row=>row.id===id);
+  check(rows.length===9,"dynamic flattened registry");
+  check(find("express-relax").credits===0&&find("express-relax").href.endsWith("&expressRelax=mira"),"exact same coach relax route");
+  check(find("express-coaching").kind==="written-analysis"&&find("express-coaching").credits===0,"truthful intake");
+  check(find("paid").credits===null&&find("paid").href===null,"no invented tariff or payment");
+  check(find("wrong-coach").href===null&&find("external").href===null&&find("unknown").href===null,"unsafe or unknown route blocked");
+  check(!find("smart-start"),"no recursion");
+  check(rows.filter(row=>row.id==="new-module").length===2,"new module auto projected");
+  check(smartStartNavigationOptions({...opts,direction:"relax"})[0].id==="express-relax","rest default");
+  check(smartStartNavigationOptions({...opts,direction:"goal",contextScenarioId:"life-coaching"})[0].id==="life-coaching","context precedence");
+  check(smartStartNavigationOptions({...opts,relaxHref:null}).find(row=>row.id==="express-relax").credits===null,"unsupported coach blocked");
+ }
+ return count;
+}
+test('Smart Start account-scoped history and free catalogue navigation projection',()=>{if(runNavigationCases()!==35)throw Error('navigation assertion count changed')});

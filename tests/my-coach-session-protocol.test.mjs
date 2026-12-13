@@ -1,4 +1,4 @@
-import {standardScenarioTopic} from '../lib/coaching/standard-scenario-public.mjs'
+import {standardScenarioTopic,STANDARD_SCENARIO_TOPICS} from '../lib/coaching/standard-scenario-public.mjs'
 import './ordinary-session-intelligence.test.mjs'
 import './express-analysis-intake.test.mjs'
 import './express-analysis-voice.test.mjs'
@@ -1236,7 +1236,16 @@ import {coachExpandedGateReadbackMatches} from '../lib/coaching/coach-course-pro
 test('expanded session gate pins its exact version through review, coach handoff and archive',()=>{
  const fixtures={ru:{history:['Да','Меня зовут Анна','Новая тема','Хочу поработать над целью','Спокойно','Да'],answer:'работа',yes:'да'},en:{history:['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes'],answer:'work',yes:'yes'},es:{history:['Sí','Me llamo Ana','Un tema nuevo','Quiero trabajar en una meta','Tranquila','Sí'],answer:'trabajo',yes:'sí'}}
  const courses=[...COACH_PROGRAM_SESSIONS,...COACH_COURSE_SESSIONS].filter(item=>thematicScenarioVersion(item.id))
- assert.equal(courses.length,18)
+ // Historical gate coverage must not cap the published module roster.
+ const courseIds=new Set(courses.map(item=>item.id))
+ assert.equal(courseIds.size,courses.length)
+ // Preserve each historical scenario by identity rather than a count.
+ // Tarot and any future published manifest editions are checked below.
+ for(const id of ['business_strategy','business_design','business_transformation','business_execution',
+  'clarity_discover','clarity_understand','clarity_support','clarity_direction',
+  'life_direction','inner_compass','main_vector','strengths_resources','obstacles_patterns',
+  'new_possibilities','actions_steps','integration','goal_result'])assert.ok(courseIds.has(id),'missing historical gate coverage: '+id)
+ for(const topic of STANDARD_SCENARIO_TOPICS)assert.ok(courseIds.has(topic.id),'missing gate coverage: '+topic.id)
  for(const item of courses)for(const [locale,f] of Object.entries(fixtures)){
   const course=item.id,version=thematicScenarioVersion(course),personaId='mira',opening=coachOpeningProgress({turns:f.history,locale,personaId})
   const schema=coachCourseProtocolSchema(course,locale,{scenarioVersion:version})
