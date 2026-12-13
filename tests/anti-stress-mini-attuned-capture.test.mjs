@@ -4,7 +4,7 @@ import {attunedRestScenario} from '../lib/coaching/express-relax-attuned-depth.m
 import {nativeAttunedRelaxProtocolFields,nativeAttunedRelaxCaptureInstruction} from '../lib/coaching/native-relax-attuned-capture.mjs';
 import {createNativeRelaxRuntimeCapture} from '../lib/coaching/native-relax-capture-runtime.mjs';
 import {submitAttunedRating} from '../lib/coaching/express-relax-private-rating.mjs';
-const ids=['mira','max','harry','genie','alex','sofia','merlin'];
+const ids=['mira','max','harry','genie','alex','sofia','merlin','caesar'];
 const make=(coachId='mira',locale='ru',format='depth')=>{
  const s=attunedRestScenario(coachId,locale,format),releaseId=s.releaseId;
  const spec={program:'anti-stress',courseSessionId:'anti_stress_mini',mode:'relax-preferences',compactExpress:true,protocolCourseId:'express-relax',protocolSessionId:'express_relax_'+coachId,version:'held-attuned-'+coachId,releaseId,coachId,locale};
@@ -25,7 +25,7 @@ const make=(coachId='mira',locale='ru',format='depth')=>{
  };
  return {cap,s,spec,scope,deliver,say,opening,rate};
 };
-test('seven course candidates in RU/EN and both formats follow five observed opening checkpoints',()=>{
+test('all eight common scenario candidates in RU/EN and both formats follow five observed opening checkpoints',()=>{
  for(const id of ids)for(const locale of ['ru','en'])for(const format of ['express','depth']){
   const {cap,s,spec,scope,deliver,say,opening,rate}=make(id,locale,format),tag=id+'/'+locale+'/'+format;
   assert.ok(nativeAttunedRelaxCaptureInstruction(spec).includes(s.opening[1].question),tag+' instruction');

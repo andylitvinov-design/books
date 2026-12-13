@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {GUIDED_IMMERSION_RELEASE,GUIDED_IMMERSION_EDITORIAL_IDS,GUIDED_IMMERSION_EXISTING_COURSE_IDS,GUIDED_IMMERSION_PACING,guidedImmersionPractice} from '../lib/coaching/express-relax-guided-immersion.mjs';
 test('12 arts, 36 localized source editions and 360 distinctively authored fragments',()=>{
  assert.equal(GUIDED_IMMERSION_EDITORIAL_IDS.length,12);
- assert.deepEqual(GUIDED_IMMERSION_EXISTING_COURSE_IDS,['mira','max','harry','genie','alex','sofia','merlin']);
+ assert.deepEqual(GUIDED_IMMERSION_EXISTING_COURSE_IDS,['mira','max','harry','genie','alex','sofia','merlin','caesar']);
  for(const locale of ['ru','en','es']){
   const ps=GUIDED_IMMERSION_EDITORIAL_IDS.map(id=>guidedImmersionPractice(id,locale));
   assert.equal(new Set(ps.map(p=>p.method)).size,12);
@@ -29,9 +29,23 @@ test('method corrections and held scopes remain explicit',()=>{
  assert.equal(guidedImmersionPractice('alex','ru').method,'guided-mental-unloading');
  for(const id of ['carmen','cleopatra','diana'])assert.equal(guidedImmersionPractice(id,'ru').status,'admission-held');
  assert.equal(guidedImmersionPractice('dion','ru').status,'editorial-concept');
- assert.equal(guidedImmersionPractice('caesar','ru').status,'standalone-candidate');
+ assert.equal(guidedImmersionPractice('caesar','ru').status,'course');
  assert.deepEqual(guidedImmersionPractice('dion','ru').beats.filter(b=>b.text.startsWith('{')).map(b=>b.text),['{verifiedSupport}','{verifiedTarget}']);
  assert.equal(GUIDED_IMMERSION_PACING.durationSeconds,300);
  assert.equal(GUIDED_IMMERSION_PACING.minPracticeSeconds,120);
  assert.equal(GUIDED_IMMERSION_PACING.closingReserveSeconds,55);
+});
+
+import {attunedExpressProtocolIdentity,nativeMiniProtocolIdentity,expressProtocolIdentity} from '../lib/coaching/express-relax-protocol-identity.mjs';
+test('Caesar shares the candidate protocol but legacy Mini is immutable',()=>{
+ const legacy=nativeMiniProtocolIdentity('caesar');
+ assert.equal(legacy.courseId,'anti-stress-mini');
+ assert.equal(legacy.lessonId,'anti_stress_mini_caesar');
+ assert.equal(expressProtocolIdentity('caesar'),null);
+ const current=attunedExpressProtocolIdentity('caesar',GUIDED_IMMERSION_RELEASE);
+ assert.equal(current.courseId,'express-relax');
+ assert.equal(current.lessonId,'express_relax_caesar');
+ assert.equal(current.version,'hh-express-relax-preferences-v4-caesar');
+ assert.equal(attunedExpressProtocolIdentity('caesar','unknown'),null);
+ assert.equal(attunedExpressProtocolIdentity('carmen',GUIDED_IMMERSION_RELEASE),null);
 });
