@@ -104,11 +104,12 @@ test('state binds owner session, can be used once, and only encrypted credential
 test('Carmen is pinned to her exact Unified Login handle, never a legacy or personal destination',async()=>{
  assert.equal(UNIFIED_ACCOUNT_TARGETS.carmen_freelife.handle,'carmen.freelife')
  assert.equal(Object.hasOwn(META_ACCOUNT_TARGETS,'carmen_freelife'),false)
- const attempt=(mock,expectedUsername)=>exchangeUnifiedCode({code:'example',targetId:'carmen_freelife',expectedUsername,env,fetchFn:mock.fetchFn,now:now()})
+ const attempt=(mock,expectedUsername,pin='444444')=>exchangeUnifiedCode({code:'example',targetId:'carmen_freelife',expectedUsername,env:{...env,META_UNIFIED_CARMEN_RU_ACCOUNT_ID:pin},fetchFn:mock.fetchFn,now:now()})
  const uncalled=graph({name:'andy.therapist'})
  await assert.rejects(attempt(uncalled,'andy.therapist'),{code:'instagram_unified_invalid_target'})
  assert.equal(uncalled.calls.length,0)
  await assert.rejects(attempt(graph({name:'carmen.freelife.alt'}),'carmen.freelife'),{code:'instagram_unified_identity_mismatch'})
+ await assert.rejects(attempt(graph({name:'carmen.freelife'}),'carmen.freelife','999999'),{code:'instagram_unified_identity_mismatch'})
  const result=await attempt(graph({name:'carmen.freelife'}),'carmen.freelife')
  assert.equal(result.username,'carmen.freelife')
  assert.equal(result.targetId,'carmen_freelife')
