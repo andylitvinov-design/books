@@ -123,27 +123,28 @@ test('both compact session selectors show localized catalog prices without openi
  assert.match(picker,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
 })
 
-test('portrait picker separates session duration from free, estimated per-session and pending prices in three locales',()=>{
+test('portrait picker uses the introductory credit tariff without enabling held programs in three locales',()=>{
  for(const lang of ['en','ru','es']){
   const rows=coachCourseMenuEntries(lang,'harry',getVisibleCoachPrograms(lang).programs)
   const displays=rows.map(row=>compactCoachMenuDisplay(lang,row))
   for(const i of [0,1,3]){
    assert.equal(displays[i].estimated,false)
-   assert.match(displays[i].price,/^0 .*€0$/)
+   assert.match(displays[i].price,/^0 (credits|кредитов|créditos)$/)
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
   }
   assert.equal(displays[2].estimated,false)
   assert.doesNotMatch(displays[2].price,/€|\d/)
   assert.equal(rows[2].href,null)
-  for(const [i,amount] of [[4,1.67],[5,2.5]]){
-   const money=new Intl.NumberFormat(lang==='en'?'en-IE':lang,{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(amount)
+  for(const [i,regular] of [[4,70],[5,25]]){
    assert.equal(displays[i].estimated,true)
-   assert.ok(displays[i].price.includes('≈'+money))
-   assert.ok(displays[i].price.startsWith('—'))
+   assert.match(displays[i].price,/^10 (credits|кредитов|créditos) \/ \$1$/)
+   assert.ok(displays[i].priceNote.includes(String(regular)))
+   assert.ok(rows[i].status)
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
   }
-  assert.equal(compactCoachMenuDisplay(lang,{id:'unknown',count:1,program:{amount:15},priceLabel:'€15'}).estimated,false)
-  assert.doesNotMatch(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,/€0/)
+  assert.equal(compactCoachMenuDisplay(lang,{id:'new-paid',count:1,program:{id:'new-paid',amount:15}}).estimated,true)
+  assert.equal(compactCoachMenuDisplay(lang,{id:'unknown',count:1}).estimated,false)
+  assert.doesNotMatch(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,/^0 /)
  }
  const css=readFileSync(new URL('../components/my-coach-session-menu.module.css',import.meta.url),'utf8')
  assert.match(css,/\.panel\{[^}]*bottom:calc\(100% \+ 10px\);left:0;width:min\(360px,174%,calc\(100vw - 40px\)\)/)

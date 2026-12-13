@@ -42,9 +42,10 @@ test('seven public products show owner-approved formats, preserve historical rou
   assert.equal(programs[1].price,programs[0].price)
   assert.equal(programs[5].price,programs[0].price)
   assert.equal(programs[5].title,({ru:'Самопознание',en:'Self-discovery',es:'Autoconocimiento'})[lang])
-  assert.match(programs[2].price,/10/)
-  assert.match(programs[3].price,/50/)
-  assert.match(programs[4].price,/20/)
+  assert.match(programs[2].price,/^60 .*\$6$/)
+  assert.match(programs[3].price,/^40 .*\$4$/)
+  assert.match(programs[4].price,/^80 .*\$8$/)
+  assert.match(programs[4].variants[0].price,/^80 .*\$8$/)
   assert.deepEqual(programs[4].variants.map(v=>[v.id,v.count,v.durationMinutes,v.amount]),[['relaxed-style',8,30,30]])
   for(const p of programs){
    assert.equal(coachCourseOffer(p.id,lang),null)

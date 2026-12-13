@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {COACH_CREDIT_TARIFF,coachCreditTariff,coachCatalogCreditTariff,coachCreditMonthlyOffer,coachCreditLabel} from '../lib/coaching/coach-credit-tariff.mjs';
+import {COACH_CREDIT_TARIFF,coachCreditTariff,coachCatalogCreditTariff,coachCreditMonthlyOffer,coachCreditLabel,coachCreditCourseLabel,applyCoachCreditCatalogPricing} from '../lib/coaching/coach-credit-tariff.mjs';
 import {smartStartFullEntries,smartStartProgramTree,smartStartTreeInstruction} from '../lib/coaching/scenario-modules/smart-start-program-tree.mjs';
 import {SMART_START_DESCRIPTOR,smartStartHistory,createSmartStart,smartStartCopy,smartStartInstruction,smartStartOffers,smartStartTransition,smartStartArchiveHistory,smartStartNavigationOptions} from '../lib/coaching/scenario-modules/smart-start.mjs';
 function runCases(){
@@ -131,7 +131,10 @@ function runTariffTreeCases(){
   check(get("dreams-coaching").options[0].tariff.regularCredits===70&&!get("dreams-coaching").options[0].href,"tariff separate from admission");
   check(smartStartTreeInstruction(tree,locale).includes("bright_tao_01")&&smartStartInstruction(locale,tree).includes("module_tarot_session_v1"),"dynamic tree in prompt");
   check(coachCreditLabel(get("dreams-coaching").tariff,locale).includes("$1"),"localized price");
+  check(coachCreditCourseLabel(get("dreams-coaching").tariff,6,locale).startsWith("60 ")&&coachCreditCourseLabel(get("dreams-coaching").tariff,6,locale).endsWith("$6"),"course total derives from per-session tariff");
+  const priced=applyCoachCreditCatalogPricing(publicProducts[2],locale);check(priced.price.startsWith("80 ")&&priced.variants[0].price.endsWith("$8")&&priced.available===false&&priced.amount===20,"catalog price updates without payment or old numeric metadata changes");
+  check(applyCoachCreditCatalogPricing(publicProducts[0],locale)===publicProducts[0],"free catalog unchanged");
  }
  return count;
 }
-test('Smart Start full registry tree, introductory credits and held payment boundary',()=>{if(runTariffTreeCases()!==35)throw Error('tariff/tree assertion count changed')});
+test('Smart Start full registry tree, introductory credits and held payment boundary',()=>{if(runTariffTreeCases()!==44)throw Error('tariff/tree assertion count changed')});
