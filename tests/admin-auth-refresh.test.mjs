@@ -9,6 +9,7 @@ import * as publicHtmlSnapshotPolicy from '../lib/public-html-snapshot-policy.mj
 import { personalVideoStorageCsp } from '../lib/app/personal-video-storage-csp.mjs'
 import { coachVideoPilotPath, configuredCoachVideoOrigin } from '../lib/coaching/coach-video-sources.mjs'
 import { ownerCaesarDialogueCsp } from '../lib/coaching/owner-caesar-video-csp.mjs'
+import * as carmenDiariesMedia from '../lib/coaching/carmen-diaries-media.mjs'
 
 function middlewareModule(refreshAdminAuth) {
   const source = readFileSync(new URL('../middleware.ts', import.meta.url), 'utf8')
@@ -20,6 +21,7 @@ function middlewareModule(refreshAdminAuth) {
     './lib/app/personal-video-storage-csp.mjs': { personalVideoStorageCsp },
     './lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin('', '') },
     './lib/coaching/owner-caesar-video-csp.mjs': { ownerCaesarDialogueCsp },
+    './lib/coaching/carmen-diaries-media.mjs': carmenDiariesMedia,
     // The public-only static router is inert on these protected auth paths.
     './lib/instant-home-policy.mjs': { instantHomeLocale: () => null },
   }
