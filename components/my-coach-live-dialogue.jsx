@@ -4191,7 +4191,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           data-coach-hero-play aria-describedby="hh-coach-voice-play-notice" aria-label={acquaintancePlayback?acquaintancePlayLabel:voiceState.phase==='paused'?({ru:'Продолжить разговор',en:'Continue conversation',es:'Continuar conversación'})[lang]:lang==='ru'?'Начать голосовую сессию':lang==='es'?'Iniciar sesión de voz':'Start coaching session'}
           title={acquaintancePlayback?acquaintancePlayLabel:voiceState.phase==='paused'?({ru:'Продолжить разговор',en:'Continue conversation',es:'Continuar conversación'})[lang]:lang==='ru'?'Начать сессию':lang==='es'?'Iniciar sesión':'Start session'}
           disabled={(acquaintanceEntry&&!liveVoiceReady)||(acquaintancePlayback&&outputMuted)||voiceState.phase==='loading'||busy||voiceStartHeld||replaying||(!acquaintanceEntry&&selectedGeminiEngine&&!geminiEngineReady)}
-          onClick={startSessionFromPortrait}>
+          onClick={event=>{if(!standardModule||event.nativeEvent?.isTrusted===true)startSessionFromPortrait()}}>
           {voiceState.phase==='loading'?<LoaderCircle size={40} aria-hidden="true"/>:
             <Play size={42} fill="currentColor" aria-hidden="true"/>}
         </button>}
@@ -4212,6 +4212,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           })
         }}>{({ru:'Протокол',en:'Protocol',es:'Protocolo'})[lang]}</button>
         {standardModuleVoiceUnavailable&&<span role="status" data-coach-standard-voice-status>{moduleVoiceNotice}</span>}
+        {standardModuleVoiceAdmitted&&!sessionClockStarted&&<span>{standardModuleConsentNotice}</span>}
       </div>}
       {!acquaintanceEntry&&sessionClockStarted&&sessionTimebox.offerWrapUp&&turns.length>0&&
         <div className={styles.sessionTimeboxNotice} role="status" data-coach-timebox-phase={sessionTimebox.phase}>
