@@ -6,10 +6,10 @@ const env={META_INSTAGRAM_APP_ID:'123456',META_INSTAGRAM_APP_SECRET:'fixture-onl
  PRESCRIPTIONS_KV_REST_API_URL:'https://redis.example.test',PRESCRIPTIONS_KV_REST_API_TOKEN:'fixture-only'}
 const actor={id:'owner-fixture',claims:{session_id:'active-fixture'}}, now=1788918000000
 const record={provider:'instagram_login',targetId:'wizards_secrets',username:'wizards.secrets',instagramAccountId:'10000000000012345',instagramScopedId:'10000000000012346',accountType:'BUSINESS',scopes:['instagram_business_basic','instagram_business_content_publish'],issuedAt:now,expiresAt:now+60*86400000,accessToken:'this-token-must-not-appear'}
-function fixture(useNow=()=>now){
+function fixture(clockNow=()=>now){
  const kv=new Map(), expires=new Map()
- const read=k=>{if(expires.has(k)&&expires.get(k)<=useNow()){kv.delete(k);expires.delete(k)}return kv.get(k)??null}
- const put=(k,v,ttl)=>{kv.set(k,v);expires.set(k,useNow()+ttl*1000)}
+ const read=k=>{if(expires.has(k)&&expires.get(k)<=clockNow()){kv.delete(k);expires.delete(k)}return kv.get(k)??null}
+ const put=(k,v,ttl)=>{kv.set(k,v);expires.set(k,clockNow()+ttl*1000)}
  const fetchFn=async(_url,opts)=>{
   const [action,...args]=JSON.parse(opts.body)
   let value
@@ -20,7 +20,7 @@ function fixture(useNow=()=>now){
   }
   if(action==='DEL')value=Number(kv.delete(args[0]))
   if(action==='EVAL'){
-   const [script,_n,key,expected,next,ttl]=args
+   const [script,,key,expected,next,ttl]=args
    if(script.includes("redis.call('DEL'")){
     if(read(key)===expected){value=read(key);kv.delete(key)}
     else value=null
@@ -30,7 +30,7 @@ function fixture(useNow=()=>now){
   }
   return Response.json({result:value})
  }
- const store=createInstagramLoginStore({env,fetchFn,now:useNow})
+ const store=createInstagramLoginStore({env,fetchFn,now:clockNow})
  return {store,kv}
 }
 test('commissioning accepts only the canonical exact callback and does not disclose secrets',()=>{
