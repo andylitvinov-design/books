@@ -3,6 +3,8 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {Heart,Play,SlidersHorizontal,ArrowRight} from 'lucide-react'
 import {coachSessionHref,localCoachText,PUBLIC_COACH_TOPICS} from '@/lib/coaching/persona-registry-public.mjs'
 import {coachFeedLibrary,interleaveCoachFeed,filterCoachFeed} from '@/lib/coaching/coach-feed-library.mjs'
+import {coachFeedProfileHref} from '@/lib/coaching/coach-feed-navigation.mjs'
+import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
 import styles from './my-coach-news-feed.module.css'
 
 const copy={
@@ -21,7 +23,7 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
   observer.observe(node.current)
   return()=>observer.disconnect()
  },[playing,item.id,onStop])
- const profile=person.staged?null:coachSessionHref(locale,item.coachId)
+ const profile=person.staged?null:coachFeedProfileHref(coachSessionHref(locale,item.coachId))
  const script=item.texts?.[locale]||item.texts?.en||null
  return <article ref={node} className={styles.post} data-my-coach-feed-post={item.id}>
   <div className={styles.postHeader}>
@@ -37,6 +39,7 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
    <div className={styles.overlay}><h3>{person.name}</h3><p>{person.role}</p></div>
   </div>}
   <div className={styles.postBody}>
+   <a className={styles.cta} href={coachProfileHref(locale,item.coachId)}>{({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[locale]}<ArrowRight size={17} aria-hidden="true"/></a>
    {script&&<div className={styles.story} data-my-coach-feed-script={item.id}><span>{c[item.kind]}{!item.src?' · '+c.reading:''}</span><h3>{script.title}</h3><p>{script.body}</p></div>}
    {item.kind==='presentation'&&<p>{person.description}</p>}
    <div className={styles.tags}>{[person.topic,...person.related.slice(0,2)].filter(Boolean).map(id=><span key={id}>{categories[id]}</span>)}</div>

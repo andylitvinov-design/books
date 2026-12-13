@@ -33,5 +33,5 @@ test('method corrections and held scopes remain explicit',()=>{
  assert.deepEqual(guidedImmersionPractice('dion','ru').beats.filter(b=>b.text.startsWith('{')).map(b=>b.text),['{verifiedSupport}','{verifiedTarget}']);
  assert.equal(GUIDED_IMMERSION_PACING.durationSeconds,300);
  assert.equal(GUIDED_IMMERSION_PACING.minPracticeSeconds,120);
- assert.equal(GUIDED_IMMERSION_PACING.closingReserveSeconds,35);
+ assert.equal(GUIDED_IMMERSION_PACING.closingReserveSeconds,55);
 });

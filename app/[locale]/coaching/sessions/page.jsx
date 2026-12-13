@@ -6,6 +6,7 @@ import { notFound,redirect } from 'next/navigation'
 import { PublicSiteHeader } from '@/components/public-site-header'
 import PublicCoachingDiscovery from '@/components/public-coaching-discovery'
 import StagedCoachAudition from '@/components/staged-coach-audition'
+import {readStagedAuditionQuery} from '@/lib/coaching/staged-audition-navigation.mjs'
 import { getPublicCoachingCatalog } from '@/lib/coaching/public-coaching-catalog'
 import {sexGuidedEntry} from '@/lib/coaching/sex-coaching-guided-catalog.mjs'
 import {sexGuidedRequested} from '@/lib/coaching/sex-coaching-guided-flow.mjs'
@@ -43,8 +44,13 @@ export default async function PublicCoachingPage({params,searchParams}){
  if(!locales.includes(locale))notFound()
  const query=await searchParams
  if(query?.audition!==undefined){
-  if(query.audition!=='1'||!['ru','en'].includes(locale)||Object.keys(query).length!==1)notFound()
-  return <div className={styles.fullWidth} lang={locale} data-coaching-full-width><StagedCoachAudition locale={locale}/></div>
+  const audition=readStagedAuditionQuery(query,locale)
+  if(!audition)notFound()
+  if(audition.personaId){
+   const {stagedCoachAuditionDescriptor}=await import('@/lib/coaching/staged-coach-audition.mjs')
+   if(!stagedCoachAuditionDescriptor(audition.personaId,locale))notFound()
+  }
+  return <div className={styles.fullWidth} lang={locale} data-coaching-full-width><StagedCoachAudition key={locale+':'+(audition.personaId||'all')} locale={locale} initialPersonaId={audition.personaId}/></div>
  }
  if(sexGuidedRequested(query)){
    const entry=sexGuidedEntry(query)

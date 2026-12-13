@@ -15,7 +15,7 @@ test('elapsed time is based on actual timestamps and never fabricated',()=>{
 test('completion screen is gated by persisted inline result and has a single continue action',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const workspace=read('components/app/app-workspace.jsx')
- assert.match(workspace,/pending.result = result[\s\S]*?if \(embeddedOwner && discoveryExercise\?\.lesson\)[\s\S]*?if \(!result\?\.id\) throw[\s\S]*?setCompletionScreen/)
+ assert.match(workspace,/pending.result = result[\s\S]*?if \(embeddedOwner && discoveryExercise\?\.lesson && !result\?\.id\) throw Error\('V13_RESULT_UNVERIFIED'\)\s*if \(!completionReady\) \{\s*if \(!result\?\.id\) throw Error\('RESULT_UNVERIFIED'\)\s*setCompletionScreen[\s\S]*?else await onComplete\(result, pending.destination\)/)
  assert.match(workspace,/await onComplete\(completionScreen.result, completionScreen.destination\)/)
  const screen=read('components/app/test-completion-celebration.jsx')
  assert.equal((screen.match(/<button\b/g)||[]).length,1)

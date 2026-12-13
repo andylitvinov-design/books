@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
+import {createNativePhaseZeroSpeechGate} from '../lib/coaching/native-phase-zero-speech.mjs'
+import {resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,directResumeAcknowledgementText} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {nativeSemanticNavigationEnabled,nativeExplicitNavigationFallback,completeNativeNavigation,NATIVE_SEMANTIC_NAVIGATION} from '../lib/coaching/native-semantic-navigation.mjs'
 import {NativeBargeFence} from '../lib/coaching/native-duplex-capture.mjs'
 import {updateNativeResumeCheckpoint} from '../lib/coaching/native-practice-resume.mjs'
 import {createAntiStressObservedTranscript,finalizedObservedInputBoundary,markMissingNativeCaption} from '../lib/coaching/anti-stress-observed-transcript.mjs'
@@ -54,7 +57,7 @@ function host({personaId='mira',locale='en',expectCompletion=false}={}){
   player:{playing:false,append(data){played.push(data);return true},stop:()=>{},setVolume:()=>{}},socket:{readyState:1,bufferedAmount:0,send:packet=>sent.push(JSON.parse(packet)),close:()=>{}},
   view:{active:{current:null},waveRef:{current:null},setters:{}},presentation:{turns:[],drafts:{user:'',assistant:''}}}
  r.view.active.current=r
- const declarations=['publish','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','clearSemanticNavigation','releaseCapture','clearPracticeHold','park','reconnect','stop','clean','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','stopForNativeDraftLimit','resumeParked'].map(named)
+ const declarations=['publish','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','navigationChoiceNotice','clearSemanticNavigation','releaseCapture','clearPracticeHold','park','reconnect','stop','clean','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','stopForNativeDraftLimit','resumeParked'].map(named)
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
  const handler=source.slice(source.indexOf('  const settleInputCompletion=()=>{'),source.indexOf('  // WebSocket error is opaque in Safari.'))
  assert.ok(handler.includes('socket.onmessage=e=>{'))
@@ -63,7 +66,8 @@ function host({personaId='mira',locale='en',expectCompletion=false}={}){
  assert.ok(notification.includes('stopForNativeDraftLimit(r,status)'))
  const tick=source.slice(source.indexOf('   const tick=()=>{'),source.indexOf('   tick();r.interval=setInterval(tick,1000)'))
  assert.ok(tick.includes('nextCorrection'))
- const context={r,accountId:r.accountId,Date,Promise,ArrayBuffer,TextDecoder,createAntiStressObservedTranscript,finalizedObservedInputBoundary,markMissingNativeCaption,filterGeminiSessionInput,readGeminiLiveServerMessage,updateNativeResumeCheckpoint,geminiLiveDirectorMessage,nativeBackgroundAccent,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint,isDeepRestSpec,appendObservedCaption,token:{sessionSeconds:180},document:{visibilityState:'visible'},
+ const context={r,createNativePhaseZeroSpeechGate,resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,
+  nativeSemanticNavigationEnabled,nativeExplicitNavigationFallback,completeNativeNavigation,accountId:r.accountId,Date,Promise,ArrayBuffer,TextDecoder,createAntiStressObservedTranscript,finalizedObservedInputBoundary,markMissingNativeCaption,filterGeminiSessionInput,readGeminiLiveServerMessage,updateNativeResumeCheckpoint,geminiLiveDirectorMessage,nativeBackgroundAccent,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint,isDeepRestSpec,appendObservedCaption,token:{sessionSeconds:180},document:{visibilityState:'visible'},
   viewRef:{current:r.view},boundView:r.view,setDraftSaveStatus:status=>Object.assign(r.presentation,{draftSaveStatus:status}),setSampleProtocol:snapshot=>Object.assign(r.presentation,{sampleProtocol:snapshot}),
   performance:{now:()=>now},queueMicrotask:fn=>microtasks.push(fn),setTimeout:(fn,delay)=>{const token=++nextTimer;timers.set(token,{fn,delay});return token},clearTimeout:token=>timers.delete(token),clearInterval:()=>{},navigator:{},restoreCoachIos27LiveDuplex:()=>{},
   nativeGoAwayReady:()=>false,nativeMiniFarewell:()=>false,canResumeNativePractice:()=>true,t:{},safeError:(_t,code)=>code,
@@ -535,10 +539,10 @@ test('restored capacity blocks a parked microphone reacquisition and is checked 
  assert.match(start,/spec:nativeRecoverySpec\(recovery,previewSpec\)/)
  assert.ok(start.includes("if(!current()||stopForNativeDraftLimit(r))return\n    step='mic'"))
  const resolve=start.slice(start.indexOf('r.resolveRecovery=async'),start.indexOf('r.prepareReentry=async'))
- assert.match(resolve,/await bindSession\(latest,action,r\.recoverySource\);if\(!sameConnection\(\)\|\|stopForNativeDraftLimit\(r\)\)return/)
+ assert.match(resolve,/await bindSession\(latest,action,r\.recoverySource,decisionRead\.history\);if\(!sameConnection\(\)\|\|stopForNativeDraftLimit\(r\)\)return/)
  const choice=start.slice(start.indexOf("if(recovery.kind==='resume'&&!decision){"),start.indexOf("    step='mic'"))
  assert.ok(choice.indexOf('publish(r,{recoveryChoice:{')<choice.indexOf('if(nativeDraftCaptureLimitReached(rawHistory))'),'a full old attempt still offers its explicit Restart action')
- assert.match(choice,/else\{publish\(r,\{recoveryChoice:null\}\);await bindSession\(recovery,decision\?\.action\)\}/)
+ assert.match(choice,/else\{publish\(r,\{recoveryChoice:null\}\);await bindSession\(recovery,decision\?\.action,undefined,entryRead\.history\)\}/)
 })
 
 test('native socket never plays a duplicate readiness question after accepted consent and retries farewell only once',()=>{
@@ -567,5 +571,135 @@ test('native socket never plays a duplicate readiness question after accepted co
   assert.deepEqual(f.failures,[])
   assert.equal(coaches(f).filter(text=>text.includes(question)).length,1)
   assert.deepEqual(completedClients(f).slice(-1),[{text:answer}])
+ }
+})
+
+test('real socket plays the verified Phase 0 generation once before turnComplete and commits only on the real boundary',async()=>{
+ for(const locale of ['ru','en'])for(const personaId of personas)for(const action of ['continue','restart'])for(const semantic of [true,false]){
+  const f=host({personaId,locale}),r=f.r,decisions=[]
+  r.entryReady=false;r.entrySaved=false;r.pendingRecovery={remaining:45};r.pauseGeneration=0
+  r.token={navigationMode:semantic?NATIVE_SEMANTIC_NAVIGATION:null}
+  r.resolveRecovery=(...args)=>{decisions.push(args)}
+  const invitation=resumeChoiceText(locale,personaId,true,false,null)
+  const audio=data=>({modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data}}]}})
+  r.inputGate.beginCoachTurn()
+  f.emit({...audio('invite'),outputTranscription:{text:invitation}})
+  assert.deepEqual(f.played,[])
+  f.emit({generationComplete:true})
+  assert.deepEqual(f.played,['invite'])
+  assert.equal(r.inputGate.coachPending,true)
+  f.emit({turnComplete:true})
+  assert.equal(r.resumeContinueOffered,true)
+  assert.equal(r.inputGate.coachPending,false)
+  f.voiced()
+  const text=locale==='ru'?(action==='continue'?'Продолжить сессию':'Начать заново'):(action==='continue'?'Continue':'Start over')
+  f.emit({inputTranscription:{text,finished:true}})
+  f.emit({...audio('ack'),outputTranscription:{text:directResumeAcknowledgementText(locale,action)}})
+  f.emit({generationComplete:true})
+  f.emit({generationComplete:true})
+  assert.deepEqual(f.played,['invite','ack'])
+  assert.equal(decisions.length,0)
+  r.player.playing=true
+  f.emit({turnComplete:true})
+  assert.equal(decisions.length,1)
+  const [accepted,source,ack]=decisions[0]
+  assert.equal(accepted,action);assert.equal(source,'voice');assert.ok(ack)
+  let done=false;void ack.promise.then(()=>{done=true});await Promise.resolve()
+  assert.equal(done,false)
+  ack.playbackEnd();assert.equal(await ack.promise,true)
+  assert.deepEqual(f.played,['invite','ack'])
+  assert.equal(r.presentation.turns.filter(row=>row.role==='assistant').length,2)
+  assert.deepEqual(f.events,[]);assert.deepEqual(f.failures,[])
+ }
+})
+
+test('ordinary native response schedules sound ahead of protocol processing, after safety',()=>{
+ const f=host({locale:'ru'}),order=[]
+ f.r.player.append=()=>{order.push('play');return true}
+ const observe=f.r.protocolCapture.observe
+ f.r.protocolCapture={...f.r.protocolCapture,observe(...args){order.push('protocol');return observe(...args)}}
+ f.r.inputGate.beginCoachTurn()
+ f.emit({modelTurn:{parts:[{inlineData:{data:'pcm'}}]}})
+ assert.deepEqual(order,['play','protocol'])
+ assert.deepEqual(f.failures,[])
+})
+
+test('native socket dispatches natural short choices without a tool or duplicate acknowledgement',async()=>{
+ for(const [locale,text,action] of [['ru','Продолжаем','continue'],['ru','Начинаем сначала','restart'],['ru','Начинаем заново','restart'],['en','Let’s resume','continue'],['en','Begin again','restart']]){
+  for(const semantic of [false,true]){
+   const f=host({locale}),r=f.r,decisions=[]
+   r.entryReady=false;r.entrySaved=false;r.pendingRecovery={remaining:45};r.pauseGeneration=0
+   r.token={navigationMode:semantic?NATIVE_SEMANTIC_NAVIGATION:null}
+   r.resolveRecovery=(...args)=>decisions.push(args)
+   f.voiced()
+   f.emit({inputTranscription:{text,finished:true}})
+   f.emit({modelTurn:{parts:[{inlineData:{data:'ack'}}]},outputTranscription:{text:directResumeAcknowledgementText(locale,action)},generationComplete:true})
+   assert.deepEqual(f.played,['ack'])
+   assert.equal(decisions.length,0)
+   f.emit({turnComplete:true})
+   assert.equal(decisions.length,1)
+   assert.equal(decisions[0][0],action)
+   assert.equal(await decisions[0][2].promise,true)
+   assert.deepEqual(f.sent,[])
+   assert.deepEqual(f.events,[])
+   assert.deepEqual(f.failures,[])
+  }
+ }
+})
+
+test('completed silent or rejected navigation acknowledgement fails closed without waiting for the timeout',async()=>{
+ for(const content of [{},{outputTranscription:{text:'Начнём заново?'},modelTurn:{parts:[{inlineData:{data:'invalid'}}]}}]){
+  const f=host({locale:'ru'}),r=f.r
+  r.entryReady=false;r.pendingRecovery={remaining:45};r.resolvingRecovery=true;r.recoveryAction='restart'
+  const timers=new Set()
+  r.recoveryAck=createResumeAcknowledgement({schedule:fn=>{timers.add(fn);return fn},cancel:fn=>timers.delete(fn)})
+  r.inputGate.beginCoachTurn()
+  f.emit(content)
+  assert.equal(timers.size,1)
+  f.emit({turnComplete:true})
+  assert.equal(timers.size,0)
+  assert.equal(await r.recoveryAck.promise,false)
+  assert.equal(r.entryReady,false)
+  assert.deepEqual(f.played,[])
+  assert.deepEqual(f.failures,[])
+ }
+})
+
+test('PCM-only frames never re-render identical drafts or lose later captions',()=>{
+ const f=host(),renders=[]
+ f.r.view.setters.drafts=drafts=>renders.push(plain(drafts))
+ f.r.inputGate.beginCoachTurn()
+ for(let i=0;i<40;i++)f.emit({modelTurn:{parts:[{inlineData:{data:'pcm'}}]}})
+ assert.equal(f.played.length,40)
+ assert.equal(renders.length,0)
+ f.emit({outputTranscription:{text:'Hello.'}})
+ f.emit({modelTurn:{parts:[{inlineData:{data:'pcm'}}]}})
+ f.emit({turnComplete:true})
+ assert.deepEqual(renders,[{user:'',assistant:'Hello.'},{user:'',assistant:''}])
+ assert.deepEqual(coaches(f),['Hello.'])
+ assert.deepEqual(f.failures,[])
+})
+
+test('owner-authorized startup reads the journal concurrently with preferences, joining both before recovery or microphone',async()=>{
+ const start=source.slice(source.indexOf(' async function start('))
+ const from=start.indexOf('const continuity=nativeContinuitySupported(captureSpec)')
+ const to=start.indexOf('if(continueInterrupted){',from)
+ assert.ok(start.indexOf('const verified=await readiness')<start.indexOf('const skillsRead=skillPreference.readForStart'))
+ assert.ok(start.indexOf('const skillsRead=skillPreference.readForStart')<from&&from<to&&to<start.indexOf('await navigator.mediaDevices.getUserMedia'))
+ for(const outcome of ['valid','invalid','retired']){
+  const events=[],r={abort:new AbortController()}
+  let resolveSkills,live=true
+  const skillsRead=new Promise(resolve=>{resolveSkills=resolve})
+  const context={r,skillsRead,accountId:'synthetic',captureSpec:{},preferredSpec:{},olderSpecs:[],previousSpec:null,legacyExpressSpec:null,
+   current:()=>live,nativeContinuitySupported:()=>true,flushNativeReviewedScope:async()=>true,nativeSharedRecoverySpecs:()=>[],
+   appFetch:()=>{},createNativeEntryRead:()=>({}),findNativeSessionCheckpoint:async()=>{events.push('checkpoint');return {kind:'new'}},
+   personaId:'mira',skillMode:'coach',resolveCoachSkills:()=>{events.push('settings');return {}},stop:()=>events.push('stopped'),ru:false}
+  const run=vm.runInNewContext('(async()=>{let step;'+start.slice(from,to)+'return recovery.kind}})()',context)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(events,['checkpoint'])
+  if(outcome==='retired')live=false
+  resolveSkills(outcome==='invalid'?null:{values:{}})
+  assert.equal(await run,outcome==='valid'?'new':undefined)
+  assert.deepEqual(events,outcome==='valid'?['checkpoint','settings']:outcome==='invalid'?['checkpoint','stopped']:['checkpoint'])
  }
 })

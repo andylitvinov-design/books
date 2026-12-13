@@ -14,7 +14,7 @@ function traversal(sessionId){
  for(const q of s.questions)if(sexGuidedMayVisit(q,answers))answers[q.id]=q.metric?'choice:'+(q.metric.phase==='before'?'0':'7'):''
  return {s,answers}
 }
-test('all 35 reviewed self-reports fit the existing bounded encrypted journal, keep zero and exclude private answers',()=>{
+test('all 43 reviewed self-reports fit the existing bounded encrypted journal, keep zero and exclude private answers',()=>{
  for(const sessionId of SEX_GUIDED_IDS){
   const {s,answers}=traversal(sessionId)
   const event=sexGuidedReviewEvent(sessionId,answers,opts)
@@ -52,7 +52,7 @@ test('server rejects arbitrary fields, forged axes, duplicate measurements and u
 test('course list counts unique valid self-reports, not credit; next stays in the same track',()=>{
  const reviews=SEX_GUIDED_IDS.map(sessionId=>sexGuidedReviewEvent(sessionId,traversal(sessionId).answers,opts))
  const tracks=sexGuidedReviewTracks([...reviews,reviews[0]],'ru')
- assert.deepEqual(tracks.map(t=>[t.reviewed,t.total]),[[1,1],[14,14],[8,8],[4,4],[8,8]])
+ assert.deepEqual(tracks.map(t=>[t.reviewed,t.total]),[[1,1],[14,14],[8,8],[4,4],[8,8],[8,8]])
  assert.ok(tracks.every(t=>t.next===null))
  assert.equal(sexGuidedNextLesson('sex_express_01'),null)
  assert.equal(sexGuidedNextLesson('sensual_01').id,'sensual_02')
@@ -70,4 +70,9 @@ test('guest saving requires explicit action, same-account existing saver and sep
  assert.doesNotMatch(save,/localStorage|sessionStorage|sendBeacon\(|gtag\(|getUserMedia|MediaRecorder/)
  assert.match(journal,/<SexGuidedJournalSummary entries=\{entries\} complete=\{!next\}/)
  assert.match(read('lib/app/coach-context-daybook.js'),/if\(isPrivateProgressSource\(entry\)\)return null/)
+})
+
+test('new track next-lesson routing stays within the eight authored sessions',()=>{
+ assert.equal(sexGuidedNextLesson('erotic_fantasies_01').id,'erotic_fantasies_02')
+ assert.equal(sexGuidedNextLesson('erotic_fantasies_08'),null)
 })

@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {SEX_COACHING_CURRICULUM_VERSION,SEX_COACHING_TRACKS,SEX_COACHING_PHASES,SEX_COACHING_AXES,SEX_COACHING_RESOURCE_OUTLINES,sexCoachingScenario,sexCoachingPairedRatings} from '../lib/coaching/sex-coaching-curriculum.mjs'
-test('authored adult curriculum contains 27 unique localized scenarios and eight resource outlines',()=>{
+test('authored adult curriculum contains 35 unique localized scenarios and eight resource outlines',()=>{
  assert.match(SEX_COACHING_CURRICULUM_VERSION,/^hh-sex-coaching-curriculum-v1-/)
- assert.deepEqual(SEX_COACHING_TRACKS.map(t=>t.sessions.length),[1,14,8,4])
- assert.deepEqual(SEX_COACHING_TRACKS.map(t=>t.minutes),[20,10,35,35])
+ assert.deepEqual(SEX_COACHING_TRACKS.map(t=>t.sessions.length),[1,14,8,4,8])
+ assert.deepEqual(SEX_COACHING_TRACKS.map(t=>t.minutes),[20,10,35,35,25])
  const scenarios=SEX_COACHING_TRACKS.flatMap(t=>t.sessions)
- assert.equal(new Set(scenarios.map(s=>s.id)).size,27)
+ assert.equal(new Set(scenarios.map(s=>s.id)).size,35)
  const questions=scenarios.flatMap(s=>s.questions)
  assert.equal(new Set(questions.map(q=>q.id)).size,questions.length)
  for(const s of scenarios){
@@ -37,4 +37,11 @@ test('catalog stays stateless; adult opt-in, no new private storage or provider 
  assert.match(card,/!open\?<button/)
  assert.match(card,/setScores\(\{before:\{\},after:\{\}\}\);setOpen\(false\)/)
  assert.doesNotMatch(card,/localStorage|sessionStorage|sendBeacon\(|fetch\(|MediaRecorder|dangerouslySetInnerHTML/)
+})
+
+test('Erotic Fantasies is an additive eight-lesson adult educational track with planned pricing',()=>{
+ const track=SEX_COACHING_TRACKS.find(t=>t.id==='erotic_fantasies')
+ assert.equal(track.sessions.length,8);assert.equal(track.minutes,25);assert.equal(track.plannedPriceUsd,40)
+ assert.ok(track.sessions.every((s,i)=>s.id==='erotic_fantasies_'+String(i+1).padStart(2,'0')))
+ assert.ok(track.sessions.every(s=>Object.values(s.practice).every(p=>p.length>180)))
 })

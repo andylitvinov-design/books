@@ -4,7 +4,7 @@ import Link from 'next/link'
 import SexCoachingCard from './my-coach-sex-coaching-card'
 import {ArrowLeft,ArrowRight,CalendarDays,ChevronDown} from 'lucide-react'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
-import {COACH_COMPARISON_LOCALES,getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
+import {COACH_COMPARISON_LOCALES,getDiscoverableCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
 import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {CourseCartButton} from './commerce/course-cart-button'
@@ -36,7 +36,7 @@ function ComparisonCard({program:p,lang,coach}){
 }
 
 export default function CoachProgramComparison({locale='en',coach=null}){
- const {lang,copy,programs}=getVisibleCoachPrograms(locale)
+ const {lang,copy,programs}=getDiscoverableCoachPrograms(locale)
  return <main className={styles.page} data-my-coach-program-comparison lang={lang}>
   <div className={styles.frame}>
    <header className={styles.header}>
@@ -64,11 +64,12 @@ export default function CoachProgramComparison({locale='en',coach=null}){
     <article className={styles.card} data-coach-comparison-program="professional-discovery">
      <span className={styles.art} data-art="business" aria-hidden="true"/>
      <div className={styles.intro}>
-      <Link href={'/'+lang+'/my-coach/programs/professional-discovery'} prefetch={false} className={styles.select} data-professional-discovery-entry>
+      <Link href={'/'+lang+'/app/daybook/courses/business-efficiency'} prefetch={false} className={styles.select} data-business-testing-entry>
        <span className={styles.name}>{({ru:'Бизнес-эффективность',en:'Business Effectiveness',es:'Eficacia empresarial'})[lang]}</span>
-       <span className={styles.description}>{({ru:'16 показателей · 4 модуля · личный план',en:'16 indicators · 4 modules · personal plan',es:'16 indicadores · 4 módulos · plan personal'})[lang]}</span>
+       <span className={styles.description}>{({ru:'Бизнес-тестирование · 16 занятий · результаты в кабинете',en:'Business assessments · 16 lessons · results in your account',es:'16 lecciones prácticas · pruebas en español pendientes'})[lang]}</span>
        <ArrowRight className={styles.chevron} size={19} aria-hidden="true"/>
       </Link>
+      <Link href={'/'+lang+'/my-coach/programs/professional-discovery'} prefetch={false} className={styles.programPreviewLink} data-professional-discovery-entry>{({ru:'Личный дневник · 16 показателей без входа',en:'Private journal · 16 indicators without sign-in',es:'Diario personal · 16 indicadores sin iniciar sesión'})[lang]}</Link>
       <Link href={'/'+lang+'/my-coach/programs/professional-discovery/organization'} className={styles.programPreviewLink} prefetch={false} data-business-conditions-entry>{({ru:'Для работодателя · условия труда',en:'For employers · working conditions',es:'Para empresas · condiciones laborales'})[lang]}</Link>
      </div>
     </article>

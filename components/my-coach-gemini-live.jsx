@@ -1,4 +1,5 @@
 'use client'
+import {primeCoachCapture} from '@/lib/coaching/coach-capture-worklet.mjs'
 import {readCoachBackgroundAccent} from '@/lib/coaching/coach-background-director.mjs'
 import {suspectSpokenLanguage} from '@/lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
@@ -517,14 +518,25 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const previous=Array.isArray(preceding)?preceding:r.history.slice(-10)
     // A typed or ASR turn is sent to the SAME bounded server Director.
     // This does NOT request another text/audio model or persist a transcript.
-    const body=JSON.stringify({personaId:p.personaId,locale:p.locale,settings:p.settings,courseSessionId:r.courseSessionId,...(clarityCourseDay(r.courseSessionId)?{dialogueRelease:r.dialogueRelease}:{}),...(r.courseScenarioVersion?{courseScenarioVersion:r.courseScenarioVersion}:{}),
+    const payload={personaId:p.personaId,locale:p.locale,settings:p.settings,courseSessionId:r.courseSessionId,...(clarityCourseDay(r.courseSessionId)?{dialogueRelease:r.dialogueRelease}:{}),...(r.courseScenarioVersion?{courseScenarioVersion:r.courseScenarioVersion}:{}),
           ...(r.methodSession?{methodId:r.methodSession.methodId,methodSessionId:r.methodSession.methodSessionId}:{}),
           message:text,turns:previous.map(turn=>({...turn,content:turn.content.slice(0,300)})),
           characterSeenIds:[...new Set([...coachCharacterObservedIds(p.localRecoveryTurns),...coachCharacterObservedIds(previous),...r.characterSeenIds])],
           elapsedSeconds:Math.min(7200,Math.max(0,Math.floor(p.elapsedSeconds||0))),
           contactElapsedSeconds:Math.min(7200,Math.max(0,Math.floor(p.contactElapsedSeconds||0))),
           openingHistory:r.openingHistory.slice(0,-1).slice(0,20).map(text=>text.slice(0,120)),
-          consent:true,voiceConsent:true,trainingUseConsent:true})
+          consent:true,voiceConsent:true,trainingUseConsent:true}
+    // The route caps UTF-8 bytes, not characters. Drop only whole advisory
+    // history entries from this request. Keep the latest exchange, opening
+    // gates, full current answer and all session metadata intact.
+    const encoder=new TextEncoder()
+    let body=JSON.stringify(payload)
+    while(encoder.encode(body).byteLength>8192){
+      if(payload.turns.length>2)payload.turns.splice(0,Math.min(2,payload.turns.length-2))
+      else if(payload.openingHistory.length>6)payload.openingHistory.pop()
+      else break
+      body=JSON.stringify(payload)
+    }
     const deliver=async()=>{
       if(r.ended)return
       try{
@@ -1141,10 +1153,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const frameMs=1000*audio.length/r.context.sampleRate
     const admission=speakerSafe?{action:null,frames:[{samples:audio,level:micLevel,ms:frameMs}]}:
       r.duplexCapture.sample({samples:audio,level,residual,frameMs,blocked:protectedPlayback,
-        audible:r.player.playing&&!r.player.userMuted,echoRecent})
+        audible:r.player.playing&&!r.player.userMuted,echoRecent,weakSpeech:residual!==null&&r.player.reference.weakSpeech})
     // The candidate is entirely silent to the output graph. A confirmed
     // quieter caller may stop local playback before any clean mic frame is
     // available; do not manufacture provider or ASR evidence for that cut.
+    if(admission.action==='interrupt')r.player.reference.confirmHumanCut(r.context.currentTime)
     if(admission.action==='interrupt'&&!admission.frames.length)interrupt()
     for(let i=0;i<admission.frames.length;i++){
       if(!captureAdmittedFrame(r,admission.frames[i],protectedPlayback,
@@ -1225,7 +1238,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }
     if(ctx.audioWorklet?.addModule&&typeof window.AudioWorkletNode==='function'){
       try{
-        await ctx.audioWorklet.addModule('/audio/my-coach-gemini-live-worklet.js')
+        if(r.workletReady){
+          if(!await r.workletReady)throw Error('AUDIO_WORKLET_UNAVAILABLE')
+        }else await ctx.audioWorklet.addModule('/audio/my-coach-gemini-live-worklet.js')
         if(stale())return false
         processor=new window.AudioWorkletNode(ctx,'holistic-gemini-live-capture')
         processor.port.onmessage=event=>deliver(event.data)
@@ -1665,7 +1680,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       notify(t.permission);return false
     }
     const recovery=geminiLiveLocalRecovery(p.localRecoveryTurns)
-    const r={context,stream:null,source:null,processor:null,sink:null,
+    const r={context,workletReady:primeCoachCapture(context),stream:null,source:null,processor:null,sink:null,
       speechEncounterId:crypto.randomUUID(),speechEpoch:0,speechSequence:0,
       socket:null,ready:false,ended:false,history:recovery.history,openingHistory:recovery.openingHistory,characterSeenIds:new Set(coachCharacterObservedIds(p.localRecoveryTurns)),
       continuing:p.restoredConversation||recovery.continuing,pilotHasRecovery:p.restoredConversation||recovery.continuing,inputText:'',interimInput:'',inputEvidence:null,pendingInputCaption:null,inputExplicitFinal:false,inputUnfinished:false,outputText:'',

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
+import {NativeBargeFence} from '../lib/coaching/native-duplex-capture.mjs'
 import {expressRelaxDialogueOpening} from '../lib/coaching/express-relax.mjs'
 import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,matchNativeRehearsalQuestion} from '../lib/coaching/native-rehearsal-protocol.mjs'
 
@@ -431,5 +432,41 @@ test('textless final marker cannot promote separate interim, rejected or interru
  assert.deepEqual(interrupted.filterHumanReply({inputTranscription:{finished:true}},[],30).audio,[])
 })
 
-test('late ASR settlement does not block a confirmed audible interruption',()=>{const gate=new NativeCoachInputGate();gate.pendingInputCompletion=1200;assert.equal(gate.canProbeInterruption(false),false);assert.equal(gate.canProbeInterruption(true),true);gate.beginCoachTurn();gate.playbackStart();assert.equal(gate.beginHumanInterruption(100,'Previous reply'),true);assert.equal(gate.awaitingInputCompletion(),false);assert.equal(gate.canSend(100),true);assert.equal(gate.bargeReply,true);gate.noteSentFrame(.03,64);assert.equal(gate.userSpeech,true);gate.finishCoachTurn();assert.equal(gate.bargeReply,false)})
+test('interrupting playback during late ASR does not discard the first reply to the new phrase',()=>{
+ const gate=new NativeCoachInputGate({streamOrdinaryAudio:true}),fence=new NativeBargeFence()
+ gate.noteSentFrame(.03,64)
+ gate.beginCoachTurn();gate.playbackStart()
+ assert.deepEqual(gate.reconcileInputCompletion({turnComplete:true},50),{})
+ assert.equal(gate.awaitingInputCompletion(),true)
+ assert.equal(gate.canProbeInterruption(false),false)
+ assert.equal(gate.canProbeInterruption(true),true)
+ fence.interrupt(gate.beginHumanInterruption(100,'Previous reply'))
+ assert.equal(fence.waiting,false,'provider already sent its boundary')
+ assert.equal(gate.awaitingInputCompletion(),false)
+ assert.equal(gate.canSend(100),true)
+ assert.equal(gate.bargeReply,true)
+ assert.equal(gate.expireInputCompletion(2000),null)
+ gate.noteSentFrame(.03,64)
+ assert.equal(gate.userSpeech,true)
+ assert.deepEqual(fence.filter({turnComplete:true},{turnComplete:true,audio:[]}),{})
+ const phrase='Я имел в виду работу.'
+ const input=fence.filter({inputTranscription:{text:phrase,finished:true}},{input:phrase,audio:[]})
+ gate.filterHumanReply(gate.reconcileInputCompletion(input,110),[],110)
+ const reply={modelTurn:{},outputTranscription:{text:'Тогда вернёмся к работе.'}}
+ const fresh=fence.filter(reply,{audio:['fresh'],output:reply.outputTranscription.text})
+ assert.equal(fresh,reply)
+ assert.deepEqual(gate.filterHumanReply(fresh,['fresh'],120).audio,['fresh'])
+ assert.equal(fence.filter({turnComplete:true},{turnComplete:true,audio:[]}).turnComplete,true)
+ gate.finishCoachTurn();assert.equal(gate.bargeReply,false)
+})
+test('interrupting an unfinished model turn still excludes its old audio and captions',()=>{
+ const gate=new NativeCoachInputGate(),fence=new NativeBargeFence()
+ gate.noteSentFrame(.03,64);gate.beginCoachTurn();gate.playbackStart()
+ fence.interrupt(gate.beginHumanInterruption(100,'Previous reply'))
+ assert.equal(fence.waiting,true)
+ assert.deepEqual(fence.filter({modelTurn:{},outputTranscription:{text:'old'}},{audio:['old'],output:'old'}),{})
+ assert.deepEqual(fence.filter({interrupted:true},{audio:[],interrupted:true}),{})
+ const reply={modelTurn:{}}
+ assert.equal(fence.filter(reply,{audio:['fresh']}),reply)
+})
 test('confirmed interruption bounds greeting replay inspection without dropping speech',()=>{const gate=new NativeCoachInputGate();gate.noteCompletedRows([{role:'coach',text:'Рад нашей встрече.'}],0);gate.beginCoachTurn();gate.playbackStart();gate.beginHumanInterruption(100,'Old reply');const a='a'.repeat(16000),b='b'.repeat(16000);assert.deepEqual(gate.filterOpeningReplay({modelTurn:{}},[a]).audio,[]);assert.deepEqual(gate.filterOpeningReplay({modelTurn:{}},[b]).audio,[a,b]);assert.equal(gate.openingReplayState,'allowed')})

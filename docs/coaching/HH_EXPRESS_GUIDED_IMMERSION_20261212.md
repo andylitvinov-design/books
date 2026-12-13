@@ -1,6 +1,6 @@
 # Twelve Arts of Relaxation — 2026-12-12 owner correction
 Status: source candidate for existing #6615; not registered or admitted. Follow #6612 and current protected production; do not run the obsolete staging helper.
- 
+
 `lib/coaching/express-relax-guided-immersion.mjs`: 12 character-specific methods, 36 localized RU/EN/ES editions, 10 connected spoken fragments per edition. No extra question or unannounced long quiet period during immersion. Mира — опора; Макс — отдых воина; Гарри — беззаботность, не переключение внимания; Самир — неторопливое сенсорное путешествие в одном пространстве; Алекс — ведомая разгрузка, не пустая пауза; София — достоинство; Мерлин — созерцание; Цезарь — отдых от контроля; Кармен — телесная свобода; Клеопатра — спокойный центр; Дион — пассивная релаксация; Диана — естественность/природа. Preserve the distinct established archetypes. Do not change voices or visual identity.
 
 ## Integration contract (same Director, not a second engine)
@@ -65,3 +65,11 @@ The existing ExpressRelaxTension component now supports an application-owned ass
 
 ### Native capture integration — held release path
 The existing native capture factory dispatches the new editions to a release-specific adapter using existing observed-caption and Director interfaces. Five opening checkpoints and ordered return/post-rating/change/state/feedback/finish bind to exact authored questions, application-supplied microphone evidence, approved audio and playback drain, and current attempt scope. Consent cannot select a focus. Numeric ratings never enter neutral protocol rows. Existing scenario validators authorize each practice cue and closure. Source integration only: seven existing RU/EN course candidates; new-persona and ES admission, legacy resume, public registration remain held. Still bind real host audio/ASR and private checkpoint callbacks, shared #6612 pacing, duration/admission, journal/review/recovery and actual mobile/full CI acceptance before enabling. No new Director, provider or persistence.
+
+## Compact course review, 13 December
+
+Seven course coaches have 26 authored paths per language, including simple rest. The compact edition reserves 90 seconds for contact and replies and 55 seconds for return and feedback. At 60 words per minute the 78 RU, EN and ES paths leave 11.5 to 23.5 seconds for variation. The voice target is 60 to 68 words per minute. These estimates exclude connection delays. The player still checks actual time before each fragment. It never speeds up to compensate for a long reply.
+
+The held RU and EN path binds a fresh attempt to the existing native capture, player, private rating, journal and reviewed-save controller. Permission follows a heard invitation and a final microphone response. The optional on-screen rating is separate. An incomplete delivery can invite honest feedback but cannot earn a completed cursor or unlock next-lesson navigation. The independent private Mini keeps its 180-second window, confirmed support, consent and existing numeric review sequence. Its single guided cue has at most 30 seconds.
+
+Use node --test tests/anti-stress-mini-attuned-flow.test.mjs for deterministic dialogue, playback, clock and journal cases. These use simulated audio and storage acknowledgements. Keep admission on hold pending shared pause and recovery work in #6612, actual iPhone Safari playback and microphone checks in both admitted languages, and required CI. ES remains editorial. Historical release identifiers and durations are unchanged.

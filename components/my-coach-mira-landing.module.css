@@ -589,22 +589,10 @@
  .landingKindSwitch{gap:0}
 }
 
-/* Harry native source display budget: the original 768px short edge is intact.
-   On a 3x Retina phone a 368px full-bleed crop would enlarge it 1.44x.
-   Keep the existing hero and actions; use a right-aligned native-width portrait
-   with a local text-side matte, not a synthetic sharpen/filter or transcode. */
+/* Retain Harry's original greeting portrait; the catalog-specific full-width
+   mobile crop below preserves the photo's aspect ratio. */
 .heroStage[data-my-coach-hero='harry'] .heroPortrait[data-persona='harry']{
  background-image:url('/images/holistic-house/my-coach-motion/harry-greeting-real-v2.webp')!important;
-}
-@media(max-width:540px) and (min-resolution:3dppx){
- .heroStage[data-my-coach-hero='harry'] .heroPortrait[data-persona='harry']{
-  inset:0 0 0 auto!important;left:auto!important;right:0!important;
-  width:min(100%,256px)!important;max-width:256px!important;
- }
- .heroStage[data-my-coach-hero='harry']::before{
-  background:linear-gradient(90deg,#20392e 0%,#20392e 30%,rgba(32,57,46,.55) 42%,transparent 55%),
-   linear-gradient(0deg,rgba(15,31,24,.48),transparent 45%)!important;
- }
 }
 
 /* Final owner-approved catalog reference: large motion portrait, one in-card
@@ -992,4 +980,21 @@
  .catalogRoot .stickyHeader .helpText{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .landing .heroHeading .titleRow{gap:7px}
  .landing .heroHeading .tagline{padding-left:32px}
+}
+
+/* Owner-approved Harry-only mobile full-bleed crop; keep the shared CTA strip. */
+@media(max-width:540px){
+ .landing .heroStage[data-my-coach-hero='harry'] .heroPortrait[data-persona='harry']{
+  inset:0 0 51px!important;width:100%!important;max-width:none!important;height:auto!important;
+  background-size:cover!important;background-position:50% 12%!important;
+  -webkit-mask-image:none!important;mask-image:none!important;
+ }
+ .landing .heroStage[data-my-coach-hero='harry'] .heroPortrait :global([data-coach-motion-context="hero"]) :is(img,video){
+  inset:0;width:100%;min-width:0;max-width:none;height:100%;object-fit:cover;object-position:50% 12%;
+  -webkit-mask-image:none;mask-image:none;
+ }
+}
+@media(max-width:540px) and (max-height:620px){
+ .landing .heroStage[data-my-coach-hero='harry'] .heroPortrait[data-persona='harry']{background-position:50% 20%!important}
+ .landing .heroStage[data-my-coach-hero='harry'] .heroPortrait :global([data-coach-motion-context="hero"]) :is(img,video){object-position:50% 20%}
 }

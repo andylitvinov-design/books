@@ -1,3 +1,4 @@
+import {CATALOG_RU_IDS} from '../data/assessments/catalog-ru-20261210.mjs'
 import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
 import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import test from 'node:test'
@@ -42,9 +43,9 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   // 2574 source/language/response-case checks; the six NEО facets add 36 further checks.
   // Preserve the old source baseline and explicitly count each appended edition.
   const localized = runnable.filter(def => V14_LOCALIZED_IDS.includes(def.id))
-  assert.equal(localized.length, 47)
+  assert.equal(localized.length, 50)
   const localizedDimensions = localized.reduce((sum, def) => sum + (def.scoring?.dimensions?.length ?? def.factors?.length ?? def.questions.length), 0)
-  assert.equal(localizedDimensions, 69)
+  assert.equal(localizedDimensions, 72)
   const v16=runnable.filter(def=>V16_RU_CANONICAL_IDS.includes(def.id))
   assert.equal(v16.length,21)
   // RU ERQ has two dimensions, both held pending commercial/translation rights.
@@ -76,8 +77,12 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   assert.ok(!v16.some(def=>def.key==='erq'))
   const v16Dimensions=v16.reduce((sum,def)=>sum+(def.scoring?.dimensions?.length??def.factors?.length??def.questions.length),0)
   assert.equal(v16Dimensions,30)
-  assert.equal(checked - (localizedDimensions+v16Dimensions) * 2 * 3, 2574 + (4 + 4 + 8 + 8 + 6 + 2) * 2 * 3)
-  assert.equal(checked, 3180+30*6)
+  const catalogRu=runnable.filter(def=>CATALOG_RU_IDS.includes(def.id))
+  const catalogRuDimensions=catalogRu.reduce((sum,def)=>sum+def.scoring.dimensions.length,0)
+  assert.equal(catalogRu.length,26)
+  assert.equal(catalogRuDimensions,55)
+  assert.equal(checked - (localizedDimensions+v16Dimensions+catalogRuDimensions) * 2 * 3, 2574 + (4 + 4 + 8 + 8 + 6 + 2 + 1) * 2 * 3)
+  assert.equal(checked, 3180+(3+30+55+1)*6)
 })
 
 test('semantic descriptions preserve independent construct detail for decimal means', () => {

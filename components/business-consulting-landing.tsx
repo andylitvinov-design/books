@@ -77,7 +77,7 @@ export function BusinessConsultingLanding({ locale }: { locale: BusinessLocale }
             <p className={styles.microcopy}><ShieldCheck size={15} aria-hidden="true" />{t.noPromise}</p>
           </div>
           <div className={styles.heroVisual}>
-            <Image
+            <StaticPortrait
               src="/images/holistic-house/andy-about.png"
               alt="Andrey Litvinov"
               fill

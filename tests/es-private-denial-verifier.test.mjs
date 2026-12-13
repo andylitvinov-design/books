@@ -28,7 +28,13 @@ function load(path, modules) {
   } });
   return exports;
 }
-const { middleware } = load('middleware.ts', { 'next/server': { NextResponse }, './lib/canonical-redirect': redirects, './lib/app/admin-auth-refresh': { refreshAdminAuth } });
+const { middleware } = load('middleware.ts', {
+  './lib/public-html-snapshot-policy.mjs': await import('../lib/public-html-snapshot-policy.mjs'),
+  './lib/coaching/coach-video-sources.mjs': await import('../lib/coaching/coach-video-sources.mjs'),
+  './lib/app/personal-video-storage-csp.mjs': await import('../lib/app/personal-video-storage-csp.mjs'),
+  './lib/coaching/owner-caesar-video-csp.mjs': await import('../lib/coaching/owner-caesar-video-csp.mjs'),
+  './lib/instant-home-policy.mjs': await import('../lib/instant-home-policy.mjs'),
+  'next/server': { NextResponse }, './lib/canonical-redirect': redirects, './lib/app/admin-auth-refresh': { refreshAdminAuth } });
 
 async function denialHeaders() {
   // A contrary cookie and spoofed request header must lose to the Spanish URL.

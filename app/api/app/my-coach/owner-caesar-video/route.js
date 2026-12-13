@@ -28,6 +28,7 @@ export async function POST(request){
     auth=createRequestAuth(request,config)
     let actor
     const result=await handleOwnerCaesarVideo(body,{
+      signal:request.signal,
       verifyOwner:async()=>{
         actor=await requireLukasGoogleActor(auth)
         return verifiedCoachingQuotaOwner(actor)&&await createAppRepository(config).isPractitioner(actor)
@@ -36,8 +37,8 @@ export async function POST(request){
         'select possible_expires_at_ms,floor(extract(epoch from clock_timestamp())*1000)::bigint as now_ms from app_private.coaching_direct_live_windows where account_id=$1',[actor.id]
       )).rows[0]),
       reserve:entries=>consumeRateBatch(config,entries),
-      readChannel:()=>readSimliChannel({apiKey:process.env.SIMLI_API_KEY}),
-      mint:body=>startOwnerNativeCaesarDialogue(body)
+      readChannel:signal=>readSimliChannel({apiKey:process.env.SIMLI_API_KEY,signal}),
+      mint:(body,signal)=>startOwnerNativeCaesarDialogue(body,{signal})
     })
     return json(result.data,result.status)
   }catch{return json({error:'AVATAR_UNAVAILABLE'},503)}
