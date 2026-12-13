@@ -167,7 +167,7 @@ import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {expressRelaxSessionHref,expressRelaxExercisesHref} from '../lib/coaching/express-relax-completion.mjs'
 import {expressSessionPractice} from '../lib/coaching/express-relax-practice.mjs'
 import {pageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
-import {smartStartRankedOptions,smartStartLifeEntry} from '../lib/coaching/scenario-modules/smart-start.mjs'
+import {smartStartRankedOptions,smartStartLifeEntry,portraitCoachChatHref} from '../lib/coaching/scenario-modules/smart-start.mjs'
 
 function catalogue(locale,coachId,practiceOnly=false){
  const products=getVisibleCoachPrograms(locale).programs
@@ -194,7 +194,7 @@ test('actual coach catalogue recommends an actionable matching format and preser
   }
   assert.equal(smartStartTextSelection(both,lang,all).direction,'both')
   const rest=smartStartRankedOptions(all,'relax','module_tarot_session_v1').find(row=>row.href)
-  assert.equal(rest?.href??null,expressRelaxSessionHref(lang,id))
+  assert.equal(rest?.href??null,id==='caesar'&&lang!=='es'?'/'+lang+'/coaching/sessions?coach=caesar&coachFormat=express-relax':expressRelaxSessionHref(lang,id))
   const practice=smartStartRankedOptions(catalogue(lang,id,true),'relax').find(row=>row.href)
   assert.equal(practice?.href??null,expressRelaxExercisesHref(lang,id))
   if(practice){
@@ -276,3 +276,24 @@ test('no ambiguous coach, fragment, wrong locale, wrong module or conflicting pr
   assert.equal(check(null,{id:'course',title:'Test',priceLabel:'Free',sessions:[lesson]}).href,null)
  }
 })
+
+
+test('Caesar standalone Mini opens from portrait Chat and Smart Start without fake course membership',()=>{
+ for(const locale of ['ru','en','es']){
+  const entry=coachCourseMenuEntries(locale,'caesar',getVisibleCoachPrograms(locale).programs).find(e=>e.id==='express-relax');
+  const expected=locale==='es'?null:'/'+locale+'/coaching/sessions?coach=caesar&coachFormat=express-relax';
+  assert.equal(expressRelaxSessionHref(locale,'caesar'),null);
+  const args={locale,coachId:'caesar',entry,relaxHref:null};
+  assert.equal(portraitCoachChatHref(args),expected);
+  const nav={locale,coachId:'caesar',entries:[entry],relaxHref:null,relaxDurationSeconds:180};
+  const [row]=smartStartNavigationOptions(nav);
+  assert.equal(row.href,expected);
+  assert.equal(row.credits,expected?0:null);
+  assert.match(row.duration,/^3 /);
+  assert.equal(smartStartNavigationOptions({...nav,practiceOnly:true})[0].href,null);
+  for(const invalid of ['/'+locale+'/coaching/sessions?coach=caesar&expressRelax=caesar','/'+locale+'/coaching/sessions?coach=mira&coachFormat=express-relax','/'+locale+'/coaching/sessions?coach=caesar&coachFormat=express-relax&coach=caesar'])assert.equal(portraitCoachChatHref({...args,relaxHref:invalid}),null);
+  assert.equal(portraitCoachChatHref({...args,entry:{...entry,status:'Held'}}),null);
+  assert.equal(portraitCoachChatHref({...args,entry:{...entry,access:'paid'}}),null);
+  assert.equal(portraitCoachChatHref({...args,coachId:'unknown'}),null);
+ }
+});
