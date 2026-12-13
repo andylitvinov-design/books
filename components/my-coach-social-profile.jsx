@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft,Heart,MessageCircle,Mic,Image as ImageIcon,Video,BookOpen,Quote,Play,ChevronLeft,ChevronRight,X,Leaf,Headphones} from 'lucide-react'
+import TemplePractice from './my-coach-temple-practice'
 import MyCoachExpressStart from './my-coach-express-start'
 import styles from './my-coach-social-profile.module.css'
 
@@ -28,6 +29,7 @@ function QuoteCard({profile,c,onMore}){
 }
 export default function MyCoachSocialProfile({locale,profile:p}){
  const c=words[locale]
+ const templeTracks=p.meditations.filter(item=>item.temple?.edition==='egyptian-practices-v1'&&item.temple.recording&&item.temple.prelude&&item.temple.closing)
  const [tab,setTab]=useState(p.photos.length?'photos':p.videos.length?'videos':'stories')
  const [playing,setPlaying]=useState(null)
  const [audioError,setAudioError]=useState(null)
@@ -61,20 +63,23 @@ export default function MyCoachSocialProfile({locale,profile:p}){
  function meditationLibrary(){
   if(!p.meditations.length)return <p className={styles.empty}>{c.empty}</p>
   const duration=locale==='ru'?'2–3 мин':'2–3 min'
-  const templeTracks=p.meditations.filter(item=>item.temple)
-  const renderTrack=item=><article key={item.id} className={styles.textCard}>
-   <h3>{item.title}</h3>
-   <small>{item.temple?.duration||duration}</small>
-   {item.temple&&<><p><strong>{item.temple.prepare}</strong></p><p>{item.temple.prelude}</p><small>{item.temple.notice}</small></>}
-   {audioPlayer(item,item.temple?.listen||c.listen)}
-   <details><summary>{c.read}</summary>{item.segments.map((part,i)=><p key={i}>{part}</p>)}{item.temple&&<p><a href={item.temple.sourceUrl} target="_blank" rel="noreferrer">{item.temple.source}: {item.temple.sourceLabel}</a></p>}</details>
-   {item.temple&&<details><summary>{item.temple.finish}</summary><p>{item.temple.closing}</p></details>}
-  </article>
-  return <div className={styles.reading}>{p.meditations.filter(item=>!item.temple).map(renderTrack)}{templeTracks.length>0&&<section data-egyptian-practices><h2>{templeTracks[0].temple.courseTitle}</h2><p>{templeTracks[0].temple.description}</p><div className={styles.reading}>{templeTracks.map(renderTrack)}</div></section>}</div>
+  return <div className={styles.reading}>
+   {templeTracks.length>0&&<TemplePractice locale={locale} items={templeTracks} playing={playing} select={setPlaying}/>}
+   {p.meditations.filter(item=>!item.temple).map(item=><article key={item.id} className={styles.textCard}>
+    <h3>{item.title}</h3>
+    <small>{duration}</small>
+    {audioPlayer(item,c.listen)}
+    <details><summary>{c.read}</summary>{item.segments.map((part,i)=><p key={i}>{part}</p>)}</details>
+   </article>)}
+  </div>
  }
  return <main className={styles.root} lang={locale} data-coach-social-profile={p.id}>
   <div className={styles.shell}>
-   <header className={styles.header}><a className={styles.back} href={'/'+locale+'/my-coach#all-coaches'} aria-label={c.back}><ArrowLeft size={22}/></a><a className={styles.brand} href={'/'+locale+'/my-coach'}><Leaf size={22}/>Holistic House</a><span className={styles.brandPill}>My Coach</span></header>
+   <header className={styles.header}><a className={styles.back} href={'/'+locale+'/my-coach#all-coaches'} aria-label={c.back}><ArrowLeft size={22}/></a><a className={styles.brand} href={'/'+locale+'/my-coach'}><Leaf size={22}/>Holistic House</a>{templeTracks.length?<button type="button" className={styles.help} onClick={()=>{
+     const help=document.querySelector('[data-hh-ihelp-trigger]')
+     if(help instanceof HTMLElement)help.click()
+     else window.location.assign('/'+locale+'/contact')
+    }}>iHelp</button>:<span className={styles.brandPill}>My Coach</span>}</header>
    <section className={styles.hero}>
     {p.cover&&<div className={styles.heroCover} aria-hidden="true"><Poster src={p.cover} symbol={p.symbol} priority/></div>}
     <div className={styles.shade}/>
@@ -82,6 +87,7 @@ export default function MyCoachSocialProfile({locale,profile:p}){
     <p className={styles.description}>{p.description}</p>
     <div className={styles.tags}>{p.tags.map(tag=><span key={tag}>{tag}</span>)}</div>
    </section>
+   {templeTracks.length>0&&<a className={styles.secondary} style={{marginBottom:12}} href="#egyptian-practices" data-egyptian-practices-link><Headphones size={18}/>{templeTracks[0].temple.courseTitle}<ChevronRight size={17}/></a>}
    {p.admitted?<div className={styles.actions}>
     <MyCoachExpressStart locale={locale} href={p.talkHref} className={styles.primary}><Mic size={20}/><span>{c.talk}</span></MyCoachExpressStart>
     <a className={styles.secondary} href={p.chatHref}><MessageCircle size={20}/>{c.chat}</a>

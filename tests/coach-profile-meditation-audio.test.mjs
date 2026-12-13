@@ -61,3 +61,110 @@ test('recorded meditation mode uses trusted course selector and preserves ordina
  assert.match(route,/composeProfileMeditationWav\(clips,item.segments\)/)
  assert.match(route,/geminiCoachTtsConfig\(process.env,'gemini_tts_free'\)/)
 })
+
+import {checkedTempleReturn} from '../lib/coaching/coach-profile-meditation-audio.mjs'
+import {profileMeditationPart,TEMPLE_GAPS_SECONDS} from '../lib/coaching/coach-profile-meditations.mjs'
+import {templeStep,templeTransition} from '../lib/coaching/egyptian-practice-playback.mjs'
+import {EGYPTIAN_PRACTICE_IDS} from '../lib/coaching/egyptian-practices.mjs'
+import {normalizeGeminiCoachTtsInput} from '../lib/coaching/gemini-coach-tts.mjs'
+import {createHash} from 'node:crypto'
+
+test('all 18 temple guides preserve the fixed v1 hymns and use only bounded, localized editorial speech',()=>{
+ const corpus=[],unique=new Set()
+ for(const locale of ['ru','en','es'])for(const id of EGYPTIAN_PRACTICE_IDS){
+  const hymn=profileMeditationPart(locale,'cleopatra',id)
+  const opening=profileMeditationPart(locale,'cleopatra',id,'opening')
+  const closing=profileMeditationPart(locale,'cleopatra',id,'return')
+  const guide=hymn.temple.recording
+  corpus.push([id,hymn.title,...hymn.segments])
+  assert.deepEqual(opening.segments,guide.opening)
+  assert.equal(opening.segments.length,3)
+  assert.deepEqual(closing.segments,[guide.closing])
+  assert.equal(closing.durationRangeSeconds[0],30)
+  assert.ok(guide.purpose&&guide.question.endsWith('?'))
+  for(const text of [...guide.opening,guide.closing])unique.add(text)
+  const allowed=locale!=='es'&&approvedGeminiVoice('cleopatra',locale)==='Callirrhoe'
+  for(const item of [opening,hymn,closing]){
+   assert.equal(Boolean(item.audioHref),allowed)
+   for(const text of item.segments){
+    const n=text.trim().split(/\s+/u).length
+    assert.ok(n>=30&&n<=60&&text.length<=500&&Buffer.byteLength(text)<=1600)
+    if(allowed){
+     const voice=normalizeGeminiCoachTtsInput({provider:'gemini_tts_free',locale,personaId:'cleopatra',voiceName:'Callirrhoe',text,
+      voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true})
+     assert.equal(voice.voiceName,'Callirrhoe')
+     assert.equal(voice.text,text)
+    }
+   }
+  }
+ }
+ assert.equal(unique.size,72)
+ assert.equal(createHash('sha256').update(JSON.stringify(corpus)).digest('hex'),'ea4938e7b494f760634c8baf727131fff41b1aee6c115c8a7dd218b80d60d550')
+ for(const part of ['','__proto__','greeting','../return','hymn','rest-01'])assert.equal(profileMeditationPart('ru','cleopatra','temple-ra',part),null)
+ for(const part of ['opening','return']){
+  assert.equal(profileMeditationPart('ru','mira','rest-01',part),null)
+  assert.equal(profileMeditationPart('ru','cleopatra','rest-01',part),null)
+  assert.equal(profileMeditationPart('ru','cleopatra','temple-unknown',part),null)
+ }
+})
+test('Temple Meditation pacing, silent gaps, short return and existing server guards',()=>{
+ const mode=coachAudioModeForCourse({type:'temple-meditation'})
+ const direction=coachVocalDelivery('cleopatra','ru','Callirrhoe',mode)
+ assert.match(direction,/TEMPLE MEDITATION.*65–85.*3–5/)
+ assert.equal(coachVocalDelivery('cleopatra','es','Callirrhoe',mode),'')
+ assert.equal(coachVocalDelivery('cleopatra','ru','Algieba',mode),'')
+ const parts=profileMeditationPart('ru','cleopatra','temple-isis','opening').segments
+ for(const n of [31,40,49]){
+  const {wav,tempo,durationSeconds}=composeProfileMeditationWav([clip(n),clip(n),clip(n)],parts,{temple:true})
+  assert.ok(durationSeconds>=120&&durationSeconds<=165)
+  let offset=44
+  for(const gap of TEMPLE_GAPS_SECONDS){
+   offset+=n*48000
+   assert.ok(gap/tempo<=8)
+   assert.equal(wav.subarray(offset,offset+gap*48000).some(Boolean),false)
+   offset+=gap*48000
+  }
+  assert.equal(offset,wav.length)
+ }
+ const text=profileMeditationPart('ru','cleopatra','temple-isis','return').body
+ const ok=clip(40)
+ assert.equal(checkedTempleReturn(ok,text),ok)
+ assert.throws(()=>checkedTempleReturn(clip(29),text))
+ assert.throws(()=>checkedTempleReturn(clip(46),text))
+ assert.throws(()=>checkedTempleReturn(clip(36,0),text))
+ const route=readFileSync(new URL('../app/api/coaching/profile-meditation/[locale]/[coach]/[track]/route.js',import.meta.url),'utf8')
+ assert.doesNotMatch(route,/preserveRecordedVoice:true/)
+ assert.match(route,/inputs.some\(input=>input.voiceName!==voiceName\)/)
+ assert.match(route,/temple-recording|item.temple.recording.edition/)
+})
+test('playback waits for choice and actual completion, with quiet, optional exit and readable recovery',()=>{
+ let at={mode:'text',index:0},seconds=0
+ const names=[]
+ for(let i=0;i<10;i++){
+  const step=templeStep(at.mode,at.index)
+  names.push(step.name)
+  seconds+=step.seconds
+  if(step.name==='consent'){
+   assert.equal(templeTransition(at.mode,at.index,'elapsed'),null)
+   assert.equal(templeTransition(at.mode,at.index,'return').index,8)
+  }
+  at=templeTransition(at.mode,at.index,step.name==='consent'?'read':'elapsed')
+ }
+ assert.equal(at,null)
+ assert.deepEqual(names,['welcome','grounding','archetype','consent','hymn','hymn','hymn','quiet','return','done'])
+ assert.equal(seconds,358)
+ for(const index of [0,2,4]){
+  assert.equal(templeTransition('audio',index,'elapsed'),null)
+  assert.equal(templeTransition('audio',index,'next'),null)
+  assert.equal(templeTransition('audio',index,'ended').index,index+1)
+  const fallback=templeTransition('audio',index,'read')
+  assert.equal(fallback.mode,'text')
+  assert.equal(templeStep('text',fallback.index).name,({0:'welcome',2:'hymn',4:'return'})[index])
+ }
+ assert.equal(templeTransition('audio',1,'ended'),null)
+ assert.equal(templeTransition('audio',1,'listen').index,2)
+ assert.equal(templeStep('audio',3).seconds,35)
+ assert.equal(templeTransition('audio',3,'ended'),null)
+ assert.equal(templeTransition('audio',3,'elapsed').index,4)
+ assert.equal(templeTransition('stopped',0,'ended'),null)
+})
