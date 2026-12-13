@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ATTUNED_DEPTH_RELEASE,attunedRestScenario,resolveAttunedRestPlan,attunedRestBudget,attunedRestBeatCue,attunedRestDeliveryComplete,attunedRestClosingStep} from '../lib/coaching/express-relax-attuned-depth.mjs';
+import {ATTUNED_DEPTH_RELEASE,attunedRestScenario,resolveAttunedRestPlan,attunedRestBudget,attunedRestBeatCue,attunedRestDeliveryComplete,attunedRestClosingStep,attunedRestTensionResult} from '../lib/coaching/express-relax-attuned-depth.mjs';
 import {GUIDED_IMMERSION_RELEASE,GUIDED_IMMERSION_EDITORIAL_IDS,GUIDED_IMMERSION_EXISTING_COURSE_IDS} from '../lib/coaching/express-relax-guided-immersion.mjs';
 import {EXPRESS_OPENING_PHASE_IDS} from '../lib/coaching/express-relax-opening-standard.mjs';
 import {bodyRelaxQuestion,bodyRelaxBlockCue,resolveGroundingFirstBodyPractice} from '../lib/coaching/express-body-relax-assessment.mjs';
@@ -98,15 +98,48 @@ test('closing stages are separately verified, with no claimed full result on ear
   const plan=resolveAttunedRestPlan(scope,openingRows,bodyRows);
   const delivery={...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,completedBeatIds:plan.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:plan.timing.minPracticeSeconds*1000,actualQuietMs:plan.beats.reduce((a,b)=>a+b.quietAfterMs,0)};
   const rows=[];
-  for(const [i,fieldId] of ['return','feedback','post_rating','finish'].entries()){
+  for(const [i,fieldId] of ['return','post_rating','change_observation','final_state','feedback','finish'].entries()){
    assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,rows).id,fieldId);
-   const r={...scope,fieldId,sequence:30+i,verified:true,source:i===0?'player':i===2?'private-ui':'human',audioDrained:i===0,finalHumanTurn:i===1||i===3,finalInput:i===2,outcome:i===1?'answered':i===2?'skipped':i===3?'accepted':undefined,explicitConsent:i===3};
+   const r={...scope,fieldId,sequence:30+i,verified:true,source:i===0?'player':i===1?'private-ui':'human',audioDrained:i===0,finalHumanTurn:i>=2,finalInput:i===1,outcome:i===0?undefined:i===1?'skipped':i===5?'accepted':'answered',explicitConsent:i===5};
    assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,[...rows,{...r,verified:false}]),null);rows.push(r);
   }
   assert.deepEqual(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,rows),{id:'closed',completePractice:true});
-  assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,rows.map((r,i)=>i===3?{...r,explicitConsent:false}:r)),null);
+  assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,rows.map((r,i)=>i===5?{...r,explicitConsent:false}:r)),null);
   const incomplete={...delivery,completedBeatIds:[],actualAudioMs:0,actualQuietMs:0,incompleteAcknowledged:true};
   assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,incomplete,[]).completePractice,false);
   assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,{...incomplete,incompleteAcknowledged:false},[]),null);
+ }
+});
+
+test('same-target private tension scores, signed delta, separate final state and process feedback',()=>{
+ for(const locale of locales)for(const id of GUIDED_IMMERSION_EDITORIAL_IDS)for(const format of ['express','depth']){
+  const s=attunedRestScenario(id,locale,format),{scope,openingRows,bodyRows}=evidence(id,locale,format,s.choices[0]?.id);
+  openingRows[4]={...openingRows[4],source:'private-ui',finalInput:true,outcome:'rated',ratingValue:8,ratingTarget:'general'};
+  const plan=resolveAttunedRestPlan(scope,openingRows,bodyRows);
+  const delivery={...scope,verified:true,incompleteAcknowledged:true};
+  const returned={...scope,fieldId:'return',sequence:30,verified:true,source:'player',audioDrained:true};
+  const rating={...scope,fieldId:'post_rating',sequence:31,verified:true,source:'private-ui',finalInput:true,outcome:'rated',ratingValue:3,ratingTarget:'general'};
+  assert.ok(plan);
+  assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,[returned]).id,'post_rating');
+  for(const [score,delta] of [[3,-5],[8,0],[10,2],[0,-8]]){
+   const r={...rating,ratingValue:score};
+   assert.deepEqual(attunedRestTensionResult(scope,openingRows,bodyRows,delivery,[returned,r]),{before:8,after:score,delta});
+   assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,[returned,r]).id,'change_observation');
+  }
+  assert.deepEqual(attunedRestTensionResult(scope,openingRows,bodyRows,delivery,[returned,{...rating,outcome:'skipped'}]),{before:8,after:null,delta:null});
+  assert.equal(attunedRestTensionResult(scope,openingRows,bodyRows,delivery,[returned,{...rating,ratingValue:11}]),null);
+  assert.equal(attunedRestTensionResult(scope,openingRows,bodyRows,delivery,[returned,{...rating,ratingValue:'3'}]),null);
+  assert.equal(attunedRestTensionResult(scope,openingRows,bodyRows,delivery,[returned,{...rating,attemptId:'stale'}]),null);
+  assert.equal(attunedRestTensionResult(scope,openingRows,bodyRows,delivery,[returned,{...rating,source:'human'}]),null);
+  assert.equal(attunedRestTensionResult(scope,openingRows,bodyRows,delivery,[rating,returned]),null);
+  const target=plan.selectedBodyRegions?.length?'body:'+plan.selectedBodyRegions.slice().sort().join(','):'focus:'+plan.selectedFocusId;
+  assert.equal(attunedRestTensionResult(scope,openingRows,bodyRows,delivery,[returned,{...rating,ratingTarget:target}]),null);
+  const missing=openingRows.map((r,i)=>i===4?{...r,outcome:'skipped'}:r);
+  assert.deepEqual(attunedRestTensionResult(scope,missing,bodyRows,delivery,[returned,rating]),{before:null,after:3,delta:null});
+  const change={...scope,fieldId:'change_observation',sequence:32,verified:true,source:'human',finalHumanTurn:true,outcome:'answered'};
+  assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,[returned,rating,change]).id,'final_state');
+  assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,[returned,rating,change,{...change,fieldId:'feedback',sequence:33}]),null);
+  const state={...change,fieldId:'final_state',sequence:33};
+  assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,[returned,rating,change,state]).id,'feedback');
  }
 });
