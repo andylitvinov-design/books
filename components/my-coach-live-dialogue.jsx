@@ -2602,12 +2602,13 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         deferProfileToPrivateDirector:freshPrivateProfile},personaId):null
       // The local transcript has no authoritative next checkpoint or elapsed time.
       // The course Director can acknowledge a turn without issuing a method question.
-      let courseReply=selectedCourseId===TAROT_SESSION_ID&&openingProgress.completed&&!openingProgress.declined&&!interruption&&!offlineOpening
-        ?tarotOfflineReply(message,responseLocale):null
+      let courseReply=null
       if(clarityPinnedVersion&&!interruption&&!offlineOpening){
         const courseInput={...input,...openingScope}
         const directive=coachSessionDirective(courseInput,{personaId,allowedMethods:persona.methods,settings})
         courseReply=directedCoachOfflineReply(courseInput,directive)
+      }else if(!clarityPinnedVersion&&!interruption&&!offlineOpening&&selectedCourseId===TAROT_SESSION_ID&&openingProgress.completed&&!openingProgress.declined){
+        courseReply=tarotOfflineReply(message,responseLocale)
       }
       const offlineReply=interruption||offlineOpening||courseReply||
         offlineCoachingBrainReply(input,selectCoachingBrainMethod(input),semanticStage)
