@@ -138,6 +138,33 @@ function scheduledVoice(t){
  const p=2*Math.PI*(171*t+13*t*t)
  return (.65+.25*Math.sin(2*Math.PI*4*t))*(.22*Math.sin(p)+.09*Math.sin(3*p)+.04*Math.sin(5*p))
 }
+// An AEC-clean mic can begin a different sentence on a harmonic of the
+// coach. A single ambiguous frame is withheld, not evidence for the entire
+// phrase. No room impulse or speaker waveform is present on this mic.
+for(const fundamental of [198,222])test('independent speech after a one-frame vowel match on a quiet route at '+fundamental+' Hz',()=>{
+ const ref=new GeminiLiveEchoReference(),duplex=new NativeDuplexCapture()
+ const speaker=Float32Array.from({length:96000},(_,i)=>{
+  const t=i/48000,p=2*Math.PI*(90*t+10*t*t)
+  return fundamental===198?scheduledVoice(t):.10*Math.sin(p)+.10*Math.sin(2*p)+.065*Math.sin(3*p)
+ })
+ ref.schedule(speaker,0,48000)
+ let cut=null
+ for(let i=0;i<44;i++){
+  const samples=Float32Array.from({length:1536},(_,j)=>{
+   const t=(i*1536+j)/48000-1
+   if(t<0)return 0
+   const p=2*Math.PI*(fundamental*t+150*t*t)
+   return .08*Math.sin(p)+.025*Math.sin(2*p)
+  })
+  const level=Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/samples.length)
+  const residual=ref.residualLevel(samples,48000,(i+1)*.032)
+  const r=duplex.sample({samples,level,residual,frameMs:32,blocked:true,audible:true,echoRecent:true,weakSpeech:ref.weakSpeech})
+  if(r.action==='interrupt'){cut=(i+1)*32;assert.ok(r.frames.length>0);break}
+  assert.equal(r.frames.length,0)
+ }
+ assert.ok(cut!==null&&cut>=1120&&cut<=1320,'independent voice must interrupt after a clean onset')
+})
+
 function waveformCase(scenario){
  const ref=new GeminiLiveEchoReference(),duplex=new NativeDuplexCapture()
  const speaker=Float32Array.from({length:48000},(_,i)=>scheduledVoice(i/24000+.035))
