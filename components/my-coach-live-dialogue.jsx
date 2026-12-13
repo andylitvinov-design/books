@@ -92,7 +92,7 @@ import {isMyCoachProtocolId} from '@/lib/personal-coaching/protocol-archive.mjs'
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCourseFocusLabel,coachCourseScenarioFirst,COACH_PROGRAM_GROUPS} from '@/lib/coaching/coach-course-journey.mjs'
 import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
-import {canAutoEnterStandardScenario,standardScenarioInteraction} from '@/lib/coaching/standard-scenario-public.mjs'
+import {canAutoEnterStandardScenario,standardScenarioInteraction,standardScenarioTopic} from '@/lib/coaching/standard-scenario-public.mjs'
 import {coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {chatPersonalizationPayload} from '@/lib/coaching/coach-chat-personalization.mjs'
 import MyCoachChatPersonalization,{useCoachChatPreferences} from './my-coach-chat-personalization'
@@ -838,7 +838,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(!active||protocolOwnerRef.current!==id||protocolStartedRef.current||turnsRef.current.length)return
         if(!value.entryContext)throw Error('GREETING_CONTEXT_UNAVAILABLE')
         namePreferenceVersion.current=value.preferenceVersion||null
-        setGreetingIdentity({status:'ready',owner:id,name:typeof value.preferredName==='string'?value.preferredName:'',nameSource:value.source,hasPreviousProtocol:value.hasPreviousProtocol===true,entryContext:value.entryContext,entryMemoryEnabled:value.entryMemoryEnabled===true})
+        setGreetingIdentity({status:'ready',owner:id,name:typeof value.preferredName==='string'?value.preferredName:'',nameSource:value.source,hasPreviousProtocol:value.hasPreviousProtocol===true,entryContext:value.entryContext,entryMemoryEnabled:value.entryMemoryEnabled===true,smartStartHistory:value.smartStartHistory})
       }catch(error){
         if(!active||protocolStartedRef.current||turnsRef.current.length||protocolOwnerRef.current!==owner)return
         if(error.status===401||error.status===409){
@@ -3594,12 +3594,15 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     // The explicit ordinary introductory action starts a new encounter. A saved
     // draft is only opened through the separate archive/Continue action.
     const freshOrdinary=intent.kind==='free-method'&&id==='introductory'&&!courseRunId&&!businessRunId&&!options.privateProfile&&!options.requireContinue
+    const freshModule=intent.smartStartNew===true&&intent.kind==='course'&&intent.autoEnterModule===true&&
+      !boundCourseId&&!courseRunId&&!businessRunId&&!options.privateProfile&&!options.requireContinue&&Boolean(standardScenarioTopic(id))
+    if(intent.smartStartNew===true&&!freshModule)return false
     if(freshRecoveryAttempt.current||resumeInFlight.current||(!freshOrdinary&&draftRecovery?.owner===owner))return false
     const businessBinding=businessRunId?resumeList?.businessBinding:null
     if(businessRunId&&(intent.kind!=='course'||id!==initialBusinessCourseId||resumeBusy||resumeError||
        resumeList?.owner!==owner||businessBinding?.runId!==businessRunId||businessBinding.courseSessionId!==id||
        resumeList.businessCompleted||!isMyCoachProtocolId(businessBinding.protocolId)))return false
-    const saved=!freshOrdinary&&resumeList?.owner===owner?resumeList.items.find(item=>item.courseSessionId===id&&canResumeWithSelectedCoach(item)):null
+    const saved=!freshOrdinary&&!freshModule&&resumeList?.owner===owner?resumeList.items.find(item=>item.courseSessionId===id&&canResumeWithSelectedCoach(item)):null
     if(saved){void restorePrivateDraft(saved);return false}
     if(freshOrdinary&&draftRecovery?.owner===owner)setDraftRecovery(null)
     const native=id===COACH_ACQUAINTANCE_ID
@@ -3608,7 +3611,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     const protocolId=businessBinding?.protocolId??(!native&&!clarityCourseDay(id)?crypto.randomUUID():null)
     const scope={personaId,courseSessionId:id,...(version?{courseScenarioVersion:version}:{}),
       ...(protocolId?{protocolId}:{})}
-    const attempt={owner,id,intent,options,scope,native,freshOrdinary}
+    const attempt={owner,id,intent,options,scope,native,freshOrdinary,freshModule}
     freshRecoveryAttempt.current=attempt
     setTrainingPreview(null)
     setFreshRecovery({...attempt,status:'loading'})
@@ -3677,7 +3680,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       }else select()
       return
     }
-    const saved=!prepared.freshOrdinary&&resumeList?.owner===prepared.owner?resumeList.items.find(item=>item.courseSessionId===prepared.id&&canResumeWithSelectedCoach(item)):null
+    const saved=!prepared.freshOrdinary&&!prepared.freshModule&&resumeList?.owner===prepared.owner?resumeList.items.find(item=>item.courseSessionId===prepared.id&&canResumeWithSelectedCoach(item)):null
     if(saved){await restorePrivateDraft(saved);return}
     freshRecoveryAttempt.current=prepared
     setFreshRecovery({...prepared,status:'confirming'})
@@ -3809,6 +3812,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     }
     const nextContract=resolveEntry(id,privateProfile,boundPin)
     if(nextContract.kind==='course-unavailable'){setError(unavailableCourseText);return false}
+    if(intent.smartStartNew===true){
+      if(!confirmedFresh||!isMyCoachProtocolId(recoveryProtocolId)||!standardScenarioTopic(id)||courseTemplate?.sessionId!==id||
+         activeCourseRunId||businessRunId||boundCourseId||protocolStartedRef.current||sessionClockStarted||turnsRef.current.length)return false
+      // Only the presentation clocks reset. The new UUID binds its own
+      // encrypted logical clock; no existing time ledger is modified.
+      setActiveSessionSeconds(activeClockRef.current.restore(0))
+      setContactElapsedSeconds(contactClockRef.current.restore(0))
+    }
     greetingEntered.current=true
     // The exact next-day receipt was issued by the private server lookup.
     if(courseRunId)protocolIdRef.current=resumeList.boundStart.protocolId
@@ -4063,6 +4074,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       <Link href={'/'+lang+'/app/messages?section=chats'} prefetch={false}>{({ru:'К чатам',en:'Back to Chats',es:'Volver a Chats'})[lang]}</Link>
     </section>}
     {!greetingAccepted&&!expressOpen&&!channelEntry&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic} entryRecoveryVisible={entryRecoveryVisible}
+      smartTextAvailable={geminiCapabilities.gemini_free===true&&freeWrittenChatAllowed}
       clarityLiveReady={geminiCapabilities.clarity_live_ready}
       nativeFreeOwner={entryAccess?.allowed??null} accessFailure={entryAccess?.failure} onRetryAccess={retryEntryAccess}
       clarityPreparation={preparedGreetingClarity} onPrepareClaritySession={(id,options)=>{void greetingClarityReader.current.prepare(id,options)}}
@@ -4085,6 +4097,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       privateProfileEnabled={protocolOwnerReady&&profileV3Enabled}
       draftCourses={resumeList?.owner===protocolOwnerRef.current?resumeList.items.map(item=>item.courseSessionId):[]}
       savedSessions={resumeList?.owner===protocolOwnerRef.current?resumeList.items:[]}
+      smartStartHistory={protocolOwnerReady&&greetingIdentity.status==='ready'&&greetingIdentity.owner===protocolOwnerRef.current&&greetingIdentity.entryMemoryEnabled===true?greetingIdentity.smartStartHistory:null}
       resumeLookupReady={Boolean(resumeList&&resumeList.owner===protocolOwnerRef.current)} resumeBusy={resumeBusy} resumeError={resumeError}
       boundStart={resumeList?.owner===protocolOwnerRef.current?resumeList.boundStart:null}
       resumeCursor={resumeList?.owner===protocolOwnerRef.current?resumeList.cursor:null} onResumeSession={restorePrivateDraft} onReloadSessions={cursor=>loadPrivateResume(cursor||null)} canResume={canResumeWithSelectedCoach}

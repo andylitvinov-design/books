@@ -23,7 +23,7 @@ function catalogDirections(){
  assert.ok(groupSource&&nameSource&&selection,'Existing catalog direction definitions are present')
  const groups=new Function('return ('+groupSource+')')()
  const names=new Function('return ('+nameSource+')')()
- const select=new Function('courseOptions','courseDirection','landingCourseGroups','return '+selection)
+ const select=new Function('featuredOptions','courseDirection','landingCourseGroups','return '+selection)
  return {jsx,groups,names,select:(courses,direction)=>select(courses,direction,groups)}
 }
 
@@ -42,9 +42,10 @@ test('seven public products show owner-approved formats, preserve historical rou
   assert.equal(programs[1].price,programs[0].price)
   assert.equal(programs[5].price,programs[0].price)
   assert.equal(programs[5].title,({ru:'Самопознание',en:'Self-discovery',es:'Autoconocimiento'})[lang])
-  assert.match(programs[2].price,/10/)
-  assert.match(programs[3].price,/50/)
-  assert.match(programs[4].price,/20/)
+  assert.match(programs[2].price,/^60 .*\$6$/)
+  assert.match(programs[3].price,/^40 .*\$4$/)
+  assert.match(programs[4].price,/^80 .*\$8$/)
+  assert.match(programs[4].variants[0].price,/^80 .*\$8$/)
   assert.deepEqual(programs[4].variants.map(v=>[v.id,v.count,v.durationMinutes,v.amount]),[['relaxed-style',8,30,30]])
   for(const p of programs){
    assert.equal(coachCourseOffer(p.id,lang),null)
@@ -115,23 +116,26 @@ test('relaxation and psychosomatics courses reuse one mobile landing without cha
 test('compact course direction cards preserve canonical landing links and access',()=>{
  const {jsx,groups,names,select}=catalogDirections()
  const css=readFileSync(new URL('../components/my-coach-mira-landing.module.css',import.meta.url),'utf8')
- assert.deepEqual(groups,{all:['express-relax','basic-coaching'],relax:['express-relax','advanced-anti-stress'],business:['basic-coaching','dreams-coaching'],love:['express-relax','erotic-fantasies']})
+ assert.deepEqual(groups,{all:['express-relax','express-coaching'],relax:['express-relax','advanced-anti-stress'],business:['basic-coaching','dreams-coaching'],love:['express-relax','erotic-fantasies']})
  for(const [locale,title] of [['en','Express Coaching'],['ru','Экспресс-коучинг'],['es','Coaching exprés']]){
-  assert.equal(names[locale]['basic-coaching'],title)
-  const {courseOptions}=getMyCoachCatalogData(locale), before=JSON.stringify(courseOptions)
-  assert.equal(select(courseOptions,'all'),courseOptions,'All retains every public course')
+  const {courseOptions,featuredOptions}=getMyCoachCatalogData(locale), before=JSON.stringify(featuredOptions)
+  assert.equal(featuredOptions[0].title,title)
+  assert.equal(catalogCourseHref(featuredOptions[0],'harry'),'/'+locale+'/coaching/intake?express=1&coach=harry')
+  assert.equal(select(featuredOptions,'all'),featuredOptions,'Discovery follows the current compact menu')
+  assert.deepEqual(featuredOptions.map(p=>p.menuId),[...COACH_MENU_IDS,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
+  assert.ok(courseOptions.some(p=>p.id==='personality-assessment')&&courseOptions.some(p=>p.id==='bright-mind-coaching'),'Full canonical catalog is retained')
   for(const mode of ['relax','business','love']){
-   const visible=select(courseOptions,mode)
-   assert.deepEqual(visible.map(p=>p.id),courseOptions.filter(p=>groups[mode].includes(p.id)).map(p=>p.id))
+   const visible=select(featuredOptions,mode)
+   assert.deepEqual(visible.map(p=>p.id),featuredOptions.filter(p=>groups[mode].includes(p.id)).map(p=>p.id))
    for(const p of visible){
-    assert.equal(p,courseOptions.find(original=>original.id===p.id),'Filtering cannot replace availability or session metadata')
+    assert.equal(p,featuredOptions.find(original=>original.id===p.id),'Filtering cannot replace availability or session metadata')
     assert.equal(catalogCourseHref(p,'harry'),coachCourseLaunchHref(locale,p.id,'harry'))
     assert.equal(coachCourseOffer(p.id,locale),null,'A discovery filter cannot grant paid enrollment')
    }
   }
-  assert.equal(JSON.stringify(courseOptions),before,'Switching directions does not mutate course data')
+  assert.equal(JSON.stringify(featuredOptions),before,'Switching directions does not mutate course data')
  }
- assert.ok(jsx.includes('data-my-coach-course-link={id} href={catalogCourseHref(p,'))
+ assert.ok(jsx.includes('data-my-coach-course-link={id} href={href}'))
  assert.ok(jsx.includes('courses={directionCourses}'))
  assert.ok(css.includes('.compactCourseRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))'))
  assert.match(css,/\.compactCourseCard\{[^}]*min-height:44px/)
@@ -142,8 +146,9 @@ test('self-discovery remains in the existing full course catalog and localized V
  assert.ok(jsx.includes("const [courseDirection, setCourseDirection] = useState('all')"))
  assert.ok(jsx.includes('courses={directionCourses}'))
  for(const lang of ['en','ru','es']){
-  const {courseOptions}=getMyCoachCatalogData(lang)
-  for(const direction of ['all'])assert.ok(select(courseOptions,direction).some(p=>p.id==='personality-assessment'),lang+' '+direction+' retains self-discovery')
+  const {courseOptions,featuredOptions}=getMyCoachCatalogData(lang)
+  assert.ok(courseOptions.some(p=>p.id==='personality-assessment'),lang+' full catalogue retains self-discovery')
+  assert.ok(!select(featuredOptions,'all').some(p=>p.id==='personality-assessment'),lang+' featured list is not the complete catalogue')
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment'),'/'+lang+'/my-coach/programs/personality-assessment')
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment','harry'),'/'+lang+'/my-coach/programs/personality-assessment?coach=harry')
  }
@@ -152,6 +157,45 @@ test('self-discovery remains in the existing full course catalog and localized V
  const landing=readFileSync(new URL('../components/self-discovery-course.jsx',import.meta.url),'utf8')
  assert.match(landing,/data-assessment-v13-lesson/)
  assert.match(landing,/startHref=\{.*self-discovery\?version=13/)
+})
+
+test('homepage discovery derives all seven current titles and exact coach links from the session menu',()=>{
+ for(const lang of ['en','ru','es']){
+  const {featuredOptions}=getMyCoachCatalogData(lang)
+  const {programs}=getVisibleCoachPrograms(lang)
+  assert.deepEqual(featuredOptions.map(p=>p.menuId),[...COACH_MENU_IDS,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
+  for(const coach of ['mira','max','sofia','alex','merlin','harry','genie','caesar']){
+   const rows=coachCourseMenuEntries(lang,coach,programs)
+   for(const p of featuredOptions){
+    const row=rows.find(item=>item.id===p.menuId)
+    assert.ok(row)
+    assert.equal(p.title,row.title)
+    assert.equal(p.coachPrices[coach],row.price)
+    if(coach==='mira')assert.equal(p.price,row.price)
+    assert.equal(p.sessionSummary,row.summary.split(' · ').slice(0,2).join(' · '))
+    assert.equal(catalogCourseHref(p,coach),row.href)
+    assert.equal(p.coachStatuses[coach],row.status)
+   }
+  }
+  const [express,,meditation,life]=featuredOptions
+  assert.equal(express.selectable,false)
+  assert.equal(catalogCourseHref(express,'caesar'),null)
+  assert.equal(express.coachPrices.caesar,null)
+  const tarot=featuredOptions.find(p=>p.menuId==='module_tarot_session_v1')
+  assert.ok(tarot)
+  assert.equal(tarot.selectable,false)
+  assert.equal(catalogCourseHref(tarot,'alex'),'/'+lang+'/coaching/sessions?coach=alex&goalCourse=module_tarot_session_v1')
+  assert.equal(featuredOptions.filter(p=>p.id===tarot.id).length,1)
+  assert.equal(meditation.href,null)
+  assert.equal(meditation.selectable,false)
+  assert.ok(meditation.status)
+  assert.equal(life.id,'basic-coaching')
+  assert.notEqual(express.href,life.href)
+  assert.equal(getMyCoachCatalogData(lang,null,()=>({id:'new-year-dream-session',href:'https://example.com'})).featuredOptions[2].href,null)
+ }
+ const feature=readFileSync(new URL('../components/my-coach-featured-courses.jsx',import.meta.url),'utf8')
+ assert.match(feature,/disabled data-my-coach-featured-unavailable/)
+ assert.match(feature,/data-my-coach-featured-direct/)
 })
 
 test('coach course sheet has the seven owner-approved compact offers and fail-closed routes',()=>{
@@ -169,7 +213,7 @@ test('coach course sheet has the seven owner-approved compact offers and fail-cl
    assert.deepEqual(rows.map(r=>r.count),[1,7,1,1,6,8,8,...STANDARD_SCENARIO_GROUP.sessions.map(()=>1),...STANDARD_PROGRAM_GROUPS.map(g=>g.sessions.length)])
    assert.ok(rows.every(r=>r.summary.split(' · ').length===3))
    assert.match(rows[2].duration,/^10–15 /)
-   assert.equal(rows[2].price,null)
+   assert.equal(rows[2].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
    assert.match(rows[4].duration,/^20 /)
    assert.match(rows[5].duration,/^20 /)
    assert.equal(rows[4].price,programs.find(p=>p.id==='dreams-coaching').price)

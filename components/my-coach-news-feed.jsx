@@ -4,7 +4,7 @@ import {Heart,Play,SlidersHorizontal,ArrowRight} from 'lucide-react'
 import {coachSessionHref,localCoachText,PUBLIC_COACH_TOPICS} from '@/lib/coaching/persona-registry-public.mjs'
 import {coachFeedLibrary,interleaveCoachFeed,filterCoachFeed} from '@/lib/coaching/coach-feed-library.mjs'
 import {coachFeedProfileHref} from '@/lib/coaching/coach-feed-navigation.mjs'
-import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
+import {coachProfileHref,coachPresentationHref} from '@/lib/coaching/coach-profile-navigation.mjs'
 import styles from './my-coach-news-feed.module.css'
 
 const copy={
@@ -14,7 +14,7 @@ const copy={
 }
 const editorialLabels={ru:{parable:'Притча',reflection:'Мысль дня',reading:'Текст',narrated:'С озвучкой'},en:{parable:'Parable',reflection:'Thought of the day',reading:'Text',narrated:'Narrated'},es:{parable:'Parábola',reflection:'Reflexión del día',reading:'Texto',narrated:'Narrado'}}
 const PAGE=4
-function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorite,onFavorite,onEditorial}){
+function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorite,onFavorite,onEditorial,presentationFormat}){
  const node=useRef(null)
  const [failed,setFailed]=useState(false)
  useEffect(()=>{
@@ -23,7 +23,7 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
   observer.observe(node.current)
   return()=>observer.disconnect()
  },[playing,item.id,onStop])
- const profile=person.staged?null:coachFeedProfileHref(coachSessionHref(locale,item.coachId))
+ const profile=person.staged?null:coachFeedProfileHref(coachPresentationHref(coachSessionHref(locale,item.coachId),presentationFormat))
  const script=item.texts?.[locale]||item.texts?.en||null
  return <article ref={node} className={styles.post} data-my-coach-feed-post={item.id}>
   <div className={styles.postHeader}>
@@ -39,7 +39,7 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
    <div className={styles.overlay}><h3>{person.name}</h3><p>{person.role}</p></div>
   </div>}
   <div className={styles.postBody}>
-   <a className={styles.cta} href={coachProfileHref(locale,item.coachId)}>{({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[locale]}<ArrowRight size={17} aria-hidden="true"/></a>
+   <a className={styles.cta} href={coachProfileHref(locale,item.coachId,presentationFormat)}>{({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[locale]}<ArrowRight size={17} aria-hidden="true"/></a>
    {script&&<div className={styles.story} data-my-coach-feed-script={item.id}><span>{c[item.kind]}{!item.src?' · '+c.reading:''}</span><h3>{script.title}</h3><p>{script.body}</p></div>}
    {item.kind==='presentation'&&<p>{person.description}</p>}
    <div className={styles.tags}>{[person.topic,...person.related.slice(0,2)].filter(Boolean).map(id=><span key={id}>{categories[id]}</span>)}</div>
@@ -49,7 +49,7 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
   </div>
  </article>
 }
-export default function MyCoachNewsFeed({locale,coaches,previews,categories,topic,onTopic,search,onSearch,pace,onPace,favorites,onlyFavorites,onOnlyFavorites,onFavorite,direction,onDirection,onEditorial,onList}){
+export default function MyCoachNewsFeed({locale,coaches,previews,categories,topic,onTopic,search,onSearch,pace,onPace,favorites,onlyFavorites,onOnlyFavorites,onFavorite,direction,presentationFormat,onDirection,onEditorial,onList}){
  const c={...(copy[locale]||copy.en),...(editorialLabels[locale]||editorialLabels.en)}
  const [advanced,setAdvanced]=useState(false)
  const [coachId,setCoachId]=useState('all')
@@ -99,7 +99,7 @@ export default function MyCoachNewsFeed({locale,coaches,previews,categories,topi
    </div>}
   </div>
   {items.slice(0,limit).map(item=><FeedPost key={item.id} item={item} person={peopleById.get(item.coachId)} c={c} locale={locale} categories={categories}
-   playing={active===item.id} onPlay={setActive} onStop={stop} favorite={favorites.includes(item.coachId)} onFavorite={onFavorite} onEditorial={onEditorial}/>)}
+   presentationFormat={presentationFormat} playing={active===item.id} onPlay={setActive} onStop={stop} favorite={favorites.includes(item.coachId)} onFavorite={onFavorite} onEditorial={onEditorial}/>)}
   {!items.length&&<p role="status" className={styles.note}>{c.empty}</p>}
   {limit<items.length?<div ref={sentinel}><button className={styles.more} type="button" onClick={()=>setLimit(n=>Math.min(n+PAGE,items.length))}>{c.more}</button></div>:items.length>0?<p className={styles.note}>{c.end}</p>:null}
   <button type="button" className={styles.more} onClick={onList}>{c.real}</button>

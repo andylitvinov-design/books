@@ -1,4 +1,6 @@
 import CourseLanding from './course-landing'
+import LoveStoriesTrialPreview from './love-stories-trial-preview'
+import {loveStoriesTrialPreview} from '@/lib/coaching/love-stories-trial-preview.mjs'
 import {coachFeedProfileHref} from '@/lib/coaching/coach-feed-navigation.mjs'
 import {EROTIC_FANTASIES_TRACK} from '@/lib/coaching/erotic-fantasies-curriculum.mjs'
 
@@ -26,5 +28,5 @@ export default function EroticFantasiesLanding({locale='en',course,coach='mira'}
  // The page supplies a normalized public coach ID; no course, voice or checkout admission is inferred.
  const chooserHref=coachFeedProfileHref('/'+lang+'/coaching/sessions?coach='+encodeURIComponent(coach))
  const rows=EROTIC_FANTASIES_TRACK.sessions.map(s=>({id:s.id,photo:CHAPTER_PHOTOS[s.id],title:s.title[lang],description:s.focus[lang],result:s.outcome[lang],minutes:EROTIC_FANTASIES_TRACK.minutes}))
- return <CourseLanding lang={lang} id="erotic-fantasies" art="love" badge="18+" title={t.title} tagline={t.tagline} description={t.description} count={course.count} minutes={course.durationMinutes} price={course.price} priceLabel={t.price} rows={rows} startHref={chooserHref} startLabel={t.action} unavailableLabel={t.notice} programTitle={t.program} programSubtitle={t.subtitle} steps={t.steps.map(([title,description])=>({title,description}))} backHref={'/'+lang+'/my-coach'}/>
+ return <CourseLanding lang={lang} id="erotic-fantasies" art="love" badge="18+" title={t.title} tagline={t.tagline} description={t.description} count={course.count} minutes={course.durationMinutes} price={course.price} priceLabel={t.price} rows={rows} beforeProgram={<LoveStoriesTrialPreview model={loveStoriesTrialPreview(lang)}/>} startHref={chooserHref} startLabel={t.action} unavailableLabel={t.notice} programTitle={t.program} programSubtitle={t.subtitle} steps={t.steps.map(([title,description])=>({title,description}))} backHref={'/'+lang+'/my-coach'}/>
 }
