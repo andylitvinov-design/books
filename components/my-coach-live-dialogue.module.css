@@ -2345,6 +2345,9 @@
 }
 .root[data-coach-written-chat="true"][data-coach-greeting-stage="session"]{--coach-dock-height:65px!important}
 
+/* Written chat remains accessible through the separate coach profile. */
+.root[data-coach-greeting-stage='introduction']:has([data-coach-portrait-feed='true'])>[data-coach-open-written-chat]{display:none!important}
+
 /* Standard scenario setup leaves space for the disclosure and both actions.
    The existing transcript and session progress stay in the same scroll area. */
 .root[data-session-visual-v4][data-standard-module-entry='true'][data-coach-entry-recovery='true'] .sessionHero{

@@ -260,3 +260,44 @@ for(const rate of [48000,96000]){
   assert.equal(r.accepted.length,0)
  })
 }
+
+// A short vowel crossing the coach's pitch can fit a different part of the
+// speaker history in every 32 ms worklet block. Test genuine double talk
+// alongside a similarly loud return on one path and a changing room gain.
+function shortVoicedOverlap({rate,room,mode,base=185,slope=24}){
+ const ref=new GeminiLiveEchoReference(),capture=new NativeDuplexCapture()
+ const coach=Float32Array.from({length:48000},(_,i)=>scheduledVoice(i/24000))
+ ref.schedule(coach,0,24000)
+ const size=rate*.032
+ for(let i=0;i<48;i++){
+  const input=Float32Array.from({length:size},(_,j)=>{
+   const t=(i*size+j)/rate,u=t-1
+   const p=2*Math.PI*(base*u+slope*u*u)
+   const vowel=mode==='person'&&u>=0&&u<.22 ? .19*Math.sin(p)+.035*Math.sin(2*p) : 0
+   const echo=room ? .09*scheduledVoice(t-.07)+.03*scheduledVoice(t-.079)+.018*scheduledVoice(t-.093):0
+   if(mode==='late-speaker'&&u>=0)return .78*scheduledVoice(t-.248)
+   if(mode==='louder-room'&&u>=0)return 6*echo
+   if(mode==='brief'&&u>=0&&u<.09)return .25*Math.sin(p)+echo
+   return vowel+echo
+  })
+  const level=Math.sqrt(input.reduce((s,v)=>s+v*v,0)/size)
+  const residual=ref.residualLevel(input,rate,(i+1)*.032)
+  const result=capture.sample({samples:input,level,residual,frameMs:32,blocked:true,audible:true,echoRecent:true,weakSpeech:ref.weakSpeech})
+  if(result.action==='interrupt')return {ms:(i+1)*32-1000,frames:result.frames}
+  assert.equal(result.frames.length,0)
+ }
+ return null
+}
+for(const rate of [48000,96000]){
+ test('a short independent vowel survives accidental one-block speaker matches at '+rate+' Hz',()=>{
+  for(const room of [false,true])for(const [base,slope] of [[185,24],[196,-24]]){
+   const cut=shortVoicedOverlap({rate,room,mode:'person',base,slope})
+   assert.ok(cut&&cut.ms>=120&&cut.ms<=220)
+   assert.ok(cut.frames.length>=4&&cut.frames.every(frame=>frame.level>.04))
+  }
+ })
+ test('volume jumps, a delayed speaker and brief noise alone cannot authorize interruption at '+rate+' Hz',()=>{
+  for(const mode of ['late-speaker','louder-room','brief','speaker'])for(const room of [false,true])
+   assert.equal(shortVoicedOverlap({rate,room,mode})?.ms,undefined,mode+' room='+room)
+ })
+}
