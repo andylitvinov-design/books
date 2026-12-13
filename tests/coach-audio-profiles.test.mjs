@@ -18,9 +18,22 @@ test('all twelve registered personas have distinct coaching and therapy audio pr
    assert.ok(coaching.includes(profile.identity));assert.ok(therapy.includes(profile.identity));assert.notEqual(coaching,therapy)
    assert.match(therapy,/permission before exercises/);assert.match(therapy,/not a licensed therapist/)
    const voice=approvedGeminiVoice(p.id,locale)
-   const delivery=coachVocalDelivery(p.id,locale,voice,'therapy')
-   if(COACH_MODULE_REGISTRY.get(p.id)&&!voice)assert.equal(delivery,'','unapproved module locale has no substitute speech')
-   else assert.ok(delivery.includes(therapy),p.id+' '+locale)
+   const module=COACH_MODULE_REGISTRY.get(p.id)
+   if(module&&!COACH_MODULE_REGISTRY.voiceAllowed(p.id,locale)){
+    assert.equal(voice,null);assert.equal(coachVocalDelivery(p.id,locale,voice,'therapy'),'')
+    continue
+   }
+   assert.ok(coachVocalDelivery(p.id,locale,voice,'therapy').includes(therapy))
+   if(module){
+    assert.equal(coachVocalDelivery(p.id,locale,'UnknownVoice','therapy'),'')
+    const live=coachLiveVocalDelivery(p.id,locale,voice,'therapy')
+    assert.match(live,/THERAPEUTIC LIVE DELIVERY/);assert.match(live,/permission before exercises/)
+    assert.match(live,/VOICE DELIVERY PROFILE/)
+    const phases=live.split('PHASE-DEPENDENT LIVE VOICE MODE')
+    assert.equal(phases.length,2,'separate meditation mode remains present')
+    assert.equal((phases[0].match(/words per minute/g)||[]).length,1,'only the ordinary Live passport sets spoken WPM')
+    assert.equal((phases[1].match(/words per minute/g)||[]).length,1,'meditation has its own admitted pace')
+   }
   }
  }
  assert.equal(coachAudioDirection('__proto__','ru','therapy'),'')

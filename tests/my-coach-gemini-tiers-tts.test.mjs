@@ -1,5 +1,5 @@
 import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
-import {EXPECTED_PUBLIC_COACH_IDS,EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
+import {EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
