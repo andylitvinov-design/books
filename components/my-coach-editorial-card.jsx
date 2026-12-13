@@ -1,6 +1,7 @@
 'use client'
 
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
+import {observeDirectoryMedia} from '@/lib/public-coach-directory-media.mjs'
 import {Sparkles} from 'lucide-react'
 import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
 import styles from './my-coach-catalog.module.css'
@@ -21,12 +22,25 @@ function useDirectoryPortrait(preview){
  const portrait=compactPortrait||preview.portrait
  return {portrait:failed?null:portrait,onError:()=>compactPortrait?setCompactPortraitFailed(true):setFailed(true)}
 }
+// Both placements use the same URL. Native lazy loading reaches beyond the
+// horizontal picker and several screens down, so gate both on their real box.
+function usePortraitSlot(portrait){
+ const slot=useRef(null)
+ const [visible,setVisible]=useState(false)
+ useEffect(()=>{
+  if(!portrait||visible||!slot.current)return
+  return observeDirectoryMedia(slot.current,()=>setVisible(true))
+ },[portrait,visible])
+ return {slot,visible}
+}
 export function MyCoachEditorialShortcut({preview,locale,onOpen}){
  const c=copy[locale]||copy.en
  const {portrait,onError}=useDirectoryPortrait(preview)
+ const {slot,visible}=usePortraitSlot(portrait)
+ const image=portrait&&<img src={portrait} width={136} height={152} loading="lazy" decoding="async" fetchPriority="low" alt="" onError={onError}/>
  return <a href={'#my-coach-editorial-'+preview.id} className={heroStyles.railCard+' '+styles.editorialShortcut}
   onClick={event=>{event.preventDefault();onOpen()}} aria-label={c.intro+': '+preview.name} title={preview.name+' · '+c.intro} data-my-coach-editorial-shortcut={preview.id}>
-  <span className={heroStyles.railPortrait+' '+styles.editorialShortcutPortrait} aria-hidden="true">{preview.symbol}{portrait&&<img src={portrait} width={136} height={152} loading="lazy" decoding="async" fetchPriority="low" alt="" onError={onError}/>}</span>
+  <span ref={slot} className={heroStyles.railPortrait+' '+styles.editorialShortcutPortrait} aria-hidden="true">{preview.symbol}{visible?image:<noscript>{image}</noscript>}</span>
   <strong>{preview.name}</strong>
  </a>
 }
@@ -74,13 +88,15 @@ function OwnerAuditionLink({locale,personaId}){
 export default function MyCoachEditorialCard({preview,locale,categories,open=false,onToggle}){
  const c=copy[locale]||copy.en
  const {portrait,onError}=useDirectoryPortrait(preview)
+ const {slot,visible}=usePortraitSlot(portrait)
+ const image=portrait&&<img src={portrait} alt="" width={136} height={152} loading="lazy" decoding="async" fetchPriority="low" onError={onError}
+  style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}}/>
  const [audioFailed,setAudioFailed]=useState(false)
  const id='my-coach-editorial-'+preview.id
  return <article className={styles.card} data-my-coach-editorial-card={preview.id} id={id}>
-  <div className={styles.cardPortrait} style={{position:'relative',display:'grid',placeItems:'center',background:preview.id==='carmen'?'#f5e1e4':'#f3e7cd'}} aria-hidden="true">
+  <div ref={slot} className={styles.cardPortrait} style={{position:'relative',display:'grid',placeItems:'center',background:preview.id==='carmen'?'#f5e1e4':'#f3e7cd'}} aria-hidden="true">
    <span style={{fontSize:42}}>{preview.symbol}</span>
-   {portrait&&<img src={portrait} alt="" width={136} height={152} loading="lazy" decoding="async" fetchPriority="low" onError={onError}
-    style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}}/>}
+   {visible?image:<noscript>{image}</noscript>}
   </div>
   <div className={styles.cardBody}>
    <h2><a href={coachProfileHref(locale,preview.id)} style={{color:'inherit'}}>{preview.name}</a></h2><p className={styles.role}>{preview.role}</p>
