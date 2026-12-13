@@ -109,3 +109,17 @@ requires `business_management`, which was not approved or requested. The
 expiry, not the old Instagram token refresh endpoint or a perpetual token.
 Surface expiring connection state, keep pending jobs blocked safely, and make
 no expansion to portfolio permissions without specific owner approval.
+
+The queue checks the provider quota before writing its no-repeat publish
+intent. A quota failure leaves a definitely-unsent container awaiting
+preflight. If policy changes between the intent and POST, a trusted local
+no-dispatch result pauses the item. Any timeout or ambiguity after the
+provider call remains reconcile-only. Never interpret a provider error body
+as proof that no POST was sent.
+
+Reapproval/reschedule compares the stored revision and the newly approved
+editorial revision atomically. Only a paused or cancelled, definitely-unsent
+item may be replaced. The new approval must keep the exact delivery key,
+editorial item, locale and account, and set a new future time. A prior
+publish intent, pending receipt, or verified publication is never replaced;
+existing unused containers expire on their own.

@@ -1,5 +1,7 @@
 import './growth-studio-instagram-unified.test.mjs'
 import './growth-studio-instagram-unified-publisher.test.mjs'
+import './growth-studio-instagram-native-queue-store.test.mjs'
+import './growth-studio-instagram-native-queue.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createMetaOAuthState,verifyMetaOAuthState,encryptMetaCredentials,decryptMetaCredentials,META_REQUIRED_SCOPES,META_ACCOUNT_TARGETS,metaInstagramConfigurationStatus} from '../lib/growth-studio/meta-instagram.mjs'

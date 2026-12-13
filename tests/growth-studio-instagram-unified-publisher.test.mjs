@@ -15,7 +15,7 @@ const media={sha256:'b'.repeat(64),type:'video',url:'https://fixture.pages.dev/d
 const approved=sealEditorialApproval({target:'andy_therapist',accountId:'444444',project:'fixture',locale:'en',
  format:'reel',assets:[media],caption:'AI-generated test fixture',ai:true,scheduleAt:t+120000,
  sourceId:'draft123',sourceRevision:1,approvalId:'approved123'})
-function mock({owner='444444',usage=1,unknownPublish=false}={}){
+function mock({owner='444444',usage=1,unknownPublish=false,quotaReadError=false}={}){
  const calls=[]
  return {calls,async fetchFn(u,o){
   calls.push([u,o]);assert.equal(u.origin,'https://graph.facebook.com')
@@ -28,8 +28,10 @@ function mock({owner='444444',usage=1,unknownPublish=false}={}){
    assert.equal(o.body.get('creation_id'),'555555')
    return Response.json({id:'666666'})
   }
-  if(u.pathname.endsWith('/content_publishing_limit'))
+  if(u.pathname.endsWith('/content_publishing_limit')){
+   if(quotaReadError)throw new Error('quota lookup failed before POST')
    return Response.json({data:[{quota_usage:usage,config:{quota_total:100,quota_duration:86400}}]})
+  }
   if(u.pathname.endsWith('/media')){
    assert.equal(o.body.get('is_ai_generated'),'true')
    assert.equal(o.body.get('video_url'),media.url)
@@ -49,6 +51,7 @@ test('uses signed Graph requests and verifies actual owner before returning a re
  const m=mock(), p=provider(m)
  assert.equal(await create(p),'555555')
  assert.equal(await p.containerStatus('555555'),'FINISHED')
+ assert.equal(await p.beforePublish('555555'),true)
  assert.equal(await p.publishContainer('555555'),'666666')
  assert.equal((await p.readMedia('666666')).accountId,'444444')
  assert.equal(writeCount(m),1)
@@ -61,7 +64,7 @@ test('kill switch, invalid account, unapproved URL, and quota refusal never writ
  assert.throws(()=>provider(m,{record:{...record,instagramAccountId:'777777'}}),{code:'instagram_unified_identity_mismatch'})
  assert.equal(m.calls.length,0)
  await assert.rejects(provider(m,{allowMedia:async()=>true}).createContainer({format:'reel',asset:{...media,url:'https://fixture.pages.dev/different.mp4'},children:[],caption:approved.caption,ai:true}),{code:'instagram_unified_invalid_asset'})
- await assert.rejects(provider(m).publishContainer('555555'),{code:'instagram_unified_quota_unavailable'})
+ await assert.rejects(provider(m).beforePublish('555555'),{code:'instagram_unified_quota_unavailable'})
  assert.equal(writeCount(m),0)
 })
 test('after an ambiguous publish result the real queue observes, never re-sends',async()=>{
@@ -97,4 +100,28 @@ test('image and carousel paths preserve exact approved assets and keep AI disclo
  assert.equal(calls[2].get('media_type'),'VIDEO')
  assert.equal(calls[3].get('children'),'555555,666666')
  assert.equal(calls[3].get('is_ai_generated'),'true')
+})
+test('quota full or unavailable stays before the send boundary and is not reconciled as a possible post',async()=>{
+ for(const settings of [{usage:10},{quotaReadError:true}]){
+  const m=mock(settings),p=provider(m)
+  let row=startQueueRecord(approved,{now:t})
+  const store={get:async()=>row,cas:async(_,expected,next)=>{if(row.revision!==expected)return false;row=next;return true}}
+  const tick=now=>advanceQueueItem({store,id:row.id,provider:p,resolveAsset:async()=>media,checkPolicy:async()=>true,now})
+  await tick(t); await tick(t+120000); await tick(t+180000)
+  assert.equal(writeCount(m),0)
+  assert.equal(row.state,'container_pending')
+  assert.equal(row.reason,'provider_preflight_blocked')
+  assert.equal(row.publishBoundary,undefined)
+ }
+})
+test('a final local refusal after durable intent does not make a POST or claim possible delivery',async()=>{
+ const m=mock();let calls=0
+ const p=provider(m,{authorizeWrite:()=>++calls<3})
+ let row=startQueueRecord(approved,{now:t})
+ const store={get:async()=>row,cas:async(_,expected,next)=>{if(row.revision!==expected)return false;row=next;return true}}
+ const tick=now=>advanceQueueItem({store,id:row.id,provider:p,resolveAsset:async()=>media,checkPolicy:async()=>true,now})
+ await tick(t);await tick(t+120000)
+ assert.equal(writeCount(m),0)
+ assert.equal(row.state,'paused')
+ assert.equal(row.publishBoundary,'proven_no_dispatch')
 })
