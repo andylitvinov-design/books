@@ -8,7 +8,8 @@ import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-dra
 import {nativeVerifiedInformationalField} from '../lib/coaching/native-verified-promotion.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
-import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClaritySupported} from '../lib/coaching/native-attuned-clarity.mjs'
 import './native-resume-voice-choice.test.mjs'
 import './native-protocol-client-review.test.mjs'
 import './native-coach-input-gate.test.mjs'
@@ -73,6 +74,10 @@ test('lost native write and readback responses time out and retry the same exact
 
 test('native autosave retries transient failures automatically with a bounded budget for all coaches and RU/EN',async()=>{
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+  if(!nativeMiniScenarioSupported(personaId,locale)){
+   assert.throws(()=>fixture(locale,personaId),/NATIVE_REHEARSAL_PROTOCOL_INVALID/)
+   continue
+  }
   const f=fixture(locale,personaId),clock=manualTimers(),writes=[]
   let online=false,remote=null
   const fetcher=async(_path,body,method)=>{
@@ -490,9 +495,15 @@ function acknowledgedRaw(spec,events,history=null){
 
 test('all native coaches save the same reviewed wording from live capture through acknowledged raw to the canonical protocol',async()=>{
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const program of ['clarity','anti-stress']){
-  const spec=program==='clarity'
+  const build=()=>program==='clarity'
    ?nativeRehearsalProtocolSpec(program,'clarity_day_1',locale,{personaId,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION})
    :nativeRuntimeScenarioSpec(program,'anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const supported=program==='clarity'?nativeAttunedClaritySupported(program,'clarity_day_1',personaId,locale,NATIVE_ATTUNED_CLARITY_EDITION):nativeMiniScenarioSupported(personaId,locale)
+  if(!supported){
+   assert.throws(build,program==='clarity'?/NATIVE_ATTUNED_CLARITY_INVALID/:/NATIVE_REHEARSAL_PROTOCOL_INVALID/)
+   continue
+  }
+  const spec=build()
   const field=spec.fields.find(value=>value.id===(program==='clarity'?'situation':'opening_preference'))
   const question=program==='clarity'?(locale==='ru'?'Какую часть этой темы можно рассмотреть подробнее?':'What part of this topic could we explore in more detail?'):
    (locale==='ru'?'Как вы себя сейчас чувствуете?':'How are you feeling right now?')
