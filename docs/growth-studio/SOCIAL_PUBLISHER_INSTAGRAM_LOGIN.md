@@ -50,3 +50,39 @@ This increment does not add a Vercel build trigger, cron, HTTP endpoint, publish
 The approved timestamp is the earliest public send. A prepared container can wait; no external publish happens during up to 70 minutes of preparation. That lead is a provisional budget for a single ten-asset carousel with one skipped five-minute tick, not a promise of timing or shared scheduler capacity. An unstarted or prepared entry more than 30 minutes late pauses without sending. An already attempted send still goes through receipt reconciliation. Confirm real schedule frequency, runtime and headroom before attaching any worker to the shared route; leave it unwired until then.
 
 Receipts require exact provider ID/account, provider timestamp, expected media shape and a matching Instagram surface. A Reel needs a Reel permalink; an IMAGE or CAROUSEL_ALBUM needs a post permalink. A Story needs independently verified membership in that account's Story listing; an expired or unobservable Story must not be counted as verified. Verify AI disclosure through returned supported evidence if required. Instagram Login does not use the Facebook Login-only media_product_type field; an unmatched or unsupported receipt remains unresolved. Remove URL tracking from stored links. Use a separately approved real pilot to verify actual account, timing, format, disclosure and presentation.
+
+## Unified Login (owner approved December 13, 2026)
+
+Meta Developers confirmed Holistic House Messenger is the only existing app in
+this portfolio and shows Unified Login rather than legacy Instagram Login for
+this addition. The Instagram use case is additive; leave WhatsApp and the older
+direct and Page-linked connections unchanged. A separate manual configuration
+was saved as Holistic House Social Publish; Meta marked it Instagram-compatible.
+It uses a 60-day business integration system user token and only Instagram
+accounts. The four permissions are instagram_basic, instagram_content_publish,
+instagram_manage_insights, and Meta's required instagram_manage_messages. No
+ads, Facebook Page or WhatsApp assets are selected. **Never use the Direct
+permission or subscribe to Direct webhooks in Social Publisher.**
+
+- Fixed registered callback:
+  `https://holistichouse.vercel.app/api/admin/growth-studio/instagram-unified/callback`
+  (do not send a user there until this route and the admin Connect button are
+  deployed and configured).
+- Owner-only settings: `HH_GROWTH_INSTAGRAM_UNIFIED_ENABLED` defaults off.
+  Set `META_UNIFIED_APP_ID`, `META_UNIFIED_APP_SECRET`, `META_UNIFIED_CONFIG_ID`,
+  `META_UNIFIED_BUSINESS_ID`, `META_UNIFIED_REDIRECT_URI`. Use the **Meta app**
+  secret in protected server configuration, never chat, source, query logs or
+  client state. Reuses the existing encrypted Redis store with separate
+  provider keys. The direct adapter and its refresh logic must not read BISU tokens.
+- The server verifies token/app/scopes, expected portfolio and exact account
+  username; it compares an existing stored account ID before replacement.
+  Extra grants, expired/permanent tokens, unconfirmed IDs, and unknown pagination
+  fail closed; only the selected target is stored. Local disconnect is not Meta
+  revocation. Do not share or inspect unrelated media or account data.
+- This phase only tests the connection behind a flag. It does **not** enable
+  publishing, queue delivery, token rotation, webhook subscriptions, or spend.
+  Add tested BISU token management (not `refresh_access_token`), safe reconnect,
+  queue adapter and a separately approved end-to-end test before enabling any
+  scheduler. Reuse the existing publisher and deployment window.
+- Official contract: [Meta Unified Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started)
+  and [token handling](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication).
