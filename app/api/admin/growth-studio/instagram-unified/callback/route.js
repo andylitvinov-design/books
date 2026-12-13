@@ -1,7 +1,6 @@
 import {NextResponse} from 'next/server'
 import {requireAdminActor} from '@/lib/prescriptions/admin'
-import {META_ACCOUNT_TARGETS} from '@/lib/growth-studio/meta-instagram.mjs'
-import {UNIFIED_ORIGIN,exchangeUnifiedCode} from '@/lib/growth-studio/meta-instagram-unified.mjs'
+import {UNIFIED_ACCOUNT_TARGETS,UNIFIED_ORIGIN,exchangeUnifiedCode} from '@/lib/growth-studio/meta-instagram-unified.mjs'
 import {createUnifiedStore} from '@/lib/growth-studio/instagram-unified-store.mjs'
 import {unifiedCookie,unifiedFail,unifiedHeaders,unifiedReturn} from '@/lib/growth-studio/instagram-unified-http'
 export const dynamic='force-dynamic'
@@ -17,7 +16,7 @@ export async function GET(request){
   if(url.searchParams.has('error'))return unifiedReturn('instagram_unified_authorization_denied')
   if(url.searchParams.getAll('code').length!==1)return unifiedReturn('instagram_unified_invalid_code')
   await store.connect(targetId,await exchangeUnifiedCode({code:url.searchParams.get('code'),targetId,
-    expectedUsername:META_ACCOUNT_TARGETS[targetId].handle}))
+    expectedUsername:UNIFIED_ACCOUNT_TARGETS[targetId].handle}))
   return unifiedReturn('instagram_unified_connected')
  }catch(error){return unifiedFail(error)}
 }
