@@ -320,6 +320,12 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await sideRail.locator('[data-coach-profile-share]').count(),1)
       assert.equal(await chat.isVisible(),true)
       assert.equal(await chat.getAttribute('data-coach-selected-format'),'smart-start')
+      // click() scrolls automatically and can hide an offscreen primary action.
+      assert.ok(await chat.evaluate(button=>{
+        const r=button.getBoundingClientRect()
+        return r.left>=innerWidth/2&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&
+          button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+      }),'Chat must be fully visible and tappable on the right before scrolling')
       await chat.click()
       const smartDialog=page.locator('[data-coach-smart-start-session]')
       await smartDialog.waitFor({state:'visible'})
@@ -471,9 +477,14 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         const d=details.getBoundingClientRect(),c=choose.getBoundingClientRect(),l=label.getBoundingClientRect(),p=price.getBoundingClientRect()
         const pill=choose.firstElementChild,range=document.createRange();range.selectNode(pill.firstChild)
         const textBox=range.getBoundingClientRect(),pillBox=pill.getBoundingClientRect()
-        return {label:label.textContent.trim(),price:price.textContent.trim(),independent:details.contains(price)&&!choose.contains(price)&&d.right<=c.left+1,touch:d.width>=44&&d.height>=44&&c.width>=44&&c.height>=44,contained:l.right<=d.right+1&&p.right<=d.right+1&&row.scrollWidth<=row.clientWidth+1,oneLine:range.getClientRects().length===1&&textBox.left>=pillBox.left-1&&textBox.right<=pillBox.right+1}
+        return {id:row.dataset.coachSessionOption,label:label.textContent.trim(),price:price.textContent.trim(),independent:details.contains(price)&&!choose.contains(price)&&d.right<=c.left+1,touch:d.width>=44&&d.height>=44&&c.width>=44&&c.height>=44,contained:l.right<=d.right+1&&p.right<=d.right+1&&row.scrollWidth<=row.clientWidth+1,oneLine:range.getClientRects().length===1&&textBox.left>=pillBox.left-1&&textBox.right<=pillBox.right+1}
       }))
-      for(const row of compactRows){assert.ok(row&&row.label&&row.price&&row.independent&&row.touch&&row.contained&&row.oneLine&&!/[$€]/.test(row.price),'Compact Details and Choose must fit independently with an unbroken Choose label and credits only')}
+      for(const row of compactRows){assert.ok(row&&row.label&&row.price&&row.independent&&row.touch&&row.contained&&row.oneLine,'Compact Details and Choose must fit independently with an unbroken Choose label')}
+      for(const [id,amount] of [['dreams-coaching',10],['advanced-anti-stress',20]]){
+        const expectedPrice=new Intl.NumberFormat(profileLanguage==='en'?'en-IE':profileLanguage,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(amount)
+        assert.equal(compactRows.find(row=>row.id===id)?.price,expectedPrice)
+      }
+      assert.equal(compactRows.find(row=>row.id==='erotic-fantasies')?.price,'US$40')
       const panelBefore=await menu.boundingBox(),buttonBefore=await menuTrigger.boundingBox()
       assert.ok(panelBefore.y+panelBefore.height<=buttonBefore.y+1,'Popover must open above the original CTA')
       assert.ok(panelBefore.width<await menuGate.locator('[data-coach-greeting-cinema]').evaluate(el=>el.clientWidth)*.9,'Popover must not span the full portrait')
