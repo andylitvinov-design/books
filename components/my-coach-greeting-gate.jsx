@@ -13,6 +13,7 @@ import MyCoachCourseSheet from './my-coach-course-sheet'
 import MyCoachSessionMenu from './my-coach-session-menu'
 import MyCoachSmartStart from './my-coach-smart-start'
 import {SMART_START_DESCRIPTOR,smartStartNavigationOptions} from '@/lib/coaching/scenario-modules/smart-start.mjs'
+import {smartStartFullEntries,smartStartProgramTree} from '@/lib/coaching/scenario-modules/smart-start-program-tree.mjs'
 import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {coachCourseMenuEntries} from '@/lib/coaching/my-coach-course-menu.mjs'
 import MyCoachCoursePurchaseModal,{isPaidCoursePreview} from './my-coach-course-purchase-modal'
@@ -302,7 +303,14 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const smartStartKey=personaId+':'+lang+':'+(accountSaving?accountId||'pending':'guest')
  const smartStartAllowed=Boolean(persona&&PUBLIC_COACH_PERSONA_IDS.includes(personaId)&&profilePresentation&&!expressIntent&&!directCoaching&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic)
  const smartStartContext=explicitChoice?.sessionId||explicitChoice?.id||(query?.has('greetingProgram')?({'clarity':'express-coaching','goal':'life-coaching','anti-stress':'express-relax','express-relax':'express-relax'})[program]||program:null)
- const smartStartChoices=useMemo(()=>smartStartAllowed?smartStartNavigationOptions({locale:lang,coachId:personaId,entries:coachCourseMenuEntries(lang,personaId,getVisibleCoachPrograms(lang).programs),contextScenarioId:smartStartContext,relaxHref:expressRelaxSessionHref(lang,personaId),relaxDurationSeconds:expressTimingForCoach(personaId).durationSeconds}):[],[smartStartAllowed,lang,personaId,smartStartContext])
+ const smartStartModel=useMemo(()=>{
+   if(!smartStartAllowed)return {choices:[],tree:[]}
+   const programs=getVisibleCoachPrograms(lang).programs
+   const entries=smartStartFullEntries(lang,coachCourseMenuEntries(lang,personaId,programs),programs,id=>coachCourseLaunchHref(lang,id,personaId))
+   const choices=smartStartNavigationOptions({locale:lang,coachId:personaId,entries,contextScenarioId:smartStartContext,relaxHref:expressRelaxSessionHref(lang,personaId),relaxDurationSeconds:expressTimingForCoach(personaId).durationSeconds})
+   return {choices,tree:smartStartProgramTree(lang,entries,choices)}
+ },[smartStartAllowed,lang,personaId,smartStartContext])
+ const smartStartChoices=smartStartModel.choices
  function openSmartStart(){
    if(!smartStartAllowed||gate.busy||chosen.current||switching.current)return
    audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
@@ -873,7 +881,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      {nativeOwner&&program==='anti-stress'&&<p className={styles.freeNotice} id="hh-native-relax-notice">{nativeVoiceStartNotice(lang,personaId)}</p>}
      {nativeOwner&&program==='anti-stress'&&<button type="button" className={styles.nativeCallEntry} aria-describedby="hh-native-relax-notice" onClick={event=>openNativeVoice('anti-stress',null,event.nativeEvent.isTrusted)}>{({ru:'Inner Balance · голосовая практика 3 × 15 мин',en:'Inner Balance · live voice practice 3 × 15 min',es:'Inner Balance · práctica de voz 3 × 15 min'})[lang]}</button>}
    </div>
-   {smartStartAllowed&&smartStartScope===smartStartKey&&<MyCoachSmartStart key={smartStartKey} lang={lang} personaId={personaId} name={label} history={smartStartHistory} options={smartStartChoices} contextScenarioId={smartStartContext} onDismiss={()=>setSmartStartScope(null)} onNavigate={navigateSmartStart}/>}
+   {smartStartAllowed&&smartStartScope===smartStartKey&&<MyCoachSmartStart key={smartStartKey} lang={lang} personaId={personaId} name={label} history={smartStartHistory} options={smartStartChoices} programTree={smartStartModel.tree} contextScenarioId={smartStartContext} onDismiss={()=>setSmartStartScope(null)} onNavigate={navigateSmartStart}/>}
    {purchaseCourse&&<MyCoachCoursePurchaseModal key={purchaseCourse.id+':'+lang} course={purchaseCourse} lang={lang} personaId={personaId} onClose={()=>setPurchaseCourse(null)}/>}
    {sheetOpen&&<MyCoachCourseSheet key={dialogMode+':'+personaId} mode={dialogMode} lang={lang} personaId={personaId} name={label} accountId={accountSaving?accountId:null} allowance={allowance}
      onClose={()=>{setSheetOpen(false);sheetTrigger.current?.focus()}}

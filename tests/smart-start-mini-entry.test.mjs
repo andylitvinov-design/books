@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {COACH_CREDIT_TARIFF,coachCreditTariff,coachCatalogCreditTariff,coachCreditMonthlyOffer,coachCreditLabel} from '../lib/coaching/coach-credit-tariff.mjs';
+import {smartStartFullEntries,smartStartProgramTree,smartStartTreeInstruction} from '../lib/coaching/scenario-modules/smart-start-program-tree.mjs';
 import {SMART_START_DESCRIPTOR,smartStartHistory,createSmartStart,smartStartCopy,smartStartInstruction,smartStartOffers,smartStartTransition,smartStartArchiveHistory,smartStartNavigationOptions} from '../lib/coaching/scenario-modules/smart-start.mjs';
 function runCases(){
  const check=(v,label)=>{if(!v)throw Error("FAILED "+label);count++};let count=0;
@@ -95,3 +97,41 @@ function runNavigationCases(){
  return count;
 }
 test('Smart Start account-scoped history and free catalogue navigation projection',()=>{if(runNavigationCases()!==35)throw Error('navigation assertion count changed')});
+
+function runTariffTreeCases(){
+ let count=0;const check=(v,label)=>{if(!v)throw Error("FAILED "+label);count++};
+ check(COACH_CREDIT_TARIFF.creditsPerDollar===10&&COACH_CREDIT_TARIFF.settlementCurrency===null,"no currency assumption");
+ check(coachCreditTariff("advanced-anti-stress","paid").credits===10&&coachCreditTariff("advanced-anti-stress","paid").regularCredits===25&&coachCreditTariff("advanced-anti-stress","paid").discountPercent===60,"relax discount");
+ check(coachCreditTariff("dreams-coaching","paid").regularCredits===70&&coachCreditTariff("dreams-coaching","paid").discountPercent===86,"dreams discount");
+ check(coachCreditTariff("new-paid","paid").credits===10,"new paid tariff automatic");
+ check(coachCreditTariff("new-paid","free").credits===0&&coachCreditTariff("new-paid","unknown").credits===null,"free and unknown preserved");
+ for(const locale of ["ru","en","es"]){
+  const p=coachCreditMonthlyOffer(locale);check(p.credits===100&&p.referenceDollars===10&&p.discountedSessions===10&&!p.autoRenew,"monthly manual top-up");
+  const route="/"+locale+"/my-coach/programs/";
+  const publicProducts=[
+   {id:"express-relax",title:"Express Relax",amount:0,available:true,count:7,durationMinutes:5,artId:"express-relax",price:"Free"},
+   {id:"basic-coaching",title:"Life",amount:0,available:true,count:1,durationMinutes:20,price:"Free"},
+   {id:"advanced-anti-stress",title:"Relax Pro",amount:20,available:false,count:8,durationMinutes:20,rows:[{id:"advanced_stress_01",title:"Ground"}],variants:[{id:"relaxed-style",title:"Relaxed Style",count:8,durationMinutes:30}]},
+   {id:"dreams-coaching",title:"Dreams",amount:10,available:false,count:6,durationMinutes:20,rows:[{id:"dreams_01",title:"Dream"}]},
+   {id:"bright-mind-coaching",title:"Bright Mind",amount:50,available:false,traditions:[{id:"tao",title:"Tao",status:"authored",count:4,durationMinutes:30,lessons:[{id:"bright_tao_01",title:"Center"}]},{id:"zen",title:"Zen",status:"planned",lessons:[]}]},
+   {id:"personality-assessment",title:"Self",amount:0,available:true,count:16,artId:"self-discovery",price:"Free",rows:[{id:"self01",title:"Body",module:"Body and emotions"}]},
+   {id:"future-paid",title:"Future",amount:1,available:false,count:1}
+  ];
+  const mk=(id,program)=>({id,title:program.title,program,art:program.artId,href:route+program.id+"?coach=mira",count:program.count,duration:program.durationMinutes+" min",status:program.available?null:"Held"});
+  const entries=[mk("express-relax",publicProducts[0]),mk("life-coaching",publicProducts[1]),mk("advanced-anti-stress",publicProducts[2]),mk("dreams-coaching",publicProducts[3]),{id:"module_tarot_session_v1",title:"Tarot",priceLabel:"Free",duration:"20 min",sessions:[{id:"module_tarot_session_v1",title:"Tarot",href:"/"+locale+"/coaching/sessions?coach=mira&goalCourse=module_tarot_session_v1"}]}];
+  const full=smartStartFullEntries(locale,entries,publicProducts,id=>route+id+"?coach=mira");
+  check(full.length===8&&!full.some(e=>e.id==="basic-coaching"),"complete current tree without alias duplicate");
+  const options=smartStartNavigationOptions({locale,coachId:"mira",entries:full,relaxHref:"/"+locale+"/coaching/sessions?coach=mira&expressRelax=mira",relaxDurationSeconds:300});
+  const tree=smartStartProgramTree(locale,full,options),all=tree.flatMap(g=>g.programs),get=id=>all.find(p=>p.id===id);
+  check(all.length===8&&tree.some(g=>g.id==="symbolic")&&tree.some(g=>g.id==="self"),"all programs grouped");
+  check(get("advanced-anti-stress").tariff.credits===10&&get("advanced-anti-stress").sections.some(x=>x.id==="relaxed-style"&&x.durationMinutes===30),"Relax Pro variants");
+  check(get("bright-mind-coaching").sections.length===2&&get("bright-mind-coaching").sections[1].status==="planned","Bright Mind modules and held distinction");
+  check(get("personality-assessment").sections[0].title==="Body and emotions"&&get("personality-assessment").tariff.credits===0,"self discovery modules free");
+  check(get("future-paid").tariff.credits===10&&get("future-paid").options.every(o=>!o.href&&o.credits===null),"future paid no premature admission");
+  check(get("dreams-coaching").options[0].tariff.regularCredits===70&&!get("dreams-coaching").options[0].href,"tariff separate from admission");
+  check(smartStartTreeInstruction(tree,locale).includes("bright_tao_01")&&smartStartInstruction(locale,tree).includes("module_tarot_session_v1"),"dynamic tree in prompt");
+  check(coachCreditLabel(get("dreams-coaching").tariff,locale).includes("$1"),"localized price");
+ }
+ return count;
+}
+test('Smart Start full registry tree, introductory credits and held payment boundary',()=>{if(runTariffTreeCases()!==35)throw Error('tariff/tree assertion count changed')});
