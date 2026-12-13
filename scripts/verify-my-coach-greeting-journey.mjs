@@ -523,9 +523,15 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await analysis.getAttribute('data-coach-greeting-action-seconds'),'340')
       await programs.locator('header button').click()
       await programs.waitFor({state:'hidden'})
+      const beforeLifeStarts=starts.length,beforeLifeVoice=voice.length
       await talk.click()
-      await page.waitForURL(url=>url.pathname==='/'+routeLocale+'/my-coach/programs/basic-coaching'&&url.searchParams.get('coach')===personaId)
+      await page.waitForURL(url=>url.pathname==='/'+routeLocale+'/coaching/sessions'&&
+        url.searchParams.get('coach')===personaId&&url.searchParams.get('greetingProgram')==='clarity'&&
+        url.searchParams.get('start')==='life-coaching')
+      await page.locator('[data-coach-direct-coaching]').waitFor({state:'visible'})
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.equal(starts.length,beforeLifeStarts,'Entering the direct Life Coaching route preserves explicit session start')
+      assert.equal(voice.length,beforeLifeVoice,'Entering Life Coaching preserves explicit voice admission')
       await page.goto(origin+'/'+routeLocale+'/my-coach/programs/erotic-fantasies?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
       const loveLanding=page.locator('[data-course-landing="erotic-fantasies"]')
       const chooseCoach=loveLanding.locator('[data-course-landing-start]').first()
