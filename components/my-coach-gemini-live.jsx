@@ -17,6 +17,7 @@ import {connectClarityBrowserRelay} from '@/lib/coaching/clarity-relay-client.mj
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {connectAntiStressBrowserRelay} from '@/lib/coaching/anti-stress-relay-client.mjs'
 
+import {connectSmartStartRelay} from '@/lib/coaching/smart-start-browser-relay.mjs'
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {beginPrivateCoachSalutation} from '@/lib/coaching/coach-private-greeting.mjs'
 import {coachExplicitRecall} from '@/lib/coaching/coach-private-recall.mjs'
@@ -1122,6 +1123,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       }
     }
     if(frame.turnComplete){
+      if(r.nativeAcquaintance?.mode==='smart-start')r.inputEvidence=null
       if(r.awaitingBargeReply&&!r.hadAudio&&!r.outputText&&!r.outputWithoutAudio)return
       if(r.inputEvidence&&(r.inputEvidence.captionRejected||r.inputText&&!r.interimInput)&&commitInput(r,true))return
       // No final text (or an unfinished suffix) can follow a model boundary.
@@ -1141,7 +1143,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(r.ended||r.paused||!r.ready||!r.introSent||((r.claritySelection||r.nativeAcquaintance||r.expressIntro)?!r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState!==1))return
     const audio=chunk instanceof Float32Array?chunk:new Float32Array(chunk)
     if(!audio.length)return
-    if(r.inputEvidence&&Date.now()-r.inputEvidence.sentAt>MAX_INPUT_CAPTION_DELAY_MS&&!retireQuietRequest(r)){
+    if(r.nativeAcquaintance?.mode!=='smart-start'&&r.inputEvidence&&
+       Date.now()-r.inputEvidence.sentAt>MAX_INPUT_CAPTION_DELAY_MS&&!retireQuietRequest(r)){
       retainFinalizedInput(r)
       notify(t.clarifySpeech)
     }
@@ -1579,6 +1582,25 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   async function connectAcquaintanceRelay(r){
     const entry=await r.nativeAcquaintance.prepare(r.abort.signal)
     if(r.ended||runtime.current!==r)return
+    if(r.nativeAcquaintance.mode==='smart-start'){
+      const live=r.nativeAcquaintance
+      const current=()=>runtime.current===r&&!r.ended&&!r.paused
+      r.clarityRelay=connectSmartStartRelay({entry,
+        onReady:ms=>{
+          if(!current()||document.visibilityState==='hidden'){r.clarityRelay.finish();return}
+          r.ready=true;r.introSent=true;r.sessionStarted=true
+          propsRef.current.onSessionStart?.(Date.now()+ms);phaseChange('thinking')
+        },
+        onProvider:packet=>{if(current()&&r.ready)handleAudio(r,packet)},
+        onChoice:key=>{if(current()&&r.ready)live.onChoice(key)},
+        onClosing:()=>{live.onClosing();if(current())finishCourseMedia(r,'idle')},
+        onClosed:receipt=>{
+          if(current())finishCourseMedia(r,'idle')
+          live.onClose(receipt)
+        }
+      })
+      return
+    }
     r.clarityRelay=connectClarityBrowserRelay({selection:{...entry,mode:r.nativeAcquaintance.mode==='mini'?'mini':'acquaintance'},explicitPlay:true,
       isForeground:()=>!r.ended&&runtime.current===r&&document.visibilityState==='visible',
       onClock:ack=>{
@@ -1665,7 +1687,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }catch(error){
       if(!r.ended){
         if(r.nativeAcquaintance&&stage==='token'){
-          if(r.abort.signal.aborted||error?.message==='CLARITY_RELAY_CLIENT_INVALID')notify(r.nativeAcquaintance.unavailable)
+          if(r.nativeAcquaintance.mode==='smart-start'||r.abort.signal.aborted||error?.message==='CLARITY_RELAY_CLIENT_INVALID')notify(r.nativeAcquaintance.unavailable)
           stop();return
         }
         // Only the finite stage is disclosed, never a provider URL, key,
@@ -1855,7 +1877,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   },[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,analysisSelection?.sessionId,nativeSelected])
   const label=phase==='paused'?t.continue:phase==='speaking'?t.interrupt:phase==='idle'?t.start:
     phase==='loading'?t.connecting:phase==='thinking'?t.thinking:({ru:'Пауза',en:'Pause',es:'Pausa'})[lang]
-  const privateVoice=Boolean(therapyRelaySelection||nativeMini||nativeAcquaintance||analysisSelection)
+  const privateVoice=Boolean(therapyRelaySelection||nativeMini||nativeAcquaintance&&nativeAcquaintance.mode!=='smart-start'||analysisSelection)
   return <div className={styles.root} data-my-coach-voice={phase}
     data-gemini-free-live-audio={privateVoice?undefined:"true"}
     data-gemini-private-live-audio={privateVoice?"true":undefined}
@@ -1867,7 +1889,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       disabled={(phase==='idle'||phase==='paused')&&!canStart}
       aria-pressed={phase!=='idle'&&phase!=='paused'} aria-label={label} aria-describedby={playNoticeId}
       title={label}
-      onClick={()=>{
+      onClick={event=>{
+        if(nativeAcquaintance?.mode==='smart-start'&&!event.nativeEvent.isTrusted)return
         if(phase==='idle'||phase==='paused'){startSession();return}
         if(phase==='speaking'){interrupt();return}
         pauseSession()
