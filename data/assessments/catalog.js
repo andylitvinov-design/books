@@ -15,6 +15,7 @@ import { TANTRIC_REFLECTION_CATALOG } from './tantric-reflections-v1.js'
 import { PROFESSIONAL_BATTERY_2026_CATALOG } from './professional-battery-2026.js'
 import { CDC_HEALTHY_DAYS_CATALOG } from './cdc-healthy-days-2026.js'
 import { PROFESSIONAL_BATTERY_2026_B_CATALOG } from './professional-battery-2026-b.js'
+import { CESD_SHORT_CATALOG_ITEM } from './cesd-localized-editions-v1.mjs'
 import { IPIP_BIG_FIVE_50_CATALOG } from './ipip-big-five-50-en-v1.js'
 import { PERSONALITY_TYPE_CATALOG } from './personality-types-original-2026.js'
 import { COMPASSION_CATALOG } from './compassion-2026.js'
@@ -732,6 +733,7 @@ export const MONITORING_CATALOG = deepFreeze([
   ...PROFESSIONAL_BATTERY_2026_CATALOG,
   ...CDC_HEALTHY_DAYS_CATALOG,
   ...PROFESSIONAL_BATTERY_2026_B_CATALOG,
+  CESD_SHORT_CATALOG_ITEM,
   ...IPIP_BIG_FIVE_50_CATALOG,
   ...PERSONALITY_TYPE_CATALOG,
   ...OPEN_PROFESSIONAL_2026_CATALOG,

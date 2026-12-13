@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry-public.mjs'
+import {PUBLIC_COACH_PERSONA_IDS,coachSessionHref} from '../lib/coaching/persona-registry-public.mjs'
+import {coachChannelHref,coachChannelEntry} from '../lib/coaching/goal-entry-link.mjs'
 import {coachOpeningQuestion,coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
 import {coachWrittenChatScenario,coachWrittenChatInstruction,coachWrittenChatSuggestions} from '../lib/coaching/coach-written-chat-scenarios.mjs'
 const locs=['ru','en','es']
@@ -52,6 +53,23 @@ test('real channel entry and optional UI preserve send, recovery and purchase bo
  assert.doesNotMatch(ui,/fetch\(|sendMessage\(|localStorage|sessionStorage|charge\(/)
  assert.match(ui,/onClick=\{onNavigate\}/)
  assert.match(css,/data-coach-greeting-stage="introduction"\] > \[data-coach-open-written-chat\]/)
+ assert.match(css,/\.root\[data-my-coach-immersive-session\]:has\(> \[data-my-coach-greeting-gate\] \[data-coach-native-entry-panel\] \[data-native-hero-back\]\) > \[data-coach-open-written-chat\]\{\s*display:none!important;/)
  assert.match(css,/data-coach-greeting-stage="introduction"\] > \[data-coach-channel-entry\]/)
  assert.match(prompt,/geminiText\?\[coachWrittenChatInstruction\(persona.personaId,input.locale,input.courseSessionId\)\]/)
+})
+
+test('profile chat uses a document link to the same coach, independent of the selected course',()=>{
+ const host=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const shortcut=host.split('\n').find(line=>line.includes('data-coach-open-written-chat aria-label='))
+ assert.ok(shortcut)
+ assert.ok(shortcut.includes("<a className={styles.chooseCoach} href={channelHref('written-chat')}"))
+ assert.ok(shortcut.includes('</a>'))
+ assert.doesNotMatch(shortcut,/onClick=|prefetch=|<Link|intake|quickHref/)
+ for(const locale of locs)for(const personaId of PUBLIC_COACH_PERSONA_IDS){
+  const url=new URL(coachChannelHref(coachSessionHref(locale,personaId),'written-chat'),'https://holistichouse.vercel.app')
+  assert.equal(url.pathname,'/'+locale+'/coaching/sessions')
+  assert.equal(url.searchParams.get('coach'),personaId)
+  assert.deepEqual(coachChannelEntry(Object.fromEntries(url.searchParams)),{kind:'written-chat',draftId:null})
+  for(const key of ['express','goalCourse','clarityDay','courseRunId','greetingProgram','greetingTopic','chatDraft'])assert.equal(url.searchParams.has(key),false)
+ }
 })
