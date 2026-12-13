@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
-import {createCoachDraftQueue,recoverCoachDraftOutbox,coachDraftOutboxIdentity,discardCoachDraftOutbox} from '../lib/personal-coaching/protocol-draft-queue.mjs'
+import {sendCoachCourseStep,readCoachCourseAnswer,clearCoachCourseAnswers,createCoachDraftQueue,recoverCoachDraftOutbox,coachDraftOutboxIdentity,discardCoachDraftOutbox} from '../lib/personal-coaching/protocol-draft-queue.mjs'
 import {coachTranscriptQualityFields,coachTranscriptQualityExtends,pendingCoachSpeechReviewRows} from '../lib/personal-coaching/protocol-quality.mjs'
 import {coachProviderHistory} from '../lib/coaching/coach-audible-history.mjs'
 import {coachDraftAcknowledgmentFromPage} from '../lib/personal-coaching/protocol-draft-ack.mjs'
@@ -69,8 +69,13 @@ test('rate-limited drafts stage new words immediately and retry in order after t
  assert.deepEqual(clock.delays(),[]);queue.stop()
 })
 test('permanent rate limits exhaust only the bounded automatic budget and new offers cannot reset a cooldown',async()=>{
- const clock=retryClock(),outbox=fixtureOutbox(),sent=[]
- const queue=createCoachDraftQueue(async()=>{sent.push(clock.now());throw Object.assign(Error('RATE_LIMITED'),{status:429})},()=>{},0,{ownerId:owner,outbox,...clock})
+ const clock=retryClock(),outbox=fixtureOutbox(),sent=[],states=[],acked=[]
+ let limited=true
+ const queue=createCoachDraftQueue(async(revision,value)=>{
+  sent.push(clock.now())
+  if(limited)throw Object.assign(Error('RATE_LIMITED'),{status:429})
+  acked.push(revision);return {saved:true,id:value.protocol.id,revision}
+ },state=>states.push(state),0,{ownerId:owner,outbox,...clock})
  queue.offer(snapshot(1));assert.equal(await queue.flush(),null)
  for(let attempt=0;attempt<3;attempt++){
   await clock.advance(30000);queue.offer(snapshot(attempt+2));await queue.settleLocal()
@@ -83,6 +88,9 @@ test('permanent rate limits exhaust only the bounded automatic budget and new of
  await clock.advance(60000)
  assert.deepEqual(sent,[0,60000,120000,180000]);assert.deepEqual(clock.delays(),[])
  assert.equal(queue.revision(),0);assert.equal(queue.pending(),5);assert.equal(outbox.rows.size,5)
+ assert.equal(states.at(-1),'error','the manual retry must be available after the final cooldown')
+ limited=false;assert.equal(await queue.flush(),5);assert.deepEqual(acked,[1,2,3,4,5])
+ assert.equal(outbox.rows.size,0);assert.equal(states.at(-1),'saved')
  queue.stop()
 })
 test('stopping during a rate cooldown cancels its delayed send while preserving encrypted words',async()=>{
@@ -579,4 +587,73 @@ test('in-session Save draft captures the pending reply and retries its original 
  assert.equal(offers,1)
  assert.equal(outbox.rows.size,0)
  assert.equal(events.at(-1),'saved')
+})
+
+test('a transient local failure during a server cooldown does not strand the next revision on reload',async()=>{
+ const outbox=fixtureOutbox(),clock=retryClock(),stage=outbox.stage
+ let unavailable=true,sends=0
+ outbox.stage=async(...args)=>{if(unavailable)throw Object.assign(Error('offline'),{code:'COACH_OUTBOX_STORAGE'});return stage(...args)}
+ const queue=createCoachDraftQueue(async()=>{sends++;throw Object.assign(Error('limit'),{status:429})},()=>{},0,{ownerId:owner,outbox,...clock})
+ queue.offer(snapshot(1));assert.equal(await queue.flush(),null)
+ unavailable=false;queue.offer(snapshot(2));await new Promise(setImmediate)
+ assert.equal(sends,1);queue.stop()
+ const revisions=[]
+ const result=await recoverCoachDraftOutbox({ownerId:owner,outbox,send:async(revision,value)=>{
+  revisions.push(revision);return {saved:true,id:value.protocol.id,revision}
+ }})
+ assert.deepEqual(result.blocked,[]);assert.deepEqual(revisions,[1,2])
+})
+
+test('switching to typing before a coach reply preserves both user turns through draft and archive',()=>{
+ const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const pending=source.slice(source.indexOf('    if(!coachProtocolRoomForExchange(turnsRef.current,message))',source.indexOf('  async function sendMessage(')),
+   source.indexOf('    if(message.length>1200){',source.indexOf('  async function sendMessage(')))
+ const completed=source.slice(source.indexOf('  function commitCompletedClientTurn('),source.indexOf('  async function discardPrivateDraft('))
+ const body=source.slice(source.indexOf('  function appendLiveTranscript('),source.indexOf('  function markCoachSpeechInterrupted('))
+ for(const locale of ['ru','en','es'])for(const fallback of [false,true]){
+  const empty={current:null},turnsRef={current:[{role:'assistant',content:'Synthetic opening'}]},snapshots=[]
+  const base={id,personaId:'mira',locale,startedAt:'2026-01-01T00:00:00Z',completedAt:'2026-01-01T00:00:04Z',turnLayout:'chronological'}
+  const {append,typed}=vm.runInNewContext(body+'\n'+completed+'\n({append:appendLiveTranscript,typed(message){'+pending+
+   '\nreturn commitCompletedClientTurn(requestId,message,{role:"assistant",content:"Synthetic reply"})}})',{
+   requestId:1,turnRequestRef:{current:1},responseLocale:locale,inFlightClientRef:{current:null},coachProtocolRoomForExchange:()=>true,
+   turnsRef,courseGateRef:empty,courseGateAttemptRef:empty,courseGateBusyRef:empty,
+   acquaintanceEntry:null,selectedCourseId:'introductory',conversationLang:locale,personaId:'mira',traversalStart:0,selectedClarityTemplate:null,
+   clarityCourseDay:()=>false,coachProtocolCanAppend:()=>true,setTurns(){},setSessionClockStarted(){},setIntroComplete(){},setSpeechPreview(){},setStreamingPreview(){},
+   MY_COACH_PROTOCOL_MAX_TURNS:160,MY_COACH_PROTOCOL_MAX_CHARS:90000,MY_COACH_PROTOCOL_MAX_TURN_CHARS:4000,
+   queuePrivateDraft:turns=>snapshots.push(normalizeMyCoachDraft({courseSessionId:'introductory',protocol:{...base,turns:structuredClone(turns)}}).protocol)})
+  append('user','Spoken before disconnect')
+  if(fallback)assert.equal(typed('Typed addition'),true)
+  else{append('user','Typed addition');append('assistant','Synthetic reply')}
+  const archive=normalizeMyCoachProtocol({...base,turns:structuredClone(turnsRef.current)})
+  assert.equal(snapshots.length,3)
+  assert.equal(draftTranscriptPrefix(snapshots[0],snapshots[1]),true)
+  assert.equal(draftTranscriptPrefix(snapshots[1],snapshots[2]),true)
+  assert.equal(draftTranscriptPrefix(snapshots[2],archive),true)
+  assert.equal(archive.turns[1].unanswered,true);assert.equal(archive.turns[2].unanswered,undefined)
+ }
+})
+
+test('a timed-out structured answer survives reload only for the same verified owner, visit and question',async()=>{
+ const outbox=fixtureOutbox(),coachId='mira',content='Synthetic answer',prompt={kind:'answer',fieldId:'goal',id:'prompt:3:0',turnIndex:0,text:'Synthetic question?'}
+ const protocol={id,startedAt:'2026-01-01T00:00:00Z',personaId:coachId,locale:'ru',courseSessionId:'business_strategy',turns:[{role:'assistant',content:prompt.text}]}
+ const gate={revision:3,protocol,step:{prompt,paused:false,completed:false}}
+ const request={action:'course-gate-answer',consent:true,id,requestId:crypto.randomUUID(),revision:3,promptId:prompt.id,content}
+ const context={ownerId:owner,gate,coachId,traversalStart:0,outbox}
+ let sent=0,signal
+ await assert.rejects(sendCoachCourseStep({...context,request,timeoutMs:5,send:async(value,options)=>{
+  assert.equal(outbox.rows.size,1);sent++;signal=options.signal;return new Promise(()=>{})
+ }}),/DRAFT_REQUEST_ABORTED/)
+ assert.ok(signal.aborted);assert.equal(sent,1)
+ const saved=(await outbox.list(owner))[0];assert.deepEqual(Object.keys(saved.value).sort(),['content','source'])
+ assert.equal(await readCoachCourseAnswer({...context,gate:{...gate,revision:4}}),content)
+ for(const change of [{ownerId:'other'},{coachId:'alex'},{traversalStart:1},{gate:{...gate,revision:2}},
+   {gate:{...gate,protocol:{...protocol,locale:'es'}}},{gate:{...gate,step:{prompt:{...prompt,id:'prompt:4:0'}}}},
+   {gate:{...gate,step:{prompt:{...prompt,fieldId:'context'}}}},{gate:{...gate,step:{...gate.step,paused:true}}}]){
+  assert.equal(await readCoachCourseAnswer({...context,...change}),'')
+ }
+ assert.equal(sent,1,'reading an answer never replays it')
+ await sendCoachCourseStep({...context,request,send:async value=>{assert.deepEqual(value,request);sent++}})
+ assert.equal(outbox.rows.size,1,'no retirement before validated readback')
+ await clearCoachCourseAnswers(owner,id,2,outbox);assert.equal(outbox.rows.size,1)
+ await clearCoachCourseAnswers(owner,id,3,outbox);assert.equal(await readCoachCourseAnswer(context),'')
 })
