@@ -1395,7 +1395,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      }})
     r.draftRecorder=writer;draftRecorderRef.current=writer;r.draftFinalCaption=null;r.draftInputCapture=null;r.draftInputWriter=null;r.draftInputRejected=false;r.draftOverflowCaption=null
     publish(r,{draftSaveStatus:writer.state()})
-    if(recovery?.kind==='history')publish(r,{notice:ru?'Прежняя запись сохранена в Daybook; начат отдельный протокол.':'Your earlier entry remains in Daybook; starting a separate protocol.'})
     if(restored)publish(r,{notice:ru?'Протокол восстановлен. Продолжаем с сохранённой точки.':'Protocol restored. Continuing from the saved checkpoint.'})
    }
    
@@ -1892,7 +1891,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const returnToPortrait=()=>{waveRef.current?.closest('[data-coach-video-visible]')?.scrollIntoView({block:'start'});waveRef.current?.querySelector('[data-coach-dock-chat]')?.focus({preventScroll:true})}
  const renderChatTurn=(role,text,key,pending=false)=><div key={key} className={styles.nativeChatRow} data-native-chat-role={role} data-native-chat-pending={pending?'true':undefined}>
   {role==='assistant'&&<span className={styles.nativeChatAvatar}><CoachChatPortrait key={personaId} coachId={personaId}/></span>}
-  <div className={role==='user'?(pending?dialogue.transcriptInterim:dialogue.transcriptUser):dialogue.transcriptCoach} data-native-chat-bubble><strong>{role==='user'?t.you:name}</strong><p>{text}</p></div>
+  <div data-native-chat-bubble><strong>{role==='user'?t.you:name}</strong><p>{text}</p></div>
  </div>
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call data-caesar-opening-result={active.current?.ownerSimliOpeningResult} data-caesar-opening-ms={active.current?.ownerSimliOpeningMs}>
   <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>

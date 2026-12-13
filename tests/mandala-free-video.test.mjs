@@ -58,7 +58,7 @@ test("Mandala video preview has path-scoped blob media CSP and iPhone-safe compa
     "ownerRecorderPage", "deliveryOrigin", "reportNarrationReader",
     "reikiIntroAudioManager", "coachingOwnerAudioManager", "practitionerCourseEditor",
     "publicMandalaLocalImages", "ownerMessengerImages", "liveAudioPage",
-    "ownerAvatarPilotPage", "ownerSimliDialoguePage", "ownerLukasVideoCheckPage",
+    "ownerAvatarPilotPage", "ownerSimliDialoguePage", "ownerCaesarDialoguePage", "ownerLukasVideoCheckPage",
   ].sort());
   assert.match(middleware, /const publicMandalaLocalImages = \/\^\\\/\(en\|ru\|es\)\\\/holistic-support\\\/mandala\\\/\?\$\/\.test\(pathname\)/);
   assert.match(css, /\.focus \.freeVideoPanel\{display:none\}/);
