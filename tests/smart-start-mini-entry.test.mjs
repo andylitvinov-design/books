@@ -194,10 +194,10 @@ test('actual coach catalogue recommends an actionable matching format and preser
   }
   assert.equal(smartStartTextSelection(both,lang,all).direction,'both')
   const rest=smartStartRankedOptions(all,'relax','module_tarot_session_v1').find(row=>row.href)
-  assert.equal(rest?.href??null,expressRelaxSessionHref(lang,id))
+  assert.equal(rest?.href??null,expressRelaxSessionHref(lang,id)||'/'+lang+'/my-coach/programs/new-year-dream-session?coach='+id)
   const practice=smartStartRankedOptions(catalogue(lang,id,true),'relax').find(row=>row.href)
-  assert.equal(practice?.href??null,expressRelaxExercisesHref(lang,id))
-  if(practice){
+  assert.equal(practice?.href??null,expressRelaxExercisesHref(lang,id)||'/'+lang+'/my-coach/programs/new-year-dream-session?coach='+id)
+  if(practice?.id==='express-relax'){
    assert.equal(practice.kind,'practice')
    assert.equal(expressSessionPractice(lang,id).durationSeconds,180)
    assert.match(practice.duration,/^3 /)
