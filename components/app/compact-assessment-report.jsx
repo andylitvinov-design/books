@@ -85,6 +85,9 @@ function explainPublishedLevel(code, locale) {
 // are still sourced from the existing versioned result-report registry.
 export function CompactAssessmentReport({ result, previous = null, report, locale = 'en', focusScaleKey = null, inDiscoveryCourse = false }) {
   const ru = locale === 'ru'
+  const es = locale === 'es'
+  const copy = ru ? { construct:'Что это за показатель?', interpretation:'Интерпретация результата', ranges:'Все диапазоны и их значения', context:'Что учитывать?', support:'Рекомендации для развития' } : es ? { construct:'¿Qué mide este indicador?', interpretation:'Interpretación del resultado', ranges:'Todos los intervalos y su significado', context:'¿Qué tener en cuenta?', support:'Recomendaciones para el desarrollo' } : { construct:'What does this measure?', interpretation:'Your result explained', ranges:'All score ranges and their meaning', context:'What to consider?', support:'Recommendations for development' }
+  const numeral = value => new Intl.NumberFormat(ru ? 'ru-RU' : es ? 'es-ES' : 'en-US', {maximumFractionDigits:2}).format(value)
   const sections = Array.isArray(report?.sections) ? report.sections : []
   const phq4 = result?.definitionKey === 'phq-4' && report?.verified !== false &&
     sections.length === 3 && ['symptoms.phq4.total', 'symptoms.phq4.depression', 'symptoms.phq4.anxiety']
@@ -163,7 +166,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
         </p>
       </aside>}
     <section className={styles.picker} id="hh-assessment-scales" data-assessment-scales data-assessment-scale-picker
-      aria-labelledby="hh-assessment-scale-title">
+      aria-labelledby="hh-assessment-scale-title" data-single-scale={sections.length === 1 ? 'true' : undefined}>
       <div className={styles.pickerHeader}>
         <h2 id="hh-assessment-scale-title">{ru ? 'Шкалы теста' : 'Test scales'}</h2>
         <span>{sections.length} {ru ? 'показателей' : 'measures'}</span>
@@ -220,16 +223,22 @@ export function CompactAssessmentReport({ result, previous = null, report, local
           {!rangeReading && scoreLevelGuide && <p className={styles.band} data-descriptive-score-current>{scoreLevelGuide.current.label}</p>}
           {!rangeReading && section.band && section.bandBasis !== 'descriptive' && <p className={styles.band + (section.recommendedReview ? ' ' + styles.bandNeedsReview : '')}>{section.band}</p>}
           {canShowScore && <p className={styles.scale}>{section.bandBasis === 'unavailable'
-            ? (ru ? 'Сохранённое значение' : 'Saved value') : (ru ? 'Баллы' : 'Score')}: {section.value} · {section.bandBasis === 'unavailable'
+            ? (ru ? 'Сохранённое значение' : 'Saved value') : (ru ? 'Баллы' : 'Score')}: {numeral(section.value)} · {section.bandBasis === 'unavailable'
               ? (ru ? 'непроверенный сохранённый диапазон' : 'unverified saved range') : (ru ? 'шкала' : 'range')} {section.min}–{section.max}</p>}
           {rawNote && <p className={styles.scale} data-scale-direction>{rawNote}</p>}
-          <ScoreTrend current={result} previous={previous} dimensionKey={section.key} locale={locale}/>
         </div>
       </div>
+      <div className={styles.trendRow}><ScoreTrend current={result} previous={previous} dimensionKey={section.key} locale={locale}/></div>
       <p className={styles.evidenceStatus} data-assessment-evidence-status={evidence.kind} role="note">
         <strong>{evidence.label}:</strong> {evidence.summary}
       </p>
-      {rangeReading && <section className={styles.rangeReport} data-assessment-range-report
+      {report.purpose && <details className={styles.detailDisclosure} data-assessment-purpose-disclosure>
+        <summary>{copy.construct}</summary>
+        <p>{report.purpose}</p>
+      </details>}
+      {rangeReading && <details className={styles.detailDisclosure + ' ' + styles.interpretationDisclosure} open>
+        <summary>{copy.interpretation}</summary>
+        <section className={styles.rangeReport} data-assessment-range-report
         data-range-kind={rangeReading.kind}
         aria-label={ru ? 'Шкала, диапазоны и характеристика результата' : 'Scale, ranges and score interpretation'}>
         <p className={styles.rangeEyebrow}>{ru ? 'ХАРАКТЕРИСТИКА РЕЗУЛЬТАТА' : 'YOUR SCORE INTERPRETATION'}</p>
@@ -241,12 +250,14 @@ export function CompactAssessmentReport({ result, previous = null, report, local
           <strong>{ru ? 'Что измеряют вопросы и чего нельзя заключать:' : 'What these questions cover and cannot establish:'}</strong>
           {' '}{rangeReading.contentBoundary}
         </p>}
-        {rangeReading.contextual && <p className={styles.rangeContext} data-range-context>
+        {rangeReading.contextual && section.recommendedReview && <p className={styles.rangeContext} data-range-context>
           <strong>{ru ? 'Что можно заметить:' : 'What to look for:'}</strong> {rangeReading.contextual}
         </p>}
         {rangeReading.trait && conciseMeaning && <p className={styles.traitReading} data-personality-scale-characterization>
           <strong>{ru ? 'В каких особенностях это проявляется:' : 'How this trait may appear:'}</strong> {conciseMeaning}
         </p>}
+        <details className={styles.rangeDescriptions} data-score-range-descriptions open={section.recommendedReview || section.bandBasis === 'screening' || undefined}>
+          <summary>{copy.ranges}</summary>
         <div className={styles.rangeHeader}>
           <h5>{rangeReading.rangeTitle}</h5>
           <span>{ru ? 'Ваш уровень выделен' : 'Your range is highlighted'}</span>
@@ -262,9 +273,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
             {band.current && <em>{ru ? 'Ваш' : 'Yours'}</em>}
           </li>)}
         </ol>
-        {rangeReading.rows.length > 1 && <details className={styles.rangeDescriptions} data-score-range-descriptions>
-          <summary>{ru ? 'Пояснения всех диапазонов' : 'What every range means'}</summary>
-          <ol className={styles.rangeDetailsList}>
+        {rangeReading.rows.length > 1 && <ol className={styles.rangeDetailsList}>
             {rangeReading.rows.map(band => <li key={band.code}
               data-score-range-description={band.code}
               data-selected-score-description={band.current || undefined}>
@@ -279,8 +288,8 @@ export function CompactAssessmentReport({ result, previous = null, report, local
               </small>}
               {band.current && <small>{ru ? 'Ваш текущий диапазон' : 'Your current range'}</small>}
             </li>)}
-          </ol>
-        </details>}
+          </ol>}
+        </details>
         <p className={styles.rangeCaveat} data-range-evidence-status>{rangeReading.caution}</p>
         {rangeReading.sourceQuestions?.length > 0 && <details className={styles.rangeDescriptions}
           data-author-cluster-source-items>
@@ -307,7 +316,12 @@ export function CompactAssessmentReport({ result, previous = null, report, local
             </li>)}
           </ol>
         </details>}
-      </section>}
+        </section>
+      </details>}
+      {rangeReading?.contextual && !section.recommendedReview && <details className={styles.detailDisclosure}>
+        <summary>{copy.context}</summary>
+        <p data-range-context>{rangeReading.contextual}</p>
+      </details>}
       {!rangeReading && model?.bands?.length > 0 && <div className={styles.bandStrip} data-score-band-strip
         aria-label={ru ? 'Диапазоны скрининга и ваш результат' : 'Screening intervals and your result'}>
         {model.bands.map(band => <span key={band.code}
@@ -394,11 +408,13 @@ export function CompactAssessmentReport({ result, previous = null, report, local
           : 'These ranges show which original answer option is closest to your average. They guide self-reflection, not clinical norms or a pass/fail judgement.'}</p>
       </section>}
       {showCaveatsInline && section.limitations?.map(limit => <p key={limit} className={styles.contextNote} role="note" data-scale-limitation>{limit}</p>)}
-      {primarySupport && <div className={styles.recommendations}>
+      {primarySupport && (section.recommendedReview ? <div className={styles.recommendations}>
         <h4>{ru ? 'Поддержка в вашем темпе' : 'Support at your own pace'}</h4>
-        <p className={section.recommendedReview ? styles.care : styles.explanation}
-          role={section.recommendedReview ? 'note' : undefined} data-primary-support>{primarySupport}</p>
-      </div>}
+        <p className={styles.care} role="note" data-primary-support>{primarySupport}</p>
+      </div> : <details className={styles.detailDisclosure}>
+        <summary>{copy.support}</summary>
+        <p className={styles.explanation} data-primary-support>{primarySupport}</p>
+      </details>)}
       <details className={styles.details}>
         <summary>{ru ? 'Подробнее об этой шкале' : 'More about this scale'}</summary>
         {section.bandBasis === 'descriptive' && section.band && <p className={styles.technicalBand}>{section.band}</p>}
