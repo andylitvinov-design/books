@@ -719,7 +719,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
     if(launchIntent.kind==='authorize'){topicDialog.current?.close();void gate.begin({id:launchIntent.action,locale:lang});return}
     if(launchIntent.kind==='lookup'){courseLookup.retry();return}
     if(launchIntent.kind!=='session')return
-    if(modularScenario&&startVoice){chooseSession(selectedTopic,{autoEnterModule:true},mainEntry);return}
+    if(modularScenario&&startVoice){chooseSession(selectedTopic,{autoEnterModule:true,startVoice:true},mainEntry);return}
     chooseSession(selectedTopic,{startVoice},mainEntry)
   }
 
@@ -811,7 +811,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    // A current authenticated explicit choice skips the archived presentation.
    // Guests and bound routes use the canonical exact entry URL.
    if(accountSaving&&accountId&&!entryPending&&!gate.busy&&resumeLookupReady&&!resumeBusy&&!resumeError&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId){
-     chooseSession(session.id,{autoEnterModule:true});return
+     chooseSession(session.id,{autoEnterModule:true,startVoice:true});return
    }
    router.push(goalCoachHref(coachSessionHref(lang,personaId),session.id))
  }

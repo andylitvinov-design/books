@@ -1,0 +1,30 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {STANDARD_SCENARIO_TOPICS,standardScenarioTopic,canAutoEnterStandardScenario} from '../lib/coaching/standard-scenario-public.mjs'
+
+const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+const host=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+test('all registered scenarios use the same launch intent without granting voice permission',()=>{
+  assert.ok(STANDARD_SCENARIO_TOPICS.length)
+  for(const {id} of STANDARD_SCENARIO_TOPICS){
+    assert.equal(standardScenarioTopic(id).id,id)
+    const intent={kind:'course',courseSessionId:id,autoEnterModule:true,startVoice:true,liveConsent:false}
+    assert.equal(canAutoEnterStandardScenario(id,intent,{kind:'none',hasPreviousProtocol:false}),true)
+    for(const kind of ['disabled','unavailable'])assert.equal(canAutoEnterStandardScenario(id,intent,{kind,hasPreviousProtocol:false}),false)
+    assert.equal(canAutoEnterStandardScenario(id,intent,{kind:'none',hasPreviousProtocol:true}),false)
+  }
+  assert.match(gate,/chooseSession\(selectedTopic,\{autoEnterModule:true,startVoice:true\},mainEntry\)/)
+  assert.match(gate,/chooseSession\(session\.id,\{autoEnterModule:true,startVoice:true\}\)/)
+  assert.match(gate,/liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic/)
+})
+test('standard module host uses compact shared session and the existing protocol, including restored drafts',()=>{
+  assert.match(host,/const standardModule=standardScenarioTopic\(selectedCourseId\)/)
+  assert.match(host,/setViewExpanded\(!standardScenarioTopic\(id\)\)/)
+  assert.match(host,/if\(writtenChatEntry\|\|standardScenarioTopic\(recovered\.courseSessionId\)\)setViewExpanded\(false\)/)
+  assert.match(host,/greetingAccepted&&standardModule&&selectedCourseProtocol&&!courseUnavailable&&!gateConflict/)
+  assert.match(host,/data-coach-standard-open-protocol/)
+  assert.match(host,/querySelector\('\[data-coach-progress-accordion\]'\)/)
+  assert.match(host,/data-coach-standard-text-fallback/)
+  assert.match(host,/standardModuleVoiceUnavailable=Boolean\(standardModule\)&&!liveVoiceReady/)
+})
