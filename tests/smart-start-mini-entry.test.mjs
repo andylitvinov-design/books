@@ -205,9 +205,9 @@ test('actual coach catalogue recommends an actionable matching format and preser
   assert.equal(all.find(r=>r.id==='personality-assessment').href,'/'+lang+'/app/daybook/self-discovery?version=13')
   for(const item of all){
    if(item.status||item.tariff.access!=='free')assert.equal(item.href,null)
-   if(item.id==='new-year-dream-session'){
-    assert.equal(item.kind,'guided-meditation');assert.equal(item.credits,0)
-    assert.equal(item.href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach='+id)
+   if(item.kind==='guided-meditation'){
+    assert.equal(item.credits,0)
+    assert.equal(item.href,'/'+lang+'/my-coach/programs/'+item.id+'?coach='+id)
     assert.equal(pageAuthReturnPath(item.href,'my-coach-action',lang),item.href)
    }else if(item.href)assert.doesNotMatch(item.href,/my-coach\/programs|smart-start/)
    if(item.sessionId&&item.href)assert.equal(item.href,'/'+lang+'/coaching/sessions?coach='+id+'&goalCourse='+item.sessionId)

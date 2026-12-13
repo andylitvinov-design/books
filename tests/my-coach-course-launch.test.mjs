@@ -399,7 +399,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
  const run=Function(...Object.keys(scope),actual+'\nreturn startQuickFormat')(...Object.values(scope))
  run(false);assert.equal(opened,0);run(true);assert.equal(opened,1)
  const guided='/ru/my-coach/programs/new-year-dream-session?coach=mira',navigations=[]
- const guidedScope={...scope,quickEntry:{id:'new-year-dream-session'},quickHref:guided,router:{push:href=>navigations.push(href)},openSmartStart:()=>assert.fail('guided is independent')}
+ const guidedScope={...scope,quickEntry:{id:'new-year-dream-session',execution:'local-authored-guidance'},quickHref:guided,router:{push:href=>navigations.push(href)},openSmartStart:()=>assert.fail('guided is independent')}
  const click=(overrides={},trusted=true)=>{const values={...guidedScope,...overrides};return Function(...Object.keys(values),actual+'\nreturn startQuickFormat')(...Object.values(values))(trusted)}
  click({},false);click({quickHref:null});click({entryPending:true});assert.deepEqual(navigations,[])
  click();assert.deepEqual(navigations,[guided])

@@ -14,13 +14,14 @@ test('editorial module registers localized entry, selected coach, release and sc
  assert.equal(scenario.personalLiveAdmission,'not-granted')
  assert.equal(scenario.execution,'local-authored-guidance')
  assert.ok(Object.isFrozen(scenario))
- assert.deepEqual(scenarioModuleIds,[NEW_YEAR_DREAM_ID])
- assert.deepEqual(scenarioModuleTopics,[scenario.topic])
+ assert.ok(scenarioModuleIds.includes(NEW_YEAR_DREAM_ID))
+ assert.equal(new Set(scenarioModuleIds).size,scenarioModuleIds.length)
+ assert.deepEqual(scenarioModuleTopics,scenarioModuleIds.map(id=>getScenarioModule(id).topic))
  assert.equal(coachCourseProgramSettings(NEW_YEAR_DREAM_ID).type,scenario.programType)
  const labels={ru:'Новогодняя медитация',en:'New Year Meditation',es:'Meditación de Año Nuevo'}
  for(const locale of Object.keys(labels)){
   for(const coach of PUBLIC_COACH_PERSONA_IDS){
-   const [card]=scenarioModuleCards(locale,coach)
+   const card=scenarioModuleCards(locale,coach).find(row=>row.id===NEW_YEAR_DREAM_ID)
    assert.equal(card.cta,labels[locale])
    assert.equal(card.credits,0)
    assert.equal(card.price,({ru:'Бесплатно',en:'Free',es:'Gratis'})[locale])

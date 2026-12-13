@@ -1350,7 +1350,7 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  assert.deepEqual(calls,expected)
  launch(true,null,'/chosen',smart)
  assert.deepEqual(calls,[...expected,['smart-start']])
- const guided={id:'new-year-dream-session'},guidedHref='/en/my-coach/programs/new-year-dream-session?coach=mira'
+ const guided={id:'new-year-dream-session',execution:'local-authored-guidance'},guidedHref='/en/my-coach/programs/new-year-dream-session?coach=mira'
  launch(false,null,guidedHref,guided);launch(true,null,null,guided)
  assert.deepEqual(calls,[...expected,['smart-start']])
  launch(true,null,guidedHref,guided)

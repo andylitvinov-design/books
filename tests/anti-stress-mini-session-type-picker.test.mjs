@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {coachCourseMenuEntries,COACH_MENU_IDS} from '../lib/coaching/my-coach-course-menu.mjs'
+import {scenarioModuleIds} from '../lib/coaching/scenario-module-catalog.mjs'
 import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 import {getVisibleCoachPrograms} from '../lib/coach-program-comparison.mjs'
 import {TAROT_SESSION_ID} from '../lib/coaching/coach-tarot-session-id.mjs'
@@ -11,7 +12,7 @@ const native=read('components/anti-stress-native-rehearsal.jsx')
 test('native picker preserves current courses and the released Tarot entry in RU EN ES',()=>{
  for(const lang of ['ru','en','es']){
   const items=coachCourseMenuEntries(lang,'genie',getVisibleCoachPrograms(lang).programs)
-  assert.deepEqual(items.map(row=>row.id),[...COACH_MENU_IDS,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
+  assert.deepEqual(items.map(row=>row.id),[...COACH_MENU_IDS,...scenarioModuleIds.filter(id=>!COACH_MENU_IDS.includes(id)),...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
   const tarot=items.find(row=>row.id===TAROT_SESSION_ID)
   assert.ok(tarot,'Released Tarot remains in the native picker')
   assert.equal(tarot.title,({ru:'Таро-сессия',en:'Tarot Session',es:'Sesión de Tarot'})[lang])

@@ -1,4 +1,6 @@
 import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
+import {COACH_MENU_IDS} from '../lib/coaching/my-coach-course-menu.mjs'
+import {scenarioModuleIds} from '../lib/coaching/scenario-module-catalog.mjs'
 // Exercise the shipped route, React event handlers and pre-answer rail with an
 // isolated account fixture. No customer record, microphone or provider is used.
 import assert from 'node:assert/strict'
@@ -430,7 +432,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await menuTrigger.click()
       await menu.waitFor({state:'visible'})
       assert.equal(await menuTrigger.getAttribute('aria-expanded'),'true')
-      const expectedMenuIds=['express-coaching','express-relax','new-year-dream-session','life-coaching','dreams-coaching','advanced-anti-stress','erotic-fantasies',...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)]
+      const expectedMenuIds=[...COACH_MENU_IDS,...scenarioModuleIds.filter(id=>!COACH_MENU_IDS.includes(id)),...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)]
       assert.deepEqual(await menu.locator('[data-coach-session-option]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-session-option'))),['smart-start',...expectedMenuIds])
       assert.equal(await menu.locator('[data-coach-session-details]').count(),0)
       assert.equal(await menu.locator('button[aria-expanded=false]').count(),expectedMenuIds.length+1)

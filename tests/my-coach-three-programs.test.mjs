@@ -11,6 +11,8 @@ import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
 import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
 import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
+import {scenarioModuleIds} from '../lib/coaching/scenario-module-catalog.mjs'
+const additionalGuidedIds=scenarioModuleIds.filter(id=>!COACH_MENU_IDS.includes(id))
 
 // Execute the actual catalog definitions and filtering expression with public
 // course data. These checks protect discoverability and entitlement independently
@@ -122,7 +124,7 @@ test('compact course direction cards preserve canonical landing links and access
   assert.equal(featuredOptions[0].title,title)
   assert.equal(catalogCourseHref(featuredOptions[0],'harry'),'/'+locale+'/coaching/intake?express=1&coach=harry')
   assert.equal(select(featuredOptions,'all'),featuredOptions,'Discovery follows the current compact menu')
-  assert.deepEqual(featuredOptions.map(p=>p.menuId),[...COACH_MENU_IDS,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
+  assert.deepEqual(featuredOptions.map(p=>p.menuId),[...COACH_MENU_IDS,...additionalGuidedIds,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
   assert.ok(courseOptions.some(p=>p.id==='personality-assessment')&&courseOptions.some(p=>p.id==='bright-mind-coaching'),'Full canonical catalog is retained')
   for(const mode of ['relax','business','love']){
    const visible=select(featuredOptions,mode)
@@ -163,7 +165,7 @@ test('homepage discovery derives all seven current titles and exact coach links 
  for(const lang of ['en','ru','es']){
   const {featuredOptions}=getMyCoachCatalogData(lang)
   const {programs}=getVisibleCoachPrograms(lang)
-  assert.deepEqual(featuredOptions.map(p=>p.menuId),[...COACH_MENU_IDS,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
+  assert.deepEqual(featuredOptions.map(p=>p.menuId),[...COACH_MENU_IDS,...additionalGuidedIds,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
   for(const coach of ['mira','max','sofia','alex','merlin','harry','genie','caesar']){
    const rows=coachCourseMenuEntries(lang,coach,programs)
    for(const p of featuredOptions){
@@ -205,12 +207,12 @@ test('coach course sheet has the seven owner-approved compact offers and fail-cl
   const {programs}=getVisibleCoachPrograms(lang)
   for(const coach of ['mira','max','sofia','alex','merlin','harry','genie']){
    const rows=coachCourseMenuEntries(lang,coach,programs)
-   assert.deepEqual(rows.map(r=>r.id),[...expected,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
+   assert.deepEqual(rows.map(r=>r.id),[...expected,...additionalGuidedIds,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...STANDARD_PROGRAM_GROUPS.map(g=>g.id)])
    assert.ok(rows.every(r=>r.title&&r.description&&r.art))
    assert.match(rows[0].duration,/^20 /)
    assert.match(rows[1].duration,/^5 /)
    assert.equal(rows[1].title,programs.find(p=>p.id==='express-relax').title)
-   assert.deepEqual(rows.map(r=>r.count),[1,7,1,1,6,8,8,...STANDARD_SCENARIO_GROUP.sessions.map(()=>1),...STANDARD_PROGRAM_GROUPS.map(g=>g.sessions.length)])
+   assert.deepEqual(rows.map(r=>r.count),[1,7,1,1,6,8,8,...additionalGuidedIds.map(()=>1),...STANDARD_SCENARIO_GROUP.sessions.map(()=>1),...STANDARD_PROGRAM_GROUPS.map(g=>g.sessions.length)])
    assert.ok(rows.every(r=>r.summary.split(' · ').length===3))
    assert.match(rows[2].duration,/^10–15 /)
    assert.equal(rows[2].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
