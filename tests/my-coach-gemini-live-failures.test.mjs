@@ -861,7 +861,14 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
   if(expected){assert.equal(calls[0].id,'acquaintance');assert.equal(calls[0].options.textOnly,true)}
  }
  assert.match(gate,/const writeOnly=accountSaving&&accountId&&nativeFreeOwner===false[\s\S]*?data-coach-profile-chat data-coach-profile-write[^\n]+launchAcquaintance\(false,true\)/)
- assert.match(gate,/writeOnly&&!explicitChoice\?[\s\S]*?data-coach-profile-write/)
+ assert.match(gate,/writeOnly&&!explicitChoice&&!requestedFormat\?[\s\S]*?data-coach-profile-write/)
+ // The implicit text fallback is not a replacement for an explicitly requested format.
+ const predicate=gate.match(/:writeOnly&&!explicitChoice&&!requestedFormat\?/)?.[0]
+ assert.ok(predicate)
+ const fallback=Function('writeOnly','explicitChoice','requestedFormat','return '+predicate.slice(1,-1))
+ for(const choice of [null,{id:'express-relax'}])for(const requested of [null,'express-relax','dreams-coaching'])for(const writeOnly of [false,true]){
+  assert.equal(fallback(writeOnly,choice,requested),writeOnly&&!choice&&!requested)
+ }
  assert.match(gate,/data-coach-profile-chat data-coach-selected-format[^\n]+startQuickFormat\(event.nativeEvent.isTrusted\)/)
  assert.match(gate,/data-coach-greeting-acquaintance[^\n]+openAcquaintance\(event.nativeEvent.isTrusted\)/)
  assert.match(gate,/data-coach-access-retry onClick=\{onRetryAccess\}/)

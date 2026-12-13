@@ -8,7 +8,7 @@ import {coachGreetingIntent,projectCourseSession,resolveSavedCoachSession,validB
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 import {greetingSwipeDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
-import {coachPresentationHref,coachPresentationFormat,coachProfileHref,resolveCoachPresentationFormat} from '../lib/coaching/coach-profile-navigation.mjs'
+import {coachPresentationHref,coachPresentationFormat,coachProfileHref,coachPresentationFormatForSource,resolveCoachPresentationFormat} from '../lib/coaching/coach-profile-navigation.mjs'
 import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 import {safePageAuthReturnPath,pageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
 import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry-public.mjs'
@@ -869,12 +869,22 @@ test('News Feed presentation returns to the feed without changing bound or activ
   assert.equal(coachFeedBackHref(locale,fallback,true,true),'/'+locale+'/my-coach#all-coaches')
   for(const [origin,unbound] of [[true,false],[false,true],[false,false]])assert.equal(coachFeedBackHref(locale,fallback,origin,unbound),fallback)
   const intro=path+'&greetingProgram=clarity&greetingTopic=introductory';assert.equal(coachFeedProfileHref(intro),intro+'#coach-feed')
+   for(const format of ['express-relax','express-coaching','dreams-coaching','advanced-anti-stress','life-coaching','erotic-fantasies']){
+    const contextual=coachPresentationHref(path,format)
+    assert.equal(coachFeedProfileHref(contextual),contextual+'#coach-feed')
+    assert.equal(isCoachFeedOrigin(contextual+'#coach-feed'),true)
+   }
+   for(const invalid of ['unknown','express-relax&coachFormat=dreams-coaching']){
+    const malformed=path+'&coachFormat='+invalid
+    assert.equal(coachFeedProfileHref(malformed),malformed)
+    assert.equal(isCoachFeedOrigin(malformed+'#coach-feed'),false)
+   }
   for(const bound of [path+'&clarityDay=1',path+'&courseRunId=private',path+'&entry=written-chat',path+'&greetingTopic=clarity_day_1',path+'&coach=max',path+'&%63oach=max',path+'&pace=%ZZ',path+'#other','https://example.invalid'+path]){
    assert.equal(coachFeedProfileHref(bound),bound);assert.equal(isCoachFeedOrigin(bound+'#coach-feed'),false)
   }
  }
  const dialogue=read('components/my-coach-live-dialogue.jsx');assert.match(dialogue,/data-coach-feed-back=/);assert.match(dialogue,/showCoachProfile&&!entryRecoveryVisible&&!expressOpen&&!channelEntry&&!clarityDay&&!courseRunId&&!businessRunId/);assert.match(dialogue,/onClick=\{navigateBackToCoaches\}/)
- assert.match(read('components/my-coach-news-feed.jsx'),/coachFeedProfileHref\(coachSessionHref\(locale,item.coachId\)\)/)
+ assert.match(read('components/my-coach-news-feed.jsx'),/coachFeedProfileHref\(coachPresentationHref\(coachSessionHref\(locale,item.coachId\),presentationFormat\)\)/)
  assert.match(read('components/my-coach-greeting-gate.jsx'),/router\.push\(isCoachFeedOrigin\(/)
 })
 
@@ -896,6 +906,10 @@ test('public course landing reuses immersive presentation without losing exact s
 })
 
 test('coach presentation defaults to Express Relax and carries a validated source format without authority',()=>{
+ for(const [direction,expected] of [['all',null],['relax','express-relax'],['business','life-coaching'],['love','erotic-fantasies'],['unknown',null],['constructor',null],['__proto__',null],[null,null]]){
+  assert.equal(coachPresentationFormatForSource(null,direction),expected)
+  assert.equal(coachPresentationFormatForSource('dreams-coaching',direction),'dreams-coaching')
+ }
  const rows=[{id:'express-coaching',href:'/analysis'},{id:'express-relax',href:'/relax'},
   {id:'advanced-anti-stress',href:'/pro'},{id:'dreams-coaching',href:null},{id:'life-coaching',href:'/life'}]
  const groups=STANDARD_PROGRAM_GROUPS.map(g=>({id:g.id,href:'/group',sessions:g.sessions.map(s=>({id:s.id,href:'/session'}))}))

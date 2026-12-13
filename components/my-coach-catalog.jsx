@@ -5,7 +5,7 @@ import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
-import {coachProfileHref,coachPresentationHref,coachPresentationFormat} from '@/lib/coaching/coach-profile-navigation.mjs'
+import {coachProfileHref,coachPresentationHref,coachPresentationFormatForSource} from '@/lib/coaching/coach-profile-navigation.mjs'
 import dynamic from 'next/dynamic'
 import { StaticPortrait } from '@/components/static-portrait'
 import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, Layers, BarChart3 } from 'lucide-react'
@@ -438,7 +438,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const safeMethod=selectedMethod&&resolveCoachMethodId(selected.id,selectedMethod)||''
   const withCourse = href => goalCoachHref(clarityCoachHref(href,clarityDay,courseRunId),goalCourseId)
   const selectedHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))
-  const presentationFormat=goalCourseId||clarityDay?null:coachPresentationFormat(sourceFormat||(courseDirection==='love'?'erotic-fantasies':null))
+  const presentationFormat=goalCourseId||clarityDay?null:coachPresentationFormatForSource(sourceFormat,courseDirection)
   const startHref = coachPresentationHref(introductoryCoachHref(selectedHref),presentationFormat)
   const selectedName = localCoachText(selected.name, lang)
   const followupPreview = coachStagePrompt(selected.id, 'goal', lang, safeSettings)
