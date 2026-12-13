@@ -836,29 +836,35 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
  }
  async function retryDraftSave(){
-  const view=viewRef.current,shot=sampleProtocol
-  if(!accountId||!shot?.id)return
+  const view=viewRef.current,shot=sampleProtocol,writer=draftRecorderRef.current
+  if(!accountId||!shot?.id||!view)return
+  // The same view can host a second attempt while a late read is in flight.
+  const retry=Symbol()
+  view.draftRetry=retry
+  const current=()=>viewRef.current===view&&view.draftRetry===retry&&draftRecorderRef.current===writer
   setDraftSaveStatus(previous=>({...previous,state:'pending'}))
   try{
    const r=active.current
    if(r?.draftRecorder){
     r.draftRecorder.recheck()
-    if(await r.draftRecorder.flush())return
+    if(await r.draftRecorder.flush()||!current())return
     if(!r.draftRecorder.isStopped())throw Error('NATIVE_DRAFT_UNCONFIRMED')
     // A revoked HTTP writer cannot be reused after sign-in is restored.
     // Preserve its final input and let the authenticated replay take over.
     stop(r,'error','protocol-recovery')
    }
    const pending=await Promise.all([...pendingDraftWriters].filter(task=>task.accountId===accountId&&task.writer.matches(spec,shot.id)).map(flushPendingDraftWriter))
+   if(!current())return
    if(pending.some(saved=>!saved))throw Error('NATIVE_DRAFT_RECOVERY_PENDING')
    const recovered=await recoverNativeDraftOutbox({fetcher:appFetch,accountId,selection:spec,sessionId:shot.id})
+   if(!current())return
    if(recovered.blocked.length)throw Error('NATIVE_DRAFT_RECOVERY_PENDING')
    const history=await readNativeDraftHistory({fetcher:appFetch,accountId,sessionId:shot.id,spec})
-   if(viewRef.current!==view)return
+   if(!current())return
    const recheck=recheckNativeDraftHistory(shot.id,spec,history)
    setDraftSaveStatus({state:history.length?'saved':'deleted',eventCount:recheck.events,reviewed:false,recheck,chunkIds:history.map(entry=>entry.id)})
    setSampleProtocol(nativeDraftPresentation(shot,recheck))
-  }catch{if(viewRef.current===view)setDraftSaveStatus(previous=>({...previous,state:'error'}))}
+  }catch{if(current())setDraftSaveStatus(previous=>({...previous,state:'error'}))}
  }
  // Preserve recognized microphone words before semantic repair or a Director
  // decision can suppress the reply. This reducer never receives coach output
@@ -1302,6 +1308,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   // Admission before microphone; no checkpoint is bound before explicit choice.
   // A continued visit never inherits voice consent or a previous answer.
   r.autoSaveProtocol=false;r.presentation.autoSaveProtocol=false;r.autoSaveApplied=new Map()
+  viewRef.current.draftRetry=null;draftRecorderRef.current=null;r.presentation.draftSaveStatus=null
   r.presentation.sampleProtocol=null;r.presentation.previousProtocol=null;r.presentation.endActionsOpen=false;setEndError(false)
   r.stop=()=>stop(r);r.park=options=>park(r,options);r.resume=(trusted,explicitEntry=false)=>resumeParked(r,trusted,explicitEntry);r.expire=()=>finishProviderWindow(r)
   r.screenWakeLock=createCoachScreenWakeLock({navigatorLike:navigator,documentLike:document})
@@ -1463,6 +1470,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      // existing path rather than silently rebinding or overwriting history.
      const pinnedEdition=captureSpec.releaseId===preferredSpec.releaseId&&nativeScenarioReleaseId(captureSpec)===r.token?.scenarioReleaseId
      if(!nativeParkedEntryEligible(r,{explicit:true,pinnedEdition}))return false
+     // A replacement writer derives its next chunk and sequence from the
+     // server. Never bind it against a history missing the last parked words.
+     if(r.draftRecorder&&!await r.draftRecorder.flush())throw Error('NATIVE_PARKED_DRAFT_SAVE')
+     if(!isCurrent())return false
      const snapshot=r.protocolCapture.snapshot()
      if(!await r.reviewedSave.flush())throw Error('NATIVE_PARKED_ENTRY_SAVE')
      if(!isCurrent())return false

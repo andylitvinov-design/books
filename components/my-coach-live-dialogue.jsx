@@ -117,7 +117,7 @@ import {coachProfileTrackForCourse,MEANING_AXES_COACH_SESSION_ID} from '@/lib/co
 import MyCoachCourseProgress from './my-coach-course-progress'
 import {coachSavedProfileV3,coachSavedProfileV3Text} from '@/lib/coaching/coach-profile-report-v3.mjs'
 import {recoverPrivateOpeningScope} from '@/lib/personal-coaching/private-draft-resume.mjs'
-import {createCoachDraftQueue,coachDraftOutbox,coachDraftDiscardOutbox,discardCoachDraftOutbox,recoverCoachDraftOutbox} from '@/lib/personal-coaching/protocol-draft-queue.mjs'
+import {sendCoachCourseStep,readCoachCourseAnswer,clearCoachCourseAnswers,createCoachDraftQueue,coachDraftOutbox,coachDraftDiscardOutbox,discardCoachDraftOutbox,recoverCoachDraftOutbox} from '@/lib/personal-coaching/protocol-draft-queue.mjs'
 import {coachDraftAcknowledgmentFromPage} from '@/lib/personal-coaching/protocol-draft-ack.mjs'
 import {profileDraftActionOutbox,createProfileDraftAction,sendProfileDraftAction,recoverProfileDraftActions,
   rebaseProfileDraftAction,discardProfileDraftActions} from '@/lib/personal-coaching/profile-draft-outbox.mjs'
@@ -2035,6 +2035,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   function privateDraftDiscardOutbox(){return draftDiscardOutboxRef.current??(draftDiscardOutboxRef.current=coachDraftDiscardOutbox())}
   function privateProfileActionOutbox(){return profileActionOutboxRef.current??(profileActionOutboxRef.current=profileDraftActionOutbox())}
   async function clearPrivateProfileActions(owner,id){
+    try{await clearCoachCourseAnswers(owner,id)}
+    catch(error){if(error?.code!=='COACH_OUTBOX_STORAGE')throw error}
     try{await discardProfileDraftActions(owner,id,privateProfileActionOutbox())}
     catch(error){if(error?.code!=='COACH_OUTBOX_STORAGE')throw error}
   }
@@ -2208,7 +2210,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       protocolSaveSnapshotRef.current=null
       restoreSpeechAmendments([]);setSpeechReviews([]);setLastSpeechReviewModel('')
       setProtocolSaveLocked(false)
-      courseGateRef.current=null;courseGateAttemptRef.current=null;setCourseGate(null);setCourseGateError(false);setCourseFieldReview(null)
+      courseGateRef.current=null;courseGateAttemptRef.current=null;setCourseGate(null);setCourseGateAnswer('');setCourseGateError(false);setCourseFieldReview(null)
       setAutoSaveStatus('discarded')
     }catch{if(draftMountedRef.current&&protocolOwnerRef.current===owner&&protocolIdRef.current===id)setAutoSaveStatus('discard_error')}
   }
@@ -2353,6 +2355,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       setError(protocolCopy[lang].limit)
       queueMicrotask(()=>speechRef.current?.stop?.());return
     }
+    if(role==='user')turnsRef.current=beforeClientTurn(turnsRef.current)
     const next=[...turnsRef.current,entry]
     turnsRef.current=next
     setTurns(next)
@@ -2368,6 +2371,15 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       queueMicrotask(()=>speechRef.current?.stop?.())
     }
     return true
+  }
+  // A live caption can be followed by another client turn on the same
+  // socket or in the text fallback after disconnect. Only a coach reply
+  // can clear the pending marker on a previously checkpointed caption.
+  function beforeClientTurn(rows){
+    const prior=rows.at(-1)
+    if(acquaintanceEntry||prior?.role!=='user'||prior.unanswered||rows.length-1<traversalStart||
+       (selectedClarityTemplate&&clarityCourseBatchReceipt(selectedClarityTemplate,rows,conversationLang,null,rows.length-3)))return rows
+    return [...rows.slice(0,-1),{...prior,unanswered:true}]
   }
   function markCoachSpeechInterrupted(spokenText){
     // The response remains in the report as visible text but is not reused as
@@ -2453,6 +2465,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     const goalEligible=!isNameCorrection&&!coachExplicitRecall(message)&&openingProgress.completed&&!profileSelected
     message=goalEligible?goalTurn.message:message
     if(!coachProtocolRoomForExchange(turnsRef.current,message)){setError(protocolCopy[lang].limit);return null}
+    const checkpointRows=beforeClientTurn(turnsRef.current)
+    if(checkpointRows!==turnsRef.current){turnsRef.current=checkpointRows;setTurns(checkpointRows)}
     inFlightClientRef.current={requestId,message,capture:{locale:responseLocale,capturedAt:new Date().toISOString()}}
     queuePrivateDraft([...turnsRef.current,{role:'user',content:message,...inFlightClientRef.current.capture,unanswered:true}])
     if(message.length>1200){
@@ -3010,7 +3024,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       const response=await fetch('/api/app/my-coach/protocol',{
         method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},
-        body:request.body,
+        body:request.body,...(typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(20000)}:{}),
       })
       const result=await response.json().catch(()=>null)
       if(response.status===409&&result?.error==='CLARITY_SESSION_STILL_OPEN'){
@@ -3021,6 +3035,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         return false
       }
       if(!response.ok||result?.saved!==true||result.id!==protocol.id)throw Error(result?.error||'SAVE_FAILED')
+      if(courseGateRef.current)void clearCoachCourseAnswers(owner,protocol.id).catch(()=>{})
       autoSaveQueueRef.current?.stop();autoSaveRef.current=false;setAutoSaveEnabled(false)
       profileV3Ref.current=null;setProfileV3(null);setProfileV3CanStart(false)
       courseGateRef.current=null;setCourseGate(null)
@@ -3324,24 +3339,37 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         payload={action,id,revision,consent:true,requestId:crypto.randomUUID(),...(courseGateRef.current?.step.crossCoach?{coachId:personaId}:{}),...(continuing?{resumeConfirmed:true}:{}),...extra}
         courseGateAttemptRef.current=payload
       }
-      const recoveryHeaders=await structuredRecoveryHeaders()
-      const response=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner,...recoveryHeaders},body:JSON.stringify(payload)})
-      const result=await response.json().catch(()=>null),item=result?.draft
-      if(!response.ok||item?.id!==id||item.revision!==payload.revision+1)throw Error('COURSE_GATE_NOT_ACKNOWLEDGED')
+      const gate=courseGateRef.current
+      const current=()=>draftMountedRef.current&&autoSaveRef.current&&protocolOwnerRef.current===owner&&
+        protocolIdRef.current===id&&courseGateRef.current===gate&&courseGateAttemptRef.current===payload
+      const result=await sendCoachCourseStep({ownerId:owner,gate,coachId:personaId,traversalStart,request:payload,send:async(value,{signal})=>{
+        const recoveryHeaders=await structuredRecoveryHeaders()
+        if(!current()||signal.aborted)throw Error('ACCOUNT_CHANGED')
+        const response=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',signal,
+          headers:{'Content-Type':'application/json','X-HH-Account-ID':owner,...recoveryHeaders},body:JSON.stringify(value)})
+        if(!response.ok)throw Error('COURSE_GATE_NOT_ACKNOWLEDGED')
+        return response.json()
+      }})
+      const item=result?.draft
+      if(!current()||item?.id!==id||item.revision!==payload.revision+1)throw Error('COURSE_GATE_NOT_ACKNOWLEDGED')
       const recovered=normalizeMyCoachDraft(item),p=recovered.protocol
-      if(!draftMountedRef.current||protocolOwnerRef.current!==owner||p.personaId!==(courseGateRef.current?.protocol.personaId||protocolOriginPersonaRef.current||personaId)||
+      if(p.id!==id||p.personaId!==(gate?.protocol.personaId||protocolOriginPersonaRef.current||personaId)||
          recovered.courseSessionId!==selectedCourseId)throw Error('ACCOUNT_CHANGED')
       if(item.logicalTime)acceptDraftClockTime(owner,id,item.logicalTime)
       const next=readCourseGateStep(item,p);if(!next||(next.step.activeCoachId&&next.step.activeCoachId!==personaId))throw Error('COURSE_GATE_READBACK')
       if(payload.action==='course-gate-continue')setCourseResumeRequired(false)
+      const previous=gate?.step.prompt,prompt=next.step.prompt
+      const retainAnswer=payload.action==='course-gate-continue'&&previous&&prompt&&previous.fieldId===prompt.fieldId&&previous.kind===prompt.kind&&previous.text===prompt.text
+      if(payload.action==='course-gate-answer')void clearCoachCourseAnswers(owner,id,payload.revision).catch(()=>{})
       initialDraftRevision.current=item.revision
       courseGateRef.current=next;courseGateAttemptRef.current=null;turnsRef.current=p.turns
       restoreSpeechAmendments(p.speechAmendments)
       setCourseGate(next);setCourseFieldReview(next.step.review);setTurns(p.turns)
-      setCourseGateAnswer(start?draft.trim():'');if(start)setDraft('');setAutoSaveStatus('saved')
+      if(!retainAnswer)setCourseGateAnswer(payload.action==='course-gate-start'?draft.trim():'')
+      if(payload.action==='course-gate-start')setDraft('')
+      setAutoSaveStatus(retainAnswer&&courseGateAnswer?'error':'saved')
       return true
-    }catch{if(draftMountedRef.current){setCourseGateError(true);setAutoSaveStatus('error')}return false}
+    }catch{if(draftMountedRef.current&&protocolOwnerRef.current===owner&&protocolIdRef.current===id){setCourseGateError(true);setAutoSaveStatus('error')}return false}
     finally{courseGateBusyRef.current=false;if(draftMountedRef.current)setCourseGateBusy(false)}
   }
   function canResumeWithSelectedCoach(item){
@@ -3440,6 +3468,13 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       // Only the owner-scoped, revision-bound resume response can report a
       // completed logical clock. A local 20-minute counter is not proof.
       const timedEnd=timeKnown&&restoredTime.status==='time_limit'&&restoredTime.elapsedSeconds===CLARITY_COURSE_SECONDS&&restoredTime.remainingSeconds===0
+      // A local answer can only repopulate the editable field after verified
+      // Continue. It cannot enter the reviewed protocol or advance the course.
+      const pendingCourseAnswer=!timedEnd&&thematic&&selection==='continue'&&result.courseGateEnabled===true
+        ?await readCoachCourseAnswer({ownerId:owner,gate:thematic,coachId:personaId,traversalStart:boundary?.startTurnIndex??0})
+          .catch(error=>{if(error?.code==='COACH_OUTBOX_STORAGE')return '';throw error}):''
+      if(!draftMountedRef.current||protocolOwnerRef.current!==owner||protocolStartedRef.current)return
+      if(selection==='restart')void clearCoachCourseAnswers(owner,p.id,item.revision).catch(()=>{})
       greetingEntered.current=true
       setRestoredClarityTimeKnown(timeKnown)
       speechRef.current?.stop?.();cancelPendingCoachTurn()
@@ -3462,7 +3497,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       // Sparse historical-review ratings cannot be replayed against a new
       // baseline. Keep the saved updates and require a fresh review later.
       restoredProfileProof.current=coachProfileArchiveEnvelope(p)
-      courseGateRef.current=thematic;courseGateAttemptRef.current=null;setCourseGate(thematic);setCourseGateError(false)
+      courseGateRef.current=thematic;courseGateAttemptRef.current=null;setCourseGate(thematic);setCourseGateError(false);setCourseGateAnswer(pendingCourseAnswer)
       setCourseFieldReview(thematic?.step.review||result.draft.draftCourseReview||null);setCourseGateEnabled(result.courseGateEnabled===true)
       setCourseResumeRequired(Boolean(!timedEnd&&thematic?.step.crossCoach&&!thematic.step.paused))
       setCourseGateRecallEnabled(result.courseGateRecallEnabled===true)
@@ -3490,7 +3525,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         setTraversal(boundary);setLiveDirectorProgress(null)
         setRestoredQuestion(selection==='continue'&&draftRecovery.recovery.pendingQuestion?{text:draftRecovery.recovery.pendingQuestion,from:p.turns.length}:null)
         setSessionPin(restoredPin)
-        setRestoredDraft(true);setFreshPrivateProfile(recovered.privateProfileV3Requested===true);setAutoSaveEnabled(true);setAutoSaveStatus(pendingProfile?'error':'saved')
+        setRestoredDraft(true);setFreshPrivateProfile(recovered.privateProfileV3Requested===true);setAutoSaveEnabled(true);setAutoSaveStatus(pendingProfile||pendingCourseAnswer?'error':'saved')
         setMethodSession(!isClarity&&!thematic&&!structured&&!recovered.privateProfileV3Requested&&resumedMethod
           ?{methodId:resumedMethod,methodSessionId:p.id,accountId:owner}:null)
         setTurns(p.turns);setSelectedCourseId(recovered.courseSessionId);setSpeechLocale(p.locale)
