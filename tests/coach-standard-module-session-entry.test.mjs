@@ -68,3 +68,77 @@ test('restored practice retains the same owner recovery and does not turn a priv
  assert.match(host,/draftId:scope\.draftId,recoveryMode:scope\.mode/)
  assert.match(host,/localRecoveryTurns=\{restoredDraft\?\[\]:standardModule\?\[\]/)
 })
+
+test('silent output is single-use, bounded and cannot cross a session, account or background transition',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const source=readFileSync(new URL('../lib/coaching/standard-voice-gesture.mjs',import.meta.url),'utf8')
+ const scope={owner:'owner-a',personaId:'caesar',locale:'en',courseSessionId:'module_tarot_session_v1',protocolId:'one'}
+ for(const change of [null,'hide','timeout',...Object.keys(scope)]){
+   const events=new Map(),closes=[]
+   const target={addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)}
+   class MockAudio {
+     resume(){return Promise.resolve()}
+     createBuffer(){return {}}
+     createBufferSource(){return {connect(){},start(){}}}
+     close(){closes.push(this)}
+   }
+   const env={window:{...target,AudioContext:MockAudio},document:{...target,visibilityState:'visible'},
+     navigator:{mediaDevices:{getUserMedia:()=>assert.fail('recovery must not request the microphone')}},
+     setTimeout:fn=>events.set('timeout',fn),clearTimeout:()=>events.delete('timeout')}
+   const prime=runInNewContext(source.replace('export function','function')+'\nprimeStandardVoiceOutput',env)
+   assert.equal(prime({...scope,locale:'es'}),null)
+   const handle=prime(scope)
+   if(change==='hide')events.get('visibilitychange')()
+   if(change==='timeout')events.get('timeout')()
+   const output=handle.take(change&&change in scope?{...scope,[change]:'different'}:scope)
+   assert.equal(output instanceof MockAudio,change===null)
+   assert.equal(handle.take(scope),null)
+   handle.cancel()
+   assert.equal(closes.length,change?1:0)
+   assert.equal(events.size,0)
+ }
+})
+
+test('a disclosed standard tap survives only its own fresh confirmation, never a retry or a memory choice',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const functions=host.slice(host.indexOf('  function offerFreshSession('),host.indexOf('  function enterCoachingFromGreeting('))
+ const id='module_tarot_session_v1',owner='owner',personaId='caesar'
+ for(const kind of ['none','disabled','unavailable','topic']){
+  for(const trusted of [true,false]){
+   const events=[]
+   const intent={accountId:owner,personaId,courseSessionId:id,kind:'course',courseRunId:null,startVoice:true,
+     autoEnterModule:true,standardVoiceTap:trusted,liveConsent:false}
+   const ctx={standardScenarioTopic,canAutoEnterStandardScenario,personaId,protocolOwnerRef:{current:owner},
+     crypto:{randomUUID:()=> 'test-protocol'},COACH_ACQUAINTANCE_ID:'acquaintance',entryKindFor:()=> 'course',
+     initialBusinessCourseId:null,clarityCourseDay:()=>false,clarityCourseId:()=>null,businessRunId:null,courseRunId:null,
+     greetingIdentity:{status:'ready'},entryMemoryGrant:null,protocolOwnerReady:true,channelEntry:null,
+     greetingEntered:{current:false},goalTopic:null,clarityDay:null,freshRecoveryAttempt:{current:null},
+     resumeList:{owner,items:[]},draftRecovery:null,draftMountedRef:{current:true},resumeInFlight:{current:false},
+     standardVoiceOffer:true,resolveEntry:()=>({scenarioVersion:'v1'}),setTrainingPreview(){},
+     setFreshRecovery:value=>{ctx.freshRecovery=value},
+     prepareStandardOutput:()=>{events.push('prime');return {cancel:()=>events.push('release')}},
+     directRecovery:{current:{prepare:async()=>({kind,hasPreviousProtocol:kind==='topic'}),
+       confirm:async()=>events.push('confirm'),template:()=>({sessionId:id})}},
+     setGreetingIdentity(){},setAllowOpeningPrior(){},setEntryMemoryGrant(){},setStagedMemory(){},setContextPaused(){},
+     enterCoachingFromGreeting:(input,options)=>{
+       assert.equal(options.recoveryProtocolId,'test-protocol')
+       assert.equal(options.confirmedFresh,true)
+       assert.equal(options.courseTemplate.sessionId,id)
+       events.push(options.output?'voice':'quiet')
+       return true
+     }}
+   runInNewContext(functions,ctx)
+   ctx.acceptGreetingIntent(intent)
+   await new Promise(resolve=>setImmediate(resolve))
+   if(kind==='none'){
+    assert.deepEqual(events,trusted?['prime','confirm','voice','release']:['confirm','quiet'])
+    continue
+   }
+   assert.deepEqual(events,trusted?['prime','release']:[])
+   assert.equal(ctx.freshRecovery.status,'ready')
+   events.length=0
+   await ctx.confirmFreshSession('standard-voice',!trusted)
+   assert.deepEqual(events,trusted?['confirm','quiet']:['prime','confirm','voice','release'])
+  }
+ }
+})

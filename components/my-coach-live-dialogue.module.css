@@ -2344,3 +2344,22 @@
  }
 }
 .root[data-coach-written-chat="true"][data-coach-greeting-stage="session"]{--coach-dock-height:65px!important}
+
+/* Standard scenario setup leaves space for the disclosure and both actions.
+   The existing transcript and session progress stay in the same scroll area. */
+.root[data-session-visual-v4][data-standard-module-entry='true'][data-coach-entry-recovery='true'] .sessionHero{
+  height:clamp(124px,30dvh,312px)!important;min-height:0!important
+}
+.root[data-standard-module-entry='true'] .entryRecoveryPanel [data-coach-standard-voice-start]{
+  background:#12654f;color:#fff;border-color:#12654f
+}
+.root[data-session-visual-v4] .voiceWorkspace>[data-coach-standard-module-controls]{
+  order:-4;flex:0 0 auto;box-sizing:border-box;gap:10px;line-height:1.35;font-size:13px;overflow-wrap:anywhere
+}
+.root[data-session-visual-v4] [data-coach-standard-module-controls] button{
+  min-height:44px;font-size:14px;padding:8px 14px
+}
+@media(max-width:355px){
+  .root[data-session-visual-v4] [data-coach-standard-module-controls]{flex-wrap:wrap}
+  .root[data-session-visual-v4] [data-coach-standard-module-controls] button{font-size:13px;padding:7px 10px}
+}

@@ -1710,7 +1710,12 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }
   }
   function startSession(){
+    return startPreparedSession()
+  }
+  function startPreparedSession(output=null,scope=null){
     const p=propsRef.current
+    if(output&&(p.nativeAcquaintance?.mode!=='standard'||!scope||scope.courseSessionId!==p.courseSessionId||
+       scope.personaId!==p.personaId||scope.locale!==p.locale||runtime.current?.paused))return false
     if(!p.enabled||!p.canStart){notify(t.requires);return false}
     const clarityDay=clarityCourseDay(p.courseSessionId)
     const therapyMode=ANTI_STRESS_SESSION_IDS.includes(p.courseSessionId)
@@ -1730,8 +1735,12 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(p.nativeAcquaintance?.mode==='smart-start'&&typeof preflight!=='function'){notify(t.requires);return false}
     let context,microphone,capture
     try{
+      if(output){
+        context=output.take(scope)
+        if(!context)return false
+      }
       prepareCoachIos27LiveDuplex(navigator)
-      context=new Ctx({latencyHint:'interactive'})
+      context??=new Ctx({latencyHint:'interactive'})
       void context.resume?.().catch?.(()=>{})
       const silence=context.createBuffer(1,128,context.sampleRate)
       const s=context.createBufferSource()
@@ -1850,7 +1859,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     phaseChange('thinking')
     return true
   }
-  useImperativeHandle(ref,()=>({startSession,stop,sendText,interrupt,pauseSession,finishCourseSegment,
+  useImperativeHandle(ref,()=>({startSession,startStandardSession:startPreparedSession,stop,sendText,interrupt,pauseSession,finishCourseSegment,
     finishAcquaintance:()=>stopAcquaintanceMedia(runtime.current,'idle',true),
     isConnected:()=>Boolean(runtime.current?.ready&&!runtime.current.paused&&!runtime.current.ended&&((runtime.current.claritySelection||runtime.current.nativeAcquaintance||runtime.current.expressIntro)?runtime.current.clarityRelay?.snapshot().canSendAudio:runtime.current.socket?.readyState===WebSocket.OPEN)),
     hasLiveSession:()=>Boolean(runtime.current?.paused||runtime.current&&!runtime.current.ended),
