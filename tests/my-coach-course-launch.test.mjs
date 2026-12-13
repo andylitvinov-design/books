@@ -637,6 +637,9 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{!smartStartSelected&&nativeOwner\?'hh-profile-live-voice-notice'/)
  assert.match(greeting.slice(quick,legacy),/id="hh-profile-live-voice-notice"[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  const approved=greeting.slice(quick,legacy)
+ const smartConsent=approved.indexOf('data-smart-start-entry-consent')
+ assert.ok(smartConsent>approved.indexOf('data-coach-quick-goal'))
+ assert.match(approved,/id="hh-smart-start-entry-consent"[^>]*><input type="checkbox"/)
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)
@@ -810,7 +813,9 @@ test('immersive quick profile preserves the archived greeting and independent co
  assert.doesNotMatch(gate,/className=\{styles.profilePlayTime\}/)
  assert.match(gate,/data-coach-profile-chat[^>]*onClick=\{event=>startQuickFormat\(event.nativeEvent.isTrusted\)\}/)
  assert.match(gate,/selectedId=\{quickEntry\?\.id\} selectedSessionId=\{quickSession\?\.id\} onChoose=\{chooseQuickFormat\}/)
- assert.match(gate,/if\(\['express-coaching','life-coaching'\]\.includes\(quickEntry\?\.id\)\)router\.push\(quickHref\)/)
+ assert.match(gate,/if\(quickEntry\?\.id==='express-coaching'\)router\.push\(quickHref\)/)
+ assert.match(gate,/openNativeVoice\('clarity',selectedTopic,true\)/)
+ assert.match(gate,/chooseSession\(selectedTopic,\{portraitLife:true,startVoice:true\},mainEntry\)/)
  const menu=read('components/my-coach-session-menu.jsx')
  assert.match(menu,/data-coach-session-option-choose[^>]*disabled=\{!href\}/)
  assert.match(menu,/onChoose\(id,session\.id\);close\(true\)/)
@@ -1018,4 +1023,49 @@ test('portrait Chat only resolves registered conversation routes across current 
  assert.match(voice,/analysisSelection=\{selection\}/)
  assert.match(voice,/canStart=\{canVoice&&snapshot.saved===true\}/)
  assert.match(read('components/coaching-intake-form.tsx'),/if\(expressMode&&!expressVoiceFinished\)return <ExpressAnalysisVoicePanel/)
+})
+
+test('Life Coaching portrait Chat starts the exact admitted voice on its first trusted tap',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const actual=greeting.slice(greeting.indexOf(' function startQuickFormat('),greeting.indexOf(' const quickCourseChooser='))
+ for(const lang of ['ru','en','es'])for(const personaId of PUBLIC_COACH_RAIL_IDS){
+  const calls=[]
+  const mainEntry={kind:'new'}
+  const href='/'+lang+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity&start=life-coaching'
+  const scope={quickEntry:{id:'life-coaching'},quickHref:href,quickSession:null,
+   entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+   entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:true,accountId:'owner',
+   launchIntent:{kind:'session'},mainEntry,primaryDisabled:false,nativeClarityEntry:true,
+   selectedTopic:'clarity_day_1',clarityPreparationFailed:false,readyForLive:false,
+   checkingLabel:'checking',gateError:'error',setPrimaryNotice:v=>calls.push(['notice',v]),
+   courseLookup:{retry:()=>calls.push(['retry'])},prepareClarityRef:{current:(...args)=>calls.push(['prepare',...args])},
+   openNativeVoice:(...args)=>{calls.push(['native',...args]);return true},
+   chooseSession:(...args)=>calls.push(['private',...args]),router:{push:v=>calls.push(['route',v])}}
+  const run=(overrides={},trusted=true)=>{
+   calls.length=0
+   const state={...scope,...overrides}
+   Function(...Object.keys(state),actual+'\nreturn startQuickFormat')(...Object.values(state))(trusted)
+   return calls.slice()
+  }
+  assert.deepEqual(run(),[['native','clarity','clarity_day_1',true]])
+  assert.deepEqual(run({selectedTopic:'clarity_day_2'}),[['native','clarity','clarity_day_2',true]])
+  assert.deepEqual(run({nativeClarityEntry:false,readyForLive:true}),[['private','clarity_day_1',{portraitLife:true,startVoice:true},mainEntry]])
+  assert.deepEqual(run({nativeClarityEntry:false,readyForLive:false}),[['route',href]])
+  assert.deepEqual(run({accountSaving:false,accountId:null}),[['route',href]])
+  assert.deepEqual(run({mainEntry:{kind:'resume'}}),[['route',href]])
+  assert.deepEqual(run({mainEntry:{kind:'route'}}),[['route',href]])
+  assert.deepEqual(run({launchIntent:{kind:'completed'},mainEntry:null}),[['route',href]])
+  assert.deepEqual(run({launchIntent:{kind:'lookup',status:'loading'},mainEntry:null}),[['notice','checking']])
+  assert.deepEqual(run({launchIntent:{kind:'lookup',status:'error'},mainEntry:null}),[['retry']])
+  assert.deepEqual(run({primaryDisabled:true}),[['notice','checking']])
+  assert.deepEqual(run({nativeClarityEntry:false,clarityPreparationFailed:true}),[['prepare','clarity_day_1',{retry:true}]])
+  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}},{entryRecoveryVisible:true},{nativeOwnerPending:true},{quickHref:null}])assert.deepEqual(run(blocked),[])
+  assert.deepEqual(run({},false),[])
+ }
+ // No private microphone request can be smuggled through a route or a
+ // different selected entry. The existing prepared-session gate remains.
+ assert.match(greeting,/const portraitLifeTap=options\?\.portraitLife===true&&options\.startVoice===true&&quickLanding&&accountSaving&&/)
+ assert.match(greeting,/readyForLive&&!primaryDisabled&&quickEntry\?\.id==='life-coaching'&&id===selectedTopic/)
+ assert.match(greeting,/selectedEntry===mainEntry&&mainEntry\?\.kind==='new'/)
+ assert.match(greeting,/data-coach-profile-private-live-voice-notice>\{liveNotice\}/)
 })
