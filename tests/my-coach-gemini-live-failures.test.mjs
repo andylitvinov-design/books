@@ -518,7 +518,8 @@ test('greeting swipe follows public rail in both directions, ignores vertical, s
 test('greeting navigation cancels old audio before switching and never starts Live',()=>{
  const gate=load('components/my-coach-greeting-gate.jsx')
  const navigation=gate.slice(gate.indexOf('function switchCoach('),gate.indexOf('function beginSwipe('))
- assert.ok(navigation.includes('greetingCoachNeighbor(PUBLIC_COACH_RAIL_IDS,personaId,direction)'))
+ assert.ok(navigation.includes('portraitFeed?categoryRoster(nextCategory,nextMode):PUBLIC_COACH_RAIL_IDS'))
+ assert.ok(navigation.includes('greetingCoachNeighbor(roster,personaId,direction)'))
  assert.ok(navigation.includes('clarityCoachHref(coachSessionHref(lang,nextId),clarityDay,courseRunId)'))
  assert.ok(navigation.indexOf('audioRun.current++')<navigation.indexOf('player.current?.cancel?.()'))
  assert.ok(navigation.indexOf('player.current?.cancel?.()')<navigation.indexOf('router.push('))
