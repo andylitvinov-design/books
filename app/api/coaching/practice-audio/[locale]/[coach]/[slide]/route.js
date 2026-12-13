@@ -1,4 +1,4 @@
-import {resolveDreamNarration,DREAM_RECORDED_VOICE_VERSION} from '@/lib/coaching/new-year-dream-guidance.mjs'
+import {resolveScenarioModuleNarration} from '@/lib/coaching/scenario-module-catalog.mjs'
 import {COACH_MEDITATION_VOICE_VERSION} from '@/lib/coaching/coach-live-voice-profiles.mjs'
 import {NextResponse} from 'next/server'
 import {createHash} from 'node:crypto'
@@ -34,12 +34,12 @@ export async function GET(request,{params}){
   const {locale,coach,slide}=await params
   const url=new URL(request.url),edition=url.searchParams.get('edition')
   if(url.searchParams.size!==1||url.searchParams.getAll('edition').length!==1)throw new AppError('PRACTICE_AUDIO_INVALID',400)
-  const dream=resolveDreamNarration(locale,coach,slide,edition)
+  const dream=resolveScenarioModuleNarration(locale,coach,slide,edition)
   const practice=dream?null:expressSessionPractice(locale,coach)
   if(!dream&&(!practice||edition!==practice.edition))throw new AppError('PRACTICE_AUDIO_INVALID',400)
   const item=dream?{instruction:dream.text}:practice.slides.find(s=>s.id===slide),voiceName=approvedGeminiVoice(coach,locale)
   if(!item||!voiceName||dream&&dream.voiceName!==voiceName)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
-  const version=(dream?'dream-practice-v1-':'practice-v1-')+createHash('sha256').update(JSON.stringify([edition,locale,coach,slide,voiceName,item.instruction,...(dream?[COACH_MEDITATION_VOICE_VERSION,DREAM_RECORDED_VOICE_VERSION]:[])])).digest('hex')
+  const version=(dream?dream.cachePrefix:'practice-v1-')+createHash('sha256').update(JSON.stringify([edition,locale,coach,slide,voiceName,item.instruction,...(dream?[COACH_MEDITATION_VOICE_VERSION,dream.narrationVersion]:[])])).digest('hex')
   const config=getAppConfig()
   const cached=await readSavedCoachGreeting(config,coach,locale,fetch,request.headers.get('range'),version)
   if(cached)return storedResponse(cached)

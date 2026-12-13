@@ -33,7 +33,7 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
   if(!Renderer||!COACH_COMPARISON_LOCALES.includes(locale))notFound()
   const query=await searchParams,coach=normalizeLaunchCoach(query?.coach)
   if(query?.coach!==undefined&&query.coach!==coach)notFound()
-  return <Renderer key={scenario.release+':'+locale+':'+coach} locale={locale} coachId={coach}/>
+  return <Renderer key={scenario.release+':'+locale+':'+coach} locale={locale} coachId={coach} scenarioId={scenario.id}/>
  }
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)notFound()

@@ -31,7 +31,7 @@ export default function MyCoachSessionMenu({lang,title,className,triggerClassNam
       <div className={styles.scroll}>
         {entries.map(entry=>{
           const {id,href,status,description}=entry
-          const Icon=icons[id]||GraduationCap,isExpanded=expanded===id,detailsId=panelId+'-'+id
+          const Icon=icons[id]||(entry.execution==='local-authored-guidance'?Sparkles:GraduationCap),isExpanded=expanded===id,detailsId=panelId+'-'+id
           const selected=selectedId===id,grouped=entry.sessions?.length>1
           const display=compactCoachMenuDisplay(lang,entry)
           const choose=()=>{if(!href)return;if(grouped){setExpanded(id);return}onChoose(id,entry.sessions?.[0]?.id||null);close(true)}

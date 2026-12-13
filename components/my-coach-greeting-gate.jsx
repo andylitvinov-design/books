@@ -315,7 +315,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const {entry:quickEntry,session:quickSession}=resolveCoachPresentationFormat(quickEntries,selectedPresentationFormat)
  const smartStartSelected=quickEntry?.id===DEFAULT_COACH_PRESENTATION_FORMAT
  const settingsMode=smartStartSelected?'balanced':expressIntent||program==='anti-stress'||['express-relax','advanced-anti-stress'].includes(quickEntry?.id)?'relax':program==='acquaintance'?'balanced':selectedTopic?coachSkillsModeForCourse(selectedTopic):['goal','clarity'].includes(program)?'money':'balanced'
- const guidedSelected=quickEntry?.id==='new-year-dream-session'
+ const guidedSelected=quickEntry?.execution==='local-authored-guidance'
  const quickHref=smartStartSelected?quickEntry?.href:guidedSelected?portraitCoachGuidedHref({locale:lang,coachId:personaId,entry:quickEntry}):portraitCoachChatHref({locale:lang,coachId:personaId,entry:quickEntry,session:quickSession,relaxHref:expressRelaxSessionHref(lang,personaId)})
  // A generic introductory URL is not an Express Coaching request. Only an
  // explicit source/format may influence the Smart Start recommendation.
@@ -819,7 +819,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  function startQuickFormat(trusted){
    if(!trusted||!quickHref||entryPending||gate.busy||chosen.current||switching.current)return
    if(quickEntry?.id==='smart-start'){openSmartStart();return}
-   if(quickEntry?.id==='new-year-dream-session'){router.push(quickHref);return}
+   if(quickEntry?.execution==='local-authored-guidance'){router.push(quickHref);return}
    if(quickEntry?.id==='express-relax'){void openRelax(trusted,true);return}
    if(quickSession){selectModule(quickSession,trusted);return}
    // Only the canonical voice-first analysis or Life session can navigate
