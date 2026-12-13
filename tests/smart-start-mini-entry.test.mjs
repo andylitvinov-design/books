@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {COACH_CREDIT_TARIFF,coachCreditTariff,coachCatalogCreditTariff,coachCreditMonthlyOffer,coachCreditLabel,coachCreditCourseLabel,applyCoachCreditCatalogPricing} from '../lib/coaching/coach-credit-tariff.mjs';
+import {COACH_CREDIT_TARIFF,coachCreditTariff,coachCreditMonthlyOffer,coachCreditLabel,coachCreditCourseLabel,applyCoachCreditCatalogPricing} from '../lib/coaching/coach-credit-tariff.mjs';
 import {smartStartFullEntries,smartStartProgramTree,smartStartTreeInstruction} from '../lib/coaching/scenario-modules/smart-start-program-tree.mjs';
 import {SMART_START_DESCRIPTOR,smartStartHistory,createSmartStart,smartStartCopy,smartStartInstruction,smartStartOffers,smartStartTransition,smartStartArchiveHistory,smartStartNavigationOptions,smartStartTextSelection} from '../lib/coaching/scenario-modules/smart-start.mjs';
 function runCases(){
