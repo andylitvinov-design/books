@@ -127,7 +127,7 @@ test('portrait picker shows localized whole-course pricing without enabling held
  for(const lang of ['en','ru','es']){
   const rows=coachCourseMenuEntries(lang,'harry',getVisibleCoachPrograms(lang).programs)
   const displays=rows.map(row=>compactCoachMenuDisplay(lang,row))
-  for(const i of [0,1,3]){
+  for(const i of [0,1,3,4]){
    assert.equal(displays[i].estimated,false)
    assert.equal(displays[i].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
    assert.equal(displays[i].duration,rows[i].summary.split(' · ').slice(0,2).join(' · '))
@@ -136,10 +136,10 @@ test('portrait picker shows localized whole-course pricing without enabling held
   assert.equal(displays[2].price,displays[1].price)
   assert.ok(rows[2].status)
   assert.equal(rows[2].href,null)
-  for(const i of [4,5]){
+  for(const i of [5]){
    assert.equal(displays[i].estimated,true)
    assert.equal(displays[i].price,rows[i].program.price)
-   const amount=i===4?10:20
+   const amount=20
    assert.equal(displays[i].price,new Intl.NumberFormat(lang==='en'?'en-IE':lang,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(amount))
    assert.doesNotMatch(displays[i].priceNote,/[$€]/)
    assert.ok(rows[i].status)
