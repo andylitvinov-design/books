@@ -1307,7 +1307,7 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  assert.ok(button)
  assert.match(button,/onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
  assert.match(button,/aria-describedby=\{!smartStartSelected&&nativeOwner\?'hh-profile-live-voice-notice'/)
- assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
+ assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&!disclosedModuleId&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
  const dispatcher=source.split(' function startQuickFormat(trusted){')[1]?.split(' const quickCourseChooser=')[0]
  assert.ok(dispatcher)
  const calls=[]

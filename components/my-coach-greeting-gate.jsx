@@ -1,5 +1,6 @@
 'use client'
 import {coachProfileHref,coachPresentationHref,coachPresentationFormat,resolveCoachPresentationFormat,DEFAULT_COACH_PRESENTATION_FORMAT} from '@/lib/coaching/coach-profile-navigation.mjs'
+import {standardVoiceNoticeVisible} from '@/lib/coaching/standard-voice-gesture.mjs'
 import {standardScenarioTopic,STANDARD_SCENARIO_SECONDS,isStandardScenarioGroup} from '@/lib/coaching/standard-scenario-public.mjs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '@/lib/coaching/clarity-scenario-releases/active.mjs'
 import {BASIC_GOAL_MEASURED_RELEASE} from '@/lib/coaching/basic-coaching-measurements.mjs'
@@ -721,7 +722,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    // consent to eligible voice. Restored navigation carries intent only.
    const started=onStart?.({kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options?.startVoice===true,
      liveConsent:options?.startVoice===true&&readyForLive&&id===selectedTopic,...(moduleTap?{autoEnterModule:true,
-       standardVoiceTap:options.startVoice===true&&id===disclosedModuleId}:{})})
+       standardVoiceTap:options.startVoice===true&&id===disclosedModuleId&&
+         standardVoiceNoticeVisible(document.getElementById(modularScenario?'hh-direct-module-voice':'hh-profile-live-voice-notice'))}:{})})
    if(started===false||started==='pending'){
      chosen.current=false
      if(started===false)setPrimaryNotice(gateError)
@@ -910,9 +912,12 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          <div className={styles.coachName}>{profilePresentation?<div className={styles.profileIdentityRow} data-coach-profile-identity-row>
            <div className={styles.profileIdentity}>{profileFavoriteAvailable&&<a key={personaId} href={coachProfileHref(pageLocale,personaId,expressIntent?'express-relax':selectedPresentationFormat)} className={styles.profileAvatar} data-coach-profile-avatar aria-label={identityProfileLabel}><span aria-hidden="true">{label.slice(0,1)}</span><img src={profileAvatar} alt="" width={48} height={48} loading="lazy" decoding="async" fetchPriority="low" onError={event=>{event.currentTarget.hidden=true}}/></a>}<h2>{profilePresentation&&profileFavoriteAvailable?<a href={coachProfileHref(pageLocale,personaId,expressIntent?'express-relax':selectedPresentationFormat)} style={{color:'inherit'}} aria-label={label+' · '+({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[lang]}>{label}</a>:label}</h2></div>
            {greetingPlay}
-         </div>:<h2>{label}</h2>}<p>{localCoachText(persona?.role,lang)}</p>{profilePresentation&&<p className={styles.profileDescription}>{localCoachText(persona?.description,lang)}</p>}</div>
-         {profilePresentation&&<div className={styles.profileTopics} aria-label={profileUi.topicsLabel}>{profileTopics.map(id=><span key={id}>{profileUi.topics[id]}</span>)}</div>}
+         </div>:<h2>{label}</h2>}<p>{localCoachText(persona?.role,lang)}</p>{profilePresentation&&!disclosedModuleId&&<p className={styles.profileDescription}>{localCoachText(persona?.description,lang)}</p>}</div>
+         {profilePresentation&&!disclosedModuleId&&<div className={styles.profileTopics} aria-label={profileUi.topicsLabel}>{profileTopics.map(id=><span key={id}>{profileUi.topics[id]}</span>)}</div>}
          {quickLanding&&<>
+           {disclosedModuleId&&<p className={styles.moduleConsent} id="hh-profile-live-voice-notice">{lang==='ru'?
+             '18+ · Нажимая «Чат», вы разрешаете включить микрофон. Gemini Free может использовать аудио для обучения. Только вымышленные примеры без личных данных. Черновик в кабинете.':
+             '18+ · Tap Chat to allow microphone access. Gemini Free may use audio for training. Use fictional examples only, without personal data. Drafts are saved in your account.'}</p>}
            <div className={styles.profileBottom} data-coach-profile-bottom>
              {quickCourseChooser}
              {accessError&&!smartStartSelected?
@@ -937,7 +942,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
             {nativeOwner&&<p className={styles.entryVoiceNotice} id="hh-quick-native-voice" data-coach-quick-voice-notice>{nativeVoiceStartNotice(lang,personaId)}</p>}
             {readyForLive&&!nativeOwner&&<p className={styles.entryVoiceNotice} id="hh-quick-course-voice">{liveNotice}</p>}
           </div>}
-          {quickLanding&&nativeOwner&&!smartStartSelected&&<details className={styles.entryVoiceNotice}><summary id="hh-profile-live-voice-notice">{disclosedModuleId?standardVoiceNotice:lang==='ru'?'18+ · При запуске голоса используется Google Gemini Free (возможно обучение), черновик в Daybook. Без личных данных.':'18+ · Live voice uses Google Gemini Free (may train models), draft in Daybook. No personal data.'}</summary><p>{nativeVoiceStartNotice(lang,personaId)}</p></details>}
+          {quickLanding&&nativeOwner&&!smartStartSelected&&!disclosedModuleId&&<details className={styles.entryVoiceNotice}><summary id="hh-profile-live-voice-notice">{lang==='ru'?'18+ · При запуске голоса используется Google Gemini Free (возможно обучение), черновик в Daybook. Без личных данных.':'18+ · Live voice uses Google Gemini Free (may train models), draft in Daybook. No personal data.'}</summary><p>{nativeVoiceStartNotice(lang,personaId)}</p></details>}
            {quickLanding&&quickEntry?.id==='life-coaching'&&readyForLive&&!nativeOwner&&<p className={styles.entryVoiceNotice} data-coach-profile-private-live-voice-notice>{liveNotice}</p>}
            {smartStartAllowed&&smartStartVoiceAllowed&&(quickLanding||greetingStarted)&&<label className={styles.entryVoiceNotice} data-smart-start-entry-consent id="hh-smart-start-entry-consent" style={{display:'flex',alignItems:'flex-start',gap:8}}><input type="checkbox" style={{flex:'none',width:20,height:20}} checked={smartStartConsentKey===smartStartKey} onChange={event=>{if(event.nativeEvent.isTrusted)setSmartStartConsentKey(event.target.checked?smartStartKey:null)}}/><span>{smartGuideLabels(lang).notice} {smartGuideLabels(lang).voiceInfo}</span></label>}
           {!expressIntent&&!quickLanding&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>

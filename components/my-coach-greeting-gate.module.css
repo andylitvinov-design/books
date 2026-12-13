@@ -623,3 +623,6 @@
 .smartStartSession .topicChoice{justify-content:space-between;box-sizing:border-box;background:#fffcf7;border:1px solid #e9dfd1;border-radius:15px}
 .smartStartSession .smartStartPrimary{border:0;border-radius:13px;min-height:48px;background:#155647;color:#fffdf5;font:650 16px/1.3 system-ui;padding:12px;cursor:pointer;overflow-wrap:anywhere}
 .smartStartSession [data-my-coach-voice] button{min-height:52px}
+
+.moduleConsent{margin:0;padding:7px 10px;background:#11261fee;color:#fff9ed;font:500 12px/1.34 system-ui;text-align:start;border-radius:13px;overflow-wrap:anywhere}
+.cinema[data-coach-profile-v2='true'][data-expanded='false']:has(.moduleConsent) .portraitSpace{height:max(145px,calc(var(--hh-coach-profile-height) - 430px))}

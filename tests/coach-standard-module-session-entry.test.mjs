@@ -85,7 +85,7 @@ test('silent output is single-use, bounded and cannot cross a session, account o
    const env={window:{...target,AudioContext:MockAudio},document:{...target,visibilityState:'visible'},
      navigator:{mediaDevices:{getUserMedia:()=>assert.fail('recovery must not request the microphone')}},
      setTimeout:fn=>events.set('timeout',fn),clearTimeout:()=>events.delete('timeout')}
-   const prime=runInNewContext(source.replace('export function','function')+'\nprimeStandardVoiceOutput',env)
+   const prime=runInNewContext(source.replaceAll('export function','function')+'\nprimeStandardVoiceOutput',env)
    assert.equal(prime({...scope,locale:'es'}),null)
    const handle=prime(scope)
    if(change==='hide')events.get('visibilitychange')()
@@ -141,4 +141,21 @@ test('a disclosed standard tap survives only its own fresh confirmation, never a
    assert.deepEqual(events,trusted?['confirm','quiet']:['prime','confirm','voice','release'])
   }
  }
+})
+
+test('Chat discloses mic and training before the button and cannot use a hidden notice as consent',async()=>{
+ const {standardVoiceNoticeVisible}=await import('../lib/coaching/standard-voice-gesture.mjs')
+ assert.match(gate,/disclosedModuleId&&<p className=\{styles.moduleConsent\} id="hh-profile-live-voice-notice">[\s\S]*?«Чат»[\s\S]*?микрофон[\s\S]*?Gemini Free[\s\S]*?Tap Chat[\s\S]*?microphone[\s\S]*?training[\s\S]*?data-coach-profile-bottom[\s\S]*?data-coach-profile-chat/)
+ const rect={left:8,right:312,width:304,top:405,bottom:499,height:94}
+ const doc={visibilityState:'visible',documentElement:{clientHeight:568,clientWidth:320},elementFromPoint:()=>notice}
+ const notice={ownerDocument:doc,getBoundingClientRect:()=>rect,contains:el=>el===notice}
+ assert.equal(standardVoiceNoticeVisible(notice),true)
+ assert.equal(standardVoiceNoticeVisible(null),false)
+ for(const change of [{top:-1},{bottom:569},{right:321},{height:0}]){
+   assert.equal(standardVoiceNoticeVisible({...notice,getBoundingClientRect:()=>({...rect,...change})}),false)
+ }
+ doc.elementFromPoint=(x,y)=>y<450?notice:null
+ assert.equal(standardVoiceNoticeVisible(notice),false)
+ doc.visibilityState='hidden'
+ assert.equal(standardVoiceNoticeVisible(notice),false)
 })
