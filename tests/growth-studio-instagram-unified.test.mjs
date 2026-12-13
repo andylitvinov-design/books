@@ -115,3 +115,32 @@ test('Carmen is pinned to her exact Unified Login handle, never a legacy or pers
  assert.equal(result.targetId,'carmen_freelife')
  assert.equal(result.instagramAccountId,'444444')
 })
+
+test('English destinations stay isolated and cannot start OAuth until their unique Meta IDs are configured',async()=>{
+ const actor={id:'owner',claims:{session_id:'session'}}
+ let attempts=0
+ const rc=async()=>{attempts++;return Response.json({result:'OK'})}
+ const wrong={...env,META_UNIFIED_CARMEN_EN_ACCOUNT_ID:'444444',META_UNIFIED_MYLIFE_EN_ACCOUNT_ID:'444444'}
+ for(const [targetId,expectedUsername,flag] of [
+  ['carmen_aicoach','carmen.aicoach','META_UNIFIED_CARMEN_EN_ACCOUNT_ID'],
+  ['mylife_aicoach','mylife.aicoach','META_UNIFIED_MYLIFE_EN_ACCOUNT_ID'],
+ ]){
+  assert.equal(UNIFIED_ACCOUNT_TARGETS[targetId].handle,expectedUsername)
+  assert.equal(Object.hasOwn(META_ACCOUNT_TARGETS,targetId),false)
+  for(const config of [env,wrong]){
+   const mocked=graph({name:expectedUsername})
+   await assert.rejects(createUnifiedStore({env:config,fetchFn:rc}).start(targetId,actor),{code:'instagram_unified_account_not_verified'})
+   await assert.rejects(exchangeUnifiedCode({code:'example',targetId,expectedUsername,env:config,fetchFn:mocked.fetchFn,now:now()}),{code:'instagram_unified_account_not_verified'})
+   assert.equal(mocked.calls.length,0)
+  }
+  const config={...env,[flag]:'444444'}
+  const other=targetId==='carmen_aicoach'?'mylife.aicoach':'carmen.aicoach'
+  await assert.rejects(exchangeUnifiedCode({code:'example',targetId,expectedUsername,env:config,fetchFn:graph({name:other}).fetchFn,now:now()}),{code:'instagram_unified_identity_mismatch'})
+  const grant=await exchangeUnifiedCode({code:'example',targetId,expectedUsername,env:config,fetchFn:graph({name:expectedUsername}).fetchFn,now:now()})
+  assert.equal(grant.username,expectedUsername)
+ }
+ assert.equal(attempts,0)
+ const ru=await createUnifiedStore({env,fetchFn:rc}).status('carmen_freelife')
+ assert.deepEqual(ru,{targetId:'carmen_freelife',expiresAt:null})
+ assert.equal(attempts,0)
+})
