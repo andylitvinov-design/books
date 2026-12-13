@@ -1,5 +1,5 @@
 'use client'
-import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
+import {coachProfileHref,coachPresentationHref,coachPresentationFormat,resolveCoachPresentationFormat} from '@/lib/coaching/coach-profile-navigation.mjs'
 import {standardScenarioTopic,STANDARD_SCENARIO_SECONDS,isStandardScenarioGroup} from '@/lib/coaching/standard-scenario-public.mjs'
 import {expressTimingForCoach} from '@/lib/coaching/express-dialogue-timing.mjs'
 import {clarityCourseId,clarityCourseDay,clarityCoachHref,CLARITY_COURSE_GROUP,CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
@@ -171,7 +171,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const router=useRouter(),query=useSearchParams()
  const persona=getCoachPersona(personaId)
  const expressIntent=query?.get('expressRelax')===personaId&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId?expressRelaxCompletion(personaId):null
- const [browsedProgram,setProgram]=useState(()=>clarityDay||courseRunId?'clarity':businessDaybookCoachSession(initialBusinessCourseId)?'goal':canonicalCoachCourseId(query?.get('greetingProgram'))||'clarity')
+ const [browsedProgram,setProgram]=useState(()=>clarityDay||courseRunId?'clarity':businessDaybookCoachSession(initialBusinessCourseId)?'goal':canonicalCoachCourseId(query?.get('greetingProgram'))||(expressIntent?'express-relax':'clarity'))
  const program=goalTopic?'goal':browsedProgram
  const {course,copy:launchCopy}=getCoachCourseLaunch(lang,program)
  const modularScenario=standardScenarioTopic(goalTopic?.id)
@@ -287,23 +287,27 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const directCoaching=Boolean(modularScenario||clarityDay&&courseRunId&&!goalTopic&&!businessRunId&&!initialBusinessCourseId&&query?.get('entry')==='express-coaching')
  const launchIntent=coachGreetingIntent({program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic:quickLanding?null:restoredTopic,accountSaving,lookup:courseLookup})
  const selectedTopic=launchIntent.topic
- const settingsMode=expressIntent||program==='anti-stress'?'relax':program==='acquaintance'?'balanced':selectedTopic?coachSkillsModeForCourse(selectedTopic):['goal','clarity'].includes(program)?'money':'balanced'
 
  const [quickChoice,setQuickChoice]=useState(null)
- const quickScope=personaId+':'+lang
+ const requestedFormat=quickLanding&&query?.getAll('coachFormat').length===1?coachPresentationFormat(query.get('coachFormat')):null
+ const quickScope=personaId+':'+lang+':'+(requestedFormat||'')
  const quickEntries=useMemo(()=>quickLanding?coachCourseMenuEntries(lang,personaId,getVisibleCoachPrograms(lang).programs):[],[quickLanding,lang,personaId])
  const explicitChoice=quickChoice?.scope===quickScope?quickChoice:null
- const quickEntry=explicitChoice?quickEntries.find(entry=>entry.id===explicitChoice.id):quickEntries.find(entry=>entry.id==='express-coaching'&&entry.href)||quickEntries.find(entry=>entry.href&&!entry.sessions?.length)
- const quickSession=quickEntry?.sessions?.find(session=>session.id===explicitChoice?.sessionId)||(quickEntry?.sessions?.length===1?quickEntry.sessions[0]:null)
+ const selectedPresentationFormat=explicitChoice?.sessionId||explicitChoice?.id||requestedFormat
+ const {entry:quickEntry,session:quickSession}=resolveCoachPresentationFormat(quickEntries,selectedPresentationFormat)
+ const settingsMode=expressIntent||program==='anti-stress'||['express-relax','advanced-anti-stress'].includes(quickEntry?.id)?'relax':program==='acquaintance'?'balanced':selectedTopic?coachSkillsModeForCourse(selectedTopic):['goal','clarity'].includes(program)?'money':'balanced'
  const quickHref=quickSession?.href||(!quickEntry?.sessions?.length?quickEntry?.href:null)
  // Keep discovery URLs separate from the live Talk action. Unreleased or
  // unbound courses retain their existing information/analysis entry instead.
  const quickActionLabel=quickEntry?.id==='express-relax'||quickSession?profileUi.talk:quickEntry?.id==='express-coaching'?({ru:'Начать анализ',en:'Start analysis',es:'Iniciar análisis'})[lang]:({ru:'Подробнее',en:'Details',es:'Detalles'})[lang]
- const quickTitle=quickSession?.title||quickEntry?.title||({ru:'Экспресс-коучинг',en:'Express Coaching',es:'Coaching exprés'})[lang]
+ const quickTitle=quickSession?.title||quickEntry?.title||(!quickLanding?({ru:'Экспресс-коучинг',en:'Express Coaching',es:'Coaching exprés'})[lang]:selectedPresentationFormat?({ru:'Формат недоступен',en:'Format unavailable',es:'Formato no disponible'})[lang]:({ru:'Экспресс-релакс',en:'Express Relax',es:'Relax exprés'})[lang])
  function chooseQuickFormat(id,sessionId){
    const entry=quickEntries.find(item=>item.id===id)
    if(!entry?.href||(entry.sessions?.length&&!entry.sessions.some(session=>session.id===sessionId)))return
    setQuickChoice({scope:quickScope,id,sessionId})
+   const current=window.location.pathname+window.location.search+window.location.hash
+   const destination=coachPresentationHref(current,sessionId||id)
+   if(destination!==current)window.history.replaceState(window.history.state,'',destination)
  }
  // Only explicit sequential Express or exact bound Clarity sessions offer a private pre-session review.
  const reviewCoachId=expressIntent?.position>1?personaId:null
@@ -438,6 +442,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    url.searchParams.set('greetingProgram',id)
    url.searchParams.delete('businessCourse')
    url.searchParams.delete('greetingTopic')
+   url.searchParams.delete('expressRelax')
+   url.searchParams.delete('coachFormat')
    window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash)
  }
  function switchCoach(direction){
@@ -456,14 +462,20 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    // Existing route remounts MyCoachLiveDialogue by persona ID. Do not start Live here.
    if(goalTopic)router.push(goalCoachHref(href,goalTopic.id))
    else if(businessLesson)router.push(href+'&businessCourse='+encodeURIComponent(businessLesson.id)+'&businessRunId='+encodeURIComponent(businessRunId))
+   else if(expressIntent){
+     const next=new URL(href,window.location.origin)
+     if(expressRelaxCompletion(nextId))next.searchParams.set('expressRelax',nextId)
+     else next.searchParams.set('coachFormat','express-relax')
+     router.push(next.pathname+next.search)
+   }
    else if(quickLanding){
-     // Keep both approved public presentation entry forms on the four-action layout.
+     // Keep the public presentation and its selected format on coach switches.
      const next=new URL(href,window.location.origin)
      if(catalogIntroEntry){
        next.searchParams.set('greetingProgram','clarity')
        next.searchParams.set('greetingTopic',INTRODUCTORY_COACH_SESSION_ID)
      }
-     const destination=next.pathname+next.search
+     const destination=coachPresentationHref(next.pathname+next.search,selectedPresentationFormat)
      router.push(isCoachFeedOrigin(window.location.pathname+window.location.search+window.location.hash)?coachFeedProfileHref(destination):destination)
    }
    else {
@@ -753,7 +765,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        </div>
        <fieldset className={styles.overlay} disabled={!playerReady} aria-label={label}>
          <div className={styles.coachName}>{profilePresentation?<div className={styles.profileIdentityRow} data-coach-profile-identity-row>
-           <div className={styles.profileIdentity}>{profileFavoriteAvailable&&<a key={personaId} href={coachProfileHref(pageLocale,personaId)} className={styles.profileAvatar} data-coach-profile-avatar aria-label={identityProfileLabel}><span aria-hidden="true">{label.slice(0,1)}</span><img src={profileAvatar} alt="" width={48} height={48} loading="lazy" decoding="async" fetchPriority="low" onError={event=>{event.currentTarget.hidden=true}}/></a>}<h2>{profilePresentation&&profileFavoriteAvailable?<a href={coachProfileHref(pageLocale,personaId)} style={{color:'inherit'}} aria-label={label+' · '+({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[lang]}>{label}</a>:label}</h2></div>
+           <div className={styles.profileIdentity}>{profileFavoriteAvailable&&<a key={personaId} href={coachProfileHref(pageLocale,personaId,expressIntent?'express-relax':selectedPresentationFormat)} className={styles.profileAvatar} data-coach-profile-avatar aria-label={identityProfileLabel}><span aria-hidden="true">{label.slice(0,1)}</span><img src={profileAvatar} alt="" width={48} height={48} loading="lazy" decoding="async" fetchPriority="low" onError={event=>{event.currentTarget.hidden=true}}/></a>}<h2>{profilePresentation&&profileFavoriteAvailable?<a href={coachProfileHref(pageLocale,personaId,expressIntent?'express-relax':selectedPresentationFormat)} style={{color:'inherit'}} aria-label={label+' · '+({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[lang]}>{label}</a>:label}</h2></div>
            {greetingPlay}
          </div>:<h2>{label}</h2>}<p>{localCoachText(persona?.role,lang)}</p>{profilePresentation&&<p className={styles.profileDescription}>{localCoachText(persona?.description,lang)}</p>}</div>
          {profilePresentation&&<div className={styles.profileTopics} aria-label={profileUi.topicsLabel}>{profileTopics.map(id=><span key={id}>{profileUi.topics[id]}</span>)}</div>}
@@ -762,7 +774,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
              {quickCourseChooser}
              {accessError?
                <button type="button" className={styles.profileTalk} data-coach-access-retry onClick={onRetryAccess}>{accessRetryLabel}</button>
-               :writeOnly&&!explicitChoice?
+               :writeOnly&&!explicitChoice&&!requestedFormat?
                <button type="button" className={styles.profileTalk} data-coach-profile-chat data-coach-profile-write disabled={entryPending||gate.busy||relaxBusy} onClick={()=>launchAcquaintance(false,true)}><MessageCircle size={23} aria-hidden="true"/><span>{({ru:'Написать',en:'Text chat',es:'Escribir'})[lang]}</span></button>
                :<button type="button" className={styles.profileTalk} data-coach-profile-chat data-coach-selected-format={quickEntry?.id} disabled={!quickHref||entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-describedby={nativeOwner?'hh-profile-live-voice-notice':undefined} onClick={event=>startQuickFormat(event.nativeEvent.isTrusted)}><MessageCircle size={23} aria-hidden="true"/><span>{quickActionLabel}</span></button>}
            </div>

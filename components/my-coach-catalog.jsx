@@ -5,7 +5,7 @@ import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
-import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
+import {coachProfileHref,coachPresentationHref,coachPresentationFormat} from '@/lib/coaching/coach-profile-navigation.mjs'
 import dynamic from 'next/dynamic'
 import { StaticPortrait } from '@/components/static-portrait'
 import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, Layers, BarChart3 } from 'lucide-react'
@@ -326,6 +326,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const {courseOptions,featuredOptions,legacyOptions,editorialPreviews=[]} = catalogData
   const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : 'express-relax')
   const [courseDirection, setCourseDirection] = useState('all')
+  // Only a choice made on this page supplies presentation context. A stored
+  // browser preference is not evidence of the current entry's intent.
+  const [sourceFormat,setSourceFormat]=useState(null)
   const [courseJoined,setCourseJoined]=useState(false)
   useEffect(() => {
     if (goalCourseId || clarityDay) return
@@ -338,6 +341,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const chooseCourse = id => {
     if (!courseOptions.some(p => p.id === id)) return
     setCourseChoice(id)
+    setSourceFormat(id)
     setCourseJoined(true)
     try { window.sessionStorage.setItem(COURSE_PREFERENCE_KEY, id) } catch { /* Choice remains in memory. */ }
   }
@@ -413,7 +417,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const editorialCount=editorialOptions.length
   const editorialCountNote=editorialCount ? ({ru:` · ${editorialCount} презентации новых коучей`,en:` · ${editorialCount} new coach introductions`,es:` · ${editorialCount} presentaciones de nuevos coaches`})[lang] : ''
   const openEditorial = id => {
-    setDirectoryView('list');setCourseDirection('all');setDirectoryMode('ai');setSearch('');setTopic('all');setOnlyFavorites(false);setPaceFilter('any')
+    setDirectoryView('list');setCourseDirection('all');setSourceFormat(null);setDirectoryMode('ai');setSearch('');setTopic('all');setOnlyFavorites(false);setPaceFilter('any')
     setEditorialOpenId(id);setPendingEditorialId(id)
   }
   useEffect(()=>{
@@ -434,7 +438,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const safeMethod=selectedMethod&&resolveCoachMethodId(selected.id,selectedMethod)||''
   const withCourse = href => goalCoachHref(clarityCoachHref(href,clarityDay,courseRunId),goalCourseId)
   const selectedHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))
-  const startHref = introductoryCoachHref(selectedHref)
+  const presentationFormat=goalCourseId||clarityDay?null:coachPresentationFormat(sourceFormat||(courseDirection==='love'?'erotic-fantasies':null))
+  const startHref = coachPresentationHref(introductoryCoachHref(selectedHref),presentationFormat)
   const selectedName = localCoachText(selected.name, lang)
   const followupPreview = coachStagePrompt(selected.id, 'goal', lang, safeSettings)
   // Reuse the website's service-specific, privacy-filtered messenger handoff.
@@ -453,6 +458,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     }
   }
   const selectDirection = mode => {
+    if(mode!==courseDirection)setSourceFormat(null)
     setCourseDirection(mode); setDirectoryMode('all'); setTopic('all')
     if(!coachInDirection(selected,mode)){
       const next=PUBLIC_COACH_RAIL_IDS.map(getCoachPersona).find(persona=>coachInDirection(persona,mode))
@@ -514,7 +520,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia />
           </div>
           <div className={heroStyles.stageGreeting}>
-            <h2><Link href={coachProfileHref(lang,selected.id)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+selectedName}>{selectedName}</Link></h2>
+            <h2><Link href={coachProfileHref(lang,selected.id,presentationFormat)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+selectedName}>{selectedName}</Link></h2>
             <p>{selected.id === 'mira' ? programs.mira : localCoachText(selected.role, lang)}</p>
           </div>
           {/* Session anchors load a new document for its microphone and Gemini CSP. */}
@@ -604,7 +610,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         <div className={heroStyles.benefitTiles}>
           <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
           <a href="#all-coaches" onClick={openFeed}><Sparkles size={27} aria-hidden="true" /><strong>{hw.hint}</strong></a>
-          <MyCoachExpressStart locale={lang} className="" href={selectedHref}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
+          <MyCoachExpressStart locale={lang} className="" href={coachPresentationHref(selectedHref,presentationFormat)}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
         </div>
       )}
       <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" aria-label={hw.browse}>
@@ -619,7 +625,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       {directoryView==='feed'&&<MyCoachNewsFeed locale={lang} coaches={displayedCoaches} previews={visibleEditorialPreviews} categories={categories}
         topic={topic} onTopic={setTopic} search={search} onSearch={setSearch} pace={paceFilter} onPace={setPaceFilter}
         favorites={favorites} onlyFavorites={onlyFavorites} onOnlyFavorites={setOnlyFavorites} onFavorite={toggleFavorite}
-        direction={courseDirection} onDirection={selectDirection} onEditorial={openEditorial} onList={()=>switchDirectoryView('list')}/>} 
+        direction={courseDirection} presentationFormat={presentationFormat} onDirection={selectDirection} onEditorial={openEditorial} onList={()=>switchDirectoryView('list')}/>} 
       {directoryView==='list'&&<>
       {(directoryMode === 'all' || directoryMode === 'ai') && (
         <div className={styles.controlTop}>
@@ -741,19 +747,19 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                 <span className={styles.avatarSymbol} data-palette={persona.palette}>{persona.symbol}</span>
               </div>
               <div className={styles.cardBody}>
-                <h2><Link href={coachProfileHref(lang,persona.id)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+localCoachText(persona.name,lang)}>{localCoachText(persona.name, lang)}</Link></h2>
+                <h2><Link href={coachProfileHref(lang,persona.id,presentationFormat)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+localCoachText(persona.name,lang)}>{localCoachText(persona.name, lang)}</Link></h2>
                 <p className={styles.role}>{localCoachText(persona.role, lang)}</p>
                 <div className={styles.cardTags}>
                   <span>{categories[persona.topic]}</span>
                   {persona.related.slice(0, 2).map(tag => <span key={tag}>{categories[tag]}</span>)}
                 </div>
                 <p className={styles.cardMeta}><Sparkles size={13} aria-hidden="true" /> {d.aiPersona} <span aria-hidden="true">·</span> {d.language}</p>
-                <Link href={coachProfileHref(lang,persona.id)} prefetch={false} style={{display:'inline-flex',alignItems:'center',minHeight:44,fontWeight:700,textDecoration:'underline',color:'inherit'}}>{t.profile} <ArrowRight size={14}/></Link>
+                <Link href={coachProfileHref(lang,persona.id,presentationFormat)} prefetch={false} style={{display:'inline-flex',alignItems:'center',minHeight:44,fontWeight:700,textDecoration:'underline',color:'inherit'}}>{t.profile} <ArrowRight size={14}/></Link>
                 <div className={styles.cardFooter}>
                   <button type="button" className={styles.viewProfile} onClick={() => choose(persona.id)}
                     aria-expanded={isExpanded} aria-controls={'my-coach-profile-' + persona.id}>{d.showProfile}</button>
                   <MyCoachExpressStart locale={lang} className={styles.cardButton}
-                    href={introductoryCoachHref(withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id))))}>
+                    href={coachPresentationHref(introductoryCoachHref(withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id)))),presentationFormat)}>
                     {d.startNow}<ArrowRight size={16} aria-hidden="true" /></MyCoachExpressStart>
                 </div>
               </div>
