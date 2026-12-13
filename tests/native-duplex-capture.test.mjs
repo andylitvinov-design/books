@@ -34,6 +34,26 @@ test('late mobile speaker feedback remains protected and correlated through the 
  assert.equal(ref.recent(1.4),true)
  assert.equal(ref.recent(1.66),false)
 })
+for(const caller of [false,true])test('silent microphone before delayed room reflections, caller='+caller,()=>{
+ const ref=new GeminiLiveEchoReference(),d=new NativeDuplexCapture(),speaker=syntheticPcm(6000,37)
+ ref.schedule(speaker,0,3000)
+ // The speaker was already playing during eight silent microphone blocks.
+ // None of its four delayed paths dominates the earliest mixed samples.
+ const paths=[[768,.45],[778,.42],[787,.34],[801,.30]]
+ let cut=null
+ for(let i=0;i<25;i++){
+  const samples=Float32Array.from({length:96},(_,j)=>{
+   const person=caller&&i>=8 ? .22*Math.sin(2*Math.PI*375*j/3000) : 0
+   return paths.reduce((sum,[delay,gain])=>sum+(speaker[i*96+j-delay]||0)*gain,person)
+  })
+  const level=Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/samples.length)
+  const residual=ref.residualLevel(samples,3000,(i+1)*.032)
+  const r=d.sample({samples,level,residual,frameMs:32,blocked:true,audible:true,echoRecent:true,weakSpeech:ref.weakSpeech})
+  if(r.action==='interrupt'){cut=i;break}
+  assert.equal(r.frames.length,0)
+ }
+ assert.equal(cut,caller?11:null)
+})
 test('a loud pre-playback capture cannot grant trust to unrelated sound once speaker starts',()=>{
  const ref=new GeminiLiveEchoReference(),speaker=syntheticPcm(3000,71),mic=syntheticPcm(96,8)
  ref.schedule(speaker,.2,3000)
@@ -54,6 +74,60 @@ test('calibrated coherent weak residual can cut without uploading contaminated o
  assert.deepEqual(d.sample(chunk(.05,{residual:.018,weakSpeech:true})),{action:'interrupt',frames:[]})
  assert.deepEqual(d.sample(chunk(.05,{residual:.002})),{action:null,frames:[]})
  assert.equal(d.sample(chunk(.025,{residual:.024,audible:false})).action,'onset')
+})
+
+test('scattered weak residuals never combine across echo, unknown audio or unconfirmed overlap',()=>{
+ for(const residual of [.001,null,.015]){
+  const d=new NativeDuplexCapture()
+  for(let i=0;i<24;i++){
+   const partial=i%3!==2
+   const r=d.sample(chunk(.05,{residual:partial ? .018 : residual,weakSpeech:partial}))
+   assert.deepEqual(r,{action:null,frames:[]})
+  }
+ }
+})
+
+test('a stray clean frame before a mixed interruption cannot provide microphone evidence',()=>{
+ const d=new NativeDuplexCapture()
+ d.sample(chunk(.04,{residual:.038}))
+ const weak=chunk(.05,{residual:.018,weakSpeech:true})
+ for(let i=0;i<5;i++)assert.equal(d.sample(weak).action,null)
+ assert.deepEqual(d.sample(weak),{action:'interrupt',frames:[]})
+ assert.deepEqual(d.sample(chunk(.05,{residual:.002})),{action:null,frames:[]})
+ const onset=chunk(.03,{residual:.028,audible:false})
+ const r=d.sample(onset)
+ assert.equal(r.action,'onset')
+ assert.equal(r.frames[0].samples,onset.samples)
+})
+
+test('clean interruption forwards only the continuous onset after an echo gap',()=>{
+ const d=new NativeDuplexCapture()
+ d.sample(chunk(.04,{residual:.038}))
+ d.sample(chunk(.04,{residual:.001}))
+ const voice=Array.from({length:3},()=>chunk(.03,{residual:.028}))
+ const result=voice.map(f=>d.sample(f)).at(-1)
+ assert.equal(result.action,'interrupt')
+ assert.equal(result.frames.length,3)
+ voice.forEach((v,i)=>assert.equal(result.frames[i].samples,v.samples))
+})
+
+test('a new clear voice keeps its entire onset despite earlier unconfirmed overlap',()=>{
+ const d=new NativeDuplexCapture()
+ for(let i=0;i<9;i++)assert.equal(d.sample(chunk(.05,{residual:.014})).action,null)
+ const first=chunk(.05,{residual:.046})
+ assert.equal(d.sample(first).action,null)
+ assert.equal(d.sample(chunk(.05,{residual:.046})).action,null)
+ const r=d.sample(chunk(.05,{residual:.046}))
+ assert.equal(r.action,'interrupt')
+ assert.equal(r.frames[0].samples,first.samples)
+})
+
+test('a contaminated acoustic tail does not count towards the silent generation threshold',()=>{
+ const d=new NativeDuplexCapture()
+ for(let i=0;i<4;i++)assert.equal(d.sample(chunk(.05,{residual:.014,audible:false})).action,null)
+ const voice=chunk(.05,{audible:false,echoRecent:false})
+ assert.equal(d.sample(voice).action,null)
+ assert.equal(d.sample(voice).action,'interrupt')
 })
 
 // Deterministic scheduled PCM at 24 kHz and 32 ms capture blocks at 48 kHz.
