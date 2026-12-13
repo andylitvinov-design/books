@@ -19,13 +19,43 @@ test('routine production releases skip any build already started in rolling 90 m
   assert.match(workflow,/concurrency:[\s\S]*cancel-in-progress: false/)
 })
 
+// Extract the literal Bash block by YAML indentation, not by a later comment.
+function publisherBashStep(id){
+  const lines=workflow.split('\n')
+  const ids=lines.flatMap((line,i)=>line===`        id: ${id}`?[i]:[])
+  assert.equal(ids.length,1,`expected exactly one publisher step ${id}`)
+  const next=lines.findIndex((line,i)=>i>ids[0]&&/^      - /.test(line))
+  const end=next===-1?lines.length:next
+  const run=lines.findIndex((line,i)=>i>ids[0]&&i<end&&line==='        run: |')
+  assert.ok(run>=0,`missing bash block for ${id}`)
+  const body=[]
+  for(let i=run+1;i<end;i++){
+    if(lines[i].trim()===''){body.push('');continue}
+    if(!lines[i].startsWith('          '))break
+    body.push(lines[i])
+  }
+  assert.ok(body.some(line=>line.trim()),`empty bash block for ${id}`)
+  return body.join('\n').trimEnd()
+}
+
+test('publisher shell fixtures isolate each YAML step without swallowing the next step',()=>{
+  const gate=publisherBashStep('gate')
+  const delta=publisherBashStep('scenario_delta')
+  assert.match(gate,/echo 'run=true' >> "\$GITHUB_OUTPUT"$/)
+  assert.doesNotMatch(gate,/^      - name:|echo 'seed=true'/m)
+  assert.match(delta,/echo 'seed=true' >> "\$GITHUB_OUTPUT"$/)
+  assert.match(delta,/echo 'seed=false' >> "\$GITHUB_OUTPUT"/)
+  assert.doesNotMatch(delta,/^      - name:|echo 'run=true'/m)
+  assert.throws(()=>publisherBashStep('missing-step'))
+})
+
 async function publisherGateFixture(){
   const {spawnSync} = await import('node:child_process')
   const sha = '0123456789012345678901234567890123456789'
   const otherSha = '1'.repeat(40)
   const domain = 'holistichouse.vercel.app'
   const ready = {id: 'dpl_Expected', target: 'production', readyState: 'READY', meta: {githubCommitSha: sha}}
-  const gate = workflow.match(/id: gate\n[\s\S]*?        run: \|\n([\s\S]*?)\n      # The pilot/)[1]
+  const gate = publisherBashStep('gate')
   const mock = `
     date() {
       case "$*" in
