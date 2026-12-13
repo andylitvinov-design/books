@@ -518,7 +518,8 @@ async function verifyDirectoryModeToggle(page,item,browserName){
  const target=page.locator(selector).first();
  // Directory filters and the four approved V4 landing directions are independent.
  const directions=await page.locator('[data-my-coach-landing-mode]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-my-coach-landing-mode')));
- assert.deepEqual(directions,['all','relax','business','pro']);
+ assert.deepEqual(directions,['all','relax','business','love']);
+ assert.equal(await page.locator('[data-my-coach-landing-mode="love"]').innerText(),({en:'Love',ru:'Любовь',es:'Amor'})[item.locale]);
  const activeDirection=page.locator('[data-my-coach-landing-mode][aria-pressed="true"]');
  assert.equal(await activeDirection.count(),1);
  const direction=await activeDirection.getAttribute('data-my-coach-landing-mode');
@@ -563,7 +564,7 @@ async function verifyGenieRailArtwork(page,browserName,mode){
 // smaller prebuilt artwork; high density keeps the exact original image.
 async function verifyFeaturedCourseArtwork(page,browserName,dpr){
  for(const [id,source,hash] of [
-  ['bright-mind-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
+  ['dreams-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
   ['express-relax','reiki-approved-sunrise-v3.webp','9def1577e6b786de'],
  ]){
   const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();
