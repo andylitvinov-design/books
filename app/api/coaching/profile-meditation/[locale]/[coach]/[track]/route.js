@@ -32,7 +32,8 @@ export async function GET(request,{params}){
   if(request.headers.get('sec-fetch-site')==='cross-site')throw new AppError('PRACTICE_AUDIO_INVALID',403)
   const {locale,coach,track}=await params
   const url=new URL(request.url),item=profileMeditation(locale,coach,track)
-  if(!item||url.searchParams.size!==1||url.searchParams.get('edition')!==PROFILE_MEDITATION_EDITION)throw new AppError('PRACTICE_AUDIO_INVALID',400)
+  const cachedOnly=url.searchParams.get('cached')==='1'
+  if(!item||url.searchParams.size!==(cachedOnly?2:1)||url.searchParams.get('edition')!==PROFILE_MEDITATION_EDITION)throw new AppError('PRACTICE_AUDIO_INVALID',400)
   const voiceName=item.audioHref?approvedGeminiVoice(coach,locale):null
   if(!voiceName)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
   const style=profileMeditationVoiceDirection(coach,locale,voiceName)
@@ -41,6 +42,8 @@ export async function GET(request,{params}){
   const config=getAppConfig()
   const cached=await readSavedCoachGreeting(config,coach,locale,fetch,request.headers.get('range'),version)
   if(cached)return storedResponse(cached)
+  // Feed navigation is playback-only; do not reserve quota or synthesize on a miss.
+  if(cachedOnly)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
   if(process.env.VERCEL!=='1'||!mayRenderPublicGeminiAudio(geolocation(request).country))throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',503)
   const vendor=geminiCoachTtsConfig(process.env,'gemini_tts_free')
   if(!vendor||['HH_GEMINI_PAID_API_KEY','HH_GEMINI_API_KEY_Paid','HH_GEMINI_PRIVATE_API_KEY'].some(k=>process.env[k]&&process.env[k]===vendor.apiKey))throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',503)
