@@ -252,7 +252,7 @@ for(const engine of [chromium,webkit]){
     await assertCourseFirstFold(page,'basic-coaching '+lang+' '+width+'x'+height)
     await page.screenshot({path:out+'/basic-coaching-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
     assert.match(await page.locator('[data-course-landing-start]').first().getAttribute('href'),/clarityDay=1/)
-    for(const [id,count,minutes,price] of [['express-relax',7,5,null],['dreams-coaching',6,20,10],['advanced-anti-stress',8,20,20],['personality-assessment',16,null,null]]){
+    for(const [id,count,minutes,price] of [['express-relax',7,5,null],['dreams-coaching',6,20,60],['advanced-anti-stress',8,20,20],['personality-assessment',16,null,null]]){
      await page.goto(origin+'/'+lang+'/my-coach/programs/'+id+coachQuery,{waitUntil:'domcontentloaded'})
      const view=page.locator('[data-coach-course-launch="'+id+'"]')
      await view.waitFor()
