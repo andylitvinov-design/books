@@ -36,3 +36,22 @@ Source QA: executed exact generated ES modules in isolated V8 with their actual 
 - diana: 480s, ru 272s (slack 8s), en 295s (slack -15s), es 295s (slack -15s)
 
 Remaining integration: resolve #6612, risk-based current-base sync; project this exact new release into existing Director/question ASR, protocol/recovery/checkpoints, real verified playback/consent/optional check-in and closing cues, course/menu labels and admission. Integrate actual speech style overlay for first contact and all therapeutic programs without swapping approved voices. Validate early/late real audio, no premature end, insufficient time, refusal, feedback/score/finish, older pins, reconnect/stop, all admitted RU/EN coaches, actual iPhone/Safari audio and provider pacing; do not register or merge until applicable checks and genuine device acceptance. No new spend, no direct deployment.
+
+
+## 12 December — calibrated duration and verified focus/closing review
+Conservative language timing exposed that 8/10 min did not reliably fit. Supersede those unregistered proposals: **10 min (600s) for ten coaches, 12 min (720s) for Samir and Dion**. Five-minute Express, existing Caesar Mini, entitlements and price unchanged. Opening target 150s, Samir 180s, Dion 220s; closure reserve 80s; 60 wpm planning, 60–75 wpm editorial voice target. Proposed deep minimum 210s actual practice, Samir/Dion 240s (simple rest 210s); real device measurement required. No clock extension by content; longer slot recommendation is planning only. Use actual admitted remaining time; insufficient time means no rushed start. Samir garden/shore/room and Diana forest/meadow/shore use distinct sustained scenes; explicit simple rest or external-only options use a separate neutral narration with character-specific copy, no invented imagery or body scanning. Dion's selected rest outcome must match the verified body plan. Pacer must carry admitted duration and real audio/quiet evidence; unexpected long gap requires verified recovery status before next cue. Closing projection verifies return playback, distinct individual qualitative feedback, optional private comparable rating and explicit finish; interrupted/short delivery remains incomplete. No provider change or automatic activation.
+
+Source QA in V8 (actual module texts with bound imported exports, Node test bodies with assertion adapters): 18 tests / 9507 assertions; 135 normalized selected-focus/body samples in three languages, minimum planned slack 60s at 60wpm plus scheduled pauses. Sample ranges excluding opening/closing:
+- mira: 10 min, 280–310s estimated practice, at least 60s sample slack
+- max: 10 min, 264–300s estimated practice, at least 70s sample slack
+- harry: 10 min, 256–306s estimated practice, at least 64s sample slack
+- genie: 12 min, 277–334s estimated practice, at least 126s sample slack
+- alex: 10 min, 269–298s estimated practice, at least 72s sample slack
+- sofia: 10 min, 255–307s estimated practice, at least 63s sample slack
+- merlin: 10 min, 278–308s estimated practice, at least 62s sample slack
+- caesar: 10 min, 252–302s estimated practice, at least 68s sample slack
+- carmen: 10 min, 260–306s estimated practice, at least 64s sample slack
+- cleopatra: 10 min, 251–296s estimated practice, at least 74s sample slack
+- dion: 12 min, 314–359s estimated practice, at least 61s sample slack
+- diana: 10 min, 262–300s estimated practice, at least 70s sample slack
+Not acoustic or hosted full-repo acceptance. A more complex multi-area body plan can require a longer explicitly admitted slot; never truncate user selection or auto-extend. Source remains unregistered/held. #6612 and actual shared runtime integration, exact-head CI, iPhone/Safari RU/EN acceptance and production evidence still required.
