@@ -4,12 +4,12 @@ import {createPaidCourseEntry,resolvePaidCourseHistory,paidCoursePresentationDel
 import {validPaidWalletQuote,paidCourseWalletQuote,paidWalletAmount,paidWalletPaymentUrl,paidCourseRuntimeHref,paidWalletOrderView,paidWalletOrderTerminal} from '../lib/coaching/scenario-modules/paid-course-entry-funding.mjs'
 import {readPaidCourseEntryView} from '../lib/coaching/scenario-modules/paid-course-entry-client.mjs'
 const scope={accountId:'a',programId:'dreams-coaching',variant:'standard',releaseId:'v1',coachId:'mira',locale:'ru',attemptId:'attempt'}
-const q={id:'q',currency:'CAD',requiredMinor:1000,balanceMinor:500,topupMinor:500,providers:['paypal_personal','square_api']}
+const q={id:'q',currency:'CAD',tariffRevision:'hh-coach-credit-intro-20261213-v1',requiredCredits:10,balanceCredits:5,topupCredits:100,requiredMinor:100,balanceMinor:50,topupMinor:1000,providers:['paypal_personal','square_api']}
 test('payment quotes use exact existing CAD wallet units; reject unsupported and mismatched quotes',()=>{
  assert.equal(validPaidWalletQuote(q),true)
- for(const patch of [{currency:'EUR'},{balanceMinor:-1},{topupMinor:499},{providers:[]},{providers:['stripe']},{requiredMinor:100001}])assert.equal(validPaidWalletQuote({...q,...patch}),false)
- assert.deepEqual(paidCourseWalletQuote({walletQuote:q},{id:'q',requiredCredits:1000,balanceCredits:500}),q)
- assert.equal(paidCourseWalletQuote({walletQuote:q},{id:'other',requiredCredits:1000,balanceCredits:500}),null)
+ for(const patch of [{currency:'EUR'},{balanceMinor:-1},{topupMinor:999},{providers:[]},{providers:['stripe']},{requiredMinor:100001}])assert.equal(validPaidWalletQuote({...q,...patch}),false)
+ assert.deepEqual(paidCourseWalletQuote({walletQuote:q},{id:'q',requiredCredits:10,balanceCredits:5}),q)
+ assert.equal(paidCourseWalletQuote({walletQuote:q},{id:'other',requiredCredits:10,balanceCredits:5}),null)
  assert.equal(paidWalletAmount(500),'5.00')
  assert.equal(paidWalletPaymentUrl('paypal_personal','https://paypal.me/psitrends/5.00CAD',500),'https://paypal.me/psitrends/5.00CAD')
  assert.equal(paidWalletPaymentUrl('paypal_personal','https://paypal.me/psitrends/6.00CAD',500),null)
