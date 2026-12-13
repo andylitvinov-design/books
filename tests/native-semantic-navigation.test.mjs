@@ -5,7 +5,7 @@ import {geminiOwnerPracticeSetup,geminiLiveStartMessage} from '../lib/coaching/g
 import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
 import {readFileSync} from 'node:fs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
-import {directResumeAcknowledgementText,directResumeAcknowledgementMatches,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,resumeLiveNavigationCue,resumeChoiceInstruction} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume,directResumeAcknowledgementText,directResumeAcknowledgementMatches,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,resumeLiveNavigationCue,resumeChoiceInstruction} from '../lib/coaching/native-resume-voice-choice.mjs'
 
 const socket={}
 const ctx={pending:true,humanSpeech:true,allowContinue:true,ready:true,socket,generation:1}
@@ -95,8 +95,19 @@ test('missing optional navigation tool cannot strand a clear final voice choice'
   assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,ctx),null)
   assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,{...ctx,allowContinue:false}),null)
  }
- assert.equal(nativeExplicitNavigationFallback(row('start over'),'ru',ctx),null)
- assert.equal(nativeExplicitNavigationFallback(row('начнём заново'),'en',ctx),null)
+ // The active Phase 0 fallback explicitly opts into RU/EN navigation.
+ // Keep ordinary callers locale-strict, and never infer cross-language consent.
+ for(const [locale,phrase,action] of [['ru','start over','restart'],['en','начнём заново','restart'],['ru','Continue the session','continue'],['en','Продолжить сессию','continue']]){
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true}),null)
+  assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,ctx),action)
+  assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,{...ctx,allowContinue:false}),action==='restart'?action:null)
+  for(const patch of [{pending:false},{humanSpeech:false},{socket:null},{generation:null}])assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,{...ctx,...patch}),null)
+  assert.equal(nativeExplicitNavigationFallback({...row(phrase),rejected:true},locale,ctx),null)
+  assert.equal(nativeExplicitNavigationFallback({role:'coach',text:phrase},locale,ctx),null)
+ }
+ for(const [locale,phrase] of [['ru','Yes'],['en','Да'],['ru','Start over?'],['en','«Начнём заново»'],['ru','Continue or start over'],['en','Не продолжим']]){
+  for(const allowContinue of [true,false])assert.equal(nativeExplicitNavigationFallback(row(phrase),locale,{...ctx,allowContinue,continueOffered:true}),null)
+ }
 })
 test('pending recovery exposes explicit choice and archived fields separately from active review',()=>{
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
