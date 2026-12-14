@@ -123,11 +123,11 @@ test('compact course direction cards preserve canonical landing links and access
  const {jsx,groups,names,select}=catalogDirections()
  const css=readFileSync(new URL('../components/my-coach-mira-landing.module.css',import.meta.url),'utf8')
  assert.deepEqual(groups,{relax:['express-relax','advanced-anti-stress'],business:['basic-coaching','dreams-coaching'],love:['express-relax','erotic-fantasies'],magic:[]})
- for(const [locale,title] of [['en','Express Coaching'],['ru','Экспресс-коучинг'],['es','Coaching exprés']]){
+ for(const [locale,title] of [['en','Basic Interview'],['ru','Basic Interview'],['es','Basic Interview']]){
   const {courseOptions,featuredOptions}=getMyCoachCatalogData(locale), before=JSON.stringify(featuredOptions)
   assert.equal(featuredOptions[0].title,title)
   assert.equal(catalogCourseHref(featuredOptions[0],'harry'),'/'+locale+'/coaching/intake?express=1&coach=harry')
-  assert.ok(select(featuredOptions,'business').some(p=>p.id==='express-coaching'),'Express Coaching remains discoverable without All')
+  assert.ok(select(featuredOptions,'business').some(p=>p.id==='express-coaching'),'Basic Interview remains discoverable without All')
   assert.ok(select(featuredOptions,'relax').some(p=>p.id==='new-year-dream-session'),'New Year remains discoverable without All')
   assert.deepEqual(featuredOptions.map(p=>p.menuId),[...COACH_MENU_IDS,...additionalGuidedIds,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...ADDITIONAL_PROGRAM_GROUPS.map(g=>g.id)])
   assert.ok(courseOptions.some(p=>p.id==='personality-assessment')&&courseOptions.some(p=>p.id==='bright-mind-coaching'),'Full canonical catalog is retained')
