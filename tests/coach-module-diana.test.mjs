@@ -18,8 +18,23 @@ test('Diana has a distinct complete held source module, with no public or native
  assert.ok(p.voiceProfiles.every(v=>v.admission==='editorial-only'&&v.acousticStatus==='provisional-not-measured'))
  assert.equal(p.admission.voices.es,null)
  const reg=createCoachModuleRegistry([p.admission]); assert.equal(reg.isAdmitted('diana'),false); assert.equal(reg.voiceAllowed('diana','ru','Achernar'),false)
- assert.notEqual(p.ownerAudition,true)
+ assert.equal(p.ownerAudition,true)
+ assert.equal(p.admission.voiceRelease,undefined)
 })
 test('Diana generated files exactly reproduce the declarative source',()=>{
  const files=compileCoachModuleManifest(manifest,'diana'); for(const [n,body] of Object.entries(files))assert.equal(readFileSync(new URL('../lib/coaching/coach-modules/diana/'+n,import.meta.url),'utf8'),body)
+})
+
+test('Diana owner audition is opt-in and cannot unlock ordinary sessions',async()=>{
+ const {stagedCoachAuditionDescriptor,readStagedCoachAuditionEntry,stagedCoachAuditionSetup}=await import('../lib/coaching/staged-coach-audition.mjs')
+ for(const locale of ['ru','en']){
+  const d=stagedCoachAuditionDescriptor('diana',locale);assert.equal(d.voiceName,'Achernar');assert.equal(d.personaId,'diana')
+  const entry={type:'hh_staged_coach_audition_enter',accountId:'owner',personaId:'diana',locale,adult:true,nonpersonalOnly:true,voiceConsent:true}
+  assert.throws(()=>readStagedCoachAuditionEntry(JSON.stringify(entry),'other'))
+  assert.throws(()=>readStagedCoachAuditionEntry(JSON.stringify({...entry,voiceConsent:false}),'owner'))
+  const selection=readStagedCoachAuditionEntry(JSON.stringify(entry),'owner');assert.equal(selection.personaId,'diana');assert.ok(stagedCoachAuditionSetup(selection).systemInstruction)
+ }
+ assert.equal(stagedCoachAuditionDescriptor('diana','es'),null)
+ assert.throws(()=>compileCoachModuleManifest({...manifest,ownerAudition:'true'},'diana'),/owner audition/)
+ const {ownerAudition,...without}=manifest;assert.ok(!compileCoachModuleManifest(without,'diana')['public.mjs'].includes('"ownerAudition"'))
 })
