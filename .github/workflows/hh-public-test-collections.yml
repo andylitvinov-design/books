@@ -68,6 +68,10 @@ jobs:
             components/personality-profiles-builder.tsx \
             components/personality-profiles-builder.module.css \
             lib/profile/profile-scale-selection.js \
+            components/app/cabinet-landing.jsx \
+            components/app/guest-test-journey-progress.jsx \
+            components/app/guest-test-journey-progress.module.css \
+            lib/app/guest-test-journey.js \
             tests/personality-profiles-builder.test.mjs \
             tests/personality-profiles-focus-filter.test.mjs \
             tests/profile-construct-axes.test.mjs \

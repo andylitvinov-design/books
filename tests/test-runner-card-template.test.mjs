@@ -82,11 +82,11 @@ test('mobile visual contract has readable original questions, responsive answers
 test('real synthetic browser pathway enforces guest/Cabinet mobile screenshots alongside scoring', () => {
   const browser = file('scripts/verify-mhc-sf.mjs')
   const helper = file('scripts/helpers/assessment-card-visual-verifier.mjs')
-  assert.match(browser, /verifyAssessmentCardLayout\(page,\{guest,mode,output,locale,name:d\.key,expect\}\)/)
+  assert.match(browser, /verifyAssessmentCardLayout\(page,\{guest,mode,output,locale,name:d\.key,questionTexts:d\.questions\.map\(item=>item\.text\),expect\}\)/)
   assert.match(helper, /\[320, 354, 390, 430\]/)
   assert.match(helper, /document\.documentElement\.scrollWidth/)
   assert.match(helper, /page\.screenshot/)
-  assert.match(helper, /mode === 'quick'/)
+  assert.match(helper, /toHaveCount\(expected\.length\)/)
   assert.match(helper, /mode === 'guided'/)
   assert.match(helper, /answer\.height >= 43/)
 })

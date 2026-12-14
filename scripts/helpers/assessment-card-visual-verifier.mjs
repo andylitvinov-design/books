@@ -7,7 +7,7 @@ const widths = [320, 354, 390, 430]
 const ROOT = '[data-test-card-system="v1"]'
 const CARD = '.hh-test-question-card'
 
-export async function verifyAssessmentCardLayout(page, { guest, mode, output, locale, name, expect }) {
+export async function verifyAssessmentCardLayout(page, { guest, mode, output, locale, name, questionTexts, expect }) {
   const source = guest ? 'guest' : 'account'
   const runner = page.locator(ROOT)
   await expect(runner).toBeVisible()
@@ -19,10 +19,8 @@ export async function verifyAssessmentCardLayout(page, { guest, mode, output, lo
     for (const width of widths) {
       await page.setViewportSize({ width, height: width === 320 ? 640 : 844 })
       const cards = runner.locator(CARD)
-      const count = await cards.count()
-      assert.ok(count > 0, source + ' must render real assessment cards')
-      if (mode === 'guided') assert.equal(count, 1, source + ' guided must show exactly one card')
-      if (mode === 'quick') assert.ok(count >= 3, source + ' quick must show a full battery')
+      const expected = mode === 'guided' ? questionTexts.slice(0, 1) : questionTexts
+      await expect(cards).toHaveCount(expected.length)
       await expect(cards.first().locator('.hh-test-question-number')).toHaveText('1')
       const audit = await page.evaluate(({ ROOT, CARD }) => {
         const runner = document.querySelector(ROOT)
@@ -41,7 +39,7 @@ export async function verifyAssessmentCardLayout(page, { guest, mode, output, lo
           return {
             left: bounds.left, right: bounds.right, width: bounds.width,
             radius: Number.parseFloat(style.borderTopLeftRadius), titleSize: Number.parseFloat(getComputedStyle(title).fontSize),
-            heading: title?.textContent?.trim().length || 0, caption: caption?.textContent?.trim().length || 0,
+            heading: title?.textContent?.trim(), caption: caption?.querySelector('.hh-test-question-label')?.textContent?.trim(),
             answers: answerStats,
           }
         })
@@ -52,7 +50,9 @@ export async function verifyAssessmentCardLayout(page, { guest, mode, output, lo
         assert.ok(card.left >= -3 && card.right <= width + 3, `card ${index + 1} beyond viewport at ${width}`)
         assert.ok(card.radius >= 15, 'question card has rounded corners')
         assert.ok(card.titleSize >= 16 && card.titleSize <= 26, `comfortable typography ${card.titleSize}px at ${width}`)
-        assert.ok(card.heading > 9 && card.caption > 3, 'original question and accessible legend survive')
+        assert.equal(card.heading, expected[index], 'exact original question')
+        assert.ok(card.caption?.includes((index + 1) + ' / ' + questionTexts.length),
+          'the legend exposes the position in the original questionnaire')
         assert.ok(card.answers.length > 0, 'every card has answer controls')
         for (const answer of card.answers) {
           assert.ok(answer.height >= 43, `answer touch target ${answer.height}px < 44px`)
