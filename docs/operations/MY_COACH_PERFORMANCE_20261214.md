@@ -281,3 +281,60 @@ The new repair also reconciles protected base
 the P1 runtime, but include shared database/API rate-budget behavior; non-overlap
 alone is not a freshness waiver. The integrated preflight passed 53 syntax checks
 and full TypeScript. No production merge or deployment was performed.
+
+## Exact P0 dependency in the P1 acceptance candidate
+
+P0 head `1576032a2c36d004ad09693a07d4bdd1a179b8ab` passed Core, Personal,
+public performance and the final `hh-merge-check` at 18:11:38 EST:
+[Core run 49408484844](https://github.com/andylitvinov-design/books/actions/runs/49408484844).
+The PR remains open and held for manual review; passing checks did not publish
+it to production.
+
+P1 head `8ed2f75941ef7babc417be96a8a0762593dea003` passed the corrected
+SiteShell source contract but its public-performance job then failed the
+navigation-import guard:
+[run 49413789201, job 152095856754](https://github.com/andylitvinov-design/books/actions/runs/49413789201/job/152095856754).
+The isolated P1 branch still had the protected base's full scenario-catalog
+import. Its source and failing test were unchanged from that base. P0 already
+replaces this import with the generated lightweight navigation index; the prior
+combined local build contained that fix, while isolated P1 CI did not.
+
+The repair incorporates the exact green P0 head as a dependency of P1. Fifteen
+files match P0 byte for byte. The shared snapshot verifier combines P0's ordered
+small/large hero preloads and no-JavaScript, blocked-chunk and cookie-bypass
+first-frame checks with P1's original browser, CSS, deterministic visual and
+cold-pair checks. The import allowlist and stronger navigation assertions are
+preserved. The four existing pre-build performance test groups pass **101/101**
+on the combined source, with no failures or skips; full TypeScript also passes
+with incremental reuse disabled. This is source-integration
+evidence; the newly published head still needs its own full mandatory CI.
+
+The same existing performance job now collects exactly two sequential mobile
+Lighthouse 13.6.0 observations of the candidate `/en/my-coach`, using its already
+built local server and installed Chromium. It adds no build, workflow, paid
+preview or deployment. Each unrounded LCP must be below 2500 ms and each
+`unused-javascript.details.overallSavingsBytes` must be at most 20,480 B. The
+milliseconds field of that audit is not a byte count. Saved document-response
+evidence must identify the real public snapshot, without changing cache-bypass
+policy. Both reports and reasons for failure are retained before the gate exits.
+These measurements are candidate lab evidence, not production PageSpeed,
+physical-iPhone timing or post-deployment old-tab acceptance.
+
+The added report mode, unchanged Home mode, workflow guards and snapshot source
+contracts pass **74/74** focused checks, with no skips. Workflow YAML and its
+shell block parse successfully; all existing jobs, triggers and step conditions
+are preserved. The extended step retains the existing verifier before the two
+new observations, and Lighthouse is still installed exactly once. These checks
+validate the measurement mechanism, not the as-yet-unmeasured candidate metrics.
+
+During this source episode the protected branch advanced to
+`091ab8af1c10f2323dff01d66fc6ef1befdd3c8d` through the separate legacy-cabinet
+update. Its seven files do not overlap either performance PR, but include new
+cabinet browser jobs and positive workflow triggers; the existing evidence-reuse
+policy does not authorize carrying old-base checks over that change. The same
+P1 publication therefore also includes those seven protected blobs unchanged,
+so the shared layout and the current cabinet are tested together. This does not
+start another publication or change the cabinet implementation. P0 remains
+frozen at its green head; its prior green result is tied to the tested base
+`02c94a60`, not a claim of fresh evidence for every later production revision.
+The protected cabinet's four source contracts also pass on this integration.

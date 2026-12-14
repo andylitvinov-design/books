@@ -97,8 +97,10 @@ for(const item of PUBLIC_DOCUMENTS){
   assert.ok(hero,item.path+' eager hero missing');
   const src=attrs(hero).src;
   const hints=(first.headers.get('link')||'').split(', ');
-  assert.equal(hints[0],'<'+src+'>; rel=preload; as="image"; fetchpriority="high"',item.path+' preload header');
-  assert.deepEqual(hints.slice(1),['</images/holistic-house/my-coach-motion/mira-still.webp>; rel=preload; as="image"; fetchpriority="high"; media="(max-width: 540px)"'],item.path+' mobile backdrop');
+  assert.deepEqual(hints,[
+   '</images/holistic-house/my-coach-motion/mira-still.webp>; rel=preload; as="image"; fetchpriority="high"',
+   '<'+src+'>; rel=preload; as="image"; fetchpriority="high"'
+  ],item.path+' lightweight frame then original poster');
   // The root 404 boundary used to import the unrelated locale home entry
   // even on successful catalog responses. Keep that dependency out.
   assert.ok(!nodes.some(n=>n.tagName==='script'&&decodeURIComponent(attrs(n).src||'').includes('/chunks/app/[locale]/page-')),item.path+' unrelated homepage entry');
@@ -886,11 +888,25 @@ async function verifyCourseArtworkDpr(browser,browserName,dpr){
  }
 }
 async function verifyHeroWithoutHydration(browser,browserName){
- for(const mode of ['no-js','blocked-chunks']){
+ for(const mode of ['no-js','blocked-chunks','dynamic-blocked-chunks']){
   const context=await browser.newContext({...mobile,reducedMotion:'reduce',serviceWorkers:'block',javaScriptEnabled:mode!=='no-js'});
+  let releasePoster;
   try{
    const page=await context.newPage();
    let blocked=0;
+   const dynamic=mode==='dynamic-blocked-chunks';
+   // Hold only the original picture. The shared small frame must already
+   // paint inside the opaque hero even if no route script ever executes.
+   let posterHeld=false;
+   if(mode!=='no-js'){
+    const gate=new Promise(resolve=>{releasePoster=resolve;});
+    await page.route('**/my-coach-motion/mira-natural-calm-v2.webp',async route=>{
+     posterHeld=true;
+     await gate;
+     await route.continue().catch(()=>{});
+    });
+   }
+   if(dynamic)await context.addCookies([{name:'hh-cache-fixture',value:'1',url:base}]);
    if(mode==='blocked-chunks'){
     // Playwright routing disables the browser HTTP cache. Chromium may add
     // Cache-Control: no-cache, which correctly bypasses the public snapshot.
@@ -910,6 +926,8 @@ async function verifyHeroWithoutHydration(browser,browserName){
       .map(([key,value])=>[key,Array.isArray(value)?value.join(', '):value]));
      await route.fulfill({status:raw.status,headers,body:raw.body});
     });
+   }
+   if(mode!=='no-js'){
     await page.route('**/_next/static/**',route=>{
      if(route.request().resourceType()==='script'||/\.js(?:\?|$)/.test(route.request().url())){
       blocked++;return route.abort();
@@ -919,10 +937,24 @@ async function verifyHeroWithoutHydration(browser,browserName){
    }
    const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
    assert.equal(response?.status(),200);
-   assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
+   if(dynamic)assert.notEqual(response?.headers()['x-hh-public-html'],'build-static-v1','cookie-bearing SSR must bypass guest snapshot');
+   else assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
    const hero=page.locator('[data-my-coach-hero="mira"]');
    const poster=hero.locator('[data-coach-motion-context="hero"] img[fetchpriority="high"]');
    await poster.waitFor({state:'visible',timeout:15000});
+   if(releasePoster){
+    const rail=page.locator('[data-my-coach-rail] [data-persona="mira"] img').first();
+    await rail.evaluate(img=>img.decode());
+    const still=await poster.evaluate(img=>{
+     const layer=getComputedStyle(img.parentElement,'::before');
+     return {pending:!img.complete,image:layer.backgroundImage,content:layer.content,
+      size:layer.backgroundSize,width:parseFloat(layer.width),height:parseFloat(layer.height)};
+    });
+    assert.ok(posterHeld&&still.pending,'fixture must hold the full poster');
+    assert.match(still.image,/\/my-coach-motion\/mira-still\.webp/);
+    assert.ok(still.content!=='none'&&still.size==='cover'&&still.width>0&&still.height>0,JSON.stringify(still));
+    releasePoster();
+   }
    await poster.evaluate(img=>img.decode());
    const visible=await poster.evaluate(img=>{
     const rect=img.getBoundingClientRect(),stage=img.closest('[data-my-coach-hero]');
@@ -940,11 +972,11 @@ async function verifyHeroWithoutHydration(browser,browserName){
    });
    assert.match(visible.src||'',/mira-natural-calm-v2\.webp$/);
    assert.ok(visible.decoded&&visible.inViewport&&visible.ancestorsVisible&&visible.uncovered,JSON.stringify({mode,...visible}));
-   if(mode==='blocked-chunks')assert.ok(blocked>0,'the failure fixture must actually block JS');
+   if(mode!=='no-js')assert.ok(blocked>0,'the failure fixture must actually block JS');
    await verifyGenieRailArtwork(page,browserName,mode);
    await page.screenshot({path:'artifacts/my-coach-css/'+browserName+'-'+mode+'-first-screen.png',animations:'disabled'});
    console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,blocked,...visible}));
-  }finally{await context.close();}
+  }finally{releasePoster?.();await context.close();}
  }
 }
 for(const browserType of browserEngines){

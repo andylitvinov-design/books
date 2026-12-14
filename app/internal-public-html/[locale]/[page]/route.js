@@ -9,13 +9,13 @@ import {snapshotRepresentation} from '@/lib/public-html-snapshot-encoding.mjs';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 const noStore={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
-// Match the eager HTML image. At phone widths the 13 KiB backdrop can
-// itself be the LCP. The same file is reused by the visible coach rail.
-// Removing it changes the antialiasing at the rounded corners.
+// Mira uses the same small first frame at every width. A media query in
+// the HTTP hint can be evaluated before the viewport meta tag is parsed.
+// Start that frame first, retaining the original high-priority poster.
 function heroPreloads(src){
   const hints=['<'+src+'>; rel=preload; as="image"; fetchpriority="high"'];
   if(src==='/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp'){
-    hints.push('</images/holistic-house/my-coach-motion/mira-still.webp>; rel=preload; as="image"; fetchpriority="high"; media="(max-width: 540px)"');
+    hints.unshift('</images/holistic-house/my-coach-motion/mira-still.webp>; rel=preload; as="image"; fetchpriority="high"');
   }
   return hints.join(', ');
 }
