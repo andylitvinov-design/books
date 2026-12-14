@@ -1909,7 +1909,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       aria-pressed={phase!=='idle'&&phase!=='paused'} aria-label={label} aria-describedby={playNoticeId}
       title={label}
       onClick={event=>{
-        if((standardModuleLive||nativeAcquaintance?.mode==='smart-start')&&!event.nativeEvent.isTrusted)return
+        if(standardModuleLive&&!event.nativeEvent.isTrusted)return
+        if(nativeAcquaintance?.mode==='smart-start'){
+          if(!event.nativeEvent.isTrusted)return
+          if(phase==='idle'){nativeAcquaintance.onStartGesture?.(true);return}
+        }
         if(phase==='idle'||phase==='paused'){startSession();return}
         if(phase==='speaking'){interrupt();return}
         pauseSession()
