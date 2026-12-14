@@ -80,7 +80,7 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
  )})).filter(group=>group.programs.length)
  const summary=row=>[row.duration,row.kind==='written-analysis'?w.written:row.kind!=='session'?w.self:null,row.price.detail,!row.href?row.status||w.unavailable:null].filter(Boolean).join(' · ')
  const voiceLaunch=chosen&&voiceStartNotice&&canStartVoice?.(chosen)
- const primary=chosen?.kind==='written-analysis'?w.analysis:chosen?.kind==='practice'?w.practice:chosen?.kind==='self-guided'?w.study:voiceLaunch?actions.other:chosen?.sessionId?actions.start:w.start
+ const primary=chosen?.kind==='written-analysis'?w.analysis:['practice','guided-meditation'].includes(chosen?.kind)?w.practice:chosen?.kind==='self-guided'?w.study:voiceLaunch?actions.other:chosen?.sessionId?actions.start:w.start
  const step=chosen?'confirm':direction==='both'?'clarify':direction?'choose':'intent'
  const title=useRef(null),submitting=useRef(false)
  useEffect(()=>{

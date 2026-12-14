@@ -121,13 +121,15 @@ export function NativeProtocolTabs({spec,snapshot,previousProtocol=null,awaiting
   </div>
  </>
 }
-export function ProtocolFieldChecks({ru,row,checked,persisted}){
- const recorded=Boolean(row)
+export function ProtocolFieldChecks({ru,row,checked,persisted,rawRecorded=false}){
+ // The first indicator describes actual capture, not approval. A raw reply
+ // can be present while the validated row is still empty.
+ const recorded=Boolean(row||rawRecorded),verified=Boolean(row)&&checked
  const capturedLabel=ru?'Пункт записан':'Answer captured'
  const correctLabel=ru?'Данные корректны':'Answer verified'
  return <span className={styles.fieldChecks} data-native-field-checks>
   <span className={styles.checkItem} title={capturedLabel}><input type="checkbox" checked={recorded} readOnly disabled aria-label={capturedLabel} data-native-capture-check={recorded?'true':'false'}/><small>{ru?'Записан':'Captured'}</small></span>
-  <span className={styles.checkItem} title={correctLabel}><input type="checkbox" checked={recorded&&checked} readOnly disabled aria-label={correctLabel} data-native-review-check={recorded&&checked?'true':'false'}/><small>{ru?'Корректен':'Verified'}</small></span>
+  <span className={styles.checkItem} title={correctLabel}><input type="checkbox" checked={verified} readOnly disabled aria-label={correctLabel} data-native-review-check={verified?'true':'false'}/><small>{ru?'Корректен':'Verified'}</small></span>
   <span hidden data-native-save-check={persisted?'true':'false'}/>
  </span>
 }
@@ -191,6 +193,9 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
  // The raw sequence must match the independently validated current value.
  // A previous answer, invalidated field or speculative alternate cannot be
  // displayed as the source of another saved value.
+ const rawAttempts=new Map((snapshot?.draftAttempts||[]).filter(a=>a.fieldId&&typeof a.text==='string'&&a.text.trim()).map(a=>[a.fieldId,a]))
+ const capturedCount=visibleFields.filter(field=>byField.has(field.id)||reviewed.has(field.id)&&!invalidated.has(field.id)||rawAttempts.has(field.id)).length
+ const clarificationCount=visibleFields.filter(field=>invalidated.has(field.id)||!byField.has(field.id)&&!reviewed.has(field.id)&&rawAttempts.has(field.id)).length
  const sourceRows=new Map((snapshot?.draftRowEvidence||[]).map(item=>[item.fieldId,item]))
  const sourceAttempts=new Map((snapshot?.draftAttempts||[]).filter(a=>a.state==='candidate'&&sourceRows.get(a.fieldId)?.sequence===a.sequence).map(a=>[a.fieldId,a]))
  function renderDraftReview(attempt){
@@ -206,7 +211,13 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
  }
  function originalReply(row,checked){
   const attempt=row&&sourceAttempts.get(row.fieldId)
-  return checked&&attempt?.settled===true&&same(row,sourceRows.get(row.fieldId))&&row.status==='candidate'&&attempt.text!==row.value?<p className={styles.draftOriginal}><small>{transferCopy.original}: </small>{attempt.text}</p>:null
+  return attempt?.settled===true&&same(row,sourceRows.get(row.fieldId))&&row.status==='candidate'&&attempt.text!==row.value?<p className={styles.draftOriginal}><small>{transferCopy.original}{!checked&&(ru?' · требует проверки':' · awaiting verification')}: </small>{attempt.text}</p>:null
+ }
+ function unresolvedReply(field,row){
+  const attempt=!row?rawAttempts.get(field.id):null
+  // A display-only reference to the literal draft: never a saved/approved value,
+  // never an inferred binding for an unassigned reply, never a permission.
+  return attempt?<p className={styles.draftOriginal} data-native-unverified-draft={attempt.sequence}><small>{ru?'Только в черновике · не подтверждено':'Draft only · not verified'}: </small>{attempt.text}</p>:null
  }
  const entryCheck=status.savedEntryCheck
  const previousCursor=entryCheck?.previousCursor
@@ -220,8 +231,8 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
  </section>
  if(lesson)return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={spec.version} aria-label={t.title}>
   <h3 className={styles.compactTitle}>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>
-  <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{visibleFields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}{invalidated.size>0&&<> · {ru?'Требуют уточнения: ':'Need clarification: '}{invalidated.size}</>}</p>
-  {!rows.length&&<p>{running?(ru?'Ответы появятся в полях по ходу разговора.':'Answers will appear in these fields during the conversation.'):(ru?'Шаблон занятия загружен. Ответы появятся после начала диалога.':'Session template loaded. Answers will appear once the conversation begins.')}</p>}
+  <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{capturedCount}/{visibleFields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}{clarificationCount>0&&<> · {ru?'Требуют уточнения: ':'Need clarification: '}{clarificationCount}</>}</p>
+  {!capturedCount&&<p>{running?(ru?'Ответы появятся в полях по ходу разговора.':'Answers will appear in these fields during the conversation.'):(ru?'Шаблон занятия загружен. Ответы появятся после начала диалога.':'Session template loaded. Answers will appear once the conversation begins.')}</p>}
   {entrySection||<p className={styles.compactSummary} data-native-entry-check-pending>{ru?'Фаза 0 · Проверка сессии: ожидает подтверждения сохранения.':'Phase 0 · Session entry: awaiting confirmed storage.'}</p>}
   <NativeProtocolTabs spec={spec} snapshot={snapshot} previousProtocol={previousProtocol} awaitingChoice={awaitingChoice} tabLocale={tabLocale} draftExtra={draftExtra} previousContent={previousContent} history={history} saveFeedback={saveFeedback} pendingCount={pendingRows.length} renderDraftReview={renderDraftReview}>
   {compactGroups.map(group=>{
@@ -229,13 +240,13 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
    const fields=visibleFields.filter(field=>group.fields.includes(field.id))
    if(!fields.length)return null
    return <section key={group.id} className={styles.stage} data-native-protocol-stage={group.stageId}>
-    <h3>{group.label}</h3>
+    {!(fields.length===1&&group.label===currentProtocolLabel(spec,fields[0]))&&<h3>{group.label}</h3>}
     <dl>{fields.map(field=>{
      const approved=reviewed.get(field.id),stored=saved.get(field.id),row=invalidated.has(field.id)?null:byField.get(field.id)||approved
      const checked=same(row,approved),persisted=checked&&same(row,stored)
      return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
-      <dt className={styles.fieldHeading}><span>{currentProtocolLabel(spec,field)}</span><ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted}/></dt>
-      <dd><small>{invalidated.has(field.id)?(ru?'Ответ требует уточнения':'Answer needs clarification'):persisted?t.stored:checked?(status.state==='error'?failed:t.reviewed):row?.status==='skipped'?t.skipped:row?.status==='candidate'?t.candidate:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{originalReply(row,checked)}{row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>}{stored&&!persisted&&<p>{ru?'Ранее сохранено':'Previously saved'}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
+      <dt className={styles.fieldHeading}><span>{currentProtocolLabel(spec,field)}</span><ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted} rawRecorded={rawAttempts.has(field.id)}/></dt>
+      <dd><small>{(invalidated.has(field.id)||!row&&rawAttempts.has(field.id))?(ru?'Ответ требует уточнения':'Answer needs clarification'):persisted?t.stored:checked?(status.state==='error'?failed:t.reviewed):row?.status==='skipped'?t.skipped:row?.status==='candidate'?t.candidate:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{originalReply(row,checked)}{unresolvedReply(field,row)}{row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>}{stored&&!persisted&&<p>{ru?'Ранее сохранено':'Previously saved'}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
       
       {row&&!checked&&<><button type="button" disabled={!sessionId||!accountId} onClick={()=>confirm(row)} aria-label={t.verify+': '+row.label}>{t.verify}</button> <button type="button" onClick={()=>exclude(row)} aria-label={t.remove+': '+row.label}>{t.remove}</button></>}
      </div>
@@ -248,7 +259,7 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
  return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={lesson?spec.version:undefined} aria-label={t.title}>
   {lesson&&<h3>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>}
   <p>{t.notice}</p>
-  <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{visibleFields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}{invalidated.size>0&&<> · {ru?'Требуют уточнения: ':'Need clarification: '}{invalidated.size}</>}</p>
+  <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{capturedCount}/{visibleFields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}{clarificationCount>0&&<> · {ru?'Требуют уточнения: ':'Need clarification: '}{clarificationCount}</>}</p>
   {entrySection||<p className={styles.compactSummary} data-native-entry-check-pending>{ru?'Фаза 0 · Проверка сессии: ожидает подтверждения сохранения.':'Phase 0 · Session entry: awaiting confirmed storage.'}</p>}
   <NativeProtocolTabs spec={spec} snapshot={snapshot} previousProtocol={previousProtocol} awaitingChoice={awaitingChoice} tabLocale={tabLocale} draftExtra={draftExtra} previousContent={previousContent} history={history} saveFeedback={saveFeedback} pendingCount={pendingRows.length} renderDraftReview={renderDraftReview}>
   {spec.stages.filter(stage=>!lesson||visibleFields.some(field=>field.stage===stage.id)).map(stage=>{
@@ -259,8 +270,8 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
      const approved=reviewed.get(field.id),stored=saved.get(field.id),row=invalidated.has(field.id)?null:byField.get(field.id)||approved
      const checked=same(row,approved),persisted=checked&&same(row,stored)
      return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
-      <dt className={styles.fieldHeading}><span>{currentProtocolLabel(spec,field)}</span><ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted}/></dt>
-      <dd><small>{invalidated.has(field.id)?(ru?'Ответ требует уточнения':'Answer needs clarification'):persisted?t.stored:checked?(status.state==='error'?failed:t.reviewed):approved&&row?t.changed:row?.status==='candidate'?t.candidate:row?.status==='skipped'?t.skipped:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{originalReply(row,checked)}{row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>}{stored&&!persisted&&<p>{ru?'Ранее сохранено':'Previously saved'}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
+      <dt className={styles.fieldHeading}><span>{currentProtocolLabel(spec,field)}</span><ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted} rawRecorded={rawAttempts.has(field.id)}/></dt>
+      <dd><small>{(invalidated.has(field.id)||!row&&rawAttempts.has(field.id))?(ru?'Ответ требует уточнения':'Answer needs clarification'):persisted?t.stored:checked?(status.state==='error'?failed:t.reviewed):approved&&row?t.changed:row?.status==='candidate'?t.candidate:row?.status==='skipped'?t.skipped:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{originalReply(row,checked)}{unresolvedReply(field,row)}{row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>}{stored&&!persisted&&<p>{ru?'Ранее сохранено':'Previously saved'}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
       
       {row&&!checked&&<><button type="button" disabled={!sessionId||!accountId} onClick={()=>confirm(row)} aria-label={t.verify+': '+row.label}>{t.verify}</button> <button type="button" onClick={()=>exclude(row)} aria-label={t.remove+': '+row.label}>{t.remove}</button></>}
      </div>
