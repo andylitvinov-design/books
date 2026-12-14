@@ -6,13 +6,13 @@ import {createNativeRelaxRuntimeCapture} from '../lib/coaching/native-relax-capt
 import {submitAttunedRating} from '../lib/coaching/express-relax-private-rating.mjs';
 import {createNativePracticeCueWatchdog} from '../lib/coaching/anti-stress-guided-voice.mjs';
 import {createExpressLivePracticeGate} from '../lib/coaching/express-live-practice-selection.mjs';
-import {nativeAttunedRelaxReviewSpec} from '../lib/coaching/native-rehearsal-protocol.mjs';
+import {nativeAttunedRelaxReviewSpec,matchNativeRehearsalQuestion,nativeDraftReviewCandidate} from '../lib/coaching/native-rehearsal-protocol.mjs';
 const ids=['mira','max','harry','genie','alex','sofia','merlin','caesar'];
 const make=(coachId='mira',locale='ru',format='depth')=>{
  const s=attunedRestScenario(coachId,locale,format),releaseId=s.releaseId;
  const spec=nativeAttunedRelaxReviewSpec(coachId,locale,releaseId);
  const scope={releaseId,sessionId:'s',attemptId:'a',coachId,locale,revision:1,readinessVerified:true};
- const cap=createNativeRelaxRuntimeCapture('s',spec,()=>null,{attunedScope:scope});
+ const cap=createNativeRelaxRuntimeCapture('s',spec,matchNativeRehearsalQuestion,{attunedScope:scope});
  let tick=0;
  const deliver=(text,{audio=true,drain=true}={})=>{
   if(audio){cap.noteAudio();cap.playbackStart();}
@@ -174,4 +174,33 @@ test('a guided live selection never falls back to the Daybook roster or grants a
  }
  assert.equal(gate()({...timing,remainingSeconds:120}),null);
  assert.equal(gate()({...timing,guidedCue:structuredClone(guidedCue)}),null);
+});
+
+test('attuned state uses one question binding in live capture and raw replay without extending consent',()=>{
+ for(const id of ids)for(const locale of ['ru','en'])for(const format of ['express','depth']){
+  const {cap,spec,deliver,say}=make(id,locale,format),ru=locale==='ru';
+  const q=ru?'Как вы себя чувствуете в начале нашей встречи?':'How are you feeling at the start of our session?';
+  const spoken=(ru?'Рад нашей встрече. ':'I am glad we met. ')+q.slice(0,-1);
+  const reply=ru?'Хорошо себя чувствую.':"I'm good.";
+  assert.equal(matchNativeRehearsalQuestion(spec,spoken)?.id,'current_state');
+  const row=nativeDraftReviewCandidate(spec,spoken,reply);
+  assert.equal(row?.value,ru?'Хорошее самочувствие':'Feeling good');
+  deliver(spoken,{audio:false});assert.equal(say(reply),null);
+  deliver(spoken,{drain:false});assert.equal(say(reply),null);
+  cap.playbackEnd();assert.equal(say(reply,{mic:false}),null);
+  assert.deepEqual(say(reply)?.rows,[row]);
+  assert.equal(cap.currentCheckpoint(),'method_resonance');
+  assert.equal(cap.canPractice(),false);
+ }
+});
+test('wrong-language speech is not a neutral attuned state or an inferred permission',()=>{
+ const {cap,spec,deliver,opening,say}=make('mira','en','express');
+ const q=spec.fields[0].question;
+ assert.equal(nativeDraftReviewCandidate(spec,q,'Errei. Tá bom.'),null);
+ deliver(opening(0));assert.equal(say('Errei. Tá bom.'),null);
+ assert.equal(cap.currentCheckpoint(),'current_state');
+ assert.equal(cap.canPractice(),false);
+ assert.ok(say("I'm okay.")?.rows.length);
+ assert.equal(cap.currentCheckpoint(),'method_resonance');
+ assert.equal(cap.canPractice(),false);
 });

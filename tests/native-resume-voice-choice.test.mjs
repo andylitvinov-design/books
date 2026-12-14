@@ -286,7 +286,7 @@ test('native review guards retain captured and confirmed answers until review an
  assert.match(panel,/setReviewRejected\(!accepted\)/)
  assert.equal(panel.split('data-native-confirm-all').length-1,2)
  assert.equal(panel.split('data-native-save-check=').length-1,1)
- assert.equal(panel.split('<ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted}/>').length-1,2)
+ assert.equal(panel.split('<ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted} rawRecorded={rawAttempts.has(field.id)}/>').length-1,2)
  assert.match(host,/const closedRestart=Boolean\(decision\?\.closedDraftKey&&closedReview\?\.key===decision.closedDraftKey&&closedReview.spec.courseSessionId===selectedTopic\)/)
  assert.match(host,/if\(decision\?\.closedDraftKey&&!closedRestart\)return/)
  assert.match(host,/if\(!closedRestart&&reviewBeforeLeave\(true\)\)return/)
