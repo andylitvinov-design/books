@@ -332,7 +332,9 @@ async function verifyWorkspaceHydration(browser,locale){
     await stepIs(1);
     await openDescription();
     await expect(mirror.locator('[data-hh-mirror-composer] textarea')).toBeVisible();
-    await mirror.locator('[data-hh-mirror-ideas-menu]').click();
+    const formatMenu=mirror.locator('[data-hh-mirror-ideas-menu]');
+    if(await formatMenu.getAttribute('aria-expanded')!=='true')await formatMenu.click();
+    await expect(formatMenu).toHaveAttribute('aria-expanded','true');
     await expect(mirror.locator('[data-hh-mirror-tier-option]')).toHaveCount(3);
     await mirror.locator('[data-hh-mirror-tier-option="basic"]').click();
     const customWish=locale==="ru"?"Хочу больше взаимопонимания":locale==="es"
@@ -858,11 +860,20 @@ async function verifyWorkspaceHydration(browser,locale){
     // Return from Ideas leaves the completed Self quiz at step 3: reveal
     // it using the guest-visible advanced control, then back through it.
     await openAdvancedGoal();
+    // React commits the back transition before the next mobile gesture.
+    // Two consecutive clicks on the same still-rendered Back button can
+    // invoke the stale step-3 handler twice on headed WebKit.
+    await expect(goalQuiz).toHaveAttribute("data-video-goal-quiz-audience","self");
+    await expect(goalQuiz).toHaveAttribute("data-video-goal-quiz-step","3");
     const backGoal=page.locator('[data-video-goal-quiz-back]');
-    for(let step=0;step<2;step++){
+    for(const target of ["2","1"]){
       await expect(backGoal).toBeVisible();
-      await backGoal.click();
+      await expect(backGoal).toBeEnabled();
+      if(engine==="webkit")await backGoal.tap();
+      else await backGoal.click();
+      await expect(goalQuiz).toHaveAttribute("data-video-goal-quiz-step",target,{timeout:15000});
     }
+    await expect(backGoal).toHaveCount(0);
     await expect(page.locator('[data-video-quick-scope]')).toHaveCount(2);
     const others=page.locator('[data-video-quick-scope="work"]');
     await expect(page.locator('[data-video-goal-audience-option]')).toHaveCount(0);
@@ -1686,8 +1697,11 @@ for(const [engine,browserType] of [["webkit",webkit],["chromium",chromium]]
       if(engine==="webkit")await femaleTab.tap();else await femaleTab.click();
       await expect(femaleTab).toHaveAttribute("aria-pressed","true");
       await expect(compactVoicePanel.locator('[data-video-affirmation-voice-card="maya"]')).toBeVisible();
-      await myVoiceModeButton.click();
-      await expect(myVoiceModeButton).toHaveAttribute("aria-pressed","true");
+      // macOS WebKit must select the real device voice with an actual touch,
+      // not a compatibility click lost during the gender-filter transition.
+      if(engine==="webkit")await myVoiceModeButton.tap();
+      else await myVoiceModeButton.click();
+      await expect(myVoiceModeButton).toHaveAttribute("aria-pressed","true",{timeout:15000});
       await expect(phrases.locator("[data-video-ideas-own-upload]")).toHaveCount(1);
       await expect(phrases.locator("[data-video-ideas-record-voice]")).toHaveCount(1);
       await expect(phrases.locator("[data-video-own-voice-record]")).toBeVisible();
@@ -1695,8 +1709,9 @@ for(const [engine,browserType] of [["webkit",webkit],["chromium",chromium]]
       await expect(phrases.locator('[data-video-affirmation-voice-card="maya"]')).toBeHidden();
       // Change back to the standard voice while its controls are visible,
       // then return to Personalization for the phrase and idea review.
-      await voiceModeButton.click();
-      await expect(voiceModeButton).toHaveAttribute("aria-pressed","true");
+      if(engine==="webkit")await voiceModeButton.tap();
+      else await voiceModeButton.click();
+      await expect(voiceModeButton).toHaveAttribute("aria-pressed","true",{timeout:15000});
       await personalTab.click();
       await expect(personalTab).toHaveAttribute("aria-pressed","true");
       await expect(phrases.locator("[data-video-ideas-personalization-panel]")).toBeVisible();

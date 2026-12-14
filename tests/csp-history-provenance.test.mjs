@@ -1,17 +1,20 @@
+import { isExpressAnalysisDocument } from '../lib/coaching/express-analysis-document.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
 import { CSP_PREHYDRATION_SCRIPT } from '../lib/csp-prehydration.js';
+import { coachVideoPilotPath, configuredCoachVideoOrigin } from '../lib/coaching/coach-video-sources.mjs';
+import { carmenDiariesProfilePath } from '../lib/coaching/carmen-diaries-media.mjs';
 
 const source = readFileSync(new URL('../components/csp-navigation-boundary.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { fileName: 'csp-navigation-boundary.tsx', compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, cspClass = 'public-video' } = {}) {
+function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, cspClass = 'public-video', pilotOrigin = '' } = {}) {
   const listeners = new Map(), navigationListeners = new Map(), documentListeners = new Map();
   const replacements = [], assignments = [], effects = [];
   let url = new URL(path, 'https://example.test');
-  const location = { get href() { return url.href; }, get pathname() { return url.pathname; }, get origin() { return url.origin; }, replace(value) { replacements.push(value); }, assign(value) { assignments.push(value); } };
+  const location = { get href() { return url.href; }, get pathname() { return url.pathname; }, get search() { return url.search; }, get origin() { return url.origin; }, replace(value) { replacements.push(value); }, assign(value) { assignments.push(value); } };
   const history = Object.freeze({ state: Object.freeze({ __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: Object.freeze(['original-next-tree']) }), pushState() {}, replaceState() {} });
   const nativePush = history.pushState, nativeReplace = history.replaceState, nativeState = history.state;
   const window = {
@@ -24,9 +27,9 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
   class Element { closest() { return this; } }
   runInNewContext(CSP_PREHYDRATION_SCRIPT, { window, document });
   const ownsCurrentEntry = window.__hhOwnsHistoryEntry;
-  const modules = { react: { useEffect(fn) { effects.push(fn); }, useRef(value) { return { current: value }; } }, 'next/navigation': { usePathname: () => path }, '@/lib/native/client': { isNativePsiAlchemy: () => false } };
+  const modules = { '@/lib/coaching/express-analysis-document.mjs': { isExpressAnalysisDocument }, react: { useEffect(fn) { effects.push(fn); }, useRef(value) { return { current: value }; } }, 'next/navigation': { usePathname: () => path }, '@/lib/native/client': { isNativePsiAlchemy: () => false }, '@/lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin(pilotOrigin ? 'true' : '', pilotOrigin) }, '@/lib/coaching/carmen-diaries-media.mjs': { carmenDiariesProfilePath } };
   const exports = {};
-  runInNewContext(compiled, { exports, window, document, URL, Element, require(name) { assert.ok(Object.hasOwn(modules, name), name); return modules[name]; } });
+  runInNewContext(compiled, { exports, window, document, URL, URLSearchParams, Element, require(name) { assert.ok(Object.hasOwn(modules, name), name); return modules[name]; } });
   exports.CspNavigationBoundary();
   let cleanups = effects.map(effect => effect());
   function emit(type, extras = {}) {
@@ -42,7 +45,14 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
     }
   }
   return { window, replacements, assignments, ownsCurrentEntry, changeEntry, emit,
+    navigate(navigationType, destination, extra = {}) {
+      const event = { navigationType, destination, userInitiated: false, cancelable: true,
+        defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...extra };
+      for (const fn of navigationListeners.get('navigate') ?? []) fn(event);
+      return event;
+    },
     remountEffects() { for (const cleanup of cleanups) cleanup?.(); cleanups = effects.map(effect => effect()); },
+    flushPathnameEffect() { effects[1](); },
     pop(nextKey, nextPath) { changeEntry(nextKey, nextPath, 'traverse'); return emit('popstate'); },
     click(nextPath) {
       const anchor = new Element(); anchor.href = new URL(nextPath, url).href; anchor.hasAttribute = () => false;
@@ -236,4 +246,182 @@ test('normal parser-time documents and hash-only navigation never reload spuriou
   assert.deepEqual(hash.calls, []);
   assert.equal(fresh.window.__hhOptionalReadsDeparting, false);
   assert.equal(typeof fresh.listeners.popstate, 'function');
+});
+
+test('native fragment entry and Back stay in the loading document, while query changes still replace it', () => {
+  const path = '/ru/shamanica';
+  const f = parserHistoryFixture(path, path);
+  const pop = () => f.listeners.popstate({ stopImmediatePropagation() { f.calls.push('block-router'); } });
+  for (const fragment of ['#taoist-advice', '#homeopath-advice', '#homeopath-advice', '']) {
+    f.navigate(path + fragment);
+    pop();
+  }
+  assert.deepEqual(f.calls, []);
+  assert.equal(f.window.__hhOptionalReadsDeparting, false);
+  assert.equal(f.window.__cspPreHydration.destination, null);
+  const other = path + '?view=other#shamanic-artifacts';
+  f.navigate(other);
+  pop();
+  pop();
+  assert.deepEqual(f.calls, ['block-router', 'stop', 'replace:https://example.test' + other, 'block-router']);
+});
+
+test('outgoing hydration cannot rewrite a foreign entry while its real URL is being replaced', () => {
+  const diagnostics = 'https://example.test/en/services/free-situation-review';
+  const support = 'https://example.test/en/services';
+  const f = fixture({ key: 'diagnostics', path: '/en/services/free-situation-review' });
+  const stale = { sameDocument: true, url: diagnostics };
+  f.navigate('traverse', { sameDocument: true, url: support });
+  f.pop('support', '/en/services');
+  assert.equal(f.navigate('replace', stale).defaultPrevented, false, 'No hard replacement has begun');
+  f.navigate('replace', { sameDocument: false, url: support });
+  assert.equal(f.navigate('replace', stale).defaultPrevented, true, 'The old router must not corrupt the Support history entry');
+  assert.equal(f.navigate('replace', { sameDocument: true, url: support }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', stale, { userInitiated: true }).defaultPrevented, true, 'WebKit retains the earlier traversal activation');
+  assert.equal(f.navigate('replace', { sameDocument: true, url: support + '?other' }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', stale, { sourceElement: {} }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', stale, { cancelable: false }).defaultPrevented, false);
+  f.emit('pointerdown', { isTrusted: true });
+  assert.equal(f.navigate('replace', stale).defaultPrevented, false, 'A fresh user action owns the next navigation');
+  f.emit('pagehide');
+  assert.equal(f.navigate('replace', stale).defaultPrevented, false, 'A restored document has no stale pending replacement');
+  f.assertNextUnchanged();
+});
+
+
+test('enabled coach CDN crosses only the approved document policy boundary',()=>{
+ const pilotOrigin='https://media.example.com';
+ const normal=fixture({pilotOrigin});
+ assert.equal(normal.click('/en/my-coach').defaultPrevented,true);
+ assert.deepEqual(normal.assignments,['https://example.test/en/my-coach']);
+ const coach=fixture({path:'/en/my-coach',cspClass:'public-coach-r2',pilotOrigin});
+ assert.equal(coach.click('/en/my-coach/programs/anti-stress').defaultPrevented,false);
+ assert.equal(coach.click('/en/about').defaultPrevented,true);
+ assert.deepEqual(coach.assignments,['https://example.test/en/about']);
+});
+
+for (const locale of ['ru', 'en', 'es']) {
+  for (const pilotOrigin of ['', 'https://media.example.com']) {
+    test(`${locale} course entry loads session CSP with coach CDN ${pilotOrigin ? 'enabled' : 'disabled'}`, () => {
+      const path = `/${locale}/my-coach/programs/clarity`;
+      const destination = `/${locale}/coaching/sessions?coach=mira&clarityDay=1#session`;
+      const f = fixture({ path, cspClass: pilotOrigin ? 'public-coach-r2' : 'public-video', pilotOrigin });
+      assert.equal(f.click(destination).defaultPrevented, true);
+      assert.deepEqual(f.assignments, ['https://example.test' + destination]);
+      assert.deepEqual(f.replacements, [], 'Course arrival must not trigger a reload loop');
+      f.assertNextUnchanged();
+    });
+  }
+
+  test(`${locale} session arrival and same-locale query/history updates do not reload`, () => {
+    const path = `/${locale}/coaching/sessions?coach=mira&clarityDay=1`;
+    const destination = `/${locale}/coaching/sessions?coach=caesar&program=anti-stress#session`;
+    const f = fixture({ key: 'session', path, cspClass: `coach-session-${locale}` });
+    assert.deepEqual(f.replacements, [], 'A fresh session document must match its server class');
+    assert.equal(f.click(destination).defaultPrevented, false);
+    f.changeEntry('second-coach', destination, 'push');
+    f.flushPathnameEffect();
+    assert.equal(f.pop('session', path).stopped, false);
+    assert.equal(f.pop('second-coach', destination).stopped, false);
+    assert.deepEqual(f.replacements, []);
+    assert.deepEqual(f.assignments, []);
+    f.assertNextUnchanged();
+  });
+
+  test(`${locale} programmatic session entry replaces the document and preserves the query`, () => {
+    const f = fixture({ path: `/${locale}/my-coach/programs/clarity` });
+    const destination = `/${locale}/coaching/sessions?coach=mira&clarityDay=1`;
+    f.changeEntry('session', destination, 'push');
+    f.flushPathnameEffect();
+    assert.deepEqual(f.replacements, ['https://example.test' + destination]);
+    f.assertNextUnchanged();
+  });
+}
+
+test('session locale changes and exits load the destination document policy', () => {
+  for (const from of ['ru', 'en', 'es']) {
+    const f = fixture({ path: `/${from}/coaching/sessions`, cspClass: `coach-session-${from}` });
+    const destinations = ['ru', 'en', 'es'].filter(locale => locale !== from)
+      .map(locale => `/${locale}/coaching/sessions?coach=caesar`);
+    destinations.push(`/${from}/my-coach/programs/clarity`);
+    for (const destination of destinations) assert.equal(f.click(destination).defaultPrevented, true);
+    assert.deepEqual(f.assignments, destinations.map(path => 'https://example.test' + path));
+    f.assertNextUnchanged();
+  }
+});
+
+test('Back and Forward cross session policies even without the Navigation API', () => {
+  const course = '/ru/my-coach/programs/clarity';
+  const session = '/ru/coaching/sessions?coach=mira&clarityDay=1';
+  for (const navigationAvailable of [true, false]) {
+    const publicDocument = fixture({ key: 'course', path: course, navigationAvailable });
+    // Existing tabs may already have created these entries under the old policy.
+    publicDocument.changeEntry('session', session, 'push');
+    assert.equal(publicDocument.pop('course', course).stopped, false);
+    assert.equal(publicDocument.pop('session', session).stopped, true);
+    assert.deepEqual(publicDocument.replacements, ['https://example.test' + session]);
+    const sessionDocument = fixture({ key: 'session', path: session, cspClass: 'coach-session-ru', navigationAvailable });
+    assert.deepEqual(sessionDocument.replacements, [], 'The replacement document must not reload itself');
+    assert.equal(sessionDocument.pop('course', course).stopped, true);
+    assert.deepEqual(sessionDocument.replacements, ['https://example.test' + course]);
+    publicDocument.assertNextUnchanged();
+    sessionDocument.assertNextUnchanged();
+  }
+});
+
+test('two rapid foreign history traversals preserve the original owned URL and read gate', () => {
+  const origin = 'https://example.test';
+  const alchemy = origin + '/en/services/alchemy-of-soul';
+  const about = origin + '/en/about';
+  const tantra = origin + '/en/academy/reiki/tantra-reiki';
+  const f = fixture({ key: 'alchemy', path: '/en/services/alchemy-of-soul' });
+  // Browser evidence 16299132651: the Alchemy document begins a hard
+  // replacement to About, receives a late pageshow, then traverses to Tantra.
+  f.navigate('traverse', { sameDocument: true, url: about });
+  assert.equal(f.pop('foreign-about', '/en/about').stopped, true);
+  f.navigate('replace', { sameDocument: false, url: about });
+  f.emit('pageshow', { persisted: false });
+  assert.equal(f.window.__hhOptionalReadsDeparting, true);
+  assert.equal(f.ownsCurrentEntry(), false);
+  f.navigate('traverse', { sameDocument: true, url: tantra });
+  assert.equal(f.pop('foreign-tantra', '/en/academy/reiki/tantra-reiki').stopped, true);
+  f.navigate('replace', { sameDocument: false, url: tantra });
+  const stale = { sameDocument: true, url: alchemy };
+  assert.equal(f.navigate('replace', stale).defaultPrevented, true);
+  assert.equal(f.navigate('replace', stale, { userInitiated: true }).defaultPrevented, true);
+  assert.equal(f.navigate('replace', { sameDocument: true, url: tantra }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', { sameDocument: true, url: origin + '/en/services' }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', stale, { sourceElement: {} }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', stale, { cancelable: false }).defaultPrevented, false);
+  assert.deepEqual(f.replacements, [about, tantra]);
+  assert.equal(f.ownsCurrentEntry(), false);
+  f.changeEntry('alchemy', '/en/services/alchemy-of-soul', 'traverse');
+  f.emit('pageshow', { persisted: true });
+  assert.equal(f.ownsCurrentEntry(), true);
+  assert.equal(f.window.__hhOptionalReadsDeparting, false);
+  f.assertNextUnchanged();
+});
+
+test('private Express intake stays mounted for Dion, including OAuth and protocol returns', () => {
+  for (const lang of ['en', 'ru', 'es']) {
+    const root = '/' + lang + '/coaching/intake';
+    for (const suffix of ['?express=1&coach=dion', '?coach=dion&express=1&hh_resume=my-coach-action',
+      '/?express=1&coach=dion&attempt=12345678-1234-4234-8234-123456789abc']) {
+      const path = root + suffix;
+      const intake = fixture({ path, cspClass: 'private' });
+      intake.remountEffects();
+      intake.emit('pageshow', { persisted: true });
+      assert.deepEqual(intake.replacements, [], 'hydrating an Express URL must never reload itself');
+      assert.equal(intake.click(root).defaultPrevented, true);
+      assert.deepEqual(intake.assignments, ['https://example.test' + root]);
+      const catalog = fixture({ path: '/' + lang + '/coaching/sessions?coach=dion' });
+      assert.equal(catalog.click(path).defaultPrevented, true);
+      assert.deepEqual(catalog.assignments, ['https://example.test' + path]);
+    }
+    for (const suffix of ['', '?express=0', '?express=1&express=1']) {
+      const other = fixture({ path: root + suffix });
+      assert.deepEqual(other.replacements, []);
+      assert.equal(other.click(root + '?express=1&coach=dion').defaultPrevented, true);
+    }
+  }
 });

@@ -1,6 +1,6 @@
 // Growth Studio owner-auth integration contracts.
 // All seven original navigation/cabinet checks are preserved from the two
-// existing owner test files, with the current five-destination allowlist.
+// existing owner test files, with the current named login destinations.
 // This dedicated file keeps unrelated course CI out of Growth-only PRs.
 // Original tests remain untouched and are still run by their native suites.
 
@@ -38,7 +38,7 @@ test('Growth Studio OAuth deep link preserves bounded destination without open r
   assert.match(studio, /requireAdminRequest\(\)/)
   assert.match(studio, /redirect\('\/admin\/login\?destination=growth'\)/)
   assert.match(studio, /compactMarketing/)
-  assert.match(login, /\['growth', 'seo', 'acquisition', 'tools', 'youtube','youtubeConnect','youtubeConnectEn'\]\.includes\(params\?\.destination\)/)
+  assert.match(login, /\['growth', 'seo', 'acquisition', 'tools', 'caesarCapture', 'youtube','youtubeConnect','youtubeConnectEn'\]\.includes\(params\?\.destination\)/)
   assert.match(login, /practitionerDestination\[destination\]/)
   assert.match(entry, /response\.redirectUrl !== ADMIN_DESTINATIONS\[safeDestination\]/)
   for (const name of ['growth','seo','acquisition']) {
@@ -106,7 +106,7 @@ test('Google owner tool transition is allowlisted end-to-end with no open redire
   const route=read('app/api/app/[...path]/route.js')
   const practice=read('components/app/practice-workspace.jsx')
   assert.match(access,/tools: '\/admin\/tools'/)
-  assert.match(login,/\['growth', 'seo', 'acquisition', 'tools', 'youtube','youtubeConnect','youtubeConnectEn'\]\.includes/)
+  assert.match(login,/\['growth', 'seo', 'acquisition', 'tools', 'caesarCapture', 'youtube','youtubeConnect','youtubeConnectEn'\]\.includes/)
   assert.match(login,/practitionerDestination\[destination\]/)
   assert.match(entry,/tools: '\/admin\/tools'/)
   assert.match(entry,/response\.redirectUrl !== ADMIN_DESTINATIONS\[safeDestination\]/)

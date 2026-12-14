@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BookOpen, Bookmark, BookmarkCheck, Film, Play, Search, ThumbsDown, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Bookmark, BookmarkCheck, Film, MoreVertical, Play, Search, ThumbsDown, X } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 
 import type { PublicLocale } from "@/lib/public-locales";
@@ -111,7 +111,7 @@ export function LibraryFeed({ locale, items, videosOnly = false, guidesOnly = fa
   timeline?: boolean;
   preserveOrder?: boolean;
   videoLayout?: "default" | "mytube";
-  mytubeShelf?: "practices" | "courses" | "masters" | "videos";
+  mytubeShelf?: "all" | "practices" | "courses" | "masters" | "videos";
   mytubeFocus?: {categoryId?:string;subcategoryId?:string;topicId?:string;scenarioId?:string};
   savedVideoIds?: string[];
   onToggleSaved?: (id: string) => void;
@@ -157,7 +157,7 @@ export function LibraryFeed({ locale, items, videosOnly = false, guidesOnly = fa
   }, [items, kind, query, locale, videosOnly, guidesOnly, selectedSeries, seriesChoices, preserveOrder]);
   // A selected MyTube course is a complete ordered playlist, not a preview of
   // the first eight lessons. Keep normal pagination for other Library feeds.
-  const visibleLimit = (mytubeShelf === "courses" || mytubeShelf === "practices" || mytubeShelf === "videos" || mytubeShelf === "masters") ? filtered.length :
+  const visibleLimit = mytubeShelf === "all" || (mytubeShelf === "courses" || mytubeShelf === "practices" || mytubeShelf === "videos" || mytubeShelf === "masters") ? filtered.length :
     videosOnly && !preserveOrder && selectedSeries === "all"
       ? Math.max(limit, filtered.filter(item => Boolean(item.seriesId)).length) : limit;
   const visible = filtered.slice(0, visibleLimit);
@@ -208,6 +208,9 @@ export function LibraryFeed({ locale, items, videosOnly = false, guidesOnly = fa
         const poster = item.image || (item.youtubeId ?
           "https://i.ytimg.com/vi/" + encodeURIComponent(item.youtubeId) + "/hqdefault.jpg" : "");
         const date = dateLabel(item.publishedAt, locale);
+        const seconds=item.durationVerifiedSeconds;
+        const duration=typeof seconds==="number"&&Number.isInteger(seconds)&&seconds>0
+          ?(seconds>=3600?Math.floor(seconds/3600)+":":"")+(seconds>=3600?String(Math.floor(seconds%3600/60)).padStart(2,"0"):Math.floor(seconds/60))+":"+String(seconds%60).padStart(2,"0"):"";
         const action = item.kind === "article" ? copy.read : item.kind === "guide" ? copy.open : item.playbackMode === "youtube_only" ? copy.original : copy.watch;
         const matchingTopic=(item.mytubeRankings||[]).find(match=>
           (!mytubeFocus?.categoryId||mytubeFocus.categoryId==="all"||match.categoryId===mytubeFocus.categoryId)&&
@@ -219,103 +222,7 @@ export function LibraryFeed({ locale, items, videosOnly = false, guidesOnly = fa
         const courseInfo=mytubeShelf==="courses"?myTubeCourseInfo(item):null;
         const previousCourseInfo=mytubeShelf==="courses"&&index>0
           ?myTubeCourseInfo(visible[index-1]):null;
-        return <Fragment key={item.id}>
-          {courseInfo && courseInfo.id!==previousCourseInfo?.id ? (
-            <div className={styles.seriesHeading} data-mytube-course-heading={courseInfo.id}>
-              <div><span>{copy.mytubeCourse}</span><h3>{courseInfo.label}</h3></div>
-            </div>
-          ) : null}
-          {!courseInfo && item.seriesId && (index === 0 || visible[index - 1]?.seriesId !== item.seriesId) ? (
-            <div className={styles.seriesHeading} data-library-video-series={item.seriesId}>
-              <div><span>{copy.seriesTitle}</span><h3>{item.seriesTitle}</h3></div>
-              {item.seriesHref ? <Link href={item.seriesHref}>{copy.seriesDetails}<ArrowUpRight size={14} aria-hidden="true" /></Link> : null}
-            </div>
-          ) : null}
-          <article className={[styles.card, playing && styles.playing].filter(Boolean).join(" ")}>
-          <div className={styles.visual}>
-            {playing ? (item.videoSrc ? (
-              <video className={styles.iframe} data-local-video-player
-                aria-label={item.title} controls playsInline preload="metadata" poster={poster}>
-                <source src={item.videoSrc} type="video/mp4" />
-              </video>
-            ) : (
-              <iframe className={styles.iframe} title={item.title} loading="lazy"
-                src={"https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?rel=0&playsinline=1"}
-                allow="encrypted-media; picture-in-picture; fullscreen"
-                allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-            )) : canPlay ? (
-              <button type="button" className={styles.playButton} onClick={() => setPlayingId(item.id)}
-                aria-label={copy.watch + ": " + item.title}>
-                {poster ? <Image src={poster} alt="" fill unoptimized loading="lazy"
-                  sizes={videoLayout === "mytube" ? "(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 33vw" : "(max-width: 640px) 120px, (max-width: 920px) 155px, 148px"}
-                  className={styles.image} /> : <Film aria-hidden="true" />}
-                <span className={styles.playIcon}><Play size={17} fill="currentColor" aria-hidden="true" /></span>
-              </button>
-            ) : item.href ? (
-              <Link className={styles.pictureLink} href={item.href} aria-label={item.title}>
-                {poster ? <Image src={poster} alt="" fill unoptimized loading="lazy"
-                  sizes={videoLayout === "mytube" ? "(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 33vw" : "(max-width: 640px) 120px, (max-width: 920px) 155px, 148px"}
-                  className={styles.image} /> : <BookOpen size={29} aria-hidden="true" />}
-              </Link>
-            ) : (
-              <span className={styles.pictureLink}><BookOpen size={29} aria-hidden="true" /></span>
-            )}
-          </div>
-          <div className={styles.details}>
-            {videoLayout !== "mytube" && (
-            <p className={styles.meta}>
-              <span className={styles.kind}>{copy[item.kind]}</span>
-              {item.seriesOrder != null && <span>{copy.episode} {item.seriesOrder}</span>}
-              {date && <span>{date}</span>}
-              {item.author && <span className={styles.author}>{item.author}</span>}
-              {item.sourceLabel && <span className={styles.author}>{item.sourceLabel}</span>}
-            </p>
-            )}
-            <h2>{canPlay ? (
-              <button type="button" className={styles.titleButton} onClick={() => setPlayingId(playing ? null : item.id)}>
-                {item.title}
-              </button>
-            ) : item.href ? <Link href={item.href}>{item.title}</Link> : item.title}</h2>
-            {videoLayout === "mytube" && (
-              <p className={styles.channelIdentity}>
-                <span className={styles.channelAvatar} aria-hidden="true">
-                  {(item.author || item.sourceLabel || "H").trim().charAt(0).toUpperCase()}
-                </span>
-                <span>{item.author || item.sourceLabel ||
-                  (locale === "ru" ? "Из видеотеки" : locale === "es" ? "De la biblioteca" : "From the library")}</span>
-                {item.audioLanguage && <small>{item.audioLanguage.toUpperCase()}</small>}
-              </p>
-            )}
-            {videoLayout === "mytube" && (
-            <p className={styles.meta}>
-              <span className={styles.kind}>{mytubeShelf ? (mytubeShelf==="practices"?copy.mytubePractice:mytubeShelf==="courses"?copy.mytubeCourse:mytubeShelf==="masters"?copy.mytubeMaster:copy.mytubeVideo) : item.mytubeFormat === "shorts" ? copy.mytubeShort : item.mytubeFormat === "study" ? copy.mytubeStudy : copy[item.kind]}</span>
-              {item.seriesOrder != null && <span>{copy.episode} {item.seriesOrder}</span>}
-              {date && <span>{date}</span>}
-              {item.author && <span className={styles.author}>{item.author}</span>}
-              {item.sourceLabel && <span className={styles.author}>{item.sourceLabel}</span>}
-            </p>
-            )}
-            {item.description && <p className={styles.description}>{item.description}</p>}
-            {item.mediaAttribution && <p className={styles.meta} data-video-attribution>
-              {item.mediaAttribution}{" · "}
-              {item.mediaAttributionUrl ? <a href={item.mediaAttributionUrl} target="_blank" rel="noopener noreferrer">
-                {item.mediaLicense || "License"}
-              </a> : item.mediaLicense}
-            </p>}
-            {mytubeShelf==="practices"&&item.sourceGroup==="psimaster-original-meditations"&&
-              !Number.isInteger(item.durationVerifiedSeconds)&&
-              <p className={styles.meta} data-mytube-duration-unverified>
-                {locale==="ru"?"Длительность ещё не подтверждена":
-                  locale==="es"?"Duración pendiente de verificar":"Duration not yet verified"}
-              </p>}
-            {videoLayout==="mytube"&&matchingTopic&&<p className={styles.meta}
-              data-mytube-ranking={matchingTopic.topicId}
-              title={locale==="ru"?"Предварительная редакционная оценка, не проверенная вручную":
-                locale==="es"?"Evaluación editorial provisional, sin revisión humana":
-                  "Provisional editorial suitability score; not human verified"}>
-              <span>{matchingTopic.categoryLabel} · {matchingTopic.subcategoryLabel} · {matchingTopic.topicLabel}</span>
-              <strong>{locale==="ru"?"Совпадение":locale==="es"?"Coincidencia":"Match"}: {matchingScore}/100</strong>
-            </p>}
+        const actions=(
             <div className={styles.actions}>
               {canPlay ? (
                 <>
@@ -348,6 +255,112 @@ export function LibraryFeed({ locale, items, videosOnly = false, guidesOnly = fa
                 <ThumbsDown size={18} aria-hidden="true" />
               </button>}
             </div>
+        );
+        return <Fragment key={item.id}>
+          {courseInfo && courseInfo.id!==previousCourseInfo?.id ? (
+            <div className={styles.seriesHeading} data-mytube-course-heading={courseInfo.id}>
+              <div><span>{copy.mytubeCourse}</span><h3>{courseInfo.label}</h3></div>
+            </div>
+          ) : null}
+          {!courseInfo && item.seriesId && (index === 0 || visible[index - 1]?.seriesId !== item.seriesId) ? (
+            <div className={styles.seriesHeading} data-library-video-series={item.seriesId}>
+              <div><span>{copy.seriesTitle}</span><h3>{item.seriesTitle}</h3></div>
+              {item.seriesHref ? <Link href={item.seriesHref}>{copy.seriesDetails}<ArrowUpRight size={14} aria-hidden="true" /></Link> : null}
+            </div>
+          ) : null}
+          <article className={[styles.card, playing && styles.playing].filter(Boolean).join(" ")}
+            data-mytube-video-language={videoLayout==="mytube"?(item.audioLanguage||"unknown"):undefined}>
+          <div className={styles.visual} data-mytube-video-frame={videoLayout==="mytube"?"true":undefined}>
+            {playing ? (item.videoSrc ? (
+              <video className={styles.iframe} data-local-video-player
+                aria-label={item.title} controls playsInline preload="metadata" poster={poster}>
+                <source src={item.videoSrc} type="video/mp4" />
+              </video>
+            ) : (
+              <iframe className={styles.iframe} title={item.title} loading="lazy"
+                src={"https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?rel=0&playsinline=1"}
+                allow="encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+            )) : canPlay ? (
+              <button type="button" className={styles.playButton} onClick={() => setPlayingId(item.id)}
+                aria-label={copy.watch + ": " + item.title}>
+                {poster ? <Image src={poster} alt="" fill unoptimized loading="lazy"
+                  sizes={videoLayout === "mytube" ? "(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 33vw" : "(max-width: 640px) 120px, (max-width: 920px) 155px, 148px"}
+                  className={styles.image} /> : <Film aria-hidden="true" />}
+                <span className={styles.playIcon}><Play size={17} fill="currentColor" aria-hidden="true" /></span>
+              </button>
+            ) : item.href ? (
+              <Link className={styles.pictureLink} href={item.href} aria-label={item.title}>
+                {poster ? <Image src={poster} alt="" fill unoptimized loading="lazy"
+                  sizes={videoLayout === "mytube" ? "(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 33vw" : "(max-width: 640px) 120px, (max-width: 920px) 155px, 148px"}
+                  className={styles.image} /> : <BookOpen size={29} aria-hidden="true" />}
+              </Link>
+            ) : (
+              <span className={styles.pictureLink}><BookOpen size={29} aria-hidden="true" /></span>
+            )}
+            {videoLayout==="mytube"&&!playing&&duration&&<span className={styles.mytubeDuration}>{duration}</span>}
+          </div>
+          <div className={styles.details}>
+            {videoLayout !== "mytube" && (
+            <p className={styles.meta}>
+              <span className={styles.kind}>{copy[item.kind]}</span>
+              {item.seriesOrder != null && <span>{copy.episode} {item.seriesOrder}</span>}
+              {date && <span>{date}</span>}
+              {item.author && <span className={styles.author}>{item.author}</span>}
+              {item.sourceLabel && <span className={styles.author}>{item.sourceLabel}</span>}
+            </p>
+            )}
+            <h2>{canPlay ? (
+              <button type="button" className={styles.titleButton} onClick={() => setPlayingId(playing ? null : item.id)}>
+                {item.title}
+              </button>
+            ) : item.href ? <Link href={item.href}>{item.title}</Link> : item.title}</h2>
+            {videoLayout === "mytube" && (
+              <p className={styles.channelIdentity}>
+                <span className={styles.channelAvatar} aria-hidden="true">
+                  {(item.author || item.sourceLabel || "H").trim().charAt(0).toUpperCase()}
+                </span>
+                <span>{item.author || item.sourceLabel ||
+                  (locale === "ru" ? "Из видеотеки" : locale === "es" ? "De la biblioteca" : "From the library")}</span>
+                {item.audioLanguage && <small>{item.audioLanguage.toUpperCase()}</small>}
+              </p>
+            )}
+            {videoLayout === "mytube" && (
+            <p className={[styles.meta,styles.mytubeMeta].join(" ")}>
+              <span className={styles.kind}>{mytubeShelf && mytubeShelf!=="all" ? (mytubeShelf==="practices"?copy.mytubePractice:mytubeShelf==="courses"?copy.mytubeCourse:mytubeShelf==="masters"?copy.mytubeMaster:copy.mytubeVideo) : item.mytubeFormat === "shorts" ? copy.mytubeShort : item.mytubeFormat === "study" ? copy.mytubeStudy : copy[item.kind]}</span>
+              {item.seriesOrder != null && <span>{copy.episode} {item.seriesOrder}</span>}
+              {date && <span>{date}</span>}
+              {item.author && <span className={styles.author}>{item.author}</span>}
+              {item.sourceLabel && <span className={styles.author}>{item.sourceLabel}</span>}
+            </p>
+            )}
+            {item.description && <p className={styles.description}>{item.description}</p>}
+            {item.mediaAttribution && <p className={styles.meta} data-video-attribution>
+              {item.mediaAttribution}{" · "}
+              {item.mediaAttributionUrl ? <a href={item.mediaAttributionUrl} target="_blank" rel="noopener noreferrer">
+                {item.mediaLicense || "License"}
+              </a> : item.mediaLicense}
+            </p>}
+            {mytubeShelf==="practices"&&item.sourceGroup==="psimaster-original-meditations"&&
+              !Number.isInteger(item.durationVerifiedSeconds)&&
+              <p className={styles.meta} data-mytube-duration-unverified>
+                {locale==="ru"?"Длительность ещё не подтверждена":
+                  locale==="es"?"Duración pendiente de verificar":"Duration not yet verified"}
+              </p>}
+            {videoLayout==="mytube"&&matchingTopic&&<p className={styles.meta}
+              data-mytube-ranking={matchingTopic.topicId}
+              title={locale==="ru"?"Предварительная редакционная оценка, не проверенная вручную":
+                locale==="es"?"Evaluación editorial provisional, sin revisión humana":
+                  "Provisional editorial suitability score; not human verified"}>
+              <span>{matchingTopic.categoryLabel} · {matchingTopic.subcategoryLabel} · {matchingTopic.topicLabel}</span>
+              <strong>{locale==="ru"?"Совпадение":locale==="es"?"Coincidencia":"Match"}: {matchingScore}/100</strong>
+            </p>}
+            {videoLayout==="mytube"?<details className={styles.mytubeActions}>
+              <summary aria-label={locale==="ru"?"Действия с видео":locale==="es"?"Opciones del vídeo":"Video options"}>
+                <MoreVertical size={21} aria-hidden="true"/>
+              </summary>
+              {actions}
+            </details>:actions}
           </div>
           </article>
         </Fragment>;

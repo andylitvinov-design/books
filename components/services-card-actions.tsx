@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { MandatoryMessengerActions } from "@/components/mandatory-messenger-actions";
@@ -46,10 +46,18 @@ type Props = {
   actionTrackingId?: string;
 };
 
+// The first native click must never be lost while a streamed page is still
+// hydrating. Both buttons remain disabled until React attaches the handlers.
+// Stable external-store snapshots also work on restored history documents.
+const subscribeToCardHydration = () => () => {};
+const cardClientReady = () => true;
+const cardServerReady = () => false;
+
 /** One source of truth for the two actions on every public Services card. */
 export function ServicesCardActions({
   locale, title, description, href, request, option, whatsappUrl, className, trackingId, telegramUrl, actionTrackingId,
 }: Props) {
+  const ready = useSyncExternalStore(subscribeToCardHydration, cardClientReady, cardServerReady);
   const [expanded, setExpanded] = useState<"details" | "order" | null>(null);
   const id = useId().replace(/:/g, "");
   const t = words[locale];
@@ -57,19 +65,19 @@ export function ServicesCardActions({
     locale, service: title, request: request || t.enquire, option, pagePath: href,
   });
   const toggle = (next: "details" | "order") => {
-    setExpanded(current => current === next ? null : next);
+    if (ready) setExpanded(current => current === next ? null : next);
   };
 
   return (
     <div className={[styles.root, className].filter(Boolean).join(" ")}
-      data-service-card-actions data-service-card-tracking={trackingId} lang={locale}>
+      data-service-card-actions data-service-card-ready={ready ? "true" : "false"} data-service-card-tracking={trackingId} lang={locale}>
       <div className={styles.controls} data-service-card-controls role="group" aria-label={title}>
-        <button type="button" className={styles.detailsButton}
+        <button type="button" className={styles.detailsButton} disabled={!ready}
           aria-expanded={expanded === "details"} aria-controls={id + "-details"}
           onClick={() => toggle("details")}>
           {t.details}<ChevronDown size={16} aria-hidden="true" />
         </button>
-        <button type="button" className={styles.orderButton} data-assist-best-action={actionTrackingId}
+        <button type="button" className={styles.orderButton} disabled={!ready} data-assist-best-action={actionTrackingId}
           aria-expanded={expanded === "order"} aria-controls={id + "-order"}
           onClick={() => toggle("order")}>
           {t.order}<ChevronDown size={16} aria-hidden="true" />

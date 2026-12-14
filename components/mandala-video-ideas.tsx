@@ -377,7 +377,11 @@ export function MandalaVideoIdeas({locale,theme,requestText,profile,languagePick
    </div>
    <input id="video-ideas-text-size" data-video-ideas-text-size type="range" min={0} max={2} step={1}
     value={textSizeIndex} disabled={disabled}
-    onChange={event=>{onResetPreview();onChange(old=>({...old,textScale:scaleValues[Number(event.currentTarget.value)]}));}}/>
+    onChange={event=>{
+     const textScale=scaleValues[Number(event.currentTarget.value)];
+     onResetPreview();
+     onChange(old=>({...old,textScale}));
+    }}/>
    <div className={css.sizeHints} aria-hidden="true">{t.sizes.map(value=><span key={value}>{value}</span>)}</div>
   </div>
  );

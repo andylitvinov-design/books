@@ -39,3 +39,6 @@ assets/documents/report-coast-cover.jpg
 /android/app/google-services.json
 *.jks
 *.keystore
+
+# Build-only public HTML snapshots (never commit generated documents).
+/assets/public-html-snapshots/

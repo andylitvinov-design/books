@@ -1,5 +1,5 @@
 import test from 'node:test'
-import {UNIFIED_DOCK_IDS,isUnifiedMobileDockPath,unifiedMobileDockHref} from '../lib/unified-mobile-dock.mjs'
+import {UNIFIED_DOCK_IDS,isUnifiedMobileDockPath,unifiedMobileDockHref,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
@@ -125,7 +125,7 @@ test('Telegram CRM leads are visible under Requests from the existing owner inbo
   assert.doesNotMatch(requests,/fetch\('\/api\/app\/crm\/messenger'/)
   assert.doesNotMatch(requests,/body_ciphertext|telegramPhotoFileId/)
 })
-test('Messages uses the current seven-destination My Coach and Services global dock; legacy five-dock stays unmounted',()=>{
+test('Messages uses the approved seven-destination central Chats and side Tests dock; legacy five-dock stays unmounted',()=>{
   const page=read('app/[locale]/app/messages/page.tsx')
   const layout=read('app/layout.tsx')
   const dock=read('components/unified-mobile-dock.tsx')
@@ -144,16 +144,22 @@ test('Messages uses the current seven-destination My Coach and Services global d
   assert.match(oldNav,/className="hh-mobile-app-nav"/)
   assert.match(workspace,/const mobileNav = \[/)
   assert.match(css,/data-keyboard-open="true"/)
-  assert.deepEqual(UNIFIED_DOCK_IDS,['mytube','reiki','coach','ai','services','practice','profile'])
+  assert.deepEqual(UNIFIED_DOCK_IDS,['business','services','coach','chats','practice','tests','profile'])
   for(const locale of ['en','ru','es']){
     assert.equal(isUnifiedMobileDockPath('/'+locale+'/app/messages'),true)
-    assert.equal(unifiedMobileDockHref(locale,'ai'),'/'+locale+'/app/messages?section=ai')
+    assert.equal(unifiedMobileDockHref(locale,'chats'),'/'+locale+'/app/messages?section=chats')
+    assert.equal(unifiedMobileDockActive('/'+locale+'/app/messages'),'chats')
+    assert.equal(unifiedMobileDockHref(locale,'tests'),'/'+locale+'/my-coach/programs/personality-assessment')
+    assert.equal(unifiedMobileDockHref(locale,'ai'),null,'old AI dock alias must not reintroduce Messenger navigation')
     assert.equal(unifiedMobileDockHref(locale,'practice'),'/'+locale+'/shamanica')
     assert.equal(unifiedMobileDockHref(locale,'coach'),'/'+locale+'/my-coach')
     assert.equal(unifiedMobileDockHref(locale,'master'),null,'removed master alias must not be exposed')
-    assert.equal(unifiedMobileDockHref(locale,'reiki'),'/'+locale+'/academy/principles-of-energywork')
+    assert.equal(unifiedMobileDockHref(locale,'reiki'),null,'Reiki is now under the approved Practice navigation')
+    assert.equal(unifiedMobileDockHref(locale,'business'),'/'+locale+'/business')
     assert.equal(unifiedMobileDockHref(locale,'video'),null)
-    assert.ok(unifiedMobileDockHref(locale,'mytube'))
+    assert.equal(unifiedMobileDockHref(locale,'mytube'),null,'MyTube is no longer a dock destination')
+    assert.equal(isUnifiedMobileDockPath('/'+locale+'/mytube'),true,'Direct public MyTube route remains supported')
+    assert.equal(unifiedMobileDockActive('/'+locale+'/mytube'),null)
     assert.ok(unifiedMobileDockHref(locale,'profile'))
     assert.equal(unifiedMobileDockHref(locale,'services'),'/'+locale+'/services')
     assert.equal(unifiedMobileDockHref(locale,'analysis'),null,'removed analysis alias must not bypass Services')

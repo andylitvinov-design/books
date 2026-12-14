@@ -4,6 +4,8 @@ import {createRequestAuth} from '@/lib/app/session'
 import {consumeRate} from '@/lib/app/database'
 import {PRIVATE_HEADERS,readBody,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
+import {directCoachRecoveryScope,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
+import {readDirectCoachDraftDecision} from '@/lib/app/my-coach-protocol-drafts.js'
 import {myCoachFishConfig,myCoachFishVoice,myCoachFishProsody,normalizeMyCoachFishRequest} from '@/lib/coaching/my-coach-fish-voice.mjs'
 import {geminiCoachTtsConfig,normalizeGeminiCoachTtsInput,synthesizeGeminiCoachTts} from '@/lib/coaching/gemini-coach-tts.mjs'
 import {GOOGLE_PROVIDER,GOOGLE_TTS_GLOBAL_DAILY_LIMIT,googleChirpConfig,
@@ -17,10 +19,26 @@ export const maxDuration=25
 
 // Google Chirp 3 HD takes priority; Fish remains a *separately disclosed*
 // free-only alternative when Google is not configured. No silent provider switch.
+// Kept as a source-only adapter; reactivation requires an explicit approved
+// transport change, never stale provider flags or a client preference.
+const myCoachDynamicSpeechEnabled=()=>false
 const currentProvider=()=>{
   if(googleChirpConfig())return GOOGLE_PROVIDER
   if(myCoachFishConfig())return 'fish_free'
   return null
+}
+
+async function requireSpeechRecovery(request,config,actor,selection){
+  if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+  const scope=directCoachRecoveryScope(request.headers,selection)
+  try{
+    const decision=scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null
+    requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),
+      {key:config.encryptionKey,actor,decision})
+  }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
+  // Saved private dialogue remains in its existing private voice transport.
+  // A session proof never authorizes archive text on these ordinary TTS paths.
+  if(scope.draftId)throw new AppError('MY_COACH_TTS_DISABLED',503)
 }
 
 export async function GET(request){
@@ -29,12 +47,13 @@ export async function GET(request){
     const config=getAppConfig()
     auth=createRequestAuth(request,config)
     await auth.verified()
-    const provider=currentProvider()
+    // Owner5708: no dynamic secondary speech provider in My Coach.
+    const provider=null
     return auth.apply(NextResponse.json({available:Boolean(provider),
       provider,model:provider===GOOGLE_PROVIDER?'Chirp3-HD':provider==='fish_free'?'s2.1-pro-free':null,
       requiresSeparateConsent:true,
-      geminiTtsFreeAvailable:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_free')),
-      geminiTtsPaidAvailable:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_paid'))
+      geminiTtsFreeAvailable:false,
+      geminiTtsPaidAvailable:false
     }, {headers:PRIVATE_HEADERS}))
   }catch(error){
     const safe=safeError(error)
@@ -50,13 +69,17 @@ export async function POST(request){
     requireSameOrigin(request,config)
     auth=createRequestAuth(request,config)
     const actor=await auth.verified()
-    const raw=await readBody(request,4096)
+    if(!myCoachDynamicSpeechEnabled())throw new AppError('MY_COACH_TTS_DISABLED',503)
+    const {courseSessionId,courseScenarioVersion,...raw}=await readBody(request,4096)
+    const selection={personaId:raw.personaId,courseSessionId,courseScenarioVersion}
     if(['gemini_tts_free','gemini_tts_paid'].includes(raw.provider)){
       const vendor=geminiCoachTtsConfig(process.env,raw.provider)
       if(!vendor)throw new AppError('MY_COACH_GEMINI_TTS_DISABLED',503)
       let input
       try{input=normalizeGeminiCoachTtsInput(raw)}
       catch{throw new AppError('MY_COACH_GEMINI_TTS_INVALID',400)}
+      // The preview normalizer permits only a fixed editorial sample, never input text.
+      if(!input.preview)await requireSpeechRecovery(request,config,actor,selection)
       await consumeRate(config,{op:'my-coach-'+raw.provider+'-actor-day',actor:actor.id},
         raw.provider==='gemini_tts_paid'?6:12,86400)
       await consumeRate(config,{op:'my-coach-'+raw.provider+'-global-day'},
@@ -75,6 +98,7 @@ export async function POST(request){
       let input
       try{input=normalizeGoogleChirpInput(raw)}
       catch{throw new AppError('MY_COACH_GOOGLE_CHIRP_INVALID',400)}
+      await requireSpeechRecovery(request,config,actor,selection)
       // DB-backed atomic rate budget, shared across serverless instances.
       // 40 requests/day * 500 characters * 31 days = 620k max/month on THIS route.
       // Other Google Cloud project calls are outside this cap: dedicated project required.
@@ -95,6 +119,7 @@ export async function POST(request){
     let input
     try{input=normalizeMyCoachFishRequest(fishRaw)}
     catch{throw new AppError('MY_COACH_FISH_TTS_INVALID',400)}
+    await requireSpeechRecovery(request,config,actor,selection)
     const vendor=myCoachFishConfig()
     if(!vendor)throw new AppError('MY_COACH_FISH_TTS_DISABLED',503)
     // Never allow client-chosen voice IDs; bind the voice to the approved

@@ -15,6 +15,7 @@ import { assessmentHistoryTitle } from '@/lib/assessments/personal-guidance'
 import { monitoringCatalogItem } from '@/data/assessments/catalog'
 import { freeMeditationVideos } from '@/data/academy/holistic-support-meditations'
 import styles from './my-progress.module.css'
+import PersonalProgress from './personal-progress'
 
 const COPY = {
   en: {
@@ -390,6 +391,7 @@ export default function MyProgress({ data, locale='en' }) {
       </div>
     </header>
 
+    <PersonalProgress key={accountId||'guest'} locale={lang} accountId={accountId} compact goals={[...(Array.isArray(data?.goals)?data.goals:[]),...(Array.isArray(data?.domains)?data.domains.flatMap(d=>Array.isArray(d?.goals)?d.goals:[]):[])].filter(g=>typeof g?.id==='string'&&typeof g?.title==='string')}/>
     {sources.loading && <p className={styles.loading} role="status">{t.loading}</p>}
     {!sources.loading && sources.failed>0 && <p className={styles.warning} role="alert">{t.partial}</p>}
 

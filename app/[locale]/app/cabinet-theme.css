@@ -292,3 +292,15 @@ main.client-entry-shell :is(a,button,summary,input,select,textarea):focus-visibl
 @media print {
   main.client-entry-shell, main[data-free-entry-landing="tests"] { background: #fff; color: #21160d; }
 }
+
+@media (max-width: 759px) {
+  body:has([data-universal-my-page]) [data-hh-unified-dock] {
+    min-height:72px;
+    padding-top:8px;
+    padding-bottom:calc(5px + env(safe-area-inset-bottom));
+  }
+  body:has([data-universal-my-page]) [data-unified-dock-item] { min-height:52px; }
+  body:has([data-universal-my-page]) [data-unified-dock-item="ai"] svg { top:-25px; width:48px; height:48px; padding:10px; }
+  body:has([data-universal-my-page]) [data-unified-dock-item="ai"] span { top:24px; }
+  body:has([data-universal-my-page]) [data-unified-dock-item="ai"]::after { top:-16px; }
+}

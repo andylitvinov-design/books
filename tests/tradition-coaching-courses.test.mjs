@@ -246,3 +246,6 @@ test('private personal and traditional coaching shells follow real mobile Safari
   assert.match(player,/<main ref=\{viewportRef\} className=/);
  }
 });
+
+// Register the resource-imagery course in the existing coaching release suite.
+import './inner-power-course.test.mjs'

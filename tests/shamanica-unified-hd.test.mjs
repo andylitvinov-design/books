@@ -21,7 +21,7 @@ test("Shamanic uses high-definition first-party illustrations instead of tiny pr
  for(const name of ["shamanic-cards-personal-hd.avif","shamanic-lounge-hd.avif"])assert.ok(css.includes(name));
  assert.ok(business.includes("shamanic-cards-business-hd.avif"));
 });
-test("Both routes use a SINGLE compact lounge and the same audience switch",()=>{
+test("Both routes use a SINGLE compact lounge; Main has eight shared links and business remains available",()=>{
  const p=source("components/shamanica-mobile.tsx");
  const b=source("components/shamanica-business-content.tsx");
  const css=source("components/shamanica-mobile.module.css");
@@ -40,14 +40,15 @@ test("Both routes use a SINGLE compact lounge and the same audience switch",()=>
 test("All six personal cards open real subcategory choices, then real existing destinations",()=>{
  const p=source("components/shamanica-mobile.tsx");
  const expected=["guidance","rituals","remedies","mysteries","energy","academy"];
- const ids=expected.map(id=>p.indexOf('id:"'+id+'"'));
+ const catalog=source("lib/shamanica-personal-catalog.ts");
+ const ids=expected.map(id=>catalog.indexOf('id:"'+id+'"'));
  assert.ok(ids.every(n=>n>=0));
  assert.deepEqual(ids,[...ids].sort((a,b)=>a-b),"approved 2x3 order");
  assert.match(p,/setSelectedShelf\(id\)/);
  assert.match(p,/data-shamanica-subcategories=\{selectedShelf\}/);
  assert.match(p,/personalSubcategories\[selectedShelf\]\.map/);
  assert.match(p,/data-shamanica-subcategory=/);
- for(const url of ["holistic-support#dao-guidance","services/psychohomeopathy","academy/mysteries/initiations","academy/reiki/kundalini-reiki"])assert.ok(p.includes(url),url);
+ for(const url of ["holistic-support#dao-guidance","services/psychohomeopathy","academy/mysteries/initiations","academy/reiki/kundalini-reiki"])assert.ok(catalog.includes(url),url);
  assert.match(p,/shamanicaCategoryHref\(locale,/);
  assert.match(p,/data-shamanica-quiz/);
 });
@@ -76,14 +77,15 @@ test("Shared bottom dock stays readable and duplicate floating help is suppresse
 });
 
 
-test("Owner-approved Geanie invitation has real localized CTA and a single shared HD visual shell",()=>{
+test("Approved landing retains shared help and detail pages have localized question controls",()=>{
  const tsx=source("components/shamanica-mobile.tsx");
  const css=source("components/shamanica-mobile.module.css");
  const businessCss=source("components/shamanica-business-content.module.css");
- assert.match(tsx,/data-shamanica-ai-geanie/);
- assert.match(tsx,/data-shamanica-genie-ask/);
- for(const text of ["Need Hint? Help?","Ask our AI Geanie.","Ask a question","Задать вопрос","Hacer una pregunta"])
-   assert.ok(tsx.includes(text),text);
+ const form=source("components/shamanic-question.tsx");
+ assert.match(tsx,/data-shamanica-ihelp-trigger/);
+ assert.match(form,/data-shamanic-question/);
+ assert.match(form,/data-shamanic-hint/);
+ for(const text of ["Get a hint","Получить подсказку","Recibir una sugerencia"]) assert.ok(form.includes(text),text);
  assert.match(tsx,/onClick=\{\(\)=>window\.dispatchEvent\(new Event\("hh:open-ihelp"\)\)\}/);
  assert.match(css,/SHAMANIC_GENIE_APPROVED_20261122/);
  assert.match(css,/shamanic-genie-lounge\.webp/);

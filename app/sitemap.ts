@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { academyPublicBlocks, mediaForRecord, preferredAcademyRecords, youtubeIdFromUrl } from "@/data/academy/catalog";
+import { COACH_COURSE_IDS, coachCourseDetailsHref } from "@/lib/coaching/course-catalog.mjs";
+import { academyHasSourceBackedVideo, academyPublicBlocks, mediaForRecord, preferredAcademyRecords, youtubeIdFromUrl } from "@/data/academy/catalog";
 import type { PublicLocale } from "@/lib/public-locales";
 import { getPrioritySitemapEntries } from '@/data/seo-priority-paths';
 import { PUBLIC_EVENTS } from '@/data/public-events';
@@ -43,9 +44,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const templeDirections = new Set(["mysteries", "symbolic", "applied", "school"]);
   const academyPaths = (["en", "ru", "es"] as PublicLocale[]).flatMap((locale) => {
     const academyRecordPaths = preferredAcademyRecords(locale)
-      .filter((record) => !templeDirections.has(record.direction)
-        || academyPublicBlocks(record, locale).filter((block) => block.type === "p" || block.type === "li").length >= 2
-        || mediaForRecord(record).some((item) => Boolean(youtubeIdFromUrl(item.mediaUrl))))
+      .filter((record) => (record.direction !== "videos" || academyHasSourceBackedVideo(record))
+        && (!templeDirections.has(record.direction)
+          || academyPublicBlocks(record, locale).filter((block) => block.type === "p" || block.type === "li").length >= 2
+          || mediaForRecord(record).some((item) => Boolean(youtubeIdFromUrl(item.mediaUrl)))))
       .map((record) => "/" + record.routeKey);
     return [...new Set([...academyDirectoryPaths.filter((suffix) => locale === "ru" || suffix !== "/egyptian-priesthood"), ...academyRecordPaths])]
       .filter(suffix => suffix !== "/reiki/master-shamanic-healing") // permanently redirected to Yggdrasil Basic
@@ -92,6 +94,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   } catch {
     // Keep the static sitemap healthy during a temporary app-database outage.
   }
+  const courseCatalog: MetadataRoute.Sitemap = (['en', 'ru', 'es'] as const).flatMap(locale => {
+    const paths = ['/' + locale + '/my-coach/programs', ...COACH_COURSE_IDS.map(id => coachCourseDetailsHref(locale, id))];
+    return paths.filter((path): path is string => Boolean(path)).map(path => ({
+      url: base + path, lastModified: new Date('2026-11-29T00:00:00Z'), changeFrequency: 'weekly' as const,
+    }));
+  });
   const priorityEntries = getPrioritySitemapEntries(base);
   const homepageLanguages = { en: base + '/', ru: base + '/ru', es: base + '/es', 'x-default': base + '/' };
   const homes: MetadataRoute.Sitemap = (['en', 'ru', 'es'] as const).map(locale => ({
@@ -107,7 +115,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/ru/services/andy-litvinov/homeopathy-consultation',
   ]);
   const unique: MetadataRoute.Sitemap = [...new Map(
-    [...existing, ...entries, ...priorityEntries, ...network, ...homes]
+    [...existing, ...entries, ...priorityEntries, ...network, ...homes, ...courseCatalog]
       .filter(entry => {
         const pathname = new URL(entry.url).pathname;
         return pathname !== '/books' && !pathname.startsWith('/books/') && !knownServiceRedirects.has(pathname);

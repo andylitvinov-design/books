@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs",
   "crons": [
     {"path": "/api/internal/housekeeping", "schedule": "0 5 * * *"},
     {"path": "/api/internal/direct-message-push", "schedule": "*/5 * * * *"},

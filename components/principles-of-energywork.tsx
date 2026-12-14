@@ -6,6 +6,7 @@ import { ArrowDown, ArrowRight, BookOpen, Sparkles, Layers, Leaf, UserRound } fr
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { ReikiDaybookStart } from "@/components/reiki-practitioner-entry";
 import { MyReikiHeader } from "@/components/my-reiki-header";
+import { ReikiServiceNavigation, ReikiServicePanel, resolveReikiSection } from "@/components/reiki-service-sections";
 import { MyReikiQuiz } from "@/components/my-reiki-quiz";
 import { ReikiProgramNavigation, ReikiAdvancedProgram, resolveReikiProgram } from "@/components/reiki-programs";
 import { AcademyVideoPlayer } from "@/components/academy-video-player";
@@ -318,8 +319,9 @@ function academyUrl(locale: PublicLocale, path: string) {
   return "/" + locale + "/academy/" + path;
 }
 
-export function PrinciplesOfEnergywork({ locale, program: rawProgram }: { locale: PublicLocale; program?: string | string[] }) {
+export function PrinciplesOfEnergywork({ locale, program: rawProgram, section: rawSection }: { locale: PublicLocale; program?: string | string[]; section?: string | string[] }) {
   const program = resolveReikiProgram(rawProgram);
+  const section = resolveReikiSection(rawSection);
   const t = translations[locale];
   const v = videoCopy[locale];
   const learnPath = REIKI_FREE_COURSE_PATH.replace(/^\/en\//, locale === "ru" ? "/ru/" : "/en/");
@@ -345,12 +347,13 @@ export function PrinciplesOfEnergywork({ locale, program: rawProgram }: { locale
   return (
     <main className={styles.page} lang={locale} data-reiki-practitioner-landing>
       <div className={styles.reikiShell}>
-        <MyReikiHeader locale={locale} program={program} />
-        <ReikiProgramNavigation locale={locale} active={program} />
+        <MyReikiHeader locale={locale} program={program} section={section} />
+        <ReikiProgramNavigation locale={locale} active={section ? undefined : program} showMain={section === "readings" || section === "artifacts" || section === "rituals"} />
+        <ReikiServiceNavigation locale={locale} program={program} active={section} />
       </div>
       <div className={`${styles.wrap} ${styles.courseDeck}`}>
 
-        {program !== "free" ? <ReikiAdvancedProgram locale={locale} program={program} /> : <>
+        {section ? <ReikiServicePanel locale={locale} section={section} /> : program !== "free" ? <ReikiAdvancedProgram locale={locale} program={program} /> : <>
         <section id="reiki-start" className={styles.hero} data-energywork-screen="intro" aria-labelledby="energywork-title">
           <div className={styles.heroText}>
             <p className={styles.eyebrow}><Sparkles size={16} aria-hidden="true" />{t.eyebrow}</p>

@@ -265,10 +265,17 @@ try {
     try {
       mark('delayed checkout: account switch or unmount')
       await h.page.evaluate(installCheckoutResponseProbe)
-      h.state.checkout = () => delayed.promise
+      // Playwright's request event precedes execution of the routed handler.
+      // Switch identity/unmount only after the synthetic server has accepted
+      // the A-bound request and entered its deliberately deferred response.
+      const accepted = deferred()
+      h.state.checkout = (body) => { accepted.resolve(body); return delayed.promise }
       await h.addSession()
       const requested = h.page.waitForRequest((request) => request.url().endsWith('/commerce/checkout'))
       await h.pay.click(); await requested
+      await bounded(accepted.promise, 'A-bound checkout accepted by synthetic server')
+      assert.equal(h.state.checkouts.at(-1)?.expected, accountA)
+      assert.equal(h.state.checkouts.at(-1)?.actual, accountA)
       h.state.accountId = accountB
       delayed.resolve({ body: { order: order(existingOrder, 'open'), redirectUrl: 'https://checkout.stripe.com/c/pay/synthetic-never-navigate' } })
       await h.cart.getByRole('alert').waitFor(); assert.equal(await h.pay.isDisabled(), true)
@@ -285,9 +292,14 @@ try {
     try {
       await h.addSession()
       mark('delayed private order: account switch')
-      h.state.orders.set(existingOrder, () => delayed.promise)
+      const accepted = deferred()
+      h.state.orders.set(existingOrder, () => { accepted.resolve(); return delayed.promise })
       const requested = h.page.waitForRequest((request) => request.url().endsWith(`/commerce/orders/${existingOrder}`))
       await h.page.goto(`${origin}${h.path}?serviceOrder=${existingOrder}#service-cart`); await requested
+      await bounded(accepted.promise, 'A-bound private order read accepted by synthetic server')
+      assert.equal(h.state.reads.at(-1)?.id, existingOrder)
+      assert.equal(h.state.reads.at(-1)?.expected, accountA)
+      assert.equal(h.state.reads.at(-1)?.actual, accountA)
       h.state.accountId = accountB; delayed.resolve(order(existingOrder, 'paid'))
       await h.cart.getByRole('alert').waitFor(); await h.count(1)
       assert.equal(await h.cart.getByRole('status').count(), 0)
@@ -301,10 +313,17 @@ try {
     try {
       mark('delayed checkout: account switch or unmount')
       await h.page.evaluate(installCheckoutResponseProbe)
-      h.state.checkout = () => delayed.promise
+      // Playwright's request event precedes execution of the routed handler.
+      // Switch identity/unmount only after the synthetic server has accepted
+      // the A-bound request and entered its deliberately deferred response.
+      const accepted = deferred()
+      h.state.checkout = (body) => { accepted.resolve(body); return delayed.promise }
       await h.addSession()
       const requested = h.page.waitForRequest((request) => request.url().endsWith('/commerce/checkout'))
       await h.pay.click(); await requested
+      await bounded(accepted.promise, 'A-bound checkout accepted by synthetic server')
+      assert.equal(h.state.checkouts.at(-1)?.expected, accountA)
+      assert.equal(h.state.checkouts.at(-1)?.actual, accountA)
       mark('delayed checkout: SPA unmount')
       const documentToken = await h.page.evaluate(() => window.__serviceCartFixtureDocumentToken)
       assert.match(documentToken, uuid)

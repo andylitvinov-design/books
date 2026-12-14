@@ -2,6 +2,7 @@ import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {pageHelpFromRoute} from "../lib/ihelp/page-context.mjs";
+import {createDeferredHelpLoader} from "../lib/ihelp/deferred-context.mjs";
 
 test("sitewide iHelp responds to route, selected editor tab and locale",()=>{
  const scenarios=[
@@ -133,4 +134,44 @@ test("sitewide iHelp reuses compact mobile composer, with keyboard-safe transcri
  assert.match(styles,/\[data-hh-agent-preview\]\[data-page-help\]>form>div/);
  assert.match(styles,/\.panel\[data-hh-mobile-keyboard-open\] \.bottomNav\{display:none\}/);
  assert.doesNotMatch(styles,/>form \.actions/);
+});
+
+test("the public launcher does not eagerly import contextual dictionaries or topic styles",()=>{
+ const trigger=readFileSync(new URL("../components/sitewide-ihelp.tsx",import.meta.url),"utf8");
+ assert.doesNotMatch(trigger,/import\s*\{\s*(?:IHelpTopics|pageHelpFromRoute)\s*\}\s*from/);
+ assert.match(trigger,/createDeferredHelpLoader\(/);
+ assert.match(trigger,/import\("@\/lib\/ihelp\/page-context\.mjs"\)/);
+ assert.match(trigger,/import\("@\/components\/ihelp-welcome"\)/);
+ const show=trigger.slice(trigger.indexOf("function show()"),trigger.indexOf("// Scenic headers"));
+ assert.ok(show.indexOf("request.detail.handled")>=0&&show.indexOf("helpLoader.load()")>show.indexOf("request.detail.handled"));
+ assert.ok(show.indexOf("tab.click()")>=0&&show.indexOf("helpLoader.load()")>show.indexOf("tab.click()"));
+ assert.match(show,/setMounted\(true\);\s*setOpen\(true\);/);
+ assert.match(show,/result\.kind==="stale"/);
+ assert.match(trigger,/helpLoader\.cancel\(\)/);
+ assert.match(trigger,/hidden=\{helpStatus!=="ready"\|\|!context\}/);
+ assert.match(trigger,/helpStatus==="failed"/);
+});
+
+function deferred(){let resolve,reject;const promise=new Promise((ok,fail)=>{resolve=ok;reject=fail;});return {promise,resolve,reject};}
+test('no module import before explicit load; cached result on reopening',async()=>{
+ let count=0;const value={context:'fixture'};const loader=createDeferredHelpLoader(async()=>{count++;return value;});
+ await Promise.resolve();assert.equal(count,0);
+ assert.deepEqual(await loader.load(),{kind:'ready',modules:value});
+ loader.cancel();assert.deepEqual(await loader.load(),{kind:'ready',modules:value});assert.equal(count,1);
+});
+test('concurrent opens share one import but only the latest applies',async()=>{
+ let count=0;const f=deferred(),loader=createDeferredHelpLoader(()=>{count++;return f.promise;});
+ const first=loader.load(),second=loader.load();await Promise.resolve();assert.equal(count,1);f.resolve('same');
+ assert.deepEqual(await first,{kind:'stale'});assert.deepEqual(await second,{kind:'ready',modules:'same'});
+});
+test('close/navigation cancels stale module result, but allows subsequent reopen',async()=>{
+ const f=deferred(),loader=createDeferredHelpLoader(()=>f.promise);const first=loader.load();loader.cancel();f.resolve('ready');
+ assert.deepEqual(await first,{kind:'stale'});assert.deepEqual(await loader.load(),{kind:'ready',modules:'ready'});
+});
+test('failed optional import is retryable and a stale rejection is ignored',async()=>{
+ let count=0;const f=deferred(),loader=createDeferredHelpLoader(()=>++count===1?f.promise:Promise.resolve('retry'));
+ const first=loader.load();f.reject(new Error('chunk unavailable'));assert.deepEqual(await first,{kind:'failed'});
+ assert.deepEqual(await loader.load(),{kind:'ready',modules:'retry'});assert.equal(count,2);
+ const g=deferred(),other=createDeferredHelpLoader(()=>g.promise);const stale=other.load();other.cancel();g.reject(new Error('departing document'));
+ assert.deepEqual(await stale,{kind:'stale'});
 });

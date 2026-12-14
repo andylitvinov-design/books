@@ -1,4 +1,5 @@
 import {verifyInterpretationSource,interpretationSourceHashes} from './interpretation-source-proof.mjs'
+import {scopedInterpretationDefinitions} from './interpretation-export-scope.mjs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
@@ -26,6 +27,10 @@ const interpretationVersion = requestedInterpretationVersion || STORED_INTERPRET
 if (interpretationVersion !== STORED_INTERPRETATION_VERSION) throw Error('Export version must match the source runtime version; never rewrite historical interpretation identities')
 const { CFPB_SHORT_2017_LOOKUP } = await load('lib/assessments/cfpb-short-scoring.js')
 const db = JSON.parse(await fs.readFile(dbPath, 'utf8'))
+const scope = process.env.HH_INTERPRETATION_SCOPE_FILE
+ ? JSON.parse(await fs.readFile(process.env.HH_INTERPRETATION_SCOPE_FILE, 'utf8')) : null
+const selectedDefs = scope ? scopedInterpretationDefinitions({definitions:defs,db,scope,version:interpretationVersion,
+ approvedDigests:(await load('lib/assessments/interpretation-approved-digests.js')).APPROVED_INTERPRETATION_DIGESTS}) : defs
 const sha = x => 'sha256:' + crypto.createHash('sha256').update(canonicalJSON(x)).digest('hex')
 const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'hh-interpretation-templates-'))
 await fs.cp(path.join(root, 'lib'), path.join(scratch, 'lib'), { recursive: true })
@@ -93,7 +98,7 @@ function domain(def, dim) {
 const scaleModel = model => Object.fromEntries(Object.entries(model).filter(([key]) => !['registrySource','interpretationVersion','interpretationSourceCommit'].includes(key)))
 const rows=[], failures=[];let parityChecks=0
 const sigKeys = ['key','min','max','unit','timeframe','direction','dimensionClass','sourceConstruct','displayKind']
-for (const def of defs) {
+for (const def of selectedDefs) {
  const registered=db.find(r=>r.definition_key===def.key&&r.definition_version===def.version&&r.instrument_locale===def.instrumentLocale)
  if (!registered || registered.status!=='published' || canonicalJSON(registered.definition)!==canonicalJSON(def)) throw Error(`DB/source mismatch: ${def.key}/${def.version}/${def.instrumentLocale}`)
  const baseline=scoreAssessment(def,Object.fromEntries(def.questions.map(q=>[q.id,q.min??def.answerScale.min])),traumaContext(def))
@@ -129,7 +134,7 @@ if(failures.length)throw Error('Parity failed: '+JSON.stringify(failures))
 if(rows.length!==db.length*2)throw Error('DB/code coverage mismatch')
 await fs.mkdir(outputDir,{recursive:true})
 await fs.writeFile(path.join(outputDir,'records.json'),JSON.stringify(rows))
-const manifest={schemaVersion:'hh-interpretation-export.v1',sourceCommit,interpretationVersion,draft:!sourceTreeVerified,sourceTreeVerified,scope:'scale-level-interpretationBandModel-not-whole-report',recordCount:rows.length,activeRecordCount:rows.filter(r=>r.payload.catalogActive).length,historicalRecordCount:rows.filter(r=>!r.payload.catalogActive).length,parityChecks,failures,records:rows.map(({assessment_version_id,interpretation_version,report_locale,definition_content_hash,payload_sha256})=>({assessment_version_id,interpretation_version,report_locale,definition_content_hash,payload_sha256}))}
+const manifest={schemaVersion:'hh-interpretation-export.v1',...(scope?{scopeMode:'exact-new-definitions',scopeCount:scope.entries.length}:{}),sourceCommit,interpretationVersion,draft:!sourceTreeVerified,sourceTreeVerified,scope:'scale-level-interpretationBandModel-not-whole-report',recordCount:rows.length,activeRecordCount:rows.filter(r=>r.payload.catalogActive).length,historicalRecordCount:rows.filter(r=>!r.payload.catalogActive).length,parityChecks,failures,records:rows.map(({assessment_version_id,interpretation_version,report_locale,definition_content_hash,payload_sha256})=>({assessment_version_id,interpretation_version,report_locale,definition_content_hash,payload_sha256}))}
 await fs.writeFile(path.join(outputDir,'manifest.json'),JSON.stringify(manifest,null,2))
 console.log(JSON.stringify({...manifest,records:undefined},null,2))
 await fs.rm(scratch,{recursive:true,force:true})

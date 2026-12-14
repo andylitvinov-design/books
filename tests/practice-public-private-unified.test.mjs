@@ -17,7 +17,7 @@ const masterEntry=read('components/home-master-path.tsx')
 const pro=read('components/profi-hub.tsx')
 const proCss=read('components/profi-hub.module.css')
 const middleware=read('middleware.ts')
-const promo=read('components/sitewide-antistress-banner.tsx')
+const promo=read('components/sitewide-review-ribbon.tsx')
 
 test('first practitioner screen is public in EN/RU/ES, never a Google gate',()=>{
  assert.match(publicPage,/SUPPORTED_LOCALES = \['en', 'ru', 'es'\]/)
