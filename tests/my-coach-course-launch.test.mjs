@@ -56,7 +56,7 @@ test('course entry, selector, details below rail and private Daybook handoff are
  assert.match(landing,/data-my-coach-landing-mode=\{mode\} aria-pressed=\{courseDirection === mode\}/)
  assert.match(landing,/landingCourseGroups\[courseDirection\]\.map/)
  assert.match(landing,/data-my-coach-course-link=\{id\}/)
- assert.match(landing,/const p = featuredOptions\.find\(course => course\.id === id\)/)
+ assert.match(landing,/featuredOptions\.find\(course=>course\.id===id\)/)
  assert.match(landing,/const href=catalogCourseHref\(p,selected\.id\)/)
  assert.match(landing,/if\(!href\)return <span[^>]*data-my-coach-course-unavailable=\{id\} aria-disabled="true"/)
  assert.match(landing,/data-my-coach-course-link=\{id\} href=\{href\}/)
@@ -393,10 +393,10 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
   assert.equal(fallback.calls[0].startVoice,true)
  }
  assert.match(greeting,/const quickActionLabel=\(\{ru:'Чат',en:'Chat',es:'Chat'\}\)\[lang\]/)
- assert.match(greeting,/<span>\{guidedSelected\?guidedActionLabel:quickActionLabel\}<\/span>/)
+ assert.match(greeting,/<span>\{guidedSelected\?guidedActionLabel:writtenIntake\?'Escribir':quickActionLabel\}<\/span>/)
  // The default opens the Smart Start voice session screen; no other service is launched.
  let opened=0
- const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},openSmartStart:trusted=>{assert.equal(trusted,true);opened++},openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
+ const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},smartStartVoiceAllowed:false,openSmartStart:(trusted,startVoice)=>{assert.equal(trusted,true);assert.equal(startVoice,false);opened++},openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
  const run=Function(...Object.keys(scope),actual+'\nreturn startQuickFormat')(...Object.values(scope))
  run(false);assert.equal(opened,0);run(true);assert.equal(opened,1)
  const guided='/ru/my-coach/programs/new-year-dream-session?coach=mira',navigations=[]
@@ -640,12 +640,12 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  const allowance=greeting.indexOf('data-coach-greeting-allowance-below',fieldsetEnd)
  assert.ok(name>=0&&quick>name&&legacy>quick&&stack>legacy&&main>stack&&nativeNotice>main&&privateNotice>nativeNotice&&fieldsetEnd>privateNotice&&allowance>fieldsetEnd)
  assert.doesNotMatch(greeting.slice(name,quick),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
- assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{!smartStartSelected&&!guidedSelected&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
  assert.match(greeting.slice(quick,legacy),/id="hh-profile-live-voice-notice"[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  const approved=greeting.slice(quick,legacy)
- const smartConsent=approved.indexOf('data-smart-start-entry-consent')
- assert.ok(smartConsent>approved.indexOf('data-coach-quick-goal'))
- assert.match(approved,/id="hh-smart-start-entry-consent"[^>]*><input type="checkbox"/)
+ assert.doesNotMatch(greeting,/type="checkbox"|smartStartConsentKey/)
+ assert.match(greeting.slice(name,quick),/smartStartSelected&&smartStartVoiceAllowed\?'hh-smart-start-entry-notice'/)
+ assert.match(approved,/<p[^>]*id="hh-smart-start-entry-notice">\{smartGuideLabels\(lang\)\.portraitNotice\}<\/p>/)
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)
@@ -991,7 +991,7 @@ test('coach presentation defaults to free Smart Start and carries a validated so
 
 // All current catalogue entries and coaches share this conversation-only route.
 test('portrait Chat only resolves registered conversation routes across current formats',async()=>{
- const {portraitCoachChatHref,portraitCoachGuidedHref}=await import('../lib/coaching/scenario-modules/smart-start.mjs')
+ const {portraitCoachChatHref,portraitCoachGuidedHref,portraitWrittenAnalysisHref}=await import('../lib/coaching/scenario-modules/smart-start.mjs')
  const {coachCourseMenuEntries}=await import('../lib/coaching/my-coach-course-menu.mjs')
  const {getVisibleCoachPrograms}=await import('../lib/coach-program-comparison.mjs')
  const {expressRelaxSessionHref}=await import('../lib/coaching/express-relax-completion.mjs')
@@ -1016,7 +1016,12 @@ test('portrait Chat only resolves registered conversation routes across current 
      assert.equal(portraitCoachGuidedHref({locale,coachId,entry:{...entry,href:'https://example.invalid/'}}),null)
     }
     if(entry.id==='express-relax')assert.equal(href,relaxHref)
-    else if(entry.id==='express-coaching')assert.equal(href,locale!=='es'?entry.href:null)
+    else if(entry.id==='express-coaching'){
+     assert.equal(entry.href,'/'+locale+'/coaching/intake?express=1&coach='+coachId)
+     assert.equal(href,locale!=='es'?entry.href:null)
+     assert.equal(portraitWrittenAnalysisHref({locale,coachId,entry}),locale==='es'?entry.href:null)
+     assert.equal(portraitWrittenAnalysisHref({locale,coachId,entry:{...entry,href:entry.href+'&coach=mira'}}),null)
+    }
     else if(entry.id==='life-coaching'&&href)assert.equal(href,root+'&greetingProgram=clarity&start=life-coaching')
     else assert.equal(href,null)
     if(href)assert.ok(!href.includes('/my-coach/programs/'))

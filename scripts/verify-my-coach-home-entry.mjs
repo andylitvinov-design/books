@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {coachModuleMotionMedia,coachModuleStaticMedia} from '../lib/coaching/coach-module-media.mjs'
+import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry-public.mjs'
 
 // The root aliases must resolve to the actual existing public catalog, not a
 // duplicate renderer. No account, microphone, provider or paid action is started.
@@ -17,8 +18,10 @@ export async function verifyMyCoachHome(page,locale,{checkPortraits=false}={}){
  const rail=root.locator('[data-my-coach-rail]')
  await rail.waitFor({state:'visible'})
  if(checkPortraits) await verifyRailPortraits(page,rail)
- assert.equal(await root.locator('[data-my-coach-landing-mode="all"]').getAttribute('aria-pressed'),'true')
+ assert.equal(await root.locator('[data-my-coach-landing-mode="relax"]').getAttribute('aria-pressed'),'true')
  assert.equal(await root.locator('[data-my-coach-landing-mode]').count(),4)
+ assert.equal(await root.locator('[data-my-coach-landing-mode="all"]').count(),0)
+ assert.equal(await root.locator('[data-my-coach-landing-mode="magic"]').count(),1)
  assert.equal(await root.locator('[data-my-coach-course-link]').count(),2)
  assert.equal(await page.locator('[data-home-dialogue-entry], [data-home-program-entrance], [data-home-intent-form], [data-home-featured-workspace]').count(),0)
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'My Coach home must not overflow')
@@ -29,6 +32,7 @@ async function verifyRailPortraits(page, rail) {
  const cards = rail.getByRole('button')
  const count = await cards.count()
  assert.ok(count > 0, 'Coach rail must contain coach choices')
+ assert.equal(count, PUBLIC_COACH_RAIL_IDS.length, 'Coach rail must contain the full public roster')
  const position = await rail.evaluate(node => ({
    left: node.scrollLeft, top: node.scrollTop, x: window.scrollX, y: window.scrollY,
  }))
@@ -39,6 +43,7 @@ async function verifyRailPortraits(page, rail) {
      assert.equal(await portrait.count(), 1, 'Coach choice must have exactly one portrait slot')
      const id = await portrait.getAttribute('data-persona')
      assert.ok(id, 'Coach choice must identify its persona')
+     assert.equal(id, PUBLIC_COACH_RAIL_IDS[index], 'Unexpected or duplicate coach at slot ' + index)
      const still = coachModuleStaticMedia(id)
      const photo = card.locator('img')
      // An independently admitted voice may have only its authored persona symbol.

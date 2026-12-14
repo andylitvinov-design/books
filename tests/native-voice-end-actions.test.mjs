@@ -10,7 +10,8 @@ const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.js
 const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
 
 test('native hangup and confirmed natural end share the same completion flow',()=>{
- assert.match(native,/onClick=\{\(\)=>\{if\(active\.current\)stop\(active\.current\);else if\(switchOpen\)endPrevious\(\)\}\}/)
+ assert.match(readFileSync(new URL('../components/coach-call-portrait.jsx',import.meta.url),'utf8'),/onClick=\{onHangup\}[^\n]+data-coach-native-hangup/)
+ assert.match(native,/onHangup=\{\(\)=>\{if\(active\.current\)stop\(active\.current\);else if\(switchOpen\)endPrevious\(\)\}\}/)
  assert.match(native,/if\(r\.attemptClock\.exhausted\(performance\.now\(\)\)\)\{finishProviderWindow\(r\);return\}/)
  assert.match(native,/r\.timer=setTimeout\(\(\)=>finishProviderWindow\(r\)/)
  assert.match(native,/if\(Date\.now\(\)>=r\.expiresAtMs-1000\)\{finishProviderWindow\(r\);return\}/)
