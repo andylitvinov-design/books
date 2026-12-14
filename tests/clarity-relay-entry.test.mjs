@@ -462,7 +462,7 @@ test('exact paused restored course can continue by voice only with fresh Play an
  const page=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const voice=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  assert.match(page,/relayClockRef\.current=relay;setRestoredRelay\(Boolean\(relay\)\)/)
- assert.match(page,/setCoachEngine\(!writtenChatEntry&&\(relay\|\|\(ordinaryVoice&&geminiCapabilities\.gemini_live_free===true\)\)\?'gemini_live_free':'groq_stream'\)/)
+ assert.match(page,/setCoachEngine\(!writtenChatEntry&&\(relay\|\|standardVoice\|\|\(ordinaryVoice&&geminiCapabilities\.gemini_live_free===true\)\)\?'gemini_live_free':'groq_stream'\)/)
  assert.match(page,/const ordinaryVoice=Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity/)
  assert.match(page,/if\(!restoredRelay\)toggleComposer\(\)/)
  assert.match(page,/restoredDraft&&!restoredRelay/)

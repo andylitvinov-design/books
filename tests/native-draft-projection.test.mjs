@@ -320,3 +320,21 @@ test('every guided portrait including Caesar renders the same empty ten-field le
   }
  }
 })
+
+test('a raw-only attuned answer is visibly captured but never verified or saved',()=>{
+ for(const locale of ['ru','en'])for(const coach of expressRelaxCatalogIds(locale)){
+  const actual=protocol.nativeAttunedRelaxReviewSpec(coach,locale,FRESH_EXPRESS_SCENARIO_RELEASE);
+  const field=actual.fields[0],reply=locale==='ru'?'Хорошо.':"I'm good.";
+  const checked=recheckNativeDraftHistory(id,actual,history([{coach:field.question},{client:reply,inputFinal:true},{inputRejected:true}],actual));
+  const shown=nativeDraftPresentation(protocol.nativeReviewCapture(id,actual).snapshot(),checked);
+  const html=render(actual,shown);
+  assert.equal(shown.rows.length,0);
+  assert.match(html,/data-native-unverified-draft="2"/);
+  assert.match(html,/data-native-capture-check="true"/);
+  assert.doesNotMatch(html,/data-native-review-check="true"/);
+  assert.doesNotMatch(html,/data-native-save-check="true"/);
+  assert.doesNotMatch(html,/data-native-confirm-all/);
+  assert.ok(html.includes(locale==='ru'?'Только в черновике':'Draft only'));
+  assert.equal((html.match(/<h3>Current state<\/h3>|<h3>Самочувствие<\/h3>/gu)||[]).length,0);
+ }
+});

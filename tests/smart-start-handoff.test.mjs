@@ -175,7 +175,7 @@ test('new thematic session uses fresh S00 and independent clocks even when an ol
 test('Smart Start enters the ordinary audio-session screen directly; manual choice is explicit fallback',()=>{
  const start=read('my-coach-smart-start'),guide=read('my-coach-smart-guide')
  assert.match(gate,/if\(smartStartActive&&!selectedNative\)return <div/)
- assert.match(gate,/if\(quickEntry\?\.id==='smart-start'\)\{openSmartStart\(trusted\);return\}/)
+ assert.match(gate,/if\(quickEntry\?\.id==='smart-start'\)\{openSmartStart\(trusted,smartStartVoiceAllowed\);return\}/)
  assert.match(start,/useState\(\(\)=>voiceAvailable\?'voice':null\)/)
  assert.match(start,/data-coach-smart-start-session/)
  assert.match(start,/<MyCoachMotionMedia[^>]*context="session"/)
@@ -189,7 +189,14 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
  assert.match(guide,/result\.available===true&&result\.model==='gemini-3\.1-flash-live-preview'&&result\.voiceWindow\?\.busy===false/)
  assert.match(gate,/flushSync\(\(\)=>setSmartStartScope\(visit\)\)\s*smartStartRef\.current\?\.start\(true\)/)
  assert.match(start,/guideRef\.current\?\.start\(true\)/)
- assert.match(guide,/speech\.current\?\.startSession\(\)/)
+ const player=read('my-coach-gemini-live')
+ assert.doesNotMatch(guide,/type="checkbox"/)
+ assert.match(guide,/onStartGesture:start/)
+ assert.match(guide,/playNoticeId=\{speaking\?null:notice\}/)
+ assert.match(guide,/canStart=\{!closing\}/)
+ assert.match(guide,/aria-describedby=\{notice\} data-smart-send/)
+ assert.match(player,/if\(!event\.nativeEvent\.isTrusted\)return\s*if\(phase==='idle'\)\{nativeAcquaintance\.onStartGesture\?\.\(true\);return\}/)
+ assert.match(guide,/if\(!consent\)flushSync\(\(\)=>setConsent\(true\)\)\s*return speech\.current\.startSession\(\)===true/)
  assert.match(guide,/data-smart-start-clock/)
  assert.match(guide,/if\(!receipt\.terminalVerified\)/)
  assert.match(guide,/if\(selected\)onPick\(selected\)/)
@@ -210,14 +217,63 @@ test('Smart Start only starts immediately after explicit current-scope consent, 
  assert.equal(captures,1)
  const entry=part(gate,' function openSmartStart(',' function dismissSmartStart(')
  const actions=[],visit={current:null}
- const make=(allowed,key)=>runInNewContext(entry+'\nopenSmartStart',{
+ const make=allowed=>runInNewContext(entry+'\nopenSmartStart',{
   smartStartAllowed:true,entryPending:false,entryRecoveryVisible:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
   nativeOwnerPending:false,accessError:false,shortGreetingReveal:{current:null},clearTimeout:()=>{},audioRun:{current:0},detachAudio:{current:()=>{}},player:{current:null},
-  smartStartKey:'scope',smartStartVoiceAllowed:allowed,smartStartConsentKey:key,smartStartVisit:visit,setSmartStartConsentKey:()=>{},setAudioActive:()=>{},setPhase:()=>{},
-  flushSync:f=>f(),setSmartStartScope:s=>actions.push(['open',s.consented]),smartStartRef:{current:{start:trusted=>actions.push(['start',trusted])}}
+  smartStartKey:'scope',smartStartVoiceAllowed:allowed,smartStartVisit:visit,setAudioActive:()=>{},setPhase:()=>{},
+  flushSync:f=>f(),setSmartStartScope:s=>actions.push(['open',s.key]),smartStartRef:{current:{start:trusted=>actions.push(['start',trusted])}}
  })
- make(true,'scope')(false);assert.deepEqual(actions,[])
- make(true,'scope')(true);assert.deepEqual(actions,[['open',true],['start',true]])
- make(true,'other')(true);assert.deepEqual(actions,[['open',true],['start',true],['open',false]])
- make(false,'scope')(true);assert.deepEqual(actions,[['open',true],['start',true],['open',false],['open',false]])
+ make(true)(false,true);assert.deepEqual(actions,[])
+ make(true)(true,true);assert.deepEqual(actions.splice(0),[['open','scope'],['start',true]])
+ make(true)(true);assert.deepEqual(actions.splice(0),[['open','scope']])
+ make(false)(true,true);assert.deepEqual(actions,[['open','scope']])
+})
+
+test('Smart Start and registered courses share the native entry, portrait, picker and a single voice dock',()=>{
+ const start=read('my-coach-smart-start'),guide=read('my-coach-smart-guide'),frame=read('coach-call-portrait')
+ assert.match(frame,/data-coach-native-entry-panel[\s\S]*data-native-immersive-call/)
+ for(const host of [live,start]){
+  assert.match(host,/<CoachCallPanel\b[^]*<CoachCallPortrait\b[^]*<NativeSessionTypePicker\b[^]*<\/CoachCallPortrait>[^]*<\/CoachCallPanel>/)
+  assert.doesNotMatch(host,/className=\{\w+\.nativePracticePortrait\}/)
+ }
+ assert.equal(guide.match(/<MyCoachGeminiLive\b/g)?.length,1)
+ assert.match(guide,/renderSession\(\{microphone,timer,overlay/)
+ assert.match(start,/microphone=\{microphone\|\|/)
+ assert.doesNotMatch(start,/personaId\s*===\s*['"]cleopatra/)
+})
+
+test('only current free offers can be selected in the shared picker, including new coaches and scenario lessons',()=>{
+ const start=read('my-coach-smart-start')
+ const build=runInNewContext('(options)=>{'+part(start,' const entries=options.filter',' function pick(row)')+';return entries}')
+ assert.ok(PUBLIC_COACH_PERSONA_IDS.includes('cleopatra'))
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en','es'])for(const nativeOwner of [true,false]){
+  const {choices}=smartStartCatalog(locale,personaId,null,{nativeOwner})
+  const entries=build([...choices,{id:'paid',credits:1,href:'/paid'},{id:'blocked',credits:0,href:null}])
+  assert.equal(entries.length,choices.filter(row=>row.href&&row.credits===0).length)
+  assert.equal(new Set(entries.map(item=>item.id)).size,entries.length)
+  for(const {id,choice,href} of entries){
+   assert.ok(choices.includes(choice))
+   assert.equal(id,choice.sessionId||choice.id)
+   assert.equal(href,choice.href)
+   assert.equal(choice.credits,0)
+  }
+ }
+})
+
+test('selecting a live suggestion waits for verified closure and cannot finish the same stream twice',()=>{
+ const guide=read('my-coach-smart-guide')
+ for(const verified of [false,true]){
+  const calls=[],choice={id:'example'},noop=()=>{}
+  const scope={voice:true,closing:false,closure:{current:null},review:{current:null},deadlineAt:1000,
+   speech:{current:{hasLiveSession:()=>true,finishAcquaintance:()=>{calls.push('finish');return true}}},
+   alive:{current:true},admission:{current:true},setClosing:noop,setSpeaking:noop,setConsent:noop,
+   setDeadlineAt:noop,onVoicePhase:noop,setProblem:noop,setSuggestion:noop,w:{},onPick:row=>calls.push(row)}
+  const review=runInNewContext(part(guide,' function reviewChoice(choice)',' const reviewButton=')+'\nreviewChoice',scope)
+  const close=runInNewContext('('+part(guide,'  onClose:receipt=>','\n }\n // Menu').split('onClose:')[1]+')',scope)
+  review(choice);review({id:'other'})
+  assert.deepEqual(calls,['finish'])
+  close({terminalVerified:verified})
+  assert.deepEqual(calls,verified?['finish',choice]:['finish'])
+  assert.equal(scope.review.current,null)
+ }
 })

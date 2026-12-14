@@ -432,6 +432,7 @@ test('local completion timeout retains unfinished text before its independent re
  f.emit({inputTranscription:{text:'Yes',finished:false},turnComplete:true})
  assert.deepEqual(clients(f),[])
  f.expire()
+ assert.deepEqual(plain(f.r.presentation.turns.at(-1)),{role:'user',text:'Yes',pending:true})
  assert.deepEqual(clients(f),[{text:'Yes',inputIncomplete:true}])
  assert.equal(f.events.at(-1).options.inputRejected,true)
  assert.equal(f.r.protocolCapture.snapshot().rows.length,0)
@@ -839,5 +840,58 @@ test('a silent Phase 0 invitation or lost navigation boundary still allows a tru
   assert.deepEqual(actions,[['restart','manual']])
   assert.deepEqual(f.sent,[])
   assert.deepEqual(f.failures,[])
+ }
+})
+
+test('stalled Caesar reply retains the visible client bubble before a resumed answer, never replays or validates it',()=>{
+ for(const locale of ['en','ru'])for(const finished of [true,false,undefined]){
+  const f=host({personaId:'caesar',locale}),{r}=f
+  const text=locale==='ru'?'Всё хорошо.':"I'm good."
+  f.ask();f.voiced()
+  f.emit({inputTranscription:{text,finished}})
+  assert.equal(r.presentation.drafts.user,text)
+  const cursor=r.protocolCapture.checkpointCursor()
+  f.advance(8000)
+  assert.equal(r.presentation.phase,'reconnecting')
+  assert.equal(r.presentation.drafts.user,'')
+  assert.equal(r.protocolCapture.checkpointCursor(),cursor)
+  assert.deepEqual(completedClients(f),[])
+  assert.deepEqual(f.sent,[])
+  f.publishCaptions(r,{outputTranscription:{text:'I understand.'},turnComplete:true})
+  assert.deepEqual(plain(r.presentation.turns.map(t=>t.role)),['assistant','user','assistant'])
+  assert.equal(r.presentation.turns[1].text,text)
+  assert.equal(Boolean(r.presentation.turns[1].pending),finished!==true)
+  assert.deepEqual(f.failures,[])
+ }
+})
+
+test('transport reset keeps only the displayed microphone text once, including an unfinished hypothesis',()=>{
+ for(const finished of [true,false]){
+  const f=host({personaId:'caesar'}),{r}=f
+  f.ask();f.voiced();f.emit({inputTranscription:{text:'I feel fine',finished}})
+  f.reconnect(r)
+  f.preserveFinalNativeInput(r)
+  const user=r.presentation.turns.filter(t=>t.role==='user')
+  assert.equal(user.length,1)
+  assert.equal(user[0].text,'I feel fine')
+  assert.equal(Boolean(user[0].pending),!finished)
+  assert.deepEqual(f.sent,[])
+  assert.deepEqual(f.failures,[])
+ }
+ const f=host()
+ f.ask()
+ f.emit({inputTranscription:{text:'No microphone evidence',finished:true}})
+ f.reconnect(f.r)
+ assert.equal(f.r.presentation.turns.some(t=>t.role==='user'),false)
+})
+
+test('rejected replacement text and recovery choices never become retained chat fragments',()=>{
+ for(const phaseZero of [false,true]){
+  const f=host(),{r}=f
+  f.ask();f.voiced()
+  if(phaseZero){r.entryReady=false;r.pendingRecovery={remaining:60}}
+  f.publishCaptions(r,{inputTranscription:{text:'Maybe',finished:false}})
+  f.publishCaptions(r,phaseZero?{interrupted:true}:{inputRejected:true,turnComplete:true,inputTranscription:{text:'replacement',finished:true}})
+  assert.equal(r.presentation.turns.some(t=>t.role==='user'),false)
  }
 })

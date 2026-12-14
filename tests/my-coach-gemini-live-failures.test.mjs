@@ -548,7 +548,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
  assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+if\(!greetingFrame&&!expanded\)captureGreetingFrame\(\)\s+clearTimeout\(shortGreetingReveal.current\)/)
  assert.match(gate,/setGreetingStarted\(false\);setPhase\('preview'\)/)
- assert.match(gate,/const started=onStart\?\.\(\{kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options\?\.startVoice===true,\s*liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic,\.\.\.\(moduleTap\?\{autoEnterModule:true\}:\{\}\)\}\)/)
+ assert.match(gate,/const started=onStart\?\.\(\{kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options\?\.startVoice===true,\s*liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic,\.\.\.\(moduleTap\?\{autoEnterModule:true,\s*standardVoiceTap:options\.startVoice===true&&id===disclosedModuleId&&\s*standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?'hh-direct-module-voice':'hh-profile-live-voice-notice'\)\)\}:\{\}\)\}\)/)
  assert.match(gate,/if\(started===false\|\|started==='pending'\)\{\s*chosen.current=false/)
  assert.match(slot,/href=\{'\/'\+lang\+'\/app\/daybook\?program=clarity&courseRunId='/)
  assert.match(gate,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*setPhase\('complete'\)/)
@@ -865,7 +865,7 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
  assert.match(gate,/quickLanding&&smartStartSelected&&writeOnly&&<button[^\n]*data-coach-profile-write/)
  // Legacy text chat is a deliberate independent action; it never displaces Smart Start.
  assert.match(gate,/data-coach-profile-chat data-coach-selected-format=\{quickEntry\?\.id\} data-coach-smart-start=\{smartStartSelected\?'true':undefined\}/)
- assert.match(gate,/data-coach-profile-chat data-coach-selected-format[^\n]+startQuickFormat\(event.nativeEvent.isTrusted\)/)
+ assert.match(gate,/data-coach-profile-chat data-coach-selected-format[^>]*onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
  assert.match(gate,/data-coach-greeting-acquaintance[^\n]+openAcquaintance\(event.nativeEvent.isTrusted\)/)
  assert.match(gate,/data-coach-access-retry onClick=\{onRetryAccess\}/)
  assert.match(gate,/nativeOwnerPending&&!accessError&&<p role="status">/)

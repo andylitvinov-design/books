@@ -1309,16 +1309,16 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  const button=source.split('data-coach-selected-format=')[1]?.split('</button>')[0]
  assert.ok(button)
  assert.match(button,/onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
- assert.match(button,/aria-describedby=\{!smartStartSelected&&nativeOwner\?'hh-profile-live-voice-notice'/)
- assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
+ assert.match(button,/aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&!separateEntry&&!disclosedModuleId&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
  const dispatcher=source.split(' function startQuickFormat(trusted){')[1]?.split(' const quickCourseChooser=')[0]
  assert.ok(dispatcher)
  const calls=[]
  const session={id:'goal_result'}
  const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null,blocked={})=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
   trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
-  entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:false,accountId:null,...blocked,
-  openSmartStart:click=>calls.push(['smart-start',click]),
+  entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:false,accountId:null,launchIntent:{kind:'session'},mainEntry:null,smartStartVoiceAllowed:false,...blocked,
+  openSmartStart:(click,voice)=>calls.push(['smart-start',click,voice]),
   openRelax:(click,direct)=>calls.push(['relax',click,direct]),
   selectModule:(row,click)=>calls.push([row.id,click]),router:{push:href=>calls.push([href])}
  })
@@ -1355,7 +1355,13 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  launch(false,null,'/chosen',smart)
  assert.deepEqual(calls,expected)
  launch(true,null,'/chosen',smart)
- assert.deepEqual(calls,[...expected,['smart-start',true]])
+ launch(true,null,'/chosen',smart,{smartStartVoiceAllowed:true})
+ assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true]])
+ const guided={id:'new-year-dream-session',execution:'local-authored-guidance'},guidedHref='/en/my-coach/programs/new-year-dream-session?coach=mira'
+ launch(false,null,guidedHref,guided);launch(true,null,null,guided)
+ assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true]])
+ launch(true,null,guidedHref,guided)
+ assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true],[guidedHref]])
  const meet=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
  assert.ok(meet)
  assert.match(meet,/onClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)

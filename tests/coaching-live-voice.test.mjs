@@ -1,4 +1,6 @@
 import test from 'node:test'
+import './coach-standard-module-live.test.mjs'
+import './coach-standard-module-session-entry.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {
@@ -25,7 +27,7 @@ function currentLiveReadiness(overrides={}){
   const from=ui.indexOf('const liveVoiceReady='),to=ui.indexOf('\n  const courseVoiceUnavailable=',from)
   assert.ok(selected&&from>=0&&to>from,'evaluate the actual admission expression')
   const bindings={
-    acquaintanceEntry:null,coachEngine:'gemini_live_free',selectedCourseId:'free',
+    acquaintanceEntry:null,coachEngine:'gemini_live_free',selectedCourseId:'free',standardModule:null,standardModuleVoiceAdmitted:false,
     clarityCourseDay:id=>id==='clarity-day-1'?1:null,
     geminiCapabilities:{gemini_live_free:true,clarity_live_ready:false},
     acquaintancePlayback:false,archivedGreeting:null,pilotView:null,
@@ -334,6 +336,8 @@ test('selected persona opens immersive My Coach session with real avatar, stages
     assert.equal(currentLiveReadiness({coachEngine}),false,coachEngine+' cannot become a voice fallback')
   assert.equal(currentLiveReadiness({geminiCapabilities:{gemini_live_free:false}}),false)
   assert.equal(currentLiveReadiness({geminiCapabilities:{}}),false)
+  assert.equal(currentLiveReadiness({standardModule:{id:'published'},standardModuleVoiceAdmitted:true,geminiCapabilities:{gemini_live_free:false}}),true)
+  assert.equal(currentLiveReadiness({standardModule:{id:'published'},standardModuleVoiceAdmitted:false,geminiCapabilities:{gemini_live_free:true}}),false)
   assert.equal(currentLiveReadiness({selectedCourseId:'clarity-day-1'}),false,'course readiness is independent')
   assert.equal(currentLiveReadiness({selectedCourseId:'clarity-day-1',
     geminiCapabilities:{gemini_live_free:true,clarity_live_ready:true}}),true)

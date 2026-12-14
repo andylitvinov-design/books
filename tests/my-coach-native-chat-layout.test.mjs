@@ -7,16 +7,17 @@ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css'
 const parentCss=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
 
 test('native call retains its portrait and opens the separate chat from the left control',()=>{
- const portrait=source.indexOf('className={styles.nativePracticePortrait}')
- const dock=source.indexOf('data-coach-call-dock>',portrait)
- const chat=source.indexOf('data-native-chat-screen',dock)
- assert.ok(portrait>=0&&dock>portrait&&chat>dock)
- for(const marker of ['data-native-hero-back','data-native-hero-expand','data-coach-dock-chat','data-coach-dock-video','data-coach-microphone-icon','data-coach-native-hangup']){
-  const i=source.indexOf(marker,portrait)
-  assert.ok(i>portrait&&i<chat,marker)
- }
- const controls=source.slice(dock,chat)
- const markers=['data-coach-dock-chat','data-coach-microphone-icon','data-coach-dock-video','data-coach-native-hangup']
+ const frame=readFileSync(new URL('../components/coach-call-portrait.jsx',import.meta.url),'utf8')
+ const portrait=frame.indexOf('className={styles.nativePracticePortrait}')
+ const dock=frame.indexOf('data-coach-call-dock>',portrait)
+ const chat=source.indexOf('data-native-chat-screen')
+ assert.ok(portrait>=0&&dock>portrait&&source.indexOf('<CoachCallPortrait')>=0&&chat>source.indexOf('<CoachCallPortrait'))
+ assert.match(source,/openNativeChat=\{openNativeChat\}/)
+ assert.match(source,/microphone=\{<button [^\n]+data-coach-microphone-icon/)
+ assert.match(frame,/data-native-hero-back[\s\S]*data-native-hero-expand/)
+ const controls=frame.slice(dock)
+ const markers=['data-coach-dock-chat','{microphone}','data-coach-dock-video','data-coach-native-hangup']
+ assert.ok(markers.every(marker=>controls.includes(marker)))
  assert.deepEqual(markers.map(marker=>controls.indexOf(marker)).sort((a,b)=>a-b),markers.map(marker=>controls.indexOf(marker)))
  assert.doesNotMatch(controls,/data-coach-dock-speaker|onClick=\{toggleSpeaker\}/)
  assert.match(controls,/onClick=\{openNativeChat\} data-coach-dock-chat><MessageCircle/)
@@ -48,7 +49,7 @@ test('the live chat presents actual turns and pending captions with a single rea
   const i=chat.indexOf(marker)
   assert.ok(i>details&&i<transcript,marker)
  }
- assert.match(chat,/turns\.map\(\(turn,i\)=>renderChatTurn\(turn\.role,turn\.text,i\)\)/)
+ assert.match(chat,/turns\.map\(\(turn,i\)=>renderChatTurn\(turn\.role,turn\.text,i,turn\.pending\)\)/)
  assert.match(chat,/renderChatTurn\('user',drafts\.user,'draft-user',true\)/)
  assert.match(chat,/renderChatTurn\('assistant',drafts\.assistant,'draft-coach',true\)/)
  assert.match(chat,/role="log" aria-live="polite"/)

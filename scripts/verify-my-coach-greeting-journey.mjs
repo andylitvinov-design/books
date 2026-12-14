@@ -1,4 +1,7 @@
 import {STANDARD_SCENARIO_GROUP,ADDITIONAL_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
+import {COACH_MENU_IDS} from '../lib/coaching/my-coach-course-menu.mjs'
+import {scenarioModuleIds} from '../lib/coaching/scenario-module-catalog.mjs'
+import {verifyNewYearGuidedJourney} from './verify-new-year-dream-journey.mjs'
 // Exercise the shipped route, React event handlers and pre-answer rail with an
 // isolated account fixture. No customer record, microphone or provider is used.
 import assert from 'node:assert/strict'
@@ -357,6 +360,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await smartDialog.waitFor({state:'visible'})
       assert.equal(await page.locator('[data-coach-smart-start-dialog]').count(),0)
       assert.equal(await smartDialog.locator('[data-smart-start-step]').getAttribute('data-smart-start-step'),'intent')
+      assert.equal(await smartDialog.getByRole('checkbox').count(),0)
       const smartBefore=page.url()
       // This public/unauthenticated journey has no approved voice; manual selection is explicit.
       await smartDialog.locator('[data-smart-start-manual]').click()
@@ -365,7 +369,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await smartDialog.locator('[data-smart-start-step]').getAttribute('data-smart-start-step'),'confirm')
       assert.ok(await smartDialog.locator('[data-smart-start-confirm]').isVisible())
       assert.equal(page.url(),smartBefore);assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
-      await smartDialog.locator('[data-smart-start-back]').click();await smartDialog.waitFor({state:'hidden'})
+      await smartDialog.locator('[data-native-hero-back]').click();await smartDialog.waitFor({state:'hidden'})
       assert.equal(page.url(),smartBefore)
       const [frame,playBox,railBox,chatBox]=await Promise.all([
         profile.locator('[data-coach-greeting-media-frame]').boundingBox(),
@@ -492,7 +496,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await menuTrigger.click()
       await menu.waitFor({state:'visible'})
       assert.equal(await menuTrigger.getAttribute('aria-expanded'),'true')
-      const expectedMenuIds=['express-coaching','express-relax','new-year-dream-session','life-coaching','dreams-coaching','advanced-anti-stress','erotic-fantasies',...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...ADDITIONAL_PROGRAM_GROUPS.map(g=>g.id)]
+      const expectedMenuIds=[...COACH_MENU_IDS,...scenarioModuleIds.filter(id=>!COACH_MENU_IDS.includes(id)),...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...ADDITIONAL_PROGRAM_GROUPS.map(g=>g.id)]
       assert.deepEqual(await menu.locator('[data-coach-session-option]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-session-option'))),['smart-start',...expectedMenuIds])
       assert.equal(await menu.locator('[data-coach-session-details]').count(),0)
       assert.equal(await menu.locator('button[aria-expanded=false]').count(),expectedMenuIds.length+1)
@@ -526,7 +530,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.ok(Math.abs((await menuTrigger.boundingBox()).y-buttonBefore.y)<=1,'Course CTA must remain fixed during disclosure')
       assert.ok(Math.abs((await talk.boundingBox()).y-talkBefore.y)<=1,'Talk must remain fixed during disclosure')
       await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-details]').click()
-      assert.ok(await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-choose]').isDisabled(),'Unreleased meditation must never navigate')
+      assert.ok(await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-choose]').isEnabled(),'Registered guided meditation can be selected')
+      assert.equal((await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-price]').textContent()).trim(),({en:'Free',ru:'Бесплатно',es:'Gratis'})[profileLanguage])
       await menu.locator('[data-coach-session-option="life-coaching"] [data-coach-session-option-details]').click()
       assert.equal(await menuGate.locator('[data-coach-profile-write]').count(),1,'Details preserves the separate written fallback for this verified non-owner')
       assert.equal(await talk.getAttribute('data-coach-selected-format'),'smart-start','Details must preserve the default Smart Start selection')
@@ -538,6 +543,13 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await menuTrigger.click()
       assert.equal(await menu.locator('[data-coach-session-details]').count(),0)
       const beforeChoice=page.url()
+      await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-choose]').click()
+      await menu.waitFor({state:'hidden'})
+      assert.equal(await talk.getAttribute('data-coach-selected-format'),'new-year-dream-session')
+      assert.ok(await talk.isEnabled())
+      assert.equal((await talk.innerText()).trim(),({ru:'Практика',en:'Practice',es:'Práctica'})[profileLanguage])
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      await menuTrigger.click()
       await menu.locator('[data-coach-session-option="life-coaching"] [data-coach-session-option-choose]').click()
       await menu.waitFor({state:'hidden'})
       const expectedChoice=new URL(beforeChoice);expectedChoice.searchParams.set('coachFormat','life-coaching')
@@ -576,7 +588,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         assert.ok(await row.locator('[data-coach-course-menu-details]').evaluate(node=>node.getBoundingClientRect().height>=44))
       }
       const meditation=programs.locator('[data-coach-course-menu-item="new-year-dream-session"]')
-      assert.ok(await meditation.locator('[data-coach-course-menu-choose]').isDisabled())
+      assert.equal(await meditation.locator('[data-coach-course-menu-choose]').getAttribute('href'),'/'+profileLanguage+'/my-coach/programs/new-year-dream-session?coach='+personaId)
       const beforeDetails=page.url()
       await meditation.locator('[data-coach-course-menu-details]').click()
       assert.equal(await meditation.locator('[data-coach-course-menu-details]').getAttribute('aria-expanded'),'true')
@@ -600,6 +612,9 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       assert.equal(starts.length,beforeLifeStarts,'Entering the direct Life Coaching route preserves explicit session start')
       assert.equal(voice.length,beforeLifeVoice,'Entering Life Coaching preserves explicit voice admission')
+      await page.goto(origin+'/'+routeLocale+'/my-coach/programs/new-year-dream-session?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      await page.locator('[data-new-year-dream-practice]').waitFor({state:'visible'})
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Guided entry does not request the microphone')
       await page.goto(origin+'/'+routeLocale+'/my-coach/programs/erotic-fantasies?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
       const loveLanding=page.locator('[data-course-landing="erotic-fantasies"]')
       const chooseCoach=loveLanding.locator('[data-course-landing-start]').first()
@@ -1138,8 +1153,50 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       assert.equal(await gate.locator('#hh-greeting-course-voice').isVisible(),false)
       assert.deepEqual(starts,[])
+
+      await page.route('**/api/app/my-coach/engines',route=>route.fulfill({json:{
+        schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:true,gemini_live_free:false,clarity_live_ready:false,
+      }}))
+      let readinessChecks=0
+      await page.route('**/api/app/my-coach/live-relay?mode=smart-start-native',route=>{
+        readinessChecks++
+        return route.fulfill({json:{available:true,model:'gemini-3.1-flash-live-preview',voiceWindow:{busy:readinessChecks===1}}})
+      })
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      const smartChat=page.locator('[data-coach-profile-chat][data-coach-smart-start="true"]')
+      const smartNotice=page.locator('#hh-smart-start-entry-notice')
+      await smartNotice.waitFor()
+      assert.equal(await smartChat.getAttribute('aria-describedby'),'hh-smart-start-entry-notice')
+      assert.equal(await smartNotice.getByRole('checkbox').count(),0)
+      await smartChat.evaluate(button=>button.click())
+      assert.equal(readinessChecks,0,'Synthetic Chat click cannot consent')
+      await smartChat.click()
+      const smartGuide=page.locator('[data-coach-smart-start-session][data-smart-guide="voice"]')
+      const dock=smartGuide.locator('[data-native-immersive-call] [data-coach-call-dock]')
+      await dock.waitFor()
+      assert.equal(await smartGuide.locator('[data-my-coach-voice]').count(),1)
+      assert.equal(await dock.locator('[data-my-coach-voice]').count(),1)
+      assert.equal(await page.locator('[data-coach-open-written-chat]:visible').count(),0)
+      for(const marker of ['data-native-hero-back','data-native-session-type-trigger','data-native-hero-expand','data-coach-dock-chat','data-coach-dock-video','data-coach-native-hangup']){
+        assert.ok(await smartGuide.locator('['+marker+']').isVisible(),marker)
+      }
+      await smartGuide.getByRole('alert').filter({hasText:'Gemini is unavailable'}).waitFor()
+      assert.equal(readinessChecks,1,'Chat starts Smart Start in one tap')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Busy voice window blocks capture')
+      assert.equal(await smartGuide.getByRole('checkbox').count(),0)
+      const smartPlay=smartGuide.getByRole('button',{name:'Start live conversation',exact:true})
+      assert.ok(await smartPlay.isEnabled())
+      await smartPlay.evaluate(button=>button.click())
+      assert.equal(readinessChecks,1,'Synthetic Start click cannot consent')
+      await smartPlay.click()
+      await page.waitForFunction(()=>window.__hhCaptureAttempts===1)
+      assert.equal(readinessChecks,2)
+      assert.deepEqual(voice,[],'Denied capture cannot open the provider relay')
     }
-    if(routeLocale===locale&&!explicit)await verifyDirectCoachingGuestEntry(browser,origin,locale)
+    if(routeLocale===locale&&!explicit){
+      await verifyDirectCoachingGuestEntry(browser,origin,locale)
+    }
+    if(!explicit)await verifyNewYearGuidedJourney(browser,origin,locale)
     return tuple
   } catch(error) {
     // Preserve the actual failed synthetic document before context cleanup.
