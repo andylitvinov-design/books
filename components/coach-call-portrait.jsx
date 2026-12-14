@@ -2,9 +2,19 @@
 import {ArrowLeft,Minimize2,Maximize2,MessageCircle,UserRound,EyeOff,Video,PhoneOff} from 'lucide-react'
 import styles from './my-coach-greeting-gate.module.css'
 
+// Both registered courses and short selectors mount the same entry panel.
+// The native markers also suppress the presentation header and duplicate Chat.
+export function CoachCallPanel({children,...props}){
+ return <div data-coach-native-entry-panel {...props}>
+  <section className={styles.nativeRehearsal} data-coach-call-dock-restored data-native-immersive-call>
+   {children}
+  </section>
+ </div>
+}
+
 // Shared visual frame. The caller retains the single player, clock and protocol.
 export default function CoachCallPortrait({
- locale,name,sessionName,seconds,unit,expanded,setExpanded,portraitVisible,setPortraitVisible,
+ locale,name,sessionName,seconds,unit,programLabel,expanded,setExpanded,portraitVisible,setPortraitVisible,
  media,picker,timer,microphone,status,wideStatus,waveRef,onBack,openNativeChat,
  showLiveVideo=false,hideVideo,hangupDisabled,hangupLabel,onHangup,pending=false,children
 }){
@@ -20,7 +30,7 @@ export default function CoachCallPortrait({
     <button type="button" className={styles.nativeHeroIcon} data-native-hero-expand aria-label={expanded?({ru:'Свернуть экран коуча',en:'Collapse coach view',es:'Contraer vista del coach'})[locale]:({ru:'Развернуть экран коуча',en:'Expand coach view',es:'Ampliar vista del coach'})[locale]} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={21}/>:<Maximize2 size={21}/>}</button>
    </div>
    <div className={styles.nativeHeroCopy}><h1>{name}</h1></div>
-   <div className={styles.nativeHeroProgram}>{sessionName} · {seconds/60} {unit}</div>
+   <div className={styles.nativeHeroProgram}>{programLabel??<>{sessionName} · {seconds/60} {unit}</>}</div>
    {timer}
    {children}
    <div className={styles.nativeCallDock} data-native-call-wide-status={wideStatus?'true':undefined} ref={waveRef} data-coach-call-dock>

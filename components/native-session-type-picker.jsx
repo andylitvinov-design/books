@@ -11,14 +11,14 @@ const copy={
  ru:{choose:'Выбрать тип сессии',confirm:'Переключить сессию?',question:'Перейти к',note:'Текущий разговор остановится. Сохранённые ответы и история останутся. Выбранная сессия откроется через обычный вход.',cancel:'Остаться в сессии',yes:'Переключиться',current:'Текущая сессия'},
  es:{choose:'Elegir tipo de sesión',confirm:'¿Cambiar de sesión?',question:'Cambiar a',note:'La conversación actual se detendrá. Las respuestas guardadas y el historial se conservan. La sesión elegida se abrirá por su entrada habitual.',cancel:'Seguir en esta sesión',yes:'Cambiar',current:'Sesión actual'}
 }
-export default function NativeSessionTypePicker({locale,personaId,currentName,currentId,live,badgeClass,disabled,onConfirm}){
+export default function NativeSessionTypePicker({locale,personaId,currentName,currentId,live,badgeClass,disabled,onConfirm,choices}){
  const t=copy[locale]||copy.en
  const [open,setOpen]=useState(false),[target,setTarget]=useState(null)
  const root=useRef(null),trigger=useRef(null),dialog=useRef(null),cancel=useRef(null)
  const menuId=useId(),confirmId=useId()
  // Reuse the six current offers, including unavailable/closed states.
  // A published, coach-specific Express Relax entry is preferred to its course landing.
- const entries=coachCourseMenuEntries(locale,personaId,getVisibleCoachPrograms(locale).programs).map(row=>row.id==='express-relax'?{...row,href:expressRelaxSessionHref(locale,personaId)||row.href}:row)
+ const entries=choices??coachCourseMenuEntries(locale,personaId,getVisibleCoachPrograms(locale).programs).map(row=>row.id==='express-relax'?{...row,href:expressRelaxSessionHref(locale,personaId)||row.href}:row)
  const current=entries.find(row=>row.id===currentId)?.title||currentName
  useEffect(()=>{
   if(!open)return
