@@ -1,3 +1,4 @@
+import {FRESH_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,ANTI_STRESS_SESSION_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
 import {CLARITY_COURSE_SECONDS} from '../lib/coaching/clarity-course.mjs'
 import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
@@ -55,7 +56,7 @@ test('course entry, selector, details below rail and private Daybook handoff are
  assert.match(landing,/data-my-coach-landing-mode=\{mode\} aria-pressed=\{courseDirection === mode\}/)
  assert.match(landing,/landingCourseGroups\[courseDirection\]\.map/)
  assert.match(landing,/data-my-coach-course-link=\{id\}/)
- assert.match(landing,/const p = featuredOptions\.find\(course => course\.id === id\)/)
+ assert.match(landing,/featuredOptions\.find\(course=>course\.id===id\)/)
  assert.match(landing,/const href=catalogCourseHref\(p,selected\.id\)/)
  assert.match(landing,/if\(!href\)return <span[^>]*data-my-coach-course-unavailable=\{id\} aria-disabled="true"/)
  assert.match(landing,/data-my-coach-course-link=\{id\} href=\{href\}/)
@@ -152,7 +153,7 @@ test('greeting course metadata is real and course selection wraps without changi
   assert.match(p.duration,/3.*20/)
   assert.equal(courseLaunchPresentation(lang,getCoachCourseLaunch(lang,'business').course).bonus,null)
  }
- assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Экспресс-коучинг')
+ assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Basic Coaching')
  assert.equal(courseLaunchNeighbor('clarity',-1),'acquaintance')
  assert.equal(courseLaunchNeighbor('clarity',1),'goal')
  assert.equal(courseLaunchNeighbor('self-discovery',1),'express-relax')
@@ -338,7 +339,7 @@ function greetingRelaxFixture(overrides={}){
   querySelector:selector=>selector==='summary'?{focus:()=>events.push('focus')}:null}
  const scope={
   greetingStarted:true,expressIntent:null,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
-  nativeOwner:false,nativeOwnerPending:false,nativeMiniScenarioSupported,openNativeVoice:()=>false,
+  nativeOwner:false,nativeOwnerPending:false,nativeMiniScenarioSupported,FRESH_EXPRESS_SCENARIO_RELEASE,openNativeVoice:()=>false,
   accountId:'owner-a',personaId:'samir',lang:'ru',relaxRequest:{current:null},miniPreview:{current:preview},
   actions:{miniUnavailable:'Mini voice is unavailable'},setRelaxBusy:value=>events.push(['busy',value]),
   setPrimaryNotice:value=>events.push(['notice',value]),audioRun:{current:0},
@@ -356,7 +357,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
  const end=greeting.indexOf(' const quickCourseChooser=',start)
  assert.ok(start>0&&end>start)
  const actual=greeting.slice(start,end)
- for(const lang of ['ru','en','es'])for(const personaId of ['mira','max','harry','alex','sofia','merlin','genie']){
+ for(const lang of ['ru','en','es'])for(const personaId of ['mira','max','harry','alex','sofia','merlin','genie','caesar']){
   const requests=[]
   const fixture=greetingRelaxFixture({lang,personaId,greetingStarted:false,nativeOwner:true,
    openNativeVoice:(...args)=>{requests.push(args);return true}})
@@ -369,7 +370,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
    return Function(...Object.keys(state),actual+'\nreturn startQuickFormat')(...Object.values(state))(trusted)
   }
   run()
-  if(nativeMiniScenarioSupported(personaId,lang))assert.deepEqual(requests,[['anti-stress',ANTI_STRESS_MINI_SESSION_ID,true]])
+  if(nativeMiniScenarioSupported(personaId,lang,FRESH_EXPRESS_SCENARIO_RELEASE))assert.deepEqual(requests,[['anti-stress',ANTI_STRESS_MINI_SESSION_ID,true]])
   else{
    assert.deepEqual(requests,[])
    assert.ok(fixture.events.some(event=>event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
@@ -392,12 +393,17 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
   assert.equal(fallback.calls[0].startVoice,true)
  }
  assert.match(greeting,/const quickActionLabel=\(\{ru:'Чат',en:'Chat',es:'Chat'\}\)\[lang\]/)
- assert.match(greeting,/<span>\{quickActionLabel\}<\/span>/)
+ assert.match(greeting,/<span>\{guidedSelected\?guidedActionLabel:writtenIntake\?'Escribir':quickActionLabel\}<\/span>/)
  // The default opens the Smart Start voice session screen; no other service is launched.
  let opened=0
- const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},openSmartStart:trusted=>{assert.equal(trusted,true);opened++},openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
+ const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},smartStartVoiceAllowed:false,openSmartStart:(trusted,startVoice)=>{assert.equal(trusted,true);assert.equal(startVoice,false);opened++},openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
  const run=Function(...Object.keys(scope),actual+'\nreturn startQuickFormat')(...Object.values(scope))
  run(false);assert.equal(opened,0);run(true);assert.equal(opened,1)
+ const guided='/ru/my-coach/programs/new-year-dream-session?coach=mira',navigations=[]
+ const guidedScope={...scope,quickEntry:{id:'new-year-dream-session',execution:'local-authored-guidance'},quickHref:guided,router:{push:href=>navigations.push(href)},openSmartStart:()=>assert.fail('guided is independent')}
+ const click=(overrides={},trusted=true)=>{const values={...guidedScope,...overrides};return Function(...Object.keys(values),actual+'\nreturn startQuickFormat')(...Object.values(values))(trusted)}
+ click({},false);click({quickHref:null});click({entryPending:true});assert.deepEqual(navigations,[])
+ click();assert.deepEqual(navigations,[guided])
 })
 test('Mini action cannot bypass Play, pending entry, another action or a coach switch',async()=>{
  for(const blocked of [
@@ -507,8 +513,8 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  const approved=greeting.slice(quick,visible)
  const miniPosition=approved.indexOf('data-coach-greeting-relax'),goal=approved.indexOf('data-coach-quick-goal'),proRelax=approved.indexOf('data-coach-quick-pro-relax'),dreams=approved.indexOf('data-coach-quick-pro-dreams')
  assert.ok(miniPosition>0&&goal>miniPosition&&proRelax>goal&&dreams>proRelax)
- assert.match(approved,/Express Relax<\/strong><small>7 × 5 min/)
- assert.match(approved,/Life Coaching<\/strong><small>20 min/)
+ assert.match(approved,/Express Relax<\/strong><small>\{expressRelaxCatalogIds\(lang\)\.length\} × 5 /)
+ assert.match(approved,/<strong>\{BASIC_COACHING_TITLE\}<\/strong><small>20 min/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'advanced-anti-stress',personaId\)/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'dreams-coaching',personaId\)/)
  assert.match(approved,/Pro: Relax Program<\/strong><small>8 sessions/)
@@ -593,7 +599,7 @@ test('switching coach portraits preserves public presentation and explicit cours
   touchOrigin:ref(null),shortGreetingReveal:ref(null),clearTimeout:()=>{},audioRun:ref(0),
   detachAudio:ref(()=>{}),player:ref(null),setGreetingStarted:()=>{},setPhase:()=>{},setError:()=>{},setAudioActive:()=>{},
   goalCoachHref:(href,id)=>href+'&goalCourse='+id,coachFeedProfileHref,isCoachFeedOrigin,coachPresentationHref,
-  expressIntent:null,expressRelaxCompletion:id=>id==='mira'?{current:{}}:null,selectedPresentationFormat:null,
+  expressIntent:null,FRESH_EXPRESS_SCENARIO_RELEASE,expressRelaxCompletion:id=>id==='mira'?{current:{}}:null,selectedPresentationFormat:null,
   window:{location:{origin:'https://example.test',pathname:'/ru/coaching/sessions',search:'?coach=merlin',hash:''}},
   portraitFeed:false,program:'clarity',restoredTopic:null,INTRODUCTORY_COACH_SESSION_ID:'introductory',clarityCourseDay:topic=>topic==='clarity_day_2'?2:null,
  }
@@ -634,12 +640,12 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  const allowance=greeting.indexOf('data-coach-greeting-allowance-below',fieldsetEnd)
  assert.ok(name>=0&&quick>name&&legacy>quick&&stack>legacy&&main>stack&&nativeNotice>main&&privateNotice>nativeNotice&&fieldsetEnd>privateNotice&&allowance>fieldsetEnd)
  assert.doesNotMatch(greeting.slice(name,quick),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
- assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{!smartStartSelected&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
  assert.match(greeting.slice(quick,legacy),/id="hh-profile-live-voice-notice"[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  const approved=greeting.slice(quick,legacy)
- const smartConsent=approved.indexOf('data-smart-start-entry-consent')
- assert.ok(smartConsent>approved.indexOf('data-coach-quick-goal'))
- assert.match(approved,/id="hh-smart-start-entry-consent"[^>]*><input type="checkbox"/)
+ assert.doesNotMatch(greeting,/type="checkbox"|smartStartConsentKey/)
+ assert.match(greeting.slice(name,quick),/smartStartSelected&&smartStartVoiceAllowed\?'hh-smart-start-entry-notice'/)
+ assert.match(approved,/<p[^>]*id="hh-smart-start-entry-notice">\{smartGuideLabels\(lang\)\.portraitNotice\}<\/p>/)
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)
@@ -985,7 +991,7 @@ test('coach presentation defaults to free Smart Start and carries a validated so
 
 // All current catalogue entries and coaches share this conversation-only route.
 test('portrait Chat only resolves registered conversation routes across current formats',async()=>{
- const {portraitCoachChatHref}=await import('../lib/coaching/scenario-modules/smart-start.mjs')
+ const {portraitCoachChatHref,portraitCoachGuidedHref,portraitWrittenAnalysisHref}=await import('../lib/coaching/scenario-modules/smart-start.mjs')
  const {coachCourseMenuEntries}=await import('../lib/coaching/my-coach-course-menu.mjs')
  const {getVisibleCoachPrograms}=await import('../lib/coach-program-comparison.mjs')
  const {expressRelaxSessionHref}=await import('../lib/coaching/express-relax-completion.mjs')
@@ -1005,8 +1011,17 @@ test('portrait Chat only resolves registered conversation routes across current 
     }
    }else{
     const href=resolve()
+    if(entry.id==='new-year-dream-session'){
+     assert.equal(portraitCoachGuidedHref({locale,coachId,entry}),'/'+locale+'/my-coach/programs/new-year-dream-session?coach='+coachId)
+     assert.equal(portraitCoachGuidedHref({locale,coachId,entry:{...entry,href:'https://example.invalid/'}}),null)
+    }
     if(entry.id==='express-relax')assert.equal(href,relaxHref)
-    else if(entry.id==='express-coaching')assert.equal(href,locale!=='es'?entry.href:null)
+    else if(entry.id==='express-coaching'){
+     assert.equal(entry.href,'/'+locale+'/coaching/intake?express=1&coach='+coachId)
+     assert.equal(href,locale!=='es'?entry.href:null)
+     assert.equal(portraitWrittenAnalysisHref({locale,coachId,entry}),locale==='es'?entry.href:null)
+     assert.equal(portraitWrittenAnalysisHref({locale,coachId,entry:{...entry,href:entry.href+'&coach=mira'}}),null)
+    }
     else if(entry.id==='life-coaching'&&href)assert.equal(href,root+'&greetingProgram=clarity&start=life-coaching')
     else assert.equal(href,null)
     if(href)assert.ok(!href.includes('/my-coach/programs/'))
@@ -1025,7 +1040,7 @@ test('portrait Chat only resolves registered conversation routes across current 
  assert.match(read('components/coaching-intake-form.tsx'),/if\(expressMode&&!expressVoiceFinished\)return <ExpressAnalysisVoicePanel/)
 })
 
-test('Life Coaching portrait Chat starts the exact admitted voice on its first trusted tap',()=>{
+test('Basic Coaching portrait Chat starts the exact admitted voice on its first trusted tap',()=>{
  const greeting=read('components/my-coach-greeting-gate.jsx')
  const actual=greeting.slice(greeting.indexOf(' function startQuickFormat('),greeting.indexOf(' const quickCourseChooser='))
  for(const lang of ['ru','en','es'])for(const personaId of PUBLIC_COACH_RAIL_IDS){

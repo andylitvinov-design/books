@@ -1,4 +1,5 @@
 'use client'
+import {coachGreetingLoop} from '@/lib/coaching/coach-greeting-loops.mjs'
 import {coachModuleMotionMedia,coachModuleStaticMedia} from '@/lib/coaching/coach-module-media.mjs'
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
@@ -56,7 +57,8 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const supported=PUBLIC_COACH_PERSONA_IDS.includes(personaId)
   const isGenie=personaId==='genie'
   const isModuleMotion=Boolean(moduleMotion)
-  const hasVideo=VIDEO_PERSONAS.has(personaId)||isModuleMotion
+  const greetingLoop=coachGreetingLoop(personaId,context)
+  const hasVideo=VIDEO_PERSONAS.has(personaId)||isModuleMotion||Boolean(greetingLoop)
   const sessionContext=context==='session'
   const directorActive=sessionContext&&Boolean(reactionIntent)
   // Warm only the selected coach's call renderer, not the public directory.
@@ -64,7 +66,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   useEffect(()=>{if(sessionContext||context==='greeting')void loadReactionDirector().catch(()=>{})},[sessionContext,context])
   const presentationActive=isCoachPresentationContext(context,presentationLoop)
   const pinnedPresentation=useMemo(()=>presentationActive?protectedCoachPresence(personaId,REACTION_V4_RELEASED):null,[presentationActive,personaId])
-  const presentation=useMemo(()=>presentationActive?stagedV8Presentation(personaId,REACTION_V4_RELEASED,qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,pinnedPresentation)):null,[presentationActive,pinnedPresentation,personaId])
+  const presentation=useMemo(()=>presentationActive?stagedV8Presentation(personaId,REACTION_V4_RELEASED,qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,pinnedPresentation)):null,[presentationActive,pinnedPresentation,personaId])||greetingLoop
   // Owner 2026-11-28: original acting is additive, never replaced by HD.
   // Play the exact approved opening once, then the current screened HD loop.
   // Native resolution is not an eligibility criterion for a pinned original.

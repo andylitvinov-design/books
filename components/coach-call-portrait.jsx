@@ -1,0 +1,48 @@
+'use client'
+import {ArrowLeft,Minimize2,Maximize2,MessageCircle,UserRound,EyeOff,Video,PhoneOff} from 'lucide-react'
+import styles from './my-coach-greeting-gate.module.css'
+
+// Both registered courses and short selectors mount the same entry panel.
+// The native markers also suppress the presentation header and duplicate Chat.
+export function CoachCallPanel({children,...props}){
+ return <div data-coach-native-entry-panel {...props}>
+  <section className={styles.nativeRehearsal} data-coach-call-dock-restored data-native-immersive-call>
+   {children}
+  </section>
+ </div>
+}
+
+// Shared visual frame. The caller retains the single player, clock and protocol.
+export default function CoachCallPortrait({
+ locale,name,sessionName,seconds,unit,programLabel,expanded,setExpanded,portraitVisible,setPortraitVisible,
+ media,picker,timer,microphone,status,wideStatus,waveRef,onBack,openNativeChat,
+ showLiveVideo=false,hideVideo,hangupDisabled,hangupLabel,onHangup,pending=false,children
+}){
+ const backLabel=({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a las sesiones'})[locale]
+ const portraitLabels=({ru:['Портрет','Показать портрет коуча','Скрыть портрет коуча'],en:['Portrait','Show coach portrait','Hide coach portrait'],es:['Retrato','Mostrar retrato del coach','Ocultar retrato del coach']})[locale]
+ const dockCopy=({ru:{chat:'Чат',video:'Видео',open:'Открыть чат текущей сессии'},en:{chat:'Chat',video:'Video',open:'Open current session chat'},es:{chat:'Chat',video:'Vídeo',open:'Abrir el chat de la sesión actual'}})[locale]||{chat:'Chat',video:'Video',open:'Open current session chat'}
+ return <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>
+   {media}
+   <div className={styles.nativeHeroShade} aria-hidden="true"/>
+   <div className={styles.nativeHeroTop}>
+    {onBack&&<button type="button" data-native-hero-back className={styles.nativeHeroIcon} onClick={onBack} aria-label={backLabel}><ArrowLeft size={20} aria-hidden="true"/></button>}
+    {picker}
+    <button type="button" className={styles.nativeHeroIcon} data-native-hero-expand aria-label={expanded?({ru:'Свернуть экран коуча',en:'Collapse coach view',es:'Contraer vista del coach'})[locale]:({ru:'Развернуть экран коуча',en:'Expand coach view',es:'Ampliar vista del coach'})[locale]} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={21}/>:<Maximize2 size={21}/>}</button>
+   </div>
+   <div className={styles.nativeHeroCopy}><h1>{name}</h1></div>
+   <div className={styles.nativeHeroProgram}>{programLabel??<>{sessionName} · {seconds/60} {unit}</>}</div>
+   {timer}
+   {children}
+   <div className={styles.nativeCallDock} data-native-call-wide-status={wideStatus?'true':undefined} ref={waveRef} data-coach-call-dock>
+   <button type="button" className={styles.nativeCallSide} aria-label={dockCopy.open} disabled={pending} onClick={openNativeChat} data-coach-dock-chat><MessageCircle size={20} aria-hidden="true"/></button>
+   <div className={styles.nativeWave} data-coach-live-wave aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{'--wave-gain':.45+(i%4)*.18}}/>)}</div>
+   {microphone}
+   <div className={styles.nativeWave} data-coach-wave-side="right" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{'--wave-gain':.45+(i%4)*.18}}/>)}</div>
+   <button type="button" className={styles.nativeCallSide} aria-label={showLiveVideo?hideVideo:portraitLabels[portraitVisible?2:1]} aria-pressed={portraitVisible} onClick={()=>setPortraitVisible(v=>!v)} data-coach-dock-video>{showLiveVideo?<Video size={20}/>:portraitVisible?<UserRound size={20}/>:<EyeOff size={20}/>}</button>
+   <button type="button" className={styles.nativeCallEnd} disabled={hangupDisabled} onClick={onHangup} aria-label={hangupLabel} data-coach-native-hangup><PhoneOff size={20}/></button>
+   <span className={styles.nativeCallLabel} data-coach-dock-label="chat" aria-hidden="true">{dockCopy.chat}</span>
+   <span className={styles.nativeCallLabel} data-coach-dock-label="video" aria-hidden="true">{showLiveVideo?dockCopy.video:portraitLabels[0]}</span>
+   {status}
+  </div>
+ </div>
+}

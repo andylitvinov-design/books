@@ -1,3 +1,4 @@
+import {FRESH_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import test from 'node:test'
 import './owner-native-direct-token.test.mjs'
 import assert from 'node:assert/strict'
@@ -461,7 +462,7 @@ test('exact paused restored course can continue by voice only with fresh Play an
  const page=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const voice=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  assert.match(page,/relayClockRef\.current=relay;setRestoredRelay\(Boolean\(relay\)\)/)
- assert.match(page,/setCoachEngine\(!writtenChatEntry&&\(relay\|\|\(ordinaryVoice&&geminiCapabilities\.gemini_live_free===true\)\)\?'gemini_live_free':'groq_stream'\)/)
+ assert.match(page,/setCoachEngine\(!writtenChatEntry&&\(relay\|\|standardVoice\|\|\(ordinaryVoice&&geminiCapabilities\.gemini_live_free===true\)\)\?'gemini_live_free':'groq_stream'\)/)
  assert.match(page,/const ordinaryVoice=Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity/)
  assert.match(page,/if\(!restoredRelay\)toggleComposer\(\)/)
  assert.match(page,/restoredDraft&&!restoredRelay/)
@@ -669,7 +670,7 @@ test('native rehearsal capability and all three modes retain a single authentica
 test('owner greeting actions enter the actual native microphone panel before any dormant private or text route',async()=>{
  const source=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length))
- const createFixture=new Function('owner','pending','nativeMiniScenarioSupported','fixturePersona','fixtureLocale',[
+ const createFixture=new Function('owner','pending','nativeMiniScenarioSupported','FRESH_EXPRESS_SCENARIO_RELEASE','fixturePersona','fixtureLocale',[
   "const calls=[],nativeOwner=owner,nativeOwnerPending=pending,nativeClarityEntry=owner,modularScenario=null,greetingStarted=true,entryPending=false,primaryDisabled=pending;",
   "const accountSaving=true,accountId='test-account',personaId=fixturePersona,lang=fixtureLocale,selectedTopic='clarity_day_1',launchIntent={kind:'session'},mainEntry={kind:'new'},clarityPreparationFailed=false;",
   "const chosen={current:false},switching={current:false},audioRun={current:0},detachAudio={current:()=>{}},player={current:null},topicDialog={current:null},relaxRequest={current:null},gate={busy:false,begin:()=>calls.push('login')};",
@@ -682,7 +683,7 @@ test('owner greeting actions enter the actual native microphone panel before any
   section('async function openRelax(',' function authorizeDirectCoaching('),
   "return {calls,starts,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
  ].join('\n'))
- const factory=(owner,pending,personaId='mira',locale='ru')=>createFixture(owner,pending,nativeMiniScenarioSupported,personaId,locale)
+ const factory=(owner,pending,personaId='mira',locale='ru')=>createFixture(owner,pending,nativeMiniScenarioSupported,FRESH_EXPRESS_SCENARIO_RELEASE,personaId,locale)
  for(const [owner,pending] of [[true,false],[false,true],[false,false]]){
   const expected=owner?['clarity','anti-stress','acquaintance']:pending?[]:['legacy-clarity','legacy-mini','legacy-acquaintance']
   const primary=factory(owner,pending),mini=factory(owner,pending),meet=factory(owner,pending)
@@ -696,7 +697,7 @@ test('owner greeting actions enter the actual native microphone panel before any
  for(const personaId of PUBLIC_COACH_PERSONA_IDS_FOR_NATIVE_TEST)for(const locale of ['ru','en']){
   const fixture=factory(true,false,personaId,locale)
   await fixture.mini(true)
-  if(nativeMiniScenarioSupported(personaId,locale)){
+  if(nativeMiniScenarioSupported(personaId,locale,FRESH_EXPRESS_SCENARIO_RELEASE)){
    assert.deepEqual(fixture.calls,[{program:'anti-stress',topic:'anti_stress_mini',accountId:'test-account',personaId,locale,handoff:null}])
    assert.deepEqual(fixture.starts,[true])
   }else{

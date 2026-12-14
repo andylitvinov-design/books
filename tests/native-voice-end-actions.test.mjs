@@ -10,7 +10,8 @@ const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.js
 const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
 
 test('native hangup and confirmed natural end share the same completion flow',()=>{
- assert.match(native,/onClick=\{\(\)=>\{if\(active\.current\)stop\(active\.current\);else if\(switchOpen\)endPrevious\(\)\}\}/)
+ assert.match(readFileSync(new URL('../components/coach-call-portrait.jsx',import.meta.url),'utf8'),/onClick=\{onHangup\}[^\n]+data-coach-native-hangup/)
+ assert.match(native,/onHangup=\{\(\)=>\{if\(active\.current\)stop\(active\.current\);else if\(switchOpen\)endPrevious\(\)\}\}/)
  assert.match(native,/if\(r\.attemptClock\.exhausted\(performance\.now\(\)\)\)\{finishProviderWindow\(r\);return\}/)
  assert.match(native,/r\.timer=setTimeout\(\(\)=>finishProviderWindow\(r\)/)
  assert.match(native,/if\(Date\.now\(\)>=r\.expiresAtMs-1000\)\{finishProviderWindow\(r\);return\}/)
@@ -170,7 +171,7 @@ test('early Mini finish retires the socket once and drains queued farewell audio
 
 test('native Express end modal reuses the next coach portrait card and flushes before continuation',()=>{
  const card=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
- assert.match(native,/nextLessonCoachId=phase==='ended'&&mini&&spec\?\.compactExpress===true&&spec\.protocolCourseId==='express-relax'&&spec\.coachId===personaId&&expressRelaxCompletionTarget\(locale,personaId\)&&\(!isDeepRestSpec\(spec\)\|\|sampleProtocol\?\.rows\?\.some\([^\n]+\)\)\?personaId:null/)
+ assert.match(native,/nextLessonCoachId=phase==='ended'&&mini&&spec\?\.compactExpress===true&&spec\.protocolCourseId==='express-relax'&&spec\.coachId===personaId&&expressRelaxCompletionTarget\(locale,personaId,spec\.releaseId\)&&\(!isDeepRestSpec\(spec\)\|\|sampleProtocol\?\.rows\?\.some\([^\n]+\)\)\?personaId:null/)
  assert.match(native,/nativeEnd nextLessonCoachId=\{nextLessonCoachId\} chatAvailable=\{Boolean\(accountId&&sampleProtocol\?\.id\)\}/)
  assert.match(modal,/chatAvailable&&<button[^\n]+onClick=\{\(\)=>onChoice\('chat'\)\} data-native-end-chat/)
  assert.equal((modal.match(/data-native-end-chat/g)||[]).length,2,'chat is available in both native completion layouts')
@@ -178,7 +179,7 @@ test('native Express end modal reuses the next coach portrait card and flushes b
  assert.match(modal,/canContinue\?<><button[\s\S]*?data-native-finish-paused[\s\S]*?<\/>\s*:\s*<>[\s\S]*?data-native-end-chat/)
  assert.match(modal,/const expressModal=!canContinue&&Boolean\(nextLessonCoachId\)/)
  assert.match(modal,/expressModal&&\(expressFeedback\|\|<ExpressRelaxNextLesson[^\n]+busy=\{saving\} compact onContinue=\{\(\)=>onChoice\('next-lesson'\)\}/)
- assert.match(native,/action==='next-lesson'\?\(nextLessonCoachId\?expressRelaxCompletionTarget\(lang,nextLessonCoachId\)\?\.href:null\)/)
+ assert.match(native,/action==='next-lesson'\?\(nextLessonCoachId\?expressRelaxCompletionTarget\(lang,nextLessonCoachId,spec\.releaseId\)\?\.href:null\)/)
  const choose=native.slice(native.indexOf('async function chooseEndAction'),native.indexOf('useImperativeHandle(ref,()=>'))
  const saveIndex=choose.indexOf('await flushNativeReviewedScope(accountId,spec)'),rawIndex=choose.indexOf('await recoverNativeDraftOutbox'),navigateIndex=choose.indexOf('window.location.assign(href)')
  assert.ok(saveIndex>=0&&rawIndex>saveIndex&&navigateIndex>rawIndex)
@@ -207,7 +208,9 @@ test('native Express feedback appears only in the compact popup with real rating
  assert.ok(card.includes('const busy=navigationBusy||!ready'))
  assert.ok(card.includes('disabled={!ready||navigationBusy}'))
  assert.ok(card.includes('!compact&&<header'))
- assert.ok(card.includes('!compact&&<><a className={styles.secondary}'))
+ assert.ok(card.includes('!compact&&<>{exercisesHref&&<a className={styles.secondary} href={exercisesHref}'))
+ assert.match(modal,/expressRelaxPracticeCourseHref\(locale,nextLessonCoachId\)&&<button[^\n]+data-native-end-exercises/)
+ assert.match(modal,/<ExpressRelaxNextLesson[^\n]+releaseId=\{releaseId\}/)
  for(const action of ['exercises','cabinet'])assert.ok(modal.includes('data-native-end-'+action))
  assert.ok(native.includes("action==='exercises'?expressPracticeHref"))
  assert.ok(native.includes("action==='cabinet'?(nextLessonCoachId?"))

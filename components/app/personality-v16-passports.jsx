@@ -1,4 +1,5 @@
 'use client'
+import AssessmentTranslationNote from './assessment-translation-note'
 import {useEffect,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
@@ -14,7 +15,7 @@ function Result({test}){
  if(!r)return null
  return <div className={styles.result}>
   <p className={styles.meta}>Измерение: {new Date(r.measurementAt).toLocaleDateString('ru-RU')} · {r.instrumentLocale.toUpperCase()} · {r.scoringVersion}</p>
-  {r.translationVersion.includes('unvalidated')&&<p className={styles.meta}>Редакция Holistic House: независимая психометрическая валидация перевода не подтверждена.</p>}
+  {r.translationVersion.includes('unvalidated')&&<AssessmentTranslationNote locale="ru"/>}
   {r.dimensions.map(d=><section className={styles.dimension} key={d.key}>
    <strong>{d.label}</strong><p className={styles.value}>{nf.format(d.value)} <span>из диапазона {nf.format(d.min)}–{nf.format(d.max)}</span></p>
    {d.interpretation?<><p><strong>{d.interpretation.band}</strong></p><p>{d.interpretation.summary}</p>{d.interpretation.steps.length>0&&<><p><strong>Что можно попробовать</strong></p><ul>{d.interpretation.steps.map((s,i)=><li key={i}>{s}</li>)}</ul></>}{d.interpretation.followUp&&<p>{d.interpretation.followUp}</p>}{d.interpretation.limitations.length>0&&<details><summary>Ограничения интерпретации</summary>{d.interpretation.limitations.map((s,i)=><p key={i}>{s}</p>)}</details>}</>:<p>Число сохранено и проверено. Подтверждённая интерпретация этой шкалы пока недоступна.</p>}

@@ -518,14 +518,14 @@ async function verifyDirectoryModeToggle(page,item,browserName){
  const mode=await page.locator('[data-my-coach-mode="ai"]').first().getAttribute('aria-pressed')==='true'?'all':'ai';
  const selector='[data-my-coach-mode="'+mode+'"]';
  const target=page.locator(selector).first();
- // Directory filters and the four approved V4 landing directions are independent.
+ // Directory filters and landing directions are independent.
  const directions=await page.locator('[data-my-coach-landing-mode]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-my-coach-landing-mode')));
- assert.deepEqual(directions,['all','relax','business','love']);
+ assert.deepEqual(directions,['relax','business','love','magic']);
  assert.equal(await page.locator('[data-my-coach-landing-mode="love"]').innerText(),({en:'Love',ru:'Любовь',es:'Amor'})[item.locale]);
  const activeDirection=page.locator('[data-my-coach-landing-mode][aria-pressed="true"]');
  assert.equal(await activeDirection.count(),1);
  const direction=await activeDirection.getAttribute('data-my-coach-landing-mode');
- assert.equal(direction,'all','fresh V4 landing must start with all directions');
+ assert.equal(direction,'relax','fresh My Coach landing must start with Relax');
  await target.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
  try{
   await page.waitForFunction(async selector=>{
@@ -562,16 +562,23 @@ async function verifyGenieRailArtwork(page,browserName,mode){
  assert.ok([genie256,genie512].includes(new URL(image.src).pathname),'Genie must select a verified content-addressed rail image');
  console.log(JSON.stringify({check:'public-genie-rail-responsive-artwork',browser:browserName,mode,...image}));
 }
-// Real no-JS selection in both Chromium and WebKit. Low density uses
-// smaller prebuilt artwork; high density keeps the exact original image.
-async function verifyFeaturedCourseArtwork(page,browserName,dpr){
- for(const [id,source,hash] of [
-  ['dreams-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
-  ['express-relax','reiki-approved-sunrise-v3.webp','9def1577e6b786de'],
+async function visibleFeaturedArtwork(page,id){
+ const card=page.locator('[data-my-coach-featured-course="'+id+'"]');
+ // In the hydrated catalogue the image mounts when the card enters the viewport.
+ await card.scrollIntoViewIfNeeded();
+ const image=card.locator('img').first();
+ await image.evaluate(element=>element.decode());
+ return image;
+}
+
+// Low density uses smaller prebuilt artwork; high density keeps the original.
+async function verifyFeaturedCourseArtwork(page,browserName,dpr,direction){
+ for(const [courseDirection,id,source,hash] of [
+  ['business','dreams-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
+  ['relax','express-relax','reiki-approved-sunrise-v3.webp','9def1577e6b786de'],
  ]){
-  const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();
-  await img.scrollIntoViewIfNeeded();
-  await img.evaluate(el=>el.decode());
+  if(courseDirection!==direction)continue;
+  const img=await visibleFeaturedArtwork(page,id);
   const info=await img.evaluate(el=>({src:el.getAttribute('src'),chosen:new URL(el.currentSrc).pathname,decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,cssHeight:el.getBoundingClientRect().height,dpr:devicePixelRatio,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
   assert.equal(info.src,'/images/holistic-house/'+source);
   assert.equal(info.dpr,dpr);
@@ -580,14 +587,13 @@ async function verifyFeaturedCourseArtwork(page,browserName,dpr){
   else assert.equal(info.chosen,info.src);
   console.log(JSON.stringify({check:'public-responsive-course-artwork',browser:browserName,id,...info}));
  }
+ if(direction!=='business')return;
  // Basic Coaching owns the approved Reiki Week image. Its exact-pixel output
  // has one immutable source at every DPR; Express Relax above keeps its own
  // independently pinned 384/640/original responsive artwork.
  const id='basic-coaching',source=MY_COACH_STATIC_ARTWORK.reikiWeek;
  assert.match(source,/^\/images\/holistic-house\/static-card-media\/pixel-exact-[a-f0-9]{64}\.webp$/);
- const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();
- await img.scrollIntoViewIfNeeded();
- await img.evaluate(el=>el.decode());
+ const img=await visibleFeaturedArtwork(page,id);
  const info=await img.evaluate(el=>({src:el.getAttribute('src'),srcSet:el.getAttribute('srcset'),chosen:new URL(el.currentSrc).pathname,decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,cssHeight:el.getBoundingClientRect().height,dpr:devicePixelRatio,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
  assert.equal(info.src,source);
  assert.equal(info.srcSet,null);
@@ -597,14 +603,21 @@ async function verifyFeaturedCourseArtwork(page,browserName,dpr){
  console.log(JSON.stringify({check:'public-pixel-exact-course-artwork',browser:browserName,id,...info}));
 }
 async function verifyCourseArtworkDpr(browser,browserName,dpr){
- const context=await browser.newContext({...mobile,deviceScaleFactor:dpr,javaScriptEnabled:false,reducedMotion:'reduce',serviceWorkers:'block'});
- try{
-  const page=await context.newPage();
-  const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
-  assert.equal(response?.status(),200);
-  assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
-  await verifyFeaturedCourseArtwork(page,browserName,dpr);
- }finally{await context.close();}
+ for(const direction of ['relax','business']){
+  const context=await browser.newContext({...mobile,deviceScaleFactor:dpr,javaScriptEnabled:direction==='business',reducedMotion:'reduce',serviceWorkers:'block'});
+  try{
+   const page=await context.newPage();
+   const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+   assert.equal(response?.status(),200);
+   assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
+   if(direction==='business'){
+    await page.waitForFunction(()=>parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height'))>0);
+    await page.locator('[data-my-coach-landing-mode="business"]').click();
+   }
+   await page.locator('[data-my-coach-course-direction="'+direction+'"]').waitFor();
+   await verifyFeaturedCourseArtwork(page,browserName,dpr,direction);
+  }finally{await context.close();}
+ }
 }
 async function verifyHeroWithoutHydration(browser,browserName){
  for(const mode of ['no-js','blocked-chunks','dynamic-blocked-chunks']){
@@ -702,8 +715,7 @@ for(const browserType of [chromium,webkit]){
  const browser=await browserType.launch({headless:true});
  try{
   if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}
-  // Course artwork is a separate contract from critical CSS. Always run
-  // the no-JS responsive selection checks on the real snapshot builds.
+  // Test the initial Relax snapshot without JS and open Business with a real click.
   for(const dpr of [1,2,3])await verifyCourseArtworkDpr(browser,browserType.name(),dpr);
   for(const item of PUBLIC_DOCUMENTS){
    const context=await browser.newContext(mobile);

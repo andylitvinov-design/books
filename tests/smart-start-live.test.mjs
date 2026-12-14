@@ -52,8 +52,12 @@ test('every eligible coach receives the actual localized tree and only open card
    for(const section of program.sections)for(const lesson of section.lessons)assert.ok(prompt.includes(lesson.title))
   }
   const seasonal=choices.find(row=>row.id==='new-year-dream-session')
-  assert.equal(seasonal.tariff.credits,0)
-  assert.equal(smartStartSuggestion(choices,seasonal.id),null)
+  assert.equal(seasonal.price.access,'free')
+  assert.equal(seasonal.kind,'guided-meditation')
+  assert.equal(seasonal.credits,0)
+  assert.equal(seasonal.href,'/'+locale+'/my-coach/programs/new-year-dream-session?coach='+id)
+  assert.equal(smartStartSuggestion(choices,seasonal.id),seasonal)
+  assert.equal(smartStartSuggestion([{...seasonal,href:null,credits:null}],seasonal.id),null)
   const [tool]=setup.tools[0].functionDeclarations
   for(const choice of choices){
    const key=choice.sessionId||choice.id

@@ -33,6 +33,8 @@ const { middleware } = load('middleware.ts', {
   './lib/coaching/coach-video-sources.mjs': await import('../lib/coaching/coach-video-sources.mjs'),
   './lib/app/personal-video-storage-csp.mjs': await import('../lib/app/personal-video-storage-csp.mjs'),
   './lib/coaching/owner-caesar-video-csp.mjs': await import('../lib/coaching/owner-caesar-video-csp.mjs'),
+  './lib/coaching/express-analysis-document.mjs': await import('../lib/coaching/express-analysis-document.mjs'),
+  './lib/coaching/carmen-diaries-media.mjs': await import('../lib/coaching/carmen-diaries-media.mjs'),
   './lib/instant-home-policy.mjs': await import('../lib/instant-home-policy.mjs'),
   'next/server': { NextResponse }, './lib/canonical-redirect': redirects, './lib/app/admin-auth-refresh': { refreshAdminAuth } });
 

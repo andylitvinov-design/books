@@ -6,6 +6,7 @@ import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
 import {createSimliSpeechRelay,ownerSimliPhaseAllowsConnection} from '@/lib/coaching/simli-speech-relay.mjs'
 import {GeminiLivePcmResampler} from '@/lib/coaching/gemini-live-transport.mjs'
 import {OWNER_NATIVE_CAESAR_VIDEO_SECONDS} from '@/lib/coaching/live-avatar-pilot.mjs'
+import {watchNativeCaesarStartup} from '@/lib/coaching/native-caesar-video-opening.mjs'
 import {createNativeCaesarMediaReceipt} from '@/lib/coaching/native-caesar-media-receipt.mjs'
 const adminEndpoint='/api/admin/coach-live-avatar'
 const nativeOwnerEndpoint='/api/app/my-coach/owner-caesar-video'
@@ -14,8 +15,8 @@ const copy={
  en:{coach:'Caesar · coach video test',chatbot:'Lukas · Ali video reply',consent:'Non-personal test only. I allow assistant speech to Simli and, for Ali, free Gemini TTS (possible model improvement use). No client, health or history data.',start:'Start test',stop:'Close video',connecting:'Connecting…',ready:'Up to 60 seconds. Normal dialogue is unchanged.',mirror:'Coach audio stays local; video may lag.',reply:'Current reply only, up to 500 characters. Normal voice remains available separately.',failed:'Video unavailable. Continue normal dialogue.',playing:'Video test',ended:'Test ended',stopping:'Stopping video…',unconfirmed:'Stop not confirmed. Check Simli usage; retry is disabled.'},
  es:{coach:'Caesar · prueba de vídeo',chatbot:'Lukas · respuesta de Ali en vídeo',consent:'Solo prueba no personal. Autorizo el audio de la respuesta a Simli y, para Ali, Gemini TTS gratis (posible mejora de modelos). Sin datos de clientes, salud ni historial.',start:'Iniciar prueba',stop:'Cerrar vídeo',connecting:'Conectando…',ready:'Hasta 60 segundos. El diálogo normal no cambia.',mirror:'El audio del coach sigue local; el vídeo puede retrasarse.',reply:'Solo la respuesta actual, hasta 500 caracteres. La voz normal sigue disponible.',failed:'Vídeo no disponible. Continúa el diálogo normal.',playing:'Prueba de vídeo',ended:'Prueba finalizada',stopping:'Deteniendo vídeo…',unconfirmed:'Cierre no confirmado. Revisa el uso en Simli; reintento desactivado.'}
 }
-async function post(endpoint,body,signal){
-  const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal})
+async function post(endpoint,body,signal,proof){
+  const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json',...(endpoint===nativeOwnerEndpoint&&proof?{'x-hh-caesar-video':proof}:{})},body:JSON.stringify(body),signal})
   if(!response.ok){
     let code
     try{code=(await response.json()).error}catch{}
@@ -24,7 +25,7 @@ async function post(endpoint,body,signal){
   return response
 }
 const testConsent={freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
-const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',locale='en',personaId='alex',text='',revision='',phase='',blocked=false,portraitTarget=null,autoStart=false,onAutoAttempt,onDiagnostics},ref){
+const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',locale='en',personaId='alex',text='',revision='',phase='',blocked=false,portraitTarget=null,autoStart=false,videoGrant,onAutoAttempt,onDiagnostics},ref){
   const t=copy[locale]||copy.en
   const endpoint=portraitTarget?nativeOwnerEndpoint:adminEndpoint
   const automatic=autoStart===true&&Boolean(portraitTarget)&&target==='coach'
@@ -38,6 +39,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   function stop(current=run.current,status='ended',reason=null){
     if(!current||current.stopped)return
     current.stopped=true
+    current.startup?.stop()
     current.receipt?.finish(status,reason)
     clearTimeout(current.timer);clearInterval(current.pacer)
     current.relay?.close()
@@ -112,7 +114,17 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       if(mounted.current)setStartupTiming(receipt)
       try{onDiagnostics?.(receipt)}catch{}
     }}):null
-    const stamp=stage=>{if(!current.stopped&&run.current===current)current.receipt?.mark(stage)}
+    if(directOwnerStart)current.startup=watchNativeCaesarStartup(stage=>{
+      if(current.stopped||run.current!==current)return
+      const reason={sdk:'SIMLI_SDK_TIMEOUT',token:'SIMLI_ADMISSION_TIMEOUT',transport:'SIMLI_FIRST_FRAME_TIMEOUT'}[stage]
+      if(mounted.current)setFailure(reason)
+      stop(current,'failed',reason)
+    })
+    const stamp=stage=>{
+      if(current.stopped||run.current!==current)return
+      current.startup?.mark(stage)
+      current.receipt?.mark(stage)
+    }
     // Count startup time against the browser budget, not only playback.
     current.timer=setTimeout(()=>stop(current),automatic?OWNER_NATIVE_CAESAR_VIDEO_SECONDS*1000:55000)
     try{
@@ -131,7 +143,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       if(current.stopped)return
       stamp('sdk')
       current.tokenRequested=true
-      const response=await post(endpoint,{action:'start-dialogue',provider:'simli',target,...testConsent},signal)
+      const response=await post(endpoint,{action:'start-dialogue',provider:'simli',target,...testConsent},signal,automatic?videoGrant:null)
       const session=await response.json()
       if(session.target!==target||typeof session.sessionToken!=='string')throw Error('AVATAR_ROLE_MISMATCH')
       if(current.stopped)return
@@ -188,8 +200,8 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     }
   }
   const videoStatus=state==='playing'?'live':state==='recovering'?'recovering':state==='ended'?'ended':failure==='RATE_LIMITED'?'rate':state==='unconfirmed'?'unconfirmed':failure==='OWNER_VOICE_WINDOW_REQUIRED'?'window':failure==='ACCESS_DENIED'||failure==='FREE_PILOT_DISABLED'?'unavailable':failure||state==='failed'||checked&&!available?'failed':'connecting'
-  const statusCopy={ru:{live:'Живое видео · Simli',recovering:'Восстанавливаем видео · голос продолжается',ended:'Видеотест завершён · голос продолжается',unconfirmed:'Видео остановлено · повтор пока недоступен',rate:'Лимит видеотеста · продолжаем голосом',window:'Видеотесту требуется новая допустимая сессия',unavailable:'Видеотест недоступен для этого аккаунта',failed:'Не удалось подключить видео · только голос',connecting:'Подключаем живое видео…'},en:{live:'Live video · Simli',recovering:'Recovering video · voice continues',ended:'Video test ended · voice continues',unconfirmed:'Video stopped · retry unavailable',rate:'Video test limit · voice continues',window:'Video requires a new eligible session',unavailable:'Video test unavailable for this account',failed:'Could not connect video · voice only',connecting:'Connecting live video…'},es:{live:'Vídeo en directo · Simli',recovering:'Recuperando vídeo · continúa la voz',ended:'Prueba finalizada · continúa la voz',unconfirmed:'Vídeo detenido · reintento no disponible',rate:'Límite de prueba · continúa la voz',window:'El vídeo requiere una sesión nueva elegible',unavailable:'Prueba no disponible para esta cuenta',failed:'No se pudo conectar el vídeo · solo voz',connecting:'Conectando vídeo en directo…'}}
-  const statusElement=automatic?createPortal(<small role="status" data-owner-simli-dialogue="coach" data-caesar-video-status={videoStatus} data-caesar-sdk-ms={startupTiming?.sdk} data-caesar-token-ms={startupTiming?.token} data-caesar-transport-ms={startupTiming?.transport} data-caesar-frame-ms={startupTiming?.frame} data-caesar-video-failure={['SIMLI_MUTE_LOCK_UNAVAILABLE','SIMLI_TRANSPORT_CLOSED','SIMLI_PCM_CLOCK','SIMLI_PCM_SCOPE_LOST','SIMLI_PCM_QUEUE','SIMLI_PCM_SEND_FAILED','VIDEO_FRAME_UNAVAILABLE','RATE_LIMITED','OWNER_VOICE_WINDOW_REQUIRED','ACCESS_DENIED','FREE_PILOT_DISABLED','AVATAR_UNAVAILABLE'].includes(failure)?failure:undefined} style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{(statusCopy[locale]||statusCopy.en)[videoStatus]}</small>,portraitTarget):null
+  const statusCopy={ru:{live:'Живое видео · Simli · до 3 мин',recovering:'Восстанавливаем видео · голос продолжается',ended:'Видеотест завершён · голос продолжается',unconfirmed:'Видео остановлено · повтор пока недоступен',rate:'Лимит видеотеста · продолжаем голосом',window:'Видеотесту требуется новая допустимая сессия',unavailable:'Видеотест недоступен для этого аккаунта',failed:'Не удалось подключить видео · только голос',connecting:'Подключаем живое видео…'},en:{live:'Live video · Simli · up to 3 min',recovering:'Recovering video · voice continues',ended:'Video test ended · voice continues',unconfirmed:'Video stopped · retry unavailable',rate:'Video test limit · voice continues',window:'Video requires a new eligible session',unavailable:'Video test unavailable for this account',failed:'Could not connect video · voice only',connecting:'Connecting live video…'},es:{live:'Vídeo en directo · Simli',recovering:'Recuperando vídeo · continúa la voz',ended:'Prueba finalizada · continúa la voz',unconfirmed:'Vídeo detenido · reintento no disponible',rate:'Límite de prueba · continúa la voz',window:'El vídeo requiere una sesión nueva elegible',unavailable:'Prueba no disponible para esta cuenta',failed:'No se pudo conectar el vídeo · solo voz',connecting:'Conectando vídeo en directo…'}}
+  const statusElement=automatic?createPortal(<small role="status" data-owner-simli-dialogue="coach" data-caesar-video-status={videoStatus} data-caesar-sdk-ms={startupTiming?.sdk} data-caesar-token-ms={startupTiming?.token} data-caesar-transport-ms={startupTiming?.transport} data-caesar-frame-ms={startupTiming?.frame} data-caesar-video-failure={['SIMLI_SDK_TIMEOUT','SIMLI_ADMISSION_TIMEOUT','SIMLI_FIRST_FRAME_TIMEOUT','SIMLI_MUTE_LOCK_UNAVAILABLE','SIMLI_TRANSPORT_CLOSED','SIMLI_PCM_CLOCK','SIMLI_PCM_SCOPE_LOST','SIMLI_PCM_QUEUE','SIMLI_PCM_SEND_FAILED','VIDEO_FRAME_UNAVAILABLE','RATE_LIMITED','OWNER_VOICE_WINDOW_REQUIRED','ACCESS_DENIED','FREE_PILOT_DISABLED','AVATAR_UNAVAILABLE'].includes(failure)?failure:undefined} style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{(statusCopy[locale]||statusCopy.en)[videoStatus]}</small>,portraitTarget):null
   if(!available)return statusElement
   const busy=['connecting','playing','recovering','stopping','unconfirmed'].includes(state)
   const visibleMedia=state==='connecting'||state==='playing'||state==='recovering'

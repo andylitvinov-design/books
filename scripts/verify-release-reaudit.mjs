@@ -385,6 +385,17 @@ async function exercise(engine, browserType, width) {
           process.exit(1); // Fatal: do not count unverified route as passing.
         }
       }, 90000);
+      // WebKit twice stopped resolving main on the 18th document (/es/books)
+      // despite HTTP 200. Release the preceding 15 documents at the section
+      // boundary. All three books locales still navigate in the same tab,
+      // including RU -> ES, under the original watchdog and context.
+      if (engine === 'webkit' && path === '/en/books') {
+        console.info('[release-reaudit] starting WebKit books group in a fresh page');
+        await page.close();
+        publicPageState = await createPublicPage();
+        page = publicPageState.page;
+        errors = publicPageState.errors;
+      }
       if (path === '/books/maya-tradition') {
         console.info('[release-reaudit] isolating real Maya hub after previous navigations');
         await page.close();

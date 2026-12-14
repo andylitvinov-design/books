@@ -23,11 +23,11 @@ export function useCoachPortraitPractice(enabled,personaId,locale){
   if(!el||!audioHref||document.visibilityState==='hidden')return
   const id=++run.current,href=audioHref+(cachedOnly?'&cached=1':'')
   if(!source.current||el.error||source.current!==href){source.current=href;el.src=href}
-  setStatus('loading')
+  if(!cachedOnly)setStatus('loading')
   try{
    const result=el.play()
-   if(result?.catch)void result.catch(error=>{if(run.current===id)setStatus(error?.name==='NotAllowedError'?'blocked':'unavailable')})
-  }catch{if(run.current===id)setStatus('unavailable')}
+   if(result?.catch)void result.catch(error=>{if(run.current===id&&!cachedOnly)setStatus(error?.name==='NotAllowedError'?'blocked':'unavailable')})
+  }catch{if(run.current===id&&!cachedOnly)setStatus('unavailable')}
  },[audioHref])
  useEffect(()=>{
   if(!enabled){setMode('coach');setCategory(null);return}
@@ -79,6 +79,6 @@ export function useCoachPortraitPractice(enabled,personaId,locale){
   }
   play(false)
  }
- const events={onPlaying:()=>{if(source.current)setStatus('playing')},onEnded:()=>{if(source.current)setStatus('ended')},onError:()=>{if(source.current)setStatus('unavailable')}}
+ const events={onPlaying:()=>{if(source.current)setStatus('playing')},onEnded:()=>{if(source.current)setStatus('ended')},onError:()=>{if(source.current&&!source.current.endsWith('&cached=1'))setStatus('unavailable')}}
  return {active,mode,category,track,status,audio,events,choose,chooseCategory,nextHref,toggle,stop}
 }

@@ -3,7 +3,8 @@
 import {useEffect,useId,useRef,useState} from 'react'
 import {ChevronDown,ChevronRight,Flower2,GraduationCap,MessageCircle,Sparkles,Target,Compass} from 'lucide-react'
 import styles from './my-coach-session-menu.module.css'
-import {compactCoachMenuDisplay,compactCoachMenuPriceNote} from '@/lib/coaching/my-coach-compact-menu-display.mjs'
+import {compactCoachMenuDisplay} from '@/lib/coaching/my-coach-compact-menu-display.mjs'
+import {coachCourseEnrollmentNote} from '@/lib/coaching/coach-course-price-display.mjs'
 
 const icons={'express-coaching':MessageCircle,'express-relax':Flower2,'new-year-dream-session':Sparkles,'life-coaching':Compass,'dreams-coaching':Target,'advanced-anti-stress':Flower2}
 const copy={
@@ -31,7 +32,7 @@ export default function MyCoachSessionMenu({lang,title,className,triggerClassNam
       <div className={styles.scroll}>
         {entries.map(entry=>{
           const {id,href,status,description}=entry
-          const Icon=icons[id]||GraduationCap,isExpanded=expanded===id,detailsId=panelId+'-'+id
+          const Icon=icons[id]||(entry.execution==='local-authored-guidance'?Sparkles:GraduationCap),isExpanded=expanded===id,detailsId=panelId+'-'+id
           const selected=selectedId===id,grouped=entry.sessions?.length>1
           const display=compactCoachMenuDisplay(lang,entry)
           const choose=()=>{if(!href)return;if(grouped){setExpanded(id);return}onChoose(id,entry.sessions?.[0]?.id||null);close(true)}
@@ -50,11 +51,11 @@ export default function MyCoachSessionMenu({lang,title,className,triggerClassNam
               </div>
             </div>
             <div id={detailsId} hidden={!isExpanded} className={isExpanded?styles.details:undefined} data-coach-session-details={isExpanded?'true':undefined}>
-              {isExpanded&&<><p>{description}</p>{status&&<small>{status}</small>}{entry.variants.map(variant=><small key={variant.id}>{variant.title} · {variant.summary.split(' · ').slice(0,2).join(' · ')}</small>)}{grouped&&<><strong>{t.lesson}</strong>{entry.sessions.map((session,i)=><button type="button" key={session.id} data-coach-module-select={session.id} aria-pressed={selected&&selectedSessionId===session.id} onClick={()=>{onChoose(id,session.id);close(true)}}>{(i+1)+'. '}{session.title} · {t.choose}</button>)}</>}</>}
+              {isExpanded&&<><p>{description}</p>{status&&<small>{status}</small>}{entry.variants.map(variant=><small key={variant.id}>{variant.title} · {variant.summary}</small>)}{grouped&&<><strong>{t.lesson}</strong>{entry.sessions.map((session,i)=><button type="button" key={session.id} data-coach-module-select={session.id} aria-pressed={selected&&selectedSessionId===session.id} onClick={()=>{onChoose(id,session.id);close(true)}}>{(i+1)+'. '}{session.title} · {t.choose}</button>)}</>}</>}
             </div>
           </div>
         })}
-        {entries.some(entry=>compactCoachMenuDisplay(lang,entry).estimated)&&<small className={styles.priceNote}>{compactCoachMenuPriceNote(lang)}</small>}
+        {entries.some(entry=>compactCoachMenuDisplay(lang,entry).estimated)&&<small className={styles.priceNote}>{coachCourseEnrollmentNote(lang)}</small>}
         {onResume&&<button type="button" className={styles.all} data-coach-resume-trigger aria-haspopup="dialog" onClick={()=>{close();onResume()}}>{t.resume}</button>}
         <button type="button" className={styles.all} data-coach-session-all-courses onClick={()=>{close();onAllCourses(trigger.current)}}>{t.all}</button>
       </div>

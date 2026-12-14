@@ -469,7 +469,7 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  assert.match(ui,/onSessionStart=\{\(\)=>\{\s*if\(reviewVoiceStart\)\{setResumePending\(false\);setPaused\(false\)\}/)
  assert.match(live,/if\(frame\.setupComplete\)[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(live,/ack\.status==='active'[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
- assert.match(ui,/localRecoveryTurns=\{restoredDraft\?\[\]/)
+ assert.match(ui,/localRecoveryTurns=\{restoredDraft\?\[\]:standardModule\?\[\]/)
  const freeVoice=ui.slice(ui.indexOf('<MyCoachGeminiLive ref='),ui.indexOf('/>:<span data-coach-free-live-unavailable'))
  assert.ok(freeVoice.includes('localRecoveryTurns='))
  assert.doesNotMatch(freeVoice,/\b(?:openingPrior|clarityOpeningMemoryStageToken|liveContextAccess)=/)

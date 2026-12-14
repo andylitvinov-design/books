@@ -1,5 +1,7 @@
 import test from 'node:test';
-import {COACH_CREDIT_TARIFF,coachCreditTariff,coachCreditMonthlyOffer,coachCreditLabel,coachCreditCourseLabel,applyCoachCreditCatalogPricing} from '../lib/coaching/coach-credit-tariff.mjs';
+import assert from 'node:assert/strict';
+import {publicCoachOffers} from '../lib/coaching/public-coach-offers.mjs';
+import {coachCoursePriceDisplay} from '../lib/coaching/coach-course-price-display.mjs';
 import {smartStartFullEntries,smartStartProgramTree,smartStartTreeInstruction} from '../lib/coaching/scenario-modules/smart-start-program-tree.mjs';
 import {SMART_START_DESCRIPTOR,smartStartHistory,createSmartStart,smartStartCopy,smartStartInstruction,smartStartOffers,smartStartTransition,smartStartArchiveHistory,smartStartNavigationOptions,smartStartTextSelection} from '../lib/coaching/scenario-modules/smart-start.mjs';
 function runCases(){
@@ -26,7 +28,7 @@ function runCases(){
  check(send(s,"select-scenario",{...direct,finalUserEvidence:false})===s,"partial service evidence");
  check(send(s,"select-scenario",{...direct,scenarioId:"smart-start"})===s,"no recursive entry");
  check(send(createSmartStart({...opts,history:null}),"intent",{intent:"goal",finalUserEvidence:true}).phase==="offer","history unavailable does not block selection");
- const o={verified:true,admitted:true,attemptId:"a1",coachId:"mira",locale,scenarioId:"express-relax",release:"rel-v1",quoteId:"q1",credits:2,balance:3,durationSeconds:300,expiresAt:200,direction:"relax"};
+ const o={verified:true,admitted:true,attemptId:"a1",coachId:"mira",locale,scenarioId:"express-relax",release:"rel-v1",quoteId:"q1",credits:0,durationSeconds:300,expiresAt:200,direction:"relax"};
  check(smartStartOffers(f,[{...o,scenarioId:"other"},{...o},{...o,coachId:"max"}],100)[0].scenarioId==="express-relax","ranking");
  const namedOffer={...o,scenarioId:"tarot-session",direction:"symbolic",quoteId:"q2"};
  check(smartStartOffers(named,[o,namedOffer],100).length===1&&smartStartOffers(named,[o,namedOffer],100)[0].scenarioId==="tarot-session","exact dynamic direct selection");
@@ -35,10 +37,10 @@ function runCases(){
  check(send(namedConfirm,"select-scenario",{...direct,scenarioId:"other"}).offer===null,"new selection invalidates quote");
  check(send(namedConfirm,"change",{finalUserEvidence:true}).preferredScenarioId===null,"change clears named selection");
  check(send(f,"offer-verified",{offer:o})===f,"server authority");
- check(send(f,"offer-verified",{serverVerified:true,offer:{...o,balance:0}}).phase==="funding","insufficient");
+ check(send(f,"offer-verified",{serverVerified:true,offer:{...o,credits:2,balance:100}}).phase==="blocked","reject a per-session debit quote");
  check(send(f,"offer-verified",{serverVerified:true,offer:{...o,credits:undefined}}).phase==="blocked","unknown");
  const c=send(f,"offer-verified",{serverVerified:true,offer:o});check(c.phase==="confirm","quote");
- const yes={finalUserEvidence:true,quoteId:"q1",scenarioId:"express-relax",release:"rel-v1",credits:2};
+ const yes={finalUserEvidence:true,quoteId:"q1",scenarioId:"express-relax",release:"rel-v1",credits:0};
  check(send(c,"confirm",{...yes,finalUserEvidence:false})===c,"no interim");
  check(send(c,"confirm",{...yes,credits:3}).phase==="offer","changed quote");
  check(send(c,"confirm",yes,200).phase==="offer","expired quote");
@@ -98,46 +100,40 @@ function runNavigationCases(){
 }
 test('Smart Start account-scoped history and free catalogue navigation projection',()=>{if(runNavigationCases()!==35)throw Error('navigation assertion count changed')});
 
-function runTariffTreeCases(){
- let count=0;const check=(v,label)=>{if(!v)throw Error("FAILED "+label);count++};
- check(COACH_CREDIT_TARIFF.creditsPerDollar===10&&COACH_CREDIT_TARIFF.settlementCurrency===null,"no currency assumption");
- check(coachCreditTariff("advanced-anti-stress","paid").credits===10&&coachCreditTariff("advanced-anti-stress","paid").regularCredits===25&&coachCreditTariff("advanced-anti-stress","paid").discountPercent===60,"relax discount");
- check(coachCreditTariff("dreams-coaching","paid").regularCredits===70&&coachCreditTariff("dreams-coaching","paid").discountPercent===86,"dreams discount");
- check(coachCreditTariff("new-paid","paid").credits===10,"new paid tariff automatic");
- check(coachCreditTariff("new-paid","free").credits===0&&coachCreditTariff("new-paid","unknown").credits===null,"free and unknown preserved");
+test('Smart Start projects whole-course prices and variants from the catalogue without paid admission',()=>{
  for(const locale of ["ru","en","es"]){
-  const p=coachCreditMonthlyOffer(locale);check(p.credits===100&&p.referenceDollars===10&&p.discountedSessions===10&&!p.autoRenew,"monthly manual top-up");
+  const products=publicCoachOffers(locale);
+  const product=id=>products.find(row=>row.id===id);
   const route="/"+locale+"/my-coach/programs/";
-  const publicProducts=[
-   {id:"express-relax",title:"Express Relax",amount:0,available:true,count:7,durationMinutes:5,artId:"express-relax",price:"Free"},
-   {id:"basic-coaching",title:"Life",amount:0,available:true,count:1,durationMinutes:20,price:"Free"},
-   {id:"advanced-anti-stress",title:"Relax Pro",amount:20,available:false,count:8,durationMinutes:20,rows:[{id:"advanced_stress_01",title:"Ground"}],variants:[{id:"relaxed-style",title:"Relaxed Style",count:8,durationMinutes:30}]},
-   {id:"dreams-coaching",title:"Dreams",amount:10,available:false,count:6,durationMinutes:20,rows:[{id:"dreams_01",title:"Dream"}]},
-   {id:"bright-mind-coaching",title:"Bright Mind",amount:50,available:false,traditions:[{id:"tao",title:"Tao",status:"authored",count:4,durationMinutes:30,lessons:[{id:"bright_tao_01",title:"Center"}]},{id:"zen",title:"Zen",status:"planned",lessons:[]}]},
-   {id:"personality-assessment",title:"Self",amount:0,available:true,count:16,artId:"self-discovery",price:"Free",rows:[{id:"self01",title:"Body",module:"Body and emotions"}]},
-   {id:"future-paid",title:"Future",amount:1,available:false,count:1}
-  ];
-  const mk=(id,program)=>({id,title:program.title,program,art:program.artId,href:route+program.id+"?coach=mira",count:program.count,duration:program.durationMinutes+" min",status:program.available?null:"Held"});
-  const entries=[mk("express-relax",publicProducts[0]),mk("life-coaching",publicProducts[1]),mk("advanced-anti-stress",publicProducts[2]),mk("dreams-coaching",publicProducts[3]),{id:"module_tarot_session_v1",title:"Tarot",priceLabel:"Free",duration:"20 min",sessions:[{id:"module_tarot_session_v1",title:"Tarot",href:"/"+locale+"/coaching/sessions?coach=mira&goalCourse=module_tarot_session_v1"}]}];
-  const full=smartStartFullEntries(locale,entries,publicProducts,id=>route+id+"?coach=mira");
-  check(full.length===8&&!full.some(e=>e.id==="basic-coaching"),"complete current tree without alias duplicate");
-  const options=smartStartNavigationOptions({locale,coachId:"mira",entries:full,relaxHref:"/"+locale+"/coaching/sessions?coach=mira&expressRelax=mira",relaxDurationSeconds:300});
-  const tree=smartStartProgramTree(locale,full,options),all=tree.flatMap(g=>g.programs),get=id=>all.find(p=>p.id===id);
-  check(all.length===8&&tree.some(g=>g.id==="symbolic")&&tree.some(g=>g.id==="self"),"all programs grouped");
-  check(get("advanced-anti-stress").tariff.credits===10&&get("advanced-anti-stress").sections.some(x=>x.id==="relaxed-style"&&x.durationMinutes===30),"Relax Pro variants");
-  check(get("bright-mind-coaching").sections.length===2&&get("bright-mind-coaching").sections[1].status==="planned","Bright Mind modules and held distinction");
-  check(get("personality-assessment").sections[0].title==="Body and emotions"&&get("personality-assessment").tariff.credits===0,"self discovery modules free");
-  check(get("future-paid").tariff.credits===10&&get("future-paid").options.every(o=>!o.href&&o.credits===null),"future paid no premature admission");
-  check(get("dreams-coaching").options[0].tariff.regularCredits===70&&!get("dreams-coaching").options[0].href,"tariff separate from admission");
-  check(smartStartTreeInstruction(tree,locale).includes("bright_tao_01")&&smartStartInstruction(locale,tree).includes("module_tarot_session_v1"),"dynamic tree in prompt");
-  check(coachCreditLabel(get("dreams-coaching").tariff,locale).includes("$1"),"localized price");
-  check(coachCreditCourseLabel(get("dreams-coaching").tariff,6,locale).startsWith("60 ")&&coachCreditCourseLabel(get("dreams-coaching").tariff,6,locale).endsWith("$6"),"course total derives from per-session tariff");
-  const priced=applyCoachCreditCatalogPricing(publicProducts[2],locale);check(priced.price.startsWith("80 ")&&priced.variants[0].price.endsWith("$8")&&priced.available===false&&priced.amount===20,"catalog price updates without payment or old numeric metadata changes");
-  check(applyCoachCreditCatalogPricing(publicProducts[0],locale)===publicProducts[0],"free catalog unchanged");
+  const entries=smartStartFullEntries(locale,[],products,id=>route+id+"?coach=mira");
+  const options=smartStartNavigationOptions({locale,coachId:"mira",entries});
+  const tree=smartStartProgramTree(locale,entries,options);
+  const get=id=>tree.flatMap(group=>group.programs).find(row=>row.id===id);
+  assert.equal(get("dreams-coaching").price.access,"free");
+  const drafts=["advanced-anti-stress","bright-mind-coaching","erotic-fantasies"];
+  for(const id of drafts){
+   const row=get(id);
+   assert.equal(row.price.access,"paid",id);
+   assert.equal(row.price.label,product(id).price,id);
+   assert.ok(row.options.every(option=>!option.href&&option.credits===null),id);
+  }
+  const relaxed=product("advanced-anti-stress").variants[0];
+  const section=get("advanced-anti-stress").sections.find(row=>row.id===relaxed.id);
+  assert.equal(section.durationMinutes,30);
+  assert.ok(section.priceDetail.startsWith(relaxed.price));
+  const bright=get("bright-mind-coaching");
+  assert.ok(bright.sections.some(row=>row.status==="planned"));
+  assert.ok(bright.sections.some(row=>row.lessons.length===4));
+  assert.equal(get("personality-assessment").price.access,"free");
+  const prompt=smartStartTreeInstruction(tree);
+  for(const price of [...drafts.map(id=>product(id).price),relaxed.price]){
+   assert.ok(prompt.includes(price),price);
+  }
+  const instruction=smartStartInstruction(locale,tree,{catalogOnly:true});
+  assert.doesNotMatch(instruction,/10 credits|credits per session|suggested top-up|reference [$]1/i);
+  assert.equal(coachCoursePriceDisplay({id:"future",amount:15},locale).label,null);
  }
- return count;
-}
-test('Smart Start full registry tree, introductory credits and held payment boundary',()=>{if(runTariffTreeCases()!==44)throw Error('tariff/tree assertion count changed')});
+});
 
 function runTextSelectionCases(){
  let count=0;const check=(v,msg)=>{if(!v)throw Error("FAILED "+msg);count++};
@@ -158,7 +154,6 @@ function runTextSelectionCases(){
 }
 test('Smart Start typed preference, no inference, consent or provider disclosure',()=>{if(runTextSelectionCases()!==30)throw Error('text selection assertion count changed')});
 
-import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getVisibleCoachPrograms} from '../lib/coach-program-comparison.mjs'
 import {coachCourseMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
@@ -194,18 +189,22 @@ test('actual coach catalogue recommends an actionable matching format and preser
   }
   assert.equal(smartStartTextSelection(both,lang,all).direction,'both')
   const rest=smartStartRankedOptions(all,'relax','module_tarot_session_v1').find(row=>row.href)
-  assert.equal(rest?.href??null,expressRelaxSessionHref(lang,id))
+  assert.equal(rest?.href??null,expressRelaxSessionHref(lang,id)||'/'+lang+'/my-coach/programs/new-year-dream-session?coach='+id)
   const practice=smartStartRankedOptions(catalogue(lang,id,true),'relax').find(row=>row.href)
-  assert.equal(practice?.href??null,expressRelaxExercisesHref(lang,id))
-  if(practice){
+  assert.equal(practice?.href??null,expressRelaxExercisesHref(lang,id)||'/'+lang+'/my-coach/programs/new-year-dream-session?coach='+id)
+  if(practice?.id==='express-relax'){
    assert.equal(practice.kind,'practice')
    assert.equal(expressSessionPractice(lang,id).durationSeconds,180)
    assert.match(practice.duration,/^3 /)
   }
   assert.equal(all.find(r=>r.id==='personality-assessment').href,'/'+lang+'/app/daybook/self-discovery?version=13')
   for(const item of all){
-   if(item.status||item.tariff.access!=='free')assert.equal(item.href,null)
-   if(item.href)assert.doesNotMatch(item.href,/my-coach\/programs|smart-start/)
+   if(item.status||item.price.access!=='free')assert.equal(item.href,null)
+   if(item.kind==='guided-meditation'){
+    assert.equal(item.credits,0)
+    assert.equal(item.href,'/'+lang+'/my-coach/programs/'+item.id+'?coach='+id)
+    assert.equal(pageAuthReturnPath(item.href,'my-coach-action',lang),item.href)
+   }else if(item.href)assert.doesNotMatch(item.href,/my-coach\/programs|smart-start/)
    if(item.sessionId&&item.href)assert.equal(item.href,'/'+lang+'/coaching/sessions?coach='+id+'&goalCourse='+item.sessionId)
   }
   const analysis=all.find(row=>row.id==='express-coaching'&&row.href)
@@ -274,5 +273,40 @@ test('no ambiguous coach, fragment, wrong locale, wrong module or conflicting pr
   assert.equal(check(good,{...express,access:'paid'}).href,null)
   const lesson={id:'lesson',title:'Lesson',href:root+'?coach=mira&goalCourse=other'}
   assert.equal(check(null,{id:'course',title:'Test',priceLabel:'Free',sessions:[lesson]}).href,null)
+ }
+})
+
+import {portraitCoachChatHref} from '../lib/coaching/scenario-modules/smart-start.mjs'
+import {smartStartCatalog} from '../lib/coaching/smart-start-guide.mjs'
+
+test('Caesar and every current RU/EN coach use the common free five-minute portrait and Smart Start route',()=>{
+ for(const locale of ['ru','en','es'])for(const coachId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
+  const entry=coachCourseMenuEntries(locale,coachId,getVisibleCoachPrograms(locale).programs).find(e=>e.id==='express-relax')
+  const relaxHref=expressRelaxSessionHref(locale,coachId)
+  const args={locale,coachId,entry,relaxHref}
+  const row=smartStartCatalog(locale,coachId,null,{nativeOwner:true}).choices.find(c=>c.id==='express-relax')
+  if(locale!=='es'){
+   const url=new URL(relaxHref,'https://example.test')
+   assert.equal(url.pathname,'/'+locale+'/coaching/sessions')
+   assert.equal(url.searchParams.get('coach'),coachId)
+   assert.equal(url.searchParams.get('expressRelax'),coachId)
+   assert.equal(url.searchParams.has('coachFormat'),false)
+   assert.equal(row.href,relaxHref)
+   assert.equal(row.credits,0)
+   assert.equal(row.kind,'session')
+   assert.match(row.duration,/^5 /)
+  }else assert.equal(row.kind,'practice')
+  assert.equal(portraitCoachChatHref(args),relaxHref)
+  assert.equal(portraitCoachChatHref({...args,entry:{...entry,status:'Held'}}),null)
+  assert.equal(portraitCoachChatHref({...args,entry:{...entry,access:'paid'}}),null)
+  for(const wrong of ['/'+locale+'/coaching/sessions?coach='+coachId+'&coachFormat=express-relax',relaxHref+'&coach='+coachId,relaxHref+'&goalCourse=bad'])
+   assert.equal(portraitCoachChatHref({...args,relaxHref:wrong}),null)
+  const privateChoice=smartStartCatalog(locale,coachId,null,{nativeOwner:false}).choices.find(c=>c.id==='express-relax')
+  assert.equal(privateChoice.href,expressRelaxExercisesHref(locale,coachId))
+  if(coachId==='caesar')assert.equal(privateChoice.credits,null)
+ }
+ for(const [locale,coachId] of [['es','caesar'],['en','dion'],['ru','not-registered']]){
+  const entry={id:'express-relax',title:'Relax',program:{amount:0,available:true}}
+  assert.equal(portraitCoachChatHref({locale,coachId,entry,relaxHref:'/'+locale+'/coaching/sessions?coach='+coachId+'&expressRelax='+coachId}),null)
  }
 })
