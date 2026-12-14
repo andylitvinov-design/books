@@ -55,10 +55,26 @@ export function syncStandardScenarioModules({check=false,directory=root}={}){
  const interactiveName='interactive-guided-index.mjs'
  const interactiveFiles=sourceFiles.filter(e=>e.isFile()&&/^interactive-[a-z][a-z0-9_]*-v[1-9][0-9]*\.mjs$/.test(e.name)).map(e=>e.name).sort()
  const interactivePath=join(directory,interactiveName)
- if(interactiveFiles.length||existsSync(interactivePath)){
+ const navigationName='interactive-navigation-index.mjs'
+ const navigationPath=join(directory,navigationName)
+ if(interactiveFiles.length||existsSync(interactivePath)||existsSync(navigationPath)){
   const previous=existsSync(interactivePath)?readFileSync(interactivePath,'utf8'):''
   for(const match of previous.matchAll(/from '\.\/(interactive-[a-z][a-z0-9_]*-v[1-9][0-9]*\.mjs)'/g))if(!interactiveFiles.includes(match[1]))throw Error('INTERACTIVE_SCENARIO_REMOVED:'+match[1])
   files[interactiveName]=marker+interactiveFiles.map((name,i)=>"import {scenarioModule as s"+i+"} from './"+name+"'\n").join('')+'export const INTERACTIVE_GUIDED_MODULES=Object.freeze(['+interactiveFiles.map((_,i)=>'s'+i).join(',')+'])\n'
+  // Compile only explicit literal metadata: never import or execute authored
+  // runtime modules to build the public navigation projection.
+  const ids=new Set(),published=[]
+  for(const name of interactiveFiles){
+   const metadata=[...readFileSync(join(directory,name),'utf8').matchAll(/^\/\/ HH_INTERACTIVE_NAVIGATION_V1: (.+)$/gm)]
+   if(metadata.length!==1)throw Error('INTERACTIVE_SCENARIO_NAVIGATION_METADATA:'+name)
+   let row
+   try{row=JSON.parse(metadata[0][1])}catch{throw Error('INTERACTIVE_SCENARIO_NAVIGATION_METADATA:'+name)}
+   if(!row||Object.keys(row).length!==2||typeof row.id!=='string'||!/^[a-z0-9][a-z0-9_-]{0,119}$/.test(row.id)||typeof row.published!=='boolean'||ids.has(row.id))
+    throw Error('INTERACTIVE_SCENARIO_NAVIGATION_METADATA:'+name)
+   ids.add(row.id)
+   if(row.published)published.push(row.id)
+  }
+  files[navigationName]=marker+'export const INTERACTIVE_GUIDED_PUBLIC_IDS=Object.freeze('+JSON.stringify(published,null,2)+')\n'
  }
  for(const [name,body] of Object.entries(files)){
   const path=join(directory,name)
