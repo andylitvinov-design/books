@@ -1,4 +1,5 @@
-import Link from "next/link";
+// This boundary is serialized on successful pages too. Keep recovery links
+// usable without hydration or importing the home page client chunk group.
 import { headers } from "next/headers";
 
 const copy = {
@@ -35,17 +36,19 @@ export default async function NotFound() {
       <h1>{c.heading}</h1>
       <p>{c.intro}</p>
       <nav aria-label={c.heading} style={{ display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "2rem" }}>
-        <Link href={homePath}>{c.home}</Link>
-        <Link href={`/${locale}/services`}>{c.services}</Link>
-        <Link href={`/${locale}/homeopathy/remedies`}>{c.remedies}</Link>
-        <Link href={`/${locale}/client/tests`}>{c.test}</Link>
-        <Link href={`/${locale}/services/free-situation-review`}>{c.review}</Link>
+        <a href={homePath}>{c.home}</a>
+        <a href={`/${locale}/services`}>{c.services}</a>
+        <a href={`/${locale}/homeopathy/remedies`}>{c.remedies}</a>
+        <a href={`/${locale}/client/tests`}>{c.test}</a>
+        <a href={`/${locale}/services/free-situation-review`}>{c.review}</a>
       </nav>
       <p style={{ marginTop: "2.5rem" }}>{c.language}</p>
       <nav aria-label={c.language} style={{ display: "flex", gap: "1.25rem" }}>
-        <Link href="/" lang="en">English</Link>
-        <Link href="/ru" lang="ru">Русский</Link>
-        <Link href="/es" lang="es">Español</Link>
+        {[
+          { href: "/", lang: "en", name: "English" },
+          { href: "/ru", lang: "ru", name: "Русский" },
+          { href: "/es", lang: "es", name: "Español" },
+        ].map(({ href, lang, name }) => <a key={lang} href={href} lang={lang}>{name}</a>)}
       </nav>
     </main>
   );

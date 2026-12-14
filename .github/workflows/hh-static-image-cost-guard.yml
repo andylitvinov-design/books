@@ -48,6 +48,7 @@ on:
       - "scripts/generate-mandala-melodies.mjs"
       - "lib/mandala/scenario-audio-catalog.mjs"
       - "scripts/generate-soft-ocean-melody.mjs"
+      - "tests/static-media-cache.test.mjs"
       - ".github/workflows/hh-pr-core-release.yml"
   workflow_dispatch:
 
@@ -71,6 +72,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+        id: ci_static_node
       - name: Stage checksum-verified FFmpeg before npm lifecycle
         uses: ./.github/actions/ci-ffmpeg-static
       - name: Install lockfile-pinned packages
@@ -99,8 +101,15 @@ jobs:
             .next/cache
             tsconfig.tsbuildinfo
           key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
+      - name: Restore protected public WAV and WebP cache
+        id: ci_static_media_cache
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/codex/public-book-library'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/hh-static-media
+          key: hh-core-static-media-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.ci_static_node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'scripts/vercel-static-media-cache.mjs', 'scripts/generate-mandala-melodies.mjs', 'scripts/generate-soft-ocean-melody.mjs', 'scripts/build-public-card-artwork.mjs', 'data/public-card-artwork.json') }}
       - name: Verify public source hashes and static lookup paths
-        run: node --test tests/public-card-artwork-cost-guard.test.mjs tests/public-card-artwork-reuse-secondary.test.mjs
+        run: node --test tests/public-card-artwork-cost-guard.test.mjs tests/public-card-artwork-reuse-secondary.test.mjs tests/static-media-cache.test.mjs
       # Every production-targeted PR already has an unconditional exact-head
       # Core Next build/typecheck. The image gate must still generate and decode
       # all 85 pinned WebP outputs independently before claiming success.
@@ -112,6 +121,7 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+          HH_CI_STATIC_MEDIA_CACHE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/codex/public-book-library' && '1' || '0' }}
       - name: Prove generated WebP images are usable and bounded
         run: node --test tests/public-card-artwork-generated.test.mjs
       - name: Typecheck
@@ -136,3 +146,9 @@ jobs:
             .next/cache
             tsconfig.tsbuildinfo
           key: ${{ steps.ci_next_cache.outputs.cache-primary-key }}
+      - name: Save production-only public WAV and WebP cache
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/codex/public-book-library' && steps.ci_static_media_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/hh-static-media
+          key: ${{ steps.ci_static_media_cache.outputs.cache-primary-key }}

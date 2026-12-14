@@ -1,3 +1,5 @@
+import {standardScenarioTopic} from '../lib/coaching/standard-scenario-public.mjs'
+import {thematicScenarioVersion} from '../lib/coaching/session-blueprint.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -94,6 +96,7 @@ test('registered coaches and course prompts fit the existing Groq text and strea
       for (const courseSessionId of sessions) {
         const { input, persona } = normalizeGenerativeCoachInput({
           personaId, locale, courseSessionId, consent: true, turns: [],
+          ...(standardScenarioTopic(courseSessionId)?{courseScenarioVersion:thematicScenarioVersion(courseSessionId)}:{}),
           message: clientTurns[locale], voiceTurn: true,
         })
         const directive = coachSessionDirective(input, persona)
@@ -219,4 +222,24 @@ test('existing My Coach strict/director path and voice barge remain intact',()=>
   assert.match(ui,/value="gemini" disabled/)
   assert.match(voice,/interruptCoachToListen\(\)/)
   assert.match(voice,/cancelOutgoingCoachSpeech\(\)/)
+})
+
+test('streaming validates the actual outbound envelope after removing only the exact server JSON contract',()=>{
+  const source=readFileSync(new URL('../lib/coaching/conversational-persona.mjs',import.meta.url),'utf8');
+  const line=source.split('\n').find(line=>line.trimStart().startsWith("'Return ONLY JSON with message, planSuggestion, evidenceQuote and clientEvidence."));
+  assert.ok(line);
+  const json=line.trim().slice(1,-1);
+  const prefix='Reviewed policy.\n'.repeat(2323)+'x'.repeat(39500-17*2323)+'\n';
+  const director='Verified Director.\n'.repeat(1000);
+  const user={role:'user',content:'My goal.'};
+  const near=[{role:'system',content:prefix+json},{role:'system',content:director},user];
+  assert.ok(near[0].content.length>40000);
+  const framed=coachStreamingMessages(near);
+  assert.equal(framed.at(-1),user);
+  assert.ok(framed.length<=16&&framed.every(m=>m.content.length<=12000));
+  assert.ok(framed.map(m=>m.content).join('').includes(prefix.trimEnd()));
+  assert.ok(framed.map(m=>m.content).join('').includes(director));
+  assert.throws(()=>coachStreamingMessages([{...near[0],content:prefix+json+' Unreviewed tail'},...near.slice(1)]),/GROQ_COACH_REQUEST_INVALID/);
+  assert.throws(()=>coachStreamingMessages([...near.slice(0,-1),{role:'user',content:'x'.repeat(12001)}]),/GROQ_COACH_REQUEST_INVALID/);
+  assert.throws(()=>coachStreamingMessages([{...near[0],content:'Reviewed line.\n'.repeat(3000)+json},...near.slice(1)]),/GROQ_COACH_REQUEST_INVALID/);
 })

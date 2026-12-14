@@ -74,7 +74,7 @@ export default function CaesarWebRtcCaptureLab({allowed}){
    timer=setTimeout(()=>controller.abort(),25000)
    await awaitCaptureHydration(hydration.current,signal,()=>({allowed:mounted.current&&latest.current.allowed,checked:latest.current.checked,attempted:attempt.current,running:false,visible:document.visibilityState==='visible',unsupported:false}))
    const resumeError=await bounded(resumed,signal);if(resumeError)throw resumeError
-   const response=await fetch(CAESAR_CAPTURE_AUDIO,{signal,cache:'no-store'});if(!response.ok)throw Error('AUDIO_MISSING')
+   const response=await fetch(CAESAR_CAPTURE_AUDIO,{signal,cache:'no-store'});if(!response.ok||!/^audio\/mpeg\b/i.test(response.headers.get('content-type')||''))throw Error('AUDIO_MISSING')
    const data=await bounded(response.arrayBuffer(),signal);if(data.byteLength>1024*1024)throw Error('AUDIO_TOO_LARGE')
    const decoded=await bounded(context.decodeAudioData(data),signal);setDuration(decoded.duration)
    const pcm=capturePcm16(decoded)

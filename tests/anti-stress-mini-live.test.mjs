@@ -401,13 +401,13 @@ test('known no-provider cleanup removes only a pristine Mini without touching Fr
  assert.equal(f.calls.some(call=>['reserve','settle','readFree'].includes(call[0])),false)
 })
 
-function miniHostPrepareFixture(){
+function miniHostPrepareFixture(channelEntry=null){
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const start=source.indexOf('async function acceptRelaxIntent(intent){')
  const end=source.indexOf('\n  function acceptGreetingIntent(',start)
  assert.ok(start>0&&end>start)
  const states=[],requests=[],pending=[]
- const scope={draftMountedRef:{current:true},greetingEntered:{current:false},resumeInFlight:{current:false},
+ const scope={channelEntry,draftMountedRef:{current:true},greetingEntered:{current:false},resumeInFlight:{current:false},
   protocolOwnerReady:true,protocolOwnerRef:{current:miniId(1)},personaId:'mira',conversationLang:'en',
   ANTI_STRESS_MINI_SESSION_ID:'anti_stress_mini',ANTI_STRESS_MINI_VERSION:'hh-anti-stress-mini-v1',ANTI_STRESS_MINI_SECONDS:180,
   miniEntry:null,miniPreparation:{current:null},freshRecovery:null,freshRecoveryAttempt:{current:null},speechRef:{current:null},
@@ -458,6 +458,16 @@ test('the actual Relax host retains the approved unavailable outline on denied o
  for(const changed of [{accountId:miniId(2)},{personaId:'caesar'},{locale:'ru'},{durationSeconds:900},{programType:'coaching'},{kind:'acquaintance'}])
   assert.equal(await f.invoke({...f.intent,...changed}),false)
  assert.equal(f.requests.length,0)
+})
+
+test('written chat and call entry never admit the Relax discovery action',async()=>{
+ for(const kind of ['written-chat','call']){
+  const f=miniHostPrepareFixture({kind})
+  assert.equal(await f.invoke(f.intent),false)
+  assert.equal(f.requests.length,0)
+  assert.equal(f.states.length,0)
+  assert.equal(f.scope.miniPreparation.current,null)
+ }
 })
 
 test('the private service never relabels an eligible Free provider to bypass its required daily accounting',async()=>{
@@ -512,4 +522,76 @@ test('regranting consent cannot erase a pending private window or reveal old pri
  f.advance(180000)
  const next=await f.start()
  assert.notEqual(next.protocolId,entry.protocolId)
+})
+
+
+test('private Mini repairs the same observed field and rejects invalid new confirmations',async()=>{
+ const f=miniServiceFixture(),entry=await f.start(),selection={...entry,connectionId:miniId(40)}
+ await f.activate(entry,selection);f.advance(25000)
+ const question=miniTemplate.fields.find(field=>field.id==='stress_before').question.en
+ await f.service.recordTurn(selection,{operationId:miniId(80),input:'',output:question})
+ const invalid=await f.service.recordTurn(selection,{operationId:miniId(81),input:'11',output:question})
+ assert.match(invalid.director,/^FIELD_REPAIR stress_before \(format\)/)
+ assert.ok(invalid.director.includes(question));assert.ok(invalid.director.length<=620)
+ assert.equal(f.rows.get(entry.protocolId).reviewedFields.length,0)
+ const retry=await f.service.recordTurn(selection,{operationId:miniId(82),input:'12',output:antiStressReviewEcho('12')})
+ assert.match(retry.director,/One clarification was already attempted/)
+ await f.service.recordTurn(selection,{operationId:miniId(83),input:'Yes',output:''})
+ assert.equal(f.rows.get(entry.protocolId).reviewedFields.length,0)
+ await f.service.recordTurn(selection,{operationId:miniId(84),input:'',output:question})
+ await f.service.recordTurn(selection,{operationId:miniId(85),input:'6?',output:antiStressReviewEcho('6?')})
+ await f.service.recordTurn(selection,{operationId:miniId(86),input:'Yes',output:''})
+ assert.equal(f.rows.get(entry.protocolId).reviewedFields.length,0)
+ await f.service.recordTurn(selection,{operationId:miniId(87),input:'',output:question})
+ await f.service.recordTurn(selection,{operationId:miniId(88),input:'6',output:antiStressReviewEcho('6')})
+ await f.service.recordTurn(selection,{operationId:miniId(89),input:'Yes',output:''})
+ assert.equal(f.rows.get(entry.protocolId).reviewedFields[0].value,6)
+})
+
+test('live therapy validation retains authored choices but rejects questionable permission in all locales',async()=>{
+ const {antiStressLiveFieldAnswer,antiStressLiveReviewDecision}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ for(const [locale,valid,uncertain,decline,yes] of [['en','try','try?','no','yes'],['ru','попробовать','попробовать?','нет','да'],['es','probar','¿probar?','no','sí']]){
+  const field={id:'practice_consent',kind:'choice',choices:['accepted','declined']}
+  assert.equal(antiStressLiveFieldAnswer(field,valid,locale).status,'valid')
+  assert.equal(antiStressLiveFieldAnswer(field,uncertain,locale).status,'repair')
+  assert.equal(antiStressLiveFieldAnswer(field,decline,locale).status,'valid')
+  assert.equal(antiStressLiveFieldAnswer(field,yes,locale).status,'repair')
+  assert.equal(antiStressLiveReviewDecision(yes+'?').status,'repair')
+ }
+})
+
+test('private Mini score cues preserve question, answer review and confirmed before/after evidence',async()=>{
+ const {miniLiveTensionCue}=await import('../lib/coaching/anti-stress-mini-live.mjs')
+ const f=miniServiceFixture(),entry=await f.start(),selection={...entry,connectionId:miniId(40)}
+ await f.activate(entry,selection)
+ const scenario=miniLiveTemplate(miniTemplate,'en')
+ const before=scenario.fields.find(field=>field.id==='stress_before'),after=scenario.fields.find(field=>field.id==='stress_after')
+ f.advance(scenario.stages.find(stage=>stage.id===before.stage).from*1000+1000)
+ const initial=f.rows.get(entry.protocolId),directive={stage:before.stage,action:'listen-and-reflect'}
+ assert.ok(miniLiveTensionCue(initial,scenario,directive).includes(before.question))
+ assert.equal(miniLiveTensionCue(initial,scenario,{stage:after.stage,action:'gentle-integration'}),null)
+ await f.service.recordTurn(selection,{operationId:miniId(160),input:'',output:before.question})
+ const questionAsked=f.rows.get(entry.protocolId)
+ assert.match(miniLiveTensionCue(questionAsked,scenario,directive),/already been asked/)
+ await f.service.recordTurn(selection,{operationId:miniId(161),input:'seven',output:antiStressReviewEcho('seven')})
+ assert.match(miniLiveTensionCue(f.rows.get(entry.protocolId),scenario,directive),/Wait for the actual confirmation/)
+ await f.service.recordTurn(selection,{operationId:miniId(162),input:'Yes',output:''})
+ const rated=f.rows.get(entry.protocolId)
+ assert.equal(rated.reviewedFields.find(row=>row.fieldId==='stress_before').value,7)
+ assert.equal(miniLiveTensionCue(rated,scenario,directive),null)
+ const tried={...rated,reviewedFields:[...rated.reviewedFields,{fieldId:'practice_status',status:'confirmed',value:'attempted'}]}
+ assert.ok(miniLiveTensionCue(tried,scenario,{stage:after.stage,action:'gentle-integration'}).includes(after.question))
+ const elapsed=f.now()-rated.startedAt,target=scenario.stages.find(stage=>stage.id===after.stage).from*1000+1000
+ f.advance(Math.max(0,target-elapsed))
+ await f.service.recordTurn(selection,{operationId:miniId(163),input:'',output:after.question+' Are you ready to finish?'})
+ await f.service.recordTurn(selection,{operationId:miniId(164),input:'three',output:antiStressReviewEcho('three')})
+ await f.service.recordTurn(selection,{operationId:miniId(165),input:'Yes',output:''})
+ assert.equal(f.rows.get(entry.protocolId).reviewedFields.some(row=>row.fieldId==='stress_after'),false)
+ await f.service.recordTurn(selection,{operationId:miniId(166),input:'',output:after.question})
+ await f.service.recordTurn(selection,{operationId:miniId(167),input:'three',output:antiStressReviewEcho('three')})
+ await f.service.recordTurn(selection,{operationId:miniId(168),input:'Yes',output:''})
+ const ended=await f.service.finish(selection)
+ assert.equal(ended.view.daybook.result.stress.before,7)
+ assert.equal(ended.view.daybook.result.stress.after,3)
+ assert.equal(ended.view.daybook.binding.protocolId,entry.protocolId)
 })

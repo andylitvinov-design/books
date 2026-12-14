@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFile} from 'node:fs/promises'
+import {MIRA_RU_LIVE_DELIVERY,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {authoredAcquaintanceOpening, privateAcquaintanceGeminiConfig, decodeAcquaintancePcm, acquaintanceGeminiLiveTurn} from '../lib/coaching/acquaintance-gemini-live.mjs'
 
 const env = {
@@ -63,6 +64,26 @@ test('Gemini interim or background output cannot finalize a voice turn; a commit
   assert.equal(frames[0].setup.historyConfig.initialHistoryInClientContent,true)
   assert.equal(frames[1].clientContent.turnComplete,true)
   assert.match(frames[1].clientContent.turns.at(-1).parts[0].text,/NOT HUMAN SPEECH/)
+})
+
+test('a profile check can take a reaction before its receipt without confirming a fact',async()=>{
+ const frames=[]
+ const result=await acquaintanceGeminiLiveTurn(privateAcquaintanceGeminiConfig(env),{...options,
+  checkpoint:{id:'focus',field:'focus'},signal:AbortSignal.timeout(2000),
+  connectGemini:()=>connection((frame,receive)=>{
+   frames.push(frame)
+   if(frame.realtimeInput?.text)queueMicrotask(()=>{
+    receive({serverContent:{outputTranscription:{text:'You want to make room for both projects.'}}})
+    receive({toolCall:{functionCalls:[{id:'check1',name:'check_acquaintance_answer',args:{status:'partial'}}]}})
+    receive({serverContent:{turnComplete:true}})
+   })
+  })})
+ const text=frames[0].setup.systemInstruction.parts[0].text
+ assert.doesNotMatch(text,/Wait for the tool response before speaking/)
+ assert.match(text,/reflect one concrete detail/)
+ assert.equal(result.outputText,'You want to make room for both projects.')
+ assert.equal(JSON.parse(result.text).answerCheck.status,'partial')
+ assert.deepEqual(frames.at(-1).toolResponse.functionResponses[0].response,{received:true,clientConfirmed:false})
 })
 
 test('consent revoked while handshaking prevents sending any history, audio or user input',async()=>{
@@ -154,4 +175,29 @@ test('unpaid course voice uses only the authored question catalog and carries no
  for(const country of ['GB','CH','FR','RU',null])await assert.rejects(authoredAcquaintanceOpening(config,{...fixture,country}))
  assert.equal(frames.length,2)
  await assert.rejects(acquaintanceGeminiLiveTurn(config,options))
+})
+
+
+test('Mira Russian acquaintance live turn uses the same voice direction before any user input',async()=>{
+ const frames=[]
+ await assert.rejects(acquaintanceGeminiLiveTurn(privateAcquaintanceGeminiConfig(env),{...options,personaId:'mira',locale:'ru',
+  authorizeTransport:async()=>{throw Error('CONSENT_REVOKED')},signal:AbortSignal.timeout(2000),
+  connectGemini:()=>connection(frame=>frames.push(frame))}))
+ assert.equal(frames.length,1)
+ assert.equal(frames[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Erinome')
+ assert.ok(frames[0].setup.systemInstruction.parts[0].text.includes(MIRA_RU_LIVE_DELIVERY))
+ assert.deepEqual(frames[0].setup.inputAudioTranscription,{languageCodes:['ru-RU']})
+})
+
+
+test('all public RU/EN acquaintance conversations lock presentation voice and language before input',async()=>{
+ for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])for(const locale of ['ru','en']){
+  const frames=[]
+  await assert.rejects(acquaintanceGeminiLiveTurn(privateAcquaintanceGeminiConfig(env),{...options,personaId,locale,
+   authorizeTransport:async()=>{throw Error('CONSENT_REVOKED')},signal:AbortSignal.timeout(2000),connectGemini:()=>connection(frame=>frames.push(frame))}))
+  assert.equal(frames.length,1)
+  assert.equal(frames[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,approvedGeminiVoice(personaId,locale))
+  assert.match(frames[0].setup.systemInstruction.parts[0].text,/PRESENTATION VOICE CONTINUITY/)
+  assert.deepEqual(frames[0].setup.inputAudioTranscription,{languageCodes:[locale==='ru'?'ru-RU':'en-US']})
+ }
 })

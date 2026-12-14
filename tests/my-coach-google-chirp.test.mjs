@@ -1,3 +1,6 @@
+import {parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
+import {getCoachModulePackage} from '../lib/coaching/coach-modules/public-index.mjs'
+import {coachModuleGreetingIdentity,isModuleGreetingVersion} from '../lib/coaching/coach-modules/recorded-greeting.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {generateKeyPairSync,verify} from 'node:crypto'
@@ -120,7 +123,11 @@ test('the explicit Live Play keeps visible consent and static greeting accessibi
  assert.ok(ui.includes("data-live-consented={geminiLiveConsent?'true':'false'}"))
  assert.match(ui,/onSessionStart=\{\(\)=>\{[\s\S]*?setGeminiLiveConsent\(true\);setSessionClockStarted\(true\);setIntroComplete\(true\)/)
  assert.match(native,/if\(frame.setupComplete\)\{[\s\S]*?if\(!r.sessionStarted\)\{[\s\S]*?onSessionStart\?\./)
- assert.ok(native.indexOf('if(!p.enabled||!p.canStart)')<native.indexOf('microphone=navigator.mediaDevices.getUserMedia'))
+ const start=native.slice(native.indexOf('  function startSession()'),native.indexOf('  function sendText('))
+ const consent=start.indexOf('if(!p.enabled||!p.canStart)'),capture=start.indexOf('capture=()=>navigator.mediaDevices.getUserMedia')
+ assert.ok(consent>=0&&capture>consent)
+ assert.ok(start.indexOf('if(!preflight)microphone=capture()')>capture)
+ assert.ok(start.indexOf('if(preflight)microphone=captureAfterCoachVoiceAdmission')>capture)
  assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b|authorizeSpeech=\{sessionSpeechAuthorization\}/)
  assert.ok(ui.includes('voiceProviderDetails'))
  assert.ok(ui.includes('data-coach-free-live-unavailable'))
@@ -173,7 +180,7 @@ test('fixed public Play greeting chooses cost-gated Google when configured; neve
  }
  class FakeError extends Error{constructor(code,status){super(code);this.status=status}}
  const sandbox={
-  NextResponse:ResponseStub,getAppConfig:()=>({}),
+  parseEditorialCoachArchivePath,getCoachModulePackage,coachModuleGreetingIdentity,isModuleGreetingVersion,NextResponse:ResponseStub,getAppConfig:()=>({}),
   consumeRate:async(_config,actor,limit,interval)=>{recorded.push({actor,limit,interval})},
   safeError:error=>({code:error.message,status:error.status||500}),AppError:FakeError,
   getCoachPresentation:()=>({text:editorialGreeting}),

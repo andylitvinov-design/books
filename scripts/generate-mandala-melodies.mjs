@@ -9,7 +9,7 @@ import {writeFileSync,mkdirSync,readFileSync} from "node:fs";
 import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
-import {createStaticMediaCache,isPcmWav} from "./vercel-static-media-cache.mjs";
+import {createStaticMediaCache,isPcmWav,staticMediaCacheEnabled} from "./vercel-static-media-cache.mjs";
 
 // Unique 8-bar melodic forms with four-bar harmonic movement and an answering
 // second phrase. MIDI pitch is scale-quantized to avoid harsh non-chord noise.
@@ -179,7 +179,7 @@ export function writeMelodyMasters({verify=false}={}){
   const cache=createStaticMediaCache({
     root:resolve(dirname(fileURLToPath(import.meta.url)),".."),
     group:"mandala-wav",sources:["scripts/generate-mandala-melodies.mjs"],
-    enabled:!verify && process.env.VERCEL_ENV==="production",
+    enabled:!verify && staticMediaCacheEnabled(),
   });
   const valid=bytes=>isPcmWav(bytes,SAMPLE_RATE,DURATION_SECONDS);
   const report=[];

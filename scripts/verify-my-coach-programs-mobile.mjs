@@ -22,7 +22,7 @@ async function assertCoachFirstFold(page,label) {
  const fold=await page.evaluate(()=>{
   const rail=document.querySelector('[data-my-coach-rail]')
   const dock=document.querySelector('[data-hh-unified-dock]')
-  const ai=dock?.querySelector('[data-unified-dock-item="ai"] svg')
+  const ai=dock?.querySelector('[data-unified-dock-item="chats"] svg')
   const r=rail.getBoundingClientRect()
   const vv=window.visualViewport
   const bottom=Math.min((vv?.offsetTop??0)+(vv?.height??innerHeight),dock?.getBoundingClientRect().top??innerHeight,ai?.getBoundingClientRect().top??innerHeight)
@@ -37,6 +37,20 @@ async function assertCoachFirstFold(page,label) {
  })
  assert.ok(fold.scrollY<=1&&fold.overflow<=1&&fold.railBottom<=fold.bottom+2&&fold.actionHit&&fold.cards.length===6&&fold.cards.every(c=>c.width>=44&&c.height>=44&&c.inside&&c.hit),label+': six full tappable coach cards and conversation CTA before scroll: '+JSON.stringify(fold))
  return fold
+}
+
+async function assertCourseFirstFold(page,label){
+ await page.waitForFunction(()=>parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height'))>0)
+ await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))})
+ const fold=await page.evaluate(()=>{
+  const hero=document.querySelector('[data-course-landing-hero]'),action=hero?.querySelector('[data-compact-hero-action]'),dock=document.querySelector('[data-hh-unified-dock]'),testIcon=dock?.querySelector('[data-unified-dock-item="chats"] svg')
+  if(!hero||!action||!dock)return null
+  const r=action.getBoundingClientRect(),vv=visualViewport
+  const bottom=Math.min((vv?.offsetTop??0)+(vv?.height??innerHeight),dock.getBoundingClientRect().top,testIcon?.getBoundingClientRect().top??innerHeight)
+  const hit=[.25,.5,.75].every(p=>action.contains(document.elementFromPoint(r.left+r.width*p,r.top+r.height/2)))
+  return {bottom,actionBottom:r.bottom,actionTop:r.top,actionHeight:r.height,hit,scrollY,overflow:document.documentElement.scrollWidth-innerWidth}
+ })
+ assert.ok(fold&&fold.scrollY<=1&&fold.overflow<=1&&fold.actionTop>=0&&fold.actionHeight>=44&&fold.actionBottom<=fold.bottom+1&&fold.hit,label+': complete tappable first-fold CTA '+JSON.stringify(fold))
 }
 
 async function verifyCoachPicker(page, lang) {
@@ -127,7 +141,7 @@ for(const engine of [chromium,webkit]){
     assert.ok(await page.locator('[data-my-coach-real-people]').isVisible())
     assert.equal(await page.locator('[data-my-coach-free-course]').count(),0)
     const programs=page.locator('[data-my-coach-program-details]')
-    assert.equal(await programs.innerText(),({en:'Basic Anti-Stress',ru:'Базовый антистресс',es:'Antiestrés básico'})[lang])
+    assert.equal(await programs.innerText(),({en:'Express Relax',ru:'Экспресс-релакс',es:'Relax exprés'})[lang])
     assert.equal(await page.locator('[data-my-coach-selected-course-details]').getAttribute('href'),'/'+lang+'/my-coach/programs/express-relax')
     assert.equal(await programs.getAttribute('aria-expanded'),'false')
     assert.ok(await page.locator('[data-my-coach-hero]').evaluate(hero=>{
@@ -183,18 +197,41 @@ for(const engine of [chromium,webkit]){
     assert.equal(await programs.getAttribute('aria-expanded'),'false')
     await page.goto(origin+'/'+lang+'/my-coach/programs'+coachQuery,{waitUntil:'domcontentloaded'})
     const cards=page.locator('[data-coach-comparison-program]')
-    assert.deepEqual(await cards.evaluateAll(entries=>entries.map(entry=>entry.dataset.coachComparisonProgram)),courseIds)
+    // Professional Discovery is a standalone programme in the comparison, not a coach menu option.
+    assert.deepEqual(await cards.evaluateAll(entries=>entries.map(entry=>entry.dataset.coachComparisonProgram)),[...courseIds,'professional-discovery'])
     for(const id of courseIds){
      const link=cards.locator('[data-coach-comparison-launch="'+id+'"]')
      assert.equal(await link.getAttribute('href'),'/'+lang+'/my-coach/programs/'+id+coachQuery)
      assert.ok(await link.isVisible())
     }
+    const businessCard=page.locator('[data-coach-comparison-program="professional-discovery"]')
+    assert.equal(await businessCard.count(),1)
+    assert.ok((await businessCard.innerText()).includes(({ru:'Бизнес-эффективность',en:'Business Effectiveness',es:'Eficacia empresarial'})[lang]))
+    const businessCourse=businessCard.locator('[data-business-testing-entry]')
+    assert.equal(await businessCourse.getAttribute('href'),'/'+lang+'/app/daybook/courses/business-efficiency')
+    assert.ok(await businessCourse.isVisible())
+    const employeeEntry=businessCard.locator('[data-professional-discovery-entry]'),employerEntry=businessCard.locator('[data-business-conditions-entry]')
+    assert.equal(await employeeEntry.getAttribute('href'),'/'+lang+'/my-coach/programs/professional-discovery')
+    assert.equal(await employerEntry.getAttribute('href'),'/'+lang+'/my-coach/programs/professional-discovery/organization')
+    assert.ok(await employeeEntry.isVisible())
+    assert.ok(await employerEntry.isVisible())
     assert.equal(await page.locator('[data-hh-unified-dock] [data-unified-dock-item="coach"]').getAttribute('aria-current'),'page')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await page.screenshot({path:out+'/'+engine.name()+'-'+lang+'-'+width+'.png',fullPage:true})
     await cards.locator('[data-coach-comparison-launch="bright-mind-coaching"]').click()
     await page.waitForURL('**/'+lang+'/my-coach/programs/bright-mind-coaching'+coachQuery)
     await page.locator('[data-bright-selected="tao"]').waitFor()
+    assert.equal(await page.locator('[data-bright-mind-v2]').count(),1)
+    assert.equal(await page.locator('[data-course-session-details] details').count(),4)
+    const firstBrightLesson=page.locator('#course-session-bright_tao_01 details')
+    await firstBrightLesson.locator('summary').click()
+    assert.equal(await firstBrightLesson.getAttribute('open'),'')
+    await firstBrightLesson.locator('summary').click()
+    assert.equal(await firstBrightLesson.getAttribute('open'),null)
+    assert.equal(await page.locator('[data-bright-profile-example] tbody tr').count(),6)
+    assert.equal(await page.locator('[data-bright-mind-book]').count(),1)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Bright Mind v2 must fit viewport')
+
     assert.equal(await page.locator('[data-bright-tradition]').count(),5)
     assert.equal(await page.locator('[data-course-session-details] li').count(),4)
     assert.equal(await page.locator('[data-bright-mind-timeline] li').count(),6)
@@ -212,14 +249,33 @@ for(const engine of [chromium,webkit]){
     await cards.locator('[data-coach-comparison-launch="basic-coaching"]').click()
     await page.waitForURL('**/'+lang+'/my-coach/programs/basic-coaching'+coachQuery)
     await page.locator('[data-coach-course-launch="basic-coaching"]').waitFor()
+    await assertCourseFirstFold(page,'basic-coaching '+lang+' '+width+'x'+height)
+    await page.screenshot({path:out+'/basic-coaching-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
     assert.match(await page.locator('[data-course-landing-start]').first().getAttribute('href'),/clarityDay=1/)
-    for(const [id,count,minutes,price] of [['express-relax',7,3,null],['dreams-coaching',6,20,10],['advanced-anti-stress',8,20,20],['personality-assessment',16,null,null]]){
+    for(const [id,count,minutes,price] of [['express-relax',7,5,null],['dreams-coaching',6,20,null],['advanced-anti-stress',8,20,20],['personality-assessment',16,null,null]]){
      await page.goto(origin+'/'+lang+'/my-coach/programs/'+id+coachQuery,{waitUntil:'domcontentloaded'})
      const view=page.locator('[data-coach-course-launch="'+id+'"]')
      await view.waitFor()
+     if(id==='express-relax'){
+      assert.equal(await view.locator('h1').innerText(),({en:'Express Relax',ru:'Экспресс-релакс',es:'Relax exprés'})[lang])
+      const expected=await view.locator('[data-express-relax-coach="'+selectedCoach+'"]').count()?selectedCoach:'mira'
+      for(const selector of ['[data-course-landing-start]','[data-express-landing-finish] a']){
+       const url=new URL(await view.locator(selector).getAttribute('href'),origin)
+       assert.equal(url.searchParams.get('coach'),expected)
+       assert.equal(url.searchParams.get('expressRelax'),expected)
+      }
+     }
+     if(id!=='personality-assessment'){
+      await assertCourseFirstFold(page,id+' '+lang+' '+width+'x'+height)
+      await page.screenshot({path:out+'/'+id+'-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
+     }
      assert.equal(await view.locator('[data-course-count]').getAttribute('data-course-count'),String(count))
      assert.equal(await view.locator('[data-course-session-details] li').count(),count)
      if(minutes)assert.equal(await view.locator('[data-course-minutes]').getAttribute('data-course-minutes'),String(minutes))
+     if(id==='dreams-coaching'){
+      assert.match(await view.locator('[data-course-price]').innerText(),/Free|Бесплатно|Gratis/)
+      assert.equal(await view.locator('[data-dreams-lesson]').count(),6)
+     }
      if(price){assert.match(await view.locator('[data-course-price]').innerText(),new RegExp(String(price)));assert.equal(await view.locator('[data-course-landing-start]').count(),0)}
      if(id==='advanced-anti-stress'){
       await view.locator('[data-course-pace="relaxed-style"]').click()
@@ -235,6 +291,35 @@ for(const engine of [chromium,webkit]){
      if(id==='personality-assessment'){
       assert.equal(await view.locator('[data-course-module]').count(),4)
       assert.deepEqual(await view.locator('[data-course-module]').evaluateAll(groups=>groups.map(g=>g.querySelectorAll('li').length)),[4,4,4,4])
+      assert.equal(await view.locator('[data-assessment-v13-lesson]').count(),16)
+      assert.ok(await view.locator('[data-assessment-v13-about]').isVisible())
+      const modules=view.locator('[data-course-module]')
+      for(const moduleCard of await modules.all()){
+       const summary=moduleCard.locator(':scope > summary')
+       assert.ok(await summary.evaluate(el=>{const image=el.querySelector('img').getBoundingClientRect(),text=el.querySelector('span').getBoundingClientRect();return image.right<=text.left&&image.height>60&&el.getBoundingClientRect().height>=44}))
+      }
+      const first=view.locator('[data-assessment-v13-lesson="1"]')
+      const programme=view.locator('[data-course-session-details]')
+      assert.equal(await programme.locator('details').count(),4,'only modules may disclose content')
+      assert.equal(await programme.locator('[data-assessment-v13-test]').count(),0,'individual test details must not be rendered')
+      assert.equal(await programme.locator('[data-assessment-v13-lesson] summary').count(),0)
+      assert.ok(await first.isVisible())
+      assert.ok(await first.locator('div').first().evaluate(el=>el.getBoundingClientRect().height>=44))
+      await modules.first().locator(':scope > summary').click()
+      await first.waitFor({state:'hidden'})
+      assert.equal(await modules.first().evaluate(el=>el.open),false)
+      await modules.first().locator(':scope > summary').click()
+      await first.waitFor({state:'visible'})
+      assert.equal(await modules.first().evaluate(el=>el.open),true)
+      assert.equal(await first.getByRole('link').getAttribute('href'),'/'+lang+'/app/daybook/self-discovery?version=13&lesson=1')
+      assert.ok(await view.locator('[data-course-landing-hero]').evaluate(el=>el.getBoundingClientRect().height<550),'compact hero must not consume multiple screens')
+      assert.ok(await modules.nth(2).locator(':scope > summary').evaluate(el=>el.getBoundingClientRect().height<=120),'collapsed module must remain compact')
+      const second=view.locator('[data-course-module="2"]')
+      await second.locator(':scope > summary').click()
+      await second.locator('[data-assessment-v13-lesson="5"]').waitFor({state:'visible'})
+      assert.equal(await second.evaluate(el=>el.open),true)
+      assert.equal(await view.locator('[data-course-landing-start]').getAttribute('href'),'/'+lang+'/app/daybook/self-discovery?version=13')
+      assert.equal(await view.locator('[data-assessment-v13-hub]').getAttribute('href'),'/'+lang+'/app/daybook/self-discovery?version=13')
      }
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id+' landing must fit viewport')
     }
@@ -306,7 +391,7 @@ for(const engine of [chromium,webkit]){
     const gate=page.locator('[data-my-coach-greeting-gate]')
     const play=gate.locator('[data-coach-greeting-play]')
     try {
-      await page.goto(origin+'/'+lang+'/coaching/sessions?coach=merlin',{waitUntil:'commit'})
+      await page.goto(origin+'/'+lang+'/coaching/sessions?coach=merlin&greetingProgram=clarity',{waitUntil:'commit'})
       await play.waitFor({state:'attached'})
       assert.ok(await play.isDisabled(), 'Server-rendered Play must not discard an early tap')
       assert.ok((await play.textContent()).trim(), 'Show a loading label until Play is ready')

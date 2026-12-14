@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const url = process.env.HH_TEST_ADMIN_DATABASE_URL || ''
@@ -470,6 +470,8 @@ if(!isolated){
         await manageMyCoachMemorySelection(config,actor(B),{action:'correct',confirmed:true,operationId:op(101),
           id:refB,expectedRevision:0,value:'Walking after lunch works for me.'})
         assert.deepEqual(await fieldsFor(),[])
+        assert.doesNotMatch(JSON.stringify(await loadModel('groq',{})),/time outside|quiet walk|Walking after lunch/)
+        assert.deepEqual((await preview()).prior.previous,[])
         const accountMemory=await as(B,d=>exportOwnerSelectedMemory(d,config,actor(B)))
         assert.equal(accountMemory.exportStatus,'ok')
         assert.deepEqual(accountMemory.items.map(item=>[item.value,item.valueSource,item.revision,item.source.protocolId,item.source.fieldRevision]),
@@ -717,3 +719,20 @@ if(!isolated){
     }finally { await db.end() }
   })
 }
+
+// Pure/adapter tests also run without the isolated PostgreSQL service.
+test('protocol memory barriers suppress changed sources, reject partial schemas and do not substitute older sessions',async()=>{
+ const {memoryCorrectionNoteId,readProtocolMemoryBarriers,selectProtocolMemoryArchive}=await import('../lib/personal-coaching/protocol-memory-barrier.mjs')
+ const newer={id:A,completedAt:'2026-11-29T00:00:00Z'},older={id:B,completedAt:'2026-11-28T00:00:00Z'}
+ const owner={id:M1}
+ let calls=[]
+ const db={query:async(sql,args)=>{calls.push({sql,args});return {rows:calls.length===1?[{notes:true,receipts:true,refs:true}]:[{protocol_id:A,blocked:true},{protocol_id:B,blocked:false}]}}}
+ const map=await readProtocolMemoryBarriers(db,owner,[A,B])
+ assert.equal(calls[1].args[0],M1);assert.deepEqual(calls[1].args[1],[A,B]);assert.equal(calls[1].args[2][0],memoryCorrectionNoteId(A));assert.match(calls[1].sql,/operation='delete'/)
+ assert.deepEqual(selectProtocolMemoryArchive([newer,older],older,map),{protocols:[],foundation:null})
+ assert.deepEqual(selectProtocolMemoryArchive([newer,older],older,new Map([[A,false],[B,true]])),{protocols:[newer],foundation:null})
+ const partial=await readProtocolMemoryBarriers({query:async()=>({rows:[{notes:true,receipts:false,refs:true}]})},owner,[A,B]);assert.deepEqual([...partial.values()],[true,true])
+ assert.equal(memoryCorrectionNoteId(A),memoryCorrectionNoteId(A.toUpperCase()))
+ const digest=createHashForTest(A);assert.equal(memoryCorrectionNoteId(A),digest)
+})
+function createHashForTest(id){const bytes=createHash('sha256').update('hh:protocol-correction:v1:'+id).digest().subarray(0,16);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const hex=bytes.toString('hex');return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5')}

@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {expect} from '@playwright/test'
 import {resolveClarityDialogueRelease} from '../../lib/coaching/clarity-scenario-releases.mjs'
 import {clarityReleaseScenario} from '../../lib/coaching/clarity-scenario-releases-content.mjs'
+import {expressRelaxCatalogIds} from '../../lib/coaching/express-relax-catalog.mjs'
 import {ACQUAINTANCE_TEXT_POLICY_VERSION} from '../../lib/coaching/coach-acquaintance.mjs'
 
 // Real HTMLAudioElement playback without a network archive dependency in isolated CI.
@@ -15,6 +16,22 @@ function archivedGreetingWav(){
  body.writeUInt16LE(2,32);body.writeUInt16LE(16,34)
  body.write('data',36);body.writeUInt32LE(body.length-44,40)
  return body
+}
+
+// Provider denial leaves only the protocol's disabled status indicators.
+async function expectPendingProtocolChecks(rehearsal){
+ const fields=rehearsal.locator('[data-native-rehearsal-protocol] [data-native-protocol-field]')
+ await expect(fields.first()).toBeAttached()
+ await expect(rehearsal.locator('input[type="checkbox"]')).toHaveCount((await fields.count())*2)
+ for(const field of await fields.all()){
+  for(const attribute of ['data-native-capture-check','data-native-review-check']){
+   const indicator=field.locator('input[type="checkbox"]['+attribute+']')
+   await expect(indicator).toHaveCount(1)
+   await expect(indicator).toHaveAttribute(attribute,'false')
+   await expect(indicator).toBeDisabled()
+   await expect(indicator).not.toBeChecked()
+  }
+ }
 }
 
 // This fixture uses the same migrations and owner policy as the deployed route.
@@ -75,6 +92,122 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   assert.equal(catalog.status(),200,'The real signed-in owner catalog must work with transport writes disabled')
   assert.deepEqual((await catalog.json()).runs,[])
   const gate=coachPage.locator('[data-my-coach-greeting-gate="merlin"]')
+  // Approved unbound portrait has four quick offers, not the legacy course
+  // selector. Verify the real signed-in surface before entering the selected
+  // course. The disclosed Relax action opens the existing native entry; an
+  // unavailable provider must still deny voice before microphone acquisition.
+  const quick=gate.locator('[data-coach-approved-quick-actions]')
+  await expect(quick).toBeAttached()
+  await expect(quick).toHaveAttribute('aria-hidden','true')
+  await expect(quick).toHaveAttribute('inert','')
+  await expect(quick.locator('[data-coach-greeting-relax]')).toHaveCount(1)
+  await expect(quick.locator('[data-coach-express-analysis-pending]')).toHaveCount(0)
+  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText('Express Relax')
+  const relaxCoaches=expressRelaxCatalogIds('en')
+  assert.ok(relaxCoaches.includes('merlin')&&relaxCoaches.includes('caesar'))
+  assert.equal(new Set(relaxCoaches).size,relaxCoaches.length)
+  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText(relaxCoaches.length+' × 5 min')
+  await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Life Coaching')
+  await expect(quick.locator('[data-coach-quick-pro-relax]')).toContainText('Pro: Relax Program')
+  await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
+  await expect(quick.locator('[data-coach-quick-pro-relax]')).toHaveAttribute('href',/\/my-coach\/programs\/advanced-anti-stress(?:\?|$)/)
+  await expect(quick.locator('[data-coach-quick-pro-dreams]')).toHaveAttribute('href',/\/my-coach\/programs\/dreams-coaching(?:\?|$)/)
+  const quickCoaching=quick.locator('button[data-coach-quick-goal]')
+  await expect(quickCoaching).toHaveCount(1)
+  await expect(quickCoaching).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
+  assert.equal(await quickCoaching.getAttribute('href'),null)
+  await expect(gate.locator('[data-coach-greeting-play]')).toBeEnabled()
+  await gate.locator('[data-coach-greeting-play]').click()
+  await expect(quick).toHaveAttribute('data-greeting-actions-visible','true',{timeout:30000})
+  await expect(quick).not.toHaveAttribute('inert','')
+  const quickOffers=quick.locator(':scope > button, :scope > a')
+  // Visibility attributes change before the 250ms reveal animation settles.
+  // Trial actionability waits for stable geometry without activating a session.
+  await quickOffers.first().click({trial:true,timeout:30000})
+  const offerBoxes=await quickOffers.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
+  assert.equal(offerBoxes.length,4,'exactly four quick offers')
+  for(let i=0;i<offerBoxes.length;i++){
+    const diagnostic='quick offer '+(i+1)+'; boxes='+JSON.stringify(offerBoxes)
+    assert.ok(offerBoxes[i].height>=44,'minimum 44px target: '+diagnostic)
+    assert.ok(Math.abs(offerBoxes[i].x-offerBoxes[0].x)<2,'aligned offer left edges: '+diagnostic)
+    assert.ok(Math.abs(offerBoxes[i].width-offerBoxes[0].width)<2,'matching offer widths: '+diagnostic)
+    if(i)assert.ok(offerBoxes[i].y>=offerBoxes[i-1].bottom,'vertical nonoverlapping offers: '+diagnostic)
+  }
+  const quickRelax=quick.locator('[data-coach-greeting-relax]')
+  const voiceNotice=quick.locator('[data-coach-quick-voice-notice]')
+  await expect(voiceNotice).toBeVisible()
+  await expect(voiceNotice).toHaveAttribute('id','hh-quick-native-voice')
+  await expect(voiceNotice).toContainText('Choosing live voice consents to sending audio to Google Gemini Free')
+  await expect(quickRelax).toHaveAttribute('aria-describedby','hh-quick-native-voice')
+  await expect(quick.locator('[data-coach-quick-voice-consent]')).toHaveCount(0)
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  assert.deepEqual(unexpectedVoice,[])
+  await quickRelax.click()
+  const quickNativePanel=coachPage.locator('[data-coach-native-entry-panel]')
+  const quickNative=quickNativePanel.locator('[data-coach-native-rehearsal="anti-stress"]')
+  await expect(quickNative).toBeVisible({timeout:15000})
+  await expect(quickNative.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
+  await expect(quickNative.locator('[data-coach-microphone-icon]')).toBeDisabled()
+  await expectPendingProtocolChecks(quickNative)
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  assert.deepEqual(unexpectedVoice,[])
+  await quickNativePanel.getByRole('button',{name:'Back to session selection',exact:true}).click()
+  await expect(quickNativePanel).toHaveCount(0)
+  await expect(coachPage.locator('[data-my-coach-live-dialogue] > header')).toBeVisible()
+  await expect(quickCoaching).toBeEnabled()
+  await expect(quickCoaching).toHaveAttribute('aria-describedby','hh-quick-native-voice')
+  const quickUrl=coachPage.url(),quickDocument=await coachPage.evaluate(()=>performance.timeOrigin)
+  const quickGreetingRequests=greetingRequests
+  // A real Life Coaching tap enters day 1 directly in the same document.
+  // The real disabled-provider response must still prevent microphone and writes.
+  await quickCoaching.click()
+  const quickClarity=quickNativePanel.locator('[data-coach-native-rehearsal="clarity"]')
+  await expect(quickClarity).toBeVisible({timeout:15000})
+  await expect(quickClarity.locator('select')).toHaveValue('clarity_day_1')
+
+  // Owner-approved full-bleed native dialogue. No provider success, client
+  // microphone or writes are needed to exercise the real signed-in layout.
+  const nativeHero=quickClarity.locator('[data-native-hero-expanded]')
+  const nativeHeader=coachPage.locator('[data-my-coach-live-dialogue] > header')
+  await expect(nativeHeader).toBeHidden()
+  await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
+  const originalViewport=coachPage.viewportSize()
+  if(originalViewport){
+   for(const width of [320,354,390,430]){
+    await coachPage.setViewportSize({width,height:844})
+    await expect.poll(async()=>nativeHero.evaluate(hero=>{
+     const b=hero.getBoundingClientRect(),dock=hero.querySelector('[data-coach-call-dock]').getBoundingClientRect()
+     const shell=hero.closest('[data-my-coach-live-dialogue]').getBoundingClientRect()
+     const picker=hero.parentElement.querySelector('select').getBoundingClientRect()
+     const view=window.visualViewport?.height||window.innerHeight
+     return Math.abs(b.left-shell.left)<=2&&Math.abs(b.width-shell.width)<=2&&
+       b.height>=view-8&&dock.bottom<=b.bottom-5&&dock.top>=b.top&&
+       dock.left>=b.left&&dock.right<=b.right&&picker.top>=b.bottom&&
+       [...hero.querySelectorAll('button')].every(button=>{
+        const rect=button.getBoundingClientRect()
+        return rect.width>=43&&rect.height>=43&&rect.left>=b.left&&rect.right<=b.right
+       })
+    }),{timeout:5000,message:'native dialogue fills viewport, controls fit and picker follows portrait at '+width}).toBe(true)
+   }
+   await coachPage.setViewportSize(originalViewport)
+  }
+  const nativeExpand=quickClarity.locator('[data-native-hero-expand]')
+  await nativeExpand.click()
+  await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','false')
+  await nativeExpand.click()
+  await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
+  await expect(quickClarity.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
+  await expect(quickClarity.locator('[data-coach-microphone-icon]')).toBeDisabled()
+  await expectPendingProtocolChecks(quickClarity)
+  await expect(coachPage.locator('[data-coach-greeting-cinema], [data-coach-greeting-main-actions], [data-coach-greeting-tiles]')).toHaveCount(0)
+  assert.equal(coachPage.url(),quickUrl)
+  assert.equal(await coachPage.evaluate(()=>performance.timeOrigin),quickDocument)
+  assert.equal(greetingRequests,quickGreetingRequests,'Direct entry must not replay a second greeting')
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  assert.deepEqual(unexpectedVoice,[])
+  assert.equal((await db.query('select 1 from app_private.clarity_course_runs where account_id=$1',[ownerId])).rowCount,0)
+  // The legacy contract remains applicable to an explicitly selected course.
+  await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
   const slot=gate.locator('[data-coach-greeting-cta-slot]')
   const session=slot.locator('[data-coach-greeting-live-start]')
   const meet=slot.locator('[data-coach-greeting-quick-stack] [data-coach-greeting-acquaintance]')
@@ -104,10 +237,10 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(relax).toBeEnabled()
   await expect(session).toBeEnabled()
   await expect(meet).toHaveAccessibleName(/Meet me/)
-  await expect(relax).toHaveAccessibleName(/Relax chat.*3 min/)
+  await expect(relax).toHaveAccessibleName(/Relax chat.*5 min/)
   await expect(session).toHaveAccessibleName(/Coaching session.*20 min/)
   await expect(meet).toHaveAttribute('data-coach-greeting-action-seconds','180')
-  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds','180')
+  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds','300')
   await expect(session).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
   // The actual allowlisted owner now receives the native entry for all three
   // greeting actions. Isolated CI has no eligible provider configuration.
@@ -119,9 +252,9 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await button.click()
    const rehearsal=nativePanel.locator('[data-coach-native-rehearsal="'+program+'"]')
    await expect(rehearsal).toBeVisible({timeout:15000})
-   await expect(rehearsal.getByRole('status')).toHaveText('The existing Free Gemini voice configuration is unavailable.')
+   await expect(rehearsal.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
    await expect(rehearsal.locator('a[href*="google-free-proof"]')).toHaveCount(0)
-   await expect(rehearsal.locator('input[type="checkbox"]')).toHaveCount(0)
+   await expectPendingProtocolChecks(rehearsal)
    // Provider denial keeps the restored native call UI idle and provisional.
    // No verified course, automatic text fallback, or example save on denial.
    const progress=rehearsal.locator('[data-native-session-progress]')
@@ -130,7 +263,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(progress).toHaveAttribute('data-coach-stage-index','1')
    const minutes=progress.locator('[data-coach-minute-ruler]')
    await expect(minutes).toHaveAttribute('aria-valuenow','0')
-   await expect(minutes).toHaveAttribute('aria-valuemax',program==='clarity'?'20':'3')
+   await expect(minutes).toHaveAttribute('aria-valuemax',program==='clarity'?'20':program==='anti-stress'?'5':'3')
    await expect(minutes.locator('[data-elapsed="true"]')).toHaveCount(0)
    const toggle=progress.locator('button[aria-controls="native-live-protocol"]')
    await expect(toggle).toBeVisible()
@@ -141,14 +274,61 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await toggle.click()
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
+   // The current draft opens first; reviewed fields are intentionally hidden
+   // until their tab is selected. Exercise the three independent views.
+   const protocolTabs=protocol.getByRole('tablist')
+   await expect(protocolTabs.getByRole('tab')).toHaveCount(3)
+   const draftTab=protocolTabs.locator('[data-native-protocol-tab="draft"]')
+   const finalTab=protocolTabs.locator('[data-native-protocol-tab="final"]')
+   const previousTab=protocolTabs.locator('[data-native-protocol-tab="previous"]')
+   const draftPanel=protocol.locator('[data-native-protocol-tab-panel="draft"]')
+   const finalPanel=protocol.locator('[data-native-protocol-tab-panel="final"]')
+   const previousPanel=protocol.locator('[data-native-protocol-tab-panel="previous"]')
+   await expect(draftTab).toHaveAttribute('aria-selected','true')
+   await expect(draftPanel).toBeVisible()
+   await expect(finalPanel).toBeHidden()
+   await expect(previousPanel).toBeHidden()
+   await expect(draftPanel.locator('[data-native-draft-answer]')).toHaveCount(0)
+   await previousTab.click()
+   await expect(previousTab).toHaveAttribute('aria-selected','true')
+   await expect(previousPanel).toBeVisible()
+   await expect(draftPanel).toBeHidden()
+   await expect(finalPanel).toBeHidden()
+   await finalTab.click()
+   await expect(finalTab).toHaveAttribute('aria-selected','true')
+   await expect(finalPanel).toBeVisible()
+   await expect(draftPanel).toBeHidden()
+   await expect(previousPanel).toBeHidden()
    if(program==='anti-stress'){
-    // Seven Arts displays only observed answers. With provider admission denied,
-    // the current coach-specific protocol must be present but entirely empty.
+    // Five opening questions and five closing checkpoints. Provider denial
+    // must keep the entire template empty and every write disabled.
     await expect(protocol).toHaveAttribute('data-express-protocol-session','express_relax_merlin')
     await expect(protocol).toHaveAttribute('data-express-protocol-version','hh-express-relax-preferences-v4-merlin')
-    await expect(protocol).toContainText('Captured: 0/6')
+    const expectedFields=['current_state','method_resonance','practice_permission','practice_focus','baseline_tension',
+     'post_rating','change_observation','final_state','feedback','finish']
+    await expect(protocol).toContainText('Captured: 0/'+expectedFields.length)
     await expect(protocol).toContainText('Saved: 0')
-    await expect(protocol.locator('[data-native-protocol-field]')).toHaveCount(0)
+    const fields=protocol.locator('[data-native-protocol-field]')
+    await expect(fields).toHaveCount(expectedFields.length)
+    assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolField)),expectedFields)
+    const finishField=protocol.locator('[data-native-protocol-field="finish"]')
+    await expect(finishField.locator('dt')).toContainText('Finish')
+    for(const attribute of ['data-native-capture-check','data-native-review-check']){
+      const indicator=finishField.locator('input[type="checkbox"]['+attribute+']')
+      await expect(indicator).toHaveAttribute(attribute,'false')
+      await expect(indicator).not.toBeChecked()
+      await expect(indicator).toBeDisabled()
+    }
+    assert.deepEqual(await protocol.locator('[data-native-protocol-stage]').evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolStage)),
+      ['contact','state','need','resource','baseline','integration'])
+    await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
+    await expect(fields.locator('dd > p')).toHaveCount(0)
+    for(const field of await fields.all()){
+      await expect(field).toBeVisible()
+      await expect(field.locator('dt')).not.toHaveText('')
+      await expect(field.locator('dd')).toHaveText('Awaiting answer')
+      await expect(field.locator('button')).toHaveCount(0)
+    }
     await expect(protocol.locator('[data-native-confirm-all]')).toHaveCount(0)
    }else{
     await expect(protocol.locator('[data-native-protocol-field]').first()).toBeVisible()
@@ -179,7 +359,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    assert.equal(data.native_free_owner,true)
    return route.fulfill({response,json:{...data,native_free_owner:false}})
   })
-  await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin',{waitUntil:'domcontentloaded',timeout:90000})
+  await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
   await playArchivedGreeting()
   await expect(session).toBeVisible({timeout:30000})
   await expect(session).toBeEnabled()

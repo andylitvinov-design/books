@@ -14,6 +14,9 @@ import './my-coach-gemini-tiers-tts.test.mjs';
 import './my-coach-gemini-free-live.test.mjs';
 import './my-coach-gemini-live-playback.test.mjs';
 import './my-coach-gemini-live-session-playback.test.mjs';
+import './native-conversation-needs.test.mjs';
+import './native-draft-projection.test.mjs';
+import './express-live-practice-selection.test.mjs';
 import './my-coach-gemini-live-failures.test.mjs';
 import './my-coach-gemini-approved-voices.test.mjs';
 import './my-coach-webcodecs-stream.test.mjs';
@@ -44,3 +47,8 @@ import './my-coach-training-portrait.test.mjs'
 
 import './acquaintance-free-pilot-readiness.test.mjs'
 import './acquaintance-free-pilot-availability.test.mjs'
+
+// Express Analysis: private consent, journal replay, advisory timing and messenger handoff.
+import './express-analysis-intake.test.mjs'
+import './express-analysis-voice.test.mjs'
+import './express-analysis-messenger.test.mjs'

@@ -46,6 +46,8 @@ test('broken observer storage and nonstandard input cannot change native behavio
 test('only known loopback public paths and exact RSC query shape are recorded', () => {
   for (const input of [requestUrl, new URL(requestUrl), new Request(requestUrl)]) assert.deepEqual(sanitizeCspRequest(input, origin), { path: '/en/about', rsc: true });
   for (const input of ['/api/app/guest/bootstrap', '/en/client', '/en/about?token=private', '/en/about?_rsc=x&other=y', '/en/about?_rsc=x&_rsc=y', '/en/about?_rsc=', 'https://example.com/en/about?_rsc=x', 'http://name:secret@127.0.0.1:3123/en/about', '/unknown', { url: requestUrl }]) assert.equal(sanitizeCspRequest(input, origin), null);
+  assert.deepEqual(sanitizeCspRequest(origin + '/en/services/alchemy-of-soul?_rsc=opaque', origin), { path: '/en/services/alchemy-of-soul', rsc: true });
+  for (const input of ['/en/services/alchemy-of-soul?token=private', '/en/services/alchemy-of-soul/other?_rsc=x']) assert.equal(sanitizeCspRequest(input, origin), null);
   assert.equal(sanitizeCspRequest('https://holistichouse.vercel.app/en/about', 'https://holistichouse.vercel.app'), null);
   for (const protocol of ['file:', 'ftp:']) assert.equal(sanitizeCspRequest(protocol + '//localhost/en/about', protocol + '//localhost'), null);
 });

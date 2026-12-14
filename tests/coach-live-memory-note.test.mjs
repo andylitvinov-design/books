@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {coachLiveMemoryNote,coachLiveMemoryScopes} from '../lib/coaching/coach-live-memory-note.mjs'
-import {coachPriorRecaps,coachPriorRecapRole} from '../lib/coaching/coach-staged-memory.mjs'
+import {coachPriorRecaps,coachPriorRecapRole,packCoachDialogueContext} from '../lib/coaching/coach-staged-memory.mjs'
 const prior={preferredName:'Майя',hasPreviousSession:true,previous:[{
   date:'2026-11-20',topic:'Работа',clientConclusions:'Я хочу выбирать сама',
   clientNextStep:'Обсудить с коллегой',provenance:'client_reviewed_dialogue',
@@ -61,4 +61,22 @@ test('deduplication preserves introductory role and ignores unreviewed or empty 
  assert.deepEqual(coachPriorRecaps(input),[foundation])
  assert.equal(coachPriorRecapRole(input,coachPriorRecaps(input)[0]),'introductory')
  assert.deepEqual(coachPriorRecaps({...input,foundation:null,previous:[{topic:'',provenance:'client_reviewed_dialogue'},{topic:'later',provenance:'client_reviewed_dialogue'}]}).map(x=>x.topic),['later'])
+})
+
+test('authorized text memory preserves the latest recap under the real byte and item budgets',()=>{
+ const latest={kind:'prior_session',sourceKind:'reviewed_coaching_protocol',text:'LATEST · '+'界'.repeat(200)}
+ const earlier={...latest,text:'EARLIER'}
+ const optional=Array.from({length:6},(_,i)=>({kind:'goals',sourceKind:'saved_life_plan',text:'OPTIONAL '+i+' '+ 'x'.repeat(180)}))
+ const input=[...optional,latest,earlier]
+ const before=JSON.stringify(input)
+ const packet=packCoachDialogueContext(input,{prioritizePrior:true})
+ assert.equal(packet.items[0],latest)
+ assert.ok(packet.items.length<=6)
+ assert.ok(new TextEncoder().encode(JSON.stringify(packet)).byteLength<=1200)
+ assert.equal(JSON.stringify(input),before)
+ assert.equal(packet.items.filter(x=>x===latest).length,1)
+ assert.equal(packCoachDialogueContext(optional,{prioritizePrior:true}).items[0],optional[0])
+ assert.equal(packCoachDialogueContext([...optional,latest]).items[0],optional[0])
+ const other={kind:'prior_session',sourceKind:'unreviewed',text:'NOT PRIORITIZED'}
+ assert.equal(packCoachDialogueContext([...optional,other,latest],{prioritizePrior:true}).items[0],latest)
 })

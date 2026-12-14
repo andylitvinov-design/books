@@ -1,7 +1,9 @@
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
+import {EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {geminiCoachTextConfig,verifiedGeminiCoachingReply} from '../lib/coaching/gemini-coach-text.mjs'
+import {geminiCoachTextConfig,geminiCoachTextConfigForBrain,verifiedGeminiCoachingReply} from '../lib/coaching/gemini-coach-text.mjs'
 import {geminiCoachTtsConfig,normalizeGeminiCoachTtsInput,synthesizeGeminiCoachTts} from '../lib/coaching/gemini-coach-tts.mjs'
 import {GEMINI_COACH_VOICE_OPTIONS,coachGeminiVoiceOptions,allowedGeminiCoachVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 const key='AIza'+('A'.repeat(35))
@@ -68,9 +70,16 @@ test('failed or overlong Gemini output fails closed without a retry',async()=>{
   await assert.rejects(verifiedGeminiCoachingReply(geminiCoachTextConfig(free,'gemini_free'),
     {messages},async()=>({status:429,ok:false})),{message:'GEMINI_COACH_RATE_LIMIT'})
 })
-test('twelve personas retain approved, distinct server-allowlisted RU/EN voice candidates',()=>{
+test('registered personas retain approved, distinct server-allowlisted voice candidates',()=>{
   const counts={mira:6,max:7,sofia:7,alex:6,merlin:6,harry:5,genie:5,caesar:2,lea:4,noah:4,iris:4,ray:4}
-  assert.deepEqual(Object.keys(GEMINI_COACH_VOICE_OPTIONS).sort(),Object.keys(counts).sort())
+  assert.deepEqual(Object.keys(GEMINI_COACH_VOICE_OPTIONS).sort(),[...EXPECTED_PERSONA_IDS].sort())
+  for(const id of COACH_MODULE_REGISTRY.admittedIds){
+   const row=COACH_MODULE_REGISTRY.get(id)
+   const expected=[...new Set(Object.values(row.voices).filter(Boolean))]
+   assert.deepEqual([...coachGeminiVoiceOptions(id)].sort(),expected.sort())
+   assert.ok(expected.every(name=>allowedGeminiCoachVoice(id,name)))
+   assert.equal(allowedGeminiCoachVoice(id,'malicious-id'),false)
+  }
   for(const [id,count] of Object.entries(counts)){
     const opts=coachGeminiVoiceOptions(id)
     assert.equal(opts.length,count)
@@ -202,4 +211,48 @@ test('session TTS locks every approved RU/EN voice while explicit historical rec
       return {ok:true,status:200,json:async()=>({steps:[{type:'model_output',content:[{type:'audio',data:makeMonoPcmWav().toString('base64')}]}]})}
     }})
   }
+})
+
+
+test('Carmen ordinary consented TTS remains separate from its immutable editorial recording',async()=>{
+ const {carmenEditorialPresentation,carmenVocalDirection}=await import('../lib/coaching/carmen-editorial-audio.mjs')
+ const {coachVocalDelivery}=await import('../lib/coaching/gemini-voice-catalog.mjs')
+ for(const locale of ['ru','en']){
+  const p=carmenEditorialPresentation(locale)
+  const request={provider:'gemini_tts_free',personaId:'carmen',locale,voiceName:'Despina',text:p.text,voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true}
+  assert.equal(normalizeGeminiCoachTtsInput(request).voiceName,'Despina')
+  assert.equal(normalizeGeminiCoachTtsInput({...request,text:'A neutral consented coaching reply'}).recordedGreeting,undefined)
+  assert.throws(()=>normalizeGeminiCoachTtsInput({...request,recordedGreeting:true}),/GEMINI_COACH_TTS_INVALID/)
+  const input=normalizeGeminiCoachTtsInput(request,{preserveRecordedVoice:true})
+  assert.equal(input.voiceName,'Despina');assert.equal(input.text,p.text);assert.equal(input.recordedGreeting,true)
+  for(const change of [{text:'Unapproved private text'},{voiceName:'Kore'},{locale:'es'},{provider:'gemini_tts_paid'},{preview:true},{trainingUseConsent:false}])assert.throws(()=>normalizeGeminiCoachTtsInput({...request,...change},{preserveRecordedVoice:true}),/GEMINI_COACH_TTS_INVALID/)
+  assert.equal(coachVocalDelivery('carmen',locale,'Despina'),carmenVocalDirection(locale,'Despina'))
+  assert.equal(allowedGeminiCoachVoice('carmen','Despina'),true,'owner-approved ordinary voice is admitted')
+  assert.equal(allowedGeminiCoachVoice('carmen','Kore'),false)
+  let calls=0;const wav=makeMonoPcmWav()
+  const received=await synthesizeGeminiCoachTts({config:geminiCoachTtsConfig(free,'gemini_tts_free'),input,fetcher:async(_url,req)=>{calls++;const b=JSON.parse(req.body);assert.equal(b.generation_config.speech_config[0].voice,'Despina');assert.equal(b.input[0].content[0].text,p.text);assert.equal(b.input[0].content[0].annotations[0].style,carmenVocalDirection(locale,'Despina'));assert.equal(b.store,false);return {ok:true,json:async()=>({output_audio:{data:wav.toString('base64')}})}}})
+  assert.deepEqual(received,wav);assert.equal(calls,1)
+  await assert.rejects(synthesizeGeminiCoachTts({config:geminiCoachTtsConfig(free,'gemini_tts_free'),input:{...input,text:'injected'},fetcher:async()=>{throw Error('unexpected call')}}),/GEMINI_COACH_TTS_DISABLED/)
+ }
+})
+
+
+test('effective written availability cannot bypass the Coaching Brain master gate',()=>{
+  for(const [tier,flags] of [['gemini_free',free],['gemini_paid',paid]]){
+    assert.ok(geminiCoachTextConfig(flags,tier))
+    for(const master of [undefined,'false','TRUE','1',''])assert.equal(geminiCoachTextConfigForBrain({...flags,HH_COACHING_BRAIN_ENABLED:master},tier),null)
+    const enabled={...flags,HH_COACHING_BRAIN_ENABLED:'true'}
+    assert.deepEqual(geminiCoachTextConfigForBrain(enabled,tier),geminiCoachTextConfig(flags,tier))
+    for(const flag of Object.keys(flags).filter(name=>!name.includes('_TTS_'))){
+      const incomplete={...enabled};delete incomplete[flag]
+      assert.equal(geminiCoachTextConfigForBrain(incomplete,tier),null)
+    }
+    for(const invalid of [null,'toString','__proto__','constructor','groq'])assert.equal(geminiCoachTextConfigForBrain(enabled,invalid),null)
+  }
+  for(const path of ['app/api/app/my-coach/engines/route.js','app/api/app/[...path]/route.js']){
+    const route=source(path)
+    assert.match(route,/gemini_free:Boolean\(geminiCoachTextConfigForBrain\(process.env,'gemini_free'\)\)/)
+    assert.match(route,/gemini_paid:Boolean\(geminiCoachTextConfigForBrain\(process.env,'gemini_paid'\)\)/)
+  }
+  assert.match(source('lib/app/coaching-brain.js'),/const providers=engine\?\[geminiCoachTextConfigForBrain\(env,engine\)\]/)
 })

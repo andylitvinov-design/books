@@ -79,21 +79,41 @@ test('Previous protocol topic is strictly bounded',()=>{
 import {DAYBOOK_DEFAULT_COURSE,daybookExpressCourse,daybookPickerChoices,daybookCurrentCourse,daybookExpressProtocolTopic} from '../lib/app/my-page-daybook.mjs'
 import {EXPRESS_RELAX_LESSONS,expressRelaxJournalProgress} from '../lib/coaching/express-relax.mjs'
 
-test('Express Anti-Stress is the default regardless of a saved goal or paid course',()=>{
- const owned=[{key:'goal:1',id:'1',kind:'goal',title:'Saved goal',href:'/ru/app/daybook'},{key:'growth:2',id:'2',catalogId:'anti-stress-skills',kind:'growth',title:'Owned growth',href:'/ru/app/course'}]
+test('Daybook shows exactly four owner-approved programs in order, even for multiple saved goals',()=>{
+ const owned=Object.freeze([
+  Object.freeze({key:'goal:1',id:'1',kind:'goal',title:'Health',href:'/ru/app/daybook'}),
+  Object.freeze({key:'goal:2',id:'2',kind:'goal',title:'Money',href:'/ru/app/daybook'}),
+  Object.freeze({key:'growth:2',id:'2',catalogId:'anti-stress-skills',kind:'growth',title:'Owned growth',href:'/ru/app/course'})
+ ])
+ const titles={ru:['Самопознание','Экспресс-релакс'],en:['Self Discovery','Express Relax'],es:['Autoconocimiento','Relajación exprés']}
  for(const locale of ['ru','en','es']){
   const choices=daybookPickerChoices(owned,locale)
+  const ids=['self-discovery','express-relax','advanced-anti-stress','dreams-coaching']
+  assert.deepEqual(choices.map(c=>c.id),ids)
+  assert.deepEqual(choices.map(c=>c.title),[...titles[locale],'Pro: Relax Program','Pro: Dreams Coaching'])
+  assert.deepEqual(daybookPickerChoices([],locale).map(c=>c.id),ids)
+  assert.equal(new Set(choices.map(c=>c.key)).size,4)
   assert.equal(daybookCurrentCourse(choices,null).key,DAYBOOK_DEFAULT_COURSE)
-  assert.equal(choices.some(c=>c.id==='acquaintance'),false)
-  assert.equal(daybookCurrentCourse(choices,'not-a-valid-choice').key,DAYBOOK_DEFAULT_COURSE)
-  assert.equal(daybookCurrentCourse(choices,'goal:1').key,'goal:1')
-  assert.equal(choices.filter(c=>c.id==='goal'||c.key==='goal:1').length,1)
-  assert.equal(choices.filter(c=>c.id==='anti-stress-skills'||c.catalogId==='anti-stress-skills').length,1)
-  const available=choices.find(c=>c.key==='catalog:clarity')
-  assert.equal(available.href,'/'+locale+'/my-coach/programs/clarity')
-  assert.equal(available.sessionKind,'course')
-  assert.equal(available.sessions,undefined)
+  for(const invalid of ['not-a-valid-choice','goal:1','goal:2','growth:2','catalog:clarity'])assert.equal(daybookCurrentCourse(choices,invalid).key,DAYBOOK_DEFAULT_COURSE)
+  for(const c of choices)assert.equal(daybookCurrentCourse(choices,c.key),c)
+  assert.equal(choices[0].href,'/'+locale+'/my-coach/programs/self-discovery')
+  assert.equal(choices[0].sessionHref,'/'+locale+'/app/daybook/self-discovery?version=13')
+  assert.equal(choices[1].sessions.length,7)
+  assert.equal(choices[2].href,'/'+locale+'/my-coach/programs/advanced-anti-stress')
+  assert.equal(choices[3].href,'/'+locale+'/my-coach/programs/dreams-coaching')
+  assert.match(choices[2].detail,/^8 /)
+  assert.match(choices[3].detail,/^6 /)
+  for(const c of [choices[0],choices[2],choices[3]])assert.equal(c.sessions,undefined)
  }
+ assert.equal(owned.length,3)
+ assert.equal(owned[0].title,'Health')
+})
+
+test('Daybook course actions use identity rather than menu position and open Self Discovery directly',()=>{
+ const ui=readFileSync(new URL('../components/app/my-page-daybook.jsx',import.meta.url),'utf8')
+ assert.ok(ui.includes("choices.find(c=>c.id==='express-relax')?.title"))
+ assert.ok(!ui.includes('choices[0].title'))
+ assert.ok(ui.includes("course?.kind==='catalog'&&!course.sessionHref?extra.details:sessionLabel"))
 })
 
 test('Seven sessions use canonical coach routes, scoped attempts and verified feedback only',()=>{
@@ -110,11 +130,9 @@ test('Seven sessions use canonical coach routes, scoped attempts and verified fe
   assert.equal(course.sessions.length,7)
   assert.equal(course.defaultSession,2)
   assert.deepEqual(course.sessions.map(s=>s.coachId),EXPRESS_RELAX_LESSONS.map(l=>l.coachId))
-  assert.equal(course.sessions[0].done,1)
-  assert.equal(course.sessions[1].done,0)
-  assert.deepEqual(course.sessions[1].notes,[ratingsOnly])
-  assert.equal(course.sessions[2].notes.length,0)
   for(const s of course.sessions){
+   assert.equal(s.done,s.coachId==='mira'?1:0)
+   assert.deepEqual(s.notes,s.coachId==='mira'?[reviewed]:s.coachId==='harry'?[ratingsOnly]:[])
    assert.equal(s.practices[0].minutes,3)
    const url=new URL(s.sessionHref,'https://example.test')
    assert.equal(url.searchParams.get('expressRelax'),s.coachId)
@@ -138,7 +156,7 @@ test('Approved Daybook: independent practice completion never follows from sessi
  const course=daybookExpressCourse('en',progress,independent)
  assert.equal(course.sessions[0].done,1)
  assert.equal(daybookRailPracticeState(course.sessions[0]),false)
- assert.equal(daybookRailPracticeState(course.sessions[1]),true)
+ for(const session of course.sessions)assert.equal(daybookRailPracticeState(session),session.coachId==='harry')
  assert.equal(daybookRailPracticeState(daybookExpressCourse('en').sessions[0]),null)
  assert.equal(daybookRailPracticeState({done:1,total:3}),false)
  assert.equal(daybookRailPracticeState({done:3,total:3}),true)
@@ -178,10 +196,79 @@ test('Express Daybook uses a single scroll journey with two real links per sessi
  const ui=read('components/app/my-page-daybook.jsx'),journey=read('components/app/daybook-course-journey.jsx'),css=read('components/app/my-page-daybook.module.css')
  assert.ok(ui.includes('data-express-journey')&&ui.includes('sessions.map(s=>')&&ui.includes('scrollIntoView'))
  assert.ok(ui.includes('express?<DaybookCourseJourney')&&ui.includes('data-daybook-course-picker'))
- assert.ok(ui.includes('!express&&<section className={styles.panel} aria-label={practiceTitle}'))
+ assert.ok(ui.includes("const hasCoursePracticums=['advanced-anti-stress','dreams-coaching'].includes(course?.id)"))
+ assert.ok(ui.includes('hasCoursePracticums&&<CoursePracticum key={course.id} programId={course.id} accountId={owner}'))
+ assert.ok(ui.includes('!express&&!hasCoursePracticums&&<section className={styles.panel} aria-label={practiceTitle} data-daybook-practice>'))
  assert.ok(journey.includes('data-journey-step="live"')&&journey.includes('href={s.sessionHref}'))
  assert.ok(journey.includes('data-journey-step="practice"')&&journey.includes('href={exercise.href}'))
  assert.ok(journey.indexOf('data-journey-step="live"')<journey.indexOf('data-journey-step="practice"'))
  assert.ok(journey.includes('sessions.map(s=>')&&!journey.includes('<details')&&!journey.includes('window.localStorage'))
- assert.ok(css.includes('.journeySession{display:flex;flex-direction:column')&&css.includes('.journeyLive{align-self:flex-start')&&css.includes('.journeyExercise{align-self:flex-end'))
+ assert.ok(css.includes('.journeySession{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr)')&&css.includes('.journeyLive{grid-column:1}')&&css.includes('.journeyExercise{grid-column:2}'))
+ assert.ok(!journey.includes('journeyConnector')&&!css.includes('.journeyConnector'))
+ assert.ok(css.includes('height:clamp(135px,41vw,220px)')&&css.includes('min-height:44px'))
+ assert.ok(journey.includes('data-active-step={liveActive}')&&journey.includes('data-active-step={practiceActive}'))
+ assert.ok(journey.includes('liveActive=isCurrent&&status.live!==true,practiceActive=isCurrent&&status.live===true&&status.practice!==true'))
+ assert.ok(journey.includes('<JourneyMark done={status.practice} practice/>')&&journey.includes('c.exercises(exercise.exerciseCount)'))
+ assert.ok(ui.includes("data-express-journey-hero={express?'true':undefined}"))
+})
+
+test('Express Daybook and landing use a real document entry for route-scoped Gemini CSP',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+ const journey=read('components/app/daybook-course-journey.jsx'),landing=read('components/course-landing.jsx'),middleware=read('middleware.ts')
+ assert.ok(journey.includes('<a href={s.sessionHref} data-express-live-document-entry'))
+ assert.ok(!journey.includes('<Link href={s.sessionHref}'))
+ assert.ok(journey.includes('<Link href={exercise.href} prefetch={false}'))
+ assert.ok(landing.includes("const SessionLink=editorial||portraitFeed?'a':Link"))
+ assert.ok(landing.includes('<SessionLink href={row.href} {...sessionLinkProps}'))
+ assert.equal(landing.split('<SessionLink href={startHref}').length-1,3)
+ assert.ok(middleware.includes("geminiCoachLiveSocket ? ' wss://generativelanguage.googleapis.com' : ''"))
+})
+
+import {createHash} from 'node:crypto'
+import {COURSE_PRACTICUMS,coursePracticumList} from '../lib/coaching/course-practicums.mjs'
+import {PRO_RELAX_RESOURCE_LESSONS} from '../lib/coaching/pro-relax-resource-v3.mjs'
+import {DREAMS_COACHING_LESSONS} from '../lib/coaching/coach-format-curriculum.mjs'
+import {newCoursePracticum,advanceCoursePracticum,coursePracticumId,coursePracticumDraft,readCoursePracticum,MAX_PRACTICUM_ATTEMPTS} from '../lib/app/course-practicum-journal.mjs'
+
+test('Relax Pro and Dreams have a localized practice for every authored lesson',()=>{
+ assert.equal(COURSE_PRACTICUMS.length,14)
+ assert.deepEqual(coursePracticumList('advanced-anti-stress').map(p=>p.sessionId),PRO_RELAX_RESOURCE_LESSONS.map(l=>l.id))
+ assert.deepEqual(coursePracticumList('dreams-coaching').map(p=>p.sessionId),DREAMS_COACHING_LESSONS.map(l=>l.id))
+ for(const p of COURSE_PRACTICUMS){
+  assert.equal(p.steps.length,3);assert.equal(p.steps.reduce((n,s)=>n+s.minutes,0),7)
+  assert.equal(new Set(p.steps.map(s=>s.id)).size,3)
+  for(const lang of ['en','ru','es'])assert.ok(p.title[lang]&&p.steps.every(s=>s.instruction[lang]))
+ }
+ assert.deepEqual(coursePracticumList('clarity'),[])
+})
+test('Practice progress is account- and lesson-scoped, resumable and not course credit',async()=>{
+ const owner='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002'
+ const digest=input=>createHash('sha256').update(input).digest()
+ const ids=new Set()
+ for(const p of COURSE_PRACTICUMS){
+  const {programId,sessionId}=p,id=await coursePracticumId(owner,programId,sessionId,digest)
+  ids.add(id)
+  assert.equal(id,await coursePracticumId(owner,programId,sessionId,digest))
+  assert.notEqual(id,await coursePracticumId(other,programId,sessionId,digest))
+  let record=newCoursePracticum(programId,sessionId)
+  assert.equal(advanceCoursePracticum(record,'done'),null)
+  for(const action of ['start','done','pause'])record=advanceCoursePracticum(record,action)
+  assert.equal(record.attempts[0].status,'paused')
+  assert.equal(advanceCoursePracticum(record,'done'),null)
+  for(const action of ['resume','skip','done'])record=advanceCoursePracticum(record,action)
+  assert.deepEqual(record.attempts[0],{status:'finished',answers:['done','skipped','done']})
+  const draft=coursePracticumDraft({id,revision:0,record,locale:'ru',timezone:'America/Toronto',localDay:'2026-12-12'})
+  const entry={...draft,revision:1}
+  assert.deepEqual(readCoursePracticum(entry,id,programId,sessionId),record)
+  assert.equal(readCoursePracticum({...entry,id:other},id,programId,sessionId),null)
+  assert.equal(readCoursePracticum({...entry,tags:[]},id,programId,sessionId),null)
+  assert.equal(readCoursePracticum({...entry,revision:0},id,programId,sessionId),null)
+  record=advanceCoursePracticum(record,'start')
+  assert.equal(record.attempts.length,2)
+  assert.equal(record.attempts[0].status,'finished')
+  record=advanceCoursePracticum(record,'stop')
+  for(let n=2;n<MAX_PRACTICUM_ATTEMPTS;n++)record=advanceCoursePracticum(advanceCoursePracticum(record,'start'),'stop')
+  assert.equal(advanceCoursePracticum(record,'start'),null)
+ }
+ assert.equal(ids.size,14)
 })

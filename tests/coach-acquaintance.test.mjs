@@ -1,4 +1,6 @@
 import test from 'node:test'
+import './coach-attuned-memory.test.mjs'
+import './coach-acquaintance-greeting-recap.test.mjs'
 import assert from 'node:assert/strict'
 import {ACQUAINTANCE_FIELDS,ACQUAINTANCE_QUESTIONS,ACQUAINTANCE_STAGES,acquaintanceClock,acquaintanceContinuation,acquaintanceScenario,acquaintanceInstruction,applyReviewedAcquaintance,projectAcquaintanceProfile,createAcquaintanceSessionProtocol,advanceAcquaintanceProtocolStage,issueAcquaintanceProtocolQuestion,checkAcquaintanceProtocolAnswer,markAcquaintanceProtocolReview} from '../lib/coaching/coach-acquaintance.mjs'
 

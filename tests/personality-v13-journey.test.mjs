@@ -34,6 +34,24 @@ test('native first lesson, old course, V13 hub and private history remain separa
  assert.match(landing,/data-assessment-v13-hub/)
  assert.match(hub,/state.phase==='ready'/)
  assert.match(hub,/v13OwnedHistory\(slots,state.results,state.id,verifiedHistoryResult\)/)
- assert.match(hub,/\/ru\/app\/daybook\/self-discovery\/wellbeing/)
+ assert.match(landing,/\/ru\/app\/daybook\/self-discovery\/wellbeing/)
+ assert.doesNotMatch(hub,/\/ru\/app\/daybook\/self-discovery\/wellbeing/)
  assert.doesNotMatch(hub,/localStorage|sessionStorage|appFetch\('runs'/)
+})
+
+test('only the two pinned non-managed account-only additions can be opened by explicit course choice',()=>{
+ for(const key of ['ipip-ipc-32','brief-maia-2']){
+  const s=slots.find(s=>s.definitionKey===key),p=s.pins[0]
+  const e={key,selectable:true,free:true,rightsStatus:'cleared',definition:getDefinitionById(p.id),explicitOptIn:true,guestEligible:false,starterEligible:false}
+  assert.ok(v13LibraryHref(s,p,'ru',[e])?.startsWith('/en/app/tests?'))
+  for(const change of [{guestEligible:true},{starterEligible:true},{managedSafety:true},{rightsStatus:'review_required'},{selectable:false}])assert.equal(v13LibraryHref(s,p,'ru',[{...e,...change}]),null)
+ }
+})
+
+test('only exact account-only PHQ-9 pin may use canonical managed safety runner',()=>{
+ const s=slots.find(x=>x.definitionKey==='phq-9'),p=s.pins[0]
+ const e={key:s.definitionKey,selectable:true,free:true,rightsStatus:'cleared',managedSafety:true,guestEligible:false,definition:getDefinitionById(p.id)}
+ assert.ok(v13LibraryHref(s,p,'ru',[e])?.startsWith('/en/app/tests?'))
+ for(const patch of [{guestEligible:true},{selectable:false},{rightsStatus:'review_required'},{definition:{...e.definition,contentHash:'wrong'}}])assert.equal(v13LibraryHref(s,p,'ru',[{...e,...patch}]),null)
+ assert.equal(v13LibraryHref({...s,slotId:'another'},p,'ru',[e]),null)
 })

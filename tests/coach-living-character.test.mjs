@@ -58,7 +58,7 @@ test('native live setup declares character-first brevity with safety overrides',
  assert.match(source,/Mandatory opening, profile, consent, safety, refusals/)
 })
 
-test('four contemporary coaches have distinctive first reactions in each supported language',()=>{
+test('eight public coaches have distinctive first reactions in each supported language',()=>{
  const expectations={mira:['Guardian of inner strength','Забота о себе — тоже форма смелости'],max:['Playful field coach and experimenter','Неудачная попытка — тоже разведка'],sofia:['Advocate of human dignity','Для меня искренность важнее удобного молчания'],alex:['Strategist and intellectual sparring partner','Хорошая стратегия начинается с правильного вопроса']}
  for(const [id,[title,ru]] of Object.entries(expectations)){
   for(const locale of ['en','ru','es']){
@@ -73,5 +73,6 @@ test('four contemporary coaches have distinctive first reactions in each support
   assert.equal(distressed.humorAllowed,false)
   assert.equal(distressed.metaphorAllowed,false)
  }
- for(const id of ['merlin','harry','genie','caesar'])assert.doesNotMatch(coachPersonalityBaseInstruction(id,'ru'),/DISTINCTIVE CHARACTER:/)
+ for(const id of ['merlin','harry','genie','caesar'])for(const locale of ['en','ru','es'])assert.match(coachPersonalityBaseInstruction(id,locale),/DISTINCTIVE CHARACTER:/)
+ for(const id of ['lea','noah','iris','ray'])assert.doesNotMatch(coachPersonalityBaseInstruction(id,'ru'),/DISTINCTIVE CHARACTER:/)
 })

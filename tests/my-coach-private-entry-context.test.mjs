@@ -42,7 +42,8 @@ test('account-bound entry projection is awaited before Play and kept out of prov
   assert.match(bootstrap,/accountId:id/)
   assert.match(bootstrap,/setGreetingIdentity\(\{status:'ready',[\s\S]*entryContext:value.entryContext/)
   assert.match(route,/readMyCoachGreetingIdentity\(config,actor,\{includeContext\}\)/)
-  assert.match(storage,/includeContext\?\{entryContext:projectCoachEntryContext/)
+  assert.match(storage,/const blocked=protocol&&!hasNewerDraft&&protocolMemoryBlocked\(await readProtocolMemoryBarriers\(db,actor,\[protocol\.id\]\),protocol\.id\)/)
+  assert.match(storage,/includeContext\?\{entryContext:blocked\?\{kind:'correction_pending'\}:projectCoachEntryContext\(protocol,hasNewerDraft\)/)
   const enter=ui.slice(ui.indexOf('function enterCoachingFromGreeting'),ui.indexOf('const motionPhase'))
   assert.match(enter,/if\(greetingIdentity.status==='loading'(?:\|\|entryMemoryGrant\?\.status==='loading')?(?:\|\|courseRunId)?\)return/)
   assert.doesNotMatch(enter,/loadPrivateRecall|captureBasicIntroduction/)
@@ -84,13 +85,26 @@ function simulateGreetingReads(){
 const ownerId='10000000-0000-4000-8000-000000000001'
 const nextRead=()=>new Promise(resolve=>setImmediate(resolve))
 
+test('an incomplete Cabinet registration never starts account memory or advertises saving',async()=>{
+  for(const onboardingState of ['new','deletion_requested',undefined]){
+    const state=simulateGreetingReads()
+    state.pending[0].resolve({account:{id:ownerId,onboardingState}})
+    await nextRead()
+    assert.equal(state.pending.length,1)
+    assert.equal(state.owner.current,null)
+    assert.deepEqual(state.ready,[false])
+    assert.equal(state.states.at(-1).status,'ready')
+    assert.equal(state.timers.size,0)
+  }
+})
+
 test('slow account verification and memory loading each get their own bounded timeout and retry',async()=>{
   const state=simulateGreetingReads()
   ;[...state.timers][0]()
   await nextRead()
   assert.equal(state.pending.length,2)
   assert.equal(state.pending[0].signal.aborted,true)
-  state.pending[1].resolve({account:{id:ownerId}})
+  state.pending[1].resolve({account:{id:ownerId,onboardingState:'active'}})
   await nextRead()
   assert.equal(state.pending[2].accountId,ownerId)
   assert.equal(state.emotionReleaseRef.current,null)
@@ -108,7 +122,7 @@ test('slow account verification and memory loading each get their own bounded ti
 
 test('greeting memory stops on account mismatch or unmount',async()=>{
   const changed=simulateGreetingReads()
-  changed.pending[0].resolve({account:{id:ownerId}})
+  changed.pending[0].resolve({account:{id:ownerId,onboardingState:'active'}})
   await nextRead()
   changed.pending[1].reject(Object.assign(Error('ACCOUNT_CHANGED'),{status:409}))
   await nextRead()
@@ -154,4 +168,43 @@ test('entry consent binds the approved provider, blocks Gemini Free, and discard
       sessionAccepted:true,priorSessions:true,providerSharing:true,
     }},
   }])
+})
+
+test('corrected memory shows a private notice without exposing old or corrected content in any locale',()=>{
+  const blocked={kind:'correction_pending',value:'Synthetic previous step',topic:'Synthetic focus',conclusions:'Synthetic conclusion',nextStep:'Synthetic next step'}
+  const notices=[]
+  for(const locale of ['en','ru','es']){
+    const notice=recall.privateCoachEntryText(blocked,locale)
+    assert.ok(notice.length>20)
+    assert.doesNotMatch(notice,/Synthetic/)
+    assert.equal(recall.privateCoachRecallText(blocked,locale),notice)
+    assert.equal(recall.coachReturningEntryRecall({
+      identity:{owner:'synthetic-owner',status:'ready',entryMemoryEnabled:true,entryContext:blocked},
+      grant:{owner:'synthetic-owner',status:'ready',provider:'groq',reviewedEntry:{provenance:'client_reviewed_dialogue',date:'2026-11-25T00:00:00Z',topic:'Synthetic focus',clientNextStep:'Synthetic next step'}},
+      owner:'synthetic-owner',provider:'groq',
+    },locale),'')
+    notices.push(notice)
+  }
+  assert.equal(new Set(notices).size,3)
+})
+
+test('a reviewed conclusion alone is a private anchor and requires matching permission to speak',()=>{
+ const owner='synthetic',provider='gemini_paid'
+ const entryContext=recall.projectCoachEntryContext({...reviewed,goal:'',clientNextStep:''},false)
+ assert.deepEqual(entryContext,{kind:'summary',value:reviewed.clientSummary})
+ const identity={status:'ready',owner,entryMemoryEnabled:true,entryContext}
+ const reviewedEntry={provenance:reviewed.provenance,date:reviewed.completedAt,clientConclusions:reviewed.clientSummary}
+ const grant={owner,status:'ready',provider,reviewedEntry}
+ for(const locale of ['ru','en','es']){
+  const text=recall.privateCoachEntryText(entryContext,locale)
+  assert.ok(text.includes(reviewed.clientSummary))
+  assert.ok(!text.includes('Synthetic raw transcript'))
+  const spoken=recall.coachReturningEntryRecall({owner,identity,grant,provider},locale)
+  assert.ok(spoken.includes(reviewed.clientSummary))
+  assert.doesNotMatch(spoken,/\?/)
+  for(const change of [{grant:null},{owner:'other'},{provider:'gemini_free'},{paused:true},
+    {grant:{...grant,reviewedEntry:{...reviewedEntry,clientConclusions:'other'}}}]){
+   assert.equal(recall.coachReturningEntryRecall({owner,identity,grant,provider,...change},locale),'')
+  }
+ }
 })

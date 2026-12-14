@@ -9,8 +9,8 @@ import { buildExplorerEntries } from '../lib/assessments/test-explorer.js'
 test('exactly 15 unique methodology metadata records and conservative commercial licence statuses', () => {
   assert.equal(PRIORITY_METHODS_2026.length, 15)
   assert.equal(new Set(PRIORITY_METHODS_2026.map((item) => item.key)).size, 15)
-  assert.deepEqual(PRIORITY_METHODS_RIGHTS_COUNTS, { open_reuse: 1, permission_required: 8, rights_review: 6 })
-  assert.equal(PRIORITY_METHODS_2026.find((item) => item.status === 'open_reuse').abbr, 'CFPB FWBS (10)')
+  assert.deepEqual(PRIORITY_METHODS_RIGHTS_COUNTS, { open_reuse: 2, permission_required: 8, rights_review: 5 })
+  assert.deepEqual(PRIORITY_METHODS_2026.filter(item=>item.status==='open_reuse').map(item=>item.key).sort(), ['cfpb-fwbs-10','gse-10'])
   for (const item of PRIORITY_METHODS_2026) {
     assert.ok(item.questions > 0 && item.questions <= 15, item.key)
     assert.ok(item.name.en && item.name.ru && item.topic.en && item.topic.ru, item.key)
@@ -43,7 +43,11 @@ test('research review cards do not add any startable definition, change old regi
   assert.ok(MIND_BODY_MONITOR_REGISTRY.length >= 154)
   assert.ok(MONITORING_CATALOG.filter((item)=>item.startable && item.rightsStatus==='cleared').length >= 137)
   const catalogKeys = new Set(MONITORING_CATALOG.map((item) => item.key))
-  for (const priority of PRIORITY_METHODS_2026) assert.equal(catalogKeys.has(priority.key), false, priority.key + ' is research metadata only')
+  for (const priority of PRIORITY_METHODS_2026) if(priority.key!=='gse-10') assert.equal(catalogKeys.has(priority.key), false, priority.key + ' is research metadata only')
+  const gse=MONITORING_CATALOG.find(item=>item.key==='gse-10')
+  assert.equal(PRIORITY_METHODS_2026.find(item=>item.key==='gse-10').status,'open_reuse')
+  assert.ok(gse?.startable&&gse.rightsStatus==='cleared'&&gse.instrumentLocale==='en'&&gse.explicitOptIn&&!gse.guestEligible&&!gse.starterEligible)
+  assert.equal(buildExplorerEntries({locale:'en',audience:'guest'}).find(item=>item.key==='gse-10').selectable,false)
   const entries = buildExplorerEntries({locale:'ru',audience:'account'})
   assert.ok(entries.find((item)=>item.key==='who-5' && !item.selectable))
   const jsx = await readFile('components/app/priority-methods-review.jsx','utf8')

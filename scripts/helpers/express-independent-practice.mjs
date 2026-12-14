@@ -1,12 +1,45 @@
 // Isolated browser acceptance only: no live audio, no production account, no external service.
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {expect} from '@playwright/test'
 import {expressSessionPractice} from '../../lib/coaching/express-relax-practice.mjs'
-import {expressRelaxExercisesHref} from '../../lib/coaching/express-relax-completion.mjs'
-export async function verifyExpressIndependentPractice(context,origin){
+import {expressRelaxExercisesHref,expressRelaxSessionHref} from '../../lib/coaching/express-relax-completion.mjs'
+export async function verifyExpressIndependentPractice(context,origin,ownerId,db){
+ assert.equal(process.env.HH_APP_TEST_RUNTIME,'isolated')
+ assert.ok(['127.0.0.1','localhost'].includes(new URL(origin).hostname))
+ // The isolated IA DB did not include the personal-page dependencies. Apply
+ // released owner-RLS migrations, never a mocked profile or production write.
+ for(const [table,file] of [
+  ['personal_videos','20261028161029_hh_account_personal_videos_private_20261028.sql'],
+  ['user_pages','20261113173500_universal_my_page_v1.sql'],
+ ]){
+  const {rows}=await db.query('select to_regclass($1) as relation',['app_private.'+table])
+  if(!rows[0].relation)await db.query(await readFile(new URL('../../supabase/migrations/'+file,import.meta.url),'utf8'))
+ }
+ const profile=await context.request.get(origin+'/api/app/my-page')
+ assert.equal(profile.status(),200,'Real isolated owner My Page API must be available before Daybook navigation')
+ assert.equal((await profile.json()).accountId,ownerId)
  const page=await context.newPage()
  try{
   await page.setViewportSize({width:390,height:844})
+  // A client-side Next Link retains the previous document's restrictive CSP.
+  // Test a real document navigation without starting any external voice.
+  const verifyEntry=async(path,selector,coachId)=>{
+   const response=await page.goto(origin+path,{waitUntil:'domcontentloaded'})
+   assert.equal(response.status(),200,path)
+   const link=page.locator(selector).first()
+   await expect(link).toBeVisible({timeout:30000})
+   await expect(link).toHaveAttribute('href',expressRelaxSessionHref('ru',coachId))
+   await page.evaluate(()=>{window.__hhExpressEntryOldDocument=true})
+   const destination=page.waitForRequest(req=>req.isNavigationRequest()&&req.frame()===page.mainFrame()&&new URL(req.url()).pathname==='/ru/coaching/sessions')
+   await link.click()
+   await destination
+   await expect(page.locator('[data-my-coach-greeting-gate="'+coachId+'"] [data-express-relax-entry]')).toBeVisible({timeout:30000})
+   assert.equal(await page.evaluate(()=>window.__hhExpressEntryOldDocument),undefined,'Express must start a fresh document with its own CSP')
+   assert.equal(new URL(page.url()).searchParams.get('expressRelax'),coachId)
+  }
+  await verifyEntry('/ru/my-page#daybook','[data-journey-coach="mira"] [data-journey-step="live"]','mira')
+  await verifyEntry('/ru/my-coach/programs/express-relax','[data-course-landing-start]','mira')
   for(const coachId of ['mira','max','harry','genie','alex','sofia','merlin']){
    const lang='ru',practicePlan=expressSessionPractice(lang,coachId)
    const response=await page.goto(origin+expressRelaxExercisesHref(lang,coachId),{waitUntil:'domcontentloaded'})

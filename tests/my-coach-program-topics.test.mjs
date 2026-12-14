@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {STANDARD_SCENARIO_GROUPS,STANDARD_SCENARIO_TOPICS,isStandardScenarioGroup} from '../lib/coaching/standard-scenario-public.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {COACH_PROGRAM_GROUPS,COACH_PROGRAM_SESSIONS,INTRODUCTORY_COACH_SESSION_ID,COACH_COURSE_SESSIONS,normalizeCoachCourseSessionId,coachCourseLiveInstruction,coachCourseFocusLabel} from '../lib/coaching/coach-course-journey.mjs'
@@ -8,10 +9,16 @@ import {coachEarlyExitDestination} from '../lib/coaching/coach-early-exit.mjs'
 import {safePageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
 import {resolvePrimaryCoachEntry} from '../lib/coach-course-session-progress.mjs'
 const load=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
-test('three programs match 4/8/4 course sessions; legacy 8 stay available',()=>{
- assert.deepEqual(COACH_PROGRAM_GROUPS.map(g=>[g.id,g.sessions.length]),[['clarity',4],['goal',8],['business',4]])
- assert.equal(COACH_COURSE_SESSIONS.length,8)
- assert.equal(new Set([...COACH_PROGRAM_SESSIONS,...COACH_COURSE_SESSIONS].map(s=>s.id)).size,24)
+test('legacy programs remain available and registered scenario editions extend the catalogue',()=>{
+ const legacyGroups=COACH_PROGRAM_GROUPS.filter(g=>!isStandardScenarioGroup(g.id))
+ // Keep each historical program contract, not a ceiling on all programs.
+ for(const [id,count] of [['clarity',4],['goal',8],['business',4]])assert.equal(legacyGroups.find(g=>g.id===id)?.sessions.length,count)
+ assert.deepEqual(COACH_PROGRAM_GROUPS.filter(g=>isStandardScenarioGroup(g.id)),STANDARD_SCENARIO_GROUPS)
+ assert.ok(COACH_COURSE_SESSIONS.length>=8)
+ const expected=[...legacyGroups.flatMap(g=>g.sessions),...STANDARD_SCENARIO_TOPICS].map(s=>s.id).sort()
+ assert.deepEqual(COACH_PROGRAM_SESSIONS.map(s=>s.id).sort(),expected)
+ const all=[...COACH_PROGRAM_SESSIONS,...COACH_COURSE_SESSIONS]
+ assert.equal(new Set(all.map(s=>s.id)).size,all.length)
  for(const group of COACH_PROGRAM_GROUPS)for(const item of group.sessions){
   assert.equal(normalizeCoachCourseSessionId(item.id),item.id)
   for(const lang of ['en','ru','es']){
@@ -42,7 +49,7 @@ test('topic modal is free until explicit item selection; topic is committed befo
  assert.match(gate,/data-coach-greeting-thematic[^\n]*setDialogMode\('sessions'\)/)
  assert.match(gate,/data-coach-greeting-courses[^\n]*setDialogMode\('courses'\)/)
  assert.match(gate,/accountId=\{accountSaving\?accountId:null\}/)
- assert.match(gate,/onClick=\{\(\)=>chooseSession\(item\.id\)\}/)
+ assert.match(gate,/onClick=\{event=>chooseSession\(item\.id,\{startVoice:nativeClarityEntry&&Boolean\(clarityCourseDay\(item\.id\)\)&&event\.nativeEvent\.isTrusted\}\)\}/)
  assert.doesNotMatch(gate.slice(gate.indexOf('function showTopics'),gate.indexOf('const label=')),/onStart|chooseSession|live-token/)
  const enter=page.slice(page.indexOf('function enterCoachingFromGreeting'),page.indexOf('const motionPhase='))
  assert.match(enter,/setSelectedCourseId\(id\)/)

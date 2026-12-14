@@ -46,7 +46,7 @@ function fixture({access='free'}={}){
  }}
  const transaction=async(_config,selected,work)=>{assert.equal(selected.id,actor.id);return work(db)}
  const quota=load('lib/app/coaching-free-day-quota.js',['assertFreeCoachingDayAvailable','directCoachingWindowActive'],{
-  AppError,isMyCoachProtocolId,transaction,COACHING_FREE_DAILY_SECONDS:2700,process:{env:{}}})
+  AppError,isMyCoachProtocolId,transaction,verifiedCoachingQuotaOwner:()=>false,COACHING_FREE_DAILY_SECONDS:2700,process:{env:{}}})
  const lockCourseOwner=async(db,selected)=>{
   if(!(await db.query('select status,onboarding_state from app.accounts where id=$1 for update',[selected.id])).rows[0])
    throw new AppError('ACCOUNT_UNAVAILABLE',403)

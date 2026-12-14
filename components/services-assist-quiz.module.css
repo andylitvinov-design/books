@@ -736,3 +736,7 @@
  }
  .programRoot .programScreen{width:100%;margin-inline:0;box-sizing:border-box}
 }
+
+/* The two navigation rows sit directly on the Academy-like dark canvas;
+   ProfileGoalConsole owns the separate cream content panel below them. */
+.programRoot .programScreen{background:transparent;border-radius:0;padding-top:3px}

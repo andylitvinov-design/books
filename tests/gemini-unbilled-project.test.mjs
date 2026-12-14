@@ -145,3 +145,28 @@ test('owner-native direct entry uses only the old Free API key and never imperso
  const {options}=setup(),strict=await authorizedAcquaintanceFreeProject(options)
  assert.equal(consumeNativeOwnerDirectAdmission(strict,{owner,program:'clarity'}),false)
 })
+
+
+test('native readiness reports fixed reasons with identical fail-closed admission for every program',async()=>{
+ const {nativeFreeProjectUnavailableReason,configuredCoachNativeFreeProject,authorizeNativeOwnerDirectFreeProject}=await import('../lib/coaching/gemini-unbilled-project.mjs')
+ const free='AQ.'+'f'.repeat(50),paid='AQ.'+'p'.repeat(50)
+ const env={HH_GEMINI_FREE_API_KEY:free,HH_GEMINI_API_KEY_Paid:paid,HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true',HH_MY_COACH_CLARITY_PUBLIC_LIVE_ENABLED:'true',HH_MY_COACH_ACQUAINTANCE_NATIVE_LIVE_ENABLED:'true'}
+ for(const program of ['anti-stress','clarity','acquaintance']){
+  assert.equal(nativeFreeProjectUnavailableReason(env,'CA',program),null)
+  assert.equal(configuredCoachNativeFreeProject(env,'CA',program).apiKey,free)
+  for(const [patch,country,reason] of [
+   [{HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'false'},'CA','feature_disabled'],
+   [{HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'false'},'CA','feature_disabled'],
+   [{HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'false'},'CA','feature_disabled'],
+   [{HH_GEMINI_FREE_API_KEY:undefined},'CA','free_key_unavailable'],
+   [{HH_GEMINI_FREE_API_KEY:'invalid'},'CA','free_key_unavailable'],
+   ...['HH_GEMINI_API_KEY_Paid','HH_GEMINI_API_KEY','HH_GEMINI_PAID_API_KEY'].map(alias=>[{[alias]:free},'CA','free_key_conflict']),
+   [{},null,'region_unknown'],[{},'FR','region_unavailable'],[{},'GB','region_unavailable'],[{},'CH','region_unavailable']
+  ]){
+   const blocked={...env,...patch}
+   assert.equal(nativeFreeProjectUnavailableReason(blocked,country,program),reason)
+   assert.equal(configuredCoachNativeFreeProject(blocked,country,program),null)
+   assert.throws(()=>authorizeNativeOwnerDirectFreeProject({env:blocked,country,program,owner:'owner'}),/ANTI_STRESS_NATIVE_UNAVAILABLE/)
+  }
+ }
+})

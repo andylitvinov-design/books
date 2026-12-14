@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BarChart3, BriefcaseBusiness, Star } from "lucide-react";
-import { StandaloneBusinessProgram } from "@/components/app/profile-space-dashboard";
-import { BusinessArtifactSlides } from "@/components/business-artifact-slides";
-import { PotentialProgram, potentialProgramCopy } from "@/components/potential-program";
+import { BarChart3, BriefcaseBusiness, Compass, Layers, Target } from "lucide-react";
+import { BusinessGoalBooking } from "./business-goal-booking";
+import { StandaloneBusinessProgram, StandalonePersonalGoalProgram } from "@/components/app/profile-space-dashboard";
 import { archivedTestimonialPosterFor, testimonialVideos } from "@/components/personal-testimonials";
 import { SiteVideoPlayer } from "@/components/site-video-player";
 import { PublicSiteHeader } from "@/components/public-site-header";
@@ -15,17 +14,15 @@ import { metadataBaseFor } from "@/data/site-metadata";
 import styles from "./page.module.css";
 
 const copy = {
-  en: { title: "Business Support", consulting: "Consulting", extra: "Extra Support", extraLead: "Additional tools and practical support for your business." },
-  ru: { title: "Поддержка бизнеса", consulting: "Консалтинг", extra: "Доп. поддержка", extraLead: "Дополнительные инструменты и форматы поддержки вашего бизнеса." },
-  es: { title: "Apoyo empresarial", consulting: "Consultoría", extra: "Apoyo adicional", extraLead: "Herramientas adicionales y apoyo práctico para tu negocio." },
+  en: { title: "Consulting", extraLead: "Business and personal goal consulting." },
+  ru: { title: "Консалтинг", extraLead: "Консалтинг для бизнеса и личных целей." },
+  es: { title: "Consultoría", extraLead: "Consultoría para objetivos empresariales y personales." },
 } as const;
 const formats = [
-  {id:"basic", title:"Basic", Icon:BriefcaseBusiness, tab:"consulting", query:"", image:"support-business-choice-photos-hd.webp",
+  {id:"basic", title:{en:"Business Goal",ru:"Бизнес-цель",es:"Meta empresarial"}, Icon:BriefcaseBusiness, tab:"consulting", query:"", image:"support-business-choice-photos-hd.webp",
     en:["8-session business program","Structure your direction, priorities and action plan."],ru:["8 сессий бизнес-программы","Направление, приоритеты и план действий."],es:["Programa empresarial de 8 sesiones","Define tu rumbo, prioridades y plan de acción."]},
-  {id:"advanced", title:"Pro", Icon:BarChart3, tab:"advanced", query:"?tab=advanced", image:"distance-homeopathy.webp",
-    en:[potentialProgramCopy.en.title,potentialProgramCopy.en.intro],ru:[potentialProgramCopy.ru.title,potentialProgramCopy.ru.intro],es:[potentialProgramCopy.es.title,potentialProgramCopy.es.intro]},
-  {id:"pro", title:"Extra", Icon:Star, tab:"extra-support", query:"?tab=extra-support", image:"tao-fu-balance.webp",
-    en:["Artifacts for business","Four traditions for growth, goals, obstacles and business connections."],ru:["Артефакты для бизнеса","Четыре традиции: развитие, цели, препятствия и деловые связи."],es:["Artefactos para negocios","Cuatro tradiciones: crecimiento, objetivos, obstáculos y contactos comerciales."]},
+  {id:"advanced", title:{en:"Personal Goal",ru:"Личная цель",es:"Meta personal"}, Icon:Target, tab:"personal-goal", query:"?tab=personal-goal", image:"my-page-mountain-sunrise.webp",
+    en:["8 Sessions — Goal Program","Situation review, clarity, action and progress."],ru:["8 сессий — программа к цели","Анализ ситуации, ясность, план и движение к цели."],es:["8 sesiones — programa de metas","Revisión de la situación, claridad, acción y progreso."]},
 ] as const;
 type BusinessFormat = typeof formats[number]["id"];
 const formatCopy = {
@@ -34,17 +31,29 @@ const formatCopy = {
   es:{title:"Programa de crecimiento empresarial",intro:"Elige el nivel de apoyo para tus objetivos empresariales.",choose:"Elige tu formato",request:"Solicitar detalles"},
 } as const;
 
-function BusinessFormatOverview({locale,format}: {locale:PublicLocale;format:BusinessFormat}) {
-  const t=formatCopy[locale], href="/"+locale+"/business";
-  return <section className={styles.formatOverview} data-business-format-overview aria-label={t.choose}>
-    <h2>{t.choose}</h2>
-    <div className={styles.formatCards}>
-      {formats.map(item=><Link key={item.id} href={href+item.query} prefetch={false} data-business-format-card={item.id} aria-current={format===item.id?"page":undefined} className={styles.formatCard}>
-        <span className={styles.formatPhoto} data-business-format-art={item.id} style={{backgroundImage:"url(/images/holistic-house/"+item.image+")"}} aria-hidden="true"/>
-        <span className={styles.formatCopy}><strong>{item.title}</strong><b>{item[locale][0]}</b><small>{item[locale][1]}</small></span>
-        <ArrowRight size={21} aria-hidden="true"/>
-      </Link>)}
-    </div>
+const businessViews = [
+  {id:"summary",en:"Overview",ru:"Кратко",es:"Resumen"},
+  {id:"details",en:"Details",ru:"Подробно",es:"Detalles"},
+  {id:"book",en:"Book",ru:"Записаться",es:"Reservar"},
+] as const;
+const benefits = {
+  en:{title:"What the program offers",items:[["Strategy","A clear plan for growth"],["Resources","Team, energy and opportunities"],["Decisions","Explore obstacles and constraints"],["Results","Practical steps and measurable progress"]]},
+  ru:{title:"Что даст программа",items:[["Стратегия","Чёткий план роста и развития"],["Ресурсы","Команда, энергия и возможности"],["Решения","Работа с блоками и ограничениями"],["Результат","Практические шаги и измеримый прогресс"]]},
+  es:{title:"Qué ofrece el programa",items:[["Estrategia","Un plan claro de crecimiento"],["Recursos","Equipo, energía y oportunidades"],["Decisiones","Explora obstáculos y límites"],["Resultados","Pasos prácticos y progreso medible"]]},
+} as const;
+
+function BusinessBenefits({locale}:{locale:PublicLocale}) {
+  const t=benefits[locale];
+  const icons=[BarChart3,Layers,Compass,Target];
+  return <section className={styles.benefits} data-business-benefits aria-labelledby="business-benefits-title">
+    <h2 id="business-benefits-title">{t.title}</h2>
+    <div className={styles.benefitGrid}>{t.items.map(([title,description],index)=>{
+      const Icon=icons[index];
+      return <article className={styles.benefitCard} key={title}><Icon size={25} aria-hidden="true"/><h3>{title}</h3><p>{description}</p></article>;
+    })}</div>
+    <Link className={styles.detailsLink} href={"/"+locale+"/business?view=details"} prefetch={false} data-business-view-details>
+      {{en:"Explore all 8 sessions",ru:"Подробнее: все 8 сессий",es:"Explorar las 8 sesiones"}[locale]}
+    </Link>
   </section>;
 }
 
@@ -68,7 +77,7 @@ function BusinessVideoTestimonials({ locale }: { locale: PublicLocale }) {
   </section>;
 }
 
-type Props = { params: Promise<{ locale: string }>; searchParams?: Promise<{ tab?: string | string[] }> };
+type Props = { params: Promise<{ locale: string }>; searchParams?: Promise<{ tab?: string | string[]; tradition?: string | string[]; view?: string | string[] }> };
 function isLocale(value: string): value is PublicLocale { return value === "en" || value === "ru" || value === "es"; }
 export function generateStaticParams() { return publicLocales.map(locale => ({ locale })); }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -82,25 +91,34 @@ export default async function BusinessPage({ params, searchParams }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const query = await searchParams;
-  const format: BusinessFormat = query?.tab === "advanced" ? "advanced" : query?.tab === "extra-support" || query?.tab === "extra" || query?.tab === "pro" ? "pro" : "basic";
-  const extra = format === "pro";
+  const format: BusinessFormat = query?.tab === "personal-goal" || query?.tab === "advanced" ? "advanced" : "basic";
   const ft = formatCopy[locale];
-  const t = copy[locale], href = "/" + locale + "/business";
-  return <main className={styles.page} lang={locale} data-business-landing data-business-active-tab={format==="advanced"?"advanced":extra?"extra-support":"consulting"} data-business-format={format}>
+  const businessView = query?.view === "details" || query?.view === "book" ? query.view : "summary";
+  const href = "/" + locale + "/business";
+  const tradition = query?.tradition === "greek" || query?.tradition === "egyptian" || query?.tradition === "talisman" ? query.tradition : "about";
+  const traditions = [{id:"about",en:"About",ru:"О программе",es:"Acerca de"},{id:"greek",en:"Greek",ru:"Греческая",es:"Griega"},{id:"egyptian",en:"Egyptian",ru:"Египетская",es:"Egipcia"},{id:"talisman",en:"Talisman",ru:"Талисман",es:"Talismán"}] as const;
+  const topTabs = <nav className={styles.tabs} aria-label={ft.choose} data-business-top-tabs>
+    {formats.map(({id,title,Icon,tab,query})=><Link key={id} href={href+query} data-business-tab={tab} data-business-format-tab={id} aria-current={format===id?"page":undefined} prefetch={false}><Icon size={24} aria-hidden="true"/>{title[locale]}</Link>)}
+  </nav>;
+  return <main className={styles.page} lang={locale} data-business-landing data-business-active-tab={format==="advanced"?"personal-goal":"consulting"} data-business-format={format} data-business-view={format==="basic"?businessView:undefined}>
     <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
     <div className={supportStyles.root + " " + supportStyles.programRoot + " " + styles.shell}>
-      <SupportBrandBar locale={locale} destination="business" extraSupport={extra} businessAdvanced={format==="advanced"} />
+      <SupportBrandBar locale={locale} destination="business" businessAdvanced={format==="advanced"} />
+      <div className={styles.goalNav} data-personal-goal-top-nav={format==="advanced"?true:undefined} data-business-goal-top-nav={format==="basic"?true:undefined}>
+        {topTabs}
+        {format==="advanced"?<nav className={styles.tabs+" "+styles.traditionTabs} aria-label={{en:"Personal goal program",ru:"Программа личной цели",es:"Programa de meta personal"}[locale]} data-personal-goal-tradition-tabs>
+          {traditions.map(item=><Link key={item.id} href={href+"?tab=personal-goal"+(item.id==="about"?"":"&tradition="+item.id)} data-personal-goal-tradition={item.id} aria-current={tradition===item.id?"page":undefined} prefetch={false}>{item[locale]}</Link>)}
+        </nav>:<nav className={styles.tabs+" "+styles.businessViewTabs} data-business-view-tabs aria-label={{en:"Business program",ru:"Бизнес-программа",es:"Programa empresarial"}[locale]}>
+          {businessViews.map(item=><Link key={item.id} href={href+(item.id==="summary"?"":"?view="+item.id)} data-business-view-tab={item.id} aria-current={businessView===item.id?"page":undefined} prefetch={false}>{item[locale]}</Link>)}
+        </nav>}
+      </div>
       <div className={supportStyles.programScreen + " " + styles.paper} data-business-program-screen>
-      <nav className={styles.tabs} aria-label={ft.choose} data-business-top-tabs>
-        {formats.map(({id,title,Icon,tab,query})=><Link key={id} href={href+query} data-business-tab={tab} data-business-format-tab={id} aria-current={format===id?"page":undefined} prefetch={false}><Icon size={24} aria-hidden="true"/>{title}</Link>)}
-      </nav>
-      <StandaloneBusinessProgram locale={locale} businessFormat={format}
-        formatTitle={format==="advanced"?potentialProgramCopy[locale].title:extra?formats[2][locale][0]:ft.title} formatIntro={format==="advanced"?potentialProgramCopy[locale].intro:extra?formats[2][locale][1]:ft.intro} formatRequest={ft.request}
-        businessOverview={format==="basic"?<BusinessFormatOverview locale={locale} format={format}/>:null}
-        businessSupplement={format==="advanced"?<PotentialProgram locale={locale}/>:extra?<section data-business-extra-support aria-label={t.extra}>
-          <BusinessArtifactSlides locale={locale} />
-        </section>:null}/>
-      {format==="basic" && <BusinessVideoTestimonials locale={locale}/>}
+      {format==="basic" ? businessView==="book"?<BusinessGoalBooking locale={locale}/>:<>
+        <StandaloneBusinessProgram locale={locale} businessFormat="basic" businessView={businessView}
+          formatTitle={ft.title} formatIntro={ft.intro} formatRequest={ft.request}
+          businessOverview={businessView==="summary"?<BusinessBenefits locale={locale}/>:null}/>
+        {businessView==="details"&&<BusinessVideoTestimonials locale={locale}/>}
+      </> : <StandalonePersonalGoalProgram locale={locale} goalTradition={tradition}/>} 
       </div>
     </div>
   </main>;

@@ -29,6 +29,23 @@ test('owner journal projection of all 35 scope templates is private, version-pin
   assert.equal(isCoachFormatJournalSource({...row,tags:[]}),true)
  }
 })
+test('clarification persists in the strict owner projection for all authored scopes',()=>{
+ for(const t of coachFormatDraftTemplates())for(const locale of ['ru','en','es']){
+  const b=bFor(t,locale);let cp=createCoachFormatCheckpoint(b),seq=0
+  const step=(type,extra)=>{cp=advanceCoachFormatCheckpoint(cp,b,{id:'repair'+(++seq),type,expectedRevision:cp.revision,sessionId:b.protocolId,courseSessionId:b.sessionId,coachId:b.coachId,fieldId:'topic_consent',...extra})}
+  const record=()=>{const v=coachFormatCheckpointView(cp,b);return {id,revision:cp.revision+1,text:coachFormatJournalText(v),tags:[COACH_FORMAT_JOURNAL_TAG],kind:'note',locale,goalId:null,coachFormatProtocol:v}}
+  const invalid='UNREVIEWED SYNTHETIC ANSWER'
+  for(let n=1;n<=2;n++){
+   step('issue',{questionId:'q'+n});step('delivery',{questionId:'q'+n,deliveryId:'d'+n,final:true})
+   step('answer',{questionId:'q'+n,deliveryId:'d'+n,turnId:'t'+n,final:true,text:invalid,recognitionUncertain:true})
+   const view=readCoachFormatJournalView(record())
+   assert.ok(view);assert.equal(view.next.phase,'clarify');assert.equal(view.fields[0].status,'needs_confirmation')
+   assert.equal(Object.hasOwn(view.fields[0],'value'),false)
+   assert.doesNotMatch(JSON.stringify(view),/FIELD_REPAIR|guidance|UNREVIEWED SYNTHETIC ANSWER/)
+   assert.equal(readCoachFormatJournalView(record(),{...view,next:{...view.next,repair:{guidance:'bad'}}}),null)
+  }
+ }
+})
 test('generic journal cannot write or hand off the reserved record; repository requires actual admission and server ACK',()=>{
  const server=readFileSync(new URL('../lib/app/coach-format-journal-repository-core.mjs',import.meta.url),'utf8')
  const journal=readFileSync(new URL('../lib/app/daybook-journal.js',import.meta.url),'utf8')
@@ -80,16 +97,32 @@ test('encrypted repository transaction: admitted pin, exact revision, server-der
  staleWrite=true;await assert.rejects(repository.step(actor,binding,{expectedRevision:1,event:delivery}));staleWrite=false
  assert.equal((await repository.read(actor,binding)).revision,1)
  assert.equal((await repository.step(actor,binding,{expectedRevision:1,event:delivery})).revision,2)
- const candidate=await repository.step(actor,binding,{expectedRevision:2,event:event(2,'answer','answer',{questionId:'q',deliveryId:'d',turnId:'t',final:true,text:'Да'})})
+ const repairEvent=event(2,'bad','answer',{questionId:'q',deliveryId:'d',turnId:'bad-turn',final:true,text:'UNREVIEWED SYNTHETIC ANSWER',recognitionUncertain:true})
+ const repaired=await repository.step(actor,binding,{expectedRevision:2,event:repairEvent})
+ assert.equal(repaired.next.phase,'clarify');assert.equal(repaired.fields[0].status,'needs_confirmation');assert.equal(row.revision,4)
+ assert.deepEqual(await repository.step(actor,binding,{expectedRevision:2,event:repairEvent}),repaired)
+ const resumed=await repository.readRuntime(actor,binding)
+ assert.deepEqual(resumed.view,repaired);assert.equal(resumed.director.revision,3)
+ assert.equal(resumed.director.action,'clarify');assert.equal(resumed.director.fieldId,'topic_consent')
+ assert.equal(resumed.resume.action,'request_fresh_readiness');assert.equal(resumed.resume.mayStartPractice,false)
+ assert.doesNotMatch(JSON.stringify(resumed),/UNREVIEWED SYNTHETIC ANSWER/)
+ assert.doesNotMatch(JSON.stringify(resumed.view),/FIELD_REPAIR|guidance/)
+ allowed=false;await assert.rejects(repository.readRuntime(actor,binding),/RUN_NOT_ADMITTED/);allowed=true
+ await repository.step(actor,binding,{expectedRevision:3,event:event(3,'retry-question','issue',{questionId:'q2'})})
+ await repository.step(actor,binding,{expectedRevision:4,event:event(4,'retry-delivery','delivery',{questionId:'q2',deliveryId:'d2',final:true})})
+ const candidate=await repository.step(actor,binding,{expectedRevision:5,event:event(5,'answer','answer',{questionId:'q2',deliveryId:'d2',turnId:'t',final:true,text:'Да'})})
  assert.equal(candidate.fields[0].status,'awaiting_save');assert.equal(candidate.fields[0].value,undefined)
- const acknowledged=await repository.acknowledge(actor,binding,{expectedRevision:3,eventId:'ack'})
- assert.equal(acknowledged.fields[0].value,'accepted');assert.equal(row.revision,5)
- assert.deepEqual(await repository.acknowledge(actor,binding,{expectedRevision:3,eventId:'ack'}),acknowledged)
+ const acknowledged=await repository.acknowledge(actor,binding,{expectedRevision:6,eventId:'ack'})
+ assert.equal(acknowledged.fields[0].value,'accepted');assert.equal(row.revision,8)
+ assert.deepEqual(await repository.acknowledge(actor,binding,{expectedRevision:6,eventId:'ack'}),acknowledged)
+ assert.equal((await repository.readRuntime(actor,binding)).director,null)
  assert.equal(acknowledged.courseCompletionVerified,false)
  assert.equal(Object.hasOwn(acknowledged,'events'),false)
  const payload=openSealed(row.payload_ciphertext,{accountId:actor.id,recordId:binding.protocolId,field:'daybook.entry'},config)
- assert.equal(payload.coachFormatCheckpoint.events.length,4)
- assert.equal(payload.coachFormatCheckpoint.events[3].durableRevision,4)
+ assert.equal(payload.coachFormatCheckpoint.events.length,7)
+ assert.equal(payload.coachFormatCheckpoint.events[6].durableRevision,7)
+ assert.equal(payload.coachFormatCheckpoint.events[2].text,'UNREVIEWED SYNTHETIC ANSWER')
+ assert.doesNotMatch(JSON.stringify(payload.coachFormatView),/UNREVIEWED SYNTHETIC ANSWER|FIELD_REPAIR|guidance/)
  assert.equal(payload.coachFormatView.fields[0].value,'accepted')
  assert.throws(()=>openSealed(row.payload_ciphertext,{accountId:'44444444-4444-4444-8444-444444444444',recordId:binding.protocolId,field:'daybook.entry'},config))
 })

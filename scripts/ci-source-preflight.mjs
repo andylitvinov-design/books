@@ -187,7 +187,26 @@ function checkSyntax(paths) {
     findings.push(...checkJavascriptSyntax(paths).slice(0, MAX_FINDINGS - findings.length));
   return findings;
 }
-function checkTypes() {
+// Next 15.5.21 uses distDir/cache/.tsbuildinfo for its incremental program.
+// Share that exact path only on the reviewed normal Core build configuration.
+// This changes the location of compiler metadata, NOT which diagnostics run.
+// Keep full standalone tsc (including tests Next ignores) and full Next typing.
+export function typecheckBuildInfoPath({eventName,route,ciOnly,nextVersion,nextConfig,tsconfig,paths}={}) {
+  const fallback='tsconfig.tsbuildinfo';
+  if(eventName!=='pull_request'||!['CORE','FULL'].includes(route)||ciOnly!=='false'||
+    nextVersion!=='15.5.21'||typeof nextConfig!=='string'||
+    !nextConfig.includes('export default nextConfig;')||
+    /ignoreBuildErrors|\b(?:distDir|tsconfigPath|typescript)\s*:/.test(nextConfig)||
+    !Array.isArray(paths)||!paths.length||paths.some(p=>typeof p!=='string'||
+      /^(?:package(?:-lock)?\.json|next(?:-env\.d\.ts|\.config\.[^/]+)|(?:tsconfig|jsconfig)(?:\.[^/]*)?\.json|\.github\/|lib\/ci\/|scripts\/ci-|tests\/ci-)/.test(p)))return fallback;
+  const options=tsconfig?.compilerOptions;
+  if(!options||options.incremental!==true||options.noEmit!==true||
+    options.composite===true||options.tsBuildInfoFile||options.emitDeclarationOnly||
+    options.declarationMap||tsconfig.extends||tsconfig.references||
+    !Array.isArray(tsconfig.include)||!tsconfig.include.includes('.next/types/**/*.ts'))return fallback;
+  return '.next/cache/.tsbuildinfo';
+}
+function checkTypes({paths,nextConfig,fullTypes,deferTypesToNext}={}) {
   // Next 15.5+ must generate route helpers before tsc on fresh checkouts.
   const next=resolve('node_modules','.bin',process.platform==='win32'?'next.cmd':'next');
   const generated=run(next,['typegen'],90000);
@@ -200,7 +219,20 @@ function checkTypes() {
   // Reuse only TypeScript's validated incremental graph; compiler still
   // rechecks changed inputs, and Next always re-typechecks the exact PR merge.
   // A missing/stale/corrupt cache never becomes a pass-through gate.
-  const r=run(tsc,['--noEmit','--incremental','--tsBuildInfoFile','tsconfig.tsbuildinfo','--pretty','false']);
+  let cacheFile='tsconfig.tsbuildinfo';
+  if(!fullTypes&&deferTypesToNext)try{
+    cacheFile=typecheckBuildInfoPath({
+      eventName:process.env.GITHUB_EVENT_NAME,route:process.env.HH_PREFLIGHT_ROUTE,
+      ciOnly:process.env.HH_PREFLIGHT_CI_ONLY,paths,nextConfig,
+      nextVersion:JSON.parse(readFileSync('node_modules/next/package.json','utf8')).version,
+      tsconfig:JSON.parse(readFileSync('tsconfig.json','utf8')),
+    });
+    if(cacheFile!== 'tsconfig.tsbuildinfo')mkdirSync(dirname(cacheFile),{recursive:true});
+  }catch{cacheFile='tsconfig.tsbuildinfo';}
+  if(cacheFile!== 'tsconfig.tsbuildinfo')console.log('HH_CORE_TYPECHECK_SHARED_GRAPH: '+cacheFile);
+  const r=cacheFile=== 'tsconfig.tsbuildinfo'
+    ?run(tsc,['--noEmit','--incremental','--tsBuildInfoFile','tsconfig.tsbuildinfo','--pretty','false'])
+    :run(tsc,['--noEmit','--incremental','--tsBuildInfoFile',cacheFile,'--pretty','false']);
   if (r.ok) return [];
   const findings=parseTypescriptDiagnostics(r.output);
   if (findings.length) return findings;
@@ -237,7 +269,7 @@ function main() {
       verifiedAdditiveTypeRegistration(base,paths),
   });
   const typechecked=fullTypes||(!typecheckDelegated&&impactsTypes(paths));
-  if(!findings.length&&typechecked) findings.push(...checkTypes());
+  if(!findings.length&&typechecked) findings.push(...checkTypes({paths,nextConfig,fullTypes,deferTypesToNext}));
   const report=formatReport(paths,findings,typechecked,typecheckDelegated);
   if(process.env.HH_PREFLIGHT_REPORT) {
     const file=resolve(process.env.HH_PREFLIGHT_REPORT);

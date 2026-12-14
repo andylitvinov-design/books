@@ -1,6 +1,8 @@
 'use client'
 import Link from 'next/link'
 import ProtocolClientCorrection from './protocol-client-correction'
+import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
+import {readNativeProtocolPageJournal} from '@/lib/coaching/native-protocol-page.mjs'
 import {nativeCourseSessionIds,nativeArchiveProgram,readNativeGenericTags,nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
 import {nativeRehearsalProtocolSpec} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {readNativeGenericCheckpoint} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
@@ -45,6 +47,7 @@ export default function NativeCourseCheckpointArchive({locale='en',accountId,pro
     <summary>{t.course} {ids.indexOf(id)+1} · {scope.coachId} · {status} · {note.localDay}{label?' · '+label:''}</summary>
     {remaining!==null&&<p>{({ru:'Оставшееся время',en:'Remaining time',es:'Tiempo restante'})[lang]}: {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</p>}
     <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{note.text}</p>
+    {readNativeProtocolPageJournal(note)&&protocolPageHref(lang,note.id)&&<Link href={protocolPageHref(lang,note.id)} prefetch={false}>{({ru:'Открыть протокол',en:'Open protocol',es:'Abrir protocolo'})[lang]}</Link>}
     {accountId&&<ProtocolClientCorrection key={accountId+':'+note.id} accountId={accountId} protocolId={note.id} locale={lang}/>}
     {lang!=='es'&&<Link href={href} prefetch={false}>{t.open}</Link>}
    </details>

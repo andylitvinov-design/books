@@ -1,3 +1,7 @@
+import './coach-editorial-recording.test.mjs'
+import {parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
+import {getCoachModulePackage} from '../lib/coaching/coach-modules/public-index.mjs'
+import {coachModuleGreetingIdentity,isModuleGreetingVersion} from '../lib/coaching/coach-modules/recorded-greeting.mjs'
 import './my-coach-greeting-mp3-store.test.mjs'
 import test from 'node:test'
 import {coachIntroAudioPath,coachSessionOpeningAudioPath,startDirectCoachIntroAudio} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
@@ -16,6 +20,9 @@ import {isMp3Bytes,readSavedCoachGreeting,saveCoachGreetingOnce} from '../lib/co
 import {coachOpeningRecordingLine} from '../lib/coaching/coach-opening-revisions.mjs'
 import {mayRenderPublicGeminiAudio} from '../lib/coaching/gemini-public-audio-regions.mjs'
 
+// Legacy short recordings remain a separate, fixed archive contract.
+const legacyRecordedIds=COACH_OPENING_PUBLIC_IDS.filter(id=>getCoachModulePackage(id)?.kind!=='new')
+assert.deepEqual([...legacyRecordedIds].sort(),['alex','caesar','genie','harry','max','merlin','mira','sofia'])
 const source=readFileSync(new URL('../app/api/coaching/intro/[locale]/[coach]/route.js',import.meta.url),'utf8')
 const config={supabaseUrl:'https://test.supabase.co',secretKey:'sb_secret_test'}
 const free={HH_GEMINI_FREE_API_KEY:'AIza'+'A'.repeat(35),
@@ -59,7 +66,7 @@ function harness({env=free,lookupError=false,writeError=false,synthError=false}=
     if(range)return new Response(null,{status:416,headers:{'Content-Range':`bytes */${audio.length}`}})
     return new Response(audio,{headers:{'Content-Type':'audio/mpeg','Content-Length':String(audio.length)}})
   }
-  const deps={NextResponse:Response,URL,Buffer,AbortSignal,process:{env},
+  const deps={parseEditorialCoachArchivePath,getCoachModulePackage,coachModuleGreetingIdentity,isModuleGreetingVersion,NextResponse:Response,URL,Buffer,AbortSignal,process:{env},
     getAppConfig:()=>config,consumeRate:async(_c,bucket,limit,seconds)=>rates.push({bucket,limit,seconds}),
     safeError:error=>({code:error.code||'INTERNAL_ERROR',status:error.status||500}),AppError,
     getCoachPresentation,coachOpeningIntro,coachSessionOpeningLine,coachSpokenText,coachOpeningRecordingLine,
@@ -101,7 +108,7 @@ test('real PCM WAV becomes a decodable MP3 with non-silent samples and full dura
 
 test('all eight public coaches record their selected RU/EN voice and replay identical saved bytes',async()=>{
   const h=harness()
-  for(const locale of ['ru','en'])for(const id of COACH_OPENING_PUBLIC_IDS){
+  for(const locale of ['ru','en'])for(const id of legacyRecordedIds){
     const canonical=new Request('https://holistichouse.vercel.app'+coachIntroAudioPath(id,locale))
     const first=await h.GET(canonical)
     assert.equal(first.status,200,id+'/'+locale)
@@ -264,7 +271,7 @@ test('Russian Alex and Max record new immutable v4 tracks while old v2 retains h
 
 test('short in-session audio is cached separately, uses the approved voice and never replays the biography',async()=>{
   const h=harness()
-  for(const id of COACH_OPENING_PUBLIC_IDS)for(const locale of ['ru','en']){
+  for(const id of legacyRecordedIds)for(const locale of ['ru','en']){
     const path=coachSessionOpeningAudioPath(id,locale)
     const version=id==='merlin'&&locale==='ru'?11:7
     assert.equal(path,'/api/coaching/intro/'+locale+'/'+id+'?v='+version)
@@ -289,17 +296,17 @@ test('short in-session audio is cached separately, uses the approved voice and n
 
 test('all eight missing approved greetings never substitute a different provider',async()=>{
   const h=harness({env:{}})
-  for(const id of COACH_OPENING_PUBLIC_IDS)for(const locale of ['ru','en']){
+  for(const id of legacyRecordedIds)for(const locale of ['ru','en']){
     const response=await h.GET(new Request('https://holistichouse.vercel.app'+coachIntroAudioPath(id,locale)))
     assert.equal(response.status,503,id+'/'+locale)
   }
   assert.equal(h.fishCalls,0)
 })
 
-test('all eight session openings are distinct, short and do not re-introduce the character',()=>{
+test('all admitted session openings are distinct, short and do not re-introduce the character',()=>{
  for(const locale of ['ru','en','es']){
    const lines=COACH_OPENING_PUBLIC_IDS.map(id=>coachSessionOpeningLine(id,locale))
-   assert.equal(new Set(lines).size,8)
+   assert.equal(new Set(lines).size,COACH_OPENING_PUBLIC_IDS.length)
    for(const line of lines){assert.ok(line.length<110);assert.equal((line.match(/\?/g)||[]).length,1)}
  }
  const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
@@ -431,4 +438,105 @@ test('Russian Merlin greeting and all three opening revisions use Algieba withou
  }
  assert.deepEqual(h.objects.get('v2/ru/merlin.mp3'),original)
  assert.equal(h.fishCalls,0)
+})
+
+
+test('Carmen v15 remains a fixed RU/EN Despina recording after voice admission',async()=>{
+ const h=harness({env:{...free,VERCEL:'1'}})
+ for(const locale of ['ru','en']){
+  const path=coachIntroAudioPath('carmen',locale)
+  assert.equal(path,'/api/coaching/intro/'+locale+'/carmen?v=15')
+  const req=()=>new Request('https://holistichouse.vercel.app'+path,{headers:{'x-vercel-ip-country':'CA'}})
+  const archive=await h.GET(new Request(req().url+'&archive=1'));assert.equal(archive.status,404)
+  const before=h.syntheses.length
+  const first=await h.GET(req());assert.equal(first.status,200);assert.equal(h.syntheses.length,before+1)
+  assert.equal(h.syntheses.at(-1).voiceName,'Despina');assert.equal(h.syntheses.at(-1).text,getCoachPresentation('carmen',locale).text)
+  const replay=await h.GET(req());assert.equal(replay.status,200);assert.equal(h.syntheses.length,before+1)
+  assert.deepEqual(Buffer.from(await first.arrayBuffer()),Buffer.from(await replay.arrayBuffer()))
+ }
+ assert.ok(COACH_OPENING_PUBLIC_IDS.includes('carmen'))
+ assert.equal(coachIntroAudioPath('carmen','es'),null)
+ const unsupported=await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/es/carmen?v=15'));assert.equal(unsupported.status,400)
+ const wrong=await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/mira?v=15'));assert.equal(wrong.status,400)
+ const old=await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/carmen?v=2'));assert.equal(old.status,400)
+ const blocked=harness({env:{...free,VERCEL:'1'}});assert.equal((await blocked.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/carmen?v=15',{headers:{'x-vercel-ip-country':'DE'}}))).status,503);assert.equal(blocked.syntheses.length,0)
+})
+
+
+test('Cleopatra v16 records fixed RU/EN Callirrhoe only, with immutable replay after voice admission',async()=>{
+ const h=harness({env:{...free,VERCEL:'1'}})
+ for(const locale of ['ru','en']){
+  const path=coachIntroAudioPath('cleopatra',locale)
+  assert.equal(path,'/api/coaching/intro/'+locale+'/cleopatra?v=16')
+  const req=()=>new Request('https://holistichouse.vercel.app'+path,{headers:{'x-vercel-ip-country':'CA'}})
+  assert.equal((await h.GET(new Request(req().url+'&archive=1'))).status,404)
+  const before=h.syntheses.length
+  const first=await h.GET(req());assert.equal(first.status,200);assert.equal(h.syntheses.length,before+1)
+  assert.equal(h.syntheses.at(-1).voiceName,'Callirrhoe');assert.equal(h.syntheses.at(-1).text,getCoachPresentation('cleopatra',locale).text)
+  const replay=await h.GET(req());assert.equal(replay.status,200);assert.equal(h.syntheses.length,before+1)
+  assert.deepEqual(Buffer.from(await first.arrayBuffer()),Buffer.from(await replay.arrayBuffer()))
+  assert.ok(h.objects.has('v16/'+locale+'/cleopatra.mp3'))
+  const input={provider:'gemini_tts_free',personaId:'cleopatra',locale,voiceName:'Callirrhoe',text:getCoachPresentation('cleopatra',locale).text,voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true}
+  assert.equal(normalizeGeminiCoachTtsInput(input).voiceName,'Callirrhoe')
+  assert.throws(()=>normalizeGeminiCoachTtsInput({...input,voiceConsent:false}),/GEMINI_COACH_TTS_INVALID/)
+  assert.throws(()=>normalizeGeminiCoachTtsInput({...input,voiceName:'Kore'},{preserveRecordedVoice:true}),/GEMINI_COACH_TTS_INVALID/)
+ }
+ assert.ok(COACH_OPENING_PUBLIC_IDS.includes('cleopatra'))
+ assert.equal(coachIntroAudioPath('cleopatra','es'),null)
+ assert.equal((await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/es/cleopatra?v=16'))).status,400)
+ assert.equal((await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/mira?v=16'))).status,400)
+ assert.equal((await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/cleopatra?v=15'))).status,400)
+ const blocked=harness({env:{...free,VERCEL:'1'}})
+ assert.equal((await blocked.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/cleopatra?v=16',{headers:{'x-vercel-ip-country':'DE'}}))).status,503)
+ assert.equal(blocked.syntheses.length,0)
+ assert.equal(h.fishCalls,0)
+})
+
+test('editorial path aliases serve only exact immutable archived recordings, including proxy queries and ranges',async()=>{
+ const origin='https://holistichouse.vercel.app'
+ const mp3=await encodedFixture()
+ const h=harness({env:{}})
+ for(const [id,version] of [['carmen','v15'],['cleopatra','v16']])for(const locale of ['ru','en']){
+  const path='/api/coaching/intro/'+locale+'/'+id+'-'+version
+  assert.equal((await h.GET(new Request(origin+path))).status,404)
+  h.objects.set(version+'/'+locale+'/'+id+'.mp3',mp3)
+  for(const suffix of ['', '?proxy=1&v=2&text=ignored', '/']){
+   const response=await h.GET(new Request(origin+path+suffix))
+   assert.equal(response.status,200)
+   assert.equal(response.headers.get('content-type'),'audio/mpeg')
+   assert.equal(response.headers.get('accept-ranges'),'bytes')
+   assert.match(response.headers.get('cache-control'),/immutable/)
+   assert.deepEqual(Buffer.from(await response.arrayBuffer()),mp3)
+  }
+  const partial=await h.GET(new Request(origin+path,{headers:{Range:'bytes=0-1'}}))
+  assert.equal(partial.status,206)
+  assert.equal(partial.headers.get('content-range'),'bytes 0-1/'+mp3.length)
+  assert.deepEqual(Buffer.from(await partial.arrayBuffer()),mp3.subarray(0,2))
+  const invalid=await h.GET(new Request(origin+path,{headers:{Range:'bytes=99999999-'}}))
+  assert.equal(invalid.status,416)
+  assert.equal(invalid.headers.get('content-range'),'bytes */'+mp3.length)
+  const cross=await h.GET(new Request(origin+path,{headers:{'sec-fetch-site':'cross-site'}}))
+  assert.equal(cross.status,403)
+ }
+ for(const path of ['/es/carmen-v15','/ru/carmen-v16','/en/cleopatra-v15','/ru/mira-v15']){
+  assert.equal((await h.GET(new Request(origin+'/api/coaching/intro'+path))).status,400)
+ }
+ const failure=harness({lookupError:true})
+ assert.equal((await failure.GET(new Request(origin+'/api/coaching/intro/en/carmen-v15'))).status,503)
+ for(const candidate of [h,failure]){
+  assert.equal(candidate.syntheses.length,0)
+  assert.equal(candidate.rates.length,0)
+  assert.equal(candidate.writes,0)
+  assert.equal(candidate.fishCalls,0)
+ }
+})
+
+
+test('new voice-released modules have their exact presentation archive and use Live for ordinary opening',()=>{
+ for(const [id,v,voice] of [['carmen',15,'Despina'],['cleopatra',16,'Callirrhoe'],['dion',18,'Rasalgethi']])for(const locale of ['ru','en']){
+  assert.equal(coachIntroAudioPath(id,locale),'/api/coaching/intro/'+locale+'/'+id+'?v='+v)
+  assert.equal(approvedGeminiVoice(id,locale),voice)
+  assert.equal(coachSessionOpeningAudioPath(id,locale),null)
+  assert.ok(coachSessionOpeningLine(id,locale))
+ }
 })

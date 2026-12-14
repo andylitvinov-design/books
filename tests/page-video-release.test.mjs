@@ -35,8 +35,12 @@ for (const [key, id, poster, hash] of cases) {
 test('a cold SSR play control cannot accept a click before its handler is mounted', () => {
   assert.match(player, /const \[interactive, setInteractive\] = useState\(false\)/);
   assert.match(player, /useEffect\(\(\) => \{ setInteractive\(true\); \}, \[\]\)/);
-  assert.match(player, /disabled=\{!interactive\}/);
-  assert.match(player, /onClick=\{\(\) => \{ setShowRecovery\(false\); setPlaying\(true\); \}\}/);
+  assert.match(player, /disabled=\{!interactive\|\|youtubeLookup==="checking"\}/);
+  assert.match(player, /aria-busy=\{!interactive\|\|youtubeLookup==="checking"\}/);
+  // Every playback is user-initiated; English masters additionally require a verified channel receipt.
+  assert.match(player, /onClick=\{playSelected\}/);
+  assert.match(player, /if\(!englishYoutubeOnly\)\{setPlaying\(true\);return;\}/);
+  assert.match(player, /resolveVerifiedEnglishYouTubeId\(video.heygenId,controller.signal\)/);
   assert.doesNotMatch(player, /Expires=|Signature=|\.mp4\?/);
 });
 test('posters keep the video title visible over the shared warm treatment', () => {
@@ -163,4 +167,29 @@ test('practitioner video byline preserves its real destination without automatic
   assert.ok(link[0].includes('prefetch={false}'));
   assert.ok(link[0].includes('href={`/${locale}/masters/${video.practitionerSlug}#practitioner-videos`}'));
   assert.match(player, /\{video\.practitionerName\}/);
+});
+
+test('isolated exact EN video receipt allows one transport reset retry, not LIVE or HTTP errors', async () => {
+  const source=readFileSync(new URL('../scripts/verify-site-video-browser.mjs',import.meta.url),'utf8');
+  const call=source.split('\n').find(line=>line.includes('const reply = await context.request.get(endpoint.href,'));
+  assert.ok(call);
+  const Execute=Object.getPrototypeOf(async function(){}).constructor;
+  const invoke=new Execute('context','endpoint','live',call+'\nreturn reply;');
+  const endpoint={href:'http://127.0.0.1:3100/api/public/english-intro-video?videoId=fixture'};
+  for(const live of [false,true]){
+    let count=0;
+    const response={status:()=>503};
+    const received=await invoke({request:{get:async(url,options)=>{
+      count++;
+      assert.equal(url,endpoint.href);
+      assert.deepEqual(options,{timeout:15000,maxRetries:live?0:1});
+      return response;
+    }}},endpoint,live);
+    assert.equal(count,1);
+    assert.equal(received,response);
+    assert.equal(received.status(),503);
+  }
+  await assert.rejects(invoke({request:{get:async()=>{throw Error('ECONNRESET')}}},endpoint,false),/ECONNRESET/);
+  assert.ok(source.includes("assert.equal(reply.status(),200,'Exact EN source lookup must respond')"));
+  assert.ok(source.includes("if (live) throw new Error('LIVE English upload receipt missing for '+route)"));
 });

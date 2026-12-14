@@ -8,6 +8,7 @@ import {constants} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {samirMotionFilename} from '../lib/coaching/samir-motion.mjs'
+import {prepareGenieRailPosters} from './coach-rail-webp.mjs'
 
 const production=process.env.VERCEL_ENV==='production'||process.env.HH_COACH_NATURAL_BUILD==='1'
 if(!production){
@@ -109,8 +110,10 @@ try{
     await sharp(temporaryFrame).webp({quality:90}).toFile(temporaryPoster)
     const bytes=await readFile(temporaryPoster)
     if(bytes.length<1000||bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')continue
+    const railPosters=await prepareGenieRailPosters(temporaryFrame,posterRoot)
     await rename(temporaryPoster,openingPoster)
     console.log('HH_SAMIR_OPENING_POSTER '+name)
+    console.log('HH_GENIE_RAIL_POSTERS '+JSON.stringify(railPosters))
     openingReady=true
     break
   }

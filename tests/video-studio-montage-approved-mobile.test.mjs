@@ -162,7 +162,7 @@ test('Montage uses the existing private animation wizard instead of a false empt
   const end=studio.indexOf('data-video-montage-audio>',start);
   const step=studio.slice(start,end);
   assert.match(step,/data-video-montage-open-animated-library/);
-  assert.match(step,/data-video-montage-open-heygen/);
+  assert.match(step,/data-video-montage-open-avatar-wizard/);
   assert.equal((step.match(/app\/videos\?tab=avatars/g)||[]).length,2);
   assert.doesNotMatch(step,/No saved animated photos yet/);
   assert.doesNotMatch(step,/fetch\s*\(|postVideoCreditAction\(/);

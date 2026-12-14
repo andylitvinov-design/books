@@ -145,6 +145,47 @@ before(async () => {
   }
 })
 after(closeDatabase)
+test('new profile saves once, reloads settings and rejects a stale consent change from another tab', async () => {
+  const id = randomUUID(), session = randomUUID(), user = actor(id, session)
+  const db = await adminClient()
+  try {
+    await db.query('insert into auth.users(id,email) values($1,$2)', [id, 'new-profile@example.invalid'])
+    await db.query('insert into auth.sessions(id,user_id) values($1,$2)', [session, id])
+    const [first, concurrent] = await Promise.all([repo.ensureAccount(user), repo.ensureAccount(user)])
+    assert.equal(first.onboardingState, 'new')
+    assert.deepEqual(first, concurrent)
+    const initial = { adult: true, necessary: true, marketing: false, displayName: 'Nuevo perfil', uiLocale: 'es', timezone: 'America/Toronto', goal: 'resource' }
+    await assert.rejects(repo.onboarding(user, { ...initial, necessary: false }), { code: 'CONSENT_REQUIRED' })
+    assert.equal((await repo.bootstrap(user)).account.onboardingState, 'new')
+    const active = await repo.onboarding(user, initial)
+    assert.equal(active.onboardingState, 'active')
+    assert.equal(active.uiLocale, 'es')
+    assert.deepEqual(await repo.onboarding(user, { ...initial, marketing: true }), active)
+    const firstView = await repo.bootstrap(user)
+    assert.equal(firstView.consents.filter(e => e.purpose === 'marketing').length, 1)
+    assert.equal(firstView.consents.find(e => e.purpose === 'marketing').accepted, false)
+    const edits = { displayName: ' Second name ', uiLocale: 'en', timezone: 'Europe/Madrid', goal: 'business',
+      marketing: true, expectedRevision: firstView.account.preferencesRevision }
+    const saved = await repo.preferences(user, edits)
+    assert.equal(saved.accountId, id)
+    assert.notEqual(saved.preferencesRevision, edits.expectedRevision)
+    const secondView = await repo.bootstrap(user)
+    assert.equal(secondView.account.preferencesRevision, saved.preferencesRevision)
+    assert.equal(secondView.account.displayName, 'Second name')
+    for (const field of ['uiLocale', 'timezone', 'goal']) assert.equal(secondView.account[field], edits[field])
+    const current = { ...edits, expectedRevision: saved.preferencesRevision }
+    await repo.preferences(user, { ...current, uiLocale: 'es', marketing: false })
+    await assert.rejects(repo.preferences(user, current), { code: 'REVISION_CONFLICT' })
+    const reloaded = await repo.bootstrap(user)
+    assert.equal(reloaded.account.uiLocale, 'es')
+    assert.deepEqual(reloaded.consents.filter(e => e.purpose === 'marketing').map(e => e.accepted), [false, true, false])
+    assert.equal((await repo.bootstrap(b)).account.displayName, 'Synthetic')
+  } finally {
+    await db.query('delete from auth.users where id=$1', [id])
+    await db.end()
+  }
+})
+
 test('authenticated Clarity greeting reads the migrated owner catalog while writes are disabled',t=>verifyClarityGreetingReads(t,config,a,b))
 test('coaching report storage enforces owner RLS, immutable versions and deletion tombstones',async()=>{
   const db=await adminClient()
@@ -2529,6 +2570,11 @@ test('guest split v2 EN/RU start-save-submit-readback retains two dimensions and
   const owner = createGuestCredential(), outsider = createGuestCredential()
   for (const credential of [owner, outsider]) await guestRepo.createSession(credential, { adult: true, necessary: true, uiLocale: 'en', timezone: 'UTC' })
   for (const def of HH_SPLIT_V2_DEFINITIONS) {
+    if (def.key === 'hh-money-pressure') {
+      // Account-only finance reflection: keep the real guest repository gate tested.
+      await assert.rejects(() => guestRepo.startRun(owner, { definitionKey: def.key, definitionVersion: def.version, instrumentLocale: def.instrumentLocale, operationId: randomUUID() }), /GUEST_TEST_UNAVAILABLE/)
+      continue
+    }
     let run = await guestRepo.startRun(owner, { definitionKey: def.key, definitionVersion: def.version, instrumentLocale: def.instrumentLocale, operationId: randomUUID() })
     const count = def.key === 'hh-money-pressure' ? 3 : 5
     run = await guestRepo.saveRun(owner, run.id, { answers: Object.fromEntries(def.questions.map((q, i) => [q.id, i < count ? 4 : 0])), context: {}, progress: 6, expectedRevision: run.revision, operationId: randomUUID() })
@@ -2791,4 +2837,175 @@ test('account export includes only owner current corrections and survives forget
   const revoked=await repo.exportData(owner);assert.equal(revoked.selectedMemory.exportStatus,'empty');assert.deepEqual(revoked.selectedMemory.items,[])
   assert.equal((await db.query('select 1 from app_private.client_ai_memory_protocol_ref_versions where account_id=$1',[owner.id])).rowCount,0)
  }finally{await db.end()}
+})
+
+test('V13 course links use real owned canonical runs and immutable encrypted Daybook receipts',async()=>{
+ const owner=actor(randomUUID(),randomUUID()),outsider=actor(randomUUID(),randomUUID())
+ const db=await adminClient()
+ const {createDaybookJournalRepository}=await import('../lib/app/daybook-journal.js')
+ const {getV13Slot}=await import('../lib/app/personality-assessment-v13.mjs')
+ const {v13ReceiptDraft,readV13Receipt,v13Progress}=await import('../lib/app/personality-v13-progress.mjs')
+ const {verifiedHistoryResult}=await import('../lib/assessments/verified-history.js')
+ const journal=createDaybookJournalRepository(config)
+ const definition=getAssessmentDefinition('gad-7','v1','en')
+ const slot=getV13Slot('v13.1-l01:gad-7'),pin=slot.pins.find(p=>p.id===definition.id)
+ assert.ok(pin)
+ try{
+  for(const who of [owner,outsider]){
+   await db.query('insert into auth.users(id,email) values($1,$2)',[who.id,who.id+'@example.invalid'])
+   await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[who.claims.session_id,who.id])
+   await repo.ensureAccount(who)
+   await repo.onboarding(who,{adult:true,necessary:true,marketing:false,displayName:'Synthetic V13',uiLocale:'en',timezone:'UTC',goal:'explore'})
+  }
+  async function measurement(value){
+   const run=await repo.startRun(owner,{definitionKey:definition.key,definitionVersion:definition.version,instrumentLocale:'en',operationId:randomUUID()})
+   const draft=v13ReceiptDraft(slot,pin,run,owner.id)
+   const write={...draft,operationId:randomUUID()}
+   await assert.rejects(journal.save(outsider,write),{code:'V13_RUN_NOT_FOUND'})
+   const saved=await journal.save(owner,write)
+   assert.equal(saved.saved,true);assert.equal(saved.entry.id,run.id)
+   assert.equal((await journal.save(owner,write)).replayed,true)
+   const entry=(await journal.read(owner,run.id)).entry
+   assert.equal(readV13Receipt(entry).definitionId,pin.id)
+   await assert.rejects(journal.read(outsider,run.id),{code:'NOT_FOUND'})
+   await assert.rejects(journal.save(owner,{...draft,revision:1,operationId:randomUUID(),text:'Change reserved link',tags:[]}),{code:'V13_RECEIPT_IMMUTABLE'})
+   const completed=await repo.saveRun(owner,run.id,{answers:answer(definition,value),context:{},progress:definition.questions.length,expectedRevision:run.revision,operationId:randomUUID()})
+   const result=await repo.submitRun(owner,run.id,{expectedRevision:completed.revision})
+   const verified=await repo.getResult(owner,result.id)
+   assert.equal(verified.runId,run.id)
+   assert.equal(verifiedHistoryResult(verified),true)
+   return {entry,result:verified,run}
+  }
+  const before=await measurement(2),after=await measurement(1)
+  assert.notEqual(before.run.id,after.run.id)
+  const history=[before.result,after.result]
+  assert.equal(v13Progress([before.entry,after.entry],history,[],owner.id,verifiedHistoryResult).get(slot.slotId).measured.length,2)
+  assert.equal(v13Progress([before.entry],history,[],outsider.id,verifiedHistoryResult).get(slot.slotId).measured.length,0)
+  const raw=(await db.query('select payload_ciphertext from app_private.daybook_entries where account_id=$1',[owner.id])).rows
+  assert.equal(raw.length,2);assert.ok(raw.every(row=>!row.payload_ciphertext.includes('gad-7')&&!row.payload_ciphertext.includes('answers')))
+  const isolated=await rawAs(outsider,'hh_app_backend',d=>d.query('select id from app_private.daybook_entries where account_id=$1',[owner.id]))
+  assert.equal(isolated.rowCount,0)
+  await journal.remove(owner,{id:before.entry.id,revision:1,operationId:randomUUID()})
+  assert.equal((await repo.getResult(owner,before.result.id)).runId,before.run.id)
+  await assert.rejects(journal.save(owner,{...v13ReceiptDraft(slot,pin,before.run,owner.id),operationId:randomUUID()}),{code:'JOURNAL_ENTRY_DELETED'})
+  await db.query('delete from app.accounts where id=$1',[owner.id])
+  assert.equal((await db.query('select id from app_private.daybook_entries where account_id=$1',[owner.id])).rowCount,0)
+  assert.equal((await db.query('select id from app.assessment_runs where account_id=$1',[owner.id])).rowCount,0)
+ }finally{await db.end()}
+})
+
+test('Self Discovery V14 launches reused Russian forms only from their exact lesson slots',async()=>{
+ const {V14_REUSED_RU_EDITIONS}=await import('../data/assessments/v14-reused-russian-editions.mjs')
+ const {V14_COURSE_SLOTS}=await import('../lib/app/personality-v14-course.mjs')
+ const {createDaybookJournalRepository}=await import('../lib/app/daybook-journal.js')
+ const {v13ReceiptDraft,readV13Receipt}=await import('../lib/app/personality-v13-progress.mjs')
+ const {scoreAssessment}=await import('../lib/assessments/scoring.js')
+ const learner=actor(randomUUID(),randomUUID()),outsider=actor(randomUUID(),randomUUID())
+ const db=await adminClient(),journal=createDaybookJournalRepository(config)
+ try{
+  for(const who of [learner,outsider]){
+   await db.query('insert into auth.users(id,email) values($1,$2)',[who.id,who.id+'@example.invalid'])
+   await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[who.claims.session_id,who.id])
+   await repo.ensureAccount(who)
+  }
+  await repo.onboarding(learner,{adult:true,necessary:true,marketing:false,displayName:'Synthetic V14',uiLocale:'ru',timezone:'UTC',goal:'explore'})
+  const snapshot=await repo.bootstrap(learner)
+  for(const {key,pin,sourcePin} of Object.values(V14_REUSED_RU_EDITIONS)){
+   const slot=V14_COURSE_SLOTS.find(s=>s.definitionKey===key)
+   const input={definitionKey:key,definitionVersion:pin.version,instrumentLocale:'ru',operationId:randomUUID()}
+   assert.ok(snapshot.localizedAssessmentIds.includes(pin.id),key)
+   await assert.rejects(repo.startRun(learner,input),{code:'TEST_UNAVAILABLE'})
+   await assert.rejects(repo.startRun(learner,{...input,v14CourseSlotId:'v13.1-l01:gad-7'}),{code:'V13_TEST_UNAVAILABLE'})
+   await assert.rejects(repo.startRun(learner,{...input,instrumentLocale:'en',v14CourseSlotId:slot.slotId}),{code:'V13_TEST_UNAVAILABLE'})
+   const scoped={...input,v14CourseSlotId:slot.slotId}
+   await assert.rejects(repo.startRun(outsider,scoped),{code:'CONSENT_REQUIRED'})
+   const run=await repo.startRun(learner,scoped)
+   assert.equal(run.definitionId,pin.id)
+   assert.equal((await repo.startRun(learner,{...scoped,operationId:randomUUID()})).id,run.id)
+   const receipt=await journal.save(learner,{...v13ReceiptDraft(slot,pin,run,learner.id),operationId:randomUUID()})
+   assert.equal(readV13Receipt(receipt.entry).definitionId,pin.id)
+   const original=getAssessmentDefinition(key,sourcePin.version,'en')
+   const answers=Object.fromEntries(original.questions.map(q=>[q.id,q.min??original.answerScale.min]))
+   const saved=await repo.saveRun(learner,run.id,{answers,context:{},progress:original.questions.length,expectedRevision:run.revision,operationId:randomUUID()})
+   const result=await repo.submitRun(learner,run.id,{expectedRevision:saved.revision})
+   assert.equal(result.definitionId,pin.id)
+   assert.deepEqual(result.dimensions,scoreAssessment(original,answers).dimensions)
+   assert.equal((await rawAs(outsider,'hh_app_backend',d=>d.query('select id from app.assessment_results where id=$1',[result.id]))).rowCount,0)
+  }
+ }finally{await db.end()}
+})
+
+test('Business course uses real private assignment, immutable revision and linked canonical result/profile',async()=>{
+ const {createDiscoveryCourseRepository}=await import('../lib/app/discovery-course-repository.js')
+ const {createDiscoveryRevisionRepository}=await import('../lib/app/discovery-course-revision-store.js')
+ const {discoveryCourseCatalog}=await import('../lib/app/discovery-course-registry.mjs')
+ const {discoveryAssignmentId}=await import('../lib/app/discovery-course-assignment-id.js')
+ const {createDaybookJournalRepository}=await import('../lib/app/daybook-journal.js')
+ const owner=actor(randomUUID(),randomUUID()),learner=actor(randomUUID(),randomUUID()),outsider=actor(randomUUID(),randomUUID())
+ const courseId='business-efficiency',catalog=discoveryCourseCatalog(courseId),release=catalog.release
+ const candidate=createDiscoveryCourseRepository(config,courseId,'en',{environment:{HH_DISCOVERY_COURSE_RELEASES:release}})
+ const ownerEditor=createDiscoveryRevisionRepository(config,courseId,{isOwner:a=>a.id===owner.id})
+ const db=await adminClient()
+ try{
+  for(const who of [owner,learner,outsider]){
+   await db.query('insert into auth.users(id,email) values($1,$2)',[who.id,who.id+'@example.invalid'])
+   await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[who.claims.session_id,who.id])
+   await repo.ensureAccount(who)
+   await repo.onboarding(who,{adult:true,necessary:true,marketing:false,displayName:'Synthetic Course',uiLocale:'en',timezone:'UTC',goal:'explore'})
+  }
+  await assert.rejects(createDiscoveryCourseRepository(config,courseId,'en',{environment:{}}).read(learner),{code:'DISCOVERY_NOT_RELEASED'})
+  await assert.rejects(candidate.profile(learner),{code:'DISCOVERY_ASSIGNMENT_REQUIRED'})
+  await assert.rejects(ownerEditor.read(learner),{code:'ACCESS_DENIED'})
+  const initial=await candidate.read(learner)
+  assert.equal(initial.enrolled,false);assert.equal(initial.revision,1)
+  await assert.rejects(candidate.command(learner,{action:'enroll',release,expectedRevision:1,consent:false,acceptUnavailable:true}),{code:'COURSE_CONSENT_REQUIRED'})
+  const enrolled=await candidate.command(learner,{action:'enroll',release,expectedRevision:1,consent:true,acceptUnavailable:true})
+  assert.equal(enrolled.enrolled,true)
+  const lessons=enrolled.outline.modules.flatMap(m=>m.lessons)
+  const lesson=lessons.find(l=>l.activities.some(a=>a.kind==='practice'))
+  const practice=lesson.activities.find(a=>a.kind==='practice')
+  await candidate.command(learner,{action:'complete-activity',release,expectedRevision:1,lessonId:lesson.id,placementId:practice.id,confirmed:true})
+  const initialProfile=await candidate.profile(learner)
+  assert.equal(initialProfile.coverage.measured,0);assert.equal(initialProfile.coverage.confirmedPractices,1)
+  const options=enrolled.battery.modules.flatMap(m=>m.lessons).flatMap(l=>l.tests.filter(t=>t.requestedLanguageAvailable&&t.preferredEditionId&&!t.editions.some(e=>e.definitionId===t.preferredEditionId&&e.managedSafety)).map(t=>({lesson:l,test:t})))
+  assert.ok(options.length,'at least one exact canonical English course test must be admitted in isolated DB')
+  const {lesson:assessmentLesson,test:slot}=options.find(o=>o.test.definitionKey==='gse-10')||options[0]
+  const edition=slot.editions.find(e=>e.definitionId===slot.preferredEditionId)
+  const launched=await candidate.command(learner,{action:'launch',release,expectedRevision:1,lessonId:assessmentLesson.id,placementId:slot.placementId,definitionId:edition.definitionId,operationId:randomUUID(),consent:true})
+  assert.equal(launched.completed,false)
+  const current=await repo.getRun(learner,launched.runId)
+  const definition=getAssessmentDefinition(slot.definitionKey,edition.definitionVersion,'en')
+  const answers=Object.fromEntries(definition.questions.map(q=>[q.id,q.min??definition.answerScale.min]))
+  const saved=await repo.saveRun(learner,launched.runId,{answers,context:{},progress:definition.questions.length,expectedRevision:current.revision,operationId:randomUUID()})
+  const result=await repo.submitRun(learner,launched.runId,{expectedRevision:saved.revision})
+  const measured=await candidate.profile(learner)
+  assert.equal(measured.accountId,learner.id);assert.equal(measured.coverage.measured,1)
+  const measuredSlot=measured.modules.flatMap(m=>m.lessons).flatMap(l=>l.activities).find(p=>p.placementId===slot.placementId)
+  assert.equal(measuredSlot.result.id,result.id)
+  assert.deepEqual(measuredSlot.scales.map(d=>[d.key,d.value]),result.dimensions.map(d=>[d.key,d.value]))
+  assert.equal((await candidate.read(outsider)).enrolled,false)
+  await assert.rejects(candidate.profile(outsider),{code:'DISCOVERY_ASSIGNMENT_REQUIRED'})
+  const assignedId=discoveryAssignmentId(learner.id,courseId)
+  const own=(await db.query('select payload_ciphertext from app_private.daybook_entries where account_id=$1 and id=$2',[learner.id,assignedId])).rows[0]
+  assert.ok(own);assert.ok(!own.payload_ciphertext.includes(courseId))
+  assert.equal((await rawAs(outsider,'hh_app_backend',d=>d.query('select id from app_private.daybook_entries where id=$1',[assignedId]))).rowCount,0)
+  const journal=createDaybookJournalRepository(config)
+  await assert.rejects(journal.read(learner,assignedId))
+  const revision=await ownerEditor.publish(owner,{release,expectedRevision:1,changes:[{id:practice.id,enabled:false}],confirm:true})
+  assert.equal(revision.revision.number,2)
+  await assert.rejects(ownerEditor.publish(owner,{release,expectedRevision:1,changes:[{id:practice.id,enabled:false}],confirm:true}),{code:'DISCOVERY_STALE_REVISION'})
+  assert.equal((await candidate.read(learner)).revision,1)
+  assert.equal((await candidate.profile(learner)).coverage.measured,1)
+  await assert.rejects(candidate.command(outsider,{action:'enroll',release,expectedRevision:1,consent:true,acceptUnavailable:true}),{code:'DISCOVERY_STALE_REVISION'})
+  const later=await candidate.command(outsider,{action:'enroll',release,expectedRevision:2,consent:true,acceptUnavailable:true})
+  assert.equal(later.revision,2);assert.equal(later.outline.totals.activities,47)
+  const permissions=(await db.query("select has_table_privilege('authenticated','app_private.discovery_course_revisions','INSERT') as direct_insert,has_table_privilege('hh_app_backend','app_private.discovery_course_revisions','UPDATE') as backend_update,has_table_privilege('hh_app_backend','app_private.discovery_course_revisions','DELETE') as backend_delete")).rows[0]
+  assert.deepEqual(permissions,{direct_insert:false,backend_update:false,backend_delete:false})
+ }finally{await db.end()}
+})
+
+// Actual V16 release admission and real isolated DB persistence.
+test('V16 Russian release: exact registered forms, held forms, enrollment, scoring and retake',async()=>{
+ const {verifyV16ActualReleaseAdmission}=await import('./helpers/v16-actual-release-admission-db.mjs')
+ await verifyV16ActualReleaseAdmission(config,repo)
 })

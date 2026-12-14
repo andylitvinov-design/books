@@ -398,7 +398,7 @@ async function verifyPublicDiscoveryNavigation(page, engine, locales = ['en', 'r
         await expect(page.locator('body')).toHaveAttribute('data-csp-class', 'private')
         // Guest /client and /client/tests keep private CSP and the one global
         // dock. Opening the public test catalogue is not a signed-in Profile.
-        const bottom=await assertUnifiedBottomNavigation(page,{locale,label,visible:width<760})
+        const bottom=await assertUnifiedBottomNavigation(page,{locale,label,active:suffix==="client/tests"?"tests":null,visible:width<760})
         await expect(bottom.locator('[data-unified-dock-item="profile"]')).toHaveAttribute(
           'href','/'+locale+'/my-page')
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), label + ': discovery overflow')
@@ -589,9 +589,11 @@ try {
   await authenticateOwner(owner)
   const courseDb=new pg.Client({connectionString:adminDb.toString()})
   await courseDb.connect()
-  try{await verifySignedInClarityGreeting(owner,origin,ownerId,courseDb)}finally{await courseDb.end()}
-  console.log('PASS signed-in default Clarity: real owner catalog 200, registered Day 1 before voice')
-  await verifyExpressIndependentPractice(owner,origin)
+  try{
+   await verifySignedInClarityGreeting(owner,origin,ownerId,courseDb)
+   console.log('PASS signed-in default Clarity: real owner catalog 200, registered Day 1 before voice')
+   await verifyExpressIndependentPractice(owner,origin,ownerId,courseDb)
+  }finally{await courseDb.end()}
   pass('Seven Arts: all seven private exercise routes, mobile cards, optional timer, stop/restart, three independent practices and verified owner-journal saves; EN/ES route samples')
   const admin = await owner.newPage()
   // Isolated synthetic document: exercise the actual newly dedicated preview

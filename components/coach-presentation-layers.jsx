@@ -7,7 +7,7 @@ import {publicHeroLayerRequested} from '@/lib/public-coach-directory-media.mjs'
 
 // Original welcome, measured same-camera return, then presence.
 // Separate role identity allows two layers to reuse the same immutable MP4.
-export default function CoachPresentationLayers({opening,returnClip,presence,openingActive,returnActive,enabled,pilotActivated=true,publicHero=false,onOpeningDone,onReturnDone,onReady}){
+export default function CoachPresentationLayers({opening,returnClip,presence,openingActive,returnActive,enabled,pilotActivated=true,publicHero=false,publicGreeting=false,onOpeningDone,onReturnDone,onReady}){
   const openingRef=useRef(null)
   const returnRef=useRef(null)
   const presenceRef=useRef(null)
@@ -68,7 +68,9 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
       onReturnDone()
       onOpeningDone()
     }
-  },[enabled,onOpeningDone,onReturnDone,onReady])
+    // A failed optional bridge must not freeze the public coach on the last opening frame.
+    if(publicGreeting&&failedRole==='return'&&activeRoleRef.current==='return')onReturnDone()
+  },[enabled,onOpeningDone,onReturnDone,onReady,publicGreeting])
 
   useEffect(()=>{
     const videos={opening:openingRef.current,return:returnRef.current,presence:presenceRef.current}
@@ -104,17 +106,24 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
         if(current()&&error?.name==='NotSupportedError')fail(active,target,role)
       })
     }
+    const retryOnGesture=()=>{if(target.paused)play()}
     target.addEventListener('loadedmetadata',play)
     target.addEventListener('seeked',play)
+    if(publicGreeting){
+      target.addEventListener('canplay',retryOnGesture)
+      // iOS Low Power Mode can reject muted autoplay until a real gesture.
+      window.addEventListener('pointerdown',retryOnGesture,{passive:true})
+    }
     play()
     return()=>{
       if(timer!==null)clearTimeout(timer)
       cancelled=true;playbackEpoch.current++;activeRoleRef.current=null;progressRef.current=null
       target.removeEventListener('loadedmetadata',play)
       target.removeEventListener('seeked',play)
+      if(publicGreeting){target.removeEventListener('canplay',retryOnGesture);window.removeEventListener('pointerdown',retryOnGesture)}
       target.pause()
     }
-  },[enabled,renderLayers,role,active,currentSource,watchdog,failed,fail,onOpeningDone,onReturnDone])
+  },[enabled,renderLayers,role,active,currentSource,watchdog,failed,fail,onOpeningDone,onReturnDone,publicGreeting])
 
   function valid(video,clip,videoRole){
     if(!coachVideoSourceMatches(video,video.getAttribute('src')))return false
@@ -161,7 +170,7 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     return <video key={videoRole+':'+(src||clip.src)} ref={ref} className={[styles.video,styles.presentationLayer].join(' ')}
       data-coach-presentation-video={visibleRole===videoRole?'true':undefined}
       data-presentation-layer={videoRole} data-presentation-visible={visibleRole===videoRole?'true':'false'}
-      crossOrigin={external?'anonymous':undefined} src={src||undefined} poster={publicHero?undefined:clip.poster} muted loop={videoRole==='presence'} playsInline preload={!src?'none':videoRole==='opening'?'auto':'metadata'}
+      crossOrigin={external?'anonymous':undefined} src={src||undefined} poster={publicHero?undefined:clip.poster} muted loop={videoRole==='presence'} playsInline preload={!src?'none':(videoRole==='opening'||publicGreeting&&videoRole===role)?'auto':'metadata'}
       controls={false} disablePictureInPicture
       onLoadedMetadata={event=>metadata(event.currentTarget,clip,videoRole)}
       onPlaying={event=>playing(event.currentTarget,clip,videoRole)}

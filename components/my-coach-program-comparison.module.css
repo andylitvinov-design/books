@@ -128,7 +128,7 @@
 .card .select{position:static}
 .card .select::after{content:'';position:absolute;inset:0;border-radius:inherit}
 .card .select .chevron{right:9px;top:34%;pointer-events:none}
-.card .start{position:relative;z-index:1}
+.card .start,.card .programPreviewLink{position:relative;z-index:1}
 .card .select:focus-visible::after{outline:3px solid #176e6e;outline-offset:-3px}
 @media(max-width:340px){.card .meta{gap:3px}.card .start{font-size:10px;padding-inline:5px}.card .price{font-size:14px}.card .count{font-size:10px}.card .count svg{display:none}}
 

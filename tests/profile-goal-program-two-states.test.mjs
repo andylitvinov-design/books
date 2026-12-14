@@ -13,7 +13,7 @@ test('goal program landing and selected goal are mutually exclusive after loadin
   assert.ok(source.includes('const startHref = root + \'/daybook?start=vector&goalVersion=2\''))
   assert.ok(source.includes("href={coachCourseDetailsHref(lang,'goal')}"))
   assert.ok(source.includes('data-goal-public-details'))
-  assert.ok(source.includes('{showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false}/>'))
+  assert.ok(source.includes('{showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false} stageStartHref='))
   for(const label of ['Start Program','Начать программу','Iniciar programa','Program Details','О программе','Ver programa']) assert.ok(source.includes(label))
 })
 test('selected goal retains verified progress, exact resume and in-page accordion',()=>{

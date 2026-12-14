@@ -12,6 +12,23 @@ const unavailableCopy={
  ru:{course_schema_unavailable:'Для этого формата сохранённой сессии нет списка проверяемых вопросов.',transcript_unavailable:'У этой сохранённой сессии нет стенограммы для проверки.',invalid_review_evidence:'Не удалось сопоставить сохранённые ответы с вопросами сессии.'},
  es:{course_schema_unavailable:'Este formato de sesión guardada carece de una lista de preguntas verificables.',transcript_unavailable:'Esta sesión guardada carece de una transcripción que revisar.',invalid_review_evidence:'No se pudieron verificar las respuestas guardadas con las preguntas de la sesión.'}
 }
+const dialogueCopy={
+ en:{title:'Conversation delivery',note:'Local observations from up to 200 saved caption rows. These are possible signals, not faults, audio proof or an empathy rating. Required protocol questions may be appropriate.',empty:'No eligible completed pairs to observe.',pairs:'Eligible reply pairs',multiple:'Multiple questions',repeat:'Possible repeated questions',streak:'Consecutive question-only replies',generic:'Generic acknowledgment, alone or before a question',boundary:'Possible ignored client boundaries'},
+ ru:{title:'Качество ведения диалога',note:'Локальные наблюдения по последним 200 строкам сохранённой стенограммы. Это возможные сигналы, а не ошибки, проверка звучания или оценка эмпатии. Обязательные вопросы протокола могут быть уместны.',empty:'Нет подходящих завершённых пар реплик.',pairs:'Подходящие пары реплик',multiple:'Несколько вопросов в ответе',repeat:'Возможные повторные вопросы',streak:'Ответы только вопросами подряд',generic:'Шаблонное подтверждение отдельно или перед вопросом',boundary:'Возможное игнорирование границ клиента'},
+ es:{title:'Conducción del diálogo',note:'Observaciones locales de hasta 200 filas de la transcripción guardada. Son posibles señales, no errores, prueba de audio ni una nota de empatía. Las preguntas obligatorias pueden ser apropiadas.',empty:'No hay pares completos aptos para observar.',pairs:'Pares de respuestas aptos',multiple:'Varias preguntas',repeat:'Posibles preguntas repetidas',streak:'Respuestas consecutivas solo con preguntas',generic:'Reconocimiento genérico, solo o antes de una pregunta',boundary:'Posibles límites del cliente no respetados'}
+}
+function DialogueObservations({value,locale}){
+ if(!value||value.version!=='hh-archive-dialogue-observations-v1')return null
+ const t=dialogueCopy[locale]||dialogueCopy.en
+ const entries=[['eligiblePairs','pairs'],['possibleMultipleQuestions','multiple'],['possibleRepeatedQuestions','repeat'],['questionOnlyStreaks','streak'],['genericAcknowledgments','generic']]
+ // Older v1 responses lack this additive observation; omit it rather than
+ // hiding their existing report or presenting an unobserved count as zero.
+ if(value.possibleIgnoredBoundaries!==undefined)entries.push(['possibleIgnoredBoundaries','boundary'])
+ if(value.status==='observed_only'&&entries.some(([key])=>!Number.isSafeInteger(value[key])||value[key]<0||value[key]>200))return null
+ return <section className={styles.reportSection} data-coach-dialogue-observations><b>{t.title}</b><p>{t.note}</p>
+  {value.status==='observed_only'?<dl>{entries.map(([key,label])=><div key={key}><dt>{t[label]}</dt><dd>{value[key]}</dd></div>)}</dl>:<p>{t.empty}</p>}
+ </section>
+}
 function OwnerQuality({accountId,protocols,locale}){
  const t=copy[locale]||copy.en
  const [id,setId]=useState(''),[report,setReport]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(false)
@@ -43,6 +60,7 @@ function OwnerQuality({accountId,protocols,locale}){
   <label>{t.choose}<select value={selected?id:''} onChange={e=>setId(e.target.value)}><option value="">{t.none}</option>{protocols.map(p=><option key={p.id} value={p.id}>{p.personaId} · {new Date(p.completedAt).toLocaleDateString(locale)}</option>)}</select></label>
   <button type="button" disabled={!selected||busy} onClick={()=>void request()}>{busy?t.loading:t.load}</button>
   {error&&<p role="alert">{t.error}</p>}
+  {valid&&<DialogueObservations value={valid.dialogueObservations} locale={locale}/>}
   {valid?.auditStatus==='unavailable'&&<p role="status">{(unavailableCopy[locale]||unavailableCopy.en)[valid.unavailableReason]||t.error}</p>}
   {valid?.auditStatus==='audited'&&<div><p>{t.note}</p><p>{t.evidence}: {valid.evidenceCounts?valid.evidenceCounts.questionBound+' / '+valid.evidenceCounts.total:'—'}</p><p>{t.semantic}: {valid.semanticReviewed} / {valid.semanticEligible}</p>{!valid.reviewEnabled&&<p>{t.disabled}</p>}
    {valid.fields.map(f=><div className={styles.reportSection} key={f.fieldId}><b>{f.label}</b><p>{t.statuses[f.evidenceStatus]} · {t.statuses[f.semanticStatus]}</p>

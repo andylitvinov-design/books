@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
+import {useSearchParams} from 'next/navigation'
 import {appFetch} from '@/lib/app/client-fetch'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,antiStressMiniScenario} from '@/lib/coaching/anti-stress-course.mjs'
 import {miniLiveRecoveryMatches,miniLiveViewMatches} from '@/lib/coaching/anti-stress-mini-live-view.mjs'
@@ -22,6 +23,7 @@ const copy={
 }
 
 export default function AntiStressMiniLive({accountId,personaId,locale='en',outputMuted=false,onClose,initialRecovery=null}){
+ const searchParams=useSearchParams()
  const t=copy[locale]||copy.en,voice=antiStressMiniVoice(personaId,locale),scenario=antiStressMiniScenario(locale)
  const [state,setState]=useState({phase:'checking'}),[retry,setRetry]=useState(0),[now,setNow]=useState(Date.now)
  const audio=useRef(null),active=useRef(false),prepared=useRef(null),selected=useRef(null),latest=useRef(null),request=useRef(null),confirmingVoice=useRef(false)
@@ -137,6 +139,7 @@ export default function AntiStressMiniLive({accountId,personaId,locale='en',outp
     data={{reviewRevision:state.view.revision,protocol:{pendingReview:state.view.pendingReview,rows:state.view.progress.groups.flatMap(group=>group.children)}}}
     onSaved={value=>{if(!acceptView(value))void refreshView()}}/>}
    {state.view?.daybook&&<AntiStressResult miniReceipt={state.view.daybook} locale={locale} accountId={accountId} hideMeditation
+    completionCoachId={terminal&&searchParams?.get('expressRelax')===personaId?personaId:undefined}
     onSessionLost={()=>setState({phase:'unavailable'})}/>}
   </>}
   {['unavailable','paused','error'].includes(state.phase)&&<button type="button" onClick={recheck}>{t.retry}</button>}

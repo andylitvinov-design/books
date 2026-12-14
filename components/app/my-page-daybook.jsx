@@ -13,7 +13,11 @@ import {readNativeElapsedTag} from '@/lib/coaching/native-attempt-clock.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {readRelaxTensionNote} from '@/lib/coaching/relax-tension-rating.mjs'
 import ProtocolClientCorrection from './protocol-client-correction'
+import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
+import {readNativeProtocolPageJournal} from '@/lib/coaching/native-protocol-page.mjs'
 import DaybookCourseJourney,{JOURNEY_COPY} from './daybook-course-journey'
+import {takeDreamsEntry} from '@/lib/app/dreams-practicum-entry.mjs'
+import CoursePracticum from './course-practicum'
 import styles from './my-page-daybook.module.css'
 const COPY={
  en:{current:'Current course',none:'No course selected',select:'Switch active course',start:'Start New Session',practiceStart:'Start Practice',open:'Open Course',saved:'Saved Sessions',choose:'Choose New Course',goal:'Selected goal',chooseGoal:'Choose a goal',plan:'Today’s Practice',exercise:'Exercise',exercises:'exercises',loading:'Loading your practice…',unavailable:'Your practice could not be loaded.',empty:'No pending course practice for today.',courseTasks:'Course activities',resources:'Resources',dao:'Daoist Divination',video:'Video Meditations',energy:'Order Energy Support',min:'min',homework:'Homework from session',action:'Today’s action',journal:'My Journal',journalGoal:'Add goal to journal',extra:'My other actions',all:'All courses',session:'Session',of:'of',sessionStart:'Start Session',previous:'Previous session',next:'Next session',jump:'Choose session',sessionPractices:'Session Practices',practiceProgress:'Practices completed',complete:'Completed practice',incomplete:'Practice not completed',chooseCompact:'Choose Course',protocol:'Protocol',viewEdit:'View & Edit',noPrevious:'No previous session'},
@@ -49,6 +53,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const choices=daybookPickerChoices(summary?.choices,lang,expressSnapshot?.progress,expressSnapshot?.independentCoaches)
  const course=daybookCurrentCourse(choices,selection?.owner===owner?selection?.key:null)
  const express=course?.kind==='express-relax'
+ const hasCoursePracticums=['advanced-anti-stress','dreams-coaching'].includes(course?.id)
  const manualSession=sessionChoice?.owner===owner&&sessionChoice?.key===course?.key
  const sessions=course?.sessions||[]
  const journey=express?daybookJourneyProgress(sessions,Boolean(expressSnapshot?.progress?.complete)):null
@@ -59,6 +64,11 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const changeSession=number=>{const chosen=sessions.find(s=>s.number===number);if(course&&chosen){setSessionChoice({owner,key:course.key,number,...(express?{lessonId:chosen.lessonId}:{})});setProtocolOpen(null);if(express)document.getElementById('daybook-course-session-'+number)?.scrollIntoView({block:'start'})}}
  useEffect(()=>{
   if(!owner)return
+  const lesson=takeDreamsEntry()
+  if(lesson){
+   setSelection({owner,key:'catalog:dreams-coaching',lesson})
+   return
+  }
   let key=null
   try{key=window.sessionStorage.getItem('hh:daybook-course:'+owner)}catch{}
   setSelection({owner,key})
@@ -128,10 +138,10 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const protocolHref=expressProtocol?root+'/app/my-coaching-plan?tab=reports&expressSession='+encodeURIComponent(expressProtocol.coachId):session?.number>1?appRoot+'/my-coaching-plan?tab=reports&goalSession='+(session.number-1):null
  const buttons=<div className={styles.heroActions} data-daybook-primary-actions data-session-actions={session?'true':undefined}>
     {session&&(expressProtocol?<button type="button" className={styles.protocolButton} data-daybook-protocol aria-expanded={protocolOpen===protocolKey} onClick={()=>setProtocolOpen(v=>v===protocolKey?null:protocolKey)}><ClipboardList size={23} aria-hidden="true"/><span><strong>{t.session} {expressProtocol.number}</strong><small>{layout.protocolResult}</small></span><ChevronDown size={16} aria-hidden="true"/></button>:protocolHref?<Link className={styles.protocolButton} data-daybook-protocol href={protocolHref} prefetch={false}><ClipboardList size={23} aria-hidden="true"/><span><strong>{t.session} {session.number-1}</strong><small>{layout.protocolResult}</small></span><ChevronRight size={16} aria-hidden="true"/></Link>:<span className={styles.protocolButton} aria-disabled="true"><ClipboardList size={23} aria-hidden="true"/><span><strong>{t.protocol}</strong><small>{t.noPrevious}</small></span></span>)}
-    {sessionHref?<Link className={styles.primary} data-daybook-resume data-daybook-session-kind={course?.sessionKind||'course'} href={sessionHref} prefetch={false}>{session&&<Headphones size={21} aria-hidden="true"/>}{course?.kind==='catalog'?extra.details:sessionLabel}<ArrowRight size={17} aria-hidden="true"/></Link>:<Link className={styles.primary} href={chooseHref} prefetch={false}>{t.all}<ArrowRight size={17} aria-hidden="true"/></Link>}
+    {sessionHref?<Link className={styles.primary} data-daybook-resume data-daybook-session-kind={course?.sessionKind||'course'} href={sessionHref} prefetch={false}>{session&&<Headphones size={21} aria-hidden="true"/>}{course?.kind==='catalog'&&!course.sessionHref?extra.details:sessionLabel}<ArrowRight size={17} aria-hidden="true"/></Link>:<Link className={styles.primary} href={chooseHref} prefetch={false}>{t.all}<ArrowRight size={17} aria-hidden="true"/></Link>}
    </div>
  return <div className={styles.root} data-my-page-daybook>
-  <section className={styles.hero} data-my-page-today data-my-page-personal-guidance>
+  <section className={styles.hero} data-express-journey-hero={express?'true':undefined} data-my-page-today data-my-page-personal-guidance>
    <div ref={courseMenuRef}>
      <div className={styles.heroTop}>
       <span className={styles.eyebrow}>{t.current}</span>
@@ -185,13 +195,15 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
       {scores&&<p className={styles.protocolScores}>{extra.before}: {scores.before===null?'—':scores.before+'/10'} · {extra.after}: {scores.after===null?'—':scores.after+'/10'}</p>}
       {used!==null&&<p>{({ru:'Оставшееся время',en:'Remaining time',es:'Tiempo restante'})[lang]}: {Math.floor((180-used)/60)}:{String((180-used)%60).padStart(2,'0')}</p>}
       <p className={styles.protocolText}>{note.text}</p>
+      {readNativeProtocolPageJournal(note)&&protocolPageHref(lang,note.id)&&<Link href={protocolPageHref(lang,note.id)} prefetch={false}>{({ru:'Открыть протокол',en:'Open protocol',es:'Abrir protocolo'})[lang]}</Link>}
       <ProtocolClientCorrection key={owner+':'+note.id} accountId={owner} protocolId={note.id} locale={lang}/>
      </details>
     })}
     <Link className={styles.more} href={protocolHref} prefetch={false}>{extra.archive}<ChevronRight size={16}/></Link>
    </section>}
   </>}
-  {!express&&<section className={styles.panel} aria-label={practiceTitle} data-daybook-practice>
+  {hasCoursePracticums&&<CoursePracticum key={course.id} programId={course.id} accountId={owner} initialLesson={selection?.owner===owner?selection.lesson:null} locale={lang} active={active}/>}
+  {!express&&!hasCoursePracticums&&<section className={styles.panel} aria-label={practiceTitle} data-daybook-practice>
    <div className={styles.planHeading}><h2><Leaf size={23} aria-hidden="true"/>{practiceTitle}</h2>{session?<span className={styles.count} data-daybook-practice-progress aria-label={t.practiceProgress}>{practiceCount}/{express?1:session.total}</span>:!waiting&&visible.length>0&&minutes?<span className={styles.count}>{minutes} {t.min}</span>:null}</div>
    {waiting?<p role="status">{t.loading}</p>:failed?<p role="status">{t.unavailable} {express&&<button type="button" onClick={()=>setExpressRetry(n=>n+1)}>{extra.retry}</button>}</p>:!visible.length?<p>{t.empty}</p>:null}
    {visible.map(p=><Link key={p.key} data-daybook-task="exercise" data-goal-practice={session?p.number:undefined} data-practice-complete={session?String(p.completed):undefined} className={styles.practiceCard} href={p.href} prefetch={false}>
@@ -209,7 +221,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
   {owner&&course&&<Link className={styles.reportsCard} data-daybook-reports href={reportsHref} prefetch={false}><BarChart3 size={34} aria-hidden="true"/><span><strong>{layout.reports}</strong><small>{layout.reportSubtitle}</small></span><ChevronRight size={23} aria-hidden="true"/></Link>}
   <section className={styles.panel} data-daybook-extra>
    <h2>{t.extra}</h2>
-   {!express&&<button type="button" className={styles.otherTask} data-daybook-express-relax onClick={()=>changeCourse('catalog:express-relax')}><span><strong>{choices[0].title}</strong><small>7 × 3 {t.min}</small></span><ChevronRight size={18} aria-hidden="true"/></button>}
+   {!express&&<button type="button" className={styles.otherTask} data-daybook-express-relax onClick={()=>changeCourse('catalog:express-relax')}><span><strong>{choices.find(c=>c.id==='express-relax')?.title}</strong><small>7 × 3 {t.min}</small></span><ChevronRight size={18} aria-hidden="true"/></button>}
    {pending.map(a=><Link className={styles.otherTask} data-daybook-task="homework" key={a.id} href={daybookActionHref(appRoot,a)} prefetch={false}><span><strong>{a.sourceReportId?t.homework:t.action}</strong><small>{a.description}</small></span><ChevronRight size={18} aria-hidden="true"/></Link>)}
    <div data-daybook-task="journal" className={styles.otherTask}><a href="#my-journal">{t.journal}</a><a href="#my-page-entry">{t.journalGoal}<ArrowRight size={15}/></a></div>
   </section>
