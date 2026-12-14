@@ -51,7 +51,7 @@ test('public news feed reuses the published article snapshots, not private notes
  assert.match(articlePage,/ArticleDiscussion/)
  assert.match(writer,/data-article-new-note/)
  assert.match(writer,/command\('submit'\)/)
- assert.match(switcher,/Лента новостей мастеров/)
+ assert.match(switcher,/лента новостей мастеров/i)
  assert.match(masters,/MarketplaceMasterFinder/)
  assert.doesNotMatch(preview,/client-report|medical_record|localStorage/i)
 })

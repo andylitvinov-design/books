@@ -1,3 +1,4 @@
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import { REIKI_FREE_COURSE_PATH } from "@/lib/academy/reiki-free-course";
 import Image from "next/image";
 import { cardArtworkUrl, hasCardArtwork } from "@/lib/public-card-artwork";
@@ -14,6 +15,7 @@ const copy = {
     count: "4 courses",
     open: "Choose a course",
     start: "Start course",
+    price: "Price · €0",
     details: "Details",
     note: "The Reiki introductions are free to explore; personal initiations need teacher confirmation. Stress Relief is education and support, not a substitute for professional care.",
   },
@@ -24,6 +26,7 @@ const copy = {
     count: "4 курса",
     open: "Выбрать курс",
     start: "Пройти",
+    price: "Цена · €0",
     details: "Детали",
     note: "Вводные материалы Рейки бесплатны, личная инициация — по согласованию. «ОПОРА» — образовательная поддержка, не замена профессиональной помощи.",
   },
@@ -34,6 +37,7 @@ const copy = {
     count: "4 cursos",
     open: "Elegir un curso",
     start: "Empezar",
+    price: "Precio · €0",
     details: "Detalles",
     note: "Las introducciones a Reiki son gratuitas; las iniciaciones personales requieren confirmación. OPORA se abre en inglés y ofrece apoyo educativo, no atención clínica.",
   },
@@ -49,19 +53,19 @@ const courses = [
     detailsPath: "courses/antistress",
     en: {
       type: "INTERACTIVE AI COURSE · FREE",
-      title: "OPORA · Stress Relief",
+      title: coachCourseTitle('anti-stress-skills', 'en'),
       description: "14 gentle lessons and seven everyday stress-management skills.",
       duration: "14 days · 5–12 min/day",
     },
     ru: {
       type: "ИНТЕРАКТИВНЫЙ ИИ-КУРС · БЕСПЛАТНО",
-      title: "ОПОРА · Антистресс",
+      title: coachCourseTitle('anti-stress-skills', 'ru'),
       description: "14 коротких занятий и семь навыков работы с повседневным стрессом.",
       duration: "14 дней · 5–12 мин/день",
     },
     es: {
       type: "CURSO INTERACTIVO DE IA · GRATIS",
-      title: "OPORA · Antiestrés",
+      title: coachCourseTitle('anti-stress-skills', 'es'),
       description: "14 lecciones breves y siete habilidades para el estrés cotidiano.",
       duration: "14 días · 5–12 min/día",
     },
@@ -177,6 +181,7 @@ export function AcademyFreeCourseBanner({ locale }: { locale: PublicLocale }) {
                   </span>
                   <div className={styles.courseContent}>
                     <span className={styles.courseType}>{info.type}</span>
+                     <span className={styles.pricePill}>{t.price}</span>
                     <h3>{info.title}</h3>
                     <p>{info.description}</p>
                     <div className={styles.courseFooter}>

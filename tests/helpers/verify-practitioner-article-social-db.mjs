@@ -6,14 +6,14 @@ import {getAppConfig} from '../../lib/app/config.js'
 import {createArticleSocialRepository} from '../../lib/practitioners/article-social-repository.js'
 import {createArticleRepository} from '../../lib/practitioners/article-repository.js'
 import {closeDatabase} from '../../lib/app/database.js'
-import {assertIsolated,actor,A,B,rawAs} from './app-db-setup.mjs'
+import {assertIsolated,actor,A,B,SB,rawAs} from './app-db-setup.mjs'
 
 assertIsolated()
 const config=getAppConfig()
 assert.equal(config.test,true)
 const social=createArticleSocialRepository(config)
 const articles=createArticleRepository(config)
-const accountA=actor(A),accountB=actor(B)
+const accountA=actor(A),accountB=actor(B,SB)
 
 try {
  const published=await articles.publicList('en')
