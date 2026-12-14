@@ -1,0 +1,7 @@
+# Bright Mind Coaching — hh-bright-mind-v1
+Product concept: 4 × 30 min, EUR 50 per separate tradition. Six public My Coach offers, Bright Mind immediately after Dreams Coaching.
+Source: owner’s saved [concept v1.0](https://docs.google.com/document/d/1IR6KKoWpBzUcPYEqrn7ByyUQbIoLAJSnPprqDs5IWDQ/edit). Tao, Olympus and Kemet have authored outlines and 12 distinct session IDs; Zen and Shambhala are planned, not enrollable. One guide archetype per module; no fabricated voice, video or actual practitioner identity.
+Four stages: Awakening, Activation, Expansion, Mastery.
+Each session: 0–3 contact and intention, 3–7 baseline self-observation, 7–10 preparation and separate consent, 10–22 imaginal immersion, 22–27 active thinking task, 27–30 integration and anchoring.
+Bright Mind Profile: clarity, energy, attention, creativity, depth and presence. Optional 0–10 before/after self-ratings; not a validated diagnostic or evidence of increased cognitive capacity. Preserve orientation and voluntary control; no forced breathing, supernatural claims or pressure to achieve a state.
+Public page supports module selection by validated authored tradition, defaults to Tao, labels preview availability and displays 4 lesson rows. EN/RU/ES. Paid offer, voice adapter, exact run binding, persisted profile, guide assets, and checkout must be implemented and verified before enrollment. Do not use existing anti-stress run or payment SKU. Do not treat the public curriculum as proof of live voice functionality.
