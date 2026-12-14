@@ -80,3 +80,19 @@ test('V14 current plan: every basic and optional slot has an exact native pin or
   assert.equal(displayedExternalValues(record).length,n)
  }
 })
+
+
+test('external score projection applies polarity per construct without changing stored values or neutral profiles',()=>{
+ for(const [key,field,expected] of [
+ ['brs','resilience','higher-reported-resource'],['ders-16','total','lower-reported-difficulty'],
+ ['saps','standards','non-normative'],['saps','discrepancy','lower-reported-difficulty'],
+ ['mlq','presence','higher-reported-resource'],['mlq','search','non-normative'],
+ ['pvq-21','power','non-normative'],['bpnsfs-24','autonomy_satisfaction','higher-reported-resource'],
+ ['bpnsfs-24','autonomy_frustration','lower-reported-difficulty']
+ ]){
+ const form=V13_EXTERNAL[key],values=Object.fromEntries(form.fields.map(f=>[f.key,f.min])),record={key,values}
+ const before=JSON.stringify(record),d=displayedExternalValues(record).find(f=>f.key===field),spec=form.fields.find(f=>f.key===field)
+ assert.equal(d.direction,expected);assert.equal(d.value,spec.min/spec.divisor);assert.equal(d.max,spec.max/spec.divisor)
+ assert.equal(JSON.stringify(record),before)
+ }
+})
