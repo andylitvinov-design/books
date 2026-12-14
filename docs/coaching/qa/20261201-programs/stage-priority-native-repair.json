@@ -1,0 +1,284 @@
+{
+  "schema": "HH_PROGRAMS_NATIVE_STAGE_PRIORITY_REPAIR_V1",
+  "createdAt": "2026-12-01 18:15:26 UTC",
+  "sourceHead": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+  "status": "IMMUTABLE_TEST_REPAIR_PREPARED_NATIVE_PENDING",
+  "actualFailure": {
+    "workflow": 46711511090,
+    "job": 142872774106,
+    "stage": "Application, CRM and billing functional contracts",
+    "total": 1253,
+    "pass": 1252,
+    "fail": 1,
+    "previousSecurityStage": {
+      "total": 194,
+      "pass": 194
+    },
+    "file": "tests/clarity-day-one-scenario.test.mjs",
+    "test": "live course panel keeps authored wheel checkpoints in the same six groups and removes the competing generic method summary",
+    "line": 366,
+    "assertion": "assert.ok(ui.includes('const stagePosition=approvedClarity?.position||groupedSessionPosition'))",
+    "downstream": "IA browser/build and remaining stages skipped after this failure; no new browser PASS."
+  },
+  "repair": {
+    "path": "tests/clarity-day-one-scenario.test.mjs",
+    "baseSha": "05695aa3056fa39cc0ad9430de7ae80b03c0c37d",
+    "sha": "2c3ca3cbdae02bc3b08e00e4dece907493f9ef6e",
+    "replacement": {
+      "before": "assert.ok(ui.includes('const stagePosition=approvedClarity?.position||groupedSessionPosition'))",
+      "after": "assert.ok(ui.includes('const stagePosition=acquaintanceProgress?.position||approvedClarity?.position||groupedSessionPosition'))"
+    },
+    "changedAssertions": 1,
+    "totalAssertionsPreserved": 194,
+    "wholeSourceReverseExact": true,
+    "fullBabelParse": "PASS",
+    "runtimeChanged": false,
+    "meaning": "Preserve exact current authoritatively scoped Acquaintance projection first, then existing Clarity projection and generic fallback. Existing real three-locale Clarity wheel/order/count assertions remain byte-identical."
+  },
+  "boundedSearch": {
+    "count": 51,
+    "records": [
+      {
+        "path": "tests/app-history-stage-diagnostics.test.mjs",
+        "sha": "36e7fce88e49cd640bb21cafd5459ad9a2df5ec6"
+      },
+      {
+        "path": "tests/clarity-course-clock.test.mjs",
+        "sha": "82ef96284cf4806f5ec41265265d1faf195a18f3"
+      },
+      {
+        "path": "tests/clarity-course-runs.test.mjs",
+        "sha": "f81741b3572a60ec9616a496d00876ce12af062c"
+      },
+      {
+        "path": "tests/clarity-course-scenarios.test.mjs",
+        "sha": "f08d98421345cb56639529568ba85ecd0b91c247"
+      },
+      {
+        "path": "tests/clarity-day-one-scenario.test.mjs",
+        "sha": "05695aa3056fa39cc0ad9430de7ae80b03c0c37d"
+      },
+      {
+        "path": "tests/clarity-greeting-preflight.test.mjs",
+        "sha": "ddac5f89053c6590caf2c5ebb232c2f83eedd98e"
+      },
+      {
+        "path": "tests/clarity-journal-scope.test.mjs",
+        "sha": "939fdffe0bcf1ae324f04bc62691f8d610487472"
+      },
+      {
+        "path": "tests/clarity-owner-recovery.test.mjs",
+        "sha": "2f6653a9b022d05978818a0cd1ade684a4eeaadb"
+      },
+      {
+        "path": "tests/clarity-practice.test.mjs",
+        "sha": "fe2589e7d63435dec1c760ce04d13281f42f68b9"
+      },
+      {
+        "path": "tests/clarity-program.test.mjs",
+        "sha": "acadfbc73c7ad800faea72161b2baa047549efb3"
+      },
+      {
+        "path": "tests/clarity-provider-scope.test.mjs",
+        "sha": "61f098079dbb4a339d79e5077e630942678fed37"
+      },
+      {
+        "path": "tests/clarity-published-protocol.test.mjs",
+        "sha": "113aee646a0f9cb36690698dfe86e80fb361a981"
+      },
+      {
+        "path": "tests/clarity-relay-batch-panel.test.mjs",
+        "sha": "1413931b0612cd9777a96452426006c66f29accc"
+      },
+      {
+        "path": "tests/clarity-relay-entry.test.mjs",
+        "sha": "8ee5d7dea085e1632e3644e7608a18494feed6c5"
+      },
+      {
+        "path": "tests/clarity-repeat-payment.test.mjs",
+        "sha": "685b40fb7b1df2acd9196ba765af2e061f5ef377"
+      },
+      {
+        "path": "tests/clarity-resume-scope.test.mjs",
+        "sha": "6a9b8cb777a77dac03f19b6b8792c105c6a26d9a"
+      },
+      {
+        "path": "tests/clarity-scenario-releases.test.mjs",
+        "sha": "8b04d5b6809b67caa62ca21c5c8eba09e93086e0"
+      },
+      {
+        "path": "tests/clarity-trusted-live-connection.test.mjs",
+        "sha": "bd96df9c27b7c0b70a475f69bb6bab524b18a968"
+      },
+      {
+        "path": "tests/coach-memory-stage-plan.test.mjs",
+        "sha": "2b79a2c8c0de3b4f2e5897d672e6653f06f4156e"
+      },
+      {
+        "path": "tests/coach-stage-contract-v2.test.mjs",
+        "sha": "aa02afbbe77ba668b5664f51cc826b8e7b447038"
+      },
+      {
+        "path": "tests/crm-wave-staged-dialogue.test.mjs",
+        "sha": "e3a2ecbb7b9ec33208ea101e0dfffb8c341136a9"
+      },
+      {
+        "path": "tests/dao-resource-stage-visibility.test.mjs",
+        "sha": "dc72fac0472f5131f8e633b379bb2cdadfc8d63c"
+      },
+      {
+        "path": "tests/dao-resource-stage.test.mjs",
+        "sha": "b6d825f01a4c0961c5bd24762b1f5f9101586b8d"
+      },
+      {
+        "path": "tests/daybook-clarity-course-protocol.test.mjs",
+        "sha": "d450bf7b66dc6f3322e80badf9541ce6a866adac"
+      },
+      {
+        "path": "tests/daybook-clarity-course.test.mjs",
+        "sha": "41a07d7948054266db175fe68554b12bbbf95bc5"
+      },
+      {
+        "path": "tests/daybook-clarity-logical-clock.test.mjs",
+        "sha": "f45431d9f4c488de90f95672303dcbc99413270f"
+      },
+      {
+        "path": "tests/daybook-stages.test.mjs",
+        "sha": "3b3562344f78585f82fc1b4f6eaff3a3eeb898f9"
+      },
+      {
+        "path": "tests/dialogue-progression.test.mjs",
+        "sha": "2fe9a68abfdb56538d0f91117fbc1bcfc4365fff"
+      },
+      {
+        "path": "tests/energywork-lesson-progress.test.mjs",
+        "sha": "0089f9649a9c1dfb42dad09bea150279c676b0da"
+      },
+      {
+        "path": "tests/goal-stage-progress.test.mjs",
+        "sha": "a011aee836113f8100a5aa0589fcb62aabeda9a6"
+      },
+      {
+        "path": "tests/guest-test-journey-progress.test.mjs",
+        "sha": "778cf658b9ca52c57445d86c847e1982c243dc6e"
+      },
+      {
+        "path": "tests/guided-progress-verifier.test.mjs",
+        "sha": "1824545d9e18fe1613a070a32b284f0c4ac55cbc"
+      },
+      {
+        "path": "tests/home-first-visit-clarity.test.mjs",
+        "sha": "7a613806440da26deeb6e9af0e1c38cb5f84a281"
+      },
+      {
+        "path": "tests/messenger-ai-rail.test.mjs",
+        "sha": "986940cc7a8a305cfb92d3323d17a26791218b21"
+      },
+      {
+        "path": "tests/my-coach-session-progress.test.mjs",
+        "sha": "97efd95be09b0871d8f966d44d8204e85b3660d7"
+      },
+      {
+        "path": "tests/my-coach-session-stage-view.test.mjs",
+        "sha": "5c8a54d7fcfa7e61c7d1baf4d31e26b345dedef5"
+      },
+      {
+        "path": "tests/my-coach-staged-memory-wiring.test.mjs",
+        "sha": "50b9341c40b663921552e608828983d6b2e2048f"
+      },
+      {
+        "path": "tests/my-coach-staged-memory.test.mjs",
+        "sha": "28490446999313d2c53b03b5471d116645c49abb"
+      },
+      {
+        "path": "tests/my-coach-storybook-rail.test.mjs",
+        "sha": "43f1e5eddf3fde174d93683ffc02e5a03d2524eb"
+      },
+      {
+        "path": "tests/my-course-completion-progression.test.mjs",
+        "sha": "792b546423dee26661591bba7cdc1b4af9ba833e"
+      },
+      {
+        "path": "tests/my-progress-unified-navigation.test.mjs",
+        "sha": "e094ac1a0075c94246bdf695361cecd47e07d077"
+      },
+      {
+        "path": "tests/my-progress.test.mjs",
+        "sha": "43e0fecd92b9ace8e4828dffd61ab469634923e8"
+      },
+      {
+        "path": "tests/opora-15-stage1.test.mjs",
+        "sha": "e7c9b03c0222d4d0c0c8307dbf55e0ccf8575e91"
+      },
+      {
+        "path": "tests/profile-clarity-support.test.mjs",
+        "sha": "7477bec1066d82a76b95d36deb296d2c00ea4064"
+      },
+      {
+        "path": "tests/profile-goal-stage-options.test.mjs",
+        "sha": "0f37c6563fbffb2820c66d41acea72f7eb43fdbf"
+      },
+      {
+        "path": "tests/profile-mobile-clarity.test.mjs",
+        "sha": "8d40a8293bac594d5811df9767167f81b26c8509"
+      },
+      {
+        "path": "tests/report-progress-before-after.test.mjs",
+        "sha": "31aa0a623c47ed5243e1e400819ccf7693d16e38"
+      },
+      {
+        "path": "tests/report-progress-geometry-v6.test.mjs",
+        "sha": "86387547e525f9e2ad61b619166033b69c272406"
+      },
+      {
+        "path": "tests/stage-caption-track.test.mjs",
+        "sha": "6f80c166340a124fcfa3224c054b7b47b5a8ff20"
+      },
+      {
+        "path": "tests/support-real-progress-nav.test.mjs",
+        "sha": "0ce3cccfbc27697d13c2ba72322df391aec8cfe2"
+      },
+      {
+        "path": "tests/taoist-stages.test.mjs",
+        "sha": "86d91d703189a1b6d32d916fee179c774822399d"
+      }
+    ],
+    "hits": [
+      {
+        "path": "tests/clarity-day-one-scenario.test.mjs",
+        "sha": "05695aa3056fa39cc0ad9430de7ae80b03c0c37d",
+        "lines": [
+          {
+            "text": "  assert.ok(ui.includes('const stagePosition=approvedClarity?.position||groupedSessionPosition'))",
+            "line": 366
+          }
+        ]
+      },
+      {
+        "path": "tests/my-coach-session-progress.test.mjs",
+        "sha": "97efd95be09b0871d8f966d44d8204e85b3660d7",
+        "lines": [
+          {
+            "text": " assert.match(ui,/const stagePosition=approvedClarity\\?\\.position\\|\\|groupedSessionPosition\\(openingPosition,detailPosition/)",
+            "line": 116
+          }
+        ]
+      }
+    ],
+    "limitation": "Exact SHA-pinned scan of 51 named clarity/progress/rail/stage test files only. GitHub default-branch indexed search returned zero despite known matches and was not used as completeness proof."
+  },
+  "delegatedAdjacent": {
+    "path": "tests/my-coach-session-progress.test.mjs",
+    "owner": "/root/persona_video",
+    "purpose": "Same exact obsolete source matcher; agent prepares actual expression/identity/lazy-fallback regression without changing runtime."
+  },
+  "limitations": {
+    "nativeCandidateNotRun": true,
+    "executorUnavailable": true,
+    "noExistingAssertionRemoved": true,
+    "noWorkflowChanges": true,
+    "noBranchUpdate": true,
+    "noProviderOrProductionActions": true,
+    "currentHeadFrozen": true
+  }
+}

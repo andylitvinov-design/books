@@ -137,14 +137,14 @@ const words = {
 const reikiUi = {
   en: {
     tabs: { main: "Main", filter: "Filter", description: "Description", media: "Video / audio" },
-    format: "Format", formats: { session: "Session", initiation: "Initiation", course: "Programme" },
+    format: "Format", formats: { session: "Session", initiation: "Initiation", course: "Course" },
     price: "Price", prices: { all: "Any", free: "Free", low: "€0–20", mid: "€21–50", high: "€51–100", premium: "€100+" },
     time: "Preferred timing", times: { day: "Within 24h", days: "Within 3 days", chosen: "Chosen hour" },
     report: "Requested report", reports: { brief: "Brief", text: "Personal text review", voice: "Personal voice review" },
     role: "Preferred provider", roles: { practitioner: "Practitioner", master: "Reiki master" },
     certificate: "Request a certificate", certificateNote: "Only for initiation or training; issuance must be confirmed.",
     preferences: "Published offers describe the master's conditions; actual availability is confirmed separately.",
-    heading: "Find Reiki support", intro: "Published Reiki sessions, initiations and courses. Confirm details before requesting.",
+    heading: "Find Reiki support", intro: "Published Reiki sessions, initiations and courses.",
     heroTitle: "Reiki support for you", photoHint: "Choose a session, initiation or course in one place.",
     show: "Show available options", count: "Options to explore", resetFilters: "Reset filters",
     notBooked: "No booking, payment or certificate is created by choosing.",
@@ -155,18 +155,18 @@ const reikiUi = {
     learn: "View original programme", details: "About this support",
     mediaNone: "No approved video or audio introduction has been published for this provider.",
     mediaOpen: "Open", provider: "Provider profile", request: "Request published session",
-    choose: "Select filters", initiationType: "Reiki tradition", allInitiations: "All types",
+    choose: "Find a service", initiationType: "Reiki tradition", allInitiations: "All types",
   },
   ru: {
     tabs: { main: "Главное", filter: "Фильтр", description: "Описание", media: "Видео / аудио" },
-    format: "Формат", formats: { session: "Сессия", initiation: "Инициация", course: "Программа" },
+    format: "Формат", formats: { session: "Сессия", initiation: "Инициация", course: "Курс" },
     price: "Цена", prices: { all: "Все", free: "Free", low: "0–20 €", mid: "21–50 €", high: "51–100 €", premium: "100+ €" },
     time: "Желаемый срок", times: { day: "В течение суток", days: "В течение 3 дней", chosen: "В выбранный час" },
     report: "Отчёт", reports: { brief: "Краткий", text: "Личный разбор текстом", voice: "Личный разбор голосом" },
     role: "Исполнитель", roles: { practitioner: "От практика", master: "От Рейки-мастера" },
     certificate: "С выдачей сертификата", certificateNote: "Только для инициации и курса. Выдача уточняется отдельно.",
     preferences: "Фильтр сверяет опубликованные условия мастера. Наличие времени и выдача сертификата подтверждаются отдельно.",
-    heading: "Подбор Рейки-поддержки", intro: "Опубликованные сессии мастеров, инициации и курсы Рейки. Условия подтверждаются при заявке.",
+    heading: "Подбор Рейки-поддержки", intro: "Опубликованные сессии, инициации и курсы Рейки.",
     heroTitle: "Энергетическая поддержка", photoHint: "Сессия, инициация или обучение — под ваш запрос.",
     show: "Показать варианты", count: "Вариантов для просмотра", resetFilters: "Сбросить",
     notBooked: "Выбор не означает запись, оплату или выдачу сертификата.",
@@ -177,18 +177,18 @@ const reikiUi = {
     learn: "Открыть программу", details: "О поддержке",
     mediaNone: "У исполнителя пока нет опубликованной видео- или аудиопрезентации.",
     mediaOpen: "Открыть", provider: "Профиль исполнителя", request: "Запросить сессию",
-    choose: "Подобрать по фильтру", initiationType: "Вид Рейки", allInitiations: "Все виды",
+    choose: "Подобрать услугу", initiationType: "Вид Рейки", allInitiations: "Все виды",
   },
   es: {
     tabs: { main: "Inicio", filter: "Filtro", description: "Descripción", media: "Vídeo / audio" },
-    format: "Formato", formats: { session: "Sesión", initiation: "Iniciación", course: "Programa" },
+    format: "Formato", formats: { session: "Sesión", initiation: "Iniciación", course: "Curso" },
     price: "Precio", prices: { all: "Todos", free: "Gratis", low: "0–20 €", mid: "21–50 €", high: "51–100 €", premium: "100+ €" },
     time: "Plazo preferido", times: { day: "En 24 horas", days: "En 3 días", chosen: "Hora elegida" },
     report: "Informe", reports: { brief: "Breve", text: "Análisis personal escrito", voice: "Análisis personal por voz" },
     role: "Profesional preferido", roles: { practitioner: "Practicante", master: "Maestro Reiki" },
     certificate: "Solicitar certificado", certificateNote: "Solo para iniciación o curso; se confirma aparte.",
     preferences: "Las condiciones provienen de ofertas publicadas. Horarios y certificados se confirman por separado.",
-    heading: "Encuentra apoyo Reiki", intro: "Sesiones, iniciaciones y cursos Reiki publicados. Confirma los detalles al solicitar.",
+    heading: "Encuentra apoyo Reiki", intro: "Sesiones, iniciaciones y cursos Reiki publicados.",
     heroTitle: "Apoyo energético Reiki", photoHint: "Sesión, iniciación o curso en un solo lugar.",
     show: "Ver opciones", count: "Opciones para explorar", resetFilters: "Restablecer",
     notBooked: "Elegir no reserva, paga ni concede certificados.",
@@ -199,7 +199,7 @@ const reikiUi = {
     learn: "Ver el programa", details: "Sobre el apoyo",
     mediaNone: "Aún no hay presentación de vídeo o audio publicada.",
     mediaOpen: "Abrir", provider: "Perfil del profesional", request: "Solicitar sesión",
-    choose: "Elegir filtros", initiationType: "Tipo de Reiki", allInitiations: "Todos",
+    choose: "Elegir servicio", initiationType: "Tipo de Reiki", allInitiations: "Todos",
   },
 } as const;
 
@@ -389,6 +389,14 @@ export function HolisticSupportMasterGallery({ locale, kind }: {
 
   useEffect(() => {
     const controller = new AbortController();
+    // Give slow public practitioners lookups a bounded budget. Timeout is a
+    // visible unavailable/retry state, never a fabricated empty directory.
+    const deadline = window.setTimeout(() => {
+      if (!controller.signal.aborted) {
+        setFailed(true);
+        controller.abort();
+      }
+    }, 8000);
     setFailed(false); setMasters(null); setOffers(null); setSelectedId(null);
     const url = "/api/public/remote-energy-support-masters?locale=" + locale +
       (consultations ? "&kind=consultation" : kind === "healing" ? "&kind=reiki" : "");
@@ -404,8 +412,9 @@ export function HolisticSupportMasterGallery({ locale, kind }: {
         if (!Array.isArray(data?.masters)) throw new Error("INVALID_MASTER_DIRECTORY");
         setMasters(data.masters.filter(validMaster));
       }
-    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    return () => controller.abort();
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .finally(() => window.clearTimeout(deadline));
+    return () => { window.clearTimeout(deadline); controller.abort(); };
   }, [locale, consultations, kind, attempt]);
 
   // Reopen the same approved master after the existing Google OAuth redirect.
@@ -668,7 +677,7 @@ export function HolisticSupportMasterGallery({ locale, kind }: {
           <p>{selectedMaster?.description || selectedMaster?.bio || (reikiFormat === "session" ? t.description : reikiLearningIntro)}</p>
           <p>{r.preferences} {r.notBooked}</p>
           {selectedMaster &&
-            <Link href={profileLink} className={styles.reikiInlineLink}>{r.provider}<ArrowRight size={16}/></Link>}
+            <Link href={profileLink} prefetch={false} className={styles.reikiInlineLink}>{r.provider}<ArrowRight size={16}/></Link>}
         </div> : reikiTab === "media" ? <div className={styles.reikiTabCopy} data-support-reiki-media>
           <span className={styles.reikiPill}>{r.tabs.media}</span>
           <h2>{selectedMaster?.name || (reikiFormat === "session" ? r.heading : reikiLearningLabel)}</h2>
@@ -683,9 +692,9 @@ export function HolisticSupportMasterGallery({ locale, kind }: {
                 </a>)}
             </div> : <p>{r.mediaNone}</p>}
           {selectedMaster &&
-            <Link href={profileLink} className={styles.reikiInlineLink}>{r.provider}<ArrowRight size={16}/></Link>}
+            <Link href={profileLink} prefetch={false} className={styles.reikiInlineLink}>{r.provider}<ArrowRight size={16}/></Link>}
           {reikiFormat !== "session" && !selectedMaster && reikiLearningMatches &&
-            <Link href={reikiLearningPath} className={styles.reikiInlineLink}>{r.learn}<ArrowRight size={16}/></Link>}
+            <Link href={reikiLearningPath} prefetch={false} className={styles.reikiInlineLink}>{r.learn}<ArrowRight size={16}/></Link>}
         </div> : <div className={styles.reikiTabCopy} data-support-reiki-main>
           <span className={styles.reikiPill}><HandHeart size={15}/>{t.healing}</span>
           <h2>{reikiFormat === "session" ? r.heroTitle : selectedMaster?.name || reikiLearningLabel}</h2>
@@ -717,16 +726,14 @@ export function HolisticSupportMasterGallery({ locale, kind }: {
       {kind === "healing" && <section className={styles.reikiBrowse}
         aria-labelledby="reiki-marketplace-heading" data-support-reiki-marketplace>
         <div className={styles.reikiBrowseHeading}>
-          <div>
-            <h2 id="reiki-marketplace-heading">{t.healing}</h2>
-            <p>{r.intro}</p>
-          </div>
+          <h2 id="reiki-marketplace-heading">{t.healing}</h2>
           <button type="button" className={styles.reikiFindButton}
             data-support-reiki-find aria-expanded={reikiTab === "filter"}
             aria-controls="reiki-active-panel" onClick={() => setReikiTab("filter")}>
             <SlidersHorizontal size={17} aria-hidden="true"/>{r.choose}
           </button>
         </div>
+        <p className={styles.reikiBrowseIntro}>{r.intro}</p>
         <div className={styles.reikiQuickFormat} role="group"
           aria-label={r.format} data-support-reiki-quick-format>
           {(["session", "initiation", "course"] as const).map(value =>
@@ -777,7 +784,10 @@ export function HolisticSupportMasterGallery({ locale, kind }: {
             {CONSULTATION_CATEGORIES.map(({ id: category, Icon }) =>
               <button type="button" key={category} className={styles.consultCategory}
                 data-support-consultation-category={category}
-                aria-pressed={consultCategory === category} aria-label={c.categories[category]}
+                aria-pressed={consultCategory === category}
+                aria-label={c.categoryShort[category] === c.categories[category]
+                  ? c.categories[category]
+                  : `${c.categoryShort[category]}: ${c.categories[category]}`}
                 onClick={() => { setConsultCategory(category); setSelectedId(null);
                   setConsultPhotoIndex(0); setConsultDetailsOpen(false); }}>
                 <Icon size={25} aria-hidden="true"/>
@@ -839,7 +849,7 @@ export function HolisticSupportMasterGallery({ locale, kind }: {
       : !ready ? <div className={styles.status} role={failed ? "alert" : "status"}>
         <p>{failed ? t.unavailable : t.loading}</p>
         {failed && <button type="button" onClick={() => setAttempt(n => n + 1)}>{t.retry}</button>}
-        <Link href={"/" + locale + "/masters"}>{t.exploreMasters}<ArrowRight size={16} aria-hidden="true"/></Link>
+        <Link href={"/" + locale + "/masters"} prefetch={false}>{t.exploreMasters}<ArrowRight size={16} aria-hidden="true"/></Link>
       </div> : !selected ? <div className={styles.status} role="status">
         <p>{t.empty}</p>
         {consultations && consultCategory === "imagery" && <p className={styles.consultFallback}>
@@ -853,7 +863,7 @@ export function HolisticSupportMasterGallery({ locale, kind }: {
           if (consultations) { setConsultCategory("all"); setConsultMaster("");
             setConsultFormat(""); setConsultPhotoIndex(0); setConsultDetailsOpen(false); }
         }}>{t.reset}</button>
-        <Link href={"/" + locale + (consultations ? "/services" : "/masters")}>{consultations ? t.exploreServices : t.exploreMasters}</Link>
+        <Link href={"/" + locale + (consultations ? "/services" : "/masters")} prefetch={false}>{consultations ? t.exploreServices : t.exploreMasters}</Link>
       </div> : <>
         <section className={styles.hero} data-support-master-hero={id(selected)}
           data-support-consultation-hero={consultations ? "true" : undefined}
@@ -927,11 +937,11 @@ export function HolisticSupportMasterGallery({ locale, kind }: {
             </Link> : selectedMaster && cheapest ? <button type="button" className={styles.primary}
               data-support-master-request onClick={() => setOrderOpen(true)}>
               <HandHeart size={21} aria-hidden="true"/>{t.request}<ArrowRight size={21} aria-hidden="true"/>
-            </button> : <Link href={profileLink} className={styles.primary}>{t.details}<ArrowRight size={21}/></Link>}
+            </button> : <Link href={profileLink} prefetch={false} className={styles.primary}>{t.details}<ArrowRight size={21}/></Link>}
             {selectedOffer && <button type="button" className={styles.secondary}
               aria-controls="support-consultation-details" aria-expanded={consultDetailsOpen}
               onClick={() => setConsultDetailsOpen(open => !open)}>{c.details}</button>}
-            {selectedMaster && <Link className={styles.secondary} href={profileLink}>{t.details}</Link>}
+            {selectedMaster && <Link className={styles.secondary} href={profileLink} prefetch={false}>{t.details}</Link>}
           </div>
         </section>
         {selectedOffer && consultDetailsOpen && <div id="support-consultation-details"

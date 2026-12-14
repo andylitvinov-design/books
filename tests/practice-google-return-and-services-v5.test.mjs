@@ -134,7 +134,8 @@ test('approved photo-led service mock uses real owned values and editable three-
  assert.match(editorBrowser,/sampleServices/)
  assert.match(editorBrowser,/real protected component with synthetic records only/)
  assert.match(editorBrowser,/owner-approved scenic service cover/)
- assert.match(editorBrowser,/synthetic fixture bootstrap CORS diagnostic/)
+ assert.match(editorBrowser,/access-control-allow-origin/)
+ assert.match(editorBrowser,/assert.deepEqual\(errors,\[\]/)
  assert.doesNotMatch(editor,/availabilitySlots|bookConfirmed|discountPercent|chargeCustomer/)
 })
 

@@ -81,7 +81,8 @@ test('message redesign preserves actual private audio/media send and viewport ke
 })
 
 test('five safe-area practitioner destinations are localized and never create a second CRM',()=>{
- // Verify the real guarded registry and localized headers, not obsolete inline panel comparisons.
+ // The current component intentionally uses one guarded registry, rather than
+ // repeating inline panel comparisons in each view.
  const supported=nav.match(/const PANELS=new Set\(\[([^\]]+)\]\)/)?.[1]
  assert.ok(supported,'protected practitioner panel registry must exist')
  assert.equal((nav.match(/if\(!PANELS\.has\(panel\)\)return null/g)||[]).length,2,

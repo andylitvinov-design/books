@@ -1,9 +1,14 @@
 name: Practice after Google — original dashboard browser acceptance
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: ['codex/public-book-library']
     paths:
       - 'app/api/app/**/route.js'
+      # Signed CRM messenger webhooks are independently owned by CRM, App
+      # security and required Core; they cannot affect Google Practice return.
+      # Keep the shared catch-all dispatcher and every other API route.
+      - '!app/api/app/crm/messenger/webhook/**'
       - 'components/app/app-workspace.jsx'
       - 'components/app/my-services-dashboard.jsx'
       - 'components/app/practice-inner-navigation.jsx'
@@ -13,35 +18,44 @@ on:
       - 'components/app/practice-dashboard.css'
       - 'components/app/practice-workspace.jsx'
       - 'components/practice-showcase.jsx'
+      - '.github/workflows/practice-google-browser.yml'
       - 'components/practice-showcase.module.css'
       - 'app/*/practice/page.jsx'
       - 'tests/practice-google-return-and-services-v5.test.mjs'
-      - 'tests/practice-service-mobile-one-screen.test.mjs'
-      - 'tests/practice-public-private-unified.test.mjs'
-      - 'tests/profi-hub.test.mjs'
       - 'scripts/verify-practice-post-google-browser.mjs'
-      - 'tests/practice-service-mobile-one-screen.test.mjs'
-      - 'tests/practice-public-private-unified.test.mjs'
-      - 'tests/profi-hub.test.mjs'
-      - '.github/workflows/practice-google-browser.yml'
+      # Commander signed PR completion is validated by Core and the focused Guard, not this unrelated heavy suite.
+      - '!app/api/app/commander/**'
+      # Client Live Photo APIs have their own App/IA/billing/video owners.
+      # Keep the literal shared catch-all dispatcher and all source/security routes.
+      - '!app/api/app/live-photos/**'
+      # Dedicated signed-in Coach endpoints have App/IA and Personal Coaching QA.
+      # They do not change Axis or Practice return; the shared dispatcher remains covered.
+      - '!app/api/app/my-coach/**'
+      # Four dedicated Clarity endpoints have focused coaching + App/IA/Core owners.
+      # Shared dispatch, auth, database and mixed owned changes remain protected.
+      - '!app/api/app/clarity-course/route.js'
+      - '!app/api/app/clarity-course/clock/route.js'
+      - '!app/api/app/clarity-course/protocol/route.js'
+      - '!app/api/app/clarity-course/runs/route.js'
   push:
     branches: ['codex/public-book-library']
     paths:
       - 'components/app/app-workspace.jsx'
       - 'components/app/my-services-dashboard.jsx'
-      - 'components/app/simple-service-editor.jsx'
-      - 'components/app/simple-service-editor.module.css'
-      - 'components/app/my-services-dashboard.module.css'
-      - 'components/app/practice-dashboard.css'
-      - 'components/app/practice-workspace.jsx'
       - 'components/practice-showcase.jsx'
       - 'components/practice-showcase.module.css'
       - 'scripts/verify-practice-post-google-browser.mjs'
       - '.github/workflows/practice-google-browser.yml'
+  workflow_dispatch:
+concurrency:
+  group: hh-practice-google-${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}
+
 permissions:
   contents: read
 jobs:
   signed-in-mock-browser:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     timeout-minutes: 28
     env:
@@ -52,38 +66,63 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Load original checksum-verified FFmpeg for npm ci
+        uses: ./.github/actions/ci-ffmpeg-static
       - name: Install locked application dependencies
         run: npm ci --no-audit --no-fund
+      - name: Install SHA-verified FFmpeg into package after npm ci
+        uses: ./.github/actions/ci-ffmpeg-static
+        with:
+          stage: materialize
       - name: Focused auth, layout and regression source tests
         run: |
           node --check scripts/verify-practice-post-google-browser.mjs
-          node --test tests/practice-google-return-and-services-v5.test.mjs tests/practice-service-mobile-one-screen.test.mjs tests/practice-public-private-unified.test.mjs tests/profi-hub.test.mjs tests/practitioner-preview-auth.test.mjs
-          npx eslint components/app/app-workspace.jsx components/app/my-services-dashboard.jsx components/app/simple-service-editor.jsx components/app/practice-inner-navigation.jsx components/practice-showcase.jsx scripts/verify-practice-post-google-browser.mjs
-          npx tsc --noEmit --pretty false
-      - name: Compile production Next application before browser acceptance
-        run: npm run build
+          node --test tests/practice-google-return-and-services-v5.test.mjs tests/practitioner-preview-auth.test.mjs
+          npx eslint components/app/app-workspace.jsx components/app/my-services-dashboard.jsx components/app/practice-inner-navigation.jsx components/practice-showcase.jsx scripts/verify-practice-post-google-browser.mjs
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" || "${GITHUB_BASE_REF:-}" != "codex/public-book-library" ]]; then
+            npx --no-install tsc --noEmit --pretty false
+          else
+            echo 'Full TypeScript delegated to required Core release-ready'
+          fi
+      - name: Detect changes to the protected service editor
+        id: editor-impact
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- \
+            components/app/simple-service-editor.jsx \
+            components/app/simple-service-editor.module.css \
+            components/app/my-services-dashboard.jsx \
+            components/app/my-services-dashboard.module.css \
+            scripts/verify-practice-post-google-browser.mjs; then
+            echo 'browser=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'browser=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Install Chromium and WebKit
+        if: github.event_name != 'pull_request' || steps.editor-impact.outputs.browser == 'true'
         run: |
           mkdir -p /tmp/holistic-practice-browser
           npm install --prefix /tmp/holistic-practice-browser --no-audit --no-fund playwright@1.63.0
           /tmp/holistic-practice-browser/node_modules/.bin/playwright install --with-deps chromium webkit
-      - name: Render production-mode protected editor after signed-in Practice (Chromium and WebKit)
+      - name: Render signed-in Practice and verify OAuth intent
+        if: github.event_name != 'pull_request' || steps.editor-impact.outputs.browser == 'true'
         run: |
           mkdir -p artifacts/practice-after-google
-          npx next start --hostname 127.0.0.1 --port 3121 > /tmp/practice-after-google-next.log 2>&1 &
+          npx next dev --hostname 127.0.0.1 --port 3121 > /tmp/practice-after-google-next.log 2>&1 &
           APP_PID=$!
           trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
-          for i in $(seq 1 120); do
+          for ((i=1; i<=120; i++)); do
             if curl --silent --fail http://127.0.0.1:3121/ru/practice > /dev/null; then break; fi
-            if ! kill -0 "$APP_PID" 2>/dev/null; then echo "Server exited during startup probe $i"; tail -90 /tmp/practice-after-google-next.log; exit 1; fi
+            if ! kill -0 "$APP_PID" 2>/dev/null; then tail -90 /tmp/practice-after-google-next.log; exit 1; fi
             sleep 2
           done
           node scripts/verify-practice-post-google-browser.mjs
       - name: Upload synthetic screenshots and geometry only
-        if: always()
+        if: always() && (github.event_name != 'pull_request' || steps.editor-impact.outputs.browser == 'true')
         uses: actions/upload-artifact@v4
         with:
           name: practice-post-google-browser

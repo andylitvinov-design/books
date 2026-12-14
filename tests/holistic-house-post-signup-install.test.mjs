@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {
   capturePwaInstallPrompt,onPwaInstallPrompt,requestPwaInstallation,pwaInstalled,
 } from '../lib/pwa/install-prompt.js'
-import {shouldPauseNewSignupSave} from '../lib/pwa/post-signup-flow.js'
+import {shouldPauseNewSignupSave,shouldOfferWhatsAppAfterSignup} from '../lib/pwa/post-signup-flow.js'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 
 test('deferred browser install event survives registration and is consumed once',async()=>{
@@ -60,8 +60,10 @@ test('post-signup offer requires successful persisted consent and account identi
   assert.match(app,/visible=\{data\.account\.onboardingState==='active' && installOfferAccountId===data\.account\.id\}/)
   assert.match(app,/setInstallOfferAccountId\(null\)/)
   const save=app.substring(app.indexOf('function Preferences('),app.indexOf('function TestCatalog('))
-  assert.ok(save.indexOf("await appFetch(onboarding ? 'onboarding' : 'preferences', body)")<
-    save.indexOf('await onDone()'))
+  const write = save.indexOf("await appFetch(onboarding ? 'onboarding' : 'preferences', body, 'POST', { accountId })")
+  assert.ok(write >= 0 && write < save.indexOf('await onDone()'))
+  assert.match(save, /result\?\.id !== accountId/)
+  assert.ok(save.indexOf('setSaved(true)') > save.indexOf('fresh.account.preferencesRevision !== result.preferencesRevision'))
   assert.doesNotMatch(app,/localStorage\.(setItem|getItem)\(/)
 })
 
@@ -138,4 +140,23 @@ test('Cabinet install control reuses the pre-login browser prompt and respects n
   assert.match(panel,/window\.Capacitor\?\.isNativePlatform\?\.\(\)===true/)
   assert.match(panel,/navigator\.maxTouchPoints>1/)
   assert.match(panel,/appinstalled/)
+})
+
+test('newly consented Google Cabinet offers one optional manual WhatsApp contact on phones and desktop',()=>{
+  assert.equal(shouldOfferWhatsAppAfterSignup({pendingAccountId:'id1',accountId:'id1'}),true)
+  for(const [pendingAccountId,accountId] of [[null,'id1'],['id1','id2'],['','id1'],['id1',null]]){
+    assert.equal(shouldOfferWhatsAppAfterSignup({pendingAccountId,accountId}),false)
+  }
+  const offer=read('components/app/post-signup-install-offer.jsx')
+  const workspace=read('components/app/app-workspace.jsx')
+  assert.match(offer,/showWhatsApp=visible&&\(context==='signup'\|\|context==='saved'\)/)
+  assert.match(offer,/showInstall=visible&&device\.mobile&&!device\.installed/)
+  assert.match(offer,/whatsappEnquiryUrl\(\{locale,\.\.\.waDraft\}\)/)
+  assert.match(offer,/data-hh-post-signup-whatsapp-contact/)
+  assert.match(offer,/target="_blank" rel="noopener noreferrer nofollow"/)
+  assert.match(offer,/Это не вход на сайт, не привязка кабинета/)
+  assert.match(offer,/No account token, phone, report|NO account token, phone, report/)
+  assert.match(workspace,/shouldOfferWhatsAppAfterSignup\(\{pendingAccountId,accountId:currentAccountId\}\)/)
+  assert.doesNotMatch(offer,/localStorage|sessionStorage|PushManager|Notification\.requestPermission/)
+  assert.doesNotMatch(offer,/auth\.admin|signInWithOtp|sendMessage\(/)
 })

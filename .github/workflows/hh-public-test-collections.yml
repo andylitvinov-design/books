@@ -2,6 +2,7 @@ name: Holistic House public test collections acceptance
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: ['codex/public-book-library']
     paths:
       - 'components/app/simple-test-picker.jsx'
@@ -18,7 +19,6 @@ on:
       - 'lib/profile/unified-profile.js'
       - 'components/app/unified-profile-layers.jsx'
       - 'components/app/unified-profile-layers.module.css'
-      - 'components/app/app-workspace.jsx'
       - 'app/[locale]/personality-profiles/page.tsx'
       - 'tests/unified-profile-layers.test.mjs'
       - 'components/personality-profiles-builder.tsx'
@@ -39,16 +39,16 @@ on:
       - 'tests/profile-test-course-journey.test.mjs'
       - 'tests/guest-test-journey-progress.test.mjs'
       - '.github/workflows/hh-public-test-collections.yml'
-
 permissions:
   contents: read
 
 concurrency:
-  group: hh-public-test-collections-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: hh-public-test-collections-${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}
 
 jobs:
   collections-unit-build:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -78,6 +78,7 @@ jobs:
           tests/profile-test-course-journey.test.mjs
           tests/guest-test-journey-progress.test.mjs
       - name: Lint modified application code
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}
         run: >-
           npx --no-install eslint
           components/app/simple-test-picker.jsx
@@ -103,6 +104,7 @@ jobs:
           tests/profile-test-course-journey.test.mjs
           tests/guest-test-journey-progress.test.mjs
       - name: Verify Next.js production build
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'

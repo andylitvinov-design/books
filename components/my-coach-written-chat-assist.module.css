@@ -1,0 +1,13 @@
+.welcome{border-radius:15px;padding:12px 14px;background:#edf3ec;color:#173d35;overflow-wrap:anywhere;box-sizing:border-box;min-width:0}
+.welcome p{margin:0;font-size:15px;line-height:1.55}
+.welcome small,.assist small{display:block;font-size:12px;line-height:1.4;margin-top:7px;color:inherit}
+.assist{width:100%;box-sizing:border-box;min-width:0;display:grid;gap:8px;padding:10px 12px;border:1px solid #d9e0d4;border-radius:14px;background:#fffcf6;color:#174e42}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.toggle span{display:flex;align-items:center;gap:6px;font-size:13px}
+.toggle input{width:18px;height:18px;accent-color:#08644f}
+.chips{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+.chips button,.offers a{display:inline-flex;align-items:center;justify-content:flex-start;box-sizing:border-box;min-height:44px;max-width:100%;padding:8px 11px;border:1px solid #bdd4c6;border-radius:16px;background:#f3f8f0;color:#174e42;text-align:start;font:500 14px/1.35 system-ui;white-space:normal;overflow-wrap:anywhere;text-decoration:none}
+.chips button:disabled{opacity:.55;cursor:not-allowed}
+.assist :is(button,input,summary,a):focus-visible{outline:2px solid #08644f;outline-offset:2px}
+.offers summary{cursor:pointer;min-height:44px;padding:11px 0;box-sizing:border-box;font-size:13px}
+.offers a{margin-bottom:3px}

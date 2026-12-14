@@ -158,6 +158,7 @@ test('bottom bar uses the seven established EN/RU/ES links and keeps Pro next to
   for(const locale of ['en','ru','es']){
     const nav=getCompactNavigation(locale)
     assert.deepEqual(nav.map(x=>x.id),expected)
+    assert.equal(nav[4].href,'/'+locale+'/services/alchemy-of-soul')
     assert.equal(nav.at(-2).href,'/'+locale+'/pro')
     assert.equal(nav.at(-1).href,'/'+locale+'/holistic-support')
     assert.equal(getSiteNavigation(locale).find(x=>x.id==='pro')?.href,'/'+locale+'/pro')
@@ -302,8 +303,10 @@ test('Master offer choices are localized, non-medical, and backed by approved se
 })
 
 test('safe Google OAuth continuation validates and maps only categorical Pro intents',()=>{
-  assert.match(app,/native\s*\?\s*\{ continueTo: 'my-practice'/)
-   assert.match(app,/: \{ continueTo: 'practice-preview' \}/)
+  // Native explicit deep links preserve scoped editor intents; browser OAuth
+  // returns to reviewed Practice without an automatic draft or publication.
+  assert.match(app,/\(page === 'practice'\s*\?\s*native\s*\?\s*\{ continueTo: 'my-practice', \.\.\.\(proIntent \? \{ profi: proIntent \} : \{\}\) \}\s*:\s*\{ continueTo: 'practice-preview' \}/)
+  assert.match(auth,/const failedPracticeDestination = continueTo === 'practice-preview'/)
   assert.match(app,/proPanel === 'services' && proCreate/)
   assert.match(auth,/onlyKeys\(body, \[[^\]]*'profi'[^\]]*\]\)/)
   assert.equal((auth.match(/validPracticeContinuation\(continueTo,profi\)/g)||[]).length,2)
@@ -379,7 +382,7 @@ test('Pro starts with three localized, accessible paths, including real mentor d
   const masters = read('app/[locale]/masters/page.tsx')
   const switcher = read('components/mentor-community-switch.tsx')
   assert.match(masters,/initialView=\{requestedView === "articles" \? "articles" : "mentors"\}/)
-  assert.match(switcher,/initialView \?\? "mentors"/)
+  assert.match(switcher,/useState<View>\(initialView \?\? "mentors"\)/)
   assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/)
   assert.match(css,/\.finderPhoto\{/)
   for(const locale of ['en','ru','es']){

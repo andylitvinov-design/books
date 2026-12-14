@@ -2,13 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
-import { ArrowRight, Check, Coins, Filter, Flower2, Heart, RotateCcw, Sparkles, X, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, Coins, Filter, Flower2, Heart, LockKeyhole, RotateCcw, Sparkles, UserRound, X, Zap, type LucideIcon } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./holistic-support-goal-filter.module.css";
 
 export type GoalSector = "energy" | "money" | "love" | "meaning";
 export type GoalCheckinKey = "energy" | "money" | "relationships" | "meaning";
-// One Meaning check-in also covers purpose, direction and personal goals.
+// The Confidence check-in also covers inner harmony, resilience, purpose and goals.
 export const goalSectorCheckinKey: Record<GoalSector, GoalCheckinKey> = {
   energy: "energy", money: "money", love: "relationships", meaning: "meaning",
 };
@@ -127,50 +127,44 @@ const sectors: Record<GoalSector, Items> = {
     ],
   },
   meaning: {
+    // Keep established IDs: previously chosen goals and published recommendation mappings stay valid.
+    // Reorder and explain this area as confidence, calm, stability, harmony and self-realization.
     concerns: [
-      // Original Meaning topics come first; former Goals questions follow.
-      make("emptiness", "Emptiness", "Пустота", "Vacío"),
-      make("lostPurpose", "Lack of purpose", "Нет смысла", "Falta de sentido"),
-      make("valueConflict", "Conflicting values", "Конфликт ценностей", "Valores en conflicto"),
-      make("noInspiration", "No inspiration", "Нет вдохновения", "Sin inspiración"),
-      make("uncertainty", "Uncertainty", "Неопределённость", "Incertidumbre"),
-      make("littleSpace", "No time for myself", "Нет времени для себя", "Sin tiempo para mí"),
-
-      // The former Goals problems now belong to Meaning and direction.
-      make("stuck", "Feeling stuck", "Застой", "Estancamiento"),
-      make("distraction", "Distraction", "Рассеянность", "Distracción"),
-      make("procrastination", "Putting it off", "Откладывание", "Postergación"),
-      make("fear", "Fear of failure", "Страх неудачи", "Miedo al fracaso"),
-      make("tooMany", "Too many demands", "Слишком много задач", "Demasiadas tareas"),
-      make("unclearGoals", "Unclear goal", "Нет ясной цели", "Meta poco clara"),
+      make("tooMany", "Stress and overload", "Стресс и перегрузка", "Estrés y sobrecarga"),
+      make("fear", "Self-doubt and fear of failure", "Сомнения в себе, страх ошибки", "Dudas sobre mí y miedo a fallar"),
+      make("uncertainty", "Feeling unstable", "Нет чувства стабильности", "Falta de estabilidad"),
+      make("valueConflict", "Inner conflict", "Внутренний конфликт", "Conflicto interior"),
+      make("emptiness", "Loss of meaning", "Потеря смысла", "Pérdida de sentido"),
+      make("unclearGoals", "Unclear goals", "Нет ясных целей", "Metas poco claras"),
+      make("littleSpace", "No time for myself", "Нет времени на себя", "Sin tiempo para mí"),
+      make("stuck", "Feeling stuck in life", "Застой в развитии", "Estancamiento personal"),
+      make("distraction", "Stress disrupts focus", "Тревога мешает сосредоточиться", "El estrés dificulta concentrarme"),
+      make("procrastination", "Putting off what matters", "Откладываю важное", "Pospongo lo importante"),
+      make("lostPurpose", "No sense of direction", "Нет направления в жизни", "Falta de rumbo"),
+      make("noInspiration", "Lack of inspiration", "Нет вдохновения", "Falta de inspiración"),
     ],
     tasks: [
-      // Start with purpose and values; keep every former Goals action.
-      make("purpose", "Explore purpose", "Найти смысл", "Encontrar sentido"),
-      make("innerContact", "Reconnect with self", "Контакт с собой", "Reconectar conmigo"),
-      make("creativity", "Create", "Творить", "Crear"),
-      make("quiet", "Inner quiet", "Внутренняя тишина", "Paz interior"),
-      make("values", "Clarify values", "Прояснить ценности", "Aclarar valores"),
-      make("inspiration", "Feel inspired", "Вдохновение", "Inspiración"),
-
-      // Preserve Goal actions and motivation alongside values and purpose.
-      make("direction", "Find direction", "Найти направление", "Encontrar rumbo"),
-      make("nextStep", "Take the next step", "Сделать шаг", "Dar el siguiente paso"),
-      make("habits", "Build a habit", "Создать привычку", "Crear un hábito"),
-      make("courage", "Feel courageous", "Стать смелее", "Ganar valentía"),
-      make("priorities", "Set priorities", "Выбрать главное", "Priorizar"),
-      make("motivation", "Find motivation", "Найти мотивацию", "Motivarme"),
+      make("quiet", "Feel calmer under stress", "Спокойнее справляться со стрессом", "Afrontar el estrés con más calma"),
+      make("courage", "Build self-confidence", "Укрепить уверенность", "Fortalecer mi confianza"),
+      make("innerContact", "Build inner stability", "Обрести внутреннюю опору", "Encontrar estabilidad interior"),
+      make("values", "Find inner harmony", "Найти гармонию с собой", "Encontrar armonía interior"),
+      make("purpose", "Explore what gives life meaning", "Найти смысл", "Encontrar sentido"),
+      make("direction", "Clarify my direction", "Определить своё направление", "Aclarar mi rumbo"),
+      make("nextStep", "Take a step toward my goals", "Сделать шаг к цели", "Dar un paso hacia mis metas"),
+      make("motivation", "Realize my potential", "Реализовать свой потенциал", "Desarrollar mi potencial"),
+      make("habits", "Build steady habits", "Создать устойчивые привычки", "Crear hábitos estables"),
+      make("priorities", "Set healthy priorities", "Расставить приоритеты", "Definir prioridades"),
+      make("creativity", "Express myself", "Проявлять себя", "Expresarme"),
+      make("inspiration", "Find inspiration", "Вернуть вдохновение", "Recuperar inspiración"),
     ],
     axes: [
-      // Overall Meaning score aligns with the first Meaning indicator.
-      axis("meaningAxis", "Meaning in life", "Осмысленность", "Sentido de vida"),
-      axis("selfContact", "Connection with self", "Контакт с собой", "Conexión interior"),
-      axis("inspirationAxis", "Inspiration", "Вдохновение", "Inspiración"),
-
-      // The former Goals measures stay independent and editable within Meaning.
-      axis("goalClarity", "Goal clarity", "Ясность цели", "Claridad de metas"),
-      axis("actions", "Consistent action", "Реальные действия", "Acciones concretas"),
-      axis("progress", "Progress", "Ощущение прогресса", "Sensación de avance"),
+      // First measure mirrors the top-left Confidence check-in (higher = better).
+      axis("meaningAxis", "Self-confidence", "Уверенность в себе", "Confianza en mí"),
+      axis("selfContact", "Inner stability", "Внутренняя устойчивость", "Estabilidad interior"),
+      axis("inspirationAxis", "Calm and harmony", "Спокойствие и гармония", "Calma y armonía"),
+      axis("goalClarity", "Meaning and goal clarity", "Смыслы и ясность целей", "Sentido y claridad de metas"),
+      axis("actions", "Self-realization", "Самореализация", "Autorrealización"),
+      axis("progress", "Ability to manage stress", "Умение справляться со стрессом", "Capacidad para gestionar el estrés"),
     ],
   },
 };
@@ -184,17 +178,16 @@ const ui = {
     clear: "Reset filter", close: "Close filter",
     save: "Save", next: "Next category", accepted: "Accepted",
     savedNote: "Saved on this page only",
+    cabinetTitle: "Build your free psychological profile",
+    cabinetText: "Save your Now → Want ratings privately, then choose free self-reflection tests.",
+    cabinetButton: "Save your data and take tests",
+    cabinetButtonSub: "(Create your psychological profile for free)",
+    cabinetNote: "Google sign-in saves privately. Free tests follow; no booking or mailing list.",
+    cabinetBusy: "Opening your account…",
+    cabinetFailed: "Could not open Google sign-in. Try again; your choices are still here.",
     checkinTitle: "Overall now",
     checkinHint: "Same rating as the top-left check-in",
-    formatTitle: "4. What would you like to receive?",
-    formatHelp: "All formats are included. Uncheck anything you don't want to see.",
-    formatLabels: {
-      meditation: "Videos & meditations", consultation: "Consultations & sessions",
-      tests: "Tests", courses: "Courses & programs", talismans: "Talismans",
-      healing: "Reiki & energy support", masters: "Masters",
-      initiations: "Initiations", mandala: "Video mandalas",
-    },
-    labels: { energy: "Body & energy", money: "Money & work", love: "Love & connection", meaning: "Meaning" },
+    labels: { energy: "Body & energy", money: "Money & work", love: "Love & connection", meaning: "Confidence & harmony" },
   },
   ru: {
     title: "Фильтр целей и задач", sector: "Сфера жизни", current: "1. Что сейчас беспокоит?",
@@ -205,17 +198,16 @@ const ui = {
     clear: "Сбросить фильтр", close: "Закрыть фильтр",
     save: "Сохранить", next: "Следующая категория", accepted: "Принято",
     savedNote: "Сохранено только на этой странице",
+    cabinetTitle: "Ваш бесплатный психологический профиль",
+    cabinetText: "Сохраним ваши оценки «Сейчас → Хочу» приватно, затем предложим бесплатные психологические тесты.",
+    cabinetButton: "Сохранить данные и пройти тесты",
+    cabinetButtonSub: "(создать свой психологический профиль бесплатно)",
+    cabinetNote: "Для приватного сохранения нужен вход через Google. Тесты бесплатны; заявка не создаётся.",
+    cabinetBusy: "Открываем кабинет…",
+    cabinetFailed: "Не удалось начать вход через Google. Повторите попытку — выбор остаётся на странице.",
     checkinTitle: "Общая оценка сейчас",
     checkinHint: "Связана с оценкой вверху слева",
-    formatTitle: "4. Что включить в рекомендации?",
-    formatHelp: "Все форматы отмечены. Снимите галочки с ненужных.",
-    formatLabels: {
-      meditation: "Видео и медитации", consultation: "Консультации и сессии",
-      tests: "Тесты", courses: "Курсы и программы", talismans: "Талисманы",
-      healing: "Рейки и энергоподдержка", masters: "Мастера",
-      initiations: "Инициации", mandala: "Видеомандалы",
-    },
-    labels: { energy: "Энергия и тело", money: "Деньги", love: "Любовь и отношения", meaning: "Смыслы" },
+    labels: { energy: "Тело и энергия", money: "Деньги", love: "Любовь и отношения", meaning: "Уверенность и гармония" },
   },
   es: {
     title: "Filtro de metas y tareas", sector: "Área de vida", current: "1. ¿Qué te preocupa?",
@@ -226,17 +218,16 @@ const ui = {
     clear: "Restablecer filtro", close: "Cerrar filtro",
     save: "Guardar", next: "Siguiente categoría", accepted: "Aceptado",
     savedNote: "Guardado solo en esta página",
+    cabinetTitle: "Crea tu perfil psicológico gratuito",
+    cabinetText: "Guarda tus valoraciones Ahora → Quiero en privado y después elige pruebas gratuitas.",
+    cabinetButton: "Guardar datos y hacer pruebas",
+    cabinetButtonSub: "(crear gratis tu perfil psicológico)",
+    cabinetNote: "Google permite guardar los datos en privado. Pruebas gratuitas; sin solicitudes.",
+    cabinetBusy: "Abriendo tu cuenta…",
+    cabinetFailed: "No se pudo iniciar sesión con Google. Vuelve a intentarlo; tus datos siguen aquí.",
     checkinTitle: "Valoración general actual",
     checkinHint: "La misma puntuación del bloque superior izquierdo",
-    formatTitle: "4. ¿Qué quieres en las recomendaciones?",
-    formatHelp: "Todos los formatos están seleccionados. Desmarca los que no quieras.",
-    formatLabels: {
-      meditation: "Vídeos y meditaciones", consultation: "Consultas y sesiones",
-      tests: "Pruebas", courses: "Cursos y programas", talismans: "Talismanes",
-      healing: "Reiki y apoyo energético", masters: "Guías",
-      initiations: "Iniciaciones", mandala: "Mandala en vídeo",
-    },
-    labels: { energy: "Cuerpo y energía", money: "Dinero y trabajo", love: "Amor y vínculos", meaning: "Sentido" },
+    labels: { energy: "Cuerpo y energía", money: "Dinero y trabajo", love: "Amor y vínculos", meaning: "Confianza y armonía" },
   },
 } as const;
 
@@ -258,8 +249,8 @@ type Props = {
   initial: GoalSelection | null;
   preferredSector?: GoalSector;
   savedSectors: Partial<Record<GoalSector, GoalSectorSnapshot>>;
-  selectedFormats: GoalRecommendationFormat[];
-  onSelectedFormatsChange: (formats: GoalRecommendationFormat[]) => void;
+  onSaveToCabinet: (profile: { scores: Record<GoalCheckinKey, number>;
+    savedSectors: Partial<Record<GoalSector, GoalSectorSnapshot>>; activeSector: GoalSector }) => Promise<void>;
   onSave: (sector: GoalSector, value: GoalSectorSnapshot) => void;
   onApply: (value: GoalSelection) => void;
   onReset: () => void;
@@ -268,7 +259,7 @@ type Props = {
 
 export function HolisticSupportGoalFilter({
   locale, scores, onCheckinChange, initial, preferredSector, savedSectors,
-  selectedFormats, onSelectedFormatsChange, onSave, onApply, onReset, onClose,
+  onSaveToCabinet, onSave, onApply, onReset, onClose,
 }: Props) {
   const t = ui[locale];
   const initialSector = preferredSector ?? initial?.sector ?? "energy";
@@ -283,6 +274,8 @@ export function HolisticSupportGoalFilter({
     () => ({ ...savedSectors, ...(initial ? { [initial.sector]: initial } : {}) }));
   const [accepted, setAccepted] = useState<Partial<Record<GoalSector, GoalSectorSnapshot>>>(savedSectors);
   const [dirty, setDirty] = useState<Partial<Record<GoalSector, boolean>>>({});
+  const [cabinetBusy, setCabinetBusy] = useState(false);
+  const [cabinetError, setCabinetError] = useState(false);
   const selected = sectors[sector];
   const currentCheckin = scores[goalSectorCheckinKey[sector]];
   const markDirty = () => setDirty(previous => ({ ...previous, [sector]: true }));
@@ -366,12 +359,23 @@ export function HolisticSupportGoalFilter({
     const all = { ...accepted, [sector]: snapshot };
     onSave(sector, snapshot);
     onApply({ ...snapshot, sector, savedSectors: all,
-      recommendationFormats: [...selectedFormats] });
+      recommendationFormats: [...GOAL_RECOMMENDATION_FORMATS] });
+  }
+  async function saveToCabinet() {
+    if (cabinetBusy) return;
+    const snapshot = snapshotCurrent();
+    const all = { ...accepted, ...drafts, [sector]: snapshot };
+    setCabinetError(false); setCabinetBusy(true);
+    try {
+      onSave(sector, snapshot);
+      await onSaveToCabinet({ scores, savedSectors: all, activeSector: sector });
+    } catch {
+      setCabinetError(true);
+    } finally { setCabinetBusy(false); }
   }
   function reset() {
     setSector("energy"); setConcerns([]); setTasks([]); setRatings({}); setAmounts({}); setCurrency("CAD");
     setDrafts({}); setAccepted({}); setDirty({});
-    onSelectedFormatsChange([...GOAL_RECOMMENDATION_FORMATS]);
     onReset();
   }
   return (
@@ -498,28 +502,13 @@ export function HolisticSupportGoalFilter({
       <footer className={styles.actions} data-support-goal-actions>
         <div className={styles.categoryActions} data-support-goal-category-actions>
           <button type="button" className={styles.save} data-support-goal-save
+            onMouseDown={event=>event.preventDefault()}
             onClick={saveCurrent}><Check size={19} aria-hidden="true" />{t.save}</button>
           <button type="button" className={styles.next} data-support-goal-next
+            onMouseDown={event=>event.preventDefault()}
             onClick={nextSector}>{t.next}<ArrowRight size={18} aria-hidden="true" /></button>
         </div>
-        <fieldset className={styles.formatFieldset} data-support-goal-formats>
-          <legend>{t.formatTitle}</legend>
-          <p className={styles.formatHelp}>{t.formatHelp}</p>
-          <div className={styles.formatGrid}>
-            {GOAL_RECOMMENDATION_FORMATS.map(id => (
-              <label key={id} className={styles.formatChoice}
-                data-support-goal-format={id} data-checked={selectedFormats.includes(id)}>
-                <input type="checkbox" checked={selectedFormats.includes(id)}
-                  onChange={() => onSelectedFormatsChange(selectedFormats.includes(id)
-                    ? selectedFormats.filter(item => item !== id)
-                    : GOAL_RECOMMENDATION_FORMATS.filter(item =>
-                        item === id || selectedFormats.includes(item)))} />
-                <span>{t.formatLabels[id]}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <button type="submit" className={styles.apply} data-support-goal-apply>
+       <button type="submit" className={styles.apply} data-support-goal-apply>
           <Sparkles size={22} aria-hidden="true" /><span>{t.show}<small>{t.original}</small></span>
         </button>
         <button type="button" className={styles.reset} data-support-goal-reset onClick={reset}>
@@ -527,6 +516,24 @@ export function HolisticSupportGoalFilter({
         </button>
         {Object.values(accepted).some(Boolean) ? <p className={styles.savedNote}
           role="status">{t.savedNote}</p> : null}
+        <section className={styles.cabinetCard} data-support-goal-cabinet-cta aria-label={t.cabinetTitle}>
+          <div className={styles.cabinetIcon}><UserRound size={24} aria-hidden="true" /></div>
+          <div className={styles.cabinetCopy}>
+            <h3>{t.cabinetTitle}</h3>
+            <p>{t.cabinetText}</p>
+          </div>
+          <button type="button" className={styles.cabinetButton} data-support-goal-cabinet-save
+            disabled={cabinetBusy} onClick={saveToCabinet}>
+            <LockKeyhole size={18} aria-hidden="true" />
+            <span className={styles.cabinetButtonText}>
+              <strong>{cabinetBusy ? t.cabinetBusy : t.cabinetButton}</strong>
+              {!cabinetBusy ? <small>{t.cabinetButtonSub}</small> : null}
+            </span>
+            {!cabinetBusy ? <ArrowRight size={19} aria-hidden="true" /> : null}
+          </button>
+          <small>{t.cabinetNote}</small>
+          {cabinetError ? <p className={styles.cabinetError} role="alert">{t.cabinetFailed}</p> : null}
+        </section>
       </footer>
     </form>
   );
