@@ -70,6 +70,70 @@ import {normalizeGeminiCoachTtsInput} from '../lib/coaching/gemini-coach-tts.mjs
 import {createHash} from 'node:crypto'
 import {guidedDirectorPlan,guidedScenarioByTrack} from '../lib/coaching/guided-scenario-runtime.mjs'
 import {templeRecording} from '../lib/coaching/egyptian-temple-recording.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {archivedProfileMeditation,ARCHIVED_PROFILE_MEDITATION_EDITION} from '../lib/coaching/coach-profile-meditation-archive.mjs'
+
+test('profile audio resolves every approved RU and EN voice while restoring the matching archived tracks read-only',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const library=await import('../lib/coaching/coach-profile-meditations.mjs')
+ const route=readFileSync(new URL('../app/api/coaching/profile-meditation/[locale]/[coach]/[track]/route.js',import.meta.url),'utf8')
+ const action=route.slice(route.indexOf('export async function GET')).replace('export ','')
+ const recordings=new Map(),providerInputs=[],rates=[]
+ const get=runInNewContext('('+action+')',{
+  ...library,ARCHIVED_PROFILE_MEDITATION_EDITION,archivedProfileMeditation,URL,AbortSignal,
+  createHash,approvedGeminiVoice,normalizeGeminiCoachTtsInput,getAppConfig:()=>({}),
+  process:{env:{VERCEL:'1'}},geolocation:()=>({country:'CA'}),mayRenderPublicGeminiAudio:()=>true,
+  geminiCoachTtsConfig:()=>({}),fetch:()=>assert.fail('Unexpected network call'),
+  AppError:class extends Error{constructor(code,status){super(code);this.status=status}},
+  safeError:error=>{if(!error.status)throw error;return error},
+  NextResponse:{json:(_body,meta)=>meta},storedResponse:saved=>saved,
+  consumeRate:async(_config,bucket,limit,window)=>rates.push([bucket.op,limit,window]),
+  synthesizeGeminiCoachTts:async({input})=>{providerInputs.push(input);return clip(36)},
+  composeProfileMeditationWav,
+  encodeCoachProfileMeditationMp3:async({wav,tempo})=>{
+   assert.equal(validProfileMeditationPcm(wav,tempo),true)
+   return 'synthetic MP3'
+  },
+  isMp3Bytes:audio=>audio==='synthetic MP3',
+  readSavedCoachGreeting:async(_config,coach,locale,_fetch,range,version)=>{
+   assert.equal(range,'bytes=0-1')
+   return recordings.get([coach,locale,version].join('/'))??null
+  },
+  saveCoachGreetingOnce:async(_config,coach,locale,audio,_fetch,version)=>{
+   recordings.set([coach,locale,version].join('/'),{status:206,body:audio})
+   return {created:true}
+  },
+ })
+ const call=(locale,coach,edition,extra='')=>get(new Request('https://example.org/audio?edition='+edition+extra,
+  {headers:{range:'bytes=0-1'}}),{params:{coach,locale,track:'rest-01'}})
+ const restored=[]
+ for(const locale of ['ru','en'])for(const coach of PUBLIC_COACH_PERSONA_IDS){
+  const voice=approvedGeminiVoice(coach,locale)
+  const archive=archivedProfileMeditation(locale,coach)
+  const before=providerInputs.length
+  if(archive){
+   const version=ARCHIVED_PROFILE_MEDITATION_EDITION+'-'+createHash('sha256')
+    .update(JSON.stringify([ARCHIVED_PROFILE_MEDITATION_EDITION,locale,coach,'rest-01',voice,archive.body])).digest('hex')
+   assert.equal(archive.version,version,coach+' '+locale)
+   assert.equal((await call(locale,coach,ARCHIVED_PROFILE_MEDITATION_EDITION)).status,404)
+   recordings.set([coach,locale,version].join('/'),{status:206,body:'original MP3'})
+   assert.equal((await call(locale,coach,ARCHIVED_PROFILE_MEDITATION_EDITION)).body,'original MP3')
+   assert.equal((await call(locale,coach,ARCHIVED_PROFILE_MEDITATION_EDITION,'&part=opening')).status,400)
+   restored.push(coach)
+  }else assert.equal((await call(locale,coach,ARCHIVED_PROFILE_MEDITATION_EDITION)).status,404)
+  assert.equal((await call(locale,coach,library.PROFILE_MEDITATION_EDITION,'&cached=1')).status,404)
+  assert.equal(providerInputs.length,before)
+  assert.equal((await call(locale,coach,library.PROFILE_MEDITATION_EDITION)).body,'synthetic MP3')
+  assert.equal((await call(locale,coach,library.PROFILE_MEDITATION_EDITION,'&cached=1')).body,'synthetic MP3')
+  assert.deepEqual(providerInputs.slice(before).map(input=>[input.voiceName,input.text]),
+   profileMeditation(locale,coach).segments.map(text=>[voice,text]))
+ }
+ assert.equal(restored.length,16)
+ assert.equal(providerInputs.length,66)
+ assert.equal(rates.length,132)
+ assert.equal((await call('es','mira',ARCHIVED_PROFILE_MEDITATION_EDITION)).status,404)
+ assert.equal((await call('es','dion',library.PROFILE_MEDITATION_EDITION)).status,404)
+})
 
 test('all 18 temple guides preserve the fixed v1 hymns and use only bounded, localized editorial speech',()=>{
  const corpus=[],unique=new Set()

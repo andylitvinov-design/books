@@ -7,6 +7,7 @@ import {safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {mayRenderPublicGeminiAudio} from '@/lib/coaching/gemini-public-audio-regions.mjs'
 import {profileMeditationPart,TEMPLE_GAPS_SECONDS,profileMeditationVoiceDirection,PROFILE_MEDITATION_EDITION,PROFILE_MEDITATION_AUDIO_REVISION,PROFILE_MEDITATION_GAPS_SECONDS} from '@/lib/coaching/coach-profile-meditations.mjs'
+import {archivedProfileMeditation,ARCHIVED_PROFILE_MEDITATION_EDITION} from '@/lib/coaching/coach-profile-meditation-archive.mjs'
 import {checkedTempleReturn,composeProfileMeditationWav} from '@/lib/coaching/coach-profile-meditation-audio.mjs'
 import {approvedGeminiVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {geminiCoachTtsConfig,normalizeGeminiCoachTtsInput,synthesizeGeminiCoachTts} from '@/lib/coaching/gemini-coach-tts.mjs'
@@ -28,14 +29,25 @@ function storedResponse(saved){
 // Only immutable authored instructions are eligible. No visitor text, microphone,
 // paid fallback, private conversation, dynamic speech permission, or new bucket.
 export async function GET(request,{params}){
+ let recordingStage
  try{
   if(request.headers.get('sec-fetch-site')==='cross-site')throw new AppError('PRACTICE_AUDIO_INVALID',403)
   const {locale,coach,track}=await params
   const url=new URL(request.url),part=url.searchParams.get('part')
+  const edition=url.searchParams.get('edition')
+  if(edition!==PROFILE_MEDITATION_EDITION){
+   if(edition!==ARCHIVED_PROFILE_MEDITATION_EDITION||track!=='rest-01'||url.searchParams.size!==1)
+    throw new AppError('PRACTICE_AUDIO_INVALID',400)
+   const archive=archivedProfileMeditation(locale,coach)
+   if(!archive)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
+   const stored=await readSavedCoachGreeting(getAppConfig(),coach,locale,fetch,request.headers.get('range'),archive.version)
+   if(!stored)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
+   return storedResponse(stored)
+  }
   const cachedOnly=url.searchParams.get('cached')==='1'
   const item=profileMeditationPart(locale,coach,track,part)
   const expectedParams=1+Number(part!==null)+Number(cachedOnly)
-  if(!item||url.searchParams.size!==expectedParams||url.searchParams.get('edition')!==PROFILE_MEDITATION_EDITION)throw new AppError('PRACTICE_AUDIO_INVALID',400)
+  if(!item||url.searchParams.size!==expectedParams)throw new AppError('PRACTICE_AUDIO_INVALID',400)
   const voiceName=item.audioHref?approvedGeminiVoice(coach,locale):null
   if(!voiceName)throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',404)
   const temple=Boolean(item.temple?.recording)
@@ -63,15 +75,23 @@ export async function GET(request,{params}){
   const signal=AbortSignal.any([request.signal,AbortSignal.timeout(30000)])
   // Existing trusted server settings are used; no client-supplied voice mode.
   const settings=temple?{trustedProgramSettings:{type:'temple-meditation'}}:{trustedProgramSettings:{type:'profile-meditation'}}
+  recordingStage='synthesis'
   const clips=await Promise.all(inputs.map(input=>synthesizeGeminiCoachTts({config:vendor,input,signal,...settings})))
+  recordingStage='encoding'
   const audio=part==='return'
    ?await encodeCoachGreetingMp3(checkedTempleReturn(clips[0],item.segments[0]),{signal:request.signal})
    :await encodeCoachProfileMeditationMp3(temple?composeProfileMeditationWav(clips,item.segments,{temple:true}):composeProfileMeditationWav(clips,item.segments),{signal:request.signal})
   if(!isMp3Bytes(audio))throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',503)
+  recordingStage='archive'
   const saved=await saveCoachGreetingOnce(config,coach,locale,audio,fetch,version)
   if(!saved.created){const first=await readSavedCoachGreeting(config,coach,locale,fetch,request.headers.get('range'),version);if(first)return storedResponse(first);throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',503)}
   // Range requests are normal on iOS: serve the canonical stored range.
   if(request.headers.get('range')){const first=await readSavedCoachGreeting(config,coach,locale,fetch,request.headers.get('range'),version);if(first)return storedResponse(first);throw new AppError('PRACTICE_AUDIO_UNAVAILABLE',503)}
   return new NextResponse(audio,{status:200,headers:{...headers,'Content-Length':String(audio.length)}})
- }catch(error){const safe=safeError(error);return NextResponse.json({error:safe.code},{status:safe.status,headers:{'Cache-Control':'no-store'}})}
+ }catch(error){
+  const safe=safeError(error)
+  if(recordingStage&&safe.status===503&&!request.signal.aborted)
+   console.warn('HH_PROFILE_MEDITATION_RECORDING_FAILED',recordingStage)
+  return NextResponse.json({error:safe.code},{status:safe.status,headers:{'Cache-Control':'no-store'}})
+ }
 }

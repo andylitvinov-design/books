@@ -103,7 +103,8 @@ test('profile home exposes presentation and meditations before the gallery, with
  assert.ok(ui.includes('item!==presentationVideo'))
  assert.ok(ui.includes('audioHref:p.presentationAudioHref'))
  assert.ok(ui.includes("id:'profile-intro'"))
- assert.ok(ui.includes('audioError===item.id'))
+ assert.match(ui,/el\.src=item\.audioHref\s*\/\/[^\n]*\n\s*void el\.play\(\)/)
+ assert.ok(ui.includes('audioFailed&&<p role="alert">'))
  assert.ok(ui.includes('preload="none"'))
 })
 test('only localized public coach profiles are added to the ribbon suppression scope',()=>{
