@@ -1,43 +1,39 @@
 import Link from "next/link";
-import { Sun, BookOpen, GraduationCap, Sparkles, Bot, Layers, Flame, Gem } from "lucide-react";
+import { Compass, GraduationCap, Gem, PlayCircle } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
-import { reikiProgramHref, reikiSectionHref } from "@/lib/reiki-navigation";
-import reikiStyles from "./reiki-service-sections.module.css";
+import { academyGroups, academyHref, type AcademyGroup, type AcademySelection } from "@/lib/academy-navigation.mjs";
 import styles from "./shamanica-mobile.module.css";
 
-const programs = [
-  { id: "free", label: "Free", Icon: BookOpen },
-  { id: "master", label: "Master", Icon: GraduationCap },
-  { id: "pro", label: "Pro", Icon: Sparkles },
-] as const;
-
-const services = [
-  { id: "ai-advice", label: "AI Advice", Icon: Bot },
-  { id: "readings", label: "Readings", Icon: Layers },
-  { id: "rituals", label: "Rituals", Icon: Flame },
-  { id: "artifacts", label: "Artifacts", Icon: Gem },
-] as const;
-
+const icons = { diagnostics: Compass, study: GraduationCap, artifacts: Gem, myvideo: PlayCircle };
 const labels = {
-  en: { main: "Academy main and Reiki programs", services: "Reiki services" },
-  ru: { main: "Главная Академии и программы Рейки", services: "Сервисы Рейки" },
-  es: { main: "Inicio de Academia y programas Reiki", services: "Servicios Reiki" },
+  en: { primary: "Academy sections", secondary: "Academy subsections" },
+  ru: { primary: "Разделы Академии", secondary: "Подразделы Академии" },
+  es: { primary: "Secciones de la Academia", secondary: "Subsecciones de la Academia" },
 };
 
-export function ShamanicMainNavigation({ locale, advice = false }: { locale: PublicLocale; advice?: boolean }) {
-  return <div className={styles.mainNavigation} data-shamanic-main-navigation>
-    <nav className={reikiStyles.tabs + " " + styles.mainProgramRow} aria-label={labels[locale].main}>
-      <Link href={"/" + locale + "/shamanica"} prefetch={false} aria-current={advice ? undefined : "page"} data-shamanic-main-tab="main">
-        <Sun aria-hidden="true" /><strong>Main</strong>
-      </Link>
-      {programs.map(({ id, label, Icon }) => <Link key={id} href={reikiProgramHref(locale, id)} prefetch={false} data-shamanic-main-tab={id}>
-        <Icon aria-hidden="true" /><strong>{label}</strong>
-      </Link>)}
+export function AcademyNavigation({ locale, selection }: { locale: PublicLocale; selection: AcademySelection }) {
+  const active = academyGroups.find(group => group.id === selection.group);
+  const current = (id: AcademyGroup) => selection.group === id ? id === "myvideo" ? "page" as const : "true" as const : undefined;
+  return <div className={styles.mainNavigation} data-shamanic-main-navigation data-academy-navigation>
+    <nav className={styles.academyPrimary} aria-label={labels[locale].primary}>
+      {academyGroups.map(group => {
+        const Icon = icons[group.id];
+        const target = group.children[0]?.id ?? "myvideo";
+        return <Link key={group.id} href={academyHref(locale, target)} prefetch={false} aria-current={current(group.id)} data-academy-primary={group.id}>
+          <Icon aria-hidden="true" /><strong>{group.label}</strong>
+        </Link>;
+      })}
     </nav>
-    <nav className={reikiStyles.tabs} aria-label={labels[locale].services}>
-      {services.map(({ id, label, Icon }) => <Link key={id} href={reikiSectionHref(locale, "free", id)} prefetch={false} aria-current={advice && id === "ai-advice" ? "page" : undefined} data-shamanic-main-tab={id}>
-        <Icon aria-hidden="true" /><strong>{id === "ai-advice" && advice ? "AI Taoist Advice" : label}</strong>
+    {!!active?.children.length && <nav className={styles.academySecondary} style={{gridTemplateColumns:"repeat("+active.children.length+",minmax(0,1fr))"}} aria-label={labels[locale].secondary}>
+      {active.children.map(child => <Link key={child.id} href={academyHref(locale,child.id)} prefetch={false}
+        aria-current={selection.child===child.id?"page":undefined} data-academy-secondary={child.id}
+        data-reiki-program-tab={child.id==="free"||child.id==="master"||child.id==="pro"?child.id:undefined}>
+        <strong>{child.label}</strong>
       </Link>)}
-    </nav>
+    </nav>}
   </div>;
+}
+
+export function ShamanicMainNavigation({ locale, advice = false }: { locale: PublicLocale; advice?: boolean }) {
+  return <AcademyNavigation locale={locale} selection={{group:"diagnostics",child:advice?"tao-advice":undefined}} />;
 }
