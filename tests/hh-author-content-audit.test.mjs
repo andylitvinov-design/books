@@ -7,11 +7,11 @@ import { auditAuthorItemContent,authorItemContentCsv } from '../lib/assessments/
 
 const audit=()=>auditAuthorItemContent(ASSESSMENT_DEFINITIONS,MONITORING_CATALOG)
 
-test('all 73 active HH original families have distinct item-level reviews in both EN/RU source editions',()=>{
+test('all 74 active HH original families have distinct item-level review rows in both EN/RU source editions',()=>{
   const state=audit()
-  assert.equal(state.families,73)
-  assert.equal(state.expectedLanguageVersions,146)
-  assert.equal(state.languageVersions,146)
+  assert.equal(state.families,74)
+  assert.equal(state.expectedLanguageVersions,148)
+  assert.equal(state.languageVersions,148)
   assert.deepEqual(state.missingVersions,[])
   assert.ok(state.itemCount>500)
   assert.equal(state.rows.length,state.itemCount)

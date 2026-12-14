@@ -33,6 +33,8 @@ test('newly registered source questionnaires cannot borrow older C3 receipt rows
    'brief-maia-2',
    'ces-d-10',
    'gse-10',
+   'hh-session-clarity',
+   'hh-session-clarity',
    'ipip-aspect-assertiveness-10',
    'ipip-ipc-32',
    'ipip-emotion-decision-making-9',
