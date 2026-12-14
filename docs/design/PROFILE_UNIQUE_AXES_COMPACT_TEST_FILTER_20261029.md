@@ -26,7 +26,7 @@ There is **one selected list**, max 12 tests shared across monitoring and profes
 - Match screenshot **route and step**, not the notification/banner overlay.
 - Mobile widths **320, 354, 390, 430 CSS px** (minimum implementation browser run covers 320/390/430), keyboard focus and touch. No horizontal scrolling, clipping, or oversized buttons.
 - Real browser sequence: open public guest route → Begin → choose Wellbeing → see three distinct labels → select all three main groups → choose real source-backed topics → view recommended 3 → test **All / Scales / Professional**, preserve top-three and all checked keys while switching → remain on same protected-privacy flow.
-- Automated source and handler tests: `tests/profile-unique-axes-compact-test-filter.test.mjs`, `tests/profile-construct-axes.test.mjs`, existing builder/topic/unit suites. Real Chromium and WebKit guest flow script: `scripts/verify-profile-unique-axes-filter-browser.mjs`. Workflow: `.github/workflows/hh-profile-unique-axes-filter.yml`.
+- Automated source and handler tests: `tests/profile-unique-axes-compact-test-filter.test.mjs`, `tests/profile-construct-axes.test.mjs`, existing builder/topic/unit suites. Real Chromium and WebKit guest flow script: `scripts/verify-profile-unique-axes-filter-browser.mjs`. Workflow: `.github/workflows/hh-public-test-collections.yml`.
 - Privacy: guest discovery only; no personal answers, PHI, real providers or external sends in screenshots. Scorer values and wording are not translated/interpreted clinically.
 
 ## Release evidence gate

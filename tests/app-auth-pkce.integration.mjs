@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { NextRequest, NextResponse } from 'next/server.js'
-import { createRequestAuth } from '../lib/app/session.js'
+import { createRequestAuth, hasAppSessionCookie } from '../lib/app/session.js'
 import { getAppConfig } from '../lib/app/config.js'
 import {coachOnboardingReturn} from '../lib/app/page-auth-continuation.mjs'
 
@@ -539,4 +539,12 @@ test('Tasks handoff reuses the verified Holistic House login and returns only to
   assert.equal(outage.button.textContent, 'Повторить проверку')
   const forged = await simulate('https://evil.example/project-management-public.html', 200, { authenticated: true })
   assert.equal(new URL(forged.redirects[0]).origin, 'https://holistic-house-pr-monitor.vercel.app')
+})
+
+test('catalog guest detection recognizes actual SDK session cookies, not OAuth verifiers',()=>{
+ assert.equal(hasAppSessionCookie([]),false)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth-code-verifier',value:'v'},{name:'hh-app-auth-flows-code-verifier',value:'v'},{name:'hh-app-auth-flow-abc-code-verifier',value:'v'}]),false)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth',value:'stale-or-valid'}]),true)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth.0',value:'chunk'},{name:'hh-app-auth.1',value:'chunk'}]),true)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth.fake',value:'v'},{name:'hh-app-authenticated',value:'v'}]),false)
 })
