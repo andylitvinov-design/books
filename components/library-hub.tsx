@@ -17,6 +17,7 @@ import { VideoDiscovery } from "@/components/video-discovery";
 import { buildPublishedVideoIndex } from "@/lib/video-discovery/catalog.mjs";
 import { classifyMyTubeFormat } from "@/lib/video-discovery/mytube-duration.mjs";
 import { originalPsiMasterPracticeMetadata } from "@/lib/video-discovery/mytube-practice-collections.mjs";
+import { getMyVideoCategoryTags } from "@/lib/video-discovery/myvideo-category-tags.mjs";
 import { rankPublicMyTubeVideo } from "@/lib/mandala/mytube-video-tagging.mjs";
 import {listApprovedLocalFilmScenes} from "@/lib/video-discovery/approved-local-scenes.mjs";
 import { listMyTubeCategories } from "@/lib/mandala/mytube-content-taxonomy.mjs";
@@ -472,9 +473,23 @@ export function buildPublicVideoDiscoveryItems(
     contentType:video.id==="ZYGjw0PtvdM"?"energy_boost_practice":"soft_meditation",
     topicTags:originalPsiMasterPracticeMetadata(video.id).topicTags,
   }));
+  // Explicit additional owner-approved original practice links, dated in the existing
+  // approval manifest. No fabricated duration or independent playback verification.
+  const additionalOwnerPractices:LibraryFeedItem[]=psimasterOwnerApproval.additionalPractices
+    .filter(video=>/^[A-Za-z0-9_-]{11}$/.test(video.youtubeId)&&Boolean(video.ownerApprovedAt))
+    .map(video=>({
+      id:"psimaster-practice-"+video.youtubeId,kind:"video",title:video.title,
+      description:video.description,youtubeId:video.youtubeId,
+      href:"https://www.youtube.com/watch?v="+video.youtubeId,
+      audioLanguage:video.audioLanguage==="ru"||video.audioLanguage==="en"||video.audioLanguage==="es"?video.audioLanguage:undefined,curation:"verified",sourceApproved:true,
+      sourceLabel:"PsiMaster · архив",sourceGroup:"psimaster-original-meditations",
+      contentType:"soft_meditation",topicTags:originalPsiMasterPracticeMetadata(video.youtubeId).topicTags,
+      categoryTags:video.categoryTags,lifeAreas:video.lifeAreas,directions:video.directions,traditions:video.traditions,
+    }));
   // One canonical public index, de-duplicated by YouTube ID. Unknown, private,
   // draft and unapproved clips never gain publication rights from this merge.
   const indexedVideos = buildPublishedVideoIndex([
+    ...additionalOwnerPractices,
     ...originalPsiMasterPractices,
     ...siteIntroductions,
     ...seriesItems,
@@ -491,7 +506,7 @@ export function buildPublicVideoDiscoveryItems(
       ?{mytubeSection:"masters" as const,author:"Andy",
          aiAssisted:approvedAiMasterIds.has(video.youtubeId)}:{}),
   }));
-  return [...indexedVideos, ...listApprovedLocalFilmScenes(locale)];
+  return [...indexedVideos, ...listApprovedLocalFilmScenes(locale)].map(video=>({...video,categoryTags:getMyVideoCategoryTags(video)}));
 }
 export function LibraryHub({ locale, view = "latest", publishedVideos = [], articles = [], approvedMeditations = [] }: {
   locale: PublicLocale;
