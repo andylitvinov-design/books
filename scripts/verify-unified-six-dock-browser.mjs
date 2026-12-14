@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {getVisibleCoachPrograms} from "../lib/coach-program-comparison.mjs";
+import {getDiscoverableCoachPrograms} from "../lib/coach-program-comparison.mjs";
 import {coachCourseLaunchHref} from "../lib/coach-course-launch.mjs";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
@@ -1849,7 +1849,7 @@ try{
  const courseCatalog=page.locator('[data-my-coach-program-comparison]');
  await expect(courseCatalog).toBeVisible({timeout:45000});
  const courseCards=courseCatalog.locator('[data-coach-comparison-program]');
- const expectedPrograms=getVisibleCoachPrograms('ru').programs;
+ const expectedPrograms=getDiscoverableCoachPrograms('ru').programs;
  // The catalogue is independently source-reviewed; exercise every currently
  // approved offer instead of freezing the retired four-programme snapshot.
  // The comparison also includes the separate, approved employee/employer course (not a coach offer).
