@@ -758,6 +758,11 @@ test('greeting browser draft reads follow only the current and explicit adjacent
    }
  }
  assert.ok(browser.includes("assert.equal(body.personaId,'merlin')"))
+ assert.equal(readScope('clarity_day_1','mira','merlin','mira',true),true)
+ assert.equal(readScope('clarity_day_1','merlin','mira','merlin',true),true)
+ assert.equal(readScope('clarity_day_1','harry','merlin','harry',true),false)
+ assert.equal(readScope('clarity_day_1','mira','merlin','mira'),false)
+ assert.equal(readScope('clarity_day_2','mira','merlin','mira',true),false)
  assert.ok(browser.includes("assert.deepEqual(acquaintancePreviews,['prepare-text'])"))
  assert.ok(browser.includes("assert.deepEqual(acquaintancePreviews,[])"))
  assert.ok(browser.includes("pendingDraftCoach=destination"))

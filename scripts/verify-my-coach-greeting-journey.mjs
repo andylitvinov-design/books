@@ -163,10 +163,11 @@ export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
 // Only the exact current portrait and its explicit next destination may read
 // the synthetic Clarity draft during the arrow transition. Never authorize
 // a POST, different lesson, account, or arbitrary persona through this rule.
-function greetingDraftReadScope(selected, requestedCoach, activeCoach, pendingCoach) {
+function greetingDraftReadScope(selected, requestedCoach, activeCoach, pendingCoach, practice=false) {
+  const otherCoach=practice?'mira':'harry'
   return selected==='clarity_day_1'&&(requestedCoach===activeCoach||(
     pendingCoach!==null&&requestedCoach===pendingCoach&&
-    ((activeCoach==='merlin'&&pendingCoach==='harry')||(activeCoach==='harry'&&pendingCoach==='merlin'))
+    ((activeCoach==='merlin'&&pendingCoach===otherCoach)||(activeCoach===otherCoach&&pendingCoach==='merlin'))
   ))
 }
 
@@ -185,7 +186,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
   const voice = []
   const errors = []
   const personaId = 'merlin'
-  let activeDraftCoach=personaId,pendingDraftCoach=null
+  let activeDraftCoach=personaId,pendingDraftCoach=null,practiceDraftRead=false
   let page
   let savedView = null
   let releaseRecording
@@ -271,7 +272,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       if (url.pathname==='/api/app/my-coach/draft' && request.method()==='GET') {
         assert.equal(request.headers()['x-hh-account-id'],account)
         const selected=url.searchParams.get('courseSessionId')
-        if(selected)assert.ok(greetingDraftReadScope(selected,url.searchParams.get('personaId'),activeDraftCoach,pendingDraftCoach),'Draft GET must bind to the current or explicitly requested adjacent portrait')
+        if(selected)assert.ok(greetingDraftReadScope(selected,url.searchParams.get('personaId'),activeDraftCoach,pendingDraftCoach,practiceDraftRead),'Draft GET must bind to the current or explicitly requested adjacent portrait')
         return route.fulfill({json:url.searchParams.get('view')==='summary'?{
           drafts:[],nextCursor:null,...(selected?{clarityRegistryRequired:true,clarityProtocolTemplate:clarityTemplate}:{}),
         }:{}})
@@ -446,23 +447,22 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         assert.equal(await practiceVideo.getAttribute('src'),merlinPracticeUrl)
         assert.equal(await practiceVideo.evaluate(video=>video.muted),false)
       }else assert.equal(await profile.locator('[data-coach-practice-play]').isDisabled(),true)
-      for(const destination of ['harry',personaId]){
+      if(profileLanguage!=='ru')assert.equal(await practiceMode.getAttribute('data-coach-feed-empty'),'true')
+      practiceDraftRead=profileLanguage==='ru'
+      for(const destination of practiceDraftRead?['mira',personaId]:[]){
         const current=page.locator('[data-coach-portrait-mode="practice"]')
         pendingDraftCoach=destination
-        await dispatchSwipe(current.locator('[data-coach-greeting-portrait-space]'),8,destination==='harry'?-120:120)
+        await dispatchSwipe(current.locator('[data-coach-greeting-portrait-space]'),8,destination==='mira'?-120:120)
         await page.waitForURL(url=>url.searchParams.get('coach')===destination&&url.hash.includes('practice'))
         const next=page.locator('[data-my-coach-greeting-gate="'+destination+'"] [data-coach-portrait-mode="practice"]')
         await next.waitFor()
         const nextVideo=next.locator('[data-coach-greeting-media-frame] video')
-        if(profileLanguage==='ru'&&destination===personaId){
-          await nextVideo.waitFor({state:'attached'})
-          assert.equal(await nextVideo.getAttribute('src'),null)
-        }else{
-          assert.equal(await nextVideo.count(),0)
-          assert.equal(await next.locator('[data-coach-practice-play]').isDisabled(),true)
-        }
+        await nextVideo.waitFor({state:'attached'})
+        assert.equal(await nextVideo.getAttribute('src'),null)
+        assert.equal(await nextVideo.getAttribute('poster'),'/images/my-coach/practice/ru/'+destination+'.webp')
         activeDraftCoach=destination;pendingDraftCoach=null
       }
+      practiceDraftRead=false
       assert.deepEqual(practiceAudioRequests,[])
       await profile.locator('[data-coach-portrait-view="coach"]').click()
       await profile.locator('[data-coach-greeting-play]').waitFor()
