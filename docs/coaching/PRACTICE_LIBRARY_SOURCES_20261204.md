@@ -1,0 +1,10 @@
+# Practice Intelligence — existing assessment and media library adapter (2026-12-04)
+Extend the existing authenticated `POST /api/app/intelligence/plan` for explicit coaching test/video requests and cabinet test-only requests. No new API, store, provider or automatic test launch. Existing non-coaching meditation planning remains unchanged.
+
+- Three authored nonclinical monitoring resources use the actual account Test Explorer definition/audit, active rights, free/access metadata, exact version and existing `/app/tests?suggest=` navigation. The user chooses whether to start. No diagnostic claim. Spanish interface points to the actual English definition in the existing picker and returns its explicit instrument language.
+- Coaching media is narrower than the public discovery catalog: only fully editorial/content/rights-reviewed low-risk guided/practice videos with verified duration, actual audio language and compatible safety flags. Missing verification produces no recommendation. Existing public source listing alone is insufficient.
+- Explicit selected topics and formats only, no free-text inference or raw data/profile reads. Same existing risk preflight before either catalog. Decline stops new recommendations, dismissed IDs excluded. No automatic execution, entitlement or course credit.
+
+Current limitations: this is existing API integration, not yet an in-dialogue call from the Director. It does not access private test history or enforce per-course assignments; results remain in the existing assessment workflow. Unknown safety flags fail closed for tests. Audio/articles and unreviewed materials need source-specific adapters and editorial review. Existing P0 registry/Daybook #6176, #6174, #6178 and dialogue #6148 own overlapping files and are not changed. Add actual voice and account integration only after those branches are protected/merged.
+
+No new services, CI workflows or direct Vercel deployment. Exact native test module includes real catalogue validation and synthetic review metadata fixtures, which do not constitute media clearance.

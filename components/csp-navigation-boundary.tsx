@@ -1,11 +1,15 @@
 "use client";
 
+import { isExpressAnalysisDocument } from "@/lib/coaching/express-analysis-document.mjs";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { isNativePsiAlchemy } from "@/lib/native/client";
+import { coachVideoPilotPath, configuredCoachVideoOrigin } from "@/lib/coaching/coach-video-sources.mjs";
+import { carmenDiariesProfilePath } from "@/lib/coaching/carmen-diaries-media.mjs";
 
 declare global {
   interface Window {
+    __hhOwnsHistoryEntry?: () => boolean;
     __cspPreHydration?: { destination: string | null; dispose: () => void };
   }
 }
@@ -15,7 +19,7 @@ function privatePath(pathname: string) {
   return /^\/(en|ru|es)\/client(?:\/|$)/.test(decoded)
     || /^\/(ru|en)\/report(?:\/|$)/.test(decoded)
     || /^\/(ru|en)\/prescriptions\//.test(decoded)
-    || /^\/(ru|en)\/app(?:\/|$)/.test(decoded)
+    || /^\/(ru|en|es)\/app(?:\/|$)/.test(decoded)
     || /^\/api\/app(?:\/|$)/.test(decoded)
     || decoded.startsWith('/api/client')
     || decoded.startsWith('/api/prescriptions/')
@@ -25,19 +29,29 @@ function privatePath(pathname: string) {
     || decoded.startsWith('/document-preview/')
 }
 
-function cspClassForPath(pathname: string) {
+function cspClassForPath(pathname: string, search = "") {
+  // Must match middleware.ts. Otherwise the uploader continuously replaces its
+  // own URL after hydration, making iPhone scrolling and taps impossible.
+  if (pathname === "/admin/youtube-upload") return "youtube-uploader";
+  if (/^\/(en|ru|es)\/app\/practice\/?$/.test(pathname)) return "practitioner-youtube";
   if (pathname === "/admin/videos") return "video-manager";
-  if (privatePath(pathname)) return "private";
+  if (privatePath(pathname) || isExpressAnalysisDocument(pathname, new URLSearchParams(search))) return "private";
   if (/^\/(en|ru|es)\/academy\/reiki\/tantra-reiki(?:\/|$)/.test(pathname)) return "tantra-media";
   if (pathname.startsWith("/api/")) return "restricted";
+  if (carmenDiariesProfilePath(pathname)) return "carmen-diaries-media";
+  // Match middleware without private provider flags, including ES -> RU/EN.
+  const coachSessionLocale = /^\/(en|ru|es)\/coaching\/sessions\/?$/.exec(pathname)?.[1];
+  if (coachSessionLocale) return `coach-session-${coachSessionLocale}`;
+  if (coachVideoPilotPath(pathname) && configuredCoachVideoOrigin()) return "public-coach-r2";
   return "public-video";
 }
 
 /**
  * Next client navigation keeps the CSP of the document that was first loaded.
- * Reload only when navigation crosses a CSP class, so a public iframe never
+ * Reload when navigation crosses a CSP class, so a public iframe never
  * inherits a restrictive document policy and a private document never inherits
- * a public embed policy.
+ * a public embed policy. Foreign-document history entries also need a fresh
+ * router instead of replaying a tree from an earlier document.
  */
 export function CspNavigationBoundary() {
   const pathname = usePathname();
@@ -47,7 +61,7 @@ export function CspNavigationBoundary() {
   useEffect(() => {
     documentClass.current ??= document.body.dataset.cspClass;
     const crossesPolicy = (url: URL) => url.origin === window.location.origin
-      && documentClass.current && documentClass.current !== cspClassForPath(url.pathname);
+      && documentClass.current && documentClass.current !== cspClassForPath(url.pathname, url.search);
     const onClick = (event: MouseEvent) => {
       // Native links keep their existing private-link and external-browser policy.
       if (isNativePsiAlchemy() || event.defaultPrevented || event.button !== 0
@@ -60,11 +74,17 @@ export function CspNavigationBoundary() {
       event.preventDefault();
       window.location.assign(url.href);
     };
+    const ownsCurrentEntry = window.__hhOwnsHistoryEntry;
     const onPopState = (event?: Event) => {
       const url = new URL(window.location.href);
       const restoresInterruptedRouter = event?.type === "pageshow"
         && (event as PageTransitionEvent).persisted && interruptedRouterNavigation.current;
-      if (!crossesPolicy(url) && !restoresInterruptedRouter) return;
+      // Next restores its history tree on persisted pageshow as well as popstate.
+      const restoresForeignRouter = (event?.type === "popstate"
+        || (event?.type === "pageshow" && (event as PageTransitionEvent).persisted))
+        && ownsCurrentEntry?.() === false;
+      if (!crossesPolicy(url) && !restoresInterruptedRouter && !restoresForeignRouter) return;
+      // Reload foreign-document history trees even when the CSP class matches.
       // Prevent Next from replaying the stale canonical URL while this document
       // is being replaced. Capture runs before the router's history listeners.
       event?.stopImmediatePropagation();
@@ -94,7 +114,7 @@ export function CspNavigationBoundary() {
 
   useEffect(() => {
     documentClass.current ??= document.body.dataset.cspClass;
-    if (documentClass.current && documentClass.current !== cspClassForPath(window.location.pathname)) {
+    if (documentClass.current && documentClass.current !== cspClassForPath(window.location.pathname, window.location.search)) {
       // Programmatic router/history navigation also needs a fresh document.
       // Replace preserves the history entry and pins the destination before
       // Next can replay an old canonical URL. On bfcache restore, discard the

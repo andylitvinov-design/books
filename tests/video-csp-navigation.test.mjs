@@ -1,3 +1,4 @@
+import { isExpressAnalysisDocument } from '../lib/coaching/express-analysis-document.mjs';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -32,6 +33,9 @@ test("CSP class boundary reloads only cross-policy client navigation", async () 
   ]);
   assert.match(middleware, /requestHeaders\.set\('x-csp-class', cspClass\)/);
   assert.match(layout, /<body className="font-sans" data-csp-class=\{cspClass\}>/);
+  assert.match(layout, /standaloneCommander \? children :/);
+  assert.match(layout, /data-csp-class=\{cspClass\}/);
+  assert.match(layout, /standaloneCommander \? children/);
   assert.match(layout, /<CspNavigationBoundary \/>/);
   assert.match(boundary, /window\.location\.assign\(url\.href\)/);
   assert.match(boundary, /window\.location\.replace\(window\.location\.href\)/);
@@ -41,7 +45,7 @@ test("CSP class boundary reloads only cross-policy client navigation", async () 
   assert.match(boundary, /removeEventListener\("popstate", onPopState, true\)/);
   assert.match(boundary, /addEventListener\("pageshow", onPopState, true\)/);
   assert.match(boundary, /removeEventListener\("pageshow", onPopState, true\)/);
-  assert.match(boundary, /cspClassForPath\(window\.location\.pathname\)/);
+  assert.match(boundary, /cspClassForPath\(window\.location\.pathname, window\.location\.search\)/);
   assert.match(boundary, /persisted && interruptedRouterNavigation\.current/);
   assert.match(boundary, /event\?\.stopImmediatePropagation\(\)/);
   assert.match(boundary, /tantra-media/);
@@ -71,11 +75,49 @@ test("private Yggdrasil recording stays listed without a playable provider id", 
 
 test("client CSP classification exactly follows middleware including encoded and root paths", async () => {
   const [middleware, boundary] = await Promise.all([source("middleware.ts"), source("components/csp-navigation-boundary.tsx")]);
-  const serverPrivate = middleware.slice(middleware.indexOf("function privatePath("), middleware.indexOf("export function middleware"));
+  const serverPrivate = middleware.slice(middleware.indexOf("function privatePath("), middleware.indexOf("export async function middleware"));
   const clientPrivate = boundary.slice(boundary.indexOf("function privatePath("), boundary.indexOf("function cspClassForPath("));
   assert.equal(clientPrivate.trim(), serverPrivate.trim(), "Private-path rules must stay identical; never widen private CSP");
   const classifySource = boundary.slice(boundary.indexOf("function privatePath("), boundary.indexOf("/**")).replaceAll(": string", "");
-  const classify = new Function(classifySource + "; return cspClassForPath;")();
+  const { coachVideoPilotPath } = await import('../lib/coaching/coach-video-sources.mjs');
+  const { carmenDiariesProfilePath } = await import('../lib/coaching/carmen-diaries-media.mjs');
+  const makeClassify = new Function('coachVideoPilotPath', 'configuredCoachVideoOrigin', 'carmenDiariesProfilePath', 'isExpressAnalysisDocument', classifySource + "; return cspClassForPath;");
+  const classify = makeClassify(coachVideoPilotPath, () => '', carmenDiariesProfilePath, isExpressAnalysisDocument);
+  const enabled = makeClassify(coachVideoPilotPath, () => 'https://media.example.com', carmenDiariesProfilePath, isExpressAnalysisDocument);
+  assert.equal(enabled('/en/my-coach'), 'public-coach-r2');
+  assert.equal(enabled('/ru/my-coach/programs/clarity'), 'public-coach-r2');
+  const serverSessionRule = middleware.match(/const coachSessionLocale = ([^\n]+)/)?.[1];
+  const clientSessionRule = boundary.match(/const coachSessionLocale = ([^\n]+)/)?.[1].replace(/;$/, '');
+  assert.ok(serverSessionRule);
+  assert.equal(clientSessionRule, serverSessionRule, 'Session classes must not depend on private provider flags');
+  const serverSessionLocale = new Function('pathname', `return ${serverSessionRule};`);
+  assert.match(middleware, /coachSessionLocale \? `coach-session-\$\{coachSessionLocale\}`/);
+  for (const locale of ['en', 'ru', 'es']) {
+    for (const suffix of ['', '/']) {
+      const path = `/${locale}/coaching/sessions${suffix}`;
+      assert.equal(serverSessionLocale(path), locale);
+      assert.equal(classify(path), `coach-session-${locale}`);
+      assert.equal(enabled(path), `coach-session-${locale}`);
+    }
+  }
+  for (const path of ['/ru/coaching/sessions/other', '/ru/coaching/sessions-extra', '/ru/my-coach', '/ru/app/messages']) {
+    assert.equal(serverSessionLocale(path), undefined, path);
+    assert.equal(classify(path).startsWith('coach-session-'), false, path);
+  }
+  assert.equal(enabled('/en/app/messages'), 'private');
+  assert.equal(enabled('/ru/my-coach/real/someone'), 'public-video');
+  assert.equal(classify('/en/my-coach/profile/carmen'), 'carmen-diaries-media');
+  assert.equal(classify('/ru/my-coach/profile/carmen'), 'carmen-diaries-media');
+  assert.equal(classify('/es/my-coach/profile/carmen'), 'public-video');
+  assert.equal(classify('/en/my-coach/profile/mira'), 'public-video');
+  assert.match(middleware, /carmenDiariesMedia \? 'carmen-diaries-media'/);
+  assert.match(middleware, /carmenDiariesMedia \? ' ' \+ CARMEN_DIARIES_MEDIA_CSP/);
+
+  assert.match(middleware, /coachVideoOrigin \? 'public-coach-r2'/);
+  const policies = middleware.slice(middleware.indexOf('const csp = [')).split('\n');
+  const mediaPolicy = policies.find(line => line.includes('"media-src'));
+  assert.match(mediaPolicy, /coachVideoOrigin/);
+  assert.doesNotMatch(policies.find(line => line.includes('"connect-src')), /coachVideoOrigin/);
   const isPrivate = new Function(serverPrivate.replaceAll(": string", "") + "; return privatePath;")();
   const paths = ["/", "/en/about", "/ru/services", "/es/about", "/admin", "/admin/videos", "/admin/videos/", "/document-preview", "/document-preview/example", "/api", "/api/", "/api/client", "/api/client-example", "/api/admin", "/api/admin/example", "/api/prescriptions", "/api/prescriptions/example", "/api/prescription-access", "/api/app", "/api/app/me"];
   for (const locale of ["en", "ru", "es"]) {
@@ -115,7 +157,7 @@ test('parser-time history guard pins the destination before hydration and can ha
     addEventListener: (type, handler, capture) => listeners.set(type, { handler, capture }),
     removeEventListener: (type, handler, capture) => { assert.equal(listeners.get(type).handler, handler); assert.equal(capture, true); listeners.delete(type); },
   };
-  runInNewContext(CSP_PREHYDRATION_SCRIPT, { window });
+  runInNewContext(CSP_PREHYDRATION_SCRIPT, { window, document: { readyState: 'loading' } });
   assert.equal(listeners.get('popstate').capture, true);
   let stopped = false;
   listeners.get('popstate').handler({ stopImmediatePropagation() { stopped = true; } });
@@ -124,10 +166,42 @@ test('parser-time history guard pins the destination before hydration and can ha
   assert.equal(window.__cspPreHydration.destination, 'https://example.test/en/about');
   assert.deepEqual(replacements, ['https://example.test/en/about']);
   window.__cspPreHydration.dispose();
-  assert.equal(listeners.size, 0);
+  assert.equal(listeners.has('popstate'), false);
+  assert.equal(window.__hhOptionalReadsDeparting, true);
+  listeners.get('pageshow').handler();
+  assert.equal(window.__hhOptionalReadsDeparting, false);
+  listeners.get('pagehide').handler();
+  assert.equal(window.__hhOptionalReadsDeparting, true);
   const { readFileSync } = await import('node:fs');
   const layout = readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8');
   assert.match(layout, /nonce=\{nonce\}[^>]*dangerouslySetInnerHTML=\{\{ __html: CSP_PREHYDRATION_SCRIPT \}\}/);
+});
+
+test('parser-time session history keeps its exact destination through router replay', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const { CSP_PREHYDRATION_SCRIPT } = await import('../lib/csp-prehydration.js');
+  for (const locale of ['ru', 'en', 'es']) {
+    const listeners = new Map(), replacements = [];
+    const course = `https://example.test/${locale}/my-coach/programs/clarity`;
+    const session = `https://example.test/${locale}/coaching/sessions?coach=mira&clarityDay=1#session`;
+    const window = {
+      location: { href: course, replace: value => replacements.push(value) },
+      addEventListener: (type, handler) => listeners.set(type, handler),
+      removeEventListener: type => listeners.delete(type),
+    };
+    runInNewContext(CSP_PREHYDRATION_SCRIPT, { window, document: { readyState: 'loading' } });
+    window.location.href = session;
+    let stopped = false;
+    listeners.get('popstate')({ stopImmediatePropagation() { stopped = true; } });
+    // A still-hydrating router may replay its original canonical URL.
+    window.location.href = course;
+    assert.equal(stopped, true);
+    assert.equal(window.__cspPreHydration.destination, session);
+    assert.deepEqual(replacements, [session]);
+    assert.equal(window.__hhOptionalReadsDeparting, true);
+    window.__cspPreHydration.dispose();
+    assert.equal(listeners.has('popstate'), false);
+  }
 });
 
 test("Tantra videos use canonical originals and posters match first-party hashes", async () => {
@@ -150,15 +224,44 @@ test("Tantra videos use canonical originals and posters match first-party hashes
   assert.match(middleware, /tantraReikiPage \? "media-src 'self' https:\/\/psitrends\.com" : "media-src 'self'"/);
 });
 
-test("English Tantra testimonials prioritize Litten and Margaret and disclose Russian video audio", async () => {
+test("Full Tantra learner reports appear ahead of the clearly labeled original Russian videos", async () => {
   const component = await source("components/tantra-reiki-testimonials.tsx");
-  assert.match(component, /id="tantra-original-english-testimonials" open=\{locale === "en"\}/);
+  const cards = await source("components/tantra-learner-review-cards.tsx");
+  const curriculum = await source("data/academy/energywork-ai-curriculum.ts");
+  assert.match(component, /<TantraLearnerReviewCards locale=\{locale\} headingId="tantra-testimonials-heading" \/>/);
+  assert.match(cards, /tantraVoices\.map\(\(review, index\) =>/);
+  assert.match(curriculum, /export const tantraVoices: EnergyworkTestimonial\[\] = \[/);
+  for (const name of ['margaret', 'olga', 'litten', 'tantra-level-1']) {
+    assert.ok(curriculum.includes('id: "' + name + '"'));
+  }
   assert.match(component, /initiallyOpen=\{locale !== "en"\}/);
   const disclosure = await source("components/tantra-video-testimonials.tsx");
   assert.match(disclosure, /id="tantra-russian-video-testimonials"/);
-  assert.match(component, /summary=\{`\$\{l.video\} · \$\{l.language\}`\}/);
+  assert.match(component, /summary=\{v\.title\}/);
   assert.match(component, /Alena · Tantra Reiki testimonial · Russian audio/);
   assert.match(component, /locale === "en" \? " · Russian audio" : ""/);
-  assert.ok(component.indexOf('id="tantra-original-english-testimonials"') < component.indexOf('<TantraVideoTestimonials'));
+  assert.ok(component.indexOf("<TantraLearnerReviewCards") < component.indexOf("<TantraVideoTestimonials"));
 });
 
+
+
+test('parser-time optional reads stop on the real NavigationDestination API shape', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const { CSP_PREHYDRATION_SCRIPT } = await import('../lib/csp-prehydration.js');
+  const navigation = new Map(), events = new Map();
+  const window = {
+    navigation: { addEventListener: (name, fn) => navigation.set(name, fn) },
+    addEventListener: (name, fn) => events.set(name, fn), removeEventListener() {},
+    location: { href: 'https://example.test/en/client/tests', replace() {} },
+  };
+  runInNewContext(CSP_PREHYDRATION_SCRIPT, { window });
+  navigation.get('navigate')({ destination: { sameDocument: true } });
+  assert.equal(window.__hhOptionalReadsDeparting, false);
+  navigation.get('navigate')({ destination: { sameDocument: false } });
+  assert.equal(window.__hhOptionalReadsDeparting, true);
+  // A later router replace cannot erase an already departing document.
+  navigation.get('navigate')({ destination: { sameDocument: true } });
+  assert.equal(window.__hhOptionalReadsDeparting, true);
+  events.get('pageshow')();
+  assert.equal(window.__hhOptionalReadsDeparting, false);
+});

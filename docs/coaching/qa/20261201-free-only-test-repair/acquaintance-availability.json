@@ -1,0 +1,52 @@
+{
+  "schema": "hh-my-coach-acquaintance-availability-repair-v1",
+  "at": "2026-12-01T15:26:54Z",
+  "sourceScope": "Programs sole #6026 writer; immutable overlay only",
+  "baseline": "422bdb9b7c4c7ff4c07e52540a0d5a8f2b918332",
+  "files": [
+    {
+      "path": "lib/app/my-coach-acquaintance.js",
+      "base": "422bdb9b7c4c7ff4c07e52540a0d5a8f2b918332",
+      "sha": "428b24b0722e171889231a2114efd0101b35390a",
+      "bytes": 103700
+    },
+    {
+      "path": "tests/my-coach-acquaintance-availability.test.mjs",
+      "base": null,
+      "sha": "4fed2e4234586a39274d24de9fec050666e2d437",
+      "bytes": 6057
+    }
+  ],
+  "behavior": [
+    "Private configuration cannot advertise admitted My Coach voice or microphone.",
+    "Public authored question audio retains region/project/identity/locked-voice and credential-provider-presence gates; metadata never requests credentials.",
+    "First-party text and historical policy metadata remain available, without changing internal private service fixtures or consent.",
+    "Disabled acquaintance does not advertise public voice from stale configuration."
+  ],
+  "verification": {
+    "runtime": "Pure V8 with explicit Node filesystem/assert adapters; actual whole production provider, public-question admission and availability function bodies executed.",
+    "callbacks": 6,
+    "passed": 6,
+    "callbackAssertions": 153,
+    "sourceExtractionAssertions": 2,
+    "adapterAssertions": 6,
+    "totalAssertions": 161,
+    "baselineRegression": {
+      "passed": 1,
+      "failed": 5
+    },
+    "nativeNode": "PENDING: executor unavailable",
+    "pg": "NOT RUN",
+    "browser": "NOT RUN",
+    "ci": "NOT RUN"
+  },
+  "safety": {
+    "providerCalls": 0,
+    "credentialReads": 0,
+    "refUpdates": 0,
+    "flagsChanged": false,
+    "productionDDL": false,
+    "deploy": false,
+    "spend": false
+  }
+}

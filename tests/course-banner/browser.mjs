@@ -7,8 +7,11 @@ import { chromium, webkit, expect } from '@playwright/test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
+import { assessmentResultOverview } from '../../lib/assessments/result-overview.js'
+import { assessmentEvidenceStatus } from '../../lib/assessments/assessment-evidence-status.js'
+import { verifyCoachDraftOutboxStorage } from '../../scripts/verify-coach-draft-outbox-browser.mjs'
 
-// Synthetic rendered-component acceptance only: no account, API, navigation or writes.
+// Synthetic component and encrypted-storage acceptance: no account data or remote writes.
 const require = createRequire(import.meta.url)
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8')
 const styles = prefix => ({ __esModule: true, default: new Proxy({}, { get: (_, key) => prefix + key }) })
@@ -27,9 +30,12 @@ const { FreeCourseBanner } = loadComponent('components/app/free-course-banner.js
 })
 const { CompactAssessmentReport } = loadComponent('components/app/compact-assessment-report.jsx', {
   './free-course-banner': { FreeCourseBanner },
+  './motivator-mind': { MotivatorMind: () => null },
   './assessment-gauge': { ScoreGauge: () => null, ScoreTrend: () => null },
   '@/lib/assessments/scale-guides': { getTestScaleGuide: () => null },
   '@/lib/assessments/dashboard-gauges': { gaugeModel: () => null },
+  '@/lib/assessments/result-overview': { assessmentResultOverview },
+  '@/lib/assessments/assessment-evidence-status': { assessmentEvidenceStatus },
   './compact-assessment-report.module.css': styles('report_'),
 })
 // These two local stylesheets use plain class selectors; prefix them just as CSS modules do.
@@ -60,6 +66,7 @@ const directory = 'artifacts/course-banner/' + engineName
 mkdirSync(directory, { recursive: true })
 const browser = await engine.launch()
 try {
+  evidence.coachDraftOutbox = await verifyCoachDraftOutboxStorage(browser, engineName)
   for (const locale of ['en', 'ru']) {
     for (const width of [320, 390, 1280]) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' })
@@ -76,7 +83,7 @@ try {
         const summary = banner.locator('summary')
         const details = banner.locator('details')
         await expect(summary).toHaveText(locale === 'ru' ? 'Подробнее о курсе' : 'More about the course')
-        await expect(start).toHaveAttribute('href', '/' + locale + '/app/course')
+        await expect(start).toHaveAttribute('href', '/' + locale + '/app/course?program=stress')
         await expect(details).not.toHaveAttribute('open')
         await expect(details.locator('div')).toBeHidden()
         const assertBounds = async state => {

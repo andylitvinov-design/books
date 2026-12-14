@@ -1,35 +1,82 @@
-import Image from "next/image";
-import Link from "next/link";
-import { ArrowUpRight, HeartHandshake, Flower2, Compass } from "lucide-react";
 import { PublicSiteHeader } from "@/components/public-site-header";
+import { redirect } from "next/navigation";
+import { ServicesConversionHero } from "@/components/services-conversion-hero";
+import { ServicesAssistMobile } from "@/components/services-assist-mobile";
+import { ServicesAssistQuiz, ServicesSupportPrograms } from "@/components/services-assist-quiz";
+import { ServicesPersonalConsultationMobile } from "@/components/services-personal-consultation-mobile";
+import { AssistReikiSession } from "@/components/assist-reiki-session";
+import { ServicesMagicalHelpMobile } from "@/components/services-magical-help-mobile";
+import assistStyles from "@/components/services-assist-mobile.module.css";
+import { ServicesExplorerProvider } from "@/components/services-explorer-state";
+import { ServicesCompactCatalog, ServicesCompactPanel, ServicesHomeopathyLinks } from "@/components/services-unified-catalog";
+import { ServicesVideoGenerationCard } from "@/components/services-video-generation-card";
+import { ServicesCoursesShelf } from "@/components/services-courses-shelf";
+import { BusinessServiceBrowser } from "@/components/business-service-browser";
+import { ServicesCoachTherapistMobile } from "@/components/services-coach-therapist-mobile";
+import compactStyles from "@/components/services-unified-catalog.module.css";
+import uniformStyles from "@/components/services-support-uniform.module.css";
+import { ServicesStudioOffers } from "@/components/services-studio-offers";
+import { SpiritualReadingEntry } from "@/components/services-spiritual-reading";
+import { ServicesIntroMedia, ServicesMethodVideos, ServicesDirectoryInvitation } from "@/components/services-studio-extras";
+import { PersonalTestimonials } from "@/components/personal-testimonials";
 import { PublicConsultationCta } from "@/components/public-consultation-cta";
+import { wisePaymentsEnabled } from "@/lib/commerce/wise-payments";
+import { personalPayPalEnabled } from "@/lib/commerce/paypal-personal";
 import { spanishMetadata } from "@/lib/spanish-metadata";
 
-export const metadata = spanishMetadata("/es/services", "Servicios y evaluación gratuita mediante dibujo — Holistic House", "Completa un formulario de coaching, dibuja YO, META y PROBLEMA a mano y recibe un informe escrito personal. Las consultas en directo son de pago.");
+export const metadata = spanishMetadata(
+  "/es/services",
+  "Support — apoyo personal | Holistic House",
+  "Comienza con pruebas gratuitas, una revisión escrita o Wu Xing. Sesiones personales con Andrey Litvinov en Toronto y en línea desde €50."
+);
 
-const approaches = [
-  { id: "psychohomeopathy", image: "/images/holistic-house/distance-homeopathy.webp", icon: Flower2, title: "Psicohomeopatía", situation: "¿Cansancio, falta de energía, molestias físicas o síntomas psicosomáticos?", detail: "Puedes empezar con el formulario y un dibujo a mano para recibir un informe gratuito; las sesiones individuales de psicohomeopatía son de pago. No sustituyen la atención médica.", action: "Ver sesiones de psicohomeopatía", href: "/es/services/psychohomeopathy" },
-  { id: "imagery", image: "/images/holistic-house/video-posters/hypnotherapy-en-v1.webp", icon: HeartHandshake, title: "Psicoterapia con imágenes", situation: "¿Tristeza, soledad o falta de claridad sobre qué hacer después?", detail: "En las sesiones individuales trabajaremos con imágenes del inconsciente, emociones y patrones para desarrollar apoyo interior, estabilidad y claridad.", action: "Conocer las sesiones", href: "/es/services/imagery-therapy" },
-  { id: "constellations", image: "/images/holistic-house/video-posters/constellations-en-v1.webp", icon: Compass, title: "Constelaciones y acompañamiento arquetípico", situation: "¿Tienes objetivos, pero no sabes cómo llegar a ellos?", detail: "Exploramos las dinámicas de tu situación mediante constelaciones sistémicas e imágenes arquetípicas para descubrir nuevas perspectivas y pasos prácticos.", action: "Ver sesiones de constelaciones", href: "/es/services/systemic-constellations" },
-] as const;
-
-export default function SpanishServicesPage() {
- return <main className="services-shell services-shell--studio" lang="es">
-  <PublicSiteHeader locale="es" />
-  <section className="services-studio-hero">
-    <div className="services-studio-hero-copy">
-      <p className="homeopathy-kicker">Evaluación gratuita por dibujo · informe escrito</p>
-      <h1>¿Sientes que estás estancado/a? Descubramos por dónde empezar.</h1>
-      <p>Completa un breve formulario de coaching y dibuja YO, MI META y MI PROBLEMA con bolígrafo en papel. Revisaré los materiales y te enviaré un informe escrito personal.</p>
-      <Link className="services-studio-primary" href="/es/services/free-situation-review">Iniciar evaluación gratuita por dibujo <ArrowUpRight size={20} /></Link>
-      <p>Gratis · informe escrito · sin llamada · sin compromiso</p>
-    </div>
-    <div className="services-studio-photo" aria-hidden="true"><Image src="/images/holistic-house/andy-about.png" alt="" fill priority sizes="(max-width: 767px) 100vw, 44vw" /></div>
-  </section>
-  <section className="services-studio-approach" aria-labelledby="directions-heading"><div><p className="homeopathy-kicker">Tres enfoques claros</p><h2 id="directions-heading">¿Qué necesitas ahora?</h2></div><p>Elige la situación que más se acerque a la tuya. No necesitas conocer de antemano los métodos de trabajo.</p></section>
-  <section className="services-studio-grid services-studio-grid--three" aria-label="Tres enfoques de atención">{approaches.map(({id,icon:Icon,image,title,situation,detail,action,href})=><article className="services-studio-card services-studio-card--detailed" id={id} key={id}><div className="services-studio-card-photo"><Image src={image} alt="" fill sizes="(max-width: 800px) 100vw, 370px" loading="lazy" /></div><span className="services-studio-icon" aria-hidden="true"><Icon /></span><h2>{title}</h2><p className="services-studio-card-subtitle">{situation}</p><p>{detail}</p><Link href={href}>{action}<span aria-hidden="true"> →</span></Link></article>)}</section>
-  <section className="services-studio-approach"><div><p className="homeopathy-kicker">Tu primera evaluación por dibujo</p><h2>Dibuja tu situación y recibe un informe</h2></div><div><p>Describe tu situación en el formulario, dibuja a mano y envía la foto. La consulta exprés de 30 minutos cuesta €50 y la sesión de 60 minutos cuesta €100.</p><Link href="/es/services/free-situation-review">Abrir el formulario gratuito →</Link></div></section>
-  <PublicConsultationCta locale="es" />
-  <p className="remedy-disclaimer services-disclaimer">La psicohomeopatía y los enfoques de exploración personal no sustituyen el diagnóstico ni el tratamiento médico. Las constelaciones no garantizan resultados ni sustituyen el asesoramiento financiero o jurídico.</p>
- </main>;
+export default async function SpanishServicesPage({ searchParams }: { searchParams: Promise<{catalog?:string;assist?:string;consultation?:string}> }) {
+  const query = await searchParams;
+  if (query?.catalog === "1") redirect("/es/services/catalog#service-listings");
+  // The Support tab opens directly on the existing three-program screen.
+  // Explicit legacy entry points remain available for previously shared links.
+  if (query?.assist !== "chat" && query?.assist !== "quiz" && query?.consultation !== "1") {
+    return (
+      <main data-support-luxe="true" data-support-programs-only className={"services-shell services-shell--studio " + assistStyles.assistPage + " " + compactStyles.page + " " + uniformStyles.page} lang="es">
+        <PublicSiteHeader locale="es" showAssessmentStrip={false} />
+        <ServicesSupportPrograms locale="es" />
+      </main>
+    );
+  }
+  return (
+    <main data-support-luxe={query?.assist === "chat" ? undefined : "true"} className={"services-shell services-shell--studio " + assistStyles.assistPage + " " + compactStyles.page + " " + uniformStyles.page} lang="es">
+      <PublicSiteHeader locale="es" showAssessmentStrip={false} />
+      <ServicesExplorerProvider>
+        {/* Explicit compatibility entry only; not rendered on the Support tab. */}
+        {query?.assist==="chat" ? <ServicesAssistMobile locale="es" /> : <ServicesAssistQuiz locale="es" />}
+        <ServicesCompactCatalog locale="es" initialConsultationOpen={query?.consultation === "1"}>
+          <ServicesCompactPanel id="consultation">
+            <ServicesPersonalConsultationMobile locale="es" />
+            <PublicConsultationCta locale="es" id="consultation" serviceBooking wiseEnabled={wisePaymentsEnabled()} paypalPersonalEnabled={personalPayPalEnabled()} />
+          </ServicesCompactPanel>
+          <ServicesCompactPanel id="homeopathy"><ServicesHomeopathyLinks locale="es" /></ServicesCompactPanel>
+          <ServicesCompactPanel id="services"><ServicesStudioOffers locale="es" splitExtras /></ServicesCompactPanel>
+          <ServicesCompactPanel id="business"><BusinessServiceBrowser locale="es" /></ServicesCompactPanel>
+          <ServicesCompactPanel id="browse"><ServicesConversionHero locale="es" /></ServicesCompactPanel>
+          <ServicesCompactPanel id="courses"><ServicesCoursesShelf locale="es" /></ServicesCompactPanel>
+          <ServicesCompactPanel id="video"><ServicesVideoGenerationCard locale="es" /></ServicesCompactPanel>
+          <ServicesCompactPanel id="coach"><ServicesCoachTherapistMobile locale="es" /></ServicesCompactPanel>
+          <ServicesCompactPanel id="reiki"><AssistReikiSession locale="es" /></ServicesCompactPanel>
+          <ServicesCompactPanel id="reading">
+            <SpiritualReadingEntry locale="es" />
+            <ServicesMagicalHelpMobile locale="es" />
+          </ServicesCompactPanel>
+          <ServicesCompactPanel id="about"><ServicesIntroMedia locale="es" /></ServicesCompactPanel>
+          <ServicesCompactPanel id="testimonials"><PersonalTestimonials locale="es" variant="services" /></ServicesCompactPanel>
+          <ServicesCompactPanel id="mytube"><ServicesMethodVideos locale="es" /></ServicesCompactPanel>
+          <ServicesCompactPanel id="directory">
+            <ServicesDirectoryInvitation locale="es" />
+          </ServicesCompactPanel>
+        </ServicesCompactCatalog>
+      </ServicesExplorerProvider>
+      <p className="remedy-disclaimer services-disclaimer">
+        La homeopatía no tiene evidencia fiable para tratar problemas de salud. Los métodos simbólicos no sustituyen la atención médica o de salud mental, incluidos los servicios urgentes. Los resultados individuales no están garantizados.
+      </p>
+    </main>
+  );
 }

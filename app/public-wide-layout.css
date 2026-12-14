@@ -56,3 +56,77 @@
     padding-inline: var(--hh-wide-page-gutter);
   }
 }
+
+/* Services landing (EN/RU/ES): align every following panel with the opening
+   portrait hero. The shell already supplies the page gutter, so the nested
+   section-level widths must not add a second inset. Keep this scoped to the
+   Services landing rather than widening consultation forms on other routes. */
+.services-shell--studio > :is(section, details) {
+  box-sizing: border-box;
+  width: min(1240px, calc(100% - 38px));
+  max-width: none;
+  margin-inline: auto;
+}
+
+@media screen and (max-width: 760px) {
+  .services-shell--studio > :is(section, details) {
+    width: calc(100% + 12px);
+    margin-inline: -6px;
+  }
+}
+
+
+/* Services-first-screen precise Tests parity.
+   The shared Services shell has its own 16px mobile gutter. Without this
+   override it is compounded by the Services panel inset, leaving the first
+   screen visibly narrower than /client/tests. Only the public finder escapes
+   that extra inset; practitioner detail pages and downstream panels retain
+   their existing width. */
+.services-shell--studio > #find-your-service {
+  box-sizing: border-box;
+  width: min(1240px, 100%);
+  max-width: none;
+  margin-inline: auto;
+  padding-inline: 0;
+}
+
+@media screen and (max-width: 767px) {
+  .services-shell--studio > #find-your-service {
+    width: calc(100% + 16px);
+    margin-inline: -8px;
+    padding-inline: 0;
+  }
+}
+
+/* Shared mobile scenic-page geometry. The approved Shamanic panel uses 9px
+   side gutters (6px on compact phones). Keep the document canvas dark too:
+   iOS samples it behind the status bar and during elastic scrolling. */
+@media screen and (max-width: 767px) {
+  :root { --hh-scenic-mobile-gutter: 9px; }
+
+  html:has(main[data-shamanica-mobile]),
+  body:has(main[data-shamanica-mobile]),
+  html:has(main[data-reiki-practitioner-landing], main[data-my-reiki-module-landing]),
+  body:has(main[data-reiki-practitioner-landing], main[data-my-reiki-module-landing]),
+  html:has(main[data-business-landing]),
+  body:has(main[data-business-landing]) {
+    background-color: #21160d;
+  }
+
+  /* The program root owns the gutter. Do not compound it with the legacy
+     Services shell's 16px padding, or change explicit catalog/chat routes. */
+  main.services-shell--studio[data-support-programs-only] {
+    box-sizing: border-box;
+    width: 100%;
+    padding-inline: 0;
+  }
+
+  main[data-reiki-practitioner-landing][lang],
+  main[data-my-reiki-module-landing][lang] {
+    box-sizing: border-box;
+    padding-inline: var(--hh-scenic-mobile-gutter);
+  }
+}
+@media screen and (max-width: 354px) {
+  :root { --hh-scenic-mobile-gutter: 6px; }
+}

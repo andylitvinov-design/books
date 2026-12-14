@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { PersonalServiceLanding } from "@/components/personal-service-landing";
+import { notFound, permanentRedirect } from "next/navigation";
 import { isPublicLocale } from "@/data/academy/catalog";
 import { metadataBaseFor } from "@/data/site-metadata";
-import { personalServiceCopy, type ServicePageLocale } from "@/data/personal-service-pages";
+import { personalServiceCopy } from "@/data/personal-service-pages";
 
 type Props = { params: Promise<{ locale: string }> };
 const service = "psychohomeopathy" as const;
@@ -28,5 +27,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ServicePage({ params }: Props) {
   const { locale } = await params;
   if (!isPublicLocale(locale)) notFound();
-  return <PersonalServiceLanding locale={locale as ServicePageLocale} service={service} />;
+  // All three public languages use ONE canonical Alchemy landing and booking flow.
+  permanentRedirect("/" + locale + "/services/alchemy-of-soul");
 }

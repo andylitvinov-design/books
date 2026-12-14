@@ -10,11 +10,18 @@ test("all three canonical service pages exist in EN/RU/ES with SEO and actual en
     assert.match(page,/generateMetadata/);
     assert.match(page,/generateStaticParams/);
     for (const locale of ["en","ru","es"]) assert.ok(page.includes("/" + locale + "/services/" + name), locale + " missing in " + name);
-    assert.match(page,/PersonalServiceLanding/);
+    if (name === "psychohomeopathy") {
+      // This legacy route intentionally redirects to the canonical Alchemy service.
+      assert.match(page, /permanentRedirect\("\/" \+ locale \+ "\/services\/alchemy-of-soul"\)/);
+      assert.match(read("app/[locale]/services/alchemy-of-soul/page.tsx"), /Alchemy/);
+    } else {
+      assert.match(page, /PersonalServiceLanding/);
+    }
     assert.match(page,/isPublicLocale/);
   }
   const component = read("components/personal-service-landing.tsx");
-  assert.match(component, /<PersonalConsultationForm locale={locale} service={t.orderLabel}/);
+  assert.match(component, /<CompactLeadCapture/);
+  assert.match(component, /data-service-visual-screen="final-capture"/);
   assert.match(component, /id="request-session"/);
   assert.match(component, /href="#request-session"/);
   assert.match(component, /t\.questions\.map/);
@@ -28,25 +35,50 @@ test("three free paths and two personal cards retain all core service detail pag
   const offers = read("data/core-service-offers.ts");
   const ui = read("components/services-solutions.tsx");
   const free = read("app/[locale]/services/free-situation-review/page.tsx");
-  assert.match(services, /<ServicesSolutions locale=/);
+  assert.match(services, /<ServicesStudioOffers locale=/);
   for(const slug of ["free-situation-review","dao-health-profile","alchemy-of-soul","hypnotherapy-course"])
     assert.ok(offers.includes('route: "' + slug + '"'));
-  for(const slug of ["psychohomeopathy","imagery-therapy","systemic-constellations"])
+  for(const slug of ["alchemy-of-soul","imagery-therapy","systemic-constellations"])
     assert.ok(ui.includes('href:"' + slug + '"') || ui.includes('href: "' + slug + '"'));
   const freePaths = read("components/free-insights-paths.tsx");
   assert.match(freePaths, /free-situation-review/);
   assert.match(freePaths, /dao-health-profile/);
   assert.match(ui, /visibleOffers.map/);
-  assert.match(free, /FreeSituationReviewForm/);
+  assert.match(free, /<FreeEntryLanding locale=\{locale\} kind="situation"/);
+  assert.match(read("components/free-entry-landing.tsx"), /<FreeSituationReviewForm locale=\{locale\}/);
 });
 
-test("free diagnostic explains its scope and explicitly excludes diagnoses, prescriptions and obligation", () => {
-  const s = read("app/[locale]/services/free-situation-review/page.tsx");
-  for (const phrase of ["scopeTitle","scopeIntro","scopeItems","scopeLimit","Что входит в бесплатную диагностику ситуации","What is included in the free situation review","¿Qué incluye la evaluación gratuita?"]) assert.ok(s.includes(phrase), phrase);
-  assert.match(s, /className={styles.scope}/);
-  const css = read("app/[locale]/services/free-situation-review/review.module.css");
-  assert.match(css, /\.scope/);
-  assert.match(css, /@media\(max-width:767px\)/);
+test("free written review keeps personal scope, optional private questionnaire and no paid or clinical claims", () => {
+  const route = read("app/[locale]/services/free-situation-review/page.tsx");
+  const landing = read("components/free-entry-landing.tsx");
+  const express = read("components/personal-express-enquiry.tsx");
+  const css = read("components/free-entry-landing.module.css");
+  assert.match(route, /kind="situation"/);
+  assert.match(landing, /t\.steps\.map/);
+  assert.match(landing, /t\.outcomes\.map/);
+  assert.match(landing, /<FreeSituationReviewForm locale=\{locale\}/);
+  assert.match(landing, /<details className=\{styles\.fullQuestionnaire\} data-optional-written-review>/);
+  assert.match(landing, /<PersonalExpressEnquiry locale=\{locale\}/);
+  assert.match(landing, /<TelegramDiagnosticEntry locale=\{locale\}/);
+  assert.match(landing, /"request-free-review"/);
+  // The current Free Express introduction is an initial written review.
+  // An optional paid consultation is separate, and clinical data stays private.
+  for (const phrase of [
+    "One question. A personal written reply. No fee, no call.",
+    "Один вопрос. Мой письменный ответ. Без оплаты и созвона.",
+    "sin cita o videollamada",
+    "A live session is separate, and there\'s no obligation to book one.",
+    "Живая сессия — отдельная услуга",
+    "Una consulta en directo es opcional y aparte",
+    "educational and symbolic",
+    "не диагностируют и не лечат заболевания",
+    "No diagnostican ni tratan enfermedades",
+  ]) assert.ok(landing.includes(phrase), phrase);
+  assert.match(express, /data-personal-express-enquiry/);
+  assert.match(express, /data-express-inline-disclosure/);
+  assert.doesNotMatch(landing, /guaranteed cure|medical diagnosis provided|€50|€100/i);
+  assert.match(css, /@media\(max-width:600px\)/);
+  assert.match(css, /min-height:calc\(100svh - 150px\)/);
 });
 
 test("all personal services have source-backed educational language, approved prices and no medical claims", () => {
@@ -64,7 +96,7 @@ test("all personal services have source-backed educational language, approved pr
   assert.match(css, /min-height:56px/);
 });
 
-test("paid individual services retain contextual handoff without a compulsory intake form", () => {
+test("paid individual services end in voluntary CRM capture with receipt", () => {
   const wrapper = read("components/personal-consultation-form.tsx");
   const shared = read("components/consultation-choice-capture.tsx");
   const landing = read("components/personal-service-landing.tsx");
@@ -77,6 +109,9 @@ test("paid individual services retain contextual handoff without a compulsory in
   assert.match(shared, /service: service \|\|/);
   assert.match(shared, /This is an enquiry, not a confirmed booking or payment/);
   assert.match(landing, /id="request-session"/);
-  assert.match(landing, /<PersonalConsultationForm locale=\{locale\} service=\{t.orderLabel\}/);
-  assert.match(css, /\.order :global\(\[data-consultation-capture="service"\]\)/);
+  assert.match(landing, /<CompactLeadCapture/);
+  assert.match(landing, /sourcePath=/);
+  assert.match(landing, /formatOptions=/);
+  assert.match(css, /\.captureContent :global/);
+  assert.match(read("components/compact-lead-capture.tsx"), /result\?\.saved !== true/);
 });

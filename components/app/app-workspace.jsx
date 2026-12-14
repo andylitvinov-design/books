@@ -1,35 +1,69 @@
 'use client'
+import AssessmentTranslationNote from './assessment-translation-note'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
+import {coachOnboardingReturn} from '@/lib/app/page-auth-continuation.mjs'
+import {SPANISH_COACH_ONBOARDING} from '@/lib/app/spanish-coach-onboarding.mjs'
+import {createJournalSessionGuard} from '@/lib/app/daybook-session-guard.mjs'
+import { TraumaFrontMatter, TraumaSectionInstructions } from './trauma-administration'
+import { hasTraumaAdministration, traumaContextReady } from '@/lib/assessments/trauma-administration'
 import { canAutoContinueSave, savedResourcePath } from '@/lib/app/client-handoff'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {consumeSessionSaveTarget} from '@/lib/app/session-exit-navigation'
+import {discoveryNavigation} from '@/lib/app/self-discovery-themes.mjs'
+import {discoveryLesson,discoveryLessonTestKeys} from '@/lib/app/self-discovery-lessons.mjs'
+import {discoveryV4Session} from '@/lib/app/self-discovery-v4-catalog.mjs'
+import DiscoveryGoldenFrame from './discovery-golden-frame'
+import TestCompletionCelebration from './test-completion-celebration'
+import AssessmentVoice from './assessment-voice'
+import useDiscoveryVoiceMode from './use-discovery-voice-mode'
+import {v13LessonForDefinition} from '@/lib/app/personality-v13-lesson-flow.mjs'
+import {v13LessonRail} from '@/lib/app/personality-v13-lesson-rail.mjs'
+import {v16InlineRunMatches,discoveryInlineRunMatches} from '@/lib/app/personality-v16-inline-runner.mjs'
+import {assessmentAudioItem} from '@/lib/assessments/assessment-audio.mjs'
+import discoveryGoldenStyles from './discovery-golden-frame.module.css'
+import assessmentReportStyles from './compact-assessment-report.module.css'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './saved-document-reader.css'
+import {prepareAnswerConfirmation} from '@/lib/app/answer-confirmation.mjs'
 import Image from 'next/image'
-import { Activity, BarChart3, BookOpen, Brain, ClipboardList, Compass, ChevronDown, FileText, Heart, House, Leaf, Moon, Smile, SlidersHorizontal, Sparkles, Sun, Target, Users, UserRound, Zap } from 'lucide-react'
+import consultationStyles from './consultation-offers.module.css'
+import dynamic from 'next/dynamic'
+import { Activity, ArrowRight, BarChart3, BookOpen, Brain, ClipboardList, Compass, ChevronDown, FileText, Heart, House, Leaf, Moon, Smile, SlidersHorizontal, Sparkles, ShieldCheck, Sun, Target, Users, UserRound, Zap, MessageCircle } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import InstantCabinetLink from './instant-cabinet-link'
+import PracticeRequestConversation from './practice-request-conversation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { COPY, labelFor, explanationFor } from './copy'
 import { getAssessmentDefinition, getDefinitionById } from '@/lib/assessments/definitions'
 import { compareResults, seriesFor, chronological } from '@/lib/profile/history'
 import { assessmentHistoryGroups, assessmentHistoryTitle, nextPersonalRecommendation, resultChangeSummary } from '@/lib/assessments/personal-guidance'
 import { profileCompletionRecommendations } from '@/lib/profile/summary'
+import { profileScreeningPresentation } from '@/lib/profile/profile-scale-presentation'
 import { AssessmentReading } from '@/components/assessment-reading'
 import { MoodCheckIn } from '@/components/app/mood-checkin'
-import PsiMonitoring from '@/components/app/psi-monitoring'
-import { AccountTestBattery } from '@/components/app/account-test-battery'
 import { ClientReportActions } from '@/components/app/client-report-actions'
 import { PersonalResultReport } from '@/components/app/personal-result-report'
+import {businessLessonReturn} from '@/lib/app/business-course-navigation.mjs'
+import DiscoveryResultScreen from '@/components/app/discovery-result-screen'
+import { TestResultDiscussion } from '@/components/app/test-result-discussion'
+import { TEST_DISCUSSION_INTENT_KEY } from '@/lib/assessments/test-result-discussion.mjs'
 import { Asrs6SourceNotice, Asrs6ChoiceMarker, asrs6ChoiceClass } from '@/components/app/asrs6-source-notice'
 import { ScoreGauge, ScoreTrend } from '@/components/app/assessment-gauge'
+import { TestDynamics } from '@/components/app/test-dynamics'
 import { periodComparison } from '@/lib/assessments/dashboard-gauges'
 import { TestFinishActions } from '@/components/app/test-finish-actions'
+import { TestRatingCard } from '@/components/app/test-rating-card'
 import { buildAssessmentResultReport } from '@/lib/assessments/result-report'
 import { ProfileAssessmentOverview } from '@/components/app/profile-assessment-overview'
-import { ProfileDomains } from '@/components/app/profile-domains'
-import { PersonalPortraitSummary } from '@/components/app/personal-portrait-summary'
 import { TestExplorerVisual } from '@/components/app/test-explorer-visual'
+import { PortraitTestQuickActions, PortraitTestList } from '@/components/app/portrait-test-quick-actions'
 import { buildExplorerEntries, coverageForFocus } from '@/lib/assessments/test-explorer'
+import {resolveCatalogDefinition,localizeCatalogCard} from '@/lib/assessments/catalog-locale.mjs'
 import { HOME_TEST_TOPICS, INSIGHTS_TEST_CATEGORIES, buildInsightsCategorySections } from '@/lib/assessments/insights-categories'
 import { buildInsightsSummary } from '@/lib/assessments/insights-summary'
 import { buildPsychPortrait } from '@/lib/assessments/psych-portrait'
+import { PortraitRecommendations } from '@/components/app/portrait-recommendations'
+import { PortraitAnalyses } from '@/components/app/portrait-analyses'
+import { UnifiedProfileLayers } from '@/components/app/unified-profile-layers'
 import { MONITORING_CATALOG, monitoringCatalogItem } from '@/data/assessments/catalog'
 import { assessmentMethodology } from '@/lib/assessments/assessment-methodology'
 import {
@@ -39,18 +73,65 @@ import {
   rankAssessmentDefinitions,
 } from '@/lib/assessments/test-recommendations'
 import { SAFETY_COPY } from '@/lib/assessments/safety'
-import PracticeWorkspace, { PracticeEntry } from '@/components/app/practice-workspace'
-import MyCourse from '@/components/app/my-course'
+import { SubscriptionProvider, SubscriptionSettings, useSubscription } from '@/components/app/subscription-access'
+import CommunicationPreferences from '@/components/app/communication-preferences'
 import NotificationSettings from '@/components/app/notification-settings'
+import ClientContactPhone from '@/components/app/client-contact-phone'
+import NativeMessageNotifications from '@/components/app/native-message-notifications'
+import MessengerNotificationSettings from '@/components/app/messenger-notification-settings'
+import VideoCreditsPanel from '@/components/app/video-credits-panel'
+import AccountLoginMethods from '@/components/app/account-login-methods'
+import AccountMessagingEntry from '@/components/app/account-messaging-entry'
+import InstallHolisticHouse from '@/components/app/install-holistic-house'
+import PostSignupInstallOffer, { isPostSignupInstallEligible } from '@/components/app/post-signup-install-offer'
+import { shouldPauseNewSignupSave, shouldOfferWhatsAppAfterSignup } from '@/lib/pwa/post-signup-flow'
+import { isNativePsiAlchemy, isNativeHolisticHouse } from '@/lib/native/client'
+import { clarityDaybookPath } from '@/lib/app/clarity-program.mjs'
+import {programContinuation,programFromContinuation,programDaybookPath} from '@/lib/app/program-daybook-entry.mjs'
 import courseQuizStyles from './course-quiz.module.css'
 import Course14DayOverview from '@/components/app/course-14-day-overview'
+import CourseGuestLanding from '@/components/app/course-guest-landing'
+import { ProfileCoursesSwitch, ProfileCoursesGuest } from '@/components/app/profile-courses-switch'
+import CabinetGuestOverview from '@/components/app/cabinet-guest-overview'
+import ProfileGuestAuthDialog from '@/components/app/profile-guest-auth-dialog'
+import { ProfileHubTabs, ProfileResultsArchive } from '@/components/app/profile-hub-tabs'
+import ProfileSessionsDashboard from '@/components/app/profile-sessions-dashboard'
+import ProfileSettingsDisclosure from '@/components/app/profile-settings-disclosure'
+import CabinetToday from '@/components/app/cabinet-today'
+import MyCoachingPlan from '@/components/app/my-coaching-plan'
+import CoachingDaybook from '@/components/app/coaching-daybook'
 import { DownloadPractitionerReport, PersonalAnalysisPanel } from '@/components/app/personal-analysis-panel'
 import { formatReportDate, getPortraitNextStep, latestCompatibleChange, reportTimeline } from '@/lib/app/cabinet-ux'
 
-import { appFetch } from '@/lib/app/client-fetch'
-import { isNativePsiAlchemy } from '@/lib/native/client'
+import { appFetch, clearCabinetBootstrapCache, getCabinetBootstrap, peekCabinetBootstrap } from '@/lib/app/client-fetch'
+import {directMessengerReturnPath} from '@/lib/app/direct-messenger-handoff.mjs'
+import { REMOTE_SUPPORT_DRAFT_KEY, TALISMAN_REQUEST_DRAFT_KEY, readRemoteSupportDraft,
+  readTalismanRequestDraft, formatRemoteSupportDraft, formatTalismanRequestDraft,
+  takeRemoteSupportPrivateIntention } from '@/lib/practitioners/remote-energy-support'
 import { coursePendingKeys, isCourseTest, startOrResumeCourseTest } from '@/lib/app/course-test-flow'
 export { appFetch }
+
+// The Cabinet shares one catch-all route, but its tabs have independent large
+// feature trees. Load only the active tab rather than hydrating every feature
+// (courses, tests, practice, and personal reports) on the first visit.
+const PsiMonitoring = dynamic(() => import('@/components/app/psi-monitoring'))
+const AccountTestBattery = dynamic(() => import('@/components/app/account-test-battery').then(module => module.AccountTestBattery))
+const ProfileDomains = dynamic(() => import('@/components/app/profile-domains').then(module => module.ProfileDomains))
+const CabinetJourney = dynamic(() => import('@/components/app/cabinet-journey'))
+const SupportGoalCabinet = dynamic(() => import('@/components/app/support-goal-cabinet'), { ssr: false })
+const DreamPathMap = dynamic(() => import('@/components/app/dream-path-map'))
+const DevelopmentProgram = dynamic(() => import('@/components/app/development-program'), { ssr: false })
+const ClientExpressReports = dynamic(() => import('@/components/app/practice-express-reports').then(module => module.ClientExpressReports))
+const LabResults = dynamic(() => import('@/components/app/lab-results'), { ssr: false })
+const MyCourse = dynamic(() => import('@/components/app/my-course'))
+const BusinessCoaching = dynamic(() => import('@/components/app/business-coaching'), { ssr: false })
+const PersonalCoaching = dynamic(() => import('@/components/app/personal-coaching'), { ssr: false })
+const TraditionCoaching = dynamic(() => import('@/components/app/tradition-coaching'), { ssr: false })
+const PracticeWorkspace = dynamic(() => import('@/components/app/practice-workspace'))
+const MyPersonalVideos = dynamic(() => import('@/components/app/my-personal-videos'), {ssr:false})
+const MyProgress = dynamic(() => import('@/components/app/my-progress'), {ssr:false})
+const ServiceReviews = dynamic(() => import('@/components/service-reviews').then(module => module.ServiceReviews))
+const RemoteGoalPhoto = dynamic(() => import('@/components/app/remote-goal-photo'))
 
 function message(error, c) {
   return error?.code === 'REVISION_CONFLICT' || error?.code === 'CONFLICT'
@@ -77,6 +158,7 @@ function localZone() {
   }
 }
 function goSignedOut(setData) {
+  clearCabinetBootstrapCache()
   setData(null)
   try {
     const channel = new BroadcastChannel('hh-app-session')
@@ -86,25 +168,134 @@ function goSignedOut(setData) {
     /* No persistent browser fallback. */
   }
 }
+// The route stays mounted across first-level tab changes. usePathname
+// observes History API transitions without a new dynamic server round trip.
+export function AppWorkspaceNavigator({ locale, path = [] }) {
+  const pathname = usePathname()
+  const prefix = `/${locale}/app/`
+  const routedPath = typeof pathname === 'string' && pathname.startsWith(prefix)
+    ? pathname.slice(prefix.length).split('/').filter(Boolean)
+    : path
+  return <AppWorkspace locale={locale} path={routedPath} />
+}
+
 export default function AppWorkspace({ locale, path = [] }) {
   const c = COPY[locale],
     router = useRouter(),
-    searchParams = useSearchParams(),
-    [data, setData] = useState(null),
-    [state, setState] = useState('loading'),
-    [error, setError] = useState(null)
-  const [busy, setBusy] = useState(false),
-    [deleted, setDeleted] = useState(false)
-  const page = path[0] || 'tests',
+    searchParams = useSearchParams()
+  const page = path[0] || 'portrait',
     recordId = path[1],
-    root = `/${locale}/app`
-  const load = useCallback(async () => {
+    root = `/${locale}/app`,
+    view = page === 'portrait' ? 'portrait' : 'full'
+  const cabinetTheme = ['course', 'business', 'coaching', 'practice'].includes(page) ? undefined : 'daybook'
+  // Avoid showing the previous tab's reduced Profile snapshot as full data.
+  const [viewState, setViewState] = useState(() => {
+    const cached = peekCabinetBootstrap(view)
+    return { view, data: cached, state: cached ? 'ready' : 'loading' }
+  })
+  const data = viewState.view === view ? viewState.data : peekCabinetBootstrap(view)
+  const state = viewState.view === view ? viewState.state : (data ? 'ready' : 'loading')
+  const activeView = useRef(view)
+  activeView.current = view
+  const setData = useCallback(value => {
+    if (activeView.current !== view) return
+    setViewState(current => {
+      if (activeView.current !== view) return current
+      const previous = current.view === view ? current.data : peekCabinetBootstrap(view)
+      const next = typeof value === 'function' ? value(previous) : value
+      return { view, data: next, state: current.view === view ? current.state : (next ? 'ready' : 'loading') }
+    })
+  }, [view])
+  const setState = useCallback(value => {
+    if (activeView.current !== view) return
+    setViewState(current => {
+      if (activeView.current !== view) return current
+      const previous = current.view === view ? current.state : (peekCabinetBootstrap(view) ? 'ready' : 'loading')
+      return {
+        view,
+        data: current.view === view ? current.data : peekCabinetBootstrap(view),
+        state: typeof value === 'function' ? value(previous) : value,
+      }
+    })
+  }, [view])
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false),
+    [deleted, setDeleted] = useState(false),
+    [nativeApp,setNativeApp] = useState(false),
+    [installOfferAccountId,setInstallOfferAccountId] = useState(null)
+  const [savedInstallContext,setSavedInstallContext]=useState(false)
+  const [telegramAvailable,setTelegramAvailable]=useState(false)
+  const [profileAuthOpen,setProfileAuthOpen]=useState(false)
+  // Preview and Life/Work mode switch stay public; guest account actions require sign-in.
+  function interceptGuestProfileAction(event) {
+    const target=event.target?.closest?.('button,a,[role="button"]')
+    // Public tools must remain reachable before registration. Match the actual
+    // localized first-party destination, not arbitrary private cabinet links.
+    const href=target?.getAttribute('href') || ''
+    if (target?.matches('a[data-profile-my-video]') && /^\/(?:ru|en|es)\/holistic-support\/mandala\/?$/.test(href)) return
+    if (target?.matches('a[data-clarity-reiki-practitioner]') && /^\/(?:ru|en|es)\/academy\/principles-of-energywork\/?$/.test(href)) return
+    if (!target || target.closest('[data-profile-mode-switch]') ||
+      target.closest('[data-profile-space-life]') || target.closest('[data-profile-space-work]') ||
+      target.closest('[data-profile-language-switch]') ||
+      target.closest('[data-profile-chrome-navigation]') ||
+      target.closest('[data-profile-auth-dialog]') || target.closest('[data-clarity-start]') || target.closest('[data-clarity-details]') || target.closest('[data-program-start]')) return
+    event.preventDefault()
+    event.stopPropagation()
+    const program=target.closest('[data-goal-vector-entry]')?'goal':target.closest('[data-business-start],[data-business-daybook-link]')?'business':null
+    if(program){if(!busy)void signin('google',program);return}
+    setProfileAuthOpen(true)
+  }
+  useEffect(()=>{
+    if(state==='loading'||state==='ready'||state==='unavailable')return
+    const controller=new AbortController()
+    appFetch('auth/providers',undefined,undefined,{signal:controller.signal})
+      .then(value=>{if(!controller.signal.aborted)setTelegramAvailable(value.telegram===true)})
+      .catch(()=>{/* Fail closed: retain Google when Telegram is unavailable. */})
+    return ()=>controller.abort()
+  },[state])
+  // Ephemeral account-scoped handoff: no private Save or report URL in storage.
+  const pendingSaveInstallAccountId=useRef(null)
+  const savedExitDestination=useRef(null)
+  useEffect(()=>{setNativeApp(isNativeHolisticHouse())},[])
+  const signinAttempted = useRef(false)
+  // Preserve existing report and goal bookmarks when opening a split Profile tab.
+  useEffect(() => {
+    if (page !== 'portrait') return
+    const fragment = window.location.hash
+    const destination = fragment === '#personal-reports' ? 'reports'
+      : fragment === '#hh-development-program' ? 'path' : null
+    if (destination && searchParams.get('space') !== destination)
+      router.replace(root + '/portrait?space=' + destination + fragment, { scroll: false })
+  }, [page, root, router, searchParams])
+  const practiceInner = page === 'practice'
+  const retestLifetime = useRef({ mounted: false, epoch: 0 })
+  const retestScope = useRef(null)
+  retestScope.current = { accountId: data?.account?.id, page, recordId,
+    courseId: searchParams.get('courseId'), cycleId: searchParams.get('cycleId'), courseMode: searchParams.get('course') }
+  useEffect(() => {
+    const lifetime = retestLifetime.current
+    lifetime.mounted = true; lifetime.epoch += 1
+    return () => { lifetime.mounted = false; lifetime.epoch += 1 }
+  }, [])
+  const stressSignup = page === 'course' && searchParams.get('program') === 'stress'
+  // Discovery and OPORA previews are public; a saved lesson belongs to My courses.
+  const courseChoiceMode = stressSignup || (searchParams.get('view') === 'discover' && !searchParams.get('courseId'))
+    ? 'discover' : 'saved'
+  // The visual Course index inherits the Profile's unified shell; lesson/discovery views remain unchanged.
+  const courseLanding = page === 'course' && searchParams.get('view') === 'courses' && !searchParams.get('courseId')
+  // Tab changes can race an earlier bootstrap; never show a stale account snapshot.
+  const loadEpoch = useRef(0)
+  const load = useCallback(async ({ refresh = true } = {}) => {
+    const epoch = ++loadEpoch.current
     setError(null)
     try {
-      const fresh = await appFetch('bootstrap')
+      const fresh = await getCabinetBootstrap(view, { refresh })
+      if (epoch !== loadEpoch.current) return
       setData(fresh)
       setState('ready')
+      return fresh
     } catch (e) {
+      if (epoch !== loadEpoch.current) return
       setData(null)
       setError(e)
       setState(
@@ -117,16 +308,31 @@ export default function AppWorkspace({ locale, path = [] }) {
               : 'error',
       )
     }
-  }, [])
+  }, [view, setData, setState])
   useEffect(() => {
-    load()
-  }, [load])
+    const cached = peekCabinetBootstrap(view)
+    if (cached) {
+      setData(cached)
+      setState('ready')
+    } else {
+      setState('loading')
+      void load({ refresh: false })
+    }
+    return () => { loadEpoch.current += 1 }
+  }, [load, view, setData, setState])
   useEffect(() => {
     let channel
     try {
       channel = new BroadcastChannel('hh-app-session')
       channel.onmessage = (e) => {
         if (e.data === 'signed-out') {
+          loadEpoch.current += 1
+          setInstallOfferAccountId(null)
+          setSavedInstallContext(false)
+          pendingSaveInstallAccountId.current = null
+          savedExitDestination.current = null
+          retestLifetime.current.epoch += 1
+          clearCabinetBootstrapCache()
           setData(null)
           setState('signed-out')
           router.refresh()
@@ -143,6 +349,9 @@ export default function AppWorkspace({ locale, path = [] }) {
         }
       },
       hide = () => {
+        loadEpoch.current += 1
+        retestLifetime.current.epoch += 1
+        clearCabinetBootstrapCache()
         setData(null)
         setState('loading')
       }
@@ -154,53 +363,212 @@ export default function AppWorkspace({ locale, path = [] }) {
       window.removeEventListener('pagehide', hide)
     }
   }, [load, router])
-  async function signin() {
+  // A different tab can change the session without a sign-out broadcast.
+  // Keep the editor mounted, but hide private values until its owner is verified.
+  const formOwner = page === 'settings' || data?.account?.onboardingState === 'new'
+    ? data?.account?.id : null
+  const [formLocked, setFormLocked] = useState(false)
+  const formGuard = useRef(null)
+  useEffect(() => {
+    if (!formOwner) { setFormLocked(false); return }
+    const guard = createJournalSessionGuard(
+      () => appFetch('auth/status?view=my-coach', undefined, 'GET', { accountId: formOwner }),
+      formOwner, {
+        lock: () => setFormLocked(true),
+        ready: () => setFormLocked(false),
+        invalid: () => {
+          setData(null)
+          setState('loading')
+          void load()
+        },
+        unavailable: () => setFormLocked('retry'),
+      },
+    )
+    formGuard.current = guard
+    const verify = () => {
+      if (document.visibilityState === 'hidden') guard.suspend()
+      else void guard.verify()
+    }
+    if (document.visibilityState === 'hidden') guard.suspend()
+    else setFormLocked(false)
+    document.addEventListener('visibilitychange', verify)
+    return () => {
+      guard.dispose()
+      formGuard.current = null
+      document.removeEventListener('visibilitychange', verify)
+    }
+  }, [formOwner, load, setData, setState])
+  function completeSaveContinuation(destination){
+    // After onboarding from a report, wait for server-confirmed Save before
+    // offering installation. Existing users continue directly to the result.
+    const currentAccountId=data?.account?.id
+    const pendingAccountId=pendingSaveInstallAccountId.current
+    pendingSaveInstallAccountId.current=null
+    if(shouldPauseNewSignupSave({
+      pendingAccountId,accountId:currentAccountId,installEligible:isPostSignupInstallEligible(),
+    }) || shouldOfferWhatsAppAfterSignup({pendingAccountId,accountId:currentAccountId})){
+      savedExitDestination.current=destination
+      setSavedInstallContext(true)
+      setInstallOfferAccountId(currentAccountId)
+      return
+    }
+    router.replace(destination)
+  }
+  function dismissInstallOffer(){
+    setInstallOfferAccountId(null)
+    setSavedInstallContext(false)
+    const destination=savedExitDestination.current
+    savedExitDestination.current=null
+    if(destination)router.replace(destination)
+  }
+  async function signin(providerChoice = 'google', daybookProgram = null) {
+    signinAttempted.current = true
     setBusy(true)
     setError(null)
     try {
+      const native = isNativeHolisticHouse()
+      // A public Pro entry carries only an allowlisted editor choice. Never put
+      // a client note, profile, price, or draft content into OAuth state/URLs.
+      const proPanel = page === 'practice' ? searchParams.get('panel') : null
+      const proStarter = searchParams.get('starter')
+      const proCreate = searchParams.get('create') === '1'
+      const proIntent = proPanel === 'services' && proCreate && ['session','intro','workshop','diagnostic','energy','personal'].includes(proStarter)
+        ? proStarter
+        : proPanel === 'materials' && searchParams.get('materialTab') === 'courses' && proCreate
+          ? 'course'
+          : proPanel === 'profile' ? 'profile' : proPanel === 'requests' ? 'requests' : null
+      // Returning from the legacy private editor after Google sign-in must
+      // display the EXACT owner-approved Practice dashboard first. Never add
+      // ?ready=service here: that inserts a continuation panel above the six
+      // reference tiles and shifts the hero down on iPhone. A signed-in user
+      // can select any real action directly on the dashboard.
+      // Native-app handoff keeps the original explicit deep-link semantics.
       const result = await appFetch('auth/start', {
         locale,
-        serviceId: searchParams.get('service') || null,
+        ...(providerChoice === 'telegram' ? { provider: 'telegram' } : {}),
+        ...(providerChoice === 'telegram' && page === 'portrait' ? { continueTo: 'cabinet' } : {}),
+        // Private result intent survives Google/Telegram OAuth; never return it to the public test shell.
+        ...(page === 'portrait' && searchParams.get('space') === 'reports' ? { continueTo: 'reports' } : {}),
+        ...(page === 'practice'
+          ? native
+            ? { continueTo: 'my-practice', ...(proIntent ? { profi: proIntent } : {}) }
+            : { continueTo: 'practice-preview' }
+          : {}),
+        ...(native ? { native: true } : {}),
+        serviceId: daybookProgram ? null : searchParams.get('service') || null,
         ...(page === 'tests' && searchParams.get('selection') === 'pending' ? { continueTo: 'tests' } : {}),
         ...(page === 'course' ? { continueTo: 'course', ...(['stress','confidence','focus'].includes(searchParams.get('program')) ? { program: searchParams.get('program') } : {}) } : {}),
+        ...(page === 'business' ? { continueTo: 'business' } : {}),
+        ...(page === 'progress' ? { continueTo: 'progress' } : {}),
+        ...(page === 'settings' ? { continueTo: 'settings' } : {}),
+        ...(page === 'coaching' ? { continueTo: 'coaching', ...(['egyptian','greek'].includes(recordId) ? { coachingMode: recordId, ...(searchParams.get('lang')==='es'?{coachingLang:'es'}:{}) } : {}) } : {}),
+        ...(page === 'consultations' && searchParams.get('request')
+          ? { continueTo: 'consultations', requestId: searchParams.get('request') } : {}),
+        ...(daybookProgram ? {continueTo:programContinuation(daybookProgram)} : {}),
       })
-      window.location.assign(result.redirectUrl)
+      if (native) {
+        // Google OAuth uses Chrome Custom Tabs / Safari View Controller,
+        // not the app's credential-readable embedded WebView.
+        const { Browser } = await import('@capacitor/browser')
+        await Browser.open({ url: result.redirectUrl })
+        setBusy(false)
+      } else window.location.assign(result.redirectUrl)
     } catch (e) {
       setError(e)
       setBusy(false)
     }
   }
+  // OPORA quick links must show the first-week programme before Google OAuth.
+  // Consent on that slide is a real user click, not an effect of opening a URL.
+
   async function logout(allDevices = false) {
     setBusy(true)
     try {
+      // Revoke native phone tokens *before* clearing this account's session.
+      // A failed or revoked server session still blocks delivery through the
+      // session-bound native_push_devices lookup.
+      if(isNativeHolisticHouse() && data?.account?.id){
+        try{
+          await appFetch('notifications/native/disable',{},'POST',{accountId:data.account.id})
+          const {registerPlugin}=await import('@capacitor/core')
+          await registerPlugin('PushNotifications').unregister()
+        }catch{/* Sign-out must continue; server also requires a live Auth session. */}
+      }
       // End account-bound Live Activities before clearing the verified session.
       if (isNativePsiAlchemy()) {
         try {
           const { Capacitor, registerPlugin } = await import('@capacitor/core')
           if (Capacitor.getPlatform() === 'ios') {
-            await appFetch('notifications/live-stop', { activityId: null })
+            await appFetch('notifications/live-stop', { activityId: null }, 'POST', { accountId: data.account.id })
             await registerPlugin('HHCourseActivity').stop({})
           }
         } catch { /* Sign-out must still complete even if iOS is offline. */ }
       }
+      // An installed device must not remain subscribed to a previous account
+      // after sign-out or account switching. Keep failures non-blocking.
+      try {
+        const registration = 'serviceWorker' in navigator
+          ? await navigator.serviceWorker.getRegistration('/') : null
+        const subscription = await registration?.pushManager?.getSubscription()
+        if (subscription) {
+          await appFetch('notifications/unsubscribe', { endpoint: subscription.endpoint },
+            'POST', { accountId: data.account.id })
+          await subscription.unsubscribe()
+        }
+      } catch { /* Do not block sign-out for an unavailable push service. */ }
       await appFetch('auth/logout', { allDevices })
     } catch (e) {
       setError(e)
     } finally {
+      loadEpoch.current += 1
+      retestLifetime.current.epoch += 1
       goSignedOut(setData)
+      setInstallOfferAccountId(null)
+      setSavedInstallContext(false)
+      pendingSaveInstallAccountId.current=null
+      savedExitDestination.current=null
       setState('signed-out')
       setBusy(false)
       router.replace(root)
     }
   }
-  async function completePlan(result, destination = 'report') {
-    if (searchParams.get('course') === 'retest') {
-      await load()
-      router.push(root + '/course?retest=updated')
-      return
+  const renderedRetestScope = retestScope.current, renderedRetestEpoch = retestLifetime.current.epoch
+  async function returnFromFinalRetest(completed = false) {
+    const scope = renderedRetestScope, epoch = renderedRetestEpoch
+    const isCurrent = () => retestLifetime.current.mounted && retestLifetime.current.epoch === epoch &&
+      Object.keys(scope).every(key => retestScope.current?.[key] === scope[key])
+    if (!scope.accountId || !scope.courseId || !scope.cycleId || !isCurrent()) return
+    const today = await appFetch('course/today?locale=' + encodeURIComponent(locale) + '&courseId=' + encodeURIComponent(scope.courseId),
+      undefined, undefined, { accountId: scope.accountId })
+    if (!isCurrent() || today?.courseId !== scope.courseId || today?.cycle?.id !== scope.cycleId || today.readOnly) return
+    const fresh = await appFetch('bootstrap', undefined, undefined, { accountId: scope.accountId })
+    if (!isCurrent() || fresh?.account?.id !== scope.accountId) return
+    setData(fresh); setState('ready')
+    router.push(root + '/course?courseId=' + encodeURIComponent(scope.courseId) + (completed ? '&retest=updated' : ''))
+  }
+  async function continueCoursePlan(result) {
+    const scope = renderedRetestScope, epoch = renderedRetestEpoch
+    const isCurrent = () => retestLifetime.current.mounted && retestLifetime.current.epoch === epoch &&
+      Object.keys(scope).every(key => retestScope.current?.[key] === scope[key])
+    if (!scope.accountId || scope.courseMode !== '1' || !isCurrent() ||
+        (scope.recordId && result.runId !== scope.recordId)) return
+    const request = async (path, body, method) => {
+      if (!isCurrent()) throw new Error('COURSE_SELECTION_CHANGED')
+      const response = await appFetch(path, body, method, { accountId: scope.accountId })
+      if (!isCurrent() || (path === 'bootstrap' && response?.account?.id !== scope.accountId))
+        throw new Error('COURSE_SELECTION_CHANGED')
+      return response
     }
-    if (searchParams.get('course') === '1') {
-      const courseState = await appFetch('course')
+    const refreshCourseOwner = async () => {
+      const fresh = await request('bootstrap')
+      if (!isCurrent()) return
+      setData(fresh); setState('ready')
+    }
+    try {
+      const requestedCourseId = scope.courseId
+      const courseState = await request('course' + (requestedCourseId ? '?courseId=' + encodeURIComponent(requestedCourseId) : ''))
+      if (requestedCourseId && courseState.course?.id !== requestedCourseId) return
+      const courseQuery = courseState.course?.id ? '&courseId=' + encodeURIComponent(courseState.course.id) : ''
       // Validate membership against the server-owned confirmed set, not only
       // the URL. Normal non-course tests still use their original result flow.
       if (isCourseTest(courseState, result.definitionKey)) {
@@ -208,40 +576,62 @@ export default function AppWorkspace({ locale, path = [] }) {
         // count in the ordinary account-wide selection. Sync that ledger
         // independently; stale plan revisions never block course progression.
         try {
-          const snapshot = await appFetch('bootstrap')
+          const snapshot = await request('bootstrap')
           const active = snapshot.activeTestPlan
           if (active?.status === 'active' && active.definitionIds?.includes(result.definitionId)) {
-            const plan = await appFetch('test-plans/' + encodeURIComponent(active.id))
-            await appFetch('test-plans/' + encodeURIComponent(active.id) + '/advance', {
+            const plan = await request('test-plans/' + encodeURIComponent(active.id))
+            await request('test-plans/' + encodeURIComponent(active.id) + '/advance', {
               completedRunId: result.runId,
               expectedRevision: plan.revision,
             })
           }
-        } catch {
+        } catch (error) {
+          if (error.message === 'COURSE_SELECTION_CHANGED') throw error
           // The saved result and authoritative course state remain intact.
         }
+        if (!isCurrent()) return
         const nextKey = coursePendingKeys(courseState)[0]
         if (nextKey) {
           const nextRun = await startOrResumeCourseTest({
-            courseState, key: nextKey, locale, request: appFetch,
+            courseState, key: nextKey, locale, request,
           })
-          await load()
-          router.push(root + '/runs/' + encodeURIComponent(nextRun.id) + '?mode=guided&course=1')
+          await refreshCourseOwner()
+          if (!isCurrent()) return
+          // The approved OPORA starter battery stays in quick mode between
+          // all three check-ins. Other course batteries keep guided mode.
+          const oporaStarter=['hh-weekly-pulse','gad-7','hh-resource-pulse']
+          const isOporaStarter=oporaStarter.every(key=>courseState.course?.testKeys?.includes(key))
+          const nextMode=isOporaStarter&&oporaStarter.includes(nextKey)?'quick':'guided'
+          router.push(root + '/runs/' + encodeURIComponent(nextRun.id) + '?mode=' + nextMode + '&course=1' + courseQuery)
         } else {
-          await load()
-          router.push(root + '/course?tests=complete')
+          await refreshCourseOwner()
+          if (!isCurrent()) return
+          router.push(root + '/course?tests=complete' + courseQuery)
         }
         return
       }
-      await load()
+      await refreshCourseOwner()
+      if (!isCurrent()) return
       router.push(root + '/results/' + encodeURIComponent(result.id))
+    } catch (error) {
+      if (isCurrent()) throw error
+    }
+  }
+  async function completePlan(result, destination = 'report') {
+    if (searchParams.get('course') === 'retest') {
+      await returnFromFinalRetest(true)
+      return
+    }
+    if (searchParams.get('course') === '1') {
+      await continueCoursePlan(result)
       return
     }
     const planId = searchParams.get('plan')
+    const discovery=discoveryNavigation(searchParams,locale)
     let advanced = null
     if (planId) {
       const plan = await appFetch('test-plans/' + encodeURIComponent(planId))
-      advanced = await appFetch('test-plans/' + encodeURIComponent(planId) + '/advance', {
+      advanced = plan.completedRunIds?.includes(result.runId) ? plan : await appFetch('test-plans/' + encodeURIComponent(planId) + '/advance', {
         completedRunId: result.runId,
         expectedRevision: plan.revision,
       })
@@ -250,8 +640,12 @@ export default function AppWorkspace({ locale, path = [] }) {
     // assessment in a selected battery. Navigation never loses its result.
     if (destination !== 'next') {
       await load()
-      router.push(root + '/results/' + encodeURIComponent(result.id) +
-        (planId ? '?plan=' + encodeURIComponent(planId) : ''))
+      const planQuery = [planId?'plan='+encodeURIComponent(planId):'',discovery?.source||''].filter(Boolean).join('&')
+      const resultQuery=planQuery?'?'+planQuery:''
+      const discussQuery = destination === 'discuss'
+        ? (planQuery ? '&discuss=1' : '?discuss=1') + '#hh-test-result-discussion'
+        : ''
+      router.push(root + '/results/' + encodeURIComponent(result.id) + resultQuery + discussQuery)
       return
     }
     if (advanced?.status === 'active' && advanced.definitionIds?.[advanced.currentIndex]) {
@@ -268,17 +662,17 @@ export default function AppWorkspace({ locale, path = [] }) {
       })
       await load()
       router.push(root + '/runs/' + encodeURIComponent(nextRun.id) +
-        '?mode=quick&plan=' + encodeURIComponent(planId))
+        '?mode=quick&plan=' + encodeURIComponent(planId) + (discovery?'&'+discovery.source:''))
       return
     }
     await load()
     router.push(advanced?.status === 'completed'
-      ? root + '/tests?plan=' + encodeURIComponent(planId) + '&summary=1'
-      : root + '/tests?filter=remaining')
+      ? root + '/tests?plan=' + encodeURIComponent(planId) + '&summary=1' + (discovery?'&'+discovery.source:'')
+      : discovery?.href||root + '/tests?filter=remaining')
   }
   if (deleted || state === 'deletion')
     return (
-      <main className="hh-app">
+      <main className="hh-app" data-cabinet-theme={cabinetTheme}>
         <section className="hh-panel">
           <p className="hh-kicker">Holistic House</p>
           <h1>{c.deletion}</h1>
@@ -289,35 +683,109 @@ export default function AppWorkspace({ locale, path = [] }) {
     )
   if (state === 'loading')
     return (
-      <main className="hh-app" aria-busy="true">
-        <p className="hh-kicker">Holistic House</p>
-        <h1>{c.loading}</h1>
+      <main className="hh-app" data-cabinet-theme={cabinetTheme} aria-busy="true">
+        <ProfileHubTabs locale={locale} active={page === 'tests' ? 'tests'
+          : page === 'monitoring' ? 'state' : page === 'course' ? 'courses'
+            : page === 'settings' ? 'settings'
+              : ['portfolio', 'reports'].includes(page) ? 'reports' : 'today'} />
+        <section className="hh-panel" role="status" aria-live="polite">
+          <p className="hh-kicker">Holistic House</p>
+          <p>{c.loading}</p>
+        </section>
       </main>
     )
   if (state === 'ready' && !data)
     return (
-      <main className="hh-app" aria-busy="true">
+      <main className="hh-app" data-cabinet-theme={cabinetTheme} aria-busy="true">
         <p className="hh-kicker">Holistic House</p>
         <h1>{c.loading}</h1>
       </main>
     )
+  // Guest/expired-session/failed-bootstrap course screens stay inside My Space.
+  if (state !== 'ready' && page === 'course')
+    return (
+      <main className="hh-app hh-app--course-guest" data-profile-courses-guest>
+        <ProfileHubTabs locale={locale} active="courses" />
+        <ProfileCoursesSwitch locale={locale} mode={courseChoiceMode} />
+        {stressSignup
+          ? <CourseGuestLanding locale={locale} onStart={signin} busy={busy} stressSignup={stressSignup} compact
+              onTelegramStart={()=>signin('telegram')}
+              telegramAvailable={telegramAvailable}
+              errorMessage={signinAttempted.current && error ? message(error, c) : undefined}
+              onRetry={state === 'error' ? load : undefined}
+              legacyText={c.legacy} nonDiagnostic={c.nonDiagnostic} />
+          : <ProfileCoursesGuest locale={locale} mode={courseChoiceMode} busy={busy}
+              onSignin={()=>signin('google')} onTelegramSignin={()=>signin('telegram')}
+              telegramAvailable={telegramAvailable}
+              loadingError={state === 'error' || state === 'unavailable'}
+              onRetry={state === 'error' ? load : undefined}
+              errorMessage={signinAttempted.current && error ? message(error, c) : undefined} />}
+      </main>
+    )
+  // Public Cabinet entry explains the personal and practitioner spaces only to
+  // signed-out visitors. Authenticated accounts keep their existing workspace.
+  // Course/test deep links retain the dedicated Google handoff flows above.
+  if (state !== 'ready' && page === 'portrait' && !stressSignup)
+    return (
+      <main className="hh-app hh-app--cabinet-guest" data-cabinet-theme={cabinetTheme} data-profile-page-shell="life" onClickCapture={interceptGuestProfileAction}>
+        <ProfileHubTabs locale={locale} active="today" />
+        <CabinetGuestOverview
+          locale={locale} busy={busy} onSignin={()=>signin('google')}
+          onTelegramSignin={()=>signin('telegram')} telegramAvailable={telegramAvailable}
+          unavailable={state === 'unavailable'}
+          onRetry={state === 'error' ? load : undefined}
+          sessionNotice={state === 'error'}
+          errorMessage={signinAttempted.current && error ? message(error, c) : undefined}
+        />
+        <ProfileGuestAuthDialog locale={locale} open={profileAuthOpen} busy={busy}
+          telegramAvailable={telegramAvailable}
+          errorMessage={signinAttempted.current && error ? message(error, c) : undefined}
+          onGoogle={()=>signin('google')} onTelegram={()=>signin('telegram')}
+          onDismiss={()=>setProfileAuthOpen(false)} />
+      </main>
+    )
   if (state !== 'ready')
     return (
-      <main className="hh-app">
+      <main className="hh-app" data-cabinet-theme={cabinetTheme}>
+        {['portfolio','tests','settings','monitoring'].includes(page) && <ProfileHubTabs locale={locale} active={page === 'settings' ? 'settings' : page === 'monitoring' ? 'state' : page === 'tests' ? 'tests' : 'reports'} />}
         <section className="hh-entry hh-panel">
           <p className="hh-kicker">Holistic House · {c.portrait}</p>
-          <h1>{state === 'unavailable' ? c.unavailable : page === 'course'
-            ? (locale === 'ru' ? 'Личный курс на 14 дней' : 'Your personal 14-day course') : c.welcome}</h1>
-          <p>{state === 'unavailable' ? c.unavailableText : page === 'course'
-            ? (locale === 'ru' ? 'Узнайте план курса до входа в кабинет. Вы сами выбираете темы, тесты и ежедневные практики.'
-              : 'Explore the course plan before signing in. You choose the focus, tests and daily practices.') : c.intro}</p>
+          <h1>{state === 'unavailable' ? c.unavailable : stressSignup
+            ? (locale === 'ru' ? 'Антистресс: ключевые навыки: сначала тесты' : 'Anti-Stress: Key Skills: assessments first')
+            : page === 'course'
+              ? (locale === 'ru' ? 'Личный курс на 14 дней' : 'Your personal 14-day course')
+              : page === 'progress'
+                ? (locale === 'ru' ? 'Мой прогресс и история' : 'My Progress & History') : c.welcome}</h1>
+          <p>{state === 'unavailable' ? c.unavailableText : stressSignup
+            ? (locale === 'ru'
+              ? 'После входа: основной исходный HH Weekly Pulse (8 вопросов) до урока 1, дополнительные GAD-7 и Resource Pulse — по желанию. Уже пройденный совместимый результат учитывается.'
+              : 'After sign-in: complete HH Weekly Pulse (8 questions) before lesson 1. GAD-7 and Resource Pulse are optional; recent compatible results count.')
+            : page === 'course'
+              ? (locale === 'ru' ? 'Узнайте план курса до входа в кабинет. Вы сами выбираете темы, тесты и ежедневные практики.'
+                : 'Explore the course plan before signing in. You choose the focus, tests and daily practices.') : page === 'progress'
+                ? (locale === 'ru'
+                  ? 'Ваши сохранённые тесты, курсы, видео, мандалы и заявки откроются здесь после входа.'
+                  : 'Sign in to see your saved tests, courses, videos, mandalas and orders together.') : c.intro}</p>
           <p className="hh-muted">{c.private}</p>
           {state !== 'unavailable' && (
-            <button className="hh-primary" onClick={signin} disabled={busy}>
-              {c.signin}
-            </button>
+            <>
+              {telegramAvailable && <button className="hh-primary" data-telegram-auth="login"
+                onClick={()=>signin('telegram')} disabled={busy}>
+                {locale==='ru'?'Войти через Telegram':locale==='es'?'Entrar con Telegram':'Continue with Telegram'}
+              </button>}
+              <button className="hh-primary" onClick={()=>signin('google')} disabled={busy}>
+                {stressSignup ? (locale === 'ru' ? 'Войти и перейти к стартовым тестам' : 'Sign in to start the assessments') : c.signin}
+              </button>
+              {telegramAvailable && <p className="hh-muted">
+                {locale==='ru'?'Уже есть Google-кабинет? Войдите через Google и привяжите Telegram в настройках.':
+                  locale==='es'?'¿Ya usas Google? Entra con Google y vincula Telegram en Ajustes.':
+                  'Existing Google Cabinet? Sign in with Google first and link Telegram in Settings.'}
+              </p>}
+            </>
           )}
-          {page === 'course' && <Course14DayOverview locale={locale} compact />}
+          {page === 'course' && (stressSignup
+            ? <Course14DayOverview locale={locale} programId="stress" compact />
+            : <Course14DayOverview locale={locale} compact />)}
           {state === 'error' && <button onClick={load}>{c.retry}</button>}
           {error && state !== 'signed-out' && state !== 'unavailable' && (
             <p role="alert">{message(error, c)}</p>
@@ -329,91 +797,182 @@ export default function AppWorkspace({ locale, path = [] }) {
         </section>
       </main>
     )
-  // Five first-class destinations. Monitoring/history remain available from Insights
-  // and account settings; /analysis stays as an old-link alias to Profile reports.
+  // Shared private navigation for desktop, mobile and the Account dropdown.
+// Reports reuses the existing Insights/portfolio screen; Practice is the master cabinet.
   const nav = [
-    ['home', locale === 'ru' ? 'Главная' : 'Home', locale === 'ru' ? '/?lang=ru' : '/?lang=en'],
-    ['tests', locale === 'ru' ? 'Мои тесты' : 'My tests', ''],
-    ['portfolio', locale === 'ru' ? 'Результаты' : 'Insights', '/portfolio'],
-    ['portrait', c.portrait, '/portrait'],
-    ['course', locale === 'ru' ? 'Мой курс' : 'My course', '/course'],
+    { id: 'portrait', label: locale === 'ru' ? 'Профиль' : 'Profile', href: root + '/portrait', icon: UserRound },
+    { id: 'tests', label: locale === 'ru' ? 'Тесты' : 'Tests', href: root + '/tests', icon: ClipboardList },
+    { id: 'portfolio', label: locale === 'ru' ? 'Отчёты' : 'Reports', href: root + '/portfolio', icon: BarChart3 },
+    { id: 'progress', label: locale === 'ru' ? 'Мой прогресс' : locale === 'es' ? 'Mi progreso' : 'My Progress', href: root + '/progress', icon: Activity },
+    { id: 'my-coaching-plan', label: locale === 'ru' ? 'Мой план' : locale === 'es' ? 'Mi plan' : 'My Coaching Plan', href: root + '/my-coaching-plan', icon: Target },
+    { id: 'course', label: locale === 'ru' ? 'Курсы' : 'Courses', href: root + '/course?view=courses', icon: BookOpen },
+    { id: 'practice', label: locale === 'ru' ? 'Практика' : 'Practice', href: '/' + locale + '/practice', icon: Users },
+    { id: 'messages', label: locale === 'ru' ? 'Сообщения' : 'Messages', href: root + '/messages', icon: MessageCircle },
   ]
+  // Five prominent mobile destinations mirror the Orders / Clients design.
+  // The complete six-section Cabinet remains available in its account menu.
+  const mobileNav = [
+    { id: 'practice', label: locale === 'ru' ? 'Мои практики' : locale === 'es' ? 'Mis prácticas' : 'My practices', href: '/' + locale + '/practice', icon: Users },
+    { id: 'messages', label: locale === 'ru' ? 'Сообщения' : locale === 'es' ? 'Mensajes' : 'Messages', href: root + '/messages', icon: MessageCircle },
+    { id: 'progress', label: locale === 'ru' ? 'Мой прогресс' : locale === 'es' ? 'Mi progreso' : 'My progress', href: root + '/progress', icon: BarChart3 },
+    { id: 'my-coaching-plan', label: locale === 'ru' ? 'Мой план' : locale === 'es' ? 'Mi plan' : 'My plan', href: root + '/my-coaching-plan', icon: Target },
+    // Settings remains available from the account menu; the bottom dock keeps My Plan visible.
+  ]
+  const navIsActive = (id) => page === id ||
+    (id === 'portrait' && page === 'labs') ||
+    (id === 'course' && ['business','coaching'].includes(page)) ||
+    (id === 'portfolio' && ['reports', 'monitoring', 'results'].includes(page)) ||
+    (id === 'progress' && page === 'history')
+  // Dedicated presentation only; canonical account and run authorization stay unchanged.
+  const discoveryExercise=page==='runs'&&!searchParams.get('course')&&!searchParams.get('plan')?discoveryNavigation(searchParams,locale):null
+  if(discoveryExercise?.lesson)return (
+    <SubscriptionProvider key={data.account.id} accountId={data.account.id} locale={locale}>
+      <Runner key={recordId} id={recordId} locale={locale} initialMode="guided" discoveryExercise={discoveryExercise} onExit={()=>router.push(discoveryExercise.href)} onComplete={()=>router.push(discoveryExercise.href)}/>
+    </SubscriptionProvider>
+  )
+  if(discoveryExercise?.exercise===3)return (
+    <SubscriptionProvider key={data.account.id} accountId={data.account.id} locale={locale}>
+      <Runner key={recordId} id={recordId} locale={locale} initialMode="guided" discoveryExercise={discoveryExercise}
+        onExit={async()=>{await load();router.push(discoveryExercise.practiceHref)}}
+        onComplete={async(result,destination)=>{if(discoveryExercise.session){router.push(discoveryExercise.practiceHref)}else await completePlan(result,destination)}}/>
+    </SubscriptionProvider>
+  )
   const documentReader = Boolean(recordId) &&
     data.account.onboardingState === 'active' &&
     page === 'reports'
   return (
-    <main className={documentReader ? 'hh-app hh-app--document-reader' : 'hh-app'}>
-      {!documentReader && <header className="hh-header">
+    <SubscriptionProvider key={data.account.id} accountId={data.account.id} locale={locale}>
+    <PostSignupInstallOffer key={'install:'+data.account.id} locale={locale}
+      visible={data.account.onboardingState==='active' && installOfferAccountId===data.account.id}
+      context={savedInstallContext ? 'saved' : 'signup'} onDismiss={dismissInstallOffer} />
+    {formOwner && formLocked && <p role="status">{formLocked === 'retry'
+      ? <button type="button" onClick={() => void formGuard.current?.verify()}>{c.retry}</button>
+      : c.loading}</p>}
+    <main style={formOwner && formLocked ? { display: 'none' } : undefined} className={documentReader ? 'hh-app hh-app--document-reader' : practiceInner ? 'hh-app hh-app--practice-inner' : page === 'portrait' ? 'hh-app hh-app--profile' : courseLanding ? 'hh-app hh-app--course-index' : 'hh-app'} data-cabinet-theme={documentReader ? undefined : cabinetTheme} data-profile-page-shell={page === 'portrait' ? 'life' : undefined}>
+      {!documentReader && !practiceInner && page !== 'portrait' && !courseLanding && <header className="hh-header">
         <Link href={root} prefetch={false} className="hh-brand">
-          Holistic House<span>{locale === 'ru' ? 'Мои тесты' : 'My tests'}</span>
+          Holistic House<span>{nav.find(item => navIsActive(item.id))?.label || c.account}</span>
         </Link>
-        {(data.practitioner || data.practice) && <Link className="hh-master-header-link" href={`${root}/practice`} prefetch={false}>{locale === 'ru' ? 'Мастер' : 'Master'}</Link>}
+        {(data.practitioner || data.practice) && <Link className="hh-master-header-link" href={'/' + locale + '/practice'} prefetch={false}>{locale === 'ru' ? 'Практика' : 'Practice'}</Link>}
         <details className="hh-account-menu">
           <summary>{data.account.displayName || c.account}</summary>
           <div>
-            <Link href={root + '/portrait'} prefetch={false}>
-              {c.portrait}
-            </Link>
-            <Link href={root + '/portrait#personal-reports'} prefetch={false}>{locale === 'ru' ? 'Мои отчёты' : 'My reports'}</Link>
-            <Link href={root + '/course'} prefetch={false}>{locale === 'ru' ? 'Мой курс' : 'My course'}</Link>
-            <Link href={root + '/history'} prefetch={false}>
-              {c.history}
-            </Link>
-            <Link href={root + '/monitoring'} prefetch={false}>
-              {c.monitoring}
-            </Link>
-            <Link href={`${root}/settings`} prefetch={false}>
-              {c.settings}
-            </Link>
-            <Link href={`${root}/practice`} prefetch={false}>
-              {data.practice ? (locale === 'ru' ? 'Моя практика' : 'My Practice') : (locale === 'ru' ? 'Стать мастером' : 'Become a Master')}
-            </Link>
-            <Link
-              href={`/${locale === 'en' ? 'ru' : 'en'}/app${page === 'tests' ? '' : `/${page}`}${recordId ? `/${recordId}` : ''}`}
-              prefetch={false}
-            >
-              {locale === 'en' ? 'Русский' : 'English'}
-            </Link>
-            <button onClick={() => logout()} disabled={busy}>
-              {c.signout}
-            </button>
+            {nav.map(({ id, label, href }) => (
+              <InstantCabinetLink key={id} href={href} prefetch={false}
+                aria-current={navIsActive(id) ? 'page' : undefined}
+                onClick={(event) => event.currentTarget.closest('details.hh-account-menu')?.removeAttribute('open')}
+              >{label}</InstantCabinetLink>
+            ))}
+            <div className="hh-account-menu-secondary">
+              <details className="hh-account-more">
+                <summary>{locale === 'ru' ? 'Дополнительно' : 'More options'}</summary>
+                <InstantCabinetLink href={root + '/labs'} prefetch={false}>{locale === 'ru' ? 'Мои анализы' : 'My lab results'}</InstantCabinetLink>
+                <InstantCabinetLink href={root + '/history'} prefetch={false}>{c.history}</InstantCabinetLink>
+                <InstantCabinetLink href={root + '/videos'} prefetch={false}>{locale === 'ru' ? 'Мои видео' : 'My Videos'}</InstantCabinetLink>
+                <InstantCabinetLink href={root + '/monitoring'} prefetch={false}>{c.monitoring}</InstantCabinetLink>
+                <InstantCabinetLink href={root + '/settings'} prefetch={false}>{c.settings}</InstantCabinetLink>
+              </details>
+              <Link
+                href={`/${locale === 'en' ? 'ru' : 'en'}/app/${page}${recordId ? `/${recordId}` : ''}`}
+                prefetch={false}
+              >{locale === 'en' ? 'Русский' : 'English'}</Link>
+              <button onClick={() => logout()} disabled={busy}>{c.signout}</button>
+            </div>
           </div>
         </details>
       </header>}
-      {!documentReader && page !== 'runs' && (
+      {!documentReader && !practiceInner && page !== 'portrait' && page !== 'runs' && page !== 'settings' && page !== 'my-coaching-plan' && !courseLanding && (
         <nav className="hh-nav" aria-label={c.account}>
-          {nav.map(([id, label, url]) => (
-            <Link
-              key={id}
-              href={id === 'home' ? url : root + url}
-              prefetch={false}
-              aria-current={page === id ? 'page' : undefined}
-            >
-              {label}
-            </Link>
+          {nav.map(({ id, label, href }) => (
+            <InstantCabinetLink key={id} href={href} prefetch={false}
+              aria-current={navIsActive(id) ? 'page' : undefined}
+            >{label}</InstantCabinetLink>
           ))}
         </nav>
       )}
       {data.account.onboardingState !== 'active' ? (
-        <Preferences data={data} locale={locale} onboarding onDone={load} />
+        <Preferences key={data.account.id} data={data} locale={locale} presentationLocale={locale==='en'&&page==='portrait'&&searchParams.get('coachLocale')==='es'&&coachOnboardingReturn(searchParams)?'es':locale} onboarding onDone={async()=>{
+          // Only a successful server-authenticated bootstrap after consent
+          // completion can offer installation. Never show it on failed login,
+          // unfinished onboarding, or a stale/different account.
+          const fresh=await load()
+          if(fresh?.account?.onboardingState==='active'&&fresh.account.id===data.account.id){
+            const coachReturn=page==='portrait'&&coachOnboardingReturn(searchParams)
+            if(coachReturn){
+              window.location.replace(coachReturn)
+              return
+            }
+            // First-time phone Messenger entry: return to the selected master
+            // only AFTER the existing consent is saved by the verified user.
+            if(page==='portrait'&&searchParams.get('afterSignIn')==='clarity'){
+              router.replace(clarityDaybookPath(searchParams.get('clarityLocale') || locale))
+              return
+            }
+            const daybookProgram=programFromContinuation(searchParams.get('afterSignIn'))
+            if(page==='portrait'&&daybookProgram){
+              router.replace(programDaybookPath(searchParams.get('programLocale')||locale,daybookProgram,searchParams))
+              return
+            }
+            if(page==='portrait'&&searchParams.get('afterSignIn')==='messages'){
+              try{
+                const chatLocale=searchParams.get('chatLocale')
+                const destination=directMessengerReturnPath(
+                  ['en','ru','es'].includes(chatLocale)?chatLocale:locale,
+                  searchParams.get('to')||null)
+                router.replace(destination)
+                return
+              }catch{/* Malformed continuation does not skip onboarding. */}
+            }
+            if(page==='continue') pendingSaveInstallAccountId.current=fresh.account.id
+            else setInstallOfferAccountId(fresh.account.id)
+          }
+        }} />
       ) : (
         <>
+          {['portrait','portfolio','tests','settings','monitoring','course','reports'].includes(page) && <ProfileHubTabs locale={locale} active={page === 'settings' ? 'settings' : page === 'portrait' ? (searchParams.get('space') === 'path' ? 'path' : ['reports', 'sessions'].includes(searchParams.get('space')) ? searchParams.get('space') : 'today') : page === 'portfolio' || page === 'reports' ? 'reports' : page === 'monitoring' ? 'state' : page === 'course' ? 'courses' : 'tests'} resultCount={page === 'portrait' && !searchParams.get('space') ? (data.results || []).length : null} account={page === 'settings' || page === 'portrait' ? data.account : null} courseLanding={courseLanding} />}
           {page === 'continue' && (
-            <SaveContinuation data={data} locale={locale} reload={load} />
+            <SaveContinuation data={data} locale={locale} reload={load} onComplete={completeSaveContinuation} />
           )}
           {page === 'portrait' && (
-            <>
-              <ProfileDomains locale={locale} mode="account" results={data.results || []} savedReports={data.savedReports || []} savedDocuments={data.savedDocuments || []}
-                overviewContent={<PersonalPortraitSummary data={data} locale={locale} />}
-                reportsContent={<PersonalAnalysisPanel key={data.account.id} locale={locale} reports={reportTimeline(data.savedReports)} embedded />}>
-                <Portrait data={data} locale={locale} />
-              </ProfileDomains>
-              <PracticeEntry data={data} locale={locale} />
-            </>
-          )}
+             <>
+               {!['path','reports','sessions'].includes(searchParams.get('space')) && <>
+                 <SupportGoalCabinet key={'support-goals:'+data.account.id} accountId={data.account.id} locale={locale} />
+                 <CabinetToday locale={locale} practitioner={Boolean(data.practitioner || data.practice)} owner={Boolean(data.practitioner)} />
+                 <DreamPathMap locale={locale} />
+                 <AccountMessagingEntry key={'messaging:' + data.account.id} accountId={data.account.id} locale={locale} />
+               </>}
+               {searchParams.get('space') === 'path' && <>
+                 <DreamPathMap locale={locale} />
+                 <CoachingDaybook key={'daybook:' + data.account.id} accountId={data.account.id} locale={locale} />
+                 <CabinetJourney key={'journey:' + data.account.id} accountId={data.account.id} locale={locale} />
+                 <DevelopmentProgram key={'development:' + data.account.id} accountId={data.account.id} locale={locale} results={data.results || []} hideBottomNotes />
+               </>}
+               {searchParams.get('space') === 'reports' && <>
+                 <ProfileResultsArchive locale={locale} results={data.results || []} />
+                 <ProfileDomains locale={locale} mode="account" accountId={data.account.id} results={data.results || []} savedReports={data.savedReports || []} savedDocuments={data.savedDocuments || []} hideDevelopment
+                   reportsContent={<><PersonalAnalysisPanel key={data.account.id} locale={locale} reports={reportTimeline(data.savedReports)} savedSessions={data.savedSessions || []} embedded /><ClientExpressReports locale={locale} accountId={data.account.id}/></>} />
+               </>}
+               {searchParams.get('space') === 'sessions' && <ProfileSessionsDashboard locale={locale}
+                 savedSessions={data.savedSessions || []} services={data.services || []} />}
+             </>
+           )}
+           {page === 'labs' && <LabResults key={data.account.id} accountId={data.account.id} locale={locale} />}
           {page === 'portfolio' && <PortfolioPage data={data} locale={locale} />}
-          {page === 'course' && <MyCourse data={data} locale={locale} />}
-          {page === 'practice' && <PracticeWorkspace locale={locale} ownerTools={data.practitioner ? <OwnerTools locale={locale} /> : null} />}
+           {page === 'progress' && <MyProgress key={data.account.id} data={data} locale={locale} />}
+          {page === 'my-coaching-plan' && <MyCoachingPlan key={data.account.id} accountId={data.account.id} locale={locale} />}
+          {page === 'course' && !courseLanding && <ProfileCoursesSwitch locale={locale} mode={courseChoiceMode} />}
+           {page === 'course' && <div id="my-courses-content" data-course-content aria-hidden="true" />}
+           {page === 'course' && <MyCourse data={data} locale={locale} />}
+          {page === 'business' && <BusinessCoaching key={data.account.id} accountId={data.account.id} locale={locale} />}
+          {page === 'coaching' && (['egyptian','greek'].includes(recordId)
+             ? <TraditionCoaching key={data.account.id + recordId} accountId={data.account.id}
+                 locale={searchParams.get('lang')==='es'?'es':locale}
+                 template={recordId==='egyptian'?'hh-egyptian-goal-planning-v1':'hh-greek-goal-planning-v1'} />
+             : <PersonalCoaching key={data.account.id} accountId={data.account.id} locale={locale} />)}
+          {page === 'practice' && <PracticeWorkspace locale={locale} ownerTools={data.practitioner ? <OwnerTools locale={locale} /> : null}
+            accountId={data.account.id} key={data.account.id} showcaseEntry />}
+          {page === 'videos' && <VideoCreditsPanel accountId={data.account.id} locale={locale}/>}
+          {page === 'videos' && <MyPersonalVideos locale={locale} accountId={data.account.id} key={data.account.id} />}
           {page === 'monitoring' && (
             <PsiMonitoring
               data={data}
@@ -424,12 +983,63 @@ export default function AppWorkspace({ locale, path = [] }) {
           )}
           {page === 'tests' && (
             searchParams.get('summary')
-              ? <TestPlanSummary locale={locale} planId={searchParams.get('plan')} results={data.results} onBack={() => router.push(root + '/tests')} />
-              : <AccountTestBattery data={data} locale={locale}
-                  requestedPlanId={searchParams.get('plan')}
-                  recommendedKey={searchParams.get('suggest')}
-                  initialStatusFilter={searchParams.get('filter')}
-                  reload={load} />
+              ? <TestPlanSummary locale={locale} planId={searchParams.get('plan')} results={data.results} onBack={() => router.push(discoveryNavigation(searchParams,locale)?.href||root + '/tests')} />
+              : <>
+                  {!searchParams.get('courseId') && (
+                    <details className="hh-tests-mood-disclosure" data-cabinet-mood-checkin>
+                      <summary>
+                        <span className="hh-tests-mood-symbol" aria-hidden="true">🙂</span>
+                        <strong>{locale === 'ru' ? 'Настроение сегодня' : 'Today\u2019s mood'}</strong>
+                        <small>{locale === 'ru' ? 'Отметить самочувствие' : 'Quick check-in'}</small>
+                        <ChevronDown size={18} aria-hidden="true" />
+                      </summary>
+                      <MoodCheckIn
+                        locale={locale}
+                        compact
+                        latestMood={data.moodCheckins?.[0] || null}
+                        onMoodChange={(payload) =>
+                          appFetch('mood', {
+                            ...payload,
+                            timezone: localZone(),
+                            sourceSurface: 'monitoring',
+                          }).then((savedMood) => {
+                            if (savedMood?.id) {
+                              setData((current) => current
+                                ? {
+                                    ...current,
+                                    moodCheckins: [
+                                      savedMood,
+                                      ...(current.moodCheckins || []).filter((item) => item.id !== savedMood.id),
+                                    ],
+                                  }
+                                : current)
+                            }
+                            return savedMood
+                          })
+                        }
+                        onQuickCheckin={async () => {
+                          try {
+                            const def = getAssessmentDefinition('hh-current-state', 'v2', locale)
+                            const run = await appFetch('runs', {
+                              definitionKey: def.key,
+                              definitionVersion: def.version,
+                              instrumentLocale: def.instrumentLocale,
+                              operationId: crypto.randomUUID(),
+                            })
+                            window.location.assign('/' + locale + '/app/runs/' + run.id)
+                          } catch {
+                            window.location.assign(root + '/monitoring/hh-current-state')
+                          }
+                        }}
+                      />
+                    </details>
+                  )}
+                  <AccountTestBattery key={data.account.id + ':' + (searchParams.get('courseId') || '')} data={data} locale={locale}
+                    requestedPlanId={searchParams.get('plan')}
+                    recommendedKey={searchParams.get('suggest')}
+                    initialStatusFilter={searchParams.get('filter')}
+                    reload={load} />
+                </>
           )}
           {page === 'runs' && (
             <Runner
@@ -439,8 +1049,9 @@ export default function AppWorkspace({ locale, path = [] }) {
               initialMode={searchParams.get('mode') === 'quick' ? 'quick' : searchParams.get('mode') === 'guided' ? 'guided' : null}
               courseMode={searchParams.get('course') === '1'}
               onExit={async () => {
+                if (searchParams.get('course') === 'retest') { await returnFromFinalRetest(); return }
                 await load()
-                router.push(['1', 'retest'].includes(searchParams.get('course')) ? root + '/course' : root + '/tests')
+                router.push(searchParams.get('course') === '1' ? root + '/course' + (searchParams.get('courseId') ? '?courseId=' + encodeURIComponent(searchParams.get('courseId')) : '') : discoveryNavigation(searchParams,locale)?.href||root + '/tests')
               }}
               onComplete={async (result, destination) => {
                 await completePlan(result, destination)
@@ -454,43 +1065,86 @@ export default function AppWorkspace({ locale, path = [] }) {
             recordId ? (
               <SavedReportPage key={recordId} id={recordId} locale={locale} reload={load} />
             ) : (
-              <ReportsIndex data={data} locale={locale} />
+              <><ReportsIndex data={data} locale={locale} /><ClientExpressReports locale={locale} accountId={data.account.id}/></>
             )
           )}
           {page === 'history' && <><HistoryView data={data} locale={locale} reload={load} /><ClientMaterialsFromAndy locale={locale} /></>}
-          {page === 'consultations' && <Consultations data={data} locale={locale} reload={load} initialServiceId={searchParams.get('service') || ''} source={searchParams.get('source') || ''} />}
+          {page === 'consultations' && <Consultations data={data} locale={locale} reload={load} initialServiceId={searchParams.get('service') || ''} source={searchParams.get('source') || ''} requestedMessageId={searchParams.get('request') || ''} />}
           {page === 'settings' && (
-            <>
-              <Preferences data={data} locale={locale} onDone={load} />
-              <NotificationSettings locale={locale} />
-              <Privacy
-                locale={locale}
-                logout={logout}
-                onDeleted={() => {
-                  goSignedOut(setData)
-                  setDeleted(true)
-                }}
-              />
-            </>
+            <div data-profile-settings-disclosures>
+              <ProfileSettingsDisclosure id="hh-settings-account"
+                title={locale === 'ru' ? 'Аккаунт и личные данные' : locale === 'es' ? 'Cuenta y datos' : 'Account & personal data'}
+                subtitle={locale === 'ru' ? 'Имя, язык, часовой пояс и вход' : 'Name, language, time zone and sign-in'}>
+                <Preferences key={data.account.id} data={data} locale={locale} onDone={load} />
+                {!nativeApp && <AccountLoginMethods key={'oauth:'+data.account.id}
+                  accountId={data.account.id} locale={locale}/>}
+              </ProfileSettingsDisclosure>
+              <ProfileSettingsDisclosure id="hh-settings-messengers" deepLinks={['hh-telegram-connect']}
+                title={locale === 'ru' ? 'Telegram и WhatsApp' : 'Telegram & WhatsApp'}
+                subtitle={locale === 'ru' ? 'Подключения, согласия и сообщения' : 'Connections, consent and messages'}>
+                <MessengerNotificationSettings key={"messenger:" + data.account.id} accountId={data.account.id} locale={locale} />
+                <CommunicationPreferences key={data.account.id} accountId={data.account.id} locale={locale} />
+                <ClientContactPhone key={'client-phone:'+data.account.id} accountId={data.account.id} locale={locale} />
+              </ProfileSettingsDisclosure>
+              <ProfileSettingsDisclosure id="hh-settings-plans"
+                title={locale === 'ru' ? 'Подписка и тарифы' : locale === 'es' ? 'Suscripción y planes' : 'Subscription & plans'}
+                subtitle="Free · Practice €5 · Master €20 · Pro €40">
+                <SubscriptionSettings />
+              </ProfileSettingsDisclosure>
+              <ProfileSettingsDisclosure id="hh-settings-more" deepLinks={['hh-phone-notifications']}
+                title={locale === 'ru' ? 'Уведомления и приватность' : 'Notifications & privacy'}
+                subtitle={locale === 'ru' ? 'Уведомления, установка и управление данными' : 'Alerts, install and data controls'}>
+                <InstallHolisticHouse locale={locale} />
+                {nativeApp
+                  ? <NativeMessageNotifications key={'native:'+data.account.id} accountId={data.account.id} locale={locale}/>
+                  : <NotificationSettings key={"push:" + data.account.id} accountId={data.account.id} locale={locale} />}
+                <Privacy key={data.account.id} accountId={data.account.id}
+                  locale={locale}
+                  logout={logout}
+                  onDeleted={() => {
+                    loadEpoch.current += 1
+                    retestLifetime.current.epoch += 1
+                    goSignedOut(setData)
+                    setDeleted(true)
+                  }}
+                />
+              </ProfileSettingsDisclosure>
+            </div>
           )}
         </>
       )}
-      {!documentReader && <footer className="hh-footer">
+      {!documentReader && !practiceInner && page !== 'portrait' && <footer className="hh-footer">
         <p>{c.nonDiagnostic}</p>
         <a href={`/${locale}/client`}>{c.legacy}</a>
       </footer>}
-      {!documentReader && page !== 'runs' && <nav className="hh-mobile-app-nav" aria-label={locale === 'ru' ? 'Быстрая навигация' : 'Quick navigation'}>
-        <Link href={locale === 'ru' ? '/?lang=ru' : '/?lang=en'} prefetch={false}><House aria-hidden="true" size={22} /><span>{locale === 'ru' ? 'Главная' : 'Home'}</span></Link>
-        <Link href={root} prefetch={false} aria-current={page === 'tests' ? 'page' : undefined}><ClipboardList aria-hidden="true" size={22} /><span>{locale === 'ru' ? 'Мои тесты' : 'My tests'}</span></Link>
-        <Link href={root + '/portfolio'} prefetch={false} aria-current={page === 'portfolio' || page === 'monitoring' ? 'page' : undefined}><BarChart3 aria-hidden="true" size={22} /><span>{locale === 'ru' ? 'Результаты' : 'Insights'}</span></Link>
-        <Link href={root + '/portrait'} prefetch={false} aria-current={page === 'portrait' ? 'page' : undefined}><UserRound aria-hidden="true" size={22} /><span>{locale === 'ru' ? 'Профиль' : 'Profile'}</span></Link>
-        <Link href={root + '/course'} prefetch={false} aria-current={page === 'course' ? 'page' : undefined}><BookOpen aria-hidden="true" size={22} /><span>{locale === 'ru' ? 'Мой курс' : 'My course'}</span></Link>
+      {!documentReader && !practiceInner && page !== 'runs' && page !== 'my-coaching-plan' && <nav className="hh-mobile-app-nav" aria-label={locale === 'ru' ? 'Быстрая навигация' : 'Quick navigation'}>
+        <Link href={locale === 'ru' ? '/ru' : locale === 'es' ? '/es' : '/'} prefetch={false}
+          className="hh-mobile-app-nav-home"
+          aria-label={locale === 'ru' ? 'На главную страницу Holistic House' : 'Go to Holistic House homepage'}
+        ><House aria-hidden="true" size={22} /><span>{locale === 'ru' ? 'Главная' : locale === 'es' ? 'Inicio' : 'Home'}</span></Link>
+        {mobileNav.map(({ id, label, href, icon: Icon }) => (
+          <InstantCabinetLink key={id} href={href} prefetch={false}
+            aria-current={navIsActive(id) ? 'page' : undefined}
+          ><Icon aria-hidden="true" size={22} /><span>{label}</span></InstantCabinetLink>
+        ))}
       </nav>}
     </main>
+    </SubscriptionProvider>
   )
 }
 
-function SaveContinuation({ data, locale, reload }) {
+function savedGuestDiscussionTarget(destination, sourceKind, intentId) {
+  if (sourceKind !== 'guest_result' || typeof window === 'undefined') return destination
+  try {
+    if (window.sessionStorage.getItem(TEST_DISCUSSION_INTENT_KEY) === intentId) {
+      window.sessionStorage.removeItem(TEST_DISCUSSION_INTENT_KEY)
+      return destination + '?discuss=1#hh-test-result-discussion'
+    }
+  } catch { /* Private browser mode: the saved result still opens safely. */ }
+  return destination
+}
+
+function SaveContinuation({ data, locale, reload, onComplete }) {
   const params = useSearchParams()
   const router = useRouter()
   const intentId = params.get('intent') || ''
@@ -534,7 +1188,17 @@ function SaveContinuation({ data, locale, reload }) {
     try {
       const saved = await appFetch('save-intents/' + intentId + '/commit', { confirmed: true })
       await reload()
-      router.replace(savedResourcePath(locale, saved.sourceKind, saved.resource.id))
+      // A confirmed session Save may have been initiated by a navigation click.
+      // Continue to exactly the first-party section selected before OAuth.
+      const next=saved.sourceKind==='client_session' && typeof window!=='undefined'
+        ? consumeSessionSaveTarget(intentId,locale,window.location.origin,window.sessionStorage)
+        : null
+      const destination=next||savedGuestDiscussionTarget(savedResourcePath(locale,saved.sourceKind,saved.resource.id),saved.sourceKind,intentId)
+      // A completed guest test opens directly in the existing full private report.
+      // Skip optional post-signup install and WhatsApp offers for this result.
+      if(saved.sourceKind === 'guest_result') router.replace(destination)
+      else if(onComplete)onComplete(destination)
+      else router.replace(destination)
     } catch (e) {
       setError(
         e?.code === 'SAVE_INTENT_EXPIRED'
@@ -553,7 +1217,7 @@ function SaveContinuation({ data, locale, reload }) {
       committing.current = false
       setBusy(false)
     }
-  }, [intentId, locale, reload, router, ru])
+  }, [intentId, locale, reload, router, ru, onComplete])
 
   // The explicit recipient click created an item-scoped HttpOnly save intent.
   // Resume only that selection after Google sign-in (and any new-account consent).
@@ -562,14 +1226,22 @@ function SaveContinuation({ data, locale, reload }) {
     if (autoStarted.current === intentId) return
     autoStarted.current = intentId
     if (intent.status === 'committed' && intent.resourceId) {
-      router.replace(savedResourcePath(locale, intent.sourceKind, intent.resourceId))
+      const next=intent.sourceKind==='client_session' && typeof window!=='undefined'
+        ? consumeSessionSaveTarget(intentId,locale,window.location.origin,window.sessionStorage)
+        : null
+      const destination=next||savedGuestDiscussionTarget(savedResourcePath(locale,intent.sourceKind,intent.resourceId),intent.sourceKind,intentId)
+      if(intent.sourceKind === 'guest_result') router.replace(destination)
+      else if(onComplete)onComplete(destination)
+      else router.replace(destination)
       return
     }
     void commit()
-  }, [autoSave, authFailure, intent, intentId, commit, locale, router])
+  }, [autoSave, authFailure, intent, intentId, commit, locale, router, onComplete])
 
   const sourceTitle =
-    intent?.sourceKind === 'delivered_report'
+    intent?.sourceKind === 'client_session'
+      ? ru ? 'Сохранение одной консультации' : 'Save one consultation'
+      : intent?.sourceKind === 'delivered_report'
       ? ru
         ? 'Полученный отчёт'
         : 'Received report'
@@ -579,18 +1251,53 @@ function SaveContinuation({ data, locale, reload }) {
           : intent?.source?.documentKind === 'invoice'
             ? ru ? 'Счёт' : 'Invoice'
             : ru ? 'Рекомендация' : 'Recommendation'
-      : intent?.source?.definitionKey === 'hh-current-state'
-        ? ru
-          ? 'Моё состояние сейчас'
-          : 'How I feel now'
-        : ru
-          ? 'Личностные особенности'
-          : 'Personality tendencies'
+      : intent?.sourceKind === 'guest_result'
+        ? (monitoringCatalogItem(intent?.source?.definitionKey)?.title?.[locale] ||
+            monitoringCatalogItem(intent?.source?.definitionKey)?.title?.en ||
+            (ru ? 'Результат теста' : 'Test result'))
+        : (ru ? 'Документ' : 'Document')
+  // After the guest explicitly clicked Get free analysis, the item-scoped
+  // HttpOnly intent is sufficient consent to save that one result. Keep the
+  // OAuth handoff visually transitional, never expose a second Save form.
+  if (autoSave && !authFailure && !error &&
+      (!intent || canAutoContinueSave({ automatic: autoSave, authStatus: authFailure, intent }))) {
+    return (
+      <section className="hh-panel hh-entry" aria-busy="true">
+        <p className="hh-kicker">Holistic House</p>
+        <h1>{ru ? 'Открываем ваш результат' : 'Opening your result'}</h1>
+        <p role="status">{ru
+          ? 'Сохраняем выбранный тест в кабинете и открываем пояснения шкал и рекомендации…'
+          : 'Saving your selected test and opening your scale explanations and recommendations…'}</p>
+      </section>
+    )
+  }
+  if (autoSave && intent?.sourceKind === 'guest_result') {
+    // A failed OAuth or import does not require asking for Save consent again.
+    // Keep the selected result in guest storage and offer safe recovery.
+    return (
+      <section className="hh-panel hh-entry">
+        <p className="hh-kicker">Holistic House</p>
+        <h1>{ru ? 'Не удалось открыть анализ' : 'Could not open your analysis'}</h1>
+        <p role="alert">{error || (ru
+          ? 'Вернитесь к результату теста и повторите вход через Google.'
+          : 'Return to your test result and try Google sign-in again.')}</p>
+        {!authFailure && !intent.expired && intent.status === 'pending' && (
+          <button type="button" className="hh-primary" disabled={busy} onClick={commit}>
+            {busy ? (ru ? 'Повторяем…' : 'Retrying…')
+              : (ru ? 'Повторить открытие анализа' : 'Retry opening analysis')}
+          </button>
+        )}
+        <Link href={`/${locale}/client?result=${encodeURIComponent(intent.sourceId)}`} prefetch={false}>
+          {ru ? 'Вернуться к результату теста' : 'Back to my test result'}
+        </Link>
+      </section>
+    )
+  }
   return (
     <section className="hh-panel hh-entry">
       <p className="hh-kicker">{ru ? 'Подтверждение' : 'Confirmation'}</p>
       <h1>{ru ? 'Сохранить в личном кабинете' : 'Save to your Cabinet'}</h1>
-      {autoSave && !authFailure && intent && !intent.expired && (
+      {canAutoContinueSave({automatic:autoSave,authStatus:authFailure,intent}) && (
         <p role="status">{ru ? 'Сохраняем и открываем ваш документ в личном кабинете…' : 'Saving and opening your document in your personal Cabinet…'}</p>
       )}
       {intent && !intent.expired && (
@@ -605,7 +1312,11 @@ function SaveContinuation({ data, locale, reload }) {
             {ru ? 'Получающий Google-аккаунт' : 'Receiving Google Account'}: {data.email || data.account.displayName || (ru ? 'текущий Google-аккаунт' : 'current Google account')}
           </p>
           <p className="hh-muted">
-            {intent?.sourceKind === 'guest_result'
+            {intent?.sourceKind === 'client_session'
+              ? (ru
+                  ? 'Вы подтверждаете сохранение только этой консультации в показанный Google-аккаунт. Остальные записи клиента не будут привязаны или открыты автоматически.'
+                  : 'You are confirming this one consultation for the Google Account shown above. No other client records will be linked or unlocked automatically.')
+              : intent?.sourceKind === 'guest_result'
               ? (ru
                   ? 'Будет сохранён только этот выбранный результат.'
                   : 'Only this selected result will be saved.')
@@ -619,11 +1330,11 @@ function SaveContinuation({ data, locale, reload }) {
               href={savedResourcePath(locale, intent.sourceKind, intent.resourceId)}
               prefetch={false}
             >
-              {ru ? 'Открыть сохранённый материал' : 'Open saved item'}
+              {intent.sourceKind === 'guest_result' ? (ru ? 'Открыть бесплатный анализ' : 'Open my free analysis') : (ru ? 'Открыть сохранённый материал' : 'Open saved item')}
             </Link>
           ) : (
             <button className="hh-primary" type="button" disabled={busy} onClick={commit}>
-              {busy ? (ru ? 'Сохраняем…' : 'Saving…') : (ru ? 'Сохранить' : 'Save')}
+              {busy ? (ru ? 'Сохраняем…' : 'Saving…') : intent.sourceKind === 'guest_result' ? (ru ? 'Сохранить результат и открыть бесплатный анализ' : 'Save my result and open free analysis') : (ru ? 'Сохранить' : 'Save')}
             </button>
           )}
         </>
@@ -638,8 +1349,8 @@ function SaveContinuation({ data, locale, reload }) {
   )
 }
 
-function Preferences({ data, locale, onboarding = false, onDone }) {
-  const c = COPY[locale],
+function Preferences({ data, locale, onboarding = false, presentationLocale=locale, onDone }) {
+  const c = onboarding&&presentationLocale==='es'?SPANISH_COACH_ONBOARDING:COPY[locale],
     [values, setValues] = useState({
       displayName: data.account.displayName,
       uiLocale: onboarding ? locale : data.account.uiLocale,
@@ -654,12 +1365,24 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(null),
     [saved, setSaved] = useState(false)
+  const accountId = data.account.id
+  const revision = useRef(data.account.preferencesRevision)
+  const pending = useRef(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const change = (key, value) => {
     setSaved(false)
+    setError(null)
     setValues((v) => ({ ...v, [key]: value }))
   }
   async function submit(e) {
     e.preventDefault()
+    if (pending.current) return
+    pending.current = true
+    setSaved(false)
     setBusy(true)
     setError(null)
     try {
@@ -668,31 +1391,65 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
             adult: values.adult,
             necessary: values.necessary,
             marketing: false,
+            displayName: values.displayName || '',
+            goal: values.goal,
             uiLocale: locale,
             timezone: localZone(),
           }
-        : Object.fromEntries(
-            Object.entries(values).filter(([k]) => !['adult', 'necessary'].includes(k)),
-          )
-      await appFetch(onboarding ? 'onboarding' : 'preferences', body)
+        : {
+            displayName: values.displayName.trim(),
+            timezone: values.timezone.trim(),
+            goal: values.goal,
+            uiLocale: values.uiLocale,
+            marketing: values.marketing,
+            expectedRevision: revision.current,
+          }
+      const result = await appFetch(onboarding ? 'onboarding' : 'preferences', body, 'POST', { accountId })
+      if (!mounted.current) return
+      if (onboarding ? result?.id !== accountId || result.onboardingState !== 'active'
+        : result?.saved !== true || result?.accountId !== accountId || !result?.preferencesRevision)
+        throw new Error('UNCONFIRMED_SAVE')
+      const fresh = await onDone()
+      if (onboarding || !mounted.current || !fresh) return
+      if (fresh.account.id !== accountId || fresh.account.preferencesRevision !== result.preferencesRevision)
+        throw Object.assign(new Error('REVISION_CONFLICT'), { code: 'REVISION_CONFLICT' })
+      revision.current = fresh.account.preferencesRevision
+      setValues(v => ({ ...v, displayName: fresh.account.displayName, timezone: fresh.account.timezone }))
       setSaved(true)
-      await onDone()
     } catch (e) {
-      setError(e)
+      if (mounted.current) setError(e)
     } finally {
-      setBusy(false)
+      pending.current = false
+      if (mounted.current) setBusy(false)
     }
   }
   return (
-    <section className="hh-panel">
+    <section className="hh-panel" lang={presentationLocale}>
       <h1>{onboarding ? c.continue : c.settings}</h1>
       <p>{c.privacy}</p>
       <form className="hh-form" onSubmit={submit}>
+        {onboarding && (
+          <>
+            <label>
+              {c.name}
+              <input disabled={busy} value={values.displayName || ''} maxLength={120}
+                onChange={(e) => change('displayName', e.target.value)} autoComplete="name" />
+            </label>
+            <label>
+              {c.goal}
+              <select disabled={busy} value={values.goal} onChange={(e) => change('goal', e.target.value)}>
+                {['explore','body','relationships','resource','business'].map(key => (
+                  <option value={key} key={key}>{c[key]}</option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
         {!onboarding && (
           <>
             <label>
               {c.name}
-              <input
+              <input disabled={busy}
                 value={values.displayName}
                 maxLength={120}
                 onChange={(e) => change('displayName', e.target.value)}
@@ -701,7 +1458,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
             </label>
             <label>
               {c.timezone}
-              <input
+              <input disabled={busy}
                 value={values.timezone}
                 required
                 maxLength={100}
@@ -710,14 +1467,15 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
             </label>
             <label>
               Language / Язык
-              <select value={values.uiLocale} onChange={(e) => change('uiLocale', e.target.value)}>
+              <select disabled={busy} value={values.uiLocale} onChange={(e) => change('uiLocale', e.target.value)}>
                 <option value="en">English</option>
                 <option value="ru">Русский</option>
+                <option value="es">Español</option>
               </select>
             </label>
             <label>
               {c.goal}
-              <select value={values.goal} onChange={(e) => change('goal', e.target.value)}>
+              <select disabled={busy} value={values.goal} onChange={(e) => change('goal', e.target.value)}>
                 {['explore', 'body', 'relationships', 'resource', 'business'].map((key) => (
                   <option value={key} key={key}>
                     {c[key]}
@@ -730,7 +1488,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
         {onboarding && (
           <>
             <label className="hh-check">
-              <input
+              <input disabled={busy}
                 type="checkbox"
                 checked={values.adult}
                 onChange={(e) => change('adult', e.target.checked)}
@@ -739,7 +1497,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
               {c.adult}
             </label>
             <label className="hh-check">
-              <input
+              <input disabled={busy}
                 type="checkbox"
                 checked={values.necessary}
                 onChange={(e) => change('necessary', e.target.checked)}
@@ -751,7 +1509,7 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
         )}
         {!onboarding && (
           <label className="hh-check">
-            <input
+            <input disabled={busy}
               type="checkbox"
               checked={values.marketing}
               onChange={(e) => change('marketing', e.target.checked)}
@@ -763,7 +1521,13 @@ function Preferences({ data, locale, onboarding = false, onDone }) {
           {busy ? c.saving : onboarding ? c.continue : c.save}
         </button>
         {saved && <p role="status">{c.saved}</p>}
-        {error && <p role="alert">{message(error, c)}</p>}
+        {error && <p role="alert">{error.code === 'ACCOUNT_CHANGED'
+          ? (presentationLocale==='es'?c.accountChanged:locale === 'ru' ? 'Аккаунт изменился. Обновите страницу.' : 'Your account changed. Reload this page.')
+          : error.code === 'INVALID_TIMEZONE'
+            ? (presentationLocale==='es'?c.invalidTimezone:locale === 'ru' ? 'Проверьте часовой пояс. Например, America/Toronto.' : 'Check your time zone, for example America/Toronto.')
+            : message(error, c)}</p>}
+        {['REVISION_CONFLICT', 'ACCOUNT_CHANGED'].includes(error?.code) &&
+          <button type="button" onClick={() => window.location.reload()}>{c.reload}</button>}
       </form>
     </section>
   )
@@ -781,14 +1545,10 @@ function TestCatalog({ data, locale, onStarted }) {
   const [testLengths, setTestLengths] = useState(() => TEST_LENGTH_FILTERS.map((item) => item.key))
   const [personalized, setPersonalized] = useState(null)
   const ru = locale === 'ru'
-  const entries = MONITORING_CATALOG.filter((item) => item.startable).map((item) => ({
-    item,
-    def: getAssessmentDefinition(
-      item.key,
-      item.version,
-      item.instrumentLocale === 'dynamic' ? locale : item.instrumentLocale,
-    ),
-  }))
+  const entries = MONITORING_CATALOG.filter((item) => item.startable).map((item) => {
+    const def=resolveCatalogDefinition(item,locale,{audience:'account',localizedAssessmentIds:data.localizedAssessmentIds})
+    return {item:localizeCatalogCard(item,def,locale),def}
+  }).filter(entry=>entry.def)
   const definitions = entries.map(({ def }) => def)
   const monitoringIntro = ru
     ? 'Начните с одного полезного замера. Более глубокие тесты проходите только когда они действительно нужны.'
@@ -1061,11 +1821,29 @@ function TestPlanSummary({ locale, planId, results, onBack }) {
 }
 
 
-function RunnerAnswerChoices({ definition, question, selected, onChoose, locale, disabled }) {
+function RunnerAnswerChoices({ definition, question, selected, onChoose, locale, disabled, oneTap = false }) {
   const min = question.min ?? definition.answerScale?.min
   const max = question.max ?? definition.answerScale?.max
-  const anchors = question.responseAnchors || definition.responseAnchors
-  if (question.inputType === 'day-count') return (
+  const numericOneTap = oneTap && ['scale-select','day-count'].includes(question.inputType)
+  const anchors = numericOneTap && question.inputType === 'day-count' ? null : question.responseAnchors || definition.responseAnchors
+  // Outside the course, retain the existing compact numeric selectors. In a
+  // one-tap lesson use real buttons, including for an unchanged revisited value.
+  if (!numericOneTap && question.inputType === 'scale-select') return (
+    <label className="hh-day-count-select">
+      <span>{locale === 'ru' ? 'Оценка по шкале (0–10)' : 'Rating on a 0–10 scale'}</span>
+      <select aria-label={locale === 'ru' ? 'Оценка от 0 до 10' : 'Rating from 0 to 10'}
+        value={selected ?? ''} disabled={disabled}
+        onChange={event => { if (event.target.value !== '') void onChoose(Number(event.target.value)) }}>
+        <option value="" disabled>{locale === 'ru' ? 'Выберите оценку' : 'Select a rating'}</option>
+        {Array.from({ length: max - min + 1 }, (_, i) => min + i).map(value => (
+          <option value={value} key={value}>
+            {value}{anchors?.[value - min] ? ' — ' + anchors[value - min] : ''}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+  if (!numericOneTap && question.inputType === 'day-count') return (
     <label className="hh-day-count-select">
       <span>{locale === 'ru' ? 'Количество дней за последние 30 дней (0–30)' : 'Number of days in the past 30 days (0–30)'}</span>
       <select aria-label={locale === 'ru' ? 'Количество дней' : 'Number of days'}
@@ -1080,7 +1858,8 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
   )
   return (
     <>
-      <div className={anchors ? 'hh-scale hh-scale-words' : 'hh-scale'}>
+      {numericOneTap && <p className="hh-runner-instructions">{(question.inputType === 'day-count' ? {ru:'Количество дней',en:'Number of days',es:'Número de días'} : {ru:'Оценка',en:'Rating',es:'Puntuación'})[locale] || (question.inputType === 'day-count' ? 'Number of days' : 'Rating')} ({min}–{max})</p>}
+      <div className={anchors ? 'hh-scale hh-scale-words' : 'hh-scale'} data-course-numeric-one-tap={numericOneTap ? 'true' : undefined}>
         {Array.from({ length: max - min + 1 }, (_, i) => min + i).map(value => (
           <button key={value} type="button" aria-pressed={selected === value}
             className={asrs6ChoiceClass(definition, question, value)}
@@ -1100,18 +1879,40 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
   )
 }
 
-function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false }) {
-  const c = COPY[locale],
+export function V13InlineRunner({id,owner,definitionId,locale,displayLocale,lesson,audio,completedSlots,onReturn,lessonProgress}){
+  return <SubscriptionProvider key={owner} accountId={owner} locale={locale}>
+    <Runner key={id} id={id} locale={locale} initialMode="guided" discoveryExercise={{lesson,locale:displayLocale,audio,lessonProgress}} embeddedOwner={owner} embeddedDefinition={definitionId} lessonCompletedSlots={completedSlots} onExit={onReturn} onComplete={onReturn}/>
+  </SubscriptionProvider>
+}
+export function V16InlineRunner({owner,context,onReturn}){
+  return <SubscriptionProvider key={owner} accountId={owner} locale="ru">
+    <Runner key={context.runId} id={context.runId} locale="ru" initialMode="guided" discoveryExercise={{lesson:context.navigation.lessonNumber,locale:'ru',lessonProgress:context.lessonProgress}} embeddedOwner={owner} embeddedDefinition={context.edition.definitionId} v16Context={context} onExit={onReturn} onComplete={onReturn}/>
+  </SubscriptionProvider>
+}
+export function DiscoveryInlineRunner({owner,locale,context,onReturn}){
+ return <SubscriptionProvider key={owner} accountId={owner} locale={locale}><Runner key={context.runId} id={context.runId} locale={locale} initialMode="guided" discoveryExercise={{lesson:context.navigation.lessonNumber,locale,lessonProgress:context.lessonProgress}} embeddedOwner={owner} embeddedDefinition={context.edition.definitionId} v16Context={context} onExit={onReturn} onComplete={onReturn}/></SubscriptionProvider>
+}
+function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null, embeddedOwner = null, embeddedDefinition = null, lessonCompletedSlots = [], v16Context = null }) {
+  const { offerAfterCompletion } = useSubscription()
+  const sourceParams=useSearchParams()
+  const discoveryAutoAdvance=Boolean(discoveryExercise||sourceParams.get('from')==='self-discovery')
+  const voiceScope=v16Context?(v16Context.courseId||'sd16')+':'+v16Context.navigation.lessonId:discoveryExercise?.session||(discoveryExercise?.lesson?'v13.1-l'+String(discoveryExercise.lesson).padStart(2,'0'):discoveryExercise?.exercise===3?discoveryExercise.theme:null)
+  const [voiceMode,setVoiceMode]=useDiscoveryVoiceMode(voiceScope,discoveryExercise?.audio?'audio':'text')
+  const c = locale==='es'?{...COPY.en,loading:'Abriendo tu espacio…',retry:'Reintentar',back:'Atrás',next:'Siguiente',saveExit:'Guardar y salir',saving:'Guardando…',saved:'Guardado de forma segura',unsaved:'Sin guardar',saveError:'No se ha guardado. Reintenta.',conflict:'El registro ha cambiado. Vuelve a cargar la versión guardada.',reload:'Volver a cargar',result:'Resultado',history:'Historial',tests:'Pruebas',optional:'Contexto opcional',skip:'Puedes omitirlo',nonDiagnostic:'Esta autoevaluación no es un diagnóstico.',decline:'Descartar',delete:'Eliminar',cancel:'Cancelar',error:'No se pudo completar la operación.',notFound:'No encontrado',reauth:'Vuelve a iniciar sesión.'}:COPY[locale],
     [run, setRun] = useState(null),
     [error, setError] = useState(null),
     [busy, setBusy] = useState(false),
     [status, setStatus] = useState(''),
     [context, setContext] = useState({}),
     [showDiscard, setShowDiscard] = useState(false),
-    [mode, setMode] = useState(initialMode === 'guided' && courseMode ? 'guided' : initialMode === 'quick' ? 'quick' : null),
-    [safetyAcknowledged, setSafetyAcknowledged] = useState(false)
+    [mode, setMode] = useState(initialMode === 'guided' ? 'guided' : 'quick'),
+    [safetyAcknowledged, setSafetyAcknowledged] = useState(false),
+    [pendingChoice, setPendingChoice] = useState(null),
+    [completionScreen, setCompletionScreen] = useState(null)
   const operation = useRef(null),
-    inflight = useRef(false)
+    inflight = useRef(false),
+    completion = useRef(null),
+    finishing = useRef(false)
   const modeCopy =
     locale === 'ru'
       ? {
@@ -1122,7 +1923,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           quickText: 'Все вопросы на одной странице. Ответы сохраняются при выборе.',
           guided: 'Guided',
           guidedTitle: 'С сопровождением',
-          guidedText: 'Один вопрос на экране, затем кнопка «Далее».',
+          guidedText: discoveryAutoAdvance?'Один вопрос на экране. Выбор ответа открывает следующий вопрос.':'Один вопрос на экране, затем кнопка «Далее».',
           same: 'В обоих режимах используются те же вопросы и тот же расчёт результата.',
           tap: 'Ответы сохраняются автоматически, без перехода между вопросами.',
           guidedPrompt: 'Не спешите. Выберите вариант, который ближе всего к вашему ощущению.',
@@ -1138,19 +1939,24 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           quickText: 'All questions on one scrollable page, with automatic saving.',
           guided: 'Guided',
           guidedTitle: 'Calm & guided',
-          guidedText: 'One question per screen, with a clear Next button.',
+          guidedText: discoveryAutoAdvance?'One question per screen. Choosing an answer opens the next question.':'One question per screen, with a clear Next button.',
           same: 'Both use the same questions and produce the same result.',
           tap: 'Answers save automatically without changing pages.',
           guidedPrompt: 'Take your time. Choose the answer that feels closest to your experience.',
           part: 'Part',
-          question: 'Question',
+          question: locale==='es'?'Pregunta':'Question',
           switch: 'Test mode',
         }
 
   async function load() {
     setError(null)
     try {
-      const value = await appFetch('runs/' + id)
+      const value = await appFetch('runs/' + id,undefined,'GET',{accountId:embeddedOwner})
+      if(v16Context&&!(v16Context.courseId?discoveryInlineRunMatches(value,v16Context,embeddedOwner):v16InlineRunMatches(value,v16Context,embeddedOwner)))throw Error('V16_RUN_UNVERIFIED')
+      if(!v16Context&&embeddedOwner&&(value.accountId!==embeddedOwner||value.definitionId!==embeddedDefinition||!v13LessonForDefinition(getDefinitionById(value.definitionId),discoveryExercise.lesson)))throw Error('V13_RUN_UNVERIFIED')
+      operation.current = null
+      completion.current = null
+      setCompletionScreen(null)
       setRun(value)
       if (value.safetySignal) setSafetyAcknowledged(false)
       setContext(value.context || {})
@@ -1171,7 +1977,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     quickMinutes = def ? Math.max(1, Number(monitoringCatalogItem(def.key)?.durationMinutes) || Math.ceil(def.questions.length / 5)) : 1,
     guidedMinutes = Math.max(quickMinutes + 1, Math.ceil(quickMinutes * 1.4)),
     timeUnit = locale === 'ru' ? 'мин' : 'min',
-    timeframe = def?.key === 'hh-bach-flower-profile'
+    timeframe = locale==='es'&&def?.source?.translationStatus==='hh-forward-translation-unvalidated' ? (def.timeframe==='past-2-weeks'?'Durante las últimas dos semanas':def.timeframe==='past-30-days'?'Durante los últimos 30 días':'En general, no solo hoy') : def?.key === 'hh-bach-flower-profile'
       ? (locale === 'ru' ? 'Часть ответов относится к текущей ситуации, часть — к привычным эмоциональным реакциям. Отвечайте без спешки.' : 'Some statements describe your present situation; others concern your recurring emotional patterns. Answer at your own pace.')
       : def?.timeframe === 'past-6-months'
         ? (locale === 'ru' ? 'За последние 6 месяцев' : 'Over the past 6 months')
@@ -1186,8 +1992,19 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           : def?.timeframe === 'right-now'
             ? (locale === 'ru' ? 'Как вы чувствуете себя сейчас' : 'How you feel right now')
             : (locale === 'ru' ? 'В целом, не только сегодня' : 'In general, not only today')
+  const completionLocale=discoveryExercise?.locale||locale
+  const completionTitle=def&&(monitoringCatalogItem(def.key)?.title?.[completionLocale]||monitoringCatalogItem(def.key)?.title?.en||def.title)
+  const compactV13=Boolean(v16Context)||Boolean(discoveryExercise?.lesson&&v13LessonForDefinition(def,discoveryExercise.lesson))
+  const autoAdvance=Boolean(def)&&discoveryAutoAdvance&&mode==='guided'&&!hasTraumaAdministration(def)
+  // The compact course uses buttons even for numeric ranges; a repeated value
+  // is an intentional answer. Only legacy guided selects need manual Next.
+  const manualGuidedNext=!autoAdvance||Boolean(!compactV13&&question&&['scale-select','day-count'].includes(question.inputType)&&Object.prototype.hasOwnProperty.call(run?.answers||{},question.id))
+  // Use the same celebration once all persisted answers are present. The last
+  // answer alone does not imply a scored/saved result; finish still submits it.
+  const completionReady=Boolean(def&&allAnswered&&(isContext||mode==='quick'||(mode==='guided'&&!autoAdvance&&index===def.questions.length-1&&!def.optionalContext.length)))
+  const completionOnly=completionReady&&mode==='guided'&&isContext
   async function save(answers = {}, progress = index) {
-    if (inflight.current) return null
+    if (inflight.current || completion.current) return null
     inflight.current = true
     setBusy(true)
     setError(null)
@@ -1202,7 +2019,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       payload = operation.current?.body || body
     operation.current = { id: payload.operationId, body: payload }
     try {
-      const next = await appFetch(`runs/${id}/save`, payload)
+      const next = await appFetch(`runs/${id}/save`, payload,'POST',{accountId:embeddedOwner})
       operation.current = null
       setRun(next)
       if (next.safetySignal) setSafetyAcknowledged(false)
@@ -1219,36 +2036,72 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     }
   }
   async function chooseAnswer(value, questionId = question?.id) {
-    if (!questionId) return
+    if (!questionId || inflight.current || completion.current || operation.current) return
+    const confirm = autoAdvance ? prepareAnswerConfirmation() : null
+    if (autoAdvance) setPendingChoice({questionId,value})
     const answers = { ...(run.answers || {}), [questionId]: value }
     const firstMissing = def.questions.findIndex(item => !Object.prototype.hasOwnProperty.call(answers, item.id))
-    const progress = mode === 'quick' ? (firstMissing < 0 ? def.questions.length : firstMissing) : index
-    await save({ [questionId]: value }, progress)
+    const progress = mode === 'quick' ? (firstMissing < 0 ? def.questions.length : firstMissing) : autoAdvance&&questionId===question?.id ? index+1 : index
+    try {
+      const saved = await save({ [questionId]: value }, progress)
+      if (saved && !saved.safetySignal) confirm?.()
+    } finally {
+      setPendingChoice(null)
+    }
   }
   async function next() {
     if (!question || run.answers[question.id] === undefined) return
     await save({}, index + 1)
   }
   async function finish(destination = 'report') {
-    const saved = await save({}, def.questions.length)
-    if (!saved) return
-    setBusy(true)
+    if (finishing.current || inflight.current) return
+    finishing.current = true
     try {
-      const result = await appFetch(`runs/${id}/submit`, { expectedRevision: saved.revision })
-      await onComplete(result, destination)
+      // Keep the exact submitted revision across an uncertain response. Never
+      // attempt to edit an already completed run just to recover its report.
+      if (!completion.current) {
+        const saved = await save({}, def.questions.length)
+        if (!saved) return
+        completion.current = { revision: saved.revision, destination, result: null }
+      }
+      setBusy(true)
+      setError(null)
+      const pending = completion.current
+      const result = pending.result || await appFetch(`runs/${id}/submit`, { expectedRevision: pending.revision },'POST',{accountId:embeddedOwner})
+      pending.result = result
+      // The offer is queued only after server persistence. Course sequencing stays nonblocking.
+      if (result?.id&&!discoveryExercise?.session&&!discoveryExercise?.lesson) offerAfterCompletion(`test:${result.id}`)
+      if (embeddedOwner && discoveryExercise?.lesson && !result?.id) throw Error('V13_RESULT_UNVERIFIED')
+      if (!completionReady) {
+        if (!result?.id) throw Error('RESULT_UNVERIFIED')
+        setCompletionScreen({result, destination: pending.destination, questionCount:def.questions.length})
+      } else await onComplete(result, pending.destination)
     } catch (e) {
       setError(e)
     } finally {
+      finishing.current = false
       setBusy(false)
     }
   }
+  async function continueAfterCelebration() {
+    if (!completionScreen || finishing.current) return
+    finishing.current = true
+    setBusy(true)
+    setError(null)
+    try { await onComplete(completionScreen.result, completionScreen.destination) }
+    catch(e) { setError(e) }
+    finally { finishing.current = false; setBusy(false) }
+  }
+  if (completionScreen) return <TestCompletionCelebration locale={completionLocale} testTitle={completionTitle} questionCount={completionScreen.questionCount} lessonProgress={discoveryExercise?.lessonProgress} lesson={Boolean(discoveryExercise?.lesson)} course={courseMode||Boolean(discoveryExercise?.session)} busy={busy} error={Boolean(error)} onContinue={continueAfterCelebration}/>
+
   async function exit() {
-    if (await save()) await onExit()
+    if (await save()) {try{await onExit()}catch(e){setError(e)}}
   }
   async function discard() {
+    if (completion.current || inflight.current || finishing.current) return
     setBusy(true)
     try {
-      await appFetch(`runs/${id}/discard`, { expectedRevision: run.revision })
+      await appFetch(`runs/${id}/discard`, { expectedRevision: run.revision },'POST',{accountId:embeddedOwner})
       await onExit()
     } catch (e) {
       setError(e)
@@ -1272,9 +2125,11 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     return (
       <section className="hh-panel">
         <p>{c.result}</p>
-        <Link href={`/${locale}/app/history`} prefetch={false}>
+        {embeddedOwner?<button type="button" onClick={()=>void onExit().catch(setError)}>{c.back}</button>:<Link href={`/${locale}/app/history`} prefetch={false}>
           {c.history}
-        </Link>
+        </Link>}
+        {embeddedOwner&&error&&<p role="alert">{message(error,c)}</p>}
+        {discoveryExercise?.session&&<Link href={discoveryExercise.practiceHref} prefetch={false}>{c.back}</Link>}
       </section>
     )
 
@@ -1296,6 +2151,11 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     )
   }
 
+  if (hasTraumaAdministration(def) && !traumaContextReady(def, run.context || {})) {
+    return <TraumaFrontMatter definition={def} context={context} onChange={setContext}
+      onContinue={() => save({}, index)} onExit={onExit} busy={busy || Boolean(operation.current) || Boolean(completion.current)} error={error} />
+  }
+
   const min = question?.min ?? def.answerScale?.min,
     max = question?.max ?? def.answerScale?.max,
     partCount = def.key === 'hh-bach-flower-profile' ? 3 : Math.min(4, Math.max(1, def.questions.length)),
@@ -1310,54 +2170,77 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       return names[section] || ''
     }
 
-  if (!mode && !isContext)
-    return (
-      <section className="hh-runner hh-panel hh-runner-mode-picker">
-        <div className="hh-test-mode-intro">
-          <p className="hh-kicker">
-            {monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title}
-          </p>
-          <h1>{modeCopy.title}</h1>
-          <p>{modeCopy.intro}</p>
-        </div>
-        <div className="hh-test-mode-grid">
-          <button className="hh-test-mode-card" type="button" onClick={() => setMode('quick')}>
-            <span className="hh-test-mode-icon" aria-hidden="true">⚡</span>
-            <span>
-              <small>{modeCopy.quick} · ~{quickMinutes} {timeUnit}</small>
-              <strong>{modeCopy.quickTitle}</strong>
-              <em>{modeCopy.quickText}</em>
-            </span>
+  const discoveryRow=discoveryExercise&&!discoveryExercise.lesson&&(discoveryExercise.session?discoveryV4Session(discoveryExercise.session):discoveryLesson(discoveryExercise.theme))
+  const v13Row=!v16Context&&discoveryExercise?.lesson?v13LessonForDefinition(def,discoveryExercise.lesson):null
+  const v13Slot=v13Row?.lesson.tests.find(slot=>slot.pins.some(pin=>pin.id===def.id))
+  const lessonRail=v16Context?.navigation||(v13Row?v13LessonRail(v13Row.lesson,discoveryExercise.locale,{welcomed:true,activeSlotId:v13Slot?.slotId,completedSlotIds:lessonCompletedSlots}):null)
+  const golden=Boolean(v16Context)||Boolean(v13Row)||Boolean(discoveryRow&&(discoveryExercise.session?(discoveryRow.primary?.key===def.key&&discoveryRow.primary?.version===def.version&&discoveryRow.primary?.count===def.questions.length):discoveryLessonTestKeys(discoveryRow).includes(def.key)))
+  const Body=golden?'div':Fragment
+  const completionPreview=completionReady?<TestCompletionCelebration locale={completionLocale} testTitle={completionTitle} questionCount={def.questions.length} lessonProgress={discoveryExercise?.lessonProgress} lesson={Boolean(discoveryExercise?.lesson)} course={courseMode||Boolean(discoveryExercise?.session)} saved={false} inline focusOnMount={completionOnly}/>:null
+  // Keep audio in the owned, already-admitted self-discovery runner only.
+  const voiceCatalog=monitoringCatalogItem(def.key)
+  const voiceAllowed=!v16Context&&Boolean((discoveryExercise||sourceParams.get('from')==='self-discovery')&&voiceCatalog?.rightsStatus==='cleared'&&!voiceCatalog.explicitOptIn&&!hasTraumaAdministration(def)&&!run.safetySignal)
+  const runnerDetails=(<>
+      <details className="hh-secondary">
+        <summary>{c.decline}</summary>
+        {showDiscard ? (
+          <div>
+            <p>{c.decline}?</p>
+            <button disabled={busy} onClick={discard}>
+              {c.delete}
+            </button>
+            <button onClick={() => setShowDiscard(false)}>{c.cancel}</button>
+          </div>
+        ) : (
+          <button onClick={() => setShowDiscard(true)}>{c.decline}</button>
+        )}
+      </details>
+      {(def.source?.copyright || def.source?.citation) && (
+        <details className="hh-secondary hh-runner-methodology">
+          <summary>{locale === 'ru' ? 'Источник и методика' : locale==='es'?'Fuente y metodología':'Source and methodology'}</summary>
+          {def.source.copyright && <small>{def.source.copyright}</small>}
+          {def.source.citation && <small>{def.source.citation}</small>}
+          {def.source.url && <a href={def.source.url} target="_blank" rel="noopener noreferrer">{locale === 'ru' ? 'Открыть оригинал' : locale==='es'?'Abrir fuente original':'Open original source'}</a>}
+        </details>
+      )}
+  </>)
+  const runnerActions=(<div className={compactV13?discoveryGoldenStyles.courseRunnerActions:"hh-actions hh-runner-actions"}>
+        {compactV13&&(isContext||(!autoAdvance&&mode==='guided'&&index===def.questions.length-1&&allAnswered&&!def.optionalContext.length))&&<button type="button" className={compactV13?discoveryGoldenStyles.primary:"hh-primary"} disabled={busy||Boolean(operation.current)||Boolean(completion.current)||!allAnswered} onClick={()=>finish('report')}>{discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'}</button>}
+        {mode !== 'quick' && (
+          <button
+            className={compactV13?discoveryGoldenStyles.secondary:undefined}
+            disabled={busy || index === 0 || Boolean(operation.current) || Boolean(completion.current)}
+            onClick={() => save({}, index - 1)}
+          >
+            {compactV13?(completionLocale==='ru'?'Назад':completionLocale==='es'?'Atrás':'Back'):c.back}
           </button>
-          <button className="hh-test-mode-card" type="button" onClick={() => setMode('guided')}>
-            <span className="hh-test-mode-icon" aria-hidden="true">✦</span>
-            <span>
-              <small>{modeCopy.guided} · ~{guidedMinutes} {timeUnit}</small>
-              <strong>{modeCopy.guidedTitle}</strong>
-              <em>{modeCopy.guidedText}</em>
-            </span>
+        )}
+        {!isContext && mode === 'guided' && manualGuidedNext &&
+          (autoAdvance||!(index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
+          <button
+            className={compactV13?discoveryGoldenStyles.primary:"hh-primary"}
+            disabled={busy || run.answers[question.id] === undefined || Boolean(operation.current) || Boolean(completion.current)}
+            onClick={next}
+          >
+            {c.next}
           </button>
-        </div>
-        <p className="hh-fine hh-test-mode-same">{modeCopy.same}</p>
-        <div className="hh-actions hh-test-mode-exit">
-          <button disabled={busy || Boolean(operation.current)} onClick={exit}>
-            {c.saveExit}
-          </button>
-        </div>
-      </section>
-    )
-
-  return (
-    <section className={`hh-runner hh-panel hh-runner--${mode || 'guided'} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''}`} data-course-quiz={courseMode ? 'true' : undefined}>
-      <header className="hh-runner-head">
+        )}
+        <button className={compactV13?discoveryGoldenStyles.secondary:undefined} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} onClick={exit}>
+          {compactV13?(completionLocale==='ru'?'Сохранить и выйти':completionLocale==='es'?'Guardar y salir':'Save and exit'):c.saveExit}
+        </button>
+      </div>)
+  const markup=(
+    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13&&!v16Context?'true':undefined} data-discovery-v16-question={v16Context?'true':undefined}>
+      {!completionOnly&&<header className="hh-runner-head">
         <div className="hh-runner-topline">
-          <p className="hh-kicker">
+          <div className="hh-kicker">
             {monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title} ·{' '}
             {def.instrumentLocale.toUpperCase()}
-          </p>
-          {(!isContext || mode === 'quick') && (
+            {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<AssessmentTranslationNote key={def.id} locale={locale} languageNote={def.source.languageNote} noteLocale={def.instrumentLocale}/>}
+          </div>
+          {!golden&&(!isContext || mode === 'quick') && (
             <div className="hh-test-mode-toggle" role="group" aria-label={modeCopy.switch}>
-              <button type="button" aria-pressed={mode === 'quick'} onClick={() => setMode('quick')}>
+              <button type="button" aria-pressed={mode === 'quick'} onClick={() => {setVoiceMode('text');setMode('quick')}}>
                 ⚡ {modeCopy.quick} <small>~{quickMinutes} {timeUnit}</small>
               </button>
               <button type="button" aria-pressed={mode === 'guided'} onClick={() => setMode('guided')}>
@@ -1383,19 +2266,23 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             : `${modeCopy.question} ${Math.min(index + 1, def.questions.length)} / ${def.questions.length}`}</span>
           <span role="status" aria-live="polite" className="hh-runner-save-state">{status}</span>
         </div>
-      </header>
+      </header>}
 
-      <p className="hh-runner-instructions">{timeframe}</p>
-      {def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
+      <Body key={compactV13?question?.id||'context':undefined} {...(golden?{className:discoveryGoldenStyles.runnerBody}:{})}>
+      {completionOnly?completionPreview:<p className="hh-runner-instructions">{hasTraumaAdministration(def) ? (def.key === 'itq-adult' ? 'Follow the instructions for each section below.' : 'During the past month') : timeframe}</p>}
+      {hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}
+      {!completionOnly&&def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
       <Asrs6SourceNotice definition={def} startedAt={run.startedAt} locale={locale} />
+      {!compactV13&&voiceAllowed&&question&&<AssessmentVoice locale={locale} mode={voiceMode} onModeChange={next=>{setVoiceMode(next);if(next==='audio')setMode('guided')}} item={assessmentAudioItem(def,question)} enabled={mode==='guided'}/>}
 
       {mode === 'quick' ? (
         <div className="hh-quick-form" aria-label={locale === 'ru' ? 'Все вопросы теста' : 'All test questions'}>
           {def.questions.map((item, step) => (
-            <fieldset className="hh-quick-question" key={item.id} disabled={busy || Boolean(operation.current)}>
+            <fieldset className="hh-quick-question" key={item.id} disabled={busy || Boolean(operation.current) || Boolean(completion.current)}>
               <legend>
                 <span className="hh-quick-number">{modeCopy.question} {step + 1} / {def.questions.length}</span>
                 {def.key === 'hh-bach-flower-profile' && <span className="hh-kicker">{bachSectionName(item.section)}</span>}
+                <TraumaSectionInstructions question={item} />
                 <h2>{item.text}</h2>
               </legend>
               {def.key === 'cdc-hrqol-4' && item.id === 'hrqol4.04' && run.answers['hrqol4.02'] === 0 && run.answers['hrqol4.03'] === 0 && (
@@ -1403,30 +2290,32 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
               )}
               <RunnerAnswerChoices definition={def} question={item}
                 selected={run.answers[item.id]} onChoose={value => chooseAnswer(value, item.id)}
-                locale={locale} disabled={busy || Boolean(operation.current)} />
+                locale={locale} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} />
             </fieldset>
           ))}
           <p className="hh-quick-hint">{modeCopy.tap}</p>
         </div>
       ) : question ? (
-        <fieldset className="hh-runner-question" disabled={busy || Boolean(operation.current)}>
+        <fieldset key={question.id} className="hh-runner-question" disabled={busy || Boolean(operation.current) || Boolean(completion.current)}>
           <legend>
             {def.key === 'hh-bach-flower-profile' && <p className="hh-kicker">{bachSectionName(question.section)}</p>}
-            <h1>{question.text}</h1>
+            <TraumaSectionInstructions question={question} />
+            <h1 lang={def.instrumentLocale}>{question.text}</h1>
           </legend>
           {def.key === 'cdc-hrqol-4' && question.id === 'hrqol4.04' && run.answers['hrqol4.02'] === 0 && run.answers['hrqol4.03'] === 0 && (
             <p className="hh-muted">{locale === 'ru' ? 'По правилам CDC, если физически и психологически нездоровых дней не было, здесь выберите 0.' : 'CDC guidance: if physical and mental unhealthy days were both 0, select 0 here.'}</p>
           )}
           <RunnerAnswerChoices definition={def} question={question}
-            selected={run.answers[question.id]} onChoose={value => chooseAnswer(value)}
-            locale={locale} disabled={busy || Boolean(operation.current)} />
+            selected={pendingChoice?.questionId===question.id?pendingChoice.value:run.answers[question.id]} onChoose={value => chooseAnswer(value)}
+            oneTap={compactV13&&autoAdvance} locale={locale} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} />
         </fieldset>
-      ) : (
+      ) : completionOnly ? <p className="hh-fine">{completionLocale==='ru'?'Самонаблюдение, а не медицинский диагноз. Ответы не отслеживаются в экстренных ситуациях.':completionLocale==='es'?'Autoevaluación, no diagnóstico médico. Las respuestas no se supervisan en emergencias.':'Self-observation, not medical diagnosis. This space is not monitored for emergencies.'}</p> : (
         <div className="hh-runner-complete">
           <h1>{def.optionalContext.length ? c.optional : c.result}</h1>
           <p>{def.optionalContext.length ? c.skip : c.nonDiagnostic}</p>
         </div>
       )}
+      {!completionOnly&&completionPreview}
 
       {(mode === 'quick' ? allAnswered : isContext) && def.optionalContext.length > 0 && (
         <details className="hh-secondary hh-runner-context">
@@ -1444,7 +2333,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
                 <textarea
                   maxLength={1000}
                   value={context[key] || ''}
-                  disabled={busy}
+                  disabled={busy || Boolean(operation.current) || Boolean(completion.current)}
                   onChange={e => { setContext(value => ({ ...value, [key]: e.target.value })); setStatus(c.unsaved) }}
                 />
               </label>
@@ -1466,66 +2355,31 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
               {c.reload}
             </button>
           ) : (
-            <button disabled={busy} onClick={() => save()}>
+            <button disabled={busy} onClick={() => completion.current ? finish(completion.current.destination) : save()}>
               {c.retry}
             </button>
           )}
         </div>
       )}
       {(isContext || (mode === 'quick' && allAnswered) ||
-        (mode === 'guided' && index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
+        (mode === 'guided' && !autoAdvance && index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
+        (golden ? (!compactV13&&<button type="button" className={discoveryGoldenStyles.primary}
+          disabled={busy || Boolean(operation.current) || Boolean(completion.current) || !allAnswered}
+          onClick={()=>finish('report')}>{v13Row?(discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'):(discoveryExercise.locale==='ru'?'Сохранить и посмотреть результат':discoveryExercise.locale==='es'?'Guardar y ver el resultado':'Save and view result')}</button>) :
         <TestFinishActions locale={locale} courseMode={courseMode}
-          disabled={busy || Boolean(operation.current) || !allAnswered}
-          onReport={() => finish('report')} onNext={() => finish('next')} />
+          disabled={busy || Boolean(operation.current) || Boolean(completion.current) || !allAnswered}
+          onReport={() => finish('report')} onNext={() => finish('next')}
+          onDiscuss={!courseMode ? () => finish('discuss') : null} />)
       )}
-      <div className="hh-actions hh-runner-actions">
-        {mode !== 'quick' && (
-          <button
-            disabled={busy || index === 0 || Boolean(operation.current)}
-            onClick={() => save({}, index - 1)}
-          >
-            {c.back}
-          </button>
-        )}
-        {!isContext && mode === 'guided' &&
-          !(index === def.questions.length - 1 && allAnswered && !def.optionalContext.length) && (
-          <button
-            className="hh-primary"
-            disabled={busy || run.answers[question.id] === undefined || Boolean(operation.current)}
-            onClick={next}
-          >
-            {c.next}
-          </button>
-        )}
-        <button disabled={busy || Boolean(operation.current)} onClick={exit}>
-          {c.saveExit}
-        </button>
-      </div>
-      <details className="hh-secondary">
-        <summary>{c.decline}</summary>
-        {showDiscard ? (
-          <div>
-            <p>{c.decline}?</p>
-            <button disabled={busy} onClick={discard}>
-              {c.delete}
-            </button>
-            <button onClick={() => setShowDiscard(false)}>{c.cancel}</button>
-          </div>
-        ) : (
-          <button onClick={() => setShowDiscard(true)}>{c.decline}</button>
-        )}
-      </details>
-      {(def.source?.copyright || def.source?.citation) && (
-        <details className="hh-secondary hh-runner-methodology">
-          <summary>{locale === 'ru' ? 'Источник и методика' : 'Source and methodology'}</summary>
-          {def.source.copyright && <small>{def.source.copyright}</small>}
-          {def.source.citation && <small>{def.source.citation}</small>}
-          {def.source.url && <a href={def.source.url} target="_blank" rel="noopener noreferrer">{locale === 'ru' ? 'Открыть оригинал' : 'Open original source'}</a>}
-        </details>
-      )}
+      {golden&&(!compactV13||isContext)&&runnerDetails}
+      </Body>
+      {!compactV13&&runnerActions}
+      {!golden&&runnerDetails}
     </section>
   )
+  return golden?<DiscoveryGoldenFrame locale={discoveryExercise.locale} courseTitle={v16Context?.courseTitle} title={v16Context?v16Context.title:v13Row?v13Row.number+'/16 · '+v13Row.lesson.title[discoveryExercise.locale]:discoveryRow.title[discoveryExercise.locale]} stage={lessonRail?.stage??3} completed={lessonRail?.completed||[]} stageLabels={lessonRail?.labels||null} namedSteps={Boolean(lessonRail)} stepKey={question?.id||'context'} runner compactCourse={compactV13} onExit={compactV13?exit:undefined} exitLabel={c.saveExit} exitDisabled={busy||Boolean(operation.current)||Boolean(completion.current)} footer={compactV13?runnerActions:undefined}>{markup}</DiscoveryGoldenFrame>:markup
 }
+
 function profileNumber(value) {
   const numeric = Number(value)
   if (!Number.isFinite(numeric)) return '—'
@@ -1855,12 +2709,86 @@ const INSIGHTS_CATEGORY_ICONS = {
 
 function PortfolioPage({ data, locale }) {
   const ru = locale === 'ru'
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const requestedTab = searchParams.get('tab') === 'dynamics' ? 'dynamics' : 'values'
+  const [activeTab, setActiveTab] = useState(requestedTab)
+  const [retakeBusy, setRetakeBusy] = useState(false)
+  const [retakeError, setRetakeError] = useState('')
+  const accountId = data.account?.id
+  const retakeScope = useRef(null), retakeOperation = useRef(null)
+  const retakeLifetime = useRef({ mounted: false, epoch: 0 })
+  if (!retakeScope.current || retakeScope.current.accountId !== accountId ||
+      retakeScope.current.tab !== activeTab || retakeScope.current.locale !== locale) {
+    retakeScope.current = { accountId, tab: activeTab, locale }
+    retakeOperation.current = null
+  }
+  const renderedRetakeScope = retakeScope.current
+  useEffect(() => {
+    retakeLifetime.current.mounted = true
+    return () => { retakeLifetime.current.mounted = false; retakeLifetime.current.epoch += 1; retakeOperation.current = null }
+  }, [])
+  useEffect(() => { setRetakeBusy(false); setRetakeError('') }, [accountId, activeTab, locale])
+  useEffect(() => { setActiveTab(requestedTab) }, [requestedTab])
+  const [portraitTab, setPortraitTab] = useState('goals')
+  const retakeDefinitions = useMemo(() => {
+    const definitions = new Map()
+    for (const result of data.results || []) {
+      if (!result.definitionId || definitions.has(result.definitionId)) continue
+      try {
+        const definition = getDefinitionById(result.definitionId)
+        if (definition) definitions.set(result.definitionId, definition)
+      } catch { /* Old or retired assessments remain readable but cannot be retaken. */ }
+    }
+    return definitions
+  }, [data.results])
+  function chooseView(next) {
+    if (next === activeTab) return
+    retakeScope.current = null; retakeOperation.current = null
+    setActiveTab(next)
+    setRetakeError('')
+    const query = new URLSearchParams(searchParams.toString())
+    if (next === 'dynamics') query.set('tab', 'dynamics')
+    else query.delete('tab')
+    router.replace('/' + locale + '/app/portfolio' + (query.toString() ? '?' + query.toString() : ''), { scroll: false })
+  }
+  async function retakeTest(definitionId) {
+    const definition = retakeDefinitions.get(definitionId)
+    const scope = renderedRetakeScope, epoch = retakeLifetime.current.epoch
+    const isCurrent = () => retakeLifetime.current.mounted && retakeLifetime.current.epoch === epoch &&
+      retakeScope.current === scope && scope.accountId === accountId
+    if (!definition || !accountId || !isCurrent() || retakeOperation.current) return
+    const operation = {}; retakeOperation.current = operation
+    setRetakeBusy(true)
+    setRetakeError('')
+    try {
+      const draft = (data.runs || []).find(run =>
+        run.definitionId === definitionId && ['draft', 'in_progress'].includes(run.status))
+      const run = draft || await appFetch('runs', {
+        definitionKey: definition.key,
+        definitionVersion: definition.version,
+        instrumentLocale: definition.instrumentLocale,
+        operationId: crypto.randomUUID(),
+      }, 'POST', { accountId })
+      if (!isCurrent() || retakeOperation.current !== operation) return
+      const plan = data.activeTestPlan
+      const planSuffix = plan?.status === 'active' && plan.definitionIds?.includes(definitionId)
+        ? '&plan=' + encodeURIComponent(plan.id) : ''
+      router.push('/' + locale + '/app/runs/' + encodeURIComponent(run.id) + '?mode=quick' + planSuffix)
+    } catch (cause) {
+      if (!isCurrent() || retakeOperation.current !== operation) return
+      retakeOperation.current = null
+      setRetakeError((ru ? 'Не удалось открыть тест повторно.' : 'Could not open the retake.') +
+        ' (' + (cause.code || 'SERVICE_UNAVAILABLE') + ')')
+      setRetakeBusy(false)
+    }
+  }
   const allGroups = assessmentHistoryGroups(data.results || [], [], locale).filter(group => group.latest)
   const summary = buildInsightsSummary(allGroups)
   const [selectedCategories, setSelectedCategories] = useState([])
   const entriesByKey = useMemo(() => new Map(
-    buildExplorerEntries({ locale, audience: 'account' }).map((entry) => [entry.key, entry]),
-  ), [locale])
+    buildExplorerEntries({ locale, audience: 'account',localizedAssessmentIds:data.localizedAssessmentIds }).map((entry) => [entry.key, entry]),
+  ), [locale,data.localizedAssessmentIds])
   const groups = allGroups.map(group => {
     const history = group.history
     const { current, previous } = periodComparison(history)
@@ -1879,12 +2807,81 @@ function PortfolioPage({ data, locale }) {
   const [selected, setSelected] = useState(null)
 
   return (
-    <section className="hh-insights-page" aria-labelledby="hh-insights-title" data-testid="completed-test-insights">
+    <section className="hh-insights-page"
+      aria-labelledby={activeTab === 'values' ? 'hh-insights-title' : 'hh-test-dynamics-title'}
+      data-testid="completed-test-insights">
+      {/* Reports opens with the large saved-score portrait, before other profile tools. */}
+      <details className="hh-insights-portrait" open data-testid="insights-psychological-portrait">
+        <summary className="hh-insights-portrait-toggle">
+          <Brain size={20} aria-hidden="true" />
+          <strong>{ru ? 'Мои психологические профили' : locale === 'es' ? 'Mis perfiles psicológicos' : 'My psychological profiles'}</strong>
+          <span className="hh-insights-portrait-collapse">{ru ? 'Свернуть' : 'Collapse'}</span>
+          <span className="hh-insights-portrait-expand">{ru ? 'Раскрыть' : 'Expand'}</span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </summary>
+        <TestExplorerVisual locale={locale} coverage={coverageForFocus([])}
+          portrait={buildPsychPortrait(data.results || [])}
+          goalProfileProps={{ accountId, entriesByKey, results: data.results || [] }}
+          portraitTests={({ selectedSector, selectedAxes }) =>
+            <PortraitTestList locale={locale} sector={selectedSector}
+              selectedAxes={selectedAxes} entriesByKey={entriesByKey}
+              results={data.results || []} runs={data.runs || []}
+              accountId={accountId} activeTestPlan={data.activeTestPlan} />}
+          portraitActions={() => <>
+            <PortraitTestQuickActions locale={locale}
+              activeTab={portraitTab} onTabChange={setPortraitTab} />
+            <div id="hh-portrait-panel-analyses" role="tabpanel" className="hh-portrait-inline-panel"
+              aria-labelledby="hh-portrait-tab-analyses" hidden={portraitTab !== 'analyses'}>
+              {portraitTab === 'analyses' && <PortraitAnalyses results={data.results || []} locale={locale} />}
+            </div>
+            <div id="hh-portrait-panel-recommendations" role="tabpanel" className="hh-portrait-inline-panel"
+              aria-labelledby="hh-portrait-tab-recommendations" hidden={portraitTab !== 'recommendations'}>
+              {portraitTab === 'recommendations' && <PortraitRecommendations results={data.results || []} locale={locale} />}
+            </div>
+          </>} />
+      </details>
+      {/* Programme follows the portrait; deeper four-layer records stay available below. */}
+      <DevelopmentProgram accountId={accountId} locale={locale} results={data.results || []} />
+      <UnifiedProfileLayers data={data} locale={locale} />
+      <nav className="hh-insights-view-tabs" role="tablist"
+        aria-label={ru ? 'Представление результатов' : 'Results view'} data-results-view-tabs>
+        {[
+          ['values', ru ? 'Значения' : 'Values'],
+          ['dynamics', ru ? 'Динамика' : 'Dynamics'],
+        ].map(([key, label]) => <button key={key} type="button"
+          id={'hh-results-tab-' + key} role="tab"
+          aria-selected={activeTab === key} aria-controls={'hh-results-panel-' + key}
+          tabIndex={activeTab === key ? 0 : -1}
+          onClick={() => chooseView(key)}
+          onKeyDown={event => {
+            if (!['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return
+            event.preventDefault()
+            const next = event.key === 'Home' ? 'values' : event.key === 'End' ? 'dynamics'
+              : key === 'values' ? 'dynamics' : 'values'
+            chooseView(next)
+            event.currentTarget.parentElement?.querySelector('#hh-results-tab-' + next)?.focus()
+          }}>
+          {key === 'values' ? <ClipboardList size={18} aria-hidden="true" /> : <Activity size={18} aria-hidden="true" />}
+          {label}
+        </button>)}
+      </nav>
+      {activeTab === 'dynamics'
+        ? <div role="tabpanel" id="hh-results-panel-dynamics" aria-labelledby="hh-results-tab-dynamics">
+            <TestDynamics results={data.results || []} locale={locale}
+              busy={retakeBusy} canRetake={id => retakeDefinitions.has(id)}
+              onRetake={retakeTest} />
+            {retakeError && <p role="alert" className="hh-insights-retake-error">{retakeError}</p>}
+          </div>
+        : <div role="tabpanel" id="hh-results-panel-values" aria-labelledby="hh-results-tab-values">
       <header className="hh-insights-intro">
         <p className="hh-kicker">{ru ? 'Кабинет · Insights' : 'Dashboard · Insights'}</p>
-        <h1 id="hh-insights-title">{ru ? 'Мои результаты' : 'My results'}</h1>
+        <h1 id="hh-insights-title" tabIndex={-1}>{ru ? 'Мои результаты' : 'My results'}</h1>
         <p>{ru ? 'Ваши пройденные тесты, результаты и динамика.' : 'Your completed tests, scores and trends.'}</p>
       </header>
+      <details className="hh-insights-portrait-details" data-insights-detailed-scales>
+        <summary><Brain size={18} aria-hidden="true" />{ru ? 'Подробные шкалы и инструменты' : 'Detailed scales and profile tools'}<ChevronDown size={17} aria-hidden="true" /></summary>
+        <Portrait data={data} locale={locale} />
+      </details>
       <dl className="hh-insights-quickstats" data-testid="insights-summary" aria-label={ru ? 'Общая статистика тестов' : 'All-time test statistics'}>
         <div><dt>{ru ? 'Пройдено тестов' : 'Tests completed'}</dt><dd>{summary.tests}</dd></div>
         <div><dt>{ru ? 'Всего прохождений' : 'Total sessions'}</dt><dd>{summary.attempts}</dd></div>
@@ -1959,7 +2956,8 @@ function PortfolioPage({ data, locale }) {
               <article className="hh-insights-test-card" key={group.key}>
                 <Link href={`/${locale}/app/results/${encodeURIComponent(latest.id)}`} className="hh-insights-test-link" prefetch={false}
                   aria-label={(ru ? 'Открыть отчёт и рекомендации: ' : 'Open analysis & recommendations: ') + group.title}>
-                  <div className="hh-insights-test-gauge"><ScoreGauge dimension={main} locale={locale} compact /></div>
+                  <div className="hh-insights-test-gauge"><ScoreGauge dimension={main} locale={locale} compact result={latest}
+                    showLegend={false} showScaleNote={false} /></div>
                   <div className="hh-insights-test-body">
                     <div className="hh-insights-test-meta">
                       <time dateTime={latest.measurementAt}>{shortDateLabel(latest.measurementAt, locale)}</time>
@@ -2005,25 +3003,25 @@ function PortfolioPage({ data, locale }) {
 
       {allGroups.length > 0 && <p className="hh-insights-scale-note">{ru ? 'Показатели относятся к отдельным шкалам, а не к проценту здоровья.' : 'Scores reflect individual scales, not an overall health percentage.'}</p>}
       {allGroups.length > 0 && (
-        <details className="hh-insights-export">
+        <details id="hh-insights-export" className="hh-insights-export">
           <summary>{ru ? 'Скачать общий отчёт по всем тестам (PDF)' : 'Download a complete PDF report'}</summary>
           <ClientReportActions data={data} locale={locale} />
         </details>
       )}
       <div className="hh-insights-links">
-        <Link href={`/${locale}/app/tests?tab=dynamics`} prefetch={false}>{ru ? 'Динамика тестов' : 'Test dynamics'}</Link>
+        <Link href={`/${locale}/app/portfolio?tab=dynamics`} prefetch={false}>{ru ? 'Динамика тестов' : 'Test dynamics'}</Link>
         <Link href={`/${locale}/app/tests?explore=1&filters=topics`} prefetch={false}>{ru ? 'Пройти ещё тест' : 'Take another test'}</Link>
       </div>
 
       {allGroups.length > 0 && (
         <details className="hh-insights-advanced">
           <summary>{ru ? 'Дополнительно: общие графики и таблица измерений' : 'Advanced: combined charts and measurements'}</summary>
-          <ProfileOverview profile={profile} locale={locale} />
+          <ProfileOverview profile={profile} locale={locale} results={data.results} />
           {dimensions.length > 0 && (
             <div className="hh-insights-advanced-metrics">
               <h2>{ru ? 'Все измеренные шкалы' : 'All recorded scales'}</h2>
               <div className="hh-metrics">
-                {dimensions.map(d => <MetricCard key={d.key} dimension={d} locale={locale} onSelect={setSelected} />)}
+                {dimensions.map(d => <MetricCard key={`${d.sourceDefinitionId}::${d.key}`} dimension={d} locale={locale} onSelect={setSelected} />)}
               </div>
               <PortraitGuide locale={locale} dimensions={dimensions} />
               <LatestChange locale={locale} results={data.results} />
@@ -2039,11 +3037,12 @@ function PortfolioPage({ data, locale }) {
           )}
         </details>
       )}
+        </div>}
     </section>
   )
 }
 
-function ProfileOverview({ profile, locale }) {
+function ProfileOverview({ profile, locale, results = [] }) {
   const ru = locale === 'ru'
   const axisCopy = {
     state: ru ? 'Состояние' : 'State',
@@ -2053,7 +3052,7 @@ function ProfileOverview({ profile, locale }) {
     trait: ru ? 'Личностные особенности' : 'Personality',
   }
   const axisOrder = new Map(Object.keys(axisCopy).map((key, index) => [key, index]))
-  const rows = [...profile.rows].sort(
+  const rows = profile.rows.map(row => ({ ...row, screening: profileScreeningPresentation(row, results, locale) })).sort(
     (a, b) =>
       (axisOrder.get(a.dimensionClass) ?? 99) - (axisOrder.get(b.dimensionClass) ?? 99) ||
       String(a.sourceConstruct || a.key).localeCompare(String(b.sourceConstruct || b.key)),
@@ -2098,13 +3097,13 @@ function ProfileOverview({ profile, locale }) {
         {rows.length ? (
           <div className="hh-profile-chart-list">
             {rows.map((row) => (
-              <div className="hh-profile-chart-row" key={row.key}>
+              <div className="hh-profile-chart-row" key={`${row.sourceDefinitionId}::${row.key}`}>
                 <div className="hh-profile-chart-label">
                   <small>{axisCopy[row.dimensionClass] || row.dimensionClass}</small>
                   <strong>{readableScaleName(row, locale)}</strong>
                 </div>
-                {row.displayKind === 'screening-count' || row.key === 'symptoms.asrs6.shaded_count' ? (
-                  <span data-screening-count>{ru ? 'Скрининговый подсчёт 0–6; порог 4. Не шкала тяжести.' : 'Screening count 0–6; threshold 4. Not a severity scale.'}</span>
+                {row.screening ? (
+                  <span data-screening-count data-screening-verified={row.screening.verified}>{row.screening.label}</span>
                 ) : Number.isFinite(row.currentPercent) ? <div
                   className="hh-profile-chart-track"
                   role="img"
@@ -2172,7 +3171,7 @@ function ProfileOverview({ profile, locale }) {
                 {rows.map((row) => {
                   const definition = getDefinitionById(row.sourceDefinitionId)
                   return (
-                    <tr key={row.key}>
+                    <tr key={`${row.sourceDefinitionId}::${row.key}`}>
                       <th scope="row">
                         <small>{axisCopy[row.dimensionClass] || row.dimensionClass}</small>
                         <strong>{readableScaleName(row, locale)}</strong>
@@ -2334,38 +3333,11 @@ function Portrait({ data, locale }) {
         <p className="hh-fine">{c.private}</p>
       </div>
 
+      <UnifiedProfileLayers data={data} locale={locale} />
       <details className="hh-domain-psych-details" data-profile-deep-dive>
         <summary>{locale === 'ru' ? 'Подробные шкалы, непройденные тесты и инструменты' : 'Detailed scales, pending tests and profile tools'}<ChevronDown size={17} aria-hidden="true" /></summary>
       <ProfileAssessmentOverview data={data} locale={locale} onBeginTest={beginSelectedTest} showPortrait={false}>
         <ProfileActionHub data={data} locale={locale} profile={profile} nextStep={nextStep} />
-        <div className="hh-profile-mood">
-          <MoodCheckIn
-            locale={locale}
-            compact
-            latestMood={data.moodCheckins?.[0] || null}
-            onMoodChange={(payload) =>
-              appFetch('mood', {
-                ...payload,
-                timezone: localZone(),
-                sourceSurface: 'portrait',
-              })
-            }
-            onQuickCheckin={async () => {
-              try {
-                const def = getAssessmentDefinition('hh-current-state', 'v2', locale)
-                const run = await appFetch('runs', {
-                  definitionKey: def.key,
-                  definitionVersion: def.version,
-                  instrumentLocale: def.instrumentLocale,
-                  operationId: crypto.randomUUID(),
-                })
-                window.location.assign('/' + locale + '/app/runs/' + run.id)
-              } catch {
-                window.location.assign(root + '/monitoring/hh-current-state')
-              }
-            }}
-          />
-        </div>
         {data.practitioner && <OwnerTools locale={locale} />}
         <ReportsFromAndy data={data} locale={locale} />
         <ClientMaterialsFromAndy locale={locale} />
@@ -2472,27 +3444,37 @@ function ResultConsultationCta({ locale }) {
   const copy =
     locale === 'ru'
       ? {
-          kicker: 'Если хочется обсудить результат',
+          kicker: 'Личная поддержка',
           title: 'Заказать консультацию специалиста',
-          text: 'Можно выбрать подходящего специалиста и спокойно разобрать результат вместе. Ваш результат остаётся приватным и не передаётся автоматически.',
+          text: 'Разберите показатели и возможные следующие шаги вместе с практиком.',
+          privacy: 'Результаты приватны и не передаются автоматически.',
           action: 'Выбрать специалиста',
         }
       : {
-          kicker: 'If you would like to discuss your result',
+          kicker: 'Personal guidance',
           title: 'Book a consultation with a specialist',
-          text: 'Choose a practitioner and review the result together. Your result stays private and is not shared automatically.',
+          text: 'Talk through your scores and possible next steps with a practitioner.',
+          privacy: 'Your result stays private and is not shared automatically.',
           action: 'Choose a specialist',
         }
 
   return (
     <aside className="hh-result-consultation" aria-label={copy.title}>
-      <div>
+      <span className="hh-result-consultation-icon" aria-hidden="true">
+        <Sparkles size={21} strokeWidth={1.9} />
+      </span>
+      <div className="hh-result-consultation-copy">
         <p className="hh-kicker">{copy.kicker}</p>
         <h2>{copy.title}</h2>
-        <p>{copy.text}</p>
+        <p className="hh-result-consultation-description">{copy.text}</p>
+        <p className="hh-result-consultation-privacy">
+          <ShieldCheck size={15} aria-hidden="true" />
+          <span>{copy.privacy}</span>
+        </p>
       </div>
-      <Link className="hh-primary hh-result-consultation-action" href={`/${locale}/services`} prefetch={false}>
-        {copy.action}
+      <Link className="hh-result-consultation-action" href={`/${locale}/services`} prefetch={false}>
+        <span>{copy.action}</span>
+        <span aria-hidden="true">→</span>
       </Link>
     </aside>
   )
@@ -2500,16 +3482,26 @@ function ResultConsultationCta({ locale }) {
 
 function ResultPage({ id, locale, data }) {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const focusScaleKey = searchParams?.get('scale') || null
+  const discovery=discoveryNavigation(searchParams,locale)
   const [retaking, setRetaking] = useState(false)
   const [retakeError, setRetakeError] = useState(null)
+  // Only initialize the personal conversation after an owner-scoped GET for
+  // this exact saved result, never from an unconfirmed bootstrap snapshot.
+  const [discussionLoadedId, setDiscussionLoadedId] = useState(null)
   const c = COPY[locale],
     [result, setResult] = useState(data.results.find((r) => r.id === id) || null),
     [error, setError] = useState(null)
   useEffect(() => {
     let live = true
+    setDiscussionLoadedId(null)
     appFetch('results/' + id)
       .then((r) => {
-        if (live) setResult(r)
+        if (live) {
+          setResult(r)
+          setDiscussionLoadedId(r?.id === id ? id : null)
+        }
       })
       .catch((e) => {
         if (live) setError(e)
@@ -2519,8 +3511,11 @@ function ResultPage({ id, locale, data }) {
     }
   }, [id])
   if (error) return <p role="alert">{message(error, c)}</p>
-  if (!result) return <p>{c.loading}</p>
+  if (!result || (discovery?.lesson && discussionLoadedId !== id)) return <p>{c.loading}</p>
   const changeSummary = resultChangeSummary(result, data.results, locale)
+  const sourceReport = buildAssessmentResultReport(result, locale)
+  const allowOptionalConsultation = sourceReport.verified !== false &&
+    !sourceReport.sections?.some(section => section.recommendedReview === true)
   const series = seriesFor(data.results, result),
     previous = series
       .filter(
@@ -2549,33 +3544,43 @@ function ResultPage({ id, locale, data }) {
         instrumentLocale: repeatDefinition.instrumentLocale,
         operationId: crypto.randomUUID(),
       })
-      router.push('/' + locale + '/app/runs/' + encodeURIComponent(run.id) + '?mode=quick')
+      router.push('/' + locale + '/app/runs/' + encodeURIComponent(run.id) + '?mode=quick'+(discovery?'&'+discovery.source:''))
     } catch (cause) {
       setRetakeError(cause)
       setRetaking(false)
     }
   }
-  return (
-    <article className="hh-result-page">
-      <header className="hh-result-hero">
+  const businessReturn = businessLessonReturn(searchParams,locale)
+  const courseResult = Boolean(discovery?.lesson) || Boolean(businessReturn)
+  const lessonReturn = businessReturn || (courseResult || discovery?.discoveryVersion===16 ? discovery : null)
+  const returnLabel = ({ru:'Вернуться к занятию',en:'Back to lesson',es:'Volver a la lección'})[lessonReturn?.locale || locale]
+  const discussionFirst = searchParams?.get('discuss') === '1'
+  const discussionPanel = discussionLoadedId === result.id && <TestResultDiscussion key={result.id + ':' + locale} result={result} locale={locale}
+    history={data.results || []} initiallyOpen={discussionFirst} />
+  const detailedReport = (
+    <article className={'hh-result-page ' + assessmentReportStyles.detailPage} data-hh-test-detail>
+      {businessReturn&&<Link className="hh-primary" href={businessReturn.href} prefetch={false}>{returnLabel} {businessReturn.lesson}</Link>}
+      {!courseResult&&discovery&&<div className="hh-actions"><Link href={discovery.href} prefetch={false}>{coachCourseTitle('self-discovery',locale)}</Link></div>}
+      {(!courseResult||businessReturn)&&<header className="hh-result-hero">
         <div>
           <p className="hh-kicker">{c.result}</p>
           <h1>{title}</h1>
-          <p className="hh-result-intro">
-            {locale === 'ru' ? 'Ваш результат и два практических шага на неделю.' : 'Your score and two practical next steps for this week.'}
-          </p>
         </div>
         <div className="hh-result-meta">
-          <span>{dateLabel(result.measurementAt, locale)}</span>
-          <span>{result.instrumentLocale.toUpperCase()}</span>
+          <span>{dateLabel(result.measurementAt, locale)}{result.instrumentLocale ? ' · ' + result.instrumentLocale.toUpperCase() : ''}</span>
         </div>
-      </header>
+      </header>}
 
       {result.definitionKey === 'mini-ipip-20' && <p className="hh-notice">{c.traitNotice}</p>}
 
-      <PersonalResultReport result={result} locale={locale} previous={previous} />
+      {discussionFirst && discussionPanel}
+      <PersonalResultReport result={result} locale={locale} previous={previous} focusScaleKey={focusScaleKey} inDiscoveryCourse={courseResult} />
+      {!discussionFirst && discussionPanel}
+      <TestRatingCard locale={locale} definitionKey={result.definitionKey} />
       <div className="hh-result-repeat">
-        {canRepeat
+        {lessonReturn
+          ? <Link href={lessonReturn.href} prefetch={false}>{returnLabel}</Link>
+          : canRepeat
           ? <button type="button" onClick={repeatTest} disabled={retaking}>
               {retaking ? (locale === 'ru' ? 'Открываем тест…' : 'Opening test…')
                 : (locale === 'ru' ? '↻ Пройти тест ещё раз' : '↻ Retake this test')}
@@ -2631,17 +3636,23 @@ function ResultPage({ id, locale, data }) {
 
       </details>
       <section className="hh-result-comparison" aria-label={locale === 'ru' ? 'История и повторные измерения' : 'Progress and previous assessments'}>
-        <div>
+        <span className="hh-result-comparison-icon" aria-hidden="true">
+          <BarChart3 size={21} strokeWidth={1.9} />
+        </span>
+        <div className="hh-result-comparison-copy">
           <h2>{locale === 'ru' ? 'Динамика результата' : 'Your result over time'}</h2>
           {changeSummary.previous
             ? <p>{locale === 'ru' ? 'Предыдущий совместимый замер' : 'Previous comparable assessment'}: {dateLabel(changeSummary.previous.measurementAt, locale)}</p>
-            : <p>{locale === 'ru' ? 'Это первый совместимый замер. При повторном прохождении сможете сравнить результаты.' : 'This is your first comparable baseline. Repeat the same version later to see changes.'}</p>}
+            : <p>{locale === 'ru' ? 'Это первый совместимый замер. Повторите ту же версию теста позже, чтобы увидеть изменения.' : 'Your first baseline is recorded. Repeat this version later to see changes.'}</p>}
           {changeSummary.changes.length > 0 && <ul>{changeSummary.changes.map(change => (
             <li key={change.key}>{readableScaleName({key:change.key,sourceConstruct:change.label},locale)}: {change.from} → {change.to}</li>
           ))}</ul>}
-          <small>{locale === 'ru' ? 'Числа показывают ответы по шкале теста, а не медицинский диагноз.' : 'Scores describe this questionnaire, not a medical diagnosis.'}</small>
+          <small>{locale === 'ru' ? 'Баллы описывают ответы на тест, а не медицинский диагноз.' : 'Scores reflect questionnaire answers, not a medical diagnosis.'}</small>
         </div>
-        <Link href={`/${locale}/app/portfolio`} prefetch={false}>{locale === 'ru' ? 'Все мои отчёты' : 'All my reports'} →</Link>
+        <Link className="hh-result-comparison-action" href={`/${locale}/app/portfolio`} prefetch={false}>
+          <span>{locale === 'ru' ? 'Все мои отчёты' : 'All my reports'}</span>
+          <span aria-hidden="true">→</span>
+        </Link>
       </section>
       {Object.entries(result.context || {}).length > 0 && (
         <aside className="hh-context-at-checkin hh-result-context">
@@ -2666,7 +3677,7 @@ function ResultPage({ id, locale, data }) {
         </aside>
       )}
 
-      <ResultConsultationCta locale={locale} />
+      {!courseResult && allowOptionalConsultation && <ResultConsultationCta locale={locale} />}
 
       <footer className="hh-result-footer">
         <p className="hh-result-source">
@@ -2683,6 +3694,11 @@ function ResultPage({ id, locale, data }) {
       </footer>
     </article>
   )
+  if (courseResult && !businessReturn) return <DiscoveryResultScreen result={result} report={sourceReport} title={title}
+    questionCount={repeatDefinition?.questions?.length} date={dateLabel(result.measurementAt,locale)}
+    locale={locale} discovery={discovery} history={data.results} runs={data.runs} localizedAssessmentIds={data.localizedAssessmentIds}
+    focusScaleKey={focusScaleKey} initiallyOpen={searchParams?.get('discuss') === '1'||searchParams?.get('details') === '1'}>{detailedReport}</DiscoveryResultScreen>
+  return detailedReport
 }
 function SavedReportPage({ id, locale, reload }) {
   const router = useRouter()
@@ -2709,7 +3725,7 @@ function SavedReportPage({ id, locale, reload }) {
     try {
       await appFetch('reports/' + id + '/remove', {})
       await reload()
-      router.replace('/' + locale + '/app/portrait#personal-reports')
+      router.replace('/' + locale + '/app/portrait?space=reports#personal-reports')
     } catch (e) {
       setError(e)
       setBusy(false)
@@ -2720,7 +3736,7 @@ function SavedReportPage({ id, locale, reload }) {
       <section className="hh-panel">
         <h1>{ru ? 'Отчёт больше недоступен' : 'Report no longer available'}</h1>
         <p>{ru ? 'Ссылка в истории может оставаться как запись, но содержимое было отозвано или исходный отчёт больше недоступен.' : 'The history reference may remain, but the content was withdrawn or the source report is no longer available.'}</p>
-        <Link className="hh-primary" href={'/' + locale + '/app/portrait#personal-reports'} prefetch={false}>
+        <Link className="hh-primary" href={'/' + locale + '/app/portrait?space=reports#personal-reports'} prefetch={false}>
           {ru ? 'К моим отчётам' : 'Back to My Reports'}
         </Link>
       </section>
@@ -2730,7 +3746,7 @@ function SavedReportPage({ id, locale, reload }) {
   return (
     <article className="hh-saved-document-reader" data-canonical-saved-report>
       <nav className="hh-saved-document-reader__toolbar" aria-label={ru ? 'Действия с отчётом' : 'Report actions'}>
-        <Link href={'/' + locale + '/app/portrait#personal-reports'} prefetch={false}>
+        <Link href={'/' + locale + '/app/portrait?space=reports#personal-reports'} prefetch={false}>
           {ru ? '← Мои отчёты' : '← My reports'}
         </Link>
         <Link href={'/' + (ru ? 'en' : 'ru') + '/app/reports/' + encodeURIComponent(id)} prefetch={false}>
@@ -2834,6 +3850,12 @@ function HistoryView({ data, locale, reload }) {
       title: c.reportFromAndy,
       href: `/${locale}/app/reports/${report.id}`,
       note: `${c.saved}: ${dateLabel(report.savedAt, locale)}`,
+    })),
+    ...(data.savedSessions || []).map(session=>({
+      id:session.id,date:session.occurredOn+'T00:00:00.000Z',
+      title:locale==='ru'?'Сохранённая консультация':'Saved consultation',
+      href:'/'+locale+'/app/sessions/'+session.id,
+      note:(locale==='ru'?'Сохранено: ':'Saved: ')+dateLabel(session.savedAt,locale)
     })),
     ...(data.savedDocuments || []).map((document) => ({
       id: document.id,
@@ -3127,15 +4149,46 @@ function ContextForm({ locale, reload, event }) {
     </section>
   )
 }
-function Consultations({ data, locale, reload, initialServiceId = '', source = '' }) {
-  const c = COPY[locale],
-    [selected, setSelected] = useState(null),
-    [error, setError] = useState(null)
+// Only first-party decorative imagery: never display Andrey as another practitioner's portrait.
+function consultationPhotoFor(service) {
+  if (service.slug === 'free-intro-availability-request') return '/images/holistic-house/andy-about.png'
+  const topic = [service.slug, service.areaKey, service.offeringType].filter(Boolean).join(' ').toLowerCase()
+  if (/reiki|energy|healing|massage/.test(topic)) return '/images/holistic-house/reiki-practitioner-sunrise.webp'
+  if (/business|career|consulting/.test(topic)) return '/images/holistic-house/books-library.webp'
+  if (/stress|imagery|hypno|dream/.test(topic)) return '/images/holistic-house/course-focus-mountain-boy.webp'
+  return '/images/holistic-house/hero-olive-incense.webp'
+}
+function consultationPriceFor(service, locale, fallback) {
+  if (service.pricingMode === 'free') return locale === 'ru' ? 'Бесплатно · запрос' : 'Free · enquiry'
+  if (service.pricingMode !== 'contact' && service.confirmedPrice != null && Number.isFinite(Number(service.confirmedPrice))) {
+    return (service.pricingMode === 'from' ? (locale === 'ru' ? 'от ' : 'from ') : '') +
+      (service.currency || '') + ' ' + String(service.confirmedPrice)
+  }
+  return fallback
+}
+function Consultations({ data, locale, reload, initialServiceId = '', source = '', requestedMessageId = '' }) {
+  const c = COPY[locale]
+  const [selected, setSelected] = useState(null)
+  const [requestSent, setRequestSent] = useState(false)
+  const [error, setError] = useState(null)
+  const handledDeepLink = useRef('')
+  const requestRef = useRef(null)
+  const services = [...(data.services || [])].sort((a, b) => {
+    const rank = item => item.id === initialServiceId ? 0 : item.slug === 'free-intro-availability-request' ? 1 : 2
+    return rank(a) - rank(b)
+  })
+  // Apply a link from Your Path once, not again after the user closes the form.
   useEffect(() => {
-    if (!initialServiceId || selected) return
-    const service = (data.services || []).find((item) => item.id === initialServiceId)
-    if (service) setSelected(service)
-  }, [data.services, initialServiceId, selected])
+    if (!initialServiceId || handledDeepLink.current === initialServiceId) return
+    const service = (data.services || []).find(item => item.id === initialServiceId)
+    if (!service) return
+    handledDeepLink.current = initialServiceId
+    setSelected(service)
+  }, [data.services, initialServiceId])
+  // Deep links and card CTAs land at the actual request form, never below a long catalog.
+  useEffect(() => {
+    if (selected?.id) requestRef.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' })
+  }, [selected?.id])
   async function updateRequest(request, action) {
     try {
       await appFetch('requests/' + request.id, { action, expectedRevision: request.revision })
@@ -3145,10 +4198,16 @@ function Consultations({ data, locale, reload, initialServiceId = '', source = '
     }
   }
   return (
-    <section>
-      <div className="hh-heading">
+    <section className={consultationStyles.root} data-consultation-requests>
+      <div className={consultationStyles.heading}>
+        <p className={consultationStyles.eyebrow}>{locale === 'ru' ? 'HOLISTIC HOUSE · ЛИЧНАЯ ПОДДЕРЖКА' : 'HOLISTIC HOUSE · PERSONAL GUIDANCE'}</p>
         <h1>{c.consultations}</h1>
         <p>{c.consultationsIntro}</p>
+        <p className={consultationStyles.notification}>{locale === 'ru' ? 'Ответы на телефон:' : 'Phone alerts for replies:'}{' '}
+          <Link href={'/' + locale + '/app/settings#hh-phone-notifications'} prefetch={false}>
+            {locale === 'ru' ? 'Настроить уведомления' : 'Notification settings'}
+          </Link>
+        </p>
         {source === 'test-results' && <aside className="hh-panel hh-consult-test-source">
           <h2>{locale === 'ru' ? 'Личные рекомендации по вашим тестам' : 'Personal recommendations about your test results'}</h2>
           <p>{locale === 'ru'
@@ -3159,39 +4218,95 @@ function Consultations({ data, locale, reload, initialServiceId = '', source = '
           </Link>
         </aside>}
       </div>
-      <div className="hh-grid hh-services">
-        {!(data.services || []).length && <p>{c.emptyServices || c.emptyRequests}</p>}
-        {(data.services || []).map((service) => (
-          <article className="hh-panel" key={service.id}>
-            <p className="hh-kicker">{service.practitionerName}{service.professionalTitle ? ` · ${service.professionalTitle}` : ''}</p>
-            <h2>{service.copy[locale].title}</h2>
-            <p>{service.copy[locale].description}</p>
-            <p className="hh-fine">{service.pricingMode !== 'contact' && service.confirmedPrice != null ? `${service.pricingMode === 'from' ? (locale === 'ru' ? 'от ' : 'from ') : ''}${service.currency || ''} ${service.confirmedPrice}` : c.price}{service.durationMinutes ? ` · ${service.durationMinutes} min` : ''}</p>
-            <button className="hh-primary" onClick={() => setSelected(service)}>
-              {c.request}
-            </button>
-          </article>
-        ))}
-      </div>
+      {requestSent && <p className={consultationStyles.notice} role="status">
+        {locale === 'ru'
+          ? 'Заявка отправлена и появилась в «Моих заявках». Время встречи ещё не подтверждено.'
+          : 'Your request was sent and appears in My requests. No appointment is confirmed yet.'}
+      </p>}
       {selected && (
-        <RequestForm
-          key={selected.id}
-          service={selected}
-          locale={locale}
-          data={data}
-          close={() => setSelected(null)}
-          onDone={async () => {
-            setSelected(null)
-            await reload()
-          }}
-        />
+        <div ref={requestRef} className={consultationStyles.formSlot} id="hh-consultation-request">
+          <p className={consultationStyles.formEyebrow}>{locale === 'ru' ? 'ВАШ ВЫБОР · ОТПРАВИТЬ ЗАЯВКУ' : 'YOUR SELECTION · SEND AN ENQUIRY'}</p>
+          <RequestForm
+            key={selected.id}
+            service={selected}
+            locale={locale}
+            data={data}
+            close={() => setSelected(null)}
+            onDone={async () => {
+              setSelected(null)
+              await reload()
+              setRequestSent(true)
+            }}
+          />
+        </div>
       )}
+      <div className={consultationStyles.sectionLabel}>
+        <h2>{locale === 'ru' ? 'Выберите услугу' : 'Explore personal services'}</h2>
+        <p>{locale === 'ru' ? 'Заявка ≠ подтверждённая запись' : 'Enquiry ≠ confirmed appointment'}</p>
+      </div>
+      <div className={consultationStyles.grid} data-consultation-photo-cards>
+        {!services.length && <p>{c.emptyServices || c.emptyRequests}</p>}
+        {services.map((service) => {
+          const offer = service.copy?.[locale] || service.copy?.en || service.copy?.ru || {}
+          const intro = service.slug === 'free-intro-availability-request'
+          const chosen = selected?.id === service.id
+          return (
+            <article className={consultationStyles.card + (chosen ? ' ' + consultationStyles.chosen : '')}
+              key={service.id} data-consultation-photo-card={service.slug || service.id}>
+              <div className={consultationStyles.photo} aria-hidden="true">
+                <Image src={consultationPhotoFor(service)} alt="" fill sizes="(max-width: 480px) 100px, (max-width: 1080px) 150px, 180px" />
+              </div>
+              <div className={consultationStyles.cardBody}>
+                <p className={consultationStyles.practitioner}>
+                  {service.practitionerName}{service.professionalTitle ? ' · ' + service.professionalTitle : ''}
+                </p>
+                <h3>{offer.title}</h3>
+                <p className={consultationStyles.description}>{offer.shortDescription || offer.description}</p>
+                <p className={consultationStyles.pricing}>
+                  {consultationPriceFor(service, locale, c.price)}
+                  {service.durationMinutes ? ' · ' + service.durationMinutes + (locale === 'ru' ? ' мин' : ' min') : ''}
+                </p>
+                {service.slug === 'remote-energy-support'
+                  ? <Link className={consultationStyles.action}
+                      href={`/${locale}/services/remote-energy-support?practitioner=${encodeURIComponent(service.practitionerSlug || '')}`}
+                      prefetch={false}>
+                      {locale === 'ru' ? 'Выбрать время' : locale === 'es' ? 'Elegir horario' : 'Choose a time'}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
+                  : <button type="button" className={consultationStyles.action}
+                      onClick={() => { setRequestSent(false); setSelected(service) }}>
+                      {chosen
+                        ? (locale === 'ru' ? 'Заявка открыта' : 'Request form open')
+                        : intro
+                          ? (locale === 'ru' ? 'Запросить знакомство' : 'Ask about an introduction')
+                          : (locale === 'ru' ? 'Отправить заявку' : 'Request this service')}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>}
+              </div>
+            </article>
+          )
+        })}
+      </div>
+      <InstallHolisticHouse locale={locale} />
       <section className="hh-section">
         <h2>{c.requests}</h2>
         {!data.requests.length && <p>{c.emptyRequests}</p>}
         {data.requests.map((request) => (
-          <article className="hh-panel" key={request.id}>
-            <span className="hh-badge">{c[request.status]}</span>
+          <article className="hh-panel" key={request.id} id={'hh-consultation-' + request.id}>
+            <span className="hh-badge">{request.remoteBooking
+              ? (({requested:locale==='ru'?'Ожидает мастера':'Waiting for practitioner',
+                   confirmed:locale==='ru'?'Подтверждено':'Confirmed',
+                   declined:locale==='ru'?'Отклонено':'Declined',
+                   reschedule_proposed:locale==='ru'?'Предложен перенос':'Reschedule proposed',
+                   in_progress:locale==='ru'?'Проводится':'In progress',
+                   completed:locale==='ru'?'Выполнено':'Completed',
+                   cancelled:locale==='ru'?'Отменено':'Cancelled'})[request.status] || request.status)
+              : (c[request.status] || request.status)}</span>
+            {Number(request.newMessageCount)>0&&
+              <span className="hh-badge" role="status">
+                {locale==='ru'?'Новых сообщений: ':locale==='es'?'Mensajes nuevos: ':'New messages: '}
+                {request.newMessageCount}
+              </span>}
             <h3>
               {(data.services || []).find((s) => s.id === request.serviceId)?.copy?.[locale]?.title ||
                 c.request}
@@ -3199,14 +4314,48 @@ function Consultations({ data, locale, reload, initialServiceId = '', source = '
             <p>
               {dateLabel(request.createdAt, locale)} · {request.contact}
             </p>
+            {request.remoteBooking?.proposed&&<div className="hh-panel">
+              <p><strong>{locale==='ru'?'Мастер предложил другое время':'Practitioner suggested another time'}:</strong>
+                {' '}{request.remoteBooking.proposed.date} {request.remoteBooking.proposed.time}
+                {' '}({request.remoteBooking.proposed.timezone})
+              </p>
+              <p className="hh-fine">{locale==='ru'
+                ? 'После согласия вы вернётесь в ожидание окончательного подтверждения мастером.'
+                : 'Accepting returns this request to awaiting practitioner confirmation.'}</p>
+              <div className="hh-actions">
+                <button type="button" onClick={()=>updateRequest(request,'accept_time')}>
+                  {locale==='ru'?'Принять время':'Accept time'}
+                </button>
+                <button type="button" onClick={()=>updateRequest(request,'decline_time')}>
+                  {locale==='ru'?'Отклонить перенос':'Decline change'}
+                </button>
+              </div>
+            </div>}
+            {request.remoteBooking && <p className="hh-fine">
+              {request.remoteBooking.duration} min · {request.remoteBooking.date} {request.remoteBooking.time}
+              {' · '}{request.remoteBooking.timezone} · {request.remoteBooking.price} {request.remoteBooking.currency}
+              {' · '}{locale==='ru'?'Оплата пока не подключена':'Payment not yet enabled'}
+            </p>}
             {request.message && <p>{request.message}</p>}
+            {request.remoteBooking &&
+              <RemoteGoalPhoto key={request.id} requestId={request.id} role="client"
+                hasPhoto={Boolean(request.remoteBooking.photoPath)} status={request.status}
+                locale={locale} onChanged={reload}/>}
+            {request.remoteBooking && request.status==='completed' &&
+              <ServiceReviews serviceId={request.serviceId} locale={locale} verifiedOnly />}
+            <PracticeRequestConversation key={request.id} requestId={request.id}
+              autoOpen={requestedMessageId === request.id || Number(request.newMessageCount)>0}
+              accountId={data.account.id} locale={locale}
+              initialMessage={typeof request.message==='string'?request.message:''}
+              createdAt={request.createdAt} onViewed={reload} onSaved={reload}/>
             {request.sharedExcerpt && (
               <>
                 <p>{c.sharingNote}</p>
                 <button onClick={() => updateRequest(request, 'unshare')}>{c.unshare}</button>
               </>
             )}
-            {['requested', 'contacted'].includes(request.status) && (
+            {(['requested','contacted'].includes(request.status) ||
+              (request.remoteBooking && ['confirmed','reschedule_proposed'].includes(request.status))) && (
               <button onClick={() => updateRequest(request, 'cancel')}>{c.withdraw}</button>
             )}
             <p className="hh-fine">{c.requestNote}</p>
@@ -3225,7 +4374,33 @@ function RequestForm({ service, locale, data, close, onDone }) {
     [confirmed, setConfirmed] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(null),
-    operation = useRef(null)
+    operation = useRef(null),
+    [energyPrefill, setEnergyPrefill] = useState(false),
+    [remoteDraft, setRemoteDraft] = useState(null),
+    [talismanDraft, setTalismanDraft] = useState(null)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const talisman = readTalismanRequestDraft(window.sessionStorage, service.id)
+    if (talisman && service.slug === 'remote-energy-support') {
+      const privateIntention = takeRemoteSupportPrivateIntention(service.id)
+      const prefill = formatTalismanRequestDraft(talisman, locale) +
+        (privateIntention ? '\n\n' + (locale === 'ru' ? 'Мои пожелания: ' : 'My preferences: ') + privateIntention : '')
+      setNote(current => current || prefill)
+      setTalismanDraft(talisman)
+      setEnergyPrefill(true)
+      return
+    }
+    const draft = readRemoteSupportDraft(window.sessionStorage, service.id)
+    if (!draft) return
+    // User-entered free text travels only in client memory during same-tab
+    // navigation; no sensitive intention is written to sessionStorage or URLs.
+    const privateIntention = takeRemoteSupportPrivateIntention(service.id)
+    const prefilling = formatRemoteSupportDraft(draft) +
+      (privateIntention ? '\n\n' + (locale === 'ru' ? 'Мой запрос: ' : locale === 'es' ? 'Mi intención: ' : 'My intention: ') + privateIntention : '')
+    setNote((current) => current || prefilling)
+    setEnergyPrefill(true)
+    if (draft.version === 2) setRemoteDraft(draft)
+  }, [service.id])
   const shared = data.results.find((r) => r.id === shareId)
   async function submit(e) {
     e.preventDefault()
@@ -3234,14 +4409,28 @@ function RequestForm({ service, locale, data, close, onDone }) {
     const body = operation.current || {
       serviceId: service.id,
       operationId: crypto.randomUUID(),
-      contact,
+      contact: (remoteDraft || talismanDraft) ? 'Via Holistic House portal' : contact,
       message: note,
-      shareResultId: shareId || null,
+      remoteBooking: remoteDraft ? {
+        version:2, goal:remoteDraft.goal, method:remoteDraft.method, format:remoteDraft.format,
+        duration:remoteDraft.duration, date:remoteDraft.date, time:remoteDraft.time,
+        timezone:remoteDraft.timezone, startsAt:remoteDraft.startsAt,
+        expectedPrice:remoteDraft.expectedPrice, expectedCurrency:remoteDraft.expectedCurrency,
+      } : undefined,
+      talismanRequest: talismanDraft ? { version:1, goal:talismanDraft.goal,
+          ...(talismanDraft.catalogId ? {catalogId:talismanDraft.catalogId} : {}) } : undefined,
+      shareResultId: (remoteDraft || talismanDraft) ? null : (shareId || null),
       shareConfirmed: confirmed,
     }
     operation.current = body
     try {
       await appFetch('requests', body)
+      if (energyPrefill && typeof window !== 'undefined') {
+        if (readRemoteSupportDraft(window.sessionStorage, service.id))
+          window.sessionStorage.removeItem(REMOTE_SUPPORT_DRAFT_KEY)
+        if (readTalismanRequestDraft(window.sessionStorage, service.id))
+          window.sessionStorage.removeItem(TALISMAN_REQUEST_DRAFT_KEY)
+      }
       operation.current = null
       await onDone()
     } catch (e) {
@@ -3257,9 +4446,24 @@ function RequestForm({ service, locale, data, close, onDone }) {
         {c.close}
       </button>
       <h2>{service.copy[locale].title}</h2>
+      {energyPrefill && <p className="hh-fine">{talismanDraft
+        ? (locale === 'ru'
+          ? 'Это запрос на обсуждение талисмана. Мастер отдельно подтверждает возможность изготовления и цену; заказа и оплаты ещё нет.'
+          : 'This is a talisman enquiry. The practitioner must confirm availability and price; no order or payment has been made.')
+        : (locale === 'ru'
+          ? 'Ваш выбор мастера, метода, длительности и времени добавлен в сообщение. Это запрос, а не оплаченная или подтверждённая запись.'
+          : 'Your preferences for practitioner, method, duration and time are in the message. This is a request, not a paid or confirmed booking.')}</p>}
       <p>{c.requestNote}</p>
-      <form className="hh-form" onSubmit={submit}>
-        <label>
+      {service.slug === 'remote-energy-support' && !remoteDraft && !talismanDraft
+        ? <p><Link className="hh-primary"
+            href={`/${locale}/services/remote-energy-support?practitioner=${encodeURIComponent(service.practitionerSlug || '')}`}
+            prefetch={false}>
+            {locale === 'ru' ? 'Сначала выберите длительность и время' :
+             locale === 'es' ? 'Primero elige la duración y el horario' :
+             'Choose your duration and preferred time first'} →
+          </Link></p>
+        : <form className="hh-form" onSubmit={submit}>
+        {!remoteDraft && !talismanDraft && <label>
           {c.contact}
           <input
             required
@@ -3268,7 +4472,10 @@ function RequestForm({ service, locale, data, close, onDone }) {
             disabled={busy || Boolean(operation.current)}
             onChange={(e) => setContact(e.target.value)}
           />
-        </label>
+        </label>}
+        {(remoteDraft || talismanDraft) && <p className="hh-fine">{locale==='ru'
+          ? 'Общение через защищённый кабинет Holistic House. Контакты сторон не передаются напрямую.'
+          : 'Messages stay in Holistic House. Personal contact details are not shared with the practitioner.'}</p>}
         <label>
           {c.message}
           <textarea
@@ -3278,7 +4485,7 @@ function RequestForm({ service, locale, data, close, onDone }) {
             onChange={(e) => setNote(e.target.value)}
           />
         </label>
-        <label>
+        {!remoteDraft && !talismanDraft && <label>
           {c.share}
           <select
             value={shareId}
@@ -3295,8 +4502,8 @@ function RequestForm({ service, locale, data, close, onDone }) {
               </option>
             ))}
           </select>
-        </label>
-        {shared && (
+        </label>}
+        {!remoteDraft && !talismanDraft && shared && (
           <>
             <div className="hh-notice">
               <p>
@@ -3321,26 +4528,32 @@ function RequestForm({ service, locale, data, close, onDone }) {
             </label>
           </>
         )}
-        <p className="hh-fine">{c.sharingNote}</p>
+        {!remoteDraft && !talismanDraft && <p className="hh-fine">{c.sharingNote}</p>}
         <button className="hh-primary" disabled={busy}>
           {busy ? c.saving : c.submitRequest}
         </button>
         {error && <p role="alert">{message(error, c)}</p>}
-      </form>
+      </form>}
     </section>
   )
 }
-function Privacy({ locale, logout, onDeleted }) {
+function Privacy({ accountId, locale, logout, onDeleted }) {
   const c = COPY[locale],
     [error, setError] = useState(null),
     [busy, setBusy] = useState(false),
     [confirm, setConfirm] = useState(''),
     [opened, setOpened] = useState(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   async function exportData() {
     setBusy(true)
     try {
-      const data = await appFetch('export'),
-        url = URL.createObjectURL(
+      const data = await appFetch('export', undefined, 'GET', { accountId })
+      if (!mounted.current || document.visibilityState === 'hidden') return
+      const url = URL.createObjectURL(
           new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
         ),
         a = document.createElement('a')
@@ -3358,8 +4571,8 @@ function Privacy({ locale, logout, onDeleted }) {
     e.preventDefault()
     setBusy(true)
     try {
-      await appFetch('deletion', { confirmation: confirm })
-      onDeleted()
+      await appFetch('deletion', { confirmation: confirm }, 'POST', { accountId })
+      if (mounted.current) onDeleted()
     } catch (e) {
       setError(e)
     } finally {
@@ -3400,4 +4613,3 @@ function Privacy({ locale, logout, onDeleted }) {
     </section>
   )
 }
-
