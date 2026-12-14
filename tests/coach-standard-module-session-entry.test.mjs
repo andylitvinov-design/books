@@ -1,0 +1,192 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {STANDARD_SCENARIO_TOPICS,standardScenarioTopic,canAutoEnterStandardScenario} from '../lib/coaching/standard-scenario-public.mjs'
+
+const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+const host=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+test('all registered scenarios use the same launch intent without granting voice permission',()=>{
+  assert.ok(STANDARD_SCENARIO_TOPICS.length)
+  for(const {id} of STANDARD_SCENARIO_TOPICS){
+    assert.equal(standardScenarioTopic(id).id,id)
+    const intent={kind:'course',courseSessionId:id,autoEnterModule:true,startVoice:true,liveConsent:false}
+    assert.equal(canAutoEnterStandardScenario(id,intent,{kind:'none',hasPreviousProtocol:false}),true)
+    for(const kind of ['disabled','none']){
+      assert.equal(canAutoEnterStandardScenario(id,intent,{kind,hasPreviousProtocol:false}),true)
+      for(const hasPreviousProtocol of [true,undefined,null])assert.equal(canAutoEnterStandardScenario(id,intent,{kind,hasPreviousProtocol}),false)
+    }
+    for(const change of [{autoEnterModule:false},{startVoice:false},{smartStartNew:true},{courseSessionId:'wrong'}])
+      assert.equal(canAutoEnterStandardScenario(id,{...intent,...change},{kind:'disabled',hasPreviousProtocol:false}),false)
+    for(const kind of ['unavailable','topic','correction_pending','unfinished','next_step','summary'])assert.equal(canAutoEnterStandardScenario(id,intent,{kind,hasPreviousProtocol:false}),false)
+    assert.equal(canAutoEnterStandardScenario(id,intent,{kind:'none',hasPreviousProtocol:true}),false)
+  }
+  assert.match(gate,/chooseSession\(selectedTopic,\{autoEnterModule:true,startVoice:true\},mainEntry\)/)
+  assert.match(gate,/chooseSession\(session\.id,\{autoEnterModule:true,startVoice:true\}\)/)
+  assert.match(gate,/liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic/)
+})
+test('standard module host uses the native call portrait and the existing protocol, including restored drafts',()=>{
+  const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+  for(const source of [native,host]){
+    assert.match(source,/import CoachCallPortrait from '\.\/coach-call-portrait'/)
+    assert.equal(source.match(/<CoachCallPortrait /g)?.length,1)
+    assert.match(source,/<NativeSessionTypePicker /)
+  }
+  assert.match(host,/microphone=\{preparingModule\?[^\n]+:voiceControl\}/)
+  assert.match(host,/!callModule&&<div className=\{[^\n]+data-coach-inline-voice/)
+  assert.equal(host.match(/<MyCoachGeminiLive /g)?.length,1)
+  assert.match(host,/const standardModule=standardScenarioTopic\(selectedCourseId\)/)
+  assert.match(host,/setViewExpanded\(!standardScenarioTopic\(id\)\)/)
+  assert.match(host,/if\(writtenChatEntry\|\|standardScenarioTopic\(recovered\.courseSessionId\)\)setViewExpanded\(false\)/)
+  assert.match(host,/greetingAccepted&&standardModule&&selectedCourseProtocol&&!courseUnavailable&&!gateConflict/)
+  assert.match(host,/data-coach-standard-open-protocol/)
+  assert.match(host,/querySelector\('\[data-coach-progress-accordion\]'\)/)
+  assert.match(host,/data-coach-standard-text-fallback/)
+  assert.match(host,/standardModuleVoiceUnavailable=Boolean\(standardModule\)&&!liveVoiceReady/)
+})
+
+test('published standard module has distinct owner relay admission and a trusted voice control',()=>{
+  const status=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')
+  const relay=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
+  assert.match(status,/standard_module_live:standardModuleLiveAvailable/)
+  assert.match(status,/gemini_live_free:false/)
+  assert.match(relay,/standard-native/)
+  assert.match(host,/standardModuleLive=\{standardModuleVoiceAdmitted/)
+  assert.match(host,/directRecovery\.current\.authorizedHeaders\(scope\)/)
+  assert.match(host,/const privateSalutation=standardModule\?'':/)
+  assert.match(host,/localRecoveryTurns=\{restoredDraft\?\[\]:standardModule\?\[\]/)
+})
+
+test('admitted and actually started standard voice keeps the deterministic transcript review; prior structured gates retain authority',()=>{
+  assert.match(host,/standardLiveTranscriptReview=Boolean\(standardModuleVoiceAdmitted&&geminiLiveConsent&&sessionClockStarted&&!courseGate\)/)
+  assert.match(host,/const courseGateRequired=!standardLiveTranscriptReview/)
+  assert.match(host,/return !standardLiveTranscriptReview&&!clarityPinnedVersion/)
+  assert.match(host,/boundTranscriptReview\(\{/)
+  const server=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
+  assert.match(server,/coachConversationReviewMatches\(protocol,template,old.traversal\)/)
+})
+
+
+test('restored practice retains the same owner recovery and does not turn a private draft into a Free grant',()=>{
+ const server=readFileSync(new URL('../lib/app/standard-module-live.js',import.meta.url),'utf8')
+ const drafts=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
+ assert.match(server,/await standardModuleResumeDecision\(db,actor,draft,template/)
+ assert.match(server,/readStandardModuleEntry\(frame,\{actor,key:config.encryptionKey,decision\}\)/)
+ assert.match(drafts,/export async function standardModuleResumeEligible/)
+ assert.match(drafts,/!verifiedCoachingQuotaOwner\(actor\)/)
+ assert.match(drafts,/usage\.leases>0/)
+ assert.match(drafts,/return directDraftDecision\(db,draft,actor,scope\)/)
+ assert.match(host,/result\.standardVoiceResume===true&&standardScenarioTopic/)
+ assert.match(host,/setRestoredStandardVoice\(standardVoice\)/)
+ assert.match(host,/setRestoredPrivateVoice\(ordinaryVoice\)/)
+ assert.match(host,/privateResumeVoice=restoredDraft&&\(restoredPrivateVoice\|\|restoredStandardVoice\)/)
+ assert.match(host,/restoredDraft\?await directRecovery\.current\.headers\(scope\):await directRecovery\.current\.authorizedHeaders\(scope\)/)
+ assert.match(host,/draftId:scope\.draftId,recoveryMode:scope\.mode/)
+ assert.match(host,/localRecoveryTurns=\{restoredDraft\?\[\]:standardModule\?\[\]/)
+})
+
+test('silent output is single-use, bounded and cannot cross a session, account or background transition',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const source=readFileSync(new URL('../lib/coaching/standard-voice-gesture.mjs',import.meta.url),'utf8')
+ const scope={owner:'owner-a',personaId:'caesar',locale:'en',courseSessionId:'module_tarot_session_v1',protocolId:'one'}
+ for(const change of [null,'hide','timeout',...Object.keys(scope)]){
+   const events=new Map(),closes=[]
+   const target={addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)}
+   class MockAudio {
+     resume(){return Promise.resolve()}
+     createBuffer(){return {}}
+     createBufferSource(){return {connect(){},start(){}}}
+     close(){closes.push(this)}
+   }
+   const env={window:{...target,AudioContext:MockAudio},document:{...target,visibilityState:'visible'},
+     navigator:{mediaDevices:{getUserMedia:()=>assert.fail('recovery must not request the microphone')}},
+     setTimeout:fn=>events.set('timeout',fn),clearTimeout:()=>events.delete('timeout')}
+   const prime=runInNewContext(source.replaceAll('export function','function')+'\nprimeStandardVoiceOutput',env)
+   assert.equal(prime({...scope,locale:'es'}),null)
+   const handle=prime(scope)
+   if(change==='hide')events.get('visibilitychange')()
+   if(change==='timeout')events.get('timeout')()
+   const output=handle.take(change&&change in scope?{...scope,[change]:'different'}:scope)
+   assert.equal(output instanceof MockAudio,change===null)
+   assert.equal(handle.take(scope),null)
+   handle.cancel()
+   assert.equal(closes.length,change?1:0)
+   assert.equal(events.size,0)
+ }
+})
+
+test('a disclosed standard tap survives only its own fresh confirmation, never a retry or a memory choice',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const functions=host.slice(host.indexOf('  function offerFreshSession('),host.indexOf('  function enterCoachingFromGreeting('))
+ const id='module_tarot_session_v1',owner='owner',personaId='caesar'
+ for(const kind of ['none','disabled','unavailable','topic']){
+  for(const trusted of [true,false]){
+   const events=[]
+   const intent={accountId:owner,personaId,courseSessionId:id,kind:'course',courseRunId:null,startVoice:true,
+     autoEnterModule:true,standardVoiceTap:trusted,liveConsent:false}
+   const ctx={standardScenarioTopic,canAutoEnterStandardScenario,personaId,protocolOwnerRef:{current:owner},
+     crypto:{randomUUID:()=> 'test-protocol'},COACH_ACQUAINTANCE_ID:'acquaintance',entryKindFor:()=> 'course',
+     initialBusinessCourseId:null,clarityCourseDay:()=>false,clarityCourseId:()=>null,businessRunId:null,courseRunId:null,
+     greetingIdentity:{status:'ready'},entryMemoryGrant:null,protocolOwnerReady:true,channelEntry:null,
+     greetingEntered:{current:false},goalTopic:null,clarityDay:null,freshRecoveryAttempt:{current:null},
+     resumeList:{owner,items:[]},draftRecovery:null,draftMountedRef:{current:true},resumeInFlight:{current:false},
+     standardVoiceOffer:true,resolveEntry:()=>({scenarioVersion:'v1'}),setTrainingPreview(){},
+     setFreshRecovery:value=>{ctx.freshRecovery=value},
+     prepareStandardOutput:()=>{events.push('prime');return {cancel:()=>events.push('release')}},
+     directRecovery:{current:{prepare:async()=>({kind,hasPreviousProtocol:kind==='topic'}),
+       confirm:async()=>events.push('confirm'),template:()=>({sessionId:id})}},
+     setGreetingIdentity(){},setAllowOpeningPrior(){},setEntryMemoryGrant(){},setStagedMemory(){},setContextPaused(){},
+     enterCoachingFromGreeting:(input,options)=>{
+       assert.equal(options.recoveryProtocolId,'test-protocol')
+       assert.equal(options.confirmedFresh,true)
+       assert.equal(options.courseTemplate.sessionId,id)
+       events.push(options.output?'voice':'quiet')
+       return true
+     }}
+   runInNewContext(functions,ctx)
+   ctx.acceptGreetingIntent(intent)
+   await new Promise(resolve=>setImmediate(resolve))
+   if(kind==='none'||kind==='disabled'){
+    assert.deepEqual(events,trusted?['prime','confirm','voice','release']:['confirm','quiet'])
+    continue
+   }
+   assert.deepEqual(events,trusted?['prime','release']:[])
+   assert.equal(ctx.freshRecovery.status,'ready')
+   events.length=0
+   await ctx.confirmFreshSession('standard-voice',!trusted)
+   assert.deepEqual(events,trusted?['confirm','quiet']:['prime','confirm','voice','release'])
+  }
+ }
+})
+
+test('Chat discloses mic and training before the button and cannot use a hidden notice as consent',async()=>{
+ const {standardVoiceNoticeVisible}=await import('../lib/coaching/standard-voice-gesture.mjs')
+ assert.match(gate,/disclosedModuleId&&<p className=\{styles.moduleConsent\} id="hh-profile-live-voice-notice">[\s\S]*?«Чат»[\s\S]*?микрофон[\s\S]*?Gemini Free[\s\S]*?Tap Chat[\s\S]*?microphone[\s\S]*?training[\s\S]*?data-coach-profile-bottom[\s\S]*?data-coach-profile-chat/)
+ const rect={left:8,right:312,width:304,top:405,bottom:499,height:94}
+ const doc={visibilityState:'visible',documentElement:{clientHeight:568,clientWidth:320},elementFromPoint:()=>notice}
+ const notice={ownerDocument:doc,getBoundingClientRect:()=>rect,contains:el=>el===notice}
+ assert.equal(standardVoiceNoticeVisible(notice),true)
+ assert.equal(standardVoiceNoticeVisible(null),false)
+ for(const change of [{top:-1},{bottom:569},{right:321},{height:0}]){
+   assert.equal(standardVoiceNoticeVisible({...notice,getBoundingClientRect:()=>({...rect,...change})}),false)
+ }
+ doc.elementFromPoint=(x,y)=>y<450?notice:null
+ assert.equal(standardVoiceNoticeVisible(notice),false)
+ doc.visibilityState='hidden'
+ assert.equal(standardVoiceNoticeVisible(notice),false)
+})
+
+test('a slow draft lookup keeps the module Chat gesture on the current portrait',()=>{
+ const source=gate.split('const moduleLookupPending=')[1].split('\n const quickTitle=')[0]
+ const pending=new Function('standardScenarioTopic','quickSession','accountSaving','accountId','goalTopic','clarityDay','courseRunId','businessRunId','initialBusinessCourseId','resumeBusy','resumeLookupReady','resumeError','return '+source)
+ assert.match(gate,/data-coach-profile-chat[^>]*disabled=\{!quickHref\|\|moduleLookupPending\|\|entryPending/)
+ for(const session of STANDARD_SCENARIO_TOPICS){
+  const waiting=(busy,ready,error=false,owner='a',bound=null)=>pending(standardScenarioTopic,session,Boolean(owner),owner,null,null,bound,null,null,busy,ready,error)
+  assert.equal(waiting(false,false),true)
+  assert.equal(waiting(true,true),true)
+  assert.equal(waiting(false,true),false)
+  assert.equal(waiting(false,false,true),false)
+  assert.equal(waiting(false,false,false,null),false)
+  assert.equal(waiting(false,false,false,'a','bound'),false)
+ }
+ assert.equal(pending(standardScenarioTopic,null,true,'a',null,null,null,null,null,true,false,false),false)
+})

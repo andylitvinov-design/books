@@ -4,7 +4,7 @@ import test from 'node:test'
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 
-test('Business hero keeps the real portrait and replaces oversized choices with a private question',()=>{
+test('Business hero has a real portrait, bright question and exactly three answers',()=>{
   const selector=read('components/topic-journey-selector.tsx')
   const finder=read('components/business-consultation-finder.tsx')
   const css=read('components/topic-journey-selector.module.css')
@@ -13,27 +13,25 @@ test('Business hero keeps the real portrait and replaces oversized choices with 
   assert.match(selector,/<Image src=\{art\.business\} alt=\{businessText\.portrait\} fill/)
   assert.match(selector,/<h1>\{businessText\.title\}<\/h1>/)
   assert.match(selector,/<BusinessConsultationFinder locale=\{language\}/)
-  assert.match(finder,/data-business-finder-step="question"/)
-  assert.match(finder,/data-business-question-input/)
-  assert.match(finder,/data-business-question-submit/)
-  assert.match(finder,/data-business-quick-idea/)
+  assert.match(finder,/const needs = \['clarity', 'income', 'growth'\] as const/)
+  assert.match(finder,/needs\.map\(key=/)
+  assert.match(finder,/data-business-need=\{key\}/)
   assert.match(finder,/data-business-finder-result/)
   assert.match(finder,/data-business-finder-start/)
   assert.match(css,/\.businessHeroPhoto\{/)
   assert.match(css,/#ffdd9f/)
-  assert.match(fcss,/\.askForm\{display:grid/)
+  assert.match(fcss,/grid-template-columns:1fr/)
   assert.doesNotMatch(selector,/businessValueStrip|businessPriceLine|businessSelfChecks/)
 })
 
-test('business self-checks are replaced by visible topic clarification and a 3+3 catalog',()=>{
+test('business self-checks are replaced by a collapsed service filter and 3+3 catalog',()=>{
   const selector=read('components/topic-journey-selector.tsx')
   const browser=read('components/business-service-browser.tsx')
   const css=read('components/business-service-browser.module.css')
-  assert.match(selector,/journey\.id === 'business' \? <BusinessServiceBrowser locale=\{language\}/)
+  assert.match(selector,/journey\.id === 'business' \? <BusinessServiceBrowser locale=\{language\}\/?> : assessmentSections/)
   assert.equal(selector.split('<BusinessServiceBrowser').length-1,1)
   assert.match(browser,/data-business-service-filter/)
-  assert.match(browser,/id="business-topic-filter"/)
-  assert.match(browser,/data-business-follow-up/)
+  assert.match(browser,/open=\{filterOpen\}/)
   assert.match(browser,/const \[visibleCount,setVisibleCount\] = useState\(3\)/)
   assert.match(browser,/filtered\.slice\(0,visibleCount\)/)
   assert.match(browser,/setVisibleCount\(count=>count\+3\)/)
@@ -45,28 +43,20 @@ test('business self-checks are replaced by visible topic clarification and a 3+3
   assert.doesNotMatch(browser,/fetch\(|localStorage|sessionStorage|sendMessage/)
 })
 
-test('business lead form follows service catalog before genuine client video proof and free 90-day course',()=>{
-  const route=read('app/[locale]/explore/[theme]/page.tsx')
-  const selector=read('components/topic-journey-selector.tsx')
-  const catalogAt=selector.indexOf('<BusinessServiceBrowser locale={language}')
-  const quizAt=selector.indexOf('<BusinessConsultationFinder locale={language}')
-  assert.ok(quizAt>=0 && catalogAt>quizAt)
-  const main=route.indexOf('<TopicJourneySelector locale=')
-  const form=route.indexOf('<BusinessWebsiteEnquiry locale=')
-  const testimonials=route.indexOf('<BusinessTestimonials locale=')
-  const course=route.indexOf('data-business-free-90-day-plan')
-  assert.ok(main>=0 && form>main && testimonials>form && course>testimonials)
-  assert.equal(route.split('<BusinessWebsiteEnquiry').length-1,1)
+test('the public Business topics route to one current consultation entry', () => {
+  const route = read('app/[locale]/explore/[theme]/page.tsx')
+  const direction = read('components/direction-offers.tsx')
+  const landing = read('components/business-consulting-landing.tsx')
+  assert.match(route, /isDirection \? <>\s*<DirectionOffers/)
+  assert.match(route, /<DirectionExtras/)
+  assert.match(direction, /business: 'business-consulting'/)
+  assert.equal(landing.split('<BusinessWebsiteEnquiry').length - 1, 1)
+  assert.ok(landing.indexOf('id="business-offers"') < landing.indexOf('<BusinessWebsiteEnquiry'))
 })
 
-test('Business landing shows only pre-existing, ID-matched authentic client video testimonials',()=>{
-  const route=read('app/[locale]/explore/[theme]/page.tsx')
+test('the approved Business testimonial component uses only original archive videos',()=>{
   const proof=read('components/business-testimonials.tsx')
   const testimonials=read('components/personal-testimonials.tsx')
-  assert.match(route,/theme === 'business'\s*\? <BusinessTestimonials locale=\{locale as PublicLocale\}\/>/)
-  assert.match(route,/: <TopicGrowthGuide theme=\{theme\}/)
-  assert.match(route,/theme === 'business' && <div/)
-  assert.match(route,/<BusinessWebsiteEnquiry locale=/)
   assert.match(proof,/<SiteVideoPlayer/)
   assert.match(proof,/compact minimal/)
   assert.match(proof,/testimonial-posters/)

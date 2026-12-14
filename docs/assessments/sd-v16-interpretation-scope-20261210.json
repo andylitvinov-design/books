@@ -1,0 +1,420 @@
+{
+  "schema": "hh-interpretation-exact-scope.v1",
+  "reviewRevision": "2026-12-10.v2",
+  "targetInterpretationVersion": "2026-10-17.v3",
+  "entries": [
+    {
+      "id": "d1ca04ed-56f1-8ad1-aa0a-9bf23d481c47",
+      "contentHash": "sha256:cc700bd27a4eba370e5ac9925bd3469b87fe929577be84849d20f48658c7b462",
+      "definitionKey": "brcs",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "a4b6a1c9-78de-4c57-a98b-52dd2e9f8190",
+      "contentHash": "sha256:d71fbd1aa17fb30ec4481dd81b51114255931f1618c9c4a5e7887b9cec0d0e22",
+      "definitionKey": "brief-maia-2",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "bae35038-a0ad-874b-8c5a-137beeda1829",
+      "contentHash": "sha256:1b3ffdbd8ea69abb99b783b77fd9280c268b7ad26fea79c9626f06e7ae76e626",
+      "definitionKey": "cbi-personal",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "73cfcc3d-3c94-8ef6-a2b3-63c99ae470f8",
+      "contentHash": "sha256:f4539c7b3e16867b082363c2bf04e701c61c21298cd33a6d78865848495d0cfa",
+      "definitionKey": "cdc-healthy-days-symptoms",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "ff10d904-3861-8034-b981-4e9472fffdb0",
+      "contentHash": "sha256:b00d8616d965aeb5e3641a35613d8fcf11894afa43a9344bd4fa13aac72f03e8",
+      "definitionKey": "cdc-hrqol-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "6b3e1ac6-397d-48a9-bfcd-29afec6f0410",
+      "contentHash": "sha256:77ecb7aa044ba29f753c1feb59a1792d9286007cccbcc0baede46413b0842406",
+      "definitionKey": "gse-10",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "b6d07db1-5eb0-8008-b0f8-9996aa3e1e15",
+      "contentHash": "sha256:25369cddd0c52d8f07e4e3ab94e21d5695fa6983d7935b0cda56994e50725528",
+      "definitionKey": "gse-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "8be9c7c3-f82b-440c-b3fb-073075fc5d08",
+      "contentHash": "sha256:0670dba0d23a348ff0b7d66dd5312c3a41ffcc2ed6ffeae42bab182432808b9b",
+      "definitionKey": "ipip-aspect-assertiveness-10",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "a273eded-a503-896a-be5b-1c2db5d1ee2a",
+      "contentHash": "sha256:b4c44ca72a5c8c2cda7ffaad3112fe7a6591814685d583a879c8ca28f6ed4dac",
+      "definitionKey": "ipip-aspect-assertiveness-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "ff188d3b-8998-5788-a1d0-32856f5b1a25",
+      "contentHash": "sha256:f8fa824e783e1c2a47bc5d24f32d53255f44575bed13ac3655fba7fa38fb23a2",
+      "definitionKey": "ipip-aspect-industriousness-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "4f5d817a-2425-803d-a880-87cbd68ae533",
+      "contentHash": "sha256:1e6de8d0e72c7186826274bf8a37a506329553c546f772cf285a02b701223836",
+      "definitionKey": "ipip-aspect-openness-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "3578e5b0-bb86-5932-aaa8-7a8dc5c8b0db",
+      "contentHash": "sha256:a2e6037e3b2a5efb0c4b4ee877628b6949081abf7da264c21744a6fdfca6ce6c",
+      "definitionKey": "ipip-aspect-orderliness-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "30357976-8afe-8699-b617-7a8dec2271fc",
+      "contentHash": "sha256:3117471343ec62cc5b1e2a589be2962d592a2a8f95bc8c925195f41da61bcf9f",
+      "definitionKey": "ipip-aspect-withdrawal-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "6b7d9034-3af3-5422-aae0-cfc7a8b47944",
+      "contentHash": "sha256:12b6d2b60e762233571018678693a61b644ca9328f488f932a224e9928559e51",
+      "definitionKey": "ipip-attending-to-emotions-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "13deba1e-e350-5593-85c7-30f2c9815cbd",
+      "contentHash": "sha256:85ba815ae4a2a57da10a5fbf0136fc0bbfbe0e5a32fc3011fe8ef0a34003d35b",
+      "definitionKey": "ipip-emotion-decision-making-9",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "50adcf87-68a4-800a-8bff-42750cf74ede",
+      "contentHash": "sha256:ec2a5de5d0f0985ee5ca8d5278fe82fafd6c370ba6972260f220ade696c6d445",
+      "definitionKey": "ipip-emotion-decision-making-9",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "608dce45-8984-51bc-9f1d-5dc8aa9eac8e",
+      "contentHash": "sha256:e8661dad68762e77e466943ab40231675c2447a6872176063c3a74165067558f",
+      "definitionKey": "ipip-empathic-concern-10",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "263a9420-6125-58bd-ad30-6d06c9ab23e4",
+      "contentHash": "sha256:9b7bc3c7dcba0ad975c3ba0c050b04cd653593e628a00f8071000ed12acbb2ff",
+      "definitionKey": "ipip-empathic-concern-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "7b4be9f3-7473-59e1-9d82-39aff2d669ac",
+      "contentHash": "sha256:a26750f12dabfba9f5b74ea815c56b75982e8cfac3c11d49d288b670935cb68a",
+      "definitionKey": "ipip-ipc-32",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "ca341a6d-21b7-583e-afcc-d40c9ed954ba",
+      "contentHash": "sha256:e8ba2480a0d2dd84b331d171022122f173fe3bd282000fe9fbb9065390b2411e",
+      "definitionKey": "ipip-ipc-32",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "386cf491-f3a9-5a6d-aaa3-46b2becc5cca",
+      "contentHash": "sha256:cf134b9efc14f96cd8f2cf9d48ff4efd3c09eedbc6ad83293167b5f69979cc70",
+      "definitionKey": "ipip-locus-of-control-internality-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "f9fdddca-f742-80ec-92e7-67ecce6b55c8",
+      "contentHash": "sha256:c8e183cb9511c27fa708e39ae1ec2399320ebdfdf8debc4773b6b74d02dbe56f",
+      "definitionKey": "ipip-locus-of-control-powerful-others-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "a8b0f673-7efe-8c1a-b3de-f3bc0bbb272b",
+      "contentHash": "sha256:eb82540b68df61e8375c3f082b5f894eda8405059c096f4581c3d120d495e784",
+      "definitionKey": "ipip-negative-expressivity-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "dafc0315-5356-4f91-b3a7-10242929e588",
+      "contentHash": "sha256:015d95f0fd7e1a7657913c6b29db98823ae954d47c61dbd5002d37e259f0c5be",
+      "definitionKey": "ipip-neo120-a1-trust-4",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "2c438806-46cc-5ea3-abab-1c6ba6346338",
+      "contentHash": "sha256:a0281265e6dce063d1e6d602433f78c450f6f694ed9d156b9d3d6b8574dd9637",
+      "definitionKey": "ipip-neo120-a1-trust-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "3c9c7617-f08c-4d9b-ba77-f7620826834f",
+      "contentHash": "sha256:1b0e49db6307ec09da7972fadafe079296a46e012949ea70d3ba2a64baf683ce",
+      "definitionKey": "ipip-neo120-c3-dutifulness-4",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "99cbed8e-bafe-5dcc-a4b3-1e96265c2592",
+      "contentHash": "sha256:fed0adb06db6d5e2546038a4b4479f36e0610d09d414f919b08559375b322bf3",
+      "definitionKey": "ipip-neo120-c3-dutifulness-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "d9cc6c57-7d74-4bd2-a6b0-fdf60bcb8854",
+      "contentHash": "sha256:ab068520ca055925759af636cd40039cafed6004b2891cf67a18cb9f3ae92a08",
+      "definitionKey": "ipip-neo120-c4-achievement-striving-4",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "59b971e3-a7ba-5e93-a7a8-bdc7b6a226af",
+      "contentHash": "sha256:3722cbbe141b951f18be975bbaf54a95818ea1ddde001dc12fefd78d4422ba8a",
+      "definitionKey": "ipip-neo120-c4-achievement-striving-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "fb005b63-652d-4ac2-bf42-a83315431eb2",
+      "contentHash": "sha256:66dc3e501b6ef9a8024a3e8c36418b3bcb62b7223221e2c0d0140643b937f8bc",
+      "definitionKey": "ipip-neo120-c5-self-discipline-4",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "b843ed57-f053-50f8-a345-9be9486a502e",
+      "contentHash": "sha256:83162bcd9a3d27b393005720a426169a83d76bd7cafbf8536629d92b49f9c014",
+      "definitionKey": "ipip-neo120-c5-self-discipline-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "529b9a96-f759-4e7c-8b2f-8a3b9c9323d0",
+      "contentHash": "sha256:b92897c2cde20a06bc0d2866ff957c8d1b0d2f5570094a7d6c6eb32c2c611f06",
+      "definitionKey": "ipip-neo120-c6-cautiousness-4",
+      "instrumentLocale": "en",
+      "tier": "A"
+    },
+    {
+      "id": "c4be6b82-a3be-5c3a-aedf-52a55fde50ce",
+      "contentHash": "sha256:feded673eda8a074e11f69ec117d6520a1abe09cb762626fd2928d9625f6bb4c",
+      "definitionKey": "ipip-neo120-c6-cautiousness-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "d2fb5cb9-3ea6-5a17-aa62-1f053f6f0768",
+      "contentHash": "sha256:bb2cef909e5ca78a5cb40b8c63831f6d51c47ba4ac958947b35bb16973b2cd01",
+      "definitionKey": "ipip-optimism-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "725f094d-a842-8f3d-b13d-8f069f12207d",
+      "contentHash": "sha256:4fb0e69d6ccd13375ee21916ae1300ebc811b67a9bdf2f5b09a6410dcaf00711",
+      "definitionKey": "ipip-positive-expressivity-9",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "5786b2f6-2421-84c7-b7f2-bd3c12213587",
+      "contentHash": "sha256:59d9be79d5708466e199649889c329049bd426308634ce5bb3d79a4e6af0d84e",
+      "definitionKey": "ipip-via-r-bravery-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "318f60e7-e25f-83e9-89d3-27ec93f92128",
+      "contentHash": "sha256:72f865c502c69c68da8ab2b30bbf87635dd5d61a23ab2d1cdb2cd196b115043d",
+      "definitionKey": "ipip-via-r-capacity-for-love-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "8f4e8a19-0491-50d8-acf0-0b192083c087",
+      "contentHash": "sha256:cced5e3edd2087ed6e878e937855cccc0f006bdb92a3dde50023a6d5839f580f",
+      "definitionKey": "ipip-via-r-creativity-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "62047ab8-2621-5e40-aa07-58a94263213a",
+      "contentHash": "sha256:243c5450ea27c9e05e9d4c8a121f10a6a291fcc2774ebb3b2b058aa57a038aac",
+      "definitionKey": "ipip-via-r-curiosity-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "c5c66f4b-c397-87e7-80ba-b158386a5fa2",
+      "contentHash": "sha256:963465e01da8994bc8b95029f091fec328f1a37aba5682a1ca8d0693cb78cda8",
+      "definitionKey": "ipip-via-r-fairness-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "826443fc-9e18-8894-b7b5-4b934c09e486",
+      "contentHash": "sha256:385669b6a4de09610dd425b1cb8423645c6b4f35b14adbe0ca735c47c75fde82",
+      "definitionKey": "ipip-via-r-forgiveness-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "31d89a46-c880-8d89-853b-b88b149e9ceb",
+      "contentHash": "sha256:36e6f7bb082e3b2da60012090662b69525d9f0c6f6c745cc8fe0e1acd2b3cecd",
+      "definitionKey": "ipip-via-r-honesty-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "edf55e35-ea6d-5d46-a63e-72d1eddb8c14",
+      "contentHash": "sha256:34ee8522b09e302fdd387bbd2e92bcc3cb3ce316a9bb937841a8d8f756b615b5",
+      "definitionKey": "ipip-via-r-judgment-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "9493d11c-9514-50a8-a7f9-f5f065c788ba",
+      "contentHash": "sha256:410e76ea6df22e97c34ecb3bb1ea03ec8bc568d94b15f3aea8d7c220e650a993",
+      "definitionKey": "ipip-via-r-love-of-learning-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "e93732ba-dbeb-50cb-a1f6-f02cd0979ff9",
+      "contentHash": "sha256:b260f8ab4fc3d974e81b063b58e28258d7039fc0f6d110598387bb57c0a1db93",
+      "definitionKey": "ipip-via-r-perseverance-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "83c59812-f20f-859e-8936-9526a115ac4f",
+      "contentHash": "sha256:b11c6419fe1686eb33a2d8f5a6eab3005c6bac63f0052cbdda4280e433e35441",
+      "definitionKey": "ipip-via-r-perspective-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "542fef80-b3d6-8076-82e5-8013fa2e7c4c",
+      "contentHash": "sha256:1974123ab8193e6d16bbf4510a27753100e721e52f3039f1b87d53e0abbfcb81",
+      "definitionKey": "ipip-via-r-self-regulation-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "2ea9404a-7749-809e-a831-aaf056f5c699",
+      "contentHash": "sha256:5d5bf97cd40a6879f15a26ffdb0a1193843cf328796186c477f3f198b1172db6",
+      "definitionKey": "ipip-via-r-social-intelligence-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "2a75a125-7102-58db-ade1-cd3b3c20ccdc",
+      "contentHash": "sha256:2b4691f1028b64ff98ecc2a62e1f151e808e82ece55ec9995f3abf1fe10c5d16",
+      "definitionKey": "ipip-via-r-teamwork-4",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "38f0768b-075f-5c80-a0a3-a55d46fd6200",
+      "contentHash": "sha256:74a4ece80f7d209a9510e8b2a0ae70ceb09f9763c7f1f00b38c8aa51e9a80e5c",
+      "definitionKey": "mini-ipip-20",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "7ce5512e-89bb-823a-a2f6-358e34594c2b",
+      "contentHash": "sha256:b90ea7fbdfdc61124b84dce93a213ffc0a9b4f4449bbfbfa9fe354c1661bd11a",
+      "definitionKey": "phq-15",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "1fc59a4c-e6b2-5e19-a5e5-9768b696c97c",
+      "contentHash": "sha256:ac0ac1d4f8ff64898828002e84a77fe13788902783bb0ed0a07f84b0e784e227",
+      "definitionKey": "phq-9",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "0e0dcb60-c959-5e7b-a970-f2258503fd9c",
+      "contentHash": "sha256:d41ab7050c5df999fa90a205aeca4da275912b8993dcc0b757de557b9674f816",
+      "definitionKey": "rses-10",
+      "instrumentLocale": "ru",
+      "tier": "A"
+    },
+    {
+      "id": "8c947960-add8-48c8-bc52-6fb11bd65875",
+      "contentHash": "sha256:777caa38c85752e262ca368b11a1991a312658dad938b28ba8b64b61e8ba6b74",
+      "definitionKey": "ipip-neo120-e3-assertiveness-4",
+      "instrumentLocale": "en",
+      "tier": "B"
+    },
+    {
+      "id": "188950f7-370c-5013-a693-587033c0a4b4",
+      "contentHash": "sha256:17032896446f059d3120f98a4c1ed68253feba1be3c9c15c91b99dc98f2b9f34",
+      "definitionKey": "ipip-neo120-e3-assertiveness-4",
+      "instrumentLocale": "ru",
+      "tier": "B"
+    },
+    {
+      "id": "eea5bd21-9620-5fd6-bc2a-9809e590fbd2",
+      "contentHash": "sha256:3f6e099c8027c79bc1fe1d8d46910d0f56c63ed08989714e984d04addde8b282",
+      "definitionKey": "ipip-responsive-distress-10",
+      "instrumentLocale": "en",
+      "tier": "B"
+    },
+    {
+      "id": "74f6931b-3902-5d9d-a993-4be2c3d6be87",
+      "contentHash": "sha256:785595f17c54e0aba3dc7d7d70f5428e88934bc99861d1078d2aae83dc14065a",
+      "definitionKey": "ipip-responsive-distress-10",
+      "instrumentLocale": "ru",
+      "tier": "B"
+    },
+    {
+      "id": "00089afb-3905-5e84-8efb-f0566342aff5",
+      "contentHash": "sha256:191b04f9610931d98dab5270fc733c687a8bd05c5cc21cf052ce5e952397538c",
+      "definitionKey": "ipip-responsive-joy-10",
+      "instrumentLocale": "en",
+      "tier": "B"
+    },
+    {
+      "id": "2c39cd4a-9259-5f40-ad8f-64557f15ffbf",
+      "contentHash": "sha256:a392073e57832a285463c1274d1b121f64caeaf95d56956efb53d04fe9c5d5cb",
+      "definitionKey": "ipip-via-r-zest-4",
+      "instrumentLocale": "ru",
+      "tier": "B"
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+{
+  "schema": "HH_PERSONAL_COACHING_FORCE_RLS_SOURCE_REPAIR_V1",
+  "recordedAt": "2026-12-01 17:38:00 UTC",
+  "repository": "andylitvinov-design/books",
+  "pullRequest": 6026,
+  "base": {
+    "commit": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+    "tree": "2ef694dc6a347b180c38cc1eacadb70412634c1a"
+  },
+  "authority": {
+    "ownerCoordination": "https://github.com/andylitvinov-design/books/pull/6026#issuecomment-7318688619",
+    "decision": "Retain FORCE RLS for all four tables; prepare a separate additive migration and actual encrypted owner/cross-owner CRUD/service/cascade tests.",
+    "sourceWriter": "Programs remains sole PR source/ref writer; this is an unreferenced immutable handoff.",
+    "sourceLeaseComment": 7309481873,
+    "sourceLeaseExpiresAt": "2026-12-01T17:55:00Z"
+  },
+  "supersession": {
+    "priorEvidenceCommit": "93e9dbcdd5fa102bfe41535ee8bb2d3da2e58b30",
+    "priorEvidenceBlob": "0c13e09679a8e526bdc97550a7f3a5148ee6ca01",
+    "excludedHelperProposal": "4f06eaea460fde9f384645e93d8dd5a6cda2cfbc",
+    "reason": "The earlier fixture-only exception for Personal FORCE is superseded, not integrated. Its added ACL/nonowner/ciphertext/ledger checks are retained and strengthened, with the original unconditional four-table FORCE assertion."
+  },
+  "migration": {
+    "path": "supabase/migrations/20261201173000_hh_personal_coaching_force_rls.sql",
+    "blob": "957003721ecc6ede5cd7ed5570a2e3a977b2eeb6",
+    "bytes": 351,
+    "source": "-- Holistic House: enforce the existing Personal Coaching owner RLS contract.\n-- Policies, grants and encrypted rows are unchanged. SUPERUSER/BYPASSRLS\n-- roles keep their PostgreSQL bypass; the application backend has neither.\nbegin;\nset local lock_timeout = '5s';\nalter table app_private.personal_coaching_sessions force row level security;\ncommit;\n",
+    "prerequisite": "Existing app_private.personal_coaching_sessions with ENABLE RLS and the historical owner policies/grants. Missing table fails closed.",
+    "catalogEffect": "Only relforcerowsecurity becomes true. Ordinary ALTER lock acquisition is bounded by a transaction-local five-second lock_timeout.",
+    "privilegeLimit": "FORCE does not remove SUPERUSER or BYPASSRLS. Production postgres is NOSUPER/BYPASSRLS; that operator remains privileged.",
+    "productionApplied": false,
+    "canonicalHistoryRegistered": false
+  },
+  "immutableHistorical": {
+    "path": "supabase/migrations/20261023183700_hh_personal_coaching_sessions.sql",
+    "blob": "bc6a892277841c452f4174f77e1dacea59b3a18b",
+    "changed": false,
+    "historyQualification": "Production readback found no history row for this historical version. The existing table matches this source; no history repair is proposed here."
+  },
+  "productionReadOnlyEvidence": {
+    "commit": "b984b02dfc78ad07bb0262df72effd167deebdfa",
+    "blob": "9f62c9f00d6906218d4b8870420ac07f46570b45",
+    "observedAt": "2026-12-01T17:32:40.400152+00:00",
+    "tableRls": true,
+    "tableForce": false,
+    "backend": {
+      "owner": false,
+      "ownerMember": false,
+      "super": false,
+      "bypass": false,
+      "login": false,
+      "crud": true
+    },
+    "serviceRole": {
+      "bypass": true,
+      "crud": false
+    },
+    "anonAuthenticatedCrud": false,
+    "policies": 4,
+    "userTriggers": 0,
+    "matchingLiteralOrDirectDependentFunctions": 0,
+    "searchLimit": "Dynamic SQL or external background behavior is not excluded exhaustively by a catalog query.",
+    "customerRowsRead": 0
+  },
+  "independentCompatibilityReview": {
+    "commit": "7d8ef8e34355cdf5f71bf409776ce01653793c8a",
+    "blob": "66ea9dc0f7409b7a09077990a758fa540bd310a7",
+    "conclusion": "No identified source compatibility blocker. Backend role/JWT policy enforcement remains; PostgreSQL referential-integrity cascade uses its narrowly scoped SECURITY_NOFORCE_RLS mechanism.",
+    "notNativePgAcceptance": true
+  },
+  "files": [
+    {
+      "path": "supabase/migrations/20261201173000_hh_personal_coaching_force_rls.sql",
+      "before": null,
+      "after": "957003721ecc6ede5cd7ed5570a2e3a977b2eeb6",
+      "characters": 351,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/helpers/coach-free-live-exclusions-postgres.mjs",
+      "before": "c59cbcca711cb3d664e86da84421e79e71348bf1",
+      "after": "ccc62971d6f54f3eaaef3949d7e32c59e1ab9c01",
+      "characters": 17723,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/client-memory-postgres.integration.mjs",
+      "before": "e8beb882a83983999e9bc9974ea881089e9a0358",
+      "after": "d37cb99490d160e53a9ae5ffb8cc7046ec98ec5d",
+      "characters": 57063,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/personal-coaching-rls-isolated.integration.mjs",
+      "before": "b3f12a85260fde90e274b86ce075e48f44aa26c1",
+      "after": "8574a70c11160e80d03884697460aa7e9311a097",
+      "characters": 45999,
+      "mode": "100644"
+    }
+  ],
+  "nativeWiring": {
+    "canonicalMemory": {
+      "path": "tests/client-memory-postgres.integration.mjs",
+      "guardUnchanged": true,
+      "apply": "Exact new SQL immediately after the unchanged historical Personal CREATE migration.",
+      "helper": "Existing one verifyCoachFreeLiveExclusions invocation remains exactly once."
+    },
+    "standalonePersonal": {
+      "path": "tests/personal-coaching-rls-isolated.integration.mjs",
+      "guardUnchanged": true,
+      "apply": "Exact new SQL after historical CREATE, then one intentional idempotency replay with a nonempty stored row.",
+      "retained": "All existing owner/cross-owner INSERT/SELECT/UPDATE/DELETE, reassignment denial, inactive-account denial, real encrypted service/S00/revision/row-lock tests remain."
+    },
+    "newWorkflow": false,
+    "newRunner": false,
+    "newPackageScript": false
+  },
+  "addedOrRetainedProof": {
+    "allFourForce": [
+      "coach_express_claims",
+      "coach_express_relay_sessions",
+      "coaching_free_allowance_leases",
+      "personal_coaching_sessions"
+    ],
+    "backend": "Actual transaction role is hh_app_backend, nonowner/nonmember, NOSUPER/NOBYPASS/NOLOGIN; PUBLIC/anon/authenticated have no CRUD grants.",
+    "crossOwner": "SELECT zero, UPDATE zero, DELETE zero, valid foreign-account INSERT denied with 42501; ciphertext/revision/timestamps unchanged.",
+    "service": "Fresh synthetic owner: denied missing S00 does not insert; genuine S00 start creates encrypted row; read decrypts exact state; validated topic answer updates once; unconfirmed delete preserves row; explicit confirmed delete removes it.",
+    "cascade": "A fresh encrypted service row under the same synthetic owner is removed by actual app.accounts DELETE CASCADE; another owner remains unchanged.",
+    "allowance": "Owner CRUD, denied writes and cascade do not read/reserve/debit the Gemini Live Free ledger; existing exhausted owner rows and the fresh owner's empty ledger remain exact.",
+    "additive": "Standalone metadata snapshot verifies only FORCE changes; owner/ACL/policies/rows exact. Nonempty reapply is idempotent."
+  },
+  "verification": {
+    "syntax": [
+      {
+        "path": "tests/helpers/coach-free-live-exclusions-postgres.mjs",
+        "portableV8Syntax": true
+      },
+      {
+        "path": "tests/client-memory-postgres.integration.mjs",
+        "portableV8Syntax": true
+      },
+      {
+        "path": "tests/personal-coaching-rls-isolated.integration.mjs",
+        "portableV8Syntax": true
+      }
+    ],
+    "sqlStatements": [
+      "begin",
+      "set local lock_timeout = '5s'",
+      "alter table app_private.personal_coaching_sessions force row level security",
+      "commit"
+    ],
+    "historicalImmutable": true,
+    "reverseExact": {
+      "canonicalMemory": true,
+      "standalonePersonal": true
+    },
+    "nativePg": "PENDING",
+    "blobReadbacks": [
+      {
+        "path": "supabase/migrations/20261201173000_hh_personal_coaching_force_rls.sql",
+        "sha": "957003721ecc6ede5cd7ed5570a2e3a977b2eeb6",
+        "readback": true
+      },
+      {
+        "path": "tests/helpers/coach-free-live-exclusions-postgres.mjs",
+        "sha": "ccc62971d6f54f3eaaef3949d7e32c59e1ab9c01",
+        "readback": true
+      },
+      {
+        "path": "tests/client-memory-postgres.integration.mjs",
+        "sha": "d37cb99490d160e53a9ae5ffb8cc7046ec98ec5d",
+        "readback": true
+      },
+      {
+        "path": "tests/personal-coaching-rls-isolated.integration.mjs",
+        "sha": "8574a70c11160e80d03884697460aa7e9311a097",
+        "readback": true
+      }
+    ],
+    "nativeNodeSyntax": "NOT_EXECUTED_EXECUTOR_UNAVAILABLE",
+    "actualPostgres": "PENDING_MANDATORY_NATIVE_CI",
+    "fullTypesBuildBrowser": "PENDING_COHERENT_CANDIDATE_CI"
+  },
+  "previousNative": {
+    "run": 46696559758,
+    "job": 142818406777,
+    "canonicalMemory": {
+      "tests": 27,
+      "pass": 24,
+      "fail": 3,
+      "skip": 0,
+      "status": "FAIL"
+    },
+    "standaloneAllowance17Blocks": "PASS at 2026-12-01T16:55:32.612Z",
+    "standalonePersonal": "SKIPPED after canonical Memory failure; not accepted",
+    "sourceCause": "The old helper required FORCE while unchanged canonical CREATE and actual production have only ENABLE. This candidate strengthens the actual schema contract rather than exempting the assertion."
+  },
+  "pendingMigrations": [
+    {
+      "path": "supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql",
+      "blob": "0289b982fed405707d3738e6151acfe6beeeb3fb",
+      "changed": false
+    },
+    {
+      "path": "supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql",
+      "blob": "1321f919ef398cef58ad605c4475c9dd5dd95457",
+      "changed": false
+    },
+    {
+      "path": "supabase/migrations/20261130183359_protocol_template_registry.sql",
+      "blob": "90f256f1f5ff75130760c25fd5ae24f35da1a245",
+      "changed": false
+    },
+    {
+      "path": "supabase/migrations/20261201000001_protocol_template_run_bindings.sql",
+      "blob": "ba3f4e1580c11dfefb91b33608ed5c3235394758",
+      "changed": false
+    },
+    {
+      "path": "supabase/migrations/20261201173000_hh_personal_coaching_force_rls.sql",
+      "blob": "957003721ecc6ede5cd7ed5570a2e3a977b2eeb6",
+      "added": true
+    }
+  ],
+  "unchangedScope": {
+    "seedInputs": 68,
+    "oldAllowanceFixture": "c6496871b57b5e8b534f109865164dd98e63f35f",
+    "applicationRuntime": true,
+    "policyGrants": true,
+    "providerFlags": true,
+    "providerCalls": 0,
+    "productionDdl": 0,
+    "refUpdates": 0,
+    "ciDispatchRerun": 0,
+    "deployment": 0
+  },
+  "remaining": "Protected exact-HEAD native PostgreSQL/CI must pass before merge or production DDL. No native or LIVE acceptance is claimed for this prepared source."
+}

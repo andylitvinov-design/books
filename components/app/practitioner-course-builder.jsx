@@ -2,16 +2,18 @@
 import {useEffect,useRef,useState} from 'react'
 import {createClient} from '@supabase/supabase-js'
 import {preparePhoto} from '@/components/session-photo-uploader'
+import {normalizePhoneAudioFile} from '@/lib/clients/phone-audio-file'
+import {canProxyOwnerAudio} from '@/lib/clients/owner-audio-upload'
 import {BookOpen,Image as ImageIcon,Headphones,Film,Link2,Plus,ArrowUp,ArrowDown,Trash2,Share2,Save,Eye,Globe2,Download,ExternalLink,ChevronRight,Copy,LockKeyhole,MessageCircleQuestion,AlignLeft,Pencil,X} from 'lucide-react'
 import CourseSlideRecorder from './course-slide-recorder'
 import styles from './practitioner-course-builder.module.css'
 
 const translations={
- en:{advancedActions:'Other actions',startTitle:'What would you like to teach?',startHint:'Name your course. We will add its first lesson screen automatically.',startExample:'e.g. Five steps to everyday calm',createNow:'Create course and first slide',cancel:'Cancel',myCourses:'My courses',stepName:'Name',stepBuild:'Build',stepPublish:'Publish',moreSettings:'Description and language',nextScreen:'Next screen',addNext:'Add next screen',slideHint:'One useful idea per screen. Choose text, a photo, audio or video.',previewSlide:'Preview this screen',hideSlidePreview:'Hide preview',duplicate:'Duplicate screen',untitled:'Untitled screen',enterTitle:'Enter a course title first.',emptyScreen:'Add text or a title to this screen before publishing.',missingFile:'Upload media or add a video link before publishing.',ready:'Ready to review and publish. Only published courses are public.',notReady:'To publish:',discard:'Discard your unsaved changes?',intro:'Start with a name. You can add more lessons, media and description later.',createError:'Could not create the course.',heading:'Course editor',sub:'Create lessons with text, photos, audio, video or links. Drafts stay private.',unavailable:'The new course library could not be loaded. Your other materials are safe.',retry:'Try again',
+ en:{advancedActions:'Other actions',startTitle:'What would you like to teach?',startHint:'Name your course. We will add its first lesson screen automatically.',startExample:'e.g. Five steps to everyday calm',createNow:'Create course and first slide',cancel:'Cancel',myCourses:'My courses',stepName:'Name',stepBuild:'Build',stepPublish:'Publish',moreSettings:'Description and language',nextScreen:'Next screen',addNext:'Add next screen',slideHint:'One useful idea per screen. Choose text, a photo, audio or video.',previewSlide:'Preview this screen',hideSlidePreview:'Hide preview',duplicate:'Duplicate screen',untitled:'Untitled screen',enterTitle:'Enter a course title first.',emptyScreen:'Add text or a title to this screen before publishing.',missingFile:'Upload media or add a video link before publishing.',missingVideo:'Add at least one video file or a YouTube/Vimeo lesson before publishing.',ready:'Ready to review and publish. Only published courses are public.',notReady:'To publish:',discard:'Discard your unsaved changes?',intro:'Start with a name. You can add more lessons, media and description later.',createError:'Could not create the course.',heading:'Course editor',sub:'Create lessons with text, photos, audio, video or links. Drafts stay private.',unavailable:'The new course library could not be loaded. Your other materials are safe.',retry:'Try again',
  new:'New course',name:'Course title',summary:'Short description',lang:'Language',slides:'Slides',add:'Add slide',slideTitle:'Slide title',body:'Text / instructions',type:'Content type',text:'Text',image:'Photo',audio:'Audio',video:'Video file',embed:'YouTube / Vimeo',link:'Video link',upload:'Upload file',uploading:'Uploading…',private:'Private until published',save:'Save draft',saving:'Saving…',publish:'Publish course',republish:'Update published course',hide:'Unpublish',delete:'Archive',published:'Published',draft:'Draft',unsaved:'Unsaved changes',saved:'Saved on server',limit:'Photo 4 MB · audio 20 MB · video 25 MB. No autoplay.',share:'Share course',copied:'Link copied',preview:'Preview course',confirm:'Publish these slides to anyone with the link and in the public course search? Confirm you own the content rights and there is no client data.',remove:'Archive this course? Published course will disappear from search and shared links.',empty:'No courses yet. Create the first one.',select:'Choose a course',choose:'Choose a slide',up:'Up',down:'Down',removeSlide:'Remove slide',error:'Could not save changes',rev:'The course changed elsewhere. Reload to edit the newest version.',approved:'Your practitioner profile must be approved before publication.',search:'Published courses appear in Academy course search.',fileReady:'File uploaded and verified',photoAlt:'Image on slide',youtubePrep:'Prepare for YouTube (later)',youtubeDownload:'Download original',youtubeUploader:'Open Holistic House YouTube uploader',youtubeStudio:'Open YouTube Studio',youtubeNote:'Your video stays private here. Download a copy first, then choose a channel and explicitly upload it to YouTube. No automatic publishing; do not send private client videos.'},
- ru:{advancedActions:'Дополнительные действия',startTitle:'Чему будет посвящён ваш курс?',startHint:'Назовите курс — первый учебный экран мы добавим автоматически.',startExample:'Например, Пять шагов к спокойствию',createNow:'Создать курс и первый слайд',cancel:'Отмена',myCourses:'Мои курсы',stepName:'Название',stepBuild:'Слайды',stepPublish:'Публикация',moreSettings:'Описание и язык',nextScreen:'Следующий экран',addNext:'Добавить следующий экран',slideHint:'Одна полезная идея на экране. Выберите текст, фото, аудио или видео.',previewSlide:'Посмотреть экран',hideSlidePreview:'Скрыть предпросмотр',duplicate:'Дублировать экран',untitled:'Экран без названия',enterTitle:'Сначала введите название курса.',emptyScreen:'Перед публикацией добавьте текст или заголовок слайда.',missingFile:'Перед публикацией загрузите файл или добавьте ссылку на видео.',ready:'Можно проверить и опубликовать. Черновик пока приватный.',notReady:'Для публикации:',discard:'Отменить несохранённые изменения?',intro:'Начните с названия. Уроки, медиа и описание можно добавить позже.',createError:'Не удалось создать курс.',heading:'Редактор курсов',sub:'Уроки с текстом, фото, аудио, видео или ссылками. Черновики приватны.',unavailable:'Не удалось загрузить новые курсы. Остальные материалы доступны.',retry:'Повторить',
+ ru:{advancedActions:'Дополнительные действия',startTitle:'Чему будет посвящён ваш курс?',startHint:'Назовите курс — первый учебный экран мы добавим автоматически.',startExample:'Например, Пять шагов к спокойствию',createNow:'Создать курс и первый слайд',cancel:'Отмена',myCourses:'Мои курсы',stepName:'Название',stepBuild:'Слайды',stepPublish:'Публикация',moreSettings:'Описание и язык',nextScreen:'Следующий экран',addNext:'Добавить следующий экран',slideHint:'Одна полезная идея на экране. Выберите текст, фото, аудио или видео.',previewSlide:'Посмотреть экран',hideSlidePreview:'Скрыть предпросмотр',duplicate:'Дублировать экран',untitled:'Экран без названия',enterTitle:'Сначала введите название курса.',emptyScreen:'Перед публикацией добавьте текст или заголовок слайда.',missingFile:'Перед публикацией загрузите файл или добавьте ссылку на видео.',missingVideo:'Добавьте минимум один видеоурок: видеофайл или ссылку YouTube/Vimeo.',ready:'Можно проверить и опубликовать. Черновик пока приватный.',notReady:'Для публикации:',discard:'Отменить несохранённые изменения?',intro:'Начните с названия. Уроки, медиа и описание можно добавить позже.',createError:'Не удалось создать курс.',heading:'Редактор курсов',sub:'Уроки с текстом, фото, аудио, видео или ссылками. Черновики приватны.',unavailable:'Не удалось загрузить новые курсы. Остальные материалы доступны.',retry:'Повторить',
  new:'Новый курс',name:'Название курса',summary:'Краткое описание',lang:'Язык',slides:'Слайды',add:'Добавить слайд',slideTitle:'Заголовок слайда',body:'Текст / инструкция',type:'Тип содержимого',text:'Текст',image:'Фото',audio:'Аудио',video:'Видеофайл',embed:'YouTube / Vimeo',link:'Ссылка на видео',upload:'Загрузить файл',uploading:'Загрузка…',private:'Приватно до публикации',save:'Сохранить черновик',saving:'Сохраняем…',publish:'Опубликовать курс',republish:'Обновить публикацию',hide:'Снять с публикации',delete:'Архивировать',published:'Опубликован',draft:'Черновик',unsaved:'Не сохранено',saved:'Сохранено на сервере',limit:'Фото до 4 МБ · аудио до 20 МБ · видео до 25 МБ. Без автозапуска.',share:'Поделиться курсом',copied:'Ссылка скопирована',preview:'Открыть курс',confirm:'Опубликовать материалы для всех по ссылке и в поиске курсов? Подтвердите авторские права и отсутствие данных клиентов.',remove:'Архивировать курс? Публикация и ссылка перестанут работать.',empty:'Пока нет курсов. Создайте первый.',select:'Выберите курс',choose:'Выберите слайд',up:'Вверх',down:'Вниз',removeSlide:'Удалить слайд',error:'Не удалось сохранить',rev:'Курс изменён в другой вкладке. Обновите страницу.',approved:'Для публикации требуется одобренный профиль мастера.',search:'Опубликованные курсы появляются в поиске Академии.',fileReady:'Файл загружен и проверен',photoAlt:'Фото слайда',youtubePrep:'Подготовить для YouTube (позже)',youtubeDownload:'Скачать исходник',youtubeUploader:'Открыть загрузку YouTube',youtubeStudio:'Открыть YouTube Studio',youtubeNote:'Видео пока приватно. Сначала скачайте исходник, затем отдельно выберите канал и подтвердите загрузку в YouTube. Не отправляйте видео клиентов.'},
- es:{advancedActions:'Otras acciones',startTitle:'¿Qué quieres enseñar en este curso?',startHint:'Pon un nombre al curso. Añadiremos automáticamente la primera pantalla.',startExample:'Por ejemplo, Cinco pasos hacia la calma',createNow:'Crear curso y primera pantalla',cancel:'Cancelar',myCourses:'Mis cursos',stepName:'Nombre',stepBuild:'Pantallas',stepPublish:'Publicar',moreSettings:'Descripción e idioma',nextScreen:'Pantalla siguiente',addNext:'Añadir otra pantalla',slideHint:'Una idea útil por pantalla. Elige texto, foto, audio o vídeo.',previewSlide:'Vista previa de la pantalla',hideSlidePreview:'Ocultar vista previa',duplicate:'Duplicar pantalla',untitled:'Pantalla sin título',enterTitle:'Primero escribe el título del curso.',emptyScreen:'Añade texto o un título a la pantalla antes de publicar.',missingFile:'Sube el archivo o añade un enlace de vídeo antes de publicar.',ready:'Listo para revisar y publicar. El borrador sigue privado.',notReady:'Para publicar:',discard:'¿Descartar cambios sin guardar?',intro:'Empieza con un nombre. Añade lecciones, archivos y descripción después.',createError:'No se pudo crear el curso.',heading:'Editor de cursos',sub:'Lecciones con texto, fotos, audio, vídeo o enlaces. Los borradores son privados.',unavailable:'No se pudo cargar la biblioteca de cursos. Los otros materiales siguen disponibles.',retry:'Reintentar',
+ es:{advancedActions:'Otras acciones',startTitle:'¿Qué quieres enseñar en este curso?',startHint:'Pon un nombre al curso. Añadiremos automáticamente la primera pantalla.',startExample:'Por ejemplo, Cinco pasos hacia la calma',createNow:'Crear curso y primera pantalla',cancel:'Cancelar',myCourses:'Mis cursos',stepName:'Nombre',stepBuild:'Pantallas',stepPublish:'Publicar',moreSettings:'Descripción e idioma',nextScreen:'Pantalla siguiente',addNext:'Añadir otra pantalla',slideHint:'Una idea útil por pantalla. Elige texto, foto, audio o vídeo.',previewSlide:'Vista previa de la pantalla',hideSlidePreview:'Ocultar vista previa',duplicate:'Duplicar pantalla',untitled:'Pantalla sin título',enterTitle:'Primero escribe el título del curso.',emptyScreen:'Añade texto o un título a la pantalla antes de publicar.',missingFile:'Sube el archivo o añade un enlace de vídeo antes de publicar.',missingVideo:'Añade al menos un vídeo o enlace de YouTube/Vimeo antes de publicar.',ready:'Listo para revisar y publicar. El borrador sigue privado.',notReady:'Para publicar:',discard:'¿Descartar cambios sin guardar?',intro:'Empieza con un nombre. Añade lecciones, archivos y descripción después.',createError:'No se pudo crear el curso.',heading:'Editor de cursos',sub:'Lecciones con texto, fotos, audio, vídeo o enlaces. Los borradores son privados.',unavailable:'No se pudo cargar la biblioteca de cursos. Los otros materiales siguen disponibles.',retry:'Reintentar',
  new:'Nuevo curso',name:'Título del curso',summary:'Descripción breve',lang:'Idioma',slides:'Diapositivas',add:'Añadir diapositiva',slideTitle:'Título de la diapositiva',body:'Texto / instrucciones',type:'Tipo de contenido',text:'Texto',image:'Foto',audio:'Audio',video:'Archivo de vídeo',embed:'YouTube / Vimeo',link:'Enlace de vídeo',upload:'Subir archivo',uploading:'Subiendo…',private:'Privado hasta publicar',save:'Guardar borrador',saving:'Guardando…',publish:'Publicar curso',republish:'Actualizar curso publicado',hide:'Dejar de publicar',delete:'Archivar',published:'Publicado',draft:'Borrador',unsaved:'Cambios sin guardar',saved:'Guardado en servidor',limit:'Foto 4 MB · audio 20 MB · vídeo 25 MB. Sin reproducción automática.',share:'Compartir curso',copied:'Enlace copiado',preview:'Ver curso',confirm:'¿Publicar para todos con el enlace y en el buscador? Confirma los derechos sobre el material y que no contiene datos de clientes.',remove:'¿Archivar el curso? El enlace dejará de funcionar.',empty:'Aún no hay cursos. Crea el primero.',select:'Elige un curso',choose:'Elige una diapositiva',up:'Subir',down:'Bajar',removeSlide:'Quitar diapositiva',error:'No se pudieron guardar los cambios',rev:'Otro dispositivo ha modificado el curso. Recarga la página.',approved:'Para publicar necesitas un perfil profesional aprobado.',search:'Los cursos publicados aparecen en la búsqueda de la Academia.',fileReady:'Archivo subido y verificado',photoAlt:'Imagen de diapositiva',youtubePrep:'Preparar para YouTube (más tarde)',youtubeDownload:'Descargar original',youtubeUploader:'Abrir cargador de YouTube',youtubeStudio:'Abrir YouTube Studio',youtubeNote:'Este vídeo sigue privado. Descarga el original y sube una copia a un canal de YouTube por separado, con confirmación. Nunca subas vídeos de clientes.'}
 }
 Object.assign(translations.en,{
@@ -55,12 +57,36 @@ const request=async(body,accountId)=>{
  if(!response.ok)throw new Error(data.error||'REQUEST_FAILED')
  return data
 }
-const fileAccept={image:'image/jpeg,image/png,image/webp,image/heic,image/heif',audio:'audio/mpeg,audio/mp4,audio/x-m4a',video:'video/mp4,video/quicktime'}
+const fileAccept={image:'image/jpeg,image/png,image/webp,image/heic,image/heif',audio:'audio/*,.m4a,.mp3,.wav,.wave,.webm,.ogg,.oga,.opus,.flac,.aac',video:'video/mp4,video/quicktime'}
 function href(item){
  return '/'+(item?.published?.locale||item?.draft?.locale||'en')+'/courses/masters/'+item.slug
 }
-export default function PractitionerCourseBuilder({locale='en',accountId=null,searchQuery='',onOpenYoutube=null}){
- const t=translations[locale]||translations.en
+export default function PractitionerCourseBuilder({locale='en',accountId=null,searchQuery='',startCreate=false,meditationType='',onOpenYoutube=null,isOwner=false}){
+ const base=translations[locale]||translations.en
+ const isMeditation=meditationType==='audio'||meditationType==='video'
+ const meditationCopy=locale==='ru'?{
+   heading:meditationType==='audio'?'Аудиомедитация':'Видеомедитация',
+   sub:'Создайте черновик, добавьте запись и опубликуйте после одобрения профиля.',
+   new:'Новая медитация',startTitle:'Как называется ваша медитация?',
+   startHint:meditationType==='audio'?'Сначала название, затем можно записать голос или загрузить аудиофайл.':'Сначала название, затем загрузите видео или добавьте ссылку.',
+   startExample:meditationType==='audio'?'Например, Подкачка солнца':'Например, Полёт к солнцу',
+   createNow:'Создать черновик медитации',
+ }:locale==='es'?{
+   heading:meditationType==='audio'?'Meditación en audio':'Meditación en vídeo',
+   sub:'Crea el borrador, añade la grabación y publica tras la aprobación de tu perfil.',
+   new:'Nueva meditación',startTitle:'¿Cómo se llama tu meditación?',
+   startHint:meditationType==='audio'?'Escribe el título y después graba o sube el audio.':'Escribe el título y después sube un vídeo o añade un enlace.',
+   startExample:meditationType==='audio'?'Por ejemplo, Energía del sol':'Por ejemplo, Vuelo hacia el sol',
+   createNow:'Crear borrador de meditación',
+ }:{
+   heading:meditationType==='audio'?'Audio meditation':'Video meditation',
+   sub:'Create a draft, attach your recording and publish after your profile is approved.',
+   new:'New meditation',startTitle:'What is your meditation called?',
+   startHint:meditationType==='audio'?'Start with a title. Then record your voice or upload audio.':'Start with a title. Then upload a video or add a link.',
+   startExample:meditationType==='audio'?'e.g. A moment of sunshine':'e.g. Flight to the Sun',
+   createNow:'Create meditation draft',
+ }
+ const t=isMeditation?{...base,...meditationCopy}:base
  const api=body=>request(body,accountId)
  const [items,setItems]=useState([])
  const [selected,setSelected]=useState(null)
@@ -84,6 +110,9 @@ export default function PractitionerCourseBuilder({locale='en',accountId=null,se
  const [recording,setRecording]=useState(false)
  const [error,setError]=useState('')
  const [message,setMessage]=useState('')
+ const [libraryAudios,setLibraryAudios]=useState(null)
+ const [librarySelection,setLibrarySelection]=useState('')
+ const [libraryLoading,setLibraryLoading]=useState(false)
  const current=items.find(x=>x.id===selected)
  const active=draft?.slides?.find(x=>x.id===slideId)
  const coverId=active?.coverAssetId||(active?.kind==='image'?active?.assetId:null)
@@ -93,8 +122,10 @@ export default function PractitionerCourseBuilder({locale='en',accountId=null,se
   (['image','audio','video'].includes(slide.kind)&&!slide.assetId)||
   (slide.kind==='embed'&&!String(slide.videoUrl||'').trim()))
  const invalidCta=draft?.slides?.some(slide=>Boolean(slide.ctaLabel?.trim())!==Boolean(slide.ctaUrl?.trim()))
+ const hasVideo=draft?.slides?.some(slide=>(slide.kind==='video'&&Boolean(slide.assetId))||
+  (slide.kind==='embed'&&Boolean(String(slide.videoUrl||'').trim())))
  const publishIssue=!draft?.title?.trim()?t.enterTitle:!draft.slides.length?t.add:unfinishedSlide?
-  (unfinishedSlide.kind==='text'?t.emptyScreen:t.missingFile):invalidCta?t.ctaIncomplete:''
+  (unfinishedSlide.kind==='text'?t.emptyScreen:t.missingFile):invalidCta?t.ctaIncomplete:draft.contentType==='video_meditation'&&!hasVideo?t.missingVideo:''
  const shareHref=current?.status==='published'?href(current):''
  function applyItem(item,{keepSlide=false}={}){
   setItems(list=>[item,...list.filter(x=>x.id!==item.id)])
@@ -107,16 +138,20 @@ export default function PractitionerCourseBuilder({locale='en',accountId=null,se
   let alive=true
   setLoading(true);setLoadFailed(false);setError('')
   setItems([]);setSelected(null);setDraft(null);setSlideId(null);setCreating(false);setListOpen(false);setShowPreview(false)
+  setLibraryAudios(null);setLibrarySelection('')
   api().then(data=>{
    if(!alive)return
    const list=data.items||[]
    setItems(list)
-   setCreating(!list.length)
+   setCreating(Boolean(startCreate)||!list.length)
    if(list.length){setSelected(list[0].id);setDraft(JSON.parse(JSON.stringify(list[0].draft)));setSlideId(list[0].draft?.slides?.[0]?.id||null)}
   }).catch(()=>{if(alive)setLoadFailed(true)})
     .finally(()=>{if(alive)setLoading(false)})
   return ()=>{alive=false}
  },[accountId,retryKey])
+ // A Pro deep link opens the local quick-start form, never creates a course
+ // record until its own explicit authenticated submit.
+ useEffect(()=>{if(startCreate&&!loading&&!loadFailed)setCreating(true)},[startCreate,loading,loadFailed])
  function choose(item){
   if(busy||uploading||recording)return
   if(dirty&&!creating&&!window.confirm(t.discard))return
@@ -193,7 +228,7 @@ export default function PractitionerCourseBuilder({locale='en',accountId=null,se
   if(!title){setError(t.enterTitle);return}
   setBusy(true);setError('');setMessage('')
   try{
-   const course={title,description:'',locale:newLocale,slides:[makeSlide()]}
+   const course={title,description:'',locale:newLocale,contentType:isMeditation?meditationType+'_meditation':'course',slides:[isMeditation?{...makeSlide(),kind:meditationType}:makeSlide()]}
    const {item}=await api({action:'create',course})
    applyItem(item);setMessage(t.saved)
   }catch(e){setError(e.message||t.createError)}
@@ -231,21 +266,62 @@ export default function PractitionerCourseBuilder({locale='en',accountId=null,se
   const slideBefore=active.id,courseBefore=current.id
   const mediaKind=target==='cover'?'image':active.kind
   try{
-   const prepared=mediaKind==='image'?await preparePhoto(file):file
+   const prepared=mediaKind==='image'?await preparePhoto(file):mediaKind==='audio'?normalizePhoneAudioFile(file):file
    const mime=prepared.type.split(';')[0].toLowerCase()
-   if(!Object.keys({image:{'image/jpeg':1,'image/png':1,'image/webp':1},audio:{'audio/mpeg':1,'audio/mp4':1,'audio/x-m4a':1},video:{'video/mp4':1,'video/quicktime':1}}[mediaKind]||{}).includes(mime))throw new Error('MEDIA_TYPE_NOT_ALLOWED')
+   if(!Object.keys({image:{'image/jpeg':1,'image/png':1,'image/webp':1},audio:{'audio/mpeg':1,'audio/mp4':1,'audio/x-m4a':1,'audio/webm':1,'audio/wav':1,'audio/x-wav':1,'audio/ogg':1,'audio/flac':1,'audio/aac':1},video:{'video/mp4':1,'video/quicktime':1}}[mediaKind]||{}).includes(mime))throw new Error('MEDIA_TYPE_NOT_ALLOWED')
    const limit=mediaKind==='image'?4000000:mediaKind==='audio'?20000000:25000000
    if(prepared.size>limit||prepared.size<128)throw new Error('MEDIA_SIZE_NOT_ALLOWED')
    const {item:intent}=await api({action:'upload-intent',courseId:courseBefore,mime,bytes:prepared.size})
-   const client=createClient(intent.supabaseUrl,intent.publishableKey,{auth:{persistSession:false,autoRefreshToken:false}})
-   const result=await client.storage.from(intent.bucket).uploadToSignedUrl(intent.objectKey,intent.token,prepared,{contentType:mime,upsert:false})
-   if(result.error)throw new Error(result.error.message||'MEDIA_UPLOAD_FAILED')
+   if(mediaKind==='audio'&&canProxyOwnerAudio(prepared)){
+    const response=await fetch('/api/app/practice/courses/'+encodeURIComponent(intent.assetId)+'/audio-upload',{
+     method:'POST',credentials:'same-origin',cache:'no-store',body:prepared,
+     headers:{'content-type':mime,...(accountId?{'x-hh-account-id':accountId}:{})},
+    })
+    const result=await response.json().catch(()=>({}))
+    if(!response.ok||result.item?.uploaded!==true)throw new Error(result.error||'MEDIA_UPLOAD_FAILED')
+   }else{
+    const client=createClient(intent.supabaseUrl,intent.publishableKey,{auth:{persistSession:false,autoRefreshToken:false}})
+    const result=await client.storage.from(intent.bucket).uploadToSignedUrl(intent.objectKey,intent.token,prepared,{contentType:mime,upsert:false})
+    if(result.error)throw new Error(result.error.message||'MEDIA_UPLOAD_FAILED')
+   }
    await api({action:'upload-complete',assetId:intent.assetId})
    if(selected!==courseBefore)throw new Error('ACCOUNT_CHANGED')
    setDraft(d=>({...d,slides:d.slides.map(s=>s.id===slideBefore?{...s,...(target==='cover'?(s.kind==='image'?{assetId:intent.assetId,coverAssetId:null}:{coverAssetId:intent.assetId}):{assetId:intent.assetId})}:s)}))
    setMessage(t.fileReady+' · '+t.save)
    return true
   }catch(e){setError(e.message);return false}
+  finally{setUploading(false)}
+ }
+ async function loadLibraryAudio(){
+  if(!isOwner||libraryLoading||busy||uploading)return
+  setLibraryLoading(true);setError('')
+  try{
+   const grant=await fetch('/api/app/practitioner/open',{
+    method:'POST',credentials:'same-origin',cache:'no-store',
+    headers:{'content-type':'application/json'},body:JSON.stringify({destination:'materials'}),
+   })
+   const opened=await grant.json().catch(()=>({}))
+   if(!grant.ok||opened.redirectUrl!=='/admin/materials')throw new Error('NOT_AUTHORIZED')
+   const response=await fetch('/api/admin/materials',{credentials:'same-origin',cache:'no-store'})
+   const catalog=await response.json().catch(()=>({}))
+   if(!response.ok)throw new Error(catalog.error||'MATERIAL_UNAVAILABLE')
+   const recordings=(catalog.materials||[]).filter(item=>item.kind==='audio')
+   setLibraryAudios(recordings)
+   setLibrarySelection(recordings[0]?.id||'')
+  }catch(e){setError(e.message||'MATERIAL_UNAVAILABLE')}
+  finally{setLibraryLoading(false)}
+ }
+ async function importLibraryAudio(){
+  if(!isOwner||!librarySelection||!current||!active||active.kind!=='audio'||
+   busy||uploading||recording)return
+  const courseBefore=current.id,slideBefore=active.id
+  setUploading(true);setError('');setMessage('')
+  try{
+   const {item}=await api({action:'import-library-audio',courseId:courseBefore,materialId:librarySelection})
+   if(selected!==courseBefore)throw new Error('ACCOUNT_CHANGED')
+   setDraft(d=>({...d,slides:d.slides.map(s=>s.id===slideBefore?{...s,assetId:item.assetId}:s)}))
+   setMessage(t.fileReady+' · '+t.save)
+  }catch(e){setError(e.message||t.error)}
   finally{setUploading(false)}
  }
  async function share(){
@@ -369,6 +445,24 @@ export default function PractitionerCourseBuilder({locale='en',accountId=null,se
             {!showPreview&&<label className={styles.mediaUpload}><Plus size={16}/>{uploading?t.uploading:t.upload}
              <input type="file" accept={fileAccept[active.kind]} disabled={busy||uploading||recording}
               onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void upload(file)}}/></label>}
+            {!showPreview&&active.kind==='audio'&&isOwner&&<div className={styles.libraryImport}>
+         <button type="button" className={styles.secondary} onClick={()=>void loadLibraryAudio()}
+          disabled={busy||uploading||recording||libraryLoading}>
+          <Headphones size={16}/>{libraryLoading?'…':locale==='ru'?'Выбрать из моей аудиобиблиотеки':locale==='es'?'Elegir audio guardado':'Choose saved library audio'}
+         </button>
+         {Array.isArray(libraryAudios)&&(libraryAudios.length?
+          <div className={styles.libraryImportRow}>
+           <select aria-label={locale==='ru'?'Запись из библиотеки':locale==='es'?'Audio de biblioteca':'Library recording'}
+            value={librarySelection} disabled={busy||uploading||recording}
+            onChange={e=>setLibrarySelection(e.target.value)}>
+            {libraryAudios.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
+           </select>
+           <button type="button" className={styles.secondary} disabled={!librarySelection||busy||uploading||recording}
+            onClick={()=>void importLibraryAudio()}>
+            {locale==='ru'?'Добавить в слайд':locale==='es'?'Usar en diapositiva':'Use on slide'}
+           </button>
+          </div>:<small>{locale==='ru'?'Аудиофайлов пока нет. Добавьте запись в разделе «Материалы».':locale==='es'?'Sin audios guardados. Añade uno en Materiales.':'No saved audio yet. Upload a file under Materials.'}</small>)}
+        </div>}
             {!showPreview&&<CourseSlideRecorder key={active.id+':'+active.kind} kind={active.kind} locale={locale} busy={busy||uploading}
              onRecordingChange={setRecording} onUpload={file=>upload(file,true)}/>}
             {active.assetId&&<div className={styles.preview}>

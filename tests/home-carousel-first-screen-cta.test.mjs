@@ -4,21 +4,25 @@ import test from "node:test";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
-test("EN/RU/ES lead with the real carousel, then free diagnosis, then the question dialogue", () => {
-  const home = read("components/holistic-house-home.tsx");
-  const es = read("app/es/page.tsx");
-  const carousel = read("components/home-section-carousel.tsx");
-  for (const [page, locale] of [[home, "{locale}"], [es, '"es"']]) {
-    const tag = locale === "{locale}" ? "locale={locale}" : 'locale="es"';
-    const slider = page.indexOf("<HomeSectionCarousel " + tag + " />");
-    const banner = page.indexOf("<HomeFreeDiagnosisBanner " + tag + " />");
-    const question = page.indexOf("<HomeConversationGuide " + tag + " />");
-    assert.ok(slider >= 0 && slider < banner && banner < question, "Expected carousel → diagnosis → dialogue");
-    assert.ok(page.includes("paid-sessions"), "Paid consultation remains below the dialogue");
-  }
-  assert.doesNotMatch(carousel, /data-home-quick-booking|data-home-quick-cta/, "No paid strip before first slider");
-  assert.match(carousel, /data-home-hero-nav="true"/);
-  assert.match(carousel, /data-home-slide-dot=\{item.key\}/);
+
+test("all Home locales begin with Ali and defer the six-slide carousel and seven-stage catalog",()=>{
+ const home=read("components/holistic-house-home.tsx"),es=read("app/es/page.tsx");
+ const carousel=read("components/home-section-carousel.tsx");
+ const expanded=read("components/home-expanded-catalog.tsx");
+ const deferred=read("components/home-deferred-sections.tsx");
+ for(const page of [home,es]){
+  assert.match(page,/<HomeDialogueEntry locale=/);
+  assert.match(page,/<HomeDeferredSections locale=/);
+  assert.ok(page.indexOf("<HomeDialogueEntry")<page.indexOf("<HomeDeferredSections"));
+  assert.doesNotMatch(page,/<HomeSectionCarousel|<HomeFeaturedWorkspace|<HomeMoreDisclosure/);
+  assert.doesNotMatch(page,/<HomeFreeDiagnosisBanner|<HomepageTopicJourneys|<HomePersonalSpaceCard/);
+ }
+ assert.match(deferred,/IntersectionObserver/);
+ assert.match(expanded,/<HomeSectionCarousel locale=\{locale\}\s*\/>/);
+ assert.match(expanded,/<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/);
+ assert.doesNotMatch(carousel,/data-home-quick-booking|data-home-quick-cta/);
+ assert.match(carousel,/data-home-hero-nav="true"/);
+ assert.match(carousel,/data-home-slide-dot=\{item.key\}/);
 });
 
 test("free diagnosis button reveals one compact messenger handoff inside its warm card", () => {
@@ -28,13 +32,14 @@ test("free diagnosis button reveals one compact messenger handoff inside its war
   assert.match(banner, /data-home-diagnosis-order/);
   assert.match(banner, /aria-expanded=\{open\}/);
   assert.match(banner, /aria-controls=\{formId\}/);
-  assert.match(banner, /hidden=\{!open\}/);
+  assert.match(banner, /hidden=\{!open \|\| websiteMessengerOnlyUi\(\)\}/);
+  assert.match(banner, /MandatoryMessengerActions/);
   assert.match(banner, /data-home-diagnosis-request/);
   assert.match(banner, /data-home-diagnosis-channel="whatsapp"/);
   assert.match(banner, /data-home-diagnosis-channel="telegram"/);
   assert.match(banner, /fetch\("\/api\/service-enquiries"/);
   assert.match(banner, /contactConsent: true/);
-  assert.match(banner, /sourcePath: "\/" \+ locale \+ "\/services\/free-situation-review"/);
+  assert.match(banner, /function sourcePath\(locale: PublicLocale, context\?: ExpressContext\)/);
   assert.match(banner, /serviceTitle: SERVICE_TITLE/);
   assert.match(banner, /result\?\.saved !== true/);
   assert.match(banner, /setReference\(committedReference\)/);
@@ -58,6 +63,11 @@ test("slider and benefit-rich banner fit the first mobile fold without impacting
   const sliderCss = read("components/services-conversion-hero.module.css");
   const bannerCss = read("components/home-free-diagnosis-banner.module.css");
   assert.match(sliderCss, /\.hero\[data-home-section-carousel\] \.slider \{ height: clamp\(302px, 39svh, 336px\); min-height: 0;/);
+  // No opacity fade on the first mobile artwork: avoid an extra LCP paint wait
+  // without changing Desktop / Services slider animations.
+  assert.match(sliderCss, /\.hero\[data-home-section-carousel\] \.slideMedia \{ animation: none; \}/);
+  assert.match(sliderCss, /\.slideMedia \{ position:absolute; inset:0; z-index:0; animation:serviceFade/);
+  assert.doesNotMatch(sliderCss, /\.slideMedia \{ position:absolute; inset:0; z-index:0; animation:none/);
   assert.match(sliderCss, /\.hero\[data-home-section-carousel\] \.slider \{ height: 258px; min-height: 0;/);
   assert.match(bannerCss, /@media \(max-width: 365px\)/);
   assert.match(bannerCss, /\.order \{[^}]*min-height: 45px/s);
@@ -66,24 +76,28 @@ test("slider and benefit-rich banner fit the first mobile fold without impacting
 });
 
 
-test("priced consultation is the visible first-slide action in EN/RU/ES without moving the carousel below a strip", () => {
-  const carousel = read("components/home-section-carousel.tsx");
-  const css = read("components/services-conversion-hero.module.css");
-  const browser = read("scripts/verify-home-consultation-first-screen.mjs");
-  for (const label of [
-    "Request a consultation · from €50",
-    "Запросить консультацию · от €50",
-    "Solicitar una consulta · desde €50",
-  ]) {
-    assert.ok(carousel.includes('action: "' + label + '"'), "The first visible carousel slide should use the localized consultation CTA");
-  }
-  assert.match(carousel, /slide\.key === "services" \? \x60\/\$\{locale\}\/services#consultation\x60/);
-  assert.match(carousel, /data-home-first-screen-cta=\{slide\.key === "services" \? "paid" : undefined\}/);
-  assert.match(carousel, /key === "cabinet" && locale === "es" \? "\/en\/app"/);
-  assert.match(css, /\.hero\[data-home-section-carousel\] \.viewButton\[data-home-first-screen-cta="paid"\]/);
-  assert.match(browser, /data-home-first-screen-cta="paid"/);
-  assert.match(browser, /await paid\.waitFor\(\{ state: 'visible'/);
-  assert.match(browser, /book\.y \+ book\.height <= 844 - 72/);
-  assert.doesNotMatch(browser, /data-home-quick-booking|data-home-quick-cta/);
-  assert.doesNotMatch(carousel, /data-home-quick-booking|data-home-quick-cta/);
+
+test("retained consultation links and My Coach first screen remain independently covered",()=>{
+ const carousel=read("components/home-section-carousel.tsx");
+ const browser=read("scripts/verify-home-consultation-first-screen.mjs");
+ const entry=read("components/home-dialogue-entry.tsx");
+ const home=read("components/holistic-house-home.tsx");
+ for(const label of ["Request a consultation · from €50","Запросить консультацию · от €50","Solicitar una consulta · desde €50"])
+  assert.ok(carousel.includes('action: "'+label+'"'),"Optional paid action missing: "+label);
+ assert.match(carousel,/data-home-first-screen-cta=\{slide\.key === "services" \? "paid" : undefined\}/);
+ assert.match(carousel,/key === "cabinet" && locale === "es" \? "\/en\/app"/);
+ assert.match(home,/<HomeDialogueEntry locale=\{locale\}/);
+ assert.doesNotMatch(home,/<HomeSectionCarousel/);
+ assert.match(entry,/data-home-intent-form/);
+ assert.match(entry,/data-home-send-to-ali/);
+ assert.match(browser,/verifyMyCoachHome/);
+ assert.match(read("scripts/verify-my-coach-home-entry.mjs"),/data-my-coach-catalog/);
+ assert.match(browser,/homeProgramIds=\[\.\.\.COACH_COURSE_IDS,"psychosomatics","reiki"\]/);
+ assert.match(browser,/await page\.goto\(origin\+detailHref\(locale,id\)/);
+ assert.match(browser,/coachCourseEntryHref\(locale,id\)/);
+ assert.match(entry,/data-home-intent-option=\{program\.id\}/);
+ assert.match(entry,/<Link href=\{program\.href\}/);
+ // The approved seven-slot dock uses Consulting, Resources, AI Coach, Chats, Academy, My Tests and Profile in this exact order.
+ assert.match(browser,/"business","services","coach","chats","practice","tests","profile"/);
+ assert.doesNotMatch(browser,/data-home-quick-booking|data-home-quick-cta/);
 });

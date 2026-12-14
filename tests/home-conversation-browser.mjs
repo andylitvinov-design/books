@@ -61,8 +61,17 @@ try {
       });
       try {
         await page.goto(host + scenario.path, { waitUntil: "domcontentloaded", timeout: 30000 });
+        // The approved home UI defers its conversation guide until the
+        // visitor explicitly opens the question disclosure. Do not force
+        // mounting or load private chat code before the visitor asks.
+        const disclosure = page.locator('[data-home-more-deferred="true"]');
+        await expect(disclosure).toHaveCount(1);
+        await expect(disclosure).not.toHaveAttribute("open", "");
+        await expect(page.locator("[data-home-conversation-guide]")).toHaveCount(0);
+        await disclosure.locator("summary").click();
+        await expect(disclosure).toHaveAttribute("open", "");
         const guide = page.locator("[data-home-conversation-guide]");
-        await expect(guide).toHaveCount(1);
+        await expect(guide).toHaveCount(1, { timeout: 10000 });
         await expect(guide).toBeVisible();
         await expect(guide).toHaveAttribute("data-guide-phase", "ready");
         await expect(guide.locator("[data-home-guide-needs] a")).toHaveCount(6);
@@ -323,6 +332,62 @@ try {
           await expect(guide.locator("[data-home-guide-result]")).toHaveCount(0);
           await expect(guide.locator("[data-home-guide-choices]")).toHaveCount(0);
           await dialog.getByRole("button", { name: scenario.reset }).click();
+        }
+        if (scenario.locale === "ru" && width === 390 && scenario.text.includes("тревожусь")) {
+          // Natural two-question route and real local reply, including WebKit.
+          await question.fill("Хочу любви");
+          await dialog.getByRole("button", { name: scenario.send }).click();
+          await expect(guide.locator("[data-home-guide-result]")).toHaveCount(0);
+          await guide.locator("[data-home-guide-choices]").getByRole("button", {
+            name: "Встретить близкого человека",
+          }).click();
+          await expect(guide.locator("[data-home-guide-result]")).toHaveCount(0);
+          await expect(guide.locator("[data-home-guide-choices]").getByRole("button", {
+            name: "Начать общение",
+          })).toBeVisible();
+          const replyLayout = await guide.locator("[data-home-guide-choices]").evaluate(node =>
+            ({ clipped: node.scrollWidth > node.clientWidth + 1 }));
+          assert.equal(replyLayout.clipped, false, "Conversation suggestion chips fit 390px");
+          await question.fill("Боюсь первой написать");
+          await dialog.getByRole("button", { name: scenario.send }).click();
+          await expect(guide.locator('[data-home-guide-offer="review"]')).toBeVisible();
+          await question.fill("Спасибо");
+          await dialog.getByRole("button", { name: scenario.send }).click();
+          await expect(guide.locator('[data-home-guide-offer="review"]')).toBeVisible();
+          await question.fill("Другие варианты");
+          await dialog.getByRole("button", { name: scenario.send }).click();
+          await expect(guide.locator("[data-home-guide-result]")).toHaveCount(0);
+          await expect(guide.locator("[data-home-guide-choices]")).toBeVisible();
+          await question.fill("Мне кажется, что я как будто невидима для других людей");
+          await dialog.getByRole("button", { name: scenario.send }).click();
+          await expect(guide.locator('[data-home-guide-offer="review"]')).toBeVisible();
+          await guide.getByRole("button", { name: scenario.reset }).click();
+        }
+        if (scenario.locale === "ru" && width === 390 && scenario.text.includes("тревожусь")) {
+          // Unknown input is never transmitted. Only explicit consent + a
+          // curated category creates an outgoing feedback event.
+          const observed = [];
+          await page.route("**/api/home-guide/quality", async route => {
+            observed.push(route.request().postDataJSON());
+            await route.fulfill({ status: 201, contentType: "application/json",
+              body: JSON.stringify({ saved: true }) });
+          });
+          await question.fill("Непонятные жужжалки и абракадабра");
+          await dialog.getByRole("button", { name: scenario.send }).click();
+          await expect(guide.locator('[role="log"]')).toContainText("Я пока не совсем понял");
+          const optin = guide.locator("[data-home-guide-quality-consent] input");
+          await expect(optin).not.toBeChecked();
+          assert.equal(observed.length, 0);
+          await optin.check();
+          await guide.locator("[data-home-guide-choices]").getByRole("button", {
+            name: "Работа и бизнес",
+          }).click();
+          await expect.poll(() => observed.length).toBe(1);
+          assert.deepEqual(observed[0], {
+            category: "business", signal: "clarified", locale: "ru", consent: true,
+          });
+          await expect(guide.locator("[data-home-guide-result]")).toHaveCount(0);
+          await guide.getByRole("button", { name: scenario.reset }).click();
         }
         await page.keyboard.press("Escape");
         await expect(guide.locator("[data-home-guide-dialog]")).toHaveCount(0);

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  BUSINESS_QUESTION_TOPICS, BUSINESS_TOPIC_GUIDE, inferBusinessTopic, businessNeedForTopic,
+  BUSINESS_QUESTION_TOPICS, BUSINESS_TOPIC_GUIDE, inferBusinessTopic, BUSINESS_DIRECTION_TOPICS,
 } from '../lib/business-consulting/question-guide.js'
 
 const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8')
@@ -62,21 +62,13 @@ test('a visitor question suggests a single clear topic but admits uncertainty',(
   assert.equal(inferBusinessTopic(null),null)
 })
 
-test('recommendations remain within legitimate consultation families and do not leak free text',()=>{
-  for(const topic of ['all',...BUSINESS_QUESTION_TOPICS]){
-    assert.ok(['clarity','income','growth'].includes(businessNeedForTopic(topic)))
-  }
-  const finder=read('components/business-consultation-finder.tsx')
-  const browser=read('components/business-service-browser.tsx')
-  const selector=read('components/topic-journey-selector.tsx')
-  assert.match(finder,/data-business-question-input/)
-  assert.match(finder,/data-business-question-submit/)
-  assert.match(finder,/onTopicIdentified\?\.\(nextTopic\)/)
-  assert.match(browser,/data-business-clarification-idea/)
-  assert.match(selector,/onTopicIdentified=\{setBusinessTopic\}/)
-  assert.match(selector,/selectedTopic=\{businessTopic\}/)
-  assert.doesNotMatch(finder,/fetch\(|localStorage|sessionStorage|URLSearchParams\(|JSON\.stringify\(question\)/)
-  assert.doesNotMatch(browser,/fetch\(|localStorage|sessionStorage|URLSearchParams\(/)
-  assert.match(finder,/data-business-finder-context': context/)
-  assert.doesNotMatch(finder,/data-business-finder-context': question/)
+test('business questions add local advice to the current direction without replacing service routing', () => {
+  assert.deepEqual(Object.keys(BUSINESS_DIRECTION_TOPICS), BUSINESS_QUESTION_TOPICS)
+  assert.ok(Object.values(BUSINESS_DIRECTION_TOPICS).every(topic =>
+    ['decisions', 'productivity', 'work-stress', 'money-beliefs'].includes(topic)))
+  const direction = read('components/direction-offers.tsx')
+  assert.match(direction, /direction === 'business'[^]*inferBusinessTopic\(clean\)/)
+  assert.match(direction, /matchWish\(clean, journey.topics\) \?\?/)
+  assert.match(direction, /data-business-clarification-tip/)
+  assert.doesNotMatch(direction, /fetch\(|localStorage|sessionStorage|JSON\.stringify\(question\)/)
 })
