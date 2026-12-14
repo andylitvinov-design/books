@@ -7,6 +7,7 @@ import NativeSessionTypePicker from './native-session-type-picker'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {SMART_START_DESCRIPTOR,smartStartCopy,smartStartHistory,smartStartRankedOptions,smartStartTextSelection} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-public.mjs'
+import {smartStartIntroduction} from '@/lib/coaching/smart-start-guide.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {expressRelaxSessionHref,expressRelaxExercisesHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID} from '@/lib/coaching/anti-stress-course.mjs'
@@ -144,7 +145,7 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
       <p role="status">{fallback.unavailable}</p><button type="button" className={styles.topicChoice} data-smart-start-manual onClick={()=>setManualOpen(true)}>{fallback.manual}</button>
     </div>:<>
     <div aria-live="polite" style={{display:'grid',gap:8,minWidth:0,overflowWrap:'anywhere'}}>
-      {!direction&&!chosen&&<><strong>{name}</strong>{coachName&&<p style={{margin:0,fontSize:13}}>{w.last}: {record.date} · {coachName}{recordTitle?' · '+recordTitle:''}{record.sessionStatus==='unfinished'?' · '+w.unfinished:''}</p>}<p style={{margin:0}}>{c.welcome} {c.intent}</p></>}
+      {!direction&&!chosen&&<><strong>{name}</strong>{coachName&&<p style={{margin:0,fontSize:13}}>{w.last}: {record.date} · {coachName}{recordTitle?' · '+recordTitle:''}{record.sessionStatus==='unfinished'?' · '+w.unfinished:''}</p>}<p style={{margin:0}}>{smartStartIntroduction(lang,personaId)} {c.intent}</p></>}
       {step==='clarify'&&<p style={{margin:0}}>{c.both}</p>}
       {step==='choose'&&<p style={{margin:0}}>{direction==='all'?w.choose:!suggestion?w.empty:direction==='relax'?w.rest:w.aim}</p>}
       {chosen&&<><strong>{chosen.title}</strong><p style={{margin:0}}>{chosen.description}</p>

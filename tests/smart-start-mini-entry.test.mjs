@@ -19,7 +19,7 @@ function runCases(){
  check(smartStartInstruction(locale).includes("60–120 seconds"),"short prompt");
  check(smartStartInstruction(locale).includes("allow up to 180 seconds")&&smartStartInstruction(locale).includes("not a cutoff"),"flexible timing");
  check(smartStartInstruction(locale).includes("respect pauses, do not interrupt")&&smartStartInstruction(locale).includes("Never rush a reply"),"client-paced delivery");
- check(smartStartInstruction(locale).includes("immediately ask the session-choice question")&&smartStartInstruction(locale).includes("Do not routinely ask how they feel"),"choice-first prompt");
+ check(smartStartInstruction(locale).includes("immediately ask the session-choice question")&&smartStartInstruction(locale).includes("brief first-person introduction")&&smartStartInstruction(locale).includes("Do not routinely ask how they feel"),"warm introduction then choice; no personal intake");
  check(send(s,"intent",{intent:"both",finalUserEvidence:true})===s,"unclear");
  const f=send(s,"intent",{intent:"relax",finalUserEvidence:true});check(f.phase==="offer","intent");
  const direct={scenarioId:"tarot-session",scenarioVerified:true,finalUserEvidence:true};
