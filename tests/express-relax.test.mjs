@@ -651,7 +651,7 @@ test('Express protocol renders every executable field even with no captured answ
  assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
  assert.match(compact,/\{row&&!checked&&<><button type="button" disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
  assert.match(compact,/onClick=\{\(\)=>exclude\(row\)\}/)
- assert.match(compact,/<dt className=\{styles\.fieldHeading\}><span>\{currentProtocolLabel\(spec,field\)\}<\/span><ProtocolFieldChecks ru=\{ru\} row=\{row\} checked=\{checked\} persisted=\{persisted\}\/>/)
+ assert.match(compact,/<dt className=\{styles\.fieldHeading\}><span>\{currentProtocolLabel\(spec,field\)\}<\/span><ProtocolFieldChecks ru=\{ru\} row=\{row\} checked=\{checked\} persisted=\{persisted\} rawRecorded=\{rawAttempts\.has\(field\.id\)\}\/>/)
  const labelSource=component.slice(component.indexOf('function currentProtocolLabel('),component.indexOf('export function NativeDraftProtocolHistory('))
  const currentLabel=Function(labelSource+'; return currentProtocolLabel')()
  for(const [locale,state,focus,permission] of [['en','Current state','Practice focus','Practice permission'],['ru','Текущее состояние','Фокус практики','Согласие на практику']]){
