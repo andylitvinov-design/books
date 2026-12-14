@@ -167,7 +167,7 @@ const GUEST_START_NOTICE = {
   es: 'Al iniciar una prueba, confirmas que tienes 18 años o más y aceptas el tratamiento privado y temporal de tus respuestas y resultados. No necesitas registrarte.',
 }
 
-export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onStartSingle = null, onStartCourse = null, activePlan = null, onResume, embedded = false, pastResults = [], draftRuns = [], profileSnapshot = null, onResumeRun, recommendedKey = null, initialPreferences = null, initialMode = 'tests', initialBrowseFull = false, simpleMode = false, authenticated = false, preserveScaleFilters = false, openFiltersInitially = false, initialFilterGroup = null, initialAxis = null, explicitSelectionOnly = false }) {
+export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onStartSingle = null, onStartCourse = null, activePlan = null, onResume, embedded = false, pastResults = [], draftRuns = [], profileSnapshot = null, onResumeRun, recommendedKey = null, initialPreferences = null, initialMode = 'tests', initialBrowseFull = false, simpleMode = false, authenticated = false, preserveScaleFilters = false, openFiltersInitially = false, initialFilterGroup = null, initialAxis = null, explicitSelectionOnly = false, localizedAssessmentIds = null }) {
   const c = COPY[locale] || COPY.en
   const socialCopy = SOCIAL_COPY[locale] || SOCIAL_COPY.en
   const guestStartNotice = GUEST_START_NOTICE[locale] || GUEST_START_NOTICE.en
@@ -261,7 +261,7 @@ export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onSta
   const [browseFull, setBrowseFull] = useState(Boolean(initialBrowseFull))
   const [simpleSelectionChanged, setSimpleSelectionChanged] = useState(false)
   // Keep the Spanish UI metadata; English remains the safe fallback for source questionnaires.
-  const entries = useMemo(() => buildExplorerEntries({ locale, audience }), [locale, audience])
+  const entries = useMemo(() => buildExplorerEntries({ locale, audience, localizedAssessmentIds }), [locale, audience, localizedAssessmentIds])
   const pdfResourceCount = entries.filter((entry) => entry.pdfResource && !entry.selectable).length
   // Direct History -> Test selection must also work when the URL changes without remounting.
   useEffect(() => {
@@ -276,7 +276,7 @@ export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onSta
     setSelectedKeys([entry.key])
     setSimpleSelectionChanged(true)
     setAvailability('available')
-    setFocus([entry.topics.includes('sexuality') ? 'sexuality' : entry.topics.includes('tantra') ? 'tantra' : 'intimacy'])
+    setFocus(new URLSearchParams(window.location.search).get('from') === 'self-discovery' ? [] : [entry.topics.includes('sexuality') ? 'sexuality' : entry.topics.includes('tantra') ? 'tantra' : 'intimacy'])
   }, [entries])
   // Reports → Test it: offer the exact rights-cleared questionnaire whose
   // scored dimension feeds this portrait axis. Preselect only; never start,
@@ -686,6 +686,13 @@ export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onSta
         <TestArtwork entry={entry} />
         <div className={styles.rowBody}><div className={styles.rowTitle}><span className={styles.area}>{availability === 'core' && entry.psychotherapyCoreCategory ? (PSYCHOTHERAPY_CORE_CATEGORIES[entry.psychotherapyCoreCategory]?.[locale] || PSYCHOTHERAPY_CORE_CATEGORIES[entry.psychotherapyCoreCategory]?.en || entry.area) : entry.area}</span><h2>{entry.title}</h2><TestKindBadge entry={entry} locale={locale} />{index === 0 && entry.selectable && (focus.length > 0 || appliedFilters > 0) && <b>{c.best}</b>}{entry.marginalCoverageGain >= .08 && selected.length > 0 && <b>{c.complements}</b>}</div><p>{availability === 'core' ? (entry.psychotherapyCoreSummary || entry.description || entry.category) : (entry.description || entry.category)}</p>{entry.methodology && entry.methodologyStatus !== 'original' && <p className={styles.methodology}>{entry.methodology}{entry.methodologySourceUrl && <a className={styles.sourceLink} href={entry.methodologySourceUrl} rel="noopener noreferrer" target="_blank">{locale === 'ru' ? 'Источник' : 'Source'}</a>}</p>}{entry.validity && <p className={styles.methodology} data-psychometric-evidence={entry.validity.status} data-psychometric-group={entry.validity.group} data-test-evidence-key={entry.validity.key}><strong>{(VALIDITY_COPY[locale] || VALIDITY_COPY.en).label}: </strong>{entry.validity.grade ? (VALIDITY_COPY[locale] || VALIDITY_COPY.en).graded + ' ' + entry.validity.grade : (VALIDITY_COPY[locale] || VALIDITY_COPY.en)[entry.validity.status]} · {ASSESSMENT_EVIDENCE_GROUPS.find(group=>group.key===entry.validity.group)?.label?.[locale] || ASSESSMENT_EVIDENCE_GROUPS.find(group=>group.key===entry.validity.group)?.label?.en || entry.validity.group} · {(VALIDITY_COPY[locale] || VALIDITY_COPY.en).locale}: {entry.validity.respondentLocale}</p>}
         <TestScaleGuide guide={entry.scaleGuide} locale={locale} selectedAxes={axes} onSelectAxis={(key) => setAxes((current) => toggle(current,key))} />
+        {entry.selectable && entry.guestEligible === true && entry.rightsStatus === 'cleared' &&
+          entry.key !== 'phq-9' && <Link className={styles.chatStart} prefetch={false}
+            href={`/${locale}/app/messages?section=ai&chatTest=${encodeURIComponent(entry.key)}`}
+            aria-label={`${locale === 'ru' ? 'Пройти в чате' : locale === 'es' ? 'Hacer en el chat' : 'Take in chat'}: ${entry.title}`}>
+            <MessageCircle size={16} aria-hidden="true" />
+            {locale === 'ru' ? 'Пройти в чате с Ау' : locale === 'es' ? 'Responder en chat con Au' : 'Take in chat with Au'}
+          </Link>}
         {!entry.selectable && entry.pdfResource && <div className={styles.pdfResource} data-professional-pdf={entry.key}>
           <div className={styles.pdfResourceActions}>
             <a className={styles.pdfResourcePrimary} href={`/api/assessments/scale-guide/${encodeURIComponent(entry.key)}`} download={`${entry.key}-scale-guide.pdf`}><FileDown size={17} aria-hidden="true" />{locale === 'ru' ? 'Скачать описание шкал (PDF)' : locale === 'es' ? 'Descargar guía de escalas (PDF)' : 'Download scale guide (PDF)'}</a>
