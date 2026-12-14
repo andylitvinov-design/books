@@ -124,7 +124,9 @@ test('hosted allowance migration preserves owner identity without exposing auth 
 test('single native call view preserves transcript roles and live dock controls',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
- for(const marker of ['data-coach-call-dock','data-coach-dock-chat','data-coach-dock-video','data-native-chat-speaker','data-coach-native-hangup','data-native-chat-bubble','data-native-chat-role={role}','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok(panel.includes(marker),marker)
+ const portrait=readFileSync(new URL('../components/coach-call-portrait.jsx',import.meta.url),'utf8')
+ assert.match(panel,/<CoachCallPortrait/)
+ for(const marker of ['data-coach-call-dock','data-coach-dock-chat','data-coach-dock-video','data-native-chat-speaker','data-coach-native-hangup','data-native-chat-bubble','data-native-chat-role={role}','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok((panel+portrait).includes(marker),marker)
  assert.match(gate,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
  assert.match(gate,/\{!selectedNative&&<>/)
  assert.doesNotMatch(gate,/!selectedNative&&accountSaving&&accountId&&\['clarity','anti-stress'\]/)
@@ -262,7 +264,8 @@ test('provider bad-request diagnostics retain only reviewed enums, never raw tex
 test('immersive owner call keeps both real waves inside the portrait and the existing protocol rail below',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
- const hero=panel.slice(panel.indexOf('data-native-hero-expanded='),panel.indexOf('data-native-session-progress'))
+ assert.ok(panel.indexOf('<CoachCallPortrait')>=0&&panel.indexOf('<CoachCallPortrait')<panel.indexOf('data-native-session-progress'))
+ const hero=readFileSync(new URL('../components/coach-call-portrait.jsx',import.meta.url),'utf8')
  assert.match(hero,/ref=\{waveRef\} data-coach-call-dock/)
  assert.match(hero,/data-coach-live-wave/)
  assert.match(hero,/data-coach-wave-side="right"/)

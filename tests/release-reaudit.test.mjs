@@ -707,6 +707,35 @@ test('language menu keyboard readiness is installed with native handlers and cle
   assert.equal(listeners.size,0);
 });
 
+test('WebKit starts a fresh books group without breaking RU to ES navigation or retrying failures', async () => {
+  const source = read('scripts/verify-release-reaudit.mjs');
+  const start = source.indexOf("if (engine === 'webkit' && path === '/en/books')");
+  const check = source.indexOf("const routePassed = await check('public-page'", start);
+  assert.ok(start > source.indexOf('const routeTimer = setTimeout(') && check > start);
+  const body = source.slice(start, check);
+  const run = runInNewContext('(async (engine, path, createPublicPage, page, errors) => {' +
+    'let publicPageState;' + body + 'return {page,errors};})');
+  for (const engine of ['webkit', 'chromium']) {
+    const trace = [];
+    const old = {close:async () => { trace.push('close'); }};
+    const state = {page:{close:old.close}, errors:[]};
+    const create = async () => { trace.push('open'); return state; };
+    let current = {page:old, errors:[]};
+    for (const locale of ['en','ru','es']) {
+      current = await run(engine, '/' + locale + '/books', create, current.page, current.errors);
+      assert.equal(current.page, engine === 'webkit' ? state.page : old);
+      if (engine === 'webkit') assert.equal(current.errors, state.errors);
+    }
+    assert.deepEqual(trace, engine === 'webkit' ? ['close', 'open'] : []);
+  }
+  await assert.rejects(run('webkit', '/en/books', async () => { throw Error('open failed'); },
+    {close:async () => {}}, []), /open failed/);
+  const assertions = source.slice(check, source.indexOf('if (!routePassed)', check));
+  for (const required of ['assert.equal(response.status(), 200)', "await page.locator('main').first().waitFor()",
+    "await settlePublicDocument('before-assertions')", 'assert.equal(state.htmlLang, locale',
+    "await settlePublicDocument('before-next-navigation')"]) assert.ok(assertions.includes(required), required);
+});
+
 test('client landing locale pages use independent real browser pages and retain fatal acceptance', () => {
   const verifier = read('scripts/verify-release-reaudit.mjs');
   const isolate = verifier.indexOf("if (['/en/client','/ru/client','/es/client'].includes(path))");

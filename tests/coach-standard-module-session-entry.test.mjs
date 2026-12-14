@@ -11,14 +11,29 @@ test('all registered scenarios use the same launch intent without granting voice
     assert.equal(standardScenarioTopic(id).id,id)
     const intent={kind:'course',courseSessionId:id,autoEnterModule:true,startVoice:true,liveConsent:false}
     assert.equal(canAutoEnterStandardScenario(id,intent,{kind:'none',hasPreviousProtocol:false}),true)
-    for(const kind of ['disabled','unavailable'])assert.equal(canAutoEnterStandardScenario(id,intent,{kind,hasPreviousProtocol:false}),false)
+    for(const kind of ['disabled','none']){
+      assert.equal(canAutoEnterStandardScenario(id,intent,{kind,hasPreviousProtocol:false}),true)
+      for(const hasPreviousProtocol of [true,undefined,null])assert.equal(canAutoEnterStandardScenario(id,intent,{kind,hasPreviousProtocol}),false)
+    }
+    for(const change of [{autoEnterModule:false},{startVoice:false},{smartStartNew:true},{courseSessionId:'wrong'}])
+      assert.equal(canAutoEnterStandardScenario(id,{...intent,...change},{kind:'disabled',hasPreviousProtocol:false}),false)
+    for(const kind of ['unavailable','topic','correction_pending','unfinished','next_step','summary'])assert.equal(canAutoEnterStandardScenario(id,intent,{kind,hasPreviousProtocol:false}),false)
     assert.equal(canAutoEnterStandardScenario(id,intent,{kind:'none',hasPreviousProtocol:true}),false)
   }
   assert.match(gate,/chooseSession\(selectedTopic,\{autoEnterModule:true,startVoice:true\},mainEntry\)/)
   assert.match(gate,/chooseSession\(session\.id,\{autoEnterModule:true,startVoice:true\}\)/)
   assert.match(gate,/liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic/)
 })
-test('standard module host uses compact shared session and the existing protocol, including restored drafts',()=>{
+test('standard module host uses the native call portrait and the existing protocol, including restored drafts',()=>{
+  const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+  for(const source of [native,host]){
+    assert.match(source,/import CoachCallPortrait from '\.\/coach-call-portrait'/)
+    assert.equal(source.match(/<CoachCallPortrait /g)?.length,1)
+    assert.match(source,/<NativeSessionTypePicker /)
+  }
+  assert.match(host,/microphone=\{preparingModule\?[^\n]+:voiceControl\}/)
+  assert.match(host,/!callModule&&<div className=\{[^\n]+data-coach-inline-voice/)
+  assert.equal(host.match(/<MyCoachGeminiLive /g)?.length,1)
   assert.match(host,/const standardModule=standardScenarioTopic\(selectedCourseId\)/)
   assert.match(host,/setViewExpanded\(!standardScenarioTopic\(id\)\)/)
   assert.match(host,/if\(writtenChatEntry\|\|standardScenarioTopic\(recovered\.courseSessionId\)\)setViewExpanded\(false\)/)
@@ -130,7 +145,7 @@ test('a disclosed standard tap survives only its own fresh confirmation, never a
    runInNewContext(functions,ctx)
    ctx.acceptGreetingIntent(intent)
    await new Promise(resolve=>setImmediate(resolve))
-   if(kind==='none'){
+   if(kind==='none'||kind==='disabled'){
     assert.deepEqual(events,trusted?['prime','confirm','voice','release']:['confirm','quiet'])
     continue
    }

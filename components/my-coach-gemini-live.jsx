@@ -26,7 +26,7 @@ import {coachCharacterObservedIds} from '@/lib/coaching/coach-character-signatur
 import SimliDialoguePilot from './simli-dialogue-pilot'
 import {blocksSyntheticCoachAvatar} from '@/lib/coaching/simli-speech-relay.mjs'
 import {createSpeechReviewBuffer,createSpeechReviewQueue,requestSpeechReview} from '@/lib/coaching/coach-speech-review.mjs'
-import {Mic,Play,Volume2} from 'lucide-react'
+import {Mic,Play,Volume2,LoaderCircle} from 'lucide-react'
 import styles from './my-coach-speech-loop.module.css'
 import {
   prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,
@@ -1914,7 +1914,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         if(phase==='speaking'){interrupt();return}
         pauseSession()
       }}>
-      {phase==='idle'||phase==='paused'?<Play size={19} fill="currentColor" aria-hidden="true"/>:
+      {standardModuleLive&&phase==='loading'?<LoaderCircle size={27} aria-hidden="true"/>:phase==='idle'||phase==='paused'?<Play size={19} fill="currentColor" aria-hidden="true"/>:
         <Mic size={19} aria-hidden="true" data-coach-microphone-icon/>}
       <span>{label}</span>
       {phase==='speaking'&&<Volume2 size={15} aria-hidden="true"/>}
