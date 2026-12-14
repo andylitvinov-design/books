@@ -976,9 +976,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    stage(final?.text??pending,Boolean(final));r.draftCompletedCaption=final?.text??null;r.draftFinalCaption=null
   }
  }
- function publishCaptions(r,observed,settleInput=false){
+ function publishCaptions(r,observed,settleInput=false,localInputTimeout=false){
   if(r.parked)return []
   const before=r.captionCapture.snapshot()
+  const finalBefore=before.user&&r.captionCapture.explicitFinalInput?.()
   const rows=r.captionCapture.observe(observed,Date.now())
   if(r.entryReady&&!r.pendingRecovery&&r.draftRecorder){
    if(observed?.inputRejected===true||rows.some(row=>row.role==='client'&&row.rejected)){
@@ -1010,6 +1011,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   // PCM-only frames still run every evidence and safety reducer. Avoid a
   // new React transcript render while both visible captions are unchanged.
   const drafts=r.captionCapture.snapshot(),shown=r.presentation.drafts
+  // A dropped turn can clear the ASR buffer before reconnect() drains it.
+  // Keep only the already displayed, mic-gated text on this run's chat.
+  // Never insert it into rows (protocol, consent, review or provider input).
+  if(before.user&&before.user===shown?.user&&!drafts.user&&
+     r.entryReady&&!r.pendingRecovery&&!r.resolvingRecovery&&
+     ((!client&&observed?.inputRejected!==true)||(localInputTimeout&&client?.rejected))){
+   completed.unshift({role:'user',text:before.user,pending:localInputTimeout||finalBefore!==before.user})
+  }
   if(client||completed.length||drafts.user!==shown?.user||drafts.assistant!==shown?.assistant)
    publish(r,{...(client?{captionIssue:client.rejected===true}:{}),...(completed.length?{turns:[...r.presentation.turns,...completed].slice(-40)}:{}),drafts})
   return rows
@@ -1109,7 +1118,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    const boundary=r.inputGate.expireInputCompletion(performance.now())
    // Re-enter the ordinary socket path with the real held completion marked
    // rejected. This is local cleanup, never a new provider or human message.
-   if(boundary){captureNativeDraftInput(r,null,true);socket.onmessage({data:JSON.stringify({serverContent:boundary})})}
+   if(boundary){captureNativeDraftInput(r,null,true);socket.onmessage({localInputTimeout:true,data:JSON.stringify({serverContent:boundary})})}
   }
   socket.onmessage=e=>{
    if(!current())return
@@ -1282,7 +1291,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const observed=suppressed&&reply.content?{...reply.content,outputTranscription:undefined,modelTurn:undefined}:reply.content
     r.turnDirector?.observeInput(observed)
     if(observed?.interrupted===true)preserveFinalNativeInput(r)
-    const captionRows=publishCaptions(r,observed,true)
+    const captionRows=publishCaptions(r,observed,true,e.localInputTimeout===true)
     const beforePractice=r.captureSpec?.mode==='relax-preferences'&&r.protocolCapture?.canPractice?.()===true
      const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
      const verifiedPracticeConsent=r.inputGate.userSpeech&&r.captureSpec?.mode==='relax-preferences'&&!beforePractice&&Boolean(sample)&&r.protocolCapture?.canPractice?.()===true
@@ -2056,7 +2065,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  // The native voice surface uses the same silent, approved reaction director as the other dialogue surface.
  // Use local, already-filtered caption cues only; never couple decorative video to audio or send cues to a provider.
  const lastTurn=turns[turns.length-1]
- const lastUserTurn=[...turns].reverse().find(turn=>turn.role==='user')?.text||''
+ const lastUserTurn=[...turns].reverse().find(turn=>turn.role==='user'&&!turn.pending)?.text||''
  const clientText=drafts.user||((phase==='speaking'||phase==='thinking'||lastTurn?.role==='user')?lastUserTurn:'')
  const coachText=drafts.assistant||(phase==='speaking'&&lastTurn?.role==='assistant'?lastTurn.text:'')
  const reactionIntent=coachReactionIntent({phase,paused,opening:phase==='speaking'&&!turns.length,
@@ -2218,7 +2227,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   </section>
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
    <div ref={transcriptRef} className={`${dialogue.transcriptFeed} ${styles.nativePracticeFeed}`} role="log" aria-live="polite" aria-relevant="additions text">
-    {turns.map((turn,i)=>renderChatTurn(turn.role,turn.text,i))}
+    {turns.map((turn,i)=>renderChatTurn(turn.role,turn.text,i,turn.pending))}
     {drafts.user&&renderChatTurn('user',drafts.user,'draft-user',true)}
     {drafts.assistant&&renderChatTurn('assistant',drafts.assistant,'draft-coach',true)}
     {!turns.length&&!drafts.user&&!drafts.assistant&&<p>{t.empty}</p>}
