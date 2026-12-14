@@ -2,7 +2,7 @@
 
 import {HolisticHouseBrand} from "./holistic-house-brand";
 
-import {ArrowLeft, BookOpen, Bookmark, Globe, RotateCcw, Search, Settings, Sparkles} from "lucide-react";
+import {ArrowLeft, BookOpen, Bookmark, Globe, Play, RotateCcw, Search, Settings, Sparkles} from "lucide-react";
 import {useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import Link from "next/link";
 import {rankDiscoveryVideos, VIDEO_GOALS} from "@/lib/video-discovery/ranker.mjs";
@@ -84,7 +84,7 @@ const labels={
   },
 } as const;
 const safeId=(x:unknown):x is string=>typeof x==="string"&&x.length>0&&x.length<=180;
-export function VideoDiscovery({locale,videos,variant="library",subtitle,navigation,featured,featuredAudioLanguage}:{locale:PublicLocale;videos:LibraryFeedItem[];variant?:"library"|"mytube";subtitle?:string;navigation?:{back:string;library:string};featured?:ReactNode;featuredAudioLanguage?:LibraryFeedItem["audioLanguage"]}){
+export function VideoDiscovery({locale,videos,variant="library",subtitle,navigation,featured,featuredAudioLanguage,embedded=false}:{locale:PublicLocale;videos:LibraryFeedItem[];variant?:"library"|"mytube";subtitle?:string;navigation?:{back:string;library:string};featured?:ReactNode;featuredAudioLanguage?:LibraryFeedItem["audioLanguage"];embedded?:boolean}){
   const t=labels[locale];
   const [area,setArea]=useState("all");
   const [goal,setGoal]=useState("all");
@@ -304,12 +304,15 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
       locale={locale} shelf={formatMode} category={mytubeCategoryId}
       collection={activePracticeCollection} goal={goal} language={language}
       excludedIds={videos.map(item=>item.youtubeId||"").filter(Boolean)}/>:null;
-  return <div className={[styles.wrapper,variant==="mytube"&&styles.mytube].filter(Boolean).join(" ")} data-hh-video-discovery="v1" data-discovery-variant={variant}>
+  return <div className={[styles.wrapper,variant==="mytube"&&styles.mytube,variant==="mytube"&&embedded&&styles.academyEmbedded].filter(Boolean).join(" ")} data-hh-video-discovery="v1" data-discovery-variant={variant}>
     {variant==="mytube"&&<>
       <header className={styles.mytubeHeader} data-mytube-header>
-        <Link className={styles.mytubeBack} href={"/"+locale+"/holistic-support/mandala"} prefetch={false}
-          aria-label={navigation?.back||"Video Studio"}><ArrowLeft size={22} aria-hidden="true"/></Link>
-        <HolisticHouseBrand locale={locale} section="MYTUBE" dark />
+        {!embedded&&<Link className={styles.mytubeBack} href={"/"+locale+"/holistic-support/mandala"} prefetch={false}
+          aria-label={navigation?.back||"Video Studio"}><ArrowLeft size={22} aria-hidden="true"/></Link>}
+        {embedded ? <div className={styles.mytubeBrand} aria-label="MyVideo">
+          <span className={styles.mytubePlayMark}><Play size={16} fill="currentColor" aria-hidden="true"/></span>
+          <strong>MyVideo</strong>
+        </div> : <HolisticHouseBrand locale={locale} section="MYTUBE" dark />}
         <div className={styles.mytubeHeaderControls} data-mytube-toolbar>
           <label className={styles.mytubeLanguageSelect} data-mytube-language-control>
             <Globe size={18} aria-hidden="true"/>

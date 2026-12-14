@@ -350,3 +350,22 @@
   .mytube .mytubeLanguageSelect>svg{display:none}
   .mytube .mytubeLanguageSelect select{width:49px}
 }
+
+/* Embedded Academy presentation; same MyTube filtering and playback engine. */
+.mytube.academyEmbedded{color:#133c29;color-scheme:light;padding:0 0 10px;}
+.mytube.academyEmbedded .mytubeHeader{position:static;background:transparent;border-color:#dfc69a;margin:0 0 6px;padding:2px 0;min-height:48px;}
+.mytube.academyEmbedded :is(.mytubeBrand,.mytubeIconButton,.mytubeLanguageSelect,.mytubeLibraryLink,.mytubeHeader .compactMoreButton){color:#133c29;}
+.mytube.academyEmbedded .mytubeBrand{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;}
+.mytube.academyEmbedded .mytubeBrand strong{font-size:clamp(18px,5vw,26px);font-weight:850;letter-spacing:-.05em;}
+.mytube.academyEmbedded .mytubePlayMark{display:grid;place-items:center;width:26px;height:20px;flex:0 0 26px;border-radius:7px;background:#067a67;color:#fff;}
+.mytube.academyEmbedded .mytubeLanguageSelect select{background:transparent;color:#133c29;}
+.mytube.academyEmbedded .mytubeIntroBar p{color:#526454;}
+.mytube.academyEmbedded :is(.panel,.topSearch,.filterToggle,.taxonomyPrimary,.mytubeCourseNavigation,.empty){background:#fffcf7;border-color:#dfc69a;color:#133c29;}
+.mytube.academyEmbedded :is(.groupHeading strong,.filterToggleText strong,.filterSelection,.mytubeCollectionHeading,.mytubeCourseLevel>strong,.controls label,.advancedControls label,.note,.advanced summary,.results,.mytubeLibraryLink,.reset button){color:#355344;}
+.mytube.academyEmbedded .topSearch input,.mytube.academyEmbedded .topSearch input::placeholder{color:#355344;}
+.mytube.academyEmbedded :is(.topSearch button,.mytubeHeader .compactMoreButton[aria-expanded=true],.mytubeIconButton[aria-expanded=true],.controls select,.advancedControls select,.clearFilters,.saved,.goals button,.lifeAreas button,.mytubeCategoryRail button,.mytubeSubcategoryRail button,.mytubeCourseChoices button,.mytubeCollectionGrid button,.mytubeLanguages button,.mytubeFormatTabs button){background:#fff3d9;border-color:#dfc69a;color:#133c29;}
+.mytube.academyEmbedded :is(.saved,.goals button,.lifeAreas button,.mytubeCategoryRail button,.mytubeSubcategoryRail button,.mytubeCourseChoices button,.mytubeCollectionGrid button,.mytubeLanguages button,.mytubeFormatTabs button)[aria-pressed=true]{background:#067a67;border-color:#067a67;color:#fff;}
+.mytube.academyEmbedded .mytubeFormatTabs button[data-mytube-format-mode="all"][aria-pressed=true]{background:#067a67;color:#fff;}
+.mytube.academyEmbedded .mytubeCollectionCount,.mytube.academyEmbedded .results span:last-child{background:#e8efe3;color:#133c29;}
+.mytube.academyEmbedded :is(button,a,select):focus-visible{outline:3px solid #176e6e;outline-offset:2px;}
+.mytube.academyEmbedded > :global([data-video-layout="mytube"]){width:100%;max-width:none;margin-inline:0;}
