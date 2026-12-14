@@ -43,7 +43,7 @@ import {coachModuleMotionMedia} from '@/lib/coaching/coach-module-media.mjs'
 import {businessDaybookCoachSession,businessDaybookCoachBlueprint} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import {COACH_PROGRAM_GROUPS,INTRODUCTORY_COACH_SESSION_ID,coachCourseLocal} from '@/lib/coaching/coach-course-journey.mjs'
 import {MEANING_AXES_COACH_SESSION_ID} from '@/lib/coaching/coach-profile-session-v3.mjs'
-import {canonicalCoachCourseId,coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
+import {canonicalCoachCourseId,coachCourseEntryHref,BASIC_COACHING_TITLE} from '@/lib/coaching/course-catalog.mjs'
 import {coachFeedProfileHref,isCoachFeedOrigin} from '@/lib/coaching/coach-feed-navigation.mjs'
 import {useCoachPortraitPractice} from './use-coach-portrait-practice'
 import MyCoachCarmenReel from './my-coach-carmen-reel'
@@ -347,7 +347,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const writtenIntake=intakeSelected&&lang==='es'
  const separateEntry=guidedSelected||intakeSelected
  const quickHref=smartStartSelected?quickEntry?.href:writtenIntake?portraitWrittenAnalysisHref({locale:lang,coachId:personaId,entry:quickEntry}):guidedSelected?portraitCoachGuidedHref({locale:lang,coachId:personaId,entry:quickEntry}):portraitCoachChatHref({locale:lang,coachId:personaId,entry:quickEntry,session:quickSession,relaxHref:expressRelaxSessionHref(lang,personaId)})
- // A generic introductory URL is not an Express Coaching request. Only an
+ // A generic introductory URL is not a Basic Interview request. Only an
  // explicit source/format may influence the Smart Start recommendation.
  const smartStartContext=selectedPresentationFormat&&selectedPresentationFormat!==SMART_START_DESCRIPTOR.id?selectedPresentationFormat:!quickLanding&&query?.has('greetingProgram')?({'clarity':'express-coaching','goal':'life-coaching','anti-stress':'express-relax','express-relax':'express-relax'})[program]||program:null
  const practiceOnly=lang==='es'||Boolean(accountSaving&&accountId&&nativeFreeOwner===false)
@@ -440,7 +440,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const moduleLookupPending=Boolean(standardScenarioTopic(quickSession?.id)&&accountSaving&&accountId&&
    !goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&
    (resumeBusy||(!resumeLookupReady&&!resumeError)))
- const quickTitle=quickSession?.title||quickEntry?.title||(!quickLanding?({ru:'Экспресс-коучинг',en:'Express Coaching',es:'Coaching exprés'})[lang]:({ru:'Формат недоступен',en:'Format unavailable',es:'Formato no disponible'})[lang])
+ const quickTitle=quickSession?.title||quickEntry?.title||(!quickLanding?BASIC_COACHING_TITLE:({ru:'Формат недоступен',en:'Format unavailable',es:'Formato no disponible'})[lang])
  function chooseQuickFormat(id,sessionId){
    const entry=quickEntries.find(item=>item.id===id)
    if(!entry?.href||(entry.sessions?.length&&!entry.sessions.some(session=>session.id===sessionId)))return
@@ -902,7 +902,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    if(quickEntry?.id==='express-relax'){void openRelax(trusted,true);return}
    if(quickSession){selectModule(quickSession,trusted);return}
    // Preserve the original user activation: navigation would discard it and
-   // strand an already authorized Life Coaching user on a second Start screen.
+   // strand an already authorized Basic Coaching user on a second Start screen.
    if(quickEntry?.id==='life-coaching'){
      if(entryRecoveryVisible||nativeOwnerPending)return
      if(accountSaving&&accountId&&launchIntent.kind==='lookup'){
@@ -938,7 +938,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      {accessError&&!quickLanding&&<div role="alert" data-coach-access-error><p>{accessMessage}</p><button type="button" className={styles.nativeCallEntry} onClick={onRetryAccess}>{accessRetryLabel}</button></div>}
      {directCoaching?<section data-coach-direct-coaching>
        <Link className={styles.nativeCallBack} href={coachSessionHref(lang,personaId)} prefetch={false}><ArrowLeft size={18} aria-hidden="true"/>{t.back}</Link>
-       <h2>{modularScenario?presentation.title:lifeEntry?({ru:'Лайф-коучинг',en:'Life Coaching',es:'Life Coaching'})[lang]:quickTitle} · {label}</h2>
+       <h2>{modularScenario?presentation.title:lifeEntry?BASIC_COACHING_TITLE:quickTitle} · {label}</h2>
        <p>{primaryLabel}</p>
        {disclosedModuleId&&<p className={styles.freeNotice} id="hh-direct-module-voice">{standardVoiceNotice}</p>}
        {(nativeClarityEntry||readyForLive)&&<p className={styles.freeNotice} id="hh-direct-coaching-voice">{nativeClarityEntry?nativeVoiceStartNotice(lang,personaId):liveNotice}</p>}
@@ -1011,7 +1011,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
            :<button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{!accountId?({ru:'Войти и продолжить',en:'Sign in to continue',es:'Acceder para continuar'})[lang]:({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{!accountId&&!practiceOnly?({ru:'Формат зависит от доступа',en:'Format depends on access',es:'El formato depende del acceso'})[lang]:actions.minutes(relaxMinutes)}</small></span><ChevronRight size={23} aria-hidden="true"/></button>}</div>}
            {quickLanding&&<div className={styles.approvedQuickActions} data-coach-approved-quick-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
             <button type="button" className={styles.approvedQuickButton} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-quick-native-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={21} aria-hidden="true"/><strong>Express Relax</strong><small>{expressRelaxCatalogIds(lang).length} × 5 {lang==='ru'?'мин':'min'}</small><ChevronRight size={19} aria-hidden="true"/></button>
-            <button type="button" className={styles.approvedQuickButton} data-coach-quick-goal data-coach-greeting-session-id={selectedTopic||undefined} disabled={primaryDisabled} aria-describedby={nativeOwner?'hh-quick-native-voice':readyForLive?'hh-quick-course-voice':undefined} onClick={event=>choosePrimarySession(event.nativeEvent.isTrusted)}><MessageCircle size={21} aria-hidden="true"/><strong>Life Coaching</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></button>
+            <button type="button" className={styles.approvedQuickButton} data-coach-quick-goal data-coach-greeting-session-id={selectedTopic||undefined} disabled={primaryDisabled} aria-describedby={nativeOwner?'hh-quick-native-voice':readyForLive?'hh-quick-course-voice':undefined} onClick={event=>choosePrimarySession(event.nativeEvent.isTrusted)}><MessageCircle size={21} aria-hidden="true"/><strong>{BASIC_COACHING_TITLE}</strong><small>20 min</small><ChevronRight size={19} aria-hidden="true"/></button>
             <Link className={styles.approvedQuickButton} data-coach-quick-pro-relax href={coachCourseLaunchHref(lang,'advanced-anti-stress',personaId)} prefetch={false}><Flower2 size={21} aria-hidden="true"/><strong>Pro: Relax Program</strong><small>8 sessions</small><ChevronRight size={19} aria-hidden="true"/></Link>
             <Link className={styles.approvedQuickButton} data-coach-quick-pro-dreams href={coachCourseLaunchHref(lang,'dreams-coaching',personaId)} prefetch={false}><Target size={21} aria-hidden="true"/><strong>Pro: Dreams Coaching</strong><small>6 sessions</small><ChevronRight size={19} aria-hidden="true"/></Link>
             {nativeOwner&&<p className={styles.entryVoiceNotice} id="hh-quick-native-voice" data-coach-quick-voice-notice>{nativeVoiceStartNotice(lang,personaId)}</p>}

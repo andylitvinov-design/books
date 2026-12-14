@@ -10,6 +10,7 @@ import {coachVideoPilotPath,configuredCoachVideoOrigin} from '../lib/coaching/co
 import { ownerCaesarDialogueCsp } from '../lib/coaching/owner-caesar-video-csp.mjs'
 import { isExpressAnalysisDocument } from '../lib/coaching/express-analysis-document.mjs'
 import * as carmenDiariesMedia from '../lib/coaching/carmen-diaries-media.mjs'
+import * as coachPracticeMedia from '../lib/coaching/coach-practice-videos.mjs'
 import {inspectPersonalVideoFile,personalVideoDuration,validPersonalVideoDuration} from '../lib/app/personal-video-file-contract.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 const server=read('lib/app/personal-videos.js')
@@ -70,6 +71,7 @@ function mediaMiddleware(env){
     './lib/coaching/owner-caesar-video-csp.mjs': { ownerCaesarDialogueCsp },
     './lib/coaching/express-analysis-document.mjs': { isExpressAnalysisDocument },
     './lib/coaching/carmen-diaries-media.mjs': carmenDiariesMedia,
+    './lib/coaching/coach-practice-videos.mjs': coachPracticeMedia,
     './lib/instant-home-policy.mjs':{instantHomeLocale:()=>null},
   }
   const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env:{HH_PUBLIC_HTML_STATIC_PILOT:'true',...env}},
@@ -297,23 +299,32 @@ test('enabled public coach CDN is media-only and cannot widen private document p
  }
 })
 
-test('Carmen diaries grants only the two approved media paths on EN and RU profile documents',async()=>{
+test('coach documents grant only the approved diaries and Practice media paths',async()=>{
  const middleware=mediaMiddleware({NODE_ENV:'production'})
  const mediaOrigin='https://carmen-diaries-media.pages.dev'
- const paths=[
+ const diaries=[
   mediaOrigin+'/carmen/ep01/ru-018e6a56.mp4',
   mediaOrigin+'/carmen/ep01/en-3c2d07a8.mp4'
  ]
- for(const locale of ['en','ru']){
-  const path='/'+locale+'/my-coach/profile/carmen'
+ const practice=[
+  mediaOrigin+'/practice/ru/merlin-c4374a0d.mp4',
+  mediaOrigin+'/practice/ru/mira-6821d8e1.mp4',
+  mediaOrigin+'/practice/ru/sofia-1785039e.mp4'
+ ]
+ for(const [path,expected] of [
+  ['/en/my-coach/profile/carmen',[...diaries,...practice]],
+  ['/ru/my-coach/profile/carmen',[...diaries,...practice]],
+  ['/es/my-coach/profile/carmen',practice],
+  ['/en/my-coach/profile/mira',practice],
+  ['/en/my-coach',practice],
+  ['/ru/coaching/sessions',practice],
+  ['/en/app/videos',[]],
+  ['/ru/coaching/sessions/extra',[]],
+ ]){
   const csp=await browserPolicy(middleware,path)
-  assert.deepEqual(csp['media-src'].filter(source=>source.startsWith(mediaOrigin)),paths)
+  assert.deepEqual(csp['media-src'].filter(source=>source.startsWith(mediaOrigin)),expected,path)
   for(const [directive,sources] of Object.entries(csp)){
    if(directive!=='media-src')assert.ok(sources.every(source=>!source.startsWith(mediaOrigin)),directive)
   }
- }
- for(const path of ['/es/my-coach/profile/carmen','/en/my-coach/profile/mira','/en/my-coach','/en/app/videos']){
-  const csp=await browserPolicy(middleware,path)
-  assert.ok(Object.values(csp).flat().every(source=>!source.startsWith(mediaOrigin)),path)
  }
 })

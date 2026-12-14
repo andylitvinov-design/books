@@ -160,6 +160,7 @@ test('actual middleware gives the new private route no-store, noindex and isolat
     .replace("from './lib/coaching/owner-caesar-video-csp.mjs'", `from ${JSON.stringify(sourceUrl('lib/coaching/owner-caesar-video-csp.mjs'))}`)
     .replace("from './lib/coaching/express-analysis-document.mjs'", `from ${JSON.stringify(sourceUrl('lib/coaching/express-analysis-document.mjs'))}`)
     .replace("from './lib/coaching/carmen-diaries-media.mjs'", `from ${JSON.stringify(sourceUrl('lib/coaching/carmen-diaries-media.mjs'))}`)
+    .replace("from './lib/coaching/coach-practice-videos.mjs'", `from ${JSON.stringify(sourceUrl('lib/coaching/coach-practice-videos.mjs'))}`)
     .replace("from './lib/instant-home-policy.mjs'", `from ${JSON.stringify(sourceUrl('lib/instant-home-policy.mjs'))}`)
   const { middleware } = await import(compiledModule(source))
   const { NextRequest } = await import('next/server.js')

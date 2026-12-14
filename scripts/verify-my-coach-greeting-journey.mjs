@@ -179,6 +179,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
   const starts = []
   const sessionAudioRequests=[]
   const practiceAudioRequests=[]
+  const practiceVideoRequests=[]
+  const merlinPracticeUrl='https://carmen-diaries-media.pages.dev/practice/ru/merlin-c4374a0d.mp4'
   const acquaintancePreviews=[]
   const voice = []
   const errors = []
@@ -214,6 +216,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await context.route('**/*', async route=>{
       const request = route.request()
       const url = new URL(request.url())
+      if (url.href===merlinPracticeUrl) practiceVideoRequests.push(url.href)
       if (url.origin!==origin) return route.abort()
       if (url.pathname.startsWith('/api/coaching/intro/')) {
         if (['7','8','9','11','12','13','14'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') sessionAudioRequests.push(url.pathname+url.search)
@@ -222,8 +225,6 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       }
       if(url.pathname.startsWith('/api/coaching/profile-meditation/')){
         practiceAudioRequests.push(url.pathname+url.search)
-        assert.equal(url.searchParams.get('cached'),'1','Automatic practice navigation may only request stored audio')
-        assert.equal(url.searchParams.get('edition'),'profile-meditation-v2')
         return route.fulfill({status:404,json:{error:'PRACTICE_AUDIO_UNAVAILABLE'}})
       }
       if (!url.pathname.startsWith('/api/')) return request.method()==='GET'?route.continue():route.abort()
@@ -429,13 +430,21 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         },{dx,dy})
       }
       await profile.locator('[data-coach-portrait-view="practice"]:enabled').click()
-      await profile.locator('[data-coach-practice-panel]').waitFor()
+      const practiceMode=page.locator('[data-coach-portrait-mode="practice"]')
+      await practiceMode.waitFor()
       assert.equal(await profile.locator('[data-coach-portrait-view="practice"]').getAttribute('aria-pressed'),'true')
       assert.equal(await profile.locator('[data-coach-profile-chat]').count(),0)
-      const practiceAudio=profile.locator('[data-coach-practice-panel] audio')
-      if(profileLanguage!=='es'){
-        await practiceAudio.waitFor({state:'attached'})
-        await page.waitForFunction(()=>document.querySelector('[data-coach-practice-panel] audio')?.getAttribute('src')?.includes('/merlin/rest-01?edition=profile-meditation-v2&cached=1'))
+      const practiceVideo=practiceMode.locator('[data-coach-greeting-media-frame] video')
+      if(profileLanguage==='ru'){
+        await practiceVideo.waitFor({state:'attached'})
+        assert.equal(await practiceVideo.getAttribute('src'),null)
+        assert.equal(await practiceVideo.getAttribute('preload'),'none')
+        assert.deepEqual(practiceVideoRequests,[])
+        const request=page.waitForRequest(req=>req.url()===merlinPracticeUrl)
+        await profile.locator('[data-coach-practice-play]:enabled').click()
+        await request
+        assert.equal(await practiceVideo.getAttribute('src'),merlinPracticeUrl)
+        assert.equal(await practiceVideo.evaluate(video=>video.muted),false)
       }else assert.equal(await profile.locator('[data-coach-practice-play]').isDisabled(),true)
       for(const destination of ['harry',personaId]){
         const current=page.locator('[data-coach-portrait-mode="practice"]')
@@ -443,16 +452,21 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         await dispatchSwipe(current.locator('[data-coach-greeting-portrait-space]'),8,destination==='harry'?-120:120)
         await page.waitForURL(url=>url.searchParams.get('coach')===destination&&url.hash.includes('practice'))
         const next=page.locator('[data-my-coach-greeting-gate="'+destination+'"] [data-coach-portrait-mode="practice"]')
-        await next.locator('[data-coach-practice-panel]').waitFor()
-        assert.equal(await next.locator('[data-coach-practice-panel] audio').count(),1)
-        if(profileLanguage!=='es')await page.waitForFunction(id=>document.querySelector('[data-coach-practice-panel] audio')?.getAttribute('src')?.includes('/'+id+'/rest-01?edition=profile-meditation-v2&cached=1'),destination)
-        else assert.equal(await next.locator('[data-coach-practice-play]').isDisabled(),true)
+        await next.waitFor()
+        const nextVideo=next.locator('[data-coach-greeting-media-frame] video')
+        if(profileLanguage==='ru'&&destination===personaId){
+          await nextVideo.waitFor({state:'attached'})
+          assert.equal(await nextVideo.getAttribute('src'),null)
+        }else{
+          assert.equal(await nextVideo.count(),0)
+          assert.equal(await next.locator('[data-coach-practice-play]').isDisabled(),true)
+        }
         activeDraftCoach=destination;pendingDraftCoach=null
       }
-      assert.ok(practiceAudioRequests.every(path=>path.includes('cached=1')))
+      assert.deepEqual(practiceAudioRequests,[])
       await profile.locator('[data-coach-portrait-view="coach"]').click()
       await profile.locator('[data-coach-greeting-play]').waitFor()
-      assert.equal(await profile.locator('[data-coach-practice-panel] audio').count(),0)
+      assert.equal(await practiceMode.count(),0)
       let activeCoach=personaId
       for(const [mode,direction,destination] of [['arrow','next','harry'],['arrow','previous',personaId],['swipe','next','harry'],['swipe','previous',personaId],['vertical','next','harry'],['vertical','previous',personaId]]){
         const portrait=page.locator('[data-my-coach-greeting-gate="'+activeCoach+'"]')
@@ -558,7 +572,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await talk.getAttribute('data-coach-selected-format'),'life-coaching')
       assert.equal(await talk.getAttribute('data-coach-profile-write'),null,'An explicit choice preserves the chosen format')
        assert.equal((await talk.innerText()).trim(),{ru:'Чат',en:'Chat',es:'Chat'}[profileLanguage])
-      assert.equal(await menuTrigger.innerText(),{ru:'Лайф-коучинг',en:'Life Coaching',es:'Life Coaching'}[profileLanguage])
+      assert.equal(await menuTrigger.innerText(),'Basic Coaching')
       await menuTrigger.click()
       assert.equal(await menu.locator('[data-coach-session-option][data-selected=true]').getAttribute('data-coach-session-option'),'life-coaching')
       await menu.locator('[data-coach-session-option="erotic-fantasies"] [data-coach-session-option-choose]').click()
@@ -610,8 +624,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         url.searchParams.get('start')==='life-coaching')
       await page.locator('[data-coach-direct-coaching]').waitFor({state:'visible'})
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
-      assert.equal(starts.length,beforeLifeStarts,'Entering the direct Life Coaching route preserves explicit session start')
-      assert.equal(voice.length,beforeLifeVoice,'Entering Life Coaching preserves explicit voice admission')
+      assert.equal(starts.length,beforeLifeStarts,'Entering the direct Basic Coaching route preserves explicit session start')
+      assert.equal(voice.length,beforeLifeVoice,'Entering Basic Coaching preserves explicit voice admission')
       await page.goto(origin+'/'+routeLocale+'/my-coach/programs/new-year-dream-session?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
       await page.locator('[data-new-year-dream-practice]').waitFor({state:'visible'})
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Guided entry does not request the microphone')
@@ -991,7 +1005,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await direct.click()
       await rail.waitFor({timeout:15000})
       assert.equal(await rail.getAttribute('data-coach-course-session-id'),'clarity_day_1')
-      assert.equal(page.url(),directUrl,'Life Coaching must enter the scenario without a second portrait')
+      assert.equal(page.url(),directUrl,'Basic Coaching must enter the scenario without a second portrait')
       assert.equal(await page.evaluate(()=>performance.timeOrigin),directDocument)
       assert.equal(await page.locator('[data-coach-greeting-main-actions], [data-coach-greeting-player], [data-coach-greeting-tiles]').count(),0)
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)

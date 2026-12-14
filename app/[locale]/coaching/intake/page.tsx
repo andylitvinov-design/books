@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { CoachingIntakeForm } from "@/components/coaching-intake-form";
+import { BASIC_INTERVIEW_TITLE } from "@/lib/coaching/course-catalog.mjs";
 import { validAnalysisAttemptId } from "@/lib/coaching/express-analysis-journal-identity.mjs";
 import { isPublicLocale } from "@/data/academy/catalog";
 import { metadataBaseFor } from "@/data/site-metadata";
@@ -45,13 +46,15 @@ export const revalidate = 0;
 export function generateStaticParams() {
   return [{ locale: "en" }, { locale: "ru" }, { locale: "es" }];
 }
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isPublicLocale(locale)) return { robots: { index: false } };
   const t = copy[locale];
+  const query = await searchParams;
+  const interview = query?.express === "1" && query?.private === undefined;
   return {
     metadataBase: metadataBaseFor(),
-    title: t.title,
+    title: interview ? BASIC_INTERVIEW_TITLE + " — Holistic House" : t.title,
     description: t.description,
     alternates: {
       canonical: "/" + locale + "/coaching/intake",
