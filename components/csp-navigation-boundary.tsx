@@ -38,6 +38,9 @@ function cspClassForPath(pathname: string) {
   if (/^\/(en|ru|es)\/academy\/reiki\/tantra-reiki(?:\/|$)/.test(pathname)) return "tantra-media";
   if (pathname.startsWith("/api/")) return "restricted";
   if (carmenDiariesProfilePath(pathname)) return "carmen-diaries-media";
+  // Match middleware without private provider flags, including ES -> RU/EN.
+  const coachSessionLocale = /^\/(en|ru|es)\/coaching\/sessions\/?$/.exec(pathname)?.[1];
+  if (coachSessionLocale) return `coach-session-${coachSessionLocale}`;
   if (coachVideoPilotPath(pathname) && configuredCoachVideoOrigin()) return "public-coach-r2";
   return "public-video";
 }
