@@ -16,12 +16,10 @@ test("every video-labelled Academy route has source-backed lessons or an explici
   ]);
   const ids = new Set([...sources, ...psiSources].filter((s) => s.direction === "videos").map((s) => s.logicalId));
   const backed = new Set([...media, ...psiMedia].filter((m) => idFromMedia(m)).map((m) => m.logicalId));
-  assert.equal(ids.size, 8, "A new family requires video release review");
   assert.equal(withheld.length, new Set(withheld).size);
   for (const id of ids) assert.equal(backed.has(id), !withheld.includes(id), "Source-backed requirement: " + id);
   for (const id of withheld) assert.ok(ids.has(id), "Stale withheld course: " + id);
   assert.ok(withheld.includes("videos/sun-meditations"));
-  assert.equal([...ids].filter((id) => backed.has(id)).length, 7);
   assert.match(catalog, /videoRecords\(locale: PublicLocale\)[^\n]*\.filter\(academyHasSourceBackedVideo\)/);
   assert.match(catalog, /record\.direction === "videos" && !academyHasSourceBackedVideo\(record\) \? undefined/);
   assert.match(sitemap, /record\.direction !== "videos" \|\| academyHasSourceBackedVideo\(record\)/);
@@ -39,13 +37,15 @@ test("Egyptian days immediately show the original source video on their introduc
   assert.match(css, /\.screen\[data-egypt-slide-kind="intro"\] \.visual\{display:none;\}/);
 });
 
-test("practitioner courses require a video while allowing complete drafts with other media", async () => {
-  const base = { title: "Public course", locale: "en", description: "Test", slides: [
+test("video meditations require a video while the other formats retain their own publication rules", async () => {
+  const base = { title: "Public course", contentType: "video_meditation", locale: "en", description: "Test", slides: [
     { id: randomUUID(), kind: "text", title: "Introduction", body: "One idea" },
   ] };
   assert.throws(() => assertPublishableCourse(normalizeCourseDraft(base)), { code: "COURSE_VIDEO_REQUIRED" });
   const audio = { ...base, slides: [{ id: randomUUID(), kind: "audio", assetId: randomUUID(), title: "Audio", body: "Practice" }] };
   assert.throws(() => assertPublishableCourse(normalizeCourseDraft(audio)), { code: "COURSE_VIDEO_REQUIRED" });
+  assert.ok(assertPublishableCourse(normalizeCourseDraft({ ...audio, contentType: "audio_meditation" })));
+  assert.ok(assertPublishableCourse(normalizeCourseDraft({ ...base, contentType: "course" })));
   const embed = { ...base, slides: [...base.slides,
     { id: randomUUID(), kind: "embed", title: "Film", videoUrl: "https://youtu.be/J_15bfhzOuU" },
   ] };

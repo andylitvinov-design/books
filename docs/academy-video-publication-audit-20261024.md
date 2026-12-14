@@ -1,7 +1,7 @@
 # Academy video publication audit — 2026-10-24
 
 ## Release rule
-The practitioner course editor must have one ready, authenticated video asset in private storage or a validated YouTube/Vimeo external URL. Text, audio and pictures remain valid draft elements but cannot count towards public video-course release. The server checks the published immutable snapshot and media readiness; client shows EN/RU/ES guidance.
+A practitioner video meditation requires one ready, authenticated video asset in private storage or a validated YouTube/Vimeo external URL. Regular courses and audio meditations retain their existing publication rules. The server checks the published immutable snapshot and media readiness; client shows EN/RU/ES guidance.
 
 Imported Academy records classified as video courses need at least one traceable 11-character YouTube media ID to appear in public discovery, routes and sitemap. This presence check does **not** verify provider playback; live YouTube click-through and iPhone tests are a separate release criterion. Withholding decisions are version-controlled in `data/academy/withheld-video-courses.json` and covered in the mandatory prebuild test.
 
