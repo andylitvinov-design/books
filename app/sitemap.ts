@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { COACH_COURSE_IDS, coachCourseDetailsHref } from "@/lib/coaching/course-catalog.mjs";
-import { academyPublicBlocks, mediaForRecord, preferredAcademyRecords, youtubeIdFromUrl } from "@/data/academy/catalog";
+import { academyHasSourceBackedVideo, academyPublicBlocks, mediaForRecord, preferredAcademyRecords, youtubeIdFromUrl } from "@/data/academy/catalog";
 import type { PublicLocale } from "@/lib/public-locales";
 import { getPrioritySitemapEntries } from '@/data/seo-priority-paths';
 import { PUBLIC_EVENTS } from '@/data/public-events';
@@ -44,9 +44,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const templeDirections = new Set(["mysteries", "symbolic", "applied", "school"]);
   const academyPaths = (["en", "ru", "es"] as PublicLocale[]).flatMap((locale) => {
     const academyRecordPaths = preferredAcademyRecords(locale)
-      .filter((record) => !templeDirections.has(record.direction)
-        || academyPublicBlocks(record, locale).filter((block) => block.type === "p" || block.type === "li").length >= 2
-        || mediaForRecord(record).some((item) => Boolean(youtubeIdFromUrl(item.mediaUrl))))
+      .filter((record) => (record.direction !== "videos" || academyHasSourceBackedVideo(record))
+        && (!templeDirections.has(record.direction)
+          || academyPublicBlocks(record, locale).filter((block) => block.type === "p" || block.type === "li").length >= 2
+          || mediaForRecord(record).some((item) => Boolean(youtubeIdFromUrl(item.mediaUrl)))))
       .map((record) => "/" + record.routeKey);
     return [...new Set([...academyDirectoryPaths.filter((suffix) => locale === "ru" || suffix !== "/egyptian-priesthood"), ...academyRecordPaths])]
       .filter(suffix => suffix !== "/reiki/master-shamanic-healing") // permanently redirected to Yggdrasil Basic

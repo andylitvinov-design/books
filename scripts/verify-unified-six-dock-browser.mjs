@@ -1463,20 +1463,40 @@ try{
  assert.equal(personalPhotos.filter(src=>src.includes('shamanic-genie-cards-personal.webp')).length,2,
    "Energy and Academy retain their existing photos");
  results.push({journey:"Shamanic personal artifact hero, help and six photo entrances",folds:personalFolds,passed:true});
- const mainNav=shamanicaHome.locator('[data-shamanic-main-navigation]');
+ const mainNav=shamanicaHome.locator('[data-academy-navigation]');
  await expect(mainNav).toBeVisible();
- assert.deepEqual(await mainNav.locator('[data-shamanic-main-tab]').evaluateAll(nodes=>nodes.map(node=>node.dataset.shamanicMainTab)),
-   ['main','free','master','pro','ai-advice','readings','rituals','artifacts']);
- await expect(mainNav.locator('[data-shamanic-main-tab="main"]')).toHaveAttribute('aria-current','page');
+ assert.deepEqual(await mainNav.locator('[data-academy-primary]').evaluateAll(nodes=>nodes.map(node=>node.dataset.academyPrimary)),
+   ['diagnostics','study','artifacts','myvideo']);
+ assert.deepEqual(await mainNav.locator('[data-academy-secondary]').evaluateAll(nodes=>nodes.map(node=>node.dataset.academySecondary)),
+   ['tao-advice','free-reading','deep-analyses']);
+ await expect(mainNav.locator('[data-academy-primary="diagnostics"]')).toHaveAttribute('aria-current','true');
  const reikiBase='/ru/academy/principles-of-energywork';
- for(const [id,suffix] of [['free',''],['master','?program=master'],['pro','?program=pro'],['ai-advice','?section=ai-advice'],['readings','?section=readings'],['rituals','?section=rituals'],['artifacts','?section=artifacts']]){
-   await expect(mainNav.locator('[data-shamanic-main-tab="'+id+'"]')).toHaveAttribute('href',id === "ai-advice" ? "/ru/shamanica/guidance" : reikiBase+suffix);
+ for(const [id,href] of [['tao-advice','/ru/shamanica/guidance'],['free-reading',reikiBase+'?section=free-reading'],['deep-analyses',reikiBase+'?section=deep-analyses']]){
+   await expect(mainNav.locator('[data-academy-secondary="'+id+'"]')).toHaveAttribute('href',href);
  }
- await mainNav.locator('[data-shamanic-main-tab="readings"]').click();
- await page.waitForURL(url=>url.pathname===reikiBase&&url.searchParams.get('section')==='readings',{timeout:45000});
+ await mainNav.locator('[data-academy-secondary="deep-analyses"]').click();
+ await page.waitForURL(url=>url.pathname===reikiBase&&url.searchParams.get('section')==='deep-analyses',{timeout:45000});
  await expect(page.locator('[data-reiki-service-panel="readings"]')).toBeVisible();
+ await expect(page.locator('[data-reading-option="iching"]')).toHaveCount(0);
+ await expect(page.locator('[data-academy-secondary="deep-analyses"]')).toHaveAttribute('aria-current','page');
+ await page.locator('[data-academy-secondary="free-reading"]').click();
+ await expect(page.locator('[data-reading-option="iching"]')).toBeVisible();
+ await expect(page.locator('[data-readings-personalized]')).toHaveCount(0);
+ await page.locator('[data-academy-primary="study"]').click();
+ await expect(page.locator('[data-academy-secondary]')).toHaveCount(4);
+ await expect(page.locator('[data-academy-secondary="free"]')).toHaveAttribute('aria-current','page');
+ await page.locator('[data-academy-primary="artifacts"]').click();
+ await expect(page.locator('[data-academy-secondary]')).toHaveCount(2);
+ await expect(page.locator('[data-artifact-option="god-channels"]')).toBeVisible();
+ await page.locator('[data-academy-secondary="taoist"]').click();
+ await expect(page.locator('[data-artifact-option="daoist-scrolls"]')).toBeVisible();
+ await expect(page.locator('[data-artifact-option="god-channels"]')).toHaveCount(0);
+ await page.locator('[data-academy-primary="myvideo"]').click();
+ await expect(page.locator('[data-academy-video]')).toBeVisible();
+ await expect(page.locator('[data-academy-secondary]')).toHaveCount(0);
+ await expect(page.locator('[data-mytube-format-tabs]')).toBeVisible();
  await page.goto(origin+'/ru/shamanica',{waitUntil:'domcontentloaded',timeout:75000});
- await expect(shamanicaHome.locator('[data-shamanic-main-tab="main"]')).toBeVisible();
+ await expect(shamanicaHome.locator('[data-academy-primary="diagnostics"]')).toBeVisible();
  await shamanicaHome.locator('[data-shamanic-business-link]').click();
  await page.waitForURL(/\/ru\/shamanica\/business\/?$/,{timeout:45000});
  const businessCabinet=page.locator("[data-shamanica-business] [data-business-cabinet-shelves]");
@@ -1599,7 +1619,7 @@ try{
  await expect(page).toHaveURL(origin+"/ru/shamanica/guidance");
  const tao=page.locator('[data-taoist-advice]');
  await expect(tao.locator("textarea")).toBeVisible();
- await expect(page.locator('[data-shamanic-main-tab="ai-advice"]')).toHaveAttribute("aria-current","page");
+ await expect(page.locator('[data-academy-secondary="tao-advice"]')).toHaveAttribute("aria-current","page");
  await tao.locator("textarea").fill("Как выбрать направление в работе?");
  await tao.locator('form button[type="submit"]').click();
  await expect(tao.locator('[data-ideas-aphorism-id]')).toHaveCount(3);
@@ -1608,7 +1628,7 @@ try{
  await expect(tao.locator('[data-ideas-dao-expanded]')).toBeVisible();
  await expect(tao.locator('[data-ideas-dao-meaning] article')).toHaveCount(3);
  await expect(tao.locator('[data-ideas-dao-reading] h3')).toBeVisible();
- await page.locator('[data-shamanic-main-tab="main"]').click();
+ await page.goBack({waitUntil:"domcontentloaded"});
  await expect(page).toHaveURL(origin+"/ru/shamanica");
  await expect(guidanceEntrance).toBeVisible();
  await shamanicaHome.locator('[data-shamanica-service="energy"]').click();
