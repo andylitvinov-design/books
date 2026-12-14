@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createClarityGreetingPreflight,claritySessionTemplate} from '../lib/coaching/clarity-protocol-template.mjs'
 import {clarityPlaybackRelease} from '../lib/coaching/clarity-dialogue-scope.mjs'
+import {standardScenarioTopic} from '../lib/coaching/standard-scenario-public.mjs'
 
 const localized={en:'A question',ru:'Вопрос',es:'Una pregunta'}
 const templateFor=(sessionId='clarity_day_1')=>{
@@ -213,7 +214,7 @@ function entryFixture(overrides={}){
   COACH_ACQUAINTANCE_ID:'acquaintance',draftRecovery:null,entryKindFor:()=> 'course',
   profileV3Enabled:false,coachProfileTrackForCourse:()=>null,businessDaybookCoachSession:()=>null,businessRunId:null,
   resumeList:{owner,items:[],clarityRegistryRequired:undefined},resumeBusy:false,resumeError:null,
-  validBoundClarityStart:()=>false,clarityPlaybackRelease,
+  validBoundClarityStart:()=>false,clarityPlaybackRelease,standardScenarioTopic,
   clarityCourseDay:id=>/^clarity_day_[123]$/.test(id)?Number(id.at(-1)):null,
   preparedGreetingClarity:{sessionId:'clarity_day_1',status:'ready',template,registryRequired:true},
   preflightTemplate:null,claritySessionTemplate,unavailableCourseText:'Unavailable',
