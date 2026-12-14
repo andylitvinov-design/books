@@ -223,7 +223,9 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(relax).toBeHidden()
   async function playArchivedGreeting(){
    const previousRequests=greetingRequests
-   await gate.locator('[data-coach-greeting-play]').click()
+   const archivedPlay=gate.locator('[data-coach-greeting-play]')
+   await expect(archivedPlay).toBeEnabled({timeout:45000})
+   await archivedPlay.click({timeout:15000})
    await expect.poll(()=>greetingRequests,{timeout:10000}).toBeGreaterThan(previousRequests)
    await expect(mainActions).toHaveAttribute('data-greeting-actions-visible','true',{timeout:30000})
   }
