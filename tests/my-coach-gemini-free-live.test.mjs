@@ -1,3 +1,5 @@
+import {EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
 import test from 'node:test'
 import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import {GeminiLiveSpeakerGuard} from '../lib/coaching/gemini-live-echo.mjs'
@@ -58,11 +60,15 @@ test('Clarity readiness matches the bound relay even when ordinary Live is avail
  assert.match(load('lib/app/clarity-live-upgrade.js'),/const clarityAvailable=Boolean\(clarityLiveRelayConfig\(\)\)/)
  assert.match(load('lib/app/clarity-live-relay.js'),/const vendor=clarityLiveRelayConfig\(\)/)
 })
-test('all twelve personas, locked voice candidates, RU/EN/ES and separate audio-training consent',()=>{
- assert.equal(Object.keys(GEMINI_COACH_VOICE_OPTIONS).length,12)
+test('all registered personas, locked voice candidates, admitted locales and separate audio-training consent',()=>{
+ assert.deepEqual(Object.keys(GEMINI_COACH_VOICE_OPTIONS).sort(),[...EXPECTED_PERSONA_IDS].sort())
  for(const personaId of Object.keys(GEMINI_COACH_VOICE_OPTIONS))
  for(const locale of ['ru','en','es'])
  for(const voiceName of GEMINI_COACH_VOICE_OPTIONS[personaId]){
+  if(COACH_MODULE_REGISTRY.get(personaId)&&!COACH_MODULE_REGISTRY.voiceAllowed(personaId,locale,voiceName)){
+   assert.throws(()=>normalizeGeminiFreeLiveStart({...start,personaId,locale,voiceName}),/GEMINI_LIVE_VOICE_INVALID/)
+   continue
+  }
   const input=normalizeGeminiFreeLiveStart({...start,personaId,locale,voiceName})
   const setup=geminiFreeLiveSetup(input)
   assert.equal(input.policy.personaId,personaId)
@@ -664,10 +670,10 @@ test('catalog session entries load a new document with the session voice policy'
  const entryTags=[...catalog.matchAll(/<MyCoachExpressStart\b[^<>]*>/g)].map(([tag])=>tag)
  assert.equal(entryTags.length,5,'Mira or alternate hero Talk, plan, persona card and legacy Start use the shared auth gate')
  assert.equal(entryTags.filter(tag=>tag.includes('href={startHref}')).length,3)
- assert.equal(entryTags.filter(tag=>tag.includes('href={selectedHref}')).length,1)
- assert.equal(entryTags.filter(tag=>tag.includes('href={introductoryCoachHref(withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id))))}')).length,1)
+ assert.equal(entryTags.filter(tag=>tag.includes('href={coachPresentationHref(selectedHref,presentationFormat)}')).length,1)
+ assert.equal(entryTags.filter(tag=>tag.includes('href={coachPresentationHref(introductoryCoachHref(withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id)))),presentationFormat)}')).length,1)
  assert.ok(catalog.includes('const selectedHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))'))
- assert.ok(catalog.includes('const startHref = introductoryCoachHref(selectedHref)'))
+ assert.ok(catalog.includes('const startHref = coachPresentationHref(introductoryCoachHref(selectedHref),presentationFormat)'))
  for(const tag of entryTags)assert.doesNotMatch(tag,/prefetch/)
  const gate=load('components/my-coach-express-start.jsx')
  assert.match(gate,/<a \{\.\.\.buttonProps\}[^>]*href=\{target\} onClick=\{start\}/)
@@ -999,12 +1005,12 @@ test('Merlin, Caesar and Russian Mira receive distinct sustained Live styles, wi
   const voice=approvedGeminiVoice(id,locale),tts=coachVocalDelivery(id,locale,voice,mode),delivery=coachLiveVocalDelivery(id,locale,voice,mode)
   assert.ok(!tts.includes(MERLIN_EN_LIVE_DELIVERY));assert.ok(!tts.includes(MERLIN_RU_LIVE_DELIVERY))
   if(id==='merlin'&&locale==='en'){
-   assert.ok(delivery.includes(MERLIN_EN_LIVE_DELIVERY));assert.match(delivery,/75–85 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
+   assert.ok(delivery.includes(MERLIN_EN_LIVE_DELIVERY));if(mode==='coaching'){assert.match(delivery,/75–85 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)}else assert.match(delivery,/hh-coach-therapy-voice-20261212-v2/)
   }else if(id==='merlin'&&locale==='ru'){
-   assert.ok(delivery.includes(MERLIN_RU_LIVE_DELIVERY));assert.match(delivery,/70–80 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
+   assert.ok(delivery.includes(MERLIN_RU_LIVE_DELIVERY));if(mode==='coaching'){assert.match(delivery,/70–80 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)}else assert.match(delivery,/hh-coach-therapy-voice-20261212-v2/)
   }else if(id==='caesar'){
    assert.ok(!tts.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
-   assert.match(delivery,locale==='ru'?/80–95 words per minute/:/75–85 words per minute/);assert.ok(delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+   assert.match(delivery,mode==='therapy'?/hh-coach-therapy-voice-20261212-v2/:locale==='ru'?/80–95 words per minute/:/75–85 words per minute/);assert.ok(delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
    assert.match(delivery,/low-register resonant baritone/);assert.match(delivery,/after reconnecting/)
   }else if(id==='mira'&&locale==='ru'){
    assert.match(delivery,/VOICE DELIVERY PROFILE/);assert.ok(delivery.includes(MIRA_RU_LIVE_DELIVERY))

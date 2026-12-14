@@ -12,9 +12,9 @@ import {expressSessionPractice,initialExpressPractice,moveExpressPractice,create
 import styles from './express-session-practice.module.css'
 
 const COPY={
- en:{course:'Express Anti-Stress',session:'Session',practice:'Practice',step:'Step',of:'of',back:'Back to Daybook',previous:'Previous',next:'Next',finish:'Finish practice',stop:'Stop practice',restart:'Start again',finished:'Practice finished',stopped:'Practice stopped',safety:'Go at your own pace. Keep your breathing natural and stop if anything feels uncomfortable.',done:'Take a moment to notice how you feel. This self-guided practice does not mark a coaching session complete.',pause:'You can rest or return whenever you wish.'},
- ru:{course:'Экспресс-антистресс',session:'Занятие',practice:'Практика',step:'Шаг',of:'из',back:'Вернуться в дневник',previous:'Назад',next:'Далее',finish:'Завершить практику',stop:'Остановить практику',restart:'Начать заново',finished:'Практика завершена',stopped:'Практика остановлена',safety:'Двигайтесь в удобном темпе. Дышите естественно. Если почувствуете дискомфорт, остановитесь.',done:'Заметьте, как вы себя чувствуете. Самостоятельная практика не отмечает сессию с коучем как завершённую.',pause:'Можно отдохнуть или вернуться к практике позже.'},
- es:{course:'Antiestrés exprés',session:'Sesión',practice:'Práctica',step:'Paso',of:'de',back:'Volver al diario',previous:'Anterior',next:'Siguiente',finish:'Terminar la práctica',stop:'Detener la práctica',restart:'Empezar de nuevo',finished:'Práctica terminada',stopped:'Práctica detenida',safety:'Ve a tu ritmo. Respira con naturalidad y detente si algo te resulta incómodo.',done:'Nota cómo te sientes. Esta práctica individual no marca una sesión con el coach como completada.',pause:'Puedes descansar o volver cuando quieras.'}
+ en:{course:'Express Anti-Stress',session:'Session',practice:'Practice',step:'Step',of:'of',back:'Back to Express Relax',previous:'Previous',next:'Next',finish:'Finish practice',stop:'Stop practice',restart:'Start again',finished:'Practice finished',stopped:'Practice stopped',safety:'Go at your own pace. Keep your breathing natural and stop if anything feels uncomfortable.',done:'Take a moment to notice how you feel. This self-guided practice does not mark a coaching session complete.',pause:'You can rest or return whenever you wish.'},
+ ru:{course:'Экспресс-антистресс',session:'Занятие',practice:'Практика',step:'Шаг',of:'из',back:'К практикам Express Relax',previous:'Назад',next:'Далее',finish:'Завершить практику',stop:'Остановить практику',restart:'Начать заново',finished:'Практика завершена',stopped:'Практика остановлена',safety:'Двигайтесь в удобном темпе. Дышите естественно. Если почувствуете дискомфорт, остановитесь.',done:'Заметьте, как вы себя чувствуете. Самостоятельная практика не отмечает сессию с коучем как завершённую.',pause:'Можно отдохнуть или вернуться к практике позже.'},
+ es:{course:'Antiestrés exprés',session:'Sesión',practice:'Práctica',step:'Paso',of:'de',back:'Volver a Express Relax',previous:'Anterior',next:'Siguiente',finish:'Terminar la práctica',stop:'Detener la práctica',restart:'Empezar de nuevo',finished:'Práctica terminada',stopped:'Práctica detenida',safety:'Ve a tu ritmo. Respira con naturalidad y detente si algo te resulta incómodo.',done:'Nota cómo te sientes. Esta práctica individual no marca una sesión con el coach como completada.',pause:'Puedes descansar o volver cuando quieras.'}
 }
 const TIMER={
  en:{optional:'Optional rest timer',start:'Rest for a minute',pause:'Pause timer',resume:'Resume timer',ready:'Continue whenever you wish.',duration:'About 1 minute',rating:'How useful was this practice? (optional)',notRated:'Not rated',total:'3 exercises · about 3 minutes'},
@@ -32,7 +32,7 @@ function PracticeAudio({lang,coachId,slide,edition,name}){
  function stop(){epoch.current++;const a=audio.current;if(a){a.onended=null;a.onerror=null;a.onplaying=null;a.onloadedmetadata=null;a.pause();a.removeAttribute('src');a.load();audio.current=null}if(local.current){local.current.onend=null;local.current.onerror=null;window.speechSynthesis?.cancel();local.current=null}}
  useEffect(()=>{const hide=()=>{if(document.visibilityState==='hidden'){stop();setStatus('idle')}};const leave=()=>{stop();setStatus('idle')};document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',leave);return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',leave);stop()}},[])
  function play(){
-  stop();setDuration(null);if(lang==='es'){setStatus('error');return}const token=epoch.current,a=new Audio();audio.current=a;setStatus('loading')
+  stop();setDuration(null);if(lang==='es'||slide.recorded===false){setStatus('error');return}const token=epoch.current,a=new Audio();audio.current=a;setStatus('loading')
   const valid=()=>token===epoch.current
   a.onplaying=()=>{if(valid())setStatus('playing')};a.onended=()=>{if(valid())setStatus('idle')};a.onerror=()=>{if(valid()){stop();setStatus('error')}};a.onloadedmetadata=()=>{if(valid()&&Number.isFinite(a.duration))setDuration(Math.round(a.duration))}
   a.src='/api/coaching/practice-audio/'+lang+'/'+coachId+'/'+encodeURIComponent(slide.id)+'?edition='+encodeURIComponent(edition)
@@ -46,12 +46,12 @@ function PracticeAudio({lang,coachId,slide,edition,name}){
  }
  const busy=['loading','playing','local'].includes(status)
  return <div className={styles.audioBlock} data-practice-audio={status}>
-  <button type="button" className={styles.audioPlayer} aria-label={busy?t.stop:t.listen} onClick={()=>{if(busy){stop();setStatus('idle')}else play()}}>
+  {slide.recorded!==false&&<button type="button" className={styles.audioPlayer} aria-label={busy?t.stop:t.listen} onClick={()=>{if(busy){stop();setStatus('idle')}else play()}}>
    <span className={styles.play}>{busy?<Square size={20} fill="currentColor" aria-hidden="true"/>:<Play size={22} fill="currentColor" aria-hidden="true"/>}</span>
    <span className={styles.audioText}><strong>{name} · {t.free}</strong><small>{busy?(status==='loading'?t.loading:status==='local'?t.local:t.stop):t.listen}</small></span>
    <span className={styles.wave} aria-hidden="true">{[12,20,14,28,18,25,10,19,13,8].map((h,i)=><i key={i} style={{height:h}}/>)}</span>{duration!==null&&<span className={styles.audioTime}>{Math.floor(duration/60)}:{String(duration%60).padStart(2,'0')}</span>}
-  </button>
-  {status==='error'&&<><small role="status">{t.error}</small><button type="button" className={styles.device} onClick={device}>{t.device}</button></>}
+  </button>}
+  {(status==='error'||slide.recorded===false)&&<><small role="status">{t.error}</small><button type="button" className={styles.device} onClick={device}>{t.device}</button></>}
  </div>
 }
 
@@ -82,9 +82,9 @@ const SAVE={
  ru:{save:'Сохранить выполненную практику',saving:'Сохраняем и проверяем…',saved:'Практика сохранена в профиле',error:'Сохранение не подтверждено. Повторите ту же запись.',retry:'Повторить сохранение',unknown:'Практика недоступна.'},
  es:{save:'Guardar práctica realizada',saving:'Guardando y comprobando…',saved:'Práctica guardada en tu perfil',error:'Guardado sin confirmar. Reintenta el mismo registro.',retry:'Reintentar guardado',unknown:'Práctica no disponible.'}
 }
-export default function ExpressSessionPractice({accountId,locale,coachId,onSaved}){
- const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang],copy=SAVE[lang],practice=expressSessionPractice(lang,coachId),total=practice?.slides.length||0
- const back='/'+lang+'/my-page#daybook'
+export default function ExpressSessionPractice({accountId,locale,coachId,practiceNumber=null,onSaved}){
+ const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang],copy=SAVE[lang],practice=expressSessionPractice(lang,coachId,practiceNumber),total=practice?.slides.length||0
+ const back=practice?.returnHref||'/'+lang+'/app/daybook?program=express-relax'
  const [state,dispatch]=useReducer((current,action)=>moveExpressPractice(current,action,total),undefined,initialExpressPractice)
  const [status,setStatus]=useState('idle'),[usefulness,setUsefulness]=useState(''),ctxRef=useRef(null),pending=useRef(null),busy=useRef(false)
  useEffect(()=>{
@@ -100,7 +100,7 @@ export default function ExpressSessionPractice({accountId,locale,coachId,onSaved
   try{
    if(!pending.current){
     const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
-    pending.current=progressJournalDraft({type:'practice',coachId,practiceEdition:practice.edition,minutes:null,usefulness:usefulness===''?null:Number(usefulness)},{id:crypto.randomUUID(),goalId:null,locale:lang,timezone,localDay:localJournalDay(new Date().toISOString(),timezone)})
+    pending.current=progressJournalDraft({type:'practice',coachId,practiceEdition:practice.edition,...(practice.practiceId?{practiceId:practice.practiceId}:{}),minutes:null,usefulness:usefulness===''?null:Number(usefulness)},{id:crypto.randomUUID(),goalId:null,locale:lang,timezone,localDay:localJournalDay(new Date().toISOString(),timezone)})
    }
    const entry=await ctx.saver.save(pending.current)
    if(ctxRef.current!==ctx||ctx.c.signal.aborted)return
@@ -121,11 +121,11 @@ export default function ExpressSessionPractice({accountId,locale,coachId,onSaved
   <div className={styles.brand}><Flower2 size={28} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span></div>
   <header className={styles.header}><Link href={back} prefetch={false} className={styles.back} aria-label={t.back}>←</Link><div><p>{t.course} · {t.session} {practice.number} {t.of} {practice.totalSessions}</p><h1>{practice.title}</h1></div></header>
   <ol className={styles.rail} aria-label={t.session}>{Array.from({length:practice.totalSessions},(_,i)=><li key={i} aria-current={i+1===practice.number?'step':undefined}>{i+1}</li>)}</ol>
-  <div className={styles.coach}><img src={'/images/holistic-house/my-coach-motion/'+PORTRAITS[coachId]} alt="" width={112} height={112} decoding="async"/><div><small>{AUDIO[lang].coach}</small><strong>{name}</strong><span>{TIMER[lang].total}</span></div></div>
+  <div className={styles.coach}><img src={'/images/holistic-house/my-coach-motion/'+PORTRAITS[coachId]} alt="" width={112} height={112} decoding="async"/><div><small>{AUDIO[lang].coach}</small><strong>{name}</strong><span>{practice.practiceId?Math.ceil(practice.durationSeconds/60)+' '+({ru:'мин',en:'min',es:'min'})[lang]:TIMER[lang].total}</span></div></div>
   <section className={styles.card} aria-label={t.practice} data-practice-slide={active?state.index+1:undefined}>
    {active?<><div className={styles.progressLabel}><span>{t.step} {state.index+1} {t.of} {total} <Volume2 size={19} aria-hidden="true"/></span><progress max={total} value={state.index+1} aria-label={t.step}/></div>
-    {state.index===0&&<p className={styles.intro}>{practice.description}</p>}
-    <div className={styles.exercise} data-practice-exercise={practice.slides[state.index].id}><small>{TIMER[lang].duration}</small><h2 ref={heading} tabIndex={-1}>{practice.slides[state.index].title}</h2><p className={styles.instruction}>{practice.slides[state.index].instruction}</p></div>
+    {state.index===0&&practice.description&&<p className={styles.intro}>{practice.description}</p>}
+    <div className={styles.exercise} data-practice-exercise={practice.slides[state.index].id}><small>{practice.practiceId?Math.ceil(practice.durationSeconds/60)+' '+({ru:'мин',en:'min',es:'min'})[lang]:TIMER[lang].duration}</small><h2 ref={heading} tabIndex={-1}>{practice.slides[state.index].title}</h2><p className={styles.instruction}>{practice.slides[state.index].instruction}</p></div>
     <PracticeAudio key={practice.slides[state.index].id} lang={lang} coachId={coachId} slide={practice.slides[state.index]} edition={practice.edition} name={name}/>
     <PracticeTimer key={practice.slides[state.index].id} seconds={practice.slides[state.index].seconds} lang={lang}/>
     <p className={styles.note}>{t.safety}</p>

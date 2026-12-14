@@ -5,6 +5,7 @@ import {PRIVATE_HEADERS,safeError,readBody} from '@/lib/app/http'
 import {consumeRate} from '@/lib/app/database'
 import {AppError} from '@/lib/assessments/contracts'
 import {listMyCoachProtocols,readMyCoachChatReceipts,writeMyCoachChatReceipt} from '@/lib/app/personal-coaching.js'
+import {readMyCoachAcquaintanceChats} from '@/lib/app/my-coach-acquaintance.js'
 import {listCoachInboxDrafts} from '@/lib/app/my-coach-protocol-drafts.js'
 import {issueCoachRecoveryProof,verifyCoachRecoveryProof} from '@/lib/coaching/coach-session-recovery.mjs'
 import {isMyCoachProtocolId} from '@/lib/personal-coaching/protocol-archive.mjs'
@@ -12,10 +13,9 @@ import {readMyPageCourses} from '@/lib/app/my-page-courses-server.js'
 import {listClarityRuns} from '@/lib/app/clarity-course-runs.js'
 import {summarizeClarityRuns} from '@/lib/app/my-page-courses.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
-import {projectCoachChats,projectJournalCoachChats} from '@/lib/app/personal-chats.mjs'
+import {projectCoachChats} from '@/lib/app/personal-chats.mjs'
 import {createDaybookJournalRepository} from '@/lib/app/daybook-journal.js'
-import {readNativeProtocolPageJournal} from '@/lib/coaching/native-protocol-page.mjs'
-import {readCoachFormatJournalView} from '@/lib/coaching/coach-format-journal-contract.mjs'
+import {projectCoachChatJournal} from '@/lib/app/coach-chat-journal.mjs'
 import {projectCoachChatInbox} from '@/lib/app/coach-chat-inbox.mjs'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -51,20 +51,21 @@ export async function GET(request){
   if(params.size&&(params.size!==1||!PUBLIC_COACH_PERSONA_IDS.includes(coachId)))throw new AppError('INVALID_QUERY',400)
   await consumeRate(config,{op:coachId?'personal-chat-thread':'personal-chats-list',actor:actor.id},coachId?120:30,3600)
   const journalRepo=createDaybookJournalRepository(config)
-  const [saved,drafts,course,clarity,journal,receipt]=await Promise.allSettled([
+  const [saved,drafts,course,clarity,journal,receipt,introductions]=await Promise.allSettled([
    scan(cursor=>listMyCoachProtocols(config,actor,cursor),'protocols'),
    scan(cursor=>listCoachInboxDrafts(config,actor,cursor),'drafts'),
    coachId?null:readMyPageCourses(config,actor,{enrollmentsOnly:true}),
    coachId?null:listClarityRuns(config,actor,{optionalSchema:true}),
    scan(before=>journalRepo.list(actor,{limit:50,before}),'entries',true),
-   readMyCoachChatReceipts(config,actor)
+   readMyCoachChatReceipts(config,actor),
+   readMyCoachAcquaintanceChats(config,actor)
   ])
   const value=r=>r.status==='fulfilled'?r.value:null
   const s=value(saved),d=value(drafts),c=value(course),cl=value(clarity),j=value(journal)
-  const native=projectJournalCoachChats(j?.rows,PUBLIC_COACH_PERSONA_IDS,{readNative:readNativeProtocolPageJournal,readFormat:readCoachFormatJournalView})
+  const native=projectCoachChatJournal(j?.rows,coachId,value(introductions)||[])
   const groups=projectCoachChats(s?.rows,d?.rows,PUBLIC_COACH_PERSONA_IDS,native.groups)
-  const partial=!!(!s||!d||!j||s.partial||d.partial||j.partial||native.partial)
-  const inbox=projectCoachChatInbox(groups,s?.rows,d?.rows,value(receipt),coachId)
+  const partial=!!(!s||!d||!j||!value(introductions)||s.partial||d.partial||j.partial||native.partial)
+  const inbox=projectCoachChatInbox(groups,s?.rows,d?.rows,value(receipt),coachId,native.records)
   if(coachId){
    const thread=inbox[0]||null
    const key=thread?.latestIncomingKey

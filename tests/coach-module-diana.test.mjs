@@ -38,3 +38,16 @@ test('Diana owner audition is opt-in and cannot unlock ordinary sessions',async(
  assert.throws(()=>compileCoachModuleManifest({...manifest,ownerAudition:'true'},'diana'),/owner audition/)
  const {ownerAudition,...without}=manifest;assert.ok(!compileCoachModuleManifest(without,'diana')['public.mjs'].includes('"ownerAudition"'))
 })
+
+test('Diana appears in every localized editorial directory, with exact static assets and no motion or public voice',async()=>{
+ const {editorialCoachPreviews}=await import('../lib/coaching/editorial-coach-previews.mjs')
+ const {COACH_MODULE_REGISTRY}=await import('../lib/coaching/coach-module-admission.mjs')
+ const {inspectCoachModuleMedia}=await import('../scripts/coach-module-media-readiness.mjs')
+ const p=getCoachModulePackage('diana');const verified=await inspectCoachModuleMedia(p)
+ assert.equal(verified.status,'missing-motion');assert.equal(verified.assets.length,2);assert.ok(verified.assets.every(a=>a.status==='verified'))
+ for(const locale of ['ru','en','es']){
+  const preview=editorialCoachPreviews(locale).find(row=>row.id==='diana')
+  assert.ok(preview);assert.equal(preview.name,p.publicContent.persona.name[locale]);assert.equal(preview.portrait,p.preview.staticMedia.poster.path);assert.equal(preview.directoryPortrait,p.preview.staticMedia.directory.path);assert.equal(preview.motion,null);assert.equal(COACH_MODULE_REGISTRY.voiceAllowed('diana',locale),false)
+ }
+ assert.equal(COACH_MODULE_REGISTRY.isAdmitted('diana'),false)
+})

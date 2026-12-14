@@ -56,6 +56,8 @@ const isDistractionSensitivePage = (pathname: string) =>
   /^\/(?:ru|en|es)\/app\/coaching(?:\/|$)/.test(pathname) ||
   /^\/(?:ru|en|es)\/coaching\/?$/.test(pathname) ||
   /^\/(?:ru|en|es)\/my-coach\/?$/.test(pathname) ||
+  // A coach profile is a dedicated media-first destination, not a marketing page.
+  /^\/(?:ru|en|es)\/my-coach\/profile\/[a-z0-9-]+\/?$/.test(pathname) ||
   /^\/(?:ru|en|es)\/my-coach\/programs(?:\/|$)/.test(pathname) ||
   /^\/(?:ru|en|es)\/coaching\/sessions\/?$/.test(pathname) ||
   // Human coaching dialogue is first-screen video + chat, not a marketing landing.

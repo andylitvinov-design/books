@@ -347,7 +347,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
   assert.match(gate,/data-coach-greeting-replay/)
   assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+if\(!greetingFrame&&!expanded\)captureGreetingFrame\(\)\s+clearTimeout\(shortGreetingReveal.current\)/)
    assert.match(gate,/seconds>=GREETING_ACTION_DELAY_SECONDS\)setGreetingStarted\(true\)/)
-   assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
+   assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
   assert.match(gate,/setPhase\('complete'\)/)
   assert.match(gate,/data-coach-greeting-thematic/)
@@ -423,7 +423,7 @@ test('iPhone Safari 27 restores real-time mic+speaker audio after muted greeting
  const begin=live.slice(live.indexOf('async function begin(r,microphone)'),
    live.indexOf('function startSession()'))
  const b=start.indexOf('prepareCoachIos27LiveDuplex(navigator)')
- const mic=start.indexOf('microphone=navigator.mediaDevices.getUserMedia')
+ const mic=start.indexOf('capture=()=>navigator.mediaDevices.getUserMedia')
  const activate=begin.indexOf('activateCoachIos27LiveDuplex(navigator)')
  const token=begin.indexOf('const token=await getToken(r)')
  assert.ok(b>=0&&mic>b&&activate>=0&&token>activate)
@@ -518,7 +518,8 @@ test('greeting swipe follows public rail in both directions, ignores vertical, s
 test('greeting navigation cancels old audio before switching and never starts Live',()=>{
  const gate=load('components/my-coach-greeting-gate.jsx')
  const navigation=gate.slice(gate.indexOf('function switchCoach('),gate.indexOf('function beginSwipe('))
- assert.ok(navigation.includes('greetingCoachNeighbor(PUBLIC_COACH_RAIL_IDS,personaId,direction)'))
+ assert.ok(navigation.includes('portraitFeed?categoryRoster(nextCategory,nextMode):PUBLIC_COACH_RAIL_IDS'))
+ assert.ok(navigation.includes('greetingCoachNeighbor(roster,personaId,direction)'))
  assert.ok(navigation.includes('clarityCoachHref(coachSessionHref(lang,nextId),clarityDay,courseRunId)'))
  assert.ok(navigation.indexOf('audioRun.current++')<navigation.indexOf('player.current?.cancel?.()'))
  assert.ok(navigation.indexOf('player.current?.cancel?.()')<navigation.indexOf('router.push('))
@@ -547,7 +548,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
  assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+if\(!greetingFrame&&!expanded\)captureGreetingFrame\(\)\s+clearTimeout\(shortGreetingReveal.current\)/)
  assert.match(gate,/setGreetingStarted\(false\);setPhase\('preview'\)/)
- assert.match(gate,/const started=onStart\?\.\(\{kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options\?\.startVoice===true,\s*liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic,\.\.\.\(moduleTap\?\{autoEnterModule:true\}:\{\}\)\}\)/)
+ assert.match(gate,/const started=onStart\?\.\(\{kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options\?\.startVoice===true,\s*liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic,\.\.\.\(moduleTap\?\{autoEnterModule:true,\s*standardVoiceTap:options\.startVoice===true&&id===disclosedModuleId&&\s*standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?'hh-direct-module-voice':'hh-profile-live-voice-notice'\)\)\}:\{\}\)\}\)/)
  assert.match(gate,/if\(started===false\|\|started==='pending'\)\{\s*chosen.current=false/)
  assert.match(slot,/href=\{'\/'\+lang\+'\/app\/daybook\?program=clarity&courseRunId='/)
  assert.match(gate,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*setPhase\('complete'\)/)
@@ -557,9 +558,13 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/data-coach-greeting-course-previous/)
  assert.match(gate,/data-coach-greeting-course-next/)
  assert.match(gate,/next.searchParams.set\('greetingProgram',program\)/)
- assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
+ assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
- for(const marker of ['data-coach-greeting-tiles','data-coach-greeting-player','data-coach-greeting-replay','data-coach-greeting-courses'])assert.ok(gate.indexOf(marker)>gate.indexOf('data-coach-greeting-course={program}'))
+ for(const marker of ['data-coach-greeting-tiles','data-coach-greeting-player','data-coach-greeting-courses'])assert.ok(gate.indexOf(marker)>gate.indexOf('data-coach-greeting-course={program}'))
+ // Public presentations move Replay above the name row; bound/private views retain their original replay tile.
+ assert.match(gate,/data-coach-profile-replay data-coach-greeting-replay disabled=\{!playerReady\} aria-label=\{ui.replay\} onClick=\{playGreeting\}/)
+ assert.match(gate,/\{!profilePresentation&&<button[^>]*data-coach-greeting-replay onClick=\{playGreeting\}/)
+ assert.ok(gate.indexOf('data-coach-profile-replay')<gate.indexOf('data-coach-profile-identity-row'))
  assert.match(css,/\.cinemaMedia,\.cinemaShade\{position:absolute;inset:0/)
  assert.match(css,/\.ctaArea\{min-height:68px\}/)
  assert.doesNotMatch(gate,/03:24|09:50|68%/)
@@ -856,9 +861,11 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
   assert.equal(calls.length,expected)
   if(expected){assert.equal(calls[0].id,'acquaintance');assert.equal(calls[0].options.textOnly,true)}
  }
- assert.match(gate,/const writeOnly=accountSaving&&accountId&&nativeFreeOwner===false[\s\S]*?data-coach-profile-chat data-coach-profile-write[^\n]+launchAcquaintance\(false,true\)/)
- assert.match(gate,/writeOnly&&!explicitChoice\?[\s\S]*?data-coach-profile-write/)
- assert.match(gate,/data-coach-profile-chat data-coach-selected-format[^\n]+startQuickFormat\(event.nativeEvent.isTrusted\)/)
+ assert.match(gate,/const writeOnly=accountSaving&&accountId&&nativeFreeOwner===false[\s\S]*?data-coach-profile-write[^\n]+launchAcquaintance\(false,true\)/)
+ assert.match(gate,/quickLanding&&smartStartSelected&&writeOnly&&<button[^\n]*data-coach-profile-write/)
+ // Legacy text chat is a deliberate independent action; it never displaces Smart Start.
+ assert.match(gate,/data-coach-profile-chat data-coach-selected-format=\{quickEntry\?\.id\} data-coach-smart-start=\{smartStartSelected\?'true':undefined\}/)
+ assert.match(gate,/data-coach-profile-chat data-coach-selected-format[^>]*onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
  assert.match(gate,/data-coach-greeting-acquaintance[^\n]+openAcquaintance\(event.nativeEvent.isTrusted\)/)
  assert.match(gate,/data-coach-access-retry onClick=\{onRetryAccess\}/)
  assert.match(gate,/nativeOwnerPending&&!accessError&&<p role="status">/)
@@ -867,7 +874,31 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
 test('initial and manual voice checks time out even on a stalled body and do not admit late success',async()=>{
  const windowSource=load('lib/coaching/native-voice-window.mjs').replace(/^export /gm,'')
  const panel=load('components/anti-stress-native-rehearsal.jsx')
- assert.equal(panel.match(/readinessRef.current=readNativeVoiceReadiness\(path,/g)?.length,2)
+ const assignments=[...panel.matchAll(/readinessRef\.current=(Promise\.resolve\(nativeRelayClosing\?\.accountId===accountId\?nativeRelayClosing\.task:null\)\.then\(\(\)=>readNativeVoiceReadiness\(path,(check|abort)\.signal\)\))/g)]
+ assert.equal(assignments.length,2)
+ assert.deepEqual(assignments.map(match=>match[2]).sort(),['abort','check'])
+ // Both readiness paths must wait only for the same account's bounded close,
+ // forwarding the original abort signal. Preserve the real timeout tests below.
+ for(const [,expression,signalName] of assignments){
+  for(const closingAccount of ['owner','other',null]){
+   const signal={aborted:false}
+   let release
+   const task=new Promise(resolve=>{release=resolve})
+   const seen=[]
+   const checking=runInNewContext(expression,{
+    nativeRelayClosing:closingAccount?{accountId:closingAccount,task}:null,
+    accountId:'owner',path:'/voice',[signalName]:{signal},
+    readNativeVoiceReadiness:(path,forwarded)=>{seen.push([path,forwarded===signal]);return {available:true}}
+   })
+   await Promise.resolve()
+   await Promise.resolve()
+   assert.deepEqual(seen,closingAccount==='owner'?[]:[['/voice',true]])
+   signal.aborted=true
+   release(false)
+   assert.equal((await checking).available,true)
+   assert.deepEqual(seen,[['/voice',true]])
+  }
+ }
  for(const mode of ['timeout','stalled body','retired','success','invalid']){
   const view=new AbortController()
   let fire,finish,signal,cleared=false

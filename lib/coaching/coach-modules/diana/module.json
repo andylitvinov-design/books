@@ -338,7 +338,17 @@
     }
   },
   "media": {
-    "motion": null
+    "motion": null,
+    "staticMedia": {
+      "poster": {
+        "path": "/images/holistic-house/my-coach-motion/diana/diana-terrace-anchor-v1.webp",
+        "sha256": "0976fd1e4953097102fed19fc270715c3e04b611fc38d550f9475139c415b063"
+      },
+      "directory": {
+        "path": "/images/holistic-house/my-coach-motion/diana/diana-terrace-directory-456-v1.webp",
+        "sha256": "78204ed28e7ac1d3a31fe9e7f6a11a2d11b43d3163ca991270ee32817f1d975d"
+      }
+    }
   },
   "coreContent": {
     "core": {

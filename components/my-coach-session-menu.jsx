@@ -3,16 +3,17 @@
 import {useEffect,useId,useRef,useState} from 'react'
 import {ChevronDown,ChevronRight,Flower2,GraduationCap,MessageCircle,Sparkles,Target,Compass} from 'lucide-react'
 import styles from './my-coach-session-menu.module.css'
-import {compactCoachMenuDisplay,compactCoachMenuPriceNote} from '@/lib/coaching/my-coach-compact-menu-display.mjs'
+import {compactCoachMenuDisplay} from '@/lib/coaching/my-coach-compact-menu-display.mjs'
+import {coachCourseEnrollmentNote} from '@/lib/coaching/coach-course-price-display.mjs'
 
 const icons={'express-coaching':MessageCircle,'express-relax':Flower2,'new-year-dream-session':Sparkles,'life-coaching':Compass,'dreams-coaching':Target,'advanced-anti-stress':Flower2}
 const copy={
-  en:{menu:'Session options',details:'Details',choose:'Choose',selected:'Selected',lesson:'Choose a session',all:'All courses & history'},
-  ru:{menu:'Варианты сессий',details:'Детали',choose:'Выбрать',selected:'Выбрано',lesson:'Выберите сессию',all:'Все курсы и история'},
-  es:{menu:'Opciones de sesión',details:'Detalles',choose:'Elegir',selected:'Elegido',lesson:'Elige una sesión',all:'Todos los cursos e historial'},
+  en:{menu:'Session options',details:'Details',choose:'Choose',selected:'Selected',lesson:'Choose a session',all:'All courses & history',resume:'Saved sessions'},
+  ru:{menu:'Варианты сессий',details:'Детали',choose:'Выбрать',selected:'Выбрано',lesson:'Выберите сессию',all:'Все курсы и история',resume:'Сохранённые сессии'},
+  es:{menu:'Opciones de sesión',details:'Detalles',choose:'Elegir',selected:'Elegido',lesson:'Elige una sesión',all:'Todos los cursos e historial',resume:'Sesiones guardadas'},
 }
 
-export default function MyCoachSessionMenu({lang,title,className,triggerClassName,onAllCourses,entries,selectedId,selectedSessionId,onChoose}){
+export default function MyCoachSessionMenu({lang,title,className,triggerClassName,onAllCourses,entries,selectedId,selectedSessionId,onChoose,onResume}){
   const [open,setOpen]=useState(false),[expanded,setExpanded]=useState(null)
   const anchor=useRef(null),trigger=useRef(null),panelId=useId()
   const t=copy[lang]||copy.en
@@ -31,18 +32,20 @@ export default function MyCoachSessionMenu({lang,title,className,triggerClassNam
       <div className={styles.scroll}>
         {entries.map(entry=>{
           const {id,href,status,description}=entry
-          const Icon=icons[id]||GraduationCap,isExpanded=expanded===id,detailsId=panelId+'-'+id
+          const Icon=icons[id]||(entry.execution==='local-authored-guidance'?Sparkles:GraduationCap),isExpanded=expanded===id,detailsId=panelId+'-'+id
           const selected=selectedId===id,grouped=entry.sessions?.length>1
           const display=compactCoachMenuDisplay(lang,entry)
           const choose=()=>{if(!href)return;if(grouped){setExpanded(id);return}onChoose(id,entry.sessions?.[0]?.id||null);close(true)}
           return <div className={styles.item} key={id} data-coach-session-option={id} data-selected={selected?'true':undefined}>
             <div className={styles.option}>
               <button type="button" className={styles.disclosure} data-coach-session-option-details aria-label={t.details+' · '+entry.title} aria-expanded={isExpanded} aria-controls={detailsId} onClick={()=>setExpanded(isExpanded?null:id)}>
-                <Icon size={18} aria-hidden="true"/><span className={styles.caption}><strong>{entry.title}</strong><small className={styles.meta} data-coach-session-option-summary>{display.duration}</small></span>
+                <Icon size={18} aria-hidden="true"/><span className={styles.caption}>
+                  <span className={styles.titleLine}><strong>{entry.title}</strong><span className={styles.detailsPill} data-coach-session-details-label>{t.details}<ChevronRight size={10} aria-hidden="true"/></span></span>
+                  <span className={styles.metaLine}><small className={styles.meta} data-coach-session-option-summary>{display.duration}</small><span className={styles.price} data-coach-session-option-price title={display.priceNote}>{display.price}</span></span>
+                </span>
               </button>
               <div className={styles.actions}>
                 <button type="button" className={styles.choose} data-coach-session-option-choose aria-label={t.choose+' · '+entry.title+' · '+display.price+' · '+display.priceNote} aria-pressed={selected} disabled={!href} onClick={choose}>
-                  <span className={styles.price} data-coach-session-option-price title={display.priceNote}>{display.price}</span>
                   <span className={styles.choosePill}>{t.choose}<ChevronRight size={13} aria-hidden="true"/></span>
                 </button>
               </div>
@@ -52,7 +55,8 @@ export default function MyCoachSessionMenu({lang,title,className,triggerClassNam
             </div>
           </div>
         })}
-        {entries.some(entry=>compactCoachMenuDisplay(lang,entry).estimated)&&<small className={styles.priceNote}>{compactCoachMenuPriceNote(lang)}</small>}
+        {entries.some(entry=>compactCoachMenuDisplay(lang,entry).estimated)&&<small className={styles.priceNote}>{coachCourseEnrollmentNote(lang)}</small>}
+        {onResume&&<button type="button" className={styles.all} data-coach-resume-trigger aria-haspopup="dialog" onClick={()=>{close();onResume()}}>{t.resume}</button>}
         <button type="button" className={styles.all} data-coach-session-all-courses onClick={()=>{close();onAllCourses(trigger.current)}}>{t.all}</button>
       </div>
     </div>}

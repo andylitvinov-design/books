@@ -103,7 +103,8 @@ test('private ordinary mint stays closed; new owner direct route uses same-origi
  assert.match(panel,/mini\?miniTopics:topics\[program\]/)
  assert.match(panel,/ids.length>1&&<select/)
  assert.match(panel,/token.courseSessionId!==r.courseSessionId/)
- assert.match(source,/geminiOwnerPracticeWindow\(program,selection.courseSessionId,selection.personaId\)/)
+ assert.match(source,/geminiOwnerPracticeWindow\(program,selection.courseSessionId,selection.personaId,selection.scenarioReleaseId\)/)
+ assert.match(source,/geminiOwnerTransportWindow\(program,selection.courseSessionId,selection.personaId,selection.scenarioReleaseId\)/)
  assert.match(source,/reserveUnlimitedOwnerCoachingTime\(db,actor,operationId,protocolId,maxSeconds/)
  assert.doesNotMatch(source,/consumeRate|geminiLiveTokenQuota/)
  assert.match(panel,/if\(!current\(\)\|\|!r.ready/)
@@ -120,10 +121,12 @@ test('hosted allowance migration preserves owner identity without exposing auth 
  for(const body of original)assert.ok(repaired.includes(body.replace('create function','create or replace function').replaceAll('auth.uid()',identity)))
  assert.doesNotMatch(repaired.replace(/^\s*--.*$/gm,''),/auth\.uid\(\)|security\s+definer|grant\s|revoke\s|alter\s+table/i)
 })
-test('single native call view reuses the established transcript and live dock controls',()=>{
+test('single native call view preserves transcript roles and live dock controls',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
- for(const marker of ['data-coach-call-dock','data-coach-dock-video','data-coach-dock-speaker','data-coach-native-hangup','dialogue.transcriptCoach','dialogue.transcriptUser','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok(panel.includes(marker),marker)
+ const portrait=readFileSync(new URL('../components/coach-call-portrait.jsx',import.meta.url),'utf8')
+ assert.match(panel,/<CoachCallPortrait/)
+ for(const marker of ['data-coach-call-dock','data-coach-dock-chat','data-coach-dock-video','data-native-chat-speaker','data-coach-native-hangup','data-native-chat-bubble','data-native-chat-role={role}','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok((panel+portrait).includes(marker),marker)
  assert.match(gate,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
  assert.match(gate,/\{!selectedNative&&<>/)
  assert.doesNotMatch(gate,/!selectedNative&&accountSaving&&accountId&&\['clarity','anti-stress'\]/)
@@ -261,7 +264,8 @@ test('provider bad-request diagnostics retain only reviewed enums, never raw tex
 test('immersive owner call keeps both real waves inside the portrait and the existing protocol rail below',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
- const hero=panel.slice(panel.indexOf('data-native-hero-expanded='),panel.indexOf('data-native-session-progress'))
+ assert.ok(panel.indexOf('<CoachCallPortrait')>=0&&panel.indexOf('<CoachCallPortrait')<panel.indexOf('data-native-session-progress'))
+ const hero=readFileSync(new URL('../components/coach-call-portrait.jsx',import.meta.url),'utf8')
  assert.match(hero,/ref=\{waveRef\} data-coach-call-dock/)
  assert.match(hero,/data-coach-live-wave/)
  assert.match(hero,/data-coach-wave-side="right"/)
@@ -571,7 +575,26 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
  // One stage-scoped private live rating and two mutually exclusive finished surfaces.
  const occurrences=panel.match(/<ExpressRelaxTension\b/g)||[]
  assert.equal(occurrences.length,3)
- assert.match(panel.slice(transcriptStart),/\{mini&&isDeepRestSpec\(spec\)&&sampleProtocol&&running&&\['state','need','resource','integration'\]\.includes\(matchedStageId\)&&<ExpressRelaxTension[^>]*beforeOpen=\{matchedStageId!=='integration'\} afterOpen=\{matchedStageId==='integration'\} finished=\{false\}/)
+ const {liveRelaxRatingWindow,isAttunedRelaxRatingRelease}=await import('../lib/coaching/express-relax-private-rating.mjs')
+ const {GUIDED_IMMERSION_RELEASE}=await import('../lib/coaching/express-relax-guided-immersion.mjs')
+ assert.ok(panel.includes('const liveRating=mini&&running?liveRelaxRatingWindow(spec,sampleProtocol,matchedStageId,assessment):null'))
+ assert.match(panel.slice(transcriptStart),/\{liveRating&&<ExpressRelaxTension[^>]*beforeOpen=\{liveRating==='before'\} afterOpen=\{liveRating==='after'\} finished=\{false\}/)
+ const deepSpec={releaseId:DEEP_REST_RELEASE,coachId:'mira'}
+ const guided={releaseId:GUIDED_IMMERSION_RELEASE,coachId:'mira',locale:'ru'}
+ const shot={...guided,id:'window'}
+ const scope={...guided,sessionId:shot.id,attemptId:'attempt',revision:1}
+ for(const stage of [null,'contact','state','need','resource','ground','integration']){
+  const legacy=stage==='integration'?'after':['state','need','resource'].includes(stage)?'before':null
+  assert.equal(liveRelaxRatingWindow(deepSpec,{},stage,null),legacy)
+  assert.equal(liveRelaxRatingWindow(deepSpec,null,stage,null),null)
+  assert.equal(liveRelaxRatingWindow(guided,shot,stage,null),null)
+  for(const when of ['before','after']){
+   const assessment={scope,sequence:when==='before'?5:7,when,target:'general',topic:'general'}
+   assert.equal(liveRelaxRatingWindow(guided,shot,stage,assessment),when)
+   assert.equal(liveRelaxRatingWindow(guided,{...shot,id:'another'},stage,assessment),null)
+   assert.equal(liveRelaxRatingWindow({...guided,coachId:'max'},shot,stage,assessment),null)
+  }
+ }
  const rating=readFileSync(new URL('../components/express-relax-tension.jsx',import.meta.url),'utf8')
  assert.ok(rating.includes('controller.current.setTension(snapshot,when,value,selectedTopic)'))
  assert.doesNotMatch(rating,/socket\.send|geminiLiveTextMessage/)
@@ -581,7 +604,7 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
  assert.match(modal,/expressModal&&\(expressFeedback\|\|<ExpressRelaxNextLesson/)
  const expression=panel.match(/const nextLessonCoachId=(.+)\n/)?.[1]
  assert.ok(expression)
- const nextId=new Function('phase','mini','spec','personaId','locale','expressRelaxCompletionTarget','isDeepRestSpec','sampleProtocol','ru','return '+expression)
+ const nextId=new Function('isAttunedRelaxRatingRelease','phase','mini','spec','personaId','locale','expressRelaxCompletionTarget','isDeepRestSpec','sampleProtocol','ru','return '+expression).bind(null,isAttunedRelaxRatingRelease)
  for(const phase of ['idle','connecting','listening','speaking','reconnecting','paused','error','ended']){
   for(const mini of [false,true])for(const course of ['express-relax','caesar-mini'])for(const compactExpress of [false,true])for(const valid of [false,true]){
    const personaId=course==='express-relax'?'mira':'caesar'
@@ -590,6 +613,11 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
    const expected=phase==='ended'&&mini&&course==='express-relax'&&compactExpress&&valid?personaId:null
    assert.equal(next,expected)
    if(course==='express-relax'){
+    const held={...spec,releaseId:GUIDED_IMMERSION_RELEASE}
+    for(const incompletePractice of [false,true])for(const finish of [false,true]){
+     const sample={incompletePractice,rows:finish?[{fieldId:'finish',status:'candidate'}]:[]}
+     assert.equal(nextId(phase,mini,held,personaId,'ru',()=>valid?{href:'/next'}:null,isDeepRestSpec,sample,true),finish&&!incompletePractice?expected:null)
+    }
     const deep={...spec,releaseId:DEEP_REST_RELEASE}
     for(const finish of [false,true])assert.equal(nextId(phase,mini,deep,personaId,'ru',()=>valid?{href:'/next'}:null,isDeepRestSpec,{rows:finish?[{fieldId:'practice_followup',status:'candidate',value:'Завершить'}]:[]},true),finish?expected:null)
    }
@@ -781,6 +809,87 @@ test('every owner-native format reserves setup/recovery margin without increasin
  assert.match(panel,/r\.attemptClock\.exhausted\(performance\.now\(\)\)/)
 })
 
+test('fresh Express locks the same five-minute clock, voice, prompt and socket for every admitted RU/EN coach',async()=>{
+ const {FRESH_EXPRESS_SCENARIO_RELEASE:scenarioReleaseId,resolveExpressScenarioRelease}=await import('../lib/coaching/express-scenario-releases.mjs')
+ const {GUIDED_IMMERSION_EXISTING_COURSE_IDS,GUIDED_IMMERSION_RELEASE}=await import('../lib/coaching/express-relax-guided-immersion.mjs')
+ const {lockedCoachSessionVoice}=await import('../lib/coaching/gemini-voice-catalog.mjs')
+ const {resolveNativeScenarioSelection}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const program='anti-stress',courseSessionId='anti_stress_mini',now=Date.now()
+ assert.equal(scenarioReleaseId,GUIDED_IMMERSION_RELEASE)
+ for(const locale of ['ru','en'])for(const personaId of GUIDED_IMMERSION_EXISTING_COURSE_IDS){
+  const selection=readAntiStressNativeEntry(JSON.stringify({type:'hh_anti_stress_native_enter',accountId:'owner',adult:true,nonpersonalOnly:true,voiceConsent:true,personaId,locale,courseSessionId,scenarioReleaseId}),'owner',program)
+  const release=resolveExpressScenarioRelease(personaId,locale,scenarioReleaseId)
+  const spec=resolveNativeScenarioSelection(selection,program)
+  assert.equal(spec.releaseId,scenarioReleaseId)
+  assert.equal(spec.version,release.protocolEdition+'-'+personaId)
+  assert.equal(spec.protocolSessionId,'express_relax_'+personaId)
+  assert.equal(spec.voicePlan.durationSeconds,300)
+  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,personaId,scenarioReleaseId),300)
+  const transportSeconds=geminiOwnerTransportWindow(program,courseSessionId,personaId,scenarioReleaseId)
+  assert.equal(transportSeconds,390)
+  const expiresAtMs=now+transportSeconds*1000
+  let calls=0,locked
+  const fetcher=async(_url,options)=>{
+   calls++
+   const body=JSON.parse(options.body)
+   assert.equal(Date.parse(body.expireTime),expiresAtMs)
+   locked=body.bidiGenerateContentSetup
+   return {ok:true,json:async()=>({name:credential})}
+  }
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,expiresAtMs+1,{now,fetcher,transportSeconds}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
+  assert.equal(calls,0)
+  const token=await issueOwnerNativeDirectToken(project,selection,program,expiresAtMs,{now,fetcher,transportSeconds})
+  assert.equal(calls,1)
+  assert.equal(token.voiceName,lockedCoachSessionVoice(personaId,locale))
+  assert.equal(token.scenarioReleaseId,scenarioReleaseId)
+  assert.equal(token.sessionSeconds,300)
+  assert.equal(token.transportSeconds,390)
+  assert.deepEqual(locked.tools,[])
+  assert.deepEqual(locked.contextWindowCompression,{slidingWindow:{}})
+  const prompt=locked.systemInstruction.parts[0].text
+  assert.match(prompt,/FIVE VERIFIED OPENING CHECKPOINTS/)
+  assert.match(prompt,/APPLICATION-TIMED RELAX/)
+  assert.doesNotMatch(prompt,/STANDALONE ANTI-STRESS MINI|RELAX CHAT DELIVERY|Never wait for a Director cue|without waiting for a Director, tool or new app cue/)
+  for(const handle of [null,'fixture-resume']){
+   const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,locale,program,courseSessionId,handle,null,personaId,null,null,token.scenarioReleaseId)
+   for(const key of ['generationConfig','realtimeInputConfig','inputAudioTranscription','outputAudioTranscription','contextWindowCompression'])assert.deepEqual(setup[key],locked[key])
+   assert.deepEqual(setup.sessionResumption,handle?{handle}:{})
+  }
+ }
+})
+
+test('guided release cannot expand other scopes, skip admission or change Caesar Mini history',async()=>{
+ const {FRESH_EXPRESS_SCENARIO_RELEASE:scenarioReleaseId,ACTIVE_EXPRESS_SCENARIO_RELEASE}=await import('../lib/coaching/express-scenario-releases.mjs')
+ const {CAESAR_MINI_PROTOCOL}=await import('../lib/coaching/caesar-mini-relax.mjs')
+ const {ATTUNED_DEPTH_RELEASE}=await import('../lib/coaching/express-relax-attuned-depth.mjs')
+ const program='anti-stress',courseSessionId='anti_stress_mini',now=Date.now()
+ const entry={type:'hh_anti_stress_native_enter',accountId:'owner',adult:true,nonpersonalOnly:true,voiceConsent:true,personaId:'caesar',locale:'ru',courseSessionId,scenarioReleaseId}
+ for(const patch of [{scenarioReleaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE},{scenarioReleaseId:ATTUNED_DEPTH_RELEASE},{locale:'es'},{voiceConsent:false},{nonpersonalOnly:false},{adult:false},{courseSessionId:'anti_stress_ground'},{accountId:'other'},{personaId:'dion'},{personaId:'cleopatra'},{personaId:'carmen'},{personaId:'diana'},{personaId:'unknown'}]){
+  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,...patch}),'owner',program))
+ }
+ for(const persona of ['dion','carmen','diana','cleopatra','unknown'])assert.throws(()=>geminiOwnerPracticeWindow(program,courseSessionId,persona,scenarioReleaseId))
+ assert.throws(()=>geminiOwnerPracticeWindow(program,'anti_stress_ground','caesar',scenarioReleaseId))
+ for(const legacy of [undefined,CAESAR_MINI_PROTOCOL.version]){
+  const selection=readAntiStressNativeEntry(JSON.stringify({...entry,scenarioReleaseId:legacy}),'owner',program)
+  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,'caesar',legacy),180)
+  assert.equal(geminiOwnerTransportWindow(program,courseSessionId,'caesar',legacy),270)
+  let calls=0
+  const fetcher=async(_url,options)=>{
+   calls++
+   const locked=JSON.parse(options.body).bidiGenerateContentSetup
+   assert.equal(locked.contextWindowCompression,undefined)
+   assert.doesNotMatch(locked.systemInstruction.parts[0].text,/FIVE VERIFIED OPENING CHECKPOINTS|APPLICATION-TIMED RELAX/)
+   return {ok:true,json:async()=>({name:credential})}
+  }
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,now+390000,{now,fetcher,transportSeconds:390}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
+  assert.equal(calls,0)
+  const token=await issueOwnerNativeDirectToken(project,selection,program,now+270000,{now,fetcher,transportSeconds:270})
+  assert.equal(calls,1)
+  assert.equal(token.scenarioReleaseId,legacy)
+  assert.equal(token.sessionSeconds,180)
+ }
+})
+
  test('session language rejects short capitalized ASR errors without inventing consent; corrected interim remains usable',async()=>{
   const {suspectSpokenLanguage}=await import('../lib/coaching/coach-speech-evidence.mjs')
   const {coachLiveSessionLanguageInstruction}=await import('../lib/coaching/coach-live-prompt.mjs')
@@ -925,4 +1034,179 @@ test('direct staged audition route preserves exact selected coach and owner boun
  assert.ok(card.includes('data?.accountId&&selectStagedAuditionPersona'))
  assert.ok(audition.includes('selectStagedAuditionPersona(choices,initialPersonaId)'))
  assert.ok(audition.includes('if(!consent||!selected||active.current)return'))
+})
+
+
+test('session language rejects untagged foreign Latin captions before UI and protocol (owner EN regression)',async()=>{
+ const {suspectSpokenLanguage}=await import('../lib/coaching/coach-speech-evidence.mjs')
+ const examples=[
+ [
+  "en",
+  "Natürlich. Nicht wirklich.",
+  true
+ ],
+ [
+  "en",
+  "Nicht wirklich.",
+  true
+ ],
+ [
+  "en",
+  "Natürlich.",
+  true
+ ],
+ [
+  "en",
+  "Ich bin müde.",
+  true
+ ],
+ [
+  "en",
+  "Je suis vraiment fatigué.",
+  true
+ ],
+ [
+  "en",
+  "No tengo ganas, estoy cansado.",
+  true
+ ],
+ [
+  "en",
+  "Non proprio.",
+  true
+ ],
+ [
+  "en",
+  "Não sei.",
+  true
+ ],
+ [
+  "en",
+  "Niet echt.",
+  true
+ ],
+ [
+  "es",
+  "Natürlich. Nicht wirklich.",
+  true
+ ],
+ [
+  "es",
+  "Not really.",
+  true
+ ],
+ [
+  "es",
+  "I feel really tired.",
+  true
+ ],
+ [
+  "es",
+  "Je suis vraiment fatigué.",
+  true
+ ],
+ [
+  "ru",
+  "Natürlich. Nicht wirklich.",
+  true
+ ],
+ [
+  "ru",
+  "No.",
+  true
+ ],
+ [
+  "en",
+  "Hello.",
+  false
+ ],
+ [
+  "en",
+  "Not really.",
+  false
+ ],
+ [
+  "en",
+  "Of course. Not really.",
+  false
+ ],
+ [
+  "en",
+  "No.",
+  false
+ ],
+ [
+  "en",
+  "I am thinking of my friend Wolfgang.",
+  false
+ ],
+ [
+  "en",
+  "I work with Иван",
+  false
+ ],
+ [
+  "en",
+  "I feel déjà vu.",
+  false
+ ],
+ [
+  "en",
+  "7",
+  false
+ ],
+ [
+  "es",
+  "No.",
+  false
+ ],
+ [
+  "es",
+  "No realmente.",
+  false
+ ],
+ [
+  "es",
+  "Estoy muy cansado.",
+  false
+ ],
+ [
+  "es",
+  "Hablo con Ivan.",
+  false
+ ],
+ [
+  "es",
+  "Gracias.",
+  false
+ ],
+ [
+  "ru",
+  "Мне тяжело говорить с John",
+  false
+ ],
+ [
+  "ru",
+  "Да, J’ai un",
+  false
+ ],
+ [
+  "ru",
+  "7",
+  false
+ ]
+]
+ for(const [locale,text,rejected] of examples){
+  assert.equal(suspectSpokenLanguage(text,locale),rejected,locale+': '+text)
+  const caption={text,finished:true}
+  const content={inputTranscription:caption}
+  assert.deepEqual(filterGeminiSessionInput(content,locale,{markRejected:true}),rejected?{inputRejected:true}:content)
+  const packet=readGeminiLiveServerMessage(JSON.stringify({serverContent:content}),locale)
+  assert.equal(packet.inputRejected,rejected)
+  assert.equal(packet.input,rejected?null:text)
+  assert.deepEqual(filterGeminiSessionInput({interimInputTranscription:{text}},locale,{markRejected:true}),rejected?{}:{interimInputTranscription:{text}})
+ }
+ assert.equal(suspectSpokenLanguage('I feel tired','en','de-DE'),true)
+ assert.equal(suspectSpokenLanguage('Natürlich. Nicht wirklich.','en','en-US'),true)
+ assert.equal(suspectSpokenLanguage('No.','es','en-US'),true)
 })

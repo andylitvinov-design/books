@@ -8,7 +8,9 @@ import * as jsx from 'react/jsx-runtime'
 import {renderToStaticMarkup} from 'react-dom/server'
 import * as protocol from '../lib/coaching/native-rehearsal-protocol.mjs'
 import * as review from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
-import * as relaxation from '../lib/coaching/express-relax.mjs'
+import * as relaxation from '../lib/coaching/express-relax-completion.mjs'
+import {FRESH_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
+import {expressRelaxCatalogIds} from '../lib/coaching/express-relax-catalog.mjs'
 import * as voiceChoice from '../lib/coaching/native-resume-voice-choice.mjs'
 import * as continuity from '../lib/coaching/native-session-continuity.mjs'
 import * as journal from '../lib/app/daybook-journal-contract.mjs'
@@ -40,7 +42,7 @@ const dependencies={react:React,'react/jsx-runtime':jsx,
  '@/lib/coaching/native-journal-outbox.mjs':{createNativeJournalSaver:noNetwork},
  '@/lib/app/daybook-journal-contract.mjs':journal,
  '@/lib/coaching/native-rehearsal-reviewed-save.mjs':review,
- '@/lib/coaching/express-relax.mjs':relaxation,
+ '@/lib/coaching/express-relax-completion.mjs':relaxation,
  '@/lib/coaching/native-resume-voice-choice.mjs':voiceChoice,
  '@/lib/coaching/native-rehearsal-protocol.mjs':protocol,
  '@/lib/coaching/native-session-continuity.mjs':continuity,
@@ -299,3 +301,40 @@ test('archive slots retain original versions and raw details in their own locali
  assert.ok(html.indexOf('Immutable baseline value')>previous)
  assert.match(html,/>Borrador<\/button>/);assert.match(html,/>Revisado<\/button>/);assert.match(html,/>Anterior<\/button>/)
 })
+
+test('every guided portrait including Caesar renders the same empty ten-field lesson before voice admission',()=>{
+ for(const locale of ['ru','en']){
+  const ids=expressRelaxCatalogIds(locale)
+  assert.ok(ids.includes('caesar'))
+  for(const coach of ids){
+   const actual=protocol.nativeAttunedRelaxReviewSpec(coach,locale,FRESH_EXPRESS_SCENARIO_RELEASE)
+   const html=render(actual,null,{running:false})
+   assert.ok(html.includes('data-express-protocol-session="express_relax_'+coach+'"'))
+   assert.ok(html.includes('data-express-protocol-version="'+actual.version+'"'))
+   assert.ok(html.includes(locale==='ru'?'Протокол занятия':'Session protocol'))
+   assert.ok(html.includes(locale==='ru'?'Зафиксировано: 0/10':'Captured: 0/10'))
+   assert.deepEqual([...html.matchAll(/data-native-protocol-field="([^"]+)"/gu)].map(m=>m[1]),actual.fields.map(f=>f.id))
+   assert.deepEqual([...html.matchAll(/data-native-protocol-stage="([^"]+)"/gu)].map(m=>m[1]),['contact','state','need','resource','baseline','integration'])
+   assert.equal((html.match(/data-native-field-status="pending"/gu)||[]).length,10)
+   assert.equal((html.match(/type="checkbox"/gu)||[]).length,20)
+  }
+ }
+})
+
+test('a raw-only attuned answer is visibly captured but never verified or saved',()=>{
+ for(const locale of ['ru','en'])for(const coach of expressRelaxCatalogIds(locale)){
+  const actual=protocol.nativeAttunedRelaxReviewSpec(coach,locale,FRESH_EXPRESS_SCENARIO_RELEASE);
+  const field=actual.fields[0],reply=locale==='ru'?'Хорошо.':"I'm good.";
+  const checked=recheckNativeDraftHistory(id,actual,history([{coach:field.question},{client:reply,inputFinal:true},{inputRejected:true}],actual));
+  const shown=nativeDraftPresentation(protocol.nativeReviewCapture(id,actual).snapshot(),checked);
+  const html=render(actual,shown);
+  assert.equal(shown.rows.length,0);
+  assert.match(html,/data-native-unverified-draft="2"/);
+  assert.match(html,/data-native-capture-check="true"/);
+  assert.doesNotMatch(html,/data-native-review-check="true"/);
+  assert.doesNotMatch(html,/data-native-save-check="true"/);
+  assert.doesNotMatch(html,/data-native-confirm-all/);
+  assert.ok(html.includes(locale==='ru'?'Только в черновике':'Draft only'));
+  assert.equal((html.match(/<h3>Current state<\/h3>|<h3>Самочувствие<\/h3>/gu)||[]).length,0);
+ }
+});

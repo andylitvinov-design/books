@@ -9,6 +9,7 @@ import {isNativeHolisticHouse,openExternalNativeUrl} from '@/lib/native/client'
 import css from './my-page.module.css'
 import CoachingDailyAllowance,{useCoachingDailyAllowance} from '../coaching-daily-allowance'
 import ProfilePersonalSummary from './profile-personal-summary'
+import {rememberDreamsEntry} from '@/lib/app/dreams-practicum-entry.mjs'
 import {myPageTab} from '@/lib/app/my-page-daybook.mjs'
 import CoachPersonalMemoryPanel from './coach-personal-memory-panel'
 
@@ -37,6 +38,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const editingProfile=section==='my-page-name'
  const daybookMode=myPageTab(section)==='daybook'
  useEffect(()=>{
+  rememberDreamsEntry()
   const readSection=()=>setSection(window.location.hash.slice(1))
   readSection()
   window.addEventListener('hashchange',readSection)

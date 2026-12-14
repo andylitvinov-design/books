@@ -171,7 +171,7 @@ test('Samir uses three first-party MP4 reactions without lip-sync or inference',
  assert.equal(approved.includes(Buffer.from('soun')),false)
 })
 
-test('Carmen has recorded Despina, immutable silent video evidence and all 49 canonical scores without public admission',async()=>{
+test('Carmen has recorded Despina, immutable silent video evidence and all 49 canonical scores independent of voice admission',async()=>{
  const {CARMEN_PILOT}=await import('../lib/coaching/pilots/carmen.mjs')
  const {CARMEN_RECORDED_GREETINGS,CARMEN_REVIEW_MEDIA,CARMEN_RELEASE_QA,carmenReviewSource}=await import('../lib/coaching/carmen-release-evidence.mjs')
  const {COACH_SKILL_KEYS,coachSkillMeaning}=await import('../lib/coaching/coach-skill-catalog.mjs')
@@ -196,7 +196,15 @@ test('Carmen has recorded Despina, immutable silent video evidence and all 49 ca
  assert.equal(CARMEN_RELEASE_QA.fullSpeedVisualAndDeviceAcceptance,false)
  assert.equal(CARMEN_RELEASE_QA.publicPersonaAdmission,false)
  assert.equal(CARMEN_PILOT.presentation.approvedMedia,null)
- assert.equal(PUBLIC_COACH_PERSONA_IDS.includes('carmen'),false)
+ const {COACH_MODULE_REGISTRY}=await import('../lib/coaching/coach-module-admission.mjs')
+ const admission=COACH_MODULE_REGISTRY.get('carmen')
+ assert.ok(admission)
+ assert.equal(admission.motionAdmitted,false)
+ assert.equal(PUBLIC_COACH_PERSONA_IDS.includes('carmen'),admission.admitted)
+ if(admission.admitted){
+  assert.equal(admission.voiceRelease?.presentationVersion,'v15')
+  assert.deepEqual(admission.voices,{ru:'Despina',en:'Despina',es:null})
+ }
 })
 test('Carmen review mirror is nonproduction-off and refuses partial or wrong bytes',async()=>{
  const {stageCarmenReviewMedia,validCarmenReviewBytes}=await import('../scripts/prepare-carmen-review-media.mjs')
@@ -233,7 +241,7 @@ test('immutable Genie rail retains coach-module poster priority and original res
  assert.match(catalog,/type=\{moduleMotion\?\.posterType\|\|/)
 })
 
-test('versioned public coach MP4s have a bounded two-day browser cache, not private or mutable media',async()=>{
+test('versioned public coach MP4s have a bounded four-day browser cache, not private or mutable media',async()=>{
  const config=source('next.config.ts')
  const list=config.match(/const coachPublicVideoSources = \[([\s\S]*?)\] as const;/)
  assert.ok(list,'explicit scoped public video cache list')
@@ -247,7 +255,7 @@ test('versioned public coach MP4s have a bounded two-day browser cache, not priv
  for(const clip of Object.values(COACH_ORIGINAL_OPENINGS))assert.ok(matches(clip.src),clip.src)
  for(const path of ["/api/coaching/intro/ru/mira","/api/app/my-coach/video/file.mp4","/ru/app/messages","/images/holistic-house/my-coach-motion/mira-original-contact-anchor-v3.png","/images/holistic-house/my-coach-motion/mira-natural-calm.mp4","/images/holistic-house/my-coach-motion/private/clip-v2.mp4","/images/holistic-house/my-coach-motion/carmen-review-v1/carmen-greeting-silent.mp4","/videos/clients/clip-v2.mp4","/images/holistic-house/my-coach-motion/reaction-v4/mir-01-reaction-v4.mp4/extra"])assert.equal(matches(path),false,path)
  const rule=config.match(/\.\.\.coachPublicVideoSources\.map\(\(source\) => \(\{\s*source,\s*headers: \[\{ key: "Cache-Control", value: "([^"]+)" \}\],\s*\}\)\)/)
- assert.equal(rule?.[1],'public, max-age=172800, s-maxage=86400')
+ assert.equal(rule?.[1],'public, max-age=345600, s-maxage=86400')
  assert.ok(config.indexOf('...homepagePublicImageSources.map')<config.indexOf('...coachPublicVideoSources.map'),'specific video policy must override generic image policy')
 })
 
