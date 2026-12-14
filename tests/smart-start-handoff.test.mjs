@@ -175,7 +175,7 @@ test('new thematic session uses fresh S00 and independent clocks even when an ol
 test('Smart Start enters the ordinary audio-session screen directly; manual choice is explicit fallback',()=>{
  const start=read('my-coach-smart-start'),guide=read('my-coach-smart-guide')
  assert.match(gate,/if\(smartStartActive&&!selectedNative\)return <div/)
- assert.match(gate,/if\(quickEntry\?\.id==='smart-start'\)\{openSmartStart\(trusted\);return\}/)
+ assert.match(gate,/if\(quickEntry\?\.id==='smart-start'\)\{openSmartStart\(trusted,smartStartVoiceAllowed\);return\}/)
  assert.match(start,/useState\(\(\)=>voiceAvailable\?'voice':null\)/)
  assert.match(start,/data-coach-smart-start-session/)
  assert.match(start,/<MyCoachMotionMedia[^>]*context="session"/)
@@ -189,7 +189,14 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
  assert.match(guide,/result\.available===true&&result\.model==='gemini-3\.1-flash-live-preview'&&result\.voiceWindow\?\.busy===false/)
  assert.match(gate,/flushSync\(\(\)=>setSmartStartScope\(visit\)\)\s*smartStartRef\.current\?\.start\(true\)/)
  assert.match(start,/guideRef\.current\?\.start\(true\)/)
- assert.match(guide,/speech\.current\?\.startSession\(\)/)
+ const player=read('my-coach-gemini-live')
+ assert.doesNotMatch(guide,/type="checkbox"/)
+ assert.match(guide,/onStartGesture:start/)
+ assert.match(guide,/playNoticeId=\{speaking\?null:notice\}/)
+ assert.match(guide,/canStart=\{!closing\}/)
+ assert.match(guide,/aria-describedby=\{notice\} data-smart-send/)
+ assert.match(player,/if\(!event\.nativeEvent\.isTrusted\)return\s*if\(phase==='idle'\)\{nativeAcquaintance\.onStartGesture\?\.\(true\);return\}/)
+ assert.match(guide,/if\(!consent\)flushSync\(\(\)=>setConsent\(true\)\)\s*return speech\.current\.startSession\(\)===true/)
  assert.match(guide,/data-smart-start-clock/)
  assert.match(guide,/if\(!receipt\.terminalVerified\)/)
  assert.match(guide,/if\(selected\)onPick\(selected\)/)
@@ -210,14 +217,14 @@ test('Smart Start only starts immediately after explicit current-scope consent, 
  assert.equal(captures,1)
  const entry=part(gate,' function openSmartStart(',' function dismissSmartStart(')
  const actions=[],visit={current:null}
- const make=(allowed,key)=>runInNewContext(entry+'\nopenSmartStart',{
+ const make=allowed=>runInNewContext(entry+'\nopenSmartStart',{
   smartStartAllowed:true,entryPending:false,entryRecoveryVisible:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
   nativeOwnerPending:false,accessError:false,shortGreetingReveal:{current:null},clearTimeout:()=>{},audioRun:{current:0},detachAudio:{current:()=>{}},player:{current:null},
-  smartStartKey:'scope',smartStartVoiceAllowed:allowed,smartStartConsentKey:key,smartStartVisit:visit,setSmartStartConsentKey:()=>{},setAudioActive:()=>{},setPhase:()=>{},
-  flushSync:f=>f(),setSmartStartScope:s=>actions.push(['open',s.consented]),smartStartRef:{current:{start:trusted=>actions.push(['start',trusted])}}
+  smartStartKey:'scope',smartStartVoiceAllowed:allowed,smartStartVisit:visit,setAudioActive:()=>{},setPhase:()=>{},
+  flushSync:f=>f(),setSmartStartScope:s=>actions.push(['open',s.key]),smartStartRef:{current:{start:trusted=>actions.push(['start',trusted])}}
  })
- make(true,'scope')(false);assert.deepEqual(actions,[])
- make(true,'scope')(true);assert.deepEqual(actions,[['open',true],['start',true]])
- make(true,'other')(true);assert.deepEqual(actions,[['open',true],['start',true],['open',false]])
- make(false,'scope')(true);assert.deepEqual(actions,[['open',true],['start',true],['open',false],['open',false]])
+ make(true)(false,true);assert.deepEqual(actions,[])
+ make(true)(true,true);assert.deepEqual(actions.splice(0),[['open','scope'],['start',true]])
+ make(true)(true);assert.deepEqual(actions.splice(0),[['open','scope']])
+ make(false)(true,true);assert.deepEqual(actions,[['open','scope']])
 })

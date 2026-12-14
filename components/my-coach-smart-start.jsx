@@ -45,7 +45,7 @@ const words={
   switchCoach:'Elegir otro coach para descansar',failed:'No se pudo abrir la sesión. Inténtalo de nuevo.'
  }
 }
-export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,initialConsent=false,canStartVoice,onDismiss,onNavigate},ref){
+export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,onDismiss,onNavigate},ref){
  const w=words[lang]||words.en,c=smartStartCopy(lang),heading=useId()
  const voiceAvailable=Boolean(accountId&&voiceStartNotice)
  const [guide,setGuide]=useState(()=>voiceAvailable?'voice':null)
@@ -109,7 +109,7 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
    </div>
    <div className={styles.topicHeader}><div><h2 ref={title} tabIndex={-1} id={heading}>Smart Start</h2><p>{w.free}</p></div></div>
    <div className={styles.topicGroups} data-smart-start-step={step}>
-    {guide?<MyCoachSmartGuide ref={guideRef} key={guide} initialConsent={guide==='voice'&&initialConsent} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
+    {guide?<MyCoachSmartGuide ref={guideRef} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
      onBack={()=>{setVoicePhase('idle');setManualOpen(true);setGuide(null)}} onPick={row=>{setVoicePhase('idle');setGuide(null);setDirection('all');setPicked(row)}}/>:!manualOpen&&!chosen?<div className={styles.smartGuide}>
       <p role="status">{fallback.unavailable}</p><button type="button" className={styles.topicChoice} data-smart-start-manual onClick={()=>setManualOpen(true)}>{fallback.manual}</button>
     </div>:<>
