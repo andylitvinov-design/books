@@ -276,3 +276,47 @@ test('feed cache reads cover each temple phase without synthesizing or conflatin
  }
  assert.equal(versions.length,9)
 })
+
+import {composeCompactTemplePracticeWav,validCompactTemplePracticePcm} from '../lib/coaching/coach-profile-meditation-audio.mjs'
+import {encodeCompactTemplePracticeMp3} from '../lib/coaching/coach-greeting-mp3.mjs'
+import {isMp3Bytes} from '../lib/coaching/coach-greeting-mp3-store.mjs'
+const compactWords=n=>Array(n).fill('слово').join(' ')
+const phase=(n,...clips)=>({text:compactWords(n),clips})
+test('compact temple practice keeps short readings and exact pauses without changing any speech sample',()=>{
+ const phases=[phase(44,clip(35)),phase(27,clip(21)),phase(26,clip(20))]
+ assert.throws(()=>composeProfileMeditationWav(phases.map(p=>p.clips[0]),phases.map(p=>p.text),{temple:true}),/INVALID_SCRIPT/)
+ const {wav,tempo,durationSeconds}=composeCompactTemplePracticeWav(phases)
+ assert.equal(tempo,1)
+ assert.equal(durationSeconds,115)
+ assert.equal(validCompactTemplePracticePcm(wav,1),true)
+ assert.equal(validCompactTemplePracticePcm(wav,0.99),false)
+ assert.equal(validProfileMeditationPcm(wav,1),false)
+ let offset=44
+ for(let i=0;i<phases.length;i++){
+  const pcm=phases[i].clips[0].subarray(44)
+  assert.deepEqual(wav.subarray(offset,offset+pcm.length),pcm)
+  offset+=pcm.length
+  const end=offset+[4,35,0][i]*48000
+  assert.equal(wav.subarray(offset,end).some(Boolean),false)
+  offset=end
+ }
+ assert.equal(offset,wav.length)
+})
+test('longer readings span provider WAVs without adding inter-clip pauses; malformed takes still fail',()=>{
+ const phases=[phase(52,clip(40)),phase(72,clip(27),clip(28)),phase(26,clip(20))]
+ const result=composeCompactTemplePracticeWav(phases)
+ assert.equal(result.durationSeconds,154)
+ assert.equal(result.wav.readInt16LE(44+(40+4+27)*48000),-1800)
+ for(const [bad,error] of [[phase(22,clip(20,0)),/SILENT_CLIP/],
+  [phase(22,Buffer.alloc(100)),/INVALID_CLIP/],[phase(22,clip(2)),/INVALID_PACE/],
+  [phase(22,clip(40)),/INVALID_PACE/],[phase(22),/INVALID_SCRIPT/]]){
+  assert.throws(()=>composeCompactTemplePracticeWav([phases[0],bad,phases[2]]),error)
+ }
+})
+test('compact encoder writes a real MP3 and leaves the old encoder validation separate',async()=>{
+ const sample=composeCompactTemplePracticeWav([phase(37,clip(30)),phase(22,clip(17)),phase(26,clip(20))])
+ const audio=await encodeCompactTemplePracticeMp3(sample)
+ assert.ok(isMp3Bytes(audio))
+ assert.ok(audio.length>500000)
+ await assert.rejects(encodeCompactTemplePracticeMp3({...sample,tempo:0.9}),/INVALID_WAV/)
+})
