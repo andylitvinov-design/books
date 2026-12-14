@@ -25,7 +25,10 @@ test('every material tab exposes one meaningful primary action immediately after
  assert.match(hub,/<CompactVideoComposer/)
  assert.match(hub,/\{isOwner&&<button[^\n]*onClick=\{onOpenYoutube\}/)
  assert.match(articles,/data-material-primary-action="articles"/)
- assert.match(articles,/onClick=\{\(\)=>choose\(null\)\}/)
+ const articleActions=articles.split('data-material-primary-action="articles"')[1].split('</div>')[0]
+ assert.equal((articleActions.match(/className=\{styles\.primary\}/g) || []).length,1)
+ assert.match(articleActions,/className=\{styles\.primary\}[^\n]+choose\(null,'note'\)\} data-article-new-note/)
+ assert.match(articleActions,/className=\{styles\.secondary\}[^\n]+choose\(null,'article'\)\} data-article-new-article/)
  assert.match(hub,/Создать или изменить курс/)
  assert.match(hub,/Загрузить аудио/)
  assert.match(hub,/Record/)
