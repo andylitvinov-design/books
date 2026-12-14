@@ -9,7 +9,9 @@ Scope: exact pinned editions in the mandatory course catalogs, not every assessm
 
 V16 contains 398 item positions, 326 currently covered by exact RU pins. Interpretation rows exist for all 91 exact found locale editions; not a new proof of every interpretation band. The 16 disabled reserves are outside this mandatory-slot count and require separate audit before enabling. Business V2 is a different instrument registry, not a denominator for V1.
 
-## Recovery queue (13 distinct missing method keys; ERQ shared)
+The counts below describe the 11 December database snapshot. [#6613](https://github.com/andylitvinov-design/books/pull/6613) subsequently merged the V16 Russian admission code in `041c3e7a`. A new registry readback is required to update the published counts and confirm which versions the runner admits.
+
+## Recovery queue at the time of the audit (13 distinct missing method keys; ERQ shared)
 
 | Key | Course | Missing locale | Recovery and release gates |
 | --- | --- | --- | --- |
@@ -48,10 +50,10 @@ order by 1,2,3;
 
 ## Release sequence and acceptance
 
-1. Coordinate with #6591 (library translations) and #6613 (V16 admission); reuse exact drafts, avoid conflicting duplicate versions. #6617 is interpretation work, not proof of translation admission.
+1. Use merged #6613 as the V16 admission reference. Coordinate remaining library translations with #6591 and reuse exact drafts to avoid duplicate versions. #6617 is interpretation work, not proof of translation admission.
 2. Secure source rights / authorized edition evidence; independent bilingual review; preserve IDs, anchors, missing-answer rules, reverse keys, weights and subscales. Label translations not validated when applicable. First priority IPIP Leadership and CBI work/client; SCS-SF and MSPSS source review; then brief MAIA-2 and MHC-SF; commercial rights items separately.
 3. Register immutable canonical RU/EN versions with content hashes and matched interpretation rows. Preserve prior result history. Update course pins only after registry and scorer checks; no silent EN fallback.
 4. Test min/max, all reverse items, partial responses and language equivalence. Run protected CI; verify both routes and results against exact live deployment; do not set release flag based only on metadata.
 5. No individual psychometric responses or scores for hiring, promotion or employer ranking. Separate individual self-development from voluntary, threshold-protected organizational aggregate reporting.
 
-Remaining blockers: 5 missing canonical RU V16, 9 missing canonical RU and 5 missing canonical EN business V1. No new canonical publication, merge, deployment, author permission obtained, or live UI acceptance in this session. No new licensed paid services purchased.
+Remaining blockers at the time of the audit: 5 missing canonical RU V16, 9 missing canonical RU and 5 missing canonical EN Business V1. No new canonical publication, merge, deployment, author permission obtained, or live UI acceptance in this session. No new licensed paid services purchased.

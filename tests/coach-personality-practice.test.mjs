@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
 import {coachPersonalityPractice,coachPersonalityHomeworkOffer} from '../lib/coaching/coach-personality-practice.mjs'
-test('24 optional practices in RU/EN/ES, no imposed assignment',()=>{
+test('three optional practices per registered public coach in RU/EN/ES, no imposed assignment',()=>{
  const ids=new Set()
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const day of [1,2,3]){
   for(const locale of ['en','ru','es']){
@@ -15,7 +15,7 @@ test('24 optional practices in RU/EN/ES, no imposed assignment',()=>{
    ids.add(p.id)
   }
  }
- assert.equal(ids.size,24)
+ assert.equal(ids.size,PUBLIC_COACH_PERSONA_IDS.length*3)
  assert.equal(coachPersonalityPractice('__proto__',1),null)
 })
 test('only an authoritative reviewed day-one timebox receipt can offer exact unresolved questions',()=>{

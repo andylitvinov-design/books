@@ -1,16 +1,42 @@
 import {variedRestCourseCard} from '../lib/coaching/express-relax-varied-practices.mjs'
+import {GUIDED_IMMERSION_RELEASE,guidedImmersionPractice} from '../lib/coaching/express-relax-guided-immersion.mjs'
 import {DEEP_REST_RELEASE} from '../lib/coaching/express-deep-rest.mjs'
 import {TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {EXPRESS_RELAX_LESSONS,EXPRESS_RELAX_DURATION_SECONDS,expressRelaxLesson,expressRelaxGuidance} from '../lib/coaching/express-relax.mjs'
-import {getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
+import {expressRelaxCatalogCard,getCoachProgramComparison,getVisibleCoachPrograms} from '../lib/coach-program-comparison.mjs'
 import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
 import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
 import {expressRelaxScript} from '../lib/coaching/express-relax-scripts.mjs'
-test('one course, every existing non-Caesar coach once, seven methods and 35 minutes',()=>{
- assert.deepEqual([...EXPRESS_RELAX_LESSONS.map(x=>x.coachId)].sort(),PUBLIC_COACH_PERSONA_IDS.filter(x=>x!=='caesar').sort())
+test('the five-minute catalog uses only the admitted coach and language, without promoting editorial scripts',()=>{
+ const archived=EXPRESS_RELAX_LESSONS.map(row=>row.coachId)
+ const coachIds=[...archived,'caesar']
+ const admitted={id:GUIDED_IMMERSION_RELEASE,coachIds,locales:['ru','en'],durationSeconds:300}
+ for(const locale of ['ru','en','es']){
+  const offer=getVisibleCoachPrograms(locale).programs.find(p=>p.id==='express-relax')
+  assert.equal(offer.durationMinutes,5)
+  assert.equal(offer.amount,0)
+  assert.deepEqual(offer.rows.map(row=>row.coachId),locale==='es'?archived:coachIds)
+  assert.equal(offer.count,offer.rows.length)
+  assert.deepEqual(offer.rows,getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows)
+  for(const coachId of coachIds){
+   const previous=variedRestCourseCard(coachId,locale),practice=guidedImmersionPractice(coachId,locale)
+   const expected={title:practice.title,description:practice.perspective,methodId:practice.method}
+   assert.deepEqual(expressRelaxCatalogCard(coachId,locale,admitted),locale==='es'?previous:expected)
+   for(const release of [null,{...admitted,id:'unrecognized'},{...admitted,durationSeconds:600},{...admitted,coachIds:[]},{...admitted,locales:[]}]){
+    assert.deepEqual(expressRelaxCatalogCard(coachId,locale,release),previous)
+   }
+  }
+ }
+ for(const coachId of ['dion','diana','cleopatra','carmen','unknown']){
+  assert.equal(expressRelaxCatalogCard(coachId,'ru',{...admitted,coachIds:[coachId]}),null)
+ }
+})
+test('the approved seven-lesson Express Relax release keeps its original coach assignments and 35 minutes',()=>{
+ assert.deepEqual([...EXPRESS_RELAX_LESSONS.map(x=>x.coachId)].sort(),['alex','genie','harry','max','merlin','mira','sofia'])
+ assert.ok(EXPRESS_RELAX_LESSONS.every(x=>PUBLIC_COACH_PERSONA_IDS.includes(x.coachId)))
  assert.equal(EXPRESS_RELAX_LESSONS.length,7)
  assert.equal(new Set(EXPRESS_RELAX_LESSONS.map(x=>x.methodId)).size,7)
  assert.equal(EXPRESS_RELAX_DURATION_SECONDS,2100)
@@ -19,7 +45,7 @@ test('one course, every existing non-Caesar coach once, seven methods and 35 min
  assert.equal(expressRelaxLesson('samir'),null)
  for(const locale of ['en','ru','es']){
   const p=getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax')
-  assert.equal(p.count,7);assert.equal(p.rows.length,7)
+  assert.equal(p.count,locale==='es'?7:8);assert.equal(p.rows.length,p.count)
   assert.ok(p.rows.every(x=>x.title&&x.description))
   assert.equal(coachCourseEntryHref(locale,'express-relax','caesar'),'/'+locale+'/my-coach/programs/express-relax')
   for(const row of EXPRESS_RELAX_LESSONS){
@@ -363,7 +389,7 @@ test('Seven Arts sequence, live cue and updated distinct Max/Harry anchors',()=>
   assert.deepEqual(values('max'),max);assert.deepEqual(values('harry'),harry)
  }
  for(const locale of ['ru','en','es']){
-  assert.deepEqual(getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows.map(row=>row.title),EXPRESS_RELAX_LESSONS.map(row=>variedRestCourseCard(row.coachId,locale).title))
+  assert.deepEqual(getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows.map(row=>row.title),locale==='es'?EXPRESS_RELAX_LESSONS.map(row=>variedRestCourseCard(row.coachId,locale).title):[...order,'caesar'].map(id=>guidedImmersionPractice(id,locale).title))
   assert.ok(expressRelaxGuidance('merlin',locale,{nonpersonal:true}).includes('stage 7 of 7'))
  }
 })
@@ -625,17 +651,45 @@ test('Express protocol renders every executable field even with no captured answ
  assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
  assert.match(compact,/\{row&&!checked&&<><button type="button" disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
  assert.match(compact,/onClick=\{\(\)=>exclude\(row\)\}/)
- assert.match(compact,/<dt className=\{styles\.fieldHeading\}><span>\{field\.label\}<\/span><ProtocolFieldChecks ru=\{ru\} row=\{row\} checked=\{checked\} persisted=\{persisted\}\/>/)
+ assert.match(compact,/<dt className=\{styles\.fieldHeading\}><span>\{currentProtocolLabel\(spec,field\)\}<\/span><ProtocolFieldChecks ru=\{ru\} row=\{row\} checked=\{checked\} persisted=\{persisted\} rawRecorded=\{rawAttempts\.has\(field\.id\)\}\/>/)
+ const labelSource=component.slice(component.indexOf('function currentProtocolLabel('),component.indexOf('export function NativeDraftProtocolHistory('))
+ const currentLabel=Function(labelSource+'; return currentProtocolLabel')()
+ for(const [locale,state,focus,permission] of [['en','Current state','Practice focus','Practice permission'],['ru','Текущее состояние','Фокус практики','Согласие на практику']]){
+  const spec={compactExpress:true,protocolCourseId:'express-relax',locale}
+  for(const [id,expected] of [['opening_preference',state],['neutral_anchor',focus],['practice_permission',permission]]){
+   const field=Object.freeze({id,label:'Historical label'})
+   assert.equal(currentLabel(spec,field),expected)
+   assert.equal(field.label,'Historical label')
+   assert.equal(currentLabel({...spec,compactExpress:false},field),'Historical label')
+  }
+  assert.equal(currentLabel(spec,{id:'current_state',label:'Authored label'}),'Authored label')
+ }
+ assert.match(component,/spec\.fields\.map\(field=>\[field\.id,currentProtocolLabel\(spec,field\)\]\)/)
+ const groupSource=component.slice(component.indexOf('function compactProtocolGroups('),component.indexOf('export function NativeDraftProtocolHistory('))
+ const groupsFor=Function(groupSource+'; return compactProtocolGroups')()
+ for(const locale of ['ru','en']){
+  const stages=['contact','state','need','resource','ground','integration'].map(id=>({id,label:id}))
+  const legacy=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback','practice_followup'].map((id,i)=>({id,stage:stages[Math.min(i,5)].id,label:id}))
+  const attuned=['current_state','method_resonance','practice_permission','practice_focus','baseline_tension','post_rating','change_observation','final_state','feedback','finish'].map((id,i)=>({id,stage:stages[Math.min(i,5)].id,label:id}))
+  for(const fields of [legacy,attuned,[...attuned,{id:'future_checkpoint',stage:'future',label:'Future'}]]){
+   const spec={locale,fields,stages},groups=groupsFor(spec)
+   assert.deepEqual(groups.flatMap(group=>group.fields),fields.map(field=>field.id))
+   assert.equal(new Set(groups.map(group=>group.id)).size,groups.length)
+   assert.ok(groups.every(group=>group.fields.length&&group.label))
+  }
+ }
+ assert.match(compact,/compactGroups\.map\(group=>/)
+ assert.match(component,/const compactGroups=compactProtocolGroups\(spec\)/)
  const checks=component.slice(component.indexOf('function ProtocolFieldChecks('),component.indexOf('export default function'))
- assert.match(checks,/const recorded=Boolean\(row\)/)
+ assert.match(checks,/const recorded=Boolean\(row\|\|rawRecorded\),verified=Boolean\(row\)&&checked/)
  assert.match(checks,/type="checkbox" checked=\{recorded\} readOnly disabled/)
- assert.match(checks,/type="checkbox" checked=\{recorded&&checked\} readOnly disabled/)
+ assert.match(checks,/type="checkbox" checked=\{verified\} readOnly disabled/)
  assert.match(checks,/data-native-save-check=\{persisted\?'true':'false'\}/)
  assert.doesNotMatch(compact,/row&&<ProtocolFieldChecks/)
  assert.match(compact,/\{row&&!checked&&<><button[^>]*disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
  assert.match(compact,/\{row&&!checked&&<>[\s\S]*?aria-label=\{t\.remove\+': '\+row\.label\}/)
  assert.match(compact,/entrySection\|\|<p[^>]*data-native-entry-check-pending>/)
- assert.match(compact,/const checked=same\(row,approved\),persisted=same\(row,stored\)/)
+ assert.match(compact,/const checked=same\(row,approved\),persisted=checked&&same\(row,stored\)/)
  assert.match(compact,/pendingRows\.length>0&&/)
  const ids=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback']
  for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){

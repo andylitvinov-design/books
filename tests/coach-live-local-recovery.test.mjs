@@ -20,7 +20,10 @@ test('restart control packet contains no prior text or profile and does not repe
  const resume=geminiLiveContinueMessage(),serialized=JSON.stringify(resume);
  assert.equal(resume.clientContent.turnComplete,true);
  assert.match(serialized,/APPLICATION CONTINUATION EVENT/);
- assert.match(serialized,/Do not introduce yourself again/);
+ assert.match(serialized,/without a question or introduction/);
+ assert.match(serialized,/PHASE_ZERO_CLOSED=1/);
+ assert.match(serialized,/never ask whether to continue or start over/);
+ assert.match(serialized,/practice permission remains required/);
  assert.ok(!serialized.includes('My confirmed goal'));
  assert.notDeepEqual(resume,geminiLiveStartMessage());
 });
@@ -34,11 +37,11 @@ test('recovery wired to current in-tab host, incomplete ASR never treated as con
  assert.match(preserve,/onUnconfirmedInput/);
  assert.ok(!preserve.includes('onInputFinal'));
  assert.ok(!preserve.includes('checkpoint('));
- assert.match(host,/localRecoveryTurns=\{turns\}/);
- assert.match(host,/onUnconfirmedInput=\{text=>setDraft\(previous=>previous.trim\(\)\?previous:text\)\}/);
+ assert.match(host,/localRecoveryTurns=\{restoredDraft\?\[\]:coachProviderHistory\(turns.filter\(row=>!row.privateGreetingPrefix\)\)\}/);
+ assert.match(host,/onUnconfirmedInput=\{acquaintanceEntry\?undefined:text=>setDraft\(previous=>previous.trim\(\)\?previous:text\)\}/);
 });
 test('voice outage keeps text available without a new external provider call',()=>{
- assert.match(host,/if\(!liveVoiceReady\|\|voiceState.phase==='idle'\)return await sendMessage\(message,\{forceLocal:true\}\)/);
+ assert.match(host,/if\(!liveVoiceReady\|\|voiceState.phase==='idle'\|\|\s*\(voicePaused&&speechRef.current\?\.isResumeUnavailable\?\.\(\)\)\)return await sendMessage\(message,\{forceLocal:true\}\)/);
  assert.match(host,/const modelReady=!forceLocal&&/);
  assert.match(host,/if\(forceLocal\|\|localInterruption\|\|authRequired/);
  assert.match(host,/if\(role==='user'\)\{setSpeechPreview\(''\)\}/);

@@ -14,7 +14,9 @@ test('S00 uses the existing portrait and a scoped private admission surface, not
  assert.match(source,/data-coach-entry-preview=\{entryRecoveryVisible/)
  assert.match(source,/inert=\{!greetingAccepted\}/)
  assert.match(source,/!entryRecoveryVisible&&!acquaintanceResult/)
- assert.match(source,/\{entryRecoveryPanel\}[\s\S]*?<section className=\{\x60\$\{styles.voiceWorkspace\}/)
+ assert.match(source,/\{!writtenChatEntry&&entryRecoveryPanel\}[\s\S]*?<section className=\{\x60\$\{styles.voiceWorkspace\}/)
+ assert.match(source,/\{writtenChatEntry&&entryRecoveryPanel\}/)
+ assert.match(source,/style=\{!greetingAccepted&&\(!entryRecoveryVisible\|\|writtenChatEntry\)\?\{display:'none'\}:undefined\}/)
  assert.match(css,/data-coach-entry-recovery="true"\] > \[data-my-coach-greeting-gate\]\{display:none!important\}/)
  assert.match(css,/data-coach-entry-recovery="true"\] > \.entryRecoveryPanel\{display:grid!important/)
  assert.match(actions,/compact&&<details/)
@@ -23,11 +25,12 @@ test('S00 uses the existing portrait and a scoped private admission surface, not
 test('Mini uses the same portrait admission surface only for its exact owner, persona and locale',async()=>{
  const source=await read('components/my-coach-live-dialogue.jsx')
  const miniExpression=source.split('const miniRecoveryVisible=')[1].split('\n  const entryRecoveryVisible=')[0]
- const miniVisible=new Function('miniEntry','protocolOwnerRef','personaId','conversationLang','return '+miniExpression)
+ const miniVisible=new Function('miniEntry','protocolOwnerRef','personaId','conversationLang','channelEntry','return '+miniExpression)
  const entry={initialRecovery:{proof:'server-bound'},accountId:'a',personaId:'mira',locale:'ru'}
- assert.equal(miniVisible(entry,{current:'a'},'mira','ru'),true)
+ assert.equal(miniVisible(entry,{current:'a'},'mira','ru',null),true)
+ for(const kind of ['written-chat','call'])assert.equal(miniVisible(entry,{current:'a'},'mira','ru',{kind}),false)
  for(const changed of [null,{...entry,initialRecovery:null},{...entry,accountId:'b'},{...entry,personaId:'max'},{...entry,locale:'en'}])
-  assert.equal(miniVisible(changed,{current:'a'},'mira','ru'),false)
+  assert.equal(miniVisible(changed,{current:'a'},'mira','ru',null),false)
  const expression=source.split('const entryRecoveryVisible=')[1].split('\n  const entryRecoveryPanel=')[0]
  const visible=new Function('greetingAccepted','expressOpen','protocolOwnerReady','protocolOwnerRef','freshRecovery','draftRecovery','miniRecoveryVisible','return '+expression)
  assert.equal(visible(false,false,true,{current:'a'},null,null,true),true)

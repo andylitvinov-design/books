@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Sparkles, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchVideoCreditCatalog, fetchVideoCreditStatus } from "@/lib/video-credits/client.mjs";
-import { formatHeaderCredits, headerCreditPercentage } from "@/lib/video-credits/header-display.mjs";
+import { formatHeaderCredits, headerCreditPercentage, watchHeaderCreditVisibility } from "@/lib/video-credits/header-display.mjs";
 import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./header-credit-profile.module.css";
 
@@ -58,17 +58,17 @@ export function HeaderCreditProfile({ locale = "en", compactOnMobile = false }: 
   }, []);
 
   useEffect(() => {
-    void refresh();
-    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
-    const onChanged = () => { void refresh(); };
-    window.addEventListener("focus", onVisible);
-    window.addEventListener("hh:video-credits-changed", onChanged);
+    const invalidate = () => { ++requestRef.current; };
+    const stop = watchHeaderCreditVisibility(window, detailsRef.current, compactOnMobile, refresh, () => {
+      // Discard an in-flight read and don't flash a prior balance on reopen.
+      invalidate();
+      setState({ kind: "loading", balance: null, capacity: 0 });
+    });
     return () => {
-      ++requestRef.current;
-      window.removeEventListener("focus", onVisible);
-      window.removeEventListener("hh:video-credits-changed", onChanged);
+      invalidate();
+      stop();
     };
-  }, [refresh]);
+  }, [compactOnMobile, refresh]);
 
   useEffect(() => {
     const onOutside = (event: PointerEvent) => {
@@ -99,7 +99,7 @@ export function HeaderCreditProfile({ locale = "en", compactOnMobile = false }: 
     data-mobile-compact={compactOnMobile || undefined}>
     <details className={styles.credits} ref={detailsRef}>
       <summary className={styles.summary}
-        aria-label={(compactOnMobile ? t.menu : t.open) + ": " + (known ? displayed : detail)} title={compactOnMobile ? t.menu : t.title}>
+        aria-label={compactOnMobile && state.kind === "loading" ? t.menu : (compactOnMobile ? t.menu : t.open) + ": " + (known ? displayed : detail)} title={compactOnMobile ? t.menu : t.title}>
         {compactOnMobile && <UserRound className={styles.compactProfile} size={22} strokeWidth={1.65} aria-hidden="true" />}
         <Sparkles className={styles.sparkle} size={13} aria-hidden="true" />
         <span className={styles.readout}>

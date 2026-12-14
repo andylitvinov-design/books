@@ -1127,3 +1127,29 @@ test('IA shallow checkout and specialist static media reuse are pinned and fail 
     assert.ok(s.includes("HH_CI_STATIC_MEDIA_CACHE: '1'"));
   }
 });
+
+
+test('Owner Telegram media CI isolates signed Ubuntu archives and defers draft-only work',()=>{
+ const y=workflow('hh-owner-telegram-video.yml');
+ const install=y.split('- name: Install FFmpeg and FFprobe on the existing runner for real media acceptance')[1]?.split('\n      - name:')[0];
+ assert.ok(install);
+ assert.match(y,/^    types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]$/m);
+ assert.match(y,/^  owner-video:\n    if: \$\{\{ github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false \}\}$/m);
+ assert.match(y,/^  workflow_dispatch:/m);
+ assert.match(install,/shell: bash/);
+ assert.match(install,/timeout-minutes: 5/);
+ assert.match(install,/set -euo pipefail/);
+ assert.match(install,/test -r "\$keyring"/);
+ assert.match(install,/keyring=\/usr\/share\/keyrings\/ubuntu-archive-keyring\.gpg/);
+ assert.equal((install.match(/deb \[signed-by=\$keyring\] https:\/\/(?:archive|security)\.ubuntu\.com\/ubuntu noble(?:-updates|-security)? /g)||[]).length,3);
+ for(const suite of ['noble','noble-updates','noble-security']) assert.ok(install.includes('/ubuntu '+suite+' main'),suite);
+ assert.match(install,/Dir::Etc::sourcelist=\$source_list/);
+ assert.match(install,/Dir::Etc::sourceparts=-/);
+ assert.match(install,/APT::Update::Error-Mode=any/);
+ assert.match(install,/sudo apt-get "\$\{apt_options\[@\]\}" update -qq/);
+ assert.match(install,/sudo apt-get "\$\{apt_options\[@\]\}" install -y -qq ffmpeg/);
+ assert.doesNotMatch(install,/trusted=yes|--allow-unauthenticated|AllowInsecureRepositories|packages\.microsoft\.com/);
+ assert.match(install,/ffmpeg -version >\/dev\/null\n\s+ffprobe -version >\/dev\/null/);
+ assert.doesNotMatch(y,/continue-on-error:\s*true/);
+ for(const retained of ['ci-ffmpeg-static','tests/dot-story-ffmpeg-integration.test.mjs','scripts/verify-telegram-owner-video-media.mjs','npm run build','scripts/ensure-owner-video-renderer.mjs --verify-trace']) assert.ok(y.includes(retained),retained);
+});

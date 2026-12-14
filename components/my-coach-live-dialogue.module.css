@@ -2247,17 +2247,19 @@
 /* A native session has its own Back action inside the portrait. The beige
    brand/language bar belongs to the presentation and returns on Back.
    Only hide it when that real replacement control is present. */
-.root[data-my-coach-immersive-session]:has(> [data-my-coach-greeting-gate] [data-coach-native-entry-panel] [data-native-hero-back])>.sessionTopbar{
+.root[data-my-coach-immersive-session]:has(> [data-my-coach-greeting-gate] [data-coach-native-entry-panel] [data-native-hero-back])>.sessionTopbar,
+.root[data-my-coach-immersive-session]:has(> [data-my-coach-greeting-gate] [data-coach-native-entry-panel] [data-native-hero-back]) > [data-coach-open-written-chat]{
   display:none!important;
 }
 
 /* Direct written channel must not inherit the cinematic introduction's hidden siblings. */
-.root[data-coach-greeting-stage="introduction"] > [data-coach-open-written-chat]{
+.root[data-my-coach-immersive-session][data-coach-greeting-stage="introduction"] > [data-coach-open-written-chat]{
  display:flex!important;align-items:center;justify-content:center;gap:8px;min-height:44px;flex:0 0 auto;
+ max-width:100%;white-space:normal;text-align:center;
  width:min(calc(100% - 24px),850px);margin:8px auto;padding:10px 16px;box-sizing:border-box;
  color:#fff;background:#08644f;border-radius:18px;border:1px solid #0b5b48;font-weight:650;text-decoration:none;
 }
-.root[data-coach-greeting-stage="introduction"] > [data-coach-channel-entry]{
+.root[data-my-coach-immersive-session][data-coach-greeting-stage="introduction"] > [data-coach-channel-entry]{
  display:grid!important;flex:0 0 auto;gap:12px;min-width:0;width:min(calc(100% - 24px),650px);margin:12px auto 24px;
  padding:16px;box-sizing:border-box;border:1px solid #d1dfd2;border-radius:20px;background:#fffcf5;color:#154e41;overflow-wrap:anywhere;
 }
@@ -2290,3 +2292,92 @@
 }
 .root[data-coach-written-chat="true"] .voiceControls .voiceCenter{max-width:none!important;width:auto!important;height:auto!important;flex:1;justify-content:flex-start}
 .root[data-coach-written-chat="true"] [data-coach-written-channel]{font-size:14px;font-weight:650;white-space:normal}
+
+/* 10 Dec: existing brand / locale / Back become a light overlay only on
+   the unbound public profile. Native voice and private recovery retain their own chrome. */
+@media(max-width:699px){
+ .root[data-my-coach-immersive-session][data-coach-greeting-stage="introduction"]:not([data-coach-entry-recovery='true']):has(> [data-my-coach-greeting-gate] [data-coach-profile-v2='true']){
+   position:relative;
+ }
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:not([data-coach-entry-recovery='true']):has(> [data-my-coach-greeting-gate] [data-coach-profile-v2='true'])>.sessionTopbar{
+   position:absolute;inset:0 0 auto;z-index:8;display:grid;grid-template-columns:44px minmax(0,1fr) auto;
+   align-items:center;gap:8px;width:100%;min-height:56px;max-height:none;padding:6px 12px;
+   background:transparent;border:0;box-shadow:none;color:#fff9e8;
+ }
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:has([data-coach-profile-v2='true'])>.sessionTopbar .sessionTopbarActions{display:contents}
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:has([data-coach-profile-v2='true'])>.sessionTopbar .sessionBrand{
+   grid-column:2;grid-row:1;min-width:0;color:#fff9e8;font-size:clamp(15px,4.2vw,20px);gap:5px;
+ }
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:has([data-coach-profile-v2='true'])>.sessionTopbar .sessionBrandMark{
+   background:transparent;color:#fff9e8;width:26px;height:26px;border:0;box-shadow:none;
+ }
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:has([data-coach-profile-v2='true'])>.sessionTopbar :is(.chooseCoach,.languageControl){
+   box-sizing:border-box;background:#17221a99;color:#fff9e8;border:1px solid #ffffff61;box-shadow:none;min-height:44px;height:44px;
+ }
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:has([data-coach-profile-v2='true'])>.sessionTopbar .chooseCoach{
+   grid-column:1;grid-row:1;width:44px;min-width:44px;max-width:44px;border-radius:50%;padding:0;
+ }
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:has([data-coach-profile-v2='true'])>.sessionTopbar .chooseCoach :is(.chooseCoachFull,.chooseCoachShort){display:none}
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:has([data-coach-profile-v2='true'])>.sessionTopbar .languageControl{
+   grid-column:3;grid-row:1;min-width:66px;max-width:none;border-radius:999px;padding-inline:8px;
+ }
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:has([data-coach-profile-v2='true'])>.sessionTopbar .languageControl select{color:#fff9e8;font-size:14px}
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:has([data-coach-profile-v2='true'])>.sessionTopbar .languageControl select option{color:#143d3a;background:#fffcf7}
+}
+
+/* The voice introduction hides siblings globally. Keep the actual private
+   thread and explicit recovery visible only in the written channel. */
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"] > [data-coach-chat-history],
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"] > [data-coach-entry-recovery-panel]{
+ display:grid!important;flex:0 0 auto;min-width:0;width:min(calc(100% - 24px),650px);margin:8px auto;box-sizing:border-box
+}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"] .headerProfileControl{display:flex!important}
+
+/* Keep the chat shortcut below the mobile profile's overlaid language bar.
+   The profile's own bottom actions stay within the same viewport. */
+.root [data-coach-open-written-chat] svg{transform:none!important;flex-shrink:0}
+@media(max-width:699px){
+ .root[data-session-visual-v4][data-coach-greeting-stage="introduction"]:not([data-coach-entry-recovery="true"]):has(> [data-my-coach-greeting-gate] [data-coach-profile-v2="true"])>[data-coach-open-written-chat]{
+  position:absolute;inset:62px auto auto 10px;z-index:9;margin:0;width:auto;max-width:45%;min-width:44px;touch-action:manipulation;
+  padding:6px 12px;gap:6px;background:#102b24db;border:1px solid #ffffff80;border-radius:24px;
+  color:#fff;font:650 14px/1.25 system-ui;
+ }
+}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="session"]{--coach-dock-height:65px!important}
+
+/* Written chat remains accessible through the separate coach profile. */
+.root[data-coach-greeting-stage='introduction']:has([data-coach-portrait-feed='true'])>[data-coach-open-written-chat]{display:none!important}
+
+/* Standard scenario setup leaves space for the disclosure and both actions.
+   The existing transcript and session progress stay in the same scroll area. */
+.root[data-session-visual-v4][data-standard-module-entry='true'][data-coach-entry-recovery='true'] .sessionHero{
+  height:clamp(124px,30dvh,312px)!important;min-height:0!important
+}
+.root[data-standard-module-entry='true'] .entryRecoveryPanel [data-coach-standard-voice-start]{
+  background:#12654f;color:#fff;border-color:#12654f
+}
+/* Registered scenarios use the native call grid and the same mobile insets.
+   Keep the existing dialogue, draft and protocol in flow under the call. */
+.root[data-standard-call][data-session-visual-v5][data-my-coach-immersive-session]{
+  padding-top:0;overflow-y:auto;overflow-x:hidden;justify-content:flex-start;
+}
+.root[data-standard-call][data-session-visual-v5]>.sessionTopbar{display:none!important}
+.root[data-standard-call][data-session-visual-v5][data-coach-greeting-stage]>[data-standard-call-screen]{
+  display:block!important;flex:none;width:100%;min-width:0;overflow:visible;background:transparent;
+}
+.root[data-standard-call][data-session-visual-v5][data-my-coach-immersive-session][data-coach-greeting-stage='session'][data-coach-dock-v6]>.voiceWorkspace{
+  margin-top:0!important;flex:none;
+}
+.root[data-standard-call][data-session-visual-v5][data-my-coach-immersive-session]:has(.textComposer textarea:focus)>[data-standard-call-screen]{display:none!important}
+.root[data-standard-call] .moduleActions{
+  position:absolute;inset:66px 12px auto;z-index:2;display:grid;gap:6px;
+  justify-items:end;color:#fff;font:600 12px/1.35 system-ui;pointer-events:none
+}
+.root[data-standard-call] .moduleActions>span{
+  background:#102f2bec;padding:8px 10px;border-radius:14px;max-height:20dvh;overflow:auto;pointer-events:auto
+}
+.root[data-standard-call] .moduleActions>div{display:flex;gap:5px;flex-wrap:wrap}
+.root[data-standard-call] .moduleActions button{
+  display:grid;place-items:center;min-height:44px;min-width:44px;border-radius:24px;background:#113b32d9;color:white;
+  border:1px solid #ffffff70;padding:6px 11px;font:inherit;cursor:pointer;pointer-events:auto
+}

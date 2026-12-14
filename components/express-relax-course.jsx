@@ -1,5 +1,3 @@
-import {EXPRESS_RELAX_LESSONS} from '@/lib/coaching/express-relax.mjs'
-import {variedRestCourseCard} from '@/lib/coaching/express-relax-varied-practices.mjs'
 import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
@@ -7,12 +5,11 @@ import CourseLanding from './course-landing'
 
 const copy={
   "en": {
-    "title": "Basic Anti-Stress",
     "badge": "Free course",
-    "tagline": "Seven Arts of Relaxation",
-    "description": "Seven AI coaches guide seven different five-minute relaxation practices: physical support, muscle release, playful attention, sensory savoring, a cognitive pause, regal centering and contemplative stillness. Imagery is optional. There is nothing you have to achieve.",
-    "program": "Seven Arts of Relaxation",
-    "subtitle": "Seven practical ways to rest, each with its own coach and technique.",
+    "tagline": "The Art of Relaxation",
+    "description": "Each AI coach offers a different way to rest. A five-minute session begins with a brief conversation. The coach explains the practice and waits for your permission to begin. You can stop at any time.",
+    "program": "The Art of Relaxation",
+    "subtitle": "Choose a coach and a way to rest.",
     "start": "Start free course",
     "open": "Open coach",
     "archive": "My relaxation notes & progress",
@@ -23,7 +20,7 @@ const copy={
       },
       {
         "title": "Listen and feel",
-        "description": "Choose a comfortable variation of the coach’s technique, with genuine quiet and optional imagery."
+        "description": "Follow the coach’s voice at your own pace. There is time for quiet, and you can keep your eyes open."
       },
       {
         "title": "Return gently",
@@ -32,12 +29,11 @@ const copy={
     ]
   },
   "ru": {
-    "title": "Базовый антистресс",
     "badge": "Бесплатный курс",
-    "tagline": "Семь искусств расслабления",
-    "description": "Семь ИИ-коучей проведут вас через семь разных пятиминутных практик: телесная опора, мышечное расслабление, игровое переключение внимания, наслаждение чувствами, когнитивная пауза, королевское центрирование и созерцательный покой. Образы необязательны. Здесь не нужно ничего достигать.",
-    "program": "Семь искусств расслабления",
-    "subtitle": "Семь способов отдохнуть — у каждого свой коуч и своя техника.",
+    "tagline": "Искусство расслабления",
+    "description": "У каждого ИИ-коуча свой способ помочь вам отдохнуть. Пятиминутная сессия начинается с короткой беседы. Коуч объяснит практику и дождётся вашего согласия. Остановиться можно в любой момент.",
+    "program": "Искусство расслабления",
+    "subtitle": "Выберите коуча и подходящий способ отдохнуть.",
     "start": "Начать бесплатно",
     "open": "Открыть коуча",
     "archive": "Мои записи и прогресс релакса",
@@ -48,7 +44,7 @@ const copy={
       },
       {
         "title": "Слушайте и чувствуйте",
-        "description": "Когда вы будете готовы, коуч проведёт вас через выбранный вариант своей техники с естественными паузами. Воображаемые образы необязательны."
+        "description": "Следуйте за голосом коуча в своём темпе. В паузах можно просто отдохнуть. Глаза можно оставить открытыми."
       },
       {
         "title": "Мягко возвращайтесь",
@@ -57,10 +53,9 @@ const copy={
     ]
   },
   "es": {
-    "title": "Antiestrés básico",
     "badge": "Curso gratuito",
     "tagline": "Siete artes de la relajación",
-    "description": "Siete prácticas diferentes de cinco minutos: apoyo corporal, relajación muscular, atención lúdica, disfrute sensorial, pausa cognitiva, centrado regio y quietud contemplativa. Las imágenes son opcionales. La voz en directo de esta edición está disponible en ruso e inglés; la versión española está preparada, pero aún no habilitada.",
+    "description": "Cada uno de los siete coaches de IA propone una forma distinta de descansar. La sesión de cinco minutos empieza con una breve conversación. El coach explica la práctica y espera tu consentimiento. Puedes parar en cualquier momento. La voz en directo está disponible en ruso e inglés.",
     "program": "Siete artes de la relajación",
     "subtitle": "Siete formas de descansar, cada una con su coach y su técnica.",
     "start": "Empezar gratis",
@@ -73,7 +68,7 @@ const copy={
       },
       {
         "title": "Escucha y siente",
-        "description": "Elige una variante cómoda de la técnica, con momentos de silencio e imágenes opcionales."
+        "description": "Sigue la voz del coach a tu ritmo. Puedes descansar en las pausas y mantener los ojos abiertos."
       },
       {
         "title": "Regresa suavemente",
@@ -82,12 +77,13 @@ const copy={
     ]
   }
 }
-export default function ExpressRelaxCourse({locale='en'}){
+export default function ExpressRelaxCourse({locale='en',coach}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
  const offer=getVisibleCoachPrograms(lang).programs.find(p=>p.id==='express-relax')
- const rows=EXPRESS_RELAX_LESSONS.map(row=>{
-  const persona=getCoachPersona(row.coachId),card=variedRestCourseCard(row.coachId,lang)
-  return {id:row.id,coachId:row.coachId,methodId:card?.methodId||row.methodId,coachName:localCoachText(persona.name,lang),title:card?.title||row.title[lang],description:card?.description||row.description[lang],href:expressRelaxSessionHref(lang,row.coachId),actionLabel:t.open}
+ const rows=offer.rows.map(row=>{
+  const persona=getCoachPersona(row.coachId)
+  return {...row,id:'express_relax_'+row.coachId,coachName:localCoachText(persona.name,lang),href:expressRelaxSessionHref(lang,row.coachId),actionLabel:t.open}
  })
- return <CourseLanding lang={lang} id="express-relax" title={offer.title} badge={t.badge} tagline={t.tagline} description={t.description} price={offer.price} count={rows.length} minutes={EXPRESS_RELAX_LESSONS[0].durationSeconds/60} rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={rows[0].href} startLabel={t.start} steps={t.steps} showExample archiveHref={'/'+lang+'/app/daybook?program=express-relax'} archiveLabel={t.archive}/>
+ const start=rows.find(row=>row.coachId===coach)??rows[0]
+ return <CourseLanding lang={lang} id="express-relax" title={offer.title} badge={t.badge} tagline={t.tagline} description={t.description} price={offer.price} count={rows.length} minutes={offer.durationMinutes} rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={start.href} startLabel={t.start+' · '+start.coachName} steps={t.steps} showExample archiveHref={'/'+lang+'/app/daybook?program=express-relax'} archiveLabel={t.archive}/>
 }

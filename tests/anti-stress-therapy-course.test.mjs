@@ -232,18 +232,22 @@ test('public native voice uses the selected course protocol roadmap without priv
    assert.ok(instruction.includes(release.id))
    assert.ok(instruction.includes(scenario.version))
    assert.ok(instruction.includes(nativeRehearsalProtocolRoadmap(scenario)))
-   assert.match(instruction,/fictional examples only/)
+   assert.match(instruction,/neutral nonpersonal conversation/)
    assert.match(instruction,/Never.*personal/)
+   assert.match(instruction,/Never ask for names, identity, personal circumstances, symptoms, health history, trauma or confidential material/)
    assert.match(instruction,/claim a protocol has been saved/)
   }
   for(const courseSessionId of ['anti_stress_mini',...ANTI_STRESS_SESSION_IDS]){
    const scenario=courseSessionId==='anti_stress_mini'?antiStressMiniScenario(locale):antiStressScenario(courseSessionId,locale,{version:courseSessionId===ANTI_STRESS_SESSION_IDS[0]?MY_GROUND_TEMPLATE_VERSION:undefined})
    const instruction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},'anti-stress').systemInstruction.parts[0].text
    assert.ok(instruction.includes(nativeRehearsalProtocolRoadmap(scenario)))
-   assert.match(instruction,/fictional examples only/)
+   assert.match(instruction,/neutral nonpersonal conversation/)
+   assert.match(instruction,/Never ask for names, identity, personal circumstances, symptoms, health history, trauma or confidential material/)
   }
   const introduction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId:'acquaintance_public'},'acquaintance').systemInstruction.parts[0].text
   assert.match(introduction,/No personal profile questions or saved result/)
+  assert.doesNotMatch(introduction,/What approach could help an imaginary participant|Какой подход мог бы помочь вымышленному участнику/iu)
+  assert.ok(introduction.includes(locale==='ru'?'Что вам хотелось бы узнать о моём подходе к коучингу?':'What would you like to know about my coaching approach?'))
  }
  const dayOne=clarityReleaseScenario('clarity_day_1',resolveClarityDialogueRelease('clarity_day_1').id,'ru')
  assert.match(nativeRehearsalProtocolRoadmap(dayOne),/balance: [^|]*balance_review/)
@@ -259,6 +263,7 @@ test('all eight Free rehearsal formats capture only exact completed fictional ex
   const spec=nativeRehearsalProtocolSpec(program,courseSessionId,locale)
   assert.ok(spec.stages.length>0);assert.ok(spec.fields.every(f=>spec.stages.some(s=>s.id===f.stage)))
   assert.ok(spec.fields.every(f=>!/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
+  if(program==='acquaintance'||program==='clarity')for(const field of spec.fields)assert.doesNotMatch(field.question,/participant|участник|вымышленн|imaginary|fictional/iu)
   if(program==='clarity')assert.equal(spec.stages.length,6)
   const initialRail=nativeRehearsalStageRail(spec,null)
   assert.equal(initialRail.position,1);assert.equal(initialRail.recorded,0);assert.ok(initialRail.rows.every(row=>row.tone==='gray'&&row.confirmed===0))
@@ -396,7 +401,10 @@ test('native practice pacing requires exact permission, real completed output an
  p.cancelActive();assert.equal(p.nextCue(65000,604),null)
  p.reset();offer();accept();p.playbackEnd(5000)
  p.observe({interrupted:true},6000,545);assert.equal(p.nextCue(35000,574),null)
- p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(35000,780),null)
+ p.reset();offer();accept();p.playbackEnd(5000);
+ // A missed practice deadline must return gently while the admitted session still has time.
+ const lateReturn=p.nextCue(242000,780);assert.match(lateReturn.realtimeInput.text,/return-to-the-room cue/);assert.equal(p.nextCue(243000,781),null)
+ p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(355000,895),null)
  p.reset();offer();p.observe({inputTranscription:{text:'Yes'},turnComplete:true},2000,541);assert.equal(p.nextCue(50000,588),null)
 })
 
@@ -1291,4 +1299,74 @@ test('native protocol and shared live captions use identical bounded segment ass
  const e={}
  assert.equal(assembleObservedInputCaption(e,'',{input:'x'.repeat(8001)}),'')
  assert.equal(e.captionRejected,true)
+})
+
+
+test('profile Talk dispatches the selected format, while Meet keeps the trusted native voice path without a second Play',async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const {runInNewContext}=await import('node:vm')
+ const source=await readFile(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const button=source.split('data-coach-selected-format=')[1]?.split('</button>')[0]
+ assert.ok(button)
+ assert.match(button,/onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
+ assert.match(button,/aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&!separateEntry&&!disclosedModuleId&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
+ const dispatcher=source.split(' function startQuickFormat(trusted){')[1]?.split(' const quickCourseChooser=')[0]
+ assert.ok(dispatcher)
+ const calls=[]
+ const session={id:'goal_result'}
+ const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null,blocked={})=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
+  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:false,accountId:null,launchIntent:{kind:'session'},mainEntry:null,smartStartVoiceAllowed:false,...blocked,
+  openSmartStart:(click,voice)=>calls.push(['smart-start',click,voice]),
+  openRelax:(click,direct)=>calls.push(['relax',click,direct]),
+  selectModule:(row,click)=>calls.push([row.id,click]),router:{push:href=>calls.push([href])}
+ })
+ const relax={id:'express-relax'}
+ const life={id:'life-coaching'},express={id:'express-coaching'}
+ const lifeHref='/en/coaching/sessions?coach=mira&greetingProgram=clarity&start=life-coaching'
+ const expressHref='/en/coaching/intake?express=1&coach=mira'
+ launch(false,session)
+ launch(false,null,lifeHref,life)
+ launch(false,null,expressHref,express)
+ launch(false,null,'/chosen',relax)
+ launch(true,null,null)
+ launch(true,null,null,relax)
+ launch(true,null,lifeHref,life,{entryRecoveryVisible:true})
+ launch(true,null,lifeHref,life,{nativeOwnerPending:true})
+ for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])launch(true,session,'/chosen',relax,blocked)
+ launch(true,null)
+ launch(true,null,'/en/my-coach/programs/basic-coaching',{id:'dreams-coaching'})
+ assert.deepEqual(calls,[],'Untrusted clicks, unavailable formats and course-only entries cannot navigate')
+ launch(true,session)
+ launch(true,null,lifeHref,life)
+ launch(true,null,expressHref,express)
+ launch(true,null,'/chosen',relax)
+ launch(true,session,'/chosen',relax)
+ const expected=[[session.id,true],[lifeHref],[expressHref],['relax',true,true],['relax',true,true]]
+ assert.deepEqual(calls,expected)
+ const tarot={id:'module_tarot_session_v1'}
+ launch(false,tarot,'/tarot',tarot)
+ assert.deepEqual(calls,expected)
+ launch(true,tarot,'/tarot',tarot)
+ expected.push([tarot.id,true])
+ assert.deepEqual(calls,expected)
+ const smart={id:'smart-start'}
+ launch(false,null,'/chosen',smart)
+ assert.deepEqual(calls,expected)
+ launch(true,null,'/chosen',smart)
+ launch(true,null,'/chosen',smart,{smartStartVoiceAllowed:true})
+ assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true]])
+ const guided={id:'new-year-dream-session',execution:'local-authored-guidance'},guidedHref='/en/my-coach/programs/new-year-dream-session?coach=mira'
+ launch(false,null,guidedHref,guided);launch(true,null,null,guided)
+ assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true]])
+ launch(true,null,guidedHref,guided)
+ assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true],[guidedHref]])
+ const meet=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
+ assert.ok(meet)
+ assert.match(meet,/onClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)
+ assert.match(meet,/aria-describedby=\{nativeOwner\?'hh-greeting-native-voice'/)
+ assert.match(source,/id="hh-greeting-native-voice"/)
+ assert.match(source,/openNativeVoice\('acquaintance','acquaintance_public',startVoice\)/)
+ assert.match(source,/if\(trusted===true\)\{flushSync\(\(\)=>setNativeRequest\(request\)\);nativeStartRef.current\?\.start\(true\)/)
 })

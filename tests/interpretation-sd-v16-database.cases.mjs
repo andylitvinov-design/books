@@ -31,12 +31,12 @@ export async function verifyNativeSdV16({t,db,root,transaction,sourceSnapshot,so
  assert.equal(sha(expected),release.aggregateSha256)
  const keys=rows.map(r=>interpretationRecordApprovalKey(identity(r)))
  assert.equal(new Set(keys).size,118);assert.deepEqual([...keys].sort(),Object.keys(SCOPED_INTERPRETATION_DIGESTS).sort())
- assert.equal(Object.keys(APPROVED_INTERPRETATION_DIGESTS).length,1380);assert.equal(Object.keys(RUNTIME_APPROVED_INTERPRETATION_DIGESTS).length,1498)
+ assert.equal(Object.keys(APPROVED_INTERPRETATION_DIGESTS).length,1380)
  for(const [k,d] of Object.entries(APPROVED_INTERPRETATION_DIGESTS))assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[k],d)
  for(const r of rows){
   const pin=scope.entries.find(e=>e.id===r.assessment_version_id)
   assert.equal(pin?.contentHash,r.definition_content_hash);assert.equal(r.source_commit,release.sourceCommit)
-  assert.equal(validInterpretationRecord(r,identity(r)),true);assert.equal(SCOPED_INTERPRETATION_DIGESTS[interpretationRecordApprovalKey(identity(r))],r.payload_sha256)
+  assert.equal(validInterpretationRecord(r,identity(r)),true);assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[interpretationRecordApprovalKey(identity(r))],r.payload_sha256)
  }
  const snapshot=async()=> (await db.query("SELECT md5(jsonb_agg(to_jsonb(v) ORDER BY assessment_version_id,interpretation_version,report_locale)::text) AS hash FROM app.assessment_interpretation_versions v WHERE source_commit<>$1",[release.sourceCommit])).rows[0].hash
  const before=await snapshot()

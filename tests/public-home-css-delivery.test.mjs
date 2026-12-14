@@ -47,6 +47,8 @@ test('pending sheet is not render blocking; interaction restores it immediately'
 test('failure and timeout retain critical fallback',async()=>{
  const x=loader({failed:true});await flush();assert.equal(x.node.media,undefined);assert.equal(x.style.removed,false);
  const y=loader();y.timeout();assert.equal(y.node.media,undefined);assert.equal(y.style.removed,false);
+ y.node.events.load();await flush();assert.equal(y.style.removed,true,'late success must release the inline copy');
+ const z=loader();z.timeout();z.node.events.error();await flush();assert.equal(z.style.removed,false,'keep fallback on real error');
 });
 // Fixture parser only models these known literal tags; real parse5/Beasties
 // and the actual Next markup must be tested in full build before merge.
@@ -257,4 +259,27 @@ test('card identity guard rejects geometry mutations in grouped and media rules'
   assert.throws(()=>assertCardIdentityArtwork(css+'@media(min-width:1px){'+selectors+'{'+declaration+'}}'),/containing block independent/);
  }
  assert.throws(()=>assertCardIdentityArtwork(css+selectors+'{background:none;& .child{position:absolute}}'),/flat literal declarations/);
+});
+
+test('move only the existing mobile Mira hint before critical CSS, once',async()=>{
+ const poster='/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp';
+ const backdrop='/images/holistic-house/my-coach-motion/mira-still.webp';
+ const hint='<link rel="preload" as="image" href="'+backdrop+'" media="(max-width: 540px)" fetchPriority="high"/>';
+ const input=html.replace(imgPreload,hint).replace('/hero.webp',poster);
+ const parse=source=>{
+  const doc=parseFixture(source);
+  doc.childNodes[1].childNodes[0].attrs.find(x=>x.name==='src').value=source.includes(poster)?poster:'/other.webp';
+  if(source.includes(hint))doc.childNodes[0].childNodes.push({tagName:'link',
+   attrs:[...hint.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>({name:m[1].toLowerCase(),value:m[2]})),
+   sourceCodeLocation:loc(hint,source.indexOf(hint))});
+  return doc;
+ };
+ const output=await optimizePublicHomeCss({...args,html:input,parse});
+ assert.equal(output.split(hint).length,2);
+ assert.ok(output.indexOf(hint)<output.indexOf('data-hh-critical-css'));
+ assert.ok(output.indexOf(poster)<output.indexOf('data-hh-critical-css'));
+ const other=await optimizePublicHomeCss({...args,html:input.replace(poster,'/other.webp'),parse});
+ assert.ok(other.indexOf(hint)>other.indexOf('data-hh-critical-css'));
+ const absent=await optimizePublicHomeCss({...args,html:input.replace(hint,''),parse});
+ assert.ok(!absent.includes(backdrop));
 });

@@ -101,3 +101,31 @@ test('disabled master cannot dispatch or reserve an otherwise configured Gemini 
    assert.equal(result.inference,undefined)
  }
 })
+
+test('long Gemini course turns fit the unchanged adapter budget with the complete skills, authored scenario and conversation',async()=>{
+ const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/persona-registry-public.mjs')
+ const {coachCourseLiveInstruction}=await import('../lib/coaching/coach-course-journey.mjs')
+ const opening={en:body.openingHistory,ru:['да','меня зовут Анна','трудность','я немного устала','да'],es:['sí','me llamo Ana','dificultad','estoy un poco cansada','sí']}
+ const turns=Array.from({length:10},(_,i)=>({role:i%2?'assistant':'user',content:i+' '+('We want to explore these alternatives with care today. '.repeat(16)).trim()}))
+ for(const locale of ['ru','en','es'])for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const courseSessionId of ['clarity_day_1','clarity_day_2']){
+  let calls=0,wire
+  const message={ru:'Я хочу разобраться, как планировать свое время на работе.',en:body.message,es:'Me gustaría organizar mi tiempo en el trabajo.'}[locale]
+  const response=JSON.stringify({message:'Managing deadlines leaves little room to rest.',planSuggestion:'',evidenceQuote:'',clientEvidence:{kind:'none',quote:''}})
+  await myCoachGenerativeTurn({...body,locale,personaId,message,courseSessionId,openingHistory:opening[locale],turns,
+   engine:'gemini_free',geminiConsent:true,geminiFreeDataConsent:true},{env:geminiEnv,requireRecovery:async()=>{},
+   fetcher:async(url,options)=>{
+    calls++
+    wire=JSON.parse(options.body)
+    return new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:response}]}}]}))
+   }})
+  assert.equal(calls,1,personaId+'/'+locale+'/'+courseSessionId)
+  const system=wire.systemInstruction.parts[0].text
+  assert.ok(system.includes(coachCourseLiveInstruction(courseSessionId,locale)))
+  assert.match(system,/DIALOGUE PERSONALITY \(style preferences only;/)
+  assert.match(system,/END DIALOGUE PERSONALITY/)
+  assert.match(system,/PERSONALITY CORE/)
+  assert.match(system,/PROTOCOL VERIFICATION/)
+  assert.equal(wire.contents.at(-1).parts[0].text,message)
+  for(const turn of turns)assert.ok(wire.contents[0].parts[0].text.includes(turn.content))
+ }
+})
