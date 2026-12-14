@@ -66,3 +66,12 @@ test('Spanish route bridge rejects invalid EN targets without weakening authenti
   assert.equal(englishCabinetTarget(['coaching','egyptian']), '/en/app/coaching/egyptian')
   assert.equal(englishCabinetTarget(['coaching','greek']), '/en/app/coaching/greek')
 })
+
+test('Spanish My Coach first-login consent is translated without changing the EN/RU account locale contract',()=>{
+ const source=read('components/app/app-workspace.jsx')
+ assert.match(source,/searchParams\.get\('coachLocale'\)==='es'&&coachOnboardingReturn\(searchParams\)/)
+ assert.match(source,/onboarding&&presentationLocale==='es'\?SPANISH_COACH_ONBOARDING:COPY\[locale\]/)
+ assert.match(source,/uiLocale: locale,/)
+ const copy=read('lib/app/spanish-coach-onboarding.mjs')
+ for(const phrase of ['Crear mi espacio privado','Tengo 18 años o más','Acepto el tratamiento privado','autorizas expresamente'])assert.ok(copy.includes(phrase))
+})
