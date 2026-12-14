@@ -865,7 +865,7 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
  assert.match(gate,/quickLanding&&smartStartSelected&&writeOnly&&<button[^\n]*data-coach-profile-write/)
  // Legacy text chat is a deliberate independent action; it never displaces Smart Start.
  assert.match(gate,/data-coach-profile-chat data-coach-selected-format=\{quickEntry\?\.id\} data-coach-smart-start=\{smartStartSelected\?'true':undefined\}/)
- assert.match(gate,/data-coach-profile-chat data-coach-selected-format[^\n]+startQuickFormat\(event.nativeEvent.isTrusted\)/)
+ assert.match(gate,/data-coach-profile-chat data-coach-selected-format[^>]*onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
  assert.match(gate,/data-coach-greeting-acquaintance[^\n]+openAcquaintance\(event.nativeEvent.isTrusted\)/)
  assert.match(gate,/data-coach-access-retry onClick=\{onRetryAccess\}/)
  assert.match(gate,/nativeOwnerPending&&!accessError&&<p role="status">/)

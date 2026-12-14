@@ -189,10 +189,10 @@ test('actual coach catalogue recommends an actionable matching format and preser
   }
   assert.equal(smartStartTextSelection(both,lang,all).direction,'both')
   const rest=smartStartRankedOptions(all,'relax','module_tarot_session_v1').find(row=>row.href)
-  assert.equal(rest?.href??null,expressRelaxSessionHref(lang,id))
+  assert.equal(rest?.href??null,expressRelaxSessionHref(lang,id)||'/'+lang+'/my-coach/programs/new-year-dream-session?coach='+id)
   const practice=smartStartRankedOptions(catalogue(lang,id,true),'relax').find(row=>row.href)
-  assert.equal(practice?.href??null,expressRelaxExercisesHref(lang,id))
-  if(practice){
+  assert.equal(practice?.href??null,expressRelaxExercisesHref(lang,id)||'/'+lang+'/my-coach/programs/new-year-dream-session?coach='+id)
+  if(practice?.id==='express-relax'){
    assert.equal(practice.kind,'practice')
    assert.equal(expressSessionPractice(lang,id).durationSeconds,180)
    assert.match(practice.duration,/^3 /)
@@ -200,7 +200,11 @@ test('actual coach catalogue recommends an actionable matching format and preser
   assert.equal(all.find(r=>r.id==='personality-assessment').href,'/'+lang+'/app/daybook/self-discovery?version=13')
   for(const item of all){
    if(item.status||item.price.access!=='free')assert.equal(item.href,null)
-   if(item.href)assert.doesNotMatch(item.href,/my-coach\/programs|smart-start/)
+   if(item.kind==='guided-meditation'){
+    assert.equal(item.credits,0)
+    assert.equal(item.href,'/'+lang+'/my-coach/programs/'+item.id+'?coach='+id)
+    assert.equal(pageAuthReturnPath(item.href,'my-coach-action',lang),item.href)
+   }else if(item.href)assert.doesNotMatch(item.href,/my-coach\/programs|smart-start/)
    if(item.sessionId&&item.href)assert.equal(item.href,'/'+lang+'/coaching/sessions?coach='+id+'&goalCourse='+item.sessionId)
   }
   const analysis=all.find(row=>row.id==='express-coaching'&&row.href)

@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { verifyMyCoachGreetingJourney } from './verify-my-coach-greeting-journey.mjs'
 import { verifyMyCoachHome } from './verify-my-coach-home-entry.mjs'
+import { getScenarioModule } from '../lib/coaching/scenario-module-catalog.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.HH_PLAYWRIGHT_PACKAGE || 'playwright')
 const baselines = new URL('../docs/design/my-coach/', import.meta.url)
@@ -229,7 +230,13 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
     }
     if(button===relax){
       const meditation=root.locator('[data-my-coach-featured-course="new-year-dream-session"]')
-      if(await meditation.locator('[data-my-coach-featured-unavailable]').count())assert.ok(await meditation.locator('[data-my-coach-featured-unavailable]').isDisabled())
+      const guided=getScenarioModule('new-year-dream-session')
+      const selectedCoach=await hero.getAttribute('data-my-coach-hero')
+      assert.equal(guided?.access,'free','New Year remains free')
+      assert.equal(guided.execution,'local-authored-guidance','New Year opens the guided player')
+      assert.equal(await meditation.locator('[data-my-coach-featured-unavailable]').count(),0)
+      assert.equal(await meditation.locator('[data-my-coach-featured-direct="new-year-dream-session"]').getAttribute('href'),
+        guided.href(locale,selectedCoach),'New Year starts with the selected coach')
     }
     if(button===business)assert.ok(await root.locator('[data-my-coach-featured-direct="express-coaching"]').count())
     if (button === business) await screenshot()

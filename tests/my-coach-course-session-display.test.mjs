@@ -100,7 +100,7 @@ test('both compact session selectors show localized catalog prices without openi
   assert.equal(rows[0].duration,'20 '+({ru:'мин',en:'min',es:'min'}[lang]))
   assert.equal(rows[1].priceLabel,programs.find(p=>p.id==='express-relax').price)
   assert.equal(rows[2].priceLabel,free)
-  assert.equal(rows[2].href,null)
+  assert.equal(rows[2].href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach=harry')
   assert.equal(rows[3].priceLabel,programs.find(p=>p.id==='basic-coaching').price)
   for(const row of rows.slice(4,COACH_MENU_IDS.length)){
    const p=programs.find(p=>p.id===row.id)
@@ -108,7 +108,7 @@ test('both compact session selectors show localized catalog prices without openi
    assert.equal(row.priceLabel,p.available?p.price:planned+' '+p.price)
    if(!p.available)assert.ok(row.status)
   }
-  assert.equal(coachCourseMenuEntries(lang,'caesar',programs)[0].priceLabel,null)
+  assert.equal(coachCourseMenuEntries(lang,'caesar',programs)[0].priceLabel,free)
   assert.equal(coachCourseMenuEntries(lang,'harry',[])[4].priceLabel,null)
  }
  const picker=readFileSync(new URL('../components/my-coach-session-menu.jsx',import.meta.url),'utf8')
@@ -134,8 +134,8 @@ test('portrait picker shows localized whole-course pricing without enabling held
   }
   assert.equal(displays[2].estimated,false)
   assert.equal(displays[2].price,displays[1].price)
-  assert.ok(rows[2].status)
-  assert.equal(rows[2].href,null)
+  assert.equal(rows[2].status,null)
+  assert.equal(rows[2].href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach=harry')
   for(const i of [5]){
    assert.equal(displays[i].estimated,true)
    assert.equal(displays[i].price,rows[i].program.price)
@@ -150,7 +150,7 @@ test('portrait picker shows localized whole-course pricing without enabling held
   assert.equal(compactCoachMenuDisplay(lang,{id:'new-paid',count:1,program:{id:'new-paid',amount:15}}).estimated,false)
   for(const display of displays)assert.doesNotMatch(display.price+' '+display.priceNote,/credits|кредит|créditos/i)
   assert.equal(compactCoachMenuDisplay(lang,{id:'unknown',count:1}).estimated,false)
-  assert.notEqual(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,displays[1].price)
+  assert.equal(compactCoachMenuDisplay(lang,coachCourseMenuEntries(lang,'caesar',getVisibleCoachPrograms(lang).programs)[0]).price,displays[1].price)
  }
  const css=readFileSync(new URL('../components/my-coach-session-menu.module.css',import.meta.url),'utf8')
  assert.match(css,/\.panel\{[^}]*bottom:calc\(100% \+ 10px\);left:0;width:min\(360px,174%,calc\(100vw - 40px\)\)/)
