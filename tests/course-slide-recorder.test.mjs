@@ -78,7 +78,15 @@ test('Private original video can be manually downloaded for YouTube only by its 
  assert.match(materials,/onOpenYoutube=\{isOwner\?onOpenYoutube:null\}/)
  assert.match(practice,/onOpenYoutube=\{\(\)=>openOwner\('youtube'\)\}/)
  assert.match(middleware,/const practitionerCourseEditor = \/\^\\\/\(en\|ru\|es\)\\\/app\\\/practice\\\/\?\$\//)
- assert.match(middleware,/reikiIntroAudioManager\|\|coachingOwnerAudioManager\|\|practitionerCourseEditor\|\|publicMandalaLocalImages\|\|ownerMessengerImages\|\|liveAudioPage\|\|ownerAvatarPilotPage\|\|ownerSimliDialoguePage\|\|ownerLukasVideoCheckPage\) \? ' blob:' : ''/)
+ const mediaPolicy=middleware.split('\n').find(line=>line.includes('media-src')&&line.includes('practitionerCourseEditor'))
+ const blobGate=mediaPolicy?.match(/\(\(([^()]+)\) \? ' blob:' : ''\)/)?.[1]
+ assert.ok(blobGate,'blob media permission stays conditional on the scoped editor')
+ const mediaConditions=blobGate.split('||').map(value=>value.trim())
+ for(const condition of ['reikiIntroAudioManager','coachingOwnerAudioManager','practitionerCourseEditor',
+  'publicMandalaLocalImages','ownerMessengerImages','liveAudioPage','ownerAvatarPilotPage',
+  'ownerSimliDialoguePage','ownerLukasVideoCheckPage']){
+  assert.ok(mediaConditions.includes(condition),condition)
+ }
  assert.match(middleware,/practitionerCourseMediaOrigin/)
  assert.match(middleware,/"frame-ancestors 'none'"/)
  assert.match(middleware,/ownerRecorderPage\|\|deliveryOrigin\|\|reportNarrationReader/)
