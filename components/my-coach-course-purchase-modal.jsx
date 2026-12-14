@@ -16,6 +16,8 @@ import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import MyCoachPaidEntryVoice from './my-coach-paid-entry-voice'
 import {paidCourseEntryHref} from '@/lib/coaching/scenario-modules/paid-course-entry-route.mjs'
 import MyCoachCourseFunding from './my-coach-course-funding'
+import MyCoachCourseGateVoice from './my-coach-course-gate-voice'
+import payment from './my-coach-payment-card.module.css'
 
 const copy={
  en:{paid:'Paid course',planned:'Planned course price',price:'Course price',pay:'Pay for course',details:'Course details',closed:'Payment is not open yet.',close:'Close',course:'Course'},
@@ -30,9 +32,9 @@ export function isPaidCoursePreview(course,lang){
 }
 
 const entryCopy={
- en:{intro:'Free course introduction',ask:'Would you like to continue?',yes:'Yes, continue',no:'Not now',start:'Discover the course for free',history:'Saved progress for this paid programme cannot yet be verified.',unavailable:'Course credit and access verification is not available yet. No payment has been made.'},
- ru:{intro:'Бесплатное знакомство с курсом',ask:'Хотите продолжить?',yes:'Да, продолжить',no:'Не сейчас',start:'Познакомиться с курсом бесплатно',history:'Историю прохождения этой платной программы пока нельзя проверить.',unavailable:'Проверка доступа и кредитов к курсу пока недоступна. Списаний не было.'},
- es:{intro:'Presentación gratuita del curso',ask:'¿Quieres continuar?',yes:'Sí, continuar',no:'Ahora no',start:'Conocer el curso gratis',history:'Aún no se puede verificar el progreso guardado de este programa de pago.',unavailable:'La comprobación de créditos y acceso aún no está disponible. No se ha cobrado nada.'}
+ en:{intro:'Free course introduction',ask:'Would you like to start the session?',yes:'Yes, start',no:'Not now',start:'Discover the course for free',history:'Saved progress for this paid programme cannot yet be verified.',unavailable:'Course credit and access verification is not available yet. No payment has been made.'},
+ ru:{intro:'Бесплатное знакомство с курсом',ask:'Хотели бы вы начать сессию?',yes:'Да, начать',no:'Не сейчас',start:'Познакомиться с курсом бесплатно',history:'Историю прохождения этой платной программы пока нельзя проверить.',unavailable:'Проверка доступа и кредитов к курсу пока недоступна. Списаний не было.'},
+ es:{intro:'Presentación gratuita del curso',ask:'¿Quieres empezar la sesión?',yes:'Sí, empezar',no:'Ahora no',start:'Conocer el curso gratis',history:'Aún no se puede verificar el progreso guardado de este programa de pago.',unavailable:'La comprobación de créditos y acceso aún no está disponible. No se ha cobrado nada.'}
 }
 export function MyCoachPaidCourseIntroButton({course,lang='en',personaId,variant='standard',className}){
  const t=entryCopy[lang]||entryCopy.en,href=paidCourseEntryHref(lang,course.id,variant,personaId||'unassigned')
@@ -50,9 +52,15 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
  const tradition=course.id==='bright-mind-coaching'?course.traditions?.find(m=>m.id===selection):null
  const title=tradition?.title||course.title,description=tradition?.description||course.description
  const [entry,setEntry]=useState({stage:'loading',history:'unavailable'})
+ const [voiceAvailability,setVoiceAvailability]=useState('checking')
  const [accountId,setAccountId]=useState(null),[busy,setBusy]=useState(false),[draft,setDraft]=useState(''),[feedback,setFeedback]=useState(''),[lastChoice,setLastChoice]=useState('')
  const [retry,setRetry]=useState(0),run=useRef(null),locked=useRef(false),stopPaidVoice=useRef(null),fundingContinuity=useRef(null),navigated=useRef(null)
  const presenting=['presentation','history-choice'].includes(entry.stage),paid=['blocked','payment'].includes(entry.stage)
+ const coachName=persona?localCoachText(persona.name,lang):'',approach=persona?localCoachText(persona.approach,lang):''
+ const greeting=({ru:'Здравствуйте! Я',en:'Hello! I am',es:'¡Hola! Soy'})[lang]||'Hello! I am'
+ const spokenText=entry.stage==='history-choice'?(entry.history==='active'?d.active:d.previous):[coachName?greeting+' '+coachName+'.':'',approach,description,e.ask].filter(Boolean).join(' ')
+ const fundingLabel=({ru:'Пополнить счёт',en:'Top up your account',es:'Recargar saldo'})[lang]||'Top up your account'
+ const voiceFallbackLabel=({ru:'Резервное озвучивание устройством (не голос коуча)',en:'Device speech fallback (not the coach voice)',es:'Voz del dispositivo (no es la voz del coach)'})[lang]
  const baseDetails=coachCourseLaunchHref(lang,course.id,personaId)
  const details=baseDetails&&selection!=='standard'?baseDetails+(baseDetails.includes('?')?'&':'?')+(course.id==='bright-mind-coaching'?'tradition':'variant')+'='+encodeURIComponent(selection):baseDetails
  useEffect(()=>{const dialog=ref.current;if(dialog&&!dialog.open)dialog.showModal()},[])
@@ -120,8 +128,9 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
   <div className={styles.summary}><CalendarDays size={25} aria-hidden="true"/><strong>{coachCourseSessionSummary(lang,course)}</strong></div>
   {entry.stage==='loading'?<p role="status" className={styles.notice}>{d.checking}</p>:presenting?<section className={styles.conversation} aria-label={e.intro}>
    <small>{d.author}</small>
-   {entry.stage==='presentation'&&<><p role="status" className={styles.notice}>{entry.guest?d.guest:entry.history==='new'?d.fresh:entry.history==='unavailable'?e.history:''}</p><div className={styles.coachBubble}>{persona&&<><strong>{localCoachText(persona.name,lang)}</strong><p>{localCoachText(persona.approach,lang)}</p></>}<p>{description}</p><p>{e.ask}</p></div></>}
+   {entry.stage==='presentation'&&<><p role="status" className={styles.notice}>{entry.guest?d.guest:entry.history==='new'?d.fresh:entry.history==='unavailable'?e.history:''}</p><div className={styles.coachBubble}>{persona&&<><strong>{greeting} {coachName}.</strong><p>{approach}</p></>}<p>{description}</p><p>{e.ask}</p></div></>}
    {entry.stage==='history-choice'&&<div className={styles.coachBubble}>{entry.history==='active'?d.active:d.previous}</div>}
+   {voiceAvailability==='unavailable'&&<div data-paid-entry-device-fallback><small>{voiceFallbackLabel}</small><MyCoachCourseGateVoice prompt={{id:[course.id,selection,coachId,entry.attemptId||'guest',entry.stage].join(':'),text:spokenText}} locale={lang} disabled={busy} waiting={busy} onDraft={setDraft} onSubmit={async(_id,text)=>{const choice=paidCourseTextChoice(text,lang,entry.stage==='presentation'?'decision':'history-choice',entry.history);if(!choice){setDraft(text);setFeedback(d.clarify);return false}await choose(choice);return true}}/></div>}
    {busy?<p role="status" className={styles.notice}>{d.access}</p>:<div className={styles.actions}>
     {entry.stage==='history-choice'?<>{entry.history==='active'&&<button type="button" className={styles.pay} onClick={()=>void choose('continue')}>{d.resume}<ArrowRight size={22}/></button>}<button type="button" className={styles.details} onClick={()=>void choose('restart')}>{d.restart}</button></>:<button type="button" className={styles.pay} onClick={()=>void choose('accept')}>{e.yes}<ArrowRight size={22}/></button>}
     <button type="button" className={styles.details} onClick={()=>void choose('decline')}>{e.no}</button>
@@ -129,15 +138,16 @@ export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,v
    </div>}
    {feedback&&<p role="status" className={styles.notice}>{feedback}</p>}
   </section>:paid?<><div className={styles.conversation}><div className={styles.clientBubble}>{lastChoice==='continue'?d.resume:e.yes}</div><div className={styles.coachBubble}>{d.thanks}</div></div>
+   <section className={payment.paymentCard} data-coach-payment-card aria-label={fundingLabel}><div className={payment.paymentHero}><ShoppingCart size={28} aria-hidden="true"/><h3>{fundingLabel}</h3><p>{title}</p></div>
    {entry.stage==='payment'?<MyCoachCourseFunding accountId={accountId} locale={lang} attemptId={entry.attemptId} quote={entry.walletQuote} busy={busy} onRecheck={recheckAccess} continuity={fundingContinuity}/>:<>
-   <div className={styles.price}><span>{t.planned}</span><strong>{course.price}</strong></div>
+   <p className={payment.paymentNote}>{t.planned}: {course.price}</p>
    <div className={styles.actions}>
-    <button type="button" className={styles.pay} disabled aria-describedby={noticeId}><ShoppingCart size={23}/>{t.pay}</button>
-    <p role="status" className={styles.notice} id={noticeId}>{entry.guest?d.signin:e.unavailable}</p>
+    <button type="button" className={payment.primary} disabled aria-describedby={noticeId}><ShoppingCart size={23}/>{fundingLabel}</button>
+    <p role="status" className={payment.paymentStatus} id={noticeId}>{entry.guest?d.signin:e.unavailable}</p>
     {entry.guest&&<Link className={styles.details} href={'/'+lang+'/app'} prefetch={false} target="_blank" rel="noopener noreferrer">{d.login}<ArrowRight size={22}/></Link>}
     {entry.proof?<button type="button" className={styles.details} disabled={busy} onClick={()=>void recheckAccess()}>{busy?d.access:d.retry}</button>:(entry.error||entry.guest)&&<button type="button" className={styles.details} onClick={()=>setRetry(v=>v+1)}>{d.retry}</button>}
     {details&&<Link className={styles.details} href={details} prefetch={false} onClick={()=>ref.current?.close()}><BookOpen size={23}/>{t.details}</Link>}
-   </div></>}{feedback&&<p role="status" className={styles.notice}>{feedback}</p>}</>:entry.stage==='ready'?<Link href={entry.launchHref} prefetch={false} className={styles.pay} onClick={()=>stopPaidVoice.current?.()}>{e.yes}<ArrowRight size={22}/></Link>:null}
-  <MyCoachPaidEntryVoice accountId={accountId} programId={course.id} variant={selection} coachId={coachId} locale={lang} entry={entry} disabled={busy} onChoice={choice=>choose(choice,{source:'voice'})} stopRef={stopPaidVoice}/>
+   </div></>}</section>{feedback&&<p role="status" className={styles.notice}>{feedback}</p>}</>:entry.stage==='ready'?<Link href={entry.launchHref} prefetch={false} className={styles.pay} onClick={()=>stopPaidVoice.current?.()}>{e.yes}<ArrowRight size={22}/></Link>:null}
+  <MyCoachPaidEntryVoice accountId={accountId} programId={course.id} variant={selection} coachId={coachId} locale={lang} entry={entry} disabled={busy} onChoice={choice=>choose(choice,{source:'voice'})} stopRef={stopPaidVoice} onAvailability={setVoiceAvailability}/>
  </dialog>
 }

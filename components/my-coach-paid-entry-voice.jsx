@@ -10,8 +10,8 @@ import {createPaidEntryVoiceGate,paidEntryVoiceReceiptMatches,paidEntryVoiceCont
 import styles from './my-coach-course-purchase-modal.module.css'
 
 const words={
- ru:{start:'Живое голосовое знакомство',stop:'Остановить голос',connecting:'Подключаем голос…',speaking:'Коуч говорит…',listening:'Слушаю ваш выбор…',checking:'Проверяем доступ…',unclear:'Выберите один из вариантов голосом или на экране.',unavailable:'Голос недоступен. Продолжите на экране.',consent:'Пилот владельца, 18+. Google может использовать аудио для улучшения моделей. Только общая презентация и короткий выбор; не сообщайте личные, медицинские или конфиденциальные сведения. Микрофон включается только после реплики коуча.'},
- en:{start:'Live voice introduction',stop:'Stop voice',connecting:'Connecting voice…',speaking:'Coach speaking…',listening:'Listening for your choice…',checking:'Checking access…',unclear:'Make one explicit choice by voice or on screen.',unavailable:'Voice is unavailable. Continue on screen.',consent:'Owner pilot, 18+. Google may use audio to improve its models. General presentation and a short choice only; do not disclose personal, medical or confidential information. The microphone is enabled after the coach finishes.'}
+ ru:{start:'Начать живой чат бесплатно',stop:'Остановить голос',connecting:'Подключаем голос…',speaking:'Коуч говорит…',listening:'Слушаю ваш выбор…',checking:'Проверяем доступ…',unclear:'Выберите один из вариантов голосом или на экране.',unavailable:'Голос недоступен. Продолжите на экране.',consent:'Пилот владельца, 18+. Google может использовать аудио для улучшения моделей. Только общая презентация и короткий выбор; не сообщайте личные, медицинские или конфиденциальные сведения. Микрофон включается только после реплики коуча.'},
+ en:{start:'Start free live chat',stop:'Stop voice',connecting:'Connecting voice…',speaking:'Coach speaking…',listening:'Listening for your choice…',checking:'Checking access…',unclear:'Make one explicit choice by voice or on screen.',unavailable:'Voice is unavailable. Continue on screen.',consent:'Owner pilot, 18+. Google may use audio to improve its models. General presentation and a short choice only; do not disclose personal, medical or confidential information. The microphone is enabled after the coach finishes.'}
 }
 const allowedPath=()=>typeof window!=='undefined'&&/^\/(ru|en)\/coaching\/sessions\/?$/.test(window.location.pathname)
 const eligibleStage=entry=>['presentation','history-choice'].includes(entry?.stage)&&typeof entry.proof==='string'&&typeof entry.attemptId==='string'
@@ -19,7 +19,7 @@ const eligibleStage=entry=>['presentation','history-choice'].includes(entry?.sta
 // Bounded owner-only pre-lesson voice. Uses the existing native constrained
 // token route, PCM player, resampler, caption evidence, safety and iOS duplex
 // lifecycle. No personal transcript, journal write, billing or extra provider.
-export default function MyCoachPaidEntryVoice({accountId,programId,variant,coachId,locale,entry,onChoice,stopRef,disabled=false}){
+export default function MyCoachPaidEntryVoice({accountId,programId,variant,coachId,locale,entry,onChoice,stopRef,disabled=false,onAvailability}){
  const t=words[locale],runtime=useRef(null),mounted=useRef(false),latest=useRef(null),started=useRef(null)
  const [available,setAvailable]=useState(false),[running,setRunning]=useState(false),[status,setStatus]=useState('')
  latest.current={entry,onChoice,accountId,programId,variant,coachId,locale}
@@ -36,7 +36,7 @@ export default function MyCoachPaidEntryVoice({accountId,programId,variant,coach
   for(const track of r.stream?.getTracks()||[])track.stop()
   try{void r.context?.close().catch(()=>{})}catch{}
   restoreCoachIos27LiveDuplex(navigator)
-  if(mounted.current){setRunning(false);setStatus(message)}
+  if(mounted.current){setRunning(false);setStatus(message);if(message===t?.unavailable)onAvailability?.('unavailable')}
  }
  useEffect(()=>{
   mounted.current=true
@@ -48,14 +48,15 @@ export default function MyCoachPaidEntryVoice({accountId,programId,variant,coach
  },[stopRef])
  useEffect(()=>{
   const controller=new AbortController()
-  started.current=null;setAvailable(false);setStatus('')
+  started.current=null;setAvailable(false);setStatus('');onAvailability?.('checking')
   if(t&&allowedPath()&&accountId&&eligibleStage(entry)&&lockedCoachSessionVoice(coachId,locale)){
    void fetch('/api/app/my-coach/live-relay?mode=acquaintance-native',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async response=>{
-    if(!response.ok)return
-    const capability=await response.json()
-    if(!controller.signal.aborted&&capability?.available===true&&capability.model==='gemini-3.1-flash-live-preview'&&capability.voiceWindow?.busy===false)setAvailable(true)
-   }).catch(()=>{})
-  }
+    const capability=response.ok?await response.json():null
+    if(controller.signal.aborted)return
+    const ready=capability?.available===true&&capability.model==='gemini-3.1-flash-live-preview'&&capability.voiceWindow?.busy===false
+    setAvailable(ready);onAvailability?.(ready?'available':'unavailable')
+   }).catch(()=>{if(!controller.signal.aborted)onAvailability?.('unavailable')})
+  }else onAvailability?.('unavailable')
   return()=>{controller.abort();stop(runtime.current)}
  // A verified restart retains the same attempt and voice connection.
  },[scopeKey])

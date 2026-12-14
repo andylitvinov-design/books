@@ -60,3 +60,12 @@ test('locked voice prompt preserves identity, behavior, voice and privacy while 
  assert.ok(prompt.includes('Never claim a balance, payment, admission'))
  assert.ok(!prompt.includes('PRIVATE_'))
 })
+
+
+test('natural start reply after actual audible presentation opens only the choice gate',()=>{
+ const d=descriptor(),g=createPaidEntryVoiceGate(d)
+ assert.ok(d.opening.endsWith('Хотели бы вы начать сессию?'))
+ assert.equal(g.observe({inputTranscription:{text:'Да, хочу начать',finished:true},turnComplete:true},[],{humanSpeech:true,now:0}).action,null)
+ invitation(g,d);g.invitationDrained()
+ assert.equal(g.observe({inputTranscription:{text:'Да, хочу начать',finished:true},turnComplete:true},[],{humanSpeech:true,now:2}).action,'accept')
+})

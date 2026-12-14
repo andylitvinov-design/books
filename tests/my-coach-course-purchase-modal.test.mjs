@@ -54,3 +54,16 @@ test('paid entry voice shares the choice handler; never auto-opens a paid sessio
  assert.match(modal,/choose\(choice,\{source:'voice'\}\)/)
  assert.match(modal,/source==='manual'\)stopPaidVoice\.current/)
 })
+
+
+test('paid portrait Chat and course sheet use a validated free introduction before funding',()=>{
+ const gate=read('components/my-coach-greeting-gate.jsx'),sheet=read('components/my-coach-course-sheet.jsx'),modal=read('components/my-coach-course-purchase-modal.jsx')
+ assert.ok(gate.includes("paidCourseEntryHref(lang,quickEntry.program.id,'standard',personaId)"))
+ assert.ok(gate.includes('if(paidIntroHref){router.push(paidIntroHref);return}'))
+ assert.ok(sheet.includes('href={paidIntroHref} prefetch={false}'))
+ assert.ok(modal.includes("paid=['blocked','payment'].includes(entry.stage)"))
+ assert.ok(modal.includes('data-coach-payment-card aria-label={fundingLabel}'))
+ assert.ok(modal.includes("entry.stage==='payment'?<MyCoachCourseFunding"))
+ assert.ok(modal.includes("voiceAvailability==='unavailable'"))
+ assert.ok(modal.includes('onAvailability={setVoiceAvailability}'))
+})
