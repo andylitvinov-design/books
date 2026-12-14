@@ -19,7 +19,8 @@ const supportCases = ["ru", "en", "es"].flatMap(locale =>
 const engines = { chromium, webkit };
 const selectedEngine = process.env.HH_SUPPORT_BROWSER;
 if (selectedEngine && !engines[selectedEngine]) throw new Error("Unsupported browser");
-for (const browserType of selectedEngine ? [engines[selectedEngine]] : [chromium, webkit]) {
+const browserTypes = selectedEngine ? [engines[selectedEngine]] : [chromium, webkit];
+for (const browserType of browserTypes) {
   const browser = await browserType.launch({ headless: true });
   try {
     for (let from = 0; from < supportCases.length; from += 2) {
@@ -329,7 +330,10 @@ for (const browserType of selectedEngine ? [engines[selectedEngine]] : [chromium
           assert.equal(await filter.locator('[data-goal-accepted="money"]').count(),1,
             label+" prior Accepted category retains its checkmark");
           await filter.locator('[data-goal-concern="loneliness"] input').check();
-          await filter.locator('[data-goal-task="closeness"] input').check();
+          const closeness = filter.locator('[data-goal-task="closeness"] input');
+          await closeness.press("Space");
+          await filter.locator('[data-goal-task="closeness"] input:checked')
+            .waitFor({ state: "attached", timeout: 6000 });
           // The explicit Save button remains independently useful.
           await filter.locator('[data-support-goal-save]').click();
           // React may flush the Accepted badges after the click resolves in WebKit.
@@ -1027,7 +1031,8 @@ for (const browserType of selectedEngine ? [engines[selectedEngine]] : [chromium
     }
   } finally { await browser.close(); }
 }
-assert.equal(evidence.length, 18, "all 18 localized mobile browser cases must pass");
+assert.equal(evidence.length, browserTypes.length * supportCases.length,
+  "every localized mobile case must pass on each selected browser");
 evidence.sort((a,b) => a.label.localeCompare(b.label));
 await writeFile(output+"/results.json",JSON.stringify({checks:evidence},null,2));
 console.log("Support mock fidelity browser cases: "+evidence.length+" passed.");

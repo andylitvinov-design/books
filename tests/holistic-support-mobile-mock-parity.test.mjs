@@ -119,7 +119,8 @@ test("mobile screenshot acceptance runs all 18 isolated cases with bounded concu
   assert.match(script, /\[chromium, webkit\]/);
   assert.match(script, /Promise\.allSettled\(supportCases\.slice\(from, from \+ 2\)/);
   assert.match(script, /if \(rejected\) throw rejected\.reason/);
-  assert.match(script, /assert\.equal\(evidence\.length, 18/);
+  assert.match(script, /assert\.equal\(evidence\.length, browserTypes\.length \* supportCases\.length/);
+  assert.match(script, /const browserTypes = selectedEngine \? \[engines\[selectedEngine\]\] : \[chromium, webkit\]/);
   assert.match(script, /await page\.close\(\)/);
   assert.match(script, /serviceWorkers: "block"/);
 });

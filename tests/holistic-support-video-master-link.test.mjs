@@ -8,7 +8,7 @@ const route = read("app/[locale]/holistic-support/mobile/page.tsx");
 const css = read("components/holistic-support-mobile.module.css");
 
 test("visible video master shortcut links the selected recording to its existing localized profile", () => {
-  assert.match(player, /const selected = relevantVideos\.find\(video => video\.id === selectedId\) \?\? relevantVideos\[0\]/);
+  assert.match(player, /const selected = catalogVideos\.find\(video => video\.id === selectedId\) \?\? catalogVideos\[0\]/);
   assert.match(player, /selected\?\.masterProfile \? <Link/);
   assert.match(player, /href=\{"\/" \+ locale \+ "\/masters\/" \+ selected\.masterProfile\.slug\}/);
   assert.match(player, /data-support-video-master=\{selected\.masterProfile\.slug\}/);

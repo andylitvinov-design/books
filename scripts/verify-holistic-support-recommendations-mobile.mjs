@@ -207,6 +207,13 @@ for (const engine of [chromium, webkit]) {
             label + " original scenic video must be ABOVE miniature thumbnails");
           assert.ok(geometry.scroll <= geometry.width + 2, label + " no width overflow");
 
+          // Untouched slider defaults are not user evidence. Enter each
+          // score before asserting a recommendation based on a full check-in.
+          for (const area of ["energy", "money", "meaning"]) {
+            const score = assessment.locator('[data-support-scale="' + area + '"] input[type="range"]');
+            await score.press("End");
+            assert.equal(await score.inputValue(), "10", label + " explicitly entered " + area);
+          }
           const relationships = assessment.locator('[data-support-scale="relationships"] input[type="range"]');
           await relationships.focus();
           await relationships.press("Home");
@@ -272,7 +279,10 @@ for (const engine of [chromium, webkit]) {
 
           // The independent talisman flow still opens an existing SKU and local
           // quotation dialog; a click is NOT a lead, charge or delivery.
-          const talismanTool = root.locator('[data-support-tool="talisman"]');
+          await page.goto(origin + "/" + locale + "/holistic-support/mobile?view=meditation",
+            { waitUntil: "domcontentloaded" });
+          const talismanTool = root.locator('[data-support-tool="talisman"]:enabled');
+          await talismanTool.scrollIntoViewIfNeeded();
           await talismanTool.tap();
           await root.locator('[data-support-tool="talisman"][aria-pressed="true"]')
             .waitFor({ state: "visible" });
