@@ -33,6 +33,7 @@ export default function InteractiveGuidedPractice({locale='en',coachId='mira',sc
  const persona=getCoachPersona(coachId),name=localCoachText(persona?.name,lang),approach=localCoachText(persona?.approach,lang)
  const welcomeText=p.hello+' '+name+'.',introText=definition.intro?.[lang]??card.description
  const progressScope=useMemo(()=>({scenarioId,release:definition.release,personaId:coachId,locale:lang}),[scenarioId,definition.release,coachId,lang])
+ const [ready,setReady]=useState(false)
  const [index,setIndex]=useState(-1),[owner,setOwner]=useState(null),[turns,setTurns]=useState([]),[input,setInput]=useState(''),[candidate,setCandidate]=useState(null)
  const [welcome,setWelcome]=useState(false),[recovery,setRecovery]=useState(null),[recoveryBusy,setRecoveryBusy]=useState(false),[rememberProgress,setRememberProgress]=useState(false),[progressStatus,setProgressStatus]=useState('idle')
  const [consent,setConsent]=useState(false),[stopped,setStopped]=useState(false),[elapsed,setElapsed]=useState(0),[guideStarted,setGuideStarted]=useState(false),[quietRemaining,setQuietRemaining]=useState(0)
@@ -172,7 +173,7 @@ export default function InteractiveGuidedPractice({locale='en',coachId='mira',sc
   setIndex(dreamLocalStopIndex(steps,index))
  }
  useEffect(()=>{
-  mounted.current=true
+  mounted.current=true;setReady(true)
   return()=>{mounted.current=false;releaseMusic();const store=progressStore.current;void store?.flush().finally(()=>store.close())}
  },[])
  useEffect(()=>{
@@ -290,7 +291,7 @@ export default function InteractiveGuidedPractice({locale='en',coachId='mira',sc
  return <main className={styles.shell} data-interactive-guided-practice={scenarioId} data-new-year-dream-practice={scenarioId==='new-year-dream-session'?true:undefined} data-dream-release={definition.release}>
   <header className={styles.header}><span>MY COACH · {card.duration} · {card.price}</span><h1>{card.title}</h1><p>{name} · {t.mode}</p></header>
   {recovery?<section className={styles.panel} data-guided-recovery><h2>{p.resume}</h2><p>{p.resumeNote}</p><p>{t.time} {clock(recovery.elapsedSeconds)}</p><button type="button" className={styles.primary} disabled={recoveryBusy} onClick={()=>void continuePractice()}>{p.continue}</button><button type="button" className={styles.secondary} disabled={recoveryBusy} onClick={()=>void continuePractice(true)}>{p.restart}</button>{notice&&<p role="alert">{notice}</p>}</section>:index<0?<section className={styles.panel}><p>{card.description}</p><p>{t.notice}</p><p>{t.ground} {t.noGuarantee}</p>
-   <button type="button" className={styles.primary} disabled={gate.busy} onClick={()=>void gate.begin({coachId})}>{t.start}</button>
+   <button type="button" className={styles.primary} disabled={!ready||gate.busy} onClick={()=>void gate.begin({coachId})}>{t.start}</button>
    {gate.error&&!gate.open&&<p role="alert">{t.signError}</p>}
    {notice&&<p role="alert">{notice}</p>}
    {gate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={gate.busy} error={gate.error?t.signError:''} onGoogle={()=>void gate.signIn()} onDismiss={gate.dismiss}/>}

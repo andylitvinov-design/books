@@ -2,7 +2,9 @@
 // no customer account, provider, microphone, real OAuth or external write.
 import assert from 'node:assert/strict'
 import {getCoachPersona,localCoachText} from '../lib/coaching/persona-registry-public.mjs'
-import {dreamYes,dreamStatusChoices} from '../lib/coaching/new-year-dream-local.mjs'
+import {dreamLocalSteps,dreamYes,dreamStatusChoices} from '../lib/coaching/new-year-dream-local.mjs'
+import {normalizeMyCoachProtocol} from '../lib/personal-coaching/session-protocol.mjs'
+import {NEW_YEAR_DREAM_ID} from '../lib/coaching/new-year-dream-session.mjs'
 
 const account='12345678-1234-4234-8234-123456789012'
 const anotherAccount='22345678-1234-4234-8234-123456789012'
@@ -15,8 +17,11 @@ const labels={
 export async function verifyNewYearGuidedJourney(browser,origin,locale){
  assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(origin).hostname),'Synthetic recovery must run on a local test server')
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'})
- const t=labels[locale],failures=[],providerRequests=[],narrations=[]
- let currentAccount=account
+ const t=labels[locale],failures=[],providerRequests=[],narrations=[],accountReads=[],archives=new Map()
+ let currentAccount=account,holdScripts=true
+ const pendingScripts=[]
+ const releaseScripts=()=>{holdScripts=false;pendingScripts.splice(0).forEach(resume=>resume())}
+ let page
  try{
   await context.addInitScript(()=>{
    window.__hhDreamCaptureAttempts=0
@@ -29,20 +34,36 @@ export async function verifyNewYearGuidedJourney(browser,origin,locale){
     if(['fetch','xhr'].includes(request.resourceType()))providerRequests.push(url.origin+url.pathname)
     return route.abort()
    }
+   if(holdScripts&&url.pathname.startsWith('/_next/')&&request.resourceType()==='script')return new Promise(resolve=>pendingScripts.push(resolve)).then(()=>route.continue())
    if(!url.pathname.startsWith('/api/'))return request.method()==='GET'?route.continue():route.abort()
-   if(url.pathname==='/api/app/auth/status')return route.fulfill({json:{authenticated:true,onboardingState:'active'}})
-   if(url.pathname==='/api/app/bootstrap')return route.fulfill({json:{account:{id:currentAccount,onboardingState:'active'},results:[],runs:[],requests:[],consents:[],services:[]}})
+   if(url.pathname==='/api/app/auth/status'){accountReads.push('auth');return route.fulfill({json:{authenticated:true,onboardingState:'active'}})}
+   if(url.pathname==='/api/app/bootstrap'){accountReads.push('bootstrap');return route.fulfill({json:{account:{id:currentAccount,onboardingState:'active'},results:[],runs:[],requests:[],consents:[],services:[]}})}
+   if(url.pathname==='/api/app/my-coach/protocol'){
+    assert.equal(request.headers()['x-hh-account-id'],currentAccount)
+    if(request.method()==='POST'){
+     const body=request.postDataJSON();assert.equal(body.action,'save');assert.equal(body.consent,true)
+     const protocol=normalizeMyCoachProtocol(body.protocol)
+     assert.equal(protocol.courseSessionId,NEW_YEAR_DREAM_ID);assert.equal(protocol.locale,locale)
+     archives.set(protocol.id,{...protocol,savedAt:new Date().toISOString()})
+     return route.fulfill({json:{saved:true,id:protocol.id}})
+    }
+    assert.equal(url.searchParams.get('view'),'page')
+    const protocol=archives.get(url.searchParams.get('id'))
+    return protocol?route.fulfill({json:{kind:'saved',protocol}}):route.fulfill({status:404,json:{error:'MY_COACH_PROTOCOL_NOT_FOUND'}})
+   }
    if(url.pathname.startsWith('/api/coaching/practice-audio/'))narrations.push(url.pathname)
    if(request.method()!=='GET'||/live-token|live-context|generative|chat/.test(url.pathname))providerRequests.push(url.pathname)
    return route.fulfill({status:503,json:{error:'SYNTHETIC_OFFLINE'}})
   })
-  const page=await context.newPage()
+  page=await context.newPage()
   page.on('pageerror',error=>failures.push(error.message))
   page.on('dialog',dialog=>void dialog.accept())
   const shell=page.locator('[data-new-year-dream-practice]')
   const stage=id=>shell.locator('[data-dream-step="'+id+'"]')
   const button=(within,name)=>within.getByRole('button',{name,exact:true})
   const saved=async(expected)=>{
+   // Let the application create its own database before the fixture reads it.
+   await page.waitForFunction(text=>document.querySelector('[data-guided-progress] [role="status"]')?.textContent===text,t.saved)
    if(expected)await page.waitForFunction(async({expected,account})=>{
     const name='hh-coach-encrypted-pending-v1'
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(name,1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
@@ -59,13 +80,19 @@ export async function verifyNewYearGuidedJourney(browser,origin,locale){
    await page.waitForFunction(text=>document.querySelector('[data-guided-progress] [role="status"]')?.textContent===text,t.saved)
   }
   const begin=async()=>{await button(shell,t.start).click();await shell.locator('[data-guided-welcome], [data-guided-recovery]').waitFor()}
-  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});await begin();await shell.locator('[data-guided-recovery]').waitFor()}
+  const readyAfterServerEntry=async()=>{
+   await button(shell,t.start).waitFor()
+   assert.equal(await button(shell,t.start).isDisabled(),true,'Server-rendered Start must wait for its real React handler')
+   releaseScripts()
+  }
+  const reload=async()=>{holdScripts=true;await page.reload({waitUntil:'commit'});await readyAfterServerEntry();await begin();await shell.locator('[data-guided-recovery]').waitFor()}
   const resume=async()=>{await button(shell.locator('[data-guided-recovery]'),t.resume).click()}
 
   // A shared URL must become a bound canonical entry before the auth action.
-  await page.goto(origin+'/'+locale+'/my-coach/programs/new-year-dream-session',{waitUntil:'domcontentloaded',timeout:90000})
+  await page.goto(origin+'/'+locale+'/my-coach/programs/new-year-dream-session',{waitUntil:'commit',timeout:90000})
   await shell.waitFor()
   assert.equal(new URL(page.url()).searchParams.get('coach'),'mira')
+  await readyAfterServerEntry()
   await begin()
   assert.ok((await shell.locator('[data-guided-welcome]').textContent()).includes(localCoachText(getCoachPersona('mira').approach,locale)))
   const localConsent=shell.locator('[data-guided-progress] input[type="checkbox"]')
@@ -122,8 +149,63 @@ export async function verifyNewYearGuidedJourney(browser,origin,locale){
    await button(shell,t.start).waitFor()
    assert.equal(await shell.locator('[data-guided-recovery], [data-guided-welcome], textarea').count(),0)
   }
+  // Finish the stopped practice and reopen its canonical archive. The browser
+  // boundary is isolated; the same real payload contract has separate PG/RLS QA.
+  const saveWords={en:{save:'Save protocol to My House',open:'Open protocol'},ru:{save:'Сохранить протокол в My House',open:'Открыть протокол'},es:{save:'Guardar protocolo en My House',open:'Abrir protocolo'}}[locale]
+  const finishAndRead=async(personaId,outcome)=>{
+   await stage('finish').getByRole('button').first().click()
+   const completion=shell.locator('[data-dream-completion]')
+   await completion.waitFor()
+   assert.equal(await button(completion,saveWords.save).isEnabled(),false,'Archive save needs its own consent')
+   await completion.locator('input[type="checkbox"]').check()
+   await button(completion,saveWords.save).click()
+   const open=completion.getByRole('link',{name:saveWords.open,exact:true});await open.waitFor()
+   const href=await open.getAttribute('href'),id=href.split('/').at(-1),record=archives.get(id)
+   assert.equal(record.personaId,personaId)
+   assert.equal(record.courseFieldReview.events.findLast(row=>row.fieldId==='practice_status').quote,outcome)
+   await open.click()
+   const archive=page.locator('[data-protocol-page="'+id+'"]')
+   await archive.getByRole('heading',{name:{en:'Approved protocol',ru:'Утверждённый протокол',es:'Protocolo aprobado'}[locale],exact:true}).waitFor()
+   assert.ok((await archive.innerText()).includes(localCoachText(getCoachPersona(personaId).name,locale)))
+   const wish=record.courseFieldReview.events.findLast(row=>row.fieldId==='wish'&&row.status==='confirmed')?.quote
+   if(wish)assert.ok((await archive.innerText()).includes(wish),'The actual reviewed wish must appear in the saved protocol')
+   await page.reload({waitUntil:'domcontentloaded'})
+   await archive.getByRole('heading',{name:{en:'Approved protocol',ru:'Утверждённый протокол',es:'Protocolo aprobado'}[locale],exact:true}).waitFor()
+   if(wish)assert.ok((await archive.innerText()).includes(wish),'A reload must retain the exact reviewed wish')
+  }
+  currentAccount=account;await reload();await resume();await stage('practice_status').waitFor()
+  await button(stage('practice_status'),dreamStatusChoices(locale)[3]).click()
+  await button(stage('practice_status'),dreamYes(locale)).click()
+  await finishAndRead('mira',dreamStatusChoices(locale)[3])
+
+  // A different coach must survive the complete guided client path into the
+  // archive. The client deliberately adapts by skipping optional guidance.
+  await page.goto(origin+'/'+locale+'/my-coach/programs/new-year-dream-session?coach=dion',{waitUntil:'domcontentloaded',timeout:90000})
+  await begin();await button(shell.locator('[data-guided-welcome]'),t.next).click()
+  for(const step of dreamLocalSteps(locale)){
+   if(step.kind==='finish')break
+   const current=stage(step.id);await current.waitFor()
+   if(step.kind==='guide'){await button(current,t.skipGuide).click();continue}
+   if(step.kind==='return'){await button(current,t.next).click();continue}
+   if(step.field.kind==='consent'){
+    const voice=current.locator('input[type="checkbox"]');if(await voice.count())await voice.uncheck()
+    await current.locator('[data-dream-consent-without-music]').click();continue
+   }
+   if(step.field.kind==='rating'){await button(current,step.id==='readiness_before'?'4':'7').click();await button(current,dreamYes(locale)).click();continue}
+   if(step.id==='practice_status'){await button(current,dreamStatusChoices(locale)[1]).click();await button(current,dreamYes(locale)).click();continue}
+   if(step.id==='wish'){
+    await current.locator('textarea').fill({en:'Make time for a creative project',ru:'Выделить время для творческого проекта',es:'Reservar tiempo para un proyecto creativo'}[locale])
+    await current.locator('button[type="submit"]').click();await button(current,dreamYes(locale)).click();continue
+   }
+   await button(current,t.skip).click()
+  }
+  await finishAndRead('dion',dreamStatusChoices(locale)[1])
+  assert.equal(archives.size,2)
   assert.equal(await page.evaluate(()=>window.__hhDreamCaptureAttempts),0)
   assert.deepEqual(providerRequests,[])
   assert.deepEqual(failures,[])
- }finally{await context.close()}
+ }catch(error){
+  console.error('NEW_YEAR_BROWSER_DIAGNOSTIC',JSON.stringify({locale,url:page?.url(),accountReads,pageErrors:failures,alerts:page?await page.locator('[role="alert"]').allTextContents().catch(()=>[]):[],stage:page?await page.locator('[data-dream-step]').getAttribute('data-dream-step').catch(()=>null):null}))
+  throw error
+ }finally{releaseScripts();await context.close()}
 }

@@ -1195,8 +1195,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     }
     if(routeLocale===locale&&!explicit){
       await verifyDirectCoachingGuestEntry(browser,origin,locale)
-      await verifyNewYearGuidedJourney(browser,origin,locale)
     }
+    if(!explicit)await verifyNewYearGuidedJourney(browser,origin,locale)
     return tuple
   } catch(error) {
     // Preserve the actual failed synthetic document before context cleanup.
