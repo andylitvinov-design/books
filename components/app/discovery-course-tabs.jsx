@@ -1,11 +1,13 @@
 'use client'
 import {BarChart3,BookOpen,ClipboardList,Layers} from 'lucide-react'
-import {COURSE_TAB_COPY,courseTabs} from '@/lib/app/discovery-course-tabs.mjs'
+import {COURSE_TAB_COPY,courseTabs,courseChoices,discoveryCourseHref} from '@/lib/app/discovery-course-tabs.mjs'
 import pathStyles from './personality-v13-path.module.css'
 const ICONS={feed:Layers,results:BarChart3,tests:ClipboardList,analysis:BookOpen}
-export function CourseTabs({locale,professional=false,tab,onSelect,label,disabled=false}){
- return <nav className={pathStyles.tabs} data-discovery-course-tabs aria-label={label} lang={locale}>
-  {courseTabs(locale,professional).map(({id,label})=>{const Icon=ICONS[id];return <button type="button" key={id} data-course-tab={id} aria-pressed={tab===id} disabled={disabled} onClick={()=>onSelect(id)}><Icon size={23} aria-hidden="true"/><span>{label}</span></button>})}
+export function CourseTabs({locale,courseId,tab,onSelect,label,disabled=false}){
+ const t=COURSE_TAB_COPY[locale]||COURSE_TAB_COPY.en
+ return <nav className={pathStyles.tabs} data-discovery-course-tabs data-active-tab={tab} aria-label={label} lang={locale}>
+  <label className={pathStyles.courseSwitch}><span>{t.courseLabel}</span><select data-discovery-course-switch value={courseId} disabled={disabled} onChange={event=>{const href=discoveryCourseHref(locale,event.target.value,tab);if(href&&event.target.value!==courseId)window.location.assign(href)}}>{courseChoices(locale).map(course=><option key={course.id} value={course.id}>{course.label}</option>)}</select></label>
+  {courseTabs(locale).map(({id,label})=>{const Icon=ICONS[id];return <button type="button" key={id} data-course-tab={id} aria-pressed={tab===id} disabled={disabled} onClick={()=>onSelect(id)}><Icon size={23} aria-hidden="true"/><span>{label}</span></button>})}
  </nav>
 }
 export function CourseAbout({locale,professional=false,tab,modules,onResults,children}){

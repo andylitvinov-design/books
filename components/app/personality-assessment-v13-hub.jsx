@@ -40,7 +40,7 @@ const pathCopy={
 }
 const art=['my-page-course-stones.webp','reiki-week-sunrise-approved.webp','my-page-mountain-sunrise.webp','reiki-week-world-tree-approved.webp']
 const hero='/images/holistic-house/reiki-approved-sunrise-v3.webp'
-export default function PersonalityAssessmentV13Hub({locale='en',state:initialState,onRetry,onSessionLost,signIn,initialResults=false,initialLesson=null,initialPractice=false,initialAudio=false}){
+export default function PersonalityAssessmentV13Hub({locale='en',state:initialState,onRetry,onSessionLost,signIn,initialResults=false,initialTab=null,initialLesson=null,initialPractice=false,initialAudio=false}){
  const [snapshot,setSnapshot]=useState(null),[inlineRun,setInlineRun]=useState(null),[practiceLesson,setPracticeLesson]=useState(null)
  const state=snapshot?.id===initialState.id&&initialState.phase==='ready'?snapshot:initialState
  const t=copy[locale]||copy.en, ready=state.phase==='ready'&&Boolean(state.id)
@@ -58,7 +58,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  const allSlots=modules.flatMap(m=>m.lessons.flatMap(l=>l.tests))
  const retake=id=>v13RetakeHref(id,locale,entries)
  const v=pathCopy[locale]||pathCopy.en
- const [tab,setTab]=useState(initialResults?'results':'feed'),[opened,setOpened]=useState(null),[lessonNumber,setLessonNumber]=useState(initialLesson)
+ const [tab,setTab]=useState(initialTab||(initialResults?'results':'feed')),[opened,setOpened]=useState(null),[lessonNumber,setLessonNumber]=useState(initialLesson)
  const activeLesson=v13Lesson(lessonNumber)
  const currentNode=useRef(null),hasScrolled=useRef(false),interacted=useRef(false)
  const availablePins=slot=>v13LanguagePins(slot.pins.filter(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[])),locale)
@@ -120,7 +120,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
    }}><option value="en" lang="en">EN</option><option value="ru" lang="ru">RU</option><option value="es" lang="es">ES</option></select><button type="button" data-daybook-inline-help aria-label="iHelp" aria-haspopup="dialog" aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
    <h1>{t.title}</h1><p>{v.subtitle} · V14.1</p>
   </header>
-  <CourseTabs locale={locale} tab={tab} label={t.title} onSelect={next=>{interacted.current=true;setTab(next)}}/>
+  <CourseTabs locale={locale} courseId="self-discovery" tab={tab} label={t.title} onSelect={next=>{interacted.current=true;setTab(next)}}/>
   {!ready&&<section className={pathStyles.notice}><p role={state.phase==='error'?'alert':'status'}>{state.phase==='error'?t.error:state.phase==='guest'?t.signin:t.loading}</p>{state.phase==='guest'&&signIn}{state.phase==='error'&&<button type="button" className={pathStyles.secondary} onClick={onRetry}>{t.retry}</button>}</section>}
   {tab==='feed'&&ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b><p data-v13-external-summary>{externalSummary.scores}: {externalSaved}/{externalSlots.length} · {externalSummary.lessons}: {allPractices}/16</p>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
   {tab==='feed'&&<div className={pathStyles.timeline} data-v13-course-path>

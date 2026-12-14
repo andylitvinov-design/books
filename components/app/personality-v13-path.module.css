@@ -137,3 +137,10 @@
 .courseInfoTests li{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid #e0cba9;overflow-wrap:anywhere;font-size:15px}
 .courseInfoTests small{color:#075238;font-size:13px}.courseInfoSteps{padding-inline-start:24px;font-size:15px;line-height:1.5}.courseInfoSteps li{margin-bottom:10px}
 .courseInfoAction{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border:1px solid #e6c17b;border-radius:999px;background:#075238;color:#fff8e7;font:750 15px/1.2 system-ui,sans-serif;padding:9px;cursor:pointer}
+
+/* One course selector and the same four tabs for both course routes. */
+.courseSwitch{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:2px 6px;color:#392313;font:700 13px/1.2 system-ui,sans-serif;min-width:0}
+.courseSwitch select{flex:1;min-width:0;max-width:100%;min-height:42px;padding:5px 8px;border:1px solid #d9b77b;border-radius:12px;background:#fff8e9;color:#075238;font:750 14px/1.2 system-ui,sans-serif}
+.courseSwitch select:focus-visible{outline:3px solid #bb8731;outline-offset:2px}
+.tabs[data-discovery-course-tabs][data-active-tab=results] button{min-height:48px;gap:2px;padding:3px 2px;border-radius:11px;font-size:11px;line-height:1.15}
+.tabs[data-discovery-course-tabs][data-active-tab=results] svg{width:18px;height:18px}
