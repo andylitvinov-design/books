@@ -228,3 +228,52 @@ test('Smart Start only starts immediately after explicit current-scope consent, 
  make(true)(true);assert.deepEqual(actions.splice(0),[['open','scope']])
  make(false)(true,true);assert.deepEqual(actions,[['open','scope']])
 })
+
+test('Smart Start and registered courses share the native entry, portrait, picker and a single voice dock',()=>{
+ const start=read('my-coach-smart-start'),guide=read('my-coach-smart-guide'),frame=read('coach-call-portrait')
+ assert.match(frame,/data-coach-native-entry-panel[\s\S]*data-native-immersive-call/)
+ for(const host of [live,start]){
+  assert.match(host,/<CoachCallPanel\b[^]*<CoachCallPortrait\b[^]*<NativeSessionTypePicker\b[^]*<\/CoachCallPortrait>[^]*<\/CoachCallPanel>/)
+  assert.doesNotMatch(host,/className=\{\w+\.nativePracticePortrait\}/)
+ }
+ assert.equal(guide.match(/<MyCoachGeminiLive\b/g)?.length,1)
+ assert.match(guide,/renderSession\(\{microphone,timer,overlay/)
+ assert.match(start,/microphone=\{microphone\|\|/)
+ assert.doesNotMatch(start,/personaId\s*===\s*['"]cleopatra/)
+})
+
+test('only current free offers can be selected in the shared picker, including new coaches and scenario lessons',()=>{
+ const start=read('my-coach-smart-start')
+ const build=runInNewContext('(options)=>{'+part(start,' const entries=options.filter',' function pick(row)')+';return entries}')
+ assert.ok(PUBLIC_COACH_PERSONA_IDS.includes('cleopatra'))
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en','es'])for(const nativeOwner of [true,false]){
+  const {choices}=smartStartCatalog(locale,personaId,null,{nativeOwner})
+  const entries=build([...choices,{id:'paid',credits:1,href:'/paid'},{id:'blocked',credits:0,href:null}])
+  assert.equal(entries.length,choices.filter(row=>row.href&&row.credits===0).length)
+  assert.equal(new Set(entries.map(item=>item.id)).size,entries.length)
+  for(const {id,choice,href} of entries){
+   assert.ok(choices.includes(choice))
+   assert.equal(id,choice.sessionId||choice.id)
+   assert.equal(href,choice.href)
+   assert.equal(choice.credits,0)
+  }
+ }
+})
+
+test('selecting a live suggestion waits for verified closure and cannot finish the same stream twice',()=>{
+ const guide=read('my-coach-smart-guide')
+ for(const verified of [false,true]){
+  const calls=[],choice={id:'example'},noop=()=>{}
+  const scope={voice:true,closing:false,closure:{current:null},review:{current:null},deadlineAt:1000,
+   speech:{current:{hasLiveSession:()=>true,finishAcquaintance:()=>{calls.push('finish');return true}}},
+   alive:{current:true},admission:{current:true},setClosing:noop,setSpeaking:noop,setConsent:noop,
+   setDeadlineAt:noop,onVoicePhase:noop,setProblem:noop,setSuggestion:noop,w:{},onPick:row=>calls.push(row)}
+  const review=runInNewContext(part(guide,' function reviewChoice(choice)',' const reviewButton=')+'\nreviewChoice',scope)
+  const close=runInNewContext('('+part(guide,'  onClose:receipt=>','\n }\n // Menu').split('onClose:')[1]+')',scope)
+  review(choice);review({id:'other'})
+  assert.deepEqual(calls,['finish'])
+  close({terminalVerified:verified})
+  assert.deepEqual(calls,verified?['finish',choice]:['finish'])
+  assert.equal(scope.review.current,null)
+ }
+})

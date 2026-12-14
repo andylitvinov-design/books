@@ -1,9 +1,10 @@
 'use client'
 import {forwardRef,useEffect,useId,useImperativeHandle,useLayoutEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
+import {X,Lightbulb} from 'lucide-react'
 import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recovery-client.mjs'
 import {coachRequestSignal} from '@/lib/coaching/coach-stream-client.mjs'
-import {SMART_START_DESCRIPTOR as scenario,smartStartCopy} from '@/lib/coaching/scenario-modules/smart-start.mjs'
+import {SMART_START_DESCRIPTOR as scenario,smartStartCopy,smartStartTextSelection,smartStartRankedOptions} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {smartStartSuggestion} from '@/lib/coaching/smart-start-guide.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {readNativeVoiceReadiness} from '@/lib/coaching/native-voice-window.mjs'
@@ -17,11 +18,17 @@ const labels={
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
-export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase},ref){
+export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,renderSession,wave},ref){
  const w=smartGuideLabels(lang),notice=useId(),voice=mode==='voice'
  const [consent,setConsent]=useState(false),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
  const [pending,setPending]=useState(false),[problem,setProblem]=useState(''),[suggestion,setSuggestion]=useState(null)
  const [speaking,setSpeaking]=useState(false),[closing,setClosing]=useState(false)
+ const [chat,setChat]=useState(false),[hidden,setHidden]=useState(false)
+ const copy=({
+  ru:{hints:'Подсказки',close:'Скрыть подсказки',input:'Название сессии',manual:'Выбрать без голоса',unknown:'Уточните название сессии.'},
+  en:{hints:'Suggestions',close:'Hide suggestions',input:'Session name',manual:'Choose without voice',unknown:'Please specify a session name.'},
+  es:{hints:'Sugerencias',close:'Ocultar sugerencias',input:'Nombre de la sesión',manual:'Elegir sin voz',unknown:'Especifica el nombre de la sesión.'}
+ })[lang]
  const admission=useRef(false),closure=useRef(null)
  const [deadlineAt,setDeadlineAt]=useState(null),[remaining,setRemaining]=useState(0)
  useEffect(()=>{
@@ -90,7 +97,7 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
     scenarioReleaseId:scenario.release,adult:true,voiceConsent:true,nonpersonalOnly:true,trainingUseConsent:true,...restriction,
     sessionId:headers['X-HH-Coach-Session-ID'],recoveryProof:headers['X-HH-Coach-Recovery']}
   },
-  onChoice:key=>{if(alive.current)setSuggestion(key)},
+  onChoice:key=>{if(alive.current){setSuggestion(key);setHidden(false)}},
   onClosing:()=>{closure.current='closing';if(alive.current)setClosing(true)},
   onClose:receipt=>{
    if(!alive.current)return
@@ -103,38 +110,64 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
    else setSuggestion(null)
   }
  }
- const reviewChoice=()=>{
-  if(!row||closing||closure.current==='closing'||closure.current==='unverified')return
-  if(voice){
-   if(!speech.current?.hasLiveSession())return
-   review.current=row
-   if(!speech.current.finishAcquaintance()){review.current=null;setProblem(w.failed)}
-  }else onPick(row)
+ // Menu, typed preference and voice recommendation all go through the
+ // same reviewed handoff. Never navigate on a model event or an unverified close.
+ function reviewChoice(choice){
+  if(!choice||closing||closure.current==='closing'||closure.current==='unverified')return
+  if(!voice||!speech.current?.hasLiveSession()){onPick(choice);return}
+  if(!deadlineAt||review.current)return
+  review.current=choice
+  if(!speech.current.finishAcquaintance()){review.current=null;setProblem(w.failed)}
  }
- return <section className={styles.smartGuide} data-smart-guide={mode}>
-  {!voice&&<strong>{smartStartCopy(lang).intent}</strong>}
+ const reviewButton=row&&<button type="button" data-smart-review onClick={()=>reviewChoice(row)}>{w.review} · {row.title} {row.duration}</button>
+ if(!voice)return renderSession({content:<section className={styles.smartGuide}>
+  <strong>{smartStartCopy(lang).intent}</strong>
   {turns.map(({user,reply},i)=><div key={i}><small>{user}</small><p aria-live="polite">{reply}</p></div>)}
-  {(!voice||!speaking)&&<p id={notice} className={styles.smartGuideNotice}>{voice?w.voiceNotice:w.textNotice}</p>}
-  {voice?<MyCoachGeminiLive ref={speech} locale={lang} personaId={personaId} courseSessionId={scenario.id}
+  <p id={notice} className={styles.smartGuideNotice}>{w.textNotice}</p>
+   <form onSubmit={ask}>
+    <input value={message} autoComplete="off" maxLength={320} disabled={pending} onChange={e=>{setMessage(e.target.value);setSuggestion(null)}}
+     aria-label={w.message} placeholder={w.message} data-smart-question/>
+    <button type="submit" disabled={pending||!message.trim()} aria-describedby={notice} data-smart-send>{pending?w.waiting:w.send}</button>
+   </form>
+  {problem&&<p role="alert">{problem}</p>}
+  {reviewButton}
+  <button type="button" className={styles.topicChoice} onClick={onBack}>{w.back}</button>
+ </section>})
+ // The voice selector is audio-only. Resolve typed choices locally without
+ // starting a second provider or sending arbitrary text to the audio relay.
+ const quick=options.filter(item=>item.credits===0&&item.href&&item.kind==='session'&&item!==row&&item.title.length<=22).slice(0,2)
+ const match=chat&&message.trim()?smartStartTextSelection(message,lang,options):null
+ const choices=match?.kind==='direction'?smartStartRankedOptions(options,match.direction).filter(item=>item.href&&item.credits===0).slice(0,3):
+   match?options.filter(item=>item.id===match.id&&item.sessionId===match.sessionId&&item.href&&item.credits===0):[]
+ const microphone=<MyCoachGeminiLive ref={speech} locale={lang} personaId={personaId} courseSessionId={scenario.id}
     voiceName={lockedCoachSessionVoice(personaId,lang)} nativeAcquaintance={adapter} playNoticeId={speaking?null:notice}
+    onMicLevel={value=>wave.current?.style.setProperty('--coach-mic-level',String(Math.min(1,Math.max(0,Number(value)||0)*3)))}
     enabled={consent} canStart={!closing} onSessionStart={deadline=>{if(alive.current&&Number.isFinite(deadline)&&deadline>Date.now()){setRemaining(Math.ceil((deadline-Date.now())/1000));setDeadlineAt(deadline)}}} onVoiceStateChange={({phase})=>{
      if(!alive.current)return
      onVoicePhase?.(phase)
      setSpeaking(!['paused','idle'].includes(phase))
      if(phase==='loading'){setProblem('');setSuggestion(null);setDeadlineAt(null)}
      if(phase==='idle'||phase==='paused')setDeadlineAt(null)
-    }}/>:
-   <form onSubmit={ask}>
-    <input value={message} autoComplete="off" maxLength={320} disabled={pending} onChange={e=>{setMessage(e.target.value);setSuggestion(null)}}
-     aria-label={w.message} placeholder={w.message} data-smart-question/>
-    <button type="submit" disabled={pending||!message.trim()} aria-describedby={notice} data-smart-send>{pending?w.waiting:w.send}</button>
-   </form>}
-  {voice&&deadlineAt&&<time role="timer" data-smart-start-clock>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</time>}
-  {problem&&<p role="alert">{problem}</p>}
+    }}/>
+ const timer=deadlineAt&&<time className={styles.nativePortraitStatus} role="timer" data-smart-start-clock>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</time>
+ const overlay=(closing||!speaking||problem||chat||row&&!hidden)&&<aside className={styles.callHints} data-coach-call-hints>
   {closing?<p role="status">{w.closing}</p>:<>
-   {row&&<button type="button" data-smart-review onClick={reviewChoice}>{w.review} · {row.title} {row.duration}</button>}
-   {speaking?<button type="button" className={styles.topicChoice} onClick={()=>speech.current?.stop()}>{w.stop}</button>:
-    <button type="button" className={styles.topicChoice} onClick={onBack}>{voice?({ru:'Выбрать без голоса',en:'Choose without voice',es:'Elegir sin voz'})[lang]:w.back}</button>}
+   {!speaking&&<p id={notice}>{w.voiceNotice}</p>}
+   {problem&&<p role="alert">{problem}</p>}
+   {(chat||row&&!hidden)&&<>
+    <header><Lightbulb size={19} aria-hidden="true"/>
+     {chat?<input autoComplete="off" maxLength={160} value={message} aria-label={copy.input} placeholder={copy.input+' · '+copy.hints} onChange={event=>setMessage(event.target.value)}/>:<strong>{copy.hints}</strong>}
+     <button type="button" aria-label={copy.close} onClick={()=>{setHidden(true);setChat(false);setMessage('')}}><X size={18}/></button>
+    </header>
+    {reviewButton}
+    {chat&&<>
+     {!message.trim()&&quick.length>0&&<div>{quick.map(item=><button type="button" key={item.sessionId||item.id} onClick={()=>setMessage(item.title)}>{item.title}</button>)}</div>}
+     {message.trim()&&!choices.length&&<p role="status">{copy.unknown}</p>}
+     {choices.map(item=><button key={item.sessionId||item.id} type="button" onClick={()=>reviewChoice(item)}>{item.title} · {item.duration}</button>)}
+    </>}
+   </>}
+   {!speaking&&<button type="button" onClick={onBack}>{copy.manual}</button>}
   </>}
- </section>
+ </aside>
+ return renderSession({microphone,timer,overlay,closing,connecting:speaking&&!deadlineAt,onSelect:reviewChoice,onChat:()=>{setChat(true);setHidden(false)}})
 })
