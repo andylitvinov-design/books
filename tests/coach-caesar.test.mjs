@@ -309,6 +309,16 @@ test('Caesar uses mute lock and bounded same-stream recovery, not a new token',(
  assert.equal((pilot.match(/action:'start-dialogue'/g)||[]).length,1)
 })
 
+test('Caesar DOM diagnostics retain bounded startup timeout codes and redact provider payloads',()=>{
+ const expression=read('components/simli-dialogue-pilot.jsx').match(/data-caesar-video-failure=\{([^}]+)\}/)?.[1]
+ assert.ok(expression)
+ const failureAttribute=new Function('failure',`return (${expression})`)
+ for(const code of ['SIMLI_SDK_TIMEOUT','SIMLI_ADMISSION_TIMEOUT','SIMLI_FIRST_FRAME_TIMEOUT','SIMLI_TRANSPORT_CLOSED','AVATAR_UNAVAILABLE']){
+  assert.equal(failureAttribute(code),code)
+ }
+ for(const value of [undefined,null,'','private provider payload','SIMLI_UNKNOWN_TIMEOUT'])assert.equal(failureAttribute(value),undefined)
+})
+
 test('fresh native Caesar bypasses only the redundant status preflight, not the one-shot server admission',()=>{
  const pilot=read('components/simli-dialogue-pilot.jsx')
  const direct=pilot.slice(pilot.indexOf('  const directOwnerStart='),pilot.indexOf('  const [available,'))

@@ -363,6 +363,9 @@ export async function middleware(request: NextRequest) {
   const ownerSimliDialogueOrigin = (ownerSimliDialoguePage||ownerCaesarDialoguePage||ownerLukasVideoCheckPage) ? ' wss://api.simli.ai https://api.simli.ai wss://*.livekit.cloud https://*.livekit.cloud' : ''
   const coachVideoOrigin = coachVideoPilotPath(pathname) ? configuredCoachVideoOrigin() : ''
   const carmenDiariesMedia = carmenDiariesProfilePath(pathname)
+  // Session transport CSP differs from public course pages and between locales.
+  // Classify by path even with providers disabled; client code cannot read their flags.
+  const coachSessionLocale = /^\/(en|ru|es)\/coaching\/sessions\/?$/.exec(pathname)?.[1]
   const cspClass = ownerAvatarPilotPage ? 'owner-avatar-pilot' : liveAudioPage ? 'live-audio'
     : youtubePhoneUploader ? 'youtube-uploader'
     : youtubePracticeUploader ? 'practitioner-youtube'
@@ -370,6 +373,7 @@ export async function middleware(request: NextRequest) {
     : privateDocument ? 'private'
       : tantraReikiPage ? 'tantra-media'
         : carmenDiariesMedia ? 'carmen-diaries-media'
+        : coachSessionLocale ? `coach-session-${coachSessionLocale}`
         : coachVideoOrigin ? 'public-coach-r2'
           : publicDocument ? 'public-video'
           : 'restricted'

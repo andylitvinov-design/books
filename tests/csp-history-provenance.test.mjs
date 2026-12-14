@@ -51,6 +51,7 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
       return event;
     },
     remountEffects() { for (const cleanup of cleanups) cleanup?.(); cleanups = effects.map(effect => effect()); },
+    flushPathnameEffect() { effects[1](); },
     pop(nextKey, nextPath) { changeEntry(nextKey, nextPath, 'traverse'); return emit('popstate'); },
     click(nextPath) {
       const anchor = new Element(); anchor.href = new URL(nextPath, url).href; anchor.hasAttribute = () => false;
@@ -296,6 +297,75 @@ test('enabled coach CDN crosses only the approved document policy boundary',()=>
  assert.equal(coach.click('/en/my-coach/programs/anti-stress').defaultPrevented,false);
  assert.equal(coach.click('/en/about').defaultPrevented,true);
  assert.deepEqual(coach.assignments,['https://example.test/en/about']);
+});
+
+for (const locale of ['ru', 'en', 'es']) {
+  for (const pilotOrigin of ['', 'https://media.example.com']) {
+    test(`${locale} course entry loads session CSP with coach CDN ${pilotOrigin ? 'enabled' : 'disabled'}`, () => {
+      const path = `/${locale}/my-coach/programs/clarity`;
+      const destination = `/${locale}/coaching/sessions?coach=mira&clarityDay=1#session`;
+      const f = fixture({ path, cspClass: pilotOrigin ? 'public-coach-r2' : 'public-video', pilotOrigin });
+      assert.equal(f.click(destination).defaultPrevented, true);
+      assert.deepEqual(f.assignments, ['https://example.test' + destination]);
+      assert.deepEqual(f.replacements, [], 'Course arrival must not trigger a reload loop');
+      f.assertNextUnchanged();
+    });
+  }
+
+  test(`${locale} session arrival and same-locale query/history updates do not reload`, () => {
+    const path = `/${locale}/coaching/sessions?coach=mira&clarityDay=1`;
+    const destination = `/${locale}/coaching/sessions?coach=caesar&program=anti-stress#session`;
+    const f = fixture({ key: 'session', path, cspClass: `coach-session-${locale}` });
+    assert.deepEqual(f.replacements, [], 'A fresh session document must match its server class');
+    assert.equal(f.click(destination).defaultPrevented, false);
+    f.changeEntry('second-coach', destination, 'push');
+    f.flushPathnameEffect();
+    assert.equal(f.pop('session', path).stopped, false);
+    assert.equal(f.pop('second-coach', destination).stopped, false);
+    assert.deepEqual(f.replacements, []);
+    assert.deepEqual(f.assignments, []);
+    f.assertNextUnchanged();
+  });
+
+  test(`${locale} programmatic session entry replaces the document and preserves the query`, () => {
+    const f = fixture({ path: `/${locale}/my-coach/programs/clarity` });
+    const destination = `/${locale}/coaching/sessions?coach=mira&clarityDay=1`;
+    f.changeEntry('session', destination, 'push');
+    f.flushPathnameEffect();
+    assert.deepEqual(f.replacements, ['https://example.test' + destination]);
+    f.assertNextUnchanged();
+  });
+}
+
+test('session locale changes and exits load the destination document policy', () => {
+  for (const from of ['ru', 'en', 'es']) {
+    const f = fixture({ path: `/${from}/coaching/sessions`, cspClass: `coach-session-${from}` });
+    const destinations = ['ru', 'en', 'es'].filter(locale => locale !== from)
+      .map(locale => `/${locale}/coaching/sessions?coach=caesar`);
+    destinations.push(`/${from}/my-coach/programs/clarity`);
+    for (const destination of destinations) assert.equal(f.click(destination).defaultPrevented, true);
+    assert.deepEqual(f.assignments, destinations.map(path => 'https://example.test' + path));
+    f.assertNextUnchanged();
+  }
+});
+
+test('Back and Forward cross session policies even without the Navigation API', () => {
+  const course = '/ru/my-coach/programs/clarity';
+  const session = '/ru/coaching/sessions?coach=mira&clarityDay=1';
+  for (const navigationAvailable of [true, false]) {
+    const publicDocument = fixture({ key: 'course', path: course, navigationAvailable });
+    // Existing tabs may already have created these entries under the old policy.
+    publicDocument.changeEntry('session', session, 'push');
+    assert.equal(publicDocument.pop('course', course).stopped, false);
+    assert.equal(publicDocument.pop('session', session).stopped, true);
+    assert.deepEqual(publicDocument.replacements, ['https://example.test' + session]);
+    const sessionDocument = fixture({ key: 'session', path: session, cspClass: 'coach-session-ru', navigationAvailable });
+    assert.deepEqual(sessionDocument.replacements, [], 'The replacement document must not reload itself');
+    assert.equal(sessionDocument.pop('course', course).stopped, true);
+    assert.deepEqual(sessionDocument.replacements, ['https://example.test' + course]);
+    publicDocument.assertNextUnchanged();
+    sessionDocument.assertNextUnchanged();
+  }
 });
 
 test('two rapid foreign history traversals preserve the original owned URL and read gate', () => {
