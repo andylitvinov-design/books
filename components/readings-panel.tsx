@@ -35,8 +35,10 @@ const copy = {
   es: { title: "Lecturas", lead: "Nuevas perspectivas para tu vida, relaciones, trabajo y propósito.", question: "Elige una lectura o haz tu pregunta…", send: "Recibir una reflexión", featured: "Lecturas destacadas", personalized: "Solicitar una lectura personal", hint: "Una pregunta para reflexionar", notice: "La sugerencia se genera en tu dispositivo. No es una lectura personal de un maestro. Las lecturas son reflexiones simbólicas, no predicciones fiables ni asesoramiento financiero profesional.", select: "Explora una lectura a continuación." },
 } as const;
 
-export function ReadingsPanel({ locale }: { locale: PublicLocale }) {
+export function ReadingsPanel({ locale, mode = "all" }: { locale: PublicLocale; mode?: "all" | "free" | "deep" }) {
   const t = copy[locale];
+  const visibleCards = cards.filter(card => mode === "all" || (mode === "free" ? card.id === "iching" : card.id !== "iching"));
+  const title = mode === "free" ? ({en:"Free Reading",ru:"Бесплатное чтение",es:"Lectura gratuita"}[locale]) : mode === "deep" ? ({en:"Deep Analyses",ru:"Глубокий анализ",es:"Análisis profundos"}[locale]) : t.title;
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -49,7 +51,7 @@ export function ReadingsPanel({ locale }: { locale: PublicLocale }) {
     <header className={styles.hero}>
       <Image src={art + "ideas-pine-reference.webp"} alt="" fill sizes="(max-width: 820px) 100vw, 820px" unoptimized />
       <div className={styles.heroCopy}>
-        <h1 id="reiki-service-title"><Layers aria-hidden="true" />{t.title}</h1>
+        <h1 id="reiki-service-title"><Layers aria-hidden="true" />{title}</h1>
         <p>{t.lead}</p>
       </div>
     </header>
@@ -62,7 +64,7 @@ export function ReadingsPanel({ locale }: { locale: PublicLocale }) {
     {answer && <div className={styles.answer} role="status" data-readings-reflection><strong>{t.hint}</strong><p>{answer}</p><small>{t.select}</small></div>}
     <h2 className={styles.heading}>{t.featured}</h2>
     <div className={styles.cards}>
-      {cards.map(({id, Icon, image, path, ...labels}) => {
+      {visibleCards.map(({id, Icon, image, path, ...labels}) => {
         const [eyebrow, title, lead, detail] = labels[locale];
         return <Link key={id} className={styles.card} href={"/" + locale + path} prefetch={false} data-reiki-service-option data-reading-option={id}>
           <span className={styles.photo}><Image src={image} alt="" fill sizes="(max-width: 600px) 33vw, 220px" unoptimized loading="lazy" /></span>
@@ -71,7 +73,7 @@ export function ReadingsPanel({ locale }: { locale: PublicLocale }) {
         </Link>;
       })}
     </div>
-    <Link className={styles.cta} href={"/" + locale + "/services/spiritual-reading"} prefetch={false} data-readings-personalized><Sparkles size={21} aria-hidden="true" />{t.personalized}<ArrowRight size={21} aria-hidden="true" /></Link>
+    {mode !== "free" && <Link className={styles.cta} href={"/" + locale + "/services/spiritual-reading"} prefetch={false} data-readings-personalized><Sparkles size={21} aria-hidden="true" />{t.personalized}<ArrowRight size={21} aria-hidden="true" /></Link>}
     <p className={styles.notice}>{t.notice}</p>
   </section>;
 }
