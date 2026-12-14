@@ -1,0 +1,7 @@
+# SD V16 canonical C2 activation — 2026-12-11
+
+Actual production receipt: verified GitHub Actions artifact 16488550602, run 48715060544, 118 EN/RU immutable payloads (59 definitions), 4,440 exhaustive parity checks. Compressed/raw/manifest fingerprints pinned in data/assessments/sd-v16-interpretation-release.json. Private restricted staging transported the 118 rows without changing historical records, and a real native PostgreSQL insert-and-readback trial rolled back all 118 successfully. The subsequent single atomic INSERT committed 118/118; exact production readback confirmed 220/220 scope records, 0 missing, 1,498 registry records (1,380 prior + 118 new). The separate extension is generated from byte-identical DB readback. No test answers, user records or secrets are in the release seed.
+
+Runtime uses the existing exact provenance, canonical hash and explicit version checks, plus the combined read-only digest allowlist. The three historical 460-record manifests are unchanged. Native CI first verifies all old receipts and then imports the exact compressed release fixture in its isolated database and runs full backend-loader/renderer parity on 4,440 points. No new workflow or production publisher. No held questionnaire admission changed. LIVE acceptance still requires protected merge, canonical Vercel alias SHA and exact result display; no emergency or direct deployment.
+
+The private staging table is evidence only: RLS forced, no grants to browser, service or backend roles. It is never used by the application.

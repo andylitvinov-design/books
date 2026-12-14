@@ -437,7 +437,6 @@
 }
 @media(prefers-reduced-motion:reduce){.hh-profile-domains .hh-domain-more-toggle svg{transition:none}}
 
-
 /* Life-area checklist is separate from the four practitioner report types. */
 .hh-profile-life-areas{
   margin:8px 0 12px;padding:12px;border:1px solid #d8e4dc;border-radius:16px;

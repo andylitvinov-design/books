@@ -4,6 +4,7 @@
  */
 import test from 'node:test'
 import { validateNativeV3Release, verifyNativeV3 } from './interpretation-v3-database.cases.mjs'
+import { verifyNativeSdV16 } from './interpretation-sd-v16-database.cases.mjs'
 import { validateNativeV2Release, verifyNativeV2 } from './interpretation-v2-database.cases.mjs'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
@@ -60,6 +61,12 @@ async function foundation(db){
    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(auth.jwt()->>'sub','')::uuid $$;
    GRANT USAGE ON SCHEMA auth TO authenticated; GRANT EXECUTE ON FUNCTION auth.jwt(),auth.uid() TO authenticated;`)
  await db.query(await readFile(new URL('supabase/migrations/20261002164037_hh_app_r1_foundation.sql',root),'utf8'))
+ // Match the narrow locale constraint from the release seed in this disposable DB.
+ // The normal fixture below inserts every exact registered source once.
+ const esSeed=await readFile(new URL('supabase/seeds/v14-localized-es-20261208.sql',root),'utf8')
+ const localeDDL=esSeed.split('\n').filter(line=>line.startsWith('alter table app.assessment_versions ')).join('\n')
+ assert.equal(localeDDL.split('\n').length,2)
+ await db.query(localeDDL)
  assert.equal(approvedRowCount,release.recordCount,'Historical source receipts match pinned release')
  assert.equal(historicalDefinitions.length*2,release.recordCount)
  assert.equal(ASSESSMENT_DEFINITIONS.length,historicalDefinitions.length+newDefinitions.length)
@@ -237,9 +244,10 @@ test('C2 approved registry: native PostgreSQL schema, seed, readback, RLS and se
   assert.equal(proof.checks.length,12,'Every historical v1 stage must complete before v2 SQL')
   proof.v2 = await verifyNativeV2({ t, db, root, transaction, v2Release, sourceSnapshot, sourceBefore, recordColumns })
   proof.v3 = await verifyNativeV3({ t, db, root, transaction, v3Release, sourceSnapshot, sourceBefore, recordColumns })
+  proof.sdV16 = await verifyNativeSdV16({t,db,root,transaction,sourceSnapshot,sourceBefore,recordColumns})
   proof.runtimeRegistryMode = 'approved-v3-database'
   proof.databaseParityForRuntimeVersion = proof.v3.status === 'passed'
-  proof.status=proof.checks.length===12 && proof.v2.status==='passed' && proof.v3.status==='passed'?'passed':'failed'
+  proof.status=proof.checks.length===12 && proof.v2.status==='passed' && proof.v3.status==='passed' && proof.sdV16.status==='passed'?'passed':'failed'
   assert.equal(proof.status,'passed','Every native verification stage must complete')
  }catch(error){proof.status='failed';proof.error=error.message;throw error}
  finally{

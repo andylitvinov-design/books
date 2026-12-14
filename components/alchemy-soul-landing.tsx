@@ -10,8 +10,6 @@ type AlchemyLocale = Locale | "es";
 import { SiteVideoPlayer } from "@/components/site-video-player";
 import { testimonialVideos, locallyArchivedVideoPosterIds } from "@/components/personal-testimonials";
 import { AlchemySoulFormatSelector, AlchemySoulLeadForm } from "@/components/alchemy-soul-lead-form";
-import { wisePaymentsEnabled } from "@/lib/commerce/wise-payments";
-import { personalPayPalEnabled } from "@/lib/commerce/paypal-personal";
 import { ContactChannelChooser } from "@/components/contact-channel-chooser";
 import { whatsappEnquiryUrl } from "@/lib/whatsapp-enquiry";
 import { getServiceVideoMedia } from "@/data/service-video-library";
@@ -32,7 +30,7 @@ const copy = {
     headline: "Понять свой сценарий, найти ресурс и выбрать следующий шаг.",
     intro: "Сначала исследуем ситуацию через расстановку, затем через образную гипнотерапию — возможный внутренний корень. Дополнительные ресурсы подбираем индивидуально.",
     chips: ["Карта ситуации", "Личный ресурс", "План действий"],
-    cta: "Запросить сеанс",
+    cta: "Забронировать сеанс",
     freeStart: "Начать с бесплатного письменного разбора",
     practitioner: "С Андреем Литвиновым",
     place: "Онлайн · Торонто по договорённости",
@@ -116,7 +114,7 @@ const copy = {
     headline: "Understand the pattern. Find a resource. Choose your next step.",
     intro: "We first map the situation through a constellation, then explore the possible inner root through guided-imagery hypnotherapy. Additional resources are chosen individually.",
     chips: ["Situation map", "Personal resource", "Action plan"],
-    cta: "Request a session",
+    cta: "Book a Session",
     freeStart: "Start with a free written situation review",
     practitioner: "With Andrey Litvinov",
     place: "Online · Toronto by arrangement",
@@ -184,7 +182,7 @@ const copy = {
       { q: "Is this medical diagnosis?", a: "No. Constellation and imagery work explore experiences and situations. They do not establish medical diagnoses." },
       { q: "Is homeopathy required?", a: "No, it is optional. Homeopathy has no reliable evidence of effectiveness for treating medical or mental-health conditions." },
       { q: "Can we work online?", a: "Yes. Online is the main option, with in-person Toronto availability discussed individually." },
-      { q: "What happens when I enquire?", a: "WhatsApp opens a draft for your review; you choose whether to send it. We then discuss availability. There is no automatic booking or charge." },
+      { q: "What happens when I enquire?", a: "Choose your phone number or Google sign-in to send a booking enquiry. Andrey confirms a time before Pay Your Session reveals the cart. No automatic charge." },
     ],
 
     requestKicker: "YOUR FIRST STEP",
@@ -200,7 +198,7 @@ const copy = {
     headline: "Comprende el patrón, encuentra un recurso y elige tu siguiente paso.",
     intro: "Primero observamos la situación mediante una constelación y después exploramos posibles patrones internos con hipnoterapia de imágenes guiadas. Elegimos los recursos complementarios de forma individual.",
     chips: ["Mapa de situación", "Recurso personal", "Plan de acción"],
-    cta: "Solicitar una sesión",
+    cta: "Reservar una sesión",
     freeStart: "Empezar con una revisión escrita gratuita",
     practitioner: "Con Andrey Litvinov",
     place: "En línea · Toronto con cita previa",
@@ -268,7 +266,7 @@ const copy = {
       { q: "¿Es un diagnóstico médico?", a: "No. Las constelaciones y las imágenes guiadas permiten reflexionar sobre experiencias y situaciones, pero no establecen diagnósticos médicos." },
       { q: "¿Es necesaria la homeopatía?", a: "No, es opcional. La homeopatía carece de pruebas científicas fiables de eficacia para tratar enfermedades físicas o problemas de salud mental." },
       { q: "¿Podemos trabajar en línea?", a: "Sí. La modalidad principal es en línea. La posibilidad de una sesión presencial en Toronto se consulta individualmente." },
-      { q: "¿Qué ocurre al enviar una solicitud?", a: "Se abrirá WhatsApp con un borrador que podrás revisar y decidir si envías. Después acordamos la disponibilidad. No hay reserva ni cobro automáticos." },
+      { q: "¿Qué ocurre al enviar una solicitud?", a: "Reserva por teléfono o Google. Andrey confirma primero la hora; después se muestran el carrito y los métodos de pago. Sin cobro automático." },
     ],
 
     requestKicker: "TU PRIMER PASO",
@@ -344,7 +342,6 @@ const featuredIntroVideoRu = {
 
 export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
   const t = copy[locale];
-  const report = reportCopy[locale];
   // Both service routes resolve here. Only /ru uses the Russian video; EN/ES keep the approved English master.
   const featuredIntroVideo = locale === "ru" ? featuredIntroVideoRu : featuredIntroVideoEn;
   const video = getServiceVideoMedia("alchemy", locale);
@@ -364,7 +361,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
     <main className={styles.page} lang={locale} data-core-service-detail="alchemy" data-alchemy-soul-landing="teal-media-story-v4">
       <div className={styles.shell}>
         <nav className={styles.breadcrumb} aria-label={locale === "ru" ? "Навигация" : locale === "es" ? "Ruta de navegación" : "Breadcrumb"}>
-          <Link href={"/" + locale + "/services"}><ArrowLeft size={15} aria-hidden="true" />{t.back}</Link>
+          <Link prefetch={false} href={"/" + locale + "/services"}><ArrowLeft size={15} aria-hidden="true" />{t.back}</Link>
           <span aria-hidden="true">/</span><span>{t.title}</span>
         </nav>
 
@@ -377,7 +374,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
             <p>{t.featuredIntro}</p>
             <div className={styles.featuredVideoActions}>
               <a className={styles.featuredVideoAction} href="#alchemy-request">{t.featuredVideoAction}<ArrowRight size={16} aria-hidden="true" /></a>
-              <Link className={styles.featuredFree} href={freeReview}>{t.featuredVideoFree}<ArrowUpRight size={14} aria-hidden="true" /></Link>
+              <Link prefetch={false} className={styles.featuredFree} href={freeReview}>{t.featuredVideoFree}<ArrowUpRight size={14} aria-hidden="true" /></Link>
             </div>
           </div>
           <div className={styles.featuredVideoMedia} data-alchemy-featured-video={featuredIntroVideo.youtubeId}>
@@ -405,7 +402,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
           </div>
           <div className={styles.heroOrder}>
             <ContactChannelChooser locale={locale} whatsappUrl={heroWhatsApp} label={t.cta}
-              compactPhone compactTrigger stayAfterSave
+              compactPhone compactTrigger stayAfterSave bookingSku="personal-session-60"
               className={styles.heroOrderButton} event="service_request_start"
               attributes={{ "data-alchemy-booking": "hero" }} />
           </div>
@@ -413,7 +410,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
             <span>{locale === "ru" ? "Запрос не списывает оплату и не подтверждает запись." : locale === "es" ? "Enviar una solicitud no cobra ni confirma una reserva." : "An enquiry does not charge you or confirm a booking."}</span>
             <a href="#alchemy-options-title">{locale === "ru" ? "Сравнить форматы" : locale === "es" ? "Comparar formatos" : "Compare formats"}<ArrowRight size={14} aria-hidden="true" /></a>
           </div>
-          <div className={styles.heroBottom}><span>{t.place}</span><Link href={freeReview}>{t.freeStart}<ArrowUpRight size={14} aria-hidden="true" /></Link></div>
+          <div className={styles.heroBottom}><span>{t.place}</span><Link prefetch={false} href={freeReview}>{t.freeStart}<ArrowUpRight size={14} aria-hidden="true" /></Link></div>
           <details className={styles.heroMore} data-alchemy-details="introduction">
             <summary>{locale === "ru" ? "Как проходит работа" : locale === "es" ? "Cómo trabajamos" : "How the approach works"}</summary>
             <div className={styles.heroMoreContent}>
@@ -423,77 +420,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
           </details>
         </section>
 
-        <section className={[styles.panel, styles.painSection].join(" ")} data-alchemy-panel="situations" data-alchemy-visual="photo" aria-labelledby="alchemy-situations-title">
-          <div className={styles.panelPhoto}><Image src="/images/holistic-house/hero-olive-incense.webp" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
-          <header className={styles.sectionHeading}>
-            <span className={styles.eyebrow}><Heart size={14} aria-hidden="true" />{t.painKicker}</span>
-            <h2 id="alchemy-situations-title">{t.painTitle}</h2>
-            <p>{t.painIntro}</p>
-          </header>
-          <div className={styles.painGrid}>
-            <article className={styles.painCard}>
-              <span className={styles.iconCircle} aria-hidden="true"><Heart size={20} /></span>
-              <h3>{t.pains[0].title}</h3><p>{t.pains[0].text}</p>
-            </article>
-          </div>
-          <Link className={styles.chapterAction} href="#alchemy-options-title">{t.cta}<ArrowRight size={17} aria-hidden="true" /></Link>
-          <details className={styles.chapterMore}>
-            <summary>{locale === "ru" ? "Другие запросы" : locale === "es" ? "Otros motivos" : "Other situations"}</summary>
-            <div className={styles.moreGrid}>
-              {t.pains.slice(1).map((item) => <article className={styles.painCard} key={item.title}><h3>{item.title}</h3><p>{item.text}</p></article>)}
-            </div>
-            <p className={styles.sectionClosing}>{t.painEnd}</p>
-          </details>
-        </section>
-
-        <section className={[styles.panel, styles.methodSection].join(" ")} data-alchemy-panel="method" data-alchemy-visual="photo" aria-labelledby="alchemy-method-title">
-          <div className={styles.panelPhoto}><Image src="/images/holistic-house/report-lighthouse-coast.webp" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
-          <header className={styles.sectionHeading}>
-            <span className={styles.eyebrow}><Layers3 size={14} aria-hidden="true" />{t.methodKicker}</span>
-            <h2 id="alchemy-method-title">{t.methodTitle}</h2>
-            <p>{t.methodIntro}</p>
-          </header>
-          <ol className={styles.methodJourney} data-alchemy-method-sequence aria-label={t.methodTitle}>
-            {t.steps.map((item, index) => (
-              <li key={item.title} title={item.title}>
-                <span>{stageLabels[locale][index]}</span>
-              </li>
-            ))}
-          </ol>
-          <Link className={styles.chapterAction} href="#alchemy-options-title">{t.cta}<ArrowRight size={17} aria-hidden="true"/></Link>
-          <details className={styles.chapterMore}>
-            <summary>{locale === "ru" ? "Остальные этапы" : locale === "es" ? "Otras etapas" : "Explore the next steps"}</summary>
-            <div className={styles.moreGrid}>
-              {t.steps.map((item, index) => (
-                <article className={styles.methodStep} key={item.title}>
-                  <span className={styles.methodNumber}>{"0" + (index + 1)}</span>
-                  <div><h3>{item.title}</h3><p>{item.text}</p></div>
-                </article>
-              ))}
-            </div>
-            <p className={styles.methodNote}><ShieldCheck size={17} aria-hidden="true" />{t.methodNote}</p>
-          </details>
-        </section>
-
-
-        <section className={[styles.panel, styles.reportSection].join(" ")} data-alchemy-panel="report" data-alchemy-visual="photo" aria-labelledby="alchemy-report-title">
-          <div className={styles.panelPhoto}><Image src="/images/holistic-house/report-lighthouse-coast.avif" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
-          <header className={styles.sectionHeading}>
-            <span className={styles.eyebrow}><ShieldCheck size={14} aria-hidden="true" />{report.kicker}</span>
-            <h2 id="alchemy-report-title">{report.title}</h2>
-            <p>{report.intro}</p>
-          </header>
-          <div className={styles.reportPreview} data-alchemy-report-example>
-            <span className={styles.reportLabel}>{report.label}</span>
-            {report.rows.map(row => (
-              <div className={styles.reportRow} key={row.key}><strong>{row.key}</strong><span>{row.value}</span></div>
-            ))}
-          </div>
-          <Link className={styles.chapterAction} href={"/" + locale + "/services/alchemy-of-soul/example-report"}>
-            {report.action}<ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
-          <p className={styles.reportNote}>{report.note}</p>
-        </section>
+        <AlchemyMethodSlides locale={locale} />
 
         <section className={[styles.panel, styles.videoSection].join(" ")} id="service-video" data-alchemy-panel="video" data-alchemy-visual="video" aria-labelledby="alchemy-video-title">
           <div className={styles.videoText}>
@@ -513,7 +440,8 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
             <h2 id="alchemy-reviews-title">{t.reviewsTitle}</h2>
             <p>{t.reviewsIntro}</p>
           </header>
-          <div className={styles.reviewStack} data-alchemy-review-stack data-vertical-review-list>
+          <div className={styles.reviewStack} data-alchemy-review-stack data-vertical-review-list
+            role="region" aria-label={t.reviewsTitle} tabIndex={0}>
             {reviews.map((review) => (
               <article className={styles.reviewCard} key={review.id}
                 data-testimonial-video-id={review.id} data-testimonial-original-audio={review.language}>
@@ -545,13 +473,13 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
           <p className={styles.reviewNote} data-alchemy-review-note>{t.reviewsNote}</p>
         </section>
 
-        <section className={[styles.panel, styles.optionsSection].join(" ")} data-alchemy-panel="formats" data-alchemy-visual="photo" aria-labelledby="alchemy-options-title">
+        <section className={[styles.panel, styles.optionsSection].join(" ")} data-alchemy-panel="formats" data-alchemy-visual="photo" role="region" tabIndex={0} aria-labelledby="alchemy-options-title">
           <div className={styles.panelPhoto}><Image src="/images/holistic-house/andy-about.png" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
           <header className={styles.sectionHeading}>
             <span className={styles.eyebrow}>{t.optionsKicker}</span>
             <h2 id="alchemy-options-title">{t.optionsTitle}</h2>
           </header>
-          <AlchemySoulFormatSelector locale={locale} wiseEnabled={wisePaymentsEnabled()} paypalPersonalEnabled={personalPayPalEnabled()} />
+          <AlchemySoulFormatSelector locale={locale} />
         </section>
 
         <section className={[styles.panel, styles.faqSection].join(" ")} data-alchemy-panel="faq" data-alchemy-visual="photo" aria-labelledby="alchemy-faq-title">
@@ -579,4 +507,91 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
       </div>
     </main>
   );
+}
+
+function AlchemyMethodSlides({locale,embedded=false}: {locale:AlchemyLocale;embedded?:boolean}) {
+  const t=copy[locale];
+  const report=reportCopy[locale];
+  const optionsHref=embedded?"/"+locale+"/services/alchemy-of-soul#alchemy-options-title":"#alchemy-options-title";
+  return <>
+        <section className={[styles.panel, styles.painSection].join(" ")} data-alchemy-panel="situations" data-alchemy-visual="photo" aria-labelledby="alchemy-situations-title">
+          <div className={styles.panelPhoto}><Image src="/images/holistic-house/hero-olive-incense.webp" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
+          <header className={styles.sectionHeading}>
+            <span className={styles.eyebrow}><Heart size={14} aria-hidden="true" />{t.painKicker}</span>
+            <h2 id="alchemy-situations-title">{t.painTitle}</h2>
+            <p>{t.painIntro}</p>
+          </header>
+          <div className={styles.painGrid}>
+            <article className={styles.painCard}>
+              <span className={styles.iconCircle} aria-hidden="true"><Heart size={20} /></span>
+              <h3>{t.pains[0].title}</h3><p>{t.pains[0].text}</p>
+            </article>
+          </div>
+          <Link prefetch={false} className={styles.chapterAction} href={optionsHref}>{t.cta}<ArrowRight size={17} aria-hidden="true" /></Link>
+          <details className={styles.chapterMore}>
+            <summary>{locale === "ru" ? "Другие запросы" : locale === "es" ? "Otros motivos" : "Other situations"}</summary>
+            <div className={styles.moreGrid}>
+              {t.pains.slice(1).map((item) => <article className={styles.painCard} key={item.title}><h3>{item.title}</h3><p>{item.text}</p></article>)}
+            </div>
+            <p className={styles.sectionClosing}>{t.painEnd}</p>
+          </details>
+        </section>
+
+        <section className={[styles.panel, styles.methodSection].join(" ")} data-alchemy-panel="method" data-alchemy-visual="photo" aria-labelledby="alchemy-method-title">
+          <div className={styles.panelPhoto}><Image src="/images/holistic-house/report-lighthouse-coast.webp" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
+          <header className={styles.sectionHeading}>
+            <span className={styles.eyebrow}><Layers3 size={14} aria-hidden="true" />{t.methodKicker}</span>
+            <h2 id="alchemy-method-title">{t.methodTitle}</h2>
+            <p>{t.methodIntro}</p>
+          </header>
+          <ol className={styles.methodJourney} data-alchemy-method-sequence aria-label={t.methodTitle}>
+            {t.steps.map((item, index) => (
+              <li key={item.title} title={item.title}>
+                <span>{stageLabels[locale][index]}</span>
+              </li>
+            ))}
+          </ol>
+          <Link prefetch={false} className={styles.chapterAction} href={optionsHref}>{t.cta}<ArrowRight size={17} aria-hidden="true"/></Link>
+          <details className={styles.chapterMore}>
+            <summary>{locale === "ru" ? "Остальные этапы" : locale === "es" ? "Otras etapas" : "Explore the next steps"}</summary>
+            <div className={styles.moreGrid}>
+              {t.steps.map((item, index) => (
+                <article className={styles.methodStep} key={item.title}>
+                  <span className={styles.methodNumber}>{"0" + (index + 1)}</span>
+                  <div><h3>{item.title}</h3><p>{item.text}</p></div>
+                </article>
+              ))}
+            </div>
+            <p className={styles.methodNote}><ShieldCheck size={17} aria-hidden="true" />{t.methodNote}</p>
+          </details>
+        </section>
+
+
+        <section className={[styles.panel, styles.reportSection].join(" ")} data-alchemy-panel="report" data-alchemy-visual="photo" aria-labelledby="alchemy-report-title">
+          <div className={styles.panelPhoto}><Image src="/images/holistic-house/report-lighthouse-coast.avif" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
+          <header className={styles.sectionHeading}>
+            <span className={styles.eyebrow}><ShieldCheck size={14} aria-hidden="true" />{report.kicker}</span>
+            <h2 id="alchemy-report-title">{report.title}</h2>
+            <p>{report.intro}</p>
+          </header>
+          <div className={styles.reportPreview} data-alchemy-report-example>
+            <span className={styles.reportLabel}>{report.label}</span>
+            {report.rows.map(row => (
+              <div className={styles.reportRow} key={row.key}><strong>{row.key}</strong><span>{row.value}</span></div>
+            ))}
+          </div>
+          <Link prefetch={false} className={styles.chapterAction} href={"/" + locale + "/services/alchemy-of-soul/example-report"}>
+            {report.action}<ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+          <p className={styles.reportNote}>{report.note}</p>
+        </section>
+  </>;
+}
+
+/** Existing service slides reused by the Advanced My Goal format, without a second page, header or pricing. */
+export function AlchemyHomeopathySlides({locale}: {locale:AlchemyLocale}) {
+  return <section className={styles.page+" "+styles.embedded} lang={locale} data-goal-homeopathy-slides>
+    <AlchemyMethodSlides locale={locale} embedded/>
+    <p className={styles.safety}><ShieldCheck size={16} aria-hidden="true"/>{copy[locale].safety}</p>
+  </section>;
 }
