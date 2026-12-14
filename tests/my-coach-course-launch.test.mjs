@@ -153,7 +153,7 @@ test('greeting course metadata is real and course selection wraps without changi
   assert.match(p.duration,/3.*20/)
   assert.equal(courseLaunchPresentation(lang,getCoachCourseLaunch(lang,'business').course).bonus,null)
  }
- assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Экспресс-коучинг')
+ assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Basic Coaching')
  assert.equal(courseLaunchNeighbor('clarity',-1),'acquaintance')
  assert.equal(courseLaunchNeighbor('clarity',1),'goal')
  assert.equal(courseLaunchNeighbor('self-discovery',1),'express-relax')
@@ -514,7 +514,7 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  const miniPosition=approved.indexOf('data-coach-greeting-relax'),goal=approved.indexOf('data-coach-quick-goal'),proRelax=approved.indexOf('data-coach-quick-pro-relax'),dreams=approved.indexOf('data-coach-quick-pro-dreams')
  assert.ok(miniPosition>0&&goal>miniPosition&&proRelax>goal&&dreams>proRelax)
  assert.match(approved,/Express Relax<\/strong><small>\{expressRelaxCatalogIds\(lang\)\.length\} × 5 /)
- assert.match(approved,/Life Coaching<\/strong><small>20 min/)
+ assert.match(approved,/<strong>\{BASIC_COACHING_TITLE\}<\/strong><small>20 min/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'advanced-anti-stress',personaId\)/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'dreams-coaching',personaId\)/)
  assert.match(approved,/Pro: Relax Program<\/strong><small>8 sessions/)
@@ -1040,7 +1040,7 @@ test('portrait Chat only resolves registered conversation routes across current 
  assert.match(read('components/coaching-intake-form.tsx'),/if\(expressMode&&!expressVoiceFinished\)return <ExpressAnalysisVoicePanel/)
 })
 
-test('Life Coaching portrait Chat starts the exact admitted voice on its first trusted tap',()=>{
+test('Basic Coaching portrait Chat starts the exact admitted voice on its first trusted tap',()=>{
  const greeting=read('components/my-coach-greeting-gate.jsx')
  const actual=greeting.slice(greeting.indexOf(' function startQuickFormat('),greeting.indexOf(' const quickCourseChooser='))
  for(const lang of ['ru','en','es'])for(const personaId of PUBLIC_COACH_RAIL_IDS){
