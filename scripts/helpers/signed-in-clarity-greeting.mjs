@@ -107,7 +107,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   assert.ok(relaxCoaches.includes('merlin')&&relaxCoaches.includes('caesar'))
   assert.equal(new Set(relaxCoaches).size,relaxCoaches.length)
   await expect(quick.locator('[data-coach-greeting-relax]')).toContainText(relaxCoaches.length+' × 5 min')
-  await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Life Coaching')
+  await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Basic Coaching')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toContainText('Pro: Relax Program')
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toHaveAttribute('href',/\/my-coach\/programs\/advanced-anti-stress(?:\?|$)/)
@@ -158,7 +158,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(quickCoaching).toHaveAttribute('aria-describedby','hh-quick-native-voice')
   const quickUrl=coachPage.url(),quickDocument=await coachPage.evaluate(()=>performance.timeOrigin)
   const quickGreetingRequests=greetingRequests
-  // A real Life Coaching tap enters day 1 directly in the same document.
+  // A real Basic Coaching tap enters day 1 directly in the same document.
   // The real disabled-provider response must still prevent microphone and writes.
   await quickCoaching.click()
   const quickClarity=quickNativePanel.locator('[data-coach-native-rehearsal="clarity"]')

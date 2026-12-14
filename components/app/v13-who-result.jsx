@@ -5,6 +5,7 @@ import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {importedWho} from '@/lib/app/wellbeing-golden.mjs'
 import {latestWhoEntry,whoDraft,whoFormUrl} from '@/lib/app/v13-who-external.mjs'
 import styles from './discovery-golden-frame.module.css'
+import {ScoreGauge} from './assessment-gauge'
 import {EXTERNAL_IMPORT_COPY} from '@/lib/app/v13-external-import-copy.mjs'
 const copy={
  ru:{link:'Открыть официальный бланк ВОЗ',intro:'Заполните 5 вопросов официального бланка и введите сумму ответов от 0 до 25.',label:'Сумма (0–25)',consent:'Согласен сохранить этот результат в личном дневнике.',save:'Сохранить результат',saving:'Сохраняем…',retry:'Сохранение не подтверждено. Повторите сохранение.',saved:'Сохранённый результат',note:'Введённый вами результат, не подтверждённое прохождение теста. Выше — лучшее благополучие.',low:'Низкий результат: стоит обсудить самочувствие со специалистом. Это не диагноз.',again:'Внести новое измерение'},
@@ -30,7 +31,7 @@ export default function V13WhoResult({locale,owner,entries,onSaved}){
  return <div data-v13-who-external style={{display:'grid',gap:8}}>
  {!prior&&!editing&&<p>{entry.intro}</p>}
  {(prior||editing)&&<p>{t.note}</p>}
- {prior&&<><strong>{t.saved}: {prior.score}/100</strong><p><progress max={100} value={prior.score} aria-label={t.saved}/></p>{prior.score<52&&<p>{t.low}</p>}<small>{new Date(prior.measuredAt).toLocaleDateString(locale)}</small></>}
+ {prior&&<><strong>{t.saved}: {prior.score}/100</strong><ScoreGauge dimension={{key:'who-5',value:prior.score,min:0,max:100,direction:'higher-reported-resource'}} locale={locale} compact showLegend={false} showAnswerAnchors={false}/>{prior.score<52&&<p>{t.low}</p>}<small>{new Date(prior.measuredAt).toLocaleDateString(locale)}</small></>}
  {(!prior||editing)&&<a className={styles.secondary} href={whoFormUrl(locale)} target="_blank" rel="noopener noreferrer">{t.link} ↗</a>}
  {!editing&&<button type="button" className={styles.secondary} onClick={()=>setEditing(true)}>{prior?t.again:entry.enter}</button>}
  {editing&&<><p>{t.intro}</p><label>{t.label}<input style={{display:'block',width:'100%',maxWidth:'100%',boxSizing:'border-box',minHeight:44}} type="number" inputMode="numeric" min="0" max="25" step="1" value={raw} disabled={status!=='idle'} onChange={e=>setRaw(e.target.value)}/></label>{score!==null&&<p>{score}/100</p>}<label style={{display:'flex',alignItems:'flex-start',gap:8,fontWeight:500}}><input style={{flex:'none',width:20,height:20,marginTop:2}} type="checkbox" checked={consent} disabled={status!=='idle'} onChange={e=>setConsent(e.target.checked)}/> {t.consent}</label><button className={styles.primary} type="button" disabled={score===null||!consent||status==='saving'} onClick={()=>void save()}>{status==='saving'?t.saving:t.save}</button>{status==='error'&&<p role="alert">{t.retry}</p>}{status==='idle'&&<button className={styles.secondary} type="button" onClick={()=>{setEditing(false);setRaw('');setConsent(false)}}>{entry.cancel}</button>}</>}

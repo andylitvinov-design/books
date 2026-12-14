@@ -24,6 +24,8 @@ function assertScoredGaugeSnapshot(actual, result, section, locale, account = fa
   assert.equal(actual.progressCount, 0, 'Scores must not be presented as progress or health percentages')
   const model = interpretationBandModel(result, dimension, locale)
   assert.notEqual(model.basis, 'unavailable', 'Scale verifier requires exact source-scored provenance')
+  const orientation = gaugeModel(dimension, result, locale).orientation
+  const orient = fraction => orientation === 'difficulty' ? 1 - fraction : fraction
   const answerBands = account ? model.answerBands || [] : []
   assert.equal(actual.answerScale, answerBands.length ? 'source-responses' : undefined,
     'Original response anchors remain separate from published screening intervals and guest scores')
@@ -32,9 +34,6 @@ function assertScoredGaugeSnapshot(actual, result, section, locale, account = fa
     const segment = actual.answerSegments[index]
     assert.equal(segment.code, band.code, 'Exact ordered original response anchor')
     assert.equal(segment.width, band.code === model.currentAnswerBand?.code ? '16' : '12', 'Only the closest original response is emphasized')
-    const direction = dimension.dimensionClass === 'trait' || dimension.direction === 'non-normative'
-      ? 'neutral' : model.presentationDirection
-    const orient = value => direction === 'difficulty' ? 1 - value : value
     const start = orient((band.from - section.min) / (section.max - section.min))
     const end = orient((band.to - section.min) / (section.max - section.min))
     const coordinate = fraction => [100 + 78 * Math.cos(Math.PI * (1 - fraction)), 98 - 78 * Math.sin(Math.PI * (1 - fraction))]
@@ -69,8 +68,7 @@ function assertScoredGaugeSnapshot(actual, result, section, locale, account = fa
       : ru ? 'Ниже скринингового порога (4)' : 'Below screening threshold (4)')
     assert.equal(normalized(actual.caution), account ? '' : ru ? 'Скрининг, не диагноз и не шкала тяжести' : 'Screening, not a diagnosis or severity scale')
   } else {
-    const kind = dimension.dimensionClass === 'trait' || dimension.direction === 'non-normative' ? 'neutral'
-      : model.presentationDirection
+    const kind = orientation
     const direction = kind === 'difficulty' ? ru ? 'Меньше описанных трудностей →' : 'Fewer reported difficulties →'
       : kind === 'resource' ? ru ? 'Больше описанных ресурсов →' : 'More reported resources →'
         : ru ? 'Описательная шкала' : 'Descriptive scale'
@@ -86,7 +84,6 @@ function assertScoredGaugeSnapshot(actual, result, section, locale, account = fa
     assert.equal(actual.gaugeKind, kind)
     assert.equal(actual.gaugeScale, model.continuous ? 'continuous' : 'published-bands')
     assert.deepEqual(actual.segmentCodes, model.bands.map(band => band.code), 'Only published intervals may become dial sectors')
-    const orient = fraction => kind === 'difficulty' ? 1 - fraction : fraction
     const coordinate = fraction => ({ x: 100 + 78 * Math.cos(Math.PI * (1 - fraction)), y: 98 - 78 * Math.sin(Math.PI * (1 - fraction)) })
     const expectedSegments = model.bands.map((band, index) => {
       const start = orient((band.from - section.min) / (section.max - section.min))
