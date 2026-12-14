@@ -1,3 +1,4 @@
+import {BRS_NATIVE_PINS} from './brs-native-v1.mjs'
 // Only these exact localized versions can enter the authenticated V14 course.
 import {CFPB_FINANCIAL_WELLBEING_RU} from './cfpb-financial-wellbeing-ru-v1.mjs'
 import {CBI_WORK_CLIENT_RU_DEFINITIONS} from './cbi-work-client-ru-v1.mjs'
@@ -14,6 +15,7 @@ const supplementalRuPins=Object.fromEntries([
   questionCount: definition.questions.length,
 })]))
 export const V14_LOCALIZED_RU_PINS=Object.freeze({
+  ...(BRS_NATIVE_PINS.ru?{brs:BRS_NATIVE_PINS.ru}:{}),
   ...supplementalRuPins,
   "ipip-attending-to-emotions-10": {
     "id": "6b7d9034-3af3-5422-aae0-cfc7a8b47944",
@@ -235,6 +237,7 @@ export const V14_LOCALIZED_RU_PINS=Object.freeze({
 export const V14_LOCALIZED_RU_IDS=Object.freeze(Object.values(V14_LOCALIZED_RU_PINS).map(p=>p.id))
 
 export const V14_LOCALIZED_ES_PINS=Object.freeze({
+  ...(BRS_NATIVE_PINS.es?{brs:BRS_NATIVE_PINS.es}:{}),
   "ipip-attending-to-emotions-10": {
     "id": "911369e5-8f23-52a4-a068-9717281aa776",
     "locale": "es",
