@@ -55,10 +55,17 @@ for (const browserType of [chromium, webkit]) {
           await root.locator('[class*="actions"] button').last().click()
           const topics = page.locator('[data-profile-topics-step]')
           await topics.waitFor({ state: 'visible' })
-          const topicChecks = topics.locator('input[type="checkbox"]')
-          const count = await topicChecks.count()
+          const topicOptions = topics.locator('[data-profile-topic-choice]')
+          const count = await topicOptions.count()
           assert.ok(count >= 3, label + ': no real source topics')
-          for (let i = 0; i < count; i++) await topicChecks.nth(i).check()
+          for (let i = 0; i < count; i++) {
+            const option = topicOptions.nth(i)
+            if (await option.locator('input[type="checkbox"]').isChecked()) continue
+            // Tap the actual label rather than the small native checkbox.
+            // WebKit can finish the tap before React commits its selected state.
+            await option.locator('strong').tap()
+            await option.locator('input[type="checkbox"]:checked').waitFor({ state: 'attached' })
+          }
           await root.locator('[class*="actions"] button').last().click()
           const tests = page.locator('[data-profile-tests-step]')
           await tests.waitFor({ state: 'visible' })
