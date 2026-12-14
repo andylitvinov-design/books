@@ -13,9 +13,9 @@ const current = new Map(MONITORING_CATALOG
   .filter(row=>row.startable && row.key.startsWith('hh-'))
   .map(row=>[row.key,row.version]))
 
-test('every active authored method appears exactly once in the 73-family review queue',()=>{
+test('every active authored method appears exactly once in the 74-family review queue',()=>{
   const keys=names(family)
-  assert.equal(keys.length,73)
+  assert.equal(keys.length,74)
   assert.equal(new Set(keys).size,keys.length)
   assert.deepEqual(keys.slice().sort(),[...current.keys()].sort())
   assert.equal((family.match(/"PENDING independent human review"/g)||[]).length,keys.length)
@@ -25,7 +25,7 @@ test('every active authored method appears exactly once in the 73-family review 
 
 test('registered active EN source dimensions have independently reviewable source links',()=>{
   const dims=names(dimensions)
-  assert.equal(dims.length,137)
+  assert.equal(dims.length,138)
   let covered=0
   for(const def of ASSESSMENT_DEFINITIONS){
     if(def.instrumentLocale!=='en'||def.version!==current.get(def.key))continue

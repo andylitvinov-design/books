@@ -166,7 +166,7 @@ if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).
       report.counts.uniqueMethods !== report.counts.catalogue ||
       report.counts.researchFacets !== 34 ||
       report.counts.profiles !== 5 ||
-      review.methods !== 73 || review.editions !== 146 || review.missingVersions.length
+      review.methods !== 74 || review.editions !== 148 || review.missingVersions.length
     console.log(JSON.stringify({
       counts: report.counts, unlinked: report.unlinked, guestUnlinked: report.guestUnlinked,
       emptyGuestTopics: report.emptyGuestTopics, emptyResearchFacets: report.emptyResearchFacets,
