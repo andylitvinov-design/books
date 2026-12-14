@@ -1,6 +1,7 @@
 import {STANDARD_SCENARIO_GROUP,ADDITIONAL_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 import {COACH_MENU_IDS} from '../lib/coaching/my-coach-course-menu.mjs'
 import {scenarioModuleIds} from '../lib/coaching/scenario-module-catalog.mjs'
+import {verifyNewYearGuidedJourney} from './verify-new-year-dream-journey.mjs'
 // Exercise the shipped route, React event handlers and pre-answer rail with an
 // isolated account fixture. No customer record, microphone or provider is used.
 import assert from 'node:assert/strict'
@@ -1192,7 +1193,10 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(readinessChecks,2)
       assert.deepEqual(voice,[],'Denied capture cannot open the provider relay')
     }
-    if(routeLocale===locale&&!explicit)await verifyDirectCoachingGuestEntry(browser,origin,locale)
+    if(routeLocale===locale&&!explicit){
+      await verifyDirectCoachingGuestEntry(browser,origin,locale)
+      await verifyNewYearGuidedJourney(browser,origin,locale)
+    }
     return tuple
   } catch(error) {
     // Preserve the actual failed synthetic document before context cleanup.

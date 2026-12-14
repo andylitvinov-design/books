@@ -33,6 +33,9 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
   if(!Renderer||!COACH_COMPARISON_LOCALES.includes(locale))notFound()
   const query=await searchParams,coach=normalizeLaunchCoach(query?.coach)
   if(query?.coach!==undefined&&query.coach!==coach)notFound()
+  // Google continuation requires the same explicit coach as the renderer.
+  // Canonicalize shared bare links instead of presenting an unreturnable start.
+  if(query?.coach===undefined)permanentRedirect(scenario.href(locale,coach))
   return <Renderer key={scenario.release+':'+locale+':'+coach} locale={locale} coachId={coach} scenarioId={scenario.id}/>
  }
  const launch=getCoachCourseLaunch(locale,program)
