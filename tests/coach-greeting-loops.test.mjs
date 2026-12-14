@@ -8,7 +8,7 @@ import {coachPresentationMetadataMatches} from '../lib/coaching/coach-reaction-v
 
 const videos={
  carmen:'d8991be65a87aed6a4d88923354df54f4195542f3f1eab1be7a786ce18657ce4',
- cleopatra:'2854c8784aa379886326d3035e1632beaebfc6e3661b0fc938301ed5924b1fa7',
+ cleopatra:'a4cc65294984d4c194b8a7c476335c7e71e4c4a0dbacde63581103b1f2b7c16d',
  dion:'20fcbd6371c2db3f746f2e9f74853a1e97a24c7d4a21238443ba7c7105db38f7',
 }
 const asset=path=>readFileSync(new URL('../public'+path,import.meta.url))
