@@ -21,3 +21,5 @@
 .range{font-size:13px!important;color:#745a39;margin:5px 0}
 .meaning{margin:10px 0}
 .scale details summary{font-weight:650;font-size:14px;display:list-item;padding-top:12px}
+
+.embedded{max-width:none;margin:0;padding:0;background:transparent}
