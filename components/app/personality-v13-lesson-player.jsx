@@ -1,4 +1,5 @@
 'use client'
+import AssessmentTranslationNote from './assessment-translation-note'
 import {useState} from 'react'
 import {Clock3,ListChecks,Globe2,ChevronDown,CheckCircle2,BarChart3,ClipboardList,ArrowRight,RotateCcw} from 'lucide-react'
 import {ScoreGauge} from './assessment-gauge'
@@ -140,10 +141,10 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
    <h1>{next.slot.scales[locale]||next.slot.scales.en}</h1>
    <p className={styles.testIntroMethod}>{next.slot.name}</p>
    <p className={styles.testIntroDescription}>{next.slot.definitionKey==='ipip-via-r-zest-4'?intro.zest:intro.intro}</p>
-   <div className={styles.testIntroMeta}><span><ListChecks size={17} aria-hidden="true"/>{next.slot.expectedQuestionCount} {t.questions}</span><span><Clock3 size={17} aria-hidden="true"/>{next.slot.min}–{next.slot.max} {t.min}</span>{pin&&<span><Globe2 size={17} aria-hidden="true"/>{intro.language}: {instrumentLanguage[pin.locale]||pin.locale.toUpperCase()}</span>}</div>
+   <div className={styles.testIntroMeta}><span><ListChecks size={17} aria-hidden="true"/>{next.slot.expectedQuestionCount} {t.questions}</span><span><Clock3 size={17} aria-hidden="true"/>{next.slot.min}–{next.slot.max} {t.min}</span>{pin&&<span><Globe2 size={17} aria-hidden="true"/>{intro.language}: {instrumentLanguage[pin.locale]||pin.locale.toUpperCase()}</span>}{pin?.translationVersion.includes('unvalidated')&&<AssessmentTranslationNote key={pin.id} locale={locale} languageNote={intro.unvalidated}/>}</div>
    {foreign&&<p data-v13-language-fallback role="status">{languageNotice(pin,next.pins)}</p>}
    {(foreign||canDefer)&&!pending&&<button type="button" className={styles.secondary} disabled={busy} onClick={skipForeign}>{languageCopy.skip}</button>}
-   {pin?.translationVersion.includes('unvalidated')&&<small>{intro.unvalidated}</small>}{next.slot.definitionKey==='phq-9'&&<p>{({ru:'Самопроверка настроения, не диагноз. Включает вопрос о безопасности; ответы не отслеживаются специалистом в реальном времени. Можно остановиться.',en:'Mood self-check, not a diagnosis. Includes a safety question; responses are not monitored in real time. You may stop.',es:'Autoevaluación, no diagnóstico. Incluye una pregunta de seguridad; las respuestas no se supervisan en tiempo real. Puedes detenerte.'})[locale]}</p>}<details className={styles.testIntroDetails}><summary><span>{planCopy.all} · {lesson.tests.length}</span><ChevronDown size={18} aria-hidden="true"/></summary>{planList()}</details></section>:external?<><p className={styles.kicker}>{externalCopy.form}</p><h1>{external.name}</h1><p>{external.scales[locale]}</p>{renderExternal(external,skipExternal)}</>:confirmed?resultsList():<><h1>{t.results}</h1><p>{t.notConfirmed}</p></>}
+   {next.slot.definitionKey==='phq-9'&&<p>{({ru:'Самопроверка настроения, не диагноз. Включает вопрос о безопасности; ответы не отслеживаются специалистом в реальном времени. Можно остановиться.',en:'Mood self-check, not a diagnosis. Includes a safety question; responses are not monitored in real time. You may stop.',es:'Autoevaluación, no diagnóstico. Incluye una pregunta de seguridad; las respuestas no se supervisan en tiempo real. Puedes detenerte.'})[locale]}</p>}<details className={styles.testIntroDetails}><summary><span>{planCopy.all} · {lesson.tests.length}</span><ChevronDown size={18} aria-hidden="true"/></summary>{planList()}</details></section>:external?<><p className={styles.kicker}>{externalCopy.form}</p><h1>{external.name}</h1><p>{external.scales[locale]}</p>{renderExternal(external,skipExternal)}</>:confirmed?resultsList():<><h1>{t.results}</h1><p>{t.notConfirmed}</p></>}
   {error&&<p role="alert">{t.error}</p>}
  </DiscoveryGoldenFrame>
 }
