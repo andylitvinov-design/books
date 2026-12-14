@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getVisibleCoachPrograms,getDiscoverableCoachPrograms,getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
-import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
+import {getMyCoachCatalogData,compactCoachOverrides} from '../lib/my-coach-catalog-data.mjs'
 import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
 import {coachCourseLaunchHref} from '../lib/coach-course-launch.mjs'
 import {publicCoachVariantSummary,publicCoachOffer} from '../lib/coaching/public-coach-offers.mjs'
@@ -159,4 +159,34 @@ test('portrait picker shows localized whole-course pricing without enabling held
  assert.match(css,/\.choosePill\{[^}]*white-space:nowrap/)
  assert.match(css,/\.panel\{[^}]*-webkit-text-size-adjust:100%;text-size-adjust:100%/)
  assert.match(css,/\.scroll\{[^}]*max-height:min\(54dvh,365px\);overflow:auto/)
+})
+
+test('compact overrides preserve explicit null, zero, empty and missing-coach values',()=>{
+ const rows=[['mira',{price:'€50'}],['harry',{price:0}],['caesar',{price:null}],['dion',{price:''}],['carmen',undefined]]
+ assert.deepEqual(compactCoachOverrides(rows,'price','€50'),{harry:0,caesar:null,dion:'',carmen:null})
+ assert.deepEqual(compactCoachOverrides(rows,'price',null),{mira:'€50',harry:0,dion:''})
+})
+
+test('featured catalog wire data removes repeated defaults without changing any coach-specific route, status or price',()=>{
+ for(const lang of ['en','ru','es']){
+  const {programs}=getDiscoverableCoachPrograms(lang)
+  const ids=[...new Set(['mira',...PUBLIC_COACH_PERSONA_IDS])]
+  const menus=new Map(ids.map(id=>[id,coachCourseMenuEntries(lang,id,programs,null)]))
+  const data=getMyCoachCatalogData(lang)
+  let before=0,after=0
+  for(const row of data.featuredOptions){
+   const densePrices={},denseStatuses={}
+   for(const id of ids){
+    const item=menus.get(id).find(p=>p.id===row.menuId)
+    densePrices[id]=item?.price??null
+    denseStatuses[id]=item?.status??null
+    assert.equal(row.coachHrefs[id],item?.href??null)
+    assert.equal(Object.hasOwn(row.coachPrices,id)?row.coachPrices[id]:row.price,densePrices[id])
+    assert.equal(Object.hasOwn(row.coachStatuses,id)?row.coachStatuses[id]:row.status,denseStatuses[id])
+   }
+   before+=Buffer.byteLength(JSON.stringify({coachPrices:densePrices,coachStatuses:denseStatuses}))
+   after+=Buffer.byteLength(JSON.stringify({coachPrices:row.coachPrices,coachStatuses:row.coachStatuses}))
+  }
+  assert.ok(after<before,lang+' override serialization must shrink')
+ }
 })
