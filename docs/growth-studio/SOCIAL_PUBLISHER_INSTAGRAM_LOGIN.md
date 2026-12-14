@@ -34,3 +34,110 @@ Use the existing owner calendar/editorial records, add bounded scheduling fields
 5. Existing Vercel Cost Guard applies. Exact-HEAD CI, review, protected merge, hourly publisher, serving production SHA and successful real publish/readback are all separately required. Pending code or fake test credentials are not LIVE.
 
 Source references: [Meta app setup](https://developers.facebook.com/documentation/instagram-platform/create-an-instagram-app), [Instagram Login quick start](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started), [Media insights](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights).
+
+
+## Second increment: guarded queue primitives and refresh isolation
+
+This increment does not add a Vercel build trigger, cron, HTTP endpoint, publish toggle, third-party service or Redis instance. The queue core and Redis command interface are dependencies for a later owner-approved end-to-end commissioning. The production Refresh flag is not changed. No existing editorial draft or service is migrated.
+
+- A failed refresh quarantines only that ciphertext. A revoked or invalid account is marked for reconnection; transient errors back off for 15 minutes. Later ticks keep the same one-provider-call limit and can reach another account. A reconnect creates a new ciphertext and is not shadowed by the old hold.
+- The native queue uses the existing editorial store for atomic approved-revision checks plus a bounded due index in the same Redis service. The owner approval caller must independently verify the pinned Meta account ID, registered Cloudflare media digests, cover, AI disclosure and scheduling window before sealing. A payload hash checks integrity; it is not proof of human approval. No route may accept a client-computed hash as authorization.
+- A delivery key is retained after publish, cancellation or uncertainty. A differing approval for the same media and destination is a conflict, not a second send. A crash or timeout after durable publish intent never causes a second provider publish. A clear connection or editorial pause stops new writes but does not turn an uncertain send into a cancellation. Provider receipt and independently verified account/format/link remain distinct from container readiness.
+- Current local tests use fake Redis command and Meta responses. Real Redis Lua, the signed admin UI path, actual provider capabilities (including readback of any required native disclosure), Cloudflare asset attestation and Instagram delivery have not been commissioned. No native content publication or private MCP is enabled. Use approved exact destination/media and a no-spend scope for the first real publication; a website-approved video is not an Instagram approval.
+
+### Schedule precision and format receipts
+
+The approved timestamp is the earliest public send. A prepared container can wait; no external publish happens during up to 70 minutes of preparation. That lead is a provisional budget for a single ten-asset carousel with one skipped five-minute tick, not a promise of timing or shared scheduler capacity. An unstarted or prepared entry more than 30 minutes late pauses without sending. An already attempted send still goes through receipt reconciliation. Confirm real schedule frequency, runtime and headroom before attaching any worker to the shared route; leave it unwired until then.
+
+Receipts require exact provider ID/account, provider timestamp, expected media shape and a matching Instagram surface. A Reel needs a Reel permalink; an IMAGE or CAROUSEL_ALBUM needs a post permalink. A Story needs independently verified membership in that account's Story listing; an expired or unobservable Story must not be counted as verified. Verify AI disclosure through returned supported evidence if required. Instagram Login does not use the Facebook Login-only media_product_type field; an unmatched or unsupported receipt remains unresolved. Remove URL tracking from stored links. Use a separately approved real pilot to verify actual account, timing, format, disclosure and presentation.
+
+## Unified Login (owner approved December 13, 2026)
+
+Meta Developers confirmed Holistic House Messenger is the only existing app in
+this portfolio and shows Unified Login rather than legacy Instagram Login for
+this addition. The Instagram use case is additive; leave WhatsApp and the older
+direct and Page-linked connections unchanged. A separate manual configuration
+was saved as Holistic House Social Publish; Meta marked it Instagram-compatible.
+It uses a 60-day business integration system user token and only Instagram
+accounts. The four permissions are instagram_basic, instagram_content_publish,
+instagram_manage_insights, and Meta's required instagram_manage_messages. No
+ads, Facebook Page or WhatsApp assets are selected. **Never use the Direct
+permission or subscribe to Direct webhooks in Social Publisher.**
+
+- Fixed registered callback:
+  `https://holistichouse.vercel.app/api/admin/growth-studio/instagram-unified/callback`
+  (do not send a user there until this route and the admin Connect button are
+  deployed and configured).
+- Owner-only settings: `HH_GROWTH_INSTAGRAM_UNIFIED_ENABLED` defaults off.
+  Set `META_UNIFIED_APP_ID`, `META_UNIFIED_APP_SECRET`, `META_UNIFIED_CONFIG_ID`,
+  `META_UNIFIED_BUSINESS_ID`, `META_UNIFIED_REDIRECT_URI`. Use the **Meta app**
+  secret in protected server configuration, never chat, source, query logs or
+  client state. Reuses the existing encrypted Redis store with separate
+  provider keys. The direct adapter and its refresh logic must not read BISU tokens.
+- The server verifies token/app/scopes, expected portfolio and exact account
+  username; it compares an existing stored account ID before replacement.
+  Extra grants, expired/permanent tokens, unconfirmed IDs, and unknown pagination
+  fail closed; only the selected target is stored. Local disconnect is not Meta
+  revocation. Do not share or inspect unrelated media or account data.
+- This phase only tests the connection behind a flag. It does **not** enable
+  publishing, queue delivery, token rotation, webhook subscriptions, or spend.
+  Add tested BISU token management (not `refresh_access_token`), safe reconnect,
+  queue adapter and a separately approved end-to-end test before enabling any
+  scheduler. Reuse the existing publisher and deployment window.
+- Official contract: [Meta Unified Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started)
+  and [token handling](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication).
+
+### Unified publishing pilot and least privilege
+
+The Unified provider is fixed to Graph v27.0 and binds the exact approved
+destination and media digests. It is callable only behind the independent
+`HH_GROWTH_INSTAGRAM_UNIFIED_PUBLISH_ENABLED` flag and a trusted per-write
+authorization callback, never an HTTP action accepting a browser media URL.
+It requires exact HTTPS Cloudflare hostnames in `META_UNIFIED_MEDIA_HOSTS`
+and immutable digest-to-URL evidence from the editorial registry. No redirect
+is followed. It applies a conservative cap of 10 writes per 24h and pauses if
+provider quota cannot be verified. The draft tests images/Reels/carousels
+through the queue primitives; Stories remain uncommissioned until their live
+capability and receipts are proven. Do not infer owner identity, AI disclosure,
+or delivery from the intended values. When a write is ambiguous, reconcile
+rather than retry. Keep this path disabled until real test evidence and all
+protected checks exist; no separate schedule has been installed.
+
+Meta's [BISU token management](https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business#bisu-token-api)
+requires `business_management`, which was not approved or requested. The
+60-day pilot with narrow scopes must use deliberate reauthorization before
+expiry, not the old Instagram token refresh endpoint or a perpetual token.
+Surface expiring connection state, keep pending jobs blocked safely, and make
+no expansion to portfolio permissions without specific owner approval.
+
+The queue checks the provider quota before writing its no-repeat publish
+intent. A quota failure leaves a definitely-unsent container awaiting
+preflight. If policy changes between the intent and POST, a trusted local
+no-dispatch result pauses the item. Any timeout or ambiguity after the
+provider call remains reconcile-only. Never interpret a provider error body
+as proof that no POST was sent.
+
+Reapproval/reschedule compares the stored revision and the newly approved
+editorial revision atomically. Only a paused or cancelled, definitely-unsent
+item may be replaced. The new approval must keep the exact delivery key,
+editorial item, locale and account, and set a new future time. A prior
+publish intent, pending receipt, or verified publication is never replaced;
+existing unused containers expire on their own.
+
+### Carmen language commissioning
+
+Use the server-only production configuration `META_UNIFIED_CARMEN_RU_ACCOUNT_ID` to pin the existing Holistic House portfolio's Russian professional Instagram asset. Store no numeric account identifiers or credentials in source. Both the OAuth exchange and encrypted readback must match the verified native ID as well as the exact current handle. Reels use exact versioned Cloudflare digest and AI disclosure; no browser-provided media URLs. English media is prepared but remains unassigned until a separate English professional account is verified. No fallback to personal or Russian profiles and no posting just from connecting an account.
+
+### Owner-confirmed routing
+
+| Destination | Project | Locale | Publication |
+| --- | --- | --- | --- |
+| @mylife.aicoach | `mylife` | EN | Only individually approved general coaching media |
+| @carmen.aicoach | `carmen` | EN | Only the approved English rendition from the Carmen media registry |
+| @carmen.freelife | `carmen` | RU | Only approved Russian renditions from the Carmen media registry |
+
+The owner reports both English accounts already exist. This is not an OAuth grant or proof of their numeric Meta IDs. Never create duplicate profiles, bind by handle alone, transfer an attached ad account, or cross-publish. Commission separately: verify each professional account in the approved Meta portfolio, pin each unique numeric ID in the server configuration, authorize each target through the existing owner-only flow, and read back the exact identity and expiry. Provider publication remains disabled until the existing editorial/worker path and exact asset authorization are verified; record the first real permalink and owning account after publish. Do not use any personal profile as a fallback.
+
+### Owner-only editorial commissioning
+
+The Reel editor accepts only server-registered Carmen variants and matches their language to the exact Instagram destination. It saves a draft, then the owner approves that revision in the editorial list. A dry run checks the verified connection and the queue envelope without enqueuing or publishing. The existing direct Page-auth button cannot dispatch these drafts. MyLife has an account destination, but no media is admitted until a separate MyLife asset is approved and registered. The first publishing pilot still requires production connection readback, a bounded queue integration, actual owner delivery approval, and a returned Instagram permalink.

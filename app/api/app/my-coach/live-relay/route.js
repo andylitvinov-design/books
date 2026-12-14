@@ -26,12 +26,13 @@ export async function GET(request){
   // Both the existing private entry and explicit nonpersonal rehearsal modes
   // authenticate before the one WebSocket upgrade.
   const search=typeof request.url==='string'?new URL(request.url).search:''
-  const nativeProgram=search==='?mode=anti-stress-native'?'anti-stress':search==='?mode=clarity-native'?'clarity':search==='?mode=acquaintance-native'?'acquaintance':null
+  const smartStart=search==='?mode=smart-start-native'
+  const nativeProgram=smartStart?'acquaintance':search==='?mode=anti-stress-native'?'anti-stress':search==='?mode=clarity-native'?'clarity':search==='?mode=acquaintance-native'?'acquaintance':search==='?mode=standard-native'?'standard':null
   const upgrade=nativeProgram?request.headers.get('upgrade')?.toLowerCase()==='websocket':true
   const prepared=!nativeProgram?await prepareClarityLiveUpgrade(request,getAppConfig(),{
    segmentDeadlineMs,
    createProviderSocket:(url,headers)=>new WebSocket(url,{headers,handshakeTimeout:12000,maxPayload:400000,perMessageDeflate:false,followRedirects:false})
-  }):await prepareCoachNativeRehearsal(request,getAppConfig(),{program:nativeProgram,segmentDeadlineMs,upgrade})
+  }):await prepareCoachNativeRehearsal(request,getAppConfig(),{program:nativeProgram,segmentDeadlineMs,upgrade,smartStart})
   if(nativeProgram&&!upgrade)return prepared.auth.apply(NextResponse.json(prepared.capability,{headers:PRIVATE_HEADERS}))
   return await experimental_upgradeWebSocket(client=>{
    // Install the first-frame listener synchronously inside the upgrade callback.

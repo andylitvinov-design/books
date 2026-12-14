@@ -401,7 +401,10 @@ test('native practice pacing requires exact permission, real completed output an
  p.cancelActive();assert.equal(p.nextCue(65000,604),null)
  p.reset();offer();accept();p.playbackEnd(5000)
  p.observe({interrupted:true},6000,545);assert.equal(p.nextCue(35000,574),null)
- p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(35000,780),null)
+ p.reset();offer();accept();p.playbackEnd(5000);
+ // A missed practice deadline must return gently while the admitted session still has time.
+ const lateReturn=p.nextCue(242000,780);assert.match(lateReturn.realtimeInput.text,/return-to-the-room cue/);assert.equal(p.nextCue(243000,781),null)
+ p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(355000,895),null)
  p.reset();offer();p.observe({inputTranscription:{text:'Yes'},turnComplete:true},2000,541);assert.equal(p.nextCue(50000,588),null)
 })
 
@@ -1306,35 +1309,59 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  const button=source.split('data-coach-selected-format=')[1]?.split('</button>')[0]
  assert.ok(button)
  assert.match(button,/onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
- assert.match(button,/aria-describedby=\{nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(button,/aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&!separateEntry&&!disclosedModuleId&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
  const dispatcher=source.split(' function startQuickFormat(trusted){')[1]?.split(' const quickCourseChooser=')[0]
  assert.ok(dispatcher)
  const calls=[]
  const session={id:'goal_result'}
  const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null,blocked={})=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
-  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},...blocked,
+  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:false,accountId:null,launchIntent:{kind:'session'},mainEntry:null,smartStartVoiceAllowed:false,...blocked,
+  openSmartStart:(click,voice)=>calls.push(['smart-start',click,voice]),
   openRelax:(click,direct)=>calls.push(['relax',click,direct]),
   selectModule:(row,click)=>calls.push([row.id,click]),router:{push:href=>calls.push([href])}
  })
  const relax={id:'express-relax'}
+ const life={id:'life-coaching'},express={id:'express-coaching'}
+ const lifeHref='/en/coaching/sessions?coach=mira&greetingProgram=clarity&start=life-coaching'
+ const expressHref='/en/coaching/intake?express=1&coach=mira'
  launch(false,session)
- launch(false,null)
- launch(false,session,'/chosen',relax)
+ launch(false,null,lifeHref,life)
+ launch(false,null,expressHref,express)
  launch(false,null,'/chosen',relax)
  launch(true,null,null)
  launch(true,null,null,relax)
+ launch(true,null,lifeHref,life,{entryRecoveryVisible:true})
+ launch(true,null,lifeHref,life,{nativeOwnerPending:true})
  for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])launch(true,session,'/chosen',relax,blocked)
- assert.deepEqual(calls,[])
- launch(true,session)
  launch(true,null)
+ launch(true,null,'/en/my-coach/programs/basic-coaching',{id:'dreams-coaching'})
+ assert.deepEqual(calls,[],'Untrusted clicks, unavailable formats and course-only entries cannot navigate')
+ launch(true,session)
+ launch(true,null,lifeHref,life)
+ launch(true,null,expressHref,express)
  launch(true,null,'/chosen',relax)
  launch(true,session,'/chosen',relax)
- assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true]])
+ const expected=[[session.id,true],[lifeHref],[expressHref],['relax',true,true],['relax',true,true]]
+ assert.deepEqual(calls,expected)
  const tarot={id:'module_tarot_session_v1'}
  launch(false,tarot,'/tarot',tarot)
- assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true]])
+ assert.deepEqual(calls,expected)
  launch(true,tarot,'/tarot',tarot)
- assert.deepEqual(calls,[[session.id,true],['/chosen'],['relax',true,true],['relax',true,true],[tarot.id,true]])
+ expected.push([tarot.id,true])
+ assert.deepEqual(calls,expected)
+ const smart={id:'smart-start'}
+ launch(false,null,'/chosen',smart)
+ assert.deepEqual(calls,expected)
+ launch(true,null,'/chosen',smart)
+ launch(true,null,'/chosen',smart,{smartStartVoiceAllowed:true})
+ assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true]])
+ const guided={id:'new-year-dream-session',execution:'local-authored-guidance'},guidedHref='/en/my-coach/programs/new-year-dream-session?coach=mira'
+ launch(false,null,guidedHref,guided);launch(true,null,null,guided)
+ assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true]])
+ launch(true,null,guidedHref,guided)
+ assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true],[guidedHref]])
  const meet=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
  assert.ok(meet)
  assert.match(meet,/onClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)

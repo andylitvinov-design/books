@@ -1,14 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {nativeVerifiedRawReady} from '../lib/coaching/native-verified-promotion.mjs'
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftSender,nativeDraftCaptureLimitReached} from '../lib/coaching/native-draft-journal.mjs'
 import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeDraftInformationalField,nativeDraftReviewCandidate,createNativeRehearsalCapture,nativeDraftQuestionBinding} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
-import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClaritySupported} from '../lib/coaching/native-attuned-clarity.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
 import {journalWrite} from '../lib/app/daybook-journal-contract.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 
+const nativeMiniCoachIds=PUBLIC_COACH_PERSONA_IDS.filter(id=>['ru','en'].every(locale=>nativeMiniScenarioSupported(id,locale)))
+const attunedCoachIds=PUBLIC_COACH_PERSONA_IDS.filter(id=>['ru','en'].every(locale=>nativeAttunedClaritySupported('clarity','clarity_day_1',id,locale,NATIVE_ATTUNED_CLARITY_EDITION)))
 const sessionId='00000000-0000-4000-8000-000000000001',accountId='owner-a',at=Date.parse('2026-12-09T14:00:00Z')
 const spec={program:'clarity',courseSessionId:'clarity_day_1',locale:'en',version:'draft-test-v1',resumeCoachId:'mira',stages:[{id:'situation'}],fields:[{id:'goal',label:'Goal',question:'What general outcome could be useful?',kind:'text',stage:'situation'}]}
 function memoryOutbox(){
@@ -217,7 +221,7 @@ test('deleted raw note is not resurrected, while another pending draft still rec
  assert.equal(result.blocked.length,0);assert.equal(remote.entries.size,0);assert.equal(outbox.ops.size,0)
 })
 
-for(const locale of ['en','ru'])for(const personaId of PUBLIC_COACH_PERSONA_IDS){
+for(const locale of ['en','ru'])for(const personaId of nativeMiniCoachIds){
  test('native raw draft scope and candidate recheck remain separate: '+personaId+' '+locale,async()=>{
   const actual=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
   const {remote,writer}=recorder({spec:actual})
@@ -237,7 +241,7 @@ test('malformed, duplicated and wrong-scope raw chunks fail closed on recheck',(
 })
 
 test('unmatched Mini opening cannot strand later independently bound information in every executable edition or coach',()=>{
- for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])
+ for(const personaId of nativeMiniCoachIds)for(const locale of ['ru','en'])
  for(const release of personaId==='caesar'?[undefined]:[ACTIVE_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   const actual=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true,...(release?{scenarioReleaseId:release}:{})})
   const label=personaId+' '+locale+' '+(release??'caesar'),information=actual.fields.filter(field=>nativeDraftInformationalField(actual,field))
@@ -268,7 +272,7 @@ test('unmatched Mini opening cannot strand later independently bound information
 })
 
 test('Deep Rest finish remains an ordered gate while Trust First information and legacy followup stay reviewable',()=>{
- for(const personaId of PUBLIC_COACH_PERSONA_IDS.filter(id=>id!=='caesar'))for(const locale of ['ru','en']){
+ for(const personaId of nativeMiniCoachIds.filter(id=>id!=='caesar'))for(const locale of ['ru','en']){
   const options={personaId,relaxPreferences:true,compactExpress:true}
   const current=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,options)
   const historical=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...options,scenarioReleaseId:TRUST_FIRST_EXPRESS_SCENARIO_RELEASE})
@@ -297,7 +301,7 @@ test('Deep Rest finish remains an ordered gate while Trust First information and
 })
 
 test('Attuned Clarity rechecks delivered informational questions without replaying its opening gate',()=>{
- for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+ for(const personaId of attunedCoachIds)for(const locale of ['ru','en']){
   const actual=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale,{personaId,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION})
   const fields=actual.fields.slice(0,2),value=locale==='ru'?'Нейтральный пример':'A neutral example'
   const events=[{coach:locale==='ru'?'Нераспознанное вступление.':'Unrecognized introduction.'},{client:locale==='ru'?'Да.':'Yes.'},
@@ -371,6 +375,26 @@ test('a sequence gap breaks question binding while a later complete pair remains
  const gap=rawHistory(spec,[{client:'Must remain unbound'},{coach:spec.fields[0].question},{client:'An independently bound outcome'}],{chunkIndex:1,firstSequence:3})
  const review=recheckNativeDraftHistory(sessionId,spec,[...first,...gap])
  assert.equal(review.rows[0]?.value,'An independently bound outcome');assert.equal(review.fieldEvidence.goal.sequence,5)
+ assert.equal(review.events,4);assert.equal(review.lastSequence,5)
+ const {writer}=recorder({history:[...first,...gap]})
+ const shot=createNativeRehearsalCapture(sessionId,spec).snapshot()
+ const show=checked=>nativeDraftPresentation(shot,checked,{eventCount:writer.state().eventCount})
+ assert.equal(show(review).draftAttempts.length,2)
+ assert.equal(show(review).rows[0].value,'An independently bound outcome')
+ assert.equal(nativeVerifiedRawReady({savedEntryCheck:'ok',entryCheck:'ok'},writer.state()),false)
+ writer.append(coach(spec.fields[0].question,6));writer.append(client('A newer outcome',7))
+ assert.equal(show(review),shot,'older recheck must not replace live input')
+ const updated=show(writer.recheck())
+ assert.equal(updated.draftAttempts.length,3);assert.equal(updated.rows[0].value,'A newer outcome')
+ writer.close()
+})
+
+test('overlapping chunk sequence numbers cannot assign the same raw evidence twice',()=>{
+ const first=rawHistory(spec,[{coach:spec.fields[0].question},{client:'First answer'}])
+ for(const firstSequence of [1,2]){
+  const duplicate=rawHistory(spec,[{coach:spec.fields[0].question},{client:'Another answer'}],{chunkIndex:1,firstSequence})
+  assert.throws(()=>recheckNativeDraftHistory(sessionId,spec,[...duplicate,...first]),/NATIVE_DRAFT_SCOPE/)
+ }
 })
 
 test('older draft history remains reachable beyond twenty full diary pages and stops at its canonical attempt',async()=>{
@@ -702,7 +726,7 @@ test('only an exact completed client reply settles raw evidence across lifecycle
 
 test('reviewed informational wording variants bind the same live and draft field and require settled source evidence',async()=>{
  const {nativeVerifiedEvidence}=await import('../lib/coaching/native-verified-promotion.mjs')
- for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const dialogueEdition of [null,NATIVE_ATTUNED_CLARITY_EDITION])for(const [locale,question,answer] of [
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const dialogueEdition of (attunedCoachIds.includes(personaId)?[null,NATIVE_ATTUNED_CLARITY_EDITION]:[null]))for(const [locale,question,answer] of [
   ['ru','Какую часть этой темы можно рассмотреть подробнее?','Обычное распределение времени'],
   ['en','What part of this topic could we explore in more detail?','Everyday time management']
  ]){
@@ -750,7 +774,7 @@ test('reviewed informational wording variants bind the same live and draft field
  }
 })
 test('Express Relax reviewed feedback variants retain canonical answer validation and never alias consent or rating',()=>{
- for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const [locale,question] of [['ru','Как вам это упражнение?'],['en','How did that exercise feel?']]){
+ for(const personaId of nativeMiniCoachIds)for(const [locale,question] of [['ru','Как вам это упражнение?'],['en','How did that exercise feel?']]){
   const actual=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
   const field=actual.fields.find(f=>f.id==='practice_feedback')
   const answer=field.options[0].value
@@ -828,7 +852,7 @@ test('retargeting and cancelling explicit reviews cannot erase other existing dr
 })
 
 test('natural state words retain exact raw source and canonical reviewed candidate across current Express coaches',()=>{
- for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const [locale,question,words,value] of [
+ for(const personaId of nativeMiniCoachIds)for(const [locale,question,words,value] of [
   ['ru','Как ты себя сейчас чувствуешь?','сжато и тяжело','Напряжение'],
   ['en','How are you feeling at the moment?','tight and heavy','Tension']
  ]){

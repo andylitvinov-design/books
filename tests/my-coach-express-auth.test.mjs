@@ -32,7 +32,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  // Normal OAuth return retains the greeting; the explicit bound direct entry
  // skips presentation only, retaining account, course and fresh voice-consent gates.
  const choose=greeting.slice(greeting.indexOf(' function chooseSession('),greeting.indexOf(' function showTopics('))
- assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
+ assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(choose,/if\(courseRunId&&!accountSaving\)return/)
  assert.match(choose,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
  assert.match(choose,/const entry=selectedEntry\|\|[\s\S]*?resolvePrimaryCoachEntry\([\s\S]*?if\(entry.kind==='resume'&&onResumeSession\)[\s\S]*?if\(courseRunId&&!entry.boundStart\)return[\s\S]*?onStart\?\.\(\{kind,courseSessionId:id/)
@@ -48,13 +48,13 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  assert.match(greeting,/window.history.replaceState\(window.history.state,'',url.pathname\+url.search\+url.hash\)/)
  assert.doesNotMatch(gate,/signInAnonymously|SUPABASE_SERVICE_ROLE_KEY|localStorage/)
 })
-test('generic Talk and card controls pin the ordinary session, and My Plan keeps its course destination', () => {
+test('generic Talk, card controls and My Plan preserve the public presentation format and exact bound course destination', () => {
  const catalog=read('components/my-coach-catalog.jsx'), gate=read('components/my-coach-express-start.jsx')
- assert.ok(catalog.includes('const startHref = introductoryCoachHref(selectedHref)'))
+ assert.ok(catalog.includes('const startHref = coachPresentationHref(introductoryCoachHref(selectedHref),presentationFormat)'))
  assert.match(catalog, /className=\{heroStyles.talkButton\} href=\{startHref\}/)
  assert.match(catalog, /className=\{styles.primary\} href=\{startHref\}/)
- assert.match(catalog, /className=\{styles.cardButton\}\s+href=\{introductoryCoachHref\(withCourse\(coachSessionHref\(lang, persona.id,/)
- assert.match(catalog, /href=\{selectedHref\}><Leaf[^\n]+hw.plan/)
+ assert.match(catalog, /className=\{styles.cardButton\}\s+href=\{coachPresentationHref\(introductoryCoachHref\(withCourse\(coachSessionHref\(lang, persona.id,/)
+ assert.match(catalog, /href=\{coachPresentationHref\(selectedHref,presentationFormat\)\}><Leaf[^\n]+hw.plan/)
  assert.ok(gate.includes("href||introductoryCoachHref(coachSessionHref(lang,'mira'))"))
 })
 
@@ -108,6 +108,18 @@ test('direct Express entry skips only presentation and preserves account, course
   assert.equal(moduleStart.autoEnterModule,true)
   assert.equal(moduleStart.startVoice,false)
   assert.equal(moduleStart.liveConsent,false)
+  // The portrait exception requires the actual fresh prepared Life entry,
+  // not a URL, another format, or an unauthenticated consent flag.
+  const lifeEntry={kind:'new'}
+  const lifeScope={clarityDay:null,courseRunId:null,directCoaching:false,quickLanding:true,primaryDisabled:false,quickEntry:{id:'life-coaching'},mainEntry:lifeEntry}
+  const life=(extra={},options={portraitLife:true,startVoice:true},entry=lifeEntry)=>attempt({...lifeScope,...extra},options,entry)
+  const live=life()[0]
+  assert.equal(live.courseSessionId,'clarity_day_1')
+  assert.equal(live.startVoice,true)
+  assert.equal(live.liveConsent,true)
+  for(const blocked of [{accountSaving:false},{readyForLive:false},{primaryDisabled:true},{quickLanding:false},{quickEntry:{id:'express-relax'}},{selectedTopic:'clarity_day_2'},{mainEntry:{kind:'resume'}},{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])assert.deepEqual(life(blocked),[])
+  assert.deepEqual(life({}, {portraitLife:true,startVoice:false}),[])
+  assert.deepEqual(life({}, {portraitLife:true,startVoice:true},{kind:'new'}),[])
   const quiet=attempt()[0]
   assert.equal(quiet.accountId,'owner-1');assert.equal(quiet.courseRunId,'run-1')
   assert.equal(quiet.startVoice,false);assert.equal(quiet.liveConsent,false)

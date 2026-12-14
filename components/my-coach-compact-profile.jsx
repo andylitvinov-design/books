@@ -82,8 +82,6 @@ function CoachProfileSections({profile,personaId,t}){
   </>
 }
 
-// Display-only session price; no client payment or credit deduction occurs here.
-const sessionPrice={en:'100 XP / 20 min session',ru:'100 XP / сеанс 20 мин',es:'100 XP / sesión de 20 min'}
 
 // The same public editorial profile is available below Play without opening a dialog.
 // This component has no personal-data reads, microphone access, or persistence.
@@ -97,7 +95,6 @@ export function MyCoachInlineProfile({personaId,locale='en',methodId}){
     aria-label={t.profile+' · '+profile.name}>
     <div className={styles.inlineHeader}>
       <h2 className={styles.inlineHeading}><UserRound size={21} aria-hidden="true"/>{t.profile} · {profile.name}</h2>
-      <span className={styles.priceBadge} data-coach-session-price="100xp-20min">{sessionPrice[lang]}</span>
     </div>
     <CoachProfileSections profile={profile} personaId={personaId} t={t}/>
   </section>

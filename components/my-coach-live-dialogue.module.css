@@ -2344,3 +2344,40 @@
  }
 }
 .root[data-coach-written-chat="true"][data-coach-greeting-stage="session"]{--coach-dock-height:65px!important}
+
+/* Written chat remains accessible through the separate coach profile. */
+.root[data-coach-greeting-stage='introduction']:has([data-coach-portrait-feed='true'])>[data-coach-open-written-chat]{display:none!important}
+
+/* Standard scenario setup leaves space for the disclosure and both actions.
+   The existing transcript and session progress stay in the same scroll area. */
+.root[data-session-visual-v4][data-standard-module-entry='true'][data-coach-entry-recovery='true'] .sessionHero{
+  height:clamp(124px,30dvh,312px)!important;min-height:0!important
+}
+.root[data-standard-module-entry='true'] .entryRecoveryPanel [data-coach-standard-voice-start]{
+  background:#12654f;color:#fff;border-color:#12654f
+}
+/* Registered scenarios use the native call grid and the same mobile insets.
+   Keep the existing dialogue, draft and protocol in flow under the call. */
+.root[data-standard-call][data-session-visual-v5][data-my-coach-immersive-session]{
+  padding-top:0;overflow-y:auto;overflow-x:hidden;justify-content:flex-start;
+}
+.root[data-standard-call][data-session-visual-v5]>.sessionTopbar{display:none!important}
+.root[data-standard-call][data-session-visual-v5][data-coach-greeting-stage]>[data-standard-call-screen]{
+  display:block!important;flex:none;width:100%;min-width:0;overflow:visible;background:transparent;
+}
+.root[data-standard-call][data-session-visual-v5][data-my-coach-immersive-session][data-coach-greeting-stage='session'][data-coach-dock-v6]>.voiceWorkspace{
+  margin-top:0!important;flex:none;
+}
+.root[data-standard-call][data-session-visual-v5][data-my-coach-immersive-session]:has(.textComposer textarea:focus)>[data-standard-call-screen]{display:none!important}
+.root[data-standard-call] .moduleActions{
+  position:absolute;inset:66px 12px auto;z-index:2;display:grid;gap:6px;
+  justify-items:end;color:#fff;font:600 12px/1.35 system-ui;pointer-events:none
+}
+.root[data-standard-call] .moduleActions>span{
+  background:#102f2bec;padding:8px 10px;border-radius:14px;max-height:20dvh;overflow:auto;pointer-events:auto
+}
+.root[data-standard-call] .moduleActions>div{display:flex;gap:5px;flex-wrap:wrap}
+.root[data-standard-call] .moduleActions button{
+  display:grid;place-items:center;min-height:44px;min-width:44px;border-radius:24px;background:#113b32d9;color:white;
+  border:1px solid #ffffff70;padding:6px 11px;font:inherit;cursor:pointer;pointer-events:auto
+}

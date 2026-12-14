@@ -709,7 +709,7 @@ test('uncertain Russian wrong-script ASR keeps the next microphone in RU without
 
 test('unavailable course voice shows the authored replay only before a fresh reply and never mounts a duplex Play for text or restored sessions',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- const declarations=ui.slice(ui.indexOf('  const courseVoiceUnavailable='),ui.indexOf('  const hearOpening='))
+ const declarations=ui.slice(ui.indexOf('  const courseVoiceUnavailable='),ui.indexOf('  const standardModuleVoiceUnavailable='))
  const project=new Function('selectedCourseId','clarityCourseDay','liveVoiceSelected','liveVoiceReady','acquaintanceEntry','restoredDraft','privateTextOnly','turns',
    declarations+'\nreturn {courseVoiceUnavailable,canReplayCourseOpening}')
  for(const restored of [false,true])for(const turns of [[],[{role:'user',content:'A synthetic reply'}]]){

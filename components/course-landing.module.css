@@ -286,3 +286,12 @@
 .page[data-course-landing="erotic-fantasies"] .lesson h3{color:#143d3a}
 .page[data-course-landing="erotic-fantasies"] .lesson .result{font-size:14px;font-weight:550;color:#65534b}
 @media(max-width:355px){.page[data-course-landing="erotic-fantasies"] .lesson{grid-template-columns:40px minmax(0,1fr)}.page[data-course-landing="erotic-fantasies"] .lessonNumber{min-height:40px}}
+
+/* Love Coaching photography: local assets, unchanged shell and curriculum. */
+.hero[data-art="love"]::before{background:linear-gradient(90deg,#083e30fa 0%,#083e30e8 45%,#083e3066 100%),linear-gradient(0deg,#083e30 0%,#083e30b3 36%,transparent 82%),url('/images/holistic-house/hero-olive-incense.webp') right 53%/cover no-repeat}
+.page[data-course-landing="erotic-fantasies"] .lesson:has(.lessonArt){grid-template-columns:clamp(76px,22vw,104px) minmax(0,1fr);gap:10px}
+.page[data-course-landing="erotic-fantasies"] .lessonArt{position:relative;overflow:hidden;border-radius:11px;aspect-ratio:4/5;background:#e5dfd1;align-self:start}
+.page[data-course-landing="erotic-fantasies"] .chapterPhoto{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.page[data-course-landing="erotic-fantasies"] .chapterNumber{position:absolute;left:4px;bottom:4px;min-width:28px;padding:4px 5px;text-align:center;background:#fff4f4;color:#8a3656;border-radius:7px;font:700 15px/1.1 Georgia,serif}
+.page[data-course-landing="erotic-fantasies"] .lessonArt+.lessonBody h3{overflow-wrap:break-word}
+@media(max-width:355px){.page[data-course-landing="erotic-fantasies"] .lesson:has(.lessonArt){grid-template-columns:70px minmax(0,1fr);gap:8px}}

@@ -149,7 +149,7 @@ test('workspace keeps four primary sections and exposes Reports through Portrait
   assert.match(workspace, /<PortraitGuide locale=\{locale\} dimensions=\{dimensions\}/)
   assert.match(workspace, /<ReportsFromAndy data=\{data\} locale=\{locale\}/)
   assert.match(workspace, /function ResultConsultationCta/)
-  assert.match(workspace, /className="hh-result-page"/)
+  assert.match(workspace, /<article className=\{'hh-result-page ' \+ assessmentReportStyles\.detailPage\} data-hh-test-detail>/)
   assert.match(workspace, /className="hh-result-metrics"/)
   assert.match(workspace, /className="hh-result-footer"/)
   assert.match(workspace, /Заказать консультацию специалиста/)

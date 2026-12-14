@@ -26,7 +26,7 @@ test('business effectiveness is a distinct 4-module, 16-lesson curriculum',()=>{
  assert.equal(c.totals.activities,48)
  assert.equal(c.totals.tests,32)
  assert.equal(c.active.filter(p=>p.method.kind==='assessment'&&p.method.pins.some(pin=>pin.locale==='en')).length,27)
- assert.equal(c.active.filter(p=>p.method.kind==='assessment'&&p.method.pins.some(pin=>pin.locale==='ru')).length,25)
+ assert.equal(c.active.filter(p=>p.method.kind==='assessment'&&p.method.pins.some(pin=>pin.locale==='ru')).length,27)
  assert.equal(c.active.filter(p=>p.method.sourceReview==='held').length,5)
  assert.ok(c.active.filter(p=>p.method.sourceReview==='held').every(p=>p.method.pins.length===0))
  assert.ok(c.modules.every(m=>m.lessons.every(l=>l.activities.length===3)))
@@ -75,18 +75,18 @@ test('localized outline discloses only metadata; release gate is explicit',()=>{
 })
 
 
-function businessView(locale,{enrolled=false,completed=[],drafts=[],editionLocale=locale}={}){
+function businessView(locale,{enrolled=false,completed=[],drafts=[],unavailable=[],editionLocale=locale}={}){
  const outline=discoveryCourseOutline('business-efficiency',locale)
  const activities=outline.modules.flatMap(m=>m.lessons.flatMap(l=>l.activities))
  const tests=activities.filter(a=>a.kind==='assessment').map(a=>({
-  placementId:a.id,preferredEditionId:a.hasLocalePin?a.key:null,requestedLanguageAvailable:a.hasLocalePin,
+  placementId:a.id,preferredEditionId:a.hasLocalePin&&!unavailable.includes(a.id)?a.key:null,requestedLanguageAvailable:a.hasLocalePin&&!unavailable.includes(a.id),
   editions:[{definitionId:a.key,status:'available',locale:editionLocale}]
  }))
  const progress=activities.map(a=>({placementId:a.id,completed:completed.includes(a.id),currentRunId:drafts.includes(a.id)?'ongoing':null}))
  return discoveryCourseProgress({locale,enrolled,outline,progress,battery:{modules:[{lessons:[{tests}]}]}})
 }
 test('pre-enrollment counts use the admitted exact edition, including a practice-only language',()=>{
- for(const [locale,count] of [['ru',25],['en',27],['es',0]]){
+ for(const [locale,count] of [['ru',27],['en',27],['es',0]]){
   const view=businessView(locale)
   assert.equal(view.availableTests,count)
   assert.equal(view.coverage.outstanding,count+16)
@@ -101,10 +101,10 @@ test('pre-enrollment counts use the admitted exact edition, including a practice
 test('finished available work goes to review, never credits an unavailable test or loops back to it',()=>{
  const lesson=discoveryCourseOutline('business-efficiency','ru').modules[0].lessons[0]
  const [held,admitted,practice]=lesson.activities.map(a=>a.id)
- const started=businessView('ru',{enrolled:true,completed:[admitted]})
+ const started=businessView('ru',{enrolled:true,completed:[admitted],unavailable:[held]})
  assert.equal(started.next.lesson.id,lesson.id)
  assert.equal(started.next.action,'resume')
- const view=businessView('ru',{enrolled:true,completed:[admitted,practice],drafts:[held]})
+ const view=businessView('ru',{enrolled:true,completed:[admitted,practice],drafts:[held],unavailable:[held]})
  const row=view.lessons.get(lesson.id)
  assert.deepEqual(row.drafts,[])
  assert.equal(row.action,'review')
@@ -135,4 +135,32 @@ test('finishing every admitted exercise offers results without marking pending t
  assert.equal(view.coverage.unavailable,32)
  assert.equal(view.coverage.canAdvance,true)
  assert.equal(view.coverage.complete,false)
+})
+
+// These editions were already reviewed and registered by #6680/#6681.
+test('business CBI Work/Client reuse the exact published Russian editions, not a guest fallback',async()=>{
+ const {CBI_WORK_CLIENT_RU_DEFINITIONS}=await import('../data/assessments/cbi-work-client-ru-v1.mjs')
+ const {buildExplorerEntries}=await import('../lib/assessments/test-explorer.js')
+ const {buildV16CourseBattery}=await import('../lib/app/personality-v16-course-battery.mjs')
+ const {canLaunchV16}=await import('../lib/app/personality-v16-modular.mjs')
+ const course=compileDiscoveryCourse('business-efficiency')
+ const ids=CBI_WORK_CLIENT_RU_DEFINITIONS.map(d=>d.id)
+ const entries=buildExplorerEntries({locale:'ru',audience:'account',localizedAssessmentIds:ids})
+ for(const d of CBI_WORK_CLIENT_RU_DEFINITIONS){
+  const placement=course.active.find(p=>p.key===d.key)
+  const pin=placement.method.pins.find(p=>p.locale==='ru')
+  assert.deepEqual(pin,{id:d.id,locale:'ru',version:d.version,translationVersion:d.translationVersion,scoringVersion:d.scoringVersion,contentHash:d.contentHash,questionCount:d.questions.length})
+  assert.deepEqual(placement.method.dimensions.map(x=>x.key),d.scoring.dimensions.map(x=>x.key))
+  const entry=entries.find(e=>e.key===d.key)
+  assert.equal(entry?.definition?.id,d.id)
+  assert.equal(entry.selectable,true)
+  const row={id:d.id,definition_key:d.key,definition_version:d.version,instrument_locale:'ru',translation_version:d.translationVersion,scoring_version:d.scoringVersion,content_hash:d.contentHash,status:'published',definition:d,questions:d.questions}
+  const gate=(p,pin,e)=>pin.locale==='ru'&&p.method.sourceReview!=='held'&&e.managedSafety!==true&&e.selectable&&e.free===true&&e.rightsStatus==='cleared'
+  const options={assignedRevision:course.number,locale:'ru',owner:'11111111-1111-4111-8111-111111111111',entriesByLocale:{ru:entries},canonicalGate:gate}
+  const find=b=>b.modules.flatMap(m=>m.lessons.flatMap(l=>l.tests)).find(t=>t.definitionKey===d.key)
+  assert.equal(find(buildV16CourseBattery(course,{...options,publishedRows:[row]})).preferredEditionId,d.id)
+  assert.equal(find(buildV16CourseBattery(course,{...options,publishedRows:[]})).requestedLanguageAvailable,false)
+  assert.equal(find(buildV16CourseBattery(course,{...options,publishedRows:[{...row,content_hash:'invalid'}]})).requestedLanguageAvailable,false)
+  assert.equal(canLaunchV16(placement,pin,entry,row,()=>false),false)
+ }
 })
