@@ -91,9 +91,9 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
   <div className={styles.lessonResultList} data-v13-lesson-plan>{cardRows.map(({slot,result,results,pins,launchPin})=>{
    const externalForm=hasExternalForm(slot)
    const savedExternal=externalForm?externalRecords(journalEntries,slot.definitionKey)[0]:null
-   const externalDimensions=savedExternal?(slot.definitionKey==='who-5'?[{key:'who-5',label:{ru:'Благополучие',en:'Well-being',es:'Bienestar'},value:savedExternal.score,min:0,max:100}]:displayedExternalValues(savedExternal)):[]
+   const externalDimensions=savedExternal?(slot.definitionKey==='who-5'?[{key:'who-5',label:{ru:'Благополучие',en:'Well-being',es:'Bienestar'},value:savedExternal.score,min:0,max:100,direction:'higher-reported-resource'}]:displayedExternalValues(savedExternal)):[]
    const numeric=lessonCardDimensions(result).filter(d=>gaugeModel(d,result,locale))
-   const externalDimension=externalDimensions[0]?{...externalDimensions[0],direction:'non-normative',sourceConstruct:externalDimensions[0].label[locale]}:null
+   const externalDimension=externalDimensions[0]?{...externalDimensions[0],sourceConstruct:externalDimensions[0].label[locale]}:null
    const dimension=numeric[0]||externalDimension
    const isExternal=!result&&Boolean(savedExternal)
    const canLaunch=Boolean(launchPin)

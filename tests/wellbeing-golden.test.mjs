@@ -91,3 +91,12 @@ test('wellbeing cover uses separate audio, short visible text and explicit conti
  assert.ok(css.includes('.welcome>.portraitAudio{position:static'))
  assert.ok(css.includes('.welcome[data-compact=true] .coachPortrait{height:clamp'))
 })
+
+
+test('legacy wellbeing and external WHO-5 use the shared directional gauge',()=>{
+ const ui=readFileSync(new URL('../components/app/wellbeing-golden.jsx',import.meta.url),'utf8')
+ const who=readFileSync(new URL('../components/app/v13-who-result.jsx',import.meta.url),'utf8')
+ assert.match(ui,/<ScoreGauge dimension=\{\{key,value,min:0,max,direction:key==='who'\?'higher-reported-resource':'lower-reported-difficulty'/)
+ assert.match(who,/<ScoreGauge dimension=\{\{key:'who-5',value:prior.score,min:0,max:100,direction:'higher-reported-resource'/)
+ assert.match(ui,/if\(value===null\)return <svg/)
+})
