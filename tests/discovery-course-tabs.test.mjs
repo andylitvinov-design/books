@@ -7,14 +7,16 @@ test('owner navigation has exactly four correctly ordered localized controls',()
  for(const locale of ['ru','en','es']){
   for(const professional of [false,true]){
    const tabs=courseTabs(locale,professional)
-   assert.deepEqual(tabs.map(t=>t.id),['feed','results','tests','analysis'])
+   assert.deepEqual(tabs.map(t=>t.id),['feed','tests','results','analysis'])
    assert.equal(new Set(tabs.map(t=>t.label)).size,4)
    assert.ok(tabs.every(t=>t.label.length))
   }
   assert.equal(COURSE_TAB_COPY[locale].analysisSteps.length,3)
  }
- assert.deepEqual(courseTabs('ru').map(t=>t.label),['Самопознание','Результаты','Про тесты','Про анализ'])
+ assert.deepEqual(courseTabs('ru').map(t=>t.label),['Описание','Тесты','Результаты','Рекомендации'])
  assert.deepEqual(courseTabs('ru',true),courseTabs('ru',false))
+ assert.deepEqual(courseTabs('en').map(t=>t.label),['Description','Tests','Results','Recommendations'])
+ assert.deepEqual(courseTabs('es').map(t=>t.label),['Descripción','Pruebas','Resultados','Recomendaciones'])
 })
 test('both canonical course hubs use real tab panels without changing assessment links',()=>{
  const self=read('components/app/personality-assessment-v13-hub.jsx')

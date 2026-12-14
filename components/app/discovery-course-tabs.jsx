@@ -1,8 +1,8 @@
 'use client'
-import {BarChart3,BookOpen,ClipboardList,Layers} from 'lucide-react'
+import {BarChart3,BookOpen,ClipboardList,Lightbulb} from 'lucide-react'
 import {COURSE_TAB_COPY,courseTabs,courseChoices,discoveryCourseHref} from '@/lib/app/discovery-course-tabs.mjs'
 import pathStyles from './personality-v13-path.module.css'
-const ICONS={feed:Layers,results:BarChart3,tests:ClipboardList,analysis:BookOpen}
+const ICONS={feed:BookOpen,tests:ClipboardList,results:BarChart3,analysis:Lightbulb}
 export function CourseTabs({locale,courseId,tab,onSelect,label,disabled=false}){
  const t=COURSE_TAB_COPY[locale]||COURSE_TAB_COPY.en
  return <nav className={pathStyles.tabs} data-discovery-course-tabs data-active-tab={tab} aria-label={label} lang={locale}>
