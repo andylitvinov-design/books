@@ -9,7 +9,7 @@ import {getCoachCourseLaunch,coachCourseLaunchHref,normalizeLaunchCoach,courseLa
 import {coachGreetingIntent,projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry,projectPrimarySessionProgress} from '../lib/coach-course-session-progress.mjs'
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
-import {greetingSwipeDirection,greetingFeedSwipeDirection,greetingFeedWheelDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
+import {greetingSwipeDirection,greetingFeedSwipeDirection,greetingFeedWheelDirection,greetingCoachNeighbor,greetingPortraitNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
 import {coachPresentationHref,coachPresentationFormat,coachProfileHref,coachPresentationFormatForSource,resolveCoachPresentationFormat} from '../lib/coaching/coach-profile-navigation.mjs'
 import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 import {safePageAuthReturnPath,pageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
@@ -1126,10 +1126,10 @@ test('filtered portrait switch follows actual category roster, carries mode, and
   [['merlin','sofia'],null,null,true],
  ]){
   const events=[]
-  const scope={URL,canSwitch:true,portraitFeed:true,categoryRoster:(category,mode)=>{assert.equal(category,'love');assert.equal(mode,'coach');return ids},
+  const scope={URL,canSwitch:true,portraitFeed:true,categoryRoster:(category,mode)=>{assert.equal(category,'love');return mode==='coach'?ids:[]},
    chosen:ref(false),switching:ref(false),gate:{busy:false},categoryDialog:ref({open:drawerOpen}),
    practice:{mode:'coach',category:'love',nextHref:(href,id,mode,category)=>{events.push('practice-stop');assert.equal(mode,'coach');assert.equal(category,'love');return href+'#coach-category:'+category}},
-   PUBLIC_COACH_RAIL_IDS:['merlin','mira','sofia'],personaId:'merlin',lang:'ru',greetingCoachNeighbor,
+   PUBLIC_COACH_RAIL_IDS:['merlin','mira','sofia'],personaId:'merlin',lang:'ru',greetingCoachNeighbor,greetingPortraitNeighbor,
    coachSessionHref:(lang,id)=>'/'+lang+'/coaching/sessions?coach='+id,clarityCoachHref:href=>href,
    clarityDay:null,courseRunId:null,goalTopic:null,businessLesson:null,businessRunId:null,
    touchOrigin:ref(null),shortGreetingReveal:ref(null),clearTimeout:()=>{},audioRun:ref(0),
@@ -1141,5 +1141,60 @@ test('filtered portrait switch follows actual category roster, carries mode, and
   }
   run(scope,1,target,'coach','love')
   assert.deepEqual(events,expected?['detach','cancel','practice-stop','/ru/coaching/sessions?coach='+expected+'&coachFormat=life-coaching#coach-category:love']:[])
+ }
+})
+
+test('portrait sequence traverses all coaches then published practices, in both directions',()=>{
+ const coaches=['merlin','harry','mira','sofia','alex'],videos=['merlin','mira','sofia']
+ const items=[...coaches.map(id=>({id,mode:'coach'})),...videos.map(id=>({id,mode:'practice'}))]
+ for(const [i,item] of items.entries()){
+  assert.deepEqual(greetingPortraitNeighbor(coaches,videos,item.id,item.mode,1),items[(i+1)%items.length])
+  assert.deepEqual(greetingPortraitNeighbor(coaches,videos,item.id,item.mode,-1),items[(i+items.length-1)%items.length])
+ }
+ assert.deepEqual(greetingPortraitNeighbor(coaches,[],'alex','coach',1),{id:'merlin',mode:'coach'})
+ assert.deepEqual(greetingPortraitNeighbor([],videos,'sofia','practice',1),{id:'merlin',mode:'practice'})
+ assert.equal(greetingPortraitNeighbor(['mira'],[],'mira','coach',1),null)
+ assert.equal(greetingPortraitNeighbor(coaches,videos,'missing','coach',1),null)
+ assert.equal(greetingPortraitNeighbor(coaches,videos,'merlin','coach',0),null)
+ assert.deepEqual(greetingPortraitNeighbor(['mira'],['mira'],'mira','coach',1),{id:'mira',mode:'practice'})
+ assert.deepEqual(greetingPortraitNeighbor(['mira'],['mira'],'mira','practice',1),{id:'mira',mode:'coach'})
+})
+
+test('portrait boundary switches public URL mode, or in-place for the same coach',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const source=greeting.slice(greeting.indexOf(' function switchCoach('),greeting.indexOf(' function beginSwipe('))
+ const run=Function('scope','direction','with(scope){'+source+';switchCoach(direction)}')
+ const ref=current=>({current})
+ for(const [personaId,mode,direction,coachIds,practiceIds,expected] of [
+  ['alex','coach',1,['merlin','alex'],['merlin','mira'],['merlin','practice']],
+  ['mira','practice',1,['merlin','alex'],['merlin','mira'],['merlin','coach']],
+  ['merlin','coach',-1,['merlin','alex'],['merlin','mira'],['mira','practice']],
+  ['merlin','practice',-1,['merlin','alex'],['merlin','mira'],['alex','coach']],
+  ['mira','coach',1,['mira'],['mira'],['mira','practice']],
+  ['mira','practice',1,['mira'],['mira'],['mira','coach']],
+ ]){
+  const events=[]
+  const scope={URL,canSwitch:true,portraitFeed:true,categoryRoster:(category,selected)=>{assert.equal(category,'relax');return selected==='coach'?coachIds:practiceIds},
+   chosen:ref(false),switching:ref(false),gate:{busy:false},categoryDialog:ref(null),
+   practice:{mode,category:'relax',choose:next=>events.push(['mode',next]),nextHref:(href,id,next,category)=>{events.push(['route',id,next,category]);return href}},
+   PUBLIC_COACH_RAIL_IDS:coachIds,personaId,lang:'ru',greetingCoachNeighbor,greetingPortraitNeighbor,
+   coachSessionHref:(lang,id)=>'/'+lang+'/coaching/sessions?coach='+id,clarityCoachHref:href=>href,
+   clarityDay:null,courseRunId:null,goalTopic:null,businessLesson:null,businessRunId:null,
+   touchOrigin:ref(null),shortGreetingReveal:ref(null),clearTimeout:()=>{},audioRun:ref(0),
+   detachAudio:ref(()=>events.push('detach')),player:ref({cancel:()=>events.push('cancel')}),
+   setGreetingStarted:()=>{},setPhase:()=>{},setError:()=>{},setAudioActive:()=>{},
+   stopPortraitGreeting:()=>events.push('stop'),flushSync:fn=>fn(),
+   window:{location:{origin:'https://example.test'}},expressIntent:null,quickLanding:true,catalogIntroEntry:false,
+   coachPresentationHref,selectedPresentationFormat:null,
+   router:{push:href=>events.push(href)}
+  }
+  run(scope,direction)
+  if(expected[0]===personaId){
+   assert.deepEqual(events,['stop',['mode',expected[1]]])
+   assert.equal(scope.switching.current,false)
+  }else{
+   assert.deepEqual(events,['detach','cancel',['route',expected[0],expected[1],'relax'],'/ru/coaching/sessions?coach='+expected[0]])
+   assert.equal(scope.switching.current,true)
+  }
  }
 })

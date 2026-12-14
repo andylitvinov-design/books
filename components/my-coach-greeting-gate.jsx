@@ -33,7 +33,7 @@ import {expressRelaxCompletion,expressRelaxExercisesHref,expressRelaxSessionHref
 import {nativeMiniScenarioSupported} from '@/lib/coaching/express-relax-protocol-identity.mjs'
 import {nativeCourseSessionIds} from '@/lib/coaching/native-session-continuity.mjs'
 import {goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
-import {greetingSwipeDirection,greetingFeedSwipeDirection,greetingFeedWheelDirection,greetingCoachNeighbor} from '@/lib/coaching/coach-greeting-swipe.mjs'
+import {greetingSwipeDirection,greetingFeedSwipeDirection,greetingFeedWheelDirection,greetingCoachNeighbor,greetingPortraitNeighbor} from '@/lib/coaching/coach-greeting-swipe.mjs'
 import {coachIntroAudioPath,startDirectCoachIntroAudio} from '@/lib/personal-coaching/direct-coach-intro-audio.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {MyCoachSettingsDialog} from './my-coach-dialogue-skills'
@@ -312,10 +312,11 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const categoryDialog=useRef(null),categoryTrigger=useRef(null)
  const [categoryOpen,setCategoryOpen]=useState(false)
  const categoryRoster=(category=practice.category,mode=practice.mode)=>coachCategoryRoster(mode==='practice'?PUBLIC_COACH_RAIL_IDS.filter(id=>coachPracticeVideos(lang,id).length):PUBLIC_COACH_RAIL_IDS,category,mode,{persona:getCoachPersona,tracks:id=>coachPracticeVideos(lang,id),magic:{tarot:STANDARD_SCENARIO_GROUP.sessions.some(row=>row.slug==='tarot_session'),egyptian:STANDARD_PROGRAM_GROUPS.some(row=>['egyptian_magic','egyptian_practices'].includes(row.slug.replace(/-/g,'_')))}})
- const feedIds=portraitFeed?categoryRoster():PUBLIC_COACH_RAIL_IDS
+ const feedRosters=portraitFeed?{coach:categoryRoster(practice.category,'coach'),practice:categoryRoster(practice.category,'practice')}:null
+ const feedIds=feedRosters?feedRosters[practice.mode]:PUBLIC_COACH_RAIL_IDS
  const feedEmpty=portraitFeed&&!feedIds.includes(personaId)
  const reel=carmenFeedReel({locale:pageLocale,coachId:personaId,portraitFeed,practiceMode,feedEmpty})
- const feedCanSwitch=canSwitch&&(!portraitFeed||feedIds.length>1&&!feedEmpty)
+ const feedCanSwitch=canSwitch&&(!portraitFeed||!feedEmpty&&feedRosters.coach.length+feedRosters.practice.length>1)
  const feedText=({ru:{coach:'Коуч',practice:'Практика',title:'Медитация',play:'Начать практику',pause:'Пауза',loading:'Загрузка аудио…',blocked:'Нажмите Play, чтобы начать.',unavailable:'Запись ещё недоступна. Можно повторить или прочитать практику.',textOnly:'Запись пока не опубликована.',read:'Текст практики'},en:{coach:'Coach',practice:'Practice',title:'Meditation',play:'Play practice',pause:'Pause',loading:'Loading audio…',blocked:'Tap Play to begin.',unavailable:'Recording unavailable. Retry or read the practice.',textOnly:'Recording not yet published.',read:'Read practice'},es:{coach:'Coach',practice:'Práctica',title:'Meditación',play:'Reproducir práctica',pause:'Pausa',loading:'Cargando audio…',blocked:'Pulsa Play para comenzar.',unavailable:'Grabación no disponible. Reintenta o lee la práctica.',textOnly:'Grabación aún no publicada.',read:'Leer práctica'}})[lang]
  useEffect(()=>{if(settingsOpen&&practiceMode)practice.stop()},[settingsOpen,practiceMode,practice.stop])
  const launchIntent=coachGreetingIntent({program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic:quickLanding?null:restoredTopic,accountSaving,lookup:courseLookup})
@@ -589,7 +590,16 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  function switchCoach(direction,targetId=null,nextMode=practice.mode,nextCategory=practice.category){
    if(!canSwitch||chosen.current||switching.current||gate.busy||categoryDialog.current?.open)return
    const roster=portraitFeed?categoryRoster(nextCategory,nextMode):PUBLIC_COACH_RAIL_IDS
-   const nextId=targetId&&portraitFeed?(roster.includes(targetId)&&targetId!==personaId?targetId:null):greetingCoachNeighbor(roster,personaId,direction)
+   const neighbor=portraitFeed&&!targetId?greetingPortraitNeighbor(categoryRoster(nextCategory,'coach'),categoryRoster(nextCategory,'practice'),personaId,nextMode,direction):null
+   const nextId=portraitFeed?(targetId?(roster.includes(targetId)&&targetId!==personaId?targetId:null):neighbor?.id):greetingCoachNeighbor(roster,personaId,direction)
+   if(neighbor)nextMode=neighbor.mode
+   // A one-coach filter can cross into the same coach's practice without a route remount.
+   if(portraitFeed&&nextId===personaId&&nextMode!==practice.mode){
+     touchOrigin.current=null
+     stopPortraitGreeting()
+     flushSync(()=>practice.choose(nextMode))
+     return
+   }
    const href=nextId&&clarityCoachHref(coachSessionHref(lang,nextId),clarityDay,courseRunId)
    if(!href)return
    switching.current=true
