@@ -1,15 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {RESOURCE_TABS,ALCHEMY_TABS,DEFAULT_RESOURCE_TAB,DEFAULT_ALCHEMY_TRACK,TALISMAN_COPY,TEMPLE_PANELS} from '../lib/app/resources-menu.mjs'
+import {RESOURCE_TABS,ALCHEMY_TABS,DEFAULT_RESOURCE_TAB,DEFAULT_ALCHEMY_TRACK,TALISMAN_COPY,TEMPLE_PANELS,ENERGY_CORRECTION_COPY} from '../lib/app/resources-menu.mjs'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('Resources have exactly three ordered tabs, four localized Alchemy tracks and three temple panels',()=>{
   assert.deepEqual(RESOURCE_TABS.map(t=>t.id),['advanced','dreams','pro'])
-  assert.deepEqual(RESOURCE_TABS.map(t=>t.title.ru),['Алхимия','Сновидения','Храм'])
+  assert.deepEqual(RESOURCE_TABS.map(t=>t.title.ru),['Алхимия','Терапия','Храм'])
   assert.deepEqual(ALCHEMY_TABS.map(t=>t.id),['about','wu-xing','personality','goal'])
   assert.deepEqual(ALCHEMY_TABS.map(t=>t.title.ru),['О методе','Здоровье','Душа','Цели'])
   assert.deepEqual(TEMPLE_PANELS.map(t=>t.id),['initiations','love','talismans'])
+  assert.deepEqual(TEMPLE_PANELS.map(t=>t.title.ru),['Инициации','Мистерии любви','Энергокоррекция'])
+  assert.deepEqual(RESOURCE_TABS.map(t=>t.title.en),['Alchemy','Therapy','Temple'])
+  assert.deepEqual(TEMPLE_PANELS.map(t=>t.title.en),['Initiations','Love Mysteries','Energy Correction'])
   assert.equal(DEFAULT_ALCHEMY_TRACK,'about')
   assert.ok(RESOURCE_TABS.some(t=>t.id===DEFAULT_RESOURCE_TAB))
   assert.ok(ALCHEMY_TABS.some(t=>t.id===DEFAULT_ALCHEMY_TRACK))
@@ -17,6 +20,8 @@ test('Resources have exactly three ordered tabs, four localized Alchemy tracks a
     for(const item of [...RESOURCE_TABS,...TEMPLE_PANELS])assert.ok(item.title[lang].trim())
     for(const item of ALCHEMY_TABS)for(const key of ['title','heading','intro'])assert.ok(item[key][lang].trim())
     assert.ok(TALISMAN_COPY[lang].title.trim()&&TALISMAN_COPY[lang].intro.trim())
+    assert.equal(ENERGY_CORRECTION_COPY[lang].title,TEMPLE_PANELS[2].title[lang])
+    for(const value of Object.values(ENERGY_CORRECTION_COPY[lang]))assert.ok(value.trim())
   }
 })
 test('public Resources reuses temple, filtered original program and the real talisman catalog',()=>{
@@ -29,6 +34,9 @@ test('public Resources reuses temple, filtered original program and the real tal
   assert.ok(dashboard.includes('data-temple-tradition-tabs'))
   assert.ok(dashboard.includes("<PotentialProgram locale={selected} track={alchemyActive&&alchemyTrack!=='about'?alchemyTrack:undefined}/>"))
   assert.ok(dashboard.includes('<ResourcesTalismanCatalog locale={selected}/>'))
+  assert.ok(dashboard.includes("href={'/'+selected+'/services/remote-energy-support'} prefetch={false} data-resources-reiki-book"))
+  assert.ok(dashboard.includes('href={reikiLandingPath(selected)} prefetch={false} data-resources-reiki-learn'))
+  assert.ok(dashboard.indexOf('data-resources-reiki-book')<dashboard.indexOf('<ResourcesTalismanCatalog locale={selected}/>'))
   assert.ok(dashboard.includes("templePanel==='talismans'"))
   assert.ok(dashboard.includes('data-temple-panel-tabs'))
   assert.ok(dashboard.includes('dreamsActive?<ImageryTherapySlides'))

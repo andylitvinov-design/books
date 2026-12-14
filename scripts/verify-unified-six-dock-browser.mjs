@@ -775,7 +775,7 @@ try{
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
  const resources=page.locator("[data-resources-menu]");
  const resourceTabs=resources.locator("[data-goal-format-tabs]");
- await expect(resourceTabs.locator("button strong")).toHaveText(["Алхимия","Сновидения","Храм"]);
+ await expect(resourceTabs.locator("button strong")).toHaveText(["Алхимия","Терапия","Храм"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
  await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), {timeout:30000}).toBe(true);
  const alchemy=resourceTabs.locator('[data-goal-format-tab="advanced"]');
@@ -804,6 +804,9 @@ try{
  const talismans=resources.locator('[data-temple-panel-tab="talismans"]');
  await talismans.click();
  await expect(talismans).toHaveAttribute("aria-pressed","true");
+ await expect(talismans).toHaveText("Энергокоррекция");
+ await expect(resources.locator("[data-resources-reiki-book]")).toHaveAttribute("href","/ru/services/remote-energy-support");
+ await expect(resources.locator("[data-resources-reiki-learn]")).toHaveAttribute("href","/ru/academy/principles-of-energywork");
  await expect(resources.locator("[data-resources-talisman-panel] [data-tao-talisman-order]").first()).toBeVisible();
  await resources.locator('[data-temple-panel-tab="initiations"]').click();
  await expect(initiations).toHaveAttribute("aria-pressed","true");

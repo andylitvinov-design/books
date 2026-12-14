@@ -9,7 +9,7 @@ import AuthorApproachIntro from './author-approach-intro'
 import {APPROACH_HEROES} from '@/lib/app/author-approaches.mjs'
 import TempleMysteriesLanding from './temple-mysteries-landing'
 import { TEMPLE_MYSTERIES, TEMPLE_TRADITIONS } from '@/lib/app/temple-mysteries.mjs'
-import { RESOURCE_TABS, ALCHEMY_TABS, DEFAULT_RESOURCE_TAB, DEFAULT_ALCHEMY_TRACK, TALISMAN_COPY, TEMPLE_PANELS } from '@/lib/app/resources-menu.mjs'
+import { RESOURCE_TABS, ALCHEMY_TABS, DEFAULT_RESOURCE_TAB, DEFAULT_ALCHEMY_TRACK, TALISMAN_COPY, TEMPLE_PANELS, ENERGY_CORRECTION_COPY } from '@/lib/app/resources-menu.mjs'
 import { PotentialProgram, potentialProgramCopy } from '@/components/potential-program'
 import { personalServiceCopy, personalServiceImages, servicePageShared } from '@/data/personal-service-pages'
 import dynamic from 'next/dynamic'
@@ -550,9 +550,16 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       </Link>}
     </section>}
     {section === 'goals' && (talismanActive ? <section className={styles.resourcesTalisman} data-resources-talisman-panel aria-labelledby="resources-talisman-title">
-      <header><Gem size={28} aria-hidden="true"/><h1 id="resources-talisman-title">{TALISMAN_COPY[selected].title}</h1><p>{TALISMAN_COPY[selected].intro}</p><ProfileProgramRequest locale={selected} program="goal" option={TALISMAN_COPY[selected].title} detailsOnly/></header>
+      <header><Sparkles size={28} aria-hidden="true"/><h1 id="resources-talisman-title">{ENERGY_CORRECTION_COPY[selected].title}</h1><p>{ENERGY_CORRECTION_COPY[selected].intro}</p><ProfileProgramRequest locale={selected} program="goal" option={ENERGY_CORRECTION_COPY[selected].title} detailsOnly/></header>
+      <section className={styles.expressOverview} data-resources-reiki aria-labelledby="resources-reiki-title">
+        <h2 id="resources-reiki-title">{ENERGY_CORRECTION_COPY[selected].reiki}</h2>
+        <p>{ENERGY_CORRECTION_COPY[selected].reikiIntro}</p>
+        <Link className={styles.profileInsight} href={'/'+selected+'/services/remote-energy-support'} prefetch={false} data-resources-reiki-book><Sparkles size={23} aria-hidden="true"/>{ENERGY_CORRECTION_COPY[selected].book}<ArrowRight size={19} aria-hidden="true"/></Link>
+        <Link className={styles.profileInsight} href={reikiLandingPath(selected)} prefetch={false} data-resources-reiki-learn><BookOpen size={23} aria-hidden="true"/>{ENERGY_CORRECTION_COPY[selected].learn}<ArrowRight size={19} aria-hidden="true"/></Link>
+      </section>
       <AuthorApproachIntro approach="talisman" locale={selected}/>
       <Link className={styles.profileInsight} href={'/'+selected+'/business?tab=personal-goal&tradition=talisman'} prefetch={false} data-goal-talisman-program><Gem size={23} aria-hidden="true"/>{{en:'Talismans for your personal goal',ru:'Талисманы для вашей личной цели',es:'Talismanes para tu meta personal'}[selected]}<ArrowRight size={19} aria-hidden="true"/></Link>
+      <h2>{TALISMAN_COPY[selected].title}</h2><p>{TALISMAN_COPY[selected].intro}</p>
       <ResourcesTalismanCatalog locale={selected}/>
     </section> : <ProfileGoalConsole key={resourcesMenu?goalFormat+'-'+alchemyTrack+'-'+templePanel+'-'+templeTradition:undefined} locale={selected} root={root} accountId={accountId}
       approachHero={approach} presentation={presentation}

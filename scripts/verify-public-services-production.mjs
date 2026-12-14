@@ -47,9 +47,9 @@ const localesFor = (locales, offset = 0) => shard === "all"
   ? locales : locales.filter((_, index) => (index + offset) % 2 === Number(shard));
 const includesShard = id => shard === "all" || shard === id;
 const resourcesTabsCopy = {
-  en: {primary:["Alchemy", "Dreams", "Temple"], alchemy:["About", "Health", "Soul", "Goals"]},
-  ru: {primary:["Алхимия", "Сновидения", "Храм"], alchemy:["О методе", "Здоровье", "Душа", "Цели"]},
-  es: {primary:["Alquimia", "Sueños", "Templo"], alchemy:["Acerca de", "Salud", "Alma", "Metas"]},
+  en: {primary:["Alchemy", "Therapy", "Temple"], alchemy:["About", "Health", "Soul", "Goals"], temple:["Initiations", "Love Mysteries", "Energy Correction"]},
+  ru: {primary:["Алхимия", "Терапия", "Храм"], alchemy:["О методе", "Здоровье", "Душа", "Цели"], temple:["Инициации", "Мистерии любви", "Энергокоррекция"]},
+  es: {primary:["Alquimia", "Terapia", "Templo"], alchemy:["Acerca de", "Salud", "Alma", "Metas"], temple:["Iniciaciones", "Misterios de amor", "Corrección energética"]},
 };
 
 // Passive evidence for the existing native Shamanica journey. This observer
@@ -752,7 +752,7 @@ try {
       await assertViewport(page,locale+"/resources-dreams/"+width);
       await selectResourceTab("pro");
       const templePanels=programs.locator("[data-temple-panel-tabs]");
-      await expect(templePanels.locator("button")).toHaveCount(3);
+      await expect(templePanels.locator("button")).toHaveText(resourcesTabsCopy[locale].temple);
       await templePanels.locator('[data-temple-panel-tab="love"]').click();
       await expect(programs.locator('[data-author-approach="love"]')).toBeVisible();
       await expect(programs.locator("[data-love-constellations-method]")).toHaveAttribute("href","/"+locale+"/services/systemic-constellations");
@@ -760,6 +760,10 @@ try {
       await assertViewport(page,locale+"/resources-love/"+width);
       await templePanels.locator('[data-temple-panel-tab="talismans"]').click();
       await expect(programs.locator('[data-author-approach="talisman"]')).toBeVisible();
+      await expect(programs.locator('[data-resources-talisman-panel] h1')).toHaveText(resourcesTabsCopy[locale].temple[2]);
+      await expect(programs.locator('[data-resources-reiki-book]')).toBeVisible();
+      await expect(programs.locator('[data-resources-reiki-book]')).toHaveAttribute("href","/"+locale+"/services/remote-energy-support");
+      await expect(programs.locator('[data-resources-reiki-learn]')).toHaveAttribute("href","/"+locale+"/academy/principles-of-energywork");
       const talismans=programs.locator("[data-resources-talisman-panel] [data-taoist-talisman-catalog]");
       await expect(talismans).toBeVisible();
       await expect(talismans.locator("[data-tao-talisman-order]").first()).toBeVisible();
