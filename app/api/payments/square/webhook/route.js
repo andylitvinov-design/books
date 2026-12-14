@@ -9,6 +9,7 @@ import {
 import { squareCartService } from '@/lib/commerce/square-cart-service'
 import { walletSettings } from '@/lib/wallet/model'
 import { createWalletService } from '@/lib/wallet/service'
+import { coachPackWebhook } from '@/lib/app/coach-video-commerce-store'
 
 export const runtime = 'nodejs'
 export const preferredRegion = 'yul1'
@@ -55,7 +56,7 @@ export async function POST(request) {
     const config = getAppConfig()
     if (servicesSquare.enabled) {
       const result = await squareCartService(config, servicesSquare).verifiedWebhookEvent(event, paymentId)
-      if (result.handled)
+      if (result.handled || await coachPackWebhook(config, servicesSquare, paymentId))
         return NextResponse.json({ received: true, handled: true }, { headers: PRIVATE_HEADERS })
     }
     const wallet = walletSettings()

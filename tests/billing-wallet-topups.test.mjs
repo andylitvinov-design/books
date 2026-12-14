@@ -146,6 +146,8 @@ test('wallet checkout remains resumable and both payment methods are visible wit
   assert.match(webhook, /servicesSquare.enabled/)
   assert.match(webhook, /walletSquare.enabled/)
   assert.match(webhook, /squareWebhookValid/)
+  assert.match(webhook, /if \(servicesSquare\.enabled\) \{[\s\S]*?coachPackWebhook\(config, servicesSquare, paymentId\)[\s\S]*?const wallet = walletSettings\(\)/)
+  assert.match(webhook, /squareApiRequest\(walletSquare, 'GET', '\/v2\/payments\/' \+ paymentId\)/)
   const admin = file('components/wallet/wallet-review.jsx')
   assert.match(admin, /proof.transactionId/)
   assert.match(admin, /proof.amount/)

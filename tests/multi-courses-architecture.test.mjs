@@ -34,3 +34,9 @@ test('five-tab Profile and quest navigation remains present with concise Courses
  assert.match(menu,/id: 'course', label: locale === 'ru' \? 'Курсы' : 'Courses'/);assert.match(menu,/page === 'portrait'/);assert.match(menu,/nav\.map\(/)
  assert.match(daily,/CourseQuestMap/);assert.match(daily,/CourseSlidePlayer/);assert.match(daily,/'X-HH-Account-ID':accountId/)
 })
+
+// Modular discovery courses run in the existing required application test suite.
+import './discovery-course-engine.test.mjs'
+import './discovery-course-state.test.mjs'
+import './discovery-course-revisions.test.mjs'
+import './discovery-course-profile.test.mjs'
