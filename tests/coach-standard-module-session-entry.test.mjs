@@ -174,3 +174,19 @@ test('Chat discloses mic and training before the button and cannot use a hidden 
  doc.visibilityState='hidden'
  assert.equal(standardVoiceNoticeVisible(notice),false)
 })
+
+test('a slow draft lookup keeps the module Chat gesture on the current portrait',()=>{
+ const source=gate.split('const moduleLookupPending=')[1].split('\n const quickTitle=')[0]
+ const pending=new Function('standardScenarioTopic','quickSession','accountSaving','accountId','goalTopic','clarityDay','courseRunId','businessRunId','initialBusinessCourseId','resumeBusy','resumeLookupReady','resumeError','return '+source)
+ assert.match(gate,/data-coach-profile-chat[^>]*disabled=\{!quickHref\|\|moduleLookupPending\|\|entryPending/)
+ for(const session of STANDARD_SCENARIO_TOPICS){
+  const waiting=(busy,ready,error=false,owner='a',bound=null)=>pending(standardScenarioTopic,session,Boolean(owner),owner,null,null,bound,null,null,busy,ready,error)
+  assert.equal(waiting(false,false),true)
+  assert.equal(waiting(true,true),true)
+  assert.equal(waiting(false,true),false)
+  assert.equal(waiting(false,false,true),false)
+  assert.equal(waiting(false,false,false,null),false)
+  assert.equal(waiting(false,false,false,'a','bound'),false)
+ }
+ assert.equal(pending(standardScenarioTopic,null,true,'a',null,null,null,null,null,true,false,false),false)
+})
