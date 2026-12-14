@@ -2381,24 +2381,3 @@
   display:grid;place-items:center;min-height:44px;min-width:44px;border-radius:24px;background:#113b32d9;color:white;
   border:1px solid #ffffff70;padding:6px 11px;font:inherit;cursor:pointer;pointer-events:auto
 }
-.root[data-standard-call] [data-coach-call-dock]>[data-my-coach-voice]{display:contents}
-.root[data-standard-call] [data-coach-call-dock] :is([data-my-coach-voice]>button,[data-coach-standard-text-fallback]){
-  grid-area:1/3;display:grid;place-items:center;justify-self:center;box-sizing:border-box;width:min(60px,100%);aspect-ratio:1;
-  padding:0;min-height:44px;background:linear-gradient(145deg,#28b58a,#006e50);border:2px solid #d2ffea;
-  color:white;border-radius:50%;box-shadow:0 0 0 4px #79d7ab44;cursor:pointer;font:650 12px system-ui
-}
-.root[data-standard-call] [data-coach-call-dock] [data-my-coach-voice]>button>span,
-.root[data-standard-call] [data-coach-call-dock] [data-my-coach-voice]>button>svg:not(:first-child){display:none}
-.root[data-standard-call] [data-coach-call-dock] [data-my-coach-voice]>[role=status]{
-  grid-area:2/2/3/5;text-align:center;color:white;font:650 12px/1.25 system-ui;overflow-wrap:anywhere;margin:0
-}
-.root[data-standard-call] [data-coach-call-dock]:has([data-my-coach-voice]>p[role=status]) [data-coach-dock-label]{display:none}
-.root[data-standard-call] [data-coach-call-dock] [data-my-coach-voice]>p[role=status]{grid-column:1/-1}
-
-.root[data-standard-call] [data-coach-call-dock]:has([data-my-coach-voice]>[role=status]) [data-module-status]{display:none}
-.root[data-standard-call] [data-coach-call-dock] [data-my-coach-voice]>button>svg:first-child{width:27px;height:27px}
-.root[data-standard-call] [data-coach-call-dock] [data-my-coach-voice='loading']>button>svg:first-child{animation:moduleConnecting 1.2s linear infinite}
-@keyframes moduleConnecting{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){
-  .root[data-standard-call] [data-coach-call-dock] [data-my-coach-voice='loading']>button>svg:first-child{animation:none}
-}

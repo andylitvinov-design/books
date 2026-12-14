@@ -1,3 +1,4 @@
+import { isExpressAnalysisDocument } from '../lib/coaching/express-analysis-document.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -13,7 +14,7 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
   const listeners = new Map(), navigationListeners = new Map(), documentListeners = new Map();
   const replacements = [], assignments = [], effects = [];
   let url = new URL(path, 'https://example.test');
-  const location = { get href() { return url.href; }, get pathname() { return url.pathname; }, get origin() { return url.origin; }, replace(value) { replacements.push(value); }, assign(value) { assignments.push(value); } };
+  const location = { get href() { return url.href; }, get pathname() { return url.pathname; }, get search() { return url.search; }, get origin() { return url.origin; }, replace(value) { replacements.push(value); }, assign(value) { assignments.push(value); } };
   const history = Object.freeze({ state: Object.freeze({ __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: Object.freeze(['original-next-tree']) }), pushState() {}, replaceState() {} });
   const nativePush = history.pushState, nativeReplace = history.replaceState, nativeState = history.state;
   const window = {
@@ -26,9 +27,9 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
   class Element { closest() { return this; } }
   runInNewContext(CSP_PREHYDRATION_SCRIPT, { window, document });
   const ownsCurrentEntry = window.__hhOwnsHistoryEntry;
-  const modules = { react: { useEffect(fn) { effects.push(fn); }, useRef(value) { return { current: value }; } }, 'next/navigation': { usePathname: () => path }, '@/lib/native/client': { isNativePsiAlchemy: () => false }, '@/lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin(pilotOrigin ? 'true' : '', pilotOrigin) }, '@/lib/coaching/carmen-diaries-media.mjs': { carmenDiariesProfilePath } };
+  const modules = { '@/lib/coaching/express-analysis-document.mjs': { isExpressAnalysisDocument }, react: { useEffect(fn) { effects.push(fn); }, useRef(value) { return { current: value }; } }, 'next/navigation': { usePathname: () => path }, '@/lib/native/client': { isNativePsiAlchemy: () => false }, '@/lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin(pilotOrigin ? 'true' : '', pilotOrigin) }, '@/lib/coaching/carmen-diaries-media.mjs': { carmenDiariesProfilePath } };
   const exports = {};
-  runInNewContext(compiled, { exports, window, document, URL, Element, require(name) { assert.ok(Object.hasOwn(modules, name), name); return modules[name]; } });
+  runInNewContext(compiled, { exports, window, document, URL, URLSearchParams, Element, require(name) { assert.ok(Object.hasOwn(modules, name), name); return modules[name]; } });
   exports.CspNavigationBoundary();
   let cleanups = effects.map(effect => effect());
   function emit(type, extras = {}) {
@@ -329,4 +330,28 @@ test('two rapid foreign history traversals preserve the original owned URL and r
   assert.equal(f.ownsCurrentEntry(), true);
   assert.equal(f.window.__hhOptionalReadsDeparting, false);
   f.assertNextUnchanged();
+});
+
+test('private Express intake stays mounted for Dion, including OAuth and protocol returns', () => {
+  for (const lang of ['en', 'ru', 'es']) {
+    const root = '/' + lang + '/coaching/intake';
+    for (const suffix of ['?express=1&coach=dion', '?coach=dion&express=1&hh_resume=my-coach-action',
+      '/?express=1&coach=dion&attempt=12345678-1234-4234-8234-123456789abc']) {
+      const path = root + suffix;
+      const intake = fixture({ path, cspClass: 'private' });
+      intake.remountEffects();
+      intake.emit('pageshow', { persisted: true });
+      assert.deepEqual(intake.replacements, [], 'hydrating an Express URL must never reload itself');
+      assert.equal(intake.click(root).defaultPrevented, true);
+      assert.deepEqual(intake.assignments, ['https://example.test' + root]);
+      const catalog = fixture({ path: '/' + lang + '/coaching/sessions?coach=dion' });
+      assert.equal(catalog.click(path).defaultPrevented, true);
+      assert.deepEqual(catalog.assignments, ['https://example.test' + path]);
+    }
+    for (const suffix of ['', '?express=0', '?express=1&express=1']) {
+      const other = fixture({ path: root + suffix });
+      assert.deepEqual(other.replacements, []);
+      assert.equal(other.click(root + '?express=1&coach=dion').defaultPrevented, true);
+    }
+  }
 });

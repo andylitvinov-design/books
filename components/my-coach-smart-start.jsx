@@ -1,9 +1,11 @@
 'use client'
 import {forwardRef,useEffect,useId,useImperativeHandle,useRef,useState} from 'react'
 import MyCoachSmartGuide,{smartGuideLabels} from './my-coach-smart-guide'
-import {ArrowLeft,ChevronRight} from 'lucide-react'
+import {ChevronRight,ListChecks,UserRound} from 'lucide-react'
+import CoachCallPortrait,{CoachCallPanel} from './coach-call-portrait'
+import NativeSessionTypePicker from './native-session-type-picker'
 import MyCoachMotionMedia from './my-coach-motion-media'
-import {smartStartCopy,smartStartHistory,smartStartRankedOptions,smartStartTextSelection} from '@/lib/coaching/scenario-modules/smart-start.mjs'
+import {SMART_START_DESCRIPTOR,smartStartCopy,smartStartHistory,smartStartRankedOptions,smartStartTextSelection} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-public.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {expressRelaxSessionHref,expressRelaxExercisesHref} from '@/lib/coaching/express-relax-completion.mjs'
@@ -48,6 +50,8 @@ const words={
 export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,onDismiss,onNavigate},ref){
  const w=words[lang]||words.en,c=smartStartCopy(lang),heading=useId()
  const voiceAvailable=Boolean(accountId&&voiceStartNotice)
+ const [expanded,setExpanded]=useState(voiceAvailable),[portrait,setPortrait]=useState(true)
+ const wave=useRef(null)
  const [guide,setGuide]=useState(()=>voiceAvailable?'voice':null)
  const guideRef=useRef(null)
  useImperativeHandle(ref,()=>({start:trusted=>trusted===true&&guideRef.current?.start(true)===true}))
@@ -80,7 +84,9 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
  const step=chosen?'confirm':direction==='both'?'clarify':direction?'choose':'intent'
  const title=useRef(null),submitting=useRef(false)
  useEffect(()=>{
+   if(guide==='voice')return
    title.current?.focus({preventScroll:true})
+   if(step==='confirm')title.current?.scrollIntoView({block:'center'})
  },[step,guide])
  function confirm(event,startVoice=false){
    if(startVoice&&!voiceLaunch||!event.nativeEvent.isTrusted||submitting.current||!chosen?.href||chosen.credits!==0)return
@@ -88,7 +94,7 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
    if(!onNavigate(chosen.id,chosen.sessionId,event.nativeEvent.isTrusted,startVoice)){submitting.current=false;setFailed(true)}
  }
  const typedCopy=({ru:{label:'Или напишите название сессии',send:'Выбрать',unknown:'Не удалось однозначно определить формат. Выберите его из списка.',preview:'Это переход к программе; отдельные условия доступа сохраняются.'},en:{label:'Or enter a session name',send:'Choose',unknown:'The format was not recognized unambiguously. Choose from the list.',preview:'This opens the program; its independent access conditions still apply.'},es:{label:'O escribe el nombre de una sesión',send:'Elegir',unknown:'No se ha reconocido el formato de forma inequívoca. Elígelo de la lista.',preview:'Esto abre el programa; se mantienen sus condiciones de acceso.'}})[lang]||{label:'Enter a session name',send:'Choose',unknown:'Choose from the list.',preview:'The program retains its access conditions.'}
- const change=()=>{setPicked(null);setFailed(false);setTypeNotice(false);setTyped('');if(voiceAvailable&&!manualOpen){setVoicePhase('idle');setGuide('voice')}}
+ const change=()=>{setPicked(null);setFailed(false);setTypeNotice(false);setTyped('');if(voiceAvailable&&!manualOpen){setExpanded(true);setVoicePhase('idle');setGuide('voice')}}
  function submitSelection(event){
   event.preventDefault()
   const match=smartStartTextSelection(typed,lang,options)
@@ -98,19 +104,43 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
   if(match.kind==='direction'){setDirection(match.direction);setPicked(null)}
   else{setDirection('all');setPicked(options.find(row=>row.id===match.id&&row.sessionId===match.sessionId))}
  }
- return <section className={styles.smartStartSession} data-coach-smart-start-session aria-labelledby={heading}>
-   <div className={styles.nativeRehearsal} data-coach-call-dock-restored>
-    <div className={styles.nativePracticePortrait}>
-     <MyCoachMotionMedia personaId={personaId} phase={['speaking','listening','thinking'].includes(voicePhase)?voicePhase:'idle'} context="session"/>
-     <div className={styles.nativeHeroShade} aria-hidden="true"/>
-     <div className={styles.nativeHeroTop}><button type="button" className={styles.nativeHeroIcon} data-smart-start-back aria-label={fallback.back} onClick={onDismiss}><ArrowLeft size={20} aria-hidden="true"/></button></div>
-     <div className={styles.nativeHeroCopy}><h1>{name}</h1></div>
-    </div>
-   </div>
-   <div className={styles.topicHeader}><div><h2 ref={title} tabIndex={-1} id={heading}>Smart Start</h2><p>{w.free}</p></div></div>
-   <div className={styles.topicGroups} data-smart-start-step={step}>
-    {guide?<MyCoachSmartGuide ref={guideRef} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
-     onBack={()=>{setVoicePhase('idle');setManualOpen(true);setGuide(null)}} onPick={row=>{setVoicePhase('idle');setGuide(null);setDirection('all');setPicked(row)}}/>:!manualOpen&&!chosen?<div className={styles.smartGuide}>
+ const entries=options.filter(row=>row.href&&row.credits===0).map(row=>({
+   id:row.sessionId||row.id,title:row.title,duration:row.duration,href:row.href,choice:row
+ }))
+ function pick(row){
+   setExpanded(false);setVoicePhase('idle');setGuide(null);setDirection('all');setPicked(row)
+ }
+ function focusChoices(){
+   title.current?.focus();title.current?.scrollIntoView({block:'start'})
+ }
+ // Keep the transport mounted in its dock while the user opens hints.
+ function renderSession({microphone,timer,overlay,content,closing=false,connecting=false,onSelect=pick,onChat=focusChoices}){
+   const exit=()=>{if(!closing)onDismiss()}
+   return <CoachCallPanel className={styles.smartStartSession} data-coach-smart-start-session
+     data-smart-guide={guide||undefined} aria-label="Smart Start">
+    <CoachCallPortrait locale={lang} name={name} sessionName="Smart Start" programLabel={w.free}
+      expanded={expanded} setExpanded={setExpanded} portraitVisible={portrait} setPortraitVisible={setPortrait}
+      media={portrait?<MyCoachMotionMedia personaId={personaId} phase={['speaking','listening','thinking'].includes(voicePhase)?voicePhase:'idle'} context="session"/>:
+       <div className={styles.nativePortraitOff}><UserRound size={36}/></div>}
+      picker={<NativeSessionTypePicker locale={lang} personaId={personaId} currentName="Smart Start"
+        currentId={SMART_START_DESCRIPTOR.id} choices={entries} live={['speaking','listening','thinking'].includes(voicePhase)}
+        badgeClass={styles.nativeHeroBadge} disabled={closing||connecting||!entries.length}
+        onConfirm={item=>{const current=entries.find(entry=>entry.id===item.id&&entry.href===item.href);if(current)onSelect(current.choice)}}/>}
+      onBack={exit} onHangup={exit} hangupDisabled={closing} hangupLabel={guideLabels.stop}
+      openNativeChat={onChat} pending={closing||connecting} waveRef={wave} timer={timer}
+      microphone={microphone||<button type="button" className={styles.nativeCallMic} aria-label={w.chooseProgram} onClick={focusChoices}><ListChecks size={24}/></button>}>
+      {overlay}
+    </CoachCallPortrait>
+    {content&&<div className={styles.topicGroups} data-smart-start-step={step}>
+     <strong ref={title} tabIndex={-1} id={heading}>{SMART_START_DESCRIPTOR.subtitle[lang]}</strong>
+     {content}
+    </div>}
+   </CoachCallPanel>
+ }
+ return guide?<MyCoachSmartGuide ref={guideRef} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
+   renderSession={renderSession} wave={wave} onPick={pick}
+   onBack={()=>{setExpanded(false);setVoicePhase('idle');setManualOpen(true);setGuide(null)}}/>:
+   renderSession({content:!manualOpen&&!chosen?<div className={styles.smartGuide}>
       <p role="status">{fallback.unavailable}</p><button type="button" className={styles.topicChoice} data-smart-start-manual onClick={()=>setManualOpen(true)}>{fallback.manual}</button>
     </div>:<>
     <div aria-live="polite" style={{display:'grid',gap:8,minWidth:0,overflowWrap:'anywhere'}}>
@@ -123,7 +153,7 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
        {chosen.href&&chosen.kind==='session'&&<p style={{margin:0}}>{actions.clock} {c.confirm}</p>}
        {!chosen.href&&<p role="status">{chosen.status||w.unavailable}</p>}</>}
     </div>
-    {!chosen&&!direction&&accountId&&voiceStartNotice&&<button type="button" className={styles.smartStartPrimary} data-smart-voice onClick={()=>{setManualOpen(false);setGuide('voice')}}>{guideLabels.voice}</button>}
+    {!chosen&&!direction&&accountId&&voiceStartNotice&&<button type="button" className={styles.smartStartPrimary} data-smart-voice onClick={()=>{setExpanded(true);setManualOpen(false);setGuide('voice')}}>{guideLabels.voice}</button>}
     {!chosen&&!direction&&accountId&&textAvailable&&<button type="button" className={styles.topicChoice} data-smart-chat onClick={()=>setGuide('text')}>{guideLabels.ask} · Gemini</button>}
     {(step==='intent'||step==='clarify')&&(step==='intent'?['relax','goal','both','all']:['relax','goal']).map(id=><button key={id} type="button" className={styles.topicChoice} data-smart-start-direction={id} onClick={()=>{change();setDirection(id)}}><span>{w[id]}</span><ChevronRight size={18} aria-hidden="true"/></button>)}
     {step==='intent'&&<form onSubmit={submitSelection} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:6}}><label style={{gridColumn:'1/-1'}} htmlFor={heading+'-selection'}>{typedCopy.label}</label><input id={heading+'-selection'} data-smart-start-text value={typed} onChange={event=>{setTyped(event.target.value);setTypeNotice(false)}} autoComplete="off" maxLength={160} style={{minWidth:0,minHeight:44,borderRadius:10,padding:'6px 9px',fontSize:16}}/><button type="submit" className={styles.topicChoice} data-smart-start-text-choose disabled={!typed.trim()}>{typedCopy.send}</button>{typeNotice&&<small role="status" style={{gridColumn:'1/-1'}}>{typedCopy.unknown}</small>}</form>}
@@ -156,7 +186,5 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
       {failed&&<p role="alert">{w.failed}</p>}
       <button type="button" className={styles.topicChoice} onClick={change}>{w.back}</button>
     </>}
-    </>}
-   </div>
- </section>
+    </>})
 })

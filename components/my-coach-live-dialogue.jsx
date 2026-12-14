@@ -63,6 +63,7 @@ import {coachGoalTurn} from '@/lib/coaching/goal-turn.mjs'
 import {understandCoachingTurn} from '@/lib/personal-coaching/coaching-turn-understanding.mjs'
 import styles from './my-coach-live-dialogue.module.css'
 import CoachCallPortrait from './coach-call-portrait'
+import {CoachCallPanel} from './coach-call-portrait'
 import NativeSessionTypePicker from './native-session-type-picker'
 import nativeStyles from './my-coach-greeting-gate.module.css'
 import callStyles from './my-coach-call-dock.module.css'
@@ -4431,8 +4432,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     {/* Keep Live mounted for Safari audio activation, but hide all legacy
         controls until the cinematic greeting is explicitly accepted. */}
     {callModule?<div className={nativeStyles.screen} data-standard-call-screen>
-      <div data-coach-native-entry-panel>
-       <section className={nativeStyles.nativeRehearsal} data-coach-call-dock-restored data-native-immersive-call>
+      <CoachCallPanel>
         <CoachCallPortrait locale={conversationLang} name={name} sessionName={moduleTitle}
           seconds={STANDARD_SCENARIO_SECONDS} unit={conversationLang==='ru'?'мин':'min'}
           expanded={moduleExpanded} setExpanded={setModuleExpanded} portraitVisible={modulePortrait} setPortraitVisible={setModulePortrait}
@@ -4470,8 +4470,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             </div>
           </div>}
         </CoachCallPortrait>
-       </section>
-      </div>
+      </CoachCallPanel>
     </div>:<div className={greetingAccepted?styles.sessionScroll:styles.sessionScrollAwaitingGreeting}
       data-coaching-session-scroll={greetingAccepted?'true':undefined} data-coach-entry-preview={entryRecoveryVisible?'true':undefined}
       style={!greetingAccepted&&(!entryRecoveryVisible||writtenChatEntry)?{display:'none'}:undefined}

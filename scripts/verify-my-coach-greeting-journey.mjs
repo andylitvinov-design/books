@@ -368,7 +368,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await smartDialog.locator('[data-smart-start-step]').getAttribute('data-smart-start-step'),'confirm')
       assert.ok(await smartDialog.locator('[data-smart-start-confirm]').isVisible())
       assert.equal(page.url(),smartBefore);assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
-      await smartDialog.locator('[data-smart-start-back]').click();await smartDialog.waitFor({state:'hidden'})
+      await smartDialog.locator('[data-native-hero-back]').click();await smartDialog.waitFor({state:'hidden'})
       assert.equal(page.url(),smartBefore)
       const [frame,playBox,railBox,chatBox]=await Promise.all([
         profile.locator('[data-coach-greeting-media-frame]').boundingBox(),
@@ -1170,7 +1170,15 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await smartChat.evaluate(button=>button.click())
       assert.equal(readinessChecks,0,'Synthetic Chat click cannot consent')
       await smartChat.click()
-      const smartGuide=page.locator('[data-coach-smart-start-session] [data-smart-guide="voice"]')
+      const smartGuide=page.locator('[data-coach-smart-start-session][data-smart-guide="voice"]')
+      const dock=smartGuide.locator('[data-native-immersive-call] [data-coach-call-dock]')
+      await dock.waitFor()
+      assert.equal(await smartGuide.locator('[data-my-coach-voice]').count(),1)
+      assert.equal(await dock.locator('[data-my-coach-voice]').count(),1)
+      assert.equal(await page.locator('[data-coach-open-written-chat]:visible').count(),0)
+      for(const marker of ['data-native-hero-back','data-native-session-type-trigger','data-native-hero-expand','data-coach-dock-chat','data-coach-dock-video','data-coach-native-hangup']){
+        assert.ok(await smartGuide.locator('['+marker+']').isVisible(),marker)
+      }
       await smartGuide.getByRole('alert').filter({hasText:'Gemini is unavailable'}).waitFor()
       assert.equal(readinessChecks,1,'Chat starts Smart Start in one tap')
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Busy voice window blocks capture')

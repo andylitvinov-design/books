@@ -1,5 +1,6 @@
 "use client";
 
+import { isExpressAnalysisDocument } from "@/lib/coaching/express-analysis-document.mjs";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { isNativePsiAlchemy } from "@/lib/native/client";
@@ -28,13 +29,13 @@ function privatePath(pathname: string) {
     || decoded.startsWith('/document-preview/')
 }
 
-function cspClassForPath(pathname: string) {
+function cspClassForPath(pathname: string, search = "") {
   // Must match middleware.ts. Otherwise the uploader continuously replaces its
   // own URL after hydration, making iPhone scrolling and taps impossible.
   if (pathname === "/admin/youtube-upload") return "youtube-uploader";
   if (/^\/(en|ru|es)\/app\/practice\/?$/.test(pathname)) return "practitioner-youtube";
   if (pathname === "/admin/videos") return "video-manager";
-  if (privatePath(pathname)) return "private";
+  if (privatePath(pathname) || isExpressAnalysisDocument(pathname, new URLSearchParams(search))) return "private";
   if (/^\/(en|ru|es)\/academy\/reiki\/tantra-reiki(?:\/|$)/.test(pathname)) return "tantra-media";
   if (pathname.startsWith("/api/")) return "restricted";
   if (carmenDiariesProfilePath(pathname)) return "carmen-diaries-media";
@@ -57,7 +58,7 @@ export function CspNavigationBoundary() {
   useEffect(() => {
     documentClass.current ??= document.body.dataset.cspClass;
     const crossesPolicy = (url: URL) => url.origin === window.location.origin
-      && documentClass.current && documentClass.current !== cspClassForPath(url.pathname);
+      && documentClass.current && documentClass.current !== cspClassForPath(url.pathname, url.search);
     const onClick = (event: MouseEvent) => {
       // Native links keep their existing private-link and external-browser policy.
       if (isNativePsiAlchemy() || event.defaultPrevented || event.button !== 0
@@ -110,7 +111,7 @@ export function CspNavigationBoundary() {
 
   useEffect(() => {
     documentClass.current ??= document.body.dataset.cspClass;
-    if (documentClass.current && documentClass.current !== cspClassForPath(window.location.pathname)) {
+    if (documentClass.current && documentClass.current !== cspClassForPath(window.location.pathname, window.location.search)) {
       // Programmatic router/history navigation also needs a fresh document.
       // Replace preserves the history entry and pins the destination before
       // Next can replay an old canonical URL. On bfcache restore, discard the

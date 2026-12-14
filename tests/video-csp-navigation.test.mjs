@@ -1,3 +1,4 @@
+import { isExpressAnalysisDocument } from '../lib/coaching/express-analysis-document.mjs';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -44,7 +45,7 @@ test("CSP class boundary reloads only cross-policy client navigation", async () 
   assert.match(boundary, /removeEventListener\("popstate", onPopState, true\)/);
   assert.match(boundary, /addEventListener\("pageshow", onPopState, true\)/);
   assert.match(boundary, /removeEventListener\("pageshow", onPopState, true\)/);
-  assert.match(boundary, /cspClassForPath\(window\.location\.pathname\)/);
+  assert.match(boundary, /cspClassForPath\(window\.location\.pathname, window\.location\.search\)/);
   assert.match(boundary, /persisted && interruptedRouterNavigation\.current/);
   assert.match(boundary, /event\?\.stopImmediatePropagation\(\)/);
   assert.match(boundary, /tantra-media/);
@@ -80,9 +81,9 @@ test("client CSP classification exactly follows middleware including encoded and
   const classifySource = boundary.slice(boundary.indexOf("function privatePath("), boundary.indexOf("/**")).replaceAll(": string", "");
   const { coachVideoPilotPath } = await import('../lib/coaching/coach-video-sources.mjs');
   const { carmenDiariesProfilePath } = await import('../lib/coaching/carmen-diaries-media.mjs');
-  const makeClassify = new Function('coachVideoPilotPath', 'configuredCoachVideoOrigin', 'carmenDiariesProfilePath', classifySource + "; return cspClassForPath;");
-  const classify = makeClassify(coachVideoPilotPath, () => '', carmenDiariesProfilePath);
-  const enabled = makeClassify(coachVideoPilotPath, () => 'https://media.example.com', carmenDiariesProfilePath);
+  const makeClassify = new Function('coachVideoPilotPath', 'configuredCoachVideoOrigin', 'carmenDiariesProfilePath', 'isExpressAnalysisDocument', classifySource + "; return cspClassForPath;");
+  const classify = makeClassify(coachVideoPilotPath, () => '', carmenDiariesProfilePath, isExpressAnalysisDocument);
+  const enabled = makeClassify(coachVideoPilotPath, () => 'https://media.example.com', carmenDiariesProfilePath, isExpressAnalysisDocument);
   assert.equal(enabled('/en/my-coach'), 'public-coach-r2');
   assert.equal(enabled('/es/coaching/sessions'), 'public-coach-r2');
   assert.equal(enabled('/en/app/messages'), 'private');
