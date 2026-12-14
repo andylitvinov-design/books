@@ -1,3 +1,4 @@
+import {standardScenarioTopic,STANDARD_SCENARIO_TOPICS} from '../lib/coaching/standard-scenario-public.mjs'
 import './ordinary-session-intelligence.test.mjs'
 import './express-analysis-intake.test.mjs'
 import './express-analysis-voice.test.mjs'
@@ -674,8 +675,22 @@ test('next-turn voice course guidance uses exact checkpoints only after opening 
  const opening={completed:true,declined:false,answers:{focus:{kind:'goal'}}}
  let checked=0
  for(const course of [...COACH_COURSE_SESSIONS,...COACH_PROGRAM_SESSIONS])for(const lang of ['en','ru','es']){
-  const hint=coachCourseCheckpointGuidance(course.id,lang,opening,{conversationAct:'substantive_reply'})
-  if(course.id.startsWith('goal_')){
+  const standard=standardScenarioTopic(course.id)
+  const version=standard?{courseScenarioVersion:thematicScenarioVersion(course.id)}:{}
+  const context={conversationAct:'substantive_reply',...version}
+  const hint=coachCourseCheckpointGuidance(course.id,lang,opening,context)
+  if(standard){
+   // A declarative edition must be pinned; time hints never establish delivery or save.
+   assert.equal(coachCourseCheckpointGuidance(course.id,lang,opening,{conversationAct:'substantive_reply'}),'')
+   assert.match(hint,/Active time unverified/)
+   const stage=sessionBlueprint(course.id,lang,{expanded:true}).stages.find(s=>300<s.end*60)
+   const timed=coachCourseCheckpointGuidance(course.id,lang,opening,{...context,timebox:{elapsedSeconds:300}})
+   assert.ok(timed.includes(stage.label),course.id)
+   for(const fieldId of stage.fields)assert.ok(timed.includes(fieldId),fieldId)
+   assert.match(timed,/Respond first/)
+   assert.match(timed,/do not force or infer completion/)
+   assert.ok(timed.length<=450)
+  }else if(course.id.startsWith('goal_')){
    assert.match(hint,/Active time unverified/)
    assert.match(hint,/after consent/)
    assert.match(hint,/Do not assume a minute/)
@@ -690,14 +705,14 @@ test('next-turn voice course guidance uses exact checkpoints only after opening 
   }
   assert.ok(hint.length<=360)
   for(const conversationAct of ['topic_shift','correction','negation','clarification_request','question_to_coach','gratitude'])
-   assert.equal(coachCourseCheckpointGuidance(course.id,lang,opening,{conversationAct}),'')
-  assert.equal(coachCourseCheckpointGuidance(course.id,lang,{...opening,completed:false},{}),'')
-  assert.equal(coachCourseCheckpointGuidance(course.id,lang,{...opening,declined:true},{}),'')
+   assert.equal(coachCourseCheckpointGuidance(course.id,lang,opening,{...context,conversationAct}),'')
+  assert.equal(coachCourseCheckpointGuidance(course.id,lang,{...opening,completed:false},context),'')
+  assert.equal(coachCourseCheckpointGuidance(course.id,lang,{...opening,declined:true},context),'')
   for(const kind of ['profile','deferred'])
-   assert.equal(coachCourseCheckpointGuidance(course.id,lang,{...opening,answers:{focus:{kind}}},{}),'')
+   assert.equal(coachCourseCheckpointGuidance(course.id,lang,{...opening,answers:{focus:{kind}}},context),'')
   checked++
  }
- assert.equal(checked,72)
+ assert.equal(checked,3*(24+STANDARD_SCENARIO_TOPICS.length))
  assert.equal(coachCourseCheckpointGuidance('introductory','ru',opening,{}),'')
  assert.equal(coachCourseCheckpointGuidance('meaning_axes_inner_growth','ru',opening,{}),'')
 })
@@ -1216,12 +1231,21 @@ test('final protocol unlocks only before a request is prepared; ambiguous POST r
  assert.equal(JSON.parse(body).protocol.turns[0],'original')
 })
 
-import {thematicScenarioVersion,THEMATIC_EXPANDED_VERSION} from '../lib/coaching/session-blueprint.mjs'
+import {thematicScenarioVersion,THEMATIC_EXPANDED_VERSION,sessionBlueprint} from '../lib/coaching/session-blueprint.mjs'
 import {coachExpandedGateReadbackMatches} from '../lib/coaching/coach-course-protocol-schema.mjs'
 test('expanded session gate pins its exact version through review, coach handoff and archive',()=>{
  const fixtures={ru:{history:['Да','Меня зовут Анна','Новая тема','Хочу поработать над целью','Спокойно','Да'],answer:'работа',yes:'да'},en:{history:['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes'],answer:'work',yes:'yes'},es:{history:['Sí','Me llamo Ana','Un tema nuevo','Quiero trabajar en una meta','Tranquila','Sí'],answer:'trabajo',yes:'sí'}}
  const courses=[...COACH_PROGRAM_SESSIONS,...COACH_COURSE_SESSIONS].filter(item=>thematicScenarioVersion(item.id))
- assert.equal(courses.length,17)
+ // Historical gate coverage must not cap the published module roster.
+ const courseIds=new Set(courses.map(item=>item.id))
+ assert.equal(courseIds.size,courses.length)
+ // Preserve each historical scenario by identity rather than a count.
+ // Tarot and any future published manifest editions are checked below.
+ for(const id of ['business_strategy','business_design','business_transformation','business_execution',
+  'clarity_discover','clarity_understand','clarity_support','clarity_direction',
+  'life_direction','inner_compass','main_vector','strengths_resources','obstacles_patterns',
+  'new_possibilities','actions_steps','integration','goal_result'])assert.ok(courseIds.has(id),'missing historical gate coverage: '+id)
+ for(const topic of STANDARD_SCENARIO_TOPICS)assert.ok(courseIds.has(topic.id),'missing gate coverage: '+topic.id)
  for(const item of courses)for(const [locale,f] of Object.entries(fixtures)){
   const course=item.id,version=thematicScenarioVersion(course),personaId='mira',opening=coachOpeningProgress({turns:f.history,locale,personaId})
   const schema=coachCourseProtocolSchema(course,locale,{scenarioVersion:version})
@@ -1392,7 +1416,7 @@ test('authenticated draft continuation remains accessible before greeting playba
  const greeting=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  const dialogue=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  assert.match(dialogue,/resumeControl=\{protocolOwnerReady&&/)
- assert.match(greeting,/\{accountSaving&&resumeControl&&\(savedSessions\.length>0\|\|resumeCursor\|\|resumeError\)&&<button[^>]*data-coach-resume-trigger[^>]*aria-haspopup="dialog"/)
+ assert.match(greeting,/\{accountSaving&&resumeControl&&\(savedSessions\.length>0\|\|resumeCursor\|\|resumeError\)&&!portraitFeed&&<button[^>]*data-coach-resume-trigger[^>]*aria-haspopup="dialog"/)
  assert.match(greeting,/\{resumePickerOpen&&!entryRecoveryVisible&&resumeControl&&<dialog[^>]*data-coach-resume-dialog/)
  assert.match(greeting,/<div className=\{styles\.resumeBelow\}>\{resumeControl\}/)
  assert.doesNotMatch(greeting,/\{resumeControl&&<div ref=\{resumePanel\}/)

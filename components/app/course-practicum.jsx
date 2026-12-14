@@ -72,11 +72,17 @@ function Attempt({accountId,plan,lang,t}){
   {view.record.attempts.length>1&&<details><summary>{t.history} ({view.record.attempts.length})</summary><ol>{view.record.attempts.slice(0,-1).map((a,i)=><li key={i}>{status(a,t)} · {a.answers.filter(x=>x==='done').length}/{plan.steps.length}</li>)}</ol></details>}
  </div>
 }
-export default function CoursePracticum({programId,accountId,locale='en',active=true}){
+export default function CoursePracticum({programId,accountId,initialLesson=null,locale='en',active=true}){
  const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang],plans=coursePracticumList(programId)
- const [selected,setSelected]=useState(null),plan=plans.find(p=>p.sessionId===selected)||plans[0]
+ const [selected,setSelected]=useState(initialLesson),plan=plans.find(p=>p.sessionId===selected)||plans[0]
+ const panel=useRef(null)
+ useEffect(()=>{
+  if(!initialLesson)return
+  const frame=requestAnimationFrame(()=>panel.current?.scrollIntoView({block:'start'}))
+  return ()=>cancelAnimationFrame(frame)
+ },[initialLesson])
  if(!plan)return null
- return <section className={css.panel} data-daybook-practice data-course-practicum={programId} aria-label={t.title}>
+ return <section ref={panel} className={css.panel} data-daybook-practice data-course-practicum={programId} aria-label={t.title}>
   <h2>{t.title}</h2><p>{t.note}</p>
   <label className={css.label}>{t.lesson}<select value={plan.sessionId} onChange={e=>setSelected(e.target.value)}>{plans.map((p,i)=><option value={p.sessionId} key={p.sessionId}>{i+1}. {p.title[lang]}</option>)}</select></label>
   <h3>{plan.title[lang]}</h3>

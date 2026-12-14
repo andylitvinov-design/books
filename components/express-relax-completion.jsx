@@ -1,4 +1,6 @@
 'use client'
+import {guidedImmersionPractice} from '@/lib/coaching/express-relax-guided-immersion.mjs'
+import {isAttunedRelaxRatingRelease} from '@/lib/coaching/express-relax-private-rating.mjs'
 import {VARIED_REST_RELEASE,variedRestCourseCard} from '@/lib/coaching/express-relax-varied-practices.mjs'
 import {Check,ArrowRight,BookOpen,Flower2,Star} from 'lucide-react'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
@@ -20,8 +22,8 @@ function Meter({label,value,missing}){
  const color=known?(value<=3?'#42824d':value<=6?'#d8a347':'#e8a32b'):'#d9cfba'
  return <div className={styles.meter}><span>{label}</span><svg viewBox="0 0 140 81" role="img" aria-label={label+': '+(known?value+'/10':missing)}><path d="M12 70 A58 58 0 0 1 128 70" pathLength="100" fill="none" stroke="#e7decd" strokeWidth="10" strokeLinecap="round"/>{known&&value>0&&<path d="M12 70 A58 58 0 0 1 128 70" pathLength="100" fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={value*10+' 100'}/>}<text x="70" y="66" textAnchor="middle" fill="#173c2b" fontSize="29" fontWeight="650">{known?value:'—'}{known&&<tspan fontSize="15">/10</tspan>}</text></svg>{!known&&<small>{missing}</small>}</div>
 }
-export function ExpressRelaxNextLesson({coachId,locale='en',busy=false,onContinue,compact=false}){
- const target=expressRelaxCompletionTarget(locale,coachId),t=copy[locale]
+export function ExpressRelaxNextLesson({coachId,locale='en',busy=false,onContinue,compact=false,releaseId}){
+ const target=expressRelaxCompletionTarget(locale,coachId,releaseId),t=copy[locale]
  if(!target||!t)return null
  // A blocked save has no navigable href (including modified clicks or long presses).
  const linkProps={href:busy?undefined:target.href,role:busy?'link':undefined,'aria-disabled':busy?'true':undefined,tabIndex:busy?-1:undefined}
@@ -29,7 +31,7 @@ export function ExpressRelaxNextLesson({coachId,locale='en',busy=false,onContinu
  // A real button has no independent href or automatic microphone start.
  const continueButton=(label,marker,ariaLabel)=> <button type="button" className={styles.primary} {...marker} aria-label={ariaLabel} disabled={busy} aria-disabled={busy||undefined} onClick={onContinue}>{label}<ArrowRight size={21} aria-hidden="true"/></button>
  if(compact){
-  const model=expressRelaxCompletion(coachId),h=handoffCopy[locale]
+  const model=expressRelaxCompletion(coachId,locale,releaseId),h=handoffCopy[locale]
   if(!model||!h)return null
   const next=target.kind==='next',label=next?h.continue(locale==='ru'?expressRelaxRussianCoachName(target.coachId,target.name):target.name):t.results
   const progressLabel=t.session+' '+model.position+' '+t.of+' '+model.total
@@ -62,11 +64,13 @@ export function ExpressRelaxNextLesson({coachId,locale='en',busy=false,onContinu
  </section>
 }
 export default function ExpressRelaxCompletion({spec,state,ready,onRate,onRetry,children,compact=false,navigationBusy=false,onContinue}){
- const model=expressRelaxCompletion(spec.coachId),lang=copy[spec.locale]?spec.locale:'en',t=copy[lang]
+ const model=expressRelaxCompletion(spec.coachId,spec.locale,spec.releaseId),lang=copy[spec.locale]?spec.locale:'en',t=copy[lang]
  if(!model)return null
  const {current,position,total}=model
+ const exercisesHref=expressRelaxExercisesHref(lang,current.coachId)
  const currentName=localCoachText(getCoachPersona(current.coachId)?.name,lang)
- const currentTitle=spec.releaseId===VARIED_REST_RELEASE?variedRestCourseCard(current.coachId,lang)?.title||current.title[lang]:current.title[lang]
+ const attuned=isAttunedRelaxRatingRelease(spec.releaseId)
+ const currentTitle=attuned?guidedImmersionPractice(current.coachId,lang)?.title:spec.releaseId===VARIED_REST_RELEASE?variedRestCourseCard(current.coachId,lang)?.title||current.title[lang]:current.title[lang]
  const delta=validTensionTopic(state.tensionTopic)?tensionChange(state.tension.before,state.tension.after):null
  const busy=navigationBusy||!ready||state.state==='saving'||state.state==='error'
  // Position rail, not an invented completed-course counter. Previous positions are unverified.
@@ -78,13 +82,13 @@ export default function ExpressRelaxCompletion({spec,state,ready,onRate,onRetry,
   <section className={styles.result}><h3><Flower2 size={23} aria-hidden="true"/>{t.tension}</h3>{validTensionTopic(state.tensionTopic)&&<p className={styles.topic}>{tensionTopicLabel(state.tensionTopic,lang)}</p>}<div className={styles.meters}><Meter label={t.before} value={state.tension.before} missing={t.missing}/><ArrowRight size={23} aria-hidden="true"/><Meter label={t.after} value={state.tension.after} missing={t.missing}/></div><p className={styles.delta} data-direction={delta===null?'missing':delta<0?'lower':delta>0?'higher':'same'}>{deltaLabel}</p>{children}</section>
   <section className={styles.rating}><div><h3>{t.stars}</h3><small>{t.skip}</small></div><div className={styles.stars} role="group" aria-label={t.stars}>{[1,2,3,4,5].map(n=><button type="button" key={n} aria-label={t.rate(n)} aria-pressed={state.coachRating===n} disabled={!ready||navigationBusy} onClick={()=>onRate(n)}><Star size={28} fill={validCoachRating(state.coachRating)&&state.coachRating>=n?'currentColor':'none'} aria-hidden="true"/></button>)}</div></section>
  </>
- const continuation=<ExpressRelaxNextLesson coachId={current.coachId} locale={lang} busy={busy} compact={compact} onContinue={onContinue}/>
+ const continuation=<ExpressRelaxNextLesson coachId={current.coachId} releaseId={spec.releaseId} locale={lang} busy={busy} compact={compact} onContinue={onContinue}/>
  return <section className={styles.root} data-express-relax-completion data-compact={compact?'true':undefined} aria-labelledby={compact?undefined:'express-relax-completion-title'} aria-label={compact?t.course:undefined}>
   {!compact&&<header className={styles.header}><div className={styles.brand}><Flower2 size={23} aria-hidden="true"/> HOLISTIC HOUSE</div><h2 id="express-relax-completion-title"><Check className={styles.check} size={32} aria-hidden="true"/>{t.done}</h2><p>{t.course} · {currentName} · {currentTitle}</p></header>}
   {!compact&&<div className={styles.position}><strong>{t.session} {position} {t.of} {total}</strong><div aria-hidden="true" className={styles.rail}>{Array.from({length:total},(_,i)=><i key={i} data-current={i===position-1?'true':undefined}/>)}</div></div>}
-  {compact?<>{continuation}<details className={styles.handoffFeedback}><summary>{handoffCopy[lang].feedback}</summary>{ratings}</details></>:ratings}
+  {compact&&!attuned?<>{continuation}<details className={styles.handoffFeedback}><summary>{handoffCopy[lang].feedback}</summary>{ratings}</details></>:ratings}
   {state.state==='saving'&&<p className={styles.status} role="status">{t.save}</p>}{state.state==='saved'&&<p className={styles.status} role="status">{t.saved}</p>}{state.state==='error'&&<div className={styles.status} role="alert">{t.error} <button type="button" disabled={navigationBusy} onClick={onRetry}>{t.retry}</button></div>}
-  {!compact&&continuation}
-  {!compact&&<><a className={styles.secondary} href={expressRelaxExercisesHref(lang,current.coachId)} {...linkProps}><BookOpen size={21} aria-hidden="true"/>{t.exercises}</a><a className={styles.cabinet} href={'/'+lang+'/app/portrait'} {...linkProps}>{t.cabinet}</a></>}
+  {(!compact||attuned)&&continuation}
+  {!compact&&<>{exercisesHref&&<a className={styles.secondary} href={exercisesHref} {...linkProps}><BookOpen size={21} aria-hidden="true"/>{t.exercises}</a>}<a className={styles.cabinet} href={'/'+lang+'/app/portrait'} {...linkProps}>{t.cabinet}</a></>}
  </section>
 }

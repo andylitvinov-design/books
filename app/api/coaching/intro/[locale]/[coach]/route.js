@@ -19,7 +19,10 @@ import {approvedGeminiVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {parseEditorialCoachArchivePath} from '@/lib/coaching/editorial-coach-archive.mjs'
 import {getCoachModulePackage} from '@/lib/coaching/coach-modules/public-index.mjs'
 import {coachModuleGreetingIdentity,isModuleGreetingVersion} from '@/lib/coaching/coach-modules/recorded-greeting.mjs'
-import {encodeCoachGreetingMp3} from '@/lib/coaching/coach-greeting-mp3.mjs'
+import {encodeCoachGreetingMp3,encodeShortEditorialRecordingMp3} from '@/lib/coaching/coach-greeting-mp3.mjs'
+import {coachEditorialRecording} from '@/lib/coaching/coach-editorial-recordings.mjs'
+import {composeShortEditorialRecording} from '@/lib/coaching/coach-editorial-recording-audio.mjs'
+import {synthesizeGeminiCoachEditorialClip} from '@/lib/coaching/gemini-coach-tts.mjs'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -90,6 +93,36 @@ export async function GET(request){
       catch{throw new AppError('MY_COACH_INTRO_STORAGE_UNAVAILABLE',503)}
       if(!saved)throw new AppError('MY_COACH_INTRO_RECORDING_UNAVAILABLE',404)
       return storedAudioResponse(saved)
+    }
+    // Exact fixed editorial recording; default GET is archive-only.
+    if(/^\/api\/coaching\/intro\/(ru|en|es)\/cleopatra-ra-hymn-v1\/?$/.test(url.pathname)){
+      const locale=url.pathname.split('/')[4],id='cleopatra-ra-hymn-v1'
+      if(url.search!==''&&url.search!=='?record=1')throw new AppError('MY_COACH_INTRO_INVALID',400)
+      const item=coachEditorialRecording(id,locale)
+      if(!item)throw new AppError('MY_COACH_INTRO_RECORDING_UNAVAILABLE',404)
+      const config=getAppConfig(),range=request.headers.get('range')
+      const saved=await readSavedCoachGreeting(config,item.personaId,locale,fetch,range,item.version)
+      if(saved)return storedAudioResponse(saved)
+      if(url.search!=='?record=1')throw new AppError('MY_COACH_INTRO_RECORDING_UNAVAILABLE',404)
+      if(process.env.VERCEL!=='1'||!mayRenderPublicGeminiAudio(geolocation(request).country))throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)
+      const vendor=geminiCoachTtsConfig(process.env,'gemini_tts_free')
+      if(!vendor||['HH_GEMINI_PAID_API_KEY','HH_GEMINI_API_KEY_Paid','HH_GEMINI_PRIVATE_API_KEY'].some(k=>process.env[k]&&process.env[k]===vendor.apiKey))throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)
+      await consumeRate(config,{op:'my-coach-editorial-'+item.id+'-'+locale},1,86400)
+      for(let i=0;i<item.segments.length;i++){
+        await consumeRate(config,{op:'my-coach-gemini-public-intro-minute'},3,60)
+        await consumeRate(config,{op:'my-coach-gemini_tts_free-global-day'},24,86400)
+      }
+      let audio
+      try{
+        const signal=AbortSignal.any([request.signal,AbortSignal.timeout(30000)])
+        const clips=await Promise.all(item.segments.map((_,index)=>synthesizeGeminiCoachEditorialClip({config:vendor,id,locale,index,signal})))
+        audio=await encodeShortEditorialRecordingMp3(composeShortEditorialRecording(clips,id,locale),{signal:request.signal})
+      }catch{throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)}
+      const canonical=await persistGreeting(config,item.personaId,locale,audio,item.version)
+      if(!range)return canonical
+      const first=await readSavedCoachGreeting(config,item.personaId,locale,fetch,range,item.version)
+      if(!first)throw new AppError('MY_COACH_INTRO_STORAGE_UNAVAILABLE',503)
+      return storedAudioResponse(first)
     }
     const archiveOnly=url.searchParams.get('archive')==='1'
     // The explicit archive-only query is read-only: no rate grant, provider call or storage write on miss.

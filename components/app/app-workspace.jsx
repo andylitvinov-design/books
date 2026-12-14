@@ -1,4 +1,5 @@
 'use client'
+import AssessmentTranslationNote from './assessment-translation-note'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {coachOnboardingReturn} from '@/lib/app/page-auth-continuation.mjs'
 import {createJournalSessionGuard} from '@/lib/app/daybook-session-guard.mjs'
@@ -18,6 +19,7 @@ import {v13LessonRail} from '@/lib/app/personality-v13-lesson-rail.mjs'
 import {v16InlineRunMatches,discoveryInlineRunMatches} from '@/lib/app/personality-v16-inline-runner.mjs'
 import {assessmentAudioItem} from '@/lib/assessments/assessment-audio.mjs'
 import discoveryGoldenStyles from './discovery-golden-frame.module.css'
+import assessmentReportStyles from './compact-assessment-report.module.css'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './saved-document-reader.css'
 import {prepareAnswerConfirmation} from '@/lib/app/answer-confirmation.mjs'
@@ -2230,10 +2232,11 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13&&!v16Context?'true':undefined} data-discovery-v16-question={v16Context?'true':undefined}>
       {!completionOnly&&<header className="hh-runner-head">
         <div className="hh-runner-topline">
-          <p className="hh-kicker">
+          <div className="hh-kicker">
             {monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title} ·{' '}
             {def.instrumentLocale.toUpperCase()}
-          </p>
+            {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<AssessmentTranslationNote key={def.id} locale={locale} languageNote={def.source.languageNote} noteLocale={def.instrumentLocale}/>}
+          </div>
           {!golden&&(!isContext || mode === 'quick') && (
             <div className="hh-test-mode-toggle" role="group" aria-label={modeCopy.switch}>
               <button type="button" aria-pressed={mode === 'quick'} onClick={() => {setVoiceMode('text');setMode('quick')}}>
@@ -2267,7 +2270,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       <Body key={compactV13?question?.id||'context':undefined} {...(golden?{className:discoveryGoldenStyles.runnerBody}:{})}>
       {completionOnly?completionPreview:<p className="hh-runner-instructions">{hasTraumaAdministration(def) ? (def.key === 'itq-adult' ? 'Follow the instructions for each section below.' : 'During the past month') : timeframe}</p>}
       {hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}
-      {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>}{!completionOnly&&def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
+      {!completionOnly&&def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
       <Asrs6SourceNotice definition={def} startedAt={run.startedAt} locale={locale} />
       {!compactV13&&voiceAllowed&&question&&<AssessmentVoice locale={locale} mode={voiceMode} onModeChange={next=>{setVoiceMode(next);if(next==='audio')setMode('guided')}} item={assessmentAudioItem(def,question)} enabled={mode==='guided'}/>}
 
@@ -3550,8 +3553,11 @@ function ResultPage({ id, locale, data }) {
   const courseResult = Boolean(discovery?.lesson) || Boolean(businessReturn)
   const lessonReturn = businessReturn || (courseResult || discovery?.discoveryVersion===16 ? discovery : null)
   const returnLabel = ({ru:'Вернуться к занятию',en:'Back to lesson',es:'Volver a la lección'})[lessonReturn?.locale || locale]
+  const discussionFirst = searchParams?.get('discuss') === '1'
+  const discussionPanel = discussionLoadedId === result.id && <TestResultDiscussion key={result.id + ':' + locale} result={result} locale={locale}
+    history={data.results || []} initiallyOpen={discussionFirst} />
   const detailedReport = (
-    <article className="hh-result-page">
+    <article className={'hh-result-page ' + assessmentReportStyles.detailPage} data-hh-test-detail>
       {businessReturn&&<Link className="hh-primary" href={businessReturn.href} prefetch={false}>{returnLabel} {businessReturn.lesson}</Link>}
       {!courseResult&&discovery&&<div className="hh-actions"><Link href={discovery.href} prefetch={false}>{coachCourseTitle('self-discovery',locale)}</Link></div>}
       {(!courseResult||businessReturn)&&<header className="hh-result-hero">
@@ -3560,15 +3566,15 @@ function ResultPage({ id, locale, data }) {
           <h1>{title}</h1>
         </div>
         <div className="hh-result-meta">
-          <span>{dateLabel(result.measurementAt, locale)}</span>
+          <span>{dateLabel(result.measurementAt, locale)}{result.instrumentLocale ? ' · ' + result.instrumentLocale.toUpperCase() : ''}</span>
         </div>
       </header>}
 
       {result.definitionKey === 'mini-ipip-20' && <p className="hh-notice">{c.traitNotice}</p>}
 
-      {discussionLoadedId === result.id && <TestResultDiscussion key={result.id + ':' + locale} result={result} locale={locale}
-        history={data.results || []} initiallyOpen={searchParams?.get('discuss') === '1'} />}
+      {discussionFirst && discussionPanel}
       <PersonalResultReport result={result} locale={locale} previous={previous} focusScaleKey={focusScaleKey} inDiscoveryCourse={courseResult} />
+      {!discussionFirst && discussionPanel}
       <TestRatingCard locale={locale} definitionKey={result.definitionKey} />
       <div className="hh-result-repeat">
         {lessonReturn

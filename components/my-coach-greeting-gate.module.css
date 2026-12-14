@@ -454,7 +454,6 @@
 }
 .profilePlay{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;max-width:100%;border-radius:999px;padding:0 12px;font:650 14px/1.2 system-ui;cursor:pointer}
 .profilePlay svg{flex:none}.profilePlay:disabled{opacity:.65;cursor:wait}
-.profilePlayTime{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cinema[data-coach-profile-v2='true'] .resumeTrigger{margin:0;width:44px;height:44px}
 .cinema[data-coach-profile-v2='true'][data-expanded='false'] .portraitSpace{
   height:max(230px,calc(var(--hh-coach-profile-height) - 354px));min-height:0;position:relative;
@@ -504,12 +503,29 @@
 .cinema[data-coach-profile-swipe='true']{touch-action:pan-y pinch-zoom}
 
 /* Scoped landing entry keeps its programme badge and existing session actions.
-   The upper-right control is the only Play/Pause; seek, sound and expansion remain below. */
+   Seek, sound and expansion remain below; Play is centered on the identity row. */
 .cinema[data-coach-profile-context='course'] .cinemaTop{justify-content:space-between}
 .cinema[data-coach-profile-context='course'] .cinemaTop .videoLabel{flex:1 1 auto;min-width:0;max-width:100%;background:#1e2b22a6;border-color:#ffffff61}
-.cinema[data-coach-profile-context='course'] .profilePlay{flex:0 0 auto;max-width:58%;min-width:0;padding-inline:9px}
-.cinema[data-coach-profile-context='course'] .profilePlay span{min-width:0;overflow-wrap:anywhere}
 .cinema[data-coach-profile-context='course'] .player{grid-template-columns:auto minmax(30px,1fr) 44px 44px}
+
+/* Owner 11 Dec: identity row and centered icon-only greeting, without changing the media frame. */
+.cinema[data-coach-profile-v2='true'] .coachName{padding-right:0}
+.cinema[data-coach-profile-v2='true'] .coachName>p{padding-right:54px}
+.cinema[data-coach-profile-v2='true'][data-expanded='false'] .portraitSpace{height:max(195px,calc(var(--hh-coach-profile-height) - 394px))}
+.moduleConsent{margin:0;padding:7px 10px;background:#11261fee;color:#fff9ed;font:500 12px/1.34 system-ui;text-align:start;border-radius:13px;overflow-wrap:anywhere}
+.profileIdentityRow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;width:100%;min-width:0;position:relative}
+.profileIdentity{display:flex;align-items:center;gap:7px;min-width:0}
+.cinema[data-coach-profile-v2='true'] .profileIdentityRow .profileIdentity h2{min-width:0;font-size:clamp(23px,6.8vw,43px);overflow-wrap:anywhere;line-height:1.03}
+.profileAvatar{box-sizing:border-box;position:relative;display:grid;place-items:center;flex:0 0 auto;width:clamp(44px,12vw,54px);aspect-ratio:1;border-radius:50%;border:2px solid #f7df9b;background:#263329;color:#fff9e8;padding:0;overflow:hidden;cursor:pointer;font:700 20px/1 Georgia,serif;text-decoration:none}
+.profileAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;border-radius:50%}
+.profileAvatar img[hidden]{display:none}
+.cinema[data-coach-profile-v2='true'] .profilePlay{grid-column:2;box-sizing:border-box;width:clamp(64px,21vw,88px);height:clamp(64px,21vw,88px);max-width:none;border:2px solid #f7df9b;padding:0;background:rgba(23,30,22,.76);box-shadow:0 0 14px #f7df9b45;justify-self:center}
+.cinema[data-coach-profile-v2='true'] .profilePlay svg{width:46%;height:46%}
+.cinema[data-coach-profile-v2='true'] .profileReplay{box-sizing:border-box;display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:1px solid #f7df9baa;border-radius:50%;background:rgba(23,30,22,.64);color:#fff9e8;cursor:pointer;backdrop-filter:blur(4px)}
+.profileReplay:disabled{opacity:.65;cursor:wait}
+.profileAvatar:focus-visible,.profilePlay:focus-visible,.profileReplay:focus-visible{outline:2px solid #fff9e8;outline-offset:3px}
+.cinema[data-coach-profile-v2='true'] .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:355px){.profileIdentity{gap:4px}.cinema[data-coach-profile-v2='true'] .profileIdentityRow .profileIdentity h2{font-size:clamp(20px,6.5vw,23px)}}
 
 
 /* Owner-approved second screen (12 Dec): native portrait/dock remain intact.
@@ -576,4 +592,175 @@
  .nativeChatHeader{gap:6px}.nativeChatHeader .nativeChatAvatar{width:40px;height:40px;flex-basis:40px}
  .nativeChatRow{gap:6px}.nativeChatRow[data-native-chat-role=assistant]{padding-right:3%}
  .nativeChatRow[data-native-chat-role=user]{padding-left:8%}.nativeChatScreen [data-native-chat-bubble]{padding:9px 10px}
+}
+
+.topicDialog[data-coach-smart-start-dialog] .topicGroups{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.topicDialog[data-coach-smart-start-dialog] .topicChoice{justify-content:space-between;box-sizing:border-box;background:#fffcf7;border:1px solid #e9dfd1;border-radius:15px}
+.topicDialog[data-coach-smart-start-dialog] .topicChoice small{display:inline-block;margin-top:4px;font:500 14px/1.35 system-ui}
+.topicDialog[data-coach-smart-start-dialog] [data-smart-start-confirm]{background:#067a67;color:white}
+.topicDialog[data-coach-smart-start-dialog] [data-smart-start-recommendation]{background:#e6f6f1;border-color:#067a67}
+@media(max-height:650px) and (max-width:430px){
+ .topicDialog[data-coach-smart-start-dialog]{max-height:94dvh;padding-top:14px}
+ .topicDialog[data-coach-smart-start-dialog] .topicHeader h2{font-size:22px}
+ .cinema[data-coach-profile-v2='true'][data-expanded='false']:has([data-coach-smart-start]) .portraitSpace{min-height:140px;height:145px}
+}
+
+.smartGuide,.smartGuide form{display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.smartGuideNotice{font:500 14px/1.45 system-ui;color:#345749}
+.smartGuide p{margin:6px 0 0}
+.smartGuide form input{width:100%;box-sizing:border-box;min-width:0;border:1px solid #8aab9e;background:white;color:#173c34;border-radius:10px;font-size:16px;padding:12px}
+.smartGuide form button,.smartGuide [data-smart-review],.topicDialog .smartStartPrimary{border:0;border-radius:13px;min-height:48px;background:#155647;color:#fffdf5;font:650 16px/1.3 system-ui;padding:12px;cursor:pointer;overflow-wrap:anywhere}
+.smartGuide button:disabled{opacity:.6;cursor:default}
+.smartGuide [data-my-coach-voice]{flex-wrap:wrap}
+.topicDialog[data-coach-smart-start-dialog] .topicGroups{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.smartGuide [data-my-coach-voice] button{min-height:44px}
+
+/* The microphone belongs to the portrait dock regardless of the scenario host. */
+.nativeRehearsal[data-native-immersive-call] .nativeCallDock>[data-my-coach-voice]{display:contents}
+.nativeRehearsal[data-native-immersive-call] .nativeCallDock :is([data-my-coach-voice]>button,[data-coach-standard-text-fallback]){
+  grid-area:1/3;display:grid;place-items:center;justify-self:center;box-sizing:border-box;width:min(60px,100%);aspect-ratio:1;
+  padding:0;min-height:44px;background:linear-gradient(145deg,#28b58a,#006e50);border:2px solid #d2ffea;
+  color:white;border-radius:50%;box-shadow:0 0 0 4px #79d7ab44;cursor:pointer;font:650 12px system-ui
+}
+.nativeRehearsal[data-native-immersive-call] .nativeCallDock [data-my-coach-voice]>button>span,
+.nativeRehearsal[data-native-immersive-call] .nativeCallDock [data-my-coach-voice]>button>svg:not(:first-child){display:none}
+.nativeRehearsal[data-native-immersive-call] .nativeCallDock [data-my-coach-voice]>[role=status]{
+  grid-area:2/2/3/5;text-align:center;color:white;font:650 12px/1.25 system-ui;overflow-wrap:anywhere;margin:0
+}
+.nativeRehearsal[data-native-immersive-call] .nativeCallDock:has([data-my-coach-voice]>p[role=status]) [data-coach-dock-label]{display:none}
+.nativeRehearsal[data-native-immersive-call] .nativeCallDock [data-my-coach-voice]>p[role=status]{grid-column:1/-1}
+
+.nativeRehearsal[data-native-immersive-call] .nativeCallDock:has([data-my-coach-voice]>[role=status]) [data-module-status]{display:none}
+.nativeRehearsal[data-native-immersive-call] .nativeCallDock [data-my-coach-voice]>button>svg:first-child{width:27px;height:27px}
+.nativeRehearsal[data-native-immersive-call] .nativeCallDock [data-my-coach-voice='loading']>button>svg:first-child{animation:moduleConnecting 1.2s linear infinite}
+@keyframes moduleConnecting{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+  .nativeRehearsal[data-native-immersive-call] .nativeCallDock [data-my-coach-voice='loading']>button>svg:first-child{animation:none}
+}
+
+.smartStartSession{align-content:start}
+.smartStartSession .topicGroups{padding:0 12px 20px;grid-template-columns:minmax(0,1fr);min-width:0;overflow-wrap:anywhere}
+.smartStartSession .topicChoice{justify-content:space-between;box-sizing:border-box;background:#fffcf7;border:1px solid #e9dfd1;border-radius:15px}
+.smartStartSession .smartStartPrimary{border:0;border-radius:13px;min-height:48px;background:#155647;color:#fffdf5;font:650 16px/1.3 system-ui;padding:12px;cursor:pointer;overflow-wrap:anywhere}
+
+.callHints{
+ position:absolute;inset:66px 12px auto;z-index:2;max-height:calc(100% - 254px);
+ display:grid;gap:7px;min-width:0;overflow:auto;overscroll-behavior:contain;
+ box-sizing:border-box;padding:10px 12px;border:1px solid #cefff699;border-radius:20px;
+ background:#0b3e35cf;backdrop-filter:blur(12px);color:white;overflow-wrap:anywhere;
+ font:500 13px/1.35 system-ui
+}
+.callHints header,.callHints div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.callHints header{justify-content:space-between;flex-wrap:nowrap} .callHints header strong{flex:1}
+.callHints input{flex:1 1 130px;min-width:0;min-height:44px;box-sizing:border-box;border-radius:22px;padding:6px 12px;color:white;background:#19463fbb;border:1px solid #ffffff80;font-size:16px}
+.callHints input::placeholder{color:#ffffffeb}
+.nativeRehearsal .callHints button{min-width:44px;min-height:44px;max-width:100%;border-radius:22px;background:#145347dd;color:white;border:1px solid #acf5d6aa;font-weight:650}
+.nativeRehearsal .callHints button[data-smart-review]{background:#0b745c;border-color:#87ffdd}
+@media(max-width:699px){
+ .screen > [data-coach-native-entry-panel] .callHints{
+   position:relative;inset:auto;grid-area:2/1/3/-1;align-self:start;
+   max-height:max(100px,calc(65dvh - 260px))
+ }
+ .screen > [data-coach-native-entry-panel] [data-native-hero-expanded=true] .callHints{
+   max-height:max(100px,calc(var(--hh-coach-visible-height,100dvh) - 270px))
+ }
+}
+
+
+/* Only the general public portrait owns the vertical browsing gesture. */
+.cinema[data-coach-portrait-mode] :is(.portraitSpace,.profileIdentityRow,.coachName>p){touch-action:pinch-zoom}
+/* Keep the course menu and opened practice text scrollable on iOS. */
+.cinema[data-coach-portrait-mode] [data-coach-session-menu]{touch-action:pan-y pinch-zoom}
+.cinema[data-coach-portrait-mode] .cinemaTop{justify-content:space-between;gap:5px}
+.portraitModeSwitch,.feedCategoryTrigger,.portraitModeSwitch button{position:relative;isolation:isolate;color:#fff9e8}
+.portraitModeSwitch{display:flex}
+.feedCategoryTrigger,.portraitModeSwitch button{
+  display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;
+  border-radius:999px;background:transparent;cursor:pointer;touch-action:manipulation;
+}
+/* Inset the visible surfaces while keeping separate 44px touch targets. */
+.portraitModeSwitch::before,.feedCategoryTrigger::before,.portraitModeSwitch button[aria-pressed='true']::before{
+  content:'';position:absolute;z-index:-1;border-radius:999px;pointer-events:none;
+}
+.portraitModeSwitch::before,.feedCategoryTrigger::before{border:1px solid #ffffff61;background:#17221ac9}
+.portraitModeSwitch::before{inset:3px 0;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.feedCategoryTrigger::before{inset:3px}
+.portraitModeSwitch button[aria-pressed='true']{color:#142d23}
+.portraitModeSwitch button[aria-pressed='true']::before{inset:6px;background:#f7df9b}
+.portraitModeSwitch button:focus-visible{z-index:1;outline:2px solid #fff9e8;outline-offset:2px}
+.cinema[data-coach-feed-category] .feedCategoryTrigger{color:#f7df9b}
+.cinema[data-coach-feed-category] .feedCategoryTrigger::before{border:2px solid currentColor}
+.cinema[data-coach-portrait-mode='practice'] .ctaArea{display:none}
+.practicePanel{display:grid;gap:5px;min-width:0;color:#fff9e8;font:500 13px/1.35 system-ui}
+.practicePanel p{margin:0}
+.practiceText{background:#17221ac9;border:1px solid #ffffff52;border-radius:13px;padding:7px 12px}
+.practiceText summary{cursor:pointer;min-height:30px;display:flex;align-items:center}
+.practiceText p{max-height:18dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;white-space:pre-wrap;line-height:1.5}
+
+/* Shared public portrait category filter. Existing approved images, loaded only while dialog is open. */
+.feedCategorySheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,520px);max-width:100%;max-height:85dvh;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:14px 16px calc(16px + env(safe-area-inset-bottom));border:1px solid #72694b;border-radius:24px 24px 0 0;background:#142820;color:#fff3d9}
+.feedCategorySheet::backdrop{background:#090e0ccc}
+.feedSheetHandle{width:44px;height:4px;background:#b8b29d;border-radius:4px;margin:0 auto 12px;opacity:.6}
+.feedSheetHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+.feedSheetHeader h2{margin:0;font:700 21px/1.2 system-ui}
+.feedSheetHeader button,.feedCategoryReset,.feedEmpty button{min-height:44px;min-width:44px;background:#243d32;color:#fff3d9;border:1px solid #ffffff45;border-radius:999px;padding:8px 14px;cursor:pointer}
+.feedCategoryGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.feedCategoryGrid button{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:110px;aspect-ratio:1.45;overflow:hidden;padding:12px;border-radius:16px;border:2px solid #ffffff44;background:#30473a;color:#fff8e8;text-align:left;font:700 18px/1.15 system-ui;cursor:pointer;background-size:cover;background-position:center}
+.feedCategorySheet[open] [data-coach-feed-category-choice=relax]{background-image:linear-gradient(0deg,#0d2118e8,transparent 80%),url('/images/holistic-house/my-coach-motion/mira-still.webp')}
+.feedCategorySheet[open] [data-coach-feed-category-choice=business]{background-image:linear-gradient(0deg,#0d2118e8,transparent 80%),url('/images/holistic-house/my-coach-motion/alex-still.webp')}
+.feedCategorySheet[open] [data-coach-feed-category-choice=love]{background-image:linear-gradient(0deg,#0d2118e8,transparent 80%),url('/images/holistic-house/my-coach-motion/sofia-still.webp')}
+.feedCategorySheet[open] [data-coach-feed-category-choice=magic]{background-image:linear-gradient(0deg,#0d2118e8,transparent 80%),url('/images/holistic-house/my-coach-motion/merlin-still.webp')}
+.feedCategoryGrid button[aria-pressed=true]{border-color:#f7df9b}
+.feedCategorySelected{position:absolute;right:9px;top:9px;background:#f7df9b;color:#142820;border-radius:50%;width:25px;height:25px;display:grid;place-items:center}
+.feedCategoryReset{display:block;margin:12px auto 0}
+.feedCategorySheet button:focus-visible,.feedCategoryTrigger:focus-visible,.feedEmpty button:focus-visible{outline:2px solid #f7df9b;outline-offset:2px}
+.cinema[data-coach-feed-empty=true] .overlay{display:none!important}
+.cinema[data-coach-feed-empty=true] .profileRail{display:none}
+.feedEmpty{position:absolute;z-index:2;inset:auto 16px 20px;display:grid;gap:10px;justify-items:center;text-align:center;background:#142820ef;border:1px solid #ffffff45;border-radius:20px;padding:18px;color:#fff3d9}
+.feedEmpty p{margin:0}
+@media(max-width:355px){.feedCategorySheet{padding-inline:12px}.feedCategoryGrid button{font-size:16px;min-height:100px}}
+
+/* Size the empty space from the actual copy, optional reel and action row.
+   Taller content can still scroll in the greeting screen. */
+.cinema[data-coach-portrait-mode='coach'][data-expanded='false']{
+  min-height:var(--hh-coach-visible-height,100dvh);
+  padding-bottom:max(12px,env(safe-area-inset-bottom));
+}
+.cinema[data-coach-portrait-mode='coach'][data-expanded='false'] .portraitSpace{
+  flex:1 0 154px;height:auto;min-height:0;
+}
+.cinema[data-coach-portrait-mode='coach'] .overlay{flex:none}
+.cinema[data-coach-portrait-mode='coach'][data-expanded='false'][data-coach-greeting-frame-locked] .portraitSpace{
+  flex:none;aspect-ratio:var(--hh-greeting-portrait-ratio);
+}
+.cinema[data-coach-portrait-mode='coach'] .profileIdentityRow .profileIdentity h2{
+  font-size:clamp(17px,5.1vw,29px);
+}
+.cinema[data-coach-portrait-mode='coach'] .profileIdentityRow .profileIdentity h2[data-long-name]{
+  font-size:clamp(13px,3.8vw,22px);
+}
+@media(max-height:650px) and (max-width:540px){
+  .cinema[data-coach-portrait-mode='coach'][data-expanded='false'] .overlay{gap:5px}
+  .cinema[data-coach-portrait-mode='coach'] .coachName>.profileDescription{font-size:14px;line-height:1.25;margin-top:4px;padding-right:0}
+  .cinema[data-coach-portrait-mode='coach'] .profileTopics{order:1}
+}
+
+@media(max-width:355px){
+  .cinema[data-coach-portrait-mode='coach'] .profileIdentity:has([data-long-name]){
+    flex-direction:column;gap:2px;
+  }
+  .cinema[data-coach-portrait-mode='coach'] .profileIdentityRow .profileIdentity h2[data-long-name]{
+    font-size:18px;
+  }
+}
+
+/* Leave room for the picker and short suggestions above the coach's eyes.
+   Use a stable crop so opening or closing a hint never moves the video. */
+@media(max-width:699px){
+ .screen > .smartStartSession[data-coach-native-entry-panel] [data-native-hero-expanded=true] .nativeHeroShade{
+   background:linear-gradient(180deg,#082f29 0%,#082f29 12%,transparent 30%,transparent 56%,#05291e99 100%)
+ }
+ .smartStartSession .nativeRehearsal .nativePracticePortrait[data-native-hero-expanded=true] :global([data-coach-motion-context='session'][data-coach-motion-media]){
+   top:12%;bottom:auto
+ }
 }

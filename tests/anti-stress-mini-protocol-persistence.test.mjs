@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft,nativeRequiredProtocolFields,nativeVisibleProtocolFields,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
-import {recoverNativeJournalOutbox,createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
+import {browserNativeJournalOutbox,recoverNativeJournalOutbox,createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,flushNativeReviewedScope,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeProtocolNavigationBlock,nativeRecoveryProtocolPreview,readNativeCheckpoint,nativeReviewedPresentation} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {createNativeDraftRecorder,recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {nativeVerifiedInformationalField} from '../lib/coaching/native-verified-promotion.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
-import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClaritySupported} from '../lib/coaching/native-attuned-clarity.mjs'
 import './native-resume-voice-choice.test.mjs'
 import './native-protocol-client-review.test.mjs'
 import './native-coach-input-gate.test.mjs'
@@ -73,6 +74,10 @@ test('lost native write and readback responses time out and retry the same exact
 
 test('native autosave retries transient failures automatically with a bounded budget for all coaches and RU/EN',async()=>{
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+  if(!nativeMiniScenarioSupported(personaId,locale)){
+   assert.throws(()=>fixture(locale,personaId),/NATIVE_REHEARSAL_PROTOCOL_INVALID/)
+   continue
+  }
   const f=fixture(locale,personaId),clock=manualTimers(),writes=[]
   let online=false,remote=null
   const fetcher=async(_path,body,method)=>{
@@ -172,15 +177,17 @@ test('native rate-limit retries remain bounded and closing the account cancels t
    assert.deepEqual(clock.delays(),[60000]);clock.run(60000);await settle()
   }
   assert.equal(calls,4)
+  assert.equal(controller.setElapsed(f.snapshot,20),true)
   assert.equal(await controller.flush(),false,'the last 429 still enforces its own cooldown')
   assert.equal(calls,4)
   clock.run(60000);await settle()
   assert.equal(calls,4,'the final cooldown expiry cannot send a fourth automatic retry')
   assert.deepEqual(clock.delays(),[])
-  assert.equal(f.records.size,1)
+  assert.equal(f.records.size,2)
+  assert.equal(controller.status().state,'error','the user can retry after the final cooldown')
   online=true
   assert.equal(await controller.flush(),true)
-  assert.equal(controller.status().revision,1)
+  assert.equal(controller.status().revision,2);assert.equal(controller.status().savedElapsed,20)
   assert.equal(f.records.size,0)
   controller.close()
  }
@@ -410,8 +417,42 @@ test('restored protocol view keeps the runtime writer, pinned edition and origin
  const editions=await import('../lib/coaching/express-scenario-releases.mjs')
  const clarity=await import('../lib/coaching/native-attuned-clarity.mjs')
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
-const expression=source.slice(source.indexOf(' const waitLabel='),source.indexOf(' // Only a genuinely ended canonical seven-lesson'))+'\nspec'
-const presentation=(runtime,snapshot,personaId,closedDraftReview=null)=>vm.runInNewContext(expression,{...protocol,...saved,...clarity,ru:runtime.locale==='ru',t:{},ids:[runtime.courseSessionId],topic:runtime.courseSessionId,program:runtime.program,locale:runtime.locale,personaId,mini:runtime.mode==='relax-preferences',sampleProtocol:snapshot,closedDraftReview,accountId:owner,useMemo:f=>f()})
+const start=source.indexOf(' const activeExpressRelease='),end=source.indexOf(' const nextLessonCoachId=',start)
+assert.ok(start>=0&&end>start,'native protocol selection must precede completion navigation')
+const expression=source.slice(start,end)+'\nspec'
+const presentation=(runtime,snapshot,personaId,closedDraftReview=null)=>vm.runInNewContext(expression,{...protocol,...saved,...clarity,...editions,ru:runtime.locale==='ru',t:{},ids:[runtime.courseSessionId],topic:runtime.courseSessionId,program:runtime.program,locale:runtime.locale,personaId,mini:runtime.mode==='relax-preferences',sampleProtocol:snapshot,closedDraftReview,accountId:owner,useMemo:f=>f()})
+for(const locale of ['ru','en']){
+ const personaId='caesar'
+ const legacy=protocol.nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{personaId,compactExpress:true,relaxPreferences:true})
+ const runtime=presentation(legacy,null,personaId)
+ assert.equal(runtime.releaseId,editions.FRESH_EXPRESS_SCENARIO_RELEASE)
+ assert.equal(runtime.protocolSessionId,'express_relax_caesar')
+ assert.equal(runtime.voicePlan.durationSeconds,300)
+ const attunedScope={sessionId:id,attemptId:'caesar-fresh',revision:1,releaseId:runtime.releaseId,coachId:personaId,locale,readinessVerified:true}
+ const capture=protocol.createNativeRehearsalCapture(id,runtime,{attunedScope})
+ assert.ok(capture.startCue().realtimeInput.text.includes(runtime.fields[0].question))
+ capture.noteAudio();capture.playbackStart()
+ capture.observe({outputTranscription:{text:runtime.fields[0].question},turnComplete:true},100)
+ capture.playbackEnd()
+ const shot=capture.observe({inputTranscription:{text:locale==='ru'?'устал':'tired',finished:true},turnComplete:true},200,{humanSpeech:true})
+ const ui=presentation(runtime,shot,personaId)
+ assert.equal(ui.releaseId,runtime.releaseId)
+ assert.equal(protocol.nativeRehearsalStageRail(ui,shot).recorded,1)
+ const cfg={sessionId:id,accountId:owner,spec:runtime,...opts,save:async d=>({...d,revision:d.revision+1})}
+ try{
+  const writer=saved.nativeReviewedSaveSession({...cfg,create:()=>saved.createNativeReviewedAutosave(cfg)})
+  assert.ok(writer.setEntryCheck(shot,{action:'new',source:'automatic'}))
+  assert.ok(writer.approveMany(shot,shot.rows))
+  assert.ok(await writer.flush())
+  const panel=saved.nativeReviewedSaveSession({...cfg,spec:ui,create:()=>assert.fail('expected the existing Caesar protocol writer')})
+  assert.equal(panel,writer)
+  assert.deepEqual(panel.status().saved,shot.rows)
+ }finally{saved.clearNativeReviewedSaveSessions(owner)}
+ const historical=presentation(runtime,protocol.createNativeRehearsalCapture(id,legacy).snapshot(),personaId)
+ assert.equal(historical.protocolSessionId,'anti_stress_mini_caesar')
+ assert.equal(historical.voicePlan.durationSeconds,180)
+ assert.equal(historical.releaseId,undefined)
+}
 for(const coachId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en'])for(const edition of [editions.ACTIVE_EXPRESS_SCENARIO_RELEASE,editions.PREVIOUS_EXPRESS_SCENARIO_RELEASE,undefined]){
  const owner=coachId+locale+String(edition)
  const options={personaId:coachId,compactExpress:true,relaxPreferences:true}
@@ -490,9 +531,15 @@ function acknowledgedRaw(spec,events,history=null){
 
 test('all native coaches save the same reviewed wording from live capture through acknowledged raw to the canonical protocol',async()=>{
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const program of ['clarity','anti-stress']){
-  const spec=program==='clarity'
+  const build=()=>program==='clarity'
    ?nativeRehearsalProtocolSpec(program,'clarity_day_1',locale,{personaId,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION})
    :nativeRuntimeScenarioSpec(program,'anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const supported=program==='clarity'?nativeAttunedClaritySupported(program,'clarity_day_1',personaId,locale,NATIVE_ATTUNED_CLARITY_EDITION):nativeMiniScenarioSupported(personaId,locale)
+  if(!supported){
+   assert.throws(build,program==='clarity'?/NATIVE_ATTUNED_CLARITY_INVALID/:/NATIVE_REHEARSAL_PROTOCOL_INVALID/)
+   continue
+  }
+  const spec=build()
   const field=spec.fields.find(value=>value.id===(program==='clarity'?'situation':'opening_preference'))
   const question=program==='clarity'?(locale==='ru'?'Какую часть этой темы можно рассмотреть подробнее?':'What part of this topic could we explore in more detail?'):
    (locale==='ru'?'Как вы себя сейчас чувствуете?':'How are you feeling right now?')
@@ -770,4 +817,34 @@ test('Deep Rest readiness to finish is not an automatically approved information
   const field=spec.fields.find(f=>f.id==='practice_followup')
   assert.ok(field);assert.equal(nativeVerifiedInformationalField(spec,field),false)
  }
+})
+
+test('stalled reviewed journal storage times out on open and transaction, closing late handles',async()=>{
+ const original=globalThis.indexedDB
+ try{
+  const outbox=browserNativeJournalOutbox({storageTimeoutMs:5})
+  let opened,closed=0,aborts=0
+  const db={close:()=>closed++,transaction:()=>({objectStore:()=>({index:()=>({getAll:()=>({})})}),abort:()=>aborts++})}
+  globalThis.indexedDB={open:()=>{opened={result:db};return opened}}
+  await assert.rejects(outbox.list('synthetic'),/NATIVE_OUTBOX_STORAGE/)
+  opened.onsuccess();assert.equal(closed,1)
+  globalThis.indexedDB={open:()=>{const r={result:db};queueMicrotask(()=>r.onsuccess());return r}}
+  await assert.rejects(outbox.list('synthetic'),/NATIVE_OUTBOX_STORAGE/)
+  assert.equal(aborts,1);assert.equal(closed,2)
+ }finally{if(original===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=original}
+})
+
+test('offline flush waits for the latest local write even when the first server retry fails immediately',async()=>{
+ const f=fixture(),clock=manualTimers(),later=deferred()
+ const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,
+  stage:async draft=>draft.revision===0?{draft}:later.promise,save:async()=>{throw new TypeError('offline')}})
+ controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+ assert.equal(await controller.flush(),false)
+ controller.setElapsed(f.snapshot,12)
+ let finished=false
+ const saved=controller.flush().then(ok=>{finished=true;return ok})
+ await settle();assert.equal(finished,false);assert.equal(controller.status().locallyStaged,1)
+ later.resolve({operationId:id})
+ assert.equal(await saved,false);assert.equal(controller.status().locallyStaged,2)
+ assert.equal(controller.status().savedElapsed,null);controller.close()
 })

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {CAESAR_VIDEO_OPENING_BUDGET_MS,nativeCaesarVideoOpeningStatus,waitForNativeCaesarVideoOpening} from '../lib/coaching/native-caesar-video-opening.mjs'
+import {watchNativeCaesarStartup,CAESAR_VIDEO_OPENING_BUDGET_MS,nativeCaesarVideoOpeningStatus,waitForNativeCaesarVideoOpening} from '../lib/coaching/native-caesar-video-opening.mjs'
 
 function simulated({status='connecting',current=true,deadline=12000}={}){
  let time=0,id=0
@@ -42,7 +42,7 @@ test('background monitor resolves when real video becomes available',async()=>{
  assert.equal(await x.promise,'ready');assert.equal(x.timers.size,0)
 })
 test('unavailable video and deadline end monitoring with no late retry',async()=>{
- assert.equal(CAESAR_VIDEO_OPENING_BUDGET_MS,12000)
+ assert.equal(CAESAR_VIDEO_OPENING_BUDGET_MS,45000)
  for(const status of ['failed','unavailable','unconfirmed','rate','window','ended','voice-only']){
   const x=simulated({status});assert.equal(await x.promise,'voice-only');assert.equal(x.timers.size,0)
  }
@@ -91,4 +91,37 @@ test('real host sends the fresh greeting once even while the optional portrait i
   assert.equal(stops,result==='timeout'||result==='voice-only'?1:0)
   assert.equal(r.ownerSimliOpeningResult,result==='cancelled'?undefined:result)
  }
+})
+
+test('a single slow admission can still deliver verified frames after the old 12 second cut',async()=>{
+ const x=simulated({deadline:CAESAR_VIDEO_OPENING_BUDGET_MS})
+ x.advance(15100)
+ x.setStatus('live');x.advance(80)
+ assert.equal(await x.promise,'ready')
+ assert.equal(x.timers.size,0)
+})
+
+test('startup grants time only for successive stages of the same attempt, never for duplicate or late events',()=>{
+ for(const outcome of ['sdk','token','transport','connected','cancelled']){
+  const calls=[],timers=new Map()
+  const watch=watchNativeCaesarStartup(stage=>calls.push(stage),{
+   scheduleTimer:(fn,ms)=>{timers.set(fn,ms);return fn},cancelTimer:key=>timers.delete(key)
+  })
+  for(const [stage,ms] of [['sdk',12000],['token',25000],['transport',14000]]){
+   const [[fn,delay]]=timers
+   assert.equal(delay,ms)
+   assert.equal(timers.size,1)
+   if(outcome===stage){fn();fn();watch.mark(stage);break}
+   if(outcome==='cancelled'){watch.stop();fn();break}
+   watch.mark(stage);watch.mark(stage);fn()
+  }
+  assert.equal(timers.size,0)
+  assert.deepEqual(calls,['connected','cancelled'].includes(outcome)?[]:[outcome])
+ }
+})
+
+test('throttled final poll retains an already verified live portrait',async()=>{
+ const x=simulated({deadline:40})
+ x.setStatus('live');x.advance(40)
+ assert.equal(await x.promise,'ready')
 })

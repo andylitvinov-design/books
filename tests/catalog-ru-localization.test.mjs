@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {CATALOG_RU_IDS,CATALOG_RU_DEFINITIONS} from '../data/assessments/catalog-ru-20261210.mjs'
 import {GAD_PHQ_SHORT_RU_DEFINITIONS} from '../data/assessments/gad-phq-short-ru-v1.mjs'
+import {CESD_FULL_RU_V1,CESD_SHORT_EN_V1,CESD_SHORT_RU_V1} from '../data/assessments/cesd-localized-editions-v1.mjs'
 import {getAssessmentDefinition,getDefinitionById} from '../lib/assessments/definitions.js'
 import {canonicalJSON} from '../lib/assessments/contracts.js'
 import {scoreAssessment} from '../lib/assessments/scoring.js'
@@ -16,8 +17,8 @@ const numericQuestion=({text,...q})=>q
 const dbRow=d=>({id:d.id,definition:d,content_hash:d.contentHash,status:'published'})
 test('20 distinct RU source-pinned editions; 260 positions; unchanged English scoring and canonical seed',()=>{
  assert.equal(CATALOG_RU_DEFINITIONS.length,20)
- assert.deepEqual(CATALOG_RU_IDS,[...CATALOG_RU_DEFINITIONS,...GAD_PHQ_SHORT_RU_DEFINITIONS].map(definition=>definition.id))
- assert.equal(new Set(CATALOG_RU_IDS).size,24)
+ assert.deepEqual(CATALOG_RU_IDS,[...CATALOG_RU_DEFINITIONS,...GAD_PHQ_SHORT_RU_DEFINITIONS,CESD_FULL_RU_V1,CESD_SHORT_RU_V1].map(definition=>definition.id))
+ assert.equal(new Set(CATALOG_RU_IDS).size,26)
  assert.equal(CATALOG_RU_DEFINITIONS.reduce((n,d)=>n+d.questions.length,0),260)
  assert.equal(CATALOG_RU_DEFINITIONS.reduce((n,d)=>n+d.scoring.dimensions.length,0),47)
  const seed=readFileSync(new URL('../supabase/seeds/catalog-ru-20261210.sql',import.meta.url),'utf8').split('$hh_catalog_ru_20261210$')[1]
@@ -38,6 +39,54 @@ test('20 distinct RU source-pinned editions; 260 positions; unchanged English sc
   for(const mode of ['min','max','mixed']){
    const answers=Object.fromEntries(en.questions.map((q,i)=>[q.id,mode==='min'?1:mode==='max'?5:1+(i%5)]))
    assert.deepEqual(scoreAssessment(ru,answers).dimensions,scoreAssessment(en,answers).dimensions,ru.key+' '+mode)
+  }
+ }
+})
+
+test('Russian CES-D-20 and bilingual CES-D-10 use exact sources and descriptive scoring',()=>{
+ const registration=readFileSync(new URL('../docs/assessments/cesd-catalog-registration-20261212.sql',import.meta.url),'utf8')
+ const editions=[CESD_FULL_RU_V1,CESD_SHORT_EN_V1,CESD_SHORT_RU_V1]
+ assert.deepEqual(JSON.parse(registration.split('$hh_cesd_catalog$')[1]),editions)
+ const full=getAssessmentDefinition('ces-d-20','v1','en')
+ const short=CESD_SHORT_EN_V1
+ assert.equal(short.source.parentDefinitionId,full.id)
+ assert.equal(short.source.parentContentHash,full.contentHash)
+ assert.deepEqual(short.questions.map(({text})=>text.replaceAll('"','').replace(/[.!]$/,'')),[1,5,6,7,8,10,11,12,14,20].map(i=>full.questions[i-1].text.replace(/[.!]$/,'')))
+ assert.deepEqual(short.scoring.dimensions[0].reverseItems,['cesd10.05','cesd10.08'])
+ assert.equal(short.scoring.dimensions[0].max,30)
+ assert.equal(resolveCatalogDefinition(monitoringCatalogItem(short.key),'ru',{audience:'account',localizedAssessmentIds:[short.id]}),short)
+ for(const ru of [CESD_FULL_RU_V1,CESD_SHORT_RU_V1]){
+  const en=getAssessmentDefinition(ru.key,ru.version,'en'),item=monitoringCatalogItem(ru.key)
+  const {contentHash,...payload}=ru
+  assert.equal(contentHash,'sha256:'+createHash('sha256').update(canonicalJSON(payload)).digest('hex'))
+  assert.equal(ru.source.translationSourceDefinitionId,en.id)
+  assert.equal(ru.source.translationSourceContentHash,en.contentHash)
+  assert.equal(ru.source.translationStatus,'hh-forward-translation-unvalidated')
+  assert.deepEqual(ru.questions.map(numericQuestion),en.questions.map(numericQuestion))
+  assert.deepEqual(ru.scoring,en.scoring)
+  assert.deepEqual(ru.answerScale,en.answerScale)
+  assert.equal(ru.timeframe,en.timeframe)
+  assert.equal(ru.responseAnchors.length,en.responseAnchors.length)
+  const exact=registeredAccountLocalizedIds([dbRow(ru),{...dbRow(ru),status:'draft'}])
+  assert.deepEqual(exact,[ru.id])
+  const ids=ru===CESD_SHORT_RU_V1?registeredAccountLocalizedIds([dbRow(short),dbRow(ru)]):exact
+  assert.equal(resolveCatalogDefinition(item,'ru',{audience:'account',localizedAssessmentIds:exact}),ru===CESD_SHORT_RU_V1?null:ru)
+  assert.equal(resolveCatalogDefinition(item,'ru',{audience:'account',localizedAssessmentIds:ids}),ru)
+  assert.equal(resolveCatalogDefinition(item,'ru',{audience:'account'}),ru===CESD_SHORT_RU_V1?null:en)
+  assert.equal(resolveCatalogDefinition(item,'ru',{audience:'guest',localizedAssessmentIds:ids}),ru===CESD_SHORT_RU_V1?null:en)
+  const entry=buildExplorerEntries({locale:'ru',audience:'account',localizedAssessmentIds:ids}).find(x=>x.key===ru.key)
+  assert.equal(entry.definition.id,ru.id)
+  assert.equal(entry.guestEligible,false)
+  assert.equal(entry.selectable,true)
+  for(const value of [ru.answerScale.min,ru.answerScale.max]){
+   const answers=Object.fromEntries(ru.questions.map(q=>[q.id,value]))
+   const result=scoreAssessment(ru,answers)
+   assert.deepEqual(result.dimensions,scoreAssessment(en,answers).dimensions)
+   for(const locale of ['en','ru']){
+    const report=buildAssessmentResultReport(result,locale)
+    assert.equal(report.sections.length,ru.scoring.dimensions.length)
+    assert.ok(report.sections.every(section=>section.bandBasis==='descriptive'))
+   }
   }
  }
 })
