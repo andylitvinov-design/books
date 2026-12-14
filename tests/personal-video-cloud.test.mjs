@@ -8,6 +8,7 @@ import * as publicHtmlSnapshotPolicy from '../lib/public-html-snapshot-policy.mj
 import {personalVideoStorageCsp} from '../lib/app/personal-video-storage-csp.mjs'
 import {coachVideoPilotPath,configuredCoachVideoOrigin} from '../lib/coaching/coach-video-sources.mjs'
 import { ownerCaesarDialogueCsp } from '../lib/coaching/owner-caesar-video-csp.mjs'
+import { isExpressAnalysisDocument } from '../lib/coaching/express-analysis-document.mjs'
 import * as carmenDiariesMedia from '../lib/coaching/carmen-diaries-media.mjs'
 import {inspectPersonalVideoFile,personalVideoDuration,validPersonalVideoDuration} from '../lib/app/personal-video-file-contract.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
@@ -67,6 +68,7 @@ function mediaMiddleware(env){
     './lib/app/personal-video-storage-csp.mjs':{personalVideoStorageCsp},
     './lib/coaching/coach-video-sources.mjs':{coachVideoPilotPath,configuredCoachVideoOrigin:()=>configuredCoachVideoOrigin(env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED||'',env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN||'')},
     './lib/coaching/owner-caesar-video-csp.mjs': { ownerCaesarDialogueCsp },
+    './lib/coaching/express-analysis-document.mjs': { isExpressAnalysisDocument },
     './lib/coaching/carmen-diaries-media.mjs': carmenDiariesMedia,
     './lib/instant-home-policy.mjs':{instantHomeLocale:()=>null},
   }

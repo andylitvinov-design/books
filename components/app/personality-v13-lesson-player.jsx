@@ -6,7 +6,7 @@ import {gaugeModel} from '@/lib/assessments/dashboard-gauges'
 import {lessonCardResult,lessonCardDimensions} from '@/lib/app/personality-v13-result-cards.mjs'
 import Link from 'next/link'
 import {nextV13Practice} from '@/lib/app/personality-v13-lesson-flow.mjs'
-import {v13LanguagePins,v13LaunchPin,v13ForeignPin} from '@/lib/app/personality-v13-language.mjs'
+import {v13LanguagePins,v13LaunchPin,v13ForeignPin,v13CanLaunchPin,v13HasSavedMeasurement} from '@/lib/app/personality-v13-language.mjs'
 import {completedV13RailSlots,v13LessonRail} from '@/lib/app/personality-v13-lesson-rail.mjs'
 import {v13LibraryHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
@@ -43,17 +43,18 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const [selectedSlotId,setSelectedSlotId]=useState(null)
  const [skipped,setSkipped]=useState([])
  const [voiceMode,setVoiceMode]=useDiscoveryVoiceMode(lesson.id,'audio')
- const languageCopy=({ru:{missing:'Русская версия пока недоступна. Этот вариант содержит вопросы на английском языке.',retry:'Нужно завершить ранее выбранное открытие теста на английском. Ваши сохранённые ответы не изменятся.',open:'Открыть на английском',skip:'Пропустить пока'},en:{missing:'This questionnaire is not available in the selected language.',retry:'Finish opening the edition you previously selected.',open:'Open in English',skip:'Skip for now'},es:{missing:'La versión en español aún no está disponible. Esta prueba está en inglés.',retry:'Termina de abrir la versión en inglés que elegiste antes. Tus respuestas guardadas no cambian.',open:'Abrir en inglés',skip:'Omitir por ahora'}})[locale]||{missing:'This questionnaire is not available in the selected language.',retry:'Finish opening the edition you previously selected.',open:'Open in English',skip:'Skip for now'}
+ const languageCopy=({ru:{missing:'Русская версия пока недоступна. Этот вариант содержит вопросы на английском языке.',retry:'Есть незавершённая попытка на английском. Её можно продолжить; сохранённые ответы не изменятся.',open:'Открыть на английском',skip:'Пропустить пока'},en:{missing:'This questionnaire is not available in the selected language.',retry:'An unfinished attempt is available in the previously selected edition.',open:'Open in English',skip:'Skip for now'},es:{missing:'La versión en español aún no está disponible. Esta prueba está en inglés.',retry:'Hay un intento sin terminar en inglés. Puedes continuarlo; tus respuestas guardadas no cambian.',open:'Abrir en inglés',skip:'Omitir por ahora'}})[locale]||{missing:'This questionnaire is not available in the selected language.',retry:'An unfinished attempt is available in the previously selected edition.',open:'Open in English',skip:'Skip for now'}
  const coachId=v13DiscoveryCoach(lesson.id),title=lesson.title[locale],automaticNext=nextV13Practice(lesson,progress,confirmed,locale,entries,skipped)
  const core=lesson.basicTests||lesson.tests
  const selectedIndex=lesson.tests.findIndex(slot=>slot.slotId===selectedSlotId)
  const selectedSlot=lesson.tests[selectedIndex]
  const selectedPins=v13LanguagePins(selectedSlot?.pins.filter(p=>v13LibraryHref(selectedSlot,p,locale,entries[p.locale]||[])),locale)
  const selection=confirmed&&selectedSlot&&(selectedPins.length||hasExternalForm(selectedSlot))?{slot:selectedSlot,index:selectedIndex,record:progress.get(selectedSlot.slotId),pins:selectedPins,preferred:selectedPins.find(p=>p.locale===locale)||null}:null
- const next=selection?(selection.pins.length?selection:null):automaticNext
+ const reviewing=Boolean(confirmed&&selectedSlot&&v13HasSavedMeasurement(progress.get(selectedSlot.slotId)))
+ const next=reviewing?null:selection?(selection.pins.length?selection:null):automaticNext
  const covered=confirmed?core.filter(s=>progress.get(s.slotId)?.measured.length||progress.get(s.slotId)?.history?.length).length:0
  const automaticExternal=confirmed&&!automaticNext?nextExternalPractice({...lesson,tests:core},journalEntries,skipped):null
- const external=selection?(next?null:selection.slot):automaticExternal
+ const external=reviewing?null:selection?(next?null:selection.slot):automaticExternal
  const externalCount=confirmed?lesson.tests.filter(s=>externalRecorded(journalEntries,s)).length:0
  const externalCopy=({ru:{recorded:'Внешних результатов сохранено',form:'Внешняя методика',skip:'Пропустить'},en:{recorded:'External scores saved',form:'External form',skip:'Skip'},es:{recorded:'Resultados externos guardados',form:'Formulario externo',skip:'Omitir'}})[locale]
  const stage=!welcomed?1:next||external?2:3
@@ -67,7 +68,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const languageNotice=(candidate,pins)=>v13ForeignPin(candidate,locale)?(pins.some(p=>p.locale===locale)?languageCopy.retry:languageCopy.missing):null
  const skipForeign=()=>{if((foreign||canDefer)&&!busy&&!pending){setSkipped(old=>[...new Set([...old,next.slot.slotId])]);setSelectedSlotId(null)}}
  const action=pin=>onLaunch(next.slot,pin,false)
- const available=pin=>!busy&&(!pending||pending.slotId===next.slot.slotId&&pending.definitionId===pin.id)
+ const available=pin=>!busy&&v13CanLaunchPin(next.pins,locale,next.slot.slotId,pending,pin)
  const continueWelcome=()=>{setSelectedSlotId(null);setWelcomed(true)}
  const planCopy=({ru:{all:'Все тесты занятия',ready:'Доступен',measured:'Измерено',pending:'Требуется допуск методики или языковой версии',external:'Официальный бланк (вне курса)',externalNote:'Внешний результат не считается подтверждённым результатом курса.'},en:{all:'All lesson instruments',ready:'Available',measured:'Measured',pending:'Instrument or language version pending admission',external:'Official form (outside course)',externalNote:'External scores are not verified course results.'},es:{all:'Todas las pruebas de la lección',ready:'Disponible',measured:'Medida',pending:'Pendiente de aprobación de la prueba o del idioma',external:'Formulario oficial (fuera del curso)',externalNote:'Los resultados externos no se consideran resultados verificados del curso.'}})[locale]||{all:'All lesson instruments',ready:'Available',measured:'Measured',pending:'Instrument or language version pending admission',external:'Official form (outside course)',externalNote:'External scores are not verified course results.'}
  const plan=lesson.tests.map(slot=>{const pins=v13LanguagePins(slot.pins.filter(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[])),locale);return {slot,results:confirmed?Array.from(new Map([...(progress.get(slot.slotId)?.measured||[]),...(progress.get(slot.slotId)?.history||[])].map(r=>[r.id,r])).values()):[],pins,launchPin:v13LaunchPin(pins,locale,slot.slotId,pending,progress.get(slot.slotId))}})
@@ -75,7 +76,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const resultHref=result=>'/'+(result.instrumentLocale==='es'?'en':result.instrumentLocale)+'/app/results/'+encodeURIComponent(result.id)+'?'+v13SourceQuery(locale,row.number)+'&details=1'
  const cardRows=plan.map(item=>({...item,result:lessonCardResult(item.results,owner,locale)}))
  const measuredCount=cardRows.filter(item=>item.result).length
- const planList=()=> <div data-v13-lesson-plan>{plan.map(({slot,results,pins,launchPin})=><div key={slot.slotId} data-v13-planned-slot={slot.slotId}><strong>{slot.name}</strong> <small>{slot.tier==='A'?'Basic A':'Advanced B'}</small><small style={{display:'block'}}>{slot.scales[locale]} · {slot.expectedQuestionCount} {t.questions}</small><small style={{display:'block'}}>{results.length?planCopy.measured:pins.length?planCopy.ready+' · '+pins.map(p=>p.locale.toUpperCase()).join(' / '):externalRecorded(journalEntries,slot)?externalCopy.recorded:hasExternalForm(slot)?externalCopy.form:planCopy.pending}</small>{v13ForeignPin(launchPin,locale)&&<small data-v13-language-fallback style={{display:'block'}}>{languageNotice(launchPin,pins)}</small>}</div>)}</div>
+ const planList=()=> <div data-v13-lesson-plan>{plan.map(({slot,results,pins,launchPin})=><div key={slot.slotId} data-v13-planned-slot={slot.slotId}><strong>{slot.name}</strong> <small>{slot.tier==='A'?'Basic A':'Advanced B'}</small><small style={{display:'block'}}>{slot.scales[locale]} · {slot.expectedQuestionCount} {t.questions}</small><small style={{display:'block'}}>{results.length?planCopy.measured:pins.length?planCopy.ready+' · '+pins.map(p=>p.locale.toUpperCase()).join(' / '):externalRecorded(journalEntries,slot)?externalCopy.recorded:hasExternalForm(slot)?externalCopy.form:planCopy.pending}</small>{!results.length&&v13ForeignPin(launchPin,locale)&&<small data-v13-language-fallback style={{display:'block'}}>{languageNotice(launchPin,pins)}</small>}</div>)}</div>
  const resultsList=()=> <section className={styles.lessonResults} data-v13-lesson-results>
   <div className={styles.lessonResultsHero} aria-hidden="true" style={{backgroundImage:'linear-gradient(90deg,#143c2da6,#2c2a1b15),url(/images/holistic-house/'+TEST_INTRO_ART[row.moduleIndex]+')'}}><BarChart3 size={25}/></div>
   <h1>{t.results}</h1>
@@ -115,7 +116,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
     {isExternal&&<small>{rc.externalNote}</small>}
     <div className={styles.lessonResultActions}>
      {result&&<Link className={styles.lessonResultDetails} href={resultHref(result)} prefetch={false}>{rc.details} <ArrowRight size={16} aria-hidden="true"/></Link>}
-     {canLaunch&&<button type="button" className={styles.lessonResultAction} disabled={busy||Boolean(pending&&(pending.slotId!==slot.slotId||pending.definitionId!==launchPin.id))} onClick={()=>void onLaunch(slot,launchPin,false)}>{result&&!resume&&<RotateCcw size={15} aria-hidden="true"/>}{resume?t.resume+' · '+launchPin.locale.toUpperCase():v13ForeignPin(launchPin,locale)?languageCopy.open:result?rc.retake:t.start}</button>}
+     {canLaunch&&<button type="button" className={styles.lessonResultAction} disabled={busy||!v13CanLaunchPin(pins,locale,slot.slotId,pending,launchPin)} onClick={()=>void onLaunch(slot,launchPin,false)}>{result&&!resume&&<RotateCcw size={15} aria-hidden="true"/>}{resume?t.resume+' · '+launchPin.locale.toUpperCase():v13ForeignPin(launchPin,locale)?languageCopy.open:result?rc.retake:t.start}</button>}
     </div>
     {previous.length>0&&<details className={styles.lessonResultDisclosure}><summary>{rc.history} · {previous.length}</summary>{previous.map(r=><Link key={r.id} className={styles.lessonResultHistoryLink} href={resultHref(r)} prefetch={false}>{rc.details} · {r.instrumentLocale.toUpperCase()} · {new Date(r.measurementAt).toLocaleDateString(locale)}</Link>)}</details>}
     {externalForm&&<details className={styles.lessonResultDisclosure}><summary>{savedExternal?rc.details:externalCopy.form}</summary>{renderExternal(slot)}</details>}
@@ -126,13 +127,13 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const instrumentLanguage={ru:'Русский',en:'English',es:'Español'}
  const intro=INTRO_COPY[locale]||INTRO_COPY.en
  const rail=v13LessonRail(lesson,locale,{welcomed,activeSlotId:next?.slot.slotId||external?.slotId,completedSlotIds:completedV13RailSlots(lesson,progress,confirmed,slot=>externalRecorded(journalEntries,slot))})
- const selectableStages=busy||pending?[]:[1,...(welcomed&&confirmed?plan.flatMap(({slot,pins},i)=>pins.length||hasExternalForm(slot)?[i+2]:[]):[]),...(welcomed&&!automaticNext&&!automaticExternal?[rail.labels.length]:[])]
+ const selectableStages=busy||pending?[]:[1,...(welcomed&&confirmed?plan.flatMap(({slot,pins,results},i)=>results.length||pins.length||hasExternalForm(slot)?[i+2]:[]):[]),...(welcomed&&!automaticNext&&!automaticExternal?[rail.labels.length]:[])]
  const selectStage=index=>{
   if(!selectableStages.includes(index))return
   if(index===1){setSelectedSlotId(null);setWelcomed(false);return}
   setSelectedSlotId(index===rail.labels.length?null:lesson.tests[index-2].slotId)
  }
- const footer=<><progress className={styles.progress} max={core.length||1} value={covered} aria-label={t.results}/>{stage===1?<button type="button" className={styles.primary} disabled={!confirmed||busy} onClick={continueWelcome}>{t.next} →</button>:stage===2&&pin?<button type="button" className={styles.primary} disabled={!available(pin)} onClick={()=>void action(pin)}>{busy?t.wait:resuming?t.resume+' · '+pin.locale.toUpperCase():foreign?languageCopy.open:t.start} →</button>:stage===3?<button type="button" className={styles.primary} onClick={onExit}>{t.back} →</button>:null}</>
+ const footer=<><progress className={styles.progress} max={core.length||1} value={covered} aria-label={t.results}/>{stage===1?<button type="button" className={styles.primary} disabled={!confirmed||busy} onClick={continueWelcome}>{t.next} →</button>:stage===2&&pin?<button type="button" className={styles.primary} disabled={!available(pin)} onClick={()=>void action(pin)}>{busy?t.wait:resuming?t.resume+' · '+pin.locale.toUpperCase():foreign?languageCopy.open:t.start} →</button>:stage===3?<button type="button" className={styles.primary} onClick={reviewing?()=>setSelectedSlotId(null):onExit}>{reviewing?t.next:t.back} →</button>:null}</>
  return <DiscoveryGoldenFrame locale={locale} title={row.number+'/16 · '+title} stage={rail.stage} stageLabels={rail.labels} completed={rail.completed} namedSteps onStageSelect={selectStage} selectableStages={selectableStages} stepKey={stage+':'+(next?.slot.slotId||external?.slotId||'')} footer={footer} compactCourse onExit={onExit} exitLabel={t.back} exitDisabled={busy}>
   {!welcomed?<DiscoveryWelcome coachId={coachId} locale={locale} itemId={lesson.id+':welcome'} text={v13DiscoveryWelcome(lesson,locale)} mode={voiceMode} onModeChange={setVoiceMode} portraitOverlay/>:next?<section className={styles.testIntro} data-v14-test-intro>
    <div className={styles.testIntroArt} aria-hidden="true" style={{backgroundImage:'linear-gradient(180deg,#102f2010,#102f2070),url(/images/holistic-house/'+TEST_INTRO_ART[row.moduleIndex]+')'}}><span>{next.slot.tier==='B'?intro.advanced:intro.basic} · {rail.stage-1}/{lesson.tests.length}</span></div>

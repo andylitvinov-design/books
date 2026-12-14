@@ -24,9 +24,9 @@ const words={
   es:{sessions:'Sesiones',courses:'Cursos',meet:'Conóceme',active:'Cursos activos',explore:'Explora nuevos programas',completed:'Cursos completados',topics:'Elige el tema de tu sesión',close:'Cerrar',resume:'Continuar sesión',daybook:'Abrir mi diario',results:'Ver resultados en mi diario',empty:'Todavía no hay cursos activos.',none:'Todavía no hay cursos completados.',guest:'Inicia sesión para ver tu historial de cursos.',loading:'Cargando tus cursos…',error:'El historial de cursos no está disponible.',retry:'Reintentar',more:'Cargar más cursos',planned:'Precio previsto',details:'Ver curso',preview:'Vista previa',kind:'Curso de coaching',minute:'min',run:'Inscripción',time:'Tiempo del curso',status:{not_started:'Pendiente',active:'En curso',paused:'En pausa',time_limit:'Completada'}}
 }
 const catalogWords={
-  en:{details:'Details',choose:'Choose',full:'Full program',plan:'Session plan',preview:'Program preview',format:'Format',intake:'Clarify your situation, identify the main difficulty and define the outcome of this session.',newYear:'Planned guided practice: clarify a wish, find an inner resource and choose a realistic next step. Price is not confirmed.'},
-  ru:{details:'Детали',choose:'Выбрать',full:'Вся программа',plan:'План сессий',preview:'Предпросмотр программы',format:'Формат',intake:'Проясните ситуацию, определите основную трудность и желаемый результат сессии.',newYear:'Плановая практика: проясните желание, найдите внутренний ресурс и выберите реалистичный следующий шаг. Цена уточняется.'},
-  es:{details:'Detalles',choose:'Elegir',full:'Programa completo',plan:'Plan de sesiones',preview:'Vista del programa',format:'Formato',intake:'Aclara tu situación, identifica la dificultad principal y define el resultado de la sesión.',newYear:'Práctica prevista: aclara un deseo, encuentra un recurso interior y elige un próximo paso realista. Precio por confirmar.'}
+  en:{details:'Details',choose:'Choose',full:'Full program',plan:'Session plan',preview:'Program preview',format:'Format',intake:'Clarify your situation, identify the main difficulty and define the outcome of this session.',guided:'Free guided practice (0 credits). Private live voice is not available.'},
+  ru:{details:'Детали',choose:'Выбрать',full:'Вся программа',plan:'План сессий',preview:'Предпросмотр программы',format:'Формат',intake:'Проясните ситуацию, определите основную трудность и желаемый результат сессии.',guided:'Бесплатная практика по сценарию (0 кредитов). Приватный живой диалог пока недоступен.'},
+  es:{details:'Detalles',choose:'Elegir',full:'Programa completo',plan:'Plan de sesiones',preview:'Vista del programa',format:'Formato',intake:'Aclara tu situación, identifica la dificultad principal y define el resultado de la sesión.',guided:'Práctica guiada gratuita (0 créditos). La voz privada en directo aún no está disponible.'}
 }
 const blank={cards:[],owned:[],nextCursor:null,therapyCursor:null,phase:'loading',incomplete:false}
 
@@ -120,7 +120,7 @@ function CourseCatalog({programs,lang,personaId,onPurchase,newYearEntry}){
       </div>
       <div id={regionId} className={styles.catalogDetails} hidden={!isExpanded}>
         {isExpanded&&<>
-          <p>{entry.id==='express-coaching'?labels.intake:entry.id==='new-year-dream-session'?labels.newYear:course?.description||entry.description}</p>
+          <p>{entry.id==='express-coaching'?labels.intake:entry.execution==='local-authored-guidance'?entry.description+' · '+labels.guided:course?.description||entry.description}</p>
           {course?.rows?.length>0&&<><strong>{labels.plan}</strong><ol>{course.rows.map((row,index)=><li key={row.id||index}>{row.title}</li>)}</ol></>}
           {entry.sessions?.length?<ol>{entry.sessions.map(session=><li key={session.id}><Link href={session.href} prefetch={false}>{session.title}</Link></li>)}</ol>:entry.href&&entry.id!=='express-coaching'&&<Link href={entry.href} prefetch={false}>{labels.full}<ChevronRight size={16} aria-hidden="true"/></Link>}
         </>}

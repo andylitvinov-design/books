@@ -110,3 +110,33 @@ test('Zest receipt admission matches the published exact RU and ES editions, not
  assert.match(guard,/await v13JournalEditionAllowed\(db,slot,pin\)/)
  assert.match(guard,/v13ReceiptMatchesRun\(data,row,actor.id\)/)
 })
+
+test('switching an interrupted EN Zest launch creates a distinct RU run and retains the old receipt',async()=>{
+ const s=currentSlots.find(s=>s.definitionKey==='ipip-via-r-zest-4')
+ const en=s.pins.find(p=>p.locale==='en'),ru=s.pins.find(p=>p.locale==='ru')
+ const enDef=getDefinitionById(en.id),ruDef=getDefinitionById(ru.id)
+ const oldRun={...run,...provenance(enDef)},ruRun={...run,id:'20000000-0000-4000-8000-000000000002',...provenance(ruDef)}
+ const oldReceipt={...v13ReceiptDraft(s,en,oldRun,owner),revision:1},stored=new Map([[oldRun.id,oldReceipt]])
+ let discarded=0
+ const pending={current:{slotId:s.slotId,definitionId:en.id,instrumentLocale:'en',operationId:'30000000-0000-4000-8000-000000000001',run:oldRun,saver:{discard(){discarded++}}}}
+ const operationId='30000000-0000-4000-8000-000000000002',calls=[]
+ const args={slot:s,pin:ru,locale:'ru',entries:[{key:s.definitionKey,selectable:true,free:true,rightsStatus:'cleared',definition:ruDef,explicitOptIn:true,guestEligible:false,starterEligible:false}],owner,pending,isCurrent:()=>true,newId:()=>operationId,lessonFlow:true,inline:true,
+  fetcher:async(path,body,method,opts)=>{
+   assert.equal(opts.accountId,owner);calls.push({path,method})
+   if(path==='runs'){assert.equal(body.instrumentLocale,'ru');assert.equal(body.operationId,operationId);return ruRun}
+   const id=decodeURIComponent(path.split('=')[1])
+   if(!stored.has(id)){const e=Error('missing');e.status=404;throw e}
+   return {entry:stored.get(id)}
+  },
+  saverFactory:()=>({discard(){},async save(draft){const saved={...draft,revision:1};stored.set(draft.id,saved);return saved}})
+ }
+ await assert.rejects(launchV13Measurement({...args,entries:[]}),/V13_TEST_UNAVAILABLE/)
+ assert.equal(discarded,0)
+ const target=await launchV13Measurement(args)
+ assert.equal(target.definitionId,ru.id);assert.equal(target.runId,ruRun.id)
+ assert.equal(discarded,1);assert.equal(pending.current,null)
+ assert.deepEqual(stored.get(oldRun.id),oldReceipt)
+ assert.equal(readV13Receipt(stored.get(ruRun.id)).definitionId,ru.id)
+ assert.equal(calls.filter(c=>c.path==='runs').length,1)
+ assert.ok(calls.every(c=>c.method!=='DELETE'))
+})

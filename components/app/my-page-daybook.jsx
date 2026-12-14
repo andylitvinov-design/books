@@ -16,6 +16,7 @@ import ProtocolClientCorrection from './protocol-client-correction'
 import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
 import {readNativeProtocolPageJournal} from '@/lib/coaching/native-protocol-page.mjs'
 import DaybookCourseJourney,{JOURNEY_COPY} from './daybook-course-journey'
+import {takeDreamsEntry} from '@/lib/app/dreams-practicum-entry.mjs'
 import CoursePracticum from './course-practicum'
 import styles from './my-page-daybook.module.css'
 const COPY={
@@ -63,6 +64,11 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const changeSession=number=>{const chosen=sessions.find(s=>s.number===number);if(course&&chosen){setSessionChoice({owner,key:course.key,number,...(express?{lessonId:chosen.lessonId}:{})});setProtocolOpen(null);if(express)document.getElementById('daybook-course-session-'+number)?.scrollIntoView({block:'start'})}}
  useEffect(()=>{
   if(!owner)return
+  const lesson=takeDreamsEntry()
+  if(lesson){
+   setSelection({owner,key:'catalog:dreams-coaching',lesson})
+   return
+  }
   let key=null
   try{key=window.sessionStorage.getItem('hh:daybook-course:'+owner)}catch{}
   setSelection({owner,key})
@@ -196,7 +202,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
     <Link className={styles.more} href={protocolHref} prefetch={false}>{extra.archive}<ChevronRight size={16}/></Link>
    </section>}
   </>}
-  {hasCoursePracticums&&<CoursePracticum key={course.id} programId={course.id} accountId={owner} locale={lang} active={active}/>}
+  {hasCoursePracticums&&<CoursePracticum key={course.id} programId={course.id} accountId={owner} initialLesson={selection?.owner===owner?selection.lesson:null} locale={lang} active={active}/>}
   {!express&&!hasCoursePracticums&&<section className={styles.panel} aria-label={practiceTitle} data-daybook-practice>
    <div className={styles.planHeading}><h2><Leaf size={23} aria-hidden="true"/>{practiceTitle}</h2>{session?<span className={styles.count} data-daybook-practice-progress aria-label={t.practiceProgress}>{practiceCount}/{express?1:session.total}</span>:!waiting&&visible.length>0&&minutes?<span className={styles.count}>{minutes} {t.min}</span>:null}</div>
    {waiting?<p role="status">{t.loading}</p>:failed?<p role="status">{t.unavailable} {express&&<button type="button" onClick={()=>setExpressRetry(n=>n+1)}>{extra.retry}</button>}</p>:!visible.length?<p>{t.empty}</p>:null}

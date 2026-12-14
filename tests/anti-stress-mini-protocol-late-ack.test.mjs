@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
 import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {recheckNativeDraftHistory,nativeDraftMatchesSelection} from '../lib/coaching/native-draft-journal.mjs'
@@ -326,7 +327,12 @@ test('manual correction or exclusion during the raw ACK wait is never overwritte
 
 test('final Relax reconciliation never promotes consent for any coach or locale',async()=>{
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
-  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
+  const build=()=>nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
+  if(!nativeMiniScenarioSupported(personaId,locale)){
+   assert.throws(build,/NATIVE_REHEARSAL_PROTOCOL_INVALID/)
+   continue
+  }
+  const spec=build()
   const selected=['start_permission',...(personaId==='caesar'?['coach_reflection']:[]),'opening_preference']
   const events=selected.flatMap(id=>{const field=spec.fields.find(item=>item.id===id);return [{coach:field.question},{client:field.options[0].value}]})
   const f=await fixture({spec,events})

@@ -17,7 +17,7 @@ import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {COACH_SKILL_KEYS,COACH_SKILL_BASE,resolveCoachSkills,coachSkillsInstruction,validCoachSkillOverrides,coachSkillsModeForNative} from '../lib/coaching/coach-dialogue-skills.mjs'
 import {COACH_SKILL_CATALOG,COACH_SKILL_GROUPS,coachSkillMeaning} from '../lib/coaching/coach-skill-catalog.mjs'
 import {readCoachSkillPreference,nextCoachSkillPreferences,normalizeCoachSkillWrite,readCoachSkillPreferenceWithExtensions,nextCoachSkillPreferencesWithExtensions} from '../lib/personal-coaching/coach-skill-preferences.mjs'
-test('49 traits, 245 distinct editorial anchors, all ten scores, eight complete character profiles',()=>{
+test('49 traits, 245 distinct editorial anchors, all ten scores, every admitted character profile',()=>{
  assert.equal(COACH_SKILL_KEYS.length,49)
  assert.equal(new Set(Object.values(COACH_SKILL_CATALOG).flatMap(v=>v.anchors)).size,245)
  for(const k of COACH_SKILL_KEYS){
@@ -26,7 +26,7 @@ test('49 traits, 245 distinct editorial anchors, all ten scores, eight complete 
   for(let n=1;n<=10;n++)assert.ok(coachSkillMeaning(k,n).instruction)
  }
  assert.deepEqual(Object.keys(COACH_SKILL_BASE).sort(),[...PUBLIC_COACH_PERSONA_IDS].sort())
- assert.equal(new Set(Object.values(COACH_SKILL_BASE).map(JSON.stringify)).size,8)
+ assert.equal(new Set(Object.values(COACH_SKILL_BASE).map(JSON.stringify)).size,PUBLIC_COACH_PERSONA_IDS.length)
  for(const id of PUBLIC_COACH_PERSONA_IDS)for(const mode of ['balanced','relax','money']){
   const s=resolveCoachSkills(id,mode)
   assert.deepEqual(Object.keys(s),COACH_SKILL_KEYS)
@@ -172,7 +172,7 @@ test('coach settings opens a shared quick editor and retains all three accessibl
  assert.match(editor,/data-coach-settings-advanced aria-expanded=\{advanced\}/)
  assert.match(editor,/hidden=\{panel&&!advanced\}/)
  assert.match(editor,/archiveOnly:true/)
- assert.match(gate,/allowVoicePreview=\{phase!==\x27playing\x27&&!audioActive\}/)
+ assert.match(gate,/allowVoicePreview=\{!practiceMode&&phase!==\x27playing\x27&&!audioActive\}/)
  assert.match(modalCss,/\.quickSlider input::-webkit-slider-thumb/)
  assert.match(modalCss,/background:linear-gradient\(105deg,#ffe292,#ffbf32\)/)
  assert.match(editor,/role="tablist"/)

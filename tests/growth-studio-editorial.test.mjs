@@ -278,7 +278,7 @@ test('retired Instagram destinations remain readable but cannot be selected for 
   const dir=await mkdtemp(join(tmpdir(),'growth-retired-test-'))
   try {
     await writeFile(join(dir,'package.json'),'{"type":"module"}')
-    for(const name of ['model.mjs','channel-capabilities.mjs','store.js','dry-run-queue.mjs'])
+    for(const name of ['model.mjs','channel-capabilities.mjs','store.js','dry-run-queue.mjs','carmen-instagram-campaign.mjs'])
       await copyFile(new URL('../lib/growth-studio/'+name,import.meta.url),join(dir,name))
     await writeFile(join(dir,'instagram-accounts.mjs'),
       "export const GROWTH_INSTAGRAM_ACCOUNT_TARGETS=[{id:'wizards_secrets'}]")

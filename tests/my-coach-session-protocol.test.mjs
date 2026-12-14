@@ -712,7 +712,7 @@ test('next-turn voice course guidance uses exact checkpoints only after opening 
    assert.equal(coachCourseCheckpointGuidance(course.id,lang,{...opening,answers:{focus:{kind}}},context),'')
   checked++
  }
- assert.equal(checked,75)
+ assert.equal(checked,3*(24+STANDARD_SCENARIO_TOPICS.length))
  assert.equal(coachCourseCheckpointGuidance('introductory','ru',opening,{}),'')
  assert.equal(coachCourseCheckpointGuidance('meaning_axes_inner_growth','ru',opening,{}),'')
 })
@@ -1416,7 +1416,7 @@ test('authenticated draft continuation remains accessible before greeting playba
  const greeting=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  const dialogue=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  assert.match(dialogue,/resumeControl=\{protocolOwnerReady&&/)
- assert.match(greeting,/\{accountSaving&&resumeControl&&\(savedSessions\.length>0\|\|resumeCursor\|\|resumeError\)&&<button[^>]*data-coach-resume-trigger[^>]*aria-haspopup="dialog"/)
+ assert.match(greeting,/\{accountSaving&&resumeControl&&\(savedSessions\.length>0\|\|resumeCursor\|\|resumeError\)&&!portraitFeed&&<button[^>]*data-coach-resume-trigger[^>]*aria-haspopup="dialog"/)
  assert.match(greeting,/\{resumePickerOpen&&!entryRecoveryVisible&&resumeControl&&<dialog[^>]*data-coach-resume-dialog/)
  assert.match(greeting,/<div className=\{styles\.resumeBelow\}>\{resumeControl\}/)
  assert.doesNotMatch(greeting,/\{resumeControl&&<div ref=\{resumePanel\}/)
