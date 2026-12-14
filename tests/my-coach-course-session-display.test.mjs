@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getVisibleCoachPrograms,getDiscoverableCoachPrograms,getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
-import {getMyCoachCatalogData,compactCoachOverrides} from '../lib/my-coach-catalog-data.mjs'
+import {getMyCoachCatalogData,compactCoachOverrides,indexFirstCoachMenuRows} from '../lib/my-coach-catalog-data.mjs'
 import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
 import {coachCourseLaunchHref} from '../lib/coach-course-launch.mjs'
 import {publicCoachVariantSummary,publicCoachOffer} from '../lib/coaching/public-coach-offers.mjs'
@@ -167,12 +167,19 @@ test('compact overrides preserve explicit null, zero, empty and missing-coach va
  assert.deepEqual(compactCoachOverrides(rows,'price',null),{mira:'€50',harry:0,dion:''})
 })
 
+test('indexed coach menus retain the original first-match semantics and missing entries',()=>{
+ const first={id:'repeat',href:null},second={id:'repeat',href:'/different'},single={id:'single',href:'/session'}
+ const rows=[first,second,single],index=indexFirstCoachMenuRows(rows)
+ for(const id of ['repeat','single','absent','constructor','__proto__'])assert.equal(index.get(id),rows.find(row=>row.id===id))
+ assert.equal(index.get('repeat'),first)
+})
+
 test('featured catalog wire data removes repeated defaults without changing any coach-specific route, status or price',()=>{
  for(const lang of ['en','ru','es']){
   const {programs}=getDiscoverableCoachPrograms(lang)
   const ids=[...new Set(['mira',...PUBLIC_COACH_PERSONA_IDS])]
   const menus=new Map(ids.map(id=>[id,coachCourseMenuEntries(lang,id,programs,null)]))
-  const data=getMyCoachCatalogData(lang)
+  const data=JSON.parse(JSON.stringify(getMyCoachCatalogData(lang)))
   let before=0,after=0
   for(const row of data.featuredOptions){
    const densePrices={},denseStatuses={}
@@ -181,6 +188,7 @@ test('featured catalog wire data removes repeated defaults without changing any 
     densePrices[id]=item?.price??null
     denseStatuses[id]=item?.status??null
     assert.equal(row.coachHrefs[id],item?.href??null)
+    assert.equal(catalogCourseHref(row,id),item?.href??null)
     assert.equal(Object.hasOwn(row.coachPrices,id)?row.coachPrices[id]:row.price,densePrices[id])
     assert.equal(Object.hasOwn(row.coachStatuses,id)?row.coachStatuses[id]:row.status,denseStatuses[id])
    }
