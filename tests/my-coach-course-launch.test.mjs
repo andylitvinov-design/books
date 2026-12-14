@@ -56,7 +56,7 @@ test('course entry, selector, details below rail and private Daybook handoff are
  assert.match(landing,/data-my-coach-landing-mode=\{mode\} aria-pressed=\{courseDirection === mode\}/)
  assert.match(landing,/landingCourseGroups\[courseDirection\]\.map/)
  assert.match(landing,/data-my-coach-course-link=\{id\}/)
- assert.match(landing,/const p = featuredOptions\.find\(course => course\.id === id\)/)
+ assert.match(landing,/featuredOptions\.find\(course=>course\.id===id\)/)
  assert.match(landing,/const href=catalogCourseHref\(p,selected\.id\)/)
  assert.match(landing,/if\(!href\)return <span[^>]*data-my-coach-course-unavailable=\{id\} aria-disabled="true"/)
  assert.match(landing,/data-my-coach-course-link=\{id\} href=\{href\}/)
