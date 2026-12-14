@@ -10,7 +10,7 @@ function fixture({getGrant=async()=>grant,end=async()=>({allowed:true,state:'set
   const video=media(),audio=media()
   const session=createCaesarVideoSession({video,audio,now:()=>clock,setTimer:(fn,delay)=>{timers.set(++serial,{fn,deadline:clock+delay});return serial},clearTimer:key=>timers.delete(key),
     onState:s=>{states.push(s);onState(s)},requestStart:async body=>{events.push(['start',body]);return getGrant()},requestEnd:async body=>{events.push(['end',body]);return end()},
-    connect:async options=>{events.push(['connect',options.sessionToken]);disconnect=options.onDisconnect;return {stop:async()=>events.push('renderer-stop')}},
+    connect:async options=>{assert.equal(options.silentOutput,true);events.push(['connect',options.sessionToken]);disconnect=options.onDisconnect;return {stop:async()=>events.push('renderer-stop')}},
     watch:(_video,{onFailure})=>{frameFailure=onFailure;return {ready,isLive:live,stop:()=>events.push('watch-stop')}},
     createRelay:()=>({schedule:()=>events.push('pcm'),clear:()=>events.push('clear'),close:()=>events.push('relay-close')})})
   function advance(ms){clock+=ms;for(const [key,t] of [...timers])if(t.deadline<=clock){timers.delete(key);t.fn()}}
@@ -60,4 +60,14 @@ test('close and disposal are idempotent, and disposed adapter cannot start',asyn
 test('reentrant cancellation before request or during stopping cannot allocate a late grant',async()=>{
   let f;f=fixture({onState:state=>{if(state==='connecting'||state==='stopping')void f.session.stop()}})
   assert.equal(await f.session.start({consent:true}),false);await flush();assert.equal(f.session.getState(),'ended');assert.ok(!f.events.some(x=>x[0]==='start'))
+})
+test('a failing video probe never throws into the primary course audio callback',async()=>{
+ let broken=false
+ const f=fixture({live:()=>{if(broken)throw Error('track lost');return true}})
+ assert.equal(await f.session.start({consent:true}),true)
+ broken=true
+ assert.equal(f.session.schedule(new Float32Array(480),0,{}),false)
+ await flush()
+ assert.equal(f.session.getState(),'failed')
+ assert.equal(f.events.includes('pcm'),false)
 })
