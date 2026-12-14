@@ -2,9 +2,9 @@ import { gaugeChange, gaugeModel } from '@/lib/assessments/dashboard-gauges'
 import { scoreChangeReading } from '@/lib/assessments/score-change-reading'
 import styles from './assessment-gauge.module.css'
 
-const publishedColors = ['#a84842', '#b66c43', '#8c793d', '#477f69', '#2f6c5e']
+const publishedColors = ['#c23d36', '#e08337', '#e1b427', '#80ac48', '#21834b']
 const continuousColor = '#728881'
-const answerColors = ['#b78363', '#c7a66b', '#b1ae72', '#729a87', '#397f69']
+const answerColors = publishedColors
 // An unclassified trait stays neutral; published categorical bands may be
 // visually distinct without assigning a healthy/unhealthy meaning.
 const categoricalColors = ['#518c94', '#70a89a', '#cfad67', '#aa8aa7', '#c98975']
@@ -33,7 +33,8 @@ function bandColor(band, index, model) {
   }
   if (model.orientation === 'neutral' || model.orientation === 'screening') return continuousColor
   const position = model.orientation === 'difficulty' ? model.bands.length - index - 1 : index
-  return publishedColors[Math.round(position * (publishedColors.length - 1) / Math.max(1, model.bands.length - 1))]
+  const palette = model.bands.length === 4 ? [publishedColors[0], publishedColors[1], publishedColors[2], publishedColors[4]] : publishedColors
+  return palette[Math.round(position * (palette.length - 1) / Math.max(1, model.bands.length - 1))]
 }
 
 function BandLegend({ model, locale }) {
@@ -94,11 +95,9 @@ export function ScoreGauge({ dimension, result = null, locale = 'en', compact = 
     <svg viewBox="0 0 200 112" aria-hidden="true" focusable="false">
       {graded && <defs>
         <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#c4645d" />
-          <stop offset="25%" stopColor="#df965f" />
-          <stop offset="50%" stopColor="#ddbe75" />
-          <stop offset="75%" stopColor="#94b888" />
-          <stop offset="100%" stopColor="#368772" />
+          <stop offset="0%" stopColor={publishedColors[0]} />
+          <stop offset="50%" stopColor={publishedColors[2]} />
+          <stop offset="100%" stopColor={publishedColors[4]} />
         </linearGradient>
       </defs>}
       <path d="M 22 98 A 78 78 0 0 1 178 98" fill="none"
@@ -117,7 +116,7 @@ export function ScoreGauge({ dimension, result = null, locale = 'en', compact = 
         const to = coordinate(Math.PI * (1 - band.endFraction))
         return <path key={band.code} data-answer-anchor={band.code}
           d={'M ' + from.x + ' ' + from.y + ' A 78 78 0 0 1 ' + to.x + ' ' + to.y}
-          fill="none" stroke={answerColors[Math.min(index, answerColors.length - 1)]}
+          fill="none" stroke={model.orientation === 'neutral' ? continuousColor : answerColors[Math.round((model.orientation === 'difficulty' ? model.answerBands.length - index - 1 : index) * (answerColors.length - 1) / Math.max(1, model.answerBands.length - 1))]}
           strokeWidth={band.current ? '16' : '12'} strokeLinecap="butt" />
       })}
       <line x1="100" y1="98" x2={tip.x} y2={tip.y} stroke="#394b45" strokeWidth="3.4" strokeLinecap="round"/>

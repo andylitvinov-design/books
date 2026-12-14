@@ -44,13 +44,13 @@ test("left CTA expands the existing player, keeps portrait quick match, and has 
   assert.match(mainCss, /\.page \.assessment > \.goalFilterTrigger/);
   assert.match(mainCss, /\.page \.profile > \.recommendButton/);
 });
-test("four goal-filter sectors merge Goals into Meaning in EN/RU/ES", () => {
+test("four goal-filter sectors retain stable legacy data keys in EN/RU/ES", () => {
   for (const sector of ["energy", "money", "love", "meaning"]) {
     assert.match(editor, new RegExp('id: "' + sector + '"'));
     assert.match(editor, new RegExp('' + sector + ': \{'));
   }
   assert.doesNotMatch(editor, /\{ id: "goals", Icon:|^  goals: \{/m);
-  for (const label of ["Фильтр целей и задач", "Сейчас", "Хочу", "Смыслы", "Love & connection", "Sentido"]) {
+  for (const label of ["Фильтр целей и задач", "Сейчас", "Хочу", "Уверенность и гармония", "Love & connection", "Confianza y armonía"]) {
     assert.ok(editor.includes(label), label);
   }
   assert.match(editor, /data-goal-concern=\{option\.id\}/);
@@ -72,10 +72,19 @@ test("four goal-filter sectors merge Goals into Meaning in EN/RU/ES", () => {
   assert.match(css, /\.panel \.apply \{/);
   assert.match(css, /\.panel \.reset \{/);
   assert.match(css, /\.panel \.sector \{/);
-  assert.match(css, /\.formatFieldset \{/);
-  assert.match(css, /\.formatChoice\[data-checked="true"\]/);
   assert.match(mainCss, /\.page:has\(\[data-support-goal-filter\]\) \.experience/);
   assert.match(editor, /data-support-goal-actions/);
+  assert.doesNotMatch(editor, /data-support-goal-formats|onSelectedFormatsChange|selectedFormats\.includes/);
+  assert.doesNotMatch(css, /\.formatFieldset|\.formatChoice|\.formatGrid/);
+  assert.match(editor, /recommendationFormats: \[\.\.\.GOAL_RECOMMENDATION_FORMATS\]/);
+  assert.match(editor, /data-support-goal-cabinet-cta/);
+  assert.match(editor, /data-support-goal-cabinet-save/);
+  assert.match(css, /\.cabinetCard \{ display: grid;/);
+  assert.match(css, /\.panel \.cabinetButton \{/);
+  assert.match(client, /onSaveToCabinet=\{saveGoalProfileToCabinet\}/);
+  const footer = editor.split('<footer className={styles.actions}')[1] ?? '';
+  assert.ok(footer.indexOf('data-support-goal-cabinet-cta') > footer.indexOf('data-support-goal-reset'));
+  assert.ok(footer.indexOf('data-support-goal-cabinet-cta') > footer.indexOf('data-support-goal-apply'));
   assert.match(css, /prefers-reduced-motion/);
   for (const sector of ["energy","money","love","meaning"]) {
     const section = editor.split("  " + sector + ": {")[1]?.split("  },")[0];
@@ -103,16 +112,10 @@ test("four goal-filter sectors merge Goals into Meaning in EN/RU/ES", () => {
   assert.match(editor, /onSave\(sector, snapshot\)/);
   assert.match(editor, /setDirty\(previous/);
   assert.match(editor, /setDrafts\(\{\}\); setAccepted\(\{\}\); setDirty\(\{\}\)/);
-  assert.match(editor, /onSelectedFormatsChange\(\[\.\.\.GOAL_RECOMMENDATION_FORMATS\]\)/);
-  assert.match(editor, /data-support-goal-formats/);
-  assert.match(editor, /GOAL_RECOMMENDATION_FORMATS\.map\(id/);
-  assert.match(editor, /checked=\{selectedFormats\.includes\(id\)\}/);
-  assert.match(css, /\.formatGrid \{ display: grid;/);
-  assert.match(css, /grid-template-columns: repeat\(2,minmax\(0,1fr\)\); gap: 5px/);
   assert.match(editor, /currency,? \}\s*:\s*\{\}/);
 });
 test("all former Goals questions, tasks and metrics live inside the single Meaning sector", () => {
-  const meaning = editor.split("  meaning: {\n    concerns: [")[1]?.split("  },")[0] ?? "";
+  const meaning = editor.split("  meaning: {")[1]?.split("  },")[0] ?? "";
   for (const id of ["stuck","distraction","procrastination","fear","tooMany","unclearGoals",
     "emptiness","lostPurpose","valueConflict","noInspiration","uncertainty","littleSpace",
     "direction","nextStep","habits","courage","priorities","motivation",
@@ -129,6 +132,40 @@ test("all former Goals questions, tasks and metrics live inside the single Meani
   assert.ok(!client.includes('energy: 5, money: 5, relationships: 5, goals: 5, meaning: 5'));
 });
 
+test("confidence and harmony aligns top scale, guide, profile, questions and positive 1–10 measures", () => {
+  const profile = read("components/holistic-support-course-profiles.tsx");
+  const labels = [
+    ["Тело и энергия", "Уверенность", "Уверенность и гармония"],
+    ["Body & energy", "Confidence", "Confidence & harmony"],
+    ["Cuerpo y energía", "Confianza", "Confianza y armonía"],
+  ];
+  for (const group of labels) {
+    for (const label of group) assert.ok(editor.includes(label) || client.includes(label), label);
+    assert.ok(profile.includes(group[2]), "course profile mirrors " + group[2]);
+    assert.ok(guide.includes(group[2]), "guide mirrors " + group[2]);
+  }
+  assert.match(client, /id === "meaning" \? t\.foci\.goals : t\.foci\[id\]/,
+    "fourth check-in gets short Confidence, while the filter has the long category");
+  const confidence = editor.split("  meaning: {")[1]?.split("  },")[0] ?? "";
+  for (const phrase of ["Стресс и перегрузка", "Сомнения в себе", "Нет чувства стабильности",
+    "Внутренний конфликт", "Потеря смысла", "Нет ясных целей", "Самореализация",
+    "Уверенность в себе", "Внутренняя устойчивость", "Спокойствие и гармония",
+    "Смыслы и ясность целей", "Умение справляться со стрессом"]) {
+    assert.ok(confidence.includes(phrase), phrase);
+  }
+  assert.equal((confidence.match(/\bmake\("/g) || []).length, 24,
+    "12 non-diagnostic concerns and 12 actionable goals");
+  assert.equal((confidence.match(/\baxis\("/g) || []).length, 6,
+    "six independent higher-is-better now/want measures");
+  assert.equal(goalTopicForSelection({ sector: "meaning", concerns: ["tooMany"] }), "health");
+  assert.equal(goalTopicForSelection({ sector: "meaning", concerns: ["fear"] }), "health");
+  assert.equal(goalTopicForSelection({ sector: "meaning", tasks: ["quiet"] }), "health");
+  assert.equal(goalTopicForSelection({ sector: "meaning", tasks: ["direction"] }), "business");
+  assert.equal(rankSupportGoalVideos({ selection: {sector: "meaning", tasks: ["quiet"]},
+    videos: sample, locale: "ru" }).matchedVideo, false,
+    "related public recordings are not represented as exact confidence therapy");
+});
+
 test("mobile readability: narrower categories and larger legible controls", () => {
   // Explicitly prioritize content space without hiding the four life areas.
   assert.match(css, /\.columns \{ grid-template-columns: minmax\(88px,28%\) minmax\(0,1fr\)/);
@@ -138,7 +175,6 @@ test("mobile readability: narrower categories and larger legible controls", () =
   assert.match(css, /font-size: clamp\(12px,3\.25vw,14px\)/);
   assert.match(css, /\.check \{ min-height: 47px;/);
   assert.match(css, /\.check input \{ width: 18px; height: 18px;/);
-  assert.match(css, /\.formatChoice \{ min-height: 47px;/);
   assert.match(css, /\.sharedCheckinTop strong \{ font-size: clamp\(13px,3\.55vw,15px\)/);
   // The assessment still shares one state with the goal editor.
   assert.match(editor, /data-support-goal-checkin-input value=\{currentCheckin\}/);
@@ -169,11 +205,15 @@ test("all published goal formats stay available, with recommendations gated behi
   assert.match(client, /goalSectorCheckinKey\[sector\]/);
   assert.match(client, /checkinOrder: CheckinArea\[\]/);
   assert.match(client, /onCheckinChange\(id, Number\(event\.target\.value\)\)/);
+  // These labels belonged to the owner-removed fourth checkbox step, not to
+  // the automatic nine-format catalogue. Keep the real format IDs and guide
+  // routes above, and assert only currently rendered localized CTA labels.
   for (const text of ["Show recommendations", "Показать рекомендации", "Mostrar recomendaciones",
-    "Консультации и сессии", "Видео и медитации", "Видеомандалы",
-    "Consultations & sessions", "Consultas y sesiones"]) {
+    "Save your data and take tests", "Сохранить данные и пройти тесты",
+    "Guardar datos y hacer pruebas"]) {
     assert.ok(editor.includes(text),text);
   }
+  assert.doesNotMatch(editor, /formatTitle:|formatHelp:|formatLabels:|data-support-goal-formats/);
   assert.doesNotMatch(client, /92% match|Найдено 32|Found 32/);
 });
 
@@ -223,4 +263,15 @@ test("new TSX parses with no diagnostics", () => {
   });
   const errors = (result.diagnostics ?? []).filter(item => item.category === ts.DiagnosticCategory.Error);
   assert.deepEqual(errors.map(item => ts.flattenDiagnosticMessageText(item.messageText, " ")),[]);
+});
+
+
+// A focused input still owns its current value at pointerdown. Both buttons
+// preserve the native click after preventing blur-triggered WebKit remount.
+test("money editor Save and Next keep native click stable with focused numbers", () => {
+  const actions = editor.slice(editor.indexOf('data-support-goal-category-actions'),
+    editor.indexOf('<fieldset', editor.indexOf('data-support-goal-category-actions')));
+  assert.match(actions, /data-support-goal-save\s+onMouseDown=\{event=>event\.preventDefault\(\)\}\s+onClick=\{saveCurrent\}/);
+  assert.match(actions, /data-support-goal-next\s+onMouseDown=\{event=>event\.preventDefault\(\)\}\s+onClick=\{nextSector\}/);
+  assert.match(editor, /function nextSector\(\)[\s\S]*?flushSync\(\(\) => \{\s*saveCurrent\(\);\s*\}\)/);
 });

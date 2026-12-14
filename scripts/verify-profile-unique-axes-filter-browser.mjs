@@ -28,11 +28,13 @@ for (const browserType of [chromium, webkit]) {
           isMobile: true, hasTouch: true, reducedMotion: 'reduce',
           serviceWorkers: 'block',
         })
+        await page.route('**/*', route => new URL(route.request().url()).origin === origin
+          ? route.continue() : route.abort())
         const errors = []
         page.on('pageerror', error => errors.push(error.message))
         try {
           const response = await page.goto(origin + '/' + locale + '/personality-profiles', {
-            waitUntil: 'domcontentloaded', timeout: 90000,
+            waitUntil: 'load', timeout: 90000,
           })
           assert.equal(response?.status(), 200, label + ' public route')
           const root = page.locator('[data-personality-profile-builder]')

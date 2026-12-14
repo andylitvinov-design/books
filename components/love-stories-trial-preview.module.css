@@ -1,0 +1,13 @@
+.section{margin:16px 0;padding:18px;border:1px solid #d9d9ce;border-radius:18px;background:#fffdf8;color:#173e35}
+.head span{font-size:.85rem;font-weight:650;color:#765f3e}
+.head h2{font-size:1.3rem;line-height:1.25;margin:8px 0}
+.head p,.story p{font-size:1rem;line-height:1.55;margin:8px 0 12px}
+.sample{border-top:1px solid #deded3;padding-top:12px}
+.sample summary{font-weight:650;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.story h3{font-size:1rem;line-height:1.4;margin:12px 0 8px}
+.choices{display:grid;gap:8px}
+.choices button,.stop button{font:inherit;min-height:44px;border-radius:12px;padding:10px 14px;text-align:left;cursor:pointer}
+.choices button{background:#f3f4ec;border:1px solid #cbd7c8;color:#173e35}
+.choices button:hover{background:#e4ebdf}
+.choices button:focus-visible,.stop button:focus-visible,.sample summary:focus-visible{outline:2px solid #28614a;outline-offset:3px}
+.stop{margin-top:12px}.stop button{background:transparent;border:1px solid #c5c9be;color:#344c43}

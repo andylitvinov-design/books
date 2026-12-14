@@ -12,6 +12,7 @@ import { DiscoverySectionTabs } from "@/components/discovery-section-tabs";
 import type { AcademyView } from "@/data/academy/catalog";
 import type { PublicEvent } from "@/data/public-events";
 import type { PublicLocale } from "@/lib/public-locales";
+import {COACH_COURSE_IDS, coachCourseTitle, coachCourseDetailsHref} from "@/lib/coaching/course-catalog.mjs";
 import styles from "./academy-discovery.module.css";
 
 export type AcademyArchiveButton = AcademyCourseItem & { archived?: boolean };
@@ -251,6 +252,12 @@ export function AcademyDiscovery({
   const matchedItems = useMemo(() => items.filter((item) =>
     matchesTerms([item.title, item.subtitle, item.description, SEARCH_KEYWORDS[item.id]].filter(Boolean).join(" "), terms),
   ), [items, terms]);
+  const courseGroupTitle = {ru:"Курсы My Coach", en:"My Coach courses", es:"Cursos de Mi Coach"}[locale];
+  const coachCourses = COACH_COURSE_IDS.flatMap(id => {
+    const title = coachCourseTitle(id, locale);
+    const href = coachCourseDetailsHref(locale, id);
+    return href && matchesTerms([courseGroupTitle, title].join(" "), terms) ? [{id, title, href}] : [];
+  });
   const matchedCoachingItem = useMemo(() =>
     matchesTerms([coachingItem.title, coachingItem.subtitle, coachingItem.description, SEARCH_KEYWORDS[coachingItem.id]].filter(Boolean).join(" "), terms)
       ? coachingItem : null,
@@ -282,7 +289,8 @@ export function AcademyDiscovery({
       COPY.en.liveEvents, COPY.ru.liveEvents, COPY.es.liveEvents,
     ].filter(Boolean).join(" "), terms),
   ), [upcomingEvents, terms]);
-  const resultCount = matchedItems.length + (matchedCoachingItem ? 1 : 0) + matchedLegacyCourses.length + matchedLegacyVideos.length + matchedEvents.length;
+  const skillsAlreadyCounted = coachCourses.some(course => course.id === "anti-stress-skills") && matchedItems.some(item => item.id === "academy-free-opora");
+  const resultCount = coachCourses.length - Number(skillsAlreadyCounted) + matchedItems.length + (matchedCoachingItem ? 1 : 0) + matchedLegacyCourses.length + matchedLegacyVideos.length + matchedEvents.length;
 
   function scrollToResults() {
     const target = document.getElementById("academy-course-results");
@@ -403,6 +411,18 @@ export function AcademyDiscovery({
           </div>
           {isSearching && !resultCount ? <p className={styles.empty} role="status">{t.empty}</p> : null}
 
+          {coachCourses.length > 0 && (
+            <section className={styles.categoryGroup} aria-labelledby="academy-coach-courses">
+              <div className={styles.categoryHeadingCopy}>
+                <h3 id="academy-coach-courses"><Link href={`/${locale}/my-coach/programs`}>{courseGroupTitle}</Link></h3>
+              </div>
+              <ul className={styles.coachCourseList}>
+                {coachCourses.map(course => <li key={course.id}><Link href={course.href} prefetch={false}>
+                  {course.title}<ArrowRight size={16} aria-hidden="true"/>
+                </Link></li>)}
+              </ul>
+            </section>
+          )}
           {matchedCoachingItem ? (
             <section className={styles.coachingSpotlight} aria-labelledby="academy-personal-coaching-title" data-academy-coaching-session>
               <Link className={styles.coachingSpotlightPhoto} href={coachingItem.courseHref ?? coachingItem.href} prefetch={false} aria-label={coachingItem.title}>
