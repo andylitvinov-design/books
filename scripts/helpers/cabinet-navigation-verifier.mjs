@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 export async function assertCabinetPortrait(page, expect, { origin, locale = 'en' }) {
   await expect(page).toHaveURL(origin + '/' + locale + '/app/portrait', { timeout: 30000 })
   await expect(page.locator('[data-profile-hub-tabs][data-profile-active="today"]')).toBeVisible()
-  await expect(page.locator('main.hh-app:not(.hh-app--cabinet-guest) [data-profile-space-dashboard]')).toBeVisible()
+  await expect(page.locator('main.hh-app:not(.hh-app--cabinet-guest) [data-cabinet-today]')).toBeVisible()
 }
 
 export async function startCabinetGoogleSignIn(page, expect) {
@@ -16,7 +16,7 @@ export async function startCabinetGoogleSignIn(page, expect) {
 
 export async function finishCabinetAssessmentSignIn(page, expect) {
   const onboarding = page.getByRole('heading', { name: 'Create my private space', exact: true })
-  const dashboard = page.locator('main.hh-app:not(.hh-app--cabinet-guest) [data-profile-space-dashboard]')
+  const dashboard = page.locator('main.hh-app:not(.hh-app--cabinet-guest) [data-cabinet-today]')
   await expect(onboarding.or(dashboard).first()).toBeVisible({ timeout: 60000 })
   if (await onboarding.isVisible()) {
     await page.getByLabel('I am 18 or older.').check()

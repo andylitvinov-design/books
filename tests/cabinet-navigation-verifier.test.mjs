@@ -14,7 +14,7 @@ for (const locale of ['en', 'ru']) {
     } }
     const page = { name: 'page', url: origin + '/' + locale + '/app/portrait', locator(selector) {
       if (selector === '[data-profile-hub-tabs][data-profile-active="today"]') return { name: 'profileTabs' }
-      if (selector === 'main.hh-app:not(.hh-app--cabinet-guest) [data-profile-space-dashboard]') return { name: 'profile' }
+      if (selector === 'main.hh-app:not(.hh-app--cabinet-guest) [data-cabinet-today]') return { name: 'profile' }
       if (selector.includes('a[data-cabinet-action="tests"][href="' + path + '"]:visible')) return link
       assert.equal(selector, '[data-my-tests-dashboard]')
       return { name: 'dashboard' }
