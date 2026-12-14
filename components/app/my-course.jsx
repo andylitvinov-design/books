@@ -9,6 +9,7 @@ import { ACTIVE_COURSE_PROGRAM_ID, COURSE_PROGRAMS, getCourseProgram, courseProg
 import { getCoursePreset } from '@/lib/inner-growth/course-presets'
 import CoursePresetCatalog from './course-preset-catalog'
 import MyCoursesDashboard from './my-courses-dashboard'
+import CabinetFreeCourseBanners from './cabinet-free-course-banners'
 import { useSubscription } from './subscription-access'
 import { courseTagsForExplorerFocus, courseConcernsFromIntent } from '@/lib/inner-growth/course-entry-intent'
 import { readCourseEntryIntent } from '@/lib/inner-growth/course-entry-client'
@@ -26,7 +27,7 @@ const WORDS = {
     eyebrow: 'MY COURSE · HOLISTIC HOUSE', title: 'Feel calmer. Grow stronger.',
     intro: 'A personal 14-day journey, one small step at a time. Choose what matters to you.',
     chooseProgram: 'One course is available now', personalCourse: 'Personalize my Anti-Stress course',
-    personalPrompt: 'Choose the scales and daily goals that matter to you within OPORA Anti-Stress.',
+    personalPrompt: 'Choose the scales and daily goals that matter to you within Anti-Stress: Key Skills.',
     exploreTrack: 'Start Anti-Stress', soon: 'Coming soon', simpleSteps: 'Weekly Pulse baseline → optional tests → your focus → 14 daily lessons',
     free: 'Free to start', time: '5–12 minutes a day', note: 'Self-guided learning, not a diagnosis, psychotherapy session or emergency monitoring.',
     start: 'Start course for free', continue: 'Continue my course', consent: 'Your course choices, optional notes and practice progress are saved privately in your account when you start.',
@@ -82,7 +83,7 @@ const WORDS = {
     eyebrow: 'МОЙ КУРС · HOLISTIC HOUSE', title: 'Больше спокойствия. Больше опоры.',
     intro: 'Ваш личный путь на 14 дней. Каждый день — один небольшой шаг.',
     chooseProgram: 'Сейчас доступен один курс', personalCourse: 'Настроить мой «Антистресс»',
-    personalPrompt: 'Выберите важные лично вам шкалы и цели внутри программы «ОПОРА — Антистресс».',
+    personalPrompt: 'Выберите важные лично вам шкалы и цели внутри программы «Антистресс: ключевые навыки».',
     exploreTrack: 'Начать Антистресс', soon: 'Скоро', simpleSteps: 'Исходный тест Weekly Pulse → дополнительные тесты → ваш фокус → 14 уроков',
     free: 'Начать бесплатно', time: '5–12 минут в день', note: 'Самостоятельная практика, а не диагноз, сеанс психотерапии или экстренная помощь.',
     start: 'Начать курс бесплатно', continue: 'Продолжить мой курс', consent: 'После начала курса ваш выбор, добровольные заметки и прогресс сохраняются приватно в личном кабинете.',
@@ -238,12 +239,14 @@ export function MyCourse({ data, locale = 'en' }) {
     actionLock.current = null; newCourseId.current = null
     setShowCourse(coursesIndexEntry || coursesDiscoverEntry || Boolean(selectedCourseFromUrl())); setBusy(false); setDirectLaunchCourseId(null); setPendingPrograms({}); pendingProgramIntent.current={}; pendingProgramConcerns.current={}
     selectedCourse.current = selectedCourseFromUrl()
+    if(selectedCourse.current&&new URLSearchParams(window.location.search).get('practice')==='today')setDirectLaunchCourseId(selectedCourse.current)
     setView(coursesIndexEntry ? 'list' : coursesDiscoverEntry ? 'new' : selectedCourse.current ? 'detail' : 'list')
     void refresh(selectedCourse.current, { updateUrl: Boolean(selectedCourse.current) && !coursesIndexEntry && !coursesDiscoverEntry, openPrimaryToday: !coursesIndexEntry && !coursesDiscoverEntry })
     const navigate = () => {
       generation.current += 1; actionLock.current = null; setBusy(false)
       selectedCourse.current = selectedCourseFromUrl()
       const query = new URLSearchParams(window.location.search)
+      setDirectLaunchCourseId(selectedCourse.current&&query.get('practice')==='today'?selectedCourse.current:null)
       const returningToIndex = query.get('view') === 'courses'
       const returningToDiscovery = query.get('view') === 'discover' && !query.get('courseId') && !query.get('program')
       setShowCourse(returningToIndex || returningToDiscovery || Boolean(selectedCourse.current))
@@ -552,6 +555,9 @@ export function MyCourse({ data, locale = 'en' }) {
     courseProgramFromTopics(state.course?.focusTags || [])?.id === ACTIVE_COURSE_PROGRAM_ID
 
   return <div className={styles.root + (compactBaselineNav ? ' ' + styles.compactBaselineRoot : '') + (stressWelcome ? ' ' + styles.stressWelcomeRoot : '')} data-my-course>
+    {coursesIndexEntry && view === 'list' && courses.length === 0 && (
+      <CabinetFreeCourseBanners key={accountId} accountId={accountId} locale={locale} savedOnly />
+    )}
     {showDashboard && <MyCoursesDashboard key={accountId + ':' + viewGeneration}
       courses={courses} accountId={accountId} membership={state.membership || { tier: access?.tier, maxActiveCourses: access?.activeCourseLimit, occupiedCount: access?.activeCourseCount }}
       locale={locale} busy={busy} canAddCourse={canAddCourse} canManageCourses={Boolean(access)} multiCourseEnabled={access?.multiCourseEnabled === true} overLimit={access?.overLimit}
@@ -677,7 +683,7 @@ export function MyCourse({ data, locale = 'en' }) {
     </section>}
 
     {!showDashboard && stage === 4 && <CourseToday locale={locale} key={state.course.id} courseId={state.course.id} accountId={accountId} access={access} launchDirectly={directLaunchCourseId===state.course.id}
-      onLaunchConsumed={()=>setDirectLaunchCourseId(null)}
+      onLaunchConsumed={()=>{setDirectLaunchCourseId(null);const url=new URL(window.location.href);if(url.searchParams.get('practice')==='today'){url.searchParams.delete('practice');window.history.replaceState(window.history.state,'',url)}}}
       onCourseChange={courseChanged} onExit={() => { if (isSelected(state.course.id,viewGeneration)) { changeView('list'); setShowCourse(false) } }} />}
 
     {stage !== 4 && !stressWelcome && !compactBaselineNav && <footer className={styles.footer}><LockKeyhole size={15}/><span>{t.safe} {t.note}</span></footer>}

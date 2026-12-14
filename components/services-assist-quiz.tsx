@@ -2,11 +2,11 @@
 import { HolisticHouseBrand } from "./holistic-house-brand";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
   ArrowRight, BatteryCharging, BookOpen, BriefcaseBusiness, Check, ChevronDown,
   Brain, CircleHelp, ClipboardCheck, Compass, CreditCard, Flower2, Gift, GraduationCap,
-  HandHeart, HeartHandshake, HeartPulse, Leaf, MessageCircle,
+  HandHeart, Heart, HeartHandshake, HeartPulse, Leaf, MessageCircle,
   ChevronRight, Mic, MonitorPlay, Sparkles, Target, UserRound, UsersRound, Wallet, type LucideIcon,
 } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
@@ -14,6 +14,11 @@ import type { AssistMode, AssistBudget, AssistPreferences } from "@/lib/assist/s
 import { rankAssistProducts } from "@/lib/assist/product-recommendations.mjs";
 import { AssistTopRecommendations } from "./assist-top-recommendations";
 import { serviceGroupAnchor, servicesCategoryTargets } from "@/lib/services-quick-categories";
+import { ServicesBusinessMenu, suggestBusinessCategory, type BusinessKey } from "./services-business-menu";
+import { ProfileSpaceDashboard } from "@/components/app/profile-space-dashboard";
+import { MandatoryMessengerActions } from "@/components/mandatory-messenger-actions";
+import { whatsappEnquiryUrl } from "@/lib/whatsapp-enquiry";
+import { inlineHelpReady, subscribeInlineHelp } from "@/lib/ihelp/inline-help-readiness.mjs";
 import styles from "./services-assist-quiz.module.css";
 
 type QuestionKey = "topic" | "need" | "mode" | "budget";
@@ -56,7 +61,7 @@ const copy: Record<PublicLocale, QuizCopy> = {
     "morePreview": "Расстановки · Практики · Курсы · Тесты",
     "moreLinks": {"constellations":"Расстановки","practices":"Практики","courses":"Курсы","tests":"Тесты"},
     "privacy": "Ответы остаются в браузере. Мы не сохраняем их и не отправляем ИИ или в CRM.",
-    "empty": "Под выбранные условия подтверждённых вариантов пока нет. Измените формат или бюджет.",
+    "empty": "Нет предложения одновременно под ваш формат и бюджет. Попробуйте изменить выбор.",
     "section": "Направления поддержки",
     "step": "Вопрос",
     "profile": "Личный кабинет",
@@ -253,7 +258,7 @@ const copy: Record<PublicLocale, QuizCopy> = {
     "morePreview": "Constellations · Practices · Courses · Tests",
     "moreLinks": {"constellations":"Constellations","practices":"Practices","courses":"Courses","tests":"Tests"},
     "privacy": "Answers stay in your browser. They are not stored or sent to AI or CRM.",
-    "empty": "No verified options match your choices yet. Try another format or budget.",
+    "empty": "No published offer matches both your format and budget. You can change your choices.",
     "section": "Areas of Support",
     "step": "Question",
     "profile": "My profile",
@@ -450,7 +455,7 @@ const copy: Record<PublicLocale, QuizCopy> = {
     "morePreview": "Constelaciones · Prácticas · Cursos · Tests",
     "moreLinks": {"constellations":"Constelaciones","practices":"Prácticas","courses":"Cursos","tests":"Tests"},
     "privacy": "Las respuestas quedan en tu navegador. No se guardan ni se envían a IA o CRM.",
-    "empty": "No hay opciones verificadas para esos criterios. Cambia formato o presupuesto.",
+    "empty": "No hay una oferta publicada que cumpla el formato y presupuesto. Puedes cambiar tu elección.",
     "section": "Áreas de apoyo",
     "step": "Pregunta",
     "profile": "Mi perfil",
@@ -658,6 +663,16 @@ const categories: readonly { key: Category; Icon: LucideIcon }[] = [
   { key: "psychotherapy", Icon: Brain },
   { key: "video", Icon: MonitorPlay },
 ];
+// Always show the four additional directions. They target the existing
+// three-offer sections on this page rather than hiding in a disclosure.
+const additionalCategories: readonly {
+  key: MoreCategory; Icon: LucideIcon; target: "constellations" | "practice" | "learning" | "tests";
+}[] = [
+  { key: "constellations", Icon: UsersRound, target: "constellations" },
+  { key: "practices", Icon: Leaf, target: "practice" },
+  { key: "courses", Icon: GraduationCap, target: "learning" },
+  { key: "tests", Icon: ClipboardCheck, target: "tests" },
+];
 
 const supportVisualCopy: Record<PublicLocale, {
  heading:string; tagline:string; prompt:string; audience:string; forMe:string; forBusiness:string;
@@ -665,26 +680,49 @@ const supportVisualCopy: Record<PublicLocale, {
 }> = {
  ru:{heading:"Коучинг, консалтинг и психотерапевтическая поддержка",
  tagline:"Выберите подходящий метод и мастера.",
- prompt:"Ответьте на 4 вопроса:",audience:"Кому нужна поддержка",
+ prompt:"Получить бесплатный разбор",audience:"Кому нужна поддержка",
  forMe:"Для себя",forBusiness:"Для бизнеса",
  goal:"Опишите вашу цель или ситуацию…",dictation:"Открыть поле для диктовки с клавиатуры",
  next:"Далее",or:"ИЛИ",of:"из",help:"Спросить Ali"},
  en:{heading:"Coaching, Consulting & Therapy Support",
  tagline:"Choose the right method & master.",
- prompt:"Answer 4 questions:",audience:"Who needs support",
- forMe:"For Me",forBusiness:"For Business",
+ prompt:"Get Free Analyses",audience:"Who needs support",
+ forMe:"For myself",forBusiness:"For business",
  goal:"Describe your goal or situation…",dictation:"Focus field for keyboard dictation",
  next:"Next",or:"OR",of:"of",help:"Ask Ali"},
  es:{heading:"Coaching, consultoría y apoyo terapéutico",
  tagline:"Elige el método y profesional adecuados.",
- prompt:"Responde 4 preguntas:",audience:"Para quién es el apoyo",
+ prompt:"Obtener análisis gratuito",audience:"Para quién es el apoyo",
  forMe:"Para mí",forBusiness:"Para mi negocio",
  goal:"Describe tu meta o situación…",dictation:"Abrir campo para dictar con el teclado",
  next:"Siguiente",or:"O",of:"de",help:"Preguntar a Ali"}
 };
+const reviewCopy = {
+  en:{eyebrow:"COACHING, CONSULTING & THERAPY",learn:"Learn more",service:"Free written situation review",request:"I would like to request a free personal written review.",channel:"Choose a messenger",note:"Send the message in your chosen app to request the free written review. No automatic submission."},
+  ru:{eyebrow:"КОУЧИНГ, КОНСАЛТИНГ И ТЕРАПИЯ",learn:"Подробнее",service:"Бесплатный письменный разбор ситуации",request:"Хочу запросить бесплатный личный письменный разбор.",channel:"Выберите мессенджер",note:"Отправьте сообщение в выбранном приложении, чтобы запросить бесплатный письменный разбор. Автоматической отправки нет."},
+  es:{eyebrow:"COACHING, CONSULTORÍA Y TERAPIA",learn:"Más información",service:"Revisión personal gratuita por escrito",request:"Quiero solicitar una revisión personal gratuita por escrito.",channel:"Elige una aplicación",note:"Envía el mensaje en la aplicación elegida para solicitar la revisión gratuita. No se envía automáticamente."},
+} as const;
+// The free-text entry offers a lightweight on-device topic hint; the visitor
+// always sees and can change the actual quiz choices before recommendations.
+function suggestPersonalTopic(text:string):QuizTopic|null {
+ const t=text.toLowerCase();
+ if(/business|entrepren|negocio|empresa|бизнес|команд|empresari/.test(t))return "business_support";
+ if(/relationship|partner|family|love|couple|отнош|семь|любов|pareja|amor|familia/.test(t))return "relationships_esteem";
+ if(/money|income|career|salary|finance|деньг|доход|карьер|dinero|ingreso|trabajo/.test(t))return "money_growth";
+ if(/stress|energy|fatigue|burnout|sleep|anxiety|стресс|энерг|тревог|устал|ansiedad|estrés|energía/.test(t))return "stress_energy";
+ return null;
+}
 export function ServicesAssistQuiz({ locale }: { locale: PublicLocale }) {
   const t = copy[locale];
   const v = supportVisualCopy[locale];
+  const review = reviewCopy[locale];
+  const [reviewOpen,setReviewOpen] = useState(false);
+  const reviewWhatsApp = whatsappEnquiryUrl({locale,service:review.service,request:review.request,pagePath:"/"+locale+"/services"});
+  const [audience,setAudience]=useState<"personal"|"business">("personal");
+  const [topicTouched,setTopicTouched]=useState(false);
+  const [businessCategory,setBusinessCategory]=useState<BusinessKey|null>(null);
+  const [businessOption,setBusinessOption]=useState<number|null>(null);
+  const [businessContactsOpen,setBusinessContactsOpen]=useState(false);
   const [goal,setGoal]=useState("");
   const goalFieldRef=useRef<HTMLInputElement>(null);
   const [answers, setAnswers] = useState<Partial<Record<QuestionKey, string>>>({topic:"stress_energy"});
@@ -718,12 +756,46 @@ export function ServicesAssistQuiz({ locale }: { locale: PublicLocale }) {
 
   function selectOption(key: QuestionKey, value: string) {
     setAnswers(old => key === "topic" && old.topic !== value ? { topic: value } : { ...old, [key]: value });
+    if(key==="topic")setTopicTouched(true);
     setSubmitted(false);
+    // A card is the answer and opens the next question — no oversized Next row.
+    if(key!=="budget"){
+      setStep(index=>Math.min(index+1,questionKeys.length-1));
+      requestAnimationFrame(()=>questionHeading.current?.focus({preventScroll:true}));
+    }
   }
   function nextQuestion() {
     if (!answers[currentKey] || step >= questionKeys.length - 1) return;
     setStep(index => Math.min(index + 1, questionKeys.length - 1));
     requestAnimationFrame(() => questionHeading.current?.focus());
+  }
+  function changeBusinessCategory(next:BusinessKey|null){
+    setBusinessCategory(next);setBusinessOption(null);setBusinessContactsOpen(false);
+  }
+  function advanceFromGoal(){
+    if(audience==="business"){
+      if(!businessCategory){
+        if(!goal.trim())return;
+        changeBusinessCategory(suggestBusinessCategory(goal));
+      }else if(businessOption===null){
+        // A description suggests the first published offer, not a purchase;
+        // the actual price and editable choice stay visible to the visitor.
+        if(goal.trim())setBusinessOption(0);
+      }else{
+        setBusinessContactsOpen(true);
+      }
+      return;
+    }
+    if(step===questionKeys.length-1){
+      if(ready)setSubmitted(true);
+      return;
+    }
+    if(!answers[currentKey])return;
+    if(step===0 && !topicTouched && goal.trim()){
+      const suggested=suggestPersonalTopic(goal);
+      if(suggested)setAnswers({topic:suggested});
+    }
+    nextQuestion();
   }
   function jumpTo(index: number) {
     if (index > step && !answers[questionKeys[index]]) return;
@@ -751,39 +823,51 @@ export function ServicesAssistQuiz({ locale }: { locale: PublicLocale }) {
 
   return <section className={styles.root} data-services-quiz data-services-quiz-questions="4"
     data-services-quiz-step={step + 1} data-quiz-route={topic} lang={locale} aria-labelledby="services-quiz-title">
-    <div className={styles.brandBar}>
-      <HolisticHouseBrand locale={locale} section="SUPPORT" />
-      <div className={styles.brandActions}>
-        <details className={styles.languageMenu}>
-          <summary aria-label="Language"><span>{locale.toUpperCase()}</span><ChevronDown size={16} aria-hidden="true" /></summary>
-          <div className={styles.languageOptions}>{publicLocales.map(lang =>
-            <Link href={"/" + lang + "/services"} prefetch={false} key={lang} lang={lang}
-              aria-current={lang === locale ? "page" : undefined}>{lang.toUpperCase()}</Link>)}</div>
-        </details>
-        <Link className={styles.help} href={"/" + locale + "/services?assist=chat"} prefetch={false}
-          aria-label={v.help}><CircleHelp size={22} aria-hidden="true" /></Link>
-        <Link className={styles.profile} href={"/" + (locale === "es" ? "en" : locale) + "/app/portrait"}
-          prefetch={false} aria-label={t.profile}><UserRound size={22} aria-hidden="true" /></Link>
-      </div>
-    </div>
+    <SupportBrandBar locale={locale} />
 
-    <header className={styles.hero}>
-      <span className={styles.lotusMark} aria-hidden="true" />
-      <h1 id="services-quiz-title">{v.heading}</h1>
-      <p className={styles.heroTagline}>{v.tagline}</p>
-      <p className={styles.heroPrompt}>{v.prompt}</p>
-      <div className={styles.heroStage} data-support-luxe-room aria-hidden="true" />
-    </header>
     <div className={styles.audienceSwitch} data-services-audience role="group" aria-label={v.audience}>
-      <button type="button" aria-pressed={topic !== "business_support"} onClick={() => {
-        if (topic === "business_support") { setAnswers({}); setStep(0); setSubmitted(false); }
-      }}><UserRound size={23} aria-hidden="true" />{v.forMe}</button>
-      <button type="button" aria-pressed={topic === "business_support"} onClick={() => {
-        setAnswers({topic:"business_support"}); setStep(0); setSubmitted(false);
+      <button type="button" aria-pressed={audience === "personal"} onClick={() => {
+        setAudience("personal");setAnswers({topic:"stress_energy"});setStep(0);setSubmitted(false);
+        setTopicTouched(false);changeBusinessCategory(null);
+      }}><Heart size={23} aria-hidden="true" />{v.forMe}</button>
+      <button type="button" aria-pressed={audience === "business"} onClick={() => {
+        setAudience("business");setAnswers({topic:"business_support"});setStep(0);setSubmitted(false);
+        setTopicTouched(false);changeBusinessCategory(null);
       }}><BriefcaseBusiness size={23} aria-hidden="true" />{v.forBusiness}</button>
     </div>
 
-    <form className={styles.form} data-services-quiz-form onSubmit={submit}>
+    <div className={styles.paper} data-support-cream-panel>
+    <header className={styles.hero} data-support-luxe-room>
+      <div className={styles.heroEyebrow}><svg className={styles.lotusMark} viewBox="0 0 84 48" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M42 42C29 29 31 15 42 4c11 11 13 25 0 38Z"/>
+        <path d="M41 41C25 40 17 29 18 14c13 4 22 12 23 27Z"/>
+        <path d="M43 41C59 40 67 29 66 14c-13 4-22 12-23 27Z"/>
+        <path d="M40 41C24 47 10 38 6 26c11-4 25 1 34 15Z"/>
+        <path d="M44 41C60 47 74 38 78 26c-11-4-25 1-34 15Z"/>
+        <path d="M27 44h30"/>
+      </svg><span>{review.eyebrow}</span></div>
+      <h1 id="services-quiz-title">{v.heading}</h1>
+      <p className={styles.heroTagline}>{v.tagline}</p>
+      <div className={styles.heroActions}>
+        <button type="button" className={styles.freeReview} data-support-free-analyses
+          aria-expanded={reviewOpen} aria-controls="support-free-review-channels" onClick={()=>setReviewOpen(open=>!open)}>
+          {v.prompt}<ArrowRight size={18} aria-hidden="true"/>
+        </button>
+        <a className={styles.learnMore} data-support-learn-more href="#support-programs">
+          {review.learn}<ChevronDown size={18} aria-hidden="true"/>
+        </a>
+      </div>
+    </header>
+    <div id="support-free-review-channels" className={styles.reviewChannels} hidden={!reviewOpen} data-support-free-channels>
+      {reviewOpen && <><MandatoryMessengerActions locale={locale} whatsappUrl={reviewWhatsApp} label={review.channel} compact />
+        <p>{review.note}</p></>}
+    </div>
+
+    {audience === "business" ? <ServicesBusinessMenu locale={locale} goal={goal}
+      category={businessCategory} selectedOption={businessOption}
+      onCategorySelect={changeBusinessCategory}
+      onOptionSelect={index=>{setBusinessOption(index);setBusinessContactsOpen(false);}}
+      revealContacts={businessContactsOpen}/> : <form className={styles.form} data-services-quiz-form onSubmit={submit}>
       <div className={styles.progress}>
         <span>{t.step} {step + 1} {v.of} {questionKeys.length}</span>
         <div className={styles.progressSteps} aria-label={t.step + " " + (step + 1)}>
@@ -816,25 +900,34 @@ export function ServicesAssistQuiz({ locale }: { locale: PublicLocale }) {
           })}
         </div>
       </fieldset>
-      <div className={styles.orDivider}><span>{v.or}</span></div>
+      {step===questionKeys.length-1 && ready && !submitted ?
+        <button type="submit" className={styles.submit} data-services-quiz-submit
+          disabled={!ready} aria-controls="assist-recommendations">
+          {t.button}<ArrowRight size={20} aria-hidden="true" />
+        </button> : null}
+    </form>}
+    <div className={styles.goalEntry} data-services-goal-entry>
       <div className={styles.goalComposer}>
-        <Sparkles size={24} aria-hidden="true" />
+        <Sparkles size={22} aria-hidden="true" />
         <input ref={goalFieldRef} data-services-quiz-goal value={goal} maxLength={300}
-          onChange={event => setGoal(event.target.value)} autoComplete="off"
-          placeholder={v.goal} aria-label={v.goal} />
-        <button type="button" aria-label={v.dictation} title={v.dictation}
-          onClick={() => goalFieldRef.current?.focus()}><Mic size={23} aria-hidden="true" /></button>
+          onChange={event => setGoal(event.target.value)}
+          onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();advanceFromGoal();}}}
+          autoComplete="off" enterKeyHint="go" placeholder={v.goal} aria-label={v.goal} />
+        <button type="button" className={styles.dictation} aria-label={v.dictation} title={v.dictation}
+          onClick={() => goalFieldRef.current?.focus()}><Mic size={22} aria-hidden="true" /></button>
       </div>
-      {step < questionKeys.length - 1 ? <button type="button" className={styles.next}
-        data-services-quiz-next disabled={!answers[currentKey]} onClick={nextQuestion}>
-        {v.next}<ArrowRight size={23} aria-hidden="true" />
-      </button> : <button type="submit" className={styles.submit}
-        data-services-quiz-submit disabled={!ready} aria-controls="assist-recommendations">
-        {t.button}<ArrowRight size={20} aria-hidden="true" />
-      </button>}
-    </form>
+      <button type="button" className={styles.goalNext} data-services-quiz-next
+        disabled={audience==="personal" ? (step===questionKeys.length-1?!ready:!answers[currentKey])
+          : (!businessCategory&&!goal.trim()) || (Boolean(businessCategory)&&businessOption===null&&!goal.trim())}
+        onClick={advanceFromGoal} aria-label={v.next}>
+        <span>{v.next}</span><ArrowRight size={19} aria-hidden="true" />
+      </button>
+    </div>
 
-    <section className={styles.categories} data-services-quick-categories aria-labelledby="services-quiz-categories-title">
+    </div>
+    <SupportProgramScreen locale={locale} />
+    <div className={styles.paper} data-support-catalog-panel>
+    {audience === "personal" ? <section className={styles.categories} data-services-quick-categories aria-labelledby="services-quiz-categories-title">
       <div className={styles.categoryHeader}>
         <h2 id="services-quiz-categories-title">{t.section}</h2>
         <a href="#services-unified-heading">{t.all}<ArrowRight size={17} aria-hidden="true" /></a>
@@ -851,28 +944,86 @@ export function ServicesAssistQuiz({ locale }: { locale: PublicLocale }) {
             </span>
           </a>)}
       </div>
-      <details className={styles.categoryMore} data-services-extra-categories>
-        <summary><strong>{t.moreTitle}</strong><span className={styles.morePreview}>{t.morePreview}</span>
-          <span className={styles.moreArrow}><ArrowRight size={21} aria-hidden="true" /></span></summary>
-        <nav className={styles.moreLinks} aria-label={t.moreTitle}>
-          <a href={"#" + serviceGroupAnchor(servicesCategoryTargets.constellations)}>{t.moreLinks.constellations}</a>
-          <Link href={"/" + locale + "/meditations"} prefetch={false}>{t.moreLinks.practices}</Link>
-          <a href={"#" + serviceGroupAnchor(servicesCategoryTargets.learning)}>{t.moreLinks.courses}</a>
-          <a href={"#" + serviceGroupAnchor(servicesCategoryTargets.tests)}>{t.moreLinks.tests}</a>
-        </nav>
-      </details>
+      <nav className={styles.categoryGridMore} data-services-extra-categories aria-label={t.moreTitle}>
+        {additionalCategories.map(({key,Icon,target}) =>
+          <a href={"#" + serviceGroupAnchor(servicesCategoryTargets[target])} key={key}
+            className={styles.category + " " + styles.categorySecondary}
+            data-services-quiz-category={key} data-services-quiz-target={servicesCategoryTargets[target]}>
+            <span className={styles.categoryMedia} data-services-card-photo aria-hidden="true" />
+            <span className={styles.categoryInfo}>
+              <span className={styles.categoryIcon}><Icon size={24} strokeWidth={1.65} aria-hidden="true" /></span>
+              <span className={styles.categoryName}>{t.moreLinks[key]}</span>
+            </span>
+          </a>)}
+      </nav>
       <div className={styles.categoryExtras}>
         <Link href={"/" + locale + "/shamanica"} prefetch={false}
           data-services-shamanica-link><Leaf size={15} aria-hidden="true" /> {t.shamanica}</Link>
         <Link href={"/" + locale + "/services?assist=chat"} prefetch={false}>{t.other}</Link>
       </div>
-    </section>
+    </section> : null}
 
-    {submitted ? <div className={styles.results} tabIndex={-1} data-services-quiz-results>
-      <p className={styles.summary} data-services-quiz-summary><strong>{t.summary}:</strong> {summary}{goal.trim() ? <> · {goal.trim()}</> : null}</p>
+    {submitted && audience === "personal" ? <div className={styles.results} tabIndex={-1} data-services-quiz-results>
+      <details className={styles.summary} data-services-quiz-summary>
+        <summary><strong>{t.summary}</strong>
+          <span>{t.questions.topic.options.find(([value]) => value === answers.topic)?.[1]}</span>
+          <ChevronDown size={17} aria-hidden="true" /></summary>
+        <p>{summary}{goal.trim() ? <> · {goal.trim()}</> : null}</p>
+      </details>
       <AssistTopRecommendations locale={locale} focus={focus} preferences={preferences}
-        matchingIds={matchingIds} allowedIds={matchingIds} categoryGroups noMatchLabel={t.empty} />
+        matchingIds={matchingIds} allowedIds={matchingIds} categoryGroups noMatchLabel={t.empty}
+        onAdjustFilters={() => {
+          setSubmitted(false);
+          setStep(2);
+          requestAnimationFrame(() =>
+            document.querySelector<HTMLElement>("[data-services-quiz-form]")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+        }} />
     </div> : null}
-    <p className={styles.privacy}>{t.privacy}</p>
+    {audience === "personal" ? <p className={styles.privacy}>{t.privacy}</p> : null}
+    </div>
   </section>;
+}
+
+// Shared with the retired opt-in questionnaire so the visible header and
+// the actual program content stay identical to the approved mobile design.
+export function SupportBrandBar({ locale, destination = "services", extraSupport = false, businessAdvanced = false }: { locale: PublicLocale; destination?: "services" | "business"; extraSupport?: boolean; businessAdvanced?: boolean }) {
+  const t = copy[locale];
+  const v = supportVisualCopy[locale];
+  const pagePath = "/" + locale + "/" + destination;
+  const tabQuery = destination === "business" ? (extraSupport ? "?tab=extra-support" : businessAdvanced ? "?tab=personal-goal" : "") : "";
+  const helpReady = useSyncExternalStore(subscribeInlineHelp, () => inlineHelpReady(pagePath), () => false);
+  return (
+    <div className={styles.brandBar} data-hh-program-brand>
+      <HolisticHouseBrand locale={locale} section="SUPPORT" />
+      <div className={styles.brandActions}>
+        <details className={styles.languageMenu}>
+          <summary aria-label="Language"><span>{locale.toUpperCase()}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+          <div className={styles.languageOptions}>{publicLocales.map(lang =>
+            <Link href={"/" + lang + "/" + destination + tabQuery} prefetch={false} key={lang} lang={lang}
+              aria-current={lang === locale ? "page" : undefined}>{lang.toUpperCase()}</Link>)}</div>
+        </details>
+        <button type="button" className={styles.help} data-services-ihelp-trigger aria-haspopup="dialog" disabled={!helpReady}
+          aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event("hh:open-ihelp", {cancelable:true}))}
+          aria-label={v.help}><CircleHelp size={22} aria-hidden="true" /></button>
+        <Link className={styles.profile} href={"/" + (locale === "es" ? "en" : locale) + "/app/portrait"}
+          prefetch={false} aria-label={t.profile}><UserRound size={22} aria-hidden="true" /></Link>
+      </div>
+    </div>
+  );
+}
+
+function SupportProgramScreen({ locale }: { locale: PublicLocale }) {
+  return (
+    <section id="support-programs" className={styles.programScreen} data-support-program-screen
+      aria-label={locale==="ru"?"Программы поддержки":locale==="es"?"Programas de apoyo":"Support programs"}>
+      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} />
+    </section>
+  );
+}
+
+export function ServicesSupportPrograms({ locale }: { locale: PublicLocale }) {
+  return <div className={styles.root + " " + styles.programRoot} data-support-programs lang={locale}>
+    <SupportBrandBar locale={locale} />
+    <SupportProgramScreen locale={locale} />
+  </div>;
 }

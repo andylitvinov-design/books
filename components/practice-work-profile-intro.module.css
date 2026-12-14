@@ -20,7 +20,7 @@
 .headingNav :global(.site-main-menu-trigger__label){display:none}
 .headingNav :global([data-site-search-panel]){right:-48px;max-width:calc(100vw - 22px)}
 .headingNav :global(.site-main-menu-panel){max-width:calc(100vw - 22px)}
-.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-bottom:14px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-bottom:14px}
 .mode{display:flex;align-items:center;justify-content:center;gap:12px;min-width:0;min-height:60px;padding:11px 8px;border:1px solid #eee6dd;border-radius:23px;background:#fffdfa;color:#0b4036;box-shadow:0 8px 18px #163a291a;text-decoration:none;text-align:center;font-size:clamp(16px,3.7vw,22px);font-weight:790;line-height:1.2}
 .mode svg{flex:none}
 .activeMode{border-color:#00654f;background:linear-gradient(135deg,#007d64,#005641);color:#fff;box-shadow:0 10px 22px #0062412c}
@@ -113,3 +113,6 @@
 .heroArrow{width:35px;height:35px}
 .activeCount{min-height:31px;padding:5px 7px;font-size:10px}
 }
+
+/* Same three navigation targets as the personal cabinet. */
+.modes .mode{min-height:44px;border-radius:999px;padding:7px 4px;font:700 clamp(15px,4vw,22px)/1.2 Georgia,serif;overflow-wrap:anywhere}

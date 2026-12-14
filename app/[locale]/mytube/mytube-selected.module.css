@@ -2,3 +2,6 @@
 .selected h2{margin:0 0 6px;font:700 23px/1.2 Georgia,"Times New Roman",serif;color:#17334b}
 .selected>p{margin:0 0 13px;color:#5d6a71;font-size:14px}
 .selected :global([data-video-layout="mytube"]){margin-top:0}
+
+.selected{background:#181818;color:#f1f1f1;border-color:#353535}.selected h2{color:#f1f1f1;font-family:Arial,Helvetica,sans-serif}.selected>p{color:#aaa}
+@media(max-width:640px){.selected{padding:0;border:0;border-radius:0;background:transparent}.selected :global([data-video-layout="mytube"]){width:calc(100% + 20px);max-width:none;margin-inline:-10px}}

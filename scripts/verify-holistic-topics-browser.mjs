@@ -70,17 +70,72 @@ async function waitForConsultationFixtures(page, locale, ids, label) {
     label + " only the requested published EUR fixture; CAD and stale results excluded");
 }
 
-// The user must perform a NEW search against the isolated public directory.
- // Seeing an old card that happens to satisfy the next budget is insufficient.
-async function searchConsultationFixtures(page, finder) {
-  const fresh = page.waitForResponse(response => {
-    const url = new URL(response.url());
-    return url.pathname === "/api/public/remote-energy-support-masters" &&
-      url.searchParams.get("kind") === "consultation" &&
-      response.status() === 200;
-  }, {timeout:15000});
-  await finder.locator("[data-support-search]").click();
-  await fresh;
+// The panel scrolls and moves focus when its kind changes. Before sending a
+// single real touch, ensure its centre is stationary above the mobile dock.
+async function readyForTouch(control) {
+  await control.evaluate(async node => {
+    node.scrollIntoView({behavior:"instant", block:"center", inline:"nearest"});
+    let previous=null, settled=0;
+    for(let frame=0; frame<60; frame++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const rect=node.getBoundingClientRect();
+      const x=rect.left+rect.width/2, y=rect.top+rect.height/2;
+      const hit=document.elementFromPoint(x,y);
+      if(!node.isConnected) throw new Error("Picker control was replaced before touch");
+      const steady=previous && Math.abs(x-previous.x)<1 && Math.abs(y-previous.y)<1;
+      settled=steady && hit && node.contains(hit) ? settled+1 : 0;
+      if(settled>=4) return;
+      previous={x,y};
+    }
+    throw new Error("Picker control never became a stable touch target");
+  });
+}
+
+async function selectFilter(finder, attribute, value) {
+  const control=finder.locator(`[data-support-${attribute}="${value}"]`);
+  await readyForTouch(control);
+  await control.tap();
+  await finder.locator(`[data-support-${attribute}="${value}"][aria-pressed="true"]`).waitFor();
+}
+
+async function readySearch(finder, choice, budget) {
+  await finder.locator(`[data-support-choice="${choice}"][aria-pressed="true"]`).waitFor();
+  await finder.locator(`[data-support-budget="${budget}"][aria-pressed="true"]`).waitFor();
+  const control=finder.locator('[data-support-search]');
+  await finder.locator('[data-support-search][aria-expanded="false"]').waitFor();
+  await readyForTouch(control);
+  return control;
+}
+
+// Arm the response observer after validating the real controls. A fresh
+// consultation submission must return its own successful locale-specific GET.
+async function searchConsultationFixtures(page, finder, budget, locale) {
+  const search=await readySearch(finder,"consultation",budget);
+  await Promise.all([
+    page.waitForResponse(response => {
+      const url=new URL(response.url());
+      return url.origin===origin && url.pathname==="/api/public/remote-energy-support-masters" &&
+        url.searchParams.get("locale")===locale && url.searchParams.get("kind")==="consultation" &&
+        response.request().method()==="GET" && response.status()===200;
+    }, {timeout:15000}),
+    search.tap(),
+  ]);
+  await finder.locator('[data-support-search][aria-expanded="true"]').waitFor();
+}
+
+async function pickerFailureState(page) {
+  return page.evaluate(() => {
+    const picker=document.querySelector('#holistic-inline-order');
+    const search=picker?.querySelector('[data-support-search]');
+    const rect=search?.getBoundingClientRect();
+    const hit=rect && document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
+    const selected=key=>picker?.querySelector(`[data-support-${key}][aria-pressed="true"]`)?.getAttribute(`data-support-${key}`);
+    const describe=node=>node && {tag:node.tagName,id:node.id,control:Object.keys(node.dataset||{}).filter(key=>key.startsWith("support"))};
+    return {choice:selected("choice"),theme:selected("theme"),budget:selected("budget"),
+      searchExpanded:search?.getAttribute("aria-expanded"),focus:describe(document.activeElement),
+      centerHit:describe(hit),viewport:[innerWidth,innerHeight],scrollY,
+      scrollBehavior:getComputedStyle(document.documentElement).scrollBehavior,touches:window.__topicPickerTouches};
+  });
 }
 
 for (const engine of [chromium, webkit]) {
@@ -94,7 +149,27 @@ for (const engine of [chromium, webkit]) {
           isMobile: true, hasTouch: true, reducedMotion: "reduce",
           serviceWorkers: "block", // Isolate the synthetic practitioner fixture from SW.
         });
-        const errors = [];
+        const errors = [], network = [];
+        for(const event of ["request", "response", "requestfailed"]){
+          page.on(event, item=>{
+            const url=new URL(item.url());
+            if(url.origin===origin && url.pathname==="/api/public/remote-energy-support-masters"){
+              network.push({event,locale:url.searchParams.get("locale"),kind:url.searchParams.get("kind"),
+                ...(event==="response"?{status:item.status()}:{})});
+            }
+          });
+        }
+        await page.addInitScript(()=>{
+          window.__topicPickerTouches=[];
+          for(const type of ["pointerdown","pointerup","click"])document.addEventListener(type, event=>{
+            if(!document.getElementById("holistic-inline-order"))return;
+            const button=event.target?.closest?.("button");
+            window.__topicPickerTouches.push({type,trusted:event.isTrusted,pointerType:event.pointerType,
+              target:event.target?.tagName,x:event.clientX,y:event.clientY,scrollY,
+              control:Object.fromEntries(Object.entries(button?.dataset||{}).filter(([key])=>key.startsWith("support")))});
+            window.__topicPickerTouches=window.__topicPickerTouches.slice(-12);
+          },true);
+        });
         page.on("pageerror", error => errors.push(error.message));
         // Synthetic public catalog only: proves UI without using personal accounts,
         // posting enquiries, charging, or assuming real provider availability.
@@ -195,53 +270,37 @@ for (const engine of [chromium, webkit]) {
           assert.ok(firstScreen.width >= width - 24, label + " full-width request");
           assert.ok(firstScreen.height < 540, label + " one mobile-screen request height");
 
-          await finder.locator('[data-support-choice="consultation"]').click();
-          await finder.locator('[data-support-budget="20"]').click();
-          await page.waitForFunction(() => document.querySelector('[data-support-budget="20"]')
-            ?.getAttribute("aria-pressed") === "true", null, {timeout:15000});
-          await searchConsultationFixtures(page, finder);
+          await selectFilter(finder,"choice","consultation");
+          await selectFilter(finder,"budget","20");
+          await searchConsultationFixtures(page,finder,"20",locale);
           await waitForConsultationFixtures(page, locale, ["eur20"], label + " EUR 20");
           assert.equal(await finder.locator('#holistic-inline-results article').count(), 1,
             label + " EUR 20 excludes CAD 15 and EUR 100");
-          await finder.locator('[data-support-budget="100"]').click();
-          await page.waitForFunction(() => document.querySelector('[data-support-budget="100"]')
-            ?.getAttribute("aria-pressed") === "true", null, {timeout:15000});
-          await searchConsultationFixtures(page, finder);
+          await selectFilter(finder,"budget","100");
+          await searchConsultationFixtures(page,finder,"100",locale);
           await waitForConsultationFixtures(page, locale, ["eur20", "eur100"], label + " EUR 100");
           assert.equal(await finder.locator('#holistic-inline-results article').count(), 2,
             label + " EUR 100 includes 2 EUR offers, not CAD");
-          // Wait for Relationships to commit before the real budget touch;
-          // selecting two independent React controls without this wait can
-          // race the topic transition under concurrent mobile WebKit load.
-          const relationshipsTheme=finder.locator('[data-support-theme="relationships"]');
-          await relationshipsTheme.click();
-          await page.waitForFunction(() => document.querySelector(
-            '#holistic-inline-order [data-support-theme="relationships"]')
-              ?.getAttribute('aria-pressed')==='true',null,{timeout:15000});
-          const freeBudget=finder.locator('[data-support-budget="free"]');
-          await freeBudget.click();
-          await page.waitForFunction(() => document.querySelector(
-            '#holistic-inline-order [data-support-budget="free"]')
-              ?.getAttribute('aria-pressed')==='true',null,{timeout:15000});
-          await searchConsultationFixtures(page, finder);
+          await selectFilter(finder,"theme","relationships");
+          await selectFilter(finder,"budget","free");
+          await searchConsultationFixtures(page,finder,"free",locale);
           await waitForConsultationFixtures(page, locale, ["free"], label + " free");
           assert.equal(await finder.locator('#holistic-inline-results article').count(), 1,
             label + " free relationship consultation");
 
-          // Preserve the real published-price safety gate after both React
-          // controls commit. Fast consecutive taps can otherwise search an
-          // older service kind and incorrectly await a non-existent empty state.
-          const talismanChoice = finder.locator('[data-support-choice="talisman"]');
-          await talismanChoice.click();
-          await page.waitForFunction(() => document.querySelector(
-            '#holistic-inline-order [data-support-choice="talisman"]')
-              ?.getAttribute("aria-pressed") === "true", null, { timeout: 15000 });
-          const talismanBudget = finder.locator('[data-support-budget="20"]');
-          await talismanBudget.click();
-          await page.waitForFunction(() => document.querySelector(
-            '#holistic-inline-order [data-support-budget="20"]')
-              ?.getAttribute("aria-pressed") === "true", null, { timeout: 15000 });
-          await finder.locator("[data-support-search]").click();
+          await selectFilter(finder,"choice","talisman");
+          await selectFilter(finder,"budget","20");
+          // A fixed-budget unpriced talisman must be handled locally, even
+          // if the directory cannot return its published practitioners.
+          let talismanRequests = 0;
+          const onTalismanRequest = request => {
+            if (new URL(request.url()).pathname === "/api/public/remote-energy-support-masters")
+              talismanRequests += 1;
+          };
+          page.on("request", onTalismanRequest);
+          const search=await readySearch(finder,"talisman","20");
+          await search.tap();
+          await finder.locator('[data-support-search][aria-expanded="true"]').waitFor();
           const unpricedTalismanStatus = finder.locator('#remote-results [role="status"]').first();
           await unpricedTalismanStatus.waitFor({ state: "visible", timeout: 20000 });
           assert.ok((await unpricedTalismanStatus.innerText()).includes({
@@ -251,6 +310,8 @@ for (const engine of [chromium, webkit]) {
           }[locale]), label + " unpriced talisman is explained without inventing a cost");
           assert.equal(await finder.locator("[data-remote-support-specialist]").count(), 0,
             label + " never quote an unpublished talisman price");
+          page.off("request", onTalismanRequest);
+          assert.equal(talismanRequests, 0, label + " no directory request for a known unpriced budget");
 
           const finalGeometry = await page.evaluate(() => ({
             viewport: document.documentElement.clientWidth,
@@ -263,6 +324,10 @@ for (const engine of [chromium, webkit]) {
             engine.name() + "-" + locale + "-" + width + ".png" });
           assert.deepEqual(errors, [], label + " no runtime errors");
           evidence.push({ browser: engine.name(), locale, width, topics: 3, offerings: 3, overflow: false });
+        } catch(error) {
+          const picker=await pickerFailureState(page).catch(()=>null);
+          console.error("Holistic topic fixture failure", JSON.stringify({label,picker,network,errors}));
+          throw error;
         } finally {
           await page.close();
         }

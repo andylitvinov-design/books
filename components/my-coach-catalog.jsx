@@ -1,34 +1,50 @@
 'use client'
 import { HolisticHouseBrand } from './holistic-house-brand'
+import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
+import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
 import { useEffect, useMemo, useState } from 'react'
+import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
+import {coachProfileHref,coachPresentationHref,coachPresentationFormatForSource} from '@/lib/coaching/coach-profile-navigation.mjs'
 import dynamic from 'next/dynamic'
-import Image from 'next/image'
-import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck } from 'lucide-react'
+import { StaticPortrait } from '@/components/static-portrait'
+import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, BarChart3 } from 'lucide-react'
 import {
-  PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona,
+  PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
-} from '@/lib/coaching/persona-registry.mjs'
+} from '@/lib/coaching/persona-registry-public.mjs'
+import {getPublicCoachStylePassport} from '@/lib/coaching/coach-style-passports-public.mjs'
+import {coachModuleMotionMedia,coachModuleStaticMedia} from '@/lib/coaching/coach-module-media.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
+import {MY_COACH_STATIC_ARTWORK} from '@/lib/coaching/my-coach-static-artwork.mjs'
 import MyCoachExpressStart from './my-coach-express-start'
+import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
+import MyCoachEditorialCard, { MyCoachEditorialShortcut } from './my-coach-editorial-card'
 import { HeaderCreditProfile } from './header-credit-profile'
-import { MandatoryMessengerActions } from './mandatory-messenger-actions'
 import { whatsappEnquiryUrl, telegramEnquiryUrlFromWhatsApp } from '@/lib/whatsapp-enquiry'
 
+// Expanded coach profile only; do not load its controls before first paint.
+const MyCoachNewsFeed = dynamic(() => import('./my-coach-news-feed'), { ssr: false })
+const MyCoachCommunicationStyle = dynamic(() => import('./my-coach-communication-style'), { ssr: false })
 const IdeasDiscovery = dynamic(() => import('./ideas-discovery').then(module => module.IdeasDiscovery), { ssr: false })
+const MyCoachMessengerActions = dynamic(
+  () => import('./mandatory-messenger-actions').then(module => module.MandatoryMessengerActions),
+  { ssr: false },
+)
 
 const words = {
   en: {
     eyebrow: 'HOLISTIC HOUSE · MY COACH',
     title: 'Find your AI coach',
-    intro: 'Six distinct coaching personas. Choose the approach that fits your situation, then adjust how your coach asks questions.',
+    intro: 'Seven distinct coaching personas. Choose the approach that fits your situation, then adjust how your coach asks questions.',
     aiNotice: 'These are fictional AI personas, not real practitioners. Coaching supports reflection; it does not replace medical or mental health care.',
     search: 'Search coaches and topics', searchPlaceholder: 'E.g. relationships, decisions, habits',
     all: 'All coaches', favorites: 'Favorites', noResults: 'No coaches match. Clear the filters to see everyone.',
     topics: 'Choose a direction', profile: 'Coach profile', about: 'About this coach',
+    archetype:'Archetype',style:'Style',workStyle:'How this coach works',
     suited: 'Good for', method: 'Approaches', example: 'How this coach starts',
     adjust: 'Your conversation settings', adjustNote: 'Settings change the tone and optional follow-up questions, not the safety rules.',
     warmth: 'Warmth', directness: 'Directness', pace: 'Pace', depth: 'Depth',
@@ -36,7 +52,7 @@ const words = {
     light: 'Practical', deep: 'Reflective', reset: 'Reset style',
     preview: 'Preview of a follow-up question', start: 'Start guided coaching',
     viewProfile: 'Explore coach', favorite: 'Add to favorites', unfavorite: 'Remove from favorites',
-    chosen: 'Selected', available: '6 characters', change: 'Change your coach anytime',
+    chosen: 'Selected', available: '7 characters', change: 'Change your coach anytime',
     sessionNote: 'After sign-in and your explicit consent, a generative text dialogue is offered when a verified free privacy-preserving model is configured. Reviewed guided questions remain available as a fallback; two-way AI voice is not enabled.',
     back: 'Coaching Lounge', human: 'Human specialists', privacy: 'Search and choices stay in this browser; favorites save only persona IDs on this device.',
     safety: 'One question at a time · No diagnoses · Your decisions remain yours',
@@ -44,11 +60,12 @@ const words = {
   ru: {
     eyebrow: 'HOLISTIC HOUSE · MY COACH',
     title: 'Выберите своего AI-коуча',
-    intro: 'Шесть разных AI-персонажей. Выберите подходящий стиль и настройте, как коуч будет задавать вопросы.',
+    intro: 'Семь разных AI-персонажей. Выберите подходящий стиль и настройте, как коуч будет задавать вопросы.',
     aiNotice: 'Это вымышленные AI-персонажи, а не реальные специалисты. Коучинг помогает размышлять, но не заменяет медицинскую или психотерапевтическую помощь.',
     search: 'Поиск по коучам и темам', searchPlaceholder: 'Например: отношения, решение, привычки',
     all: 'Все коучи', favorites: 'Избранные', noResults: 'По запросу никого нет. Сбросьте фильтры, чтобы увидеть всех.',
     topics: 'Выберите направление', profile: 'Профиль коуча', about: 'О коуче',
+    archetype:'Архетип',style:'Стиль',workStyle:'Манера работы',
     suited: 'Подходит для', method: 'Методики', example: 'Как коуч начинает разговор',
     adjust: 'Настройки разговора', adjustNote: 'Настройки меняют тон и дополнительные вопросы, но не правила безопасности.',
     warmth: 'Теплота', directness: 'Прямота', pace: 'Темп', depth: 'Глубина',
@@ -56,7 +73,7 @@ const words = {
     light: 'Практично', deep: 'Глубоко', reset: 'Вернуть стиль',
     preview: 'Пример дополнительного вопроса', start: 'Начать коучинг-сессию',
     viewProfile: 'Открыть профиль', favorite: 'В избранное', unfavorite: 'Убрать из избранного',
-    chosen: 'Выбран', available: '6 персонажей', change: 'Коуча можно сменить в любой момент',
+    chosen: 'Выбран', available: '7 персонажей', change: 'Коуча можно сменить в любой момент',
     sessionNote: 'После входа и вашего согласия доступен генеративный текстовый диалог, если настроена проверенная бесплатная модель с защитой данных. Программа с проверенными вопросами остаётся запасным вариантом. Двусторонний AI-голос не подключён.',
     back: 'Гостиная коучинга', human: 'Реальные специалисты', privacy: 'Поиск остаётся в браузере; в избранном на устройстве сохраняются только ID персонажей.',
     safety: 'Один вопрос за раз · Без диагнозов · Решение остаётся за вами',
@@ -64,11 +81,12 @@ const words = {
   es: {
     eyebrow: 'HOLISTIC HOUSE · MY COACH',
     title: 'Elige tu coach de IA',
-    intro: 'Seis personajes diferentes. Elige el estilo apropiado y adapta cómo hace las preguntas.',
+    intro: 'Siete personajes diferentes. Elige el estilo apropiado y adapta cómo hace las preguntas.',
     aiNotice: 'Son personajes ficticios de IA, no profesionales reales. El coaching ayuda a reflexionar, pero no sustituye la atención clínica.',
     search: 'Buscar coaches y temas', searchPlaceholder: 'Ej.: relaciones, decisiones, hábitos',
     all: 'Todos los coaches', favorites: 'Favoritos', noResults: 'No hay resultados. Borra los filtros para verlos todos.',
     topics: 'Elige una dirección', profile: 'Perfil del coach', about: 'Sobre el coach',
+    archetype:'Arquetipo',style:'Estilo',workStyle:'Cómo trabaja',
     suited: 'Adecuado para', method: 'Métodos', example: 'Así comienza la conversación',
     adjust: 'Ajustes de conversación', adjustNote: 'Cambian el tono y preguntas adicionales, no las reglas de seguridad.',
     warmth: 'Calidez', directness: 'Claridad directa', pace: 'Ritmo', depth: 'Profundidad',
@@ -76,7 +94,7 @@ const words = {
     light: 'Práctico', deep: 'Reflexivo', reset: 'Restablecer estilo',
     preview: 'Ejemplo de pregunta de seguimiento', start: 'Empezar coaching guiado',
     viewProfile: 'Ver perfil', favorite: 'Añadir favorito', unfavorite: 'Quitar favorito',
-    chosen: 'Seleccionado', available: '6 personajes', change: 'Cambia de coach cuando quieras',
+    chosen: 'Seleccionado', available: '7 personajes', change: 'Cambia de coach cuando quieras',
     sessionNote: 'Tras iniciar sesión y dar consentimiento, se ofrece diálogo de texto generativo si hay un modelo gratuito con privacidad verificada. Las preguntas guiadas siguen disponibles. La voz bidireccional no está activada.',
     back: 'Sala de coaching', human: 'Profesionales reales', privacy: 'La búsqueda queda en este navegador; solo se guardan los ID de favoritos en el dispositivo.',
     safety: 'Una pregunta por turno · Sin diagnósticos · Tú decides',
@@ -120,6 +138,12 @@ const designCopy = {
     showProfile: 'Ver perfil', clear: 'Borrar filtros',
   },
 }
+const programLandingCopy = {
+  en: { details: 'All programs available', mira: 'Gentle clarity and support for your next step.' },
+  ru: { details: 'Все доступные программы', mira: 'Мягкая поддержка и ясность для вашего следующего шага.' },
+  es: { details: 'Todos los programas disponibles', mira: 'Claridad y apoyo para tu próximo paso.' },
+}
+
 const miraCopy = {
   en: {
     tagline: 'Your AI consultant for clarity, balance and growth',
@@ -153,10 +177,38 @@ const miraCopy = {
   },
 }
 
+// Directions group the existing public offers; they do not change enrollment or entitlement.
+const landingCoachKinds = {
+  en:{relax:'Relax',business:'Business',love:'Love',magic:'Magic'},
+  ru:{relax:'Релакс',business:'Бизнес',love:'Любовь',magic:'Магия'},
+  es:{relax:'Relax',business:'Negocio',love:'Amor',magic:'Magia'},
+}
+const landingCourseGroups = {
+  relax:['express-relax','advanced-anti-stress'],
+  business:['basic-coaching','dreams-coaching'],
+  love:['express-relax','erotic-fantasies'],
+  magic:[], // The server supplies exact registered Magic entries and held previews.
+}
+const landingCourseNames = {
+  en:{'erotic-fantasies':'Love Coaching'},
+  ru:{'erotic-fantasies':'Коучинг любви'},
+  es:{'erotic-fantasies':'Coaching de amor'},
+}
+const landingCourseArt = {
+  'express-relax':'lotus','express-coaching':'stones','basic-coaching':'stones','advanced-anti-stress':'stones',
+  'dreams-coaching':'mountain','bright-mind-coaching':'mountain','personality-assessment':'lotus','erotic-fantasies':'lotus',
+}
+const landingKindIcons={relax:Flower2,business:BarChart3,love:Heart,magic:Sparkles}
+const landingTopics={relax:['resilience','relationships','habits'],business:['career','decisions']}
+function coachInDirection(persona,direction){
+  const topics=landingTopics[direction]
+  return !!persona && (!topics || topics.some(topic=>persona.topic===topic||persona.related?.includes(topic)))
+}
+
 const humanCopy = {
   en: {
     chooser: 'Choose a section', all: 'All', ai: 'AI Coach', real: 'Human Coach', express: 'Express Diagnostics', tao: 'Tao Advice',
-    combinedIntro: 'Explore four AI coaches, then meet real practitioners.',
+    combinedIntro: `Explore ${PUBLIC_COACH_PERSONA_IDS.length} AI coaches, then meet real practitioners.`,
     contactLabel: 'Contact Andrey through WhatsApp or Telegram',
     contactRequest: 'I would like to request a personal psychotherapy and guided imagery session. Please let me know your availability and next steps.',
     intro: 'Meet a real practitioner for a personal therapy session.',
@@ -170,7 +222,7 @@ const humanCopy = {
   },
   ru: {
     chooser: 'Выберите раздел', all: 'Все', ai: 'AI-коуч', real: 'Живой коуч', express: 'Экспресс-диагностика', tao: 'Советы Дао',
-    combinedIntro: 'Сначала четыре AI-коуча, затем реальные специалисты.',
+    combinedIntro: `Сначала ${PUBLIC_COACH_PERSONA_IDS.length} AI-коучей, затем реальные специалисты.`,
     contactLabel: 'Связаться с Андреем через WhatsApp или Telegram',
     contactRequest: 'Хочу узнать о персональной сессии психотерапии и работы с образами. Подскажите, пожалуйста, доступное время и дальнейшие шаги.',
     intro: 'Выберите живого специалиста для индивидуальной терапевтической сессии.',
@@ -184,7 +236,7 @@ const humanCopy = {
   },
   es: {
     chooser: 'Elige una sección', all: 'Todos', ai: 'Coach IA', real: 'Coach humano', express: 'Diagnóstico exprés', tao: 'Consejo Tao',
-    combinedIntro: 'Primero cuatro coaches IA; después, profesionales reales.',
+    combinedIntro: `Primero ${PUBLIC_COACH_PERSONA_IDS.length} coaches IA; después, profesionales reales.`,
     contactLabel: 'Contactar con Andrey por WhatsApp o Telegram',
     contactRequest: 'Quisiera solicitar una sesión personal de psicoterapia e imaginación guiada. ¿Qué disponibilidad hay y cuál es el siguiente paso?',
     intro: 'Conoce a un profesional real para una sesión de terapia individual.',
@@ -253,19 +305,51 @@ const visualTopics = [
   { id: 'career', image: 'goals' },
   { id: 'habits', image: 'habits' },
 ]
-const categoryIcon = {
-  resilience: Zap, relationships: Heart, clarity: Flower2, meaning: Leaf,
-}
 
 const FAVORITES_KEY = 'hh-my-coach-favorites-v1'
+const courseSelectorCopy = {
+  en: {all:'All courses',current:'My course',join:'Join',chosen:'Selected',begin:'Start course',soon:'Coming soon',unknown:'Price pending',planned:'Planned price',details:'Details'},
+  ru: {all:'Все курсы',current:'Мой курс',join:'Начать',chosen:'Выбран',begin:'Начать курс',soon:'Скоро',unknown:'Цена уточняется',planned:'Плановая цена',details:'Подробнее'},
+  es: {all:'Todos los cursos',current:'Mi curso',join:'Unirse',chosen:'Elegido',begin:'Empezar curso',soon:'Próximamente',unknown:'Precio pendiente',planned:'Precio previsto',details:'Detalles'},
+}
+const COURSE_PREFERENCE_KEY = 'hh-my-coach-course-choice-v1'
+
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
-export default function MyCoachCatalog({ locale = 'en' }) {
+export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null, catalogData }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
   const categories = topicText[lang]
   const d = designCopy[lang]
   const hw = miraCopy[lang]
+  const programs = programLandingCopy[lang]
+  const courseCopy = courseSelectorCopy[lang]
+  const {courseOptions,featuredOptions,magicOptions,legacyOptions,editorialPreviews=[]} = catalogData
+  const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : 'express-relax')
+  const [courseDirection, setCourseDirection] = useState('relax')
+  const [directionExplicit,setDirectionExplicit]=useState(false)
+  // All coaches is a separate directory action, not a fifth course tab.
+  const [directoryAll,setDirectoryAll]=useState(true)
+  const rosterDirection=directoryAll?'all':courseDirection
+  // Only a choice made on this page supplies presentation context. A stored
+  // browser preference is not evidence of the current entry's intent.
+  const [sourceFormat,setSourceFormat]=useState(null)
+  const [courseJoined,setCourseJoined]=useState(false)
+  useEffect(() => {
+    if (goalCourseId || clarityDay) return
+    try {
+      const saved = window.sessionStorage.getItem(COURSE_PREFERENCE_KEY)
+      if (courseOptions.some(p => p.id === saved)) { setCourseChoice(saved);setCourseJoined(true) }
+    } catch { /* Browser preference only, never enrollment. */ }
+  }, [goalCourseId, clarityDay, courseOptions])
+  const selectedCourse = courseOptions.find(p => p.id === courseChoice) ?? legacyOptions.find(p => p.id === courseChoice) ?? null
+  const chooseCourse = id => {
+    if (!courseOptions.some(p => p.id === id)) return
+    setCourseChoice(id)
+    setSourceFormat(id)
+    setCourseJoined(true)
+    try { window.sessionStorage.setItem(COURSE_PREFERENCE_KEY, id) } catch { /* Choice remains in memory. */ }
+  }
   const h = humanCopy[lang]
   const extra = discoveryExtras[lang]
   const [search, setSearch] = useState('')
@@ -278,8 +362,22 @@ export default function MyCoachCatalog({ locale = 'en' }) {
   const [favorites, setFavorites] = useState([])
   const [favoritesReady, setFavoritesReady] = useState(false)
   const [selectedId, setSelectedId] = useState('mira')
+  const [activatedCoach,setActivatedCoach]=useState(null)
+  const [selectedMethod,setSelectedMethod]=useState('')
   const [expandedId, setExpandedId] = useState(null)
+  const [editorialOpenId,setEditorialOpenId]=useState(null)
+  const [pendingEditorialId,setPendingEditorialId]=useState(null)
   const [directoryMode, setDirectoryMode] = useState('all')
+  const [directoryView,setDirectoryView]=useState('list')
+  const feedCopy=({ru:{title:'Коучи',feed:'News feed',list:'Коучи',description:'Знакомьтесь с коучами, смотрите видео и выбирайте того, кто вам близок.'},en:{title:'Coaches',feed:'News feed',list:'Coaches',description:'Meet your coaches, watch their videos and find the right connection.'},es:{title:'Coaches',feed:'News feed',list:'Coaches',description:'Conoce a los coaches, mira sus vídeos y encuentra tu conexión.'}})[lang]
+  // Restore the public feed on Back or a deep link; list switch remains explicit.
+  useEffect(()=>{
+    const sync=()=>{if(window.location.hash==='#all-coaches')setDirectoryView('feed')}
+    sync();window.addEventListener('hashchange',sync)
+    return()=>window.removeEventListener('hashchange',sync)
+  },[])
+  const openFeed=()=>{setDirectoryView('feed');setDirectoryMode('all');setDirectoryAll(true)}
+  const switchDirectoryView=view=>{setDirectoryView(view);if(view==='feed'&&!['all','ai'].includes(directoryMode))setDirectoryMode('all')}
   const [humanExpanded, setHumanExpanded] = useState(false)
   const [humanContactOpen, setHumanContactOpen] = useState(false)
   const [settings, setSettings] = useState(() => normalizeCoachSettings('mira'))
@@ -296,6 +394,7 @@ export default function MyCoachCatalog({ locale = 'en' }) {
     catch { /* Local choice stays usable even when storage is unavailable. */ }
   }, [favorites, favoritesReady])
   const list = useMemo(() => PUBLIC_COACH_PERSONAS.filter(persona => {
+    if (!coachInDirection(persona,rosterDirection)) return false
     if (topic !== 'all' && persona.topic !== topic && !persona.related.includes(topic)) return false
     if (onlyFavorites && !favorites.includes(persona.id)) return false
     if (paceFilter !== 'any' && persona.defaults.pace !== paceFilter) return false
@@ -303,22 +402,49 @@ export default function MyCoachCatalog({ locale = 'en' }) {
     const haystack = [
       persona.id, persona.name[lang], persona.role[lang], persona.description[lang],
       persona.suitable[lang], categories[persona.topic],
+      ...['archetype','style','workStyle'].map(key=>localCoachText(getPublicCoachStylePassport(persona.id)?.[key],lang)),
       ...persona.related.map(id => categories[id]), ...persona.methods,
     ].join(' ')
     return normalizeSearch(haystack).includes(normalizeSearch(search))
-  }), [lang, topic, onlyFavorites, favorites, search, categories, paceFilter])
+  }), [lang, topic, onlyFavorites, favorites, search, categories, paceFilter, rosterDirection])
   const visibleList = useMemo(() => sortBy === 'suggested' ? [...list].sort((a, b) => {
     const score = persona => (persona.topic === topic ? 3 : persona.related.includes(topic) ? 2 : 0)
     return score(b) - score(a)
   }) : list, [list, sortBy, topic])
-  // All and AI-only views include the same six registered public personas.
+  // All and AI-only views use the same registered public personas.
   const displayedCoaches = visibleList
+  const editorialOptions=editorialPreviews.filter(preview=>!PUBLIC_COACH_PERSONA_IDS.includes(preview.id))
+  const visibleEditorialPreviews = editorialOptions.filter(preview => {
+    if (PUBLIC_COACH_PERSONA_IDS.includes(preview.id) || onlyFavorites || paceFilter !== 'any' || !coachInDirection(preview,rosterDirection)) return false
+    if (topic !== 'all' && preview.topic !== topic && !preview.related.includes(topic)) return false
+    return !search.trim() || normalizeSearch([preview.id,preview.name,preview.role,preview.description,preview.archetype,preview.style,preview.workStyle,categories[preview.topic],...preview.related.map(key=>categories[key])].join(' ')).includes(normalizeSearch(search))
+  })
+  const editorialCount=editorialOptions.length
+  const editorialCountNote=editorialCount ? ({ru:` · ${editorialCount} презентации новых коучей`,en:` · ${editorialCount} new coach introductions`,es:` · ${editorialCount} presentaciones de nuevos coaches`})[lang] : ''
+  const openEditorial = id => {
+    setDirectoryView('list');setDirectoryAll(true);setDirectionExplicit(false);setSourceFormat(null);setDirectoryMode('ai');setSearch('');setTopic('all');setOnlyFavorites(false);setPaceFilter('any')
+    setEditorialOpenId(id);setPendingEditorialId(id)
+  }
+  useEffect(()=>{
+    if(!pendingEditorialId)return
+    const el=document.getElementById('my-coach-editorial-'+pendingEditorialId)
+    if(el){
+      el.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+      document.getElementById(el.id+'-toggle')?.focus({preventScroll:true})
+    }
+    setPendingEditorialId(null)
+  },[pendingEditorialId])
   const coachModes = directoryMode === 'all' || directoryMode === 'ai' || directoryMode === 'human'
   const selected = getCoachPersona(selectedId) || PUBLIC_COACH_PERSONAS[0]
+  const selectedPassport = getPublicCoachStylePassport(selected.id)
   const safeSettings = normalizeCoachSettings(selected.id, settings)
   const updateSettings = (field, value) => setSettings(previous =>
     normalizeCoachSettings(selected.id, { ...previous, [field]: value }))
-  const startHref = coachSessionHref(lang, selected.id, safeSettings)
+  const safeMethod=selectedMethod&&resolveCoachMethodId(selected.id,selectedMethod)||''
+  const withCourse = href => goalCoachHref(clarityCoachHref(href,clarityDay,courseRunId),goalCourseId)
+  const selectedHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))
+  const presentationFormat=goalCourseId||clarityDay?null:coachPresentationFormatForSource(sourceFormat,directionExplicit?courseDirection:null)
+  const startHref = coachPresentationHref(introductoryCoachHref(selectedHref),presentationFormat)
   const selectedName = localCoachText(selected.name, lang)
   const followupPreview = coachStagePrompt(selected.id, 'goal', lang, safeSettings)
   // Reuse the website's service-specific, privacy-filtered messenger handoff.
@@ -328,15 +454,31 @@ export default function MyCoachCatalog({ locale = 'en' }) {
     pagePath: '/' + lang + '/services/imagery-therapy',
   })
   const choose = (id) => {
+    setActivatedCoach(id)
     setExpandedId(open => open === id ? null : id)
     if (id !== selectedId) {
       setSelectedId(id)
+      setSelectedMethod('')
       setSettings(normalizeCoachSettings(id))
     }
   }
+  const selectDirection = mode => {
+    if(mode==='all'){setDirectoryAll(true);setDirectoryMode('all');setTopic('all');return}
+    if(!Object.hasOwn(landingCourseGroups,mode))return
+    if(mode!==courseDirection)setSourceFormat(null)
+    setDirectionExplicit(true);setDirectoryAll(false)
+    setCourseDirection(mode); setDirectoryMode('all'); setTopic('all')
+    if(!coachInDirection(selected,mode)){
+      const next=PUBLIC_COACH_RAIL_IDS.map(getCoachPersona).find(persona=>coachInDirection(persona,mode))
+      if(next){setSelectedId(next.id);setSelectedMethod('');setSettings(normalizeCoachSettings(next.id))}
+    }
+  }
+  const loveCourse=courseOptions.find(course=>course.id==='erotic-fantasies')
+  const directionCourses=courseDirection==='magic'?magicOptions:featuredOptions.filter(course=>landingCourseGroups[courseDirection].includes(course.id)||(courseDirection==='relax'&&course.id==='new-year-dream-session')||(courseDirection==='business'&&course.id==='express-coaching'))
+  const compactCourses=courseDirection==='magic'?magicOptions:landingCourseGroups[courseDirection].map(id=>featuredOptions.find(course=>course.id===id)).filter(Boolean)
   const toggleFavorite = id => setFavorites(current =>
     current.includes(id) ? current.filter(value => value !== id) : [...current, id].slice(-8))
-  return <main className={styles.root} data-my-coach-catalog lang={lang}>
+  return <main className={[styles.root,heroStyles.catalogRoot].join(' ')} data-my-coach-catalog lang={lang}>
     <div className={styles.frame}>
       <header className={[styles.brandHeader, heroStyles.stickyHeader].join(' ')}>
         <HolisticHouseBrand locale={lang} />
@@ -353,96 +495,144 @@ export default function MyCoachCatalog({ locale = 'en' }) {
               const nativeHelp = document.querySelector('[data-hh-ihelp-trigger]')
               if (nativeHelp instanceof HTMLElement) nativeHelp.click()
               else window.location.assign('/' + lang + '/contact')
-            }}><span aria-hidden="true">ⓘ</span> iHelp</button>
-          <HeaderCreditProfile locale={lang} />
+            }}><span aria-hidden="true">?</span><span className={heroStyles.helpText}>iHelp</span></button>
+          <HeaderCreditProfile locale={lang} compactOnMobile />
         </nav>
       </header>
 
       <section className={[styles.hero, heroStyles.landing].join(' ')} id="my-coach-top" aria-labelledby="my-coach-heading">
         <div className={[styles.heroCopy, heroStyles.heroHeading].join(' ')}>
-          <h1 id="my-coach-heading">My Coach</h1>
-          <p className={heroStyles.tagline}>{hw.tagline}</p>
+          <div className={heroStyles.titleRow}>
+            <Leaf className={heroStyles.titleLeaf} aria-hidden="true"/>
+            <h1 id="my-coach-heading">My Coach</h1>
+          </div>
+          <p className={heroStyles.tagline}>{directoryMode === 'human' ? h.intro : ({en:'Personal AI coaches for your goals',ru:'AI-коучи для ваших целей',es:'Coaches de IA para tus metas'})[lang]}</p>
+          <div className={heroStyles.landingKindSwitch} role="group" aria-label={h.chooser} data-my-coach-landing-kind-switch>
+            {Object.entries(landingCoachKinds[lang]).map(([mode, label]) => {
+              const Icon=landingKindIcons[mode]
+              return <button type="button" key={mode} className={heroStyles.landingKindButton}
+                data-my-coach-landing-mode={mode} aria-pressed={courseDirection === mode}
+                onClick={() => selectDirection(mode)}>
+                <span><Icon size={16} aria-hidden="true"/>{label}</span>
+              </button>
+            })}
+          </div>
         </div>
+        {directoryMode !== 'human' && <>
+        {/* Dynamic responses (including returning visitors) bypass the snapshot Link header. */}
+        {selected.id==='mira' && <link rel="preload" as="image" href="/images/holistic-house/my-coach-motion/mira-still.webp" media="(max-width: 540px)" fetchPriority="high" />}
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
           <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true">
-            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" />
-          </div>
-          <div className={heroStyles.stageTop}>
-            <span className={heroStyles.liveLabel}><span className={heroStyles.liveDot} />{hw.badge}</span>
+            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia />
           </div>
           <div className={heroStyles.stageGreeting}>
-            <h2>{hw.hello} {selectedName}</h2>
-            <p>{hw.subtitle}</p>
+            <h2><Link href={coachProfileHref(lang,selected.id,presentationFormat)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+selectedName}>{selectedName}</Link></h2>
+            <p>{selected.id === 'mira' ? programs.mira : localCoachText(selected.role, lang)}</p>
           </div>
+          {/* Session anchors load a new document for its microphone and Gemini CSP. */}
           <div className={heroStyles.stageActions}>
-            {selected.id === 'mira'
-              ? <MyCoachExpressStart locale={lang} embedded data-my-coach-hero-start={selected.id} />
-              : <Link className={heroStyles.talkButton} href={startHref} prefetch={false}
-                  data-my-coach-hero-start={selected.id}>♩ {hw.talk} {selectedName} <ArrowRight size={17} aria-hidden="true" /></Link>}
-          </div>
-          <div className={heroStyles.stageTopics}>
-            <span>{hw.topic}</span>
-            <div className={[styles.quickTopics, heroStyles.quickTopics].join(' ')} role="group" aria-label={t.topics}>
-              {[
-                { id: 'resilience', label: d.energy }, { id: 'relationships', label: d.love },
-                { id: 'career', label: d.goals }, { id: 'habits', label: d.habits },
-              ].map(item => {
-                const Icon = categoryIcon[item.id] || Sparkles
-                return <button type="button" key={item.id} aria-pressed={topic === item.id}
-                  className={topic === item.id ? styles.quickTopicActive : styles.quickTopic}
-                  onClick={() => { setTopic(item.id); document.getElementById('all-coaches')?.scrollIntoView({behavior:'smooth',block:'start'}) }}>
-                  <Icon size={20} strokeWidth={1.7} aria-hidden="true" /><span>{item.label}</span>
-                </button>
-              })}
-            </div>
+            {courseDirection==='love'&&loveCourse&&!goalCourseId&&!clarityDay
+              ? <Link href={catalogCourseHref(loveCourse,selected.id)} prefetch={false} className={heroStyles.talkButton} data-my-coach-hero-start={selected.id} data-my-coach-love-landing><Heart size={19} aria-hidden="true"/> {landingCourseNames[lang]['erotic-fantasies']} <ArrowRight size={17} aria-hidden="true"/></Link>
+              : courseDirection!=='magic' && selectedCourse?.publicFormat && (courseJoined||selectedCourse.id!=='express-relax') && !goalCourseId && !clarityDay
+              ? <Link href={catalogCourseHref(selectedCourse,selected.id)} prefetch={false} className={heroStyles.talkButton} data-my-coach-hero-start={selected.id}>{selectedCourse.available?courseCopy.begin:courseCopy.details} · {selectedCourse.title}<ArrowRight size={17} aria-hidden="true"/></Link>
+              : selected.id === 'mira' && !safeMethod
+              ? <MyCoachExpressStart locale={lang} href={startHref} embedded data-my-coach-hero-start={selected.id} />
+              : <MyCoachExpressStart locale={lang} className={heroStyles.talkButton} href={startHref}
+                  data-my-coach-hero-start={selected.id}><Mic size={19} aria-hidden="true" /> {hw.talk} {selectedName} <ArrowRight size={17} aria-hidden="true" /></MyCoachExpressStart>}
           </div>
         </div>
+
+        <div className={heroStyles.programPanel} data-my-coach-program-panel>
+          <div className={heroStyles.compactCourseRow} data-my-coach-course-direction={courseDirection}>
+            {compactCourses.map(p => {
+              const id=p.id
+              const label=landingCourseNames[lang][id]||p.title
+              const href=catalogCourseHref(p,selected.id)
+              const content=<><span className={heroStyles.compactCourseArt} data-art={p.fixedCoachId==='cleopatra'?'stones':landingCourseArt[id]||'lotus'} aria-hidden="true"/>
+                <span><strong>{label}</strong><small>{href?p.sessionSummary:p.coachStatuses?.[selected.id]||p.status||courseCopy.soon}</small></span></>
+              if(!href)return <span key={id} className={heroStyles.compactCourseCard} data-my-coach-course-unavailable={id} aria-disabled="true">{content}</span>
+              return <Link key={id} className={heroStyles.compactCourseCard}
+                data-my-coach-course-link={id} href={href}
+                prefetch={false} aria-label={label+' · '+p.sessionSummary}>
+                {content}<ArrowRight size={15} aria-hidden="true"/>
+              </Link>
+            })}
+          </div>
+        </div>
+
         <div className={heroStyles.coachRailHeading}>
           <h2>{hw.choose}</h2>
-          <a href="#all-coaches">{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>
+          <a href="#all-coaches" onClick={openFeed} data-my-coach-open-feed>{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>
         </div>
-        <div className={heroStyles.coachRail} role="group" aria-label={hw.choose}>
-          {PUBLIC_COACH_PERSONA_IDS.map(id => {
+        {/* Reset the scroll-snap anchor when a filter changes the visible roster. */}
+        <div className={heroStyles.coachRail} data-my-coach-rail role="group" aria-label={hw.choose} key={rosterDirection}>
+          {PUBLIC_COACH_RAIL_IDS.map(id => {
             const persona = getCoachPersona(id)
-            if (!persona) return null
-            const stillImage = id === 'harry'
+            if (!coachInDirection(persona,rosterDirection)) return null
+            const moduleMotion=coachModuleMotionMedia(id)
+            const moduleStatic=coachModuleStaticMedia(id)
+            const stillImage = moduleMotion?.poster || (moduleStatic?moduleStatic.directoryPortrait:id === 'harry'
               ? '/images/holistic-house/my-coach-motion/harry-soft-still.webp'
-              : `/images/holistic-house/my-coach-motion/${id}-still.webp`
+              : id === 'genie' ? MY_COACH_STATIC_ARTWORK.genie256
+              : id === 'caesar' ? '/images/holistic-house/my-coach-motion/caesar-emblem.svg'
+              : `/images/holistic-house/my-coach-motion/${id}-still.webp`)
+            const railSrcSet=id==='genie'&&!moduleMotion?.poster?stillImage+' 256w, '+MY_COACH_STATIC_ARTWORK.genie512+' 512w':undefined
+            const railSizes=railSrcSet?'(max-width: 540px) 80px, 140px':undefined
+            // WebKit can re-request the preloaded backdrop for a lazy rail img.
+            // Only the exact shared asset should join the original request.
+            const sharedBackdrop=selected.id==='mira'&&stillImage==='/images/holistic-house/my-coach-motion/mira-still.webp'
             return <button type="button" key={id} className={heroStyles.railCard}
               aria-pressed={selected.id === id}
-              onClick={() => { setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
-              <span className={heroStyles.railPortrait} data-persona={id} aria-hidden="true">
-                <picture>
-                  <source media="(prefers-reduced-motion: reduce)" type="image/webp"
-                    srcSet={stillImage} />
+              onClick={() => { setActivatedCoach(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
+              <span className={heroStyles.railPortrait} data-persona={id} data-genie-roster-photo={id==='genie'?'webp':undefined} aria-hidden="true">
+                {stillImage?<picture>
+                  <source media="(prefers-reduced-motion: reduce)" type={moduleMotion?.posterType||(stillImage.endsWith('.jpg')?'image/jpeg':id==='caesar'?'image/svg+xml':'image/webp')}
+                    srcSet={railSrcSet||stillImage} sizes={railSizes} />
                   <img
                     className={heroStyles.railPhoto}
                     src={stillImage}
+                    srcSet={railSrcSet}
+                    sizes={railSizes}
                     alt=""
                     width={288}
                     height={320}
-                    loading="lazy"
+                    loading={sharedBackdrop?'eager':'lazy'}
                     decoding="async"
+                    fetchPriority="low"
                   />
-                </picture>
+                </picture>:<span style={{fontSize:32}}>{persona.symbol}</span>}
               </span>
-              <strong>{localCoachText(persona.name, lang)}</strong>
-              <small>{localCoachText(persona.role, lang)}</small>
+              <strong title={localCoachText(persona.shortName ?? persona.name, lang)}>{localCoachText(persona.shortName ?? persona.name, lang)}</strong>
             </button>
           })}
+          {editorialOptions.filter(preview=>coachInDirection(preview,rosterDirection)).map(preview=><MyCoachEditorialShortcut key={preview.id} preview={preview} locale={lang} onOpen={()=>openEditorial(preview.id)}/>)}
         </div>
+        </>}
+      </section>
+      {directoryMode !== 'human' && <MyCoachFeaturedCourses
+        locale={lang} courses={directionCourses} choice={courseChoice}
+        coachId={selected.id==='mira'?null:selected.id} onJoin={chooseCourse}/>}
+      {directoryMode !== 'human' && (
         <div className={heroStyles.benefitTiles}>
           <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
-          <a href="#all-coaches"><Sparkles size={27} aria-hidden="true" /><strong>{hw.hint}</strong></a>
-          <Link href={startHref} prefetch={false}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></Link>
+          <a href="#all-coaches" onClick={openFeed}><Sparkles size={27} aria-hidden="true" /><strong>{hw.hint}</strong></a>
+          <MyCoachExpressStart locale={lang} className="" href={coachPresentationHref(selectedHref,presentationFormat)}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
         </div>
-      </section>
+      )}
       <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" aria-label={hw.browse}>
         <a href="#my-coach-top" className={heroStyles.directoryBack} aria-label={hw.back}>‹</a>
-        <div><h2>My Coach</h2><p>{directoryMode === 'human' ? h.intro : directoryMode === 'ai' ? hw.browse : directoryMode === 'express' ? extra.diagnosticLead : directoryMode === 'tao' ? extra.taoLead : h.combinedIntro}</p></div>
+        <div className={styles.directoryViewHeading}><div className={styles.directoryViewRow}><h2>{directoryView==='feed'?'My Coach':feedCopy.title}</h2><div className={styles.directoryViewToggle} role="group" aria-label="My Coach" data-my-coach-directory-view>
+          <button type="button" aria-pressed={directoryView==='list'} onClick={()=>switchDirectoryView('list')} data-my-coach-view="list">{feedCopy.list}</button>
+          <button type="button" aria-pressed={directoryView==='feed'} onClick={()=>switchDirectoryView('feed')} data-my-coach-view="feed">{feedCopy.feed}</button>
+        </div></div><p>{directoryView==='feed'?feedCopy.description:directoryMode === 'human' ? h.intro : directoryMode === 'ai' ? hw.browse+editorialCountNote : directoryMode === 'express' ? extra.diagnosticLead : directoryMode === 'tao' ? extra.taoLead : h.combinedIntro+editorialCountNote}</p></div>
       </section>
 
 
+      {directoryView==='feed'&&<MyCoachNewsFeed locale={lang} coaches={displayedCoaches} previews={visibleEditorialPreviews} categories={categories}
+        topic={topic} onTopic={setTopic} search={search} onSearch={setSearch} pace={paceFilter} onPace={setPaceFilter}
+        favorites={favorites} onlyFavorites={onlyFavorites} onOnlyFavorites={setOnlyFavorites} onFavorite={toggleFavorite}
+        direction={rosterDirection} presentationFormat={presentationFormat} onDirection={selectDirection} onEditorial={openEditorial} onList={()=>switchDirectoryView('list')}/>}
+      {directoryView==='list'&&<>
       {(directoryMode === 'all' || directoryMode === 'ai') && (
         <div className={styles.controlTop}>
           <label className={styles.search}>
@@ -486,7 +676,7 @@ export default function MyCoachCatalog({ locale = 'en' }) {
           <TaoSageIcon/><span>{h.tao}</span>
         </button>
       </div>
-      {coachModes && <section className={styles.discover} aria-label={t.topics} hidden={directoryMode === 'human'}>
+      {coachModes && <section className={styles.discover} aria-label={t.topics} hidden={directoryMode === 'human'} data-my-coach-deferred>
 
         <div className={[styles.visualTopics, styles.compactTopics].join(' ')}
           role="group" aria-label={d.topicsLabel}>
@@ -531,7 +721,7 @@ export default function MyCoachCatalog({ locale = 'en' }) {
             </button>
           </div>
         </div>
-        <div id="my-coach-filter-panel" className={showFilters ? styles.filterPanel : styles.filterPanelHidden}>
+        <div id="my-coach-filter-panel" hidden={!showFilters} className={showFilters ? styles.filterPanel : styles.filterPanelHidden}>
           <div className={styles.topicRail} role="group" aria-label={t.topics}>
             <button type="button" aria-pressed={topic === 'all'} className={topic === 'all' ? styles.topicActive : styles.topicChip}
               onClick={() => setTopic('all')}>{d.allTopics}</button>
@@ -550,7 +740,8 @@ export default function MyCoachCatalog({ locale = 'en' }) {
             onClick={() => { setTopic('all'); setSearch(''); setPaceFilter('any'); setOnlyFavorites(false); setSortBy('all') }}>
             <RotateCcw size={15} aria-hidden="true" />{d.clear}</button>
         </div>
-        {displayedCoaches.length ? <div className={styles.cardGrid}>
+        {(displayedCoaches.length || visibleEditorialPreviews.length) ? <div className={styles.cardGrid}>
+          {visibleEditorialPreviews.map(preview=><MyCoachEditorialCard key={preview.id} preview={preview} locale={lang} categories={categories} open={editorialOpenId===preview.id} onToggle={()=>setEditorialOpenId(current=>current===preview.id?null:preview.id)}/>)}
           {displayedCoaches.map(persona => {
             const isSelected = selected.id === persona.id
             const isExpanded = expandedId === persona.id
@@ -558,23 +749,24 @@ export default function MyCoachCatalog({ locale = 'en' }) {
             return <article key={persona.id} className={isSelected ? styles.cardSelected : styles.card}
               data-my-coach-card={persona.id}>
               <div className={styles.cardPortrait} data-persona={persona.id} aria-hidden="true">
-                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" />
+                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" deferDirectoryPoster />
                 <span className={styles.avatarSymbol} data-palette={persona.palette}>{persona.symbol}</span>
               </div>
               <div className={styles.cardBody}>
-                <h2>{localCoachText(persona.name, lang)}</h2>
+                <h2><Link href={coachProfileHref(lang,persona.id,presentationFormat)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+localCoachText(persona.name,lang)}>{localCoachText(persona.name, lang)}</Link></h2>
                 <p className={styles.role}>{localCoachText(persona.role, lang)}</p>
                 <div className={styles.cardTags}>
                   <span>{categories[persona.topic]}</span>
                   {persona.related.slice(0, 2).map(tag => <span key={tag}>{categories[tag]}</span>)}
                 </div>
                 <p className={styles.cardMeta}><Sparkles size={13} aria-hidden="true" /> {d.aiPersona} <span aria-hidden="true">·</span> {d.language}</p>
+                <Link href={coachProfileHref(lang,persona.id,presentationFormat)} prefetch={false} style={{display:'inline-flex',alignItems:'center',minHeight:44,fontWeight:700,textDecoration:'underline',color:'inherit'}}>{t.profile} <ArrowRight size={14}/></Link>
                 <div className={styles.cardFooter}>
                   <button type="button" className={styles.viewProfile} onClick={() => choose(persona.id)}
                     aria-expanded={isExpanded} aria-controls={'my-coach-profile-' + persona.id}>{d.showProfile}</button>
-                  <Link className={styles.cardButton}
-                    href={coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id))}
-                    prefetch={false}>{d.startNow}<ArrowRight size={16} aria-hidden="true" /></Link>
+                  <MyCoachExpressStart locale={lang} className={styles.cardButton}
+                    href={coachPresentationHref(introductoryCoachHref(withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id)))),presentationFormat)}>
+                    {d.startNow}<ArrowRight size={16} aria-hidden="true" /></MyCoachExpressStart>
                 </div>
               </div>
               <button type="button" className={styles.heart}
@@ -588,7 +780,7 @@ export default function MyCoachCatalog({ locale = 'en' }) {
         data-my-coach-selected={selected.id}>
         <div className={styles.profileHead}>
           <div className={styles.avatarLarge} data-persona={selected.id} data-palette={selected.palette} aria-hidden="true">
-            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="avatar" />
+            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="avatar" presentationLoop />
             {selected.symbol}
           </div>
           <div>
@@ -598,10 +790,21 @@ export default function MyCoachCatalog({ locale = 'en' }) {
           </div>
         </div>
         <p className={styles.profileAbout}>{localCoachText(selected.description, lang)}</p>
-        <div className={styles.profileFacts}>
-          <div><h3>{t.suited}</h3><p>{localCoachText(selected.suitable, lang)}</p></div>
+        <div className={styles.profileFacts} data-coach-style-passport={selected.id}>
+          <div><h3>{t.archetype}</h3><p>{localCoachText(selectedPassport?.archetype,lang)}</p></div>
+           <div><h3>{t.style}</h3><p>{localCoachText(selectedPassport?.style,lang)}</p></div>
+           <div><h3>{t.workStyle}</h3><p>{localCoachText(selectedPassport?.workStyle,lang)}</p></div>
+           <div><h3>{t.suited}</h3><p>{localCoachText(selected.suitable, lang)}</p></div>
           <div><h3>{t.about}</h3><p>{localCoachText(selected.approach, lang)}</p></div>
-          <div><h3>{t.method}</h3><p>{selected.methods.join(' · ')}</p></div>
+          <div><h3>{t.method}</h3><p>{selected.methods.join(' · ')}</p>
+            <label data-coach-catalog-method style={{display:'grid',gap:6}}>
+              <span>{({ru:'Предпочтительный метод (необязательно)',en:'Preferred method (optional)',es:'Método preferido (opcional)'})[lang]}</span>
+              <select value={safeMethod} onChange={event=>setSelectedMethod(event.target.value)} style={{minHeight:44,maxWidth:'100%',fontSize:16}}>
+                <option value="">{({ru:'Обычный диалог',en:'Standard conversation',es:'Conversación habitual'})[lang]}</option>
+                {selected.methods.map(method=><option key={method} value={COACH_METHOD_CODES[method]}>{method}</option>)}
+              </select>
+              <small>{({ru:'Подтверждается при начале сессии после входа.',en:'Confirmed when you start a session after signing in.',es:'Se confirma al iniciar una sesión tras acceder a tu cuenta.'})[lang]}</small>
+            </label></div>
         </div>
         <div className={styles.opening}>
           <span>{t.example}</span>
@@ -628,12 +831,14 @@ export default function MyCoachCatalog({ locale = 'en' }) {
           </div>
           <button type="button" className={styles.reset} onClick={() => setSettings(normalizeCoachSettings(selected.id))}>
             <RotateCcw size={16} aria-hidden="true" /> {t.reset}</button>
+          <MyCoachCommunicationStyle key={selected.id} locale={lang} settings={safeSettings}
+            onApply={value=>setSettings(normalizeCoachSettings(selected.id,value))}/>
         </div>
         <div className={styles.preview}>
           <span>{t.preview}</span><p>{followupPreview}</p>
         </div>
-        <Link className={styles.primary} href={startHref} prefetch={false}
-          data-my-coach-start={selected.id}>{t.start}<ArrowRight size={19} aria-hidden="true" /></Link>
+        <MyCoachExpressStart locale={lang} className={styles.primary} href={startHref}
+          data-my-coach-start={selected.id}>{t.start}<ArrowRight size={19} aria-hidden="true" /></MyCoachExpressStart>
         <p className={styles.sessionNote}>{t.sessionNote}</p>
         <p className={styles.privacy}>{t.privacy}</p>
       </section>
@@ -682,13 +887,13 @@ export default function MyCoachCatalog({ locale = 'en' }) {
       </section>}
 
       {coachModes && <section className={styles.humanDirectory} hidden={directoryMode === 'ai'} aria-label={h.real}
-        data-my-coach-real-people data-my-coach-combined={directoryMode === 'all' ? 'true' : undefined}>
+        data-my-coach-real-people data-my-coach-deferred data-my-coach-combined={directoryMode === 'all' ? 'true' : undefined}>
         {directoryMode === 'all' && <h2 className={styles.humanSectionHeading}>{h.real}</h2>}
         <div className={styles.cardGrid}>
           <article className={styles.cardSelected} data-my-coach-human-card="andrey-litvinov">
             <div className={styles.humanPortrait}>
-              <Image src="/images/holistic-house/andy-about.png" width={320} height={380}
-                alt={h.name} sizes="(max-width: 540px) 100px, 136px" />
+              <StaticPortrait src="/images/holistic-house/andy-about.png" width={320} height={380}
+                alt={h.name} sizes="(max-width: 540px) 100px, 136px" loading="lazy" maxVariantWidth={640} />
             </div>
             <div className={styles.cardBody}>
               <h2>{h.name}</h2>
@@ -716,15 +921,16 @@ export default function MyCoachCatalog({ locale = 'en' }) {
           <div className={styles.humanContact} hidden={!humanContactOpen}
             id="my-coach-human-andrey-channels" role="region" aria-label={h.contactLabel}
             data-my-coach-human-message-menu>
-            <MandatoryMessengerActions locale={lang} whatsappUrl={humanMessageUrl}
+            {humanContactOpen && <MyCoachMessengerActions locale={lang} whatsappUrl={humanMessageUrl}
               telegramUrl={telegramEnquiryUrlFromWhatsApp(humanMessageUrl)}
-              label={h.contactLabel} compact />
+              label={h.contactLabel} compact />}
           </div>
         </div>
         <p className={styles.humanNote}>{h.note}</p>
         <Link className={styles.humanMore} href={'/' + lang + '/masters'}>{h.more}<ArrowRight size={16} aria-hidden="true" /></Link>
       </section>}
 
+      </>}
       <nav className={styles.secondaryNav} aria-label={t.change}>
         <Link href={'/' + lang + '/coaching'}><BookOpen size={17} aria-hidden="true" /> {t.back}</Link>
         <Link href={'/' + lang + '/masters'}><Users size={17} aria-hidden="true" /> {t.human}</Link>

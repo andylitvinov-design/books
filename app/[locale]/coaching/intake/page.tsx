@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { CoachingIntakeForm } from "@/components/coaching-intake-form";
+import { BASIC_INTERVIEW_TITLE } from "@/lib/coaching/course-catalog.mjs";
+import { validAnalysisAttemptId } from "@/lib/coaching/express-analysis-journal-identity.mjs";
 import { isPublicLocale } from "@/data/academy/catalog";
 import { metadataBaseFor } from "@/data/site-metadata";
 import styles from "../coaching-page.module.css";
@@ -44,13 +46,15 @@ export const revalidate = 0;
 export function generateStaticParams() {
   return [{ locale: "en" }, { locale: "ru" }, { locale: "es" }];
 }
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isPublicLocale(locale)) return { robots: { index: false } };
   const t = copy[locale];
+  const query = await searchParams;
+  const interview = query?.express === "1" && query?.private === undefined;
   return {
     metadataBase: metadataBaseFor(),
-    title: t.title,
+    title: interview ? BASIC_INTERVIEW_TITLE + " — Holistic House" : t.title,
     description: t.description,
     alternates: {
       canonical: "/" + locale + "/coaching/intake",
@@ -69,13 +73,16 @@ export default async function CoachingPage({ params, searchParams }: Props) {
   const privateCopyMode = privateValue === "1";
   // Repeated/unknown values fail closed, without reading identity from the URL.
   const invalidPrivateReturn = privateValue !== undefined && !privateCopyMode;
+  const attempt = query?.attempt;
+  const invalidAttempt = attempt !== undefined && (query?.express !== "1" || privateCopyMode || !validAnalysisAttemptId(attempt));
+  const expressVoiceEntry = query?.express === "1" && !privateCopyMode && !invalidPrivateReturn && !invalidAttempt;
   return <div className={styles.page} lang={locale}>
-    <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
-    <main className={styles.shell}>
+    {!expressVoiceEntry && <PublicSiteHeader locale={locale} showAssessmentStrip={false} />}
+    <main className={styles.shell} data-my-coach-immersive-session={expressVoiceEntry ? "true" : undefined} data-express-analysis-live-entry={expressVoiceEntry ? "true" : undefined}>
       <nav className={styles.breadcrumb} aria-label={t.back}>
-        <Link href={"/" + locale + "/coaching"} prefetch={false}><ArrowLeft size={16} aria-hidden="true" />{t.back}</Link>
+        <Link href={"/" + locale + (expressVoiceEntry ? "/my-coach" : "/coaching")} prefetch={false}><ArrowLeft size={16} aria-hidden="true" />{t.back}</Link>
       </nav>
-      <section className={styles.hero} aria-labelledby="coaching-page-title">
+      {!expressVoiceEntry && <section className={styles.hero} aria-labelledby="coaching-page-title">
         <div className={styles.heroCopy}>
           <p className={styles.kicker}>{t.intro}</p>
           <h1 id="coaching-page-title">{t.hero}</h1>
@@ -85,9 +92,9 @@ export default async function CoachingPage({ params, searchParams }: Props) {
         <div className={styles.heroImage}>
           <Image src="/images/holistic-house/course-start-heron.webp" alt={t.artAlt} fill priority sizes="(max-width: 680px) 100vw, 35vw" />
         </div>
-      </section>
-      {invalidPrivateReturn ? <p role="alert" data-coaching-invalid-private-return>{t.invalidPrivateReturn}</p>
-        : <CoachingIntakeForm locale={locale} initialPrivateCopyMode={privateCopyMode} />}
+      </section>}
+      {invalidPrivateReturn || invalidAttempt ? <p role="alert" data-coaching-invalid-private-return>{t.invalidPrivateReturn}</p>
+        : <CoachingIntakeForm locale={locale} initialPrivateCopyMode={privateCopyMode} initialExpressMode={query?.express === "1" && !privateCopyMode} initialCoachId={typeof query?.coach === "string" ? query.coach : "mira"} initialAnalysisAttempt={typeof attempt === "string" ? attempt : null} />}
     </main>
   </div>;
 }

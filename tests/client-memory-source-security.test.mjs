@@ -12,7 +12,7 @@ const bridge=read('../lib/app/client-memory-dialogue-bridge.js')
 test('six private tables explicitly FORCE row-level security and forbid public table grants',()=>{
  for(const table of ['client_ai_memory_settings','client_ai_memory_items','client_ai_memory_shares',
    'client_care_tasks','client_care_task_events','client_ai_memory_audit']){
-   assert.ok(sql.includes(`CREATE TABLE app_private.${table}`))
+   assert.ok(sql.includes(`CREATE TABLE app_private.${table}`) || sql.includes(`CREATE TABLE IF NOT EXISTS app_private.${table}`))
    assert.ok(sql.includes(`'${table}'`))
  }
  assert.match(sql,/FORCE ROW LEVEL SECURITY/)
@@ -115,6 +115,6 @@ test('care task events enforce the acting client/master and do not trust client-
 test('the documented SQL candidate exactly matches the production migration source',()=>{
  const official=read('../supabase/migrations/20261106203000_hh_client_memory_care_journey_v1.sql')
  assert.equal(official,sql)
- assert.match(official,/CREATE TABLE app_private\.client_ai_memory_settings/)
+ assert.match(official,/CREATE TABLE IF NOT EXISTS app_private\.client_ai_memory_settings/)
  assert.match(official,/CREATE TRIGGER client_care_task_guard_transition/)
 })

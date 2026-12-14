@@ -1,0 +1,558 @@
+{
+  "schemaVersion": 1,
+  "kind": "acquaintance-render-regression-source-proof",
+  "recordedAt": "2026-12-01 17:28:45 UTC",
+  "repository": "andylitvinov-design/books",
+  "pullRequest": 6026,
+  "baseline": {
+    "commit": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+    "hostBlob": "dd3b507f08b8e256bf139324012da0a3bc9c7a10"
+  },
+  "runtimeDependency": {
+    "owner": "Programs",
+    "path": "components/my-coach-live-dialogue.jsx",
+    "candidateBlob": "db183c8fa232acc67d03e10911b5810279ea22ba",
+    "changedInitializers": [
+      "stagePosition",
+      "latestCoachText"
+    ],
+    "includedInThisTestOnlyCommit": false
+  },
+  "test": {
+    "path": "tests/coach-acquaintance-render.test.mjs",
+    "blob": "d594460a94a3a850499da7ea22f4f383367fc83c",
+    "newFile": true,
+    "aggregateIntegrationOwner": "Programs",
+    "aggregate": "tests/coach-acquaintance-live-wiring.test.mjs",
+    "aggregateEditedHere": false
+  },
+  "observedNative": {
+    "coreJob": 142818071100,
+    "script": "scripts/verify-my-coach-greeting-journey.mjs",
+    "line": 348,
+    "iaJob": 142820068356,
+    "iaScript": "scripts/helpers/signed-in-clarity-greeting.mjs",
+    "iaLine": 130,
+    "symptom": "Both wait for [data-coach-session-kind=\"acquaintance\"] after owner S00 and time out.",
+    "artifact": 15513394363,
+    "artifactLimit": "Artifact was downloaded to a reusable file reference, but the execution environment was unavailable, so its ZIP/HTML/page-error payload was not decoded. No native browser stack is invented.",
+    "noFixtureOnlyConclusion": true
+  },
+  "cause": {
+    "hostRender": "Host always computes groupedSessionPosition with Acquaintance stages before returning its root section.",
+    "contract": "Current Acquaintance v5 stages are S01..S06 with localized title, fields and timing. Registry acquaintanceTemplateView also projects its stage.label[locale] to title.",
+    "actualFailure": "Generic groupedSessionPosition resolves blueprint.stage.label, then a fixed generic label dictionary. Acquaintance IDs are not keys in that dictionary, producing undefined[0/1/2] in EN/RU/ES.",
+    "productionApplicability": "The exact current and all three historical authored registry templates reproduce the same failure. A real server-supplied startTemplate/continueTemplate does not avoid it; this is not explained solely by a reduced browser fixture.",
+    "independentCaptionEdge": "v5 authors questions on topics, so stage.question is undefined. Accessing its portrait caption length is unsafe; an unavailable saved pin also has no stages. These are distinct from the initial generic-label crash."
+  },
+  "repairMeaning": {
+    "position": "Reuse the existing acquaintanceProgress.position before Clarity and generic projection; preserve exact rows, localized labels, field order and reviewed status. Do not regroup Acquaintance into generic method buckets.",
+    "caption": "Use an optional stages?.[0]?.question with an empty string fallback for Acquaintance. Keep actual coach replies, historical authored stage questions and ordinary introduction behavior.",
+    "consumerReview": "Every Acquaintance UI consumer already selects its own position/index/title. Generic step/total values are not used for its displayed rail; index>=0 remains safe, and coreChildren consumers are guarded by !acquaintanceProgress && course.",
+    "noScenarioOrSeedEdits": true,
+    "noGenericProjectionEdits": true,
+    "noBrowserTimeoutOrThresholdEdits": true,
+    "noProviderOrAdmissionChanges": true
+  },
+  "sourceInputs": [
+    {
+      "path": "components/my-coach-live-dialogue.jsx",
+      "sha": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/coach-course-protocol-schema.mjs",
+      "sha": "981cd9dfd6704310cb88c64105041a4240733716",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/coach-acquaintance.mjs",
+      "sha": "dedd737f2a4e9a6196935751e8d2b18fcbaa52b7",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/acquaintance-v5-scenario.mjs",
+      "sha": "b6d893d1a2d7eae96f7bc38d2e18abc43e049ca5",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/acquaintance-v5-migration.mjs",
+      "sha": "e555743f13781fe701e280b2275bb412a41c55df",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/coach-scenario-contract.mjs",
+      "sha": "e7e4b029c7bbba09e38e1c1e2a4cd76c42759603",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/protocol-template-contract.mjs",
+      "sha": "54b4f8ffcf9c86b3f4cdf0e8486aea895c868a32",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/protocol-template-seed.mjs",
+      "sha": "d45466bc18d35a2fd3dea45f10857928e7f798b3",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/acquaintance-template-view.mjs",
+      "sha": "5767d83b427cd45970b15383bb80037fb89c1430",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/coach-session-stage-view.mjs",
+      "sha": "8d19cfd47c68b4abb1ea63c6df38589da11aa9c4",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/course-catalog.mjs",
+      "sha": "68969fccb050bb354a849a19c23035816def7e21",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/coaching/public-persona-ids.mjs",
+      "sha": "82a73012d924afdd7439e00f18540f64e52cdf19",
+      "mode": "100644"
+    },
+    {
+      "path": "lib/assessments/contracts.js",
+      "sha": "a40fe093e4a226af2f88286427d1cbf722166055",
+      "mode": "100644"
+    }
+  ],
+  "executed": {
+    "engine": "code-mode V8; actual whole test callback bodies with exact source functions",
+    "actualFunctions": [
+      "defineCoachScenario/localizeCoachScenario",
+      "coachCourseDefinition",
+      "acquaintanceScenario and v5 projection",
+      "resolveSessionContract Acquaintance branch and actual legacy bindings",
+      "exact seed localize/combine/acquaintance builders for current + v3/v4/v5, actual canonicalJSON and validateProtocolTemplate",
+      "acquaintanceTemplateView",
+      "acquaintanceDialogueProgress",
+      "whole groupedSessionPosition module body",
+      "whole host stagePosition/latestCoachText initializers"
+    ],
+    "nativeImportDifference": "The committed test imports authoredProtocolTemplates normally and filters its four Acquaintance records. Portable execution used the exact existing Acquaintance seed builder/validator branches, including all four versions, without executing unrelated 66 template builders. Full seed parity is independently owned by Persona.",
+    "candidate": {
+      "results": [
+        {
+          "name": "fresh en acquaintance renders the default v5 protocol before the first server turn",
+          "pass": true,
+          "assertions": 19
+        },
+        {
+          "name": "registered en start and continuation retain their own pinned acquaintance projection",
+          "pass": true,
+          "assertions": 138
+        },
+        {
+          "name": "historical en acquaintance keeps its original fields, labels and review position",
+          "pass": true,
+          "assertions": 42
+        },
+        {
+          "name": "fresh, resumed and unavailable en caption projection remains a string without inventing a v5 question",
+          "pass": true,
+          "assertions": 9
+        },
+        {
+          "name": "fresh ru acquaintance renders the default v5 protocol before the first server turn",
+          "pass": true,
+          "assertions": 19
+        },
+        {
+          "name": "registered ru start and continuation retain their own pinned acquaintance projection",
+          "pass": true,
+          "assertions": 138
+        },
+        {
+          "name": "historical ru acquaintance keeps its original fields, labels and review position",
+          "pass": true,
+          "assertions": 42
+        },
+        {
+          "name": "fresh, resumed and unavailable ru caption projection remains a string without inventing a v5 question",
+          "pass": true,
+          "assertions": 9
+        },
+        {
+          "name": "fresh es acquaintance renders the default v5 protocol before the first server turn",
+          "pass": true,
+          "assertions": 19
+        },
+        {
+          "name": "registered es start and continuation retain their own pinned acquaintance projection",
+          "pass": true,
+          "assertions": 138
+        },
+        {
+          "name": "historical es acquaintance keeps its original fields, labels and review position",
+          "pass": true,
+          "assertions": 42
+        },
+        {
+          "name": "fresh, resumed and unavailable es caption projection remains a string without inventing a v5 question",
+          "pass": true,
+          "assertions": 9
+        },
+        {
+          "name": "the host preserves approved Clarity and ordinary generic projection outside acquaintance",
+          "pass": true,
+          "assertions": 15
+        }
+      ],
+      "assertions": 641,
+      "pass": 13,
+      "fail": 0
+    },
+    "baseline": {
+      "results": [
+        {
+          "name": "fresh en acquaintance renders the default v5 protocol before the first server turn",
+          "pass": false,
+          "assertions": 4,
+          "error": "Cannot read properties of undefined (reading '0')"
+        },
+        {
+          "name": "registered en start and continuation retain their own pinned acquaintance projection",
+          "pass": false,
+          "assertions": 6,
+          "error": "Cannot read properties of undefined (reading '0')"
+        },
+        {
+          "name": "historical en acquaintance keeps its original fields, labels and review position",
+          "pass": false,
+          "assertions": 2,
+          "error": "Cannot read properties of undefined (reading '0')"
+        },
+        {
+          "name": "fresh, resumed and unavailable en caption projection remains a string without inventing a v5 question",
+          "pass": false,
+          "assertions": 2,
+          "error": "equal: undefined !== "
+        },
+        {
+          "name": "fresh ru acquaintance renders the default v5 protocol before the first server turn",
+          "pass": false,
+          "assertions": 4,
+          "error": "Cannot read properties of undefined (reading '1')"
+        },
+        {
+          "name": "registered ru start and continuation retain their own pinned acquaintance projection",
+          "pass": false,
+          "assertions": 6,
+          "error": "Cannot read properties of undefined (reading '1')"
+        },
+        {
+          "name": "historical ru acquaintance keeps its original fields, labels and review position",
+          "pass": false,
+          "assertions": 2,
+          "error": "Cannot read properties of undefined (reading '1')"
+        },
+        {
+          "name": "fresh, resumed and unavailable ru caption projection remains a string without inventing a v5 question",
+          "pass": false,
+          "assertions": 2,
+          "error": "equal: undefined !== "
+        },
+        {
+          "name": "fresh es acquaintance renders the default v5 protocol before the first server turn",
+          "pass": false,
+          "assertions": 4,
+          "error": "Cannot read properties of undefined (reading '2')"
+        },
+        {
+          "name": "registered es start and continuation retain their own pinned acquaintance projection",
+          "pass": false,
+          "assertions": 6,
+          "error": "Cannot read properties of undefined (reading '2')"
+        },
+        {
+          "name": "historical es acquaintance keeps its original fields, labels and review position",
+          "pass": false,
+          "assertions": 2,
+          "error": "Cannot read properties of undefined (reading '2')"
+        },
+        {
+          "name": "fresh, resumed and unavailable es caption projection remains a string without inventing a v5 question",
+          "pass": false,
+          "assertions": 2,
+          "error": "equal: undefined !== "
+        },
+        {
+          "name": "the host preserves approved Clarity and ordinary generic projection outside acquaintance",
+          "pass": true,
+          "assertions": 15
+        }
+      ],
+      "assertions": 59,
+      "pass": 1,
+      "fail": 12
+    },
+    "allContractReproductions": [
+      {
+        "locale": "en",
+        "kind": "fallback",
+        "stages": 6,
+        "fields": 22,
+        "labels": [
+          "Making contact",
+          "Life context",
+          "Understanding emotions",
+          "Understanding aspirations",
+          "Exploring resources",
+          "Shaping future contact"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '0')"
+      },
+      {
+        "locale": "en",
+        "kind": "hh-coach-acquaintance-v5-topics-v1",
+        "stages": 6,
+        "fields": 22,
+        "labels": [
+          "Making contact",
+          "Life context",
+          "Understanding emotions",
+          "Understanding aspirations",
+          "Exploring resources",
+          "Shaping future contact"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '0')"
+      },
+      {
+        "locale": "en",
+        "kind": "hh-coach-acquaintance-v3",
+        "stages": 6,
+        "fields": 20,
+        "labels": [
+          "Contact and name",
+          "Contact and continuity",
+          "What matters now",
+          "Hopes and values",
+          "Support that suits you",
+          "Review and close"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '0')"
+      },
+      {
+        "locale": "en",
+        "kind": "hh-coach-acquaintance-v4",
+        "stages": 6,
+        "fields": 20,
+        "labels": [
+          "Contact and name",
+          "Contact and continuity",
+          "What matters now",
+          "Hopes and values",
+          "Support that suits you",
+          "Review and close"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '0')"
+      },
+      {
+        "locale": "en",
+        "kind": "hh-coach-acquaintance-v5",
+        "stages": 6,
+        "fields": 20,
+        "labels": [
+          "Contact and name",
+          "Contact and continuity",
+          "What matters now",
+          "Hopes and values",
+          "Support that suits you",
+          "Review and close"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '0')"
+      },
+      {
+        "locale": "ru",
+        "kind": "fallback",
+        "stages": 6,
+        "fields": 22,
+        "labels": [
+          "Установление контакта",
+          "Жизненный контекст",
+          "Эмоциональное понимание",
+          "Понимание стремлений",
+          "Раскрытие ресурсов",
+          "Формирование дальнейшего контакта"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '1')"
+      },
+      {
+        "locale": "ru",
+        "kind": "hh-coach-acquaintance-v5-topics-v1",
+        "stages": 6,
+        "fields": 22,
+        "labels": [
+          "Установление контакта",
+          "Жизненный контекст",
+          "Эмоциональное понимание",
+          "Понимание стремлений",
+          "Раскрытие ресурсов",
+          "Формирование дальнейшего контакта"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '1')"
+      },
+      {
+        "locale": "ru",
+        "kind": "hh-coach-acquaintance-v3",
+        "stages": 6,
+        "fields": 20,
+        "labels": [
+          "Контакт и имя",
+          "Контакт и преемственность",
+          "Что сейчас важно",
+          "Желания и ценности",
+          "Индивидуальная поддержка",
+          "Понимание и завершение"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '1')"
+      },
+      {
+        "locale": "ru",
+        "kind": "hh-coach-acquaintance-v4",
+        "stages": 6,
+        "fields": 20,
+        "labels": [
+          "Контакт и имя",
+          "Контакт и преемственность",
+          "Что сейчас важно",
+          "Желания и ценности",
+          "Индивидуальная поддержка",
+          "Понимание и завершение"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '1')"
+      },
+      {
+        "locale": "ru",
+        "kind": "hh-coach-acquaintance-v5",
+        "stages": 6,
+        "fields": 20,
+        "labels": [
+          "Контакт и имя",
+          "Контакт и преемственность",
+          "Что сейчас важно",
+          "Желания и ценности",
+          "Индивидуальная поддержка",
+          "Понимание и завершение"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '1')"
+      },
+      {
+        "locale": "es",
+        "kind": "fallback",
+        "stages": 6,
+        "fields": 22,
+        "labels": [
+          "Establecer contacto",
+          "Contexto vital",
+          "Comprender las emociones",
+          "Comprender las aspiraciones",
+          "Explorar recursos",
+          "Acordar cómo seguir conversando"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '2')"
+      },
+      {
+        "locale": "es",
+        "kind": "hh-coach-acquaintance-v5-topics-v1",
+        "stages": 6,
+        "fields": 22,
+        "labels": [
+          "Establecer contacto",
+          "Contexto vital",
+          "Comprender las emociones",
+          "Comprender las aspiraciones",
+          "Explorar recursos",
+          "Acordar cómo seguir conversando"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '2')"
+      },
+      {
+        "locale": "es",
+        "kind": "hh-coach-acquaintance-v3",
+        "stages": 6,
+        "fields": 20,
+        "labels": [
+          "Contacto y nombre",
+          "Contacto y continuidad",
+          "Qué importa ahora",
+          "Deseos y valores",
+          "Apoyo a tu medida",
+          "Revisión y cierre"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '2')"
+      },
+      {
+        "locale": "es",
+        "kind": "hh-coach-acquaintance-v4",
+        "stages": 6,
+        "fields": 20,
+        "labels": [
+          "Contacto y nombre",
+          "Contacto y continuidad",
+          "Qué importa ahora",
+          "Deseos y valores",
+          "Apoyo a tu medida",
+          "Revisión y cierre"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '2')"
+      },
+      {
+        "locale": "es",
+        "kind": "hh-coach-acquaintance-v5",
+        "stages": 6,
+        "fields": 20,
+        "labels": [
+          "Contacto y nombre",
+          "Contacto y continuidad",
+          "Qué importa ahora",
+          "Deseos y valores",
+          "Apoyo a tu medida",
+          "Revisión y cierre"
+        ],
+        "originalError": "Cannot read properties of undefined (reading '2')"
+      }
+    ],
+    "baselineUnknownPinCaptionError": "Cannot read properties of undefined (reading '0')",
+    "mutationProof": [
+      {
+        "name": "generic regrouping restored",
+        "failedCallbacks": 9,
+        "firstError": "Cannot read properties of undefined (reading '0')"
+      },
+      {
+        "name": "stale course preferred",
+        "failedCallbacks": 9,
+        "firstError": "a stale approved course cannot replace acquaintance progress: [object Object] !== [object Object]"
+      },
+      {
+        "name": "unavailable pin dereference restored",
+        "failedCallbacks": 3,
+        "firstError": "Cannot read properties of undefined (reading '0')"
+      },
+      {
+        "name": "ordinary opening substituted for a v5 question",
+        "failedCallbacks": 3,
+        "firstError": "equal: Ordinary opening !== "
+      },
+      {
+        "name": "historical authored question discarded",
+        "failedCallbacks": 3,
+        "firstError": "equal:  !== What would you like me to call you?"
+      }
+    ],
+    "runtimeOrDatabaseSideEffects": 0
+  },
+  "limitations": [
+    "This is a portable exact-source regression proof, not a native Node, PostgreSQL, React/browser or production acceptance.",
+    "The test-only commit depends on the separately prepared host db183 change; baseline b841 intentionally fails the new tests.",
+    "Programs remains the sole PR source/ref writer and will integrate one aggregate import in the coherent repair.",
+    "No ref, CI dispatch/rerun, DDL, environment flag, provider call or deployment was changed here.",
+    "The actual required native/browser wave must verify the assembled candidate; the existing failures and owner holds remain."
+  ]
+}

@@ -6,9 +6,12 @@ import Link from "next/link";
 import { PrescriptionAdminHeader } from "@/components/prescription-admin-header";
 import { SiteVideoManager } from "@/components/site-video-manager";
 import { KlingSceneStudio } from "@/components/kling-scene-studio";
+import { CoachQuickVideoStudio } from "@/components/coach-quick-video-studio";
+import { ownerQuickVideoCatalog, ownerQuickVideoReadiness } from "@/lib/coaching/coach-quick-video-admin.mjs";
 import { VeoSceneStudio } from "@/components/veo-scene-studio";
 import { PaidVideoOrderAdmin } from "@/components/paid-video-order-admin";
 import { KlingAvatarStudio } from "@/components/kling-avatar-studio";
+import { InstagramNativeReelKit } from "@/components/instagram-native-reel-kit";
 import { books } from "@/data/library";
 import { localizedBookText } from "@/data/library-localization";
 import { getRemedyDirectory } from "@/data/remedies";
@@ -62,7 +65,14 @@ export default async function SiteVideosPage() {
         title={{ en: "Website videos", ru: "Видео сайта" }}
         description={{ en: "Choose a page, add a YouTube link, and preview before publishing.", ru: "Выберите страницу, добавьте ссылку YouTube и проверьте видео перед публикацией." }}
       />
+      <CoachQuickVideoStudio locale={klingLocale} catalog={ownerQuickVideoCatalog()} ready={ownerQuickVideoReadiness()} />
       <SiteVideoManager initialRecords={records} initialLocale={initialLocale} storageReady={storageReady} entities={entities} masters={masters} />
+      <InstagramNativeReelKit initialLocale={klingLocale} />
+      <section className="site-video-review-entry" aria-label="Owner video review queue">
+        <div><strong>{klingLocale === "ru" ? "Проверка обучающих видео · RU/EN" : "Educational video review · RU/EN"}</strong>
+          <p>{klingLocale === "ru" ? "Содержание, длительность, права и категории перед появлением в MyTube." : "Verify content, length, rights and categories before MyTube."}</p></div>
+        <Link href="/admin/videos/review">{klingLocale === "ru" ? "Открыть очередь" : "Open review queue"}</Link>
+      </section>
       <section className="site-video-review-entry" aria-label="Video library coverage">
         <div>
           <strong>{klingLocale === "ru" ? "Покрытие видеобиблиотеки" : "Video Library Coverage"}</strong>

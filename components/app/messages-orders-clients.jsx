@@ -6,6 +6,7 @@ import {ArrowLeft,ArrowRight,Bell,Clock3,Headphones,MessageCircle,PackageCheck,U
 import PracticeRequestConversation from './practice-request-conversation'
 import MessengerAiWorkspace from './messenger-ai-workspace'
 import MessagesDailyBriefing from './messages-daily-briefing'
+import PersonalChats from './personal-chats'
 import MessengerGuestGate from './messenger-guest-gate'
 import AliPersonaPicker from './ali-persona-picker'
 import {useAliPersona} from './use-ali-persona'
@@ -102,10 +103,15 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
   const [personaOpen,setPersonaOpen]=useState(false)
   const [chatTabsOpen,setChatTabsOpen]=useState(false)
   const closePersona=useCallback(()=>setPersonaOpen(false),[])
+  useEffect(()=>{
+    const openPersona=()=>setPersonaOpen(true)
+    window.addEventListener('hh:messenger-open-persona',openPersona)
+    return()=>window.removeEventListener('hh:messenger-open-persona',openPersona)
+  },[])
   const [section,setSection]=useState(()=>{
     const requested=searchParams.get('section')
     return requested==='clients'||searchParams.has('requestId')||searchParams.has('to')||searchParams.has('tab')?'clients':
-      requested==='orders'||searchParams.has('order')?'orders':requested==='news'?'news':'ai'
+      requested==='orders'||searchParams.has('order')?'orders':requested==='news'?'news':requested==='chats'?'chats':'ai'
   })
   const [ordersData,setOrdersData]=useState(null)
   // Keep AI authentication separate from potentially unavailable orders data.
@@ -132,7 +138,7 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
     const q=new URLSearchParams(window.location.search)
     const requested=q.get('section')
     setSection(requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':
-      requested==='orders'||q.has('order')?'orders':requested==='news'?'news':'ai')
+      requested==='orders'||q.has('order')?'orders':requested==='news'?'news':requested==='chats'?'chats':'ai')
     const id=q.get('order')
     // Switching folders removes ?order= from the URL, but must not discard
     // the private conversation still mounted behind the current tab.
@@ -301,7 +307,12 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
   },[section])
 
   function chooseSection(value){
-    if(!['ai','orders','clients','news'].includes(value))return
+    if(!['ai','orders','clients','news','chats'].includes(value))return
+    // A folder switch dismisses the outgoing editor's keyboard without
+    // clearing its draft. Hidden-but-mounted AI must not keep the dock hidden.
+    if(value!==section&&hubRef.current?.contains(document.activeElement)&&
+      document.activeElement?.matches?.('textarea,input,[contenteditable="true"]'))
+      document.activeElement.blur()
     setSection(value)
     const url=new URL(window.location.href)
     url.searchParams.set('section',value)
@@ -337,16 +348,16 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
   const clientTab=ordersData?.hasPractice?t.clients:t.conversations
   const detailMode=(section==='orders'&&Boolean(selected))||(section==='clients'&&clientDetailOpen)
   // Keep one stable header shell across all folders; only copy is localized and contextual.
-  const assistantTitle=section==='ai'
+  const assistantTitle=section==='chats'?(locale==='ru'?'Чаты':'Chats'):section==='ai'
     ?(locale==='ru'?'Ali · Внутренний алхимик':locale==='es'?'Ali · Alquimista interior':'Ali · Inner Alchemist')
     :(locale==='ru'?'ИИ-ассистент':locale==='es'?'Asistente IA':'AI Assistant')
-  const assistantSubtitle=section==='ai'
+  const assistantSubtitle=section==='chats'?(locale==='ru'?'Ваши коучи и курсы':locale==='es'?'Tus coaches y cursos':'Your coaches and courses'):section==='ai'
     ?(locale==='ru'?'Понять · Поддержать · Изменить':locale==='es'?'Comprender · Apoyar · Transformar':'Understand · Support · Transform')
     :(locale==='ru'?'Спросить · Исследовать · Учиться · Создавать':
       locale==='es'?'Preguntar · Explorar · Aprender · Crear':'Ask · Explore · Learn · Create')
 
   // Load-dependent helper lives inside the active panel, not above the tabs.
-  const listHelper=section!=='ai'&&section!=='news'&&!detailMode&&!loading&&!error&&Boolean(ordersData)&&(
+  const listHelper=section!=='ai'&&section!=='news'&&section!=='chats'&&!detailMode&&!loading&&!error&&Boolean(ordersData)&&(
     <div className={styles.introCard} data-messenger-list-helper>
       <span className={styles.introIcon}><Leaf size={25} aria-hidden="true"/></span>
       <span className={styles.introCopy}><strong>{section==='orders'?t.introOrders:t.introClients}</strong>
@@ -356,7 +367,8 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
     </div>
   )
   return <section ref={hubRef} className={styles.root} lang={locale} data-orders-clients-hub
-    data-detail-open={detailMode||undefined} data-section={section}>
+    data-detail-open={detailMode||undefined} data-section={section}
+    style={{'--hh-ai-persona-image':`url("${persona.image}")`}}>
     <div id="hh-chat-tabs" className={styles.sections} role="tablist" aria-label={t.title}
       data-chat-top-tabs data-chat-tabs-open={chatTabsOpen||undefined}>
       <button type="button" role="tab" aria-controls="hh-ai-panel" aria-selected={section==='ai'}
@@ -364,6 +376,10 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
         <Sparkles size={21} aria-hidden="true"/><span><strong>{
           locale==="ru"?"ИИ":locale==="es"?"IA":"AI"
         }</strong></span>
+      </button>
+      <button type="button" role="tab" aria-controls="hh-personal-chats-panel" aria-selected={section==='chats'}
+        onClick={()=>chooseSection('chats')}><MessageCircle size={21} aria-hidden="true"/>
+        <span><strong>{locale==='ru'?'Чаты':'Chats'}</strong></span>
       </button>
       <button type="button" role="tab" aria-controls="hh-orders-panel" aria-selected={section==='orders'}
         onClick={()=>chooseSection('orders')}><ShoppingBag size={23} aria-hidden="true"/>
@@ -389,11 +405,10 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
           <span>Holistic House<small>Therapy · Coaching · Growth</small></span>
         </Link>
         <div className={styles.presenterIdentity} data-hh-ali-active-persona={persona.id}>
+          <Link href={'/'+locale} className={styles.dialogueBack} aria-label={locale==='ru'?'На главную':locale==='es'?'Inicio':'Home'}>‹</Link>
           <img src={persona.image} alt="" width={44} height={44}/>
-          <div><h1>{persona.name[locale]} · {locale==='ru'?'Внутренний алхимик':
-            locale==='es'?'Alquimista interior':'Inner Alchemist'}</h1>
-            <p>{locale==='ru'?'Понимание · Поддержка · Изменения':
-              locale==='es'?'Comprender · Acompañar · Transformar':'Understand · Support · Transform'}</p>
+          <div><h1>Holistic House · {persona.name[locale]}</h1>
+            <p><span className={styles.onlineDot} aria-hidden="true"/>{locale==='ru'?'Онлайн':locale==='es'?'En línea':'Online'}</p>
           </div>
         </div></>:
         <div><h1>{assistantTitle}</h1><p>{assistantSubtitle}</p></div>}
@@ -447,6 +462,9 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
       <MessengerAiWorkspace key={aiSession} locale={locale}
           onConversationLocaleChange={chooseLocale} authenticated={aiIdentity.status==='authenticated'} authStatus={aiIdentity.status}
           onAuthRetry={retryAiIdentity}/>
+    </div>
+    <div id="hh-personal-chats-panel" role="tabpanel" hidden={section!=='chats'}>
+      {section==='chats'&&<PersonalChats key={aiIdentity.accountId||aiIdentity.status} locale={locale} accountId={aiIdentity.accountId} authStatus={aiIdentity.status} onAuthRetry={retryAiIdentity}/>}
     </div>
     <div id="hh-orders-panel" role="tabpanel" className={styles.panel} hidden={section!=='orders'}>
       {guestAccess?(section==='orders'?<MessengerGuestGate locale={locale} section="orders"/>:null):<>

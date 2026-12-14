@@ -22,6 +22,8 @@ on:
       - 'tests/free-express-retention.test.mjs'
       - 'tests/free-express-rls-isolated.sql'
       - 'tests/free-express-rls-isolated.integration.mjs'
+      - 'sql/express-analysis-whatsapp-crm-proposed.sql'
+      - 'tests/express-analysis-messenger.pg17.integration.mjs'
       - 'components/app/practice-workspace.jsx'
       - 'components/app/profile-domains.jsx'
       - 'components/app/free-express-owner-media.jsx'
@@ -132,3 +134,5 @@ jobs:
       - run: npm ci --include=dev --no-audit --no-fund
       - name: Real PG17 SQL syntax, private RLS and anonymous/account crossover negative checks
         run: node --test tests/free-express-rls-isolated.integration.mjs
+      - name: Express Analysis exact messenger peer, drawing and private receipt SQL
+        run: node --test tests/express-analysis-messenger.pg17.integration.mjs

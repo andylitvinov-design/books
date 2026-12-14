@@ -6,12 +6,13 @@ export type HolisticHouseBrandLocale = "ru" | "en" | "es";
 
 /** Shamanic-inspired shared wordmark: both the leaf and name return home. */
 export function HolisticHouseBrand({
-  locale, section, heading = false, workHomeMarker = false,
+  locale, section, heading = false, workHomeMarker = false, dark = false,
 }: {
   locale: HolisticHouseBrandLocale;
   section?: string;
   heading?: boolean;
   workHomeMarker?: boolean;
+  dark?: boolean;
 }) {
   const href = locale === "en" ? "/" : `/${locale}`;
   const homeLabel = {
@@ -24,7 +25,7 @@ export function HolisticHouseBrand({
     : <span className={styles.name}>Holistic House</span>;
   return <Link
     href={href}
-    className={styles.brand}
+    className={dark ? styles.brand + " " + styles.dark : styles.brand}
     aria-label={homeLabel}
     title={homeLabel}
     prefetch={false}
