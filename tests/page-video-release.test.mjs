@@ -35,8 +35,12 @@ for (const [key, id, poster, hash] of cases) {
 test('a cold SSR play control cannot accept a click before its handler is mounted', () => {
   assert.match(player, /const \[interactive, setInteractive\] = useState\(false\)/);
   assert.match(player, /useEffect\(\(\) => \{ setInteractive\(true\); \}, \[\]\)/);
-  assert.match(player, /disabled=\{!interactive\}/);
-  assert.match(player, /onClick=\{\(\) => \{ setShowRecovery\(false\); setPlaying\(true\); \}\}/);
+  assert.match(player, /disabled=\{!interactive\|\|youtubeLookup==="checking"\}/);
+  assert.match(player, /aria-busy=\{!interactive\|\|youtubeLookup==="checking"\}/);
+  // Every playback is user-initiated; English masters additionally require a verified channel receipt.
+  assert.match(player, /onClick=\{playSelected\}/);
+  assert.match(player, /if\(!englishYoutubeOnly\)\{setPlaying\(true\);return;\}/);
+  assert.match(player, /resolveVerifiedEnglishYouTubeId\(video.heygenId,controller.signal\)/);
   assert.doesNotMatch(player, /Expires=|Signature=|\.mp4\?/);
 });
 test('posters keep the video title visible over the shared warm treatment', () => {
@@ -56,4 +60,136 @@ test('compact defaults are limited to these eight published renders, not About o
   for (const [, id] of cases) assert.ok(block.includes(id));
   assert.doesNotMatch(block, /fd5fcead9b067f9a0649862675a38771|d4e55c984e54b40fbeb8a21f81d27694|2c251709aba74fd96ae8be43257a080b/);
   assert.match(player, /minimal=\{minimal \|\| minimalPageVideoIds\.has\(source\.heygenId \?\? ""\)\}/);
+});
+
+
+// Execute only the existing reporting blocks with a synthetic locator oracle.
+// This checks truthful evidence serialization, not actual browser playback.
+const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+async function run(script,{live=true,present=false,badIframe=false,hydrationReady=true,coachHome=false}={}) {
+ const source=readFileSync(new URL(`../scripts/${script}`, import.meta.url), 'utf8');
+ const pageScript=script==='verify-page-video-release.mjs';
+ const start=pageScript?source.indexOf('    const approvedRussian ='):source.indexOf('  let russianPresentationVerified =')>=0?source.indexOf('  let russianPresentationVerified ='):source.indexOf("  for (const home of ['/', '/ru']) {");
+ const end=pageScript?source.indexOf('  } catch (error)',start):source.indexOf('  // Regressions reported',start);
+ assert.ok(start>=0&&end>start);
+ let home='/ru',clicked=false,scrolled=false,hydrated=false;
+ const results=[];
+ const skippedResults=[];
+ function loc(selector,parent='') {
+   const full=parent+' '+selector;
+   return {
+     full,locator:s=>loc(s,full),
+     count:async()=>full.includes('home-presentation')?(home.startsWith('/ru')&&present?1:0):1,
+     scrollIntoViewIfNeeded:async()=>{assert.ok(present);scrolled=true},
+     click:async()=>{
+       // The legacy page-video checker verifies click/iframe but does not
+       // perform the new SiteVideo smoke's explicit scroll/hydration checks.
+       if(!pageScript && full.includes('site-video-play'))
+         assert.ok(scrolled&&hydrated,'RU player cannot play before hydration');
+       clicked=true;
+     },
+   };
+ }
+ const page={
+   url:()=> 'https://holistichouse.vercel.app'+(coachHome?(home.startsWith('/ru')?'/ru/my-coach':'/en/my-coach'):home),
+   locator:s=>loc(s),
+   waitForLoadState:async state=>{assert.equal(state,'load')},
+   // Synthetic browser oracle: never evaluate browser globals in Node.
+   evaluate:async()=>hydrationReady,
+ };
+ const expect=l=>({
+   toHaveURL:async predicate=>assert.ok(predicate(new URL(page.url()))),
+   toBeVisible:async()=>assert.ok(coachHome),
+   toHaveCount:async n=>{
+     const actual=l.full.includes('home-intro')?0:l.full.includes('iframe')?0:
+       l.full.includes('home-presentation')?(present?1:0):1;
+     assert.equal(actual,n);
+   },
+   toHaveAttribute:async (name,value)=>{
+     if(name==='lang'){
+       assert.ok(coachHome);assert.equal(value,home.startsWith('/ru')?'ru':'en');
+     } else if(name==='aria-current'){
+       assert.ok(coachHome);assert.equal(value,'page');
+     } else if(name==='aria-busy'){
+       assert.equal(value,'false');
+       assert.ok(scrolled&&hydrated,'Hydration must complete before Play is ready');
+     } else if(name==='src'){
+       assert.ok(clicked,'Expected a real click before iframe is present');
+       assert.match(badIframe
+         ?'https://www.youtube-nocookie.com/embed/WRONG_VIDEO?autoplay=1'
+         :'https://www.youtube-nocookie.com/embed/G0Db6yOCMto?autoplay=1',value);
+     }
+   },
+   toBeEnabled:async()=>{assert.ok(present&&(pageScript||(scrolled&&hydrated)))},
+ });
+ expect.poll=callback=>({
+   toBe:async wanted=>{
+     const actual=await callback();
+     assert.equal(actual,wanted,'Next router is not hydrated');
+     hydrated=actual;
+   },
+ });
+ const fn=new AsyncFunction('page','expect','origin','live','results','engine','pageErrors','assert','navigate','pass','console','skippedResults',source.slice(start,end));
+ await fn(page,expect,live?'https://holistichouse.vercel.app':'http://127.0.0.1:3100',live,results,'synthetic',[],assert,async path=>{home=path},label=>results.push(`PASS: ${label}`),{log(){}},skippedResults);
+ if (!pageScript) {
+   assert.ok(!results.some(item => typeof item === 'string' && item.startsWith('SKIPPED:')), 'Skipped groups must not count as verified');
+   assert.match(source, /passed: results, skipped: skippedResults/);
+ }
+ return [...results, ...skippedResults];
+}
+for(const script of ['verify-page-video-release.mjs','verify-site-video-browser.mjs']) {
+ test(`${script}: absent live slot must not claim RU verified`,async()=>{const r=await run(script);if(typeof r[0]==='object'){assert.equal(r[0].approvedRussianPresentation,null);assert.equal(r[0].russianPresentationStatus,'skipped-live-slot-absent')}else{assert.ok(r.some(x=>x.startsWith('SKIPPED:')));assert.ok(!r.some(x=>x.startsWith('PASS:')&&/RU presentation/.test(x)))}});
+ test(`${script}: present slot reports only after click and exact iframe assertion`,async()=>{const r=await run(script,{present:true});assert.ok(r.some(x=>typeof x==='object'?x.approvedRussianPresentation===true:/PASS:.*RU presentation.*(?:verified|checked)/.test(x)))});
+ test(`${script}: absent local slot remains failure`,async()=>{await assert.rejects(run(script,{live:false}))});
+ test(`${script}: failed iframe remains failure, not success evidence`,async()=>{await assert.rejects(run(script,{present:true,badIframe:true}))});
+}
+
+test('synthetic site-video reporter cannot pass before actual React hydration',async()=>{
+  await assert.rejects(run('verify-site-video-browser.mjs',{present:true,hydrationReady:false}),
+    /Next router is not hydrated/);
+});
+
+
+test('new My Coach home reports exact aliases without claiming legacy video playback',async()=>{
+ const r=await run('verify-site-video-browser.mjs',{live:false,coachHome:true});
+ assert.ok(r.some(x=>/PASS:.*EN\/RU aliases open My Coach/.test(x)));
+ assert.ok(!r.some(x=>/PASS:.*RU presentation click-to-iframe verified/.test(x)));
+});
+test('new My Coach live aliases use the same strict catalog contract',async()=>{
+ const r=await run('verify-site-video-browser.mjs',{coachHome:true});
+ assert.ok(r.some(x=>/PASS:.*EN\/RU aliases open My Coach/.test(x)));
+});
+
+
+test('practitioner video byline preserves its real destination without automatic RSC prefetch', () => {
+  const link = player.match(/<Link className="site-video-master-link"[^>]+>/g);
+  assert.equal(link?.length, 1);
+  assert.ok(link[0].includes('prefetch={false}'));
+  assert.ok(link[0].includes('href={`/${locale}/masters/${video.practitionerSlug}#practitioner-videos`}'));
+  assert.match(player, /\{video\.practitionerName\}/);
+});
+
+test('isolated exact EN video receipt allows one transport reset retry, not LIVE or HTTP errors', async () => {
+  const source=readFileSync(new URL('../scripts/verify-site-video-browser.mjs',import.meta.url),'utf8');
+  const call=source.split('\n').find(line=>line.includes('const reply = await context.request.get(endpoint.href,'));
+  assert.ok(call);
+  const Execute=Object.getPrototypeOf(async function(){}).constructor;
+  const invoke=new Execute('context','endpoint','live',call+'\nreturn reply;');
+  const endpoint={href:'http://127.0.0.1:3100/api/public/english-intro-video?videoId=fixture'};
+  for(const live of [false,true]){
+    let count=0;
+    const response={status:()=>503};
+    const received=await invoke({request:{get:async(url,options)=>{
+      count++;
+      assert.equal(url,endpoint.href);
+      assert.deepEqual(options,{timeout:15000,maxRetries:live?0:1});
+      return response;
+    }}},endpoint,live);
+    assert.equal(count,1);
+    assert.equal(received,response);
+    assert.equal(received.status(),503);
+  }
+  await assert.rejects(invoke({request:{get:async()=>{throw Error('ECONNRESET')}}},endpoint,false),/ECONNRESET/);
+  assert.ok(source.includes("assert.equal(reply.status(),200,'Exact EN source lookup must respond')"));
+  assert.ok(source.includes("if (live) throw new Error('LIVE English upload receipt missing for '+route)"));
 });

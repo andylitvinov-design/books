@@ -168,7 +168,7 @@ test('UI reuses authenticated encrypted storage, keeps one question and offers e
   assert.match(ui,/data-coaching-recap-key=\{row\.key\}/)
   assert.match(ui,/clipboard\.writeText\(coachingRecapClipboardText/)
   assert.match(ui,/root='\/'\+lang\+'\/app'/)
-  assert.match(ui,/command\('answer',\{questionId:question\.id,answer\}\)/)
+  assert.match(ui,/command\('answer',\{questionId:question\.id,answer,/)
   assert.match(server,/seal\(course,sealContext\(actor\),config\)/)
   for(const name of ['adaptivePanel','smartRecap','smartRecapGrid','smartRecapCard','recapCopy'])
     assert.match(css,new RegExp('\\.'+name+'\\b'))
@@ -193,3 +193,6 @@ test('spoken or written numeric scales and saved reflections preserve user evide
   assert.match(recap,/I felt supported/)
   assert.doesNotMatch(recap,/undefined/)
 })
+
+// Exercise the version-bound practice ledger in the existing protected coaching suite.
+import './practice-attempt.test.mjs'
