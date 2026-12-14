@@ -519,9 +519,9 @@ export function PersonalityProfilesBuilder({ locale, tests, inline = false, init
   // Main scale groups are broad areas. Goal clarity, motivation and
   // confidence remain three independent controls.
   function toggleMainScale(area: Area) {
-    if (inline && step > 1) setStep(1);
     const group = visibleScaleGroups.find(item => item.area === area);
     if (!group || area === "goal") return;
+    if (inline && step > 1) setStep(1);
     const ids = group.researchAxes.map(axis => axis.id);
     if (!ids.length) return;
     const selected = ids.some(id => selectedResearchIds.includes(id));
@@ -537,10 +537,10 @@ export function PersonalityProfilesBuilder({ locale, tests, inline = false, init
   // Topic selection maps to the EXISTING versioned source scales. There
   // is no independent score, instrument, or invented comparison here.
   function toggleTopicAxis(axisId: string) {
-    if (inline && step > 2) setStep(2);
     const ids = scaleGroups.flatMap(group => group.scales
       .filter(scale => scale.researchAxisId === axisId).map(scale => scale.id));
     if (!ids.length) return;
+    if (inline && step > 2) setStep(2);
     const selected = ids.some(id => selectedScaleIds.includes(id));
     setSelectedScaleIds(previous => selected
       ? previous.filter(id => !ids.includes(id))
@@ -551,8 +551,8 @@ export function PersonalityProfilesBuilder({ locale, tests, inline = false, init
   }
 
   function toggleResearchAxis(id: string) {
-    if (inline && step > 1) setStep(1);
     if (!visibleScaleGroups.some(group => group.researchAxes.some(axis => axis.id === id))) return;
+    if (inline && step > 1) setStep(1);
     setSelectedResearchIds(previous => previous.includes(id)
       ? previous.filter(item => item !== id) : [...previous, id]);
     // A changed construct invalidates only the downstream topic/test draft.
@@ -563,8 +563,8 @@ export function PersonalityProfilesBuilder({ locale, tests, inline = false, init
   }
 
   function toggleScale(id: string) {
-    if (inline && step > 2) setStep(2);
     if (!scaleGroups.some(group => group.scales.some(scale => scale.id === id))) return;
+    if (inline && step > 2) setStep(2);
     setSelectedScaleIds(previous => previous.includes(id)
       ? previous.filter(item => item !== id) : [...previous, id]);
     setBatterySignature("");
@@ -573,9 +573,9 @@ export function PersonalityProfilesBuilder({ locale, tests, inline = false, init
   }
 
   function toggleTest(key: string) {
-    if (inline && step > 3) setStep(3);
     // Eligibility includes the current mode, cleared guest rights and chosen source facets.
     if (!eligibleTestKeys.has(key)) return;
+    if (inline && step > 3) setStep(3);
     setSelectedKeys(previous => previous.includes(key)
       ? previous.filter(item => item !== key)
       : previous.length < 12 ? [...previous, key] : previous);
