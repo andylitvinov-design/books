@@ -1,4 +1,5 @@
 'use client'
+import AssessmentTranslationNote from './assessment-translation-note'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {coachOnboardingReturn} from '@/lib/app/page-auth-continuation.mjs'
 import {createJournalSessionGuard} from '@/lib/app/daybook-session-guard.mjs'
@@ -2237,10 +2238,11 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13&&!v16Context?'true':undefined} data-discovery-v16-question={v16Context?'true':undefined} data-course-test-completion={compactCompletion?'true':undefined}>
       {!completionOnly&&<header className="hh-runner-head">
         <div className="hh-runner-topline">
-          <p className="hh-kicker">
+          <div className="hh-kicker">
             {monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title} ·{' '}
             {def.instrumentLocale.toUpperCase()}
-          </p>
+            {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<AssessmentTranslationNote key={def.id} locale={locale} languageNote={def.source.languageNote} noteLocale={def.instrumentLocale}/>}
+          </div>
           {!golden&&(!isContext || mode === 'quick') && (
             <div className="hh-test-mode-toggle" role="group" aria-label={modeCopy.switch}>
               <button type="button" aria-pressed={mode === 'quick'} onClick={() => {setVoiceMode('text');setMode('quick')}}>
@@ -2274,7 +2276,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       <Body key={compactV13?question?.id||'context':undefined} {...(golden?{className:discoveryGoldenStyles.runnerBody}:{})}>
       {completionOnly?completionPreview:<p className="hh-runner-instructions">{hasTraumaAdministration(def) ? (def.key === 'itq-adult' ? 'Follow the instructions for each section below.' : 'During the past month') : timeframe}</p>}
       {hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}
-      {translated&&!compactCompletion&&<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>}{!completionOnly&&def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
+      {completionOnly&&!compactCompletion&&translated&&<AssessmentTranslationNote key={def.id} locale={locale} languageNote={def.source.languageNote} noteLocale={def.instrumentLocale}/>}
+      {!completionOnly&&def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
       <Asrs6SourceNotice definition={def} startedAt={run.startedAt} locale={locale} />
       {!compactV13&&voiceAllowed&&question&&<AssessmentVoice locale={locale} mode={voiceMode} onModeChange={next=>{setVoiceMode(next);if(next==='audio')setMode('guided')}} item={assessmentAudioItem(def,question)} enabled={mode==='guided'}/>}
 

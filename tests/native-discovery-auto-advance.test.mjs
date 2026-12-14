@@ -142,7 +142,7 @@ test('mobile celebration compacts spacing and keeps safe save, exit and source d
  const frame=read('components/app/discovery-golden-frame.module.css')
  assert.match(ui,/const compactCompletion=compactV13&&completionOnly/)
  assert.ok(ui.indexOf('!compactCompletion&&compactFinishAction')<ui.indexOf('compactCompletion&&compactFinishAction',ui.indexOf('onClick={exit}',ui.indexOf('const runnerActions='))))
- assert.ok(ui.includes('translated&&!compactCompletion'))
+ assert.ok(ui.includes('completionOnly&&!compactCompletion&&translated&&<AssessmentTranslationNote'))
  assert.ok(ui.includes('compactCompletion&&translated&&<p className="hh-fine"'))
  assert.ok(ui.includes('data-completion-safety'))
  assert.ok(ui.includes("run.safetySignal && !safetyAcknowledged"))
