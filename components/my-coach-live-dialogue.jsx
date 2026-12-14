@@ -3967,8 +3967,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const speakerLabel=outputMuted?({ru:'Включить звук коуча',en:'Unmute coach audio',es:'Activar sonido del coach'})[lang]:({ru:'Выключить звук коуча',en:'Mute coach audio',es:'Silenciar al coach'})[lang]
   const hangupLabel=({ru:'Завершить диалог',en:'End conversation',es:'Finalizar conversación'})[lang]
   const videoViewLabel=viewExpanded?
-    ({ru:'Свернуть видео коуча',en:'Collapse coach video',es:'Contraer el vídeo del coach'})[lang]:
-    ({ru:'Развернуть видео коуча',en:'Expand coach video',es:'Ampliar el vídeo del coach'})[lang]
+    ({ru:'Свернуть портрет коуча',en:'Collapse coach portrait',es:'Contraer el retrato del coach'})[lang]:
+    ({ru:'Развернуть портрет коуча',en:'Expand coach portrait',es:'Ampliar el retrato del coach'})[lang]
   const coachContextReview=<>
           <button type="button" disabled={contextSessionLoading||busy||Boolean(contextSession&&contextSession.expiresAt>Date.now())} onClick={async()=>{
             setContextSessionLoading(true)
@@ -4490,7 +4490,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         </div>
         <button type="button" className={`${styles.keyboardControl} ${callStyles.video}`} data-coach-dock-video
           onClick={()=>{composerRef.current?.blur();setViewExpanded(value=>!value)}} aria-label={videoViewLabel} title={videoViewLabel} aria-pressed={viewExpanded}>
-          <Video size={22} aria-hidden="true"/>
+          <UserRound size={22} aria-hidden="true"/>
         </button>
         <button type="button" className={callStyles.speaker} data-coach-dock-speaker
           disabled={(acquaintanceText&&!acquaintancePlayback)||(privateTextOnly&&!privateResumeVoice)||protocolOpen} aria-pressed={!outputMuted} aria-label={speakerLabel} title={speakerLabel}
