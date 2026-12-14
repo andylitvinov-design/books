@@ -49,7 +49,7 @@ import {useCoachPortraitPractice} from './use-coach-portrait-practice'
 import MyCoachCarmenReel from './my-coach-carmen-reel'
 import {carmenFeedReel} from '@/lib/coaching/carmen-feed-reel.mjs'
 import {COACH_FEED_CATEGORIES,COACH_FEED_CATEGORY_COPY,coachCategoryRoster} from '@/lib/coaching/coach-feed-categories.mjs'
-import {profileMeditations} from '@/lib/coaching/coach-profile-meditations.mjs'
+import {coachPracticeVideos} from '@/lib/coaching/coach-practice-videos.mjs'
 import {courseLaunchNeighbor,courseLaunchPresentation,getCoachCourseLaunch,coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {coachGreetingIntent,projectClarityCard,projectPrimarySessionProgress,resolvePrimaryCoachEntry} from '@/lib/coach-course-session-progress.mjs'
@@ -311,7 +311,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const categoryCopy=COACH_FEED_CATEGORY_COPY[lang]||COACH_FEED_CATEGORY_COPY.en
  const categoryDialog=useRef(null),categoryTrigger=useRef(null)
  const [categoryOpen,setCategoryOpen]=useState(false)
- const categoryRoster=(category=practice.category,mode=practice.mode)=>coachCategoryRoster(PUBLIC_COACH_RAIL_IDS,category,mode,{persona:getCoachPersona,tracks:id=>profileMeditations(lang,id),magic:{tarot:STANDARD_SCENARIO_GROUP.sessions.some(row=>row.slug==='tarot_session'),egyptian:STANDARD_PROGRAM_GROUPS.some(row=>['egyptian_magic','egyptian_practices'].includes(row.slug.replace(/-/g,'_')))}})
+ const categoryRoster=(category=practice.category,mode=practice.mode)=>coachCategoryRoster(mode==='practice'?PUBLIC_COACH_RAIL_IDS.filter(id=>coachPracticeVideos(lang,id).length):PUBLIC_COACH_RAIL_IDS,category,mode,{persona:getCoachPersona,tracks:id=>coachPracticeVideos(lang,id),magic:{tarot:STANDARD_SCENARIO_GROUP.sessions.some(row=>row.slug==='tarot_session'),egyptian:STANDARD_PROGRAM_GROUPS.some(row=>['egyptian_magic','egyptian_practices'].includes(row.slug.replace(/-/g,'_')))}})
  const feedIds=portraitFeed?categoryRoster():PUBLIC_COACH_RAIL_IDS
  const feedEmpty=portraitFeed&&!feedIds.includes(personaId)
  const reel=carmenFeedReel({locale:pageLocale,coachId:personaId,portraitFeed,practiceMode,feedEmpty})
@@ -885,7 +885,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    stopPortraitGreeting()
    practice.chooseCategory(category)
  }
- const practicePlay=<button type="button" className={styles.profilePlay} data-coach-practice-play disabled={!playerReady||!practice.track?.audioHref} aria-label={practice.status==='playing'||practice.status==='loading'?feedText.pause:feedText.play} onClick={practice.toggle}>{practice.status==='playing'||practice.status==='loading'?<Pause size={35} fill="currentColor" aria-hidden="true"/>:<Play size={35} fill="currentColor" aria-hidden="true"/>}</button>
+ const practicePlay=<button type="button" className={styles.profilePlay} data-coach-practice-play disabled={!playerReady||!practice.track?.src} aria-label={practice.status==='playing'||practice.status==='loading'?feedText.pause:feedText.play} onClick={practice.toggle}>{practice.status==='playing'||practice.status==='loading'?<Pause size={35} fill="currentColor" aria-hidden="true"/>:<Play size={35} fill="currentColor" aria-hidden="true"/>}</button>
  function selectModule(session,trusted){
    if(!trusted||!standardScenarioTopic(session.id))return
    // A current authenticated explicit choice skips the archived presentation.
@@ -950,7 +950,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        data-coach-greeting-frame-locked={greetingFrame?'true':undefined} data-approved-quick-layout={quickLanding?'true':undefined} data-coach-profile-v2={profilePresentation?'true':undefined} data-coach-profile-context={profilePresentation?(quickLanding?'general':'course'):undefined} data-coach-profile-swipe={profilePresentation&&canSwitch?'true':undefined} data-coach-portrait-mode={portraitFeed?(practiceMode?'practice':'coach'):undefined} data-coach-feed-category={portraitFeed?practice.category||undefined:undefined} data-coach-feed-empty={feedEmpty?'true':undefined}
        {...(profilePresentation?swipeHandlers:{})}
        style={greetingFrame?{'--hh-greeting-media-ratio':greetingFrame.media,'--hh-greeting-portrait-ratio':greetingFrame.portrait}:undefined}>
-       <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true"><MyCoachMotionMedia personaId={personaId} key={personaId} phase="greeting" context="greeting"/></div>
+       <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true">{practiceMode?(practice.track&&<video key={practice.track.id} ref={practice.video} poster={practice.track.poster} playsInline preload="none" style={{width:"100%",height:"100%",objectFit:"contain"}} {...practice.events}/>):<MyCoachMotionMedia personaId={personaId} key={personaId} phase="greeting" context="greeting"/>}</div>
        <div className={styles.cinemaShade} aria-hidden="true"/>
        <div className={styles.cinemaTop}>
          {portraitFeed&&<button ref={categoryTrigger} type="button" className={styles.feedCategoryTrigger} data-coach-feed-category-trigger aria-haspopup="dialog" aria-controls="coach-feed-categories" aria-expanded={categoryOpen} aria-label={practice.category?`${categoryCopy.title}: ${categoryCopy[practice.category]}`:categoryCopy.title} onClick={openCategories}>
@@ -985,10 +985,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          <div className={styles.coachName}>{profilePresentation?<div className={styles.profileIdentityRow} data-coach-profile-identity-row>
            <div className={styles.profileIdentity}>{profileFavoriteAvailable&&<a key={personaId} href={coachProfileHref(pageLocale,personaId,expressIntent?'express-relax':selectedPresentationFormat)} className={styles.profileAvatar} data-coach-profile-avatar aria-label={identityProfileLabel}><span aria-hidden="true">{label.slice(0,1)}</span><img src={profileAvatar} alt="" width={48} height={48} loading="lazy" decoding="async" fetchPriority="low" onError={event=>{event.currentTarget.hidden=true}}/></a>}<h2 data-long-name={label.length>7||undefined}>{profilePresentation&&profileFavoriteAvailable?<a href={coachProfileHref(pageLocale,personaId,expressIntent?'express-relax':selectedPresentationFormat)} style={{color:'inherit'}} aria-label={label+' · '+({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[lang]}>{label}</a>:label}</h2></div>
            {practiceMode?practicePlay:greetingPlay}
-         </div>:<h2>{label}</h2>}<p>{practiceMode?feedText.title+(practice.track?.durationRangeSeconds?' · '+({ru:'2–3 мин',en:'2–3 min',es:'2–3 min'})[lang]:''):localCoachText(persona?.role,lang)}</p>{profilePresentation&&(practiceMode||!disclosedModuleId)&&<p className={styles.profileDescription}>{practiceMode?(practice.track?.title||feedText.textOnly):localCoachText(persona?.description,lang)}</p>}</div>
+         </div>:<h2>{label}</h2>}<p>{practiceMode?feedText.title+(practice.track?.durationSec?' · '+practice.track.durationSec+' '+({ru:'с',en:'sec',es:'s'})[lang]:''):localCoachText(persona?.role,lang)}</p>{profilePresentation&&(practiceMode||!disclosedModuleId)&&<p className={styles.profileDescription}>{practiceMode?(practice.track?.title||feedText.textOnly):localCoachText(persona?.description,lang)}</p>}</div>
          {profilePresentation&&!practiceMode&&!disclosedModuleId&&<div className={styles.profileTopics} aria-label={profileUi.topicsLabel}>{profileTopics.map(id=><span key={id}>{profileUi.topics[id]}</span>)}</div>}
          {reel&&<MyCoachCarmenReel key={reel.locale} reel={reel} onOpen={stopPortraitGreeting}/>}
-         {practiceMode&&<div className={styles.practicePanel} data-coach-practice-panel><audio key={personaId+':'+lang} ref={practice.audio} preload="none" {...practice.events}/>{practice.track&&<details className={styles.practiceText}><summary>{feedText.read}</summary><p>{practice.track.body}</p></details>}{(!practice.track?.audioHref||['loading','blocked','unavailable'].includes(practice.status))&&<p role="status">{!practice.track?.audioHref?feedText.textOnly:feedText[practice.status]}</p>}</div>}
+         {practiceMode&&['loading','blocked','unavailable'].includes(practice.status)&&<div className={styles.practicePanel} role="status">{practice.status==='loading'?'Загрузка видео…':practice.status==='blocked'?'Нажмите «Воспроизвести» ещё раз.':'Не удалось загрузить видео. Попробуйте ещё раз.'}</div>}
          {quickLanding&&!practiceMode&&<>
            {disclosedModuleId&&<p className={styles.moduleConsent} id="hh-profile-live-voice-notice">{lang==='ru'?
              '18+ · Нажимая «Чат», вы разрешаете включить микрофон. Gemini Free может использовать аудио для обучения. Только вымышленные примеры без личных данных. Черновик в кабинете.':

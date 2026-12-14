@@ -1085,15 +1085,15 @@ test('Life Coaching portrait Chat starts the exact admitted voice on its first t
  assert.match(greeting,/data-coach-profile-private-live-voice-notice>\{liveNotice\}/)
 })
 
-test('portrait practice uses the existing meditation library with cache-only automatic playback',()=>{
+test('portrait practice uses published video after a deliberate tap; the legacy audio API preserves cache-only protection',()=>{
  const gate=read('components/my-coach-greeting-gate.jsx')
  const hook=read('components/use-coach-portrait-practice.js')
  const route=read('app/api/coaching/profile-meditation/[locale]/[coach]/[track]/route.js')
  assert.match(gate,/data-coach-portrait-mode-switch/)
  assert.match(gate,/!directCoaching&&!portraitFeed&&<div className=\{styles.profileBelow\}/)
- assert.match(hook,/profileMeditations\(locale,personaId\)/)
- assert.match(hook,/if\(next.expiresAt>Date.now\(\)&&audioHref\)play\(true\)/)
- assert.match(hook,/cachedOnly\?'&cached=1':''/)
+ assert.match(hook,/coachPracticeVideos\(locale,personaId\)/)
+ assert.match(hook,/function toggle\(\)[\s\S]*el\.src=src[\s\S]*el\.play\(/)
+ assert.doesNotMatch(hook,/cachedOnly|profileMeditations|autoPlay/)
  const missGuard=route.indexOf("if(cachedOnly)throw")
  const reserve=route.indexOf("await consumeRate(")
  const synth=route.indexOf("inputs.map(input=>synthesizeGeminiCoachTts(")
