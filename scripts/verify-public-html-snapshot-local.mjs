@@ -242,6 +242,43 @@ async function visibleStyleSignature(page){
   });
  });
 }
+async function fixedVisualReference(context,item,browserName,prefix,preparePage=async()=>{}){
+ // Warm only the original full-CSS renderer, then capture two independent
+ // documents before opening the candidate. An unchanged-page mismatch is a
+ // failure, never a reason to choose another baseline or retry until it fits.
+ // The shared anonymous context fixes the asset/compositor history for this
+ // visual comparison only; privacy and cold-loading tests use their own contexts.
+ const captures=[];
+ for(const name of ['warmup','reference','control']){
+  const page=await context.newPage();
+  await preparePage(page,name);
+  const response=await page.goto(base+item.path+'?__hh_dynamic=1',{waitUntil:'load',timeout:30000});
+  assert.equal(response?.status(),200);
+  assert.notEqual(response?.headers()['x-hh-public-html'],'build-static-v1');
+  await settledImage(page,'['+item.marker+']');
+  assert.equal(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),true);
+  await page.waitForFunction(()=>[...document.querySelectorAll('[data-coach-motion-context="hero"] video')].every(v=>v.paused));
+  if(name==='warmup'){await page.close();continue;}
+  const rawPng=await page.screenshot({animations:'disabled'});
+  const png=await standardizedRedraw(page),styles=await visibleStyleSignature(page);
+  const controlName=prefix+'-control-'+(name==='reference'?'a':'b');
+  await writeFile(controlName+'-raw.png',rawPng);await writeFile(controlName+'.png',png);
+  captures.push({page,rawPng,png,styles});
+ }
+ const [reference,control]=captures;
+ const rawDiff=await pixelDiff(control.page,reference.rawPng,control.rawPng);
+ const diff=await pixelDiff(control.page,reference.png,control.png);
+ const stylesEqual=JSON.stringify(reference.styles)===JSON.stringify(control.styles);
+ const result={check:'public-visual-reference-self-control',path:item.path,browser:browserName,
+  method:'one original-full warmup, two independent full-CSS pages, fixed baseline A',rawDifferentPixels:rawDiff.differentPixels,stylesEqual,...diff};
+ console.log(JSON.stringify(result));
+ await writeFile(prefix+'-reference-controls.json',JSON.stringify(result,null,2));
+ if(!stylesEqual||diff.differentPixels!==0){
+  await writeFile(prefix+'-control-style-signatures.json',JSON.stringify({a:reference.styles,b:control.styles}));
+  visualFailures.push(item.path+' unchanged full-CSS reference controls differ in '+browserName);
+ }
+ return {...reference,controlPage:control.page};
+}
 async function measureColdPair(browser){
  // Diagnostic local performance only, never called LIVE PageSpeed/iPhone.
  // Use the same build and same HTTP transport, two fresh contexts per stage,
@@ -315,15 +352,15 @@ async function compareCssDesign(browser,page,item,browserName){
   console.log(JSON.stringify({path:item.path,browser:browserName,mode:'natural-motion',geometryEqual,geometryBefore,geometryAfter,...diff}));
   if(!geometryEqual)visualFailures.push(item.path+' natural-motion layout differs in '+browserName);
  }finally{await naturalContext.close();}
- // Use the app's existing OS reduced-motion behavior in BOTH independent
- // contexts. This freezes the real approved poster without CSS overrides,
+ // Use the app's existing OS reduced-motion behavior in independent pages
+ // of one fresh visual context. This freezes the approved poster without CSS overrides,
  // masking, changing the source image, or modifying production behavior.
  const options={...mobile,reducedMotion:'reduce'};
- const referenceContext=await browser.newContext(options);
- const candidateContext=await browser.newContext(options);
+ const visualContext=await browser.newContext(options);
  try{
-  const reference=await openVisualReference(referenceContext,item);
-  const candidate=await candidateContext.newPage();
+  const baseline=await fixedVisualReference(visualContext,item,browserName,prefix);
+  const reference=baseline.page;
+  const candidate=await visualContext.newPage();
   const response=await candidate.goto(base+item.path,{waitUntil:'load'});
   assert.equal(response?.status(),200);
   assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
@@ -333,21 +370,21 @@ async function compareCssDesign(browser,page,item,browserName){
    assert.equal(await p.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),true);
    await p.waitForFunction(()=>[...document.querySelectorAll('[data-coach-motion-context="hero"] video')].every(v=>v.paused));
   }
-  const before=await reference.screenshot({animations:'disabled'});
+  const before=baseline.rawPng;
   const after=await candidate.screenshot({animations:'disabled'});
   await writeFile(prefix+'-before.png',before);
   await writeFile(prefix+'-after.png',after);
   const diff=await pixelDiff(candidate,before,after);
   console.log(JSON.stringify({path:item.path,browser:browserName,controlledViewport:'390x844',mode:'native-reduced-motion',reference:'same-build unoptimized dynamic renderer',...diff}));
-  // Preserve the unmodified settled captures and exact result above, then
-  // require an exact standardized redraw and identical visible CSS on BOTH.
-  // Raw compositor differences remain reported, not rounded or hidden.
-  const redrawBefore=await standardizedRedraw(reference);
+  // Compare raw and redrawn candidate captures with their matching baseline A
+  // captures from before candidate navigation. Never select control B or
+  // recapture a reference in response to a candidate mismatch.
+  const redrawBefore=baseline.png;
   const redrawAfter=await standardizedRedraw(candidate);
   await writeFile(prefix+'-redraw-before.png',redrawBefore);
   await writeFile(prefix+'-redraw-after.png',redrawAfter);
   const redraw=await pixelDiff(candidate,redrawBefore,redrawAfter);
-  const styleBefore=await visibleStyleSignature(reference),styleAfter=await visibleStyleSignature(candidate);
+  const styleBefore=baseline.styles,styleAfter=await visibleStyleSignature(candidate);
   const stylesEqual=JSON.stringify(styleBefore)===JSON.stringify(styleAfter);
   console.log(JSON.stringify({path:item.path,browser:browserName,mode:'standardized-redraw',rawDifferentPixels:diff.differentPixels,stylesEqual,...redraw}));
   if(!stylesEqual){
@@ -372,7 +409,7 @@ async function compareCssDesign(browser,page,item,browserName){
    visualFailures.push(item.path+' visible computed styles differ in '+browserName);
   }
   if(redraw.differentPixels!==0)visualFailures.push(item.path+' exact redrawn static-poster screenshot differs in '+browserName+': '+redraw.differentPixels+' pixels');
- }finally{await referenceContext.close();await candidateContext.close();}
+ }finally{await visualContext.close();}
 }
 
 async function settlePendingCriticalFrame(page,item){
@@ -484,14 +521,12 @@ async function compareCriticalOnlyDesign(browser,item,browserName){
  for(const [start,end,replacement] of edits.sort((a,b)=>b[0]-a[0]))inlineSource=inlineSource.slice(0,start)+replacement+inlineSource.slice(end);
  const inlineBody=Buffer.from(inlineSource);
  const options={...mobile,reducedMotion:'reduce',serviceWorkers:'block'};
- const referenceContext=await browser.newContext(options),candidateContext=await browser.newContext(options),inlineContext=await browser.newContext(options);
+ const visualContext=await browser.newContext(options);
  let releaseFullCss;
  const fullCssGate=new Promise(resolve=>{releaseFullCss=resolve;});
- const heldCss=new Set(),heldInlineCss=new Set(),blockedScripts={reference:0,candidate:0,inlineControl:0};
+ const heldCss=new Set(),heldInlineCss=new Set(),blockedScripts={warmup:0,reference:0,control:0,candidate:0,inlineControl:0};
  const prefix='artifacts/my-coach-css/'+browserName+'-'+item.locale+'-critical';
- try{
-  const reference=await referenceContext.newPage(),candidate=await candidateContext.newPage(),inlineControl=await inlineContext.newPage();
-  for(const [name,p] of [['reference',reference],['candidate',candidate],['inlineControl',inlineControl]]){
+ const preparePage=async(p,name)=>{
    await p.addInitScript(()=>{window.__hhCriticalViolations=[];document.addEventListener('securitypolicyviolation',e=>{if(e.violatedDirective.startsWith('script-src'))window.__hhCriticalViolations.push(e.violatedDirective);});});
    await p.route('**/_next/static/**',route=>{
     if(route.request().resourceType()==='script'||/\.js(?:\?|$)/.test(route.request().url())){
@@ -499,7 +534,11 @@ async function compareCriticalOnlyDesign(browser,item,browserName){
     }
     return route.continue();
    });
-  }
+ };
+ try{
+  const baseline=await fixedVisualReference(visualContext,item,browserName,prefix,preparePage);
+  const reference=baseline.page,candidate=await visualContext.newPage(),inlineControl=await visualContext.newPage();
+  await preparePage(candidate,'candidate');await preparePage(inlineControl,'inlineControl');
   // Request routing may add Cache-Control:no-cache. Relay the actual raw
   // anonymous snapshot bytes instead of weakening the snapshot cache policy.
   for(const [p,body,held] of [[candidate,raw.body,heldCss],[inlineControl,inlineBody,heldInlineCss]]){
@@ -515,9 +554,6 @@ async function compareCriticalOnlyDesign(browser,item,browserName){
     held.add(route.request().url());await fullCssGate;await route.continue();
    });
   }
-  const referenceResponse=await reference.goto(base+item.path+'?__hh_dynamic=1',{waitUntil:'load',timeout:30000});
-  assert.equal(referenceResponse?.status(),200);
-  assert.notEqual(referenceResponse?.headers()['x-hh-public-html'],'build-static-v1');
   // Held CSS can also postpone DOMContentLoaded. Assert the visible frame
   // directly instead of waiting for this deliberately unfinished document.
   const candidateResponse=await candidate.goto(base+item.path,{waitUntil:'commit',timeout:30000});
@@ -545,16 +581,16 @@ async function compareCriticalOnlyDesign(browser,item,browserName){
   assert.equal(heldCss.size,fullCssUrls.size,item.path+' must hold every original stylesheet');
   assert.equal(heldInlineCss.size,fullCssUrls.size,item.path+' inline control must hold every original stylesheet');
   assert.ok(Object.values(blockedScripts).every(count=>count>0),'critical-only fixture must block every chunk set');
-  const before=await reference.screenshot({animations:'disabled'}),after=await pendingCriticalScreenshot(candidate,item);
+  const before=baseline.rawPng,after=await pendingCriticalScreenshot(candidate,item);
   await writeFile(prefix+'-reference.png',before);await writeFile(prefix+'-only.png',after);
   const rawDiff=await pixelDiff(candidate,before,after);
-  const redrawnBefore=await standardizedRedraw(reference),redrawnAfter=await pendingCriticalScreenshot(candidate,item,{redraw:true});
+  const redrawnBefore=baseline.png,redrawnAfter=await pendingCriticalScreenshot(candidate,item,{redraw:true});
   await writeFile(prefix+'-reference-redraw.png',redrawnBefore);await writeFile(prefix+'-only-redraw.png',redrawnAfter);
   const inlineCapture=await pendingCriticalScreenshot(inlineControl,item,{redraw:true});
   await writeFile(prefix+'-inline-control.png',inlineCapture);
   const redraw=await pixelDiff(candidate,redrawnBefore,redrawnAfter);
   const inlinePixels=await pixelDiff(candidate,inlineCapture,redrawnAfter);
-  const styleBefore=await visibleStyleSignature(reference),styleAfter=await visibleStyleSignature(candidate);
+  const styleBefore=baseline.styles,styleAfter=await visibleStyleSignature(candidate);
   const inlineStyles=await visibleStyleSignature(inlineControl),inlineStylesEqual=JSON.stringify(inlineStyles)===JSON.stringify(styleAfter);
   const fullStylesEqualDiagnostic=JSON.stringify(styleBefore)===JSON.stringify(styleAfter);
   const fullLayout=await criticalFirstScreenLayout(reference),criticalLayout=await criticalFirstScreenLayout(candidate);
@@ -576,8 +612,8 @@ async function compareCriticalOnlyDesign(browser,item,browserName){
   const restoredStylesEqual=JSON.stringify(styleBefore)===JSON.stringify(await visibleStyleSignature(candidate));
   console.log(JSON.stringify({check:'public-critical-full-restoration-parity',path:item.path,browser:browserName,stylesEqual:restoredStylesEqual,...restoredDiff}));
   if(!restoredStylesEqual||restoredDiff.differentPixels!==0)visualFailures.push(item.path+' full CSS restoration differs in '+browserName);
-  for(const p of [reference,candidate,inlineControl])assert.deepEqual(await p.evaluate(()=>window.__hhCriticalViolations),[],item.path+' critical-only CSP violation');
- }finally{releaseFullCss();await referenceContext.close();await candidateContext.close();await inlineContext.close();}
+  for(const p of [reference,baseline.controlPage,candidate,inlineControl])assert.deepEqual(await p.evaluate(()=>window.__hhCriticalViolations),[],item.path+' critical-only CSP violation');
+ }finally{releaseFullCss();await visualContext.close();}
 }
 
 async function verifyFirstHeroNetwork(browser,browserName){

@@ -71,6 +71,21 @@ alone does not prove that old `?dpl=` requests will remain routed to it. The pro
 API projection did not expose that setting and the dashboard required sign-in.
 An actual tab spanning a production release remains a separate acceptance check.
 
+A later anonymous readback checked all 18 unique JavaScript URLs captured by
+the owner's 10:12 EST PageSpeed report, with their original
+`dpl_12HMrLGeRNsK7U812j396ysPGUdC` query. All 18 returned HTTP 200,
+JavaScript MIME and `X-Vercel-Cache: HIT`; their byte lengths match the morning
+report. Sixteen additional GETs finished at 17:23:47 EST, about seven hours and
+eleven minutes after that report. Two earlier receipts were reused rather than
+refetched; their exact fetch timestamps were not captured. Current SHA-256
+values were recorded, but the morning report supplies no hashes to compare.
+No authentication, cache busting, redirects, retries or setting changes were
+used. The reported three-hour 404 was not reproduced for these captured files;
+this does not establish every lazy chunk, old-tab interaction or physical-iPhone
+timing. The public release-evidence then identified protected commit
+`bbc9ea747449c0391d68761040f7601d96cc7037` on deployment
+`dpl_5hBhujZLfbVsKnRmf6mXcP1kBi3h`, without either performance PR merged.
+
 ## CTA product decision for this repair
 
 Preserve the current human-coach action (`Message` / `Написать` / `Escribir`) and
@@ -111,6 +126,14 @@ All candidate documents pass the 150,000 B build gate, including the Russian
 UTF-8 content. The new build has 3881 B of inline critical CSS and six external
 critical subsets. Its 21 external script tags are not a measurement of unused
 JavaScript; that Lighthouse acceptance remains separate.
+
+The literal P4 request to inline all critical CSS remains **partially complete**:
+95,325 B are still in six render-blocking critical stylesheets. Restoring all of
+them inline would exceed the HTML budget; ordinary minification does not reduce
+the extracted rule set enough. The current change preserves those exact rules
+and defers the full sheets, but requires a separate, verified reduction of the
+first-screen cascade to satisfy all-critical-inline. Do not infer improved
+cold-load LCP from the smaller HTML alone.
 
 The local environment required a 4096 MiB Node heap. Earlier attempts stopped
 on memory limits (compiler at 2048 MiB, process termination with 6144 MiB, type
@@ -213,3 +236,48 @@ overflow failures instead of labelling the complete private layout matrix green.
 No runtime, verification source, dependency manifest or build was changed for
 this check. The local Next servers and browser contexts were closed in `finally`.
 Physical-iPhone timing and the other viewport/browser checks remain separate.
+
+## Confirmed CI repair and deterministic visual controls
+
+The first published P1 head `15b89a42c7d585122ea2765973c53a54fa013f0c`
+failed the existing performance job before its build:
+[run 49404547092, job 152063087999](https://github.com/andylitvinov-design/books/actions/runs/49404547092/job/152063087999).
+`home-css-isolation.test.mjs` still expected the deferred sitewide lead-capture
+mount directly in `app/layout.tsx`. The repair verifies the actual layout-to-shell
+boundary, its unchanged pathname/locale/nonce/private-analysis/children props,
+exactly one deferred mount in SiteShell, no duplicate root mount and no eager
+lead-capture import. Existing route-filter, hero and CSS assertions remain.
+The focused CSS/mobile/shell/public-traffic group passed 20/20 tests. A sweep of
+all 21 tests naming the root layout found no second stale moved-mount assertion.
+
+The existing local visual variance was addressed without changing CSS, the
+application, pixel tolerance or fault injection. Each reduced-motion comparison
+now uses a fresh anonymous context and a fixed sequence: original full-CSS
+warm-up, independent original controls A and B, then candidate. A/B must match
+exactly; candidate is always compared with A captured before candidate navigation.
+No best-match selection or retry-until-match is allowed. Raw PNGs remain recorded
+separately from the existing standardized viewport redraw. Privacy/cookie,
+no-JS/blocked-JS, artwork, cold-loading and ordinary-motion scenarios are unchanged;
+the default required browser matrix remains Chromium and WebKit.
+
+One bounded WebKit EN/RU/ES matrix on the existing combined build finished with
+exit 0 at 22:36:19 UTC. All six A/B self-controls and all three critical-only,
+same-byte inline-control, full-restoration and hydrated comparisons had zero
+changed pixels and zero channel difference. Required computed styles, layout,
+fonts, hero/image readiness and CSP checks passed. Eight full stylesheets were
+held and twenty Next chunks were blocked on every critical-only page. The prior
+complete run with exit 1 remains recorded above; this newer scoped matrix is not
+reported as a rerun of every browser scenario.
+
+The strict-path matrix tested verifier SHA-256
+`9a4345a3ed053d6822bd10d6ba789b8348f9859ce1b161c2ad34fde4f7e36e26`;
+the later diagnostic-only raw-PNG addition has SHA-256
+`1b5e6266349151c970c3bd64ea4bfe619f208a203f62cbdb461dfb503725f261`.
+That final version separately passed syntax, whitespace and 17 source-contract
+checks. These are local receipts, not a substitute for exact-head CI or LIVE.
+
+The new repair also reconciles protected base
+`02c94a60b6dfbca8478a3f4448255f0c3024cb6f`. Its twenty files are disjoint from
+the P1 runtime, but include shared database/API rate-budget behavior; non-overlap
+alone is not a freshness waiver. The integrated preflight passed 53 syntax checks
+and full TypeScript. No production merge or deployment was performed.
