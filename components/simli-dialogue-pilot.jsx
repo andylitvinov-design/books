@@ -6,6 +6,7 @@ import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
 import {createSimliSpeechRelay,ownerSimliPhaseAllowsConnection} from '@/lib/coaching/simli-speech-relay.mjs'
 import {GeminiLivePcmResampler} from '@/lib/coaching/gemini-live-transport.mjs'
 import {OWNER_NATIVE_CAESAR_VIDEO_SECONDS} from '@/lib/coaching/live-avatar-pilot.mjs'
+import {watchNativeCaesarStartup} from '@/lib/coaching/native-caesar-video-opening.mjs'
 import {createNativeCaesarMediaReceipt} from '@/lib/coaching/native-caesar-media-receipt.mjs'
 const adminEndpoint='/api/admin/coach-live-avatar'
 const nativeOwnerEndpoint='/api/app/my-coach/owner-caesar-video'
@@ -38,6 +39,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   function stop(current=run.current,status='ended',reason=null){
     if(!current||current.stopped)return
     current.stopped=true
+    current.startup?.stop()
     current.receipt?.finish(status,reason)
     clearTimeout(current.timer);clearInterval(current.pacer)
     current.relay?.close()
@@ -112,7 +114,17 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       if(mounted.current)setStartupTiming(receipt)
       try{onDiagnostics?.(receipt)}catch{}
     }}):null
-    const stamp=stage=>{if(!current.stopped&&run.current===current)current.receipt?.mark(stage)}
+    if(directOwnerStart)current.startup=watchNativeCaesarStartup(stage=>{
+      if(current.stopped||run.current!==current)return
+      const reason={sdk:'SIMLI_SDK_TIMEOUT',token:'SIMLI_ADMISSION_TIMEOUT',transport:'SIMLI_FIRST_FRAME_TIMEOUT'}[stage]
+      if(mounted.current)setFailure(reason)
+      stop(current,'failed',reason)
+    })
+    const stamp=stage=>{
+      if(current.stopped||run.current!==current)return
+      current.startup?.mark(stage)
+      current.receipt?.mark(stage)
+    }
     // Count startup time against the browser budget, not only playback.
     current.timer=setTimeout(()=>stop(current),automatic?OWNER_NATIVE_CAESAR_VIDEO_SECONDS*1000:55000)
     try{

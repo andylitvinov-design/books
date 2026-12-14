@@ -49,7 +49,7 @@ test('the live chat presents actual turns and pending captions with a single rea
   const i=chat.indexOf(marker)
   assert.ok(i>details&&i<transcript,marker)
  }
- assert.match(chat,/turns\.map\(\(turn,i\)=>renderChatTurn\(turn\.role,turn\.text,i\)\)/)
+ assert.match(chat,/turns\.map\(\(turn,i\)=>renderChatTurn\(turn\.role,turn\.text,i,turn\.pending\)\)/)
  assert.match(chat,/renderChatTurn\('user',drafts\.user,'draft-user',true\)/)
  assert.match(chat,/renderChatTurn\('assistant',drafts\.assistant,'draft-coach',true\)/)
  assert.match(chat,/role="log" aria-live="polite"/)
