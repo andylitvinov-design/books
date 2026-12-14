@@ -212,7 +212,8 @@ test('My Videos requests a signed attachment separately from inline playback',()
   assert.match(server,/download:\s*'holistic-house-personal\.mp4'/)
 })
 test('gallery is lazy in same signed-in cabinet with account switch guard and real file upload',()=>{
-  assert.match(route,/'videos'\]\.includes\(path\[0\]\)/)
+  const allowedPaths=route.match(/!\[([^\]]+)\]\.includes\(path\[0\]\)/)?.[1]
+  assert.match(allowedPaths??'',/'videos'/)
   assert.match(shell,/const MyPersonalVideos = dynamic/)
   assert.match(shell,/page === 'videos' && <MyPersonalVideos/)
   assert.match(gallery,/data-my-personal-videos/)
