@@ -2065,7 +2065,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  // The native voice surface uses the same silent, approved reaction director as the other dialogue surface.
  // Use local, already-filtered caption cues only; never couple decorative video to audio or send cues to a provider.
  const lastTurn=turns[turns.length-1]
- const lastUserTurn=[...turns].reverse().find(turn=>turn.role==='user'&&!turn.pending)?.text||''
+ // An unfinished bubble must not bring an older reaction back into scope.
+ const latestClient=[...turns].reverse().find(turn=>turn.role==='user')
+ const lastUserTurn=latestClient?.pending?'':latestClient?.text||''
  const clientText=drafts.user||((phase==='speaking'||phase==='thinking'||lastTurn?.role==='user')?lastUserTurn:'')
  const coachText=drafts.assistant||(phase==='speaking'&&lastTurn?.role==='assistant'?lastTurn.text:'')
  const reactionIntent=coachReactionIntent({phase,paused,opening:phase==='speaking'&&!turns.length,
