@@ -2,17 +2,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BRIGHT_MIND_ID,BRIGHT_MIND_PROFILE,brightMindModules,brightMindCurriculum,brightMindScenario,brightMindRows} from '../lib/coaching/bright-mind-coaching.mjs'
 import {coachFormatCurriculum,coachFormatScenario} from '../lib/coaching/coach-format-curriculum.mjs'
-import {publicCoachOffers} from '../lib/coaching/public-coach-offers.mjs'
+import {PUBLIC_COACH_OFFER_IDS,publicCoachOffers} from '../lib/coaching/public-coach-offers.mjs'
 
-test('Bright Mind is a separate preview course at 50 EUR per four 30-minute sessions',()=>{
+test('Bright Mind shows the full four-session module price',()=>{
  for(const locale of ['en','ru','es']){
   const offers=publicCoachOffers(locale)
-  assert.equal(offers.length,6)
-  assert.equal(offers[3].id,BRIGHT_MIND_ID)
-  assert.equal(offers[3].amount,50)
-  assert.equal(offers[3].count,4)
-  assert.equal(offers[3].durationMinutes,30)
-  assert.equal(offers[3].available,false)
+  assert.deepEqual(offers.map(offer=>offer.id),PUBLIC_COACH_OFFER_IDS)
+  const matches=offers.filter(offer=>offer.id===BRIGHT_MIND_ID)
+  assert.equal(matches.length,1)
+  const [offer]=matches
+  assert.equal(offer.amount,50)
+  assert.equal(offer.price,new Intl.NumberFormat(locale==='en'?'en-IE':locale,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(50))
+  assert.equal(offer.count,4)
+  assert.equal(offer.durationMinutes,30)
+  assert.equal(offer.available,false)
   const modules=brightMindModules(locale)
   assert.deepEqual(modules.map(m=>m.id),['tao','olympus','kemet','zen','shambhala'])
   assert.deepEqual(modules.map(m=>m.status),['authored','authored','authored','planned','planned'])

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
+import {NativeBargeFence} from '../lib/coaching/native-duplex-capture.mjs'
 import {expressRelaxDialogueOpening} from '../lib/coaching/express-relax.mjs'
 import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,matchNativeRehearsalQuestion} from '../lib/coaching/native-rehearsal-protocol.mjs'
 
@@ -164,6 +165,32 @@ test('English greeting replay is suppressed, a distinct reply preserves held aud
  gate.finishCoachTurn()
  assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:'Glad to'}},['a']).audio,[])
  assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:'Glad to hear that.'}},['b']).audio,['a','b'])
+})
+test('Spanish greeting replay is suppressed across native transport recovery without withholding a distinct reply',()=>{
+ const openings=[
+  ['¡Hola! Soy Mira, tu coach de IA.','¡Hola! Soy','¡Hola! Soy Mira, tu coach de IA.'],
+  ['Me alegra mucho verte hoy. Soy Sofía.','Me alegra','Me alegra mucho verte hoy.'],
+  ['Soy César, tu coach de inteligencia artificial.','Soy César','Soy César, tu coach de inteligencia artificial.'],
+  ['Buenos días, me llamo Merlín.','Buenos días','Buenos días, me llamo Merlín.'],
+  ['Encantada de conocerte hoy.','Encantada de','Encantada de conocerte hoy.']
+ ]
+ for(const streamOrdinaryAudio of [true,false])for(const [opening,partial,full] of openings){
+  const gate=new NativeCoachInputGate({streamOrdinaryAudio})
+  gate.noteCompletedRows([{role:'coach',text:opening}],1000)
+  gate.finishCoachTurn()
+  assert.equal(gate.resetTransport(2000),true)
+  gate.beginCoachTurn(2000)
+  assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:partial}},['first']).audio,[],opening)
+  const replay=gate.filterOpeningReplay({outputTranscription:{text:full}},['second'])
+  assert.deepEqual(replay.audio,[],opening)
+  assert.equal(replay.content.outputTranscription,undefined)
+  assert.deepEqual(gate.filterOpeningReplay({turnComplete:true},['tail']).audio,[])
+  gate.finishCoachTurn()
+  gate.beginCoachTurn(3000)
+  assert.deepEqual(gate.filterOpeningReplay({outputTranscription:{text:partial}},['a']).audio,[])
+  const fresh=gate.filterOpeningReplay({outputTranscription:{text:'Quiero comprender lo que sientes.'},turnComplete:true},['b'])
+  assert.deepEqual(fresh.audio,['a','b'])
+ }
 })
 test('question reminder is anchored to the unanswered question, not the opening',()=>{
  const gate=new NativeCoachInputGate()
@@ -431,5 +458,86 @@ test('textless final marker cannot promote separate interim, rejected or interru
  assert.deepEqual(interrupted.filterHumanReply({inputTranscription:{finished:true}},[],30).audio,[])
 })
 
-test('late ASR settlement does not block a confirmed audible interruption',()=>{const gate=new NativeCoachInputGate();gate.pendingInputCompletion=1200;assert.equal(gate.canProbeInterruption(false),false);assert.equal(gate.canProbeInterruption(true),true);gate.beginCoachTurn();gate.playbackStart();assert.equal(gate.beginHumanInterruption(100,'Previous reply'),true);assert.equal(gate.awaitingInputCompletion(),false);assert.equal(gate.canSend(100),true);assert.equal(gate.bargeReply,true);gate.noteSentFrame(.03,64);assert.equal(gate.userSpeech,true);gate.finishCoachTurn();assert.equal(gate.bargeReply,false)})
+test('interrupting playback during late ASR does not discard the first reply to the new phrase',()=>{
+ const gate=new NativeCoachInputGate({streamOrdinaryAudio:true}),fence=new NativeBargeFence()
+ gate.noteSentFrame(.03,64)
+ gate.beginCoachTurn();gate.playbackStart()
+ assert.deepEqual(gate.reconcileInputCompletion({turnComplete:true},50),{})
+ assert.equal(gate.awaitingInputCompletion(),true)
+ assert.equal(gate.canProbeInterruption(false),false)
+ assert.equal(gate.canProbeInterruption(true),true)
+ fence.interrupt(gate.beginHumanInterruption(100,'Previous reply'))
+ assert.equal(fence.waiting,false,'provider already sent its boundary')
+ assert.equal(gate.awaitingInputCompletion(),false)
+ assert.equal(gate.canSend(100),true)
+ assert.equal(gate.bargeReply,true)
+ assert.equal(gate.expireInputCompletion(2000),null)
+ gate.noteSentFrame(.03,64)
+ assert.equal(gate.userSpeech,true)
+ assert.deepEqual(fence.filter({turnComplete:true},{turnComplete:true,audio:[]}),{})
+ const phrase='Я имел в виду работу.'
+ const input=fence.filter({inputTranscription:{text:phrase,finished:true}},{input:phrase,audio:[]})
+ gate.filterHumanReply(gate.reconcileInputCompletion(input,110),[],110)
+ const reply={modelTurn:{},outputTranscription:{text:'Тогда вернёмся к работе.'}}
+ const fresh=fence.filter(reply,{audio:['fresh'],output:reply.outputTranscription.text})
+ assert.equal(fresh,reply)
+ assert.deepEqual(gate.filterHumanReply(fresh,['fresh'],120).audio,['fresh'])
+ assert.equal(fence.filter({turnComplete:true},{turnComplete:true,audio:[]}).turnComplete,true)
+ gate.finishCoachTurn();assert.equal(gate.bargeReply,false)
+})
+test('interrupting an unfinished model turn still excludes its old audio and captions',()=>{
+ const gate=new NativeCoachInputGate(),fence=new NativeBargeFence()
+ gate.noteSentFrame(.03,64);gate.beginCoachTurn();gate.playbackStart()
+ fence.interrupt(gate.beginHumanInterruption(100,'Previous reply'))
+ assert.equal(fence.waiting,true)
+ assert.deepEqual(fence.filter({modelTurn:{},outputTranscription:{text:'old'}},{audio:['old'],output:'old'}),{})
+ assert.deepEqual(fence.filter({interrupted:true},{audio:[],interrupted:true}),{})
+ const reply={modelTurn:{}}
+ assert.equal(fence.filter(reply,{audio:['fresh']}),reply)
+})
 test('confirmed interruption bounds greeting replay inspection without dropping speech',()=>{const gate=new NativeCoachInputGate();gate.noteCompletedRows([{role:'coach',text:'Рад нашей встрече.'}],0);gate.beginCoachTurn();gate.playbackStart();gate.beginHumanInterruption(100,'Old reply');const a='a'.repeat(16000),b='b'.repeat(16000);assert.deepEqual(gate.filterOpeningReplay({modelTurn:{}},[a]).audio,[]);assert.deepEqual(gate.filterOpeningReplay({modelTurn:{}},[b]).audio,[a,b]);assert.equal(gate.openingReplayState,'allowed')})
+
+test('Director-approved audio with a settled microphone turn has the same half-second replay budget in RU, EN and ES',()=>{
+ // The Director path authorizes output before replay inspection. Unlike
+ // ordinary practice it does not run filterHumanReply a second time.
+ for(const [greeting,answer] of [
+  ['Рада нашей встрече. Я Мира.','У меня напряжены плечи.'],
+  ['Glad to meet you. I am Mira.','My shoulders feel tense.'],
+  ['¡Hola! Soy Mira, tu coach de IA.','Siento tensión en los hombros.']
+ ]){
+  const g=new NativeCoachInputGate()
+  g.noteCompletedRows([{role:'coach',text:greeting}],0)
+  assert.ok(g.openingPrefix)
+  g.finishCoachTurn()
+  const a='A'.repeat(16000),b='B'.repeat(16000)
+  const pcm={modelTurn:{}}
+  g.noteSentFrame(.04,64,10)
+  g.reconcileInputCompletion({inputTranscription:{text:answer,finished:true}},20)
+  g.beginCoachTurn(30)
+  assert.equal(g.filterOpeningReplay(pcm,[a]).audio.length,0)
+  assert.equal(g.filterOpeningReplay(pcm,[b]).audio.join('')===a+b,true,greeting)
+  assert.deepEqual(g.filterOpeningReplay({outputTranscription:{text:'…'}},['tail']).audio,['tail'])
+  g.finishCoachTurn()
+  for(const caption of [
+   {inputTranscription:{text:answer,finished:false}},
+   {interimInputTranscription:{text:answer}},
+   {inputRejected:true},
+   {inputTranscription:{text:'mmm',finished:true}}
+  ]){
+   g.noteSentFrame(.04,64,100)
+   g.reconcileInputCompletion(caption,110)
+   g.beginCoachTurn(120)
+   assert.equal(g.filterOpeningReplay(pcm,[a,b]).audio.length,0)
+   g.finishCoachTurn()
+  }
+  // Even a real turn must not shorten inspection of a possible welcome.
+  g.noteSentFrame(.04,64,200)
+  g.reconcileInputCompletion({inputTranscription:{text:answer,finished:true}},210)
+  g.beginCoachTurn(220)
+  assert.equal(g.filterOpeningReplay({outputTranscription:{text:greeting.split(' ')[0]}},[a,b]).audio.length,0)
+  assert.equal(g.filterOpeningReplay({outputTranscription:{text:greeting},turnComplete:true},['tail']).audio.length,0)
+  g.finishCoachTurn()
+  g.beginCoachTurn(300)
+  assert.equal(g.filterOpeningReplay(pcm,[a,b]).audio.length,0,'application cue has no new microphone evidence')
+ }
+})

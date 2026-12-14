@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseEntryHref} from "../lib/coaching/course-catalog.mjs";
 import {coachCourseLaunchHref,getCoachCourseLaunch} from "../lib/coach-course-launch.mjs";
 import {deepAntiStressCopy} from "../lib/coaching/deep-anti-stress-product.mjs";
-import {EXPRESS_RELAX_LESSONS} from "../lib/coaching/express-relax.mjs";
+import {expressRelaxCatalogCard,expressRelaxCatalogIds} from "../lib/coaching/express-relax-catalog.mjs";
 import {expressRelaxSessionHref} from "../lib/coaching/express-relax-completion.mjs";
 const homeProgramIds=[...COACH_COURSE_IDS,"psychosomatics","reiki"];
 const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseLaunchHref(locale,id);
@@ -158,10 +158,16 @@ for(const engine of [chromium,webkit]){
      const response=await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:60000});
      assert.equal(response?.status(),200,name);
      await verifyMyCoachHome(page,locale,{checkPortraits:true});
+     if(width===320){
+      const guest=await page.evaluate(async()=>{const res=await fetch('/api/app/my-coach/catalog-preferences',{cache:'no-store',credentials:'same-origin'});return {status:res.status,cache:res.headers.get('cache-control'),body:await res.json()}});
+      assert.equal(guest.status,200,name+': public catalog preferences available even without private app config');
+      assert.match(guest.cache,/private.*no-store/);
+      assert.deepEqual(guest.body,{guest:true},name+': guest marker contains no account data');
+     }
      const dock=page.locator("[data-hh-unified-dock]");
      await dock.waitFor({state:"visible",timeout:30000});
      assert.deepEqual(await dock.locator("[data-unified-dock-item]").evaluateAll(xs=>xs.map(x=>x.getAttribute("data-unified-dock-item"))),
-       ["business","services","coach","tests","practice","mytube","profile"],name+": seven dock targets");
+       ["business","services","coach","chats","practice","tests","profile"],name+": seven dock targets");
      assert.equal(await dock.locator('[data-unified-dock-item="coach"]').getAttribute('aria-current'),'page');
      assert.deepEqual(errors,[],name+": no script errors");
      evidence.push({engine:engine.name(),locale,width,myCoachHome:true});
@@ -178,18 +184,24 @@ for(const engine of [chromium,webkit]){
        }else if(id==="express-relax"){
         const overview=page.locator('[data-express-relax-course]');
         await overview.waitFor({state:"visible"});
-        assert.equal(await overview.locator("h1").innerText(),({en:"Basic Anti-Stress",ru:"Базовый антистресс",es:"Antiestrés básico"})[locale],name+": "+id+" localized landing title");
+        assert.equal(await overview.locator("h1").innerText(),({en:"Express Relax",ru:"Экспресс-релакс",es:"Relax exprés"})[locale],name+": "+id+" localized landing title");
         const lessons=overview.locator("[data-express-relax-coach]");
-        assert.equal(await lessons.count(),7,name+": seven Express lessons");
-        assert.deepEqual(await lessons.evaluateAll(rows=>rows.map(row=>row.dataset.expressRelaxCoach)),EXPRESS_RELAX_LESSONS.map(row=>row.coachId),name+": coach order");
-        for(const row of EXPRESS_RELAX_LESSONS){
-         const lesson=overview.locator('[data-express-relax-coach="'+row.coachId+'"]');
-         assert.equal(await lesson.getAttribute("data-express-relax-method"),row.methodId,name+": Express method");
-         assert.equal(await lesson.getByRole("link").getAttribute("href"),expressRelaxSessionHref(locale,row.coachId),name+": Express activity");
+        const expectedCoachIds=expressRelaxCatalogIds(locale);
+        assert.ok(expectedCoachIds.length>0,name+": active Express catalogue");
+        assert.equal(expectedCoachIds.includes("caesar"),locale!=="es",name+": Caesar guided release admission");
+        assert.equal(await lessons.count(),expectedCoachIds.length,name+": Express lessons for the locale");
+        assert.deepEqual(await lessons.evaluateAll(rows=>rows.map(row=>row.dataset.expressRelaxCoach)),expectedCoachIds,name+": coach order");
+        for(const coachId of expectedCoachIds){
+         const lesson=overview.locator('[data-express-relax-coach="'+coachId+'"]');
+         const method=expressRelaxCatalogCard(coachId,locale)?.methodId;
+         const href=expressRelaxSessionHref(locale,coachId);
+         assert.ok(method&&href,name+": published method and entry for "+coachId);
+         assert.equal(await lesson.getAttribute("data-express-relax-method"),method,name+": Express method for "+coachId);
+         assert.equal(await lesson.getByRole("link").getAttribute("href"),href,name+": Express activity for "+coachId);
+         if(coachId==="caesar")assert.equal(method,"releasing-control",name+": Caesar method");
         }
        }else if(id==="self-discovery"){
-        // The legacy public route now presents the same V13.1 preview as the
-        // canonical Personality Assessment route and its rights-gated V13.1 hub.
+        // The V14.1 curriculum retains the existing version=13 course URLs.
         const overview=page.locator('[data-coach-course-launch="personality-assessment"]');
         await overview.waitFor({state:"visible"});
         assert.equal(await overview.locator("[data-course-module]").count(),4,name+": four modules");
@@ -215,7 +227,14 @@ for(const engine of [chromium,webkit]){
         const headerStart=overview.locator("[data-course-landing-start]");
         assert.equal(await headerStart.count(),1,name+": marked header action");
         const startLabel=(await headerStart.innerText()).trim();
-        assert.equal((await overview.locator("h1").innerText()).trim(),"Personality Assessment V13.1",name+": accurate course version");
+        assert.equal((await overview.locator("h1").innerText()).trim(),{en:"Self-discovery",ru:"Самопознание",es:"Autoconocimiento"}[locale],name+": localized course name");
+        const facts=overview.locator("[data-assessment-v13-about]");
+        assert.equal(await facts.getAttribute("data-assessment-version"),"personality-assessment-v14.1",name+": accurate course version");
+        assert.deepEqual(await facts.locator("strong").allTextContents(),["4","16","56"],name+": planned modules, lessons and methods");
+        const hub="/"+locale+"/app/daybook/self-discovery?version=13";
+        const lessonLinks=await programme.locator("[data-assessment-v13-lesson] a").evaluateAll(links=>links.map(a=>a.getAttribute("href")));
+        assert.deepEqual(lessonLinks,Array.from({length:16},(_,i)=>hub+"&lesson="+(i+1)),name+": preserve all lesson destinations");
+        assert.equal(await overview.locator('a[href*="tab=results"]').getAttribute("href"),hub+"&tab=results",name+": results for this curriculum");
         assert.equal(startLabel,{en:"Start free",ru:"Начать бесплатно",es:"Empezar gratis"}[locale],name+": approved localized enrollment action");
         const starts=overview.getByRole("link",{name:startLabel,exact:true});
         assert.equal(await starts.count(),2,name+": two primary actions");

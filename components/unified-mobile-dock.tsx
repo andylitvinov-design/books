@@ -4,26 +4,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDocumentPathname } from "./document-pathname";
 import { useEffect, useRef, useState } from "react";
-import { BriefcaseBusiness, Clapperboard, HandHeart, Leaf, ClipboardCheck, UserRound } from "lucide-react";
+import { BriefcaseBusiness, MessagesSquare, HandHeart, Leaf, ClipboardCheck, UserRound } from "lucide-react";
 import { isPublicInstallPath, type PublicLocale } from "@/lib/public-locales";
 import { UNIFIED_DOCK_IDS, isUnifiedMobileDockHomePath, isUnifiedMobileDockPath, isUnifiedMobileDockAppPath, isUnifiedMobileDockEditorialPath, unifiedMobileDockActive, unifiedMobileDockHref } from "@/lib/unified-mobile-dock.mjs";
 import styles from "./unified-mobile-dock.module.css";
 import { visualDockBottomOffset, visualKeyboardOpen } from "@/lib/mobile-visual-bottom.mjs";
 
 const icons = {
-  mytube: Clapperboard, business: BriefcaseBusiness, tests: ClipboardCheck,
+  chats: MessagesSquare, business: BriefcaseBusiness, tests: ClipboardCheck,
   practice: Leaf, coach: UserRound, services: HandHeart, profile: UserRound,
 } as const;
 const labels = {
-  ru: { mytube: "MyTube", business: "Консалтинг", tests: "Мои тесты", practice: "Академия", coach: "ИИ-коуч", services: "Ресурсы", profile: "Профиль" },
-  en: { mytube: "MyTube", business: "Consulting", tests: "My Tests", practice: "Academy", coach: "AI Coach", services: "Resources", profile: "Profile" },
-  es: { mytube: "MyTube", business: "Consultoría", tests: "Mis tests", practice: "Academia", coach: "Coach IA", services: "Recursos", profile: "Perfil" },
+  ru: { chats: "Чаты", business: "Консалтинг", tests: "Мои тесты", practice: "Академия", coach: "ИИ-коуч", services: "Ресурсы", profile: "Профиль" },
+  en: { chats: "Chats", business: "Consulting", tests: "My Tests", practice: "Academy", coach: "AI Coach", services: "Resources", profile: "Profile" },
+  es: { chats: "Chats", business: "Consultoría", tests: "Mis tests", practice: "Academia", coach: "Coach IA", services: "Recursos", profile: "Perfil" },
 } as const;
 
 const compactLabels = {
-  ru:{mytube:"MyTube",business:"Цели",tests:"Тесты",practice:"Академ.",coach:"Коуч",services:"Ресурсы",profile:"Профиль"},
-  en:{mytube:"MyTube",business:"Goals",tests:"Tests",practice:"Academy",coach:"Coach",services:"Resources",profile:"Profile"},
-  es:{mytube:"MyTube",business:"Metas",tests:"Tests",practice:"Academia",coach:"Coach",services:"Recursos",profile:"Perfil"},
+  ru:{chats:"Чаты",business:"Цели",tests:"Тесты",practice:"Академ.",coach:"Коуч",services:"Ресурсы",profile:"Профиль"},
+  en:{chats:"Chats",business:"Goals",tests:"Tests",practice:"Academy",coach:"Coach",services:"Resources",profile:"Profile"},
+  es:{chats:"Chats",business:"Metas",tests:"Tests",practice:"Academia",coach:"Coach",services:"Recursos",profile:"Perfil"},
 } as const;
 
 /** Exactly one screenshot-1 inspired fixed dock on app journeys, for guests and accounts.
@@ -173,8 +173,8 @@ export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: Pu
         aria-label={ariaLabel} aria-current={active === id ? "page" : undefined}
         onClick={event => {
           // Keep public tabs in an installed iPhone app's current document.
-          // Tests and Profile retain their separate private CSP reload.
-          if (!["mytube", "business", "practice", "coach", "services"].includes(id) ||
+          // Chats, Tests and Profile retain existing document/CSP handling.
+          if (!["business", "practice", "coach", "services"].includes(id) ||
               event.defaultPrevented || event.button !== 0 || event.metaKey ||
               event.ctrlKey || event.shiftKey || event.altKey) return;
           const standalone = window.matchMedia?.("(display-mode: standalone)")?.matches ||

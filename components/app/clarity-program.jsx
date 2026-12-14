@@ -143,8 +143,8 @@ function useProgramStart(locale,program){
  const gate=useGooglePageAction({locale:lang,continuation:programContinuation(program),kind:'program',check:'bootstrap?view=portrait',
   onAuthorized:({coachId},boot)=>{
    if(program==='clarity'&&coachId)stageCoachCourseChoice(program,coachId,boot.account.id)
-   const destination=program==='self-discovery-v13'?pageAuthReturnPath(window.location.href,programContinuation(program),lang)||programDaybookPath(lang,program):programDaybookPath(lang,program)
-   window.location.assign(boot.account.onboardingState==='active'?destination:programOnboardingPath(lang,program))
+   const destination=['self-discovery-v13','business-efficiency'].includes(program)?pageAuthReturnPath(window.location.href,programContinuation(program),lang)||programDaybookPath(lang,program):programDaybookPath(lang,program)
+   window.location.assign(boot.account.onboardingState==='active'?destination:programOnboardingPath(lang,program,destination))
   }})
  return {lang,t,busy:gate.busy,error:gate.error&&!gate.open,begin:(coachId=null)=>gate.begin({coachId}),
   join:gate.open?<ReikiJoinDialog mode="coach" locale={lang} busy={gate.busy} error={gate.error?t.authError:''} onGoogle={()=>void gate.signIn()} onDismiss={gate.dismiss}/>:null}

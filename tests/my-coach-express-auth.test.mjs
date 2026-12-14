@@ -32,7 +32,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  // Normal OAuth return retains the greeting; the explicit bound direct entry
  // skips presentation only, retaining account, course and fresh voice-consent gates.
  const choose=greeting.slice(greeting.indexOf(' function chooseSession('),greeting.indexOf(' function showTopics('))
- assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
+ assert.match(choose,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(choose,/if\(courseRunId&&!accountSaving\)return/)
  assert.match(choose,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
  assert.match(choose,/const entry=selectedEntry\|\|[\s\S]*?resolvePrimaryCoachEntry\([\s\S]*?if\(entry.kind==='resume'&&onResumeSession\)[\s\S]*?if\(courseRunId&&!entry.boundStart\)return[\s\S]*?onStart\?\.\(\{kind,courseSessionId:id/)
@@ -48,13 +48,13 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  assert.match(greeting,/window.history.replaceState\(window.history.state,'',url.pathname\+url.search\+url.hash\)/)
  assert.doesNotMatch(gate,/signInAnonymously|SUPABASE_SERVICE_ROLE_KEY|localStorage/)
 })
-test('generic Talk and card controls pin the ordinary session, and My Plan keeps its course destination', () => {
+test('generic Talk, card controls and My Plan preserve the public presentation format and exact bound course destination', () => {
  const catalog=read('components/my-coach-catalog.jsx'), gate=read('components/my-coach-express-start.jsx')
- assert.ok(catalog.includes('const startHref = introductoryCoachHref(selectedHref)'))
+ assert.ok(catalog.includes('const startHref = coachPresentationHref(introductoryCoachHref(selectedHref),presentationFormat)'))
  assert.match(catalog, /className=\{heroStyles.talkButton\} href=\{startHref\}/)
  assert.match(catalog, /className=\{styles.primary\} href=\{startHref\}/)
- assert.match(catalog, /className=\{styles.cardButton\}\s+href=\{introductoryCoachHref\(withCourse\(coachSessionHref\(lang, persona.id,/)
- assert.match(catalog, /href=\{selectedHref\}><Leaf[^\n]+hw.plan/)
+ assert.match(catalog, /className=\{styles.cardButton\}\s+href=\{coachPresentationHref\(introductoryCoachHref\(withCourse\(coachSessionHref\(lang, persona.id,/)
+ assert.match(catalog, /href=\{coachPresentationHref\(selectedHref,presentationFormat\)\}><Leaf[^\n]+hw.plan/)
  assert.ok(gate.includes("href||introductoryCoachHref(coachSessionHref(lang,'mira'))"))
 })
 
@@ -63,7 +63,7 @@ test('direct Express entry skips only presentation and preserves account, course
  const predicate=greeting.match(/const directCoaching=(Boolean\([^\n]+\))/)?.[1]
  assert.ok(predicate,'read the actual bound-entry predicate')
  const direct=Function('scope','with(scope){return '+predicate+'}')
- const route={clarityDay:1,courseRunId:'run-1',goalTopic:null,businessRunId:null,initialBusinessCourseId:null,query:new URLSearchParams('entry=express-coaching')}
+ const route={modularScenario:null,clarityDay:1,courseRunId:'run-1',goalTopic:null,businessRunId:null,initialBusinessCourseId:null,query:new URLSearchParams('entry=express-coaching')}
  assert.equal(direct(route),true)
  for(const blocked of [{clarityDay:null},{courseRunId:null},{goalTopic:{id:'topic'}},{businessRunId:'business-1'},{initialBusinessCourseId:'business_day_1'},{query:new URLSearchParams()}]){
   assert.equal(direct({...route,...blocked}),false)
@@ -88,6 +88,38 @@ test('direct Express entry skips only presentation and preserves account, course
   }
   assert.deepEqual(attempt({}, {}, {kind:'new',boundStart:false}),[])
   assert.deepEqual(attempt({}, {}, {kind:'new',boundStart:true},'clarity_day_2'),[])
+  const moduleId='module_fixture_program_first_v2'
+  const moduleScope={clarityDay:null,courseRunId:null,selectedTopic:moduleId,directCoaching:false,standardScenarioTopic:id=>id===moduleId?{id}:null}
+  const select=(extra={},options={autoEnterModule:true})=>attempt({...moduleScope,...extra},options,{kind:'new'},moduleId)
+  assert.deepEqual(select({},{}),[])
+  assert.deepEqual(select({standardScenarioTopic:()=>null}),[])
+  assert.deepEqual(select({entryPending:true}),[])
+  assert.deepEqual(select({accountSaving:false}),['authorize'])
+  assert.deepEqual(select({courseRunId:'other'}),[])
+  const opened=[]
+  const withOtherDraft={savedSessions:[{courseSessionId:'introductory'}],resumeControl:true,
+   setResumePickerOpen:value=>opened.push(value),setAudioActive:()=>{},setPhase:()=>{},onStart:()=> 'pending'}
+  select(withOtherDraft)
+  assert.deepEqual(opened,[],'pending confirmation owns input even if another lesson was saved')
+  attempt({...moduleScope,...withOtherDraft},{autoEnterModule:true},{kind:'choose'},moduleId)
+  assert.deepEqual(opened,[true],'an explicit draft chooser remains available')
+  const moduleStart=select()[0]
+  assert.equal(moduleStart.courseSessionId,moduleId)
+  assert.equal(moduleStart.autoEnterModule,true)
+  assert.equal(moduleStart.startVoice,false)
+  assert.equal(moduleStart.liveConsent,false)
+  // The portrait exception requires the actual fresh prepared Life entry,
+  // not a URL, another format, or an unauthenticated consent flag.
+  const lifeEntry={kind:'new'}
+  const lifeScope={clarityDay:null,courseRunId:null,directCoaching:false,quickLanding:true,primaryDisabled:false,quickEntry:{id:'life-coaching'},mainEntry:lifeEntry}
+  const life=(extra={},options={portraitLife:true,startVoice:true},entry=lifeEntry)=>attempt({...lifeScope,...extra},options,entry)
+  const live=life()[0]
+  assert.equal(live.courseSessionId,'clarity_day_1')
+  assert.equal(live.startVoice,true)
+  assert.equal(live.liveConsent,true)
+  for(const blocked of [{accountSaving:false},{readyForLive:false},{primaryDisabled:true},{quickLanding:false},{quickEntry:{id:'express-relax'}},{selectedTopic:'clarity_day_2'},{mainEntry:{kind:'resume'}},{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}])assert.deepEqual(life(blocked),[])
+  assert.deepEqual(life({}, {portraitLife:true,startVoice:false}),[])
+  assert.deepEqual(life({}, {portraitLife:true,startVoice:true},{kind:'new'}),[])
   const quiet=attempt()[0]
   assert.equal(quiet.accountId,'owner-1');assert.equal(quiet.courseRunId,'run-1')
   assert.equal(quiet.startVoice,false);assert.equal(quiet.liveConsent,false)
@@ -95,6 +127,18 @@ test('direct Express entry skips only presentation and preserves account, course
   assert.equal(attempt({readyForLive:false}, {startVoice:true})[0].liveConsent,false)
   assert.equal(attempt({selectedTopic:'clarity_day_2'}, {startVoice:true})[0].liveConsent,false)
  }
+})
+
+test('a saved-session dialog cannot keep the recovery panel inert',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx'),live=read('components/my-coach-live-dialogue.jsx')
+ assert.match(live,/<MyCoachGreetingGate [^>]*entryRecoveryVisible=\{entryRecoveryVisible\}/)
+ const condition=greeting.match(/\{(resumePickerOpen[^{}]+)&&<dialog ref=\{resumePanel\}/)?.[1]
+ assert.ok(condition)
+ const mounted=Function('resumePickerOpen','entryRecoveryVisible','resumeControl','return '+condition)
+ assert.equal(mounted(true,false,true),true)
+ assert.equal(mounted(true,true,true),false)
+ assert.equal(mounted(true,false,false),false)
+ assert.ok(greeting.includes('if(entryRecoveryVisible){setResumePickerOpen(false);return}'))
 })
 
 test('coach auth reuses verified status and Google PKCE, and returns to the exact first-party source',()=>{

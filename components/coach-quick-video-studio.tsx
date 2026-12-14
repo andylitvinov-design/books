@@ -5,7 +5,8 @@ import {runOwnerQuickVideoAction,readOwnerQuickVideoAction} from "@/app/admin/vi
 
 type Locale="ru"|"en"|"es";
 type Model="wan-animate"|"wan-motion"|"kling-turbo";
-type Catalog={portraits:{id:string;path:string}[];references:{id:string;path:string;duration:number}[]};
+type Intent="MOTION_TRANSFER"|"CHARACTER_REPLACE"|"CINEMATIC_ACTION"|"CINEMATIC_REACTION"|"CAMERA_MOTION";
+type Catalog={portraits:{id:string;path:string;identitySha256?:string|null}[];references:{id:string;path:string;duration:number}[]};
 type Ready={wanConfigured:boolean;klingConfigured:boolean;wanEnabled:boolean;klingEnabled:boolean};
 type Job={model:Model;requestId:string;id?:string;state:string};
 const storageKey="hh-owner-quick-video-job-v1";
@@ -28,6 +29,7 @@ function restoredJob():Job|null{
 export function CoachQuickVideoStudio({locale,catalog,ready}:{locale:Locale;catalog:Catalog;ready:Ready}){
  const t=labels[locale];
  const [model,setModel]=useState<Model>("wan-motion");
+ const [shotIntent,setShotIntent]=useState<Intent>("MOTION_TRANSFER");
  const [coach,setCoach]=useState(catalog.portraits.some(p=>p.id==="carmen")?"carmen":catalog.portraits[0]?.id||"");
  const [reference,setReference]=useState(catalog.references[0]?.id||"");
  const [prompt,setPrompt]=useState("The same adult coach, natural warm smile, subtle expression and gentle movement, stable portrait framing, no text.");
@@ -36,15 +38,16 @@ export function CoachQuickVideoStudio({locale,catalog,ready}:{locale:Locale;cata
  const [error,setError]=useState(""),[url,setUrl]=useState(""),[recoverId,setRecoverId]=useState("");
  const lock=useRef(false),polls=useRef(0);
  const [poll,setPoll]=useState(false);
- useEffect(()=>{const j=restoredJob();if(j){setJob(j);setModel(j.model)}setLoaded(true)},[]);
+ useEffect(()=>{const j=restoredJob();if(j){setJob(j);setModel(j.model);setShotIntent(j.model==='wan-motion'?'MOTION_TRANSFER':j.model==='wan-animate'?'CHARACTER_REPLACE':'CINEMATIC_ACTION')}setLoaded(true)},[]);
  const portrait=catalog.portraits.find(p=>p.id===coach),ref=catalog.references.find(p=>p.id===reference);
  const isKling=model==="kling-turbo";
  const available=isKling?ready.klingEnabled:ready.wanEnabled;
  const configured=isKling?ready.klingConfigured:ready.wanConfigured;
  const estimate=(!isKling&&ref)?Math.round(ref.duration*(model==="wan-motion"?12:18)):null;
- const valid=Boolean(portrait&&(isKling?/\.(png|jpe?g)$/.test(portrait.path)&&prompt.trim().length>=12:ref));
+ const identityReady=Boolean(portrait?.identitySha256);
+ const valid=Boolean(identityReady&&portrait&&(isKling?/\.(png|jpe?g)$/.test(portrait.path)&&prompt.trim().length>=12:ref));
  function saveJob(j:Job){persist(j);setJob(j)}
- function changeModel(m:Model){setModel(m);setPaid(false);setRights(false);}
+ function changeModel(m:Model){setModel(m);setShotIntent(m==="wan-motion"?"MOTION_TRANSFER":m==="wan-animate"?"CHARACTER_REPLACE":"CINEMATIC_ACTION");setPaid(false);setRights(false);}
  async function start(){
   if(lock.current||job||!loaded||!available||!valid||!rights||!paid)return;
   lock.current=true;setBusy(true);setError("");setUrl("");setAck(false);
@@ -53,7 +56,7 @@ export function CoachQuickVideoStudio({locale,catalog,ready}:{locale:Locale;cata
   // Preserve the request before crossing the network; reload never resubmits.
   saveJob(j);setPaid(false);
   try{
-   const r=await runOwnerQuickVideoAction({model,coach,reference,prompt,requestId,rightsApproved:true,paidApproved:true,estimateCents:estimate});
+   const r=await runOwnerQuickVideoAction({model,shotIntent,coach,reference,prompt,requestId,rightsApproved:true,paidApproved:true,estimateCents:estimate});
    if(r.ok&&r.result){saveJob({...j,id:r.result.id,state:r.result.state});polls.current=0;setPoll(isPending(r.result.state));}
    else {setError(r.error||"provider_uncertain");saveJob({...j,state:r.mayHaveSubmitted?"unknown":"not_submitted"});}
   }catch{setError("provider_uncertain");saveJob({...j,state:"unknown"});}
@@ -101,8 +104,12 @@ export function CoachQuickVideoStudio({locale,catalog,ready}:{locale:Locale;cata
    <label>{t.mode}<select value={model} onChange={e=>changeModel(e.target.value as Model)} style={{width:"100%"}}>
     <option value="wan-motion">Wan Motion — {t.motion}</option><option value="wan-animate">Wan 2.2 Animate — {t.animate}</option><option value="kling-turbo">Kling 2.5 Turbo — {t.kling}</option>
    </select></label>
+   <label>{locale==="ru"?"Задача сцены":locale==="es"?"Intención de escena":"Scene intent"}<select value={shotIntent} onChange={e=>{setShotIntent(e.target.value as Intent);setPaid(false);setRights(false)}} style={{width:"100%"}}>
+    {isKling?<><option value="CINEMATIC_ACTION">{locale==="ru"?"Действие":locale==="es"?"Acción":"Cinematic action"}</option><option value="CINEMATIC_REACTION">{locale==="ru"?"Реакция":locale==="es"?"Reacción":"Cinematic reaction"}</option><option value="CAMERA_MOTION">{locale==="ru"?"Движение камеры":locale==="es"?"Movimiento de cámara":"Camera motion"}</option></>:<option value={model==="wan-motion"?"MOTION_TRANSFER":"CHARACTER_REPLACE"}>{model==="wan-motion"?t.motion:t.animate}</option>}
+   </select></label>
    <label>{t.coach}<select value={coach} onChange={e=>{setCoach(e.target.value);setPaid(false);setRights(false)}} style={{width:"100%"}}>{catalog.portraits.map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select></label>
    {portrait?<Image src={portrait.path} alt={coach} width={100} height={140} unoptimized style={{objectFit:"contain",maxWidth:"100%",height:"auto"}}/>:<p>{t.empty}</p>}
+   {portrait&&!identityReady&&<p role="status">{locale==="ru"?"VID-001: исходный эталон лица не подтверждён; платный запуск заблокирован.":locale==="es"?"VID-001: identidad original sin verificar; generación bloqueada.":"VID-001: original identity not verified; paid render blocked."}</p>}
    {isKling?<label>{t.prompt}<textarea value={prompt} maxLength={2500} rows={3} onChange={e=>{setPrompt(e.target.value);setPaid(false)}} style={{width:"100%"}}/></label>:<label>{t.reference}<select value={reference} onChange={e=>{setReference(e.target.value);setPaid(false);setRights(false)}} style={{width:"100%"}}>{catalog.references.map(r=><option key={r.id} value={r.id}>{r.id} · {r.duration.toFixed(2)} s</option>)}</select></label>}
    <p><strong>{t.estimate}: {estimate===null?t.tariff:"~$"+(estimate/100).toFixed(2)+" USD"}</strong><br/>{t.planning}</p>
    <p role="status">{!configured?t.missing:available?t.ready:t.disabled}</p>

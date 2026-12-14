@@ -1,3 +1,4 @@
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ANALYSIS_WA_CONSENT,analysisWaConsentLocale,analysisWaConsentUrl,analysisDrawingReference,analysisWaContinuationEnabled} from '../lib/coaching/express-analysis-messenger.mjs'
@@ -128,7 +129,7 @@ test('provider reads are outside the database transaction and precede original i
 test('protocol Telegram locator is exact, authenticated on website, expiring and never carries answers',async()=>{
  const {createAnalysisProtocolToken,readAnalysisProtocolToken,analysisProtocolPath,analysisProtocolTelegramRequest,analysisProtocolTelegramReply}=await import('../lib/coaching/express-analysis-protocol-link.mjs')
  const key=Buffer.alloc(32,7),now=1796430000000
- for(const locale of ['ru','en','es'])for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie']){
+ for(const locale of ['ru','en','es'])for(const personaId of PUBLIC_COACH_PERSONA_IDS){
   const scope={attemptId:'11111111-1111-4111-8111-111111111111',revision:3,locale,personaId}
   const token=createAnalysisProtocolToken(scope,key,now)
   assert.match(token,/^eap1_[A-Za-z0-9_-]{51}$/)

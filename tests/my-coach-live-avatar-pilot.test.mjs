@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {pilotPublicStatus,simliPresetForRole,simliTokenBody,sequencerStartBody,LIVE_AVATAR_PRODUCT} from '../lib/coaching/live-avatar-pilot.mjs'
 import {startOwnerAvatarPilot,endOwnerSequencerPilot,checkSequencerPrepared} from '../lib/coaching/live-avatar-pilot-server.mjs'
 import {connectSimliAvatar,connectSequencerAvatar,avatarSamplePcm16} from '../lib/coaching/live-avatar-renderers.mjs'
@@ -32,6 +33,78 @@ test('Simli adapter clears buffer and ends once',async()=>{
   const adapter=await connectSimliAvatar({sdk:{SimliClient:Client,LogLevel:{ERROR:1}},sessionToken:'synthetic',video:{},audio:{}})
   adapter.sendPcm16(new Uint8Array(2));adapter.interrupt();await adapter.stop();await adapter.stop()
   assert.deepEqual(calls,['start','pcm','interrupt','stop'])
+})
+class InlineVideo extends EventTarget{
+  #muted=false
+  get muted(){return this.#muted}
+  set muted(value){this.#muted=value}
+  paused=true
+  readyState=0
+  playCalls=0
+  async play(){
+    this.playCalls++
+    assert.equal(this.muted,true)
+    this.paused=false
+    this.dispatchEvent(new Event('playing'))
+  }
+}
+
+test('Simli starts muted inline playback before the SDK waits for its first frame',async()=>{
+  const video=new InlineVideo(),audio=new InlineVideo()
+  const controller=new AbortController()
+  let releaseFirstFrame,rejectFirstFrame
+  const firstFrame=new Promise((resolve,reject)=>{releaseFirstFrame=resolve;rejectFirstFrame=reject})
+  class Client{
+    start(){
+      video.addEventListener('playing',releaseFirstFrame,{once:true})
+      return firstFrame
+    }
+    async stop(){rejectFirstFrame(Error('SDK stopped'))}
+  }
+  const connecting=connectSimliAvatar({sdk:{SimliClient:Client,LogLevel:{ERROR:1}},sessionToken:'synthetic',video,audio,silentOutput:true,signal:controller.signal})
+  try{
+    video.readyState=1
+    video.dispatchEvent(new Event('loadedmetadata'))
+    await Promise.resolve()
+    assert.equal(video.playCalls,1)
+    const renderer=await connecting
+    video.paused=true
+    video.dispatchEvent(new Event('canplay'))
+    assert.equal(video.playCalls,1,'the startup listener is removed after the first frame')
+    assert.equal(audio.playCalls,0)
+    await renderer.stop()
+  }finally{
+    controller.abort()
+    await connecting.catch(()=>{})
+  }
+})
+
+test('Simli abort removes startup playback listeners even while SDK startup is pending',async()=>{
+  const controller=new AbortController(),video=new InlineVideo(),audio=new InlineVideo()
+  let rejectStart,stops=0
+  class Client{
+    start(){return new Promise((_,reject)=>{rejectStart=reject})}
+    async stop(){stops++;rejectStart(Error('SDK stopped'))}
+  }
+  const connecting=connectSimliAvatar({sdk:{SimliClient:Client,LogLevel:{ERROR:1}},sessionToken:'synthetic',video,audio,silentOutput:true,signal:controller.signal})
+  controller.abort()
+  video.readyState=2
+  video.dispatchEvent(new Event('loadedmetadata'))
+  video.dispatchEvent(new Event('canplay'))
+  await assert.rejects(connecting,/SDK stopped/)
+  assert.equal(video.playCalls,0)
+  assert.equal(stops,1)
+})
+
+test('restoring the portrait after its one allowed connection shows the video has ended',async()=>{
+  const source=readFileSync(new URL('../components/simli-dialogue-pilot.jsx',import.meta.url),'utf8')
+  const start=source.slice(source.indexOf('async function start(fromSession=false)'),source.indexOf('    let settleStart'))
+  const states=[]
+  const build=new Function('available','automatic','onAutoAttempt','report','run','document','video','audio','blocked','consent','target',
+    `${start}\nthrow Error('A second provider start was attempted')\n}\nreturn start`)
+  const attempt=build(true,true,()=>false,state=>states.push(state),{}, {hidden:false},{current:{}},{current:{}},false,false,'coach')
+  await attempt(true)
+  assert.deepEqual(states,['ended'])
 })
 test('Sequencer publishes only synthetic destination, never microphone',async()=>{
   const calls=[],track={stop(){calls.push('track-stop')}}

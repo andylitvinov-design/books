@@ -5,6 +5,7 @@ import {nativeConsentCaptionSpec} from '../lib/coaching/native-consent-caption.m
 import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
@@ -14,13 +15,26 @@ const replies={
  ru:['Окей.','Ну, окей.','Ок.','Ну, ок.','Хорошо.','Ну, хорошо.','Да, окей.','Да, хорошо.','Давайте начнем.','Давайте начнём.','Ну, давайте.'],
  en:['Okay.','OK.','Well, okay.','Well, OK.','All right.','Alright.','Okay, lets start.','Okay, let\'s start.','Okay, let’s start.'],
 }
+const nativeMiniCoachIds=PUBLIC_COACH_PERSONA_IDS.filter(id=>['ru','en'].every(locale=>nativeMiniScenarioSupported(id,locale)))
 const scopes=[]
-for(const coachId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+for(const coachId of nativeMiniCoachIds)for(const locale of ['ru','en']){
  for(const releaseId of coachId==='caesar'?[undefined]:[ACTIVE_EXPRESS_SCENARIO_RELEASE,DEEP_REST_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   scopes.push(nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId:coachId,relaxPreferences:true,compactExpress:true,
    ...(releaseId?{scenarioReleaseId:releaseId}:{})}))
  }
 }
+test('public coach admission alone never creates a compact Mini practice',()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+  if(nativeMiniScenarioSupported(personaId,locale))continue
+  for(const scenarioReleaseId of [undefined,ACTIVE_EXPRESS_SCENARIO_RELEASE,DEEP_REST_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE])
+   assert.throws(()=>nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true,...(scenarioReleaseId?{scenarioReleaseId}:{})}),/NATIVE_REHEARSAL_PROTOCOL_INVALID/)
+ }
+ for(const locale of ['ru','en']){
+  assert.equal(nativeMiniScenarioSupported('caesar',locale),true)
+  assert.equal(nativeMiniScenarioSupported('not-a-coach',locale),false)
+  assert.equal(nativeMiniScenarioSupported('mira',locale,'unknown-release'),false)
+ }
+})
 const label=spec=>[spec.coachId,spec.locale,spec.releaseId??spec.version].join(' / ')
 const field=(spec,id)=>spec.fields.find(row=>row.id===id)
 const readiness=spec=>field(spec,'start_permission')

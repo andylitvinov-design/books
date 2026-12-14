@@ -8,6 +8,8 @@ import * as publicHtmlSnapshotPolicy from '../lib/public-html-snapshot-policy.mj
 import {personalVideoStorageCsp} from '../lib/app/personal-video-storage-csp.mjs'
 import {coachVideoPilotPath,configuredCoachVideoOrigin} from '../lib/coaching/coach-video-sources.mjs'
 import { ownerCaesarDialogueCsp } from '../lib/coaching/owner-caesar-video-csp.mjs'
+import { isExpressAnalysisDocument } from '../lib/coaching/express-analysis-document.mjs'
+import * as carmenDiariesMedia from '../lib/coaching/carmen-diaries-media.mjs'
 import {inspectPersonalVideoFile,personalVideoDuration,validPersonalVideoDuration} from '../lib/app/personal-video-file-contract.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 const server=read('lib/app/personal-videos.js')
@@ -66,6 +68,8 @@ function mediaMiddleware(env){
     './lib/app/personal-video-storage-csp.mjs':{personalVideoStorageCsp},
     './lib/coaching/coach-video-sources.mjs':{coachVideoPilotPath,configuredCoachVideoOrigin:()=>configuredCoachVideoOrigin(env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED||'',env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN||'')},
     './lib/coaching/owner-caesar-video-csp.mjs': { ownerCaesarDialogueCsp },
+    './lib/coaching/express-analysis-document.mjs': { isExpressAnalysisDocument },
+    './lib/coaching/carmen-diaries-media.mjs': carmenDiariesMedia,
     './lib/instant-home-policy.mjs':{instantHomeLocale:()=>null},
   }
   const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env:{HH_PUBLIC_HTML_STATIC_PILOT:'true',...env}},
@@ -290,5 +294,26 @@ test('enabled public coach CDN is media-only and cannot widen private document p
  for(const path of ['/en/app/videos','/ru/client','/admin/videos','/es/my-coach/real/someone','/en/about']){
   const csp=await browserPolicy(middleware,path)
   assert.ok(!Object.values(csp).flat().includes(origin),path)
+ }
+})
+
+test('Carmen diaries grants only the two approved media paths on EN and RU profile documents',async()=>{
+ const middleware=mediaMiddleware({NODE_ENV:'production'})
+ const mediaOrigin='https://carmen-diaries-media.pages.dev'
+ const paths=[
+  mediaOrigin+'/carmen/ep01/ru-018e6a56.mp4',
+  mediaOrigin+'/carmen/ep01/en-3c2d07a8.mp4'
+ ]
+ for(const locale of ['en','ru']){
+  const path='/'+locale+'/my-coach/profile/carmen'
+  const csp=await browserPolicy(middleware,path)
+  assert.deepEqual(csp['media-src'].filter(source=>source.startsWith(mediaOrigin)),paths)
+  for(const [directive,sources] of Object.entries(csp)){
+   if(directive!=='media-src')assert.ok(sources.every(source=>!source.startsWith(mediaOrigin)),directive)
+  }
+ }
+ for(const path of ['/es/my-coach/profile/carmen','/en/my-coach/profile/mira','/en/my-coach','/en/app/videos']){
+  const csp=await browserPolicy(middleware,path)
+  assert.ok(Object.values(csp).flat().every(source=>!source.startsWith(mediaOrigin)),path)
  }
 })

@@ -48,6 +48,20 @@ export async function GET(request){
       try{pushed.reikiHints=await dispatchReikiHints(config)}
       catch{console.error('HH_REIKI_HINTS_DISPATCH_FAILED')}
     }
+    // Reuse the existing protected tick; one due token per invocation, only
+    // after all normal dispatchers and no provider calls until explicitly enabled.
+    if(process.env.VERCEL_ENV==='production'&&process.env.HH_GROWTH_INSTAGRAM_TOKEN_REFRESH_ENABLED==='true'&&Date.now()-started<8000){
+      try{
+        const {createInstagramLoginStore}=await import('@/lib/growth-studio/instagram-login-store.mjs')
+        await createInstagramLoginStore().refreshOne()
+      }catch{console.error('HH_INSTAGRAM_LOGIN_REFRESH_FAILED')}
+    }
+    if(process.env.VERCEL_ENV==='production'&&process.env.HH_COACH_VIDEO_RECOVERY_APPROVED==='true'&&Date.now()-started<10000){
+      try{
+        const {recoverCoachVideoCommerce}=await import('@/lib/app/coach-video-commerce-store')
+        pushed.coachVideo=await recoverCoachVideoCommerce(config,{signal:AbortSignal.timeout(18000)})
+      }catch{console.error('HH_COACH_VIDEO_RECOVERY_FAILED')}
+    }
     return NextResponse.json(pushed,{headers:PRIVATE_HEADERS})
   }catch{
     console.error('HH_DIRECT_PUSH_RECOVERY_FAILED')

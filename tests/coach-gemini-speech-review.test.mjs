@@ -63,7 +63,7 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
   const moduleSource=route.replace(/^import[^\n]*\n/gm,'').replace(/^export const /gm,'const ')
    .replace(/^export \{handle as GET,handle as HEAD,handle as POST\}\s*$/m,'return {GET:handle}')
   const factory=new Function('NextResponse','getAppConfig','requireSameOrigin','requestOrigin','createRequestAuth',
-   'consumeRate','PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfigForBrain','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','process','fetch',moduleSource)
+   'consumeRate','PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfigForBrain','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','standardModuleLiveAvailable','process','fetch',moduleSource)
   const exported=factory(
    {json:(body,{status=200,headers}={})=>({body,status,headers})},
    ()=>config,
@@ -82,7 +82,8 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
    ()=>{calls.push('clarity');return null},
    (request,actualConfig,actualActor)=>{calls.push('training');assert.equal(actualConfig,config);assert.equal(actualActor,actor)
     assert.equal(request.method,'GET');return options.training||{available:false,model:null,reason:'feature_disabled'}},
-   actualActor=>{assert.equal(actualActor,actor);return options.nativeOwner===true},{env},
+   actualActor=>{assert.equal(actualActor,actor);return options.nativeOwner===true},
+   (request,actualConfig,actualActor)=>{calls.push('standard');assert.equal(actualConfig,config);assert.equal(actualActor,actor);assert.equal(request.method,'GET');return options.nativeOwner===true&&options.standardApproved===true},{env},
    ()=>{providerCalls++;throw Error('Capability GET must not contact a provider')})
   assert.equal(typeof exported.GET,'function')
   const response=await exported.GET({method:options.method||'GET',
@@ -111,7 +112,7 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
   assert.equal(response.status,200);assert.equal(response.applied,true)
   assert.equal(response.body.schema,'HH_MY_COACH_ENGINES_V1')
   for(const key of ['speech_review_free','speech_review_ordinary','speech_review_gemini',
-   'gemini_tts_free','gemini_tts_paid','gemini_live_free','live'])assert.equal(response.body[key],false,key)
+   'gemini_tts_free','gemini_tts_paid','gemini_live_free','standard_module_live','live'])assert.equal(response.body[key],false,key)
   assert.equal(response.body.gemini_live_reason,'eligible_training_entry_required')
   assert.equal(response.body.native_free_owner,false)
   assert.deepEqual(response.body.gemini_live_free_training,{available:false,model:null,reason:'feature_disabled'})
@@ -119,7 +120,7 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
   assert.equal(response.body.gemini_free,env.HH_COACHING_BRAIN_ENABLED==='true')
   assert.equal(response.body.gemini_paid,env.HH_COACHING_BRAIN_ENABLED==='true'&&env.HH_MY_COACH_GEMINI_SPEND_APPROVED==='true')
   for(const key of [approved.HH_GEMINI_FREE_API_KEY,approved.HH_GEMINI_PAID_API_KEY])assert.ok(!JSON.stringify(response.body).includes(key))
-  assert.deepEqual(calls,['origin','auth','verified','rate','text:gemini_free','text:gemini_paid','training','clarity'])
+  assert.deepEqual(calls,['origin','auth','verified','rate','text:gemini_free','text:gemini_paid','standard','training','clarity'])
  }
  const training={available:true,model:'gemini-3.1-flash-live-preview',reason:'configured_pending_server_proof'}
  const selected=await probe(stale,{training,nativeOwner:true})
@@ -127,6 +128,11 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
  assert.deepEqual(selected.response.body.gemini_live_free_training,training)
  assert.equal(selected.response.body.gemini_live_free,false)
  assert.equal(selected.response.body.live,false)
+ assert.equal(selected.response.body.standard_module_live,false)
+ const standard=await probe(stale,{nativeOwner:true,standardApproved:true})
+ assert.equal(standard.response.body.standard_module_live,true)
+ assert.equal(standard.response.body.gemini_live_free,false)
+ assert.equal((await probe(stale,{standardApproved:true})).response.body.standard_module_live,false)
  for(const [options,status,code,expectedCalls] of [
   [{badOrigin:true},403,'ORIGIN_NOT_ALLOWED',['origin']],
   [{signedOut:true},401,'SIGN_IN_REQUIRED',['origin','auth','verified']],

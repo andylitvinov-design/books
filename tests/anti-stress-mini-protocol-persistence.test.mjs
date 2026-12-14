@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft,nativeRequiredProtocolFields,nativeVisibleProtocolFields,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
-import {recoverNativeJournalOutbox,createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
+import {browserNativeJournalOutbox,recoverNativeJournalOutbox,createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,flushNativeReviewedScope,clearNativeReviewedSaveSessions,nativeAutoSaveNeutralProtocol,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeProtocolNavigationBlock,nativeRecoveryProtocolPreview,readNativeCheckpoint,nativeReviewedPresentation} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
-import {recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
+import {createNativeDraftRecorder,recheckNativeDraftHistory} from '../lib/coaching/native-draft-journal.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {nativeVerifiedInformationalField} from '../lib/coaching/native-verified-promotion.mjs'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
-import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClaritySupported} from '../lib/coaching/native-attuned-clarity.mjs'
 import './native-resume-voice-choice.test.mjs'
 import './native-protocol-client-review.test.mjs'
 import './native-coach-input-gate.test.mjs'
@@ -73,6 +74,10 @@ test('lost native write and readback responses time out and retry the same exact
 
 test('native autosave retries transient failures automatically with a bounded budget for all coaches and RU/EN',async()=>{
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+  if(!nativeMiniScenarioSupported(personaId,locale)){
+   assert.throws(()=>fixture(locale,personaId),/NATIVE_REHEARSAL_PROTOCOL_INVALID/)
+   continue
+  }
   const f=fixture(locale,personaId),clock=manualTimers(),writes=[]
   let online=false,remote=null
   const fetcher=async(_path,body,method)=>{
@@ -172,15 +177,17 @@ test('native rate-limit retries remain bounded and closing the account cancels t
    assert.deepEqual(clock.delays(),[60000]);clock.run(60000);await settle()
   }
   assert.equal(calls,4)
+  assert.equal(controller.setElapsed(f.snapshot,20),true)
   assert.equal(await controller.flush(),false,'the last 429 still enforces its own cooldown')
   assert.equal(calls,4)
   clock.run(60000);await settle()
   assert.equal(calls,4,'the final cooldown expiry cannot send a fourth automatic retry')
   assert.deepEqual(clock.delays(),[])
-  assert.equal(f.records.size,1)
+  assert.equal(f.records.size,2)
+  assert.equal(controller.status().state,'error','the user can retry after the final cooldown')
   online=true
   assert.equal(await controller.flush(),true)
-  assert.equal(controller.status().revision,1)
+  assert.equal(controller.status().revision,2);assert.equal(controller.status().savedElapsed,20)
   assert.equal(f.records.size,0)
   controller.close()
  }
@@ -410,8 +417,42 @@ test('restored protocol view keeps the runtime writer, pinned edition and origin
  const editions=await import('../lib/coaching/express-scenario-releases.mjs')
  const clarity=await import('../lib/coaching/native-attuned-clarity.mjs')
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
-const expression=source.slice(source.indexOf(' const waitLabel='),source.indexOf(' // Only a genuinely ended canonical seven-lesson'))+'\nspec'
-const presentation=(runtime,snapshot,personaId,closedDraftReview=null)=>vm.runInNewContext(expression,{...protocol,...saved,...clarity,ru:runtime.locale==='ru',t:{},ids:[runtime.courseSessionId],topic:runtime.courseSessionId,program:runtime.program,locale:runtime.locale,personaId,mini:runtime.mode==='relax-preferences',sampleProtocol:snapshot,closedDraftReview,accountId:owner,useMemo:f=>f()})
+const start=source.indexOf(' const activeExpressRelease='),end=source.indexOf(' const nextLessonCoachId=',start)
+assert.ok(start>=0&&end>start,'native protocol selection must precede completion navigation')
+const expression=source.slice(start,end)+'\nspec'
+const presentation=(runtime,snapshot,personaId,closedDraftReview=null)=>vm.runInNewContext(expression,{...protocol,...saved,...clarity,...editions,ru:runtime.locale==='ru',t:{},ids:[runtime.courseSessionId],topic:runtime.courseSessionId,program:runtime.program,locale:runtime.locale,personaId,mini:runtime.mode==='relax-preferences',sampleProtocol:snapshot,closedDraftReview,accountId:owner,useMemo:f=>f()})
+for(const locale of ['ru','en']){
+ const personaId='caesar'
+ const legacy=protocol.nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{personaId,compactExpress:true,relaxPreferences:true})
+ const runtime=presentation(legacy,null,personaId)
+ assert.equal(runtime.releaseId,editions.FRESH_EXPRESS_SCENARIO_RELEASE)
+ assert.equal(runtime.protocolSessionId,'express_relax_caesar')
+ assert.equal(runtime.voicePlan.durationSeconds,300)
+ const attunedScope={sessionId:id,attemptId:'caesar-fresh',revision:1,releaseId:runtime.releaseId,coachId:personaId,locale,readinessVerified:true}
+ const capture=protocol.createNativeRehearsalCapture(id,runtime,{attunedScope})
+ assert.ok(capture.startCue().realtimeInput.text.includes(runtime.fields[0].question))
+ capture.noteAudio();capture.playbackStart()
+ capture.observe({outputTranscription:{text:runtime.fields[0].question},turnComplete:true},100)
+ capture.playbackEnd()
+ const shot=capture.observe({inputTranscription:{text:locale==='ru'?'устал':'tired',finished:true},turnComplete:true},200,{humanSpeech:true})
+ const ui=presentation(runtime,shot,personaId)
+ assert.equal(ui.releaseId,runtime.releaseId)
+ assert.equal(protocol.nativeRehearsalStageRail(ui,shot).recorded,1)
+ const cfg={sessionId:id,accountId:owner,spec:runtime,...opts,save:async d=>({...d,revision:d.revision+1})}
+ try{
+  const writer=saved.nativeReviewedSaveSession({...cfg,create:()=>saved.createNativeReviewedAutosave(cfg)})
+  assert.ok(writer.setEntryCheck(shot,{action:'new',source:'automatic'}))
+  assert.ok(writer.approveMany(shot,shot.rows))
+  assert.ok(await writer.flush())
+  const panel=saved.nativeReviewedSaveSession({...cfg,spec:ui,create:()=>assert.fail('expected the existing Caesar protocol writer')})
+  assert.equal(panel,writer)
+  assert.deepEqual(panel.status().saved,shot.rows)
+ }finally{saved.clearNativeReviewedSaveSessions(owner)}
+ const historical=presentation(runtime,protocol.createNativeRehearsalCapture(id,legacy).snapshot(),personaId)
+ assert.equal(historical.protocolSessionId,'anti_stress_mini_caesar')
+ assert.equal(historical.voicePlan.durationSeconds,180)
+ assert.equal(historical.releaseId,undefined)
+}
 for(const coachId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en'])for(const edition of [editions.ACTIVE_EXPRESS_SCENARIO_RELEASE,editions.PREVIOUS_EXPRESS_SCENARIO_RELEASE,undefined]){
  const owner=coachId+locale+String(edition)
  const options={personaId:coachId,compactExpress:true,relaxPreferences:true}
@@ -456,7 +497,7 @@ test('verified informational promotion requires exact saved raw evidence and nev
   const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec,...opts,save:async draft=>(note={...draft,revision:draft.revision+1})})
   assert.equal(controller.setEntryCheck(base,{action:'new',source:'automatic'}),true)
   assert.equal(await controller.flush(),true)
-  const applied=new Map(),raw={state:'saved',fullyRetained:true,eventCount:4,recheck:{events:4,rows:[row,gate],fieldEvidence:{[row.fieldId]:{sequence:3},[gate.fieldId]:{sequence:1}},attempts:[{fieldId:row.fieldId,sequence:3,state:'candidate',settled:true},{fieldId:gate.fieldId,sequence:1,state:'candidate',settled:true}]}}
+  const applied=new Map(),raw={state:'saved',fullyRetained:true,eventCount:4,recheck:{scope:recheckNativeDraftHistory(id,spec,[]).scope,events:4,rows:[row,gate],fieldEvidence:{[row.fieldId]:{sequence:3},[gate.fieldId]:{sequence:1}},attempts:[{fieldId:row.fieldId,sequence:3,state:'candidate',settled:true},{fieldId:gate.fieldId,sequence:1,state:'candidate',settled:true}]}}
   assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,true,{...raw,state:'pending'},applied),true)
   assert.equal(controller.status().reviewed.length,0)
   assert.equal(nativeAutoSaveVerifiedProtocol(spec,snapshot,controller,false,raw,applied),true)
@@ -465,7 +506,7 @@ test('verified informational promotion requires exact saved raw evidence and nev
   assert.equal(await controller.flush(),true)
   assert.deepEqual(controller.status().saved,[row])
   const corrected={...row,value:field.options[1].value},next={...base,rows:[corrected]}
-  const later={...raw,eventCount:6,recheck:{events:6,rows:[corrected],fieldEvidence:{[row.fieldId]:{sequence:5}},attempts:[{fieldId:row.fieldId,sequence:5,state:'candidate',settled:true}]}}
+  const later={...raw,eventCount:6,recheck:{scope:raw.recheck.scope,events:6,rows:[corrected],fieldEvidence:{[row.fieldId]:{sequence:5}},attempts:[{fieldId:row.fieldId,sequence:5,state:'candidate',settled:true}]}}
   assert.equal(nativeAutoSaveVerifiedProtocol(spec,next,controller,true,later,applied),true)
   assert.equal(await controller.flush(),true)
   assert.deepEqual(controller.status().saved,[corrected])
@@ -479,19 +520,26 @@ test('verified informational promotion requires exact saved raw evidence and nev
  }
 })
 
-function acknowledgedRaw(spec,events){
+function acknowledgedRaw(spec,events,history=null){
  const meta=normalizeNativeDraft({schema:'HH_NATIVE_DRAFT_V1',sessionId:id,program:spec.program,courseSessionId:spec.courseSessionId,
   coachId:spec.activeCoachId??spec.coachId??spec.resumeCoachId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId??null,chunkIndex:0,
   events:events.map((event,index)=>({sequence:index+1,atMs:Date.parse('2026-12-08T12:00:00Z')+index,...event}))})
  const entry={id:other,revision:1,kind:'note',goalId:null,locale:spec.locale,...opts,tags:['native-draft-v1',id],nativeDraft:meta,text:renderNativeDraft(meta)}
+ history?.push(entry)
  return {state:'saved',fullyRetained:true,eventCount:events.length,recheck:recheckNativeDraftHistory(id,spec,[entry])}
 }
 
 test('all native coaches save the same reviewed wording from live capture through acknowledged raw to the canonical protocol',async()=>{
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const program of ['clarity','anti-stress']){
-  const spec=program==='clarity'
+  const build=()=>program==='clarity'
    ?nativeRehearsalProtocolSpec(program,'clarity_day_1',locale,{personaId,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION})
    :nativeRuntimeScenarioSpec(program,'anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const supported=program==='clarity'?nativeAttunedClaritySupported(program,'clarity_day_1',personaId,locale,NATIVE_ATTUNED_CLARITY_EDITION):nativeMiniScenarioSupported(personaId,locale)
+  if(!supported){
+   assert.throws(build,program==='clarity'?/NATIVE_ATTUNED_CLARITY_INVALID/:/NATIVE_REHEARSAL_PROTOCOL_INVALID/)
+   continue
+  }
+  const spec=build()
   const field=spec.fields.find(value=>value.id===(program==='clarity'?'situation':'opening_preference'))
   const question=program==='clarity'?(locale==='ru'?'Какую часть этой темы можно рассмотреть подробнее?':'What part of this topic could we explore in more detail?'):
    (locale==='ru'?'Как вы себя сейчас чувствуете?':'How are you feeling right now?')
@@ -543,6 +591,53 @@ async function automaticFixture(){
  const promote=(events,rows=[row(0)],rawPatch={})=>nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows},controller,true,{...acknowledgedRaw(f.spec,events),...rawPatch},applied)
  return {...f,controller,applied,row,turn,promote,writes,note:()=>note,holdNext:()=>{hold=deferred();return hold}}
 }
+
+test('resuming preserves a declined candidate in the draft without automatically approving it',async()=>{
+ const f=await automaticFixture(),history=[],initial=f.turn(0)
+ const raw=acknowledgedRaw(f.spec,initial,history),row=f.row(0)
+ assert.equal(f.controller.exclude({...f.snapshot,rows:[row]},row.fieldId,row.value,row.status),true)
+ assert.equal(f.promote(initial),true)
+ assert.equal(await f.controller.flush(),true)
+ const restored=f.note()
+ f.controller.close()
+ const recorder=createNativeDraftRecorder({accountId:owner,sessionId:id,spec:f.spec,history,...opts})
+ const controller=createNativeReviewedAutosave({accountId:owner,sessionId:id,spec:f.spec,restored,...opts,
+  save:async draft=>({...draft,revision:draft.revision+1})})
+ assert.deepEqual(recorder.state().recheck.rows,raw.recheck.rows)
+ assert.equal(recorder.state().historicalEventCount,initial.length)
+ assert.ok(controller.status().savedEntryCheck)
+ const save=(state,rows)=>nativeAutoSaveVerifiedProtocol(f.spec,{...f.snapshot,rows},controller,true,state,new Map())
+ assert.equal(save(recorder.state(),[row]),true)
+ assert.equal(await controller.flush(),true)
+ assert.deepEqual(controller.status().saved,[])
+ const next=acknowledgedRaw(f.spec,[...initial,...f.turn(1)])
+ assert.equal(save({...next,historicalEventCount:recorder.state().historicalEventCount},[f.row(1)]),true)
+ assert.equal(await controller.flush(),true)
+ assert.deepEqual(controller.status().saved,[f.row(1)])
+ controller.close()
+})
+
+test('a late recheck cannot insert or retract an answer in a different session or scenario',async()=>{
+ const f=await automaticFixture(),{controller}=f
+ const first=acknowledgedRaw(f.spec,f.turn(0))
+ const later=acknowledgedRaw(f.spec,[...f.turn(0),{inputRejected:true}])
+ const send=(source,scope)=>nativeAutoSaveVerifiedProtocol(f.spec,f.snapshot,controller,true,
+  {...source,recheck:{...source.recheck,scope}},f.applied)
+ const exact=first.recheck.scope
+ for(const scope of [undefined,...Object.keys(exact).map(k=>({...exact,[k]:k==='sessionId'?other:'mismatched'}))]){
+  assert.equal(send(first,scope),false)
+  assert.equal(send(later,scope),false)
+ }
+ assert.deepEqual(controller.status().reviewed,[])
+ assert.equal(f.promote(f.turn(0)),true)
+ assert.equal(await controller.flush(),true)
+ const writes=f.writes.length
+ assert.equal(send(later,{...exact,sessionId:other}),false)
+ assert.equal(await controller.flush(),true)
+ assert.equal(f.writes.length,writes)
+ assert.deepEqual(controller.status().saved,[f.row(0)])
+ controller.close()
+})
 
 test('acknowledged raw invalidation retracts only automatic information through the existing durable CAS queue',async()=>{
  const f=await automaticFixture(),{controller}=f
@@ -722,4 +817,34 @@ test('Deep Rest readiness to finish is not an automatically approved information
   const field=spec.fields.find(f=>f.id==='practice_followup')
   assert.ok(field);assert.equal(nativeVerifiedInformationalField(spec,field),false)
  }
+})
+
+test('stalled reviewed journal storage times out on open and transaction, closing late handles',async()=>{
+ const original=globalThis.indexedDB
+ try{
+  const outbox=browserNativeJournalOutbox({storageTimeoutMs:5})
+  let opened,closed=0,aborts=0
+  const db={close:()=>closed++,transaction:()=>({objectStore:()=>({index:()=>({getAll:()=>({})})}),abort:()=>aborts++})}
+  globalThis.indexedDB={open:()=>{opened={result:db};return opened}}
+  await assert.rejects(outbox.list('synthetic'),/NATIVE_OUTBOX_STORAGE/)
+  opened.onsuccess();assert.equal(closed,1)
+  globalThis.indexedDB={open:()=>{const r={result:db};queueMicrotask(()=>r.onsuccess());return r}}
+  await assert.rejects(outbox.list('synthetic'),/NATIVE_OUTBOX_STORAGE/)
+  assert.equal(aborts,1);assert.equal(closed,2)
+ }finally{if(original===undefined)delete globalThis.indexedDB;else globalThis.indexedDB=original}
+})
+
+test('offline flush waits for the latest local write even when the first server retry fails immediately',async()=>{
+ const f=fixture(),clock=manualTimers(),later=deferred()
+ const controller=createNativeReviewedAutosave({sessionId:id,accountId:owner,spec:f.spec,...opts,...clock,
+  stage:async draft=>draft.revision===0?{draft}:later.promise,save:async()=>{throw new TypeError('offline')}})
+ controller.setEntryCheck(f.snapshot,{action:'new',source:'automatic'})
+ assert.equal(await controller.flush(),false)
+ controller.setElapsed(f.snapshot,12)
+ let finished=false
+ const saved=controller.flush().then(ok=>{finished=true;return ok})
+ await settle();assert.equal(finished,false);assert.equal(controller.status().locallyStaged,1)
+ later.resolve({operationId:id})
+ assert.equal(await saved,false);assert.equal(controller.status().locallyStaged,2)
+ assert.equal(controller.status().savedElapsed,null);controller.close()
 })

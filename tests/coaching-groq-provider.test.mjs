@@ -1,3 +1,5 @@
+import {standardScenarioTopic} from '../lib/coaching/standard-scenario-public.mjs'
+import {thematicScenarioVersion} from '../lib/coaching/session-blueprint.mjs'
 import './coach-supervisor-groq.test.mjs'
 import test from 'node:test'
 import './coach-semantic-evidence.test.mjs'
@@ -311,8 +313,13 @@ test('every public persona can send its server prompt without raising the client
   const message='I want to organize my work week and make time for breaks.'
   for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['en','ru','es'])for(const courseSessionId of courses){
     const scenario={personaId,locale,courseSessionId,consent:true,turns:[],message}
+    if(standardScenarioTopic(courseSessionId)){
+      assert.throws(()=>normalizeGenerativeCoachInput(scenario),/COACHING_BRAIN_INPUT_INVALID/)
+      scenario.courseScenarioVersion=thematicScenarioVersion(courseSessionId)
+    }
     const text=normalizeGenerativeCoachInput(scenario)
     const voice=normalizeGenerativeCoachInput({...scenario,voiceTurn:true})
+    if(standardScenarioTopic(courseSessionId))assert.equal(voice.input.courseScenarioVersion,scenario.courseScenarioVersion)
     const label=[personaId,locale,courseSessionId].join('/')
     const prompts=conversationalCoachMessages(text.input,text.persona,'grow','goal')
     assert.ok(validGroqCoachingMessages(prompts),label+' '+prompts.map(m=>m.role+':'+m.content.length).join(','))

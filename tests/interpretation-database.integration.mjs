@@ -4,6 +4,7 @@
  */
 import test from 'node:test'
 import { validateNativeV3Release, verifyNativeV3 } from './interpretation-v3-database.cases.mjs'
+import { verifyNativeSdV16 } from './interpretation-sd-v16-database.cases.mjs'
 import { validateNativeV2Release, verifyNativeV2 } from './interpretation-v2-database.cases.mjs'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
@@ -243,9 +244,10 @@ test('C2 approved registry: native PostgreSQL schema, seed, readback, RLS and se
   assert.equal(proof.checks.length,12,'Every historical v1 stage must complete before v2 SQL')
   proof.v2 = await verifyNativeV2({ t, db, root, transaction, v2Release, sourceSnapshot, sourceBefore, recordColumns })
   proof.v3 = await verifyNativeV3({ t, db, root, transaction, v3Release, sourceSnapshot, sourceBefore, recordColumns })
+  proof.sdV16 = await verifyNativeSdV16({t,db,root,transaction,sourceSnapshot,sourceBefore,recordColumns})
   proof.runtimeRegistryMode = 'approved-v3-database'
   proof.databaseParityForRuntimeVersion = proof.v3.status === 'passed'
-  proof.status=proof.checks.length===12 && proof.v2.status==='passed' && proof.v3.status==='passed'?'passed':'failed'
+  proof.status=proof.checks.length===12 && proof.v2.status==='passed' && proof.v3.status==='passed' && proof.sdV16.status==='passed'?'passed':'failed'
   assert.equal(proof.status,'passed','Every native verification stage must complete')
  }catch(error){proof.status='failed';proof.error=error.message;throw error}
  finally{

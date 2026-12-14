@@ -213,7 +213,22 @@ async function verify(browserType, browser, locale, width) {
       const before = await previewAphorisms.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-ideas-aphorism-id")));
       assert.equal(new Set(before).size, 3, label + ": unique on first open");
       await page.reload({ waitUntil: "domcontentloaded" });
+      // Reapply the same real-handler readiness precondition as on the first
+      // navigation. A visible server-rendered card is not proof of hydration.
+      // Keep a single physical tap, then verify its actual committed state.
+      await page.waitForFunction(() => {
+        const card = document.querySelector('[data-tests-coaching-path="temple"]');
+        const key = Object.keys(card || {}).find(name => name.startsWith("__reactProps$"));
+        return Boolean(key && typeof card[key]?.onClick === "function" &&
+          (!document.fonts || document.fonts.status === "loaded"));
+      }, null, { timeout: 30000 });
       await hub.locator('[data-tests-coaching-path="temple"]').tap();
+      await page.waitForFunction(() => {
+        const card = document.querySelector('[data-tests-coaching-path="temple"]');
+        const detail = document.querySelector("#tests-coaching-detail");
+        return card?.getAttribute("aria-expanded") === "true" &&
+          detail?.getAttribute("data-selected-path") === "temple";
+      }, null, { timeout: 10000 });
       await hub.locator("[data-ideas-preview-ready]").waitFor({ state: "visible" });
       const after = await previewAphorisms.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-ideas-aphorism-id")));
       assert.equal(new Set(after).size, 3, label + ": unique after reload");

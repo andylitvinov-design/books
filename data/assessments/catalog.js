@@ -1,4 +1,6 @@
+import {BRS_NATIVE_CATALOG} from './brs-native-v1.mjs'
 import { V14_COMPLETION_CATALOG } from './personality-v14-source-completion.js'
+import {NATIVE_COURSE_COMPLETION_CATALOG} from './native-course-completion-v1.mjs'
 import { IPIP_NEO_FACET_CATALOG } from './ipip-neo120-facets-2026.js'
 import { V13_ADDITIONAL_CATALOG } from './personality-v13-source-additions.js'
 import { HH_SPLIT_V2_KEYS } from './hh-split-reflections-v2.js'
@@ -15,6 +17,7 @@ import { TANTRIC_REFLECTION_CATALOG } from './tantric-reflections-v1.js'
 import { PROFESSIONAL_BATTERY_2026_CATALOG } from './professional-battery-2026.js'
 import { CDC_HEALTHY_DAYS_CATALOG } from './cdc-healthy-days-2026.js'
 import { PROFESSIONAL_BATTERY_2026_B_CATALOG } from './professional-battery-2026-b.js'
+import { CESD_SHORT_CATALOG_ITEM } from './cesd-localized-editions-v1.mjs'
 import { IPIP_BIG_FIVE_50_CATALOG } from './ipip-big-five-50-en-v1.js'
 import { PERSONALITY_TYPE_CATALOG } from './personality-types-original-2026.js'
 import { COMPASSION_CATALOG } from './compassion-2026.js'
@@ -34,6 +37,7 @@ export const MONITORING_AXES = deepFreeze([
 ])
 
 export const MONITORING_CATALOG = deepFreeze([
+  ...NATIVE_COURSE_COMPLETION_CATALOG,
   ...IPIP_FIVE_CATALOG,
   ...IPIP_THREE_CATALOG,
   ...TRAUMA_SCREENING_CATALOG,
@@ -732,6 +736,7 @@ export const MONITORING_CATALOG = deepFreeze([
   ...PROFESSIONAL_BATTERY_2026_CATALOG,
   ...CDC_HEALTHY_DAYS_CATALOG,
   ...PROFESSIONAL_BATTERY_2026_B_CATALOG,
+  CESD_SHORT_CATALOG_ITEM,
   ...IPIP_BIG_FIVE_50_CATALOG,
   ...PERSONALITY_TYPE_CATALOG,
   ...OPEN_PROFESSIONAL_2026_CATALOG,
@@ -742,6 +747,7 @@ export const MONITORING_CATALOG = deepFreeze([
   ...V13_ADDITIONAL_CATALOG,
   ...IPIP_NEO_FACET_CATALOG,
   ...V14_COMPLETION_CATALOG,
+  ...BRS_NATIVE_CATALOG,
   {
     key: 'mspss',
     version: 'v1',
@@ -759,6 +765,7 @@ export const MONITORING_CATALOG = deepFreeze([
     cooldownDays: 14,
     startable: true,
     access: 'account',
+    free: true,
     rightsStatus: 'cleared',
     title: { en: 'Social Support Profile', ru: 'Социальная поддержка · EN', es: 'Perfil de apoyo social · EN' },
     description: {

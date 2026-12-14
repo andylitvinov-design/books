@@ -1,4 +1,6 @@
+import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
+import {observeDirectoryMedia} from '@/lib/public-coach-directory-media.mjs'
 import {ArrowRight} from 'lucide-react'
 import CoachPromotionalPrice from './coach-promotional-price'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
@@ -27,7 +29,21 @@ const copy={
   descriptions:{'express-relax':'Prácticas breves para aliviar el estrés cotidiano.','anti-stress':'Explora la calma y tus recursos.',clarity:'Encuentra claridad y tu próximo paso.',psychosomatics:'Explora la conexión mente-cuerpo.'}}
 }
 
-export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,coachId,onJoin}){
+// Native lazy loading starts several screens ahead on mobile. Reserve the
+// existing slot, but leave the connection to the portrait until this card
+// reaches the viewport. Keep the responsive original for script-free visits.
+function CourseArtwork({source,srcSet}){
+ const slot=useRef(null)
+ const [visible,setVisible]=useState(false)
+ useEffect(()=>{
+  if(visible||!slot.current)return
+  return observeDirectoryMedia(slot.current,()=>setVisible(true),undefined,0)
+ },[visible])
+ const image=<img className={styles.art} src={source} srcSet={srcSet} sizes={srcSet?'300px':undefined} alt="" width={160} height={160} loading="lazy" decoding="async" fetchPriority="low"/>
+ return <span ref={slot} className={styles.art}>{visible?image:<noscript>{image}</noscript>}</span>
+}
+
+export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,coachId,onJoin,preferencesBusy=false}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
  const featured=courses
  if(!featured.length)return null
@@ -40,25 +56,30 @@ export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,co
   <ul className={styles.list}>
    {featured.map(p=>{
     const href=catalogCourseHref(p,coachId)
-    if(!href)return null
+    const status=(coachId&&Object.hasOwn(p.coachStatuses??{},coachId)?p.coachStatuses[coachId]:p.status)||(!href?t.soon:null)
+    const price=coachId&&Object.hasOwn(p.coachPrices??{},coachId)?p.coachPrices[coachId]:p.price
     const title=p.title
     const selectedArt=art[p.artId||p.id]||'messenger-zen-stones.svg'
     const source=selectedArt==='reiki-week-sunrise-approved.webp'?MY_COACH_STATIC_ARTWORK.reikiWeek:'/images/holistic-house/'+selectedArt
     const srcSet=courseCardArtworkSrcSet(source)
     return <li key={p.id} className={styles.card} data-my-coach-featured-course={p.id}>
-     <img className={styles.art} src={source} srcSet={srcSet} sizes={srcSet?'300px':undefined} alt="" width={160} height={160} loading="lazy" decoding="async" fetchPriority="low"/>
+     <CourseArtwork source={source} srcSet={srcSet}/>
      <div className={styles.body}>
       <h3>{title}</h3>
       <p>{p.description}</p>
       <p>{p.sessionSummary}</p>
       {p.variants?.map(v=><p key={v.id}>{v.summary}</p>)}
       <div className={styles.price}>
-       {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang}/>:p.price?<span>{!p.available&&<span className={styles.qualifier}>{t.planned} </span>}{p.price}</span>:t.pending}
-       {p.previewOnly&&<span className={styles.qualifier}>{t.soon}</span>}
+       {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang}/>:price?<span>{!p.available&&<span className={styles.qualifier}>{t.planned} </span>}{price}</span>:href?t.pending:null}
+       {status&&<span className={styles.qualifier} data-my-coach-featured-status>{status}</span>}
+       {!status&&p.previewOnly&&<span className={styles.qualifier}>{t.soon}</span>}
       </div>
       <div className={styles.actions}>
-       <button type="button" className={styles.join} aria-label={t.join+' · '+title} aria-pressed={choice===p.id} data-my-coach-featured-join={p.id} onClick={()=>onJoin(p.id)}>{t.join}</button>
-       <Link className={styles.details} aria-label={t.details+' · '+title} href={href} prefetch={false} data-my-coach-featured-details={p.id}>{t.details}</Link>
+       {!href?<button type="button" className={styles.details} disabled data-my-coach-featured-unavailable>{status||t.soon}</button>:
+        p.selectable===false?<Link className={styles.join} aria-label={(p.practicePreview?t.details:t.join)+' · '+title} href={href} prefetch={false} data-my-coach-featured-direct={p.id}>{p.practicePreview?t.details:t.join}</Link>:<>
+         <button type="button" className={styles.join} aria-label={t.join+' · '+title} aria-pressed={choice===p.id} data-my-coach-featured-join={p.id} disabled={preferencesBusy} onClick={()=>onJoin(p.id)}>{t.join}</button>
+         <Link className={styles.details} aria-label={t.details+' · '+title} href={href} prefetch={false} data-my-coach-featured-details={p.id}>{t.details}</Link>
+        </>}
       </div>
      </div>
     </li>
