@@ -95,3 +95,36 @@ test('specialist completion uses neutral receipt, fixed voice and verified direc
  for(const [channel,event] of [['telegram',tg],['whatsapp',wa]]){assert.equal(specialistRequestEnvelope(channel,event,now).reference,ref);for(const patch of [{analysisDirectPeer:false},{stop:true},{callbackId:'abc'},{photoFileId:'abc'},{sentAt:now-601000},{rawText:msg+' other'}])assert.equal(specialistRequestEnvelope(channel,{...event,...patch},now),null)}
  const panel=read('components/express-analysis-submission-panel.jsx'),hook=read('app/api/app/crm/messenger/webhook/[provider]/route.js'),store=read('lib/crm/messenger-webhook.js'),audio=read('app/api/coaching/intro/[locale]/[coach]/route.js');assert.ok(panel.includes('data-express-analysis-specialist-dialog')&&panel.includes('MyCoachMotionMedia')&&panel.includes('includeTranscript:false')&&panel.includes('window.location.assign(destination)'));assert.ok(hook.includes("processExpressAnalysisSpecialistPrompt('telegram'")&&hook.includes("processExpressAnalysisSpecialistPrompt('whatsapp'"));assert.ok(store.includes('hh_express_analysis_drawing_target_v1')&&store.includes('express-analysis-specialist-event'));assert.ok(audio.includes('specialistRecording?SPECIALIST_COPY[locale].intro')&&audio.includes('specialistRecording||moduleRecording||openingRecording||voiceName'))
 })
+
+
+// Public names must never conflate the personal-analysis intake with goal coaching.
+import {test as publicProductNameTest} from 'node:test'
+import publicProductNameAssert from 'node:assert/strict'
+publicProductNameTest('Basic Interview and Basic Coaching use distinct stable names in RU/EN/ES without changing routes',async()=>{
+ const {coachCourseTitle,coachCourseEntryHref}=await import('../lib/coaching/course-catalog.mjs')
+ const {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_FIELDS,expressAnalysisHref}=await import('../lib/coaching/express-analysis-intake.mjs')
+ const {publicCoachOffers}=await import('../lib/coaching/public-coach-offers.mjs')
+ const {coachCourseMenuEntries}=await import('../lib/coaching/my-coach-course-menu.mjs')
+ const {coachCourseLaunchHref}=await import('../lib/coach-course-launch.mjs')
+ for(const locale of ['ru','en','es']){
+  const offers=publicCoachOffers(locale,{})
+  const basic=offers.find(o=>o.id==='basic-coaching')
+  const menu=coachCourseMenuEntries(locale,'mira',offers)
+  const interview=menu.find(o=>o.id==='express-coaching')
+  const coaching=menu.find(o=>o.id==='life-coaching')
+  publicProductNameAssert.equal(EXPRESS_ANALYSIS_COPY[locale].title,'Basic Interview')
+  publicProductNameAssert.equal(interview.title,'Basic Interview')
+  publicProductNameAssert.equal(interview.href,expressAnalysisHref(locale,'mira'))
+  publicProductNameAssert.equal(interview.href,'/'+locale+'/coaching/intake?express=1&coach=mira')
+  publicProductNameAssert.equal(EXPRESS_ANALYSIS_COPY[locale].questions.length,EXPRESS_ANALYSIS_FIELDS.length)
+  publicProductNameAssert.equal(coachCourseTitle('clarity',locale),'Basic Coaching')
+  publicProductNameAssert.equal(basic.title,'Basic Coaching')
+  publicProductNameAssert.equal(basic.count,1)
+  publicProductNameAssert.equal(basic.durationMinutes,20)
+  publicProductNameAssert.equal(basic.amount,0)
+  publicProductNameAssert.equal(coaching.title,'Basic Coaching')
+  publicProductNameAssert.equal(coaching.href,coachCourseLaunchHref(locale,'basic-coaching','mira'))
+  publicProductNameAssert.equal(coachCourseEntryHref(locale,'clarity','mira'),'/'+locale+'/coaching/sessions?coach=mira&clarityDay=1')
+  publicProductNameAssert.notEqual(coaching.href,interview.href)
+ }
+})
