@@ -216,7 +216,12 @@ for(const browserType of [chromium,webkit]){
     }
     await aiComposer.fill('')
     const directions=root.locator('[data-hh-genie-extra-directions]')
-    if(!await directions.evaluate(el=>el.open))await directions.locator('summary').click()
+    async function openDirections(){
+      await aiComposer.blur()
+      if(!await directions.evaluate(el=>el.open))await directions.locator('summary').press('Enter')
+      await root.locator('[data-hh-genie-extra-directions][open]').waitFor({state:'visible'})
+    }
+    await openDirections()
     await directions.locator('[data-hh-alchemist-topic]').first().click()
     assert.ok((await aiComposer.inputValue()).length>20,key+' topic prepares an editable prompt')
     assert.equal(await root.locator('[data-hh-chat-turn="user"]').count(),0,key+' topic does not submit the prompt')
@@ -242,7 +247,7 @@ for(const browserType of [chromium,webkit]){
     await aiTab.click()
     assert.equal(await aiComposer.inputValue(),'Synthetic unsent AI draft',
       key+' AI draft survives switching folders')
-    if(!await directions.evaluate(el=>el.open))await directions.locator('summary').click()
+    await openDirections()
     const shortcuts=directions.locator('[data-hh-chat-shortcut]')
     const links=await shortcuts.evaluateAll(nodes=>nodes.map(node=>({
       key:node.dataset.hhChatShortcut, href:node.getAttribute('href'),
