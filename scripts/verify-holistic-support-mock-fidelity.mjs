@@ -13,11 +13,17 @@ const output = "artifacts/holistic-support-mock-fidelity";
 await mkdir(output, { recursive: true });
 const evidence = [];
 const photo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL2WQAAAABJRU5ErkJggg==", "base64");
-for (const browserType of [chromium, webkit]) {
+// Bound browser load to two fully isolated pages: all 18 EN/RU/ES cases still run.
+const supportCases = ["ru", "en", "es"].flatMap(locale =>
+  [320, 390, 430].map(width => ({ locale, width })));
+const engines = { chromium, webkit };
+const selectedEngine = process.env.HH_SUPPORT_BROWSER;
+if (selectedEngine && !engines[selectedEngine]) throw new Error("Unsupported browser");
+for (const browserType of selectedEngine ? [engines[selectedEngine]] : [chromium, webkit]) {
   const browser = await browserType.launch({ headless: true });
   try {
-    for (const locale of ["ru", "en", "es"]) {
-      for (const width of [320, 390, 430]) {
+    for (let from = 0; from < supportCases.length; from += 2) {
+      const results = await Promise.allSettled(supportCases.slice(from, from + 2).map(async ({ locale, width }) => {
         const label = browserType.name() + "/" + locale + "/" + width;
         const page = await browser.newPage({ viewport: {width, height: 844}, deviceScaleFactor: 1,
           hasTouch: true, isMobile: true, reducedMotion: "reduce", serviceWorkers: "block" });
@@ -29,7 +35,8 @@ for (const browserType of [chromium, webkit]) {
           directoryEvents.push("FAILED " + (req.failure()?.errorText ?? "unknown") + " " + req.url()); });
         page.on("response", res => { if (watched(res.url()))
           directoryEvents.push("HTTP " + res.status() + " " + res.url()); });
-        await page.route("**/youtube-nocookie.com/**", route => route.abort());
+        await page.route("**/*", route =>
+          new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
         await page.route(/\/api\/public\/remote-energy-support-masters(?:\?.*)?$/, async route => {
           const kind = new URL(route.request().url()).searchParams.get("kind");
           directoryEvents.push("MOCK " + (kind || "masters"));
@@ -37,7 +44,7 @@ for (const browserType of [chromium, webkit]) {
             body: JSON.stringify(qaSupportDirectoryResponse(locale, kind)) });
         });
         try {
-          const res = await page.goto(origin + "/" + locale + "/holistic-support/mobile",
+          const res = await page.goto(origin + "/" + locale + "/holistic-support/mobile?view=meditation",
             { waitUntil: "domcontentloaded", timeout: 75000 });
           assert.equal(res?.status(), 200, label + " status");
           const root = page.locator("[data-holistic-mobile-alternative]");
@@ -60,6 +67,15 @@ for (const browserType of [chromium, webkit]) {
             label + " four top check-ins; Goals is part of Meaning");
           assert.equal(await root.locator('[data-support-scale="goals"]').count(),0,
             label+" no duplicate Goals scale");
+          const newCategoryCopy = {
+            en: { energy: "Body & energy", confidence: "Confidence", category: "Confidence & harmony" },
+            ru: { energy: "Тело и энергия", confidence: "Уверенность", category: "Уверенность и гармония" },
+            es: { energy: "Cuerpo y energía", confidence: "Confianza", category: "Confianza y armonía" },
+          }[locale];
+          assert.equal((await root.locator('[data-support-scale="energy"] [class*="scaleLabel"]').innerText()).trim(),
+            newCategoryCopy.energy, label + " Body & energy shared check-in");
+          assert.equal((await root.locator('[data-support-scale="meaning"] [class*="scaleLabel"]').innerText()).trim(),
+            newCategoryCopy.confidence, label + " Confidence is the fourth check-in");
           assert.equal(await root.locator('[data-support-tool]').count(), 7, label + " four modes plus Courses/Masters/Tests");
           const testsAction=root.locator('[data-support-photo]').locator('..').locator('[data-support-tool="tests"]');
           assert.equal(await testsAction.count(),1,label+" Tests shortcut is directly under the portrait");
@@ -180,7 +196,12 @@ for (const browserType of [chromium, webkit]) {
             "5",label+" stress does not rewrite Energy");
           assert.equal(await root.locator('[data-support-player] iframe').count(),0,label+" no autoplay");
           if(width===390) await page.screenshot({path:output+"/"+browserType.name()+"-"+locale+"-quick-goal-390.png",fullPage:true});
+          await root.locator('[data-support-quick-goal-first-step]').click();
+          const quickGuide = root.locator('[data-support-inline-guide]');
+          await quickGuide.waitFor({state:"visible"});
+          assert.doesNotMatch(await quickGuide.innerText(), /5\/10/, label+" the untouched slider is omitted");
           await root.locator('[data-support-quick-goal-skip]').click();
+          await quickGuide.waitFor({state:"hidden"});
           assert.equal(await root.locator('[data-support-quick-goal][aria-pressed="true"]').count(),0,
             label+" skip clears choice");
           assert.equal(await root.locator('[data-support-quick-goal-result]').count(),0,
@@ -216,6 +237,10 @@ for (const browserType of [chromium, webkit]) {
           assert.equal(await filter.locator('[data-goal-sector]').count(),4,label+" four merged goal sectors");
           assert.equal(await filter.locator('[data-goal-sector="goals"]').count(),0,
             label+" no standalone Goals category");
+          assert.ok((await filter.locator('[data-goal-sector="meaning"]').innerText()).includes(newCategoryCopy.category),
+            label + " detailed fourth category uses Confidence & harmony");
+          assert.ok((await filter.locator('[data-goal-sector="energy"]').innerText()).includes(newCategoryCopy.energy),
+            label + " filter Body & energy matches top scale");
           // Live two-way sync between upper-left check-ins and the new compact
           // first slider in the filter, without dragging the separate axes.
           const checkinPairs = [
@@ -331,14 +356,18 @@ for (const browserType of [chromium, webkit]) {
             label+" saving again accepts updated top rating");
           assert.equal(await filter.locator('[data-goal-metric="monthlyIncome"][data-metric-field="current"]').inputValue(),"2000",
             label+" accepted Money amount remains when switching categories");
-          const formats=filter.locator('[data-support-goal-format]');
-          assert.equal(await formats.count(),9,label+" nine real recommendation formats");
-          assert.equal(await filter.locator('[data-support-goal-format] input:checked').count(),9,
-            label+" all formats are checked by default");
-          await filter.locator('[data-support-goal-format="consultation"] input').uncheck();
-          await filter.locator('[data-support-goal-format="initiations"] input').uncheck();
-          assert.equal(await filter.locator('[data-support-goal-format] input:checked').count(),7,
-            label+" visitor can remove unwanted consultation and initiation formats");
+          assert.equal(await filter.locator('[data-support-goal-format]').count(),0,
+            label+" obsolete nine-format checklist must not render");
+          const cabinet=filter.locator('[data-support-goal-cabinet-cta]');
+          await cabinet.waitFor({state:"visible",timeout:8000});
+          const cabinetSave=cabinet.locator('[data-support-goal-cabinet-save]');
+          assert.equal(await cabinetSave.count(),1,label+" one real save-and-test action");
+          const expectedSaveLabel={
+            en:"Save your data and take tests",ru:"Сохранить данные и пройти тесты",
+            es:"Guardar datos y hacer pruebas",
+          }[locale];
+          assert.ok((await cabinetSave.innerText()).includes(expectedSaveLabel),
+            label+" localized save-and-test CTA is not truncated or missing");
           // The third measure must finish BEFORE the buttons begin: no
           // sticky overlay, no oversized reset card, no squeezed primary CTA.
           const layout=await filter.evaluate(el=>{
@@ -389,6 +418,18 @@ for (const browserType of [chromium, webkit]) {
           assert.ok(!layout.applyClipped && !layout.resetClipped && !layout.saveClipped &&
               !layout.nextClipped,
             label+" full action labels must remain visible: "+JSON.stringify(layout));
+          const privateCtaLayout=await cabinet.evaluate(el=>{
+            const action=el.querySelector('[data-support-goal-cabinet-save]');
+            const reset=el.closest('[data-support-goal-actions]').querySelector('[data-support-goal-reset]');
+            const box=el.getBoundingClientRect(),button=action.getBoundingClientRect();
+            return {afterReset:box.top>=reset.getBoundingClientRect().bottom-2,
+              buttonHeight:button.height,buttonWidth:button.width,
+              boxWidth:box.width,clipped:el.scrollWidth>el.clientWidth+2 ||
+                action.scrollWidth>action.clientWidth+2};
+          });
+          assert.ok(privateCtaLayout.afterReset && privateCtaLayout.buttonHeight>=60 &&
+              privateCtaLayout.buttonWidth>=privateCtaLayout.boxWidth*.8 && !privateCtaLayout.clipped,
+            label+" last save-and-test card fits 320-430px without clipping: "+JSON.stringify(privateCtaLayout));
           const readability=await filter.evaluate(el=>{
             const rail=el.querySelector('[data-support-goal-sectors]');
             const details=el.querySelector('[data-support-goal-details]');
@@ -448,12 +489,13 @@ for (const browserType of [chromium, webkit]) {
             label+" user confirms personal path after conversation");
           assert.equal(await results.locator('[data-support-guide-program]').count(),1,
             label+" optional path proposed only after consent");
-          assert.equal(await results.locator('[data-support-guide-alternative="consultation"]').count(),0,
-            label+" opted-out consultation excluded from final alternatives");
+          assert.equal(await filter.locator('[data-support-goal-format]').count(),0,
+            label+" obsolete recommendation checkboxes never render");
           assert.equal(await results.locator('[data-support-guide-alternative]').count()<=2,true,
             label+" no more than two alternative formats");
-          assert.equal(await root.locator('[data-support-meditation-gallery] [data-support-video]').count(),4,
-            label+" only published video catalogue");
+          const featuredNow=await root.locator('[data-support-meditation-gallery] [data-support-video]').count();
+          assert.ok(featuredNow>=1 && featuredNow<=4,
+            label+" only available published videos appear in the filtered featured shelf");
           assert.equal(await root.locator('[data-support-player] iframe').count(),0,label+" no autoplay");
           await root.locator('[data-support-tool="tests"]').click();
           const testsFromGoals=root.locator('[data-support-tests-panel]');
@@ -465,6 +507,30 @@ for (const browserType of [chromium, webkit]) {
           assert.equal(await testsFromGoals.locator('[data-support-tests-guide]').getAttribute('href'),
             '/'+locale+'/tests',label+" test privacy explanation");
           await root.locator('[data-support-tool="meditation"]').click();
+          const meditationCategories=root.locator('[data-support-meditation-category-switcher]');
+          await meditationCategories.waitFor({state:"visible",timeout:8000});
+          const categoryIds = await meditationCategories.locator('[data-support-meditation-category]')
+            .evaluateAll(nodes => nodes.map(node => node.getAttribute('data-support-meditation-category')));
+          assert.deepEqual(categoryIds, ['goals-money','love-relationships','energy-confidence','stress-anxiety','all'],
+            label+" canonical four directions plus all recordings, without retired duplicates");
+          const featuredIds=await root.locator('[data-support-meditation-gallery] [data-support-video]')
+            .evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-support-video')));
+          const catalogIds=await root.locator('[data-support-meditation-feed-item]')
+            .evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-support-meditation-feed-item')));
+          assert.ok(featuredIds.length>0&&catalogIds.length>=featuredIds.length,
+            label+" full catalog includes the featured licensed recordings");
+          assert.deepEqual(featuredIds,catalogIds.slice(0,featuredIds.length),
+            label+" featured posters share the complete filtered manifest");
+          const fullscreenHref=await root.locator('[data-support-fullscreen-selected]').getAttribute('href');
+          const selectedVideoId=await root.locator('[data-support-player]').getAttribute('data-selected-video');
+          assert.equal(fullscreenHref,"/"+locale+"/meditations?video="+encodeURIComponent(selectedVideoId),
+            label+" full-screen player receives the selected published source ID");
+          await meditationCategories.locator('[data-support-meditation-category="goals-money"]').click();
+          assert.equal(await meditationCategories.locator('[data-support-meditation-category="goals-money"]').getAttribute("aria-pressed"),"true",
+            label+" money topic responds to the original user action");
+          await meditationCategories.locator('[data-support-meditation-category="all"]').click();
+          assert.equal(await root.locator('[data-support-player] iframe').count(),0,
+            label+" selection does not autoplay external media");
           await root.locator('[data-support-tool="talisman"]').click();
           const talisman=root.locator('[data-support-talisman-viewer]');
           await talisman.waitFor({state:"visible",timeout:8000});
@@ -556,8 +622,10 @@ for (const browserType of [chromium, webkit]) {
           await root.locator('[data-support-goal-filter-trigger]').click();
           assert.equal(await filter.locator('[data-goal-accepted]').count(),2,
             label+" two Accepted sector badges persist after closing/reopening the editor");
-          assert.equal(await filter.locator('[data-support-goal-format] input:checked').count(),7,
-            label+" opt-out preference persists after closing and reopening");
+          assert.equal(await filter.locator('[data-support-goal-format]').count(),0,
+            label+" obsolete format options cannot reappear after reopening");
+          assert.equal(await filter.locator('[data-support-goal-cabinet-save]').count(),1,
+            label+" save-and-test CTA remains available after reopening");
           assert.equal(await filter.locator('[data-goal-currency]').inputValue(),"EUR",
             label+" chosen currency preserved when editing");
           assert.equal(await filter.locator('[data-goal-metric="monthlyIncome"][data-metric-field="current"]').inputValue(),"2000",
@@ -568,21 +636,14 @@ for (const browserType of [chromium, webkit]) {
           assert.equal(await filter.locator('[data-goal-metric="reserveMonths"][data-metric-field="current"]').inputValue(),"1",
             label+" reserve months remain unaffected by currency");
           if(width===390) {
-            // Empty selection must NOT silently show an unrequested meditation.
-            while (await filter.locator('[data-support-goal-format] input:checked').count()) {
-              await filter.locator('[data-support-goal-format] input:checked').first().uncheck();
-            }
-            await filter.locator('[data-support-goal-apply]').click();
-            await root.locator('[data-support-goal-empty]').waitFor({state:"visible",timeout:8000});
-            await root.locator('[data-support-goal-no-inline]').waitFor({state:"visible",timeout:8000});
-            assert.equal(await root.locator('[data-support-player]').count(),0,
-              label+" no default video when all formats opted out");
-            await root.locator('[data-support-goal-no-inline] button').click();
-            await filter.waitFor({state:"visible",timeout:8000});
+            assert.equal(await filter.locator('[data-support-goal-cabinet-cta]').count(),1,
+              label+" private profile CTA remains visible and last");
           }
           await filter.locator('[data-support-goal-reset]').click();
-          assert.equal(await filter.locator('[data-support-goal-format] input:checked').count(),9,
-            label+" Reset restores all formats checked");
+          assert.equal(await filter.locator('[data-support-goal-format]').count(),0,
+            label+" Reset never resurrects removed step four");
+          assert.equal(await filter.locator('[data-support-goal-cabinet-save]').count(),1,
+            label+" Reset retains consented private save action");
           assert.equal(await root.locator('[data-goal-sector="energy"][aria-pressed="true"]').count(),1,
             label+" reset restores sector");
           assert.equal(await root.locator('[data-goal-axis]').count(),3,
@@ -626,8 +687,11 @@ for (const browserType of [chromium, webkit]) {
           await root.locator('[data-support-tool="meditation"]').click();
           await root.locator('[data-support-tool="pump"]').click();
           await root.locator('[data-support-player]').waitFor({state:"visible",timeout:8000});
-          assert.equal(await root.locator('[data-support-profile-hero]').count(),0,
-            label+" Courses must not show diagnostic profiles");
+          const optionalProfile = root.locator('[data-learning-goal-picker]');
+          assert.equal(await optionalProfile.getAttribute("open"),null,
+            label+" Courses keep the optional diagnostic profile closed");
+          assert.equal(await optionalProfile.locator('[data-support-profile-hero]').isVisible(),false,
+            label+" Courses do not show diagnostic profiles before opt-in");
           assert.ok(await root.locator('[data-support-video]').count()>0,
             label+" original video lessons are reachable");
           if(locale==="ru") {
@@ -666,7 +730,9 @@ for (const browserType of [chromium, webkit]) {
             label+" additional published course links stay in localized Academy: "+JSON.stringify(academyHrefs));
           assert.equal(await root.locator('[data-support-player] iframe').count(),0,
             label+" changing category never autoplays");
-          await root.locator('[data-support-tool="healing"]').click();
+          const healingResponse = await page.goto(origin + "/" + locale + "/holistic-support/mobile?view=healing",
+            { waitUntil: "domcontentloaded", timeout: 75000 });
+          assert.equal(healingResponse?.status(), 200, label+" direct Reiki support view");
           const healing=root.locator('[data-support-healing-panel] [data-support-master-viewer]');
           await healing.waitFor({state:"visible",timeout:8000});
           const heroMaster=healing.locator('[data-support-master-hero]');
@@ -757,8 +823,23 @@ for (const browserType of [chromium, webkit]) {
           await reikiFilter.waitFor({state:"visible"});
           const navPosition=await root.locator('[data-support-mobile-bottom-nav]')
             .evaluate(element => getComputedStyle(element).position);
-          assert.equal(navPosition, "static",
-            label+" the bottom nav must not obscure an expanded Reiki filter");
+          assert.equal(navPosition, "fixed",
+            label+" the mobile bottom dock stays anchored to the viewport");
+          // Scroll the real final Reiki action as a visitor would. Prove that
+          // the fixed dock does not obscure the action; never make the dock
+          // artificially static just to satisfy an obsolete geometry oracle.
+          const finalReikiAction=reikiFilter.locator('[data-support-reiki-apply]');
+          await finalReikiAction.scrollIntoViewIfNeeded();
+          const clearance=await page.evaluate(() => {
+            const button=document.querySelector('[data-support-reiki-filter] [data-support-reiki-apply]');
+            const dock=document.querySelector('[data-support-mobile-bottom-nav]');
+            const action=button?.getBoundingClientRect(),nav=dock?.getBoundingClientRect();
+            return { actionBottom:action?.bottom,
+              visibleBoundary:nav && nav.height > 0 ? nav.top : innerHeight,
+              actionWidth:action?.width };
+          });
+          assert.ok(clearance.actionWidth > 40 && clearance.actionBottom <= clearance.visibleBoundary - 2,
+            label+" last Reiki action must remain reachable within the unobstructed viewport: "+JSON.stringify(clearance));
           if (width === 390) await page.screenshot({
             path: output+"/"+browserType.name()+"-"+locale+"-reiki-filter-390.png", fullPage: true,
           });
@@ -939,9 +1020,14 @@ for (const browserType of [chromium, webkit]) {
           evidence.push({label,geometry:{client:geometry.client,scroll:geometry.scroll,heroHeight:geometry.hero[0].height},
             fourVideos:true,threeZones:width>350,photo:width===390,noAutoplay:true});
         } finally { await page.close(); }
-      }
+      }));
+      // Finish both in-flight pages before closing the browser; never mask failure.
+      const rejected = results.find(result => result.status === "rejected");
+      if (rejected) throw rejected.reason;
     }
   } finally { await browser.close(); }
 }
+assert.equal(evidence.length, 18, "all 18 localized mobile browser cases must pass");
+evidence.sort((a,b) => a.label.localeCompare(b.label));
 await writeFile(output+"/results.json",JSON.stringify({checks:evidence},null,2));
 console.log("Support mock fidelity browser cases: "+evidence.length+" passed.");

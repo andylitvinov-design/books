@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { quickGoalSelection, goalTopicForSelection } from "../lib/holistic-support/goal-filter.js";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const screen = read("components/holistic-support-mobile.tsx");
@@ -74,4 +75,14 @@ test("mobile goal grid is readable, accessible, and checked in Chromium and WebK
     compilerOptions:{jsx:ts.JsxEmit.Preserve,target:ts.ScriptTarget.ES2022}});
   assert.deepEqual((result.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error),
     [],"TSX parses without syntax errors");
+});
+
+test("first-step ranking uses the existing catalog without supplying untouched ratings", () => {
+  const stress = quickGoalSelection("stress");
+  assert.equal(stress.checkin, undefined);
+  assert.equal(goalTopicForSelection(stress), "health");
+  assert.equal(quickGoalSelection("stress", 5).checkin, 5);
+  assert.equal(quickGoalSelection("unknown"), null);
+  assert.match(screen, /data-support-quick-goal-first-step/);
+  assert.match(screen, /goalSelection=\{goalSelection \?\? quickSelection\}/);
 });

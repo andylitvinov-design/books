@@ -1,3 +1,5 @@
+import * as coursePrograms from '../lib/inner-growth/course-programs.js'
+import * as coachCourseCatalog from '../lib/coaching/course-catalog.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -66,10 +68,12 @@ function harness(handler, locale = 'en') {
     calls.push({ path, body, method, options })
     return handler(path, body, method, options, calls.length)
   }
-  const jsx = (type, props) => ({ type, props })
+  const jsx = (type, props) => typeof type === 'function' ? type(props) : { type, props }
   const deps = {
     react: hooks,
     'react/jsx-runtime': { jsx, jsxs: jsx },
+    '../lib/coaching/course-catalog.mjs': coachCourseCatalog,
+    '@/lib/inner-growth/course-programs': coursePrograms,
     'next/link': 'Link',
     'next/image': 'Image',
     'lucide-react': new Proxy({}, { get: (_, key) => String(key) }),
