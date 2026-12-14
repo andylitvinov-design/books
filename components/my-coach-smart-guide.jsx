@@ -11,15 +11,15 @@ import MyCoachGeminiLive from './my-coach-gemini-live'
 import styles from './my-coach-greeting-gate.module.css'
 
 const labels={
- ru:{ask:'Спросить коуча',voice:'Подобрать голосом',message:'Что вы хотите сделать сегодня?',send:'Отправить',review:'Проверить выбор',back:'К списку программ',stop:'Завершить подбор',closing:'Завершаем голосовой подбор…',waiting:'Коуч отвечает…',failed:'Подбор через Gemini сейчас недоступен. Можно выбрать программу вручную.',unverified:'Закрытие голосового канала не подтверждено. Перед новым звонком нужно проверить доступ.',notice:'Мне есть 18 лет. Согласен на передачу в Google Gemini Free только общих предпочтений. Данные могут использоваться для обучения. Не сообщайте личных данных.',voiceInfo:'После нажатия кнопки старта Google получит звук микрофона.',textInfo:'Отправляется этот вопрос и до двух последних обменов в этом подборе.'},
- en:{ask:'Ask the coach',voice:'Choose by voice',message:'What would you like to do today?',send:'Send',review:'Review choice',back:'Back to programs',stop:'End selection',closing:'Closing the voice conversation…',waiting:'The coach is replying…',failed:'Gemini is unavailable. You can still choose a program manually.',unverified:'Voice closure was not confirmed. Check availability before another call.',notice:'I am 18+ and agree to share only general preferences with Google Gemini Free. Data may be used for training. Please omit personal information.',voiceInfo:'Starting the call sends microphone audio to Google.',textInfo:'This message and up to two recent exchanges in this selection are sent.'},
- es:{ask:'Preguntar al coach',voice:'Elegir por voz',message:'¿Qué te gustaría hacer hoy?',send:'Enviar',review:'Revisar elección',back:'Volver a los programas',stop:'Terminar la selección',closing:'Cerrando la conversación de voz…',waiting:'El coach está respondiendo…',failed:'Gemini no está disponible. Puedes elegir el programa manualmente.',unverified:'No se ha confirmado el cierre de voz. Comprueba la disponibilidad antes de otra llamada.',notice:'Soy mayor de 18 años y acepto compartir solo preferencias generales con Google Gemini Free. Los datos pueden usarse para entrenamiento. Omite los datos personales.',voiceInfo:'Al iniciar la llamada se envía el audio del micrófono a Google.',textInfo:'Se envían este mensaje y hasta dos intercambios recientes de esta selección.'}
+ ru:{ask:'Спросить коуча',voice:'Подобрать голосом',message:'Что вы хотите сделать сегодня?',send:'Отправить',review:'Проверить выбор',back:'К списку программ',stop:'Завершить подбор',closing:'Завершаем голосовой подбор…',waiting:'Коуч отвечает…',failed:'Подбор через Gemini сейчас недоступен. Можно выбрать программу вручную.',unverified:'Закрытие голосового канала не подтверждено. Перед новым звонком нужно проверить доступ.',portraitNotice:'Нажимая «Чат», вы подтверждаете, что вам есть 18 лет, и соглашаетесь передать звук микрофона в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.',voiceNotice:'Запуская разговор, вы подтверждаете, что вам есть 18 лет, и соглашаетесь передать звук микрофона в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.',textNotice:'Отправляя вопрос, вы подтверждаете, что вам есть 18 лет, и разрешаете передать этот вопрос и до двух последних обменов в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.'},
+ en:{ask:'Ask the coach',voice:'Choose by voice',message:'What would you like to do today?',send:'Send',review:'Review choice',back:'Back to programs',stop:'End selection',closing:'Closing the voice conversation…',waiting:'The coach is replying…',failed:'Gemini is unavailable. You can still choose a program manually.',unverified:'Voice closure was not confirmed. Check availability before another call.',portraitNotice:'By tapping Chat, you confirm you’re 18+ and agree to send microphone audio to Google Gemini Free. It may be used for training. Please omit personal information.',voiceNotice:'By starting the call, you confirm you’re 18+ and agree to send microphone audio to Google Gemini Free. It may be used for training. Please omit personal information.',textNotice:'By sending, you confirm you’re 18+ and agree to share this message and up to two recent exchanges with Google Gemini Free. They may be used for training. Please omit personal information.'},
+ es:{ask:'Preguntar al coach',voice:'Elegir por voz',message:'¿Qué te gustaría hacer hoy?',send:'Enviar',review:'Revisar elección',back:'Volver a los programas',stop:'Terminar la selección',closing:'Cerrando la conversación de voz…',waiting:'El coach está respondiendo…',failed:'Gemini no está disponible. Puedes elegir el programa manualmente.',unverified:'No se ha confirmado el cierre de voz. Comprueba la disponibilidad antes de otra llamada.',portraitNotice:'Al pulsar Chat, confirmas que tienes 18 años o más y aceptas enviar el audio del micrófono a Google Gemini Free. Puede usarse para entrenamiento. Omite los datos personales.',voiceNotice:'Al iniciar la llamada, confirmas que tienes 18 años o más y aceptas enviar el audio del micrófono a Google Gemini Free. Puede usarse para entrenamiento. Omite los datos personales.',textNotice:'Al enviar, confirmas que tienes 18 años o más y aceptas compartir este mensaje y hasta dos intercambios recientes con Google Gemini Free. Pueden usarse para entrenamiento. Omite los datos personales.'}
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
-export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,initialConsent=false},ref){
+export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase},ref){
  const w=smartGuideLabels(lang),notice=useId(),voice=mode==='voice'
- const [consent,setConsent]=useState(()=>voice&&initialConsent===true),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
+ const [consent,setConsent]=useState(false),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
  const [pending,setPending]=useState(false),[problem,setProblem]=useState(''),[suggestion,setSuggestion]=useState(null)
  const [speaking,setSpeaking]=useState(false),[closing,setClosing]=useState(false)
  const admission=useRef(false),closure=useRef(null)
@@ -31,7 +31,11 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
   return ()=>clearInterval(timer)
  },[deadlineAt])
  const speech=useRef(null),request=useRef(null),review=useRef(null),alive=useRef(false)
- const start=trusted=>trusted===true&&voice&&consent&&speech.current?.startSession()===true
+ const start=trusted=>{
+  if(trusted!==true||!voice||!alive.current||!speech.current||closing)return false
+  if(!consent)flushSync(()=>setConsent(true))
+  return speech.current.startSession()===true
+ }
  useImperativeHandle(ref,()=>({start}))
  const [recovery]=useState(()=>createCoachDirectRecoveryClient(()=>accountId))
  const scope={personaId,courseSessionId:scenario.id,courseScenarioVersion:scenario.release}
@@ -45,7 +49,7 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
  },[recovery])
  async function ask(event){
   event.preventDefault()
-  if(voice||!event.nativeEvent.isTrusted||!consent||!message.trim()||request.current)return
+  if(voice||!event.nativeEvent.isTrusted||!message.trim()||request.current)return
   const task=new AbortController()
   request.current=task;setPending(true);setProblem('');setSuggestion(null)
   try{
@@ -66,7 +70,7 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
   finally{if(request.current===task){request.current=null;if(alive.current)setPending(false)}}
  }
  const adapter={
-  mode:'smart-start',unavailable:w.failed,
+  mode:'smart-start',unavailable:w.failed,onStartGesture:start,
   async prepareCapture(signal){
    admission.current=false;closure.current=null
    if(!consent||!voice||!accountId||!lockedCoachSessionVoice(personaId,lang)||signal.aborted||!alive.current)return false
@@ -91,7 +95,7 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
   onClose:receipt=>{
    if(!alive.current)return
    closure.current=receipt.terminalVerified?'closed':'unverified';admission.current=false
-   setClosing(false);setSpeaking(false);setDeadlineAt(null);onVoicePhase?.('idle')
+   setClosing(false);setSpeaking(false);setConsent(false);setDeadlineAt(null);onVoicePhase?.('idle')
    const selected=review.current
    review.current=null
    if(!receipt.terminalVerified){setProblem(receipt.status==='not_started'?w.failed:w.unverified);setSuggestion(null);return}
@@ -110,19 +114,10 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
  return <section className={styles.smartGuide} data-smart-guide={mode}>
   {!voice&&<strong>{smartStartCopy(lang).intent}</strong>}
   {turns.map(({user,reply},i)=><div key={i}><small>{user}</small><p aria-live="polite">{reply}</p></div>)}
-  <label id={notice}><input type="checkbox" checked={consent} disabled={pending||speaking||closing}
-    onChange={e=>{
-     if(!e.nativeEvent.isTrusted)return
-     const checked=e.target.checked
-     flushSync(()=>{setConsent(checked);setTurns([]);setSuggestion(null);setProblem('')})
-     admission.current=false;recovery.reset()
-     // Checking consent is itself the deliberate start gesture, no second Play.
-     if(voice&&checked)speech.current?.startSession()
-    }}/>
-   {w.notice} {voice?w.voiceInfo:w.textInfo}</label>
+  {(!voice||!speaking)&&<p id={notice} className={styles.smartGuideNotice}>{voice?w.voiceNotice:w.textNotice}</p>}
   {voice?<MyCoachGeminiLive ref={speech} locale={lang} personaId={personaId} courseSessionId={scenario.id}
-    voiceName={lockedCoachSessionVoice(personaId,lang)} nativeAcquaintance={adapter} playNoticeId={notice}
-    enabled={consent} canStart={consent&&!closing} onSessionStart={deadline=>{if(alive.current&&Number.isFinite(deadline)&&deadline>Date.now()){setRemaining(Math.ceil((deadline-Date.now())/1000));setDeadlineAt(deadline)}}} onVoiceStateChange={({phase})=>{
+    voiceName={lockedCoachSessionVoice(personaId,lang)} nativeAcquaintance={adapter} playNoticeId={speaking?null:notice}
+    enabled={consent} canStart={!closing} onSessionStart={deadline=>{if(alive.current&&Number.isFinite(deadline)&&deadline>Date.now()){setRemaining(Math.ceil((deadline-Date.now())/1000));setDeadlineAt(deadline)}}} onVoiceStateChange={({phase})=>{
      if(!alive.current)return
      onVoicePhase?.(phase)
      setSpeaking(!['paused','idle'].includes(phase))
@@ -132,7 +127,7 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
    <form onSubmit={ask}>
     <input value={message} autoComplete="off" maxLength={320} disabled={pending} onChange={e=>{setMessage(e.target.value);setSuggestion(null)}}
      aria-label={w.message} placeholder={w.message} data-smart-question/>
-    <button type="submit" disabled={!consent||pending||!message.trim()} data-smart-send>{pending?w.waiting:w.send}</button>
+    <button type="submit" disabled={pending||!message.trim()} aria-describedby={notice} data-smart-send>{pending?w.waiting:w.send}</button>
    </form>}
   {voice&&deadlineAt&&<time role="timer" data-smart-start-clock>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</time>}
   {problem&&<p role="alert">{problem}</p>}
