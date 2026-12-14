@@ -1,6 +1,9 @@
 import {CATALOG_RU_IDS} from '../data/assessments/catalog-ru-20261210.mjs'
 import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
 import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
+import {NATIVE_COURSE_COMPLETION_DEFINITIONS} from '../data/assessments/native-course-completion-v1.mjs'
+import {BRS_NATIVE_DEFINITIONS} from '../data/assessments/brs-native-v1.mjs'
+import {SELF_DISCOVERY_RU_COMPLETION_DEFINITIONS} from '../data/assessments/self-discovery-ru-completion-v1.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ASSESSMENT_DEFINITIONS } from '../lib/assessments/definitions.js'
@@ -31,7 +34,10 @@ test('newly registered source questionnaires cannot borrow older C3 receipt rows
  assert.equal(result.newer.filter(row=>CATALOG_RU_IDS.includes(row.id)).length,26)
  const brsIds=BRS_NATIVE_DEFINITIONS.map(d=>d.id)
  assert.equal(result.newer.filter(row=>brsIds.includes(row.id)).length,3)
- assert.deepEqual(result.newer.filter(row=>!brsIds.includes(row.id)&&!V14_LOCALIZED_IDS.includes(row.id)&&!V16_RU_CANONICAL_IDS.includes(row.id)&&!CATALOG_RU_IDS.includes(row.id)).map(row=>row.key).sort(),[
+ const nativeIds=NATIVE_COURSE_COMPLETION_DEFINITIONS.map(d=>d.id)
+ assert.equal(nativeIds.length,18)
+ assert.equal(result.newer.filter(row=>nativeIds.includes(row.id)).length,18)
+ assert.deepEqual(result.newer.filter(row=>!nativeIds.includes(row.id)&&!brsIds.includes(row.id)&&!V14_LOCALIZED_IDS.includes(row.id)&&!V16_RU_CANONICAL_IDS.includes(row.id)&&!CATALOG_RU_IDS.includes(row.id)).map(row=>row.key).sort(),[
    'brief-maia-2',
    'ces-d-10',
    'gse-10',
@@ -51,6 +57,24 @@ test('newly registered source questionnaires cannot borrow older C3 receipt rows
  ].sort())
 })
 
+test('all 25 course completion editions stay newer than each sealed release and cannot inherit an older source receipt',()=>{
+ assert.deepEqual([NATIVE_COURSE_COMPLETION_DEFINITIONS.length,BRS_NATIVE_DEFINITIONS.length,SELF_DISCOVERY_RU_COMPLETION_DEFINITIONS.length],[18,3,4])
+ const definitions=[...NATIVE_COURSE_COMPLETION_DEFINITIONS,...BRS_NATIVE_DEFINITIONS,...SELF_DISCOVERY_RU_COMPLETION_DEFINITIONS]
+ assert.equal(new Set(definitions.map(d=>d.id)).size,25)
+ for(const version of releases){
+  const approvedDigests=digestRows(version)
+  const result=historicalInterpretationCoverage(ASSESSMENT_DEFINITIONS,approvedDigests,version)
+  for(const definition of definitions){
+   assert.equal(result.newer.find(d=>d.id===definition.id),definition)
+   assert.equal(result.historical.some(d=>d.id===definition.id),false)
+   for(const reportLocale of ['en','ru']){
+    const key=interpretationRecordApprovalKey({definitionId:definition.id,contentHash:definition.contentHash,interpretationVersion:version,reportLocale})
+    assert.equal(Object.hasOwn(approvedDigests,key),false,definition.key+'/'+definition.instrumentLocale+'/'+version+'/'+reportLocale)
+   }
+  }
+ }
+})
+
 test('missing paired approved locale or an unidentified digest fails closed',()=>{
  const definition={id:'source-v1',contentHash:'sha256:source'}
  const version='2026-10-17.v3'
@@ -61,4 +85,3 @@ test('missing paired approved locale or an unidentified digest fails closed',()=
  const unknown=interpretationRecordApprovalKey({definitionId:'different',contentHash:'sha256:unmatched',interpretationVersion:version,reportLocale:'en'})
  assert.throws(()=>historicalInterpretationCoverage([definition],{[en]:'digest',[ru]:'digest',[unknown]:'digest'},version),/APPROVED_DIGEST_MISSING_SOURCE/)
 })
-import {BRS_NATIVE_DEFINITIONS} from '../data/assessments/brs-native-v1.mjs'
