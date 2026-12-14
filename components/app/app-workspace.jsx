@@ -2178,7 +2178,10 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
   // Keep audio in the owned, already-admitted self-discovery runner only.
   const voiceCatalog=monitoringCatalogItem(def.key)
   const voiceAllowed=!v16Context&&Boolean((discoveryExercise||sourceParams.get('from')==='self-discovery')&&voiceCatalog?.rightsStatus==='cleared'&&!voiceCatalog.explicitOptIn&&!hasTraumaAdministration(def)&&!run.safetySignal)
-  const runnerDetails=(<>
+  const translated=def.source?.translationStatus==='hh-forward-translation-unvalidated'
+  const compactCompletion=compactV13&&completionOnly
+  const Details=compactCompletion?'div':Fragment
+  const runnerDetails=(<Details {...(compactCompletion?{'data-completion-details':'true'}:{})}>
       <details className="hh-secondary">
         <summary>{c.decline}</summary>
         {showDiscard ? (
@@ -2193,17 +2196,19 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           <button onClick={() => setShowDiscard(true)}>{c.decline}</button>
         )}
       </details>
-      {(def.source?.copyright || def.source?.citation) && (
+      {(def.source?.copyright || def.source?.citation || (compactCompletion&&translated)) && (
         <details className="hh-secondary hh-runner-methodology">
-          <summary>{locale === 'ru' ? 'Источник и методика' : locale==='es'?'Fuente y metodología':'Source and methodology'}</summary>
+          <summary>{compactCompletion&&translated?'* ':''}{locale === 'ru' ? 'Источник и методика' : locale==='es'?'Fuente y metodología':'Source and methodology'}</summary>
+          {compactCompletion&&translated&&<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>}
           {def.source.copyright && <small>{def.source.copyright}</small>}
           {def.source.citation && <small>{def.source.citation}</small>}
           {def.source.url && <a href={def.source.url} target="_blank" rel="noopener noreferrer">{locale === 'ru' ? 'Открыть оригинал' : locale==='es'?'Abrir fuente original':'Open original source'}</a>}
         </details>
       )}
-  </>)
-  const runnerActions=(<div className={compactV13?discoveryGoldenStyles.courseRunnerActions:"hh-actions hh-runner-actions"}>
-        {compactV13&&(isContext||(!autoAdvance&&mode==='guided'&&index===def.questions.length-1&&allAnswered&&!def.optionalContext.length))&&<button type="button" className={compactV13?discoveryGoldenStyles.primary:"hh-primary"} disabled={busy||Boolean(operation.current)||Boolean(completion.current)||!allAnswered} onClick={()=>finish('report')}>{discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'}</button>}
+  </Details>)
+  const compactFinishAction=compactV13&&(isContext||(!autoAdvance&&mode==='guided'&&index===def.questions.length-1&&allAnswered&&!def.optionalContext.length))&&<button type="button" className={discoveryGoldenStyles.primary} disabled={busy||Boolean(operation.current)||Boolean(completion.current)||!allAnswered} onClick={()=>finish('report')}>{discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'}</button>
+  const runnerActions=(<div className={compactV13?discoveryGoldenStyles.courseRunnerActions:"hh-actions hh-runner-actions"} data-completion-actions={compactCompletion?'true':undefined}>
+        {!compactCompletion&&compactFinishAction}
         {mode !== 'quick' && (
           <button
             className={compactV13?discoveryGoldenStyles.secondary:undefined}
@@ -2226,9 +2231,10 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         <button className={compactV13?discoveryGoldenStyles.secondary:undefined} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} onClick={exit}>
           {compactV13?(completionLocale==='ru'?'Сохранить и выйти':completionLocale==='es'?'Guardar y salir':'Save and exit'):c.saveExit}
         </button>
+        {compactCompletion&&compactFinishAction}
       </div>)
   const markup=(
-    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13&&!v16Context?'true':undefined} data-discovery-v16-question={v16Context?'true':undefined}>
+    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13&&!v16Context?'true':undefined} data-discovery-v16-question={v16Context?'true':undefined} data-course-test-completion={compactCompletion?'true':undefined}>
       {!completionOnly&&<header className="hh-runner-head">
         <div className="hh-runner-topline">
           <p className="hh-kicker">
@@ -2268,7 +2274,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       <Body key={compactV13?question?.id||'context':undefined} {...(golden?{className:discoveryGoldenStyles.runnerBody}:{})}>
       {completionOnly?completionPreview:<p className="hh-runner-instructions">{hasTraumaAdministration(def) ? (def.key === 'itq-adult' ? 'Follow the instructions for each section below.' : 'During the past month') : timeframe}</p>}
       {hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}
-      {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>}{!completionOnly&&def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
+      {translated&&!compactCompletion&&<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>}{!completionOnly&&def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
       <Asrs6SourceNotice definition={def} startedAt={run.startedAt} locale={locale} />
       {!compactV13&&voiceAllowed&&question&&<AssessmentVoice locale={locale} mode={voiceMode} onModeChange={next=>{setVoiceMode(next);if(next==='audio')setMode('guided')}} item={assessmentAudioItem(def,question)} enabled={mode==='guided'}/>}
 
@@ -2306,7 +2312,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             selected={pendingChoice?.questionId===question.id?pendingChoice.value:run.answers[question.id]} onChoose={value => chooseAnswer(value)}
             oneTap={compactV13&&autoAdvance} locale={locale} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} />
         </fieldset>
-      ) : completionOnly ? <p className="hh-fine">{completionLocale==='ru'?'Самонаблюдение, а не медицинский диагноз. Ответы не отслеживаются в экстренных ситуациях.':completionLocale==='es'?'Autoevaluación, no diagnóstico médico. Las respuestas no se supervisan en emergencias.':'Self-observation, not medical diagnosis. This space is not monitored for emergencies.'}</p> : (
+      ) : completionOnly ? <p className="hh-fine" data-completion-safety>{completionLocale==='ru'?'Самонаблюдение, не диагноз. Нет экстренного мониторинга.':completionLocale==='es'?'Autoevaluación, no diagnóstico. Sin vigilancia de emergencias.':'Self-observation, not diagnosis. No emergency monitoring.'}</p> : (
         <div className="hh-runner-complete">
           <h1>{def.optionalContext.length ? c.optional : c.result}</h1>
           <p>{def.optionalContext.length ? c.skip : c.nonDiagnostic}</p>
