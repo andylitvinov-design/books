@@ -24,13 +24,13 @@ test('private client routes are not mistaken for public test discovery', () => {
 })
 
 test('Academy and My Tests keep navigation and the restored top consultation banner', () => {
-  const root = source('app/layout.tsx')
+  const shell = source('components/site-shell.tsx')
   const ribbon = source('components/sitewide-antistress-banner.tsx')
   const bottom = source('components/mobile-bottom-navigation.tsx')
   const landing = source('app/[locale]/client/page.tsx')
   const explorer = source('app/[locale]/client/tests/page.tsx')
-  assert.match(root, /<SitewideAntistressBanner initialLocale=\{lang\}/)
-  assert.match(root, /<MobileBottomNavigation initialLocale=\{lang\}/)
+  assert.match(shell, /<SitewideAntistressBanner initialLocale=\{lang\}/)
+  assert.match(shell, /<MobileBottomNavigation initialLocale=\{lang\}/)
   assert.match(ribbon, /export function SitewideAntistressBanner/)
   assert.match(bottom, /!isPublicTestDiscoveryPath\(pathname\)/)
   assert.match(ribbon, /data-sitewide-personal-review-banner/)

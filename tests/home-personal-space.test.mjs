@@ -57,7 +57,7 @@ test('homepage uses shared client-only My Space and avoids a duplicate footer ca
   const home = readFileSync(new URL('../components/holistic-house-home.tsx', import.meta.url),'utf8');
   const es = readFileSync(new URL('../app/es/page.tsx', import.meta.url),'utf8');
   const nav = readFileSync(new URL('../components/site-navigation.tsx', import.meta.url),'utf8');
-  const layout = readFileSync(new URL('../app/layout.tsx', import.meta.url),'utf8');
+  const shell = readFileSync(new URL('../components/site-shell.tsx', import.meta.url),'utf8');
   const panel = readFileSync(new URL('../components/home-personal-space.tsx', import.meta.url),'utf8');
   const stage = readFileSync(new URL('../components/home-featured-workspace.tsx', import.meta.url),'utf8');
   for (const source of [home,es]) {
@@ -66,7 +66,7 @@ test('homepage uses shared client-only My Space and avoids a duplicate footer ca
     assert.ok(source.indexOf("<HomeFeaturedWorkspace") < source.indexOf("<HomeMoreDisclosure"));
   }
   assert.match(stage, /data-home-reports-cta/);
-  assert.match(layout, /<HomePersonalSpaceProvider locale=\{lang\}>\{children\}<\/HomePersonalSpaceProvider>/);
+  assert.match(shell, /<HomePersonalSpaceProvider locale=\{lang\}>\{children\}<\/HomePersonalSpaceProvider>/);
   assert.match(nav, /<HomePersonalSpaceNavEntry/);
   assert.doesNotMatch(nav, /pathname === '\/' \|\| pathname === '\/ru' \|\| pathname === '\/es'/);
   assert.match(panel, /bootstrap\?view=portrait/);

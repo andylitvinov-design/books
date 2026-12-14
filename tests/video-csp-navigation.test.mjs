@@ -28,15 +28,15 @@ test("About's Psychic Alchemy renderer uses the reviewed HeyGen embed", async ()
 });
 
 test("CSP class boundary reloads only cross-policy client navigation", async () => {
-  const [middleware, layout, boundary] = await Promise.all([
-    source("middleware.ts"), source("app/layout.tsx"), source("components/csp-navigation-boundary.tsx"),
+  const [middleware, layout, boundary, shell] = await Promise.all([
+    source("middleware.ts"), source("app/layout.tsx"), source("components/csp-navigation-boundary.tsx"), source("components/site-shell.tsx"),
   ]);
   assert.match(middleware, /requestHeaders\.set\('x-csp-class', cspClass\)/);
   assert.match(layout, /<body className="font-sans" data-csp-class=\{cspClass\}>/);
   assert.match(layout, /standaloneCommander \? children :/);
   assert.match(layout, /data-csp-class=\{cspClass\}/);
   assert.match(layout, /standaloneCommander \? children/);
-  assert.match(layout, /<CspNavigationBoundary \/>/);
+  assert.match(shell, /<CspNavigationBoundary \/>/);
   assert.match(boundary, /window\.location\.assign\(url\.href\)/);
   assert.match(boundary, /window\.location\.replace\(window\.location\.href\)/);
   assert.match(boundary, /addEventListener\("click", onClick, true\)/);

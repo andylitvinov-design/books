@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getVisibleCoachPrograms,getDiscoverableCoachPrograms,getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
-import {getMyCoachCatalogData,compactCoachOverrides,indexFirstCoachMenuRows} from '../lib/my-coach-catalog-data.mjs'
-import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
+import {getMyCoachCatalogData,compactCoachOverrides,compactCoachHrefs,indexFirstCoachMenuRows} from '../lib/my-coach-catalog-data.mjs'
+import {catalogCourseHref,magicCatalogOptions} from '../lib/my-coach-catalog-view.mjs'
 import {coachCourseLaunchHref} from '../lib/coach-course-launch.mjs'
 import {publicCoachVariantSummary,publicCoachOffer} from '../lib/coaching/public-coach-offers.mjs'
 import {EXPRESS_RELAX_LIVE_COACH_IDS,EXPRESS_RELAX_LIVE_TIMING,expressTimingForCoach} from '../lib/coaching/express-dialogue-timing.mjs'
@@ -44,7 +44,13 @@ test('localized server projection preserves every visible and validated legacy c
   assert.deepEqual(plain.legacyOptions,[])
   assert.deepEqual(plain.courseOptions.map(p=>p.id),expected.map(p=>p.id))
   const check=(row,original)=>{
-   assert.deepEqual(Object.keys(row).sort(),['id','title','description','price','available','artId','publicFormat','previewOnly','promotion','sessionSummary','variants','href','coachHrefs'].sort())
+   const fields=['id','title','description','price','available','artId','publicFormat','previewOnly','promotion','sessionSummary','variants','href','coachHrefs']
+   if(Object.hasOwn(row,'coachHrefPrefix')){
+    assert.ok(row.coachHrefPrefix.startsWith('/'+lang+'/'))
+    fields.push('coachHrefPrefix')
+   }
+   if(original.standardSession===true){fields.push('selectable');assert.equal(row.selectable,false)}
+   assert.deepEqual(Object.keys(row).sort(),fields.sort())
    assert.equal(row.title,original.title)
    assert.equal(row.description,original.description??'')
    assert.equal(row.price,original.price??null)
@@ -187,7 +193,7 @@ test('featured catalog wire data removes repeated defaults without changing any 
     const item=menus.get(id).find(p=>p.id===row.menuId)
     densePrices[id]=item?.price??null
     denseStatuses[id]=item?.status??null
-    assert.equal(row.coachHrefs[id],item?.href??null)
+    assert.ok(Object.hasOwn(row.coachHrefs,id),'each original coach admission remains explicit')
     assert.equal(catalogCourseHref(row,id),item?.href??null)
     assert.equal(Object.hasOwn(row.coachPrices,id)?row.coachPrices[id]:row.price,densePrices[id])
     assert.equal(Object.hasOwn(row.coachStatuses,id)?row.coachStatuses[id]:row.status,denseStatuses[id])
@@ -196,5 +202,59 @@ test('featured catalog wire data removes repeated defaults without changing any 
    after+=Buffer.byteLength(JSON.stringify({coachPrices:row.coachPrices,coachStatuses:row.coachStatuses}))
   }
   assert.ok(after<before,lang+' override serialization must shrink')
+ }
+})
+
+test('catalog route compaction round-trips literal URLs without admitting missing or blocked coaches',()=>{
+ const prefix='/en/coaching/sessions?coach='
+ const fixtures=[
+  {mira:prefix+'mira&goalCourse=one',harry:prefix+'harry&goalCourse=one',caesar:null},
+  {mira:prefix+'mira',harry:prefix+'harry&special=1',dion:''},
+  {mira:'/same-public-profile',harry:'/same-public-profile',cleopatra:null},
+  {mira:null,harry:null},
+  {mira:'/only-one-route'},
+  {mira:'/a',harry:'/b'},
+  Object.fromEntries([['mira',prefix+'mira'],['__proto__',null],['constructor',prefix+'constructor']]),
+ ]
+ for(const hrefs of fixtures){
+  const before=JSON.stringify(hrefs),packed=JSON.parse(JSON.stringify(compactCoachHrefs(hrefs)))
+  const row={...packed,href:'/existing-default'}
+  assert.deepEqual(Object.keys(packed.coachHrefs),Object.keys(hrefs))
+  for(const coach of new Set([...Object.keys(hrefs),'absent','__proto__','constructor',null])){
+   const own=typeof coach==='string'&&Object.hasOwn(hrefs,coach)
+   assert.equal(catalogCourseHref(row,coach),own?hrefs[coach]:row.href)
+   if(typeof coach==='string')assert.equal(catalogCourseHref({...row,fixedCoachId:coach},'mira'),own?hrefs[coach]:null)
+  }
+  assert.equal(JSON.stringify(hrefs),before,'serialization cannot modify the canonical route map')
+  assert.ok(JSON.stringify(packed).length<=JSON.stringify({coachHrefs:hrefs}).length)
+ }
+ const undefinedRoute={href:'/existing-default',...compactCoachHrefs({mira:prefix+'mira',harry:prefix+'harry',cleopatra:undefined})}
+ assert.equal(catalogCourseHref(undefinedRoute,'cleopatra'),undefined)
+ assert.equal(catalogCourseHref({...undefinedRoute,fixedCoachId:'cleopatra'},'mira'),null)
+ const egyptian={id:'fixture-egyptian',fixedCoachId:'harry',href:'/unrelated-default',sessionSummary:'fixture',
+  ...compactCoachHrefs({cleopatra:null,harry:'/en/my-coach/programs/fixture?coach=harry',mira:'/en/my-coach/programs/fixture?coach=mira'})}
+ const [blocked]=magicCatalogOptions('en',[egyptian],[],[{id:egyptian.id,slug:'egyptian-practices'}])
+ assert.equal(blocked.available,false,'another fixed coach cannot admit Cleopatra')
+ assert.equal(catalogCourseHref(blocked,'harry'),null)
+})
+
+test('public catalog payload stays bounded in all locales and shares equal Flight route maps',()=>{
+ for(const lang of ['en','ru','es']){
+  const data=getMyCoachCatalogData(lang)
+  const bytes=Buffer.byteLength(JSON.stringify(data))
+  assert.ok(bytes<=18000,lang+' public catalog JSON budget: '+bytes+' > 18000 bytes')
+  let packedBytes=0,denseBytes=0
+  const shared=new Map()
+  for(const row of [...data.courseOptions,...data.featuredOptions,...data.magicOptions]){
+   const dense=Object.fromEntries(Object.keys(row.coachHrefs).map(id=>[id,catalogCourseHref({...row,fixedCoachId:undefined},id)]))
+   packedBytes+=Buffer.byteLength(JSON.stringify({coachHrefs:row.coachHrefs,coachHrefPrefix:row.coachHrefPrefix}))
+   denseBytes+=Buffer.byteLength(JSON.stringify({coachHrefs:dense}))
+   const key=JSON.stringify(dense)
+   if(shared.has(key))assert.equal(row.coachHrefs,shared.get(key),'equal maps reuse a Flight object')
+   else shared.set(key,row.coachHrefs)
+  }
+  assert.ok(packedBytes<denseBytes*0.6,lang+' route serialization saves at least 40%')
+  const tarot=data.featuredOptions.find(row=>row.menuId==='module_tarot_session_v1')
+  if(tarot)assert.equal(data.magicOptions.find(row=>row.id===tarot.id),tarot,'same card reuses a Flight object')
  }
 })
