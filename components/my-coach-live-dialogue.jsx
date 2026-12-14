@@ -4013,11 +4013,13 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   </>
   // S00 stays a private, revision-bound admission gate. Show it beside the
   // existing session portrait instead of below discovery and unrelated drafts.
+  const pendingStandardModule=!writtenChatEntry&&freshRecovery?.owner===protocolOwnerRef.current&&
+    ['loading','confirming'].includes(freshRecovery?.status)?standardScenarioTopic(freshRecovery?.id):null
   const miniRecoveryVisible=Boolean(!channelEntry&&miniEntry?.initialRecovery&&miniEntry.accountId===protocolOwnerRef.current&&
     miniEntry.personaId===personaId&&miniEntry.locale===conversationLang)
   const entryRecoveryVisible=Boolean(!greetingAccepted&&!expressOpen&&protocolOwnerReady&&protocolOwnerRef.current&&
     (freshRecovery?.owner===protocolOwnerRef.current||draftRecovery?.owner===protocolOwnerRef.current||miniRecoveryVisible))
-  const entryRecoveryPanel=entryRecoveryVisible?<section className={styles.entryRecoveryPanel} data-coach-entry-recovery-panel aria-label={({ru:'Подготовка разговора',en:'Conversation setup',es:'Preparar la conversación'})[lang]}>
+  const entryRecoveryPanel=entryRecoveryVisible&&!pendingStandardModule?<section className={styles.entryRecoveryPanel} data-coach-entry-recovery-panel aria-label={({ru:'Подготовка разговора',en:'Conversation setup',es:'Preparar la conversación'})[lang]}>
         {miniRecoveryVisible&&<AntiStressMiniLive key={[miniEntry.accountId,personaId,conversationLang].join('/')} {...miniEntry} outputMuted={outputMuted} onClose={()=>setMiniEntry(null)}/>}
         {freshRecovery?.owner===protocolOwnerRef.current&&<section ref={freshRecoveryRef} tabIndex={-1} data-coach-fresh-s00
           aria-label={({ru:'Контекст перед началом',en:'Context before starting',es:'Contexto antes de comenzar'})[lang]}>
@@ -4276,9 +4278,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             onEmotionProgress={applyEmotionResponse}
             onNotice={setPlaybackNotice}
           />:standardModuleVoiceUnavailable?<button type="button" className={styles.keyboardControl} data-coach-standard-text-fallback disabled={busy||paused||protocolOpen||courseGateRequired} onClick={toggleComposer} aria-label={moduleVoiceNotice}>{({ru:'Текст',en:'Text',es:'Texto'})[lang]}</button>:<span data-coach-free-live-unavailable role="status" aria-label={courseVoiceOffline}>{({ru:'Нет связи',en:'Offline',es:'Sin conexión'})[lang]}</span>
-  const preparingModule=entryRecoveryVisible&&standardScenarioTopic(freshRecovery?.id)&&
-    ['loading','confirming'].includes(freshRecovery.status)
-  const callModule=!writtenChatEntry&&(greetingAccepted?standardModule:preparingModule?standardScenarioTopic(freshRecovery.id):null)
+  const preparingModule=entryRecoveryVisible&&pendingStandardModule
+  const callModule=!writtenChatEntry&&(greetingAccepted?standardModule:preparingModule)
   const moduleRemaining=Math.max(0,STANDARD_SCENARIO_SECONDS-Math.floor(greetingAccepted?activeSessionSeconds:0))
   const moduleTitle=callModule?coachCourseFocusLabel(callModule.id,conversationLang):''
   const moduleBusy=Boolean(protocolOpen||earlyExit||protocolSaving||courseGateBusy||busy)
@@ -4513,7 +4514,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       </div>}
     </section>
     </div>}
-    {!writtenChatEntry&&!preparingModule&&entryRecoveryPanel}
+    {!writtenChatEntry&&entryRecoveryPanel}
     <section className={`${styles.voiceWorkspace} ${callStyles.workspace}`} aria-label={ui.voice}>
       {!acquaintanceEntry&&sessionClockStarted&&sessionTimebox.offerWrapUp&&turns.length>0&&
         <div className={styles.sessionTimeboxNotice} role="status" data-coach-timebox-phase={sessionTimebox.phase}>
