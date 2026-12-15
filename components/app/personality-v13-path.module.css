@@ -10,8 +10,8 @@
 .brand>svg{flex:none;width:28px;height:28px}.brand>span{flex:1;color:#fff7e1;font:700 clamp(15px,4.2vw,21px)/1.1 Georgia,serif}.brand small{display:block;font:600 10px system-ui,sans-serif;letter-spacing:.2em;margin-top:2px}
 .page .brand button{min-height:44px;display:flex;align-items:center;gap:4px;padding:7px 10px;border:1px solid #e3bb7b;border-radius:99px;background:#fff4d9;color:#075238;font-size:13px;font-weight:750;white-space:nowrap}
 .tabs{position:sticky;top:0;z-index:8;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;border:1px solid #f0ca83;border-radius:19px;padding:2px;background:#f7e7c8;box-shadow:0 3px 12px #27180d88}
-.page .tabs :is(a,button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;border:0;border-radius:15px;background:#fff2d8;color:#392313;font:750 11px/1.15 system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;padding:5px 3px}
-.page .tabs button[aria-pressed=true]{background:linear-gradient(140deg,#08734d,#004832);color:#fff8e7;box-shadow:0 0 0 1px #e8c47c}
+.page .tabs>span[aria-current=page],.page .tabs :is(a,button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;border:0;border-radius:15px;background:#fff2d8;color:#392313;font:750 11px/1.15 system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;padding:5px 3px}
+.page .tabs>span[aria-current=page],.page .tabs button[aria-pressed=true]{background:linear-gradient(140deg,#08734d,#004832);color:#fff8e7;box-shadow:0 0 0 1px #e8c47c}
 .tabs svg{flex:none}
 .notice,.progress,.report,.about{border:1px solid #d9b77b;border-radius:17px;background:linear-gradient(145deg,#fff8e9,#f5e3bb);color:#392313;padding:12px}
 .notice p,.report p,.about p{color:#392313;font-size:14px;line-height:1.45;margin:4px 0 8px}
@@ -125,3 +125,8 @@
  .results[data-v13-results-tab] .resultLink{min-height:44px;width:fit-content;gap:4px;font-size:13px;line-height:1.2}
  .results[data-v13-results-tab] .report .resultDisclosure>summary{min-height:44px;font-size:13px;line-height:1.25;gap:5px}
 }
+
+/* Shared navigational course tabs and progress. */
+.page .tabs>span[aria-current=page]{cursor:default}
+.page .tabs>:is(a,button,span[aria-current=page])>span{max-width:100%;overflow-wrap:anywhere}
+.progress>b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}

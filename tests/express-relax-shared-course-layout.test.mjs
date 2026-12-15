@@ -1,0 +1,30 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+test('Express practice catalogue uses the Self Discovery path without the generic journal descendant styles',()=>{
+ const shell=read('components/app/daybook-journal.jsx'),css=read('components/app/daybook-journal.module.css'),hub=read('components/app/express-relax-daybook.jsx'),path=read('components/app/personality-v13-path.module.css')
+ assert.ok(shell.includes('styles.expressCoursePage:styles.page} data-daybook-view="express-relax"'))
+ assert.match(css,/\.expressCoursePage\{[^}]*padding:0;/)
+ for(const name of ['page','hero','brand','tabs','progress','timeline','module','moduleHead','lessonRail','node','detail','primary','lessonAction'])assert.ok(hub.includes('pathStyles.'+name),name)
+ assert.equal((hub.match(/data-daybook-inline-help/g)||[]).length,1)
+ assert.equal((hub.match(/data-express-practice-start/g)||[]).length,1)
+ assert.doesNotMatch(hub,/styles\.courseDock|styles\.courseTabs|styles\.courseHero/)
+ assert.match(path,/\.tabs\{[^}]*display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/)
+ assert.match(path,/\.progress>b\{flex:none;white-space:nowrap/)
+ assert.ok(hub.includes('saved.has(item.id)?t.again:t.start'))
+})
+test('Express practice uses compact shared question frame and keeps the real runtime',()=>{
+ const player=read('components/app/express-session-practice.jsx'),frame=read('components/app/discovery-golden-frame.jsx'),css=read('components/app/discovery-golden-frame.module.css'),specific=read('components/app/express-session-practice.module.css')
+ assert.ok(player.includes('return <DiscoveryGoldenFrame'))
+ assert.ok(player.includes('namedSteps compactCourse contentTone="light"'))
+ assert.ok(player.includes('footer={footer}'))
+ assert.ok(player.indexOf('data-practice-next')<player.indexOf('return <DiscoveryGoldenFrame'))
+ assert.ok(player.indexOf('data-practice-save')<player.indexOf('return <DiscoveryGoldenFrame'))
+ assert.ok(frame.includes('data-content-tone={contentTone||undefined}'))
+ assert.match(css,/\.frame\{position:fixed;inset:0;/)
+ assert.match(css,/\.card\{flex:1;min-height:0;overflow-y:auto;/)
+ assert.ok(css.includes('[data-content-tone=light] .card'))
+ assert.doesNotMatch(specific,/position:fixed|min-height:100(?:d)?vh/)
+ for(const token of ['createJournalSaver','progressJournalDraft','PracticeAudio key=','PracticeTimer key=','data-practice-previous','data-practice-stop','data-practice-saved'])assert.ok(player.includes(token),token)
+})
