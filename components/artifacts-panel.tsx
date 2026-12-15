@@ -57,7 +57,7 @@ export function ArtifactsPanel({locale,tradition="all"}:{locale:PublicLocale;tra
   </form>
   {answer&&<div role="status" className={styles.answer}><strong>{t.hint}</strong><p>{answer}</p></div>}
   <h2 id="artifact-directions" className={styles.heading}>{t.heading}</h2>
-  <div className={styles.cards}>{shownDirections.map(({id,Icon,image,...d})=><a key={id} className={styles.card} href={"#artifact-"+id} data-reiki-service-option data-artifact-option={id}>
+  <div className={styles.cards} data-artifacts-grid>{shownDirections.map(({id,Icon,image,...d})=><a key={id} className={styles.card} href={"#artifact-"+id} data-reiki-service-option data-artifact-option={id}>
    <span className={styles.photo}><Image src={image} alt="" fill sizes="(max-width:600px) 33vw,220px" loading="lazy"/></span>
    <span className={styles.cardCopy}><span className={styles.eyebrow}><Icon size={17} aria-hidden="true"/>{d[locale][0]}</span><strong>{d[locale][1]}</strong><span className={styles.lead}>{d[locale][2]}</span></span>
    <span className={styles.arrow}><ArrowRight size={19} aria-hidden="true"/></span>

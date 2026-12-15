@@ -4,14 +4,14 @@ import {readFileSync} from 'node:fs'
 import {RESOURCE_TABS,ALCHEMY_TABS,DEFAULT_RESOURCE_TAB,DEFAULT_ALCHEMY_TRACK,TALISMAN_COPY,TEMPLE_PANELS,ENERGY_CORRECTION_COPY} from '../lib/app/resources-menu.mjs'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
-test('Resources have exactly three ordered tabs, four localized Alchemy tracks and three temple panels',()=>{
+test('Resources have exactly three ordered tabs with Artifacts, four localized Alchemy tracks and legacy temple labels',()=>{
   assert.deepEqual(RESOURCE_TABS.map(t=>t.id),['advanced','dreams','pro'])
-  assert.deepEqual(RESOURCE_TABS.map(t=>t.title.ru),['Алхимия','Терапия','Храм'])
+  assert.deepEqual(RESOURCE_TABS.map(t=>t.title.ru),['Алхимия','Терапия','Артефакты'])
   assert.deepEqual(ALCHEMY_TABS.map(t=>t.id),['about','wu-xing','personality','goal'])
   assert.deepEqual(ALCHEMY_TABS.map(t=>t.title.ru),['О методе','Здоровье','Душа','Цели'])
   assert.deepEqual(TEMPLE_PANELS.map(t=>t.id),['initiations','love','talismans'])
   assert.deepEqual(TEMPLE_PANELS.map(t=>t.title.ru),['Инициации','Мистерии любви','Энергокоррекция'])
-  assert.deepEqual(RESOURCE_TABS.map(t=>t.title.en),['Alchemy','Therapy','Temple'])
+  assert.deepEqual(RESOURCE_TABS.map(t=>t.title.en),['Alchemy','Therapy','Artifacts'])
   assert.deepEqual(TEMPLE_PANELS.map(t=>t.title.en),['Initiations','Love Mysteries','Energy Correction'])
   assert.equal(DEFAULT_ALCHEMY_TRACK,'about')
   assert.ok(RESOURCE_TABS.some(t=>t.id===DEFAULT_RESOURCE_TAB))
@@ -24,7 +24,7 @@ test('Resources have exactly three ordered tabs, four localized Alchemy tracks a
     for(const value of Object.values(ENERGY_CORRECTION_COPY[lang]))assert.ok(value.trim())
   }
 })
-test('public Resources reuses temple, filtered original program and the real talisman catalog',()=>{
+test('public Resources reuses the original Alchemy and Therapy flows and real artifact and talisman catalogs',()=>{
   const dashboard=read('components/app/profile-space-dashboard.jsx')
   const potential=read('components/potential-program.tsx')
   const css=read('components/app/profile-space-dashboard.module.css')
@@ -37,8 +37,9 @@ test('public Resources reuses temple, filtered original program and the real tal
   assert.ok(dashboard.includes("href={'/'+selected+'/services/remote-energy-support'} prefetch={false} data-resources-reiki-book"))
   assert.ok(dashboard.includes('href={reikiLandingPath(selected)} prefetch={false} data-resources-reiki-learn'))
   assert.ok(dashboard.indexOf('data-resources-reiki-book')<dashboard.indexOf('<ResourcesTalismanCatalog locale={selected}/>'))
-  assert.ok(dashboard.includes("templePanel==='talismans'"))
-  assert.ok(dashboard.includes('data-temple-panel-tabs'))
+  assert.ok(dashboard.includes("const talismanActive = resourcesMenu && goalFormat==='pro'"))
+  assert.ok(dashboard.includes('resourcesArtifactsHref(selected)'))
+  assert.ok(!dashboard.includes('data-temple-panel-tabs'))
   assert.ok(dashboard.includes('dreamsActive?<ImageryTherapySlides'))
   assert.ok(dashboard.includes('data-love-constellations-method'))
   assert.ok(potential.includes('!track||proTracks[index]===track'))
@@ -68,11 +69,12 @@ test('the legacy talisman deep link reaches the optional Resources panel without
  const route=read('app/[locale]/services/page.tsx')
  const bridge=read('components/services-assist-quiz.tsx')
  const dashboard=read('components/app/profile-space-dashboard.jsx')
- assert.ok(route.includes("initialResource={query?.resource === 'talismans' ? 'talismans' : undefined}"))
+ assert.ok(route.includes('query?.resource==="talismans"'))
+ assert.ok(route.includes('initialResource={initialResource}'))
  assert.ok(bridge.includes("initialResource?: 'talismans'"))
  assert.ok(bridge.includes('supportLanding={true} initialResource={initialResource}'))
- assert.ok(dashboard.includes("initialResource = /** @type {'talismans' | null} */ (null)"))
- assert.ok(dashboard.includes("initialResource==='talismans'?'pro':DEFAULT_RESOURCE_TAB"))
- assert.ok(dashboard.includes("initialResource==='talismans'?'talismans':'initiations'"))
+ assert.ok(dashboard.includes("initialResource = /** @type {'artifacts' | 'talismans' | 'therapy' | null} */ (null)"))
+ assert.ok(dashboard.includes("['artifacts','talismans'].includes(initialResource||'')?'pro'"))
+ assert.ok(dashboard.includes("open={initialResource==='talismans'}"))
  assert.equal(DEFAULT_RESOURCE_TAB,'advanced')
 })

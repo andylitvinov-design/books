@@ -1012,18 +1012,18 @@ export function SupportBrandBar({ locale, destination = "services", extraSupport
   );
 }
 
-function SupportProgramScreen({ locale, initialResource }: { locale: PublicLocale; initialResource?: 'talismans' }) {
+function SupportProgramScreen({ locale, initialResource, artifactContent, artifactVideoMode }: { locale: PublicLocale; initialResource?: 'talismans'|'artifacts'|'therapy'; artifactContent?: import('react').ReactNode; artifactVideoMode?: boolean }) {
   return (
     <section id="support-programs" className={styles.programScreen} data-support-program-screen
       aria-label={locale==="ru"?"Программы поддержки":locale==="es"?"Programas de apoyo":"Support programs"}>
-      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} initialResource={initialResource} />
+      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} initialResource={initialResource} artifactContent={artifactContent} artifactVideoMode={artifactVideoMode} />
     </section>
   );
 }
 
-export function ServicesSupportPrograms({ locale, initialResource }: { locale: PublicLocale; initialResource?: 'talismans' }) {
+export function ServicesSupportPrograms({ locale, initialResource, artifactContent, artifactVideoMode }: { locale: PublicLocale; initialResource?: 'talismans'|'artifacts'|'therapy'; artifactContent?: import('react').ReactNode; artifactVideoMode?: boolean }) {
   return <div className={styles.root + " " + styles.programRoot} data-support-programs lang={locale}>
     <SupportBrandBar locale={locale} />
-    <SupportProgramScreen locale={locale} initialResource={initialResource} />
+    <SupportProgramScreen locale={locale} initialResource={initialResource} artifactContent={artifactContent} artifactVideoMode={artifactVideoMode} />
   </div>;
 }
