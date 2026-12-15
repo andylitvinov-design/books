@@ -648,12 +648,13 @@ for (const browserType of browserTypes) {
               label+" private profile CTA remains visible and last");
           }
           await filter.locator('[data-support-goal-reset]').click();
+          const resetEnergy=filter.locator('[data-goal-sector="energy"][aria-pressed="true"]');
+          await resetEnergy.waitFor({state:"visible",timeout:8000});
           assert.equal(await filter.locator('[data-support-goal-format]').count(),0,
             label+" Reset never resurrects removed step four");
           assert.equal(await filter.locator('[data-support-goal-cabinet-save]').count(),1,
             label+" Reset retains consented private save action");
-          assert.equal(await root.locator('[data-goal-sector="energy"][aria-pressed="true"]').count(),1,
-            label+" reset restores sector");
+          assert.equal(await resetEnergy.count(),1,label+" reset restores sector");
           assert.equal(await root.locator('[data-goal-axis]').count(),3,
             label+" energy has three compact measures in the right column");
           assert.equal(await root.locator('[data-goal-accepted]').count(),0,
