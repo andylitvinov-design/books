@@ -1986,6 +1986,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         ? (locale === 'ru' ? 'За последние 6 месяцев' : 'Over the past 6 months')
       : def?.timeframe === 'past-2-weeks'
       ? (locale === 'ru' ? 'За последние 2 недели' : 'Over the past 2 weeks')
+      : def?.timeframe === 'past-4-weeks'
+        ? (locale === 'ru' ? 'За последние 4 недели' : 'Over the past four weeks')
       : def?.timeframe === 'past-30-days'
         ? (locale === 'ru' ? 'За последние 30 дней' : 'Over the past 30 days')
         : def?.timeframe === 'past-month'
@@ -2243,7 +2245,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       {!completionOnly&&<header className="hh-runner-head">
         <div className="hh-runner-topline">
           <div className="hh-kicker">
-            {monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title} ·{' '}
+            {(def.key === 'tipi-10' && locale === 'ru' && def.instrumentLocale === 'ru' ? def.title : null) || monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title} ·{' '}
             {def.instrumentLocale.toUpperCase()}
             {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<AssessmentTranslationNote key={def.id} locale={locale} languageNote={def.source.languageNote} noteLocale={def.instrumentLocale}/>}
           </div>
