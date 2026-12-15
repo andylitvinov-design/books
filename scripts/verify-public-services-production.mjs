@@ -2263,7 +2263,9 @@ try {
       "Free Business hero must reach the separate written situation review, not imply a live session");
     const requestForm=main.locator("[data-business-website-enquiry]");
     await visible(requestForm);
-    assert.equal(await requestForm.locator('select[data-business-field="format"]').count(),1);
+    const formats = requestForm.locator('[data-business-field="format"] [data-business-option]');
+    assert.equal(await formats.count(),4);
+    assert.equal(await requestForm.locator('[data-business-option][aria-pressed="true"]').count(),1);
     assert.equal(await requestForm.locator('input[type="email"],button[type="submit"]').count(),0,
       "Business enquiries require customer-initiated Telegram or WhatsApp");
     await assertMessengerOnlyCapture(requestForm,expect,{locale,label});
