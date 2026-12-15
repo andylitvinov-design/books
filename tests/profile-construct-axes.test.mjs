@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { createGuestRepository } from '../lib/app/guest-repository.js'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { validateTestPlanInput } from '../lib/app/test-plans.js'
 import { getAssessmentDefinition } from '../lib/assessments/definitions.js'
 import {COURSE_COMPLETION_KEYS,assertCourseCompletionCatalog} from './helpers/assessment-course-completion-fixtures.mjs'
@@ -279,7 +280,7 @@ test('sensitive and reference-only measures never become new public source score
   }
 })
 
-test('free MSPSS remains account-only in discovery, test plans, and direct guest runs', async () => {
+test('free MSPSS remains account-only in discovery, test plans, and direct guest runs', () => {
   const item = MONITORING_CATALOG.find(row=>row.key==='mspss')
   assert.ok(item.startable && item.free)
   assert.equal(item.access,'account')
@@ -297,9 +298,13 @@ test('free MSPSS remains account-only in discovery, test plans, and direct guest
     const testPlan={items:[input],operationId:randomUUID()}
     assert.deepEqual(validateTestPlanInput(testPlan,{audience:'account'}).definitionIds,[definition.id])
     assert.throws(()=>validateTestPlanInput(testPlan,{audience:'guest'}),/GUEST_TEST_UNAVAILABLE/)
-    // Empty config/credential: rejection must happen before any possible database call.
-    await assert.rejects(createGuestRepository({}).startRun(null,{...input,operationId:randomUUID()}),/GUEST_TEST_UNAVAILABLE/)
   }
+  // This suite also runs without react-server in public-collections CI. Exercise
+  // the real repository inside a server-mode child rather than disabling its guard.
+  execFileSync(process.execPath, [
+    '--conditions=react-server',
+    fileURLToPath(new URL('./helpers/assert-mspss-guest-denied.mjs', import.meta.url)),
+  ], { stdio:'pipe' })
 })
 
 test('all 73 author-owned EN/RU families have an item-level qualified-review queue, never fake validation', () => {
