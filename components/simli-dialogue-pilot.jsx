@@ -49,12 +49,16 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     try{if(video.current){video.current.pause();video.current.srcObject=null}}catch{}
     current.controller.abort()
     report('stopping')
+    // Dynamic import and provider SDK promises cannot always be cancelled.
+    // Keep the attempt locked, but never leave the UI spinning indefinitely.
+    const cleanupTimer=setTimeout(()=>{if(run.current===current)report('unconfirmed')},2500)
     // Keep the run locked until a pending start and its cleanup actually settle.
     // A late provider response must not attach media to a newer run.
     void current.startSettled.then(async()=>{
       let confirmed=!current.cleanupUnconfirmed
       try{await current.renderer?.stop()}catch{confirmed=false}
       try{await current.context?.close()}catch{}
+      clearTimeout(cleanupTimer)
       if(run.current!==current)return
       if(confirmed)run.current=null
       report(confirmed?status:'unconfirmed')
@@ -125,6 +129,9 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       current.startup?.mark(stage)
       current.receipt?.mark(stage)
     }
+    // Retain only still-future Web Audio packets during the one admitted
+    // startup. The relay rechecks the exact run again when media is ready.
+    if(target==='coach')current.relay=createSimliSpeechRelay(null,{recoverLatePackets:automatic,onFailure:reason=>{if(mounted.current)setFailure(reason);stop(current,'failed',reason)}})
     // Count startup time against the browser budget, not only playback.
     current.timer=setTimeout(()=>stop(current),automatic?OWNER_NATIVE_CAESAR_VIDEO_SECONDS*1000:55000)
     try{
@@ -155,7 +162,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       if(target==='coach'){
         // A token and SDK connection are not evidence of moving video frames.
         const relayRenderer=current.receipt?{sendPcm16(bytes){renderer.sendPcm16(bytes);stamp('simliSent')},interrupt:()=>renderer.interrupt()}:renderer
-        current.relay=createSimliSpeechRelay(relayRenderer,{recoverLatePackets:automatic,onFailure:reason=>{if(mounted.current)setFailure(reason);stop(current,'failed',reason)}})
+        if(!current.relay.attach(relayRenderer)||current.stopped)return
         // Safari may suspend a completely transparent inline video. Keep the
         // pending layer on screen and explicitly request muted playback.
         const element=video.current
