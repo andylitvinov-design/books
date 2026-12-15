@@ -1,13 +1,13 @@
 'use client'
 import {useState} from 'react'
 import Link from 'next/link'
-import {ArrowRight,BookOpen,MessageCircle,Phone,Flower2,CheckCheck} from 'lucide-react'
+import {ArrowRight,BookOpen,MessageCircle,Phone,Flower2,CheckCheck,Search,SlidersHorizontal} from 'lucide-react'
 import {usePrivateCoachChats} from './use-private-coach-chats'
 import {getCoachPersona,localCoachText,coachSessionHref,normalizeCoachSettings} from '@/lib/coaching/persona-registry-public.mjs'
 import {introductoryCoachHref,coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import CoachChatPortrait from './coach-chat-portrait'
-import {emptyChatOffer,selectPersonalCoachChatDraft} from '@/lib/app/personal-chats.mjs'
+import {emptyChatOffer,selectPersonalCoachChatDraft,personalCoachChatMatches} from '@/lib/app/personal-chats.mjs'
 import {courseView,COURSE_COPY} from './my-page-course-view'
 import CoachCompanion from './coach-companion'
 import CoachChatSignIn from './coach-chat-sign-in'
@@ -15,9 +15,9 @@ import CoachChatTelegram from '../coach-chat-telegram'
 import styles from './personal-chats.module.css'
 
 const COPY={
- ru:{coaches:'Коучи',courses:'Курсы',free:'Бесплатно',coachOffer:'Начать общение с коучем бесплатно',coachDetail:'Выберите своего коуча и начните первый разговор.',discovery:'Начать курс самопознания бесплатно',discoveryDetail:'Исследуйте себя и отслеживайте личный прогресс.',reiki:'Начать курс «Практик Рейки» бесплатно',reikiDetail:'Пять уроков, медитации и практические упражнения.',call:'Позвонить',write:'Написать',continueChat:'Продолжить чат',newChat:'Новый чат',resumeDate:'Продолжение от',history:'История диалогов',open:'Открыть диалог',draft:'Незавершённая сессия',saved:'Сохранённая сессия',protocol:'Протокол сессии',protocolPartial:'Запись · может быть неполной',editProtocol:'Открыть протокол',loading:'Загружаем ваши чаты…',partial:'Часть истории недоступна. Обновите или откройте полный архив.',error:'Не удалось загрузить историю.',retry:'Обновить',guest:'Войдите, чтобы сохранить и увидеть свои диалоги и курсы.',archive:'Архив сессий',allCourses:'Все мои курсы',moreCoaches:'Выбрать другого коуча',moreCourses:'Выбрать курс',unknown:'Прогресс уточняется'},
- en:{coaches:'Coaches',courses:'Courses',free:'Free',coachOffer:'Start talking to a coach for free',coachDetail:'Choose your coach and start your first conversation.',discovery:'Start the free self-discovery course',discoveryDetail:'Explore yourself and track your personal progress.',reiki:'Start the free Reiki Practitioner course',reikiDetail:'Five lessons, meditations and practical exercises.',call:'Call',write:'Message',continueChat:'Continue chat',newChat:'New chat',resumeDate:'Continue from',history:'Conversation history',open:'Open conversation',draft:'Unfinished session',saved:'Saved session',protocol:'Session protocol',protocolPartial:'Record · may be incomplete',editProtocol:'Open protocol',loading:'Loading your chats…',partial:'Some history is unavailable. Refresh or open the full archive.',error:'Could not load your history.',retry:'Refresh',guest:'Sign in to save and view your conversations and courses.',archive:'Session archive',allCourses:'All my courses',moreCoaches:'Choose another coach',moreCourses:'Explore courses',unknown:'Progress unavailable'},
- es:{coaches:'Coaches',courses:'Cursos',free:'Gratis',coachOffer:'Empieza a hablar con un coach gratis',coachDetail:'Elige tu coach e inicia tu primera conversación.',discovery:'Empieza el curso gratis de autoconocimiento',discoveryDetail:'Conócete mejor y sigue tu progreso personal.',reiki:'Empieza el curso gratis de Practicante de Reiki',reikiDetail:'Cinco lecciones, meditaciones y ejercicios prácticos.',call:'Llamar',write:'Escribir',continueChat:'Continuar chat',newChat:'Nuevo chat',resumeDate:'Continuar desde',history:'Historial de conversaciones',open:'Abrir conversación',draft:'Sesión sin terminar',saved:'Sesión guardada',protocol:'Protocolo de sesión',protocolPartial:'Registro · puede estar incompleto',editProtocol:'Abrir protocolo',loading:'Cargando tus chats…',partial:'Parte del historial no está disponible. Actualiza o abre el archivo completo.',error:'No se pudo cargar tu historial.',retry:'Actualizar',guest:'Inicia sesión para guardar y ver tus conversaciones y cursos.',archive:'Archivo de sesiones',allCourses:'Todos mis cursos',moreCoaches:'Elegir otro coach',moreCourses:'Explorar cursos',unknown:'Progreso no disponible'}
+ ru:{coaches:'Коучи',courses:'Курсы',search:'Поиск чатов…',unreadOnly:'Только непрочитанные',noMatches:'Подходящих чатов нет.',free:'Бесплатно',coachOffer:'Начать общение с коучем бесплатно',coachDetail:'Выберите своего коуча и начните первый разговор.',discovery:'Начать курс самопознания бесплатно',discoveryDetail:'Исследуйте себя и отслеживайте личный прогресс.',reiki:'Начать курс «Практик Рейки» бесплатно',reikiDetail:'Пять уроков, медитации и практические упражнения.',call:'Позвонить',write:'Написать',continueChat:'Продолжить чат',newChat:'Новый чат',resumeDate:'Продолжение от',history:'История диалогов',open:'Открыть диалог',draft:'Незавершённая сессия',saved:'Сохранённая сессия',protocol:'Протокол сессии',protocolPartial:'Запись · может быть неполной',editProtocol:'Открыть протокол',loading:'Загружаем ваши чаты…',partial:'Часть истории недоступна. Обновите или откройте полный архив.',error:'Не удалось загрузить историю.',retry:'Обновить',guest:'Войдите, чтобы сохранить и увидеть свои диалоги и курсы.',archive:'Архив сессий',allCourses:'Все мои курсы',moreCoaches:'Выбрать другого коуча',moreCourses:'Выбрать курс',unknown:'Прогресс уточняется'},
+ en:{coaches:'Coaches',courses:'Courses',search:'Search chats…',unreadOnly:'Unread only',noMatches:'No matching chats.',free:'Free',coachOffer:'Start talking to a coach for free',coachDetail:'Choose your coach and start your first conversation.',discovery:'Start the free self-discovery course',discoveryDetail:'Explore yourself and track your personal progress.',reiki:'Start the free Reiki Practitioner course',reikiDetail:'Five lessons, meditations and practical exercises.',call:'Call',write:'Message',continueChat:'Continue chat',newChat:'New chat',resumeDate:'Continue from',history:'Conversation history',open:'Open conversation',draft:'Unfinished session',saved:'Saved session',protocol:'Session protocol',protocolPartial:'Record · may be incomplete',editProtocol:'Open protocol',loading:'Loading your chats…',partial:'Some history is unavailable. Refresh or open the full archive.',error:'Could not load your history.',retry:'Refresh',guest:'Sign in to save and view your conversations and courses.',archive:'Session archive',allCourses:'All my courses',moreCoaches:'Choose another coach',moreCourses:'Explore courses',unknown:'Progress unavailable'},
+ es:{coaches:'Coaches',courses:'Cursos',search:'Buscar chats…',unreadOnly:'Solo sin leer',noMatches:'No hay chats que coincidan.',free:'Gratis',coachOffer:'Empieza a hablar con un coach gratis',coachDetail:'Elige tu coach e inicia tu primera conversación.',discovery:'Empieza el curso gratis de autoconocimiento',discoveryDetail:'Conócete mejor y sigue tu progreso personal.',reiki:'Empieza el curso gratis de Practicante de Reiki',reikiDetail:'Cinco lecciones, meditaciones y ejercicios prácticos.',call:'Llamar',write:'Escribir',continueChat:'Continuar chat',newChat:'Nuevo chat',resumeDate:'Continuar desde',history:'Historial de conversaciones',open:'Abrir conversación',draft:'Sesión sin terminar',saved:'Sesión guardada',protocol:'Protocolo de sesión',protocolPartial:'Registro · puede estar incompleto',editProtocol:'Abrir protocolo',loading:'Cargando tus chats…',partial:'Parte del historial no está disponible. Actualiza o abre el archivo completo.',error:'No se pudo cargar tu historial.',retry:'Actualizar',guest:'Inicia sesión para guardar y ver tus conversaciones y cursos.',archive:'Archivo de sesiones',allCourses:'Todos mis cursos',moreCoaches:'Elegir otro coach',moreCourses:'Explorar cursos',unknown:'Progreso no disponible'}
 }
 function Offer({href,title,detail,Icon,t}){
  return <Link href={href} prefetch={false} className={styles.offer}><Icon size={29} aria-hidden="true"/><span><small>{t.free}</small><strong>{title}</strong><span>{detail}</span></span><ArrowRight size={19} aria-hidden="true"/></Link>
@@ -25,8 +25,13 @@ function Offer({href,title,detail,Icon,t}){
 export default function PersonalChats({locale='en',accountId,authStatus,onAuthRetry}){
  const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang],root='/'+lang
  const [tab,setTab]=useState('coaches'),[refresh,setRefresh]=useState(0)
+ const [query,setQuery]=useState(''),[unreadOnly,setUnreadOnly]=useState(false)
  const current=usePrivateCoachChats(authStatus==='authenticated'?accountId:null,null,refresh)
  const value=current?.value,guest=authStatus==='guest',coaches=value?.coaches||[],courses=value?.courses||[]
+ const visibleCoaches=coaches.filter(({coachId,latest,readStatus,sessions})=>{
+  const name=localCoachText(getCoachPersona(coachId)?.name,lang)
+  return personalCoachChatMatches({name,preview:latest?.text||t[sessions?.[0]?.state],readStatus},query,unreadOnly)
+ })
  const coachOffer=emptyChatOffer({guest,ready:!!value,partial:value?.coachesPartial,count:coaches.length})
  const courseOffer=emptyChatOffer({guest,ready:!!value,partial:value?.coursesPartial,count:courses.length})
  const partial=tab==='coaches'?value?.coachesPartial:value?.coursesPartial
@@ -44,7 +49,12 @@ export default function PersonalChats({locale='en',accountId,authStatus,onAuthRe
   <section id="personal-chats-panel-coaches" role="tabpanel" aria-labelledby="personal-chats-tab-coaches" hidden={tab!=='coaches'}>
    {authStatus==='authenticated'&&accountId&&<CoachChatTelegram key={accountId} accountId={accountId} locale={lang}/>}
    {coachOffer&&<Offer t={t} Icon={MessageCircle} href={root+'/my-coach'} title={t.coachOffer} detail={t.coachDetail}/>}
-   {coaches.map(({coachId,sessions,latest:message,readStatus})=>{
+   {!!value&&coaches.length>0&&<div className={styles.searchBar} role="search" aria-label={t.search}>
+    <label className={styles.searchField}><Search size={18} aria-hidden="true"/><input type="search" value={query} maxLength={120} aria-label={t.search} placeholder={t.search} data-personal-chat-search onChange={e=>setQuery(e.currentTarget.value)}/></label>
+    <button type="button" className={styles.unreadFilter} aria-label={t.unreadOnly} title={t.unreadOnly} aria-pressed={unreadOnly} data-personal-chat-unread-filter onClick={()=>setUnreadOnly(v=>!v)}><SlidersHorizontal size={20} aria-hidden="true"/></button>
+   </div>}
+   {!!value&&coaches.length>0&&!visibleCoaches.length&&(query.trim()||unreadOnly)&&<p role="status" className={styles.note} data-personal-chat-no-matches>{t.noMatches}</p>}
+   {visibleCoaches.map(({coachId,sessions,latest:message,readStatus})=>{
     const p=getCoachPersona(coachId),name=localCoachText(p?.name,lang)
     if(!p||!name||!sessions.length)return null
     const latest=sessions[0],base=coachSessionHref(lang,coachId,normalizeCoachSettings(coachId))

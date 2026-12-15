@@ -13,3 +13,8 @@
 .actions{display:flex;flex-wrap:wrap;gap:6px}
 .root .actions :is(button,a){flex:1 1 auto;border:none;background:transparent;text-decoration:underline;font-size:13px}
 .root :is(button,a,summary):focus-visible{outline:3px solid #176e6e;outline-offset:2px;border-radius:10px}
+
+.root[data-coach-telegram-compact=true]{width:auto;max-width:100%;margin:0;justify-self:start;align-self:start;background:transparent;border:0;border-radius:8px}
+.root[data-coach-telegram-compact=true]>summary{min-height:44px;padding:4px 8px;font-size:13px;font-weight:550;gap:6px;text-decoration:underline;text-underline-offset:3px}
+.root[data-coach-telegram-compact=true]>summary:after{width:5px;height:5px;margin-inline-start:5px}
+.root[data-coach-telegram-compact=true][open]{width:100%;background:#f3f8f4;border:1px solid #bdd7cf}

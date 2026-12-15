@@ -13,14 +13,14 @@ export function CoachWrittenChatWelcome({personaId,locale}){
  </div>
 }
 const copy={ru:{title:'Подсказки',on:'Включены',off:'Выключены',hint:'Выберите реплику — она появится в поле сообщения. Отправлять или редактировать решаете вы.',offer:'Открыть программу · условия и запись отдельно',locked:'Сначала завершите текущую реплику.'},en:{title:'Suggestions',on:'On',off:'Off',hint:'Choose a prompt to fill the message field. Edit it or send it yourself.',offer:'Open program · separate terms and enrollment',locked:'Finish your current message first.'},es:{title:'Sugerencias',on:'Activadas',off:'Desactivadas',hint:'Elige una frase para llenar el campo de mensaje. Tú decides si la editas o envías.',offer:'Abrir programa · condiciones e inscripción por separado',locked:'Termina primero tu mensaje actual.'}}
-export default function MyCoachWrittenChatAssist({personaId,locale,opening,stageIndex,lastTurn,blocked=false,disabled=false,hasDraft=false,onDraft,onNavigate,showOffers=false}){
- const [enabled,setEnabled]=useState(true)
+export default function MyCoachWrittenChatAssist({personaId,locale,opening,stageIndex,lastTurn,blocked=false,disabled=false,hasDraft=false,onDraft,onNavigate,showOffers=false,restoring=false}){
+ const [enabled,setEnabled]=useState(false)
  const t=copy[locale]||copy.en,scenario=coachWrittenChatScenario(personaId,locale)
  if(!scenario||blocked)return null
- const options=coachWrittenChatSuggestions({personaId,locale,opening,stageIndex,lastTurn,blocked})
+ const options=restoring?({ru:[{id:'continue',text:'Хочу продолжить наш разговор.'},{id:'new-topic',text:'Хочу обсудить новую тему.'}],en:[{id:'continue',text:'I would like to continue our conversation.'},{id:'new-topic',text:'I would like to discuss a new topic.'}],es:[{id:'continue',text:'Me gustaría continuar nuestra conversación.'},{id:'new-topic',text:'Me gustaría hablar de un tema nuevo.'}]}[locale]||[{id:'continue',text:'I would like to continue our conversation.'}]):coachWrittenChatSuggestions({personaId,locale,opening,stageIndex,lastTurn,blocked})
  const href=showOffers&&opening?.completed===true&&options.length>0?coachCourseLaunchHref(scenario.locale,scenario.program,personaId):null
  return <section className={styles.assist} data-coach-chat-assist aria-label={t.title}>
-  <label className={styles.toggle}><strong>{t.title}</strong><span><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>{enabled?t.on:t.off}</span></label>
+  <button type="button" className={styles.toggle} aria-expanded={enabled} onClick={()=>setEnabled(value=>!value)}>{t.title}</button>
   {enabled&&options.length>0&&<>
    <div className={styles.chips}>{options.map(item=><button type="button" key={item.id} data-coach-chat-suggestion={item.id} disabled={disabled||hasDraft} onClick={()=>onDraft(item.text)}>{item.text}</button>)}</div>
    <small>{hasDraft?t.locked:t.hint}</small>
