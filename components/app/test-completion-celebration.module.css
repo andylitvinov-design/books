@@ -30,3 +30,18 @@
 .footer button:focus-visible{outline:3px solid #b78532;outline-offset:3px}.footer button:disabled{opacity:.65;cursor:wait}.footer p{font-size:14px;color:#843d28}
 @media(max-height:700px){.screen[data-inline=true] .hero{min-height:144px;padding-top:79px}.screen[data-inline=true] .medal{top:24px}.screen[data-inline=true] .content{gap:10px}}
 @media(prefers-reduced-motion:reduce){.screen *{scroll-behavior:auto!important}}
+
+/* Compact mobile completion: preserve every existing type size and the golden artwork. */
+@media(max-width:600px){
+ .screen .hero{min-height:0;padding:8px 4px 8px;gap:2px}
+ .screen .medal{position:relative;top:auto;left:auto;transform:none;flex:none}
+ .screen .hero h1{margin:3px 0 0!important}
+ .screen .done{margin:2px 0 0!important}
+ .screen .content{gap:7px}
+ .screen .summary{padding:9px 10px}
+ .screen .testRow{gap:8px}
+ .screen .progressRow{margin-top:6px}
+ .screen .explain{padding:2px 3px;gap:7px}
+ .screen .remaining{padding:6px 9px;gap:8px}
+ .screen[data-inline=true]{gap:7px}
+}

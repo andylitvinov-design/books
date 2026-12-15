@@ -942,13 +942,20 @@ for (const browserType of browserTypes) {
             label+" return to session resets certificate and restores provider");
           assert.equal(await reikiFilter.locator('[data-support-reiki-certificate]').count(),0,
             label+" certificate absent in session");
-          await reikiFilter.locator('[data-support-reiki-report] button').nth(2).click();
-          assert.equal(await reikiFilter.locator('[data-support-reiki-report] button').nth(2)
-            .getAttribute("aria-pressed"),"true",label+" voice preference selectable");
+          const pressedPreference=page.locator('button[aria-pressed="true"]');
+          const reportOptions=reikiFilter.locator('[data-support-reiki-report] button');
+          await reportOptions.nth(0).and(pressedPreference).waitFor({state:"visible",timeout:8000});
+          // Click once and wait for the rendered selection. Playwright can return
+          // control before WebKit completes the React update from that click.
+          const voicePreference=reportOptions.nth(2);
+          await voicePreference.click();
+          await voicePreference.and(pressedPreference).waitFor({state:"visible",timeout:8000});
+          assert.equal(await voicePreference.getAttribute("aria-pressed"),"true",label+" voice preference selectable");
           await reikiFilter.locator('[data-support-reiki-timing] button').nth(1).click();
-          await reikiFilter.locator('[data-support-reiki-provider] button').nth(1).click();
-          assert.equal(await reikiFilter.locator('[data-support-reiki-provider] button').nth(1)
-            .getAttribute("aria-pressed"),"true",label+" Reiki master preference selectable");
+          const masterPreference=reikiFilter.locator('[data-support-reiki-provider] button').nth(1);
+          await masterPreference.click();
+          await masterPreference.and(pressedPreference).waitFor({state:"visible",timeout:8000});
+          assert.equal(await masterPreference.getAttribute("aria-pressed"),"true",label+" Reiki master preference selectable");
           await reikiFilter.locator('button').filter({hasText:/^(Сбросить|Reset filters|Restablecer)$/}).click();
           // Apply must remain clickable even with the fixed bottom navigation.
           await reikiFilter.locator('[data-support-reiki-apply]').click();
