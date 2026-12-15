@@ -1,9 +1,44 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {readGeminiLiveServerMessage, bytesToBase64} from '../lib/coaching/gemini-live-transport.mjs'
+import * as transport from '../lib/coaching/gemini-live-transport.mjs'
+import {buildCoachAcquaintanceLiveSetup} from '../lib/coaching/coach-session-director.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
+import {coachGeminiVoiceOptions,lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
+
+const {readGeminiLiveServerMessage,bytesToBase64,geminiLiveSetupMessage}=transport
 
 const binary = msg => new TextEncoder().encode(JSON.stringify(msg)).buffer
+
+test('the native acquaintance scenario shares ordinary duplex audio framing and persona voice selection', () => {
+  for (const personaId of PUBLIC_COACH_PERSONA_IDS) {
+    for (const [locale,language] of Object.entries({en:'English',ru:'Russian',es:'Spanish'})) {
+      const model='gemini-3.1-flash-live-preview'
+      const coachModule=COACH_MODULE_REGISTRY.get(personaId)
+      if(coachModule&&coachModule.voices[locale]===null){
+        assert.equal(lockedCoachSessionVoice(personaId,locale),null)
+        // A preview or another language's voice must never unlock this locale.
+        for(const voice of [undefined,...coachGeminiVoiceOptions(personaId)])
+          assert.throws(()=>buildCoachAcquaintanceLiveSetup({model,personaId,locale,voice}),/GEMINI_LIVE_SETUP_INVALID/)
+        continue
+      }
+      const voiceName=coachModule?coachModule.voices[locale]:lockedCoachSessionVoice(personaId,locale)||coachGeminiVoiceOptions(personaId)[0]
+      if(coachModule)assert.equal(lockedCoachSessionVoice(personaId,locale),voiceName)
+      const {setup}=buildCoachAcquaintanceLiveSetup({model,personaId,locale})
+      const {systemInstruction,tools,...audio}=setup
+      assert.deepEqual(audio,geminiLiveSetupMessage(model,voiceName,locale).setup)
+      assert.equal(tools[0].functionDeclarations[0].name,'propose_acquaintance_facts')
+      assert.ok(systemInstruction.parts[0].text.includes('Speak '+language))
+      assert.match(systemInstruction.parts[0].text,/ACQUAINTANCE ONLY/)
+      assert.match(systemInstruction.parts[0].text,/stop ordinary dialogue by 180 seconds/)
+      assert.match(systemInstruction.parts[0].text,/ask whether the new name is correct/)
+      assert.doesNotMatch(systemInstruction.parts[0].text,/LIVE FREE GEMINI|MANDATORY OPENING FIRST/)
+    }
+  }
+  assert.throws(()=>buildCoachAcquaintanceLiveSetup({model:'unreviewed',personaId:'mira',locale:'en'}))
+  assert.throws(()=>buildCoachAcquaintanceLiveSetup({model:'gemini-3.1-flash-live-preview',personaId:'foreign',locale:'en'}))
+})
 
 test('Gemini Live receives setup, PCM and interruptions as ordered binary JSON frames', () => {
   const pcm = bytesToBase64(Uint8Array.of(0x10, 0x00, 0x20, 0x00))

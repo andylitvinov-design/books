@@ -52,6 +52,7 @@ export async function POST(request) {
     // an optional provider call. No parallel reasoning engine or paid model.
     const result=await personalCoachingBrainTurn(config,actor,toCoachingBrainRequest(input),{
       signal:request.signal,fetcher:restrictedVoiceFetch,
+      recoveryProof:request.headers.get('x-hh-coach-recovery'),
     })
     return auth.apply(NextResponse.json(voiceReplyFromBrain(result,input.locale),{
       headers:PRIVATE_HEADERS,

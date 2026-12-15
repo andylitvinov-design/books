@@ -1,0 +1,236 @@
+/* Approved 03 Dec Daybook: course & goal, daily practice, three resources.
+   The main screen has three compact sections; existing journal and homework follow below. */
+.root{display:grid;gap:8px;color:#322719}
+.root *{box-sizing:border-box;min-width:0}
+.hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid #fff2cf;border-radius:19px;background:#07533f url('/images/holistic-house/my-page-mountain-sunrise.webp') 67% center/cover no-repeat;padding:10px 11px;display:grid;gap:7px;color:#fff9e9;box-shadow:0 3px 10px #67471d25}
+.hero::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#054637 0%,#054637e8 40%,#05463765 90%),linear-gradient(0deg,#092d21 0%,transparent 90%)}
+.heroTitle{display:grid;grid-template-columns:35px minmax(0,1fr);align-items:center;gap:8px;width:100%}
+.heroTitle>svg{color:#f9e2a8}
+.heroTitle>div{border-left:1px solid #e5d499;padding-left:9px;max-width:100%}
+.eyebrow,.coursePicker>span{display:flex;align-items:center;gap:5px;color:#fff0c9;font:italic 700 13px/1.2 Georgia,serif}
+.coursePicker{display:inline-flex;position:relative;align-items:center;min-height:32px;padding:0 5px 0 0;cursor:pointer;border-radius:7px}
+.coursePicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.coursePicker:focus-within{outline:2px solid #ffe08b;outline-offset:2px}
+.root .hero h2{color:#fff9e9;font:700 clamp(24px,6.3vw,40px)/1.04 Georgia,serif;margin:2px 0 0;overflow-wrap:anywhere;text-shadow:0 1px 4px #153a2e}
+.goal{display:grid;grid-template-columns:23px minmax(0,1fr);align-items:center;gap:7px;color:#fff5da}
+.goal>svg{color:#fbe4a8}
+.goalLabel{display:table;background:#faedc9;color:#14523b;border-radius:999px;padding:2px 9px;font:700 12px/1.15 Georgia,serif}
+.goal a,.goalPicker select{color:#fff9e9;font:600 13px/1.24 system-ui;text-decoration:none;display:flex;align-items:center;gap:4px;min-height:28px;overflow-wrap:anywhere}
+.goalPicker{display:flex;align-items:center;gap:3px}
+.goalPicker select{width:100%;appearance:none;border:0;background:transparent;font-size:16px;padding:2px 0;cursor:pointer}
+.goalPicker select option{color:#153d2c;background:#fff9ed}
+.heroActions{display:grid;grid-template-columns:1.12fr 1fr;gap:7px}
+.primary,.secondary{display:flex;align-items:center;justify-content:center;gap:4px;text-align:center;min-height:44px;padding:6px 7px;border-radius:999px;color:#302719;background:linear-gradient(145deg,#ffe787,#ffc53b);border:1px solid #e1bc72;text-decoration:none;font:700 clamp(13px,3.5vw,19px)/1.12 Georgia,serif;box-shadow:0 2px 4px #7c5d2222;overflow-wrap:anywhere}
+.secondary{background:linear-gradient(130deg,#fff9e9,#f5e3bb);color:#183c2b}
+.primary svg{flex:none}
+.panel{padding:7px;border:1px solid #e5cd9b;border-radius:16px;background:linear-gradient(130deg,#fff9ed,#f9ead0);display:grid;gap:5px;box-shadow:0 3px 8px #8661241a}
+.root .panel h2{display:flex;align-items:center;gap:5px;font:700 clamp(19px,5vw,29px)/1.12 Georgia,serif;margin:0;color:#302719}
+.panel h2 svg{flex:none;color:#07634a}
+.root .panel>p{margin:4px;color:#5a523f;font-size:13px;line-height:1.3}
+.planHeading{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px}
+.planHeading h2{flex:1}
+.count{flex:none;background:#dceeb4;color:#16533a;font:700 11px/1.2 system-ui;border-radius:999px;padding:5px 7px;white-space:nowrap}
+.task{display:grid;grid-template-columns:clamp(57px,20vw,90px) minmax(0,1fr) 18px;gap:7px;align-items:center;border:1px solid #ead7b0;border-radius:12px;background:#fff9ec;padding:4px;text-decoration:none;color:#07583f;min-height:47px;box-shadow:0 1px 3px #88612412}
+.task>span:first-child{width:100%;height:43px;display:block;border-radius:8px;background:#ded5b6 center/cover no-repeat}
+.task .exerciseArt{background-image:url('/images/holistic-house/assist-video-intention.webp')}
+.task .homeworkArt{background-image:url('/images/holistic-house/reiki-week-world-tree-approved.webp')}
+.task .journalArt{background-image:url('/images/holistic-house/profile-card-photos.webp');background-size:400% auto;background-position:33.333% 58%}
+.taskCopy{display:grid;gap:2px;border-left:1px solid #8eab8d;padding-left:7px}
+.taskCopy strong{font:700 clamp(15px,4vw,22px)/1.13 Georgia,serif;color:#302719;overflow-wrap:anywhere}
+.taskCopy small{display:flex;align-items:center;gap:4px;color:#665c49;font:500 12px/1.2 system-ui}
+.more{display:flex;align-items:center;justify-content:flex-end;gap:5px;min-height:36px;color:#07583f;text-decoration:none;font-weight:700;font-size:13px}
+.resources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.resources a{position:relative;isolation:isolate;overflow:hidden;min-height:104px;aspect-ratio:1.05;display:flex;align-items:flex-end;justify-content:space-between;gap:3px;padding:6px 5px;border-radius:11px;color:#fff9e9;border:1px solid #cfb17d;text-decoration:none;background:#184a34 center/cover no-repeat}
+.resources strong{position:relative;font:700 clamp(13px,3.35vw,20px)/1.06 Georgia,serif;text-shadow:0 1px 3px #152b18;overflow-wrap:anywhere}
+.resources a>span{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#fff4d5;color:#154934;flex:none}
+.resources .iching{background-image:linear-gradient(0deg,#123422f2,transparent 74%),url('/images/holistic-house/my-page-dew-leaves.webp')}
+.resources .video{background-image:linear-gradient(0deg,#123422f2,transparent 75%),url('/images/holistic-house/my-page-course-stones.webp')}
+.resources .energy{background-image:linear-gradient(0deg,#123422f2,transparent 75%),url('/images/holistic-house/reiki-week-lotus-approved.webp')}
+.bagua{position:absolute;left:50%;top:3px;transform:translateX(-50%);height:55%;width:auto;filter:drop-shadow(0 2px 3px #10291c)}
+.play{position:absolute;left:50%;top:28%;transform:translate(-50%,-50%);display:grid;place-items:center;width:32px;height:32px;color:white;border:2px solid #fff7e3;border-radius:50%;background:#183e35a0}
+.otherTask{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 6px;border-top:1px solid #e8d5b3;color:#07583f;text-decoration:none;font-size:14px}
+.otherTask>span{display:grid;gap:3px}
+.otherTask small{font-size:13px;color:#3a3f32;overflow-wrap:anywhere}
+.otherTask a{display:flex;align-items:center;gap:4px;min-height:44px;text-decoration:none;color:#07583f;font-weight:700}
+@media(max-width:355px){.heroTitle{grid-template-columns:28px minmax(0,1fr);gap:5px}.heroTitle>svg{width:28px}.heroTitle>div{padding-left:6px}.resources a{padding:5px 3px;min-height:100px}.resources a>span{width:17px;height:17px}.resources strong{font-size:12px}.count{font-size:10px;padding:4px}}
+@media(min-width:700px){.hero{padding:18px 22px;gap:12px}.root{gap:12px}.panel{padding:12px}.task{padding:7px;gap:12px}.task>span:first-child{height:55px}.resources a{min-height:160px;aspect-ratio:2/1}.resources strong{font-size:21px}.resources a>span{width:28px;height:28px}}
+
+/* Compact 8-session navigator approved 03 Dec; each number changes both
+   the real coaching topic and the three original journal-backed practices. */
+.root .hero .courseSubtitle{font:600 clamp(12px,3.5vw,17px)/1.18 system-ui;color:#fff8e3;margin:3px 0 0;overflow-wrap:anywhere}
+.sessionPanel{display:grid;gap:2px;padding:6px 7px 3px;background:linear-gradient(130deg,#fff9ed,#f8e6c7);border:1px solid #e4cb95;border-radius:16px;box-shadow:0 2px 7px #87602b21}
+.sessionHeader{display:grid;grid-template-columns:36px minmax(0,1fr) 36px 76px;align-items:center;gap:4px}
+.sessionArrow{display:grid;place-items:center;width:100%;min-height:44px;padding:0;border-radius:999px;background:#fff5df;border:1px solid #dfc18c;color:#07543e;cursor:pointer}
+.sessionArrow:disabled{opacity:.4;cursor:default}
+.sessionHeading{text-align:center;display:grid;gap:2px;color:#164831}
+.sessionHeading strong{font:700 clamp(17px,4.4vw,26px)/1.05 Georgia,serif}
+.sessionHeading>span{font:700 clamp(13px,3.45vw,17px)/1.1 Georgia,serif;color:#302719;overflow-wrap:anywhere}
+.sessionPicker{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;padding:3px;border:1px solid #e2c58d;border-radius:999px;background:#fff6e2;color:#15432c}
+.sessionPicker>span{display:flex;align-items:center;justify-content:center;gap:2px;font:700 12px/1.1 Georgia,serif;text-align:center}
+.sessionPicker>span svg{flex:none}
+.sessionPicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.sessionPicker:focus-within,.sessionDot:focus-visible,.sessionArrow:focus-visible{outline:2px solid #086247;outline-offset:2px}
+.sessionRail{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));position:relative;isolation:isolate}
+.sessionRail::before{content:'';position:absolute;top:15px;left:6.25%;right:6.25%;height:2px;background:#cfb781;z-index:-1}
+.sessionDot{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;min-height:44px;padding:3px 0 1px;background:transparent;border:0;border-radius:8px;color:#5e4e36;font:700 13px/1.1 system-ui;cursor:pointer}
+.dotMark{display:grid;place-items:center;width:24px;height:24px;border:2px solid #cbb281;border-radius:50%;background:#fff8e7;color:white;box-sizing:border-box}
+.sessionDot[data-session-closed="true"]{color:#087044}
+.sessionDot[data-session-closed="true"] .dotMark{background:#08794c;border-color:#08794c}
+.sessionDot[aria-pressed="true"]{color:#382d18}
+.sessionDot[aria-pressed="true"] .dotMark{border-color:#a66b08;background:#ffc440;box-shadow:inset 0 0 0 3px #fff5d5,0 0 0 1px #e9aa23}
+
+.root>.heroActions{margin:0 1px;gap:7px}
+.practiceSession{font:500 12px/1.1 system-ui;color:#64543b;white-space:nowrap}
+.planHeading h2{flex-wrap:wrap;row-gap:1px}
+.task[data-goal-practice]{grid-template-columns:clamp(50px,17vw,80px) minmax(0,1fr) 23px 15px;gap:5px;min-height:54px}
+.task[data-goal-practice]>span:first-child{height:45px}
+.task[data-goal-practice] .exerciseArt{background-image:url('/images/holistic-house/my-page-course-stones.webp')}
+.taskCopy .practiceHint{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.practiceCheck{display:grid;place-items:center;color:#087b42;flex:none}
+.practiceCheck>span{width:19px;height:19px;border:1.6px solid #b19c70;border-radius:50%}
+.task[data-goal-practice][data-practice-complete="true"]{border-color:#c5d7a0}
+@media(max-width:355px){.sessionHeader{grid-template-columns:31px minmax(0,1fr) 31px 65px;gap:3px}.sessionPicker>span{font-size:11px}.sessionHeading strong{font-size:16px}.sessionHeading>span{font-size:12px}.dotMark{width:22px;height:22px}.sessionRail::before{top:14px}.task[data-goal-practice]{gap:4px;grid-template-columns:47px minmax(0,1fr) 20px 12px}.practiceCheck>svg{width:20px;height:20px}}
+@media(min-width:700px){.sessionPanel{padding:10px 13px 6px}.sessionHeader{grid-template-columns:44px minmax(0,1fr) 44px 120px;gap:8px}.sessionPicker>span{font-size:15px}.sessionDot{font-size:15px}.task[data-goal-practice]>span:first-child{height:52px}}
+
+/* Approved: course chooser in the banner, previous protocol on left. */
+.heroTop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:43px}
+.heroTop .eyebrow,.heroTop .coursePicker{flex:1}
+.chooseTop{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:5px 9px;border:1px solid #e8ca91;border-radius:999px;background:linear-gradient(135deg,#fff9ed,#f6e2bc);color:#174630;text-decoration:none;font:700 clamp(12px,3.1vw,17px)/1.1 Georgia,serif;text-align:center;flex:none;max-width:65%;box-shadow:0 2px 5px #2b281f26}
+.chooseTop svg{flex:none}
+.heroTitle{margin-top:-4px}
+.heroActions:not([data-session-actions]){grid-template-columns:minmax(0,1fr)}
+.heroActions[data-session-actions]{grid-template-columns:1fr 1fr}
+.protocolButton{display:flex;align-items:center;justify-content:center;gap:5px;min-height:48px;padding:6px;border:1px solid #e0bf84;border-radius:999px;background:linear-gradient(135deg,#fff9ed,#f5e3c2);color:#143e2c;text-decoration:none;box-shadow:0 2px 4px #7c5d2222}
+.protocolButton>svg{flex:none}.protocolButton>span{display:grid;gap:2px}
+.protocolButton strong{font:700 clamp(12px,3.3vw,18px)/1.12 Georgia,serif}
+.protocolButton small{font:500 11px/1.15 system-ui;color:#4d5143}
+.protocolButton[aria-disabled="true"]{opacity:.65}
+.heroActions[data-session-actions] .primary{min-height:48px}
+@media(max-width:355px){.heroTop{padding-left:33px}.chooseTop{padding:5px 6px}.chooseTop svg:first-child{width:14px}.protocolButton>svg:first-child{width:18px}.protocolButton>svg:last-child{display:none}.heroActions[data-session-actions] .primary>svg:first-child{width:16px}.protocolButton small{font-size:10px}}
+
+/* One compact course banner; native selector never leaves this cabinet. */
+.hero{padding:11px 13px;gap:9px;border-radius:17px}
+.heroTop{padding-left:0;gap:8px}
+.heroTop .eyebrow{font:600 12px/1.2 system-ui;color:#f5e5b8}
+.chooseTop{position:relative;min-height:40px;max-width:64%;padding:5px 10px;font:700 clamp(12px,3.2vw,15px)/1.12 system-ui;cursor:pointer}
+.chooseTop select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px;cursor:pointer}
+.chooseTop:focus-within{outline:2px solid #ffe19b;outline-offset:3px}
+.heroTitle{margin-top:0;grid-template-columns:31px minmax(0,1fr);gap:8px}
+.heroTitle>svg{width:29px;height:29px}
+.heroTitle>div{padding-left:10px}
+.root .hero h2{font-size:clamp(22px,5.65vw,34px);line-height:1.12;margin:0;text-wrap:balance}
+.root .hero .courseSubtitle{font-size:clamp(12px,3.3vw,15px);font-weight:500;line-height:1.25;color:#f8ebd2}
+.goal{padding-top:6px;border-top:1px solid #e8d9b240}
+.goalLabel{padding:0;background:none;color:#eddbad;font:500 11px/1.2 system-ui}
+.sessionRail{grid-template-columns:repeat(var(--session-count,8),minmax(0,1fr))}
+.sessionRail::before{left:calc(50% / var(--session-count,8));right:calc(50% / var(--session-count,8))}
+button.protocolButton,button.otherTask{font:inherit;text-align:left;cursor:pointer}
+button.otherTask{width:100%;border-left:0;border-right:0;border-bottom:0;background:none}
+.protocolNote{border:1px solid #e5d2ac;border-radius:11px;background:#fffaf0;padding:10px;color:#302719;overflow-wrap:anywhere}
+.protocolNote summary{cursor:pointer;font:700 14px/1.3 system-ui;color:#164831}
+.protocolText{white-space:pre-wrap;font:400 14px/1.5 system-ui}
+.protocolScores{font:700 14px/1.4 system-ui;color:#164831}
+@media(max-width:355px){.hero{padding:9px}.heroTop{padding-left:0}.chooseTop{padding:5px 7px}.heroTitle{grid-template-columns:26px minmax(0,1fr)}.heroTitle>svg{width:24px;height:24px}}
+@media(min-width:700px){.hero{padding:17px 20px;gap:12px}}
+
+/* WebKit: contain intrinsic widths of localized session controls in their
+   existing grid tracks, including the first-session disabled protocol card.
+   Keep real native selects, touch targets and wrapping; do not clip overflow
+   at the page level or conceal the browser regression. */
+.root{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.root>*,.hero,.panel,.sessionPanel{min-width:0;max-width:100%}
+.panel,.sessionPanel{grid-template-columns:minmax(0,1fr)}
+.heroActions[data-session-actions]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.protocolButton>span,.sessionHeading,.taskCopy{min-width:0;grid-template-columns:minmax(0,1fr)}
+.protocolButton :is(strong,small),.sessionHeading>strong,.otherTask :is(strong,small,a){overflow-wrap:anywhere;white-space:normal}
+.otherTask>span{flex:1;min-width:0;grid-template-columns:minmax(0,1fr)}
+.otherTask>svg,.otherTask a>svg{flex:none}
+.chooseTop select,.sessionPicker select{display:block;min-width:0;max-width:100%;appearance:none;-webkit-appearance:none}
+
+.courseMenu:not([hidden]){display:grid;gap:0;margin-top:7px;max-height:min(48svh,390px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #d5c9a7;border-radius:12px;background:#fffaf0;color:#164831;padding:4px}
+.courseMenuItem{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 5px;border-bottom:1px solid #e5d9bf}
+.courseMenuItem:last-child{border-bottom:0}
+.courseMenuItem>div:first-child{display:grid;gap:3px}
+.courseMenuItem strong{font:700 16px/1.18 Georgia,serif;overflow-wrap:anywhere}
+.courseMenuItem small{font:500 12px/1.2 system-ui;color:#526256;overflow-wrap:anywhere}
+.courseMenuActions{display:flex;flex-direction:column;gap:4px}
+.courseMenuActions a,.courseMenuActions button{display:flex;align-items:center;justify-content:center;min-height:44px;padding:5px 10px;border:1px solid #8da895;border-radius:999px;background:#fffaf0;color:#164831;font:650 12px/1.1 system-ui;text-decoration:none;cursor:pointer}
+.courseMenuActions button{background:#125a43;color:#fffaf0}
+.courseMenuActions button[aria-pressed=true]{background:#e0e9db;color:#164831}
+@media(min-width:600px){.courseMenuActions{flex-direction:row}}
+
+/* Approved 04 Dec mobile Daybook: one practice, separate session and practice
+   status, expanded resources, reports link below. No dashboard progress gauges. */
+.root{gap:10px}
+.sessionDot{min-height:67px;gap:4px}
+.railPracticeCheck{width:17px;height:17px;border:1.5px solid #a99364;border-radius:4px;background:#fff8e7;display:grid;place-items:center;color:#765e38;font-size:11px}
+.railPracticeCheck[data-daybook-practice-check="true"]{background:#08794c;border-color:#08794c;color:#fff}
+.railPracticeCheck[data-daybook-practice-check="unknown"]{border-style:dashed;color:#857c67}
+.railLegend{display:flex;align-items:center;justify-content:flex-end;gap:5px;font:500 11px/1.2 system-ui;color:#5a523e;padding:0 4px 4px}
+.railLegend>span{color:#08794c;font-size:15px}
+.practiceCard{display:grid;grid-template-columns:minmax(78px,31%) minmax(0,1fr) 46px;align-items:center;gap:9px;min-height:110px;padding:7px;border:1px solid #e5cd9b;border-radius:15px;background:#fff9ec;color:#183f2b;text-decoration:none;box-shadow:0 2px 6px #87602b1a}
+.practiceArt{align-self:stretch;min-height:92px;background:#42634a url('/images/holistic-house/my-page-course-stones.webp') center/cover no-repeat;border-radius:10px}
+.practiceCardCopy{display:grid;gap:5px;padding-left:8px;border-left:1px solid #baa976}
+.practiceCardCopy strong{font:700 clamp(17px,4.5vw,25px)/1.12 Georgia,serif;color:#2e281c;overflow-wrap:anywhere}
+.practiceCardCopy small{font:500 13px/1.3 system-ui;color:#4a4538;overflow-wrap:anywhere}
+.practiceCardCopy .completedPractice{display:flex;align-items:center;gap:4px;color:#08794c;font-weight:650}
+.practicePlay{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:linear-gradient(145deg,#ffe787,#ffc53b);color:#07543e;box-shadow:0 2px 5px #7c5d2230}
+.reportsCard{display:grid;grid-template-columns:35px minmax(0,1fr) 23px;align-items:center;gap:9px;min-height:72px;padding:11px;border:1px solid #e5cd9b;border-radius:16px;background:linear-gradient(90deg,#fff9ed 25%,#fff9ede6 60%,#f4e6cba0),url('/images/holistic-house/my-page-mountain-sunrise.webp') right center/cover no-repeat;color:#07583f;text-decoration:none;box-shadow:0 2px 7px #87602b20}
+.reportsCard>span{display:grid;gap:4px}
+.reportsCard strong{font:700 clamp(20px,5.3vw,30px)/1.12 Georgia,serif;color:#203b29}
+.reportsCard small{font:500 13px/1.25 system-ui;color:#4a4538;overflow-wrap:anywhere}
+@media(max-width:355px){.practiceCard{grid-template-columns:70px minmax(0,1fr) 44px;gap:6px;padding:6px}.practiceCardCopy{padding-left:5px}.practiceCardCopy strong{font-size:16px}.practiceCardCopy small{font-size:12px}}
+@media(min-width:700px){.practiceCard{min-height:150px;grid-template-columns:minmax(130px,28%) minmax(0,1fr) 56px;padding:10px}.practicePlay{width:54px;height:54px}.practiceCardCopy small{font-size:15px}}
+
+/* Owner-approved photo-first Daybook, 5 Dec 2026.
+   One continuous mobile canvas; every lesson pairs independent video and
+   practice links. The existing app dock remains the only fixed navigation. */
+.hero[data-express-journey-hero]{min-height:152px;padding:14px 13px;background-position:center 45%;gap:13px}
+.hero[data-express-journey-hero]::before{background:linear-gradient(90deg,#073c2ce8,#073c2c9e 68%,#073c2c44),linear-gradient(0deg,#092d21a0,transparent)}
+.hero[data-express-journey-hero] .heroTitle{grid-template-columns:minmax(0,1fr);align-self:end}
+.hero[data-express-journey-hero] .heroTitle>svg{display:none}
+.hero[data-express-journey-hero] .heroTitle>div{border:0;padding:0}
+.root .hero[data-express-journey-hero] h2{font-size:clamp(26px,7.1vw,40px);text-wrap:balance}
+.journeyProgressHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 5px;color:#143d3a}
+.journeyProgressHeader strong{font:700 clamp(19px,5vw,27px)/1.15 Georgia,serif}
+.journeyProgressHeader span{font:600 13px/1.2 system-ui;text-align:right}
+.sessionPanel[data-express-journey]{padding:10px 8px 6px;gap:5px}
+.sessionPanel[data-express-journey] .sessionDot{min-height:46px;gap:3px}
+.sessionPanel[data-express-journey] .sessionDot[data-journey-complete="true"] .dotMark{background:#08794c;border-color:#08794c;color:#fff;box-shadow:none}
+.sessionPanel[data-express-journey] .sessionDot[data-journey-complete="false"][data-session-closed="true"]:not([aria-pressed="true"]) .dotMark{background:#fff8e7;border-color:#cbb281}
+.journey{display:grid;gap:16px;padding:6px 0 12px;color:#123b2d;min-width:0}
+.journeyHeading,.journeySessionHeading{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.journeyHeading h2{display:flex;align-items:center;gap:7px;margin:0;font:700 clamp(25px,6.5vw,34px)/1.15 Georgia,serif;color:#123b2d}
+.journeyHeading h2 svg{flex:none;color:#08794c}
+.journeyHeading>span{flex:none;font:600 13px/1.25 system-ui;color:#123b2d}
+.journeyNotice{margin:0;font:500 14px/1.4 system-ui;color:#5a523e}
+.journeySession{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px;padding:9px;border:1px solid #dfc99b;border-radius:19px;background:linear-gradient(145deg,#fffaf0,#f5e6c7);box-shadow:0 3px 10px #59442118;scroll-margin-top:100px;min-width:0}
+.journeySessionHeading{grid-column:1/-1;align-items:baseline;flex-wrap:wrap;padding:2px 1px 3px}
+.journeySessionHeading h3{font:700 clamp(19px,5.2vw,27px)/1.15 Georgia,serif;margin:0;color:#123b2d;overflow-wrap:anywhere}
+.journeySessionHeading small{font:700 12px/1.2 system-ui;color:#77500b}
+.journeyCard{display:flex;flex-direction:column;min-width:0;padding:5px;border:1px solid #e6d2a7;border-radius:15px;background:#fffaf0;color:#153d2d;text-decoration:none;box-shadow:0 2px 6px #59442115;position:relative;gap:0;overflow:hidden}
+.journeyLive{grid-column:1}
+.journeyExercise{grid-column:2}
+.journeyPhoto,.journeyArt{display:block;position:relative;width:100%;height:clamp(135px,41vw,220px);border-radius:10px;background:#436440;overflow:hidden;flex:none}
+.journeyPhoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 27%}
+.journeyArt{background:#436440 url('/images/holistic-house/my-page-course-stones.webp') center/cover no-repeat}
+.journeyExercise[data-coach="harry"] .journeyArt,.journeyExercise[data-coach="sofia"] .journeyArt{background-image:url('/images/holistic-house/reiki-week-lotus-approved.webp')}
+.journeyExercise[data-coach="alex"] .journeyArt,.journeyExercise[data-coach="merlin"] .journeyArt{background-image:url('/images/holistic-house/my-page-dew-leaves.webp')}
+.journeyExercise[data-coach="genie"] .journeyArt,.journeyExercise[data-coach="max"] .journeyArt{background-image:url('/images/holistic-house/my-page-mountain-sunrise.webp')}
+.journeyCopy{display:grid;align-content:start;gap:6px;padding:10px 4px 8px;min-width:0;overflow-wrap:anywhere;flex:1}
+.journeyCopy strong{font:700 clamp(20px,5.4vw,29px)/1.1 Georgia,serif;color:inherit}
+.journeyCopy>span{font:600 clamp(14px,3.6vw,17px)/1.35 system-ui;color:inherit}
+.journeyCopy small{font:500 13px/1.3 system-ui;color:#53614e}
+.journeyMark{display:grid;place-items:center;position:absolute;left:8px;bottom:8px;width:44px;height:44px;border:2px solid #fffaf0;border-radius:50%;color:#fffaf0;background:#173b2fba;box-shadow:0 2px 5px #15291d44}
+.journeyExercise .journeyMark{left:auto;bottom:auto;right:6px;top:6px;background:#fff5df;color:#153d2d}
+.journeyMark[data-done="true"]{background:#08794c;color:#fff}
+.journeyAction{display:flex;align-items:center;justify-content:center;gap:3px;min-height:44px;border-radius:999px;border:1px solid #b9a06a;background:#f5ecd5;color:#153d2d;text-align:center;padding:5px 3px;font:700 clamp(14px,3.7vw,17px)/1.15 system-ui;overflow-wrap:anywhere}
+.journeyAction svg{flex:none}
+.journeyCard[data-active-step="true"]{border-color:#c89519;box-shadow:0 0 0 2px #efc650,0 3px 12px #a978263b}
+.journeyCard[data-active-step="true"] .journeyAction{background:linear-gradient(145deg,#ffe681,#efb52b);border-color:#c89519;color:#193e2d}
+.journeyCard[data-complete="true"] .journeyAction{border-color:#9cb698;background:#e3edd9}
+.journeyCard:focus-visible{outline:3px solid var(--hh-light-focus,#176e6e);outline-offset:2px}
+.journeyProtocolAccess{display:flex;justify-content:flex-start;margin-top:4px}
+.journeyProtocolAccess button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:5px 10px;background:transparent;border:0;color:#07533f;text-decoration:underline;font:600 14px/1.3 system-ui;cursor:pointer}
+@media(max-width:355px){.journeySession{padding:6px;gap:6px}.journeyCard{padding:4px}.journeyCopy{padding:9px 2px 7px}.journeyCopy strong{font-size:19px}.journeyAction{font-size:13px}.journeyAction svg{width:14px}.journeyMark{width:40px;height:40px}.journeySessionHeading h3{font-size:19px}}
+@media(min-width:700px){.journeySession{padding:13px;gap:12px}.journeyCard{padding:8px}.journeyPhoto,.journeyArt{height:250px}.journeyCopy{padding:13px 8px}.journeyAction{min-height:48px}.journeyCopy small{font-size:15px}}

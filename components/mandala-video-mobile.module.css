@@ -5274,6 +5274,8 @@
 .studio .therapyHeroPlayback{position:absolute;inset:0;z-index:3;opacity:0;pointer-events:none;background:#061b19;transition:opacity .16s ease}
 .studio .therapyHeroPlayback[data-playing="true"]{opacity:1;pointer-events:auto}
 .studio .therapyHeroVideo{display:block;width:100%;height:100%;object-fit:contain;background:#061b19}
+/* English iframe fills the frame; app actions live in the adjacent rail. */
+.studio .therapyHeroYoutube{display:block;width:100%;height:100%;border:0;background:#061b19}
 .studio .therapyHeroFallbackFrame{position:absolute;inset:0;z-index:2;display:block;width:100%;height:100%;border:0;background:#061b19}
 .studio .therapyHeroRecovery{position:absolute;z-index:3;top:5px;left:5px;display:flex;gap:4px;max-width:calc(100% - 100px)}
 .studio .therapyHeroRecovery button,.studio .therapyHeroRecovery a{display:inline-flex;align-items:center;justify-content:center;min-height:35px;max-width:110px;padding:4px 6px;border:1px solid #fff9;border-radius:8px;background:#123e35e8;color:#fff;font:750 clamp(9px,2.4vw,11px)/1.15 Arial,Helvetica,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
@@ -5932,6 +5934,12 @@
 /* Magic Mirror Ideas: one discreet 3-step indicator above the preserved adaptive quiz. */
 .ideasProgress{display:flex;align-items:center;justify-content:center;gap:9px;min-height:26px;margin:0 0 7px;color:#61716b;font:700 12px/1.2 Arial,Helvetica,sans-serif}
 .ideasProgressDots{display:flex;align-items:center;gap:5px}.ideasProgressDots i{display:block;width:8px;height:8px;border:1.5px solid #91a49b;border-radius:50%;background:#fffaf4}.ideasProgressDots i[data-active="true"]{background:#007e5f;border-color:#007e5f}
+
+/* Reuse the same visible Shamanic wordmark on every video workspace. */
+@media(max-width:759px){
+ .studio[data-active-workspace] .quickBuilder>.quickBrandBar>:global([data-hh-site-brand]){flex:1 1 auto;min-width:0}
+}
+@media(max-width:360px){.studio[data-active-workspace] .quickBuilder>.quickBrandBar{flex-wrap:wrap}}
 
 
 /* Owner-approved Magic Mirror mobile entry: the existing presentation MP4 is

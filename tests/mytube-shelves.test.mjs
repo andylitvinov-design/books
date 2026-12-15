@@ -159,3 +159,15 @@ test("numbered short course lessons stay in courses; full MyTube playlists are n
  assert.match(feed,/mytubeShelf === "courses" \|\| mytubeShelf === "practices" \|\| mytubeShelf === "videos" \|\| mytubeShelf === "masters"/);
  assert.match(view,/setSearch\(""\);setSavedOnly\(false\);setHiddenIds\(\[\]\)/);
 });
+
+test("All is the union of four existing approved editorial shelves",()=>{
+ const practice={sourceGroup:"psimaster-original-meditations",sourceApproved:true,curation:"verified",youtubeId:"AbCdEfGhIjK",contentType:"soft_meditation"};
+ const master={sourceApproved:true,curation:"published",mytubeSection:"masters"};
+ const course={sourceApproved:true,curation:"published",seriesId:"reiki"};
+ const talk={sourceGroup:"owner-library",sourceApproved:true,curation:"published",youtubeId:"AbCdEfGhIjK"};
+ for(const video of [practice,master,course,talk]){
+  assert.equal(matchesMyTubeShelf(video,"all"),true);
+  assert.equal(matchesMyTubeShelf({...video,sourceApproved:false},"all"),false);
+ }
+ assert.equal(matchesMyTubeShelf({},"all"),false);
+});

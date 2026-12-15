@@ -1,0 +1,4 @@
+# Implementation continuation — 04.12.2026
+Deep: supplemental EN/RU/ES spoken cues wired to full-session stock authored instruction/director only. No clock, fields or existing records changed. Custom pinned practice takes precedence; mini excluded.
+Psychosomatics: pure seven-session director and strict owner/run/session/revision-bound report projection from a proposed authenticated snapshot contract. No provider or persistence, no medical interpretation. The contract is not emitted by the current three-session store.
+Remaining blockers: trusted private adapter is explicitly disabled; separate seven-session authoritative run storage, admission, owner-scoped Daybook read/edit/recovery, actual PDF export, checkout/cost acceptance and production QA. Do not reuse three-day storage, bypass private-provider controls or pass sensitive information to free providers.

@@ -124,12 +124,12 @@ test("support mobile dock opens the EXISTING Messages conversations in EN/RU/ES"
   // Legacy ?tab=chats still opens protected client conversations, while
   // new direct Messenger visits intentionally open the owner-approved AI tab.
   assert.ok(orders.includes("requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':"));
-  // The account-scoped Messenger gained a fourth News folder, while Orders,
+  // The account-scoped Messenger has News and personal Chats folders, while Orders,
   // protected Clients and legacy ?tab=chats must retain their precedence.
   // Both initial hydration and URL-change handling should preserve the route.
   for (const expression of [
-    "requested==='orders'||searchParams.has('order')?'orders':requested==='news'?'news':'ai'",
-    "requested==='orders'||q.has('order')?'orders':requested==='news'?'news':'ai'",
+    "requested==='orders'||searchParams.has('order')?'orders':requested==='news'?'news':requested==='chats'?'chats':'ai'",
+    "requested==='orders'||q.has('order')?'orders':requested==='news'?'news':requested==='chats'?'chats':'ai'",
     "requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':",
     "onClick={()=>chooseSection('orders')}",
     "onClick={()=>chooseSection('clients')}",
@@ -478,7 +478,7 @@ test("mobile Reiki center retains the photo with Main/Filter/Description/Video-a
 test("Reiki options show 3 formats and report modes, with session-only provider and non-session certificate", () => {
   const gallery = read("components/holistic-support-master-gallery.tsx");
   const css = read("components/holistic-support-master-gallery.module.css");
-  for (const label of ["Сессия","Инициация","Программа","Краткий",
+  for (const label of ["Сессия","Инициация","Курс","Краткий",
     "Личный разбор текстом","Личный разбор голосом",
     "В течение суток","В течение 3 дней","В выбранный час",
     "От практика","От Рейки-мастера","С выдачей сертификата"]) assert.ok(gallery.includes(label),label);

@@ -1,0 +1,184 @@
+{
+  "schema": "HH_PUBLIC_SHAMANICA_PASSIVE_HISTORY_DIAGNOSTICS_V1",
+  "recordedAt": "2026-12-01 20:40:55 UTC",
+  "publishedHead": "c10ffe0db12ddbe95d86315918b5e6034e20369a",
+  "status": "PREPARED_SOURCE_ONLY_NATIVE_BROWSER_PENDING",
+  "scope": {
+    "path": "scripts/verify-public-services-production.mjs",
+    "baseSha": "11833450825ecc95ae4dc0864a66653e23f51b86",
+    "sha": "cd738373f08f012bea9abc875fd8d440cc1e6a53",
+    "baseSourceCharacters": 137669,
+    "candidateSourceCharacters": 146847,
+    "addedSourceCharacters": 9178,
+    "originalFunctionCharacters": 10829,
+    "originalFunctionUnchanged": true,
+    "allOriginalSourceReverseExact": true,
+    "readbackExact": true,
+    "originalC10TwoBackUnchanged": true
+  },
+  "nativeFailure": {
+    "run": 46729737508,
+    "job": 142937486012,
+    "head": "c10ffe0db12ddbe95d86315918b5e6034e20369a",
+    "status": "FAILURE",
+    "artifact": {
+      "id": 15531994963,
+      "zipBytes": 36040097,
+      "zipSha256": "b50afeb0fadd9f3b73b714f68b501369cf149cf0bb5b3f949fd46e3c3338e953",
+      "member": "public-services-production/verify-public-services-production.mjs.log",
+      "memberBytes": 9926,
+      "memberSha256": "01daedebed0a6d91e29148f993800861b435f375180873c770b6aa81912a22cd",
+      "provenance": "Member size/hash independently reported by the existing artifact reader in actual GitHub comment7324455359. Programs/root read the bounded raw excerpt; did not independently decompress or recompute the member hash.",
+      "excerptComment": "https://github.com/andylitvinov-design/books/pull/6026#issuecomment-7324455359"
+    },
+    "assertion": {
+      "originalVerifierLine": 219,
+      "stackColumn": 26,
+      "callerLine": 2002,
+      "callerColumn": 7,
+      "expected": "/en/shamanica#shamanic-artifacts",
+      "received": "/en/shamanica#live-reading",
+      "observations": 13,
+      "timeoutMs": 5000
+    },
+    "cause": "UNKNOWN; no native Navigation/history trace was present. Exact version framework callback interleaving is source-only evidence, not attribution.",
+    "originalTwoBackContractPreserved": true
+  },
+  "observer": {
+    "onlyAssignedShamanicaPage": true,
+    "passive": true,
+    "apiPatches": false,
+    "extraNavigation": false,
+    "extraReload": false,
+    "hydrationWait": false,
+    "originalAssertionsAndTimeoutsUnchanged": true,
+    "ringCap": 96,
+    "storage": "Isolated verifier-only sessionStorage ring with local-memory fallback; blocked storage is explicit.",
+    "fields": [
+      "safe allowlisted same-origin pathname/hash, no query",
+      "document token/currententry key",
+      "readyState/routerPatched/history __NA boolean",
+      "navigate/currententrychange/hashchange/popstate/pageshow/pagehide/load/DOMContentLoaded",
+      "destination/from public path/hash and safe key",
+      "sameDocument/navigationType/cancelable/defaultPrevented/sourceElement-present/persisted",
+      "synchronous replace-without-source stack: <=6 local /_next/static/*.js frames, <=1500 chars; queries/external/private paths excluded"
+    ],
+    "failureCapture": {
+      "beforeExistingPageClose": true,
+      "originalErrorRethrown": true,
+      "evaluationDeadlineMs": 1000,
+      "deadlineOnlyAfterOriginalFailure": true,
+      "artifactPath": "artifacts/public-services-production/shard-N/shamanica-history-failure-LOCALE.json",
+      "consoleMarker": "HH_SHAMANICA_HISTORY_FAILURE",
+      "diagnosticErrorsCaught": true
+    },
+    "bfcache": "On persisted pageshow, reload the latest bounded sanitized shared ring before appending the restored document event; retain local memory if storage is blocked."
+  },
+  "verification": {
+    "fullSourceBabelSyntax": "PASS on exact composed cd738 using verified Babel7.26.4; not native Node.",
+    "portable": {
+      "cases": [
+        {
+          "name": "passive native references and lifecycle fields",
+          "assertions": 18
+        },
+        {
+          "name": "native push and later same-entry replace remain distinguishable",
+          "assertions": 18
+        },
+        {
+          "name": "query, external/private addresses and poisoned storage are scrubbed",
+          "assertions": 13
+        },
+        {
+          "name": "bounded ring persists across actual observer installations",
+          "assertions": 7
+        },
+        {
+          "name": "BFCache restores latest cross-document ring before recording",
+          "assertions": 11
+        },
+        {
+          "name": "storage failures and missing Navigation API do not affect page",
+          "assertions": 11
+        },
+        {
+          "name": "failure report contains only bounded trace and fixed artifact path",
+          "assertions": 8
+        },
+        {
+          "name": "failed or unresolved capture never masks original assertion",
+          "assertions": 7
+        },
+        {
+          "name": "actual changed journey preserves actions, rethrows same error before close",
+          "assertions": 4
+        }
+      ],
+      "callbacks": 9,
+      "assertions": 97,
+      "adapters": [
+        "bounded exact HTTP URL parser; no browser URL execution",
+        "explicit EventTarget/History/Navigation/storage adapters; no API mutation",
+        "explicit timers/fs/page adapters; no native browser claim"
+      ]
+    },
+    "mutants": {
+      "initialSource": "8879ab75dcd9e4769f474e07e07f53e5436967f0",
+      "initialFour": [
+        {
+          "name": "raw stored payload exposed",
+          "caught": true,
+          "error": "no private/query/error/tree payload"
+        },
+        {
+          "name": "ring exceeds96",
+          "caught": true,
+          "error": "ring cap expected 96 received 128"
+        },
+        {
+          "name": "native History API overwritten",
+          "caught": true,
+          "error": "replace API unchanged expected function replaceState(){calls.history++;} received function replacedByObserver() {}"
+        },
+        {
+          "name": "diagnostic error masks original",
+          "caught": true,
+          "error": "same original error expected Error: original native Back assertion received Error: diagnostic failure"
+        }
+      ],
+      "finalBfcacheSource": "ffdee8b353dd48d5301d81df99dca954f326e277",
+      "finalBfcache": {
+        "caught": true,
+        "error": "BFCache adds instead of erasing expected 6 received 3"
+      }
+    },
+    "nativeNode": "PENDING",
+    "nativeBrowser": "PENDING",
+    "causeFixed": false
+  },
+  "replay": {
+    "runnerSource": "\nasync function runShamanicaTraceProof(helper, journey) {\n  let assertions=0; const cases=[];\n  const eq=(a,b,m)=>{assertions++;if(a!==b)throw new Error(m+\" expected \"+String(b)+\" received \"+String(a));};\n  const ok=(v,m)=>{assertions++;if(!v)throw new Error(m);};\n  class PortableURL {\n    constructor(value, base) {\n      if(typeof value!==\"string\")throw new TypeError(\"URL input\");\n      let raw=value;if(raw.startsWith(\"/\")){if(!base)throw new TypeError(\"base\");raw=new PortableURL(base).origin+raw;}\n      const m=raw.match(/^(https?):\\/\\/([^/?#]+)([^?#]*)(\\?[^#]*)?(#.*)?$/);\n      if(!m)throw new TypeError(\"bounded URL adapter\");this.origin=m[1]+\"://\"+m[2];\n      const parts=[];for(const p of (m[3]||\"/\").split(\"/\")){if(p===\"..\")parts.pop();else if(p!==\".\")parts.push(p);}\n      this.pathname=parts.join(\"/\")||\"/\";this.search=m[4]||\"\";this.hash=m[5]||\"\";\n      this.href=this.origin+this.pathname+this.search+this.hash;\n    }\n  }\n  const key=\"__hhPublicShamanicaHistoryTraceV1\", origin=\"http://127.0.0.1:3100\";\n  const stack=\"Error: fixed\\n    at HistoryUpdater (\"+origin+\"/_next/static/chunks/app-router.js:125:7)\\n\"+\n    \"    at untrusted (https://outside.example/private/SECRET.js:9:3)\\n\"+\n    \"    at private (\"+origin+\"/api/private/SECRET.js:4:5)\\n\"+\n    \"    at token (\"+origin+\"/_next/static/chunks/router.js?token=SECRET:8:2)\\n\"+\n    \"    at x (\"+origin+\"/_next/static/chunks/runtime.js:44:2)\";\n  function fixture(options={}) {\n    const saved=options.saved||new Map(), windows=new Map(), documents=new Map(), navigations=new Map();\n    const calls={history:0,navigation:0,writes:[],logs:[],storageWrites:0};let tick=0,timerId=0;\n    const timers=new Map();\n    const on=(map,name,fn)=>{if(!map.has(name))map.set(name,[]);map.get(name).push(fn);};\n    const history={state:{__NA:!!options.ready},\n      pushState:options.ready?function pushState(){/*__NA*/calls.history++;}:function pushState(){calls.history++;},\n      replaceState:function replaceState(){calls.history++;}};\n    const navigation={currentEntry:{key:\"entry_1\"},addEventListener:(type,fn)=>on(navigations,type,fn),navigate(){calls.navigation++;}};\n    const document={readyState:options.ready?\"complete\":\"loading\",addEventListener:(type,fn)=>on(documents,type,fn)};\n    const window={location:{origin,href:origin+\"/en/shamanica#live-reading\"},navigation,history,\n      addEventListener:(type,fn)=>on(windows,type,fn),__hhOwnsHistoryEntry:()=>true};\n    window.top=window;if(options.foreign)window.location={origin:\"https://outside.example\",href:\"https://outside.example/private\"};\n    if(options.frame)window.top={};if(options.noNavigation)delete window.navigation;\n    const storage={getItem(k){if(options.blocked)throw new Error(\"private storage detail\");return saved.get(k)||null;},\n      setItem(k,v){if(options.blocked)throw new Error(\"private storage detail\");calls.storageWrites++;saved.set(k,v);}};\n    class StackError {constructor(){this.stack=stack;}}\n    const deps=[window,document,storage,history,{now:()=>tick+=10},PortableURL,\n      (fn)=>{const id=++timerId;timers.set(id,fn);return id;},id=>timers.delete(id),\n      async(path,body)=>{if(options.fileFailure)throw new Error(\"SECRET file detail\");calls.writes.push({path,body});},\n      \"artifacts/public-services-production/shard-0\",{error:line=>calls.logs.push(line)},StackError];\n    const loaded=new Function(\"window\",\"document\",\"sessionStorage\",\"history\",\"performance\",\"URL\",\"setTimeout\",\"clearTimeout\",\"writeFile\",\"output\",\"console\",\"Error\",\n      helper+\";return {installShamanicHistoryTrace,captureShamanicHistoryFailure};\")(...deps);\n    const emit=(map,type,event={})=>{for(const fn of map.get(type)||[])fn(event);};\n    return {saved,window,document,history,navigation,calls,timers,loaded,\n      install(){loaded.installShamanicHistoryTrace({expectedOrigin:origin,key});},\n      read(){return window[key]?.read?.();},\n      win:(type,e)=>emit(windows,type,e),doc:(type,e)=>emit(documents,type,e),nav:(type,e)=>emit(navigations,type,e),\n      evaluate(fn,k){return Promise.resolve(new Function(\"window\",\"key\",\"return (\"+fn.toString()+\")(key);\")(window,k));}};\n  }\n  async function test(name,body){const before=assertions;await body();cases.push({name,assertions:assertions-before});}\n  await test(\"passive native references and lifecycle fields\",async()=>{\n    const f=fixture(),push=f.history.pushState,replace=f.history.replaceState,nav=f.navigation.navigate;\n    f.install();eq(f.history.pushState,push,\"push API unchanged\");eq(f.history.replaceState,replace,\"replace API unchanged\");eq(f.navigation.navigate,nav,\"navigation API unchanged\");\n    eq(f.calls.history,0,\"no history calls\");eq(f.calls.navigation,0,\"no navigation calls\");\n    let t=f.read();eq(t.events.length,1,\"initial event\");eq(t.events[0].type,\"init\",\"init type\");\n    eq(t.events[0].address.hash,\"#live-reading\",\"actual hash\");eq(t.events[0].stateNA,false,\"prehydration state\");eq(t.events[0].routerPatched,false,\"native original\");eq(t.events[0].readyState,\"loading\",\"loading document\");\n    f.document.readyState=\"interactive\";f.doc(\"DOMContentLoaded\");f.win(\"pageshow\",{persisted:true});f.win(\"pagehide\",{persisted:false});f.win(\"popstate\",{state:{__NA:true,private:\"SECRET\"}});\n    t=f.read();eq(t.events.length,5,\"real emitted lifecycle count\");eq(t.events[1].readyState,\"interactive\",\"DCL recorded\");eq(t.events[2].persisted,true,\"bfcache true\");eq(t.events[3].persisted,false,\"pagehide false\");eq(t.events[4].eventStateNA,true,\"only public boolean state\");\n    ok(!JSON.stringify(t).includes(\"SECRET\"),\"raw state omitted\");eq(f.calls.history,0,\"no hidden mutation\");\n  });\n  await test(\"native push and later same-entry replace remain distinguishable\",async()=>{\n    const f=fixture();f.install();\n    f.nav(\"navigate\",{navigationType:\"push\",destination:{url:origin+\"/en/shamanica#shamanic-artifacts\",key:\"entry_2\",sameDocument:true},sourceElement:{},cancelable:true,defaultPrevented:false,hashChange:true});\n    f.window.location.href=origin+\"/en/shamanica#shamanic-artifacts\";f.navigation.currentEntry.key=\"entry_2\";\n    f.nav(\"currententrychange\",{navigationType:\"push\",from:{url:origin+\"/en/shamanica#live-reading\",key:\"entry_1\"}});\n    f.nav(\"navigate\",{navigationType:\"replace\",destination:{url:origin+\"/en/shamanica#live-reading\",key:\"entry_2\",sameDocument:true},sourceElement:null,cancelable:true,defaultPrevented:false,hashChange:true});\n    f.window.location.href=origin+\"/en/shamanica#live-reading\";\n    f.nav(\"currententrychange\",{navigationType:\"replace\",from:{url:origin+\"/en/shamanica#shamanic-artifacts\",key:\"entry_2\"}});\n    const e=f.read().events;eq(e.length,5,\"five observed events\");eq(e[1].sourceElement,true,\"native source element\");eq(e[1].destination.hash,\"#shamanic-artifacts\",\"forward destination\");eq(e[1].sameDocument,true,\"native same doc\");\n    eq(e[2].key,\"entry_2\",\"pushed key\");eq(e[3].key,\"entry_2\",\"replacement keeps key\");eq(e[4].key,\"entry_2\",\"post replacement keeps key\");\n    eq(e[3].address.hash,\"#shamanic-artifacts\",\"replace observed before mutation\");eq(e[4].address.hash,\"#live-reading\",\"actual changed address\");eq(e[3].document,e[4].document,\"same document provenance\");\n    eq(e[3].sourceElement,false,\"no synthetic click\");eq(e[3].initiatorStack.length,2,\"only safe local assets retained\");\n    eq(e[3].initiatorStack[0].name,\"HistoryUpdater\",\"synchronous safe caller\");eq(e[3].initiatorStack[0].line,125,\"line preserved\");\n    ok(JSON.stringify(e[3].initiatorStack).length<=1500,\"stack bounded\");ok(!JSON.stringify(e).includes(\"SECRET\"),\"private stack details omitted\");\n    eq(f.calls.history,0,\"observer did not cause scenario\");eq(f.calls.navigation,0,\"observer did not navigate\");\n  });\n  await test(\"query, external/private addresses and poisoned storage are scrubbed\",async()=>{\n    const saved=new Map([[key,JSON.stringify([{type:\"navigate\",document:\"valid\",address:{path:\"/en/shamanica\",hash:\"#shamanic-artifacts\"},private:\"SECRET\",atMs:1,key:\"SECRET/not-a-key\",readyState:\"complete\",navigationType:\"push\",destination:{path:\"/api/private?token=SECRET\",hash:\"#SECRET\"},rawTree:{token:\"SECRET\"}},{type:\"unknown\",document:\"valid\",private:\"SECRET\"}])]]);\n    const f=fixture({saved,ready:true});f.install();\n    f.nav(\"navigate\",{navigationType:\"push\",destination:{url:origin+\"/en/shamanica/results?token=SECRET#SECRET\",key:\"entry_2\",sameDocument:false},sourceElement:{}});\n    f.nav(\"navigate\",{navigationType:\"push\",destination:{url:\"https://outside.example/en/shamanica#live-reading\",key:\"external\",sameDocument:false}});\n    f.nav(\"navigate\",{navigationType:\"push\",destination:{url:origin+\"/api/private?token=SECRET\",key:\"private\",sameDocument:false}});\n    const t=f.read(),s=JSON.stringify(t);eq(t.events.length,5,\"unknown poisoned event discarded\");eq(t.events[0].key,null,\"invalid key omitted\");eq(t.events[0].destination,null,\"private stored path omitted\");\n    eq(t.events[1].routerPatched,true,\"actual __NA marker seen\");eq(t.events[1].stateNA,true,\"state boolean\");\n    eq(t.events[2].destination.path,\"/en/shamanica/results\",\"public path retained\");eq(t.events[2].destination.hash,\"\",\"unknown hash removed\");\n    eq(t.events[3].destination,null,\"external removed\");eq(t.events[4].destination,null,\"private removed\");ok(!s.includes(\"SECRET\"),\"no private/query/error/tree payload\");ok(!s.includes(\"rawTree\"),\"tree absent\");ok(!s.includes(\"token\"),\"queries absent\");\n    ok(!s.includes(\"https://outside\"),\"external origin absent\");\n  });\n  await test(\"bounded ring persists across actual observer installations\",async()=>{\n    const saved=new Map(),a=fixture({saved});a.install();const oldToken=a.read().events[0].document;\n    for(let i=0;i<140;i++)a.win(\"hashchange\",{oldURL:origin+\"/en/shamanica#live-reading\",newURL:origin+\"/en/shamanica#shamanic-artifacts\"});\n    eq(a.read().events.length,96,\"ring cap\");eq(JSON.parse(saved.get(key)).length,96,\"stored cap\");\n    const b=fixture({saved});b.install();const t=b.read();eq(t.events.length,96,\"cross-document bounded\");ok(t.events.some(e=>e.document===oldToken),\"old document evidence preserved\");\n    ok(t.events.at(-1).document!==oldToken,\"new document token\");eq(t.events.at(-1).type,\"init\",\"new init\");\n    const read=t.events;read[0].address.path=\"/api/SECRET\";ok(!JSON.stringify(b.read()).includes(\"SECRET\"),\"returned copy cannot poison memory\");\n  });\n  await test(\"BFCache restores latest cross-document ring before recording\",async()=>{\n    const saved=new Map(),a=fixture({saved}),b=fixture({saved});\n    a.install();const tokenA=a.read().events[0].document;a.win(\"pagehide\",{persisted:true});\n    b.install();const tokenB=b.read().events.at(-1).document;ok(tokenA!==tokenB,\"separate document tokens\");\n    b.nav(\"navigate\",{navigationType:\"traverse\",destination:{url:origin+\"/en/shamanica#live-reading\",key:\"entry_1\",sameDocument:false},sourceElement:null});\n    b.win(\"pagehide\",{persisted:true});\n    const before=JSON.parse(saved.get(key));eq(before.length,5,\"all pre-restore events\");\n    a.win(\"pageshow\",{persisted:true});const restored=a.read().events;\n    eq(restored.length,6,\"BFCache adds instead of erasing\");eq(JSON.stringify(restored.slice(0,5)),JSON.stringify(before),\"intermediate document evidence exact\");\n    eq(restored[5].document,tokenA,\"restored document identity\");eq(restored[5].persisted,true,\"actual persisted event\");\n    a.win(\"popstate\",{state:null});eq(a.read().events.length,7,\"later traversal retains intermediate records\");\n    b.win(\"pageshow\",{persisted:true});const twice=b.read().events;eq(twice.length,8,\"second cached document restores newest ring\");\n    eq(twice[7].document,tokenB,\"second restored identity\");eq(JSON.stringify(twice.slice(0,7)),JSON.stringify(a.read().events),\"both document timelines preserved\");\n    eq(a.calls.history+b.calls.history,0,\"BFCache observation does not rewrite history\");\n  });\n  await test(\"storage failures and missing Navigation API do not affect page\",async()=>{\n    const f=fixture({blocked:true,noNavigation:true});f.install();f.win(\"pageshow\",{persisted:false});f.win(\"popstate\",{state:null});\n    eq(f.read().storageBlocked,true,\"blocked storage explicit\");eq(f.read().events.length,3,\"local ring survives\");eq(f.read().events[0].key,null,\"unsupported key explicit\");\n    eq(f.calls.history,0,\"native APIs untouched\");eq(f.calls.navigation,0,\"no fallback navigation\");\n    for(const option of [{foreign:true},{frame:true}]){const x=fixture(option);x.install();eq(x.read(),undefined,\"out-of-scope observer absent\");eq(x.calls.storageWrites,0,\"out-of-scope no write\");}\n    const malformed=fixture({saved:new Map([[key,\"not-json-SECRET\"]])});malformed.install();eq(malformed.read().storageBlocked,true,\"invalid storage observed without raw value\");\n    ok(!JSON.stringify(malformed.read()).includes(\"SECRET\"),\"malformed raw value never emitted\");\n  });\n  await test(\"failure report contains only bounded trace and fixed artifact path\",async()=>{\n    const f=fixture();f.install();await f.loaded.captureShamanicHistoryFailure({evaluate:f.evaluate},\"en\");\n    eq(f.calls.logs.length,1,\"failure output\");eq(f.calls.writes.length,1,\"one diagnostic artifact\");eq(f.calls.writes[0].path,\"artifacts/public-services-production/shard-0/shamanica-history-failure-en.json\",\"fixed artifact path\");\n    const body=JSON.parse(f.calls.writes[0].body);eq(body.schema,\"HH_PUBLIC_SHAMANICA_HISTORY_FAILURE_V1\",\"schema\");eq(body.locale,\"en\",\"locale\");eq(body.trace.events.length,1,\"actual bounded trace\");\n    eq(f.timers.size,0,\"no leftover timer\");ok(!f.calls.logs[0].includes(\"SECRET\"),\"no failure detail\");\n  });\n  await test(\"failed or unresolved capture never masks original assertion\",async()=>{\n    const f=fixture({fileFailure:true});f.install();await f.loaded.captureShamanicHistoryFailure({evaluate:()=>Promise.reject(new Error(\"SECRET page failure\"))},\"../../private\");\n    eq(f.calls.logs.length,1,\"unavailable capture safely logged\");ok(!f.calls.logs[0].includes(\"SECRET\"),\"error contents omitted\");ok(!f.calls.logs[0].includes(\"../../\"),\"locale bounded\");\n    eq(f.timers.size,0,\"rejected capture timer cleared\");\n    const hanging=fixture();hanging.install();const pending=hanging.loaded.captureShamanicHistoryFailure({evaluate:()=>new Promise(()=>{})},\"es\");\n    await Promise.resolve();eq(hanging.timers.size,1,\"one bounded diagnostic deadline\");for(const fn of hanging.timers.values())fn();await pending;\n    eq(hanging.timers.size,0,\"deadline timer cleared\");eq(JSON.parse(hanging.calls.writes[0].body).trace,null,\"unavailable trace explicit\");\n  });\n  await test(\"actual changed journey preserves actions, rethrows same error before close\",async()=>{\n    const run=new Function(\"localesFor\",\"createPage\",\"installShamanicHistoryTrace\",\"origin\",\"shamanicHistoryTraceKey\",\"assertDarkScenicCanvas\",\"assertScenicGutter\",\"checkInlineHelp\",\"checkPersonalShamanicPages\",\"captureShamanicHistoryFailure\",\"return (async()=>{\"+journey+\"})();\");\n    for(const fail of [false,true]){\n      const order=[], original=new Error(\"original native Back assertion\"),diagnostic=new Error(\"diagnostic failure\");\n      const page={addInitScript:async()=>{order.push(\"install\");},goto:async()=>{order.push(\"goto\");},locator:()=>({}),close:async()=>{order.push(\"close\");}};\n      let caught;try{await run(()=>[\"en\"],async()=>page,()=>{},origin,key,async()=>{order.push(\"canvas\");},async()=>{order.push(\"gutter\");},async()=>{order.push(\"help\");},async()=>{order.push(\"journey\");if(fail)throw original;},async()=>{order.push(\"capture\");throw diagnostic;});}catch(e){caught=e;}\n      eq(order.join(\",\"),fail?\"install,goto,canvas,gutter,help,journey,capture,close\":\"install,goto,canvas,gutter,help,journey,close\",\"unchanged successful sequence and failure-only capture\");\n      eq(caught,fail?original:undefined,\"same original error\");\n    }\n  });\n  return {cases,callbacks:cases.length,assertions,adapters:[\"bounded exact HTTP URL parser; no browser URL execution\",\"explicit EventTarget/History/Navigation/storage adapters; no API mutation\",\"explicit timers/fs/page adapters; no native browser claim\"]};\n}\n",
+    "helperSource": "\n// Passive evidence for the existing native Shamanica journey. This observer\n// never patches History/Navigation APIs or delays any successful interaction.\nconst shamanicHistoryTraceKey = \"__hhPublicShamanicaHistoryTraceV1\";\nfunction installShamanicHistoryTrace({ expectedOrigin, key }) {\n  try {\n    if (window.top !== window || window.location.origin !== expectedOrigin) return;\n    const cap = 96;\n    const events = [];\n    let storageBlocked = false;\n    const eventTypes = new Set([\"init\", \"DOMContentLoaded\", \"load\", \"pageshow\", \"pagehide\", \"popstate\", \"hashchange\", \"navigate\", \"currententrychange\"]);\n    const navigationTypes = new Set([\"push\", \"replace\", \"traverse\", \"reload\"]);\n    const readyStates = new Set([\"loading\", \"interactive\", \"complete\"]);\n    const publicPath = /^\\/(?:en|ru|es)\\/(?:shamanica(?:\\/(?:results|remedies|guidance|rituals|mysteries))?|holistic-support|services(?:\\/[a-z0-9-]+)?)$/;\n    const publicHash = /^#(?:taoist-advice|homeopath-advice|live-reading|shamanic-artifacts|shamanic-artifact-list|dao-guidance|spiritual-tao|talismans)$/;\n    const token = value => typeof value === \"string\" && /^[a-zA-Z0-9_-]{1,80}$/.test(value) ? value : null;\n    const address = value => {\n      try {\n        const url = new URL(value, expectedOrigin);\n        if (url.origin !== expectedOrigin || !publicPath.test(url.pathname)) return null;\n        return { path: url.pathname, hash: publicHash.test(url.hash) ? url.hash : \"\" };\n      } catch { return null; }\n    };\n    const cleanAddress = value => value && typeof value.path === \"string\" &&\n      value.path.length <= 160 && publicPath.test(value.path)\n      ? { path: value.path, hash: typeof value.hash === \"string\" && publicHash.test(value.hash) ? value.hash : \"\" } : null;\n    const cleanStack = value => {\n      if (!Array.isArray(value)) return [];\n      const frames = [];\n      for (const frame of value.slice(0, 6)) {\n        if (!frame || typeof frame.asset !== \"string\" ||\n            !/^\\/_next\\/static\\/[a-zA-Z0-9_./-]+\\.js$/.test(frame.asset) ||\n            frame.asset.length > 180 || frame.asset.includes(\"/../\") || frame.asset.includes(\"/./\") ||\n            !Number.isSafeInteger(frame.line) || frame.line < 1 ||\n            !Number.isSafeInteger(frame.column) || frame.column < 1) continue;\n        frames.push({\n          name: typeof frame.name === \"string\" && /^[a-zA-Z_$][a-zA-Z0-9_.$<>]{0,79}$/.test(frame.name) ? frame.name : \"anonymous\",\n          asset: frame.asset, line: Math.min(frame.line, 10000000), column: Math.min(frame.column, 10000000),\n        });\n      }\n      return JSON.stringify(frames).length <= 1500 ? frames : [];\n    };\n    const initiatorStack = () => {\n      try {\n        const frames = [];\n        for (const line of String(new Error(\"HH_SHAMANICA_HISTORY_REPLACE\").stack || \"\").slice(0, 4096).split(\"\\n\").slice(1, 13)) {\n          const match = line.match(/^\\s*at (?:(.*?) \\()?((?:https?):\\/\\/[^\\s()]+):(\\d+):(\\d+)\\)?$/);\n          if (!match) continue;\n          const url = new URL(match[2]);\n          if (url.origin !== expectedOrigin || url.search || url.hash) continue;\n          frames.push({ name: match[1] || \"anonymous\", asset: url.pathname, line: Number(match[3]), column: Number(match[4]) });\n        }\n        return cleanStack(frames);\n      } catch { return []; }\n    };\n    const clean = event => {\n      if (!event || !eventTypes.has(event.type) || !token(event.document)) return null;\n      const entry = {\n        type: event.type, document: token(event.document),\n        atMs: Number.isFinite(event.atMs) && event.atMs >= 0 ? Math.min(Math.round(event.atMs), 86400000) : 0,\n        address: cleanAddress(event.address),\n        key: token(event.key),\n        readyState: readyStates.has(event.readyState) ? event.readyState : null,\n        routerPatched: event.routerPatched === true,\n        stateNA: event.stateNA === true,\n        owned: typeof event.owned === \"boolean\" ? event.owned : null,\n      };\n      for (const field of [\"persisted\", \"cancelable\", \"defaultPrevented\", \"sourceElement\", \"sameDocument\", \"hashChange\", \"eventStateNA\"]) {\n        if (typeof event[field] === \"boolean\") entry[field] = event[field];\n      }\n      if (navigationTypes.has(event.navigationType)) entry.navigationType = event.navigationType;\n      for (const field of [\"destination\", \"from\", \"oldAddress\", \"newAddress\"]) {\n        if (Object.hasOwn(event, field)) entry[field] = cleanAddress(event[field]);\n      }\n      if (Object.hasOwn(event, \"destinationKey\")) entry.destinationKey = token(event.destinationKey);\n      if (Object.hasOwn(event, \"fromKey\")) entry.fromKey = token(event.fromKey);\n      if (event.type === \"navigate\" && event.navigationType === \"replace\" && event.sourceElement === false) entry.initiatorStack = cleanStack(event.initiatorStack);\n      return entry;\n    };\n    const restoreEvents = () => {\n      try {\n        const previous = sessionStorage.getItem(key);\n        if (previous && previous.length <= 65536) {\n          const parsed = JSON.parse(previous);\n          if (Array.isArray(parsed)) {\n            const restored = parsed.slice(-cap).map(clean).filter(Boolean);\n            events.splice(0, events.length, ...restored);\n          }\n        }\n      } catch { storageBlocked = true; }\n    };\n    restoreEvents();\n    const documentToken = \"d\" + Date.now().toString(36) + \"_\" + Math.random().toString(36).slice(2, 10);\n    const read = () => ({\n      version: 1, storageBlocked,\n      events: events.slice(-cap).map(clean).filter(Boolean),\n    });\n    // Only this diagnostic namespace is added; browser/application APIs remain intact.\n    window[key] = { read };\n    const record = (type, extra = {}) => {\n      try {\n        let owned = null;\n        try {\n          const value = window.__hhOwnsHistoryEntry?.();\n          if (typeof value === \"boolean\") owned = value;\n        } catch {}\n        const event = clean({\n          type, document: documentToken, atMs: performance.now(),\n          address: address(window.location.href),\n          key: window.navigation?.currentEntry?.key ?? null,\n          readyState: document.readyState,\n          routerPatched: Function.prototype.toString.call(history.pushState).includes(\"__NA\"),\n          stateNA: history.state?.__NA === true,\n          owned, ...extra,\n        });\n        if (!event) return;\n        events.push(event);\n        if (events.length > cap) events.splice(0, events.length - cap);\n        try { sessionStorage.setItem(key, JSON.stringify(events)); }\n        catch { storageBlocked = true; }\n      } catch {}\n    };\n    document.addEventListener(\"DOMContentLoaded\", () => record(\"DOMContentLoaded\"), { once: true });\n    window.addEventListener(\"load\", () => record(\"load\"), { once: true });\n    window.addEventListener(\"pageshow\", event => {\n      if (event.persisted) restoreEvents();\n      record(\"pageshow\", { persisted: event.persisted });\n    }, true);\n    window.addEventListener(\"pagehide\", event => record(\"pagehide\", { persisted: event.persisted }), true);\n    window.addEventListener(\"popstate\", event => record(\"popstate\", { eventStateNA: event.state?.__NA === true }), true);\n    window.addEventListener(\"hashchange\", event => record(\"hashchange\", {\n      oldAddress: address(event.oldURL), newAddress: address(event.newURL),\n    }), true);\n    window.navigation?.addEventListener(\"navigate\", event => record(\"navigate\", {\n      navigationType: event.navigationType,\n      destination: address(event.destination?.url),\n      destinationKey: event.destination?.key,\n      sameDocument: event.destination?.sameDocument,\n      hashChange: event.hashChange,\n      cancelable: event.cancelable,\n      defaultPrevented: event.defaultPrevented,\n      sourceElement: Boolean(event.sourceElement),\n      initiatorStack: event.navigationType === \"replace\" && !event.sourceElement ? initiatorStack() : [],\n    }));\n    window.navigation?.addEventListener(\"currententrychange\", event => record(\"currententrychange\", {\n      navigationType: event.navigationType,\n      from: address(event.from?.url), fromKey: event.from?.key,\n    }));\n    record(\"init\");\n  } catch {}\n}\n\nasync function captureShamanicHistoryFailure(page, locale) {\n  let timer;\n  try {\n    const trace = await Promise.race([\n      page.evaluate(key => window[key]?.read?.() ?? null, shamanicHistoryTraceKey).catch(() => null),\n      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1000); }),\n    ]);\n    const report = {\n      schema: \"HH_PUBLIC_SHAMANICA_HISTORY_FAILURE_V1\",\n      locale: [\"en\", \"ru\", \"es\"].includes(locale) ? locale : \"unknown\",\n      trace,\n    };\n    console.error(\"HH_SHAMANICA_HISTORY_FAILURE \" + JSON.stringify(report));\n    await writeFile(output + \"/shamanica-history-failure-\" + report.locale + \".json\", JSON.stringify(report, null, 2));\n  } catch {\n    // Diagnostic availability never changes the original failing assertion.\n  } finally {\n    clearTimeout(timer);\n  }\n}\n",
+    "actualChangedJourneySource": "  for(const locale of localesFor([\"ru\",\"en\",\"es\"], 1)){\n    const page=await createPage(390);\n    await page.addInitScript(installShamanicHistoryTrace, { expectedOrigin: origin, key: shamanicHistoryTraceKey }).catch(() => {});\n    try{\n      await page.goto(origin+\"/\"+locale+\"/shamanica\",{waitUntil:\"domcontentloaded\"});\n      await assertDarkScenicCanvas(page, locale + \"/shamanic\");\n      await assertScenicGutter(page, page.locator('main[data-shamanica-mobile] section[aria-labelledby=\"shamanica-hero-title\"]'), 390, locale + \"/shamanic\");\n      await checkInlineHelp(page,\"[data-shamanica-ihelp-trigger]\");\n      await checkPersonalShamanicPages(page, locale);\n    }catch(error){\n      try { await captureShamanicHistoryFailure(page, locale); } catch {}\n      throw error;\n    }finally{await page.close();}\n  }"
+  },
+  "sourceOnly": true,
+  "refChanges": false,
+  "providerCalls": 0,
+  "productionWrites": false,
+  "protectedReconciliation": {
+    "previousPrepared": "f811ecac2fca7e11546b701e3a8306cfc743e3ee",
+    "previousVerifier": "ffdee8b353dd48d5301d81df99dca954f326e277",
+    "protectedCommit": "273201b8ba2ecbcfd71bf400703c8fcba80f4c38",
+    "protectedPr": 6055,
+    "baseVerifier": "11833450825ecc95ae4dc0864a66653e23f51b86",
+    "approvedTaoistDiff": {
+      "additions": 40,
+      "deletions": 1
+    },
+    "preservedAllProtectedSource": true,
+    "helperAndCatchByteIdentical": true,
+    "originalC10ArtifactTwoBackBlockUnchanged": true,
+    "counts": "The9/97 observer proof uses the identical helper and identical changed journey block; newly inherited Taoist assertions remain native-pending and are not counted as portable execution."
+  }
+}

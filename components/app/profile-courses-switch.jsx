@@ -1,4 +1,5 @@
 'use client'
+import {coachCourseTitle} from '../../lib/coaching/course-catalog.mjs'
 import Link from 'next/link'
 import { ArrowRight, BookOpen, BookOpenCheck, GraduationCap, LockKeyhole, RotateCw, Sparkles } from 'lucide-react'
 import styles from './profile-courses-switch.module.css'
@@ -7,7 +8,7 @@ const COPY = {
   en: {
     label: 'My Space · course choices', discover: 'Find a course', saved: 'My courses',
     heading: 'Choose how to learn', intro: 'Explore courses by interest. Starting and saving a programme require your own choice.',
-    opora: 'OPORA · Stress Relief', oporaText: '14 short lessons and an eight-question check-in',
+    opora: coachCourseTitle('anti-stress-skills', 'en'), oporaText: '14 short lessons and an eight-question check-in',
     reiki: 'Reiki Practitioner', reikiText: 'Free introductory lessons and practices', daybook: 'Open in Daybook',
     academy: 'Explore all courses', academyText: 'The full Academy catalogue',
     savedHeading: 'Continue your courses', savedIntro: 'Sign in to see courses you started or completed, saved lessons and your progress. Nothing restarts automatically.',
@@ -17,7 +18,7 @@ const COPY = {
   ru: {
     label: 'Моё пространство · выбор курсов', discover: 'Подобрать курс', saved: 'Мои курсы',
     heading: 'Выберите своё направление', intro: 'Изучите программы по интересам. Начало обучения и сохранение прогресса — только по вашему выбору.',
-    opora: 'ОПОРА · Антистресс', oporaText: '14 коротких занятий и стартовый самоотчёт из 8 вопросов',
+    opora: coachCourseTitle('anti-stress-skills', 'ru'), oporaText: '14 коротких занятий и стартовый самоотчёт из 8 вопросов',
     reiki: 'Практик Рейки', reikiText: 'Бесплатные вводные занятия и практики', daybook: 'Открыть в Daybook',
     academy: 'Все курсы Академии', academyText: 'Полный каталог и другие направления',
     savedHeading: 'Продолжить мои курсы', savedIntro: 'Войдите, чтобы увидеть начатые и завершённые курсы, сохранённые уроки и прогресс. Ничего не запустится заново автоматически.',
@@ -27,7 +28,7 @@ const COPY = {
   es: {
     label: 'Mi espacio · cursos', discover: 'Elegir curso', saved: 'Mis cursos',
     heading: 'Elige tu camino', intro: 'Explora programas por interés. Guardar y comenzar requieren tu propia elección.',
-    opora: 'OPORA · Antiestrés', oporaText: '14 lecciones breves y ocho preguntas iniciales',
+    opora: coachCourseTitle('anti-stress-skills', 'es'), oporaText: '14 lecciones breves y ocho preguntas iniciales',
     reiki: 'Reiki Practitioner', reikiText: 'Lecciones y prácticas introductorias gratuitas', daybook: 'Abrir Daybook en inglés',
     academy: 'Todos los cursos', academyText: 'El catálogo completo de la Academia',
     savedHeading: 'Continúa tus cursos', savedIntro: 'Inicia sesión para ver los cursos empezados o terminados y tu progreso. Nada se reinicia automáticamente.',

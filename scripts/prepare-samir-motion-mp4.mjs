@@ -8,6 +8,7 @@ import {constants} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {samirMotionFilename} from '../lib/coaching/samir-motion.mjs'
+import {prepareGenieRailPosters} from './coach-rail-webp.mjs'
 
 const production=process.env.VERCEL_ENV==='production'||process.env.HH_COACH_NATURAL_BUILD==='1'
 if(!production){
@@ -83,4 +84,41 @@ if(!production){
   const results=[]
   for(const take of names)results.push(await prepare(take,takes[take]))
   console.log('HH_SAMIR_MOTION '+results.filter(Boolean).length+'/2 owner-approved HeyGen originals mirrored; encourage=first-party edited master')
+}
+
+// Always produce a versioned opening still from the actual approved video.
+// Production uses the first frame of the same idle MP4 that plays first.
+// The committed approved encouraging master is the offline/non-production
+// fallback; never show the legacy GIF poster while the MP4 buffers.
+const posterRoot=resolve(fileURLToPath(new URL('../public/images/holistic-house/my-coach-motion/',import.meta.url)))
+const posterRequire=createRequire(import.meta.url)
+const posterFfmpeg=join(dirname(posterRequire.resolve('ffmpeg-static')),process.platform==='win32'?'ffmpeg.exe':'ffmpeg')
+const openingPoster=resolve(posterRoot,'genie-natural-opening-v2.webp')
+const temporaryPoster=openingPoster+'.tmp.webp'
+const temporaryFrame=openingPoster+'.tmp.png'
+const approvedOpeningSources=[samirMotionFilename('idle'),samirMotionFilename('encourage')]
+let openingReady=false
+try{
+  for(const name of approvedOpeningSources){
+    const input=resolve(posterRoot,name)
+    try{await access(input,constants.R_OK)}catch{continue}
+    // ffmpeg-static builds differ in their WebP encoder availability, especially
+    // on macOS. Decode the approved frame to PNG, then encode with installed sharp.
+    const frame=spawnSync(posterFfmpeg,['-hide_banner','-loglevel','error','-y','-i',input,'-frames:v','1','-c:v','png','-threads','1',temporaryFrame],{encoding:'utf8',timeout:15000,maxBuffer:131072})
+    if(frame.error||frame.status!==0){console.warn('HH_SAMIR_FRAME_DECODE_FAILED '+name+' '+String(frame.stderr||frame.error?.message||'').slice(0,160));continue}
+    const {default:sharp}=await import('sharp')
+    await sharp(temporaryFrame).webp({quality:90}).toFile(temporaryPoster)
+    const bytes=await readFile(temporaryPoster)
+    if(bytes.length<1000||bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')continue
+    const railPosters=await prepareGenieRailPosters(temporaryFrame,posterRoot)
+    await rename(temporaryPoster,openingPoster)
+    console.log('HH_SAMIR_OPENING_POSTER '+name)
+    console.log('HH_GENIE_RAIL_POSTERS '+JSON.stringify(railPosters))
+    openingReady=true
+    break
+  }
+  if(!openingReady)throw Error('No approved Samir MP4 opening frame available')
+}finally{
+  await rm(temporaryPoster,{force:true}).catch(()=>{})
+  await rm(temporaryFrame,{force:true}).catch(()=>{})
 }

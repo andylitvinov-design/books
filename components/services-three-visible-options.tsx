@@ -1,5 +1,6 @@
 "use client";
 
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import Image from "next/image";
 import type { PublicLocale } from "@/lib/public-locales";
 import type { ServicesPanelId } from "@/components/services-unified-catalog";
@@ -124,7 +125,7 @@ const groups: Record<ThreeGroup, readonly Option[]> = {
       path:"holistic-support/mandala", photo:"/images/holistic-house/assist-video-message.webp", price:"quote" },
   ],
   courses: [
-    { id:"opora", name:["ОПОРА · Антистресс","OPORA · Anti-Stress","OPORA · Antiestrés"],
+    { id:"opora", name:[coachCourseTitle('anti-stress-skills', 'ru'),coachCourseTitle('anti-stress-skills', 'en'),coachCourseTitle('anti-stress-skills', 'es')],
       description:["Опубликованная программа из 14 коротких занятий.","A published 14-day self-support programme.","Programa publicado de 14 días de apoyo personal."],
       path:"courses/antistress", photo:"/images/holistic-house/course-focus-mountain-boy.webp", price:"free" },
     { id:"meditations", name:["Медитации и практики","Meditations & practices","Meditaciones y prácticas"],

@@ -85,5 +85,52 @@ test('approved journal excerpts reach Free Live unchanged only through the selec
  const note=coachLiveMemoryNote({personal,goalsAllowed:true,topicKey:'body_health'})
  assert.ok(note.includes(text))
  assert.ok(note.includes('selected_daybook_excerpt'))
- assert.equal(geminiLiveContextMessage(note).clientContent.turnComplete,false)
+ assert.throws(()=>geminiLiveContextMessage(note),/GEMINI_LIVE_CONTEXT_INVALID/)
+})
+
+test('current correction source may be explicitly selected; history and stale grants never become model context',()=>{
+ const daybookModule=new URL('../lib/app/coach-context-daybook.js',import.meta.url)
+ const correctionModule=new URL('../lib/app/protocol-correction-link.mjs',import.meta.url)
+ const crypto=new URL('../lib/app/crypto.js',import.meta.url)
+ execFileSync(process.execPath,['--conditions=react-server','--input-type=module','-e',`
+  import assert from 'node:assert/strict'
+  import {createHash} from 'node:crypto'
+  import {reviewDaybookContextItem,readApprovedDaybookItems} from ${JSON.stringify(daybookModule.href)}
+  import {protocolCorrectionKey,protocolCorrectionIdFromDigest} from ${JSON.stringify(correctionModule.href)}
+  import {seal} from ${JSON.stringify(crypto.href)}
+  const actor={id:'11111111-1111-4111-8111-111111111111'},original='33333333-3333-4333-8333-333333333333'
+  const id=protocolCorrectionIdFromDigest(createHash('sha256').update(protocolCorrectionKey(original)).digest())
+  const config={encryptionKey:Buffer.alloc(32,21),encryptionKeyId:'test'},now=Date.now()
+  const payload={text:'I choose a short walk.',tags:['pc:'+original],kind:'note',locale:'en',timezone:'UTC',localDay:'2026-12-05',goalId:null,
+   correctionHistory:[{revision:1,text:'OLD PRIVATE HISTORY',updatedAt:'2026-12-04T12:00:00Z'}]}
+  const rowFor=(value,revision=2,rowId=id)=>({id:rowId,revision,payload_ciphertext:seal(value,{accountId:actor.id,recordId:rowId,field:'daybook.entry'},config)})
+  let row=rowFor(payload),reads=0
+  const db={query:async(_sql,args)=>{reads++;assert.equal(args[0],actor.id);return {rows:row?[row]:[]}}}
+  const input={itemId:id,topicKey:'body_health',excerpt:{revision:2,start:0,end:payload.text.length}}
+  const preview=await reviewDaybookContextItem(db,config,actor,input)
+  assert.equal(preview.text,payload.text);assert.doesNotMatch(JSON.stringify(preview),/OLD PRIVATE HISTORY|correctionHistory/)
+  const request={accountId:actor.id,sessionId:original,sessionOnly:true,includeJournal:true,provider:'groq',policyVersion:'p',role:'coach',topicKey:'body_health'}
+  const grant={...request,purpose:'coaching',category:'journal_excerpt',itemId:id,sourceRevision:preview.sourceRevision,
+   revision:1,decision:'grant',occurredAt:now-500,expiresAt:now+60000}
+  const read=(r=request,g=[grant])=>readApprovedDaybookItems(db,config,actor,r,g)
+  assert.equal((await read())[0].text,payload.text)
+  assert.doesNotMatch(JSON.stringify(await read()),/OLD PRIVATE HISTORY|correctionHistory/)
+  const previousReads=reads
+  for(const provider of ['gemini_free','openrouter'])assert.deepEqual(await read({...request,provider},[{...grant,provider}]),[])
+  assert.equal(reads,previousReads)
+  row=rowFor({...payload,text:'A newer choice.',correctionHistory:[...payload.correctionHistory,{revision:2,text:payload.text,updatedAt:'2026-12-05T12:00:00Z'}]},3)
+  assert.deepEqual(await read(),[])
+  await assert.rejects(()=>reviewDaybookContextItem(db,config,actor,input))
+  row=rowFor({...payload,correctionHistory:[{revision:99,text:'Wrong revision',updatedAt:'2026-12-04T12:00:00Z'}]})
+  assert.deepEqual(await read(),[])
+  row=rowFor({...payload,tags:[]})
+  assert.deepEqual(await read(),[])
+  row=rowFor({...payload,tags:['pc:'+original,'extra']})
+  assert.deepEqual(await read(),[])
+  row=rowFor({...payload,tags:['pc:'+original]},2,original)
+  await assert.rejects(()=>reviewDaybookContextItem(db,config,actor,{...input,itemId:original}))
+  row=rowFor({...payload,tags:['relax-tension-v1'],correctionHistory:undefined})
+  assert.equal(await reviewDaybookContextItem(db,config,actor,input),null)
+  row=null;assert.deepEqual(await read(),[])
+ `],{encoding:'utf8'})
 })

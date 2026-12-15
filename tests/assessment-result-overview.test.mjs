@@ -39,16 +39,19 @@ test('existing professional follow-up notice is not buried in a long report or r
 })
 
 test('missing, malformed, outside-range scores and dates do not produce fabricated values', () => {
+  const invalid = [
+    section('bad', { value: null }),
+    section('outside', { value: 12 }),
+    section('non-numeric', { value: 'high' }),
+  ]
   const overview = assessmentResultOverview({
     intro: 'No interpretation until compatible data are present.',
-    sections: [
-      section('bad', { value: null }),
-      section('outside', { value: 12 }),
-      section('non-numeric', { value: 'high' }),
-      section('ok', { value: 0 }),
-    ],
+    sections: [...invalid, section('ok', { value: 0 })],
   }, { measurementAt: 'bad-date' })
-  assert.deepEqual(overview.preview.map(item => item.score), [null, null, null])
+  assert.deepEqual(assessmentResultOverview({ sections: invalid }).preview.map(item => item.score), [null, null, null])
+  assert.deepEqual(overview.preview.map(item => [item.key, item.score]), [
+    ['ok', '0 / 0–10'], ['bad', null], ['outside', null],
+  ])
   assert.equal(overview.additionalCount, 1)
   assert.equal(overview.measurementDateLabel, null)
   assert.match(overview.purpose, /compatible data/)
@@ -85,9 +88,36 @@ test('result page offers a real per-scale selector instead of a duplicated previ
 
   assert.match(css, /\.scaleTabs\{/)
   assert.match(css, /\.scaleTab\[aria-pressed=true\]/)
+  assert.match(jsx, /data-assessment-recommendations/)
+  assert.match(jsx, /data-professional-review-priority/)
+  assert.match(jsx, /data-recommendation-observation/)
+  assert.match(css, /\.recommendationPlan\{/)
+  assert.match(css, /\.recommendationGrid\{/)
   assert.match(css, /@media\(max-width:570px\)/)
   assert.match(page, /<PersonalResultReport result=\{result\}/)
   assert.doesNotMatch(page, /Your score and two practical next steps for this week\./)
   assert.match(banner, /compact = false/)
   assert.match(banner, /!compact && <p className=\{styles\.intro\}>/)
+})
+
+
+test('owner-approved mobile detail presentation retains a left gauge, right summary and safe readable disclosures', () => {
+  const jsx = readFileSync(new URL('../components/app/compact-assessment-report.jsx', import.meta.url), 'utf8')
+  const css = readFileSync(new URL('../components/app/compact-assessment-report.module.css', import.meta.url), 'utf8')
+  const page = readFileSync(new URL('../components/app/app-workspace.jsx', import.meta.url), 'utf8')
+  const course = readFileSync(new URL('../components/app/discovery-result-screen.module.css', import.meta.url), 'utf8')
+  assert.match(jsx, /data-single-scale=\{sections.length === 1/)
+  assert.match(css, /\.picker\[data-single-scale\] \.pickerHeader,\.picker\[data-single-scale\] \.scaleTabs\{display:none\}/)
+  assert.ok(jsx.indexOf('<ScoreGauge dimension={dimension}') < jsx.indexOf('<div className={styles.summary}>'))
+  assert.match(css, /\.report \.measure\{display:grid;grid-template-columns:minmax\(0,42fr\) minmax\(0,58fr\)/)
+  assert.match(jsx, /className=\{styles.trendRow\}><ScoreTrend/)
+  assert.match(jsx, /data-assessment-purpose-disclosure/)
+  assert.match(jsx, /styles.interpretationDisclosure\} open>/)
+  assert.match(jsx, /data-score-range-descriptions open=\{section.recommendedReview \|\| section.bandBasis === 'screening'/)
+  assert.match(jsx, /role="note" data-primary-support/)
+  assert.match(jsx, /data-assessment-evidence-status=\{evidence.kind\}/)
+  assert.match(css, /\.report \.rangeNarrative,.*font-size:16px!important/)
+  assert.match(page, /data-hh-test-detail/)
+  assert.match(page, /\{discussionFirst && discussionPanel\}[\s\S]*<PersonalResultReport result=\{result\}[\s\S]*\{!discussionFirst && discussionPanel\}/)
+  assert.match(course, /\.scoreCard:not\(:has\(\.warning\)\)\{display:none\}/)
 })

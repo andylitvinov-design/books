@@ -336,7 +336,7 @@ test('empty legacy reports keep the optional banner without a selector or fabric
   assert.ok(text(h.tree).includes('legacy'))
 })
 
-test('one source-specific primary option is visible and the complete guidance remains accessible', () => {
+test('one source-specific primary option is accessible with the complete guidance', () => {
   for (const key of ['cbi-personal', 'hh-money-pressure', 'ipip-big-five-50', 'asrs-6', 'pcl-5', 'itq-adult', 'hh-bach-flower-profile']) {
     const result = fixture(key, 'en', key === 'hh-bach-flower-profile' ? 'v2' : 'v1')
     for (const locale of ['en', 'ru']) {
@@ -346,12 +346,27 @@ test('one source-specific primary option is visible and the complete guidance re
         h.click(section.key)
         const panel = active(h.tree)[0]
         const primary = nodes(panel).filter(node => own(node, 'data-primary-support'))
-        assert.equal(primary.length, 1, key + ': exactly one visible option')
+        assert.equal(primary.length, 1, key + ': exactly one primary option')
         const expected = section.recommendedReview && section.followUp || section.primarySupport || section.steps[0] || section.followUp
         assert.equal(text(primary[0]), expected)
-        assert.ok(visibleText(panel).includes(expected))
-        const details = nodes(panel).find(node => node.type === 'details')
-        assert.ok(!text(details).includes(expected), 'Do not repeat the identical primary suggestion')
+        const plan = nodes(panel).find(node => own(node, 'data-assessment-recommendations'))
+        assert.ok(plan, 'Verified scale displays a personal recommendations plan')
+        const support = nodes(panel).find(node => node.type === 'details' && nodes(node).includes(primary[0]))
+        assert.equal(support, undefined, 'Primary guidance is never hidden inside a closed disclosure')
+        assert.ok(visibleText(panel).includes(expected), 'The recommended first step is readable on screen')
+        assert.ok(nodes(plan).some(node => own(node, 'data-recommendation-observation')),
+          'The plan offers a real-world reflection or source-linked observation')
+        assert.ok(nodes(plan).filter(node => own(node, 'data-assessment-recommendation-action')).length <= 2,
+          'The visual plan stays compact on mobile')
+        if (section.recommendedReview) {
+          assert.ok(nodes(plan).some(node => own(node, 'data-professional-review-priority')),
+            'Professional review comes before optional practices')
+        } else {
+          assert.equal(nodes(plan).filter(node => own(node, 'data-professional-review-priority')).length, 0)
+        }
+        for (const details of nodes(panel).filter(node => node.type === 'details' && node !== support)) {
+          assert.ok(!text(details).includes(expected), 'Do not repeat the identical primary suggestion')
+        }
         for (const step of section.steps) assert.ok(text(panel).includes(step))
         if (section.primarySupport && !section.recommendedReview) {
           assert.notEqual(section.primarySupport, section.steps[0], 'Numeric observation must not replace the useful action')
@@ -378,6 +393,7 @@ test('review and unverified reports preserve safety precedence over ordinary pri
     const rejectedReport = buildAssessmentResultReport(rejected, locale)
     h.rerender({ result: rejected, report: rejectedReport, locale })
     assert.equal(nodes(h.tree).filter(node => own(node, 'data-primary-support')).length, 0)
+    assert.equal(nodes(h.tree).filter(node => own(node, 'data-assessment-recommendations')).length, 0)
     assert.ok(visibleText(h.tree).includes(rejectedReport.intro))
   }
 })

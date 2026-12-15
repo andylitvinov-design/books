@@ -7,6 +7,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { classifyPackageImpact } from '../lib/ci/specialist-aggregate.mjs';
 
 const MAX_FILES = 3000;
 const MAX_FINDINGS = 100;
@@ -49,15 +50,22 @@ const fullPublicTypecheckDelegation=paths=>Array.isArray(paths)&&paths.every(pat
   FULL_MEDIA_EDITOR_ONLY.has(path)||
   (FULL_PUBLIC_PRESENTATION.test(path)&&!FULL_PRIVILEGED_DOMAIN.test(path)));
 
-export function mayDelegateTypesToNext(paths,{eventName,route,ciOnly,nextConfig}={}) {
+export function mayDelegateTypesToNext(paths,{eventName,route,ciOnly,nextConfig,additiveTestRegistration=false}={}) {
+  // The only manifest exception is an exact BASE-proven addition to existing
+  // mandatory prebuild test groups. All prior source rules remain unchanged.
+  const manifestException=additiveTestRegistration===true&&Array.isArray(paths)&&
+    paths.includes('package.json')&&!paths.includes('package-lock.json');
+  const scopedPaths=manifestException?paths.filter(p=>p!=='package.json'):paths;
+  const testsOnly=manifestException&&scopedPaths.length>0&&scopedPaths.every(p=>
+    /^tests\/(?:coach|coaching)-[a-z0-9-]+\.test\.mjs$/.test(p));
   const trustedRoute=route==='CORE'||(route==='FULL'&&
-    fullPublicTypecheckDelegation(paths));
+    (fullPublicTypecheckDelegation(scopedPaths)||testsOnly));
   if(eventName!=='pull_request'||!trustedRoute||ciOnly!=='false'||
       !Array.isArray(paths)||!paths.length||!impactsTypes(paths)||
       typeof nextConfig!=='string'||!nextConfig.includes('export default nextConfig;')||
       /ignoreBuildErrors|ignoreDuringBuilds|\btypescript\s*:/.test(nextConfig)) return false;
   const risky=/^(?:package(?:-lock)?\.json|next(?:-env\.d\.ts|\.config\.[^/]+)|(?:tsconfig|jsconfig)(?:\.[^/]*)?\.json|\.github\/|scripts\/ci-|lib\/ci\/|tests\/ci-|eslint\.config|postcss\.config|babel\.config|\.env|\.npmrc)/;
-  return paths.every(path=>typeof path==='string'&&!risky.test(path)&&
+  return scopedPaths.every(path=>typeof path==='string'&&!risky.test(path)&&
     !path.split('/').some(part=>part==='..'||part==='.') );
 }
 export function rootFingerprint(category, file, code, message) {
@@ -87,6 +95,24 @@ export function summarizeFindings(findings) {
 }
 function git(args) {
   return execFileSync('git', args, {encoding:'utf8', maxBuffer:10*1024*1024,stdio:['ignore','pipe','pipe']});
+}
+// Use the same already reviewed classifier as Core lint, but require exact
+// immutable BASE source and manifest equality before trusting its result.
+// Check the complete diff (including removals) rather than just syntax paths.
+export function verifiedAdditiveTypeRegistration(base, paths) {
+  if(!Array.isArray(paths)||!paths.includes('package.json')) return false;
+  try {
+    const policy='lib/ci/specialist-aggregate.mjs';
+    if(git(['show',base+':'+policy])!==readFileSync(policy,'utf8'))return false;
+    const raw=git(['diff','--no-renames','--name-only','-z',base,'HEAD']);
+    const changed=raw?parsePaths(raw):[];
+    if(JSON.stringify(changed)!==JSON.stringify(paths))return false;
+    if(git(['diff','--name-only','-z','HEAD'])||git(['ls-files','--others','--exclude-standard','-z']))return false;
+    const basePackage=git(['show',base+':package.json']);
+    const currentPackage=git(['show','HEAD:package.json']);
+    if(readFileSync('package.json','utf8')!==currentPackage)return false;
+    return classifyPackageImpact({changed,basePackage,currentPackage}).mode==='core';
+  }catch{return false;}
 }
 function changedPaths(base) {
   if (!base || base.startsWith('-') || /\s/.test(base)) throw Error('BASE_REF_REQUIRED');
@@ -161,7 +187,26 @@ function checkSyntax(paths) {
     findings.push(...checkJavascriptSyntax(paths).slice(0, MAX_FINDINGS - findings.length));
   return findings;
 }
-function checkTypes() {
+// Next 15.5.21 uses distDir/cache/.tsbuildinfo for its incremental program.
+// Share that exact path only on the reviewed normal Core build configuration.
+// This changes the location of compiler metadata, NOT which diagnostics run.
+// Keep full standalone tsc (including tests Next ignores) and full Next typing.
+export function typecheckBuildInfoPath({eventName,route,ciOnly,nextVersion,nextConfig,tsconfig,paths}={}) {
+  const fallback='tsconfig.tsbuildinfo';
+  if(eventName!=='pull_request'||!['CORE','FULL'].includes(route)||ciOnly!=='false'||
+    nextVersion!=='15.5.21'||typeof nextConfig!=='string'||
+    !nextConfig.includes('export default nextConfig;')||
+    /ignoreBuildErrors|\b(?:distDir|tsconfigPath|typescript)\s*:/.test(nextConfig)||
+    !Array.isArray(paths)||!paths.length||paths.some(p=>typeof p!=='string'||
+      /^(?:package(?:-lock)?\.json|next(?:-env\.d\.ts|\.config\.[^/]+)|(?:tsconfig|jsconfig)(?:\.[^/]*)?\.json|\.github\/|lib\/ci\/|scripts\/ci-|tests\/ci-)/.test(p)))return fallback;
+  const options=tsconfig?.compilerOptions;
+  if(!options||options.incremental!==true||options.noEmit!==true||
+    options.composite===true||options.tsBuildInfoFile||options.emitDeclarationOnly||
+    options.declarationMap||tsconfig.extends||tsconfig.references||
+    !Array.isArray(tsconfig.include)||!tsconfig.include.includes('.next/types/**/*.ts'))return fallback;
+  return '.next/cache/.tsbuildinfo';
+}
+function checkTypes({paths,nextConfig,fullTypes,deferTypesToNext}={}) {
   // Next 15.5+ must generate route helpers before tsc on fresh checkouts.
   const next=resolve('node_modules','.bin',process.platform==='win32'?'next.cmd':'next');
   const generated=run(next,['typegen'],90000);
@@ -174,7 +219,20 @@ function checkTypes() {
   // Reuse only TypeScript's validated incremental graph; compiler still
   // rechecks changed inputs, and Next always re-typechecks the exact PR merge.
   // A missing/stale/corrupt cache never becomes a pass-through gate.
-  const r=run(tsc,['--noEmit','--incremental','--tsBuildInfoFile','tsconfig.tsbuildinfo','--pretty','false']);
+  let cacheFile='tsconfig.tsbuildinfo';
+  if(!fullTypes&&deferTypesToNext)try{
+    cacheFile=typecheckBuildInfoPath({
+      eventName:process.env.GITHUB_EVENT_NAME,route:process.env.HH_PREFLIGHT_ROUTE,
+      ciOnly:process.env.HH_PREFLIGHT_CI_ONLY,paths,nextConfig,
+      nextVersion:JSON.parse(readFileSync('node_modules/next/package.json','utf8')).version,
+      tsconfig:JSON.parse(readFileSync('tsconfig.json','utf8')),
+    });
+    if(cacheFile!== 'tsconfig.tsbuildinfo')mkdirSync(dirname(cacheFile),{recursive:true});
+  }catch{cacheFile='tsconfig.tsbuildinfo';}
+  if(cacheFile!== 'tsconfig.tsbuildinfo')console.log('HH_CORE_TYPECHECK_SHARED_GRAPH: '+cacheFile);
+  const r=cacheFile=== 'tsconfig.tsbuildinfo'
+    ?run(tsc,['--noEmit','--incremental','--tsBuildInfoFile','tsconfig.tsbuildinfo','--pretty','false'])
+    :run(tsc,['--noEmit','--incremental','--tsBuildInfoFile',cacheFile,'--pretty','false']);
   if (r.ok) return [];
   const findings=parseTypescriptDiagnostics(r.output);
   if (findings.length) return findings;
@@ -207,9 +265,11 @@ function main() {
   const typecheckDelegated=deferTypesToNext&&mayDelegateTypesToNext(paths,{
     eventName:process.env.GITHUB_EVENT_NAME,route:process.env.HH_PREFLIGHT_ROUTE,
     ciOnly:process.env.HH_PREFLIGHT_CI_ONLY,nextConfig,
+    additiveTestRegistration:process.env.GITHUB_EVENT_NAME==='pull_request'&&
+      verifiedAdditiveTypeRegistration(base,paths),
   });
   const typechecked=fullTypes||(!typecheckDelegated&&impactsTypes(paths));
-  if(!findings.length&&typechecked) findings.push(...checkTypes());
+  if(!findings.length&&typechecked) findings.push(...checkTypes({paths,nextConfig,fullTypes,deferTypesToNext}));
   const report=formatReport(paths,findings,typechecked,typecheckDelegated);
   if(process.env.HH_PREFLIGHT_REPORT) {
     const file=resolve(process.env.HH_PREFLIGHT_REPORT);

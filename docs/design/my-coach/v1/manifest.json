@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "source": "37440fa69853f4c317adc608ca59a84d37a75518",
+  "maxDifferentPixels": 0.04,
+  "styles": {
+    "en-1440": {
+      "[data-my-coach-hero]": [
+        "rgb(255, 255, 255)",
+        "rgb(32, 57, 46)",
+        "28px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ],
+      "[data-my-coach-hero-start]": [
+        "rgb(255, 253, 244)",
+        "rgba(0, 0, 0, 0)",
+        "999px",
+        "19px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-program-details]": [
+        "rgb(16, 62, 49)",
+        "rgb(255, 250, 242)",
+        "999px",
+        "15px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-rail]": [
+        "rgb(18, 63, 52)",
+        "rgba(0, 0, 0, 0)",
+        "0px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ]
+    },
+    "en-390": {
+      "[data-my-coach-hero]": [
+        "rgb(255, 255, 255)",
+        "rgb(32, 57, 46)",
+        "24px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ],
+      "[data-my-coach-hero-start]": [
+        "rgb(255, 253, 244)",
+        "rgba(0, 0, 0, 0)",
+        "999px",
+        "14px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-program-details]": [
+        "rgb(16, 62, 49)",
+        "rgb(255, 250, 242)",
+        "999px",
+        "12.48px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-rail]": [
+        "rgb(18, 63, 52)",
+        "rgba(0, 0, 0, 0)",
+        "0px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ]
+    },
+    "es-1440": {
+      "[data-my-coach-hero]": [
+        "rgb(255, 255, 255)",
+        "rgb(32, 57, 46)",
+        "28px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ],
+      "[data-my-coach-hero-start]": [
+        "rgb(255, 253, 244)",
+        "rgba(0, 0, 0, 0)",
+        "999px",
+        "19px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-program-details]": [
+        "rgb(16, 62, 49)",
+        "rgb(255, 250, 242)",
+        "999px",
+        "15px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-rail]": [
+        "rgb(18, 63, 52)",
+        "rgba(0, 0, 0, 0)",
+        "0px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ]
+    },
+    "es-390": {
+      "[data-my-coach-hero]": [
+        "rgb(255, 255, 255)",
+        "rgb(32, 57, 46)",
+        "24px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ],
+      "[data-my-coach-hero-start]": [
+        "rgb(255, 253, 244)",
+        "rgba(0, 0, 0, 0)",
+        "999px",
+        "14px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-program-details]": [
+        "rgb(16, 62, 49)",
+        "rgb(255, 250, 242)",
+        "999px",
+        "12.48px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-rail]": [
+        "rgb(18, 63, 52)",
+        "rgba(0, 0, 0, 0)",
+        "0px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ]
+    },
+    "ru-1440": {
+      "[data-my-coach-hero]": [
+        "rgb(255, 255, 255)",
+        "rgb(32, 57, 46)",
+        "28px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ],
+      "[data-my-coach-hero-start]": [
+        "rgb(255, 253, 244)",
+        "rgba(0, 0, 0, 0)",
+        "999px",
+        "19px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-program-details]": [
+        "rgb(16, 62, 49)",
+        "rgb(255, 250, 242)",
+        "999px",
+        "15px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-rail]": [
+        "rgb(18, 63, 52)",
+        "rgba(0, 0, 0, 0)",
+        "0px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ]
+    },
+    "ru-390": {
+      "[data-my-coach-hero]": [
+        "rgb(255, 255, 255)",
+        "rgb(32, 57, 46)",
+        "24px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ],
+      "[data-my-coach-hero-start]": [
+        "rgb(255, 253, 244)",
+        "rgba(0, 0, 0, 0)",
+        "999px",
+        "14px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-program-details]": [
+        "rgb(16, 62, 49)",
+        "rgb(255, 250, 242)",
+        "999px",
+        "12.48px",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "[data-my-coach-rail]": [
+        "rgb(18, 63, 52)",
+        "rgba(0, 0, 0, 0)",
+        "0px",
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
+      ]
+    }
+  },
+  "approval": "https://github.com/andylitvinov-design/books/issues/6012"
+}
