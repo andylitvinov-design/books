@@ -2,7 +2,7 @@
 import {cloneElement,isValidElement,useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {useSearchParams} from 'next/navigation'
 import Link from 'next/link'
-import {ArrowLeft,ArrowRight,Bell,Clock3,Headphones,MessageCircle,PackageCheck,UserRound,SquarePen,ChevronDown,ShoppingBag,Leaf,Search,SlidersHorizontal,UsersRound,ChevronRight,Sparkles,Newspaper,Menu} from 'lucide-react'
+import {ArrowLeft,ArrowRight,Bell,Clock3,Headphones,MessageCircle,MessageCircleQuestion,PackageCheck,UserRound,SquarePen,ChevronDown,ShoppingBag,Leaf,Search,SlidersHorizontal,UsersRound,ChevronRight,Sparkles,Newspaper,Menu} from 'lucide-react'
 import PracticeRequestConversation from './practice-request-conversation'
 import MessengerAiWorkspace from './messenger-ai-workspace'
 import MessagesDailyBriefing from './messages-daily-briefing'
@@ -449,6 +449,11 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
           title={locale==='ru'?'Новый диалог':locale==='es'?'Nuevo chat':'New chat'}>
           <SquarePen size={24} aria-hidden="true"/>
         </button>
+        {section==='chats'&&<button type="button" className={styles.chatsHelp} data-hh-chats-inline-help
+          onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}
+          aria-label={locale==='ru'?'Открыть iHelp':locale==='es'?'Abrir iHelp':'Open iHelp'}>
+          <MessageCircleQuestion size={18} aria-hidden="true"/><span>iHelp</span>
+        </button>}
         {section==='ai'&&<button type="button" className={styles.chatTabsToggle}
           data-hh-ai-chat-menu aria-controls="hh-chat-tabs"
           aria-expanded={chatTabsOpen} onClick={()=>setChatTabsOpen(open=>!open)}
