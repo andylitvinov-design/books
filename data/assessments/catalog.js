@@ -1,3 +1,4 @@
+import {BRS_NATIVE_CATALOG} from './brs-native-v1.mjs'
 import { V14_COMPLETION_CATALOG } from './personality-v14-source-completion.js'
 import { IPIP_NEO_FACET_CATALOG } from './ipip-neo120-facets-2026.js'
 import { V13_ADDITIONAL_CATALOG } from './personality-v13-source-additions.js'
@@ -744,6 +745,7 @@ export const MONITORING_CATALOG = deepFreeze([
   ...V13_ADDITIONAL_CATALOG,
   ...IPIP_NEO_FACET_CATALOG,
   ...V14_COMPLETION_CATALOG,
+  ...BRS_NATIVE_CATALOG,
   {
     key: 'mspss',
     version: 'v1',
