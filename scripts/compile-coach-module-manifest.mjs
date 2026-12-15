@@ -21,7 +21,7 @@ function renderCoachManifest(manifest,expectedId,validatePackage){
  const fail=detail=>{throw Error("COACH_MANIFEST_INVALID:"+detail)};
  const exact=(obj,keys)=>plain(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k));
  const required=["id","version","presentationVersion","publicContent","skillScores","speechStyle","voice","media","coreContent","dialogueContent","openingContent"];
- const allowed=[...required,"gates","archivedGreetingVoices","writtenChat"];
+ const allowed=[...required,"gates","archivedGreetingVoices","writtenChat","ownerAudition"];
  if(!plain(manifest)||required.some(k=>!Object.hasOwn(manifest,k))||Object.keys(manifest).some(k=>!allowed.includes(k))||
   typeof expectedId!=="string"||!/^[a-z][a-z0-9-]{1,63}$/.test(expectedId)||["constructor","prototype","__proto__"].includes(expectedId)||manifest.id!==expectedId||
   typeof manifest.version!=="string"||!manifest.version.trim()||typeof manifest.presentationVersion!=="string"||!/^v(?:1[5-9]|[2-9][0-9]|[1-9][0-9]{2,3})$/.test(manifest.presentationVersion))fail("identity");
@@ -32,6 +32,7 @@ function renderCoachManifest(manifest,expectedId,validatePackage){
   Object.values(v).forEach(checkData);
  }
  checkData(manifest);
+ if(Object.hasOwn(manifest,"ownerAudition")&&typeof manifest.ownerAudition!=="boolean")fail("owner audition");
  const {id,version,presentationVersion,publicContent,skillScores,speechStyle,voice,media,coreContent,dialogueContent,openingContent}=manifest;
  if(publicContent?.persona?.id!==id||!plain(skillScores)||Object.keys(skillScores).length!==49||Object.values(skillScores).some(v=>!Number.isInteger(v)||v<1||v>10))fail("profile");
  if(!exact(coreContent,["core","biography","memory","memoryIndex","personalExample","matrix","earlyContact","audio"])||
@@ -55,7 +56,7 @@ function renderCoachManifest(manifest,expectedId,validatePackage){
  const preview={greeting:voice.greetings,mediaStaged:gates.mediaStaged,portrait:gates.mediaStaged?media.motion.poster.path:null,
   directoryPortrait:media.staticMedia?.directory?.path??null,motion:gates.mediaStaged?{opening:media.motion.opening.path,listening:media.motion.listening.path}:null,
   ...(media.staticMedia?{staticMedia:media.staticMedia}:{})};
- const descriptor={id,kind:"new",speechStyle,admission:{id,version,presentationVersion,voices,gates},publicContent,motion:media.motion,preview,voiceProfiles,...(manifest.archivedGreetingVoices?{archivedGreetingVoices:manifest.archivedGreetingVoices}:{}),...(manifest.writtenChat?{writtenChat:manifest.writtenChat}:{})};
+ const descriptor={id,kind:"new",speechStyle,admission:{id,version,presentationVersion,voices,gates},publicContent,motion:media.motion,preview,voiceProfiles,...(manifest.archivedGreetingVoices?{archivedGreetingVoices:manifest.archivedGreetingVoices}:{}),...(manifest.writtenChat?{writtenChat:manifest.writtenChat}:{}) ,...(Object.hasOwn(manifest,"ownerAudition")?{ownerAudition:manifest.ownerAudition}:{})};
  const audio={voices,greetings:voice.greetings,styles:voice.styles,directions:voice.directions};
  validatePackage(descriptor,skillScores,audio,coreContent,dialogueContent,openingContent);
  const js=v=>JSON.stringify(v,null,2);
