@@ -12,6 +12,8 @@ on:
       - 'lib/assessments/test-collections.js'
       - 'lib/assessments/test-explorer.js'
       - 'tests/public-test-topic-collections.test.mjs'
+      - 'tests/assessment-rights-alternatives.test.mjs'
+      - 'tests/assessment-session-clarity.test.mjs'
       - 'tests/tantra-themed-collection-cards.test.mjs'
       - 'tests/spanish-test-topic-collections.test.mjs'
       - 'tests/public-test-match-paging.test.mjs'
@@ -89,6 +91,8 @@ jobs:
         run: >-
           node --conditions=react-server --test
           tests/public-test-topic-collections.test.mjs
+          tests/assessment-rights-alternatives.test.mjs
+          tests/assessment-session-clarity.test.mjs
           tests/tantra-themed-collection-cards.test.mjs
           tests/public-test-match-paging.test.mjs
           tests/spanish-test-topic-collections.test.mjs

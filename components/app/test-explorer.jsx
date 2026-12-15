@@ -396,6 +396,13 @@ export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onSta
     setSelectedKeys(buildStarterBattery(matching.filter((entry) => !axisFilter || entry.measurementAxes?.includes(axisFilter)), { focus, details, axes, depth, styles: stylesFilter, lengths }).map((entry) => entry.key))
   }
   const resetFilters = () => { setAvailability('available'); setFocus([]); setProblems([]); setStylesFilter([]); setKinds([]); setEvidenceGroup('all'); setLengths([]); setDepth('balanced'); setAreas([]); setDetails([]); setAxes([]); setMaxMinutes(0); setLanguage('any'); setTracking('any'); setFreeOnly(false); setQuery(''); setSort('recommended'); setAxisFilter(null) }
+  const chooseRelatedAlternative = (key) => {
+    // Only an already-startable, already-rights-cleared test can be selected.
+    if (!entries.some((entry) => entry.key === key && entry.selectable)) return
+    setSelectedKeys((current) => current.includes(key) || current.length >= 12 ? current : [...current, key])
+    setSimpleSelectionChanged(true)
+    resetFilters()
+  }
   const toggleSelected = (key) => {
     if (simpleMode) setSimpleSelectionChanged(true)
     setSelectedKeys((current) => {
@@ -685,6 +692,13 @@ export function TestExplorer({ locale = 'en', audience = 'guest', onStart, onSta
         <div className={styles.rowSelect}>{entry.selectable ? <input type="checkbox" checked={selectedKeys.includes(entry.key)} onChange={() => toggleSelected(entry.key)} aria-label={entry.title} /> : <span className={styles.status}>{entry.pdfResource ? 'PDF' : entry.source === 'research' ? c.metadata : entry.managedSafety ? 'Managed safety' : entry.rightsStatus}</span>}</div>
         <TestArtwork entry={entry} />
         <div className={styles.rowBody}><div className={styles.rowTitle}><span className={styles.area}>{availability === 'core' && entry.psychotherapyCoreCategory ? (PSYCHOTHERAPY_CORE_CATEGORIES[entry.psychotherapyCoreCategory]?.[locale] || PSYCHOTHERAPY_CORE_CATEGORIES[entry.psychotherapyCoreCategory]?.en || entry.area) : entry.area}</span><h2>{entry.title}</h2><TestKindBadge entry={entry} locale={locale} />{index === 0 && entry.selectable && (focus.length > 0 || appliedFilters > 0) && <b>{c.best}</b>}{entry.marginalCoverageGain >= .08 && selected.length > 0 && <b>{c.complements}</b>}</div><p>{availability === 'core' ? (entry.psychotherapyCoreSummary || entry.description || entry.category) : (entry.description || entry.category)}</p>{entry.methodology && entry.methodologyStatus !== 'original' && <p className={styles.methodology}>{entry.methodology}{entry.methodologySourceUrl && <a className={styles.sourceLink} href={entry.methodologySourceUrl} rel="noopener noreferrer" target="_blank">{locale === 'ru' ? 'Источник' : 'Source'}</a>}</p>}{entry.validity && <p className={styles.methodology} data-psychometric-evidence={entry.validity.status} data-psychometric-group={entry.validity.group} data-test-evidence-key={entry.validity.key}><strong>{(VALIDITY_COPY[locale] || VALIDITY_COPY.en).label}: </strong>{entry.validity.grade ? (VALIDITY_COPY[locale] || VALIDITY_COPY.en).graded + ' ' + entry.validity.grade : (VALIDITY_COPY[locale] || VALIDITY_COPY.en)[entry.validity.status]} · {ASSESSMENT_EVIDENCE_GROUPS.find(group=>group.key===entry.validity.group)?.label?.[locale] || ASSESSMENT_EVIDENCE_GROUPS.find(group=>group.key===entry.validity.group)?.label?.en || entry.validity.group} · {(VALIDITY_COPY[locale] || VALIDITY_COPY.en).locale}: {entry.validity.respondentLocale}</p>}
+        {!entry.selectable && entry.relatedAvailable?.length > 0 && <div className={styles.relatedAvailable} aria-label={locale === 'ru' ? 'Доступные опросники по близкой теме' : locale === 'es' ? 'Cuestionarios disponibles de temática relacionada' : 'Available questionnaires on a related topic'}>
+          <strong>{locale === 'ru' ? 'Доступные опросники по близкой теме' : locale === 'es' ? 'Alternativas disponibles por tema' : 'Available options on this topic'}</strong>
+          <p>{locale === 'ru' ? 'Это другие опросники, а не копии, переводы или психометрические эквиваленты указанного теста.' : locale === 'es' ? 'Son cuestionarios distintos, no copias, traducciones ni equivalentes psicométricos.' : 'These are different questionnaires, not copies, translations or psychometric equivalents of this test.'}</p>
+          <div>{entry.relatedAvailable.map((alternative) => <button key={alternative.key} type="button" onClick={() => chooseRelatedAlternative(alternative.key)} aria-label={locale === 'ru' ? `Добавить доступный опросник: ${alternative.title}` : locale === 'es' ? `Seleccionar cuestionario disponible: ${alternative.title}` : `Select available questionnaire: ${alternative.title}`}>
+            + {alternative.title}{alternative.instrumentLocale === 'en' && locale !== 'en' ? ' · EN' : ''}
+          </button>)}</div>
+        </div>}
         <TestScaleGuide guide={entry.scaleGuide} locale={locale} selectedAxes={axes} onSelectAxis={(key) => setAxes((current) => toggle(current,key))} />
         {entry.selectable && entry.guestEligible === true && entry.rightsStatus === 'cleared' &&
           entry.key !== 'phq-9' && <Link className={styles.chatStart} prefetch={false}

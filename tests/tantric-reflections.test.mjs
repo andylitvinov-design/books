@@ -67,8 +67,8 @@ test('six original EN/RU tantra questionnaires include the full 64-question port
    }
  }
  const coverage = interpretationRegistryCoverage(MONITORING_CATALOG)
- assert.equal(coverage.total, 161)
- assert.equal(coverage.registered, 161)
+ assert.equal(coverage.total, 162)
+ assert.equal(coverage.registered, 162)
  assert.deepEqual(coverage.uncovered, [])
  assert.deepEqual(coverage.obsolete, [])
 })

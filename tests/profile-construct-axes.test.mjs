@@ -273,23 +273,23 @@ test('sensitive and reference-only measures never become new public source score
   }
 })
 
-test('all 73 author-owned EN/RU families have an item-level qualified-review queue, never fake validation', () => {
+test('all 74 author-owned EN/RU families have an item-level qualified-review queue, never fake validation', () => {
   const report = auditProfileConstructLinks()
   const review = buildAuthorAxisReview(report)
   // Six original-English IPIP-NEO-120 facets plus GSE and BFAS are account-only.
   // GSE replaces its research reference, BFAS adds one catalogue key.
   // CES-D-10 adds a catalogue entry. Starting it requires registration evidence.
-  // The public starter and author-owned independent-review counts stay unchanged.
-  assert.equal(report.counts.catalogue, 305)
-  assert.equal(report.counts.scoredAccount, 157)
+  // Session Clarity adds one account-only family and its two pending review editions.
+  assert.equal(report.counts.catalogue, 306)
+  assert.equal(report.counts.scoredAccount, 158)
   assert.equal(report.counts.scoredGuest, 43)
-  assert.equal(report.counts.authorMethodsAwaitingIndependentReview, 73)
+  assert.equal(report.counts.authorMethodsAwaitingIndependentReview, 74)
   assert.equal(report.emptyResearchFacets.length, 0)
   assert.deepEqual(report.unlinked, [])
   assert.deepEqual(report.guestUnlinked, [])
-  assert.equal(review.methods, 73)
-  assert.equal(review.editions, 146)
-  assert.equal(review.items, 1498)
+  assert.equal(review.methods, 74)
+  assert.equal(review.editions, 148)
+  assert.equal(review.items, 1510)
   assert.equal(review.flaggedItems, 362)
   assert.deepEqual(review.missingVersions, [])
   assert.ok(review.unlinkedItemRows > 0,

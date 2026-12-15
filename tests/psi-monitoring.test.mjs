@@ -87,6 +87,7 @@ test('monitoring catalog exposes the cleared active checks and keeps uncleared m
     'hh-resource-pulse',
     'hh-rest-permission',
     'hh-screen-saturation',
+    'hh-session-clarity',
     'hh-sleep-reset',
     'hh-social-battery',
     'hh-start-button',
