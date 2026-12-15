@@ -11,6 +11,7 @@ import {listMyTubeCategories,listMyTubeSubcategories,listMyTubeTopics,listMyTube
 import {listMyTubeScenarioMotifs,listMyTubeStyles,videoMatchesMyTubeVisualFilter} from "@/lib/mandala/mytube-creative-choices.mjs";
 import {getMyTubeScenarioPhotos} from "@/lib/mandala/story-photo-library.mjs";
 import {matchesMyTubeShelf,sortMyTubeCourseLessons,sortMyTubeMasterPresentations} from "@/lib/video-discovery/mytube-shelves.mjs";
+import {MY_VIDEO_CATEGORIES,matchesMyVideoCategory} from "@/lib/video-discovery/myvideo-category-tags.mjs";
 import {MyTubeCoursePlaylists} from "@/components/mytube-course-playlists";
 import {MyTubeYoutubeContinuation} from "@/components/mytube-youtube-continuation";
 import {listMyTubePracticeCollections,matchesMyTubePracticeCollection} from "@/lib/video-discovery/mytube-practice-collections.mjs";
@@ -82,7 +83,7 @@ const labels={
   },
 } as const;
 const safeId=(x:unknown):x is string=>typeof x==="string"&&x.length>0&&x.length<=180;
-export function VideoDiscovery({locale,videos,variant="library",subtitle,navigation,featured,featuredAudioLanguage}:{locale:PublicLocale;videos:LibraryFeedItem[];variant?:"library"|"mytube";subtitle?:string;navigation?:{back:string;library:string};featured?:ReactNode;featuredAudioLanguage?:LibraryFeedItem["audioLanguage"]}){
+export function VideoDiscovery({locale,videos,variant="library",subtitle,navigation,featured,featuredAudioLanguage,embedded=false}:{locale:PublicLocale;videos:LibraryFeedItem[];variant?:"library"|"mytube";subtitle?:string;navigation?:{back:string;library:string};featured?:ReactNode;featuredAudioLanguage?:LibraryFeedItem["audioLanguage"];embedded?:boolean}){
   const t=labels[locale];
   const [area,setArea]=useState("all");
   const [goal,setGoal]=useState("all");
@@ -110,6 +111,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
   const [durationRange,setDurationRange]=useState("all");
   const [formatMode,setFormatMode]=useState<MyTubeFormat>("practices");
   const [practiceCollectionId,setPracticeCollectionId]=useState("all");
+  const [myVideoCategory,setMyVideoCategory]=useState("all");
   const [mytubeCategoryId,setMyTubeCategoryId]=useState("all");
   const [mytubeSubcategoryId,setMyTubeSubcategoryId]=useState("all");
   const [mytubeTopicId,setMyTubeTopicId]=useState("all");
@@ -162,7 +164,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
     return videos.filter(item=>{
       // Editorial format uses published video intent; unknown length is eligible.
       if(variant==="mytube"){
-        if(!matchesMyTubeShelf(item,formatMode))return false;
+        if(!matchesMyTubeShelf(item,formatMode)||!matchesMyVideoCategory(item,myVideoCategory))return false;
         // Filter before collection counts, not only at final ranking.
         if(language!=="all"&&item.audioLanguage!==language)return false;
       }
@@ -256,7 +258,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
       }
       return true;
     });
-  },[videos,search,source,period,durationRange,formatMode,variant,locale,language,mytubeCategoryId,mytubeSubcategoryId,mytubeTopicId,mytubeScenarioId,mytubeMotifId,mytubeStyleId]);
+  },[videos,search,source,period,durationRange,formatMode,variant,locale,language,mytubeCategoryId,mytubeSubcategoryId,mytubeTopicId,mytubeScenarioId,mytubeMotifId,mytubeStyleId,myVideoCategory]);
   const practiceCollections=useMemo(()=>formatMode==="practices"?
     listMyTubePracticeCollections(sourceVideos,locale):[],[sourceVideos,locale,formatMode]);
   const activePracticeCollection=practiceCollections.some(item=>item.id===practiceCollectionId)
@@ -296,20 +298,20 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
   ].filter(Boolean).join(" › ")||t.mytubeAny;
   const index=VIDEO_GOALS.indexOf(goal);
   // Show third-party recommendations only after the complete owned MyTube feed.
-  const youtubeContinuation=variant==="mytube"&&formatMode!=="all"&&!savedOnly&&source==="all"&&!search.trim()
+  const youtubeContinuation=variant==="mytube"&&myVideoCategory==="all"&&formatMode!=="all"&&!savedOnly&&source==="all"&&!search.trim()
     ?<MyTubeYoutubeContinuation
       key={[formatMode,mytubeCategoryId,mytubeSubcategoryId,mytubeTopicId,activePracticeCollection,goal,language].join(":")}
       locale={locale} shelf={formatMode} category={mytubeCategoryId}
       collection={activePracticeCollection} goal={goal} language={language}
       excludedIds={videos.map(item=>item.youtubeId||"").filter(Boolean)}/>:null;
-  return <div className={[styles.wrapper,variant==="mytube"&&styles.mytube].filter(Boolean).join(" ")} data-hh-video-discovery="v1" data-discovery-variant={variant}>
+  return <div className={[styles.wrapper,variant==="mytube"&&styles.mytube,variant==="mytube"&&embedded&&styles.academyEmbedded].filter(Boolean).join(" ")} data-hh-video-discovery="v1" data-discovery-variant={variant}>
     {variant==="mytube"&&<>
       <header className={styles.mytubeHeader} data-mytube-header>
-        <Link className={styles.mytubeBack} href={"/"+locale+"/holistic-support/mandala"} prefetch={false}
-          aria-label={navigation?.back||"Video Studio"}><ArrowLeft size={22} aria-hidden="true"/></Link>
-        <div className={styles.mytubeBrand} aria-label="MyTube">
+        {!embedded&&<Link className={styles.mytubeBack} href={"/"+locale+"/holistic-support/mandala"} prefetch={false}
+          aria-label={navigation?.back||"Video Studio"}><ArrowLeft size={22} aria-hidden="true"/></Link>}
+        <div className={styles.mytubeBrand} aria-label={embedded?"MyVideo":"MyTube"}>
           <span className={styles.mytubePlayMark}><Play size={16} fill="currentColor" aria-hidden="true"/></span>
-          <strong>MyTube</strong>
+          <strong>{embedded?"MyVideo":"MyTube"}</strong>
         </div>
         <div className={styles.mytubeHeaderControls} data-mytube-toolbar>
           <label className={styles.mytubeLanguageSelect} data-mytube-language-control>
@@ -343,7 +345,12 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
           {search&&<button type="button" onClick={()=>setSearch("")} aria-label={t.resetFilters}>×</button>}
         </label>
       </div>
-      {(language==="all"||featuredAudioLanguage===language)&&featured}
+      {myVideoCategory==="all"&&(language==="all"||featuredAudioLanguage===language)&&featured}
+      <div className={styles.mytubeCategoryRail} data-myvideo-category-rail role="group" aria-label={t.mytubeCategoryTitle}>
+        <button type="button" data-myvideo-category="all" aria-pressed={myVideoCategory==="all"} onClick={()=>{setMyVideoCategory("all");setPracticeCollectionId("all");}}>{t.durationAll}</button>
+        {MY_VIDEO_CATEGORIES.map(category=><button key={category.id} type="button" data-myvideo-category={category.id}
+          aria-pressed={myVideoCategory===category.id} onClick={()=>{setMyVideoCategory(category.id);setPracticeCollectionId("all");setMyTubeCategoryId("all");setMyTubeSubcategoryId("all");setMyTubeTopicId("all");setMyTubeScenarioId("all");setMyTubeMotifId("all");setMyTubeStyleId("all");setGoal("all");setArea("all");setDirection("all");setTradition("all");}}>{category.label[locale]}</button>)}
+      </div>
       <div className={styles.mytubeFormatTabs} data-mytube-format-tabs role="group"
         aria-label={t.formatTitle}>
         {(["all","practices","courses","videos","masters"] as const).map(mode=><button type="button" key={mode}
@@ -575,7 +582,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
       {variant==="mytube" && <button type="button" className={styles.clearFilters}
         onClick={()=>{setArea("all");setGoal("all");setMyTubeCategoryId("all");setMyTubeSubcategoryId("all");setMyTubeTopicId("all");setMyTubeScenarioId("all");setMyTubeMotifId("all");setMyTubeStyleId("all");setContentType("all");setDirection("all");
           setTradition("all");setLanguage(locale);setSource("all");setPeriod("all");
-          setDurationRange("all");setFormatMode("practices");setPracticeCollectionId("all");setSearch("");setSort("for-you");setSavedOnly(false);}}>
+          setDurationRange("all");setFormatMode("practices");setMyVideoCategory("all");setPracticeCollectionId("all");setSearch("");setSort("for-you");setSavedOnly(false);}}>
         <RotateCcw size={15} aria-hidden="true"/>{t.resetFilters}
       </button>}
       <p className={styles.note}>{t.note}</p>

@@ -433,7 +433,7 @@ try {
         await expect(question).toBeVisible();
         await expect(result).toHaveCount(0);
         const nav = page.locator("[data-shamanic-main-navigation]");
-        await expect(nav.locator("a")).toHaveCount(8);
+        await expect(nav.locator("a")).toHaveCount(7);
         for (const width of [320, 354, 390, 430]) {
           await page.setViewportSize({width, height:844});
           await assertViewport(page, path + "/landing-" + width);
@@ -444,7 +444,7 @@ try {
               rows:[...node.querySelectorAll("nav")].map(row=>row.querySelectorAll("a").length),
               clipped:links.some(link=>link.scrollWidth>link.clientWidth+1 || link.querySelector("strong").scrollWidth>link.querySelector("strong").clientWidth+1) };
           });
-          assert.deepEqual(layout.rows,[4,4]);
+          assert.deepEqual(layout.rows,[4,3]);
           assert.ok(layout.navBottom<=layout.panelTop+1,"Taoist tabs must be above the reading panel");
           assert.equal(layout.clipped,false,"Taoist navigation text must not clip at "+width);
           if (width===390) await page.screenshot({path:output+"/shamanica-guidance-landing-"+locale+"-390.png"});
@@ -2263,7 +2263,9 @@ try {
       "Free Business hero must reach the separate written situation review, not imply a live session");
     const requestForm=main.locator("[data-business-website-enquiry]");
     await visible(requestForm);
-    assert.equal(await requestForm.locator('select[data-business-field="format"]').count(),1);
+    const formats = requestForm.locator('[data-business-field="format"] [data-business-option]');
+    assert.equal(await formats.count(),4);
+    assert.equal(await requestForm.locator('[data-business-option][aria-pressed="true"]').count(),1);
     assert.equal(await requestForm.locator('input[type="email"],button[type="submit"]').count(),0,
       "Business enquiries require customer-initiated Telegram or WhatsApp");
     await assertMessengerOnlyCapture(requestForm,expect,{locale,label});

@@ -1,5 +1,6 @@
 // Signed-in *synthetic* Messages UI only. No Google, production, customer data or real sends.
 import assert from 'node:assert/strict'
+import {verifyWrittenCoachMessenger} from './verify-written-coach-chat-browser.mjs'
 import {createRequire} from 'node:module'
 import {mkdir,writeFile} from 'node:fs/promises'
 const require=createRequire(import.meta.url)
@@ -400,6 +401,7 @@ for(const browserType of [chromium,webkit]){
     report.push({key,status:'pass',metrics,clientWidth,chatsMetrics,
       incidentalPublicPracticePrefetchWarnings:incidentalPrefetch.length})
     if(errors.length)throw Error(key+' page errors: '+JSON.stringify(errors))
+    if(width===390)report.push(...await verifyWrittenCoachMessenger(browser,origin,locale,{width,dir}))
    }finally{await page.close()}
   }
  }finally{await browser.close()}
