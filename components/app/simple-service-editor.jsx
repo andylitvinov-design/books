@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Camera, ChevronDown, ClipboardCheck, Clock3, Gem, Globe2, Image as ImageIcon, Leaf, MapPin, Send, Save, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Camera, ChevronDown, Clock3, FileText, Globe2, Image as ImageIcon, Leaf, Lightbulb, ListChecks, MapPin, Monitor, Send, Save, Sparkles, UsersRound, Video } from 'lucide-react'
 import PracticePhotoUpload from './practice-photo-upload'
 import PracticeVideoField from './practice-video-field'
 import { getServiceEditorIssue, servicePreviewPrice } from '@/lib/practitioners/service-editor-steps.mjs'
+import { reikiOfferPricing } from '@/lib/practitioners/reiki-offer.mjs'
 import styles from './simple-service-editor.module.css'
 
 const AREAS = {
@@ -148,41 +149,80 @@ Object.assign(TEXT.es,{
  createFirst:'Puedes editar esta tarjeta ahora. Todavía no está publicada.'
 })
 
-const SERVICE_KIND_COPY = {
+const STUDIO_TEXT={
+  en:{gallery:'Your photos',addPhoto:'Add photo',cover:'Use as cover',category:'Service category',
+    tags:'Client goals',tip:'Tip',tipBody:'Explain clearly whom this service may suit. Only reviewed offers become public.',
+    time:'Duration',other:'Other duration',booking:'Session times are agreed after a request. No live availability is shown.'},
+  ru:{gallery:'Ваши фотографии',addPhoto:'Добавить фото',cover:'Сделать обложкой',category:'Категория услуги',
+    tags:'Цели клиента',tip:'Совет',tipBody:'Кратко опишите, чем полезна услуга и кому подходит. Перед публикацией она проходит проверку.',
+    time:'Продолжительность',other:'Другое время',booking:'Время согласуется после заявки. Свободные слоты пока не отображаются.'},
+  es:{gallery:'Tus fotos',addPhoto:'Añadir foto',cover:'Usar como portada',category:'Categoría del servicio',
+    tags:'Objetivos',tip:'Consejo',tipBody:'Explica para quién es el servicio. La publicación requiere revisión.',
+    time:'Duración',other:'Otra duración',booking:'La hora se acuerda tras una solicitud. No se muestran horas libres en tiempo real.'},
+}
+const REIKI_METHODS = ['Kundalini Reiki', 'Tantra Reiki', 'Runic Reiki', 'Reiki Yggdrasil']
+const REIKI_KINDS = ['session', 'initiation', 'course']
+const REIKI_DURATIONS = [10, 20, 30, 60]
+const REIKI_REPORTS = ['brief', 'text', 'voice']
+const REIKI_TIMINGS = ['day', 'days', 'chosen']
+const REIKI_COPY = {
   en: {
-    heading:'What kind of service will you offer?', intro:'Choose a direction first. Then add your description, format and price.',
-    diagnostic:'Diagnostics', diagnosticHint:'A personal situation or resource review — not a medical diagnosis.',
-    diagnosticFree:'Free diagnostic', diagnosticFreeHint:'A personal review with no charge.',
-    diagnosticPaid:'Paid diagnostic', diagnosticPaidHint:'Set your own price on the next screen.',
-    energy:'Energy balancing', energyHint:'An individual energy practice, correction or distance support.',
-    talisman:'Talisman', talismanHint:'A personalized symbolic talisman: explain its creation and delivery.',
-    back:'Change direction', custom:'Personal service', moderation:'Your service is published only after moderation.',
+    direction:'Service category',regular:'General service',reiki:'Reiki services',
+    kind:'Choose Reiki offer',kinds:{session:'Reiki support',initiation:'Reiki initiation',course:'Reiki course'},
+    timing:'Timing you can offer (subject to confirmation)',times:{day:'Within 24 hours',days:'Within 3 days',chosen:'At a chosen hour'},
+    report:'Client report',reports:{brief:'Brief',text:'Personal written review',voice:'Personal voice review'},
+    role:'Session provider',roles:{practitioner:'Reiki practitioner',master:'Reiki master'},
+    practices:'Reiki practices (for sessions only)',currency:'Currency',variants:'Actual offers and prices',
+    variant:'Offer',duration:'Duration',price:'Price',certificate:'With certificate',
+    addVariant:'Add another price option',removeVariant:'Remove option',
+    note:'Prices are set by you. A certificate can only be offered with an initiation or course. Timing is a request, not a guaranteed appointment; publication follows review.',
+    needReiki:'Check Reiki type, duration, reports, distinct prices and certificate options. Add at least one complete price option to submit.',
+    needReikiMethod:'Select at least one Reiki practice for a support session.',
   },
   ru: {
-    heading:'Какую услугу вы хотите предложить?', intro:'Сначала выберите направление, затем добавьте описание, формат и стоимость.',
-    diagnostic:'Диагностика', diagnosticHint:'Личный разбор ситуации или ресурсов — не медицинский диагноз.',
-    diagnosticFree:'Бесплатная диагностика', diagnosticFreeHint:'Личный разбор без оплаты.',
-    diagnosticPaid:'Платная диагностика', diagnosticPaidHint:'Укажите свою цену на следующем экране.',
-    energy:'Энергетическая коррекция', energyHint:'Индивидуальная энергопрактика или дистанционная поддержка.',
-    talisman:'Талисман', talismanHint:'Персональный символический талисман: опишите изготовление и получение.',
-    back:'Изменить направление', custom:'Личная услуга', moderation:'Услуга публикуется только после модерации.',
+    direction:'Категория услуги',regular:'Обычная услуга',reiki:'Услуги Рейки',
+    kind:'Какую услугу Рейки предлагаете?',kinds:{session:'Рейки-поддержка',initiation:'Рейки-инициация',course:'Рейки-курс'},
+    timing:'Сроки выполнения (после подтверждения)',times:{day:'В течение суток',days:'В течение 3 дней',chosen:'В выбранный час'},
+    report:'Формат отчёта',reports:{brief:'Краткий',text:'Личный разбор текстом',voice:'Личный разбор голосом'},
+    role:'Кто проводит сессию',roles:{practitioner:'Рейки-практик',master:'Рейки-мастер'},
+    practices:'Практики Рейки (только для сессии)',currency:'Валюта',variants:'Варианты и реальные цены',
+    variant:'Вариант',duration:'Длительность',price:'Цена',certificate:'С сертификатом',
+    addVariant:'Добавить вариант цены',removeVariant:'Удалить вариант',
+    note:'Цены устанавливает мастер. Сертификат — только для инициации или курса. Срок не гарантирует запись, публикация после модерации.',
+    needReiki:'Проверьте тип Рейки, длительность, отчёт, уникальные варианты цен и сертификата. Для отправки добавьте хотя бы один заполненный вариант.',
+    needReikiMethod:'Выберите хотя бы одну практику Рейки для сессии поддержки.',
   },
   es: {
-    heading:'¿Qué servicio quieres ofrecer?', intro:'Elige una categoría y después añade la descripción, el formato y el precio.',
-    diagnostic:'Diagnóstico / evaluación', diagnosticHint:'Revisión personal de una situación o recursos; no es un diagnóstico médico.',
-    diagnosticFree:'Evaluación gratuita', diagnosticFreeHint:'Una revisión sin coste.',
-    diagnosticPaid:'Evaluación de pago', diagnosticPaidHint:'Indica tu propio precio en la siguiente pantalla.',
-    energy:'Equilibrio energético', energyHint:'Una práctica energética individual o apoyo a distancia.',
-    talisman:'Talismán', talismanHint:'Un talismán simbólico personalizado: explica su creación y entrega.',
-    back:'Cambiar categoría', custom:'Servicio personal', moderation:'Se publica solo después de su aprobación.',
+    direction:'Categoría del servicio',regular:'Servicio general',reiki:'Servicios Reiki',
+    kind:'Tipo de servicio Reiki',kinds:{session:'Apoyo Reiki',initiation:'Iniciación Reiki',course:'Curso Reiki'},
+    timing:'Plazos ofrecidos (pendientes de confirmación)',times:{day:'En 24 horas',days:'En 3 días',chosen:'Hora elegida'},
+    report:'Informe para el cliente',reports:{brief:'Breve',text:'Análisis escrito personal',voice:'Análisis de voz personal'},
+    role:'Profesional de la sesión',roles:{practitioner:'Practicante Reiki',master:'Maestro Reiki'},
+    practices:'Prácticas Reiki (solo sesiones)',currency:'Moneda',variants:'Opciones y precios reales',
+    variant:'Opción',duration:'Duración',price:'Precio',certificate:'Con certificado',
+    addVariant:'Añadir otra opción de precio',removeVariant:'Quitar opción',
+    note:'Cada profesional fija sus precios. Certificados solo para iniciaciones y cursos. El horario se confirma aparte; hay moderación.',
+    needReiki:'Revisa tipo Reiki, duración, informes, precios únicos y certificados. Añade al menos una opción completa para publicar.',
+    needReikiMethod:'Selecciona al menos una práctica Reiki para la sesión.',
   },
+}
+for(const code of ['en','ru','es'])Object.assign(TEXT[code],{
+  needReiki:REIKI_COPY[code].needReiki,needReikiMethod:REIKI_COPY[code].needReikiMethod})
+
+const SERVICE_KIND_COPY = {
+  en: {label:'Service direction', diagnostic:'Diagnostics', explanation:'Personal assessment, not a medical diagnosis.',
+    free:'Free diagnostic', paid:'Paid diagnostic', energy:'Energy balancing', talisman:'Talisman'},
+  ru: {label:'Направление услуги', diagnostic:'Диагностика', explanation:'Личный разбор, не медицинский диагноз.',
+    free:'Бесплатная диагностика', paid:'Платная диагностика', energy:'Энергетическая коррекция', talisman:'Талисман'},
+  es: {label:'Tipo de servicio', diagnostic:'Evaluación', explanation:'Evaluación personal, no es un diagnóstico médico.',
+    free:'Evaluación gratuita', paid:'Evaluación de pago', energy:'Equilibrio energético', talisman:'Talismán'},
 }
 
 const BASE = {
   copy: { en: {title:'', shortDescription:'', description:''}, ru: {title:'', shortDescription:'', description:''}, es: {title:'', shortDescription:'', description:''} },
   areaKey:'personal_development', offeringType:'session', deliveryFormat:'online', locationLabel:'',
-  pricingMode:'contact', confirmedPrice:'', currency:'CAD', durationMinutes:'', priceOptions:[],
-  imagePath:'', photos:[], videoPresentation:null, goals:[], methods:[], benefits:[], faq:[], whatsapp:'', telegram:'', displayLocales:['en','ru'],
+  pricingMode:'contact', confirmedPrice:'', currency:'CAD', durationMinutes:'', priceOptions:[], reikiOffer:null,
+  imagePath:'', photos:[], videoPresentation:null, serviceIntroductions:[], goals:[], methods:[], benefits:[], faq:[], whatsapp:'', telegram:'', displayLocales:['en','ru'],
 }
 
 const commas = value => String(value||'').split(',').map(x=>x.trim()).filter(Boolean)
@@ -191,6 +231,8 @@ const lines = (value,max) => String(value||'').split('\n').map(x=>x.trim()).filt
 // Public Pro passes only these non-sensitive category templates. Never seed
 // fictional credentials, prices, client benefits or descriptive claims.
 const PRO_STARTERS = {
+  reiki: { areaKey:'energy_spiritual', offeringType:'session', deliveryFormat:'online', pricingMode:'contact', confirmedPrice:null, currency:'',
+    reikiOffer:{kind:'session',currency:'EUR',timings:[],role:'practitioner',variants:[]} },
   session: { areaKey:'energy_spiritual', offeringType:'session', deliveryFormat:'online', pricingMode:'contact', confirmedPrice:null, currency:'' },
   intro: { areaKey:'energy_spiritual', offeringType:'intro', deliveryFormat:'online', pricingMode:'free', confirmedPrice:null, currency:'' },
   workshop: { areaKey:'energy_spiritual', offeringType:'workshop', deliveryFormat:'online', pricingMode:'contact', confirmedPrice:null, currency:'' },
@@ -199,9 +241,13 @@ const PRO_STARTERS = {
   diagnostic: { areaKey:'personal_development', offeringType:'assessment', deliveryFormat:'online', pricingMode:'contact', confirmedPrice:null, currency:'' },
   energy: { areaKey:'energy_spiritual', offeringType:'session', deliveryFormat:'online', pricingMode:'contact', confirmedPrice:null, currency:'' },
   personal: { areaKey:'personal_development', offeringType:'session', deliveryFormat:'online', pricingMode:'contact', confirmedPrice:null, currency:'' },
-  'diagnostic-free': { areaKey:'personal_development', offeringType:'assessment', deliveryFormat:'online', pricingMode:'free', confirmedPrice:null, currency:'' },
-  'diagnostic-paid': { areaKey:'personal_development', offeringType:'assessment', deliveryFormat:'online', pricingMode:'fixed', confirmedPrice:'', currency:'CAD' },
-  talisman: { areaKey:'energy_spiritual', offeringType:'talisman', deliveryFormat:'online', pricingMode:'contact', confirmedPrice:null, currency:'' },
+}
+
+const SERVICE_KIND_PRESETS = {
+  'diagnostic-free': {...PRO_STARTERS.diagnostic, pricingMode:'free'},
+  'diagnostic-paid': {...PRO_STARTERS.diagnostic, pricingMode:'fixed', confirmedPrice:'', currency:'CAD'},
+  energy: PRO_STARTERS.energy,
+  talisman: {...PRO_STARTERS.energy, offeringType:'talisman'},
 }
 
 function initialDraft(item,locale,starter='') {
@@ -211,27 +257,31 @@ function initialDraft(item,locale,starter='') {
         copy:item.localizedCopy||{}, areaKey:item.areaKey, offeringType:item.offeringType,
         deliveryFormat:item.deliveryFormat, locationLabel:item.locationLabel, languages:item.languages,
         pricingMode:item.pricingMode, confirmedPrice:item.confirmedPrice??'', currency:item.currency||'CAD',
-        durationMinutes:item.durationMinutes??'', priceOptions:item.priceOptions||[], imagePath:item.imagePath||'', photos:item.photos||[], videoPresentation:item.videoPresentation||null, goals:item.goals||[],
+        durationMinutes:item.durationMinutes??'', priceOptions:item.priceOptions||[], reikiOffer:item.reikiOffer||null, imagePath:item.imagePath||'', photos:item.photos||[], videoPresentation:item.videoPresentation||null, serviceIntroductions:item.serviceIntroductions?.length?item.serviceIntroductions:undefined, goals:item.goals||[],
         methods:item.methods||[], benefits:item.benefits||[], faq:item.faq||[],
         displayLocales:item.displayLocales||['en','ru'], whatsapp:item.whatsapp||'', telegram:item.telegram||'',
       } : {}
+  const serviceIntroductions=Array.isArray(raw.serviceIntroductions)
+    ? raw.serviceIntroductions
+    : raw.videoPresentation?[{language:(raw.languages||[]).find(code=>['en','ru','es'].includes(code))||locale,
+        type:'video',media:raw.videoPresentation}]:[]
   return {
     ...BASE, languages:[locale==='ru'?'ru':locale==='es'?'es':'en'],
-    ...(!item && Object.hasOwn(PRO_STARTERS,starter) ? PRO_STARTERS[starter] : {}), ...raw,
+    ...(!item && Object.hasOwn(PRO_STARTERS,starter) ? PRO_STARTERS[starter] : {}),
+    ...(!item && Object.hasOwn(SERVICE_KIND_PRESETS,starter) ? SERVICE_KIND_PRESETS[starter] : {}), ...raw,
+    // Re-home legacy video inside the new language-based field, avoiding duplicate playback.
+    videoPresentation:null,serviceIntroductions,
     copy:Object.fromEntries(['en','ru','es'].map(lang=>[lang,{...BASE.copy[lang],...(raw.copy?.[lang]||{})}])),
   }
 }
 
 export default function SimpleServiceEditor({item,starter='',locale='en',busy=false,onSave,onSaveAndSubmit,onPause,onDirtyChange,onMediaBusyChange}){
-  const lang=TEXT[locale]?locale:'en', c=TEXT[lang], kindC=SERVICE_KIND_COPY[lang]
+  const lang=TEXT[locale]?locale:'en', c=TEXT[lang], ui=STUDIO_TEXT[lang]
   const [videoBusy,setVideoBusy]=useState(false),[photoBusy,setPhotoBusy]=useState(false)
   const [draft,setDraft]=useState(()=>initialDraft(item,lang,starter))
   const [stage,setStage]=useState(0)
-  // New generic service creation begins with a category choice. Existing
-  // services and explicit Pro starters keep their original editing entry.
-  const [typePickerOpen,setTypePickerOpen]=useState(()=>!item&&(!starter||starter==='diagnostic'))
-  const [diagnosticExpanded,setDiagnosticExpanded]=useState(()=>starter==='diagnostic')
-  const [selectedKind,setSelectedKind]=useState(()=>!item&&Object.hasOwn(PRO_STARTERS,starter)?starter:null)
+  const [diagnosticExpanded,setDiagnosticExpanded]=useState(starter==='diagnostic')
+  const [customDuration,setCustomDuration]=useState(()=>{const value=initialDraft(item,lang,starter).durationMinutes;return value!=null&&value!==''&&![30,60,90].includes(Number(value))})
   const [photoToolsOpen,setPhotoToolsOpen]=useState(false)
   const [touched,setTouched]=useState(false)
   const [formIssue,setFormIssue]=useState('')
@@ -245,18 +295,6 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
   const [faqText,setFaqText]=useState(()=>(initialDraft(item,lang,starter).faq||[]).join('\n'))
   const mark=()=>{setTouched(true);setFormIssue('');onDirtyChange?.(true)}
   const set=(key,value)=>{mark();setDraft(prev=>({...prev,[key]:value}))}
-  const chooseServiceKind=choice=>{
-    const preset=PRO_STARTERS[choice]
-    if(locked||!preset)return
-    mark()
-    // Reuse the existing data model and keep any description or photo
-    // already entered when switching the category.
-    setDraft(prev=>({...prev,...preset,priceOptions:[]}))
-    setSelectedKind(choice)
-    setTypePickerOpen(false)
-    setDiagnosticExpanded(false)
-    setStage(0)
-  }
   const setCopy=(key,value)=>{
     mark()
     setDraft(prev=>({...prev,copy:{...prev.copy,[activeLanguage]:{...prev.copy[activeLanguage],[key]:value}}}))
@@ -265,15 +303,47 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
     mark()
     setDraft(prev=>({...prev,goals:checked?[...new Set([...(prev.goals||[]),key])]:(prev.goals||[]).filter(goal=>goal!==key)}))
   }
+  const reikiCopy=REIKI_COPY[lang]
+  const isReiki=Boolean(draft.reikiOffer)
+  const reiki=draft.reikiOffer
   const paid=['fixed','from'].includes(draft.pricingMode)
   const locked=busy||videoBusy||photoBusy
+  const kindCopy=SERVICE_KIND_COPY[lang]
+  const chooseServiceKind=kind=>{
+    mark()
+    const preset=SERVICE_KIND_PRESETS[kind]
+    setDraft(prev=>({...prev,...preset,reikiOffer:null,priceOptions:[]}))
+    setDiagnosticExpanded(kind.startsWith('diagnostic'))
+  }
+  const chooseReiki=enabled=>{
+    mark()
+    setDraft(prev=>({...prev,areaKey:enabled?'energy_spiritual':prev.areaKey,
+      offeringType:'session',deliveryFormat:enabled?'online':prev.deliveryFormat,
+      priceOptions:[],pricingMode:'contact',confirmedPrice:null,currency:'',
+      reikiOffer:enabled?{kind:'session',currency:'EUR',timings:[],role:'practitioner',variants:[]}:null}))
+  }
+  const chooseReikiKind=kind=>{
+    mark()
+    if(kind!=='session')setMethodsText('')
+    setDraft(prev=>({...prev,areaKey:'energy_spiritual',offeringType:kind==='course'?'course':'session',
+      reikiOffer:{...prev.reikiOffer,kind,role:kind==='session'?'practitioner':null,variants:[]}}))
+  }
+  const updateReiki=(patch)=>set('reikiOffer',{...reiki,...patch})
+  const updateReikiVariant=(index,patch)=>updateReiki({variants:reiki.variants.map((variant,i)=>i===index?{...variant,...patch}:variant)})
+  const reikiPrices=reiki?reikiOfferPricing({...reiki,variants:reiki.variants
+    .filter(v=>v.price!==''&&v.price!=null).map(variant=>({...variant,price:Number(variant.price)}))}):null
   const makePayload=()=>({
-    ...draft,languages:commas(languagesText),methods:commas(methodsText),
+    ...draft,languages:commas(languagesText),methods:isReiki&&reiki.kind!=='session'?[]:commas(methodsText),
     benefits:lines(benefitsText,5),faq:lines(faqText,6),
-    confirmedPrice:paid?(draft.confirmedPrice==null||draft.confirmedPrice===''?null:Number(draft.confirmedPrice)):null,
-    currency:paid?(draft.currency||'CAD'):'',
-    durationMinutes:draft.durationMinutes==null||draft.durationMinutes===''?null:Number(draft.durationMinutes),
-    priceOptions:paid?(draft.priceOptions||[]).filter(option=>option.price!==''&&option.price!=null).map(option=>({duration:option.duration,price:Number(option.price)})):[],
+    areaKey:isReiki?'energy_spiritual':draft.areaKey,
+    offeringType:isReiki?(reiki.kind==='course'?'course':'session'):draft.offeringType,
+    pricingMode:isReiki?reikiPrices.pricingMode:draft.pricingMode,
+    confirmedPrice:isReiki?reikiPrices.confirmedPrice:paid?(draft.confirmedPrice==null||draft.confirmedPrice===''?null:Number(draft.confirmedPrice)):null,
+    currency:isReiki?reikiPrices.currency:paid?(draft.currency||'CAD'):'',
+    durationMinutes:isReiki?null:draft.durationMinutes==null||draft.durationMinutes===''?null:Number(draft.durationMinutes),
+    priceOptions:isReiki?[]:paid?(draft.priceOptions||[]).filter(option=>option.price!==''&&option.price!=null).map(option=>({duration:option.duration,price:Number(option.price)})):[],
+    reikiOffer:isReiki?{...reiki,variants:reiki.variants.map(variant=>({...variant,
+      price:variant.price===''?null:Number(variant.price)}))}:null,
     displayLocales:draft.copy.es.title?.trim()
       ? [...new Set([...(draft.displayLocales||['en','ru']),'es'])]
       : (draft.displayLocales||['en','ru']).filter(code=>code!=='es'),
@@ -300,15 +370,16 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
   const photos=Array.isArray(draft.photos)?draft.photos:[]
   const photo=photos[0]||''
   const stageLabels=[c.stageIntro,c.stageOffer,c.stageDetails]
-  const selectedKindLabel={
-    diagnostic:kindC.diagnostic,'diagnostic-free':kindC.diagnosticFree,
-    'diagnostic-paid':kindC.diagnosticPaid,energy:kindC.energy,talisman:kindC.talisman,
-  }[selectedKind]||kindC.custom
+  // Keep the full localized names for assistive technology; use concise,
+  // legible labels in three equal iPhone columns instead of ellipses.
+  const stageShortLabels=lang==='ru'?['Описание','Формат и цена','Детали']
+    :lang==='es'?['Presentación','Formato y precio','Detalles']
+    :['About','Format & price','Details']
   const area=AREAS[draft.areaKey]||AREAS.personal_development
   const areaTitle=area[lang==='ru'?1:lang==='es'?2:0]
   const formatLabel=draft.deliveryFormat==='in_person'?c.inPerson:draft.deliveryFormat==='hybrid'?c.hybrid:c.online
   const priceSummary=servicePreviewPrice(draft,c)
-  return <form noValidate className={styles.quickForm} onSubmit={submit} data-service-slide-editor>
+  return <form noValidate className={styles.quickForm} onSubmit={submit} data-service-slide-editor data-service-stage={stage}>
     <div className={styles.header}>
       <div className={styles.headerCopy}>
         <span className={styles.eyebrow}>Holistic House · Practice</span>
@@ -317,69 +388,43 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
         {item?.status&&<small className={styles.realStatus}>{c.statusLabel}: {item.status}</small>}
       </div>
       <label className={styles.langSelect}>
-        <span><Globe2 size={15} aria-hidden="true"/>{c.language}</span>
+        <span><Globe2 size={15} aria-hidden="true"/>{lang==='ru'?'Язык':lang==='es'?'Idioma':'Language'}</span>
         <select aria-label={c.language} value={activeLanguage} onChange={event=>{setActiveLanguage(event.target.value);setFormIssue('')}} disabled={locked}>
           <option value="en">English</option><option value="ru">Русский</option><option value="es">Español</option>
         </select>
       </label>
     </div>
     {item?.reviewNote&&<p role="status" className={styles.reviewNote}>{item.reviewNote}</p>}
-    {typePickerOpen&&<section className={styles.kindPicker} aria-label={kindC.heading} data-service-kind-picker>
-      <div className={styles.kindHeading}><h4>{kindC.heading}</h4><p>{kindC.intro}</p></div>
-      <div className={styles.kindCards}>
-        <div className={styles.kindCard}>
-          <button type="button" className={styles.kindMain} data-service-kind="diagnostic"
-            aria-expanded={diagnosticExpanded} disabled={locked} onClick={()=>setDiagnosticExpanded(value=>!value)}>
-            <span className={styles.kindIcon}><ClipboardCheck size={23} aria-hidden="true"/></span>
-            <span className={styles.kindText}><strong>{kindC.diagnostic}</strong><small>{kindC.diagnosticHint}</small></span>
-            <ChevronDown size={19} aria-hidden="true"/>
-          </button>
-          {diagnosticExpanded&&<div className={styles.diagnosticChoices} role="group" aria-label={kindC.diagnostic}>
-            <button type="button" data-service-choice="diagnostic-free" disabled={locked}
-              onClick={()=>chooseServiceKind('diagnostic-free')}>
-              <strong>{kindC.diagnosticFree}</strong><small>{kindC.diagnosticFreeHint}</small>
-            </button>
-            <button type="button" data-service-choice="diagnostic-paid" disabled={locked}
-              onClick={()=>chooseServiceKind('diagnostic-paid')}>
-              <strong>{kindC.diagnosticPaid}</strong><small>{kindC.diagnosticPaidHint}</small>
-            </button>
-          </div>}
-        </div>
-        <div className={styles.kindCard}>
-          <button type="button" className={styles.kindMain} data-service-kind="energy" disabled={locked}
-            onClick={()=>chooseServiceKind('energy')}>
-            <span className={styles.kindIcon}><Sparkles size={23} aria-hidden="true"/></span>
-            <span className={styles.kindText}><strong>{kindC.energy}</strong><small>{kindC.energyHint}</small></span>
-            <ArrowRight size={19} aria-hidden="true"/>
-          </button>
-        </div>
-        <div className={styles.kindCard}>
-          <button type="button" className={styles.kindMain} data-service-kind="talisman" disabled={locked}
-            onClick={()=>chooseServiceKind('talisman')}>
-            <span className={styles.kindIcon}><Gem size={23} aria-hidden="true"/></span>
-            <span className={styles.kindText}><strong>{kindC.talisman}</strong><small>{kindC.talismanHint}</small></span>
-            <ArrowRight size={19} aria-hidden="true"/>
-          </button>
-        </div>
-      </div>
-      <p className={styles.note}>{kindC.moderation}</p>
-    </section>}
-    {!typePickerOpen&&!item&&<div className={styles.kindBar}>
-      <span>{selectedKindLabel}</span>
-      <button type="button" disabled={locked} onClick={()=>{setTypePickerOpen(true);setDiagnosticExpanded(Boolean(selectedKind?.startsWith('diagnostic')));setFormIssue('')}}>
-        {kindC.back}
-      </button>
-    </div>}
-    {!typePickerOpen&&<div className={styles.stageTabs} role="group" aria-label={c.stages} data-service-stage-nav>
-      {stageLabels.map((label,index)=><button key={label} type="button" aria-current={stage===index?'step':undefined}
+    <div className={styles.stageTabs} role="group" aria-label={c.stages} data-service-stage-nav>
+      {stageLabels.map((label,index)=><button key={label} type="button" aria-label={label} aria-current={stage===index?'step':undefined}
         aria-pressed={stage===index} className={stage===index?styles.activeStage:''}
         onClick={()=>{if(!locked){setStage(index);setFormIssue('')}}} disabled={locked}>
-        <span>{index+1}</span><strong>{label.slice(label.indexOf('·')+1).trim()}</strong>
+        <span>{index+1}</span><strong>{stageShortLabels[index]}</strong>
       </button>)}
-    </div>}
-    {!typePickerOpen&&stage===0&&<section className={styles.stagePanel} data-service-slide="presentation" aria-label={c.stageIntro}>
+    </div>
+    {stage===0&&<section className={styles.stagePanel} data-service-slide="presentation" aria-label={c.stageIntro}>
       <div className={styles.panelHead}><strong><Leaf size={16}/>{c.present}</strong><span>{c.badge}</span></div>
       <p className={styles.stageTip}>{c.introTip}</p>
+      {!item&&(!starter||['diagnostic','energy','talisman','diagnostic-free','diagnostic-paid'].includes(starter))&&
+        <fieldset className={styles.kindCards}>
+          <legend>{kindCopy.label}</legend>
+          <button type="button" data-service-kind="diagnostic" disabled={locked}
+            aria-expanded={diagnosticExpanded} onClick={()=>setDiagnosticExpanded(open=>!open)}>{kindCopy.diagnostic}</button>
+          <button type="button" data-service-kind="energy" disabled={locked}
+            aria-pressed={draft.offeringType==='session'&&draft.areaKey==='energy_spiritual'&&!isReiki}
+            onClick={()=>chooseServiceKind('energy')}>{kindCopy.energy}</button>
+          <button type="button" data-service-kind="talisman" disabled={locked}
+            aria-pressed={draft.offeringType==='talisman'} onClick={()=>chooseServiceKind('talisman')}>{kindCopy.talisman}</button>
+          {diagnosticExpanded&&<div className={styles.diagnosticChoices}>
+            <p>{kindCopy.explanation}</p>
+            <button type="button" data-service-choice="diagnostic-free" disabled={locked}
+              aria-pressed={draft.offeringType==='assessment'&&draft.pricingMode==='free'}
+              onClick={()=>chooseServiceKind('diagnostic-free')}>{kindCopy.free}</button>
+            <button type="button" data-service-choice="diagnostic-paid" disabled={locked}
+              aria-pressed={draft.offeringType==='assessment'&&['fixed','from'].includes(draft.pricingMode)}
+              onClick={()=>chooseServiceKind('diagnostic-paid')}>{kindCopy.paid}</button>
+          </div>}
+        </fieldset>}
       <div className={styles.serviceCanvas} data-service-visual-canvas>
         <div className={styles.photoCanvas}>
           {photo?<img src={photo} alt={title||c.publicPhoto} loading="lazy"/>:
@@ -387,7 +432,22 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
               <ImageIcon size={30} aria-hidden="true"/><small>{c.photoEmpty}</small>
             </div>}
           <button type="button" className={styles.photoButton} disabled={locked} onClick={()=>setPhotoToolsOpen(open=>!open)}
-            aria-expanded={photoToolsOpen}><Camera size={17} aria-hidden="true"/>{photo?c.photoOpen:c.photoAdd}</button>
+            aria-expanded={photoToolsOpen} aria-label={photo?c.photoOpen:c.photoAdd}>
+            <Camera size={17} aria-hidden="true"/>
+            {photo?(lang==='ru'?'Изменить фото':lang==='es'?'Cambiar foto':'Change photo')
+              :(lang==='ru'?'Добавить фото':lang==='es'?'Añadir foto':'Add photo')}</button>
+        </div>
+        <div className={styles.galleryStrip} data-service-gallery-strip aria-label={ui.gallery}>
+          {photos.map((image,index)=><button key={image} type="button"
+            className={index===0?styles.selectedThumb:styles.galleryThumb}
+            aria-label={index===0?c.publicPhoto:ui.cover+' '+(index+1)}
+            aria-current={index===0?'true':undefined}
+            disabled={locked} onClick={()=>{if(index>0)set('photos',[image,...photos.filter((_,i)=>i!==index)])}}>
+            <img src={image} alt="" loading="lazy"/>
+          </button>)}
+          {photos.length<5&&<button type="button" className={styles.galleryAdd}
+            onClick={()=>setPhotoToolsOpen(true)} disabled={locked}
+            aria-label={ui.addPhoto}>+ <span>{ui.addPhoto}</span></button>}
         </div>
         <div className={styles.contentCanvas}>
           <p className={styles.contentKicker}>HOLISTIC HOUSE · {areaTitle}</p>
@@ -401,6 +461,24 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
             <textarea rows={3} maxLength={500} placeholder={c.shortExample} aria-required="true"
               value={short} onChange={event=>setCopy('shortDescription',event.target.value)} disabled={locked}/>
           </label>
+          <div className={styles.introTipCard}><Lightbulb size={18} aria-hidden="true"/>
+            <span><strong>{ui.tip}</strong><small>{ui.tipBody}</small></span>
+          </div>
+          <label className={styles.field}><span>{ui.category}</span>
+            <select value={draft.areaKey} disabled={locked} onChange={event=>set('areaKey',event.target.value)}>
+              {Object.entries(AREAS).map(([key,names])=><option key={key} value={key}>{names[lang==='ru'?1:lang==='es'?2:0]}</option>)}
+            </select>
+          </label>
+          <fieldset className={styles.goalField} data-service-goals>
+            <legend>{ui.tags}</legend>
+            <div className={styles.goalChips}>
+              {GOALS.map(([key,en,ru,es])=><label key={key} className={styles.goal}>
+                <input type="checkbox" checked={(draft.goals||[]).includes(key)} disabled={locked}
+                  onChange={event=>changeGoal(key,event.target.checked)}/>
+                <span>{lang==='ru'?ru:lang==='es'?es:en}</span>
+              </label>)}
+            </div>
+          </fieldset>
           <div className={styles.previewMeta}><span>{formatLabel}</span><span>{priceSummary}</span></div>
           <div className={styles.previewCta}><span>{c.previewCta}<ArrowRight size={16} aria-hidden="true"/></span>
             <small>{c.previewCtaNote}</small></div>
@@ -416,15 +494,127 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
       </div>}
       {!photoToolsOpen&&<p className={styles.note}>{c.photoTip}</p>}
     </section>}
-    {!typePickerOpen&&stage===1&&<section className={styles.stagePanel} data-service-slide="booking" aria-label={c.stageOffer}>
+    {stage===1&&<section className={styles.stagePanel} data-service-slide="booking" aria-label={c.stageOffer}>
       <div className={styles.panelHead}><strong><Clock3 size={17}/>{c.offerHeading}</strong><span>02 / 03</span></div>
       <p className={styles.stageTip}>{c.offerTip}</p>
-      <div className={styles.bookingCard}>
+      <fieldset className={styles.reikiMode} data-reiki-service-editor>
+        <legend>{reikiCopy.direction}</legend>
+        <div className={styles.reikiKindButtons}>
+          <button type="button" aria-pressed={!isReiki} disabled={locked} onClick={()=>chooseReiki(false)}>{reikiCopy.regular}</button>
+          <button type="button" aria-pressed={isReiki} disabled={locked} onClick={()=>chooseReiki(true)}>{reikiCopy.reiki}</button>
+        </div>
+      </fieldset>
+      {isReiki&&<div className={styles.reikiPanel} data-reiki-booking>
+        <fieldset className={styles.reikiMode}>
+          <legend>{reikiCopy.kind}</legend>
+          <div className={styles.reikiKindButtons} data-reiki-kind>
+            {REIKI_KINDS.map(kind=><button key={kind} type="button" value={kind}
+              aria-pressed={reiki.kind===kind} disabled={locked}
+              data-reiki-type={kind} onClick={()=>chooseReikiKind(kind)}>{reikiCopy.kinds[kind]}</button>)}
+          </div>
+        </fieldset>
+        <div className={styles.reikiLine}>
+          <label className={styles.field}><span>{c.format}</span>
+            <select value={draft.deliveryFormat} disabled={locked} onChange={e=>set('deliveryFormat',e.target.value)}>
+              <option value="online">{c.online}</option><option value="hybrid">{c.hybrid}</option>
+            </select>
+          </label>
+          <label className={styles.field}><span>{reikiCopy.currency}</span>
+            <select value={reiki.currency} disabled={locked} onChange={e=>updateReiki({currency:e.target.value})}>
+              <option value="EUR">EUR €</option><option value="CAD">CAD $</option><option value="USD">USD $</option>
+            </select>
+          </label>
+        </div>
+        {draft.deliveryFormat==='hybrid'&&<label className={styles.field}><span>{c.location} *</span>
+          <input value={draft.locationLabel||''} maxLength={200} disabled={locked} onChange={e=>set('locationLabel',e.target.value)} placeholder={c.locationExample}/>
+        </label>}
+        <fieldset className={styles.reikiMode} data-reiki-timing>
+          <legend>{reikiCopy.timing}</legend>
+          <div className={styles.reikiChecks}>
+            {REIKI_TIMINGS.map(timing=><label key={timing}>
+              <input type="checkbox" checked={reiki.timings.includes(timing)} disabled={locked}
+                onChange={e=>updateReiki({timings:e.target.checked?[...reiki.timings,timing]:reiki.timings.filter(value=>value!==timing)})}/>
+              <span>{reikiCopy.times[timing]}</span>
+            </label>)}
+          </div>
+        </fieldset>
+        {reiki.kind==='session'&&<>
+          <fieldset className={styles.reikiMode} data-reiki-role>
+            <legend>{reikiCopy.role}</legend>
+            <div className={styles.reikiKindButtons}>
+              {(['practitioner','master']).map(role=><button key={role} type="button"
+                aria-pressed={reiki.role===role} disabled={locked}
+                onClick={()=>updateReiki({role})}>{reikiCopy.roles[role]}</button>)}
+            </div>
+          </fieldset>
+          <fieldset className={styles.reikiMode} data-reiki-practices>
+            <legend>{reikiCopy.practices}</legend>
+            <div className={styles.reikiChecks}>
+              {REIKI_METHODS.map(practice=><label key={practice}>
+                <input type="checkbox" disabled={locked} checked={commas(methodsText).includes(practice)}
+                  onChange={e=>{mark();setMethodsText(current=>{
+                    const methods=commas(current)
+                    return (e.target.checked?[...new Set([...methods,practice])]:methods.filter(value=>value!==practice)).join(', ')
+                  })}}/>
+                <span>{practice}</span>
+              </label>)}
+            </div>
+          </fieldset>
+        </>}
+        <fieldset className={styles.reikiMode} data-reiki-variants>
+          <legend>{reikiCopy.variants}</legend>
+          <div className={styles.reikiRows}>
+            {reiki.variants.map((variant,index)=><div className={styles.reikiVariant} data-reiki-variant key={index}>
+              <div className={styles.reikiVariantTop}>
+                <strong>{reikiCopy.variant} {index+1}</strong>
+                <button type="button" disabled={locked} onClick={()=>updateReiki({variants:reiki.variants.filter((_,i)=>i!==index)})}>
+                  {reikiCopy.removeVariant}
+                </button>
+              </div>
+              <div className={styles.reikiLine}>
+                {reiki.kind==='session'&&<label className={styles.field}><span>{reikiCopy.duration}</span>
+                  <select value={variant.duration??30} disabled={locked}
+                    onChange={e=>updateReikiVariant(index,{duration:Number(e.target.value)})}>
+                    {REIKI_DURATIONS.map(minutes=><option key={minutes} value={minutes}>{minutes} min</option>)}
+                  </select>
+                </label>}
+                <label className={styles.field}><span>{reikiCopy.report}</span>
+                  <select value={variant.report} disabled={locked}
+                    onChange={e=>updateReikiVariant(index,{report:e.target.value})}>
+                    {REIKI_REPORTS.map(report=><option key={report} value={report}>{reikiCopy.reports[report]}</option>)}
+                  </select>
+                </label>
+                <label className={styles.field}><span>{reikiCopy.price} · {reiki.currency}</span>
+                  <input type="number" step="0.01" min="0" max="100000" inputMode="decimal"
+                    value={variant.price??''} disabled={locked} placeholder="0.00"
+                    onChange={e=>updateReikiVariant(index,{price:e.target.value})}/>
+                </label>
+              </div>
+              {reiki.kind!=='session'&&<label className={styles.reikiCertificate} data-reiki-certificate>
+                <input type="checkbox" checked={variant.certificate} disabled={locked}
+                  onChange={e=>updateReikiVariant(index,{certificate:e.target.checked})}/>
+                <span>{reikiCopy.certificate}</span>
+              </label>}
+            </div>)}
+          </div>
+          <button type="button" className={styles.reikiAddVariant} disabled={locked||reiki.variants.length>=12}
+            onClick={()=>updateReiki({variants:[...reiki.variants,{
+              duration:reiki.kind==='session'?30:null,report:'brief',certificate:false,price:''}]})}>
+            + {reikiCopy.addVariant}
+          </button>
+        </fieldset>
+        <div className={styles.bookingPreview} aria-label={c.fromPreview}>
+          <span>{c.fromPreview}</span><strong>{priceSummary}</strong>
+        </div>
+        <p className={styles.reikiDisclaimer}>{reikiCopy.note}</p>
+      </div>}
+      {!isReiki&&<div className={styles.bookingCard}>
         <fieldset className={styles.formatGroup}><legend>{c.format}</legend>
           <div className={styles.formatTiles} role="group" aria-label={c.format}>
-            {([['online',c.online],['in_person',c.inPerson],['hybrid',c.hybrid]]).map(([key,label])=>
+            {([['online',c.online,Monitor],['in_person',c.inPerson,MapPin],['hybrid',c.hybrid,UsersRound]]).map(([key,label,Icon])=>
               <button type="button" key={key} aria-pressed={draft.deliveryFormat===key}
-                onClick={()=>set('deliveryFormat',key)} disabled={locked}>{label}</button>)}
+                onClick={()=>set('deliveryFormat',key)} disabled={locked}>
+                <Icon size={23} aria-hidden="true"/><span>{label}</span></button>)}
           </div>
         </fieldset>
         {draft.deliveryFormat!=='online'&&<label className={styles.field}>
@@ -432,30 +622,32 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
           <input maxLength={200} value={draft.locationLabel||''} placeholder={c.locationExample}
             aria-required="true" disabled={locked} onChange={event=>set('locationLabel',event.target.value)}/>
         </label>}
-        <div className={styles.twoFields}>
-          <label className={styles.field}><span>{c.topic}</span>
-            <select value={draft.areaKey} disabled={locked} onChange={event=>set('areaKey',event.target.value)}>
-              {Object.entries(AREAS).map(([key,names])=><option key={key} value={key}>{names[lang==='ru'?1:lang==='es'?2:0]}</option>)}
-            </select>
-          </label>
-          <label className={styles.field}><span>{c.type}</span>
-            <select value={draft.offeringType} disabled={locked} onChange={event=>set('offeringType',event.target.value)}>
-              {c.offering.map(([key,label])=><option key={key} value={key}>{label}</option>)}
-            </select>
-          </label>
-        </div>
-        <div className={styles.twoFields}>
-          <label className={styles.field}><span>{c.price}</span>
-            <select value={draft.pricingMode} disabled={locked} onChange={event=>set('pricingMode',event.target.value)}>
-              <option value="free">{c.free}</option><option value="fixed">{c.fixed}</option>
-              <option value="from">{c.from}</option><option value="contact">{c.contact}</option>
-            </select>
-          </label>
-          <label className={styles.field}><span>{c.duration}</span>
-            <input type="number" inputMode="numeric" min={5} max={1440} value={draft.durationMinutes??''}
-              placeholder={c.durationExample} disabled={locked} onChange={event=>set('durationMinutes',event.target.value)}/>
-          </label>
-        </div>
+        <label className={styles.field}><span>{c.type}</span>
+          <select value={draft.offeringType} disabled={locked} onChange={event=>set('offeringType',event.target.value)}>
+            {c.offering.map(([key,label])=><option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <fieldset className={styles.durationGroup} data-service-duration>
+          <legend>{ui.time}</legend>
+          <div className={styles.durationChoices}>
+            {[30,60,90].map(minutes=><button key={minutes} type="button"
+              disabled={locked} aria-pressed={!customDuration&&Number(draft.durationMinutes)===minutes}
+              onClick={()=>{setCustomDuration(false);set('durationMinutes',minutes)}}>{minutes} min</button>)}
+            <button type="button" disabled={locked} aria-pressed={customDuration}
+              onClick={()=>setCustomDuration(true)}>{ui.other}</button>
+          </div>
+          {customDuration&&<label className={styles.field}><span>{c.durationNote}</span>
+            <input type="number" inputMode="numeric" min={5} max={1440}
+              value={draft.durationMinutes??''} placeholder={c.durationExample}
+              disabled={locked} onChange={event=>set('durationMinutes',event.target.value)}/>
+          </label>}
+        </fieldset>
+        <label className={styles.field}><span>{c.price}</span>
+          <select value={draft.pricingMode} disabled={locked} onChange={event=>set('pricingMode',event.target.value)}>
+            <option value="free">{c.free}</option><option value="fixed">{c.fixed}</option>
+            <option value="from">{c.from}</option><option value="contact">{c.contact}</option>
+          </select>
+        </label>
         {paid&&<div className={styles.priceFields}>
           <label className={styles.field}><span>{c.amount} *</span>
             <input type="number" inputMode="decimal" min={0} max={100000} step="0.01" value={draft.confirmedPrice??''}
@@ -491,67 +683,88 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
           <span>{c.fromPreview}</span><strong>{priceSummary}</strong>
           {draft.durationMinutes&&<small>{draft.durationMinutes} {c.duration}</small>}
         </div>
-      </div>
+        <p className={styles.bookingNotice}><Clock3 size={16} aria-hidden="true"/>{ui.booking}</p>
+      </div>}
     </section>}
-    {!typePickerOpen&&stage===2&&<section className={styles.stagePanel} data-service-slide="details" aria-label={c.stageDetails}>
+    {stage===2&&<section className={styles.stagePanel} data-service-slide="details" aria-label={c.stageDetails}>
       <div className={styles.panelHead}><strong><Leaf size={17}/>{c.detailsHeading}</strong><span>03 / 03</span></div>
       <p className={styles.stageTip}>{c.detailsTip}</p>
-      <div className={styles.mediaCard}>
-        <PracticeVideoField locale={locale} value={draft.videoPresentation} onChange={value=>set('videoPresentation',value)}
-          onBusyChange={value=>{setVideoBusy(value);onMediaBusyChange?.(value)}}/>
-      </div>
-      <details className={styles.advanced} data-service-advanced-details>
-        <summary><span>{c.addLanguages}</span><ChevronDown size={18} aria-hidden="true"/></summary>
-        <div className={styles.advancedContent}>
-          <p className={styles.help}>{c.helper}</p>
-          <label className={styles.field}><span>{c.languages}</span>
-            <input value={languagesText} disabled={locked} placeholder={c.languagesExample}
-              onChange={event=>{mark();setLanguagesText(event.target.value)}}/>
-          </label>
-          <label className={styles.field}><span>{c.detailed}</span>
-            <textarea rows={3} maxLength={4000} value={draft.copy[activeLanguage]?.description||''} disabled={locked}
-              onChange={event=>setCopy('description',event.target.value)}/>
-          </label>
-          <fieldset className={styles.goalField}><legend>{c.goals}</legend>
-            <div className={styles.goalChips}>
-              {GOALS.map(([key,en,ru,es])=><label key={key} className={styles.goal}>
-                <input type="checkbox" checked={(draft.goals||[]).includes(key)} disabled={locked}
-                  onChange={event=>changeGoal(key,event.target.checked)}/>
-                <span>{lang==='ru'?ru:lang==='es'?es:en}</span>
-              </label>)}
-            </div>
-          </fieldset>
-          <label className={styles.field}><span>{c.methods}</span>
-            <input value={methodsText} disabled={locked} onChange={event=>{mark();setMethodsText(event.target.value)}}/>
-          </label>
-          <label className={styles.field}><span>{c.benefits}</span>
-            <textarea rows={3} value={benefitsText} disabled={locked}
-              onChange={event=>{mark();setBenefitsText(event.target.value)}}/>
-          </label>
-          <label className={styles.field}><span>{c.faq}</span>
-            <textarea rows={3} value={faqText} disabled={locked} onChange={event=>{mark();setFaqText(event.target.value)}}/>
-          </label>
-          <div className={styles.twoFields}>
-            <label className={styles.field}><span>{c.whatsapp}</span>
-              <input type="tel" inputMode="tel" placeholder="+14161234567" maxLength={18} value={draft.whatsapp||''}
-                disabled={locked} onChange={event=>set('whatsapp',event.target.value)}/>
-            </label>
-            <label className={styles.field}><span>{c.telegram}</span>
-              <input placeholder="@username" maxLength={33} value={draft.telegram||''}
-                disabled={locked} onChange={event=>set('telegram',event.target.value)}/>
+      <div className={styles.detailRows} data-service-detail-accordions>
+        <details className={styles.advanced} data-service-advanced-details>
+          <summary><FileText size={18} aria-hidden="true"/><span>{c.detailed}</span><ChevronDown size={18} aria-hidden="true"/></summary>
+          <div className={styles.advancedContent}>
+            <p className={styles.help}>{c.helper}</p>
+            <label className={styles.field}><span>{c.detailed}</span>
+              <textarea rows={5} maxLength={4000} value={draft.copy[activeLanguage]?.description||''}
+                disabled={locked} onChange={event=>setCopy('description',event.target.value)}/>
             </label>
           </div>
-        </div>
-      </details>
+        </details>
+        <details className={styles.advanced}>
+          <summary><Sparkles size={18} aria-hidden="true"/><span>{c.benefits}</span><ChevronDown size={18} aria-hidden="true"/></summary>
+          <div className={styles.advancedContent}>
+            <label className={styles.field}><span>{c.benefits}</span>
+              <textarea rows={4} value={benefitsText} disabled={locked}
+                onChange={event=>{mark();setBenefitsText(event.target.value)}}/>
+            </label>
+          </div>
+        </details>
+        <details className={styles.advanced}>
+          <summary><ListChecks size={18} aria-hidden="true"/><span>{c.methods} / {c.faq}</span><ChevronDown size={18} aria-hidden="true"/></summary>
+          <div className={styles.advancedContent}>
+            {!isReiki&&<label className={styles.field}><span>{c.methods}</span>
+              <input value={methodsText} disabled={locked}
+                onChange={event=>{mark();setMethodsText(event.target.value)}}/>
+            </label>}
+            <label className={styles.field}><span>{c.faq}</span>
+              <textarea rows={4} value={faqText} disabled={locked}
+                onChange={event=>{mark();setFaqText(event.target.value)}}/>
+            </label>
+          </div>
+        </details>
+        <button type="button" className={styles.detailLink} disabled={locked}
+          onClick={()=>{setStage(0);setPhotoToolsOpen(true)}}>
+          <ImageIcon size={18} aria-hidden="true"/><span>{c.photo}</span><ArrowRight size={18} aria-hidden="true"/>
+        </button>
+        <details className={styles.advanced}>
+          <summary><Video size={18} aria-hidden="true"/><span>{c.mediaPreview}</span><ChevronDown size={18} aria-hidden="true"/></summary>
+          <div className={styles.advancedContent}>
+            <PracticeVideoField locale={locale} introductions={draft.serviceIntroductions||[]}
+              onIntroductionsChange={value=>set('serviceIntroductions',value)}
+              onBusyChange={value=>{setVideoBusy(value);onMediaBusyChange?.(value)}}/>
+          </div>
+        </details>
+        <details className={styles.advanced}>
+          <summary><Globe2 size={18} aria-hidden="true"/><span>{c.addLanguages}</span><ChevronDown size={18} aria-hidden="true"/></summary>
+          <div className={styles.advancedContent}>
+            <label className={styles.field}><span>{c.languages}</span>
+              <input value={languagesText} disabled={locked} placeholder={c.languagesExample}
+                onChange={event=>{mark();setLanguagesText(event.target.value)}}/>
+            </label>
+            <div className={styles.twoFields}>
+              <label className={styles.field}><span>{c.whatsapp}</span>
+                <input type="tel" inputMode="tel" placeholder="+14161234567" maxLength={18}
+                  value={draft.whatsapp||''} disabled={locked}
+                  onChange={event=>set('whatsapp',event.target.value)}/>
+              </label>
+              <label className={styles.field}><span>{c.telegram}</span>
+                <input placeholder="@username" maxLength={33} value={draft.telegram||''}
+                  disabled={locked} onChange={event=>set('telegram',event.target.value)}/>
+              </label>
+            </div>
+          </div>
+        </details>
+      </div>
     </section>}
-    {!typePickerOpen&&formIssue&&<p role="alert" className={styles.formIssue}>{formIssue}</p>}
-    {!typePickerOpen&&<div className={styles.stepNavigation} data-service-step-controls>
-      <button type="button" onClick={()=>setStage(n=>Math.max(0,n-1))} disabled={locked||stage===0}><ArrowLeft size={17}/>{c.previous}</button>
+    {formIssue&&<p role="alert" className={styles.formIssue}>{formIssue}</p>}
+    <div className={styles.footerControls} data-service-editor-footer>
+    <div className={styles.stepNavigation} data-service-step-controls>
+      <button type="button" onClick={()=>setStage(n=>Math.max(0,n-1))} disabled={locked||stage===0}><ArrowLeft size={17}/><span className={styles.previousLabel}>{c.previous}</span></button>
       <span>{c.stepCount} {stage+1} {c.of} 3</span>
       {stage<2?<button type="button" onClick={()=>{setStage(n=>Math.min(2,n+1));setFormIssue('')}} disabled={locked}>
         {c.next}<ArrowRight size={17}/></button>:<span className={styles.readyNote}>{c.submitHint}</span>}
-    </div>}
-    {!typePickerOpen&&<div className={styles.actions} data-service-save-actions>
+    </div>
+    <div className={styles.actions} data-service-save-actions>
       <button className={styles.draft} type="button" disabled={locked} onClick={saveDraft}>
         <Save size={16} aria-hidden="true"/>{c.draft}
       </button>
@@ -560,7 +773,8 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
       </button>}
       {item&&['published','submitted','changes_requested'].includes(item.status)&&stage===2&&
         <button className={styles.pause} type="button" disabled={locked} onClick={()=>onPause(item)}>{c.pause}</button>}
-    </div>}
-    {!typePickerOpen&&<p className={styles.fine}>{touched?c.draftUnsaved+' · ':''}{c.review}</p>}
+    </div>
+    </div>
+    <p className={styles.fine}>{touched?c.draftUnsaved+' · ':''}{c.review}</p>
   </form>
 }

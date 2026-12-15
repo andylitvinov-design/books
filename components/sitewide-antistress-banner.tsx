@@ -1,25 +1,23 @@
 "use client";
 
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import Link from "next/link";
 import Image from "next/image";
 import { cardArtworkUrl } from "@/lib/public-card-artwork";
 import { StaticPortrait } from "@/components/static-portrait";
-import { usePathname } from "next/navigation";
-import { ArrowRight, ChevronDown, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import styles from "./sitewide-antistress-banner.module.css";
 
-type Locale = "ru" | "en" | "es";
+// Retain the existing named export for legacy importers; the global layout
+// imports the independent lightweight ribbon directly.
+export { SitewideAntistressBanner } from "./sitewide-review-ribbon";
 
-const copy = {
-  ru: { eyebrow: "ЛИЧНАЯ ДИАГНОСТИКА · БЕСПЛАТНО", detail: "Анкета + рисунок · личный письменный разбор", cta: "Получить разбор" },
-  en: { eyebrow: "FREE PERSONAL SITUATION REVIEW", detail: "Short form + drawing · personal written feedback", cta: "Get free review" },
-  es: { eyebrow: "ANÁLISIS PERSONAL GRATUITO", detail: "Formulario + dibujo · informe personal por escrito", cta: "Solicitar gratis" },
-} as const;
+type Locale = "ru" | "en" | "es";
 
 const courseCopy = {
   ru: {
-    eyebrow: "ОПОРА · 14 ДНЕЙ",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'ru'),
     title: "Пройдите курс «Антистресс»",
     intro: "14 дней коротких практик, чтобы замечать напряжение и постепенно находить внутреннюю опору.",
     cta: "Пройти курс бесплатно",
@@ -29,7 +27,7 @@ const courseCopy = {
     photoAlt: "Горный пейзаж — обложка курса «Антистресс»",
   },
   en: {
-    eyebrow: "OPORA · 14 DAYS",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'en'),
     title: "Take the free Anti-Stress course",
     intro: "14 days of short practices to notice tension and find more steadiness in daily life.",
     cta: "Start the free course",
@@ -39,7 +37,7 @@ const courseCopy = {
     photoAlt: "Quiet mountain scene from the Anti-Stress course",
   },
   es: {
-    eyebrow: "OPORA · 14 DÍAS",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'es'),
     title: "Haz el curso gratuito «Antiestrés»",
     intro: "14 días de prácticas breves para reconocer la tensión y encontrar más estabilidad.",
     cta: "Empezar el curso en inglés",
@@ -80,42 +78,8 @@ const reviewCopy = {
   },
 } as const;
 
-// The ribbon is sitewide, but never interrupts full-screen lessons,
-// questionnaire execution, private results, sensitive reports or admin workflows.
-/** Restore the original top navy/burgundy bar independently of the compact course offers. */
-const isDistractionSensitivePage = (pathname: string) =>
-  /^\/(?:admin|api|document-preview|privacy|terms)(?:\/|$)/.test(pathname) ||
-  /^\/(?:ru|en|es)\/academy\/reiki\/yggdrasil\/free-initiation\/?$/.test(pathname) ||
-  // Keep the fire landing hero and its CTA inside the first phone viewport.
-  /^\/(?:ru|en|es)\/academy\/reiki\/kundalini-reiki\/?$/.test(pathname) ||
-  // A referral ribbon pointing to this same free-review page wastes the first mobile viewport.
-  /^\/(?:ru|en|es)\/services\/free-situation-review\/?$/.test(pathname) ||
-  (/^\/(?:ru|en|es)\/client(?:\/|$)/.test(pathname) && !/^\/(?:en|ru)\/client(?:\/tests)?\/?$/.test(pathname)) ||
-  /^\/(?:ru|en|es)\/(?:report|prescriptions)(?:\/|$)/.test(pathname) ||
-  /^\/(?:ru|en|es)\/app\/(?:course|runs|results|documents|settings|privacy)(?:\/|$)/.test(pathname);
-
-export function SitewideAntistressBanner({ initialLocale = "en" }: { initialLocale?: Locale }) {
-  const pathname = usePathname() || "";
-  if (isDistractionSensitivePage(pathname)) return null;
-  const match = pathname.match(/^\/(ru|en|es)(?:\/|$)/);
-  const locale = (match?.[1] as Locale | undefined) ?? initialLocale;
-  const t = copy[locale] || copy.en;
-  return (
-    <aside className={styles.ribbon} data-sitewide-antistress-banner data-sitewide-personal-review-banner aria-label={t.eyebrow}>
-      <div className={styles.inner}>
-        <Link className={styles.name} href={"/" + locale + "/services/free-situation-review"} prefetch={false} aria-label={t.eyebrow}><Sparkles size={15} aria-hidden="true" />{t.eyebrow}<ArrowRight size={14} aria-hidden="true" /></Link>
-        <span className={styles.detail}>{t.detail}</span>
-        <Link className={styles.cta} href={`/${locale}/services/free-situation-review`} prefetch={false}>
-          {t.cta}<ArrowRight size={16} aria-hidden="true" />
-        </Link>
-      </div>
-    </aside>
-  );
-}
-
-
 /** Academy-style compact recommendations below the public test explorer. */
-export function TestSelectionCourseBanner({ locale, showReview = false }: { locale: Locale; showReview?: boolean }) {
+export function TestSelectionCourseBanner({ locale, showReview = false, showCourse = true }: { locale: Locale; showReview?: boolean; showCourse?: boolean }) {
   const t = courseCopy[locale] || courseCopy.en;
   const review = reviewCopy[locale] || reviewCopy.en;
   const courseLocale = locale === "es" ? "en" : locale;
@@ -130,7 +94,8 @@ export function TestSelectionCourseBanner({ locale, showReview = false }: { loca
   const lessLabel = locale === "ru" ? "Свернуть" : locale === "es" ? "Ocultar" : "Less details";
 
   return (
-    <section className={styles.testOffers + (showReview ? " " + styles.testOffersPair : "")} data-test-selection-offers aria-label={locale === "ru" ? "Что можно сделать дальше" : locale === "es" ? "Siguientes pasos" : "Your next steps"}>
+    <section className={styles.testOffers + (showReview && showCourse ? " " + styles.testOffersPair : "")} data-test-selection-offers aria-label={locale === "ru" ? "Что можно сделать дальше" : locale === "es" ? "Siguientes pasos" : "Your next steps"}>
+      {showCourse && (
       <aside className={styles.courseCard} data-tests-course-banner aria-label={t.eyebrow}>
         <div className={styles.courseCardInner}>
           <Link className={styles.courseVisual} href={courseLanding} aria-label={t.more} prefetch={false}>
@@ -162,6 +127,7 @@ export function TestSelectionCourseBanner({ locale, showReview = false }: { loca
           </Link>
         </div>
       </aside>
+      )}
       {showReview && (
         <aside className={styles.reviewCard} data-tests-review-banner aria-label={review.eyebrow}>
           <div className={styles.courseCardInner}>

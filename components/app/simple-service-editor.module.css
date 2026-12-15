@@ -219,28 +219,374 @@
 }
 @media(prefers-reduced-motion:reduce){.stageTabs button,.formatTiles button{transition:none}}
 
-/* Warm, compact first step: diagnostics, energy correction, talismans. */
-.kindPicker{display:grid;gap:13px;min-width:0;padding:clamp(12px,2vw,20px);border:1px solid #e2d3c2;border-radius:15px;background:linear-gradient(145deg,#fffcf7,#f5eadc)}
-.kindHeading h4{margin:0 0 5px;color:#3e3028;font:400 clamp(1.17rem,2.8vw,1.53rem)/1.25 Georgia,serif}
-.kindHeading p{margin:0;color:#79675a;font:500 .76rem/1.48 system-ui,sans-serif}
-.kindCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
-.kindCard{min-width:0;overflow:hidden;border:1px solid #ddcbbb;border-radius:14px;background:#fffcf7}
-.kindMain{display:flex;align-items:flex-start;gap:11px;width:100%;min-width:0;min-height:124px;padding:14px 12px;background:transparent;border:0;text-align:left;color:#4f382c;cursor:pointer}
-.kindMain:hover:not(:disabled),.kindMain[aria-expanded=true]{background:#f9eee3}
-.kindMain:disabled{opacity:.6;cursor:wait}
-.kindMain>svg:last-child{flex:none;align-self:center;color:#856b59}
-.kindIcon{display:grid;place-items:center;flex:none;width:41px;height:41px;border-radius:12px;background:#e8e9dd;color:#287669}
-.kindText{display:grid;gap:6px;flex:1;min-width:0}
-.kindText strong{font:760 .88rem/1.3 system-ui,sans-serif;overflow-wrap:anywhere}
-.kindText small{font:500 .7rem/1.43 system-ui,sans-serif;color:#79685b;overflow-wrap:anywhere}
-.diagnosticChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 11px 12px}
-.diagnosticChoices button{display:grid;align-content:start;gap:5px;min-width:0;min-height:83px;padding:10px;border:1px solid #c4ddcf;border-radius:11px;background:#ecf7ef;color:#236459;text-align:left;cursor:pointer}
-.diagnosticChoices button:nth-child(2){border-color:#dcc9b6;background:#fdf4e8;color:#714c33}
-.diagnosticChoices button strong{font:750 .75rem/1.3 system-ui,sans-serif}
-.diagnosticChoices button small{font:500 .66rem/1.37 system-ui,sans-serif}
-.kindBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px;padding:8px 11px;border:1px solid #cddfd5;border-radius:10px;background:#eef7f0;color:#22675a}
-.kindBar span{font:750 .73rem/1.3 system-ui,sans-serif}
-.kindBar button{min-height:40px;border:0;background:transparent;color:#266a60;text-decoration:underline;padding:7px;font:700 .71rem/1.3 system-ui,sans-serif;cursor:pointer}
-@media(max-width:850px){.kindCards{grid-template-columns:1fr}.kindMain{min-height:80px;align-items:center;padding:12px}.kindPicker{padding:12px}.kindIcon{width:38px;height:38px}}
-@media(max-width:650px){.quickForm .actions{position:static;box-shadow:none;padding:8px}}
-@media(max-width:355px){.diagnosticChoices{grid-template-columns:1fr}.kindMain{gap:8px;padding:11px 9px}}
+/* Mobile one-screen service editor. The same server-backed fields and three stages
+   remain available; only decorative preview chrome is suppressed on narrow phones. */
+.footerControls{display:grid;gap:10px}
+@media(max-width:650px){
+  .quickForm{
+    width:100%;max-width:none;margin:0;padding:1px 0 calc(96px + env(safe-area-inset-bottom,0px));gap:8px;
+    border:0;border-radius:0;background:transparent;box-shadow:none;
+  }
+  .quickForm :is(input,textarea,select){min-width:0;max-width:100%}
+  .header{justify-content:flex-end;align-items:center;min-height:42px;margin:0;padding:0 2px}
+  .headerCopy{display:none}
+  .langSelect{flex:0 0 auto;display:flex;align-items:center;gap:7px;max-width:none;margin:0}
+  .langSelect>span{font-size:11px;gap:5px;color:#337a69}
+  .langSelect select{height:40px;max-width:134px;min-width:114px;padding:6px 24px 6px 11px;font-size:16px;
+    border-radius:12px;border-color:#cfe2d5;background:#fffdf8;color:#245a4c}
+  .stageTabs{gap:6px}
+  .stageTabs button{min-height:48px;padding:6px 5px;gap:5px;border-radius:13px;
+    background:#fffcf7;border-color:#e3ddd1;text-align:left;justify-content:center}
+  .stageTabs button span{width:21px;height:21px}
+  .stageTabs button strong{min-width:0;overflow:visible;white-space:normal;text-overflow:clip;
+    overflow-wrap:anywhere;font:780 clamp(10px,2.8vw,12px)/1.16 system-ui,sans-serif}
+  .stageTabs button[aria-pressed=true]{background:#dff4e9;border-color:#73baa4;
+    box-shadow:inset 0 0 0 1px #9bd2bc}
+  .stagePanel{gap:5px;padding:0;border:0;border-radius:0;background:transparent}
+  .stagePanel[data-service-slide="presentation"]>.panelHead,
+  .stagePanel[data-service-slide="presentation"]>.stageTip,
+  .stagePanel[data-service-slide="presentation"]>.note{display:none}
+  .serviceCanvas{width:100%;border:1px solid #dee9da;border-radius:21px;
+    box-shadow:0 8px 24px #234e3915;background:#fffdf8;overflow:hidden}
+  .photoCanvas,.photoCanvas>img,.emptyPhoto{min-height:132px;max-height:150px}
+  .photoCanvas{aspect-ratio:auto;height:clamp(132px,34vw,150px);background:#d7e6d7}
+  .photoCanvas>img{height:100%}
+  .emptyPhoto{height:100%;gap:4px;
+    background:linear-gradient(90deg,#0d453c90,#174c3730),
+      url('/images/holistic-house/reiki-practitioner-sunrise.webp') 63% center/cover no-repeat}
+  .emptyPhoto svg{box-sizing:content-box;width:21px;height:21px;padding:7px;color:#236e59;
+    background:#fffaf1e8;border-radius:50%}
+  .emptyPhoto small{display:none}
+  .photoButton{
+    bottom:11px;right:12px;left:auto;max-width:calc(100% - 24px);
+    min-height:44px;padding:8px 12px;border-radius:13px;border-color:#c7e2d2;
+    background:#fffdf9f4;color:#185847;font:760 12px/1.15 system-ui,sans-serif;
+    box-shadow:0 2px 10px #063a2524
+  }
+  .contentCanvas{gap:10px;padding:15px 16px 13px;background:#fffdf8}
+  .contentKicker{display:none}
+  .visualTitle,.visualSummary{gap:4px}
+  .visualTitle>span,.visualSummary>span{font-size:.76rem;color:#51645a}
+  .visualTitle input{
+    height:44px;min-height:44px!important;padding:7px 4px!important;
+    font:740 17px/1.25 system-ui,-apple-system,sans-serif!important;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .visualSummary textarea{
+    min-height:80px!important;height:80px;padding:10px!important;
+    font:500 16px/1.3 system-ui,-apple-system,sans-serif!important;
+  }
+  .previewMeta{gap:5px}
+  .previewMeta span{padding:6px 10px;font-size:.71rem;background:#eaf5ed;border-color:#cfe7d9;color:#246a56}
+  /* This is a fake request CTA inside the author's card, not a live
+     booking control. Actual submission stays in the action bar. */
+  .previewCta{display:none}
+  .galleryPanel{padding:9px;gap:6px}
+  .stagePanel[data-service-slide="booking"]>.stageTip,
+  .stagePanel[data-service-slide="details"]>.stageTip{display:none}
+  .bookingCard{gap:9px;padding:10px}
+  .bookingPreview{padding:9px}
+  .mediaCard{padding:8px}
+  .stepNavigation,.actions{
+    display:contents;position:static;padding:0;border:0;border-radius:0;
+    box-shadow:none;background:transparent;
+  }
+  .footerControls{
+    position:fixed;z-index:75;
+    left:max(8px,env(safe-area-inset-left,0px));
+    right:max(8px,env(safe-area-inset-right,0px));
+    /* The five-tab dock is intentionally hidden during editing. Do not
+       leave its old 74px offset below the Save/Next bar on iPhone. */
+    bottom:calc(8px + env(safe-area-inset-bottom,0px));
+    display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);
+    gap:7px;align-items:stretch;max-width:550px;margin:0 auto;padding:7px;
+    border:1px solid #d9e7d9;border-radius:18px;
+    background:#fffefaf7;backdrop-filter:blur(14px);
+    box-shadow:0 7px 24px #24432b29;
+  }
+  .footerControls .stepNavigation>span{display:none}
+  .footerControls :is(.stepNavigation>button,.actions>button){
+    min-width:0;min-height:46px!important;margin:0!important;
+    padding:7px 9px!important;border-radius:12px!important;
+    font-size:clamp(11px,3vw,13px)!important;line-height:1.18!important;
+    text-align:center;white-space:normal;
+  }
+  .footerControls .stepNavigation>button:first-child{grid-column:1;grid-row:1}
+  .footerControls .previousLabel{display:none}
+  .footerControls .stepNavigation>button:nth-of-type(2){
+    grid-column:3;grid-row:1;
+    background:linear-gradient(115deg,#00a980,#00856a);border-color:#00866a;color:#fff;
+  }
+  .footerControls .actions>.draft{grid-column:2;grid-row:1}
+  .footerControls .actions>.submit{
+    grid-column:3;grid-row:1;
+    background:linear-gradient(115deg,#00a980,#00856a)!important;border-color:#00866a!important;color:#fff!important;
+  }
+  .footerControls .actions>.pause{grid-column:1/-1;grid-row:2}
+  .footerControls:has(.stepNavigation>button:first-child:disabled) .stepNavigation>button:first-child{display:none}
+  .footerControls:has(.stepNavigation>button:first-child:disabled) .actions>.draft{grid-column:1/3}
+  /* Do NOT reposition the action dock when an input loses focus.
+     Pointerdown on Next blurs the field; switching static→fixed before
+     pointerup cancels the click (reproduced Chromium RU/320). Keep it
+     anchored so typing → Continue works on the first tap on iPhone. */
+  .quickForm:has(:is(input,textarea,select):focus) .footerControls{
+    position:fixed;
+  }
+  .quickForm :is(input,textarea,select){
+    scroll-margin-bottom:calc(112px + env(safe-area-inset-bottom,0px));
+  }
+  .fine{margin:0!important;font-size:.65rem!important;line-height:1.3!important;text-align:center}
+}
+@media(max-width:355px){
+  .stageTabs button{gap:4px;font-size:10px;min-height:56px;padding:5px 3px}
+  .stageTabs button strong{font-size:10px}
+  .stageTabs button span{width:19px;height:19px}
+  .contentCanvas{padding:8px}
+  .footerControls{gap:4px;padding:5px;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr)}
+  .footerControls :is(.stepNavigation>button,.actions>button){font-size:.68rem!important;padding:6px 4px!important}
+}
+
+/* Reiki service studio: the public filter's supported kinds, timing, report,
+   optional certificate and master-authored prices. Compact at 320–430px. */
+.reikiMode{margin:0;padding:0;border:0;min-width:0}
+.reikiMode>legend{padding:0 0 7px;color:#51443a;font:750 .77rem/1.4 system-ui,sans-serif}
+.reikiKindButtons{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:7px}
+.reikiKindButtons button{display:grid;place-items:center;min-height:44px;padding:8px 7px;border:1px solid #ddcfbe;border-radius:10px;
+ background:#fffdfa;color:#645548;font:700 .74rem/1.25 system-ui,sans-serif;cursor:pointer;text-align:center;overflow-wrap:anywhere}
+.reikiKindButtons button[aria-pressed=true]{background:#e2f1e9;border-color:#7cac9d;color:#155f55}
+.reikiKindButtons button:disabled{opacity:.55;cursor:wait}
+.reikiPanel{display:grid;gap:14px;min-width:0;padding:clamp(11px,2vw,18px);
+ background:linear-gradient(150deg,#fffcf7,#f8f1e8);border:1px solid #e4d7c6;border-radius:14px}
+.reikiLine{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:9px;min-width:0}
+.reikiChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px}
+.reikiChecks>label,.reikiCertificate{display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 9px;
+ background:#fffcf8;border:1px solid #e4d7cb;border-radius:10px;color:#54483c;font:660 .72rem/1.35 system-ui,sans-serif;cursor:pointer}
+.reikiChecks input,.reikiCertificate input{flex:none;width:18px;height:18px;accent-color:#267e71;margin:0;cursor:pointer}
+.reikiChecks label:has(input:checked),.reikiCertificate:has(input:checked){background:#e6f3ec;border-color:#92bcae;color:#246357}
+.reikiVariant{display:grid;gap:8px;padding:10px;background:#fffdfa;border:1px solid #e0d2c5;border-radius:12px;min-width:0}
+.reikiRows{display:grid;gap:9px}
+.reikiVariantTop{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.reikiVariantTop strong{font:750 .74rem/1.3 system-ui,sans-serif;color:#605044}
+.reikiVariantTop button{min-height:44px;padding:8px;border:0;border-radius:8px;background:transparent;
+ color:#976c5d;font:700 .7rem/1.25 system-ui,sans-serif;cursor:pointer}
+.reikiAddVariant{width:100%;min-height:44px;padding:8px 12px;margin-top:9px;border:1px dashed #87b5a5;
+ border-radius:11px;background:#eef6ef;color:#196b5c;font:750 .77rem/1.3 system-ui,sans-serif;cursor:pointer}
+.reikiAddVariant:disabled{opacity:.55;cursor:default}
+.reikiDisclaimer{margin:0!important;color:#6b6b60;font:530 .72rem/1.5 system-ui,sans-serif!important}
+.reikiMode :is(button,input,select):focus-visible,.reikiPanel :is(button,input,select):focus-visible{outline:3px solid #238b79!important;outline-offset:2px}
+@media(max-width:650px){
+ .reikiPanel{gap:10px;padding:9px;border-radius:12px}
+ .reikiKindButtons{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ [data-reiki-service-editor] .reikiKindButtons{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .reikiKindButtons button{min-height:48px;padding:7px 4px;font-size:.69rem}
+ .reikiChecks{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .reikiChecks>label{font-size:.69rem;padding:7px}
+ .reikiVariant{padding:8px}
+ .reikiLine{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:355px){
+ .reikiChecks,.reikiLine{grid-template-columns:1fr}
+ .reikiKindButtons button{font-size:.66rem}
+}
+
+/* 29 Oct approved service studio: photographic three-screen creator with the
+   actual existing save/revision/upload controls. No mock price or calendar. */
+.galleryStrip{
+  display:flex;align-items:stretch;gap:8px;min-width:0;padding:11px 12px;
+  border-top:1px solid #e9e3d9;background:#fffdf8
+}
+.galleryStrip>button{
+  display:grid;place-items:center;flex:0 1 70px;min-width:0;max-width:70px;
+  aspect-ratio:1;border:1px solid #e4e3d8;border-radius:12px;overflow:hidden;
+  background:#f7f3ec;color:#28745f;cursor:pointer
+}
+.galleryStrip>button img{width:100%;height:100%;object-fit:cover}
+.galleryStrip .galleryThumb{border:1px solid #e4e3d8;background:#f7f3ec}
+.galleryStrip .selectedThumb{border:2px solid #009f80;box-shadow:0 0 0 2px #d7f1e5}
+.galleryStrip .galleryAdd{border-style:dashed;background:#fcfaf5;font:850 24px/1 system-ui,sans-serif}
+.galleryStrip .galleryAdd span{display:none}
+.galleryStrip button:disabled{opacity:.55;cursor:wait}
+.introTipCard{
+  display:flex;gap:10px;align-items:flex-start;margin:5px 0;
+  padding:12px;border:1px solid #f6e9c9;border-radius:12px;
+  background:linear-gradient(105deg,#fff4dc,#fff8ec);color:#775425
+}
+.introTipCard>svg{flex:none;margin-top:1px;color:#bd831d}
+.introTipCard>span{display:grid;gap:3px}
+.introTipCard strong{font:800 .78rem/1.25 system-ui,sans-serif}
+.introTipCard small{font:530 .74rem/1.4 system-ui,sans-serif}
+.durationGroup{display:grid;gap:8px;margin:0;padding:0;border:0;min-width:0}
+.durationGroup legend{padding:0 0 8px;color:#4c453d;font:780 .77rem/1.35 system-ui,sans-serif}
+.durationChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-width:0}
+.durationChoices>button{min-height:44px;padding:8px 5px;border:1px solid #e2d9ca;
+  border-radius:10px;background:#fffcf7;color:#675f54;
+  font:730 .74rem/1.25 system-ui,sans-serif;cursor:pointer}
+.durationChoices>button[aria-pressed="true"]{background:#008d72;color:#fff;border-color:#008d72}
+.durationChoices>button:disabled{opacity:.55;cursor:wait}
+.bookingNotice{display:flex;align-items:flex-start;gap:9px;margin:0!important;
+  padding:12px;border:1px solid #d9e7e1;border-radius:12px;background:#f1f8f4;
+  color:#436758;font:550 .74rem/1.45 system-ui,sans-serif!important}
+.bookingNotice svg{flex:none;color:#27816a;margin-top:1px}
+.detailRows{display:grid;gap:9px}
+.detailRows .advanced{background:#fffdf9;border:1px solid #e8ded0;border-radius:13px}
+.detailRows .advanced>summary,.detailRows .detailLink{
+  display:flex;align-items:center;gap:12px;min-height:54px;padding:12px 14px;
+  color:#285d4e;font:740 .82rem/1.35 system-ui,sans-serif
+}
+.detailRows .advanced>summary>svg:first-child,.detailRows .detailLink>svg:first-child{flex:none;color:#16846d}
+.detailRows .advanced>summary>span,.detailRows .detailLink>span{flex:1;min-width:0}
+.detailRows .advanced>summary>svg:last-child{margin-left:auto}
+.detailRows .detailLink{
+  width:100%;text-align:left;background:#fffdf9;border:1px solid #e8ded0;
+  border-radius:13px;cursor:pointer
+}
+.detailRows .detailLink>svg:last-child{margin-left:auto}
+.detailRows .detailLink:disabled{opacity:.58;cursor:wait}
+.detailRows .advanced[open]>summary{background:#eff7f0;color:#176a59}
+.detailRows .advancedContent{padding:14px}
+.detailRows :is(summary,button):focus-visible{outline:3px solid #23836b;outline-offset:2px}
+@media(max-width:650px){
+ .quickForm{padding-bottom:calc(158px + env(safe-area-inset-bottom,0px))}
+ .stageTabs{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+   gap:0;margin:2px 0 6px;padding:5px 0 9px}
+ .stageTabs:before{position:absolute;content:"";height:2px;background:#d3d6cc;
+   top:20px;left:16%;right:16%;pointer-events:none}
+ .stageTabs button,.stageTabs button[aria-pressed="true"]{
+   position:relative;display:flex;flex-direction:column;gap:6px;justify-content:flex-start;
+   min-height:56px;padding:3px 2px!important;border:0!important;box-shadow:none!important;
+   background:transparent!important;color:#6b6c66!important
+ }
+ .stageTabs button span{display:grid;place-items:center;flex:none;width:29px;height:29px;
+   border-radius:50%;background:#c9c9c3;color:#fff;font-size:13px}
+ .stageTabs button[aria-pressed="true"] span{background:#007c6c;color:#fff}
+ .stageTabs button[aria-pressed="true"] strong{color:#007665}
+ .stageTabs button strong{font:760 clamp(10px,2.8vw,12px)/1.22 system-ui,sans-serif!important;
+   text-align:center;overflow:visible;white-space:normal;overflow-wrap:break-word}
+ .serviceCanvas{display:grid;grid-template-columns:minmax(0,1fr);
+   background:#fffdf9;border-radius:19px;border-color:#e8e2d8}
+ .photoCanvas,.photoCanvas>img,.emptyPhoto{min-height:265px;max-height:320px}
+ .photoCanvas{height:clamp(265px,75vw,320px);aspect-ratio:auto;border-radius:0}
+ .photoCanvas>img,.emptyPhoto{height:100%;width:100%;object-fit:cover}
+ .emptyPhoto{background-position:center}
+ .photoButton{bottom:12px;right:12px;min-height:46px;padding:8px 13px;font-size:12px}
+ .galleryStrip{grid-row:2;gap:7px;padding:10px 12px}
+ .galleryStrip>button{flex:1 1 0;max-width:70px;min-width:0;aspect-ratio:1}
+ .contentCanvas{grid-row:3;padding:15px 14px 16px;gap:13px}
+ .visualTitle,.visualSummary{gap:6px}
+ .visualTitle>span,.visualSummary>span{font-size:12px;color:#4c5c51}
+ .visualTitle input{height:49px;min-height:49px!important;padding:10px 11px!important;
+   border:1px solid #e2d9cb!important;border-radius:12px!important;background:#fffefc!important;
+   font:700 16px/1.28 system-ui,sans-serif!important;text-overflow:clip}
+ .visualSummary textarea{min-height:110px!important;height:110px!important;
+   padding:12px!important;border:1px solid #e3ddcf!important;
+   border-radius:12px!important;background:#fffefc!important;
+   font:500 16px/1.42 system-ui,sans-serif!important}
+ .contentCanvas .field{gap:7px;font-size:12px}
+ .contentCanvas .field select{font-size:16px!important;min-height:45px}
+ .contentCanvas .goalField legend{margin-bottom:8px;font-size:12px}
+ .contentCanvas .goalChips{gap:7px}
+ .contentCanvas .goal{padding:9px 11px;background:#f3f0eb;border:1px solid #e6e2da}
+ .contentCanvas .goal:has(input:checked){background:#ddf2e8;border-color:#a9d9c3}
+ .contentCanvas .goal input{width:17px;height:17px}
+ .contentCanvas .previewMeta{margin-top:2px}
+ .bookingCard{padding:15px;gap:15px;border-radius:18px;background:#fffdf9}
+ .formatTiles{gap:8px}
+ .formatTiles>button{min-height:90px;display:flex;flex-direction:column;
+   align-items:center;justify-content:center;gap:10px;padding:10px 5px;
+   border-radius:12px;background:#fffcf7;color:#596158;font-size:12px}
+ .formatTiles>button svg{color:#247e68}
+ .formatTiles>button[aria-pressed="true"]{border-color:#009c80;
+   background:#e6f5ec;box-shadow:inset 0 0 0 1px #80cdb4;color:#126c58}
+ .durationChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .durationChoices>button:last-child{grid-column:1/2}
+ .durationChoices>button{font-size:12px}
+ .stagePanel[data-service-slide="details"]{gap:13px}
+ .detailRows .advanced>summary,.detailRows .detailLink{min-height:54px;
+   padding:13px 14px;font-size:12px}
+ .footerControls{grid-template-columns:44px minmax(0,1fr);gap:7px;
+   left:max(9px,env(safe-area-inset-left,0px));
+   right:max(9px,env(safe-area-inset-right,0px));
+   padding:9px;border-radius:18px;background:#fffdfaf5}
+ .footerControls .stepNavigation>button:first-child{
+   grid-column:1;grid-row:1;min-width:44px
+ }
+ .footerControls .stepNavigation>button:nth-of-type(2){
+   grid-column:2;grid-row:1;min-height:49px!important;
+   background:linear-gradient(110deg,#00a580,#007b67);border-color:#007b67;color:#fff
+ }
+ .footerControls .actions>.draft{
+   grid-column:1/-1;grid-row:2;min-height:44px!important;background:#fffdf9!important;
+   border:1px solid #d9e1d7!important;color:#17735e!important
+ }
+ .footerControls .actions>.submit{
+   grid-column:2;grid-row:1;min-height:49px!important;
+   background:linear-gradient(110deg,#00a580,#007b67)!important
+ }
+ .footerControls:has(.stepNavigation>button:first-child:disabled)
+   .stepNavigation>button:nth-of-type(2){grid-column:1/-1}
+ .footerControls:has(.stepNavigation>button:first-child:disabled)
+   .actions>.draft{grid-column:1/-1}
+ .footerControls .actions>.pause{grid-column:1/-1;grid-row:3}
+ .quickForm:has(:is(input,textarea,select):focus) .footerControls{position:fixed}
+ .quickForm :is(input,textarea,select){scroll-margin-bottom:calc(160px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:355px){
+ .stageTabs button{min-height:58px}
+ .stageTabs button strong{font-size:10px!important}
+ .formatTiles>button{font-size:10px;min-height:85px}
+ .durationChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .durationChoices>button:last-child{grid-column:auto}
+ .footerControls{grid-template-columns:42px minmax(0,1fr)}
+}
+@media(min-width:651px){
+ .serviceCanvas{grid-template-areas:"cover content" "thumbs content";
+   grid-template-columns:minmax(155px,.81fr) minmax(0,1.19fr);align-items:start}
+ .serviceCanvas>.photoCanvas{grid-area:cover;height:330px;min-height:330px}
+ .serviceCanvas>.photoCanvas>img,.serviceCanvas>.photoCanvas>.emptyPhoto{height:330px}
+ .serviceCanvas>.galleryStrip{grid-area:thumbs;align-self:stretch;justify-content:flex-start;
+   border-right:1px solid #e8dfd0}
+ .serviceCanvas>.contentCanvas{grid-area:content;height:100%}
+}
+
+.kindCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .375rem;
+  min-inline-size: 0;
+  padding: .5rem;
+  border: 1px solid #dfd3c5;
+  border-radius: .75rem;
+}
+
+.kindCards legend { padding-inline: .25rem; font-weight: 700; }
+
+.kindCards button {
+  min-height: 44px;
+  min-width: 0;
+  padding: .375rem;
+  border: 1px solid #ded2c4;
+  border-radius: .5rem;
+  background: #faf5ee;
+  color: #493a31;
+  overflow-wrap: anywhere;
+}
+
+.kindCards button[aria-pressed="true"],
+.kindCards button[aria-expanded="true"] {
+  border-color: #347362;
+  background: #e8f3eb;
+  color: #214d43;
+}
+
+.diagnosticChoices {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .375rem;
+}
+
+.diagnosticChoices p { grid-column: 1 / -1; margin: 0; font-size: .8125rem; }
+
+@media (max-width: 355px) {
+  .kindCards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

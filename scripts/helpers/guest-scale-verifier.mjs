@@ -24,6 +24,8 @@ function assertScoredGaugeSnapshot(actual, result, section, locale, account = fa
   assert.equal(actual.progressCount, 0, 'Scores must not be presented as progress or health percentages')
   const model = interpretationBandModel(result, dimension, locale)
   assert.notEqual(model.basis, 'unavailable', 'Scale verifier requires exact source-scored provenance')
+  const orientation = gaugeModel(dimension, result, locale).orientation
+  const orient = fraction => orientation === 'difficulty' ? 1 - fraction : fraction
   const answerBands = account ? model.answerBands || [] : []
   assert.equal(actual.answerScale, answerBands.length ? 'source-responses' : undefined,
     'Original response anchors remain separate from published screening intervals and guest scores')
@@ -32,9 +34,6 @@ function assertScoredGaugeSnapshot(actual, result, section, locale, account = fa
     const segment = actual.answerSegments[index]
     assert.equal(segment.code, band.code, 'Exact ordered original response anchor')
     assert.equal(segment.width, band.code === model.currentAnswerBand?.code ? '16' : '12', 'Only the closest original response is emphasized')
-    const direction = dimension.dimensionClass === 'trait' || dimension.direction === 'non-normative'
-      ? 'neutral' : model.presentationDirection
-    const orient = value => direction === 'difficulty' ? 1 - value : value
     const start = orient((band.from - section.min) / (section.max - section.min))
     const end = orient((band.to - section.min) / (section.max - section.min))
     const coordinate = fraction => [100 + 78 * Math.cos(Math.PI * (1 - fraction)), 98 - 78 * Math.sin(Math.PI * (1 - fraction))]
@@ -69,8 +68,7 @@ function assertScoredGaugeSnapshot(actual, result, section, locale, account = fa
       : ru ? 'Ниже скринингового порога (4)' : 'Below screening threshold (4)')
     assert.equal(normalized(actual.caution), account ? '' : ru ? 'Скрининг, не диагноз и не шкала тяжести' : 'Screening, not a diagnosis or severity scale')
   } else {
-    const kind = dimension.dimensionClass === 'trait' || dimension.direction === 'non-normative' ? 'neutral'
-      : model.presentationDirection
+    const kind = orientation
     const direction = kind === 'difficulty' ? ru ? 'Меньше описанных трудностей →' : 'Fewer reported difficulties →'
       : kind === 'resource' ? ru ? 'Больше описанных ресурсов →' : 'More reported resources →'
         : ru ? 'Описательная шкала' : 'Descriptive scale'
@@ -86,7 +84,6 @@ function assertScoredGaugeSnapshot(actual, result, section, locale, account = fa
     assert.equal(actual.gaugeKind, kind)
     assert.equal(actual.gaugeScale, model.continuous ? 'continuous' : 'published-bands')
     assert.deepEqual(actual.segmentCodes, model.bands.map(band => band.code), 'Only published intervals may become dial sectors')
-    const orient = fraction => kind === 'difficulty' ? 1 - fraction : fraction
     const coordinate = fraction => ({ x: 100 + 78 * Math.cos(Math.PI * (1 - fraction)), y: 98 - 78 * Math.sin(Math.PI * (1 - fraction)) })
     const expectedSegments = model.bands.map((band, index) => {
       const start = orient((band.from - section.min) / (section.max - section.min))
@@ -175,8 +172,14 @@ export function assertAccountReportSnapshot(snapshot, result, locale) {
     const dimension = result.dimensions.find(item => item.key === section.key)
     const model = interpretationBandModel(result, dimension, locale)
     const reading = gaugeModel(dimension, result, locale)?.rangeReading
+    // When an original response code is mapped, the visible non-clinical range
+    // label explicitly preserves ≈ option/вариант N. Compare that text exactly.
     assert.deepEqual(actual.publishedBands, reading ? reading.rows.map(band => ({
-      range: band.displayRange, label: band.label, current: band.current,
+      range: band.displayRange,
+      label: band.originalAnswerCode !== null && band.originalAnswerCode !== undefined
+        ? (ru ? '≈ вариант ' : '≈ option ') + band.originalAnswerCode + ' · ' + band.label
+        : band.label,
+      current: band.current,
     })) : model.bands.map(band => ({range: `${band.from}–${band.to}`,label: band.label,current: band.code === model.currentBand?.code})), 'Exact source-aware range rows and current selection')
     if (reading) {
       assert.equal(normalized(actual.rangeHeading), normalized(reading.heading))
@@ -353,6 +356,9 @@ export async function assertGuestScaleResult(page, expect, result, locale) {
   await expect(root).toHaveCount(1)
   await expect(root.locator('button, a')).toHaveCount(0)
   await expect(page.getByRole('button', { name: guestAnalysisLabel(locale), exact: true })).toHaveCount(1)
+  // The optional discussion action is distinct from the single private-save CTA.
+  // Both require a consented save-intent; neither bypasses account ownership.
+  await expect(page.locator('[data-guest-analysis-gate] [data-guest-discuss-test]')).toHaveCount(1)
   const resultCard = page.locator('.cabinet-guest-result').filter({ has: root })
   const options = resultCard.locator(':scope > details')
   await expect(options).toHaveCount(1)
@@ -391,7 +397,7 @@ export async function assertGuestScaleResult(page, expect, result, locale) {
       }),
       text: resultCard.textContent,
       source: resultCard.querySelector(':scope > details')?.textContent,
-      analysisCtaCount: gate?.querySelectorAll('button, a').length || 0,
+      analysisCtaCount: gate?.querySelectorAll('button:not([data-guest-discuss-test]), a').length || 0,
       analysisLabel: label?.textContent.trim(),
       accountAnalysisCount: document.querySelectorAll('[data-personal-result-report], [data-personality-type-summary], [data-assessment-context], [data-assessment-methodology], [data-free-course-banner], [data-report-scale], [data-answer-interpretation], [data-answer-ranges]').length,
     }

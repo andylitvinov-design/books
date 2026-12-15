@@ -5,7 +5,7 @@ import { validateServiceDraft, OFFERING_TYPES } from '../lib/practitioners/contr
 const read = p => readFileSync(new URL('../'+p,import.meta.url),'utf8')
 const editor=read('components/app/simple-service-editor.jsx')
 const css=read('components/app/simple-service-editor.module.css')
-const sql=read('supabase/migrations/20261025143000_hh_practitioner_talisman_service_type.sql')
+const sql=read('supabase/migrations/20261215050000_hh_practitioner_talisman_service_type.sql')
 const make=(patch={})=>({
   copy:{en:{title:'Synthetic service',shortDescription:'This is a personal session.'}},
   areaKey:'personal_development',offeringType:'assessment',deliveryFormat:'online',
@@ -15,13 +15,13 @@ const make=(patch={})=>({
 test('three service directions are shown first; free/paid is nested under diagnostics',()=>{
  for(const kind of ['diagnostic','energy','talisman'])assert.ok(editor.includes('data-service-kind="'+kind+'"'))
  for(const kind of ['diagnostic-free','diagnostic-paid'])assert.ok(editor.includes('data-service-choice="'+kind+'"'))
- assert.ok(editor.includes('typePickerOpen&&<section'))
- assert.ok(editor.includes('!typePickerOpen&&stage===0&&<section'))
+ const firstStep=editor.slice(editor.indexOf('data-service-slide="presentation"'),editor.indexOf('data-service-visual-canvas'))
+ assert.match(firstStep,/!item.*<fieldset/s)
+ assert.match(firstStep,/diagnosticExpanded&&<div[\s\S]*diagnostic-free[\s\S]*diagnostic-paid/)
  assert.ok(editor.includes("chooseServiceKind('diagnostic-free')"))
  assert.ok(editor.includes("chooseServiceKind('diagnostic-paid')"))
  assert.ok(editor.includes("chooseServiceKind('talisman')"))
- assert.ok(editor.includes("setTypePickerOpen(false)"))
- assert.ok(editor.includes("setDraft(prev=>({...prev,...preset,priceOptions:[]}))"))
+ assert.match(editor,/setDraft\(prev=>\(\{\.\.\.prev,\.\.\.preset,reikiOffer:null,priceOptions:\[\]\}\)\)/)
 })
 test('free and paid diagnostics preserve existing server side assessment and pricing',()=>{
  const free=validateServiceDraft(make(),{complete:true})
@@ -53,8 +53,11 @@ test('EN RU ES include all types, no false medical claims or fabricated price',(
  assert.ok(editor.includes('onSaveAndSubmit(item?.id||null,makePayload(),item?.revision)'))
 })
 test('type picker remains compact on iPhones without sticky save overlay',()=>{
- assert.match(css,/\.kindCards\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/)
- assert.ok(css.includes('.kindCards{grid-template-columns:1fr}'))
- assert.ok(css.includes('.quickForm .actions{position:static'))
- assert.ok(css.includes('@media(max-width:355px)'))
+ assert.match(css,/\.kindCards\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/)
+ assert.match(css,/@media \(max-width: 355px\) \{\s*\.kindCards \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
+ assert.match(css,/\.stepNavigation,\.actions\{\s*display:contents;position:static/)
+ const showcase=read('components/practice-showcase.jsx')
+ const workspace=read('components/app/practice-workspace.jsx')
+ assert.match(showcase,/talisman:root .*starter=talisman/)
+ assert.match(workspace,/'talisman'\].includes\(starter\)/)
 })

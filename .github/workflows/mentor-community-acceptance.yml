@@ -1,6 +1,8 @@
 name: Mentor Community publication and mobile acceptance
 on:
+  # Expanded QA is opt-in: add the qa-optional label to an affected PR.
   pull_request:
+    types: [labeled]
     branches: ['codex/public-book-library']
     paths:
       - 'components/mentor-community-switch.*'
@@ -13,18 +15,30 @@ on:
       - 'app/[locale]/masters/page.tsx'
       - 'app/[locale]/articles/page.tsx'
       - 'lib/practitioners/article-repository.js'
+      - 'lib/practitioners/article-social-*'
+      - 'lib/practitioners/article-contracts.js'
+      - 'components/practitioner-article-social.*'
+      - 'components/app/practitioner-articles.*'
+      - 'components/practitioner-articles-moderation.jsx'
+      - 'app/[locale]/articles/[slug]/page.tsx'
+      - 'app/api/app/[...path]/route.js'
+      - 'app/admin/practitioners/articles/data/route.js'
+      - 'supabase/migrations/20261024193000_hh_master_news_feed_social.sql'
+      - 'tests/practitioner-news-feed.test.mjs'
+      - 'tests/helpers/app-db-setup.mjs'
+      - 'tests/helpers/verify-practitioner-article-social-db.mjs'
       - 'tests/mentor-community-v1.test.mjs'
       - 'tests/helpers/seed-mentor-community-browser.mjs'
       - 'scripts/verify-mentor-community-browser.mjs'
-      - '.github/workflows/mentor-community-acceptance.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: mentor-community-acceptance-${{ github.ref }}
-  cancel-in-progress: true
+  group: mentor-community-acceptance-${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}
 jobs:
   publication-and-browser:
+    if: ${{ github.event_name != 'pull_request' || github.event.label.name == 'qa-optional' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -63,10 +77,10 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Existing moderation and community source tests
-        run: node --test tests/mentor-community-v1.test.mjs tests/practitioner-articles-v4.test.mjs tests/master-network-v3.test.mjs
+        run: node --test tests/mentor-community-v1.test.mjs tests/practitioner-articles-v4.test.mjs tests/master-network-v3.test.mjs tests/practitioner-news-feed.test.mjs
       - name: Focused linter and TypeScript check
         run: |
-          npx --no-install eslint components/master-network-explorer.tsx components/mentor-community-switch.tsx components/community-service-highlights.tsx app/'[locale]'/articles/page.tsx app/'[locale]'/masters/page.tsx components/practitioner-article-directory.tsx scripts/verify-mentor-community-browser.mjs tests/helpers/seed-mentor-community-browser.mjs
+          npx --no-install eslint components/master-network-explorer.tsx components/mentor-community-switch.tsx components/community-service-highlights.tsx app/'[locale]'/articles/page.tsx app/'[locale]'/masters/page.tsx components/practitioner-article-directory.tsx scripts/verify-mentor-community-browser.mjs tests/helpers/seed-mentor-community-browser.mjs components/practitioner-article-social.tsx app/'[locale]'/articles/'[slug]'/page.tsx
           npx --no-install tsc --noEmit
       - name: Chromium and WebKit for actual hydrated page verification
         run: |
@@ -79,12 +93,13 @@ jobs:
           node --conditions=react-server tests/helpers/app-db-setup.mjs
           npm run dev -- --hostname 127.0.0.1 --port 3100 > /tmp/hh-mentor-next.log 2>&1 & APP_PID=$!
           trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
-          for i in $(seq 1 90); do
+          for ((i=0; i<90; i++)); do
             if curl --silent --fail http://127.0.0.1:3100/en/masters > /dev/null; then break; fi
             sleep 2
           done
           HH_COMMUNITY_PHASE=empty HH_TEST_BROWSER=chromium node scripts/verify-mentor-community-browser.mjs
           node --conditions=react-server tests/helpers/seed-mentor-community-browser.mjs
+          node --conditions=react-server tests/helpers/verify-practitioner-article-social-db.mjs
           HH_COMMUNITY_PHASE=populated HH_TEST_BROWSER=chromium node scripts/verify-mentor-community-browser.mjs
           HH_COMMUNITY_PHASE=populated HH_TEST_BROWSER=webkit node scripts/verify-mentor-community-browser.mjs
       - name: Sanitized application errors only

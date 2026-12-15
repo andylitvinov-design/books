@@ -336,7 +336,20 @@
       "sha": "e04bca8a7b75698dae7b860649bce39bb48d46f6",
       "bytes": 77226,
       "thumb": "/images/holistic-house/static-card-media/e04bca8a7b75698d-w256.webp",
-      "feature": "/images/holistic-house/static-card-media/e04bca8a7b75698d-w960.webp"
+      "feature": "/images/holistic-house/static-card-media/e04bca8a7b75698d-w960.webp",
+      "responsive": {
+        "originalWidth": 705,
+        "variants": [
+          {
+            "width": 384,
+            "url": "/images/holistic-house/static-card-media/e04bca8a7b75698d-w384.webp"
+          },
+          {
+            "width": 640,
+            "url": "/images/holistic-house/static-card-media/e04bca8a7b75698d-w640.webp"
+          }
+        ]
+      }
     },
     "/images/holistic-house/books-library.webp": {
       "source": "public/images/holistic-house/books-library.webp",
@@ -358,6 +371,26 @@
       "bytes": 242970,
       "thumb": "/images/holistic-house/static-card-media/344cbc7acaf7e1a4-w256.webp",
       "feature": "/images/holistic-house/static-card-media/344cbc7acaf7e1a4-w960.webp"
+    },
+    "/images/holistic-house/reiki-approved-sunrise-v3.webp": {
+      "source": "public/images/holistic-house/reiki-approved-sunrise-v3.webp",
+      "sha": "9def1577e6b786de4786a8a75543495f556939dc",
+      "bytes": 42438,
+      "thumb": "/images/holistic-house/static-card-media/9def1577e6b786de-w256.webp",
+      "feature": "/images/holistic-house/static-card-media/9def1577e6b786de-w960.webp",
+      "responsive": {
+        "originalWidth": 756,
+        "variants": [
+          {
+            "width": 384,
+            "url": "/images/holistic-house/static-card-media/9def1577e6b786de-w384.webp"
+          },
+          {
+            "width": 640,
+            "url": "/images/holistic-house/static-card-media/9def1577e6b786de-w640.webp"
+          }
+        ]
+      }
     }
   }
 }

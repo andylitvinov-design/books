@@ -342,3 +342,159 @@
  .currentScoreRange{font-size:.79rem!important}
 }
 @media print{.rangeReport,.rangeMap li{break-inside:avoid}.rangeDetailsList li{break-inside:avoid}}
+
+
+/* 2026-12-13 owner-approved warm mobile detail layout. Keep numeric semantics and
+   the source-defined dial intact: a neutral trait is not a healthy/unhealthy gradient. */
+.detailPage{min-width:0;background:var(--hh-light-canvas,#fbf5e9)!important;color:#39291d;border:1px solid #d8b67e;border-radius:20px;padding:clamp(10px,3vw,22px)!important;box-shadow:none!important}
+.detailPage :global(.hh-result-hero){display:flex!important;flex-wrap:wrap;align-items:flex-start;gap:8px!important;padding:10px 12px!important;margin:0 0 8px!important;border:1px solid #d8b67e;border-radius:15px;background:linear-gradient(135deg,#fffaf0,#faedcf)!important;box-shadow:none!important;min-height:0!important}
+.detailPage :global(.hh-result-hero) h1{font:700 clamp(24px,5.8vw,32px)/1.18 Georgia,serif!important;color:#39291d!important;margin:3px 0!important;overflow-wrap:anywhere}
+.detailPage :global(.hh-result-hero) :global(.hh-kicker){font:700 13px/1.3 system-ui,sans-serif!important;color:#765b3b!important;margin:0!important}
+.detailPage :global(.hh-result-meta){margin:0!important;min-width:0;font-size:14px!important;color:#655648!important}
+.detailPage :global(.hh-result-meta)>span{min-height:0!important;padding:4px 8px!important;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.detailPage :global(#hh-test-result-discussion){margin:10px 0!important}
+.detailPage :global(#hh-test-result-discussion)>button{min-height:44px!important;padding:9px 12px!important;background:#075b43!important;border-color:#075b43!important;font-size:16px!important}
+.report{color:#253d33;font-size:16px;margin:4px 0 10px}
+.report .picker{margin-bottom:8px}
+.picker[data-single-scale]{margin:0;min-height:0}
+.picker[data-single-scale] .pickerHeader,.picker[data-single-scale] .scaleTabs{display:none}
+.report .pickerHeader h2{font-size:20px!important;color:#39291d!important}
+.report .pickerHeader span{font-size:13px}
+.report .scaleTabs{gap:6px;padding-bottom:5px}
+.report .picker .scaleTab{min-height:44px;padding:7px 10px!important;border-radius:12px;border-color:#ddcba8!important;background:#fff8e7!important;color:#39291d!important;box-shadow:none!important;gap:3px}
+.report .picker .scaleTab[aria-pressed=true]{background:#205b48!important;border-color:#205b48!important;color:#fff!important}
+.report .tabName{font-size:15px}.report .tabMeta{font-size:13px}
+.report .card{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:18px}
+.report .measure{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);align-items:center;gap:10px;padding:12px;border:1px solid #d8b67e;border-radius:17px;background:radial-gradient(ellipse at 0 100%,#f8ddb0 0,transparent 64%),linear-gradient(145deg,#fffdf7,#fff2d8);min-width:0}
+.report .measure>figure{width:100%!important;max-width:210px;justify-self:center;min-width:0}
+.report .measure>figure>strong{font-size:clamp(25px,6.2vw,36px);color:#104e3a;line-height:1.1}
+.report .measure>figure>strong>span{font-size:14px}
+.report .measure>figure>figcaption{font-size:13px;color:#365b4c;line-height:1.3}
+.report .summary{border-inline-start:1px solid #d9c29a;padding-inline-start:10px;gap:5px;min-width:0}
+.report .summary h3{font:700 clamp(18px,4.8vw,23px)/1.2 Georgia,serif!important;color:#184b3a!important}
+.report .summary .scale{font-size:15px!important;line-height:1.4!important;color:#564b3e}
+.report .currentScoreRange{font-size:16px!important;line-height:1.35!important;color:#174f3e}
+.report .currentScoreRange strong{color:#174f3e}
+.report .currentScoreRange span{font-size:15px;background:#f4e7d1;color:#70452f}
+.report .band{font-size:16px!important}
+.trendRow{margin:7px 0 10px;min-width:0}
+.trendRow :global([data-trend-evidence]){display:flex;align-items:stretch;max-width:100%}
+.trendRow :global([data-gauge-trend]){justify-content:center;min-height:34px;width:100%;font-size:14px;padding:6px 10px;background:#eaece0;color:#405748}
+.report .evidenceStatus{font-size:14px;line-height:1.45;background:#f6f2e7;border-left-color:#b5a075;color:#524a3d;margin:6px 0 8px;padding:8px 10px}
+.report .evidenceStatus strong{color:#305b49}
+.report .evidenceStatus[data-assessment-evidence-status="unverified"]{border-left-color:#b77b63;background:#fbf4ef;color:#765446}
+.detailDisclosure{min-width:0;margin:7px 0;border:1px solid #dbc394;border-radius:14px;background:#fff9ec;overflow:hidden}
+.detailDisclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:44px;padding:9px 12px;cursor:pointer;color:#14513d;font:700 18px/1.3 Georgia,serif;list-style:none;overflow-wrap:anywhere}
+.detailDisclosure>summary::-webkit-details-marker{display:none}
+.detailDisclosure>summary::after{content:"";width:8px;height:8px;flex:none;margin-inline-end:3px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.detailDisclosure[open]>summary::after{transform:rotate(225deg)}
+.detailDisclosure[open]>summary{background:#e7eee0;border-bottom:1px solid #d4dfcf}
+.detailDisclosure>summary:focus-visible{outline:3px solid #176e6e;outline-offset:-3px}
+.detailDisclosure>p{font-size:16px!important;line-height:1.5!important;margin:0!important;padding:10px 12px;color:#31483b;overflow-wrap:anywhere}
+.interpretationDisclosure{border-color:#b4c9b6;background:#fffdf6}
+.report .rangeReport{background:transparent;border:0;border-radius:0;margin:0;padding:11px 12px;color:#2d4338}
+.report .rangeReport>.rangeEyebrow{display:none}
+.report .rangeReport>.rangeHeading{font:700 18px/1.35 Georgia,serif!important;color:#184c3a}
+.report .rangeNarrative,.report .rangeContext,.report .traitReading,.report .explanation,.report .levelLead,.report .levelOverview,.report .levelObservation{font-size:16px!important;line-height:1.5!important;color:#30463b}
+.report .traitReading{background:#edf1e4;border-left-color:#719a74}
+.report .traitReading strong,.report .rangeContext strong{color:#19543d}
+.report .rangeDescriptions>summary,.report .measureDetails>summary,.report .details>summary,.report .levelDisclosure>summary,.report .methodDisclosure>summary{min-height:44px;font-size:16px;line-height:1.4;color:#21583f}
+.report .rangeDescriptions,.report .measureDetails,.report .details,.report .methodDisclosure{border-color:#dfd0b3}
+.report .rangeCaveat,.report .safetyNote,.report .levelCaveat,.report .answerCaveat{font-size:14px!important;line-height:1.45!important;color:#5e6256}
+.report .rangeDetailsList p,.report .details p,.report .details li,.report .methodDisclosure p,.report .measureDetails p,.report .contextNote{font-size:15px!important;line-height:1.5!important}
+.report .rangeMap b,.report .rangeMap li>span{font-size:14px;overflow-wrap:anywhere}
+.report .care{font-size:16px!important;line-height:1.5!important}
+@media(max-width:350px){.report .measure{gap:7px;padding:8px}.report .summary{padding-inline-start:7px}.report .summary h3{font-size:18px!important}.report .summary .scale{font-size:14px!important}.report .currentScoreRange{font-size:15px!important}.report .measure>figure>strong{font-size:25px}.report .measure>figure>strong>span{font-size:12px}}
+@media print{.detailPage{border:0!important;padding:0!important;background:#fff!important}.detailDisclosure{break-inside:auto}.report .measure{break-inside:avoid}}
+
+
+/* Assessment recommendations: an openly readable, source-bound personal plan.
+   The first actionable step is never hidden behind the technical-scale details. */
+.recommendationPlan{
+  margin:17px 0 8px;padding:clamp(16px,3vw,23px);min-width:0;
+  border:1px solid #d9c49e;border-radius:22px;
+  background:linear-gradient(145deg,#fffaf0 0%,#fffcf7 54%,#f4f8f0 100%);
+  box-shadow:0 10px 24px #38533c10;color:#204735;
+}
+.recommendationHeader{display:flex;align-items:center;gap:12px;min-width:0}
+.recommendationEmblem{
+  display:grid;place-items:center;flex:none;width:44px;height:44px;
+  border-radius:16px;background:#e6efe7;color:#28614c;font-size:25px;
+}
+.recommendationEyebrow{
+  display:block;font:800 11px/1.35 system-ui,sans-serif!important;
+  letter-spacing:.095em;color:#8e6740;margin:0 0 4px;
+}
+.recommendationHeader h4{
+  margin:0!important;color:#194f3a!important;
+  font:600 clamp(21px,3.5vw,27px)/1.2 Georgia,serif!important;
+}
+.recommendationLead{
+  margin:12px 0 16px!important;font:400 16px/1.56 system-ui,sans-serif!important;
+  color:#4e6052!important;max-width:72ch;
+}
+.recommendationFirst,.recommendationClinical{
+  display:flex;gap:13px;align-items:flex-start;min-width:0;padding:16px;
+  border:1px solid #d0dfcf;border-left:4px solid #267454;
+  border-radius:15px;background:#edf5ea;
+}
+.recommendationFirst>div{min-width:0}
+.recommendationStepNumber{
+  display:grid;place-items:center;flex:none;width:33px;height:33px;border-radius:11px;
+  background:#d4e5d7;color:#245e46;font:800 14px/1 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.recommendationFirst h5,.recommendationOptions h5,.recommendationReflection h5{
+  margin:0 0 7px!important;color:#245840!important;
+  font:750 16px/1.35 system-ui,sans-serif!important;
+}
+.recommendationFirst p,.recommendationClinical p{
+  margin:0!important;color:#2b4434!important;
+  font:450 16px/1.55 system-ui,sans-serif!important;
+}
+.recommendationClinical{display:block;background:#fcf1e8;border-color:#e1c8aa;border-left-color:#a56f50}
+.recommendationClinical strong{
+  display:block;margin:0 0 8px;color:#78503b;font:780 16px/1.3 system-ui,sans-serif;
+}
+.recommendationOptions{margin:16px 0 0}
+.recommendationGrid{
+  margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;list-style:none;
+}
+.recommendationOption{
+  min-width:0;display:flex;align-items:flex-start;gap:10px;
+  padding:13px;border:1px solid #e0ddcd;border-radius:14px;
+  background:#fffefa;break-inside:avoid;
+}
+.recommendationOption p{
+  flex:1;min-width:0;margin:0!important;color:#35483b!important;
+  font:400 16px/1.51 system-ui,sans-serif!important;
+}
+.recommendationReflection{
+  margin-top:16px;padding:14px 15px;border:1px solid #d7e6df;
+  border-radius:14px;background:#f2f7f1;
+}
+.recommendationReflection p{
+  margin:0!important;color:#3b5847!important;
+  font:400 16px/1.56 system-ui,sans-serif!important;
+}
+.recommendationAftercare{
+  margin:13px 0 0!important;color:#65584a!important;
+  font:400 15px/1.52 system-ui,sans-serif!important;
+}
+.recommendationAftercare strong{color:#5e513e;font-weight:750}
+.recommendationLanguageNote{display:block;margin-top:8px;color:#685d51;font-size:13px;line-height:1.45}
+@media(max-width:570px){
+  .recommendationPlan{border-radius:17px;padding:15px 12px}
+  .recommendationGrid{grid-template-columns:minmax(0,1fr)}
+  .recommendationHeader{gap:10px}
+  .recommendationEmblem{width:38px;height:38px;border-radius:13px}
+  .recommendationFirst,.recommendationClinical{padding:13px 11px;gap:10px}
+  .recommendationOption{padding:12px 11px}
+  .recommendationLead,.recommendationFirst p,.recommendationClinical p,
+  .recommendationOption p,.recommendationReflection p{font-size:16px!important}
+}
+@media print{
+  .recommendationPlan{background:#fff!important;box-shadow:none;break-inside:auto}
+  .recommendationFirst,.recommendationClinical,.recommendationOption,.recommendationReflection{break-inside:avoid}
+}
