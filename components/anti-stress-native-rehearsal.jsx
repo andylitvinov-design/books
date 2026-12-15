@@ -1276,10 +1276,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(nativeGoAwayReady(r))reconnect(r)
      return
     }
+    // Decide before ASR settles. Recovery was handled above. Private ratings,
+    // timed exercises and farewell retain their separate delivery gates.
+    const liveRelax=r.attunedRelax&&!r.turnDirector&&r.inputGate.userSpeech&&r.protocolCapture.liveDialogue()
+    if(r.attunedRelax)r.inputGate.streamOrdinaryAudio=Boolean(liveRelax)
     const reply=r.turnDirector?{content:inputObserved,audio:packet.audio}:r.inputGate.filterHumanReply(inputObserved,packet.audio,Date.now())
-    // In an application-directed session only the completed reply, never
-    // a speculative model answer to it, can unlock the following cue.
-    if(r.attunedRelax&&r.inputGate.userSpeech&&!r.completionGate.awaitingConfirmation()&&reply.content){
+    if(r.attunedRelax&&!liveRelax&&r.inputGate.userSpeech&&!r.completionGate.awaitingConfirmation()&&reply.content){
      const input={...reply.content};delete input.outputTranscription;delete input.modelTurn
      reply.content=input;reply.audio=[]
     }

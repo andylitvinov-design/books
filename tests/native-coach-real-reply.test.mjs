@@ -157,3 +157,38 @@ test('Express Relax does not re-offer Smart Start, while Smart Start hints do no
  assert.match(guide,/\{!message\.trim\(\)&&quick\.length>0&&<div data-coach-first-screen-suggestions>/)
  assert.match(guide,/\{!speaking&&<p id=\{notice\} className=\{styles\.callVoiceDisclosure\}>\{w\.voiceNotice\}/)
 })
+
+import {createNativeAttunedRelaxCapture,nativeAttunedRelaxProtocolFields,nativeAttunedRelaxScenario} from '../lib/coaching/native-relax-attuned-capture.mjs'
+import {GUIDED_IMMERSION_EXISTING_COURSE_IDS,GUIDED_IMMERSION_RELEASE} from '../lib/coaching/express-relax-guided-immersion.mjs'
+
+for(const coachId of GUIDED_IMMERSION_EXISTING_COURSE_IDS)for(const locale of ['ru','en'])test('Live Relax audio precedes ASR and does not duplicate the next question '+coachId+' '+locale,()=>{
+ const spec={coachId,locale,releaseId:GUIDED_IMMERSION_RELEASE,program:'anti-stress',courseSessionId:'anti_stress_mini',protocolCourseId:'express-relax',protocolSessionId:'express_relax_'+coachId,compactExpress:true,mode:'relax-preferences'}
+ spec.fields=nativeAttunedRelaxProtocolFields(spec)
+ const c=createNativeAttunedRelaxCapture('session',spec,{attunedScope:{coachId,locale,releaseId:spec.releaseId,sessionId:'session',attemptId:'attempt',revision:1,readinessVerified:true}})
+ const {opening}=nativeAttunedRelaxScenario(spec)
+ const g=gate()
+ c.startCue()
+ for(let i=0;i<3;i++){
+  const q=opening[i],text=[q.lead,q.question].filter(Boolean).join(' ')
+  if(i){
+   voiced(g)
+   g.streamOrdinaryAudio=c.liveDialogue()
+   const first=g.filterHumanReply({modelTurn:{}},['pcm'],10)
+   assert.deepEqual(first.audio,['pcm'])
+   c.observe(first.content,10,{humanSpeech:true})
+  }
+  c.noteAudio();c.playbackStart()
+  c.observe({outputTranscription:{text}},20)
+  const answer=i===1?(locale==='en'?'stressed':'в стрессе'):(locale==='en'?'Okay.':'Окей.')
+  c.observe({turnComplete:true,...(i?{inputTranscription:{text:answer,finished:true}}:{})},30,{humanSpeech:i>0})
+  c.playbackEnd()
+  assert.equal(c.currentCheckpoint(),q.id)
+  assert.equal(c.takeContinuation(),null)
+  assert.equal(c.nextCorrection(),null)
+  assert.equal(c.canPractice(),false)
+  g.finishCoachTurn()
+ }
+ c.observe({inputTranscription:{text:locale==='en'?'Okay.':'Окей.',finished:true},turnComplete:true},40,{humanSpeech:true})
+ assert.equal(c.currentCheckpoint(),'practice_permission')
+ assert.equal(c.canPractice(),false)
+})
