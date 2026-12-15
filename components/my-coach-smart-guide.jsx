@@ -5,7 +5,7 @@ import {X,Lightbulb} from 'lucide-react'
 import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recovery-client.mjs'
 import {coachRequestSignal} from '@/lib/coaching/coach-stream-client.mjs'
 import {SMART_START_DESCRIPTOR as scenario,smartStartCopy,smartStartTextSelection,smartStartRankedOptions} from '@/lib/coaching/scenario-modules/smart-start.mjs'
-import {smartStartSuggestion} from '@/lib/coaching/smart-start-guide.mjs'
+import {smartStartIntroduction,smartStartSuggestion} from '@/lib/coaching/smart-start-guide.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {readNativeVoiceReadiness} from '@/lib/coaching/native-voice-window.mjs'
 import MyCoachGeminiLive from './my-coach-gemini-live'
@@ -121,6 +121,7 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
  }
  const reviewButton=row&&<button type="button" data-smart-review onClick={()=>reviewChoice(row)}>{w.review} · {row.title} {row.duration}</button>
  if(!voice)return renderSession({content:<section className={styles.smartGuide}>
+  <p>{smartStartIntroduction(lang,personaId)}</p>
   <strong>{smartStartCopy(lang).intent}</strong>
   {turns.map(({user,reply},i)=><div key={i}><small>{user}</small><p aria-live="polite">{reply}</p></div>)}
   <p id={notice} className={styles.smartGuideNotice}>{w.textNotice}</p>
