@@ -23,6 +23,16 @@ on:
       - 'components/app/course-slide-recorder.*'
       - 'tests/course-slide-recorder.test.mjs'
       - 'components/public-practitioner-course*'
+      - 'components/academy-video-course-journey.*'
+      - 'components/academy-video-courses.tsx'
+      - 'components/academy-course-video-playlist.tsx'
+      - 'components/academy-video-library-client.tsx'
+      - 'components/academy-record-page.tsx'
+      - 'components/temple-studies.tsx'
+      - 'data/academy/video-course-introductions.ts'
+      - 'tests/academy-russian-video-journey.test.mjs'
+      - 'tests/academy-psimaster-video-sequence.test.mjs'
+      - 'tests/temple-studies.test.mjs'
       - 'app/api/app/practice/courses/**'
       - 'app/api/practitioner-course-media/**'
       - 'app/\[locale\]/courses/masters/**'
@@ -63,6 +73,12 @@ jobs:
       - run: npm ci --include=dev --no-audit --no-fund
       - name: Thumbnail URL safety and media source allowlist
         run: node --test tests/academy-video-publication-gate.test.mjs tests/egyptian-priesthood-course.test.mjs tests/practice-material-preview-url.test.mjs tests/practice-materials-action-first.test.mjs tests/practice-v4-visual-parity.test.mjs tests/practice-course-materials-navigation.test.mjs tests/practitioner-approved-v4-ui.test.mjs tests/practitioner-course-builder.test.mjs tests/practitioner-course-quick-start.test.mjs tests/practitioner-course-visual-canvas.test.mjs tests/course-slide-recorder.test.mjs tests/practice-video-composer-compact.test.mjs tests/practitioner-video-materials.test.mjs tests/practice-single-screen-workspace.test.mjs tests/practice-approved-dashboard.test.mjs tests/practice-single-owner-cabinet.test.mjs
+      - name: Russian video lesson inventory and sequence
+        run: >-
+          node --test tests/academy-russian-video-journey.test.mjs
+          tests/academy-psimaster-video-sequence.test.mjs
+          tests/academy-video-course-browser.test.mjs tests/academy-psimaster-buttons.test.mjs
+          tests/temple-studies.test.mjs
       - name: Phone audio regression - mobile formats, library, client reports and course reuse
         run: |
           node --test \
