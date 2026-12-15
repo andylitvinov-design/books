@@ -250,7 +250,9 @@ for (const browserType of browserTypes) {
           ];
           for (const [sector, key] of checkinPairs) {
             await filter.locator('[data-goal-sector="'+sector+'"]').click();
-            const inside=filter.locator('[data-support-goal-checkin-input]');
+            const activeCheckin=filter.locator('[data-support-goal-checkin="'+sector+'"]');
+            await activeCheckin.waitFor({state:"visible",timeout:8000});
+            const inside=activeCheckin.locator('[data-support-goal-checkin-input]');
             const top=root.locator('[data-support-scale="'+key+'"] input[type="range"]');
             assert.equal(await inside.inputValue(),await top.inputValue(),
               label+" "+sector+" inherits the exact top-left score");
@@ -275,8 +277,10 @@ for (const browserType of browserTypes) {
           // One Meaning score and category includes ALL former Goals choices.
           const meaningTop=root.locator('[data-support-scale="meaning"] input[type="range"]');
           await filter.locator('[data-goal-sector="meaning"]').click();
+          const meaningCheckin=filter.locator('[data-support-goal-checkin="meaning"]');
+          await meaningCheckin.waitFor({state:"visible",timeout:8000});
           await meaningTop.focus(); await meaningTop.press("End");
-          assert.equal(await filter.locator('[data-support-goal-checkin-input]').inputValue(),"10",
+          assert.equal(await meaningCheckin.locator('[data-support-goal-checkin-input]').inputValue(),"10",
             label+" Meaning rating is synchronized");
           for (const id of ["unclearGoals","stuck","lostPurpose","valueConflict"]) {
             assert.equal(await filter.locator('[data-goal-concern="'+id+'"]').count(),1,
