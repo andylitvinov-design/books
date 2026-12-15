@@ -86,7 +86,7 @@ function explainPublishedLevel(code, locale) {
 export function CompactAssessmentReport({ result, previous = null, report, locale = 'en', focusScaleKey = null, inDiscoveryCourse = false }) {
   const ru = locale === 'ru'
   const es = locale === 'es'
-  const copy = ru ? { construct:'Что это за показатель?', interpretation:'Интерпретация результата', ranges:'Все диапазоны и их значения', context:'Что учитывать?', support:'Рекомендации для развития' } : es ? { construct:'¿Qué mide este indicador?', interpretation:'Interpretación del resultado', ranges:'Todos los intervalos y su significado', context:'¿Qué tener en cuenta?', support:'Recomendaciones para el desarrollo' } : { construct:'What does this measure?', interpretation:'Your result explained', ranges:'All score ranges and their meaning', context:'What to consider?', support:'Recommendations for development' }
+  const copy = ru ? { construct:'Что это за показатель?', interpretation:'Интерпретация результата', ranges:'Все диапазоны и интерпретации', context:'Что учитывать?', support:'Рекомендации для развития' } : es ? { construct:'¿Qué mide este indicador?', interpretation:'Interpretación del resultado', ranges:'Todos los intervalos y su significado', context:'¿Qué tener en cuenta?', support:'Recomendaciones para el desarrollo' } : { construct:'What does this measure?', interpretation:'Your result explained', ranges:'All ranges and interpretations', context:'What to consider?', support:'Recommendations for development' }
   const sections = Array.isArray(report?.sections) ? report.sections : []
   const phq4 = result?.definitionKey === 'phq-4' && report?.verified !== false &&
     sections.length === 3 && ['symptoms.phq4.total', 'symptoms.phq4.depression', 'symptoms.phq4.anxiety']
@@ -309,7 +309,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
           <strong>{ru ? 'В каких особенностях это проявляется:' : 'How this trait may appear:'}</strong> {conciseMeaning}
         </p>}
         <details className={styles.rangeDescriptions} data-score-range-descriptions open={section.recommendedReview || section.bandBasis === 'screening' || undefined}>
-          <summary>{copy.ranges}</summary>
+          <summary className={styles.rangeToggle}>{copy.ranges}</summary>
         <div className={styles.rangeHeader}>
           <h5>{rangeReading.rangeTitle}</h5>
           <span>{ru ? 'Ваш уровень выделен' : 'Your range is highlighted'}</span>
@@ -325,7 +325,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
             {band.current && <em>{ru ? 'Ваш' : 'Yours'}</em>}
           </li>)}
         </ol>
-        {rangeReading.rows.length > 1 && <ol className={styles.rangeDetailsList}>
+        {rangeReading.rows.length > 0 && <ol className={styles.rangeDetailsList}>
             {rangeReading.rows.map(band => <li key={band.code}
               data-score-range-description={band.code}
               data-selected-score-description={band.current || undefined}>
