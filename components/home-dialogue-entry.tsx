@@ -1,4 +1,5 @@
 "use client";
+import { HolisticHouseBrand } from "./holistic-house-brand";
 
 import { getVisibleCoachPrograms } from "@/lib/coach-program-comparison.mjs";
 import { coachCourseDetailsHref } from "@/lib/coaching/course-catalog.mjs";
@@ -281,10 +282,7 @@ export function HomeDialogueEntry({locale}: {locale:PublicLocale}) {
     <link rel="preload" as="image" href={picture} fetchPriority="high"/>
     <link rel="preload" as="image" href="/images/holistic-house/ideas-pine-reference.webp" fetchPriority="high"/>
     <header className={styles.header} data-home-dialogue-header>
-      <Link href={locale==="en"?"/":"/"+locale} className={styles.brand} prefetch={false} aria-label="Holistic House">
-        <span className={styles.brandIcon} aria-hidden="true"><Leaf size={25}/></span>
-        <span className={styles.brandCopy}><h1>Holistic House</h1><small>{screen.brandTag}</small></span>
-      </Link>
+      <HolisticHouseBrand locale={locale} section={screen.brandTag} heading />
       <div className={styles.headerActions}>
         <details className={styles.language} data-home-language-switch>
           <summary aria-label={locale==="ru"?"Выбрать язык":locale==="es"?"Elegir idioma":"Choose language"}>{locale.toUpperCase()} <ChevronDown size={14} aria-hidden="true"/></summary>
