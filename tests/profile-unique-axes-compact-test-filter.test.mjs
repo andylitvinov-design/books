@@ -5,7 +5,7 @@ import { PROFILE_RESEARCH_AXES, rankProfileAxisTests, recommendProfileTopThreeTe
 
 const builder = readFileSync(new URL('../components/personality-profiles-builder.tsx', import.meta.url), 'utf8')
 const styles = readFileSync(new URL('../components/personality-profiles-builder.module.css', import.meta.url), 'utf8')
-const section = builder.slice(builder.indexOf('{step === 3 && <section'), builder.indexOf('{step === 4 && <section'))
+const section = builder.slice(builder.indexOf('id={"profile-inline-stage-3"}'), builder.indexOf('id={"profile-inline-stage-4"}'))
 
 test('the three wellbeing headings and hints are distinct in EN/RU/ES; source axes remain intact', () => {
   const expected = {
