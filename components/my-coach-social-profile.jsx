@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {coachPracticeVideos} from '@/lib/coaching/coach-practice-videos.mjs'
 import {ArrowLeft,Heart,MessageCircle,Mic,Image as ImageIcon,Video,BookOpen,Quote,Play,ChevronLeft,ChevronRight,X,Leaf,Headphones} from 'lucide-react'
 import TemplePractice from './my-coach-temple-practice'
 import MyCoachExpressStart from './my-coach-express-start'
@@ -70,6 +71,38 @@ function ProfileAudioPlayer({item,label,c,playing,setPlaying}){
   {audioFailed&&<p role="alert">{c.audioError}</p>}
  </>
 }
+function ProfilePracticeTile({item,c,playing,setPlaying,symbol}){
+ const video=useRef(null)
+ const [error,setError]=useState(false)
+ const open=playing===item.id
+ useEffect(()=>{
+  const el=video.current
+  if(!open&&el?.hasAttribute('src')){el.pause();el.removeAttribute('src');el.load()}
+ },[open])
+ useEffect(()=>{
+  const el=video.current
+  const stop=()=>el?.pause()
+  const hidden=()=>{if(document.visibilityState==='hidden')stop()}
+  window.addEventListener('pagehide',stop)
+  document.addEventListener('visibilitychange',hidden)
+  return()=>{window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hidden);stop()}
+ },[])
+ function start(){
+  const el=video.current
+  if(!el)return
+  setError(false);setPlaying(item.id)
+  if(!el.hasAttribute('src')||el.error)el.src=item.src
+  el.muted=false
+  try{void el.play()?.catch(()=>setError(true))}
+  catch{setError(true)}
+ }
+ return <article className={styles.tile} data-coach-profile-practice={item.id}>
+   <video ref={video} controls={open} style={open?undefined:{display:"none"}} playsInline preload="none" poster={item.poster} aria-label={item.title} onError={()=>setError(true)}/>
+   {!open&&<><Poster src={item.poster} symbol={symbol}/><span className={styles.tileLabel}>{item.title}</span></>}
+   {(!open||error)&&<button type="button" className={styles.play} onClick={start} aria-label={c.play+': '+item.title}><Play size={24} fill="currentColor"/></button>}
+   {error&&<span role="status">{c.error}</span>}
+ </article>
+}
 export default function MyCoachSocialProfile({locale,profile:p}){
  const c=words[locale]
  const templeTracks=p.meditations.filter(item=>item.temple?.edition==='egyptian-practices-v1'&&item.temple.recording&&item.temple.prelude&&item.temple.closing)
@@ -89,11 +122,12 @@ export default function MyCoachSocialProfile({locale,profile:p}){
   setFavorite(!favorite)
  }
  function selectTab(id,scroll=false){setPlaying(null);setTab(id);if(scroll)content.current?.scrollIntoView({block:'start',behavior:'instant'})}
- const narrated=p.videos.filter(item=>item.spoken&&(item.kind==='episode'||p.stories.some(story=>story.id===item.id)))
+ const narrated=[...coachPracticeVideos(locale,p.id),...p.videos.filter(item=>item.spoken&&(item.kind==='episode'||p.stories.some(story=>story.id===item.id)))]
  const presentationVideo=p.videos.find(item=>item.kind==='presentation'&&!narrated.includes(item))
  const previews=p.videos.filter(item=>!narrated.includes(item)&&item!==presentationVideo)
  const counts={photos:p.photos.length,videos:narrated.length,stories:p.stories.length,meditations:p.meditations.length+Number(Boolean(p.archivedMeditation))}
  function videoGallery(items,featured=false){return <div className={featured?styles.presentationVideo:styles.gallery}>{items.map(item=>{
+  if(item.kind==='practice')return <ProfilePracticeTile key={item.id} item={item} c={c} playing={playing} setPlaying={setPlaying} symbol={p.symbol}/>
   const title=item.title||p.stories.find(story=>story.id===item.id)?.title||c[item.kind]
   return <article key={item.id} className={styles.tile}>
      {playing===item.id&&!failed.includes(item.id)?<video src={item.src} poster={item.poster||undefined} controls autoPlay playsInline muted={!item.spoken} preload="none" aria-label={title} onEnded={()=>setPlaying(null)} onError={()=>{setFailed(list=>[...list,item.id]);setPlaying(null)}}>{item.captions&&<track kind="captions" src={item.captions} srcLang={locale} label={locale.toUpperCase()} default/>}</video>:<><Poster src={item.poster} symbol={p.symbol}/>{!failed.includes(item.id)&&<button type="button" className={styles.play} onClick={()=>setPlaying(item.id)} aria-label={(featured?c.watchIntro:c.play)+': '+title}><Play size={24} fill="currentColor"/></button>}<span className={styles.tileLabel}>{title}<small>{failed.includes(item.id)?c.error:item.spoken?c.narrated:c.silent}</small></span></>}

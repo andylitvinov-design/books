@@ -7,8 +7,8 @@ const css = readFileSync(new URL('../components/personality-profiles-builder.mod
 const mapping = readFileSync(new URL('../lib/profile/profile-scale-selection.js', import.meta.url), 'utf8');
 
 function stage(n) {
-  const from = builder.indexOf(`{step === ${n} && <section`);
-  const to = builder.indexOf(`{step === ${n + 1} && <section`, from + 10);
+  const from = builder.indexOf(`id={"profile-inline-stage-${n}"}`);
+  const to = builder.indexOf(`id={"profile-inline-stage-${n + 1}"}`, from + 10);
   assert.ok(from !== -1 && to > from, `missing stage ${n}`);
   return builder.slice(from, to);
 }

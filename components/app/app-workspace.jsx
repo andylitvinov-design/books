@@ -1,4 +1,5 @@
 'use client'
+import { HolisticHouseBrand } from '@/components/holistic-house-brand'
 import AssessmentTranslationNote from './assessment-translation-note'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {coachOnboardingReturn} from '@/lib/app/page-auth-continuation.mjs'
@@ -27,7 +28,7 @@ import {prepareAnswerConfirmation} from '@/lib/app/answer-confirmation.mjs'
 import Image from 'next/image'
 import consultationStyles from './consultation-offers.module.css'
 import dynamic from 'next/dynamic'
-import { Activity, ArrowRight, BarChart3, BookOpen, Brain, ClipboardList, Compass, ChevronDown, FileText, Heart, House, Leaf, Moon, Smile, SlidersHorizontal, Sparkles, ShieldCheck, Sun, Target, Users, UserRound, Zap, MessageCircle } from 'lucide-react'
+import { Activity, ArrowRight, BarChart3, BookOpen, Brain, ClipboardList, Compass, ChevronDown, FileText, Heart, House, Leaf, Moon, Smile, SlidersHorizontal, Sparkles, ShieldCheck, Sun, Target, Users, UserRound, Zap, MessageCircle, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import InstantCabinetLink from './instant-cabinet-link'
 import PracticeRequestConversation from './practice-request-conversation'
@@ -74,6 +75,7 @@ import {
 } from '@/lib/assessments/test-recommendations'
 import { SAFETY_COPY } from '@/lib/assessments/safety'
 import { SubscriptionProvider, SubscriptionSettings, useSubscription } from '@/components/app/subscription-access'
+import WalletPanel from '@/components/wallet/wallet-panel'
 import CommunicationPreferences from '@/components/app/communication-preferences'
 import NotificationSettings from '@/components/app/notification-settings'
 import ClientContactPhone from '@/components/app/client-contact-phone'
@@ -808,9 +810,10 @@ export default function AppWorkspace({ locale, path = [] }) {
     { id: 'course', label: locale === 'ru' ? 'Курсы' : 'Courses', href: root + '/course?view=courses', icon: BookOpen },
     { id: 'practice', label: locale === 'ru' ? 'Практика' : 'Practice', href: '/' + locale + '/practice', icon: Users },
     { id: 'messages', label: locale === 'ru' ? 'Сообщения' : 'Messages', href: root + '/messages', icon: MessageCircle },
+    { id: 'wallet', label: locale === 'ru' ? 'Пополнить баланс' : 'Top up', href: root + '/wallet', icon: Wallet },
   ]
-  // Five prominent mobile destinations mirror the Orders / Clients design.
-  // The complete six-section Cabinet remains available in its account menu.
+  // Keep four compact mobile destinations plus Home, matching the fixed
+  // five-column safe-area dock. Wallet remains in desktop + Account navigation.
   const mobileNav = [
     { id: 'practice', label: locale === 'ru' ? 'Мои практики' : locale === 'es' ? 'Mis prácticas' : 'My practices', href: '/' + locale + '/practice', icon: Users },
     { id: 'messages', label: locale === 'ru' ? 'Сообщения' : locale === 'es' ? 'Mensajes' : 'Messages', href: root + '/messages', icon: MessageCircle },
@@ -850,9 +853,7 @@ export default function AppWorkspace({ locale, path = [] }) {
       : c.loading}</p>}
     <main style={formOwner && formLocked ? { display: 'none' } : undefined} className={documentReader ? 'hh-app hh-app--document-reader' : practiceInner ? 'hh-app hh-app--practice-inner' : page === 'portrait' ? 'hh-app hh-app--profile' : courseLanding ? 'hh-app hh-app--course-index' : 'hh-app'} data-cabinet-theme={documentReader ? undefined : cabinetTheme} data-profile-page-shell={page === 'portrait' ? 'life' : undefined}>
       {!documentReader && !practiceInner && page !== 'portrait' && !courseLanding && <header className="hh-header">
-        <Link href={root} prefetch={false} className="hh-brand">
-          Holistic House<span>{nav.find(item => navIsActive(item.id))?.label || c.account}</span>
-        </Link>
+        <HolisticHouseBrand locale={locale} section={nav.find(item => navIsActive(item.id))?.label || c.account} />
         {(data.practitioner || data.practice) && <Link className="hh-master-header-link" href={'/' + locale + '/practice'} prefetch={false}>{locale === 'ru' ? 'Практика' : 'Practice'}</Link>}
         <details className="hh-account-menu">
           <summary>{data.account.displayName || c.account}</summary>
@@ -956,6 +957,7 @@ export default function AppWorkspace({ locale, path = [] }) {
                  savedSessions={data.savedSessions || []} services={data.services || []} />}
              </>
            )}
+           {page === 'wallet' && <WalletPanel key={data.account.id} accountId={data.account.id} locale={locale} />}
            {page === 'labs' && <LabResults key={data.account.id} accountId={data.account.id} locale={locale} />}
           {page === 'portfolio' && <PortfolioPage data={data} locale={locale} />}
            {page === 'progress' && <MyProgress key={data.account.id} data={data} locale={locale} />}
@@ -2181,7 +2183,10 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
   // Keep audio in the owned, already-admitted self-discovery runner only.
   const voiceCatalog=monitoringCatalogItem(def.key)
   const voiceAllowed=!v16Context&&Boolean((discoveryExercise||sourceParams.get('from')==='self-discovery')&&voiceCatalog?.rightsStatus==='cleared'&&!voiceCatalog.explicitOptIn&&!hasTraumaAdministration(def)&&!run.safetySignal)
-  const runnerDetails=(<>
+  const translated=def.source?.translationStatus==='hh-forward-translation-unvalidated'
+  const compactCompletion=compactV13&&completionOnly
+  const Details=compactCompletion?'div':Fragment
+  const runnerDetails=(<Details {...(compactCompletion?{'data-completion-details':'true'}:{})}>
       <details className="hh-secondary">
         <summary>{c.decline}</summary>
         {showDiscard ? (
@@ -2196,17 +2201,19 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           <button onClick={() => setShowDiscard(true)}>{c.decline}</button>
         )}
       </details>
-      {(def.source?.copyright || def.source?.citation) && (
+      {(def.source?.copyright || def.source?.citation || (compactCompletion&&translated)) && (
         <details className="hh-secondary hh-runner-methodology">
-          <summary>{locale === 'ru' ? 'Источник и методика' : locale==='es'?'Fuente y metodología':'Source and methodology'}</summary>
+          <summary>{compactCompletion&&translated?'* ':''}{locale === 'ru' ? 'Источник и методика' : locale==='es'?'Fuente y metodología':'Source and methodology'}</summary>
+          {compactCompletion&&translated&&<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>}
           {def.source.copyright && <small>{def.source.copyright}</small>}
           {def.source.citation && <small>{def.source.citation}</small>}
           {def.source.url && <a href={def.source.url} target="_blank" rel="noopener noreferrer">{locale === 'ru' ? 'Открыть оригинал' : locale==='es'?'Abrir fuente original':'Open original source'}</a>}
         </details>
       )}
-  </>)
-  const runnerActions=(<div className={compactV13?discoveryGoldenStyles.courseRunnerActions:"hh-actions hh-runner-actions"}>
-        {compactV13&&(isContext||(!autoAdvance&&mode==='guided'&&index===def.questions.length-1&&allAnswered&&!def.optionalContext.length))&&<button type="button" className={compactV13?discoveryGoldenStyles.primary:"hh-primary"} disabled={busy||Boolean(operation.current)||Boolean(completion.current)||!allAnswered} onClick={()=>finish('report')}>{discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'}</button>}
+  </Details>)
+  const compactFinishAction=compactV13&&(isContext||(!autoAdvance&&mode==='guided'&&index===def.questions.length-1&&allAnswered&&!def.optionalContext.length))&&<button type="button" className={discoveryGoldenStyles.primary} disabled={busy||Boolean(operation.current)||Boolean(completion.current)||!allAnswered} onClick={()=>finish('report')}>{discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'}</button>
+  const runnerActions=(<div className={compactV13?discoveryGoldenStyles.courseRunnerActions:"hh-actions hh-runner-actions"} data-completion-actions={compactCompletion?'true':undefined}>
+        {!compactCompletion&&compactFinishAction}
         {mode !== 'quick' && (
           <button
             className={compactV13?discoveryGoldenStyles.secondary:undefined}
@@ -2229,9 +2236,10 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         <button className={compactV13?discoveryGoldenStyles.secondary:undefined} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} onClick={exit}>
           {compactV13?(completionLocale==='ru'?'Сохранить и выйти':completionLocale==='es'?'Guardar y salir':'Save and exit'):c.saveExit}
         </button>
+        {compactCompletion&&compactFinishAction}
       </div>)
   const markup=(
-    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13&&!v16Context?'true':undefined} data-discovery-v16-question={v16Context?'true':undefined}>
+    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13&&!v16Context?'true':undefined} data-discovery-v16-question={v16Context?'true':undefined} data-course-test-completion={compactCompletion?'true':undefined}>
       {!completionOnly&&<header className="hh-runner-head">
         <div className="hh-runner-topline">
           <div className="hh-kicker">
@@ -2272,6 +2280,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       <Body key={compactV13?question?.id||'context':undefined} {...(golden?{className:discoveryGoldenStyles.runnerBody}:{})}>
       {completionOnly?completionPreview:<p className="hh-runner-instructions">{hasTraumaAdministration(def) ? (def.key === 'itq-adult' ? 'Follow the instructions for each section below.' : 'During the past month') : timeframe}</p>}
       {hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}
+      {completionOnly&&!compactCompletion&&translated&&<AssessmentTranslationNote key={def.id} locale={locale} languageNote={def.source.languageNote} noteLocale={def.instrumentLocale}/>}
       {!completionOnly&&def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
       <Asrs6SourceNotice definition={def} startedAt={run.startedAt} locale={locale} />
       {!compactV13&&voiceAllowed&&question&&<AssessmentVoice locale={locale} mode={voiceMode} onModeChange={next=>{setVoiceMode(next);if(next==='audio')setMode('guided')}} item={assessmentAudioItem(def,question)} enabled={mode==='guided'}/>}
@@ -2310,7 +2319,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             selected={pendingChoice?.questionId===question.id?pendingChoice.value:run.answers[question.id]} onChoose={value => chooseAnswer(value)}
             oneTap={compactV13&&autoAdvance} locale={locale} disabled={busy || Boolean(operation.current) || Boolean(completion.current)} />
         </fieldset>
-      ) : completionOnly ? <p className="hh-fine">{completionLocale==='ru'?'Самонаблюдение, а не медицинский диагноз. Ответы не отслеживаются в экстренных ситуациях.':completionLocale==='es'?'Autoevaluación, no diagnóstico médico. Las respuestas no se supervisan en emergencias.':'Self-observation, not medical diagnosis. This space is not monitored for emergencies.'}</p> : (
+      ) : completionOnly ? <p className="hh-fine" data-completion-safety>{completionLocale==='ru'?'Самонаблюдение, не диагноз. Нет экстренного мониторинга.':completionLocale==='es'?'Autoevaluación, no diagnóstico. Sin vigilancia de emergencias.':'Self-observation, not diagnosis. No emergency monitoring.'}</p> : (
         <div className="hh-runner-complete">
           <h1>{def.optionalContext.length ? c.optional : c.result}</h1>
           <p>{def.optionalContext.length ? c.skip : c.nonDiagnostic}</p>

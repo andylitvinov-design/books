@@ -84,6 +84,8 @@ import './coach-caesar-static-video.test.mjs'
 import './caesar-webrtc-capture.test.mjs'
 import './caesar-capture-ui.test.mjs'
 import './caesar-capture-archive.test.mjs'
+// Adapter cancellation/retry regressions run in the existing required Core.
+import './my-coach-live-avatar-pilot.test.mjs'
 
 import {syntheticNativeCaesarAllowed,syntheticNativeCaesarPreconnectAllowed,ownerSimliPhaseAllowsVideo,ownerSimliPhaseAllowsConnection,createSimliSpeechRelay} from '../lib/coaching/simli-speech-relay.mjs'
 test('native Caesar stays mounted across thinking and preserves shutdown boundaries',()=>{
@@ -278,6 +280,67 @@ test('native Caesar drops overdue PCM without replay, preserves connection and r
  relay.schedule(samples,.58,ctx,()=>allowed);allowed=false;ctx.currentTime=1;flush()
  assert.deepEqual(failures,['SIMLI_PCM_SCOPE_LOST']);assert.equal(sent.length,1)
  relay.schedule(samples,1.04,ctx,()=>true);assert.equal(timers.size,0)
+})
+
+test('Caesar retains bounded future PCM across startup and never replays already spoken samples',()=>{
+ const ctx={state:'running',currentTime:1},timers=new Map(),sent=[],failures=[]
+ let id=0
+ const relay=createSimliSpeechRelay(null,{recoverLatePackets:true,
+  scheduleTimer:(fn,ms)=>{timers.set(++id,{fn,ms});return id},cancelTimer:key=>timers.delete(key),onFailure:reason=>failures.push(reason)})
+ const old=new Float32Array(480).fill(.2),partial=new Float32Array(4800).fill(.4),future=new Float32Array(480).fill(.6)
+ relay.schedule(old,1.05,ctx,()=>true)
+ relay.schedule(partial,1.9,ctx,()=>true)
+ relay.schedule(future,3,ctx,()=>true)
+ future.fill(0)
+ assert.equal(timers.size,0,'no transmission before the renderer exists')
+ ctx.currentTime=2
+ assert.equal(relay.attach({sendPcm16:bytes=>sent.push(bytes.slice()),interrupt(){}}),true)
+ assert.equal(timers.size,2)
+ for(const [key,item] of [...timers]){
+  timers.delete(key);ctx.currentTime=2+item.ms/1000;item.fn()
+ }
+ assert.equal(sent.length,2)
+ assert.equal(sent[0].length,3200,'only the future 100ms tail of the partial packet survives')
+ assert.equal(sent[1].length,640)
+ assert.ok(new DataView(sent[1].buffer).getInt16(0,true)>0,'queued samples have immutable ownership')
+ assert.deepEqual(failures,[])
+ relay.close()
+})
+
+test('queued Caesar startup PCM is discarded on interruption, stop or a lost owning scope',()=>{
+ for(const action of ['clear','close','scope','suspend']){
+  const ctx={state:'running',currentTime:0},sent=[],failures=[],timers=new Map()
+  let allowed=true,id=0
+  const relay=createSimliSpeechRelay(null,{recoverLatePackets:true,
+   scheduleTimer:fn=>{timers.set(++id,fn);return id},cancelTimer:key=>timers.delete(key),onFailure:reason=>failures.push(reason)})
+  relay.schedule(new Float32Array(480),1,ctx,()=>allowed)
+  if(action==='clear'||action==='close')relay[action]()
+  if(action==='scope')allowed=false
+  if(action==='suspend')ctx.state='suspended'
+  relay.attach({sendPcm16:bytes=>sent.push(bytes),interrupt(){}})
+  for(const fn of timers.values())fn()
+  assert.equal(sent.length,0)
+  assert.equal(timers.size,0)
+  assert.deepEqual(failures,action==='scope'?['SIMLI_PCM_SCOPE_LOST']:action==='suspend'?['SIMLI_PCM_CLOCK']:[])
+  relay.close()
+ }
+})
+
+test('startup queue stays bounded even if a provider never connects',()=>{
+ const ctx={state:'running',currentTime:0},failures=[]
+ const relay=createSimliSpeechRelay(null,{recoverLatePackets:true,onFailure:reason=>failures.push(reason)})
+ for(let i=0;i<256;i++)relay.schedule(new Float32Array(480),1,ctx,()=>true)
+ assert.deepEqual(failures,['SIMLI_PCM_QUEUE'])
+ assert.equal(relay.attach({sendPcm16(){assert.fail('overflow queue sent PCM')},interrupt(){}}),false)
+})
+
+test('real Caesar pilot creates its future relay before awaiting SDK or admission and attaches once',()=>{
+ const pilot=read('components/simli-dialogue-pilot.jsx')
+ const start=pilot.slice(pilot.indexOf('  async function start('),pilot.indexOf('  const videoStatus='))
+ assert.ok(start.indexOf('current.relay=createSimliSpeechRelay(null,')<start.indexOf("await import('simli-client')"))
+ assert.equal((start.match(/current\.relay\.attach\(relayRenderer\)/g)||[]).length,1)
+ assert.ok(start.includes('current.relay.attach(relayRenderer)||current.stopped'))
+ assert.ok(pilot.includes('current.relay?.close()'))
 })
 
 test('native frame recovery requires fresh frames and expires without another provider connection',async()=>{

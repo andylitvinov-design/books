@@ -1,24 +1,24 @@
 'use client'
-import {forwardRef,useEffect,useId,useImperativeHandle,useLayoutEffect,useRef,useState} from 'react'
+import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
 import {X,Lightbulb} from 'lucide-react'
 import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recovery-client.mjs'
 import {coachRequestSignal} from '@/lib/coaching/coach-stream-client.mjs'
 import {SMART_START_DESCRIPTOR as scenario,smartStartCopy,smartStartTextSelection,smartStartRankedOptions} from '@/lib/coaching/scenario-modules/smart-start.mjs'
-import {smartStartSuggestion} from '@/lib/coaching/smart-start-guide.mjs'
+import {smartStartIntroduction,smartStartSuggestion} from '@/lib/coaching/smart-start-guide.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {readNativeVoiceReadiness} from '@/lib/coaching/native-voice-window.mjs'
 import MyCoachGeminiLive from './my-coach-gemini-live'
 import styles from './my-coach-greeting-gate.module.css'
 
 const labels={
- ru:{ask:'Спросить коуча',voice:'Подобрать голосом',message:'Что вы хотите сделать сегодня?',send:'Отправить',review:'Проверить выбор',back:'К списку программ',stop:'Завершить подбор',closing:'Завершаем голосовой подбор…',waiting:'Коуч отвечает…',failed:'Подбор через Gemini сейчас недоступен. Можно выбрать программу вручную.',unverified:'Закрытие голосового канала не подтверждено. Перед новым звонком нужно проверить доступ.',portraitNotice:'Нажимая «Чат», вы подтверждаете, что вам есть 18 лет, и соглашаетесь передать звук микрофона в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.',voiceNotice:'Запуская разговор, вы подтверждаете, что вам есть 18 лет, и соглашаетесь передать звук микрофона в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.',textNotice:'Отправляя вопрос, вы подтверждаете, что вам есть 18 лет, и разрешаете передать этот вопрос и до двух последних обменов в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.'},
- en:{ask:'Ask the coach',voice:'Choose by voice',message:'What would you like to do today?',send:'Send',review:'Review choice',back:'Back to programs',stop:'End selection',closing:'Closing the voice conversation…',waiting:'The coach is replying…',failed:'Gemini is unavailable. You can still choose a program manually.',unverified:'Voice closure was not confirmed. Check availability before another call.',portraitNotice:'By tapping Chat, you confirm you’re 18+ and agree to send microphone audio to Google Gemini Free. It may be used for training. Please omit personal information.',voiceNotice:'By starting the call, you confirm you’re 18+ and agree to send microphone audio to Google Gemini Free. It may be used for training. Please omit personal information.',textNotice:'By sending, you confirm you’re 18+ and agree to share this message and up to two recent exchanges with Google Gemini Free. They may be used for training. Please omit personal information.'},
- es:{ask:'Preguntar al coach',voice:'Elegir por voz',message:'¿Qué te gustaría hacer hoy?',send:'Enviar',review:'Revisar elección',back:'Volver a los programas',stop:'Terminar la selección',closing:'Cerrando la conversación de voz…',waiting:'El coach está respondiendo…',failed:'Gemini no está disponible. Puedes elegir el programa manualmente.',unverified:'No se ha confirmado el cierre de voz. Comprueba la disponibilidad antes de otra llamada.',portraitNotice:'Al pulsar Chat, confirmas que tienes 18 años o más y aceptas enviar el audio del micrófono a Google Gemini Free. Puede usarse para entrenamiento. Omite los datos personales.',voiceNotice:'Al iniciar la llamada, confirmas que tienes 18 años o más y aceptas enviar el audio del micrófono a Google Gemini Free. Puede usarse para entrenamiento. Omite los datos personales.',textNotice:'Al enviar, confirmas que tienes 18 años o más y aceptas compartir este mensaje y hasta dos intercambios recientes con Google Gemini Free. Pueden usarse para entrenamiento. Omite los datos personales.'}
+ ru:{ask:'Спросить коуча',voice:'Подобрать голосом',message:'Что вы хотите сделать сегодня?',send:'Отправить',review:'Проверить выбор',back:'К списку программ',stop:'Завершить подбор',closing:'Завершаем голосовой подбор…',waiting:'Коуч отвечает…',failed:'Подбор через Gemini сейчас недоступен. Можно выбрать программу вручную.',unverified:'Закрытие голосового канала не подтверждено. Перед новым звонком нужно проверить доступ.',voiceNotice:'Запуская разговор, вы подтверждаете, что вам есть 18 лет, и соглашаетесь передать звук микрофона в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.',textNotice:'Отправляя вопрос, вы подтверждаете, что вам есть 18 лет, и разрешаете передать этот вопрос и до двух последних обменов в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.'},
+ en:{ask:'Ask the coach',voice:'Choose by voice',message:'What would you like to do today?',send:'Send',review:'Review choice',back:'Back to programs',stop:'End selection',closing:'Closing the voice conversation…',waiting:'The coach is replying…',failed:'Gemini is unavailable. You can still choose a program manually.',unverified:'Voice closure was not confirmed. Check availability before another call.',voiceNotice:'By starting the call, you confirm you’re 18+ and agree to send microphone audio to Google Gemini Free. It may be used for training. Please omit personal information.',textNotice:'By sending, you confirm you’re 18+ and agree to share this message and up to two recent exchanges with Google Gemini Free. They may be used for training. Please omit personal information.'},
+ es:{ask:'Preguntar al coach',voice:'Elegir por voz',message:'¿Qué te gustaría hacer hoy?',send:'Enviar',review:'Revisar elección',back:'Volver a los programas',stop:'Terminar la selección',closing:'Cerrando la conversación de voz…',waiting:'El coach está respondiendo…',failed:'Gemini no está disponible. Puedes elegir el programa manualmente.',unverified:'No se ha confirmado el cierre de voz. Comprueba la disponibilidad antes de otra llamada.',voiceNotice:'Al iniciar la llamada, confirmas que tienes 18 años o más y aceptas enviar el audio del micrófono a Google Gemini Free. Puede usarse para entrenamiento. Omite los datos personales.',textNotice:'Al enviar, confirmas que tienes 18 años o más y aceptas compartir este mensaje y hasta dos intercambios recientes con Google Gemini Free. Pueden usarse para entrenamiento. Omite los datos personales.'}
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
-export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,renderSession,wave},ref){
+export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,renderSession,wave}){
  const w=smartGuideLabels(lang),notice=useId(),voice=mode==='voice'
  const [consent,setConsent]=useState(false),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
  const [pending,setPending]=useState(false),[problem,setProblem]=useState(''),[suggestion,setSuggestion]=useState(null)
@@ -43,7 +43,6 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
   if(!consent)flushSync(()=>setConsent(true))
   return speech.current.startSession()===true
  }
- useImperativeHandle(ref,()=>({start}))
  const [recovery]=useState(()=>createCoachDirectRecoveryClient(()=>accountId))
  const scope={personaId,courseSessionId:scenario.id,courseScenarioVersion:scenario.release}
  // The UI may only narrow the public catalogue. No run identifiers,
@@ -121,6 +120,7 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
  }
  const reviewButton=row&&<button type="button" data-smart-review onClick={()=>reviewChoice(row)}>{w.review} · {row.title} {row.duration}</button>
  if(!voice)return renderSession({content:<section className={styles.smartGuide}>
+  <p>{smartStartIntroduction(lang,personaId)}</p>
   <strong>{smartStartCopy(lang).intent}</strong>
   {turns.map(({user,reply},i)=><div key={i}><small>{user}</small><p aria-live="polite">{reply}</p></div>)}
   <p id={notice} className={styles.smartGuideNotice}>{w.textNotice}</p>
@@ -170,4 +170,4 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
   </>}
  </aside>
  return renderSession({microphone,timer,overlay,closing,connecting:speaking&&!deadlineAt,onSelect:reviewChoice,onChat:()=>{setChat(true);setHidden(false)}})
-})
+}

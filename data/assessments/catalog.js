@@ -766,6 +766,7 @@ export const MONITORING_CATALOG = deepFreeze([
     startable: true,
     access: 'account',
     free: true,
+    guestEligible: false,
     rightsStatus: 'cleared',
     title: { en: 'Social Support Profile', ru: 'Социальная поддержка · EN', es: 'Perfil de apoyo social · EN' },
     description: {

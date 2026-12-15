@@ -5,9 +5,10 @@ import {expressRelaxJournalProgress,expressRelaxJournalComparison} from '@/lib/c
 import {expressRelaxSessionHref,expressRelaxExercisesHref,expressRelaxPracticeCourseHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {expressIndependentModule,expressPracticeItems} from '@/lib/coaching/express-relax-independent-practices.mjs'
 import {readProgressEvent} from '@/lib/app/personal-progress-events.mjs'
-import {BookOpen,BarChart3,Layers,MessageCircle,Headphones,Flower2,Play,ChevronRight} from 'lucide-react'
+import {BookOpen,BarChart3,Layers,MessageCircle,Headphones,Flower2,Play,ChevronRight,ArrowLeft,Check} from 'lucide-react'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import styles from '../express-relax.module.css'
+import pathStyles from './personality-v13-path.module.css'
 import {tensionTopicLabel} from '@/lib/coaching/relax-tension-rating.mjs'
 import {relaxPassportPreferences} from '@/lib/coaching/personal-passport.mjs'
 import {PRACTICE_GOALS,choosePractice,expressPracticeMemoryFromProgress} from '@/lib/coaching/practice-intelligence.mjs'
@@ -89,20 +90,23 @@ function PracticeCatalogue({lang,progress,entries,selectedCoach}){
  const href=expressRelaxPracticeCourseHref(lang,active.lesson.coachId,active.items.indexOf(item)+1)
  const select=(coachId,number)=>setSelection({coachId,number})
  const tabs=[[MessageCircle,t.dialog,expressRelaxSessionHref(lang,active.lesson.coachId)],[BookOpen,t.description,'/'+lang+'/my-coach/programs/express-relax'],[Layers,t.feed,null],[BarChart3,t.results,'/'+lang+'/app/daybook?program=express-relax&view=reports']]
- return <section className={styles.practiceCatalogue} data-express-practice-catalogue>
-  <header className={styles.courseHero}><div><Flower2 size={25} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span></div><h1>Express Relax</h1><p>{rows.length} {t.coaches} · {total} {t.practices}</p></header>
-  <nav className={styles.courseTabs} aria-label={t.feed}>{tabs.map(([Icon,label,url])=>url?<Link key={label} href={url} prefetch={false}><Icon size={23} aria-hidden="true"/>{label}</Link>:<span key={label} aria-current="page"><Icon size={23} aria-hidden="true"/>{label}</span>)}</nav>
-  <section className={styles.courseSummary}><strong>{t.completed}: {!progress.complete?'≥ ':''}{completed} / {rows.length}</strong><div><progress max={total} value={count} aria-label={t.done}/><b>{Math.round(count/total*100)}%</b></div><p>{t.done}: {!progress.complete?'≥ ':''}{count} / {total}</p></section>
-  <ol className={styles.coachTimeline}>{rows.map(({lesson,items},i)=>{
-   const selected=active.lesson.coachId===lesson.coachId,name=localCoachText(getCoachPersona(lesson.coachId)?.name,lang)||lesson.coachId
-   return <li id={'exercise-'+lesson.coachId} key={lesson.id} className={styles.coachModule} data-selected={selected?'true':undefined}><span className={styles.timelineMarker}>{selected?<Play size={17} fill="currentColor" aria-hidden="true"/>:i+1}</span>
-    <button type="button" className={styles.moduleHeading} onClick={()=>select(lesson.coachId,1)} aria-pressed={selected}><img src={'/images/holistic-house/my-coach-motion/'+PORTRAITS[lesson.coachId]} alt="" width={90} height={90}/><span><small>{t.coach} {i+1}{selected?' · '+t.current:''}</small><strong>{name}</strong><span>{expressIndependentModule(lesson.coachId,lang)?.description||lesson.description[lang]}</span></span><ChevronRight size={20} aria-hidden="true"/></button>
-    <div className={styles.practiceNodes}>{items.map((entry,n)=>{const chosen=selected&&item.id===entry.id;return <button type="button" key={entry.id} aria-pressed={chosen} data-express-practice-node={entry.id} onClick={()=>select(lesson.coachId,n+1)}><span className={styles.practiceCircle}>{chosen?<Play size={17} fill="currentColor" aria-hidden="true"/>:saved.has(entry.id)?'✓':i*4+n+1}</span><small>{t.practice} {i*4+n+1}</small><strong>{entry.title}</strong></button>})}</div>
-    {selected&&<><p className={styles.trackMeta}>{item.title} · {Math.ceil(item.seconds/60)} {t.minute} · {item.recorded?t.listen:t.text}</p><Link className={styles.modulePlay} data-express-practice-link={lesson.coachId} href={href} prefetch={false}><Headphones size={20} aria-hidden="true"/>{saved.has(item.id)?t.again:t.start}<span>→</span></Link></>}
-   </li>
-  })}</ol>
-  <Link className={styles.courseDock} href={href} prefetch={false} data-express-practice-start><Headphones size={22} aria-hidden="true"/>{saved.has(item.id)?t.again:t.start} {rows.indexOf(active)*4+active.items.indexOf(item)+1} →</Link>
- </section>
+ return <div className={styles.practiceCatalogue} data-express-practice-catalogue>
+  <header className={pathStyles.hero} style={{backgroundImage:"linear-gradient(90deg,#172d1bea 0%,#263922ab 48%,#60472033 100%),url(/images/holistic-house/my-page-mountain-sunrise.webp)"}}>
+   <div className={pathStyles.brand}><Link href={'/'+lang+'/my-coach/programs/express-relax'} prefetch={false} aria-label={copy[lang].back}><ArrowLeft size={23} aria-hidden="true"/></Link><Flower2 size={28} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span><button type="button" data-daybook-inline-help aria-label="iHelp" aria-haspopup="dialog" aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
+   <h1>Express Relax</h1><p>{rows.length} {t.coaches} · {total} {t.practices}</p>
+  </header>
+  <nav className={pathStyles.tabs} aria-label={t.feed}>{tabs.map(([Icon,label,url])=>url?<Link key={label} href={url} prefetch={false}><Icon size={23} aria-hidden="true"/><span>{label}</span></Link>:<span key={label} aria-current="page"><Icon size={23} aria-hidden="true"/><span>{label}</span></span>)}</nav>
+  <section className={pathStyles.progress} data-express-practice-progress><div><strong>{t.completed}</strong><span>{!progress.complete?'≥ ':''}{completed} / {rows.length}</span></div><progress max={total} value={count} aria-label={t.done}/><b>{total?Math.round(count/total*100):0}%</b><p>{t.done}: {!progress.complete?'≥ ':''}{count} / {total}</p></section>
+  <div className={pathStyles.timeline}>{rows.map(({lesson,items},i)=>{
+   const selected=active.lesson.coachId===lesson.coachId,name=localCoachText(getCoachPersona(lesson.coachId)?.name,lang)||lesson.coachId,finished=items.length>0&&items.every(entry=>saved.has(entry.id))
+   return <section id={'exercise-'+lesson.coachId} key={lesson.id} className={pathStyles.module} data-current={selected?'true':undefined} data-express-practice-coach={lesson.coachId}>
+    <div className={pathStyles.marker} data-status={selected?'current':finished?'done':'available'} aria-hidden="true">{selected?<Play fill="currentColor"/>:finished?<Check/>:<span>{i+1}</span>}</div>
+    <button type="button" className={pathStyles.moduleHead} onClick={()=>select(lesson.coachId,1)} aria-expanded={selected}><img className={pathStyles.art+' '+styles.pathPortrait} src={'/images/holistic-house/my-coach-motion/'+PORTRAITS[lesson.coachId]} alt="" width={90} height={90}/><span className={pathStyles.moduleText}><span className={pathStyles.moduleTop}><span>{t.coach} {i+1}</span><strong className={pathStyles.moduleBadge}>{selected?t.current:items.filter(entry=>saved.has(entry.id)).length+'/'+items.length}</strong></span><strong className={pathStyles.moduleTitle}>{name}</strong><span className={pathStyles.moduleSub}>{expressIndependentModule(lesson.coachId,lang)?.description||lesson.description[lang]}</span></span><ChevronRight className={pathStyles.arrow} size={22} aria-hidden="true"/></button>
+    <div className={pathStyles.lessonRail}>{items.map((entry,n)=>{const chosen=selected&&item.id===entry.id,done=saved.has(entry.id);return <button type="button" key={entry.id} aria-pressed={chosen} aria-current={chosen?'step':undefined} data-lesson-status={chosen?'current':done?'done':'available'} data-express-practice-node={entry.id} onClick={()=>select(lesson.coachId,n+1)}><span className={pathStyles.node}>{chosen?<Play size={17} fill="currentColor" aria-hidden="true"/>:done?<Check size={18} aria-hidden="true"/>:i*4+n+1}</span><span className={pathStyles.lessonNo}>{t.practice} {i*4+n+1}</span><strong>{entry.title}</strong></button>})}</div>
+    {selected&&<section className={pathStyles.detail}><div className={pathStyles.detailHead}><h3>{item.title}</h3><small>{Math.ceil(item.seconds/60)} {t.minute}</small></div><p className={styles.trackMeta}>{item.recorded?t.listen:t.text}</p><Link className={pathStyles.primary+' '+pathStyles.lessonAction} data-express-practice-link={lesson.coachId} data-express-practice-start href={href} prefetch={false}><Headphones size={20} aria-hidden="true"/>{saved.has(item.id)?t.again:t.start} {i*4+active.items.indexOf(item)+1} →</Link></section>}
+   </section>
+  })}</div>
+ </div>
 }
 
 export default function ExpressRelaxDaybook({locale='en',accountId,entries,hasMore,busy,onMore,error,reportsOnly=false,practiceCoach=null,selectedCoach=null,practiceStart=null,onSaved}){
@@ -113,9 +117,7 @@ export default function ExpressRelaxDaybook({locale='en',accountId,entries,hasMo
  if(practiceCoach===null&&number!==null&&expressPracticeItems(selectedCoach,lang))return <ExpressSessionPractice key={accountId+':'+selectedCoach+':'+number} accountId={accountId} locale={lang} coachId={selectedCoach} practiceNumber={number} onSaved={onSaved}/>
  if(practiceCoach!==null)return <ExpressSessionPractice key={accountId+':'+practiceCoach} accountId={accountId} locale={lang} coachId={practiceCoach} onSaved={onSaved}/>
  if(reportsOnly)return <ExpressDaybookReports locale={lang} accountId={accountId} entries={entries} hasMore={hasMore} busy={busy} onMore={onMore} error={error} onSaved={onSaved}/>
- return <section className={styles.root+' '+styles.practiceCourse} data-express-relax-daybook>
- <Link className={styles.back} href={reportsOnly?'/'+lang+'/my-page#daybook':'/'+lang+'/my-coach/programs/express-relax'} prefetch={false}>← {reportsOnly?({en:'Daybook',ru:'Дневник',es:'Agenda'})[lang]:t.back}</Link>
- {reportsOnly&&<h1 data-express-reports-title>{({en:'My Reports',ru:'Мои отчёты',es:'Mis informes'})[lang]}</h1>}
+ return <section className={pathStyles.page+' '+styles.expressPath} data-express-relax-daybook>
  <PracticeCatalogue key={selectedCoach||'all'} lang={lang} progress={progress} entries={entries} selectedCoach={selectedCoach}/>
  <details className={styles.courseReports}><summary>{COURSE[lang].details}</summary>
  <header className={styles.hero}><h1>{t.title}</h1><p>{t.count}</p><strong aria-live="polite">{!progress.complete&&t.partial+' '}{progress.count} / 7</strong><progress value={progress.count} max={7} aria-label={t.count} className={styles.progress}/></header>
