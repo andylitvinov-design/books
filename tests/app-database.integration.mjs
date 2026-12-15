@@ -1621,7 +1621,11 @@ function minimumMonitoringAnswers(definition) {
 }
 
 test('every published monitoring test completes through the repository and returns a readable result', async () => {
-  const items = MONITORING_CATALOG.filter((item) => item.startable)
+  const items = MONITORING_CATALOG.filter((item) => item.startable).flatMap(item => {
+    const primaryLocale = item.instrumentLocale === 'dynamic' ? 'en' : item.instrumentLocale
+    const locales = ['tipi-10', 'k10-nsw-4w'].includes(item.key) ? [primaryLocale, 'ru'] : [primaryLocale]
+    return locales.map(instrumentLocale => ({...item,instrumentLocale}))
+  })
   assert.ok(items.length >= 42, 'the published catalog should not shrink when adding instruments')
   // Fail with the exact missing source version instead of a late generic 503.
   // This is a read-only CI seed parity check, never a synthetic enrollment.

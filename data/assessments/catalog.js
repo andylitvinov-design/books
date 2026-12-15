@@ -1,3 +1,4 @@
+import {K10_NSW_CATALOG} from './k10-nsw-four-weeks-v1.mjs'
 import {BRS_NATIVE_CATALOG} from './brs-native-v1.mjs'
 import { V14_COMPLETION_CATALOG } from './personality-v14-source-completion.js'
 import {NATIVE_COURSE_COMPLETION_CATALOG} from './native-course-completion-v1.mjs'
@@ -37,6 +38,7 @@ export const MONITORING_AXES = deepFreeze([
 ])
 
 export const MONITORING_CATALOG = deepFreeze([
+  ...K10_NSW_CATALOG,
   ...NATIVE_COURSE_COMPLETION_CATALOG,
   ...IPIP_FIVE_CATALOG,
   ...IPIP_THREE_CATALOG,

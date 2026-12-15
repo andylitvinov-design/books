@@ -1,3 +1,4 @@
+import { K10_NSW_CATALOG } from '../data/assessments/k10-nsw-four-weeks-v1.mjs'
 import { COURSE_COMPLETION_KEYS } from './helpers/assessment-course-completion-fixtures.mjs'
 import { V13_ADDITIONAL_CATALOG } from '../data/assessments/personality-v13-source-additions.js'
 import { IPIP_FIVE_CATALOG } from '../data/assessments/ipip-five-2026.js'
@@ -118,6 +119,7 @@ test('monitoring catalog exposes the cleared active checks and keeps uncleared m
     ...ADDITIONAL_PROFESSIONAL_CATALOG.map((item) => item.key),
     ...V13_ADDITIONAL_CATALOG.map((item) => item.key),
     ...COURSE_COMPLETION_KEYS, // exact reviewed #6591 additions; all other expectations remain unchanged
+    ...K10_NSW_CATALOG.map(item=>item.key), // single, separately versioned four-week form
     'gse-10',
     'ipip-aspect-assertiveness-10',
     'ipip-neo120-a1-trust-4',

@@ -1,3 +1,5 @@
+import {TIPI_10_RU_V1} from '../data/assessments/tipi-10-ru-v1.mjs'
+import {K10_NSW_DEFINITIONS} from '../data/assessments/k10-nsw-four-weeks-v1.mjs'
 import {CATALOG_RU_IDS} from '../data/assessments/catalog-ru-20261210.mjs'
 import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
 import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
@@ -37,7 +39,9 @@ test('newly registered source questionnaires cannot borrow older C3 receipt rows
  const nativeIds=NATIVE_COURSE_COMPLETION_DEFINITIONS.map(d=>d.id)
  assert.equal(nativeIds.length,18)
  assert.equal(result.newer.filter(row=>nativeIds.includes(row.id)).length,18)
- assert.deepEqual(result.newer.filter(row=>!nativeIds.includes(row.id)&&!brsIds.includes(row.id)&&!V14_LOCALIZED_IDS.includes(row.id)&&!V16_RU_CANONICAL_IDS.includes(row.id)&&!CATALOG_RU_IDS.includes(row.id)).map(row=>row.key).sort(),[
+ const nextIds=new Set([TIPI_10_RU_V1,...K10_NSW_DEFINITIONS].map(d=>d.id))
+ assert.deepEqual(result.newer.filter(row=>nextIds.has(row.id)).map(row=>row.key).sort(),['k10-nsw-4w','k10-nsw-4w','tipi-10'])
+ assert.deepEqual(result.newer.filter(row=>!nextIds.has(row.id)&&!nativeIds.includes(row.id)&&!brsIds.includes(row.id)&&!V14_LOCALIZED_IDS.includes(row.id)&&!V16_RU_CANONICAL_IDS.includes(row.id)&&!CATALOG_RU_IDS.includes(row.id)).map(row=>row.key).sort(),[
    'brief-maia-2',
    'ces-d-10',
    'gse-10',

@@ -319,7 +319,11 @@ test('all 73 author-owned EN/RU families have an item-level qualified-review que
   assert.deepEqual(released.map(entry=>entry.key).sort(),COURSE_COMPLETION_KEYS)
   assert.ok(released.every(entry=>entry.startable&&!entry.selectable&&!entry.definition))
   // Six genuinely new catalogue keys; four replace already indexed references.
-  assert.equal(report.counts.catalogue, 305+6)
+  const nsw=accountEntries.filter(entry=>entry.key==='k10-nsw-4w')
+  assert.equal(nsw.length,1)
+  assert.ok(nsw[0].startable&&!nsw[0].selectable&&!nsw[0].definition)
+  assert.ok(!report.guestLinks.some(link=>link.key==='k10-nsw-4w'))
+  assert.equal(report.counts.catalogue, 305+6+nsw.length)
   assert.equal(report.counts.scoredAccount, 157)
   assert.ok(!report.guestLinks.some(link=>link.key==='mspss'), 'MSPSS is account-only; free does not mean guest access')
   assert.equal(report.counts.scoredGuest, 43)

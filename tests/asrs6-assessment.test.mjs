@@ -1,3 +1,5 @@
+import {TIPI_10_RU_V1} from '../data/assessments/tipi-10-ru-v1.mjs'
+import {K10_NSW_DEFINITIONS} from '../data/assessments/k10-nsw-four-weeks-v1.mjs'
 import {assertCourseCompletionCatalog} from './helpers/assessment-course-completion-fixtures.mjs'
 import {NATIVE_COURSE_COMPLETION_DEFINITIONS} from '../data/assessments/native-course-completion-v1.mjs'
 import {BRS_NATIVE_DEFINITIONS} from '../data/assessments/brs-native-v1.mjs'
@@ -228,7 +230,7 @@ test('source-backed runner and report wiring preserve adult guard, accessible sh
   // The separately approved Bach pair is additive; no historical ID is excluded.
   const bachV2Ids=new Set(['181604ad-23ed-4c9b-952b-299519edcacf','25fe2fac-ccaf-4483-b213-cf78db40af0e'])
   assert.equal(ASSESSMENT_DEFINITIONS.filter(d=>bachV2Ids.has(d.id)&&d.version==='v2').length,2)
-  const newerIDs=new Set([...NATIVE_COURSE_COMPLETION_DEFINITIONS,...BRS_NATIVE_DEFINITIONS,...ADDITIONAL_PROFESSIONAL_DEFINITIONS,...V13_ADDITIONAL_DEFINITIONS,...IPIP_NEO_FACET_DEFINITIONS,...V14_COMPLETION_DEFINITIONS].map(d=>d.id))
+  const newerIDs=new Set([TIPI_10_RU_V1,...K10_NSW_DEFINITIONS,...NATIVE_COURSE_COMPLETION_DEFINITIONS,...BRS_NATIVE_DEFINITIONS,...ADDITIONAL_PROFESSIONAL_DEFINITIONS,...V13_ADDITIONAL_DEFINITIONS,...IPIP_NEO_FACET_DEFINITIONS,...V14_COMPLETION_DEFINITIONS].map(d=>d.id))
   for(const id of [...V14_LOCALIZED_IDS,...V16_RU_CANONICAL_IDS,...CATALOG_RU_IDS,CESD_SHORT_EN_V1.id]) newerIDs.add(id)
   const historicalDefinitions=ASSESSMENT_DEFINITIONS.filter(d=>!TANTRIC_REFLECTION_KEYS.includes(d.key) && !newerIDs.has(d.id))
   const beforeSplit=historicalDefinitions.filter(d=>!splitV2Ids.has(d.id)&&!bachV2Ids.has(d.id))

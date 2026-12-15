@@ -1,3 +1,4 @@
+import {K10_NSW_CATALOG} from '../data/assessments/k10-nsw-four-weeks-v1.mjs'
 import { resolveCatalogDefinition } from '../lib/assessments/catalog-locale.mjs'
 import { BRS_NATIVE_CATALOG, BRS_NATIVE_PINS } from '../data/assessments/brs-native-v1.mjs'
 import { NATIVE_COURSE_COMPLETION_CATALOG, NATIVE_COURSE_COMPLETION_PINS } from '../data/assessments/native-course-completion-v1.mjs'
@@ -168,13 +169,16 @@ test('research explorer does not unlock new questionnaire items; site displays c
   assert.doesNotMatch(reference,/download=\{.*item\.key|startable\s*:\s*true/i)
 })
 
-test('all 171 runnable methods fall into honest, non-clinical evidence-readiness groups',()=>{
+test('existing runnable methods and the NSW edition retain honest, non-clinical evidence-readiness groups',()=>{
   assert.equal(ASSESSMENT_EVIDENCE_GROUPS.length,5)
   const active=MONITORING_CATALOG.filter(item=>item.startable===true)
-  assert.equal(active.length,171)
+  const nsw=active.filter(item=>item.key===K10_NSW_CATALOG[0].key)
+  assert.deepEqual(nsw,K10_NSW_CATALOG)
+  assert.equal(assessmentValidity(nsw[0],{locale:'en'}).group,'published_source_pending')
+  assert.equal(active.length,171+nsw.length)
   const groups=active.map(item=>assessmentValidity(item,{locale:'en'}).group)
   assert.equal(groups.filter(group=>group==='reviewed_exact_edition').length,0)
-  assert.equal(groups.filter(group=>group==='published_source_pending').length,98)
+  assert.equal(groups.filter(group=>group==='published_source_pending').length,98+nsw.length)
   assert.equal(groups.filter(group=>group==='author_self_reflection').length,64)
   assert.equal(groups.filter(group=>group==='symbolic_typology').length,9)
   const audit=auditAssessmentCatalog(MONITORING_CATALOG,{locale:'ru'})
@@ -182,7 +186,7 @@ test('all 171 runnable methods fall into honest, non-clinical evidence-readiness
   assert.equal(audit.evidenceGroups.reviewed_exact_edition,0)
   assert.equal(audit.evidenceGroups.symbolic_typology,9)
   assert.equal(audit.evidenceGroups.author_self_reflection,64)
-  assert.equal(audit.evidenceGroups.published_source_pending,98)
+  assert.equal(audit.evidenceGroups.published_source_pending,98+nsw.length)
   assert.ok(audit.evidenceGroups.reference_only>=1)
   const bach=MONITORING_CATALOG.find(item=>item.key==='hh-bach-flower-profile')
   assert.equal(assessmentEvidenceGroup(bach),'symbolic_typology')

@@ -1,3 +1,4 @@
+import {K10_NSW_DEFINITIONS} from '../data/assessments/k10-nsw-four-weeks-v1.mjs'
 import {NATIVE_COURSE_COMPLETION_DEFINITIONS} from '../data/assessments/native-course-completion-v1.mjs'
 import {BRS_NATIVE_DEFINITIONS} from '../data/assessments/brs-native-v1.mjs'
 import {SELF_DISCOVERY_RU_COMPLETION_DEFINITIONS} from '../data/assessments/self-discovery-ru-completion-v1.mjs'
@@ -60,7 +61,12 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   assert.deepEqual(Object.fromEntries(newSourceInReports.map(def=>[def.key,dimensions(def)])),{
     brs:1,'bscs-13':1,'csi-4':1,'ders-16':6,'flourishing-scale':1,'psy-flex-6':1,'pvq-21':10,swls:1,'three-item-loneliness':1,'vq-10':2,
   })
-  const addedDimensions = [...releaseLocalizedInReports,...newSourceInReports].reduce((sum,def)=>sum+dimensions(def),0)
+  const nswIds=new Set(K10_NSW_DEFINITIONS.map(def=>def.id))
+  const nswInReports=runnable.filter(def=>nswIds.has(def.id))
+  assert.deepEqual(nswInReports.map(def=>[def.instrumentLocale,dimensions(def)]).sort(),[['en',1],['ru',1]])
+  const tipiRu=runnable.filter(d=>d.key==='tipi-10'&&d.instrumentLocale==='ru')
+  assert.deepEqual(tipiRu.map(d=>[d.id,dimensions(d)]),[['78154a2c-4192-48d0-867e-02255baef3b6',5]])
+  const addedDimensions = [...releaseLocalizedInReports,...newSourceInReports,...nswInReports,...tipiRu].reduce((sum,def)=>sum+dimensions(def),0)
   assert.equal(localized.length, 50)
   const localizedDimensions = localized.reduce((sum, def) => sum + (def.scoring?.dimensions?.length ?? def.factors?.length ?? def.questions.length), 0)
   assert.equal(localizedDimensions, 72)
