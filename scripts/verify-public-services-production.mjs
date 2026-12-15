@@ -495,7 +495,12 @@ try {
       const submit = form.locator('button[type="submit"]');
       const hint = page.locator("[data-shamanic-hint]");
       await expect(hint).toBeHidden();
+      await expect.poll(
+        () => question.evaluate(input => typeof Object.getOwnPropertyDescriptor(input, "value")?.set === "function"),
+        { timeout: 30000, message: "Shamanica question must hydrate before entering text" },
+      ).toBe(true);
       await question.fill(questions[locale]);
+      await expect(submit).toBeEnabled();
       await submit.click();
       await expect(hint).toBeVisible();
       await expect(hint).toContainText(/\S/);
