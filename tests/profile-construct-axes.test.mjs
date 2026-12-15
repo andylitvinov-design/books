@@ -330,8 +330,8 @@ test('collapsed topic preview preserves all distinct real facets before duplicat
   const builder = readFileSync(new URL('../components/personality-profiles-builder.tsx', import.meta.url), 'utf8')
   // The legacy helper still covers all source facets for audit use, but the
   // simple wizard now presents one topic axis, never source-scale variants.
-  const topics = builder.slice(builder.indexOf('{step === 2 && <section'),
-    builder.indexOf('{step === 3 && <section'))
+  const topics = builder.slice(builder.indexOf('id={"profile-inline-stage-2"}'),
+    builder.indexOf('id={"profile-inline-stage-3"}'))
   assert.doesNotMatch(topics, /previewProfileScales|data-profile-source-scale/)
   assert.match(topics, /group\.researchAxes\.map\(axis => <label/)
   assert.match(topics, /data-profile-research-axis=\{axis\.id\}/)
@@ -342,8 +342,9 @@ test('collapsed topic preview preserves all distinct real facets before duplicat
 // This deliberately excludes React rendering, authentication, network and scores.
 const wizardScriptCache = new Map()
 function actualWizardLogic(names, functions, context) {
+  const fixture = { inline: false, ...context }
   const cacheKey = [...names, '|', ...functions].join(',')
-  if (wizardScriptCache.has(cacheKey)) return runInNewContext(wizardScriptCache.get(cacheKey), context, { timeout: 1000 })
+  if (wizardScriptCache.has(cacheKey)) return runInNewContext(wizardScriptCache.get(cacheKey), fixture, { timeout: 1000 })
   const ts = createRequire(import.meta.url)('typescript')
   const raw = readFileSync(new URL('../components/personality-profiles-builder.tsx', import.meta.url), 'utf8')
   const source = ts.createSourceFile('profile.tsx', raw, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
@@ -364,7 +365,7 @@ function actualWizardLogic(names, functions, context) {
     '\nreturn {' + [...names, ...functions].join(',') + '};\n})()',
   { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText
   wizardScriptCache.set(cacheKey, script)
-  return runInNewContext(script, context, { timeout: 1000 })
+  return runInNewContext(script, fixture, { timeout: 1000 })
 }
 
 test('actual 3-kind finder preserves chosen-scope safety, stable cards and a mixed 12-test cap', () => {
@@ -482,6 +483,14 @@ test('actual upstream handlers clear only dependent drafts and unchanged back/fo
     current.handlers[handler]('outside-chosen-scope')
     assert.deepEqual(current.state.selectedKeys, initial.selectedKeys, 'invalid source choice must be a no-op')
     assert.equal(current.state.batterySignature, 'a::f')
+  }
+  for (const [handler, key, visibleStep] of [
+    ['toggleFocus', 'goal', 0], ['toggleResearchAxis', 'goal::motivation', 1], ['toggleScale', 'a::f', 2],
+  ]) {
+    current = setup({ inline: true, step: 4 })
+    current.handlers[handler](key)
+    assert.equal(current.state.step, visibleStep, handler)
+    assert.deepEqual(current.state.selectedKeys, [], handler)
   }
   const scope = actualWizardLogic(['visibleAreas', 'visibleScaleGroups', 'activeAreas', 'scaleGroups'], [], {
     tests: guest, focuses: ['goal'], selectedResearchIds: ['goal::motivation'],
