@@ -73,3 +73,17 @@ test('profile chat uses a document link to the same coach, independent of the se
   for(const key of ['express','goalCourse','clarityDay','courseRunId','greetingProgram','greetingTopic','chatDraft'])assert.equal(url.searchParams.has(key),false)
  }
 })
+
+test('written chat has an editable entry composer and a single real active composer with suggestions above',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+ const host=read('components/my-coach-live-dialogue.jsx'),css=read('components/my-coach-live-dialogue.module.css'),assist=read('components/my-coach-written-chat-assist.jsx'),telegram=read('components/coach-chat-telegram.jsx')
+ assert.match(host,/resumeList\.items\.length===1\?\(writtenChatEntry\?null:<button/)
+ assert.match(host,/data-coach-chat-footer="entry"[\s\S]*?<MyCoachWrittenChatAssist[\s\S]*?data-coach-entry-composer[\s\S]*?restorePrivateDraft\(resumeList\.items\[0\]\)[\s\S]*?data-coach-entry-message/)
+ assert.match(host,/setDraft\(previous=>writtenChatEntry&&ordinaryVoice&&item\.id===exactChannelDraftId/)
+ assert.match(host,/data-coach-chat-footer="active"[\s\S]*?<MyCoachWrittenChatAssist[\s\S]*?\{messageComposer\}/)
+ assert.match(host,/data-coach-chat-active-composer=\{writtenChatEntry\?'true':undefined\}/)
+ assert.match(host,/if\(writtenChatEntry\)\{\s*if\(!writtenChannelReady\)/)
+ assert.match(assist,/aria-expanded=\{enabled\}/)
+ assert.match(telegram,/Continue chat in Telegram/)
+ assert.match(css,/writtenChatFooter\{[^}]*position:sticky;bottom:0/)
+})
