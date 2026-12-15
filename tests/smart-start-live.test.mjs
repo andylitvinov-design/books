@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {EventEmitter} from 'node:events'
 import {smartStartLiveDirector,smartStartEntry} from '../lib/coaching/smart-start-live.mjs'
-import {smartStartCatalog,smartStartSuggestion} from '../lib/coaching/smart-start-guide.mjs'
-import {SMART_START_DESCRIPTOR as scenario} from '../lib/coaching/scenario-modules/smart-start.mjs'
+import {smartStartCatalog,smartStartOpeningProfile,smartStartIntroduction,smartStartSuggestion} from '../lib/coaching/smart-start-guide.mjs'
+import {SMART_START_DESCRIPTOR as scenario,smartStartCopy} from '../lib/coaching/scenario-modules/smart-start.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {prepareDirectCoachRecovery,confirmDirectCoachRecovery} from '../lib/coaching/coach-session-recovery.mjs'
@@ -41,6 +41,10 @@ test('every eligible coach receives the actual localized tree and only open card
   const {setup,handle}=smartStartLiveDirector(select(),model)
   const prompt=setup.systemInstruction.parts[0].text
   assert.equal(inspectCoachLivePrompt(prompt).sectionCount,9)
+  const profile=smartStartOpeningProfile(locale,id)
+  assert.ok(profile.name&&profile.approach,id+' '+locale)
+  assert.ok(prompt.includes('PUBLIC COACH PROFILE FOR INTRODUCTION:')&&prompt.includes(profile.name)&&prompt.includes(profile.approach))
+  assert.ok(prompt.includes('then ask exactly: '+smartStartCopy(locale).intent)&&prompt.includes('Do not repeat the introduction on later turns'))
   assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,lockedCoachSessionVoice(id,locale))
   assert.equal(setup.inputAudioTranscription,undefined)
   assert.equal(setup.outputAudioTranscription,undefined)
@@ -73,6 +77,16 @@ test('every eligible coach receives the actual localized tree and only open card
    assert.equal(smartStartSuggestion([choice,choice],key),null)
   }
  }
+})
+test('every registered public coach has a localized, friendly written introduction matching the Live profile',()=>{
+ for(const locale of ['ru','en','es'])for(const id of PUBLIC_COACH_PERSONA_IDS){
+  const profile=smartStartOpeningProfile(locale,id),intro=smartStartIntroduction(locale,id)
+  assert.ok(profile.name&&profile.approach,id+' '+locale)
+  assert.ok(intro.startsWith(smartStartCopy(locale).welcome))
+  assert.ok(intro.includes(profile.name)&&intro.includes(profile.approach))
+  assert.ok(!intro.includes(smartStartCopy(locale).intent))
+ }
+ assert.notEqual(smartStartIntroduction('ru','mira'),smartStartIntroduction('ru','caesar'))
 })
 for(const timeout of [false,true])test('browser → authenticated relay → simulated Gemini → corrected choice → verified '+(timeout?'timeout':'stop')+' before independent course',async()=>{
  const {entry,auth}=fixture()
