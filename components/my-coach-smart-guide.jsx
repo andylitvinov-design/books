@@ -1,5 +1,5 @@
 'use client'
-import {forwardRef,useEffect,useId,useImperativeHandle,useLayoutEffect,useRef,useState} from 'react'
+import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
 import {X,Lightbulb} from 'lucide-react'
 import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recovery-client.mjs'
@@ -18,7 +18,7 @@ const labels={
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
-export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,renderSession,wave},ref){
+export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,renderSession,wave}){
  const w=smartGuideLabels(lang),notice=useId(),voice=mode==='voice'
  const [consent,setConsent]=useState(false),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
  const [pending,setPending]=useState(false),[problem,setProblem]=useState(''),[suggestion,setSuggestion]=useState(null)
@@ -43,7 +43,6 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
   if(!consent)flushSync(()=>setConsent(true))
   return speech.current.startSession()===true
  }
- useImperativeHandle(ref,()=>({start}))
  const [recovery]=useState(()=>createCoachDirectRecoveryClient(()=>accountId))
  const scope={personaId,courseSessionId:scenario.id,courseScenarioVersion:scenario.release}
  // The UI may only narrow the public catalogue. No run identifiers,
@@ -171,4 +170,4 @@ export default forwardRef(function MyCoachSmartGuide({accountId,personaId,lang,m
   </>}
  </aside>
  return renderSession({microphone,timer,overlay,closing,connecting:speaking&&!deadlineAt,onSelect:reviewChoice,onChat:()=>{setChat(true);setHidden(false)}})
-})
+}

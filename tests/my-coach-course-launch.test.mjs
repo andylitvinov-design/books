@@ -396,7 +396,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
  assert.match(greeting,/<span>\{guidedSelected\?guidedActionLabel:writtenIntake\?'Escribir':quickActionLabel\}<\/span>/)
  // The default opens the Smart Start voice session screen; no other service is launched.
  let opened=0
- const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},smartStartVoiceAllowed:false,openSmartStart:(trusted,startVoice)=>{assert.equal(trusted,true);assert.equal(startVoice,false);opened++},openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
+ const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},openSmartStart:(...args)=>{assert.deepEqual(args,[true]);opened++},openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
  const run=Function(...Object.keys(scope),actual+'\nreturn startQuickFormat')(...Object.values(scope))
  run(false);assert.equal(opened,0);run(true);assert.equal(opened,1)
  const guided='/ru/my-coach/programs/new-year-dream-session?coach=mira',navigations=[]
