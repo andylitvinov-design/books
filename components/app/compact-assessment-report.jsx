@@ -309,7 +309,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
           <strong>{ru ? 'В каких особенностях это проявляется:' : 'How this trait may appear:'}</strong> {conciseMeaning}
         </p>}
         <details className={styles.rangeDescriptions} data-score-range-descriptions open={section.recommendedReview || section.bandBasis === 'screening' || undefined}>
-          <summary className={styles.rangeToggle}>{copy.ranges}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <summary className={styles.rangeToggle}>{copy.ranges}</summary>
         <div className={styles.rangeHeader}>
           <h5>{rangeReading.rangeTitle}</h5>
           <span>{ru ? 'Ваш уровень выделен' : 'Your range is highlighted'}</span>
