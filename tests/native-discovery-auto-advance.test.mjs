@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {wellbeingAnswerTransition, safety} from '../lib/app/wellbeing-golden.mjs'
+import { PERSONALITY_ASSESSMENT_V13_MODULES } from '../lib/app/personality-assessment-v13.mjs'
 const steps=[{kind:'intro'},...Array.from({length:9},(_,i)=>({kind:'question',stage:0,i})),{kind:'impact'},{kind:'intro'},...Array.from({length:7},(_,i)=>({kind:'question',stage:1,i})),{kind:'who'}]
 const fresh=()=>[Array(9).fill(null),Array(7).fill(null)]
 test('one answer advances PHQ and GAD, records the exact value and does not mutate prior answers',()=>{
@@ -60,8 +61,7 @@ test('canonical guided Discovery saves answer and next cursor atomically, retain
 
 test('V13 professional lesson inventory preserves all 31 canonical slots and never treats missing tests as measured',()=>{
  const player=readFileSync(new URL('../components/app/personality-v13-lesson-player.jsx',import.meta.url),'utf8')
- const curriculum=readFileSync(new URL('../lib/app/personality-assessment-v13.mjs',import.meta.url),'utf8')
- const modules=JSON.parse(curriculum.slice(curriculum.indexOf('['),curriculum.lastIndexOf('\n]')+2))
+ const modules=PERSONALITY_ASSESSMENT_V13_MODULES
  const lessons=modules.flatMap(m=>m.lessons)
  assert.equal(modules.length,4);assert.equal(lessons.length,16)
  assert.equal(lessons.flatMap(l=>l.tests).length,31)

@@ -17,7 +17,7 @@ test('four complete real measures have verifiable provenance, valid ranges and n
   assert.equal(PROFESSIONAL_BATTERY_2026_DEFINITIONS.length, 4)
   assert.equal(PROFESSIONAL_BATTERY_2026_CATALOG.length, 4)
   assert.equal(new Set(PROFESSIONAL_BATTERY_2026_CATALOG.map(x => x.key)).size, 4)
-  assert.equal(MONITORING_CATALOG.filter(x => x.startable).length, 152)
+  assert.ok(PROFESSIONAL_BATTERY_2026_CATALOG.every(item => MONITORING_CATALOG.some(current => current.key === item.key && current.startable)))
   for (const item of PROFESSIONAL_BATTERY_2026_CATALOG) {
     const d = getAssessmentDefinition(item.key, 'v1', 'en')
     const { contentHash, ...body } = d
@@ -102,10 +102,15 @@ test('clinical scales have source attribution and appropriate automatic-battery 
   assert.match(component, /Source and methodology/)
   assert.match(component, /def\.source\.citation/)
   assert.match(component, /Over the past (?:two|2) weeks/)
-  const researched = ['ders-16','wemwbs-14','swemwbs-7','bdi-ii','bai-21','maas-15','tas-20','panas-20','gse-10','spane-12']
+  const researched = ['ders-16','wemwbs-14','swemwbs-7','bdi-ii','bai-21','maas-15','tas-20','panas-20','spane-12']
   for (const key of researched) {
     const instrument = entries.find(entry => entry.key === key)
     assert.ok(instrument && instrument.source === 'research' && !instrument.selectable, key)
     assert.equal(instrument.definition, null, key)
   }
+  // GSE now has its own source-reviewed form but remains outside automatic guest batteries.
+  const gse=entries.find(entry=>entry.key==='gse-10')
+  assert.equal(gse.selectable,false)
+  assert.equal(gse.guestEligible,false)
+  assert.equal(gse.explicitOptIn,true)
 })

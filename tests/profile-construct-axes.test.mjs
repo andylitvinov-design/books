@@ -1,3 +1,10 @@
+import { randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { validateTestPlanInput } from '../lib/app/test-plans.js'
+import { getAssessmentDefinition } from '../lib/assessments/definitions.js'
+import {COURSE_COMPLETION_KEYS,assertCourseCompletionCatalog} from './helpers/assessment-course-completion-fixtures.mjs'
+import {MONITORING_CATALOG} from '../data/assessments/catalog.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
@@ -273,6 +280,33 @@ test('sensitive and reference-only measures never become new public source score
   }
 })
 
+test('free MSPSS remains account-only in discovery, test plans, and direct guest runs', () => {
+  const item = MONITORING_CATALOG.find(row=>row.key==='mspss')
+  assert.ok(item.startable && item.free)
+  assert.equal(item.access,'account')
+  assert.equal(item.guestEligible,false)
+  const en=getAssessmentDefinition('mspss','v1','en')
+  const ru=getAssessmentDefinition('mspss','v1','ru')
+  for(const [locale,definition] of [['en',en],['ru',ru]]){
+    const localizedAssessmentIds=[ru.id]
+    const account=buildExplorerEntries({locale,audience:'account',localizedAssessmentIds}).find(row=>row.key==='mspss')
+    const guest=buildExplorerEntries({locale,audience:'guest',localizedAssessmentIds}).find(row=>row.key==='mspss')
+    assert.ok(account.selectable)
+    assert.equal(account.definition.id,definition.id)
+    assert.equal(guest.selectable,false)
+    const input={definitionKey:'mspss',definitionVersion:'v1',instrumentLocale:locale}
+    const testPlan={items:[input],operationId:randomUUID()}
+    assert.deepEqual(validateTestPlanInput(testPlan,{audience:'account'}).definitionIds,[definition.id])
+    assert.throws(()=>validateTestPlanInput(testPlan,{audience:'guest'}),/GUEST_TEST_UNAVAILABLE/)
+  }
+  // This suite also runs without react-server in public-collections CI. Exercise
+  // the real repository inside a server-mode child rather than disabling its guard.
+  execFileSync(process.execPath, [
+    '--conditions=react-server',
+    fileURLToPath(new URL('./helpers/assert-mspss-guest-denied.mjs', import.meta.url)),
+  ], { stdio:'pipe' })
+})
+
 test('all 73 author-owned EN/RU families have an item-level qualified-review queue, never fake validation', () => {
   const report = auditProfileConstructLinks()
   const review = buildAuthorAxisReview(report)
@@ -280,8 +314,18 @@ test('all 73 author-owned EN/RU families have an item-level qualified-review que
   // GSE replaces its research reference, BFAS adds one catalogue key.
   // CES-D-10 adds a catalogue entry. Starting it requires registration evidence.
   // The public starter and author-owned independent-review counts stay unchanged.
-  assert.equal(report.counts.catalogue, 305)
+  assertCourseCompletionCatalog(MONITORING_CATALOG)
+  const released = accountEntries.filter(entry=>COURSE_COMPLETION_KEYS.includes(entry.key))
+  assert.deepEqual(released.map(entry=>entry.key).sort(),COURSE_COMPLETION_KEYS)
+  assert.ok(released.every(entry=>entry.startable&&!entry.selectable&&!entry.definition))
+  // Six genuinely new catalogue keys; four replace already indexed references.
+  const nsw=accountEntries.filter(entry=>entry.key==='k10-nsw-4w')
+  assert.equal(nsw.length,1)
+  assert.ok(nsw[0].startable&&!nsw[0].selectable&&!nsw[0].definition)
+  assert.ok(!report.guestLinks.some(link=>link.key==='k10-nsw-4w'))
+  assert.equal(report.counts.catalogue, 305+6+nsw.length)
   assert.equal(report.counts.scoredAccount, 157)
+  assert.ok(!report.guestLinks.some(link=>link.key==='mspss'), 'MSPSS is account-only; free does not mean guest access')
   assert.equal(report.counts.scoredGuest, 43)
   assert.equal(report.counts.authorMethodsAwaitingIndependentReview, 73)
   assert.equal(report.emptyResearchFacets.length, 0)

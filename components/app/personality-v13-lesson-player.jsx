@@ -63,8 +63,9 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const savedExternal=entry=>{onWhoSaved(entry);setSelectedSlotId(null)}
  const renderExternal=(slot,onSkip)=><div key={slot.slotId}>{slot.definitionKey==='who-5'?<><V13WhoResult locale={locale} owner={owner} entries={journalEntries} onSaved={onSkip?savedExternal:onWhoSaved}/>{onSkip&&<button type="button" className={styles.secondary} onClick={onSkip}>{externalCopy.skip}</button>}</>:<V13ExternalResult slot={slot} locale={locale} owner={owner} entries={journalEntries} onSaved={onSkip?savedExternal:onWhoSaved} onSkip={onSkip}/>}</div>
  const pin=next?v13LaunchPin(next.pins,locale,next.slot.slotId,pending,next.record):null
+ const applicabilityNotice=next&&pin?entries[pin.locale]?.find(entry=>entry.key===next.slot.definitionKey)?.catalog?.applicabilityNotice:null
  const resuming=Boolean(pin&&next.record?.startedDefinitionIds?.includes(pin.id))
- const canDefer=Boolean(resuming&&(next.slot.tier==='B'||next.record.measured?.length||next.record.history?.length))
+ const canDefer=Boolean(applicabilityNotice||resuming&&(next.slot.tier==='B'||next.record.measured?.length||next.record.history?.length))
  const foreign=v13ForeignPin(pin,locale)
  const languageNotice=(candidate,pins)=>v13ForeignPin(candidate,locale)?(pins.some(p=>p.locale===locale)?languageCopy.retry:languageCopy.missing):null
  const skipForeign=()=>{if((foreign||canDefer)&&!busy&&!pending){setSkipped(old=>[...new Set([...old,next.slot.slotId])]);setSelectedSlotId(null)}}
@@ -141,6 +142,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
    <h1>{next.slot.scales[locale]||next.slot.scales.en}</h1>
    <p className={styles.testIntroMethod}>{next.slot.name}</p>
    <p className={styles.testIntroDescription}>{next.slot.definitionKey==='ipip-via-r-zest-4'?intro.zest:intro.intro}</p>
+   {applicabilityNotice&&<p data-assessment-applicability>{applicabilityNotice[locale]||applicabilityNotice.en}</p>}
    <div className={styles.testIntroMeta}><span><ListChecks size={17} aria-hidden="true"/>{next.slot.expectedQuestionCount} {t.questions}</span><span><Clock3 size={17} aria-hidden="true"/>{next.slot.min}–{next.slot.max} {t.min}</span>{pin&&<span><Globe2 size={17} aria-hidden="true"/>{intro.language}: {instrumentLanguage[pin.locale]||pin.locale.toUpperCase()}</span>}{pin?.translationVersion.includes('unvalidated')&&<AssessmentTranslationNote key={pin.id} locale={locale} languageNote={intro.unvalidated}/>}</div>
    {foreign&&<p data-v13-language-fallback role="status">{languageNotice(pin,next.pins)}</p>}
    {(foreign||canDefer)&&!pending&&<button type="button" className={styles.secondary} disabled={busy} onClick={skipForeign}>{languageCopy.skip}</button>}

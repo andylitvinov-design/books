@@ -18,8 +18,10 @@ test('V13.1 preserves 4 modules, 16 lessons and 31 distinct slots',()=>{
   assert.ok(modules.every(m=>m.lessons.length===4))
   assert.equal(slots.length,31)
   assert.equal(new Set(slots.map(s=>s.slotId)).size,31)
-  // Preserve the original registry and the subsequently pinned GSE edition separately.
-  const original=slots.filter(s=>s.definitionKey!=='gse-10')
+  // Preserve the original registry and the subsequently pinned GSE/BRS editions separately.
+  const originalKeys=['phq-9','gad-7','k6','cbi-personal','erq','ipip-attending-to-emotions-10','brief-maia-2','cdc-hrqol-4','mspss','ipip-empathic-concern-10','ipip-responsive-distress-10','ipip-ipc-32','rses-10','scs-sf','mini-ipip-20','ipip-locus-of-control-internality-10','ipip-aspect-industriousness-10','ipip-optimism-10','cfpb-financial-wellbeing-5']
+  const original=slots.filter(s=>originalKeys.includes(s.definitionKey))
+  assert.deepEqual(original.map(s=>s.definitionKey),originalKeys)
   assert.equal(original.filter(s=>s.pins.length).length,19)
   assert.equal(original.flatMap(s=>s.pins).length,20)
   assert.equal(original.flatMap(s=>s.pins).reduce((n,p)=>n+p.questionCount,0),226)
@@ -46,7 +48,9 @@ test('all pinned source forms have exact registered questions and valid response
 test('missing instruments, locale fallback, altered rows and altered questions fail closed',()=>{
   const s=slots.find(s=>s.definitionKey==='phq-9'),p=s.pins[0],r=dbRow(s,p)
   assert.throws(()=>resolveV13Reference(s.slotId,'es',r),/INSTRUMENT_LOCALE_NOT_REGISTERED/)
-  assert.throws(()=>resolveV13Reference('v13.1-l02:brs','en',r),/INSTRUMENT_LOCALE_NOT_REGISTERED/)
+  const unavailable=slots.find(slot=>!slot.pins.length)
+  assert.ok(unavailable)
+  assert.throws(()=>resolveV13Reference(unavailable.slotId,'en',r),/INSTRUMENT_LOCALE_NOT_REGISTERED/)
   assert.throws(()=>resolveV13Reference(s.slotId,p.locale,{...r,status:'retired'}),/COURSE_REGISTRY_VERSION_MISMATCH/)
   assert.throws(()=>resolveV13Reference(s.slotId,p.locale,{...r,content_hash:'changed'}),/COURSE_REGISTRY_VERSION_MISMATCH/)
   assert.throws(()=>resolveV13Reference(s.slotId,p.locale,{...r,questions:r.questions.slice(1)}),/COURSE_QUESTION_BANK_MISMATCH/)

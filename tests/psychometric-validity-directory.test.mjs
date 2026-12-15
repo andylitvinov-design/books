@@ -1,3 +1,7 @@
+import {K10_NSW_CATALOG} from '../data/assessments/k10-nsw-four-weeks-v1.mjs'
+import { resolveCatalogDefinition } from '../lib/assessments/catalog-locale.mjs'
+import { BRS_NATIVE_CATALOG, BRS_NATIVE_PINS } from '../data/assessments/brs-native-v1.mjs'
+import { NATIVE_COURSE_COMPLETION_CATALOG, NATIVE_COURSE_COMPLETION_PINS } from '../data/assessments/native-course-completion-v1.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
@@ -165,13 +169,16 @@ test('research explorer does not unlock new questionnaire items; site displays c
   assert.doesNotMatch(reference,/download=\{.*item\.key|startable\s*:\s*true/i)
 })
 
-test('all 161 runnable methods fall into honest, non-clinical evidence-readiness groups',()=>{
+test('existing runnable methods and the NSW edition retain honest, non-clinical evidence-readiness groups',()=>{
   assert.equal(ASSESSMENT_EVIDENCE_GROUPS.length,5)
   const active=MONITORING_CATALOG.filter(item=>item.startable===true)
-  assert.equal(active.length,161)
+  const nsw=active.filter(item=>item.key===K10_NSW_CATALOG[0].key)
+  assert.deepEqual(nsw,K10_NSW_CATALOG)
+  assert.equal(assessmentValidity(nsw[0],{locale:'en'}).group,'published_source_pending')
+  assert.equal(active.length,171+nsw.length)
   const groups=active.map(item=>assessmentValidity(item,{locale:'en'}).group)
   assert.equal(groups.filter(group=>group==='reviewed_exact_edition').length,0)
-  assert.equal(groups.filter(group=>group==='published_source_pending').length,88)
+  assert.equal(groups.filter(group=>group==='published_source_pending').length,98+nsw.length)
   assert.equal(groups.filter(group=>group==='author_self_reflection').length,64)
   assert.equal(groups.filter(group=>group==='symbolic_typology').length,9)
   const audit=auditAssessmentCatalog(MONITORING_CATALOG,{locale:'ru'})
@@ -179,11 +186,41 @@ test('all 161 runnable methods fall into honest, non-clinical evidence-readiness
   assert.equal(audit.evidenceGroups.reviewed_exact_edition,0)
   assert.equal(audit.evidenceGroups.symbolic_typology,9)
   assert.equal(audit.evidenceGroups.author_self_reflection,64)
-  assert.equal(audit.evidenceGroups.published_source_pending,88)
+  assert.equal(audit.evidenceGroups.published_source_pending,98+nsw.length)
   assert.ok(audit.evidenceGroups.reference_only>=1)
   const bach=MONITORING_CATALOG.find(item=>item.key==='hh-bach-flower-profile')
   assert.equal(assessmentEvidenceGroup(bach),'symbolic_typology')
   assert.equal(assessmentEvidenceGroup({...bach,startable:false}),'reference_only')
+})
+
+test('course completion admits only the ten source-reviewed methods through exact account registry pins',()=>{
+  const expected=['brs','bscs-13','csi-4','ders-16','flourishing-scale','psy-flex-6','pvq-21','swls','three-item-loneliness','vq-10']
+  const cards=[...BRS_NATIVE_CATALOG,...NATIVE_COURSE_COMPLETION_CATALOG]
+  const pins={...NATIVE_COURSE_COMPLETION_PINS,brs:BRS_NATIVE_PINS}
+  assert.deepEqual(cards.map(c=>c.key).sort(),expected)
+  assert.deepEqual(Object.keys(pins).sort(),expected)
+  for(const key of expected){
+    const matches=MONITORING_CATALOG.filter(c=>c.key===key&&c.startable)
+    assert.equal(matches.length,1,key)
+    const card=matches[0]
+    assert.equal(card.rightsStatus,'cleared',key)
+    assert.equal(card.registrationRequired,true,key)
+    assert.equal(card.guestEligible,false,key)
+    assert.equal(assessmentValidity(card,{locale:'en'}).group,'published_source_pending',key)
+    const registeredIds=Object.values(pins[key]).map(pin=>pin.id)
+    assert.equal(resolveCatalogDefinition(card,'en',{audience:'guest',localizedAssessmentIds:registeredIds}),null,key)
+    assert.equal(resolveCatalogDefinition(card,'en',{audience:'account',localizedAssessmentIds:[]}),null,key)
+    for(const locale of key==='brs'?['en','ru','es']:['en','ru']){
+      const def=resolveCatalogDefinition(card,locale,{audience:'account',localizedAssessmentIds:registeredIds})
+      assert.ok(def,key+' '+locale)
+      assert.equal(def.instrumentLocale,locale,key)
+      assert.equal(def.id,pins[key][locale].id,key)
+      assert.equal(def.contentHash,pins[key][locale].contentHash,key)
+    }
+  }
+  for(const key of ['who-5','ecr-rs','iri-28','icq-15','sccs-12','saps','bpnsfs-24','mlq','erq']){
+    assert.equal(Object.hasOwn(pins,key),false,key)
+  }
 })
 
 test('evidence-stage filter is source-bound and does not unlock unavailable references',()=>{
