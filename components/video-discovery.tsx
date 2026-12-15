@@ -1,5 +1,7 @@
 "use client";
 
+import {HolisticHouseBrand} from "./holistic-house-brand";
+
 import {ArrowLeft, BookOpen, Bookmark, Globe, Play, RotateCcw, Search, Settings, Sparkles} from "lucide-react";
 import {useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import Link from "next/link";
@@ -309,10 +311,10 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
       <header className={styles.mytubeHeader} data-mytube-header>
         {!embedded&&<Link className={styles.mytubeBack} href={"/"+locale+"/holistic-support/mandala"} prefetch={false}
           aria-label={navigation?.back||"Video Studio"}><ArrowLeft size={22} aria-hidden="true"/></Link>}
-        <div className={styles.mytubeBrand} aria-label={embedded?"MyVideo":"MyTube"}>
+        {embedded ? <div className={styles.mytubeBrand} aria-label="MyVideo">
           <span className={styles.mytubePlayMark}><Play size={16} fill="currentColor" aria-hidden="true"/></span>
-          <strong>{embedded?"MyVideo":"MyTube"}</strong>
-        </div>
+          <strong>MyVideo</strong>
+        </div> : <HolisticHouseBrand locale={locale} section="MYTUBE" dark />}
         <div className={styles.mytubeHeaderControls} data-mytube-toolbar>
           <label className={styles.mytubeLanguageSelect} data-mytube-language-control>
             <Globe size={18} aria-hidden="true"/>

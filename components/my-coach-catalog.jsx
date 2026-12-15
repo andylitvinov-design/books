@@ -1,4 +1,5 @@
 'use client'
+import { HolisticHouseBrand } from './holistic-house-brand'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
@@ -461,10 +462,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   return <main className={[styles.root,heroStyles.catalogRoot].join(' ')} data-my-coach-catalog lang={lang}>
     <div className={styles.frame}>
       <header className={[styles.brandHeader, heroStyles.stickyHeader].join(' ')}>
-        <Link href={'/' + lang + '/my-coach'} prefetch={false} className={styles.brand} aria-label="Holistic House">
-          <span className={styles.brandMark} aria-hidden="true" />
-          <span>Holistic House<sup>®</sup></span>
-        </Link>
+        <HolisticHouseBrand locale={lang} />
         <nav className={[styles.brandActions, heroStyles.brandControls].join(' ')} aria-label={hw.nav}>
           <label className={heroStyles.localePill}>
             <span aria-hidden="true">◎</span>
