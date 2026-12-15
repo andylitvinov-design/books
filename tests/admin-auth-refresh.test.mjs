@@ -11,6 +11,7 @@ import { coachVideoPilotPath, configuredCoachVideoOrigin } from '../lib/coaching
 import { ownerCaesarDialogueCsp } from '../lib/coaching/owner-caesar-video-csp.mjs'
 import { isExpressAnalysisDocument } from '../lib/coaching/express-analysis-document.mjs'
 import * as carmenDiariesMedia from '../lib/coaching/carmen-diaries-media.mjs'
+import * as coachPracticeMedia from '../lib/coaching/coach-practice-videos.mjs'
 
 function middlewareModule(refreshAdminAuth) {
   const source = readFileSync(new URL('../middleware.ts', import.meta.url), 'utf8')
@@ -24,6 +25,7 @@ function middlewareModule(refreshAdminAuth) {
     './lib/coaching/owner-caesar-video-csp.mjs': { ownerCaesarDialogueCsp },
     './lib/coaching/express-analysis-document.mjs': { isExpressAnalysisDocument },
     './lib/coaching/carmen-diaries-media.mjs': carmenDiariesMedia,
+    './lib/coaching/coach-practice-videos.mjs': coachPracticeMedia,
     // The public-only static router is inert on these protected auth paths.
     './lib/instant-home-policy.mjs': { instantHomeLocale: () => null },
   }
