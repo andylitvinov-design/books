@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {whoDraft,readWhoEntry,latestWhoEntry,whoFormUrl,whoScoreInterpretation} from '../lib/app/v13-who-external.mjs'
 const id='11111111-1111-4111-8111-111111111111',date='2026-12-07T12:00:00.000Z'
 test('WHO-5 external score range and canonical separation',()=>{
@@ -21,4 +22,12 @@ test('WHO-5 interprets every attainable WHO score and never invents severity ban
   }
  }
  for(const invalid of [null,undefined,'48',-4,49,50,51,101,NaN])assert.equal(whoScoreInterpretation(invalid,'ru'),null)
+})
+
+test('the entry screen tells users not to re-enter the converted WHO score',()=>{
+ const ui=readFileSync(new URL('../components/app/v13-who-result.jsx',import.meta.url),'utf8')
+ assert.match(ui,/до умножения на 4.*52 из 100, введите 13/)
+ assert.match(ui,/before multiplying by 4.*52 out of 100, enter 13/)
+ assert.match(ui,/antes de multiplicar por 4.*52 de 100, introduce 13/)
+ assert.equal(readWhoEntry({...whoDraft('13','ru',id,date,'UTC'),revision:1}).score,52)
 })
