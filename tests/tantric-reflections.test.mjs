@@ -1,3 +1,4 @@
+import {assertCourseCompletionCatalog} from './helpers/assessment-course-completion-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -67,8 +68,8 @@ test('six original EN/RU tantra questionnaires include the full 64-question port
    }
  }
  const coverage = interpretationRegistryCoverage(MONITORING_CATALOG)
- assert.equal(coverage.total, 161)
- assert.equal(coverage.registered, 161)
+ assert.equal(coverage.total, assertCourseCompletionCatalog(MONITORING_CATALOG))
+ assert.equal(coverage.registered, coverage.total)
  assert.deepEqual(coverage.uncovered, [])
  assert.deepEqual(coverage.obsolete, [])
 })

@@ -1824,6 +1824,7 @@ function TestPlanSummary({ locale, planId, results, onBack }) {
 
 
 function RunnerAnswerChoices({ definition, question, selected, onChoose, locale, disabled, oneTap = false }) {
+  const showResponseValues = definition.key !== 'asrs-6' && monitoringCatalogItem(definition.key)?.responseDisplay !== 'labels-only'
   const min = question.min ?? definition.answerScale?.min
   const max = question.max ?? definition.answerScale?.max
   const numericOneTap = oneTap && ['scale-select','day-count'].includes(question.inputType)
@@ -1866,7 +1867,7 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
           <button key={value} type="button" aria-pressed={selected === value}
             className={asrs6ChoiceClass(definition, question, value)}
             disabled={disabled} onClick={() => void onChoose(value)}>
-            {definition.key !== 'asrs-6' && <strong>{value}</strong>}
+            {showResponseValues && <strong>{value}</strong>}
             {anchors && <span lang={definition.instrumentLocale}>{anchors[value - min]}</span>}
             <Asrs6ChoiceMarker definition={definition} question={question} value={value} />
           </button>

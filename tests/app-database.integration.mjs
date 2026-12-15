@@ -1,4 +1,6 @@
 import { BACH_V2_DEFINITIONS } from '../data/assessments/bach-flower-v2.js'
+import {verifySelfDiscoveryRuCompletion} from './helpers/self-discovery-ru-completion-db.mjs'
+import {verifyNativeCourseCompletion} from './helpers/native-course-completion-db.mjs'
 import { HH_SPLIT_V2_DEFINITIONS } from '../data/assessments/hh-split-reflections-v2.js'
 import test, { before, after } from 'node:test'
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
@@ -145,6 +147,18 @@ before(async () => {
   }
 })
 after(closeDatabase)
+test('Self Discovery RU completion persists exact editions, private bilingual receipts and source integrity',async()=>{
+  await verifySelfDiscoveryRuCompletion(config,repo)
+})
+test('BRS native registration, real EN/RU/ES scoring, persisted results and owner isolation',async()=>{
+  const {verifyBrsNativeDatabase}=await import('./helpers/brs-native-db-cases.mjs')
+  const evidence=await verifyBrsNativeDatabase()
+  assert.deepEqual(evidence,{definitions:3,results:12,locales:['en','ru','es'],crossOwnerDenied:12,registration:'idempotent-exact',retiredSourceRejected:true})
+})
+
+test('Native course completion persists source editions, scores, encrypted receipts and private history',async()=>{
+  await verifyNativeCourseCompletion(config,repo)
+})
 test('new profile saves once, reloads settings and rejects a stale consent change from another tab', async () => {
   const id = randomUUID(), session = randomUUID(), user = actor(id, session)
   const db = await adminClient()
