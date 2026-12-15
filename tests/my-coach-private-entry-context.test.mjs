@@ -60,11 +60,12 @@ function simulateGreetingReads(){
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const start=ui.indexOf('  useEffect(()=>{\n    let active=true\n    const controller=new AbortController()')
   const nextEffect=ui.indexOf('\n  useEffect(',start+12)
-  const pending=[],timers=new Set(),states=[],ready=[],recoveryResets=[]
+  const pending=[],timers=new Set(),states=[],ready=[],recoveryResets=[],draftChanges=[]
   const owner={current:null},emotionReleaseRef={current:{sessionId:'old-visit'}},visualResets=[]
   let cleanup
   runInNewContext(ui.slice(start,nextEffect),{
-    AbortController,greetingIdentityAttempt:0,
+    AbortController,greetingIdentityAttempt:0,writtenChatEntry:true,
+    setDraft:value=>draftChanges.push(value),
     useEffect:startEffect=>{cleanup=startEffect()},
     setTimeout:callback=>{timers.add(callback);return callback},
     clearTimeout:callback=>timers.delete(callback),
@@ -79,7 +80,7 @@ function simulateGreetingReads(){
       pending.push({path,accountId,signal,resolve,reject})
     }),
   })
-  return {pending,timers,states,ready,owner,cleanup,recoveryResets,emotionReleaseRef,visualResets}
+  return {pending,timers,states,ready,owner,cleanup,recoveryResets,emotionReleaseRef,visualResets,draftChanges}
 }
 
 const ownerId='10000000-0000-4000-8000-000000000001'
@@ -92,6 +93,7 @@ test('an incomplete Cabinet registration never starts account memory or advertis
     await nextRead()
     assert.equal(state.pending.length,1)
     assert.equal(state.owner.current,null)
+    assert.deepEqual(state.draftChanges,[])
     assert.deepEqual(state.ready,[false])
     assert.equal(state.states.at(-1).status,'ready')
     assert.equal(state.timers.size,0)
@@ -130,6 +132,7 @@ test('greeting memory stops on account mismatch or unmount',async()=>{
   assert.equal(changed.owner.current,null)
   assert.deepEqual(changed.ready,[true,false])
   assert.deepEqual(changed.recoveryResets,[null,ownerId])
+  assert.deepEqual(changed.draftChanges,['',''])
   assert.equal(changed.states.at(-1).name,'')
   const closed=simulateGreetingReads()
   closed.cleanup()
