@@ -827,10 +827,11 @@ test('entry capability accepts only an explicit role on the same account and dis
 test('retry only rechecks metadata after an outage, but clears the old account before re-authentication',()=>{
  const source=load('components/my-coach-live-dialogue.jsx')
  const body=source.slice(source.indexOf('  function retryEntryAccess('),source.indexOf('  const [privateRecall,'))
- for(const failure of ['unavailable','login']){
+ for(const writtenChatEntry of [true,false])for(const failure of ['unavailable','login']){
   const calls=[],owner={current:'account'},turnsRef={current:[]}
   const retry=runInNewContext(body+'\nretryEntryAccess',{
    greetingAccepted:false,protocolStartedRef:{current:null},turnsRef,entryAccess:{failure},protocolOwnerRef:owner,
+   writtenChatEntry,setDraft:draft=>calls.push(['draft',draft]),
    setProtocolOwnerReady:ready=>calls.push(ready),setGeminiCapabilities:c=>calls.push(Object.keys(c).length),
    setNativeOwnerStatus:s=>calls.push(s),setEngineAttempt:fn=>calls.push('probe'+fn(0)),
    setGreetingIdentity:v=>calls.push(v.status),setGreetingIdentityAttempt:fn=>calls.push('identity'+fn(0)),
@@ -838,7 +839,7 @@ test('retry only rechecks metadata after an outage, but clears the old account b
   turnsRef.current.push({});retry();assert.deepEqual(calls,[])
   turnsRef.current=[];retry()
   assert.equal(owner.current,failure==='login'?null:'account')
-  assert.deepEqual(calls,failure==='login'?[false,null,0,'loading','identity1']:[null,'probe1'])
+  assert.deepEqual(calls,failure==='login'?[...(writtenChatEntry?[['draft','']]:[]),false,null,0,'loading','identity1']:[null,'probe1'])
  }
 })
 
