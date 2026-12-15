@@ -951,17 +951,23 @@ for (const browserType of browserTypes) {
           await reikiFilter.locator('button').filter({hasText:/^(Сбросить|Reset filters|Restablecer)$/}).click();
           // Apply must remain clickable even with the fixed bottom navigation.
           await reikiFilter.locator('[data-support-reiki-apply]').click();
-          assert.equal(await healing.locator('[data-support-reiki-panel="main"]').count(),1,
-            label+" apply action returns to the existing large photo");
+          const reikiMain=healing.locator('[data-support-reiki-panel="main"]');
+          await reikiMain.waitFor({state:"visible",timeout:8000});
+          assert.equal(await reikiMain.count(),1,label+" apply action returns to the existing large photo");
           await tab("media").click();
-          assert.equal(await healing.locator('[data-support-reiki-media]').count(),1,
+          const reikiMedia=healing.locator('[data-support-reiki-media]');
+          await reikiMedia.waitFor({state:"visible",timeout:8000});
+          assert.equal(await reikiMedia.count(),1,label+" one media panel opens");
+          assert.equal(await reikiMedia.locator('video, audio, iframe').count(),0,
             label+" media tab does not autoplay or invent a video");
           await tab("description").click();
-          assert.equal(await healing.locator('[data-support-reiki-panel="description"]').count(),1,
-            label+" original stage shows description");
+          const reikiDescription=healing.locator('[data-support-reiki-panel="description"]');
+          await reikiDescription.waitFor({state:"visible",timeout:8000});
+          assert.equal(await reikiDescription.count(),1,label+" original stage shows description");
           await tab("main").click();
-          assert.equal(await healing.locator('[data-support-reiki-main]').count(),1,
-            label+" original photo returns without a new panel");
+          const reikiPhoto=healing.locator('[data-support-reiki-main]');
+          await reikiPhoto.waitFor({state:"visible",timeout:8000});
+          assert.equal(await reikiPhoto.count(),1,label+" original photo returns without a new panel");
           await healing.locator('[data-support-reiki-focus="strength"]').click();
           await healing.locator('[data-support-reiki-unavailable]').waitFor({state:"visible"});
           assert.equal(await healing.locator('[data-support-master-request]').count(),0,
