@@ -228,6 +228,20 @@
 .card .lessonSafetyNotice{margin:0;color:#71442f;font-size:11px;line-height:1.4}
 @media(max-width:350px){.lessonResultsStats>div{gap:3px}.lessonResultsStats>div>svg{width:14px}.lessonResultCard{padding:7px}.lessonResultTitle{gap:5px}.lessonResultTitle strong{font-size:14px}.lessonResultIcon{width:26px;height:26px}.lessonResultTop{gap:5px}.lessonResultActions{gap:4px}.lessonResultDetails,.lessonResultAction{font-size:12px;padding:6px}}
 
+/* Completed compact tests alone: use the fixed viewport's full safe height. */
+@media(max-width:600px){
+ .frame[data-compact-course=true]:has([data-course-test-completion=true]){height:auto;max-height:none;padding-bottom:max(8px,env(safe-area-inset-bottom));}
+ .frame[data-compact-course=true]:has([data-course-test-completion=true]) .inner{gap:5px}
+ .frame[data-compact-course=true] .runner[data-course-test-completion=true]{padding:8px!important;gap:4px}
+ .runner[data-course-test-completion=true] .runnerBody{padding:2px;overflow-y:auto;overscroll-behavior:contain}
+ .runner[data-course-test-completion=true] [data-completion-safety]{margin:6px 0!important;line-height:1.25}
+ .runner[data-course-test-completion=true] [data-completion-details]{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:flex-start}
+ .runner[data-course-test-completion=true] [data-completion-details] :global(.hh-secondary){margin:2px 0!important;max-width:100%}
+ .runner[data-course-test-completion=true] [data-completion-details] :global(.hh-secondary[open]){flex-basis:100%}
+ .frame[data-compact-course=true]:has([data-course-test-completion=true]) .courseRunnerActions[data-completion-actions=true]{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+ .frame[data-compact-course=true]:has([data-course-test-completion=true]) .courseRunnerActions[data-completion-actions=true] .primary{grid-column:1/-1;grid-row:2}
+}
+
 /* Independent exercises share the actual assessment light question surface. */
 .frame[data-discovery-mobile-v2][data-content-tone=light] .card{background:var(--hh-light-surface,#fffcf7);border:1px solid #e9dfd1;box-shadow:none}
 .frame[data-discovery-mobile-v2][data-content-tone=light] .card h1{font:700 clamp(22px,6.2vw,28px)/1.2 system-ui,-apple-system,sans-serif;letter-spacing:-.02em;color:#392313;margin:4px 0 10px}

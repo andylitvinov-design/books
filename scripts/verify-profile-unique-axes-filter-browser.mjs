@@ -17,6 +17,35 @@ const titles = {
 }
 const manifest = []
 
+async function verifyInlineSupportProfile(page, locale, label) {
+  const url = origin + '/' + locale + '/holistic-support/mobile?view=tests'
+  const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 })
+  assert.equal(response?.status(), 200, label + ': Support Tests route')
+  const profiles = page.locator('[data-support-tool-hydrated="true"] [data-support-tests-panel] [data-support-course-profiles]')
+  const trigger = profiles.locator('[data-support-profile-test]')
+  const inline = profiles.locator('[data-support-profile-inline-tests]')
+  await trigger.waitFor({ state: 'visible', timeout: 30000 })
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+  await trigger.click()
+  await inline.waitFor({ state: 'visible' })
+  assert.equal(await inline.getAttribute('data-sector'), 'energy')
+  assert.equal(await inline.locator('[data-profile-focus="wellbeing"]').getAttribute('aria-pressed'), 'true')
+  await inline.locator('[data-profile-confirm-focus]').click()
+  await inline.locator('[data-profile-scale-selection-step]').waitFor({ state: 'visible' })
+  assert.equal(await inline.locator('[data-profile-focus-selection]').isVisible(), true)
+  await inline.locator('[data-profile-focus="relationships"]').click()
+  await inline.locator('[data-profile-scale-selection-step]').waitFor({ state: 'detached' })
+  await profiles.locator('[data-support-profile="money"]').click()
+  await inline.waitFor({ state: 'detached' })
+  await trigger.click()
+  await inline.waitFor({ state: 'visible' })
+  assert.equal(await inline.getAttribute('data-sector'), 'money')
+  assert.equal(await inline.locator('[data-profile-focus="work"]').getAttribute('aria-pressed'), 'true')
+  assert.equal(page.url(), url, label + ': inline selection keeps the existing route')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2),
+    label + ': inline profile has no horizontal overflow')
+}
+
 for (const browserType of [chromium, webkit]) {
   const browser = await browserType.launch({ headless: true })
   try {
@@ -116,9 +145,11 @@ for (const browserType of [chromium, webkit]) {
             await filter.scrollIntoViewIfNeeded()
             await page.screenshot({ path: out + '/' + label + '-tests.png', fullPage: true })
           }
+          const inlineSupport = width === 320
+          if (inlineSupport) await verifyInlineSupportProfile(page, locale, label)
           assert.deepEqual(errors, [], label + ': browser exceptions')
           manifest.push({ label, headings: headingTexts, recommended: mainKeys,
-            selected, geometry: positions, methods: 'anonymous real browser clicks, no private data' })
+            selected, inlineSupport, geometry: positions, methods: 'anonymous real browser clicks, no private data' })
         } catch (error) {
           await page.screenshot({ path: out + '/failure-' + label + '.png', fullPage: false }).catch(() => {})
           throw new Error(label + ': ' + error.message, { cause: error })
