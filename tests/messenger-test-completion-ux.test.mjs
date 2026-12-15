@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import ts from 'typescript'
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 const journey = read('components/app/messenger-test-journey.jsx')
@@ -30,5 +31,10 @@ test('completed view replaces extra question controls and transcript without los
   assert.match(journey, /guest\/runs\/['"] \+ run\.id \+ ['"]\/save/)
   assert.match(journey, /<Asrs6SourceNotice/)
   assert.match(journey, /\{t\.notDiagnostic\}/)
-  assert.doesNotMatch(journey, /localStorage|sessionStorage/)
+  const tokens = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.JSX, journey)
+  for (let token = tokens.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = tokens.scan()) {
+    if (token === ts.SyntaxKind.Identifier || token === ts.SyntaxKind.StringLiteral) {
+      assert.doesNotMatch(tokens.getTokenValue(), /^(localStorage|sessionStorage)$/)
+    }
+  }
 })
