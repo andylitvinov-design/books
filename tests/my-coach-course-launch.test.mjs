@@ -644,8 +644,11 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  assert.match(greeting.slice(quick,legacy),/id="hh-profile-live-voice-notice"[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  const approved=greeting.slice(quick,legacy)
  assert.doesNotMatch(greeting,/type="checkbox"|smartStartConsentKey/)
- assert.match(greeting.slice(name,quick),/smartStartSelected&&smartStartVoiceAllowed\?'hh-smart-start-entry-notice'/)
- assert.match(approved,/<p[^>]*id="hh-smart-start-entry-notice">\{smartGuideLabels\(lang\)\.portraitNotice\}<\/p>/)
+ assert.doesNotMatch(greeting.slice(name,quick),/hh-smart-start-entry-notice/)
+ assert.doesNotMatch(approved,/hh-smart-start-entry-notice|portraitNotice/)
+ const smartGuide=read('components/my-coach-smart-guide.jsx')
+ assert.doesNotMatch(smartGuide,/portraitNotice:/)
+ assert.match(smartGuide,/<p id=\{notice\}>\{w\.voiceNotice\}<\/p>/)
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)
@@ -846,6 +849,9 @@ test('immersive quick profile preserves the archived greeting and independent co
  assert.match(journey,/localStorage\.getItem\('hh-my-coach-favorites-v1'\)/)
  assert.match(css,/\.profileTalk\{border:1px solid #f7e1a0;background:#f7df9b/)
  assert.match(css,/\.profileRail button\{[^}]*width:44px;height:44px/)
+ assert.match(gate,/<\/div>\s*\{profilePresentation&&<div className=\{styles\.profileRail\} data-coach-profile-rail>/)
+ assert.match(css,/\.profileRail\{position:absolute;right:12px;top:44%;bottom:auto;z-index:3;/)
+ assert.match(css,/\.cinema\[data-coach-profile-v2='true'\]\[data-expanded='false'\] \.profileRail\{top:clamp\(220px,calc\(var\(--hh-coach-profile-height\) \* \.45\),390px\)/)
 })
 
 test('portrait feed accepts vertical and horizontal gestures while course presentations stay horizontal',()=>{
