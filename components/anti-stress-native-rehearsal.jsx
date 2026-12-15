@@ -344,7 +344,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const ownerSimliReceiptRun=ownerSimliEligible?active.current:null
  const showLiveVideo=ownerSimliEligible&&ownerSimliReceipt?.status==='live'
  const ownerSimliUnavailable=personaId==='caesar'&&portraitVisible&&ownerSimliPhaseAllowsVideo(phase)&&!ownerSimliEligible
- const listeningLabel=practiceQuiet?(practiceSilent?meditationSoundCopy.quiet:meditationSoundCopy.music)+(practicePauseSeconds===null?'':' · '+clock(practicePauseSeconds)):phase==='thinking'&&active.current?.practiceCueWatchdog?.isPending()?meditationSoundCopy.returning:phase==='thinking'?(ru?'Готовлю продолжение диалога…':'Preparing the conversation…'):phase==='listening'&&!micReady&&!micMuted?(ru?'Микрофон готовится…':'Microphone getting ready…'):t?.[phase]
+ const awaitingAudibleReply=phase==='listening'&&!micReady&&!micMuted&&Boolean(active.current?.inputGate?.coachPending||active.current?.inputGate?.userSpeech)
+ const replyLabel=({ru:'Коуч готовит ответ…',en:'Preparing a reply…',es:'Preparando una respuesta…'})[locale]
+ const listeningLabel=practiceQuiet?(practiceSilent?meditationSoundCopy.quiet:meditationSoundCopy.music)+(practicePauseSeconds===null?'':' · '+clock(practicePauseSeconds)):phase==='thinking'&&active.current?.practiceCueWatchdog?.isPending()?meditationSoundCopy.returning:phase==='thinking'?(ru?'Готовлю продолжение диалога…':'Preparing the conversation…'):awaitingAudibleReply?replyLabel:phase==='listening'&&!micReady&&!micMuted?({ru:'Микрофон готовится…',en:'Microphone getting ready…',es:'Preparando el micrófono…'})[locale]:t?.[phase]
  const continueLabel=ru?'Продолжить разговор':'Continue conversation'
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
  const busyLabel=ru?'У вас есть незавершённый разговор.':'You have an unfinished conversation.'
@@ -1192,7 +1194,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(r.turnDirector&&(packet.audio.length||packet.output)&&!r.turnDirector.mayOutput()){stop(r,'error','director');return}
     if(r.turnDirector&&packet.turnComplete&&r.turnDirector.awaitingHuman()){stop(r,'error','director');return}
     if(packet.audio.length||packet.output){if(r.inputGate.userSpeech)r.reviewCapture?.freeze();r.inputGate.beginCoachTurn(performance.now())}
-    if(packet.audio.length&&!packet.interrupted)r.inputGate.noteReplyProgress(performance.now())
     const suppressed=r.turnDirector?.suppressOutput()===true
     // Verification-only consent turn: never treat withheld audio or its
     // captions as a delivered question or play a premature exercise.
@@ -1221,7 +1222,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      }
      const invitation=resumeChoiceText(r.locale,r.personaId,navigationContext.allowContinue,false,r.pendingRecovery.previousCoachId??null)
      const rawAudio=!r.parked&&!suppressed?(human?rawNavigation?.audio??[]:packet.audio):[]
-     if(human&&rawAudio.length)r.inputGate.notePhaseZeroProgress(performance.now())
      r.phaseZeroSpeech??=createNativePhaseZeroSpeechGate()
      const verified=r.phaseZeroSpeech.filter({content:rawObserved,audio:rawAudio},{mode:human?'reply':r.recoveryAck?'ack':'invite',invitation,locale:r.locale,expectedAction:r.recoveryAction,select:selectFinal,blocked:r.parked||suppressed||rawNavigation?.rejected===true,now:Date.now()})
      const navigation=rawNavigation?{...rawNavigation,delivered:verified.delivered,played:rawNavigation.played,audio:verified.audio}:null
@@ -1230,6 +1230,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!r.parked&&!human&&!suppressed)for(const data of verified.audio){
       r.recoveryAck?.noteAudio()
       if(!r.player.append(data))throw Error()
+      if(!r.outputMuted)r.inputGate.noteReplyProgress(performance.now())
      }
      if(verified.cancelled||navigation?.rejected&&navigation.played){r.player.stop();r.inputGate.playbackEnd(performance.now());r.recoveryAck?.abort()}
      if(human&&!r.parked&&!suppressed)for(const data of navigation?.audio||[]){
@@ -1238,7 +1239,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       if(!r.semanticNavigationAck){r.semanticNavigationAck=createResumeAcknowledgement({startOnComplete:true});r.recoveryAck=r.semanticNavigationAck}
       r.semanticNavigationAck.noteAudio()
       if(!r.player.append(data))throw Error()
-      r.inputGate.notePhaseZeroProgress(performance.now())
+      if(!r.outputMuted){
+       r.inputGate.notePhaseZeroProgress(performance.now())
+       r.inputGate.noteReplyProgress(performance.now())
+      }
      }
      const observed=verified.content
      r.turnDirector?.observeInput(observed)
@@ -1287,7 +1291,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      r.replyDelayNotice=null
     }
     // Schedule approved audio before transcript, checkpoint and UI work.
-    if(!packet.interrupted&&!r.parked&&!suppressed)for(const data of reply.audio)if(!r.player.append(data))throw Error()
+    if(!packet.interrupted&&!r.parked&&!suppressed)for(const data of reply.audio){
+     if(!r.player.append(data))throw Error()
+     if(!r.outputMuted)r.inputGate.noteReplyProgress(performance.now())
+    }
     const observed=suppressed&&reply.content?{...reply.content,outputTranscription:undefined,modelTurn:undefined}:reply.content
     r.turnDirector?.observeInput(observed)
     if(observed?.interrupted===true)preserveFinalNativeInput(r)
@@ -2166,8 +2173,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   {choice&&(!ongoing||phase==='listening')&&<details className={styles.nativeSessionProgress} data-express-resume-choice={mini?true:undefined} data-native-resume-choice open>
     <summary>{choice.requiresEditionChoice?(ru?'Продолжить прежнюю версию или начать новую':'Continue the previous edition or start a new one'):(ru?'Фаза 0 · Продолжить или начать заново':'Phase 0 · Continue or start again')}</summary>
     <div className={styles.nativeProgressDetails}>
-     <p role="status" data-native-entry-awaiting-choice>{ru?'Текущая сессия ещё не началась. После вашего выбора начнётся заполнение текущих протоколов. Можно ответить голосом или выбрать действие ниже.':'The current session has not started. Your choice starts filling the current protocols. Reply by voice or select an action below.'}</p>
-      {choice.requiresEditionChoice&&<p>{ru?'Предыдущий диалог сохранён в другой версии сценария. Выберите действие до подключения голоса.':'Your previous conversation uses a different scenario edition. Choose before connecting voice.'}</p>}
+     <p role="status" data-native-entry-awaiting-choice>{choice.requiresEditionChoice?
+      (ru?'Прошлая сессия использует другую версию. Выберите, что открыть.':locale==='es'?'La sesión anterior usa otra versión. Elige cuál abrir.':'Your previous session uses a different edition. Choose which one to open.'):
+      (ru?'Можно сказать «продолжить» или «начать заново».':locale==='es'?'Puedes decir «continuar» o «empezar de nuevo».':'Say “continue” or “start again.”')}</p>
      <button type="button" data-express-resume-continue disabled={choice.remaining===0||ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'continue')}>{ru?'Продолжить сессию':'Continue session'}</button>
      <button type="button" data-express-resume-restart disabled={ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'restart')}>{ru?'Начать заново':'Start again'}</button>
     </div>

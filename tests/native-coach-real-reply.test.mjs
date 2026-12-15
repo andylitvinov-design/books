@@ -131,3 +131,29 @@ test('delivery review observes microphone-evidenced pairs and preserves reminder
  g.reset(18000)
  assert.deepEqual(g.deliveryFeedback().flags,[])
 })
+
+test('a finalized human answer still has a bounded coach reply deadline during low residual mic input',()=>{
+ const g=new NativeCoachInputGate()
+ g.noteSentFrame(.02,64,100)
+ g.reconcileInputCompletion({inputTranscription:{text:'Stressed',finished:true}},600)
+ assert.equal(g.completionEvidence.explicitFinalInput(),'Stressed')
+ for(let now=900;now<8200;now+=300)g.noteSentFrame(.007,64,now)
+ assert.equal(g.stalledReply(8100),'recover')
+})
+
+test('only playback-bound PCM renews native reply progress; deliberate quiet remains separate',()=>{
+ const src=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(src,/if\(packet\.audio\.length&&!packet\.interrupted\)r\.inputGate\.noteReplyProgress/)
+ assert.doesNotMatch(src,/if\(human&&rawAudio\.length\)r\.inputGate\.notePhaseZeroProgress/)
+ assert.match(src,/if\(!packet\.interrupted&&!r\.parked&&!suppressed\)for\(const data of reply\.audio\)\{\s*if\(!r\.player\.append\(data\)\)throw Error\(\)\s*if\(!r\.outputMuted\)r\.inputGate\.noteReplyProgress/)
+})
+
+test('Express Relax does not re-offer Smart Start, while Smart Start hints do not require an extra screen',()=>{
+ const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const guide=readFileSync(new URL('../components/my-coach-smart-guide.jsx',import.meta.url),'utf8')
+ assert.match(gate,/showSmartStartTeaser=smartStartAllowed&&!smartStartSelected&&!\['express-relax','advanced-anti-stress'\]\.includes\(quickEntry\?\.id\)/)
+ assert.match(gate,/if\(quickEntry\?\.id==='express-relax'\)\{void openRelax\(trusted,true\);return\}/)
+ assert.match(guide,/showSuggestions=!hidden&&Boolean\(row\|\|quick\.length\)/)
+ assert.match(guide,/\{!message\.trim\(\)&&quick\.length>0&&<div data-coach-first-screen-suggestions>/)
+ assert.match(guide,/\{!speaking&&<p id=\{notice\} className=\{styles\.callVoiceDisclosure\}>\{w\.voiceNotice\}/)
+})

@@ -766,3 +766,15 @@
    top:12%;bottom:auto
  }
 }
+
+/* Keep existing voice admission close to the first-screen controls. */
+.callHints .callVoiceDisclosure{min-width:0;color:#e7fff2;font-size:11px;line-height:1.22;margin:0}
+.nativeRehearsal .callHints [data-coach-first-screen-suggestions]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.nativeRehearsal .callHints [data-coach-first-screen-suggestions]>button{width:100%;min-width:0;overflow-wrap:anywhere;background:#0c664e;border-color:#91d8b8}
+.nativeRehearsal[data-native-immersive-call] .nativeChatScreen [data-native-resume-choice]{background:#103d2e;color:#f8f5e9;border:1px solid #599074;border-radius:16px;padding:8px 10px}
+.nativeRehearsal[data-native-immersive-call] .nativeChatScreen [data-native-resume-choice] summary{color:#f8f5e9;font-size:14px}
+.nativeRehearsal[data-native-immersive-call] .nativeChatScreen [data-native-resume-choice] .nativeProgressDetails{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:4px 0 0;background:transparent;border:0;color:inherit}
+.nativeRehearsal[data-native-immersive-call] .nativeChatScreen [data-native-resume-choice] .nativeProgressDetails>p{grid-column:1/-1;color:inherit;font-size:13px;margin:3px 0}
+.nativeRehearsal[data-native-immersive-call] .nativeChatScreen [data-native-resume-choice] .nativeProgressDetails>button{min-width:0;min-height:44px;background:#186449;color:#fff;border:1px solid #6fbb96;overflow-wrap:anywhere}
+
+@media(max-width:699px){.screen > [data-coach-native-entry-panel] .callHints{max-height:max(158px,calc(65dvh - 260px))}}
