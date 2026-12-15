@@ -848,7 +848,9 @@ test('fresh Express locks the same five-minute clock, voice, prompt and socket f
   assert.deepEqual(locked.contextWindowCompression,{slidingWindow:{}})
   const prompt=locked.systemInstruction.parts[0].text
   assert.match(prompt,/FIVE VERIFIED OPENING CHECKPOINTS/)
-  assert.match(prompt,/APPLICATION-TIMED RELAX/)
+  assert.match(prompt,/LIVE RELAX\. Reply immediately in ordinary conversation without waiting for the application/)
+  assert.match(prompt,/Only application cues authorize private rating prompts, exercise fragments and closure/)
+  assert.doesNotMatch(prompt,/Hold until that cue|Listen until that cue|The application authorizes the next spoken turn/)
   assert.doesNotMatch(prompt,/STANDALONE ANTI-STRESS MINI|RELAX CHAT DELIVERY|Never wait for a Director cue|without waiting for a Director, tool or new app cue/)
   for(const handle of [null,'fixture-resume']){
    const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,locale,program,courseSessionId,handle,null,personaId,null,null,token.scenarioReleaseId)
@@ -878,7 +880,7 @@ test('guided release cannot expand other scopes, skip admission or change Caesar
    calls++
    const locked=JSON.parse(options.body).bidiGenerateContentSetup
    assert.equal(locked.contextWindowCompression,undefined)
-   assert.doesNotMatch(locked.systemInstruction.parts[0].text,/FIVE VERIFIED OPENING CHECKPOINTS|APPLICATION-TIMED RELAX/)
+   assert.doesNotMatch(locked.systemInstruction.parts[0].text,/FIVE VERIFIED OPENING CHECKPOINTS|APPLICATION-TIMED RELAX|LIVE RELAX\. Reply immediately/)
    return {ok:true,json:async()=>({name:credential})}
   }
   await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,now+390000,{now,fetcher,transportSeconds:390}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
