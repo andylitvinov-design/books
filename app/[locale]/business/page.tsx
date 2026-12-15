@@ -96,7 +96,7 @@ export default async function BusinessPage({ params, searchParams }: Props) {
   const businessView = query?.view === "details" || query?.view === "book" ? query.view : "summary";
   const href = "/" + locale + "/business";
   const tradition = query?.tradition === "greek" || query?.tradition === "egyptian" || query?.tradition === "talisman" ? query.tradition : "about";
-  const traditions = [{id:"about",en:"About",ru:"О программе",es:"Acerca de"},{id:"greek",en:"Greek",ru:"Греческая",es:"Griega"},{id:"egyptian",en:"Egyptian",ru:"Египетская",es:"Egipcia"},{id:"talisman",en:"Talisman",ru:"Талисман",es:"Talismán"}] as const;
+  const traditions = [{id:"about",en:"About",ru:"О программе",es:"Acerca de"},{id:"greek",en:"Greek",ru:"Греческая",es:"Griega"},{id:"egyptian",en:"Egyptian",ru:"Египетская",es:"Egipcia"}] as const;
   const topTabs = <nav className={styles.tabs} aria-label={ft.choose} data-business-top-tabs>
     {formats.map(({id,title,Icon,tab,query})=><Link key={id} href={href+query} data-business-tab={tab} data-business-format-tab={id} aria-current={format===id?"page":undefined} prefetch={false}><Icon size={24} aria-hidden="true"/>{title[locale]}</Link>)}
   </nav>;
