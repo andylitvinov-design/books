@@ -1,5 +1,5 @@
 'use client'
-import {forwardRef,useEffect,useId,useImperativeHandle,useRef,useState} from 'react'
+import {useEffect,useId,useRef,useState} from 'react'
 import MyCoachSmartGuide,{smartGuideLabels} from './my-coach-smart-guide'
 import {ChevronRight,ListChecks,UserRound} from 'lucide-react'
 import CoachCallPortrait,{CoachCallPanel} from './coach-call-portrait'
@@ -48,14 +48,12 @@ const words={
   switchCoach:'Elegir otro coach para descansar',failed:'No se pudo abrir la sesión. Inténtalo de nuevo.'
  }
 }
-export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,onDismiss,onNavigate},ref){
+export default function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,onDismiss,onNavigate}){
  const w=words[lang]||words.en,c=smartStartCopy(lang),heading=useId()
  const voiceAvailable=Boolean(accountId&&voiceStartNotice)
  const [expanded,setExpanded]=useState(voiceAvailable),[portrait,setPortrait]=useState(true)
  const wave=useRef(null)
  const [guide,setGuide]=useState(()=>voiceAvailable?'voice':null)
- const guideRef=useRef(null)
- useImperativeHandle(ref,()=>({start:trusted=>trusted===true&&guideRef.current?.start(true)===true}))
  const [manualOpen,setManualOpen]=useState(false),[voicePhase,setVoicePhase]=useState('idle')
  const fallback=({ru:{unavailable:'Голосовая сессия сейчас недоступна.',manual:'Выбрать без голоса',back:'К коучу'},en:{unavailable:'The voice session is not available right now.',manual:'Choose without voice',back:'Back to coach'},es:{unavailable:'La sesión de voz no está disponible en este momento.',manual:'Elegir sin voz',back:'Volver al coach'}})[lang]
  const guideLabels=smartGuideLabels(lang)
@@ -138,7 +136,7 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
     </div>}
    </CoachCallPanel>
  }
- return guide?<MyCoachSmartGuide ref={guideRef} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
+ return guide?<MyCoachSmartGuide key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
    renderSession={renderSession} wave={wave} onPick={pick}
    onBack={()=>{setExpanded(false);setVoicePhase('idle');setManualOpen(true);setGuide(null)}}/>:
    renderSession({content:!manualOpen&&!chosen?<div className={styles.smartGuide}>
@@ -188,4 +186,4 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
       <button type="button" className={styles.topicChoice} onClick={change}>{w.back}</button>
     </>}
     </>})
-})
+}
