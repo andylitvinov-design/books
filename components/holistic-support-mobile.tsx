@@ -15,6 +15,7 @@ import { TaoistTalismanCatalog } from "@/components/taoist-talisman-catalog";
 import { HolisticSupportInlineGuide, type SupportGuideTest } from "@/components/holistic-support-inline-guide";
 import { HolisticSupportTalismanViewer } from "@/components/holistic-support-talisman-viewer";
 import { HolisticSupportCourseProfiles, type CourseProfileSector } from "@/components/holistic-support-course-profiles";
+import type { PublicTest } from "@/components/personality-profiles-builder";
 import { HolisticSupportLearningCatalog, type LearningCatalogItem } from "@/components/holistic-support-learning-catalog";
 import { HolisticSupportMasterGallery } from "@/components/holistic-support-master-gallery";
 import { HolisticUnifiedPath } from "@/components/holistic-unified-path";
@@ -497,11 +498,12 @@ function shortVideoTitle(title: string, locale: PublicLocale): string {
   return title.replace(/\s*·\s*(?:original English audio|audio original en inglés).*$/i, "");
 }
 
-export function HolisticSupportMobile({ locale, videos, courses = [], learningItems = [], initialChoice = "meditation", initialTheme = "all", guideTests = {} }: {
+export function HolisticSupportMobile({ locale, videos, courses = [], learningItems = [], profileTests, initialChoice = "meditation", initialTheme = "all", guideTests = {} }: {
   locale: PublicLocale;
   videos: SupportMobileVideo[];
   courses?: SupportMobileCourse[];
   learningItems?: LearningCatalogItem[];
+  profileTests: PublicTest[];
   initialChoice?: SupportMobileChoice;
   initialTheme?: Theme;
   guideTests?: Record<string, SupportGuideTest[]>;
@@ -523,6 +525,7 @@ export function HolisticSupportMobile({ locale, videos, courses = [], learningIt
   const [goalFilterOpen, setGoalFilterOpen] = useState(false);
   const [profileSector, setProfileSector] = useState<GoalSector>("energy");
   const [activeCourseProfile, setActiveCourseProfile] = useState<CourseProfileSector>("energy");
+  const [inlineTestSector, setInlineTestSector] = useState<CourseProfileSector | null>(null);
   const [goalSelection, setGoalSelection] = useState<GoalSelection | null>(null);
   // Local-only accepted diagnostic sectors, maintained when the filter closes.
   const [goalSavedSectors, setGoalSavedSectors] =
@@ -787,6 +790,7 @@ export function HolisticSupportMobile({ locale, videos, courses = [], learningIt
   const changeChoice = (value: Choice) => {
     setGoalFilterOpen(false); setChoice(value); setPlaying(false); setSelectedId(null);
     if (value === "pump") { setTheme("all"); setProgram("all"); setMaster("all"); }
+    setInlineTestSector(null);
   };
   // Scroll only after React actually commits the new Tests panel. This also
   // supports direct deep links from the video mandala editor (?view=tests).
@@ -799,6 +803,15 @@ export function HolisticSupportMobile({ locale, videos, courses = [], learningIt
       }));
     return () => window.cancelAnimationFrame(frame);
   }, [choice, goalFilterOpen]);
+  useEffect(() => {
+    if (!inlineTestSector || goalFilterOpen) return;
+    const frame = window.requestAnimationFrame(() =>
+      document.getElementById("support-profile-inline-tests")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [inlineTestSector, choice, goalFilterOpen]);
   const activeProgramValues = Array.from(new Set(browseVideos.map(video => video.program)));
   const activeAuthorValues = Array.from(new Set(browseVideos.map(video => video.author)));
   const accountProgressHref = "/" + (locale === "es" ? "en" : locale) + "/app/progress";
@@ -991,8 +1004,10 @@ export function HolisticSupportMobile({ locale, videos, courses = [], learningIt
               <summary>{locale === "ru" ? "Дополнительно: обучение по моему профилю" :
                 locale === "es" ? "Opcional: cursos según mi perfil" : "Optional: courses by my profile"}</summary>
               <HolisticSupportCourseProfiles locale={locale} courses={courses}
-                savedSectors={goalSavedSectors} active={activeCourseProfile} onSelect={setActiveCourseProfile}
-                onTests={() => changeChoice("tests")}
+                profileTests={profileTests} testSector={inlineTestSector}
+                savedSectors={goalSavedSectors} active={activeCourseProfile}
+                onSelect={sector => { setActiveCourseProfile(sector); setInlineTestSector(null); }}
+                onTests={() => setInlineTestSector(activeCourseProfile)}
                 onFillProfile={openCourseProfileFilter}
                 onRecommendations={showCourseProfileRecommendations} />
             </details>
@@ -1235,8 +1250,10 @@ export function HolisticSupportMobile({ locale, videos, courses = [], learningIt
             <section className={styles.testsPanel} id="support-tests-panel"
               data-support-tests-panel aria-labelledby="support-tests-title">
               <HolisticSupportCourseProfiles locale={locale} courses={courses}
-                savedSectors={goalSavedSectors} active={activeCourseProfile} onSelect={setActiveCourseProfile}
-                onTests={() => window.location.assign("/" + locale + "/client/tests")}
+                profileTests={profileTests} testSector={inlineTestSector}
+                savedSectors={goalSavedSectors} active={activeCourseProfile}
+                onSelect={sector => { setActiveCourseProfile(sector); setInlineTestSector(null); }}
+                onTests={() => setInlineTestSector(activeCourseProfile)}
                 onFillProfile={openCourseProfileFilter}
                 onRecommendations={showCourseProfileRecommendations} />
               <div className={styles.testsHero}>
