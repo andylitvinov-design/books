@@ -37,6 +37,7 @@ export type LibraryFeedItem = {
   seriesOrder?: number;
   mytubeLessonOrder?: number;
   topicTags?: string[];
+  categoryTags?: string[];
   audioLanguage?: "ru" | "en" | "es";
   curation?: "verified" | "published";
   sourceGroup?: string;
