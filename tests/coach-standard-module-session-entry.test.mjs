@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {withExpressAnalysisLoadDeadline as run} from '../lib/coaching/express-analysis-load-deadline.mjs'
 import {STANDARD_SCENARIO_TOPICS,standardScenarioTopic,canAutoEnterStandardScenario} from '../lib/coaching/standard-scenario-public.mjs'
 
 const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
@@ -242,4 +243,44 @@ test('New Year voice on the portrait uses the exact standard module and keeps ot
   run(true)
   assert.deepEqual(calls,[action==='live'?['live',NEW_YEAR_DREAM_LIVE_ID,true]:['practice','/fallback']])
  }
+})
+
+const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+test('a stalled intake times out even when its loader ignores abort',async()=>{
+ let child
+ await assert.rejects(run(signal=>{child=signal;return new Promise(()=>{})},{timeoutMs:8}),{code:'ANALYSIS_PREFLIGHT_TIMEOUT'})
+ assert.equal(child.aborted,true)
+})
+test('leaving the intake cancels a late operation without starting voice',async()=>{
+ const owner=new AbortController()
+ let child
+ const result=run(signal=>{child=signal;return new Promise(()=>{})},{signal:owner.signal})
+ await Promise.resolve()
+ owner.abort(Error('left'))
+ await assert.rejects(result,/left/)
+ assert.equal(child.aborted,true)
+})
+test('successful scoped lookup returns draft and exact capability',async()=>{
+ const data={previous:{id:'synthetic'},ready:true}
+ assert.equal(await run(async signal=>{assert.equal(signal.aborted,false);return data},{timeoutMs:1000}),data)
+})
+test('available provider alone is not advertised without the registry',async()=>{
+ const script=source('lib/app/standard-module-live.js')
+ const body=script.match(/export function standardModuleLiveAvailable\(request,config,actor\)\{([\s\S]+?)\n\}/)[1]
+ const run=new Function('request','config','actor','process','verifiedCoachingQuotaOwner','sharedFreeCoachingAllowanceEnabled','configuredCoachNativeFreeProject','acquaintanceCountry',body)
+ const check=(env,admitted)=>run(null,null,null,{env},()=>admitted,()=>true,()=>({}),()=> 'CA')
+ assert.equal(check({},true),false)
+ assert.equal(check({HH_PROTOCOL_REGISTRY_ENABLED:'true'},false),false)
+ assert.equal(check({HH_PROTOCOL_REGISTRY_ENABLED:'true'},true),true)
+})
+test('all standard scenarios share the explicit no-voice preflight before protocol allocation',()=>{
+ for(const {id} of STANDARD_SCENARIO_TOPICS)assert.ok(standardScenarioTopic(id))
+ for(const id of ['module_tarot_session_v1','module_new_year_dream_live_v1'])assert.ok(standardScenarioTopic(id))
+ const host=source('components/my-coach-live-dialogue.jsx')
+ assert.match(host,/if\(intent\.startVoice===true&&standardScenarioTopic\(id\)&&!standardVoiceOffer\)[\s\S]*?standardVoiceUnavailable:true[\s\S]*?crypto\.randomUUID\(\)/)
+ assert.match(host,/freshRecovery\.standardVoiceUnavailable\?standardEntryVoiceUnavailable/)
+ const panel=source('components/express-analysis-voice-panel.jsx')
+ assert.match(panel,/withExpressAnalysisLoadDeadline\(async signal/)
+ assert.match(panel,/await recoverAnalysisJournalOutbox[\s\S]*?return findAnalysisIntake/)
+ assert.match(panel,/loadError\?null:!owner/)
 })
