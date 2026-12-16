@@ -1824,6 +1824,7 @@ function TestPlanSummary({ locale, planId, results, onBack }) {
 
 
 function RunnerAnswerChoices({ definition, question, selected, onChoose, locale, disabled, oneTap = false }) {
+  const showResponseValues = definition.key !== 'asrs-6' && monitoringCatalogItem(definition.key)?.responseDisplay !== 'labels-only'
   const min = question.min ?? definition.answerScale?.min
   const max = question.max ?? definition.answerScale?.max
   const numericOneTap = oneTap && ['scale-select','day-count'].includes(question.inputType)
@@ -1866,7 +1867,7 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
           <button key={value} type="button" aria-pressed={selected === value}
             className={asrs6ChoiceClass(definition, question, value)}
             disabled={disabled} onClick={() => void onChoose(value)}>
-            {definition.key !== 'asrs-6' && <strong>{value}</strong>}
+            {showResponseValues && <strong>{value}</strong>}
             {anchors && <span lang={definition.instrumentLocale}>{anchors[value - min]}</span>}
             <Asrs6ChoiceMarker definition={definition} question={question} value={value} />
           </button>
@@ -1985,6 +1986,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         ? (locale === 'ru' ? 'За последние 6 месяцев' : 'Over the past 6 months')
       : def?.timeframe === 'past-2-weeks'
       ? (locale === 'ru' ? 'За последние 2 недели' : 'Over the past 2 weeks')
+      : def?.timeframe === 'past-4-weeks'
+        ? (locale === 'ru' ? 'За последние 4 недели' : 'Over the past four weeks')
       : def?.timeframe === 'past-30-days'
         ? (locale === 'ru' ? 'За последние 30 дней' : 'Over the past 30 days')
         : def?.timeframe === 'past-month'
@@ -2242,7 +2245,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       {!completionOnly&&<header className="hh-runner-head">
         <div className="hh-runner-topline">
           <div className="hh-kicker">
-            {monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title} ·{' '}
+            {(def.key === 'tipi-10' && locale === 'ru' && def.instrumentLocale === 'ru' ? def.title : null) || monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title} ·{' '}
             {def.instrumentLocale.toUpperCase()}
             {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<AssessmentTranslationNote key={def.id} locale={locale} languageNote={def.source.languageNote} noteLocale={def.instrumentLocale}/>}
           </div>

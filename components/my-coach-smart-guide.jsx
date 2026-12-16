@@ -12,9 +12,9 @@ import MyCoachGeminiLive from './my-coach-gemini-live'
 import styles from './my-coach-greeting-gate.module.css'
 
 const labels={
- ru:{ask:'Спросить коуча',voice:'Подобрать голосом',message:'Что вы хотите сделать сегодня?',send:'Отправить',review:'Проверить выбор',back:'К списку программ',stop:'Завершить подбор',closing:'Завершаем голосовой подбор…',waiting:'Коуч отвечает…',failed:'Подбор через Gemini сейчас недоступен. Можно выбрать программу вручную.',unverified:'Закрытие голосового канала не подтверждено. Перед новым звонком нужно проверить доступ.',voiceNotice:'Запуская разговор, вы подтверждаете, что вам есть 18 лет, и соглашаетесь передать звук микрофона в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.',textNotice:'Отправляя вопрос, вы подтверждаете, что вам есть 18 лет, и разрешаете передать этот вопрос и до двух последних обменов в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.'},
- en:{ask:'Ask the coach',voice:'Choose by voice',message:'What would you like to do today?',send:'Send',review:'Review choice',back:'Back to programs',stop:'End selection',closing:'Closing the voice conversation…',waiting:'The coach is replying…',failed:'Gemini is unavailable. You can still choose a program manually.',unverified:'Voice closure was not confirmed. Check availability before another call.',voiceNotice:'By starting the call, you confirm you’re 18+ and agree to send microphone audio to Google Gemini Free. It may be used for training. Please omit personal information.',textNotice:'By sending, you confirm you’re 18+ and agree to share this message and up to two recent exchanges with Google Gemini Free. They may be used for training. Please omit personal information.'},
- es:{ask:'Preguntar al coach',voice:'Elegir por voz',message:'¿Qué te gustaría hacer hoy?',send:'Enviar',review:'Revisar elección',back:'Volver a los programas',stop:'Terminar la selección',closing:'Cerrando la conversación de voz…',waiting:'El coach está respondiendo…',failed:'Gemini no está disponible. Puedes elegir el programa manualmente.',unverified:'No se ha confirmado el cierre de voz. Comprueba la disponibilidad antes de otra llamada.',voiceNotice:'Al iniciar la llamada, confirmas que tienes 18 años o más y aceptas enviar el audio del micrófono a Google Gemini Free. Puede usarse para entrenamiento. Omite los datos personales.',textNotice:'Al enviar, confirmas que tienes 18 años o más y aceptas compartir este mensaje y hasta dos intercambios recientes con Google Gemini Free. Pueden usarse para entrenamiento. Omite los datos personales.'}
+ ru:{ask:'Спросить коуча',voice:'Подобрать голосом',message:'Что вы хотите сделать сегодня?',send:'Отправить',review:'Проверить выбор',back:'К списку программ',stop:'Завершить подбор',closing:'Завершаем голосовой подбор…',waiting:'Коуч отвечает…',failed:'Подбор через Gemini сейчас недоступен. Можно выбрать программу вручную.',unverified:'Закрытие голосового канала не подтверждено. Перед новым звонком нужно проверить доступ.',voiceNotice:'Старт голоса: вы подтверждаете 18+ и разрешаете передать аудио с микрофона в Google Gemini Free (возможно обучение). Не сообщайте личных данных.',textNotice:'Отправляя вопрос, вы подтверждаете, что вам есть 18 лет, и разрешаете передать этот вопрос и до двух последних обменов в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.'},
+ en:{ask:'Ask the coach',voice:'Choose by voice',message:'What would you like to do today?',send:'Send',review:'Review choice',back:'Back to programs',stop:'End selection',closing:'Closing the voice conversation…',waiting:'The coach is replying…',failed:'Gemini is unavailable. You can still choose a program manually.',unverified:'Voice closure was not confirmed. Check availability before another call.',voiceNotice:'Starting voice confirms you’re 18+ and allows sending microphone audio to Google Gemini Free, which may use it for training. Omit personal details.',textNotice:'By sending, you confirm you’re 18+ and agree to share this message and up to two recent exchanges with Google Gemini Free. They may be used for training. Please omit personal information.'},
+ es:{ask:'Preguntar al coach',voice:'Elegir por voz',message:'¿Qué te gustaría hacer hoy?',send:'Enviar',review:'Revisar elección',back:'Volver a los programas',stop:'Terminar la selección',closing:'Cerrando la conversación de voz…',waiting:'El coach está respondiendo…',failed:'Gemini no está disponible. Puedes elegir el programa manualmente.',unverified:'No se ha confirmado el cierre de voz. Comprueba la disponibilidad antes de otra llamada.',voiceNotice:'Al activar la voz, confirmas que tienes 18+ y permites enviar audio del micrófono a Google Gemini Free (posible entrenamiento). Omite datos personales.',textNotice:'Al enviar, confirmas que tienes 18 años o más y aceptas compartir este mensaje y hasta dos intercambios recientes con Google Gemini Free. Pueden usarse para entrenamiento. Omite los datos personales.'}
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
@@ -135,7 +135,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  </section>})
  // The voice selector is audio-only. Resolve typed choices locally without
  // starting a second provider or sending arbitrary text to the audio relay.
- const quick=options.filter(item=>item.credits===0&&item.href&&item.kind==='session'&&item!==row&&item.title.length<=22).slice(0,2)
+ const quick=options.filter(item=>item.credits===0&&item.href&&item.kind==='session'&&item!==row).slice(0,2)
  const match=chat&&message.trim()?smartStartTextSelection(message,lang,options):null
  const choices=match?.kind==='direction'?smartStartRankedOptions(options,match.direction).filter(item=>item.href&&item.credits===0).slice(0,3):
    match?options.filter(item=>item.id===match.id&&item.sessionId===match.sessionId&&item.href&&item.credits===0):[]
@@ -150,22 +150,24 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
      if(phase==='idle'||phase==='paused')setDeadlineAt(null)
     }}/>
  const timer=deadlineAt&&<time className={styles.nativePortraitStatus} role="timer" data-smart-start-clock>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</time>
- const overlay=(closing||!speaking||problem||chat||row&&!hidden)&&<aside className={styles.callHints} data-coach-call-hints>
+ const chooseQuickHint=item=>{if(chat)setMessage(item.title);else reviewChoice(item)}
+ const showSuggestions=!hidden&&Boolean(row||quick.length)
+ const overlay=(closing||!speaking||problem||chat||showSuggestions)&&<aside className={styles.callHints} data-coach-call-hints>
   {closing?<p role="status">{w.closing}</p>:<>
-   {!speaking&&<p id={notice}>{w.voiceNotice}</p>}
    {problem&&<p role="alert">{problem}</p>}
-   {(chat||row&&!hidden)&&<>
+   {(chat||showSuggestions)&&<>
     <header><Lightbulb size={19} aria-hidden="true"/>
      {chat?<input autoComplete="off" maxLength={160} value={message} aria-label={copy.input} placeholder={copy.input+' · '+copy.hints} onChange={event=>setMessage(event.target.value)}/>:<strong>{copy.hints}</strong>}
      <button type="button" aria-label={copy.close} onClick={()=>{setHidden(true);setChat(false);setMessage('')}}><X size={18}/></button>
     </header>
     {reviewButton}
+    {!message.trim()&&quick.length>0&&<div data-coach-first-screen-suggestions>{quick.map(item=><button type="button" key={item.sessionId||item.id} onClick={()=>chooseQuickHint(item)}>{item.title}</button>)}</div>}
     {chat&&<>
-     {!message.trim()&&quick.length>0&&<div>{quick.map(item=><button type="button" key={item.sessionId||item.id} onClick={()=>setMessage(item.title)}>{item.title}</button>)}</div>}
      {message.trim()&&!choices.length&&<p role="status">{copy.unknown}</p>}
      {choices.map(item=><button key={item.sessionId||item.id} type="button" onClick={()=>reviewChoice(item)}>{item.title} · {item.duration}</button>)}
     </>}
    </>}
+   {!speaking&&<p id={notice} className={styles.callVoiceDisclosure}>{w.voiceNotice}</p>}
    {!speaking&&<button type="button" onClick={onBack}>{copy.manual}</button>}
   </>}
  </aside>
