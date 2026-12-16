@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {buildChatFollowUpRecord,projectCommittedChatFollowUps,resolveCoachChatFollowUpReply} from '../lib/app/coach-chat-follow-up-records.mjs'
+import {buildChatFollowUpRecord,projectCommittedChatFollowUps,resolveCoachChatFollowUpReply,commitDueChatFollowUp} from '../lib/app/coach-chat-follow-up-records.mjs'
 import {projectCoachChatInbox} from '../lib/app/coach-chat-inbox.mjs'
 import {planChatFollowUp,CHAT_FOLLOW_UP_DELAY_MS} from '../lib/coaching/scenario-modules/chat-follow-up.mjs'
 const sessionId='235973a7-9389-4c8a-a97b-45d2e54b7082',at=Date.parse('2026-12-10T12:00:00Z'),sentAt=at+CHAT_FOLLOW_UP_DELAY_MS
@@ -70,4 +70,68 @@ test('a reply resolves the Chat scenario only from the verified owner, retained 
   {delivery:{...delivery,state:'pending'}},{delivery:{...delivery,text:'forged'}},
   {delivery:{...delivery,accountId:other}},{delivery:null},
  ])assert.equal(resolveCoachChatFollowUpReply({...input,...patch}),null)
+})
+
+const workerAccount='3c3764b7-d89c-4eba-8f31-b7ff62315386'
+const workerOther='70f15ac8-c887-4de2-a743-dd2536bef7aa'
+const workerSnapshot={accountId:workerAccount,accountActive:true,now:sentAt,coverageComplete:true,
+ events:[{...activity,source:'verified-client-exchange',privateContent:'not for persistence'}],
+ grant:{accountId:workerAccount,generation:7,enabled:true,enabledAt:at-1},
+ sourceSession:{accountId:workerAccount,id:sessionId,coachId:'mira',exchangeKey:activity.key,retained:true},
+ deliveredKeys:[],hasOpenUnansweredFollowUp:false,activeSession:false,safetyHold:false}
+const dispatch=(repository,more={})=>commitDueChatFollowUp({
+ repository,accountId:workerAccount,claimedSourceKey:activity.key,allowedIds,...more
+})
+test('worker builds a minimal committed row from a freshly locked verified snapshot',async()=>{
+ const calls=[]
+ const status=await dispatch({withAccountLock:async(account,run)=>{
+  assert.equal(account,workerAccount)
+  calls.push('lock')
+  const result=await run({readState:async()=>{calls.push('read');return workerSnapshot},
+   insertIfAbsent:async(row)=>{calls.push('insert')
+    assert.deepEqual(row,{...committed,accountId:workerAccount,grantGeneration:7})
+    return 'inserted'
+   }})
+  calls.push('commit')
+  return result
+ }})
+ assert.equal(status,'committed')
+ assert.deepEqual(calls,['lock','read','insert','commit'])
+})
+test('worker suppresses stale claims, revoked grants, ambiguity, deleted source and unsafe account',async()=>{
+ for(const patch of [
+  {accountId:workerOther},{accountActive:false},{accountActive:undefined},{coverageComplete:false},{now:sentAt-1},
+  {events:[...workerSnapshot.events,{...workerSnapshot.events[0],key:'b'.repeat(64),at:at+1,coachId:'caesar'}]},
+  {events:[...workerSnapshot.events,{...workerSnapshot.events[0],key:'b'.repeat(64)}]},
+  {grant:{...workerSnapshot.grant,accountId:workerOther}},{grant:{...workerSnapshot.grant,enabled:false}},
+  {grant:{...workerSnapshot.grant,enabledAt:at+1}},{grant:{...workerSnapshot.grant,generation:null}},
+  {sourceSession:{...workerSnapshot.sourceSession,retained:false}},
+  {sourceSession:{...workerSnapshot.sourceSession,exchangeKey:'b'.repeat(64)}},
+  {sourceSession:{...workerSnapshot.sourceSession,accountId:workerOther}},
+  {deliveredKeys:[activity.key]},{safetyHold:true},{safetyHold:undefined},
+  {hasOpenUnansweredFollowUp:true},{activeSession:true},
+ ])assert.equal(await dispatch({withAccountLock:async(_,run)=>run({
+  readState:async()=>({...workerSnapshot,...patch}),insertIfAbsent:async()=>assert.fail('unexpected insert')
+ })}),'skipped')
+ assert.equal(await dispatch({withAccountLock:async()=>assert.fail('invalid claim locked')},{claimedSourceKey:'invalid'}),'skipped')
+})
+test('transaction adapter handles retry, duplicate and storage failure without claiming a send',async()=>{
+ let next=Promise.resolve(),committedRows=0
+ const repository={withAccountLock:(account,run)=>{
+  assert.equal(account,workerAccount)
+  const attempt=next.then(()=>run({readState:async()=>workerSnapshot,
+   insertIfAbsent:async()=>committedRows?'duplicate':(committedRows++,'inserted')}))
+  next=attempt.catch(()=>{})
+  return attempt
+ }}
+ assert.deepEqual(await Promise.all([dispatch(repository),dispatch(repository)]),['committed','skipped'])
+ assert.equal(await dispatch(repository),'skipped')
+ assert.equal(committedRows,1)
+ await assert.rejects(dispatch({withAccountLock:async(_,run)=>run({
+  readState:async()=>workerSnapshot,insertIfAbsent:async()=>undefined
+ })}),/FOLLOW_UP_COMMIT_UNVERIFIED/)
+ await assert.rejects(dispatch({withAccountLock:async(_,run)=>{
+  await run({readState:async()=>workerSnapshot,insertIfAbsent:async()=> 'inserted'})
+  throw Error('synthetic rollback')
+ }}),/synthetic rollback/)
 })
