@@ -436,7 +436,9 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
           const titleNode=<><Icon size={23} aria-hidden="true"/><strong>{title[selected]}</strong></>
           if(resourcesMenu&&(id==='pro'||talismanActive)) {
             const href=id==='pro'?resourcesArtifactsHref(selected):'/'+selected+'/services'+(id==='dreams'?'?resource=therapy':'')
-            return <Link key={id} className={cls} data-goal-format-tab={id} href={href} prefetch={false} aria-current={goalFormat===id?'page':undefined}>{titleNode}</Link>
+            // Artifact mode is rendered from the document query, not client tab state.
+            // Native navigation requests that exact document instead of replaying the current server tree.
+            return <a key={id} className={cls} data-goal-format-tab={id} href={href} aria-current={goalFormat===id?'page':undefined}>{titleNode}</a>
           }
           return <button key={id} type="button" data-goal-format-tab={id} aria-pressed={goalFormat===id} className={cls}
             onClick={()=>{setGoalFormat(id);if(id==='pro')setTempleTradition('overview')}}>{titleNode}</button>

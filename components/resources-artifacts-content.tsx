@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {Grid2X2,PlayCircle} from "lucide-react";
 import type {PublicLocale} from "@/lib/public-locales";
 import {resourcesArtifactsHref} from "@/lib/academy-navigation.mjs";
@@ -25,11 +24,11 @@ export async function ResourcesArtifactsContent({locale,tradition,view}:{locale:
   }else content=<div className={styles.gridFeed}><ArtifactsPanel locale={locale} tradition={tradition}/></div>;
   return <section data-resources-artifacts-view={view} aria-label={t.title}>
     <nav className={styles.switcher} aria-label={t.title}>
-      <Link prefetch={false} href={resourcesArtifactsHref(locale,tradition,"grid")} aria-current={view==="grid"?"page":undefined}><Grid2X2 aria-hidden="true"/>{t.grid}</Link>
-      <Link prefetch={false} href={resourcesArtifactsHref(locale,tradition,"video")} aria-current={view==="video"?"page":undefined}><PlayCircle aria-hidden="true"/>{t.video}</Link>
+      <a href={resourcesArtifactsHref(locale,tradition,"grid")} aria-current={view==="grid"?"page":undefined}><Grid2X2 aria-hidden="true"/>{t.grid}</a>
+      <a href={resourcesArtifactsHref(locale,tradition,"video")} aria-current={view==="video"?"page":undefined}><PlayCircle aria-hidden="true"/>{t.video}</a>
     </nav>
     <nav className={styles.switcher} aria-label={t.title}>
-      {(["all","egyptian","taoist"] as const).map(key=><Link key={key} prefetch={false} href={resourcesArtifactsHref(locale,key,view)} aria-current={tradition===key?"page":undefined}>{t[key]}</Link>)}
+      {(["all","egyptian","taoist"] as const).map(key=><a key={key} href={resourcesArtifactsHref(locale,key,view)} aria-current={tradition===key?"page":undefined}>{t[key]}</a>)}
     </nav>
     {view==="video"&&<h1>{t.title}</h1>}{content}
   </section>;

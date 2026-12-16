@@ -36,3 +36,13 @@ test("resources use existing artifact catalogue and player; grid does not load t
  assert.match(read("components/academy-mysteries-section.tsx"),/<MyReikiHeader/);
  assert.match(read("app/[locale]/academy/[[...slug]]/page.tsx"),/redirect\(resourcesArtifactsHref\(locale, query.section\)\)/);
 });
+
+test("Resources document links send the exact tab, tradition and video query to the server", () => {
+ const dashboard=read("components/app/profile-space-dashboard.jsx");
+ const mode=read("components/resources-artifacts-content.tsx");
+ assert.match(dashboard,/if\(resourcesMenu&&\(id==='pro'\|\|talismanActive\)\) \{[\s\S]*?return <a key=\{id\}[^>]*href=\{href\}[^>]*aria-current=/);
+ assert.match(mode,/<a href=\{resourcesArtifactsHref\(locale,tradition,"grid"\)\}/);
+ assert.match(mode,/<a href=\{resourcesArtifactsHref\(locale,tradition,"video"\)\}/);
+ assert.match(mode,/<a key=\{key\} href=\{resourcesArtifactsHref\(locale,key,view\)\}/);
+ assert.doesNotMatch(mode,/<Link\b/);
+});

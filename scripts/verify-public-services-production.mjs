@@ -760,7 +760,10 @@ try {
       const academyPath="/"+locale+"/academy/principles-of-energywork";
       const artifactTab=formatTabs.locator('a[data-goal-format-tab="pro"]');
       await expect(artifactTab).toHaveAttribute("href",artifactPath);
-      await artifactTab.click();
+      await Promise.all([
+        page.waitForURL(url=>url.pathname===servicesPath&&url.searchParams.get("resource")==="artifacts", {waitUntil:"domcontentloaded"}),
+        artifactTab.click(),
+      ]);
       await expect(artifactTab).toHaveAttribute("aria-current","page");
       await expect(dashboard).toHaveAttribute("data-support-format","pro");
       const grids=programs.locator('[data-resources-artifacts-view="grid"]');
