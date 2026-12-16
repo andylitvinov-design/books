@@ -952,7 +952,7 @@ try{
  await expect(messengerMenu).toBeVisible();
  await expect(messengerMenu).toHaveAttribute("aria-expanded","false");
  await expect(messengerTabs).toBeVisible();
- for(const panel of ["ai","orders","clients"]){
+ for(const panel of ["ai","clients"]){
    await expect(messengerTabs.locator('[aria-controls="hh-'+panel+'-panel"]')).toBeVisible();
  }
  await expect(messengerTabs.locator('[aria-controls="hh-personal-chats-panel"]')).toBeVisible();
@@ -1354,8 +1354,9 @@ try{
  }
  await messengerTabs.waitFor({state:"visible",timeout:30000});
  assert.equal(await messengerMenu.getAttribute("aria-expanded"),"true",
-   "Orders and Clients stay behind the mobile menu until expanded");
- await page.locator('[data-chat-top-tabs] button[aria-controls="hh-orders-panel"]').click();
+   "Chats and Clients stay behind the mobile menu until expanded");
+ await page.locator('[data-chat-top-tabs] button[aria-controls="hh-personal-chats-panel"]').click();
+ await page.locator('#personal-chats-tab-orders').click();
  await page.locator("#hh-orders-panel").waitFor({state:"visible"});
  await page.locator('[data-chat-top-tabs] button[aria-controls="hh-clients-panel"]').click();
  await page.locator("#hh-clients-panel").waitFor({state:"visible"});
