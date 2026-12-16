@@ -400,7 +400,7 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
  const run=Function(...Object.keys(scope),actual+'\nreturn startQuickFormat')(...Object.values(scope))
  run(false);assert.equal(opened,0);run(true);assert.equal(opened,1)
  const guided='/ru/my-coach/programs/new-year-dream-session?coach=mira',navigations=[]
- const guidedScope={...scope,quickEntry:{id:'new-year-dream-session',execution:'local-authored-guidance'},quickHref:guided,router:{push:href=>navigations.push(href)},openSmartStart:()=>assert.fail('guided is independent')}
+ const guidedScope={...scope,quickEntry:{id:'new-year-dream-session',execution:'local-authored-guidance'},quickHref:guided,quickVoiceModule:null,guidedSelected:true,router:{push:href=>navigations.push(href)},openSmartStart:()=>assert.fail('guided is independent')}
  const click=(overrides={},trusted=true)=>{const values={...guidedScope,...overrides};return Function(...Object.keys(values),actual+'\nreturn startQuickFormat')(...Object.values(values))(trusted)}
  click({},false);click({quickHref:null});click({entryPending:true});assert.deepEqual(navigations,[])
  click();assert.deepEqual(navigations,[guided])
@@ -640,7 +640,7 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  const allowance=greeting.indexOf('data-coach-greeting-allowance-below',fieldsetEnd)
  assert.ok(name>=0&&quick>name&&legacy>quick&&stack>legacy&&main>stack&&nativeNotice>main&&privateNotice>nativeNotice&&fieldsetEnd>privateNotice&&allowance>fieldsetEnd)
  assert.doesNotMatch(greeting.slice(name,quick),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
- assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{smartStartSelected&&smartStartVoiceAllowed\?'hh-profile-smart-start-voice':!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
  assert.match(greeting.slice(quick,legacy),/id="hh-profile-live-voice-notice"[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  const approved=greeting.slice(quick,legacy)
  assert.doesNotMatch(greeting,/type="checkbox"|smartStartConsentKey/)
@@ -1058,7 +1058,7 @@ test('Basic Coaching portrait Chat starts the exact admitted voice on its first 
   const calls=[]
   const mainEntry={kind:'new'}
   const href='/'+lang+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity&start=life-coaching'
-  const scope={quickEntry:{id:'life-coaching'},quickHref:href,quickSession:null,
+  const scope={quickEntry:{id:'life-coaching'},quickHref:href,quickVoiceModule:null,guidedSelected:false,
    entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
    entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:true,accountId:'owner',
    launchIntent:{kind:'session'},mainEntry,primaryDisabled:false,nativeClarityEntry:true,
