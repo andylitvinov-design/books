@@ -230,10 +230,10 @@ test('New Year voice on the portrait uses the exact standard module and keeps ot
  const {newYearDreamVoiceHref}=await import('../lib/coaching/new-year-dream-entry.mjs')
  const projection=gate.slice(gate.indexOf(' const newYearVoiceHref='),gate.indexOf(' // These destinations check'))
  const start=gate.slice(gate.indexOf(' function startQuickFormat('),gate.indexOf(' const quickCourseChooser='))
- for(const [id,lang,action] of [[NEW_YEAR_DREAM_ID,'ru','live'],[NEW_YEAR_DREAM_ID,'en','live'],[NEW_YEAR_DREAM_ID,'es','practice'],['egyptian-practices','ru','practice']]){
+ for(const [id,lang,nativeOwner,standardVoiceNotice,action] of [[NEW_YEAR_DREAM_ID,'ru',true,'voice notice','live'],[NEW_YEAR_DREAM_ID,'en',true,'voice notice','live'],[NEW_YEAR_DREAM_ID,'es',true,'voice notice','practice'],[NEW_YEAR_DREAM_ID,'en',false,'','practice'],[NEW_YEAR_DREAM_ID,'ru',true,'','practice'],['egyptian-practices','ru',true,'voice notice','practice']]){
   const calls=[]
   const run=runInNewContext(projection+start+'\nstartQuickFormat',{
-   NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_LIVE_ID,newYearDreamVoiceHref,standardScenarioTopic,lang,personaId:'mira',
+   NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_LIVE_ID,newYearDreamVoiceHref,standardScenarioTopic,lang,personaId:'mira',nativeOwner,standardVoiceNotice,
    quickEntry:{id,execution:'local-authored-guidance'},quickSession:null,quickHref:'/fallback',
    entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
    router:{push:href=>calls.push(['practice',href])},selectModule:(row,trusted)=>calls.push(['live',row.id,trusted])
