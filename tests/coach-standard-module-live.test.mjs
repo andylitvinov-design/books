@@ -109,3 +109,29 @@ test('restored standard voice requires the exact stored decision and signed same
   assert.throws(()=>readStandardModuleEntry(JSON.stringify(downgrade),{actor,key}))
  }
 })
+
+test('standard server distinguishes the provider lease deadline from an upstream loss',async()=>{
+ const template=authoredStandardScenarioTemplates().find(row=>row.template.sessionId==='module_tarot_session_v1').template
+ const row={...entry('mira','en',template.sessionId),templateVersion:template.templateVersion}
+ for(const mode of ['deadline','provider-drop']){
+  const output=[],receipts=[],client=new EventEmitter(),socket=new EventEmitter()
+  let time=1000000,timer
+  client.readyState=1;client.bufferedAmount=0;client.send=value=>output.push(JSON.parse(value))
+  client.close=()=>{client.readyState=3;client.emit('close')}
+  socket.close=code=>socket.emit('close',code)
+  const relay=attachAntiStressNative(client,{owner:actor.id,program:'standard',
+   readStandard:frame=>({...readStandardModuleEntry(frame,{actor,key}),template,decidedFieldIds:[]}),
+   verifyProject:async()=>({model:ANTI_STRESS_NATIVE_MODEL,apiKey:'fake'}),attempt:async()=>{},delivered:async()=>{},
+   reserve:async req=>({startedAtMs:time,expiresAtMs:time+612000,admissionExpiresAtMs:time+30000,reservedSeconds:req.maxSeconds}),
+   settle:async(_,receipt)=>{receipts.push(receipt);return Boolean(receipt)},
+   openProvider:()=>({socket,send:()=>{},close:()=>{}}),uuid:()=>assert.fail('unexpected protocol'),
+   deadlineAt:time+612000,now:()=>time,schedule:(fn,ms)=>(timer={fn,ms}),cancel:()=>{}})
+  client.emit('message',JSON.stringify(row));await relay.settled();socket.emit('open')
+  socket.emit('message',JSON.stringify({setupComplete:{}}));await relay.settled()
+  if(mode==='deadline'){time+=timer.ms;timer.fn()}else socket.emit('close',1006)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(receipts.length,1)
+  assert.equal(receipts[0]?.elapsedMs,mode==='deadline'?600000:undefined)
+  assert.deepEqual(output.at(-1),{type:'hh_anti_stress_native_end',verified:mode==='deadline',...(mode==='deadline'?{reason:'time_limit'}:{})})
+ }
+})
