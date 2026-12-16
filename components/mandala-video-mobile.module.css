@@ -6364,7 +6364,7 @@
  .studio[data-active-workspace="video"] [data-hh-mirror-screen="topic"] [data-hh-mirror-quiz-card]{height:112px!important}
 }
 
-/* Desktop advanced Studio: actual DOM order follows Goal / Topic / Format / Styles.
+/* Desktop advanced Studio: the desktop Video workspace orders Goal / Topic / Format / Styles.
    Personal remains concept-first and reuses the current phrase editor. */
 .desktopStepLabel{display:none}
 .mobileStepLabel{display:contents}
