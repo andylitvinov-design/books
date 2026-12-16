@@ -2,7 +2,8 @@ import { PublicSiteHeader } from "@/components/public-site-header";
 import { redirect } from "next/navigation";
 import { ServicesConversionHero } from "@/components/services-conversion-hero";
 import { ServicesAssistMobile } from "@/components/services-assist-mobile";
-import { ServicesAssistQuiz, ServicesSupportPrograms } from "@/components/services-assist-quiz";
+import { ServicesAssistQuiz } from "@/components/services-assist-quiz";
+import { ServicesSupportProgramsDocument, type ServicesSearchParams } from "@/components/services-support-programs-document";
 import { ServicesPersonalConsultationMobile } from "@/components/services-personal-consultation-mobile";
 import { AssistReikiSession } from "@/components/assist-reiki-session";
 import { ServicesMagicalHelpMobile } from "@/components/services-magical-help-mobile";
@@ -30,7 +31,7 @@ export const metadata = spanishMetadata(
   "Comienza con pruebas gratuitas, una revisión escrita o Wu Xing. Sesiones personales con Andrey Litvinov en Toronto y en línea desde €50."
 );
 
-export default async function SpanishServicesPage({ searchParams }: { searchParams: Promise<{catalog?:string;assist?:string;consultation?:string}> }) {
+export default async function SpanishServicesPage({ searchParams }: { searchParams: Promise<ServicesSearchParams> }) {
   const query = await searchParams;
   if (query?.catalog === "1") redirect("/es/services/catalog#service-listings");
   // The Support tab opens directly on the existing three-program screen.
@@ -39,7 +40,7 @@ export default async function SpanishServicesPage({ searchParams }: { searchPara
     return (
       <main data-support-luxe="true" data-support-programs-only className={"services-shell services-shell--studio " + assistStyles.assistPage + " " + compactStyles.page + " " + uniformStyles.page} lang="es">
         <PublicSiteHeader locale="es" showAssessmentStrip={false} />
-        <ServicesSupportPrograms locale="es" />
+        <ServicesSupportProgramsDocument locale="es" query={query} />
       </main>
     );
   }

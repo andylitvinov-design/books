@@ -132,11 +132,11 @@
 @media(max-height:650px){.welcome[data-compact=true] .coachPortrait{height:clamp(90px,19dvh,130px)}}
 
 /* V13/V14 guided assessment focus: warm ivory, emerald, gold; preserve the named lesson rail and exact questionnaire copy. */
-.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]){background:var(--hh-light-canvas,#fbf5e9);color:#392313;padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
-.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .header,
-.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .courseExit,
-.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .rail li{color:#654520}
-.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .mobileBrand{color:#392313}
+.frame[data-discovery-mobile-v2][data-content-tone=light],.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]){background:var(--hh-light-canvas,#fbf5e9);color:#392313;padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+.frame[data-discovery-mobile-v2][data-content-tone=light] .header,.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .header,
+.frame[data-discovery-mobile-v2][data-content-tone=light] .courseExit,.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .courseExit,
+.frame[data-discovery-mobile-v2][data-content-tone=light] .rail li,.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .rail li{color:#654520}
+.frame[data-discovery-mobile-v2][data-content-tone=light] .mobileBrand,.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .mobileBrand{color:#392313}
 .frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .runnerCard{background:var(--hh-light-surface,#fffcf7);border:1px solid #e9dfd1;box-shadow:none}
 .frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true]{gap:12px;padding:clamp(12px,3.8vw,18px)!important}
 .frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true] :global(.hh-runner-head){gap:8px;padding-bottom:0!important;border:0}
@@ -224,6 +224,37 @@
 .lessonResultDetails:focus-visible,.lessonResultAction:focus-visible,.lessonResultDisclosure summary:focus-visible{outline:3px solid #876027;outline-offset:2px}
 .lessonResultDisclosure{min-width:0;font-size:12px;color:#28513d}
 .lessonResultDisclosure summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
-.lessonResultHistoryLink{display:block;padding:8px 4px;min-height:44px;color:#145139}
+.lessonResultHistoryLink{display:block;width:100%;padding:8px 4px;min-height:44px;color:#145139;font:inherit;text-align:start;border:0;background:transparent;cursor:pointer}
+.lessonResultHistoryLink:focus-visible{outline:2px solid #17674c;outline-offset:2px}
+.lessonInlineReport{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.lessonResultDetails[aria-expanded=true]>svg{transform:rotate(180deg)}
 .card .lessonSafetyNotice{margin:0;color:#71442f;font-size:11px;line-height:1.4}
 @media(max-width:350px){.lessonResultsStats>div{gap:3px}.lessonResultsStats>div>svg{width:14px}.lessonResultCard{padding:7px}.lessonResultTitle{gap:5px}.lessonResultTitle strong{font-size:14px}.lessonResultIcon{width:26px;height:26px}.lessonResultTop{gap:5px}.lessonResultActions{gap:4px}.lessonResultDetails,.lessonResultAction{font-size:12px;padding:6px}}
+
+/* Completed compact tests alone: use the fixed viewport's full safe height. */
+@media(max-width:600px){
+ .frame[data-compact-course=true]:has([data-course-test-completion=true]){height:auto;max-height:none;padding-bottom:max(8px,env(safe-area-inset-bottom));}
+ .frame[data-compact-course=true]:has([data-course-test-completion=true]) .inner{gap:5px}
+ .frame[data-compact-course=true] .runner[data-course-test-completion=true]{padding:8px!important;gap:4px}
+ .runner[data-course-test-completion=true] .runnerBody{padding:2px;overflow-y:auto;overscroll-behavior:contain}
+ .runner[data-course-test-completion=true] [data-completion-safety]{margin:6px 0!important;line-height:1.25}
+ .runner[data-course-test-completion=true] [data-completion-details]{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:flex-start}
+ .runner[data-course-test-completion=true] [data-completion-details] :global(.hh-secondary){margin:2px 0!important;max-width:100%}
+ .runner[data-course-test-completion=true] [data-completion-details] :global(.hh-secondary[open]){flex-basis:100%}
+ .frame[data-compact-course=true]:has([data-course-test-completion=true]) .courseRunnerActions[data-completion-actions=true]{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+ .frame[data-compact-course=true]:has([data-course-test-completion=true]) .courseRunnerActions[data-completion-actions=true] .primary{grid-column:1/-1;grid-row:2}
+}
+
+/* Independent exercises share the actual assessment light question surface. */
+.frame[data-discovery-mobile-v2][data-content-tone=light] .card{background:var(--hh-light-surface,#fffcf7);border:1px solid #e9dfd1;box-shadow:none}
+.frame[data-discovery-mobile-v2][data-content-tone=light] .card h1{font:700 clamp(22px,6.2vw,28px)/1.2 system-ui,-apple-system,sans-serif;letter-spacing:-.02em;color:#392313;margin:4px 0 10px}
+@media(max-height:740px){.frame[data-discovery-mobile-v2][data-content-tone=light] .card h1{font-size:22px}}
+
+.whoRangesToggle{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;
+ padding:8px 10px;border:1px solid #b8cda9;border-radius:12px;background:#e7efdf;color:#164b38;list-style:none}
+.whoRangesToggle::-webkit-details-marker{display:none}
+.whoRangesToggle svg{flex:none}
+.lessonResultDisclosure[open]>.whoRangesToggle svg{transform:rotate(180deg)}
+.whoScoreRanges{display:grid;gap:8px;margin:10px 0;padding:0;list-style:none}
+.whoScoreRanges li{padding:10px;border:1px solid #d6c39d;border-radius:10px}
+.whoScoreRanges li[aria-current=true]{border-color:#4d8a6c;background:#eef4e8}

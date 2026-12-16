@@ -348,7 +348,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
   assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+if\(!greetingFrame&&!expanded\)captureGreetingFrame\(\)\s+clearTimeout\(shortGreetingReveal.current\)/)
    assert.match(gate,/seconds>=GREETING_ACTION_DELAY_SECONDS\)setGreetingStarted\(true\)/)
    assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
- assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
+ assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return[\s\S]*?const standardVoiceTap=moduleTap&&options\?\.startVoice===true&&id===disclosedModuleId&&\s*standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?'hh-direct-module-voice':'hh-profile-live-voice-notice'\)\)\s+chosen.current=true\s+topicDialog.current\?\.close\(\)/)
   assert.match(gate,/setPhase\('complete'\)/)
   assert.match(gate,/data-coach-greeting-thematic/)
   assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}/)
@@ -548,7 +548,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
  assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+if\(!greetingFrame&&!expanded\)captureGreetingFrame\(\)\s+clearTimeout\(shortGreetingReveal.current\)/)
  assert.match(gate,/setGreetingStarted\(false\);setPhase\('preview'\)/)
- assert.match(gate,/const started=onStart\?\.\(\{kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options\?\.startVoice===true,\s*liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic,\.\.\.\(moduleTap\?\{autoEnterModule:true,\s*standardVoiceTap:options\.startVoice===true&&id===disclosedModuleId&&\s*standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?'hh-direct-module-voice':'hh-profile-live-voice-notice'\)\)\}:\{\}\)\}\)/)
+ assert.match(gate,/const started=onStart\?\.\(\{kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options\?\.startVoice===true,\s*liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic,\.\.\.\(moduleTap\?\{autoEnterModule:true,standardVoiceTap\}:\{\}\)\}\)/)
  assert.match(gate,/if\(started===false\|\|started==='pending'\)\{\s*chosen.current=false/)
  assert.match(slot,/href=\{'\/'\+lang\+'\/app\/daybook\?program=clarity&courseRunId='/)
  assert.match(gate,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*setPhase\('complete'\)/)
@@ -559,7 +559,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/data-coach-greeting-course-next/)
  assert.match(gate,/next.searchParams.set\('greetingProgram',program\)/)
  assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
- assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
+ assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return[\s\S]*?const standardVoiceTap=moduleTap&&options\?\.startVoice===true&&id===disclosedModuleId&&\s*standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?'hh-direct-module-voice':'hh-profile-live-voice-notice'\)\)\s+chosen.current=true\s+topicDialog.current\?\.close\(\)/)
  for(const marker of ['data-coach-greeting-tiles','data-coach-greeting-player','data-coach-greeting-courses'])assert.ok(gate.indexOf(marker)>gate.indexOf('data-coach-greeting-course={program}'))
  // Public presentations move Replay above the name row; bound/private views retain their original replay tile.
  assert.match(gate,/data-coach-profile-replay data-coach-greeting-replay disabled=\{!playerReady\} aria-label=\{ui.replay\} onClick=\{playGreeting\}/)
@@ -827,10 +827,11 @@ test('entry capability accepts only an explicit role on the same account and dis
 test('retry only rechecks metadata after an outage, but clears the old account before re-authentication',()=>{
  const source=load('components/my-coach-live-dialogue.jsx')
  const body=source.slice(source.indexOf('  function retryEntryAccess('),source.indexOf('  const [privateRecall,'))
- for(const failure of ['unavailable','login']){
+ for(const writtenChatEntry of [true,false])for(const failure of ['unavailable','login']){
   const calls=[],owner={current:'account'},turnsRef={current:[]}
   const retry=runInNewContext(body+'\nretryEntryAccess',{
    greetingAccepted:false,protocolStartedRef:{current:null},turnsRef,entryAccess:{failure},protocolOwnerRef:owner,
+   writtenChatEntry,setDraft:draft=>calls.push(['draft',draft]),
    setProtocolOwnerReady:ready=>calls.push(ready),setGeminiCapabilities:c=>calls.push(Object.keys(c).length),
    setNativeOwnerStatus:s=>calls.push(s),setEngineAttempt:fn=>calls.push('probe'+fn(0)),
    setGreetingIdentity:v=>calls.push(v.status),setGreetingIdentityAttempt:fn=>calls.push('identity'+fn(0)),
@@ -838,7 +839,7 @@ test('retry only rechecks metadata after an outage, but clears the old account b
   turnsRef.current.push({});retry();assert.deepEqual(calls,[])
   turnsRef.current=[];retry()
   assert.equal(owner.current,failure==='login'?null:'account')
-  assert.deepEqual(calls,failure==='login'?[false,null,0,'loading','identity1']:[null,'probe1'])
+  assert.deepEqual(calls,failure==='login'?[...(writtenChatEntry?[['draft','']]:[]),false,null,0,'loading','identity1']:[null,'probe1'])
  }
 })
 

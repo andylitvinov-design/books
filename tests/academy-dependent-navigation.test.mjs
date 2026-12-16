@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {academyGroups,academyHref,academySelection,resolveAcademySection} from "../lib/academy-navigation.mjs";
+import {academyGroups,academyHref,academySelection,resolveAcademySection,resourcesArtifactsHref} from "../lib/academy-navigation.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-test("Academy has 4 groups with 3/4/2/0 children and stable locale URLs",()=>{
- assert.deepEqual(academyGroups.map(g=>[g.id,g.children.map(c=>c.id)]),[["diagnostics",["tao-advice","free-reading","deep-analyses"]],["study",["free","master","pro","special"]],["artifacts",["egyptian","taoist"]],["myvideo",[]]]);
+test("Academy has 4 groups with 3/4/8/0 children and stable locale URLs",()=>{
+ assert.deepEqual(academyGroups.map(g=>[g.id,g.children.map(c=>c.id)]),[["diagnostics",["tao-advice","free-reading","deep-analyses"]],["study",["free","master","pro","special"]],["mysteries",["mysteries","mysteries-love","mysteries-business","mysteries-egyptian","mysteries-greek","mysteries-tantra","mysteries-norse","mysteries-energy"]],["myvideo",[]]]);
  for(const locale of ["en","ru","es"]){
   const root="/"+locale+"/academy/principles-of-energywork";
   assert.equal(academyHref(locale,"tao-advice"),"/"+locale+"/shamanica/guidance");
@@ -12,12 +12,13 @@ test("Academy has 4 groups with 3/4/2/0 children and stable locale URLs",()=>{
   for(const id of ["master","pro"])assert.equal(academyHref(locale,id),root+"?program="+id);
   for(const id of ["free-reading","deep-analyses","egyptian","taoist","special","myvideo"]){
    assert.equal(resolveAcademySection(id),id);
-   assert.equal(academyHref(locale,id),root+"?section="+id);
+   assert.equal(academyHref(locale,id),["egyptian","taoist"].includes(id)?resourcesArtifactsHref(locale,id):root+"?section="+id);
   }
  }
  assert.deepEqual(academySelection("master"),{group:"study",child:"master"});
- assert.deepEqual(academySelection("pro","taoist"),{group:"artifacts",child:"taoist"});
+ assert.equal(academyHref("en","taoist"),"/en/services?resource=artifacts&tradition=taoist");
  assert.deepEqual(academySelection("free","myvideo"),{group:"myvideo"});
+ assert.deepEqual(academySelection("free","mysteries-egyptian"),{group:"mysteries",child:"mysteries-egyptian"});
  assert.equal(resolveAcademySection(["myvideo","special"]),undefined);
  for(const id of ["readings","rituals","artifacts","unknown"])assert.equal(resolveAcademySection(id),undefined);
 });

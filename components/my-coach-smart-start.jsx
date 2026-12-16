@@ -1,5 +1,5 @@
 'use client'
-import {forwardRef,useEffect,useId,useImperativeHandle,useRef,useState} from 'react'
+import {useEffect,useId,useImperativeHandle,useRef,useState} from 'react'
 import MyCoachSmartGuide,{smartGuideLabels} from './my-coach-smart-guide'
 import {ChevronRight,ListChecks,UserRound} from 'lucide-react'
 import CoachCallPortrait,{CoachCallPanel} from './coach-call-portrait'
@@ -7,6 +7,7 @@ import NativeSessionTypePicker from './native-session-type-picker'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {SMART_START_DESCRIPTOR,smartStartCopy,smartStartHistory,smartStartRankedOptions,smartStartTextSelection} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-public.mjs'
+import {smartStartIntroduction} from '@/lib/coaching/smart-start-guide.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {expressRelaxSessionHref,expressRelaxExercisesHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID} from '@/lib/coaching/anti-stress-course.mjs'
@@ -47,14 +48,13 @@ const words={
   switchCoach:'Elegir otro coach para descansar',failed:'No se pudo abrir la sesión. Inténtalo de nuevo.'
  }
 }
-export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,onDismiss,onNavigate},ref){
+export default function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,onDismiss,onNavigate,ref}){
  const w=words[lang]||words.en,c=smartStartCopy(lang),heading=useId()
  const voiceAvailable=Boolean(accountId&&voiceStartNotice)
  const [expanded,setExpanded]=useState(voiceAvailable),[portrait,setPortrait]=useState(true)
- const wave=useRef(null)
+ const wave=useRef(null),guideVoice=useRef(null)
+ useImperativeHandle(ref,()=>({start:trusted=>guideVoice.current?.start(trusted)===true}),[])
  const [guide,setGuide]=useState(()=>voiceAvailable?'voice':null)
- const guideRef=useRef(null)
- useImperativeHandle(ref,()=>({start:trusted=>trusted===true&&guideRef.current?.start(true)===true}))
  const [manualOpen,setManualOpen]=useState(false),[voicePhase,setVoicePhase]=useState('idle')
  const fallback=({ru:{unavailable:'Голосовая сессия сейчас недоступна.',manual:'Выбрать без голоса',back:'К коучу'},en:{unavailable:'The voice session is not available right now.',manual:'Choose without voice',back:'Back to coach'},es:{unavailable:'La sesión de voz no está disponible en este momento.',manual:'Elegir sin voz',back:'Volver al coach'}})[lang]
  const guideLabels=smartGuideLabels(lang)
@@ -137,14 +137,14 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
     </div>}
    </CoachCallPanel>
  }
- return guide?<MyCoachSmartGuide ref={guideRef} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
+ return guide?<MyCoachSmartGuide ref={guideVoice} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
    renderSession={renderSession} wave={wave} onPick={pick}
    onBack={()=>{setExpanded(false);setVoicePhase('idle');setManualOpen(true);setGuide(null)}}/>:
    renderSession({content:!manualOpen&&!chosen?<div className={styles.smartGuide}>
       <p role="status">{fallback.unavailable}</p><button type="button" className={styles.topicChoice} data-smart-start-manual onClick={()=>setManualOpen(true)}>{fallback.manual}</button>
     </div>:<>
     <div aria-live="polite" style={{display:'grid',gap:8,minWidth:0,overflowWrap:'anywhere'}}>
-      {!direction&&!chosen&&<><strong>{name}</strong>{coachName&&<p style={{margin:0,fontSize:13}}>{w.last}: {record.date} · {coachName}{recordTitle?' · '+recordTitle:''}{record.sessionStatus==='unfinished'?' · '+w.unfinished:''}</p>}<p style={{margin:0}}>{c.welcome} {c.intent}</p></>}
+      {!direction&&!chosen&&<><strong>{name}</strong>{coachName&&<p style={{margin:0,fontSize:13}}>{w.last}: {record.date} · {coachName}{recordTitle?' · '+recordTitle:''}{record.sessionStatus==='unfinished'?' · '+w.unfinished:''}</p>}<p style={{margin:0}}>{smartStartIntroduction(lang,personaId)} {c.intent}</p></>}
       {step==='clarify'&&<p style={{margin:0}}>{c.both}</p>}
       {step==='choose'&&<p style={{margin:0}}>{direction==='all'?w.choose:!suggestion?w.empty:direction==='relax'?w.rest:w.aim}</p>}
       {chosen&&<><strong>{chosen.title}</strong><p style={{margin:0}}>{chosen.description}</p>
@@ -187,4 +187,4 @@ export default forwardRef(function MyCoachSmartStart({lang='en',personaId,name,h
       <button type="button" className={styles.topicChoice} onClick={change}>{w.back}</button>
     </>}
     </>})
-})
+}

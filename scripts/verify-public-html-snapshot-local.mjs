@@ -620,34 +620,37 @@ async function verifyCourseArtworkDpr(browser,browserName,dpr){
  }
 }
 async function verifyHeroWithoutHydration(browser,browserName){
- for(const mode of ['no-js','blocked-chunks','dynamic-blocked-chunks']){
+ for(const mode of ['no-js','stale-snapshot-chunk-404','dynamic-chunk-404']){
   const context=await browser.newContext({...mobile,reducedMotion:'reduce',serviceWorkers:'block',javaScriptEnabled:mode!=='no-js'});
   let releasePoster;
   try{
    const page=await context.newPage();
-   let blocked=0;
-   const dynamic=mode==='dynamic-blocked-chunks';
+   let missing=0, documentLoads=0;
+   const stale=mode==='stale-snapshot-chunk-404';
+   const dynamic=mode==='dynamic-chunk-404';
    // Hold only the original picture. The shared small frame must already
    // paint inside the opaque hero even if no route script ever executes.
    let posterHeld=false;
    if(mode!=='no-js'){
     const gate=new Promise(resolve=>{releasePoster=resolve;});
     await page.route('**/my-coach-motion/mira-natural-calm-v2.webp',async route=>{
+     if(stale&&documentLoads<2)return route.continue();
      posterHeld=true;
      await gate;
      await route.continue().catch(()=>{});
     });
    }
    if(dynamic)await context.addCookies([{name:'hh-cache-fixture',value:'1',url:base}]);
-   if(mode==='blocked-chunks'){
+   if(stale){
     // Playwright routing disables the browser HTTP cache. Chromium may add
     // Cache-Control: no-cache, which correctly bypasses the public snapshot.
     // Fetch the actual anonymous snapshot via the same raw HTTP helper used
     // above, then relay its unmodified bytes and CSP to the browser. Do not
     // fabricate the snapshot marker or weaken the production cache policy.
+    const raw=await rawDocument('/en/my-coach','identity');
     await page.route(base+'/en/my-coach',async route=>{
      assert.ok(route.request().isNavigationRequest(),'expected document navigation');
-     const raw=await rawDocument('/en/my-coach','identity');
+     documentLoads++;
      assert.equal(raw.status,200);
      assert.equal(raw.headers['x-hh-public-html'],'build-static-v1');
      assert.equal(raw.headers['set-cookie'],undefined);
@@ -662,12 +665,22 @@ async function verifyHeroWithoutHydration(browser,browserName){
    if(mode!=='no-js'){
     await page.route('**/_next/static/**',route=>{
      if(route.request().resourceType()==='script'||/\.js(?:\?|$)/.test(route.request().url())){
-      blocked++;return route.abort();
+      // First visit sees its local chunks. Reload the same tab with the old
+      // HTML but missing script files, exactly like a retired deployment.
+      if(stale&&documentLoads<2)return route.continue();
+      missing++;
+      return route.fulfill({status:404,contentType:'text/plain',body:'Not Found'});
      }
      return route.continue();
     });
    }
-   const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+   let response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+   if(stale){
+    assert.equal(response?.status(),200);
+    await page.locator('[data-my-coach-hero="mira"]').waitFor({state:'visible'});
+    response=await page.reload({waitUntil:'domcontentloaded',timeout:30000});
+    assert.equal(documentLoads,2,'must replay the old document in the same tab');
+   }
    assert.equal(response?.status(),200);
    if(dynamic)assert.notEqual(response?.headers()['x-hh-public-html'],'build-static-v1','cookie-bearing SSR must bypass guest snapshot');
    else assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
@@ -704,10 +717,10 @@ async function verifyHeroWithoutHydration(browser,browserName){
    });
    assert.match(visible.src||'',/mira-natural-calm-v2\.webp$/);
    assert.ok(visible.decoded&&visible.inViewport&&visible.ancestorsVisible&&visible.uncovered,JSON.stringify({mode,...visible}));
-   if(mode!=='no-js')assert.ok(blocked>0,'the failure fixture must actually block JS');
+   if(mode!=='no-js')assert.ok(missing>0,'the fixture must actually return 404 for route JS');
    await verifyGenieRailArtwork(page,browserName,mode);
    await page.screenshot({path:'artifacts/my-coach-css/'+browserName+'-'+mode+'-first-screen.png',animations:'disabled'});
-   console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,blocked,...visible}));
+   console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,missing,documentLoads,...visible}));
   }finally{releasePoster?.();await context.close();}
  }
 }

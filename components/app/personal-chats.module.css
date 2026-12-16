@@ -8,3 +8,33 @@
 .chatSignIn{display:block;width:100%;min-height:44px;padding:10px 14px;border-radius:14px;background:#09634f;color:#fff;border:1px solid #07513d;font:650 15px/1.35 system-ui,sans-serif;overflow-wrap:anywhere;cursor:pointer}
 .chatSignIn:disabled{opacity:.75;cursor:wait}
 .chatSignIn:focus-visible{outline:3px solid #176e6e;outline-offset:3px}
+
+/* Owner-approved Chats refresh. Scoped to the inbox; thread and shared dock stay unchanged. */
+.root{gap:8px;color:var(--hh-light-ink,#143d3a)}
+.root .tabs{gap:4px;padding:3px;border:1px solid #e5d7bd;border-radius:18px;background:var(--hh-light-surface-soft,#f5ecdc)}
+.root .tabs button{min-width:0;min-height:44px;border-radius:14px;font-size:15px;line-height:1.2}
+.root .tabs button[aria-selected=true]{background:linear-gradient(115deg,#08775b,#064b37);box-shadow:inset 0 0 0 1px #d4b16b;color:#fff}
+.root section{gap:8px}
+.root :is([data-coach-telegram]){margin:0;max-width:none;border-radius:16px;background:#eef6ed}
+.searchBar{display:flex;align-items:center;gap:8px;min-width:0}
+.searchField{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:44px;box-sizing:border-box;padding:0 12px;border:1px solid #e5d7bd;border-radius:16px;background:var(--hh-light-surface,#fffcf7);color:#496559}
+.searchField svg{flex:none}
+.searchField input{width:100%;min-width:0;height:42px;box-sizing:border-box;background:transparent;border:0;outline:0;color:var(--hh-light-ink,#143d3a);font:16px/1.2 system-ui,sans-serif}
+.searchField input::placeholder{color:#67756d}
+.searchField:focus-within{outline:3px solid var(--hh-light-focus,#176e6e);outline-offset:2px}
+.unreadFilter{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid #e5d7bd;border-radius:16px;background:var(--hh-light-surface,#fffcf7);color:#07583f;cursor:pointer}
+.unreadFilter[aria-pressed=true]{border-color:#08775b;background:#e0f2e8;box-shadow:inset 0 0 0 1px #08775b}
+.root .chatRow{gap:4px;padding:3px 8px;border:1px solid #e7dac3;border-radius:20px;background:linear-gradient(125deg,#fffdf8,#faf1df);box-shadow:0 3px 12px rgb(78 53 30 / 6%)}
+.root .chatLink{gap:10px;padding:6px 2px;min-height:62px;box-sizing:border-box}
+.root .chatPortrait{width:54px;height:54px;box-sizing:border-box;border:1px solid #d8bd80;border-radius:50%}
+.root .chatTop strong{font:700 17px/1.2 Georgia,'Times New Roman',serif;color:#123f34}
+.root .chatTop time{font:11px/1.2 system-ui,sans-serif;color:#5d6a61}
+.root .chatPreview{color:#4f5c54;font:13px/1.35 system-ui,sans-serif}
+.root .chatCall{width:44px;height:44px;box-sizing:border-box;border-radius:50%;border:1px solid #e2d0ac;background:#fffaf0;color:#07583f}
+.root .chatRow:focus-within{border-color:#b79042}
+@media(hover:hover){.root .chatRow:hover{border-color:#ccb17c}.root .chatCall:hover{background:#e8f4e9}}
+@media(max-width:355px){.root .chatRow{padding:3px 6px}.root .chatLink{gap:7px}.root .chatPortrait{width:46px;height:46px}.root .chatTop{display:grid;gap:2px;grid-template-columns:minmax(0,1fr)}.root .chatTop strong{white-space:normal;overflow-wrap:anywhere;font-size:16px}.root .chatTop time{font-size:10px}}
+
+.chatTabBar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px}.chatTabBar .tabs{min-width:0}.chatTabBar .tabs button{min-width:0;overflow-wrap:anywhere}
+
+.orderCount{display:inline-block;margin-inline-start:4px;font-size:10px;font-variant-numeric:tabular-nums}.tabs button{padding-inline:4px}

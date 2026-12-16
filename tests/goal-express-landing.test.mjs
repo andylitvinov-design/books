@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {getGoalLanding,getEgyptianGoalLanding,getPersonalGoalLanding,EGYPTIAN_GOAL_REGISTRATION} from '../lib/goal-landing.mjs'
+import {GOAL_COACHING_SCENARIOS,GOAL_COACHING_FRAMING} from '../lib/goal-coaching-scenarios.mjs'
 import {STAGES} from '../lib/app/daybook-stages.mjs'
 import {GOAL_V2_GROUP} from '../lib/coaching/my-goal-v2.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
@@ -133,10 +134,59 @@ test('Personal Goal tradition and talisman tabs have eight standalone full scree
  const page=read('app/[locale]/business/page.tsx')
  const profile=read('components/app/profile-goal-console.jsx')
  const ui=read('components/goal-landing-sections.jsx')
- assert.ok(page.includes('id:"talisman"')&&page.includes('query?.tradition === "talisman"'))
+ assert.ok(!page.includes('id:"talisman"')&&page.includes('query?.tradition === "talisman"'))
+ assert.ok(profile.includes('data-personal-goal-talisman-resource'))
  assert.ok(profile.includes('fullTraditionLanding && <GoalLandingSections locale={lang} tradition={guided.tradition}/>'))
  assert.ok(profile.includes('showGoalCourse && !fullTraditionLanding'))
  assert.ok(ui.includes('data-goal-session-support={lesson.number}'))
  assert.ok(ui.includes('data-goal-session-channel={guided&&lesson.channel?tradition:undefined}'))
  assert.ok(ui.includes('lesson.supportPurpose'))
+})
+
+test('Personal Goal channel galleries map exactly to all deity groups and real local photos',async()=>{
+ const {GOAL_CHANNEL_PHOTOS,getGoalChannelPhotos,goalChannelPhotoPath,goalChannelPhotoSource,goalChannelPhotoLicense}=await import('../lib/goal-channel-photos.mjs')
+ const expected={greek:[['hermes'],['dionysus-eros','pan'],['ares','artemis'],['athena'],['demeter'],['poseidon'],['zeus'],['apollo','aphrodite']],egyptian:[['isis'],['osiris'],['min','tefnut'],['maat'],['hathor'],['amun-ra'],['horus'],['thoth']]}
+ const ids=[]
+ for(const tradition of ['greek','egyptian']){
+  assert.deepEqual(GOAL_CHANNEL_PHOTOS[tradition].map(group=>group.map(p=>p.id)),expected[tradition])
+  for(let n=1;n<=8;n++){
+   const group=getGoalChannelPhotos(tradition,n)
+   assert.equal(group.length,expected[tradition][n-1].length)
+   for(const photo of group){
+    ids.push(photo.id)
+    for(const lang of ['en','ru','es'])assert.ok(photo.names[lang])
+    assert.ok(photo.author&&photo.license)
+    assert.match(goalChannelPhotoSource(photo),/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/)
+    assert.match(goalChannelPhotoLicense(photo),/^https:\/\/creativecommons\.org\//)
+    const file=new URL('../public'+goalChannelPhotoPath(photo),import.meta.url)
+    assert.ok(existsSync(file),'Missing real channel photo: '+photo.id)
+    const data=readFileSync(file)
+    assert.equal(data.subarray(0,4).toString(),'RIFF')
+    assert.equal(data.subarray(8,12).toString(),'WEBP')
+    assert.ok(data.length>=1000&&data.length<=350000,photo.id)
+   }
+  }
+ }
+ assert.equal(new Set(ids).size,20)
+ assert.deepEqual(getGoalChannelPhotos('about',1),[])
+ assert.deepEqual(getGoalChannelPhotos('talisman',1),[])
+ const ui=read('components/goal-landing-sections.jsx')
+ assert.ok(ui.includes('getGoalChannelPhotos(tradition,lesson.number)'))
+ assert.ok(ui.includes('data-goal-channel-photo={photo.id}'))
+})
+
+test('five Goal Coaching scenario introductions are complete, ordered and localized',()=>{
+ assert.deepEqual(GOAL_COACHING_SCENARIOS.map(item=>item.id),['egyptian','spirit-kings','sephirotic','norse-runes','elegua'])
+ for(const locale of ['en','ru','es']){
+  assert.ok(GOAL_COACHING_FRAMING[locale].trim())
+  for(const entry of GOAL_COACHING_SCENARIOS){
+   assert.equal(entry[locale].length,4)
+   assert.ok(entry[locale].every(value=>typeof value==='string' && value.trim()))
+  }
+  assert.equal(new Set(GOAL_COACHING_SCENARIOS.map(item=>item[locale][0])).size,5)
+ }
+ const page=read('app/[locale]/business/page.tsx')
+ assert.match(page,/aria-current=\{activeTradition===item.id/)
+ assert.ok(page.indexOf('data-goal-coaching-scenario')<page.indexOf('<StandalonePersonalGoalProgram locale='))
+ assert.match(page,/\(!scenario \|\| scenario.id==="egyptian"\) && <StandalonePersonalGoalProgram/)
 })

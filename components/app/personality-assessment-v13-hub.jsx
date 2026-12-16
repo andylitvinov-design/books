@@ -1,8 +1,9 @@
 'use client'
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,BarChart3,BookOpen,Check,ChevronDown,ChevronRight,Flower2,Layers,Lock,MessageCircle,Play} from 'lucide-react'
+import {ArrowLeft,ArrowRight,Check,ChevronDown,ChevronRight,Flower2,Lock,MessageCircle,Play} from 'lucide-react'
 import {journeyCards,journeyCurrent,journeyMeasurementSummary,journeyLessonAction} from '@/lib/app/personality-v13-course-path.mjs'
 import pathStyles from './personality-v13-path.module.css'
+import {CourseTabs,CourseAbout} from './discovery-course-tabs'
 import PersonalityV13LessonPlayer from './personality-v13-lesson-player'
 import V13WhoResult from './v13-who-result'
 import V13ExternalResult from './v13-external-result'
@@ -39,11 +40,11 @@ const pathCopy={
 }
 const art=['my-page-course-stones.webp','reiki-week-sunrise-approved.webp','my-page-mountain-sunrise.webp','reiki-week-world-tree-approved.webp']
 const hero='/images/holistic-house/reiki-approved-sunrise-v3.webp'
-export default function PersonalityAssessmentV13Hub({locale='en',state:initialState,onRetry,onSessionLost,signIn,initialResults=false,initialLesson=null,initialPractice=false,initialAudio=false}){
+export default function PersonalityAssessmentV13Hub({locale='en',state:initialState,onRetry,onSessionLost,signIn,initialResults=false,initialTab=null,initialLesson=null,initialPractice=false,initialAudio=false}){
  const [snapshot,setSnapshot]=useState(null),[inlineRun,setInlineRun]=useState(null),[practiceLesson,setPracticeLesson]=useState(null)
  const state=snapshot?.id===initialState.id&&initialState.phase==='ready'?snapshot:initialState
  const t=copy[locale]||copy.en, ready=state.phase==='ready'&&Boolean(state.id)
- const entries=useMemo(()=>{if(!ready)return {};const en=buildExplorerEntries({locale:'en',audience:'account'});return {en,ru:v14LocalizedEntries(en,buildExplorerEntries({locale:'ru',audience:'account'}),'ru',state.localizedAssessmentIds,{selfDiscovery:true}),es:v14LocalizedEntries(en,buildExplorerEntries({locale:'es',audience:'account'}),'es',state.localizedAssessmentIds)}},[ready,state.localizedAssessmentIds])
+ const entries=useMemo(()=>{if(!ready)return {};const en=buildExplorerEntries({locale:'en',audience:'account',localizedAssessmentIds:state.localizedAssessmentIds});return {en,ru:v14LocalizedEntries(en,buildExplorerEntries({locale:'ru',audience:'account'}),'ru',state.localizedAssessmentIds,{selfDiscovery:true}),es:v14LocalizedEntries(en,buildExplorerEntries({locale:'es',audience:'account'}),'es',state.localizedAssessmentIds)}},[ready,state.localizedAssessmentIds])
  const x=progressCopy[locale]||progressCopy.en
  const [journal,setJournal]=useState({phase:'loading',entries:[]}),[retry,setRetry]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false)
  const active=useRef(null),pending=useRef(null),inFlight=useRef(false)
@@ -57,7 +58,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  const allSlots=modules.flatMap(m=>m.lessons.flatMap(l=>l.tests))
  const retake=id=>v13RetakeHref(id,locale,entries)
  const v=pathCopy[locale]||pathCopy.en
- const [tab,setTab]=useState(initialResults?'results':'feed'),[opened,setOpened]=useState(null),[lessonNumber,setLessonNumber]=useState(initialLesson)
+ const [tab,setTab]=useState(initialTab||(initialResults?'results':'feed')),[opened,setOpened]=useState(null),[lessonNumber,setLessonNumber]=useState(initialLesson)
  const activeLesson=v13Lesson(lessonNumber)
  const currentNode=useRef(null),hasScrolled=useRef(false),interacted=useRef(false)
  const availablePins=slot=>v13LanguagePins(slot.pins.filter(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[])),locale)
@@ -119,12 +120,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
    }}><option value="en" lang="en">EN</option><option value="ru" lang="ru">RU</option><option value="es" lang="es">ES</option></select><button type="button" data-daybook-inline-help aria-label="iHelp" aria-haspopup="dialog" aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
    <h1>{t.title}</h1><p>{v.subtitle} · V14.1</p>
   </header>
-  <nav className={pathStyles.tabs} aria-label={t.title}>
-   <Link href={'/'+(locale==='es'?'en':locale)+'/app/messages?section=ai'} prefetch={false}><MessageCircle size={23} aria-hidden="true"/><span>{v.dialog}</span></Link>
-   <Link href={'/'+locale+'/my-coach/programs/personality-assessment'} prefetch={false}><BookOpen size={23} aria-hidden="true"/><span>{v.description}</span></Link>
-   <button type="button" aria-pressed={tab==='feed'} onClick={()=>{interacted.current=true;setTab('feed')}}><Layers size={23} aria-hidden="true"/><span>{v.feed}</span></button>
-   <button type="button" aria-pressed={tab==='results'} onClick={()=>{interacted.current=true;setTab('results')}}><BarChart3 size={23} aria-hidden="true"/><span>{v.results}</span></button>
-  </nav>
+  <CourseTabs locale={locale} courseId="self-discovery" tab={tab} label={t.title} onSelect={next=>{interacted.current=true;setTab(next)}}/>
   {!ready&&<section className={pathStyles.notice}><p role={state.phase==='error'?'alert':'status'}>{state.phase==='error'?t.error:state.phase==='guest'?t.signin:t.loading}</p>{state.phase==='guest'&&signIn}{state.phase==='error'&&<button type="button" className={pathStyles.secondary} onClick={onRetry}>{t.retry}</button>}</section>}
   {tab==='feed'&&ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b><p data-v13-external-summary>{externalSummary.scores}: {externalSaved}/{externalSlots.length} · {externalSummary.lessons}: {allPractices}/16</p>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
   {tab==='feed'&&<div className={pathStyles.timeline} data-v13-course-path>
@@ -170,7 +166,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
      const course=confirmed?(progress.get(slot.slotId)?.measured||[]):[]
      const rows=v13OwnedHistory([slot],state.results,state.id,verifiedHistoryResult)
      const latest=Object.values(rows.reduce((out,r)=>{const k=r.instrumentLocale;if(!out[k]||Date.parse(r.measurementAt)>Date.parse(out[k].measurementAt))out[k]=r;return out},{}))
-     const external=confirmed&&hasExternalForm(slot)?externalRecords(journal.entries,slot.definitionKey):[]
+     const external=confirmed?externalRecords(journal.entries,slot.definitionKey):[]
      return [slot.slotId,{course,latest,external}]
     }))
     const testsWithResults=slots.filter(slot=>{const row=slotRows.get(slot.slotId);return row.latest.length||row.external.length}).length
@@ -208,7 +204,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
    {ready&&journal.phase==='error'&&<button type="button" className={pathStyles.secondary} onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}
    {ready&&<Link className={pathStyles.primary} href={'/'+(locale==='es'?'en':locale)+'/app/history'} prefetch={false}>{t.all} <ArrowRight size={19}/></Link>}
   </div>}
-  <details className={pathStyles.about}><summary>{v.about}<ChevronDown size={18}/></summary><p>{t.intro}</p><p>{t.note}</p><p>{x.privacy}</p>{tab==='results'&&<div data-v14-shared-x><h3>BESSI-96 · X</h3><p>{({ru:'Единый дополнительный профиль навыков: 96 вопросов, семь лучей звезды. Пока методика не допущена; повторное прохождение по занятиям не требуется.',en:'One shared skills profile: 96 questions, seven star rays. Admission pending; no repeated lesson attempts.',es:'Un perfil de habilidades compartido: 96 preguntas, siete ejes. Pendiente de aprobación; sin repetir por lección.'})[locale]} · {V14_COURSE_X.axisIds.length}</p></div>}<Link href={'/'+locale+'/app/daybook/self-discovery'} prefetch={false}>{t.legacy} →</Link></details>
+  {(tab==='tests'||tab==='analysis')&&<CourseAbout locale={locale} tab={tab} onResults={()=>{interacted.current=true;setTab('results')}} modules={tab==='tests'?modules.map(m=>({id:m.id,title:m.title[locale],lessons:m.lessons.map(l=>({id:l.id,title:l.title[locale],tests:l.tests.map(s=>({id:s.slotId,title:s.name,detail:s.scales[locale],status:confirmed?(progress.get(s.slotId)?.measured?.length||progress.get(s.slotId)?.history?.length?'measured':hasExternalForm(s)?'external':availablePins(s).length?'available':'pending'):'unknown'}))}))})):[]}><details className={pathStyles.about}><summary>{v.about}<ChevronDown size={18}/></summary><p>{t.intro}</p><p>{t.note}</p><p>{x.privacy}</p><div data-v14-shared-x><h3>BESSI-96 · X</h3><p>{({ru:'Единый дополнительный профиль навыков: 96 вопросов, семь лучей звезды. Пока методика не допущена; повторное прохождение по занятиям не требуется.',en:'One shared skills profile: 96 questions, seven star rays. Admission pending; no repeated lesson attempts.',es:'Un perfil de habilidades compartido: 96 preguntas, siete ejes. Pendiente de aprobación; sin repetir por lección.'})[locale]} · {V14_COURSE_X.axisIds.length}</p></div><Link href={'/'+locale+'/app/daybook/self-discovery'} prefetch={false}>{t.legacy} →</Link></details></CourseAbout>}
   {tab==='feed'&&ready&&confirmed&&!selectedLesson&&<footer className={pathStyles.footer}>{footerLesson?<button type="button" className={pathStyles.primary} onClick={()=>openLesson(footerLesson)} disabled={busy||journeyLessonAction(footerLesson,confirmed)==='locked'}><Flower2 size={24} aria-hidden="true"/>{v[journeyLessonAction(footerLesson,confirmed)]} {footerLesson.number}<ArrowRight size={22}/></button>:<button type="button" className={pathStyles.primary} onClick={()=>setTab('results')}>{completed===16?v.allDone:v.results}<ArrowRight size={22}/></button>}</footer>}
  </main>
 }
