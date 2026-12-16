@@ -620,7 +620,7 @@ async function verifyCourseArtworkDpr(browser,browserName,dpr){
  }
 }
 async function verifyHeroWithoutHydration(browser,browserName){
- for(const mode of ['no-js','stale-snapshot-chunk-404','dynamic-chunk-404']){
+ for(const mode of ['no-js','stale-snapshot-chunk-404','snapshot-poster-pending-chunk-404','dynamic-chunk-404']){
   const context=await browser.newContext({...mobile,reducedMotion:'reduce',serviceWorkers:'block',javaScriptEnabled:mode!=='no-js'});
   let releasePoster;
   try{
@@ -628,20 +628,21 @@ async function verifyHeroWithoutHydration(browser,browserName){
    let missing=0, documentLoads=0;
    const stale=mode==='stale-snapshot-chunk-404';
    const dynamic=mode==='dynamic-chunk-404';
-   // Hold only the original picture. The shared small frame must already
-   // paint inside the opaque hero even if no route script ever executes.
+   // The stale-tab case intentionally keeps the first visit's decoded image:
+   // WebKit can reuse it on reload without making an interceptable request.
+   // Test the pending full poster independently in a fresh context for both
+   // the cached document and dynamic SSR, without weakening either assertion.
    let posterHeld=false;
-   if(mode!=='no-js'){
+   if(mode!=='no-js'&&!stale){
     const gate=new Promise(resolve=>{releasePoster=resolve;});
     await page.route('**/my-coach-motion/mira-natural-calm-v2.webp',async route=>{
-     if(stale&&documentLoads<2)return route.continue();
      posterHeld=true;
      await gate;
      await route.continue().catch(()=>{});
     });
    }
    if(dynamic)await context.addCookies([{name:'hh-cache-fixture',value:'1',url:base}]);
-   if(stale){
+   if(!dynamic&&mode!=='no-js'){
     // Playwright routing disables the browser HTTP cache. Chromium may add
     // Cache-Control: no-cache, which correctly bypasses the public snapshot.
     // Fetch the actual anonymous snapshot via the same raw HTTP helper used
