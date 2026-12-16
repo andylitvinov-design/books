@@ -2240,14 +2240,24 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         </button>
         {compactCompletion&&compactFinishAction}
       </div>)
+  const guidedQuestionPrompt = question && (
+    <>
+      {def.key === 'hh-bach-flower-profile' && <p className="hh-kicker">{bachSectionName(question.section)}</p>}
+      <TraumaSectionInstructions question={question} />
+      <h1 lang={def.instrumentLocale}>{question.text}</h1>
+    </>
+  )
   const markup=(
-    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13&&!v16Context?'true':undefined} data-discovery-v16-question={v16Context?'true':undefined} data-course-test-completion={compactCompletion?'true':undefined}>
+    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden ? discoveryGoldenStyles.runner : 'hh-test-experience'}`} data-test-card-system={golden ? undefined : 'v1'} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13&&!v16Context?'true':undefined} data-discovery-v16-question={v16Context?'true':undefined} data-course-test-completion={compactCompletion?'true':undefined}>
       {!completionOnly&&<header className="hh-runner-head">
         <div className="hh-runner-topline">
-          <div className="hh-kicker">
+          <div className={golden ? "hh-kicker" : "hh-kicker hh-test-runner-heading"}>
             {(def.key === 'tipi-10' && locale === 'ru' && def.instrumentLocale === 'ru' ? def.title : null) || monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title} ·{' '}
             {def.instrumentLocale.toUpperCase()}
             {def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<AssessmentTranslationNote key={def.id} locale={locale} languageNote={def.source.languageNote} noteLocale={def.instrumentLocale}/>}
+            {!golden && <span className="hh-test-complete-meter" style={{ '--hh-complete': Math.round(100 * answeredCount / Math.max(1, def.questions.length)) + '%' }} aria-hidden="true">
+              <strong>{Math.round(100 * answeredCount / Math.max(1, def.questions.length))}%</strong>
+            </span>}
           </div>
           {!golden&&(!isContext || mode === 'quick') && (
             <div className="hh-test-mode-toggle" role="group" aria-label={modeCopy.switch}>
@@ -2290,13 +2300,17 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       {mode === 'quick' ? (
         <div className="hh-quick-form" aria-label={locale === 'ru' ? 'Все вопросы теста' : 'All test questions'}>
           {def.questions.map((item, step) => (
-            <fieldset className="hh-quick-question" key={item.id} disabled={busy || Boolean(operation.current) || Boolean(completion.current)}>
-              <legend>
-                <span className="hh-quick-number">{modeCopy.question} {step + 1} / {def.questions.length}</span>
-                {def.key === 'hh-bach-flower-profile' && <span className="hh-kicker">{bachSectionName(item.section)}</span>}
-                <TraumaSectionInstructions question={item} />
-                <h2>{item.text}</h2>
+            <fieldset className="hh-quick-question hh-test-question-card" key={item.id}
+              data-answer-state={Object.prototype.hasOwnProperty.call(run.answers || {}, item.id) ? 'answered' : 'pending'}
+              disabled={busy || Boolean(operation.current) || Boolean(completion.current)}>
+              <legend className="hh-test-question-caption">
+                <span className="hh-test-question-number" aria-hidden="true">{step + 1}</span>
+                <span className="hh-test-question-label">{modeCopy.question} {step + 1} / {def.questions.length}</span>
+                {Object.prototype.hasOwnProperty.call(run.answers || {}, item.id) && <span className="hh-test-question-check" aria-label={locale === 'ru' ? 'Отвечено' : locale === 'es' ? 'Respondida' : 'Answered'}>✓</span>}
               </legend>
+              {def.key === 'hh-bach-flower-profile' && <p className="hh-kicker">{bachSectionName(item.section)}</p>}
+              <TraumaSectionInstructions question={item} />
+              <h2 lang={def.instrumentLocale}>{item.text}</h2>
               {def.key === 'cdc-hrqol-4' && item.id === 'hrqol4.04' && run.answers['hrqol4.02'] === 0 && run.answers['hrqol4.03'] === 0 && (
                 <p className="hh-muted">{locale === 'ru' ? 'По правилам CDC, если физически и психологически нездоровых дней не было, здесь выберите 0.' : 'CDC guidance: if physical and mental unhealthy days were both 0, select 0 here.'}</p>
               )}
@@ -2308,12 +2322,17 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           <p className="hh-quick-hint">{modeCopy.tap}</p>
         </div>
       ) : question ? (
-        <fieldset key={question.id} className="hh-runner-question" disabled={busy || Boolean(operation.current) || Boolean(completion.current)}>
-          <legend>
-            {def.key === 'hh-bach-flower-profile' && <p className="hh-kicker">{bachSectionName(question.section)}</p>}
-            <TraumaSectionInstructions question={question} />
-            <h1 lang={def.instrumentLocale}>{question.text}</h1>
-          </legend>
+        <fieldset key={question.id} className="hh-runner-question hh-test-question-card hh-test-question-card--guided"
+          data-answer-state={Object.prototype.hasOwnProperty.call(run.answers || {}, question.id) ? 'answered' : 'pending'}
+          disabled={busy || Boolean(operation.current) || Boolean(completion.current)}>
+          {golden ? <legend>{guidedQuestionPrompt}</legend> : <>
+            <legend className="hh-test-question-caption">
+              <span className="hh-test-question-number" aria-hidden="true">{index + 1}</span>
+              <span className="hh-test-question-label">{modeCopy.question} {index + 1} / {def.questions.length}</span>
+              {Object.prototype.hasOwnProperty.call(run.answers || {}, question.id) && <span className="hh-test-question-check" aria-label={locale === 'ru' ? 'Отвечено' : locale === 'es' ? 'Respondida' : 'Answered'}>✓</span>}
+            </legend>
+            {guidedQuestionPrompt}
+          </>}
           {def.key === 'cdc-hrqol-4' && question.id === 'hrqol4.04' && run.answers['hrqol4.02'] === 0 && run.answers['hrqol4.03'] === 0 && (
             <p className="hh-muted">{locale === 'ru' ? 'По правилам CDC, если физически и психологически нездоровых дней не было, здесь выберите 0.' : 'CDC guidance: if physical and mental unhealthy days were both 0, select 0 here.'}</p>
           )}
