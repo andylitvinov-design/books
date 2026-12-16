@@ -626,9 +626,21 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       assert.equal(starts.length,beforeLifeStarts,'Entering the direct Basic Coaching route preserves explicit session start')
       assert.equal(voice.length,beforeLifeVoice,'Entering Basic Coaching preserves explicit voice admission')
-      await page.goto(origin+'/'+routeLocale+'/my-coach/programs/new-year-dream-session?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      const meditationEntry=origin+'/'+routeLocale+'/my-coach/programs/new-year-dream-session?coach='+personaId
+      await page.goto(meditationEntry,{waitUntil:'domcontentloaded',timeout:90000})
+      if(routeLocale==='es'){
+        await page.locator('[data-coach-module-voice-unavailable]').waitFor({state:'visible'})
+      }else{
+        const exactVoice=new URL(page.url())
+        assert.equal(exactVoice.pathname,'/'+routeLocale+'/coaching/sessions')
+        assert.equal(exactVoice.searchParams.get('coach'),personaId)
+        assert.equal(exactVoice.searchParams.get('goalCourse'),'module_new_year_dream_live_v1')
+        await page.locator('[data-coach-direct-coaching]').waitFor({state:'visible'})
+      }
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Navigation cannot grant microphone access')
+      await page.goto(meditationEntry+'&view=archive',{waitUntil:'domcontentloaded',timeout:90000})
       await page.locator('[data-new-year-dream-practice]').waitFor({state:'visible'})
-      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Guided entry does not request the microphone')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Private archive does not request the microphone')
       await page.goto(origin+'/'+routeLocale+'/my-coach/programs/erotic-fantasies?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
       const loveLanding=page.locator('[data-course-landing="erotic-fantasies"]')
       const chooseCoach=loveLanding.locator('[data-course-landing-start]').first()
