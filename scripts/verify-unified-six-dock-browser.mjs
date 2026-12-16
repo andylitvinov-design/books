@@ -951,7 +951,7 @@ try{
   await expect(page.locator('[data-personal-chats]')).toBeVisible();
   // Exercise the independent existing AI welcome route.
  await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
- // On the shared welcome the section bar exposes AI, Chats, Orders and Clients.
+ // The shared welcome has AI, Chats, Clients and News. Orders lives inside Chats.
  // The header disclosure adds News; the global dock stays hidden.
  const messengerTabs=page.locator("[data-chat-top-tabs]");
  const messengerMenu=page.locator("[data-hh-ai-chat-menu]");
@@ -983,8 +983,16 @@ try{
  await expect(page.locator('[data-orders-clients-hub][data-section="orders"]')).toBeVisible({timeout:30000});
  await expect(page.locator("#hh-orders-panel")).toBeVisible();
  await expect(messengerTabs).toBeVisible();
- assert.equal(await messengerTabs.locator("button").count(),5,
-   "Messenger retains AI, Chats, Orders, Clients and News");
+ assert.deepEqual(await messengerTabs.getByRole("tab").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("aria-controls"))),
+   ["hh-ai-panel","hh-personal-chats-panel","hh-clients-panel","hh-news-panel"],
+   "Messenger retains four named top-level destinations without a duplicate Orders tab");
+ await expect(messengerTabs.locator('[aria-controls="hh-orders-panel"]')).toHaveCount(0);
+ await expect(messengerTabs.locator('[aria-controls="hh-personal-chats-panel"]')).toHaveAttribute("aria-selected","true");
+ const nestedOrders=page.locator('#hh-personal-chats-panel #personal-chats-tab-orders');
+ await expect(nestedOrders).toBeVisible();
+ await expect(nestedOrders).toHaveAttribute("aria-selected","true");
+ await expect(nestedOrders).toHaveAttribute("aria-controls","hh-orders-panel");
+ await expect(page.locator("#hh-orders-panel")).toHaveAttribute("aria-labelledby","personal-chats-tab-orders");
  const news=page.locator('[data-chat-top-tabs] button[aria-controls="hh-news-panel"]');
  assert.equal(await news.count(),1,"News tab is visible and uniquely addressable");
  await news.click();
