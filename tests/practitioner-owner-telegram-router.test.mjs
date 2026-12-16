@@ -16,11 +16,11 @@ test('plain text is accepted as a draft with exactly three destination choices',
  const intake=parse(msg)
  assert.equal(intake.kind,'text')
  assert.equal(intake.action,'intake')
- const receipt=ownerRouterReceipt(intake.kind,id)
+ const receipt=ownerRouterReceipt(intake.kind,id,{dotsReady:true})
  assert.match(receipt.text,/Спасибо, сообщение принято\. Кому отправить\?/)
  const buttons=receipt.reply_markup.inline_keyboard.flat()
  assert.equal(buttons.length,3)
- assert.deepEqual(buttons.map(x=>x.text),['🧠 Совет ИИ','🛠 Agent Commander','🤖 Dots — директор'])
+ assert.deepEqual(buttons.map(x=>x.text),['🧠 Совет ИИ','🛠 Agent Commander','🤖 Dots — в очередь'])
  assert.deepEqual(buttons.map(x=>x.callback_data),['hh-route:c:'+id,'hh-route:a:'+id,'hh-route:d:'+id])
  assert.ok(buttons.every(x=>x.callback_data.length<=64))
 })
@@ -30,7 +30,7 @@ test('Telegram native voice captures metadata, defers STT until explicit selecti
  assert.equal(event.kind,'voice')
  assert.equal(event.payload.note.mime,'audio/ogg')
  assert.equal(event.payload.note.locale,'ru')
- const notice=ownerRouterReceipt('voice',id)
+ const notice=ownerRouterReceipt('voice',id,{dotsReady:true})
  assert.match(notice.text,/Google Gemini Free Tier/)
  assert.equal(notice.reply_markup.inline_keyboard.flat().length,3)
 })
@@ -196,4 +196,23 @@ test('migration retains original private guard and adds only constrained opaque 
  assert.match(sql,/payload_ciphertext IS NOT NULL/)
  assert.match(sql,/chosen_target IS NOT DISTINCT FROM 'dots'/)
  assert.doesNotMatch(sql,/CREATE TABLE|GRANT\s|DISABLE ROW LEVEL SECURITY/i)
+})
+
+test('the normal owner menu stays available when the Dots queue is disabled',()=>{
+ const receipt=ownerRouterReceipt('voice',id)
+ assert.equal(receipt.reply_markup.inline_keyboard.flat().length,2)
+ assert.doesNotMatch(receipt.text,/Dots/)
+ assert.match(receipt.text,/Google Gemini Free Tier/)
+})
+test('explicit queue-only mode fails closed unless migrated private schema is ready',async()=>{
+ const {ownerDotQueueReady}=await import('../lib/practitioners/owner-telegram-dots-store.mjs')
+ for(const env of [{},{HH_OWNER_TELEGRAM_DOTS_QUEUE_ONLY:'TRUE'}]){
+  let calls=0
+  assert.equal(await ownerDotQueueReady(env,async()=>{calls++;return {rows:[{ready:true}]}}),false)
+  assert.equal(calls,0)
+ }
+ const env={HH_OWNER_TELEGRAM_DOTS_QUEUE_ONLY:'true'}
+ assert.equal(await ownerDotQueueReady(env,async()=>({rows:[{ready:true}]})),true)
+ assert.equal(await ownerDotQueueReady(env,async()=>({rows:[{ready:false}]})),false)
+ assert.equal(await ownerDotQueueReady(env,async()=>{throw Error('DB unavailable')}),false)
 })
