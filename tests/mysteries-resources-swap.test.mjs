@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {academyGroups,academyHref,academySelection,resolveMysterySection,resourcesArtifactsHref} from "../lib/academy-navigation.mjs";
-import {selectArtifactVideos} from "../lib/app/artifact-video-feed.mjs";
+import {ownerArtifactVideos,selectArtifactVideos} from "../lib/app/artifact-video-feed.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("Mysteries is the third Academy group, with stable Love/Business/tradition destinations",()=>{
  assert.deepEqual(academyGroups.map(g=>g.id),["diagnostics","study","mysteries","myvideo"]);
@@ -29,7 +29,7 @@ test("Artifact video mode excludes unapproved, unrelated and duplicate clips",()
 test("resources use existing artifact catalogue and player; grid does not load the video catalogue",()=>{
  const view=read("components/resources-artifacts-content.tsx");
  assert.match(view,/if\(view==="video"\)\{[\s\S]*?import\("@\/lib\/public-library-feed"\)/);
- assert.match(view,/selectArtifactVideos\(buildPublicVideoDiscoveryItems/);
+ assert.match(view,/selectArtifactVideos\(\[\s*\.\.\.ownerArtifactVideos\(locale\),\.\.\.buildPublicVideoDiscoveryItems/);
  assert.match(view,/<LibraryFeed [^/]*videoLayout="mytube"/);
  assert.match(view,/<ArtifactsPanel locale=\{locale\} tradition=\{tradition\}/);
  assert.match(read("components/resources-artifacts-content.module.css"),/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
@@ -45,4 +45,19 @@ test("Resources document links send the exact tab, tradition and video query to 
  assert.match(mode,/<a href=\{resourcesArtifactsHref\(locale,tradition,"video"\)\}/);
  assert.match(mode,/<a key=\{key\} href=\{resourcesArtifactsHref\(locale,key,view\)\}/);
  assert.doesNotMatch(mode,/<Link\b/);
+});
+
+test("the four verified owner artifacts stay scoped to the video feed and retain Russian audio",()=>{
+ const ids=["ctpUcOLmAww","BfkO3mpJGNA","4zJsMNAwspo","vRQ1RjCecF4"];
+ for(const lang of ["ru","en","es"]){
+  const approved=ownerArtifactVideos(lang);
+  const all=selectArtifactVideos([...approved,...approved]);
+  assert.deepEqual(all.map(item=>item.youtubeId),ids);
+  assert.deepEqual(all.map(item=>item.durationVerifiedSeconds),[141,93,138,100]);
+  assert.ok(all.every(item=>item.audioLanguage==="ru"&&item.sourceApproved&&item.href==="https://www.youtube.com/watch?v="+item.youtubeId));
+  assert.deepEqual(selectArtifactVideos(all,"egyptian").map(item=>item.youtubeId),["vRQ1RjCecF4"]);
+  assert.deepEqual(selectArtifactVideos(all,"taoist"),[]);
+ }
+ assert.deepEqual(ownerArtifactVideos("ru").map(item=>item.title),["Чаша Посейдона","Король Земных Духов","Британская Корона","Сила Ра"]);
+ assert.ok(ownerArtifactVideos("en").every((item,i)=>item.title!==ownerArtifactVideos("ru")[i].title));
 });
