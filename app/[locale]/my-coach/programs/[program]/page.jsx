@@ -56,7 +56,10 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
   if(query?.coach!==undefined&&query.coach!==coach)notFound()
   // Google continuation requires the same explicit coach as the renderer.
   // Canonicalize shared bare links instead of presenting an unreturnable start.
-  if(query?.coach===undefined)permanentRedirect(scenario.href(locale,coach))
+  if(query?.coach===undefined){
+   const canonical=scenario.href(locale,coach)
+   permanentRedirect(program==='new-year-dream-session'&&query?.view==='archive'?canonical+'&view=archive':canonical)
+  }
   return <Renderer key={scenario.release+':'+locale+':'+coach} locale={locale} coachId={coach} scenarioId={scenario.id}/>
  }
  const launch=getCoachCourseLaunch(locale,program)

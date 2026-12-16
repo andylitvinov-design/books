@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {pageAuthReturnPath,safePageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
 import {readFileSync} from 'node:fs'
 import {createMeditationLiveEntries,meditationLiveEntry} from '../lib/coaching/meditation-live-entry.mjs'
 import {STANDARD_SCENARIO_TOPICS} from '../lib/coaching/standard-scenario-public.mjs'
@@ -43,4 +44,15 @@ test('program page offers unsupported-language notice, redirects active modules,
  assert.match(src,/data-coach-module-voice-unavailable/)
  assert.ok(src.indexOf('redirect(live.href)')<src.indexOf('return <Renderer'))
  assert.doesNotMatch(src,/getUserMedia|sessionStorage|publishTemplate/)
+})
+
+test('New Year private archive remains the same after auth, without widening return paths',()=>{
+ for(const locale of ['ru','en','es']){
+  const path='/'+locale+'/my-coach/programs/new-year-dream-session?coach=mira&view=archive'
+  assert.equal(safePageAuthReturnPath(path,'my-coach-action',locale),true)
+  assert.equal(pageAuthReturnPath(path+'&hh_resume=my-coach-action','my-coach-action',locale),path)
+  for(const extra of ['&view=archive','&coach=max','&wish=private','&next=https://example.com'])
+   assert.equal(pageAuthReturnPath(path+extra,'my-coach-action',locale),null)
+  assert.equal(pageAuthReturnPath(path.replace('view=archive','view=anything'),'my-coach-action',locale),null)
+ }
 })
