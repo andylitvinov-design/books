@@ -99,3 +99,28 @@ test('protocol history mounts on demand and the in-session view cannot write or 
  assert.match(panel,/!awaitingChoice&&saveFeedback/)
  assert.match(panel,/status.state==='error'\?failed:transferCopy.reviewed/)
 })
+
+test('early results stay an explicit review and do not bypass timed Clarity or archive consent',()=>{
+ const ui=source('components/my-coach-live-dialogue.jsx'),exit=source('components/my-coach-early-exit.jsx')
+ assert.match(exit,/earlyReviewAvailable&&<button[^>]*onClick=\{\(\)=>onChoice\('results'\)\}[^>]*data-coach-early-results/)
+ const leave=ui.slice(ui.indexOf('async function leaveEarlySession'),ui.indexOf('function endWithProtocol'))
+ const review=leave.slice(leave.indexOf("if(choice==='results'"),leave.indexOf("if(choice==='chat'"))
+ assert.match(review,/!clarityCourseActive&&!clarityCourseDay\(selectedCourseId\)&&turnsRef.current.length>0/)
+ assert.match(review,/endWithProtocol\(\)/)
+ assert.doesNotMatch(review,/saveProtocol|window.location|fetch\(/)
+})
+
+test('the newest terminal card is featured once in chat; drafts remain in history',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const ui=source('components/coach-chat-protocol-cards.jsx')
+ const code=ui.slice(ui.indexOf(' const featured='),ui.indexOf(' const renderCard='))
+ const cards=[{id:id(1),state:'draft'},{id:id(2),state:'partial'},{id:id(3),state:'reviewed'},{id:id(4),state:'closed'}]
+ for(const inSession of [true,false]){
+  const result=runInNewContext(code+'; ({featured,archive})',{cards,inSession})
+  assert.equal(result.featured?.id,inSession?undefined:id(3))
+  assert.equal(result.archive.length,inSession?4:3)
+  assert.equal(result.archive[0].state,'draft')
+ }
+ assert.match(ui,/data-coach-featured-protocol>\{renderCard\(featured\)\}/)
+ assert.match(ui,/\{archive.map\(renderCard\)\}/)
+})

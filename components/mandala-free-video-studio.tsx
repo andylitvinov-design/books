@@ -1,6 +1,7 @@
 "use client";
+import { HolisticHouseBrand } from "./holistic-house-brand";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {resolveVerifiedEnglishYouTubeId} from "@/lib/youtube/verified-english-player-client";
 import dynamic from "next/dynamic";
 import { MandalaSmartAnimation } from "./mandala-smart-animation";
@@ -122,6 +123,7 @@ import {readyBasicVideoAccess} from "@/lib/video-credits/ready-basic-eligibility
 import { SUPPORT_PHOTO_ACCEPT } from "@/lib/mandala/prepare-browser-photo";
 import {getStoryFormatCopy} from "@/lib/mandala/stories-studio.mjs";
 import styles from "./mandala-meditation.module.css";
+import { orderStudioSteps, type StudioStep } from "../lib/mandala/desktop-studio-order.mjs";
 import videoStyles from "./mandala-video-mobile.module.css";
 import personalStyles from "./mandala-video-personal-compact.module.css";
 import textRef from "./mandala-montage-text-owner.module.css";
@@ -2693,6 +2695,7 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
     setMeditationFocus(focus);
   },[]);
   const [affirmations,setAffirmations] = useState<AffirmationSettings>(defaultAffirmations);
+  const [desktopPhraseSignature,setDesktopPhraseSignature]=useState<string|null>(null);
   const [voiceGenerating,setVoiceGenerating] = useState(false);
   const [voicePreferences,setVoicePreferences] = useState<AffirmationVoicePreferences>({voiceId:"maya",language:locale,bed:"none"});
   const [suggestion,setSuggestion] = useState("");
@@ -3329,6 +3332,8 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
   const singleTextSource=pickSingleVideoTextSource({
     affirmationsEnabled:affirmations.enabled,affirmationLines,
     affirmationVisibility:affirmations.visibility,timelineCaptions:timelineTextClips,
+    preferSelectedAffirmations:extraTextChoice==="personal"&&desktopPhraseSignature!==null&&
+      desktopPhraseSignature===affirmations.ideasDraft?.signature,
     storyboardCaptions:cinematicPlan?.version===FREE_FILM_PLAN_VERSION
       ?cinematicPlan.shots.map(shot=>shot.overlayText||""):[],
     captionMode,caption,wish,
@@ -3740,6 +3745,8 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
   useEffect(()=>{
     if(previewPlaying||videoScenarioOpen||result){setIntroPlaying(false);setIntroDismissed(true);}
   },[previewPlaying,videoScenarioOpen,result]);
+
+  const desktopStudio=useSyncExternalStore(subscribeDesktopStudio,isDesktopStudio,isServerDesktopStudio);
 
   // The canonical theme selector is collapsed on small Video screens,
   // expanded on desktop, and always visible in the third Effects workspace.
@@ -7902,17 +7909,9 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
 
       <section className={videoStyles.quickBuilder} data-video-quick-builder
         aria-labelledby="video-quick-heading">
+        {orderStudioSteps(Children.toArray((<>
         <nav className={videoStyles.quickBrandBar} data-video-hypno-scroll-start aria-label="Holistic House">
-          <Link href={"/"+locale+"/holistic-support/mobile"} prefetch={false} className={videoStyles.quickBrandBack}
-            aria-label={locale==="ru"?"На главную":locale==="es"?"Volver al inicio":"Back to home"}>
-            <Leaf size={29} aria-hidden="true"/>
-          </Link>
-          <span className={videoStyles.quickBrandMobileTitle}>{locale==="ru"?"Видео-мандала":locale==="es"?"Vídeo mandala":"Video mandala"}</span>
-          <span className={videoStyles.quickBrandIdentity}><strong>Holistic House</strong>
-            <small>{locale==="ru"?"Видеостудия · Создание видео":
-              locale==="es"?"Estudio de vídeo · Crear":
-              "Video Studio · Create video"}</small>
-          </span>
+          <HolisticHouseBrand locale={locale} section={locale==="ru"?"ВИДЕОСТУДИЯ":locale==="es"?"ESTUDIO DE VÍDEO":"VIDEO STUDIO"} />
           <button type="button" className={videoStyles.quickBrandIHelp}
             data-video-ihelp-header-trigger data-hh-ihelp-trigger
             aria-label={locale==="ru"?"Открыть iHelp — AI-видеорежиссёр":
@@ -8157,8 +8156,7 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
           <div data-video-goal-quiz-topic-stage
             hidden={goalQuizState.audience==="self"&&goalQuizState.step!==3}>
           <div className={videoStyles.quickSectionHeading} data-video-goal-topic-title>
-            <h3><Sparkles size={21} aria-hidden="true"/>{locale==="ru"?"3. Выберите тему":
-              locale==="es"?"3. Elige el tema":"3. Choose a topic"}</h3>
+            <h3><Sparkles size={21} aria-hidden="true"/><span className={videoStyles.desktopStepLabel}>{locale==="ru"?"2. Выберите тему":locale==="es"?"2. Elige el tema":"2. Choose a topic"}</span><span className={videoStyles.mobileStepLabel}>{locale==="ru"?"3. Выберите тему":locale==="es"?"3. Elige el tema":"3. Choose a topic"}</span></h3>
           </div>
           <div data-video-director-topic-controls className={videoStyles.quickTopicHost}/>
           </div>
@@ -8833,7 +8831,7 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
         <section className={videoStyles.quickSection} data-workspace-section="video" data-video-quick-section="4"
           aria-labelledby="quick-visual-title">
           <div className={videoStyles.quickSectionHeading}>
-            <div><h3 id="quick-visual-title"><Film size={21} aria-hidden="true"/>{practiceCopy.stylesTitle}</h3>
+            <div><h3 id="quick-visual-title"><Film size={21} aria-hidden="true"/><span className={videoStyles.desktopStepLabel}>{locale==="ru"?"4. Видеостиль":locale==="es"?"4. Estilo de vídeo":"4. Video styles"}</span><span className={videoStyles.mobileStepLabel}>{practiceCopy.stylesTitle}</span></h3>
               <p>{quick.visualHelp}</p></div>
             <button type="button" className={videoStyles.quickEdit}
               onClick={event=>{event.preventDefault();openQuickDetailed("video-templates");}}>{quick.edit}<ArrowRight size={16} aria-hidden="true"/></button>
@@ -8854,7 +8852,7 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
             </button>)}
           </div>
           <small className={videoStyles.quickHint}>{quick.sceneHint}</small>
-          
+
         </section>
         <details className={videoStyles.quickSection} data-workspace-section="video" data-video-procedural-options>
           <summary style={{display:"flex",alignItems:"center",gap:8,minHeight:44,cursor:"pointer",fontWeight:700,color:"#18533e"}}>
@@ -9032,6 +9030,7 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
               if(id===activeIdeasGoalId)return;
               const next=personalGoalOptions.goals.find(goal=>goal.id===id);
               if(!next)return;
+              setDesktopPhraseSignature(null);
               setIdeasGoalChoice({contextKey:personalGoalOptions.contextKey,id});
               setIdeasProfile({...DEFAULT_VIDEO_GOAL_PROFILE});setIdeasProfileConfirmed(false);setAxesScreenOpen(false);
               setPersonalPhrasesOpen(false);applyPurposePhrases(next.type,"",true);
@@ -9126,7 +9125,7 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
                 setActiveWorkspace("editor");setMontagePanel(extraTextChoice==="support"?"text":"promo");
               }
             }}/>
-          {extraTextChoice==="personal"&&personalPhrasesOpen ? <div data-video-personal-phrases
+          {extraTextChoice==="personal"&&personalPhrasesOpen ? <div data-video-personal-phrases data-video-desktop-phrase-step
             className={personalStyles.personalPhrases}>
             <section className={textChoiceStyles.prompt}
               data-video-text-personal-refinement>
@@ -9162,6 +9161,9 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
             <MandalaVideoIdeas key={"personal-phrases-"+theme} locale={locale} theme={theme}
               requestText={montagePersonalGoal||wish} profile={ideasProfileConfirmed?ideasProfile:undefined}
               languagePicker phraseMode="personalized"
+              onExplicitSelection={signature=>{
+                setDesktopPhraseSignature(window.matchMedia("(min-width:760px)").matches?signature:null);
+              }}
               preserveApprovedConcept={Boolean(approvedVideoConcept)&&personalPhrasesOpen}
               goalType={chosenIdeaGoal?.type||null}
               selectedTopicId={selectedConceptTopic?.topicId||null}
@@ -9950,9 +9952,10 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
           {activeWorkspace==="video" ? deepCharacterPhotoPane : null}
         </section>
 
+
         <section className={videoStyles.quickSection} data-video-quick-tier data-workspace-section="video" data-video-quick-section="2" aria-labelledby="quick-tier-title">
           <div className={videoStyles.quickSectionHeading}>
-            <h3 id="quick-tier-title"><Film size={21} aria-hidden="true"/>{practiceCopy.formats}</h3>
+            <h3 id="quick-tier-title"><Film size={21} aria-hidden="true"/><span className={videoStyles.desktopStepLabel}>{locale==="ru"?"3. Формат и качество":locale==="es"?"3. Formato y calidad":"3. Format & quality"}</span><span className={videoStyles.mobileStepLabel}>{practiceCopy.formats}</span></h3>
           </div>
 
           <div className={videoStyles.quickFormatGrid} role="group" aria-label={practiceCopy.formats}>
@@ -11550,6 +11553,7 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
             setTherapyJumpRequested(true);}}>
           <HandHeart size={18} aria-hidden="true"/>{practiceType==="video"?quick.therapy:quick.therapy}
         </button>
+        </>).props.children),desktopStudio&&activeWorkspace==="video"&&(showAdvancedVideo||videoScenarioOpen),studioStepOf)}
       </section>
 
 
@@ -11988,3 +11992,19 @@ export function MandalaFreeVideoStudio({ locale, frameUrl: personalFrameUrl, pho
     </section>
   );
 }
+
+function studioStepOf(child: unknown): StudioStep | undefined {
+  if (!isValidElement<Record<string, unknown>>(child)) return undefined;
+  if ("data-video-topic-section" in child.props) return "topic";
+  if ("data-video-quick-tier" in child.props) return "format";
+  if (child.props["data-video-quick-section"] === "4") return "styles";
+}
+
+const desktopStudioMediaQuery="(min-width: 760px)";
+function subscribeDesktopStudio(update: () => void) {
+  const viewport=window.matchMedia(desktopStudioMediaQuery);
+  viewport.addEventListener("change",update);
+  return ()=>viewport.removeEventListener("change",update);
+}
+function isDesktopStudio() { return window.matchMedia(desktopStudioMediaQuery).matches; }
+function isServerDesktopStudio() { return false; }

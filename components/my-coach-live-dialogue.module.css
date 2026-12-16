@@ -2235,6 +2235,11 @@
 .entryRecoveryPanel>section{display:grid;gap:9px;min-width:0;outline-offset:3px}
 .entryRecoveryPanel p{margin:0;line-height:1.4;font-size:14px}
 .entryRecoveryPanel button{min-height:44px;padding:8px 12px;border:1px solid #c7d8ca;border-radius:14px;background:#f7fbf3;color:#154e41;font:650 14px/1.3 system-ui;text-align:center}
+/* Phase 0 belongs to the opening panel, not the transcript below it. */
+.entryRecoveryPanel [data-coach-recovery-hints]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.entryRecoveryPanel [data-coach-recovery-hints]>button{min-width:0;min-height:44px;background:#e2f4e8;color:#143e30;border-color:#76ae91;overflow-wrap:anywhere}
+.entryRecoveryPanel [data-coach-recovery-hints]>button:nth-child(3){grid-column:1/-1}
+.entryRecoveryPanel [data-coach-recovery-hints]>button:focus-visible{outline:2px solid #186449;outline-offset:2px}
 .entryRecoveryPanel details{font-size:13px}
 .entryRecoveryPanel summary{cursor:pointer;padding:6px 0}
 .entryRecoveryPanel [role=alert]{display:grid;gap:8px}

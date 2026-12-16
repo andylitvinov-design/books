@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {combineInterpretationApprovals,RUNTIME_APPROVED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-runtime-approvals.js'
 import {APPROVED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-approved-digests.js'
-import {CATALOG_RU_INTERPRETATION_DIGESTS,CBI_RU_INTERPRETATION_DIGESTS,CESD_CATALOG_INTERPRETATION_DIGESTS,CFPB_RU_INTERPRETATION_DIGESTS,GAD_PHQ_SHORT_RU_INTERPRETATION_DIGESTS,LEADERSHIP_INTERPRETATION_DIGESTS,SCOPED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-approved-digests-extension.js'
+import {COURSE_COMPLETION_INTERPRETATION_DIGESTS,CATALOG_RU_INTERPRETATION_DIGESTS,CBI_RU_INTERPRETATION_DIGESTS,CESD_CATALOG_INTERPRETATION_DIGESTS,CFPB_RU_INTERPRETATION_DIGESTS,GAD_PHQ_SHORT_RU_INTERPRETATION_DIGESTS,LEADERSHIP_INTERPRETATION_DIGESTS,SCOPED_INTERPRETATION_DIGESTS} from '../lib/assessments/interpretation-approved-digests-extension.js'
+import {NATIVE_COURSE_COMPLETION_DEFINITIONS} from '../data/assessments/native-course-completion-v1.mjs'
+import {BRS_NATIVE_DEFINITIONS} from '../data/assessments/brs-native-v1.mjs'
+import {SELF_DISCOVERY_RU_COMPLETION_DEFINITIONS} from '../data/assessments/self-discovery-ru-completion-v1.mjs'
 import {CATALOG_RU_DEFINITIONS} from '../data/assessments/catalog-ru-20261210.mjs'
 import {CFPB_FINANCIAL_WELLBEING_RU} from '../data/assessments/cfpb-financial-wellbeing-ru-v1.mjs'
 import {GAD_PHQ_SHORT_RU_DEFINITIONS} from '../data/assessments/gad-phq-short-ru-v1.mjs'
@@ -13,7 +16,7 @@ test('SD V16 runtime approval extends without replacing any sealed historical re
  assert.equal(Object.keys(SCOPED_INTERPRETATION_DIGESTS).length,118)
  assert.equal(Object.keys(APPROVED_INTERPRETATION_DIGESTS).length,1380)
  assert.equal(Object.keys(LEADERSHIP_INTERPRETATION_DIGESTS).length,2)
- assert.equal(Object.keys(RUNTIME_APPROVED_INTERPRETATION_DIGESTS).length,1558)
+ assert.equal(Object.keys(RUNTIME_APPROVED_INTERPRETATION_DIGESTS).length,1608)
  for(const [k,d] of Object.entries(LEADERSHIP_INTERPRETATION_DIGESTS))assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[k],d)
  for(const [k,d] of Object.entries(APPROVED_INTERPRETATION_DIGESTS))assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[k],d)
  for(const [k,d] of Object.entries(SCOPED_INTERPRETATION_DIGESTS))assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[k],d)
@@ -21,6 +24,33 @@ test('SD V16 runtime approval extends without replacing any sealed historical re
  assert.throws(()=>combineInterpretationApprovals({[key]:digest},{[key]:digest}),/COLLISION/)
  assert.throws(()=>combineInterpretationApprovals({}, {[key]:'bad'}),/INVALID/)
  assert.throws(()=>combineInterpretationApprovals({}, {'[]':digest}),/INVALID/)
+})
+
+test('the course completion adds exactly 25 source editions times two report languages and preserves all 1558 prior approvals',()=>{
+ assert.deepEqual([NATIVE_COURSE_COMPLETION_DEFINITIONS.length,BRS_NATIVE_DEFINITIONS.length,SELF_DISCOVERY_RU_COMPLETION_DEFINITIONS.length],[18,3,4])
+ const definitions=[...NATIVE_COURSE_COMPLETION_DEFINITIONS,...BRS_NATIVE_DEFINITIONS,...SELF_DISCOVERY_RU_COMPLETION_DEFINITIONS]
+ assert.equal(new Set(definitions.map(d=>d.id)).size,25)
+ const expected=definitions.flatMap(definition=>['en','ru'].map(reportLocale=>interpretationRecordApprovalKey({
+  definitionId:definition.id,contentHash:definition.contentHash,interpretationVersion:'2026-10-17.v3',reportLocale,
+ })))
+ assert.equal(expected.length,50)
+ assert.equal(Object.keys(COURSE_COMPLETION_INTERPRETATION_DIGESTS).length,50)
+ assert.deepEqual(Object.keys(COURSE_COMPLETION_INTERPRETATION_DIGESTS).sort(),expected.sort())
+ const olderMaps=[APPROVED_INTERPRETATION_DIGESTS,SCOPED_INTERPRETATION_DIGESTS,LEADERSHIP_INTERPRETATION_DIGESTS,
+  CATALOG_RU_INTERPRETATION_DIGESTS,CFPB_RU_INTERPRETATION_DIGESTS,GAD_PHQ_SHORT_RU_INTERPRETATION_DIGESTS,
+  CBI_RU_INTERPRETATION_DIGESTS,CESD_CATALOG_INTERPRETATION_DIGESTS]
+ const olderEntries=olderMaps.flatMap(map=>Object.entries(map))
+ assert.equal(olderEntries.length,1558)
+ assert.equal(new Set(olderEntries.map(([key])=>key)).size,1558)
+ for(const [key,digest] of olderEntries){
+  assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[key],digest)
+  assert.equal(Object.hasOwn(COURSE_COMPLETION_INTERPRETATION_DIGESTS,key),false)
+ }
+ for(const key of expected){
+  assert.match(COURSE_COMPLETION_INTERPRETATION_DIGESTS[key],/^sha256:[a-f0-9]{64}$/)
+  assert.equal(RUNTIME_APPROVED_INTERPRETATION_DIGESTS[key],COURSE_COMPLETION_INTERPRETATION_DIGESTS[key])
+ }
+ assert.deepEqual(Object.keys(RUNTIME_APPROVED_INTERPRETATION_DIGESTS).sort(),[...olderEntries.map(([key])=>key),...expected].sort())
 })
 
 test('the Russian CFPB short form has one approved report for each language',()=>{

@@ -6,7 +6,7 @@ const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8"
 const css = read("components/holistic-support-mobile.module.css");
 const client = read("components/holistic-support-mobile.tsx");
 const page = read("app/[locale]/holistic-support/mobile/page.tsx");
-const banner = read("components/sitewide-antistress-banner.tsx");
+const banner = read("components/sitewide-review-ribbon.tsx");
 const original = read("app/[locale]/holistic-support/page.tsx");
 
 test("mobile alternative preserves standard Support and excludes redundant marketing header", () => {

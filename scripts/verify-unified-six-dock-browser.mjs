@@ -775,7 +775,7 @@ try{
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
  const resources=page.locator("[data-resources-menu]");
  const resourceTabs=resources.locator("[data-goal-format-tabs]");
- await expect(resourceTabs.locator("button strong")).toHaveText(["Алхимия","Терапия","Храм"]);
+ await expect(resourceTabs.locator("[data-goal-format-tab] strong")).toHaveText(["Алхимия","Терапия","Артефакты"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
  await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), {timeout:30000}).toBe(true);
  const alchemy=resourceTabs.locator('[data-goal-format-tab="advanced"]');
@@ -799,18 +799,21 @@ try{
  await dreams.click();
  await expect(resources.locator('[data-author-approach="dreams"]')).toBeVisible();
  await expect(resources.locator("[data-support-psychotherapy] [data-therapy-slide]")).toHaveCount(2);
- const initiations=resourceTabs.locator('[data-goal-format-tab="pro"]');
- await initiations.click();
- const talismans=resources.locator('[data-temple-panel-tab="talismans"]');
- await talismans.click();
- await expect(talismans).toHaveAttribute("aria-pressed","true");
- await expect(talismans).toHaveText("Энергокоррекция");
- await expect(resources.locator("[data-resources-reiki-book]")).toHaveAttribute("href","/ru/services/remote-energy-support");
- await expect(resources.locator("[data-resources-reiki-learn]")).toHaveAttribute("href","/ru/academy/principles-of-energywork");
- await expect(resources.locator("[data-resources-talisman-panel] [data-tao-talisman-order]").first()).toBeVisible();
- await resources.locator('[data-temple-panel-tab="initiations"]').click();
- await expect(initiations).toHaveAttribute("aria-pressed","true");
- await expect(resources.locator("[data-potential-program]")).toHaveCount(0);
+ const artifacts=resourceTabs.locator('[data-goal-format-tab="pro"]');
+ await artifacts.click();
+ await expect(artifacts).toHaveAttribute("aria-current","page");
+ const shelf=resources.locator('[data-resources-artifacts-view="grid"]');
+ await expect(shelf.locator("[data-artifact-option]")).toHaveCount(4);
+ const drawer=resources.locator("details#artifact-talismans");
+ await drawer.locator(":scope > summary").click();
+ await expect(drawer).toHaveAttribute("open","");
+ await expect(drawer.locator("#resources-talisman-title")).toHaveText("Энергокоррекция");
+ await expect(drawer.locator("[data-resources-reiki-book]")).toHaveAttribute("href","/ru/services/remote-energy-support");
+ await expect(drawer.locator("[data-resources-reiki-learn]")).toHaveAttribute("href","/ru/academy/principles-of-energywork");
+ await expect(drawer.locator("[data-tao-talisman-order]").first()).toBeVisible();
+ await page.goto(origin+"/ru/academy/principles-of-energywork?section=mysteries",{waitUntil:"domcontentloaded",timeout:75000});
+ await expect(page.locator('[data-academy-secondary="mysteries"]')).toHaveAttribute("aria-current","page");
+ await expect(page.locator("[data-potential-program]")).toHaveCount(0);
  const temple=page.locator("[data-temple-mysteries]");
  await expect(temple).toBeVisible();
  await expect(temple.locator("[data-temple-benefit]")).toHaveCount(3);
@@ -842,9 +845,11 @@ try{
  // The approved compact video-first header deliberately hides its older
  // standalone title and shows the branded studio identity instead. Assert
  // the ACTUAL visible mobile design, not a retired screenshot-era label.
- const studioIdentity=videoHeader.locator('[class*="quickBrandIdentity"]');
- assert.equal((await studioIdentity.innerText()).trim(),"Holistic House\nВидеостудия · Создание видео",
-   "Video has the approved compact Holistic House studio identity");
+ const studioIdentity=videoHeader.locator('[data-hh-site-brand="ru"]');
+ assert.equal((await studioIdentity.innerText()).replace(/\s+/g," ").trim(),"Holistic House ВИДЕОСТУДИЯ",
+   "Video has the current clickable Holistic House studio identity");
+ assert.equal(await studioIdentity.getAttribute("href"),"/ru",
+   "the studio brand must return to the localized homepage");
  assert.equal(await videoHeader.locator('[class*="quickBrandMobileTitle"]').isVisible(),false,
    "the retired alternate mobile title stays hidden to avoid double heading");
  assert.equal(await page.locator("[data-mandala-legacy-header]:visible").count(),0,
@@ -1466,7 +1471,7 @@ try{
  const mainNav=shamanicaHome.locator('[data-academy-navigation]');
  await expect(mainNav).toBeVisible();
  assert.deepEqual(await mainNav.locator('[data-academy-primary]').evaluateAll(nodes=>nodes.map(node=>node.dataset.academyPrimary)),
-   ['diagnostics','study','artifacts','myvideo']);
+   ['diagnostics','study','mysteries','myvideo']);
  assert.deepEqual(await mainNav.locator('[data-academy-secondary]').evaluateAll(nodes=>nodes.map(node=>node.dataset.academySecondary)),
    ['tao-advice','free-reading','deep-analyses']);
  await expect(mainNav.locator('[data-academy-primary="diagnostics"]')).toHaveAttribute('aria-current','true');
@@ -1485,12 +1490,20 @@ try{
  await page.locator('[data-academy-primary="study"]').click();
  await expect(page.locator('[data-academy-secondary]')).toHaveCount(4);
  await expect(page.locator('[data-academy-secondary="free"]')).toHaveAttribute('aria-current','page');
- await page.locator('[data-academy-primary="artifacts"]').click();
- await expect(page.locator('[data-academy-secondary]')).toHaveCount(2);
+ await page.locator('[data-academy-primary="mysteries"]').click();
+ await expect(page.locator('[data-academy-secondary]')).toHaveCount(8);
+ await page.locator('[data-academy-secondary="mysteries-egyptian"]').click();
+ await expect(page.locator('[data-temple-tradition-panel="egyptian"]')).toBeVisible();
+ await page.locator('[data-academy-secondary="mysteries-energy"]').click();
+ await page.locator('main[data-academy-section="mysteries-energy"] a[href="/ru/services?resource=artifacts"]').click();
  await expect(page.locator('[data-artifact-option="god-channels"]')).toBeVisible();
- await page.locator('[data-academy-secondary="taoist"]').click();
+ await page.locator('[data-resources-artifacts-view="grid"] a[href="/ru/services?resource=artifacts&tradition=taoist"]').click();
  await expect(page.locator('[data-artifact-option="daoist-scrolls"]')).toBeVisible();
  await expect(page.locator('[data-artifact-option="god-channels"]')).toHaveCount(0);
+ await page.goto(origin+reikiBase+"?section=taoist",{waitUntil:"domcontentloaded",timeout:75000});
+ await page.waitForURL(url=>url.pathname==="/ru/services"&&url.searchParams.get("tradition")==="taoist");
+ await expect(page.locator('[data-artifact-option="daoist-scrolls"]')).toBeVisible();
+ await page.goto(origin+reikiBase,{waitUntil:"domcontentloaded",timeout:75000});
  await page.locator('[data-academy-primary="myvideo"]').click();
  await expect(page.locator('[data-academy-video]')).toBeVisible();
  await expect(page.locator('[data-academy-secondary]')).toHaveCount(0);

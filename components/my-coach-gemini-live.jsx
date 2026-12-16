@@ -520,6 +520,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(!text||r.ended)return
     const p=propsRef.current
     const ticket=++r.checkpointSerial
+    const turnEpoch=r.liveTurnEpoch,pauseEpoch=r.pauseEpoch
     const previous=Array.isArray(preceding)?preceding:r.history.slice(-10)
     // A typed or ASR turn is sent to the SAME bounded server Director.
     // This does NOT request another text/audio model or persist a transcript.
@@ -564,6 +565,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
           p.onOpeningProgress?.(data.openingProgress)
         // This is the NEXT-turn reviewed Director hint, never a replacement
         // for client words, approval, provider consent, or authoritative state.
+        // A slow checkpoint may still update its reviewed UI evidence, but
+        // its optional provider cue expires at newer speech or a pause.
+        if(r.paused||r.pauseEpoch!==pauseEpoch||r.liveTurnEpoch!==turnEpoch)return
         const guidance=readCoachBackgroundAccent(data)
         // No routine per-turn steering. Only important compact guidance, at
         // the existing safe idle boundary; never wait for it to speak.
@@ -1245,7 +1249,13 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       // speculative probe nor stale provider packets can keep it alive.
       r.replyWatch?.touch(r.awaitingBargeReply?5000:undefined)
       const sentAt=Date.now()
+      // Only confirmed audio that actually reached Gemini can extend the
+      // stall window; isolated room sounds are still respected by sidebands.
+      r.lastAdmittedVoiceAt=sentAt
       if(!wasUserActive){
+        r.liveTurnEpoch=(r.liveTurnEpoch||0)+1
+        r.pendingDirectorHint=''
+        r.latestDirectorHint=''
         const previous=r.inputEvidence
         if(previous&&(previous.afterBoundary||sentAt-previous.sentAt>MAX_INPUT_CAPTION_DELAY_MS))
           retainFinalizedInput(r)
@@ -1767,7 +1777,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       pendingAudio:[],pendingAudioChars:0,audioResumeAttempt:null,audioNoticeShown:false,routePrimed:false,
       playbackNoticeShown:false,
       reconnectSoon:false,resumeAfterDrain:false,liveToken:null,backpressureChunks:0,
-      checkpointSerial:0,lastAssistantTurnFinished:false,lastHumanAudioAt:0,
+      checkpointSerial:0,liveTurnEpoch:0,lastAssistantTurnFinished:false,lastHumanAudioAt:0,lastAdmittedVoiceAt:0,
       pendingDirectorHint:'',latestDirectorHint:'',lastSentDirectorHint:'',sidebandTimer:null,
       bargeDetector:new GeminiLiveBargeDetector(),duplexCapture:new NativeDuplexCapture(),pendingMic:[],speakerGuard:new GeminiLiveSpeakerGuard(),speakerCaptureHeld:false,allowAcousticBargeIn:p.allowAcousticBargeIn!==false,
       reconnects:0,voiceName:p.voiceName,locale:p.locale,personaId:p.personaId,
@@ -1782,7 +1792,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       timeoutMs:8000,now:()=>performance.now(),
       canFire:()=>!r.ended&&!r.paused&&r.ready&&((r.claritySelection||r.nativeAcquaintance||r.expressIntro)?r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState===1)&&
         r.context.state==='running'&&!r.player?.playing&&!r.pendingAudio?.length&&
-        !r.bargeDetector.userActive&&Date.now()-(r.lastHumanAudioAt||0)>900&&
+        !r.bargeDetector.userActive&&Date.now()-(r.lastAdmittedVoiceAt||0)>900&&
         !r.reconnectTimer,
       onStall:()=>recoverStalledReply(r),
     })
@@ -1838,6 +1848,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(!(r.nativeAcquaintance?.mode==='standard'?r.clarityRelay?.sendText(body):sendSocket(r,geminiLiveTextMessage(body))))return false
     if(r.stalledAwaitInput){r.stalledAwaitInput=false;r.audioGate=new GeminiLiveBargeGate()}
     r.humanTurnPending=true
+    r.liveTurnEpoch=(r.liveTurnEpoch||0)+1
+    r.pendingDirectorHint=''
+    r.latestDirectorHint=''
     if(r.postBarge)r.awaitingBargeReply=true
     r.replyWatch?.touch(r.awaitingBargeReply?5000:undefined)
     r.inputEvidence=null

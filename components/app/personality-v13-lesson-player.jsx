@@ -1,15 +1,15 @@
 'use client'
 import AssessmentTranslationNote from './assessment-translation-note'
-import {useState} from 'react'
-import {Clock3,ListChecks,Globe2,ChevronDown,CheckCircle2,BarChart3,ClipboardList,ArrowRight,RotateCcw} from 'lucide-react'
+import {useId,useState} from 'react'
+import {Clock3,ListChecks,Globe2,ChevronDown,CheckCircle2,BarChart3,ClipboardList,RotateCcw} from 'lucide-react'
 import {ScoreGauge} from './assessment-gauge'
 import {gaugeModel} from '@/lib/assessments/dashboard-gauges'
 import {lessonCardResult,lessonCardDimensions} from '@/lib/app/personality-v13-result-cards.mjs'
-import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import {nextV13Practice} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {v13LanguagePins,v13LaunchPin,v13ForeignPin,v13CanLaunchPin,v13HasSavedMeasurement} from '@/lib/app/personality-v13-language.mjs'
 import {completedV13RailSlots,v13LessonRail} from '@/lib/app/personality-v13-lesson-rail.mjs'
-import {v13LibraryHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
+import {v13LibraryHref} from '@/lib/app/personality-v13-journey.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
 import DiscoveryWelcome from './discovery-welcome'
 import useDiscoveryVoiceMode from './use-discovery-voice-mode'
@@ -18,6 +18,7 @@ import styles from './discovery-golden-frame.module.css'
 import V13WhoResult from './v13-who-result'
 import V13ExternalResult from './v13-external-result'
 import {hasExternalForm,externalRecorded,nextExternalPractice,externalRecords,displayedExternalValues} from '@/lib/app/v13-external-results.mjs'
+const InlineResultReport=dynamic(()=>import('./personal-result-report').then(module=>module.PersonalResultReport))
 const COPY={
  ru:{welcome:title=>'Сегодня мы исследуем тему «'+title+'». Вы можете отвечать в своём темпе. Выбирайте ответы, которые подходят именно вам. Здесь нет правильных и неправильных ответов.',next:'Продолжить',back:'К курсу',practice:'Практика',language:'Язык вопросов',questions:'вопросов',start:'Начать тест',resume:'Продолжить тест',results:'Результаты занятия',partial:'Часть методик ещё недоступна. Незаполненные показатели не считаются измеренными.',notConfirmed:'Сохранённые прохождения пока не подтверждены.',error:'Не удалось открыть тест. Повторите тот же выбор.',wait:'Открываем тест…',result:'Открыть результат',no:'Пока нет подтверждённых результатов',done:'Все методики занятия измерены',min:'мин'},
  en:{welcome:title=>'Today we will explore “'+title+'”. Take your time. Choose the answers that fit your experience. There are no right or wrong answers.',next:'Continue',back:'Back to course',practice:'Practice',language:'Questionnaire language',questions:'questions',start:'Start test',resume:'Resume test',results:'Lesson results',partial:'Some instruments are not available yet. Missing measures are not counted.',notConfirmed:'Saved attempts are not confirmed yet.',error:'Could not open the test. Retry the same selection.',wait:'Opening the test…',result:'Open result',no:'No verified results yet',done:'All lesson instruments measured',min:'min'},
@@ -43,6 +44,8 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const [welcomed,setWelcomed]=useState(initialPractice)
  const [selectedSlotId,setSelectedSlotId]=useState(null)
  const [skipped,setSkipped]=useState([])
+ const [openedResult,setOpenedResult]=useState(null)
+ const detailsId=useId()
  const [voiceMode,setVoiceMode]=useDiscoveryVoiceMode(lesson.id,'audio')
  const languageCopy=({ru:{missing:'Русская версия пока недоступна. Этот вариант содержит вопросы на английском языке.',retry:'Есть незавершённая попытка на английском. Её можно продолжить; сохранённые ответы не изменятся.',open:'Открыть на английском',skip:'Пропустить пока'},en:{missing:'This questionnaire is not available in the selected language.',retry:'An unfinished attempt is available in the previously selected edition.',open:'Open in English',skip:'Skip for now'},es:{missing:'La versión en español aún no está disponible. Esta prueba está en inglés.',retry:'Hay un intento sin terminar en inglés. Puedes continuarlo; tus respuestas guardadas no cambian.',open:'Abrir en inglés',skip:'Omitir por ahora'}})[locale]||{missing:'This questionnaire is not available in the selected language.',retry:'An unfinished attempt is available in the previously selected edition.',open:'Open in English',skip:'Skip for now'}
  const coachId=v13DiscoveryCoach(lesson.id),title=lesson.title[locale],automaticNext=nextV13Practice(lesson,progress,confirmed,locale,entries,skipped)
@@ -63,8 +66,9 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const savedExternal=entry=>{onWhoSaved(entry);setSelectedSlotId(null)}
  const renderExternal=(slot,onSkip)=><div key={slot.slotId}>{slot.definitionKey==='who-5'?<><V13WhoResult locale={locale} owner={owner} entries={journalEntries} onSaved={onSkip?savedExternal:onWhoSaved}/>{onSkip&&<button type="button" className={styles.secondary} onClick={onSkip}>{externalCopy.skip}</button>}</>:<V13ExternalResult slot={slot} locale={locale} owner={owner} entries={journalEntries} onSaved={onSkip?savedExternal:onWhoSaved} onSkip={onSkip}/>}</div>
  const pin=next?v13LaunchPin(next.pins,locale,next.slot.slotId,pending,next.record):null
+ const applicabilityNotice=next&&pin?entries[pin.locale]?.find(entry=>entry.key===next.slot.definitionKey)?.catalog?.applicabilityNotice:null
  const resuming=Boolean(pin&&next.record?.startedDefinitionIds?.includes(pin.id))
- const canDefer=Boolean(resuming&&(next.slot.tier==='B'||next.record.measured?.length||next.record.history?.length))
+ const canDefer=Boolean(applicabilityNotice||resuming&&(next.slot.tier==='B'||next.record.measured?.length||next.record.history?.length))
  const foreign=v13ForeignPin(pin,locale)
  const languageNotice=(candidate,pins)=>v13ForeignPin(candidate,locale)?(pins.some(p=>p.locale===locale)?languageCopy.retry:languageCopy.missing):null
  const skipForeign=()=>{if((foreign||canDefer)&&!busy&&!pending){setSkipped(old=>[...new Set([...old,next.slot.slotId])]);setSelectedSlotId(null)}}
@@ -74,7 +78,6 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
  const planCopy=({ru:{all:'Все тесты занятия',ready:'Доступен',measured:'Измерено',pending:'Требуется допуск методики или языковой версии',external:'Официальный бланк (вне курса)',externalNote:'Внешний результат не считается подтверждённым результатом курса.'},en:{all:'All lesson instruments',ready:'Available',measured:'Measured',pending:'Instrument or language version pending admission',external:'Official form (outside course)',externalNote:'External scores are not verified course results.'},es:{all:'Todas las pruebas de la lección',ready:'Disponible',measured:'Medida',pending:'Pendiente de aprobación de la prueba o del idioma',external:'Formulario oficial (fuera del curso)',externalNote:'Los resultados externos no se consideran resultados verificados del curso.'}})[locale]||{all:'All lesson instruments',ready:'Available',measured:'Measured',pending:'Instrument or language version pending admission',external:'Official form (outside course)',externalNote:'External scores are not verified course results.'}
  const plan=lesson.tests.map(slot=>{const pins=v13LanguagePins(slot.pins.filter(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[])),locale);return {slot,results:confirmed?Array.from(new Map([...(progress.get(slot.slotId)?.measured||[]),...(progress.get(slot.slotId)?.history||[])].map(r=>[r.id,r])).values()):[],pins,launchPin:v13LaunchPin(pins,locale,slot.slotId,pending,progress.get(slot.slotId))}})
  const rc=RESULT_COPY[locale]||RESULT_COPY.en
- const resultHref=result=>'/'+(result.instrumentLocale==='es'?'en':result.instrumentLocale)+'/app/results/'+encodeURIComponent(result.id)+'?'+v13SourceQuery(locale,row.number)+'&details=1'
  const cardRows=plan.map(item=>({...item,result:lessonCardResult(item.results,owner,locale)}))
  const measuredCount=cardRows.filter(item=>item.result).length
  const planList=()=> <div data-v13-lesson-plan>{plan.map(({slot,results,pins,launchPin})=><div key={slot.slotId} data-v13-planned-slot={slot.slotId}><strong>{slot.name}</strong> <small>{slot.tier==='A'?'Basic A':'Advanced B'}</small><small style={{display:'block'}}>{slot.scales[locale]} · {slot.expectedQuestionCount} {t.questions}</small><small style={{display:'block'}}>{results.length?planCopy.measured:pins.length?planCopy.ready+' · '+pins.map(p=>p.locale.toUpperCase()).join(' / '):externalRecorded(journalEntries,slot)?externalCopy.recorded:hasExternalForm(slot)?externalCopy.form:planCopy.pending}</small>{!results.length&&v13ForeignPin(launchPin,locale)&&<small data-v13-language-fallback style={{display:'block'}}>{languageNotice(launchPin,pins)}</small>}</div>)}</div>
@@ -100,6 +103,10 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
    const resume=Boolean(launchPin&&progress.get(slot.slotId)?.startedDefinitionIds?.includes(launchPin.id))
    const status=result?rc.measured:isExternal?rc.external:pins.length||externalForm?rc.unmeasured:rc.notAvailable
    const previous=results.filter(r=>r.id!==result?.id&&r.accountId===owner)
+   const scope=lesson.id+':'+owner+':'+locale+':'+slot.slotId+':'
+   const opened=openedResult?.startsWith(scope)?[result,...previous].find(r=>r?.accountId===owner&&scope+r.id===openedResult):null
+   const panelId=detailsId+'-'+slot.slotId
+   const toggleDetails=id=>setOpenedResult(current=>current===scope+id?null:scope+id)
    return <article className={styles.lessonResultCard} key={slot.slotId} data-v13-planned-slot={slot.slotId} data-v13-result-state={result?'measured':isExternal?'external':'missing'}>
     <div className={styles.lessonResultTop}>
      <div className={styles.lessonResultInfo}>
@@ -116,10 +123,11 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
     {v13ForeignPin(launchPin,locale)&&<small data-v13-language-fallback>{languageNotice(launchPin,pins)}</small>}
     {isExternal&&<small>{rc.externalNote}</small>}
     <div className={styles.lessonResultActions}>
-     {result&&<Link className={styles.lessonResultDetails} href={resultHref(result)} prefetch={false}>{rc.details} <ArrowRight size={16} aria-hidden="true"/></Link>}
+     {result&&<button type="button" className={styles.lessonResultDetails} aria-controls={panelId} aria-expanded={opened?.id===result.id} onClick={()=>toggleDetails(result.id)}>{rc.details} <ChevronDown size={16} aria-hidden="true"/></button>}
      {canLaunch&&<button type="button" className={styles.lessonResultAction} disabled={busy||!v13CanLaunchPin(pins,locale,slot.slotId,pending,launchPin)} onClick={()=>void onLaunch(slot,launchPin,false)}>{result&&!resume&&<RotateCcw size={15} aria-hidden="true"/>}{resume?t.resume+' · '+launchPin.locale.toUpperCase():v13ForeignPin(launchPin,locale)?languageCopy.open:result?rc.retake:t.start}</button>}
     </div>
-    {previous.length>0&&<details className={styles.lessonResultDisclosure}><summary>{rc.history} · {previous.length}</summary>{previous.map(r=><Link key={r.id} className={styles.lessonResultHistoryLink} href={resultHref(r)} prefetch={false}>{rc.details} · {r.instrumentLocale.toUpperCase()} · {new Date(r.measurementAt).toLocaleDateString(locale)}</Link>)}</details>}
+    {previous.length>0&&<details className={styles.lessonResultDisclosure}><summary>{rc.history} · {previous.length}</summary>{previous.map(r=><button type="button" key={r.id} className={styles.lessonResultHistoryLink} aria-controls={panelId} aria-expanded={opened?.id===r.id} onClick={()=>toggleDetails(r.id)}>{rc.details} · {r.instrumentLocale.toUpperCase()} · {new Date(r.measurementAt).toLocaleDateString(locale)}</button>)}</details>}
+    {(result||previous.length>0)&&<div id={panelId} className={styles.lessonInlineReport} hidden={!opened} data-v13-inline-report>{opened&&<><p className={styles.lessonResultsNote}>{rc.language}: {opened.instrumentLocale.toUpperCase()} · <time dateTime={opened.measurementAt}>{new Date(opened.measurementAt).toLocaleDateString(locale)}</time></p><InlineResultReport key={opened.id} result={opened} locale={locale} previous={results.filter(r=>r.id!==opened.id&&r.accountId===owner&&Date.parse(r.measurementAt)<Date.parse(opened.measurementAt)).sort((a,b)=>Date.parse(b.measurementAt)-Date.parse(a.measurementAt)).find(r=>r.definitionId===opened.definitionId&&r.instrumentLocale===opened.instrumentLocale)||null} inDiscoveryCourse/></>}</div>}
     {externalForm&&<details className={styles.lessonResultDisclosure}><summary>{savedExternal?rc.details:externalCopy.form}</summary>{renderExternal(slot)}</details>}
    </article>
   })}</div>
@@ -141,6 +149,7 @@ export default function PersonalityV13LessonPlayer({row,locale,initialPractice=f
    <h1>{next.slot.scales[locale]||next.slot.scales.en}</h1>
    <p className={styles.testIntroMethod}>{next.slot.name}</p>
    <p className={styles.testIntroDescription}>{next.slot.definitionKey==='ipip-via-r-zest-4'?intro.zest:intro.intro}</p>
+   {applicabilityNotice&&<p data-assessment-applicability>{applicabilityNotice[locale]||applicabilityNotice.en}</p>}
    <div className={styles.testIntroMeta}><span><ListChecks size={17} aria-hidden="true"/>{next.slot.expectedQuestionCount} {t.questions}</span><span><Clock3 size={17} aria-hidden="true"/>{next.slot.min}–{next.slot.max} {t.min}</span>{pin&&<span><Globe2 size={17} aria-hidden="true"/>{intro.language}: {instrumentLanguage[pin.locale]||pin.locale.toUpperCase()}</span>}{pin?.translationVersion.includes('unvalidated')&&<AssessmentTranslationNote key={pin.id} locale={locale} languageNote={intro.unvalidated}/>}</div>
    {foreign&&<p data-v13-language-fallback role="status">{languageNotice(pin,next.pins)}</p>}
    {(foreign||canDefer)&&!pending&&<button type="button" className={styles.secondary} disabled={busy} onClick={skipForeign}>{languageCopy.skip}</button>}
