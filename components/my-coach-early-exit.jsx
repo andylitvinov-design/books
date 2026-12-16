@@ -31,7 +31,7 @@ const nativePauseCopy={
  es:{title:'Sesión en pausa',interrupted:'Conexión interrumpida',subtitle:'Puedes continuar donde te quedaste.',resume:'Continuar sesión',end:'Finalizar conversación',change:'Cambiar a otro coach',note:'El micrófono está apagado. El tiempo en pausa no cuenta como tiempo de conversación.',recovery:'Tu sesión no ha terminado. Continúa cuando el canal de voz esté disponible.'}
 }
 const formatNativeTime=value=>Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0')
-export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAvailable=false,nextLessonCoachId=null,releaseId,expressFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,voiceNotice='',voiceWaitSeconds=0,checkingVoice=false,onCheckVoice,onResume,onFinish,onReviewProtocol,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
+export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAvailable=false,nextLessonCoachId=null,releaseId,expressFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,voiceNotice='',voiceWaitSeconds=0,checkingVoice=false,onCheckVoice,onResume,onFinish,onReviewProtocol,sessionSeconds=1200,completion=false,earlyReviewAvailable=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
  const t=copy[locale]||copy.en,c=completionCopy[locale]||completionCopy.en,dialog=useRef(null)
  useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();return()=>{if(el?.open)el.close()}},[])
  const chatLabel=({ru:'Открыть чат с коучем',en:'Open coach chat',es:'Abrir chat con el coach'})[locale]||'Open coach chat'
@@ -97,7 +97,8 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,chatAva
    {completion?<><button type="button" className={styles.switch} onClick={()=>onChoice('results')} disabled={saving} data-coach-completion-results><FileCheck size={26}/>{c.open}</button>
    {chatAvailable&&<button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('chat')} data-coach-completion-chat><MessageCircle size={26}/>{chatLabel}</button>}
    <button type="button" className={styles.exit} onClick={()=>onChoice('daybook')} disabled={saving} data-coach-completion-daybook><BookOpen size={26}/>{c.daybook}</button>
-   <button type="button" className={styles.exit} onClick={()=>onChoice('exit')} disabled={saving} data-coach-completion-exit><LogOut size={26}/>{t.exit}</button></>:<><button type="button" className={styles.exit} onClick={()=>onChoice('exit')} disabled={saving}><LogOut size={26}/>{t.exit}</button>
+   <button type="button" className={styles.exit} onClick={()=>onChoice('exit')} disabled={saving} data-coach-completion-exit><LogOut size={26}/>{t.exit}</button></>:<>{earlyReviewAvailable&&<button type="button" className={styles.switch} onClick={()=>onChoice('results')} disabled={saving} data-coach-early-results><FileCheck size={26}/>{c.open}</button>}
+   <button type="button" className={styles.exit} onClick={()=>onChoice('exit')} disabled={saving}><LogOut size={26}/>{t.exit}</button>
    <button type="button" className={styles.switch} onClick={()=>onChoice('switch')} disabled={saving}><UsersRound size={27}/>{t.change}</button></>}
   </div>
  </dialog>
