@@ -1,6 +1,8 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
+import {flushSync} from 'react-dom'
+import {primeStandardVoiceOutput} from '@/lib/coaching/standard-voice-gesture.mjs'
 import {useGooglePageAction} from './use-google-page-action'
 import {ReikiJoinDialog} from './reiki-join-dialog'
 import MyCoachGeminiLive from './my-coach-gemini-live'
@@ -22,8 +24,8 @@ const REVIEW_RESUME={
  es:{open:'Abrir protocolo guardado',fresh:'Iniciar otra sesión',checked:'Tus respuestas ya están revisadas. Continúa con la solicitud sin repetir la conversación.',handoff:'No se pudo verificar el protocolo guardado. Reintenta o abre el registro actual.'}
 }
 const COPY={
- ru:{loading:'Проверяем голосовой канал и сохранённый протокол…',unavailable:'Защищённый голосовой диалог пока недоступен.',login:'Войдите в My Coach, чтобы сохранить личный протокол.',go:'Открыть My Coach',voice:'Я согласен на передачу речи в одобренный приватный Gemini Live для этой сессии.',store:'Я согласен сохранять распознанные реплики и ответы в моём защищённом кабинете; до подтверждения отправки они могут временно храниться зашифрованными в этом браузере.',prepare:'Подготовить голосовую сессию',resume:'Продолжить незавершённую сессию',protocol:'Протокол разговора',saved:'Протокол сохранён',saving:'Сохраняем…',failed:'Не удалось подтвердить сохранение. Голосовой диалог остановлен; повторите сохранение и не очищайте данные сайта.',retry:'Повторить сохранение',stop:'Завершить разговор и проверить ответы',fallback:'Текстовый вариант (по желанию)',review:'Проверьте и при необходимости исправьте ответы',confirm:'Подтвердить протокол и перейти к заявке',missing:'Заполните обязательные поля перед отправкой. Можно вернуться к разговору.',back:'Вернуться к разговору',client:'Вы',coach:'Коуч',unassigned:'Нераспределённый ответ',note:'Распознанные реплики сохраняются в вашем кабинете, но не отправляются Андрею автоматически. Это предварительный сбор материалов, а не медицинская диагностика.',return:'К разговору',contact:'Сохранение реплик не означает отправку заявки.'},
- en:{loading:'Checking voice access and your saved protocol…',unavailable:'Protected voice conversation is not available yet.',login:'Sign in to My Coach to save your private protocol.',go:'Open My Coach',voice:'I consent to sending my speech to the approved private Gemini Live service for this session.',store:'I consent to storing recognized turns and answers in my protected account; pending saves may be temporarily encrypted on this browser.',prepare:'Prepare voice session',resume:'Resume unfinished session',protocol:'Conversation protocol',saved:'Protocol saved',saving:'Saving…',failed:'Saving could not be confirmed. Voice is stopped; retry saving and do not clear site data.',retry:'Retry save',stop:'Finish conversation and review answers',fallback:'Text version (optional)',review:'Check and correct your answers if needed',confirm:'Confirm protocol and continue to request',missing:'Fill the required fields before sending. You can return to the conversation.',back:'Return to conversation',client:'You',coach:'Coach',unassigned:'Unassigned answer',note:'Recognized turns are stored in your account but not automatically sent to Andrey. This is preparation for a review, not a medical diagnosis.',return:'Return to conversation',contact:'Saving turns does not submit a request.'},
+ ru:{loading:'Проверяем голосовой канал и сохранённый протокол…',unavailable:'Защищённый голосовой диалог пока недоступен.',login:'Войдите в My Coach, чтобы сохранить личный протокол.',go:'Открыть My Coach',voice:'Я согласен на передачу речи в одобренный приватный Gemini Live для этой сессии.',store:'Я согласен сохранять распознанные реплики и ответы в моём защищённом кабинете; до подтверждения отправки они могут временно храниться зашифрованными в этом браузере.',prepare:'Начать голосовой диалог',resume:'Продолжить незавершённую сессию',protocol:'Протокол разговора',saved:'Протокол сохранён',saving:'Сохраняем…',failed:'Не удалось подтвердить сохранение. Голосовой диалог остановлен; повторите сохранение и не очищайте данные сайта.',retry:'Повторить сохранение',stop:'Завершить разговор и проверить ответы',fallback:'Текстовый вариант (по желанию)',review:'Проверьте и при необходимости исправьте ответы',confirm:'Подтвердить протокол и перейти к заявке',missing:'Заполните обязательные поля перед отправкой. Можно вернуться к разговору.',back:'Вернуться к разговору',client:'Вы',coach:'Коуч',unassigned:'Нераспределённый ответ',note:'Распознанные реплики сохраняются в вашем кабинете, но не отправляются Андрею автоматически. Это предварительный сбор материалов, а не медицинская диагностика.',return:'К разговору',contact:'Сохранение реплик не означает отправку заявки.'},
+ en:{loading:'Checking voice access and your saved protocol…',unavailable:'Protected voice conversation is not available yet.',login:'Sign in to My Coach to save your private protocol.',go:'Open My Coach',voice:'I consent to sending my speech to the approved private Gemini Live service for this session.',store:'I consent to storing recognized turns and answers in my protected account; pending saves may be temporarily encrypted on this browser.',prepare:'Start voice conversation',resume:'Resume unfinished session',protocol:'Conversation protocol',saved:'Protocol saved',saving:'Saving…',failed:'Saving could not be confirmed. Voice is stopped; retry saving and do not clear site data.',retry:'Retry save',stop:'Finish conversation and review answers',fallback:'Text version (optional)',review:'Check and correct your answers if needed',confirm:'Confirm protocol and continue to request',missing:'Fill the required fields before sending. You can return to the conversation.',back:'Return to conversation',client:'You',coach:'Coach',unassigned:'Unassigned answer',note:'Recognized turns are stored in your account but not automatically sent to Andrey. This is preparation for a review, not a medical diagnosis.',return:'Return to conversation',contact:'Saving turns does not submit a request.'},
  es:{loading:'Comprobando la voz y el protocolo guardado…',unavailable:'La conversación de voz protegida aún no está disponible.',login:'Inicia sesión en My Coach para guardar tu protocolo privado.',go:'Abrir My Coach',voice:'Acepto enviar mi voz a Gemini Live privado aprobado para esta sesión.',store:'Acepto guardar las intervenciones reconocidas en mi cuenta protegida; los envíos pendientes pueden guardarse cifrados temporalmente en este navegador.',prepare:'Preparar sesión de voz',resume:'Continuar sesión incompleta',protocol:'Protocolo de conversación',saved:'Protocolo guardado',saving:'Guardando…',failed:'No se pudo confirmar el guardado. Se detuvo la voz; reintenta y no borres los datos del sitio.',retry:'Reintentar guardado',stop:'Terminar y revisar respuestas',fallback:'Versión escrita (opcional)',review:'Comprueba y corrige tus respuestas',confirm:'Confirmar y continuar a la solicitud',missing:'Completa los campos obligatorios.',back:'Volver a la conversación',client:'Tú',coach:'Coach',unassigned:'Respuesta sin asignar',note:'Las intervenciones quedan en tu cuenta y no se envían automáticamente a Andrey. No es un diagnóstico médico.',return:'Volver a la conversación',contact:'Guardar no envía una solicitud.'},
 }
 
@@ -78,14 +80,14 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
   void load()
   return()=>{local=false;alive.current=false;abort.abort();voiceRef.current?.stop()}
  },[coach,lang,voice,attemptId,loadAttempt])
- async function persist(){
+ async function persist(commit=fn=>fn()){
   const current=recorder.current
   if(!current)return false
   setSaveState('saving')
   try{
    const saved=await current.flush()
    if(!alive.current||recorder.current!==current)return false
-   setSnapshot(saved);setSaveState(saved.saved?'saved':'saving')
+   commit(()=>{setSnapshot(saved);setSaveState(saved.saved?'saved':'saving')})
    if(saved.saved){try{const url=new URL(window.location.href);url.searchParams.set('attempt',saved.protocol.id);window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash)}catch{/* confirmed journal write stays successful */}}
    return saved.saved
   }catch{
@@ -117,15 +119,20 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
    setAnswers(protocol.answers);setReview(true);setReviewError(false);setHandoffError(false);setSaveState('saved')
   }catch{setLoadError(true)}
  }
- async function prepare(){
-  if(busy.current||recorder.current||!owner||!ready||!voiceConsent||!storageConsent||!coach||
+ async function prepare(trusted){
+  if(trusted!==true||busy.current||recorder.current||!owner||!ready||!voice||!voiceConsent||!storageConsent||!coach||
      (attemptId!==null&&restored?.protocol.status!=='draft'))return
   busy.current=true
+  let output
   try{
-   installRecord(restored?.protocol.status==='draft'?restored:null)
-   await persist()
-  }catch{setSaveState('error')}
-  finally{busy.current=false}
+   const protocol=installRecord(restored?.protocol.status==='draft'?restored:null)
+   const scope={owner,personaId:coach,locale:lang,courseSessionId:ANALYSIS_SESSION_ID,protocolId:protocol.id}
+   // Unlock only silent output in the consented tap. No microphone or
+   // provider traffic until the exact private draft is saved.
+   output=primeStandardVoiceOutput(scope)
+   if(await persist(flushSync)&&alive.current&&output)voiceRef.current?.startPreparedAnalysis(output,scope)
+  }catch{if(alive.current)setSaveState('error')}
+  finally{output?.cancel();busy.current=false}
  }
  function record(turn){
   if(!recorder.current||completed.current)return false
@@ -197,7 +204,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
   {!snapshot&&owner&&ready&&!loading&&(attemptId===null||restored?.protocol.status==='draft')&&<div className={styles.consent}>
    <label><input type="checkbox" checked={voiceConsent} onChange={e=>setVoiceConsent(e.target.checked)}/>{t.voice}</label>
    <label><input type="checkbox" checked={storageConsent} onChange={e=>setStorageConsent(e.target.checked)}/>{t.store}</label>
-   <button type="button" disabled={!voiceConsent||!storageConsent||busy.current} onClick={()=>void prepare()}>{restored?.protocol.status==='draft'?t.resume:restored?.protocol.status==='reviewed'?resumeCopy.fresh:t.prepare}</button>
+   <button type="button" disabled={!voiceConsent||!storageConsent||busy.current} onClick={event=>void prepare(event.nativeEvent.isTrusted)}>{restored?.protocol.status==='draft'?t.resume:restored?.protocol.status==='reviewed'?resumeCopy.fresh:t.prepare}</button>
   </div>}
   {protocol&&<div>
    <div className={styles.saveStatus} role="status">{saveState==='saved'?t.saved:saveState==='saving'?t.saving:saveState==='error'?t.failed:''}</div>
