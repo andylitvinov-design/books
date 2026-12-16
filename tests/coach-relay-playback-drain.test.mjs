@@ -23,7 +23,10 @@ test('queued terminal PCM drains once, with a hard timeout and cancellation',()=
 test('verified timer end is not the same as dropped relay or manual end',()=>{
  for(const mode of ['time_limit','dropped','manual']){
   let socket
-  class Mock{constructor(){socket=this;this.readyState=1}send(){}close(){this.readyState=3}}
+  function Mock(){
+  socket={readyState:1,send(){},close(){socket.readyState=3}}
+  return socket
+ }
   const receipts=[]
   const relay=connectSmartStartRelay({mode:'standard',entry:{},Socket:Mock,location:{href:'https://test.local/'},
    onReady(){},onProvider(){},onClosing(){},onClosed:r=>receipts.push(r)})
