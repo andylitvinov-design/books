@@ -992,7 +992,17 @@ try {
       await expect(business.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(business.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(business.locator("[data-goal-step]")).toHaveCount(8);
-      await expect(business.locator("[data-personal-goal-tradition-tabs] a")).toHaveCount(3);
+      const scenarioTabs=business.locator("[data-personal-goal-tradition-tabs] a");
+      await expect(scenarioTabs).toHaveCount(7);
+      assert.deepEqual(await scenarioTabs.evaluateAll(nodes=>nodes.map(node=>node.dataset.personalGoalTradition)),["about","egyptian","spirit-kings","sephirotic","norse-runes","elegua","greek"]);
+      for(const id of ["spirit-kings","sephirotic","norse-runes","elegua"]){
+        await business.locator('[data-personal-goal-tradition="'+id+'"]').click();
+        await expect(business.locator('[data-personal-goal-tradition="'+id+'"]')).toHaveAttribute("aria-current","page");
+        await expect(business.locator('[data-goal-coaching-scenario="'+id+'"] h1')).toBeVisible();
+        await expect(business.locator("[data-goal-landing-screen],[data-program-request-trigger]")).toHaveCount(0);
+        await assertViewport(page,locale+"/personal-goal/"+id+"/"+width);
+      }
+      await business.locator('[data-personal-goal-tradition="about"]').click();
       await expect(business.locator('[data-author-approach="goal"]')).toBeVisible();
       assert.ok(await business.locator('[data-author-approach="goal"]').evaluate(el=>el.previousElementSibling?.hasAttribute("data-goal-program-landing")));
       await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
@@ -1018,6 +1028,11 @@ try {
         }
         const overview=business.locator('[data-goal-landing-tradition="'+tradition+'"]');
         await expect(overview).toBeVisible();
+        if(tradition==="egyptian"){
+          const intro=business.locator('[data-goal-coaching-scenario="egyptian"]');
+          await expect(intro).toBeVisible();
+          assert.ok(await intro.evaluate(node=>Boolean(node.compareDocumentPosition(document.querySelector("[data-goal-program-landing]"))&Node.DOCUMENT_POSITION_FOLLOWING)));
+        }
         const screens=overview.locator("[data-goal-landing-screen]");
         await expect(screens).toHaveCount(8);
         await expect(business.locator("[data-goal-step],[data-goal-compact-session]")).toHaveCount(0);

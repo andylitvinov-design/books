@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {getGoalLanding,getEgyptianGoalLanding,getPersonalGoalLanding,EGYPTIAN_GOAL_REGISTRATION} from '../lib/goal-landing.mjs'
+import {GOAL_COACHING_SCENARIOS,GOAL_COACHING_FRAMING} from '../lib/goal-coaching-scenarios.mjs'
 import {STAGES} from '../lib/app/daybook-stages.mjs'
 import {GOAL_V2_GROUP} from '../lib/coaching/my-goal-v2.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
@@ -172,4 +173,20 @@ test('Personal Goal channel galleries map exactly to all deity groups and real l
  const ui=read('components/goal-landing-sections.jsx')
  assert.ok(ui.includes('getGoalChannelPhotos(tradition,lesson.number)'))
  assert.ok(ui.includes('data-goal-channel-photo={photo.id}'))
+})
+
+test('five Goal Coaching scenario introductions are complete, ordered and localized',()=>{
+ assert.deepEqual(GOAL_COACHING_SCENARIOS.map(item=>item.id),['egyptian','spirit-kings','sephirotic','norse-runes','elegua'])
+ for(const locale of ['en','ru','es']){
+  assert.ok(GOAL_COACHING_FRAMING[locale].trim())
+  for(const entry of GOAL_COACHING_SCENARIOS){
+   assert.equal(entry[locale].length,4)
+   assert.ok(entry[locale].every(value=>typeof value==='string' && value.trim()))
+  }
+  assert.equal(new Set(GOAL_COACHING_SCENARIOS.map(item=>item[locale][0])).size,5)
+ }
+ const page=read('app/[locale]/business/page.tsx')
+ assert.match(page,/aria-current=\{activeTradition===item.id/)
+ assert.ok(page.indexOf('data-goal-coaching-scenario')<page.indexOf('<StandalonePersonalGoalProgram locale='))
+ assert.match(page,/\(!scenario \|\| scenario.id==="egyptian"\) && <StandalonePersonalGoalProgram/)
 })
