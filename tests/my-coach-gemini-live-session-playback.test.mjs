@@ -1951,3 +1951,43 @@ test('a deliberate parked continuation reopens the same stalled socket for one w
  assert.deepEqual(h.events.final,[{text:'Welcome back.',interrupted:false}])
  h.assertLive()
 })
+
+test('slow Director evidence never inserts a stale optional cue into new speech or a paused call',async()=>{
+ const source=section('  async function checkpoint(','  function preserveUnconfirmedInput(')
+ for(const later of ['same-turn','new-mic-turn','pause-resume','paused']){
+  let respond
+  const events=[]
+  const r={history:[],openingHistory:[],characterSeenIds:new Set(),checkpointSerial:0,liveTurnEpoch:1,pauseEpoch:0,
+   pendingDirectorHint:'',abort:new AbortController()}
+  const checkpoint=runInNewContext(source+'\ncheckpoint',{
+   audioTranscription:v=>v,coachCharacterObservedIds:()=>[],TextEncoder,
+   propsRef:{current:{onDirectorProgress:()=>events.push('verified-ui')}},
+   clarityCourseDay:()=>false,fetch:()=>new Promise(resolve=>{respond=resolve}),
+   readCoachBackgroundAccent:()=> 'short advisory cue',flushSideband:()=>events.push('optional-cue'),
+  })
+  const pending=checkpoint(r,'Synthetic answer')
+  if(later==='new-mic-turn')r.liveTurnEpoch++
+  if(later==='pause-resume')r.pauseEpoch++
+  if(later==='paused')r.paused=true
+  respond({ok:true,json:async()=>({schema:'HH_GEMINI_LIVE_DIRECTOR_V1',source:'director-client-evidence',sessionProgress:{source:'director-client-evidence'}})})
+  await pending
+  assert.deepEqual(events,later==='same-turn'?['verified-ui','optional-cue']:['verified-ui'],later)
+  assert.equal(r.pendingDirectorHint,later==='same-turn'?'short advisory cue':'',later)
+ }
+})
+
+test('an isolated transmitted noise frame cannot postpone a stalled reply; real speech still protects it',()=>{
+ for(const event of ['candidate','active']){
+  const harness=session(16000)
+  const {r}=harness;r.allowAcousticBargeIn=false
+  r.bargeDetector={userActive:event==='active',sample:()=>event}
+  r.resampler={push:()=>new Uint8Array([1,2])}
+  r.lastAdmittedVoiceAt=0
+  harness.capture(r,new Float32Array([.025,.025]))
+  assert.equal(r.lastHumanAudioAt,100000)
+  assert.equal(r.lastAdmittedVoiceAt,event==='active'?100000:0)
+ }
+ const watchdog=section('    r.replyWatch=new GeminiLiveReplyWatchdog({','    const canMirrorAudio=')
+ assert.match(watchdog,/!r\.bargeDetector\.userActive&&Date\.now\(\)-\(r\.lastAdmittedVoiceAt\|\|0\)>900/)
+ assert.doesNotMatch(watchdog,/lastHumanAudioAt/)
+})
