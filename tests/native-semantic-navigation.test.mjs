@@ -113,7 +113,12 @@ test('pending recovery exposes explicit choice and archived fields separately fr
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(host,/nativeExplicitNavigationFallback\(row,r.locale,navigationContext\)/)
  assert.match(host,/reuseNativeNavigationAcknowledgement\(action,navigation,r.semanticNavigationAck\)/)
- assert.match(host,/data-native-resume-choice open>/)
+ const portrait=host.slice(host.indexOf('<CoachCallPortrait'),host.indexOf('</CoachCallPortrait>'))
+ assert.match(portrait,/data-native-resume-choice[\s\S]*?data-coach-first-screen-suggestions/)
+ assert.match(portrait,/data-express-resume-continue/)
+ assert.match(portrait,/data-express-resume-restart/)
+ assert.equal(host.match(/data-native-resume-choice/g)?.length,1)
+ assert.doesNotMatch(host.slice(host.indexOf('<section ref={chatScreenRef}')),/data-native-resume-choice/)
  assert.match(host,/data-native-entry-awaiting-choice/)
  const protocol=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  assert.match(host,/previousProtocol=\{previousPreview\} awaitingChoice=\{Boolean\(choice\)\}/)
@@ -470,4 +475,18 @@ test('voice-first Phase 0 accepts natural and explicit bilingual navigation with
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(host,/You can choose to continue or start a new session on screen/)
  assert.match(host,/allowNavigationChoice:Boolean\(r.pendingRecovery&&r.inputGate.userSpeech/)
+})
+
+test('local Phase 0 understands an explicit new-session choice without guessing a decision',async()=>{
+ const {coachRecoveryCommand}=await import('../lib/coaching/coach-private-greeting.mjs')
+ for(const [locale,restart,proceed] of [['ru','Новая сессия','Продолжить'],['en','New session','Continue'],['es','Nueva sesión','Continuar']]){
+  assert.equal(coachRecoveryCommand(restart,locale,['restart','continue']),'restart')
+  assert.equal(coachRecoveryCommand(proceed,locale,['restart','continue']),'continue')
+  assert.equal(coachRecoveryCommand(restart,locale,['continue']),null)
+  assert.equal(coachRecoveryCommand(restart+'?',locale,['restart','continue']),null)
+  assert.equal(coachRecoveryCommand(restart+' '+proceed,locale,['restart','continue']),null)
+ }
+ const shared=readFileSync(new URL('../components/coach-recovery-actions.jsx',import.meta.url),'utf8')
+ assert.match(shared,/data-coach-first-screen-suggestions data-coach-recovery-hints[\s\S]*?\{choiceButtons\}\{voiceChoice\}/)
+ assert.match(shared,/\{!compact&&voiceChoice\}/)
 })
