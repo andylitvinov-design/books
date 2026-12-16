@@ -177,7 +177,7 @@ test('Chat discloses mic and training before the button and cannot use a hidden 
 
 test('a slow draft lookup keeps the module Chat gesture on the current portrait',()=>{
  const source=gate.split('const moduleLookupPending=')[1].split('\n const quickTitle=')[0]
- const pending=new Function('standardScenarioTopic','quickSession','accountSaving','accountId','goalTopic','clarityDay','courseRunId','businessRunId','initialBusinessCourseId','resumeBusy','resumeLookupReady','resumeError','return '+source)
+ const pending=new Function('standardScenarioTopic','quickVoiceModule','accountSaving','accountId','goalTopic','clarityDay','courseRunId','businessRunId','initialBusinessCourseId','resumeBusy','resumeLookupReady','resumeError','return '+source)
  assert.match(gate,/data-coach-profile-chat[^>]*disabled=\{!quickHref\|\|moduleLookupPending\|\|entryPending/)
  for(const session of STANDARD_SCENARIO_TOPICS){
   const waiting=(busy,ready,error=false,owner='a',bound=null)=>pending(standardScenarioTopic,session,Boolean(owner),owner,null,null,bound,null,null,busy,ready,error)
@@ -221,5 +221,25 @@ test('a portrait Tarot tap without visible scoped disclosure lands on the actual
   })
   invoke({id},opts.trusted)
   assert.deepEqual(seen,opts.want?[opts.want]:[])
+ }
+})
+
+test('New Year voice on the portrait uses the exact standard module and keeps other authored practices separate',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_LIVE_ID}=await import('../lib/coaching/new-year-dream-session.mjs')
+ const {newYearDreamVoiceHref}=await import('../lib/coaching/new-year-dream-entry.mjs')
+ const projection=gate.slice(gate.indexOf(' const newYearVoiceHref='),gate.indexOf(' // These destinations check'))
+ const start=gate.slice(gate.indexOf(' function startQuickFormat('),gate.indexOf(' const quickCourseChooser='))
+ for(const [id,lang,nativeOwner,standardVoiceNotice,action] of [[NEW_YEAR_DREAM_ID,'ru',true,'voice notice','live'],[NEW_YEAR_DREAM_ID,'en',true,'voice notice','live'],[NEW_YEAR_DREAM_ID,'es',true,'voice notice','practice'],[NEW_YEAR_DREAM_ID,'en',false,'','practice'],[NEW_YEAR_DREAM_ID,'ru',true,'','practice'],['egyptian-practices','ru',true,'voice notice','practice']]){
+  const calls=[]
+  const run=runInNewContext(projection+start+'\nstartQuickFormat',{
+   NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_LIVE_ID,newYearDreamVoiceHref,standardScenarioTopic,lang,personaId:'mira',nativeOwner,standardVoiceNotice,
+   quickEntry:{id,execution:'local-authored-guidance'},quickSession:null,quickHref:'/fallback',
+   entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+   router:{push:href=>calls.push(['practice',href])},selectModule:(row,trusted)=>calls.push(['live',row.id,trusted])
+  })
+  run(false);assert.deepEqual(calls,[])
+  run(true)
+  assert.deepEqual(calls,[action==='live'?['live',NEW_YEAR_DREAM_LIVE_ID,true]:['practice','/fallback']])
  }
 })
