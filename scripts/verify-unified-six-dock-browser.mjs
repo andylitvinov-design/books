@@ -451,9 +451,19 @@ async function inspect(browserType,locale,width){
           await expect(personal.locator("#personal-chats-panel-coaches")).toBeVisible();
           await expect(personal.locator('a[href="'+prefix+'/my-coach"]')).toBeVisible({timeout:30000});
           await personal.locator("#personal-chats-tab-courses").click();
-          await expect(personal.locator("#personal-chats-panel-courses")).toBeVisible();
-          await expect(personal.locator('a[href="'+prefix+'/app/daybook/self-discovery?version=13"]')).toBeVisible({timeout:30000});
-          await expect(personal.locator('a[href="'+prefix+'/academy/reiki/free-practitioner-course"]')).toBeVisible();
+          const courses=personal.locator("#personal-chats-panel-courses");
+          await expect(courses).toBeVisible();
+          await expect(courses.locator('[data-course-chat-open="self-discovery"]')).toBeVisible({timeout:30000});
+          await expect(courses.locator('[data-course-chat-open="business-efficiency"]')).toBeVisible();
+          await expect(courses.locator('a[href="'+prefix+'/academy/reiki/free-practitioner-course"]')).toBeVisible();
+          const coursePicker=personal.locator('[data-chat-new-picker="courses"]');
+          await expect(coursePicker).toBeHidden();
+          await personal.locator('[data-chat-new="courses"]').click();
+          await expect(coursePicker).toBeVisible();
+          await expect(coursePicker.locator('a[href="'+prefix+'/app/daybook/self-discovery?version=13"]')).toBeVisible();
+          await expect(coursePicker.locator('a[href="'+prefix+'/academy/reiki/free-practitioner-course"]')).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(coursePicker).toBeHidden();
           await expect(personal.locator("#personal-chats-panel-coaches")).toBeHidden();
           await personal.locator("#personal-chats-tab-coaches").click();
           await expect(personal.locator("#personal-chats-panel-coaches")).toBeVisible();
@@ -941,7 +951,7 @@ try{
   await expect(page.locator('[data-personal-chats]')).toBeVisible();
   // Exercise the independent existing AI welcome route.
  await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
- // On the shared welcome the section bar exposes AI, Chats, Orders and Clients.
+ // The shared welcome has AI, Chats, Clients and News. Orders lives inside Chats.
  // The header disclosure adds News; the global dock stays hidden.
  const messengerTabs=page.locator("[data-chat-top-tabs]");
  const messengerMenu=page.locator("[data-hh-ai-chat-menu]");
@@ -952,7 +962,7 @@ try{
  await expect(messengerMenu).toBeVisible();
  await expect(messengerMenu).toHaveAttribute("aria-expanded","false");
  await expect(messengerTabs).toBeVisible();
- for(const panel of ["ai","orders","clients"]){
+ for(const panel of ["ai","clients"]){
    await expect(messengerTabs.locator('[aria-controls="hh-'+panel+'-panel"]')).toBeVisible();
  }
  await expect(messengerTabs.locator('[aria-controls="hh-personal-chats-panel"]')).toBeVisible();
@@ -973,8 +983,16 @@ try{
  await expect(page.locator('[data-orders-clients-hub][data-section="orders"]')).toBeVisible({timeout:30000});
  await expect(page.locator("#hh-orders-panel")).toBeVisible();
  await expect(messengerTabs).toBeVisible();
- assert.equal(await messengerTabs.locator("button").count(),5,
-   "Messenger retains AI, Chats, Orders, Clients and News");
+ assert.deepEqual(await messengerTabs.getByRole("tab").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("aria-controls"))),
+   ["hh-ai-panel","hh-personal-chats-panel","hh-clients-panel","hh-news-panel"],
+   "Messenger retains four named top-level destinations without a duplicate Orders tab");
+ await expect(messengerTabs.locator('[aria-controls="hh-orders-panel"]')).toHaveCount(0);
+ await expect(messengerTabs.locator('[aria-controls="hh-personal-chats-panel"]')).toHaveAttribute("aria-selected","true");
+ const nestedOrders=page.locator('#hh-personal-chats-panel #personal-chats-tab-orders');
+ await expect(nestedOrders).toBeVisible();
+ await expect(nestedOrders).toHaveAttribute("aria-selected","true");
+ await expect(nestedOrders).toHaveAttribute("aria-controls","hh-orders-panel");
+ await expect(page.locator("#hh-orders-panel")).toHaveAttribute("aria-labelledby","personal-chats-tab-orders");
  const news=page.locator('[data-chat-top-tabs] button[aria-controls="hh-news-panel"]');
  assert.equal(await news.count(),1,"News tab is visible and uniquely addressable");
  await news.click();
@@ -1354,8 +1372,9 @@ try{
  }
  await messengerTabs.waitFor({state:"visible",timeout:30000});
  assert.equal(await messengerMenu.getAttribute("aria-expanded"),"true",
-   "Orders and Clients stay behind the mobile menu until expanded");
- await page.locator('[data-chat-top-tabs] button[aria-controls="hh-orders-panel"]').click();
+   "Chats and Clients stay behind the mobile menu until expanded");
+ await page.locator('[data-chat-top-tabs] button[aria-controls="hh-personal-chats-panel"]').click();
+ await page.locator('#personal-chats-tab-orders').click();
  await page.locator("#hh-orders-panel").waitFor({state:"visible"});
  await page.locator('[data-chat-top-tabs] button[aria-controls="hh-clients-panel"]').click();
  await page.locator("#hh-clients-panel").waitFor({state:"visible"});
@@ -1965,7 +1984,7 @@ try{
  await esPrograms.locator('[data-goal-profile-tab="business"]').click();
  const pdf=esPrograms.locator('[data-business-report-pdf]');
  await expect(pdf).toHaveText("Detalles: PDF (EN)");
- await expect(pdf).toHaveAttribute("href","/reports/business-program/en.pdf");
+ await expect(pdf).toHaveAttribute("href","/reports/business-program/en-a4-20261215.pdf");
  await expect(esPrograms.locator('[data-business-report-links]')).toHaveCount(0);
  await expect(esPrograms.locator('[data-my-page-courses]')).toHaveCount(0);
  results.push({journey:"Spanish public program discovery and Business PDF without private data",passed:true});

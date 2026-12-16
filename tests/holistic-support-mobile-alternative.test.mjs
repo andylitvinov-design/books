@@ -123,18 +123,15 @@ test("support mobile dock opens the EXISTING Messages conversations in EN/RU/ES"
     assert.ok(client.includes(pair), pair);
   // Legacy ?tab=chats still opens protected client conversations, while
   // new direct Messenger visits intentionally open the owner-approved AI tab.
-  assert.ok(orders.includes("requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':"));
-  // The account-scoped Messenger has News and personal Chats folders, while Orders,
-  // protected Clients and legacy ?tab=chats must retain their precedence.
-  // Both initial hydration and URL-change handling should preserve the route.
+  assert.match(orders,/messengerSection\(searchParams\)/);
+  assert.match(orders,/setSection\(messengerSection\(q\)\)/);
+  assert.match(orders,/tab=\{chatTab\} onTabChange=/);
+  const personal=read("components/app/personal-chats.jsx");
+  assert.match(personal,/id==='orders'\?'hh-orders-panel'/);
+  assert.doesNotMatch(orders,/aria-controls="hh-orders-panel"/);
   for (const expression of [
-    "requested==='orders'||searchParams.has('order')?'orders':requested==='news'?'news':requested==='chats'?'chats':'ai'",
-    "requested==='orders'||q.has('order')?'orders':requested==='news'?'news':requested==='chats'?'chats':'ai'",
-    "requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':",
-    "onClick={()=>chooseSection('orders')}",
     "onClick={()=>chooseSection('clients')}",
     "onClick={()=>chooseSection('news')}",
-    'aria-controls="hh-orders-panel"',
     'aria-controls="hh-clients-panel"',
     'aria-controls="hh-news-panel"',
     "hidden={section!=='news'}",

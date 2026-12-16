@@ -129,7 +129,7 @@ export function SiteSearch({ locale, pathname }: { locale: PublicLocale; pathnam
   }
   return <div className={styles.root} ref={root} data-site-search>
     <button className={styles.trigger} ref={trigger} type="button" aria-label={copy.open}
-      aria-expanded={open} aria-controls={searchId}
+      aria-expanded={open} aria-controls={open ? searchId : undefined}
       data-site-search-trigger onClick={() => setOpen(value => !value)}>
       <Search aria-hidden="true" />
     </button>

@@ -5,10 +5,12 @@ import {ArrowRight,BookOpen,MessageCircle,Phone,Flower2,CheckCheck,Search,Slider
 import {usePrivateCoachChats} from './use-private-coach-chats'
 import {getCoachPersona,localCoachText,coachSessionHref,normalizeCoachSettings} from '@/lib/coaching/persona-registry-public.mjs'
 import {introductoryCoachHref,coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
-import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import CoachChatPortrait from './coach-chat-portrait'
 import {emptyChatOffer,selectPersonalCoachChatDraft,personalCoachChatMatches} from '@/lib/app/personal-chats.mjs'
 import {courseView,COURSE_COPY} from './my-page-course-view'
+import CourseChats from './course-chat'
+import {PERSONAL_CHAT_TABS,stepPersonalChatTab} from '@/lib/app/messenger-chat-navigation.mjs'
+import ChatNewPicker from './chat-new-picker'
 import CoachCompanion from './coach-companion'
 import CoachChatSignIn from './coach-chat-sign-in'
 import CoachChatTelegram from '../coach-chat-telegram'
@@ -22,11 +24,12 @@ const COPY={
 function Offer({href,title,detail,Icon,t}){
  return <Link href={href} prefetch={false} className={styles.offer}><Icon size={29} aria-hidden="true"/><span><small>{t.free}</small><strong>{title}</strong><span>{detail}</span></span><ArrowRight size={19} aria-hidden="true"/></Link>
 }
-export default function PersonalChats({locale='en',accountId,authStatus,onAuthRetry}){
+export default function PersonalChats({locale='en',accountId,authStatus,onAuthRetry,tab='coaches',onTabChange,orderCount}){
  const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang],root='/'+lang
- const [tab,setTab]=useState('coaches'),[refresh,setRefresh]=useState(0)
+ const [refresh,setRefresh]=useState(0)
  const [query,setQuery]=useState(''),[unreadOnly,setUnreadOnly]=useState(false)
- const current=usePrivateCoachChats(authStatus==='authenticated'?accountId:null,null,refresh)
+ const current=usePrivateCoachChats(authStatus==='authenticated'&&tab!=='orders'?accountId:null,null,refresh)
+ const orderLabel=({ru:'Мои заказы',en:'My orders',es:'Mis pedidos'})[lang]
  const value=current?.value,guest=authStatus==='guest',coaches=value?.coaches||[],courses=value?.courses||[]
  const visibleCoaches=coaches.filter(({coachId,latest,readStatus,sessions})=>{
   const name=localCoachText(getCoachPersona(coachId)?.name,lang)
@@ -39,13 +42,21 @@ export default function PersonalChats({locale='en',accountId,authStatus,onAuthRe
  const allCoursesHref=root+'/my-page#courses'
  const date=stamp=>new Intl.DateTimeFormat(lang,{day:'numeric',month:'short',year:'numeric'}).format(new Date(stamp))
  return <section className={styles.root} data-personal-chats>
+  <div className={styles.chatTabBar}>
   <div className={styles.tabs} role="tablist" aria-label={lang==='ru'?'Чаты':lang==='es'?'Chats':'Chats'}>
-   {['coaches','courses'].map(id=><button type="button" key={id} id={'personal-chats-tab-'+id} role="tab" aria-selected={tab===id} aria-controls={'personal-chats-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)} onKeyDown={e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?'coaches':e.key==='End'?'courses':id==='coaches'?'courses':'coaches';setTab(next);document.getElementById('personal-chats-tab-'+next)?.focus()}}>{t[id]}</button>)}
+   {PERSONAL_CHAT_TABS.map(id=><button type="button" key={id} id={'personal-chats-tab-'+id} role="tab" aria-selected={tab===id} aria-controls={id==='orders'?'hh-orders-panel':'personal-chats-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>onTabChange?.(id)} onKeyDown={e=>{
+    const next=stepPersonalChatTab(id,e.key);if(!next)return
+    e.preventDefault();onTabChange?.(next);document.getElementById('personal-chats-tab-'+next)?.focus()
+   }}>{id==='orders'?orderLabel:t[id]}{id==='orders'&&orderCount>0&&<span className={styles.orderCount} aria-hidden="true">{orderCount>99?'99+':orderCount}</span>}</button>)}
   </div>
+   {tab!=='orders'&&<ChatNewPicker key={lang+':'+tab+':'+(authStatus==='authenticated'?accountId||'guest':'guest')} kind={tab} locale={lang} accountId={authStatus==='authenticated'?accountId:null}/>}
+  </div>
+  {tab!=='orders'&&<>
   {guest&&<><p className={styles.note}>{t.guest}</p><CoachChatSignIn locale={lang}/></>}
   {!guest&&!current&&authStatus!=='unavailable'&&<p role="status" className={styles.note}>{t.loading}</p>}
   {(current?.error||authStatus==='unavailable')&&<p role="alert" className={styles.note}>{t.error} <button type="button" onClick={()=>authStatus==='unavailable'?onAuthRetry?.():setRefresh(n=>n+1)}>{t.retry}</button></p>}
   {partial&&<p role="status" className={styles.note}>{t.partial} <button type="button" onClick={()=>setRefresh(n=>n+1)}>{t.retry}</button></p>}
+  </>}
   <section id="personal-chats-panel-coaches" role="tabpanel" aria-labelledby="personal-chats-tab-coaches" hidden={tab!=='coaches'}>
    {authStatus==='authenticated'&&accountId&&<CoachChatTelegram key={accountId} accountId={accountId} locale={lang}/>}
    {coachOffer&&<Offer t={t} Icon={MessageCircle} href={root+'/my-coach'} title={t.coachOffer} detail={t.coachDetail}/>}
@@ -78,11 +89,11 @@ export default function PersonalChats({locale='en',accountId,authStatus,onAuthRe
    {value&&accountId&&<CoachCompanion accountId={accountId} locale={lang}/>}
   </section>
   <section id="personal-chats-panel-courses" role="tabpanel" aria-labelledby="personal-chats-tab-courses" hidden={tab!=='courses'}>
+   {tab==='courses'&&<CourseChats key={lang+':'+(authStatus==='authenticated'?accountId||'guest':'guest')} locale={lang} accountId={authStatus==='authenticated'?accountId:null}/>}
    {courseOffer&&<div className={styles.offers}>
-    <Offer t={t} Icon={BookOpen} href={coachCourseEntryHref(lang,'self-discovery')} title={t.discovery} detail={t.discoveryDetail}/>
     <Offer t={t} Icon={Flower2} href={root+'/academy/reiki/free-practitioner-course'} title={t.reiki} detail={t.reikiDetail}/>
    </div>}
-   {courses.map(c=>{
+   {courses.filter(c=>c.kind!=='self-discovery'&&c.kind!=='business-efficiency').map(c=>{
     const view=courseView(c,lang,COURSE_COPY[lang])
     if(!view?.href||!view.title)return null
     const Icon=view.Icon||BookOpen,known=Number.isInteger(c.percent)&&c.percent>=0&&c.percent<=100
