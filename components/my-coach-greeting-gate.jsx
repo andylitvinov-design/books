@@ -1,6 +1,9 @@
 'use client'
 import {coachGreetingPoster} from '@/lib/coaching/coach-greeting-loops.mjs'
 import {coachProfileHref,coachPresentationHref,coachPresentationFormat,resolveCoachPresentationFormat,DEFAULT_COACH_PRESENTATION_FORMAT} from '@/lib/coaching/coach-profile-navigation.mjs'
+import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_LIVE_ID} from '@/lib/coaching/new-year-dream-session.mjs'
+import {newYearDreamVoiceHref} from '@/lib/coaching/new-year-dream-entry.mjs'
+import {smartGuideLabels} from './my-coach-smart-guide'
 import {standardVoiceNoticeVisible} from '@/lib/coaching/standard-voice-gesture.mjs'
 import {standardScenarioTopic,STANDARD_SCENARIO_SECONDS,isStandardScenarioGroup,STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '@/lib/coaching/standard-scenario-public.mjs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '@/lib/coaching/clarity-scenario-releases/active.mjs'
@@ -321,7 +324,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const launchIntent=coachGreetingIntent({program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic:quickLanding?null:restoredTopic,accountSaving,lookup:courseLookup})
  const selectedTopic=launchIntent.topic
  const [quickChoice,setQuickChoice]=useState(null)
- const [smartStartScope,setSmartStartScope]=useState(null),smartStartVisit=useRef(null)
+ const [smartStartScope,setSmartStartScope]=useState(null),smartStartVisit=useRef(null),smartStartVoice=useRef(null)
  const smartStartVoiceAllowed=Boolean(nativeOwner&&lockedCoachSessionVoice(personaId,lang))
  const requestedFormat=quickLanding&&query?.getAll('coachFormat').length===1?coachPresentationFormat(query.get('coachFormat')):null
  const quickScope=personaId+':'+lang+':'+(requestedFormat||'')
@@ -342,12 +345,14 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const smartStartSelected=quickEntry?.id===DEFAULT_COACH_PRESENTATION_FORMAT
  const showSmartStartTeaser=smartStartAllowed&&!smartStartSelected&&!['express-relax','advanced-anti-stress'].includes(quickEntry?.id)
  const settingsMode=smartStartSelected?'balanced':expressIntent||program==='anti-stress'||['express-relax','advanced-anti-stress'].includes(quickEntry?.id)?'relax':program==='acquaintance'?'balanced':selectedTopic?coachSkillsModeForCourse(selectedTopic):['goal','clarity'].includes(program)?'money':'balanced'
- const guidedSelected=quickEntry?.execution==='local-authored-guidance'
+ const newYearVoiceHref=quickEntry?.id===NEW_YEAR_DREAM_ID&&nativeOwner&&standardVoiceNotice?newYearDreamVoiceHref(lang,personaId):null
+ const quickVoiceModule=quickSession||(newYearVoiceHref?standardScenarioTopic(NEW_YEAR_DREAM_LIVE_ID):null)
+ const guidedSelected=quickEntry?.execution==='local-authored-guidance'&&!newYearVoiceHref
  // These destinations check their own account and provider capabilities.
  const intakeSelected=quickEntry?.id==='express-coaching'
  const writtenIntake=intakeSelected&&lang==='es'
  const separateEntry=guidedSelected||intakeSelected
- const quickHref=smartStartSelected?quickEntry?.href:writtenIntake?portraitWrittenAnalysisHref({locale:lang,coachId:personaId,entry:quickEntry}):guidedSelected?portraitCoachGuidedHref({locale:lang,coachId:personaId,entry:quickEntry}):portraitCoachChatHref({locale:lang,coachId:personaId,entry:quickEntry,session:quickSession,relaxHref:expressRelaxSessionHref(lang,personaId)})
+ const quickHref=smartStartSelected?quickEntry?.href:newYearVoiceHref?newYearVoiceHref:writtenIntake?portraitWrittenAnalysisHref({locale:lang,coachId:personaId,entry:quickEntry}):guidedSelected?portraitCoachGuidedHref({locale:lang,coachId:personaId,entry:quickEntry}):portraitCoachChatHref({locale:lang,coachId:personaId,entry:quickEntry,session:quickSession,relaxHref:expressRelaxSessionHref(lang,personaId)})
  // A generic introductory URL is not a Basic Interview request. Only an
  // explicit source/format may influence the Smart Start recommendation.
  const smartStartContext=selectedPresentationFormat&&selectedPresentationFormat!==SMART_START_DESCRIPTOR.id?selectedPresentationFormat:!quickLanding&&query?.has('greetingProgram')?({'clarity':'express-coaching','goal':'life-coaching','anti-stress':'express-relax','express-relax':'express-relax'})[program]||program:null
@@ -366,8 +371,13 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    const visit={key:smartStartKey}
    smartStartVisit.current=visit
    setAudioActive(false);setPhase('preview')
-   // Open the session screen so the voice disclosure precedes the start gesture.
-   setSmartStartScope(visit)
+   // Reuse this physical Chat tap only if its scoped microphone notice is
+   // already visible; navigation or mount alone never authorizes capture.
+   const canStart=smartStartVoiceAllowed&&standardVoiceNoticeVisible(document.getElementById('hh-profile-smart-start-voice'))
+   if(canStart){
+     flushSync(()=>setSmartStartScope(visit))
+     smartStartVoice.current?.start(trusted)
+   }else setSmartStartScope(visit)
  }
  function dismissSmartStart(){
    if(smartStartVisit.current!==smartStartScope)return
@@ -432,10 +442,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const guidedActionLabel=({ru:'Практика',en:'Practice',es:'Práctica'})[lang]
  const quickUnavailable=({ru:'Живой диалог пока недоступен для этого формата.',en:'Live conversation is not available for this format yet.',es:'La conversación en directo aún no está disponible para este formato.'})[lang]
  const disclosedModuleId=standardVoiceNotice&&nativeOwner?
-   (modularScenario?.id||(quickLanding&&standardScenarioTopic(quickSession?.id)?.id)):null
+   (modularScenario?.id||(quickLanding&&standardScenarioTopic(quickVoiceModule?.id)?.id)):null
  // A navigation during draft lookup loses the trusted microphone gesture.
  // Keep the current portrait until its owner-specific entry decision is ready.
- const moduleLookupPending=Boolean(standardScenarioTopic(quickSession?.id)&&accountSaving&&accountId&&
+ const moduleLookupPending=Boolean(standardScenarioTopic(quickVoiceModule?.id)&&accountSaving&&accountId&&
    !goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&
    (resumeBusy||(!resumeLookupReady&&!resumeError)))
  const quickTitle=quickSession?.title||quickEntry?.title||(!quickLanding?BASIC_COACHING_TITLE:({ru:'Формат недоступен',en:'Format unavailable',es:'Formato no disponible'})[lang])
@@ -907,9 +917,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  function startQuickFormat(trusted){
    if(!trusted||!quickHref||entryPending||gate.busy||chosen.current||switching.current)return
    if(quickEntry?.id==='smart-start'){openSmartStart(trusted);return}
-   if(quickEntry?.execution==='local-authored-guidance'){router.push(quickHref);return}
    if(quickEntry?.id==='express-relax'){void openRelax(trusted,true);return}
-   if(quickSession){selectModule(quickSession,trusted);return}
+   if(quickVoiceModule){selectModule(quickVoiceModule,trusted);return}
+   if(guidedSelected){router.push(quickHref);return}
    // Preserve the original user activation: navigation would discard it and
    // strand an already authorized Basic Coaching user on a second Start screen.
    if(quickEntry?.id==='life-coaching'){
@@ -937,7 +947,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const quickCourseChooser=<MyCoachSessionMenu key={quickScope} lang={lang} title={quickTitle} entries={quickEntries} selectedId={quickEntry?.id} selectedSessionId={quickSession?.id} onChoose={chooseQuickFormat} onResume={portraitFeed&&accountSaving&&resumeControl&&(savedSessions.length>0||resumeCursor||resumeError)?()=>setResumePickerOpen(true):null} className={styles.courseHeading} triggerClassName={styles.videoLabel} onAllCourses={trigger=>{sheetTrigger.current=trigger;setDialogMode('courses');setSheetOpen(true)}}/>
  const smartStartActive=smartStartAllowed&&!entryRecoveryVisible&&smartStartScope?.key===smartStartKey
  if(smartStartActive&&!selectedNative)return <div className={styles.screen} data-my-coach-greeting-gate={personaId} data-greeting-phase="preview">
-   <MyCoachSmartStart key={smartStartKey} lang={lang} personaId={personaId} name={label} history={smartStartHistory} accountId={accountSaving&&(nativeOwner||resumeLookupReady&&!resumeBusy&&!resumeError)?accountId:null} textAvailable={smartTextAvailable} options={smartStartChoices} programTree={smartStartModel.tree} contextScenarioId={smartStartContext} voiceStartNotice={smartStartVoiceAllowed?nativeVoiceStartNotice(lang,personaId):null} canStartVoice={choice=>Boolean(smartStartNativeTarget(choice))} onDismiss={dismissSmartStart} onNavigate={navigateSmartStart}/>
+   <MyCoachSmartStart ref={smartStartVoice} key={smartStartKey} lang={lang} personaId={personaId} name={label} history={smartStartHistory} accountId={accountSaving&&(nativeOwner||resumeLookupReady&&!resumeBusy&&!resumeError)?accountId:null} textAvailable={smartTextAvailable} options={smartStartChoices} programTree={smartStartModel.tree} contextScenarioId={smartStartContext} voiceStartNotice={smartStartVoiceAllowed?nativeVoiceStartNotice(lang,personaId):null} canStartVoice={choice=>Boolean(smartStartNativeTarget(choice))} onDismiss={dismissSmartStart} onNavigate={navigateSmartStart}/>
  </div>
  return <div className={styles.screen} data-my-coach-greeting-gate={personaId}
    data-greeting-phase={phase} data-coach-portrait-feed={portraitFeed?'true':undefined}>
@@ -1000,6 +1010,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          {reel&&<MyCoachCarmenReel key={reel.locale} reel={reel} onOpen={stopPortraitGreeting}/>}
          {practiceMode&&['loading','blocked','unavailable'].includes(practice.status)&&<div className={styles.practicePanel} role="status">{practice.status==='loading'?'Загрузка видео…':practice.status==='blocked'?'Нажмите «Воспроизвести» ещё раз.':'Не удалось загрузить видео. Попробуйте ещё раз.'}</div>}
          {quickLanding&&!practiceMode&&<>
+           {smartStartSelected&&smartStartVoiceAllowed&&<p className={styles.moduleConsent} id="hh-profile-smart-start-voice">{smartGuideLabels(lang).voiceNotice}</p>}
            {disclosedModuleId&&<p className={styles.moduleConsent} id="hh-profile-live-voice-notice">{lang==='ru'?
              '18+ · Нажимая «Чат», вы разрешаете включить микрофон. Gemini Free может использовать аудио для обучения. Только вымышленные примеры без личных данных. Черновик в кабинете.':
              '18+ · Tap Chat to allow microphone access. Gemini Free may use audio for training. Use fictional examples only, without personal data. Drafts are saved in your account.'}</p>}
@@ -1007,7 +1018,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
              {quickCourseChooser}
              {accessError&&!smartStartSelected&&!separateEntry?
                <button type="button" className={styles.profileTalk} data-coach-access-retry onClick={onRetryAccess}>{accessRetryLabel}</button>
-               :<button type="button" className={styles.profileTalk} data-coach-profile-chat data-coach-selected-format={quickEntry?.id} data-coach-smart-start={smartStartSelected?'true':undefined} aria-busy={moduleLookupPending||undefined} disabled={!quickHref||moduleLookupPending||entryPending||gate.busy||relaxBusy||(!separateEntry&&nativeOwnerPending&&!accessError)} aria-describedby={!smartStartSelected&&!separateEntry&&nativeOwner?'hh-profile-live-voice-notice':undefined} title={moduleLookupPending?checkingLabel:!quickHref?quickUnavailable:undefined} onClick={event=>startQuickFormat(event.nativeEvent.isTrusted)}><MessageCircle size={23} aria-hidden="true"/><span>{guidedSelected?guidedActionLabel:writtenIntake?'Escribir':quickActionLabel}</span></button>}
+               :<button type="button" className={styles.profileTalk} data-coach-profile-chat data-coach-selected-format={quickEntry?.id} data-coach-smart-start={smartStartSelected?'true':undefined} aria-busy={moduleLookupPending||undefined} disabled={!quickHref||moduleLookupPending||entryPending||gate.busy||relaxBusy||(!separateEntry&&nativeOwnerPending&&!accessError)} aria-describedby={smartStartSelected&&smartStartVoiceAllowed?'hh-profile-smart-start-voice':!smartStartSelected&&!separateEntry&&nativeOwner?'hh-profile-live-voice-notice':undefined} title={moduleLookupPending?checkingLabel:!quickHref?quickUnavailable:undefined} onClick={event=>startQuickFormat(event.nativeEvent.isTrusted)}><MessageCircle size={23} aria-hidden="true"/><span>{guidedSelected?guidedActionLabel:writtenIntake?'Escribir':quickActionLabel}</span></button>}
            </div>
          </>}
          {quickLanding&&!practiceMode&&accessError&&!smartStartSelected&&!separateEntry&&<p className={styles.profileShareStatus} role="alert" data-coach-access-error>{accessMessage}</p>}

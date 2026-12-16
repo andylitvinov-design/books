@@ -188,7 +188,8 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
  assert.match(guide,/async prepareCapture\(signal\)/)
  assert.match(guide,/result\.available===true&&result\.model==='gemini-3\.1-flash-live-preview'&&result\.voiceWindow\?\.busy===false/)
  assert.doesNotMatch(gate,/smartStartRef|startVoice===true&&smartStartVoiceAllowed/)
- assert.doesNotMatch(start,/useImperativeHandle|guideRef/)
+ assert.match(start,/useImperativeHandle\(ref,\(\)=>\(\{start:trusted=>guideVoice\.current\?\.start\(trusted\)===true\}\)/)
+ assert.match(guide,/useImperativeHandle\(ref,\(\)=>\(\{start\}\)\)/)
  const player=read('my-coach-gemini-live')
  assert.doesNotMatch(guide,/type="checkbox"/)
  assert.match(guide,/onStartGesture:start/)
@@ -203,7 +204,7 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
 })
 
 
-test('Smart Start opens without capture and its separate voice consent still requires admission',async()=>{
+test('Smart Start reuses a trusted disclosed Chat tap without bypassing capture admission',async()=>{
  const {captureAfterCoachVoiceAdmission}=await import('../lib/coaching/native-voice-window.mjs')
  let captures=0,prepares=0
  const c=new AbortController(),scope={signal:c.signal,isCurrent:()=>true,prepare:async()=>{prepares++;return true},capture:()=>++captures}
@@ -216,15 +217,21 @@ test('Smart Start opens without capture and its separate voice consent still req
  await assert.rejects(captureAfterCoachVoiceAdmission({...scope,prepare:async()=>{c.abort();return true}}),/COACH_VOICE_NOT_ADMITTED/)
  assert.equal(captures,1)
  const entry=part(gate,' function openSmartStart(',' function dismissSmartStart(')
- const actions=[],visit={current:null}
- const open=runInNewContext(entry+'\nopenSmartStart',{
-  smartStartAllowed:true,entryPending:false,entryRecoveryVisible:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
-  nativeOwnerPending:false,accessError:false,shortGreetingReveal:{current:null},clearTimeout:()=>{},audioRun:{current:0},detachAudio:{current:()=>{}},player:{current:null},
-  smartStartKey:'scope',smartStartVisit:visit,setAudioActive:()=>{},setPhase:()=>{},
-  setSmartStartScope:s=>actions.push(['open',s.key])
- })
- open(false);assert.deepEqual(actions,[])
- open(true);assert.deepEqual(actions,[['open','scope']])
+ for(const [allowed,visible] of [[false,false],[true,false],[false,true],[true,true]]){
+  const actions=[],visit={current:null},notice={}
+  const open=runInNewContext(entry+'\nopenSmartStart',{
+   smartStartAllowed:true,entryPending:false,entryRecoveryVisible:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+   nativeOwnerPending:false,accessError:false,shortGreetingReveal:{current:null},clearTimeout:()=>{},audioRun:{current:0},detachAudio:{current:()=>{}},player:{current:null},
+   smartStartKey:'scope',smartStartVisit:visit,setAudioActive:()=>{},setPhase:()=>{},
+   smartStartVoiceAllowed:allowed,document:{getElementById:id=>id==='hh-profile-smart-start-voice'?notice:null},
+   standardVoiceNoticeVisible:element=>element===notice&&visible,
+   flushSync:fn=>{actions.push('flush');fn()},
+   smartStartVoice:{current:{start:trusted=>actions.push(['voice',trusted])}},
+   setSmartStartScope:s=>actions.push(['open',s.key])
+  })
+  open(false);assert.deepEqual(actions,[])
+  open(true);assert.deepEqual(actions,allowed&&visible?['flush',['open','scope'],['voice',true]]:[['open','scope']])
+ }
 })
 
 test('Smart Start and registered courses share the native entry, portrait, picker and a single voice dock',()=>{
