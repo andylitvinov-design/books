@@ -1,0 +1,13 @@
+import type { PublicLocale } from "./public-locales";
+export type AcademyGroup = "diagnostics" | "study" | "mysteries" | "myvideo";
+export type MysteryView = "mysteries" | `mysteries-${"love"|"business"|"egyptian"|"greek"|"tantra"|"norse"|"energy"}`;
+export type AcademyChild = MysteryView | "tao-advice" | "free-reading" | "deep-analyses" | "free" | "master" | "pro" | "special" | "egyptian" | "taoist";
+export type AcademySectionView = MysteryView | "free-reading" | "deep-analyses" | "egyptian" | "taoist" | "special" | "myvideo";
+export type AcademySelection = { group: AcademyGroup; child?: AcademyChild };
+export const academyGroups: readonly { id: AcademyGroup; label: string; children: readonly {id: AcademyChild; label: string}[] }[];
+export function academyHref(locale: PublicLocale, tab: AcademyChild | "myvideo" | "artifacts"): string;
+export function resolveAcademySection(raw?: string | string[]): AcademySectionView | undefined;
+export function academySelection(program?: string, section?: string): AcademySelection;
+export const mysteryViews: readonly MysteryView[];
+export function resolveMysterySection(raw?: string | string[]): MysteryView | undefined;
+export function resourcesArtifactsHref(locale: PublicLocale, tradition?: string, view?: "grid" | "video"): string;

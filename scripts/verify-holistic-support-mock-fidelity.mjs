@@ -56,6 +56,17 @@ for (const browserType of [chromium, webkit]) {
             label + " five top check-ins; Goals is part of Meaning");
           assert.equal(await root.locator('[data-support-scale="goals"]').count(),0,
             label+" no duplicate Goals scale");
+          const newCategoryCopy = {
+            en: { energy: "Body & energy", confidence: "Confidence", category: "Confidence & harmony" },
+            ru: { energy: "Тело и энергия", confidence: "Уверенность", category: "Уверенность и гармония" },
+            es: { energy: "Cuerpo y energía", confidence: "Confianza", category: "Confianza y armonía" },
+          }[locale];
+          assert.equal((await root.locator('[data-support-scale="energy"] [class*="scaleLabel"]').innerText()).trim(),
+            newCategoryCopy.energy, label + " Body & energy shared check-in");
+          assert.equal((await root.locator('[data-support-scale="meaning"] [class*="scaleLabel"]').innerText()).trim(),
+            newCategoryCopy.confidence, label + " Confidence is the fourth check-in");
+          assert.ok((await root.locator('[data-support-active-focus]').innerText()).includes(newCategoryCopy.energy),
+            label + " profile focus uses same Body & energy label");
           assert.equal(await root.locator('[data-support-tool]').count(), 7, label + " four modes plus Courses/Masters/Tests");
           const testsAction=root.locator('[data-support-photo]').locator('..').locator('[data-support-tool="tests"]');
           assert.equal(await testsAction.count(),1,label+" Tests shortcut is directly under the portrait");
@@ -190,6 +201,10 @@ for (const browserType of [chromium, webkit]) {
           assert.equal(await filter.locator('[data-goal-sector]').count(),5,label+" five goal sectors");
           assert.equal(await filter.locator('[data-goal-sector="goals"]').count(),0,
             label+" no standalone Goals category");
+          assert.ok((await filter.locator('[data-goal-sector="meaning"]').innerText()).includes(newCategoryCopy.category),
+            label + " detailed fourth category uses Confidence & harmony");
+          assert.ok((await filter.locator('[data-goal-sector="energy"]').innerText()).includes(newCategoryCopy.energy),
+            label + " filter Body & energy matches top scale");
           // Live two-way sync between upper-left check-ins and the new compact
           // first slider in the filter, without dragging the separate axes.
           const checkinPairs = [
@@ -305,14 +320,18 @@ for (const browserType of [chromium, webkit]) {
             label+" saving again accepts updated top rating");
           assert.equal(await filter.locator('[data-goal-metric="monthlyIncome"][data-metric-field="current"]').inputValue(),"2000",
             label+" accepted Money amount remains when switching categories");
-          const formats=filter.locator('[data-support-goal-format]');
-          assert.equal(await formats.count(),9,label+" nine real recommendation formats");
-          assert.equal(await filter.locator('[data-support-goal-format] input:checked').count(),9,
-            label+" all formats are checked by default");
-          await filter.locator('[data-support-goal-format="consultation"] input').uncheck();
-          await filter.locator('[data-support-goal-format="initiations"] input').uncheck();
-          assert.equal(await filter.locator('[data-support-goal-format] input:checked').count(),7,
-            label+" visitor can remove unwanted consultation and initiation formats");
+          assert.equal(await filter.locator('[data-support-goal-format]').count(),0,
+            label+" obsolete nine-format checklist must not render");
+          const cabinet=filter.locator('[data-support-goal-cabinet-cta]');
+          await cabinet.waitFor({state:"visible",timeout:8000});
+          const cabinetSave=cabinet.locator('[data-support-goal-cabinet-save]');
+          assert.equal(await cabinetSave.count(),1,label+" one real save-and-test action");
+          const expectedSaveLabel={
+            en:"Save your data and take tests",ru:"Сохранить данные и пройти тесты",
+            es:"Guardar datos y hacer pruebas",
+          }[locale];
+          assert.ok((await cabinetSave.innerText()).includes(expectedSaveLabel),
+            label+" localized save-and-test CTA is not truncated or missing");
           // The third measure must finish BEFORE the buttons begin: no
           // sticky overlay, no oversized reset card, no squeezed primary CTA.
           const layout=await filter.evaluate(el=>{
@@ -363,6 +382,18 @@ for (const browserType of [chromium, webkit]) {
           assert.ok(!layout.applyClipped && !layout.resetClipped && !layout.saveClipped &&
               !layout.nextClipped,
             label+" full action labels must remain visible: "+JSON.stringify(layout));
+          const privateCtaLayout=await cabinet.evaluate(el=>{
+            const action=el.querySelector('[data-support-goal-cabinet-save]');
+            const reset=el.closest('[data-support-goal-actions]').querySelector('[data-support-goal-reset]');
+            const box=el.getBoundingClientRect(),button=action.getBoundingClientRect();
+            return {afterReset:box.top>=reset.getBoundingClientRect().bottom-2,
+              buttonHeight:button.height,buttonWidth:button.width,
+              boxWidth:box.width,clipped:el.scrollWidth>el.clientWidth+2 ||
+                action.scrollWidth>action.clientWidth+2};
+          });
+          assert.ok(privateCtaLayout.afterReset && privateCtaLayout.buttonHeight>=60 &&
+              privateCtaLayout.buttonWidth>=privateCtaLayout.boxWidth*.8 && !privateCtaLayout.clipped,
+            label+" last save-and-test card fits 320-430px without clipping: "+JSON.stringify(privateCtaLayout));
           const readability=await filter.evaluate(el=>{
             const rail=el.querySelector('[data-support-goal-sectors]');
             const details=el.querySelector('[data-support-goal-details]');
@@ -422,8 +453,8 @@ for (const browserType of [chromium, webkit]) {
             label+" user confirms personal path after conversation");
           assert.equal(await results.locator('[data-support-guide-program]').count(),1,
             label+" optional path proposed only after consent");
-          assert.equal(await results.locator('[data-support-guide-alternative="consultation"]').count(),0,
-            label+" opted-out consultation excluded from final alternatives");
+          assert.equal(await filter.locator('[data-support-goal-format]').count(),0,
+            label+" obsolete recommendation checkboxes never render");
           assert.equal(await results.locator('[data-support-guide-alternative]').count()<=2,true,
             label+" no more than two alternative formats");
           const featuredNow=await root.locator('[data-support-meditation-gallery] [data-support-video]').count();
@@ -442,8 +473,10 @@ for (const browserType of [chromium, webkit]) {
           await root.locator('[data-support-tool="meditation"]').click();
           const meditationCategories=root.locator('[data-support-meditation-category-switcher]');
           await meditationCategories.waitFor({state:"visible",timeout:8000});
-          assert.equal(await meditationCategories.locator('[data-support-meditation-category]').count(),6,
-            label+" all six original categories are available");
+          const categoryIds = await meditationCategories.locator('[data-support-meditation-category]')
+            .evaluateAll(nodes => nodes.map(node => node.getAttribute('data-support-meditation-category')));
+          assert.deepEqual(categoryIds, ['goals-money','love-relationships','energy-confidence','stress-anxiety','all'],
+            label+" canonical four directions plus all recordings, without retired duplicates");
           const featuredIds=await root.locator('[data-support-meditation-gallery] [data-support-video]')
             .evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-support-video')));
           const catalogIds=await root.locator('[data-support-meditation-feed-item]')
@@ -456,8 +489,8 @@ for (const browserType of [chromium, webkit]) {
           const selectedVideoId=await root.locator('[data-support-player]').getAttribute('data-selected-video');
           assert.equal(fullscreenHref,"/"+locale+"/meditations?video="+encodeURIComponent(selectedVideoId),
             label+" full-screen player receives the selected published source ID");
-          await meditationCategories.locator('[data-support-meditation-category="money"]').click();
-          assert.equal(await meditationCategories.locator('[data-support-meditation-category="money"]').getAttribute("aria-pressed"),"true",
+          await meditationCategories.locator('[data-support-meditation-category="goals-money"]').click();
+          assert.equal(await meditationCategories.locator('[data-support-meditation-category="goals-money"]').getAttribute("aria-pressed"),"true",
             label+" money topic responds to the original user action");
           await meditationCategories.locator('[data-support-meditation-category="all"]').click();
           assert.equal(await root.locator('[data-support-player] iframe').count(),0,
@@ -553,8 +586,10 @@ for (const browserType of [chromium, webkit]) {
           await root.locator('[data-support-goal-filter-trigger]').click();
           assert.equal(await filter.locator('[data-goal-accepted]').count(),2,
             label+" two Accepted sector badges persist after closing/reopening the editor");
-          assert.equal(await filter.locator('[data-support-goal-format] input:checked').count(),7,
-            label+" opt-out preference persists after closing and reopening");
+          assert.equal(await filter.locator('[data-support-goal-format]').count(),0,
+            label+" obsolete format options cannot reappear after reopening");
+          assert.equal(await filter.locator('[data-support-goal-cabinet-save]').count(),1,
+            label+" save-and-test CTA remains available after reopening");
           assert.equal(await filter.locator('[data-goal-currency]').inputValue(),"EUR",
             label+" chosen currency preserved when editing");
           assert.equal(await filter.locator('[data-goal-metric="monthlyIncome"][data-metric-field="current"]').inputValue(),"2000",
@@ -565,34 +600,14 @@ for (const browserType of [chromium, webkit]) {
           assert.equal(await filter.locator('[data-goal-metric="reserveMonths"][data-metric-field="current"]').inputValue(),"1",
             label+" reserve months remain unaffected by currency");
           if(width===390) {
-            // Empty selection must NOT silently show an unrequested meditation.
-            // Use the visible, accessible label as the real touch target.
-            // A moving/re-rendered checkbox can cause Playwright.uncheck()
-            // to click a stale input while the user-facing choice stays checked.
-            // Verify the actual controlled React state after EACH user click;
-            // never infer opt-out merely from dispatching an event.
-            const checkedFormats=filter.locator('[data-support-goal-format] input:checked');
-            for(let remaining=await checkedFormats.count();remaining>0;remaining--){
-              const choice=filter.locator('[data-support-goal-format]:has(input:checked)').first();
-              await choice.scrollIntoViewIfNeeded();
-              await choice.click();
-              await page.waitForFunction(expected=>
-                document.querySelectorAll('[data-support-goal-filter] [data-support-goal-format] input:checked').length===expected,
-                remaining-1,{timeout:10000});
-              assert.equal(await checkedFormats.count(),remaining-1,
-                label+' opt-out must change the actual selected formats, not just dispatch click');
-            }
-            await filter.locator('[data-support-goal-apply]').click();
-            await root.locator('[data-support-goal-empty]').waitFor({state:"visible",timeout:8000});
-            await root.locator('[data-support-goal-no-inline]').waitFor({state:"visible",timeout:8000});
-            assert.equal(await root.locator('[data-support-player]').count(),0,
-              label+" no default video when all formats opted out");
-            await root.locator('[data-support-goal-no-inline] button').click();
-            await filter.waitFor({state:"visible",timeout:8000});
+            assert.equal(await filter.locator('[data-support-goal-cabinet-cta]').count(),1,
+              label+" private profile CTA remains visible and last");
           }
           await filter.locator('[data-support-goal-reset]').click();
-          assert.equal(await filter.locator('[data-support-goal-format] input:checked').count(),9,
-            label+" Reset restores all formats checked");
+          assert.equal(await filter.locator('[data-support-goal-format]').count(),0,
+            label+" Reset never resurrects removed step four");
+          assert.equal(await filter.locator('[data-support-goal-cabinet-save]').count(),1,
+            label+" Reset retains consented private save action");
           assert.equal(await root.locator('[data-goal-sector="energy"][aria-pressed="true"]').count(),1,
             label+" reset restores sector");
           assert.equal(await root.locator('[data-goal-axis]').count(),3,
@@ -781,8 +796,22 @@ for (const browserType of [chromium, webkit]) {
           await reikiFilter.waitFor({state:"visible"});
           const navPosition=await root.locator('[data-support-mobile-bottom-nav]')
             .evaluate(element => getComputedStyle(element).position);
-          assert.equal(navPosition, "static",
-            label+" the bottom nav must not obscure an expanded Reiki filter");
+          assert.equal(navPosition, "fixed",
+            label+" the mobile bottom dock stays anchored to the viewport");
+          // Scroll the real final Reiki action as a visitor would. Prove that
+          // the fixed dock does not obscure the action; never make the dock
+          // artificially static just to satisfy an obsolete geometry oracle.
+          const finalReikiAction=reikiFilter.locator('[data-support-reiki-apply]');
+          await finalReikiAction.scrollIntoViewIfNeeded();
+          const clearance=await page.evaluate(() => {
+            const button=document.querySelector('[data-support-reiki-filter] [data-support-reiki-apply]');
+            const dock=document.querySelector('[data-support-mobile-bottom-nav]');
+            const action=button?.getBoundingClientRect(),nav=dock?.getBoundingClientRect();
+            return { actionBottom:action?.bottom, dockTop:nav?.top,
+              actionWidth:action?.width, viewportHeight:innerHeight };
+          });
+          assert.ok(clearance.actionWidth > 40 && clearance.actionBottom <= clearance.dockTop - 2,
+            label+" last Reiki action must remain reachable ABOVE fixed dock: "+JSON.stringify(clearance));
           if (width === 390) await page.screenshot({
             path: output+"/"+browserType.name()+"-"+locale+"-reiki-filter-390.png", fullPage: true,
           });

@@ -1,5 +1,7 @@
 "use client";
 
+import { PersonalityProfilesBuilder, type PublicTest } from "@/components/personality-profiles-builder";
+
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -13,6 +15,8 @@ import type { SupportMobileCourse } from "@/components/holistic-support-mobile";
 import styles from "./holistic-support-course-profiles.module.css";
 
 export type CourseProfileSector = GoalSector;
+
+const profileFocusMap = { energy: "wellbeing", money: "work", love: "relationships", meaning: "identity", stress: "wellbeing" } as const;
 
 const profiles = [
   { id: "energy", Icon: HeartPulse },
@@ -32,8 +36,8 @@ const content = {
         title: "Деньги и возможности", description: "Исследуй своё отношение к деньгам, финансовую устойчивость и желаемые изменения." },
       love: { label: "Профиль отношений", short: "Отношения", hint: "Близость и поддержка",
         title: "Отношения и близость", description: "Исследуй качество контакта, доверие и то, какой поддержки тебе сейчас не хватает." },
-      meaning: { label: "Профиль смыслов", short: "Смыслы", hint: "Ценности и направление",
-        title: "Смыслы и направление жизни", description: "Проясни свои ценности, внутреннюю опору и то, куда хочется двигаться." },
+      meaning: { label: "Профиль уверенности", short: "Уверенность", hint: "Стресс, опора и цели",
+        title: "Уверенность и гармония", description: "Исследуй стресс, уверенность, внутреннюю устойчивость, смыслы, цели и самореализацию." },
       stress: { label: "Антистресс", short: "Антистресс", hint: "Спокойствие и опора",
         title: "Мягкое восстановление и спокойствие", description: "Отметь напряжение и выбери посильную цель. При желании продолжи курс «ОПОРА»." },
     },
@@ -52,8 +56,8 @@ const content = {
         title: "Money and opportunities", description: "Explore your relationship with money, financial stability and changes you hope to make." },
       love: { label: "Relationships profile", short: "Relationships", hint: "Connection and support",
         title: "Relationships and connection", description: "Reflect on trust, communication and the kind of support you need." },
-      meaning: { label: "Meaning profile", short: "Meaning", hint: "Values and direction",
-        title: "Meaning and life direction", description: "Explore your values, inner support and the direction you want to take." },
+      meaning: { label: "Confidence profile", short: "Confidence", hint: "Stress, stability and goals",
+        title: "Confidence & harmony", description: "Explore calm, self-confidence, inner stability, purpose, goals and self-realization." },
       stress: { label: "Anti-stress profile", short: "Anti-stress", hint: "Calm & recovery",
         title: "A gentler path to calm", description: "Reflect on stress, choose a manageable goal and explore the existing OPORA course at your own pace." },
     },
@@ -72,8 +76,8 @@ const content = {
         title: "Dinero y oportunidades", description: "Reflexiona sobre tus finanzas, tu estabilidad y los cambios que deseas." },
       love: { label: "Perfil de relaciones", short: "Relaciones", hint: "Conexión y apoyo",
         title: "Relaciones y conexión", description: "Explora la confianza, la comunicación y el apoyo que necesitas." },
-      meaning: { label: "Perfil de sentido", short: "Sentido", hint: "Valores y dirección",
-        title: "Sentido y dirección de vida", description: "Aclara tus valores y el rumbo que quieres seguir." },
+      meaning: { label: "Perfil de confianza", short: "Confianza", hint: "Estrés, estabilidad y metas",
+        title: "Confianza y armonía", description: "Explora la calma, la seguridad interior, el sentido, las metas y la autorrealización." },
       stress: { label: "Perfil antiestrés", short: "Antiestrés", hint: "Calma y recuperación",
         title: "Un camino amable hacia la calma", description: "Reflexiona sobre la tensión, elige un objetivo alcanzable y explora el curso existente OPORA." },
     },
@@ -86,10 +90,12 @@ const content = {
 } as const;
 
 export function HolisticSupportCourseProfiles({
-  locale, courses, savedSectors, active, onSelect, onTests, onFillProfile, onRecommendations,
+  locale, courses, profileTests, testSector, savedSectors, active, onSelect, onTests, onFillProfile, onRecommendations,
 }: {
   locale: PublicLocale;
   courses: SupportMobileCourse[];
+  profileTests: PublicTest[];
+  testSector: CourseProfileSector | null;
   savedSectors: Partial<Record<GoalSector, GoalSectorSnapshot>>;
   active: CourseProfileSector;
   onSelect: (sector: CourseProfileSector) => void;
@@ -125,7 +131,7 @@ export function HolisticSupportCourseProfiles({
         <p>{current.description}</p>
         <div className={styles.actions}>
           <button type="button" className={styles.primary} data-support-profile-test
-            onClick={onTests}><ListChecks size={19} aria-hidden="true" />{t.takeTest}<ArrowRight size={17} aria-hidden="true" /></button>
+            onClick={onTests} aria-controls="support-profile-inline-tests" aria-expanded={testSector === active}><ListChecks size={19} aria-hidden="true" />{t.takeTest}<ArrowRight size={17} aria-hidden="true" /></button>
           <button type="button" data-support-profile-fill
             onClick={() => onFillProfile(active)}><BookOpen size={19} aria-hidden="true" />{t.fill}<ArrowRight size={17} aria-hidden="true" /></button>
           <button type="button" data-support-profile-recommend
@@ -134,6 +140,14 @@ export function HolisticSupportCourseProfiles({
         <p className={styles.hint}>{t.guidance}</p>
       </div>
     </div>
+    {testSector ? <section className={styles.inlineTests} id="support-profile-inline-tests"
+      data-support-profile-inline-tests data-sector={testSector} aria-label={t.profile[testSector].label}>
+      <div className={styles.inlineTestsHeading}>
+        <ListChecks size={19} aria-hidden="true" /><strong>{t.profile[testSector].label} · {t.takeTest}</strong>
+      </div>
+      <PersonalityProfilesBuilder key={testSector} locale={locale} tests={profileTests}
+        inline initialFocus={profileFocusMap[testSector]} />
+    </section> : null}
     <div className={styles.extras} data-support-courses-panel>
       <p className={styles.localNote}><CheckCircle2 size={16} aria-hidden="true" />{t.local}</p>
       <nav className={styles.courseLinks} aria-label={t.academy}>

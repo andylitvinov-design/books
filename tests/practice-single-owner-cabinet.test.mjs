@@ -49,7 +49,13 @@ test('Google owner tool transition is allowlisted end-to-end with no open redire
   const route=read('app/api/app/[...path]/route.js')
   const practice=read('components/app/practice-workspace.jsx')
   assert.match(access,/tools: '\/admin\/tools'/)
-  assert.match(login,/\['growth', 'seo', 'acquisition', 'tools'\]\.includes/)
+  assert.match(login,/\['growth', 'seo', 'acquisition', 'tools', 'caesarCapture', 'youtube','youtubeConnect','youtubeConnectEn'\]\.includes/)
+  for(const source of [access,entry]){
+    assert.match(source,/youtube: '\/admin\/youtube-upload'/)
+    assert.match(source,/youtubeConnectEn: '\/api\/admin\/telegram-video\/youtube\/start\?target=en'/)
+  }
+  assert.match(login,/\? params\.destination : 'cabinet'/)
+  assert.doesNotMatch(login,/redirect\(params\?\.destination\)/)
   assert.match(login,/practitionerDestination\[destination\]/)
   assert.match(entry,/tools: '\/admin\/tools'/)
   assert.match(entry,/response\.redirectUrl !== ADMIN_DESTINATIONS\[safeDestination\]/)

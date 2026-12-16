@@ -1,7 +1,9 @@
 "use client";
+import { HolisticHouseBrand } from "./holistic-house-brand";
 
 import Image from "next/image";
 import Link from "next/link";
+import AcademyVideoProgress from "@/components/app/academy-video-progress";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import {
   ArrowRight, BarChart3, BookOpen, Camera, ChevronDown, ChevronRight, Filter,
@@ -13,17 +15,24 @@ import { TaoistTalismanCatalog } from "@/components/taoist-talisman-catalog";
 import { HolisticSupportInlineGuide, type SupportGuideTest } from "@/components/holistic-support-inline-guide";
 import { HolisticSupportTalismanViewer } from "@/components/holistic-support-talisman-viewer";
 import { HolisticSupportCourseProfiles, type CourseProfileSector } from "@/components/holistic-support-course-profiles";
+import type { PublicTest } from "@/components/personality-profiles-builder";
+import { HolisticSupportLearningCatalog, type LearningCatalogItem } from "@/components/holistic-support-learning-catalog";
 import { HolisticSupportMasterGallery } from "@/components/holistic-support-master-gallery";
+import { HolisticUnifiedPath } from "@/components/holistic-unified-path";
+import { HolisticStudyJourney } from "@/components/holistic-study-journey";
 import { GOAL_RECOMMENDATION_FORMATS, HolisticSupportGoalFilter,
   goalSectorFocus, goalSectorCheckinKey, summarizeGoalSelection,
   type GoalSelection, type GoalSector, type GoalSectorSnapshot,
   type GoalRecommendationFormat } from "@/components/holistic-support-goal-filter";
 import { rankSupportGoalVideos } from "@/lib/holistic-support/goal-filter";
+import { stageSupportGoalProfile, normalizeSavedGoalProfile } from "@/lib/holistic-support/saved-goal-profile.mjs";
+import { appFetch } from "@/lib/app/client-fetch";
 import { TAOIST_TALISMANS } from "@/lib/practitioners/taoist-talismans";
 import { REIKI_FREE_COURSE_PATH } from "@/lib/academy/reiki-free-course";
 import { pendingBrowserTalismanGoogleReturn } from "@/lib/practitioners/taoist-talisman-cart";
 import { recommendSupportByLowestScores, recommendSupportContent } from "@/lib/holistic-support/recommendation-engine";
 import type { MeditationTopic } from "@/data/academy/holistic-support-meditations";
+import { prepareBrowserPhoto, SUPPORT_PHOTO_ACCEPT } from "@/lib/mandala/prepare-browser-photo";
 import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./holistic-support-mobile.module.css";
 
@@ -55,28 +64,29 @@ export type SupportMobileCourse = {
 };
 
 type Focus = "energy" | "money" | "relationships" | "goals" | "stress";
-// Meaning covers goals; Stress is an independent fifth check-in.
+// Confidence keeps the established "meaning" data key; the published video topic
+// engine continues to use the existing four-focus ranking.
 type CheckinArea = Exclude<Focus, "goals"> | "meaning";
 export type SupportMobileChoice = "meditation" | "consultation" | "talisman" | "pump" | "healing" | "masters" | "tests";
 type Choice = SupportMobileChoice;
 type Program = "all" | SupportMobileVideo["program"];
 type Author = "all" | SupportMobileVideo["author"];
 type Theme = "all" | MeditationTopic | "stress";
-type MeditationCategory = "energy" | "money" | "relationships" | "meaning" | "stress" | "health" | "all";
+type MeditationCategory = "goals-money" | "love-relationships" | "energy-confidence" | "stress-anxiety" | "all";
 
 const meditationCategoryOptions = [
-  { id: "energy", Icon: Zap },
-  { id: "money", Icon: Coins },
-  { id: "relationships", Icon: Heart },
-  { id: "meaning", Icon: Flower2 },
-  { id: "stress", Icon: Wind },
-  { id: "health", Icon: HandHeart },
+  { id: "goals-money", Icon: Coins },
+  { id: "love-relationships", Icon: Heart },
+  { id: "energy-confidence", Icon: Zap },
+  { id: "stress-anxiety", Icon: HandHeart },
   { id: "all", Icon: Compass },
 ] as const;
-// Reuse the verified recording facets; Meaning has no dedicated recorded tag,
-// so only the general Sun originals appear, explicitly labelled as related.
-const meditationCategoryTopics: Partial<Record<MeditationCategory, MeditationTopic>> = {
-  energy: "energy", money: "business", relationships: "love", stress: "health", health: "health",
+// Bridge public categories to legacy, verified recording tags. Existing topic IDs stay stable.
+const meditationCategoryTopics: Partial<Record<MeditationCategory, readonly MeditationTopic[]>> = {
+  "goals-money": ["business"],
+  "love-relationships": ["love"],
+  "energy-confidence": ["energy", "health"],
+  "stress-anxiety": ["health"],
 };
 
 
@@ -103,7 +113,8 @@ const copy = {
     assessment: "1. Check in with yourself", assessmentShort: "1. Check-in", toolsShort: "2. Support", scoreGuide: "Rate from 1 to 10",
     focusLabel: "Your focus", focusLabelShort: "Focus", upload: "Add your photo", replace: "Change your photo", videoMandala: "Video mandala",
     photoPrivacy: "Photo stays on this device until you leave.",
-    photoError: "Choose a JPG, PNG or WebP photo under 8 MB.",
+    photoError: "Choose a JPG, PNG, WebP or supported HEIC photo up to 25 MB.",
+    photoSave:"Save to my Cabinet", photoSaving:"Saving…", photoSaved:"Saved in My House", photoSignIn:"Sign in to save", photoFailed:"Photo was not saved. Please try again.",
     recommend: "Find recommendations", recommendCompact: "Find matches", detailed: "Detailed analysis (tests)", detailedCompact: "Tests", toolsTitle: "2. Choose what helps",
     goalFilter: "Goal filter", goalAdjust: "Change", goalClear: "Clear",
     goalResultsTitle: "Selected for your goal", goalResultsNote: "Explore relevant published options. This is not a diagnosis, guaranteed outcome or confirmed booking.",
@@ -122,7 +133,7 @@ const copy = {
         "energy": "Energy & wellbeing tests",
         "money": "Work & money reflection tests",
         "relationships": "Relationship tests",
-        "goals": "Meaning, focus & motivation tests",
+        "goals": "Confidence, focus & motivation tests",
         "stress": "Stress & coping self-checks"
       },
       "testHint": "Browse actual free questionnaires",
@@ -160,15 +171,15 @@ const copy = {
     },
     goalNoFormats: "No recommendation formats selected. Change the filter to choose some.",
     goalExternalOnly: "Use the selected links above to explore these published formats.",
-    goalSector: { energy: "Energy", money: "Money", love: "Love", meaning: "Meaning", stress: "Anti-stress" },
-    goalHero: { energy: "Restore your energy", money: "Make room for abundance", love: "Reconnect with love", meaning: "Explore meaning and direction", stress: "Make space for calm" },
+    goalSector: { energy: "Body & energy", money: "Money", love: "Love", meaning: "Confidence & harmony", stress: "Anti-stress" },
+    goalHero: { energy: "Restore your energy", money: "Make room for abundance", love: "Reconnect with love", meaning: "Explore confidence and inner harmony", stress: "Make space for calm" },
     goalMatch: "Published recordings sorted for your chosen theme. This is not a diagnosis.",
     goalRelated: "No recording is labelled specifically for that goal yet; here are related original practices.",
     recommendationTitle: "Your personalized selection", recommendationWhy: "Based on your chosen focus and self-rating, not a diagnosis.",
     recommendationVideo: "Video for your focus", recommendationTalisman: "Optional symbolic talisman",
     seeVideo: "View video", seeTalisman: "See in catalog", symbolicNote: "A symbol for reflection, not a promised result.",
     recommendationFallback: "No exact recording is published for this topic; this is a related option.",
-    foci: { energy: "Energy", money: "Money", relationships: "Relationships", goals: "Meaning", stress: "Anti-stress" },
+    foci: { energy: "Body & energy", money: "Money", relationships: "Relationships", goals: "Confidence", stress: "Anti-stress" },
     options: { meditation: "Meditation", consultation: "Consultation", talisman: "Talisman", pump: "Courses", healing: "Reiki support", masters: "Masters", tests: "Tests" },
     optionsCompact: { meditation: "Meditation", consultation: "Session", talisman: "Talisman", pump: "Courses", healing: "Reiki support", masters: "Masters", tests: "Tests" },
     optionsMicro: { meditation: "Video", consultation: "Session", talisman: "Talisman", healing: "Reiki" },
@@ -179,13 +190,13 @@ const copy = {
     themes: { all: "All topics", business: "Work & money", love: "Relationships", energy: "Energy", health: "Wellbeing", stress: "Anti-stress (related)" },
     meditationCategoriesTitle: "Meditations", meditationCategoryLead: "Choose a direction",
     meditationCategoryAll: "All categories", meditationCategoryMore: "More categories",
-    meditationCategoryNames: { energy: "Energy meditations", money: "Money & business meditations",
-      relationships: "Relationships & love", meaning: "Meaning & purpose", stress: "Calm & stress", health: "Wellbeing", all: "All recordings" },
-    meditationCategoryShortNames: { energy: "Energy", money: "Money", relationships: "Love",
-      meaning: "Meaning", stress: "Stress", health: "Wellbeing", all: "All" },
-    meditationCategoryHero: { energy: "Restore your energy", money: "Explore money & work",
-      relationships: "Reconnect with love", meaning: "Explore your meaning", stress: "A moment of calm",
-      health: "Take care of yourself", all: "Choose a meditation" },
+    meditationCategoryNames: { "goals-money": "Goals & development", "love-relationships": "Love & relationships",
+      "energy-confidence": "Energy & confidence", "stress-anxiety": "Stress & anxiety", all: "All recordings" },
+    meditationCategoryShortNames: { "goals-money": "Goals", "love-relationships": "Love",
+      "energy-confidence": "Energy", "stress-anxiety": "Stress", all: "All" },
+    meditationCategoryHero: { "goals-money": "Explore your purpose and goals", "love-relationships": "Reconnect with love",
+      "energy-confidence": "Build energy and confidence", "stress-anxiety": "Find support for stress and anxiety",
+      all: "Choose a meditation" },
     meditationCategoryRelated: "Related original Sun practices; no recording is specifically tagged with Meaning.",
     heroTitle: { energy: "Restore your energy", money: "Make space for clarity", relationships: "Reconnect with yourself", goals: "Explore meaning and direction", stress: "Take a calming pause" },
     heroIntro: "Choose an original guided recording and take a quiet moment.",
@@ -207,17 +218,18 @@ const copy = {
     healingTitle: "Reiki support", healingIntro: "Find published practitioners or remote energy support services.",
     healingMasters: "Browse masters", healingServices: "Reiki support services",
     energyAction: "Request a practitioner", energyHide: "Close request", energyNote: "A personal request is not a confirmed session or payment.",
-    progress: "Your progress", started: "Videos opened here", focusStatus: "Lowest self-rating",
-    private: "Private on this page", privateInfo: "Sliders, photo and viewing history are not sent to a server or saved to your account.",
+    progress: "Activity on this page", openFullProgress: "Open my saved progress", started: "Videos opened here", focusStatus: "Lowest self-rating",
+    private: "Private until saved", privateInfo: "Goals and ratings are saved only when you choose Save to Cabinet. Photos and video progress enter your private account only through their separate explicit save actions.",
     newUi: "Mobile support experience", standard: "Standard Support page", navHome: "Home", navPractices: "My practices", navMessages: "Messages", navProgress: "My progress", navSettings: "Settings",
-    settings: "Languages & privacy", language: "Language", close: "Close settings",
+    settings: "Profile & settings", language: "Language", close: "Close settings",
     healthNote: "These are reflective practices, not medical diagnoses or treatment.",
   },
   ru: {
     assessment: "1. Оцени себя сейчас", assessmentShort: "1. Оцени себя", toolsShort: "2. Поддержка", scoreGuide: "Поставь баллы от 1 до 10",
     focusLabel: "Выбранный фокус", focusLabelShort: "Фокус", upload: "Добавить фото", replace: "Изменить фото", videoMandala: "Видео-мандала",
     photoPrivacy: "Фото остаётся только на этом устройстве.",
-    photoError: "Выберите JPG, PNG или WebP до 8 МБ.",
+    photoError: "Выберите JPG, PNG, WebP или поддерживаемый HEIC до 25 МБ.",
+    photoSave:"Сохранить в кабинет", photoSaving:"Сохраняем…", photoSaved:"Сохранено в кабинете", photoSignIn:"Войти для сохранения", photoFailed:"Фото не сохранилось. Повторите попытку.",
     recommend: "Подобрать рекомендации", recommendCompact: "Подобрать", detailed: "Детальный анализ (тесты)", detailedCompact: "Тесты", toolsTitle: "2. Выбери, что поможет",
     goalFilter: "Фильтр целей", goalAdjust: "Изменить", goalClear: "Сбросить",
     goalResultsTitle: "Рекомендации по вашему запросу", goalResultsNote: "Выберите доступный материал или услугу. Это не диагноз и не обещание результата или записи.",
@@ -236,7 +248,7 @@ const copy = {
         "energy": "Тесты: энергия и самочувствие",
         "money": "Тесты: работа и деньги",
         "relationships": "Тесты: отношения",
-        "goals": "Тесты: смыслы, фокус и мотивация",
+        "goals": "Тесты: уверенность, цели и мотивация",
         "stress": "Тесты: стресс и саморегуляция"
       },
       "testHint": "Реальные бесплатные опросники",
@@ -274,15 +286,15 @@ const copy = {
     },
     goalNoFormats: "Форматы рекомендаций не выбраны. Откройте фильтр и отметьте подходящие.",
     goalExternalOnly: "Откройте выбранные материалы по ссылкам выше.",
-    goalSector: { energy: "Энергия", money: "Деньги", love: "Любовь", meaning: "Смыслы", stress: "Антистресс" },
-    goalHero: { energy: "Восстанови свою энергию", money: "Открой новые возможности", love: "Верни близость и тепло", meaning: "Найди смыслы и направление", stress: "Верни себе спокойствие" },
+    goalSector: { energy: "Тело и энергия", money: "Деньги", love: "Любовь", meaning: "Уверенность и гармония", stress: "Антистресс" },
+    goalHero: { energy: "Восстанови свою энергию", money: "Открой новые возможности", love: "Верни близость и тепло", meaning: "Исследуй уверенность и гармонию", stress: "Верни себе спокойствие" },
     goalMatch: "Подбор по теме среди опубликованных записей, не медицинский вывод.",
     goalRelated: "Точной записи по этой теме пока нет: показаны близкие оригинальные практики.",
     recommendationTitle: "Ваш персональный подбор", recommendationWhy: "По выбранной теме и вашей оценке, не медицинский вывод.",
     recommendationVideo: "Видео по вашему запросу", recommendationTalisman: "Символический талисман по желанию",
     seeVideo: "Смотреть видео", seeTalisman: "Посмотреть в каталоге", symbolicNote: "Символ для размышления, без обещания результата.",
     recommendationFallback: "Точного видео по теме пока нет: предложена близкая авторская запись.",
-    foci: { energy: "Энергия", money: "Деньги", relationships: "Отношения", goals: "Смыслы", stress: "Антистресс" },
+    foci: { energy: "Тело и энергия", money: "Деньги", relationships: "Отношения", goals: "Уверенность", stress: "Антистресс" },
     options: { meditation: "Медитация", consultation: "Консультация", talisman: "Талисман", pump: "Курсы", healing: "Рейки поддержка", masters: "Мастера", tests: "Тесты" },
     optionsCompact: { meditation: "Медитация", consultation: "Сессия", talisman: "Талисман", pump: "Курсы", healing: "Рейки поддержка", masters: "Мастера", tests: "Тесты" },
     optionsMicro: { meditation: "Видео", consultation: "Сессия", talisman: "Талисман", healing: "Рейки" },
@@ -293,13 +305,13 @@ const copy = {
     themes: { all: "Все темы", business: "Деньги и дело", love: "Отношения", energy: "Энергия", health: "Самочувствие", stress: "Антистресс (близкие)" },
     meditationCategoriesTitle: "Медитации", meditationCategoryLead: "Выбери направление",
     meditationCategoryAll: "Все категории", meditationCategoryMore: "Другие категории",
-    meditationCategoryNames: { energy: "Медитации для энергии", money: "Деньги и дело",
-      relationships: "Отношения и любовь", meaning: "Смыслы и предназначение", stress: "Антистресс", health: "Самочувствие", all: "Все записи" },
-    meditationCategoryShortNames: { energy: "Энергия", money: "Деньги", relationships: "Любовь",
-      meaning: "Смыслы", stress: "Стресс", health: "Здоровье", all: "Все" },
-    meditationCategoryHero: { energy: "Восстанови свою энергию", money: "Исследуй деньги и дело",
-      relationships: "Верни близость и тепло", meaning: "Исследуй свои смыслы", stress: "Мягко снизь напряжение",
-      health: "Позаботься о себе", all: "Выбери медитацию" },
+    meditationCategoryNames: { "goals-money": "Деньги и развитие", "love-relationships": "Любовь и отношения",
+      "energy-confidence": "Энергия и уверенность", "stress-anxiety": "Стресс и тревога", all: "Все записи" },
+    meditationCategoryShortNames: { "goals-money": "Развитие", "love-relationships": "Любовь",
+      "energy-confidence": "Энергия", "stress-anxiety": "Стресс", all: "Все" },
+    meditationCategoryHero: { "goals-money": "Раскрой предназначение и достигай целей", "love-relationships": "Верни близость и тепло",
+      "energy-confidence": "Восстанови энергию и уверенность", "stress-anxiety": "Найди поддержку при стрессе и тревоге",
+      all: "Выбери медитацию" },
     meditationCategoryRelated: "Близкие оригинальные практики Солнца: отдельной записи с темой «Смыслы» пока нет.",
     heroTitle: { energy: "Восстанови свою энергию", money: "Найди ясность в решениях", relationships: "Вернись к себе", goals: "Найди смыслы и направление", stress: "Сделай паузу для себя" },
     heroIntro: "Выбери оригинальную запись и удели себе немного времени.",
@@ -321,17 +333,18 @@ const copy = {
     healingTitle: "Рейки поддержка", healingIntro: "Выберите мастера или действующую услугу дистанционной поддержки.",
     healingMasters: "Каталог мастеров", healingServices: "Услуги Рейки поддержки",
     energyAction: "Подобрать мастера", energyHide: "Закрыть заявку", energyNote: "Запрос ещё не означает запись или оплату.",
-    progress: "Твой прогресс", started: "Видео открыто здесь", focusStatus: "Минимальная оценка",
-    private: "Лично на этом экране", privateInfo: "Шкалы, фото и история просмотра не отправляются на сервер и не сохраняются в кабинете.",
+    progress: "На этом экране", openFullProgress: "Открыть мой прогресс в кабинете", started: "Видео открыто здесь", focusStatus: "Минимальная оценка",
+    private: "Приватно до сохранения", privateInfo: "Цели и оценки сохраняются только по кнопке «Сохранить в кабинете». Фото и отметки о видео сохраняются в личном кабинете отдельными явными действиями.",
     newUi: "Мобильная поддержка", standard: "Обычная страница поддержки", navHome: "Главная", navPractices: "Мои практики", navMessages: "Сообщения", navProgress: "Мой прогресс", navSettings: "Настройки",
-    settings: "Язык и приватность", language: "Язык", close: "Закрыть настройки",
+    settings: "Профиль и настройки", language: "Язык", close: "Закрыть настройки",
     healthNote: "Это практики для рефлексии, не медицинская диагностика или лечение.",
   },
   es: {
     assessment: "1. Evalúa cómo estás", assessmentShort: "1. Evalúate", toolsShort: "2. Apoyo", scoreGuide: "Puntúa del 1 al 10",
     focusLabel: "Tu enfoque", focusLabelShort: "Enfoque", upload: "Añadir foto", replace: "Cambiar foto", videoMandala: "Vídeo mandala",
     photoPrivacy: "Tu foto se queda solo en este dispositivo.",
-    photoError: "Selecciona JPG, PNG o WebP de hasta 8 MB.",
+    photoError: "Elige JPG, PNG, WebP o HEIC compatible de hasta 25 MB.",
+    photoSave:"Guardar en mi cuenta", photoSaving:"Guardando…", photoSaved:"Guardada en Mi Casa", photoSignIn:"Inicia sesión para guardar", photoFailed:"La foto no se guardó. Inténtalo de nuevo.",
     recommend: "Buscar recomendaciones", recommendCompact: "Recomendar", detailed: "Análisis detallado (tests)", detailedCompact: "Tests", toolsTitle: "2. Elige lo que te ayuda",
     goalFilter: "Filtro de metas", goalAdjust: "Cambiar", goalClear: "Borrar",
     goalResultsTitle: "Recomendaciones para tu objetivo", goalResultsNote: "Explora recursos publicados. No es diagnóstico, garantía de resultado ni reserva confirmada.",
@@ -350,7 +363,7 @@ const copy = {
         "energy": "Pruebas de energía y bienestar",
         "money": "Pruebas de trabajo y dinero",
         "relationships": "Pruebas de relaciones",
-        "goals": "Pruebas de sentido, atención y motivación",
+        "goals": "Pruebas de confianza, objetivos y motivación",
         "stress": "Pruebas de estrés y afrontamiento"
       },
       "testHint": "Cuestionarios gratuitos disponibles",
@@ -388,15 +401,15 @@ const copy = {
     },
     goalNoFormats: "No hay formatos seleccionados. Abre el filtro y elige algunos.",
     goalExternalOnly: "Abre los enlaces seleccionados para explorar estos recursos.",
-    goalSector: { energy: "Energía", money: "Dinero", love: "Amor", meaning: "Sentido", stress: "Antiestrés" },
-    goalHero: { energy: "Recupera tu energía", money: "Explora nuevas oportunidades", love: "Reconecta con el amor", meaning: "Encuentra sentido y dirección", stress: "Crea un momento de calma" },
+    goalSector: { energy: "Cuerpo y energía", money: "Dinero", love: "Amor", meaning: "Confianza y armonía", stress: "Antiestrés" },
+    goalHero: { energy: "Recupera tu energía", money: "Explora nuevas oportunidades", love: "Reconecta con el amor", meaning: "Explora tu confianza y armonía", stress: "Crea un momento de calma" },
     goalMatch: "Grabaciones publicadas ordenadas por tema; no es un diagnóstico.",
     goalRelated: "Aún no hay una grabación específica: se muestran prácticas originales afines.",
     recommendationTitle: "Tu selección personal", recommendationWhy: "Según tu enfoque y valoración, no es un diagnóstico.",
     recommendationVideo: "Vídeo para tu objetivo", recommendationTalisman: "Talismán simbólico opcional",
     seeVideo: "Ver vídeo", seeTalisman: "Ver en el catálogo", symbolicNote: "Un símbolo para reflexionar, sin prometer resultados.",
     recommendationFallback: "No hay un vídeo exacto para este tema; se muestra una grabación relacionada.",
-    foci: { energy: "Energía", money: "Dinero", relationships: "Relaciones", goals: "Sentido", stress: "Antiestrés" },
+    foci: { energy: "Cuerpo y energía", money: "Dinero", relationships: "Relaciones", goals: "Confianza", stress: "Antiestrés" },
     options: { meditation: "Meditación", consultation: "Consulta", talisman: "Talismán", pump: "Cursos", healing: "Apoyo Reiki", masters: "Guías", tests: "Tests" },
     optionsCompact: { meditation: "Meditación", consultation: "Sesión", talisman: "Talismán", pump: "Cursos", healing: "Apoyo Reiki", masters: "Guías", tests: "Tests" },
     optionsMicro: { meditation: "Vídeo", consultation: "Sesión", talisman: "Talismán", healing: "Reiki" },
@@ -407,13 +420,13 @@ const copy = {
     themes: { all: "Todos los temas", business: "Trabajo y dinero", love: "Relaciones", energy: "Energía", health: "Bienestar", stress: "Antiestrés (afines)" },
     meditationCategoriesTitle: "Meditaciones", meditationCategoryLead: "Elige una dirección",
     meditationCategoryAll: "Todas las categorías", meditationCategoryMore: "Más categorías",
-    meditationCategoryNames: { energy: "Meditaciones de energía", money: "Dinero y trabajo",
-      relationships: "Amor y relaciones", meaning: "Sentido y propósito", stress: "Antiestrés", health: "Bienestar", all: "Todas las grabaciones" },
-    meditationCategoryShortNames: { energy: "Energía", money: "Dinero", relationships: "Amor",
-      meaning: "Sentido", stress: "Estrés", health: "Bienestar", all: "Todas" },
-    meditationCategoryHero: { energy: "Recupera tu energía", money: "Explora el trabajo y el dinero",
-      relationships: "Conecta con el amor", meaning: "Explora tu propósito", stress: "Un momento de calma",
-      health: "Cuida de ti", all: "Elige una meditación" },
+    meditationCategoryNames: { "goals-money": "Metas y desarrollo", "love-relationships": "Amor y relaciones",
+      "energy-confidence": "Energía y confianza", "stress-anxiety": "Estrés y ansiedad", all: "Todas las grabaciones" },
+    meditationCategoryShortNames: { "goals-money": "Metas", "love-relationships": "Amor",
+      "energy-confidence": "Energía", "stress-anxiety": "Estrés", all: "Todas" },
+    meditationCategoryHero: { "goals-money": "Explora tu propósito y tus metas", "love-relationships": "Conecta con el amor",
+      "energy-confidence": "Recupera energía y confianza", "stress-anxiety": "Encuentra apoyo ante el estrés y la ansiedad",
+      all: "Elige una meditación" },
     meditationCategoryRelated: "Prácticas originales del Sol relacionadas; aún no hay una grabación etiquetada específicamente como Sentido.",
     heroTitle: { energy: "Recupera tu energía", money: "Encuentra claridad", relationships: "Vuelve a ti", goals: "Explora sentido y dirección", stress: "Haz una pausa para ti" },
     heroIntro: "Elige una grabación original y disfruta de un momento de calma.",
@@ -435,10 +448,10 @@ const copy = {
     healingTitle: "Apoyo Reiki", healingIntro: "Encuentra profesionales y servicios publicados de apoyo a distancia.",
     healingMasters: "Ver profesionales", healingServices: "Servicios de apoyo Reiki",
     energyAction: "Buscar profesional", energyHide: "Cerrar solicitud", energyNote: "Solicitar no significa reservar ni pagar.",
-    progress: "Tu progreso", started: "Vídeos abiertos aquí", focusStatus: "Puntuación más baja",
-    private: "Solo en esta pantalla", privateInfo: "Puntuaciones, foto e historial no se envían ni se guardan en tu cuenta.",
+    progress: "Actividad en esta página", openFullProgress: "Abrir mi progreso guardado", started: "Vídeos abiertos aquí", focusStatus: "Puntuación más baja",
+    private: "Privado hasta guardar", privateInfo: "Tus metas y valoraciones solo se guardan al elegir Guardar en mi cuenta. Las fotos y el progreso de vídeo se guardan en tu cuenta únicamente mediante acciones explícitas independientes.",
     newUi: "Apoyo móvil", standard: "Página de apoyo clásica", navHome: "Inicio", navPractices: "Mis prácticas", navMessages: "Mensajes", navProgress: "Mi progreso", navSettings: "Ajustes",
-    settings: "Idioma y privacidad", language: "Idioma", close: "Cerrar ajustes",
+    settings: "Perfil y ajustes", language: "Idioma", close: "Cerrar ajustes",
     healthNote: "Prácticas de reflexión, no diagnósticos ni tratamientos médicos.",
   },
 } as const;
@@ -489,10 +502,12 @@ function shortVideoTitle(title: string, locale: PublicLocale): string {
   return title.replace(/\s*·\s*(?:original English audio|audio original en inglés).*$/i, "");
 }
 
-export function HolisticSupportMobile({ locale, videos, courses = [], initialChoice = "meditation", initialTheme = "all", guideTests = {} }: {
+export function HolisticSupportMobile({ locale, videos, courses = [], learningItems = [], profileTests, initialChoice = "meditation", initialTheme = "all", guideTests = {} }: {
   locale: PublicLocale;
   videos: SupportMobileVideo[];
   courses?: SupportMobileCourse[];
+  learningItems?: LearningCatalogItem[];
+  profileTests: PublicTest[];
   initialChoice?: SupportMobileChoice;
   initialTheme?: Theme;
   guideTests?: Record<string, SupportGuideTest[]>;
@@ -514,6 +529,7 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
   const [goalFilterOpen, setGoalFilterOpen] = useState(false);
   const [profileSector, setProfileSector] = useState<GoalSector>("energy");
   const [activeCourseProfile, setActiveCourseProfile] = useState<CourseProfileSector>("energy");
+  const [inlineTestSector, setInlineTestSector] = useState<CourseProfileSector | null>(null);
   const [goalSelection, setGoalSelection] = useState<GoalSelection | null>(null);
   // Local-only accepted diagnostic sectors, maintained when the filter closes.
   const [goalSavedSectors, setGoalSavedSectors] =
@@ -521,6 +537,15 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
   const [goalRecommendationFormats, setGoalRecommendationFormats] =
     useState<GoalRecommendationFormat[]>(() => [...GOAL_RECOMMENDATION_FORMATS]);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [storedPhotoUrl, setStoredPhotoUrl] = useState<string | null>(null);
+  const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoHydrated,setPhotoHydrated] = useState(false);
+  useEffect(()=>setPhotoHydrated(true),[]);
+  const [photoSaved, setPhotoSaved] = useState(false);
+  const [photoSignIn, setPhotoSignIn] = useState(false);
+  const photoEpoch = useRef(0);
+  const photoStorageEpoch = useRef(0);
   const [photoError, setPhotoError] = useState("");
   const [master, setMaster] = useState<Author>("all");
   const [program, setProgram] = useState<Program>("all");
@@ -543,17 +568,47 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
   }, []);
 
   useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
-  const onPhoto = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  // Public Support never reads a private portrait just because a guest lands
+  // on the page (including Google/checkout return flows). Saving is voluntary;
+  // authenticated My Videos performs its own private read when explicitly opened.
+  // Invalidate any pending on-device photo decode when this page unmounts.
+  useEffect(() => () => { photoEpoch.current += 1; }, []);
+  const onPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
-      setPhotoError(t.photoError);
-      event.target.value = "";
-      return;
+    const epoch = ++photoEpoch.current;
+    setPhotoBlob(null); setPhotoUrl(null); setPhotoBusy(true);
+    setPhotoError(""); setPhotoSaved(false); setPhotoSignIn(false);
+    try {
+      const blob = await prepareBrowserPhoto(file);
+      if (epoch !== photoEpoch.current) return;
+      setPhotoBlob(blob); setPhotoUrl(URL.createObjectURL(blob));
+    } catch {
+      if (epoch === photoEpoch.current) setPhotoError(t.photoError);
+    } finally {
+      if (epoch === photoEpoch.current) setPhotoBusy(false);
     }
-    setPhotoError("");
-    setPhotoUrl(URL.createObjectURL(file));
-    event.target.value = "";
+  };
+  const savePhoto = async () => {
+    if (photoBusy || !photoBlob) return;
+    setPhotoBusy(true); setPhotoError(""); setPhotoSignIn(false);
+    const form = new FormData(); form.set("photo", photoBlob, "portrait.jpg");
+    try {
+      const response = await fetch("/api/app/support-photo", {
+        method:"POST", credentials:"same-origin", cache:"no-store", body:form,
+      });
+      if (response.status === 401) { setPhotoSignIn(true); return; }
+      const data = await response.json().catch(() => null);
+      if (!response.ok || typeof data?.url !== "string" || data.saved !== true)
+        throw new Error("PHOTO_SAVE_FAILED");
+      photoStorageEpoch.current += 1;
+      setStoredPhotoUrl(data.url); setPhotoUrl(null); setPhotoBlob(null); setPhotoSaved(true);
+    } catch {
+      setPhotoError(t.photoFailed);
+    } finally {
+      setPhotoBusy(false);
+    }
   };
 
   // Quick matching follows the lowest self-ratings. An explicitly applied goal
@@ -589,8 +644,8 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
     const filtered = browseVideos.filter(video => (master === "all" || video.author === master) &&
       (program === "all" || video.program === program));
     const categoryFiltered = choice !== "meditation" || meditationCategory === "all" ? filtered
-      : meditationCategory === "meaning" ? filtered.filter(video => video.program === "sun")
-      : filtered.filter(video => video.topics.includes(meditationCategoryTopics[meditationCategory]!));
+      : filtered.filter(video => (meditationCategoryTopics[meditationCategory] || [])
+        .some(topic => video.topics.includes(topic)));
     const eligible = theme === "stress"
       ? categoryFiltered.filter(video => video.topics.includes("health") || video.topics.includes("energy"))
       : theme !== "all" ? categoryFiltered.filter(video => video.topics.includes(theme)) : categoryFiltered;
@@ -652,6 +707,37 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
     window.requestAnimationFrame(() => document.getElementById("support-mobile-experience")
       ?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
   };
+  // Explicit, transient handoff through the existing Google/PKCE + Cabinet consent.
+  // No health data in the OAuth URL, marketing pixels or CRM.
+  const saveGoalProfileToCabinet = async (input: {
+    scores: Record<"energy" | "money" | "relationships" | "meaning", number>;
+    savedSectors: Partial<Record<GoalSector, GoalSectorSnapshot>>;
+    activeSector: GoalSector;
+  }) => {
+    if (input.activeSector === "stress") throw new Error("STRESS_CHECKIN_LOCAL_ONLY");
+    const { energy, money, relationships, meaning } = input.scores;
+    const savedSectors = { ...input.savedSectors };
+    delete savedSectors.stress;
+    const profile = normalizeSavedGoalProfile({
+      version: 1, scores: { energy, money, relationships, meaning }, savedSectors,
+      activeSector: input.activeSector,
+    });
+    if (!profile) throw new Error("INVALID_SUPPORT_GOAL_PROFILE");
+    try {
+      // Fresh, verified account identity; do not infer the owner from a cached
+      // profile, email, browser hints or the account selected later in Google.
+      const cabinet = await appFetch("bootstrap?view=portrait", undefined, "GET");
+      if (typeof cabinet?.account?.id !== "string") throw new Error("ACCOUNT_UNVERIFIED");
+      stageSupportGoalProfile(profile, undefined, undefined, cabinet.account.id);
+      window.location.assign("/" + locale + "/app/portrait");
+    } catch (error: unknown) {
+      if (!(error instanceof Error) || !("status" in error) || error.status !== 401) throw error;
+      const started = await appFetch("auth/start", { locale, continueTo: "cabinet" }, "POST");
+      if (!started?.redirectUrl || typeof started.redirectUrl !== "string") throw new Error("SIGN_IN_UNAVAILABLE");
+      stageSupportGoalProfile(profile);
+      window.location.assign(started.redirectUrl);
+    }
+  };
   const saveGoalSector = (sector: GoalSector, value: GoalSectorSnapshot) => {
     setGoalSavedSectors(previous => ({ ...previous, [sector]: value }));
   };
@@ -696,6 +782,7 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
   const startVideo = () => {
     if (!selected) return;
     setPlaying(true);
+    // Opening a clip is local UI activity, not a saved account completion.
     setOpened(previous => previous.includes(selected.id) ? previous : [...previous, selected.id]);
   };
   const chooseMeditationCategory = (value: MeditationCategory) => {
@@ -716,6 +803,7 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
   const changeChoice = (value: Choice) => {
     setGoalFilterOpen(false); setChoice(value); setPlaying(false); setSelectedId(null);
     if (value === "pump") { setTheme("all"); setProgram("all"); setMaster("all"); }
+    setInlineTestSector(null);
   };
   // Scroll only after React actually commits the new Tests panel. This also
   // supports direct deep links from the video mandala editor (?view=tests).
@@ -728,8 +816,18 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
       }));
     return () => window.cancelAnimationFrame(frame);
   }, [choice, goalFilterOpen]);
+  useEffect(() => {
+    if (!inlineTestSector || goalFilterOpen) return;
+    const frame = window.requestAnimationFrame(() =>
+      document.getElementById("support-profile-inline-tests")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [inlineTestSector, choice, goalFilterOpen]);
   const activeProgramValues = Array.from(new Set(browseVideos.map(video => video.program)));
   const activeAuthorValues = Array.from(new Set(browseVideos.map(video => video.author)));
+  const accountProgressHref = "/" + (locale === "es" ? "en" : locale) + "/app/progress";
   const progressCount = relevantVideos.filter(video => opened.includes(video.id)).length;
   const progressTotal = relevantVideos.length;
   const averageScore = (checkinOrder.reduce((sum, id) => sum + scores[id], 0) / checkinOrder.length).toFixed(1);
@@ -757,19 +855,32 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
   const scene = choice === "meditation" || choice === "pump";
 
   return (
-    <main className={styles.page} data-holistic-mobile-alternative lang={locale}>
+    <main className={styles.page} data-holistic-mobile-alternative
+      data-support-tool-hydrated={photoHydrated?"true":"false"} lang={locale}
+      data-holistic-study-view={choice === "pump" ? "true" : undefined}>
       <div className={styles.container}>
         <header className={styles.compactAppHeader} data-support-app-header>
-          <Link href={"/" + locale + "/holistic-support/mobile"} prefetch={false} className={styles.compactBrand}>
-            <strong>Holistic House</strong>
-            <span>{t.newUi}</span>
-          </Link>
+          <HolisticHouseBrand locale={locale} section="SUPPORT" />
           <button type="button" className={styles.compactLocale} aria-label={t.settings}
             aria-expanded={settingsOpen} aria-controls="support-mobile-settings"
             onClick={() => setSettingsOpen(open => !open)}>
             {locale.toUpperCase()} <ChevronDown size={16} aria-hidden="true" />
           </button>
         </header>
+        <nav className={styles.practiceTabs} data-support-practice-tabs
+          aria-label={locale==="ru"?"Практика: разделы":locale==="es"?"Secciones de práctica":"Practice sections"}>
+          <button type="button" aria-pressed={choice==="pump"||choice==="meditation"}
+            onClick={()=>{changeChoice("pump");document.getElementById("support-mobile-experience")?.scrollIntoView({block:"start",behavior:"smooth"});}}>
+            {locale==="ru"?"Курсы":locale==="es"?"Cursos":"Courses"}
+          </button>
+          <button type="button" aria-pressed={choice==="consultation"}
+            onClick={()=>{changeChoice("consultation");document.getElementById("support-mobile-experience")?.scrollIntoView({block:"start",behavior:"smooth"});}}>
+            {locale==="ru"?"Услуги":locale==="es"?"Servicios":"Services"}
+          </button>
+          <Link href={"/"+locale+"/temple-insights"} prefetch={false}>
+            {locale==="ru"?"Идеи":locale==="es"?"Ideas":"Ideas"}
+          </Link>
+        </nav>
         <div className={styles.topGrid}>
           <section className={styles.assessment} aria-labelledby="mobile-assessment-title">
             <h1 id="mobile-assessment-title" aria-label={t.assessment}><span className={styles.headingLong}>{t.assessment}</span><span className={styles.headingCompact}>{t.assessmentShort}</span></h1>
@@ -777,7 +888,7 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
             <div className={styles.scaleList}>
               {checkinOrder.map(id => {
                 const Icon = scoreIcons[id];
-                const label = id === "meaning" ? t.goalSector.meaning : t.foci[id];
+                const label = id === "meaning" ? t.foci.goals : t.foci[id];
                 return <label className={styles.scaleRow} key={id} data-support-scale={id}>
                   <span className={styles.scaleIcon} data-tone={id}><Icon size={23} aria-hidden="true" /></span>
                   <span className={styles.scaleDetail}>
@@ -800,16 +911,22 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
           </section>
 
           <section className={styles.profile} aria-label={t.upload}>
-            <label className={styles.photo} title={photoUrl ? t.replace : t.upload} data-support-photo>
-              {photoUrl ? <Image alt="" src={photoUrl} width={176} height={176} unoptimized className={styles.photoPreview} /> :
+            <label className={styles.photo} title={photoUrl ? t.replace : t.upload} data-support-photo
+              data-support-photo-hydrated={photoHydrated?"true":"false"}>
+              {photoUrl || storedPhotoUrl ? <Image alt="" src={(photoUrl || storedPhotoUrl)!} width={176} height={176} unoptimized className={styles.photoPreview} /> :
                 <span className={styles.photoPlaceholder}>
                   <Image alt="" src="/images/holistic-house/support-reference-avatar.webp" width={176} height={176} unoptimized className={styles.photoReference} />
                   <strong>{t.upload}</strong>
                 </span>}
               <span className={styles.camera}><Camera size={20} aria-hidden="true" /></span>
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPhoto}
-                aria-label={photoUrl ? t.replace : t.upload} className={styles.fileInput} />
+              <input type="file" accept={SUPPORT_PHOTO_ACCEPT} onChange={event => { void onPhoto(event); }}
+                disabled={!photoHydrated||photoBusy} aria-label={photoUrl || storedPhotoUrl ? t.replace : t.upload} className={styles.fileInput} />
             </label>
+            {photoBlob && <button type="button" className={styles.photoSave} disabled={photoBusy}
+              data-support-photo-save onClick={() => { void savePhoto(); }}>{photoBusy ? t.photoSaving : t.photoSave}</button>}
+            {(photoSaved || storedPhotoUrl) && <Link href={"/" + locale + "/app/videos"} className={styles.photoSaved}
+              data-support-photo-saved>{t.photoSaved}</Link>}
+            {photoSignIn && <Link href={"/" + locale + "/app"} className={styles.photoSaved} data-support-photo-signin>{t.photoSignIn}</Link>}
             <button type="button" className={styles.testsShortcut} data-support-tool="tests"
               aria-pressed={choice === "tests"} aria-controls="support-tests-panel"
               onClick={() => changeChoice("tests")}>
@@ -835,6 +952,7 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
               {choices.filter(item => item.id !== "pump").map(({ id, Icon }) => (
                 <button key={id} type="button" data-support-tool={id}
                   className={styles.toolButton} aria-pressed={choice === id}
+                  disabled={!photoHydrated}
                   onClick={() => changeChoice(id)} aria-label={t.options[id]}>
                   <Icon size={30} strokeWidth={1.65} aria-hidden="true" />
                   <span className={styles.toolLong}>{t.options[id]}</span><span className={styles.toolCompact}>{t.optionsCompact[id]}</span><span className={styles.toolMicro}>{t.optionsMicro[id as keyof typeof t.optionsMicro]}</span>
@@ -860,6 +978,10 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
           </section>
         </div>
 
+        {choice === "pump" ? <HolisticStudyJourney locale={locale} learningItems={learningItems} /> :
+          <HolisticUnifiedPath locale={locale} activeChoice={choice}
+            suggestedFocus={goalSelection && focus !== "stress" ? focus : null} />}
+
         <section className={styles.experience} id="support-mobile-experience" aria-live="off">
           {guideOpen && !goalFilterOpen ? <HolisticSupportInlineGuide
             key={guideVersion} locale={locale} scores={scores} editedCheckins={editedCheckins}
@@ -871,7 +993,7 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
             initial={goalSelection} onApply={applyGoalFilter} onReset={resetGoalFilter}
             savedSectors={goalSavedSectors} onSave={saveGoalSector} preferredSector={profileSector}
             onCheckinChange={(sector, value) => onCheckinChange(goalSectorCheckinKey[sector], value)}
-            selectedFormats={goalRecommendationFormats} onSelectedFormatsChange={setGoalRecommendationFormats}
+            onSaveToCabinet={saveGoalProfileToCabinet}
             onClose={() => setGoalFilterOpen(false)} /> : goalSelection && !goalHasInlineFormat && choice !== "pump" && choice !== "tests" ? (
             <div className={styles.goalNoInline} role="status" data-support-goal-no-inline>
               <p data-support-goal-empty={activeGoalFormats.length === 0 ? "true" : undefined}>
@@ -888,7 +1010,22 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
                 <button type="button" onClick={openGoalFilter}>{t.goalAdjust}</button>
                 <button type="button" onClick={resetGoalFilter} aria-label={t.goalClear}><X size={16} aria-hidden="true" /></button>
               </div> : null}
-              {choice === "pump" && courses.length > 0 ? (
+              {choice === "pump" ? <section className={styles.learningCatalogBlock}
+              data-support-learning-catalog aria-label={t.coursesAll}>
+            <HolisticSupportLearningCatalog locale={locale} items={learningItems} />
+            <details className={styles.learningGoalPicker} data-learning-goal-picker>
+              <summary>{locale === "ru" ? "Дополнительно: обучение по моему профилю" :
+                locale === "es" ? "Opcional: cursos según mi perfil" : "Optional: courses by my profile"}</summary>
+              <HolisticSupportCourseProfiles locale={locale} courses={courses}
+                profileTests={profileTests} testSector={inlineTestSector}
+                savedSectors={goalSavedSectors} active={activeCourseProfile}
+                onSelect={sector => { setActiveCourseProfile(sector); setInlineTestSector(null); }}
+                onTests={() => setInlineTestSector(activeCourseProfile)}
+                onFillProfile={openCourseProfileFilter}
+                onRecommendations={showCourseProfileRecommendations} />
+            </details>
+          </section> : null}
+          {choice === "pump" && courses.length > 0 ? (
                 <div className={styles.mysteryPicker} data-support-mystery-courses>
                   <div className={styles.mysteryPickerHeading}>
                     <strong>{t.mysteryCourses}</strong><span>{t.mysterySource}</span>
@@ -921,7 +1058,7 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
                       <button type="button" key={id} className={styles.meditationCategoryCard}
                         data-support-meditation-category={id} data-category={id}
                         aria-pressed={meditationCategory === id}
-                        aria-label={t.meditationCategoryShortNames[id] === t.meditationCategoryNames[id]
+                        aria-label={String(t.meditationCategoryShortNames[id]) === String(t.meditationCategoryNames[id])
                           ? t.meditationCategoryNames[id]
                           : t.meditationCategoryShortNames[id] + " — " + t.meditationCategoryNames[id]}
                         title={t.meditationCategoryNames[id]} onClick={() => chooseMeditationCategory(id)}>
@@ -1021,10 +1158,8 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
                   <p className={styles.gallerySelection} data-support-goal-basis role="status">
                     {t.goalSector[goalSelection.sector]}. {goalMatch.matchedVideo ? t.goalMatch : t.goalRelated}
                   </p> : null}
-                {choice === "meditation" && !goalSelection && (meditationCategory === "stress" || theme === "stress") ? <p className={styles.gallerySelection}
+                {choice === "meditation" && !goalSelection && theme === "stress" ? <p className={styles.gallerySelection}
                   data-support-stress-related role="status">{t.goalRelated}</p> : null}
-                {choice === "meditation" && meditationCategory === "meaning" && !goalSelection ? <p className={styles.gallerySelection}
-                  data-support-meditation-category-related role="status">{t.meditationCategoryRelated}</p> : null}
                 {!goalSelection && suggested && choice === "meditation" ? <p className={styles.gallerySelection}
                   data-support-meditation-basis role="status">
                   {t.lowestHint} {suggested.priorities.map(domain => t.foci[domain] + " " + suggested.scores[domain] + "/10").join(" · ")}. {t.lowestNote}
@@ -1110,6 +1245,9 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
                 </Link> : null}
                 {selected ? <a className={styles.youtubeLink} href={"https://www.youtube.com/watch?v=" + encodeURIComponent(selected.id)}
                   target="_blank" rel="noopener noreferrer">{t.youtube} <ArrowRight size={18} aria-hidden="true" /></a> : null}
+                {playing && selected ? <div className={styles.videoAccountProgress} data-support-account-video-mark>
+                  <AcademyVideoProgress key={selected.id} videoId={selected.id} title={selected.title} locale={locale} />
+                </div> : null}
               </div>
               {choice === "pump" ? <div className={styles.supportEnquiry} data-support-courses-panel>
                 <p>{t.energyIntro}</p>
@@ -1127,8 +1265,10 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
             <section className={styles.testsPanel} id="support-tests-panel"
               data-support-tests-panel aria-labelledby="support-tests-title">
               <HolisticSupportCourseProfiles locale={locale} courses={courses}
-                savedSectors={goalSavedSectors} active={activeCourseProfile} onSelect={setActiveCourseProfile}
-                onTests={() => window.location.assign("/" + locale + "/client/tests")}
+                profileTests={profileTests} testSector={inlineTestSector}
+                savedSectors={goalSavedSectors} active={activeCourseProfile}
+                onSelect={sector => { setActiveCourseProfile(sector); setInlineTestSector(null); }}
+                onTests={() => setInlineTestSector(activeCourseProfile)}
                 onFillProfile={openCourseProfileFilter}
                 onRecommendations={showCourseProfileRecommendations} />
               <div className={styles.testsHero}>
@@ -1188,6 +1328,9 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
             <div className={styles.progressAverage}><BarChart3 size={25} aria-hidden="true" /><strong>{averageScore}/10</strong><span>{t.average}</span></div>
           </div>
           <p className={styles.privacyNote}><ShieldCheck size={18} aria-hidden="true" />{t.privateInfo}</p>
+          <Link href={accountProgressHref} prefetch={false} className={styles.accountProgressLink} data-support-open-account-progress>
+            <BarChart3 size={19} aria-hidden="true" /><span>{t.openFullProgress}</span><ArrowRight size={18} aria-hidden="true"/>
+          </Link>
         </section>
         <footer className={styles.disclaimer}>
           <p>{t.healthNote}</p>
@@ -1202,6 +1345,11 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
             href={"/" + language + "/holistic-support/mobile"} hrefLang={language} aria-current={locale === language ? "page" : undefined}>
             {language.toUpperCase()}</Link>)}
         </div>
+        <Link href={"/" + (locale === "es" ? "en" : locale) + "/app/settings"} prefetch={false} className={styles.accountSettingsLink}
+          data-support-mobile-account-settings>
+          <UserRound size={20} aria-hidden="true" />
+          {locale === "ru" ? "Профиль и настройки" : locale === "es" ? "Perfil y ajustes · English" : "Profile & settings"}
+        </Link>
         <p>{t.privateInfo}</p>
         <button type="button" onClick={() => setSettingsOpen(false)}>{t.close}</button>
       </section> : null}
@@ -1212,7 +1360,9 @@ export function HolisticSupportMobile({ locale, videos, courses = [], initialCho
         <Link href={"/" + locale + "/app/messages?tab=chats"} prefetch={false} data-support-mobile-messages>
           <MessageCircle size={24} aria-hidden="true" /><span>{t.navMessages}</span>
         </Link>
-        <a href="#support-progress"><BarChart3 size={24} aria-hidden="true" /><span>{t.navProgress}</span></a>
+        <Link href={accountProgressHref} prefetch={false} data-support-mobile-progress-link>
+          <BarChart3 size={24} aria-hidden="true" /><span>{t.navProgress}</span>
+        </Link>
         <button type="button" aria-expanded={settingsOpen} aria-controls="support-mobile-settings"
           onClick={() => setSettingsOpen(open => !open)}><Settings2 size={24} aria-hidden="true" /><span>{t.navSettings}</span></button>
       </nav>

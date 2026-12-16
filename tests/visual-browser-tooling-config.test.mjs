@@ -12,8 +12,15 @@ const sample = JSON.parse(read('scripts/fixtures/practice-approved-reference-202
 
 test('official visual MCPs are declared for trusted IDE and Codex, with pinned versions', () => {
   const servers = ide.servers
-  assert.deepEqual(Object.keys(servers).sort(),['figma','holistic-chrome-devtools','holistic-playwright'])
+  assert.deepEqual(Object.keys(servers).sort(),['figma','holistic-chrome-devtools','holistic-playwright','holistic-veo-lite'])
   assert.equal(servers.figma.url,'https://mcp.figma.com/mcp')
+  assert.equal(servers['holistic-veo-lite'].type,'stdio')
+  assert.equal(servers['holistic-veo-lite'].command,'node')
+  assert.deepEqual(servers['holistic-veo-lite'].args,['scripts/mcp/veo-lite.mjs'])
+  assert.match(codex,/\[mcp_servers\.holistic_veo_lite\]/)
+  assert.match(read('scripts/mcp/veo-lite.mjs'),/HH_VEO_MCP_ALLOW_SUBMIT/)
+  assert.match(read('scripts/mcp/veo-lite.mjs'),/veo_lite_quote/)
+
   for (const [key,version] of [
     ['holistic-playwright','@playwright/mcp@0.0.83'],
     ['holistic-chrome-devtools','chrome-devtools-mcp@1.12.0'],
@@ -60,3 +67,28 @@ test('approved reference landmarks refer to correct existing dashboard, not serv
   assert.ok(sample.landmarksCssPx.heroY.value>sample.landmarksCssPx.gridY.value)
   assert.ok(sample.landmarksCssPx.offersY.value>sample.landmarksCssPx.heroY.value)
 })
+
+// The actual Work surface changed; prevent resurrecting retired header/tile
+// selectors or duplicated screenshot geometry in the dedicated OAuth suite.
+test('Practice visual and post-Google contracts follow the current Work profile and retain separate OAuth cases',()=>{
+ const oauth=read('scripts/verify-practice-post-google-browser.mjs');
+ const work=read('components/practice-work-profile-intro.jsx');
+ const showcase=read('components/practice-showcase.jsx');
+ for(const title of ['Practitioner Profile','Профиль мастера','Perfil profesional']){
+  assert.ok(work.includes(title),title);assert.ok(browser.includes(title),title);assert.ok(oauth.includes(title),title);
+ }
+ for(const selector of ['data-work-profile-scenic-hero','data-work-primary-grid','data-work-create-buttons','data-work-create-tools','data-practice-after-google']){
+  assert.ok(oauth.includes(selector),selector);
+ }
+ for(const selector of ['data-work-create-button','data-practice-after-google'])assert.ok(showcase.includes(selector),selector);
+ assert.doesNotMatch(oauth,/header h1|quickGrid|async function snapshot\(/);
+ assert.match(oauth,/practice\?ready=create/);
+ assert.match(oauth,/url\.searchParams\.get\('starter'\)==='session'/);
+ assert.match(oauth,/payload\?\.continueTo,'practice-preview'/);
+ assert.match(oauth,/payload\?\.profi,undefined/);
+ assert.match(oauth,/legacy-auth/);
+ assert.match(browser,/\[320,354,390,430\]/);
+ assert.match(browser,/getBoundingClientRect/);
+ assert.match(browser,/data-hh-unified-dock/);
+ assert.match(browser,/\+\s*'\/my-page'/);
+});
