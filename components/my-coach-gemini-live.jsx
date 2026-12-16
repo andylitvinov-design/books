@@ -1722,9 +1722,17 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function startSession(){
     return startPreparedSession()
   }
-  function startPreparedSession(output=null,scope=null){
+  function startPreparedAnalysis(output,scope){
+    const p=propsRef.current,selection=p.analysisSelection
+    if(!output||!scope||!p.expressIntro||selection?.mode!=='analysis'||
+       selection.consent!==true||selection.voiceConsent!==true||selection.storageConsent!==true||
+       selection.accountId!==scope.owner||selection.sessionId!==scope.protocolId||
+       selection.personaId!==scope.personaId||selection.locale!==scope.locale)return false
+    return startPreparedSession(output,scope,true)
+  }
+  function startPreparedSession(output=null,scope=null,analysis=false){
     const p=propsRef.current
-    if(output&&(p.nativeAcquaintance?.mode!=='standard'||!scope||scope.courseSessionId!==p.courseSessionId||
+    if(output&&((!analysis&&p.nativeAcquaintance?.mode!=='standard')||!scope||scope.courseSessionId!==p.courseSessionId||
        scope.personaId!==p.personaId||scope.locale!==p.locale||runtime.current?.paused))return false
     if(!p.enabled||!p.canStart){notify(t.requires);return false}
     const clarityDay=clarityCourseDay(p.courseSessionId)
@@ -1872,7 +1880,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     phaseChange('thinking')
     return true
   }
-  useImperativeHandle(ref,()=>({startSession,startStandardSession:startPreparedSession,stop,sendText,interrupt,pauseSession,finishCourseSegment,
+  useImperativeHandle(ref,()=>({startSession,startStandardSession:(output,scope)=>startPreparedSession(output,scope),startPreparedAnalysis,stop,sendText,interrupt,pauseSession,finishCourseSegment,
     finishAcquaintance:()=>stopAcquaintanceMedia(runtime.current,'idle',true),
     isConnected:()=>Boolean(runtime.current?.ready&&!runtime.current.paused&&!runtime.current.ended&&((runtime.current.claritySelection||runtime.current.nativeAcquaintance||runtime.current.expressIntro)?runtime.current.clarityRelay?.snapshot().canSendAudio:runtime.current.socket?.readyState===WebSocket.OPEN)),
     hasLiveSession:()=>Boolean(runtime.current?.paused||runtime.current&&!runtime.current.ended),
