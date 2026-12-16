@@ -2106,7 +2106,16 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    timer={phase!=='ended'&&<time className={styles.nativePortraitStatus} role="timer" data-coach-clock-mode={selecting?'entry':'practice'}>{timerText}</time>}
    microphone={<button type="button" className={styles.nativeCallMic} disabled={endSaving||Boolean(pendingSessionSwitchRef.current)||(running?!['listening','speaking'].includes(phase):!paused&&(skillPreference.status==='loading'||skillPreference.status==='error'||skillPreference.busy||capability?.available===false||checkingWindow||waitSeconds>0&&!switchOpen))} aria-label={paused?continueLabel:running?(micMuted?controls.unmute:controls.mute):t.start} aria-pressed={running&&!micMuted} onClick={e=>running?toggleMic():void start(e.nativeEvent.isTrusted)} data-coach-microphone-icon>{phase==='connecting'||phase==='reconnecting'?<LoaderCircle size={27}/>:running?(micMuted?<MicOff size={28}/>:<Mic size={28}/>):<Play size={26} fill="currentColor"/>}</button>}
    status={<p className={styles.nativeCallStatus} role="status">{notice||(phase==='ended'?t.ended:!ongoing&&!switchOpen&&waitSeconds>0?nextVoiceLabel:(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended))}</p>}
-  />
+  >
+   {choice&&<section className={styles.phaseZeroHints} data-native-resume-choice data-express-resume-choice={mini?true:undefined}
+    data-coach-first-screen-suggestions aria-label={({ru:'Выбор сессии',en:'Session choice',es:'Elección de sesión'})[locale]}>
+    <p role="status" data-native-entry-awaiting-choice>{choice.requiresEditionChoice?
+      (ru?'Выберите версию сессии.':locale==='es'?'Elige la versión de la sesión.':'Choose the session edition.'):
+      (ru?'Можно ответить голосом.':locale==='es'?'Puedes responder por voz.':'You can answer by voice.')}</p>
+    <button type="button" data-express-resume-continue disabled={choice.remaining===0||ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'continue')}>{ru?'Продолжить':locale==='es'?'Continuar':'Continue'}</button>
+    <button type="button" data-express-resume-restart disabled={ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'restart')}>{ru?'Начать заново':locale==='es'?'Empezar de nuevo':'Start over'}</button>
+   </section>}
+  </CoachCallPortrait>
   <section ref={chatScreenRef} tabIndex={-1} className={styles.nativeChatScreen} data-native-chat-screen aria-label={t.transcript}>
    <header className={styles.nativeChatHeader}>
     <button type="button" className={styles.nativeChatBack} onClick={returnToPortrait} aria-label={chatCopy.voice}><ArrowLeft size={22} aria-hidden="true"/></button>
@@ -2172,16 +2181,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <button type="button" disabled={checkingWindow} data-native-voice-window-check onClick={refreshWindow}>{ru?'Проверить доступность':'Check availability'}</button>
    </div>
   </section>}
-  {choice&&(!ongoing||phase==='listening')&&<details className={styles.nativeSessionProgress} data-express-resume-choice={mini?true:undefined} data-native-resume-choice open>
-    <summary>{choice.requiresEditionChoice?(ru?'Продолжить прежнюю версию или начать новую':'Continue the previous edition or start a new one'):(ru?'Фаза 0 · Продолжить или начать заново':'Phase 0 · Continue or start again')}</summary>
-    <div className={styles.nativeProgressDetails}>
-     <p role="status" data-native-entry-awaiting-choice>{choice.requiresEditionChoice?
-      (ru?'Прошлая сессия использует другую версию. Выберите, что открыть.':locale==='es'?'La sesión anterior usa otra versión. Elige cuál abrir.':'Your previous session uses a different edition. Choose which one to open.'):
-      (ru?'Можно сказать «продолжить» или «начать заново».':locale==='es'?'Puedes decir «continuar» o «empezar de nuevo».':'Say “continue” or “start again.”')}</p>
-     <button type="button" data-express-resume-continue disabled={choice.remaining===0||ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'continue')}>{ru?'Продолжить сессию':'Continue session'}</button>
-     <button type="button" data-express-resume-restart disabled={ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'restart')}>{ru?'Начать заново':'Start again'}</button>
-    </div>
-   </details>}
+
    {closedReview&&<section className={styles.nativeSessionProgress} data-native-closed-draft-review>
     <strong>{ru?'Проверка завершённой сессии':'Review the completed session'}</strong>
     <p>{ru?'Черновик сохранён. Проверьте поздние уточнения в протоколе ниже; исходные слова доступны в Daybook.':'The draft is saved. Review later clarifications in the protocol below; the original words are available in Daybook.'}</p>
