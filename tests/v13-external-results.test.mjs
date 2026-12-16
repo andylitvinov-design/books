@@ -35,7 +35,12 @@ test('external records are range-checked, scoped, separate from verified complet
 import {V14_COURSE_MODULES,V14_COURSE_SLOTS,V14_EXTERNAL_SOURCE_SLOTS,V14_COURSE_X,v14ReuseHistory} from '../lib/app/personality-v14-course.mjs'
 import {PERSONALITY_STAR_AXES} from '../lib/app/personality-star.mjs'
 import {v13LessonForSlot,v14Lesson,nextV13Practice} from '../lib/app/personality-v13-lesson-flow.mjs'
-import {v13OwnedHistory} from '../lib/app/personality-v13-journey.mjs'
+import {v13OwnedHistory,v13LibraryHref} from '../lib/app/personality-v13-journey.mjs'
+import {buildExplorerEntries} from '../lib/assessments/test-explorer.js'
+import {getDefinitionById} from '../lib/assessments/definitions.js'
+import {scoreAssessment} from '../lib/assessments/scoring.js'
+import {buildAssessmentResultReport} from '../lib/assessments/result-report.js'
+import {gaugeModel} from '../lib/assessments/dashboard-gauges.js'
 test('V14.1 §16.1–16.9 exact A/B plan, all 48 rays, no legacy loss or repeated X',()=>{
  const lessons=V14_COURSE_MODULES.flatMap(m=>m.lessons)
  assert.equal(lessons.length,16)
@@ -44,9 +49,9 @@ test('V14.1 §16.1–16.9 exact A/B plan, all 48 rays, no legacy loss or repeate
  assert.equal(lessons.flatMap(l=>l.optionalTests).length,31)
  assert.equal(new Set(V14_COURSE_SLOTS.map(s=>s.definitionKey)).size,56)
  assert.equal(new Set(V14_COURSE_SLOTS.map(s=>s.slotId)).size,56)
- assert.ok(slots.every(s=>V14_COURSE_SLOTS.some(v=>v.slotId===s.slotId&&v.definitionKey===s.definitionKey&&s.pins.every(p=>v.pins.some(x=>JSON.stringify(x)===JSON.stringify(p))))))
+ assert.ok(slots.filter(s=>s.definitionKey!=='who-5').every(s=>V14_COURSE_SLOTS.some(v=>v.slotId===s.slotId&&v.definitionKey===s.definitionKey&&s.pins.every(p=>v.pins.some(x=>JSON.stringify(x)===JSON.stringify(p))))))
  assert.deepEqual(lessons[0].basicTests.map(s=>s.definitionKey),['ipip-via-r-zest-4'])
- assert.deepEqual(lessons[0].optionalTests.map(s=>s.definitionKey),['phq-9','gad-7','who-5'])
+ assert.deepEqual(lessons[0].optionalTests.map(s=>s.definitionKey),['phq-9','gad-7','hh-current-state'])
  assert.equal(v13LessonForSlot('v13.1-l04:cdc-hrqol-4'),16)
  assert.equal(v14Lesson(16).lesson.tests.some(s=>s.definitionKey==='cdc-hrqol-4'),true)
  assert.equal(V14_COURSE_X.axisIds.length,7)
@@ -110,5 +115,26 @@ test('external score projection applies polarity per construct without changing 
  const before=JSON.stringify(record),d=displayedExternalValues(record).find(f=>f.key===field),spec=form.fields.find(f=>f.key===field)
  assert.equal(d.direction,expected);assert.equal(d.value,spec.min/spec.divisor);assert.equal(d.max,spec.max/spec.divisor)
  assert.equal(JSON.stringify(record),before)
+ }
+})
+
+test('lesson one launches the independent original five-question HH check-in inline, never as WHO-5',()=>{
+ const lesson=v14Lesson(1).lesson
+ const slot=lesson.optionalTests.find(s=>s.definitionKey==='hh-current-state')
+ assert.equal(slot.slotId,'v13.1-l01:hh-current-state')
+ assert.equal(hasExternalForm(slot),false)
+ assert.equal(lesson.tests.some(s=>s.definitionKey==='who-5'),false)
+ for(const pin of slot.pins){
+  const entries=buildExplorerEntries({locale:pin.locale,audience:'account'})
+  assert.match(v13LibraryHref(slot,pin,pin.locale,entries),/test=hh-current-state/)
+  assert.equal(v13LibraryHref(slot,pin,pin.locale,[]),null)
+  const d=getDefinitionById(pin.id)
+  assert.equal(d.questions.length,5)
+  assert.equal(d.source.status,'non-diagnostic-not-validated-clinical-scale')
+  const result=scoreAssessment(d,Object.fromEntries(d.questions.map(q=>[q.id,5])))
+  assert.equal(result.definitionKey,'hh-current-state')
+  assert.equal(result.dimensions.length,5)
+  assert.equal(buildAssessmentResultReport(result,pin.locale).sections.length,5)
+  for(const dimension of result.dimensions)assert.ok(gaugeModel(dimension,result,pin.locale).rangeReading.rows.every(r=>r.displayRange&&r.note))
  }
 })

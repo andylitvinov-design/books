@@ -268,7 +268,16 @@ test('Phase 0 inactivity bound starts only after voiced PCM, follows real speech
  assert.match(host,/stalledChoice\(r\.locale,[\s\S]*?r\.recoveryAction=choice\.action;r\.recoverySource='voice'[\s\S]*?clearSemanticNavigation\(r\)/)
  assert.match(host,/if\(!r\.phaseZeroAckRecovered&&canResumeNativePractice\(r\)\)\{r\.phaseZeroAckRecovered=true;reconnect\(r\);return\}/)
  assert.match(host,/r\.pendingRecovery&&frame\.level>=r\.inputGate\.speechThreshold\)r\.inputGate\.notePhaseZeroProgress/)
- assert.match(host,/if\(!r\.player\.append\(data\)\)throw Error\(\)\s*r\.inputGate\.notePhaseZeroProgress/)
+ const navigationAudio=/if\(!r\.player\.append\(data\)\)throw Error\(\)\s*if\(!r\.outputMuted\)\{\s*r\.inputGate\.notePhaseZeroProgress\(performance\.now\(\)\)\s*r\.inputGate\.noteReplyProgress\(performance\.now\(\)\)\s*\}/
+ const progressOnAudibleAppend=host.match(navigationAudio)?.[0]
+ assert.ok(progressOnAudibleAppend)
+ const exercise=new Function('r','data','performance',progressOnAudibleAppend)
+ for(const [outputMuted,appended] of [[false,true],[true,true],[false,false]]){
+  const progress=[],slice='synthetic audio',r={outputMuted,player:{append:data=>{assert.equal(data,slice);return appended}},inputGate:{notePhaseZeroProgress:time=>progress.push(['phase',time]),noteReplyProgress:time=>progress.push(['reply',time])}}
+  if(!appended)assert.throws(()=>exercise(r,slice,{now:()=>42}))
+  else exercise(r,slice,{now:()=>42})
+  assert.deepEqual(progress,appended&&!outputMuted?[['phase',42],['reply',42]]:[])
+ }
  assert.match(host,/if\(r\.pendingRecovery\)r\.inputGate\.notePhaseZeroProgress\(performance\.now\(\)\);r\.recoveryAck\?\.playbackEnd/)
  assert.match(host,/r\.resumeClarificationSent=false;r\.phaseZeroStallRecovered=false;clearSemanticNavigation\(r\)/)
 })

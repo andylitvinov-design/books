@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { ADDITIONAL_PROFESSIONAL_CATALOG, ADDITIONAL_PROFESSIONAL_DEFINITIONS } from '../data/assessments/professional-additions-2026.js'
+import { ADDITIONAL_PROFESSIONAL_CATALOG, ADDITIONAL_PROFESSIONAL_DEFINITIONS, ONS4_EN_V2 } from '../data/assessments/professional-additions-2026.js'
 import { MONITORING_CATALOG } from '../data/assessments/catalog.js'
+import { canonicalJSON } from '../lib/assessments/contracts.js'
 import { getAssessmentDefinition } from '../lib/assessments/definitions.js'
 import { auditTestKey, testKindFor } from '../lib/assessments/test-kinds.js'
 import { scoreAssessment } from '../lib/assessments/scoring.js'
@@ -21,14 +22,15 @@ test('five distinct, source-backed, fully startable professional questionnaires 
   const catalogKeys = new Set(MONITORING_CATALOG.map(item => item.key))
   const entries = buildExplorerEntries({ locale: 'en', audience: 'guest' })
   assert.equal(ADDITIONAL_PROFESSIONAL_CATALOG.length, 5)
-  assert.equal(ADDITIONAL_PROFESSIONAL_DEFINITIONS.length, 5)
+  assert.equal(ADDITIONAL_PROFESSIONAL_DEFINITIONS.length, NEW_KEYS.length + 1)
+  assert.deepEqual(ADDITIONAL_PROFESSIONAL_DEFINITIONS.filter(d => d.key === ONS4_EN_V2.key).map(d => d.version), ['v1', 'v2'])
   assert.deepEqual(ADDITIONAL_PROFESSIONAL_CATALOG.map(item => item.key), NEW_KEYS)
   assert.equal(new Set(NEW_KEYS).size, NEW_KEYS.length)
   assert.equal(catalogKeys.size, MONITORING_CATALOG.length)
   for (const key of NEW_KEYS) {
     const item = MONITORING_CATALOG.find(value => value.key === key)
     const entry = entries.find(value => value.key === key)
-    const definition = getAssessmentDefinition(key, 'v1', 'en')
+    const definition = getAssessmentDefinition(key, item.version, 'en')
     assert.ok(item && entry && definition, key)
     assert.equal(item.startable, true, key)
     assert.equal(item.rightsStatus, 'cleared', key)
@@ -47,8 +49,11 @@ test('five distinct, source-backed, fully startable professional questionnaires 
     const payload = key.startsWith('ipip-')
       ? { key, items, positiveCount: items.length - first.reverseItems.length }
       : { key, items }
-    const actualFingerprint = createHash('sha256').update(JSON.stringify(payload)).digest('hex')
-    assert.equal(definition.contentHash, 'sha256:' + actualFingerprint, key + ': fingerprint must match source items and key polarity')
+    const { contentHash, ...canonicalDefinition } = definition
+    const actualFingerprint = createHash('sha256').update(key === ONS4_EN_V2.key
+      ? canonicalJSON(canonicalDefinition)
+      : JSON.stringify(payload)).digest('hex')
+    assert.equal(contentHash, 'sha256:' + actualFingerprint, key + ': fingerprint must match source items and key polarity')
     assert.equal(definition.scoring.dimensions.length, key === 'ons-personal-wellbeing-4' ? 4 : 1)
     assert.equal(definition.questions.length, new Set(definition.questions.map(question => question.id)).size)
     assert.ok(definition.questions.every(question => question.required === true), key)

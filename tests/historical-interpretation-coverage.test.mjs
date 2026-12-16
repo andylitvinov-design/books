@@ -1,3 +1,4 @@
+import {ONS4_EN_V2} from '../data/assessments/professional-additions-2026.js'
 import {TIPI_10_RU_V1} from '../data/assessments/tipi-10-ru-v1.mjs'
 import {K10_NSW_DEFINITIONS} from '../data/assessments/k10-nsw-four-weeks-v1.mjs'
 import {CATALOG_RU_IDS} from '../data/assessments/catalog-ru-20261210.mjs'
@@ -41,7 +42,14 @@ test('newly registered source questionnaires cannot borrow older C3 receipt rows
  assert.equal(result.newer.filter(row=>nativeIds.includes(row.id)).length,18)
  const nextIds=new Set([TIPI_10_RU_V1,...K10_NSW_DEFINITIONS].map(d=>d.id))
  assert.deepEqual(result.newer.filter(row=>nextIds.has(row.id)).map(row=>row.key).sort(),['k10-nsw-4w','k10-nsw-4w','tipi-10'])
- assert.deepEqual(result.newer.filter(row=>!nextIds.has(row.id)&&!nativeIds.includes(row.id)&&!brsIds.includes(row.id)&&!V14_LOCALIZED_IDS.includes(row.id)&&!V16_RU_CANONICAL_IDS.includes(row.id)&&!CATALOG_RU_IDS.includes(row.id)).map(row=>row.key).sort(),[
+ assert.equal(result.newer.find(row=>row.id===ONS4_EN_V2.id),ONS4_EN_V2)
+ for(const version of releases){
+  for(const reportLocale of ['en','ru']){
+   const key=interpretationRecordApprovalKey({definitionId:ONS4_EN_V2.id,contentHash:ONS4_EN_V2.contentHash,interpretationVersion:version,reportLocale})
+   assert.equal(Object.hasOwn(digestRows(version),key),false)
+  }
+ }
+ assert.deepEqual(result.newer.filter(row=>row.id!==ONS4_EN_V2.id&&!nextIds.has(row.id)&&!nativeIds.includes(row.id)&&!brsIds.includes(row.id)&&!V14_LOCALIZED_IDS.includes(row.id)&&!V16_RU_CANONICAL_IDS.includes(row.id)&&!CATALOG_RU_IDS.includes(row.id)).map(row=>row.key).sort(),[
    'brief-maia-2',
    'ces-d-10',
    'gse-10',
