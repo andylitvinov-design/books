@@ -65,12 +65,16 @@ test('separate localized editorial sections, not registration heroes',()=>{
   assert.ok(read('components/app/author-approach-intro.jsx').includes('data-author-approach={approach}'));
 })
 
-test('the legacy talisman deep link reaches the optional Resources panel without changing the default',()=>{
+test('both Services routes share the legacy talisman deep link and keep the default Resources panel',()=>{
  const route=read('app/[locale]/services/page.tsx')
+ const spanishRoute=read('app/es/services/page.tsx')
+ const document=read('components/services-support-programs-document.tsx')
  const bridge=read('components/services-assist-quiz.tsx')
  const dashboard=read('components/app/profile-space-dashboard.jsx')
- assert.ok(route.includes('query?.resource==="talismans"'))
- assert.ok(route.includes('initialResource={initialResource}'))
+ assert.ok(route.includes('<ServicesSupportProgramsDocument locale={locale} query={query} />'))
+ assert.ok(spanishRoute.includes('<ServicesSupportProgramsDocument locale="es" query={query} />'))
+ assert.ok(document.includes('resource === "talismans"'))
+ assert.ok(document.includes('initialResource={initialResource}'))
  assert.ok(bridge.includes("initialResource?: 'talismans'"))
  assert.ok(bridge.includes('supportLanding={true} initialResource={initialResource}'))
  assert.ok(dashboard.includes("initialResource = /** @type {'artifacts' | 'talismans' | 'therapy' | null} */ (null)"))

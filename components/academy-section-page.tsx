@@ -23,7 +23,7 @@ export async function AcademySectionPage({locale,view,video}:{locale:PublicLocal
       <MyReikiHeader locale={locale} program="free" academyView={view}/>
       <AcademyNavigation locale={locale} selection={academySelection("free",view)}/>
     </div>
-    <div className={styles.wrap+" "+styles.courseDeck}>
+    <div className={[styles.wrap,styles.courseDeck,view==="myvideo"&&panelStyles.videoDeck].filter(Boolean).join(" ")}>
       {view==="free-reading"&&<ReadingsPanel key={view} locale={locale} mode="free"/>}
       {view==="deep-analyses"&&<ReadingsPanel key={view} locale={locale} mode="deep"/>}
       {(view==="egyptian"||view==="taoist")&&<ArtifactsPanel key={view} locale={locale} tradition={view}/>}
