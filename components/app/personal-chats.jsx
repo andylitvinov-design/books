@@ -5,10 +5,10 @@ import {ArrowRight,BookOpen,MessageCircle,Phone,Flower2,CheckCheck,Search,Slider
 import {usePrivateCoachChats} from './use-private-coach-chats'
 import {getCoachPersona,localCoachText,coachSessionHref,normalizeCoachSettings} from '@/lib/coaching/persona-registry-public.mjs'
 import {introductoryCoachHref,coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
-import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import CoachChatPortrait from './coach-chat-portrait'
 import {emptyChatOffer,selectPersonalCoachChatDraft,personalCoachChatMatches} from '@/lib/app/personal-chats.mjs'
 import {courseView,COURSE_COPY} from './my-page-course-view'
+import CourseChats from './course-chat'
 import CoachCompanion from './coach-companion'
 import CoachChatSignIn from './coach-chat-sign-in'
 import CoachChatTelegram from '../coach-chat-telegram'
@@ -78,11 +78,11 @@ export default function PersonalChats({locale='en',accountId,authStatus,onAuthRe
    {value&&accountId&&<CoachCompanion accountId={accountId} locale={lang}/>}
   </section>
   <section id="personal-chats-panel-courses" role="tabpanel" aria-labelledby="personal-chats-tab-courses" hidden={tab!=='courses'}>
+   {tab==='courses'&&<CourseChats key={lang+':'+(authStatus==='authenticated'?accountId||'guest':'guest')} locale={lang} accountId={authStatus==='authenticated'?accountId:null}/>}
    {courseOffer&&<div className={styles.offers}>
-    <Offer t={t} Icon={BookOpen} href={coachCourseEntryHref(lang,'self-discovery')} title={t.discovery} detail={t.discoveryDetail}/>
     <Offer t={t} Icon={Flower2} href={root+'/academy/reiki/free-practitioner-course'} title={t.reiki} detail={t.reikiDetail}/>
    </div>}
-   {courses.map(c=>{
+   {courses.filter(c=>c.kind!=='self-discovery'&&c.kind!=='business-efficiency').map(c=>{
     const view=courseView(c,lang,COURSE_COPY[lang])
     if(!view?.href||!view.title)return null
     const Icon=view.Icon||BookOpen,known=Number.isInteger(c.percent)&&c.percent>=0&&c.percent<=100
