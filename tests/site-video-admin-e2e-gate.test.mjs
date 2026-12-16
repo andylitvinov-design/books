@@ -78,3 +78,16 @@ test('site-video publish invalidates public pages but does not remount active ed
   assert.match(ui,/<div aria-live="polite" aria-atomic="true">/);
   assert.match(source,/await expect\(target\.locator\('\[aria-live="polite"\]'\)\)\.toContainText\('Video published to the selected page\.', \{ timeout: 30_000 \}\)/);
 });
+
+test('draft acknowledgement follows an actual action and durable revision; only public changes invalidate',()=>{
+  const actions=readFileSync('app/admin/videos/actions.js','utf8')
+  const saved=actions.indexOf('await store.save(record, input.expectedRevision)')
+  const draft=actions.indexOf("if (input.intent === 'draft') return { ok: true, record }")
+  const invalidation=actions.indexOf("revalidateTag('holistic-house-published-site-videos')")
+  assert.ok(saved>=0&&draft>saved&&invalidation>draft)
+  assert.match(source,/target\.waitForResponse\(response => \{/)
+  assert.match(source,/input\?\.intent === 'draft' && input\.title === draftTitle/)
+  assert.match(source,/assert\.equal\(response\.status\(\), 200, 'real draft action must respond'\)/)
+  assert.match(source,/assert\.equal\(stored\.revision, input\.expectedRevision \+ 1/)
+  assert.match(source,/assert\.deepEqual\(await publishedSnapshot\(\), beforeDraft/)
+})

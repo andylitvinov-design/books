@@ -294,11 +294,14 @@
 /* Responsive real account + credit control, without hiding the coach CTA. */
 @media(max-width:540px){
  .brandHeader{gap:5px}
- .brand{font-size:16px;letter-spacing:-.04em;white-space:nowrap}
+ .brand{font-size:clamp(16px,4.9vw,20px);letter-spacing:-.04em;white-space:nowrap}
  .brandMark{width:26px;height:26px}
  .brandActions{gap:4px;flex:0 0 auto}
 }
-@media(max-width:380px){.brand>span:last-child{display:none}}
+@media(max-width:380px){
+ .brand{font-size:clamp(16px,4.9vw,20px);gap:5px}
+ .brandMark{width:24px;height:24px}
+}
 
 /* Animated photographic fictional coaches, using locally hosted WebP assets.
    Never replace the real human practitioner's portrait. */
@@ -476,3 +479,12 @@
 .editorialShortcutPortrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .editorialShortcut strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card[data-my-coach-editorial-card]{scroll-margin-top:90px}
+
+/* Shared directory view switch: keep both choices visible on narrow phones. */
+.directoryViewHeading{flex:1;min-width:0}
+.directoryViewRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.directoryViewToggle{display:inline-flex;flex-shrink:0;margin-left:auto;padding:3px;border:1px solid #c3dace;border-radius:999px;background:#fffaf2;gap:2px}
+.directoryViewToggle button{border:0;border-radius:999px;min-height:44px;padding:7px 12px;background:transparent;color:#164d3d;font:700 12px/1.15 system-ui;white-space:nowrap;cursor:pointer}
+.directoryViewToggle button[aria-pressed=true]{background:#08755b;color:white}
+.directoryViewToggle button:focus-visible{outline:2px solid #85652b;outline-offset:2px}
+@media(max-width:540px){.directoryViewRow h2{font-size:clamp(22px,6vw,32px)}.directoryViewToggle button{padding:6px 9px;font-size:11px}.directoryViewRow{gap:5px}}

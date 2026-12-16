@@ -1,6 +1,8 @@
 import test from 'node:test'
 // Keep the Carmen mirror regressions in the existing release test entrypoint.
 import './carmen-review-media.test.mjs'
+// Startup integrity must be checked by the existing dependency-installed prebuild.
+import './public-webpack-bootstrap-integrity.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -109,6 +111,23 @@ test('production prepares legacy URLs from versioned files without recompressing
   assert.equal(image.height,Math.round(poster.height*width/poster.width))
   assert.ok(rail.length<original.length*(width===256?.5:1),'rail derivative must save bytes')
  }
+ const {MY_COACH_STATIC_ARTWORK}=await import('../lib/coaching/my-coach-static-artwork.mjs')
+ for(const [key,legacy] of Object.entries({
+  genie256:'my-coach-motion/genie-natural-opening-v2-rail-w256.webp',
+  genie512:'my-coach-motion/genie-natural-opening-v2-rail-w512.webp',
+  reikiWeek:'reiki-week-sunrise-approved.webp',
+ })){
+  const url=MY_COACH_STATIC_ARTWORK[key]
+  assert.match(url,/^\/images\/holistic-house\/static-card-media\/pixel-exact-[a-f0-9]{64}\.webp$/)
+  const before=readFileSync(new URL('../public/images/holistic-house/'+legacy,import.meta.url))
+  const after=readFileSync(new URL('../public'+url,import.meta.url))
+  assert.equal(url.split('/').at(-1),'pixel-exact-'+createHash('sha256').update(after).digest('hex')+'.webp')
+  assert.ok(after.length<=before.length,key+' must not grow')
+  const decode=async bytes=>sharp(bytes).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+  const a=await decode(before),b=await decode(after)
+  assert.deepEqual([b.info.width,b.info.height,b.info.channels],[a.info.width,a.info.height,a.info.channels],key)
+  assert.ok(a.data.equals(b.data),key+' must retain every decoded pixel')
+ }
 })
 
 test('coach video can expand to the full hero width while typed replies restore without resetting the live session',()=>{
@@ -152,7 +171,7 @@ test('Samir uses three first-party MP4 reactions without lip-sync or inference',
  assert.equal(approved.includes(Buffer.from('soun')),false)
 })
 
-test('Carmen has recorded Despina, immutable silent video evidence and all 49 canonical scores without public admission',async()=>{
+test('Carmen has recorded Despina, immutable silent video evidence and all 49 canonical scores independent of voice admission',async()=>{
  const {CARMEN_PILOT}=await import('../lib/coaching/pilots/carmen.mjs')
  const {CARMEN_RECORDED_GREETINGS,CARMEN_REVIEW_MEDIA,CARMEN_RELEASE_QA,carmenReviewSource}=await import('../lib/coaching/carmen-release-evidence.mjs')
  const {COACH_SKILL_KEYS,coachSkillMeaning}=await import('../lib/coaching/coach-skill-catalog.mjs')
@@ -177,7 +196,15 @@ test('Carmen has recorded Despina, immutable silent video evidence and all 49 ca
  assert.equal(CARMEN_RELEASE_QA.fullSpeedVisualAndDeviceAcceptance,false)
  assert.equal(CARMEN_RELEASE_QA.publicPersonaAdmission,false)
  assert.equal(CARMEN_PILOT.presentation.approvedMedia,null)
- assert.equal(PUBLIC_COACH_PERSONA_IDS.includes('carmen'),false)
+ const {COACH_MODULE_REGISTRY}=await import('../lib/coaching/coach-module-admission.mjs')
+ const admission=COACH_MODULE_REGISTRY.get('carmen')
+ assert.ok(admission)
+ assert.equal(admission.motionAdmitted,false)
+ assert.equal(PUBLIC_COACH_PERSONA_IDS.includes('carmen'),admission.admitted)
+ if(admission.admitted){
+  assert.equal(admission.voiceRelease?.presentationVersion,'v15')
+  assert.deepEqual(admission.voices,{ru:'Despina',en:'Despina',es:null})
+ }
 })
 test('Carmen review mirror is nonproduction-off and refuses partial or wrong bytes',async()=>{
  const {stageCarmenReviewMedia,validCarmenReviewBytes}=await import('../scripts/prepare-carmen-review-media.mjs')
@@ -202,4 +229,52 @@ test('Carmen review mirror is nonproduction-off and refuses partial or wrong byt
   await assert.rejects(stageCarmenReviewMedia({directory,production:true,fetchImpl:fake,log}),/Existing Carmen review set is invalid/)
   assert.equal(fetches,1,'existing invalid set cannot trigger replacement')
  }finally{await rm(root,{recursive:true,force:true})}
+})
+
+
+test('immutable Genie rail retains coach-module poster priority and original responsive sizing',()=>{
+ const catalog=source('components/my-coach-catalog.jsx')
+ assert.match(catalog,/const moduleMotion=coachModuleMotionMedia\(id\)/)
+ assert.match(catalog,/const stillImage = moduleMotion\?\.poster \|\|/)
+ assert.match(catalog,/id==='genie'&&!moduleMotion\?\.poster\?stillImage\+' 256w, '\+MY_COACH_STATIC_ARTWORK\.genie512\+' 512w'/)
+ assert.match(catalog,/const railSizes=railSrcSet\?'\(max-width: 540px\) 80px, 140px':undefined/)
+ assert.match(catalog,/type=\{moduleMotion\?\.posterType\|\|/)
+})
+
+test('versioned public coach MP4s have a bounded four-day browser cache, not private or mutable media',async()=>{
+ const config=source('next.config.ts')
+ const list=config.match(/const coachPublicVideoSources = \[([\s\S]*?)\] as const;/)
+ assert.ok(list,'explicit scoped public video cache list')
+ const routes=[...list[1].matchAll(/"([^"]+)"/g)].map(m=>m[1])
+ assert.equal(routes.length,2)
+ const {createRequire}=await import('node:module')
+ const {pathToRegexp}=createRequire(import.meta.url)('next/dist/compiled/path-to-regexp')
+ const matches=path=>routes.some(route=>pathToRegexp(route).test(path))
+ const {REACTION_V5_ALL_BLOCKS,REACTION_V4_ROOT,reactionV4File,COACH_ORIGINAL_OPENINGS}=await import('../lib/coaching/coach-reaction-v4-registry.mjs')
+ for(const id of Object.keys(REACTION_V5_ALL_BLOCKS))assert.ok(matches(REACTION_V4_ROOT+reactionV4File(id)),id)
+ for(const clip of Object.values(COACH_ORIGINAL_OPENINGS))assert.ok(matches(clip.src),clip.src)
+ for(const path of ["/api/coaching/intro/ru/mira","/api/app/my-coach/video/file.mp4","/ru/app/messages","/images/holistic-house/my-coach-motion/mira-original-contact-anchor-v3.png","/images/holistic-house/my-coach-motion/mira-natural-calm.mp4","/images/holistic-house/my-coach-motion/private/clip-v2.mp4","/images/holistic-house/my-coach-motion/carmen-review-v1/carmen-greeting-silent.mp4","/videos/clients/clip-v2.mp4","/images/holistic-house/my-coach-motion/reaction-v4/mir-01-reaction-v4.mp4/extra"])assert.equal(matches(path),false,path)
+ const rule=config.match(/\.\.\.coachPublicVideoSources\.map\(\(source\) => \(\{\s*source,\s*headers: \[\{ key: "Cache-Control", value: "([^"]+)" \}\],\s*\}\)\)/)
+ assert.equal(rule?.[1],'public, max-age=345600, s-maxage=86400')
+ assert.ok(config.indexOf('...homepagePublicImageSources.map')<config.indexOf('...coachPublicVideoSources.map'),'specific video policy must override generic image policy')
+})
+
+// Regression: the public immersive presentation is not a directory thumbnail.
+test('immersive coach starts selected silent motion before staging successor layers',()=>{
+ const player=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
+ const layers=readFileSync(new URL('../components/coach-presentation-layers.jsx',import.meta.url),'utf8')
+ const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ assert.ok(player.includes("if(sessionContext||context==='greeting'){const rect=node.getBoundingClientRect()"))
+ assert.ok(player.includes("publicHero={context==='hero'&&deferHiddenHeroMedia||context==='greeting'} publicGreeting={context==='greeting'}"))
+ assert.ok(player.includes("fetchPriority={context==='hero'||context==='greeting'?'high'"))
+ assert.ok(layers.includes("publicHeroLayerRequested({role,videoRole,visibleRole,hasReturn:Boolean(returnClip)})"))
+ assert.ok(layers.includes("if(!coachPresentationMetadataMatches(active,target)){fail(active,target,role);return}"))
+ assert.ok(layers.includes("const attempt=target.play()"))
+ assert.ok(layers.includes("window.addEventListener('pointerdown',retryOnGesture,{passive:true})"))
+ assert.ok(layers.includes("publicGreeting&&videoRole===role)?'auto':'metadata'"))
+ assert.ok(layers.includes("publicGreeting&&failedRole==='return'&&activeRoleRef.current==='return'"))
+ assert.ok(gate.includes('<MyCoachMotionMedia personaId={personaId} key={personaId} phase="greeting" context="greeting"/>'))
+ assert.ok(css.includes("inset:0 0 auto;width:100%;height:var(--hh-coach-profile-height);aspect-ratio:auto;"))
+ assert.ok(css.includes(".cinema[data-coach-profile-v2='true'][data-expanded='false'] .cinemaMedia{z-index:0}"))
 })

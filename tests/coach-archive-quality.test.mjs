@@ -1,4 +1,5 @@
 import test from 'node:test'
+import './coach-archive-boundary-observations.test.mjs'
 import assert from 'node:assert/strict'
 import {archivedSupervisorCandidate,archiveQualityProjection,archiveReviewStoredVerdict} from '../lib/personal-coaching/coach-archive-quality.mjs'
 import {coachCourseProtocolSchema,COACH_COURSE_FIELD_REVIEW_VERSION} from '../lib/coaching/coach-course-protocol-schema.mjs'

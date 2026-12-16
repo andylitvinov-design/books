@@ -9,3 +9,7 @@ Owner screenshot: guest /ru/business?tab=personal-goal&tradition=egyptian, mobil
 - Draft must not merge until asset completeness, required protected CI, and visual checks pass. Use normal hourly production publication; no manual Vercel deployment.
 
 Preflight: protected base 4cf1d9afa9bf995abad1bc9fb8baa176afd9a769, no matching open photo PR found; source-only coherent draft; no post-open writes, no new paid services. Actual binary import, local Next build, rendered visual QA and LIVE are blocked in this environment.
+
+## Asset bundle, 2026-12-15 (Toronto)
+
+All twenty source files were retrieved from Wikimedia Commons and visually inspected. Credits and licenses are linked next to each resized WebP; Kyera Giannini and the Institute for the Study of the Ancient World are credited together for the Min and Ma’at reliefs. No external image requests are needed to render this gallery. The changes to the public-services browser assertions are reconciled against the implementation with Mysteries and Artifacts; they preserve those newer assertions.

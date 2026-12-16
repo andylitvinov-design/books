@@ -1,11 +1,12 @@
 import test from 'node:test'
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
 import {getCoachCompactProfile} from '../lib/coaching/coach-compact-profiles.mjs'
 
-test('one concise localized profile for each of the eight public coaches',()=>{
-  assert.deepEqual(PUBLIC_COACH_PERSONA_IDS,['mira','max','sofia','alex','merlin','harry','genie','caesar'])
+test('one concise localized profile for every admitted public coach',()=>{
+  assert.deepEqual(PUBLIC_COACH_PERSONA_IDS,['mira','max','sofia','alex','merlin','harry','genie','caesar',...COACH_MODULE_REGISTRY.admittedIds])
   for(const locale of ['ru','en','es']){
     for(const id of PUBLIC_COACH_PERSONA_IDS){
       const profile=getCoachCompactProfile(id,locale)
@@ -60,7 +61,7 @@ test('profile is available before session entry with user-invoked Back',()=>{
   assert.match(css,/max-height:735px/)
 })
 
-test('approved profile has separate large cards, localized 100 XP price and a clear lighthouse photo',()=>{
+test('approved profile has separate large cards, a clear lighthouse photo and no session rate',()=>{
   const component=readFileSync(new URL('../components/my-coach-compact-profile.jsx',import.meta.url),'utf8')
   const css=readFileSync(new URL('../components/my-coach-compact-profile.module.css',import.meta.url),'utf8')
   let i=-1
@@ -69,10 +70,7 @@ test('approved profile has separate large cards, localized 100 XP price and a cl
     const j=component.indexOf(key,i+1)
     assert.ok(j>i,'separate large section '+key);i=j
   }
-  assert.match(component,/100 XP \/ 20 min session/)
-  assert.match(component,/100 XP \/ сеанс 20 мин/)
-  assert.match(component,/100 XP \/ sesión de 20 min/)
-  assert.match(component,/data-coach-session-price="100xp-20min"/)
+  assert.doesNotMatch(component,/data-coach-session-price|100 XP/)
   assert.match(component,/data-coach-style-passport=\{personaId\}/)
   assert.doesNotMatch(component,/styles\.quoteArt/)
   assert.match(css,/report-lighthouse-coast\.avif/)
@@ -94,7 +92,7 @@ test('coach profile stays on greeting; selected courses show authored stages bef
   assert.match(live,/data-coach-prestart-profile=\{showCoachProfile\?'true':'false'\}/)
   assert.match(greeting,/<MyCoachInlineProfile personaId=/)
   assert.doesNotMatch(live,/MyCoachInlineProfile/)
-  assert.match(live,/\{!greetingAccepted&&!expressOpen&&!\(businessRunId&&resumeList\?\.owner===protocolOwnerRef\.current&&resumeList\?\.businessCompleted\)&&<MyCoachGreetingGate/)
+  assert.match(live,/\{!greetingAccepted&&!expressOpen&&!channelEntry&&!\(businessRunId&&resumeList\?\.owner===protocolOwnerRef\.current&&resumeList\?\.businessCompleted\)&&<MyCoachGreetingGate/)
   assert.match(live,/\{expressOpen&&<CoachExpressPanel key=\{personaId\+'-'\+conversationLang\}/)
   const lamps=live.indexOf('{(acquaintanceProgress||((greetingAccepted&&selectedCourseProtocol||sessionHasStarted)&&!courseUnavailable&&!gateConflict))&&<details className={styles.sessionProgress}')
   assert.ok(lamps>0,'authored course rail remains available in accepted dialogue')

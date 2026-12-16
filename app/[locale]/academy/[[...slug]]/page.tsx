@@ -6,6 +6,8 @@ import "@/app/temple-studies.css";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 
 import { AcademyDirection, AcademyHub } from "@/components/academy-hub";
+import { AcademySectionPage } from "@/components/academy-section-page";
+import { resolveAcademySection, resolveMysterySection, resourcesArtifactsHref } from "@/lib/academy-navigation.mjs";
 import { AcademyTraditionCoachingLanding } from "@/components/academy-tradition-coaching-landing";
 import { traditionBySlug } from "@/lib/personal-coaching/traditions";
 import { PublicGrowthCourses } from "@/components/public-growth-courses";
@@ -31,7 +33,7 @@ import { metadataBaseFor } from "@/data/site-metadata";
 import { seoMetaForAcademyRoute } from "@/data/academy/seo-overrides";
 import type { PublicLocale } from "@/lib/public-locales";
 
-type Props = { params: Promise<{ locale: string; slug?: string[] }>; searchParams: Promise<{ view?: string | string[]; start?: string | string[]; lesson?: string | string[]; program?: string | string[]; section?: string | string[] }> };
+type Props = { params: Promise<{ locale: string; slug?: string[] }>; searchParams: Promise<{ view?: string | string[]; start?: string | string[]; lesson?: string | string[]; program?: string | string[]; section?: string | string[]; video?: string | string[] }> };
 
 const directionPath: Record<string, AcademyDirectionId> = { reiki: "reiki", mysteries: "mysteries", symbolic: "symbolic", applied: "applied", path: "school", archive: "archive" };
 const prefixCopy: Record<string, Record<PublicLocale, { title: string; description: string }>> = {
@@ -193,7 +195,18 @@ export default async function AcademyPage({ params, searchParams }: Props) {
   if (key === "reiki/free-practitioner-course") return <ReikiReferralLanding locale={locale} />;
   if (key === "principles-of-energywork/daybook") return <EnergyworkAiLearner locale={locale === "ru" ? "ru" : "en"} startAtExperience={query.start === "1"} layout="daybook" />;
   if (key === "principles-of-energywork/learn") return <EnergyworkAiLearner locale={locale === "ru" ? "ru" : "en"} startAtExperience={query.start === "1"} />;
-  if (key === "principles-of-energywork") return <PrinciplesOfEnergywork locale={locale} program={query.program} section={query.section} />;
+  if (key === "principles-of-energywork") {
+    if (query.section === "artifacts" || query.section === "egyptian" || query.section === "taoist")
+      redirect(resourcesArtifactsHref(locale, query.section));
+    const mysteryView = resolveMysterySection(query.section);
+    if (mysteryView) {
+      const {AcademyMysteriesSection}=await import("@/components/academy-mysteries-section");
+      return <AcademyMysteriesSection locale={locale} view={mysteryView}/>;
+    }
+    const academyView = resolveAcademySection(query.section);
+    if (academyView) return <AcademySectionPage locale={locale} view={academyView} video={typeof query.video === "string" ? query.video : undefined} />;
+    return <PrinciplesOfEnergywork locale={locale} program={query.program} section={query.section} />;
+  }
   if (key === "reiki/kundalini-reiki/free-initiation") return <KundaliniFreeInitiation locale={locale} />;
   if (key === "temple-studies") return <TempleStudies locale={locale} />;
   if (key === "reiki/kundalini-reiki") return <KundaliniReikiCourse locale={locale} />;

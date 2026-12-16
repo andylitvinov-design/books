@@ -4,7 +4,7 @@ import {PUBLIC_COACH_PERSONA_IDS,buildCoachBehaviorPolicy} from '../lib/coaching
 import {coachPersonalityProfile,coachPersonalityBaseInstruction,coachPersonalityTurn,coachPersonalityTurnGuidance,coachPersonalityAffinities} from '../lib/coaching/coach-personality-dialogue.mjs'
 import {coachSessionDirective,coachSessionDirectivePrompt} from '../lib/coaching/coach-session-director.mjs'
 
-test('eight expanded profiles share the existing registered identity, with distinct stage lenses',()=>{
+test('registered expanded profiles share the existing registered identity, with distinct stage lenses',()=>{
  const prompts=[]
  for(const id of PUBLIC_COACH_PERSONA_IDS){
   const p=coachPersonalityProfile(id)
@@ -17,7 +17,7 @@ test('eight expanded profiles share the existing registered identity, with disti
   for(const lang of ['ru','en','es'])assert.ok(buildCoachBehaviorPolicy(id,{},lang).systemInstructions.includes(coachPersonalityBaseInstruction(id,lang)))
   prompts.push(coachPersonalityBaseInstruction(id))
  }
- assert.equal(new Set(prompts).size,8)
+ assert.equal(new Set(prompts).size,PUBLIC_COACH_PERSONA_IDS.length)
  assert.equal(coachPersonalityProfile('__proto__'),null)
  assert.equal(coachPersonalityTurn({personaId:'lea'}),null)
  assert.deepEqual(coachPersonalityAffinities('genie'),['creative','reflective'])
@@ -79,7 +79,7 @@ test('supporting identities use canonical contextual memory without becoming exp
  assert.equal(coachPersonalityTurn({personaId:'constructor',latestMessage:'approval',interventionId:'answer_first'}),null)
 })
 
-test('Living Dialogue: eight distinct profiles, grounded wisdom, and repair across locales',()=>{
+test('Living Dialogue: distinct registered profiles, grounded wisdom, and repair across locales',()=>{
  for(const id of PUBLIC_COACH_PERSONA_IDS){
   for(const locale of ['ru','en','es']){
    const base=coachPersonalityBaseInstruction(id,locale)
@@ -91,5 +91,20 @@ test('Living Dialogue: eight distinct profiles, grounded wisdom, and repair acro
   assert.equal(turn.judgmentLiveGuidance,'')
   const repair=coachPersonalityTurn({personaId:id,stage:'goal',interventionId:'repair_misunderstanding'})
   assert.match(repair.judgmentGuidance,/Withdraw the contradicted interpretation/)
+ }
+})
+
+// Emotional presence remains character-specific, without a mechanical word budget.
+test('every expanded coach preserves distinct identity and flexible speech across locales',()=>{
+ for(const id of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en','es']){
+  const prompt=coachPersonalityBaseInstruction(id,locale)
+  assert.doesNotMatch(prompt,/12–28 spoken words|Normally two short sentences total/)
+  assert.match(prompt,/actual client meaning determine natural length/)
+  assert.match(prompt,/at most one question when useful and authorized/)
+  const turn=coachPersonalityTurn({personaId:id,stage:'reality',locale})
+  const guidance=coachPersonalityTurnGuidance(turn)
+  assert.doesNotMatch(guidance,/12–28 spoken words|normally two short sentences total/)
+  assert.match(guidance,/vary length and rhythm/)
+  assert.match(guidance,/signature or aphorism is optional/)
  }
 })

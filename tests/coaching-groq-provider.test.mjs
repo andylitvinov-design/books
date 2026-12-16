@@ -1,3 +1,5 @@
+import {standardScenarioTopic} from '../lib/coaching/standard-scenario-public.mjs'
+import {thematicScenarioVersion} from '../lib/coaching/session-blueprint.mjs'
 import './coach-supervisor-groq.test.mjs'
 import test from 'node:test'
 import './coach-semantic-evidence.test.mjs'
@@ -311,8 +313,13 @@ test('every public persona can send its server prompt without raising the client
   const message='I want to organize my work week and make time for breaks.'
   for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['en','ru','es'])for(const courseSessionId of courses){
     const scenario={personaId,locale,courseSessionId,consent:true,turns:[],message}
+    if(standardScenarioTopic(courseSessionId)){
+      assert.throws(()=>normalizeGenerativeCoachInput(scenario),/COACHING_BRAIN_INPUT_INVALID/)
+      scenario.courseScenarioVersion=thematicScenarioVersion(courseSessionId)
+    }
     const text=normalizeGenerativeCoachInput(scenario)
     const voice=normalizeGenerativeCoachInput({...scenario,voiceTurn:true})
+    if(standardScenarioTopic(courseSessionId))assert.equal(voice.input.courseScenarioVersion,scenario.courseScenarioVersion)
     const label=[personaId,locale,courseSessionId].join('/')
     const prompts=conversationalCoachMessages(text.input,text.persona,'grow','goal')
     assert.ok(validGroqCoachingMessages(prompts),label+' '+prompts.map(m=>m.role+':'+m.content.length).join(','))
@@ -320,7 +327,11 @@ test('every public persona can send its server prompt without raising the client
     assert.ok(system.includes(text.persona.systemInstructions),label+' persona instructions retained')
     assert.ok(system.includes(coachCourseLiveInstruction(courseSessionId,locale)),label+' course instructions retained')
     assert.deepEqual(prompts.at(-1),{role:'user',content:message},label)
-    const streamed=coachStreamingMessages(conversationalCoachMessages(voice.input,voice.persona,'grow','goal'))
+    const voicePrompts=conversationalCoachMessages(voice.input,voice.persona,'grow','goal')
+    const speechLine=voicePrompts[0].content.split('\n').find(line=>line.startsWith('SPEECH STYLE: '))
+    assert.ok(speechLine&&speechLine.length<=300,label+' compact voice profile')
+    const streamed=coachStreamingMessages(voicePrompts)
+    assert.ok(streamed.filter(m=>m.role==='system').map(m=>m.content).join('').includes(speechLine),label+' stream retains selected style')
     assert.ok(validGroqCoachingMessages(streamed),label+' streamed bounds')
     assert.deepEqual(streamed.at(-1),{role:'user',content:message},label)
     assert.match(streamed.slice(0,streamed.findIndex(m=>m.role!=='system')).map(m=>m.content).join(''),/STREAMED SPEECH OUTPUT/,label)

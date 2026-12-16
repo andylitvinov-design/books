@@ -20,8 +20,8 @@ test('natural explicit Continue/Restart replies work without inferring a choice 
 import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {getCoachPersona,localCoachText} from '../lib/coaching/persona-registry-public.mjs'
-import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
-import {NATIVE_ATTUNED_CLARITY_EDITION} from '../lib/coaching/native-attuned-clarity.mjs'
+import {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture,nativeRequiredProtocolFields} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClaritySupported} from '../lib/coaching/native-attuned-clarity.mjs'
 import {nativeElapsedTag} from '../lib/coaching/native-attempt-clock.mjs'
 import {geminiOwnerPracticeWindow,geminiLiveNativeResumeMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {nativeProgressSnapshot,readNativeGenericTags} from '../lib/coaching/native-session-continuity.mjs'
@@ -34,6 +34,7 @@ import {findNativeSessionCheckpoint,nativeSharedClarityRecovery,nativeSharedReco
 
 const owner='synthetic-express-owner',id='11111111-1111-4111-8111-111111111111',nextId='22222222-2222-4222-8222-222222222222'
 const privateSentinel='Synthetic historical answer that must stay in the first party journal'
+const attunedCoachIds=PUBLIC_COACH_PERSONA_IDS.filter(id=>['ru','en'].every(locale=>nativeAttunedClaritySupported('clarity','clarity_day_1',id,locale,NATIVE_ATTUNED_CLARITY_EDITION)))
 const specFor=(coach='mira',day=1,locale='en')=>nativeRuntimeScenarioSpec('clarity','clarity_day_'+day,locale,{personaId:coach,dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION})
 const snapshotFor=(spec,sessionId=id,rows=[])=>({id:sessionId,program:spec.program,courseSessionId:spec.courseSessionId,locale:spec.locale,version:spec.version,
  ...(spec.releaseId?{releaseId:spec.releaseId}:{}),...(spec.resumeCoachId?{resumeCoachId:spec.resumeCoachId}:{}),rows})
@@ -73,7 +74,7 @@ const autosave=(spec,store,{sessionId=id,restored=null,accountId=owner}={})=>cre
  timezone:'America/Toronto',localDay:'2026-12-07',restored,save:store.save})
 
 test('each registered coach discovers all three Express lessons across coaches, while canonical scope remains immutable',async()=>{
- for(const locale of ['ru','en'])for(const day of [1,2,3])for(const coach of PUBLIC_COACH_PERSONA_IDS){
+ for(const locale of ['ru','en'])for(const day of [1,2,3])for(const coach of attunedCoachIds){
   const origin=coach==='mira'?'alex':'mira',source=specFor(origin,day,locale),selected=specFor(coach,day,locale),note=fixture(source)
   assert.equal(nativeSharedClarityRecovery(selected),true)
   const recovery=await recover(selected,[note])
@@ -141,7 +142,7 @@ test('Restart creates a separate selected-coach attempt without old answers, cov
  assert.equal(readNativeGenericTags(note.tags).coachId,'alex')
  const progress=nativeProgressSnapshot(selected,saved.rows,saved.cursor)
  assert.deepEqual(progress.completedFieldIds,[]);assert.deepEqual(progress.skippedFieldIds,[])
- assert.equal(progress.remainingFieldIds.length,selected.fields.length)
+ assert.equal(progress.remainingFieldIds.length,nativeRequiredProtocolFields(selected).length,'restart has all required questions open without forcing optional points')
 })
 
 test('legacy records retain original coach attribution and can be continued without reassigning scope',async()=>{
@@ -277,12 +278,12 @@ test('performer changes rebuild the cached writer but flush the same original pr
 
 test('outbox recovery enumerates original coach scopes without transferring saved answers or changing provenance',async()=>{
  const selected=specFor('alex'),specs=nativeSharedRecoverySpecs(selected),scopes=[]
- assert.deepEqual(specs.map(spec=>spec.resumeCoachId),PUBLIC_COACH_PERSONA_IDS)
+ assert.deepEqual(specs.map(spec=>spec.resumeCoachId),attunedCoachIds)
  for(const spec of specs){
   const count=await recoverNativeJournalOutbox({accountId:owner,spec,fetcher:async()=>{assert.fail('empty outbox must not call the server')},outbox:{list:async scope=>{scopes.push(JSON.parse(scope));return []}}})
   assert.equal(count,0)
  }
- assert.deepEqual(scopes.map(scope=>scope[3]),PUBLIC_COACH_PERSONA_IDS)
+ assert.deepEqual(scopes.map(scope=>scope[3]),attunedCoachIds)
  for(const scope of scopes){assert.equal(scope[0],owner);assert.equal(scope[1],'clarity');assert.equal(scope[2],'clarity_day_1');assert.equal(scope[4],'en')}
  const original=fixture(specFor('mira')),checkpoint=await recover(selected,[original]),bound=nativeRecoverySpec(checkpoint,selected),boundScopes=[]
  await recoverNativeJournalOutbox({accountId:owner,spec:bound,fetcher:async()=>assert.fail('empty'),outbox:{list:async scope=>{boundScopes.push(JSON.parse(scope));return []}}})
@@ -290,7 +291,7 @@ test('outbox recovery enumerates original coach scopes without transferring save
 })
 
 test('Continue immediately projects saved answers into the client protocol for all Express lessons and coaches, not into the new capture',async()=>{
- for(const locale of ['ru','en'])for(const day of [1,2,3])for(const coach of PUBLIC_COACH_PERSONA_IDS){
+ for(const locale of ['ru','en'])for(const day of [1,2,3])for(const coach of attunedCoachIds){
   const origin=specFor(coach==='mira'?'alex':'mira',day,locale),note=fixture(origin),selected=specFor(coach,day,locale)
   const checkpoint=await recover(selected,[note]),bound=nativeRecoverySpec(checkpoint,selected),store=memoryStore([note])
   const writer=autosave(bound,store,{restored:note}),saved=writer.status().saved
@@ -314,8 +315,25 @@ test('the live Express UI opens the restored protocol on Continue and retains th
  const surface=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const panel=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  assert.ok(surface.includes('sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor&&nativeSharedClarityRecovery(captureSpec)?{protocolOpen:true}:{})'))
- assert.ok(surface.includes('return nativeReviewedPresentation(snapshot,r.reviewedSave?.status().saved||[])'))
- assert.ok(surface.includes('if(sample)publish(r,{sampleProtocol:reviewedPresentation(r,sample)})'))
+ assert.ok(surface.includes('return nativeReviewedPresentation(nativeDraftPresentation(snapshot,r.draftRecorder?.state().recheck,{eventCount:r.draftRecorder?.state().eventCount}),r.reviewedSave?.status().saved||[])'))
+ assert.match(surface,/if\(sample\)\{\s*(?:if\(r\.autoSaveProtocol\)saveNeutralProtocol\(r,sample\)\s*)?publish\(r,\{sampleProtocol:reviewedPresentation\(r,sample\)\}\)\s*\}/,
+  'new samples must still project saved and fresh rows regardless of autosave consent')
  assert.ok(surface.includes('snapshot={sampleProtocol} accountId={accountId}'))
  assert.ok(panel.includes("row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>"))
+})
+
+
+test('attuned edition rejects an admitted public persona without authored opening; legacy generic scope remains available',async()=>{
+ for(const coach of PUBLIC_COACH_PERSONA_IDS.filter(id=>!attunedCoachIds.includes(id)))for(const locale of ['ru','en'])for(const day of [1,2,3]){
+  const selected=specFor('mira',day,locale)
+  const topic='clarity_day_'+day
+  assert.throws(()=>specFor(coach,day,locale),/NATIVE_ATTUNED_CLARITY_INVALID/)
+  const legacy=nativeRehearsalProtocolSpec('clarity',topic,locale,{personaId:coach})
+  assert.equal(legacy.resumeCoachId,coach)
+  assert.ok(nativeSharedRecoverySpecs(legacy).some(spec=>spec.resumeCoachId===coach))
+  assert.ok(!nativeSharedRecoverySpecs(selected).some(spec=>spec.resumeCoachId===coach))
+  const note=fixture(selected),forged={...note,tags:note.tags.map(tag=>tag==='native-coach-mira'?'native-coach-'+coach:tag)}
+  assert.throws(()=>nativeRecoverySpec({kind:'resume',entry:forged},selected),/NATIVE_ENTRY_CHECK_UNVERIFIED/)
+  assert.deepEqual(await recover(selected,[forged]),{kind:'history'})
+ }
 })

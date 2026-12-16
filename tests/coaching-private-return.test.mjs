@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import * as analysisIntake from '../lib/coaching/express-analysis-intake.mjs'
+import * as analysisIdentity from '../lib/coaching/express-analysis-journal-identity.mjs'
+import { BASIC_INTERVIEW_TITLE } from '../lib/coaching/course-catalog.mjs'
 import test from 'node:test'
 import vm from 'node:vm'
 import * as React from 'react'
@@ -47,6 +50,11 @@ const fixtureModules = {
   // This fixture tests surrounding routing and privacy, not form submission.
   './express-google-parity-form': {__esModule:true, default: () => React.createElement('section',
     {'data-synthetic-google-express-parity':true}, 'Synthetic consented form')},
+  '@/lib/coaching/express-analysis-intake.mjs': analysisIntake,
+  '@/lib/coaching/course-catalog.mjs': { BASIC_INTERVIEW_TITLE },
+  '@/lib/coaching/express-analysis-journal-identity.mjs': analysisIdentity,
+  './express-analysis-voice-panel': {__esModule:true,default:forbidden},
+  './express-analysis-submission-panel': {__esModule:true,default:forbidden},
   './coaching-intake-form.module.css': styles, '../coaching-page.module.css': styles,
 }
 function compileActual(source, fileName) {
@@ -63,7 +71,7 @@ function compileActual(source, fileName) {
 }
 const Form = compileActual(formSource, 'coaching-intake-form.tsx').CoachingIntakeForm
 fixtureModules['@/components/coaching-intake-form'] = { CoachingIntakeForm: Form }
-const Page = compileActual(pageSource, 'page.tsx').default
+const { default: Page, generateMetadata } = compileActual(pageSource, 'page.tsx')
 const markup = async (locale, query) => renderToStaticMarkup(await Page({
   params: Promise.resolve({ locale }), searchParams: query === undefined ? undefined : Promise.resolve(query),
 }))
@@ -75,6 +83,19 @@ const parseQuery = query => {
   }
   return result
 }
+
+test('actual intake metadata uses the Basic Interview brand only for its express entry', async () => {
+  for (const locale of locales) {
+    const metadata = query => generateMetadata({ params: Promise.resolve({ locale }), searchParams: Promise.resolve(query) })
+    assert.equal((await metadata({ express: '1' })).title, 'Basic Interview — Holistic House')
+    const ordinary = (await metadata({})).title
+    assert.notEqual(ordinary, 'Basic Interview — Holistic House')
+    for (const query of [{ express: '1', private: '1' }, { express: '1', private: ['1', '1'] }, { express: ['1', '1'] }]) {
+      assert.equal((await metadata(query)).title, ordinary)
+    }
+  }
+  assert.equal(forbiddenCalls, 0)
+})
 
 test('actual ReactDOM SSR keeps ordinary public page and restricts private return before hydration', async () => {
   for (const locale of locales) {

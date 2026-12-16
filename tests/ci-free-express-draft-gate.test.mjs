@@ -37,3 +37,9 @@ test('Privacy, synthetic browser, PostgreSQL RLS and all real original gates rem
   ]) assert.ok(yaml.includes(required),'Lost real acceptance contract '+required);
   assert.doesNotMatch(yaml,/continue-on-error:\s*true/);
 });
+
+test('Express Analysis proposal rehearses on the existing isolated PG17 service, not production',()=>{
+ assert.ok(yaml.includes("      - 'sql/express-analysis-whatsapp-crm-proposed.sql'"));
+ assert.ok(yaml.includes("      - 'tests/express-analysis-messenger.pg17.integration.mjs'"));
+ assert.ok(yaml.includes('node --test tests/express-analysis-messenger.pg17.integration.mjs'));
+});

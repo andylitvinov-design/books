@@ -67,7 +67,7 @@ test("Four featured practices open pages and two additional categories retain th
 
 test("Shamanic branding and navigation are consistent without changing shared route slugs",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
- const banner=read("components/sitewide-antistress-banner.tsx");
+ const banner=read("components/sitewide-review-ribbon.tsx");
  const meta=read("app/[locale]/shamanica/page.tsx");
  const results=read("app/[locale]/shamanica/results/page.tsx");
  const services=read("components/services-assist-quiz.tsx");
@@ -160,32 +160,31 @@ test("Approved Shamanic lounge is six correctly ordered, distinct photo buttons 
 });
 
 
-test("Shamanic Main puts the sun first and shares exactly the seven My Reiki destinations",()=>{
+test("Shamanic Main shares dependent Academy navigation without changing legacy links",async()=>{
  const client=read("components/shamanica-mobile.tsx");
  const nav=read("components/shamanic-main-navigation.tsx");
  const routes=read("lib/reiki-navigation.ts");
- const programs=read("components/reiki-programs.tsx");
- const services=read("components/reiki-service-sections.tsx");
- const css=read("components/shamanica-mobile.module.css");
+ const {academyGroups,academyHref,academySelection}=await import("../lib/academy-navigation.mjs");
  assert.ok(client.includes('!business && (!service || service === "guidance") ? <ShamanicMainNavigation locale={locale} advice={service === "guidance"} />'));
  assert.ok(client.includes('data-shamanic-business-link'));
- assert.ok(nav.indexOf('data-shamanic-main-tab="main"')<nav.indexOf('{programs.map'));
- assert.ok(nav.indexOf('{programs.map')<nav.indexOf('{services.map'));
- assert.ok(nav.includes('<Sun aria-hidden="true" /><strong>Main</strong>'));
- assert.deepEqual([...nav.matchAll(/id: "([^"]+)", label: "([^"]+)"/g)].map(m=>m.slice(1)),[["free","Free"],["master","Master"],["pro","Pro"],["ai-advice","AI Advice"],["readings","Readings"],["rituals","Rituals"],["artifacts","Artifacts"]]);
- assert.ok(programs.includes('return reikiProgramHref(locale, program)'));
- assert.ok(services.includes('return reikiSectionHref(locale, program, section)'));
- assert.ok(nav.includes('reikiProgramHref(locale, id)')&&nav.includes('reikiSectionHref(locale, "free", id)'));
+ assert.deepEqual(academyGroups.map(g=>[g.label,g.children.map(c=>c.label)]),[["Diagnostics",["TAO Advice","Free Reading","Deep Analyses"]],["Study",["FREE","Master","Pro","Special"]],["Artifacts",["Egyptian","Taoist"]],["MyVideo",[]]]);
+ assert.ok(nav.includes('active?.children.length')&&nav.includes('data-academy-primary')&&nav.includes('data-academy-secondary'));
  assert.ok(routes.includes('"/academy/principles-of-energywork"')&&routes.includes('"section=" + section'));
- assert.ok(css.includes('SHAMANIC_MAIN_EIGHT_TABS_20261201'));
- assert.ok(nav.includes('reikiStyles.tabs'));
+ assert.deepEqual(academySelection("free","ai-advice"),{group:"diagnostics",child:"tao-advice"});
+ for(const locale of ["en","ru","es"]){
+  const all=academyGroups.flatMap(g=>g.children.length?g.children.map(c=>c.id):["myvideo"]);
+  const urls=all.map(id=>academyHref(locale,id));
+  assert.equal(new Set(urls).size,10);
+  assert.ok(urls.every(url=>url.startsWith("/"+locale+"/")));
+ }
 });
 
-
-test("Personal Shamanic native fragment links activate only after hydration",()=>{
+test("Personal Shamanic native fragment links wait for hydration and native history restoration",()=>{
  const client=read("components/shamanica-mobile.tsx");
  assert.ok(client.includes("const fragmentServerSnapshot = () => false;"));
- assert.ok(client.includes("const fragmentClientSnapshot = () => true;"));
+ assert.match(client,/import \{ createShamanicFragmentReadiness \} from "@\/lib\/shamanic-fragment-readiness\.mjs"/);
+ assert.match(client,/const \{subscribe:subscribeFragmentHydration,ready:fragmentClientSnapshot\} = createShamanicFragmentReadiness\(\)/);
+ assert.doesNotMatch(client,/const fragmentClientSnapshot = \(\) => true/);
  assert.ok(client.includes("useSyncExternalStore(subscribeFragmentHydration, fragmentClientSnapshot, fragmentServerSnapshot)"));
  assert.ok(client.includes('<a href="#shamanic-artifact-list" inert={!fragmentNavigationReady} data-shamanic-explore-artifacts>'));
  assert.ok(client.includes('<a key={slide.id} href={"#" + slide.id} inert={!fragmentNavigationReady} className={styles.serviceCard} data-shamanica-service={slide.shelf}>'));

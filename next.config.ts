@@ -29,6 +29,13 @@ const homepagePublicImageSources = [
   "/images/holistic-house/andy-about.png",
 ] as const;
 
+// Public versioned coach MP4s only. Keep a bounded browser TTL (not immutable):
+// an approved replacement or rollback may still reuse a versioned path.
+const coachPublicVideoSources = [
+  "/images/holistic-house/my-coach-motion/:clip([a-z0-9-]+-v[0-9]+).mp4",
+  "/images/holistic-house/my-coach-motion/reaction-v4/:clip([a-z0-9-]+-reaction-v[0-9]+).mp4",
+] as const;
+
 // Only approved pages with an explicit Record button may ask for microphone.
 // The public Messenger needs the same narrowly scoped permission as Studio;
 // microphone remains denied across the rest of the site.
@@ -127,6 +134,22 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=120" }],
       })),
+      // Versioned WebP posters used by the initial coach screen. Public
+      // unversioned stills and versioned MP4s retain their own policies.
+      ...[
+        "/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp",
+        "/images/holistic-house/my-coach-motion/carmen-directory-456-v1.webp",
+        "/images/holistic-house/my-coach-motion/dion/dion-directory-456-v2.webp",
+      ].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, s-maxage=2592000" }],
+      })),
+      // This follows the broader public imagery rule: preserve its edge TTL,
+      // but reuse large versioned MP4s on return visits for four days.
+      ...coachPublicVideoSources.map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=345600, s-maxage=86400" }],
+      })),
       // Versioned public video artwork is safe to cache; never apply this policy
       // to HTML, sessions, consultations, prescriptions, API or RSC payloads.
       ...["/images/holistic-house/video-posters/:path*", "/images/holistic-house/testimonial-posters/:path*", "/images/reiki-originals/:path*"].map((source) => ({
@@ -156,6 +179,12 @@ const nextConfig: NextConfig = {
       })),
       ...publicMyCoachVoiceSources.map((source) => ({
         source,
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      })),
+      // Explicit Express Analysis document only, never the ordinary intake or API.
+      ...["/en/coaching/intake", "/ru/coaching/intake", "/es/coaching/intake"].map((source) => ({
+        source,
+        has: [{ type: "query" as const, key: "express", value: "1" }],
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
       })),
       ...liveAudioHostSources.map((source) => ({
@@ -212,6 +241,7 @@ const nextConfig: NextConfig = {
     "/internal-public-html/*/*": ["./assets/public-html-snapshots/*.json"],
     // Reuse the pinned encoder only when recording a missing public greeting.
     "/api/coaching/intro/*/*": ["./node_modules/ffmpeg-static/ffmpeg"],
+    "/api/coaching/profile-meditation/*/*/*": ["./node_modules/ffmpeg-static/ffmpeg"],
     // The /sitemap.xml metadata route reads remedy files through fs at runtime.
     // They exist in Git, but automatic NFT tracing can omit them from Vercel Functions.
     // Keep this scoped to the sitemap; do not replicate the corpus across all routes.

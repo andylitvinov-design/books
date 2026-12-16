@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {getVisibleCoachPrograms} from "../lib/coach-program-comparison.mjs";
+import {getDiscoverableCoachPrograms} from "../lib/coach-program-comparison.mjs";
 import {coachCourseLaunchHref} from "../lib/coach-course-launch.mjs";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
@@ -12,16 +12,16 @@ if(!["localhost","127.0.0.1"].includes(url.hostname)||
 const folder="artifacts/unified-six-dock";
 mkdirSync(folder,{recursive:true});
 const results=[];
-const ids=["business","services","coach","tests","practice","mytube","profile"];
+const ids=["business","services","coach","chats","practice","tests","profile"];
 const labels={
-  en:["Consulting","Resources","AI Coach","My Tests","Academy","MyTube","Profile"],
-  ru:["Консалтинг","Ресурсы","ИИ-коуч","Мои тесты","Академия","MyTube","Профиль"],
-  es:["Consultoría","Recursos","Coach IA","Mis tests","Academia","MyTube","Perfil"],
+  en:["Consulting","Resources","AI Coach","Chats","Academy","My Tests","Profile"],
+  ru:["Консалтинг","Ресурсы","ИИ-коуч","Чаты","Академия","Мои тесты","Профиль"],
+  es:["Consultoría","Recursos","Coach IA","Chats","Academia","Mis tests","Perfil"],
 };
 const compactLabels={
-  ru:["Цели","Ресурсы","Коуч","Тесты","Академ.","MyTube","Профиль"],
-  en:["Goals","Resources","Coach","Tests","Academy","MyTube","Profile"],
-  es:["Metas","Recursos","Coach","Tests","Academia","MyTube","Perfil"],
+  ru:["Цели","Ресурсы","Коуч","Чаты","Академ.","Тесты","Профиль"],
+  en:["Goals","Resources","Coach","Chats","Academy","Tests","Profile"],
+  es:["Metas","Recursos","Coach","Chats","Academia","Tests","Perfil"],
 };
 
 // The fixed dock belongs to the ROOT shell, not to individual pages. Check
@@ -48,6 +48,31 @@ async function assertPinnedSixDock(page, id, active) {
   const buttons=await dock.locator("[data-unified-dock-item]").evaluateAll(
     els=>els.map(el=>el.dataset.unifiedDockItem));
   assert.deepEqual(buttons,ids,id+" one consistent seven-item navigation");
+  if ((page.viewportSize()?.width ?? 999) < 760) {
+    const visual = await dock.evaluate(node=>{
+      const style=getComputedStyle(node),rect=node.getBoundingClientRect();
+      const links=[...node.querySelectorAll('[data-unified-dock-item]')];
+      return {height:rect.height,background:style.backgroundImage,radius:style.borderTopLeftRadius,
+        labels:links.map(link=>{
+          const label=link.querySelector('[data-dock-compact-label]'),box=link.getBoundingClientRect();
+          const visualLabel=label&&getComputedStyle(label,'::after');
+          const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+          const value=label?.dataset.dockCompactLabel||'';
+          ctx.font=visualLabel?`${visualLabel.fontWeight} ${visualLabel.fontSize} ${visualLabel.fontFamily}`:'9px sans-serif';
+          const textWidth=ctx.measureText(value).width+(parseFloat(visualLabel?.letterSpacing)||0)*value.length;
+          return {width:box.width,height:box.height,textWidth,color:getComputedStyle(link).color,expected:label?.dataset.dockCompactLabel,
+            rendered:visualLabel?.content,font:parseFloat(visualLabel?.fontSize||'0'),whiteSpace:label&&getComputedStyle(label).whiteSpace,
+            aria:link.getAttribute('aria-label'),icon:link.querySelector('svg')?.getBoundingClientRect().width};
+        })};
+    });
+    assert.match(visual.background,/linear-gradient\(145deg, rgb\(11, 98, 70\), rgb\(3, 55, 42\)\)/,id+" same emerald reference");
+    assert.equal(visual.radius,"23px",id+" same reference radius");
+    assert.ok(visual.height>=66&&visual.height<=102,id+" compact height including safe area");
+    assert.ok(visual.labels.every((entry,index)=>entry.width>=44&&entry.height>=44&&entry.aria&&
+      entry.rendered===JSON.stringify(entry.expected)&&entry.font>=9&&entry.whiteSpace==="nowrap"&&
+      entry.textWidth<=entry.width-2&&
+      entry.color==="rgb(255, 248, 232)"&&entry.icon===(index===3?44:20)),id+" consistent accessible icons and compact labels "+JSON.stringify(visual));
+  }
   const oldDock='[data-support-mobile-bottom-nav]:visible,'+
     '[data-mandala-support-bottom-nav]:visible,.hh-mobile-app-nav:visible,'+
     '.hh-practice-inner-dock:visible,[data-legacy-practice-bottom-nav]:visible,'+
@@ -145,15 +170,15 @@ async function inspect(browserType,locale,width){
     return page && getComputedStyle(page).backgroundColor==="rgb(15, 15, 15)";
   },null,{timeout:20000});
   const dockPalette=await dock.evaluate(el=>{
-    const ai=el.querySelector('[data-unified-dock-item="tests"] svg');
+    const ai=el.querySelector('[data-unified-dock-item="chats"] svg');
     const current=getComputedStyle(el);
     return {background:current.backgroundImage,
       aiBackground:ai?getComputedStyle(ai).backgroundImage:""};
   });
-  assert.match(dockPalette.background,/radial-gradient/,
-    id+" approved mint waves on the shared ivory dock");
+  assert.match(dockPalette.background,/linear-gradient\(145deg, rgb\(11, 98, 70\), rgb\(3, 55, 42\)\)/,
+    id+" approved compact emerald dock");
   assert.match(dockPalette.aiBackground,/radial-gradient/,
-    id+" teal illuminated My Tests button visible above the dock");
+    id+" teal illuminated Chats button visible above the dock");
   const moreFilters=page.locator("[data-mytube-filter-toggle]");
   const rail=page.locator("[data-mytube-category-rail]");
   const refined=page.locator("#mytube-refine-controls");
@@ -365,6 +390,7 @@ async function inspect(browserType,locale,width){
       ["reiki-legacy",prefix+"/academy/principles-of-energywork","practice"],
       ["video-profile",prefix+"/holistic-support/mandala","profile"],
       ["ai",prefix+"/app/messages?section=ai",null],
+      ["chats",prefix+"/app/messages?section=chats","chats"],
       ["tests",prefix+"/my-coach/programs/personality-assessment","tests"],
       ["test-catalog",prefix+"/client/tests","tests"],
       ["coach",prefix+"/my-coach","coach"],
@@ -374,6 +400,15 @@ async function inspect(browserType,locale,width){
       ["services",prefix+"/services","services"],
       ["services-review",prefix+"/services/free-situation-review","services"],
     ];
+    // Give the guest Chats page its signed-out response before hydration.
+    // The isolated Library app has no private services configured.
+    await page.addInitScript(chatsPath=>{
+      if(location.pathname+location.search!==chatsPath)return;
+      const fetchSession=window.fetch.bind(window);
+      window.fetch=(input,options)=>input==="/api/app/session"
+        ?Promise.resolve(Response.json({error:"SIGN_IN_REQUIRED"},{status:401}))
+        :fetchSession(input,options);
+    },prefix+"/app/messages?section=chats");
     for(const [caseName,path,active] of routeCases){
       const marker=id+":"+caseName;
       await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:75000});
@@ -409,6 +444,20 @@ async function inspect(browserType,locale,width){
         results.push({id:marker,immersive:true,dockHidden:true,route:path,authenticated:false});
       }else{
         await assertPinnedSixDock(page,marker,active);
+        if(caseName==="chats"){
+          const personal=page.locator("[data-personal-chats]");
+          await expect(personal).toBeVisible();
+          await expect(page.locator("[data-orders-clients-hub]")).toHaveAttribute("data-section","chats");
+          await expect(personal.locator("#personal-chats-panel-coaches")).toBeVisible();
+          await expect(personal.locator('a[href="'+prefix+'/my-coach"]')).toBeVisible({timeout:30000});
+          await personal.locator("#personal-chats-tab-courses").click();
+          await expect(personal.locator("#personal-chats-panel-courses")).toBeVisible();
+          await expect(personal.locator('a[href="'+prefix+'/app/daybook/self-discovery?version=13"]')).toBeVisible({timeout:30000});
+          await expect(personal.locator('a[href="'+prefix+'/academy/reiki/free-practitioner-course"]')).toBeVisible();
+          await expect(personal.locator("#personal-chats-panel-coaches")).toBeHidden();
+          await personal.locator("#personal-chats-tab-coaches").click();
+          await expect(personal.locator("#personal-chats-panel-coaches")).toBeVisible();
+        }
         if(caseName==="development-vectors"){
           const root=page.locator("main[data-daybook-vectors]");
           await expect(root).toHaveAttribute("data-cabinet-theme","daybook");
@@ -662,7 +711,6 @@ async function inspect(browserType,locale,width){
     page.on("popup",()=>{popups++});
     for(const [tab,path] of [
       ["business","/ru/business"],
-      ["mytube","/ru/mytube"],
       ["coach","/ru/my-coach"],
       ["services","/ru/services"],
       ["practice","/ru/shamanica"],
@@ -673,7 +721,7 @@ async function inspect(browserType,locale,width){
         tab+" standalone public navigation must stay in the same document");
     }
     assert.equal(popups,0,"standalone public tabs must not open another page");
-    results.push({journey:"Simulated iOS standalone Practice → Business → MyTube → My Coach → Services → Practice",sameDocument:true});
+    results.push({journey:"Simulated iOS standalone Practice → Business → My Coach → Services → Practice",sameDocument:true});
   }
  }finally{
   // WebKit may dispose a context as part of a crash/teardown race after the
@@ -703,7 +751,12 @@ try{
  await page.waitForURL(/\/ru\/business\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="business"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-business-landing] [data-profile-business]")).toBeVisible({timeout:30000});
+ await expect(page.locator("[data-business-view-tabs] a")).toHaveText(["Кратко","Подробно","Записаться"]);
+ await expect(page.locator("[data-business-report-pdf]")).toHaveCount(0);
+ await page.locator('[data-business-view-tab="details"]').click();
  await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
+ await page.locator('[data-business-view-tab="summary"]').click();
+ await expect(page.locator("[data-business-benefits]")).toBeVisible();
  await expect(page.locator("[data-business-book-consultation]")).toBeVisible();
  await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Бизнес-цель","Личная цель"]);
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
@@ -718,29 +771,62 @@ try{
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await expect(page.locator("[data-profile-business]")).toBeVisible();
  await expect(dock.locator("span")).toHaveText(labels.ru);
- assert.ok(await dock.locator("span").evaluateAll(els=>els.every(el=>getComputedStyle(el,"::after").content==="none"||getComputedStyle(el,"::after").content==="normal")),"ordinary Business restores original visual labels");
+ assert.ok(await dock.locator("span").evaluateAll(els=>els.every(el=>getComputedStyle(el,"::after").content===JSON.stringify(el.dataset.dockCompactLabel))),"ordinary Business keeps the common compact visual labels");
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
- await expect(page.locator("[data-goal-format-tabs] button strong")).toHaveText(["Алхимия души","Ритуалы и инициации"]);
+ const resources=page.locator("[data-resources-menu]");
+ const resourceTabs=resources.locator("[data-goal-format-tabs]");
+ await expect(resourceTabs.locator("[data-goal-format-tab] strong")).toHaveText(["Алхимия","Терапия","Артефакты"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
- await page.locator('[data-goal-format-tab="advanced"]').click();
- await expect(page.locator("[data-potential-program]")).toHaveCount(1);
- await expect(page.locator("[data-business-pro-slide]")).toHaveCount(8);
- await expect(page.locator("[data-business-pro-part]")).toHaveCount(0);
- await expect(page.locator("[data-business-pro-outcome]")).toHaveCount(8);
- for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(page.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
- for(let session=1;session<=8;session++) await expect(page.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
- await expect(page.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
- await page.locator('[data-goal-format-tab="pro"]').click();
- await expect(page.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
- await expect(page.locator("[data-potential-program]")).toHaveCount(0);
- const personalExtra=page.locator('[data-extra-help][data-extra-help-variant="personal"]');
- await expect(personalExtra).toBeVisible();
- for(const selector of ["[data-extra-help-card]","[data-extra-help-detail]"]){
-   assert.deepEqual(await personalExtra.locator(selector).evaluateAll((nodes,sel)=>nodes.map(node=>node.getAttribute(sel.slice(1,-1))),selector),["energy","artifacts","constellations"]);
+ await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), {timeout:30000}).toBe(true);
+ const alchemy=resourceTabs.locator('[data-goal-format-tab="advanced"]');
+ await alchemy.click();
+ await expect(alchemy).toHaveAttribute("aria-pressed","true");
+ await expect(resources.locator("[data-potential-program]")).toHaveCount(1);
+ await expect(resources.locator("[data-business-pro-part]")).toHaveCount(0);
+ const tracks=resources.locator("[data-alchemy-track-tabs]");
+ await expect(tracks.locator("button strong")).toHaveText(["О методе","Здоровье","Душа","Цели"]);
+ for(const [track,sessions] of [["wu-xing",[1,2]],["personality",[3,4]],["goal",[5,6,7,8]]]){
+   const tab=tracks.locator('[data-alchemy-track-tab="'+track+'"]');
+   await tab.click();
+   await expect(tab).toHaveAttribute("aria-pressed","true");
+   await expect(resources.locator("[data-business-pro-slide]")).toHaveCount(sessions.length);
+   await expect(resources.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(sessions.length);
+   await expect(resources.locator("[data-business-pro-outcome]")).toHaveCount(sessions.length);
+   for(const session of sessions) await expect(resources.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+   await expect(resources.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
  }
+ const dreams=resourceTabs.locator('[data-goal-format-tab="dreams"]');
+ await dreams.click();
+ await expect(resources.locator('[data-author-approach="dreams"]')).toBeVisible();
+ await expect(resources.locator("[data-support-psychotherapy] [data-therapy-slide]")).toHaveCount(2);
+ const artifacts=resourceTabs.locator('[data-goal-format-tab="pro"]');
+ await artifacts.click();
+ await expect(artifacts).toHaveAttribute("aria-current","page");
+ const shelf=resources.locator('[data-resources-artifacts-view="grid"]');
+ await expect(shelf.locator("[data-artifact-option]")).toHaveCount(4);
+ const drawer=resources.locator("details#artifact-talismans");
+ await drawer.locator(":scope > summary").click();
+ await expect(drawer).toHaveAttribute("open","");
+ await expect(drawer.locator("#resources-talisman-title")).toHaveText("Энергокоррекция");
+ await expect(drawer.locator("[data-resources-reiki-book]")).toHaveAttribute("href","/ru/services/remote-energy-support");
+ await expect(drawer.locator("[data-resources-reiki-learn]")).toHaveAttribute("href","/ru/academy/principles-of-energywork");
+ await expect(drawer.locator("[data-tao-talisman-order]").first()).toBeVisible();
+ await page.goto(origin+"/ru/academy/principles-of-energywork?section=mysteries",{waitUntil:"domcontentloaded",timeout:75000});
+ await expect(page.locator('[data-academy-secondary="mysteries"]')).toHaveAttribute("aria-current","page");
+ await expect(page.locator("[data-potential-program]")).toHaveCount(0);
+ const temple=page.locator("[data-temple-mysteries]");
+ await expect(temple).toBeVisible();
+ await expect(temple.locator("[data-temple-benefit]")).toHaveCount(3);
+ await expect(temple.locator("[data-temple-stage]")).toHaveCount(7);
+ // Keep the retired duplicate offers out of the initiation overview.
+ await expect(page.locator("[data-extra-help]")).toHaveCount(0);
+ await expect(page.locator("[data-express-part]")).toHaveCount(0);
  await expect(page.locator("[data-profile-business]")).toHaveCount(0);
- await personalExtra.locator('[data-extra-help-card="energy"]').click();
- await expect(personalExtra.locator('[data-extra-help-detail="energy"]')).toBeInViewport();
+ const templeRequest=temple.locator("[data-temple-request-link]");
+ await expect(templeRequest).toHaveAttribute("href","#temple-mysteries-request");
+ await templeRequest.click();
+ await expect(page.locator("#temple-mysteries-request h1")).toHaveText("Храмовые мистерии");
+ await expect(page.locator("#temple-mysteries-request")).toBeInViewport();
  await page.goto(origin+"/ru/academy/principles-of-energywork",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator('[data-energywork-screen="intro"]')).toBeVisible({timeout:30000});
  await page.locator('[data-unified-dock-item="profile"]').click();
@@ -752,16 +838,18 @@ try{
  await page.waitForURL(/\/ru\/holistic-support\/mandala\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="profile"]')).toHaveAttribute("aria-current","page");
  assert.equal(await page.locator('dialog[data-profile-auth-dialog]:visible').count(),0);
- results.push({journey:"MyTube → Consulting Business Goal/Personal Goal → Support two tabs → legacy Reiki → Profile → MyVideo",passed:true});
+ results.push({journey:"MyTube → Consulting Business Goal/Personal Goal → Resources three tabs → legacy Reiki → Profile → MyVideo",passed:true});
  await page.locator("[data-hh-unified-dock]").waitFor({state:"visible"});
  const videoHeader=page.locator("[data-video-hypno-scroll-start]");
  await videoHeader.waitFor({state:"visible",timeout:45000});
  // The approved compact video-first header deliberately hides its older
  // standalone title and shows the branded studio identity instead. Assert
  // the ACTUAL visible mobile design, not a retired screenshot-era label.
- const studioIdentity=videoHeader.locator('[class*="quickBrandIdentity"]');
- assert.equal((await studioIdentity.innerText()).trim(),"Holistic House\nВидеостудия · Создание видео",
-   "Video has the approved compact Holistic House studio identity");
+ const studioIdentity=videoHeader.locator('[data-hh-site-brand="ru"]');
+ assert.equal((await studioIdentity.innerText()).replace(/\s+/g," ").trim(),"Holistic House ВИДЕОСТУДИЯ",
+   "Video has the current clickable Holistic House studio identity");
+ assert.equal(await studioIdentity.getAttribute("href"),"/ru",
+   "the studio brand must return to the localized homepage");
  assert.equal(await videoHeader.locator('[class*="quickBrandMobileTitle"]').isVisible(),false,
    "the retired alternate mobile title stays hidden to avoid double heading");
  assert.equal(await page.locator("[data-mandala-legacy-header]:visible").count(),0,
@@ -844,9 +932,16 @@ try{
  await expect(selfDiscovery.locator('[data-course-module]')).toHaveCount(4);
  await expect(selfDiscovery.locator('[data-assessment-v13-lesson]')).toHaveCount(16);
  await expect(page.locator('[data-unified-dock-item="tests"]')).toHaveAttribute("aria-current","page");
- // The old AI dock entry is removed; exercise the existing Messenger route independently.
+ await assertPinnedSixDock(page,"reference:personality-assessment","tests");
+ // The raised Chats entry opens the existing personal folder, not AI or Clients.
+  await page.locator('[data-unified-dock-item="chats"]').click();
+  await page.waitForURL(url=>url.pathname.replace(/\/$/, "")==="/ru/app/messages" && url.searchParams.get("section")==="chats",{timeout:30000});
+  await expect(page.locator('[data-orders-clients-hub]')).toHaveAttribute("data-section","chats");
+  await expect(page.locator('[data-unified-dock-item="chats"]')).toHaveAttribute("aria-current","page");
+  await expect(page.locator('[data-personal-chats]')).toBeVisible();
+  // Exercise the independent existing AI welcome route.
  await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
- // On the shared welcome the section bar exposes AI, Orders and Clients.
+ // On the shared welcome the section bar exposes AI, Chats, Orders and Clients.
  // The header disclosure adds News; the global dock stays hidden.
  const messengerTabs=page.locator("[data-chat-top-tabs]");
  const messengerMenu=page.locator("[data-hh-ai-chat-menu]");
@@ -860,7 +955,8 @@ try{
  for(const panel of ["ai","orders","clients"]){
    await expect(messengerTabs.locator('[aria-controls="hh-'+panel+'-panel"]')).toBeVisible();
  }
- const firstNewsTab=messengerTabs.locator('[aria-controls="hh-news-panel"]');
+ await expect(messengerTabs.locator('[aria-controls="hh-personal-chats-panel"]')).toBeVisible();
+  const firstNewsTab=messengerTabs.locator('[aria-controls="hh-news-panel"]');
  await expect(firstNewsTab).toBeHidden();
  await messengerMenu.click();
  await expect(messengerMenu).toHaveAttribute("aria-expanded","true");
@@ -877,8 +973,8 @@ try{
  await expect(page.locator('[data-orders-clients-hub][data-section="orders"]')).toBeVisible({timeout:30000});
  await expect(page.locator("#hh-orders-panel")).toBeVisible();
  await expect(messengerTabs).toBeVisible();
- assert.equal(await messengerTabs.locator("button").count(),4,
-   "Messenger retains AI, Orders, Clients and News");
+ assert.equal(await messengerTabs.locator("button").count(),5,
+   "Messenger retains AI, Chats, Orders, Clients and News");
  const news=page.locator('[data-chat-top-tabs] button[aria-controls="hh-news-panel"]');
  assert.equal(await news.count(),1,"News tab is visible and uniquely addressable");
  await news.click();
@@ -1372,20 +1468,48 @@ try{
  assert.equal(personalPhotos.filter(src=>src.includes('shamanic-genie-cards-personal.webp')).length,2,
    "Energy and Academy retain their existing photos");
  results.push({journey:"Shamanic personal artifact hero, help and six photo entrances",folds:personalFolds,passed:true});
- const mainNav=shamanicaHome.locator('[data-shamanic-main-navigation]');
+ const mainNav=shamanicaHome.locator('[data-academy-navigation]');
  await expect(mainNav).toBeVisible();
- assert.deepEqual(await mainNav.locator('[data-shamanic-main-tab]').evaluateAll(nodes=>nodes.map(node=>node.dataset.shamanicMainTab)),
-   ['main','free','master','pro','ai-advice','readings','rituals','artifacts']);
- await expect(mainNav.locator('[data-shamanic-main-tab="main"]')).toHaveAttribute('aria-current','page');
+ assert.deepEqual(await mainNav.locator('[data-academy-primary]').evaluateAll(nodes=>nodes.map(node=>node.dataset.academyPrimary)),
+   ['diagnostics','study','mysteries','myvideo']);
+ assert.deepEqual(await mainNav.locator('[data-academy-secondary]').evaluateAll(nodes=>nodes.map(node=>node.dataset.academySecondary)),
+   ['tao-advice','free-reading','deep-analyses']);
+ await expect(mainNav.locator('[data-academy-primary="diagnostics"]')).toHaveAttribute('aria-current','true');
  const reikiBase='/ru/academy/principles-of-energywork';
- for(const [id,suffix] of [['free',''],['master','?program=master'],['pro','?program=pro'],['ai-advice','?section=ai-advice'],['readings','?section=readings'],['rituals','?section=rituals'],['artifacts','?section=artifacts']]){
-   await expect(mainNav.locator('[data-shamanic-main-tab="'+id+'"]')).toHaveAttribute('href',id === "ai-advice" ? "/ru/shamanica/guidance" : reikiBase+suffix);
+ for(const [id,href] of [['tao-advice','/ru/shamanica/guidance'],['free-reading',reikiBase+'?section=free-reading'],['deep-analyses',reikiBase+'?section=deep-analyses']]){
+   await expect(mainNav.locator('[data-academy-secondary="'+id+'"]')).toHaveAttribute('href',href);
  }
- await mainNav.locator('[data-shamanic-main-tab="readings"]').click();
- await page.waitForURL(url=>url.pathname===reikiBase&&url.searchParams.get('section')==='readings',{timeout:45000});
+ await mainNav.locator('[data-academy-secondary="deep-analyses"]').click();
+ await page.waitForURL(url=>url.pathname===reikiBase&&url.searchParams.get('section')==='deep-analyses',{timeout:45000});
  await expect(page.locator('[data-reiki-service-panel="readings"]')).toBeVisible();
+ await expect(page.locator('[data-reading-option="iching"]')).toHaveCount(0);
+ await expect(page.locator('[data-academy-secondary="deep-analyses"]')).toHaveAttribute('aria-current','page');
+ await page.locator('[data-academy-secondary="free-reading"]').click();
+ await expect(page.locator('[data-reading-option="iching"]')).toBeVisible();
+ await expect(page.locator('[data-readings-personalized]')).toHaveCount(0);
+ await page.locator('[data-academy-primary="study"]').click();
+ await expect(page.locator('[data-academy-secondary]')).toHaveCount(4);
+ await expect(page.locator('[data-academy-secondary="free"]')).toHaveAttribute('aria-current','page');
+ await page.locator('[data-academy-primary="mysteries"]').click();
+ await expect(page.locator('[data-academy-secondary]')).toHaveCount(8);
+ await page.locator('[data-academy-secondary="mysteries-egyptian"]').click();
+ await expect(page.locator('[data-temple-tradition-panel="egyptian"]')).toBeVisible();
+ await page.locator('[data-academy-secondary="mysteries-energy"]').click();
+ await page.locator('main[data-academy-section="mysteries-energy"] a[href="/ru/services?resource=artifacts"]').click();
+ await expect(page.locator('[data-artifact-option="god-channels"]')).toBeVisible();
+ await page.locator('[data-resources-artifacts-view="grid"] a[href="/ru/services?resource=artifacts&tradition=taoist"]').click();
+ await expect(page.locator('[data-artifact-option="daoist-scrolls"]')).toBeVisible();
+ await expect(page.locator('[data-artifact-option="god-channels"]')).toHaveCount(0);
+ await page.goto(origin+reikiBase+"?section=taoist",{waitUntil:"domcontentloaded",timeout:75000});
+ await page.waitForURL(url=>url.pathname==="/ru/services"&&url.searchParams.get("tradition")==="taoist");
+ await expect(page.locator('[data-artifact-option="daoist-scrolls"]')).toBeVisible();
+ await page.goto(origin+reikiBase,{waitUntil:"domcontentloaded",timeout:75000});
+ await page.locator('[data-academy-primary="myvideo"]').click();
+ await expect(page.locator('[data-academy-video]')).toBeVisible();
+ await expect(page.locator('[data-academy-secondary]')).toHaveCount(0);
+ await expect(page.locator('[data-mytube-format-tabs]')).toBeVisible();
  await page.goto(origin+'/ru/shamanica',{waitUntil:'domcontentloaded',timeout:75000});
- await expect(shamanicaHome.locator('[data-shamanic-main-tab="main"]')).toBeVisible();
+ await expect(shamanicaHome.locator('[data-academy-primary="diagnostics"]')).toBeVisible();
  await shamanicaHome.locator('[data-shamanic-business-link]').click();
  await page.waitForURL(/\/ru\/shamanica\/business\/?$/,{timeout:45000});
  const businessCabinet=page.locator("[data-shamanica-business] [data-business-cabinet-shelves]");
@@ -1450,7 +1574,7 @@ try{
    minAnswerFont:Math.min(...answers.map(measure)),
    minAnswerPhoto:Math.min(...answers.map(x=>x.querySelector("img")?.getBoundingClientRect().height??0)),
    minServiceHeading:Math.min(...services.map(x=>measure(x.querySelector("strong")))),
-   minDockLabel:Math.min(...labels.map(measure)),
+   minDockLabel:Math.min(...labels.map(el=>parseFloat(getComputedStyle(el,"::after").fontSize))),
    overflowX:document.documentElement.scrollWidth-innerWidth
   };
  });
@@ -1508,7 +1632,7 @@ try{
  await expect(page).toHaveURL(origin+"/ru/shamanica/guidance");
  const tao=page.locator('[data-taoist-advice]');
  await expect(tao.locator("textarea")).toBeVisible();
- await expect(page.locator('[data-shamanic-main-tab="ai-advice"]')).toHaveAttribute("aria-current","page");
+ await expect(page.locator('[data-academy-secondary="tao-advice"]')).toHaveAttribute("aria-current","page");
  await tao.locator("textarea").fill("Как выбрать направление в работе?");
  await tao.locator('form button[type="submit"]').click();
  await expect(tao.locator('[data-ideas-aphorism-id]')).toHaveCount(3);
@@ -1517,7 +1641,7 @@ try{
  await expect(tao.locator('[data-ideas-dao-expanded]')).toBeVisible();
  await expect(tao.locator('[data-ideas-dao-meaning] article')).toHaveCount(3);
  await expect(tao.locator('[data-ideas-dao-reading] h3')).toBeVisible();
- await page.locator('[data-shamanic-main-tab="main"]').click();
+ await page.goBack({waitUntil:"domcontentloaded"});
  await expect(page).toHaveURL(origin+"/ru/shamanica");
  await expect(guidanceEntrance).toBeVisible();
  await shamanicaHome.locator('[data-shamanica-service="energy"]').click();
@@ -1746,10 +1870,11 @@ try{
  const courseCatalog=page.locator('[data-my-coach-program-comparison]');
  await expect(courseCatalog).toBeVisible({timeout:45000});
  const courseCards=courseCatalog.locator('[data-coach-comparison-program]');
- const expectedPrograms=getVisibleCoachPrograms('ru').programs;
+ const expectedPrograms=getDiscoverableCoachPrograms('ru').programs;
  // The catalogue is independently source-reviewed; exercise every currently
  // approved offer instead of freezing the retired four-programme snapshot.
- const expectedProgramIds=expectedPrograms.map(program=>program.id);
+ // The comparison also includes the separate, approved employee/employer course (not a coach offer).
+ const expectedProgramIds=[...expectedPrograms.map(program=>program.id),'professional-discovery'];
  assert.ok(expectedProgramIds.length>0,'public course catalogue must not be empty');
  assert.equal(new Set(expectedProgramIds).size,expectedProgramIds.length,'public course IDs must be unique');
  await expect(courseCards).toHaveCount(expectedProgramIds.length);
@@ -1759,6 +1884,14 @@ try{
   await expect(card).toContainText(program.title);
   await expect(card.locator('[data-coach-comparison-launch="'+program.id+'"]')).toHaveAttribute("href",coachCourseLaunchHref('ru',program.id));
  }
+ const businessCard=courseCatalog.locator('[data-coach-comparison-program="professional-discovery"]');
+ await expect(businessCard).toContainText("Бизнес-эффективность");
+ const employeeEntry=businessCard.locator('[data-professional-discovery-entry]');
+ const employerEntry=businessCard.locator('[data-business-conditions-entry]');
+ await expect(employeeEntry).toBeVisible();
+ await expect(employeeEntry).toHaveAttribute("href","/ru/my-coach/programs/professional-discovery");
+ await expect(employerEntry).toBeVisible();
+ await expect(employerEntry).toHaveAttribute("href","/ru/my-coach/programs/professional-discovery/organization");
  await page.goBack({waitUntil:"domcontentloaded",timeout:45000});
  await expect(page).toHaveURL(origin+"/ru/my-page");
  await expect(page.locator('[data-my-page-public-fallback="guest"]')).toBeVisible({timeout:45000});

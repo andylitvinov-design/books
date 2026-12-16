@@ -27,17 +27,19 @@ test('profile selection covers only real declared axes and does not invent finan
 
 test('public route uses existing verified guest catalogue, with strict eligibility and locale parity', () => {
   const page = read('app/[locale]/personality-profiles/page.tsx')
+  const catalogue = read('lib/profile/guest-profile-tests.ts')
   const component = read('components/personality-profiles-builder.tsx')
   const css = read('components/personality-profiles-builder.module.css')
   const home = read('components/home-featured-workspace.tsx')
   assert.match(page, /isPublicLocale\(locale\)/)
-  assert.match(page, /buildExplorerEntries\(\{ locale: catalogueLocale, audience: "guest" \}\)/)
+  assert.match(catalogue, /buildExplorerEntries\(\{ locale: catalogueLocale, audience: "guest" \}\)/)
   for (const term of ['entry.selectable === true', 'entry.startable === true',
     'entry.guestEligible === true', 'entry.starterEligible !== false',
     'entry.free === true', 'entry.rightsStatus === "cleared"',
     'entry.explicitOptIn !== true', 'entry.scaleGuide?.measurementAxes?.length'])
-    assert.ok(page.includes(term), term)
+    assert.ok(catalogue.includes(term), term)
   assert.match(page, /generateStaticParams/)
+  assert.match(page, /buildGuestProfileTests\(locale\)/)
   for (const locale of ['en', 'ru', 'es']) {
     assert.match(page, new RegExp('locale: "' + locale + '"'))
     assert.ok(page.includes('/' + locale + '/personality-profiles'))
@@ -76,7 +78,7 @@ test('first visit shows a single clear CTA and explanation before the profile wi
   const css = read('components/personality-profiles-builder.module.css')
 
   assert.match(component, /\[started, setStarted\] = useState\(false\)/)
-  assert.match(component, /\{!started \? <>/)
+  assert.match(component, /\{!inline && !started \? <>/)
   assert.match(component, /data-profile-begin/)
   assert.match(component, /onClick=\{\(\) => setStarted\(true\)\}/)
   assert.match(component, /styles\.roadmapSteps/)
@@ -154,7 +156,7 @@ test('five life directions retain the original topics and add a goal-support top
   ]) assert.ok(component.includes(phrase), phrase)
   for (const name of ['PROFILE_AREA_AXES', 'profileAreasWithTests'])
     assert.ok(component.includes(name), 'uses shared source-backed taxonomy: ' + name)
-  assert.match(component, /\[focuses, setFocuses\] = useState<Focus\[]>\(\[\]\)/)
+  assert.ok(component.includes('const [focuses, setFocuses] = useState<Focus[]>(inline && initialFocus ? [initialFocus] : []);'))
   assert.match(component, /\[selectedResearchIds, setSelectedResearchIds\] = useState<string\[\]>\(\[\]\)/)
   assert.doesNotMatch(component, /purpose: \[/)
   assert.doesNotMatch(component, /not five diagnoses|пять диагнозов|cinco diagnósticos/)
@@ -184,8 +186,8 @@ test('browse free tests opens the real catalogue and positions the existing pers
 test('Tests slide keeps 3+5 suggestions, explicit start and a chosen-scope overflow finder', () => {
   const builder = read('components/personality-profiles-builder.tsx')
   const css = read('components/personality-profiles-builder.module.css')
-  const route = read('app/[locale]/personality-profiles/page.tsx')
-  const slide = builder.slice(builder.indexOf('{step === 3 && <section'), builder.indexOf('{step === 4 && <section'))
+  const catalogue = read('lib/profile/guest-profile-tests.ts')
+  const slide = builder.slice(builder.indexOf('profile-inline-stage-3'), builder.indexOf('profile-inline-stage-4'))
   const primary = slide.indexOf('data-profile-recommended-tests')
   const fiveMore = slide.indexOf('data-profile-five-more-tests')
   const start = slide.indexOf('data-profile-start-tests')
@@ -200,10 +202,10 @@ test('Tests slide keeps 3+5 suggestions, explicit start and a chosen-scope overf
   assert.ok(builder.includes('const displayTests = showMore ? extraMatches : [];'))
   assert.ok(builder.includes('remainingTestKeys.size > 0'))
   assert.ok(builder.includes('if (!eligibleTestKeys.has(key)) return;'))
-  assert.ok(builder.includes('keys.length < 12'))
-  assert.ok(builder.includes('selectedScaleIds, "pro")'))
-  assert.ok(builder.includes('test.key === key &&'))
-  assert.ok(route.includes('testKind: entry.testKind'))
+  assert.ok(builder.includes('previous.length < 12'))
+  assert.ok(builder.includes('selectedScaleIds, "all")'))
+  assert.ok(builder.includes('test.key === candidate.key &&'))
+  assert.ok(catalogue.includes('testKind: entry.testKind'))
   assert.ok(css.includes('.extraFilters {'))
   assert.ok(css.includes('.extraSearch { grid-column: 1 / -1; }'))
   assert.ok(css.includes('.startRow > .primary { width: 100%; }'))
@@ -215,13 +217,13 @@ test('Tests slide keeps 3+5 suggestions, explicit start and a chosen-scope overf
 })
 
 test('all additional tests inherit only chosen facets and the existing server guest rights', () => {
-  const page = read('app/[locale]/personality-profiles/page.tsx')
+  const catalogue = read('lib/profile/guest-profile-tests.ts')
   const builder = read('components/personality-profiles-builder.tsx')
   for (const flag of ['entry.selectable === true', 'entry.startable === true',
     'entry.guestEligible === true', 'entry.free === true', 'entry.rightsStatus === "cleared"',
-    'entry.explicitOptIn !== true']) assert.ok(page.includes(flag), flag)
-  assert.ok(builder.includes('rankProfileAxisTests(tests, scaleGroups, selectedScaleIds, batteryMode)'))
-  assert.ok(builder.includes('remainingTestKeys.has(test.key) && test.testKind === modeKind'))
+    'entry.explicitOptIn !== true']) assert.ok(catalogue.includes(flag), flag)
+  assert.ok(builder.includes('rankProfileAxisTests(tests, scaleGroups, selectedScaleIds, "all")'))
+  assert.ok(builder.includes('remainingTestKeys.has(test.key) &&'))
   assert.ok(builder.includes('selectedAxisRefs.includes(scale.researchAxisId)'))
   assert.ok(builder.includes('timeFilter === "all" || (test.minutes !== null && test.minutes <= Number(timeFilter))'))
   assert.ok(builder.includes('fitByKey.get(key) ?? 0'))
@@ -239,8 +241,11 @@ test('all additional tests inherit only chosen facets and the existing server gu
 test('Tests step keeps three plus five cards in place when checkboxes change and always displays topic relevance', () => {
   const builder = read('components/personality-profiles-builder.tsx')
   const css = read('components/personality-profiles-builder.module.css')
-  const slide = builder.slice(builder.indexOf('{step === 3 && <section'), builder.indexOf('{step === 4 && <section'))
-  assert.match(builder, /rankProfileAxisTests\(tests, scaleGroups, selectedScaleIds, batteryMode\)/)
+  const slide = builder.slice(builder.indexOf('profile-inline-stage-3'), builder.indexOf('profile-inline-stage-4'))
+  // Three primary recommendations stay fixed; the All / Check-in / Pro selector only filters extras.
+  assert.match(builder, /rankProfileAxisTests\(tests, scaleGroups, selectedScaleIds, "all"\)/)
+  assert.match(builder, /recommendProfileTopThreeTests\(tests, scaleGroups,\s*selectedScaleIds, "all"\)/)
+  assert.match(builder, /const additionalCandidates = rankedCandidates\s*\.filter\(candidate => !recommendedKeys\.includes\(candidate\.key\)\)\s*\.filter\(candidate => batteryMode === "all"/)
   assert.match(builder, /recommendProfileTopThreeTests\(tests, scaleGroups,/)
   assert.match(builder, /const featuredTestKeys = new Set\(/)
   assert.match(slide, /recommendedTests\.map\(\(\{ test, matchPercent \}\) =>/)
@@ -255,9 +260,9 @@ test('Tests step keeps three plus five cards in place when checkboxes change and
   assert.match(slide, /\{extraMatchPercent\(test\.key\)\}%/)
   assert.match(builder, /selectedKeys\.join\(","\)/)
   assert.match(builder, /selectedKeys\.length === 0 && recommendedTests\.length > 0/)
-  for (const text of ['3 key recommended tests', '5 more tests ranked by topic match',
-    '3 основных рекомендованных теста', 'Ещё 5 тестов по проценту соответствия',
-    '3 pruebas principales recomendadas', '5 pruebas más, ordenadas por coincidencia']) {
+  for (const text of ['3 key recommended tests', 'More matching tests',
+    '3 основных рекомендованных теста', 'Другие подходящие тесты',
+    '3 pruebas principales recomendadas', 'Otras pruebas recomendadas']) {
     assert.ok(builder.includes(text), text)
   }
   for (const selector of ['.testSectionHeading', '.fiveMore', '.fitPill', '.fitNote']) {

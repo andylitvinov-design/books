@@ -61,6 +61,7 @@ jobs:
     timeout-minutes: 7
     outputs:
       source_only: ${{ steps.source_scope.outputs.source_only }}
+      exact_base: ${{ steps.readiness.outputs.exact_base }}
     permissions:
       contents: read
       pull-requests: read
@@ -85,6 +86,7 @@ jobs:
         with:
           node-version: 22
       - name: Verify live PR readiness and exact tested HEAD/base before browser budget
+        id: readiness
         if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -100,6 +102,9 @@ jobs:
           [[ "$tested_base" =~ ^[0-9a-f]{40}$ && "$HH_EVENT_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
           if [[ "$tested_base" != "$HH_EVENT_BASE_SHA" ]]; then
             echo "Tested merge base $tested_base differs from event base $HH_EVENT_BASE_SHA; final trusted gate evaluates production-base freshness." >> "$GITHUB_STEP_SUMMARY"
+            echo 'exact_base=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'exact_base=true' >> "$GITHUB_OUTPUT"
           fi
       - name: Node syntax and focused IA source-contract tests
         run: |
@@ -149,8 +154,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: ${{ needs.browser_preflight.outputs.source_only == 'true' && 2 || 120 }}
+          # No older ancestry is needed when both immutable event parents match.
+          # Keep the original deep history for manual runs or advanced BASE.
+          fetch-depth: ${{ (needs.browser_preflight.outputs.source_only == 'true' || needs.browser_preflight.outputs.exact_base == 'true') && 2 || 120 }}
       - uses: actions/setup-node@v4
+        id: ci_static_node
         with:
           node-version: 22
           cache: npm
@@ -431,9 +439,16 @@ jobs:
             .next/cache
             tsconfig.tsbuildinfo
           key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
+      - name: Restore protected public WAV and WebP cache (read-only)
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/hh-static-media
+          key: hh-core-static-media-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.ci_static_node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'scripts/vercel-static-media-cache.mjs', 'scripts/generate-mandala-melodies.mjs', 'scripts/generate-soft-ocean-melody.mjs', 'scripts/build-public-card-artwork.mjs', 'data/public-card-artwork.json') }}
       - name: Real IA browser build with verified Core prebuild reuse
         if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         env:
+          HH_CI_STATIC_MEDIA_CACHE: '1'
           HH_PR_HEAD: ${{ github.event.pull_request.head.sha }}
           HH_EVENT_BASE: ${{ github.event.pull_request.base.sha }}
         shell: bash
@@ -451,12 +466,15 @@ jobs:
             if (process.env.GITHUB_EVENT_NAME!=='pull_request' || process.env.GITHUB_BASE_REF!=='codex/public-book-library' ||
                 merge!==process.env.GITHUB_SHA || head!==process.env.HH_PR_HEAD || !/^[a-f0-9]{40}$/.test(process.env.HH_EVENT_BASE||'')) process.exit(1);
             if (base!==process.env.HH_EVENT_BASE) git('merge-base','--is-ancestor',process.env.HH_EVENT_BASE,base);
-            // Reviewed immutable Core policies and router. Both versions require
-            // npm prebuild on existing private app UI edits (FULL); an unknown
-            // policy or router version always restores the full IA prebuild.
-            const reviewedCore=new Set(['5e3a459dc70f8bcd5a83e9e8cbe31b0a5dbf0189','aed6d70922680f3c664aa793d066309a90ce8214']);
-            if (!reviewedCore.has(git('rev-parse',base+':.github/workflows/hh-pr-core-release.yml')) ||
-                git('rev-parse',base+':scripts/ci-quick-route.mjs')!=='80665a0c3531989d71e93d6e69ef6ef6d53ef900') process.exit(1);
+            // Reviewed immutable Core policies and router. The new static-media
+            // cache policy retains exactly the previous required build condition
+            // and npm build command. Candidate policy changes never delegate.
+            const reviewedCore=new Set(['5e3a459dc70f8bcd5a83e9e8cbe31b0a5dbf0189','aed6d70922680f3c664aa793d066309a90ce8214','9e0da24ec49147ad819be43ddb475921ba4b2e3c']);
+            const core=git('rev-parse',base+':.github/workflows/hh-pr-core-release.yml');
+            const router=git('rev-parse',base+':scripts/ci-quick-route.mjs');
+            if (!reviewedCore.has(core) || router!=='80665a0c3531989d71e93d6e69ef6ef6d53ef900' ||
+                git('rev-parse','HEAD:.github/workflows/hh-pr-core-release.yml')!==core ||
+                git('rev-parse','HEAD:scripts/ci-quick-route.mjs')!==router) process.exit(1);
             const fields=execFileSync('git',['diff','--no-renames','--name-status','-z',base,merge],{encoding:'utf8'}).split('\0');
             if(fields.pop()!=='' || !fields.length || fields.length%2) process.exit(1);
             // Existing private App component JSX/TSX/CSS edits route FULL in

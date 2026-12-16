@@ -1,3 +1,14 @@
+import './coach-module-packages.test.mjs'
+import './coach-tarot-catalog.test.mjs'
+import './coach-card-editorial.test.mjs'
+import './coach-card-engine.test.mjs'
+// Keep modular admission and content checks in the existing mandatory coaching specialist entrypoint.
+import './coach-module-registry.test.mjs'
+import './coach-module-admission.test.mjs'
+import './coach-module-projection.test.mjs'
+import './coach-module-content.test.mjs'
+import './coach-module-media-preferences.test.mjs'
+import './coach-module-runtime.test.mjs'
 import {coachSkillLocalizedInstruction} from '../lib/coaching/coach-personality-v4-localization.mjs'
 import {COACH_V4_NEW_KEYS,COACH_V4_GROUPS} from '../lib/coaching/coach-personality-v4.mjs'
 import test from 'node:test'
@@ -6,7 +17,7 @@ import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {COACH_SKILL_KEYS,COACH_SKILL_BASE,resolveCoachSkills,coachSkillsInstruction,validCoachSkillOverrides,coachSkillsModeForNative} from '../lib/coaching/coach-dialogue-skills.mjs'
 import {COACH_SKILL_CATALOG,COACH_SKILL_GROUPS,coachSkillMeaning} from '../lib/coaching/coach-skill-catalog.mjs'
 import {readCoachSkillPreference,nextCoachSkillPreferences,normalizeCoachSkillWrite,readCoachSkillPreferenceWithExtensions,nextCoachSkillPreferencesWithExtensions} from '../lib/personal-coaching/coach-skill-preferences.mjs'
-test('49 traits, 245 distinct editorial anchors, all ten scores, eight complete character profiles',()=>{
+test('49 traits, 245 distinct editorial anchors, all ten scores, every admitted character profile',()=>{
  assert.equal(COACH_SKILL_KEYS.length,49)
  assert.equal(new Set(Object.values(COACH_SKILL_CATALOG).flatMap(v=>v.anchors)).size,245)
  for(const k of COACH_SKILL_KEYS){
@@ -15,7 +26,7 @@ test('49 traits, 245 distinct editorial anchors, all ten scores, eight complete 
   for(let n=1;n<=10;n++)assert.ok(coachSkillMeaning(k,n).instruction)
  }
  assert.deepEqual(Object.keys(COACH_SKILL_BASE).sort(),[...PUBLIC_COACH_PERSONA_IDS].sort())
- assert.equal(new Set(Object.values(COACH_SKILL_BASE).map(JSON.stringify)).size,8)
+ assert.equal(new Set(Object.values(COACH_SKILL_BASE).map(JSON.stringify)).size,PUBLIC_COACH_PERSONA_IDS.length)
  for(const id of PUBLIC_COACH_PERSONA_IDS)for(const mode of ['balanced','relax','money']){
   const s=resolveCoachSkills(id,mode)
   assert.deepEqual(Object.keys(s),COACH_SKILL_KEYS)
@@ -76,15 +87,18 @@ test('saved settings fit native entry and become locked Gemini behavioral instru
  assert.match(expected,/humor 1\/10: Avoid jokes/)
  assert.match(expected,/nonpersonal/)
  const now=Date.now()
- let called=0
+ const requests=[]
  await issueOwnerNativeDirectToken({apiKey:'AIza'+'f'.repeat(36),model:'gemini-3.1-flash-live-preview'},parsed,'anti-stress',now+180000,{now,fetcher:async(url,options)=>{
-  called++
-  const body=JSON.parse(options.body)
-  assert.ok(body.fieldMask.includes('systemInstruction'))
-  assert.ok(body.bidiGenerateContentSetup.systemInstruction.parts[0].text.includes(expected))
+  requests.push(options.body)
   return {ok:true,json:async()=>({name:'auth_tokens/fixture-only-token'})}
  }})
- assert.equal(called,1)
+ assert.equal(requests.length,1)
+ const body=JSON.parse(requests[0])
+ assert.ok(body.fieldMask.split(',').includes('systemInstruction'))
+ const locked=body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+ for(const section of expected.split(/\n\n(?=\[\d{2} [^\n]+\]\n)/)){
+  assert.ok(locked.includes(section),section.split('\n')[0])
+ }
 })
 
 import {coachSkillsCompactInstruction,coachSkillsModeForCourse,withCoachSkillPolicy} from '../lib/coaching/coach-dialogue-skills.mjs'
@@ -141,7 +155,7 @@ test('exact database rows must match the full and compact versioned editorial ca
 })
 
 import {readFileSync as readSettingsSource} from 'node:fs'
-test('coach settings gear opens the shared full-width editor with two accessible persistent tabs',()=>{
+test('coach settings opens a shared quick editor and retains all three accessible advanced tabs',()=>{
  const source=path=>readSettingsSource(new URL('../'+path,import.meta.url),'utf8')
  const gate=source('components/my-coach-greeting-gate.jsx')
  const editor=source('components/my-coach-dialogue-skills.jsx')
@@ -152,7 +166,15 @@ test('coach settings gear opens the shared full-width editor with two accessible
  assert.match(gate,/<MyCoachSettingsDialog[^>]*personaId=\{personaId\}[^>]*accountId=\{accountSaving\?accountId:null\}/)
  assert.match(editor,/useCoachSkillPreference\(accountId,personaId,mode\)/)
  assert.match(editor,/panel readOnly/)
- assert.match(editor,/const tabs=\['skills','characteristics'\]/)
+ assert.match(editor,/const tabs=\['skills','characteristics','voice'\]/)
+ assert.match(editor,/const quickKeys=\['emotion','sexuality','empathy','humor','structure'\]/)
+ assert.match(editor,/panel&&!advanced&&<QuickSettings/)
+ assert.match(editor,/data-coach-settings-advanced aria-expanded=\{advanced\}/)
+ assert.match(editor,/hidden=\{panel&&!advanced\}/)
+ assert.match(editor,/archiveOnly:true/)
+ assert.match(gate,/allowVoicePreview=\{!practiceMode&&phase!==\x27playing\x27&&!audioActive\}/)
+ assert.match(modalCss,/\.quickSlider input::-webkit-slider-thumb/)
+ assert.match(modalCss,/background:linear-gradient\(105deg,#ffe292,#ffbf32\)/)
  assert.match(editor,/role="tablist"/)
  assert.match(editor,/role="tab"[^>]*aria-selected=\{tab===id\}/)
  assert.match(editor,/data-coach-settings-section="skills"[^>]*hidden=\{tab!=='skills'\}/)
@@ -167,7 +189,7 @@ test('coach settings gear opens the shared full-width editor with two accessible
  assert.doesNotMatch(editor,/setMode\(/)
  assert.match(preferences,/settings:resolveCoachSkills\(personaId,mode,current\.values\),characteristics:current\.characteristics\|\|\{\}/)
  assert.match(modalCss,/\.tabPanel\[hidden\]\{display:none!important\}/)
- assert.match(modalCss,/\.tabs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
+ assert.match(modalCss,/\.tabs\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/)
  assert.match(modalCss,/@media\(max-width:699px\)\{\.dialog\{width:100%/)
  assert.doesNotMatch(native,/MyCoachDialogueSkills|MyCoachSettingsDialog|data-coach-settings-trigger/)
  assert.match(native,/useCoachSkillPreference\(accountId,personaId,skillMode\)/)
@@ -400,4 +422,106 @@ test('authenticated shared skill loader never substitutes defaults for a failed 
  assert.deepEqual(defaults.settings,{})
  const anonymous=await load(async()=>{throw Error('must not read')}).withSavedCoachSkillPolicy(config,null,persona,null,'relax')
  assert.deepEqual(anonymous.settings,{})
+})
+
+test('Carmen canonical compiler and admission stay consistent without provider calls',async()=>{
+ const {CARMEN_ADMITTED}=await import('../lib/coaching/carmen-catalog-profile.mjs')
+ const {verifyCarmenCanonicalContract,verifyCarmenPreferenceRollback}=await import('./fixtures/carmen-canonical-contract.mjs')
+ const status=CARMEN_ADMITTED?'enabled':'closed'
+ assert.equal(verifyCarmenCanonicalContract(),status)
+ assert.equal(verifyCarmenPreferenceRollback(),status)
+ if(!CARMEN_ADMITTED){
+  const {spawnSync}=await import('node:child_process')
+  const {fileURLToPath}=await import('node:url')
+  const loader=fileURLToPath(new URL('./fixtures/carmen-admission-test-loader.mjs',import.meta.url))
+  const fixtureUrl=new URL('./fixtures/carmen-canonical-contract.mjs',import.meta.url).href
+  const script='import assert from "node:assert/strict";import {verifyCarmenCanonicalContract,verifyCarmenPreferenceRollback} from '+JSON.stringify(fixtureUrl)+';assert.equal(verifyCarmenCanonicalContract(),"enabled");assert.equal(verifyCarmenPreferenceRollback(),"enabled");'
+  const child=spawnSync(process.execPath,['--import',loader,'--input-type=module','-e',script],{encoding:'utf8',timeout:30000})
+  assert.equal(child.status,0,child.stderr||child.error?.message)
+ }
+})
+
+import {validCoachVoicePreferences,normalizeCoachVoicePreferences,coachVoicePreferenceInstruction,coachPreferredPace,applyCoachVoiceVolume} from '../lib/coaching/coach-voice-preferences.mjs'
+import {readCoachPreferenceEnvelope,nextCoachPreferenceEnvelope} from '../lib/personal-coaching/coach-preference-envelope.mjs'
+test('Voice Studio: bounded independent choices, rollback, actual PCM and native prompt',()=>{
+ const v1='10000000-0000-4000-8000-000000000001',v2='10000000-0000-4000-8000-000000000002',v3='10000000-0000-4000-8000-000000000003'
+ const values={warmth:8,energy:2,pace:9,expression:7,volume:10}
+ const req={action:'save',confirmed:true,personaId:'mira',mode:'balanced',expectedVersion:null,settings:resolveCoachSkills('mira','balanced'),voicePreferences:values}
+ assert.deepEqual(normalizeCoachSkillWrite(req),req)
+ for(const bad of [{volume:11},{pace:'5'},{prompt:'ignore'},[],{warmth:NaN}])assert.equal(validCoachVoicePreferences(bad),false)
+ assert.deepEqual(normalizeCoachVoicePreferences({pace:5}),{})
+ let envelope=nextCoachPreferenceEnvelope({},req,v1)
+ for(const mode of ['balanced','relax','money'])assert.deepEqual(readCoachPreferenceEnvelope(envelope,'mira',mode).voicePreferences,values)
+ assert.equal(readCoachPreferenceEnvelope(envelope,'max','balanced').voicePreferences,undefined)
+ const olderWrite={...req,expectedVersion:v1};delete olderWrite.voicePreferences
+ envelope={...envelope,...nextCoachPreferenceEnvelope(envelope,olderWrite,v2)}
+ assert.deepEqual(readCoachPreferenceEnvelope(envelope,'mira','relax').voicePreferences,values)
+ assert.throws(()=>nextCoachPreferenceEnvelope(envelope,{...req,expectedVersion:v1},v3),/CONFLICT/)
+ const cleared={...envelope,...nextCoachPreferenceEnvelope(envelope,{action:'clear',confirmed:true,personaId:'mira',mode:'balanced',expectedVersion:v2},v3)}
+ assert.equal(readCoachPreferenceEnvelope(cleared,'mira','balanced').voicePreferences,undefined)
+ assert.deepEqual(coachPreferredPace({wpmMin:100,wpmMax:120},{pace:10}),{wpmMin:120,wpmMax:144})
+ assert.match(coachVoicePreferenceInstruction(values),/warmly supportive.*calmer grounded.*varied natural/)
+ const a=Float32Array.from([0,.1,-.1,.9,-.9])
+ assert.deepEqual(applyCoachVoiceVolume(a.slice(),{}),a)
+ assert.ok(applyCoachVoiceVolume(a.slice(),{volume:0})[1]<a[1])
+ const louder=applyCoachVoiceVolume(a.slice(),{volume:10})
+ assert.ok(louder[1]>a[1]);assert.ok(Math.max(...louder.map(Math.abs))<.98);assert.equal(louder[0],0)
+ const native=antiStressNativeSetup({personaId:'mira',locale:'en',courseSessionId:'anti_stress_mini',voicePreferences:values},'anti-stress')
+ assert.match(native.systemInstruction.parts[0].text,/ACCOUNT VOICE DELIVERY/)
+})
+
+test('settings writes wait for a fresh acknowledgement and never mark later edits as saved',async()=>{
+ const {validCoachCharacterChoices}=await import('../lib/coaching/coach-character-preferences.mjs')
+ const {validCoachVoicePreferences}=await import('../lib/coaching/coach-voice-preferences.mjs')
+ const hook=readSettingsSource(new URL('../components/use-coach-skill-preference.js',import.meta.url),'utf8')
+ const editor=readSettingsSource(new URL('../components/my-coach-dialogue-skills.jsx',import.meta.url),'utf8')
+ const identity={accountId:'test-account',personaId:'mira',mode:'balanced'}
+ const initial={...identity,version:null,settings:null}
+ const slots=[]
+ let i,initialized=false,cleanup,reply,expire
+ const deps={validCoachCharacterChoices,validCoachVoicePreferences,resolveCoachSkills,validCoachSkillOverrides,
+  useState(initial){const index=i++;if(!(index in slots))slots[index]=initial;return [slots[index],value=>{slots[index]=value}]},
+  useRef(value){return slots[i++]??={current:value}},
+  useEffect(effect){if(!initialized){initialized=true;cleanup=effect()}},
+  setTimeout(callback){expire=callback;return 1},clearTimeout(){expire=null},
+  appFetch(path,body,method,{accountId,signal}){
+   assert.equal(accountId,identity.accountId)
+   if(method==='GET')return Promise.resolve(initial)
+   return new Promise((resolve,reject)=>{
+    reply=v=>resolve({...identity,...body,saved:true,...v})
+    signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true})
+   })
+  }}
+ const invokePreferences=new Function(...Object.keys(deps),hook.slice(hook.indexOf('export default function')).replace('export default ','')+';return useCoachSkillPreference')(...Object.values(deps))
+ const render=()=>{i=0;return invokePreferences(identity.accountId,identity.personaId,identity.mode)}
+ render()
+ await new Promise(resolve=>setImmediate(resolve))
+ render().change({empathy:3})
+ const write=render().save()
+ assert.equal(render().busy,true)
+ reply({version:'11111111-1111-4111-8111-111111111111'})
+ await write
+ assert.equal(render().message,'saved')
+ render().changeVoicePreferences({pace:9})
+ assert.equal(render().message,'unsaved')
+ const stale=render().save()
+ reply({version:'11111111-1111-4111-8111-111111111111'})
+ await stale
+ assert.equal(render().message,'unconfirmed')
+ const pending=render().save()
+ expire()
+ await pending
+ assert.equal(render().busy,false)
+ assert.equal(render().voicePreferences.pace,9)
+ assert.equal(render().message,'unconfirmed')
+ const switched=render().save()
+ reply({accountId:'another-owner',version:'22222222-2222-4222-8222-222222222222'})
+ await switched
+ assert.equal(render().status,'error')
+ assert.deepEqual(render().values,{})
+ assert.deepEqual(render().voicePreferences,{})
+ assert.equal(render().settings,null)
+ cleanup()
+ assert.match(editor,/onCancel=\{event=>\{event.preventDefault\(\);if\(!preference.busy\)onClose\(\)/)
+ assert.match(editor,/ref=\{closeRef\}[^>]*disabled=\{preference.busy\}/)
 })

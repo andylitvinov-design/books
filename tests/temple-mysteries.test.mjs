@@ -23,7 +23,7 @@ test('new landing is scoped to existing pro tab and reuses original request path
   const goal=read('components/app/profile-goal-console.jsx')
   const temple=read('components/app/temple-mysteries-landing.jsx')
   assert.ok(dashboard.includes('<TempleMysteriesLanding locale={selected} tradition={chosenTradition.id}/>'))
-  assert.ok(dashboard.includes("formatCards={goalFormatsActive && !(goalFormat==='pro' && chosenTradition.id==='overview')?"))
+  assert.ok(dashboard.includes("formatCards={!resourcesMenu && goalFormatsActive && !(goalFormat==='pro' && chosenTradition.id==='overview')?"))
   assert.ok(!dashboard.includes('<ExtraHelpPanel locale={selected} proMode/>'))
   assert.ok(!temple.includes('data-temple-energy-level'))
   assert.ok(!temple.includes('styles.related'))

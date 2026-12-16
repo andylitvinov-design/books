@@ -1,4 +1,9 @@
 'use server'
+import {revalidatePath} from 'next/cache'
+import {redirect} from 'next/navigation'
+import {buildCarmenDraft,prepareCarmenQueuePreview} from '@/lib/growth-studio/instagram-editorial-admission.mjs'
+import {pinnedInstagramDestination,pinnedInstagramReady} from '@/lib/growth-studio/carmen-instagram-campaign.mjs'
+import {createUnifiedStore,unifiedReady} from '@/lib/growth-studio/instagram-unified-store.mjs'
 import {randomUUID} from 'node:crypto'
 import {requireAdminRequest} from '@/lib/prescriptions/admin'
 import {GrowthStudioError, nextGrowthPost} from '@/lib/growth-studio/model.mjs'
@@ -116,12 +121,13 @@ export async function updateGrowthStudioPostAction(input) {
     if(input.action==='save' && ['instagram','facebook'].includes(input.fields?.channel) &&
        !isRegisteredInstagramAccount(input.fields.socialAccountId))
       return {ok:false,error:input.fields.channel==='facebook'?'facebook_account_required':'instagram_account_required'}
-    if((input.action==='approve'||input.action==='plan') &&
+    if((input.action==='approve'||input.action==='plan') && !pinnedInstagramDestination(current?.socialAccountId) &&
        ['instagram','facebook'].includes(current?.channel) &&
        !isRegisteredInstagramAccount(current.socialAccountId))
       return {ok:false,error:current.channel==='facebook'?'facebook_account_required':'instagram_account_required'}
     const post = nextGrowthPost({current,fields:input.fields,action:input.action,id})
     await store.save(post,input.expectedRevision)
+    if(pinnedInstagramDestination(post.socialAccountId))revalidatePath('/admin/growth-studio')
     return {ok:true,record:post}
   } catch (error) {return {ok:false,error:safeError(error)}}
 }
@@ -268,6 +274,7 @@ export async function publishGrowthInstagramNowAction(input){
   try{
     source=await store.get(input.id)
     if(!source)return {ok:false,error:'not_found'}
+    if(pinnedInstagramDestination(source.socialAccountId))return {ok:false,error:'instagram_invalid_approved_post'}
     if(source.revision!==input.expectedRevision)return {ok:false,error:'conflict'}
     const resume=input.resume===true
     const validResume=source.status==='delivery_unknown'&&['story','reel'].includes(source.placement)&&
@@ -402,4 +409,44 @@ export async function publishGrowthFacebookNowAction(input){
   try{await store.save(uncertain,claim.revision)}
   catch{}
   return {ok:false,error:'facebook_delivery_unknown',record:uncertain}
+}
+
+
+export async function createUnifiedReelDraftAction(form){
+ if(!await requireAdminRequest())redirect('/admin/login?destination=growth')
+ let result='draft_rejected'
+ try{
+  const selection=form.get('selection')
+  const [target,assetId,extra]=typeof selection==='string'?selection.split(':'):[]
+  const scheduledAt=form.get('scheduledAt')
+  const fields=!extra&&buildCarmenDraft({target,assetId,title:form.get('title'),caption:form.get('caption'),scheduledAt})
+  const store=fields&&getGrowthStudioStore()
+  if(store){
+   const draft=nextGrowthPost({fields,action:'save',id:randomUUID()})
+   await store.save(draft,0)
+   revalidatePath('/admin/growth-studio')
+   result='draft_saved'
+  }
+ }catch{}
+ redirect('/admin/growth-studio?native_reel='+result+'#native-reel-editor')
+}
+
+export async function previewUnifiedReelQueueAction(form){
+ if(!await requireAdminRequest())redirect('/admin/login?destination=growth')
+ let result='preview_rejected'
+ try{
+  const id=form.get('id'),revision=form.get('revision')
+  const store=typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id)&&getGrowthStudioStore()
+  const post=store?await store.get(id):null
+  const target=pinnedInstagramDestination(post?.socialAccountId)
+  if(target&&String(post.revision)===revision){
+   if(!unifiedReady()||!pinnedInstagramReady(post.socialAccountId))result='connect_first'
+   else{
+    const status=await createUnifiedStore().status(post.socialAccountId)
+    if(!status.expiresAt)result='connect_first'
+    else if(prepareCarmenQueuePreview({post,accountId:process.env[target.pin]}))result='preview_ready'
+   }
+  }
+ }catch{}
+ redirect('/admin/growth-studio?native_reel='+result+'#native-reel-editor')
 }

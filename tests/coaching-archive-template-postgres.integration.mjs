@@ -7,8 +7,15 @@ import { transaction, closeDatabase } from '../lib/app/database.js'
 import { bindCourseProtocolTemplate } from '../lib/app/course-protocol-run-template.js'
 import { seedProtocolTemplates } from '../lib/coaching/protocol-template-seed.mjs'
 import { writeProtocolStudio } from '../lib/app/protocol-template-registry.js'
-import { saveCoachDraft, listCoachDrafts, resumeCoachDraft, readDirectCoachDraftDecision, stepCoachCourseGate, stepCoachDraftClock } from '../lib/app/my-coach-protocol-drafts.js'
-import { saveMyCoachProtocol, listMyCoachProtocols, readMyCoachProtocol, deleteMyCoachProtocol } from '../lib/app/personal-coaching.js'
+import { saveCoachDraft, listCoachDrafts, resumeCoachDraft, discardCoachDraft, readDirectCoachDraftDecision, stepCoachCourseGate, stepCoachDraftClock } from '../lib/app/my-coach-protocol-drafts.js'
+import { saveMyCoachProtocol, listMyCoachProtocols, readMyCoachProtocol, readMyCoachProtocolPage, deleteMyCoachProtocol } from '../lib/app/personal-coaching.js'
+import {readMyCoachAcquaintanceChats} from '../lib/app/my-coach-acquaintance.js'
+import {ACQUAINTANCE_TEXT_POLICY_VERSION} from '../lib/coaching/coach-acquaintance.mjs'
+import {withMyCoachAcquaintance} from '../lib/app/personal-coaching.js'
+import {projectCoachChatJournal} from '../lib/app/coach-chat-journal.mjs'
+import {projectCoachChats,coachChatSessionHref} from '../lib/app/personal-chats.mjs'
+import {projectCoachChatInbox} from '../lib/app/coach-chat-inbox.mjs'
+import { openSealed,seal } from '../lib/app/crypto.js'
 import { prepareDirectCoachRecovery, confirmDirectCoachRecovery } from '../lib/coaching/coach-session-recovery.mjs'
 import { coachOpeningProgress, coachOpeningProtocolSnapshot } from '../lib/coaching/coach-opening-protocol.mjs'
 import { coachCourseProtocolRows, coachCourseProtocolSchema } from '../lib/coaching/coach-course-protocol-schema.mjs'
@@ -16,10 +23,14 @@ import { checkpointConfirmation } from '../lib/coaching/coach-course-question-bi
 import { createAntiStressObservedTranscript } from '../lib/coaching/anti-stress-observed-transcript.mjs'
 import { courseStagePosition } from '../lib/coaching/coach-session-stage-view.mjs'
 import { pendingCourseBatchRows } from '../lib/coaching/course-batch-review.mjs'
-import { myCoachProtocolPdfOptions } from '../lib/personal-coaching/session-protocol.mjs'
+import { myCoachProtocolPdfOptions, normalizeMyCoachProtocol } from '../lib/personal-coaching/session-protocol.mjs'
+import { NEW_YEAR_DREAM_ID, NEW_YEAR_DREAM_RELEASE } from '../lib/coaching/new-year-dream-session.mjs'
+import { newYearDreamBlueprint } from '../lib/coaching/new-year-dream-protocol.mjs'
+import { dreamLocalProtocol, dreamYes, dreamSkip, dreamSkipAck, dreamStopText, dreamReturnText, dreamStatusChoices, dreamFinishQuestion, dreamFinishText } from '../lib/coaching/new-year-dream-local.mjs'
+import { PUBLIC_COACH_PERSONA_IDS } from '../lib/coaching/public-persona-ids.mjs'
 
 const connectionString=process.env.HH_COACH_ARCHIVE_TEST_URL
-test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet and PDF projections', {skip:!connectionString}, async()=>{
+test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet and PDF projections', {skip:!connectionString}, async(t)=>{
  const url=new URL(connectionString)
  assert.ok(['localhost','127.0.0.1','[::1]'].includes(url.hostname)&&url.pathname==='/hh_coach_archive_test')
  const db=new pg.Client({connectionString})
@@ -76,6 +87,13 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   const results=await Promise.all([saveMyCoachProtocol(config,owner,reviewed),saveMyCoachProtocol(config,owner,reviewed)])
   assert.deepEqual(results.map(item=>item.alreadySaved).sort(),[false,true])
   const form=await readMyCoachProtocol(config,owner,id),cabinet=(await listMyCoachProtocols(config,owner)).protocols[0]
+  const page=await readMyCoachProtocolPage(config,owner,id)
+  assert.deepEqual(page.protocol,form)
+  assert.equal(page.sourceDraft.revision,2)
+  assert.equal(page.sourceDraft.protocol.provenance,'client_autosaved_unreviewed_draft')
+  assert.deepEqual(page.sourceDraft.protocol.turns,form.turns)
+  assert.equal(form.sourceDraft,undefined)
+  await assert.rejects(readMyCoachProtocolPage(config,other,id),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
   assert.deepEqual(form,cabinet)
   assert.deepEqual(cabinet.template,first)
   assert.equal(form.templateVersion,first.templateVersion)
@@ -89,7 +107,66 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   assert.deepEqual((await db.query('select state,payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,id])).rows,[{state:'finalized',payload_ciphertext:null}])
   await assert.rejects(readMyCoachProtocol(config,other,id),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
   await deleteMyCoachProtocol(config,owner,{id,confirmed:true})
+  await assert.rejects(readMyCoachProtocolPage(config,owner,id),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
   await assert.rejects(saveMyCoachProtocol(config,owner,reviewed),{code:'MY_COACH_DRAFT_CONFLICT'})
+  await assert.rejects(save(owner,3,second),{code:'MY_COACH_DRAFT_CONFLICT',status:409})
+  const discardedId=randomUUID(),discardedProtocol={...protocol,id:discardedId}
+  await discardCoachDraft(config,owner,{id:discardedId,confirmed:true})
+  await assert.rejects(save(owner,1,discardedProtocol),{code:'MY_COACH_DRAFT_DISCARDED',status:410})
+  assert.deepEqual((await db.query('select state,payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,discardedId])).rows,
+   [{state:'discarded',payload_ciphertext:null}])
+
+  await t.test('New Year completed and stopped reviews round-trip for every public coach and locale',async()=>{
+   // Authored synthetic transcripts exercise the real encrypted repository and
+   // owner RLS. Browser completion and audible playback are separate checks.
+   const examples={
+    ru:{wish:'Выделить время для творческого проекта',image:'Творец',quality:'Спокойное внимание'},
+    en:{wish:'Make time for a creative project',image:'Creator',quality:'Calm attention'},
+    es:{wish:'Reservar tiempo para un proyecto creativo',image:'Creador',quality:'Atención tranquila'},
+   }
+   for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en','es'])for(const stopped of [false,true]){
+    const dreamId=randomUUID(),copy=examples[locale]
+    const a=content=>({role:'assistant',content,mode:'offline'}),u=content=>({role:'user',content})
+    const question=fieldId=>newYearDreamBlueprint(locale).checkpoints.find(field=>field.id===fieldId).question
+    const answer=(fieldId,value)=>[a(question(fieldId)),u(value),a(checkpointConfirmation(question(fieldId),value,locale)),u(dreamYes(locale))]
+    const status=dreamStatusChoices(locale)[stopped?3:0]
+    const turns=[...answer('readiness_before','4'),...answer('wish',copy.wish),
+     a(question('motivation')),u(dreamSkip(locale)),a(dreamSkipAck(locale)),
+     a(question('practice_consent')),u(dreamYes(locale)),...answer('archetype',copy.image),
+     ...(stopped?[u(dreamStopText(locale))]:answer('resource_quality',copy.quality)),
+     a(dreamReturnText(locale)),...(stopped?[]:answer('readiness_after','7')),
+     ...answer('practice_status',status),a(dreamFinishQuestion(locale)),u(dreamYes(locale)),a(dreamFinishText(locale))]
+    const dream=dreamLocalProtocol({id:dreamId,personaId,locale,startedAt:'2026-12-01T12:00:00.000Z',
+     completedAt:stopped?'2026-12-01T12:03:00.000Z':'2026-12-01T12:12:00.000Z',durationSeconds:stopped?180:720,turns})
+    const request={consent:true,protocol:dream},expected=normalizeMyCoachProtocol(dream)
+    assert.deepEqual(await saveMyCoachProtocol(config,owner,request),{saved:true,id:dreamId,alreadySaved:false})
+    assert.deepEqual(await saveMyCoachProtocol(config,owner,request),{saved:true,id:dreamId,alreadySaved:true})
+    const record=await readMyCoachProtocol(config,owner,dreamId)
+    const {savedAt,...payload}=record
+    assert.ok(Number.isFinite(Date.parse(savedAt)))
+    assert.deepEqual(payload,expected)
+    assert.equal(record.courseSessionId,NEW_YEAR_DREAM_ID)
+    assert.equal(record.courseScenarioVersion,NEW_YEAR_DREAM_RELEASE)
+    const page=await readMyCoachProtocolPage(config,owner,dreamId)
+    assert.equal(page.kind,'saved');assert.deepEqual(page.protocol,record)
+    assert.equal(page.sourceDraft,undefined,'A browser-only draft is not a server draft')
+    assert.deepEqual((await listMyCoachProtocols(config,owner)).protocols.find(item=>item.id===dreamId),record)
+    const rows=coachCourseProtocolRows(NEW_YEAR_DREAM_ID,record.turns,record.courseFieldReview,locale)
+    assert.equal(rows.find(row=>row.id==='wish').quote,copy.wish)
+    assert.equal(rows.find(row=>row.id==='motivation').status,'skipped_by_client')
+    assert.equal(rows.find(row=>row.id==='practice_status').quote,status)
+    assert.equal(rows.find(row=>row.id==='readiness_after').status,stopped?'not_explored':'confirmed')
+    assert.equal(rows.find(row=>row.id==='resource_quality').status,stopped?'not_explored':'confirmed')
+    const encrypted=(await db.query('select protocol_ciphertext from app_private.my_coach_protocol_records where account_id=$1 and protocol_id=$2',[ownerId,dreamId])).rows
+    assert.equal(encrypted.length,1);assert.equal(encrypted[0].protocol_ciphertext.includes(copy.wish),false)
+    assert.equal((await listMyCoachProtocols(config,other)).protocols.some(item=>item.id===dreamId),false)
+    await assert.rejects(readMyCoachProtocol(config,other,dreamId),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
+    await assert.rejects(readMyCoachProtocolPage(config,other,dreamId),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
+    await assert.rejects(deleteMyCoachProtocol(config,other,{id:dreamId,confirmed:true}),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
+    assert.deepEqual(await readMyCoachProtocol(config,owner,dreamId),record)
+    await deleteMyCoachProtocol(config,owner,{id:dreamId,confirmed:true})
+   }
+  })
 
   // Synthetic completed provider captions; actual encrypted PostgreSQL
   // checkpoint, review, promotion and cabinet readback. No live provider.
@@ -126,29 +203,62 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
    assert.equal(acknowledged.draftCourseReview.events.length,1)
    assert.equal(acknowledged.draftCourseReview.events[0].quote,answer)
    assert.equal(acknowledged.draftCourseReview.events[0].fieldId,'situation')
+   caption('user','A flexible schedule');caption('assistant','Thank you for explaining.')
    const {opening:omittedOpening,...bad}=snapshot()
    assert.ok(omittedOpening)
-   await assert.rejects(save(3,bad),{code:'MY_COACH_DRAFT_CONFLICT'})
-   assert.equal((await read()).revision,2)
-   assert.deepEqual((await read()).draftCourseReview,acknowledged.draftCourseReview)
+   assert.equal((await save(3,bad)).revision,3)
+   const pending=await read()
+   assert.equal(pending.revision,3)
+   assert.deepEqual(pending.protocol.turns,bad.turns)
+   assert.equal(pending.draftReviewProcessing.state,'pending')
+   assert.equal(pending.draftCourseReview,undefined,'stale review cannot drive current progress')
+   const pendingRow=(await db.query('select payload_ciphertext,revision,updated_at from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,voiceId])).rows[0]
+   const draftContext={accountId:ownerId,recordId:voiceId,field:'my_coach.draft'}
+   const pendingPayload=openSealed(pendingRow.payload_ciphertext,draftContext,config)
+   assert.deepEqual(pendingPayload.draftCourseReview,acknowledged.draftCourseReview,'last verified evidence remains encrypted')
+   assert.equal(pendingPayload.draftReviewProcessing.sourceRevision,3)
+   await assert.rejects(saveMyCoachProtocol(config,owner,{consent:true,draftRevision:3,protocol:bad}),{code:'MY_COACH_DRAFT_CONFLICT'})
+   // Simulate a historical pending processing marker on a fully retained source.
+   // Exact owner-page access retries it without a source revision or date change.
+   await db.query('update app_private.my_coach_protocol_drafts set payload_ciphertext=$3 where account_id=$1 and protocol_id=$2',
+    [ownerId,voiceId,seal({...pendingPayload,protocol:{...pendingPayload.protocol,opening:omittedOpening}},draftContext,config)])
+   const refreshed=await readMyCoachProtocolPage(config,owner,voiceId)
+   assert.equal(refreshed.kind,'draft')
+   assert.equal(refreshed.draft.revision,3)
+   assert.equal(refreshed.draft.draftReviewProcessing.state,'checked')
+   const refreshedRow=(await db.query('select payload_ciphertext,revision,updated_at from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,voiceId])).rows[0]
+   assert.equal(refreshedRow.revision,pendingRow.revision)
+   assert.equal(new Date(refreshedRow.updated_at).toISOString(),new Date(pendingRow.updated_at).toISOString())
+   assert.equal(openSealed(refreshedRow.payload_ciphertext,draftContext,config).draftReviewProcessing.state,'checked')
+   assert.equal((await save(3)).revision,3,'same source revision remains idempotent after processing')
    caption('user','Repeat');caption('assistant',checkpointConfirmation(q2,'Repeat','en'))
    caption('user','Yes');caption('assistant','Next')
-   assert.equal((await save(3)).revision,3)
+   assert.equal((await save(4)).revision,4)
    const before=await read()
    assert.deepEqual(before.draftCourseReview,acknowledged.draftCourseReview)
    const encrypted=(await db.query('select payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,voiceId])).rows[0]
    assert.ok(encrypted.payload_ciphertext&&!encrypted.payload_ciphertext.includes(answer))
-   const request={consent:true,draftRevision:3,protocol:snapshot()}
+   const request={consent:true,draftRevision:4,protocol:snapshot()}
    const result=await Promise.all([saveMyCoachProtocol(config,owner,request),saveMyCoachProtocol(config,owner,request)])
    assert.deepEqual(result.map(x=>x.alreadySaved).sort(),[false,true])
    const record=await readMyCoachProtocol(config,owner,voiceId)
    assert.deepEqual(record.courseFieldReview,before.draftCourseReview)
+   const both=await readMyCoachProtocolPage(config,owner,voiceId)
+   assert.deepEqual(both.sourceDraft.protocol,before.protocol)
+   assert.equal(both.sourceDraft.revision,4)
+   assert.equal(both.sourceDraft.protocol.courseFieldReview,undefined)
+   assert.deepEqual(both.protocol,record)
+   assert.equal(both.sourceDraft.courseGate,undefined)
    const cabinet=(await listMyCoachProtocols(config,owner)).protocols.find(item=>item.id===voiceId)
    assert.deepEqual(cabinet,record)
    const rows=coachCourseProtocolRows(voiceCourse,record.turns,record.courseFieldReview,'en',{scenarioVersion:record.courseScenarioVersion,template:record.template})
    assert.equal(rows.find(f=>f.id==='situation').status,'confirmed')
    assert.equal(rows.find(f=>f.id==='situation').quote,answer)
-   assert.equal(rows.find(f=>f.id==='wishes').status,'not_explored')
+   const unreviewed=rows.find(f=>f.id==='wishes')
+   assert.equal(unreviewed.status,'needs_confirmation','retained raw words remain a candidate, never a confirmed answer')
+   assert.equal(unreviewed.quote,'A flexible schedule')
+   assert.equal(unreviewed.source,'visible_prompt_candidate')
+   assert.equal(record.courseFieldReview.events.some(event=>event.fieldId==='wishes'),false,'no confirmation is invented from raw capture')
    assert.ok(JSON.stringify(myCoachProtocolPdfOptions(record,{locale:'en',template:record.template})).includes(answer))
    assert.equal((await listCoachDrafts(config,other)).drafts.some(item=>item.id===voiceId),false)
    assert.equal((await listMyCoachProtocols(config,other)).protocols.some(item=>item.id===voiceId),false)
@@ -280,6 +390,28 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   const withoutGate=randomUUID()
   await transaction(config,batchOwner,c=>bindCourseProtocolTemplate(c,batchOwner,{protocolId:withoutGate,courseSessionId:course,create:true}))
   await assert.rejects(saveMyCoachProtocol(config,batchOwner,{consent:true,protocol:{...final,id:withoutGate}}),{code:'MY_COACH_DRAFT_CONFLICT'})
+
+  // Private introductions use the original archive and consent revision.
+  await db.query(`alter table app.accounts add column display_name text;
+   create table app_private.client_ai_memory_settings(account_id uuid primary key,memory_enabled boolean,sensitive_enabled boolean,third_party_inference_enabled boolean,revision int);
+   grant select,update on app_private.client_ai_memory_settings,app.accounts to hh_app_backend;
+   grant insert,update on app_private.personal_coaching_sessions to hh_app_backend`)
+  const encounter={id:randomUUID(),personaId:'max',startedAt:Date.now(),consentRevision:0,
+   policyVersion:ACQUAINTANCE_TEXT_POLICY_VERSION,consentScope:'individual_introduction',
+   turns:[{role:'assistant',coachId:'mira',content:'Previous coach'},{role:'user',content:'New question',audioDigest:'hidden'},
+    {role:'assistant',coachId:'max',content:'Reply'},{role:'user',correctsAnswerId:'edited',content:'Private profile correction'}]}
+  await withMyCoachAcquaintance(config,owner,()=>({record:{schema:'hh-acquaintance-store-v1',encounter,sessions:[]}}),{write:true})
+  const introductions=await readMyCoachAcquaintanceChats(config,owner)
+  assert.doesNotMatch(JSON.stringify(introductions),/correction|hidden/)
+  const journal=projectCoachChatJournal([],null,introductions)
+  const groups=projectCoachChats([],[],['max','mira'],journal.groups)
+  const thread=projectCoachChatInbox(groups,[],[],{},'max',journal.records)[0]
+  assert.deepEqual(thread.messages.map(m=>m.text),['New question','Reply'])
+  assert.equal(thread.sessions[0].canResumeChat,undefined)
+  assert.equal(coachChatSessionHref('ru','max',thread.sessions[0]),'/ru/my-page#my-profile')
+  assert.deepEqual(await readMyCoachAcquaintanceChats(config,other),[])
+  await db.query('insert into app_private.client_ai_memory_settings values($1,false,false,false,1)',[ownerId])
+  assert.deepEqual(await readMyCoachAcquaintanceChats(config,owner),[])
 
  }finally{
   if(previousFlag===undefined)delete process.env.HH_PROTOCOL_REGISTRY_ENABLED

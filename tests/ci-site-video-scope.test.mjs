@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {needsFullSiteVideoBrowser,classifyExactSiteVideo,exactCoreBuildIdentity,exactCoreIdentityLog,verifiedCompletedCoreBuild,verifiedEquivalentPriorCoreBuild,verifiedCorePrebuildOwner} from '../scripts/ci-site-video-scope.mjs';
+import {needsFullSiteVideoBrowser,classifyExactSiteVideo,exactCoreBuildIdentity,exactCoreIdentityLog,verifiedCompletedCoreBuild,matchesCoreCoachingRuntime,waitForCompletedCoreBuild,verifiedEquivalentPriorCoreBuild,verifiedCorePrebuildOwner} from '../scripts/ci-site-video-scope.mjs';
 
 const one=filename=>[{filename,status:'modified'}];
 test('reviewed public-display changes can defer repeated Chromium and Redis E2E',()=>{
@@ -110,6 +110,15 @@ test('exact CI routing-only edits retain source tests without unrelated runtime 
 });
 
 
+test('pure snapshot and Services contract maintenance leaves real Site Video runtime untouched',()=>{
+ const files=['.github/workflows/hh-public-performance-audit.yml','scripts/ci-public-services-plan.mjs',
+  'tests/ci-public-services-plan.test.mjs','scripts/ci-site-video-scope.mjs',
+  'tests/ci-site-video-scope.test.mjs','tests/ci-workflow-globs.test.mjs'
+ ].map(filename=>({filename,status:'modified'}));
+ assert.equal(needsFullSiteVideoBrowser(files),false);
+ assert.equal(needsFullSiteVideoBrowser([...files,{filename:'next.config.ts',status:'modified'}]),true);
+});
+
 test('mixed #6418 CI-only owners do not allocate an unrelated Site Video browser build',()=>{
  const rows=["scripts/ci-site-video-scope.mjs","tests/ci-site-video-scope.test.mjs",".github/workflows/ia-v2.yml",".github/workflows/release-reaudit.yml","tests/ci-workflow-globs.test.mjs"].map(filename=>({filename,status:'modified'}));
  assert.equal(needsFullSiteVideoBrowser(rows),false);
@@ -165,6 +174,19 @@ test('reuse completed real Core build without waiting for its specialist-depende
  assert.deepEqual(verifiedCompletedCoreBuild(coreIdentity,mockCoreRead()),{runId:101,attempt:2,jobId:201});
  assert.equal(exactCoreIdentityLog(coreLog,coreIdentity,coreRun),true);
 });
+test('coaching suite reuse checks the exact hosted image and setup-node versions',()=>{
+ const runtime={imageVersion:'20261129.29.1',nodeVersion:'22.23.5',npmVersion:'10.9.9'};
+ const log=[
+  '##[group]Runner Image','Image: ubuntu-24.04','Version: 20261129.29.1','##[endgroup]',
+  '##[group]Environment details','node: v22.23.5','npm: 10.9.9','##[endgroup]',
+ ].map(line=>'2026-12-09T05:54:47.6897343Z '+line).join('\n');
+ assert.equal(matchesCoreCoachingRuntime(log,runtime),true);
+ assert.equal(matchesCoreCoachingRuntime(log.replace('ubuntu-24.04','ubuntu-26.04'),runtime),false);
+ for(const mismatch of [{imageVersion:'20261129.29.2'},{nodeVersion:'22.23.6'},{npmVersion:''}])
+   assert.equal(matchesCoreCoachingRuntime(log,{...runtime,...mismatch}),false);
+ assert.equal(matchesCoreCoachingRuntime(log.replace('##[group]Environment details',''),runtime),false);
+});
+
 test('reuse fails closed for queued, failed, skipped, wrong attempt, incomplete or unavailable evidence',()=>{
  for(const job of [{...coreJob,status:'in_progress'},{...coreJob,conclusion:'failure'},
    {...coreJob,steps:[coreJob.steps[1]]},{...coreJob,steps:[{...coreJob.steps[0],conclusion:'skipped'},coreJob.steps[1]]},
@@ -181,6 +203,48 @@ test('reuse fails closed for queued, failed, skipped, wrong attempt, incomplete 
  assert.equal(verifiedCompletedCoreBuild(coreIdentity,mockCoreRead({total:2})),null);
  assert.equal(verifiedCompletedCoreBuild(coreIdentity,()=>{throw Error('API unavailable')}),null);
 });
+const activeCoreJob={...coreJob,status:'in_progress',conclusion:null,
+ steps:[{...coreJob.steps[0],status:'in_progress',conclusion:null},coreJob.steps[1]]};
+
+test('video fallback waits for an active Core build and reuses only a verified checkout',async()=>{
+ for(const log of [coreLog,coreLog.replace(coreMerge,'d'.repeat(40))]){
+  let elapsed=0;
+  const result=await waitForCompletedCoreBuild(coreIdentity,()=>elapsed<60_000
+   ? mockCoreRead({job:activeCoreJob}) : mockCoreRead({log}),
+  {now:()=>elapsed,sleep:async ms=>{elapsed+=ms;}});
+  assert.equal(elapsed,60_000);
+  assert.deepEqual(result,log===coreLog?{runId:101,attempt:2,jobId:201}:null);
+ }
+});
+
+test('Core wait is bounded and missing, queued or failed evidence keeps the fallback',async()=>{
+ let elapsed=0;
+ const bounds=[];
+ const clock={now:()=>elapsed,sleep:async ms=>{elapsed+=ms;}};
+ assert.equal(await waitForCompletedCoreBuild(coreIdentity,deadline=>{
+  bounds.push(deadline);
+  return mockCoreRead({job:activeCoreJob});
+ },clock),null);
+ assert.deepEqual(bounds,[10_000,20_000,30_000,40_000,50_000,60_000,70_000,75_000]);
+ assert.equal(elapsed,70_000);
+ for(const read of [
+  mockCoreRead({job:{...activeCoreJob,status:'queued'}}),
+  mockCoreRead({job:{...coreJob,conclusion:'failure'}}),
+  mockCoreRead({job:{...activeCoreJob,steps:[{...coreJob.steps[0],status:'queued'},coreJob.steps[1]]}}),
+  mockCoreRead({total:2,job:activeCoreJob}),
+  ()=>{throw Error('API unavailable');},
+ ]){
+  elapsed=0;
+  assert.equal(await waitForCompletedCoreBuild(coreIdentity,()=>read,clock),null);
+  assert.equal(elapsed,0);
+ }
+ elapsed=0;
+ assert.equal(await waitForCompletedCoreBuild(coreIdentity,()=>elapsed===0
+  ? mockCoreRead({job:activeCoreJob})
+  : mockCoreRead({job:{...coreJob,conclusion:'failure'}}),clock),null);
+ assert.equal(elapsed,10_000);
+});
+
 test('workflow retains prebuild, independent build fallback and real browser coverage',()=>{
  const y=readFileSync(new URL('../.github/workflows/site-video-browser.yml',import.meta.url),'utf8');
  assert.match(y,/--core-plan/);
@@ -321,6 +385,7 @@ test('Core prebuild delegation requires exact event, reviewed protected policy, 
   throw Error('unexpected git '+args.join(' '));
  };
  assert.equal(verifiedCorePrebuildOwner(env,git()),true);
+ assert.equal(verifiedCorePrebuildOwner(env,git({policy:'9e0da24ec49147ad819be43ddb475921ba4b2e3c'})),true);
  for(const path of ['lib/app/session.js','app/api/app/my-coach/route.js','next.config.ts','middleware.ts','package.json'])
   assert.equal(verifiedCorePrebuildOwner(env,git({rows:['M',path]})),true,path);
  for(const path of ['docs/guide.md','public/images/example.png','tests/my-coach.test.mjs','lib/ci/specialist-aggregate.mjs','app/[locale]/about/page.tsx','components/app/messages-bottom-navigation.jsx'])

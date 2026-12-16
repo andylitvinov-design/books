@@ -1,4 +1,5 @@
 import test from 'node:test'
+import './coach-attuned-delivery.test.mjs'
 import assert from 'node:assert/strict'
 import {prepareSupervisorCandidate,validateSupervisorVerdict,reviewCoachCandidate,supervisorFieldCriterion,supervisorDirectorDisposition} from '../lib/coaching/coach-supervisor.mjs'
 import {coachQualityRubric,evaluateCoachQualityRubric} from '../lib/personal-coaching/coach-quality-rubric.mjs'

@@ -1064,6 +1064,24 @@ test('performance audit resolves Lighthouse once and retains all twelve matched 
   assert.ok(perf.includes('Restore production-owned scenario audio for build-required audits'));
 });
 
+test('Public Performance retains independent snapshots and a real fallback for unproven coaching tests',()=>{
+ const y=workflow('hh-public-performance-audit.yml');
+ const step=name=>y.split('- name: '+name)[1]?.split('\n      - name:')[0];
+ const owner=step('Resolve protected Core ownership');
+ assert.match(owner,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
+ assert.match(owner,/--prebuild-owner-proof/);
+ const regular=step('Actual Next production build and public document generation');
+ assert.match(regular,/tested_base == ''/);
+ assert.match(regular,/npm run build && node scripts\/build-public-html-snapshots\.mjs/);
+ const delegated=step('Build public documents while Core runs the identical coaching suite');
+ assert.match(delegated,/tested_base != ''/);
+ assert.match(delegated,/--prepare[\s\S]+npm --ignore-scripts run build[\s\S]+node scripts\/build-public-html-snapshots\.mjs/);
+ assert.match(step('Verify completed Core coaching evidence'),/--completed-core-proof/);
+ const fallback=step('Run deferred coaching tests locally');
+ assert.match(fallback,/steps\.coaching_core\.outputs\.verified != 'true'/);
+ assert.match(fallback,/git worktree add --detach[\s\S]+npm run test:coaching:release/);
+});
+
 test('Release re-audit retains browser, generated assets and real compilation when Core owns duplicate prebuild tests',()=>{
  const y=workflow('release-reaudit.yml');
  assert.match(y,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
@@ -1090,4 +1108,48 @@ test('IA deduplicates literal same-job test:app contracts only, keeping full fal
  assert.ok(body.includes("tests/app-auth-pkce.integration.mjs"));
  assert.ok(body.includes("tests/app-http-security.test.mjs"));
  assert.ok(body.includes("tests/admin-login-security.test.mjs"));
+});
+
+
+test('IA shallow checkout and specialist static media reuse are pinned and fail closed',()=>{
+  const ia=workflow('ia-v2.yml'), perf=workflow('hh-public-performance-audit.yml'), core=workflow('hh-pr-core-release.yml');
+  assert.ok(ia.includes('exact_base: ${{ steps.readiness.outputs.exact_base }}'));
+  assert.ok(ia.includes('echo \'exact_base=false\' >> "$GITHUB_OUTPUT"'));
+  assert.ok(ia.includes("needs.browser_preflight.outputs.exact_base == 'true') && 2 || 120"));
+  assert.ok(ia.includes('9e0da24ec49147ad819be43ddb475921ba4b2e3c'));
+  assert.ok(ia.includes("git('rev-parse','HEAD:.github/workflows/hh-pr-core-release.yml')!==core"));
+  assert.ok(ia.includes("git('rev-parse','HEAD:scripts/ci-quick-route.mjs')!==router"));
+  const key=core.split('\n').find(line=>line.includes('key: hh-core-static-media-v1-')).trim();
+  for(const s of [ia,perf]){
+    const restore=s.split('      - name: Restore protected public WAV and WebP cache (read-only)')[1].split('\n      - name:')[0];
+    assert.ok(restore.includes('actions/cache/restore@v4'));
+    assert.ok(restore.includes(key));
+    assert.ok(s.includes("HH_CI_STATIC_MEDIA_CACHE: '1'"));
+  }
+});
+
+
+test('Owner Telegram media CI isolates signed Ubuntu archives and defers draft-only work',()=>{
+ const y=workflow('hh-owner-telegram-video.yml');
+ const install=y.split('- name: Install FFmpeg and FFprobe on the existing runner for real media acceptance')[1]?.split('\n      - name:')[0];
+ assert.ok(install);
+ assert.match(y,/^    types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]$/m);
+ assert.match(y,/^  owner-video:\n    if: \$\{\{ github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false \}\}$/m);
+ assert.match(y,/^  workflow_dispatch:/m);
+ assert.match(install,/shell: bash/);
+ assert.match(install,/timeout-minutes: 5/);
+ assert.match(install,/set -euo pipefail/);
+ assert.match(install,/test -r "\$keyring"/);
+ assert.match(install,/keyring=\/usr\/share\/keyrings\/ubuntu-archive-keyring\.gpg/);
+ assert.equal((install.match(/deb \[signed-by=\$keyring\] https:\/\/(?:archive|security)\.ubuntu\.com\/ubuntu noble(?:-updates|-security)? /g)||[]).length,3);
+ for(const suite of ['noble','noble-updates','noble-security']) assert.ok(install.includes('/ubuntu '+suite+' main'),suite);
+ assert.match(install,/Dir::Etc::sourcelist=\$source_list/);
+ assert.match(install,/Dir::Etc::sourceparts=-/);
+ assert.match(install,/APT::Update::Error-Mode=any/);
+ assert.match(install,/sudo apt-get "\$\{apt_options\[@\]\}" update -qq/);
+ assert.match(install,/sudo apt-get "\$\{apt_options\[@\]\}" install -y -qq ffmpeg/);
+ assert.doesNotMatch(install,/trusted=yes|--allow-unauthenticated|AllowInsecureRepositories|packages\.microsoft\.com/);
+ assert.match(install,/ffmpeg -version >\/dev\/null\n\s+ffprobe -version >\/dev\/null/);
+ assert.doesNotMatch(y,/continue-on-error:\s*true/);
+ for(const retained of ['ci-ffmpeg-static','tests/dot-story-ffmpeg-integration.test.mjs','scripts/verify-telegram-owner-video-media.mjs','npm run build','scripts/ensure-owner-video-renderer.mjs --verify-trace']) assert.ok(y.includes(retained),retained);
 });

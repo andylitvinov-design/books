@@ -458,14 +458,15 @@ export function classifyPrState(pr, ctx, requireCurrentBase = false) {
 
 // A protected target advance can temporarily make GitHub mergeability null.
 // This helper is read-only, bounded, and never accepts an unproven target.
-export async function awaitPositiveMergeability(api, ctx, target, sleep = delay) {
+export async function awaitPositiveMergeability(api, ctx, target, sleep = delay, staleMerge = null) {
   for (const wait of [1000, 2000, 4000]) {
     await sleep(wait);
     const fresh = await api.pr(ctx.number);
     assertSame(fresh, ctx, false);
     if (await api.target() !== target) return null;
     if (fresh.mergeable === true) {
-      if (fresh.base.sha === target) return fresh;
+      if (staleMerge && fresh.merge_commit_sha === staleMerge) continue;
+      if (!staleMerge && fresh.base.sha === target) return fresh;
       // GitHub's PR base snapshot may lag even its own freshly computed
       // merge commit. Accept the exact two-parent merge proof, not a guess
       // from a stale snapshot. The final gate still checks full base impact.
@@ -492,17 +493,11 @@ export async function awaitPositiveMergeability(api, ctx, target, sleep = delay)
 }
 
 
-// P0: identical entire proposed merge trees prove there is no new code to test.
-// Keep the protected policy, security/schema and incomplete/ambiguous evidence strict.
-// The actual successful Core + Specialist jobs and final live-BASE bracket remain mandatory.
-export async function verifiedEquivalentProtectedMergeTree(api,ctx,live,target,compare,changedRows,testedMerge) {
+// A complete protected diff can justify refreshing GitHub mergeability.
+// Approval still requires identical trees and both exact merge parents.
+function canCompareProtectedMergeTrees(ctx,target,compare,changedRows,testedMerge) {
   const sha=x=>typeof x==='string'&&/^[0-9a-f]{40}$/.test(x);
-  if(![ctx?.head,ctx?.base,target,testedMerge,live?.merge_commit_sha].every(sha)||
-     target===ctx.base||live.merge_commit_sha===testedMerge||live.mergeable!==true||
-     live.mergeable_state==='dirty'||live.state!=='open'||live.draft||
-     live.number!==ctx.number||live.head?.sha!==ctx.head||
-     live.head?.repo?.full_name!==ctx.repo||live.base?.repo?.full_name!==ctx.repo||
-     live.base?.ref!=='codex/public-book-library'||typeof api?.commit!=='function'||
+  if(![ctx?.head,ctx?.base,target,testedMerge].every(sha)||target===ctx.base||
      compare?.status!=='ahead'||compare.base_commit?.sha!==ctx.base||
      compare.merge_base_commit?.sha!==ctx.base||compare.behind_by!==0||
      !Number.isSafeInteger(compare.ahead_by)||compare.ahead_by<1||compare.ahead_by>99||
@@ -531,6 +526,19 @@ export async function verifiedEquivalentProtectedMergeTree(api,ctx,live,target,c
       return false;
     seen.add(p);
   }
+  return true;
+}
+
+// Preserve the original successful Core and Specialist jobs. Only the live
+// checkout identity is revalidated, within the final protected-base bracket.
+export async function verifiedEquivalentProtectedMergeTree(api,ctx,live,target,compare,changedRows,testedMerge) {
+  const sha=x=>typeof x==='string'&&/^[0-9a-f]{40}$/.test(x);
+  if(!sha(live?.merge_commit_sha)||live.merge_commit_sha===testedMerge||
+     live.mergeable!==true||live.mergeable_state==='dirty'||live.state!=='open'||live.draft||
+     live.number!==ctx?.number||live.head?.sha!==ctx.head||
+     live.head?.repo?.full_name!==ctx.repo||live.base?.repo?.full_name!==ctx.repo||
+     live.base?.ref!=='codex/public-book-library'||typeof api?.commit!=='function'||
+     !canCompareProtectedMergeTrees(ctx,target,compare,changedRows,testedMerge))return false;
   try {
     const [oldMerge,newMerge]=await Promise.all([api.commit(testedMerge),api.commit(live.merge_commit_sha)]);
     const match=(c,id,b)=>c?.sha===id&&sha(c.tree?.sha)&&Array.isArray(c.parents)&&
@@ -1236,18 +1244,26 @@ export async function verify(api,ctx,files,options={}) {
         // Retry only a positive-only compatibility proof or independently
         // verified identical regular blobs. Differing overlaps and unproven
         // comparisons stay blocked. Null never authorizes reuse.
-        const positiveOnlyProof = allowMergeabilityRetry && live.mergeable === null &&
+        // GitHub can also report true while still serving the old synthetic
+        // merge commit. Refresh only when the complete protected diff is
+        // eligible for exact tree comparison, and require new merge parents.
+        const exactTreeCandidate = typeof api.commit === 'function' &&
+          canCompareProtectedMergeTrees(ctx,liveBaseSha,originalDiff,changedRows,files.testedMergeSha);
+        const staleMerge = exactTreeCandidate && live.mergeable === true &&
+          live.merge_commit_sha === files.testedMergeSha ? files.testedMergeSha : null;
+        const positiveOnlyProof = allowMergeabilityRetry &&
           typeof api.target === 'function' && maxWait > 0 &&
-          (overlapProof.identical.length>0 ||
+          (staleMerge || (live.mergeable === null && (overlapProof.identical.length>0 ||
+           exactTreeCandidate ||
            safeComposedIndependentAdvance(diff, ctx.base, liveBaseSha, changed) ||
            safeDetachedCiSourceAdvance(diff, ctx.base, liveBaseSha, changed) ||
            safeNonOverlappingProductAdvance(diff, ctx.base, liveBaseSha, changed, files) ||
            safeIsolatedFeatureAdvance(diff, ctx.base, liveBaseSha, changed, true) ||
            (changedRows.every(row => !row.previous_filename &&
              ['M','A','modified','added'].includes(row.status)) &&
-            safeUnrelatedPublicLeafAdvance(diff, ctx.base, liveBaseSha, changed)));
+            safeUnrelatedPublicLeafAdvance(diff, ctx.base, liveBaseSha, changed)))));
         if (positiveOnlyProof) {
-          const fresh = await awaitPositiveMergeability(api, ctx, liveBaseSha, sleep);
+          const fresh = await awaitPositiveMergeability(api, ctx, liveBaseSha, sleep, staleMerge);
           if (fresh) {
             console.log('CI_BASE_ADVANCE_MERGEABILITY_REFRESH: recovered positive GitHub mergeability without a new CI wave');
             return verifyCurrentBase(fresh, false);
