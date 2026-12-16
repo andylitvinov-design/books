@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {buildChatFollowUpRecord,projectCommittedChatFollowUps} from '../lib/app/coach-chat-follow-up-records.mjs'
+import {buildChatFollowUpRecord,projectCommittedChatFollowUps,resolveCoachChatFollowUpReply} from '../lib/app/coach-chat-follow-up-records.mjs'
 import {projectCoachChatInbox} from '../lib/app/coach-chat-inbox.mjs'
 import {planChatFollowUp,CHAT_FOLLOW_UP_DELAY_MS} from '../lib/coaching/scenario-modules/chat-follow-up.mjs'
 const sessionId='235973a7-9389-4c8a-a97b-45d2e54b7082',at=Date.parse('2026-12-10T12:00:00Z'),sentAt=at+CHAT_FOLLOW_UP_DELAY_MS
@@ -46,4 +46,28 @@ test('check-in enters canonical directory and thread, uses normal unread receipt
  assert.equal(thread.latestIncomingKey,record.key)
  assert.equal(projectCoachChatInbox([group],saved,[],{mira:[record.key]},'mira',null,[committed])[0].readStatus,'read')
  assert.equal(projectCoachChatInbox([group],saved,[],{},'mira')[0].messages.length,1)
+})
+
+test('a reply resolves the Chat scenario only from the verified owner, retained source and original active grant',()=>{
+ const accountId='3c3764b7-d89c-4eba-8f31-b7ff62315386',other='70f15ac8-c887-4de2-a743-dd2536bef7aa'
+ const sourceSession={accountId,id:sessionId,coachId:'mira',retained:true}
+ const grant={accountId,enabled:true,generation:3,enabledAt:at-1}
+ const delivery={...committed,accountId,grantGeneration:3}
+ const input={accountId,coachId:'mira',requestedMessageKey:record.key,now:sentAt+1,allowedIds,
+  delivery,grant,sourceSession,safetyHold:false}
+ const reply=resolveCoachChatFollowUpReply(input)
+ assert.equal(reply?.scenarioId,'chat')
+ assert.equal(reply?.locale,'ru')
+ assert.match(reply.instructions,/not Smart Start|not a new acquaintance/)
+ assert.match(reply.instructions,/Do not repeat it/)
+ assert.deepEqual(Object.keys(reply).sort(),['coachId','instructions','locale','release','scenarioId'].sort())
+ for(const patch of [
+  {coachId:'caesar'},{requestedMessageKey:'b'.repeat(64)},{now:sentAt-1},
+  {accountId:other},{allowedIds:['caesar']},{safetyHold:undefined},{safetyHold:true},
+  {sourceSession:{...sourceSession,accountId:other}},{sourceSession:{...sourceSession,retained:false}},
+  {sourceSession:{...sourceSession,coachId:'caesar'}},{grant:{...grant,enabled:false}},
+  {grant:{...grant,generation:4}},{grant:{...grant,enabledAt:at+1}},
+  {delivery:{...delivery,state:'pending'}},{delivery:{...delivery,text:'forged'}},
+  {delivery:{...delivery,accountId:other}},{delivery:null},
+ ])assert.equal(resolveCoachChatFollowUpReply({...input,...patch}),null)
 })
