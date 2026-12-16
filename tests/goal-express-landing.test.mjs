@@ -208,3 +208,14 @@ test('Egyptian landing uses the owner plan without changing the original photo c
  assert.match(ui,/data-egyptian-goal-phase/)
  assert.match(ui,/lesson.bonuses.map/)
 })
+
+test('Egyptian-only brochure downloads point to both real print PDFs',()=>{
+ const ui=read('components/goal-landing-sections.jsx')
+ assert.match(ui,/t.program&&<div[^>]*data-egyptian-program-downloads/)
+ assert.ok(ui.includes("'/reports/egyptian-goal-program/'+lang+'.pdf'"))
+ for(const locale of ['ru','en']){
+  const pdf=readFileSync(new URL('../public/reports/egyptian-goal-program/'+locale+'.pdf',import.meta.url))
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-')
+  assert.ok(pdf.length<600_000)
+ }
+})

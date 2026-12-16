@@ -32,6 +32,13 @@ export default function GoalLandingSections({locale='en',showHeading=true,stageS
  const t=guided?getPersonalGoalLanding(locale,tradition):getGoalLanding(locale)
  return <section className={styles.overview} data-goal-landing-overview data-goal-landing-tradition={guided?tradition:undefined} aria-label={t.heading}>
   {showHeading&&<header className={styles.sectionHeading}><h2>{t.heading}</h2><p>{t.subtitle}</p></header>}
+  {t.program&&<div className={styles.includes} data-egyptian-program-downloads>
+    <h3>{{ru:'Скачать программу (PDF)',en:'Download the program (PDF)',es:'Descargar el programa (PDF)'}[locale] || 'Download the program (PDF)'}</h3>
+    {(locale==='ru'?['ru','en']:['en','ru']).map(lang=><a key={lang} className={styles.stageStart}
+      href={'/reports/egyptian-goal-program/'+lang+'.pdf'} download={'egyptian-coaching-program-'+lang+'.pdf'} hrefLang={lang}>
+      {lang==='ru'?'Русский (PDF)':'English (PDF)'}
+    </a>)}
+  </div>}
   {t.lessons.map((lesson,index)=>{
    const Icon=icons[index]
    const channelPhotos=getGoalChannelPhotos(tradition,lesson.number)
