@@ -920,7 +920,10 @@ try {
       await expect(business.locator('[data-business-view-tab="details"]')).toHaveAttribute("aria-current","page");
       await expect(business.locator("[data-business-benefits],[data-business-booking-form]")).toHaveCount(0);
       await expect(business.locator("[data-business-format-hero] [data-business-report-pdf]")).toHaveAttribute("download", "");
-      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("href", "/reports/business-program/"+(locale==="ru"?"ru":"en")+".pdf");
+      const businessPdfLocale = locale === "ru" ? "ru" : "en";
+      const businessPdfHref = "/reports/business-program/"+businessPdfLocale+"-a4-20261215.pdf";
+      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("href", businessPdfHref);
+      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("hreflang", businessPdfLocale);
       await expect(business.locator("[data-business-report-pdf]")).toBeVisible();
       const businessReviews = business.locator("[data-business-testimonials]");
       await expect(businessReviews.locator("[data-business-testimonial]")).toHaveCount(6);
@@ -959,7 +962,7 @@ try {
         await expect(detail.locator('[data-business-detail-hero] img')).toHaveAttribute('loading','lazy');
         await expect(detail.locator('[data-business-day-outcome]')).toBeVisible();
         assert.ok((await detail.locator('[data-business-day-outcome] p').innerText()).trim().length>25);
-        await expect(detail.locator('[data-business-session-pdf]')).toHaveAttribute('href',await business.locator('[data-business-report-pdf]').getAttribute('href'));
+        await expect(detail.locator('[data-business-session-pdf]')).toHaveAttribute('href',businessPdfHref);
         await expect(detail.locator('[data-business-session-prev]')).toHaveAttribute('href',n>1?'#business-day-detail-'+(n-1):'#business-session-list');
         if(n<8)await expect(detail.locator('[data-business-session-next]')).toHaveAttribute('href','#business-day-detail-'+(n+1));
         else await expect(detail.locator('[data-business-session-final]')).toHaveAttribute("href","/"+locale+"/business?view=book");
