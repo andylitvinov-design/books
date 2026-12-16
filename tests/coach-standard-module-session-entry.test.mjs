@@ -190,3 +190,36 @@ test('a slow draft lookup keeps the module Chat gesture on the current portrait'
  }
  assert.equal(pending(standardScenarioTopic,null,true,'a',null,null,null,null,null,true,false,false),false)
 })
+
+test('a portrait Tarot tap without visible scoped disclosure lands on the actual voice entry, not silent text',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const body=gate.slice(gate.indexOf(' function selectModule('),gate.indexOf(' function startQuickFormat(')).trim()
+ const id='module_tarot_session_v1'
+ for(const opts of [
+  {trusted:true,visible:true,scope:id,want:'voice'},
+  {trusted:true,visible:false,scope:id,want:'route'},
+  {trusted:true,visible:true,scope:'module_dreams_lesson_1_v1',want:'route'},
+  {trusted:false,visible:true,scope:id,want:null}
+ ]){
+  const seen=[]
+  const invoke=runInNewContext('('+body+')',{
+   standardScenarioTopic,accountSaving:true,accountId:'synthetic',entryPending:false,gate:{busy:false},
+   resumeLookupReady:true,resumeBusy:false,resumeError:false,goalTopic:null,clarityDay:null,courseRunId:null,businessRunId:null,initialBusinessCourseId:null,
+   disclosedModuleId:opts.scope,document:{getElementById:()=>({})},standardVoiceNoticeVisible:()=>opts.visible,lang:'ru',personaId:'cleopatra',
+   chooseSession:(topic,options)=>{
+    assert.equal(topic,id)
+    assert.equal(options.autoEnterModule,true)
+    assert.equal(options.startVoice,true)
+    seen.push('voice')
+   },
+   coachSessionHref:(locale,persona)=>'/'+locale+'/coaching/sessions?coach='+persona,
+   goalCoachHref:(url,topic)=>url+'&goalCourse='+topic,
+   router:{push:url=>{
+    assert.equal(url,'/ru/coaching/sessions?coach=cleopatra&goalCourse='+id)
+    seen.push('route')
+   }},
+  })
+  invoke({id},opts.trusted)
+  assert.deepEqual(seen,opts.want?[opts.want]:[])
+ }
+})

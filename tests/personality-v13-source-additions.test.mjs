@@ -18,14 +18,16 @@ test('original forms match immutable seed and course slot',()=>{
   assert.equal(contentHash,'sha256:'+createHash('sha256').update(canonicalJSON(content)).digest('hex'))
   assert.deepEqual(getDefinitionById(d.id),d)
   assert.deepEqual(getAssessmentDefinition(d.key,'v1','en'),d)
-  if(d.key==='ipip-ipc-32'){
-   const pin=V14_LOCALIZED_PINS.ru[d.key]
+  const pin=V14_LOCALIZED_PINS.ru[d.key]
+  if(pin){
    const translated=getAssessmentDefinition(d.key,'v1','ru')
    assert.notEqual(translated.id,d.id)
    assert.equal(translated.instrumentLocale,'ru')
    assert.equal(translated.id,pin.id)
    assert.equal(translated.contentHash,pin.contentHash)
    assert.equal(translated.questions.length,d.questions.length)
+   assert.equal(translated.source.translationSourceDefinitionId,d.id)
+   assert.equal(translated.source.translationSourceContentHash,d.contentHash)
   }else assert.throws(()=>getAssessmentDefinition(d.key,'v1','ru'),/UNKNOWN_INSTRUMENT/)
   const slot=slots.find(s=>s.definitionKey===d.key)
   assert.equal(slot.pins[0].contentHash,contentHash)

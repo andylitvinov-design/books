@@ -44,7 +44,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
  const [snapshot,setSnapshot]=useState(null),[inlineRun,setInlineRun]=useState(null),[practiceLesson,setPracticeLesson]=useState(null)
  const state=snapshot?.id===initialState.id&&initialState.phase==='ready'?snapshot:initialState
  const t=copy[locale]||copy.en, ready=state.phase==='ready'&&Boolean(state.id)
- const entries=useMemo(()=>{if(!ready)return {};const en=buildExplorerEntries({locale:'en',audience:'account'});return {en,ru:v14LocalizedEntries(en,buildExplorerEntries({locale:'ru',audience:'account'}),'ru',state.localizedAssessmentIds,{selfDiscovery:true}),es:v14LocalizedEntries(en,buildExplorerEntries({locale:'es',audience:'account'}),'es',state.localizedAssessmentIds)}},[ready,state.localizedAssessmentIds])
+ const entries=useMemo(()=>{if(!ready)return {};const en=buildExplorerEntries({locale:'en',audience:'account',localizedAssessmentIds:state.localizedAssessmentIds});return {en,ru:v14LocalizedEntries(en,buildExplorerEntries({locale:'ru',audience:'account'}),'ru',state.localizedAssessmentIds,{selfDiscovery:true}),es:v14LocalizedEntries(en,buildExplorerEntries({locale:'es',audience:'account'}),'es',state.localizedAssessmentIds)}},[ready,state.localizedAssessmentIds])
  const x=progressCopy[locale]||progressCopy.en
  const [journal,setJournal]=useState({phase:'loading',entries:[]}),[retry,setRetry]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false)
  const active=useRef(null),pending=useRef(null),inFlight=useRef(false)
@@ -166,7 +166,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
      const course=confirmed?(progress.get(slot.slotId)?.measured||[]):[]
      const rows=v13OwnedHistory([slot],state.results,state.id,verifiedHistoryResult)
      const latest=Object.values(rows.reduce((out,r)=>{const k=r.instrumentLocale;if(!out[k]||Date.parse(r.measurementAt)>Date.parse(out[k].measurementAt))out[k]=r;return out},{}))
-     const external=confirmed&&hasExternalForm(slot)?externalRecords(journal.entries,slot.definitionKey):[]
+     const external=confirmed?externalRecords(journal.entries,slot.definitionKey):[]
      return [slot.slotId,{course,latest,external}]
     }))
     const testsWithResults=slots.filter(slot=>{const row=slotRows.get(slot.slotId);return row.latest.length||row.external.length}).length

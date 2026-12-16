@@ -340,6 +340,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const selectedPresentationFormat=explicitChoice?.sessionId||explicitChoice?.id||requestedFormat
  const {entry:quickEntry,session:quickSession}=resolveCoachPresentationFormat(quickEntries,selectedPresentationFormat)
  const smartStartSelected=quickEntry?.id===DEFAULT_COACH_PRESENTATION_FORMAT
+ const showSmartStartTeaser=smartStartAllowed&&!smartStartSelected&&!['express-relax','advanced-anti-stress'].includes(quickEntry?.id)
  const settingsMode=smartStartSelected?'balanced':expressIntent||program==='anti-stress'||['express-relax','advanced-anti-stress'].includes(quickEntry?.id)?'relax':program==='acquaintance'?'balanced':selectedTopic?coachSkillsModeForCourse(selectedTopic):['goal','clarity'].includes(program)?'money':'balanced'
  const guidedSelected=quickEntry?.execution==='local-authored-guidance'
  // These destinations check their own account and provider capabilities.
@@ -749,6 +750,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      return
    }
    if(courseRunId&&!entry.boundStart)return
+   // Read the scoped disclosure while the trusted interaction is still intact.
+   const standardVoiceTap=moduleTap&&options?.startVoice===true&&id===disclosedModuleId&&
+     standardVoiceNoticeVisible(document.getElementById(modularScenario?'hh-direct-module-voice':'hh-profile-live-voice-notice'))
    chosen.current=true
    topicDialog.current?.close()
    audioRun.current++
@@ -758,9 +762,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    // Only the current trusted tap after the visible provider disclosure can
    // consent to eligible voice. Restored navigation carries intent only.
    const started=onStart?.({kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options?.startVoice===true,
-     liveConsent:options?.startVoice===true&&readyForLive&&id===selectedTopic,...(moduleTap?{autoEnterModule:true,
-       standardVoiceTap:options.startVoice===true&&id===disclosedModuleId&&
-         standardVoiceNoticeVisible(document.getElementById(modularScenario?'hh-direct-module-voice':'hh-profile-live-voice-notice'))}:{})})
+     liveConsent:options?.startVoice===true&&readyForLive&&id===selectedTopic,...(moduleTap?{autoEnterModule:true,standardVoiceTap}:{})})
    if(started===false||started==='pending'){
      chosen.current=false
      if(started===false)setPrimaryNotice(gateError)
@@ -894,9 +896,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const practicePlay=<button type="button" className={styles.profilePlay} data-coach-practice-play disabled={!playerReady||!practice.track?.src} aria-label={practice.status==='playing'||practice.status==='loading'?feedText.pause:feedText.play} onClick={practice.toggle}>{practice.status==='playing'||practice.status==='loading'?<Pause size={35} fill="currentColor" aria-hidden="true"/>:<Play size={35} fill="currentColor" aria-hidden="true"/>}</button>
  function selectModule(session,trusted){
    if(!trusted||!standardScenarioTopic(session.id))return
-   // A current authenticated explicit choice skips the archived presentation.
-   // Guests and bound routes use the canonical exact entry URL.
-   if(accountSaving&&accountId&&!entryPending&&!gate.busy&&resumeLookupReady&&!resumeBusy&&!resumeError&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId){
+   // Skip the presentation only when this very tap can authorize voice.
+   // Otherwise the exact module route shows its own disclosure and voice control.
+   const disclosedVoice=session.id===disclosedModuleId&&standardVoiceNoticeVisible(document.getElementById('hh-profile-live-voice-notice'))
+   if(disclosedVoice&&accountSaving&&accountId&&!entryPending&&!gate.busy&&resumeLookupReady&&!resumeBusy&&!resumeError&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId){
      chooseSession(session.id,{autoEnterModule:true,startVoice:true});return
    }
    router.push(goalCoachHref(coachSessionHref(lang,personaId),session.id))
@@ -1012,7 +1015,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          {profilePresentation&&shareStatus&&<p className={styles.profileShareStatus} role="status">{shareStatus}</p>}
          <div className={styles.ctaArea} data-coach-greeting-cta-slot hidden={practiceMode} inert={practiceMode}>
            {quickLanding&&smartStartSelected&&writeOnly&&<button type="button" className={styles.approvedQuickButton} data-coach-profile-write disabled={entryPending||gate.busy||relaxBusy} onClick={()=>launchAcquaintance(false,true)}><MessageCircle size={21} aria-hidden="true"/><strong>{({ru:'Написать',en:'Text chat',es:'Escribir'})[lang]}</strong><ChevronRight size={19} aria-hidden="true"/></button>}
-           {smartStartAllowed&&!smartStartSelected&&(quickLanding||greetingStarted)&&<button type="button" className={styles.approvedQuickButton} style={{width:'100%',margin:'0 auto 7px'}} data-coach-smart-start disabled={nativeOwnerPending&&!accessError} onClick={event=>openSmartStart(event.nativeEvent.isTrusted)}><MessageCircle size={21} aria-hidden="true"/><strong>Smart Start · {SMART_START_DESCRIPTOR.subtitle[lang]}</strong><small>{({ru:'0 кр.',en:'0 cr',es:'0 cr'})[lang]}</small><ChevronRight size={19} aria-hidden="true"/></button>}
+           {showSmartStartTeaser&&(quickLanding||greetingStarted)&&<button type="button" className={styles.approvedQuickButton} style={{width:'100%',margin:'0 auto 7px'}} data-coach-smart-start disabled={nativeOwnerPending&&!accessError} onClick={event=>openSmartStart(event.nativeEvent.isTrusted)}><MessageCircle size={21} aria-hidden="true"/><strong>Smart Start · {SMART_START_DESCRIPTOR.subtitle[lang]}</strong><small>{({ru:'0 кр.',en:'0 cr',es:'0 cr'})[lang]}</small><ChevronRight size={19} aria-hidden="true"/></button>}
            {expressIntent&&<div className={styles.entryChoices} data-express-relax-entry>{practiceOnly&&accountSaving&&accountId?
              independentPracticeHref?<Link data-express-practice-entry className={styles.mainAction} href={independentPracticeHref} prefetch={false}>{({ru:'Голос недоступен · Открыть самостоятельную практику',en:'Voice unavailable · Open self-guided practice',es:'Voz no disponible · Abrir práctica individual'})[lang]} · 3 {lang==='ru'?'мин':'min'}</Link>:<p role="status">{actions.miniUnavailable}</p>
            :<button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{!accountId?({ru:'Войти и продолжить',en:'Sign in to continue',es:'Acceder para continuar'})[lang]:({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{!accountId&&!practiceOnly?({ru:'Формат зависит от доступа',en:'Format depends on access',es:'El formato depende del acceso'})[lang]:actions.minutes(relaxMinutes)}</small></span><ChevronRight size={23} aria-hidden="true"/></button>}</div>}

@@ -1,3 +1,7 @@
+import {K10_NSW_DEFINITIONS} from '../data/assessments/k10-nsw-four-weeks-v1.mjs'
+import {NATIVE_COURSE_COMPLETION_DEFINITIONS} from '../data/assessments/native-course-completion-v1.mjs'
+import {BRS_NATIVE_DEFINITIONS} from '../data/assessments/brs-native-v1.mjs'
+import {SELF_DISCOVERY_RU_COMPLETION_DEFINITIONS} from '../data/assessments/self-discovery-ru-completion-v1.mjs'
 import {CATALOG_RU_IDS} from '../data/assessments/catalog-ru-20261210.mjs'
 import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
 import {V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
@@ -42,7 +46,27 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   // Four new one-scale IPIP forms and a four-scale ONS form extend the old
   // 2574 source/language/response-case checks; the six NEО facets add 36 further checks.
   // Preserve the old source baseline and explicitly count each appended edition.
-  const localized = runnable.filter(def => V14_LOCALIZED_IDS.includes(def.id))
+  const releaseLocalized = [...BRS_NATIVE_DEFINITIONS.filter(def=>def.instrumentLocale!=='en'),...SELF_DISCOVERY_RU_COMPLETION_DEFINITIONS]
+  const releaseLocalizedIds = new Set(releaseLocalized.map(def=>def.id))
+  const localized = runnable.filter(def => V14_LOCALIZED_IDS.includes(def.id) && !releaseLocalizedIds.has(def.id))
+  const releaseLocalizedInReports = runnable.filter(def=>V14_LOCALIZED_IDS.includes(def.id)&&releaseLocalizedIds.has(def.id))
+  const dimensions = def=>def.scoring?.dimensions?.length ?? def.factors?.length ?? def.questions.length
+  assert.deepEqual(Object.fromEntries(releaseLocalizedInReports.map(def=>[def.key+':'+def.instrumentLocale,dimensions(def)])),{
+    'brs:ru':1,'brs:es':1,'k6:ru':1,'mspss:ru':4,'scs-sf:ru':1,'brief-maia-2:ru':8,
+  })
+  const newSource = [...BRS_NATIVE_DEFINITIONS.filter(def=>def.instrumentLocale==='en'),...NATIVE_COURSE_COMPLETION_DEFINITIONS]
+  const newSourceIds = new Set(newSource.map(def=>def.id))
+  const newSourceInReports = runnable.filter(def=>newSourceIds.has(def.id))
+  assert.equal(newSourceInReports.length,19)
+  assert.deepEqual(Object.fromEntries(newSourceInReports.map(def=>[def.key,dimensions(def)])),{
+    brs:1,'bscs-13':1,'csi-4':1,'ders-16':6,'flourishing-scale':1,'psy-flex-6':1,'pvq-21':10,swls:1,'three-item-loneliness':1,'vq-10':2,
+  })
+  const nswIds=new Set(K10_NSW_DEFINITIONS.map(def=>def.id))
+  const nswInReports=runnable.filter(def=>nswIds.has(def.id))
+  assert.deepEqual(nswInReports.map(def=>[def.instrumentLocale,dimensions(def)]).sort(),[['en',1],['ru',1]])
+  const tipiRu=runnable.filter(d=>d.key==='tipi-10'&&d.instrumentLocale==='ru')
+  assert.deepEqual(tipiRu.map(d=>[d.id,dimensions(d)]),[['78154a2c-4192-48d0-867e-02255baef3b6',5]])
+  const addedDimensions = [...releaseLocalizedInReports,...newSourceInReports,...nswInReports,...tipiRu].reduce((sum,def)=>sum+dimensions(def),0)
   assert.equal(localized.length, 50)
   const localizedDimensions = localized.reduce((sum, def) => sum + (def.scoring?.dimensions?.length ?? def.factors?.length ?? def.questions.length), 0)
   assert.equal(localizedDimensions, 72)
@@ -81,8 +105,8 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   const catalogRuDimensions=catalogRu.reduce((sum,def)=>sum+def.scoring.dimensions.length,0)
   assert.equal(catalogRu.length,26)
   assert.equal(catalogRuDimensions,55)
-  assert.equal(checked - (localizedDimensions+v16Dimensions+catalogRuDimensions) * 2 * 3, 2574 + (4 + 4 + 8 + 8 + 6 + 2 + 1) * 2 * 3)
-  assert.equal(checked, 3180+(3+30+55+1)*6)
+  assert.equal(checked - (addedDimensions+localizedDimensions+v16Dimensions+catalogRuDimensions) * 2 * 3, 2574 + (4 + 4 + 8 + 8 + 6 + 2 + 1) * 2 * 3)
+  assert.equal(checked - addedDimensions * 6, 3180+(3+30+55+1)*6)
 })
 
 test('semantic descriptions preserve independent construct detail for decimal means', () => {

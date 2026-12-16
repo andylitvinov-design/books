@@ -1,3 +1,4 @@
+import {assertCourseCompletionCatalog} from './helpers/assessment-course-completion-fixtures.mjs'
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -45,8 +46,12 @@ for(const f of fixtures){
   assert.deepEqual(d.answerScale,{min:1,max:5})
   assert.match(d.instructions,/Please read each statement carefully before answering/)
   assert.equal(d.instrumentLocale,'en')
-  assert.throws(()=>getAssessmentDefinition(f.key,'v1','ru'),/UNKNOWN_INSTRUMENT/)
-  assert.equal(ASSESSMENT_DEFINITIONS.filter(x=>x.key===f.key).length,1)
+  if(f.key==='scs-sf') {
+   assert.deepEqual(ASSESSMENT_DEFINITIONS.filter(x=>x.key===f.key).map(x=>x.instrumentLocale).sort(),['en','ru'])
+  } else {
+   assert.throws(()=>getAssessmentDefinition(f.key,'v1','ru'),/UNKNOWN_INSTRUMENT/)
+   assert.equal(ASSESSMENT_DEFINITIONS.filter(x=>x.key===f.key).length,1)
+  }
   assert.ok(d.source.permissionUrl.endsWith('#page=1') && d.source.scoringUrl.endsWith('#page=3'))
  })
  test(`${f.key}: independent keyed minima/maxima, uniform and mixed responses`,()=>{
@@ -104,8 +109,34 @@ for(const f of fixtures){
  })
 }
 
+test('Russian SCS-SF preserves the exact source and same one-scale key',()=>{
+ const f=fixtures[0],d=getAssessmentDefinition('scs-sf','v1','ru')
+ assert.equal(d.id,'290e47bd-7a0e-84bb-a5ef-92cf2e87faf6')
+ assert.equal(d.contentHash,'sha256:c4afd69beee73dc40cd13fd8aab7883b5f328192fdffa62df760465e59347f62')
+ const {contentHash,...body}=d
+ assert.equal('sha256:'+createHash('sha256').update(canonicalJSON(body)).digest('hex'),contentHash)
+ assert.equal(d.instrumentLocale,'ru')
+ assert.equal(d.source.translationSourceDefinitionId,f.id)
+ assert.equal(d.source.translationSourceContentHash,f.hash)
+ assert.equal(d.source.translationStatus,'hh-forward-translation-unvalidated')
+ assert.equal(d.questions.length,12)
+ assert.deepEqual(d.questions.map(q=>q.id),Object.keys(answers(f,Array(12).fill(3))))
+ assert.deepEqual(d.scoring.dimensions.map(s=>numbers(s.items)),f.groups)
+ assert.deepEqual(numbers(d.scoring.dimensions[0].reverseItems),[1,4,8,9,11,12])
+ const high=Array.from({length:12},(_,i)=>f.reverse.includes(i+1)?1:5)
+ assert.deepEqual(values(d,answers(f,high)),[5])
+ assert.deepEqual(values(d,answers(f,high.map(v=>6-v))),[1])
+ assert.deepEqual(values(d,answers(f,f.mixed)),[3.25])
+ const unregistered=buildExplorerEntries({locale:'ru',audience:'account',localizedAssessmentIds:[]})
+ const registered=buildExplorerEntries({locale:'ru',audience:'account',localizedAssessmentIds:[d.id]})
+ const guest=buildExplorerEntries({locale:'ru',audience:'guest',localizedAssessmentIds:[d.id]})
+ assert.equal(unregistered.find(e=>e.key===f.key)?.definition?.id,f.id)
+ assert.equal(registered.find(e=>e.key===f.key)?.definition?.id,d.id)
+ assert.equal(guest.find(e=>e.key===f.key)?.definition?.id,f.id)
+})
+
 test('two distinct professional instruments are selectable once in both languages/audiences and correct filters',()=>{
- assert.equal(MONITORING_CATALOG.filter(c=>c.startable).length,161)
+ assertCourseCompletionCatalog(MONITORING_CATALOG)
  for(const locale of ['en','ru'])for(const audience of ['guest','account']){
   const entries=buildExplorerEntries({locale,audience})
   for(const f of fixtures){

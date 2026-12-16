@@ -648,7 +648,7 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  assert.doesNotMatch(approved,/hh-smart-start-entry-notice|portraitNotice/)
  const smartGuide=read('components/my-coach-smart-guide.jsx')
  assert.doesNotMatch(smartGuide,/portraitNotice:/)
- assert.match(smartGuide,/<p id=\{notice\}>\{w\.voiceNotice\}<\/p>/)
+ assert.match(smartGuide,/!speaking&&<p id=\{notice\} className=\{styles\.callVoiceDisclosure\}>\{w\.voiceNotice\}<\/p>/)
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)
