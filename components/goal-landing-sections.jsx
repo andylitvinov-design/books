@@ -1,3 +1,4 @@
+import {Fragment} from 'react'
 import Link from 'next/link'
 import {Target,Flame,ClipboardList,Leaf,ShieldCheck,Compass,Rocket,Gem} from 'lucide-react'
 import {getGoalLanding,getPersonalGoalLanding} from '@/lib/goal-landing.mjs'
@@ -34,23 +35,28 @@ export default function GoalLandingSections({locale='en',showHeading=true,stageS
   {t.lessons.map((lesson,index)=>{
    const Icon=icons[index]
    const channelPhotos=getGoalChannelPhotos(tradition,lesson.number)
-   return <article key={lesson.id} id={stageStartHref ? 'goal-stage-description-' + lesson.sessionId : guided ? 'goal-tradition-session-'+lesson.number : undefined} className={styles.screen} data-goal-landing-screen={lesson.id} data-program-session={index+1} aria-label={t.week+' '+lesson.number+': '+(guided?(lesson.channel||lesson.supportTitle):lesson.title)}>
+   return <Fragment key={lesson.id}>
+    {t.program&&index%4===0&&<header className={styles.sectionHeading} data-egyptian-goal-phase={index/4+1}><h2>{lesson.phase}</h2></header>}
+    <article id={stageStartHref ? 'goal-stage-description-' + lesson.sessionId : guided ? 'goal-tradition-session-'+lesson.number : undefined} className={styles.screen} data-goal-landing-screen={lesson.id} data-program-session={index+1} aria-label={t.week+' '+lesson.number+': '+(t.program?lesson.title:guided?(lesson.channel||lesson.supportTitle):lesson.title)}>
     {channelPhotos.length ? <GoalChannelPhotos photos={channelPhotos} locale={locale}/> : <div className={styles.artwork} data-goal-art={lesson.id} aria-hidden="true"/>}
     <div className={styles.content}>
      <div className={styles.eyebrow}><span>{lesson.number}</span>{t.week} {lesson.number} / 8</div>
      <div className={styles.stageRail} aria-hidden="true">{t.lessons.map((item,i)=><span key={item.id} data-current={i===index}/>)}</div>
-     <h2 data-goal-session-channel={guided&&lesson.channel?tradition:undefined}><Icon size={26} aria-hidden="true"/>{guided?(lesson.channel||lesson.supportTitle):lesson.title}</h2>
-     <p className={styles.subtitle}>{guided?lesson.title+' · '+lesson.description:lesson.subtitle}</p>
-     {guided&&lesson.channelPurpose&&<div className={styles.result} data-goal-channel-description><strong>{lesson.channelLabel}</strong><p>{lesson.channelPurpose}</p></div>}
+     <h2 data-goal-session-channel={guided&&lesson.channel?tradition:undefined}><Icon size={26} aria-hidden="true"/>{t.program?lesson.title:guided?(lesson.channel||lesson.supportTitle):lesson.title}</h2>
+     <p className={styles.subtitle}>{t.program?lesson.description:guided?lesson.title+' · '+lesson.description:lesson.subtitle}</p>
+     {guided&&!t.program&&lesson.channelPurpose&&<div className={styles.result} data-goal-channel-description><strong>{lesson.channelLabel}</strong><p>{lesson.channelPurpose}</p></div>}
      {guided&&tradition==='talisman'&&<div className={styles.includes} data-goal-session-support={lesson.number}><h3>{lesson.bonusLabel}</h3><p>{lesson.bonus}</p><p>{lesson.supportPurpose}</p></div>}
-     <div className={styles.includes}><h3>{t.practice}</h3>
+     {t.program?<div className={styles.includes} data-egyptian-goal-session-support={lesson.number}>
+       <h3>{lesson.channel}</h3>
+       <ul>{lesson.bonuses.map((bonus,i)=><li key={bonus}><span aria-hidden="true">{i+1}</span>{bonus}</li>)}</ul>
+     </div>:<div className={styles.includes}><h3>{t.practice}</h3>
       <ul>{lesson.points.map((point,i)=><li key={point}><span aria-hidden="true">{i+1}</span>{point}</li>)}</ul>
-     </div>
+     </div>}
      <div className={styles.result}><strong>{t.result}</strong><p>{lesson.outcome}</p></div>
      {stageStartHref && <Link href={stageStartHref(lesson.number)} prefetch={false} className={styles.stageStart} data-goal-description-start={lesson.number}>{startLabel}</Link>}
     </div>
    </article>
-  })}
+  </Fragment>})}
  </section>
 }
 
