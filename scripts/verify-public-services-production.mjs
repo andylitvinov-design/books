@@ -920,7 +920,10 @@ try {
       await expect(business.locator('[data-business-view-tab="details"]')).toHaveAttribute("aria-current","page");
       await expect(business.locator("[data-business-benefits],[data-business-booking-form]")).toHaveCount(0);
       await expect(business.locator("[data-business-format-hero] [data-business-report-pdf]")).toHaveAttribute("download", "");
-      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("href", "/reports/business-program/"+(locale==="ru"?"ru":"en")+".pdf");
+      const businessPdfLocale = locale === "ru" ? "ru" : "en";
+      const businessPdfHref = "/reports/business-program/"+businessPdfLocale+"-a4-20261215.pdf";
+      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("href", businessPdfHref);
+      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("hreflang", businessPdfLocale);
       await expect(business.locator("[data-business-report-pdf]")).toBeVisible();
       const businessReviews = business.locator("[data-business-testimonials]");
       await expect(businessReviews.locator("[data-business-testimonial]")).toHaveCount(6);
@@ -959,7 +962,7 @@ try {
         await expect(detail.locator('[data-business-detail-hero] img')).toHaveAttribute('loading','lazy');
         await expect(detail.locator('[data-business-day-outcome]')).toBeVisible();
         assert.ok((await detail.locator('[data-business-day-outcome] p').innerText()).trim().length>25);
-        await expect(detail.locator('[data-business-session-pdf]')).toHaveAttribute('href',await business.locator('[data-business-report-pdf]').getAttribute('href'));
+        await expect(detail.locator('[data-business-session-pdf]')).toHaveAttribute('href',businessPdfHref);
         await expect(detail.locator('[data-business-session-prev]')).toHaveAttribute('href',n>1?'#business-day-detail-'+(n-1):'#business-session-list');
         if(n<8)await expect(detail.locator('[data-business-session-next]')).toHaveAttribute('href','#business-day-detail-'+(n+1));
         else await expect(detail.locator('[data-business-session-final]')).toHaveAttribute("href","/"+locale+"/business?view=book");
@@ -992,7 +995,17 @@ try {
       await expect(business.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(business.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(business.locator("[data-goal-step]")).toHaveCount(8);
-      await expect(business.locator("[data-personal-goal-tradition-tabs] a")).toHaveCount(3);
+      const scenarioTabs=business.locator("[data-personal-goal-tradition-tabs] a");
+      await expect(scenarioTabs).toHaveCount(7);
+      assert.deepEqual(await scenarioTabs.evaluateAll(nodes=>nodes.map(node=>node.dataset.personalGoalTradition)),["about","egyptian","spirit-kings","sephirotic","norse-runes","elegua","greek"]);
+      for(const id of ["spirit-kings","sephirotic","norse-runes","elegua"]){
+        await business.locator('[data-personal-goal-tradition="'+id+'"]').click();
+        await expect(business.locator('[data-personal-goal-tradition="'+id+'"]')).toHaveAttribute("aria-current","page");
+        await expect(business.locator('[data-goal-coaching-scenario="'+id+'"] h1')).toBeVisible();
+        await expect(business.locator("[data-goal-landing-screen],[data-program-request-trigger]")).toHaveCount(0);
+        await assertViewport(page,locale+"/personal-goal/"+id+"/"+width);
+      }
+      await business.locator('[data-personal-goal-tradition="about"]').click();
       await expect(business.locator('[data-author-approach="goal"]')).toBeVisible();
       assert.ok(await business.locator('[data-author-approach="goal"]').evaluate(el=>el.previousElementSibling?.hasAttribute("data-goal-program-landing")));
       await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
@@ -1018,6 +1031,11 @@ try {
         }
         const overview=business.locator('[data-goal-landing-tradition="'+tradition+'"]');
         await expect(overview).toBeVisible();
+        if(tradition==="egyptian"){
+          const intro=business.locator('[data-goal-coaching-scenario="egyptian"]');
+          await expect(intro).toBeVisible();
+          assert.ok(await intro.evaluate(node=>Boolean(node.compareDocumentPosition(document.querySelector("[data-goal-program-landing]"))&Node.DOCUMENT_POSITION_FOLLOWING)));
+        }
         const screens=overview.locator("[data-goal-landing-screen]");
         await expect(screens).toHaveCount(8);
         await expect(business.locator("[data-goal-step],[data-goal-compact-session]")).toHaveCount(0);

@@ -750,6 +750,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      return
    }
    if(courseRunId&&!entry.boundStart)return
+   // Read the scoped disclosure while the trusted interaction is still intact.
+   const standardVoiceTap=moduleTap&&options?.startVoice===true&&id===disclosedModuleId&&
+     standardVoiceNoticeVisible(document.getElementById(modularScenario?'hh-direct-module-voice':'hh-profile-live-voice-notice'))
    chosen.current=true
    topicDialog.current?.close()
    audioRun.current++
@@ -759,9 +762,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    // Only the current trusted tap after the visible provider disclosure can
    // consent to eligible voice. Restored navigation carries intent only.
    const started=onStart?.({kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options?.startVoice===true,
-     liveConsent:options?.startVoice===true&&readyForLive&&id===selectedTopic,...(moduleTap?{autoEnterModule:true,
-       standardVoiceTap:options.startVoice===true&&id===disclosedModuleId&&
-         standardVoiceNoticeVisible(document.getElementById(modularScenario?'hh-direct-module-voice':'hh-profile-live-voice-notice'))}:{})})
+     liveConsent:options?.startVoice===true&&readyForLive&&id===selectedTopic,...(moduleTap?{autoEnterModule:true,standardVoiceTap}:{})})
    if(started===false||started==='pending'){
      chosen.current=false
      if(started===false)setPrimaryNotice(gateError)
@@ -895,9 +896,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const practicePlay=<button type="button" className={styles.profilePlay} data-coach-practice-play disabled={!playerReady||!practice.track?.src} aria-label={practice.status==='playing'||practice.status==='loading'?feedText.pause:feedText.play} onClick={practice.toggle}>{practice.status==='playing'||practice.status==='loading'?<Pause size={35} fill="currentColor" aria-hidden="true"/>:<Play size={35} fill="currentColor" aria-hidden="true"/>}</button>
  function selectModule(session,trusted){
    if(!trusted||!standardScenarioTopic(session.id))return
-   // A current authenticated explicit choice skips the archived presentation.
-   // Guests and bound routes use the canonical exact entry URL.
-   if(accountSaving&&accountId&&!entryPending&&!gate.busy&&resumeLookupReady&&!resumeBusy&&!resumeError&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId){
+   // Skip the presentation only when this very tap can authorize voice.
+   // Otherwise the exact module route shows its own disclosure and voice control.
+   const disclosedVoice=session.id===disclosedModuleId&&standardVoiceNoticeVisible(document.getElementById('hh-profile-live-voice-notice'))
+   if(disclosedVoice&&accountSaving&&accountId&&!entryPending&&!gate.busy&&resumeLookupReady&&!resumeBusy&&!resumeError&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId){
      chooseSession(session.id,{autoEnterModule:true,startVoice:true});return
    }
    router.push(goalCoachHref(coachSessionHref(lang,personaId),session.id))

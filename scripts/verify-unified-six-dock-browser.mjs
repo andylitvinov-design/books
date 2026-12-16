@@ -1984,7 +1984,7 @@ try{
  await esPrograms.locator('[data-goal-profile-tab="business"]').click();
  const pdf=esPrograms.locator('[data-business-report-pdf]');
  await expect(pdf).toHaveText("Detalles: PDF (EN)");
- await expect(pdf).toHaveAttribute("href","/reports/business-program/en.pdf");
+ await expect(pdf).toHaveAttribute("href","/reports/business-program/en-a4-20261215.pdf");
  await expect(esPrograms.locator('[data-business-report-links]')).toHaveCount(0);
  await expect(esPrograms.locator('[data-my-page-courses]')).toHaveCount(0);
  results.push({journey:"Spanish public program discovery and Business PDF without private data",passed:true});

@@ -2882,6 +2882,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       if(earlyExit.completion&&choice==='results'){
         setProtocolOpen(true);setEarlyExit(null);return
       }
+      if(choice==='results'&&!earlyExit.completion&&!clarityCourseActive&&!clarityCourseDay(selectedCourseId)&&turnsRef.current.length>0){
+        // A deliberate early Results choice is review, not completion consent.
+        // Timed Clarity remains resumable and keeps its existing save fence.
+        endWithProtocol();setEarlyExit(null);return
+      }
       if(choice==='chat'&&!protocolOwnerReady)throw Error('CHAT_ACCOUNT_REQUIRED')
       if(earlyExit.completion?!['daybook','exit','chat'].includes(choice):!['switch','exit'].includes(choice))throw Error('INVALID_DESTINATION')
       // Leaving is not a review. Retain only the consented, acknowledged draft;
@@ -5224,7 +5229,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           </button>)}
         </div>
       </details>}
-    {earlyExit&&<MyCoachEarlyExit locale={lang} chatAvailable={protocolOwnerReady&&Boolean(protocolSaved||autoSaveEnabled&&turns.length>0)} seconds={earlyExit.seconds} completion={earlyExit.completion} reviewComplete={earlyExit.reviewComplete} claritySession={clarityCourseActive} verifiedTime={earlyExit.verifiedTime===true} crossCoach={courseGate?.step.crossCoach===true&&!courseGate.step.paused} saving={earlyExitBusy||protocolSaving} error={earlyExitError} privateSave={autoSaveEnabled&&protocolOwnerReady&&turns.length>0} saved={protocolSaved} locked={protocolSaveLocked&&!protocolSaved} onDismiss={dismissHangupMenu} onChoice={leaveEarlySession}/>}
+    {earlyExit&&<MyCoachEarlyExit locale={lang} chatAvailable={protocolOwnerReady&&Boolean(protocolSaved||autoSaveEnabled&&turns.length>0)} seconds={earlyExit.seconds} completion={earlyExit.completion} earlyReviewAvailable={!clarityCourseActive&&!clarityCourseDay(selectedCourseId)&&turns.length>0} reviewComplete={earlyExit.reviewComplete} claritySession={clarityCourseActive} verifiedTime={earlyExit.verifiedTime===true} crossCoach={courseGate?.step.crossCoach===true&&!courseGate.step.paused} saving={earlyExitBusy||protocolSaving} error={earlyExitError} privateSave={autoSaveEnabled&&protocolOwnerReady&&turns.length>0} saved={protocolSaved} locked={protocolSaveLocked&&!protocolSaved} onDismiss={dismissHangupMenu} onChoice={leaveEarlySession}/>}
     {protocolOpen&&<section className={styles.protocolOverlay} role="dialog" aria-modal="true" aria-label={keyInfoUi.finish} data-my-coach-protocol>
       <div className={styles.protocolCard}>
         <div className={styles.protocolHeading}><FileText size={22}/><div><h2>{({en:'Session Insight',ru:'Инсайт сессии',es:'Insight de sesión'})[lang]}</h2><p>{({en:'Session checkpoints and client statements',ru:'Контрольные точки и слова клиента',es:'Puntos de la sesión y palabras del cliente'})[lang]}</p></div></div>
