@@ -30,7 +30,8 @@ test('unknown or incomplete inventories are never presented as complete',()=>{
 test('next steps come from evidence, never from model guesses',()=>{
  assert.equal(recommendDeliveryNext({prState:'unknown'}),'inspect_again');
  assert.equal(recommendDeliveryNext({prState:'closed'}),'closed_without_merge');
- assert.equal(recommendDeliveryNext({prState:'open',ci:'failed'}),'repair_checks');
+ assert.equal(recommendDeliveryNext({prState:'open',ci:'failed'}),'inspect_failed_checks');
+ assert.equal(recommendDeliveryNext({prState:'open',ci:'failed',ciFailureKind:'workflow_incomplete'}),'review_ci_environment');
  assert.equal(recommendDeliveryNext({prState:'open',ci:'pending'}),'wait_checks');
  assert.equal(recommendDeliveryNext({prState:'open',ci:'passed'}),'review_protected_merge');
  assert.equal(recommendDeliveryNext({prState:'open',ci:'unknown'}),'check_ci_evidence');

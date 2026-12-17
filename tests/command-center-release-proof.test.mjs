@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {inspectCommandTaskDelivery,trustedCheckStatus,trustedDeploymentAncestry} from '../lib/command-center/release-proof.mjs';
+import {inspectCommandTaskDelivery,inspectTrustedChecks,trustedCheckStatus,trustedDeploymentAncestry} from '../lib/command-center/release-proof.mjs';
 const source='https://github.com/andylitvinov-design/books/pull/3800';
 const head='a'.repeat(40),merge='b'.repeat(40),serving='c'.repeat(40);
 const pr={html_url:source,number:3800,changed_files:2,state:'closed',merged_at:'2026-11-07T05:58:01Z',
@@ -110,4 +110,12 @@ test('release evidence copy does not confuse this server response with either pu
  assert.match(ui,/Публичные домены ещё не сверены/);
  assert.match(ui,/Public domains have not been verified/);
  assert.match(ui,/Aún no se han comprobado los dominios públicos/);
+});
+
+test('CI interruption and unclassified CI failure are not evidence of a source defect',()=>{
+ for(const [conclusion,failureKind] of [['startup_failure','workflow_incomplete'],
+   ['cancelled','workflow_incomplete'],['timed_out','workflow_incomplete'],['failure','failure_unclassified']]){
+  const rows=checks.check_runs.map((r,i)=>i===0?{...r,conclusion}:r);
+  assert.deepEqual(inspectTrustedChecks({total_count:3,check_runs:rows},head),{status:'failed',failureKind});
+ }
 });
