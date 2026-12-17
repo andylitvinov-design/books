@@ -8,6 +8,7 @@ import {ReikiJoinDialog} from './reiki-join-dialog'
 import MyCoachGeminiLive from './my-coach-gemini-live'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {appFetch} from '@/lib/app/client-fetch'
+import {withExpressAnalysisLoadDeadline} from '@/lib/coaching/express-analysis-load-deadline.mjs'
 import {createAnalysisJournalSaver,recoverAnalysisJournalOutbox} from '@/lib/coaching/express-analysis-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {ANALYSIS_SESSION_ID,ANALYSIS_COACHES,newAnalysisProtocol,analysisQuestionField,analysisAnswerField,analysisReviewProblems,analysisProtocolFields,provisionalAnalysisAnswers} from '@/lib/coaching/express-analysis-voice.mjs'
@@ -61,19 +62,24 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
   let local=true
   async function load(){
    try{
-    const identity=await appFetch('bootstrap?view=portrait',undefined,'GET',{signal:abort.signal})
-    const id=identity.account?.id
-    if(!id)throw Error('ACCOUNT_REQUIRED')
-    if(!local)return
-    setOwner(id)
-    if(!coach)return
-    await recoverAnalysisJournalOutbox({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal:abort.signal})
-    const previous=await findAnalysisIntake({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal:abort.signal,attemptId})
-    if(!local)return
-    setRestored(previous)
-    if(!voice)return
-    const capability=await appFetch('my-coach/express-analysis-live',undefined,'GET',{accountId:id,signal:abort.signal})
-    if(local)setReady(capability?.schema==='HH_EXPRESS_ANALYSIS_LIVE_V1'&&capability.ready===true)
+    const result=await withExpressAnalysisLoadDeadline(async signal=>{
+     const identity=await appFetch('bootstrap?view=portrait',undefined,'GET',{signal})
+     const id=identity.account?.id
+     if(!id)throw Error('ACCOUNT_REQUIRED')
+     if(!local||signal.aborted)return null
+     setOwner(id)
+     if(!coach)return null
+     const previousRead=async()=>{
+      await recoverAnalysisJournalOutbox({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal})
+      return findAnalysisIntake({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal,attemptId})
+     }
+     const [previous,capability]=await Promise.all([
+      previousRead(),
+      voice?appFetch('my-coach/express-analysis-live',undefined,'GET',{accountId:id,signal}):null,
+     ])
+     return {previous,ready:capability?.schema==='HH_EXPRESS_ANALYSIS_LIVE_V1'&&capability.ready===true}
+    },{signal:abort.signal})
+    if(local&&result){setRestored(result.previous);setReady(result.ready)}
    }catch(error){if(local&&error?.status!==401)setLoadError(true)}
    finally{if(local)setLoading(false)}
   }
@@ -193,7 +199,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  return <section className={styles.panel} data-express-analysis-voice lang={lang}>
   <header><h2>{copy.title} · {copy.duration}</h2><p>{({ru:'Диалог с вашим коучем. После разговора вы сами решаете, отправлять ли запрос на письменный анализ.',en:'Conversation with your coach. After the dialogue, you decide whether to request a written review.',es:'Conversación con tu coach. Después decides si deseas solicitar una revisión escrita.'})[lang]}</p><p>{t.note}</p></header>
   {!protocol&&persona&&<div className={styles.call} data-express-analysis-coach-preview><div className={styles.portrait}><MyCoachMotionMedia personaId={coach} context="session" phase="idle"/></div><strong>{localCoachText(persona.name,lang)||coach}</strong></div>}
-  {loading?<p role="status">{t.loading}</p>:!owner?<div><p>{t.login}</p><button type="button" disabled={loginGate.busy||!coach} onClick={()=>void loginGate.begin({id:ANALYSIS_SESSION_ID,locale:lang})}>{({ru:'Войти через Google',en:'Sign in with Google',es:'Acceder con Google'})[lang]}</button>{loginGate.error&&<p role="alert">{t.unavailable}</p>}{loginGate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={loginGate.busy} error={loginGate.error?t.unavailable:''} onGoogle={()=>void loginGate.signIn()} onDismiss={loginGate.dismiss}/>}</div>:!ready&&!protocol?<p role="status">{t.unavailable}</p>:null}
+  {loading?<p role="status">{t.loading}</p>:loadError?null:!owner?<div><p>{t.login}</p><button type="button" disabled={loginGate.busy||!coach} onClick={()=>void loginGate.begin({id:ANALYSIS_SESSION_ID,locale:lang})}>{({ru:'Войти через Google',en:'Sign in with Google',es:'Acceder con Google'})[lang]}</button>{loginGate.error&&<p role="alert">{t.unavailable}</p>}{loginGate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={loginGate.busy} error={loginGate.error?t.unavailable:''} onGoogle={()=>void loginGate.signIn()} onDismiss={loginGate.dismiss}/>}</div>:!ready&&!protocol?<p role="status">{t.unavailable}</p>:null}
   {loadError&&<div role="alert"><p>{t.unavailable}</p>{!snapshot&&<button type="button" onClick={()=>setLoadAttempt(n=>n+1)}>{t.retry}</button>}</div>}
   {!snapshot&&owner&&!loading&&restored?.protocol.status==='reviewed'&&<section className={styles.review} data-express-analysis-exact-report={restored.protocol.id}><p>{resumeCopy.checked}</p>{attemptId!==null&&<dl className={styles.protocolFields}>{analysisProtocolFields(restored.protocol).filter(item=>item.value).map(item=><div key={item.id}><dt>{expressAnalysisFieldLabel(COACHING_FIELDS.find(f=>f.id===item.id),lang)}</dt><dd>{item.value}</dd></div>)}</dl>}<button type="button" data-express-analysis-open-reviewed onClick={openSavedReview}>{resumeCopy.open}</button></section>}
   {!snapshot&&owner&&!loading&&restored?.protocol.status==='draft'&&<section className={styles.review}>

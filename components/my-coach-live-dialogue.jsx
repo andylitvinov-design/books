@@ -1063,6 +1063,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const canReplayCourseOpening=courseVoiceUnavailable&&!restoredDraft&&!privateTextOnly&&!turns.length
   const standardModuleVoiceUnavailable=Boolean(standardModule)&&!liveVoiceReady&&!acquaintanceEntry
   const moduleVoiceNotice=({ru:'Для этой сессии голосовой канал пока недоступен. Вы можете открыть протокол или продолжить текстом.',en:'Live audio is not available for this session yet. You can open the protocol or continue in text.',es:'El audio en directo aún no está disponible para esta sesión. Puedes abrir el protocolo o continuar por texto.'})[lang]
+  const standardEntryVoiceUnavailable=({ru:'Живой голос для этой сессии сейчас недоступен.',en:'Live voice is currently unavailable for this session.',es:'La voz en directo no está disponible para esta sesión.'})[lang]
   const standardModuleConsentNotice=({ru:'18+ · Play запускает неперсональную голосовую практику Gemini Free (возможное обучение моделей); не сообщайте личные или конфиденциальные сведения. Черновик сохраняется в личном кабинете, ответы проверяются отдельно.',en:'18+ · Play starts a nonpersonal Gemini Free voice practice (audio may be used for model training); do not share personal or confidential details. Drafts stay in your private account and answers are reviewed separately.',es:'18+ · Play inicia una práctica de voz no personal en Gemini Free (el audio puede usarse para entrenamiento); no compartas datos personales o confidenciales.'})[lang]
   const standardVoiceOffer=Boolean(entryAccess?.allowed===true&&geminiCapabilities.standard_module_live===true&&
     ['ru','en'].includes(conversationLang)&&lockedCoachSessionVoice(personaId,conversationLang)&&
@@ -3460,6 +3461,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     standardOutputRef.current=output
     return output
   }
+  function retryFreshRecovery(recovery){
+    if(!recovery||recovery.owner!==protocolOwnerRef.current||freshRecoveryAttempt.current)return
+    if(recovery.standardVoiceUnavailable&&!standardVoiceOffer){
+      // Retry only capability discovery. Keep the original session and do not
+      // start audio, repeat consent or automatically switch to a text provider.
+      setEngineAttempt(attempt=>attempt+1)
+      return
+    }
+    offerFreshSession(recovery.id,recovery.options)
+  }
   function closeFreshRecovery(){
     standardOutputRef.current?.cancel()
     freshRecoveryAttempt.current=null
@@ -3672,6 +3683,12 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       !boundCourseId&&!courseRunId&&!businessRunId&&!options.privateProfile&&!options.requireContinue&&Boolean(standardScenarioTopic(id))
     if(intent.smartStartNew===true&&!freshModule)return false
     if(freshRecoveryAttempt.current||resumeInFlight.current||(!freshOrdinary&&draftRecovery?.owner===owner))return false
+    // An explicit voice request must not proceed into a text-only recovery or
+    // manufacture a fresh protocol when this owner/locale has no voice offer.
+    if(intent.startVoice===true&&standardScenarioTopic(id)&&!standardVoiceOffer){
+      setFreshRecovery({owner,id,intent,options:{...options,intent},native:false,status:'error',standardVoiceUnavailable:true})
+      return false
+    }
     const businessBinding=businessRunId?resumeList?.businessBinding:null
     if(businessRunId&&(intent.kind!=='course'||id!==initialBusinessCourseId||resumeBusy||resumeError||
        resumeList?.owner!==owner||businessBinding?.runId!==businessRunId||businessBinding.courseSessionId!==id||
@@ -4078,9 +4095,12 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>
           </>}
           {freshRecovery.status==='error'&&<div role="alert">
-            <p>{freshRecovery.textConsentRequired?<>{({ru:'Для знакомства в чате нужно разрешить сохранение разговора в личном кабинете.',en:'This introduction requires permission to save the chat in your private account.',es:'Para esta presentación necesitas permitir que se guarde el chat en tu cuenta privada.'})[lang]} <Link href={'/'+lang+'/app/profile'}>{ui.profile}</Link></>:freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
+            <p>{freshRecovery.standardVoiceUnavailable?standardEntryVoiceUnavailable:freshRecovery.textConsentRequired?<>{({ru:'Для знакомства в чате нужно разрешить сохранение разговора в личном кабинете.',en:'This introduction requires permission to save the chat in your private account.',es:'Para esta presentación necesitas permitir que se guarde el chat en tu cuenta privada.'})[lang]} <Link href={'/'+lang+'/app/profile'}>{ui.profile}</Link></>:freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
               freshRecovery.voiceError?acquaintanceUnavailable:({ru:'Контекст изменился или недоступен.',en:'The context changed or is unavailable.',es:'El contexto cambió o no está disponible.'})[lang]}</p>
-            <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,freshRecovery.options)}>{({ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>
+            {freshRecovery.standardVoiceUnavailable&&standardVoiceOffer&&<p role="status">{({ru:'Голосовая связь снова доступна.',en:'Live voice is available again.',es:'La voz en directo vuelve a estar disponible.'})[lang]}</p>}
+            <button type="button" onClick={()=>retryFreshRecovery(freshRecovery)}>{(freshRecovery.standardVoiceUnavailable&&standardVoiceOffer?
+              {ru:'К запуску голосом',en:'Continue to voice setup',es:'Continuar a la preparación de voz'}:
+              {ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>
             {freshRecovery.native&&freshRecovery.voiceError&&<button type="button" onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
               {({ru:'Выбрать текстовый режим',en:'Choose text mode',es:'Elegir modo de texto'})[lang]}
             </button>}
