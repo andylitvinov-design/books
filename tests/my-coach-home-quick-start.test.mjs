@@ -50,9 +50,9 @@ test('bare root and a single language query get welcome; parameterized My Coach 
 });
 test('canonical My Coach retains the previously approved layout and route aliases',()=>{
   assert.doesNotMatch(read('app/[locale]/my-coach/page.jsx'),/HomeQuickStart/);
-  assert.match(read('app/page.tsx'),/<main><HomeQuickStart locale=\{locale\} \/><\/main>/);
+  assert.match(read('app/welcome/page.tsx'),/<main><HomeQuickStart locale=\{locale\} \/><\/main>/);
   const config=read('next.config.ts');
-  assert.ok(!config.includes('{ source: "/", destination:'));
+  assert.match(config,/beforeFiles: \[\{ source: "\/", destination: "\/welcome" \}\]/);
   for(const locale of ['ru','en','es'])assert.ok(config.includes('{ source: "/'+locale+'", destination: "/'+locale+'/my-coach"'));
   assert.doesNotMatch(read('components/home-quick-start.tsx'),/^["']use client["']/m);
 });

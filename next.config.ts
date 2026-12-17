@@ -202,6 +202,9 @@ const nextConfig: NextConfig = {
       })),
     ];
   },
+  async rewrites() {
+    return { beforeFiles: [{ source: "/", destination: "/welcome" }], afterFiles: [], fallback: [] };
+  },
   async redirects() {
     return [
       // Bare root is the new lightweight category chooser. The locale aliases
