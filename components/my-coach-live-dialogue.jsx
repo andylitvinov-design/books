@@ -3461,6 +3461,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     standardOutputRef.current=output
     return output
   }
+  function retryFreshRecovery(recovery){
+    if(!recovery||recovery.owner!==protocolOwnerRef.current||freshRecoveryAttempt.current)return
+    if(recovery.standardVoiceUnavailable&&!standardVoiceOffer){
+      // Retry only capability discovery. Keep the original session and do not
+      // start audio, repeat consent or automatically switch to a text provider.
+      setEngineAttempt(attempt=>attempt+1)
+      return
+    }
+    offerFreshSession(recovery.id,recovery.options)
+  }
   function closeFreshRecovery(){
     standardOutputRef.current?.cancel()
     freshRecoveryAttempt.current=null
@@ -4087,7 +4097,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           {freshRecovery.status==='error'&&<div role="alert">
             <p>{freshRecovery.standardVoiceUnavailable?standardEntryVoiceUnavailable:freshRecovery.textConsentRequired?<>{({ru:'Для знакомства в чате нужно разрешить сохранение разговора в личном кабинете.',en:'This introduction requires permission to save the chat in your private account.',es:'Para esta presentación necesitas permitir que se guarde el chat en tu cuenta privada.'})[lang]} <Link href={'/'+lang+'/app/profile'}>{ui.profile}</Link></>:freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
               freshRecovery.voiceError?acquaintanceUnavailable:({ru:'Контекст изменился или недоступен.',en:'The context changed or is unavailable.',es:'El contexto cambió o no está disponible.'})[lang]}</p>
-            <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,freshRecovery.options)}>{({ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>
+            {freshRecovery.standardVoiceUnavailable&&standardVoiceOffer&&<p role="status">{({ru:'Голосовая связь снова доступна.',en:'Live voice is available again.',es:'La voz en directo vuelve a estar disponible.'})[lang]}</p>}
+            <button type="button" onClick={()=>retryFreshRecovery(freshRecovery)}>{(freshRecovery.standardVoiceUnavailable&&standardVoiceOffer?
+              {ru:'К запуску голосом',en:'Continue to voice setup',es:'Continuar a la preparación de voz'}:
+              {ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>
             {freshRecovery.native&&freshRecovery.voiceError&&<button type="button" onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
               {({ru:'Выбрать текстовый режим',en:'Choose text mode',es:'Elegir modo de texto'})[lang]}
             </button>}

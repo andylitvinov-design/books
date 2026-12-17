@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
 import {withExpressAnalysisLoadDeadline as run} from '../lib/coaching/express-analysis-load-deadline.mjs'
 import {STANDARD_SCENARIO_TOPICS,standardScenarioTopic,canAutoEnterStandardScenario} from '../lib/coaching/standard-scenario-public.mjs'
 
@@ -283,4 +284,32 @@ test('all standard scenarios share the explicit no-voice preflight before protoc
  assert.match(panel,/withExpressAnalysisLoadDeadline\(async signal/)
  assert.match(panel,/await recoverAnalysisJournalOutbox[\s\S]*?return findAnalysisIntake/)
  assert.match(panel,/loadError\?null:!owner/)
+})
+const handler=host.match(/  function retryFreshRecovery\(recovery\)\{[\s\S]*?\n  }/)[0]
+const scope=(standardVoiceOffer=false)=>{
+  const observed=[]
+  const originalOptions=Object.freeze({intent:{accountId:'a',startVoice:true}})
+  const recovery={owner:'a',id:'tarot',options:originalOptions,standardVoiceUnavailable:true}
+  const context={protocolOwnerRef:{current:'a'},freshRecoveryAttempt:{current:null},standardVoiceOffer,
+    offerFreshSession:(...args)=>observed.push(['offer',...args]),setEngineAttempt:fn=>observed.push(['refresh',fn(3)])}
+  return {observed,recovery,context,retry:runInNewContext(handler+';retryFreshRecovery',context)}
+}
+test('unavailable refreshes discovery, without opening a session',()=>{
+ const x=scope();x.retry(x.recovery);assert.deepEqual(x.observed,[['refresh',4]])
+ assert.match(host,/\[protocolOwnerReady,greetingIdentityAttempt,engineAttempt\]/)
+})
+test('ready discovery remains inert until the user clicks and keeps exact options',()=>{
+ const x=scope(true);assert.deepEqual(x.observed,[]);x.retry(x.recovery)
+ assert.deepEqual(x.observed,[['offer','tarot',x.recovery.options]])
+ assert.match(host,/onClick=\{\(\)=>retryFreshRecovery\(freshRecovery\)\}/)
+})
+test('signed-out or switched owner and in-flight recovery do nothing',()=>{
+ const x=scope();x.context.protocolOwnerRef.current='b';x.retry(x.recovery)
+ x.context.protocolOwnerRef.current=null;x.retry(x.recovery)
+ x.context.protocolOwnerRef.current='a';x.context.freshRecoveryAttempt.current={};x.retry(x.recovery)
+ assert.deepEqual(x.observed,[])
+})
+test('ordinary recovery retry keeps its original path',()=>{
+ const x=scope();x.retry({...x.recovery,standardVoiceUnavailable:false})
+ assert.deepEqual(x.observed,[['offer','tarot',x.recovery.options]])
 })
