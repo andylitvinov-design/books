@@ -50,5 +50,5 @@ test('bound GitHub read proof may unblock audit-only work but never a release pr
  const edges=[{task_id:id(2),blocked_by_task_id:id(1)},{task_id:id(3),blocked_by_task_id:id(1)}];
  const r=await read(db(fixture(tasks,edges)));
  assert.deepEqual(r.ready,[{id:id(2),impact:0}]);
- assert.deepEqual(r.blocked,[{id:id(3),reason:'WAITING_DEPENDENCY_EVIDENCE',dependencies:[id(1)]}]);
+ assert.deepEqual(r.blocked,[{id:id(3),reason:'WAITING_DEPENDENCY_EVIDENCE',dependencies:[id(1)],dependencyRequirements:{[id(1)]:'live'}}]);
 });
