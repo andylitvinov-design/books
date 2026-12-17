@@ -32,3 +32,12 @@ test('unavailable graph is distinctly unknown; ordinary candidates are never an 
  assert(text.includes('&lt;script&gt;'));
  assert.doesNotMatch(text,/<script|<button|<form/);
 });
+
+test('prerequisites distinguish functional proof and verified output without an execution action',()=>{
+ const text=html({lang:'ru',tasks:[{id:'a',title:'Публикация'},{id:'b',title:'Аудит'}],preview:{status:'planned',
+  ready:[{id:'a',impact:2}],blocked:[{id:'c',reason:'WAITING_DEPENDENCY_EVIDENCE',dependencies:['a','b'],dependencyRequirements:{a:'live',b:'verified'}}]}});
+ assert.match(text,/Публикация · Нужна проверка работы на сайте/);
+ assert.match(text,/Аудит · Нужен проверенный результат/);
+ assert.match(text,/Зависящих задач: 2/);
+ assert.doesNotMatch(text,/<button|<form/);
+});
