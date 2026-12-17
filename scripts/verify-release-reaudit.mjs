@@ -1012,7 +1012,7 @@ async function exercise(engine, browserType, width) {
           // Leave discovery through its visible header wordmark, then use the
           // public About content link to preserve the cross-policy history test.
           await cspPage.evaluate(() => { window.__cspDocumentProbe = 'private-before-home'; });
-          const privateWordmark = cspPage.locator('.house-header--services .house-wordmark');
+          const privateWordmark = cspPage.locator('.house-header--services a[data-hh-site-brand="en"]');
           await expect(privateWordmark).toHaveCount(1);
           await expect(privateWordmark).toBeVisible();
           await expect(privateWordmark).toHaveAttribute('href', '/en/my-coach');

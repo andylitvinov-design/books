@@ -9,4 +9,4 @@
 .links a:hover{background:#e8eee3}
 @media (min-width:560px){.links{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
-.languages{display:flex;align-items:center;gap:14px;margin-top:8px;font-size:.82rem}.languages a{color:#355945;display:inline-flex;align-items:center;min-height:32px}.languages a[aria-current]{font-weight:700}.languages a:focus-visible{outline:2px solid #294a37;outline-offset:2px}
+.languages{display:flex;align-items:center;gap:14px;margin-top:8px;font-size:.82rem}.languages button{padding:0;border:0;background:none;font:inherit;cursor:pointer;text-decoration:underline;color:#355945;display:inline-flex;align-items:center;min-height:32px}.languages button[aria-current]{font-weight:700}.languages button:focus-visible{outline:2px solid #294a37;outline-offset:2px}

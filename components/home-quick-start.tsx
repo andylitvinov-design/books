@@ -34,11 +34,11 @@ export function HomeQuickStart({ locale }: { locale: PublicLocale }) {
           {links.map(({ id, href, label }) => <li key={id}><a href={href}>{label}</a></li>)}
         </ul>
       </nav>
-      <nav aria-label={nav.language} className={styles.languages}>
-        <a href="/" lang="en" aria-current={locale==="en"?"page":undefined}>English</a>
-        <a href="/?welcome=ru" lang="ru" aria-current={locale==="ru"?"page":undefined}>Русский</a>
-        <a href="/?welcome=es" lang="es" aria-current={locale==="es"?"page":undefined}>Español</a>
-      </nav>
+      <form aria-label={nav.language} className={styles.languages} action="/" method="get">
+        <button name="welcome" value="en" lang="en" aria-current={locale==="en"?"page":undefined}>English</button>
+        <button name="welcome" value="ru" lang="ru" aria-current={locale==="ru"?"page":undefined}>Русский</button>
+        <button name="welcome" value="es" lang="es" aria-current={locale==="es"?"page":undefined}>Español</button>
+      </form>
     </section>
   );
 }

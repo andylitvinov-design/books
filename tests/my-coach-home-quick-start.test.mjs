@@ -37,6 +37,8 @@ for(const locale of ['en','ru','es'])test('public welcome is scriptless and loca
   assert.ok(links.every(href=>href==='/'||href==='/?welcome=ru'||href==='/?welcome=es'||href.startsWith('/'+locale+'/')));
   for(const item of model.getSiteNavigation(locale).filter(x=>!['home','cabinet'].includes(x.id)))
     assert.ok(links.includes(item.href),'reuse canonical destination '+item.id);
+  assert.match(html,/<form[^>]+action="\/"[^>]+method="get"/);
+  for(const lang of ['en','ru','es'])assert.match(html,new RegExp('<button(?=[^>]*name="welcome")(?=[^>]*value="'+lang+'")[^>]*>'));
   assert.doesNotMatch(html,/<(?:script|iframe|video|img)\b/);
 });
 
