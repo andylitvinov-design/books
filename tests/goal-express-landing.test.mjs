@@ -109,12 +109,12 @@ test('Personal Goal About, Greek and Egyptian keep canonical sessions and isolat
   for(const offer of [greek,egyptian])assert.equal(new Set(offer.lessons.map(x=>x.channelPurpose)).size,8)
   assert.ok([...greek.lessons,...egyptian.lessons].every(x=>x.channelPurpose?.trim()))
   assert.ok(about.lessons.every(x=>x.channelPurpose===null))
-  assert.deepEqual(egyptian.package.map(([count])=>count),['8','8','4'])
+  assert.deepEqual(egyptian.package.map(([count])=>count),[8])
   assert.equal(getPersonalGoalLanding(locale,'invalid').tradition,'about')
  }
  const greek=getPersonalGoalLanding('ru','greek'),egyptian=getPersonalGoalLanding('ru','egyptian')
  for(const [i,n] of ['Гермеса','Диониса, Эроса и Пана','Ареса и Артемиды','Афины','Деметры','Посейдона','Зевса','Аполлона / Афродиты'].entries())assert.ok(greek.lessons[i].channel.includes(n))
- assert.ok(egyptian.lessons[2].channel.includes('Мина и Тефнут'))
+ assert.ok(egyptian.lessons[1].channel.includes('Мина')&&egyptian.lessons[2].channel.includes('Осириса'))
  const page=read('app/[locale]/business/page.tsx')
  assert.ok(page.includes('data-personal-goal-tradition-tabs'))
  assert.ok(page.includes('goalTradition={tradition}'))
@@ -145,7 +145,7 @@ test('Personal Goal tradition and talisman tabs have eight standalone full scree
 
 test('Personal Goal channel galleries map exactly to all deity groups and real local photos',async()=>{
  const {GOAL_CHANNEL_PHOTOS,getGoalChannelPhotos,goalChannelPhotoPath,goalChannelPhotoSource,goalChannelPhotoLicense}=await import('../lib/goal-channel-photos.mjs')
- const expected={greek:[['hermes'],['dionysus-eros','pan'],['ares','artemis'],['athena'],['demeter'],['poseidon'],['zeus'],['apollo','aphrodite']],egyptian:[['isis'],['osiris'],['min','tefnut'],['maat'],['hathor'],['amun-ra'],['horus'],['thoth']]}
+ const expected={greek:[['hermes'],['dionysus-eros','pan'],['ares','artemis'],['athena'],['demeter'],['poseidon'],['zeus'],['apollo','aphrodite']],egyptian:[['isis'],['min','tefnut'],['osiris'],['maat'],['hathor'],['amun-ra'],['horus'],['thoth']]}
  const ids=[]
  for(const tradition of ['greek','egyptian']){
   assert.deepEqual(GOAL_CHANNEL_PHOTOS[tradition].map(group=>group.map(p=>p.id)),expected[tradition])
@@ -180,7 +180,7 @@ test('five Goal Coaching scenario introductions are complete, ordered and locali
  for(const locale of ['en','ru','es']){
   assert.ok(GOAL_COACHING_FRAMING[locale].trim())
   for(const entry of GOAL_COACHING_SCENARIOS){
-   assert.equal(entry[locale].length,4)
+   assert.equal(entry[locale].length,entry.id==='egyptian'?5:4)
    assert.ok(entry[locale].every(value=>typeof value==='string' && value.trim()))
   }
   assert.equal(new Set(GOAL_COACHING_SCENARIOS.map(item=>item[locale][0])).size,5)
@@ -189,4 +189,33 @@ test('five Goal Coaching scenario introductions are complete, ordered and locali
  assert.match(page,/aria-current=\{activeTradition===item.id/)
  assert.ok(page.indexOf('data-goal-coaching-scenario')<page.indexOf('<StandalonePersonalGoalProgram locale='))
  assert.match(page,/\(!scenario \|\| scenario.id==="egyptian"\) && <StandalonePersonalGoalProgram/)
+})
+
+test('Egyptian landing uses the owner plan without changing the original photo collection or session identities',async()=>{
+ const {getGoalChannelPhotos}=await import('../lib/goal-channel-photos.mjs')
+ const ru=getPersonalGoalLanding('ru','egyptian')
+ assert.deepEqual(ru.lessons.map(x=>x.title),['Выбор цели','Импульс роста','Снятие ступора','Программа перемен','Личная уникальность','Масштаб явления','Достижение победы','Новые горизонты'])
+ assert.deepEqual([...new Set(ru.lessons.map(x=>x.phase))],['Часть А. Активация','Часть Б. Достижение'])
+ assert.equal(getGoalChannelPhotos('egyptian',2)[0].id,'min')
+ assert.equal(getGoalChannelPhotos('egyptian',3)[0].id,'osiris')
+ for(const lang of ['ru','en','es']){
+  const t=getPersonalGoalLanding(lang,'egyptian')
+  assert.ok(t.notice.length>100)
+  assert.deepEqual(t.lessons.map(x=>x.bonuses.length),[1,2,2,2,2,2,2,2])
+  assert.deepEqual(t.lessons.map(x=>x.sessionId),getGoalLanding(lang).lessons.map(x=>x.sessionId))
+ }
+ const ui=read('components/goal-landing-sections.jsx')
+ assert.match(ui,/data-egyptian-goal-phase/)
+ assert.match(ui,/lesson.bonuses.map/)
+})
+
+test('Egyptian-only brochure downloads point to both real print PDFs',()=>{
+ const ui=read('components/goal-landing-sections.jsx')
+ assert.match(ui,/t.program&&<div[^>]*data-egyptian-program-downloads/)
+ assert.ok(ui.includes("'/reports/egyptian-goal-program/'+lang+'.pdf'"))
+ for(const locale of ['ru','en']){
+  const pdf=readFileSync(new URL('../public/reports/egyptian-goal-program/'+locale+'.pdf',import.meta.url))
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-')
+  assert.ok(pdf.length<600_000)
+ }
 })

@@ -17,8 +17,8 @@ test('Quick form displays every question on one scrollable page in account and g
     assert.match(ui, /quickMinutes/)
     assert.match(ui, /guidedMinutes/)
   }
-  assert.match(account, /className="hh-quick-question"/)
-  assert.match(guest, /className="cabinet-quick-question"/)
+  assert.match(account, /<fieldset[^>]*className="hh-quick-question hh-test-question-card"[^>]*>\s*<legend/)
+  assert.match(guest, /<fieldset[^>]*className="cabinet-quick-question hh-test-question-card"[^>]*>\s*<legend/)
   assert.match(account, /<RunnerAnswerChoices/)
   assert.match(guest, /<GuestAnswerChoices/)
 })
@@ -28,7 +28,7 @@ test('Guided mode presents one compact question with an explicit next action', (
   const guest = read('components/app/cabinet-landing.jsx')
   assert.match(account, /mode === 'quick' \? \([\s\S]*?\) : question \? \(/)
   assert.match(account, /mode === 'guided'[\s\S]*?onClick=\{next\}/)
-  assert.match(guest, /\) : \(\s*<div className="cabinet-guided-question">/)
+  assert.match(guest, /\) : \(\s*<fieldset className="cabinet-guided-question hh-test-question-card hh-test-question-card--guided"[^>]*>\s*<legend/)
   assert.match(guest, /mode === 'guided'[\s\S]*?onClick=\{next\}/)
 })
 

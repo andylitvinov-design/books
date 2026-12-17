@@ -34,3 +34,7 @@
 .root .chatRow:focus-within{border-color:#b79042}
 @media(hover:hover){.root .chatRow:hover{border-color:#ccb17c}.root .chatCall:hover{background:#e8f4e9}}
 @media(max-width:355px){.root .chatRow{padding:3px 6px}.root .chatLink{gap:7px}.root .chatPortrait{width:46px;height:46px}.root .chatTop{display:grid;gap:2px;grid-template-columns:minmax(0,1fr)}.root .chatTop strong{white-space:normal;overflow-wrap:anywhere;font-size:16px}.root .chatTop time{font-size:10px}}
+
+.chatTabBar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px}.chatTabBar .tabs{min-width:0}.chatTabBar .tabs button{min-width:0;overflow-wrap:anywhere}
+
+.orderCount{display:inline-block;margin-inline-start:4px;font-size:10px;font-variant-numeric:tabular-nums}.tabs button{padding-inline:4px}
