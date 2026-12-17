@@ -62,6 +62,14 @@ export async function POST(request){
        status:routed.retry?503:200,headers:PRIVATE_HEADERS
      })
    }
+   // Explicit owner /task intake must durably save before returning 200.
+   // On an uncommitted error the outer catch gives Telegram a retryable 503.
+   if(ownerRoute?.durableTask===true){
+     const routed=await receiveOwnerTelegramRouterWebhook(config,update)
+     if(routed.handled)return NextResponse.json({ok:!routed.retry},{
+       status:routed.retry?503:200,headers:PRIVATE_HEADERS
+     })
+   }
    if(ownerRoute){
      after(async()=>{
        try{
