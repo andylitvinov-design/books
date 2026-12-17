@@ -8,14 +8,14 @@ const copy = {
   es: { heading: "¿Qué necesitas hoy?", welcome: "Elige una sección para empezar.", mysteries: "Misterios", artifacts: "Artefactos", mytube: "Vídeos" },
 } as const;
 
-// Server-rendered navigation before the catalog. Plain links remain usable
+// Server-rendered navigation on the root entry. Plain links remain usable
 // when JavaScript or a deployment-specific chunk is unavailable.
 export function HomeQuickStart({ locale }: { locale: PublicLocale }) {
   const t = copy[locale];
   const nav = navigationCopy[locale];
   const prefix = "/" + locale;
   const links = [
-    { id:"my-coach", label:nav["my-coach"], href:"#my-coach-heading" },
+    { id:"my-coach", label:nav["my-coach"], href:prefix + "/my-coach" },
     { id:"tests", label:nav.tests, href:prefix + "/tests" },
     { id:"practice", label:nav.practice, href:prefix + "/practice" },
     { id:"services", label:nav.services, href:prefix + "/services" },
@@ -27,12 +27,17 @@ export function HomeQuickStart({ locale }: { locale: PublicLocale }) {
   return (
     <section className={styles.welcome} lang={locale} aria-labelledby="home-quick-start-title" data-home-quick-start>
       <p className={styles.brand}>Holistic House</p>
-      <h2 id="home-quick-start-title">{t.heading}</h2>
+      <h1 id="home-quick-start-title">{t.heading}</h1>
       <p className={styles.prompt}>{t.welcome}</p>
       <nav aria-label={t.heading}>
         <ul className={styles.links}>
           {links.map(({ id, href, label }) => <li key={id}><a href={href}>{label}</a></li>)}
         </ul>
+      </nav>
+      <nav aria-label={nav.language} className={styles.languages}>
+        <a href="/" lang="en" aria-current={locale==="en"?"page":undefined}>English</a>
+        <a href="/?welcome=ru" lang="ru" aria-current={locale==="ru"?"page":undefined}>Русский</a>
+        <a href="/?welcome=es" lang="es" aria-current={locale==="es"?"page":undefined}>Español</a>
       </nav>
     </section>
   );

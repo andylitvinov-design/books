@@ -14,7 +14,7 @@ export function HolisticHouseBrand({
   workHomeMarker?: boolean;
   dark?: boolean;
 }) {
-  const href = locale === "en" ? "/" : `/${locale}`;
+  const href = `/${locale}/my-coach`;
   const homeLabel = {
     en: "Holistic House — home",
     ru: "Holistic House — главная",

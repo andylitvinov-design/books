@@ -1,6 +1,6 @@
 .welcome{margin:0 auto;padding:clamp(16px,4vw,30px);max-width:48rem;color:#243c32;background:#f7f3e9;border-bottom:1px solid #dbd6c8}
 .brand{color:#355945;font-size:.77rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:0 0 .4rem}
-.welcome h2{margin:0;font-size:clamp(1.3rem,4.8vw,2rem);line-height:1.15}
+.welcome h1{margin:0;font-size:clamp(1.3rem,4.8vw,2rem);line-height:1.15}
 .prompt{margin:.4rem 0 .85rem;font-size:.91rem}
 .links{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .links li{display:flex;min-width:0}
@@ -8,3 +8,5 @@
 .links a:focus-visible{outline:2px solid #294a37;outline-offset:2px}
 .links a:hover{background:#e8eee3}
 @media (min-width:560px){.links{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.languages{display:flex;align-items:center;gap:14px;margin-top:8px;font-size:.82rem}.languages a{color:#355945;display:inline-flex;align-items:center;min-height:32px}.languages a[aria-current]{font-weight:700}.languages a:focus-visible{outline:2px solid #294a37;outline-offset:2px}
