@@ -305,6 +305,7 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
    tab==='tasks'?<section className={styles.section}><div className={styles.heading}><h1>{t.tasks}</h1><span>{snapshot?.partial?tasks.length+'+':snapshot?.brief?.total??tasks.length}</span></div>
      <div className={styles.filters}>{[['all',t.all],['active',t.active],['blocked',t.blocked]].map(([value,label])=>
        <button type="button" key={value} onClick={()=>setFilter(value)} className={filter===value?styles.selectedFilter:''}>{label}</button>)}</div>
+     <p><Link className={styles.github} href="/admin/command-center?view=dependencies" prefetch={false}>{lang==='ru'?'Зависимости задач':lang==='es'?'Dependencias de tareas':'Task dependencies'} ↗</Link></p>
      <CommandCenterBatch key={filter} lang={lang} tasks={visibleTasks} projects={projects}
       available={available} enabled={enabled} busy={busy}
       onRun={taskIds=>send('run_selected_safe',{taskIds})}
