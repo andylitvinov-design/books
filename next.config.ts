@@ -202,13 +202,15 @@ const nextConfig: NextConfig = {
       })),
     ];
   },
+  async rewrites() {
+    return { beforeFiles: [{ source: "/", destination: "/welcome" }], afterFiles: [], fallback: [] };
+  },
   async redirects() {
     return [
-      // Owner-approved entry: reuse the existing localized My Coach page.
-      // Redirect before rendering the retired Home (including legacy full=1).
+      // Bare root is the new lightweight category chooser. The locale aliases
+      // still point to the approved localized My Coach experience.
       { source: "/", has: [{ type: "query", key: "lang", value: "ru" }], destination: "/ru/my-coach", permanent: false },
       { source: "/", has: [{ type: "query", key: "lang", value: "es" }], destination: "/es/my-coach", permanent: false },
-      { source: "/", destination: "/en/my-coach", permanent: false },
       { source: "/en", has: [{ type: "query", key: "lang", value: "ru" }], destination: "/ru/my-coach", permanent: false },
       { source: "/en", has: [{ type: "query", key: "lang", value: "es" }], destination: "/es/my-coach", permanent: false },
       { source: "/en", destination: "/en/my-coach", permanent: false },
