@@ -144,6 +144,18 @@ jobs:
         uses: ./.github/actions/ci-ffmpeg-static
         with:
           stage: materialize
+      - name: Prepare pinned Lighthouse for existing mobile audits
+        if: >-
+          steps.snapshot_scope.outputs.source_only != 'true' &&
+          (
+            (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true') ||
+            (steps.snapshot_scope.outputs.changed == 'true' && steps.snapshot_scope.outputs.critical_css == 'true')
+          )
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/hh-lighthouse-tools" --no-package-lock --no-audit --no-fund lighthouse@13.6.0
+          lighthouse="$RUNNER_TEMP/hh-lighthouse-tools/node_modules/.bin/lighthouse"
+          test "$("$lighthouse" --version)" = '13.6.0'
       - name: Check full production build of Draft performance PR
         if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') && steps.snapshot_scope.outputs.critical_css != 'true' }}
         run: |
@@ -266,10 +278,8 @@ jobs:
           fi
           export CHROME_PATH
           "$CHROME_PATH" --version
-          # Resolve/install the exact same Lighthouse CLI once, not via npx
-          # on each of the twelve matched measurements. Preserve same-runner
+          # Reuse the single pinned CLI installation. Preserve same-runner
           # sequential comparisons so browser load does not bias the result.
-          npm install --prefix "$RUNNER_TEMP/hh-lighthouse-tools" --no-package-lock --no-audit --no-fund lighthouse@13.6.0
           lighthouse="$RUNNER_TEMP/hh-lighthouse-tools/node_modules/.bin/lighthouse"
           test "$("$lighthouse" --version)" = '13.6.0'
           for pass in 1 2; do
@@ -427,6 +437,42 @@ jobs:
           grep -iEq '^x-hh-public-html:[[:space:]]*build-static-v1[[:space:]]*$' /tmp/hh-static-response.headers || { tail -60 /tmp/hh-static-server.log; exit 1; }
           kill -0 "$pid" 2>/dev/null || { tail -60 /tmp/hh-static-server.log; exit 1; }
           node scripts/verify-public-html-snapshot-local.mjs
+          # The existing snapshot server and installed Chromium also own two
+          # candidate-only Lighthouse runs. No BASE build or retry is added.
+          if [[ "$HH_VERIFY_CRITICAL_CSS" == true ]]; then
+            lighthouse="$RUNNER_TEMP/hh-lighthouse-tools/node_modules/.bin/lighthouse"
+            test "$("$lighthouse" --version)" = '13.6.0'
+            CHROME_PATH="$(node --input-type=module <<'JS'
+          import { pathToFileURL } from 'node:url';
+          const { chromium } = await import(pathToFileURL(process.env.HH_SNAPSHOT_PLAYWRIGHT).href);
+          console.log(chromium.executablePath());
+          JS
+            )"
+            export CHROME_PATH
+            test -x "$CHROME_PATH"
+            evidence="artifacts/my-coach-lighthouse"
+            mkdir -p "$evidence"
+            lighthouse_failed=0
+            for pass in 1 2; do
+              if timeout 135s "$lighthouse" "$HH_SNAPSHOT_SMOKE_URL/en/my-coach" \
+                --quiet --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu" \
+                --only-categories=performance --form-factor=mobile --throttling-method=simulate \
+                --throttling.rttMs=150 --throttling.throughputKbps=1638.4 --throttling.cpuSlowdownMultiplier=4 \
+                --output=json --output=html --save-assets --output-path="$evidence/en-my-coach-$pass" \
+                >"$evidence/en-my-coach-$pass.cli.log" 2>&1; then
+                lighthouse_exit=0
+              else
+                lighthouse_exit=$?
+                lighthouse_failed=1
+              fi
+              printf '%s\n' "$lighthouse_exit" > "$evidence/en-my-coach-$pass.exit-code"
+              cat "$evidence/en-my-coach-$pass.cli.log"
+            done
+            # The reporter writes acceptance.json before returning a failure,
+            # including CLI diagnostics when Lighthouse produced no report.
+            node scripts/report-home-mobile-compare.mjs --my-coach "$evidence"
+            test "$lighthouse_failed" -eq 0
+          fi
       - name: Verify completed Core coaching evidence
         id: coaching_core
         if: steps.coaching_owner.outputs.tested_base != ''
@@ -469,7 +515,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hh-my-coach-css-parity-${{ github.run_id }}
-          path: artifacts/my-coach-css/*
+          path: |
+            artifacts/my-coach-css/*
+            artifacts/my-coach-lighthouse/*
           if-no-files-found: ignore
           retention-days: 7
       - name: Measure public TTFB and HTML/RSC size (no login, no private routes)

@@ -6,7 +6,7 @@ import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {coachVisualClip,normalizeCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachNaturalTake,coachNaturalVideoPath,coachVideoPosterPath} from '@/lib/coaching/coach-natural-motion.mjs'
 import styles from './my-coach-motion-media.module.css'
-import {observeDirectoryMedia,publicHeroPoster} from '@/lib/public-coach-directory-media.mjs'
+import {hasDirectoryArtwork,observeDirectoryMedia,publicHeroPoster,schedulePublicHeroMotionAfterPaint} from '@/lib/public-coach-directory-media.mjs'
 import SamirMotionVideos from './samir-motion-videos'
 import {samirMotionTake} from '@/lib/coaching/samir-motion.mjs'
 import {releasedReactionMedia,protectedCoachPresence,isCoachPresentationContext,coachPresentationOpening,releasedCoachPresentationLoop} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
@@ -31,7 +31,10 @@ const MEDIA_ROOT='/images/holistic-house/my-coach-motion/'
 export default function MyCoachMotionMedia({personaId,phase='idle',context='card',className='',scene,reactionIntent,emotionRelease=null,presentationLoop=false,pilotActivated=true,deferDirectoryPoster=false,deferHiddenHeroMedia=false}){
   const containerRef=useRef(null)
   const videoRef=useRef(null)
-  const deferPoster=context==='card'&&deferDirectoryPoster
+  const moduleMotion=coachModuleMotionMedia(personaId)
+  const moduleStatic=coachModuleStaticMedia(personaId)
+  // A symbol is already renderable without a network request or an observer.
+  const deferPoster=context==='card'&&deferDirectoryPoster&&hasDirectoryArtwork(moduleStatic,moduleMotion)
   const [directoryRequested,setDirectoryRequested]=useState(false)
   const requestPoster=!deferPoster||directoryRequested
   useEffect(()=>{
@@ -39,6 +42,8 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     return observeDirectoryMedia(containerRef.current,()=>setDirectoryRequested(true))
   },[deferPoster,directoryRequested])
   const [motionAllowed,setMotionAllowed]=useState(false)
+  const deferPassiveHero=context==='hero'&&deferHiddenHeroMedia&&!pilotActivated
+  const [publicHeroPaintReady,setPublicHeroPaintReady]=useState(false)
   const [inViewport,setInViewport]=useState(false)
   const [pageVisible,setPageVisible]=useState(true)
   const [videoReady,setVideoReady]=useState(false)
@@ -51,8 +56,6 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const [sessionCamera,setSessionCamera]=useState(null)
   const supported=PUBLIC_COACH_PERSONA_IDS.includes(personaId)
   const isGenie=personaId==='genie'
-  const moduleMotion=coachModuleMotionMedia(personaId)
-  const moduleStatic=coachModuleStaticMedia(personaId)
   const isModuleMotion=Boolean(moduleMotion)
   const greetingLoop=coachGreetingLoop(personaId,context)
   const hasVideo=VIDEO_PERSONAS.has(personaId)||isModuleMotion||Boolean(greetingLoop)
@@ -192,8 +195,13 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   },[personaId,supported,sessionContext,context,requestPoster])
   useEffect(()=>{setVideoReady(false)},[mediaIdentity,personaId])
   useEffect(()=>{setOpeningDone(null);setReturnDone(null);setUnavailableCamera(null)},[personaId,presentationActive])
+  useEffect(()=>{
+    if(!deferPassiveHero||publicHeroPaintReady||!motionAllowed||!inViewport)return
+    return schedulePublicHeroMotionAfterPaint(window,document,()=>setPublicHeroPaintReady(true))
+  },[deferPassiveHero,publicHeroPaintReady,motionAllowed,inViewport])
   const reserveActive=sessionContext&&!protectedHold&&Boolean(sessionReserve)&&(!released||unavailableCamera===personaId+':'+cameraGroup)
   const shouldPlay=requestPoster&&supported&&hasVideo&&motionAllowed&&(sessionContext||inViewport)&&pageVisible&&
+    (!deferPassiveHero||publicHeroPaintReady)&&
     (isModuleMotion?Boolean(src):presentationActive?Boolean(opening||presentation):sessionContext?Boolean(released||reserveActive):(!protectedHold&&(isGenie||Boolean(src))))
   useEffect(()=>{
     if(!isModuleMotion&&(presentationActive||sessionContext))return

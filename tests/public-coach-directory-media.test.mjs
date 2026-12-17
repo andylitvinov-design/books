@@ -206,14 +206,27 @@ test('goal entry stays lightweight, preserves all canonical IDs and exact public
  const goalSource=read('lib/coaching/goal-entry-link.mjs');
  const standardSource=read('lib/coaching/standard-scenario-public.mjs');
  const indexSource=read('lib/coaching/scenario-modules/public-index.mjs');
- assert.deepEqual(importPaths(goalSource),['./standard-scenario-public.mjs']);
+ const navigationSource=read('lib/coaching/scenario-modules/interactive-navigation-index.mjs');
+ assert.deepEqual(importPaths(goalSource),['./scenario-modules/interactive-navigation-index.mjs','./standard-scenario-public.mjs']);
+ assert.deepEqual(importPaths(navigationSource),[]);
  assert.deepEqual(importPaths(standardSource),['./scenario-modules/public-index.mjs']);
  assert.deepEqual(importPaths(indexSource),[]);
- for(const source of [goalSource,standardSource,indexSource]){
+ for(const source of [goalSource,standardSource,indexSource,navigationSource]){
   assert.doesNotMatch(source,/\bimport\s*\(|\brequire\s*\(|\bexport\s+(?:\*|\{[^}]*\})\s+from\b/);
-  assert.doesNotMatch(source,/from ['"][^'"]*(?:coach-program-topics|coach-initial-prompt|session-director|server-only|scenario-modules\/private-index)[^'"]*['"]/);
+  assert.doesNotMatch(source,/from ['"][^'"]*(?:coach-program-topics|coach-initial-prompt|session-director|server-only|scenario-module-catalog|interactive-guided-index|scenario-modules\/private-index)[^'"]*['"]/);
  }
  const {STANDARD_SCENARIO_TOPICS}=await import('../lib/coaching/standard-scenario-public.mjs');
+ const {INTERACTIVE_GUIDED_PUBLIC_IDS}=await import('../lib/coaching/scenario-modules/interactive-navigation-index.mjs');
+ const {scenarioModuleIds}=await import('../lib/coaching/scenario-module-catalog.mjs');
+ assert.deepEqual(INTERACTIVE_GUIDED_PUBLIC_IDS,scenarioModuleIds);
+ for(const id of INTERACTIVE_GUIDED_PUBLIC_IDS){
+  assert.equal(legacy.goalTopicById(id)?.id,id);
+  for(const locale of ['en','ru','es']){
+   const route='/'+locale+'/coaching/sessions?coach=mira';
+   assert.equal(entry.goalCoachHref(route,id),route+'&goalCourse='+id);
+   assert.equal(entry.goalCoachHref(route+'&courseRunId=old',id),route+'&courseRunId=old');
+  }
+ }
  for(const topic of STANDARD_SCENARIO_TOPICS){
   assert.equal(legacy.goalTopicById(topic.id)?.id,topic.id);
   for(const locale of ['en','ru','es']){

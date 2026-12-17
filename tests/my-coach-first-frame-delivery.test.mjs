@@ -86,7 +86,12 @@ test('dynamic and cached mobile entry use the same Mira background preload',asyn
  assert.ok(catalog.includes(`const sharedBackdrop=selected.id==='mira'&&stillImage==='${poster}'`));
  assert.ok(catalog.includes("loading={sharedBackdrop?'eager':'lazy'}"));
  assert.ok(catalog.includes(`selected.id==='mira' && <link rel="preload" as="image" href="${poster}" media="(max-width: 540px)" fetchPriority="high"`));
- assert.ok(route.includes(`<${poster}>; rel=preload; as="image"; fetchpriority="high"; media="(max-width: 540px)"`));
+ // The header arrives before viewport metadata. Only the exact Mira opening
+ // gets the additional unconditional hint. The local browser gate checks both.
+ const original='/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp';
+ const first=`hints.unshift('<${poster}>; rel=preload; as="image"; fetchpriority="high"')`;
+ assert.ok(route.includes(`if(src==='${original}'){\n    ${first}`));
+ assert.equal(route.split(poster).length-1,1);
 });
 
 test('both editorial placements defer offscreen portraits and keep no-script images',async()=>{

@@ -129,7 +129,7 @@ test('Telegram CRM leads are visible under Requests from the existing owner inbo
 })
 test('Messages uses the approved seven-destination central Chats and side Tests dock; legacy five-dock stays unmounted',()=>{
   const page=read('app/[locale]/app/messages/page.tsx')
-  const layout=read('app/layout.tsx')
+  const shell=read('components/site-shell.tsx')
   const dock=read('components/unified-mobile-dock.tsx')
   const css=read('app/unified-mobile-dock.css')
   const oldNav=read('components/app/messages-bottom-navigation.jsx')
@@ -137,7 +137,7 @@ test('Messages uses the approved seven-destination central Chats and side Tests 
   // The obsolete five-item component may remain for legacy paths, but it is
   // not mounted on the canonical Messenger route in addition to the global dock.
   assert.doesNotMatch(page,/MessagesBottomNavigation/)
-  assert.match(layout,/<UnifiedMobileDock initialLocale=\{lang\}\s*\/>/)
+  assert.match(shell,/<UnifiedMobileDock initialLocale=\{lang\}\s*\/>/)
   assert.match(dock,/data-hh-unified-dock/)
   assert.match(dock,/UNIFIED_DOCK_IDS\.map/)
   assert.match(dock,/<Link href=\{href\}/)

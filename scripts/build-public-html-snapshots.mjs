@@ -6,7 +6,7 @@ import {resolve} from 'node:path';
 import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {PUBLIC_DOCUMENTS,snapshotFileName,SNAPSHOT_SOURCE} from '../lib/public-html-snapshot-policy.mjs';
-import {securePublicSnapshot} from '../lib/public-html-snapshot-build.mjs';
+import {securePublicSnapshot,assertPublicSnapshotBudget} from '../lib/public-html-snapshot-build.mjs';
 import {encodePublicSnapshot} from '../lib/public-html-snapshot-encoding.mjs';
 import {assertPublicMyCoachFirstFrame,optimizePublicHomeCss,extractCriticalSheet} from '../lib/public-home-css-delivery.mjs';
 
@@ -55,7 +55,9 @@ if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
             extract:args=>extractCriticalSheet({...args,Beasties}),
             onBudgetFallback:bytes=>console.warn('Critical CSS budget miss; keeping original stylesheets:',item.path,bytes)});
         }
-        const snapshot=encodePublicSnapshot(await securePublicSnapshot({html,csp,item,staticDir}));
+        const secured=await securePublicSnapshot({html,csp,item,staticDir});
+        assertPublicSnapshotBudget(secured,item);
+        const snapshot=encodePublicSnapshot(secured);
         if(heroSrc)snapshot.heroSrc=heroSrc;
         snapshots.push([resolve(dir,snapshotFileName(item)),snapshot]);
       }

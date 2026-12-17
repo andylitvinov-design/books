@@ -7,9 +7,17 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 
 test("root defers CSS-heavy sitewide enquiry controls and preserves the original route filter", () => {
   const layout = read("app/layout.tsx");
+  const shell = read("components/site-shell.tsx");
   const wrapper = read("components/sitewide-lead-capture-deferred.tsx");
-  assert.match(layout, /<SitewideLeadCaptureDeferred \/>/);
+  assert.match(layout, /import \{ SiteShell \} from "@\/components\/site-shell"/);
+  assert.match(layout, /<SiteShell initialPathname=\{initialPathname\} locale=\{lang\} nonce=\{nonce\} privateAnalysis=\{privateAnalysis\}>\{children\}<\/SiteShell>/);
+  assert.match(shell, /import \{ SitewideLeadCaptureDeferred \} from "@\/components\/sitewide-lead-capture-deferred"/);
+  assert.equal((shell.match(/<SitewideLeadCaptureDeferred\b/g) || []).length, 1);
+  assert.match(shell, /<SitewideLeadCaptureDeferred \/>/);
+  assert.doesNotMatch(layout, /<SitewideLeadCaptureDeferred\b/);
   assert.doesNotMatch(layout, /<SitewideLeadCapture \/>/);
+  assert.doesNotMatch(shell, /<SitewideLeadCapture\b/);
+  assert.doesNotMatch(layout + "\n" + shell, /\bimport\s+(?:[^;\n]+\s+from\s+)?["'](?:@\/components\/|\.\/)sitewide-lead-capture["']/);
   // The import remains deferred until an eligible route mounts on the client.
   // Its rejection must be handled instead of escaping React.lazy on WebKit.
   assert.match(wrapper, /useEffect\(\(\) => \{/);

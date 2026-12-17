@@ -10,7 +10,8 @@ import Link from 'next/link'
 import {coachProfileHref,coachPresentationHref,coachPresentationFormatForSource} from '@/lib/coaching/coach-profile-navigation.mjs'
 import dynamic from 'next/dynamic'
 import { StaticPortrait } from '@/components/static-portrait'
-import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, BarChart3 } from 'lucide-react'
+import { BookOpen, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, BarChart3 } from 'lucide-react'
+import {ArrowRight,Heart,Sparkles,MyCoachCatalogIconDefs} from './my-coach-catalog-icons'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
@@ -460,6 +461,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const toggleFavorite=id=>void preferences.write({action:'set-favorite',personaId:id,selected:!favorites.includes(id)})
   const preferenceCopy=({en:{loading:'Checking saved choices…',saving:'Saving choices…',error:'Could not confirm your saved choices.',retry:'Retry',conflict:'Choices changed in another tab or device.'},ru:{loading:'Проверяем сохранённый выбор…',saving:'Сохраняем выбор…',error:'Не удалось подтвердить сохранение выбора.',retry:'Повторить',conflict:'Выбор изменился в другой вкладке или на другом устройстве.'},es:{loading:'Comprobando tus preferencias…',saving:'Guardando tus preferencias…',error:'No se pudo confirmar tu selección.',retry:'Reintentar',conflict:'La selección cambió en otra pestaña o dispositivo.'}})[lang]
   return <main className={[styles.root,heroStyles.catalogRoot].join(' ')} data-my-coach-catalog lang={lang}>
+      <MyCoachCatalogIconDefs />
     <div className={styles.frame}>
       <header className={[styles.brandHeader, heroStyles.stickyHeader].join(' ')}>
         <HolisticHouseBrand locale={lang} />
