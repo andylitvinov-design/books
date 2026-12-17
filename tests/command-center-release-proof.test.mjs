@@ -76,7 +76,8 @@ test('owner-triggered read-only proof validates PR, exact checks and serving git
  assert.equal(urls.length,4);
  assert.deepEqual(result.proof.fileSummary.items.map(x=>x.path),fixtures.map(x=>x.filename));
  assert.equal(result.proof.fileSummary.complete,true);
- assert.equal(result.proof.nextAction,'check_functional_live');
+ assert.equal(result.proof.deploymentEvidence,'responding_instance');
+ assert.equal(result.proof.nextAction,'verify_deployment_identity');
 });
 test('untrusted PR identities and preview environments cannot claim production',async()=>{
  const invalid=await inspectCommandTaskDelivery(source,{env,fetcher:async(url)=>{
@@ -102,4 +103,11 @@ test('protected API dispatches one bounded owner-only action without changing LI
  assert.match(api,/CROSS_ORIGIN_DENIED/);
  assert.match(store,/readCommandTaskForDelivery/);
  assert.doesNotMatch(api,/completed_live.*UPDATE/);
+});
+
+test('release evidence copy does not confuse this server response with either public domain',()=>{
+ const ui=readFileSync(new URL('../app/admin/command-center/command-center-mobile.jsx',import.meta.url),'utf8');
+ assert.match(ui,/Публичные домены ещё не сверены/);
+ assert.match(ui,/Public domains have not been verified/);
+ assert.match(ui,/Aún no se han comprobado los dominios públicos/);
 });

@@ -36,7 +36,8 @@ test('next steps come from evidence, never from model guesses',()=>{
  assert.equal(recommendDeliveryNext({prState:'open',ci:'unknown'}),'check_ci_evidence');
  assert.equal(recommendDeliveryNext({prState:'merged',servingSha:null,codeOnProduction:false}),'verify_deployment_identity');
  assert.equal(recommendDeliveryNext({prState:'merged',servingSha:'a'.repeat(40),codeOnProduction:false}),'await_verified_deployment');
- assert.equal(recommendDeliveryNext({prState:'merged',servingSha:'a'.repeat(40),codeOnProduction:true}),'check_functional_live');
+ assert.equal(recommendDeliveryNext({prState:'merged',servingSha:'a'.repeat(40),codeOnProduction:true,deploymentEvidence:'responding_instance'}),'verify_deployment_identity');
+ assert.equal(recommendDeliveryNext({prState:'merged',servingSha:'a'.repeat(40),codeOnProduction:true,deploymentEvidence:'both_public_aliases'}),'check_functional_live');
 });
 test('mobile workbench extends owner-only action and uses a collapsed viewer',()=>{
  const mobile=readFileSync(new URL('../app/admin/command-center/command-center-mobile.jsx',import.meta.url),'utf8');
