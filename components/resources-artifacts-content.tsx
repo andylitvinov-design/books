@@ -1,7 +1,7 @@
 import {Grid2X2,PlayCircle} from "lucide-react";
 import type {PublicLocale} from "@/lib/public-locales";
 import {resourcesArtifactsHref} from "@/lib/academy-navigation.mjs";
-import {selectArtifactVideos} from "@/lib/app/artifact-video-feed.mjs";
+import {ownerArtifactVideos,selectArtifactVideos} from "@/lib/app/artifact-video-feed.mjs";
 import {ArtifactsPanel} from "./artifacts-panel";
 import {LibraryFeed} from "./library-feed";
 import styles from "./resources-artifacts-content.module.css";
@@ -19,7 +19,9 @@ export async function ResourcesArtifactsContent({locale,tradition,view}:{locale:
     const [{loadPublicMyTubeVideos},{buildPublicVideoDiscoveryItems}]=await Promise.all([
       import("@/lib/public-library-feed"),import("@/components/library-hub"),
     ]);
-    const items=selectArtifactVideos(buildPublicVideoDiscoveryItems(locale,await loadPublicMyTubeVideos()),tradition);
+    const items=selectArtifactVideos([
+      ...ownerArtifactVideos(locale),...buildPublicVideoDiscoveryItems(locale,await loadPublicMyTubeVideos()),
+    ],tradition);
     content=items.length?<div className={styles.videoFeed} data-artifact-video-feed><LibraryFeed locale={locale} items={items} videosOnly preserveOrder videoLayout="mytube" /></div>:<p className={styles.empty} role="status">{t.empty}</p>;
   }else content=<div className={styles.gridFeed}><ArtifactsPanel locale={locale} tradition={tradition}/></div>;
   return <section data-resources-artifacts-view={view} aria-label={t.title}>
