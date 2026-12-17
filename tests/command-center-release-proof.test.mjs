@@ -10,7 +10,7 @@ const pr={html_url:source,number:3800,changed_files:2,state:'closed',merged_at:'
 const checks={total_count:3,check_runs:['core-lint-types-build','hh-specialist','hh-merge-check']
   .map(name=>({name,head_sha:head,status:'completed',conclusion:'success',
     completed_at:'2026-11-07T05:58:00Z'}))};
-const ancestry={status:'ahead',behind_by:0,base_commit:{sha:merge},head_commit:{sha:serving},merge_base_commit:{sha:merge}};
+const ancestry={status:'ahead',behind_by:0,ahead_by:2,total_commits:2,base_commit:{sha:merge},commits:[{sha:'e'.repeat(40)},{sha:serving}],merge_base_commit:{sha:merge}};
 const env={VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'codex/public-book-library',VERCEL_GIT_COMMIT_SHA:serving};
 const fixtures=[{filename:'app/admin/command-center/page.tsx',status:'modified',additions:9,deletions:2},
   {filename:'lib/command-center/release-proof.mjs',status:'added',additions:41,deletions:0}];
@@ -31,7 +31,12 @@ test('serving SHA requires complete ancestor evidence, never a string prefix',()
  assert.equal(trustedDeploymentAncestry({mergedSha:merge,servingSha:merge}),true);
  assert.equal(trustedDeploymentAncestry({mergedSha:merge,servingSha:serving,compare:ancestry}),true);
  assert.equal(trustedDeploymentAncestry({mergedSha:merge,servingSha:serving,compare:{...ancestry,behind_by:1}}),false);
- assert.equal(trustedDeploymentAncestry({mergedSha:merge,servingSha:serving,compare:{...ancestry,head_commit:{sha:head}}}),false);
+ assert.equal(trustedDeploymentAncestry({mergedSha:merge,servingSha:serving,compare:{...ancestry,commits:[{sha:'e'.repeat(40)},{sha:head}]}}),false);
+});
+test('the last row of a truncated compare cannot prove what is on production',()=>{
+ assert.equal(trustedDeploymentAncestry({mergedSha:merge,servingSha:serving,compare:{...ancestry,commits:[{sha:serving}]}}),false);
+ assert.equal(trustedDeploymentAncestry({mergedSha:merge,servingSha:serving,compare:{...ancestry,ahead_by:3}}),false);
+ assert.equal(trustedDeploymentAncestry({mergedSha:merge,servingSha:serving,compare:{...ancestry,merge_base_commit:{sha:head}}}),false);
 });
 test('owner-triggered read-only proof validates PR, exact checks and serving git ancestry',async()=>{
  const urls=[];
