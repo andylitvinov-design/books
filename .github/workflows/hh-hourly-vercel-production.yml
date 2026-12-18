@@ -174,22 +174,102 @@ jobs:
           # Unavailable, ambiguous or mixed delta: fall through to existing release.
           fi
           echo "sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "live_sha=${live_sha:-}" >> "$GITHUB_OUTPUT"
           echo 'run=true' >> "$GITHUB_OUTPUT"
+      # No new workflow, build, provider or database role. Only a changed
+      # published module roster requires the existing privileged seed lane.
+      # The build-only pilot NEVER mutates production.
+      - name: Detect published standard scenario roster delta
+        if: steps.gate.outputs.run == 'true' && inputs.prebuilt_test != true
+        id: scenario_delta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ steps.gate.outputs.sha }}
+          LIVE_SHA: ${{ steps.gate.outputs.live_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          gh api 'repos/andylitvinov-design/books/branches/codex%2Fpublic-book-library' --jq '.protected' | grep -Fx true
+          roster='repos/andylitvinov-design/books/contents/lib/coaching/scenario-modules/public-index.mjs'
+          head="$(gh api "$roster?ref=$EXPECTED_SHA")"
+          head_blob="$(jq -er '.sha | select(test("^[a-f0-9]{40}$"))' <<< "$head")"
+          roster_rows() { jq -er '.content | strings' | base64 -d | sed '1d;2s/^export const STANDARD_SCENARIO_PUBLIC_ROWS=//' | jq -ceSs 'select(length == 1) | .[0] | arrays'; }
+          rows="$(roster_rows <<< "$head")"
+          if jq -e 'length == 0' <<< "$rows" >/dev/null; then
+            echo 'seed=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A missing/unverified LIVE roster is never a reason to skip seeding.
+          if [[ "$LIVE_SHA" =~ ^[a-f0-9]{40}$ ]] &&
+             live="$(gh api "$roster?ref=$LIVE_SHA" 2>/dev/null)" &&
+             live_blob="$(jq -er '.sha | select(test("^[a-f0-9]{40}$"))' <<< "$live" 2>/dev/null)"; then
+            if [[ "$live_blob" == "$head_blob" ]] ||
+               { live_rows="$(roster_rows <<< "$live" 2>/dev/null)" && [[ "$live_rows" == "$rows" ]]; }; then
+              echo 'seed=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo 'seed=true' >> "$GITHUB_OUTPUT"
       # The pilot performs no Vercel upload or artifact storage. Enable routine
       # prebuilt only after the protected pilot succeeds and LIVE identity/status
       # compatibility has been verified. The emergency Git-backed path stays intact.
       - name: Checkout protected production snapshot
-        if: steps.gate.outputs.run == 'true' && (inputs.prebuilt_test == true || (vars.HH_VERCEL_PREBUILT_ENABLED == 'true' && inputs.emergency != true))
+        if: steps.gate.outputs.run == 'true' && (steps.scenario_delta.outputs.seed == 'true' || inputs.prebuilt_test == true || (vars.HH_VERCEL_PREBUILT_ENABLED == 'true' && inputs.emergency != true))
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ steps.gate.outputs.sha }}
           persist-credentials: false
           fetch-depth: 1
       - name: Configure Node.js matching Vercel
-        if: steps.gate.outputs.run == 'true' && (inputs.prebuilt_test == true || (vars.HH_VERCEL_PREBUILT_ENABLED == 'true' && inputs.emergency != true))
+        if: steps.gate.outputs.run == 'true' && (steps.scenario_delta.outputs.seed == 'true' || inputs.prebuilt_test == true || (vars.HH_VERCEL_PREBUILT_ENABLED == 'true' && inputs.emergency != true))
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
+      - name: Prepare exact protected standard module seed
+        if: steps.scenario_delta.outputs.seed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ steps.gate.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          gh api 'repos/andylitvinov-design/books/branches/codex%2Fpublic-book-library' --jq '.protected' | grep -Fx true
+          [[ "$(git ls-remote https://github.com/andylitvinov-design/books.git refs/heads/codex/public-book-library | cut -f1)" == "$EXPECTED_SHA" ]]
+          grep -Fq -- '--standard-modules' scripts/seed-protocol-templates.mjs
+          npm ci --ignore-scripts
+          node scripts/sync-standard-scenario-modules.mjs --check
+      - name: Publish and verify immutable standard module protocol templates
+        if: steps.scenario_delta.outputs.seed == 'true'
+        env:
+          EXPECTED_SHA: ${{ steps.gate.outputs.sha }}
+          HH_PROTOCOL_SEED_DATABASE_URL: ${{ secrets.HH_PROTOCOL_SEED_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          [[ "$(git ls-remote https://github.com/andylitvinov-design/books.git refs/heads/codex/public-book-library | cut -f1)" == "$EXPECTED_SHA" ]]
+          git diff --quiet
+          # Recheck the same release window immediately before any DB action.
+          local_hhmm="$(TZ=America/Toronto date +%H%M)"
+          [[ "$local_hhmm" =~ ^[0-9]{4}$ ]] || exit 1
+          if (( 10#$local_hhmm < 700 )); then
+            echo '::error::Toronto release window closed. No protocol or Vercel production request made.'
+            exit 1
+          fi
+          if [[ -z "$HH_PROTOCOL_SEED_DATABASE_URL" ]]; then
+            echo '::error::Standard scenario release requires the existing privileged protocol seed credential. No Vercel deployment requested.'
+            exit 1
+          fi
+          # Keep connection errors/payloads out of logs. The CLI validates and
+          # commits atomically; the second read-only call verifies committed state.
+          if ! node --conditions=react-server scripts/seed-protocol-templates.mjs --standard-modules >/dev/null 2>&1 ||
+             ! node --conditions=react-server scripts/seed-protocol-templates.mjs --standard-modules --verify-only >/dev/null 2>&1; then
+            echo '::error::Standard scenario protocol publication/parity failed. No Vercel deployment requested.'
+            exit 1
+          fi
+          echo "Standard scenario protocol registry verified for $EXPECTED_SHA"
       - name: Install pinned Vercel CLI
         if: steps.gate.outputs.run == 'true' && (inputs.prebuilt_test == true || (vars.HH_VERCEL_PREBUILT_ENABLED == 'true' && inputs.emergency != true))
         run: npm install --global vercel@66.6.0

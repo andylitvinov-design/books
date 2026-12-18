@@ -19,13 +19,88 @@ test('routine production releases skip any build already started in rolling 90 m
   assert.match(workflow,/concurrency:[\s\S]*cancel-in-progress: false/)
 })
 
+// Extract the literal Bash block by YAML indentation, not by a later comment.
+function publisherBashStep(id){
+  const lines=workflow.split('\n')
+  const ids=lines.flatMap((line,i)=>line===`        id: ${id}`?[i]:[])
+  assert.equal(ids.length,1,`expected exactly one publisher step ${id}`)
+  const next=lines.findIndex((line,i)=>i>ids[0]&&/^      - /.test(line))
+  const end=next===-1?lines.length:next
+  const run=lines.findIndex((line,i)=>i>ids[0]&&i<end&&line==='        run: |')
+  assert.ok(run>=0,`missing bash block for ${id}`)
+  const body=[]
+  for(let i=run+1;i<end;i++){
+    if(lines[i].trim()===''){body.push('');continue}
+    if(!lines[i].startsWith('          '))break
+    body.push(lines[i])
+  }
+  assert.ok(body.some(line=>line.trim()),`empty bash block for ${id}`)
+  return body.join('\n').trimEnd()
+}
+
+test('publisher shell fixtures isolate each YAML step without swallowing the next step',()=>{
+  const gate=publisherBashStep('gate')
+  const delta=publisherBashStep('scenario_delta')
+  assert.match(gate,/echo 'run=true' >> "\$GITHUB_OUTPUT"$/)
+  assert.doesNotMatch(gate,/^      - name:|echo 'seed=true'/m)
+  assert.match(delta,/echo 'seed=true' >> "\$GITHUB_OUTPUT"$/)
+  assert.match(delta,/echo 'seed=false' >> "\$GITHUB_OUTPUT"/)
+  assert.doesNotMatch(delta,/^      - name:|echo 'run=true'/m)
+  assert.throws(()=>publisherBashStep('missing-step'))
+})
+
+test('published standard module delta is fail-closed and unchanged rosters do not seed',async()=>{
+  const {spawnSync}=await import('node:child_process')
+  const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  const delta=publisherBashStep('scenario_delta')
+  const expected='1'.repeat(40),live='2'.repeat(40),blob='3'.repeat(40)
+  const content=rows=>Buffer.from('// Generated fixture\nexport const STANDARD_SCENARIO_PUBLIC_ROWS='+JSON.stringify(rows,null,2)+'\n').toString('base64')
+  const head={sha:blob,content:content([{id:'module_test_v1',revision:1}])}
+  const repacked={sha:'4'.repeat(40),content:content([{revision:1,id:'module_test_v1'}])}
+  const changed={...repacked,content:content([{revision:2,id:'module_test_v1'}])}
+  const mock=`
+    gh() {
+      case "$2" in
+        */branches/codex%2Fpublic-book-library) printf '%s\\n' "$PROTECTED";;
+        */contents/lib/coaching/scenario-modules/public-index.mjs?ref="$EXPECTED_SHA")
+          [[ -n "$HEAD_RECORD" ]] || return 22
+          printf '%s\\n' "$HEAD_RECORD";;
+        */contents/lib/coaching/scenario-modules/public-index.mjs?ref="$LIVE_SHA")
+          [[ -n "$LIVE_RECORD" ]] || return 22
+          printf '%s\\n' "$LIVE_RECORD";;
+        *) return 99;;
+      esac
+    }
+  `
+  const run=(inputs={})=>{
+    const dir=mkdtempSync(join(tmpdir(),'hh-scenario-delta-')),output=join(dir,'outputs')
+    try{
+      writeFileSync(output,'')
+      const result=spawnSync('bash',['-c',mock+delta],{encoding:'utf8',env:{...process.env,EXPECTED_SHA:expected,LIVE_SHA:live,PROTECTED:'true',HEAD_RECORD:JSON.stringify(head),LIVE_RECORD:JSON.stringify(head),GITHUB_OUTPUT:output,...inputs}})
+      return {...result,outputs:readFileSync(output,'utf8')}
+    }finally{rmSync(dir,{recursive:true,force:true})}
+  }
+  for(const [inputs,seed] of [[{},false],[{HEAD_RECORD:JSON.stringify({...head,content:content([])})},false],[{LIVE_RECORD:JSON.stringify(repacked)},false],[{LIVE_RECORD:JSON.stringify(changed)},true],[{LIVE_RECORD:JSON.stringify({...repacked,content:content({id:'wrong'})})},true],[{LIVE_RECORD:''},true],[{LIVE_SHA:''},true],[{LIVE_SHA:'invalid'},true]]){
+    const result=run(inputs)
+    assert.equal(result.status,0,result.stdout+result.stderr)
+    assert.deepEqual(result.outputs.trim().split('\n'),['seed='+seed])
+  }
+  for(const inputs of [{PROTECTED:'false'},{EXPECTED_SHA:'invalid'},{HEAD_RECORD:''},{HEAD_RECORD:JSON.stringify({...head,sha:'invalid'})},{HEAD_RECORD:JSON.stringify({...head,content:content({id:'wrong'})})},{HEAD_RECORD:JSON.stringify({...head,content:'invalid-base64'})}]){
+    const result=run(inputs)
+    assert.notEqual(result.status,0,result.stdout+result.stderr)
+    assert.equal(result.outputs,'')
+  }
+})
+
 async function publisherGateFixture(){
   const {spawnSync} = await import('node:child_process')
   const sha = '0123456789012345678901234567890123456789'
   const otherSha = '1'.repeat(40)
   const domain = 'holistichouse.vercel.app'
   const ready = {id: 'dpl_Expected', target: 'production', readyState: 'READY', meta: {githubCommitSha: sha}}
-  const gate = workflow.match(/id: gate\n[\s\S]*?        run: \|\n([\s\S]*?)\n      # The pilot/)[1]
+  const gate = publisherBashStep('gate')
   const mock = `
     date() {
       case "$*" in
@@ -221,4 +296,63 @@ test('prebuilt staging and promotion both recheck Toronto freeze and exact HEAD'
   assert.ok(stage.lastIndexOf('Toronto night publication freeze')>upload && stage.lastIndexOf('Toronto night publication freeze')<promotion)
   assert.ok(stage.indexOf('cutoff_ms=')<upload)
   assert.ok(stage.lastIndexOf('Protected production advanced')<promotion)
+})
+
+
+test('scenario protocol publisher refuses missing credentials, stale HEAD and failed parity',async()=>{
+  const {spawnSync}=await import('node:child_process')
+  const {mkdtempSync,rmSync}=await import('node:fs')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  const from=workflow.indexOf('      - name: Publish and verify immutable standard module protocol templates')
+  const to=workflow.indexOf('      - name: Install pinned Vercel CLI',from)
+  assert.ok(from>=0&&to>from)
+  const block=workflow.slice(from,to)
+  assert.match(block,/if: steps\.scenario_delta\.outputs\.seed == 'true'/)
+  const runAt=block.indexOf('        run: |\n')
+  assert.ok(runAt>=0)
+  const script=block.slice(runAt+'        run: |\n'.length)
+  const sha='a'.repeat(40)
+  const mock=`
+    git() {
+      case "$*" in
+        'rev-parse HEAD') printf '%s\\n' "$CHECKOUT_SHA";;
+        'ls-remote '* ) printf '%s\\trefs/heads/codex/public-book-library\\n' "$REMOTE_SHA";;
+        'diff --quiet') return "$DIRTY";;
+        *) return 99;;
+      esac
+    }
+    date() { printf '%s\\n' "$LOCAL_HHMM"; }
+    node() {
+      case "$*" in
+        '--conditions=react-server scripts/seed-protocol-templates.mjs --standard-modules') printf 'seed\\n' >> "$TRACE"; return "$SEED_STATUS";;
+        '--conditions=react-server scripts/seed-protocol-templates.mjs --standard-modules --verify-only') printf 'verify\\n' >> "$TRACE"; return "$VERIFY_STATUS";;
+        *) return 99;;
+      esac
+    }
+  `
+  const dir=mkdtempSync(join(tmpdir(),'hh-scenario-gate-'))
+  try{
+    for(const [name,overrides,calls,success] of [
+      ['missing credential',{HH_PROTOCOL_SEED_DATABASE_URL:''},[],false],
+      ['wrong checkout',{CHECKOUT_SHA:'b'.repeat(40)},[],false],
+      ['advanced production',{REMOTE_SHA:'b'.repeat(40)},[],false],
+      ['dirty checkout',{DIRTY:'1'},[],false],
+      ['seed failure',{SEED_STATUS:'1'},['seed'],false],
+      ['parity failure',{VERIFY_STATUS:'1'},['seed','verify'],false],
+      ['pre-night buffer',{LOCAL_HHMM:'0059'},[],false],
+      ['night window',{LOCAL_HHMM:'0100'},[],false],
+      ['end of night',{LOCAL_HHMM:'0659'},[],false],
+      ['first daylight minute',{LOCAL_HHMM:'0700'},['seed','verify'],true],
+      ['invalid clock',{LOCAL_HHMM:'unavailable'},[],false],
+      ['success',{},['seed','verify'],true],
+    ]){
+      const trace=join(dir,name.replaceAll(' ','-'))
+      const r=spawnSync('bash',['-c',mock+script],{encoding:'utf8',env:{...process.env,EXPECTED_SHA:sha,CHECKOUT_SHA:sha,REMOTE_SHA:sha,DIRTY:'0',LOCAL_HHMM:'1200',SEED_STATUS:'0',VERIFY_STATUS:'0',HH_PROTOCOL_SEED_DATABASE_URL:'synthetic-test-only',TRACE:trace,...overrides}})
+      let observed=[];try{observed=readFileSync(trace,'utf8').trim().split('\n')}catch(error){if(error.code!=='ENOENT')throw error}
+      assert.deepEqual(observed,calls,name);assert.equal(r.status===0,success,name+' '+r.stderr)
+      assert.equal(r.stdout.includes('Standard scenario protocol registry verified'),success,name)
+      assert.doesNotMatch(r.stdout+r.stderr,/synthetic-test-only/)
+    }
+  }finally{rmSync(dir,{recursive:true,force:true})}
 })
