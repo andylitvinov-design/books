@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {claimOwnerTelegramExecution as claim,recordOwnerTelegramStart as start,
- reserveOwnerTelegramStartNotice as reserve,settleOwnerTelegramStartNotice as settle,deliverCommittedOwnerTelegramStart as deliver,admitNewPrivateTelegramTask as admit} from '../lib/practitioners/owner-telegram-dot-start.mjs';
+ reserveOwnerTelegramStartNotice as reserve,settleOwnerTelegramStartNotice as settle,deliverCommittedOwnerTelegramStart as deliver,admitNewPrivateTelegramTask as admit,newestPrivateTelegramExecution as next,readClaimedOwnerTelegramText as loadText} from '../lib/practitioners/owner-telegram-dot-start.mjs';
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
 const runId='33333333-3333-4333-8333-333333333333';
 const receipt='HH-DOT-'+'A'.repeat(32), digest='a'.repeat(64);
@@ -18,7 +18,7 @@ test('private atomic claim and actual start, durable once-only notice; fail clos
  try{
   await db.exec(`CREATE SCHEMA app_private;
    CREATE TABLE ${table}(practitioner_id uuid,task_id uuid,dot_reference text,github_issue_number bigint,
-    github_approved_digest text,github_publication_state text,status text,chosen_target text,settled_at timestamptz,claimed_update_id bigint,kind text);
+    github_approved_digest text,github_publication_state text,status text,chosen_target text,settled_at timestamptz,claimed_update_id bigint,kind text,id uuid,payload_ciphertext text);
    ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;
    ALTER TABLE ${table} FORCE ROW LEVEL SECURITY;
    CREATE ROLE fixture_owner; CREATE ROLE fixture_guest;
@@ -80,17 +80,38 @@ test('private atomic claim and actual start, durable once-only notice; fail clos
   assert.equal(await admit(db,{...legacy,updateId:51}),false);
   assert.equal(await claim(db,legacy),null);
   assert.equal(await claim(db,plain),null);
+  const openPayload=(cipher,id)=>{assert.equal(cipher,'sealed-test');assert.equal(id,other);return {text:'Synthetic owner task'};};
+  assert.equal(await loadText(db,plain,{openPayload}),null);
+  assert.equal(await next(db,owner),null,'legacy and /github receipts are not private candidates');
   await db.transaction(async tx=>{
-   await tx.query(`UPDATE ${table} SET settled_at=now() WHERE dot_reference=$1`,[plain.receipt]);
+   await tx.query(`UPDATE ${table} SET settled_at=now(),id=$2,payload_ciphertext=$3 WHERE dot_reference=$1`,[plain.receipt,other,'sealed-test']);
    assert.equal(await admit(tx,{...plain,updateId:51}),false);
    assert.equal(await admit(tx,{...plain,updateId:52}),true);
    assert.equal(await admit(tx,{...plain,updateId:52}),false);
   });
+  assert.deepEqual(await next(db,owner),{receipt:plain.receipt,route:'private'});
+  assert.equal(await next(db,other),null);
   assert.equal(await claim(db,{...input,receipt:plain.receipt}),null);
   assert.deepEqual(await claim(db,plain),{generation:1});
+  assert.equal(await next(db,owner),null,'claimed task is no longer selectable');
   assert.equal(await reserve(db,plain),null,'private claim is not an actual start');
+  assert.deepEqual(await loadText(db,plain,{openPayload}),{text:'Synthetic owner task'});
+  assert.equal(await loadText(db,{...plain,runId:other},{openPayload}),null);
+  assert.equal(await loadText(db,plain,{openPayload:()=>({purpose:'github_public_summary_v1',text:'not a private task'})}),null);
   assert.equal(await start(db,plain),true);
+  assert.equal(await loadText(db,plain,{openPayload}),null);
   assert.match((await reserve(db,plain)).text,/Взято в работу/);
 
  }finally{await db.close();}
+});
+
+test('private selector orders by latest admission, ignores leased rows and only asks for an identifier',async()=>{
+ const result=await next({query:async(sql,args)=>{
+  assert.deepEqual(args,[owner]);
+  assert.match(sql,/^SELECT dot_reference FROM /);
+  assert.doesNotMatch(sql,/payload_ciphertext|github_issue_number/);
+  assert.match(sql,/dot_execution_run IS NULL ORDER BY dot_private_admitted_at DESC,settled_at DESC,dot_reference DESC LIMIT 1/);
+  return {rows:[{dot_reference:receipt}]};
+ }},owner);
+ assert.deepEqual(result,{receipt,route:'private'});
 });
