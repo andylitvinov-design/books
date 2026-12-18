@@ -722,7 +722,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
    setAudioActive(false);setPhase('preview');setPrimaryNotice('');setSheetOpen(false);topicDialog.current?.close()
    const request={program,topic,accountId,personaId,locale:lang,handoff}
-   if(trusted===true){flushSync(()=>setNativeRequest(request));nativeStartRef.current?.start(!playback,playback)}
+   if(playback){flushSync(()=>setNativeRequest(request));nativeStartRef.current?.start(false,playback)}
+   else if(trusted===true){flushSync(()=>setNativeRequest(request));nativeStartRef.current?.start(true)}
    else setNativeRequest(request)
    return true
  }
