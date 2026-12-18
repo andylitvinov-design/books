@@ -1029,7 +1029,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function reconnect(r){
   preserveFinalNativeInput(r)
-  clearReplyGrace(r)
   r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)
   if(r.earlyCompleted)return
   if(r.completionGate?.confirmed()){finishMiniFarewell(r);return}
@@ -1037,6 +1036,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.completionGate?.reset();r.completionTurnAudio=false
   if(!canResumeNativePractice(r)){interruptTransport(r);return}
   if(r.ownedRelay){interruptTransport(r);return}
+  clearReplyGrace(r)
   // Retain a finalized explicit navigation command before retiring the old
   // transport. The existing journal fence still owns the actual transition.
   // Reuse the original token/handle; never replay PCM or mint a second lease.
@@ -1423,7 +1423,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.ownedRelay){if(socket.readyState===1)socket.onopen();else interruptTransport(r,'socket')}
  }
  async function start(trusted,selectedTopic=topic,decision=null,explicitEntry=false,continueInterrupted=false,playback=null){
-  if((trusted!==true&&!usableSmartStartPlayback(playback))||!accountId||!ids?.includes(selectedTopic)||document.visibilityState==='hidden')return
+  if(playback){if(!usableSmartStartPlayback(playback))return;trusted=true}
+  if(trusted!==true||!accountId||!ids?.includes(selectedTopic)||document.visibilityState==='hidden')return
   // Only a deliberate Start may acquire a new microphone. Retiring an already
   // expired detached runtime does not authorize a new credential.
   const beforeRetirementRead=readinessRef.current
@@ -2094,7 +2095,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   pendingCoachSwitchRef.current=false
   void chooseEndAction('switch')
  })
- useImperativeHandle(ref,()=>({start:(trusted,playback)=>void start(trusted,topic,null,true,false,playback)}))
+ useImperativeHandle(ref,()=>({start:(trusted,playback)=>void (playback?start(trusted,topic,null,true,false,playback):start(trusted,topic,null,true))}))
  if(!t||!ids||!spec)return null
  const unavailable=Boolean(capability&&!available&&!ongoing)
  const previous=progress?.sessions?.some(s=>s.elapsedSeconds>0)
