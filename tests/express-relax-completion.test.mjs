@@ -191,7 +191,7 @@ test('the current guided course follows the same coach from landing to the final
   assert.equal(model.position,i+1)
   assert.equal(model.total,8)
   assert.equal(model.current.title[locale],guidedImmersionPractice(coachId,locale).title)
-  assert.equal(model.current.durationSeconds,300)
+  assert.equal(model.current.durationSeconds,480)
   const target=expressRelaxCompletionTarget(locale,coachId,fresh)
   if(coachId==='caesar'){
    assert.equal(model.current.id,'express_relax_caesar')
@@ -206,7 +206,7 @@ test('the current guided course follows the same coach from landing to the final
   assert.equal(target.position,i+2)
   assert.equal(target.total,8)
   assert.equal(target.title,guidedImmersionPractice(next,locale).title)
-  assert.equal(target.minutes,5)
+  assert.equal(target.minutes,8)
   if(next==='caesar')assert.ok(target.portrait.endsWith('/caesar-emblem.svg'))
  }
  assert.equal(expressRelaxRussianCoachName('caesar','Цезарь'),'Цезарем')

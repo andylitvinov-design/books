@@ -30,13 +30,15 @@ test('unknown or incomplete inventories are never presented as complete',()=>{
 test('next steps come from evidence, never from model guesses',()=>{
  assert.equal(recommendDeliveryNext({prState:'unknown'}),'inspect_again');
  assert.equal(recommendDeliveryNext({prState:'closed'}),'closed_without_merge');
- assert.equal(recommendDeliveryNext({prState:'open',ci:'failed'}),'repair_checks');
+ assert.equal(recommendDeliveryNext({prState:'open',ci:'failed'}),'inspect_failed_checks');
+ assert.equal(recommendDeliveryNext({prState:'open',ci:'failed',ciFailureKind:'workflow_incomplete'}),'review_ci_environment');
  assert.equal(recommendDeliveryNext({prState:'open',ci:'pending'}),'wait_checks');
  assert.equal(recommendDeliveryNext({prState:'open',ci:'passed'}),'review_protected_merge');
  assert.equal(recommendDeliveryNext({prState:'open',ci:'unknown'}),'check_ci_evidence');
  assert.equal(recommendDeliveryNext({prState:'merged',servingSha:null,codeOnProduction:false}),'verify_deployment_identity');
  assert.equal(recommendDeliveryNext({prState:'merged',servingSha:'a'.repeat(40),codeOnProduction:false}),'await_verified_deployment');
- assert.equal(recommendDeliveryNext({prState:'merged',servingSha:'a'.repeat(40),codeOnProduction:true}),'check_functional_live');
+ assert.equal(recommendDeliveryNext({prState:'merged',servingSha:'a'.repeat(40),codeOnProduction:true,deploymentEvidence:'responding_instance'}),'verify_deployment_identity');
+ assert.equal(recommendDeliveryNext({prState:'merged',servingSha:'a'.repeat(40),codeOnProduction:true,deploymentEvidence:'both_public_aliases'}),'check_functional_live');
 });
 test('mobile workbench extends owner-only action and uses a collapsed viewer',()=>{
  const mobile=readFileSync(new URL('../app/admin/command-center/command-center-mobile.jsx',import.meta.url),'utf8');

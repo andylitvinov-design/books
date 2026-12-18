@@ -1049,7 +1049,15 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.view?.stopOwnerSimli?.();pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
   clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null
   if(r.attunedRelax&&r.entryReady&&!r.pendingRecovery&&!r.parked){
-   r.pauseGeneration??=0;r.pendingParkedContinuation=r.pauseGeneration
+   if(r.checkpointCurrent===false){
+    // Recovery from an older provider checkpoint cannot establish what the
+    // client said. Keep the mic available; do not reissue the same question
+    // or accept late coach output until fresh human speech is detected.
+    r.pendingParkedContinuation=null
+    r.inputGate.stalledAwaitInput=true
+   }else{
+    r.pauseGeneration??=0;r.pendingParkedContinuation=r.pauseGeneration
+   }
   }
   const old=r.socket;r.socket=null
   try{old?.close(1000,'resume')}catch{}
@@ -1117,6 +1125,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    const wait=r.inputGate.inputCompletionWait(performance.now())
    if(wait===null)return
    if(wait>0){r.inputCompletionTimer=setTimeout(settleInputCompletion,Math.ceil(wait));return}
+   // Restrict this extra time to the already audible direct Express reply.
+   // Recheck playback while waiting so quiet, closure and barge-in never stall.
+   const grace=r.attunedRelax&&!r.turnDirector&&r.player?.playing&&!r.outputMuted?
+    r.inputGate.audibleInputCompletionGrace(performance.now()):0
+   if(grace>0){r.inputCompletionTimer=setTimeout(settleInputCompletion,Math.min(80,Math.ceil(grace)));return}
    const boundary=r.inputGate.expireInputCompletion(performance.now())
    // Re-enter the ordinary socket path with the real held completion marked
    // rejected. This is local cleanup, never a new provider or human message.
