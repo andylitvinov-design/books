@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {claimOwnerTelegramExecution as claim,recordOwnerTelegramStart as start,
- reserveOwnerTelegramStartNotice as reserve,settleOwnerTelegramStartNotice as settle,deliverCommittedOwnerTelegramStart as deliver} from '../lib/practitioners/owner-telegram-dot-start.mjs';
+ reserveOwnerTelegramStartNotice as reserve,settleOwnerTelegramStartNotice as settle,deliverCommittedOwnerTelegramStart as deliver,admitNewPrivateTelegramTask as admit} from '../lib/practitioners/owner-telegram-dot-start.mjs';
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
 const runId='33333333-3333-4333-8333-333333333333';
 const receipt='HH-DOT-'+'A'.repeat(32), digest='a'.repeat(64);
@@ -18,7 +18,7 @@ test('private atomic claim and actual start, durable once-only notice; fail clos
  try{
   await db.exec(`CREATE SCHEMA app_private;
    CREATE TABLE ${table}(practitioner_id uuid,task_id uuid,dot_reference text,github_issue_number bigint,
-    github_approved_digest text,github_publication_state text,status text,chosen_target text);
+    github_approved_digest text,github_publication_state text,status text,chosen_target text,settled_at timestamptz,claimed_update_id bigint,kind text);
    ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;
    ALTER TABLE ${table} FORCE ROW LEVEL SECURITY;
    CREATE ROLE fixture_owner; CREATE ROLE fixture_guest;
@@ -69,5 +69,28 @@ test('private atomic claim and actual start, durable once-only notice; fail clos
   assert.deepEqual(await deliver(second,options),{status:'sent'});
   assert.deepEqual(await deliver(second,options),{status:'not_pending'});
   assert.equal(writes,1);
+  const plain={practitionerId:owner,receipt:'HH-DOT-'+'D'.repeat(32),runId,generation:1,route:'private'};
+  const legacy={...plain,receipt:'HH-DOT-'+'E'.repeat(32)};
+  await db.exec('RESET ROLE');
+  await db.query(`INSERT INTO ${table}(practitioner_id,task_id,dot_reference,status,chosen_target,settled_at,claimed_update_id,kind)
+   VALUES($1,$2,$3,'queued','dots',now()-interval '1 day',51,'text'),
+    ($1,$2,$4,'queued','dots',NULL,52,'text')`,[owner,other,legacy.receipt,plain.receipt]);
+  await db.exec('SET ROLE fixture_owner');
+  await principal(owner);
+  assert.equal(await admit(db,{...legacy,updateId:51}),false);
+  assert.equal(await claim(db,legacy),null);
+  assert.equal(await claim(db,plain),null);
+  await db.transaction(async tx=>{
+   await tx.query(`UPDATE ${table} SET settled_at=now() WHERE dot_reference=$1`,[plain.receipt]);
+   assert.equal(await admit(tx,{...plain,updateId:51}),false);
+   assert.equal(await admit(tx,{...plain,updateId:52}),true);
+   assert.equal(await admit(tx,{...plain,updateId:52}),false);
+  });
+  assert.equal(await claim(db,{...input,receipt:plain.receipt}),null);
+  assert.deepEqual(await claim(db,plain),{generation:1});
+  assert.equal(await reserve(db,plain),null,'private claim is not an actual start');
+  assert.equal(await start(db,plain),true);
+  assert.match((await reserve(db,plain)).text,/Взято в работу/);
+
  }finally{await db.close();}
 });
