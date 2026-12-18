@@ -5,6 +5,7 @@ import {uiLocaleCookie} from '@/lib/ui-locale';
 import {dotOAuthService,normalizedDotActor} from '@/lib/practitioners/owner-dot-oauth-service.js';
 import {dotOAuthOwnerMatches} from '@/lib/practitioners/owner-dot-oauth.mjs';
 import DotGmailSetup from './setup';
+import DotGmailReview from './review';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const metadata={title:'Dots · Gmail · Holistic House',robots:{index:false,follow:false},referrer:'no-referrer'};
@@ -22,5 +23,9 @@ export default async function Page({searchParams}){
   }
  }
  catch{/* Unknown backend state, never fake connected. */}
- return <DotGmailSetup lang={lang} configured={configured} stored={stored} returning={returning}/>;
+ const reviewEnabled=process.env.VERCEL_ENV==='production'&&process.env.HH_DOTS_GMAIL_REVIEW_ENABLED==='true'&&
+  dotOAuthOwnerMatches(process.env.HH_DOTS_GMAIL_SENDER,actor);
+ return <DotGmailSetup lang={lang} configured={configured} stored={stored} returning={returning}>
+  {reviewEnabled&&<DotGmailReview lang={lang}/>}
+ </DotGmailSetup>;
 }

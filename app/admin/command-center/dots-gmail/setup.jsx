@@ -6,7 +6,7 @@ const copy={
  en:{back:'Command Center',title:'Connect Gmail to Dots',description:'Permission to send work instructions and verify your email address. No inbox reading or deletion.',consent:'Allow Dots task delivery from my Gmail and secure storage of this grant.',connect:'Connect Google',finish:'Finish connection',disconnect:'Remove local authorization',notReady:'Server OAuth is not configured yet.',stored:'Grant saved. Actual delivery is not verified yet.',unknown:'Authorization status unknown.',missing:'Gmail is not connected.',failed:'Action not confirmed. Check configuration and retry setup only.',done:'Local authorization removed. Revoke access in Google if needed.',revoke:'Manage Google access'},
  es:{back:'Command Center',title:'Conectar Gmail con Dots',description:'Permiso para enviar tareas y verificar tu correo. No se solicita leer ni eliminar correos.',consent:'Autorizo el envío de tareas de Dots desde mi Gmail y el almacenamiento seguro del permiso.',connect:'Conectar Google',finish:'Finalizar conexión',disconnect:'Eliminar permiso local',notReady:'OAuth aún no está configurado en el servidor.',stored:'Permiso guardado. Entrega real aún no verificada.',unknown:'Estado del permiso desconocido.',missing:'Gmail no está conectado.',failed:'Acción no confirmada. Revisa la configuración e intenta conectar de nuevo.',done:'Permiso local eliminado. Revoca el acceso en Google si es necesario.',revoke:'Administrar acceso de Google'}
 };
-export default function DotGmailSetup({lang,configured,stored,returning}){
+export default function DotGmailSetup({lang,configured,stored,returning,children}){
  const t=copy[lang]||copy.ru;
  const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[connected,setConnected]=useState(stored),[pending,setPending]=useState(returning),[message,setMessage]=useState('');
  async function action(action){
@@ -35,5 +35,6 @@ export default function DotGmailSetup({lang,configured,stored,returning}){
   {pending&&<button disabled={!configured||busy} onClick={()=>action('finish')} style={{minHeight:44,marginLeft:8,padding:'8px 14px'}}>{t.finish}</button>}
   {connected===true&&<p><button disabled={busy} onClick={()=>action('disconnect')} style={{minHeight:44}}>{t.disconnect}</button></p>}
   <p aria-live="polite">{message}</p><a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">{t.revoke}</a>
+  {children}
  </main>
 }
