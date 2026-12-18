@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {claimOwnerTelegramExecution as claim,recordOwnerTelegramStart as start,
- reserveOwnerTelegramStartNotice as reserve,settleOwnerTelegramStartNotice as settle} from '../lib/practitioners/owner-telegram-dot-start.mjs';
+ reserveOwnerTelegramStartNotice as reserve,settleOwnerTelegramStartNotice as settle,deliverCommittedOwnerTelegramStart as deliver} from '../lib/practitioners/owner-telegram-dot-start.mjs';
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
 const runId='33333333-3333-4333-8333-333333333333';
 const receipt='HH-DOT-'+'A'.repeat(32), digest='a'.repeat(64);
@@ -52,5 +52,22 @@ test('private atomic claim and actual start, durable once-only notice; fail clos
   assert.equal(await reserve(db,active),null);
   assert.equal(await claim(db,{...active,runId:owner}),null);
   assert.equal(await settle(db,active,{message_id:14,chat:{id:22222,type:'private'}},{pairedChat:'22222'}),null);
+  const second={...input,receipt:'HH-DOT-'+'C'.repeat(32),issue:11};
+  await db.exec('RESET ROLE');
+  await db.query(`INSERT INTO ${table}(practitioner_id,task_id,dot_reference,github_issue_number,github_approved_digest,github_publication_state,status,chosen_target)
+   VALUES($1,$2,$3,11,$4,'verified','queued','dots')`,[owner,other,second.receipt,digest]);
+  await db.exec('SET ROLE fixture_owner');
+  await principal(owner);
+  assert.ok(await claim(db,second));assert.equal(await start(db,second),true);
+  let writes=0,inTx=false;
+  const transaction=fn=>db.transaction(async tx=>{inTx=true;try{return await fn(tx)}finally{inTx=false}});
+  const options={transaction,pairedChat:'22222',send:async message=>{
+   assert.equal(inTx,false);writes++;assert.deepEqual(message,{text:'✅ Взято в работу\nНомер: '+second.receipt});
+   return {message_id:21,chat:{id:22222,type:'private'}};
+  }};
+  assert.deepEqual(await deliver(second,{...options,pairedChat:null}),{status:'pairing_unavailable'});
+  assert.deepEqual(await deliver(second,options),{status:'sent'});
+  assert.deepEqual(await deliver(second,options),{status:'not_pending'});
+  assert.equal(writes,1);
  }finally{await db.close();}
 });
