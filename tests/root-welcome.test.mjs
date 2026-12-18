@@ -21,3 +21,11 @@ test('language and all-sections controls retain mobile hit areas and visible key
  assert.match(html,/summary\{[^}]*min-height:44px/);
  assert.match(html,/a:focus-visible,summary:focus-visible\{outline:3px/);
 });
+
+test('recognizable Holistic House mark is inline, hidden from duplicate announcements and never loaded from a URL',()=>{
+ const html=rootWelcomeDocument('ru');
+ assert.match(html,/<span class="brand"><svg[^>]*aria-hidden="true"[^>]*focusable="false"/);
+ assert.match(html,/<\/svg>Holistic House<\/span>/);
+ assert.doesNotMatch(html,/<image\b|<use\b|<svg[^>]*\s(?:href|src)=/);
+});
+
