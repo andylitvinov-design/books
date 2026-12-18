@@ -67,6 +67,10 @@ test('a reply resolves the Chat scenario only from the verified owner, retained 
  const reply=resolveCoachChatFollowUpReply(input)
  assert.equal(reply?.scenarioId,'chat')
  assert.equal(reply?.locale,'ru')
+ const maxAge=30*24*60*60*1000
+ assert.equal(resolveCoachChatFollowUpReply({...input,now:sentAt+maxAge})?.scenarioId,'chat')
+ assert.equal(resolveCoachChatFollowUpReply({...input,now:sentAt+maxAge+1}),null)
+ assert.deepEqual(projectCommittedChatFollowUps([delivery],{coachId:'mira',sessions:[{id:sessionId}]},sentAt+maxAge+1,accountId),[])
  assert.match(reply.instructions,/not Smart Start|not a new acquaintance/)
  assert.match(reply.instructions,/Do not repeat it/)
  assert.deepEqual(Object.keys(reply).sort(),['coachId','instructions','locale','release','scenarioId'].sort())

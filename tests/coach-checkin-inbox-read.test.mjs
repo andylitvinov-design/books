@@ -19,7 +19,8 @@ test('canonical version, owner and coach enforced before rendering any message',
  const db={query:(sql,params)=>{
   assert.match(sql,/c\.revoked_at IS NULL/)
   assert.match(sql,/c\.generation=r\.grant_generation/)
-  assert.deepEqual(params,[owner,['mira'],new Date(now)])
+  assert.match(sql,/committed_at>=\$4/)
+  assert.deepEqual(params,[owner,['mira'],new Date(now),new Date(now-30*24*60*60*1000)])
   return {rows:[{...row,account_id:other},{...row,release:'stale'},{...row,message_key:'b'.repeat(64)},row]}
  }}
  assert.deepEqual(await readVisibleCoachCheckins(db,{...opts,enabled:true}),[{...base,accountId:owner,state:'committed'}])
