@@ -106,7 +106,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const relaxCoaches=expressRelaxCatalogIds('en')
   assert.ok(relaxCoaches.includes('merlin')&&relaxCoaches.includes('caesar'))
   assert.equal(new Set(relaxCoaches).size,relaxCoaches.length)
-  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText(relaxCoaches.length+' × 5 min')
+  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText(relaxCoaches.length+' × 8 min')
   await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Basic Coaching')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toContainText('Pro: Relax Program')
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
@@ -239,10 +239,10 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(relax).toBeEnabled()
   await expect(session).toBeEnabled()
   await expect(meet).toHaveAccessibleName(/Meet me/)
-  await expect(relax).toHaveAccessibleName(/Relax chat.*5 min/)
+  await expect(relax).toHaveAccessibleName(/Relax chat.*8 min/)
   await expect(session).toHaveAccessibleName(/Coaching session.*20 min/)
   await expect(meet).toHaveAttribute('data-coach-greeting-action-seconds','180')
-  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds','300')
+  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds','480')
   await expect(session).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
   // The actual allowlisted owner now receives the native entry for all three
   // greeting actions. Isolated CI has no eligible provider configuration.
