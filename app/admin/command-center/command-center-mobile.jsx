@@ -1,5 +1,5 @@
 'use client';
-import {visibleGithubEvidence} from '@/lib/command-center/visible-github-evidence.mjs';
+import {visibleGithubEvidence,visibleGithubPrStatus} from '@/lib/command-center/visible-github-evidence.mjs';
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
@@ -23,7 +23,7 @@ const labels={
    current:'Текущий этап',iterations:'Итераций',history:'История выполнений',noRuns:'Пока нет запусков',notKnown:'Нет подтверждения',
    ready:'Готова к запуску',running:'Выполняется',needsSpec:'Нужен исполнитель',stopped:'Остановлена',
    verifiedMetadata:'Данные GitHub проверены',noRuntime:'Исполнитель для кода пока не подключён',
-   noLive:'LIVE ещё не подтверждён',needsEvidence:'Нет независимого подтверждения',missingProofCount:'Задачи без доказательств',prOpened:'PR открыт',prMerged:'PR смержен',prWaiting:'PR ещё не найден',
+   noLive:'LIVE ещё не подтверждён',needsEvidence:'Нет независимого подтверждения',missingProofCount:'Задачи без доказательств',prOpened:'PR открыт',prClosed:'PR закрыт без мерджа',prStatusUnknown:'Статус PR не подтверждён',prMerged:'PR смержен',prWaiting:'PR ещё не найден',
    status:'Статус',start:'Запустить безопасную проверку',pause:'Приостановить проверки',
    resume:'Включить проверки',disabled:'Запуск пока недоступен',readOnly:'Только проверка GitHub',
    unavailable:'Хранилище задач недоступно. Не удалось подтвердить изменения.',
@@ -47,7 +47,7 @@ const labels={
    needsSetup:'Needs setup',view:'Details',accepted:'Accepted',executor:'Agent',pr:'PR',tests:'Tests',live:'LIVE',
    current:'Current stage',iterations:'Iterations',history:'Execution history',noRuns:'No runs yet',notKnown:'Not verified',
    ready:'Ready',running:'In progress',needsSpec:'No executor',stopped:'Stopped',verifiedMetadata:'GitHub data verified',
-   noRuntime:'Coding runtime is not connected',noLive:'LIVE has not been verified',needsEvidence:'No independent verification receipt',missingProofCount:'Tasks without evidence',prOpened:'PR opened',
+   noRuntime:'Coding runtime is not connected',noLive:'LIVE has not been verified',needsEvidence:'No independent verification receipt',missingProofCount:'Tasks without evidence',prOpened:'PR opened',prClosed:'PR closed without merging',prStatusUnknown:'PR status is unconfirmed',
    prMerged:'PR merged',prWaiting:'PR not linked',status:'Status',start:'Run safe check',pause:'Pause checks',
    resume:'Enable checks',disabled:'Execution unavailable',readOnly:'GitHub read-only',
    unavailable:'Task storage unavailable; changes could not be confirmed.',retry:'Retry permitted task',
@@ -73,7 +73,7 @@ const labels={
    notKnown:'Sin verificar',ready:'Lista',running:'En curso',needsSpec:'Sin ejecutor',
    stopped:'Detenida',verifiedMetadata:'Datos de GitHub verificados',
    noRuntime:'No hay ejecutor de código',noLive:'LIVE sin verificar',needsEvidence:'Sin comprobante independiente',missingProofCount:'Tareas sin pruebas',
-   prOpened:'PR abierto',prMerged:'PR integrado',prWaiting:'PR sin vincular',status:'Estado',
+   prOpened:'PR abierto',prClosed:'PR cerrado sin fusionar',prStatusUnknown:'Estado del PR sin confirmar',prMerged:'PR integrado',prWaiting:'PR sin vincular',status:'Estado',
    start:'Ejecutar revisión segura',pause:'Pausar',resume:'Activar revisiones',disabled:'No disponible',
    readOnly:'GitHub de solo lectura',unavailable:'Almacenamiento no disponible.',
    retry:'Reintentar tarea permitida',tasksFilter:'Filtrar tareas',all:'Todas',active:'Activas',
@@ -184,24 +184,26 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
  };
  const inspectDelivery=async()=>{
    if(!selected)return;
-   const id=selected;
+   const id=selected,url=tasks.find(v=>v.id===selected)?.source_ref;
    const result=await send('inspect_delivery',{taskId:id});
-   if(result?.status==='observed'&&result.proof)setDeliveryCheck({id,proof:result.proof});
+   if(result?.status==='observed'&&result.proof)setDeliveryCheck({id,url,proof:result.proof});
  };
  const selectedTask=tasks.find(v=>v.id===selected);
- const selectedProof=deliveryCheck?.id===selected?deliveryCheck.proof:null;
+
  const taskActions=ownerTaskActions(selectedTask);
  const taskEvidence=evidences.filter(v=>v.task_id===selectedTask?.id);
- const latestEvidence=taskEvidence[0]||null;
- const observed=latestEvidence?.observed||null;
- const prMatched=Boolean(selectedTask?.source_ref?.includes('/pull/'));
- const merged=selectedProof?selectedProof.prState==='merged':Boolean(observed?.merged);
+ const sameProofRequest=deliveryCheck?.id===selected&&deliveryCheck.url===selectedTask?.source_ref;
+ const prStatus=visibleGithubPrStatus(selectedTask,taskEvidence,sameProofRequest?deliveryCheck.proof:null);
+ const selectedProof=prStatus.proof;
+ const prMatched=prStatus.state!=='unlinked';
+ const prLabel=prStatus.state==='merged'?t.prMerged:prStatus.state==='closed'?t.prClosed:
+   prStatus.state==='open'?t.prOpened:prMatched?t.prStatusUnknown:t.prWaiting;
  const agentActive=Boolean(selectedTask?.state==='running');
  const verifiedTask=selectedTask?.state==='completed_verified'&&selectedTask?.has_evidence===true;
  const phases=[
   {label:t.accepted,ok:Boolean(selectedTask),current:false},
   {label:t.executor,ok:agentActive||verifiedTask,current:agentActive},
-  {label:t.pr,ok:prMatched&&Boolean(latestEvidence),current:prMatched&&!latestEvidence},
+  {label:t.pr,ok:['open','closed','merged'].includes(prStatus.state),current:prStatus.state==='unknown'},
   {label:t.tests,ok:selectedProof?.ci==='passed',current:false},
   {label:t.live,ok:selectedTask?.state==='completed_live',current:false}
  ];
@@ -229,12 +231,13 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
      <div className={styles.pipeline}>{phases.map((p,i)=><div key={p.label} className={styles.phase}>
        <span className={p.ok?styles.phaseDone:p.current?styles.phaseCurrent:styles.phasePending}>{p.ok?'✓':i+1}</span>
        <small>{p.label}</small></div>)}</div>
-     <p className={styles.subline}>{merged?t.prMerged:prMatched&&latestEvidence?t.prOpened:t.prWaiting} · {t.noLive}</p>
+     <p className={styles.subline}>{prLabel} · {t.noLive}</p>
     </div>
     {prMatched&&<div className={styles.panel} aria-label={t.delivery}>
      <h2>{t.delivery}</h2>
      <button className={styles.secondary} type="button" disabled={!available||busy}
        onClick={inspectDelivery}>{t.inspectDelivery}</button>
+     {sameProofRequest&&!selectedProof&&<p role="status">{t.prStatusUnknown}</p>}
      {selectedProof&&<div className={styles.proofDetail} role="status">
       <p className={styles.muted}>
        {selectedProof.codeOnProduction?t.releaseServed:t.releaseUnproven}</p>
