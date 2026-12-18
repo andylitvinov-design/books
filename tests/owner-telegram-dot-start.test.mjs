@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {claimOwnerTelegramExecution as claim,recordOwnerTelegramStart as start,
+ reserveOwnerTelegramStartNotice as reserve,settleOwnerTelegramStartNotice as settle} from '../lib/practitioners/owner-telegram-dot-start.mjs';
+const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
+const runId='33333333-3333-4333-8333-333333333333';
+const receipt='HH-DOT-'+'A'.repeat(32), digest='a'.repeat(64);
+const input={practitionerId:owner,receipt,approvedDigest:digest,issue:10,runId,generation:1};
+const table='app_private.telegram_owner_router_drafts';
+test('private atomic claim and actual start, durable once-only notice; fail closed with wrong owner, digest, generation or ambiguous send',async t=>{
+ const require=createRequire(import.meta.url);
+ let PGlite;
+ try{({PGlite}=require(process.env.HH_PGLITE_MODULE??'@electric-sql/pglite'));}
+ catch(error){if(error.code==='MODULE_NOT_FOUND'&&!process.env.HH_PGLITE_MODULE){t.skip('Requires isolated PGlite fixture');return;}throw error;}
+ const db=new PGlite();
+ try{
+  await db.exec(`CREATE SCHEMA app_private;
+   CREATE TABLE ${table}(practitioner_id uuid,task_id uuid,dot_reference text,github_issue_number bigint,
+    github_approved_digest text,github_publication_state text,status text,chosen_target text);
+   ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;
+   ALTER TABLE ${table} FORCE ROW LEVEL SECURITY;
+   CREATE ROLE fixture_owner; CREATE ROLE fixture_guest;
+   GRANT USAGE ON SCHEMA app_private TO fixture_owner,fixture_guest;
+   GRANT SELECT,UPDATE ON ${table} TO fixture_owner;
+   CREATE POLICY fixture_guard ON ${table} TO fixture_owner USING (practitioner_id::text=current_setting('hh.fixture_owner',true));`);
+  await db.exec(readFileSync(new URL('../supabase/migrations/20261218182000_hh_owner_telegram_dot_start.sql',import.meta.url),'utf8'));
+  await db.query(`INSERT INTO ${table} VALUES($1,$2,$3,10,$4,'verified','queued','dots'),
+    ($1,$2,$5,NULL,$4,'pending','queued','dots')`,[owner,other,receipt,digest,'HH-DOT-'+'B'.repeat(32)]);
+  await db.exec('SET ROLE fixture_guest');
+  await assert.rejects(claim(db,input),/permission denied/);
+  await db.exec('SET ROLE fixture_owner');
+  const principal=id=>db.query("SELECT set_config('hh.fixture_owner',$1,false)",[id]);
+  await principal(other);
+  assert.equal(await claim(db,input),null);
+  await principal(owner);
+  assert.equal(await claim(db,{...input,approvedDigest:'b'.repeat(64)}),null);
+  assert.equal(await claim(db,{...input,receipt:'HH-DOT-'+'B'.repeat(32)}),null);
+  assert.equal(await reserve(db,input),null);
+  const attempts=await Promise.all([claim(db,input),claim(db,{...input,runId:other})]);
+  assert.equal(attempts.filter(Boolean).length,1);
+  const active={...input,runId:attempts[0]?runId:other};
+  assert.equal(await reserve(db,active),null);
+  assert.equal(await start(db,{...active,generation:2}),false);
+  assert.equal(await start(db,active),true);
+  assert.equal(await start(db,active),false);
+  const alerts=await Promise.all([reserve(db,active),reserve(db,active)]);
+  assert.equal(alerts.filter(Boolean).length,1);
+  assert.equal(alerts.find(Boolean).text,'✅ Взято в работу\nНомер: '+receipt);
+  assert.equal(await settle(db,active,{message_id:13,chat:{id:11111,type:'private'}},{pairedChat:'22222'}),'unknown');
+  assert.equal(await reserve(db,active),null);
+  assert.equal(await claim(db,{...active,runId:owner}),null);
+  assert.equal(await settle(db,active,{message_id:14,chat:{id:22222,type:'private'}},{pairedChat:'22222'}),null);
+ }finally{await db.close();}
+});
