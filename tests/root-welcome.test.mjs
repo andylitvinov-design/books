@@ -15,3 +15,9 @@ test('old campaign URLs are kept, including repeated params, without making an e
  assert.deepEqual(resolveHomeEntry({lang:'ru',a:['a','b'],next:'https://example.test'}),{locale:'ru',redirectTo:'/ru/my-coach?lang=ru&a=a&a=b&next=https%3A%2F%2Fexample.test'});
  assert.deepEqual(resolveHomeEntry({welcome:'es'}),{locale:'es',redirectTo:null});
 });
+test('language and all-sections controls retain mobile hit areas and visible keyboard focus',()=>{
+ const html=rootWelcomeDocument('ru');
+ assert.match(html,/\.languages a\{[^}]*min-width:44px;min-height:44px/);
+ assert.match(html,/summary\{[^}]*min-height:44px/);
+ assert.match(html,/a:focus-visible,summary:focus-visible\{outline:3px/);
+});
