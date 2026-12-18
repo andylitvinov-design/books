@@ -640,6 +640,7 @@ test('continued method registration waits for the same S00 authorization used by
 })
 
 test('Free Live capability discovery waits for owner and recovers a transient failure without switching an active session',async()=>{
+ const {readCoachEntryCapabilities}=await import('../lib/coaching/coach-entry-capability-budget.mjs')
  const source=load('components/my-coach-live-dialogue.jsx')
  const block=source.slice(source.indexOf('  // Read capabilities only after account bootstrap.'),source.indexOf('  useEffect(()=>{if(transcriptRef.current)'))
  assert.match(block,/\},\[protocolOwnerReady,greetingIdentityAttempt,engineAttempt\]\)/)
@@ -648,15 +649,14 @@ test('Free Live capability discovery waits for owner and recovers a transient fa
   let owner={current:'owner'}
   let resolveDone
   const done=new Promise(resolve=>{resolveDone=resolve})
-  class Controller{constructor(){this.signal={aborted:false}}abort(){this.signal.aborted=true}}
   const effect=block.replace('void check()','void check().finally(resolveDone)')
-  const invoke=new Function('useEffect','protocolOwnerReady','greetingIdentityAttempt','engineAttempt','protocolOwnerRef','engineManuallySelectedRef','protocolStartedRef','turnsRef','readGeminiEngineStatus','setGeminiCapabilities','setNativeOwnerStatus','setAuthRequired','setCoachEngine','setPlaybackNotice','clarityDay','lang','AbortController','setTimeout','clearTimeout','resolveDone',effect)
+  const invoke=new Function('useEffect','protocolOwnerReady','greetingIdentityAttempt','engineAttempt','protocolOwnerRef','engineManuallySelectedRef','protocolStartedRef','turnsRef','readGeminiEngineStatus','readCoachEntryCapabilities','setGeminiCapabilities','setNativeOwnerStatus','setAuthRequired','setCoachEngine','setPlaybackNotice','clarityDay','lang','AbortController','resolveDone',effect)
   let cleanup
   invoke(fn=>{cleanup=fn();if(!cleanup)resolveDone()},ready,0,0,owner,{current:manual},{current:started?'started':null},{current:turns},async()=>{
    calls++
    if(ownerChanged)owner.current='other'
    return results.shift()||{kind:'unavailable'}
-  },x=>capabilities.push(x),x=>nativeOwner.push(x),x=>auth.push(x),x=>selected.push(x),x=>notices.push(x),null,'en',Controller,()=>1,()=>{},resolveDone)
+  },readCoachEntryCapabilities,x=>capabilities.push(x),x=>nativeOwner.push(x),x=>auth.push(x),x=>selected.push(x),x=>notices.push(x),null,'en',AbortController,resolveDone)
   await done;cleanup?.()
   return {calls,selected,capabilities,auth,notices,nativeOwner}
  }
