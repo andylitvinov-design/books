@@ -1,4 +1,6 @@
 'use client'
+import {nativeLiveReplyGrace} from '@/lib/coaching/native-live-reply-grace.mjs'
+import {usableSmartStartPlayback} from '@/lib/coaching/smart-start-playback-grant.mjs'
 import {nextAttunedRelaxCue} from '@/lib/coaching/native-relax-attuned-pacing.mjs'
 import {isAttunedRelaxRatingRelease,liveRelaxRatingWindow} from '@/lib/coaching/express-relax-private-rating.mjs'
 import {EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS,FRESH_EXPRESS_SCENARIO_RELEASE,resolveExpressScenarioRelease} from '@/lib/coaching/express-scenario-releases.mjs'
@@ -1027,6 +1029,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function reconnect(r){
   preserveFinalNativeInput(r)
+  clearReplyGrace(r)
   r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)
   if(r.earlyCompleted)return
   if(r.completionGate?.confirmed()){finishMiniFarewell(r);return}
@@ -1075,12 +1078,31 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
   r.reconnectTimer=setTimeout(attempt,350)
  }
+ function clearReplyGrace(r){
+  const transient=[r.replyGraceNotice,r.replyDelayNotice,r.replyReconnectNotice]
+  if(r.presentation.notice&&transient.includes(r.presentation.notice))publish(r,{notice:''})
+  r.replyGraceSince=null;r.replyGraceNotice=null;r.replyDelayNotice=null;r.replyReconnectNotice=null
+ }
  function retireStalledReply(r,reason){
   // An inactivity deadline is never a completed utterance or a decision.
   // Keep raw drafts separate from protocol capture and do not re-send PCM.
   const gate=r.inputGate
   const invitation=Boolean(r.pendingRecovery)
   const silent=reason!=='recover'||r.turnDirector?.suppressOutput()===true
+  const grace=nativeLiveReplyGrace(r.replyGraceSince,{now:performance.now(),reason,socketOpen:r.socket?.readyState===1,
+   ordinary:!silent&&!invitation&&!r.completionGate.awaitingConfirmation()&&!r.turnDirector&&
+     Boolean(r.attunedRelax&&r.protocolCapture?.liveDialogue?.()),turnActive:gate.userSpeech===true,
+   finalCaption:gate.completionEvidence?.explicitFinalInput?.()})
+  r.replyGraceSince=grace.since
+  if(grace.hold){
+   if(!r.replyGraceNotice){
+    r.replyGraceNotice=r.locale==='ru'?'Коуч готовит ответ…':'The coach is preparing a reply…'
+    publish(r,{notice:r.replyGraceNotice})
+   }
+   return
+  }
+  clearReplyGrace(r)
+  preserveFinalNativeInput(r)
   if(invitation)clearSemanticNavigation(r)
   publishCaptions(r,{interrupted:true})
   r.pendingBackgroundAccent=null;r.completionTurnAudio=false
@@ -1180,7 +1202,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(packet.setupComplete){
      if(r.ready)throw Error()
      clearTimeout(r.setupTimer);r.ready=true
-     if(!r.parked){if(r.entryReady||r.pendingRecovery&&r.started)startDialogueClock(r);publish(r,{phase:'listening',...(resume?{notice:resumedEarlier?(ru?'Связь восстановлена с последней подтверждённой точки. Если последняя фраза потерялась, повторите её.':'Connection restored from the last available checkpoint. Please repeat your last sentence if it was lost.') :''}:{})});continueConnection(r)}
+     if(!r.parked){
+      if(r.entryReady||r.pendingRecovery&&r.started)startDialogueClock(r)
+      if(resume)r.replyReconnectNotice=resumedEarlier?(ru?'Связь восстановлена с последней подтверждённой точки. Если последняя фраза потерялась, повторите её.':'Connection restored from the last available checkpoint. Please repeat your last sentence if it was lost.'):''
+      publish(r,{phase:'listening',...(resume?{notice:r.replyReconnectNotice}:{})});continueConnection(r)
+     }
     }
     if(!r.ready)return
     if(!r.entryReady&&!r.pendingRecovery){if(nativeGoAwayReady(r))reconnect(r);return}
@@ -1302,8 +1328,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!r.parked&&!suppressed)Object.assign(reply,r.completionGate.filterClosingReply(reply,{humanSpeech:r.inputGate.userSpeech,retry:r.completionFarewellPending===true,now:Date.now()}))
     if(reply.audio.length&&!r.parked&&!suppressed){
      r.practiceCueWatchdog?.noteAudio();r.practiceMusic?.sync(false,Boolean(r.practicePacer?.isActive()));r.practicePacer?.noteAudio();r.completionTurnAudio=true
-     if(r.replyDelayNotice&&r.presentation.notice===r.replyDelayNotice)publish(r,{notice:''})
-     r.replyDelayNotice=null
+     clearReplyGrace(r)
     }
     // Schedule approved audio before transcript, checkpoint and UI work.
     if(!packet.interrupted&&!r.parked&&!suppressed)for(const data of reply.audio){
@@ -1332,7 +1357,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     // protocol and practice pacing. A late final segment stays in its turn.
     if(!r.parked)r.inputGate.noteCompletedRows(captionRows,performance.now())
     if(packet.interrupted){r.practiceCueWatchdog?.cancel();r.turnDirector?.reset();r.reviewCapture?.reset();r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();if(!r.parked)publish(r,{phase:'listening'})}
-    if(packet.turnComplete){r.turnDirector?.complete();if(!packet.interrupted&&!r.parked)void r.reviewCapture?.complete(captionRows,r.inputGate.userSpeech);r.inputGate.finishCoachTurn();if(!packet.interrupted&&!r.parked&&!suppressed)r.practiceCueWatchdog?.complete(performance.now())}
+    if(packet.turnComplete){if(r.replyGraceSince!=null)clearReplyGrace(r);r.turnDirector?.complete();if(!packet.interrupted&&!r.parked)void r.reviewCapture?.complete(captionRows,r.inputGate.userSpeech);r.inputGate.finishCoachTurn();if(!packet.interrupted&&!r.parked&&!suppressed)r.practiceCueWatchdog?.complete(performance.now())}
     if(packet.interrupted){if(r.completionFarewellPending){finishMiniFarewell(r);return}r.completionGate.reset();r.completionTurnAudio=false}
     if(packet.turnComplete){
      const coachAudio=r.completionTurnAudio===true;r.completionTurnAudio=false
@@ -1397,8 +1422,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   clearTimeout(r.setupTimer);r.setupTimer=setTimeout(()=>{if(current()&&!r.ready){if(resume&&canResumeNativePractice(r))reconnect(r);else interruptTransport(r,'setup')}},15000)
   if(r.ownedRelay){if(socket.readyState===1)socket.onopen();else interruptTransport(r,'socket')}
  }
- async function start(trusted,selectedTopic=topic,decision=null,explicitEntry=false,continueInterrupted=false){
-  if(trusted!==true||!accountId||!ids?.includes(selectedTopic)||document.visibilityState==='hidden')return
+ async function start(trusted,selectedTopic=topic,decision=null,explicitEntry=false,continueInterrupted=false,playback=null){
+  if((trusted!==true&&!usableSmartStartPlayback(playback))||!accountId||!ids?.includes(selectedTopic)||document.visibilityState==='hidden')return
   // Only a deliberate Start may acquire a new microphone. Retiring an already
   // expired detached runtime does not authorize a new credential.
   const beforeRetirementRead=readinessRef.current
@@ -1422,6 +1447,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(decision&&!closedRestart&&(!choice||choice.courseSessionId!==selectedTopic||decision.id!==choice.id||decision.revision!==choice.revision||decision.releaseId!==choice.releaseId||decision.scenarioReleaseId!==choice.scenarioReleaseId))return
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
+  const primed=playback?.take()
+  if(playback&&!primed)return
   const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,earlyCompleted:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),completionGate:createNativeCompletionGate(locale,{coaching:program==='clarity'||program==='acquaintance'}),completionTurnAudio:false,safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,startupRetries:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate({streamOrdinaryAudio:program==='clarity'||program==='acquaintance'}),duplex:new NativeDuplexCapture(),bargeFence:new NativeBargeFence(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,navigationElapsed:null,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
   r.handoff=handoff
   // Mini captures only allowlisted neutral exercise choices.
@@ -1451,11 +1478,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   let step='audio'
   try{
    const Audio=window.AudioContext||window.webkitAudioContext
-   if(!Audio||!navigator.mediaDevices?.getUserMedia){stop(r,'error','mic');return}
+   if(!Audio||!navigator.mediaDevices?.getUserMedia){if(primed)r.context=primed.context;stop(r,'error','mic');return}
    prepareCoachIos27LiveDuplex(navigator)
-   r.context=new Audio({latencyHint:'interactive'})
+   r.context=primed?.context??new Audio({latencyHint:'interactive'})
     if(program==='anti-stress')r.practiceMusic=createNativePracticeMusic(r.context)
-   const resumed=r.context.resume();void resumed.catch(()=>{})
+   const resumed=primed?.resumed??r.context.resume();void resumed.catch(()=>{})
    const workletReady=primeCoachCapture(r.context)
    // Warm only the local SDK chunk while the existing consented start prepares
    // Gemini, microphone and entry persistence. This cannot mint a Simli token.
@@ -1550,7 +1577,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const attunedResume=r.attunedRelax&&action==='continue'?nativeAttunedResume(recovery,captureSpec):null
     const attunedScope=r.attunedRelax?{releaseId:captureSpec.releaseId,coachId:r.personaId,locale,
      sessionId,attemptId:crypto.randomUUID(),revision:attunedResume?attunedResume.revision+1:1,
-     readinessVerified:trusted===true&&(['new','restart'].includes(r.entryData.action)||r.resumeNavigationConfirmed===true)}:undefined
+     readinessVerified:(trusted===true||Boolean(primed))&&(['new','restart'].includes(r.entryData.action)||r.resumeNavigationConfirmed===true)}:undefined
     r.completionGate=createNativeCompletionGate(locale,{deepRest:r.attunedRelax||isDeepRestSpec(captureSpec),coaching:program==='clarity'||program==='acquaintance'})
     r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{attunedScope,attunedResume,readHumanSpeech:()=>r.inputGate.userSpeech,resumeCursor:r.resumeCursor??null,progress:r.resumeProgress,navigationConfirmed:r.resumeNavigationConfirmed})
     r.pendingBackgroundAccent=null;r.lastBackgroundAccent=null
@@ -2067,7 +2094,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   pendingCoachSwitchRef.current=false
   void chooseEndAction('switch')
  })
- useImperativeHandle(ref,()=>({start:trusted=>void start(trusted,topic,null,true)}))
+ useImperativeHandle(ref,()=>({start:(trusted,playback)=>void start(trusted,topic,null,true,false,playback)}))
  if(!t||!ids||!spec)return null
  const unavailable=Boolean(capability&&!available&&!ongoing)
  const previous=progress?.sessions?.some(s=>s.elapsedSeconds>0)

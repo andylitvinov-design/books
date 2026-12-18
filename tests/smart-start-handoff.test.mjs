@@ -200,7 +200,7 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
  assert.match(guide,/if\(!consent\)flushSync\(\(\)=>setConsent\(true\)\)\s*return speech\.current\.startSession\(\)===true/)
  assert.match(guide,/data-smart-start-clock/)
  assert.match(guide,/if\(!receipt\.terminalVerified\)/)
- assert.match(guide,/if\(selected\)onPick\(selected\)/)
+ assert.match(guide,/onPick\(selected\.choice\)/)
 })
 
 
@@ -269,12 +269,12 @@ test('selecting a live suggestion waits for verified closure and cannot finish t
  const guide=read('my-coach-smart-guide')
  for(const verified of [false,true]){
   const calls=[],choice={id:'example'},noop=()=>{}
-  const scope={voice:true,closing:false,closure:{current:null},review:{current:null},deadlineAt:1000,
+  const scope={voice:true,directVoice:()=>false,closing:false,closure:{current:null},review:{current:null},deadlineAt:1000,
    speech:{current:{hasLiveSession:()=>true,finishAcquaintance:()=>{calls.push('finish');return true}}},
    alive:{current:true},admission:{current:true},setClosing:noop,setSpeaking:noop,setConsent:noop,
    setDeadlineAt:noop,onVoicePhase:noop,setProblem:noop,setSuggestion:noop,w:{},onPick:row=>calls.push(row)}
-  const review=runInNewContext(part(guide,' function reviewChoice(choice)',' const reviewButton=')+'\nreviewChoice',scope)
-  const close=runInNewContext('('+part(guide,'  onClose:receipt=>','\n }\n // Menu').split('onClose:')[1]+')',scope)
+  const review=runInNewContext(part(guide,' function reviewChoice(choice,event)',' const describes=')+'\nreviewChoice',scope)
+  const close=runInNewContext('('+part(guide,'  onClose:receipt=>','\n }\n // A recommendation').split('onClose:')[1]+')',scope)
   review(choice);review({id:'other'})
   assert.deepEqual(calls,['finish'])
   close({terminalVerified:verified})
