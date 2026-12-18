@@ -7,7 +7,8 @@ const sessionId='235973a7-9389-4c8a-a97b-45d2e54b7082',at=Date.parse('2026-12-10
 const allowedIds=['mira','caesar'],activity={key:'a'.repeat(64),coachId:'mira',locale:'ru',at}
 const plan=planChatFollowUp({activity,allowedIds,now:sentAt,consent:{enabled:true,enabledAt:at-1},deliveredKeys:[],activeSession:false,safetyHold:false,hasOpenUnansweredFollowUp:false})
 const record=buildChatFollowUpRecord(plan,{sourceSessionId:sessionId,sentAt,allowedIds})
-const committed={...record,state:'committed'}
+const projectionOwner='3c3764b7-d89c-4eba-8f31-b7ff62315386',projectionOther='70f15ac8-c887-4de2-a743-dd2536bef7aa'
+const committed={...record,state:'committed',accountId:projectionOwner}
 const group={coachId:'mira',sessions:[{id:sessionId,state:'saved',at:new Date(at).toISOString()}]}
 test('delivery candidate is immutable and has its own stable message key',()=>{
  assert.ok(record)
@@ -19,33 +20,41 @@ test('delivery candidate is immutable and has its own stable message key',()=>{
  assert.equal(buildChatFollowUpRecord(plan,{sourceSessionId:'unknown',sentAt,allowedIds}),null)
 })
 test('only committed, exact, owner-scoped retained source is projected, once',()=>{
- const rows=projectCommittedChatFollowUps([committed,committed],group,sentAt)
+ const rows=projectCommittedChatFollowUps([committed,committed],group,sentAt,projectionOwner)
  assert.equal(rows.length,1)
  assert.equal(rows[0].role,'assistant')
  assert.equal(rows[0].key,record.key)
  assert.equal(rows[0].kind,'chat-follow-up')
  for(const name of ['sourceKey','sourceSessionId','sessionId','dueAt'])assert.ok(!Object.hasOwn(rows[0],name))
- assert.deepEqual(projectCommittedChatFollowUps([record],group,sentAt),[])
- assert.deepEqual(projectCommittedChatFollowUps([committed],{...group,coachId:'caesar'},sentAt),[])
- assert.deepEqual(projectCommittedChatFollowUps([committed],{...group,sessions:[]},sentAt),[])
- assert.deepEqual(projectCommittedChatFollowUps([committed],group,sentAt-1),[])
- assert.deepEqual(projectCommittedChatFollowUps([committed,{...committed,sentAt:sentAt+1}],group,sentAt+1),[])
+ assert.deepEqual(projectCommittedChatFollowUps([record],group,sentAt,projectionOwner),[])
+ assert.deepEqual(projectCommittedChatFollowUps([committed],{...group,coachId:'caesar'},sentAt,projectionOwner),[])
+ assert.deepEqual(projectCommittedChatFollowUps([committed],{...group,sessions:[]},sentAt,projectionOwner),[])
+ assert.deepEqual(projectCommittedChatFollowUps([committed],group,sentAt-1,projectionOwner),[])
+ assert.deepEqual(projectCommittedChatFollowUps([committed,{...committed,sentAt:sentAt+1}],group,sentAt+1,projectionOwner),[])
  for(const patch of [{text:'wrong'},{key:'b'.repeat(64)},{locale:'es'},{release:'wrong'},{scenarioId:'other'},{sourceSessionId:'unknown'}])
-  assert.deepEqual(projectCommittedChatFollowUps([{...committed,...patch}],group,sentAt),[])
+  assert.deepEqual(projectCommittedChatFollowUps([{...committed,...patch}],group,sentAt,projectionOwner),[])
 })
 test('check-in enters canonical directory and thread, uses normal unread receipt and never creates a session',()=>{
  const saved=[{id:sessionId,personaId:'mira',provenance:'client_reviewed_dialogue',turns:[{role:'assistant',content:'Previous reply',capturedAt:new Date(at).toISOString()}]}]
- const [directory]=projectCoachChatInbox([group],saved,[],{},null,null,[committed])
+ const [directory]=projectCoachChatInbox([group],saved,[],{},null,null,[committed],projectionOwner)
  assert.equal(directory.latest.key,record.key)
  assert.equal(directory.latest.kind,'chat-follow-up')
  assert.equal(directory.readStatus,'unread')
  assert.equal(directory.messages,undefined)
  assert.deepEqual(directory.sessions,group.sessions)
- const [thread]=projectCoachChatInbox([group],saved,[],{},'mira',null,[committed])
+ const [thread]=projectCoachChatInbox([group],saved,[],{},'mira',null,[committed],projectionOwner)
  assert.deepEqual(thread.messages.map(m=>m.text),['Previous reply',record.text])
  assert.equal(thread.latestIncomingKey,record.key)
- assert.equal(projectCoachChatInbox([group],saved,[],{mira:[record.key]},'mira',null,[committed])[0].readStatus,'read')
+ assert.equal(projectCoachChatInbox([group],saved,[],{mira:[record.key]},'mira',null,[committed],projectionOwner)[0].readStatus,'read')
  assert.equal(projectCoachChatInbox([group],saved,[],{},'mira')[0].messages.length,1)
+})
+
+test('committed records from another account or without a verified owner stay invisible',()=>{
+ const other={...committed,accountId:projectionOther}
+ assert.deepEqual(projectCommittedChatFollowUps([committed],group,sentAt),[])
+ assert.deepEqual(projectCommittedChatFollowUps([other],group,sentAt,projectionOwner),[])
+ assert.equal(projectCommittedChatFollowUps([other,committed],group,sentAt,projectionOwner).length,1)
+ assert.deepEqual(projectCoachChatInbox([group],[],[],{},'mira',null,[committed])[0].messages,[])
 })
 
 test('a reply resolves the Chat scenario only from the verified owner, retained source and original active grant',()=>{
