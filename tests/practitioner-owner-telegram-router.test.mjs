@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {parseOwnerRouterUpdate,ownerRouterButtons,ownerRouterReceipt,ownerRouterTask}
+import {parseOwnerRouterUpdate,ownerRouterButtons,ownerRouterReceipt,ownerRouterTask,OWNER_TASK_PROMPT}
  from '../lib/practitioners/owner-telegram-router.mjs'
 import {sanitizeTask} from '../lib/command-center/contracts.mjs'
 
@@ -267,4 +267,19 @@ test('durable intake rejects uncommitted storage and does not resend an uncertai
  draft={created:false,id,status:'pending'};
  assert.deepEqual(await run({},msg,opt),{handled:true,duplicate:true});
  assert.deepEqual(calls,['store','store','store','send','store']);
+});
+
+test('the native task menu opens a guided reply, without automatically enqueuing',()=>{
+ const open=parse({...msg,message:{...msg.message,text:'/task'}});
+ assert.equal(open.action,'task_prompt');
+ assert.equal(open.payload,undefined);
+ const parent={message_id:76,date:NOW/1000-20,from:{is_bot:true,username:'Andydotbot'},text:OWNER_TASK_PROMPT};
+ const viaMenu={...msg,message:{...msg.message,reply_to_message:parent}};
+ assert.equal(parse(viaMenu).action,'intake');
+ assert.equal(parse(viaMenu).durableTask,true);
+ assert.equal(parse({...viaMenu,message:{...viaMenu.message,text:'ab'}}).action,'too_short');
+ for(const replacement of [{date:NOW/1000-601},{message_id:78},{text:'AI Console · Спросить всех'},
+    {from:{is_bot:true,username:'DifferentBot'}}]){
+   assert.equal(parse({...viaMenu,message:{...viaMenu.message,reply_to_message:{...parent,...replacement}}}),null);
+ }
 });
