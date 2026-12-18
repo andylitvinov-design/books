@@ -54,7 +54,15 @@ test('canonical My Coach retains the previously approved layout and route aliase
   assert.doesNotMatch(read('app/[locale]/my-coach/page.jsx'),/HomeQuickStart/);
   assert.match(read('app/welcome/page.tsx'),/<main><HomeQuickStart locale=\{locale\} \/><\/main>/);
   const config=read('next.config.ts');
-  assert.match(config,/beforeFiles: \[\{ source: "\/", destination: "\/welcome" \}\]/);
+  const direct = config.indexOf('{ source: "/", destination: "/welcome/instant"');
+  const fallback = config.indexOf('{ source: "/", destination: "/welcome" }');
+  assert.ok(direct >= 0 && fallback > direct);
+  const dispatch = config.slice(direct,fallback);
+  for(const key of ['rsc','next-router-state-tree','next-router-prefetch','next-router-segment-prefetch','_rsc','accept'])
+    assert.ok(dispatch.includes('key: "'+key+'"'),key);
+  const instant=read('app/welcome/instant/route.ts');
+  assert.match(instant,/rootWelcomeDocument\(locale\)/);
+  assert.match(instant,/private, no-store/);
   for(const locale of ['ru','en','es'])assert.ok(config.includes('{ source: "/'+locale+'", destination: "/'+locale+'/my-coach"'));
   assert.doesNotMatch(read('components/home-quick-start.tsx'),/^["']use client["']/m);
 });

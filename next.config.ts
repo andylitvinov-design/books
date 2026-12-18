@@ -203,7 +203,19 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    return { beforeFiles: [{ source: "/", destination: "/welcome" }], afterFiles: [], fallback: [] };
+    return { beforeFiles: [
+      // A full root document does not need the shared React layout or its chunks.
+      // Keep the existing page for Next client navigation and RSC prefetch responses.
+      { source: "/", destination: "/welcome/instant", missing: [
+        { type: "header", key: "rsc" },
+        { type: "header", key: "next-router-state-tree" },
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "next-router-segment-prefetch" },
+        { type: "header", key: "accept", value: ".*text/x-component.*" },
+        { type: "query", key: "_rsc" },
+      ] },
+      { source: "/", destination: "/welcome" },
+    ], afterFiles: [], fallback: [] };
   },
   async redirects() {
     return [
