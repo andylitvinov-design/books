@@ -1,4 +1,5 @@
 'use client';
+import {visibleGithubEvidence} from '@/lib/command-center/visible-github-evidence.mjs';
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
@@ -99,7 +100,6 @@ const blockedStates=new Set(['needs_spec','blocked_dependency','blocked_no_runne
 const runningStates=new Set(['running','awaiting_evidence','retry_wait','ready','planned']);
 const verifiedStates=new Set(['completed_verified','completed_live']);
 const safe=(value,max=180)=>typeof value==='string'?value.trim().slice(0,max):'';
-const isTrustedEvidenceUrl=value=>typeof value==='string'&&/^https:\/\/github\.com\/andylitvinov-design\/books\/(pull|issues)\/[1-9]\d{0,7}$/.test(value);
 const date=value=>{if(!value)return '—';try{return new Intl.DateTimeFormat('ru-RU',{timeZone:'America/Toronto',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(value));}catch{return '—';}};
 const glyph={home:'⌂',tasks:'☑',agents:'♧',projects:'▦'};
 function stateLabel(state,t,hasEvidence=false){
@@ -128,7 +128,7 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
  const transferText=transferLabels[lang]||transferLabels.ru;
  const [deliveryCheck,setDeliveryCheck]=useState(null);
  const enabled=Boolean(snapshot?.settings?.enabled&&envReady),available=Boolean(snapshot);
- const tasks=snapshot?.tasks||[],projects=snapshot?.projects||[],runs=snapshot?.runs||[],evidences=snapshot?.evidence||[],slots=snapshot?.slots||[];
+ const tasks=snapshot?.tasks||[],projects=snapshot?.projects||[],runs=snapshot?.runs||[],evidences=visibleGithubEvidence(snapshot?.evidence),slots=snapshot?.slots||[];
  const visibleTasks=useMemo(()=>[...tasks].filter(v=>filter==='all'||(filter==='active'?runningStates.has(v.state):blockedStates.has(v.state)))
    .sort((a,b)=>(b.priority||0)-(a.priority||0)),[tasks,filter]);
  const refresh=useCallback(async()=>{
@@ -334,8 +334,8 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
      </div>)}
      {!runs.length&&<p className={styles.muted}>{t.noRuns}</p>}
      <h2>{t.evidence}</h2>
-     {evidences.slice(0,5).map(e=>isTrustedEvidenceUrl(e.source_url)?
-      <a className={styles.github} key={e.run_id} href={e.source_url} target="_blank" rel="noopener noreferrer">{e.evidence_kind} · {date(e.created_at)} ↗</a>:null)}
+     {evidences.slice(0,5).map(e=>
+      <a className={styles.github} key={e.run_id} href={e.source_url} target="_blank" rel="noopener noreferrer">{e.evidence_kind} · {date(e.created_at)} ↗</a>)}
      {!evidences.length&&<p className={styles.muted}>{t.nothingVerified}</p>}
      <h2>{t.scheduler}</h2>
      {slots.slice(0,4).map(slot=><div className={styles.event} key={slot.slot_utc}>
