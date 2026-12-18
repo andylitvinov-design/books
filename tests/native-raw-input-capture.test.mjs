@@ -920,3 +920,23 @@ test('Express Relax clean checkpoint reconnect keeps its existing one-shot conti
  assert.equal(r.inputGate.stalledAwaitInput,false);
  assert.deepEqual(f.failures,[]);
 });
+
+test('native socket keeps an already audible Express answer while the independently delayed final caption settles',()=>{
+ const f=informationalHost(),text=f.field.options[0].answers[0],before=completedClients(f).length
+ f.r.attunedRelax=true
+ // This host uses the historical capture for verifying raw journal writes;
+ // supply the current module's ordinary-dialogue predicate at this boundary.
+ f.r.protocolCapture.liveDialogue=()=>true
+ f.voiced()
+ f.emit({interimInputTranscription:{text,finished:false},turnComplete:true})
+ f.r.player.playing=true
+ f.r.inputGate.playbackStart()
+ f.expire()
+ assert.equal(f.r.inputGate.awaitingInputCompletion(),true)
+ assert.equal(completedClients(f).length,before)
+ f.emit({inputTranscription:{text,finished:true}})
+ assert.equal(f.r.inputGate.awaitingInputCompletion(),false)
+ assert.deepEqual(completedClients(f).slice(before),[{text}])
+ assert.equal(f.r.inputCompletionTimer,null)
+ assert.deepEqual(f.failures,[])
+})
