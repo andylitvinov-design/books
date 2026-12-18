@@ -2127,8 +2127,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   waveRef.current?.querySelector('[data-coach-dock-chat]')?.focus({preventScroll:true})
  }
  const attunedLiveRating=Boolean(liveRating&&assessment&&isAttunedRelaxRatingRelease(spec?.releaseId))
- const renderFirstScreenRating=surface=>attunedLiveRating?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id+'-rating-'+assessment.sequence+'-'+surface}
-   spec={spec} snapshot={sampleProtocol} accountId={accountId} liveCompact
+ const renderLiveRating=(surface,liveCompact)=>liveRating?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id+'-rating-'+(assessment?.sequence??0)+'-'+surface}
+   spec={spec} snapshot={sampleProtocol} accountId={accountId} liveCompact={liveCompact}
    beforeOpen={liveRating==='before'} afterOpen={liveRating==='after'} finished={false}
    assessment={assessment} isAssessmentCurrent={isAssessmentCurrent} onAssessmentDecision={recordPrivateAssessment}/>:null
  const renderChatTurn=(role,text,key,pending=false)=><div key={key} className={styles.nativeChatRow} data-native-chat-role={role} data-native-chat-pending={pending?'true':undefined}>
@@ -2161,7 +2161,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <button type="button" data-express-resume-continue disabled={choice.remaining===0||ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'continue')}>{ru?'Продолжить':locale==='es'?'Continuar':'Continue'}</button>
     <button type="button" data-express-resume-restart disabled={ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'restart')}>{ru?'Начать заново':locale==='es'?'Empezar de nuevo':'Start over'}</button>
    </section>}
-   {attunedLiveRating&&!chatOpen&&<div className={styles.nativePortraitRating}>{renderFirstScreenRating('portrait')}</div>}
+   {attunedLiveRating&&!chatOpen&&<div className={styles.nativePortraitRating}>{renderLiveRating('portrait',true)}</div>}
   </CoachCallPortrait>
   <section ref={chatScreenRef} tabIndex={-1} className={styles.nativeChatScreen} data-native-chat-screen hidden={!chatOpen} aria-label={t.transcript}>
    <header className={styles.nativeChatHeader}>
@@ -2170,7 +2170,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <div><h2>{name}</h2><p>{chatCopy.myCoach}</p></div>
     {running&&<span className={styles.nativeChatStatus}>{micMuted?controls.muted:listeningLabel}</span>}
    </header>
-   {chatOpen&&renderFirstScreenRating('chat')}
+   {chatOpen&&attunedLiveRating&&renderLiveRating('chat',true)}
   <div ref={chatBodyRef} className={styles.nativeChatBody} data-native-chat-scroll onScroll={event=>{
    const body=event.currentTarget
    chatFollowsLatest.current=body.scrollHeight-body.clientHeight-body.scrollTop<48
@@ -2298,10 +2298,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </div>
    {captionIssue&&ongoing&&<small className={styles.nativeLocalNotice} role="status" data-native-caption-repair>{ru?'Последняя фраза не распознана надёжно. Если коуч уточнит, повторите её.':'The last phrase was not reliably recognized. Repeat it if the coach asks.'}</small>}
   </section>
-  {liveRating&&!attunedLiveRating&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id+'-live-'+(assessment?.sequence??0)}
-   spec={spec} snapshot={sampleProtocol} accountId={accountId}
-   beforeOpen={liveRating==='before'} afterOpen={liveRating==='after'} finished={false}
-   assessment={assessment} isAssessmentCurrent={isAssessmentCurrent} onAssessmentDecision={recordPrivateAssessment}/>}
+  {liveRating&&!attunedLiveRating&&renderLiveRating('legacy',false)}
   {mini&&!nextLessonCoachId&&spec.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished/>}
   {unavailable&&<button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button>}
   {previous&&<details><summary>{t.prior}</summary>{progress.sessions.map((session,i)=><p key={session.id}>{t.topics.clarity[i]} · {clock(session.elapsedSeconds)} / 20:00</p>)}</details>}
