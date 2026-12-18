@@ -32,15 +32,15 @@ test('only the release-aware relay can carry the guided Express session',async()
  assert.equal(calls,0)
  assert.deepEqual(client.sent,[{type:'hh_anti_stress_native_error'}])
  const owned=new Socket()
- const relay=attachOwnedNativeRelay(owned,{...common,deadlineAt:now+400000,
+ const relay=attachOwnedNativeRelay(owned,{...common,deadlineAt:now+580000,
   admit:async()=>({locale:entry.locale,personaId:entry.personaId,
-   token:{token:'fixture-server-token',model:'gemini-3.1-flash-live-preview',voiceName:lockedCoachSessionVoice(entry.personaId,entry.locale),courseSessionId:entry.courseSessionId,scenarioReleaseId:entry.scenarioReleaseId,sessionSeconds:300,transportSeconds:390,expiresAtMs:now+390000,connectUntilMs:now+30000},
+   token:{token:'fixture-server-token',model:'gemini-3.1-flash-live-preview',voiceName:lockedCoachSessionVoice(entry.personaId,entry.locale),courseSessionId:entry.courseSessionId,scenarioReleaseId:entry.scenarioReleaseId,sessionSeconds:480,transportSeconds:570,expiresAtMs:now+570000,connectUntilMs:now+30000},
    finalizeServerClose:async()=>true,finalizeUnusedServerToken:async()=>true}),
   openProvider:()=>provider})
  owned.receive(entry)
  await relay.settled()
  assert.equal(owned.sent[0].session.scenarioReleaseId,FRESH_EXPRESS_SCENARIO_RELEASE)
- assert.equal(owned.sent[0].session.sessionSeconds,300)
+ assert.equal(owned.sent[0].session.sessionSeconds,480)
  owned.receive(begin)
  provider.emit('open')
  assert.deepEqual(provider.sent[0].setup.contextWindowCompression,{slidingWindow:{}})

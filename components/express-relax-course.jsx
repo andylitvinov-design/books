@@ -7,7 +7,7 @@ const copy={
   "en": {
     "badge": "Free course",
     "tagline": "The Art of Relaxation",
-    "description": "Each AI coach offers a different way to rest. A five-minute session begins with a brief conversation. The coach explains the practice and waits for your permission to begin. You can stop at any time.",
+    "description": "Each AI coach offers a different way to rest. A session begins with a brief conversation, then continues with a two-part guided practice and a check-in in the middle. The coach explains the practice and waits for your permission to begin. You can stop at any time.",
     "program": "The Art of Relaxation",
     "subtitle": "Choose a coach and a way to rest.",
     "start": "Start free course",
@@ -31,7 +31,7 @@ const copy={
   "ru": {
     "badge": "Бесплатный курс",
     "tagline": "Искусство расслабления",
-    "description": "У каждого ИИ-коуча свой способ помочь вам отдохнуть. Пятиминутная сессия начинается с короткой беседы. Коуч объяснит практику и дождётся вашего согласия. Остановиться можно в любой момент.",
+    "description": "У каждого ИИ-коуча свой способ помочь вам отдохнуть. Сессия начинается с короткой беседы, затем коуч ведёт практику в два этапа и спрашивает о вашем состоянии между ними. Коуч объяснит практику и дождётся вашего согласия. Остановиться можно в любой момент.",
     "program": "Искусство расслабления",
     "subtitle": "Выберите коуча и подходящий способ отдохнуть.",
     "start": "Начать бесплатно",

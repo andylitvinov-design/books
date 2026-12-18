@@ -809,7 +809,7 @@ test('every owner-native format reserves setup/recovery margin without increasin
  assert.match(panel,/r\.attemptClock\.exhausted\(performance\.now\(\)\)/)
 })
 
-test('fresh Express locks the same five-minute clock, voice, prompt and socket for every admitted RU/EN coach',async()=>{
+test('fresh Express locks the same eight-minute clock, voice, prompt and socket for every admitted RU/EN coach',async()=>{
  const {FRESH_EXPRESS_SCENARIO_RELEASE:scenarioReleaseId,resolveExpressScenarioRelease}=await import('../lib/coaching/express-scenario-releases.mjs')
  const {GUIDED_IMMERSION_EXISTING_COURSE_IDS,GUIDED_IMMERSION_RELEASE}=await import('../lib/coaching/express-relax-guided-immersion.mjs')
  const {lockedCoachSessionVoice}=await import('../lib/coaching/gemini-voice-catalog.mjs')
@@ -823,10 +823,10 @@ test('fresh Express locks the same five-minute clock, voice, prompt and socket f
   assert.equal(spec.releaseId,scenarioReleaseId)
   assert.equal(spec.version,release.protocolEdition+'-'+personaId)
   assert.equal(spec.protocolSessionId,'express_relax_'+personaId)
-  assert.equal(spec.voicePlan.durationSeconds,300)
-  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,personaId,scenarioReleaseId),300)
+  assert.equal(spec.voicePlan.durationSeconds,480)
+  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,personaId,scenarioReleaseId),480)
   const transportSeconds=geminiOwnerTransportWindow(program,courseSessionId,personaId,scenarioReleaseId)
-  assert.equal(transportSeconds,390)
+  assert.equal(transportSeconds,570)
   const expiresAtMs=now+transportSeconds*1000
   let calls=0,locked
   const fetcher=async(_url,options)=>{
@@ -842,8 +842,8 @@ test('fresh Express locks the same five-minute clock, voice, prompt and socket f
   assert.equal(calls,1)
   assert.equal(token.voiceName,lockedCoachSessionVoice(personaId,locale))
   assert.equal(token.scenarioReleaseId,scenarioReleaseId)
-  assert.equal(token.sessionSeconds,300)
-  assert.equal(token.transportSeconds,390)
+  assert.equal(token.sessionSeconds,480)
+  assert.equal(token.transportSeconds,570)
   assert.deepEqual(locked.tools,[])
   assert.deepEqual(locked.contextWindowCompression,{slidingWindow:{}})
   const prompt=locked.systemInstruction.parts[0].text
