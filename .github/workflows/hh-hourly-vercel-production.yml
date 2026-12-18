@@ -248,6 +248,13 @@ jobs:
           [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
           [[ "$(git ls-remote https://github.com/andylitvinov-design/books.git refs/heads/codex/public-book-library | cut -f1)" == "$EXPECTED_SHA" ]]
           git diff --quiet
+          # Recheck the same release window immediately before any DB action.
+          local_hhmm="$(TZ=America/Toronto date +%H%M)"
+          [[ "$local_hhmm" =~ ^[0-9]{4}$ ]] || exit 1
+          if (( 10#$local_hhmm < 700 )); then
+            echo '::error::Toronto release window closed. No protocol or Vercel production request made.'
+            exit 1
+          fi
           if [[ -z "$HH_PROTOCOL_SEED_DATABASE_URL" ]]; then
             echo '::error::Standard scenario release requires the existing privileged protocol seed credential. No Vercel deployment requested.'
             exit 1

@@ -320,6 +320,7 @@ test('scenario protocol publisher refuses missing credentials, stale HEAD and fa
         *) return 99;;
       esac
     }
+    date() { printf '%s\\n' "$LOCAL_HHMM"; }
     node() {
       case "$*" in
         '--conditions=react-server scripts/seed-protocol-templates.mjs --standard-modules') printf 'seed\\n' >> "$TRACE"; return "$SEED_STATUS";;
@@ -337,10 +338,15 @@ test('scenario protocol publisher refuses missing credentials, stale HEAD and fa
       ['dirty checkout',{DIRTY:'1'},[],false],
       ['seed failure',{SEED_STATUS:'1'},['seed'],false],
       ['parity failure',{VERIFY_STATUS:'1'},['seed','verify'],false],
+      ['pre-night buffer',{LOCAL_HHMM:'0059'},[],false],
+      ['night window',{LOCAL_HHMM:'0100'},[],false],
+      ['end of night',{LOCAL_HHMM:'0659'},[],false],
+      ['first daylight minute',{LOCAL_HHMM:'0700'},['seed','verify'],true],
+      ['invalid clock',{LOCAL_HHMM:'unavailable'},[],false],
       ['success',{},['seed','verify'],true],
     ]){
       const trace=join(dir,name.replaceAll(' ','-'))
-      const r=spawnSync('bash',['-c',mock+script],{encoding:'utf8',env:{...process.env,EXPECTED_SHA:sha,CHECKOUT_SHA:sha,REMOTE_SHA:sha,DIRTY:'0',SEED_STATUS:'0',VERIFY_STATUS:'0',HH_PROTOCOL_SEED_DATABASE_URL:'synthetic-test-only',TRACE:trace,...overrides}})
+      const r=spawnSync('bash',['-c',mock+script],{encoding:'utf8',env:{...process.env,EXPECTED_SHA:sha,CHECKOUT_SHA:sha,REMOTE_SHA:sha,DIRTY:'0',LOCAL_HHMM:'1200',SEED_STATUS:'0',VERIFY_STATUS:'0',HH_PROTOCOL_SEED_DATABASE_URL:'synthetic-test-only',TRACE:trace,...overrides}})
       let observed=[];try{observed=readFileSync(trace,'utf8').trim().split('\n')}catch(error){if(error.code!=='ENOENT')throw error}
       assert.deepEqual(observed,calls,name);assert.equal(r.status===0,success,name+' '+r.stderr)
       assert.equal(r.stdout.includes('Standard scenario protocol registry verified'),success,name)
