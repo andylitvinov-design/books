@@ -43,8 +43,9 @@ async function visit(coachId='mira',locale='ru',recovery=null){
    controller:save,onDecision:row=>cap.submitAssessmentDecision(row)}))
  }
  const delivery=complete=>{
+  if(complete){assert.ok(cap.beginPracticeCheckIn());answer(s.checkIn.question,locale==='ru'?'продолжим':'continue')}
   assert.ok(cap.recordPracticeDelivery(complete?
-   {...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,
+   {...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,checkInContinued:true,
     completedBeatIds:s.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:s.timing.minPracticeSeconds*1000,
     actualQuietMs:s.beats.reduce((a,b)=>a+b.quietAfterMs,0)}:
    {...scope,verified:true,interrupted:true,incompleteAcknowledged:true}))
@@ -64,7 +65,7 @@ test('all guided lessons resume the same reviewed note with its remaining time a
   const v=await visit(id,locale)
   v.opening();v.rate(7)
   const previous=await v.persist(43),r=await find(v.spec,previous)
-  assert.equal(r.kind,'resume');assert.equal(r.remaining,257);assert.equal(r.continueAt,'current_state')
+  assert.equal(r.kind,'resume');assert.equal(r.remaining,437);assert.equal(r.continueAt,'current_state')
   assert.equal(nativeRecoveryCursor(r,v.spec),'start_permission')
   assert.equal(nativeRecoveryProtocolPreview(r,v.spec).rows.length,5)
   const next=await visit(id,locale,r)
@@ -190,7 +191,7 @@ test('the read-only resume route rejects stale, forged, expired and mismatched s
  for(const patch of [{navigationConfirmed:false},{attunedResume:null},{resumeCursor:'practice_permission'},
   {attunedScope:{...n.scope,revision:1}},{attunedScope:{...n.scope,attemptId:''}},
   {attunedScope:{...n.scope,readinessVerified:false}}])assert.throws(()=>createNativeRehearsalCapture(n.scope.sessionId,n.spec,{...n.options,...patch}))
- const expired=await find(v.spec,await v.persist(300))
+ const expired=await find(v.spec,await v.persist(480))
  assert.equal(expired.remaining,0)
  assert.throws(()=>nativeAttunedResume(expired,v.spec))
  assert.throws(()=>nativeAttunedResume(r,nativeAttunedRelaxReviewSpec('mira','ru',ATTUNED_DEPTH_RELEASE)))
@@ -318,7 +319,7 @@ test('a fresh Caesar call finds a legacy Mini without changing its identity, cur
   assert.equal(readNativeCheckpoint(entry,preferred),null)
   assert.ok(readNativeCheckpoint(entry,legacy))
   assert.equal(legacy.voicePlan.durationSeconds,180)
-  assert.equal(preferred.voicePlan.durationSeconds,300)
+  assert.equal(preferred.voicePlan.durationSeconds,480)
   assert.ok(entry.tags.includes('anti_stress_mini_caesar'))
   assert.ok(!entry.tags.includes('express_relax_caesar'))
   await assert.rejects(()=>read({...legacy,version:'unknown'}),/RELAX_RESUME_SCOPE/)
