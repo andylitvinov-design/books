@@ -895,3 +895,48 @@ test('rejected replacement text and recovery choices never become retained chat 
   assert.equal(r.presentation.turns.some(t=>t.role==='user'),false)
  }
 })
+
+test('Express Relax returning to an older checkpoint retains a short partial reply without replaying the last coach question',()=>{
+ const f=host({locale:'ru'}),{r}=f;
+ r.checkpointCurrent=false;r.pauseGeneration=7;r.pendingParkedContinuation=7;
+ f.ask();f.voiced();
+ f.emit({interimInputTranscription:{text:'ну давай'}});
+ r.attunedRelax=true;
+ f.reconnect(r);
+ assert.deepEqual(clients(f),[{text:'ну давай',inputIncomplete:true}]);
+ assert.equal(r.protocolCapture.snapshot().rows.length,0);
+ assert.equal(r.pendingParkedContinuation,null);
+ assert.equal(r.inputGate.stalledAwaitInput,true);
+ assert.equal(r.presentation.phase,'reconnecting');
+ assert.equal(f.sent.length,0);
+ assert.deepEqual(f.failures,[]);
+});
+
+test('Express Relax clean checkpoint reconnect keeps its existing one-shot continuation',()=>{
+ const f=host(),{r}=f;
+ r.attunedRelax=true;r.checkpointCurrent=true;r.pauseGeneration=7;
+ f.reconnect(r);
+ assert.equal(r.pendingParkedContinuation,7);
+ assert.equal(r.inputGate.stalledAwaitInput,false);
+ assert.deepEqual(f.failures,[]);
+});
+
+test('native socket keeps an already audible Express answer while the independently delayed final caption settles',()=>{
+ const f=informationalHost(),text=f.field.options[0].answers[0],before=completedClients(f).length
+ f.r.attunedRelax=true
+ // This host uses the historical capture for verifying raw journal writes;
+ // supply the current module's ordinary-dialogue predicate at this boundary.
+ f.r.protocolCapture.liveDialogue=()=>true
+ f.voiced()
+ f.emit({interimInputTranscription:{text,finished:false},turnComplete:true})
+ f.r.player.playing=true
+ f.r.inputGate.playbackStart()
+ f.expire()
+ assert.equal(f.r.inputGate.awaitingInputCompletion(),true)
+ assert.equal(completedClients(f).length,before)
+ f.emit({inputTranscription:{text,finished:true}})
+ assert.equal(f.r.inputGate.awaitingInputCompletion(),false)
+ assert.deepEqual(completedClients(f).slice(before),[{text}])
+ assert.equal(f.r.inputCompletionTimer,null)
+ assert.deepEqual(f.failures,[])
+})

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {parseOwnerRouterUpdate,ownerRouterButtons,ownerRouterReceipt,ownerRouterTask}
+import {parseOwnerRouterUpdate,ownerRouterButtons,ownerRouterReceipt,ownerRouterTask,OWNER_TASK_PROMPT}
  from '../lib/practitioners/owner-telegram-router.mjs'
 import {sanitizeTask} from '../lib/command-center/contracts.mjs'
 
@@ -216,3 +216,70 @@ test('explicit queue-only mode fails closed unless migrated private schema is re
  assert.equal(await ownerDotQueueReady(env,async()=>({rows:[{ready:false}]})),false)
  assert.equal(await ownerDotQueueReady(env,async()=>{throw Error('DB unavailable')}),false)
 })
+
+test('only valid explicit owner /task text selects durable intake; owner and privacy gates remain',()=>{
+ const input=text=>({...msg,message:{...msg.message,text}});
+ assert.equal(parse(input('/task Тест приёма, не выполнять')).durableTask,true)
+ assert.equal(parse(input('/task@Andydotbot Тест приёма')).durableTask,true)
+ assert.equal(parse(input('/question Тест приёма')).durableTask,undefined)
+ assert.equal(parse(input('Тест приёма')).durableTask,undefined)
+ assert.equal(parse(input('/task user@example.com')).durableTask,undefined)
+ assert.equal(parse({...input('/task Тест приёма'),message:{...input('/task Тест приёма').message,
+  chat:{...msg.message.chat,type:'group'}}}),null)
+});
+test('explicit task commit happens before webhook acknowledgement and committed menu uncertainty never retries',()=>{
+ const route=readFileSync(new URL('../app/api/app/notification-channels/telegram/webhook/route.js',import.meta.url),'utf8')
+ const service=readFileSync(new URL('../lib/practitioners/owner-telegram-router-service.js',import.meta.url),'utf8')
+ assert.match(route,/if\(ownerRoute\?\.durableTask===true\)\{[\s\S]*?await receiveOwnerTelegramRouterWebhook[\s\S]*?status:routed.retry\?503:200/)
+ const h=service.slice(service.indexOf("if(event.action==='intake')"),service.indexOf("if(event.action!=='route')"))
+ assert.match(h,/await createDraft[\s\S]*?if\(event.durableTask===true\)[\s\S]*?if\(!draft.id\)return \{handled:true,retry:true\}/)
+ assert.match(h,/if\(draft.created\)\{[\s\S]*?await sendOwner[\s\S]*?return \{handled:true,receiptUnconfirmed:true\}/)
+});
+
+test('durable intake rejects uncommitted storage and does not resend an uncertain menu on replay',async()=>{
+ const service=readFileSync(new URL('../lib/practitioners/owner-telegram-router-service.js',import.meta.url),'utf8')
+ const functionSource=service.slice(service.indexOf('export async function receiveOwnerTelegramRouterWebhook')).replace('export async','async')
+ const event={action:'intake',kind:'text',durableTask:true,chatId:String(owner.id),userId:String(owner.id)}
+ const calls=[];
+ let draft={created:true,id};
+ let storageFail=false;
+ const deps={
+  parseOwnerRouterUpdate:()=>event,telegramClientBotMode:()=>'shared_practice',
+  resolvedOwnerTelegramEnv:async(_,env)=>env,ownerBotCredentials:()=>({chat:event.chatId}),
+  consumeRate:async()=>{},PRACTITIONER_ID:'synthetic',ownerDotQueueReady:async()=>true,
+  routerTx:()=>{throw Error('Unexpected I/O')}, ownerRouterReceipt:()=>({text:'test menu'}),
+  createDraft:async()=>{calls.push('store');if(storageFail)throw Error('write failed');return draft},
+  sendOwner:async()=>{calls.push('send');throw Error('ambiguous')},
+  console:{error:()=>{}}
+ };
+ const build=new Function(...Object.keys(deps),functionSource+'\nreturn receiveOwnerTelegramRouterWebhook;');
+ const run=build(...Object.values(deps));
+ const opt={env:{HH_OWNER_AI_TG_ENABLED:'true'}};
+ storageFail=true;
+ await assert.rejects(run({},msg,opt),/write failed/);
+ assert.deepEqual(calls,['store']);
+ storageFail=false;
+ draft={created:false,id:null};
+ assert.deepEqual(await run({},msg,opt),{handled:true,retry:true});
+ assert.deepEqual(calls,['store','store']);
+ draft={created:true,id};
+ assert.deepEqual(await run({},msg,opt),{handled:true,receiptUnconfirmed:true});
+ draft={created:false,id,status:'pending'};
+ assert.deepEqual(await run({},msg,opt),{handled:true,duplicate:true});
+ assert.deepEqual(calls,['store','store','store','send','store']);
+});
+
+test('the native task menu opens a guided reply, without automatically enqueuing',()=>{
+ const open=parse({...msg,message:{...msg.message,text:'/task'}});
+ assert.equal(open.action,'task_prompt');
+ assert.equal(open.payload,undefined);
+ const parent={message_id:76,date:NOW/1000-20,from:{is_bot:true,username:'Andydotbot'},text:OWNER_TASK_PROMPT};
+ const viaMenu={...msg,message:{...msg.message,reply_to_message:parent}};
+ assert.equal(parse(viaMenu).action,'intake');
+ assert.equal(parse(viaMenu).durableTask,true);
+ assert.equal(parse({...viaMenu,message:{...viaMenu.message,text:'ab'}}).action,'too_short');
+ for(const replacement of [{date:NOW/1000-601},{message_id:78},{text:'AI Console · Спросить всех'},
+    {from:{is_bot:true,username:'DifferentBot'}}]){
+   assert.equal(parse({...viaMenu,message:{...viaMenu.message,reply_to_message:{...parent,...replacement}}}),null);
+ }
+});

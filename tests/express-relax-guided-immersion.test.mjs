@@ -13,7 +13,7 @@ test('12 arts, 36 localized source editions and 360 distinctively authored fragm
    assert.equal(p.beats.length,10);
    assert.ok(Object.isFrozen(p)&&Object.isFrozen(p.beats)&&p.beats.every(Object.isFrozen));
    assert.ok(p.permission.endsWith('?')&&p.focusQuestion.endsWith('?'));
-   assert.ok(p.beats.every(b=>!b.text.includes('?')&&b.quietAfterMs>=2000&&b.maxQuietAfterMs<=8000));
+   assert.ok(p.beats.every(b=>!b.text.includes('?')&&b.quietAfterMs>=2000&&b.maxQuietAfterMs<=10000));
    assert.deepEqual(p.beats.map(b=>b.id),[1,2,3,4,5,6,7,8,9,10]);
    assert.equal(p.requiresBodyAssessment,p.id==='dion');
    assert.equal(p.beats.some(b=>b.text.includes('{')),p.id==='dion');
@@ -31,8 +31,8 @@ test('method corrections and held scopes remain explicit',()=>{
  assert.equal(guidedImmersionPractice('dion','ru').status,'editorial-concept');
  assert.equal(guidedImmersionPractice('caesar','ru').status,'course');
  assert.deepEqual(guidedImmersionPractice('dion','ru').beats.filter(b=>b.text.startsWith('{')).map(b=>b.text),['{verifiedSupport}','{verifiedTarget}']);
- assert.equal(GUIDED_IMMERSION_PACING.durationSeconds,300);
- assert.equal(GUIDED_IMMERSION_PACING.minPracticeSeconds,120);
+ assert.equal(GUIDED_IMMERSION_PACING.durationSeconds,480);
+ assert.equal(GUIDED_IMMERSION_PACING.minPracticeSeconds,205);
  assert.equal(GUIDED_IMMERSION_PACING.closingReserveSeconds,55);
 });
 

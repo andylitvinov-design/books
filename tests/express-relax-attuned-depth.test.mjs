@@ -13,8 +13,8 @@ function evidence(id,locale,format,focusId){
  if(id==='dion')for(const [i,values] of [['neck','abdomen'],['legs'],['chair'],['neck'],['yes']].entries()){const q=bodyRelaxQuestion(scope,bodyRows);assert.ok(q);bodyRows.push({...scope,...q,sequence:5+i,verified:true,finalHumanTurn:true,values});}
  return {scope,openingRows,bodyRows};
 }
-const pacer=(scope,beat,remainingMs)=>{const s=attunedRestScenario(scope.coachId,scope.locale,scope.releaseId===ATTUNED_DEPTH_RELEASE?'depth':'express');return {...scope,authorized:true,connected:true,paused:false,interrupted:false,stopped:false,checkInPending:false,lastCompletedBeat:beat-1,previousAudioDrained:true,previousQuietMs:s.beats[beat-2]?.quietAfterMs??0,remainingMs:Math.min(remainingMs,s.timing.durationSeconds*1000),admittedDurationSeconds:s.timing.durationSeconds};};
-test('all twelve coaches have individual complete three-language deep scripts and optional check-in, plus a distinct short edition',()=>{
+const pacer=(scope,beat,remainingMs)=>{const s=attunedRestScenario(scope.coachId,scope.locale,scope.releaseId===ATTUNED_DEPTH_RELEASE?'depth':'express');return {...scope,authorized:true,connected:true,paused:false,interrupted:false,stopped:false,checkInPending:false,checkInContinued:true,lastCompletedBeat:beat-1,previousAudioDrained:true,previousQuietMs:s.beats[beat-2]?.quietAfterMs??0,remainingMs:Math.min(remainingMs,s.timing.durationSeconds*1000),admittedDurationSeconds:s.timing.durationSeconds};};
+test('all twelve coaches have individual complete three-language deep scripts and midpoint check-in, plus a distinct short edition',()=>{
  for(const l of locales){const scripts=new Set();for(const id of GUIDED_IMMERSION_EDITORIAL_IDS){
   const s=attunedRestScenario(id,l),x=attunedRestScenario(id,l,'express');
   assert.equal(s.releaseId,ATTUNED_DEPTH_RELEASE);assert.equal(x.releaseId,GUIDED_IMMERSION_RELEASE);
@@ -25,9 +25,9 @@ test('all twelve coaches have individual complete three-language deep scripts an
   assert.equal(s.opening[3].question,s.focusQuestion);assert.equal(s.opening[4].privateNumeric,true);
   assert.ok(s.methodExplanation.length>45&&s.practiceExplanation.length>70);
   assert.ok(s.beats.every(b=>b.text.length>15&&!b.text.includes('?')&&b.quietAfterMs>=2000&&b.maxQuietAfterMs<=8000));
-  assert.equal(s.checkIn.optional,true);assert.equal(s.checkIn.afterBeat,4);
+  assert.equal(s.checkIn.afterBeat,7);assert.equal(x.checkIn.afterBeat,5);
   assert.ok(s.closure.returnText.length>45&&s.closure.feedbackQuestion.includes('?')&&s.closure.finishQuestion.includes('?')&&s.closure.privateNumeric);
-  assert.equal(s.timing.durationSeconds,['genie','dion'].includes(id)?720:600);assert.equal(x.timing.durationSeconds,300);
+  assert.equal(s.timing.durationSeconds,['genie','dion'].includes(id)?720:600);assert.equal(x.timing.durationSeconds,480);
   assert.equal(s.requiresBodyAssessment,id==='dion');assert.equal(s.opening[3].bodyAssessmentRequired===true,id==='dion');
   assert.equal(s.choices.length,new Set(s.choices.map(c=>c.id)).size);assert.ok(s.choices.every(c=>c.label));
   assert.ok(!scripts.has(s.beats.map(b=>b.text).join('|')));scripts.add(s.beats.map(b=>b.text).join('|'));
@@ -70,9 +70,10 @@ test('all cues guard verified playback, open check-in, time budget, current scop
   for(const patch of [{paused:true},{stopped:true},{interrupted:true},{connected:false},{authorized:false},{checkInPending:true},{revision:2},{lastCompletedBeat:beat},{remainingMs:0},{admittedDurationSeconds:1},{remainingMs:plan.timing.durationSeconds*1000+1}]){
    assert.equal(attunedRestBeatCue(scope,openingRows,bodyRows,beat,{...g,...patch}),null);
   }
+  if(beat>plan.checkIn.afterBeat)assert.equal(attunedRestBeatCue(scope,openingRows,bodyRows,beat,{...g,checkInContinued:false}),null);
   if(beat>1)for(const patch of [{previousAudioDrained:false},{previousQuietMs:0}])assert.equal(attunedRestBeatCue(scope,openingRows,bodyRows,beat,{...g,...patch}),null);
  }
- const completed={...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,completedBeatIds:s.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:plan.timing.minPracticeSeconds*1000,actualQuietMs:plan.beats.reduce((a,b)=>a+b.quietAfterMs,0)};
+ const completed={...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,checkInContinued:true,completedBeatIds:s.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:plan.timing.minPracticeSeconds*1000,actualQuietMs:plan.beats.reduce((a,b)=>a+b.quietAfterMs,0)};
  assert.equal(attunedRestDeliveryComplete(scope,openingRows,bodyRows,completed),true);
  assert.equal(attunedRestDeliveryComplete(scope,openingRows,bodyRows,{...completed,actualAudioMs:0,actualQuietMs:900000}),false);
  assert.equal(attunedRestDeliveryComplete(scope,openingRows,bodyRows,{...completed,lastAudioDrained:false}),false);
@@ -96,7 +97,7 @@ test('closing stages are separately verified, with no claimed full result on ear
  for(const l of locales)for(const id of GUIDED_IMMERSION_EDITORIAL_IDS){
   const s=attunedRestScenario(id,l),{scope,openingRows,bodyRows}=evidence(id,l,'depth',s.choices[0]?.id);
   const plan=resolveAttunedRestPlan(scope,openingRows,bodyRows);
-  const delivery={...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,completedBeatIds:plan.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:plan.timing.minPracticeSeconds*1000,actualQuietMs:plan.beats.reduce((a,b)=>a+b.quietAfterMs,0)};
+  const delivery={...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,checkInContinued:true,completedBeatIds:plan.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:plan.timing.minPracticeSeconds*1000,actualQuietMs:plan.beats.reduce((a,b)=>a+b.quietAfterMs,0)};
   const rows=[];
   for(const [i,fieldId] of ['return','post_rating','change_observation','final_state','feedback','finish'].entries()){
    assert.equal(attunedRestClosingStep(scope,openingRows,bodyRows,delivery,rows).id,fieldId);

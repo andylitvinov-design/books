@@ -37,7 +37,7 @@ test('seven public products show owner-approved formats, preserve historical rou
   assert.deepEqual(programs.map(p=>p.id),COACH_VISIBLE_PROGRAM_IDS)
   assert.deepEqual(programs.map(p=>p.count),[lang==='es'?7:8,1,6,4,8,16,8])
   assert.deepEqual(programs.map(p=>p.rows.length),[lang==='es'?7:8,1,6,4,8,16,8])
-  assert.deepEqual(programs.map(p=>p.durationMinutes),[5,20,20,30,20,null,25])
+  assert.deepEqual(programs.map(p=>p.durationMinutes),[lang==='es'?5:8,20,20,30,20,null,25])
   assert.deepEqual(programs.map(p=>p.amount),[0,0,0,50,20,0,40])
   assert.deepEqual(programs.map(p=>p.available),[true,true,true,false,false,true,false])
   assert.equal(programs[0].title,({en:'Express Relax',ru:'Экспресс-релакс',es:'Relax exprés'})[lang])
