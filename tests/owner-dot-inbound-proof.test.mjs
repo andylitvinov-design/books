@@ -29,3 +29,9 @@ test('quotes, stale or future receipt, mismatched subject/id or content are neve
  assert.equal(verify(mail,{...expected,sendRecorded:false}),null);
  assert.equal(verify(mail,{...expected,purpose:'historical_test'}),null);
 });
+test('receipt expiration is exclusive, matching the durable record gate',()=>{
+ const now=expected.expiresAt+1;
+ assert.equal(verify({...mail,receivedAt:expected.expiresAt-1},expected,now)?.status,'DOT_INBOUND_VERIFIED');
+ assert.equal(verify({...mail,receivedAt:expected.expiresAt},expected,now),null);
+ assert.equal(verify({...mail,receivedAt:expected.expiresAt+1},expected,now),null);
+});
