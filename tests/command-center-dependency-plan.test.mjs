@@ -61,3 +61,12 @@ test('PostgreSQL microseconds preserve the retry boundary and queue age ordering
  const ordered=plan(snapshot([row(1,{created_at:'2026-12-17T11:00:00.123456Z'}),row(2,{created_at:'2026-12-17T06:00:00.123455-05:00'})]));
  assert.deepEqual(ids(ordered),[id(2),id(1)]);
 });
+
+test('verified intermediate task breaks the dependency impact path, but an alternate unresolved path still counts',()=>{
+ const tasks=[row(1),row(2),row(3,{state:'completed_live',verifiedEvidence:true,liveEvidence:true}),row(4),row(5)];
+ const edges=[edge(3,1),edge(4,3),edge(5,2)];
+ const result=plan(snapshot(tasks,edges));
+ assert.deepEqual(result.ready,[{id:id(2),impact:1},{id:id(1),impact:0},{id:id(4),impact:0}]);
+ const alternate=plan(snapshot(tasks,[...edges,edge(4,1)]));
+ assert.deepEqual(alternate.ready,[{id:id(1),impact:1},{id:id(2),impact:1}]);
+});
