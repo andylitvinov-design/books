@@ -65,7 +65,7 @@ test('each eligible native handoff gets its own full budget and a separate expli
      assert.equal(matches(parked,...args,parked.handoff),true)
      assert.equal(matches(parked,...args),true,'ordinary explicit recovery remains possible')
      const budget=geminiOwnerPracticeWindow(request.program,request.topic,personaId,id==='express-relax'?FRESH_EXPRESS_SCENARIO_RELEASE:undefined)
-     if(id==='express-relax')assert.equal(budget,300)
+     if(id==='express-relax')assert.equal(budget,480)
      const navigator=createNativeAttemptClock(180),course=createNativeAttemptClock(budget)
      navigator.start(0);navigator.pause(96000);course.start(96000)
      assert.equal(navigator.elapsed(96000),96)

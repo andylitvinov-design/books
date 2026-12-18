@@ -279,7 +279,7 @@ test('no ambiguous coach, fragment, wrong locale, wrong module or conflicting pr
 import {portraitCoachChatHref} from '../lib/coaching/scenario-modules/smart-start.mjs'
 import {smartStartCatalog} from '../lib/coaching/smart-start-guide.mjs'
 
-test('Caesar and every current RU/EN coach use the common free five-minute portrait and Smart Start route',()=>{
+test('Caesar and every current RU/EN coach use the common free eight-minute portrait and Smart Start route',()=>{
  for(const locale of ['ru','en','es'])for(const coachId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
   const entry=coachCourseMenuEntries(locale,coachId,getVisibleCoachPrograms(locale).programs).find(e=>e.id==='express-relax')
   const relaxHref=expressRelaxSessionHref(locale,coachId)
@@ -294,7 +294,7 @@ test('Caesar and every current RU/EN coach use the common free five-minute portr
    assert.equal(row.href,relaxHref)
    assert.equal(row.credits,0)
    assert.equal(row.kind,'session')
-   assert.match(row.duration,/^5 /)
+   assert.match(row.duration,/^8 /)
   }else assert.equal(row.kind,'practice')
   assert.equal(portraitCoachChatHref(args),relaxHref)
   assert.equal(portraitCoachChatHref({...args,entry:{...entry,status:'Held'}}),null)

@@ -64,7 +64,9 @@ test('verified return and same-focus private rating precede separate change, sta
  for(const [i,a] of ['устал','да','да','стул'].entries()){deliver(opening(i));assert.ok(say(a));}
  deliver(opening(4));assert.equal(rate(8),true);
  assert.equal(cap.recordPracticeDelivery({...scope,attemptId:'old',verified:true,incompleteAcknowledged:true}),false);
- const d={...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,completedBeatIds:s.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:s.timing.minPracticeSeconds*1000,actualQuietMs:s.beats.reduce((a,b)=>a+b.quietAfterMs,0)};
+ const d={...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,checkInContinued:true,completedBeatIds:s.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:s.timing.minPracticeSeconds*1000,actualQuietMs:s.beats.reduce((a,b)=>a+b.quietAfterMs,0)};
+ assert.equal(cap.recordPracticeDelivery(d),false);
+ assert.ok(cap.beginPracticeCheckIn());deliver(s.checkIn.question);assert.ok(say('продолжим'));
  assert.equal(cap.recordPracticeDelivery(d),true);assert.equal(cap.canPractice(),false);assert.equal(cap.currentCheckpoint(),'return');
  deliver(s.closure.returnText);assert.equal(cap.currentCheckpoint(),'post_rating');
  assert.ok(cap.takeContinuation().realtimeInput.text.includes(s.closure.ratingInvitation));
@@ -132,19 +134,19 @@ test('watchdog retries only a silent authorized beat and rechecks its actual rem
   }
   deliver(opening(4));assert.ok(rate(null,true));cap.takeContinuation();
   const p=cap.practicePacer,w=createNativePracticeCueWatchdog();
-  const cue=p.nextCue(1000,80,220);assert.ok(p.ownsCue(cue));
-  w.arm(cue,1000);assert.equal(p.retryAuthorized(cue,80,220),false);
-  p.observe({turnComplete:true,...(mode==='wrong'?{outputTranscription:{text:'Другая реплика'}}:{})},1200,80,220,false,true);
+  const cue=p.nextCue(1000,80,400);assert.ok(p.ownsCue(cue));
+  w.arm(cue,1000);assert.equal(p.retryAuthorized(cue,80,400),false);
+  p.observe({turnComplete:true,...(mode==='wrong'?{outputTranscription:{text:'Другая реплика'}}:{})},1200,80,400,false,true);
   w.complete(1200);
   const retry=w.poll(2100,true);
   assert.equal(retry.cue,cue);
   if(mode==='cancelled')p.reset();
-  assert.equal(p.retryAuthorized(structuredClone(cue),81,219),false);
-  assert.equal(p.retryAuthorized(cue,81,mode==='late'?60:219),mode==='retry');
-  assert.equal(p.retryAuthorized(cue,81,219),false);
+  assert.equal(p.retryAuthorized(structuredClone(cue),81,399),false);
+  assert.equal(p.retryAuthorized(cue,81,mode==='late'?60:399),mode==='retry');
+  assert.equal(p.retryAuthorized(cue,81,399),false);
   if(mode==='retry'){
    p.noteAudio();p.playbackStart(2500);
-   p.observe({outputTranscription:{text:s.beats[0].text},turnComplete:true},4100);
+   p.observe({outputTranscription:{text:cue.realtimeInput.text.split('Do not read this control event. ').at(-1)},turnComplete:true},4100);
    p.playbackEnd(7000);
    assert.equal(p.quietRemainingMs(7000),s.beats[0].quietAfterMs);
   }else{
@@ -160,8 +162,8 @@ test('a guided live selection never falls back to the Daybook roster or grants a
   deliver(opening(i));assert.ok(say(v));
  }
  deliver(opening(4));assert.ok(rate(null,true));cap.takeContinuation();
- const guidedCue=cap.practicePacer.nextCue(1000,80,220);
- const timing={guidedCue,elapsedSeconds:80,remainingSeconds:220};
+ const guidedCue=cap.practicePacer.nextCue(1000,80,400);
+ const timing={guidedCue,elapsedSeconds:80,remainingSeconds:400};
  const history={complete:true,discomfortPracticeIds:[]};
  const gate=(patch={},memory=history)=>createExpressLivePracticeGate({spec:{...spec,...patch},capture:cap,memory});
  assert.equal(gate()(timing),guidedCue);
@@ -204,3 +206,19 @@ test('wrong-language speech is not a neutral attuned state or an inferred permis
  assert.equal(cap.currentCheckpoint(),'method_resonance');
  assert.equal(cap.canPractice(),false);
 });
+
+test('a paraphrased method lead does not freeze stage two, and its answer never grants practice consent',()=>{
+ const {cap,s,deliver,say,opening}=make('mira','ru','express')
+ deliver(opening(0));assert.ok(say('как-то жестковато'))
+ assert.equal(cap.currentCheckpoint(),'method_resonance')
+ deliver('Например, ' + s.opening[1].question)
+ assert.equal(say('ну давай'),null)
+ assert.equal(cap.currentCheckpoint(),'method_resonance')
+ deliver('Начнём с того, что сейчас поддерживает вас. '+s.opening[1].question)
+ assert.ok(say('ну давай'))
+ assert.equal(cap.currentCheckpoint(),'practice_permission')
+ assert.equal(cap.snapshot().rows.some(x=>x.fieldId==='practice_permission'),false)
+ assert.equal(cap.canPractice(),false)
+ deliver(opening(2));assert.ok(say('ну давай'))
+ assert.equal(cap.currentCheckpoint(),'practice_focus')
+})
