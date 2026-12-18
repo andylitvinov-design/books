@@ -203,17 +203,22 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    return { beforeFiles: [
-      // A full root document does not need the shared React layout or its chunks.
-      // Keep the existing page for Next client navigation and RSC prefetch responses.
-      { source: "/", destination: "/welcome/instant", missing: [
+    const skipNonDocument = [
         { type: "header", key: "rsc" },
         { type: "header", key: "next-router-state-tree" },
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "next-router-segment-prefetch" },
         { type: "header", key: "accept", value: ".*text/x-component.*" },
         { type: "query", key: "_rsc" },
-      ] },
+      ] as const;
+    const directWelcomeRewrites = [
+      // Full documents must not wait for the shared React layout or its chunks.
+      // Preserve Next's Flight and prefetch behavior for both public URLs.
+      { source: "/", destination: "/welcome/instant", missing: [...skipNonDocument] },
+      { source: "/welcome", destination: "/welcome/instant", missing: [...skipNonDocument] },
+    ];
+    return { beforeFiles: [
+      ...directWelcomeRewrites,
       { source: "/", destination: "/welcome" },
     ], afterFiles: [], fallback: [] };
   },

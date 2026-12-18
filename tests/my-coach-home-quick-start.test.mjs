@@ -57,7 +57,11 @@ test('canonical My Coach retains the previously approved layout and route aliase
   const direct = config.indexOf('{ source: "/", destination: "/welcome/instant"');
   const fallback = config.indexOf('{ source: "/", destination: "/welcome" }');
   assert.ok(direct >= 0 && fallback > direct);
-  const dispatch = config.slice(direct,fallback);
+  const welcome = config.indexOf('{ source: "/welcome", destination: "/welcome/instant"');
+  const guard = config.indexOf('const skipNonDocument = [');
+  assert.ok(guard >= 0 && guard < direct && direct < welcome && welcome < fallback);
+  const dispatch = config.slice(guard,fallback);
+  assert.equal((dispatch.match(/missing: \[\.\.\.skipNonDocument\]/g)||[]).length,2);
   for(const key of ['rsc','next-router-state-tree','next-router-prefetch','next-router-segment-prefetch','_rsc','accept'])
     assert.ok(dispatch.includes('key: "'+key+'"'),key);
   const instant=read('app/welcome/instant/route.ts');
