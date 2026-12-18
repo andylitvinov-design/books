@@ -1049,7 +1049,15 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.view?.stopOwnerSimli?.();pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
   clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null
   if(r.attunedRelax&&r.entryReady&&!r.pendingRecovery&&!r.parked){
-   r.pauseGeneration??=0;r.pendingParkedContinuation=r.pauseGeneration
+   if(r.checkpointCurrent===false){
+    // Recovery from an older provider checkpoint cannot establish what the
+    // client said. Keep the mic available; do not reissue the same question
+    // or accept late coach output until fresh human speech is detected.
+    r.pendingParkedContinuation=null
+    r.inputGate.stalledAwaitInput=true
+   }else{
+    r.pauseGeneration??=0;r.pendingParkedContinuation=r.pauseGeneration
+   }
   }
   const old=r.socket;r.socket=null
   try{old?.close(1000,'resume')}catch{}
