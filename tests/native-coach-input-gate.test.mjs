@@ -541,3 +541,35 @@ test('Director-approved audio with a settled microphone turn has the same half-s
   assert.equal(g.filterOpeningReplay(pcm,[a,b]).audio.length,0,'application cue has no new microphone evidence')
  }
 })
+
+test('a delayed final ASR may finish a held turn under audible ordinary speech without replay or interim promotion',()=>{
+ const gate=new NativeCoachInputGate({streamOrdinaryAudio:true})
+ gate.noteSentFrame(.03,70,0)
+ gate.playbackStart()
+ const boundary=gate.reconcileInputCompletion({turnComplete:true,interimInputTranscription:{text:'да'}},100)
+ assert.equal(boundary.turnComplete,undefined)
+ assert.equal(gate.audibleInputCompletionGrace(1299),0)
+ assert.equal(gate.audibleInputCompletionGrace(1300),800)
+ assert.equal(gate.audibleInputCompletionGrace(1600),500)
+ const final=gate.reconcileInputCompletion({inputTranscription:{text:'да',finished:true}},1700)
+ assert.equal(final.turnComplete,true)
+ assert.equal(gate.audibleInputCompletionGrace(1700),0)
+ assert.equal(gate.expireInputCompletion(2100),null)
+})
+
+test('audible late-ASR grace never applies to silence, held model audio, a drained reply or a fresh human interruption',()=>{
+ function held(streamOrdinaryAudio=true){
+  const gate=new NativeCoachInputGate({streamOrdinaryAudio})
+  gate.noteSentFrame(.03,70,0)
+  gate.reconcileInputCompletion({turnComplete:true},100)
+  return gate
+ }
+ assert.equal(held().audibleInputCompletionGrace(1300),0)
+ const blocked=held(false);blocked.playbackStart();assert.equal(blocked.audibleInputCompletionGrace(1300),0)
+ const drained=held();drained.playbackStart();drained.playbackEnd(1400);assert.equal(drained.audibleInputCompletionGrace(1400),0)
+ const interrupt=held();interrupt.playbackStart();interrupt.beginHumanInterruption(1400);assert.equal(interrupt.audibleInputCompletionGrace(1500),0)
+ const capped=held();capped.playbackStart()
+ assert.equal(capped.audibleInputCompletionGrace(2099),1)
+ assert.equal(capped.audibleInputCompletionGrace(2100),0)
+ assert.deepEqual(capped.expireInputCompletion(2100),{turnComplete:true,inputRejected:true})
+})

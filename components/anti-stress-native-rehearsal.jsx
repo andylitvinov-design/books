@@ -1125,6 +1125,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    const wait=r.inputGate.inputCompletionWait(performance.now())
    if(wait===null)return
    if(wait>0){r.inputCompletionTimer=setTimeout(settleInputCompletion,Math.ceil(wait));return}
+   // Restrict this extra time to the already audible direct Express reply.
+   // Recheck playback while waiting so quiet, closure and barge-in never stall.
+   const grace=r.attunedRelax&&!r.turnDirector&&r.player?.playing&&!r.outputMuted?
+    r.inputGate.audibleInputCompletionGrace(performance.now()):0
+   if(grace>0){r.inputCompletionTimer=setTimeout(settleInputCompletion,Math.min(80,Math.ceil(grace)));return}
    const boundary=r.inputGate.expireInputCompletion(performance.now())
    // Re-enter the ordinary socket path with the real held completion marked
    // rejected. This is local cleanup, never a new provider or human message.
