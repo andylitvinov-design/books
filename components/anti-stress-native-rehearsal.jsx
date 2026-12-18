@@ -281,7 +281,25 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [notice,setNotice]=useState(''),[turns,setTurns]=useState([]),[drafts,setDrafts]=useState({user:'',assistant:''}),[remaining,setRemaining]=useState(null)
  const [assessment,setAssessment]=useState(null)
  const [sampleProtocol,setSampleProtocol]=useState(null),[elapsed,setElapsed]=useState(0),[navigationElapsed,setNavigationElapsed]=useState(null),[matchedStageId,setMatchedStageId]=useState(null)
- const transcriptRef=useRef(null),waveRef=useRef(null),chatScreenRef=useRef(null),readinessRef=useRef(null),viewRef=useRef(null)
+ const waveRef=useRef(null),chatScreenRef=useRef(null),chatBodyRef=useRef(null),readinessRef=useRef(null),viewRef=useRef(null)
+ const [chatOpen,setChatOpen]=useState(false)
+ const chatFollowsLatest=useRef(true)
+ const chatFrame=useRef(null)
+ useEffect(()=>()=>cancelAnimationFrame(chatFrame.current),[])
+ function showNativeChat(review=false){
+  chatFollowsLatest.current=!review
+  setChatOpen(true)
+  cancelAnimationFrame(chatFrame.current)
+  chatFrame.current=requestAnimationFrame(()=>{
+   const body=chatBodyRef.current
+   if(!body)return
+   if(review){
+    const report=body.querySelector('#native-live-protocol')
+    if(report)body.scrollTop+=report.getBoundingClientRect().top-body.getBoundingClientRect().top
+   }else body.scrollTop=body.scrollHeight
+   chatScreenRef.current?.focus({preventScroll:true})
+  })
+ }
  const [micMuted,setMicMuted]=useState(false),[outputMuted,setOutputMuted]=useState(false),[portraitVisible,setPortraitVisible]=useState(true)
  const ownerSimliPilot=useRef(null),ownerSimliScope=useRef(null)
  const [ownerSimliPortrait,setOwnerSimliPortrait]=useState(null)
@@ -295,7 +313,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function reviewPausedProtocol(){
   if(endBusyRef.current)return
   setEndActionsOpen(false);setProtocolOpen(true)
-  requestAnimationFrame(()=>document.getElementById('native-live-protocol')?.scrollIntoView({block:'start'}))
+  showNativeChat(true)
  }
  const [autoSaveProtocol,setAutoSaveProtocol]=useState(false)
  const [draftSaveStatus,setDraftSaveStatus]=useState(null)
@@ -858,7 +876,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    .then(v=>{if(!abort.signal.aborted&&!windowCheckRef.current){setCapability(v);applyVoiceWindow(v);if(!active.current&&!ids.includes(initialTopic)&&ids.includes(v?.clarityProgress?.activeSessionId))setTopic(v.clarityProgress.activeSessionId)}return v})
   return ()=>{abort.abort();windowCheckRef.current?.abort();windowCheckRef.current=null;readinessRef.current=null;if(viewRef.current===view)viewRef.current=null;const r=active.current;active.current=null;if(r?.view===view){r.view=null;r.park()}}
  },[accountId,personaId,locale,program,t,path,ids,attempt,initialTopic,handoff])
- useEffect(()=>{if(transcriptRef.current)transcriptRef.current.scrollTop=transcriptRef.current.scrollHeight},[turns,drafts])
+ useEffect(()=>{if(chatOpen&&chatFollowsLatest.current&&chatBodyRef.current)chatBodyRef.current.scrollTop=chatBodyRef.current.scrollHeight},[chatOpen,turns,drafts])
  useEffect(()=>{
   const retry=()=>{
    if(document.visibilityState==='hidden')return
@@ -1996,7 +2014,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(!block)return false
   setEndActionsOpen(false);setProtocolOpen(true)
   setReviewPrompt(block==='review'?(ru?'Перед выходом или новой сессией подтвердите распознанные ответы либо явно пропустите их. Затем повторите действие.':'Before leaving or starting another session, confirm the captured answers or explicitly skip them. Then repeat your action.'):(ru?'Дождитесь подтверждения сохранения ответов или повторите сохранение.':'Wait for the answers to be saved or retry the save.'))
-  requestAnimationFrame(()=>document.getElementById('native-live-protocol')?.scrollIntoView({block:'start'}))
+  showNativeChat(true)
   return true
  }
  function backFromNative(){
@@ -2033,7 +2051,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(action==='session-type'&&active.current)return
   if(action==='results'){
    setEndActionsOpen(false);setProtocolOpen(true)
-   requestAnimationFrame(()=>document.getElementById('native-live-protocol')?.scrollIntoView({block:'start'}));return
+   showNativeChat(true);return
   }
   const lang=['en','ru','es'].includes(locale)?locale:'en'
   const expressPracticeHref=phase==='ended'&&mini&&spec?.protocolCourseId==='express-relax'&&spec.coachId===personaId?expressRelaxPracticeCourseHref(lang,personaId):null
@@ -2096,8 +2114,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   micActive:phase==='listening'&&!micMuted&&Boolean(drafts.user),clientText,coachText,
   coachScene:phase==='speaking'?(active.current?.turnDirector?.activeScene()||selectCoachVisualScene({phase,text:coachText})):selectCoachVisualScene({phase,text:coachText}),turnKey:turns.filter(turn=>turn.role==='user').length})
  const chatCopy=({ru:{myCoach:'Мой коуч',voice:'К голосовому управлению',written:'Продолжить в чате',saveError:'Не удалось сохранить. Откройте протокол.'},en:{myCoach:'My Coach',voice:'Back to voice controls',written:'Continue in written chat',saveError:'Save not confirmed. Open the protocol.'},es:{myCoach:'Mi coach',voice:'Volver a los controles de voz',written:'Continuar en el chat escrito',saveError:'Guardado sin confirmar. Abre el protocolo.'}})[locale]||{myCoach:'My Coach',voice:'Back to voice controls',written:'Continue in written chat',saveError:'Save not confirmed. Open the protocol.'}
- const openNativeChat=()=>{chatScreenRef.current?.focus({preventScroll:true});chatScreenRef.current?.scrollIntoView({block:'start'})}
- const returnToPortrait=()=>{waveRef.current?.closest('[data-coach-video-visible]')?.scrollIntoView({block:'start'});waveRef.current?.querySelector('[data-coach-dock-chat]')?.focus({preventScroll:true})}
+ const openNativeChat=()=>showNativeChat()
+ const returnToPortrait=()=>{
+  cancelAnimationFrame(chatFrame.current)
+  setChatOpen(false)
+  waveRef.current?.querySelector('[data-coach-dock-chat]')?.focus({preventScroll:true})
+ }
  const renderChatTurn=(role,text,key,pending=false)=><div key={key} className={styles.nativeChatRow} data-native-chat-role={role} data-native-chat-pending={pending?'true':undefined}>
   {role==='assistant'&&<span className={styles.nativeChatAvatar}><CoachChatPortrait key={personaId} coachId={personaId}/></span>}
   <div data-native-chat-bubble><strong>{role==='user'?t.you:name}</strong><p>{text}</p></div>
@@ -2129,13 +2151,17 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <button type="button" data-express-resume-restart disabled={ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'restart')}>{ru?'Начать заново':locale==='es'?'Empezar de nuevo':'Start over'}</button>
    </section>}
   </CoachCallPortrait>
-  <section ref={chatScreenRef} tabIndex={-1} className={styles.nativeChatScreen} data-native-chat-screen aria-label={t.transcript}>
+  <section ref={chatScreenRef} tabIndex={-1} className={styles.nativeChatScreen} data-native-chat-screen hidden={!chatOpen} aria-label={t.transcript}>
    <header className={styles.nativeChatHeader}>
     <button type="button" className={styles.nativeChatBack} onClick={returnToPortrait} aria-label={chatCopy.voice}><ArrowLeft size={22} aria-hidden="true"/></button>
     <span className={styles.nativeChatAvatar}><CoachChatPortrait key={personaId} coachId={personaId}/></span>
     <div><h2>{name}</h2><p>{chatCopy.myCoach}</p></div>
     {running&&<span className={styles.nativeChatStatus}>{micMuted?controls.muted:listeningLabel}</span>}
    </header>
+  <div ref={chatBodyRef} className={styles.nativeChatBody} data-native-chat-scroll onScroll={event=>{
+   const body=event.currentTarget
+   chatFollowsLatest.current=body.scrollHeight-body.clientHeight-body.scrollTop<48
+  }}>
   {sessionSwitchRetry&&!ongoing&&!switchOpen&&<section className={styles.nativeSessionProgress} data-native-session-type-switch-pending aria-live="polite">
    <strong>{sessionSwitchRetry.title}</strong>
    <p>{endSaving?({ru:'Сохраняем текущую сессию…',en:'Saving the current session…',es:'Guardando la sesión actual…'})[locale]:({ru:'Подтвердите или сохраните ответы текущей сессии, затем повторите переход.',en:'Review or save the current answers, then retry switching.',es:'Revisa o guarda las respuestas actuales y vuelve a intentar el cambio.'})[locale]}</p>
@@ -2251,7 +2277,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </div>
   </section>
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
-   <div ref={transcriptRef} className={`${dialogue.transcriptFeed} ${styles.nativePracticeFeed}`} role="log" aria-live="polite" aria-relevant="additions text">
+   <div className={`${dialogue.transcriptFeed} ${styles.nativePracticeFeed}`} role="log" aria-live="polite" aria-relevant="additions text">
     {turns.map((turn,i)=>renderChatTurn(turn.role,turn.text,i,turn.pending))}
     {drafts.user&&renderChatTurn('user',drafts.user,'draft-user',true)}
     {drafts.assistant&&renderChatTurn('assistant',drafts.assistant,'draft-coach',true)}
@@ -2266,6 +2292,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   {mini&&!nextLessonCoachId&&spec.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished/>}
   {unavailable&&<button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button>}
   {previous&&<details><summary>{t.prior}</summary>{progress.sessions.map((session,i)=><p key={session.id}>{t.topics.clarity[i]} · {clock(session.elapsedSeconds)} / 20:00</p>)}</details>}
+  </div>
    <div className={styles.nativeChatFooter} data-native-chat-audio={running?'true':undefined}>
     {phase==='ended'&&accountId&&sampleProtocol?.id?<button type="button" disabled={endSaving} data-native-chat-continue-written onClick={()=>void chooseEndAction('chat')}><MessageCircle size={21} aria-hidden="true"/><span>{chatCopy.written}</span></button>:<button type="button" onClick={returnToPortrait}><Mic size={21} aria-hidden="true"/><span>{chatCopy.voice}</span></button>}
     {running&&<button type="button" aria-label={outputMuted?controls.speakerOn:controls.speaker} aria-pressed={!outputMuted} onClick={toggleSpeaker} data-native-chat-speaker data-coach-dock-speaker>{outputMuted?<VolumeX size={20}/>:<Volume2 size={20}/>}</button>}
