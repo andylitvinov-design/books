@@ -30,7 +30,7 @@ ALTER TABLE app_private.telegram_owner_router_drafts
   (dot_delivery_generation=0 AND dot_delivery_claim IS NULL AND
    (dot_delivery_state IS NULL OR dot_delivery_state IN ('registered','wait_config','cancelled','expired')))
   OR (dot_delivery_generation=1 AND dot_delivery_claim IS NOT NULL AND
-   dot_delivery_state IS NOT NULL AND dot_delivery_state IN ('claimed','send_unknown','email_sent','dot_ack'))
+   dot_delivery_state IS NOT NULL AND dot_delivery_state IN ('claimed','send_unknown','email_sent','dot_ack','cancelled'))
  ),
  ADD CONSTRAINT owner_router_dot_delivery_receipt CHECK (
   (dot_delivery_state IS NOT NULL AND dot_delivery_state IN ('email_sent','dot_ack')
