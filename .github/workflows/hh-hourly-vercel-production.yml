@@ -194,18 +194,21 @@ jobs:
           roster='repos/andylitvinov-design/books/contents/lib/coaching/scenario-modules/public-index.mjs'
           head="$(gh api "$roster?ref=$EXPECTED_SHA")"
           head_blob="$(jq -er '.sha | select(test("^[a-f0-9]{40}$"))' <<< "$head")"
-          rows="$(jq -er '.content | strings' <<< "$head" | base64 -d | sed '1d;2s/^export const STANDARD_SCENARIO_PUBLIC_ROWS=//')"
-          jq -e 'type == "array"' <<< "$rows" >/dev/null
+          roster_rows() { jq -er '.content | strings' | base64 -d | sed '1d;2s/^export const STANDARD_SCENARIO_PUBLIC_ROWS=//' | jq -ceSs 'select(length == 1) | .[0] | arrays'; }
+          rows="$(roster_rows <<< "$head")"
           if jq -e 'length == 0' <<< "$rows" >/dev/null; then
             echo 'seed=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # A missing/unverified LIVE roster is never a reason to skip seeding.
           if [[ "$LIVE_SHA" =~ ^[a-f0-9]{40}$ ]] &&
-             live_blob="$(gh api "$roster?ref=$LIVE_SHA" --jq '.sha' 2>/dev/null)" &&
-             [[ "$live_blob" == "$head_blob" ]]; then
-            echo 'seed=false' >> "$GITHUB_OUTPUT"
-            exit 0
+             live="$(gh api "$roster?ref=$LIVE_SHA" 2>/dev/null)" &&
+             live_blob="$(jq -er '.sha | select(test("^[a-f0-9]{40}$"))' <<< "$live" 2>/dev/null)"; then
+            if [[ "$live_blob" == "$head_blob" ]] ||
+               { live_rows="$(roster_rows <<< "$live" 2>/dev/null)" && [[ "$live_rows" == "$rows" ]]; }; then
+              echo 'seed=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
           echo 'seed=true' >> "$GITHUB_OUTPUT"
       # The pilot performs no Vercel upload or artifact storage. Enable routine

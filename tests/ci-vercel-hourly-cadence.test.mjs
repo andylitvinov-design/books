@@ -57,7 +57,9 @@ test('published standard module delta is fail-closed and unchanged rosters do no
   const delta=publisherBashStep('scenario_delta')
   const expected='1'.repeat(40),live='2'.repeat(40),blob='3'.repeat(40)
   const content=rows=>Buffer.from('// Generated fixture\nexport const STANDARD_SCENARIO_PUBLIC_ROWS='+JSON.stringify(rows,null,2)+'\n').toString('base64')
-  const head={sha:blob,content:content([{id:'module_test_v1'}])}
+  const head={sha:blob,content:content([{id:'module_test_v1',revision:1}])}
+  const repacked={sha:'4'.repeat(40),content:content([{revision:1,id:'module_test_v1'}])}
+  const changed={...repacked,content:content([{revision:2,id:'module_test_v1'}])}
   const mock=`
     gh() {
       case "$2" in
@@ -66,8 +68,8 @@ test('published standard module delta is fail-closed and unchanged rosters do no
           [[ -n "$HEAD_RECORD" ]] || return 22
           printf '%s\\n' "$HEAD_RECORD";;
         */contents/lib/coaching/scenario-modules/public-index.mjs?ref="$LIVE_SHA")
-          [[ -n "$LIVE_BLOB" ]] || return 22
-          printf '%s\\n' "$LIVE_BLOB";;
+          [[ -n "$LIVE_RECORD" ]] || return 22
+          printf '%s\\n' "$LIVE_RECORD";;
         *) return 99;;
       esac
     }
@@ -76,11 +78,11 @@ test('published standard module delta is fail-closed and unchanged rosters do no
     const dir=mkdtempSync(join(tmpdir(),'hh-scenario-delta-')),output=join(dir,'outputs')
     try{
       writeFileSync(output,'')
-      const result=spawnSync('bash',['-c',mock+delta],{encoding:'utf8',env:{...process.env,EXPECTED_SHA:expected,LIVE_SHA:live,PROTECTED:'true',HEAD_RECORD:JSON.stringify(head),LIVE_BLOB:blob,GITHUB_OUTPUT:output,...inputs}})
+      const result=spawnSync('bash',['-c',mock+delta],{encoding:'utf8',env:{...process.env,EXPECTED_SHA:expected,LIVE_SHA:live,PROTECTED:'true',HEAD_RECORD:JSON.stringify(head),LIVE_RECORD:JSON.stringify(head),GITHUB_OUTPUT:output,...inputs}})
       return {...result,outputs:readFileSync(output,'utf8')}
     }finally{rmSync(dir,{recursive:true,force:true})}
   }
-  for(const [inputs,seed] of [[{},false],[{HEAD_RECORD:JSON.stringify({...head,content:content([])})},false],[{LIVE_BLOB:'4'.repeat(40)},true],[{LIVE_BLOB:''},true],[{LIVE_SHA:''},true],[{LIVE_SHA:'invalid'},true]]){
+  for(const [inputs,seed] of [[{},false],[{HEAD_RECORD:JSON.stringify({...head,content:content([])})},false],[{LIVE_RECORD:JSON.stringify(repacked)},false],[{LIVE_RECORD:JSON.stringify(changed)},true],[{LIVE_RECORD:JSON.stringify({...repacked,content:content({id:'wrong'})})},true],[{LIVE_RECORD:''},true],[{LIVE_SHA:''},true],[{LIVE_SHA:'invalid'},true]]){
     const result=run(inputs)
     assert.equal(result.status,0,result.stdout+result.stderr)
     assert.deepEqual(result.outputs.trim().split('\n'),['seed='+seed])
