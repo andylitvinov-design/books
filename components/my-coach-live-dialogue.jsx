@@ -43,6 +43,7 @@ import {coachTurnWindow} from '@/lib/coaching/coach-turn-window.mjs'
 import {coachAudibleTurns,coachProviderHistory,markLatestCoachReplyInterrupted} from '@/lib/coaching/coach-audible-history.mjs'
 import {coachEphemeralContext} from '@/lib/coaching/coach-ephemeral-context.mjs'
 import {coachModelProbeRetryAllowed} from '@/lib/coaching/coach-model-recovery.mjs'
+import {readCoachEntryCapabilities} from '@/lib/coaching/coach-entry-capability-budget.mjs'
 import {coachSessionVisibleStageIds} from '@/lib/coaching/coach-session-progress.mjs'
 import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recovery-client.mjs'
 import SessionProgressRail from './session-progress-rail'
@@ -902,18 +903,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   useEffect(()=>{
     if(!protocolOwnerReady||!protocolOwnerRef.current)return
     const owner=protocolOwnerRef.current
-    let active=true,request=null,deadline=null
-    const current=()=>active&&protocolOwnerRef.current===owner
+    const controller=new AbortController()
+    const current=()=>!controller.signal.aborted&&protocolOwnerRef.current===owner
     const canChoose=()=>current()&&!engineManuallySelectedRef.current&&!protocolStartedRef.current&&!turnsRef.current.length
     async function check(){
-      let status={kind:'unavailable'}
-      for(let attempt=0;attempt<2&&current();attempt++){
-        request=new AbortController()
-        deadline=setTimeout(()=>request?.abort(),8000)
-        try{status=await readGeminiEngineStatus(request.signal,owner)}
-        finally{clearTimeout(deadline);deadline=null}
-        if(status.kind!=='unavailable')break
-      }
+      const status=await readCoachEntryCapabilities(signal=>readGeminiEngineStatus(signal,owner),{signal:controller.signal})
       if(!current())return
       if(status.kind==='ok'){
         setNativeOwnerStatus({accountId:owner,allowed:status.capabilities.native_free_owner===true})
@@ -933,7 +927,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       }
     }
     void check()
-    return ()=>{active=false;clearTimeout(deadline);request?.abort()}
+    return ()=>controller.abort()
   },[protocolOwnerReady,greetingIdentityAttempt,engineAttempt])
   useEffect(()=>{if(transcriptRef.current)transcriptRef.current.scrollTop=transcriptRef.current.scrollHeight},[turns,speechPreview,streamingPreview,speechReviewActivity,speechAmendments.length])
   useEffect(()=>{
