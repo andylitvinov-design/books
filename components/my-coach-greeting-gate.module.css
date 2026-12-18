@@ -791,3 +791,7 @@
 }
 
 @media(max-width:699px){.screen > [data-coach-native-entry-panel] .callHints{max-height:max(158px,calc(65dvh - 260px))}}
+
+
+.nativePortraitRating{position:absolute;z-index:4;top:76px;inset-inline:10px;min-width:0}
+.nativeChatScreen[data-native-chat-screen] [data-relax-first-screen-rating]{margin:0 0 4px}
