@@ -102,7 +102,8 @@ import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCours
 import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {primeStandardVoiceOutput} from '@/lib/coaching/standard-voice-gesture.mjs'
 import {STANDARD_SCENARIO_SECONDS,canAutoEnterStandardScenario,standardScenarioInteraction,standardScenarioTopic} from '@/lib/coaching/standard-scenario-public.mjs'
-import {coachChannelHref} from '@/lib/coaching/goal-entry-link.mjs'
+import {coachChannelHref,introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
+import {writtenChatSendScope,writtenChatSendIntent,writtenChatSendDecision} from '@/lib/coaching/written-chat-send-intent.mjs'
 import {chatPersonalizationPayload} from '@/lib/coaching/coach-chat-personalization.mjs'
 import MyCoachChatPersonalization,{useCoachChatPreferences} from './my-coach-chat-personalization'
 import MyCoachWrittenChatAssist,{CoachWrittenChatWelcome} from './my-coach-written-chat-assist'
@@ -685,7 +686,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [replayBlocked,setReplayBlocked]=useState(false)
   const [playbackNotice,setPlaybackNotice]=useState('')
   const pending=useRef(null),composerRef=useRef(null),transcriptRef=useRef(null)
-  const entryChatOptionsRef=useRef(null),entryChatInputRef=useRef(null)
+  const entryChatOptionsRef=useRef(null),entryChatInputRef=useRef(null),writtenSendRef=useRef(null)
   const [greetingIdentity,setGreetingIdentity]=useState({status:'loading',name:''})
   const [greetingIdentityAttempt,setGreetingIdentityAttempt]=useState(0)
   const [engineAttempt,setEngineAttempt]=useState(0)
@@ -1557,6 +1558,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const freeWrittenChatAllowed=!restoredDraft&&(coachEngine==='gemini_free'||turns.length===0)
   const writtenChannelReady=geminiEngineReady&&(!restoredDraft||restoredGeminiChatAuthorized)
   const channelHref=(kind,id=null)=>coachChannelHref(coachSessionHref(lang,personaId,settings),kind,id)
+  const writtenCallHref=writtenChatEntry?introductoryCoachHref(coachSessionHref(lang,personaId,settings)):null
   const switchChannelId=!protocolSaved&&!protocolOpen&&autoSaveEnabled&&turns.length>0&&selectedCourseId===INTRODUCTORY_COACH_SESSION_ID&&!freshPrivateProfile&&!courseGate&&!profileV3&&protocolIdRef.current?protocolIdRef.current:null
   // Never let the free dialogue ask another core question while the server gate is required.
   useEffect(()=>{
@@ -1881,6 +1883,45 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     }else composerRef.current?.focus()
   }
 
+  function queueWrittenSend(raw){
+    const message=String(raw||'').trim(),owner=protocolOwnerRef.current
+    if(!message||!owner||!protocolOwnerReady||authRequired||busy||resumeBusy||entryRecoveryVisible||greetingIdentity.status==='loading')return
+    const scope=writtenChatSendScope({owner,coachId:personaId,locale:conversationLang,draftId:exactChannelDraftId})
+    const next=writtenChatSendIntent(scope,message)
+    if(!next||writtenChatSendDecision(writtenSendRef.current,{scope,draft:message,blocked:false,ready:true})==='send')return
+    writtenSendRef.current=next
+    setDraft(message);setError('')
+    if(greetingAccepted)return
+    if(exactChannelDraftId){
+      if(!resumeError&&resumeList?.owner===owner&&resumeList.items.length===1)void restorePrivateDraft(resumeList.items[0])
+    }else if(geminiCapabilities.gemini_free===true){
+      offerFreshSession(INTRODUCTORY_COACH_SESSION_ID,{writtenChatEngine:'gemini_free'})
+    }else if(entryChatOptionsRef.current){
+      entryChatOptionsRef.current.open=true
+      entryChatOptionsRef.current.querySelector('button:not(:disabled)')?.focus()
+      entryChatOptionsRef.current.scrollIntoView({block:'nearest'})
+    }
+  }
+  // A deliberate Send or suggestion can wait for the existing explicit consent,
+  // but never survives a scope change, an edit, or a second provider submission.
+  useEffect(()=>{
+    const queued=writtenSendRef.current,owner=protocolOwnerRef.current
+    if(!queued)return
+    const scope=writtenChatEntry?writtenChatSendScope({owner,coachId:personaId,locale:conversationLang,draftId:exactChannelDraftId}):null
+    const decision=writtenChatSendDecision(queued,{scope,draft,ready:writtenChannelReady,
+      blocked:!protocolOwnerReady||!greetingAccepted||resumePending||entryRecoveryVisible||busy||authRequired||paused||voicePauseRef.current||protocolOpen||courseUnavailable||courseGateRequired||courseGateRef.current||courseGateAttemptRef.current||courseGateBusyRef.current})
+    if(decision==='drop'){writtenSendRef.current=null;return}
+    if(decision==='wait')return
+    if(decision==='consent'){
+      if(!queued.connectionShown){
+        const pane=document.querySelector('[data-coach-gemini-chat-entry]')
+        if(pane){queued.connectionShown=true;pane.scrollIntoView({block:'nearest'})}
+      }
+      return
+    }
+    writtenSendRef.current=null
+    void sendMessage(queued.message)
+  })
   async function send(event){
     event.preventDefault()
     if(acquaintanceEntry)return await sendAcquaintanceText()
@@ -1901,7 +1942,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       setDraft('');setError('');return {mode:'private-archive'}
     }
     if(writtenChatEntry){
-      if(!writtenChannelReady){setError(({ru:'Выберите доступный Gemini и подтвердите согласие на обработку текста.',en:'Choose an available Gemini service and consent to text processing.',es:'Elige un servicio Gemini disponible y autoriza el procesamiento de texto.'})[lang]);return null}
+      if(!writtenChannelReady){queueWrittenSend(draft);return null}
+      writtenSendRef.current=null
       return await sendMessage(draft.trim())
     }
     if(privateTextOnly&&!privateResumeVoice)return await sendMessage(draft.trim(),{forceLocal:true})
@@ -4324,11 +4366,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           <button type="button" className={callStyles.moreButton} aria-controls="hh-coach-more-options" aria-expanded={moreOptionsOpen} aria-label={({ru:'Дополнительные настройки',en:'More options',es:'Más opciones'})[lang]} onClick={()=>{setMoreOptionsOpen(value=>!value);if(writtenChatEntry&&!moreOptionsOpen)requestAnimationFrame(()=>document.getElementById('hh-coach-more-options')?.scrollIntoView({block:'nearest'}))}}><Plus size={23} aria-hidden="true"/></button>
           <textarea ref={composerRef} id="hh-my-coach-live-input" data-coach-composer-field value={draft} maxLength={acquaintanceText?600:1200} rows={2}
             placeholder={t.placeholder} disabled={busy||authRequired||acquaintanceTextBusy}
-            onChange={event=>{setDraft(event.target.value);setError('')}}/>
+            onChange={event=>{writtenSendRef.current=null;setDraft(event.target.value);setError('')}}/>
           {/* Keep Send in place during the mouse press, including the press generated by a tap. */}
           <button className={styles.send} type="submit"
             onMouseDown={event=>{if(event.button===0&&document.activeElement===composerRef.current)event.preventDefault()}}
-            disabled={busy||resumePending||acquaintanceTextBusy||(acquaintanceText&&!acquaintanceSnapshot?.protocol?.currentQuestion?.questionId)||!draft.trim()||authRequired||(selectedGeminiEngine&&!geminiEngineReady&&!liveVoiceSelected)||(writtenChatEntry&&!writtenChannelReady)}>
+            disabled={busy||resumePending||acquaintanceTextBusy||(acquaintanceText&&!acquaintanceSnapshot?.protocol?.currentQuestion?.questionId)||!draft.trim()||authRequired||(!writtenChatEntry&&selectedGeminiEngine&&!geminiEngineReady&&!liveVoiceSelected)}>
             <span>{busy?t.sending:t.send}</span><ArrowRight size={20} aria-hidden="true"/>
           </button>
         </form>
@@ -4394,22 +4436,12 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     {writtenChatEntry&&!greetingAccepted&&protocolOwnerReady&&<div className={styles.writtenChatFooter} data-coach-chat-footer="entry">
       <MyCoachWrittenChatAssist personaId={personaId} locale={conversationLang} opening={openingProgress} restoring={Boolean(exactChannelDraftId)}
         disabled={resumeBusy||entryRecoveryVisible} hasDraft={Boolean(draft.trim())}
-        onDraft={text=>{setDraft(previous=>previous.trim()?previous:text);entryChatInputRef.current?.focus()}}/>
-      <form className={styles.writtenChatEntryComposer} data-coach-entry-composer onSubmit={event=>{
-        event.preventDefault()
-        if(!draft.trim()||!protocolOwnerReady||resumeBusy||entryRecoveryVisible||greetingIdentity.status==='loading')return
-        if(exactChannelDraftId){
-          if(!resumeError&&resumeList?.owner===protocolOwnerRef.current&&resumeList.items.length===1)void restorePrivateDraft(resumeList.items[0])
-        }else if(entryChatOptionsRef.current){
-          entryChatOptionsRef.current.open=true
-          entryChatOptionsRef.current.querySelector('button:not(:disabled)')?.focus()
-          entryChatOptionsRef.current.scrollIntoView({block:'nearest'})
-        }
-      }}>
+        onSend={queueWrittenSend} callHref={writtenCallHref} onNavigate={navigateBackToCoaches}/>
+      <form className={styles.writtenChatEntryComposer} data-coach-entry-composer onSubmit={event=>{event.preventDefault();queueWrittenSend(draft)}}>
         <textarea ref={entryChatInputRef} data-coach-entry-message value={draft} rows={1} maxLength={1200}
           aria-label={({ru:'Сообщение коучу',en:'Message to coach',es:'Mensaje al coach'})[lang]}
           placeholder={({ru:'Написать ',en:'Message ',es:'Escribir a '})[lang]+name+'…'}
-          onChange={event=>{setDraft(event.target.value);setError('')}}/>
+          onChange={event=>{writtenSendRef.current=null;setDraft(event.target.value);setError('')}}/>
         <button type="submit" aria-label={({ru:'Продолжить чат',en:'Continue chat',es:'Continuar chat'})[lang]}
           disabled={!draft.trim()||resumeBusy||entryRecoveryVisible||greetingIdentity.status==='loading'||Boolean(exactChannelDraftId&&(resumeError||resumeList?.owner!==protocolOwnerRef.current||resumeList?.items?.length!==1))}><ArrowRight size={22} aria-hidden="true"/></button>
       </form>
@@ -4593,7 +4625,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             toggleComposer()
           }}>{({ru:'Подвести итог',en:'Reflect & close',es:'Resumir y cerrar'}[lang])}</button>
         </div>}
-      {switchChannelId&&<Link href={channelHref(writtenChatEntry?'resume-call':'written-chat',switchChannelId)} prefetch={false} onClick={navigateBackToCoaches} data-coach-switch-channel>{writtenChatEntry?({ru:'Продолжить звонком',en:'Continue by call',es:'Continuar por llamada'})[lang]:({ru:'Продолжить в чате',en:'Continue in chat',es:'Continuar en chat'})[lang]}</Link>}
+      {(writtenCallHref||switchChannelId)&&<Link href={writtenCallHref||channelHref('written-chat',switchChannelId)} prefetch={false} onClick={navigateBackToCoaches} data-coach-switch-channel>{writtenChatEntry?({ru:'Начать звонок',en:'Start a call',es:'Iniciar llamada'})[lang]:({ru:'Продолжить в чате',en:'Continue in chat',es:'Continuar en chat'})[lang]}</Link>}
       {tarotAvailable&&!writtenChatEntry&&<CoachTarotLauncher key={protocolOwnerRef.current+':'+personaId+':'+conversationLang+':'+(protocolIdRef.current||'new')} accountId={protocolOwnerRef.current} locale={conversationLang} reading={tarotReading} question={tarotQuestion} disabled={!tarotCanInsert} placement="dock" onDraft={insertTarotDraft}/>}
       {!callModule&&<div className={`${styles.voiceControls} ${callStyles.dock}`} data-coach-inline-voice data-coach-call-dock>
         <div className={`${styles.voiceCenter} ${callStyles.center}`} data-voice-active={voiceState.phase!=='idle'?'true':undefined}>
@@ -4932,6 +4964,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           </div>
           {!geminiCapabilities.gemini_free&&!geminiCapabilities.gemini_paid&&<small role="status">{({ru:'Gemini сейчас недоступен. Текущий режим не изменён.',en:'Gemini is currently unavailable. Your existing mode is unchanged.',es:'Gemini no está disponible ahora. Tu modo actual no cambia.'})[lang]}</small>}
           {restoredDraft&&<p>{({ru:'Прежняя приватная переписка не передаётся в Gemini Free. Для продолжения нужны разрешённый Gemini Paid и новое согласие на передачу сообщений этой сессии.',en:'Private saved messages are not sent to Gemini Free. Continuation requires approved Gemini Paid and new consent to send messages from this session.',es:'Los mensajes privados guardados no se envían a Gemini gratuito. Se requiere Gemini de pago autorizado y nuevo consentimiento para enviar mensajes de esta sesión.'})[lang]}</p>}
+          {writtenChatEntry&&writtenSendRef.current&&!geminiConsent&&<small role="status">{({ru:'Набранная реплика отправится один раз после вашего согласия.',en:'Your pending message will be sent once after you consent.',es:'Tu mensaje pendiente se enviará una vez cuando des tu consentimiento.'})[lang]}</small>}
           {selectedGeminiEngine&&<label>
             <input type="checkbox" checked={geminiConsent} disabled={busy} onChange={event=>setGeminiConsent(event.target.checked)}/>
             <span>{geminiTextPrivacyDetails[lang][coachEngine==='gemini_free'?'free':'paid']}{coachEngine==='gemini_free'?' '+({ru:'Используйте только неперсональные примеры; не сообщайте личные или чувствительные сведения.',en:'Use nonpersonal examples only; do not share personal or sensitive information.',es:'Usa solo ejemplos no personales; no compartas información personal o sensible.'})[lang]:''}</span>
@@ -5378,8 +5411,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         {resumePending&&<button type="button" className={styles.writtenChatConnect} onClick={()=>document.querySelector('[data-coach-resume-review]')?.scrollIntoView({block:'center'})}>{({ru:'Подтвердите продолжение сессии',en:'Confirm session continuation',es:'Confirma la continuación de la sesión'})[lang]}</button>}
         {writtenChatEntry&&greetingAccepted&&selectedCourseId===INTRODUCTORY_COACH_SESSION_ID&&<MyCoachWrittenChatAssist key={personaId+':'+conversationLang+':'+(exactChannelDraftId||'new')} personaId={personaId} locale={conversationLang} opening={openingProgress} stageIndex={visibleStageIndex} lastTurn={turns.at(-1)}
           blocked={paused||voicePaused||resumePending||entryRecoveryVisible||protocolOpen||protocolSaved||protocolSaving||courseGateRequired||Boolean(courseGate)||Boolean(courseGateAttemptRef.current)||courseGateBusy||freshProfileAwaiting||freshPrivateProfile||profileSelected||profileV3Active||profileV3Busy||profileV3Fault||Boolean(nameCorrectionRef.current)||Boolean(inFlightClientRef.current)}
-          disabled={busy||authRequired||!writtenChannelReady} hasDraft={Boolean(draft.trim())} showOffers={writtenChannelReady&&!busy&&!authRequired} onNavigate={navigateBackToCoaches}
-          onDraft={text=>{setDraft(previous=>previous.trim()?previous:text);setError('');toggleComposer()}}/>}
+          disabled={busy||authRequired} hasDraft={Boolean(draft.trim())} showOffers={writtenChannelReady&&!busy&&!authRequired} onNavigate={navigateBackToCoaches}
+          onSend={queueWrittenSend} callHref={writtenCallHref}/>}
         {messageComposer}
     </div>}
     <nav className={styles.sessionBottomNav} aria-label={lang==='ru'?'Нижняя навигация':lang==='es'?'Navegación inferior':'Bottom navigation'}>

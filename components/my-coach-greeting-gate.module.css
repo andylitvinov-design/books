@@ -537,22 +537,22 @@
  --native-chat-ink:#fff9e8;--native-chat-gold:#f2d28b;--native-chat-edge:#5e806d;
  display:flex;flex-direction:column;gap:12px;min-width:0;box-sizing:border-box;
  position:fixed;inset:0;z-index:1000;min-height:0;overflow:hidden;padding:14px;
+ margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;
  color:var(--native-chat-ink);border-radius:22px;
  background:radial-gradient(ellipse at 94% 24%,#a77b3740,transparent 19%),radial-gradient(ellipse at 0% 43%,#52724830,transparent 28%),linear-gradient(155deg,#0b2e23,#05241b 55%,#061a14);
 }
-.nativeChatScreen[hidden]{display:none}
-/* Keep the voice renderer mounted, but only the portaled chat may receive input. */
-:global(body):has(>.nativeChatScreen[data-native-chat-screen]) .nativeRehearsal[data-native-immersive-call]{visibility:hidden;pointer-events:none}
+.nativeChatScreen:not([open]){display:none}
+.nativeChatScreen::backdrop{background:transparent}
 .nativeChatBody{flex:1 1 0;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
 .nativeChatHeader{flex:none;display:flex;align-items:center;gap:10px;min-width:0;min-height:52px}
 .nativeChatHeader>div{min-width:0;flex:1}
 .nativeChatHeader h2{font:650 clamp(23px,6vw,32px)/1.1 Georgia,serif;color:var(--native-chat-ink);margin:0;overflow-wrap:anywhere}
 .nativeChatHeader p{font:600 13px/1.3 system-ui;color:var(--native-chat-gold);margin:3px 0 0}
 .nativeChatStatus{font:600 11px/1.2 system-ui;color:#b5edcf;max-width:32%;text-align:end;overflow-wrap:anywhere}
-.nativeRehearsal[data-native-immersive-call] .nativeChatBack{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;border:0;background:transparent;color:var(--native-chat-ink);padding:0}
+.nativeChatScreen .nativeChatBack{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;border:0;background:transparent;color:var(--native-chat-ink);padding:0}
 .nativeChatAvatar{display:block;flex:0 0 46px;width:46px;height:46px;border:1px solid var(--native-chat-gold);border-radius:50%;overflow:hidden;box-sizing:border-box}
 .nativeChatAvatar>span{width:100%;height:100%;border-radius:inherit}
-.nativeRehearsal[data-native-immersive-call] .nativeChatScreen [data-native-session-progress]{border:1px solid var(--native-chat-edge);border-radius:18px;background:#103d2e;color:var(--native-chat-ink);overflow:hidden}
+.nativeChatScreen [data-native-session-progress]{border:1px solid var(--native-chat-edge);border-radius:18px;background:#103d2e;color:var(--native-chat-ink);overflow:hidden}
 .nativeChatScreen [data-native-session-progress]>button>div:first-child>strong{color:var(--native-chat-ink);font-size:clamp(12px,3.4vw,14px)}
 .nativeChatScreen [data-native-session-progress]>button>div:first-child>span{color:#d0dfcc;font-size:11px;white-space:normal;overflow-wrap:anywhere}
 .nativeChatScreen [data-native-session-progress]>button>div:first-child>[data-native-chat-draft-alert]{color:#ffe0aa}
@@ -566,8 +566,8 @@
 .nativeChatScreen [id="native-live-protocol"] [data-native-draft-status]{border:1px solid #d9e4d9;border-radius:12px;padding:10px}
 .nativeChatScreen [id="native-live-protocol"] [data-native-neutral-autosave]{margin:0}
 .nativeChatScreen [id="native-live-protocol"] [data-express-independent-review]{display:grid;gap:5px}
-.nativeRehearsal[data-native-immersive-call] .nativeChatScreen [data-coach-live-transcript]{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;background:transparent;border:0;box-shadow:none;padding:0;margin:0}
-.nativeRehearsal[data-native-immersive-call] .nativeChatScreen .nativePracticeFeed{
+.nativeChatScreen [data-coach-live-transcript]{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;background:transparent;border:0;box-shadow:none;padding:0;margin:0}
+.nativeChatScreen .nativePracticeFeed{
  display:flex;flex:1 1 auto;flex-direction:column;gap:14px;margin:0;padding:4px 0;
  min-height:0;max-height:none;overflow:visible;
  scrollbar-width:thin;scrollbar-color:#5b7866 transparent;
@@ -583,14 +583,14 @@
 .nativeChatScreen [data-native-chat-bubble] p,.nativeChatScreen .nativePracticeFeed>p{margin:0;color:var(--native-chat-ink);font:400 clamp(14px,3.9vw,16px)/1.45 system-ui;white-space:pre-wrap;overflow-wrap:anywhere}
 .nativeChatScreen [data-native-caption-repair]{color:#f2d28b}
 .nativeChatFooter{flex:none;display:grid;gap:6px;margin-top:auto;padding-top:4px}
-.nativeRehearsal[data-native-immersive-call] .nativeChatFooter button{display:flex;align-items:center;gap:12px;min-height:48px;width:100%;border:1px solid #5e9476;background:#0c3225;border-radius:999px;color:var(--native-chat-ink);padding:9px 15px;text-align:left}
+.nativeChatScreen .nativeChatFooter button{display:flex;align-items:center;gap:12px;min-height:48px;width:100%;border:1px solid #5e9476;background:#0c3225;border-radius:999px;color:var(--native-chat-ink);padding:9px 15px;text-align:left}
 .nativeChatFooter button svg{color:var(--native-chat-gold);flex:none}
 .nativeChatFooter[data-native-chat-audio=true]{grid-template-columns:minmax(0,1fr) 48px}
-.nativeRehearsal[data-native-immersive-call] .nativeChatFooter button[data-native-chat-speaker]{justify-content:center;padding:0}
+.nativeChatScreen .nativeChatFooter button[data-native-chat-speaker]{justify-content:center;padding:0}
 .nativeChatFooter p{color:#ffe0aa;grid-column:1/-1}
 .nativeChatScreen button:focus-visible{outline:2px solid var(--native-chat-gold);outline-offset:-3px}
 @media(max-width:699px){
- .screen > [data-coach-native-entry-panel]:has([data-native-hero-back]) .nativeChatScreen{
+ .nativeChatScreen[data-native-chat-screen]{
   margin:0;border-radius:0;padding:max(12px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom));
  }
 }
@@ -797,3 +797,6 @@
 
 .nativePortraitRating{position:absolute;z-index:4;top:76px;inset-inline:10px;min-width:0}
 .nativeChatScreen[data-native-chat-screen] [data-relax-first-screen-rating]{margin:0 0 4px}
+
+/* Only take the vertical gesture on the live portrait. The transcript can scroll normally. */
+.nativePracticePortrait[data-coach-swipe-transcript=true]{touch-action:pan-x pinch-zoom}
