@@ -51,3 +51,27 @@ test('Diana appears in every localized editorial directory, with exact static as
  }
  assert.equal(COACH_MODULE_REGISTRY.isAdmitted('diana'),false)
 })
+
+test('the exact approved Russian recording plays as fixed editorial media, not live admission',async()=>{
+ const {createHash}=await import('node:crypto')
+ const {editorialCoachPreviews}=await import('../lib/coaching/editorial-coach-previews.mjs')
+ const {editorialCoachArchivePath}=await import('../lib/coaching/editorial-coach-archive.mjs')
+ const {coachIntroAudioPath}=await import('../lib/personal-coaching/direct-coach-intro-audio.mjs')
+ const {getPublicCoachProfile}=await import('../lib/coaching/coach-profile-data.mjs')
+ const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
+ const path='/audio/coaches/diana/ru-intro-v1.mp3'
+ const bytes=readFileSync(new URL('../public'+path,import.meta.url))
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),'14d2aabc8ad72d55e868532ecaeb59b4c734ea93b02e09e43a31f1bb991cd4e6')
+ for(const locale of ['ru','en','es']){
+  const preview=editorialCoachPreviews(locale).find(p=>p.id==='diana')
+  const profile=getPublicCoachProfile(locale,'diana')
+  const intro=coachIntroAudioPath('diana',locale)
+  assert.equal(preview.audio,locale==='ru'?path:editorialCoachArchivePath('diana',locale))
+  assert.equal(profile.presentationAudioHref,locale==='ru'?path:intro?intro+'&archive=1':null)
+  assert.equal(profile.admitted,false)
+  assert.equal(profile.talkHref,null)
+  assert.equal(profile.chatHref,null)
+ }
+ assert.ok(!PUBLIC_COACH_PERSONA_IDS.includes('diana'))
+ assert.notEqual(getPublicCoachProfile('ru','carmen').presentationAudioHref,path)
+})
