@@ -23,3 +23,19 @@ test('custom portraits, other specialists and missing variants retain their exis
  assert.equal(select(null,true,{...manifest,variants:[]}),manifest.source)
  assert.equal(select(null,true,{...manifest,variants:[{width:828,bytes:200001,path:'/too-large.webp'}]}),manifest.source)
 })
+
+test('the optimized portrait preserves video-poster priority and one safe fallback',()=>{
+ const specialist=readFileSync('components/my-coach-human-specialist.tsx','utf8')
+ assert.match(specialist,/src=\{activeVideo\?\.poster\|\|''\} fallback=\{photo\} className=\{styles\.stageImage\} loading="eager"/)
+ const initial=specialist.match(/useState\((src \|\| fallback)\)/)?.[1]
+ const onError=specialist.match(/onError=\{\(\)=>setCurrent\((previous=>previous!==fallback&&fallback\?fallback:'')\)\}/)?.[1]
+ assert.ok(initial&&onError)
+ const start=new Function('src','fallback','return ('+initial+')')
+ const handleError=new Function('fallback','return ('+onError+')')
+ const fallback=select(null,true,manifest)
+ const poster='/fixture/video-poster.jpg'
+ assert.equal(start(poster,fallback),poster)
+ assert.equal(start('',fallback),fallback)
+ assert.equal(handleError(fallback)(poster),fallback)
+ assert.equal(handleError(fallback)(fallback),'')
+})
