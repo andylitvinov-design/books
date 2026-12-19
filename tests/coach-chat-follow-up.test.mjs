@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {CHAT_FOLLOW_UP_DELAY_MS,chatFollowUpOpening,selectLatestChatActivity,planChatFollowUp,chatFollowUpInstruction} from '../lib/coaching/scenario-modules/chat-follow-up.mjs';
+const locales=['ru','en','es'];
+function checks(assert){
+ const day=CHAT_FOLLOW_UP_DELAY_MS, now=10*day, allowedIds=['caesar','mira','future-coach'];
+ const a={key:'a'.repeat(64),source:'verified-client-exchange',coachId:'mira',locale:'ru',at:now-day*2};
+ const b={key:'b'.repeat(64),source:'verified-client-exchange',coachId:'caesar',locale:'ru',at:now-day};
+ const select=(events,extra={})=>selectLatestChatActivity({events,coverageComplete:true,allowedIds,now,...extra});
+ const activity=select([b,a]);
+ const input={activity,consent:{enabled:true,enabledAt:now-3*day},now,allowedIds,deliveredKeys:[],hasOpenUnansweredFollowUp:false,activeSession:false,safetyHold:false};
+ assert(activity.coachId==="caesar","most recent coach, not count");
+ assert(select([a,b,b]).key===b.key,"duplicate source deduped");
+ assert(select([a,b],{coverageComplete:false})===null,"incomplete history");
+ assert(select([a,{...b,at:a.at}])===null,"ambiguous timestamp");
+ assert(select([b,{...b,coachId:"mira"}])===null,"conflicting source");
+ assert(select([a,{...b,source:"assistant-follow-up"}])===null,"not an eligible client exchange");
+ assert(select([a,{...b,at:now+1}])===null,"future activity");
+ assert(planChatFollowUp(input).coachId==="caesar","24h exact");
+ assert(planChatFollowUp({...input,now:now-1})===null,"not before 24h");
+ assert(planChatFollowUp({...input,now:now+3*day})===null,"expired");
+ assert(planChatFollowUp({...input,deliveredKeys:[b.key]})===null,"no repeat");
+ assert(planChatFollowUp({...input,consent:{enabled:false,enabledAt:1}})===null,"revocation");
+ assert(planChatFollowUp({...input,consent:{enabled:true,enabledAt:now-1}})===null,"no retroactive outreach");
+ assert(planChatFollowUp({...input,hasOpenUnansweredFollowUp:true})===null,"no chase");
+ assert(planChatFollowUp({...input,activeSession:true})===null,"no active session");
+ assert(planChatFollowUp({...input,safetyHold:true})===null,"safety hold");
+ assert(planChatFollowUp({...input,safetyHold:undefined})===null,"unknown safety");
+ for(const l of locales)assert(chatFollowUpOpening('future-coach',l,allowedIds)&&chatFollowUpInstruction(l,'future-coach',allowedIds).includes('protected launch'),"new coach "+l);
+ assert(chatFollowUpOpening("unknown","ru",allowedIds)===null,"unregistered coach");
+ assert(chatFollowUpInstruction("fr","caesar",allowedIds)==="","unsupported locale");
+}
+test('Chat follow-up: last verified exchange, 24-hour gate, consent, dedupe, safety and locale',()=>checks((condition,message)=>assert.ok(condition,message)));
