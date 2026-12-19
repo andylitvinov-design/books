@@ -816,7 +816,10 @@ test('CSP journey follows the Resources health consultation and About in both hi
   const s = read('scripts/verify-release-reaudit.mjs');
   for (const marker of [
     '[data-alchemy-track-tab="wu-xing"]',
-    "await expect(healthTab).toHaveAttribute('aria-pressed', 'true')",
+    "await expect(healthTab).toHaveAttribute('aria-current', 'page')",
+    "await expect(healthTab).toHaveAttribute('href', healthPath)",
+    "historyPhase = 'back-to-health-track'",
+    "historyPhase = 'forward-to-health-track'",
     "toHaveAttribute('data-alchemy-track', 'wu-xing')",
     'details[data-support-individual-therapy]',
     "await expect(individualServices).toHaveAttribute('open', '')",

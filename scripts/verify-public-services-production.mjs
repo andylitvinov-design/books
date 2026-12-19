@@ -691,8 +691,8 @@ try {
       await expect(formatTabs.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","advanced");
       await expect(dashboard).toHaveAttribute("data-alchemy-track","about");
-      await expect(trackTabs.locator("button strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
-      await expect(trackTabs.locator('[data-alchemy-track-tab="about"]')).toHaveAttribute("aria-pressed","true");
+      await expect(trackTabs.locator("[data-alchemy-track-tab] strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
+      await expect(trackTabs.locator('[data-alchemy-track-tab="about"]')).toHaveAttribute("aria-current","page");
       await expect(programs.locator('[data-author-approach="alchemy"]')).toBeVisible();
       await expect(programs.locator("[data-goal-program-landing] [data-author-approach]")).toHaveCount(0);
       assert.ok(await programs.locator('[data-author-approach="alchemy"]').evaluate(el=>el.previousElementSibling?.hasAttribute("data-goal-program-landing")));
@@ -710,8 +710,11 @@ try {
       };
       const selectAlchemyTrack = async (id) => {
         const tab = trackTabs.locator('[data-alchemy-track-tab="'+id+'"]');
+        const target = "/" + locale + "/services" + (id==="about"?"":"?track="+id);
+        await expect(tab).toHaveAttribute("href",target);
         await tab.click();
-        await expect(tab).toHaveAttribute("aria-pressed","true");
+        await expect(page).toHaveURL(origin+target);
+        await expect(tab).toHaveAttribute("aria-current","page");
         await expect(dashboard).toHaveAttribute("data-alchemy-track",id);
       };
       const assertAlchemySessions = async (track, sessions) => {
@@ -1246,7 +1249,7 @@ try {
     const programScreen=quiz.locator("[data-support-program-screen]");
     await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(0);
     await expect(programScreen.locator("[data-goal-format-tabs] [data-goal-format-tab] strong")).toHaveText(resourcesTabsCopy[locale].primary);
-    await expect(programScreen.locator("[data-alchemy-track-tabs] button strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
+    await expect(programScreen.locator("[data-alchemy-track-tabs] [data-alchemy-track-tab] strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
     await expect(programScreen.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
     await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);
     await page.evaluate(()=>window.scrollTo(0,0));
