@@ -59,7 +59,7 @@ function readPublicDocumentDiagnostics() {
 }
 async function assertCspPublicHome(page) {
   await verifyMyCoachHome(page, 'en');
-  await expect(page.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
+  await expect(page.locator('body')).toHaveAttribute('data-csp-class', 'coach-practice-media');
   await expect(page.locator('body[data-fast-home]')).toHaveCount(0);
   await expect(page.locator('[data-hh-unified-dock] [data-unified-dock-item="coach"]')).toHaveAttribute('aria-current','page');
 }
@@ -893,8 +893,10 @@ async function exercise(engine, browserType, width) {
             const pathname = new URL(settled.href).pathname;
             const expectedPolicy = pathname === '/en/academy/reiki/tantra-reiki'
               ? 'tantra-media'
-              : ['/en/client/tests', '/en/app/portrait'].includes(pathname)
-                ? 'private' : 'public-video';
+              : pathname === '/en/my-coach'
+                ? 'coach-practice-media'
+                : ['/en/client/tests', '/en/app/portrait'].includes(pathname)
+                  ? 'private' : 'public-video';
             return settled.href === cspPage.url() && settled.readyState === 'complete'
               && settled.policy === expectedPolicy;
           }, { timeout: 20000, message: 'After history traversal wait for the final loaded document and matching CSP' }).toBe(true);
@@ -1028,7 +1030,8 @@ async function exercise(engine, browserType, width) {
           await cspPage.locator('[data-hh-unified-dock] [data-unified-dock-item="services"]').click();
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await waitForDocument();
-          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','My Coach to Support stays same-policy');
+          await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
+          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),undefined,'Leaving My Coach removes the media-only policy with a fresh document');
           const healthPath = '/en/services?track=wu-xing';
           const healthTab = cspPage.locator('[data-alchemy-track-tab="wu-xing"]');
           await expect(healthTab).toHaveCount(1);
@@ -1039,6 +1042,7 @@ async function exercise(engine, browserType, width) {
           await expect(healthTab).toHaveAttribute('aria-current', 'page');
           await expect(cspPage.locator('[data-profile-space-dashboard]')).toHaveAttribute('data-alchemy-track', 'wu-xing');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
+          await cspPage.evaluate(() => { window.__cspDocumentProbe = 'support-before-about'; });
           const individualServices = cspPage.locator('details[data-support-individual-therapy]');
           await expect(individualServices).toHaveCount(1);
           await expect(individualServices.locator('summary')).toBeVisible();
@@ -1075,7 +1079,7 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage.locator('main[data-core-service-detail="alchemy"][data-alchemy-soul-landing]')).toBeVisible();
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
-          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','Resources service stays same-policy');
+          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'support-before-about','Resources service stays same-policy');
           await expect(cspPage.locator('.site-main-menu-trigger')).toBeVisible();
           await cspPage.locator('.site-main-menu-trigger').click();
           const publicAbout = cspPage.locator('.site-main-menu-more [data-nav-item="about"]');
@@ -1099,7 +1103,7 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),
-            'public-home-before-about', 'Resources service About preserves same-policy soft navigation');
+            'support-before-about', 'Resources service About preserves same-policy soft navigation');
           const actualAboutClick = await cspPage.evaluate(() => window.__hhAboutClickEvidence);
           assert.equal(actualAboutClick?.href, '/en/about');
           assert.equal(actualAboutClick?.trusted, true);
@@ -1134,7 +1138,7 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await waitForDocument();
           historyPhase = 'back-to-public-home';
-          await traverseHistory('back', '/en/my-coach', 'public-video', 'main[data-my-coach-catalog]');
+          await traverseHistory('back', '/en/my-coach', 'coach-practice-media', 'main[data-my-coach-catalog]');
           await assertCspPublicHome(cspPage);
           await waitForDocument();
           historyPhase = 'back-to-private';
@@ -1148,7 +1152,7 @@ async function exercise(engine, browserType, width) {
           await expect(restoredDiscoveryBottom.locator('[data-unified-dock-item="profile"]')).toHaveAttribute('href', '/en/my-page');
           await expect(cspPage.locator('.mobile-bottom-navigation')).toHaveCount(0);
           historyPhase = 'forward-to-public-home';
-          await traverseHistory('forward', '/en/my-coach', 'public-video', 'main[data-my-coach-catalog]');
+          await traverseHistory('forward', '/en/my-coach', 'coach-practice-media', 'main[data-my-coach-catalog]');
           await assertCspPublicHome(cspPage);
           await waitForDocument();
           historyPhase = 'forward-to-support';

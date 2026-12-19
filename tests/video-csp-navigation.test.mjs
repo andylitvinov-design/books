@@ -81,10 +81,11 @@ test("client CSP classification exactly follows middleware including encoded and
   const classifySource = boundary.slice(boundary.indexOf("function privatePath("), boundary.indexOf("/**")).replaceAll(": string", "");
   const { coachVideoPilotPath } = await import('../lib/coaching/coach-video-sources.mjs');
   const { carmenDiariesProfilePath } = await import('../lib/coaching/carmen-diaries-media.mjs');
-  const makeClassify = new Function('coachVideoPilotPath', 'configuredCoachVideoOrigin', 'carmenDiariesProfilePath', 'isExpressAnalysisDocument', classifySource + "; return cspClassForPath;");
-  const classify = makeClassify(coachVideoPilotPath, () => '', carmenDiariesProfilePath, isExpressAnalysisDocument);
-  const enabled = makeClassify(coachVideoPilotPath, () => 'https://media.example.com', carmenDiariesProfilePath, isExpressAnalysisDocument);
-  assert.equal(enabled('/en/my-coach'), 'public-coach-r2');
+  const { coachPracticeVideoPath } = await import('../lib/coaching/coach-practice-videos.mjs');
+  const makeClassify = new Function('coachVideoPilotPath', 'configuredCoachVideoOrigin', 'carmenDiariesProfilePath', 'isExpressAnalysisDocument', 'coachPracticeVideoPath', classifySource + "; return cspClassForPath;");
+  const classify = makeClassify(coachVideoPilotPath, () => '', carmenDiariesProfilePath, isExpressAnalysisDocument, coachPracticeVideoPath);
+  const enabled = makeClassify(coachVideoPilotPath, () => 'https://media.example.com', carmenDiariesProfilePath, isExpressAnalysisDocument, coachPracticeVideoPath);
+  assert.equal(enabled('/en/my-coach'), 'coach-practice-r2');
   assert.equal(enabled('/ru/my-coach/programs/clarity'), 'public-coach-r2');
   const serverSessionRule = middleware.match(/const coachSessionLocale = ([^\n]+)/)?.[1];
   const clientSessionRule = boundary.match(/const coachSessionLocale = ([^\n]+)/)?.[1].replace(/;$/, '');
@@ -108,8 +109,9 @@ test("client CSP classification exactly follows middleware including encoded and
   assert.equal(enabled('/ru/my-coach/real/someone'), 'public-video');
   assert.equal(classify('/en/my-coach/profile/carmen'), 'carmen-diaries-media');
   assert.equal(classify('/ru/my-coach/profile/carmen'), 'carmen-diaries-media');
-  assert.equal(classify('/es/my-coach/profile/carmen'), 'public-video');
-  assert.equal(classify('/en/my-coach/profile/mira'), 'public-video');
+  assert.equal(classify('/es/my-coach/profile/carmen'), 'coach-practice-media');
+  assert.equal(classify('/en/my-coach/profile/mira'), 'coach-practice-media')
+  assert.equal(classify('/ru/my-coach/profile/merlin'), 'coach-practice-media');
   assert.match(middleware, /carmenDiariesMedia \? 'carmen-diaries-media'/);
   assert.match(middleware, /carmenDiariesMedia \? ' ' \+ CARMEN_DIARIES_MEDIA_CSP/);
 
@@ -265,3 +267,4 @@ test('parser-time optional reads stop on the real NavigationDestination API shap
   events.get('pageshow')();
   assert.equal(window.__hhOptionalReadsDeparting, false);
 });
+

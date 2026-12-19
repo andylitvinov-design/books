@@ -446,8 +446,15 @@ try{
         const title = `QA ${slot.id} ${locale}`
         await fill(title)
         await expect(editor.locator('.site-video-admin-button--primary')).toBeDisabled()
-        await save('publish')
         const destination = await editor.locator('.site-video-editor-heading > a').getAttribute('href')
+        if (slot.id === 'book-detail') {
+          // The first compilation of the real book detail route can coincide
+          // with its short public Redis read. Warm the renderer before writing
+          // the test record; the publication must still invalidate that read.
+          await navigate(destination)
+          await expect(page.locator('.site-video-player').filter({ hasText: title })).toHaveCount(0)
+        }
+        await save('publish')
         await navigate(destination)
         // Owner editor links must open the actual compatibility catalogue, not
         // the new Support programs entry. Verify the real public disclosure.
