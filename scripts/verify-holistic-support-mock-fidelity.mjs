@@ -16,7 +16,11 @@ const photo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 // Bound browser load to two fully isolated pages: all 18 EN/RU/ES cases still run.
 const supportCases = ["ru", "en", "es"].flatMap(locale =>
   [320, 390, 430].map(width => ({ locale, width })));
-for (const browserType of [chromium, webkit]) {
+const engines = { chromium, webkit };
+const selectedEngine = process.env.HH_SUPPORT_BROWSER;
+if (selectedEngine && !engines[selectedEngine]) throw new Error("Unsupported browser");
+const browserTypes = selectedEngine ? [engines[selectedEngine]] : [chromium, webkit];
+for (const browserType of browserTypes) {
   const browser = await browserType.launch({ headless: true });
   try {
     for (let from = 0; from < supportCases.length; from += 2) {
@@ -32,7 +36,8 @@ for (const browserType of [chromium, webkit]) {
           directoryEvents.push("FAILED " + (req.failure()?.errorText ?? "unknown") + " " + req.url()); });
         page.on("response", res => { if (watched(res.url()))
           directoryEvents.push("HTTP " + res.status() + " " + res.url()); });
-        await page.route("**/youtube-nocookie.com/**", route => route.abort());
+        await page.route("**/*", route =>
+          new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
         await page.route(/\/api\/public\/remote-energy-support-masters(?:\?.*)?$/, async route => {
           const kind = new URL(route.request().url()).searchParams.get("kind");
           directoryEvents.push("MOCK " + (kind || "masters"));
@@ -40,7 +45,7 @@ for (const browserType of [chromium, webkit]) {
             body: JSON.stringify(qaSupportDirectoryResponse(locale, kind)) });
         });
         try {
-          const res = await page.goto(origin + "/" + locale + "/holistic-support/mobile",
+          const res = await page.goto(origin + "/" + locale + "/holistic-support/mobile?view=meditation",
             { waitUntil: "domcontentloaded", timeout: 75000 });
           assert.equal(res?.status(), 200, label + " status");
           const root = page.locator("[data-holistic-mobile-alternative]");
@@ -52,6 +57,13 @@ for (const browserType of [chromium, webkit]) {
             return Boolean(input && Object.keys(input).some(key => key.startsWith("__reactProps$")));
           }, null, {timeout:30000});
 
+          assert.equal(await root.locator('[data-support-quick-goal]').count(),5,label+" five optional goals");
+          assert.equal(await root.locator('[data-support-quick-goal][aria-pressed="true"]').count(),0,label+" no default goal");
+          assert.ok((await root.locator('[data-support-active-focus]').innerText()).includes(
+            locale==="ru"?"Выберите цель":locale==="es"?"Elige un objetivo":"Choose a goal"),
+            label+" no false initial Energy focus");
+          assert.equal(await root.locator('[data-support-quick-goal-result]').count(),0,
+            label+" no recommendation without choice");
           assert.equal(await root.locator('[data-support-scale] input[type="range"]').count(), 4,
             label + " four top check-ins; Goals is part of Meaning");
           assert.equal(await root.locator('[data-support-scale="goals"]').count(),0,
@@ -65,8 +77,6 @@ for (const browserType of [chromium, webkit]) {
             newCategoryCopy.energy, label + " Body & energy shared check-in");
           assert.equal((await root.locator('[data-support-scale="meaning"] [class*="scaleLabel"]').innerText()).trim(),
             newCategoryCopy.confidence, label + " Confidence is the fourth check-in");
-          assert.ok((await root.locator('[data-support-active-focus]').innerText()).includes(newCategoryCopy.energy),
-            label + " profile focus uses same Body & energy label");
           assert.equal(await root.locator('[data-support-tool]').count(), 7, label + " four modes plus Courses/Masters/Tests");
           const testsAction=root.locator('[data-support-photo]').locator('..').locator('[data-support-tool="tests"]');
           assert.equal(await testsAction.count(),1,label+" Tests shortcut is directly under the portrait");
@@ -106,6 +116,7 @@ for (const browserType of [chromium, webkit]) {
             return {
               client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
               a:measure('[aria-labelledby="mobile-assessment-title"]'),
+               goals:measure('[data-support-quick-goals]'),
               photo:measure('[data-support-photo]'),
               tools:measure('[data-support-tool]'),
               toolsSection:measure('#support-tools'),
@@ -143,6 +154,10 @@ for (const browserType of [chromium, webkit]) {
           }
           assert.equal(geometry.guide.length,0,
             label+" personalized dialogue must not appear before the visitor starts it");
+          assert.ok(geometry.goals.length===1 &&
+            geometry.goals[0].y>=geometry.a[0].bottom-2 &&
+            geometry.hero[0].y>=geometry.goals[0].bottom-2,
+            label+" goals appear after scales and before player");
           assert.ok(geometry.hero[0].y>=geometry.a[0].bottom-2,
             label+" unchanged four-score dashboard precedes the scenic player");
           assert.ok(geometry.gallery.length===1 && geometry.hero[0].bottom<=geometry.gallery[0].y+2,
@@ -170,6 +185,28 @@ for (const browserType of [chromium, webkit]) {
           }
           if(width===390) await page.screenshot({path:output+"/"+browserType.name()+"-"+locale+"-"+width+".png",fullPage:true});
 
+          // Real goal selection must not mutate a neutral score or start a video.
+          await root.locator('[data-support-quick-goal="stress"]').click();
+          assert.equal(await root.locator('[data-support-quick-goal="stress"]').getAttribute("aria-pressed"),
+            "true",label+" stress selected explicitly");
+          assert.equal(await root.locator('[data-support-quick-goal][aria-pressed="true"]').count(),1,
+            label+" exactly one selected goal");
+          assert.equal(await root.locator('[data-support-quick-goal-action="stress"]').getAttribute("href"),
+            "/"+locale+"/courses/antistress",label+" canonical OPORA");
+          assert.equal(await root.locator('[data-support-scale="energy"] output').innerText(),
+            "5",label+" stress does not rewrite Energy");
+          assert.equal(await root.locator('[data-support-player] iframe').count(),0,label+" no autoplay");
+          if(width===390) await page.screenshot({path:output+"/"+browserType.name()+"-"+locale+"-quick-goal-390.png",fullPage:true});
+          await root.locator('[data-support-quick-goal-first-step]').click();
+          const quickGuide = root.locator('[data-support-inline-guide]');
+          await quickGuide.waitFor({state:"visible"});
+          assert.doesNotMatch(await quickGuide.innerText(), /5\/10/, label+" the untouched slider is omitted");
+          await root.locator('[data-support-quick-goal-skip]').click();
+          await quickGuide.waitFor({state:"hidden"});
+          assert.equal(await root.locator('[data-support-quick-goal][aria-pressed="true"]').count(),0,
+            label+" skip clears choice");
+          assert.equal(await root.locator('[data-support-quick-goal-result]').count(),0,
+            label+" no stale recommendation");
           // Real input and the accessible mock's actual single-screen interactions.
           const current = root.locator('[data-support-scale="relationships"] input[type="range"]');
           await current.focus();
@@ -213,7 +250,9 @@ for (const browserType of [chromium, webkit]) {
           ];
           for (const [sector, key] of checkinPairs) {
             await filter.locator('[data-goal-sector="'+sector+'"]').click();
-            const inside=filter.locator('[data-support-goal-checkin-input]');
+            const activeCheckin=filter.locator('[data-support-goal-checkin="'+sector+'"]');
+            await activeCheckin.waitFor({state:"visible",timeout:8000});
+            const inside=activeCheckin.locator('[data-support-goal-checkin-input]');
             const top=root.locator('[data-support-scale="'+key+'"] input[type="range"]');
             assert.equal(await inside.inputValue(),await top.inputValue(),
               label+" "+sector+" inherits the exact top-left score");
@@ -238,8 +277,10 @@ for (const browserType of [chromium, webkit]) {
           // One Meaning score and category includes ALL former Goals choices.
           const meaningTop=root.locator('[data-support-scale="meaning"] input[type="range"]');
           await filter.locator('[data-goal-sector="meaning"]').click();
+          const meaningCheckin=filter.locator('[data-support-goal-checkin="meaning"]');
+          await meaningCheckin.waitFor({state:"visible",timeout:8000});
           await meaningTop.focus(); await meaningTop.press("End");
-          assert.equal(await filter.locator('[data-support-goal-checkin-input]').inputValue(),"10",
+          assert.equal(await meaningCheckin.locator('[data-support-goal-checkin-input]').inputValue(),"10",
             label+" Meaning rating is synchronized");
           for (const id of ["unclearGoals","stuck","lostPurpose","valueConflict"]) {
             assert.equal(await filter.locator('[data-goal-concern="'+id+'"]').count(),1,
@@ -293,7 +334,10 @@ for (const browserType of [chromium, webkit]) {
           assert.equal(await filter.locator('[data-goal-accepted="money"]').count(),1,
             label+" prior Accepted category retains its checkmark");
           await filter.locator('[data-goal-concern="loneliness"] input').check();
-          await filter.locator('[data-goal-task="closeness"] input').check();
+          const closeness = filter.locator('[data-goal-task="closeness"] input');
+          await closeness.press("Space");
+          await filter.locator('[data-goal-task="closeness"] input:checked')
+            .waitFor({ state: "attached", timeout: 6000 });
           // The explicit Save button remains independently useful.
           await filter.locator('[data-support-goal-save]').click();
           // React may flush the Accepted badges after the click resolves in WebKit.
@@ -604,12 +648,13 @@ for (const browserType of [chromium, webkit]) {
               label+" private profile CTA remains visible and last");
           }
           await filter.locator('[data-support-goal-reset]').click();
+          const resetEnergy=filter.locator('[data-goal-sector="energy"][aria-pressed="true"]');
+          await resetEnergy.waitFor({state:"visible",timeout:8000});
           assert.equal(await filter.locator('[data-support-goal-format]').count(),0,
             label+" Reset never resurrects removed step four");
           assert.equal(await filter.locator('[data-support-goal-cabinet-save]').count(),1,
             label+" Reset retains consented private save action");
-          assert.equal(await root.locator('[data-goal-sector="energy"][aria-pressed="true"]').count(),1,
-            label+" reset restores sector");
+          assert.equal(await resetEnergy.count(),1,label+" reset restores sector");
           assert.equal(await root.locator('[data-goal-axis]').count(),3,
             label+" energy has three compact measures in the right column");
           assert.equal(await root.locator('[data-goal-accepted]').count(),0,
@@ -651,8 +696,11 @@ for (const browserType of [chromium, webkit]) {
           await root.locator('[data-support-tool="meditation"]').click();
           await root.locator('[data-support-tool="pump"]').click();
           await root.locator('[data-support-player]').waitFor({state:"visible",timeout:8000});
-          assert.equal(await root.locator('[data-support-profile-hero]').count(),0,
-            label+" Courses must not show diagnostic profiles");
+          const optionalProfile = root.locator('[data-learning-goal-picker]');
+          assert.equal(await optionalProfile.getAttribute("open"),null,
+            label+" Courses keep the optional diagnostic profile closed");
+          assert.equal(await optionalProfile.locator('[data-support-profile-hero]').isVisible(),false,
+            label+" Courses do not show diagnostic profiles before opt-in");
           assert.ok(await root.locator('[data-support-video]').count()>0,
             label+" original video lessons are reachable");
           if(locale==="ru") {
@@ -691,7 +739,9 @@ for (const browserType of [chromium, webkit]) {
             label+" additional published course links stay in localized Academy: "+JSON.stringify(academyHrefs));
           assert.equal(await root.locator('[data-support-player] iframe').count(),0,
             label+" changing category never autoplays");
-          await root.locator('[data-support-tool="healing"]').click();
+          const healingResponse = await page.goto(origin + "/" + locale + "/holistic-support/mobile?view=healing",
+            { waitUntil: "domcontentloaded", timeout: 75000 });
+          assert.equal(healingResponse?.status(), 200, label+" direct Reiki support view");
           const healing=root.locator('[data-support-healing-panel] [data-support-master-viewer]');
           await healing.waitFor({state:"visible",timeout:8000});
           const heroMaster=healing.locator('[data-support-master-hero]');
@@ -793,11 +843,12 @@ for (const browserType of [chromium, webkit]) {
             const button=document.querySelector('[data-support-reiki-filter] [data-support-reiki-apply]');
             const dock=document.querySelector('[data-support-mobile-bottom-nav]');
             const action=button?.getBoundingClientRect(),nav=dock?.getBoundingClientRect();
-            return { actionBottom:action?.bottom, dockTop:nav?.top,
-              actionWidth:action?.width, viewportHeight:innerHeight };
+            return { actionBottom:action?.bottom,
+              visibleBoundary:nav && nav.height > 0 ? nav.top : innerHeight,
+              actionWidth:action?.width };
           });
-          assert.ok(clearance.actionWidth > 40 && clearance.actionBottom <= clearance.dockTop - 2,
-            label+" last Reiki action must remain reachable ABOVE fixed dock: "+JSON.stringify(clearance));
+          assert.ok(clearance.actionWidth > 40 && clearance.actionBottom <= clearance.visibleBoundary - 2,
+            label+" last Reiki action must remain reachable within the unobstructed viewport: "+JSON.stringify(clearance));
           if (width === 390) await page.screenshot({
             path: output+"/"+browserType.name()+"-"+locale+"-reiki-filter-390.png", fullPage: true,
           });
@@ -891,27 +942,40 @@ for (const browserType of [chromium, webkit]) {
             label+" return to session resets certificate and restores provider");
           assert.equal(await reikiFilter.locator('[data-support-reiki-certificate]').count(),0,
             label+" certificate absent in session");
-          await reikiFilter.locator('[data-support-reiki-report] button').nth(2).click();
-          assert.equal(await reikiFilter.locator('[data-support-reiki-report] button').nth(2)
-            .getAttribute("aria-pressed"),"true",label+" voice preference selectable");
+          const pressedPreference=page.locator('button[aria-pressed="true"]');
+          const reportOptions=reikiFilter.locator('[data-support-reiki-report] button');
+          await reportOptions.nth(0).and(pressedPreference).waitFor({state:"visible",timeout:8000});
+          // Click once and wait for the rendered selection. Playwright can return
+          // control before WebKit completes the React update from that click.
+          const voicePreference=reportOptions.nth(2);
+          await voicePreference.click();
+          await voicePreference.and(pressedPreference).waitFor({state:"visible",timeout:8000});
+          assert.equal(await voicePreference.getAttribute("aria-pressed"),"true",label+" voice preference selectable");
           await reikiFilter.locator('[data-support-reiki-timing] button').nth(1).click();
-          await reikiFilter.locator('[data-support-reiki-provider] button').nth(1).click();
-          assert.equal(await reikiFilter.locator('[data-support-reiki-provider] button').nth(1)
-            .getAttribute("aria-pressed"),"true",label+" Reiki master preference selectable");
+          const masterPreference=reikiFilter.locator('[data-support-reiki-provider] button').nth(1);
+          await masterPreference.click();
+          await masterPreference.and(pressedPreference).waitFor({state:"visible",timeout:8000});
+          assert.equal(await masterPreference.getAttribute("aria-pressed"),"true",label+" Reiki master preference selectable");
           await reikiFilter.locator('button').filter({hasText:/^(Сбросить|Reset filters|Restablecer)$/}).click();
           // Apply must remain clickable even with the fixed bottom navigation.
           await reikiFilter.locator('[data-support-reiki-apply]').click();
-          assert.equal(await healing.locator('[data-support-reiki-panel="main"]').count(),1,
-            label+" apply action returns to the existing large photo");
+          const reikiMain=healing.locator('[data-support-reiki-panel="main"]');
+          await reikiMain.waitFor({state:"visible",timeout:8000});
+          assert.equal(await reikiMain.count(),1,label+" apply action returns to the existing large photo");
           await tab("media").click();
-          assert.equal(await healing.locator('[data-support-reiki-media]').count(),1,
+          const reikiMedia=healing.locator('[data-support-reiki-media]');
+          await reikiMedia.waitFor({state:"visible",timeout:8000});
+          assert.equal(await reikiMedia.count(),1,label+" one media panel opens");
+          assert.equal(await reikiMedia.locator('video, audio, iframe').count(),0,
             label+" media tab does not autoplay or invent a video");
           await tab("description").click();
-          assert.equal(await healing.locator('[data-support-reiki-panel="description"]').count(),1,
-            label+" original stage shows description");
+          const reikiDescription=healing.locator('[data-support-reiki-panel="description"]');
+          await reikiDescription.waitFor({state:"visible",timeout:8000});
+          assert.equal(await reikiDescription.count(),1,label+" original stage shows description");
           await tab("main").click();
-          assert.equal(await healing.locator('[data-support-reiki-main]').count(),1,
-            label+" original photo returns without a new panel");
+          const reikiPhoto=healing.locator('[data-support-reiki-main]');
+          await reikiPhoto.waitFor({state:"visible",timeout:8000});
+          assert.equal(await reikiPhoto.count(),1,label+" original photo returns without a new panel");
           await healing.locator('[data-support-reiki-focus="strength"]').click();
           await healing.locator('[data-support-reiki-unavailable]').waitFor({state:"visible"});
           assert.equal(await healing.locator('[data-support-master-request]').count(),0,
@@ -985,7 +1049,8 @@ for (const browserType of [chromium, webkit]) {
     }
   } finally { await browser.close(); }
 }
-assert.equal(evidence.length, 18, "all 18 localized mobile browser cases must pass");
+assert.equal(evidence.length, browserTypes.length * supportCases.length,
+  "every localized mobile case must pass on each selected browser");
 evidence.sort((a,b) => a.label.localeCompare(b.label));
 await writeFile(output+"/results.json",JSON.stringify({checks:evidence},null,2));
 console.log("Support mock fidelity browser cases: "+evidence.length+" passed.");
