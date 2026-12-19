@@ -30,6 +30,6 @@ test('native call guidance only uses the green upper portrait slot, never the tr
   assert.ok(!chat.includes(tag),tag)
  }
  assert.match(first,/styles.phaseZeroHints.*data-coach-first-screen-suggestions/)
- assert.match(first,/status=\{firstScreenHint\?null:/)
+ assert.match(first,/status=\{firstScreenHint&&phase!=='ended'\?null:/)
  assert.doesNotMatch(chat,/renderLiveRating\(/)
 })

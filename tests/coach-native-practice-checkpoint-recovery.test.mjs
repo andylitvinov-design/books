@@ -67,3 +67,11 @@ test('a digit spoken over the unfinished rating prompt cannot rate; repeat once 
  assert.equal(cap.assessmentCheckpoint(),null)
  assert.ok(cap.canPractice())
 })
+
+test('an unconfirmed generic yes never authorizes imagery',()=>{
+ const {cap,speak,frame}=fixture()
+ speak(2)
+ assert.equal(frame({inputTranscription:{text:'да'},turnComplete:true}),null)
+ assert.equal(cap.snapshot().rows.length,2)
+ assert.equal(cap.canPractice(),false)
+})
