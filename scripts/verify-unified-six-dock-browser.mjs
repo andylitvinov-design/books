@@ -794,11 +794,14 @@ try{
  await expect(resources.locator("[data-potential-program]")).toHaveCount(1);
  await expect(resources.locator("[data-business-pro-part]")).toHaveCount(0);
  const tracks=resources.locator("[data-alchemy-track-tabs]");
- await expect(tracks.locator("button strong")).toHaveText(["О методе","Здоровье","Душа","Цели"]);
+ await expect(tracks.locator("[data-alchemy-track-tab] strong")).toHaveText(["О методе","Здоровье","Душа","Цели"]);
  for(const [track,sessions] of [["wu-xing",[1,2]],["personality",[3,4]],["goal",[5,6,7,8]]]){
    const tab=tracks.locator('[data-alchemy-track-tab="'+track+'"]');
+   const target="/ru/services?track="+track;
+   await expect(tab).toHaveAttribute("href",target);
    await tab.click();
-   await expect(tab).toHaveAttribute("aria-pressed","true");
+   await expect(page).toHaveURL(origin+target);
+   await expect(tab).toHaveAttribute("aria-current","page");
    await expect(resources.locator("[data-business-pro-slide]")).toHaveCount(sessions.length);
    await expect(resources.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(sessions.length);
    await expect(resources.locator("[data-business-pro-outcome]")).toHaveCount(sessions.length);
