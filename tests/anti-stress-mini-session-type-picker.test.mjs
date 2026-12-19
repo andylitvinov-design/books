@@ -21,7 +21,7 @@ test('native picker preserves current courses and the released Tarot entry in RU
   assert.equal(tarot.href,'/'+lang+'/coaching/sessions?coach=genie&goalCourse='+TAROT_SESSION_ID)
   assert.equal(tarot.sessions[0].id,TAROT_SESSION_ID)
   assert.match(items[0].duration,/20/)
-  assert.match(items[1].duration,/5/)
+  assert.match(items[1].duration,lang==='es'?/^5 /:/^8 /)
   assert.equal(items[2].href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach=genie')
  }
  assert.match(picker,/coachCourseMenuEntries\(locale,personaId,getVisibleCoachPrograms\(locale\)\.programs\)/)
