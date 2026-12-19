@@ -85,7 +85,8 @@ test("scenic player keeps four visible filters and source-backed recordings", ()
 test("progress is derived from opens and four self-ratings, never fake streaks", () => {
   assert.match(client, /progressTotal = relevantVideos\.length/);
   assert.match(client, /progressCount = relevantVideos\.filter/);
-  assert.match(client, /averageScore = \(checkinOrder\.reduce/);
+  assert.match(client, /averageScore = editedCheckins\.length === checkinOrder\.length/);
+  assert.match(client, /averageScore === null \? "—"/);
   assert.match(client, /checkinOrder: CheckinArea\[\] = \["energy", "money", "relationships", "meaning"\]/);
   assert.match(client, /className=\{styles\.progressStarted\}/);
   assert.match(client, /className=\{styles\.progressAverage\}/);
@@ -118,7 +119,8 @@ test("mobile screenshot acceptance runs all 18 isolated cases with bounded concu
   assert.match(script, /\[chromium, webkit\]/);
   assert.match(script, /Promise\.allSettled\(supportCases\.slice\(from, from \+ 2\)/);
   assert.match(script, /if \(rejected\) throw rejected\.reason/);
-  assert.match(script, /assert\.equal\(evidence\.length, 18/);
+  assert.match(script, /assert\.equal\(evidence\.length, browserTypes\.length \* supportCases\.length/);
+  assert.match(script, /const browserTypes = selectedEngine \? \[engines\[selectedEngine\]\] : \[chromium, webkit\]/);
   assert.match(script, /await page\.close\(\)/);
   assert.match(script, /serviceWorkers: "block"/);
 });
