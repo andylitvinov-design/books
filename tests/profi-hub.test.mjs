@@ -322,7 +322,10 @@ test('safe Google OAuth continuation validates and maps only categorical Pro int
 test('actual protected editors open the requested draft without saving before user confirmation',()=>{
   assert.match(practice,/params\.get\('create'\)==='1'/)
   assert.match(practice,/setNewServiceRequest\(current=>current\+1\)/)
-  assert.match(practice,/setProStarter\(\['session','intro','workshop','diagnostic','energy','personal','reiki'\]\.includes/)
+  const starterAllowlist=practice.match(/setProStarter\(\[([^\]]+)\]\.includes\(starter\)/)
+  assert.ok(starterAllowlist, 'Protected service starter allowlist is required')
+  assert.deepEqual(new Set(starterAllowlist[1].match(/'[a-z]+'/g).map(value=>value.slice(1,-1))),
+    new Set(['session','intro','workshop','diagnostic','energy','personal','reiki','talisman']))
   assert.match(practice,/quickCreateCourse=\{proCourseStart\}/)
   assert.match(practice,/starter=\{item\?null:starter\}/)
   for(const kind of ['diagnostic','energy','personal']) assert.match(editor,new RegExp('  '+kind+': \\{ areaKey:'))
