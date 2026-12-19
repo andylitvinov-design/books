@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
@@ -317,6 +317,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   const [alchemyTrack,setAlchemyTrack] = useState(()=>initialAlchemyTrack===null?DEFAULT_ALCHEMY_TRACK:resolvePublicAlchemyTrack(initialAlchemyTrack))
   const [templeTradition,setTempleTradition] = useState(TEMPLE_TRADITIONS.some(item=>item.id===mysteryTrack)?mysteryTrack:'overview')
   const [serviceScrollRequest,setServiceScrollRequest] = useState(null)
+  const therapyCatalogueDetails=useRef(null)
   const [therapyCatalogueRequested,setTherapyCatalogueRequested] = useState(false)
   const [therapyCatalogue,setTherapyCatalogue] = useState(null)
   const AlchemyHomeopathySlides=therapyCatalogue?.Component
@@ -404,6 +405,12 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     : resourcesMenu ? RESOURCE_TABS.map(item=>({...item,Icon:resourceIcons[item.id]})) : GOAL_FORMATS
   const chosenAlchemy = ALCHEMY_TABS.find(item=>item.id===alchemyTrack) || ALCHEMY_TABS[0]
   const alchemyActive = resourcesMenu && goalFormat==='advanced'
+  useEffect(()=>{
+    // Native details can open before hydration attaches onToggle. Honour
+    // that interaction without starting the import for a closed disclosure.
+    if(therapyCatalogueDetails.current?.open&&(!alchemyActive||alchemyTrack==='wu-xing'))
+      setTherapyCatalogueRequested(true)
+  },[alchemyActive,alchemyTrack,goalFormat])
   const dreamsActive = resourcesMenu && goalFormat==='dreams'
   const loveActive = mysteryTrack==='love'
   const talismanActive = resourcesMenu && goalFormat==='pro'
@@ -594,7 +601,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         </ClarityStartLink>
       </>:goalFormat==='advanced'?<>
         <PotentialProgram locale={selected} track={alchemyActive&&alchemyTrack!=='about'?alchemyTrack:undefined}/>
-        {(!alchemyActive || ['wu-xing','personality'].includes(alchemyTrack)) && <details key={alchemyActive?alchemyTrack:'all'} data-support-individual-therapy className={styles.expressOverview}
+        {(!alchemyActive || ['wu-xing','personality'].includes(alchemyTrack)) && <details key={alchemyActive?alchemyTrack:'all'} ref={therapyCatalogueDetails} data-support-individual-therapy className={styles.expressOverview}
           data-therapy-catalogue-state={therapyCatalogue?(AlchemyHomeopathySlides?'ready':'unavailable'):therapyCatalogueRequested?'loading':'idle'}
           onToggle={event=>{if(event.currentTarget.open&&(!alchemyActive||alchemyTrack==='wu-xing'))setTherapyCatalogueRequested(true)}}>
           <summary className={styles.expressLink}>{alchemyActive?(alchemyTrack==='wu-xing'?{en:'Individual homeopathy services',ru:'Индивидуальные услуги гомеопатии',es:'Servicios individuales de homeopatía'}:{en:'Guided imagery psychotherapy',ru:'Образная психотерапия',es:'Psicoterapia con imágenes guiadas'})[selected]:potentialProgramCopy[selected].extra}</summary>

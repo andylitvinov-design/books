@@ -537,10 +537,12 @@
  --native-chat-ink:#fff9e8;--native-chat-gold:#f2d28b;--native-chat-edge:#5e806d;
  display:flex;flex-direction:column;gap:12px;min-width:0;box-sizing:border-box;
  position:fixed;inset:0;z-index:1000;min-height:0;overflow:hidden;padding:14px;
+ margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;
  color:var(--native-chat-ink);border-radius:22px;
  background:radial-gradient(ellipse at 94% 24%,#a77b3740,transparent 19%),radial-gradient(ellipse at 0% 43%,#52724830,transparent 28%),linear-gradient(155deg,#0b2e23,#05241b 55%,#061a14);
 }
-.nativeChatScreen[hidden]{display:none}
+.nativeChatScreen:not([open]){display:none}
+.nativeChatScreen::backdrop{background:transparent}
 .nativeChatBody{flex:1 1 0;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
 .nativeChatHeader{flex:none;display:flex;align-items:center;gap:10px;min-width:0;min-height:52px}
 .nativeChatHeader>div{min-width:0;flex:1}
@@ -798,3 +800,7 @@
 
 /* Only take the vertical gesture on the live portrait. The transcript can scroll normally. */
 .nativePracticePortrait[data-coach-swipe-transcript=true]{touch-action:pan-x pinch-zoom}
+
+/* Transcript navigation only: the private rating form stays on the portrait. */
+.nativeChatScreen .nativeChatRatingAction{flex:0 0 auto;min-width:52px;min-height:44px;padding:0 9px;border:1px solid #5b997a;border-radius:12px;background:#1d4938;color:#edfbf1;font:700 13px/1 system-ui;white-space:nowrap}
+.nativeChatScreen .nativeChatRatingAction:focus-visible,.nativePortraitRating:focus-visible{outline:2px solid #a4e8bf;outline-offset:2px}

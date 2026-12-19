@@ -19,10 +19,10 @@ function archivedGreetingWav(){
 }
 
 // Provider denial leaves only the protocol's disabled status indicators.
-async function expectPendingProtocolChecks(rehearsal){
- const fields=rehearsal.locator('[data-native-rehearsal-protocol] [data-native-protocol-field]')
+async function expectPendingProtocolChecks(protocol){
+ const fields=protocol.locator('[data-native-protocol-field]')
  await expect(fields.first()).toBeAttached()
- await expect(rehearsal.locator('input[type="checkbox"]')).toHaveCount((await fields.count())*2)
+ await expect(protocol.locator('input[type="checkbox"]')).toHaveCount((await fields.count())*2)
  for(const field of await fields.all()){
   for(const attribute of ['data-native-capture-check','data-native-review-check']){
    const indicator=field.locator('input[type="checkbox"]['+attribute+']')
@@ -32,6 +32,27 @@ async function expectPendingProtocolChecks(rehearsal){
    await expect(indicator).not.toBeChecked()
   }
  }
+}
+
+// The native portrait's Chat button mounts a portal at document.body.
+async function verifyDeniedPortraitProtocol(page, rehearsal) {
+ const chat=page.locator('[data-native-chat-screen]')
+ await expect(chat).toHaveCount(0)
+ await rehearsal.locator('[data-coach-dock-chat]').click()
+ await expect(chat).toHaveCount(1)
+ await expect(chat).toBeVisible()
+ const progress=chat.locator('[data-native-session-progress]')
+ const toggle=progress.locator('button[aria-controls="native-live-protocol"]')
+ await expect(toggle).toHaveAttribute('aria-expanded','false')
+ await toggle.click()
+ const protocol=progress.locator('[data-native-rehearsal-protocol]')
+ await expect(protocol).toBeVisible()
+ await protocol.locator('[data-native-protocol-tab="final"]').click()
+ await expect(protocol.locator('[data-native-protocol-tab-panel="final"]')).toBeVisible()
+ await expectPendingProtocolChecks(protocol)
+ await chat.locator('header > button').first().click()
+ await expect(chat).toHaveCount(0)
+ await expect(rehearsal.locator('[data-coach-microphone-icon]')).toBeDisabled()
 }
 
 // This fixture uses the same migrations and owner policy as the deployed route.
@@ -148,7 +169,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(quickNative).toBeVisible({timeout:15000})
   await expect(quickNative.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
   await expect(quickNative.locator('[data-coach-microphone-icon]')).toBeDisabled()
-  await expectPendingProtocolChecks(quickNative)
+  await verifyDeniedPortraitProtocol(coachPage,quickNative)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
   await quickNativePanel.getByRole('button',{name:'Back to session selection',exact:true}).click()
@@ -163,7 +184,8 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await quickCoaching.click()
   const quickClarity=quickNativePanel.locator('[data-coach-native-rehearsal="clarity"]')
   await expect(quickClarity).toBeVisible({timeout:15000})
-  await expect(quickClarity.locator('select')).toHaveValue('clarity_day_1')
+  await expect(quickClarity).toHaveAttribute('data-native-session-topic','clarity_day_1')
+  await expect(quickClarity.locator('select')).toHaveCount(0)
 
   // Owner-approved full-bleed native dialogue. No provider success, client
   // microphone or writes are needed to exercise the real signed-in layout.
@@ -171,8 +193,8 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const nativeHeader=coachPage.locator('[data-my-coach-live-dialogue] > header')
   await expect(nativeHeader).toBeHidden()
   await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
-  // The visible session switcher is the portrait's top trigger. The separate
-  // lesson select still tracks day 1 (verified above), but can have no box.
+  // The visible session switcher is the portrait's top trigger. The legacy
+  // lesson select belongs in the open transcript, not on the portrait.
   const nativePickerTrigger=nativeHero.locator('[data-native-session-type-trigger]')
   await expect(nativePickerTrigger).toBeVisible()
   await expect(nativePickerTrigger).toBeEnabled()
@@ -192,7 +214,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
      const b=dimensions(hero),dock=dimensions(hero.querySelector('[data-coach-call-dock]'))
      const shell=dimensions(hero.closest('[data-my-coach-live-dialogue]'))
      const picker=dimensions(hero.querySelector('[data-native-session-type-trigger]'))
-     const lessonSelect=dimensions(hero.parentElement.querySelector('select'))
+     const lessonSelect=hero.parentElement.querySelector('select')
      const view=window.visualViewport?.height||window.innerHeight
      const failed=[]
      if(Math.abs(b.left-shell.left)>2||Math.abs(b.width-shell.width)>2)failed.push({check:'full-bleed',hero:b,shell})
@@ -200,8 +222,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
      if(dock.bottom>b.bottom-5||dock.top<b.top||dock.left<b.left||dock.right>b.right)failed.push({check:'dock-bounds',dock,hero:b})
      if(picker.width<43||picker.height<43||picker.left<b.left||picker.right>b.right||picker.top<b.top||picker.bottom>dock.top)
       failed.push({check:'visible-picker-bounds',picker,hero:b,dock})
-     if(lessonSelect.width>0&&lessonSelect.height>0&&lessonSelect.top<b.bottom)
-      failed.push({check:'visible-lesson-select-after-portrait',pickerTop:lessonSelect.top,heroBottom:b.bottom})
+     if(lessonSelect)failed.push({check:'lesson-select-must-not-be-in-portrait'})
      ;[...hero.querySelectorAll('button')].forEach((button,index)=>{
       const rect=dimensions(button)
       if(rect.width<43||rect.height<43||rect.left<b.left||rect.right>b.right)failed.push({check:'tap-target',buttonIndex:index,rect})
@@ -218,7 +239,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
   await expect(quickClarity.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
   await expect(quickClarity.locator('[data-coach-microphone-icon]')).toBeDisabled()
-  await expectPendingProtocolChecks(quickClarity)
+  await verifyDeniedPortraitProtocol(coachPage,quickClarity)
   await expect(coachPage.locator('[data-coach-greeting-cinema], [data-coach-greeting-main-actions], [data-coach-greeting-tiles]')).toHaveCount(0)
   assert.equal(coachPage.url(),quickUrl)
   assert.equal(await coachPage.evaluate(()=>performance.timeOrigin),quickDocument)
@@ -277,12 +298,12 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(rehearsal).toBeVisible({timeout:15000})
    await expect(rehearsal.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
    await expect(rehearsal.locator('a[href*="google-free-proof"]')).toHaveCount(0)
-   await expectPendingProtocolChecks(rehearsal)
    // Provider denial keeps the restored native call UI idle and provisional.
    // No verified course, automatic text fallback, or example save on denial.
-   const chatScreen=rehearsal.locator('[data-native-chat-screen]')
-   await expect(chatScreen).toHaveAttribute('hidden','')
+   const chatScreen=coachPage.locator('[data-native-chat-screen]')
+   await expect(chatScreen).toHaveCount(0)
    await rehearsal.locator('[data-coach-dock-chat]').click()
+   await expect(chatScreen).toHaveCount(1)
    await expect(chatScreen).toBeVisible()
    const progress=chatScreen.locator('[data-native-session-progress]')
    await expect(progress).toBeVisible()
@@ -326,6 +347,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(finalPanel).toBeVisible()
    await expect(draftPanel).toBeHidden()
    await expect(previousPanel).toBeHidden()
+   await expectPendingProtocolChecks(protocol)
    if(program==='anti-stress'){
     // Five opening questions and five closing checkpoints. Provider denial
     // must keep the entire template empty and every write disabled.
