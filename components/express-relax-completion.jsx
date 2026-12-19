@@ -41,12 +41,12 @@ export function ExpressRelaxNextLesson({coachId,locale='en',busy=false,onContinu
     {next&&<img className={styles.handoffPortrait} src={target.portrait} alt="" decoding="async" width={220} height={300}/>}
     <div className={styles.handoffShade} aria-hidden="true"/>
     <div className={styles.handoffText}>
-     <div className={styles.handoffProgress}><strong>{progressLabel}</strong><progress max={model.total} value={model.position} aria-label={progressLabel}/></div>
+     {!model.standalone&&<div className={styles.handoffProgress}><strong>{progressLabel}</strong><progress max={model.total} value={model.position} aria-label={progressLabel}/></div>}
      <div className={styles.handoffOrnament} aria-hidden="true"><Flower2 size={27}/></div>
      <h2 id="coach-exit-title">{h.title}</h2>
      <p className={styles.handoffCourse}>{h.course}</p>
-     <h3>{next?h.ready:h.final}</h3>
-     <p id="coach-exit-description">{next?h.done+' '+h.nextHint+'.':h.finalHint}</p>
+     <h3>{next?h.ready:model.standalone?t.done:h.final}</h3>
+     <p id="coach-exit-description">{next?h.done+' '+h.nextHint+'.':model.standalone?h.done:h.finalHint}</p>
     </div>
    </div>
    {next&&<div className={styles.handoffCoach} data-next-coach-portrait={target.coachId}>
@@ -85,7 +85,7 @@ export default function ExpressRelaxCompletion({spec,state,ready,onRate,onRetry,
  const continuation=<ExpressRelaxNextLesson coachId={current.coachId} releaseId={spec.releaseId} locale={lang} busy={busy} compact={compact} onContinue={onContinue}/>
  return <section className={styles.root} data-express-relax-completion data-compact={compact?'true':undefined} aria-labelledby={compact?undefined:'express-relax-completion-title'} aria-label={compact?t.course:undefined}>
   {!compact&&<header className={styles.header}><div className={styles.brand}><Flower2 size={23} aria-hidden="true"/> HOLISTIC HOUSE</div><h2 id="express-relax-completion-title"><Check className={styles.check} size={32} aria-hidden="true"/>{t.done}</h2><p>{t.course} · {currentName} · {currentTitle}</p></header>}
-  {!compact&&<div className={styles.position}><strong>{t.session} {position} {t.of} {total}</strong><div aria-hidden="true" className={styles.rail}>{Array.from({length:total},(_,i)=><i key={i} data-current={i===position-1?'true':undefined}/>)}</div></div>}
+  {!compact&&!model.standalone&&<div className={styles.position}><strong>{t.session} {position} {t.of} {total}</strong><div aria-hidden="true" className={styles.rail}>{Array.from({length:total},(_,i)=><i key={i} data-current={i===position-1?'true':undefined}/>)}</div></div>}
   {compact&&!attuned?<>{continuation}<details className={styles.handoffFeedback}><summary>{handoffCopy[lang].feedback}</summary>{ratings}</details></>:ratings}
   {state.state==='saving'&&<p className={styles.status} role="status">{t.save}</p>}{state.state==='saved'&&<p className={styles.status} role="status">{t.saved}</p>}{state.state==='error'&&<div className={styles.status} role="alert">{t.error} <button type="button" disabled={navigationBusy} onClick={onRetry}>{t.retry}</button></div>}
   {(!compact||attuned)&&continuation}
