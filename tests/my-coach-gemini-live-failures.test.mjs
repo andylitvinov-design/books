@@ -875,7 +875,8 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
 test('initial and manual voice checks time out even on a stalled body and do not admit late success',async()=>{
  const windowSource=load('lib/coaching/native-voice-window.mjs').replace(/^export /gm,'')
  const panel=load('components/anti-stress-native-rehearsal.jsx')
- const assignments=[...panel.matchAll(/readinessRef\.current=(Promise\.resolve\(nativeRelayClosing\?\.accountId===accountId\?nativeRelayClosing\.task:null\)\.then\(\(\)=>readNativeVoiceReadiness\(path,(check|abort)\.signal\)\))/g)]
+ const assignments=[...panel.matchAll(/readinessRef\.current=(readNativeVoiceAfterRelayClose\(\(\)=>readNativeVoiceReadiness\(path,(check|abort)\.signal\),nativeRelayClosing\?\.accountId===accountId\?nativeRelayClosing\.task:null,\2\.signal\))/g)]
+ const closeRead=runInNewContext(windowSource+'\nreadNativeVoiceAfterRelayClose')
  assert.equal(assignments.length,2)
  assert.deepEqual(assignments.map(match=>match[2]).sort(),['abort','check'])
  // Both readiness paths must wait only for the same account's bounded close,
@@ -889,6 +890,7 @@ test('initial and manual voice checks time out even on a stalled body and do not
    const checking=runInNewContext(expression,{
     nativeRelayClosing:closingAccount?{accountId:closingAccount,task}:null,
     accountId:'owner',path:'/voice',[signalName]:{signal},
+    readNativeVoiceAfterRelayClose:closeRead,
     readNativeVoiceReadiness:(path,forwarded)=>{seen.push([path,forwarded===signal]);return {available:true}}
    })
    await Promise.resolve()
