@@ -12,7 +12,7 @@ import { coachPracticeVideoPath } from '../lib/coaching/coach-practice-videos.mj
 
 const source = readFileSync(new URL('../components/csp-navigation-boundary.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { fileName: 'csp-navigation-boundary.tsx', compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, cspClass = 'public-video', pilotOrigin = '' } = {}) {
+function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, cspClass = 'public-video', pilotOrigin = '', deferEffects = false } = {}) {
   const listeners = new Map(), navigationListeners = new Map(), documentListeners = new Map();
   const replacements = [], assignments = [], effects = [];
   let url = new URL(path, 'https://example.test');
@@ -33,7 +33,7 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
   const exports = {};
   runInNewContext(compiled, { exports, window, document, URL, URLSearchParams, Element, require(name) { assert.ok(Object.hasOwn(modules, name), name); return modules[name]; } });
   exports.CspNavigationBoundary();
-  let cleanups = effects.map(effect => effect());
+  let cleanups = deferEffects ? [] : effects.map(effect => effect());
   function emit(type, extras = {}) {
     const event = { type, stopped: false, stopImmediatePropagation() { this.stopped = true; }, ...extras };
     for (const fn of listeners.get(type) ?? []) { fn(event); if (event.stopped) break; }
@@ -461,4 +461,33 @@ test('a second cross-document Back cannot reopen stale history replacement on th
   assert.equal(f.navigate('replace', stale).defaultPrevented, false, 'A different current key must not inherit the old replay guard');
   assert.deepEqual(f.replacements, [origin + services]);
   f.assertNextUnchanged();
+});
+
+test('WebKit 390: a stale layout replacement cannot cancel the second cross-document Back', () => {
+ const origin = 'https://example.test', service = '/en/services', home = '/en/my-coach';
+ const f = fixture({ key:'track', path: service + '?track=wu-xing' });
+ f.navigate('traverse', { sameDocument:true, url:origin+service });
+ f.pop('services',service);
+ assert.equal(f.navigate('replace',{sameDocument:false,url:origin+service}).defaultPrevented,false,'first foreign-tree repair remains allowed');
+ assert.equal(f.navigate('traverse',{sameDocument:false,url:origin+home},{cancelable:false}).defaultPrevented,false);
+ assert.equal(f.navigate('replace',{sameDocument:true,url:origin+service}).defaultPrevented,false,'Next may write the same state without redirecting');
+ assert.equal(f.navigate('replace',{sameDocument:false,url:origin+service}).defaultPrevented,true,'the late app-layout location.replace must not cancel Back');
+ assert.equal(f.navigate('replace',{sameDocument:false,url:origin+service},{userInitiated:true}).defaultPrevented,false);
+ assert.equal(f.navigate('replace',{sameDocument:false,url:origin+service+'?explicit=1'}).defaultPrevented,false);
+ f.changeEntry('home',home,'traverse');
+ assert.equal(f.navigate('replace',{sameDocument:false,url:origin+home}).defaultPrevented,false,'new entry is not blocked');
+ f.assertNextUnchanged();
+});
+
+test('late hydration never restarts a parser redirect superseded by a new native Back', () => {
+ const origin = 'https://example.test', services = '/en/services', coach = '/en/my-coach';
+ const f = fixture({ key:'track', path: services + '?track=wu-xing', deferEffects:true });
+ f.navigate('traverse',{sameDocument:true,url:origin+services});
+ assert.equal(f.pop('services',services).stopped,true);
+ assert.equal(f.window.__cspPreHydration.destination,origin+services);
+ assert.equal(f.navigate('traverse',{sameDocument:false,url:origin+coach},{cancelable:false}).defaultPrevented,false);
+ assert.equal(f.window.__cspPreHydration.destination,null);
+ f.remountEffects();
+ assert.deepEqual(f.replacements,[origin+services]);
+ f.assertNextUnchanged();
 });
