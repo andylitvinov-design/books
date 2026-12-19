@@ -893,8 +893,10 @@ async function exercise(engine, browserType, width) {
             const pathname = new URL(settled.href).pathname;
             const expectedPolicy = pathname === '/en/academy/reiki/tantra-reiki'
               ? 'tantra-media'
-              : ['/en/client/tests', '/en/app/portrait'].includes(pathname)
-                ? 'private' : 'public-video';
+              : pathname === '/en/my-coach'
+                ? 'coach-practice-media'
+                : ['/en/client/tests', '/en/app/portrait'].includes(pathname)
+                  ? 'private' : 'public-video';
             return settled.href === cspPage.url() && settled.readyState === 'complete'
               && settled.policy === expectedPolicy;
           }, { timeout: 20000, message: 'After history traversal wait for the final loaded document and matching CSP' }).toBe(true);
