@@ -251,17 +251,18 @@ async function navigate(target){
   const options={waitUntil:'domcontentloaded',timeout:60000}
   const destination=new URL(target,origin)
   const previous=new URL(page.url())
-  // Repeated slots share a Services URL and differ only by #anchor.
-  // A hash-only page.goto dispatches Next.js history events without fetching a
-  // new published server snapshot; reload directly rather than entering popstate.
+  // Reload uses the previous fragment, not the requested one. Repeated
+  // editor slots may share a path and query, but require a new published
+  // server snapshot and the exact new receiver fragment.
   const sameDocument=previous.origin===destination.origin &&
     previous.pathname===destination.pathname && previous.search===destination.search
-  let response=sameDocument
+  if(sameDocument&&previous.hash!==destination.hash)await page.goto('about:blank',options)
+  const response=sameDocument&&previous.hash===destination.hash
     ? await page.reload(options)
     : await page.goto(destination.href,options)
-  if(!response)response=await page.reload(options)
-  assert.ok(response,'No response for '+target)
+  assert.ok(response,'No fresh document response for '+target)
   assert.equal(response.status(),200,target)
+  if(destination.hash)await expect(page).toHaveURL(destination.href)
   await expect(page.locator('main').first()).toBeVisible()
 }
 // Keep first-paint fast; the real user must deliberately open discovery
