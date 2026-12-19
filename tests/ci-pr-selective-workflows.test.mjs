@@ -185,7 +185,7 @@ test('optional workflow routes exclude retired shared fan-out triggers and retai
     if (routes.types?.includes('labeled')) {
       assert.equal(matchesTrigger(routes, ['.github/workflows/' + name], TARGET), false,
         name + ': opt-in workflow must not run on ordinary self-edit PRs');
-    } else {
+    } else if (name !== 'practice-google-browser.yml') {
       assert.equal(routes.paths.includes('.github/workflows/' + name), false,
         name + ': self-edit must not launch expensive product checks');
     }
@@ -193,8 +193,14 @@ test('optional workflow routes exclude retired shared fan-out triggers and retai
       name + ': retired migration marker must never fan out product QA');
     assert.equal(matchesTrigger(routes, [legacyTrigger], TARGET), false,
       name + ': legacy policy-test edits must not start unrelated product QA');
-    assert.equal(matchesTrigger(routes, ['.github/workflows/' + name], TARGET), false,
-      name + ': config-only edit must be delegated to actionlint and Guard');
+    if (name === 'practice-google-browser.yml') {
+      // Its isolated signed-in browser is the owner of the Google return UI.
+      // Editing that workflow must continue to run its own owned contract.
+      assert.equal(matchesTrigger(routes, ['.github/workflows/' + name], TARGET), true);
+    } else {
+      assert.equal(matchesTrigger(routes, ['.github/workflows/' + name], TARGET), false,
+        name + ': config-only edit must be delegated to actionlint and Guard');
+    }
   }
   const actionlint = trigger('hh-actionlint.yml');
   const core = trigger('hh-pr-core-release.yml');
@@ -217,7 +223,10 @@ test('unrelated library and sitemap edits do not awaken Dao and growth browser o
   assert.equal(matchesTrigger(trigger('hh-growth-journey.yml'),['components/library-hub.tsx'],TARGET),false);
   assert.equal(matchesTrigger(trigger('hh-ideas-coaching-public.yml'),['lib/public-locales.ts'],TARGET),false);
   assert.equal(matchesTrigger(trigger('visual-to-code-skill.yml'),['app/layout.tsx'],TARGET),false);
-  assert.equal(matchesTrigger(trigger('practice-google-browser.yml'),['components/practice-showcase.jsx'],TARGET),false);
+  const practice = trigger('practice-google-browser.yml');
+  assert.equal(matchesTrigger(practice,['components/library-hub.tsx'],TARGET),false);
+  assert.equal(matchesTrigger(practice,['components/practice-showcase.jsx'],TARGET),true,
+    'the actual Google-return showcase still has signed-in browser coverage');
   for (const [owner, changed] of [
     ['hh-growth-journey.yml','components/topic-growth-guide.tsx'],
     ['hh-ideas-coaching-public.yml','components/ideas-discovery.tsx'],

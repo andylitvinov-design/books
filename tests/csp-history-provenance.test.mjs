@@ -443,3 +443,22 @@ test('recorded meditation opens under its media CSP and stays soft between match
  assert.equal(portrait.click('/ru/about').defaultPrevented,true);
  portrait.assertNextUnchanged();
 });
+
+test('a second cross-document Back cannot reopen stale history replacement on the departing key', () => {
+  const origin = 'https://example.test';
+  const from = '/en/services/alchemy-of-soul', services = '/en/services', coach = '/en/my-coach';
+  const f = fixture({ key: 'alchemy', path: from });
+  f.navigate('traverse', { sameDocument: true, url: origin + services });
+  assert.equal(f.pop('services', services).stopped, true);
+  f.navigate('replace', { sameDocument: false, url: origin + services });
+  const realBack = f.navigate('traverse', { sameDocument: false, url: origin + coach }, { cancelable: false });
+  assert.equal(realBack.defaultPrevented, false);
+  assert.equal(f.ownsCurrentEntry(), false, 'WebKit has not committed its next native entry');
+  const stale = { sameDocument: true, url: origin + from };
+  assert.equal(f.navigate('replace', stale).defaultPrevented, true, 'Preserve Services until the second Back really commits');
+  assert.equal(f.navigate('replace', { sameDocument: true, url: origin + services + '?explicit=1' }).defaultPrevented, false);
+  f.changeEntry('coach', coach, 'traverse');
+  assert.equal(f.navigate('replace', stale).defaultPrevented, false, 'A different current key must not inherit the old replay guard');
+  assert.deepEqual(f.replacements, [origin + services]);
+  f.assertNextUnchanged();
+});
