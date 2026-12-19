@@ -8,6 +8,8 @@ import { CSP_PREHYDRATION_SCRIPT } from '../lib/csp-prehydration.js';
 import { coachVideoPilotPath, configuredCoachVideoOrigin } from '../lib/coaching/coach-video-sources.mjs';
 import { carmenDiariesProfilePath } from '../lib/coaching/carmen-diaries-media.mjs';
 
+import { coachPracticeVideoPath } from '../lib/coaching/coach-practice-videos.mjs';
+
 const source = readFileSync(new URL('../components/csp-navigation-boundary.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { fileName: 'csp-navigation-boundary.tsx', compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, cspClass = 'public-video', pilotOrigin = '' } = {}) {
@@ -27,7 +29,7 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
   class Element { closest() { return this; } }
   runInNewContext(CSP_PREHYDRATION_SCRIPT, { window, document });
   const ownsCurrentEntry = window.__hhOwnsHistoryEntry;
-  const modules = { '@/lib/coaching/express-analysis-document.mjs': { isExpressAnalysisDocument }, react: { useEffect(fn) { effects.push(fn); }, useRef(value) { return { current: value }; } }, 'next/navigation': { usePathname: () => path }, '@/lib/native/client': { isNativePsiAlchemy: () => false }, '@/lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin(pilotOrigin ? 'true' : '', pilotOrigin) }, '@/lib/coaching/carmen-diaries-media.mjs': { carmenDiariesProfilePath } };
+  const modules = { '@/lib/coaching/express-analysis-document.mjs': { isExpressAnalysisDocument }, react: { useEffect(fn) { effects.push(fn); }, useRef(value) { return { current: value }; } }, 'next/navigation': { usePathname: () => path }, '@/lib/native/client': { isNativePsiAlchemy: () => false }, '@/lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin(pilotOrigin ? 'true' : '', pilotOrigin) }, '@/lib/coaching/carmen-diaries-media.mjs': { carmenDiariesProfilePath }, '@/lib/coaching/coach-practice-videos.mjs': { coachPracticeVideoPath } };
   const exports = {};
   runInNewContext(compiled, { exports, window, document, URL, URLSearchParams, Element, require(name) { assert.ok(Object.hasOwn(modules, name), name); return modules[name]; } });
   exports.CspNavigationBoundary();
@@ -294,8 +296,10 @@ test('enabled coach CDN crosses only the approved document policy boundary',()=>
  const normal=fixture({pilotOrigin});
  assert.equal(normal.click('/en/my-coach').defaultPrevented,true);
  assert.deepEqual(normal.assignments,['https://example.test/en/my-coach']);
- const coach=fixture({path:'/en/my-coach',cspClass:'public-coach-r2',pilotOrigin});
- assert.equal(coach.click('/en/my-coach/programs/anti-stress').defaultPrevented,false);
+ const coach=fixture({path:'/en/my-coach',cspClass:'coach-practice-r2',pilotOrigin});
+ assert.equal(coach.click('/en/my-coach/programs/anti-stress').defaultPrevented,true);
+ assert.deepEqual(coach.assignments,['https://example.test/en/my-coach/programs/anti-stress']);
+ coach.assignments.length=0;
  assert.equal(coach.click('/en/about').defaultPrevented,true);
  assert.deepEqual(coach.assignments,['https://example.test/en/about']);
 });
@@ -424,4 +428,18 @@ test('private Express intake stays mounted for Dion, including OAuth and protoco
       assert.equal(other.click(root + '?express=1&coach=dion').defaultPrevented, true);
     }
   }
+});
+
+
+test('recorded meditation opens under its media CSP and stays soft between matching portraits',()=>{
+ const from=fixture({path:'/ru/about'});
+ const destination='/ru/my-coach/profile/merlin#practice';
+ assert.equal(from.click(destination).defaultPrevented,true);
+ assert.deepEqual(from.assignments,['https://example.test'+destination]);
+ const portrait=fixture({path:destination,cspClass:'coach-practice-media'});
+ assert.deepEqual(portrait.replacements,[]);
+ assert.equal(portrait.click('/ru/my-coach/profile/mira#practice').defaultPrevented,false);
+ assert.equal(portrait.click('/ru/my-coach/profile/carmen#practice').defaultPrevented,true);
+ assert.equal(portrait.click('/ru/about').defaultPrevented,true);
+ portrait.assertNextUnchanged();
 });
