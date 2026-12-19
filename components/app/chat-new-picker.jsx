@@ -13,7 +13,7 @@ const COPY={
  es:{new:'New',courses:'Elige un curso',coaches:'Elige un coach',courseHint:'Abre una lección o empieza un curso.',coachHint:'Abre un nuevo chat escrito con un coach.',close:'Cerrar',opening:'Abriendo la lección…'}
 }
 
-export default function ChatNewPicker({kind,locale,accountId}){
+export default function ChatNewPicker({kind,locale,accountId,onOpenTestChat}){
  const isCourse=kind==='courses',t=COPY[locale]||COPY.en,options=isCourse?chatNewCourseOptions(locale):chatNewCoachOptions(locale)
  const router=useRouter(),heading=useId(),help=useId(),dialog=useRef(null),trigger=useRef(null),active=useRef(null),[busy,setBusy]=useState(null)
  const cancel=()=>{active.current?.abort();active.current=null;setBusy(null)}
@@ -24,10 +24,12 @@ export default function ChatNewPicker({kind,locale,accountId}){
   trigger.current?.focus()
  }
  async function choose(e,option){
-  if(!isCourse||!option.resolveNext||!accountId)return
-  // Keep normal browser behavior for opening another tab; the canonical course
-  // link still applies its own admission and progress rules.
+  // Keep normal browser behavior for modified clicks.
   if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button!==0)return
+  if(isCourse&&option.openTestChat&&onOpenTestChat){
+   e.preventDefault();close();onOpenTestChat();return
+  }
+  if(!isCourse||!option.resolveNext||!accountId)return
   e.preventDefault()
   if(active.current)return
   const controller=new AbortController()
