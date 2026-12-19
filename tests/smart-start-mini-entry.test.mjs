@@ -1,3 +1,4 @@
+import {standardVoicePracticeEntry} from '../lib/coaching/meditation-live-entry.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {usableSmartStartPlayback} from '../lib/coaching/smart-start-playback-grant.mjs';
@@ -219,7 +220,7 @@ test('actual confirmation dispatch requires a trusted tap, current account, exac
  const run=Function('scope','id','sessionId','trusted','with(scope){'+code+';return navigateSmartStart(id,sessionId,trusted)}')
  const invoke=(params,...args)=>{
   const visit={key:params.smartStartScope}
-  return run({...params,usableSmartStartPlayback,smartStartScope:visit,smartStartVisit:{current:visit},card:{runId:null},allowNewLife:true,clarityLiveReady:true,resumeLookupReady:true,
+  return run({standardVoicePracticeEntry,lang:'ru',personaId:'mira',...params,usableSmartStartPlayback,smartStartScope:visit,smartStartVisit:{current:visit},card:{runId:null},allowNewLife:true,clarityLiveReady:true,resumeLookupReady:true,
     resumeError:false,ACTIVE_CLARITY_DIALOGUE_RELEASE:'measured',BASIC_GOAL_MEASURED_RELEASE:'measured',clarityCourseId:()=>params.selectedTopic,
     ANTI_STRESS_MINI_SESSION_ID:'mini',openNativeVoice:(program,topic,voice,handoff)=>{calls.push([program,topic,voice,typeof handoff]);return true}},...args)
  }
@@ -306,7 +307,17 @@ test('Caesar and every current RU/EN coach use the common free eight-minute port
   assert.equal(privateChoice.href,expressRelaxExercisesHref(locale,coachId))
   if(coachId==='caesar')assert.equal(privateChoice.credits,null)
  }
- for(const [locale,coachId] of [['es','caesar'],['en','dion'],['ru','not-registered']]){
+ for(const locale of ['ru','en'])for(const coachId of ['dion','cleopatra','carmen']){
+  const entry=coachCourseMenuEntries(locale,coachId,getVisibleCoachPrograms(locale).programs).find(e=>e.id==='express-relax')
+  const relaxHref=expressRelaxSessionHref(locale,coachId)
+  const url=new URL(relaxHref,'https://example.test')
+  assert.equal(url.pathname,'/'+locale+'/coaching/sessions')
+  assert.deepEqual(url.searchParams.getAll('coach'),[coachId])
+  assert.deepEqual(url.searchParams.getAll('expressRelax'),[coachId])
+  assert.equal(portraitCoachChatHref({locale,coachId,entry,relaxHref}),relaxHref)
+  assert.equal(portraitCoachChatHref({locale,coachId,entry:{...entry,status:'Held'},relaxHref}),null)
+ }
+ for(const [locale,coachId] of [['es','caesar'],['en','diana'],['ru','not-registered']]){
   const entry={id:'express-relax',title:'Relax',program:{amount:0,available:true}}
   assert.equal(portraitCoachChatHref({locale,coachId,entry,relaxHref:'/'+locale+'/coaching/sessions?coach='+coachId+'&expressRelax='+coachId}),null)
  }

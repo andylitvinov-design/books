@@ -213,14 +213,15 @@ for(const engine of [chromium,webkit]){
         assert.equal(await programme.locator('details').count(),4,name+': only modules may disclose content');
         assert.equal(await programme.locator('[data-assessment-v13-test]').count(),0,name+': no individual test rows');
         assert.equal(await programme.locator('[data-assessment-v13-lesson] summary').count(),0,name+': no nested lesson disclosure');
-        assert.ok(await lesson.isVisible(),name+": first lesson is initially open");
-        await first.locator(':scope > summary').click();
-        await lesson.waitFor({state:'hidden'});
-        assert.equal(await first.evaluate(el=>el.open),false);
+        assert.deepEqual(await programme.locator('[data-course-module]').evaluateAll(groups=>groups.map(group=>group.open)),[false,false,false,false],name+": all four modules start collapsed");
+        assert.equal(await lesson.isVisible(),false,name+": first lesson stays hidden until selected");
         await first.locator(':scope > summary').click();
         await lesson.waitFor({state:'visible'});
         assert.equal(await first.evaluate(el=>el.open),true);
         assert.equal(await lesson.getByRole('link').getAttribute('href'),'/'+locale+'/app/daybook/self-discovery?version=13&lesson=1',name+': preserve canonical V13 first lesson');
+        await first.locator(':scope > summary').click();
+        await lesson.waitFor({state:'hidden'});
+        assert.equal(await first.evaluate(el=>el.open),false);
         if(locale==='ru'){
          assert.equal(await overview.locator('[data-assessment-v13-first-start]').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': separate native wellbeing practice remains available');
         }

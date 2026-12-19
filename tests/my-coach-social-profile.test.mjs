@@ -83,11 +83,12 @@ test('authored localized profile meditations use approved voices only and separa
 })
 
 import {coachIntroAudioPath} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
-test('coach profile exposes the existing versioned introduction as archive-only in every locale',()=>{
+test('coach profile exposes only a fixed recording or the versioned archive for each locale',()=>{
  for(const locale of ['ru','en','es'])for(const id of [...PUBLIC_COACH_PERSONA_IDS,...editorialCoachPreviews(locale).map(p=>p.id)]){
   const p=getPublicCoachProfile(locale,id)
   const path=coachIntroAudioPath(id,locale)
-  assert.equal(p.presentationAudioHref,path?path+'&archive=1':null)
+  const fixedDianaRecording=id==='diana'&&locale==='ru'?'/audio/coaches/diana/ru-intro-v1.mp3':null
+  assert.equal(p.presentationAudioHref,fixedDianaRecording??(path?path+'&archive=1':null))
  }
 })
 test('profile home exposes presentation and meditations before the gallery, with one active player',()=>{

@@ -387,6 +387,7 @@ export async function middleware(request: NextRequest) {
       : tantraReikiPage ? 'tantra-media'
         : carmenDiariesMedia ? 'carmen-diaries-media'
         : coachSessionLocale ? `coach-session-${coachSessionLocale}`
+        : coachPracticeVideoPath(pathname) ? (coachVideoOrigin ? 'coach-practice-r2' : 'coach-practice-media')
         : coachVideoOrigin ? 'public-coach-r2'
           : publicDocument ? 'public-video'
           : 'restricted'
@@ -425,4 +426,5 @@ export async function middleware(request: NextRequest) {
   return response
 }
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)', '/', '/books/:path*', '/sitemap.xml', '/robots.txt', '/ru/:path*', '/en/:path*', '/api/:path*', '/admin/:path*', '/document-preview/:path*'] }
+
 

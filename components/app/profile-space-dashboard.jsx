@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
@@ -10,6 +10,7 @@ import {APPROACH_HEROES} from '@/lib/app/author-approaches.mjs'
 import TempleMysteriesLanding from './temple-mysteries-landing'
 import { TEMPLE_MYSTERIES, TEMPLE_TRADITIONS } from '@/lib/app/temple-mysteries.mjs'
 import { resourcesArtifactsHref } from '@/lib/academy-navigation.mjs'
+import { publicAlchemyTrackHref, resolvePublicAlchemyTrack } from '@/lib/app/public-alchemy-track.mjs'
 import { RESOURCE_TABS, ALCHEMY_TABS, DEFAULT_RESOURCE_TAB, DEFAULT_ALCHEMY_TRACK, TALISMAN_COPY, ENERGY_CORRECTION_COPY } from '@/lib/app/resources-menu.mjs'
 import { PotentialProgram, potentialProgramCopy } from '@/components/potential-program'
 import { personalServiceCopy, personalServiceImages, servicePageShared } from '@/data/personal-service-pages'
@@ -306,16 +307,17 @@ function GoalFormatCards({locale,format,onChange,formats=GOAL_FORMATS}) {
   </section>
 }
 
-export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, initialResource = /** @type {'artifacts' | 'talismans' | 'therapy' | null} */ (null), artifactContent = /** @type {import("react").ReactNode} */ (null), artifactVideoMode = false, mysteryTrack = /** @type {string|null} */ (null), personalGoalStandalone = false, goalTradition = 'about', businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null, businessView = null }) {
+export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, initialResource = /** @type {'artifacts' | 'talismans' | 'therapy' | null} */ (null), initialAlchemyTrack = /** @type {string|null} */ (null), artifactContent = /** @type {import("react").ReactNode} */ (null), artifactVideoMode = false, mysteryTrack = /** @type {string|null} */ (null), personalGoalStandalone = false, goalTradition = 'about', businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null, businessView = null }) {
   const selected = Object.hasOwn(TEXT, locale) ? locale : 'en'
   const t = TEXT[selected]
   const videoHint = {en:'Create videos for yourself, loved ones and work.',ru:'Создавайте видео для себя, близких и работы.',es:'Crea vídeos para ti, tus seres queridos y el trabajo.'}[selected]
   const [localSection, setSection] = useState('clarity')
   const resourcesMenu = supportLanding && !personalGoalStandalone && !embeddedSection && !mysteryTrack
   const [goalFormat,setGoalFormat] = useState(personalGoalStandalone?'basic':mysteryTrack?'pro':resourcesMenu?(['artifacts','talismans'].includes(initialResource||'')?'pro':initialResource==='therapy'?'dreams':DEFAULT_RESOURCE_TAB):supportLanding?'advanced':'basic')
-  const [alchemyTrack,setAlchemyTrack] = useState(DEFAULT_ALCHEMY_TRACK)
+  const [alchemyTrack,setAlchemyTrack] = useState(()=>initialAlchemyTrack===null?DEFAULT_ALCHEMY_TRACK:resolvePublicAlchemyTrack(initialAlchemyTrack))
   const [templeTradition,setTempleTradition] = useState(TEMPLE_TRADITIONS.some(item=>item.id===mysteryTrack)?mysteryTrack:'overview')
   const [serviceScrollRequest,setServiceScrollRequest] = useState(null)
+  const therapyCatalogueDetails=useRef(null)
   const [therapyCatalogueRequested,setTherapyCatalogueRequested] = useState(false)
   const [therapyCatalogue,setTherapyCatalogue] = useState(null)
   const AlchemyHomeopathySlides=therapyCatalogue?.Component
@@ -403,6 +405,12 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     : resourcesMenu ? RESOURCE_TABS.map(item=>({...item,Icon:resourceIcons[item.id]})) : GOAL_FORMATS
   const chosenAlchemy = ALCHEMY_TABS.find(item=>item.id===alchemyTrack) || ALCHEMY_TABS[0]
   const alchemyActive = resourcesMenu && goalFormat==='advanced'
+  useEffect(()=>{
+    // Native details can open before hydration attaches onToggle. Honour
+    // that interaction without starting the import for a closed disclosure.
+    if(therapyCatalogueDetails.current?.open&&(!alchemyActive||alchemyTrack==='wu-xing'))
+      setTherapyCatalogueRequested(true)
+  },[alchemyActive,alchemyTrack,goalFormat])
   const dreamsActive = resourcesMenu && goalFormat==='dreams'
   const loveActive = mysteryTrack==='love'
   const talismanActive = resourcesMenu && goalFormat==='pro'
@@ -445,7 +453,13 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         })}
       </nav>
       {alchemyActive && <nav className={styles.alchemyTabs} data-alchemy-track-tabs aria-label={{en:'Alchemy directions',ru:'Направления алхимии',es:'Áreas de alquimia'}[selected]}>
-        {ALCHEMY_TABS.map(({id,title})=>{const Icon=alchemyIcons[id];return <button key={id} type="button" data-alchemy-track-tab={id} aria-pressed={alchemyTrack===id} onClick={()=>setAlchemyTrack(id)}><Icon size={19} aria-hidden="true"/><strong>{title[selected]}</strong></button>})}
+        {ALCHEMY_TABS.map(({id,title})=>{
+          const Icon=alchemyIcons[id];
+          const content=<><Icon size={19} aria-hidden="true"/><strong>{title[selected]}</strong></>;
+          return initialAlchemyTrack!==null?
+            <Link key={id} href={publicAlchemyTrackHref(selected,id)} prefetch={false} data-alchemy-track-tab={id} aria-current={alchemyTrack===id?'page':undefined}>{content}</Link>:
+            <button key={id} type="button" data-alchemy-track-tab={id} aria-pressed={alchemyTrack===id} onClick={()=>setAlchemyTrack(id)}>{content}</button>;
+        })}
       </nav>}
       {goalFormat==='pro' && !resourcesMenu && <nav className={styles.templeTraditionTabs} data-temple-tradition-tabs aria-label={{en:'Temple traditions',ru:'Храмовые традиции',es:'Tradiciones del templo'}[selected]}>
         {TEMPLE_TRADITIONS.map(item=><button key={item.id} type="button" data-temple-tradition={item.id} aria-pressed={templeTradition===item.id}
@@ -587,7 +601,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         </ClarityStartLink>
       </>:goalFormat==='advanced'?<>
         <PotentialProgram locale={selected} track={alchemyActive&&alchemyTrack!=='about'?alchemyTrack:undefined}/>
-        {(!alchemyActive || ['wu-xing','personality'].includes(alchemyTrack)) && <details key={alchemyActive?alchemyTrack:'all'} data-support-individual-therapy className={styles.expressOverview}
+        {(!alchemyActive || ['wu-xing','personality'].includes(alchemyTrack)) && <details key={alchemyActive?alchemyTrack:'all'} ref={therapyCatalogueDetails} data-support-individual-therapy className={styles.expressOverview}
           data-therapy-catalogue-state={therapyCatalogue?(AlchemyHomeopathySlides?'ready':'unavailable'):therapyCatalogueRequested?'loading':'idle'}
           onToggle={event=>{if(event.currentTarget.open&&(!alchemyActive||alchemyTrack==='wu-xing'))setTherapyCatalogueRequested(true)}}>
           <summary className={styles.expressLink}>{alchemyActive?(alchemyTrack==='wu-xing'?{en:'Individual homeopathy services',ru:'Индивидуальные услуги гомеопатии',es:'Servicios individuales de homeopatía'}:{en:'Guided imagery psychotherapy',ru:'Образная психотерапия',es:'Psicoterapia con imágenes guiadas'})[selected]:potentialProgramCopy[selected].extra}</summary>
