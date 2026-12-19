@@ -175,19 +175,25 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   if(originalViewport){
    for(const width of [320,354,390,430]){
     await coachPage.setViewportSize({width,height:844})
+    // Preserve every original bound. Return per-invariant evidence so a
+    // failing runner distinguishes viewport, dock, picker and tap targets.
     await expect.poll(async()=>nativeHero.evaluate(hero=>{
-     const b=hero.getBoundingClientRect(),dock=hero.querySelector('[data-coach-call-dock]').getBoundingClientRect()
-     const shell=hero.closest('[data-my-coach-live-dialogue]').getBoundingClientRect()
-     const picker=hero.parentElement.querySelector('select').getBoundingClientRect()
+     const dimensions=(item)=>item.getBoundingClientRect().toJSON()
+     const b=dimensions(hero),dock=dimensions(hero.querySelector('[data-coach-call-dock]'))
+     const shell=dimensions(hero.closest('[data-my-coach-live-dialogue]'))
+     const picker=dimensions(hero.parentElement.querySelector('select'))
      const view=window.visualViewport?.height||window.innerHeight
-     return Math.abs(b.left-shell.left)<=2&&Math.abs(b.width-shell.width)<=2&&
-       b.height>=view-8&&dock.bottom<=b.bottom-5&&dock.top>=b.top&&
-       dock.left>=b.left&&dock.right<=b.right&&picker.top>=b.bottom&&
-       [...hero.querySelectorAll('button')].every(button=>{
-        const rect=button.getBoundingClientRect()
-        return rect.width>=43&&rect.height>=43&&rect.left>=b.left&&rect.right<=b.right
-       })
-    }),{timeout:5000,message:'native dialogue fills viewport, controls fit and picker follows portrait at '+width}).toBe(true)
+     const failed=[]
+     if(Math.abs(b.left-shell.left)>2||Math.abs(b.width-shell.width)>2)failed.push({check:'full-bleed',hero:b,shell})
+     if(b.height<view-8)failed.push({check:'viewport-height',height:b.height,view})
+     if(dock.bottom>b.bottom-5||dock.top<b.top||dock.left<b.left||dock.right>b.right)failed.push({check:'dock-bounds',dock,hero:b})
+     if(picker.top<b.bottom)failed.push({check:'picker-after-portrait',pickerTop:picker.top,heroBottom:b.bottom})
+     ;[...hero.querySelectorAll('button')].forEach((button,index)=>{
+      const rect=dimensions(button)
+      if(rect.width<43||rect.height<43||rect.left<b.left||rect.right>b.right)failed.push({check:'tap-target',buttonIndex:index,rect})
+     })
+     return failed
+    }),{timeout:5000,message:'native dialogue fills viewport, controls fit and picker follows portrait at '+width}).toEqual([])
    }
    await coachPage.setViewportSize(originalViewport)
   }

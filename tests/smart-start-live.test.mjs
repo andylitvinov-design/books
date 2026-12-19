@@ -57,11 +57,13 @@ test('every eligible coach receives the actual localized tree and only open card
   }
   const seasonal=choices.find(row=>row.id==='new-year-dream-session')
   assert.equal(seasonal.price.access,'free')
-  assert.equal(seasonal.kind,'guided-meditation')
+  assert.equal(seasonal.kind,'session')
+  assert.equal(seasonal.sessionId,'module_new_year_dream_live_v1')
   assert.equal(seasonal.credits,0)
-  assert.equal(seasonal.href,'/'+locale+'/my-coach/programs/new-year-dream-session?coach='+id)
-  assert.equal(smartStartSuggestion(choices,seasonal.id),seasonal)
-  assert.equal(smartStartSuggestion([{...seasonal,href:null,credits:null}],seasonal.id),null)
+  assert.equal(seasonal.href,'/'+locale+'/coaching/sessions?coach='+id+'&goalCourse=module_new_year_dream_live_v1')
+  assert.equal(smartStartSuggestion(choices,seasonal.sessionId),seasonal)
+  assert.equal(smartStartSuggestion(choices,seasonal.id),null)
+  assert.equal(smartStartSuggestion([{...seasonal,href:null,credits:null}],seasonal.sessionId),null)
   const [tool]=setup.tools[0].functionDeclarations
   for(const choice of choices){
    const key=choice.sessionId||choice.id
@@ -146,4 +148,23 @@ for(const timeout of [false,true])test('browser → authenticated relay → simu
  await new Promise(resolve=>setImmediate(resolve))
  assert.deepEqual(states.slice(-2),[['settled',timeout?180000:95000],['closed',true]])
  assert.equal(reservations.length,1)
+})
+
+test('seasonal Smart Start keeps locale and coach, and never creates Spanish voice admission',()=>{
+ for(const locale of ['ru','en','es']){
+  const {choices}=smartStartCatalog(locale,'mira',null,{nativeOwner:true})
+  const row=choices.find(row=>row.id==='new-year-dream-session')
+  assert.ok(row)
+  if(locale==='es'){
+   assert.equal(row.sessionId,null)
+   assert.equal(row.kind,'guided-meditation')
+   assert.match(row.href,/^\/es\/my-coach\/programs\/new-year-dream-session\?coach=mira$/)
+  }else{
+   const u=new URL(row.href,'https://fixture.invalid')
+   assert.equal(u.pathname,'/'+locale+'/coaching/sessions')
+   assert.equal(u.searchParams.get('coach'),'mira')
+   assert.equal(u.searchParams.get('goalCourse'),row.sessionId)
+   assert.equal(row.kind,'session')
+  }
+ }
 })
