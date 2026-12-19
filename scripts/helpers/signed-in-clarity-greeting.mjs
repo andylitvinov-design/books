@@ -19,10 +19,10 @@ function archivedGreetingWav(){
 }
 
 // Provider denial leaves only the protocol's disabled status indicators.
-async function expectPendingProtocolChecks(rehearsal){
- const fields=rehearsal.locator('[data-native-rehearsal-protocol] [data-native-protocol-field]')
+async function expectPendingProtocolChecks(protocol){
+ const fields=protocol.locator('[data-native-protocol-field]')
  await expect(fields.first()).toBeAttached()
- await expect(rehearsal.locator('input[type="checkbox"]')).toHaveCount((await fields.count())*2)
+ await expect(protocol.locator('input[type="checkbox"]')).toHaveCount((await fields.count())*2)
  for(const field of await fields.all()){
   for(const attribute of ['data-native-capture-check','data-native-review-check']){
    const indicator=field.locator('input[type="checkbox"]['+attribute+']')
@@ -32,6 +32,27 @@ async function expectPendingProtocolChecks(rehearsal){
    await expect(indicator).not.toBeChecked()
   }
  }
+}
+
+// The native portrait's Chat button mounts a portal at document.body.
+async function verifyDeniedPortraitProtocol(page, rehearsal) {
+ const chat=page.locator('[data-native-chat-screen]')
+ await expect(chat).toHaveCount(0)
+ await rehearsal.locator('[data-coach-dock-chat]').click()
+ await expect(chat).toHaveCount(1)
+ await expect(chat).toBeVisible()
+ const progress=chat.locator('[data-native-session-progress]')
+ const toggle=progress.locator('button[aria-controls="native-live-protocol"]')
+ await expect(toggle).toHaveAttribute('aria-expanded','false')
+ await toggle.click()
+ const protocol=progress.locator('[data-native-rehearsal-protocol]')
+ await expect(protocol).toBeVisible()
+ await protocol.locator('[data-native-protocol-tab="final"]').click()
+ await expect(protocol.locator('[data-native-protocol-tab-panel="final"]')).toBeVisible()
+ await expectPendingProtocolChecks(protocol)
+ await chat.locator('header > button').first().click()
+ await expect(chat).toHaveCount(0)
+ await expect(rehearsal.locator('[data-coach-microphone-icon]')).toBeDisabled()
 }
 
 // This fixture uses the same migrations and owner policy as the deployed route.
@@ -148,7 +169,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(quickNative).toBeVisible({timeout:15000})
   await expect(quickNative.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
   await expect(quickNative.locator('[data-coach-microphone-icon]')).toBeDisabled()
-  await expectPendingProtocolChecks(quickNative)
+  await verifyDeniedPortraitProtocol(coachPage,quickNative)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
   await quickNativePanel.getByRole('button',{name:'Back to session selection',exact:true}).click()
@@ -218,7 +239,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
   await expect(quickClarity.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
   await expect(quickClarity.locator('[data-coach-microphone-icon]')).toBeDisabled()
-  await expectPendingProtocolChecks(quickClarity)
+  await verifyDeniedPortraitProtocol(coachPage,quickClarity)
   await expect(coachPage.locator('[data-coach-greeting-cinema], [data-coach-greeting-main-actions], [data-coach-greeting-tiles]')).toHaveCount(0)
   assert.equal(coachPage.url(),quickUrl)
   assert.equal(await coachPage.evaluate(()=>performance.timeOrigin),quickDocument)
@@ -277,12 +298,12 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(rehearsal).toBeVisible({timeout:15000})
    await expect(rehearsal.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
    await expect(rehearsal.locator('a[href*="google-free-proof"]')).toHaveCount(0)
-   await expectPendingProtocolChecks(rehearsal)
    // Provider denial keeps the restored native call UI idle and provisional.
    // No verified course, automatic text fallback, or example save on denial.
-   const chatScreen=rehearsal.locator('[data-native-chat-screen]')
-   await expect(chatScreen).toHaveAttribute('hidden','')
+   const chatScreen=coachPage.locator('[data-native-chat-screen]')
+   await expect(chatScreen).toHaveCount(0)
    await rehearsal.locator('[data-coach-dock-chat]').click()
+   await expect(chatScreen).toHaveCount(1)
    await expect(chatScreen).toBeVisible()
    const progress=chatScreen.locator('[data-native-session-progress]')
    await expect(progress).toBeVisible()
@@ -326,6 +347,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(finalPanel).toBeVisible()
    await expect(draftPanel).toBeHidden()
    await expect(previousPanel).toBeHidden()
+   await expectPendingProtocolChecks(protocol)
    if(program==='anti-stress'){
     // Five opening questions and five closing checkpoints. Provider denial
     // must keep the entire template empty and every write disabled.

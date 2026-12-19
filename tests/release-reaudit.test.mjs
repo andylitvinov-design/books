@@ -1317,3 +1317,23 @@ test('public finally persists host evidence, bounds both resource closes and pre
     assert.ok(successPath.order.includes(failure === 'browser' ? 'context-close' : 'browser-close'));
   }
 });
+
+test('a therapy catalogue opened before hydration loads exactly like a normal open',()=>{
+ const source=read('components/app/profile-space-dashboard.jsx');
+ const start=source.indexOf('  useEffect(()=>{\n    // Native details');
+ const end=source.indexOf('  const dreamsActive',start);
+ assert.ok(start>=0&&end>start);
+ assert.match(source,/ref=\{therapyCatalogueDetails\} data-support-individual-therapy/);
+ const hydrate=new Function('useEffect','therapyCatalogueDetails','alchemyActive','alchemyTrack','goalFormat','setTherapyCatalogueRequested',source.slice(start,end));
+ for(const [node,alchemy,track,expected] of [
+  [{open:true},true,'wu-xing',[true]],
+  [{open:false},true,'wu-xing',[]],
+  [{open:true},true,'personality',[]],
+  [{open:true},false,'about',[true]],
+  [null,false,'about',[]],
+ ]){
+  const calls=[];
+  hydrate(callback=>callback(),{current:node},alchemy,track,'advanced',value=>calls.push(value));
+  assert.deepEqual(calls,expected);
+ }
+});
