@@ -2143,7 +2143,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   {role==='assistant'&&<span className={styles.nativeChatAvatar}><CoachChatPortrait key={personaId} coachId={personaId}/></span>}
   <div data-native-chat-bubble><strong>{role==='user'?t.you:name}</strong><p>{text}</p></div>
  </div>
- return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call data-caesar-opening-result={active.current?.ownerSimliOpeningResult} data-caesar-opening-ms={active.current?.ownerSimliOpeningMs}>
+ return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-native-session-topic={topic} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call data-caesar-opening-result={active.current?.ownerSimliOpeningResult} data-caesar-opening-ms={active.current?.ownerSimliOpeningMs}>
   <CoachCallPortrait locale={locale} name={name} sessionName={sessionName} seconds={seconds} unit={unit}
    expanded={expanded} setExpanded={setExpanded} portraitVisible={portraitVisible} setPortraitVisible={setPortraitVisible}
    onBack={onBack?backFromNative:null} openNativeChat={openNativeChat} swipeTranscript chatOpen={chatOpen} waveRef={waveRef}

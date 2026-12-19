@@ -184,7 +184,8 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await quickCoaching.click()
   const quickClarity=quickNativePanel.locator('[data-coach-native-rehearsal="clarity"]')
   await expect(quickClarity).toBeVisible({timeout:15000})
-  await expect(quickClarity.locator('select')).toHaveValue('clarity_day_1')
+  await expect(quickClarity).toHaveAttribute('data-native-session-topic','clarity_day_1')
+  await expect(quickClarity.locator('select')).toHaveCount(0)
 
   // Owner-approved full-bleed native dialogue. No provider success, client
   // microphone or writes are needed to exercise the real signed-in layout.
@@ -192,8 +193,8 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const nativeHeader=coachPage.locator('[data-my-coach-live-dialogue] > header')
   await expect(nativeHeader).toBeHidden()
   await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
-  // The visible session switcher is the portrait's top trigger. The separate
-  // lesson select still tracks day 1 (verified above), but can have no box.
+  // The visible session switcher is the portrait's top trigger. The legacy
+  // lesson select belongs in the open transcript, not on the portrait.
   const nativePickerTrigger=nativeHero.locator('[data-native-session-type-trigger]')
   await expect(nativePickerTrigger).toBeVisible()
   await expect(nativePickerTrigger).toBeEnabled()
@@ -213,7 +214,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
      const b=dimensions(hero),dock=dimensions(hero.querySelector('[data-coach-call-dock]'))
      const shell=dimensions(hero.closest('[data-my-coach-live-dialogue]'))
      const picker=dimensions(hero.querySelector('[data-native-session-type-trigger]'))
-     const lessonSelect=dimensions(hero.parentElement.querySelector('select'))
+     const lessonSelect=hero.parentElement.querySelector('select')
      const view=window.visualViewport?.height||window.innerHeight
      const failed=[]
      if(Math.abs(b.left-shell.left)>2||Math.abs(b.width-shell.width)>2)failed.push({check:'full-bleed',hero:b,shell})
@@ -221,8 +222,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
      if(dock.bottom>b.bottom-5||dock.top<b.top||dock.left<b.left||dock.right>b.right)failed.push({check:'dock-bounds',dock,hero:b})
      if(picker.width<43||picker.height<43||picker.left<b.left||picker.right>b.right||picker.top<b.top||picker.bottom>dock.top)
       failed.push({check:'visible-picker-bounds',picker,hero:b,dock})
-     if(lessonSelect.width>0&&lessonSelect.height>0&&lessonSelect.top<b.bottom)
-      failed.push({check:'visible-lesson-select-after-portrait',pickerTop:lessonSelect.top,heroBottom:b.bottom})
+     if(lessonSelect)failed.push({check:'lesson-select-must-not-be-in-portrait'})
      ;[...hero.querySelectorAll('button')].forEach((button,index)=>{
       const rect=dimensions(button)
       if(rect.width<43||rect.height<43||rect.left<b.left||rect.right>b.right)failed.push({check:'tap-target',buttonIndex:index,rect})

@@ -209,3 +209,43 @@ export async function traverseCspHistory({page,direction,engine,readiness,source
     onCancellation({ kind: 'native-history-waiter-cancelled-after-proven-arrival', method, message: firstLine });
   }
 }
+
+/* Distinguish one proven, interrupted Chrome renderer from an unexplained
+   chunk error. A missing asset, CSP denial, error on the arriving document,
+   or an unrelated abort must still fail release acceptance. */
+export function classifyRetiredLayoutChunk(error, { engine, readiness, origin, lifecycle, failedRequests }) {
+  if (engine !== 'chromium' || readiness !== 'rapid-history' || error.type !== 'window-error'
+    || error.ownsHistoryEntry !== false || !error.documentProbe || !Number.isFinite(error.time)) return null;
+  const target = new URL('/en/about', origin).href;
+  const prior = new URL('/en/academy/reiki/tantra-reiki', origin).href;
+  if (error.url !== target) return null;
+  const match = error.message?.match(/^Uncaught ChunkLoadError: Loading chunk \d+ failed\.\r?\n\(error: ([^\s)]+)\)$/);
+  if (!match) return null;
+  let chunk;
+  try { chunk = new URL(match[1]); } catch { return null; }
+  if (chunk.origin !== new URL(origin).origin || chunk.search || chunk.hash || chunk.username || chunk.password
+    || !/^\/_next\/static\/chunks\/app\/layout-[a-f0-9]{8,32}\.js$/.test(chunk.pathname)) return null;
+  if (!failedRequests.some(e => e.phase === 'back-from-tantra' && e.url === chunk.href
+    && e.method === 'GET' && e.error === 'net::ERR_ABORTED')) return null;
+  const same = e => e.documentProbe === error.documentProbe;
+  const depart = lifecycle.find(e => same(e) && e.type === 'navigate' && e.navigationType === 'traverse'
+    && e.sameDocument === true && e.ownsHistoryEntry === true && e.url === prior && e.destination === target
+    && e.time <= error.time && error.time - e.time <= 200);
+  if (!depart) return null;
+  const replacement = lifecycle.find(e => same(e) && e.type === 'navigate' && e.navigationType === 'replace'
+    && e.sameDocument === false && e.ownsHistoryEntry === false && e.url === target && e.destination === target
+    && e.time >= depart.time && e.time < error.time);
+  if (!replacement) return null;
+  const abortedScript = lifecycle.find(e => same(e) && e.type === 'resource-error' && e.targetTag === 'SCRIPT'
+    && e.resourceUrl === chunk.href && e.time >= replacement.time && e.time <= error.time);
+  const hidden = lifecycle.find(e => same(e) && e.type === 'pagehide' && e.time > error.time && e.time - error.time <= 200);
+  if (!abortedScript || !hidden) return null;
+  const next = lifecycle.find(e => !same(e) && e.type === 'init' && e.time > hidden.time);
+  if (!next || next.url !== target || next.time - hidden.time > 250) return null;
+  const ready = lifecycle.find(e => e.documentProbe === next.documentProbe && e.type === 'domcontentloaded'
+    && e.url === target && e.documentClass === 'public-video' && e.ownsHistoryEntry === true);
+  if (!ready || lifecycle.some(e => same(e) && e.type === 'policy-violation'
+    && e.time >= depart.time && e.time <= ready.time)) return null;
+  return { kind:'chromium-retired-layout-chunk', requestUrl:chunk.href, sourceDocument:error.documentProbe,
+    destinationDocument:next.documentProbe, navigationTime:replacement.time, errorTime:error.time, nextDocumentTime:next.time };
+}

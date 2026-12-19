@@ -7,7 +7,7 @@ import { assertSyntheticLoopback } from './helpers/contact-channel-verifier.mjs'
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit, expect } from '@playwright/test';
-import { classifyCspNavigationCancellation, traverseCspHistory } from './csp-navigation-diagnostics.mjs';
+import { classifyCspNavigationCancellation, classifyRetiredLayoutChunk, traverseCspHistory } from './csp-navigation-diagnostics.mjs';
 import { verifyAboutPlayerHydration } from './about-player-hydration-probe.mjs';
 import { publicRouteFailureSummary, publicAuditHostResources, publicCspFailureSummary } from './public-route-failure-evidence.mjs';
 import { boundedBestEffort } from './helpers/browser-failure-evidence.mjs';
@@ -1210,7 +1210,13 @@ async function exercise(engine, browserType, width) {
             } catch { /* Diagnostic storage must not affect navigation. */ }
           });
           lifecycleTrace = await cspPage.evaluate(() => JSON.parse(sessionStorage.getItem('__cspLifecycleTrace') || '[]'));
-          assert.deepEqual(lifecycleTrace.filter(event => ['window-error', 'unhandled-rejection'].includes(event.type)), [], 'No uncaught browser errors during CSP navigation');
+          const unexplainedWindowErrors = lifecycleTrace.filter(event => {
+            if (!['window-error', 'unhandled-rejection'].includes(event.type)) return false;
+            const evidence = classifyRetiredLayoutChunk(event, { engine, readiness, origin, lifecycle: lifecycleTrace, failedRequests });
+            if (evidence) navigationCancellations.push(evidence);
+            return !evidence;
+          });
+          assert.deepEqual(unexplainedWindowErrors, [], 'No unexplained uncaught browser errors during CSP navigation');
           const evidenceFetches = await cspPage.evaluate(() => JSON.parse(sessionStorage.getItem('__cspRequestTelemetry') || '[]'));
           const unexpectedErrors = cspErrors.filter(error => {
             const attribution = classifyCspNavigationCancellation(error, { engine, readiness, origin, lifecycle: lifecycleTrace, fetchTelemetry: evidenceFetches });
