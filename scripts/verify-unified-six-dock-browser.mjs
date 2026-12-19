@@ -861,8 +861,8 @@ try{
  const studioIdentity=videoHeader.locator('[data-hh-site-brand="ru"]');
  assert.equal((await studioIdentity.innerText()).replace(/\s+/g," ").trim(),"Holistic House ВИДЕОСТУДИЯ",
    "Video has the current clickable Holistic House studio identity");
- assert.equal(await studioIdentity.getAttribute("href"),"/ru",
-   "the studio brand must return to the localized homepage");
+ assert.equal(await studioIdentity.getAttribute("href"),"/ru/my-coach",
+   "the studio brand must link directly to the localized My Coach homepage");
  assert.equal(await videoHeader.locator('[class*="quickBrandMobileTitle"]').isVisible(),false,
    "the retired alternate mobile title stays hidden to avoid double heading");
  assert.equal(await page.locator("[data-mandala-legacy-header]:visible").count(),0,
