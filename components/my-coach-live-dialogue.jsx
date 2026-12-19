@@ -685,6 +685,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [replayBlocked,setReplayBlocked]=useState(false)
   const [playbackNotice,setPlaybackNotice]=useState('')
   const [standardHandoffFailed,setStandardHandoffFailed]=useState(false)
+  useEffect(()=>{
+    if(voiceState.phase==='listening'||voiceState.phase==='speaking')setStandardHandoffFailed(false)
+  },[voiceState.phase])
   const pending=useRef(null),composerRef=useRef(null),transcriptRef=useRef(null)
   const entryChatOptionsRef=useRef(null),entryChatInputRef=useRef(null)
   const [greetingIdentity,setGreetingIdentity]=useState({status:'loading',name:''})
@@ -4206,7 +4209,6 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             onUnconfirmedInput={acquaintanceEntry?undefined:text=>setDraft(previous=>previous.trim()?previous:text)}
             onSessionStart={()=>{
               if(reviewVoiceStart){setResumePending(false);setPaused(false)}
-              setStandardHandoffFailed(false)
               setLastSpeechReviewModel('');setGeminiLiveConsent(true);setSessionClockStarted(true);setIntroComplete(true)
             }}
             onVoiceStateChange={handleVoiceStateChange}
