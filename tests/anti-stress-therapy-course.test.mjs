@@ -1309,8 +1309,12 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  const button=source.split('data-coach-selected-format=')[1]?.split('</button>')[0]
  assert.ok(button)
  assert.match(button,/onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
- assert.match(button,/aria-describedby=\{smartStartSelected&&smartStartVoiceAllowed\?'hh-profile-smart-start-voice':!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(button,/aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.doesNotMatch(source,/hh-profile-smart-start-voice/)
  assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&!separateEntry&&!disclosedModuleId&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
+ const smartStart=await readFile(new URL('../components/my-coach-smart-start.jsx',import.meta.url),'utf8')
+ assert.match(smartStart,/<small id=\{heading\+'-voice'\}>\{voiceStartNotice\}<\/small>/)
+ assert.match(smartStart,/data-smart-start-voice-confirm aria-describedby=\{heading\+'-voice'\}/)
  const dispatcher=source.split(' function startQuickFormat(trusted){')[1]?.split(' const quickCourseChooser=')[0]
  assert.ok(dispatcher)
  const calls=[]
