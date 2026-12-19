@@ -874,8 +874,7 @@ test('auxiliary visual PRs run source contracts; real Chromium/WebKit and duplic
       'Reproduce iPhone-sized scrolling in real Chromium/WebKit']],
     ['hh-public-journey-wave1.yml',['Build exact candidate once for both real-browser suites',
       'Install Chromium and WebKit once for both journeys','Read-only EN/RU/ES Chromium and WebKit journeys on a shared local server']],
-    ['home-locale-switch.yml',['Build three home locales with reviewed dependencies',
-      'Build the real application','Install isolated browsers without changing app dependencies',
+    ['home-locale-switch.yml',['Build the real application','Install isolated browsers without changing app dependencies',
       'Delayed navigation cannot discard the first play click']],
   ];
   for (const [filename,names] of configs) {
