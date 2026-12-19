@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {getDiscoverableCoachPrograms} from "../lib/coach-program-comparison.mjs";
 import {coachCourseLaunchHref} from "../lib/coach-course-launch.mjs";
+import {COACH_PRACTICE_VIDEO_CSP} from "../lib/coaching/coach-practice-videos.mjs";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
@@ -716,22 +717,40 @@ async function inspect(browserType,locale,width){
       const link=document.querySelector('[data-unified-dock-item="business"]');
       return link && Object.keys(link).some(key=>key.startsWith("__reactProps$"));
     },null,{timeout:15000});
-    const initialDocument=await page.evaluate(()=>performance.timeOrigin);
+    await expect(page.locator("body")).toHaveAttribute("data-csp-class","public-video");
+    const coachMedia=COACH_PRACTICE_VIDEO_CSP.split(" ");
     let popups=0;
     page.on("popup",()=>{popups++});
-    for(const [tab,path] of [
-      ["business","/ru/business"],
-      ["coach","/ru/my-coach"],
-      ["services","/ru/services"],
-      ["practice","/ru/shamanica"],
+    for(const [tab,path,cspClass,crossesPolicy] of [
+      ["business","/ru/business","public-video",false],
+      ["coach","/ru/my-coach","coach-practice-media",true],
+      ["services","/ru/services","public-video",true],
+      ["practice","/ru/shamanica","public-video",false],
     ]){
-      await page.locator('[data-unified-dock-item="'+tab+'"]').click();
+      const before=await page.evaluate(()=>performance.timeOrigin);
+      const navigation=crossesPolicy? page.waitForResponse(response=>
+        response.request().isNavigationRequest() && response.frame()===page.mainFrame() &&
+        new URL(response.url()).pathname.replace(/\/$/,"")===path,{timeout:45000}) : null;
+      const [,response]=await Promise.all([page.locator('[data-unified-dock-item="'+tab+'"]').click(),navigation]);
       await page.waitForURL(url=>url.pathname===path||url.pathname===path+"/",{timeout:45000});
-      assert.equal(await page.evaluate(()=>performance.timeOrigin),initialDocument,
-        tab+" standalone public navigation must stay in the same document");
+      await expect(page.locator("body")).toHaveAttribute("data-csp-class",cspClass);
+      const after=await page.evaluate(()=>performance.timeOrigin);
+      if(!crossesPolicy){
+        assert.equal(after,before,tab+" standalone navigation within one CSP must retain the document");
+        continue;
+      }
+      assert.notEqual(after,before,tab+" must receive a fresh document when its CSP changes");
+      assert.equal(response.status(),200);
+      const media=(response.headers()["content-security-policy"]||"").split(";")
+        .map(directive=>directive.trim().split(/\s+/u)).find(([name])=>name==="media-src");
+      assert.ok(media?.includes("'self'"),tab+" needs an explicit media policy");
+      for(const source of coachMedia){
+        assert.equal(media.includes(source),tab==="coach",tab+" coach media permission for "+source);
+      }
     }
     assert.equal(popups,0,"standalone public tabs must not open another page");
-    results.push({journey:"Simulated iOS standalone Practice → Business → My Coach → Services → Practice",sameDocument:true});
+    results.push({journey:"Simulated iOS standalone Practice → Business → My Coach → Services → Practice",
+      sameDocumentWithinPolicy:true,freshDocumentAcrossPolicy:true});
   }
  }finally{
   // WebKit may dispose a context as part of a crash/teardown race after the
