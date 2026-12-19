@@ -1,4 +1,4 @@
-import {canAutoEnterStandardScenario} from '../lib/coaching/standard-scenario-public.mjs'
+import {canAutoEnterStandardScenario,standardSessionVoiceFirst} from '../lib/coaching/standard-scenario-public.mjs'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -128,7 +128,7 @@ test('ordinary My Coach starts a new encounter despite saved drafts and waits fo
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',calls=[],trainingResets=[],dismissals=[]
  const prior={id:'old-protocol',courseSessionId:'introductory',personaId:'mira'}
- const context={canAutoEnterStandardScenario,businessRunId:null,courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,clarityDay:null,draftMountedRef:{current:true},
+ const context={canAutoEnterStandardScenario,standardSessionVoiceFirst,conversationLang:'ru',businessRunId:null,courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,clarityDay:null,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:{owner,item:prior},resumeList:{owner,items:[prior]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
   canResumeWithSelectedCoach:()=>true,restorePrivateDraft:()=>assert.fail('explicit new conversation must not restore an archived draft'),
   setDraftRecovery:value=>{context.draftRecovery=value;dismissals.push(value)},

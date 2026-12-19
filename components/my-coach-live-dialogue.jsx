@@ -684,6 +684,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [coachQualityError,setCoachQualityError]=useState(false)
   const [replayBlocked,setReplayBlocked]=useState(false)
   const [playbackNotice,setPlaybackNotice]=useState('')
+  const [standardHandoffFailed,setStandardHandoffFailed]=useState(false)
   const pending=useRef(null),composerRef=useRef(null),transcriptRef=useRef(null)
   const entryChatOptionsRef=useRef(null),entryChatInputRef=useRef(null)
   const [greetingIdentity,setGreetingIdentity]=useState({status:'loading',name:''})
@@ -1804,16 +1805,17 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // the original tap. Read only that committed scope, including a bound release.
   useLayoutEffect(()=>{
     startFreshVoiceRef.current=(id,liveConsent,output)=>{
-      if(!greetingAccepted||id!==selectedCourseId||restoredDraft||privateTextOnly||courseGateRequired||
+      const entryBlocked=!greetingAccepted||id!==selectedCourseId||restoredDraft||privateTextOnly||courseGateRequired||
         courseUnavailable||gateConflict||nameCorrectionRef.current||busy||paused||coachProfileOpen||
-        replaying||document.visibilityState==='hidden')return
+        replaying||document.visibilityState==='hidden'
       if(output||standardModule){
-        if(output&&standardModuleVoiceAdmitted&&standardVoiceOffer&&liveVoiceReady&&liveConsent){
+        const started=!entryBlocked&&Boolean(output)&&standardModuleVoiceAdmitted&&standardVoiceOffer&&liveVoiceReady&&liveConsent&&
           speechRef.current?.startStandardSession?.(output,{owner:protocolOwnerRef.current,personaId,
-            locale:conversationLang,courseSessionId:id,protocolId:protocolIdRef.current})
-        }
-        return
+            locale:conversationLang,courseSessionId:id,protocolId:protocolIdRef.current})===true
+        if(output&&greetingAccepted&&id===selectedCourseId)setStandardHandoffFailed(!started)
+        return started
       }
+      if(entryBlocked)return false
       if(liveConsent&&liveVoiceReady&&speechRef.current?.startSession?.()===true)return
       const openingLine=coachSessionOpeningLine(personaId,conversationLang,'',openingScope)
       replayCoachReply(openingLine,{freshOpening:true})
@@ -4204,6 +4206,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             onUnconfirmedInput={acquaintanceEntry?undefined:text=>setDraft(previous=>previous.trim()?previous:text)}
             onSessionStart={()=>{
               if(reviewVoiceStart){setResumePending(false);setPaused(false)}
+              setStandardHandoffFailed(false)
               setLastSpeechReviewModel('');setGeminiLiveConsent(true);setSessionClockStarted(true);setIntroComplete(true)
             }}
             onVoiceStateChange={handleVoiceStateChange}
@@ -4528,6 +4531,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             {showCaptions&&portraitCaption&&<span>{portraitCaption.slice(-160)}</span>}
             {standardModuleVoiceAdmitted&&!geminiLiveConsent&&voiceState.phase==='idle'&&<span id="hh-coach-voice-play-notice">{standardModuleConsentNotice}</span>}
             {standardModuleVoiceUnavailable&&<span role="status" data-coach-standard-voice-status>{moduleVoiceNotice}</span>}
+            {standardHandoffFailed&&standardModuleVoiceAdmitted&&voiceState.phase==='idle'&&
+              <span role="status" data-coach-standard-retry>{({ru:'Голос не запустился. Нажмите кнопку запуска аудио, чтобы повторить.',en:'Voice did not start. Tap the audio start button to retry.',es:'No se inició la voz. Pulsa el botón de audio para reintentar.'})[conversationLang]}</span>}
             <div>
               {greetingAccepted&&standardModule&&selectedCourseProtocol&&!courseUnavailable&&!gateConflict&&<button type="button" data-coach-standard-open-protocol onClick={()=>{
                   setViewExpanded(false)
