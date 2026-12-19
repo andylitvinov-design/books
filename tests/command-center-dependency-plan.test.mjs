@@ -44,3 +44,29 @@ test('a truncated snapshot, a duplicate edge and unknown task state fail closed'
  assert.equal(plan(snapshot([row(1),row(2)],[edge(2,1),edge(2,1)])).reason,'INVALID_EDGE');
  assert.equal(plan(snapshot([row(1,{state:'prompt says approved'})])).reason,'INVALID_TASK');
 });
+test('invalid or timezone-less clock inputs cannot make a delayed retry eligible',()=>{
+ assert.equal(plan(snapshot([row(1)],[],{observedAt:'2026-12-17T12:00:00'})).reason,'INVALID_OBSERVATION_TIME');
+ assert.equal(plan(snapshot([row(1,{state:'retry_wait',next_attempt_at:'2026-02-30T00:00:00Z'})])).reason,'INVALID_TASK');
+ assert.equal(plan(snapshot([row(1,{state:'retry_wait',next_attempt_at:'2026-12-17T11:00:00'})])).reason,'INVALID_TASK');
+ const offset='2026-12-17T07:00:00.123456-05:00';
+ const r=plan(snapshot([row(1,{state:'retry_wait',next_attempt_at:offset})],[],{observedAt:'2026-12-17T12:00:00.124Z'}));
+ assert.deepEqual(ids(r),[id(1)]);
+});
+test('PostgreSQL microseconds preserve the retry boundary and queue age ordering',()=>{
+ const task=row(1,{state:'retry_wait',next_attempt_at:'2026-12-17T12:00:00.123456Z'});
+ for(const [fraction,due] of [['123455',false],['123456',true],['123457',true]]){
+  const result=plan(snapshot([task],[],{observedAt:'2026-12-17T12:00:00.'+fraction+'Z'}));
+  assert.equal(result.ready.length===1,due);
+ }
+ const ordered=plan(snapshot([row(1,{created_at:'2026-12-17T11:00:00.123456Z'}),row(2,{created_at:'2026-12-17T06:00:00.123455-05:00'})]));
+ assert.deepEqual(ids(ordered),[id(2),id(1)]);
+});
+
+test('verified intermediate task breaks the dependency impact path, but an alternate unresolved path still counts',()=>{
+ const tasks=[row(1),row(2),row(3,{state:'completed_live',verifiedEvidence:true,liveEvidence:true}),row(4),row(5)];
+ const edges=[edge(3,1),edge(4,3),edge(5,2)];
+ const result=plan(snapshot(tasks,edges));
+ assert.deepEqual(result.ready,[{id:id(2),impact:1},{id:id(1),impact:0},{id:id(4),impact:0}]);
+ const alternate=plan(snapshot(tasks,[...edges,edge(4,1)]));
+ assert.deepEqual(alternate.ready,[{id:id(1),impact:1},{id:id(2),impact:1}]);
+});

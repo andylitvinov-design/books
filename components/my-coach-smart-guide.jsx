@@ -5,6 +5,7 @@ import {X,Lightbulb} from 'lucide-react'
 import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recovery-client.mjs'
 import {coachRequestSignal} from '@/lib/coaching/coach-stream-client.mjs'
 import {SMART_START_DESCRIPTOR as scenario,smartStartCopy,smartStartTextSelection,smartStartRankedOptions} from '@/lib/coaching/scenario-modules/smart-start.mjs'
+import {prepareSmartStartPlayback} from '@/lib/coaching/smart-start-playback-grant.mjs'
 import {smartStartIntroduction,smartStartSuggestion} from '@/lib/coaching/smart-start-guide.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {readNativeVoiceReadiness} from '@/lib/coaching/native-voice-window.mjs'
@@ -18,7 +19,7 @@ const labels={
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
-export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,renderSession,wave,ref}){
+export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,renderSession,wave,ref,directVoice,actionTitle,destinationVoiceNotice,onStartChoice}){
  const w=smartGuideLabels(lang),notice=useId(),voice=mode==='voice'
  const [consent,setConsent]=useState(false),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
  const [pending,setPending]=useState(false),[problem,setProblem]=useState(''),[suggestion,setSuggestion]=useState(null)
@@ -52,7 +53,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  const row=smartStartSuggestion(options,suggestion)
  useLayoutEffect(()=>{
   alive.current=true
-  return ()=>{alive.current=false;admission.current=false;request.current?.abort();recovery.reset();review.current=null}
+  return ()=>{alive.current=false;admission.current=false;request.current?.abort();recovery.reset();review.current?.playback?.release();review.current=null}
  },[recovery])
  async function ask(event){
   event.preventDefault()
@@ -105,21 +106,33 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
    setClosing(false);setSpeaking(false);setConsent(false);setDeadlineAt(null);onVoicePhase?.('idle')
    const selected=review.current
    review.current=null
-   if(!receipt.terminalVerified){setProblem(receipt.status==='not_started'?w.failed:w.unverified);setSuggestion(null);return}
-   if(selected)onPick(selected)
-   else setSuggestion(null)
+   if(!receipt.terminalVerified){selected?.playback?.release();setProblem(receipt.status==='not_started'?w.failed:w.unverified);setSuggestion(null);return}
+   if(!selected){setSuggestion(null);return}
+   try{
+    if(selected.playback&&onStartChoice?.(selected.choice,null,selected.playback))return
+    onPick(selected.choice)
+   }finally{selected.playback?.release()}
   }
  }
- // Menu, typed preference and voice recommendation all go through the
- // same reviewed handoff. Never navigate on a model event or an unverified close.
- function reviewChoice(choice){
+ // A recommendation alone cannot start capture. A disclosed, deliberate
+ // button action may prime playback, then wait for verified relay closure.
+ const destinationNotice=notice+'-destination'
+ function reviewChoice(choice,event){
   if(!choice||closing||closure.current==='closing'||closure.current==='unverified')return
-  if(!voice||!speech.current?.hasLiveSession()){onPick(choice);return}
+  const nativeEvent=event?.nativeEvent
+  const direct=voice&&directVoice?.(choice)&&nativeEvent?.isTrusted===true
+  if(!voice||!speech.current?.hasLiveSession()){
+   if(!direct||!onStartChoice?.(choice,nativeEvent))onPick(choice)
+   return
+  }
   if(!deadlineAt||review.current)return
-  review.current=choice
-  if(!speech.current.finishAcquaintance()){review.current=null;setProblem(w.failed)}
+  const playback=direct?prepareSmartStartPlayback(nativeEvent,{Audio:window.AudioContext||window.webkitAudioContext}):null
+  review.current={choice,playback}
+  if(!speech.current.finishAcquaintance()){review.current=null;playback?.release();setProblem(w.failed)}
  }
- const reviewButton=row&&<button type="button" data-smart-review onClick={()=>reviewChoice(row)}>{w.review} · {row.title} {row.duration}</button>
+ const describes=choice=>voice&&directVoice?.(choice)?destinationNotice:undefined
+ const label=choice=>voice&&directVoice?.(choice)?actionTitle(choice):choice.title
+ const reviewButton=row&&<button type="button" data-smart-review aria-describedby={describes(row)} onClick={event=>reviewChoice(row,event)}>{voice&&directVoice?.(row)?label(row):w.review+' · '+row.title} {row.duration}</button>
  if(!voice)return renderSession({content:<section className={styles.smartGuide}>
   <p>{smartStartIntroduction(lang,personaId)}</p>
   <strong>{smartStartCopy(lang).intent}</strong>
@@ -151,7 +164,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
      if(phase==='idle'||phase==='paused')setDeadlineAt(null)
     }}/>
  const timer=deadlineAt&&<time className={styles.nativePortraitStatus} role="timer" data-smart-start-clock>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</time>
- const chooseQuickHint=item=>{if(chat)setMessage(item.title);else reviewChoice(item)}
+ const chooseQuickHint=(item,event)=>{if(chat&&!directVoice?.(item))setMessage(item.title);else reviewChoice(item,event)}
  const showSuggestions=!hidden&&Boolean(row||quick.length)
  const overlay=(closing||!speaking||problem||chat||showSuggestions)&&<aside className={styles.callHints} data-coach-call-hints>
   {closing?<p role="status">{w.closing}</p>:<>
@@ -161,11 +174,12 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
      {chat?<input autoComplete="off" maxLength={160} value={message} aria-label={copy.input} placeholder={copy.input+' · '+copy.hints} onChange={event=>setMessage(event.target.value)}/>:<strong>{copy.hints}</strong>}
      <button type="button" aria-label={copy.close} onClick={()=>{setHidden(true);setChat(false);setMessage('')}}><X size={18}/></button>
     </header>
+    {options.some(item=>directVoice?.(item))&&<p id={destinationNotice} className={styles.callVoiceDisclosure}>{destinationVoiceNotice}</p>}
     {reviewButton}
-    {!message.trim()&&quick.length>0&&<div data-coach-first-screen-suggestions>{quick.map(item=><button type="button" key={item.sessionId||item.id} onClick={()=>chooseQuickHint(item)}>{item.title}</button>)}</div>}
+    {!message.trim()&&quick.length>0&&<div data-coach-first-screen-suggestions>{quick.map(item=><button type="button" key={item.sessionId||item.id} aria-describedby={describes(item)} onClick={event=>chooseQuickHint(item,event)}>{label(item)}</button>)}</div>}
     {chat&&<>
      {message.trim()&&!choices.length&&<p role="status">{copy.unknown}</p>}
-     {choices.map(item=><button key={item.sessionId||item.id} type="button" onClick={()=>reviewChoice(item)}>{item.title} · {item.duration}</button>)}
+     {choices.map(item=><button key={item.sessionId||item.id} type="button" aria-describedby={describes(item)} onClick={event=>reviewChoice(item,event)}>{label(item)} · {item.duration}</button>)}
     </>}
    </>}
    {!speaking&&<p id={notice} className={styles.callVoiceDisclosure}>{w.voiceNotice}</p>}

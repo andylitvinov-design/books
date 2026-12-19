@@ -192,3 +192,30 @@ for(const coachId of GUIDED_IMMERSION_EXISTING_COURSE_IDS)for(const locale of ['
  assert.equal(c.currentCheckpoint(),'practice_permission')
  assert.equal(c.canPractice(),false)
 })
+
+for(const [label,suffix,quoted,accept] of [
+ ['literal','Если видна кнопка для голосового ввода, нажмите её и назовите число.',false,true],
+ ['no period','Если видна кнопка для голосового ввода, нажмите её и назовите число',false,true],
+ ['е/ё substitution','Если видна кнопка для голосового ввода, нажмите ее и назовите число.',false,true],
+ ['quoted example','Если видна кнопка для голосового ввода, нажмите ее и назовите число.',true,false],
+ ['not exact','Если видна кнопка для голосового ввода, нажмите её и назовите результат.',false,false],
+])test('rating card opens only after the valid audible prompt: '+label,()=>{
+ const coachId='max',locale='ru',releaseId=GUIDED_IMMERSION_RELEASE
+ const spec={coachId,locale,releaseId,program:'anti-stress',courseSessionId:'anti_stress_mini',protocolCourseId:'express-relax',protocolSessionId:'express_relax_max',compactExpress:true,mode:'relax-preferences'}
+ spec.fields=nativeAttunedRelaxProtocolFields(spec)
+ const c=createNativeAttunedRelaxCapture('session',spec,{attunedScope:{coachId,locale,releaseId,sessionId:'session',attemptId:'attempt',revision:1,readinessVerified:true}})
+ const {opening,choices}=nativeAttunedRelaxScenario(spec)
+ let time=0
+ const speak=text=>{c.noteAudio();c.playbackStart();c.observe({outputTranscription:{text},turnComplete:true},time+=10);c.playbackEnd()}
+ const reply=text=>c.observe({inputTranscription:{text,finished:true},turnComplete:true},time+=10,{humanSpeech:true})
+ c.startCue()
+ const answers=['в стрессе','да','да',choices.find(x=>x.id!=='rest').label]
+ for(let i=0;i<4;i++){
+  const q=opening[i];speak([q.lead,q.question].filter(Boolean).join(' '));reply(answers[i])
+ }
+ assert.equal(c.currentCheckpoint(),'baseline_tension')
+ const q=opening[4], prompt=[q.lead,q.question].filter(Boolean).join(' ')+' '+suffix
+ assert.equal(c.assessmentCheckpoint(),null)
+ speak(quoted?'«'+prompt+'»':prompt)
+ assert.equal(Boolean(c.assessmentCheckpoint()),accept)
+})

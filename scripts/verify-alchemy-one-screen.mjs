@@ -115,8 +115,8 @@ try {
         issues.push("testimonial section has empty space (top " + data.reviews.topGap + ", bottom " + data.reviews.bottomGap + ")");
       if (await root.locator('[data-alchemy-panel="report"] [data-alchemy-report-example]').count() !== 1)
         issues.push("the authentic illustrated report example must remain visible");
-      if (await root.locator('[data-alchemy-panel="method"] [data-alchemy-method-sequence] > li').count() !== 4)
-        issues.push("all four published method stages must be visible without expanding details");
+      if (await root.locator('[data-alchemy-panel="method"] [data-alchemy-method-sequence] > li').count() !== 5)
+        issues.push("all five Inner Alchemy steps must be visible without expanding details");
       const reportLink = await root.locator('a[href="/' + locale + '/services/alchemy-of-soul/example-report"]').count();
       if (reportLink !== 1) issues.push("fictional sample report link missing");
 

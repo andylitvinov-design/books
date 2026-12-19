@@ -142,3 +142,9 @@ test('the mobile proof panel labels the GitHub merge time independently of the p
  assert.match(ui,/selectedProof\.observedAt&&/);
  assert.match(ui,/selectedProof\.codeOnProduction\?t\.releaseServed:t\.releaseUnproven/);
 });
+test('declared comparison size cannot turn duplicate, malformed or base rows into code-deployed proof',()=>{
+ for(const commits of [[{sha:serving},{sha:serving}],[{sha:'not-a-sha'},{sha:serving}],[null,{sha:serving}],[{sha:merge},{sha:serving}]]){
+  assert.equal(trustedDeploymentAncestry({mergedSha:merge,servingSha:serving,compare:{...ancestry,commits}}),false);
+ }
+ assert.equal(trustedDeploymentAncestry({mergedSha:merge,servingSha:serving,compare:ancestry}),true);
+});

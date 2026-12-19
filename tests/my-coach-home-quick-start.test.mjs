@@ -42,9 +42,9 @@ for(const locale of ['en','ru','es'])test('public welcome is scriptless and loca
   assert.doesNotMatch(html,/<(?:script|iframe|video|img)\b/);
 });
 
-test('bare root and a single language query get welcome; parameterized My Coach links keep their destination',()=>{
-  assert.deepEqual(resolveHomeEntry({}),{locale:'en',redirectTo:null});
-  for(const locale of ['ru','en','es'])assert.deepEqual(resolveHomeEntry({welcome:locale}),{locale,redirectTo:null});
+test('bare root and language selections lead directly to My Coach, preserving invitations',()=>{
+  assert.deepEqual(resolveHomeEntry({}),{locale:'en',redirectTo:'/en/my-coach'});
+  for(const locale of ['ru','en','es'])assert.deepEqual(resolveHomeEntry({welcome:locale}),{locale,redirectTo:'/'+locale+'/my-coach?welcome='+locale});
   const link=resolveHomeEntry({lang:'ru',clarityDay:'2',courseRunId:'internal-reference',utm_tag:['a','b']});
   assert.equal(link.redirectTo,'/ru/my-coach?lang=ru&clarityDay=2&courseRunId=internal-reference&utm_tag=a&utm_tag=b');
   assert.equal(resolveHomeEntry({lang:['es','en'],next:'//outside.example/x'}).redirectTo,'/es/my-coach?lang=es&lang=en&next=%2F%2Foutside.example%2Fx');
@@ -52,9 +52,11 @@ test('bare root and a single language query get welcome; parameterized My Coach 
 });
 test('canonical My Coach retains the previously approved layout and route aliases',()=>{
   assert.doesNotMatch(read('app/[locale]/my-coach/page.jsx'),/HomeQuickStart/);
-  assert.match(read('app/welcome/page.tsx'),/<main><HomeQuickStart locale=\{locale\} \/><\/main>/);
+  assert.match(read('app/welcome/page.tsx'),/export \{ default \} from "\.\.\/page"/);
+  assert.match(read('app/page.tsx'),/redirect\(resolveHomeEntry/);
+  assert.doesNotMatch(read('app/page.tsx'),/HomeQuickStart|HolisticHouseLoadingScene/);
   const config=read('next.config.ts');
-  assert.match(config,/beforeFiles: \[\{ source: "\/", destination: "\/welcome" \}\]/);
+  assert.doesNotMatch(config,/beforeFiles: \[\{ source: "\/", destination: "\/welcome" \}\]/);
   for(const locale of ['ru','en','es'])assert.ok(config.includes('{ source: "/'+locale+'", destination: "/'+locale+'/my-coach"'));
   assert.doesNotMatch(read('components/home-quick-start.tsx'),/^["']use client["']/m);
 });

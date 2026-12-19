@@ -57,9 +57,14 @@ test('same-document anchor navigation reloads published snapshot without popstat
     assert.match(script,/previous\.origin\s*===\s*destination\.origin/);
     assert.match(script,/previous\.pathname\s*===\s*destination\.pathname/);
     assert.match(script,/previous\.search\s*===\s*destination\.search/);
-    assert.match(script,/sameDocument\s*\?\s*await page\.reload\(options\)\s*:\s*await page\.goto\(destination\.href,\s*options\)/);
     assert.match(script,/await expect\(page\.locator\('main'\)\.first\(\)\)\.toBeVisible\(\)/);
   }
+  // The owner verifier needs an exact fragment after a real publish. A
+  // same-path reload cannot move to another fragment.
+  assert.match(source,/if\(sameDocument&&previous\.hash!==destination\.hash\)await page\.goto\('about:blank',options\)/);
+  assert.match(source,/sameDocument&&previous\.hash===destination\.hash\s*\?\s*await page\.reload\(options\)\s*:\s*await page\.goto\(destination\.href,\s*options\)/);
+  assert.match(source,/if\(destination\.hash\)await expect\(page\)\.toHaveURL\(destination\.href\)/);
+  assert.match(publicSource,/sameDocument\s*\?\s*await page\.reload\(options\)\s*:\s*await page\.goto\(destination\.href,\s*options\)/);
   assert.match(source,/assert\.deepEqual\(pageErrors,\[\],/);
   assert.doesNotMatch(source,/^[ \t]*pageErrors\s*=\s*\[\]/m); // no post-initialization reset.
 });

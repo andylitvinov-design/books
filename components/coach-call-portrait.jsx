@@ -1,4 +1,6 @@
 'use client'
+import {useRef} from 'react'
+import {coachTranscriptSwipe} from '@/lib/coaching/coach-transcript-gesture.mjs'
 import {ArrowLeft,Minimize2,Maximize2,MessageCircle,UserRound,EyeOff,Video,PhoneOff} from 'lucide-react'
 import styles from './my-coach-greeting-gate.module.css'
 
@@ -16,12 +18,30 @@ export function CoachCallPanel({children,...props}){
 export default function CoachCallPortrait({
  locale,name,sessionName,seconds,unit,programLabel,expanded,setExpanded,portraitVisible,setPortraitVisible,
  media,picker,timer,microphone,status,wideStatus,waveRef,onBack,openNativeChat,
- showLiveVideo=false,hideVideo,hangupDisabled,hangupLabel,onHangup,pending=false,children
+ showLiveVideo=false,hideVideo,hangupDisabled,hangupLabel,onHangup,pending=false,swipeTranscript=false,chatOpen=false,children
 }){
  const backLabel=({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a las sesiones'})[locale]
  const portraitLabels=({ru:['Портрет','Показать портрет коуча','Скрыть портрет коуча'],en:['Portrait','Show coach portrait','Hide coach portrait'],es:['Retrato','Mostrar retrato del coach','Ocultar retrato del coach']})[locale]
  const dockCopy=({ru:{chat:'Чат',video:'Видео',open:'Открыть чат текущей сессии'},en:{chat:'Chat',video:'Video',open:'Open current session chat'},es:{chat:'Chat',video:'Vídeo',open:'Abrir el chat de la sesión actual'}})[locale]||{chat:'Chat',video:'Video',open:'Open current session chat'}
- return <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>
+ const touch=useRef(null)
+ const swipeEnabled=swipeTranscript&&!pending&&!chatOpen&&Boolean(openNativeChat)
+ function startSwipe(event){
+  const target=event.target
+  if(!swipeEnabled||event.touches.length!==1||target?.closest?.('button,a,input,select,textarea,summary,dialog,[role="button"],[data-relax-first-screen-rating]')){
+   touch.current=null;return
+  }
+  const t=event.touches[0]
+  touch.current={id:t.identifier,x:t.clientX,y:t.clientY}
+ }
+ function endSwipe(event){
+  const start=touch.current
+  touch.current=null
+  if(!start||!swipeEnabled||event.touches.length!==0||event.changedTouches.length!==1)return
+  const t=event.changedTouches[0]
+  if(coachTranscriptSwipe(start,{id:t.identifier,x:t.clientX,y:t.clientY}))openNativeChat()
+ }
+ return <div className={styles.nativePracticePortrait} inert={chatOpen||undefined} data-coach-swipe-transcript={swipeEnabled?'true':undefined}
+  onTouchStart={swipeEnabled?startSwipe:undefined} onTouchEnd={swipeEnabled?endSwipe:undefined} onTouchCancel={()=>{touch.current=null}} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>
    {media}
    <div className={styles.nativeHeroShade} aria-hidden="true"/>
    <div className={styles.nativeHeroTop}>
@@ -34,7 +54,7 @@ export default function CoachCallPortrait({
    {timer}
    {children}
    <div className={styles.nativeCallDock} data-native-call-wide-status={wideStatus?'true':undefined} ref={waveRef} data-coach-call-dock>
-   <button type="button" className={styles.nativeCallSide} aria-label={dockCopy.open} disabled={pending} onClick={openNativeChat} data-coach-dock-chat><MessageCircle size={20} aria-hidden="true"/></button>
+   <button type="button" className={styles.nativeCallSide} aria-label={dockCopy.open} disabled={pending} onClick={openNativeChat} aria-expanded={swipeTranscript?chatOpen:undefined} data-coach-dock-chat><MessageCircle size={20} aria-hidden="true"/></button>
    <div className={styles.nativeWave} data-coach-live-wave aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{'--wave-gain':.45+(i%4)*.18}}/>)}</div>
    {microphone}
    <div className={styles.nativeWave} data-coach-wave-side="right" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{'--wave-gain':.45+(i%4)*.18}}/>)}</div>
