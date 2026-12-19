@@ -27,7 +27,7 @@ test('Max: no completion on feedback, declined/ambiguous, inaudible or quoted pr
 test('green chat uses one interior scroller and does not scroll the page on entry or protocol review',()=>{
  const src=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
- assert.match(src,/data-native-chat-screen hidden=\{!chatOpen\}/)
+ assert.match(src,/chatOpen&&createPortal\(<section[^>]*data-native-chat-screen/)
  assert.match(src,/data-native-chat-scroll[\s\S]*?data-coach-live-transcript[\s\S]*?<\/div>\s*<div className=\{styles.nativeChatFooter\}/)
  assert.doesNotMatch(src,/scrollIntoView/)
  assert.match(src,/chatOpen&&chatFollowsLatest.current&&chatBodyRef.current/)
