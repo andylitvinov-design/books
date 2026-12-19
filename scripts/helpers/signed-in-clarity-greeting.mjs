@@ -171,6 +171,16 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const nativeHeader=coachPage.locator('[data-my-coach-live-dialogue] > header')
   await expect(nativeHeader).toBeHidden()
   await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
+  // The visible session switcher is the portrait's top trigger. The separate
+  // lesson select still tracks day 1 (verified above), but can have no box.
+  const nativePickerTrigger=nativeHero.locator('[data-native-session-type-trigger]')
+  await expect(nativePickerTrigger).toBeVisible()
+  await expect(nativePickerTrigger).toBeEnabled()
+  await nativePickerTrigger.click()
+  await expect(nativePickerTrigger).toHaveAttribute('aria-expanded','true')
+  await expect(nativeHero.locator('[data-native-session-type-option]').first()).toBeVisible()
+  await nativePickerTrigger.press('Escape')
+  await expect(nativePickerTrigger).toHaveAttribute('aria-expanded','false')
   const originalViewport=coachPage.viewportSize()
   if(originalViewport){
    for(const width of [320,354,390,430]){
@@ -181,19 +191,23 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
      const dimensions=(item)=>item.getBoundingClientRect().toJSON()
      const b=dimensions(hero),dock=dimensions(hero.querySelector('[data-coach-call-dock]'))
      const shell=dimensions(hero.closest('[data-my-coach-live-dialogue]'))
-     const picker=dimensions(hero.parentElement.querySelector('select'))
+     const picker=dimensions(hero.querySelector('[data-native-session-type-trigger]'))
+     const lessonSelect=dimensions(hero.parentElement.querySelector('select'))
      const view=window.visualViewport?.height||window.innerHeight
      const failed=[]
      if(Math.abs(b.left-shell.left)>2||Math.abs(b.width-shell.width)>2)failed.push({check:'full-bleed',hero:b,shell})
      if(b.height<view-8)failed.push({check:'viewport-height',height:b.height,view})
      if(dock.bottom>b.bottom-5||dock.top<b.top||dock.left<b.left||dock.right>b.right)failed.push({check:'dock-bounds',dock,hero:b})
-     if(picker.top<b.bottom)failed.push({check:'picker-after-portrait',pickerTop:picker.top,heroBottom:b.bottom})
+     if(picker.width<43||picker.height<43||picker.left<b.left||picker.right>b.right||picker.top<b.top||picker.bottom>dock.top)
+      failed.push({check:'visible-picker-bounds',picker,hero:b,dock})
+     if(lessonSelect.width>0&&lessonSelect.height>0&&lessonSelect.top<b.bottom)
+      failed.push({check:'visible-lesson-select-after-portrait',pickerTop:lessonSelect.top,heroBottom:b.bottom})
      ;[...hero.querySelectorAll('button')].forEach((button,index)=>{
       const rect=dimensions(button)
       if(rect.width<43||rect.height<43||rect.left<b.left||rect.right>b.right)failed.push({check:'tap-target',buttonIndex:index,rect})
      })
      return failed
-    }),{timeout:5000,message:'native dialogue fills viewport, controls fit and picker follows portrait at '+width}).toEqual([])
+    }),{timeout:5000,message:'native dialogue fills viewport with its visible switcher and controls at '+width}).toEqual([])
    }
    await coachPage.setViewportSize(originalViewport)
   }
