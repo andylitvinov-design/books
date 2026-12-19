@@ -27,13 +27,14 @@ test('Max: no completion on feedback, declined/ambiguous, inaudible or quoted pr
 test('green chat uses one interior scroller and does not scroll the page on entry or protocol review',()=>{
  const src=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
- assert.match(src,/chatOpen&&createPortal\(<section[^>]*data-native-chat-screen/)
+ assert.match(src,/chatOpen&&createPortal\(<dialog[^>]*data-native-chat-screen/)
+ assert.match(src,/chatOpen&&dialog\?\.isConnected&&!dialog\.open\)dialog\.showModal\(\)/)
+ assert.match(css,/\.nativeChatScreen:not\(\[open\]\)\{display:none\}/)
  assert.match(src,/data-native-chat-scroll[\s\S]*?data-coach-live-transcript[\s\S]*?<\/div>\s*<div className=\{styles.nativeChatFooter\}/)
  assert.doesNotMatch(src,/scrollIntoView/)
  assert.match(src,/chatOpen&&chatFollowsLatest.current&&chatBodyRef.current/)
  assert.match(src,/showNativeChat\(true\)/)
  assert.match(css,/\bposition:fixed;inset:0;z-index:1000;min-height:0;overflow:hidden/)
- assert.match(css,/\.nativeChatScreen\[hidden\]\{display:none\}/)
  assert.match(css,/\.nativeChatBody\{[^}]+overflow:auto;overscroll-behavior:contain/)
 })
 test('the existing completion handoff thanks the client and retains the next coach portrait',()=>{

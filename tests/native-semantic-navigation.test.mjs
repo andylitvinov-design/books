@@ -114,7 +114,9 @@ test('pending recovery exposes explicit choice and archived fields separately fr
  assert.match(host,/nativeExplicitNavigationFallback\(row,r.locale,navigationContext\)/)
  assert.match(host,/reuseNativeNavigationAcknowledgement\(action,navigation,r.semanticNavigationAck\)/)
  const portrait=host.slice(host.indexOf('<CoachCallPortrait'),host.indexOf('</CoachCallPortrait>'))
- assert.match(portrait,/data-native-resume-choice[\s\S]*?data-coach-first-screen-suggestions/)
+ const hintPanel=portrait.match(/<section\b(?=[^>]*\bdata-coach-first-screen-suggestions\b)[^>]*>/)?.[0]
+ assert.ok(hintPanel,'the hint panel is inside the first-screen portrait')
+ assert.match(hintPanel,/data-native-resume-choice=\{firstScreenHint==='choice'\?true:undefined\}/)
  assert.match(portrait,/data-express-resume-continue/)
  assert.match(portrait,/data-express-resume-restart/)
  assert.equal(host.match(/data-native-resume-choice/g)?.length,1)
