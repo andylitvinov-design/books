@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
-test("single turquoise mobile landing reuses the approved PR498 media and the four-stage integrated method", () => {
+test("single turquoise mobile landing reuses the approved PR498 media and the five-step Inner Alchemy process", () => {
   const page = read("app/[locale]/services/alchemy-of-soul/page.tsx");
   const landing = read("components/alchemy-soul-landing.tsx");
   const css = read("components/alchemy-soul-landing.module.css");
@@ -13,7 +13,7 @@ test("single turquoise mobile landing reuses the approved PR498 media and the fo
   assert.match(page, /<AlchemySoulLanding locale=/);
   assert.match(page, /<DistanceHomeopathyGuide locale=\{locale as PublicLocale\} embedded \/>/);
   assert.match(page, /data-alchemy-extended-guide/);
-  for (const term of ["Диагностика ситуации", "Системная расстановка", "Образная гипнотерапия", "Психогомеопатия — по желанию", "Situation diagnosis", "Systemic constellation", "Guided-imagery hypnotherapy", "Optional psycho-homeopathy"]) assert.ok(landing.includes(term), term);
+  for (const term of ["Истоки реакции", "Субличность", "Поддержка", "Закрепление", "Преображение", "Origins of the response", "An inner part of you", "Support", "Integration", "Transformation"]) assert.ok(landing.includes(term), term);
   for (const section of ["featured-video", "hero", "situations", "method", "report", "video", "reviews", "formats", "faq", "request"]) assert.match(landing, new RegExp('data-alchemy-panel="' + section + '"'));
   assert.equal((landing.match(/<AlchemySoulLeadForm locale=\{locale\}/g) || []).length, 1, "One enquiry form only");
   assert.match(form, /ContactChannelChooser/);
@@ -80,4 +80,27 @@ test("Alchemy format controls use signed confirmation before showing any payment
   assert.match(qa, /assertMessengerOnlyCapture/);
   assert.match(qa, /All twelve original-language testimonials are visible in a vertical feed/);
   assert.match(qa, /Ten Alchemy chapters including video and public sample report/);
+});
+
+test("Inner Alchemy has five steps per language, a four-visit estimate and a medical boundary", () => {
+  const src = read("components/alchemy-soul-landing.tsx");
+  const labels = src.match(/const stageLabels = (\{[^;]+\}) as const;/)?.[1];
+  assert.ok(labels);
+  const byLocale = new Function("return " + labels)();
+  const groups = [...src.matchAll(/methodTitle: "([^"]+)"[\s\S]*?steps: \[([\s\S]*?)\n    \],[\s\S]*?methodNote: "([^"]+)"[\s\S]*?methodSafety: "([^"]+)"/g)];
+  const titles = ["Внутренняя алхимия", "Inner Alchemy", "Alquimia interior"];
+  for (const [i, locale] of ["ru", "en", "es"].entries()) {
+    const [, heading, stepCopy, note, safety] = groups[i];
+    assert.ok(heading.startsWith(titles[i]));
+    assert.equal((stepCopy.match(/\{ title:/g) || []).length, 5);
+    assert.equal(byLocale[locale].length, 5);
+    assert.match(note, [/(около четырёх встреч)/, /(four sessions)/, /(cuatro sesiones)/][i]);
+    assert.match(safety, [/(срочной медицинской оценки)/, /(urgent medical assessment)/, /(atención médica urgente)/][i]);
+    assert.match(stepCopy, [/не как лечение/, /not as a treatment/, /no como tratamiento/][i]);
+  }
+  assert.match(src, /href="#alchemy-method-title"[^>]*>\{t.methodAnchor\}/);
+  assert.equal((src.match(/id="alchemy-method-title"/g) || []).length, 1);
+  assert.match(src, /<summary>\{t.methodOverview\}<\/summary>/);
+  assert.match(src, /nccih\.nih\.gov\/health\/homeopathy/);
+  assert.match(src, /heartandstroke\.ca\/heart-disease\/emergency-signs/);
 });
