@@ -345,7 +345,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const smartStartSelected=quickEntry?.id===DEFAULT_COACH_PRESENTATION_FORMAT
  const showSmartStartTeaser=smartStartAllowed&&!smartStartSelected&&!['express-relax','advanced-anti-stress'].includes(quickEntry?.id)
  const settingsMode=smartStartSelected?'balanced':expressIntent||program==='anti-stress'||['express-relax','advanced-anti-stress'].includes(quickEntry?.id)?'relax':program==='acquaintance'?'balanced':selectedTopic?coachSkillsModeForCourse(selectedTopic):['goal','clarity'].includes(program)?'money':'balanced'
- const newYearVoiceHref=quickEntry?.id===NEW_YEAR_DREAM_ID&&nativeOwner&&standardVoiceNotice?newYearDreamVoiceHref(lang,personaId):null
+ const newYearVoiceHref=quickEntry?.id===NEW_YEAR_DREAM_ID?newYearDreamVoiceHref(lang,personaId):null
  const quickVoiceModule=quickSession||(newYearVoiceHref?standardScenarioTopic(NEW_YEAR_DREAM_LIVE_ID):null)
  const guidedSelected=quickEntry?.execution==='local-authored-guidance'&&!newYearVoiceHref
  // These destinations check their own account and provider capabilities.
