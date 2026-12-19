@@ -95,12 +95,17 @@ test("Inner Alchemy has five steps per language, a four-visit estimate and a med
     assert.equal((stepCopy.match(/\{ title:/g) || []).length, 5);
     assert.equal(byLocale[locale].length, 5);
     assert.match(note, [/(около четырёх встреч)/, /(four sessions)/, /(cuatro sesiones)/][i]);
-    assert.match(safety, [/(срочной медицинской оценки)/, /(urgent medical assessment)/, /(atención médica urgente)/][i]);
+    assert.match(safety, [/не ждите консультации/, /don’t wait for a session/, /no esperes a una consulta/][i]);
+    assert.match(stepCopy, [/точность|достоверность воспоминаний/, /accuracy of memories/, /exactitud de los recuerdos/][i]);
     assert.match(stepCopy, [/не как лечение/, /not as a treatment/, /no como tratamiento/][i]);
   }
   assert.match(src, /href="#alchemy-method-title"[^>]*>\{t.methodAnchor\}/);
   assert.equal((src.match(/id="alchemy-method-title"/g) || []).length, 1);
   assert.match(src, /<summary>\{t.methodOverview\}<\/summary>/);
   assert.match(src, /nccih\.nih\.gov\/health\/homeopathy/);
+  const method = src.slice(src.indexOf('data-alchemy-panel="method"'), src.indexOf('data-alchemy-panel="report"'));
+  assert.match(method, /data-alchemy-method-safety[\s\S]*?methodUrgent[\s\S]*?<Link[\s\S]*?chapterAction[\s\S]*?<details/);
+  assert.equal((method.match(/data-alchemy-method-safety/g) || []).length, 1);
+  for (const [, urgency] of src.matchAll(/methodUrgent: "([^"]+)"/g)) assert.match(urgency, /911/);
   assert.match(src, /heartandstroke\.ca\/heart-disease\/emergency-signs/);
 });

@@ -714,5 +714,6 @@
 
 .methodLink{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:3px}
 .methodSafety{display:grid;gap:6px;margin-top:10px;font-size:14px;line-height:1.4}
-.methodSafety p{margin:0}
+.methodSection .methodUrgent{margin:0;font-size:clamp(12px,3.5vw,14px);line-height:1.4}
+.methodUrgent a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .methodSafety a{color:inherit;text-underline-offset:3px;text-decoration:underline;min-height:44px;display:flex;align-items:center}
