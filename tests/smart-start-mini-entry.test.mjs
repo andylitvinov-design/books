@@ -305,7 +305,17 @@ test('Caesar and every current RU/EN coach use the common free eight-minute port
   assert.equal(privateChoice.href,expressRelaxExercisesHref(locale,coachId))
   if(coachId==='caesar')assert.equal(privateChoice.credits,null)
  }
- for(const [locale,coachId] of [['es','caesar'],['en','dion'],['ru','not-registered']]){
+ for(const locale of ['ru','en'])for(const coachId of ['dion','cleopatra','carmen']){
+  const entry=coachCourseMenuEntries(locale,coachId,getVisibleCoachPrograms(locale).programs).find(e=>e.id==='express-relax')
+  const relaxHref=expressRelaxSessionHref(locale,coachId)
+  const url=new URL(relaxHref,'https://example.test')
+  assert.equal(url.pathname,'/'+locale+'/coaching/sessions')
+  assert.deepEqual(url.searchParams.getAll('coach'),[coachId])
+  assert.deepEqual(url.searchParams.getAll('expressRelax'),[coachId])
+  assert.equal(portraitCoachChatHref({locale,coachId,entry,relaxHref}),relaxHref)
+  assert.equal(portraitCoachChatHref({locale,coachId,entry:{...entry,status:'Held'},relaxHref}),null)
+ }
+ for(const [locale,coachId] of [['es','caesar'],['en','diana'],['ru','not-registered']]){
   const entry={id:'express-relax',title:'Relax',program:{amount:0,available:true}}
   assert.equal(portraitCoachChatHref({locale,coachId,entry,relaxHref:'/'+locale+'/coaching/sessions?coach='+coachId+'&expressRelax='+coachId}),null)
  }
