@@ -168,7 +168,37 @@ jobs:
       - name: Install project dependencies
         run: npm ci --no-audit --no-fund
       - name: Verify private GROW model, old programme pause and course discovery
+        env:
+          HH_PERSONAL_FULL_BUILD: ${{ (github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library') && '1' || '0' }}
+        shell: bash
         run: |
+          # Only defer exact duplicate files to the same job's real npm prebuild.
+          # Keep the complete focused lane for protected PRs and unrecognized builds.
+          covered=''
+          if [[ "$HH_PERSONAL_FULL_BUILD" == 1 && "$(npm config get ignore-scripts)" == false ]]; then
+            covered="$(node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+          const s=JSON.parse(readFileSync('package.json','utf8')).scripts || {};
+          const hooks=['preprebuild','postprebuild','postbuild','pretest:coaching:release','posttest:coaching:release'];
+          if (s.build==='next build' && !hooks.some(k=>Object.hasOwn(s,k))) {
+            const release=s['test:coaching:release'];
+            const receipt=createHash('sha256').update(s.prebuild+'\n'+release).digest('hex');
+            if (receipt==='2fa46790922e35138d131d1dd1813064fe8ceabe143b3f58537469b9207ac94d') console.log(release.split(' ').slice(2).join('\n'));
+          }
+          NODE
+            )" || covered=''
+          fi
+          run_focused_tests() {
+            local name
+            local -a needed=()
+            for name in "$@"; do
+              if ! grep -Fxq -- "$name" <<< "$covered"; then
+                needed+=("$name")
+              fi
+            done
+            if (( ${#needed[@]} )); then node --test "${needed[@]}"; fi
+          }
           node --check lib/personal-coaching/client-context.mjs
           node --check lib/personal-coaching/questions.js
           node --check lib/personal-coaching/speech-text.js
@@ -182,7 +212,7 @@ jobs:
           done
           node --check lib/app/personal-coaching-catalog.js
           node --check lib/app/personal-coaching.js
-          node --test tests/coach-dialogue-skills.test.mjs
+          run_focused_tests tests/coach-dialogue-skills.test.mjs
           node --check lib/app/coaching-report-v2.js
           node --check lib/app/coaching-life-plan.js
           node --check lib/personal-coaching/session-protocol.mjs
@@ -190,13 +220,13 @@ jobs:
           node --conditions=react-server --test tests/new-year-dream-*.test.mjs
           node --test tests/my-coach-session-protocol.test.mjs tests/my-coach-durable-archive.test.mjs tests/my-coach-private-draft-resume.test.mjs tests/coach-profile-session-v3.test.mjs tests/coach-profile-archive-v3.test.mjs tests/coach-profile-draft-v3.test.mjs tests/coach-method-authority-core.test.mjs tests/coach-method-session-transport.test.mjs
           node --conditions=react-server --test tests/coach-profile-proof-v3.test.mjs tests/coaching-free-text-allowance.test.mjs
-          node --test tests/coaching-life-plan.test.mjs tests/coaching-report-save-intent.test.mjs tests/coaching-report-store.test.mjs tests/coaching-report-review.test.mjs tests/coaching-report-preview.test.mjs tests/coaching-report-source.test.mjs tests/coaching-report-v2.test.mjs
-          node --test tests/coach-emotion-video.test.mjs
+          run_focused_tests tests/coaching-life-plan.test.mjs tests/coaching-report-save-intent.test.mjs tests/coaching-report-store.test.mjs tests/coaching-report-review.test.mjs tests/coaching-report-preview.test.mjs tests/coaching-report-source.test.mjs tests/coaching-report-v2.test.mjs
+          run_focused_tests tests/coach-emotion-video.test.mjs
           node --test tests/coaching-quality-engine.test.mjs tests/coaching-live-voice.test.mjs tests/coaching-fish-tts.test.mjs tests/coaching-methodology.test.mjs tests/agent-director-owned-runtime.test.mjs tests/coaching-life-registry.test.mjs tests/coaching-wisdom-retrieval.test.mjs
           node --check lib/personal-coaching/traditions.js
           node --check lib/academy/coaching-audio-model.js
           node --check lib/academy/coaching-audio-store.js
-          node --test tests/coaching-overload-session.test.mjs tests/coaching-grow-20-measurement.test.mjs tests/coaching-feasibility.test.mjs tests/coaching-reconnect.test.mjs tests/coaching-one-screen-mobile.test.mjs tests/personal-coaching-client-context.test.mjs tests/personal-coaching-session.test.mjs tests/personal-coaching-voice.test.mjs tests/personal-coaching-model-selection.test.mjs tests/coaching-intelligence-p1.test.mjs tests/coaching-intelligence-offline.test.mjs tests/coaching-intelligence-state.test.mjs tests/coaching-author-audio.test.mjs tests/coaching-author-audio-synthetic.test.mjs tests/coaching-audio-my-materials.test.mjs tests/tradition-coaching-courses.test.mjs tests/tradition-coaching-completion.test.mjs tests/tradition-coaching-persistence.test.mjs tests/business-coaching-90-days.test.mjs tests/academy-discovery-hero.test.mjs tests/reports-development-program.test.mjs
+          run_focused_tests tests/coaching-overload-session.test.mjs tests/coaching-grow-20-measurement.test.mjs tests/coaching-feasibility.test.mjs tests/coaching-reconnect.test.mjs tests/coaching-one-screen-mobile.test.mjs tests/personal-coaching-client-context.test.mjs tests/personal-coaching-session.test.mjs tests/personal-coaching-voice.test.mjs tests/personal-coaching-model-selection.test.mjs tests/coaching-intelligence-p1.test.mjs tests/coaching-intelligence-offline.test.mjs tests/coaching-intelligence-state.test.mjs tests/coaching-author-audio.test.mjs tests/coaching-author-audio-synthetic.test.mjs tests/coaching-audio-my-materials.test.mjs tests/tradition-coaching-courses.test.mjs tests/tradition-coaching-completion.test.mjs tests/tradition-coaching-persistence.test.mjs tests/business-coaching-90-days.test.mjs tests/academy-discovery-hero.test.mjs tests/reports-development-program.test.mjs
       - name: Verify course relay, trusted clock and independent results
         run: |
           node scripts/clarity-scenario-release.mjs verify
