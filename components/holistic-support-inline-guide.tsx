@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Clock3, HandHeart, Play, Sparkles, X } from "lucide-react";
 import { goalSectorFocus, summarizeGoalSelection, type GoalSelection, type GoalSector } from "@/components/holistic-support-goal-filter";
-import { interpretSupportUtterance, parseSupportMinutes, chooseSupportFormat } from "@/lib/holistic-support/guide-dialogue.mjs";
+import { interpretSupportUtterance, parseSupportMinutes } from "@/lib/holistic-support/guide-dialogue.mjs";
 import { HolisticLanguageConversation } from "@/components/holistic-language-conversation";
 import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./holistic-support-inline-guide.module.css";
 
-type Focus = "energy" | "money" | "relationships" | "goals";
+type Focus = "energy" | "money" | "relationships" | "goals" | "stress";
 type CheckinArea = Exclude<Focus, "goals"> | "meaning";
 type Phase = "review" | "topic" | "test-invite" | "test-pick" | "test-return" | "reflection" | "practice-invite" | "time" | "media-pick" | "media-return" | "exercise" | "feedback" | "path-confirm" | "recommendations" | "safety";
 type Format = "meditation" | "tests" | "courses" | "consultation" | "healing" | "mandala";
@@ -19,12 +19,14 @@ type Video = { id: string; title: string; topics: string[]; sourceLanguage?: "en
 export type SupportGuideTest = { key: string; title: string; durationMinutes: number; questionCount: number | null; instrumentLocale: string; href: string };
 type Choice = "meditation" | "tests" | "pump" | "consultation" | "healing";
 
-const sectors: GoalSector[] = ["energy", "money", "love", "meaning"];
+const sectors: GoalSector[] = ["energy", "money", "love", "meaning", "stress"];
 const testJourney: Record<Focus, string> = {
-  energy: "energy", money: "business", relationships: "relationships", goals: "effectiveness",
+  energy: "energy", money: "business", relationships: "relationships", goals: "effectiveness", stress: "stress",
 };
 const videoThemes: Record<GoalSector, string[]> = {
   energy: ["energy", "health"], money: ["business"], love: ["love"], meaning: [],
+  // Related health/energy recordings only; no confirmed stress-specific public source.
+  stress: ["health", "energy"],
 };
 const formats: { id: Format; filter: string; choice?: Choice }[] = [
   { id: "meditation", filter: "meditation", choice: "meditation" },
@@ -38,8 +40,8 @@ const formats: { id: Format; filter: string; choice?: Choice }[] = [
 const copy = {
   en: {
     title: "Your personal guide", close: "Close guide", step: "Step",
-    areas: { energy: "Body & energy", money: "Money & work", love: "Relationships", goals: "Goals", meaning: "Confidence & harmony" },
-    ratings: { energy: "Body & energy", money: "Money", relationships: "Relationships", goals: "Goals", meaning: "Confidence" },
+    areas: { energy: "Body & energy", money: "Money & work", love: "Relationships", goals: "Goals", meaning: "Confidence & harmony", stress: "Anti-stress" },
+    ratings: { energy: "Body & energy", money: "Money", relationships: "Relationships", goals: "Goals", meaning: "Confidence", stress: "Calm & coping" },
     editedIntro: "You changed your self-rating for",
     noData: "You have not changed your ratings or filled in the goal filter yet. Which area matters most today?",
     filterIntro: "From your goal filter, your chosen focus is",
@@ -56,6 +58,7 @@ const copy = {
       love: ["More connection", "Better communication", "Boundaries"],
       goals: ["Focus", "Motivation", "A simple plan"],
       meaning: ["Manage stress", "Build confidence", "Find harmony and purpose"],
+      stress: ["Less pressure", "Feel grounded", "Build gentle pauses"],
     },
     otherNeed: "Describe it in your words", otherPlaceholder: "One short sentence",
     timeQuestion: "How much time do you have right now?", later: "Plan for later",
@@ -85,8 +88,8 @@ const copy = {
   },
   ru: {
     title: "Ваш проводник", close: "Закрыть проводника", step: "Шаг",
-    areas: { energy: "Тело и энергия", money: "Деньги и работа", love: "Отношения", goals: "Цели", meaning: "Уверенность и гармония" },
-    ratings: { energy: "Тело и энергия", money: "Деньги", relationships: "Отношения", goals: "Цели", meaning: "Уверенность" },
+    areas: { energy: "Тело и энергия", money: "Деньги и работа", love: "Отношения", goals: "Цели", meaning: "Уверенность и гармония", stress: "Антистресс" },
+    ratings: { energy: "Тело и энергия", money: "Деньги", relationships: "Отношения", goals: "Цели", meaning: "Уверенность", stress: "Спокойствие" },
     editedIntro: "Вы изменили показатель",
     noData: "Вы пока не изменяли оценки и не заполняли фильтр целей. Какая тема вам сейчас важнее?",
     filterIntro: "По заполненному фильтру целей вы выделили тему",
@@ -103,6 +106,7 @@ const copy = {
       love: ["Больше близости", "Общение", "Личные границы"],
       goals: ["Концентрация", "Мотивация", "Понятный план"],
       meaning: ["Справиться со стрессом", "Укрепить уверенность", "Найти гармонию и смысл"],
+      stress: ["Снизить нагрузку", "Вернуть опору", "Делать паузы"],
     },
     otherNeed: "Уточнить своими словами", otherPlaceholder: "Коротко опишите свой запрос",
     timeQuestion: "Сколько у вас времени сейчас?", later: "Позже",
@@ -132,8 +136,8 @@ const copy = {
   },
   es: {
     title: "Tu guía personal", close: "Cerrar guía", step: "Paso",
-    areas: { energy: "Cuerpo y energía", money: "Dinero y trabajo", love: "Relaciones", goals: "Objetivos", meaning: "Confianza y armonía" },
-    ratings: { energy: "Cuerpo y energía", money: "Dinero", relationships: "Relaciones", goals: "Objetivos", meaning: "Confianza" },
+    areas: { energy: "Cuerpo y energía", money: "Dinero y trabajo", love: "Relaciones", goals: "Objetivos", meaning: "Confianza y armonía", stress: "Antiestrés" },
+    ratings: { energy: "Cuerpo y energía", money: "Dinero", relationships: "Relaciones", goals: "Objetivos", meaning: "Confianza", stress: "Calma" },
     editedIntro: "Has cambiado tu puntuación de",
     noData: "Aún no has cambiado las puntuaciones ni completado el filtro de objetivos. ¿Qué tema es más importante hoy?",
     filterIntro: "Según tu filtro de objetivos, el tema elegido es",
@@ -150,6 +154,7 @@ const copy = {
       love: ["Más cercanía", "Comunicación", "Límites"],
       goals: ["Concentración", "Motivación", "Un plan simple"],
       meaning: ["Gestionar el estrés", "Ganar confianza", "Encontrar armonía y sentido"],
+      stress: ["Menos presión", "Sentirme más seguro", "Hacer pausas"],
     },
     otherNeed: "Explicar con mis palabras", otherPlaceholder: "Una frase breve",
     timeQuestion: "¿Cuánto tiempo tienes ahora?", later: "Más tarde",
@@ -216,6 +221,7 @@ const conversation = {
       love: ["Hard to talk about it", "Not enough connection", "Unclear expectations"],
       goals: ["Too many priorities", "I keep postponing", "I need a simple start"],
       meaning: ["Stress is overwhelming", "I doubt myself", "My goals feel unclear"],
+      stress: ["Feeling overloaded", "Hard to unwind", "Rest is not enough"],
     },
     skip: "Not sure yet", detailAck: "Thanks, I'll keep that in mind:",
     timeAck: "We can make the first step manageable.",
@@ -261,6 +267,7 @@ const conversation = {
       love: ["Сложно поговорить", "Мало близости", "Неясные ожидания"],
       goals: ["Слишком много задач", "Часто откладываю", "Трудно начать"],
       meaning: ["Стресс мешает жить", "Сомневаюсь в себе", "Неясны мои цели"],
+      stress: ["Слишком много нагрузки", "Трудно расслабиться", "Не успеваю восстановиться"],
     },
     skip: "Пока не знаю", detailAck: "Спасибо, учту:",
     timeAck: "Начнём с посильного шага.",
@@ -307,6 +314,7 @@ const conversation = {
       love: ["Cuesta hablarlo", "Falta de cercanía", "Expectativas confusas"],
       goals: ["Demasiadas prioridades", "Lo aplazo", "Me cuesta empezar"],
       meaning: ["El estrés me supera", "Dudo de mí", "Mis metas no están claras"],
+      stress: ["Demasiada presión", "Cuesta desconectar", "Me falta descanso"],
     },
     skip: "Aún no lo sé", detailAck: "Gracias, lo tendré en cuenta:",
     timeAck: "Empecemos con algo manejable.",
@@ -653,7 +661,7 @@ export function HolisticSupportInlineGuide({
       <span>{primaryVideo.title}</span><ArrowRight size={16} aria-hidden="true"/></button>
       : <button type="button" className={styles.serviceAction} onClick={()=>onVideo(null)}>{t.videoBrowse}</button>;
     if(kind==="courses")return <Link className={styles.primaryLink}
-      href={"/"+locale+(topic==="money"?"/explore/business":"/academy")} prefetch={false}>
+      href={"/"+locale+(topic==="money"?"/explore/business":topic==="stress"?"/courses/antistress":"/academy")} prefetch={false}>
       {journey.other}<ArrowRight size={17} aria-hidden="true"/></Link>;
     if(kind==="mandala")return <Link className={styles.primaryLink}
       href={"/"+locale+"/holistic-support/mandala"} prefetch={false}>

@@ -1270,3 +1270,8 @@
 .settingsPanel .videoExportSettings button[aria-pressed="true"]{background:#e4efe5;color:#125b40;border-color:#218065}
 .videoExportSettings small{display:block;color:#65756a;margin:8px 0 0;font-size:11px;line-height:1.4}
 .videoExportSettings [data-video-export-busy]{color:#99512b;font-size:12px}
+
+/* Independent fifth life rating. */
+.scaleIcon[data-tone="stress"]{color:#25879b;background:#dff3f4;}
+.scaleValue[data-tone="stress"]{background:#dff3f4;}
+.scaleRow[data-support-scale="stress"] input{accent-color:#168fa0;}
