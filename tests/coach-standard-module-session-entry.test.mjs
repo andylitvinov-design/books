@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {withExpressAnalysisLoadDeadline as run} from '../lib/coaching/express-analysis-load-deadline.mjs'
-import {STANDARD_SCENARIO_TOPICS,standardScenarioTopic,canAutoEnterStandardScenario} from '../lib/coaching/standard-scenario-public.mjs'
+import {STANDARD_SCENARIO_TOPICS,standardScenarioTopic,canAutoEnterStandardScenario,standardSessionVoiceFirst} from '../lib/coaching/standard-scenario-public.mjs'
 
 const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
 const host=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
@@ -125,7 +125,7 @@ test('a disclosed standard tap survives only its own fresh confirmation, never a
    const events=[]
    const intent={accountId:owner,personaId,courseSessionId:id,kind:'course',courseRunId:null,startVoice:true,
      autoEnterModule:true,standardVoiceTap:trusted,liveConsent:false}
-   const ctx={standardScenarioTopic,canAutoEnterStandardScenario,personaId,protocolOwnerRef:{current:owner},
+   const ctx={standardScenarioTopic,canAutoEnterStandardScenario,standardSessionVoiceFirst,conversationLang:"en",personaId,protocolOwnerRef:{current:owner},
      crypto:{randomUUID:()=> 'test-protocol'},COACH_ACQUAINTANCE_ID:'acquaintance',entryKindFor:()=> 'course',
      initialBusinessCourseId:null,clarityCourseDay:()=>false,clarityCourseId:()=>null,businessRunId:null,courseRunId:null,
      greetingIdentity:{status:'ready'},entryMemoryGrant:null,protocolOwnerReady:true,channelEntry:null,
@@ -147,15 +147,15 @@ test('a disclosed standard tap survives only its own fresh confirmation, never a
    runInNewContext(functions,ctx)
    ctx.acceptGreetingIntent(intent)
    await new Promise(resolve=>setImmediate(resolve))
-   if(kind==='none'||kind==='disabled'){
-    assert.deepEqual(events,trusted?['prime','confirm','voice','release']:['confirm','quiet'])
+   if((kind==='none'||kind==='disabled')&&trusted){
+    assert.deepEqual(events,['prime','confirm','voice','release'])
     continue
    }
    assert.deepEqual(events,trusted?['prime','release']:[])
    assert.equal(ctx.freshRecovery.status,'ready')
    events.length=0
    await ctx.confirmFreshSession('standard-voice',!trusted)
-   assert.deepEqual(events,trusted?['confirm','quiet']:['prime','confirm','voice','release'])
+   assert.deepEqual(events,trusted?[]:['prime','confirm','voice','release'])
   }
  }
 })

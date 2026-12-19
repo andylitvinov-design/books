@@ -30,12 +30,12 @@ test('native picker preserves current courses and the released Tarot entry in RU
 test('current title and confirmation are separate from selecting an option',()=>{
  assert.doesNotMatch(native,/AI COACH · LIVE DIALOGUE/)
  assert.match(native,/currentName=\{sessionName\} currentId=\{mini\?'express-relax':null\}/)
- const select=picker.slice(picker.indexOf('function select(row)'),picker.indexOf('function confirm()'))
+ const select=picker.slice(picker.indexOf('function select(row)'),picker.indexOf('function confirm(event)'))
  assert.match(select,/setTarget\(row\)/)
  assert.doesNotMatch(select,/onConfirm|stop\(/)
  const dismiss=picker.slice(picker.indexOf('function dismiss()'),picker.indexOf('function select(row)'))
  assert.doesNotMatch(dismiss,/onConfirm|stop\(/)
- assert.match(picker,/dismiss\(\)\s+onConfirm\(selected\)/)
+ assert.match(picker,/dismiss\(\)\s+onConfirm\(selected,event\)/)
 })
 test('confirmed switch retires only the current transport without completion, then saves before navigation',()=>{
  const request=native.slice(native.indexOf('function requestSessionTypeSwitch'),native.indexOf('async function chooseEndAction'))
