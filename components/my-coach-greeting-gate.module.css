@@ -800,3 +800,7 @@
 
 /* Only take the vertical gesture on the live portrait. The transcript can scroll normally. */
 .nativePracticePortrait[data-coach-swipe-transcript=true]{touch-action:pan-x pinch-zoom}
+
+/* Transcript navigation only: the private rating form stays on the portrait. */
+.nativeChatScreen .nativeChatRatingAction{flex:0 0 auto;min-width:52px;min-height:44px;padding:0 9px;border:1px solid #5b997a;border-radius:12px;background:#1d4938;color:#edfbf1;font:700 13px/1 system-ui;white-space:nowrap}
+.nativeChatScreen .nativeChatRatingAction:focus-visible,.nativePortraitRating:focus-visible{outline:2px solid #a4e8bf;outline-offset:2px}

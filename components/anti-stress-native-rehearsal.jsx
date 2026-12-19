@@ -2121,10 +2121,16 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   coachScene:phase==='speaking'?(active.current?.turnDirector?.activeScene()||selectCoachVisualScene({phase,text:coachText})):selectCoachVisualScene({phase,text:coachText}),turnKey:turns.filter(turn=>turn.role==='user').length})
  const chatCopy=({ru:{myCoach:'Мой коуч',voice:'К голосовому управлению',written:'Продолжить в чате',saveError:'Не удалось сохранить. Откройте протокол.'},en:{myCoach:'My Coach',voice:'Back to voice controls',written:'Continue in written chat',saveError:'Save not confirmed. Open the protocol.'},es:{myCoach:'Mi coach',voice:'Volver a los controles de voz',written:'Continuar en el chat escrito',saveError:'Guardado sin confirmar. Abre el protocolo.'}})[locale]||{myCoach:'My Coach',voice:'Back to voice controls',written:'Continue in written chat',saveError:'Save not confirmed. Open the protocol.'}
  const openNativeChat=()=>showNativeChat()
- const returnToPortrait=()=>{
+ const ratingReturnRef=useRef(null)
+ const returnToPortrait=focusRating=>{
   cancelAnimationFrame(chatFrame.current)
   setChatOpen(false)
-  chatFrame.current=requestAnimationFrame(()=>waveRef.current?.querySelector('[data-coach-dock-chat]')?.focus({preventScroll:true}))
+  chatFrame.current=requestAnimationFrame(()=>{
+   const wave=waveRef.current
+   const rating=focusRating===true?ratingReturnRef.current:null
+   const focusTarget=rating||wave?.querySelector('[data-coach-dock-chat]')
+   focusTarget?.focus({preventScroll:true})
+  })
  }
  const firstScreenHint=switchOpen&&!ongoing?'switch':
   !ongoing&&(unavailable||checkingWindow||waitSeconds>0||notice===safeError(t,'NATIVE_TOKEN_BUSY'))?'window':
@@ -2187,7 +2193,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      <button type="button" data-express-resume-restart disabled={ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'restart')}>{ru?'Начать заново':locale==='es'?'Empezar de nuevo':'Start over'}</button>
     </>}
    </section>}
-   {liveRating&&!chatOpen&&<div className={styles.nativePortraitRating}>{renderLiveRating('portrait',true)}</div>}
+   {liveRating&&!chatOpen&&<div className={styles.nativePortraitRating} ref={ratingReturnRef} data-native-rating-return-target tabIndex={-1}>{renderLiveRating('portrait',true)}</div>}
   </CoachCallPortrait>
    {chatOpen&&createPortal(<dialog ref={chatScreenRef} className={styles.nativeChatScreen} data-native-chat-screen aria-label={t.transcript}
    lang={locale} onCancel={event=>{event.preventDefault();event.stopPropagation();returnToPortrait()}}>
@@ -2195,7 +2201,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <button type="button" className={styles.nativeChatBack} data-native-chat-back onClick={returnToPortrait} aria-label={chatCopy.voice}><ArrowLeft size={22} aria-hidden="true"/></button>
     <span className={styles.nativeChatAvatar}><CoachChatPortrait key={personaId} coachId={personaId}/></span>
     <div><h2>{name}</h2><p>{chatCopy.myCoach}</p></div>
-    {running&&<span className={styles.nativeChatStatus}>{micMuted?controls.muted:listeningLabel}</span>}
+    {liveRating?<button type="button" className={styles.nativeChatRatingAction} data-native-chat-rate onClick={()=>returnToPortrait(true)}
+     aria-label={ru?'Открыть оценку напряжения от 0 до 10':locale==='es'?'Abrir valoración de tensión de 0 a 10':'Open the 0 to 10 tension rating'}>0–10</button>:
+     running&&<span className={styles.nativeChatStatus}>{micMuted?controls.muted:listeningLabel}</span>}
    </header>
   <div ref={chatBodyRef} className={styles.nativeChatBody} data-native-chat-scroll onScroll={event=>{
    const body=event.currentTarget
