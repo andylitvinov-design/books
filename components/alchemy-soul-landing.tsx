@@ -52,14 +52,14 @@ const copy = {
     steps: [
       { title: "Истоки реакции", text: "В системной расстановке исследуем, что запускает привычную эмоциональную реакцию. Затем спрашиваем, какое глубинное желание или потребность может стоять за ней. Это рабочие гипотезы, а не диагноз." },
       { title: "Субличность", text: "Обращаемся к ранней истории или к части себя, которая долго оставалась без внимания. Замечаем, что она переживает и чего ей сейчас не хватает." },
-      { title: "Поддержка", text: "С вашего согласия через образы или образную гипнотерапию знакомимся с этой частью. Можно зарисовать её образ и представить, какая поддержка ей нужна." },
+      { title: "Поддержка", text: "С вашего согласия через образы или образную гипнотерапию знакомимся с этой частью. Можно зарисовать её образ и представить, какая поддержка ей нужна. Образы не подтверждают скрытые события или достоверность воспоминаний." },
       { title: "Закрепление", text: "Если вам близок этот формат, используем сефиротическую мандалу как символическое напоминание о качествах, которые хочется развить и перенести в повседневную жизнь." },
       { title: "Преображение", text: "Пробуем новую реакцию: например, от закрытости к интересу, от интереса к более свободному самовыражению. По желанию можно обсудить гомеопатию как отдельную символическую практику, но не как лечение или доказанный способ изменить реакцию." },
     ],
     methodNote: "Ориентир для работы с одним запросом — около четырёх встреч. Это не обязательный курс и не гарантия результата: темп и инструменты выбираем вместе. Повторяющееся ощущение может стать поводом для самопознания, но само по себе не объясняет его причину.",
-    methodSafety: "Сессии не заменяют медицинскую помощь. Новое или внезапное сжатие в груди либо одышка требуют срочной медицинской оценки.",
+    methodSafety: "Сессии не заменяют медицинскую помощь. При боли или сдавлении в груди либо внезапной одышке не ждите консультации.",
     methodEvidence: "Что известно о гомеопатии",
-    methodUrgent: "Когда нужна срочная помощь",
+    methodUrgent: "Позвоните 911 в Канаде или по местному номеру экстренной помощи.",
     methodAnchor: "Посмотреть пять шагов",
     methodOverview: "Подробнее о пяти шагах",
 
@@ -142,14 +142,14 @@ const copy = {
     steps: [
       { title: "Origins of the response", text: "Through systemic constellations, we explore what may trigger a familiar emotional response. Then we ask what deeper wish or need might lie beneath it. These are working hypotheses, not a diagnosis." },
       { title: "An inner part of you", text: "We turn to an early story or a part of yourself that has long gone unnoticed. We make room for what that part feels and consider what it needs now." },
-      { title: "Support", text: "With your consent, we use guided imagery or hypnotherapy to connect with that part. You may sketch the image and imagine what kind of support it needs." },
+      { title: "Support", text: "With your consent, we use guided imagery or hypnotherapy to connect with that part. You may sketch the image and imagine what kind of support it needs. Imagery does not verify hidden events or the accuracy of memories." },
       { title: "Integration", text: "If it appeals to you, we use a Sephirotic mandala as a symbolic reminder of the qualities you want to strengthen and bring into everyday life." },
       { title: "Transformation", text: "We try a different response: for example, moving from withdrawal to curiosity, then toward expressing yourself more freely. If you wish, we can discuss homeopathy as a separate symbolic practice, not as a treatment or a proven way to change a response." },
     ],
     methodNote: "Around four sessions is a starting point for one concern, not a fixed course or a promise of results. We agree on the pace and methods together. A recurring sensation can prompt self-exploration, but it does not explain its own cause.",
-    methodSafety: "These sessions do not replace medical care. New or sudden chest pressure or shortness of breath needs urgent medical assessment.",
+    methodSafety: "These sessions do not replace medical care. If you have chest pain or pressure, or sudden shortness of breath, don’t wait for a session.",
     methodEvidence: "What the evidence says about homeopathy",
-    methodUrgent: "When to seek urgent help",
+    methodUrgent: "Call 911 in Canada or your local emergency number.",
     methodAnchor: "See the five steps",
     methodOverview: "Explore the five steps",
 
@@ -232,14 +232,14 @@ const copy = {
     steps: [
       { title: "Origen de la reacción", text: "Con constelaciones sistémicas exploramos qué puede activar una reacción emocional habitual. Después nos preguntamos qué deseo profundo o necesidad podría haber detrás. Son hipótesis, no un diagnóstico." },
       { title: "Una parte de ti", text: "Volvemos a una historia temprana o a una parte de ti que ha pasado mucho tiempo sin recibir atención. Escuchamos lo que siente y lo que necesita ahora." },
-      { title: "Apoyo", text: "Con tu consentimiento, usamos imágenes guiadas o hipnoterapia para conectar con esa parte. Puedes dibujar su imagen e imaginar qué apoyo necesita." },
+      { title: "Apoyo", text: "Con tu consentimiento, usamos imágenes guiadas o hipnoterapia para conectar con esa parte. Puedes dibujar su imagen e imaginar qué apoyo necesita. Las imágenes no confirman hechos ocultos ni la exactitud de los recuerdos." },
       { title: "Integración", text: "Si te interesa, usamos un mandala sefirótico como recordatorio simbólico de las cualidades que quieres fortalecer y aplicar en tu vida." },
       { title: "Transformación", text: "Ensayamos otra respuesta: por ejemplo, pasar del retraimiento a la curiosidad y de ahí a expresarte con más libertad. Si lo deseas, podemos hablar de la homeopatía como práctica simbólica aparte, no como tratamiento ni como un método probado para cambiar tu reacción." },
     ],
     methodNote: "Unas cuatro sesiones son un punto de partida para una consulta, no un programa fijo ni una garantía de resultados. Acordamos el ritmo y los métodos. Una sensación recurrente puede invitar a la reflexión, pero no revela por sí sola su causa.",
-    methodSafety: "Estas sesiones no sustituyen la atención médica. La opresión nueva o repentina en el pecho o la falta de aire requieren atención médica urgente.",
+    methodSafety: "Estas sesiones no sustituyen la atención médica. Si tienes dolor u opresión en el pecho o falta de aire repentina, no esperes a una consulta.",
     methodEvidence: "Qué dice la evidencia sobre la homeopatía",
-    methodUrgent: "Cuándo buscar ayuda urgente",
+    methodUrgent: "Llama al 911 en Canadá o al número local de emergencias.",
     methodAnchor: "Ver los cinco pasos",
     methodOverview: "Explorar los cinco pasos",
 
@@ -570,6 +570,9 @@ function AlchemyMethodSlides({locale,embedded=false}: {locale:AlchemyLocale;embe
               </li>
             ))}
           </ol>
+          <p className={styles.methodUrgent} data-alchemy-method-safety>{t.methodSafety}{" "}
+            <a href="https://www.heartandstroke.ca/heart-disease/emergency-signs/heart-attack-and-stroke">{t.methodUrgent}</a>
+          </p>
           <Link prefetch={false} className={styles.chapterAction} href={optionsHref}>{t.cta}<ArrowRight size={17} aria-hidden="true"/></Link>
           <details className={styles.chapterMore}>
             <summary>{t.methodOverview}</summary>
@@ -582,10 +585,8 @@ function AlchemyMethodSlides({locale,embedded=false}: {locale:AlchemyLocale;embe
               ))}
             </div>
             <p className={styles.methodNote}><ShieldCheck size={17} aria-hidden="true" />{t.methodNote}</p>
-            <aside className={styles.methodSafety} data-alchemy-method-safety>
-              <p>{t.methodSafety}</p>
+            <aside className={styles.methodSafety}>
               <a href="https://www.nccih.nih.gov/health/homeopathy">{t.methodEvidence}</a>
-              <a href="https://www.heartandstroke.ca/heart-disease/emergency-signs">{t.methodUrgent}</a>
             </aside>
           </details>
         </section>
