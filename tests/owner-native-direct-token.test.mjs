@@ -580,9 +580,11 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
  assert.ok(panel.includes('const liveRating=mini&&running?liveRelaxRatingWindow(spec,sampleProtocol,matchedStageId,assessment):null'))
  const liveRenderer=panel.slice(panel.indexOf('const renderLiveRating='),panel.indexOf('const renderChatTurn='))
  assert.match(liveRenderer,/liveRating\?<ExpressRelaxTension[^]*?beforeOpen=\{liveRating==='before'\} afterOpen=\{liveRating==='after'\} finished=\{false\}/)
- assert.match(panel,/attunedLiveRating&&!chatOpen&&[^\n]+renderLiveRating\('portrait',true\)/)
- assert.match(panel,/chatOpen&&attunedLiveRating&&renderLiveRating\('chat',true\)/)
- assert.match(panel.slice(transcriptStart),/liveRating&&!attunedLiveRating&&renderLiveRating\('legacy',false\)/)
+ const portraitOpen=panel.indexOf('<CoachCallPortrait')
+ const portraitClose=panel.indexOf('</CoachCallPortrait>')
+ assert.ok(portraitOpen>=0&&portraitClose>portraitOpen&&portraitClose<transcriptStart)
+ assert.match(panel.slice(portraitOpen,portraitClose),/liveRating&&!chatOpen&&[^\n]+renderLiveRating\('portrait',true\)/)
+ assert.doesNotMatch(panel.slice(portraitClose),/renderLiveRating\(/)
  const deepSpec={releaseId:DEEP_REST_RELEASE,coachId:'mira'}
  const guided={releaseId:GUIDED_IMMERSION_RELEASE,coachId:'mira',locale:'ru'}
  const shot={...guided,id:'window'}
