@@ -42,7 +42,7 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
  const programme=<section className={styles.program+' '+styles.v13Programme} id="assessment-v13-program" data-course-session-details aria-labelledby="assessment-v13-heading">
    <h2 id="assessment-v13-heading">{e.program}</h2><p className={styles.subtitle}>{compactCopy.sub}</p>
    {MODULES.map((group,index)=>{
-    return <details key={index} className={styles.v13Module} data-course-module={index+1} open={index===0}>
+    return <details key={index} className={styles.v13Module} data-course-module={index+1}>
      <summary className={styles.v13ModuleHead}>
       <img src={'/images/holistic-house/'+ART[index]} alt="" width={96} height={96} loading="lazy"/>
       <span><small>{d.module} {index+1} · {group.lessons.length} {lang==='ru'?'занятия':t.count}</small><strong>{group.title[lang]}</strong><span>{d.sub[index]}</span></span>

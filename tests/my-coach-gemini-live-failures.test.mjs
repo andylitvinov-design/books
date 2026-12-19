@@ -640,6 +640,7 @@ test('continued method registration waits for the same S00 authorization used by
 })
 
 test('Free Live capability discovery waits for owner and recovers a transient failure without switching an active session',async()=>{
+ const {readCoachEntryCapabilities}=await import('../lib/coaching/coach-entry-capability-budget.mjs')
  const source=load('components/my-coach-live-dialogue.jsx')
  const block=source.slice(source.indexOf('  // Read capabilities only after account bootstrap.'),source.indexOf('  useEffect(()=>{if(transcriptRef.current)'))
  assert.match(block,/\},\[protocolOwnerReady,greetingIdentityAttempt,engineAttempt\]\)/)
@@ -648,15 +649,14 @@ test('Free Live capability discovery waits for owner and recovers a transient fa
   let owner={current:'owner'}
   let resolveDone
   const done=new Promise(resolve=>{resolveDone=resolve})
-  class Controller{constructor(){this.signal={aborted:false}}abort(){this.signal.aborted=true}}
   const effect=block.replace('void check()','void check().finally(resolveDone)')
-  const invoke=new Function('useEffect','protocolOwnerReady','greetingIdentityAttempt','engineAttempt','protocolOwnerRef','engineManuallySelectedRef','protocolStartedRef','turnsRef','readGeminiEngineStatus','setGeminiCapabilities','setNativeOwnerStatus','setAuthRequired','setCoachEngine','setPlaybackNotice','clarityDay','lang','AbortController','setTimeout','clearTimeout','resolveDone',effect)
+  const invoke=new Function('useEffect','protocolOwnerReady','greetingIdentityAttempt','engineAttempt','protocolOwnerRef','engineManuallySelectedRef','protocolStartedRef','turnsRef','readGeminiEngineStatus','readCoachEntryCapabilities','setGeminiCapabilities','setNativeOwnerStatus','setAuthRequired','setCoachEngine','setPlaybackNotice','clarityDay','lang','AbortController','resolveDone',effect)
   let cleanup
   invoke(fn=>{cleanup=fn();if(!cleanup)resolveDone()},ready,0,0,owner,{current:manual},{current:started?'started':null},{current:turns},async()=>{
    calls++
    if(ownerChanged)owner.current='other'
    return results.shift()||{kind:'unavailable'}
-  },x=>capabilities.push(x),x=>nativeOwner.push(x),x=>auth.push(x),x=>selected.push(x),x=>notices.push(x),null,'en',Controller,()=>1,()=>{},resolveDone)
+  },readCoachEntryCapabilities,x=>capabilities.push(x),x=>nativeOwner.push(x),x=>auth.push(x),x=>selected.push(x),x=>notices.push(x),null,'en',AbortController,resolveDone)
   await done;cleanup?.()
   return {calls,selected,capabilities,auth,notices,nativeOwner}
  }
@@ -875,7 +875,8 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
 test('initial and manual voice checks time out even on a stalled body and do not admit late success',async()=>{
  const windowSource=load('lib/coaching/native-voice-window.mjs').replace(/^export /gm,'')
  const panel=load('components/anti-stress-native-rehearsal.jsx')
- const assignments=[...panel.matchAll(/readinessRef\.current=(Promise\.resolve\(nativeRelayClosing\?\.accountId===accountId\?nativeRelayClosing\.task:null\)\.then\(\(\)=>readNativeVoiceReadiness\(path,(check|abort)\.signal\)\))/g)]
+ const assignments=[...panel.matchAll(/readinessRef\.current=(readNativeVoiceAfterRelayClose\(\(\)=>readNativeVoiceReadiness\(path,(check|abort)\.signal\),nativeRelayClosing\?\.accountId===accountId\?nativeRelayClosing\.task:null,\2\.signal\))/g)]
+ const closeRead=runInNewContext(windowSource+'\nreadNativeVoiceAfterRelayClose')
  assert.equal(assignments.length,2)
  assert.deepEqual(assignments.map(match=>match[2]).sort(),['abort','check'])
  // Both readiness paths must wait only for the same account's bounded close,
@@ -889,6 +890,7 @@ test('initial and manual voice checks time out even on a stalled body and do not
    const checking=runInNewContext(expression,{
     nativeRelayClosing:closingAccount?{accountId:closingAccount,task}:null,
     accountId:'owner',path:'/voice',[signalName]:{signal},
+    readNativeVoiceAfterRelayClose:closeRead,
     readNativeVoiceReadiness:(path,forwarded)=>{seen.push([path,forwarded===signal]);return {available:true}}
    })
    await Promise.resolve()

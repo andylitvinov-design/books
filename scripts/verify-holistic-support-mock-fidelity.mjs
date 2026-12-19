@@ -40,7 +40,7 @@ for (const browserType of [chromium, webkit]) {
             body: JSON.stringify(qaSupportDirectoryResponse(locale, kind)) });
         });
         try {
-          const res = await page.goto(origin + "/" + locale + "/holistic-support/mobile",
+          const res = await page.goto(origin + "/" + locale + "/holistic-support/mobile?view=meditation",
             { waitUntil: "domcontentloaded", timeout: 75000 });
           assert.equal(res?.status(), 200, label + " status");
           const root = page.locator("[data-holistic-mobile-alternative]");
@@ -75,10 +75,10 @@ for (const browserType of [chromium, webkit]) {
           assert.equal(await mandalaAction.count(),1,label+" Video Mandala is the right-hand full-width green tab");
           assert.equal(await mandalaAction.getAttribute("href"),
             "/"+locale+"/holistic-support/mandala",label+" genuine existing video studio route");
-          assert.equal(await root.locator('[data-support-mobile-bottom-nav] a').nth(0).getAttribute("href"),
-            "/"+locale+"/holistic-support/mobile",label+" Home stays in the new Support UI");
-          assert.equal(await root.locator('[data-support-mobile-bottom-nav] a').nth(1).getAttribute("href"),
-            "/"+locale+"/practice",label+" Practice opens approved public guest showcase");
+          const dock=page.locator('[data-hh-unified-dock]:visible');
+          await dock.waitFor({state:"visible"});
+          assert.equal(await dock.locator('[data-unified-dock-item="practice"]').getAttribute("href"),
+            "/"+locale+"/shamanica",label+" the visible sitewide Practice tab opens its localized route");
           assert.equal(await root.locator('[aria-labelledby="mobile-assessment-title"] [data-support-goal-filter-trigger]').count(), 1,
             label + " goal filter beneath the self-ratings");
           assert.equal(await root.locator('[data-support-active-focus]').count(), 1,
@@ -88,7 +88,7 @@ for (const browserType of [chromium, webkit]) {
           assert.equal(await root.locator('[aria-labelledby="mobile-assessment-title"] [data-support-detailed-analysis]').count(), 0,
             label + " no extra Tests CTA in check-in");
           assert.equal(await root.locator('[data-support-video]').count(), 4, label + " visible video cards");
-          assert.equal(await root.locator('[data-support-mobile-bottom-nav]').count(), 1, label + " dock");
+          assert.equal(await dock.count(), 1, label + " one visible sitewide dock");
           // These two locally bundled original-mock visuals must actually load.
           await page.waitForFunction(() => {
             const images = [...document.querySelectorAll(
@@ -129,7 +129,6 @@ for (const browserType of [chromium, webkit]) {
               hero:measure('[data-support-player]'),
               tabs:measure('[data-support-mode], [data-support-filter]'),
               videos:measure('[data-support-video]'),
-              footer:measure('[data-support-mobile-bottom-nav]'),
             };
           });
           const allowedMargin=3;
@@ -501,7 +500,10 @@ for (const browserType of [chromium, webkit]) {
           // Owner-approved shopping mock: verify actual category navigation,
           // three selectors and the existing quote dialog at all iPhone sizes.
           const categories=talisman.locator("[data-support-talisman-category]");
-          assert.equal(await categories.count(),6,label+" six scrollable intentions");
+          assert.deepEqual(await categories.evaluateAll(items =>
+            items.map(item => item.getAttribute("data-support-talisman-category"))),
+            ["energy", "money", "relationships", "goals", "stress", "balance", "calm"],
+            label+" seven scrollable intentions in the approved order");
           const labels=await talisman.evaluate(el=>{
             const cards=Array.from(el.querySelectorAll('[data-support-talisman-category]')).slice(0,4);
             const arrow=el.querySelector('[data-support-talisman-categories-next]');
@@ -544,7 +546,7 @@ for (const browserType of [chromium, webkit]) {
           const expand=talisman.locator('[aria-controls="talisman-category-options"]');
           await expand.click();
           assert.equal(await expand.getAttribute("aria-expanded"),"true",
-            label+" All categories expands six choices without adding a catalogue");
+            label+" All categories expands the existing choices without adding a catalogue");
           await expand.click();
           assert.equal(await expand.getAttribute("aria-expanded"),"false",
             label+" compact carousel returns after expanding");
@@ -665,8 +667,21 @@ for (const browserType of [chromium, webkit]) {
           await root.locator('[data-support-tool="meditation"]').click();
           await root.locator('[data-support-tool="pump"]').click();
           await root.locator('[data-support-player]').waitFor({state:"visible",timeout:8000});
-          assert.equal(await root.locator('[data-support-profile-hero]').count(),0,
-            label+" Courses must not show diagnostic profiles");
+          const courseProfiles=root.locator('details[data-learning-goal-picker]');
+          assert.equal(await courseProfiles.getAttribute("open"),null,
+            label+" Courses keeps optional diagnostic profiles collapsed on entry");
+          assert.equal(await courseProfiles.locator('[data-support-profile-hero]:visible').count(),0,
+            label+" Courses does not display diagnostic profiles by default");
+          const courseProfilesToggle=courseProfiles.locator(':scope > summary');
+          await courseProfilesToggle.click();
+          await courseProfiles.locator('[data-support-profile-hero]').waitFor({state:"visible"});
+          assert.deepEqual(await courseProfiles.locator('[data-support-profile]').evaluateAll(items =>
+            items.map(item => item.getAttribute("data-support-profile"))),
+            ["energy", "money", "love", "meaning", "stress"],label+" the optional picker exposes all five profiles");
+          await courseProfiles.locator('[data-support-profile="stress"]').click();
+          assert.equal(await courseProfiles.locator('[data-support-stress-course]').getAttribute("href"),
+            "/"+locale+"/courses/antistress",label+" the Anti-stress profile links to the existing localized course");
+          await courseProfilesToggle.click();
           assert.ok(await root.locator('[data-support-video]').count()>0,
             label+" original video lessons are reachable");
           if(locale==="ru") {
@@ -693,7 +708,7 @@ for (const browserType of [chromium, webkit]) {
                 label+" changing original channel never auto-plays");
             }
           }
-          const academyHrefs=await root.locator('[data-support-courses-panel] a')
+          const academyHrefs=await root.locator('[data-support-courses-panel] a:visible')
             .evaluateAll(links => links.map(a => a.getAttribute("href")));
           // Academy's two canonical links remain, while optional published
           // Maya/Egyptian/Greek course links may increase the total.
@@ -705,6 +720,8 @@ for (const browserType of [chromium, webkit]) {
             label+" additional published course links stay in localized Academy: "+JSON.stringify(academyHrefs));
           assert.equal(await root.locator('[data-support-player] iframe').count(),0,
             label+" changing category never autoplays");
+          await root.locator('[data-support-study-return]').click();
+          await root.locator('[data-support-tool="meditation"][aria-pressed="true"]').waitFor({state:"visible"});
           await root.locator('[data-support-tool="healing"]').click();
           const healing=root.locator('[data-support-healing-panel] [data-support-master-viewer]');
           await healing.waitFor({state:"visible",timeout:8000});
@@ -794,8 +811,7 @@ for (const browserType of [chromium, webkit]) {
           await tab("filter").click();
           const reikiFilter=healing.locator('[data-support-reiki-filter]');
           await reikiFilter.waitFor({state:"visible"});
-          const navPosition=await root.locator('[data-support-mobile-bottom-nav]')
-            .evaluate(element => getComputedStyle(element).position);
+          const navPosition=await dock.evaluate(element => getComputedStyle(element).position);
           assert.equal(navPosition, "fixed",
             label+" the mobile bottom dock stays anchored to the viewport");
           // Scroll the real final Reiki action as a visitor would. Prove that
@@ -803,10 +819,9 @@ for (const browserType of [chromium, webkit]) {
           // artificially static just to satisfy an obsolete geometry oracle.
           const finalReikiAction=reikiFilter.locator('[data-support-reiki-apply]');
           await finalReikiAction.scrollIntoViewIfNeeded();
-          const clearance=await page.evaluate(() => {
+          const clearance=await dock.evaluate(dockElement => {
             const button=document.querySelector('[data-support-reiki-filter] [data-support-reiki-apply]');
-            const dock=document.querySelector('[data-support-mobile-bottom-nav]');
-            const action=button?.getBoundingClientRect(),nav=dock?.getBoundingClientRect();
+            const action=button?.getBoundingClientRect(),nav=dockElement.getBoundingClientRect();
             return { actionBottom:action?.bottom, dockTop:nav?.top,
               actionWidth:action?.width, viewportHeight:innerHeight };
           });
@@ -967,8 +982,9 @@ for (const browserType of [chromium, webkit]) {
           await root.locator('[data-support-tool="tests"]').click();
           const testsPanel=root.locator('[data-support-tests-panel]');
           await testsPanel.waitFor({state:"visible",timeout:8000});
-          assert.equal(await testsPanel.locator('[data-support-profile]').count(),4,
-            label+" four self-assessment profiles shown in Tests");
+          assert.deepEqual(await testsPanel.locator('[data-support-profile]').evaluateAll(items =>
+            items.map(item => item.getAttribute("data-support-profile"))),
+            ["energy", "money", "love", "meaning", "stress"],label+" five self-assessment profiles shown in Tests");
           assert.equal(await root.locator('[data-support-player]').count(),0,
             label+" course player not shown in Tests");
           const moneyProfile=testsPanel.locator('[data-support-profile="money"]');

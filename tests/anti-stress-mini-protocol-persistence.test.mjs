@@ -427,7 +427,7 @@ for(const locale of ['ru','en']){
  const runtime=presentation(legacy,null,personaId)
  assert.equal(runtime.releaseId,editions.FRESH_EXPRESS_SCENARIO_RELEASE)
  assert.equal(runtime.protocolSessionId,'express_relax_caesar')
- assert.equal(runtime.voicePlan.durationSeconds,300)
+ assert.equal(runtime.voicePlan.durationSeconds,480)
  const attunedScope={sessionId:id,attemptId:'caesar-fresh',revision:1,releaseId:runtime.releaseId,coachId:personaId,locale,readinessVerified:true}
  const capture=protocol.createNativeRehearsalCapture(id,runtime,{attunedScope})
  assert.ok(capture.startCue().realtimeInput.text.includes(runtime.fields[0].question))

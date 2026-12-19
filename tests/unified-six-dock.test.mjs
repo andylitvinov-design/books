@@ -299,7 +299,7 @@ test("Video Mandala uses a compact, public mobile header and Reiki filters canno
  assert.match(studioCss,/\.quickBrandBar/);
  const brand=read("components/holistic-house-brand.tsx");
  assert.match(brand,/href=\{href\}/);
- assert.match(brand,/locale === "en" \? "\/" : `\/\$\{locale\}`/);
+ assert.match(brand,/const href = `\/\$\{locale\}\/my-coach`;/);
  for(const translated of ["Видео-мандала","Vídeo mandala","Video mandala"])
   assert.ok(studio.includes(translated),translated);
  assert.doesNotMatch(supportCss,/\.page:has\(\[data-support-reiki-central\]\[data-active-tab="filter"\]\) \.bottomNav\s*\{/);

@@ -6,7 +6,7 @@ import Link from "next/link";
 import AcademyVideoProgress from "@/components/app/academy-video-progress";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import {
-  ArrowRight, BarChart3, BookOpen, Camera, ChevronDown, ChevronRight, Filter,
+  ArrowLeft, ArrowRight, BarChart3, BookOpen, Camera, ChevronDown, ChevronRight, Filter,
   Coins, Compass, Flower2, HandHeart, Heart, Home, Leaf, Play, RotateCcw,
   Settings2, ShieldCheck, Sparkles, TestTubeDiagonal, MessageCircle, UserRound, Wind, X, Zap,
 } from "lucide-react";
@@ -978,7 +978,13 @@ export function HolisticSupportMobile({ locale, videos, courses = [], learningIt
           </section>
         </div>
 
-        {choice === "pump" ? <HolisticStudyJourney locale={locale} learningItems={learningItems} /> :
+        {choice === "pump" ? <>
+          <button type="button" className={styles.studyReturn} data-support-study-return
+            onClick={() => changeChoice("meditation")}>
+            <ArrowLeft size={16} aria-hidden="true" />{t.options.meditation}
+          </button>
+          <HolisticStudyJourney locale={locale} learningItems={learningItems} />
+        </> :
           <HolisticUnifiedPath locale={locale} activeChoice={choice}
             suggestedFocus={goalSelection && focus !== "stress" ? focus : null} />}
 

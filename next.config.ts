@@ -204,11 +204,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // Owner-approved entry: reuse the existing localized My Coach page.
-      // Redirect before rendering the retired Home (including legacy full=1).
-      { source: "/", has: [{ type: "query", key: "lang", value: "ru" }], destination: "/ru/my-coach", permanent: false },
-      { source: "/", has: [{ type: "query", key: "lang", value: "es" }], destination: "/es/my-coach", permanent: false },
-      { source: "/", destination: "/en/my-coach", permanent: false },
+      // The locale aliases lead directly to the corresponding My Coach page.
       { source: "/en", has: [{ type: "query", key: "lang", value: "ru" }], destination: "/ru/my-coach", permanent: false },
       { source: "/en", has: [{ type: "query", key: "lang", value: "es" }], destination: "/es/my-coach", permanent: false },
       { source: "/en", destination: "/en/my-coach", permanent: false },

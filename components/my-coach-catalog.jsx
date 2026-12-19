@@ -599,7 +599,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         coachId={selected.id==='mira'?null:selected.id} onJoin={chooseCourse} preferencesBusy={preferencesBusy}/>}
       {directoryMode !== 'human' && (
         <div className={heroStyles.benefitTiles}>
-          <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
+          <Link href={'/' + lang + '/holistic-support/mobile'} prefetch={false}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
           <a href="#all-coaches" onClick={openFeed}><Sparkles size={27} aria-hidden="true" /><strong>{hw.hint}</strong></a>
           <MyCoachExpressStart locale={lang} className="" href={coachPresentationHref(selectedHref,presentationFormat)}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
         </div>
@@ -912,13 +912,13 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
         </div>
         <p className={styles.humanNote}>{h.note}</p>
-        <Link className={styles.humanMore} href={'/' + lang + '/masters'}>{h.more}<ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link className={styles.humanMore} href={'/' + lang + '/masters'} prefetch={false}>{h.more}<ArrowRight size={16} aria-hidden="true" /></Link>
       </section>}
 
       </>}
       <nav className={styles.secondaryNav} aria-label={t.change}>
-        <Link href={'/' + lang + '/coaching'}><BookOpen size={17} aria-hidden="true" /> {t.back}</Link>
-        <Link href={'/' + lang + '/masters'}><Users size={17} aria-hidden="true" /> {t.human}</Link>
+        <Link href={'/' + lang + '/coaching'} prefetch={false}><BookOpen size={17} aria-hidden="true" /> {t.back}</Link>
+        <Link href={'/' + lang + '/masters'} prefetch={false}><Users size={17} aria-hidden="true" /> {t.human}</Link>
       </nav>
     </div>
   </main>

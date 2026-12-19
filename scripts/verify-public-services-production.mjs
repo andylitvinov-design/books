@@ -1,3 +1,4 @@
+import { EGYPTIAN_GOAL_PROGRAM } from "../lib/egyptian-goal-program.mjs";
 import { assertAlchemyPaymentsExpanded } from './helpers/alchemy-payment-disclosure-verifier.mjs';
 import { assertMessengerOnlyCapture } from './helpers/messenger-only-contract.mjs';
 import { captureAlchemyPanelOverflow } from './helpers/alchemy-panel-overflow-diagnostics.mjs';
@@ -690,8 +691,8 @@ try {
       await expect(formatTabs.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","advanced");
       await expect(dashboard).toHaveAttribute("data-alchemy-track","about");
-      await expect(trackTabs.locator("button strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
-      await expect(trackTabs.locator('[data-alchemy-track-tab="about"]')).toHaveAttribute("aria-pressed","true");
+      await expect(trackTabs.locator("[data-alchemy-track-tab] strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
+      await expect(trackTabs.locator('[data-alchemy-track-tab="about"]')).toHaveAttribute("aria-current","page");
       await expect(programs.locator('[data-author-approach="alchemy"]')).toBeVisible();
       await expect(programs.locator("[data-goal-program-landing] [data-author-approach]")).toHaveCount(0);
       assert.ok(await programs.locator('[data-author-approach="alchemy"]').evaluate(el=>el.previousElementSibling?.hasAttribute("data-goal-program-landing")));
@@ -709,8 +710,11 @@ try {
       };
       const selectAlchemyTrack = async (id) => {
         const tab = trackTabs.locator('[data-alchemy-track-tab="'+id+'"]');
+        const target = "/" + locale + "/services" + (id==="about"?"":"?track="+id);
+        await expect(tab).toHaveAttribute("href",target);
         await tab.click();
-        await expect(tab).toHaveAttribute("aria-pressed","true");
+        await expect(page).toHaveURL(origin+target);
+        await expect(tab).toHaveAttribute("aria-current","page");
         await expect(dashboard).toHaveAttribute("data-alchemy-track",id);
       };
       const assertAlchemySessions = async (track, sessions) => {
@@ -1040,14 +1044,44 @@ try {
         await expect(screens).toHaveCount(8);
         await expect(business.locator("[data-goal-step],[data-goal-compact-session]")).toHaveCount(0);
         await expect(overview.locator("[data-goal-session-channel]")).toHaveCount(tradition==="talisman"?0:8);
-        await expect(overview.locator("[data-goal-channel-description]")).toHaveCount(tradition==="talisman"?0:8);
+        const egyptian = tradition === "egyptian" ? EGYPTIAN_GOAL_PROGRAM[locale] : null;
+        await expect(overview.locator("[data-goal-channel-description]")).toHaveCount(tradition==="greek"?8:0);
+        if (egyptian) {
+          const phases=overview.locator("[data-egyptian-goal-phase]");
+          await expect(phases).toHaveCount(2);
+          for(const [i,phase] of egyptian.phases.entries()) {
+            await expect(phases.nth(i)).toHaveText(phase);
+            await expect(phases.nth(i)).toBeVisible();
+          }
+          await expect(overview.locator("[data-egyptian-goal-session-support]")).toHaveCount(8);
+          const pdf=overview.locator("[data-egyptian-program-downloads]");
+          await expect(pdf).toBeVisible();
+          await expect(pdf.getByRole("link")).toHaveCount(2);
+          for(const lang of ["ru","en"]) {
+            const link=pdf.locator('a[hreflang="'+lang+'"]');
+            await expect(link).toHaveAttribute("href","/reports/egyptian-goal-program/"+lang+".pdf");
+            await expect(link).toHaveAttribute("download","egyptian-coaching-program-"+lang+".pdf");
+          }
+        }
         await expect(overview.locator("[data-goal-session-support]")).toHaveCount(tradition==="talisman"?8:0);
         for(let n=1;n<=8;n++){
           const screen=overview.locator('[data-program-session="'+n+'"]');
           await expect(screen).toBeVisible();
           await expect(screen.locator("h2")).not.toBeEmpty();
-          await expect(screen.locator("ul li")).toHaveCount(3);
-          const photoIds=tradition==="greek"?[["hermes"],["dionysus-eros","pan"],["ares","artemis"],["athena"],["demeter"],["poseidon"],["zeus"],["apollo","aphrodite"]]:tradition==="egyptian"?[["isis"],["osiris"],["min","tefnut"],["maat"],["hathor"],["amun-ra"],["horus"],["thoth"]]:null;
+          if (egyptian) {
+            const [title,outcome,description,bonuses]=egyptian.rows[n-1];
+            await expect(screen.locator("h2")).toHaveText(title);
+            await expect(screen.getByText(description,{exact:true})).toBeVisible();
+            await expect(screen.getByText(outcome,{exact:true})).toBeVisible();
+            const support=screen.locator('[data-egyptian-goal-session-support="'+n+'"]');
+            await expect(support).toBeVisible();
+            await expect(support.locator("h3")).toHaveText(egyptian.channels[n-1]);
+            await expect(support.locator("li")).toHaveCount(bonuses.length);
+            for(const [i,bonus] of bonuses.entries()) await expect(support.locator("li").nth(i)).toContainText(bonus);
+          } else {
+            await expect(screen.locator("ul li")).toHaveCount(3);
+          }
+          const photoIds=tradition==="greek"?[["hermes"],["dionysus-eros","pan"],["ares","artemis"],["athena"],["demeter"],["poseidon"],["zeus"],["apollo","aphrodite"]]:tradition==="egyptian"?[["isis"],["min","tefnut"],["osiris"],["maat"],["hathor"],["amun-ra"],["horus"],["thoth"]]:null;
           if(photoIds){
             await screen.scrollIntoViewIfNeeded();
             const images=screen.locator("[data-goal-channel-photo]");
@@ -1215,7 +1249,7 @@ try {
     const programScreen=quiz.locator("[data-support-program-screen]");
     await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(0);
     await expect(programScreen.locator("[data-goal-format-tabs] [data-goal-format-tab] strong")).toHaveText(resourcesTabsCopy[locale].primary);
-    await expect(programScreen.locator("[data-alchemy-track-tabs] button strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
+    await expect(programScreen.locator("[data-alchemy-track-tabs] [data-alchemy-track-tab] strong")).toHaveText(resourcesTabsCopy[locale].alchemy);
     await expect(programScreen.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
     await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);
     await page.evaluate(()=>window.scrollTo(0,0));
