@@ -19,7 +19,7 @@ const make=(coachId='mira',locale='ru',format='depth')=>{
   cap.observe({outputTranscription:{text,finished:true},turnComplete:true},++tick);
   if(audio&&drain)cap.playbackEnd();
  };
- const say=(text,{mic=true,final=true}={})=>cap.observe({inputTranscription:{text,finished:final},turnComplete:true},++tick,{humanSpeech:mic});
+ const say=(text,{mic=true,final=true,markerless=false,turnComplete=true}={})=>cap.observe({inputTranscription:{text,...(markerless?{}:{finished:final})},turnComplete},++tick,{humanSpeech:mic});
  const opening=i=>[s.opening[i].lead,s.opening[i].question].filter(Boolean).join(' ');
  const rate=(value,skip=false)=>{
   const assessment=cap.assessmentCheckpoint();
@@ -222,3 +222,34 @@ test('a paraphrased method lead does not freeze stage two, and its answer never 
  deliver(opening(2));assert.ok(say('ну давай'))
  assert.equal(cap.currentCheckpoint(),'practice_focus')
 })
+
+function setupPermission(locale='ru',delivery='complete'){
+ const session=make('mira',locale,'express');
+ const {cap,deliver,say,opening}=session;
+ deliver(opening(0));say(locale==='ru'?'немного напряжён':'a little tense');
+ deliver(opening(1));say(locale==='ru'?'да':'yes');
+ assert.equal(cap.currentCheckpoint(),'practice_permission');
+ if(delivery!=='none')deliver(opening(2),{audio:delivery!=='silent',drain:delivery!=='undrained'});
+ return session;
+}
+for(const phrase of ['ну давай','Ну, давай!','ну давайте.'])test('settled markerless permission: '+phrase,()=>{
+ const {cap,say}=setupPermission();say(phrase,{markerless:true});
+ assert.equal(cap.currentCheckpoint(),'practice_focus');
+ assert.equal(cap.snapshot().rows.filter(row=>row.fieldId==='practice_permission').length,1);
+ assert.equal(cap.canPractice(),false);
+});
+for(const [label,phrase,options,delivery] of [
+ ['partial','ну давай',{finished:false}],['unfinished turn','ну давай',{turnComplete:false}],['no mic','ну давай',{mic:false}],
+ ['no invitation','ну давай',{},'none'],['silent question','ну давай',{},'silent'],['undrained audio','ну давай',{},'undrained'],
+ ['question','Ну, давай?',{}],['quoted response','«Ну давай»',{}],['qualified response','Ну давай, хотя я не уверен',{}],
+ ['rating','7',{}],['explicit refusal','нет',{finished:true}]
+])test('permission does not infer consent from '+label,()=>{
+ const {cap,say}=setupPermission('ru',delivery);say(phrase,{markerless:options.finished===undefined,...options,final:options.finished});
+ assert.equal(cap.snapshot().rows.some(row=>row.fieldId==='practice_permission'),false);
+ assert.equal(cap.canPractice(),false);
+});
+test('existing English explicit invitation response still advances only to the choice',()=>{
+ const {cap,say}=setupPermission('en');say("Let's do it",{markerless:true});
+ assert.equal(cap.currentCheckpoint(),'practice_focus');
+ assert.equal(cap.canPractice(),false);
+});
