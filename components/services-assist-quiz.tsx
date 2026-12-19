@@ -1012,18 +1012,18 @@ export function SupportBrandBar({ locale, destination = "services", extraSupport
   );
 }
 
-function SupportProgramScreen({ locale, initialResource, artifactContent, artifactVideoMode }: { locale: PublicLocale; initialResource?: 'talismans'|'artifacts'|'therapy'; artifactContent?: import('react').ReactNode; artifactVideoMode?: boolean }) {
+function SupportProgramScreen({ locale, initialResource, initialAlchemyTrack, artifactContent, artifactVideoMode }: { locale: PublicLocale; initialResource?: 'talismans'|'artifacts'|'therapy'; initialAlchemyTrack?: string; artifactContent?: import('react').ReactNode; artifactVideoMode?: boolean }) {
   return (
     <section id="support-programs" className={styles.programScreen} data-support-program-screen
       aria-label={locale==="ru"?"Программы поддержки":locale==="es"?"Programas de apoyo":"Support programs"}>
-      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} initialResource={initialResource} artifactContent={artifactContent} artifactVideoMode={artifactVideoMode} />
+      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} initialResource={initialResource} initialAlchemyTrack={initialAlchemyTrack} artifactContent={artifactContent} artifactVideoMode={artifactVideoMode} />
     </section>
   );
 }
 
-export function ServicesSupportPrograms({ locale, initialResource, artifactContent, artifactVideoMode }: { locale: PublicLocale; initialResource?: 'talismans'|'artifacts'|'therapy'; artifactContent?: import('react').ReactNode; artifactVideoMode?: boolean }) {
+export function ServicesSupportPrograms({ locale, initialResource, initialAlchemyTrack, artifactContent, artifactVideoMode }: { locale: PublicLocale; initialResource?: 'talismans'|'artifacts'|'therapy'; initialAlchemyTrack?: string; artifactContent?: import('react').ReactNode; artifactVideoMode?: boolean }) {
   return <div className={styles.root + " " + styles.programRoot} data-support-programs lang={locale}>
     <SupportBrandBar locale={locale} />
-    <SupportProgramScreen locale={locale} initialResource={initialResource} artifactContent={artifactContent} artifactVideoMode={artifactVideoMode} />
+    <SupportProgramScreen locale={locale} initialResource={initialResource} initialAlchemyTrack={initialAlchemyTrack} artifactContent={artifactContent} artifactVideoMode={artifactVideoMode} />
   </div>;
 }

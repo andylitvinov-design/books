@@ -74,7 +74,8 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   const ru=spec.locale==='ru', title=ru?'Измерьте напряжение':'Rate your tension'
   return <section className={styles.liveTensionCard} data-relax-first-screen-rating={when} aria-label={title}>
    <strong>{title} · {t[when]}</strong>
-   <small>{ru?'0 — нет напряжения, 10 — максимальное.':'0 means no tension; 10 means maximum.'}</small>
+   <small>{ru?'0 — нет напряжения, 10 — максимальное. Выберите цифру или пропустите.':'0 means no tension; 10 means maximum. Select a number or skip.'}</small>
+   {attuned&&<small>{hasLocalVoice?(ru?'Голосом: сначала нажмите «Сказать число».':'To speak a number, tap Say a number first.'):(ru?'Голосовой ответ в этой оценке недоступен на устройстве.':'Speaking a number is unavailable on this device for this rating.')}</small>}
    <div className={styles.liveTensionChoices} role="group" aria-label={title}>
     {Array.from({length:11},(_,n)=><button key={n} type="button" aria-label={n+'/10'} aria-pressed={state.tension[when]===n} disabled={!ratingReady||navigationBusy||!validTensionTopic(selectedTopic)} onClick={()=>submit(when,n)}>{n}</button>)}
    </div>

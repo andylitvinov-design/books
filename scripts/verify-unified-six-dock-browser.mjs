@@ -794,11 +794,14 @@ try{
  await expect(resources.locator("[data-potential-program]")).toHaveCount(1);
  await expect(resources.locator("[data-business-pro-part]")).toHaveCount(0);
  const tracks=resources.locator("[data-alchemy-track-tabs]");
- await expect(tracks.locator("button strong")).toHaveText(["О методе","Здоровье","Душа","Цели"]);
+ await expect(tracks.locator("[data-alchemy-track-tab] strong")).toHaveText(["О методе","Здоровье","Душа","Цели"]);
  for(const [track,sessions] of [["wu-xing",[1,2]],["personality",[3,4]],["goal",[5,6,7,8]]]){
    const tab=tracks.locator('[data-alchemy-track-tab="'+track+'"]');
+   const target="/ru/services?track="+track;
+   await expect(tab).toHaveAttribute("href",target);
    await tab.click();
-   await expect(tab).toHaveAttribute("aria-pressed","true");
+   await expect(page).toHaveURL(origin+target);
+   await expect(tab).toHaveAttribute("aria-current","page");
    await expect(resources.locator("[data-business-pro-slide]")).toHaveCount(sessions.length);
    await expect(resources.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(sessions.length);
    await expect(resources.locator("[data-business-pro-outcome]")).toHaveCount(sessions.length);
@@ -858,8 +861,8 @@ try{
  const studioIdentity=videoHeader.locator('[data-hh-site-brand="ru"]');
  assert.equal((await studioIdentity.innerText()).replace(/\s+/g," ").trim(),"Holistic House ВИДЕОСТУДИЯ",
    "Video has the current clickable Holistic House studio identity");
- assert.equal(await studioIdentity.getAttribute("href"),"/ru",
-   "the studio brand must return to the localized homepage");
+ assert.equal(await studioIdentity.getAttribute("href"),"/ru/my-coach",
+   "the studio brand must link directly to the localized My Coach homepage");
  assert.equal(await videoHeader.locator('[class*="quickBrandMobileTitle"]').isVisible(),false,
    "the retired alternate mobile title stays hidden to avoid double heading");
  assert.equal(await page.locator("[data-mandala-legacy-header]:visible").count(),0,
