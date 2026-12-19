@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {usableSmartStartPlayback} from '../lib/coaching/smart-start-playback-grant.mjs'
 const base=new URL('../lib/coaching/',import.meta.url).href
 const {smartStartCatalog}=await import(base+'smart-start-guide.mjs')
 const {standardScenarioTopic,DREAMS_PROGRAM}=await import(base+'standard-scenario-public.mjs')
@@ -30,7 +31,7 @@ for(const lang of ['ru','en']) for(const coach of ['mira','merlin','caesar']) {
     assert.ok(choice,'existing catalog '+id)
     const effects=[];const scope={key:'s'}
     const context={lang,personaId:coach,resumeBusy:false,smartStartAllowed:true,smartStartScope:scope,smartStartKey:'s',smartStartVisit:{current:scope},entryPending:false,entryRecoveryVisible:false,gate:{busy:false},chosen:{current:false},switching:{current:false},relaxBusy:false,accountSaving:true,accountId:'fixture',resumeLookupReady:true,resumeError:false,
-     smartStartChoices:[choice],standardVoicePracticeEntry:api.standardVoicePracticeEntry,
+     smartStartChoices:[choice],standardVoicePracticeEntry:api.standardVoicePracticeEntry,usableSmartStartPlayback,
      dismissSmartStart:()=>effects.push('closed'),router:{push:href=>effects.push(href)},onStart:()=>assert.fail('do not create a text-only session')}
     const f=runInNewContext(body+'\nnavigateSmartStart',context)
     assert.equal(f(choice.id,id,false),false)
