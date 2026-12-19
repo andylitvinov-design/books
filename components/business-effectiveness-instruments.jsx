@@ -21,7 +21,7 @@ export function BusinessEffectivenessInstruments({locale,scope}){
    {additional.map(x=>{const href=employeeTestHref(x.key,locale);const accountHref=href?null:russianCbiAccountCatalogHref(x.key,locale);return <article key={x.key} className={styles.result} data-be-method={x.key} data-be-method-mode={x.mode}>
     <h3>{x.title}</h3>{x.items&&<p>{x.items} {t.items}</p>}
     {x.key==='cbi-client'&&<p>{t.client}</p>}
-    {href?<a className="hh-design-primary-action" href={href} target="_blank" rel="noopener noreferrer">{t.available} ↗</a>:accountHref?<a className="hh-design-primary-action" href={accountHref} data-be-cbi-account-route>Проверить доступ в кабинете</a>:<p>{x.sourceReviewedWording?t.sourceES:t.held}</p>}
+    {href?<a className="hh-design-primary-action" href={href} target="_blank" rel="noopener noreferrer">{t.available} ↗</a>:accountHref?<><p>Если русская версия недоступна, в каталоге может отображаться английская.</p><a className="hh-design-primary-action" href={accountHref} data-be-cbi-account-route>Проверить доступ в кабинете</a></>:<p>{x.sourceReviewedWording?t.sourceES:t.held}</p>}
     <a className={styles.secondary} href={x.source} target="_blank" rel="noopener noreferrer">{t.source}</a>
     {href&&<small>{CBI_ATTRIBUTION}</small>}
    </article>})}
