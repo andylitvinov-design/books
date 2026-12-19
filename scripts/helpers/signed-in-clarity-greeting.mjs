@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {expect} from '@playwright/test'
 import {resolveClarityDialogueRelease} from '../../lib/coaching/clarity-scenario-releases.mjs'
 import {clarityReleaseScenario} from '../../lib/coaching/clarity-scenario-releases-content.mjs'
-import {expressRelaxCatalogIds} from '../../lib/coaching/express-relax-catalog.mjs'
+import {expressRelaxCatalogDurationSeconds,expressRelaxCatalogIds} from '../../lib/coaching/express-relax-catalog.mjs'
 import {ACQUAINTANCE_TEXT_POLICY_VERSION} from '../../lib/coaching/coach-acquaintance.mjs'
 
 // Real HTMLAudioElement playback without a network archive dependency in isolated CI.
@@ -171,23 +171,43 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const nativeHeader=coachPage.locator('[data-my-coach-live-dialogue] > header')
   await expect(nativeHeader).toBeHidden()
   await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
+  // The visible session switcher is the portrait's top trigger. The separate
+  // lesson select still tracks day 1 (verified above), but can have no box.
+  const nativePickerTrigger=nativeHero.locator('[data-native-session-type-trigger]')
+  await expect(nativePickerTrigger).toBeVisible()
+  await expect(nativePickerTrigger).toBeEnabled()
+  await nativePickerTrigger.click()
+  await expect(nativePickerTrigger).toHaveAttribute('aria-expanded','true')
+  await expect(nativeHero.locator('[data-native-session-type-option]').first()).toBeVisible()
+  await nativePickerTrigger.press('Escape')
+  await expect(nativePickerTrigger).toHaveAttribute('aria-expanded','false')
   const originalViewport=coachPage.viewportSize()
   if(originalViewport){
    for(const width of [320,354,390,430]){
     await coachPage.setViewportSize({width,height:844})
+    // Preserve every original bound. Return per-invariant evidence so a
+    // failing runner distinguishes viewport, dock, picker and tap targets.
     await expect.poll(async()=>nativeHero.evaluate(hero=>{
-     const b=hero.getBoundingClientRect(),dock=hero.querySelector('[data-coach-call-dock]').getBoundingClientRect()
-     const shell=hero.closest('[data-my-coach-live-dialogue]').getBoundingClientRect()
-     const picker=hero.parentElement.querySelector('select').getBoundingClientRect()
+     const dimensions=(item)=>item.getBoundingClientRect().toJSON()
+     const b=dimensions(hero),dock=dimensions(hero.querySelector('[data-coach-call-dock]'))
+     const shell=dimensions(hero.closest('[data-my-coach-live-dialogue]'))
+     const picker=dimensions(hero.querySelector('[data-native-session-type-trigger]'))
+     const lessonSelect=dimensions(hero.parentElement.querySelector('select'))
      const view=window.visualViewport?.height||window.innerHeight
-     return Math.abs(b.left-shell.left)<=2&&Math.abs(b.width-shell.width)<=2&&
-       b.height>=view-8&&dock.bottom<=b.bottom-5&&dock.top>=b.top&&
-       dock.left>=b.left&&dock.right<=b.right&&picker.top>=b.bottom&&
-       [...hero.querySelectorAll('button')].every(button=>{
-        const rect=button.getBoundingClientRect()
-        return rect.width>=43&&rect.height>=43&&rect.left>=b.left&&rect.right<=b.right
-       })
-    }),{timeout:5000,message:'native dialogue fills viewport, controls fit and picker follows portrait at '+width}).toBe(true)
+     const failed=[]
+     if(Math.abs(b.left-shell.left)>2||Math.abs(b.width-shell.width)>2)failed.push({check:'full-bleed',hero:b,shell})
+     if(b.height<view-8)failed.push({check:'viewport-height',height:b.height,view})
+     if(dock.bottom>b.bottom-5||dock.top<b.top||dock.left<b.left||dock.right>b.right)failed.push({check:'dock-bounds',dock,hero:b})
+     if(picker.width<43||picker.height<43||picker.left<b.left||picker.right>b.right||picker.top<b.top||picker.bottom>dock.top)
+      failed.push({check:'visible-picker-bounds',picker,hero:b,dock})
+     if(lessonSelect.width>0&&lessonSelect.height>0&&lessonSelect.top<b.bottom)
+      failed.push({check:'visible-lesson-select-after-portrait',pickerTop:lessonSelect.top,heroBottom:b.bottom})
+     ;[...hero.querySelectorAll('button')].forEach((button,index)=>{
+      const rect=dimensions(button)
+      if(rect.width<43||rect.height<43||rect.left<b.left||rect.right>b.right)failed.push({check:'tap-target',buttonIndex:index,rect})
+     })
+     return failed
+    }),{timeout:5000,message:'native dialogue fills viewport with its visible switcher and controls at '+width}).toEqual([])
    }
    await coachPage.setViewportSize(originalViewport)
   }
@@ -239,10 +259,11 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(relax).toBeEnabled()
   await expect(session).toBeEnabled()
   await expect(meet).toHaveAccessibleName(/Meet me/)
-  await expect(relax).toHaveAccessibleName(/Relax chat.*5 min/)
+  const activeRelaxSeconds=expressRelaxCatalogDurationSeconds('en')
+  await expect(relax).toHaveAccessibleName('Relax chat '+activeRelaxSeconds/60+' min')
   await expect(session).toHaveAccessibleName(/Coaching session.*20 min/)
   await expect(meet).toHaveAttribute('data-coach-greeting-action-seconds','180')
-  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds','300')
+  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds',String(activeRelaxSeconds))
   await expect(session).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
   // The actual allowlisted owner now receives the native entry for all three
   // greeting actions. Isolated CI has no eligible provider configuration.
@@ -259,13 +280,17 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expectPendingProtocolChecks(rehearsal)
    // Provider denial keeps the restored native call UI idle and provisional.
    // No verified course, automatic text fallback, or example save on denial.
-   const progress=rehearsal.locator('[data-native-session-progress]')
+   const chatScreen=rehearsal.locator('[data-native-chat-screen]')
+   await expect(chatScreen).toHaveAttribute('hidden','')
+   await rehearsal.locator('[data-coach-dock-chat]').click()
+   await expect(chatScreen).toBeVisible()
+   const progress=chatScreen.locator('[data-native-session-progress]')
    await expect(progress).toBeVisible()
    await expect(progress).toHaveAttribute('data-coach-stage-source',program==='anti-stress'?'native-relax-observed':'native-example-provisional')
    await expect(progress).toHaveAttribute('data-coach-stage-index','1')
    const minutes=progress.locator('[data-coach-minute-ruler]')
    await expect(minutes).toHaveAttribute('aria-valuenow','0')
-   await expect(minutes).toHaveAttribute('aria-valuemax',program==='clarity'?'20':program==='anti-stress'?'5':'3')
+   await expect(minutes).toHaveAttribute('aria-valuemax',program==='clarity'?'20':program==='anti-stress'?String(activeRelaxSeconds/60):'3')
    await expect(minutes.locator('[data-elapsed="true"]')).toHaveCount(0)
    const toggle=progress.locator('button[aria-controls="native-live-protocol"]')
    await expect(toggle).toBeVisible()
@@ -340,6 +365,8 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await toggle.click()
    await expect(protocol).toBeHidden()
    await expect(minutes).toBeVisible()
+   await chatScreen.locator('header > button').first().click()
+   await expect(chatScreen).toBeHidden()
    await expect(rehearsal.locator('[data-coach-microphone-icon]')).toBeDisabled()
    await expect(coachPage.locator('[data-coach-progress-accordion]:not([data-native-session-progress]),[data-coach-fresh-s00],[data-coach-mini-live]')).toHaveCount(0)
    assert.equal(coachPage.url(),originalUrl)
