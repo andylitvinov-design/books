@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {attunedRestScenario} from '../lib/coaching/express-relax-attuned-depth.mjs';
+import {attunedRestScenario,resolveAttunedRestPlan} from '../lib/coaching/express-relax-attuned-depth.mjs';
 import {nativeAttunedRelaxProtocolFields,nativeAttunedRelaxCaptureInstruction} from '../lib/coaching/native-relax-attuned-capture.mjs';
 import {createNativeRelaxRuntimeCapture} from '../lib/coaching/native-relax-capture-runtime.mjs';
 import {submitAttunedRating} from '../lib/coaching/express-relax-private-rating.mjs';
@@ -252,4 +252,48 @@ test('existing English explicit invitation response still advances only to the c
  const {cap,say}=setupPermission('en');say("Let's do it",{markerless:true});
  assert.equal(cap.currentCheckpoint(),'practice_focus');
  assert.equal(cap.canPractice(),false);
+});
+
+function arriveAtMidpoint(locale='ru'){
+ const {cap,s,scope,deliver,say,opening,rate}=make('mira',locale,'express');
+ const choice=s.choices[0];
+ const answers=[locale==='ru'?'немного напряжён':'a little tense',locale==='ru'?'да':'yes',locale==='ru'?'ну давай':'yes please',choice.label];
+ answers.forEach((reply,i)=>{deliver(opening(i));assert.ok(say(reply))});
+ deliver(opening(4));assert.ok(rate(null,true));assert.equal(cap.canPractice(),true);cap.takeContinuation();
+ const rows=s.opening.map(({id:fieldId},i)=>({...scope,fieldId,sequence:i+1,verified:true,source:i===4?'private-ui':'human',finalHumanTurn:i!==4,finalInput:i===4,outcome:['answered','aligned','accepted',choice.id==='rest'?'rest':'selected','skipped'][i],...(i===2?{explicitConsent:true}:i===3?{explicitFocus:true,focusId:choice.id}:{})}));
+ const plan=resolveAttunedRestPlan(scope,rows,[]);
+ let now=0;const p=cap.practicePacer;
+ for(let i=0;i<plan.checkIn.afterBeat;i++){
+  const beat=plan.beats[i];
+  const cue=p.nextCue(now,now/1000,s.timing.durationSeconds-now/1000);
+  assert.ok(cue?.realtimeInput.text.endsWith(beat.text),'beat '+(i+1));
+  p.noteAudio();p.playbackStart(now+1);now+=Math.ceil(beat.text.split(/\s+/).length*60000/plan.timing.planningWpm)+1;
+  p.observe({outputTranscription:{text:beat.text,finished:true},turnComplete:true},now,now/1000,s.timing.durationSeconds-now/1000);
+  p.playbackEnd(now);
+  assert.equal(p.nextCue(now+beat.quietAfterMs-1,(now+beat.quietAfterMs-1)/1000,s.timing.durationSeconds-(now+beat.quietAfterMs-1)/1000),null);
+  now+=beat.quietAfterMs;
+ }
+ const next=()=>p.nextCue(now,now/1000,s.timing.durationSeconds-now/1000);
+ assert.ok(next()?.realtimeInput.text.includes(s.checkIn.question));
+ assert.equal(next(),null);
+ return {cap,s,plan,next,deliver};
+}
+for(const [locale,value] of [['ru','продолжим'],['ru','продолжай'],['en','continue']])test('second half resumes after completed markerless '+value,()=>{
+ const {cap,s,deliver,next,plan}=arriveAtMidpoint(locale);
+ deliver(s.checkIn.question);
+ cap.observe({inputTranscription:{text:value},turnComplete:true},60000,{humanSpeech:true});
+ assert.equal(cap.practiceCheckIn(),'continued');
+ assert.ok(next()?.realtimeInput.text.endsWith(plan.beats[plan.checkIn.afterBeat].text));
+});
+for(const [label,packet,mic,played] of [
+ ['interim',{text:'продолжим',finished:false},true,true],
+ ['unheard question',{text:'продолжим'},true,false],
+ ['no microphone',{text:'продолжим'},false,true],
+ ['uncertainty',{text:'продолжим?'},true,true],
+ ['mixed',{text:'продолжим, если можно, не уверен'},true,true]
+])test('cannot advance midpoint with '+label,()=>{
+ const {cap,s,deliver,next}=arriveAtMidpoint();
+ if(played)deliver(s.checkIn.question);
+ cap.observe({inputTranscription:packet,turnComplete:true},60000,{humanSpeech:mic});
+ assert.notEqual(cap.practiceCheckIn(),'continued');assert.equal(next(),null);
 });
