@@ -1137,6 +1137,25 @@ async function exercise(engine, browserType, width) {
           await traverseHistory('back', '/en/services', 'public-video', 'main[data-support-programs-only]');
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await waitForDocument();
+          if (engine === 'webkit' && readiness === 'rapid-history') {
+            // Back already reached the Services URL, but it may still be
+            // rendered by the outgoing router while its mandatory document
+            // replacement is pending. Do not issue the next native Back on
+            // that document. This does not wait for Next hydration.
+            await expect.poll(async () => {
+              try {
+                return await cspPage.evaluate(target =>
+                  location.href === target &&
+                  document.readyState !== 'loading' &&
+                  document.body?.dataset.cspClass === 'public-video' &&
+                  window.__hhOwnsHistoryEntry?.() === true,
+                  origin + '/en/services');
+              } catch (error) {
+                if (/Execution context was destroyed, most likely because of a navigation/.test(String(error?.message))) return false;
+                throw error;
+              }
+            }, { timeout: 20000, message: 'WebKit must finish owning the restored Services entry before the next Back' }).toBe(true);
+          }
           historyPhase = 'back-to-public-home';
           await traverseHistory('back', '/en/my-coach', 'coach-practice-media', 'main[data-my-coach-catalog]');
           await assertCspPublicHome(cspPage);

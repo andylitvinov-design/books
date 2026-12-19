@@ -541,6 +541,8 @@
  background:radial-gradient(ellipse at 94% 24%,#a77b3740,transparent 19%),radial-gradient(ellipse at 0% 43%,#52724830,transparent 28%),linear-gradient(155deg,#0b2e23,#05241b 55%,#061a14);
 }
 .nativeChatScreen[hidden]{display:none}
+/* Keep the voice renderer mounted, but only the portaled chat may receive input. */
+:global(body):has(>.nativeChatScreen[data-native-chat-screen]) .nativeRehearsal[data-native-immersive-call]{visibility:hidden;pointer-events:none}
 .nativeChatBody{flex:1 1 0;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
 .nativeChatHeader{flex:none;display:flex;align-items:center;gap:10px;min-width:0;min-height:52px}
 .nativeChatHeader>div{min-width:0;flex:1}
