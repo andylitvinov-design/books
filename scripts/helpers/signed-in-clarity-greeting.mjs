@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {expect} from '@playwright/test'
 import {resolveClarityDialogueRelease} from '../../lib/coaching/clarity-scenario-releases.mjs'
 import {clarityReleaseScenario} from '../../lib/coaching/clarity-scenario-releases-content.mjs'
-import {expressRelaxCatalogIds} from '../../lib/coaching/express-relax-catalog.mjs'
+import {expressRelaxCatalogDurationSeconds,expressRelaxCatalogIds} from '../../lib/coaching/express-relax-catalog.mjs'
 import {ACQUAINTANCE_TEXT_POLICY_VERSION} from '../../lib/coaching/coach-acquaintance.mjs'
 
 // Real HTMLAudioElement playback without a network archive dependency in isolated CI.
@@ -259,10 +259,11 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(relax).toBeEnabled()
   await expect(session).toBeEnabled()
   await expect(meet).toHaveAccessibleName(/Meet me/)
-  await expect(relax).toHaveAccessibleName(/Relax chat.*5 min/)
+  const activeRelaxSeconds=expressRelaxCatalogDurationSeconds('en')
+  await expect(relax).toHaveAccessibleName('Relax chat '+activeRelaxSeconds/60+' min')
   await expect(session).toHaveAccessibleName(/Coaching session.*20 min/)
   await expect(meet).toHaveAttribute('data-coach-greeting-action-seconds','180')
-  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds','300')
+  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds',String(activeRelaxSeconds))
   await expect(session).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
   // The actual allowlisted owner now receives the native entry for all three
   // greeting actions. Isolated CI has no eligible provider configuration.
