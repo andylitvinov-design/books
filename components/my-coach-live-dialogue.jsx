@@ -101,7 +101,7 @@ import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach
 import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCourseFocusLabel,coachCourseScenarioFirst,COACH_PROGRAM_GROUPS} from '@/lib/coaching/coach-course-journey.mjs'
 import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {primeStandardVoiceOutput} from '@/lib/coaching/standard-voice-gesture.mjs'
-import {STANDARD_SCENARIO_SECONDS,canAutoEnterStandardScenario,standardScenarioInteraction,standardScenarioTopic} from '@/lib/coaching/standard-scenario-public.mjs'
+import {STANDARD_SCENARIO_SECONDS,canAutoEnterStandardScenario,standardSessionVoiceFirst,standardScenarioInteraction,standardScenarioTopic} from '@/lib/coaching/standard-scenario-public.mjs'
 import {coachChannelHref,introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {writtenChatSendScope,writtenChatSendIntent,writtenChatSendDecision} from '@/lib/coaching/written-chat-send-intent.mjs'
 import {chatPersonalizationPayload} from '@/lib/coaching/coach-chat-personalization.mjs'
@@ -685,6 +685,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [coachQualityError,setCoachQualityError]=useState(false)
   const [replayBlocked,setReplayBlocked]=useState(false)
   const [playbackNotice,setPlaybackNotice]=useState('')
+  const [standardHandoffFailed,setStandardHandoffFailed]=useState(false)
+  useEffect(()=>{
+    if(voiceState.phase==='listening'||voiceState.phase==='speaking')setStandardHandoffFailed(false)
+  },[voiceState.phase])
   const pending=useRef(null),composerRef=useRef(null),transcriptRef=useRef(null)
   const entryChatOptionsRef=useRef(null),entryChatInputRef=useRef(null),writtenSendRef=useRef(null)
   const [greetingIdentity,setGreetingIdentity]=useState({status:'loading',name:''})
@@ -1806,16 +1810,17 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // the original tap. Read only that committed scope, including a bound release.
   useLayoutEffect(()=>{
     startFreshVoiceRef.current=(id,liveConsent,output)=>{
-      if(!greetingAccepted||id!==selectedCourseId||restoredDraft||privateTextOnly||courseGateRequired||
+      const entryBlocked=!greetingAccepted||id!==selectedCourseId||restoredDraft||privateTextOnly||courseGateRequired||
         courseUnavailable||gateConflict||nameCorrectionRef.current||busy||paused||coachProfileOpen||
-        replaying||document.visibilityState==='hidden')return
+        replaying||document.visibilityState==='hidden'
       if(output||standardModule){
-        if(output&&standardModuleVoiceAdmitted&&standardVoiceOffer&&liveVoiceReady&&liveConsent){
+        const started=!entryBlocked&&Boolean(output)&&standardModuleVoiceAdmitted&&standardVoiceOffer&&liveVoiceReady&&liveConsent&&
           speechRef.current?.startStandardSession?.(output,{owner:protocolOwnerRef.current,personaId,
-            locale:conversationLang,courseSessionId:id,protocolId:protocolIdRef.current})
-        }
-        return
+            locale:conversationLang,courseSessionId:id,protocolId:protocolIdRef.current})===true
+        if(output&&greetingAccepted&&id===selectedCourseId)setStandardHandoffFailed(!started)
+        return started
       }
+      if(entryBlocked)return false
       if(liveConsent&&liveVoiceReady&&speechRef.current?.startSession?.()===true)return
       const openingLine=coachSessionOpeningLine(personaId,conversationLang,'',openingScope)
       replayCoachReply(openingLine,{freshOpening:true})
@@ -3764,7 +3769,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     })():directRecovery.current.prepare(scope)
     request.then(async preview=>{
       if(freshRecoveryAttempt.current!==attempt||protocolOwnerRef.current!==owner||!draftMountedRef.current)return
-      if(!native&&canAutoEnterStandardScenario(id,intent,preview)&&!options.privateProfile&&!businessRunId&&!courseRunId&&nativeRecoveryReady()){
+      if(!native&&canAutoEnterStandardScenario(id,intent,preview,{locale:conversationLang,voiceOutputReady:Boolean(output)})&&!options.privateProfile&&!businessRunId&&!courseRunId&&nativeRecoveryReady()){
         setFreshRecovery({...attempt,status:'confirming',preview})
         await directRecovery.current.confirm(scope)
         if(freshRecoveryAttempt.current!==attempt||protocolOwnerRef.current!==owner||!draftMountedRef.current)return
@@ -3810,8 +3815,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     }
     const saved=!prepared.freshOrdinary&&!prepared.freshModule&&resumeList?.owner===prepared.owner?resumeList.items.find(item=>item.courseSessionId===prepared.id&&canResumeWithSelectedCoach(item)):null
     if(saved){await restorePrivateDraft(saved);return}
-    const output=trustedVoiceStart===true&&recoveryMode==='standard-voice'&&prepared.intent?.kind==='course'?
-      prepareStandardOutput(prepared.id,prepared.owner,prepared.scope):null
+    const voiceFirst=standardSessionVoiceFirst(prepared.id,conversationLang)
+    const startVoice=trustedVoiceStart===true&&recoveryMode==='standard-voice'&&prepared.intent?.kind==='course'
+    // For a voice-first course, an implicit or stale event cannot commit a
+    // silent session. An explicit text choice remains a separate action.
+    if(voiceFirst&&!startVoice&&recoveryMode!=='standard-text')return
+    const output=startVoice?prepareStandardOutput(prepared.id,prepared.owner,prepared.scope):null
+    if(voiceFirst&&startVoice&&!output){
+      setFreshRecovery({...prepared,status:'error',standardVoiceUnavailable:true})
+      return
+    }
     freshRecoveryAttempt.current=prepared
     setFreshRecovery({...prepared,status:'confirming'})
     try{
@@ -4126,9 +4139,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
                   (conversationLang==='ru'?'Начать голосом':'Start voice session')}
               </button>
             </>}
-            <button type="button" onClick={()=>void confirmFreshSession()}>{standardVoiceOffer&&standardScenarioTopic(freshRecovery.id)?
-              (conversationLang==='ru'?'Открыть без микрофона':'Open without microphone'):(['unavailable','disabled'].includes(freshRecovery.preview.kind)?
-              {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>
+            {standardSessionVoiceFirst(freshRecovery.id,conversationLang)?<>
+              {!standardVoiceOffer&&<><p role="status">{standardEntryVoiceUnavailable}</p>
+                <button type="button" onClick={()=>setEngineAttempt(attempt=>attempt+1)}>{lang==='ru'?'Проверить голосовой канал':'Check live voice again'}</button></>}
+              <details data-coach-standard-explicit-text><summary>{lang==='ru'?'Другой способ':'Other ways to continue'}</summary>
+                <button type="button" onClick={()=>void confirmFreshSession('standard-text')}>{lang==='ru'?'Открыть без микрофона':'Open without microphone'}</button>
+              </details>
+            </>:<button type="button" onClick={()=>void confirmFreshSession()}>{(['unavailable','disabled'].includes(freshRecovery.preview.kind)?
+              {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>}
           </>}
           {freshRecovery.status==='error'&&<div role="alert">
             <p>{freshRecovery.standardVoiceUnavailable?standardEntryVoiceUnavailable:freshRecovery.textConsentRequired?<>{({ru:'Для знакомства в чате нужно разрешить сохранение разговора в личном кабинете.',en:'This introduction requires permission to save the chat in your private account.',es:'Para esta presentación necesitas permitir que se guarde el chat en tu cuenta privada.'})[lang]} <Link href={'/'+lang+'/app/profile'}>{ui.profile}</Link></>:freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
@@ -4547,6 +4565,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             {showCaptions&&portraitCaption&&<span>{portraitCaption.slice(-160)}</span>}
             {standardModuleVoiceAdmitted&&!geminiLiveConsent&&voiceState.phase==='idle'&&<span id="hh-coach-voice-play-notice">{standardModuleConsentNotice}</span>}
             {standardModuleVoiceUnavailable&&<span role="status" data-coach-standard-voice-status>{moduleVoiceNotice}</span>}
+            {standardHandoffFailed&&standardModuleVoiceAdmitted&&voiceState.phase==='idle'&&
+              <span role="status" data-coach-standard-retry>{({ru:'Голос не запустился. Нажмите кнопку запуска аудио, чтобы повторить.',en:'Voice did not start. Tap the audio start button to retry.',es:'No se inició la voz. Pulsa el botón de audio para reintentar.'})[conversationLang]}</span>}
             <div>
               {greetingAccepted&&standardModule&&selectedCourseProtocol&&!courseUnavailable&&!gateConflict&&<button type="button" data-coach-standard-open-protocol onClick={()=>{
                   setViewExpanded(false)
