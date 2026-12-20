@@ -44,7 +44,10 @@ test('interaction-only modules are split without changing first-screen controls'
  const src=await readFile(new URL('../components/my-coach-express-start.jsx',import.meta.url),'utf8');
  const catalog=await readFile(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8');
  assert.match(src,/dynamic\(\(\)=>import\('.\/reiki-join-dialog'\)[\s\S]*\{open&&<ReikiJoinDialog/);
- assert.match(src,/<button type="button"[\s\S]*data-my-coach-mira-talk/);
+ const primary=src.split('\n').find(line=>line.includes('data-my-coach-mira-talk>'));
+ assert.match(primary??'',/<a\b[^\n]*href=\{target\} onClick=\{start\}[^\n]*data-my-coach-mira-talk>/);
+ assert.match(src,/if\(event.defaultPrevented\|\|event.button!==0\|\|event.metaKey\|\|event.ctrlKey\|\|event.shiftKey\|\|event.altKey\)return/);
+ assert.match(src,/event.preventDefault\(\)\s+if\(!busy\)void begin\(\{href:target\}\)/);
  assert.match(catalog,/dynamic\(\(\) => import\('.\/my-coach-communication-style'\)/);
 });
 
