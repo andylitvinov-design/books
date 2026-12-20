@@ -133,7 +133,7 @@ test('a disclosed standard tap survives only its own fresh confirmation, never a
      resumeList:{owner,items:[]},draftRecovery:null,draftMountedRef:{current:true},resumeInFlight:{current:false},
      standardVoiceOffer:true,resolveEntry:()=>({scenarioVersion:'v1'}),setTrainingPreview(){},
      setFreshRecovery:value=>{ctx.freshRecovery=value},
-     prepareStandardOutput:()=>{events.push('prime');return {cancel:()=>events.push('release')}},
+     prepareStandardOutput:()=>{events.push('prime');return {isAvailable:()=>true,cancel:()=>events.push('release')}},
      directRecovery:{current:{prepare:async()=>({kind,hasPreviousProtocol:kind==='topic'}),
        confirm:async()=>events.push('confirm'),template:()=>({sessionId:id})}},
      setGreetingIdentity(){},setAllowOpeningPrior(){},setEntryMemoryGrant(){},setStagedMemory(){},setContextPaused(){},

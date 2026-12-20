@@ -3777,16 +3777,21 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     })():directRecovery.current.prepare(scope)
     request.then(async preview=>{
       if(freshRecoveryAttempt.current!==attempt||protocolOwnerRef.current!==owner||!draftMountedRef.current)return
-      if(!native&&canAutoEnterStandardScenario(id,intent,preview,{locale:conversationLang,voiceOutputReady:Boolean(output)})&&!options.privateProfile&&!businessRunId&&!courseRunId&&nativeRecoveryReady()){
+      if(!native&&canAutoEnterStandardScenario(id,intent,preview,{locale:conversationLang,voiceOutputReady:output?.isAvailable()===true})&&!options.privateProfile&&!businessRunId&&!courseRunId&&nativeRecoveryReady()){
         setFreshRecovery({...attempt,status:'confirming',preview})
         await directRecovery.current.confirm(scope)
         if(freshRecoveryAttempt.current!==attempt||protocolOwnerRef.current!==owner||!draftMountedRef.current)return
+        if(!output?.isAvailable()){
+          setFreshRecovery({...attempt,status:'ready',preview,voiceOutputExpired:true})
+          return
+        }
         const courseTemplate=directRecovery.current.template(scope)
         if(!courseTemplate||courseTemplate.sessionId!==id||enterCoachingFromGreeting(intent,{...options,confirmedFresh:true,recoveryProtocolId:scope.protocolId,courseTemplate,output})!==true)throw Error('RECOVERY_ENTRY_CHANGED')
         setFreshRecovery(null)
         return
       }
-      setFreshRecovery({...attempt,status:preview?.training===true&&native?'training':'ready',preview:preview??{kind:'unavailable'}})
+      setFreshRecovery({...attempt,status:preview?.training===true&&native?'training':'ready',preview:preview??{kind:'unavailable'},
+        voiceOutputExpired:Boolean(output&&!output.isAvailable())})
     }).catch(error=>{
       if(freshRecoveryAttempt.current===attempt&&protocolOwnerRef.current===owner&&draftMountedRef.current)
         setFreshRecovery({...attempt,status:'error',
@@ -3838,6 +3843,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     try{
       await directRecovery.current.confirm(prepared.scope)
       if(freshRecoveryAttempt.current!==prepared||protocolOwnerRef.current!==prepared.owner||!draftMountedRef.current)return
+      if(startVoice&&!output?.isAvailable()){
+        setFreshRecovery({...prepared,status:'ready',voiceOutputExpired:true})
+        return
+      }
       if(prepared.preview.kind==='unavailable'){
         setGreetingIdentity({status:'unavailable',owner:prepared.owner,name:''})
         setAllowOpeningPrior(false);setEntryMemoryGrant(null);setStagedMemory(null);setContextPaused(true)
@@ -4137,6 +4146,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               </button>}
           </>}
           {freshRecovery.status==='ready'&&!freshRecovery.native&&<>
+            {freshRecovery.voiceOutputExpired&&<p role="status">{({ru:'Аудио не успело запуститься. Нажмите «Начать голосом» ещё раз.',en:'Audio did not start in time. Select Start voice session again.',es:'El audio no se inició a tiempo. Selecciona iniciar por voz de nuevo.'})[lang]}</p>}
             <p>{privateCoachEntryText(freshRecovery.preview,conversationLang)||({ru:'Можно начать новую сессию.',en:'You can start a new session.',es:'Puedes comenzar una nueva sesión.'})[lang]}</p>
             {standardVoiceOffer&&standardScenarioTopic(freshRecovery.id)&&<>
               <p id="hh-standard-voice-disclosure">{standardVoiceDisclosure}</p>
