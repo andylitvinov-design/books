@@ -62,6 +62,6 @@ test('Play retries an unavailable voice choice without opening text',()=>{
 })
 
 test('unavailable selected live sessions show a voice status, not a text-chat label',()=>{
- assert.match(source,/moduleVoiceNotice=liveVoiceSelected\?\(\{/)
+ assert.match(source,/moduleVoiceNotice=liveVoiceSelected\?\(standardVoiceDenial\|\|/)
  assert.match(source,/{preparingModule\?moduleWait:liveVoiceReady\?moduleIdle:liveVoiceSelected\?standardEntryVoiceUnavailable:moduleText}/)
 })
