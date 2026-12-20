@@ -6,6 +6,7 @@ import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recov
 import {coachRequestSignal} from '@/lib/coaching/coach-stream-client.mjs'
 import {SMART_START_DESCRIPTOR as scenario,smartStartCopy,smartStartTextSelection,smartStartRankedOptions} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {prepareSmartStartPlayback} from '@/lib/coaching/smart-start-playback-grant.mjs'
+import {smartStartQuickSuggestions} from '@/lib/coaching/smart-start-suggestions.mjs'
 import {smartStartIntroduction,smartStartSuggestion} from '@/lib/coaching/smart-start-guide.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {readNativeVoiceReadiness} from '@/lib/coaching/native-voice-window.mjs'
@@ -19,16 +20,16 @@ const labels={
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
-export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,renderSession,wave,ref,directVoice,actionTitle,destinationVoiceNotice,onStartChoice}){
+export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,contextScenarioId,onPick,onBack,onVoicePhase,renderSession,wave,ref,directVoice,actionTitle,destinationVoiceNotice,onStartChoice}){
  const w=smartGuideLabels(lang),notice=useId(),voice=mode==='voice'
  const [consent,setConsent]=useState(false),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
  const [pending,setPending]=useState(false),[problem,setProblem]=useState(''),[suggestion,setSuggestion]=useState(null)
  const [speaking,setSpeaking]=useState(false),[closing,setClosing]=useState(false)
  const [chat,setChat]=useState(false),[hidden,setHidden]=useState(false)
  const copy=({
-  ru:{hints:'Подсказки',close:'Скрыть подсказки',input:'Название сессии',manual:'Выбрать без голоса',unknown:'Уточните название сессии.'},
-  en:{hints:'Suggestions',close:'Hide suggestions',input:'Session name',manual:'Choose without voice',unknown:'Please specify a session name.'},
-  es:{hints:'Sugerencias',close:'Ocultar sugerencias',input:'Nombre de la sesión',manual:'Elegir sin voz',unknown:'Especifica el nombre de la sesión.'}
+  ru:{hints:'Подсказки',close:'Скрыть подсказки',input:'Название сессии',unknown:'Уточните название сессии.'},
+  en:{hints:'Suggestions',close:'Hide suggestions',input:'Session name',unknown:'Please specify a session name.'},
+  es:{hints:'Sugerencias',close:'Ocultar sugerencias',input:'Nombre de la sesión',unknown:'Especifica el nombre de la sesión.'}
  })[lang]
  const admission=useRef(false),closure=useRef(null)
  const [deadlineAt,setDeadlineAt]=useState(null),[remaining,setRemaining]=useState(0)
@@ -50,7 +51,11 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  // The UI may only narrow the public catalogue. No run identifiers,
  // history or reasons for an unavailable option are sent to the provider.
  const restriction=smartStartSuggestion(options,'life-coaching')?{}:{omitLife:true}
- const row=chat&&message.trim()?null:smartStartSuggestion(options,suggestion)
+ const recommendation=smartStartSuggestion(options,suggestion)
+ const activeContext=contextScenarioId?options.find(item=>item.sessionId===contextScenarioId||item.id===contextScenarioId):null
+ const recommendationOffTopic=activeContext&&activeContext.direction!=='both'&&recommendation&&
+  ![activeContext.direction,'both'].includes(recommendation.direction)
+ const row=(chat&&message.trim())||recommendationOffTopic?null:recommendation
  useLayoutEffect(()=>{
   alive.current=true
   return ()=>{alive.current=false;admission.current=false;request.current?.abort();recovery.reset();review.current?.playback?.release();review.current=null}
@@ -149,8 +154,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  </section>})
  // The voice selector is audio-only. Resolve typed choices locally without
  // starting a second provider or sending arbitrary text to the audio relay.
- const quick=options.filter(item=>item.credits===0&&item.href&&item.kind==='session'&&item!==row)
-   .sort((a,b)=>Number(b.id==='express-relax')-Number(a.id==='express-relax')).slice(0,2)
+ const quick=smartStartQuickSuggestions(options,{context:contextScenarioId,recommended:row})
  const match=chat&&message.trim()?smartStartTextSelection(message,lang,options):null
  const choices=match?.kind==='direction'?smartStartRankedOptions(options,match.direction).filter(item=>item.href&&item.credits===0).slice(0,3):
    match?options.filter(item=>item.id===match.id&&item.sessionId===match.sessionId&&item.href&&item.credits===0):[]
@@ -189,7 +193,6 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
      {choices.map(item=><button key={item.sessionId||item.id} type="button" aria-describedby={describes(item)} onClick={event=>reviewChoice(item,event)}>{label(item)} · {item.duration}</button>)}
     </>}
    </>}
-   {!speaking&&<button type="button" onClick={onBack}>{copy.manual}</button>}
   </>}
  </aside>
  return renderSession({microphone,timer,overlay,terms,closing,connecting:speaking&&!deadlineAt,onSelect:reviewChoice,onChat:()=>{setChat(true);setHidden(false)}})
