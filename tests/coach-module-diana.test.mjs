@@ -90,12 +90,17 @@ test('Diana editorial notes consistently name the separately held Zephyr auditio
 test('the closed Diana and Studio auditions start audio on one tap and forward the first spoken answer',async()=>{
  const source=readFileSync(new URL('../components/staged-coach-audition.jsx',import.meta.url),'utf8')
  const start=source.slice(source.indexOf(' async function start(){'),source.indexOf(' return <main'))
- for(const [locale,studio] of [['ru',false],['en',false],['ru',true],['en',true]]){
+ for(const [locale,studio,withScenario,wrongScenario] of [
+  ['ru',false],['en',false],['ru',true],['en',true],['ru',true,true],['en',true,true],['ru',true,true,true],
+ ]){
+  const finished=[]
+  const scenario=withScenario?{id:'fictional-scenario',revision:7,sessionId:'module_fixture_v1',templateVersion:'fixture-v1'}:null
   const sent=[],events=[],timers=[]
   let now=1000
   const choice=studio
    ?{personaId:'fictional-coach',locale,voiceName:'Zephyr',revision:4,photoVersion:'photo-3'}
    :{personaId:'diana',locale,voiceName:'Zephyr',presentationVersion:'fixture'}
+  if(scenario)choice.scenario=scenario
   const studioDraftId=studio?'studio-draft-id':null
   const selectedEndpoint=studio?'/api/admin/my-coach/coaches/audition':'/fixture'
   const track={addEventListener(){},stop(){}}
@@ -130,9 +135,10 @@ test('the closed Diana and Studio auditions start audio on one tap and forward t
     if(studio){
      assert.equal(body.draftId,studioDraftId);assert.equal(body.revision,choice.revision)
      assert.equal(Object.hasOwn(body,'voiceName')||Object.hasOwn(body,'personaId'),false)
+     assert.deepEqual(body.scenario,scenario?{id:scenario.id,revision:scenario.revision}:undefined)
     }else assert.equal(body.personaId,'diana')
     assert.equal(body.locale,locale);assert.equal(body.nonpersonalOnly,true)
-    return {ok:true,json:async()=>({audition:choice,voiceName:'Zephyr',token:'fixture',expiresAtMs:now+270000,connectUntilMs:now+30000,sessionSeconds:180})}
+    return {ok:true,json:async()=>({audition:wrongScenario?{...choice,scenario:{...scenario,revision:8}}:choice,voiceName:'Zephyr',token:'fixture',expiresAtMs:now+270000,connectUntilMs:now+30000,sessionSeconds:180})}
    },
    GeminiLivePcmPlayer:Player,GeminiLivePcmResampler:class{push(){return [1]}},
    GeminiLiveSpeakerGuard:class{protect(){} blocks(_now,playing){return playing}},
@@ -140,13 +146,19 @@ test('the closed Diana and Studio auditions start audio on one tap and forward t
    geminiLiveStartMessage:()=>({start:true}),readGeminiLiveServerMessage:value=>value,
    geminiLivePcmMessage:()=>({microphone:true}),WebSocket:Socket,
    clearTimeout(){},setTimeout:(_fn,ms)=>timers.push(ms),performance:{now:()=>now},Date:{now:()=>now},
-   setPhase:phase=>events.push(phase),setError(){},finish:(_r,_phase,error)=>assert.fail(error),
+   setPhase:phase=>events.push(phase),setError(){},finish:(_r,_phase,error)=>finished.push(error),
   }
   const run=runInNewContext(start+'\nstart',sandbox)
   const launching=run()
   assert.deepEqual(events,['connecting','resume','microphone'])
   await launching
   const r=active.current
+  if(wrongScenario){
+   assert.deepEqual(finished,['IDENTITY_MISMATCH'])
+   assert.equal(r.socket,undefined)
+   continue
+  }
+  assert.deepEqual(finished,[])
   const mic=()=>processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(128)}})
   r.socket.onopen()
   r.socket.onmessage({data:{setupComplete:true,audio:[]}})
