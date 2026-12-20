@@ -46,7 +46,28 @@ function TextFields({keys, prefix, locale, draft, previewChange}) {
   </label>)
 }
 
-export default function Editor({initial, releases = [], cardsApproved, operationId}) {
+function VoiceChoice({locale, options, initial}) {
+  const [name,setName] = useState(initial || '')
+  const [failed,setFailed] = useState(false)
+  const selected = options.find(item=>item.name===name)
+  return <div>
+    <label>Голос для пробы · {locale.toUpperCase()}
+      <select name={'candidate.'+locale} value={name} disabled={!options.length}
+        onChange={event=>{setName(event.target.value); setFailed(false)}}>
+        <option value="">{options.length ? 'Выберите голос' : 'Нет доступных голосов'}</option>
+        {options.map(item=><option key={item.name} value={item.name}>{item.name} · {item.reference}</option>)}
+      </select>
+    </label>
+    {selected && <>
+      <p>{selected.register} · Запись приветствия {selected.reference}</p>
+      <audio key={selected.sample} aria-label={'Пример '+name} controls preload="none"
+        style={{maxWidth:'100%'}} src={selected.sample} onError={()=>setFailed(true)}/>
+      {failed && <p role="status">Архивная запись недоступна.</p>}
+    </>}
+  </div>
+}
+
+export default function Editor({initial, voices = {}, releases = [], cardsApproved, operationId}) {
   const [lastSaved, setLastSaved] = useState(initial)
   const [locale, setLocale] = useState('ru')
   const [width, setWidth] = useState(390)
@@ -92,6 +113,12 @@ export default function Editor({initial, releases = [], cardsApproved, operation
       <input type="hidden" name="revision" value={lastSaved.revision}/>
       <div className={styles.sections}>
         <section className={styles.panel}>
+          <details>
+            <summary>Голос · выбрать и прослушать</summary>
+            <p>Записи других коучей помогают выбрать тембр. Выбор сохранится с черновиком. Для живой сессии требуется отдельная проверка.</p>
+            {COACH_MODULE_LOCALES.map(item=><VoiceChoice key={item} locale={item}
+              options={voices[item] ?? []} initial={initial.content?.voiceCandidates?.[item]}/>)}
+          </details>
           <label>Постоянный ID
             <input name="slug" defaultValue={initial.slug} readOnly={lastSaved.revision > 0}
               required pattern="[a-z][a-z0-9-]{1,63}" maxLength={64} spellCheck={false} autoCapitalize="none"/>
