@@ -1,11 +1,11 @@
 .actionWrap{position:relative;z-index:3;margin-top:22px;max-width:350px}
-.talkButton{width:100%;min-height:57px;display:flex;align-items:center;justify-content:center;gap:9px;
+.talkButton{box-sizing:border-box;text-decoration:none;width:100%;min-height:57px;display:flex;align-items:center;justify-content:center;gap:9px;
   padding:7px 13px 7px 8px;border:1px solid #79e8be;border-radius:999px;
   background:linear-gradient(130deg,#13aa76,#036b4f);color:white;cursor:pointer;
   box-shadow:0 0 0 3px #ffffff9a,0 8px 22px #0d805d4f;
   font:750 clamp(14px,2vw,17px)/1.12 system-ui;transition:transform .2s ease,box-shadow .2s ease}
-.talkButton:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 0 0 3px #ffffffa6,0 11px 28px #0d805d66}
-.talkButton:disabled{opacity:.72;cursor:wait}
+.talkButton:hover:not(:disabled):not([aria-disabled=true]){transform:translateY(-2px);box-shadow:0 0 0 3px #ffffffa6,0 11px 28px #0d805d66}
+.talkButton:disabled,.talkButton[aria-disabled=true]{opacity:.72;cursor:wait}
 .talkButton svg{flex-shrink:0}
 .talkButton svg:last-child{margin-left:auto}
 .portrait,.dialogPortrait{display:block;flex-shrink:0;background-image:url('/images/holistic-house/my-coach-mira-rail.webp');
