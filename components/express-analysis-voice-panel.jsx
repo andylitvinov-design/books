@@ -136,7 +136,9 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
    // Unlock only silent output in the consented tap. No microphone or
    // provider traffic until the exact private draft is saved.
    output=primeStandardVoiceOutput(scope)
-   if(await persist(flushSync)&&alive.current&&output)voiceRef.current?.startPreparedAnalysis(output,scope)
+   if(!await persist(flushSync)||!alive.current)return
+   // A saved draft is not proof that the live transport accepted Start.
+   if(!output||voiceRef.current?.startPreparedAnalysis(output,scope)!==true)setConnectionEnded(true)
   }catch{if(alive.current)setSaveState('error')}
   finally{output?.cancel();busy.current=false}
  }
@@ -219,7 +221,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
     <div className={styles.portrait}><MyCoachMotionMedia personaId={coach} context="session" phase={['speaking','listening','thinking'].includes(phase)?phase:'idle'}/></div>
     <strong>{localCoachText(persona?.name,lang)||coach}</strong>
     <p data-analysis-elapsed>{({ru:'Время разговора',en:'Conversation time',es:'Tiempo de conversación'})[lang]}: <time>{Math.floor(elapsedSeconds/60)}:{String(elapsedSeconds%60).padStart(2,'0')}</time><br/><small>{({ru:'Таймер информационный. Продолжайте столько, сколько нужно.',en:'Informational timer. Take as much time as needed.',es:'Cronómetro informativo. Tómate el tiempo necesario.'})[lang]}</small></p>
-    {connectionEnded&&<p role="status">{({ru:'Соединение завершилось технически. Нажмите запуск, чтобы продолжить эту же сессию.',en:'The connection reached a technical boundary. Press Start to continue this session.',es:'La conexión llegó a un límite técnico. Pulsa Iniciar para continuar la misma sesión.'})[lang]}</p>}
+    {connectionEnded&&<p role="status">{({ru:'Голос не запустился или связь прервалась. Нажмите запуск, чтобы продолжить эту же сессию.',en:'Voice did not start or the connection closed. Press Start to continue this same session.',es:'La voz no se inició o se interrumpió la conexión. Pulsa Iniciar para continuar esta misma sesión.'})[lang]}</p>}
     <MyCoachGeminiLive ref={voiceRef} locale={lang} personaId={coach} voiceName={voice} courseSessionId={ANALYSIS_SESSION_ID}
      expressIntro analysisSelection={selection} enabled={canVoice} canStart={canVoice&&snapshot.saved===true}
      playNoticeId="hh-analysis-voice-note" onVoiceStateChange={v=>{setPhase(v.phase);if(['speaking','listening','thinking'].includes(v.phase))setConnectionEnded(false)}}
