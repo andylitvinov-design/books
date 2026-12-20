@@ -1,3 +1,4 @@
+import {acceptStagedAuditionToken} from '../lib/coaching/staged-audition-response.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
@@ -119,7 +120,7 @@ test('the closed Diana and Studio auditions start audio on one tap and forward t
   }
   const active={current:null}
   const sandbox={consent:true,selected:choice,active,access:{accountId:'owner'},locale,AbortController,
-   studio,studioDraftId,selectedEndpoint,window:{AudioContext:Context},navigator:{mediaDevices:{getUserMedia(){
+   studio,studioDraftId,selectedEndpoint,acceptStagedAuditionToken:(token,selected,options)=>acceptStagedAuditionToken(token,selected,{...options,now}),window:{AudioContext:Context},navigator:{mediaDevices:{getUserMedia(){
     events.push('microphone');return Promise.resolve({getAudioTracks:()=>[track]})
    }}},
    prepareCoachIos27LiveDuplex(){},activateCoachIos27LiveDuplex(){},
@@ -132,7 +133,7 @@ test('the closed Diana and Studio auditions start audio on one tap and forward t
      assert.equal(Object.hasOwn(body,'voiceName')||Object.hasOwn(body,'personaId'),false)
     }else assert.equal(body.personaId,'diana')
     assert.equal(body.locale,locale);assert.equal(body.nonpersonalOnly,true)
-    return {ok:true,json:async()=>({audition:choice,voiceName:'Zephyr',token:'fixture',expiresAtMs:now+270000,connectUntilMs:now+30000,sessionSeconds:180})}
+    return {ok:true,json:async()=>({schema:'HH_OWNER_NATIVE_DIRECT_V1',model:'fixture-live',audition:choice,voiceName:'Zephyr',token:'fixture',expiresAtMs:now+270000,connectUntilMs:now+30000,sessionSeconds:180})}
    },
    GeminiLivePcmPlayer:Player,GeminiLivePcmResampler:class{push(){return [1]}},
    GeminiLiveSpeakerGuard:class{protect(){} blocks(_now,playing){return playing}},
@@ -144,7 +145,7 @@ test('the closed Diana and Studio auditions start audio on one tap and forward t
   }
   const run=runInNewContext(start+'\nstart',sandbox)
   const launching=run()
-  assert.deepEqual(events,['connecting','resume','microphone'])
+  assert.deepEqual(events,['microphone','resume','microphone'])
   await launching
   const r=active.current
   const mic=()=>processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(128)}})
@@ -154,12 +155,12 @@ test('the closed Diana and Studio auditions start audio on one tap and forward t
   assert.deepEqual(sent,[{setup:true},{start:true}])
   now+=2500
   r.socket.onmessage({data:{audio:['pcm'],turnComplete:true}})
-  assert.deepEqual(timers,[15000,15000,177500],'the opening counts toward the original three-minute audition')
+  assert.deepEqual(timers,[12000,15000,15000,177500],'the opening counts toward the original three-minute audition')
   mic()
   assert.equal(sent.length,2)
   r.player.drain()
   mic()
   assert.deepEqual(sent.at(-1),{microphone:true})
-  assert.deepEqual(events,['connecting','resume','microphone','admission','speaking','ready'])
+  assert.deepEqual(events,['microphone','resume','microphone','connecting','admission','speaking','ready'])
  }
 })
