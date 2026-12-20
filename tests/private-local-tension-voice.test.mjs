@@ -54,3 +54,44 @@ for(const reply of [' семь? ',' семь или восемь. ',' «семь
  await choosePrivateTensionVoice({Speech:f.Speech,locale:'ru',current:()=>true,onDraft:()=>assert.fail('draft from uncertain/nonrating text'),onState:s=>states.push(s)});
  assert.deepEqual(states,['listening','retry']);
 });
+
+test('leaving a rating releases the local microphone check before availability resolves',async()=>{
+ let resolve
+ const first=setup(), second=setup(), old=new AbortController(), fresh=new AbortController()
+ first.Speech.available=()=>new Promise(done=>{resolve=done})
+ const pending=choosePrivateTensionVoice({Speech:first.Speech,locale:'ru',signal:old.signal,current:()=>!old.signal.aborted,onDraft:()=>assert.fail('stale draft')})
+ const seen=[], drafts=[]
+ old.abort()
+ try{
+  await choosePrivateTensionVoice({Speech:second.Speech,locale:'ru',signal:fresh.signal,current:()=>!fresh.signal.aborted,onState:s=>seen.push(s),onDraft:v=>drafts.push(v)})
+ }finally{resolve('available');await pending}
+ assert.deepEqual(seen,['listening','confirm'])
+ assert.deepEqual(drafts,[7])
+ assert.deepEqual(first.stats(),[0,0])
+})
+test('a cancelled active recognizer cannot publish a late score',async()=>{
+ let instance,aborted=0
+ class Speech{
+  static async available({processLocally}){assert.equal(processLocally,true);return 'available'}
+  start(){instance=this}
+  abort(){aborted++;this.onend?.()}
+ }
+ const stop=new AbortController(),seen=[],drafts=[]
+ const cleanup=await choosePrivateTensionVoice({Speech,locale:'en',signal:stop.signal,current:()=>!stop.signal.aborted,onState:s=>seen.push(s),onDraft:v=>drafts.push(v)})
+ stop.abort()
+ instance.onresult({results:[{isFinal:true,0:{transcript:'seven'}}]})
+ cleanup?.()
+ assert.deepEqual(seen,['listening','idle'])
+ assert.equal(aborted,1)
+ assert.deepEqual(drafts,[])
+})
+test('an already cancelled request does not ask for a local recognition capability',async()=>{
+ const gone=new AbortController();gone.abort()
+ const fallback=setup();let reads=0
+ fallback.Speech.available=async()=>{reads++;return 'available'}
+ const stop=await choosePrivateTensionVoice({Speech:fallback.Speech,locale:'ru',signal:gone.signal,current:()=>true,onDraft:()=>assert.fail()})
+ stop?.()
+ assert.equal(stop,null)
+ assert.equal(reads,0)
+ assert.deepEqual(fallback.stats(),[0,0])
+})

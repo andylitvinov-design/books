@@ -19,10 +19,10 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
  const t=copy[spec.locale]||copy.en,controller=useRef(null),resultRef=useRef(null)
  const [state,setState]=useState(empty),[input,setInput]=useState({before:'',after:''}),[chosenTopic,setChosenTopic]=useState(''),[ready,setReady]=useState(false)
  const [voiceState,setVoiceState]=useState('idle'),[voiceDraft,setVoiceDraft]=useState(null),[hasLocalVoice,setHasLocalVoice]=useState(false)
- const voiceGeneration=useRef(0),voiceCleanup=useRef(null)
+ const voiceGeneration=useRef(0),voiceCleanup=useRef(null),voiceAbort=useRef(null)
  useEffect(()=>{
   setHasLocalVoice(liveCompact&&Boolean(localTensionRecognition(window)))
-  return ()=>{voiceGeneration.current++;voiceCleanup.current?.()}
+  return ()=>{voiceGeneration.current++;voiceAbort.current?.abort();voiceCleanup.current?.()}
  },[liveCompact,assessment?.sequence,assessment?.scope?.attemptId])
  const id=snapshot?.id
  useEffect(()=>{
@@ -83,9 +83,11 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
     onClick={async()=>{
       if(!isAssessmentCurrent?.())return
       const generation=++voiceGeneration.current
+      voiceAbort.current?.abort()
+      const abort=new AbortController();voiceAbort.current=abort
       const current=()=>voiceGeneration.current===generation&&isAssessmentCurrent?.()===true
       setVoiceDraft(null);setVoiceState('checking')
-      const cleanup=await choosePrivateTensionVoice({Speech:localTensionRecognition(window),locale:spec.locale,current,
+      const cleanup=await choosePrivateTensionVoice({Speech:localTensionRecognition(window),locale:spec.locale,current,signal:abort.signal,
         onDraft:setVoiceDraft,onState:state=>{if(current())setVoiceState(state)}})
       if(!current())cleanup?.();else voiceCleanup.current=cleanup
     }}>{ru?'Сказать число':'Say a number'}</button>}
