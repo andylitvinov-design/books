@@ -48,7 +48,7 @@ const words={
   switchCoach:'Elegir otro coach para descansar',failed:'No se pudo abrir la sesión. Inténtalo de nuevo.'
  }
 }
-export default function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,onDismiss,onNavigate,ref}){
+export default function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,standardVoiceNoticeFor,onDismiss,onNavigate,ref}){
  const w=words[lang]||words.en,c=smartStartCopy(lang),heading=useId()
  const voiceAvailable=Boolean(accountId&&voiceStartNotice)
  const [expanded,setExpanded]=useState(voiceAvailable),[portrait,setPortrait]=useState(true)
@@ -80,7 +80,8 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
  )})).filter(group=>group.programs.length)
  const summary=row=>[row.duration,row.kind==='written-analysis'?w.written:row.kind!=='session'?w.self:null,row.price.detail,!row.href?row.status||w.unavailable:null].filter(Boolean).join(' · ')
  const directVoice=row=>Boolean(row?.id==='express-relax'&&row.kind==='session'&&row.href&&row.credits===0&&voiceStartNotice&&canStartVoice?.(row))
- const voiceLaunch=chosen&&voiceStartNotice&&canStartVoice?.(chosen)
+ const standardNotice=chosen?standardVoiceNoticeFor?.(chosen):null
+ const voiceLaunch=Boolean(standardNotice||chosen&&voiceStartNotice&&canStartVoice?.(chosen))
  const primary=chosen?.kind==='written-analysis'?w.analysis:['practice','guided-meditation'].includes(chosen?.kind)?w.practice:chosen?.kind==='self-guided'?w.study:voiceLaunch?actions.other:chosen?.sessionId?actions.start:w.start
  const step=chosen?'confirm':direction==='both'?'clarify':direction?'choose':'intent'
  const title=useRef(null),submitting=useRef(false)
@@ -92,7 +93,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
  function confirm(event,startVoice=false){
    if(startVoice&&!voiceLaunch||!event.nativeEvent.isTrusted||submitting.current||!chosen?.href||chosen.credits!==0)return
    submitting.current=true
-   if(!onNavigate(chosen.id,chosen.sessionId,event.nativeEvent.isTrusted,startVoice)){submitting.current=false;setFailed(true)}
+   if(!onNavigate(chosen.id,chosen.sessionId,event.nativeEvent.isTrusted,startVoice,null,standardNotice?event.nativeEvent:null)){submitting.current=false;setFailed(true)}
  }
  const typedCopy=({ru:{label:'Или напишите название сессии',send:'Выбрать',unknown:'Не удалось однозначно определить формат. Выберите его из списка.',preview:'Это переход к программе; отдельные условия доступа сохраняются.'},en:{label:'Or enter a session name',send:'Choose',unknown:'The format was not recognized unambiguously. Choose from the list.',preview:'This opens the program; its independent access conditions still apply.'},es:{label:'O escribe el nombre de una sesión',send:'Elegir',unknown:'No se ha reconocido el formato de forma inequívoca. Elígelo de la lista.',preview:'Esto abre el programa; se mantienen sus condiciones de acceso.'}})[lang]||{label:'Enter a session name',send:'Choose',unknown:'Choose from the list.',preview:'The program retains its access conditions.'}
  const change=()=>{setPicked(null);setFailed(false);setTypeNotice(false);setTyped('');if(voiceAvailable&&!manualOpen){setExpanded(true);setVoicePhase('idle');setGuide('voice')}}
@@ -192,7 +193,9 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
     </>}
     {chosen&&<>
       {chosen.credits===0&&chosen.href&&<>
-        {voiceLaunch&&<><small id={heading+'-voice'}>{voiceStartNotice}</small>
+        {standardNotice?<div data-smart-start-standard-confirm="true">
+         <small id={heading+'-voice'} data-smart-start-standard-notice={chosen.sessionId}>{standardNotice}</small>
+         <button type="button" className={styles.smartStartPrimary} data-smart-start-voice-confirm data-smart-start-standard-voice={chosen.sessionId} aria-describedby={heading+'-voice'} onClick={event=>confirm(event,true)}>{actions.voice}</button></div>:voiceLaunch&&<><small id={heading+'-voice'}>{voiceStartNotice}</small>
          <button type="button" className={styles.smartStartPrimary} data-smart-start-voice-confirm aria-describedby={heading+'-voice'} onClick={event=>confirm(event,true)}>{actions.voice}</button></>}
         <button type="button" className={voiceLaunch?styles.topicChoice:styles.smartStartPrimary} data-smart-start-confirm onClick={confirm}>{primary}<ChevronRight size={18} aria-hidden="true"/></button>{!voiceLaunch&&chosen.kind==='session'&&<small>{w.next}</small>}</>}
       {failed&&<p role="alert">{w.failed}</p>}
