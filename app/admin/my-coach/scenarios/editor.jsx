@@ -2,8 +2,48 @@
 
 import {useState} from 'react'
 import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue} from '@/lib/coaching/studio-standard-draft.mjs'
-import {saveSource} from './actions'
+import {checkScenarioRelease, saveSource} from './actions'
 import styles from '../coaches/studio.module.css'
+
+const protocolStatus={
+  missing:'Основной протокол этой версии ещё не зарегистрирован.',
+  version_mismatch:'Версия зарегистрированного протокола отличается.',
+  content_mismatch:'Содержимое зарегистрированного протокола отличается.',
+  matches:'Версия и содержимое совпадают.',
+}
+const cardStatus={
+  active_revision:'Выбрана активная ревизия карточки.',
+  previous_revision_active:'Активна предыдущая ревизия карточки.',
+  unpublished:'Карточка не опубликована.',
+}
+const voiceStatus={
+  language_unsupported:'Для этого языка нет закрытой голосовой пробы.',
+  voice_required:'Выберите голос и сохраните черновик коуча.',
+  photo_required:'Загрузите фото коуча и подтвердите права.',
+  passport_required:'Заполните паспорт и оценки коуча.',
+  public_transport_unavailable:'Выбран голос для закрытой пробы владельца. Публичный голосовой маршрут для сценария не допущен.',
+}
+const readinessError={
+  not_found:'Откройте доступные черновики сценария и коуча.',
+  conflict:'Ревизия изменилась. Откройте актуальные черновики.',
+  source_version_used:'Эта версия занята исходником. Укажите новый номер версии.',
+  invalid_source:'Сохранённый сценарий не прошёл проверку компилятора.',
+  invalid_request:'Для проверки нужны сохранённые ревизии.',
+}
+
+function ReleaseReadiness({result,locale}) {
+  if (!result) return null
+  if (result.status==='checked') return <ul role="status">
+    <li>Карточка · {cardStatus[result.card]}</li>
+    <li>Протокол · <code>{result.protocolId}</code> · {result.expectedVersion}
+      {result.protocol==='version_mismatch' && <> · В реестре {result.registeredVersion}</>}
+      {' · '}{protocolStatus[result.protocol]}
+    </li>
+    <li>{locale.toUpperCase()} · {voiceStatus[result.voice]}</li>
+  </ul>
+  if (result.status==='invalid_language') return <p role="status">Проверьте поля сценария на {result.issue.locale.toUpperCase()}.</p>
+  return <p role="status">{result.error ?? readinessError[result.status] ?? 'Не удалось проверить выпуск.'}</p>
+}
 
 export default function Editor({rows,heads,initial,coaches=[]}) {
   const [drafts,setDrafts]=useState(initial)
@@ -13,18 +53,34 @@ export default function Editor({rows,heads,initial,coaches=[]}) {
   const [busy,setBusy]=useState(false)
   const [message,setMessage]=useState('')
   const [preview,setPreview]=useState(null)
+  const [readiness,setReadiness]=useState(null)
+  const [checkingRelease,setCheckingRelease]=useState(false)
   const source=draft?.source
   const coach=coaches.find(row=>row.id===coachId)
-  const auditionUrl=coach&&draft?.revision&&!draft.dirty&&['ru','en'].includes(lang)&&!source.interactions?.length
+  const releaseSelection=coach&&draft?.revision&&!draft.dirty
+    ? {id:draft.id,revision:draft.revision,coachId:coach.id,coachRevision:coach.revision,locale:lang} : null
+  const releaseKey=releaseSelection?JSON.stringify(releaseSelection):null
+  const auditionUrl=releaseSelection&&['ru','en'].includes(lang)&&!source.interactions?.length
     ? '/admin/my-coach/coaches/audition?'+new URLSearchParams({
       draft:coach.id,revision:String(coach.revision),lang,
       scenario:draft.id,scenarioRevision:String(draft.revision),
     })
     : null
+  async function checkRelease() {
+    if (!releaseSelection || checkingRelease) return
+    setCheckingRelease(true)
+    setReadiness(null)
+    let result
+    try { result=await checkScenarioRelease(releaseSelection) }
+    catch { result={status:'unavailable'} }
+    setReadiness({key:releaseKey,result})
+    setCheckingRelease(false)
+  }
   function open(item,row) {
     setDraft(item ?? {id:crypto.randomUUID(),revision:0,source:studioSource(row)})
     setMessage('')
     setPreview(null)
+    setReadiness(null)
   }
   function change(path,value) {
     const copy=structuredClone(source)
@@ -141,6 +197,10 @@ export default function Editor({rows,heads,initial,coaches=[]}) {
         {coaches.map(row=><option key={row.id} value={row.id}>{row.name?.[lang] || row.slug} · ред. {row.revision}</option>)}
       </select>
     </label> : <p>Для пробы нужен сохранённый черновик коуча.</p>}
+    <p><button type="button" disabled={!releaseSelection || busy || checkingRelease} onClick={checkRelease}>
+      {checkingRelease?'Проверяем выпуск…':'Проверить готовность к выпуску'}
+    </button></p>
+    <ReleaseReadiness result={readiness?.key===releaseKey?readiness?.result:null} locale={lang}/>
     {auditionUrl ? <p><a href={auditionUrl} target="_blank" rel="noopener noreferrer">Открыть голосовой предпросмотр</a></p> :
       (!draft.revision || draft.dirty) ? <p>Сохраните ревизию сценария перед пробой.</p> :
         lang==='es' ? <p>Закрытая голосовая проба доступна на RU и EN.</p> :
