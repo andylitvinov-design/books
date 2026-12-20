@@ -48,7 +48,7 @@ test('continuing an admitted voice draft does not open a text composer or contac
  context.restoredStandardVoice=false;seen.length=0
  run();assert.deepEqual(seen,[['resume',false],['paused',false],['composer']])
 })
-test('Play retries a unavailable voice choice without opening text',()=>{
+test('Play retries an unavailable voice choice without opening text',()=>{
  const seen=[]
  const context={pilotView:null,acquaintanceEntry:null,greetingIdentity:{status:'ready'},
   courseUnavailable:false,gateConflict:false,nameCorrectionRef:{current:null},
@@ -59,4 +59,9 @@ test('Play retries a unavailable voice choice without opening text',()=>{
  runInNewContext(play+';startSessionFromPortrait()',context)
  assert.deepEqual(seen,[2])
  assert.match(source,/standardModuleVoiceUnavailable&&liveVoiceSelected\?<button[^]*?data-coach-standard-live-retry/)
+})
+
+test('unavailable selected live sessions show a voice status, not a text-chat label',()=>{
+ assert.match(source,/moduleVoiceNotice=liveVoiceSelected\?\(\{/)
+ assert.match(source,/{preparingModule\?moduleWait:liveVoiceReady\?moduleIdle:liveVoiceSelected\?standardEntryVoiceUnavailable:moduleText}/)
 })
