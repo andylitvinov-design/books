@@ -24,6 +24,8 @@ const errors = {
   forbidden: 'Для сохранения требуется действующая сессия администратора.',
   not_found: 'Черновик недоступен.',
   unavailable: 'Хранилище черновиков недоступно. Текст остаётся в форме.',
+  check_unconfirmed: 'Не удалось проверить паспорт. Текст остаётся в форме. Повторите проверку.',
+  save_unconfirmed: 'Подтверждение сохранения не пришло. Текст остаётся в форме.',
   slug_used: 'Этот ID уже занят.',
   invalid_photo: 'Загрузите один файл JPEG, PNG или WebP до 850 КБ. Изображение должно быть читаемым.',
   invalid_photo_fields: 'Заполните описания изображения, укажите происхождение и подтвердите права.',
@@ -51,7 +53,12 @@ export default function Editor({initial, releases = [], cardsApproved, operation
   const [filter, setFilter] = useState('')
   const [preview, setPreview] = useState({})
   const [state, submit, pending] = useActionState(async (previous, form) => {
-    const result = await submitCoachStudioDraft(previous, form)
+    let result
+    try {
+      result = await submitCoachStudioDraft(previous, form)
+    } catch {
+      return {status: form.get('intent') === 'check' ? 'check_unconfirmed' : 'save_unconfirmed'}
+    }
     if (result.status === 'saved') {
       setLastSaved(result.draft)
       if (initial.revision === 0) window.history.replaceState(null, '', '/admin/my-coach/coaches/' + result.draft.id)
@@ -181,6 +188,11 @@ export default function Editor({initial, releases = [], cardsApproved, operation
           {state?.status === 'checked' && <p>
             {state.checks.passportComplete ? 'Тексты заполнены.' : 'Заполните все обязательные тексты и выберите метод.'}{' '}
             {state.checks.scoresComplete ? 'Заданы все 49 оценок.' : 'Оценок осталось: ' + state.checks.missingSkills.length + '.'}
+          </p>}
+          {state?.status === 'save_unconfirmed' && <p>
+            <Link href={'/admin/my-coach/coaches/' + lastSaved.id} target="_blank" rel="noopener">
+              Проверить сохранённый черновик в новой вкладке
+            </Link>
           </p>}
           {state?.status === 'conflict' && <div>
             <p>Сохранена более новая ревизия {state.draft.revision}. Ваши правки остаются в этой форме.</p>
