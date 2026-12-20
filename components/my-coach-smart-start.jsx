@@ -56,7 +56,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
  useImperativeHandle(ref,()=>({start:trusted=>guideVoice.current?.start(trusted)===true}),[])
  const [guide,setGuide]=useState(()=>voiceAvailable?'voice':null)
  const [manualOpen,setManualOpen]=useState(false),[voicePhase,setVoicePhase]=useState('idle')
- const fallback=({ru:{unavailable:'Голосовая сессия сейчас недоступна.',manual:'Выбрать без голоса',back:'К коучу'},en:{unavailable:'The voice session is not available right now.',manual:'Choose without voice',back:'Back to coach'},es:{unavailable:'La sesión de voz no está disponible en este momento.',manual:'Elegir sin voz',back:'Volver al coach'}})[lang]
+ const fallback=({ru:{unavailable:'Голосовая сессия сейчас недоступна.',manual:'Список сессий',back:'К коучу'},en:{unavailable:'The voice session is not available right now.',manual:'Browse sessions',back:'Back to coach'},es:{unavailable:'La sesión de voz no está disponible en este momento.',manual:'Ver sesiones',back:'Volver al coach'}})[lang]
  const guideLabels=smartGuideLabels(lang)
  const actions={
   ru:{voice:'Начать новую голосовую сессию',start:'Начать новую сессию',clock:'У новой сессии свой таймер. Время выбора в неё не входит.',other:'Открыть без запуска микрофона'},
@@ -149,7 +149,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
     </div>}
    </CoachCallPanel>
  }
- return guide?<MyCoachSmartGuide ref={guideVoice} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
+ return guide?<MyCoachSmartGuide ref={guideVoice} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} contextScenarioId={contextScenarioId} mode={guide} onVoicePhase={setVoicePhase}
    renderSession={renderSession} wave={wave} onPick={pick} directVoice={directVoice} actionTitle={actionTitle} destinationVoiceNotice={voiceStartNotice} onStartChoice={launchChoice}
    onBack={()=>{setExpanded(false);setVoicePhase('idle');setManualOpen(true);setGuide(null)}}/>:
    renderSession({content:!manualOpen&&!chosen?<div className={styles.smartGuide}>
