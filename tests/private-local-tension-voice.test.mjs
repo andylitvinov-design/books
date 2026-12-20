@@ -70,16 +70,16 @@ test('leaving a rating releases the local microphone check before availability r
  assert.deepEqual(first.stats(),[0,0])
 })
 test('a cancelled active recognizer cannot publish a late score',async()=>{
- let instance,aborted=0
+ let sendResult,aborted=0
  class Speech{
   static async available({processLocally}){assert.equal(processLocally,true);return 'available'}
-  start(){instance=this}
+  start(){sendResult=event=>this.onresult(event)}
   abort(){aborted++;this.onend?.()}
  }
  const stop=new AbortController(),seen=[],drafts=[]
  const cleanup=await choosePrivateTensionVoice({Speech,locale:'en',signal:stop.signal,current:()=>!stop.signal.aborted,onState:s=>seen.push(s),onDraft:v=>drafts.push(v)})
  stop.abort()
- instance.onresult({results:[{isFinal:true,0:{transcript:'seven'}}]})
+ sendResult({results:[{isFinal:true,0:{transcript:'seven'}}]})
  cleanup?.()
  assert.deepEqual(seen,['listening','idle'])
  assert.equal(aborted,1)
