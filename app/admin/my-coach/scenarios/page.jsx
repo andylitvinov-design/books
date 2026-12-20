@@ -4,7 +4,8 @@ import {requireAdminActor} from '@/lib/prescriptions/admin'
 import {transaction} from '@/lib/app/database'
 import {getAppConfig} from '@/lib/app/config'
 import {STANDARD_SCENARIO_RUNTIME_ROWS as rows} from '@/lib/coaching/scenario-modules/runtime-index.mjs'
-import {summarizeStandardProtocolRegistration} from '@/lib/coaching/studio-protocol-registration.mjs'
+import {thematicScenarioVersion} from '@/lib/coaching/session-blueprint.mjs'
+import {compareStandardProtocolVersions,summarizeStandardProtocolRegistration} from '@/lib/coaching/studio-protocol-registration.mjs'
 import {listSources} from './actions'
 import Editor from './editor'
 import styles from '../coaches/studio.module.css'
@@ -20,6 +21,7 @@ export default async function Page() {
   )).rows).catch(()=>null)
   const saved=await listSources()
   const registry=summarizeStandardProtocolRegistration(rows,heads)
+  const parity=compareStandardProtocolVersions(rows,registry.registered,thematicScenarioVersion)
   return <main className={styles.page} data-hh-design="holistic-light">
     <Link href="/admin/my-coach/coaches">Коучи</Link> · <Link href="/admin/learning/protocols">Проверка протоколов</Link>
     <h1>Сценарии</h1>
@@ -27,6 +29,13 @@ export default async function Page() {
     {saved.error && <p role="alert">{saved.error}</p>}
     {registry.available && <section className={styles.panel} aria-label="Регистрация протоколов">
       <p><strong>Протоколы: {registry.registered.length} из {rows.length} зарегистрированы</strong></p>
+      <p>Версия совпадает с исходником: {parity.matching.length} из {registry.registered.length}. Это не проверка содержимого или голосового запуска.</p>
+      {parity.different.length>0 && <details><summary>Версия отличается от исходника ({parity.different.length})</summary>
+        <ul>{parity.different.map(({row,version,expected})=><li key={row.id}>{row.title.ru} · в базе {version}, в коде {expected}</li>)}</ul>
+      </details>}
+      {parity.unknown.length>0 && <details><summary>Нет версии в исходнике ({parity.unknown.length})</summary>
+        <ul>{parity.unknown.map(row=><li key={row.id}>{row.title.ru} · {row.id}</li>)}</ul>
+      </details>}
       {registry.missing.length>0 && <details><summary>Нет основного протокола ({registry.missing.length})</summary>
         <ul>{registry.missing.map(row=><li key={row.id}>{row.title.ru} · {row.id}</li>)}</ul>
       </details>}
