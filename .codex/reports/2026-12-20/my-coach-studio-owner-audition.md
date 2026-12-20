@@ -9,3 +9,5 @@ Issue #6867 asks for owner-only coach and scenario audition, versioned publicati
 - #6699 detects and seeds changes in the source-controlled published standard roster. Its scoped CLI is present on protected source. Credential metadata returned HTTP 403, scoped database acceptance is pending and the draft review hold remains. This PR does not add a runtime registry entry, approve a voice for public use, size a public scenario rollout, or change production configuration.
 
 Next action is protected CI and, once deployed, a signed-in owner RU/EN audition with a fictional example. Scenario launch, runtime scenario registration and managed public publication remain open under #6867.
+
+CI repair on #6894: the original test harness predated the additional audition mode. The same one-tap/first-response test now exercises both Diana and Studio in RU/EN. The existing private microphone rule list is preserved, with a separate exact Studio document rule. Source Preflight with TypeScript, 125 focused tests and all 2,892 coaching release assertions passed locally.

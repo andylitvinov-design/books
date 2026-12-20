@@ -42,10 +42,7 @@ const coachPublicVideoSources = [
 // The existing authenticated one-to-one coaching page supports voice dictation
 // and optional AI voice. Grant microphone only to these exact private pages;
 // all other Cabinet, reports and API routes remain denied.
-const privateCoachingVoiceSources = [
-  "/en/app/coaching", "/ru/app/coaching", "/es/app/coaching",
-  "/admin/my-coach/coaches/audition",
-];
+const privateCoachingVoiceSources = ["/en/app/coaching", "/ru/app/coaching", "/es/app/coaching"];
 // Same-origin permission only on voice entry and coaching pages; consent and
 // the explicit user gesture remain required. Camera and location stay denied.
 const publicMyCoachVoiceSources = [
@@ -184,6 +181,11 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
       })),
+      // The owner audition document alone can request the microphone.
+      {
+        source: "/admin/my-coach/coaches/audition",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      },
       // Explicit Express Analysis document only, never the ordinary intake or API.
       ...["/en/coaching/intake", "/ru/coaching/intake", "/es/coaching/intake"].map((source) => ({
         source,
