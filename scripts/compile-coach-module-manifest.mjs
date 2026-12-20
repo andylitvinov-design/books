@@ -4,13 +4,13 @@ import {join} from 'node:path'
 import {createCoachPackageIndex,collectCoachRuntimePackages} from '../lib/coaching/coach-modules/package-contract.mjs'
 import {createFixedCoachModuleAudio} from '../lib/coaching/coach-modules/fixed-audio.mjs'
 import {createCoachModuleRegistry} from '../lib/coaching/coach-module-registry.mjs'
-import {COACH_SKILL_KEYS} from '../lib/coaching/coach-skill-catalog.mjs'
+import {validCoachModuleSkillScores} from '../lib/coaching/coach-modules/skill-scores-contract.mjs'
 const locales=["en","ru","es"]
 const plain=v=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v))
 const loc=(v,max=1200)=>plain(v)&&Object.keys(v).length===3&&locales.every(l=>typeof v[l]==="string"&&v[l].trim().length>0&&v[l].length<=max)
 const genMarker="// Generated from module.json by scripts/compile-coach-module-manifest.mjs. Do not hand-edit.\n"
 function validateManifestPackage(descriptor,skillScores,audio,coreContent,dialogueContent,openingContent){
- if(COACH_SKILL_KEYS.some(k=>!Object.hasOwn(skillScores,k)))throw Error('COACH_MANIFEST_INVALID:canonical skill keys')
+ if(!validCoachModuleSkillScores(skillScores))throw Error('COACH_MANIFEST_INVALID:canonical skill keys')
  // Validate a detached data snapshot: do not freeze the author's input object.
  const p=structuredClone({...descriptor,skillScores})
  const index=createCoachPackageIndex([{...p,...createFixedCoachModuleAudio(audio)}],[p.id])

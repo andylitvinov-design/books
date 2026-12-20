@@ -315,7 +315,7 @@ const courseSelectorCopy = {
 
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
-export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null, catalogData }) {
+export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null, catalogData, studioCardsEnabled = false }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
   const categories = topicText[lang]
@@ -394,7 +394,20 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   }) : list, [list, sortBy, topic])
   // All and AI-only views use the same registered public personas.
   const displayedCoaches = visibleList
-  const editorialOptions=editorialPreviews.filter(preview=>!PUBLIC_COACH_PERSONA_IDS.includes(preview.id))
+  const [studioProjection, setStudioProjection] = useState(null)
+  useEffect(() => {
+    if (!studioCardsEnabled) return
+    const controller = new AbortController()
+    fetch('/api/public/my-coach/studio?locale=' + lang, {cache: 'no-store', signal: controller.signal})
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!controller.signal.aborted && Array.isArray(data?.cards)) setStudioProjection({locale: lang, cards: data.cards})
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [studioCardsEnabled, lang])
+  const studioCards = studioCardsEnabled && studioProjection?.locale === lang ? studioProjection.cards : []
+  const editorialOptions = [...editorialPreviews, ...studioCards].filter(preview => !PUBLIC_COACH_PERSONA_IDS.includes(preview.id))
   const visibleEditorialPreviews = editorialOptions.filter(preview => {
     if (PUBLIC_COACH_PERSONA_IDS.includes(preview.id) || onlyFavorites || paceFilter !== 'any' || !coachInDirection(preview,rosterDirection)) return false
     if (topic !== 'all' && preview.topic !== topic && !preview.related.includes(topic)) return false

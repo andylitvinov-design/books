@@ -1,0 +1,92 @@
+'use client'
+
+import {startTransition, useActionState, useState} from 'react'
+import {submitCoachStudioRelease} from '../actions'
+import styles from '../studio.module.css'
+
+const messages = {
+  reviewed: 'Сохранённая ревизия прошла проверку карточки.',
+  released: 'Указатель опубликованной карточки обновлён.',
+  forbidden: 'Для выпуска требуется действующая сессия владельца.',
+  not_found: 'Черновик недоступен.',
+  invalid_release: 'Проверьте выбранную версию и подтвердите выпуск карточки.',
+  cards_held: 'Выпуск карточек в этой среде ещё не допущен.',
+  review_required: 'Сначала проверьте сохранённую ревизию и права на фото.',
+  conflict: 'Версия изменилась. Откройте актуальную запись перед выпуском.',
+  unavailable: 'Хранилище недоступно. Проверьте историю, прежде чем повторить выпуск.',
+  slug_used: 'Этот ID уже занят действующим коучем.',
+}
+const actionLabels = {publish: 'Публикация', rollback: 'Откат', unpublish: 'Снятие'}
+const timeFormat = new Intl.DateTimeFormat('ru', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'})
+
+export default function ReleasePanel({draft, releases, enabled, operationId, busy, onBusy, onDraft}) {
+  const [operation, setOperation] = useState(operationId)
+  const [history, setHistory] = useState(releases)
+  const [state, submit, pending] = useActionState(async (previous, form) => {
+    onBusy(true)
+    try {
+      const result = await submitCoachStudioRelease(previous, form)
+      if (result.draft) onDraft(result.draft)
+      if (result.status === 'released') {
+        if (result.entry) setHistory(current => [result.entry, ...current])
+        setOperation(crypto.randomUUID())
+      }
+      return result
+    } finally {
+      onBusy(false)
+    }
+  }, null)
+  const current = draft.active_version
+  const reviewed = draft.reviewed_revision === draft.revision
+  const prior = [...new Set(history.flatMap(entry => [entry.old_version, entry.new_version]).filter(
+    version => version && version !== current,
+  ))].sort((a, b) => b - a)
+  return <form className={styles.panel} onSubmit={event => {
+    event.preventDefault()
+    if (busy || pending) return
+    const form = new FormData(event.currentTarget, event.nativeEvent.submitter)
+    startTransition(() => submit(form))
+  }}>
+    <h2>Выпуск карточки</h2>
+    <p>{current ? 'Опубликована версия ' + current : 'Карточка сейчас скрыта'}. {reviewed ? 'Ревизия ' + draft.revision + ' проверена.' : 'Текущий черновик ждёт проверки.'}</p>
+    <ul aria-label="Допуски голоса">
+      {['RU', 'EN', 'ES'].map(locale => <li key={locale}>{locale} · Нет утверждённого голоса</li>)}
+    </ul>
+    <p>Для закрытой пробы «Экспресс-релакс» нужна привязка этого коуча к проверенной версии сценария.</p>
+    {!enabled && <p>{messages.cards_held}</p>}
+    <input type="hidden" name="id" value={draft.id}/>
+    <input type="hidden" name="revision" value={draft.revision}/>
+    <input type="hidden" name="activeVersion" value={current ?? 0}/>
+    <input type="hidden" name="operationId" value={operation}/>
+    <label className={styles.checkbox}>
+      <input type="checkbox" name="cardOnly"/>Подтверждаю права на портрет и выпуск только карточки на трёх языках
+    </label>
+    {prior.length > 0 && <label>Версия для отката
+      <select name="targetVersion"><option value="">Выберите версию</option>
+        {prior.map(version => <option key={version}>{version}</option>)}
+      </select>
+    </label>}
+    <div className={styles.options}>
+      <button type="submit" name="intent" value="review" disabled={busy || pending}>Проверить сохранённую ревизию</button>
+      <button type="submit" name="intent" value="publish" className={styles.primary}
+        disabled={busy || pending || !enabled || !reviewed || current === draft.revision}>Опубликовать карточку</button>
+      {prior.length > 0 && <button type="submit" name="intent" value="rollback" disabled={busy || pending || !enabled}>Откатить</button>}
+      {current && <button type="submit" name="intent" value="unpublish" disabled={busy || pending}>Снять карточку</button>}
+    </div>
+    <div aria-live="polite">
+      {pending && <p>Выполняется…</p>}
+      {messages[state?.status] && <p>{messages[state.status]}</p>}
+      {state?.status === 'review_incomplete' && <ul>
+        {!state.checks.passportComplete && <li>Заполните обязательные тексты, реплики и методы.</li>}
+        {!state.checks.scoresComplete && <li>Заполните все 49 оценок характера.</li>}
+        {!state.checks.photoReady && <li>Загрузите фото и подтвердите права.</li>}
+      </ul>}
+    </div>
+    {history.length > 0 && <details>
+      <summary>История выпуска</summary>
+      <ul>{history.map((entry, index) =>
+        <li key={entry.created_at + ':' + index}>{actionLabels[entry.action]} · {entry.old_version ?? '—'} → {entry.new_version ?? '—'} · {timeFormat.format(new Date(entry.created_at))} UTC</li>,
+      )}</ul>
+    </details>}
+  </form>
+}
