@@ -288,8 +288,8 @@
     },
     "profiles": {
       "ru": {
-        "voiceName": "Achernar",
-        "register": "Unapproved native Gemini audition hypothesis only; compare with owner-selected HeyGen Warm Dusk before any release.",
+        "voiceName": "Zephyr",
+        "register": "Owner-only Zephyr audition candidate; aim for a light, warm young-adult conversational tone. Public live release requires separate verified acceptance.",
         "coaching": {
           "wpmMin": 112,
           "wpmMax": 125,
@@ -312,8 +312,8 @@
         "acousticStatus": "provisional-not-measured"
       },
       "en": {
-        "voiceName": "Achernar",
-        "register": "Unapproved native Gemini audition hypothesis only; compare with owner-selected HeyGen Warm Dusk before any release.",
+        "voiceName": "Zephyr",
+        "register": "Owner-only Zephyr audition candidate; aim for a light, warm young-adult conversational tone. Public live release requires separate verified acceptance.",
         "coaching": {
           "wpmMin": 112,
           "wpmMax": 125,
