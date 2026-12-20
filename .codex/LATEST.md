@@ -2,8 +2,4 @@
 
 Status: PARTIAL
 
-Video CSP runtime repair on `codex/video-csp-runtime-20261012` from `2ddf275f`.
-
-- Implemented scoped public iframe and Tantra Reiki MP4 CSP allowances, CSP-class navigation reload, library link corrections, and an honest unavailable state for the known private Yggdrasil recording.
-- Static regression test passed.
-- Local Next install was incomplete/corrupt, blocking lint/type/production build; run exact clean CI next.
+My Coach Studio #6867, branch `codex/studio-owner-audition-6867`. Added an owner-only live RU/EN audition bound to the saved coach, revision, photo and voice. Local Source Preflight, TypeScript, focused tests and anonymous route/header checks passed. The report captures the remaining protected release and real-audio verification, as well as #6699 and the unpublished scenario work. [Report](reports/2026-12-20/my-coach-studio-owner-audition.md)

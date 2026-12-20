@@ -87,13 +87,17 @@ test('Diana editorial notes consistently name the separately held Zephyr auditio
  })
 
 
-test('the closed Diana audition starts microphone and playback on the same tap, then passes the first spoken answer without another action',async()=>{
+test('the closed Diana and Studio auditions start audio on one tap and forward the first spoken answer',async()=>{
  const source=readFileSync(new URL('../components/staged-coach-audition.jsx',import.meta.url),'utf8')
  const start=source.slice(source.indexOf(' async function start(){'),source.indexOf(' return <main'))
- for(const locale of ['ru','en']){
+ for(const [locale,studio] of [['ru',false],['en',false],['ru',true],['en',true]]){
   const sent=[],events=[],timers=[]
   let now=1000
-  const choice={personaId:'diana',locale,voiceName:'Zephyr',presentationVersion:'fixture'}
+  const choice=studio
+   ?{personaId:'fictional-coach',locale,voiceName:'Zephyr',revision:4,photoVersion:'photo-3'}
+   :{personaId:'diana',locale,voiceName:'Zephyr',presentationVersion:'fixture'}
+  const studioDraftId=studio?'studio-draft-id':null
+  const selectedEndpoint=studio?'/api/admin/my-coach/coaches/audition':'/fixture'
   const track={addEventListener(){},stop(){}}
   const processor={connect(){}}
   class Context {
@@ -115,14 +119,19 @@ test('the closed Diana audition starts microphone and playback on the same tap, 
   }
   const active={current:null}
   const sandbox={consent:true,selected:choice,active,access:{accountId:'owner'},locale,AbortController,
-   endpoint:'/fixture',window:{AudioContext:Context},navigator:{mediaDevices:{getUserMedia(){
+   studio,studioDraftId,selectedEndpoint,window:{AudioContext:Context},navigator:{mediaDevices:{getUserMedia(){
     events.push('microphone');return Promise.resolve({getAudioTracks:()=>[track]})
    }}},
    prepareCoachIos27LiveDuplex(){},activateCoachIos27LiveDuplex(){},
    fetch:async(_endpoint,options)=>{
     events.push('admission')
     const body=JSON.parse(options.body)
-    assert.equal(body.personaId,'diana');assert.equal(body.locale,locale);assert.equal(body.nonpersonalOnly,true)
+    assert.equal(_endpoint,selectedEndpoint)
+    if(studio){
+     assert.equal(body.draftId,studioDraftId);assert.equal(body.revision,choice.revision)
+     assert.equal(Object.hasOwn(body,'voiceName')||Object.hasOwn(body,'personaId'),false)
+    }else assert.equal(body.personaId,'diana')
+    assert.equal(body.locale,locale);assert.equal(body.nonpersonalOnly,true)
     return {ok:true,json:async()=>({audition:choice,voiceName:'Zephyr',token:'fixture',expiresAtMs:now+270000,connectUntilMs:now+30000,sessionSeconds:180})}
    },
    GeminiLivePcmPlayer:Player,GeminiLivePcmResampler:class{push(){return [1]}},

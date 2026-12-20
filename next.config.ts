@@ -181,6 +181,11 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
       })),
+      // The owner audition document alone can request the microphone.
+      ...["/admin/my-coach/coaches/audition"].map((source) => ({
+        source,
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      })),
       // Explicit Express Analysis document only, never the ordinary intake or API.
       ...["/en/coaching/intake", "/ru/coaching/intake", "/es/coaching/intake"].map((source) => ({
         source,
