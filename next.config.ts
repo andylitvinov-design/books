@@ -233,6 +233,11 @@ const nextConfig: NextConfig = {
     ],
   },
   outputFileTracingIncludes: {
+    // Studio uploads run inside the editor's Server Action.
+    "/admin/my-coach/coaches/*": [
+      "./node_modules/@img/sharp-linux-x64/**/*",
+      "./node_modules/@img/sharp-libvips-linux-x64/**/*",
+    ],
     // Only the internal public document reader traces build-generated HTML.
     "/internal-public-html/*/*": ["./assets/public-html-snapshots/*.json"],
     // Reuse the pinned encoder only when recording a missing public greeting.

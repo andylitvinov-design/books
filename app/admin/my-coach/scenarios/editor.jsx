@@ -1,0 +1,100 @@
+'use client'
+
+import {useState} from 'react'
+import {studioSource,checkStudioSource} from '@/lib/coaching/studio-standard-draft.mjs'
+import {saveSource} from './actions'
+import styles from '../coaches/studio.module.css'
+
+export default function Editor({rows,heads,initial}) {
+  const [drafts,setDrafts]=useState(initial)
+  const [draft,setDraft]=useState(null)
+  const [lang,setLang]=useState('ru')
+  const [busy,setBusy]=useState(false)
+  const [message,setMessage]=useState('')
+  const [preview,setPreview]=useState(null)
+  const source=draft?.source
+  function open(item,row) {
+    setDraft(item ?? {id:crypto.randomUUID(),revision:0,source:studioSource(row)})
+    setMessage('')
+    setPreview(null)
+  }
+  function change(path,value) {
+    const copy=structuredClone(source)
+    const parent=path.slice(0,-1).reduce((obj,k)=>obj[k],copy)
+    parent[path.at(-1)]=value
+    setDraft({...draft,source:copy,dirty:true})
+    setPreview(null)
+    setMessage('')
+  }
+  function field(label,path,maxLength=160) {
+    const value=path.reduce((obj,k)=>obj[k],source)
+    const Input=maxLength>160?'textarea':'input'
+    return <label>{label}<Input maxLength={maxLength} value={value} onChange={e=>change(path,e.target.value)}/></label>
+  }
+  function verify() {
+    try {
+      setPreview(checkStudioSource(source,rows))
+      setMessage('Структура проверена. Можно сохранить черновик.')
+      return true
+    } catch(error) {
+      setMessage(error.message==='version'?'Такая версия уже существует. Увеличьте номер.':
+        'Заполните все три языка, проверьте код и уникальность вопросов. '+error.message)
+      return false
+    }
+  }
+  async function save() {
+    if (!verify()) return
+    setBusy(true)
+    try {
+      const result=await saveSource(draft.id,draft.revision,source)
+      if (result.error) return setMessage(result.error)
+      const saved={...draft,revision:result.revision,dirty:false}
+      setDraft(saved)
+      setDrafts([saved,...drafts.filter(x=>x.id!==saved.id)])
+      setMessage('Черновик сохранён. Ревизия '+result.revision)
+    } catch {setMessage('Сохранение не подтверждено. Скачайте копию.')}
+    finally {setBusy(false)}
+  }
+  if (!draft) return <section className={styles.panel}>
+    <button className={styles.primary} onClick={()=>open()}>＋ Новый сценарий</button>
+    <h2>Черновики ({drafts.length})</h2>
+    {drafts.map(d=><p key={d.id}><button onClick={()=>open(d)}>{d.source.title.ru} · {d.source.slug} · ред. {d.revision}</button></p>)}
+    <h2>Встроенные сценарии ({rows.length})</h2>
+    {rows.map(row=><details key={row.id}>
+      <summary>{row.title.ru} · v{row.edition}</summary>
+      <p>{row.description.ru}</p>
+      <p>Протокол · {heads ? heads.find(h=>h.session_id===row.id && !h.release_id)?.version ?? 'нет основной версии' : 'не проверен'}</p>
+      {row.stages.map(s=><details key={s.id}><summary>{s.start}–{s.end} мин · {s.label.ru}</summary>
+        {s.fields.map(f=><p key={f.id}>{f.question.ru}</p>)}</details>)}
+      <button onClick={()=>open(null,row)}>Создать отдельный сценарий по образцу</button>
+    </details>)}
+  </section>
+  return <section className={styles.panel}>
+    <button disabled={busy} onClick={()=>{if(!draft.dirty || window.confirm('Закрыть без сохранения?')) setDraft(null)}}>← К списку</button>
+    <h2>{source.title.ru || 'Новый сценарий'}</h2>
+    <p>Черновик для проверки. Выпуск проходит отдельно. Не вносите данные клиентов.</p>
+    <fieldset disabled={busy} style={{border:0,padding:0,minWidth:0}}>
+      {field('Код · 2–36 символов, латиница a–z, цифры и _',['slug'],36)}
+      <label>Версия<input type="number" min="1" max="999" value={source.edition||''} onChange={e=>change(['edition'],Number(e.target.value))}/></label>
+      <div className={styles.options}>{['ru','en','es'].map(l=><button key={l} aria-pressed={l===lang} onClick={()=>setLang(l)}>{l.toUpperCase()}</button>)}</div>
+      {field('Название',['title',lang])}
+      {field('Описание',['description',lang],600)}
+      <p>0–2 мин · Контакт ведёт коуч</p>
+      {source.stages.map((s,i)=><div key={s.id}>
+        <h3>{[2,5,9,13,17][i]}–{[5,9,13,17,20][i]} мин · {s.id}</h3>
+        {field('Название этапа',['stages',i,'label',lang])}
+        {s.fields.map((f,j)=><div key={f.key}>
+          {field('Поле протокола',['stages',i,'fields',j,'label',lang])}
+          {field('Вопрос',['stages',i,'fields',j,'question',lang],600)}
+        </div>)}
+      </div>)}
+      <button onClick={verify}>Проверить и просмотреть</button>
+      <button className={styles.primary} onClick={save}>Сохранить черновик</button>
+      <p><a href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(source,null,2))}
+        download={(preview?.slug??'draft')+'-v'+source.edition+'.json'}>Скачать JSON</a></p>
+    </fieldset>
+    <p role="status">{busy?'Сохранение…':message}</p>
+    {preview?.stages.map(s=><div key={s.id}><strong>{s.label[lang]}</strong>
+      {s.fields.map(f=><p key={f.id}>{f.question[lang]}</p>)}</div>)}
+  </section>
+}
