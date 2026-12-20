@@ -19,7 +19,7 @@ for(const id of ids) for(const locale of ['ru','en']){
  })
 }
 test('clipped consent, blocked audio and recovery checks do not create an implicit text session',async()=>{
- for(const [mode,trusted,output,want] of [[undefined,false,null,[]],['standard-voice',false,{},[]],['standard-voice',true,null,['prepare','error']],['standard-text',true,null,['confirming','confirm','entered','closed']],['standard-voice',true,{},['prepare','confirming','confirm','entered','closed']]]) {
+ for(const [mode,trusted,output,want] of [[undefined,false,null,[]],['standard-voice',false,{},[]],['standard-voice',true,null,['prepare','error']],['standard-text',true,null,['confirming','confirm','entered','closed']],['standard-voice',true,{},['prepare','confirming','confirm','entered','closed']],['standard-voice',true,{expired:true},['prepare','confirming','confirm','ready']]]) {
    const effects=[]
    const id=NEW_YEAR_DREAM_LIVE_ID,owner='synthetic-owner'
    const scope={protocolId:'synthetic-protocol',courseSessionId:id}
@@ -27,8 +27,14 @@ test('clipped consent, blocked audio and recovery checks do not create an implic
    const f=runInNewContext(action+'\nconfirmFreshSession',{
     freshRecovery:prepared,protocolOwnerRef:{current:owner},freshRecoveryAttempt:{current:null},resumeList:null,
     draftMountedRef:{current:true},conversationLang:'ru',standardSessionVoiceFirst,
-    prepareStandardOutput:(...args)=>{effects.push('prepare');return output?{cancel(){}}:null},
-    setFreshRecovery:value=>effects.push(value?.status??'closed'),
+    prepareStandardOutput:(...args)=>{effects.push('prepare');return output?{isAvailable:()=>!output.expired,cancel(){}}:null},
+    setFreshRecovery:value=>{
+      if(value?.status==='ready'){
+       assert.equal(value.voiceOutputExpired,true)
+       assert.equal(value.scope,scope)
+      }
+      effects.push(value?.status??'closed')
+    },
     directRecovery:{current:{async confirm(s){assert.equal(s,scope);effects.push('confirm')},template:s=>({sessionId:s.courseSessionId})}},
     enterCoachingFromGreeting:(intent,inputs)=>{assert.equal(inputs.output!==null,Boolean(output&&mode==='standard-voice'));effects.push('entered');return true}
    })
