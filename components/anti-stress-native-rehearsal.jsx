@@ -57,7 +57,7 @@ import {openOwnedNativeRelay,closeOwnedNativeRelay} from '@/lib/coaching/owner-n
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftCaptureLimitReached} from '@/lib/coaching/native-draft-journal.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {nativeAttunedResume,createNativeEntryRead,createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeClosedProtocolPreview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeAttunedResume,createNativeEntryRead,createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeClosedProtocolPreview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol,nativeLegacyExpressRecoverySpec} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeVerifiedRawReady} from '@/lib/coaching/native-verified-promotion.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeContinueQuestion,resumeChoiceText,resumeChoiceCue,resumeLiveNavigationCue,resumeAcknowledgementCue,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
@@ -1474,9 +1474,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
   const selectedEdition=nativeAttunedClarityNewEdition(program,selectedTopic,personaId,locale)
   const preferredSpec=nativeRuntimeScenarioSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true,dialogueEdition:selectedEdition,...(relaxPreferences?{scenarioReleaseId:FRESH_EXPRESS_SCENARIO_RELEASE}:{})})
-  const legacyExpressSpec=preferredSpec.compactExpress&&preferredSpec.protocolCourseId==='express-relax'?nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true}):null
+  const legacyExpressSpec=nativeLegacyExpressRecoverySpec(preferredSpec)
   let captureSpec=preferredSpec
-  const priorExpressSpecs=legacyExpressSpec?EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS.filter(id=>id!==preferredSpec.releaseId&&resolveExpressScenarioRelease(personaId,locale,id)).map(scenarioReleaseId=>nativeRuntimeScenarioSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true,scenarioReleaseId})):[]
+  const priorExpressSpecs=preferredSpec.compactExpress&&preferredSpec.protocolCourseId==='express-relax'?EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS.filter(id=>id!==preferredSpec.releaseId&&resolveExpressScenarioRelease(personaId,locale,id)).map(scenarioReleaseId=>nativeRuntimeScenarioSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true,scenarioReleaseId})):[]
   const previousSpec=selectedEdition?nativeRehearsalProtocolSpec(program,selectedTopic,locale,{personaId}):priorExpressSpecs[0]??legacyExpressSpec
   const olderSpecs=priorExpressSpecs.slice(1)
   const previousFor=recovery=>legacyExpressSpec&&recovery?.kind==='resume'&&recovery.scenarioReleaseId===undefined?legacyExpressSpec:priorExpressSpecs.find(candidate=>candidate.releaseId===recovery?.releaseId)??previousSpec
