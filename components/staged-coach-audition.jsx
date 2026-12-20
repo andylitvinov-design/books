@@ -5,12 +5,13 @@ import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLi
 import {standardVoiceNotice} from '@/lib/coaching/standard-voice-status.mjs'
 import {GeminiLiveSpeakerGuard} from '@/lib/coaching/gemini-live-echo.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
+import {acceptStagedAuditionToken} from '@/lib/coaching/staged-audition-response.mjs'
 import {selectStagedAuditionPersona} from '@/lib/coaching/staged-audition-navigation.mjs'
 
 const endpoint='/api/app/my-coach/native-live-token?mode=coach-audition'
 const words={
- ru:{title:'Проверка живого голоса',intro:'Только для владельца. Тест Gemini Live: 18+, только вымышленные примеры. Google может использовать аудио для улучшения моделей. Не сообщайте личные, медицинские или конфиденциальные данные. Сайт не сохраняет разговор. Это ещё не допуск коуча.',consent:'Согласен на неперсональный голосовой тест',choose:'Выберите коуча',start:'Начать проверку',stop:'Завершить тест',loading:'Проверка доступа…',denied:'Требуется вход владельца или режим недоступен.',connecting:'Подключение к Gemini…',ready:'Можно говорить',speaking:'Коуч говорит',ended:'Проверка завершена',failed:'Не удалось провести проверку. Можно повторить запуск.',archive:'Записанное приветствие для сравнения',back:'Вернуться к коучам'},
- en:{title:'Live voice audition',intro:'Owner only. Gemini Live test: 18+, fictional examples only. Google may use audio to improve models. Do not share personal, health or confidential information. The site does not save the conversation. This is not coach admission.',consent:'I consent to a nonpersonal voice test',choose:'Select a coach',start:'Start audition',stop:'End test',loading:'Checking access…',denied:'Owner sign-in is required or the mode is unavailable.',connecting:'Connecting to Gemini…',ready:'Ready to speak',speaking:'Coach speaking',ended:'Audition ended',failed:'The audition failed. You can retry.',archive:'Recorded greeting for comparison',back:'Back to coaches'}
+ ru:{title:'Проверка живого голоса',intro:'Только для владельца. Тест Gemini Live: 18+, только вымышленные примеры. Google может использовать аудио для улучшения моделей. Не сообщайте личные, медицинские или конфиденциальные данные. Сайт не сохраняет разговор. Это ещё не допуск коуча.',consent:'Согласен на неперсональный голосовой тест',choose:'Выберите коуча',start:'Начать проверку',stop:'Завершить тест',loading:'Проверка доступа…',denied:'Требуется вход владельца или режим недоступен.',microphone:'Ждём разрешение на микрофон',connecting:'Подключение к Gemini…',ready:'Можно говорить',speaking:'Коуч говорит',ended:'Проверка завершена',failed:'Не удалось провести проверку. Можно повторить запуск.',archive:'Записанное приветствие для сравнения',back:'Вернуться к коучам'},
+ en:{title:'Live voice audition',intro:'Owner only. Gemini Live test: 18+, fictional examples only. Google may use audio to improve models. Do not share personal, health or confidential information. The site does not save the conversation. This is not coach admission.',consent:'I consent to a nonpersonal voice test',choose:'Select a coach',start:'Start audition',stop:'End test',loading:'Checking access…',denied:'Owner sign-in is required or the mode is unavailable.',microphone:'Waiting for microphone permission',connecting:'Connecting to Gemini…',ready:'Ready to speak',speaking:'Coach speaking',ended:'Audition ended',failed:'The audition failed. You can retry.',archive:'Recorded greeting for comparison',back:'Back to coaches'}
 }
 function clean(r){
  if(!r)return
@@ -45,7 +46,7 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
   return()=>{controller.abort();clean(active.current);active.current=null}
  },[locale,initialPersonaId,studio])
  const selected=studio?studioChoice:access?.choices.find(c=>c.personaId===choice)
- const busy=['connecting','ready','speaking'].includes(phase)
+ const busy=['microphone','connecting','ready','speaking'].includes(phase)
  const studioError={
   NATIVE_TOKEN_STUDIO_REVISION_CHANGED:['Ревизия коуча изменилась.','The coach revision changed.'],
   NATIVE_TOKEN_STUDIO_SCENARIO_REVISION_CHANGED:['Ревизия сценария изменилась.','The scenario revision changed.'],
@@ -53,7 +54,7 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
   NATIVE_TOKEN_STUDIO_SCENARIO_INTERACTIVE:['Для интерактивных полей нужна проверка в полном сценарии.','Interactive fields require a full scenario test.'],
   NATIVE_TOKEN_STUDIO_SCENARIO_UNAVAILABLE:['Черновик сценария недоступен.','The scenario draft is unavailable.'],
  }[error]?.[locale==='ru'?0:1]
- const denial=studioError||standardVoiceNotice(error.replace(/^NATIVE_TOKEN_/,'').toLowerCase(),locale)||
+ const denial=studioError||(error==='NATIVE_TOKEN_STUDIO_REVISION_CHANGED'?(locale==='ru'?'Откройте актуальную версию.':'Reload the latest saved draft.'):null)||standardVoiceNotice(error.replace(/^NATIVE_TOKEN_/,'').toLowerCase(),locale)||
   (error==='MICROPHONE_PERMISSION'?(locale==='ru'?'Микрофон недоступен или разрешение отклонено.':'Microphone access is unavailable or was denied.'):null)
  function finish(r,next='ended',code=''){
   if(active.current!==r)return
@@ -62,7 +63,7 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
  async function start(){
   if(!consent||!selected||active.current)return
   const r={abort:new AbortController(),closed:false,ready:false,opening:true,heardOpening:false,guard:new GeminiLiveSpeakerGuard()}
-  active.current=r;setError('');setPhase('connecting')
+  active.current=r;setError('');setPhase('microphone')
   try{
    const Context=window.AudioContext||window.webkitAudioContext
    if(!Context||!navigator.mediaDevices?.getUserMedia)throw Error('AUDIO_UNAVAILABLE')
@@ -75,6 +76,7 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
    },()=>{throw Error('MICROPHONE_PERMISSION')})
    await Promise.all([resumed,microphone])
    if(r.closed)return
+   setPhase('connecting')
    activateCoachIos27LiveDuplex(navigator)
    for(const track of r.stream.getAudioTracks())track.addEventListener('ended',()=>finish(r,'failed','MICROPHONE_ENDED'),{once:true})
    const consentFields={adult:true,nonpersonalOnly:true,voiceConsent:true}
@@ -83,16 +85,13 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
     ?{type:'hh_studio_coach_audition_enter',draftId:studioDraftId,revision:selected.revision,locale,...consentFields,
       ...(scenario?{scenario:{id:scenario.id,revision:scenario.revision}}:{})}
     :{type:'hh_staged_coach_audition_enter',accountId:access.accountId,personaId:selected.personaId,locale,...consentFields}
+   r.timer=setTimeout(()=>finish(r,'failed','TOKEN_TIMEOUT'),12000)
    const response=await fetch(selectedEndpoint,{method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(entry)})
    const token=await response.json()
    if(!response.ok)throw Error(typeof token.error==='string'&&/^NATIVE_TOKEN_[A-Z_]+$/.test(token.error)?token.error:'TOKEN_UNAVAILABLE')
    if(r.closed)return
-   if(token.audition?.personaId!==selected.personaId||token.audition?.locale!==locale||token.audition?.voiceName!==selected.voiceName||(studio?(token.audition.revision!==selected.revision||token.audition.photoVersion!==selected.photoVersion):token.audition.presentationVersion!==selected.presentationVersion)||token.voiceName!==selected.voiceName||!Number.isFinite(token.expiresAtMs)||token.sessionSeconds!==180||Date.now()>=token.connectUntilMs)throw Error('IDENTITY_MISMATCH')
-   if(studio){
-    const pinned=token.audition.scenario
-    if(Boolean(pinned)!==Boolean(scenario)||(scenario&&
-      ['id','revision','sessionId','templateVersion'].some(key=>pinned[key]!==scenario[key])))throw Error('IDENTITY_MISMATCH')
-   }
+   clearTimeout(r.timer)
+   if(!acceptStagedAuditionToken(token,selected,{locale,studio}))throw Error('IDENTITY_MISMATCH')
    r.player=new GeminiLivePcmPlayer(r.context,{
     onStart:()=>{
      if(active.current!==r)return
