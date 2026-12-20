@@ -27,5 +27,5 @@ export default async function CoachStudioAuditionPage({searchParams}) {
     <a href={'/admin/my-coach/coaches/' + draft.id}>К черновику</a>
   </main>
 
-  return <StagedCoachAudition locale={lang} studioDraftId={draft.id} studioChoice={choice}/>
+  return <StagedCoachAudition key={`${draft.id}:${draft.revision}:${lang}`} locale={lang} studioDraftId={draft.id} studioChoice={choice}/>
 }
