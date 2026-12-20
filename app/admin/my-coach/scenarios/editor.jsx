@@ -1,7 +1,7 @@
 'use client'
 
 import {useState} from 'react'
-import {studioSource,checkStudioSource,appendStudioField,removeStudioField} from '@/lib/coaching/studio-standard-draft.mjs'
+import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue} from '@/lib/coaching/studio-standard-draft.mjs'
 import {saveSource} from './actions'
 import styles from '../coaches/studio.module.css'
 
@@ -47,6 +47,17 @@ export default function Editor({rows,heads,initial}) {
     return <label>{label}<Input maxLength={maxLength} value={value} onChange={e=>change(path,e.target.value)}/></label>
   }
   function verify() {
+    const issue=firstStudioLanguageIssue(source,lang)
+    if(issue){
+      const names={title:'Название',description:'Описание',stage:'Название этапа',label:'Поле протокола',question:'Вопрос'}
+      setLang(issue.locale)
+      setPreview(null)
+      const position=(issue.stageIndex===undefined?'':' · этап '+(issue.stageIndex+1))+
+        (issue.fieldIndex===undefined?'':' · поле '+(issue.fieldIndex+1))
+      setMessage(issue.locale.toUpperCase()+' · '+names[issue.kind]+position+': '+
+        (issue.reason==='required'?'заполните поле.':'не больше '+issue.max+' символов.'))
+      return false
+    }
     try {
       setPreview(checkStudioSource(source,rows))
       setMessage('Структура проверена. Можно сохранить черновик.')
