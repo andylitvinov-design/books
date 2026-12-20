@@ -1110,7 +1110,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const grace=nativeLiveReplyGrace(r.replyGraceSince,{now:performance.now(),reason,socketOpen:r.socket?.readyState===1,
    ordinary:!silent&&!invitation&&!r.completionGate.awaitingConfirmation()&&!r.turnDirector&&
      Boolean(r.attunedRelax&&r.protocolCapture?.liveDialogue?.()),turnActive:gate.userSpeech===true,
-   finalCaption:gate.completionEvidence?.explicitFinalInput?.()})
+   finalCaption:gate.completionEvidence?.explicitFinalInput?.(),settledInput:gate.completionEvidence?.canWaitForOrdinaryReply?.()===true})
   r.replyGraceSince=grace.since
   if(grace.hold){
    if(!r.replyGraceNotice){
