@@ -12,6 +12,16 @@ import {
 } from '../lib/coaching/gemini-live-free.mjs'
 
 const load=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+
+// One production handoff, with separate proof for direct and Smart Start taps.
+function assertScopedVoiceDisclosures(source){
+ const begin=source.indexOf(' function chooseSession(')
+ const end=source.indexOf(' function choosePrimarySession(',begin)
+ assert.ok(begin>=0&&end>begin)
+ const choose=source.slice(begin,end)
+ assert.match(choose,/if\(courseRunId&&!entry.boundStart\)return[\s\S]*?const standardVoiceTap=moduleTap&&options\?\.startVoice===true&&\(\s*id===disclosedModuleId&&standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?'hh-direct-module-voice':'hh-profile-live-voice-notice'\)\)\|\|/)
+ assert.match(choose,/exactSmartStartVoiceGesture\(\{event:options.smartStartStandardEvent,document,sessionId:id,\s*expectedSessionId:NEW_YEAR_DREAM_LIVE_ID,disclosure:standardVoiceNotice,[\s\S]*?nativeOwner&&!nativeOwnerPending&&accountSaving&&accountId&&resumeLookupReady&&!resumeBusy&&!resumeError\)\}\)\)\s*if\(options\?\.smartStartStandardEvent&&!standardVoiceTap\)return false\s+chosen.current=true\s+topicDialog.current\?\.close\(\)/)
+}
 const key='AIza'+'A'.repeat(36)
 const enabled={
   HH_GEMINI_FREE_API_KEY:key,HH_MY_COACH_GEMINI_FREE_ENABLED:'true',
@@ -348,7 +358,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
   assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+if\(!greetingFrame&&!expanded\)captureGreetingFrame\(\)\s+clearTimeout\(shortGreetingReveal.current\)/)
    assert.match(gate,/seconds>=GREETING_ACTION_DELAY_SECONDS\)setGreetingStarted\(true\)/)
    assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
- assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return[\s\S]*?const standardVoiceTap=moduleTap&&options\?\.startVoice===true&&id===disclosedModuleId&&\s*standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?'hh-direct-module-voice':'hh-profile-live-voice-notice'\)\)\s+chosen.current=true\s+topicDialog.current\?\.close\(\)/)
+ assertScopedVoiceDisclosures(gate)
   assert.match(gate,/setPhase\('complete'\)/)
   assert.match(gate,/data-coach-greeting-thematic/)
   assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}/)
@@ -559,7 +569,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/data-coach-greeting-course-next/)
  assert.match(gate,/next.searchParams.set\('greetingProgram',program\)/)
  assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
- assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return[\s\S]*?const standardVoiceTap=moduleTap&&options\?\.startVoice===true&&id===disclosedModuleId&&\s*standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?'hh-direct-module-voice':'hh-profile-live-voice-notice'\)\)\s+chosen.current=true\s+topicDialog.current\?\.close\(\)/)
+ assertScopedVoiceDisclosures(gate)
  for(const marker of ['data-coach-greeting-tiles','data-coach-greeting-player','data-coach-greeting-courses'])assert.ok(gate.indexOf(marker)>gate.indexOf('data-coach-greeting-course={program}'))
  // Public presentations move Replay above the name row; bound/private views retain their original replay tile.
  assert.match(gate,/data-coach-profile-replay data-coach-greeting-replay disabled=\{!playerReady\} aria-label=\{ui.replay\} onClick=\{playGreeting\}/)
