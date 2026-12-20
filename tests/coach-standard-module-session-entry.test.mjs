@@ -49,7 +49,9 @@ test('standard module host uses the native call portrait and the existing protoc
 test('published standard module has distinct owner relay admission and a trusted voice control',()=>{
   const status=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')
   const relay=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
-  assert.match(status,/standard_module_live:standardModuleLiveAvailable/)
+  assert.match(status,/standard_module_live:standardModuleLiveReason===null/)
+  assert.match(status,/standard_module_live_reason:standardModuleLiveReason/)
+  assert.match(host,/const standardEntryVoiceUnavailable=standardVoiceDenial/)
   assert.match(status,/gemini_live_free:false/)
   assert.match(relay,/standard-native/)
   assert.match(host,/standardModuleLive=\{standardModuleVoiceAdmitted/)
@@ -288,12 +290,15 @@ test('successful scoped lookup returns draft and exact capability',async()=>{
 })
 test('available provider alone is not advertised without the registry',async()=>{
  const script=source('lib/app/standard-module-live.js')
- const body=script.match(/export function standardModuleLiveAvailable\(request,config,actor\)\{([\s\S]+?)\n\}/)[1]
- const run=new Function('request','config','actor','process','verifiedCoachingQuotaOwner','sharedFreeCoachingAllowanceEnabled','configuredCoachNativeFreeProject','acquaintanceCountry',body)
- const check=(env,admitted)=>run(null,null,null,{env},()=>admitted,()=>true,()=>({}),()=> 'CA')
- assert.equal(check({},true),false)
- assert.equal(check({HH_PROTOCOL_REGISTRY_ENABLED:'true'},false),false)
- assert.equal(check({HH_PROTOCOL_REGISTRY_ENABLED:'true'},true),true)
+ const body=script.match(/export function standardModuleLiveUnavailableReason\(request,config,actor\)\{([\s\S]+?)\n\}/)[1]
+ const run=new Function('request','config','actor','process','verifiedCoachingQuotaOwner','sharedFreeCoachingAllowanceEnabled','nativeFreeProjectUnavailableReason','acquaintanceCountry',body)
+ const check=(env,admitted,allowance=true,projectReason=null)=>run(null,null,null,{env},()=>admitted,()=>allowance,()=>projectReason,()=> 'CA')
+ const env={HH_PROTOCOL_REGISTRY_ENABLED:'true'}
+ assert.equal(check({},true),'protocol_registry_unavailable')
+ assert.equal(check(env,false),'owner_required')
+ assert.equal(check(env,true,false),'allowance_unavailable')
+ assert.equal(check(env,true,true,'audio_processing_unapproved'),'audio_processing_unapproved')
+ assert.equal(check(env,true),null)
 })
 test('all standard scenarios share the explicit no-voice preflight before protocol allocation',()=>{
  for(const {id} of STANDARD_SCENARIO_TOPICS)assert.ok(standardScenarioTopic(id))
