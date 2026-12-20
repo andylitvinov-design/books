@@ -1061,7 +1061,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const courseVoiceUnavailable=Boolean(clarityCourseDay(selectedCourseId))&&liveVoiceSelected&&!liveVoiceReady&&!acquaintanceEntry
   const canReplayCourseOpening=courseVoiceUnavailable&&!restoredDraft&&!privateTextOnly&&!turns.length
   const standardModuleVoiceUnavailable=Boolean(standardModule)&&!liveVoiceReady&&!acquaintanceEntry
-  const moduleVoiceNotice=({ru:'Для этой сессии голосовой канал пока недоступен. Вы можете открыть протокол или продолжить текстом.',en:'Live audio is not available for this session yet. You can open the protocol or continue in text.',es:'El audio en directo aún no está disponible para esta sesión. Puedes abrir el protocolo o continuar por texto.'})[lang]
+  const moduleVoiceNotice=liveVoiceSelected?({ru:'Живая голосовая связь сейчас недоступна. Повторите подключение.',en:'Live voice is unavailable right now. Retry the connection.',es:'La voz en directo no está disponible. Vuelve a conectar.'})[lang]:({ru:'Для этой сессии голосовой канал пока недоступен. Вы можете открыть протокол или продолжить текстом.',en:'Live audio is not available for this session yet. You can open the protocol or continue in text.',es:'El audio en directo aún no está disponible para esta sesión. Puedes abrir el protocolo o continuar por texto.'})[lang]
   const standardEntryVoiceUnavailable=({ru:'Живой голос для этой сессии сейчас недоступен.',en:'Live voice is currently unavailable for this session.',es:'La voz en directo no está disponible para esta sesión.'})[lang]
   const standardModuleConsentNotice=({ru:'18+ · Play запускает неперсональную голосовую практику Gemini Free (возможное обучение моделей); не сообщайте личные или конфиденциальные сведения. Черновик сохраняется в личном кабинете, ответы проверяются отдельно.',en:'18+ · Play starts a nonpersonal Gemini Free voice practice (audio may be used for model training); do not share personal or confidential details. Drafts stay in your private account and answers are reviewed separately.',es:'18+ · Play inicia una práctica de voz no personal en Gemini Free (el audio puede usarse para entrenamiento); no compartas datos personales o confidenciales.'})[lang]
   const standardVoiceOffer=Boolean(entryAccess?.allowed===true&&geminiCapabilities.standard_module_live===true&&
@@ -1090,6 +1090,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(acquaintanceEntry){speechRef.current?.startSession?.();return}
     if(greetingIdentity.status==='loading'||courseUnavailable||gateConflict)return
     if(nameCorrectionRef.current){toggleComposer();return}
+    if(standardModule&&liveVoiceSelected&&!liveVoiceReady){setEngineAttempt(attempt=>attempt+1);return}
     if((privateTextOnly&&!privateResumeVoice)||courseGateRequired){toggleComposer();return}
     if(busy||voiceStartHeld||coachProfileOpenRef.current||replaying||!['idle','paused'].includes(voiceState.phase)||(selectedGeminiEngine&&!geminiEngineReady))return
     if(!protocolStartedRef.current)protocolStartedRef.current=new Date().toISOString()
@@ -3624,8 +3625,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       setCourseGateRecallEnabled(result.courseGateRecallEnabled===true)
       const ordinaryVoice=Boolean(approvedHandoff&&item.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered.privateProfileV3Requested&&
         !p.profileCheckin&&!coachProfileArchiveEnvelope(p)&&!boundary?.profileTrack)
+      // Keep the server-confirmed voice mode even if capabilities have not
+      // loaded yet. The live admission below still checks current availability.
       const standardVoice=Boolean(result.standardVoiceResume===true&&standardScenarioTopic(recovered.courseSessionId)&&
-        !writtenChatEntry&&!isClarity&&!thematic&&!structured&&!recovered.privateProfileV3Requested&&geminiCapabilities.standard_module_live===true)
+        !writtenChatEntry&&!isClarity&&!thematic&&!structured&&!recovered.privateProfileV3Requested)
       setRestoredStandardVoice(standardVoice)
       setRestoredPrivateVoice(ordinaryVoice)
       setRestoredWrittenChat(Boolean(writtenChatEntry&&ordinaryVoice&&item.id===exactChannelDraftId&&recovered.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId))
@@ -3674,7 +3677,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   function beginRestoredConversation(){
     if(!resumePending||!protocolOwnerRef.current||!restoredDraft||clarityTimeLimit.current||logicalTime?.status==='time_limit')return
     setResumePending(false);setPaused(false)
-    if(!restoredRelay)toggleComposer() // Voice requires a separate explicit Play with visible provider consent.
+    if(!restoredRelay&&!restoredStandardVoice)toggleComposer() // Voice requires explicit Play with visible provider consent.
   }
   // Fresh Clarity drafts cannot enter the save queue until the server binds this visit.
   const draftDisplayStatus=autoSaveEnabled&&autoSaveStatus==='idle'&&clarityCourseActive&&!restoredDraft&&
@@ -4363,7 +4366,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             onDirectorProgress={setLiveDirectorProgress}
             onEmotionProgress={applyEmotionResponse}
             onNotice={setPlaybackNotice}
-          />:standardModuleVoiceUnavailable?<button type="button" className={styles.keyboardControl} data-coach-standard-text-fallback disabled={busy||paused||protocolOpen||courseGateRequired} onClick={toggleComposer} aria-label={moduleVoiceNotice}>{({ru:'Текст',en:'Text',es:'Texto'})[lang]}</button>:<span data-coach-free-live-unavailable role="status" aria-label={courseVoiceOffline}>{({ru:'Нет связи',en:'Offline',es:'Sin conexión'})[lang]}</span>
+          />:standardModuleVoiceUnavailable&&liveVoiceSelected?<button type="button" className={styles.keyboardControl} data-coach-standard-live-retry disabled={busy||protocolOpen} onClick={()=>setEngineAttempt(attempt=>attempt+1)}>{({ru:"Проверить голосовую связь",en:"Retry live voice",es:"Volver a comprobar la voz"})[lang]}</button>:standardModuleVoiceUnavailable?<button type="button" className={styles.keyboardControl} data-coach-standard-text-fallback disabled={busy||paused||protocolOpen||courseGateRequired} onClick={toggleComposer} aria-label={moduleVoiceNotice}>{({ru:'Текст',en:'Text',es:'Texto'})[lang]}</button>:<span data-coach-free-live-unavailable role="status" aria-label={courseVoiceOffline}>{({ru:'Нет связи',en:'Offline',es:'Sin conexión'})[lang]}</span>
   const preparingModule=entryRecoveryVisible&&pendingStandardModule
   const callModule=!writtenChatEntry&&(greetingAccepted?standardModule:preparingModule)
   const moduleRemaining=Math.max(0,STANDARD_SCENARIO_SECONDS-Math.floor(greetingAccepted?activeSessionSeconds:0))
@@ -4560,7 +4563,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             onConfirm={row=>{if(row.href?.startsWith('/'+lang+'/'))void leaveCoachSession(row.href)}}/>}
           timer={<time className={nativeStyles.nativePortraitStatus} role="timer">{restoredDraft&&sessionTimeUnknown?'—':Math.floor(moduleRemaining/60)+':'+String(moduleRemaining%60).padStart(2,'0')}</time>}
           microphone={preparingModule?<button type="button" disabled className={nativeStyles.nativeCallMic} aria-label={moduleWait}><LoaderCircle size={27}/></button>:voiceControl}
-          status={(preparingModule||!liveVoiceReady||voiceState.phase==='idle')&&<p className={nativeStyles.nativeCallStatus} data-module-status role="status">{preparingModule?moduleWait:liveVoiceReady?moduleIdle:moduleText}</p>}>
+          status={(preparingModule||!liveVoiceReady||voiceState.phase==='idle')&&<p className={nativeStyles.nativeCallStatus} data-module-status role="status">{preparingModule?moduleWait:liveVoiceReady?moduleIdle:liveVoiceSelected?standardEntryVoiceUnavailable:moduleText}</p>}>
           {!preparingModule&&<div className={styles.moduleActions} data-coach-standard-module-controls>
             {showCaptions&&portraitCaption&&<span>{portraitCaption.slice(-160)}</span>}
             {standardModuleVoiceAdmitted&&!geminiLiveConsent&&voiceState.phase==='idle'&&<span id="hh-coach-voice-play-notice">{standardModuleConsentNotice}</span>}
